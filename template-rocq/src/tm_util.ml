@@ -282,10 +282,10 @@ module RetypeMindEntry =
     let ctx, mind =
       match mind.mind_entry_universes with
       | Entries.Monomorphic_ind_entry ->
-        let ctx = PConstraints.ContextSet.univ_context_set @@ Evd.universe_context_set evm in
+        let ctx = Evd.universe_context_set evm in
         ctx, { mind with mind_entry_universes = Entries.Monomorphic_ind_entry }
       | Entries.Template_ind_entry ctx ->
-        let gctx = PConstraints.ContextSet.univ_context_set @@ Evd.universe_context_set evm in
+        let gctx = Evd.universe_context_set evm in
         gctx, { mind with mind_entry_universes = Entries.Template_ind_entry ctx }
       | Entries.Polymorphic_ind_entry uctx ->
         let uctx' = Evd.to_universe_context evm in
