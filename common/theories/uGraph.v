@@ -4,6 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config UnivConstraintType Universes UnivLoopChecking.
 From Equations.Prop Require Import DepElim.
 From Equations Require Import Equations.
+From ExtLib Require Import Monads.
 Import ConstraintType.
 Set Equations Transparent.
 
@@ -82,7 +83,7 @@ Definition levels_of_list (l : list Level.t) : LevelSet.t :=
 Definition constraints_of_list (l : list UnivConstraint.t) : UnivConstraintSet.t :=
   List.fold_right UnivConstraintSet.add UnivConstraintSet.empty l.
 
-Import MRMonadNotation.
+Import MonadNotation.
 
 Import UnivLoopChecking.
 

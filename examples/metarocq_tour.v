@@ -4,7 +4,7 @@ From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Import TemplateMonad.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICReduction PCUICCumulativity PCUICTyping PCUICSafeLemmata.
 
-Import MRMonadNotation.
+Import MonadNotation.
 Local Open Scope bs_scope.
 
 (** MetaRocq is:
@@ -158,6 +158,3 @@ MetaRocq Erase singleton_elim.
     at the level of the specification
 
 *)
-
-
-
