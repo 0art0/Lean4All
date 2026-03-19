@@ -1805,7 +1805,7 @@ Abbreviation sSProp := Sort.sSProp.
 Abbreviation sType := Sort.sType.
 Abbreviation sort := Sort.t.
 
-Notation "⟦ u ⟧_ v" := (Sort.to_csort v u) (at level 0, format "⟦ u ⟧_ v", v name) : univ_scope.
+Notation "⟦ u ⟧_ v" := (Sort.to_csort v u) (at level 1, format "⟦ u ⟧_ v", v name) : univ_scope.
 
 
 Lemma val_sort_sup v s1 s2 :
@@ -2217,10 +2217,10 @@ Definition relevance_of_family (s : Sort.family) :=
 #[global] Opaque relevance_of_family.
 
 Abbreviation rel_of_Type := (relevance_of_family Sort.fType).
-Notation relevance_of_sort s := (relevance_of_family (Sort.to_family s)).
+Abbreviation relevance_of_sort s := (relevance_of_family (Sort.to_family s)).
 
-Notation isSortRel s rel := (relevance_of_sort s = rel).
-Notation isSortRelOpt s relopt :=
+Abbreviation isSortRel s rel := (relevance_of_sort s = rel).
+Abbreviation isSortRelOpt s relopt :=
   (option_default (fun rel => isSortRel s rel) relopt True).
 
 
@@ -2502,8 +2502,6 @@ Section no_prop_leq_type.
     destruct s2; cbn; [ auto | absurd | absurd].
   Qed.
 
-  Hint Resolve leq_sort_prop_no_prop_sub_type : univ_lemmas.
-
   Lemma leq_prop_is_propositonal {s1 s2} :
     prop_sub_type = false ->
     leq_sort ϕ s1 s2 ->
@@ -2538,7 +2536,7 @@ Notation "x @@[ u ]" := (subst_level_instance u x) (at level 3,
 
 Class UnivSubst A := subst_instance : Instance.t -> A -> A.
 
-Notation "x @[ u ]" := (subst_instance u x) (at level 3,
+Notation "x @[ u ]" := (subst_instance u x) (at level 1,
   format "x @[ u ]").
 
 #[global] Instance subst_level_instance_level : UnivLevelSubst Level.t :=
@@ -2788,6 +2786,7 @@ Section UniverseClosedSubst.
 
 End UniverseClosedSubst.
 
+Create HintDb substu.
 #[global]
 Hint Resolve
   closedu_subst_level_instance_level

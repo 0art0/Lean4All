@@ -170,7 +170,7 @@ Fixpoint eqb_term_upto_univ_napp
   | _, _ => false
   end.
 
-Notation eqb_term_upto_univ cmpu cmps gen_compare_global_instance pb :=
+Abbreviation eqb_term_upto_univ cmpu cmps gen_compare_global_instance pb :=
   (eqb_term_upto_univ_napp cmpu cmps gen_compare_global_instance pb 0).
 
 Definition conv_pb_relb_gen {T} (eq leq : T -> T -> bool) pb :=
@@ -711,7 +711,7 @@ Definition eqb_decl_gen eqb_term pb (d d' : context_decl) : bool :=
   | _, _ => false
   end.
 
-Notation eqb_context_gen eqb_term pb := (forallb2 (eqb_decl_gen eqb_term pb)).
+Abbreviation eqb_context_gen eqb_term pb := (forallb2 (eqb_decl_gen eqb_term pb)).
 
 Definition eqb_ctx_upto cmpu cmps gen_compare_global_instance pb : context -> context -> bool :=
   eqb_context_gen (fun pb => eqb_term_upto_univ cmpu cmps gen_compare_global_instance pb) pb.
@@ -1145,7 +1145,7 @@ Section EqualityDecGen.
     now eapply (reflect_eqb_termp_napp Cumul).
   Qed.
 
-  Notation eq_term Σ t u := (eq_term Σ Σ t u).
+  Abbreviation eq_term Σ t u := (eq_term Σ Σ t u).
 
   Lemma reflect_eq_term checkb
   (check_correct : check_spec uctx checkb) t u :
