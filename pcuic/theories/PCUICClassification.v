@@ -384,7 +384,8 @@ Qed.
         eapply ws_cumul_pb_Prod; eauto.
       + eapply ws_cumul_pb_Prod_Prod_inv in w as [eqna dom codom].
         assert (Σ ;;; Γ |- hd : ty).
-        { eapply type_ws_cumul_pb; pcuic. eapply ws_cumul_pb_eq_le. now symmetry. }
+        { eapply type_ws_cumul_pb; pcuic.
+          eapply isTypeRel_isType; pcuic. eapply ws_cumul_pb_eq_le. now symmetry. }
         eapply (substitution0_ws_cumul_pb (t:=hd)) in codom; eauto.
         eapply typing_spine_strengthen in sp. 3:eauto.
         rewrite /subst1 subst_it_mkProd_or_LetIn Nat.add_0_r in sp.

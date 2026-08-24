@@ -227,7 +227,7 @@ Module NonEmptyLevelExprSet (Level : OrderedTypeWithLeibniz) (Q : Quantity)
   Lemma singleton_to_nonempty_list e : to_nonempty_list (singleton e) = (e, []).
   Proof.
     funelim (to_nonempty_list (singleton e)). Tactics.bang.
-    clear H.
+    clear H. rename e1 into e'; rename e0 into e1; rename e' into e0.
     pose proof (LevelExprSet.singleton_spec e1 e).
     rewrite LevelExprSetFact.elements_iff in H.
     rewrite InA_In_eq in H. rewrite e0 in H.
@@ -241,7 +241,7 @@ Module NonEmptyLevelExprSet (Level : OrderedTypeWithLeibniz) (Q : Quantity)
     let '(e, u') := to_nonempty_list u in
     e :: u' = LevelExprSet.elements u.
   Proof.
-    funelim (to_nonempty_list u). Tactics.bang. now rewrite e0.
+    funelim (to_nonempty_list u). Tactics.bang. now rewrite e1.
   Qed.
 
   Lemma to_nonempty_list_spec' u :

@@ -1,4 +1,6 @@
 -R theories MetaRocq.PCUIC
+-R ../utils/theories MetaRocq.Utils
+-R ../common/theories MetaRocq.Common
 
 theories/PCUICAst.v
 

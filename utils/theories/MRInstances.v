@@ -45,21 +45,22 @@ Instance Nadd_is_comm_monoid : IsCommMonoid nat :=
 Section ZSemiLattice.
   Import Semilattice.
 
+
   Program Definition Zsemilattice : Semilattice Z Z :=
     {| zero := 0%Z;
       add := Z.add;
       join := Z.max; |}.
-  Solve Obligations with program_simpl; try lia.
+  Solve Obligations with program_simpl; unfold Algebra_syntax.equality, Ncring.eq_notation in *; try lia.
 
   Obligation Tactic := idtac.
   Next Obligation.
   Proof.
-    intros x; unfold one, Zadd_is_comm_monoid. lia.
-  Qed.
-
+      intros x; unfold one, Zadd_is_comm_monoid,Algebra_syntax.equality, Ncring.eq_notation in *. lia.
+  Qed. 
+  
   #[export] Instance con_Z : @Consistent Z _ _ Zsemilattice.
   Proof.
-    intros u; cbn -[Z.add]. lia.
+    intros u; cbn -[Z.add]. unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
   Qed.
 
 End ZSemiLattice.
@@ -75,7 +76,7 @@ Section NatSemiLattice.
       add := Nat.add;
       join := Nat.max; |}.
   Solve Obligations with program_simpl; try lia.
-
+  
   #[export] Instance con_nat : @Consistent _ _ _ Natsemilattice.
   Proof.
     intros u; cbn. lia.

@@ -2080,7 +2080,7 @@ Module Model (LS : LevelSets).
   Proof.
     intros hcl.
     unfold min_premise.
-    funelim (to_nonempty_list prems). bang. clear H.
+    funelim (to_nonempty_list prems). bang. clear H. rename e1 into e0. 
     rw_in levels_spec hcl.
     have -> : min_atom_value m e = min_atom_value m' e.
     { destruct e as [k l'].
@@ -3463,7 +3463,7 @@ Module Model (LS : LevelSets).
     assert (0 <= model_max model)%Z by apply model_max_spec2.
     assert (model_min model <= 0)%Z by apply model_min_spec2.
     rewrite /opt_valuation_of_model. rewrite (LevelMap.find_1 findp) (LevelMap.find_1 hfind).
-    rewrite /valuation_of_value. cbn. lia.
+    rewrite /valuation_of_value. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma valid_clauses_model_opt model cls :
@@ -3515,7 +3515,7 @@ Module Model (LS : LevelSets).
     assert (0 <= model_max model)%Z by apply model_max_spec2.
     assert (model_min model <= 0)%Z by apply model_min_spec2.
     rewrite /Z_valuation_of_model /to_Z_val /to_val premm conclm.
-    cbn. lia.
+    cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma valid_clauses_model model cls :

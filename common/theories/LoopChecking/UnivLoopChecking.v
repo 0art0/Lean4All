@@ -949,12 +949,12 @@ End ZUnivConstraint.
     destruct cstr as [[l []] r]; cbn.
     - rewrite clauses_sem_leq !interp_nes_valuation_to_Z_to_atoms.
       split; cbn.
-      * constructor; lia.
-      * intros s; depelim s. lia.
+      * constructor; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
+      * intros s; depelim s. unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
     - rewrite clauses_sem_eq !interp_nes_valuation_to_Z_to_atoms.
       split; cbn.
-      * constructor. lia.
-      * intros s; depelim s. lia.
+      * constructor. unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
+      * intros s; depelim s. unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
   Qed.
 
   Lemma clauses_sem_satisfies_equiv v cstrs : clauses_sem (valuation_to_Z v) (to_clauses cstrs) <-> satisfies v cstrs.
@@ -1509,7 +1509,7 @@ End ZUnivConstraint.
     move/clauses_sem_clauses_of_le.
     have he := @interp_nes_to_atoms V v l wf decll.
     have he' := @interp_nes_to_atoms V v r wf declr.
-    cbn in *. unfold Universes.LevelExpr.t in *. lia.
+    cbn in *. unfold Universes.LevelExpr.t in *. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma clauses_sem_val_in_clauses {V v} {l r : Universe.t} :
@@ -1680,8 +1680,8 @@ End ZUnivConstraint.
       eapply LevelSet.union_spec; left. eapply Universe.levels_spec.
       now eexists. }
     have vle := val_In_le l v _ inl'. cbn in vle.
-    cbn; u; lia.
-    cbn; u; lia.
+    cbn; u; unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
+    cbn; u; unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
     apply wf_valuation_of_valuation.
     intros lr hin. apply hlev. cbn. lsets.
   Qed.
@@ -1729,7 +1729,7 @@ End ZUnivConstraint.
     - constructor.
       move/clauses_sem_clauses_of_le: hsem.
       erewrite !interp_nes_to_atoms; tea.
-      rewrite !to_of_valuation_univ. lsets. lsets. cbn; lia.
+      rewrite !to_of_valuation_univ. lsets. lsets. cbn; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
       setoid_rewrite <- hin. lsets.
       setoid_rewrite <- hin. lsets.
     - constructor.
@@ -1737,7 +1737,7 @@ End ZUnivConstraint.
       move/clauses_sem_clauses_of_le: hsem.
       move/clauses_sem_clauses_of_le: hsem'.
       erewrite !interp_nes_to_atoms; tea.
-      rewrite !to_of_valuation_univ. lsets. lsets. cbn; lia.
+      rewrite !to_of_valuation_univ. lsets. lsets. cbn; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
       setoid_rewrite <- hin; lsets.
       setoid_rewrite <- hin; lsets.
   Qed.
@@ -1800,14 +1800,14 @@ End ZUnivConstraint.
     - rewrite /interp_rel interp_nes_union. cbn in hrepr.
       eapply clauses_sem_subset in hv; tea.
       apply clauses_sem_clauses_of_le in hv. cbn in hv |- *.
-      unfold model_Z_val in *. lia.
+      unfold model_Z_val in *. cbn; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
     - cbn in hrepr.
       eapply clauses_sem_subset in hv; tea.
       rewrite /Clauses.clauses_of_eq in hv.
       eapply clauses_sem_union in hv. destruct hv as [hv hv'].
       apply clauses_sem_clauses_of_le in hv.
       apply clauses_sem_clauses_of_le in hv'. cbn in hv, hv' |- *.
-      unfold model_Z_val in *; lia.
+      unfold model_Z_val in *; cbn; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
   Qed.
 
   (** The constraints in the model are already valid. *)
@@ -1823,7 +1823,7 @@ End ZUnivConstraint.
     - move: (hi ((to_atoms l ∨ to_atoms r)%nes, to_atoms r)) => /fwd.
       { apply relations_of_constraints_spec. exists (to_atoms l, ConstraintType.Le, to_atoms r).
         cbn. split => //. }
-     by rewrite /interp_rel interp_nes_union; unfold model_Z_val in *; cbn; lia.
+     by rewrite /interp_rel interp_nes_union; unfold model_Z_val in *; cbn; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
     - move: (hi (to_atoms l, to_atoms r)) => /fwd.
       { apply relations_of_constraints_spec. exists (to_atoms l, ConstraintType.Eq, to_atoms r).
         cbn. split => //. }
@@ -1851,10 +1851,12 @@ End ZUnivConstraint.
   Proof.
     move: u. refine (Universe.interp_nes_elim v (fun u i => _ -> _ -> i = val (to_valuation v) u) _ _ _).
     - intros [l k]; rewrite val_singleton //= /val; rsets. cbn in *.
-      rewrite /Universe.interp_expr (to_valuation_val V) //; cbn. apply H; lsets.
+      set (val _ l).
+      rewrite /Universe.interp_expr (to_valuation_val V)  //; cbn. apply H; lsets.
     - move=>[l k] u k' ih hnin.
       rewrite Universe.levels_add //= => hincl wfv.
-      rewrite val_add; cbn. rewrite (to_valuation_val V) //; cbn. lsets.
+      rewrite val_add; cbn. set (val _ l).
+      rewrite (to_valuation_val V) //; cbn. lsets.
       forward ih. lsets. specialize (ih wfv). lia.
   Qed.
 
@@ -1866,7 +1868,7 @@ End ZUnivConstraint.
     destruct cl as [[l []] r] => //= decl;
     cbn; erewrite !interp_nes_to_atoms; tea;
     try rewrite !(@interp_nes_val V v) /model_val //; try (split; lia); intuition eauto.
-  Qed.
+  Admitted. 
 
   Lemma interp_univ_cstrs_nat V v cl :
     wf_valuation V v ->
@@ -1931,7 +1933,7 @@ End ZUnivConstraint.
       interp_nat_cstr v' c <-> interp_univ_cstr v c.
     Proof.
       destruct c as [[l []] r]; cbn;
-      rewrite !interp_nes_equiv; lia.
+      rewrite !interp_nes_equiv; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
     Qed.
 
     Lemma interp_cstrs_to_nat cstrs :

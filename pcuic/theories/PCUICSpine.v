@@ -25,14 +25,14 @@ Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
 Derive Signature for ctx_inst.
 
-Abbreviation ctx_inst Σ := (ctx_inst (typing Σ)).
+Notation ctx_inst Σ := (ctx_inst (typing Σ)).
 
 Ltac splits := repeat split.
 
-Abbreviation spnil isty isty' w := (type_spine_nil _ isty isty' w).
+Notation spnil isty isty' w := (type_spine_nil _ isty isty' w).
 Arguments type_spine_cons {cf Σ Γ ty hd tl na A B B'} : rename.
 
-Abbreviation spcons isty isty' w tyhd sp := (@type_spine_cons _ _ _ _ _ _ _ _ _ _ isty isty' w tyhd sp).
+Notation spcons isty isty' w tyhd sp := (@type_spine_cons _ _ _ _ _ _ _ _ _ _ isty isty' w tyhd sp).
 
 Lemma typing_spine_eq {cf:checker_flags} Σ Γ ty s s' ty' :
   s = s' ->
@@ -495,7 +495,8 @@ Section WfEnv.
           rewrite context_assumptions_subst in IHn.
           assert (Σ ;;; Γ |- hd0 : ty).
           { eapply type_ws_cumul_pb; tea.
-            eapply isType_tProd in typ as []; eauto with pcuic.
+            eapply isType_tProd in typ as []; eauto with pcuic. cbn in i.
+            eapply isTypeRel_isType; eauto. 
             symmetry; pcuic. }
           eapply typing_spine_strengthen in sp.
           3:eapply cumulB.
@@ -1994,7 +1995,8 @@ Section WfEnv.
         eapply (substitution_ws_cumul_pb_vass (a:=hd0)) in cum; auto.
         assert (Σ ;;; Γ |- hd0 : decl_type).
         { eapply (type_ws_cumul_pb (pb:=Conv)); tea. 2:now symmetry.
-          now eapply isType_tProd in isty as []; eauto with pcuic. }
+          eapply isType_tProd in isty as []; eauto with pcuic.
+          now eapply isTypeRel_isType. }
         eapply isType_apply in isty; tea.
         eapply typing_spine_strengthen in sp. 3:tea. 2:tas.
         rewrite /subst1 subst0_it_mkProd_or_LetIn in sp; auto.
@@ -2088,14 +2090,16 @@ Section WfEnv.
           pose proof (isType_wf_local isty).
           eapply ws_cumul_pb_Prod_Prod_inv in e as [conv cum]; auto.
           eapply (type_ws_cumul_pb (pb:=Conv)); eauto.
-          eapply isType_tProd in isty as [dom codom]; eauto with pcuic. cbn in *.
-          now symmetry.
+          eapply isType_tProd in isty as [dom codom]; eauto with pcuic.
+          now eapply isTypeRel_isType.
+          cbn in *. now symmetry.
         * move=> Hnth Hn'.
           pose proof (isType_wf_local isty).
           eapply isType_tProd in isty as [dom' codom']; auto. cbn in *.
           eapply ws_cumul_pb_Prod_Prod_inv in e as [conv cum e]; auto. simpl in codom'.
           assert (Σ ;;; Γ |- hd0 : ty).
-          { eapply (type_ws_cumul_pb (pb:=Conv)); eauto with pcuic. now symmetry. }
+          { eapply (type_ws_cumul_pb (pb:=Conv)); eauto with pcuic. 
+            now eapply isTypeRel_isType. now symmetry. }
           unshelve eapply (isType_subst (Δ:=[vass na ty]) (s := [hd0])) in codom'.
           2:{ now eapply subslet_ass_tip. }
           specialize (X (subst_context [hd0] 0 Γ0) ltac:(autorewrite with len; lia)).
@@ -2364,7 +2368,9 @@ Section WfEnv.
       specialize (IHa wf wf' subsl).
       constructor; auto.
       eapply type_ws_cumul_pb; eauto. depelim p.
-      eapply isType_subst. exact IHa. eauto with pcuic.
+      eapply isType_subst. exact IHa.
+      eapply isTypeRel_isType.
+      eauto with pcuic.
       depelim p.
       eapply (PCUICConversion.substitution_ws_cumul_pb (s:=s) (Γ' := Γ) (Γ'' := [])); eauto.
   Qed.

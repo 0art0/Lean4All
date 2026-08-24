@@ -26,7 +26,7 @@ From Stdlib Require Import ssreflect ssrbool ssrfun.
 Local Set Keyed Unification.
 Set Equations Transparent.
 
-Import MonadNotation.
+Import MRMonadNotation.
 From Stdlib Require Import Morphisms.
 
 Implicit Types (cf : checker_flags).
@@ -1023,6 +1023,7 @@ Section CheckEnv.
       rewrite subst_telescope_subst_context. cbn in *.
       have tyhd : Σ ;;; Γ |- hd0 : ty'.
       { eapply type_ws_cumul_pb; tea. eapply isType_tProd in isty as [].
+        eapply isTypeRel_isType.
         pcuic. eapply ws_cumul_pb_eq_le. now symmetry. }
       eapply X. now len.
       pcuic.

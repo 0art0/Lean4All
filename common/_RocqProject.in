@@ -1,4 +1,5 @@
 -R theories MetaRocq.Common
+-R ../utils/theories MetaRocq.Utils
 
 theories/Primitive.v
 theories/UnivConstraintType.v

@@ -5,11 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICInduction
      PCUICReflect PCUICEquality PCUICLiftSubst PCUICCases.
 
-Import MonadNotation.
-
-Import MonadNotation.
-
-Import MonadNotation.
+Import MRMonadNotation.
 
 From Equations.Prop Require Import DepElim.
 From Equations Require Import Equations.

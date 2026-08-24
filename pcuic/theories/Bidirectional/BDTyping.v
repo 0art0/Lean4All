@@ -11,15 +11,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
 From MetaRocq.Utils Require Export LibHypsNaming.
 From Stdlib Require Import ssreflect.
 Set Asymmetric Patterns.
-#[warning="-unknown-option"] Set Asymmetric Patterns No Implicits.
 From Equations.Type Require Import Relation.
 From Equations.Prop Require Import DepElim.
 From Equations Require Import Equations.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext) (Γ : context).
-
 Local Set Warnings "-postfix-notation-not-level-1".
-
 Reserved Notation " Σ ;;; Γ |- t ▹ T " (at level 50, Γ, t, T at next level).
 Reserved Notation " Σ ;;; Γ |- t ▹□ u " (at level 50, Γ, t, u at next level).
 Reserved Notation " Σ ;;; Γ |- t ▹Π ( na , A , B ) " (at level 50, Γ, t, na, A, B at next level).
@@ -127,7 +124,7 @@ Inductive infering `{checker_flags} (Σ : global_env_ext) (Γ : context) : term 
    primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
    declared_constant Σ prim_ty cdecl ->
    primitive_invariants (prim_val_tag p) cdecl ->
-   primitive_typing_hyps (checking Σ) Σ Γ p ->
+   primitive_typing_hyps checking Σ Γ p ->
    Σ ;;; Γ |- tPrim p ▹ prim_type p prim_ty
 
 with infering_sort `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> sort -> Type :=
@@ -238,8 +235,8 @@ Arguments lexprod [A B].
 
 Section BidirectionalInduction.
 
-  #[local] Abbreviation wfl_size := (All_local_env_sorting_size (@checking_size _ _) (@infering_sort_size _ _) _).
-  #[local] Abbreviation wfl_size_rel := (All_local_rel_sorting_size (@checking_size _ _) (@infering_sort_size _ _) _ _).
+  #[local] Notation wfl_size := (All_local_env_sorting_size (@checking_size _ _) (@infering_sort_size _ _) _).
+  #[local] Notation wfl_size_rel := (All_local_rel_sorting_size (@checking_size _ _) (@infering_sort_size _ _) _ _).
 
   Context `{cf : checker_flags}.
   Context (Σ : global_env_ext).
@@ -470,8 +467,8 @@ Section BidirectionalInduction.
       primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
       declared_constant Σ prim_ty cdecl ->
       primitive_invariants (prim_val_tag p) cdecl ->
-      primitive_typing_hyps (checking Σ) Σ Γ p ->
-      primitive_typing_hyps Pcheck Σ Γ p ->
+      primitive_typing_hyps checking Σ Γ p ->
+      primitive_typing_hyps (fun _ => Pcheck) Σ Γ p ->
       Pinfer Γ (tPrim p) (prim_type p prim_ty)) ->
 
     (forall (Γ : context) (t T : term) (u : sort),

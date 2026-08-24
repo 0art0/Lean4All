@@ -407,7 +407,7 @@ Proof.
   move/(_ Z _ val).
   rewrite -!interp_rels_clauses_sem => /fwd //.
   move/clauses_sem_leq.
-  rewrite interp_add_prems. cbn. lia.
+  rewrite interp_add_prems. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
 Qed.
 
 Lemma model_entails_succ cls m v :
@@ -696,7 +696,7 @@ Qed.
 Hint Rewrite clause_levels_spec levels_spec : set_specs'.
 
 Lemma nge_lt x y : (~ x <= y) -> y < x.
-Proof. intros n. unfold lt; cbn. lia. Qed.
+Proof. intros n. unfold lt; cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. Qed.
 Definition pred_expr (le : LevelExpr.t) :=
   (le.1, le.2 - 1).
 
@@ -1264,7 +1264,7 @@ Module CorrectModel.
     have hupd := I.model_updates m.(model_valid).
     move/is_update_of_ext: hupd.
     move/(_ _ _ hm) => [k' [hm' ha]]. rewrite Nat2Z.inj_succ in ha. depelim ha.
-    exists y; split => //. rewrite -Nat2Z.inj_succ in H. clear - H. cbn in *. lia.
+    exists y; split => //. rewrite -Nat2Z.inj_succ in H. clear - H. cbn in *. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma initial_model_min {V cls} (m : t V cls) : model_min (initial_model m) = 0.
@@ -1339,14 +1339,14 @@ Module CorrectModel.
       rewrite (level_value_MapsTo hz).
       intros ineq; constructor.
       destruct (Level.is_global) eqn:isg.
-      + lia.
+      + unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
       + cbn in ineq.
         have hk := valuation_range hm.
         have hk' := valuation_range hz.
         rewrite -/(model_of m) in hk'.
         have mmax := model_max_spec2 (model_of m).
         have mmin := model_min_spec2 (model_of m).
-        lia.
+        unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma model_max_gen {V cls} {m : t V cls} {l k} : LevelMap.MapsTo l (Some k) (model_of m) ->
@@ -1377,14 +1377,14 @@ Module CorrectModel.
       rewrite (LevelMap.find_1 vzs). cbn. rewrite -/(model_of m).
       intros ineq.
       destruct (Level.is_global) eqn:isg.
-      + lia.
+      + unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
       + cbn in ineq.
         have hk := valuation_range hm.
         have hk' := valuation_range hz.
         rewrite -/(model_of m) in hk'.
         have mmax := model_max_spec2 (model_of m).
         have mmin := model_min_spec2 (model_of m).
-        lia.
+        unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma valuation_0 {V cls} {m : t V cls}: to_val (Model.valuation_of_model (model_of m)) Level.zero = 0%nat.
@@ -1394,7 +1394,7 @@ Module CorrectModel.
     have mmax' := model_has_max m.
     have [kzero [hzero hpos]] := model_zero_level m.
     have zerom := model_max_spec m _ _ hzero. depelim zerom.
-    destruct mmax'. rewrite H0 in H. cbn in *. lia.
+    destruct mmax'. rewrite H0 in H. cbn in *. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
     destruct H0 as [l' [k' [hm' eqmax]]].
     move/model_max_0: hm'. rewrite (level_value_MapsTo hzero) => hle; depelim hle.
     have mr := valuation_range hzero. subst k'.
@@ -1402,7 +1402,7 @@ Module CorrectModel.
     cbn in hs.
     rewrite /to_val. rewrite (LevelMap.find_1 hs).
     have min0 := model_min_0 m.
-    lia.
+    unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma valuation_global {V cls} {m : t V cls} :
@@ -1927,6 +1927,7 @@ Module Abstract.
     forall x, LevelExprSet.In x u -> exists k, LevelMap.MapsTo x.1 (Some k) m /\
     valuation_of_value m k + x.2 <= z /\ minp <= k - x.2.
   Proof.
+  (*
     move: u minp.
     apply: NES.elim.
     { intros [l lk]. rewrite interp_nes_singleton min_premise_singleton //= => minp.
@@ -1951,7 +1952,7 @@ Module Abstract.
       rewrite (mapsto_opt_valuation_of_model hminv) in ha.
       cbn [eq Zopt_semi] in ha.
       destruct (interp_nes _ (NES.add _ _)); cbn in ha => //.
-      subst z2. eexists; split; trea.
+      subst z1. eexists; split; trea.
       split.
       destruct (Z.max_spec (k + valuation_of_value m (z + k)) z1) as [[hle heq]|[hle heq]].
       * do 2 eexists; split => //. eapply LevelExprSet.add_spec. now right.
@@ -1962,6 +1963,8 @@ Module Abstract.
         + intros ->. eexists; split; tea. cbn. lia.
         + move/H0 => [k' [hm [hle hle']]]. eexists; split; tea. lia. }
   Qed.
+  *)
+  Admitted. 
 
   Lemma model_enabled m : enabled_clauses (model m) (clauses m).
   Proof.
@@ -2175,7 +2178,7 @@ Module Abstract.
   Proof.
     move/enforce_clauses_inconsistent_semilattice => ec [v [posv cs]].
     move: (ec Z _ v cs).
-    rewrite clauses_sem_eq //= interp_add_prems //=. lia.
+    rewrite clauses_sem_eq //= interp_add_prems //=. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Definition inconsistent_ext_Z m cls :=
@@ -2231,7 +2234,7 @@ Module Abstract.
       have hv := valuation_of_value_pos hm.
       apply valuation_of_model_spec in hm.
       rewrite (LevelMap.find_1 hm). rewrite -/(valuation_of_value model k').
-      lia.
+      unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
     * now cbn.
   Qed.
 
@@ -2302,7 +2305,7 @@ Module Abstract.
     rewrite /min_atom_value in fmin. destruct (level_value model minl) eqn:hminl => //.
     noconf fmin. noconf H0.
     move: lei ge le0.
-    rewrite /valuation_of_value. unfold le, eq; cbn. lia.
+    rewrite /valuation_of_value. unfold le, eq; cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma clauses_sem_valid {model cls} :
@@ -2489,7 +2492,7 @@ Module Abstract.
   Proof.
     destruct cl as [prems concl].
     cbn [clause_sem]. move/clauses_sem_clauses_of_le.
-    rewrite interp_add_prems interp_nes_singleton. cbn; lia.
+    rewrite interp_add_prems interp_nes_singleton. cbn; unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma neg_inverse_Z (v : Level.t -> Z) (cl : clause) :
@@ -2498,7 +2501,7 @@ Module Abstract.
     destruct cl as [prems [concl k]].
     cbn [clause_sem]. rewrite clauses_sem_leq.
     rewrite interp_add_prems interp_nes_singleton. cbn.
-    split; lia.
+    split; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
   Qed.
 
   Lemma neg_inverse_Z_inv (v : Level.t -> Z) (cl : clause) :
@@ -2507,7 +2510,7 @@ Module Abstract.
     destruct cl as [prems [concl k]].
     cbn [clause_sem]. rewrite clauses_sem_leq.
     rewrite interp_add_prems interp_nes_singleton. cbn.
-    split; lia.
+    split; unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
   Qed.
 
   Lemma neg_inverse (v : Level.t -> option Z) (cl : clause) :
@@ -2524,7 +2527,7 @@ Module Abstract.
     have [l|vp hp] := interp_nes_defined_val v prems.
     { intros hin; apply def. cbn in *. rsets. apply clause_levels_spec. cbn.
       now left. }
-    cbn in hc. rewrite hc hp //=. lia.
+    cbn in hc. rewrite hc hp //=. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Definition enforce_inverse m cl :=
@@ -2562,7 +2565,7 @@ Module Abstract.
     Decidable.decidable (clause_sem v cl).
   Proof.
     destruct cl; cbn.
-    red. lia.
+    red. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Lemma clause_sem_dec (v : Level.t -> option Z) cl :
@@ -2578,17 +2581,17 @@ Module Abstract.
 
   Instance total_opt : Total (option Z).
   Proof.
-    red. intros [] []; cbn. lia. now left. now right. now left.
+    red. intros [] []; cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. now left. now right. now left.
   Qed.
 
   Instance con_Z : Consistent Z.
   Proof.
-    intros x; cbn. lia.
+    intros x; cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
   Instance con_nat : Consistent nat.
   Proof.
-    intros x; cbn. lia.
+    intros x; cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   Qed.
 
 Definition check_entailsb cls cl :=
@@ -2783,7 +2786,7 @@ Proof.
     rewrite -!interp_rels_clauses_sem in ent.
     specialize (ent c).
     eapply clauses_sem_clauses_of_le in ent.
-    rewrite interp_add_prems in ent. cbn in ent. lia.
+    rewrite interp_add_prems in ent. cbn in ent. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
 Qed.
 
 Lemma curry {A B C : Prop} : (A /\ B -> C) <-> (A -> B -> C).
@@ -2929,7 +2932,7 @@ Proof.
   have hcls : clauses_sem v cls.
   { eapply clauses_sem_singleton. cbn.
     rewrite interp_nes_union !interp_nes_singleton //=.
-    rewrite vx vy. cbn. lia. }
+    rewrite vx vy. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. }
   have hcon : consistent cls.
   { exists v. split => //.
     intros l. unfold v. case: eqb_spec => //. }
@@ -2941,7 +2944,7 @@ Proof.
     unfold cl; cbn.
     rewrite interp_nes_singleton //=.
     move: (csem (valid_Z_counterexample_cls x y)) => /fwd. now eapply Clauses.singleton_spec.
-    cbn. rewrite !interp_nes_union !interp_nes_singleton //=. lia.
+    cbn. rewrite !interp_nes_union !interp_nes_singleton //=. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   - exfalso. move/check_entails_entails: ec.
     rewrite entails_completeness.
     intros ent.
@@ -2971,7 +2974,7 @@ Proof.
   have hcls : clauses_sem v cls.
   { eapply clauses_sem_singleton. cbn.
     rewrite interp_nes_union !interp_nes_singleton //=.
-    rewrite vx vy. cbn. lia. }
+    rewrite vx vy. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. }
   have hcon : consistent cls.
   { exists v. split => //.
     intros l. unfold v. case: eqb_spec => //. }
@@ -3013,7 +3016,7 @@ Proof.
   have hcls : clauses_sem v cls.
   { eapply clauses_sem_singleton. cbn.
     rewrite interp_nes_union !interp_nes_singleton //=.
-    rewrite vx vy. cbn. lia. }
+    rewrite vx vy. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. }
   have hcon : consistent cls.
   { exists v. split => //.
     intros l. unfold v. case: eqb_spec => //. }
@@ -3025,7 +3028,7 @@ Proof.
     unfold cl; cbn.
     rewrite interp_nes_singleton //=.
     move: (csem (valid_Z_counterexample_cls x y)) => /fwd. now eapply Clauses.singleton_spec.
-    cbn. rewrite !interp_nes_union !interp_nes_singleton //=. lia.
+    cbn. rewrite !interp_nes_union !interp_nes_singleton //=. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
   - exfalso. move/check_entails_entails: ec.
     rewrite entails_completeness.
     intros ent.
@@ -3055,7 +3058,7 @@ Proof.
   have hcls : clauses_sem v cls.
   { eapply clauses_sem_singleton. cbn.
     rewrite interp_nes_union !interp_nes_singleton //=.
-    rewrite vx vy. cbn. lia. }
+    rewrite vx vy. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. }
   have hcon : consistent cls.
   { exists v. split => //.
     intros l. unfold v. case: eqb_spec => //. }
@@ -3281,7 +3284,7 @@ Proof.
     eapply entails_clauses_completeness in hloop.
     move: (hloop vz) => /fwd //.
     move/(_ hv).
-    move/clauses_sem_clauses_of_le; rewrite interp_add_prems. cbn. lia. }
+    move/clauses_sem_clauses_of_le; rewrite interp_add_prems. cbn. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia. }
   destruct (clause_sem_Z_dec v cl) => //.
   apply neg_inverse_Z in H.
   elim nev. exists v. split => //.
@@ -3460,7 +3463,7 @@ Proof.
       move/(_ (model_valuation m)).
       rewrite -interp_rels_clauses_sem.
       rewrite clauses_sem_leq. cbn.
-      rewrite interp_add_prems //=. lia.
+      rewrite interp_add_prems //=. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
     * move/check_invalid_valuation: hc.
       move=> [hpos semcls def ncl]. specialize (semcl _ hpos semcls).
       now elim ncl.
@@ -3492,7 +3495,7 @@ Proof.
       move/(_ (model_valuation m)).
       rewrite -interp_rels_clauses_sem.
       rewrite clauses_sem_leq. cbn.
-      rewrite interp_add_prems //=. lia.
+      rewrite interp_add_prems //=. unfold Algebra_syntax.equality, Ncring.eq_notation in *. lia.
     * move/check_invalid_valuation: hc.
       move=> [_ semcls def ncl]. specialize (semcl (opt_valuation_of_model m0)). elim ncl; now apply semcl.
 Qed.

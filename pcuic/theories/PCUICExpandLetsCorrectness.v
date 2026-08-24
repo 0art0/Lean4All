@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICOnOne PCUICCases 
 From MetaRocq.PCUIC Require Import PCUICExpandLets.
 Set Warnings "+notation-overridden".
 
-Import MonadNotation.
+Import MRMonadNotation.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext). (* Use {cf} to parameterize by checker_flags where needed *)
 
@@ -122,7 +122,7 @@ Proof.
  - econstructor. constructor.
  - destruct a as [na [b|] ty]; cbn.
    + constructor. intros ass; depelim ass.
-   + elim: IHΓ; constructor; pcuic.
+   + elim: IHΓ; constructor; pcuic. 
      apply n; now depelim H.
 Qed.
 
@@ -932,7 +932,7 @@ Section wtsub.
       All (fun d => wt Γ d.(dtype) × wt (Γ ,,, fix_context mfix) d.(dbody)) mfix
     | tEvar _ l => False
     | tRel i => wf_local Σ Γ
-    | tPrim p => primitive_typing_hyps (fun Γ t T => wt Γ t) Σ Γ p
+    | tPrim p => primitive_typing_hyps (fun Σ Γ t T => wt Γ t) Σ Γ p
     | _ => unit
     end.
   Import PCUICGeneration PCUICInversion.
@@ -1885,8 +1885,8 @@ Definition cf' cf :=
      indices_matter := cf.(@indices_matter);
      lets_in_constructor_types := false |}.
 
-Abbreviation wf_trans Σ := (@wf (cf' _) (trans_global_env Σ.1)).
-Abbreviation wf_ext_trans Σ := (@wf_ext (cf' _) (trans_global Σ)).
+Notation wf_trans Σ := (@wf (cf' _) (trans_global_env Σ.1)).
+Notation wf_ext_trans Σ := (@wf_ext (cf' _) (trans_global Σ)).
 
 Lemma trans_red1 {cf} (Σ : global_env_ext) {wfΣ : wf Σ} {wfΣ' : wf_trans Σ} Γ T U :
   red1 Σ Γ T U ->
@@ -5441,8 +5441,7 @@ Proof.
   - solve_all.
   - rewrite trans_mkApps; eapply expanded_tConstruct_app.
     unshelve eapply (trans_declared_constructor (empty_ext Σ)) in H.
-    all:match goal with |- declared_constructor _ _ _ _ _ => eauto | _ => idtac end.
-    len.
+    4:eauto. len.
     cbn. now rewrite context_assumptions_smash_context context_assumptions_map /=.
     solve_all.
   - depelim H0; constructor; cbn; eauto. solve_all.

@@ -1,4 +1,7 @@
 -R theories MetaRocq.SafeChecker
+-R ../utils/theories MetaRocq.Utils
+-R ../common/theories MetaRocq.Common
+-R ../PCUIC/theories MetaRocq.PCUIC
 
 theories/PCUICEqualityDec.v
 theories/PCUICErrors.v
