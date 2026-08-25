@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICLiftSubst PCUICEquality PCUICUnivSubst
-     PCUICReduction.
+     PCUICReduction PCUICTyping.
 
 Set Default Goal Selector "!".
 
@@ -18,17 +18,19 @@ Notation " Σ ⊢ t <===[ pb ] u" := (compare_term Σ Σ pb t u) (at level 50, t
 
 (** ** Cumulativity *)
 
-Inductive cumulAlgo_gen `{checker_flags} (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> Type :=
-| cumul_refl t u : Σ ⊢ t <===[ pb ] u -> Σ ;;; Γ |- t <=[pb] u
-| cumul_red_l t u v : Σ ;;; Γ |- t ⇝ v -> Σ ;;; Γ |- v <=[pb] u -> Σ ;;; Γ |- t <=[pb] u
-| cumul_red_r t u v : Σ ;;; Γ |- t <=[pb] v -> Σ ;;; Γ |- u ⇝ v -> Σ ;;; Γ |- t <=[pb] u
-where " Σ ;;; Γ |- t <=[ pb ] u " := (cumulAlgo_gen Σ Γ pb t u) : type_scope.
+Inductive cumulAlgo_gen `{checker_flags} (typing : global_env_ext -> context -> term -> term -> Type) (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> Type :=
+| cumul_refl t u : Σ ⊢ t <===[ pb ] u -> cumulAlgo_gen typing Σ Γ pb t u
+| cumul_red_l t u v : Σ ;;; Γ |- t ⇝ v -> cumulAlgo_gen typing Σ Γ pb v u -> cumulAlgo_gen typing Σ Γ pb t u
+| cumul_red_r t u v : cumulAlgo_gen typing Σ Γ pb t v -> Σ ;;; Γ |- u ⇝ v -> cumulAlgo_gen typing Σ Γ pb t u
+| cumul_PI t u A : typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort sSProp) -> cumulAlgo_gen typing Σ Γ pb t u.
 
-Notation " Σ ;;; Γ |- t = u " := (cumulAlgo_gen Σ Γ Conv t u) (at level 50, Γ, t, u at next level) : type_scope.
-Notation " Σ ;;; Γ |- t <= u " := (cumulAlgo_gen Σ Γ Cumul t u) (at level 50, Γ, t, u at next level) : type_scope.
+Notation " Σ ;;; Γ |- t <=[ pb ] u " := (cumulAlgo_gen typing Σ Γ pb t u) : type_scope.
 
-Abbreviation cumulAlgo Σ Γ := (cumulAlgo_gen Σ Γ Cumul).
-Abbreviation convAlgo Σ Γ := (cumulAlgo_gen Σ Γ Conv).
+Notation " Σ ;;; Γ |- t = u " := (cumulAlgo_gen typing Σ Γ Conv t u) (at level 50, Γ, t, u at next level) : type_scope.
+Notation " Σ ;;; Γ |- t <= u " := (cumulAlgo_gen typing Σ Γ Cumul t u) (at level 50, Γ, t, u at next level) : type_scope.
+
+Abbreviation cumulAlgo Σ Γ := (cumulAlgo_gen typing Σ Γ Cumul).
+Abbreviation convAlgo Σ Γ := (cumulAlgo_gen typing Σ Γ Conv).
 
 #[global]
 Hint Resolve cumul_refl : pcuic.
@@ -40,23 +42,24 @@ Module PCUICConversionParAlgo <: EnvironmentTyping.ConversionParSig PCUICTerm PC
 End PCUICConversionParAlgo.
 
 #[global]
-Instance cumul_pb_decls_refl {cf:checker_flags} pb Σ Γ Γ' : Reflexive (cumul_pb_decls cumulAlgo_gen pb Σ Γ Γ').
+Instance cumul_pb_decls_refl {cf:checker_flags} pb Σ Γ Γ' : Reflexive (cumul_pb_decls (cumulAlgo_gen typing) pb Σ Γ Γ').
 Proof.
   intros x. destruct x as [na [b|] ty]; constructor; auto.
   all:constructor; reflexivity.
 Qed.
 
 #[global]
-Instance conv_decls_refl {cf:checker_flags} Σ Γ Γ' : Reflexive (conv_decls cumulAlgo_gen Σ Γ Γ') := _.
+Instance conv_decls_refl {cf:checker_flags} Σ Γ Γ' : Reflexive (conv_decls (cumulAlgo_gen typing) Σ Γ Γ') := _.
 #[global]
-Instance cumul_decls_refl {cf:checker_flags} Σ Γ Γ' : Reflexive (cumul_decls cumulAlgo_gen Σ Γ Γ') := _.
+Instance cumul_decls_refl {cf:checker_flags} Σ Γ Γ' : Reflexive (cumul_decls (cumulAlgo_gen typing) Σ Γ Γ') := _.
 
-Lemma cumul_alt `{cf : checker_flags} Σ Γ pb t u :
+(* Lemma cumul_alt `{cf : checker_flags} Σ Γ pb t u :
   Σ ;;; Γ |- t <=[pb] u <~> ∑ v v', red Σ Γ t v × red Σ Γ u v' × Σ ⊢ v <===[ pb ] v'.
 Proof.
   split.
   - induction 1.
     + exists t, u. intuition auto.
+    +  
     + destruct IHX as (v' & v'' & redv & redv' & leqv).
       exists v', v''. intuition auto. now eapply red_step.
     + destruct IHX as (v' & v'' & redv & redv' & leqv).
@@ -69,10 +72,10 @@ Proof.
     ** constructor; auto.
     ** econstructor 3; eauto.
     * econstructor 2; eauto.
-Qed.
+Qed. *)
 
 #[global]
-Instance cumul_refl' {cf:checker_flags} Σ Γ pb : Reflexive (cumulAlgo_gen Σ Γ pb).
+Instance cumul_refl' {cf:checker_flags} Σ Γ pb : Reflexive (cumulAlgo_gen typing Σ Γ pb).
 Proof.
   intro; constructor; reflexivity.
 Qed.
@@ -132,6 +135,7 @@ Proof.
   - destruct IHX as [H1 H2]. split.
     * econstructor 3; eassumption.
     * econstructor 2; eassumption.
+  - split; econstructor 4; eauto.  
 Qed.
 
 Lemma conv_cumul {cf:checker_flags} Σ Γ t u :
@@ -244,6 +248,7 @@ Proof.
   - eapply red_conv_conv.
     + eapply red1_red in r. eauto.
     + eauto.
+  - econstructor 4; eauto. 
 Qed.
 
 Definition eq_termp_napp {cf:checker_flags} (Σ : global_env_ext) (pb: conv_pb) napp :=
@@ -261,7 +266,8 @@ Proof.
   all: typeclasses eauto.
 Qed.
 
-Lemma cumul_App_l {cf:checker_flags} :
+(** This lemma requires more properties on typing inversion for Pi types *)
+(* Lemma cumul_App_l {cf:checker_flags} :
   forall {Σ Γ f g x},
     Σ ;;; Γ |- f <= g ->
     Σ ;;; Γ |- tApp f x <= tApp g x.
@@ -276,21 +282,21 @@ Proof.
   - eapply cumul_red_r ; try eassumption.
     econstructor. assumption.
 Qed.
-
+ *)
 Section ContextConversion.
   Context {cf : checker_flags}.
   Context (Σ : global_env_ext).
 
-  Abbreviation conv_context Γ Γ' := (All2_fold (conv_decls cumulAlgo_gen Σ) Γ Γ').
-  Abbreviation cumul_context Γ Γ' := (All2_fold (cumul_decls cumulAlgo_gen Σ) Γ Γ').
+  Abbreviation conv_context Γ Γ' := (All2_fold (conv_decls (cumulAlgo_gen typing) Σ) Γ Γ').
+  Abbreviation cumul_context Γ Γ' := (All2_fold (cumul_decls (cumulAlgo_gen typing) Σ) Γ Γ').
 
-  Global Instance conv_ctx_refl : Reflexive (All2_fold (conv_decls cumulAlgo_gen Σ)).
+  Global Instance conv_ctx_refl : Reflexive (All2_fold (conv_decls (cumulAlgo_gen typing) Σ)).
   Proof using Type.
     intro Γ; induction Γ; try econstructor; auto.
     destruct a as [na [b|] ty]; constructor; auto; pcuic; eapply conv_refl'.
   Qed.
 
-  Global Instance cumul_ctx_refl : Reflexive (All2_fold (cumul_decls cumulAlgo_gen Σ)).
+  Global Instance cumul_ctx_refl : Reflexive (All2_fold (cumul_decls (cumulAlgo_gen typing) Σ)).
   Proof using Type.
     intro Γ; induction Γ; try econstructor; auto.
     destruct a as [na [b|] ty];

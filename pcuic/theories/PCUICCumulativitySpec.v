@@ -60,7 +60,9 @@ Definition cumul_Construct_univ {cf} (Σ : global_env_ext) pb  i k napp :=
 
 (** * Definition of cumulativity and conversion relations *)
 Local Unset Elimination Schemes.
-Inductive cumulSpec0 {cf : checker_flags} (Σ : global_env_ext) Γ (pb : conv_pb) : term -> term -> Type :=
+Inductive cumulSpec0 {cf : checker_flags} 
+  (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type)
+  (Σ : global_env_ext) Γ (pb : conv_pb) : term -> term -> Type :=
 
 (* transitivity *)
 
@@ -199,15 +201,17 @@ Inductive cumulSpec0 {cf : checker_flags} (Σ : global_env_ext) Γ (pb : conv_pb
     nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
     Σ ;;; Γ ⊢ tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) ≤s[pb] arg
 
-where " Σ ;;; Γ ⊢ t ≤s[ pb ] u " := (@cumulSpec0 _ Σ Γ pb t u) : type_scope.
+(** Proof Irrelveance *)
+| cumul_PI : forall t u A,
+    typing Σ Γ t A ->
+    typing Σ Γ u A ->
+    typing Σ Γ A (tSort sSProp) ->
+    Σ ;;; Γ ⊢ t ≤s[pb] u
 
-Definition convSpec `{checker_flags} (Σ : global_env_ext) Γ := cumulSpec0 Σ Γ Conv.
-Definition cumulSpec `{checker_flags} (Σ : global_env_ext) Γ := cumulSpec0 Σ Γ Cumul.
+where " Σ ;;; Γ ⊢ t ≤s[ pb ] u " := (@cumulSpec0 _ _ Σ Γ pb t u) : type_scope.
 
-(* ** Syntactic cumulativity up-to universes *)
-
-Notation " Σ ;;; Γ |- t <=s u " := (@cumulSpec _ Σ Γ t u) (at level 50, Γ, t, u at next level).
-Notation " Σ ;;; Γ |- t =s u " := (@convSpec _ Σ Γ t u) (at level 50, Γ, t, u at next level).
+Definition convSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.
+Definition cumulSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Cumul.
 
 Include PCUICConversion.
 
@@ -221,32 +225,33 @@ Notation " Σ ⊢ Γ ≤s Δ " := (@cumul_pb_context _ Cumul Σ Γ Δ) (at level
 Notation " Σ ⊢ Γ =s Δ " := (@cumul_pb_context _ Conv Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
 
 #[global]
-Instance cumul_spec_refl {cf:checker_flags} Σ Γ pb : Reflexive (cumulSpec0 Σ Γ pb).
+Instance cumul_spec_refl {cf:checker_flags} typing Σ Γ pb : Reflexive (cumulSpec0 typing Σ Γ pb).
 Proof. intro; constructor 3. Qed.
 
 #[global]
-Instance conv_refl' {cf:checker_flags} Σ Γ : Reflexive (convSpec Σ Γ) := _.
+Instance conv_refl' {cf:checker_flags} typing Σ Γ : Reflexive (convSpec typing Σ Γ) := _.
 
 #[global]
-Instance cumul_pb_decls_refl {cf:checker_flags} pb Σ Γ Γ' : Reflexive (cumul_pb_decls cumulSpec0 pb Σ Γ Γ').
+Instance cumul_pb_decls_refl {cf:checker_flags} pb typing Σ Γ Γ' : Reflexive (cumul_pb_decls (cumulSpec0 typing) pb Σ Γ Γ').
 Proof.
   intros x. destruct x as [na [b|] ty]; constructor; auto.
   all:constructor; reflexivity.
 Qed.
 
 #[global]
-Instance conv_decls_refl {cf:checker_flags} Σ Γ Γ' : Reflexive (conv_decls cumulSpec0 Σ Γ Γ') := _.
+Instance conv_decls_refl {cf:checker_flags} typing Σ Γ Γ' : Reflexive (conv_decls (cumulSpec0 typing) Σ Γ Γ') := _.
 #[global]
-Instance cumul_decls_refl {cf:checker_flags} Σ Γ Γ' : Reflexive (cumul_decls cumulSpec0 Σ Γ Γ') := _.
+Instance cumul_decls_refl {cf:checker_flags} typing Σ Γ Γ' : Reflexive (cumul_decls (cumulSpec0 typing) Σ Γ Γ') := _.
 
 Section ContextConversion.
   Context {cf : checker_flags}.
+  Context (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type).
   Context (Σ : global_env_ext).
 
-  Abbreviation conv_context := (conv_context cumulSpec0 Σ).
-  Abbreviation cumul_context := (cumul_context cumulSpec0 Σ).
+  Abbreviation conv_context := (conv_context (cumulSpec0 typing) Σ).
+  Abbreviation cumul_context := (cumul_context (cumulSpec0 typing) Σ).
 
-  Global Instance cumul_pb_ctx_refl pb : Reflexive (cumul_pb_context cumulSpec0 pb Σ).
+  Global Instance cumul_pb_ctx_refl pb : Reflexive (cumul_pb_context (cumulSpec0 typing)  pb Σ).
   Proof using Type.
     intro Γ; induction Γ; try econstructor; auto.
     reflexivity.
@@ -264,20 +269,20 @@ Section ContextConversion.
 End ContextConversion.
 
 Lemma cumulSpec0_rect :
-  forall cf (Σ : global_env_ext)
-         (P : forall cf Σ Γ pb u v, @cumulSpec0 cf Σ Γ pb u v -> Type),
+  forall cf typing (Σ : global_env_ext)
+         (P : forall cf Σ Γ pb u v, @cumulSpec0 cf typing Σ Γ pb u v -> Type),
 
     (* beta *)
     (forall (Γ : context) (pb : conv_pb) (na : aname) (t b a : term),
-        P cf Σ Γ pb (tApp (tLambda na t b) a) (b {0 := a}) (cumul_beta _ _ _ _ _ _ _)) ->
+        P cf Σ Γ pb (tApp (tLambda na t b) a) (b {0 := a}) (cumul_beta _ _ _ _ _ _ _ _)) ->
 
     (* let *)
     (forall (Γ : context) (pb : conv_pb) (na : aname) (b t b' : term),
-        P cf Σ Γ pb (tLetIn na b t b') (b' {0 := b}) (cumul_zeta _ _ _ _ _ _ _)) ->
+        P cf Σ Γ pb (tLetIn na b t b') (b' {0 := b}) (cumul_zeta _ _ _ _ _ _ _ _)) ->
 
     (forall (Γ : context) (pb : conv_pb) (i : nat) (body : term)
             (pf : option_map decl_body (nth_error Γ i) = Some (Some body)),
-        P cf Σ Γ pb (tRel i) ((lift0 (S i)) body) (cumul_rel _ _ _ _ _ pf)) ->
+        P cf Σ Γ pb (tRel i) ((lift0 (S i)) body) (cumul_rel _ _ _ _ _ _ pf)) ->
 
     (* iota *)
     (forall (Γ : context) (pb : conv_pb) (ci : case_info) (c : nat) (u : Instance.t) (args : list term)
@@ -286,27 +291,27 @@ Lemma cumulSpec0_rect :
             (Hnargs : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat),
         P cf Σ Γ pb (tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs)
           (iota_red ci.(ci_npar) p args br)
-          (cumul_iota _ _ _ _ _ _ _ _ _ _ Hbrs Hnargs)) ->
+          (cumul_iota _ _ _ _ _ _ _ _ _ _ _ Hbrs Hnargs)) ->
 
     (* fix unfolding *)
     (forall (Γ : context) (pb : conv_pb) (mfix : mfixpoint term) (idx : nat) (args : list term) (narg : nat) (fn : term)
             (Hufix : unfold_fix mfix idx = Some (narg, fn))
             (Hisctor : is_constructor narg args = true),
         P cf Σ Γ pb (mkApps (tFix mfix idx) args) (mkApps fn args)
-          (cumul_fix _ _ _ _ _ _ _ _ Hufix Hisctor)) ->
+          (cumul_fix _ _ _ _ _ _ _ _ _ Hufix Hisctor)) ->
 
     (* cofix unfolding *)
     (forall (Γ : context) (pb : conv_pb) ci (p : predicate term) (mfix : mfixpoint term) (idx : nat)
             (args : list term) (narg : nat) (fn : term) (brs : list (branch term))
             (Hucofix : unfold_cofix mfix idx = Some (narg, fn)),
         P cf Σ Γ pb (tCase ci p (mkApps (tCoFix mfix idx) args) brs) (tCase ci p (mkApps fn args) brs)
-          (cumul_cofix_case _ _ _ _ _ _ _ _ _ _ _ Hucofix)) ->
+          (cumul_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ Hucofix)) ->
 
     (forall (Γ : context) (pb : conv_pb) (p : projection) (mfix : mfixpoint term) (idx : nat) (args : list term)
             (narg : nat) (fn : term)
             (Hucofix : unfold_cofix mfix idx = Some (narg, fn)),
         P cf Σ Γ pb (tProj p (mkApps (tCoFix mfix idx) args)) (tProj p (mkApps fn args))
-          (cumul_cofix_proj _ _ _ _ _ _ _ _ _ Hucofix)) ->
+          (cumul_cofix_proj _ _ _ _ _ _ _ _ _ _ Hucofix)) ->
 
     (* constant unfolding *)
     (forall (Γ : context) (pb : conv_pb) c (decl : constant_body) (body : term)
@@ -314,92 +319,92 @@ Lemma cumulSpec0_rect :
             (u : Instance.t)
             (Hdecl_body : cst_body decl = Some body),
         P cf Σ Γ pb (tConst c u) (subst_instance u body)
-          (cumul_delta _ _ _ _ _ _ Hdecl_decl _ Hdecl_body)) ->
+          (cumul_delta _ _ _ _ _ _ _ Hdecl_decl _ Hdecl_body)) ->
 
     (* Proj *)
     (forall (Γ : context) (pb : conv_pb)p (args : list term) (u : Instance.t)
             (arg : term)
             (Hargs : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg),
         P cf Σ Γ pb (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) arg
-          (cumul_proj _ _ _ _ _ _ _ Hargs)) ->
+          (cumul_proj _ _ _ _ _ _ _ _ Hargs)) ->
 
     (* transitivity *)
     (forall (Γ : context) (pb : conv_pb) (t u v : term)
             (Hclosed_ctx : is_closed_context Γ) (Hopen_term : is_open_term Γ u)
-            (Htu : cumulSpec0 Σ Γ pb t u) (_ : P cf Σ Γ pb t u Htu)
-            (Huv : cumulSpec0 Σ Γ pb u v) (_ : P cf Σ Γ pb u v Huv),
+            (Htu : cumulSpec0 typing Σ Γ pb t u) (_ : P cf Σ Γ pb t u Htu)
+            (Huv : cumulSpec0 typing Σ Γ pb u v) (_ : P cf Σ Γ pb u v Huv),
         P cf Σ Γ pb t v
-          (cumul_Trans _ _ _ _ _ _ Hclosed_ctx Hopen_term Htu Huv)) ->
+          (cumul_Trans _ _ _ _ _ _ _ Hclosed_ctx Hopen_term Htu Huv)) ->
 
     (* symmetry *)
     (forall (Γ : context) (pb : conv_pb) (t u : term)
-            (Hut : cumulSpec0 Σ Γ Conv u t) (_ : P cf Σ Γ Conv u t Hut),
+            (Hut : cumulSpec0 typing Σ Γ Conv u t) (_ : P cf Σ Γ Conv u t Hut),
         P cf Σ Γ pb t u
-          (cumul_Sym _ _ _ _ _ Hut)) ->
+          (cumul_Sym _ _ _ _ _ _ Hut)) ->
 
     (* reflexivity *)
     (forall (Γ : context) (pb : conv_pb) (t : term),
         P cf Σ Γ pb t t
-          (cumul_Refl _ _ _ _)) ->
+          (cumul_Refl _ _ _ _ _)) ->
 
     (* congruence rules *)
 
     (forall (Γ : context) (pb : conv_pb) (ev : nat) (l l' : list term)
-            (H : All2 (cumulSpec0 Σ Γ Conv) l l') (_ : All2_dep (P cf Σ Γ Conv) H),
+            (H : All2 (cumulSpec0 typing Σ Γ Conv) l l') (_ : All2_dep (P cf Σ Γ Conv) H),
         P cf Σ Γ pb (tEvar ev l) (tEvar ev l')
-          (cumul_Evar _ _ _ _ _ _ H)) ->
+          (cumul_Evar _ _ _ _ _ _ _ H)) ->
 
     (forall (Γ : context) (pb : conv_pb) (t t' u u' : term)
-            (Htt' : cumulSpec0 Σ Γ pb t t') (_ : P cf Σ Γ pb t t' Htt')
-            (Huu' : cumulSpec0 Σ Γ Conv u u') (_ : P cf Σ Γ Conv u u' Huu'),
+            (Htt' : cumulSpec0 typing Σ Γ pb t t') (_ : P cf Σ Γ pb t t' Htt')
+            (Huu' : cumulSpec0 typing Σ Γ Conv u u') (_ : P cf Σ Γ Conv u u' Huu'),
         P cf Σ Γ pb (tApp t u) (tApp t' u')
-          (cumul_App _ _ _ _ _ _ _ Htt' Huu')) ->
+          (cumul_App _ _ _ _ _ _ _ _ Htt' Huu')) ->
 
     (forall (Γ : context) (pb : conv_pb) (na na' : aname) (ty ty' t t' : term)
             (Hna : eq_binder_annot na na')
-            (Hty : cumulSpec0 Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
-            (Ht : cumulSpec0 Σ (Γ ,, vass na ty) Conv t t') ( _ : P cf Σ (Γ ,, vass na ty) Conv t t' Ht),
+            (Hty : cumulSpec0 typing Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
+            (Ht : cumulSpec0 typing Σ (Γ ,, vass na ty) Conv t t') ( _ : P cf Σ (Γ ,, vass na ty) Conv t t' Ht),
         P cf Σ Γ pb (tLambda na ty t) (tLambda na' ty' t')
-          (cumul_Lambda _ _ _ _ _ _ _ _ _ Hna Hty Ht)) ->
+          (cumul_Lambda _ _ _ _ _ _ _ _ _ _ Hna Hty Ht)) ->
 
     (forall (Γ : context) (pb : conv_pb) (na na' : binder_annot name) (a a' b b' : term)
             (Hna : eq_binder_annot na na')
-            (Ha : cumulSpec0 Σ Γ Conv a a') (_ : P cf Σ Γ Conv a a' Ha)
-            (Hb : cumulSpec0 Σ (Γ,, vass na a) pb b b') (_ : P cf Σ (Γ,, vass na a) pb b b' Hb),
+            (Ha : cumulSpec0 typing Σ Γ Conv a a') (_ : P cf Σ Γ Conv a a' Ha)
+            (Hb : cumulSpec0 typing Σ (Γ,, vass na a) pb b b') (_ : P cf Σ (Γ,, vass na a) pb b b' Hb),
         P cf Σ Γ pb (tProd na a b) (tProd na' a' b')
-          (cumul_Prod _ _ _ _ _ _ _ _ _ Hna Ha Hb)) ->
+          (cumul_Prod _ _ _ _ _ _ _ _ _ _ Hna Ha Hb)) ->
 
     (forall (Γ : context) (pb : conv_pb) (na na' : binder_annot name) (t t' ty ty' u u' : term)
             (Hna : eq_binder_annot na na')
-            (Ht : cumulSpec0 Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Ht)
-            (Hty : cumulSpec0 Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
-            (Hu : cumulSpec0 Σ (Γ,, vdef na t ty) Conv u u') (_ : P cf Σ (Γ,, vdef na t ty) Conv u u' Hu),
+            (Ht : cumulSpec0 typing Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Ht)
+            (Hty : cumulSpec0 typing Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
+            (Hu : cumulSpec0 typing Σ (Γ,, vdef na t ty) Conv u u') (_ : P cf Σ (Γ,, vdef na t ty) Conv u u' Hu),
         P cf Σ Γ pb (tLetIn na t ty u) (tLetIn na' t' ty' u')
-          (cumul_LetIn _ _ _ _ _ _ _ _ _ _ _ Hna Ht Hty Hu)) ->
+          (cumul_LetIn _ _ _ _ _ _ _ _ _ _ _ _ Hna Ht Hty Hu)) ->
 
     (forall (Γ : context) (pb : conv_pb) (indn : case_info) (p p' : predicate term)
             (c c' : term) (brs brs' : list (branch term))
-            (Hp : cumul_predicate (fun Γ => cumulSpec0 Σ Γ Conv) (compare_universe Σ Conv) Γ p p')
+            (Hp : cumul_predicate (fun Γ => cumulSpec0 typing Σ Γ Conv) (compare_universe Σ Conv) Γ p p')
             (_ : cumul_predicate_dep Hp (fun Γ => P cf Σ Γ Conv) (fun l l' _ => True))
-            (Hc : cumulSpec0 Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc)
-            (Hbody : cumul_branches (fun Γ => cumulSpec0 Σ Γ Conv) Γ p brs brs')
+            (Hc : cumulSpec0 typing Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc)
+            (Hbody : cumul_branches (fun Γ => cumulSpec0 typing Σ Γ Conv) Γ p brs brs')
             (_ : All2_dep
                    (fun br br' Hc => P cf Σ (Γ,,, inst_case_branch_context p br) Conv (bbody br) (bbody br') (snd Hc)) Hbody),
         P cf Σ Γ pb (tCase indn p c brs) (tCase indn p' c' brs')
-          (cumul_Case _ _ _ _ _ _ _ _ _ _ Hp Hc Hbody)) ->
+          (cumul_Case _ _ _ _ _ _ _ _ _ _ _ Hp Hc Hbody)) ->
 
     (forall (Γ : context) (pb : conv_pb)
             (p : projection) (c c' : term)
-            (Hc : cumulSpec0 Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc),
+            (Hc : cumulSpec0 typing Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc),
         P cf Σ Γ pb (tProj p c) (tProj p c')
-          (cumul_Proj _ _ _ _ _ _ Hc)) ->
+          (cumul_Proj _ _ _ _ _ _ _ Hc)) ->
 
     (forall (Γ : context) (pb : conv_pb)
             (mfix : mfixpoint term) (mfix' : list (def term)) (idx : nat)
             (H : All2
                    (fun x y : def term =>
-                      (cumulSpec0 Σ Γ Conv (dtype x) (dtype y))
-                      * ((cumulSpec0 Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y))
+                      (cumulSpec0 typing Σ Γ Conv (dtype x) (dtype y))
+                      * ((cumulSpec0 typing Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y))
                            × (rarg x = rarg y)
                            × eq_binder_annot (dname x) (dname y)))
                    mfix mfix')
@@ -408,14 +413,14 @@ Lemma cumulSpec0_rect :
                     => P cf Σ Γ Conv (dtype x) (dtype y) (fst H) × P cf Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y) (fst (snd H)))
                    H),
         P cf Σ Γ pb (tFix mfix idx) (tFix mfix' idx)
-          (cumul_Fix _ _ _ _ _ _ H)) ->
+          (cumul_Fix _ _ _ _ _ _ _ H)) ->
 
     (forall (Γ : context) (pb : conv_pb)
             (mfix : mfixpoint term) (mfix' : list (def term)) (idx : nat)
             (H : All2
                    (fun x y : def term =>
-                      (cumulSpec0 Σ Γ Conv (dtype x) (dtype y))
-                        × ((cumulSpec0 Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y))
+                      (cumulSpec0 typing Σ Γ Conv (dtype x) (dtype y))
+                        × ((cumulSpec0 typing Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y))
                              × (rarg x = rarg y)
                              × (eq_binder_annot (dname x) (dname y))))
                    mfix mfix')
@@ -424,41 +429,45 @@ Lemma cumulSpec0_rect :
                     => P cf Σ Γ Conv (dtype x) (dtype y) (fst H) × P cf Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y) (fst (snd H)))
                    H),
         P cf Σ Γ pb (tCoFix mfix idx) (tCoFix mfix' idx)
-          (cumul_CoFix _ _ _ _ _ _ H)) ->
+          (cumul_CoFix _ _ _ _ _ _ _ H)) ->
 
-    (forall Γ pb p p' (e : onPrims (cumulSpec0 Σ Γ Conv) (eq_universe Σ) p p'),
-      onPrims_dep (cumulSpec0 Σ Γ Conv) (eq_universe Σ) (P cf Σ Γ Conv) (fun _ _ _ => True) p p' e ->
-      P cf Σ Γ pb (tPrim p) (tPrim p') (cumul_Prim _ _ _ _ _ e)) ->
+    (forall Γ pb p p' (e : onPrims (cumulSpec0 typing Σ Γ Conv) (eq_universe Σ) p p'),
+      onPrims_dep (cumulSpec0 typing Σ Γ Conv) (eq_universe Σ) (P cf Σ Γ Conv) (fun _ _ _ => True) p p' e ->
+      P cf Σ Γ pb (tPrim p) (tPrim p') (cumul_Prim _ _ _ _ _ _ e)) ->
 
     (* cumulativity rules *)
 
     (forall (Γ : context) (pb : conv_pb) (i : inductive) (u u' : Instance.t)
             (args args' : list term)
             (Hu : cumul_Ind_univ Σ pb i #|args| u u')
-            (Hargs : All2 (cumulSpec0 Σ Γ Conv) args args')
+            (Hargs : All2 (cumulSpec0 typing Σ Γ Conv) args args')
             (_ : All2_dep (P cf Σ Γ Conv) Hargs),
         P cf Σ Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args')
-          (cumul_Ind _ _ _ _ _ _ _ _ Hu Hargs)) ->
+          (cumul_Ind _ _ _ _ _ _ _ _ _ Hu Hargs)) ->
 
     (forall (Γ : context) (pb : conv_pb) (i : inductive) (k : nat)
             (u u' : Instance.t) (args args' : list term)
             (Hu : cumul_Construct_univ Σ pb i k #|args| u u')
-            (Hargs : All2 (cumulSpec0 Σ Γ Conv) args args')
+            (Hargs : All2 (cumulSpec0 typing Σ Γ Conv) args args')
             (_ : All2_dep (P cf Σ Γ Conv) Hargs),
         P cf Σ Γ pb (mkApps (tConstruct i k u) args) (mkApps (tConstruct i k u') args')
-          (cumul_Construct _ _ _ _ _ _ _ _ _ Hu Hargs)) ->
+          (cumul_Construct _ _ _ _ _ _ _ _ _ _ Hu Hargs)) ->
 
     (forall (Γ : context) (pb : conv_pb) (s s' : sort)
             (Hs : compare_sort Σ pb s s'),
         P cf Σ Γ pb (tSort s) (tSort s')
-          (cumul_Sort _ _ _ _ _ Hs)) ->
+          (cumul_Sort _ _ _ _ _ _ Hs)) ->
 
     (forall (Γ : context) (pb : conv_pb) (c : kername) (u u' : Instance.t)
             (Hu : cmp_universe_instance (compare_universe Σ Conv) u u'),
         P cf Σ Γ pb (tConst c u) (tConst c u')
-          (cumul_Const _ _ _ _ _ _ Hu)) ->
+          (cumul_Const _ _ _ _ _ _ _ Hu)) ->
 
-    forall (Γ : context) (pb : conv_pb) (t t0 : term) (Ht : @cumulSpec0 cf Σ Γ pb t t0), P cf Σ Γ pb t t0 Ht.
+    (forall (Γ : context) (pb : conv_pb) t u A Ht Hu HA,
+        P cf Σ Γ pb t u
+          (cumul_PI _ _ _ _ t u A Ht  Hu HA)) ->
+
+    forall (Γ : context) (pb : conv_pb) (t t0 : term) (Ht : @cumulSpec0 cf typing Σ Γ pb t t0), P cf Σ Γ pb t t0 Ht.
 Proof.
   intros. rename Ht into Xlast.
   revert Γ pb t t0 Xlast.
@@ -522,37 +531,38 @@ Proof.
   - eapply X5; eauto.
   - eapply X6; eauto.
   - eapply X7; eauto.
+  - eapply X25; eauto.
 Defined.
 Register Scheme cumulSpec0_rect as rect_dep for cumulSpec0.
 
 Abbreviation cumulSpec0_ind_all := cumulSpec0_rect (only parsing).
 
 Definition cumulSpec0_rec
-  : forall cf (Σ : global_env_ext)
-           (P : forall cf Σ Γ pb u v, @cumulSpec0 cf Σ Γ pb u v -> Set),
+  : forall cf typing (Σ : global_env_ext)
+           (P : forall cf Σ Γ pb u v, @cumulSpec0 cf typing Σ Γ pb u v -> Set),
     _
   := cumulSpec0_rect.
 
 Definition cumulSpec0_ind
-  : forall cf (Σ : global_env_ext)
-           (P : forall cf Σ Γ pb u v, @cumulSpec0 cf Σ Γ pb u v -> Prop),
+  : forall cf typing (Σ : global_env_ext)
+           (P : forall cf Σ Γ pb u v, @cumulSpec0 cf typing Σ Γ pb u v -> Prop),
     _
   := cumulSpec0_rec.
 
 Lemma convSpec0_ind_all :
-  forall cf (Σ : global_env_ext)
-         (P : forall cf Σ Γ pb u v, @cumulSpec0 cf Σ Γ pb u v -> Type),
+  forall cf typing (Σ : global_env_ext)
+         (P : forall cf Σ Γ pb u v, @cumulSpec0 cf typing Σ Γ pb u v -> Type),
 
         (* beta *)
        (forall (Γ : context) (na : aname) (t b a : term),
-        P cf Σ Γ Conv (tApp (tLambda na t b) a) (b {0 := a}) (cumul_beta _ _ _ _ _ _ _)) ->
+        P cf Σ Γ Conv (tApp (tLambda na t b) a) (b {0 := a}) (cumul_beta _ _ _ _ _ _ _ _)) ->
 
         (* let *)
-       (forall (Γ : context) (na : aname) (b t b' : term), P cf Σ Γ Conv (tLetIn na b t b') (b' {0 := b}) (cumul_zeta _ _ _ _ _ _ _)) ->
+       (forall (Γ : context) (na : aname) (b t b' : term), P cf Σ Γ Conv (tLetIn na b t b') (b' {0 := b}) (cumul_zeta _ _ _ _ _ _ _ _)) ->
 
        (forall (Γ : context) (i : nat) (body : term)
                (pf : option_map decl_body (nth_error Γ i) = Some (Some body)),
-           P cf Σ Γ Conv (tRel i) ((lift0 (S i)) body) (cumul_rel _ _ _ _ _ pf)) ->
+           P cf Σ Γ Conv (tRel i) ((lift0 (S i)) body) (cumul_rel _ _ _ _ _ _ pf)) ->
 
         (* iota *)
        (forall (Γ : context) (ci : case_info) (c : nat) (u : Instance.t) (args : list term)
@@ -561,27 +571,27 @@ Lemma convSpec0_ind_all :
           (Hnargs : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat),
            P cf Σ Γ Conv (tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs)
              (iota_red ci.(ci_npar) p args br)
-             (cumul_iota _ _ _ _ _ _ _ _ _ _ Hbrs Hnargs)) ->
+             (cumul_iota _ _ _ _ _ _ _ _ _ _ _ Hbrs Hnargs)) ->
 
         (* fix unfolding *)
        (forall (Γ : context) (mfix : mfixpoint term) (idx : nat) (args : list term) (narg : nat) (fn : term)
                (Hufix : unfold_fix mfix idx = Some (narg, fn))
                (Hisctor : is_constructor narg args = true),
            P cf Σ Γ Conv (mkApps (tFix mfix idx) args) (mkApps fn args)
-             (cumul_fix _ _ _ _ _ _ _ _ Hufix Hisctor)) ->
+             (cumul_fix _ _ _ _ _ _ _ _ _ Hufix Hisctor)) ->
 
       (* cofix unfolding *)
        (forall (Γ : context) ci (p : predicate term) (mfix : mfixpoint term) (idx : nat)
                (args : list term) (narg : nat) (fn : term) (brs : list (branch term))
                (Hucofix : unfold_cofix mfix idx = Some (narg, fn)),
            P cf Σ Γ Conv (tCase ci p (mkApps (tCoFix mfix idx) args) brs) (tCase ci p (mkApps fn args) brs)
-             (cumul_cofix_case _ _ _ _ _ _ _ _ _ _ _ Hucofix)) ->
+             (cumul_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ Hucofix)) ->
 
        (forall (Γ : context) (p : projection) (mfix : mfixpoint term) (idx : nat) (args : list term)
                (narg : nat) (fn : term)
                (Hucofix : unfold_cofix mfix idx = Some (narg, fn)),
            P cf Σ Γ Conv (tProj p (mkApps (tCoFix mfix idx) args)) (tProj p (mkApps fn args))
-             (cumul_cofix_proj _ _ _ _ _ _ _ _ _ Hucofix)) ->
+             (cumul_cofix_proj _ _ _ _ _ _ _ _ _ _ Hucofix)) ->
 
         (* constant unfolding *)
        (forall (Γ : context) c (decl : constant_body) (body : term)
@@ -589,145 +599,149 @@ Lemma convSpec0_ind_all :
                (u : Instance.t)
                (Hdecl_body : cst_body decl = Some body),
            P cf Σ Γ Conv (tConst c u) (subst_instance u body)
-             (cumul_delta _ _ _ _ _ _ Hdecl_decl _ Hdecl_body)) ->
+             (cumul_delta _ _ _ _ _ _ _ Hdecl_decl _ Hdecl_body)) ->
 
         (* Proj *)
        (forall (Γ : context)p (args : list term) (u : Instance.t)
                (arg : term)
                (Hargs : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg),
            P cf Σ Γ Conv (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) arg
-             (cumul_proj _ _ _ _ _ _ _ Hargs)) ->
+             (cumul_proj _ _ _ _ _ _ _ _ Hargs)) ->
 
         (* transitivity *)
        (forall (Γ : context) (t u v : term)
                (Hclosed_ctx : is_closed_context Γ) (Hopen_term : is_open_term Γ u)
-               (Htu : cumulSpec0 Σ Γ Conv t u) (_ : P cf Σ Γ Conv t u Htu)
-               (Huv : cumulSpec0 Σ Γ Conv u v) (_ : P cf Σ Γ Conv u v Huv),
+               (Htu : cumulSpec0 typing Σ Γ Conv t u) (_ : P cf Σ Γ Conv t u Htu)
+               (Huv : cumulSpec0 typing Σ Γ Conv u v) (_ : P cf Σ Γ Conv u v Huv),
            P cf Σ Γ Conv t v
-             (cumul_Trans _ _ _ _ _ _ Hclosed_ctx Hopen_term Htu Huv)) ->
+             (cumul_Trans _ _ _ _ _ _ _ Hclosed_ctx Hopen_term Htu Huv)) ->
 
         (* symmetry *)
        (forall (Γ : context) (t u : term)
-               (Hut : cumulSpec0 Σ Γ Conv u t) (_ : P cf Σ Γ Conv u t Hut),
+               (Hut : cumulSpec0 typing Σ Γ Conv u t) (_ : P cf Σ Γ Conv u t Hut),
            P cf Σ Γ Conv t u
-             (cumul_Sym _ _ _ _ _ Hut)) ->
+             (cumul_Sym _ _ _ _ _ _ Hut)) ->
 
         (* reflexivity *)
         (forall (Γ : context) (t : term),
             P cf Σ Γ Conv t t
-              (cumul_Refl _ _ _ _)) ->
+              (cumul_Refl _ _ _ _ _)) ->
 
         (* congruence rules *)
 
         (forall (Γ : context) (ev : nat) (l l' : list term)
-                (H : All2 (cumulSpec0 Σ Γ Conv) l l') (_ : All2_dep (P cf Σ Γ Conv) H),
+                (H : All2 (cumulSpec0 typing Σ Γ Conv) l l') (_ : All2_dep (P cf Σ Γ Conv) H),
             P cf Σ Γ Conv (tEvar ev l) (tEvar ev l')
-              (cumul_Evar _ _ _ _ _ _ H)) ->
+              (cumul_Evar _ _ _ _ _ _ _ H)) ->
 
         (forall (Γ : context) (t t' u u' : term)
-                (Htt' : cumulSpec0 Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Htt')
-                (Huu' : cumulSpec0 Σ Γ Conv u u') (_ : P cf Σ Γ Conv u u' Huu'),
+                (Htt' : cumulSpec0 typing Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Htt')
+                (Huu' : cumulSpec0 typing Σ Γ Conv u u') (_ : P cf Σ Γ Conv u u' Huu'),
             P cf Σ Γ Conv (tApp t u) (tApp t' u')
-              (cumul_App _ _ _ _ _ _ _ Htt' Huu')) ->
+              (cumul_App _ _ _ _ _ _ _ _ Htt' Huu')) ->
 
         (forall (Γ : context) (na na' : aname) (ty ty' t t' : term)
                 (Hna : eq_binder_annot na na')
-                (Hty : cumulSpec0 Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
-                (Ht : cumulSpec0 Σ (Γ ,, vass na ty) Conv t t') ( _ : P cf Σ (Γ ,, vass na ty) Conv t t' Ht),
+                (Hty : cumulSpec0 typing Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
+                (Ht : cumulSpec0 typing Σ (Γ ,, vass na ty) Conv t t') ( _ : P cf Σ (Γ ,, vass na ty) Conv t t' Ht),
             P cf Σ Γ Conv (tLambda na ty t) (tLambda na' ty' t')
-              (cumul_Lambda _ _ _ _ _ _ _ _ _ Hna Hty Ht)) ->
+              (cumul_Lambda _ _ _ _ _ _ _ _ _ _ Hna Hty Ht)) ->
 
         (forall (Γ : context) (na na' : binder_annot name) (a a' b b' : term)
                 (Hna : eq_binder_annot na na')
-                (Ha : cumulSpec0 Σ Γ Conv a a') (_ : P cf Σ Γ Conv a a' Ha)
-                (Hb : cumulSpec0 Σ (Γ,, vass na a) Conv b b') (_ : P cf Σ (Γ,, vass na a) Conv b b' Hb),
+                (Ha : cumulSpec0 typing Σ Γ Conv a a') (_ : P cf Σ Γ Conv a a' Ha)
+                (Hb : cumulSpec0 typing Σ (Γ,, vass na a) Conv b b') (_ : P cf Σ (Γ,, vass na a) Conv b b' Hb),
             P cf Σ Γ Conv (tProd na a b) (tProd na' a' b')
-              (cumul_Prod _ _ _ _ _ _ _ _ _ Hna Ha Hb)) ->
+              (cumul_Prod _ _ _ _ _ _ _ _ _ _ Hna Ha Hb)) ->
 
      (forall (Γ : context) (na na' : binder_annot name) (t t' ty ty' u u' : term)
              (Hna : eq_binder_annot na na')
-             (Ht : cumulSpec0 Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Ht)
-             (Hty : cumulSpec0 Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
-             (Hu : cumulSpec0 Σ (Γ,, vdef na t ty) Conv u u') (_ : P cf Σ (Γ,, vdef na t ty) Conv u u' Hu),
+             (Ht : cumulSpec0 typing Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Ht)
+             (Hty : cumulSpec0 typing Σ Γ Conv ty ty') (_ : P cf Σ Γ Conv ty ty' Hty)
+             (Hu : cumulSpec0 typing Σ (Γ,, vdef na t ty) Conv u u') (_ : P cf Σ (Γ,, vdef na t ty) Conv u u' Hu),
          P cf Σ Γ Conv (tLetIn na t ty u) (tLetIn na' t' ty' u')
-           (cumul_LetIn _ _ _ _ _ _ _ _ _ _ _ Hna Ht Hty Hu)) ->
+           (cumul_LetIn _ _ _ _ _ _ _ _ _ _ _ _ Hna Ht Hty Hu)) ->
 
       (forall (Γ : context) (indn : case_info) (p p' : predicate term)
               (c c' : term) (brs brs' : list (branch term))
-              (Hp : cumul_predicate (fun Γ => cumulSpec0 Σ Γ Conv) (compare_universe Σ Conv) Γ p p')
+              (Hp : cumul_predicate (fun Γ => cumulSpec0 typing Σ Γ Conv) (compare_universe Σ Conv) Γ p p')
               (_ : cumul_predicate_dep Hp (fun Γ => P cf Σ Γ Conv) (fun l l' _ => True))
-              (Hc : cumulSpec0 Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc)
-              (Hbody : cumul_branches (fun Γ => cumulSpec0 Σ Γ Conv) Γ p brs brs')
+              (Hc : cumulSpec0 typing Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc)
+              (Hbody : cumul_branches (fun Γ => cumulSpec0 typing Σ Γ Conv) Γ p brs brs')
               (_ : All2_dep
                      (fun br br' Hc => P cf Σ (Γ,,, inst_case_branch_context p br) Conv (bbody br) (bbody br') (snd Hc)) Hbody),
           P cf Σ Γ Conv (tCase indn p c brs) (tCase indn p' c' brs')
-            (cumul_Case _ _ _ _ _ _ _ _ _ _ Hp Hc Hbody)) ->
+            (cumul_Case _ _ _ _ _ _ _ _ _ _ _ Hp Hc Hbody)) ->
 
        (forall (Γ : context)
                (p : projection) (c c' : term)
-               (Hc : cumulSpec0 Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc),
+               (Hc : cumulSpec0 typing Σ Γ Conv c c') (_ : P cf Σ Γ Conv c c' Hc),
            P cf Σ Γ Conv (tProj p c) (tProj p c')
-             (cumul_Proj _ _ _ _ _ _ Hc)) ->
+             (cumul_Proj _ _ _ _ _ _ _ Hc)) ->
 
        (forall (Γ : context)
                (mfix : mfixpoint term) (mfix' : list (def term)) (idx : nat)
-               (H : cumul_mfixpoint (fun Γ => cumulSpec0 Σ Γ Conv) Γ mfix mfix')
+               (H : cumul_mfixpoint (fun Γ => cumulSpec0 typing Σ Γ Conv) Γ mfix mfix')
                (_ : All2_dep
                       (fun x y H
                        => P cf Σ Γ Conv (dtype x) (dtype y) (fst H) × P cf Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y) (fst (snd H)))
                       H),
            P cf Σ Γ Conv (tFix mfix idx) (tFix mfix' idx)
-             (cumul_Fix _ _ _ _ _ _ H)) ->
+             (cumul_Fix _ _ _ _ _ _ _ H)) ->
 
        (forall (Γ : context)
                (mfix : mfixpoint term) (mfix' : list (def term)) (idx : nat)
-               (H : cumul_mfixpoint (fun Γ => cumulSpec0 Σ Γ Conv) Γ mfix mfix')
+               (H : cumul_mfixpoint (fun Γ => cumulSpec0 typing Σ Γ Conv) Γ mfix mfix')
                (_ : All2_dep
                       (fun x y H
                        => P cf Σ Γ Conv (dtype x) (dtype y) (fst H) × P cf Σ (Γ,,, fix_context mfix) Conv (dbody x) (dbody y) (fst (snd H)))
                       H),
            P cf Σ Γ Conv (tCoFix mfix idx) (tCoFix mfix' idx)
-             (cumul_CoFix _ _ _ _ _ _ H)) ->
+             (cumul_CoFix _ _ _ _ _ _ _ H)) ->
 
-      (forall Γ p p' (e : onPrims (cumulSpec0 Σ Γ Conv) (eq_universe Σ) p p'),
-        onPrims_dep (cumulSpec0 Σ Γ Conv) (eq_universe Σ) (P cf Σ Γ Conv) (fun _ _ _ => True) p p' e ->
-        P cf Σ Γ Conv (tPrim p) (tPrim p') (cumul_Prim _ _ _ _ _ e)) ->
+      (forall Γ p p' (e : onPrims (cumulSpec0 typing Σ Γ Conv) (eq_universe Σ) p p'),
+        onPrims_dep (cumulSpec0 typing Σ Γ Conv) (eq_universe Σ) (P cf Σ Γ Conv) (fun _ _ _ => True) p p' e ->
+        P cf Σ Γ Conv (tPrim p) (tPrim p') (cumul_Prim _ _ _ _ _ _ e)) ->
 
       (* cumulativity rules *)
 
       (forall (Γ : context) (i : inductive) (u u' : Instance.t)
               (args args' : list term)
               (Hu : cumul_Ind_univ Σ Conv i #|args| u u')
-              (Hargs : All2 (cumulSpec0 Σ Γ Conv) args args')
+              (Hargs : All2 (cumulSpec0 typing Σ Γ Conv) args args')
               (_ : All2_dep (P cf Σ Γ Conv) Hargs),
           P cf Σ Γ Conv (mkApps (tInd i u) args) (mkApps (tInd i u') args')
-            (cumul_Ind _ _ _ _ _ _ _ _ Hu Hargs)) ->
+            (cumul_Ind _ _ _ _ _ _ _ _ _ Hu Hargs)) ->
 
     (forall (Γ : context) (i : inductive) (k : nat)
             (u u' : Instance.t) (args args' : list term)
             (Hu : cumul_Construct_univ Σ Conv i k #|args| u u')
-            (Hargs : All2 (cumulSpec0 Σ Γ Conv) args args')
+            (Hargs : All2 (cumulSpec0 typing Σ Γ Conv) args args')
             (_ : All2_dep (P cf Σ Γ Conv) Hargs),
         P cf Σ Γ Conv (mkApps (tConstruct i k u) args) (mkApps (tConstruct i k u') args')
-          (cumul_Construct _ _ _ _ _ _ _ _ _ Hu Hargs)) ->
+          (cumul_Construct _ _ _ _ _ _ _ _ _ _ Hu Hargs)) ->
 
       (forall (Γ : context) (s s' : sort)
               (Hs : compare_sort Σ Conv s s'),
           P cf Σ Γ Conv (tSort s) (tSort s')
-            (cumul_Sort _ _ _ _ _ Hs)) ->
+            (cumul_Sort _ _ _ _ _ _ Hs)) ->
 
       (forall (Γ : context) (c : kername) (u u' : Instance.t)
               (Hu : cmp_universe_instance (compare_universe Σ Conv) u u'),
           P cf Σ Γ Conv (tConst c u) (tConst c u')
-            (cumul_Const _ _ _ _ _ _ Hu)) ->
+            (cumul_Const _ _ _ _ _ _ _ Hu)) ->
 
-       forall (Γ : context) (t t0 : term) (Ht : cumulSpec0 Σ Γ Conv t t0), P cf Σ Γ Conv t t0 Ht.
+      (forall (Γ : context) (pb : conv_pb) t u A Ht Hu HA,
+        P cf Σ Γ pb t u
+          (cumul_PI _ _ _ _ t u A Ht  Hu HA)) ->
+
+       forall (Γ : context) (t t0 : term) (Ht : cumulSpec0 typing Σ Γ Conv t t0), P cf Σ Γ Conv t t0 Ht.
 Proof.
   intros.
   remember Conv as pb eqn:Hpb in Ht |- *.
   induction Ht; eauto; subst.
   all: exactly_once (idtac; multimatch goal with H : _ |- _ => eapply H end; eauto).
-  6:{ destruct X25; constructor; auto. eapply All2_dep_impl; tea; intuition auto. }
+  6:{ destruct X26; constructor; auto. eapply All2_dep_impl; tea; intuition auto. }
   all: cbv [cumul_predicate_dep] in *.
   all: repeat destruct ?; subst.
   all: destruct_head'_prod.

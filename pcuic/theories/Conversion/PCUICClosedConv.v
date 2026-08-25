@@ -83,7 +83,7 @@ Proof.
 Qed.
 
 Lemma weaken_env_prop_closed {cf} :
-  weaken_env_prop cumulSpec0 (lift_typing typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)).
+  weaken_env_prop(cumulSpec0 typing)(lift_typing typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)).
 Proof. intros ?. auto. Qed.
 
 

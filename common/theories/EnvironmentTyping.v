@@ -2232,7 +2232,8 @@ Module Type ConversionParSig (T : Term) (E : EnvironmentSig T) (TU : TermUtils T
 
   Import T E TU ET.
 
-  Parameter Inline cumul_gen : forall {cf : checker_flags}, global_env_ext -> context -> conv_pb -> term -> term -> Type.
+  Parameter Inline cumul_gen : forall {cf : checker_flags}, (forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) -> 
+    global_env_ext -> context -> conv_pb -> term -> term -> Type.
 
 End ConversionParSig.
 
@@ -2272,7 +2273,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   Definition Forall_decls_typing `{checker_flags}
             (P : global_env_ext -> context -> term -> term -> Type)
-    := on_global_env cumul_gen (lift_typing P).
+    := on_global_env (cumul_gen P) (lift_typing P).
 
   (** *** Typing of local environments *)
 
@@ -2291,14 +2292,15 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** Functoriality of global environment typing derivations + folding of the well-formed
     environment assumption. *)
-  Lemma on_wf_global_env_impl_config {cf1 cf2 cf3 : checker_flags} {Σ : global_env} {wfΣ : @on_global_env cf1 (@cumul_gen cf1) (lift_typing (@typing cf1)) Σ} P Q :
+  Lemma on_wf_global_env_impl_config {cf1 cf2 cf3 : checker_flags} {Σ : global_env} 
+    {wfΣ : @on_global_env cf1 (@cumul_gen cf1 (@typing cf1)) (lift_typing (@typing cf1)) Σ} P Q :
     config.impl cf2 cf3 ->
-    (forall Σ Γ pb t T, @cumul_gen cf2 Σ Γ pb t T -> @cumul_gen cf3 Σ Γ pb t T) ->
-    (forall Σ Γ j, @on_global_env cf1 (@cumul_gen cf1) (lift_typing (@typing cf1)) Σ.1 ->
-        @on_global_env cf2 (@cumul_gen cf2) P Σ.1 ->
-        @on_global_env cf3 (@cumul_gen cf3) Q Σ.1 ->
-        P Σ Γ j -> Q Σ Γ j) ->
-    @on_global_env cf2 (@cumul_gen cf2) P Σ -> @on_global_env cf3 (@cumul_gen cf3) Q Σ.
+    (forall Σ Γ pb t T, @cumul_gen cf2 P Σ Γ pb t T -> @cumul_gen cf3 Q Σ Γ pb t T) ->
+    (forall Σ Γ j, @on_global_env cf1 (@cumul_gen cf1 (@typing cf1)) (lift_typing (@typing cf1)) Σ.1 ->
+        @on_global_env cf2 (@cumul_gen cf2 P) (lift_typing P) Σ.1 ->
+        @on_global_env cf3 (@cumul_gen cf3 Q) (lift_typing Q) Σ.1 ->
+        lift_typing P Σ Γ j -> lift_typing Q Σ Γ j) ->
+    @on_global_env cf2 (@cumul_gen cf2 P) (lift_typing P) Σ -> @on_global_env cf3 (@cumul_gen cf3 Q) (lift_typing Q) Σ.
   Proof.
     intros Xcf Xcmp X [cu IH]. destruct wfΣ as [_ wfΣ]. split; auto.
     revert cu IH wfΣ; generalize (universes Σ) as univs, (retroknowledge Σ) as retro, (declarations Σ). clear Σ.
@@ -2312,12 +2314,13 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
     { intros. now eapply Xcmp. }
   Qed.
 
-  Lemma on_wf_global_env_impl `{checker_flags} {Σ : global_env} {wfΣ : on_global_env cumul_gen (lift_typing typing) Σ} P Q :
-    (forall Σ Γ j, on_global_env cumul_gen (lift_typing typing) Σ.1 ->
-        on_global_env cumul_gen P Σ.1 ->
-        on_global_env cumul_gen Q Σ.1 ->
-        P Σ Γ j -> Q Σ Γ j) ->
-    on_global_env cumul_gen P Σ -> on_global_env cumul_gen Q Σ.
+  Lemma on_wf_global_env_impl `{checker_flags} {Σ : global_env} {wfΣ : on_global_env (cumul_gen typing) (lift_typing typing) Σ} P Q :
+    (forall Σ Γ pb t T, cumul_gen P Σ Γ pb t T -> cumul_gen Q Σ Γ pb t T) ->
+    (forall Σ Γ j, on_global_env (cumul_gen typing) (lift_typing typing) Σ.1 ->
+        on_global_env (cumul_gen P) (lift_typing P) Σ.1 ->
+        on_global_env (cumul_gen Q) (lift_typing Q) Σ.1 ->
+        lift_typing P Σ Γ j -> lift_typing Q Σ Γ j) ->
+    on_global_env (cumul_gen P) (lift_typing P) Σ -> on_global_env (cumul_gen Q) (lift_typing Q) Σ.
   Proof.
     unshelve eapply on_wf_global_env_impl_config; eauto; reflexivity.
   Qed.
