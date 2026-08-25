@@ -208,6 +208,13 @@ Inductive cumulSpec0 {cf : checker_flags}
     typing Σ Γ A (tSort sSProp) ->
     Σ ;;; Γ ⊢ t ≤s[pb] u
 
+(** η for functions *)
+| cumul_η_fun : forall na t u A B,
+    typing Σ Γ t (tProd na A B) ->
+    typing Σ Γ u (tProd na A B) ->
+    Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0) ≤s[pb] tApp (lift0 1 u) (tRel 0) ->
+    Σ ;;; Γ ⊢ t ≤s[pb] u
+
 where " Σ ;;; Γ ⊢ t ≤s[ pb ] u " := (@cumulSpec0 _ _ Σ Γ pb t u) : type_scope.
 
 Definition convSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.
