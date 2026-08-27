@@ -29,40 +29,6 @@ Next Obligation.
   reflexivity.
 Qed.
 
-Definition eq_prop_level l1 l2 :=
-  match l1, l2 with
-  | PropLevel.lProp, PropLevel.lProp => true
-  | PropLevel.lSProp, PropLevel.lSProp => true
-  | _, _ => false
-  end.
-
-#[global, program] Instance reflect_prop_level : ReflectEq PropLevel.t := {
-  eqb := eq_prop_level
-}.
-Next Obligation.
-  destruct x, y.
-  all: unfold eq_prop_level.
-  all: try solve [ constructor ; reflexivity ].
-  all: try solve [ constructor ; discriminate ].
-Qed.
-
-Definition eq_levels (l1 l2 : PropLevel.t + Level.t) :=
-  match l1, l2 with
-  | inl l, inl l' => eqb l l'
-  | inr l, inr l' => eqb l l'
-  | _, _ => false
-  end.
-
-#[global, program] Instance reflect_levels : ReflectEq (PropLevel.t + Level.t) := {
-  eqb := eq_levels
-}.
-Next Obligation.
-  destruct x, y.
-  cbn -[eqb]. destruct (eqb_spec t t0). subst. now constructor.
-  all:try (constructor; cong).
-  cbn -[eqb]. destruct (eqb_spec t t0). subst; now constructor.
-  constructor; cong.
-Qed.
 
 
 Definition eq_name na nb :=
@@ -438,9 +404,7 @@ Qed.
 
 Definition eqb_allowed_eliminations x y :=
   match x, y with
-  | IntoSProp, IntoSProp
-  | IntoPropSProp, IntoPropSProp
-  | IntoSetPropSProp, IntoSetPropSProp
+  | IntoProp, IntoProp
   | IntoAny, IntoAny => true
   | _, _ => false
   end.

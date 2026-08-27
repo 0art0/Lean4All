@@ -572,7 +572,6 @@ Section CheckLeq.
   Proof.
     unfold check_eqb_sort_gen, eq_sort.
     destruct u1, u2; cbnr; split; intuition auto.
-    - now destruct prop_sub_type.
     - toProp. destruct H.
       apply (@elimP _ _ (eqb_spec _ _)) in H. noconf H.
       reflexivity.

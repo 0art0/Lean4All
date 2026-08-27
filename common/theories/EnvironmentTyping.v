@@ -2,7 +2,7 @@
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require CMorphisms CRelationClasses.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst UnivConstraintType Universes Environment Primitive.
+From MetaRocq.Common Require Import config BasicAst UnivConstraintType Universes Environment Reflect Primitive.
 From Equations Require Import Equations.
 
 Module Lookup (T : Term) (E : EnvironmentSig T).
@@ -1608,36 +1608,25 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition constructor_univs := list sort.
     (* The sorts of the arguments context (without lets) *)
 
-    Definition elim_sort_prop_ind (ind_ctors_sort : list constructor_univs) :=
+    Definition elim_sort_prop_ind (ind_finite:recursivity_kind) (ind_ctors_sort : list constructor_univs) :=
       match ind_ctors_sort with
       | [] => (* Empty inductive proposition: *) IntoAny
       | [ s ] =>
-        if forallb Sort.is_propositional s then
-          IntoAny (* Singleton elimination *)
+        if forallb Sort.is_prop s then
+          IntoAny (* Singleton elimination, prevent recursive inductive such as Acc for decidability of conversion *)
         else
-          IntoPropSProp (* Squashed: some arguments are higher than Prop, restrict to Prop *)
-      | _ => (* Squashed: at least 2 constructors *) IntoPropSProp
-      end.
-
-    Definition elim_sort_sprop_ind (ind_ctors_sort : list constructor_univs) :=
-      match ind_ctors_sort with
-      | [] => (* Empty inductive strict proposition: *) IntoAny
-      | _ => (* All other inductives in SProp are squashed *) IntoSProp
+          IntoProp (* Squashed: some arguments are higher than Prop, restrict to Prop *)
+      | _ => (* Squashed: at least 2 constructors *) IntoProp
       end.
 
     Definition check_ind_sorts (Σ : global_env_ext)
-              params kelim ind_indices cdecls ind_sort : Type :=
+              params kelim ind_indices cdecls ind_finite ind_sort : Type :=
       match Sort.to_family ind_sort with
       | Sort.fProp =>
         (** The inductive is declared in the impredicative sort Prop *)
         (** No universe-checking to do: any size of constructor argument is allowed,
             however elimination restrictions apply. *)
-        (allowed_eliminations_subset kelim (elim_sort_prop_ind cdecls) : Type)
-      | Sort.fSProp =>
-        (** The inductive is declared in the impredicative sort SProp *)
-        (** No universe-checking to do: any size of constructor argument is allowed,
-            however elimination restrictions apply. *)
-        (allowed_eliminations_subset kelim (elim_sort_sprop_ind cdecls) : Type)
+        (allowed_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Type)
       | _ =>
         (** The inductive is predicative: check that all constructors arguments are
             smaller than the declared universe. *)
@@ -1678,7 +1667,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             are declared in [on_constructors]. *)
         ind_sorts :
           check_ind_sorts Σ mdecl.(ind_params) idecl.(ind_kelim)
-                          idecl.(ind_indices) ind_cunivs idecl.(ind_sort);
+                          idecl.(ind_indices) ind_cunivs mdecl.(ind_finite) idecl.(ind_sort);
 
         ind_relevance_compat : isSortRel idecl.(ind_sort) idecl.(ind_relevance);
 

@@ -179,14 +179,8 @@ Qed.
 Definition valid_constraints0_dec ϕ ctrs : {@valid_constraints0 ϕ ctrs} + {~@valid_constraints0 ϕ ctrs}
   := @valid_constraints_dec config.default_checker_flags ϕ ctrs.
 
-Definition is_lSet_dec cf ϕ s : {@is_lSet cf ϕ s} + {~@is_lSet cf ϕ s}.
-Proof.
-  apply eq_sort_dec.
-Defined.
-
-Definition is_allowed_elimination_dec cf ϕ allowed u : {@is_allowed_elimination cf ϕ allowed u} + {~@is_allowed_elimination cf ϕ allowed u}.
+Definition is_allowed_elimination_dec allowed u : {@is_allowed_elimination allowed u} + {~@is_allowed_elimination allowed u}.
 Proof.
   cbv [is_allowed_elimination is_true]; destruct ?; auto;
     try solve [ repeat decide equality ].
-  destruct (@is_lSet_dec cf ϕ u), Sort.is_propositional; intuition auto.
 Defined.

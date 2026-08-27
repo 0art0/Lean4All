@@ -154,23 +154,6 @@ Lemma subrelations_eq_compare_extends {cf} Σ Σ' pb φ :
     (compare_sort (global_ext_constraints (Σ',φ)) pb).
 Proof. destruct pb; typeclasses eauto. Qed.
 
-
-Lemma weakening_env_is_allowed_elimination {cf} Σ Σ' φ u allowed :
-  extends Σ Σ' ->
-  is_allowed_elimination (global_ext_constraints (Σ, φ)) allowed u ->
-  is_allowed_elimination (global_ext_constraints (Σ', φ)) allowed u.
-Proof.
-  destruct allowed; cbnr; trivial.
-  intros ext [ | al]; auto.
-  destruct u; cbn in *; try now right.
-  right.
-  unfold_univ_rel.
-  apply al.
-  eapply satisfies_subset; eauto.
-  apply weakening_env_global_ext_constraints, ext.
-Qed.
-#[global] Hint Resolve weakening_env_is_allowed_elimination : extends.
-
 Lemma weakening_env_consistent_instance {cf} Σ Σ' φ ctrs u (H : extends Σ Σ')
   : consistent_instance_ext (Σ, φ) ctrs u
     -> consistent_instance_ext (Σ', φ) ctrs u.

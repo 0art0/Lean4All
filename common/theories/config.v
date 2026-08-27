@@ -9,9 +9,6 @@ Class checker_flags := {
   (* Checking universe constraints iff [true] *)
   check_univs : bool ;
 
-  (* Prop <= Type iff [true] *)
-  prop_sub_type : bool ;
-
   (* If sort of indices are taken in account for the sort of inductive types *)
   indices_matter : bool ;
 
@@ -22,21 +19,18 @@ Class checker_flags := {
 (** Should correspond to Rocq *)
 Local Instance default_checker_flags : checker_flags := {|
   check_univs := true ;
-  prop_sub_type := true;
   indices_matter := false;
   lets_in_constructor_types := true
 |}.
 
 Local Instance type_in_type : checker_flags := {|
   check_univs := false ;
-  prop_sub_type := true;
   indices_matter := false;
   lets_in_constructor_types := true
 |}.
 
 Local Instance extraction_checker_flags : checker_flags := {|
   check_univs := true ;
-  prop_sub_type := false;
   indices_matter := false;
   lets_in_constructor_types := false
 |}.
@@ -44,7 +38,6 @@ Local Instance extraction_checker_flags : checker_flags := {|
 (** [cf1 -> cf2] means that typing under [cf1] implies typing under [cf2] *)
 #[local] Definition impl (cf1 cf2 : checker_flags) : bool
   := implb cf2.(@check_univs) cf1.(@check_univs)
-     && implb cf1.(@prop_sub_type) cf2.(@prop_sub_type)
      && implb cf2.(@indices_matter) cf1.(@indices_matter)
      && implb cf1.(@lets_in_constructor_types) cf2.(@lets_in_constructor_types).
 
@@ -74,14 +67,12 @@ Qed.
 
 Definition laxest_checker_flags : checker_flags := {|
   check_univs := false ;
-  prop_sub_type := true;
   indices_matter := false;
   lets_in_constructor_types := true
 |}.
 
 Definition strictest_checker_flags : checker_flags := {|
   check_univs := true ;
-  prop_sub_type := false;
   indices_matter := true;
   lets_in_constructor_types := false
 |}.
@@ -105,14 +96,12 @@ Qed.
 (** can check everything that either one can check *)
 Definition union_checker_flags (cf1 cf2 : checker_flags) : checker_flags
   := {| check_univs := andb cf2.(@check_univs) cf1.(@check_univs)
-     ; prop_sub_type := orb cf1.(@prop_sub_type) cf2.(@prop_sub_type)
      ; indices_matter := andb cf2.(@indices_matter) cf1.(@indices_matter)
      ; lets_in_constructor_types := orb cf1.(@lets_in_constructor_types) cf2.(@lets_in_constructor_types) |}.
 
 (** can check everything that both can check *)
 Definition inter_checker_flags (cf1 cf2 : checker_flags) : checker_flags
   := {| check_univs := orb cf2.(@check_univs) cf1.(@check_univs)
-     ; prop_sub_type := andb cf1.(@prop_sub_type) cf2.(@prop_sub_type)
      ; indices_matter := orb cf2.(@indices_matter) cf1.(@indices_matter)
      ; lets_in_constructor_types := andb cf1.(@lets_in_constructor_types) cf2.(@lets_in_constructor_types) |}.
 
