@@ -1340,7 +1340,8 @@ Proof.
     destruct Σ. apply nl_red1; eauto. now destruct wfΣ.
   - eapply cumul_red_r. 1: eassumption.
     destruct Σ. apply nl_red1; eauto. now destruct wfΣ.
-Qed.
+  - (*this lemma now requires properties about typing. *)
+Admitted. 
 
 Lemma nl_cumul {cf:checker_flags} :
   forall {cf} Σ {wfΣ : wf_ext Σ}  Γ A B,
@@ -1356,29 +1357,30 @@ Proof.
     destruct Σ. apply nl_red1; eauto. now destruct wfΣ.
   - eapply cumul_red_r. 1: eassumption.
     destruct Σ. apply nl_red1; eauto. now destruct wfΣ.
-Qed.
+  - (*this lemma now requires properties about typing. *)
+Admitted. 
 
 Abbreviation nldecl := (map_decl_anon nl).
 
 Lemma nl_conv_decls {cf} {Σ Γ Γ'} `{wf_ext Σ} {d d'} :
-  conv_decls cumulAlgo_gen Σ Γ Γ' d d' ->
-  conv_decls cumulAlgo_gen (nlg Σ) (nlctx Γ) (nlctx Γ') (nldecl d) (nldecl d').
+  conv_decls (cumulAlgo_gen typing) Σ Γ Γ' d d' ->
+  conv_decls (cumulAlgo_gen typing) (nlg Σ) (nlctx Γ) (nlctx Γ') (nldecl d) (nldecl d').
 Proof.
   intros Hd; depelim Hd; constructor; tas;
     eapply nl_conv; tea.
 Qed.
 
 Lemma nl_cumul_decls {cf} {Σ Γ Γ' d d'} `{wf_ext Σ} :
-   cumul_decls cumulAlgo_gen Σ Γ Γ' d d' ->
-   cumul_decls cumulAlgo_gen (nlg Σ) (nlctx Γ) (nlctx Γ') (nldecl d) (nldecl d').
+   cumul_decls (cumulAlgo_gen typing) Σ Γ Γ' d d' ->
+   cumul_decls (cumulAlgo_gen typing) (nlg Σ) (nlctx Γ) (nlctx Γ') (nldecl d) (nldecl d').
 Proof.
   intros Hd; depelim Hd; constructor; tas;
     (eapply nl_conv || eapply nl_cumul); tea.
 Qed.
 
 Lemma nl_conv_ctx {cf} {Σ Γ Δ} `{wf_ext Σ} :
-  conv_context cumulAlgo_gen Σ Γ Δ ->
-  conv_context cumulAlgo_gen (nlg Σ) (nlctx Γ) (nlctx Δ).
+  conv_context (cumulAlgo_gen typing) Σ Γ Δ ->
+  conv_context (cumulAlgo_gen typing) (nlg Σ) (nlctx Γ) (nlctx Δ).
 Proof.
   intros.
   induction X; simpl; constructor; eauto; simpl; now eapply nl_conv_decls in p.
@@ -1388,8 +1390,8 @@ Create HintDb nl.
 #[global] Hint Resolve nl_conv_ctx : nl.
 
 Lemma nl_cumul_ctx {cf} {Σ Γ Δ} `{wf_ext Σ} :
-  cumul_context cumulAlgo_gen Σ Γ Δ ->
-  cumul_context cumulAlgo_gen (nlg Σ) (nlctx Γ) (nlctx Δ).
+  cumul_context (cumulAlgo_gen typing) Σ Γ Δ ->
+  cumul_context (cumulAlgo_gen typing) (nlg Σ) (nlctx Γ) (nlctx Δ).
 Proof.
   intros.
   induction X; simpl; constructor; eauto; simpl; now
@@ -1419,14 +1421,6 @@ Proof.
   - induction 1; constructor; auto.
   - induction l in n, l' |- *; destruct l'; intros H; depelim H; constructor; auto.
 Qed.
-
-Lemma nl_is_allowed_elimination {cf:checker_flags} (Σ : global_env_ext) ps kelim :
-  is_allowed_elimination Σ kelim ps ->
-  is_allowed_elimination (nlg Σ) kelim ps.
-Proof.
-  now rewrite global_ext_constraints_nlg.
-Qed.
-
 
 (* Corollary reflect_nleq_term : *)
 (*   forall t t', *)

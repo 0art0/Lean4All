@@ -365,4 +365,5 @@ Proof.
   eapply weakening_conv; tea.
   1-2:now eapply isType_on_free_vars.
   now eapply isType_on_ctx_free_vars in onM.
+  Unshelve. all:eauto.
 Qed.

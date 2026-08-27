@@ -22,7 +22,7 @@ Inductive cumulAlgo_gen `{checker_flags} (typing : global_env_ext -> context -> 
 | cumul_refl t u : Σ ⊢ t <===[ pb ] u -> cumulAlgo_gen typing Σ Γ pb t u
 | cumul_red_l t u v : Σ ;;; Γ |- t ⇝ v -> cumulAlgo_gen typing Σ Γ pb v u -> cumulAlgo_gen typing Σ Γ pb t u
 | cumul_red_r t u v : cumulAlgo_gen typing Σ Γ pb t v -> Σ ;;; Γ |- u ⇝ v -> cumulAlgo_gen typing Σ Γ pb t u
-| cumul_PI t u A : typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort sSProp) -> cumulAlgo_gen typing Σ Γ pb t u.
+| cumul_PI t u A : typing Σ Γ t A -> typing Σ Γ u A -> is_irrelevant typing Σ Γ A -> cumulAlgo_gen typing Σ Γ pb t u.
 
 Notation " Σ ;;; Γ |- t <=[ pb ] u " := (cumulAlgo_gen typing Σ Γ pb t u) : type_scope.
 

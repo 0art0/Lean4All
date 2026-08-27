@@ -12,7 +12,7 @@ From Equations Require Import Equations.
 
 Lemma declared_projection_closed_ind {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ}{mdecl idecl cdecl p pdecl} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
-  on_global_env cumulSpec0 (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
+  on_global_env (cumulSpec0 typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
 Proof.
   intros isdecl X0.
@@ -73,8 +73,8 @@ Qed.
 
 Lemma declared_decl_closed_ind {cf : checker_flags} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
   lookup_env Σ cst = Some decl ->
-  on_global_env cumulSpec0 (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
-  on_global_decl cumulSpec0 (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
+  on_global_env (cumulSpec0 typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
+  on_global_decl (cumulSpec0 typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
                  (Σ, universes_decl_of_decl decl) cst decl.
 Proof.
   intros.
@@ -82,7 +82,7 @@ Proof.
 Qed.
 
 Lemma declared_minductive_closed_ind {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ}{mdecl mind} :
-  on_global_env cumulSpec0 (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
+  on_global_env (cumulSpec0 typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
   declared_minductive Σ mind mdecl ->
   closed_inductive_decl mdecl.
 Proof.
@@ -310,8 +310,8 @@ Lemma declared_projection_closed {cf:checker_flags} {Σ : global_env} {wfΣ : wf
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
 Proof.
-  intros; eapply declared_projection_closed_ind; eauto.
-  eapply (env_prop_sigma typecheck_closed); eauto.
+  intros; unshelve eapply declared_projection_closed_ind; eauto.
+  unshelve eapply (env_prop_sigma typecheck_closed); eauto.
 Qed.
 
 Lemma declared_inductive_closed_pars_indices {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind idecl} :
@@ -515,7 +515,7 @@ Qed.
 Lemma declared_decl_closed `{checker_flags} {Σ : global_env} {cst decl} :
   wf Σ ->
   lookup_env Σ cst = Some decl ->
-  on_global_decl cumulSpec0 (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) (Σ, universes_decl_of_decl decl) cst decl.
+  on_global_decl (cumulSpec0 typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) (Σ, universes_decl_of_decl decl) cst decl.
 Proof.
   intros.
   apply declared_decl_closed_ind; eauto.
@@ -653,8 +653,8 @@ Proof.
   unfold type_of_constructor. simpl.
   eapply All_nth_error in h. 2: eassumption.
   move/andP: h => [/andP [hargs hindices]] hty.
-  eapply closedn_subst0.
-  - eapply declared_minductive_closed_inds.
+  eapply closedn_subst0. 
+  - unshelve eapply declared_minductive_closed_inds; eauto.
     now destruct hidecl.
   - simpl. rewrite inds_length.
     rewrite closedn_subst_instance. assumption.
@@ -693,8 +693,8 @@ Lemma closed_cstr_branch_context {cf : checker_flags} {Σ : global_env_ext} {wf�
 Proof.
   intros decli.
   eapply closed_cstr_branch_context_gen; tea.
-  eapply declared_minductive_closed. eapply decli.
-  eapply declared_constructor_closed; tea.
+  unshelve eapply declared_minductive_closed; eauto. shelve. eapply decli.
+  unshelve eapply declared_constructor_closed; tea. Unshelve. all: eauto. 
 Qed.
 
 Lemma closed_cstr_branch_context_npars {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i mdecl idecl cdecl} :

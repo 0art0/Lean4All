@@ -135,15 +135,15 @@ Proof.
     * solve_all.
   - econstructor. 1: eauto.
     + eapply forall_Σ'1; eauto.
-    + destruct Σ as [Σ φ]. eapply weakening_env_cumulSpec in cumulA; eauto.
+    + destruct Σ as [Σ φ]. eapply weakening_env_cumulSpec in X4; eauto.
 Qed.
 
 Lemma weakening_on_global_decl_gen `{checker_flags} R P Σ Σ' φ kn decl :
   CRelationClasses.subrelation R extends ->
-  weaken_env_prop_gen cumulSpec0 (lift_typing typing) R P ->
+  weaken_env_prop_gen (cumulSpec0 typing) (lift_typing typing) R P ->
   wf Σ -> wf Σ' -> R Σ Σ' ->
-  on_global_decl cumulSpec0 P (Σ, φ) kn decl ->
-  on_global_decl cumulSpec0 P (Σ', φ) kn decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, φ) kn decl ->
+  on_global_decl (cumulSpec0 typing) P (Σ', φ) kn decl.
 Proof.
   unfold weaken_env_prop_gen.
   intros HRext HPΣ wfΣ wfΣ' Hext.
@@ -163,28 +163,28 @@ Proof.
 Qed.
 
 Definition weakening_on_global_decl `{checker_flags} P Σ Σ' φ kn decl :
-  weaken_env_prop cumulSpec0 (lift_typing typing) P ->
+  weaken_env_prop (cumulSpec0 typing) (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends Σ Σ' ->
-  on_global_decl cumulSpec0 P (Σ, φ) kn decl ->
-  on_global_decl cumulSpec0 P (Σ', φ) kn decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, φ) kn decl ->
+  on_global_decl (cumulSpec0 typing) P (Σ', φ) kn decl.
 Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
 Lemma weakening_on_global_decl_ext `{checker_flags} P Σ Σ' φ kn decl :
-  weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
+  weaken_env_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends_decls Σ Σ' ->
-  on_global_decl cumulSpec0 P (Σ, φ) kn decl ->
-  on_global_decl cumulSpec0 P (Σ', φ) kn decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, φ) kn decl ->
+  on_global_decl (cumulSpec0 typing) P (Σ', φ) kn decl.
 Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
 Lemma weakening_on_global_decl_strictly `{checker_flags} P Σ Σ' φ kn decl :
-  weaken_env_strictly_on_decls_prop cumulSpec0 (lift_typing typing) P ->
+  weaken_env_strictly_on_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends_strictly_on_decls Σ Σ' ->
-  on_global_decl cumulSpec0 P (Σ, φ) kn decl ->
-  on_global_decl cumulSpec0 P (Σ', φ) kn decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, φ) kn decl ->
+  on_global_decl (cumulSpec0 typing) P (Σ', φ) kn decl.
 Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
 Lemma weakening_on_global_decl_strictly_ext `{checker_flags} P Σ Σ' φ kn decl :
-  weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
+  weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
   wf Σ -> wf Σ' -> strictly_extends_decls Σ Σ' ->
-  on_global_decl cumulSpec0 P (Σ, φ) kn decl ->
-  on_global_decl cumulSpec0 P (Σ', φ) kn decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, φ) kn decl ->
+  on_global_decl (cumulSpec0 typing) P (Σ', φ) kn decl.
 Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
 
 Import CRelationClasses CMorphisms.
@@ -192,10 +192,10 @@ Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} R P Σ Σ' c decl 
   subrelation R extends ->
   subrelation strictly_extends_decls R ->
   Transitive R ->
-  weaken_env_prop_gen cumulSpec0 (lift_typing typing) R P ->
-  wf Σ' -> wf Σ -> R Σ Σ' -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_prop_gen (cumulSpec0 typing) (lift_typing typing) R P ->
+  wf Σ' -> wf Σ -> R Σ Σ' -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ', universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ', universes_decl_of_decl decl) c decl.
 Proof.
   intros HRext1 HRext2 HTR HP wfΣ' wfΣ Hext HΣ.
   destruct HΣ as [onu onΣ].
@@ -215,43 +215,43 @@ Proof.
 Qed.
 
 Lemma weakening_env_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
-  weaken_env_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> extends Σ Σ' -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> extends Σ Σ' -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ', universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 Lemma weakening_env_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
-  weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> extends_decls Σ Σ' -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> extends_decls Σ Σ' -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ', universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 Lemma weakening_env_strictly_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
-  weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> strictly_extends_decls Σ Σ' -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> strictly_extends_decls Σ Σ' -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ', universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
-  weaken_env_strictly_on_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ' -> wf Σ -> extends_strictly_on_decls Σ Σ' -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_strictly_on_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ' -> wf Σ -> extends_strictly_on_decls Σ Σ' -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ', universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 
 (* we can fill weaken_env_strictly_decls_prop with any other weaken_env_*_prop, so we only include this version *)
 Lemma weaken_lookup_on_global_env `{checker_flags} P Σ c decl :
-  weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ, universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, universes_decl_of_decl decl) c decl.
 Proof.
   intros. eapply weakening_env_strictly_decls_lookup_on_global_env; tea; tc; reflexivity.
 Qed.
 
 Lemma declared_constant_inv `{checker_flags} Σ P cst decl :
-  weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   declared_constant Σ cst decl ->
   on_constant_decl P (Σ, cst_universes decl) decl.
 Proof.
@@ -261,10 +261,10 @@ Proof.
 Qed.
 
 Lemma declared_minductive_inv `{checker_flags} {Σ P ind mdecl} :
-  weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   declared_minductive Σ ind mdecl ->
-  on_inductive cumulSpec0 P (Σ, ind_universes mdecl) ind mdecl.
+  on_inductive (cumulSpec0 typing) P (Σ, ind_universes mdecl) ind mdecl.
 Proof.
   intros.
   unshelve eapply declared_minductive_to_gen in H0; tea.
@@ -272,10 +272,10 @@ Proof.
 Qed.
 
 Lemma declared_inductive_inv `{checker_flags} {Σ P ind mdecl idecl} :
-  weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   declared_inductive Σ ind mdecl idecl ->
-  on_ind_body cumulSpec0 P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
+  on_ind_body (cumulSpec0 typing) P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
 Proof.
   intros.
   destruct H0 as [Hmdecl Hidecl].
@@ -286,10 +286,10 @@ Proof.
 Qed.
 
 Lemma weaken_decls_lookup_on_global_env `{checker_flags} P Σ c decl :
-  weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   lookup_env Σ c = Some decl ->
-  on_global_decl cumulSpec0 P (Σ, universes_decl_of_decl decl) c decl.
+  on_global_decl (cumulSpec0 typing) P (Σ, universes_decl_of_decl decl) c decl.
 Proof.
   intros. eapply weakening_env_decls_lookup_on_global_env; eauto.
   split => //.
@@ -297,14 +297,14 @@ Proof.
 Qed.
 
 Lemma declared_constructor_inv `{checker_flags} {Σ P mdecl idecl ref cdecl}
-  (HP : weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P)
+  (HP : weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P)
   (wfΣ : wf Σ)
-  (HΣ : on_global_env cumulSpec0 P Σ)
+  (HΣ : on_global_env (cumulSpec0 typing) P Σ)
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
   ∑ cs,
   let onib := declared_inductive_inv HP wfΣ HΣ (let (x, _) := Hdecl in x) in
   nth_error onib.(ind_cunivs) ref.2 = Some cs
-  × on_constructor cumulSpec0 P (Σ, ind_universes mdecl) mdecl
+  × on_constructor (cumulSpec0 typing) P (Σ, ind_universes mdecl) mdecl
                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
 Proof.
   intros.
@@ -315,10 +315,10 @@ Proof.
 Defined.
 
 Lemma declared_minductive_inv_decls `{checker_flags} {Σ P ind mdecl} :
-  weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   declared_minductive Σ ind mdecl ->
-  on_inductive cumulSpec0 P (Σ, ind_universes mdecl) ind mdecl.
+  on_inductive (cumulSpec0 typing) P (Σ, ind_universes mdecl) ind mdecl.
 Proof.
   intros.
   unshelve eapply declared_minductive_to_gen in H0; tea.
@@ -326,10 +326,10 @@ Proof.
 Qed.
 
 Lemma declared_inductive_inv_decls `{checker_flags} {Σ P ind mdecl idecl} :
-  weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
-  wf Σ -> on_global_env cumulSpec0 P Σ ->
+  weaken_env_decls_prop (cumulSpec0 typing) (lift_typing typing) P ->
+  wf Σ -> on_global_env (cumulSpec0 typing) P Σ ->
   declared_inductive Σ ind mdecl idecl ->
-  on_ind_body cumulSpec0 P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
+  on_ind_body (cumulSpec0 typing) P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
 Proof.
   intros.
   destruct H0 as [Hmdecl Hidecl].
@@ -340,14 +340,14 @@ Proof.
 Qed.
 
 Lemma declared_constructor_inv_decls `{checker_flags} {Σ P mdecl idecl ref cdecl}
-  (HP : weaken_env_decls_prop cumulSpec0 (lift_typing typing) P)
+  (HP : weaken_env_decls_prop (cumulSpec0 typing) (lift_typing typing) P)
   (wfΣ : wf Σ)
-  (HΣ : on_global_env cumulSpec0 P Σ)
+  (HΣ : on_global_env (cumulSpec0 typing) P Σ)
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
   ∑ cs,
   let onib := declared_inductive_inv_decls HP wfΣ HΣ (let (x, _) := Hdecl in x) in
   nth_error onib.(ind_cunivs) ref.2 = Some cs
-  × on_constructor cumulSpec0 P (Σ, ind_universes mdecl) mdecl
+  × on_constructor (cumulSpec0 typing) P (Σ, ind_universes mdecl) mdecl
                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
 Proof.
   intros.
@@ -358,9 +358,9 @@ Proof.
 Defined.
 
 Lemma declared_projection_inv `{checker_flags} {Σ P mdecl idecl cdecl ref pdecl} :
-  forall (HP : weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P)
+  forall (HP : weaken_env_strictly_decls_prop (cumulSpec0 typing) (lift_typing typing) P)
   (wfΣ : wf Σ)
-  (HΣ : on_global_env cumulSpec0 P Σ)
+  (HΣ : on_global_env (cumulSpec0 typing) P Σ)
   (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl),
   match idecl.(ind_ctors) return Type with
   | [c] =>
@@ -396,7 +396,7 @@ Proof.
 Qed.
 
 
-Lemma weaken_env_prop_typing `{checker_flags} : weaken_env_prop cumulSpec0 (lift_typing typing) (lift_typing typing).
+Lemma weaken_env_prop_typing `{checker_flags} : weaken_env_prop (cumulSpec0 typing) (lift_typing typing) (lift_typing typing).
 Proof.
   do 2 red. intros * wfΣ wfΣ' Hext Γ j Hj.
   apply lift_typing_impl with (1 := Hj); intros ?? HT.
@@ -432,7 +432,7 @@ Hint Resolve weaken_wf_local | 100 : pcuic.
 Lemma on_declared_minductive `{checker_flags} {Σ ref decl} :
   wf Σ ->
   declared_minductive Σ ref decl ->
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_universes decl) ref decl.
+  on_inductive (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes decl) ref decl.
 Proof.
   intros wfΣ Hdecl.
   apply (declared_minductive_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
@@ -440,8 +440,8 @@ Qed.
 
 Lemma on_declared_inductive `{checker_flags} {Σ ref mdecl idecl} {wfΣ : wf Σ} :
   declared_inductive Σ ref mdecl idecl ->
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref) mdecl *
-  on_ind_body cumulSpec0 (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref) mdecl (inductive_ind ref) idecl.
+  on_inductive (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref) mdecl *
+  on_ind_body (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref) mdecl (inductive_ind ref) idecl.
 Proof.
   intros Hdecl.
   split.
@@ -452,14 +452,14 @@ Defined.
 Lemma on_declared_constructor `{checker_flags} {Σ ref mdecl idecl cdecl}
   {wfΣ : wf Σ}
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_universes mdecl)
+  on_inductive (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes mdecl)
                (inductive_mind (fst ref)) mdecl *
-  on_ind_body cumulSpec0 (lift_typing typing) (Σ, ind_universes mdecl)
+  on_ind_body (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes mdecl)
               (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref)) idecl *
   ∑ ind_ctor_sort,
     let onib := declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ (let (x, _) := Hdecl in x) in
      nth_error (ind_cunivs onib) ref.2 = Some ind_ctor_sort
-    ×  on_constructor cumulSpec0 (lift_typing typing) (Σ, ind_universes mdecl)
+    ×  on_constructor (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes mdecl)
                  mdecl (inductive_ind (fst ref))
                  idecl idecl.(ind_indices) cdecl ind_ctor_sort.
 Proof.
@@ -470,7 +470,7 @@ Defined.
 
 Lemma on_declared_projection `{checker_flags} {Σ ref mdecl idecl cdecl pdecl} {wfΣ : wf Σ}
   (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl) :
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref.(proj_ind)) mdecl *
+  on_inductive (cumulSpec0 typing) (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref.(proj_ind)) mdecl *
   (idecl.(ind_ctors) = [cdecl]) *
   let oib := declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ (let (x, _) := Hdecl in let (x, _) := x in x) in
   (match oib.(ind_cunivs) with

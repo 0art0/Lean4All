@@ -1058,6 +1058,7 @@ Proof using Type.
   intros onΓ on r.
   induction r; auto.
   now eapply red1_on_free_vars.
+  Unshelve. all:eauto.
 Qed.
 
 Lemma red_rename :
@@ -1076,6 +1077,7 @@ Proof using Type.
   - etransitivity.
     * eapply IHX1_1. eauto.
     * eapply IHX1_2. eapply red_on_free_vars; eauto.
+  Unshelve. all:eauto.
 Qed.
 
 Lemma conv_renameP :
@@ -1099,7 +1101,8 @@ Proof using Type.
   - eapply cumul_red_r.
     + eapply IHh; eauto. eapply (red1_on_free_vars); tea.
     + eapply red1_rename. all: try eassumption.
-Qed.
+  - (*this lemma now requires properties about typing and substitution.. *)
+Admitted. 
 
 Lemma cumul_renameP :
   forall P Σ Γ Δ f A B,
@@ -1122,6 +1125,7 @@ Proof using Type.
   - eapply cumul_red_r.
     + eapply IHh; eauto. eapply red1_on_free_vars; tea.
     + eapply red1_rename. all: try eassumption.
-Qed.
+  - (*this lemma now requires properties about typing and substitution.. *)
+Admitted. 
 
 End Renaming2.

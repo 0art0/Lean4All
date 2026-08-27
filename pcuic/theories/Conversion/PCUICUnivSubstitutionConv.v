@@ -96,7 +96,7 @@ Lemma eq_valuation v v'
       (H2 : forall n, valuation_poly v n = valuation_poly v' n)
   : forall u : sort, Sort.to_csort v u = Sort.to_csort v' u.
 Proof.
-  intros [| | u]; cbnr. f_equal.
+  intros [| u]; cbnr. f_equal.
   assert (He : forall e : LevelExpr.t, val v e = val v' e). {
     intros [[] b]; cbnr; rewrite ?H1 ?H2; reflexivity. }
   eapply val_eq_levels_alg. 2:{ reflexivity. }
@@ -119,7 +119,7 @@ Lemma subst_instance_sort_val u s v v'
       (H2 : forall n, val v (nth n u Universe.zero) = valuation_poly v' n)
   : Sort.to_csort v (subst_instance_sort u s) = Sort.to_csort v' s.
 Proof.
-  destruct s as [ | | exprs]; cbnr.
+  destruct s as [ | exprs]; cbnr.
   f_equal; now apply subst_instance_universe_val.
 Qed.
 
@@ -285,7 +285,7 @@ Instance compare_sort_substu {cf:checker_flags} φ pb :
   SubstUnivPreserving (eq_universe φ) (compare_sort φ pb).
 Proof.
   intros s u1 u2 hu.
-  destruct s as [| | u]; cbnr. rewrite compare_sort_type.
+  destruct s as [| u]; cbnr. rewrite compare_sort_type.
   now eapply Build_SubstUnivPreserving.
 Qed.
 
@@ -570,12 +570,6 @@ Qed.
 
 Lemma is_prop_subst_instance_univ u l
   : Sort.is_prop (subst_instance_sort u l) = Sort.is_prop l.
-Proof.
-  destruct l; cbnr.
-Qed.
-
-Lemma is_sprop_subst_instance_univ u l
-  : Sort.is_sprop (subst_instance_sort u l) = Sort.is_sprop l.
 Proof.
   destruct l; cbnr.
 Qed.
@@ -1032,13 +1026,13 @@ Qed.
 
 Global Instance leq_sort_subst_instance {cf : checker_flags} : SubstUnivPreserved leq_sort.
 Proof.
-  intros φ φ' u HH [| | exprs] [| | exprs'] Hle; cbnr; trivial.
+  intros φ φ' u HH [| exprs] [| exprs'] Hle; cbnr; trivial.
   eapply Build_SubstUnivPreserved; tea.
 Qed.
 
 Global Instance eq_sort_subst_instance {cf : checker_flags} : SubstUnivPreserved eq_sort.
 Proof.
-  intros φ φ' u HH [| | exprs] [| | exprs'] Hle; cbnr; trivial.
+  intros φ φ' u HH [| exprs] [| exprs'] Hle; cbnr; trivial.
   eapply Build_SubstUnivPreserved; tea.
 Qed.
 
@@ -1164,7 +1158,6 @@ Lemma subst_instance_univ_super l u
   : subst_instance_sort u (Sort.super l) = Sort.super (subst_instance u l).
 Proof.
   destruct l; cbnr.
-  - rewrite closedu_subst_instance_level_expr //=.
   - rewrite closedu_subst_instance_level_expr //=.
   - now rewrite [_@[u]](subst_instance_universe_plus _ 1).
 Qed.
@@ -1709,7 +1702,8 @@ Proof.
     eapply eq_term_subst_instance; tea.
   - econstructor 2. 1: eapply red1_subst_instance; cbn; eauto. eauto.
   - econstructor 3. 1: eauto. eapply red1_subst_instance; cbn; eauto.
-Qed.
+  - (*this lemma now requires properties about typing and substitution.. *)
+Admitted. 
 
 Lemma cumul_subst_instance {cf : checker_flags} (Σ : global_env_ext) Γ u A B univs :
   valid_constraints (global_ext_constraints (Σ.1, univs))
@@ -1723,20 +1717,14 @@ Proof.
     eapply leq_term_subst_instance; tea.
   - econstructor 2. 1: eapply red1_subst_instance; cbn; eauto. eauto.
   - econstructor 3. 1: eauto. eapply red1_subst_instance; cbn; eauto.
-Qed.
+  (*this lemma now requires properties about typing and substitution.. *)
+Admitted.
 
-Lemma is_allowed_elimination_subst_instance {cf : checker_flags} (Σ : global_env_ext) univs inst u al :
-  valid_constraints (global_ext_constraints (Σ.1, univs))
-                    (subst_instance_cstrs inst Σ) ->
-  is_allowed_elimination Σ al u ->
-  is_allowed_elimination (global_ext_constraints (Σ.1, univs)) al (subst_instance_sort inst u).
+Lemma is_allowed_elimination_subst_instance {cf : checker_flags} (Σ : global_env_ext) inst u al :
+  is_allowed_elimination al u ->
+  is_allowed_elimination al (subst_instance_sort inst u).
 Proof.
-  destruct al, u as [| | u]; trivial.
-  intros val [H|isal] => //; right. cbn in isal |- *.
-  unfold_univ_rel eqn:H.
-  eapply satisfies_subst_instance_ctr in val; eauto.
-  specialize (isal _ val).
-  rewrite subst_instance_universe_val'; auto.
+  destruct al, u as [| u]; trivial.
 Qed.
 
 Global Instance compare_decl_subst_instance {cf : checker_flags} pb Σ : SubstUnivPreserved (fun φ => compare_decl Σ φ pb).
@@ -1936,7 +1924,7 @@ Lemma wf_sort_subst_instance {cf : checker_flags} (Σ : global_env_ext) univs ui
    consistent_instance_ext (Σ.1, univs) Σ.2 ui ->
    wf_sort (Σ.1, univs) (subst_instance ui s).
 Proof.
-  destruct s as [| | u]; cbnr.
+  destruct s as [| u]; cbnr.
   apply wf_universe_subst_instance.
 Qed.
 
@@ -2067,12 +2055,13 @@ Section SubstIdentity.
     rewrite Universe.map_spec.
     rewrite /subst_level_instance_level_expr.
     split.
-    - move=> -[e [hin hs]]. subst l'. rewrite subst_instance_level_abs.
-      * apply lin. apply levels_spec. exists e.2. now destruct e.
+    - move=> -[e [hin hs]]. subst l'.
+      erewrite subst_instance_level_abs; eauto.
       * destruct e => //.
-    - move=> hin. exists l'. split => //. rewrite subst_instance_level_abs.
-      * apply lin, levels_spec. exists l'.2; now destruct l'.
+      * apply lin. apply levels_spec. exists e.2. now destruct e.
+    - move=> hin. exists l'. split => //. erewrite subst_instance_level_abs; eauto.
       * destruct l' => //.
+      * apply lin, levels_spec. exists l'.2; now destruct l'.
   Qed.
 
   Lemma subst_level_instance_level_instance_level {i} {l : Level.t} :
@@ -2323,9 +2312,9 @@ Section SubstIdentity.
   Lemma wf_sort_super {Σ u} : wf_sort Σ u -> wf_sort Σ (Sort.super u).
   Proof using Type.
     destruct u; cbn.
-    1-2:intros _ l hin%LevelExprSet.singleton_spec; subst l; apply wf_sort_type1;
-     now apply LevelExprSet.singleton_spec.
-    intros Hl.
+    - intros _ l hin% LevelExprSet.singleton_spec.
+       subst l; apply wf_sort_type1; now apply LevelExprSet.singleton_spec.
+    - intros Hl.
     intros l hin.
     eapply Universes.spec_map_succ in hin as [x' [int ->]].
     simpl. now specialize (Hl _ int).

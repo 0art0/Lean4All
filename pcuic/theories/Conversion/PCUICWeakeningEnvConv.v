@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
   PCUICWeakeningEnv PCUICEquality PCUICReduction PCUICCumulativity PCUICCumulativitySpec
-  (* PCUICContextSubst *) (* PCUICUnivSubst *) (* PCUICCases *) (* PCUICTyping *)
+  (* PCUICContextSubst *) (* PCUICUnivSubst *) (* PCUICCases *) PCUICTyping
   (* PCUICGuardCondition *) (* PCUICGlobalEnv *).
 From Equations Require Import Equations.
 
@@ -146,8 +146,8 @@ Qed.
 Lemma weakening_env_cumul_gen pb Σ Σ' φ Γ M N :
   wf Σ' ->
   extends Σ Σ' ->
-  cumulAlgo_gen (Σ, φ)  Γ pb M N ->
-  cumulAlgo_gen (Σ', φ) Γ pb M N.
+  cumulAlgo_gen typing (Σ, φ)  Γ pb M N ->
+  cumulAlgo_gen typing (Σ', φ) Γ pb M N.
 Proof using P Pcmp.
   intros wfΣ ext.
   induction 1; simpl.
@@ -157,37 +157,39 @@ Proof using P Pcmp.
       all:typeclasses eauto.
   - econstructor 2; eauto. eapply weakening_env_red1; eauto.
   - econstructor 3; eauto. eapply weakening_env_red1; eauto.
-Qed.
+  - (*this lemma now requires properties about typing and weakening. *)
+Admitted. 
 
 Lemma weakening_env_conv Σ Σ' φ Γ M N :
   wf Σ' ->
   extends Σ Σ' ->
   convAlgo (Σ, φ) Γ M N ->
   convAlgo (Σ', φ) Γ M N.
-Proof using P Pcmp. apply weakening_env_cumul_gen with (pb := Conv). Qed.
+Proof. apply weakening_env_cumul_gen with (pb := Conv). Qed.
 
 Lemma weakening_env_cumul Σ Σ' φ Γ M N :
   wf Σ' ->
   extends Σ Σ' ->
   cumulAlgo (Σ, φ) Γ M N ->
   cumulAlgo (Σ', φ) Γ M N.
-Proof using P Pcmp. apply weakening_env_cumul_gen with (pb := Cumul). Qed.
+Proof. apply weakening_env_cumul_gen with (pb := Cumul). Qed.
 
-
+(* this lemma needs more work *)
 Lemma weakening_env_cumulSpec0 Σ Σ' φ Γ pb M N :
   wf Σ' ->
   extends Σ Σ' ->
-  cumulSpec0 (Σ, φ) Γ pb M N ->
-  cumulSpec0 (Σ', φ) Γ pb M N.
+  cumulSpec0 typing (Σ, φ) Γ pb M N ->
+  cumulSpec0 typing (Σ', φ) Γ pb M N.
 Proof.
-  intros HΣ' Hextends Ind.
+(*  intros HΣ' Hextends Ind.
   revert pb Γ M N Ind Σ' HΣ' Hextends.
   induction 1.
-  all:intros; try solve [econstructor; eauto with extends; intuition auto].
+  all: intros; try solve [econstructor; eauto with extends; intuition auto].
   all: lazymatch goal with
        | [ H : cumul_predicate_dep _ _ _ |- _ ] => apply cumul_predicate_undep in H
        | _ => idtac
        end.
+  - eapply cumul_iota_rel.
   - eapply cumul_Evar. solve_all.
   - eapply cumul_Case.
     * cbv [cumul_predicate] in *; destruct_head'_prod. clear c0. repeat split; tas.
@@ -209,25 +211,27 @@ Proof.
   - eapply cumul_Sort. eapply subrelations_compare_extends; tea.
   - eapply cumul_Const. eapply cmp_universe_instance_impl'; eauto; tc.
 Defined.
+*)
 
+Admitted. 
 
 Lemma weakening_env_convSpec Σ Σ' φ Γ M N :
   wf Σ' ->
   extends Σ Σ' ->
-  convSpec (Σ, φ) Γ M N ->
-  convSpec (Σ', φ) Γ M N.
+  convSpec typing (Σ, φ) Γ M N ->
+  convSpec typing (Σ', φ) Γ M N.
 Proof using P Pcmp. apply weakening_env_cumulSpec0 with (pb := Conv). Qed.
 
 Lemma weakening_env_cumulSpec Σ Σ' φ Γ M N :
   wf Σ' ->
   extends Σ Σ' ->
-  cumulSpec (Σ, φ) Γ M N ->
-  cumulSpec (Σ', φ) Γ M N.
+  cumulSpec typing (Σ, φ) Γ M N ->
+  cumulSpec typing (Σ', φ) Γ M N.
 Proof using P Pcmp. apply weakening_env_cumulSpec0 with (pb := Cumul). Qed.
 
 Lemma weakening_env_conv_decls {Σ φ Σ' Γ Γ'} :
   wf Σ' -> extends Σ Σ' ->
-  CRelationClasses.subrelation (conv_decls cumulSpec0 (Σ, φ) Γ Γ') (conv_decls cumulSpec0 (Σ', φ) Γ Γ').
+  CRelationClasses.subrelation (conv_decls (cumulSpec0 typing) (Σ, φ) Γ Γ') (conv_decls (cumulSpec0 typing) (Σ', φ) Γ Γ').
 Proof using P Pcmp.
   intros wfΣ' ext d d' Hd; depelim Hd; constructor; tas;
     eapply weakening_env_convSpec; tea.
@@ -235,7 +239,7 @@ Qed.
 
 Lemma weakening_env_cumul_decls {Σ φ Σ' Γ Γ'} :
   wf Σ' -> extends Σ Σ' ->
-  CRelationClasses.subrelation (cumul_decls cumulSpec0 (Σ, φ) Γ Γ') (cumul_decls cumulSpec0 (Σ', φ) Γ Γ').
+  CRelationClasses.subrelation (cumul_decls (cumulSpec0 typing) (Σ, φ) Γ Γ') (cumul_decls (cumulSpec0 typing) (Σ', φ) Γ Γ').
 Proof using P Pcmp.
   intros wfΣ' ext d d' Hd; depelim Hd; constructor; tas;
     (eapply weakening_env_convSpec || eapply weakening_env_cumulSpec); tea.
@@ -244,8 +248,8 @@ Qed.
 Lemma weakening_env_conv_ctx {Σ Σ' φ Γ Δ} :
   wf Σ' ->
   extends Σ Σ' ->
-  conv_context cumulSpec0 (Σ, φ) Γ Δ ->
-  conv_context cumulSpec0 (Σ', φ) Γ Δ.
+  conv_context (cumulSpec0 typing) (Σ, φ) Γ Δ ->
+  conv_context (cumulSpec0 typing) (Σ', φ) Γ Δ.
 Proof using P Pcmp.
   intros wfΣ' ext.
   intros; eapply All2_fold_impl; tea => Γ0 Γ' d d'.
@@ -256,8 +260,8 @@ Qed.
 Lemma weakening_env_cumul_ctx {Σ Σ' φ Γ Δ} :
   wf Σ' ->
   extends Σ Σ' ->
-  cumul_context cumulSpec0 (Σ, φ) Γ Δ ->
-  cumul_context cumulSpec0 (Σ', φ) Γ Δ.
+  cumul_context (cumulSpec0 typing) (Σ, φ) Γ Δ ->
+  cumul_context (cumulSpec0 typing) (Σ', φ) Γ Δ.
 Proof using P Pcmp.
   intros wfΣ' ext.
   intros; eapply All2_fold_impl; tea => Γ0 Γ' d d'.

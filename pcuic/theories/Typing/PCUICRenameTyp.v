@@ -121,7 +121,7 @@ Proof.
         rewrite Nat.add_0_r in H.
         rewrite H. len.
         rewrite shiftn0 //. f_equal.
-        rewrite rename_case_predicate_context //.
+        erewrite rename_case_predicate_context; eauto.
     ++ rewrite /p'. rewrite Nat.add_0_r. simpl. len.
       rewrite map2_length //. 1:{ len. now rewrite (wf_predicate_length_pcontext wfp). }
       rewrite - !lift_rename; len. rewrite case_predicate_context_length // shiftn_add.
@@ -150,6 +150,7 @@ Proof.
        setoid_rewrite rename_shiftn. len. f_equal.
        rewrite rename_to_extended_list.
        now rewrite /to_extended_list /to_extended_list_k reln_fold.
+  Unshelve. eauto.
 Qed.
 
 Lemma cumulSpec_renameP pb P Σ Γ Δ f A B : let sP := shiftnP #|Γ| P in
