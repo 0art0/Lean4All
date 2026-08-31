@@ -83,9 +83,12 @@ Inductive cumulSpec0 {cf : checker_flags}
 
 (* transitivity *)
 
-| cumul_Trans : forall t u v,
+| cumul_Trans : forall t u v A,
     (* typing instead of is_closed_context *)
-    is_closed_context Γ -> is_open_term Γ u ->
+    is_closed_context Γ -> 
+    typing Σ Γ t A ->
+    typing Σ Γ u A ->
+    typing Σ Γ v A ->
     Σ ;;; Γ ⊢ t ≤s[pb] u ->
     Σ ;;; Γ ⊢ u ≤s[pb] v ->
     Σ ;;; Γ ⊢ t ≤s[pb] v
@@ -411,12 +414,15 @@ Lemma cumulSpec0_rect :
           (cumul_proj _ _ _ _ _ _ _ _ Hargs)) ->
 
     (* transitivity *)
-    (forall (Γ : context) (pb : conv_pb) (t u v : term)
-            (Hclosed_ctx : is_closed_context Γ) (Hopen_term : is_open_term Γ u)
+    (forall (Γ : context) (pb : conv_pb) (t u v A : term)
+            (Hclosed_ctx : is_closed_context Γ) 
+            (Ht : typing Σ Γ t A)
+            (Hu : typing Σ Γ u A)
+            (Hv : typing Σ Γ v A)
             (Htu : cumulSpec0 typing Σ Γ pb t u) (_ : P cf Σ Γ pb t u Htu)
             (Huv : cumulSpec0 typing Σ Γ pb u v) (_ : P cf Σ Γ pb u v Huv),
         P cf Σ Γ pb t v
-          (cumul_Trans _ _ _ _ _ _ _ Hclosed_ctx Hopen_term Htu Huv)) ->
+          (cumul_Trans _ _ _ _ _ _ _ _ Hclosed_ctx Ht Hu Hv Htu Huv)) ->
 
     (* symmetry *)
     (forall (Γ : context) (pb : conv_pb) (t u : term)
@@ -737,12 +743,15 @@ Lemma convSpec0_ind_all :
              (cumul_proj _ _ _ _ _ _ _ _ Hargs)) ->
 
         (* transitivity *)
-       (forall (Γ : context) (t u v : term)
-               (Hclosed_ctx : is_closed_context Γ) (Hopen_term : is_open_term Γ u)
+       (forall (Γ : context) (t u v A : term)
+               (Hclosed_ctx : is_closed_context Γ) 
+               (Ht : typing Σ Γ t A)
+               (Hu : typing Σ Γ u A)
+               (Hv : typing Σ Γ v A)
                (Htu : cumulSpec0 typing Σ Γ Conv t u) (_ : P cf Σ Γ Conv t u Htu)
                (Huv : cumulSpec0 typing Σ Γ Conv u v) (_ : P cf Σ Γ Conv u v Huv),
            P cf Σ Γ Conv t v
-             (cumul_Trans _ _ _ _ _ _ _ Hclosed_ctx Hopen_term Htu Huv)) ->
+             (cumul_Trans _ _ _ _ _ _ _ _ Hclosed_ctx Ht Hu Hv Htu Huv)) ->
 
         (* symmetry *)
        (forall (Γ : context) (t u : term)

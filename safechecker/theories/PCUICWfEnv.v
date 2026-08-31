@@ -3,14 +3,13 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config uGraph EnvMap.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality PCUICReduction
-     PCUICReflect PCUICSafeLemmata PCUICTyping PCUICGlobalEnv PCUICWfUniverses.
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
+     PCUICReflect PCUICTyping PCUICGlobalEnv PCUICWfUniverses PCUICSN.
 
 Definition level_mem : global_env_ext -> Level.t -> bool
   := fun X l => LevelSet.mem l (global_ext_levels X).
 
 Definition on_global_decls {cf:checker_flags} Σ :=
-  on_global_decls_data cumulSpec0 (lift_typing typing) (cf:=cf) Σ.(universes) Σ.(retroknowledge) Σ.(declarations).
+  on_global_decls_data (cumulSpec0 typing) (lift_typing typing) (cf:=cf) Σ.(universes) Σ.(retroknowledge) Σ.(declarations).
 
 Class abstract_env_struct {cf:checker_flags} (abstract_env_impl abstract_env_ext_impl : Type) := {
   (* This part of the structure is here to state the correctness properties *)
@@ -48,13 +47,6 @@ Definition abstract_env_fixguard  {cf:checker_flags} {abstract_env_impl abstract
 Definition abstract_env_cofixguard  {cf:checker_flags} {abstract_env_impl abstract_env_ext_impl : Type} `{!abstract_env_struct abstract_env_impl abstract_env_ext_impl}
 (X:abstract_env_ext_impl) := abstract_env_guard X CoFix.
 
-Definition abstract_env_compare_universe {cf:checker_flags} {abstract_env_impl abstract_env_ext_impl : Type} `{!abstract_env_struct abstract_env_impl abstract_env_ext_impl}
-(X:abstract_env_ext_impl) : conv_pb -> Universe.t -> Universe.t -> bool :=
-  check_cmpb_universe_gen (abstract_env_check X).
-
-Definition abstract_env_compare_sort {cf:checker_flags} {abstract_env_impl abstract_env_ext_impl : Type} `{!abstract_env_struct abstract_env_impl abstract_env_ext_impl}
-  (X:abstract_env_ext_impl) : conv_pb -> sort -> sort -> bool :=
-    check_cmpb_sort_gen (abstract_env_check X).
 
 Definition abstract_env_check_constraints {cf:checker_flags} {abstract_env_impl abstract_env_ext_impl : Type} `{!abstract_env_struct abstract_env_impl abstract_env_ext_impl}
   (X:abstract_env_ext_impl) : UnivConstraintSet.t -> bool :=
@@ -210,113 +202,3 @@ Defined.
 Definition abstract_env_is_consistent_empty {cf:checker_flags} {X_type : abstract_env_impl}
   : ContextSet.t -> bool :=
   fun uctx => abstract_env_is_consistent (@abstract_env_empty cf X_type) uctx.
-
-Lemma abstract_env_compare_universe_correct {cf:checker_flags} {X_type : abstract_env_impl}
-  (X:X_type.π2.π1) {Σ} (wfΣ : abstract_env_ext_rel X Σ) conv_pb u u' :
-        wf_universe Σ u -> wf_universe Σ u' ->
-        compare_universe Σ conv_pb u u' <->
-        abstract_env_compare_universe X conv_pb u u'.
-Proof.
-  intros wfu wfu'. pose proof (abstract_env_ext_wf X wfΣ). sq.
-  pose (Hleq := abstract_env_check_correct X wfΣ).
-  eapply compare_universeP_gen with (pb := conv_pb) in Hleq.
-  apply reflect_reflectT in Hleq.
-  split.
-  1: now eapply introT.
-  1: now eapply elimT.
-  all: tea. now constructor.
-Qed.
-
-Lemma abstract_env_compare_sort_correct {cf:checker_flags} {X_type : abstract_env_impl}
-  (X:X_type.π2.π1) {Σ} (wfΣ : abstract_env_ext_rel X Σ) conv_pb s s' :
-        wf_sort Σ s -> wf_sort Σ s' ->
-        compare_sort Σ conv_pb s s' <->
-        abstract_env_compare_sort X conv_pb s s'.
-Proof.
-  intros wfu wfu'. pose proof (abstract_env_ext_wf X wfΣ). sq.
-  pose (Hleq := abstract_env_check_correct X wfΣ).
-  eapply compare_sortP_gen with (pb := conv_pb) in Hleq.
-  apply reflect_reflectT in Hleq.
-  split.
-  1: now eapply introT.
-  1: now eapply elimT.
-  all: tea. now constructor.
-Qed.
-
-Lemma check_constraints_spec {cf:checker_flags} {X_type : abstract_env_impl}
-     (X:X_type.π2.π1)  {Σ} (wfΣ : abstract_env_ext_rel X Σ) ctrs :
-     uctx_invariants ((clean_uctx (global_ext_uctx Σ)).1, ctrs) ->
-     abstract_env_check_constraints X ctrs -> valid_constraints (global_ext_constraints Σ) ctrs.
-Proof.
-    intros Huctx HH. pose proof (abstract_env_ext_wf X wfΣ). sq.
-    pose (Hleq := abstract_env_check_correct X wfΣ).
-    eapply (check_constraints_spec_gen (clean_uctx (global_ext_uctx Σ))); eauto.
-    - apply check_spec_clean, Hleq.
-    - split. rewrite /clean_uctx //=. lsets. exact Huctx.
-Defined.
-
-Lemma check_constraints_complete {cf:checker_flags} {X_type : abstract_env_impl}
-    (X:X_type.π2.π1)  {Σ} (wfΣ : abstract_env_ext_rel X Σ) ctrs (H : check_univs) :
-    uctx_invariants ((clean_uctx (global_ext_uctx Σ)).1, ctrs) ->
-    valid_constraints (global_ext_constraints Σ) ctrs -> abstract_env_check_constraints X ctrs.
-Proof.
-    intros Huctx HH. pose proof (abstract_env_ext_wf X wfΣ). sq.
-    pose (Hleq := abstract_env_check_correct X wfΣ).
-    eapply (check_constraints_spec_gen (clean_uctx (global_ext_uctx Σ))); eauto.
-    - apply check_spec_clean, Hleq.
-    - split. rewrite /clean_uctx //=. lsets. exact Huctx.
-Qed.
-
-Lemma abstract_env_check_constraints_correct {cf:checker_flags} {X_type : abstract_env_impl}
-    (X:X_type.π2.π1) {Σ} (wfΣ : abstract_env_ext_rel X Σ) ctrs :
-    check_univs -> uctx_invariants ((clean_uctx (global_ext_uctx Σ)).1, ctrs) ->
-    valid_constraints Σ ctrs <-> abstract_env_check_constraints X ctrs.
-Proof.
-  split; intros.
-  - eapply check_constraints_complete; eauto.
-  - eapply check_constraints_spec; eauto.
-Qed.
-
-Lemma abstract_env_ext_wf_universeb_correct {cf:checker_flags} {X_type : abstract_env_impl}
-( X:X_type.π2.π1) {Σ} (wfΣ : abstract_env_ext_rel X Σ) u :
-  wf_universeb Σ u = abstract_env_ext_wf_universeb X u.
-Proof.
-  destruct u as [ [] ?]; cbn. clear is_ok t_ne.
-  induction this => //; cbn. set (b := LevelSet.Raw.mem _ _). set (b' := abstract_env_level_mem _ _).
-  assert (Hbb' : b = b').
-  { unfold b'. apply eq_true_iff_eq. rewrite <- (abstract_env_level_mem_correct X wfΣ (LevelExpr.get_level a)).
-    now erewrite <- (LevelSet.Raw.mem_spec (LevelSet.this (global_ext_levels Σ)) (LevelExpr.get_level a)). }
-  destruct Hbb', b => //.
-Qed.
-
-Lemma abstract_env_ext_wf_sortb_correct {cf:checker_flags} {X_type : abstract_env_impl}
-( X:X_type.π2.π1) {Σ} (wfΣ : abstract_env_ext_rel X Σ) s :
-  wf_sortb Σ s = abstract_env_ext_wf_sortb X s.
-Proof.
-  destruct s as [| |u]; cbnr.
-  now apply abstract_env_ext_wf_universeb_correct.
-Qed.
-
-Lemma abstract_env_level_mem_correct' {cf:checker_flags} {X_type : abstract_env_impl}
-( X:X_type.π2.π1) {Σ} (wfΣ : abstract_env_ext_rel X Σ) levels u :
-  LevelSet.mem u (LevelSet.union levels (global_ext_levels Σ)) = abstract_env_level_mem' X levels u.
-Proof.
-  unfold abstract_env_level_mem'. rewrite LevelSetProp.Dec.F.union_b. f_equal.
-  have h := (abstract_env_level_mem_correct X wfΣ u).
-  apply eqb_iff. rewrite -[abstract_env_level_mem _ _ = true]h.
-  now rewrite LevelSet.mem_spec.
-Qed.
-
-Lemma abstract_env_lookup_correct' {cf:checker_flags} {X_type : abstract_env_impl}
-( X:X_type.π2.π1) {Σ} kn : abstract_env_ext_rel X Σ ->
-  lookup_env Σ kn = abstract_env_lookup X kn.
-Proof.
-  intro wfΣ; pose proof (HΣ := abstract_env_ext_wf X wfΣ); sq.
-  set (odecl := lookup_env _ _). case_eq odecl => [decl Hdecl| Hnotin].
-  - intros. destruct (abstract_env_lookup_correct X kn decl wfΣ) as [H _].
-    rewrite H; eauto. apply lookup_global_Some_iff_In_NoDup => //.
-    destruct HΣ as [[] _]. now eapply NoDup_on_global_decls.
-  - apply lookup_global_None in Hnotin. case_eq (abstract_env_lookup X kn) => //.
-    intros decl Hdecl. eapply abstract_env_lookup_correct in Hdecl; eauto.
-    destruct Hnotin. apply in_map_iff. now exists (kn,decl).
-Qed.

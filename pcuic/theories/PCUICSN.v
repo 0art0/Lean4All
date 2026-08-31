@@ -2,9 +2,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import
-  PCUICAst PCUICAstUtils PCUICTyping PCUICSafeLemmata PCUICValidity
-  PCUICReduction PCUICEquality PCUICConfluence PCUICUnivSubstitutionConv
-  PCUICUnivSubstitutionTyp.
+  PCUICAst PCUICAstUtils PCUICTyping 
+  PCUICReduction PCUICEquality.
 
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect.
@@ -12,6 +11,34 @@ From Stdlib Require Import ssreflect.
 (** We assume normalization of the reduction.
     We state is as well-foundedness of the reduction.
 *)
+
+Section Cored.
+  Context {cf : checker_flags}.
+
+  (* red is the reflexive transitive closure of one-step reduction and thus
+     can't be used as well order. We thus define the transitive closure,
+     but we take the symmetric version.
+   *)
+  Inductive cored (Σ : global_env) Γ: term -> term -> Prop :=
+  | cored1 : forall u v, red1 Σ Γ u v -> cored Σ Γ v u
+  | cored_trans : forall u v w, cored Σ Γ v u -> red1 Σ Γ v w -> cored Σ Γ w u.
+
+  Derive Signature for cored.
+
+    Lemma cored_trans' :
+    forall {Σ Γ u v w},
+      cored Σ Γ u v ->
+      cored Σ Γ v w ->
+      cored Σ Γ u w.
+  Proof using Type.
+    intros Σ Γ u v w h1 h2. revert w h2.
+    induction h1 ; intros z h2.
+    - eapply cored_trans; eassumption.
+    - eapply cored_trans.
+      + eapply IHh1. assumption.
+      + assumption.
+  Qed.
+End Cored.
 
 Record normalizing_flags {cf : checker_flags} : Prop :=
   { nor_check_univs :> check_univs }.
@@ -84,48 +111,6 @@ Section Alpha.
       + eapply cored_trans'. all: eassumption.
   Qed.
 
-  Local Instance substu_pres_eq {T} `{UnivSubst T} : SubstUnivPreserving eq (@eq T).
-  Proof using Type.
-    move => s u u' /cmp_universe_instance_eq -> //.
-  Qed.
-
-  Lemma cored'_postpone :
-    forall Γ u v,
-      cored' Γ u v ->
-      exists u', cored Σ Γ u' v /\ eqt u u'.
-  Proof using Type.
-    intros Γ u v [u' [v' [r [[hu] [hv]]]]].
-    apply cored_alt in r.
-    destruct r as [r].
-    induction r in u, v, hu, hv.
-    - (* eapply red1_eq_alpha in r as [u' [r e]]. *)
-      subst x. rename y into u'.
-      exists u'. split.
-      * constructor. assumption.
-      * constructor. etransitivity. 1: eauto.
-        now symmetry.
-    - specialize (IHr1 y v).
-      destruct IHr1 as [y' [h1 [e1]]]; auto.
-      specialize (IHr2 u y').
-      destruct IHr2 as [u' [h2 ?]]; auto.
-      exists u'. split.
-      + eapply cored_trans'. all: eauto.
-      + assumption.
-  Qed.
-
-  Corollary cored_upto :
-    forall Γ u v v',
-      cored Σ Γ u v ->
-      eqt v v' ->
-      exists u', cored Σ Γ u' v' /\ eqt u u'.
-  Proof using Type.
-    intros Γ u v v' h e.
-    eapply cored'_postpone.
-    exists u, v. intuition eauto.
-    - constructor. reflexivity.
-    - destruct e; constructor; now symmetry.
-  Qed.
-
   Lemma Acc_impl :
     forall A (R R' : A -> A -> Prop),
       (forall x y, R x y -> R' x y) ->
@@ -137,48 +122,6 @@ Section Alpha.
     eapply h2. eapply h. assumption.
   Qed.
 
-  Lemma Acc_cored_cored' :
-    forall Γ u,
-      Acc (cored Σ Γ) u ->
-      forall u', eqt u u' -> Acc (cored' Γ) u'.
-  Proof using Type.
-    intros Γ u h. induction h as [u h ih].
-    intros u' e. constructor. intros v [v' [u'' [r [[e1] [e2]]]]].
-    assert (ee : eqt u'' u).
-    { destruct e. constructor. symmetry; etransitivity; tea. }
-    eapply cored_upto in r as hh. 2: exact ee.
-    destruct hh as [v'' [r' [e']]].
-    eapply ih.
-    - eassumption.
-    - destruct ee. constructor. symmetry; etransitivity; eassumption.
-  Qed.
-
-  Lemma normalization_upto :
-    forall Γ u,
-      welltyped Σ Γ u ->
-      Acc (cored' Γ) u.
-  Proof using normalization.
-    intros Γ u h.
-    apply normalization in h.
-    eapply Acc_cored_cored'.
-    - eassumption.
-    - constructor; reflexivity.
-  Qed.
-
-  Lemma cored_eq_context_upto_names :
-    forall Γ Δ u v,
-      eq_context_upto_names Γ Δ ->
-      cored Σ Γ u v ->
-      cored Σ Δ u v.
-  Proof using Type.
-    intros Γ Δ u v e h.
-    apply cored_alt in h as [h].
-    induction h in Δ, e |- *.
-    - constructor. eapply red1_eq_context_upto_names. all: eauto.
-    - eapply cored_trans'.
-      + eapply IHh2. assumption.
-      + eapply IHh1. assumption.
-  Qed.
 
   Lemma cored_cored' :
     forall Γ u v,
