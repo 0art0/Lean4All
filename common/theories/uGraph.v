@@ -126,24 +126,21 @@ Qed.
 
 Section CheckLeqProcedure.
 
-  Context {cf:checker_flags}.
   Context (check_cstr : UnivConstraint.t -> bool).
 
   Definition check_leqb_universe_gen (u1 u2 : Universe.t) :=
-    ~~ check_univs
-    || (u1 == u2)
+    (u1 == u2)
     || check_cstr (u1, Le, u2).
 
   Definition check_eqb_universe_gen (u1 u2 : Universe.t) :=
-    ~~ check_univs
-    || (u1 == u2)
+   (u1 == u2)
     || check_cstr (u1, Eq, u2).
 
   Definition check_constraint_gen (c : UnivConstraint.t) :=
-    ~~ check_univs || check_cstr c.
+    check_cstr c.
 
   Definition check_constraints_gen (c : UnivConstraintSet.t) :=
-    ~~ check_univs || UnivConstraintSet.for_all check_cstr c.
+    UnivConstraintSet.for_all check_cstr c.
 
   Definition eqb_univ_instance_gen (u1 u2 : Instance.t) : bool :=
     forallb2 check_eqb_universe_gen u1 u2.
@@ -168,26 +165,26 @@ Definition model_of_uctx m uctx :=
 Definition leq0_universe ctrs (u u' : Universe.t) :=
   forall v, satisfies v ctrs -> val v u <= val v u'.
 
-Definition leq_universe {cf : checker_flags} ctrs (u u' : Universe.t) :=
-  if check_univs then leq0_universe ctrs u u' else True.
+Definition leq_universe ctrs (u u' : Universe.t) :=
+  leq0_universe ctrs u u'.
 
 Definition eq0_universe φ (u u' : Universe.t) :=
   forall v, satisfies v φ -> val v u = val v u'.
 
-Definition eq_universe {cf : checker_flags} φ (u u' : Universe.t) :=
-  if check_univs then eq0_universe φ u u' else True.
+Definition eq_universe φ (u u' : Universe.t) :=
+  eq0_universe φ u u'.
 
 Definition valid0_cstr φ (c : UnivConstraint.t) :=
   forall v, satisfies v φ -> satisfies0 v c.
 
-Definition valid_cstr {cf : checker_flags} φ (c : UnivConstraint.t) :=
-  if check_univs then valid0_cstr φ c else True.
+Definition valid_cstr φ (c : UnivConstraint.t) :=
+  valid0_cstr φ c.
 
 Definition valid0_cstrs φ (c : UnivConstraintSet.t) :=
   forall v, satisfies v φ -> satisfies v c.
 
-Definition valid_cstrs {cf : checker_flags} φ (c : UnivConstraintSet.t) :=
-  if check_univs then valid0_cstrs φ c else True.
+Definition valid_cstrs φ (c : UnivConstraintSet.t) :=
+  valid0_cstrs φ c.
 
 Lemma levelset_add_union l ls ls' : LevelSet.add l (LevelSet.union ls ls') =_lset LevelSet.union (LevelSet.add l ls) (LevelSet.add l ls').
 Proof.
@@ -494,7 +491,6 @@ Section CheckLeq.
   Proof using Type. induction l; simpl; auto. Qed.
 
   Section CheckerFlags.
-  Context {cf : checker_flags}.
 
   Definition check_leqb_universe := (check_leqb_universe_gen checkb).
   Definition check_eqb_universe := (check_eqb_universe_gen checkb).
@@ -506,7 +502,7 @@ Section CheckLeq.
     : check_leqb_universe_gen check l l' <-> valid_cstr uctx.2 (l, Le, l').
   Proof using HG Huctx.
     specialize (check_correct _ Hu1).
-    rewrite /check_leqb_universe_gen /valid_cstr. destruct check_univs => //=.
+    rewrite /check_leqb_universe_gen /valid_cstr.
     destruct (eqb_spec l l').
     - subst l' => //=. split => // _. red. intros. constructor. lia.
     - cbn. apply check_correct.
@@ -521,7 +517,7 @@ Section CheckLeq.
     : check_eqb_universe_gen check l l' <-> valid_cstr uctx.2 (l, Eq, l').
   Proof using HG Huctx.
     specialize (check_correct _ Hu1).
-    rewrite /check_eqb_universe_gen /valid_cstr. destruct check_univs => //=.
+    rewrite /check_eqb_universe_gen /valid_cstr.
     destruct (eqb_spec l l').
     - subst l' => //=. split => // _. red. intros. constructor. lia.
     - cbn. apply check_correct.
@@ -579,8 +575,7 @@ Section CheckLeq.
       apply (check_leqb_universe_spec_gen _ leqb_correct) in hle'.
       apply (check_leqb_universe_spec_gen _ leqb_correct) in hle.
       unfold valid_cstr, valid0_cstr in hle, hle'.
-      apply antisymmetry; unfold Universes.leq_universe, Universes.leq0_universe;
-      destruct check_univs => //.
+      apply antisymmetry; unfold Universes.leq_universe, Universes.leq0_universe.
       now move=> v /hle; intros s; depelim s.
       now move=> v /hle'; intros s; depelim s.
       all:split; now apply levels_declared_uctx.
@@ -589,11 +584,11 @@ Section CheckLeq.
       toProp; apply/(check_leqb_universe_spec_gen _ leqb_correct).
       * split; now apply levels_declared_uctx.
       * move: H; rewrite /Universes.leq_universe /Universes.leq0_universe.
-        unfold valid_cstr, valid0_cstr. destruct check_univs => //.
+        unfold valid_cstr, valid0_cstr.
         move=> hv v /hv. now constructor.
       * split; now apply levels_declared_uctx.
       * move: H'; rewrite /Universes.leq_universe /Universes.leq0_universe.
-        unfold valid_cstr, valid0_cstr. destruct check_univs => //.
+        unfold valid_cstr, valid0_cstr.
         move=> hv v /hv. now constructor.
   Qed.
 
@@ -612,15 +607,14 @@ Section CheckLeq.
       reflexivity.
       apply (check_leqb_universe_spec_gen _ leqb_correct) in H.
       unfold valid_cstr, valid0_cstr in H.
-      unfold Universes.leq_universe, Universes.leq0_universe;
-      destruct check_univs => //.
+      unfold Universes.leq_universe, Universes.leq0_universe.
       now move=> v /H; intros s; depelim s.
       all:split; now apply levels_declared_uctx.
     - toProp; right.
       apply/(check_leqb_universe_spec_gen _ leqb_correct).
       * split; now apply levels_declared_uctx.
       * move: H; rewrite /Universes.leq_universe /Universes.leq0_universe.
-        unfold valid_cstr, valid0_cstr. destruct check_univs => //.
+        unfold valid_cstr, valid0_cstr. 
         move=> hv v /hv. now constructor.
   Qed.
 
@@ -632,7 +626,6 @@ Section CheckLeq.
       check_constraints_gen checkb ctrs <-> valid_constraints uctx.2 ctrs.
   Proof using Type.
     unfold check_constraints_gen, valid_constraints.
-    destruct check_univs => //=.
     intros inv. rewrite [is_true _]UnivConstraintSet.for_all_spec.
     split.
     - move=> ha c sat cstr /[dup] hin /ha.
@@ -659,7 +652,7 @@ Definition satisfies_cstr v (c : UnivConstraint.t) : bool :=
 Definition satisfiesb v : UnivConstraintSet.t -> bool :=
   UnivConstraintSet.for_all (satisfies_cstr v).
 
-Lemma satisfies_dec {cf : checker_flags} ctrs v :
+Lemma satisfies_dec ctrs v :
   { satisfies v ctrs } + { ~ satisfies v ctrs }.
 Proof.
   rewrite /satisfies.
@@ -739,7 +732,7 @@ Proof.
     eapply (init_constraints_of_levels_spec _ l); tea; lsets.
 Qed.
 
-Lemma push_uctx_model `{cf : checker_flags} [m uctx uctx' m'] :
+Lemma push_uctx_model [m uctx uctx' m'] :
   push_uctx m uctx' = Some m' ->
   model_of_uctx m uctx ->
   model_of_uctx m' (ContextSet.union uctx' uctx).
@@ -787,7 +780,7 @@ Proof.
   ucsets.
 Qed.
 
-Lemma push_uctx_init_model_sat `{cf : checker_flags} [m uctx] :
+Lemma push_uctx_init_model_sat [m uctx] :
   push_uctx init_model uctx = Some m -> model_of_uctx m uctx.
 Proof.
   move/push_uctx_model/(_ is_model_init).
@@ -816,7 +809,7 @@ Definition wf_uctx_ext (ctx : LevelSet.t) (uctx : ContextSet.t) :=
 
 (* Instance declared_univ_cstrs_levels_proper *)
 
-Lemma push_uctx_model_unsat `{cf : checker_flags} [m uctx] :
+Lemma push_uctx_model_unsat [m uctx] :
   wf_uctx_ext (levels m) uctx ->
   push_uctx m uctx = None <->
   let allcstrs := (UnivConstraintSet.union (constraints m) uctx.2) in
@@ -853,7 +846,7 @@ Proof.
       apply satisfies_init.
 Qed.
 
-Lemma push_uctx_init_model_unsat `{cf : checker_flags} [uctx] :
+Lemma push_uctx_init_model_unsat [uctx] :
   global_uctx_invariants uctx ->
   push_uctx init_model uctx = None <->
   (~ exists v, satisfies v uctx.2).

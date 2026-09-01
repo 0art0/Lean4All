@@ -3,7 +3,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICTyping PCUICEquality PCUICAst PCUICAstUtils
-  PCUICCumulativity   PCUICInduction PCUICLiftSubst
+  PCUICInduction PCUICLiftSubst
   PCUICReduction PCUICOnFreeVars
  PCUICCanonicity PCUICSN.
 

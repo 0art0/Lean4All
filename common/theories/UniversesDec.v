@@ -109,7 +109,7 @@ Proof.
   destruct (push_uctx init_model uctx) eqn:eqp.
   have := check_leqb_universe_spec u0 uctx hc => /fwd.
   { now apply push_uctx_init_model_sat. }
-  move/(_ cf u u') => /fwd.
+  move/(_ u u') => /fwd.
   { cbn. rewrite levelset_add_remove /levels. split; lsets. }
   move=> -[]. destruct (check_leqb_universe_gen).
   * left. red. specialize (a eq_refl). red in a. cbn in a. red in a.
@@ -121,9 +121,9 @@ Proof.
     left. intros v hv. elim eqp. now exists v.
 Qed.
 
-Definition leq_universe_dec cf ϕ u u' : {@leq_universe cf ϕ u u'} + {~@leq_universe cf ϕ u u'}.
+Definition leq_universe_dec ϕ u u' : {@leq_universe ϕ u u'} + {~@leq_universe ϕ u u'}.
 Proof.
-  cbv [leq_universe]; destruct (@leq0_universe_dec ϕ u u'); destruct ?; auto.
+  cbv [leq_universe]. destruct (@leq0_universe_dec ϕ u u'); eauto. 
 Defined.
 
 Definition eq0_universe_dec ϕ u u' : {@eq0_universe ϕ u u'} + {~@eq0_universe ϕ u u'}.
@@ -132,9 +132,10 @@ Proof.
   destruct (@leq0_universe_dec ϕ u u'), (@leq0_universe_dec ϕ u' u); constructor; destruct H; split_and; now auto.
 Defined.
 
-Definition eq_universe_dec {cf ϕ} u u' : {@eq_universe cf ϕ u u'} + {~@eq_universe cf ϕ u u'}.
+Definition eq_universe_dec ϕ u u' : {@eq_universe ϕ u u'} + {~@eq_universe ϕ u u'}.
 Proof.
-  cbv [eq_universe]; destruct ?; auto using eq0_universe_dec.
+  cbv [eq_universe]. 
+  destruct (@eq0_universe_dec ϕ u u'); eauto.
 Defined.
 
 Definition eq_sort__dec {univ eq_universe}
@@ -143,11 +144,12 @@ Definition eq_sort__dec {univ eq_universe}
   : {@eq_sort_ univ eq_universe s s'} + {~@eq_sort_ univ eq_universe s s'}.
 Proof.
   cbv [eq_sort_]; repeat destruct ?; auto. all: destruct pst; auto.
-Defined.
+Defined.  
 
-Definition eq_sort_dec {cf ϕ} s s' : {@eq_sort cf ϕ s s'} + {~@eq_sort cf ϕ s s'} := eq_sort__dec eq_universe_dec _ _.
+Definition eq_sort_dec {ϕ} s s' : {@eq_sort ϕ s s'} + {~@eq_sort ϕ s s'} := 
+  eq_sort__dec (eq_universe_dec ϕ) s s'.
 
-Definition valid_constraints_dec cf ϕ cstrs : {@valid_constraints cf ϕ cstrs} + {~@valid_constraints cf ϕ cstrs}.
+Definition valid_constraints_dec ϕ cstrs : {@valid_constraints ϕ cstrs} + {~@valid_constraints ϕ cstrs}.
 Proof.
   set (levels := (univ_constraints_levels ϕ) ∪ (univ_constraints_levels cstrs)).
   set (uctx := (LevelSet.remove Level.lzero levels, ϕ)).
@@ -163,21 +165,20 @@ Proof.
   destruct (push_uctx init_model uctx) eqn:eqp.
   - have := check_constraints_spec u uctx hc => /fwd.
     { now apply push_uctx_init_model_sat. }
-    move/(_ cf cstrs) => /fwd.
+    move/(_ cstrs) => /fwd.
     { cbn. red. cbn. split. lsets. red. cbn. rewrite levelset_add_remove /levels.
       rewrite levelset_add_union. eapply (declared_univ_cstrs_levels_subset (univ_constraints_levels cstrs)). lsets.
       reflexivity. apply declared_univ_cstrs_levels_spec. }
     move=> -[]. destruct (check_constraints_gen).
-    * left. red. specialize (a eq_refl). red in a. cbn in a.
-      destruct config.check_univs => //.
+    * left. red. now specialize (a eq_refl).
     * move=> _ hv; right => leq. forward hv => //.
   - apply push_uctx_init_model_unsat in eqp => //.
-    left. red. destruct config.check_univs => //.
+    left. red. 
     intros v sat. elim eqp. now exists v.
 Qed.
 
 Definition valid_constraints0_dec ϕ ctrs : {@valid_constraints0 ϕ ctrs} + {~@valid_constraints0 ϕ ctrs}
-  := @valid_constraints_dec config.default_checker_flags ϕ ctrs.
+  := @valid_constraints_dec ϕ ctrs.
 
 Definition is_allowed_elimination_dec allowed u : {@is_allowed_elimination allowed u} + {~@is_allowed_elimination allowed u}.
 Proof.

@@ -1450,7 +1450,7 @@ Qed.
 Lemma valid_constraints_empty {cf} i :
   valid_constraints (empty_ext empty_global_env) (subst_instance_cstrs i (empty_ext empty_global_env)).
 Proof.
-  red. destruct check_univs => //.
+  now repeat red.
 Qed.
 
 Lemma upto_eq_impl Σ cmp_universe cmp_sort pb0 pb :

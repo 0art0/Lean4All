@@ -1535,8 +1535,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         forall v, ind_variance mdecl = Some v ->
         cstr_respects_variance Σ mdecl v cdecl;
 
-      on_lets_in_type : if lets_in_constructor_types
-                        then True else is_true (is_assumption_context (cstr_args cdecl))
+      on_lets_in_type : True
     }.
 
     Arguments on_ctype {Σ mdecl i idecl ind_indices cdecl cunivs}.
@@ -1620,7 +1619,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       end.
 
     Definition check_ind_sorts (Σ : global_env_ext)
-              params kelim ind_indices cdecls ind_finite ind_sort : Type :=
+              kelim cdecls ind_finite ind_sort : Type :=
       match Sort.to_family ind_sort with
       | Sort.fProp =>
         (** The inductive is declared in the impredicative sort Prop *)
@@ -1631,10 +1630,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (** The inductive is predicative: check that all constructors arguments are
             smaller than the declared universe. *)
         check_constructors_smaller Σ cdecls ind_sort
-        × if indices_matter then
+(*         × if indices_matter then
             type_local_ctx Σ params ind_indices ind_sort
           else True
-      end.
+ *)      end.
 
     Record on_ind_body Σ mind mdecl i idecl :=
       { (** The type of the inductive must be an arity, sharing the same params
@@ -1666,8 +1665,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             the universe of the inductive and the universes in its constructors, which
             are declared in [on_constructors]. *)
         ind_sorts :
-          check_ind_sorts Σ mdecl.(ind_params) idecl.(ind_kelim)
-                          idecl.(ind_indices) ind_cunivs mdecl.(ind_finite) idecl.(ind_sort);
+          check_ind_sorts Σ idecl.(ind_kelim) ind_cunivs mdecl.(ind_finite) idecl.(ind_sort);
 
         ind_relevance_compat : isSortRel idecl.(ind_sort) idecl.(ind_relevance);
 
@@ -1799,22 +1797,22 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   End GlobalMaps.
 
-  Arguments cstr_args_length {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments cstr_eq {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cargs {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cindices {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_positive {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_variance {_ Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_args_length {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_eq {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cargs {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cindices {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype_positive {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype_variance {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
 
-  Arguments ind_arity_eq {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_cunivs {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onArity {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onConstructors {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onProjections {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_sorts {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_relevance_compat {_ Pcmp P Σ mind mdecl i idecl}.
-  Arguments onIndices {_ Pcmp P Σ mind mdecl i idecl}.
+  Arguments ind_arity_eq {Pcmp P Σ mind mdecl i idecl}.
+  Arguments ind_cunivs {Pcmp P Σ mind mdecl i idecl}.
+  Arguments onArity {Pcmp P Σ mind mdecl i idecl}.
+  Arguments onConstructors {Pcmp P Σ mind mdecl i idecl}.
+  Arguments onProjections {Pcmp P Σ mind mdecl i idecl}.
+  Arguments ind_sorts {Pcmp P Σ mind mdecl i idecl}.
+  Arguments ind_relevance_compat {Pcmp P Σ mind mdecl i idecl}.
+  Arguments onIndices {Pcmp P Σ mind mdecl i idecl}.
 
   Arguments onInductives {_ Pcmp P Σ mind mdecl}.
   Arguments onParams {_ Pcmp P Σ mind mdecl}.
@@ -1944,76 +1942,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     eapply All_decls_alpha_pb_impl; eauto.
   Qed.
 
-  Lemma on_constructor_impl_config_gen Σ mdecl i idecl ind_indices cdecl cunivs args cf Pcmp P :
-    { '(cf', Pcmp', P') & config.impl cf' cf × @on_constructor cf' Pcmp' P' Σ mdecl i idecl ind_indices cdecl cunivs } ->
-    (forall Γ j,
-        All (fun '(cf', Pcmp', P') => P' Σ Γ j) args ->
-        P Σ Γ j) ->
-    (forall u Γ t T pb,
-        All (fun '(cf', Pcmp', P') => Pcmp' (Σ.1, u) Γ pb t T) args ->
-        Pcmp (Σ.1, u) Γ pb t T) ->
-    All (fun '(cf', Pcmp', P') => @on_constructor cf' Pcmp' P' Σ mdecl i idecl ind_indices cdecl cunivs) args
-    -> @on_constructor cf Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs.
-  Proof.
-    intros Hexists H1 H2 Hargs.
-    destruct Hexists as [[[??]?] [? Hexists]].
-    destruct Hexists; split; tea.
-    all: unfold on_type, config.impl in *; eauto.
-    { apply H1; clear H1.
-      eapply All_impl; tea; intros *; destr_prod; destruct 1; tea. }
-    { eapply sorts_local_ctx_impl_gen; tea.
-      { eexists; tea. }
-      { intros; eapply H1, All_eta3; cbn; apply All_map_inv with (P:=fun P => P _ _ _) (f:=snd); tea. }
-      { eapply All_map, All_impl; tea; intros *; destr_prod; destruct 1; cbn; tea. } }
-    { eapply ctx_inst_impl_gen; tea.
-      { eexists; tea. }
-      { intros; eapply H1, All_eta3; cbn. apply All_map_inv with (P:=fun P => P _ t T1) (f:=fun P Γ t T => snd P Σ Γ (TermTyp t T)); tea. }
-      { eapply All_map, All_impl; tea; intros *; destr_prod; destruct 1; cbn; tea. } }
-    { move => ? H'.
-      match goal with H : _ |- _ => specialize (H _ H'); revert H end => H''.
-      eapply cstr_respects_variance_impl_gen; revgoals.
-      { eapply All_map, All_impl; tea; intros *; destr_prod; destruct 1; cbn.
-        instantiate (1:=ltac:(intros [[??]?])); cbn.
-        match goal with H : _ |- _ => refine (H _ H') end. }
-      { repeat match goal with |- context[match ?x with _ => _ end] => destruct x eqn:?; subst end => //.
-        intros; eapply H2, All_eta3; cbn; apply All_map_inv with (P:=fun P => P _ _ _ _ _) (f:=fun x => x.1.2).
-        erewrite map_ext; tea; intros; destr_prod; cbn => //. }
-      { eexists; tea. } }
-    { unfold config.impl in *.
-      do 2 destruct lets_in_constructor_types; cbn in *; rewrite -> ?andb_false_r in * => //. }
-  Qed.
-
-  Lemma on_constructors_impl_config_gen Σ mdecl i idecl ind_indices cdecl cunivs args cf Pcmp P :
-    { '(cf', Pcmp', P') & config.impl cf' cf × @on_constructors cf' Pcmp' P' Σ mdecl i idecl ind_indices cdecl cunivs } ->
-    All (fun '(cf', Pcmp', P') => config.impl cf' cf) args ->
-    (forall Γ j,
-        All (fun '(cf', Pcmp', P') => P' Σ Γ j) args ->
-        P Σ Γ j) ->
-    (forall u Γ t T pb,
-        All (fun '(cf', Pcmp', P') => Pcmp' (Σ.1, u) Γ pb t T) args ->
-        Pcmp (Σ.1, u) Γ pb t T) ->
-    All (fun '(cf', Pcmp', P') => @on_constructors cf' Pcmp' P' Σ mdecl i idecl ind_indices cdecl cunivs) args
-    -> @on_constructors cf Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs.
-  Proof.
-    intros Hexists Hargsconfig H1 H2 Hargs.
-    destruct Hexists as [[[??]?] [? Hexists]].
-    unfold on_constructors in *.
-    destruct args.
-    { eapply All2_impl; tea; intros.
-      eapply on_constructor_impl_config_gen; tea; try eexists (_, _, _); eauto. }
-    apply All_eta3, All_All2_swap in Hargs; [ | constructor; congruence ].
-    eapply All2_impl; try exact Hargs; cbv beta => ?? Hargs'.
-    eapply on_constructor_impl_config_gen; tea.
-    all: repeat first [ progress destr_prod
-                      | match goal with
-                        | [ H : All _ (_ :: _) |- _ ] => inversion H; clear H; subst
-                        end ].
-    { eexists; instantiate (1:=ltac:(repeat eapply pair)); cbn in *.
-      eauto. }
-    constructor; eauto.
-    now eapply All_impl; [ multimatch goal with H : _ |- _ => exact H end | ]; intros; destr_prod; eauto.
-  Qed.
-
   Lemma ind_respects_variance_impl Σ Σ' mdecl v cs Pcmp Pcmp' :
     match variance_universes (ind_universes mdecl) v with
      | Some (univs, u, u')
@@ -2038,48 +1966,20 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_variance cf Σ univs variances.
   Proof.
     rewrite /on_variance; case: univs; case: variances => //; intros.
-    repeat first [ match goal with
-                   | [ H : sigT _ |- _ ] => destruct H
-                   | [ H : and4 _ _ _ _ |- _ ] => destruct H
-                   | [ H : ssrbool.and4 _ _ _ _ |- _ ] => destruct H
-                   | [ H : prod _ _ |- _ ] => destruct H
-                   | [ H : and _ _ |- _ ] => destruct H
-                   | [ |- and _ _ ] => split
-                   | [ |- sigT _ ]
-                     => repeat match goal with |- sigT _ => eexists end;
-                        split; tea
-                   end
-                 | progress unfold config.impl, consistent_instance_ext, consistent_instance, valid_constraints in *
-                 | progress cbn in * => //=
-                 | match goal with
-                   | [ |- context[match ?x with _ => _ end] ] => destruct x eqn:?; subst
-                   | [ H : context[match ?x with _ => _ end] |- _ ] => destruct x eqn:?; subst
-                   end ].
   Qed.
 
-  Lemma check_constructors_smaller_impl Σ cdecls ind_sort cf' cf :
-    config.impl cf' cf ->
-    @check_constructors_smaller cf' Σ cdecls ind_sort ->
-    @check_constructors_smaller cf Σ cdecls ind_sort.
-  Proof.
-    intro Xcf.
-    unfold check_constructors_smaller.
-    intro H; apply Forall_impl with (1 := H).
-    intros l Hl; apply Forall_impl with (1 := Hl).
-    intro u. now apply leq_sort_config_impl.
-  Qed.
 
-  Lemma on_global_decl_impl_full {cf1 cf2 : checker_flags} Pcmp1 Pcmp2 P1 P2 Σ Σ' kn d :
-    config.impl cf1 cf2 ->
+  Lemma on_global_decl_impl_full {cf1 : checker_flags} Pcmp1 Pcmp2 P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
     (forall u Γ pb t t', Pcmp1 (Σ.1, u) Γ pb t t' -> Pcmp2 (Σ'.1, u) Γ pb t t') ->
     (forall u, wf_sort Σ u -> wf_sort Σ' u) ->
-    (forall l s, @check_constructors_smaller cf1 (global_ext_constraints Σ) l s ->
-      @check_constructors_smaller cf2 (global_ext_constraints Σ') l s) ->
-    (forall u l, @on_variance cf1 Σ.1 u l -> @on_variance cf2 Σ'.1 u l) ->
-    @on_global_decl cf1 Pcmp1 P1 Σ kn d -> @on_global_decl cf2 Pcmp2 P2 Σ' kn d.
+    (forall l s, @check_constructors_smaller (global_ext_constraints Σ) l s ->
+      @check_constructors_smaller (global_ext_constraints Σ) l s ->
+      @check_constructors_smaller (global_ext_constraints Σ') l s) ->
+    (forall u l, @on_variance cf1 Σ.1 u l -> @on_variance cf1 Σ'.1 u l) ->
+    @on_global_decl cf1 Pcmp1 P1 Σ kn d -> @on_global_decl cf1 Pcmp2 P2 Σ' kn d.
   Proof.
-    intros Xcf XP Xcmp Xu Xc Xv.
+    intros XP Xcmp Xu Xc Xv.
     destruct d; simpl.
     - apply XP => //.
     - intros [onI onP onNP onV].
@@ -2103,22 +2003,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           2: eauto.
           destruct variance_universes as [[[]]|] => //=.
           intros; now eapply Xcmp.
-        * move: on_lets_in_type0.
-          move: Xcf.
-          rewrite /config.impl.
-          do 3 destruct lets_in_constructor_types => //=.
-          all: rewrite ?andb_false_r //=.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct Sort.to_family; auto.
-        destruct X1 as [constr_smaller type_local_ctx].
-        split.
-        * apply Xc, constr_smaller.
-        * unfold config.impl in Xcf.
-          revert type_local_ctx.
-          do 2 destruct indices_matter => //=.
-          2: now rewrite ?andb_false_r //= in Xcf.
-          intro. eapply type_local_ctx_impl; eauto.
       + apply (ind_relevance_compat X).
       + generalize (X.(onIndices)). destruct ind_variance => //.
         apply ind_respects_variance_impl.
@@ -2138,12 +2025,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_global_decl cf1 Pcmp P Σ kn d -> @on_global_decl cf2 Pcmp' Q Σ kn d.
   Proof.
     destruct Σ as [Σ u]. cbn.
-    intros ??? H.
+    intros ??? H. destruct cf1,cf2.
     apply on_global_decl_impl_full => //.
     - intros ??. now apply X.
     - intros ?????. now apply X0.
-    - intros ??; now apply check_constructors_smaller_impl.
-    - intros ??; now apply on_variance_impl.
   Qed.
 
   Lemma on_global_decl_impl_simple {cf : checker_flags} Pcmp P Q Σ kn d :

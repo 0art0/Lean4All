@@ -7,8 +7,6 @@ From Stdlib Require Import ssreflect ssrfun.
 Local Open Scope nat_scope.
 Local Open Scope string_scope2.
 
-Implicit Types (cf : checker_flags).
-
 Ltac absurd :=
   match goal with
   | [H: ~ True |- _] => elim (H I)
@@ -1110,7 +1108,6 @@ Declare Scope univ_scope.
 Delimit Scope univ_scope with u.
 
 Section Univ.
-  Context {cf: checker_flags}.
 
   Inductive satisfies0 (v : valuation) : UnivConstraint.t -> Prop :=
   | satisfies0_Lt (l l' : Universe.t) : (val v l <= val v l')%nat
@@ -1279,15 +1276,15 @@ Section Univ.
     forall v, satisfies v φ -> val v u <= val v u'%Z.
 
   Definition leq_universe φ (u u' : Universe.t) :=
-    if check_univs then leq0_universe φ u u' else True.
+    leq0_universe φ u u'.
 
   Definition lt_universe ϕ l r := leq0_universe ϕ (Universe.succ l) r.
 
   Definition eq0_universe φ (u u' : Universe.t) :=
     forall v, satisfies v φ -> val v u = val v u'.
 
-  Definition eq_universe {cf} φ (u u' : Universe.t) :=
-    if check_univs then eq0_universe φ u u' else True.
+  Definition eq_universe φ (u u' : Universe.t) :=
+    eq0_universe φ u u'.
 
   (* ctrs are "enforced" by φ *)
 
@@ -1295,7 +1292,7 @@ Section Univ.
     := forall v, satisfies v φ -> satisfies v ctrs.
 
   Definition valid_constraints φ ctrs
-    := if check_univs then valid_constraints0 φ ctrs else True.
+    := valid_constraints0 φ ctrs.
 
   Definition compare_universe φ (pb : conv_pb) :=
     match pb with
@@ -1314,7 +1311,7 @@ Section Univ.
 
   Ltac unfold_univ_rel :=
     unfold eq_universe, leq_universe, lt_universe, valid_constraints in *;
-    destruct check_univs; [unfold_univ_rel0 | trivial].
+    unfold_univ_rel0 .
 
   Lemma valid_subset φ φ' ctrs
     : UnivConstraintSet.Subset φ φ' -> valid_constraints φ ctrs
@@ -1411,7 +1408,6 @@ Section Univ.
     eq_universe φ u u' <-> leq_universe φ u u' /\ leq_universe φ u' u.
   Proof using Type.
     unfold eq_universe, leq_universe.
-    destruct check_univs => //.
     apply eq0_universe_leq0_universe.
   Qed.
 
@@ -1438,7 +1434,7 @@ Section Univ.
     intros u u'. apply eq_universe_leq_universe.
   Qed.
 
-  Global Instance lt_universe_irrefl {c: check_univs} φ (H: consistent φ) : Irreflexive (lt_universe φ).
+  Global Instance lt_universe_irrefl φ (H: consistent φ) : Irreflexive (lt_universe φ).
   Proof using Type.
     intro u. unfold complement.
     unfold_univ_rel => //.
@@ -1446,7 +1442,7 @@ Section Univ.
     rewrite val_succ in nH. lia.
   Qed.
 
-  Global Instance lt_universe_trans {c: check_univs} φ : Transitive (lt_universe φ).
+  Global Instance lt_universe_trans φ : Transitive (lt_universe φ).
   Proof using Type.
     intros x y z.
     unfold_univ_rel => //.
@@ -1456,11 +1452,10 @@ Section Univ.
     rewrite !val_succ in v1, v2 |- *. lia.
   Qed.
 
-  Global Instance lt_universe_str_order {c: check_univs} φ (H: consistent φ) : StrictOrder (lt_universe φ).
+  Global Instance lt_universe_str_order φ (H: consistent φ) : StrictOrder (lt_universe φ).
   Proof.
     refine (Build_StrictOrder _ _ _).
     now unshelve eapply lt_universe_irrefl.
-    now unshelve eapply lt_universe_trans.
   Qed.
 
   Global Instance leq_universe_antisym φ : Antisymmetric _ (eq_universe φ) (leq_universe φ).
@@ -1528,7 +1523,7 @@ Ltac unfold_univ_rel0 :=
 
 Ltac unfold_univ_rel :=
   unfold eq_universe, leq_universe, lt_universe, valid_constraints in *;
-  destruct check_univs; [unfold_univ_rel0 | trivial].
+  unfold_univ_rel0.
 
 
 Module Sort.
@@ -1846,7 +1841,6 @@ Qed.
 
 
 Section SortCompare.
-  Context {cf}.
   Definition leq_sort_ {univ} (leq_universe : univ -> univ -> Prop) s s' : Prop :=
     match s, s' with
     | sProp,   sProp => True
@@ -2136,7 +2130,7 @@ Definition allowed_eliminations_subset (a a' : allowed_eliminations) : bool :=
   | _, _ => false
   end.
 
-Lemma allowed_eliminations_subset_impl {cf} a a' s
+Lemma allowed_eliminations_subset_impl a a' s
   : allowed_eliminations_subset a a' ->
     is_allowed_elimination a s -> is_allowed_elimination a' s.
 Proof using Type.
@@ -2145,84 +2139,23 @@ Proof using Type.
   intros H1 H2; try absurd; constructor; trivial.
 Qed.
 
-Lemma is_allowed_elimination_monotone `{cf : checker_flags} Σ s1 s2 a :
+Lemma is_allowed_elimination_monotone Σ s1 s2 a :
   leq_sort Σ s1 s2 -> is_allowed_elimination a s2 -> is_allowed_elimination a s1.
 Proof.
   destruct a, s2 as [|u2], s1 as [|u1] => //=.
 Qed.
 
-Section UnivCF2.
-  Context {cf1 cf2 : checker_flags}.
-
-  Lemma valid_config_impl φ ctrs
-    : config.impl cf1 cf2 -> @valid_constraints cf1 φ ctrs
-      -> @valid_constraints cf2 φ ctrs.
-  Proof using Type.
-    unfold valid_constraints, config.impl, is_true.
-    do 2 destruct check_univs; trivial; cbn => //.
-  Qed.
-
-  Lemma cmp_universe_config_impl ctrs pb t u
-    : config.impl cf1 cf2
-      -> @compare_universe cf1 ctrs pb t u -> @compare_universe cf2 ctrs pb t u.
-  Proof using Type.
-    unfold config.impl, compare_universe, leq_universe, eq_universe, is_true.
-    destruct pb; do 2 destruct check_univs => //=.
-  Qed.
-
-  Lemma eq_universe_config_impl ctrs t u
-    : config.impl cf1 cf2
-      -> @eq_universe cf1 ctrs t u -> @eq_universe cf2 ctrs t u.
-  Proof using Type. apply cmp_universe_config_impl with (pb := Conv). Qed.
-
-  Lemma leq_universe_config_impl ctrs t u
-    : config.impl cf1 cf2
-      -> @leq_universe cf1 ctrs t u -> @leq_universe cf2 ctrs t u.
-  Proof using Type. apply cmp_universe_config_impl with (pb := Cumul). Qed.
-
-  Lemma cmp_sort_config_impl ctrs pb t u
-    : config.impl cf1 cf2
-      -> @compare_sort cf1 ctrs pb t u -> @compare_sort cf2 ctrs pb t u.
-  Proof using Type.
-    unfold compare_sort, leq_sort, eq_sort, eq_sort_, is_true.
-    destruct pb, t, u => //=.
-    - apply eq_universe_config_impl.
-    - apply leq_universe_config_impl.
-  Qed.
-
-  Lemma eq_sort_config_impl ctrs t u
-    : config.impl cf1 cf2
-      -> @eq_sort cf1 ctrs t u -> @eq_sort cf2 ctrs t u.
-  Proof using Type. apply cmp_sort_config_impl with (pb := Conv). Qed.
-
-  Lemma leq_sort_config_impl ctrs t u
-    : config.impl cf1 cf2
-      -> @leq_sort cf1 ctrs t u -> @leq_sort cf2 ctrs t u.
-  Proof using Type. apply cmp_sort_config_impl with (pb := Cumul). Qed.
-
-  (** Elimination restriction *)
-
-  Lemma allowed_eliminations_config_impl a s
-    : config.impl cf1 cf2 ->
-      @is_allowed_elimination a s -> @is_allowed_elimination a s.
-  Proof using Type.
-    destruct a, s; cbnr; trivial.
-  Qed.
-
-End UnivCF2.
-
-
 Ltac unfold_univ_rel ::=
   unfold is_allowed_elimination, valid_constraints,
   compare_sort, eq_sort, leq_sort, eq_sort_, eqb_sort_,
   compare_universe, leq_universe, eq_universe in *;
-  destruct check_univs; [unfold_univ_rel0 | trivial].
+  unfold_univ_rel0.
 
 Tactic Notation "unfold_univ_rel" "eqn" ":"ident(H) :=
   unfold is_allowed_elimination, valid_constraints,
   compare_sort, eq_sort, leq_sort, eq_sort_, eqb_sort_,
   compare_universe, leq_universe, eq_universe in *;
-  destruct check_univs eqn:H; [unfold_univ_rel0 | trivial].
+  unfold_univ_rel0.
 
 (* Ltac prop_non_prop :=
   match goal with
@@ -2234,25 +2167,25 @@ Tactic Notation "unfold_univ_rel" "eqn" ":"ident(H) :=
 
 Ltac cong := intuition congruence.
 
-Lemma leq_relevance_eq {cf φ} {s s'} :
+Lemma leq_relevance_eq {φ} {s s'} :
   leq_sort φ s s' -> relevance_of_sort s = relevance_of_sort s'.
 Proof.
   destruct s, s'. all : try now idtac.
 Qed.
 
-Lemma leq_relevance_opt {cf φ} {s s' rel} :
+Lemma leq_relevance_opt {φ} {s s' rel} :
   leq_sort φ s s' -> isSortRelOpt s rel -> isSortRelOpt s' rel.
 Proof.
   now destruct s, s'.
 Qed.
 
-Lemma leq_relevance {cf φ} {s s' rel} :
+Lemma leq_relevance {φ} {s s' rel} :
   leq_sort φ s s' -> isSortRel s rel -> isSortRel s' rel.
 Proof.
   now destruct s, s'.
 Qed.
 
-Lemma geq_relevance {cf φ} {s s' rel} :
+Lemma geq_relevance {φ} {s s' rel} :
   leq_sort φ s' s -> isSortRel s rel -> isSortRel s' rel.
 Proof.
   now destruct s, s'.
@@ -2263,7 +2196,7 @@ Proof using Type.
   now destruct s.
 Qed.
 
-Lemma leq_sort_product_mon {cf} ϕ s1 s1' s2 s2' :
+Lemma leq_sort_product_mon ϕ s1 s1' s2 s2' :
   leq_sort ϕ s1 s1' ->
   leq_sort ϕ s2 s2' ->
   leq_sort ϕ (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2').
@@ -2273,7 +2206,7 @@ Proof.
   apply leq_universe_sup_mon.
 Qed.
 
-Lemma impredicative_product {cf} {ϕ l u} :
+Lemma impredicative_product {ϕ l u} :
   Sort.is_propositional u ->
   leq_sort ϕ (Sort.sort_of_product l u) u.
 Proof.
@@ -2281,7 +2214,6 @@ Proof.
 Qed.
 
 Section UniverseLemmas.
-  Context {cf: checker_flags}.
 
   Lemma univ_sup_idem s : Universe.sup s s = s.
   Proof using Type.
@@ -2335,7 +2267,6 @@ End UniverseLemmas.
 
 
 Section no_prop_leq_type.
-  Context {cf: checker_flags}.
   Context (ϕ : UnivConstraintSet.t).
 
   Lemma leq_sort_super s s' :

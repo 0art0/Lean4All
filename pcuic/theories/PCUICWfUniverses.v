@@ -3,7 +3,7 @@ From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICInduction
-     PCUICLiftSubst PCUICSigmaCalculus PCUICTyping PCUICCumulativity.
+     PCUICLiftSubst PCUICSigmaCalculus PCUICTyping.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.

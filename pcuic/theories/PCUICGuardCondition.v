@@ -17,10 +17,10 @@ Definition inst_mfix mfix σ := map (map_def (inst σ) (inst (up (List.length mf
 
 Definition rename_mfix mfix f := map (map_def (rename f) (rename (shiftn (List.length mfix) f))) mfix.
 
-Class GuardCheckerCorrect :=
+Class GuardCheckerCorrect `{checker_flags} :=
 {
-  guard_red1 b Σ Γ mfix mfix' idx :
-    Σ.1 ;;; Γ |- tFixCoFix b mfix idx ⇝ tFixCoFix b mfix' idx ->
+  guard_red1 b (Σ:global_env_ext) Γ mfix mfix' idx :
+    Σ ;;; Γ |- tFixCoFix b mfix idx ⇝ tFixCoFix b mfix' idx ->
     guard b Σ Γ mfix ->
     guard b Σ Γ mfix' ;
 
@@ -56,21 +56,21 @@ Class GuardCheckerCorrect :=
 
 }.
 
-Axiom guard_checking_correct : GuardCheckerCorrect.
+Axiom guard_checking_correct : forall `{checker_flags}, GuardCheckerCorrect.
 #[global] Existing Instance guard_checking_correct.
 
-Definition fix_guard_red1 := guard_red1 Fix.
-Definition fix_guard_eq_term := guard_eq_term Fix.
+Definition fix_guard_red1 `{checker_flags} := guard_red1 Fix.
+Definition fix_guard_eq_term `{checker_flags} := guard_eq_term Fix.
 Definition fix_guard_subst_instance `{checker_flags} := guard_subst_instance Fix.
-Definition fix_guard_extends := guard_extends Fix.
+Definition fix_guard_extends `{checker_flags} := guard_extends Fix.
 Definition fix_guard_context_cumulativity `{checker_flags} := guard_context_cumulativity Fix.
 Definition fix_guard_inst `{checker_flags} := guard_inst Fix.
 Definition fix_guard_rename `{checker_flags} := guard_rename Fix.
 
-Definition cofix_guard_red1 := guard_red1 CoFix.
-Definition cofix_guard_eq_term := guard_eq_term CoFix.
+Definition cofix_guard_red1 `{checker_flags} := guard_red1 CoFix.
+Definition cofix_guard_eq_term `{checker_flags} := guard_eq_term CoFix.
 Definition cofix_guard_subst_instance `{checker_flags} := guard_subst_instance CoFix.
-Definition cofix_guard_extends := guard_extends CoFix.
+Definition cofix_guard_extends `{checker_flags} := guard_extends CoFix.
 Definition cofix_guard_context_cumulativity `{checker_flags} := guard_context_cumulativity CoFix.
 Definition cofix_guard_inst `{checker_flags} := guard_inst CoFix.
 Definition cofix_guard_rename `{checker_flags} := guard_rename CoFix.
