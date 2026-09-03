@@ -87,7 +87,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     (* typing instead of is_closed_context *)
     is_closed_context Γ -> 
     typing Σ Γ t A ->
-    typing Σ Γ u A ->
+    typing Σ Γ u A -> 
     typing Σ Γ v A ->
     Σ ;;; Γ ⊢ t ≤s[pb] u ->
     Σ ;;; Γ ⊢ u ≤s[pb] v ->
@@ -125,10 +125,6 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ tConst c u ≤s[pb] tConst c u'
 
 (* congruence rules *)
-
-| cumul_Evar : forall e args args',
-    All2 (fun t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) args args' ->
-    Σ ;;; Γ ⊢ tEvar e args ≤s[pb] tEvar e args'
 
 | cumul_App : forall t t' u u',
     Σ ;;; Γ ⊢ t ≤s[pb] t' ->
@@ -437,11 +433,6 @@ Lemma cumulSpec0_rect :
 
     (* congruence rules *)
 
-    (forall (Γ : context) (pb : conv_pb) (ev : nat) (l l' : list term)
-            (H : All2 (cumulSpec0 typing Σ Γ Conv) l l') (_ : All2_dep (P cf Σ Γ Conv) H),
-        P cf Σ Γ pb (tEvar ev l) (tEvar ev l')
-          (cumul_Evar _ _ _ _ _ _ _ H)) ->
-
     (forall (Γ : context) (pb : conv_pb) (t t' u u' : term)
             (Htt' : cumulSpec0 typing Σ Γ pb t t') (_ : P cf Σ Γ pb t t' Htt')
             (Huu' : cumulSpec0 typing Σ Γ Conv u u') (_ : P cf Σ Γ Conv u u' Huu'),
@@ -588,22 +579,19 @@ Proof.
   - eapply X9; eauto.
   - eapply X10; eauto.
   - eapply X11; eauto.
+  - eapply X21; eauto. clear -a aux.
+    revert args args' a.
+    fix aux' 3; destruct a; constructor; auto.
   - eapply X22; eauto. clear -a aux.
     revert args args' a.
     fix aux' 3; destruct a; constructor; auto.
-  - eapply X23; eauto. clear -a aux.
-    revert args args' a.
-    fix aux' 3; destruct a; constructor; auto.
+  - eapply X23; eauto.
   - eapply X24; eauto.
-  - eapply X25; eauto.
   - eapply X12; eauto.
-    revert args args' a.
-    fix aux' 3; destruct a; constructor; auto.
   - eapply X13; eauto.
   - eapply X14; eauto.
   - eapply X15; eauto.
   - eapply X16; eauto.
-  - eapply X17 ; eauto.
     + unfold cumul_predicate in *. destruct c0 as [c0 [cuniv [ccontext creturn]]].
       repeat split ; eauto.
       * revert c0. generalize (pparams p), (pparams p').
@@ -611,7 +599,15 @@ Proof.
       * apply Forall2_dep_from_nth_error; intros; exact I.
     + revert brs brs' c1.
       fix aux' 3; destruct c1; constructor; intuition auto.
+  - eapply X17 ; eauto.
   - eapply X18 ; eauto.
+    revert c. unfold cumul_mfixpoint.
+    set (mfixAbs_context := fix_context mfix).
+    clearbody mfixAbs_context.
+    revert mfix mfix'.
+    fix aux' 3; destruct c; constructor.
+    + intuition auto.
+    + auto.
   - eapply X19 ; eauto.
     revert c. unfold cumul_mfixpoint.
     set (mfixAbs_context := fix_context mfix).
@@ -620,15 +616,7 @@ Proof.
     fix aux' 3; destruct c; constructor.
     + intuition auto.
     + auto.
-  - eapply X20 ; eauto.
-    revert c. unfold cumul_mfixpoint.
-    set (mfixAbs_context := fix_context mfix).
-    clearbody mfixAbs_context.
-    revert mfix mfix'.
-    fix aux' 3; destruct c; constructor.
-    + intuition auto.
-    + auto.
-  - eapply X21; eauto.
+  - eapply X20; eauto.
     clear -o aux.
     induction o; constructor; auto.
     clear -a0 aux. revert a0.
@@ -643,9 +631,9 @@ Proof.
   - eapply X6; eauto.
   - eapply X7; eauto.
   - eapply X8; eauto.
+  - eapply X25; eauto.
   - eapply X26; eauto.
   - eapply X27; eauto.
-  - eapply X28; eauto. 
 Defined.
 Register Scheme cumulSpec0_rect as rect_dep for cumulSpec0.
 
@@ -765,11 +753,6 @@ Lemma convSpec0_ind_all :
               (cumul_Refl _ _ _ _ _)) ->
 
         (* congruence rules *)
-
-        (forall (Γ : context) (ev : nat) (l l' : list term)
-                (H : All2 (cumulSpec0 typing Σ Γ Conv) l l') (_ : All2_dep (P cf Σ Γ Conv) H),
-            P cf Σ Γ Conv (tEvar ev l) (tEvar ev l')
-              (cumul_Evar _ _ _ _ _ _ _ H)) ->
 
         (forall (Γ : context) (t t' u u' : term)
                 (Htt' : cumulSpec0 typing Σ Γ Conv t t') (_ : P cf Σ Γ Conv t t' Htt')
@@ -901,7 +884,7 @@ Proof.
   remember Conv as pb eqn:Hpb in Ht |- *.
   induction Ht; eauto; subst.
   all: exactly_once (idtac; multimatch goal with H : _ |- _ => eapply H end; eauto).
-  6:{ destruct X29; constructor; auto. eapply All2_dep_impl; tea; intuition auto. }
+  5:{ destruct X28; constructor; auto. eapply All2_dep_impl; tea; intuition auto. }
   all: cbv [cumul_predicate_dep] in *.
   all: repeat destruct ?; subst.
   all: destruct_head'_prod.
