@@ -88,6 +88,42 @@ Inductive All3 {A B C : Type} (R : A -> B -> C -> Type) : list A -> list B -> li
 Arguments All3_nil {_ _ _ _}.
 Arguments All3_cons {_ _ _ _ _ _ _ _ _ _}.
 Scheme All for All3.
+(** NOTE. [Scheme All for All3.] above gives [All3_all], the unary
+    *parametricity* translation:
+      All3_all A PA B PB C PC R PR
+        : forall l, list_all A PA l -> forall l', list_all B PB l' ->
+          forall l'', list_all C PC l'' -> All3 R l l' l'' -> Type
+    Using it forces manufacturing [list_all _ (fun _ => unit) _] witnesses for
+    all three carriers.  The [All2_dep]-style lifting below (indexed over the
+    proof, carriers untouched) is the right fit -- which is exactly why
+    [All2_dep] is hand-written above even though [All2_all] exists. *)
+
+Inductive All3_dep {A B C : Type} {R : A -> B -> C -> Type}
+  (R' : forall a b c, R a b c -> Type)
+  : forall {xs ys zs}, All3 R xs ys zs -> Type :=
+| All3_dep_nil : All3_dep R' All3_nil
+| All3_dep_cons : forall (x : A) (y : B) (z : C)
+                         (l : list A) (l' : list B) (l'' : list C)
+                         (r : R x y z) (rs : All3 R l l' l''),
+    R' x y z r -> All3_dep R' rs -> All3_dep R' (All3_cons r rs).
+Arguments All3_dep_nil {_ _ _ _ _}.
+Arguments All3_dep_cons {_ _ _ _ _ _ _ _ _ _ _ _ _} _ _.
+Scheme All for All3_dep.
+Derive Signature for All3_dep.
+(* [Derive NoConfusionHom for All3_dep.] is not available: it needs a
+   [NoConfusion] instance for the index family [All3], which is not derivable
+   here ("Cannot simplify without UIP on type ... or NoConfusion for family
+   All3"), just as [All3] itself has none above. *)
+#[global] Hint Constructors All3_dep : core.
+
+Lemma All3_dep_impl {A B C} {P : A -> B -> C -> Type}
+  {P' Q' : forall a b c, P a b c -> Type} {l l' l''} {a : All3 P l l' l''} :
+  All3_dep P' a ->
+  (forall x y z r, P' x y z r -> Q' x y z r) ->
+  All3_dep Q' a.
+Proof.
+  induction 1; constructor; auto.
+Defined.
 
 Inductive Forall3 {A B C : Type} (R : A -> B -> C -> Type) : list A -> list B -> list C -> Prop :=
   Forall3_nil : Forall3 R [] [] []
