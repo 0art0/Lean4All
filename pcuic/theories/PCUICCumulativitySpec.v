@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquali
 
 Set Default Goal Selector "!".
 
-Implicit Types (cf : checker_flags).
+Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
 Definition cumul_predicate (cumul : context -> term -> term -> term -> Type) cumul_universe Γ p p' pty ps :=
   All3 (cumul Γ) p.(pparams) p'.(pparams) pty ×
@@ -46,7 +46,8 @@ Definition cumul_branches cumul_term Γ p brs brs' typs := All3 (cumul_branch cu
 Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type) Γ mfix mfix' :=
   All2 (fun d d' =>
     ∑ s, cumul_term Γ d.(dtype) d'.(dtype) (tSort s) ×
-    cumul_term (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody) d.(dtype) ×
+    cumul_term (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody)
+      (lift0 #|fix_context mfix| d.(dtype)) ×
     d.(rarg) = d'.(rarg) ×
     eq_binder_annot d.(dname) d'.(dname)
   ) mfix mfix'.
@@ -80,6 +81,143 @@ Fixpoint make_projections ci c pparams puinst pcontext ctx ctx_args :=
 (** ** Typing relation *)
 
 Include PCUICEnvTyping.
+
+(* ---------------------------------------------------------------------- *)
+(* Moved here from PCUICTyping.v: the typed cumulativity rules below must   *)
+(* mirror the premises of the corresponding typing rules, and this file is  *)
+(* imported *by* PCUICTyping.v, so these definitions have to precede it.    *)
+(* ---------------------------------------------------------------------- *)
+
+(* AXIOM Postulate existence of a guard condition checker *)
+
+Inductive FixCoFix : Type := Fix | CoFix.
+
+Class GuardChecker :=
+{ (* guard check for both fixpoints (Fix) and cofixpoints (CoFix)  *)
+  guard : FixCoFix -> global_env_ext -> context -> mfixpoint term -> Prop ;
+}.
+
+Axiom guard_checking : GuardChecker.
+#[global]
+Existing Instance guard_checking.
+
+Definition fix_guard := guard Fix.
+Definition cofix_guard := guard CoFix.
+
+Definition destInd (t : term) :=
+  match t with
+  | tInd ind u => Some (ind, u)
+  | _ => None
+  end.
+
+Definition isFinite (r : recursivity_kind) :=
+  match r with
+  | Finite => true
+  | _ => false
+  end.
+
+Definition isCoFinite (r : recursivity_kind) :=
+  match r with
+  | CoFinite => true
+  | _ => false
+  end.
+
+Definition check_recursivity_kind
+  (lookup: kername -> option global_decl) ind r :=
+  match lookup ind with
+  | Some (InductiveDecl mib) => ReflectEq.eqb mib.(ind_finite) r
+  | _ => false
+  end.
+
+Definition check_one_fix d :=
+  let '{| dname := na;
+         dtype := ty;
+         dbody := b;
+         rarg := arg |} := d in
+  let '(ctx, ty) := decompose_prod_assum [] ty in
+  match nth_error (List.rev (smash_context [] ctx)) arg with
+  | Some argd =>
+    let (hd, args) := decompose_app argd.(decl_type) in
+    match destInd hd with
+    | Some (mkInd mind _, u) => Some mind
+    | None => None (* Not recursive on an inductive type *)
+    end
+  | None => None (* Recursive argument not found *)
+  end.
+
+Definition wf_fixpoint_gen
+  (lookup: kername -> option global_decl) mfix :=
+  forallb (isLambda ∘ dbody) mfix &&
+  let checks := map check_one_fix mfix in
+  match map_option_out checks with
+  | Some (ind :: inds) =>
+    (* Check that mutually recursive fixpoints are all on the same mututal
+       inductive block *)
+    forallb (eqb ind) inds &&
+    check_recursivity_kind lookup ind Finite
+  | _ => false
+  end.
+
+Definition wf_fixpoint (Σ : global_env) := wf_fixpoint_gen (lookup_env Σ).
+
+Definition check_one_cofix d :=
+  let '{| dname := na;
+         dtype := ty;
+         dbody := b;
+         rarg := arg |} := d in
+  let '(ctx, ty) := decompose_prod_assum [] ty in
+  let (hd, args) := decompose_app ty in
+  match destInd hd with
+  | Some (mkInd ind _, u) => Some ind
+  | None => None (* Not recursive on an inductive type *)
+  end.
+
+Definition wf_cofixpoint_gen
+  (lookup: kername -> option global_decl) mfix :=
+  let checks := map check_one_cofix mfix in
+  match map_option_out checks with
+  | Some (ind :: inds) =>
+    (* Check that mutually recursive cofixpoints are all producing
+       coinductives in the same mututal coinductive block *)
+    forallb (eqb ind) inds &&
+    check_recursivity_kind lookup ind CoFinite
+  | _ => false
+  end.
+
+Definition wf_cofixpoint (Σ : global_env) := wf_cofixpoint_gen (lookup_env Σ).
+
+Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps mdecl idecl indices predctx :=
+| case_side_info
+    (eq_npars : mdecl.(ind_npars) = ci.(ci_npar))
+    (wf_pred : wf_predicate mdecl idecl p)
+    (cons : consistent_instance_ext Σ (ind_universes mdecl) p.(puinst))
+    (wf_pctx : wf_local_fun Σ (Γ ,,, predctx))
+    (* The predicate context is fixed, it is only used as a cache for information from the
+      global environment *)
+    (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl))
+    (allowed_elim : is_allowed_elimination idecl.(ind_kelim) ps)
+    (elim_relevance : isSortRel ps ci.(ci_relevance))
+    (ind_inst : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
+                         (List.rev (subst_instance p.(puinst)
+                                                   (ind_params mdecl ,,, ind_indices idecl : context))))
+    (not_cofinite : isCoFinite mdecl.(ind_finite) = false).
+
+Variant case_branch_typing `{checker_flags} wf_local_fun typing Σ Γ (ci:case_info) p ps mdecl idecl ptm  brs :=
+| case_branch_info
+    (wf_brs : wf_branches idecl brs)
+    (brs_ty :
+       All2i (fun i cdecl br =>
+        (* Also a cache, brctxty is built from br.(bcontext) by substituting in the
+           parameters and universe instance  *)
+                eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl) ×
+                let brctxty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm i cdecl in
+                (wf_local_fun Σ (Γ ,,, brctxty.1) ×
+                ((typing Σ (Γ ,,, brctxty.1) br.(bbody) (brctxty.2)) ×
+                (typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps)))))
+             0 idecl.(ind_ctors) brs).
+
+Scheme All for case_side_conditions. 
+
 (** * Definition of cumulativity and conversion relations *)
 Local Unset Elimination Schemes.
 
@@ -110,23 +248,39 @@ Inductive cumulSpec0 {cf : checker_flags}
 
 (* Cumulativity rules *)
 
-| cumul_Ind : forall i u u' A args args' typs,
+| cumul_Ind : forall i u u' A args args' typs mdecl idecl,
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    declared_inductive Σ i mdecl idecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
     cumul_Ind_univ Σ pb i #|args| u u' ->
     All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) args args' typs ->
+    (* Unlike type_Ind, the head here is applied to [args], whose result type has
+       no closed form before PCUICSpine; [A] is pinned by typing the left side. *)
+    typing Σ Γ (mkApps (tInd i u) args) A ->
     Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤s[pb] mkApps (tInd i u') args' : A
 
-| cumul_Construct : forall i k u u' A args args' typs,
+| cumul_Construct : forall i k u u' A args args' typs mdecl idecl cdecl,
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    declared_constructor Σ (i, k) mdecl idecl cdecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
     cumul_Construct_univ Σ pb i k #|args| u u' ->
     All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) args args' typs ->
+    (* see cumul_Ind: [A] is pinned by typing the left side *)
+    typing Σ Γ (mkApps (tConstruct i k u) args) A ->
     Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤s[pb] mkApps (tConstruct i k u') args' : A
 
 | cumul_Sort : forall s s',
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    wf_sort Σ s -> wf_sort Σ s' ->
     compare_sort Σ pb s s' ->
     Σ ;;; Γ ⊢ tSort s ≤s[pb] tSort s' : tSort (Sort.super s')
 
-| cumul_Const : forall c u u' A,
+| cumul_Const : forall c decl u u',
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    declared_constant Σ c decl ->
+    consistent_instance_ext Σ decl.(cst_universes) u ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    Σ ;;; Γ ⊢ tConst c u ≤s[pb] tConst c u' : A
+    Σ ;;; Γ ⊢ tConst c u ≤s[pb] tConst c u' : decl.(cst_type)@[u]
 
 (* congruence rules *)
 
@@ -157,6 +311,14 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_Case : forall ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    (* mirrors type_Case: without these, mdecl/idecl -- hence predctx, ptm and
+       the type in the conclusion -- are arbitrary, and brs is never typed. *)
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
+    case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                         typing Σ Γ ci p ps mdecl idecl indices predctx ->
+    case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                       typing Σ Γ ci p ps mdecl idecl ptm brs ->
     cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ p brs brs' typs ->
@@ -164,16 +326,34 @@ Inductive cumulSpec0 {cf : checker_flags}
 
 | cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = ind_npars mdecl ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
     Σ ;;; Γ ⊢ tProj p c ≤s[pb] tProj p c' : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
 | cumul_Fix : forall mfix mfix' idx decl,
     nth_error mfix idx = Some decl ->
+    (* mirrors type_Fix, on both mfixpoints: the guard condition is an axiom and
+       wf_fixpoint is a decidable check, neither transportable along conversion *)
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    fix_guard Σ Γ mfix -> fix_guard Σ Γ mfix' ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
+    wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tFix mfix idx ≤s[pb] tFix mfix' idx : decl.(dtype)
 
 | cumul_CoFix : forall mfix mfix' idx decl,
     nth_error mfix idx = Some decl ->
+    (* mirrors type_CoFix, on both mfixpoints *)
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    cofix_guard Σ Γ mfix -> cofix_guard Σ Γ mfix' ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
+    wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tCoFix mfix idx ≤s[pb] tCoFix mfix' idx : decl.(dtype)
 
@@ -214,6 +394,7 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_iota_rel : forall ci mdecl idecl c u args p brs br indices,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     is_relevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     nth_error brs c = Some br ->
@@ -227,6 +408,7 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_iota_irrel : forall ci mdecl idecl cdecl indices c p brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     is_irrelevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) -> 
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->

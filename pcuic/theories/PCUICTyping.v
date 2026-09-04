@@ -42,137 +42,11 @@ Definition type_of_constructor mdecl (cdecl : constructor_body) (c : inductive *
 
 Include PCUICEnvTyping.
 
-(* AXIOM Postulate existence of a guard condition checker *)
-
-Inductive FixCoFix : Type := Fix | CoFix.
-
-Class GuardChecker :=
-{ (* guard check for both fixpoints (Fix) and cofixpoints (CoFix)  *)
-  guard : FixCoFix -> global_env_ext -> context -> mfixpoint term -> Prop ;
-}.
-
-Axiom guard_checking : GuardChecker.
-#[global]
-Existing Instance guard_checking.
-
-Definition fix_guard := guard Fix.
-Definition cofix_guard := guard CoFix.
-
-Definition destInd (t : term) :=
-  match t with
-  | tInd ind u => Some (ind, u)
-  | _ => None
-  end.
-
-Definition isFinite (r : recursivity_kind) :=
-  match r with
-  | Finite => true
-  | _ => false
-  end.
-
-Definition isCoFinite (r : recursivity_kind) :=
-  match r with
-  | CoFinite => true
-  | _ => false
-  end.
-
-Definition check_recursivity_kind
-  (lookup: kername -> option global_decl) ind r :=
-  match lookup ind with
-  | Some (InductiveDecl mib) => ReflectEq.eqb mib.(ind_finite) r
-  | _ => false
-  end.
-
-Definition check_one_fix d :=
-  let '{| dname := na;
-         dtype := ty;
-         dbody := b;
-         rarg := arg |} := d in
-  let '(ctx, ty) := decompose_prod_assum [] ty in
-  match nth_error (List.rev (smash_context [] ctx)) arg with
-  | Some argd =>
-    let (hd, args) := decompose_app argd.(decl_type) in
-    match destInd hd with
-    | Some (mkInd mind _, u) => Some mind
-    | None => None (* Not recursive on an inductive type *)
-    end
-  | None => None (* Recursive argument not found *)
-  end.
-
-Definition wf_fixpoint_gen
-  (lookup: kername -> option global_decl) mfix :=
-  forallb (isLambda ∘ dbody) mfix &&
-  let checks := map check_one_fix mfix in
-  match map_option_out checks with
-  | Some (ind :: inds) =>
-    (* Check that mutually recursive fixpoints are all on the same mututal
-       inductive block *)
-    forallb (eqb ind) inds &&
-    check_recursivity_kind lookup ind Finite
-  | _ => false
-  end.
-
-Definition wf_fixpoint (Σ : global_env) := wf_fixpoint_gen (lookup_env Σ).
-
-Definition check_one_cofix d :=
-  let '{| dname := na;
-         dtype := ty;
-         dbody := b;
-         rarg := arg |} := d in
-  let '(ctx, ty) := decompose_prod_assum [] ty in
-  let (hd, args) := decompose_app ty in
-  match destInd hd with
-  | Some (mkInd ind _, u) => Some ind
-  | None => None (* Not recursive on an inductive type *)
-  end.
-
-Definition wf_cofixpoint_gen
-  (lookup: kername -> option global_decl) mfix :=
-  let checks := map check_one_cofix mfix in
-  match map_option_out checks with
-  | Some (ind :: inds) =>
-    (* Check that mutually recursive cofixpoints are all producing
-       coinductives in the same mututal coinductive block *)
-    forallb (eqb ind) inds &&
-    check_recursivity_kind lookup ind CoFinite
-  | _ => false
-  end.
-
-Definition wf_cofixpoint (Σ : global_env) := wf_cofixpoint_gen (lookup_env Σ).
 
 Reserved Notation "'wf_local' Σ Γ " (at level 9, Σ, Γ at next level).
 
 Reserved Notation " Σ ;;; Γ |- t : T " (at level 50, Γ, t, T at next level).
 
-Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps mdecl idecl indices predctx :=
-| case_side_info
-    (eq_npars : mdecl.(ind_npars) = ci.(ci_npar))
-    (wf_pred : wf_predicate mdecl idecl p)
-    (cons : consistent_instance_ext Σ (ind_universes mdecl) p.(puinst))
-    (wf_pctx : wf_local_fun Σ (Γ ,,, predctx))
-    (* The predicate context is fixed, it is only used as a cache for information from the
-      global environment *)
-    (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl))
-    (allowed_elim : is_allowed_elimination idecl.(ind_kelim) ps)
-    (elim_relevance : isSortRel ps ci.(ci_relevance))
-    (ind_inst : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
-                         (List.rev (subst_instance p.(puinst)
-                                                   (ind_params mdecl ,,, ind_indices idecl : context))))
-    (not_cofinite : isCoFinite mdecl.(ind_finite) = false).
-
-Variant case_branch_typing `{checker_flags} wf_local_fun typing Σ Γ (ci:case_info) p ps mdecl idecl ptm  brs :=
-| case_branch_info
-    (wf_brs : wf_branches idecl brs)
-    (brs_ty :
-       All2i (fun i cdecl br =>
-        (* Also a cache, brctxty is built from br.(bcontext) by substituting in the
-           parameters and universe instance  *)
-                eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl) ×
-                let brctxty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm i cdecl in
-                (wf_local_fun Σ (Γ ,,, brctxty.1) ×
-                ((typing Σ (Γ ,,, brctxty.1) br.(bbody) (brctxty.2)) ×
-                (typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps)))))
-             0 idecl.(ind_ctors) brs).
 
 Variant primitive_typing_hyps `{checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
@@ -199,7 +73,6 @@ Transparent prim_type.
 Scheme All for sigT. 
 Scheme All for All. 
 Scheme All for All_local_env. 
-Scheme All for case_side_conditions. 
 
 Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type :=
 | type_Rel : forall Σ Γ n decl,
