@@ -413,7 +413,7 @@ End ZUnivConstraint.
     eapply UnivConstraintSetProp.fold_rec.
     - now move=> s' he c /he.
     - intros x a s' s'' hin hnin hadd h cl.
-      rw ZUnivConstraintSet.add_spec => /hadd [].
+      rw_td ZUnivConstraintSet.add_spec => /hadd [].
       * intros ->. eexists; split => //. now left.
       * move/h => [cstr [hin' incl]]. subst cstr.
         exists (to_constraint cl). firstorder.
