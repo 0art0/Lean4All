@@ -38,6 +38,10 @@ theories/PCUICGlobalEnv.v
 
 theories/PCUICSN.v
 theories/PCUICWfUniverses.v
+
+# milestones files #
+
+theories/PCUICCumulTyping.v
 theories/PCUICCanonicity.v
 theories/PCUICConsistency.v
 theories/PCUICProgram.v
