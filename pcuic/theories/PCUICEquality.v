@@ -218,11 +218,11 @@ Definition compare_decls cmp_term pb := PCUICConversion.All_decls_alpha_pb pb cm
 Abbreviation eq_context_upto_names := (All2 eq_decl_upto_names).
 
 Abbreviation eq_context_gen cmp_term pb :=
-  (All2_fold (fun _ _ => compare_decls cmp_term pb)).
+  (All2_fold (fun _ _ => compare_decls (fun pb' t t' _ => cmp_term pb' t t') pb)).
 
-Lemma eq_decl_upto_names_gen decl decl' pb : eq_decl_upto_names decl decl' <~> compare_decls (fun _ => eq) pb decl decl'.
+Lemma eq_decl_upto_names_gen decl decl' pb : eq_decl_upto_names decl decl' <~> compare_decls (fun _ t t' _ => eq t t') pb decl decl'.
 Proof.
-  split; intros e; depind e; subst; constructor; auto.
+  split; intros e; depind e; subst; constructor; auto. all:exact sProp.  
 Qed.
 
 Lemma eq_context_upto_names_gen Γ Γ' pb : eq_context_upto_names Γ Γ' <~> eq_context_gen (fun _ => eq) pb Γ Γ'.
@@ -233,7 +233,7 @@ Qed.
 Lemma compare_decls_impl cmp_term cmp_term' pb pb' :
   subrelation (cmp_term Conv) (cmp_term' Conv) ->
   subrelation (cmp_term pb) (cmp_term' pb') ->
-  subrelation (compare_decls cmp_term pb) (compare_decls cmp_term' pb').
+  subrelation (compare_decls (fun pb t t' _ => cmp_term pb t t') pb) (compare_decls (fun pb t t' _ => cmp_term' pb t t') pb').
 Proof.
   intros he hle x y []; constructor; auto.
 Qed.
@@ -252,15 +252,15 @@ Lemma compare_decl_impl_ondecl P cmp_term cmp_term' pb pb' d d' :
   ondecl P d ->
   (forall x y, P x -> cmp_term Conv x y -> cmp_term' Conv x y) ->
   (forall x y, P x -> cmp_term pb x y -> cmp_term' pb' x y) ->
-  compare_decls cmp_term pb d d' ->
-  compare_decls cmp_term' pb' d d'.
+  compare_decls (fun pb x y _ => cmp_term pb x y) pb d d' ->
+  compare_decls (fun pb x y _ => cmp_term' pb x y) pb' d d'.
 Proof.
   intros ond he hle cd; depelim cd; depelim ond; constructor => //; eauto.
 Qed.
 
 Lemma compare_decl_map cmp_term pb f g d d' :
-  compare_decls (fun pb x y => cmp_term pb (f x) (g y)) pb d d' ->
-  compare_decls cmp_term pb (map_decl f d) (map_decl g d').
+  compare_decls (fun pb x y _ => cmp_term pb (f x) (g y)) pb d d' ->
+  compare_decls (fun pb x y _ => cmp_term pb x y) pb (map_decl f d) (map_decl g d').
 Proof.
   intros h; depelim h; constructor; intuition auto.
 Qed.
@@ -269,17 +269,17 @@ Qed.
 Polymorphic Instance compare_decl_refl cmp_term pb :
   CRelationClasses.Reflexive (cmp_term Conv) ->
   CRelationClasses.Reflexive (cmp_term pb) ->
-  CRelationClasses.Reflexive (compare_decls cmp_term pb).
+  CRelationClasses.Reflexive (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
 Proof.
   intros heq hle d.
-  destruct d as [na [b|] ty]; constructor; auto; reflexivity.
+  destruct d as [na [b|] ty]; constructor; auto; try reflexivity. all:exact sProp.
 Qed.
 
 #[global]
 Polymorphic Instance compare_decl_sym cmp_term pb :
   CRelationClasses.Symmetric (cmp_term Conv) ->
   CRelationClasses.Symmetric (cmp_term pb) ->
-  CRelationClasses.Symmetric (compare_decls cmp_term pb).
+  CRelationClasses.Symmetric (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
 Proof.
   intros heq hle d d' []; constructor; auto; now symmetry.
 Qed.
@@ -288,7 +288,7 @@ Qed.
 Polymorphic Instance compare_decl_trans cmp_term pb :
   CRelationClasses.Transitive (cmp_term Conv) ->
   CRelationClasses.Transitive (cmp_term pb) ->
-  CRelationClasses.Transitive (compare_decls cmp_term pb).
+  CRelationClasses.Transitive (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
 Proof.
   intros hle hre x y z h h'; depelim h; depelim h'; constructor; auto;
   etransitivity; eauto.
@@ -502,7 +502,7 @@ Definition compare_opt_term `{checker_flags} (pb : conv_pb) Σ φ (t u : option 
   end.
 
 Definition compare_decl `{checker_flags} Σ φ pb (d d' : context_decl) :=
-  compare_decls (compare_term Σ φ) pb d d'.
+  compare_decls (fun pb x y _ => compare_term Σ φ pb x y) pb d d'.
 
 Abbreviation eq_decl Σ φ := (compare_decl Σ φ Conv).
 Abbreviation leq_decl Σ φ := (compare_decl Σ φ Cumul).
@@ -663,7 +663,7 @@ Proof.
   - constructor; auto.
   - constructor; auto; simpl.
     destruct x as [na [b|] ty]; destruct p; simpl in *;
-    constructor; auto.
+    constructor; auto. all: exact sProp. 
 Qed.
 
 #[global]
@@ -815,8 +815,8 @@ Proof.
   intros onc HP  HP' H1; revert ctx''.
   induction H1; depelim onc; intros ctx'' H; depelim H; constructor; intuition auto; simpl in *.
   depelim o. depelim p0.
-  - depelim c; constructor; [now etransitivity|eauto].
-  - depelim c; constructor; [now etransitivity|eauto ..].
+  - depelim c; constructor; [exact sProp | now etransitivity|eauto].
+  - depelim c; constructor; [exact sProp | now etransitivity|eauto ..].
 Qed.
 
 #[global]
@@ -1076,16 +1076,15 @@ Proof.
   now apply cmp_universe_instance_impl.
 Qed.
 
-Lemma onctx_eq_ctx_impl P ctx ctx' cmp_term cmp_term' pb pb' :
+Lemma onctx_eq_ctx_impl P ctx ctx' cmp_term pb pb' :
   onctx P ctx ->
-  (forall x, P x -> forall y, cmp_term Conv x y -> cmp_term' Conv x y) ->
-  (forall x, P x -> forall y, cmp_term pb x y -> cmp_term' pb' x y) ->
+  (forall x, P x -> forall y, cmp_term pb x y -> cmp_term pb' x y) ->
   eq_context_gen cmp_term pb ctx ctx' ->
-  eq_context_gen cmp_term' pb' ctx ctx'.
+  eq_context_gen cmp_term pb' ctx ctx'.
 Proof.
-  intros onc HP HP' H1.
+  intros onc HP H1.
   induction H1; depelim onc; constructor; eauto; intuition auto; simpl in *.
-  destruct o; depelim p; constructor; auto.
+  destruct o; depelim p; constructor; eauto.
 Qed.
 
 #[global]
@@ -1216,12 +1215,13 @@ Proof.
 Qed.
 
 Lemma compare_decls_lift_decl Σ cmp_universe cmp_sort pb n k :
-  Proper (compare_decls (fun pb => eq_term_upto_univ Σ cmp_universe cmp_sort pb) pb ==> compare_decls (fun pb => eq_term_upto_univ Σ cmp_universe cmp_sort pb) pb) (lift_decl n k).
+  Proper (compare_decls (fun pb t t' _ => eq_term_upto_univ Σ cmp_universe cmp_sort pb t t') pb ==> compare_decls (fun pb t t' _ => eq_term_upto_univ Σ cmp_universe cmp_sort pb t t') pb) (lift_decl n k).
 Proof.
   intros d d' []; constructor; cbn; auto.
   all: now eapply eq_term_upto_univ_lift.
 Qed.
 
+(*
 Lemma eq_context_upto_lift_context Σ cmp_universe cmp_sort pb n k :
   Proper (eq_context_upto Σ cmp_universe cmp_sort pb ==> eq_context_upto Σ cmp_universe cmp_sort pb) (lift_context n k).
 Proof.
@@ -1231,6 +1231,7 @@ Proof.
   rewrite -(All2_fold_length X).
   now eapply compare_decls_lift_decl.
 Qed.
+*)
 
 Lemma lift_compare_term `{checker_flags} Σ ϕ pb n k t t' :
   compare_term Σ ϕ pb t t' -> compare_term Σ ϕ pb (lift n k t) (lift n k t').
@@ -1248,7 +1249,10 @@ Lemma lift_compare_context `{checker_flags} pb Σ φ l l' n k :
   compare_context pb Σ φ l l' ->
   compare_context pb Σ φ (lift_context n k l) (lift_context n k l').
 Proof.
-  now apply eq_context_upto_lift_context.
+  induction 1; rewrite -> ?lift_context_snoc0. constructor.
+  constructor; auto.
+  rewrite -(All2_fold_length X).
+  now eapply compare_decls_lift_decl.
 Qed.
 
 Lemma lift_eq_term {cf:checker_flags} Σ φ n k T U :
@@ -1547,6 +1551,7 @@ Definition eq_decl_upto_gen Σ cmp_universe cmp_sort pb d d' : Type :=
   rel_option (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) d.(decl_body) d'.(decl_body) *
   eq_term_upto_univ Σ cmp_universe cmp_sort pb d.(decl_type) d'.(decl_type).
 
+  
 (* TODO perhaps should be def *)
 Lemma All2_eq_context_upto Σ cmp_universe cmp_sort pb :
   subrelation (All2 (eq_decl_upto_gen Σ cmp_universe cmp_sort pb)) (eq_context_upto Σ cmp_universe cmp_sort pb).
@@ -1558,8 +1563,8 @@ Proof.
     destruct x as [na bo ty], y as [na' bo' ty'].
     simpl in h1, h2.
     destruct h2.
-    + constructor ; eauto. constructor; auto.
-    + constructor ; eauto. constructor; auto.
+    + constructor ; eauto. constructor; auto. exact sProp. 
+    + constructor ; eauto. constructor; auto. exact sProp.
 Qed.
 
 
@@ -1934,6 +1939,7 @@ Proof.
   intros _ _ d d' H.
   destruct H; constructor.
   all: try solve [ eapply eq_term_upto_univ_napp_flip; [ .. | eassumption]; assumption ].
+  all: try exact sProp. 
   all: now symmetry.
 Qed.
 

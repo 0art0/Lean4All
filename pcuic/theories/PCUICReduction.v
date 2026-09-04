@@ -58,7 +58,7 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs
         ⇝ iota_red ci.(ci_npar) p args br
 
-| red_iota_irrel ci mdecl idecl cdecl params indices c p brs br:
+| red_iota_irrel ci mdecl idecl cdecl params indices c p brs br s:
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (params++indices)) ->
@@ -66,7 +66,7 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) <=s cbty.2 ->
+    Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) <=s cbty.2 : tSort s ->
     let nargs := ci.(ci_npar) in
     let ci_br := mk_case_info ci.(ci_ind) nargs Irrelevant in
     let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext) cbty.1 (map decl_type cbty.1) in 

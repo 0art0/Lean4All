@@ -12,8 +12,6 @@ Section CheckEnv.
 
   Definition X_env_ext_type := X_impl.π2.π1.
 
-  Definition X_env_type := X_impl.π1.
-
   Implicit Type X_ext : X_env_ext_type.
 
   Parameter check_type : forall X_ext {normalization_in : forall Σ, wf_ext Σ -> Σ ∼_ext X_ext -> NormalizationIn Σ} Γ (wfΓ : forall Σ, abstract_env_ext_rel X_ext Σ -> ∥ wf_local Σ Γ ∥)

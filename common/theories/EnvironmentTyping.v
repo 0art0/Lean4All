@@ -1189,20 +1189,20 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
   Import T E TU ET.
 
   Section Conversion.
-  Context (cumul_gen : global_env_ext -> context -> conv_pb -> term -> term -> Type).
+  Context (cumul_gen : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
 
-  Inductive All_decls_alpha_pb {pb} {P : conv_pb -> term -> term -> Type} :
+  Inductive All_decls_alpha_pb {pb} {P : conv_pb -> term -> term -> term -> Type} :
     context_decl -> context_decl -> Type :=
-  | all_decls_alpha_vass {na na' : binder_annot name} {t t' : term}
+  | all_decls_alpha_vass {na na' : binder_annot name} {t t' : term} {s}
     (eqna : eq_binder_annot na na')
-    (eqt : P pb t t') :
+    (eqt : P pb t t' (tSort s)) :
     All_decls_alpha_pb (vass na t) (vass na' t')
 
-  | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term}
+  | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term} {s}
     (eqna : eq_binder_annot na na')
-    (eqb : P Conv b b') (* Note that definitions must be convertible, otherwise this notion
+    (eqb : P Conv b b' t) (* Note that definitions must be convertible, otherwise this notion
     of cumulativity is useless *)
-    (eqt : P pb t t') :
+    (eqt : P pb t t' (tSort s)) :
     All_decls_alpha_pb (vdef na b t) (vdef na' b' t').
   (* Scheme All for All_decls_alpha_pb. *)
   Derive Signature NoConfusion for All_decls_alpha_pb.
@@ -1228,10 +1228,10 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
   Abbreviation conv_context cumul_gen Σ := (cumul_pb_context cumul_gen Conv Σ).
   Abbreviation cumul_context cumul_gen Σ := (cumul_pb_context cumul_gen Cumul Σ).
 
-  Lemma All_decls_alpha_pb_impl {pb} {P Q : conv_pb -> term -> term -> Type} {t t'} :
-    (forall pb t t', P pb t t' -> Q pb t t') ->
+  Lemma All_decls_alpha_pb_impl {pb} {P Q : conv_pb -> term -> term -> term -> Type} {t t'} :
+    (forall pb t t' A, P pb t t' A -> Q pb t t' A) ->
     All_decls_alpha_pb pb P t t' -> All_decls_alpha_pb pb Q t t'.
-  Proof. induction 2; constructor; eauto. Qed.
+  Proof. induction 2; econstructor; eauto. Qed.
 End Conversion.
 
 Module Type ConversionSig (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : EnvTypingSig T E TU).
@@ -1246,7 +1246,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Section GlobalMaps.
 
     Context {cf: checker_flags}.
-    Context (Pcmp: global_env_ext -> context -> conv_pb -> term -> term -> Type).
+    Context (Pcmp: global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
     Context (P : global_env_ext -> context -> judgment -> Type).
     Definition on_context Σ ctx :=
       All_local_env (P Σ) ctx.
@@ -1433,35 +1433,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition level_var_instance n (inst : list name) : LevelInstance.t :=
       mapi_rec (fun i _ => Level.lvar i) inst n.
 
-    Fixpoint variance_cstrs (v : list Variance.t) (u u' : Instance.t) :=
-      match v, u, u' with
-      | _, [], [] => UnivConstraintSet.empty
-      | v :: vs, u :: us, u' :: us' =>
-        match v with
-        | Variance.Irrelevant => variance_cstrs vs us us'
-        | Variance.Covariant => UnivConstraintSet.add (u, ConstraintType.Le, u') (variance_cstrs vs us us')
-        | Variance.Invariant => UnivConstraintSet.add (u, ConstraintType.Eq, u') (variance_cstrs vs us us')
-        end
-      | _, _, _ => (* Impossible due to on_variance invariant *) UnivConstraintSet.empty
-      end.
-
-    (** This constructs a duplication of the polymorphic universe context of the inductive,
-      where the two instances are additionally related according to the variance information.
-    *)
-
-    Definition variance_universes univs v :=
-      match univs with
-      | Monomorphic_ctx => None
-      | Polymorphic_ctx auctx =>
-        let (inst, cstrs) := auctx in
-        let u' : Instance.t := level_var_instance 0 inst in
-        let u := lift_instance #|inst| u' in
-        let cstrs := UnivConstraintSet.union cstrs (lift_constraints #|inst| cstrs) in
-        let cstrv := variance_cstrs v u u' in
-        let auctx' := (inst ++ inst, UnivConstraintSet.union cstrs cstrv) in
-        Some (Polymorphic_ctx auctx', u, u')
-      end.
-
     (** A constructor type respects the given variance [v] if each constructor
         argument respects it and each index (in the conclusion) does as well.
         We formalize this by asking for a cumulativity relation between the contexts
@@ -1469,30 +1440,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         [u'] where [u `v` u']. *)
 
     Definition ind_arities mdecl := arities_context (ind_bodies mdecl).
-
-    Definition ind_respects_variance Σ mdecl v indices :=
-      let univs := ind_universes mdecl in
-      match variance_universes univs v with
-      | Some (univs, u, u') =>
-        cumul_ctx_rel Pcmp (Σ, univs) (smash_context [] (ind_params mdecl))@[u]
-          (expand_lets_ctx (ind_params mdecl) (smash_context [] indices))@[u]
-          (expand_lets_ctx (ind_params mdecl) (smash_context [] indices))@[u']
-      | None => False
-      end.
-
-    Definition cstr_respects_variance Σ mdecl v cs :=
-      let univs := ind_universes mdecl in
-      match variance_universes univs v with
-      | Some (univs, u, u') =>
-        cumul_ctx_rel Pcmp (Σ, univs) (ind_arities mdecl ,,, smash_context [] (ind_params mdecl))@[u]
-          (expand_lets_ctx (ind_params mdecl) (smash_context [] (cstr_args cs)))@[u]
-          (expand_lets_ctx (ind_params mdecl) (smash_context [] (cstr_args cs)))@[u'] *
-        All2
-          (Pcmp (Σ, univs) (ind_arities mdecl ,,, smash_context [] (ind_params mdecl ,,, cstr_args cs))@[u] Conv)
-          (map (subst_instance u ∘ expand_lets (ind_params mdecl ,,, cstr_args cs)) (cstr_indices cs))
-          (map (subst_instance u' ∘ expand_lets (ind_params mdecl ,,, cstr_args cs)) (cstr_indices cs))
-      | None => False (* Monomorphic inductives have no variance attached *)
-      end.
 
     (* Conclusion head: reference to the current inductive in the block *)
     Definition cstr_concl_head mdecl i cdecl :=
@@ -1529,11 +1476,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
       on_ctype_positive : (* The constructor type is positive *)
         positive_cstr mdecl i [] (cstr_type cdecl);
-
-      on_ctype_variance : (* The constructor type respect the variance annotation
-        on polymorphic universes, if any. *)
-        forall v, ind_variance mdecl = Some v ->
-        cstr_respects_variance Σ mdecl v cdecl;
 
       on_lets_in_type : True
     }.
@@ -1669,28 +1611,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
         ind_relevance_compat : isSortRel idecl.(ind_sort) idecl.(ind_relevance);
 
-        onIndices :
-          (* The inductive type respect the variance annotation on polymorphic universes, if any. *)
-          match ind_variance mdecl with
-          | Some v => ind_respects_variance Σ mdecl v idecl.(ind_indices)
-          | None => True
-          end
       }.
-
-    Definition on_variance Σ univs (variances : option (list Variance.t)) :=
-      match univs return Type with
-      | Monomorphic_ctx => variances = None
-      | Polymorphic_ctx auctx =>
-        match variances with
-        | None => unit
-        | Some v =>
-          ∑ univs' i i',
-            [/\ (variance_universes univs v = Some (univs', i, i')),
-              consistent_instance_ext (Σ, univs') univs i,
-              consistent_instance_ext (Σ, univs') univs i' &
-              List.length v = #|UContext.instance (AUContext.repr auctx)|]
-        end
-      end.
 
     (** We allow empty blocks for simplicity
         (no well-typed reference to them can be made). *)
@@ -1701,9 +1622,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             the size annotation counts assumptions only (no let-ins). *)
         onParams : on_context Σ mdecl.(ind_params);
         onNpars : context_assumptions mdecl.(ind_params) = mdecl.(ind_npars);
-        (** We check that the variance annotations are well-formed: i.e. they
-          form a valid universe context. *)
-        onVariance : on_variance Σ mdecl.(ind_universes) mdecl.(ind_variance);
       }.
 
     (** *** Typing of constant declarations *)
@@ -1797,27 +1715,24 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   End GlobalMaps.
 
-  Arguments cstr_args_length {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments cstr_eq {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cargs {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cindices {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_positive {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_variance {Pcmp P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_args_length {P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_eq {P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype {P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cargs {P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cindices {P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype_positive {P Σ mdecl i idecl ind_indices cdecl cunivs}.
 
-  Arguments ind_arity_eq {Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_cunivs {Pcmp P Σ mind mdecl i idecl}.
-  Arguments onArity {Pcmp P Σ mind mdecl i idecl}.
-  Arguments onConstructors {Pcmp P Σ mind mdecl i idecl}.
-  Arguments onProjections {Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_sorts {Pcmp P Σ mind mdecl i idecl}.
-  Arguments ind_relevance_compat {Pcmp P Σ mind mdecl i idecl}.
-  Arguments onIndices {Pcmp P Σ mind mdecl i idecl}.
+  Arguments ind_arity_eq {P Σ mind mdecl i idecl}.
+  Arguments ind_cunivs {P Σ mind mdecl i idecl}.
+  Arguments onArity {P Σ mind mdecl i idecl}.
+  Arguments onConstructors {P Σ mind mdecl i idecl}.
+  Arguments onProjections {P Σ mind mdecl i idecl}.
+  Arguments ind_sorts {P Σ mind mdecl i idecl}.
+  Arguments ind_relevance_compat {P Σ mind mdecl i idecl}.
 
-  Arguments onInductives {_ Pcmp P Σ mind mdecl}.
-  Arguments onParams {_ Pcmp P Σ mind mdecl}.
-  Arguments onNpars {_ Pcmp P Σ mind mdecl}.
-  Arguments onVariance {_ Pcmp P Σ mind mdecl}.
+  Arguments onInductives {_ Σ mind mdecl}.
+  Arguments onParams {_ Σ mind mdecl}.
+  Arguments onNpars {_ Σ mind mdecl}.
 
 
   Local Ltac destr_prod :=
@@ -1890,99 +1805,19 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     all: intros (? & ?); now split.
   Qed.
 
-  Lemma cstr_respects_variance_impl_gen Σ mdecl v cs args Pcmp :
-    { Pcmp' & @cstr_respects_variance Pcmp' Σ mdecl v cs } ->
-    (match variance_universes (ind_universes mdecl) v with
-     | Some (univs, u, u')
-       => forall Γ t T pb,
-         All (fun Pcmp' => Pcmp' (Σ, univs) Γ pb t T) args ->
-         Pcmp (Σ, univs) Γ pb t T
-     | None => True
-     end) ->
-    All (fun Pcmp' => @cstr_respects_variance Pcmp' Σ mdecl v cs) args ->
-    @cstr_respects_variance Pcmp Σ mdecl v cs.
-  Proof.
-    rewrite /cstr_respects_variance/cumul_ctx_rel/cumul_pb_decls.
-    destruct variance_universes; destr_prod; try now case.
-    move => Hexists HPQ HP.
-    apply All_prod_inv in HP.
-    destruct HP as [HP1 HP2].
-    apply All_All2_fold_swap_sum in HP1.
-    apply All_All2_swap_sum in HP2.
-    destruct args.
-    { specialize (fun Γ t T pb => HPQ Γ t T pb ltac:(constructor)).
-      destruct Hexists as [? [? ?]];
-        split; first [ eapply All2_fold_impl | eapply All2_impl ]; tea; intros *; cbn; eauto.
-      eapply All_decls_alpha_pb_impl; eauto. }
-    { destruct HP1 as [HP1|HP1], HP2 as [HP2|HP2]; subst; try congruence.
-      split; first [ eapply All2_fold_impl | eapply All2_impl ]; tea; intros *; cbn; eauto.
-      inversion 1; subst.
-      let H := match goal with X : All_decls_alpha_pb _ _ _ _ |- _ => X end in
-      inversion H; clear H; subst; constructor => //.
-      all: apply HPQ; constructor; tea.
-      all: eapply All_impl; tea; intros *; cbn.
-      all: inversion 1; subst => //=. }
-  Qed.
 
-  Lemma cstr_respects_variance_impl Σ Σ' mdecl v cs Pcmp Pcmp' :
-    (match variance_universes (ind_universes mdecl) v with
-     | Some (univs, u, u')
-       => forall Γ t T pb,
-         Pcmp (Σ, univs) Γ pb t T ->
-         Pcmp' (Σ', univs) Γ pb t T
-     | None => True
-     end) ->
-    @cstr_respects_variance Pcmp Σ mdecl v cs ->
-    @cstr_respects_variance Pcmp' Σ' mdecl v cs.
-  Proof.
-    rewrite /cstr_respects_variance/cumul_ctx_rel/cumul_pb_decls.
-    destruct variance_universes; destr_prod; try now case.
-    move => HPQ [HP1 HP2].
-    split; first [ eapply All2_fold_impl | eapply All2_impl ]; tea; intros *; cbn; eauto.
-    eapply All_decls_alpha_pb_impl; eauto.
-  Qed.
-
-  Lemma ind_respects_variance_impl Σ Σ' mdecl v cs Pcmp Pcmp' :
-    match variance_universes (ind_universes mdecl) v with
-     | Some (univs, u, u')
-       => forall Γ t T pb,
-         Pcmp (Σ, univs) Γ pb t T ->
-         Pcmp' (Σ', univs) Γ pb t T
-     | None => True
-     end ->
-    @ind_respects_variance Pcmp Σ mdecl v cs ->
-    @ind_respects_variance Pcmp' Σ' mdecl v cs.
-  Proof.
-    rewrite /ind_respects_variance/cumul_ctx_rel/cumul_pb_decls.
-    destruct variance_universes; destr_prod; try now case.
-    move => HPQ HP.
-    eapply All2_fold_impl; tea; intros *; cbn; eauto.
-    inversion 1; subst; subst; constructor => //; auto.
-  Qed.
-
-  Lemma on_variance_impl Σ univs variances cf' cf :
-    config.impl cf' cf ->
-    @on_variance cf' Σ univs variances ->
-    @on_variance cf Σ univs variances.
-  Proof.
-    rewrite /on_variance; case: univs; case: variances => //; intros.
-  Qed.
-
-
-  Lemma on_global_decl_impl_full {cf1 : checker_flags} Pcmp1 Pcmp2 P1 P2 (Σ Σ':global_env_ext) kn d :
+  Lemma on_global_decl_impl_full P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
-    (forall u Γ pb t t', Pcmp1 (Σ.1, u) Γ pb t t' -> Pcmp2 (Σ'.1, u) Γ pb t t') ->
     (forall u, wf_sort Σ u -> wf_sort Σ' u) ->
     (forall l s, @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
-    (forall u l, @on_variance cf1 Σ.1 u l -> @on_variance cf1 Σ'.1 u l) ->
-    @on_global_decl cf1 Pcmp1 P1 Σ kn d -> @on_global_decl cf1 Pcmp2 P2 Σ' kn d.
+    @on_global_decl P1 Σ kn d -> @on_global_decl P2 Σ' kn d.
   Proof.
-    intros XP Xcmp Xu Xc Xv.
+    intros XP Xu Xc Xv.
     destruct d; simpl.
     - apply XP => //.
-    - intros [onI onP onNP onV].
+    - revert Xv.  intros [onI onP onNP].
       constructor; auto.
       2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
 
@@ -1998,86 +1833,63 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           intros; apply XP => //.
         * eapply ctx_inst_impl with (1 := on_cindices0).
           intros; apply XP => //.
-        * intros v e.
-          eapply cstr_respects_variance_impl.
-          2: eauto.
-          destruct variance_universes as [[[]]|] => //=.
-          intros; now eapply Xcmp.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct Sort.to_family; auto.
       + apply (ind_relevance_compat X).
-      + generalize (X.(onIndices)). destruct ind_variance => //.
-        apply ind_respects_variance_impl.
-        destruct variance_universes as [[[]]|] => //=.
-        intros; now eapply Xcmp.
   Qed.
 
-  Lemma on_global_decl_impl_only_config {cf cf1 cf2 : checker_flags} Pcmp Pcmp' P Q Σ kn d :
-    config.impl cf1 cf2 ->
+  Lemma on_global_decl_impl_only_config  P Q Σ kn d :
     (forall Γ j,
-      @on_global_env cf Pcmp P Σ.1 ->
+      @on_global_env P Σ.1 ->
       P Σ Γ j -> Q Σ Γ j) ->
-    (forall u Γ pb t t',
-      @on_global_env cf Pcmp P Σ.1 ->
-      Pcmp (Σ.1, u) Γ pb t t' -> Pcmp' (Σ.1, u) Γ pb t t') ->
-    @on_global_env cf Pcmp P Σ.1 ->
-    @on_global_decl cf1 Pcmp P Σ kn d -> @on_global_decl cf2 Pcmp' Q Σ kn d.
+    @on_global_env P Σ.1 ->
+    @on_global_decl P Σ kn d -> @on_global_decl Q Σ kn d.
   Proof.
     destruct Σ as [Σ u]. cbn.
-    intros ??? H. destruct cf1,cf2.
-    apply on_global_decl_impl_full => //.
-    - intros ??. now apply X.
-    - intros ?????. now apply X0.
+    intros ?? H. 
+    eapply on_global_decl_impl_full => //. 4: eauto. all: eauto. 
   Qed.
 
-  Lemma on_global_decl_impl_simple {cf : checker_flags} Pcmp P Q Σ kn d :
-    (forall Γ j, on_global_env Pcmp P Σ.1 -> P Σ Γ j -> Q Σ Γ j) ->
-    on_global_env Pcmp P Σ.1 ->
-    on_global_decl Pcmp P Σ kn d -> on_global_decl Pcmp Q Σ kn d.
+  Lemma on_global_decl_impl_simple P Q Σ kn d :
+    (forall Γ j, on_global_env P Σ.1 -> P Σ Γ j -> Q Σ Γ j) ->
+    on_global_env P Σ.1 ->
+    on_global_decl P Σ kn d -> on_global_decl Q Σ kn d.
   Proof.
     intro X.
     apply on_global_decl_impl_only_config; tas.
-    1: reflexivity.
-    easy.
   Qed.
 
 
-  Lemma on_global_env_impl_config {cf1 cf2 : checker_flags} Pcmp Pcmp' P Q :
-    config.impl cf1 cf2 ->
+  Lemma on_global_env_impl_config P Q :
     (forall Σ Γ j,
-        @on_global_env cf1 Pcmp P Σ.1 ->
-        @on_global_env cf2 Pcmp' Q Σ.1 ->
+        @on_global_env P Σ.1 ->
+        @on_global_env Q Σ.1 ->
         P Σ Γ j -> Q Σ Γ j) ->
-    (forall Σ Γ t T pb,
-        @on_global_env cf1 Pcmp P Σ.1 ->
-        @on_global_env cf2 Pcmp' Q Σ.1 ->
-        Pcmp Σ Γ pb t T -> Pcmp' Σ Γ pb t T) ->
-    forall Σ, @on_global_env cf1 Pcmp P Σ -> @on_global_env cf2 Pcmp' Q Σ.
+    forall Σ, @on_global_env P Σ -> @on_global_env Q Σ.
   Proof.
-    intros Xcf X Xcmp Σ [cu IH]. split; auto.
+    intros X Σ [cu IH]. split; auto.
     revert cu IH; generalize (universes Σ) as univs, (retroknowledge Σ) as retro, (declarations Σ). clear Σ.
     induction g; intros; auto. constructor; auto.
     depelim IH. specialize (IHg cu IH). constructor; auto.
     destruct o. constructor; auto.
-    eapply @on_global_decl_impl_only_config with (cf := cf1) (1 := Xcf) (5 := on_global_decl_d0).
+    eapply @on_global_decl_impl_only_config with (3 := on_global_decl_d0).
     { intros. eapply X; [tea| split; tea |tea]. }
-    { cbn. intros. eapply Xcmp. 1,3: eassumption. split; cbn. all: eassumption. }
     split; eauto.
   Qed.
 
-  Lemma on_global_env_impl {cf : checker_flags} Pcmp P Q :
+  Lemma on_global_env_impl P Q :
     (forall Σ Γ j,
-        on_global_env Pcmp P Σ.1 ->
-        on_global_env Pcmp Q Σ.1 ->
+        on_global_env P Σ.1 ->
+        on_global_env Q Σ.1 ->
         P Σ Γ j -> Q Σ Γ j) ->
-    forall Σ, on_global_env Pcmp P Σ -> on_global_env Pcmp Q Σ.
+    forall Σ, on_global_env P Σ -> on_global_env Q Σ.
   Proof. intros; eapply on_global_env_impl_config; eauto; reflexivity. Qed.
 
-  Lemma lookup_on_global_env `{checker_flags} {Pcmp P} {Σ : global_env} {c decl} :
-    on_global_env Pcmp P Σ ->
+  Lemma lookup_on_global_env {P} {Σ : global_env} {c decl} :
+    on_global_env P Σ ->
     lookup_env Σ c = Some decl ->
-    ∑ Σ' : global_env_ext, on_global_env Pcmp P Σ' × strictly_extends_decls Σ' Σ × on_global_decl Pcmp P Σ' c decl.
+    ∑ Σ' : global_env_ext, on_global_env P Σ' × strictly_extends_decls Σ' Σ × on_global_decl P Σ' c decl.
   Proof.
     unfold on_global_env.
     destruct Σ as [univs Σ retro]; cbn. intros [cu ond].
@@ -2107,7 +1919,7 @@ Module Type ConversionParSig (T : Term) (E : EnvironmentSig T) (TU : TermUtils T
   Import T E TU ET.
 
   Parameter Inline cumul_gen : forall {cf : checker_flags}, (forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) -> 
-    global_env_ext -> context -> conv_pb -> term -> term -> Type.
+    global_env_ext -> context -> conv_pb -> term -> term -> term -> Type.
 
 End ConversionParSig.
 
@@ -2147,7 +1959,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   Definition Forall_decls_typing `{checker_flags}
             (P : global_env_ext -> context -> term -> term -> Type)
-    := on_global_env (cumul_gen P) (lift_typing P).
+    := on_global_env (lift_typing P).
 
   (** *** Typing of local environments *)
 
@@ -2166,45 +1978,39 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** Functoriality of global environment typing derivations + folding of the well-formed
     environment assumption. *)
-  Lemma on_wf_global_env_impl_config {cf1 cf2 cf3 : checker_flags} {Σ : global_env} 
-    {wfΣ : @on_global_env cf1 (@cumul_gen cf1 (@typing cf1)) (lift_typing (@typing cf1)) Σ} P Q :
-    config.impl cf2 cf3 ->
-    (forall Σ Γ pb t T, @cumul_gen cf2 P Σ Γ pb t T -> @cumul_gen cf3 Q Σ Γ pb t T) ->
-    (forall Σ Γ j, @on_global_env cf1 (@cumul_gen cf1 (@typing cf1)) (lift_typing (@typing cf1)) Σ.1 ->
-        @on_global_env cf2 (@cumul_gen cf2 P) (lift_typing P) Σ.1 ->
-        @on_global_env cf3 (@cumul_gen cf3 Q) (lift_typing Q) Σ.1 ->
+  Lemma on_wf_global_env_impl_config {cf1 : checker_flags} {Σ : global_env} 
+    {wfΣ : @on_global_env (lift_typing (@typing cf1)) Σ} P Q :
+    (forall Σ Γ j, @on_global_env (lift_typing (@typing cf1)) Σ.1 ->
+        @on_global_env (lift_typing P) Σ.1 ->
+        @on_global_env (lift_typing Q) Σ.1 ->
         lift_typing P Σ Γ j -> lift_typing Q Σ Γ j) ->
-    @on_global_env cf2 (@cumul_gen cf2 P) (lift_typing P) Σ -> @on_global_env cf3 (@cumul_gen cf3 Q) (lift_typing Q) Σ.
+    @on_global_env (lift_typing P) Σ -> @on_global_env (lift_typing Q) Σ.
   Proof.
-    intros Xcf Xcmp X [cu IH]. destruct wfΣ as [_ wfΣ]. split; auto.
+    intros X [cu IH]. destruct wfΣ as [_ wfΣ]. split; auto.
     revert cu IH wfΣ; generalize (universes Σ) as univs, (retroknowledge Σ) as retro, (declarations Σ). clear Σ.
     induction g; intros; auto. constructor; auto.
     depelim IH. depelim wfΣ.
     specialize (IHg cu IH wfΣ).
     constructor; auto.
     destruct o. constructor; auto.
-    eapply @on_global_decl_impl_only_config with (cf := cf2) (5 := on_global_decl_d0) => //.
+    eapply @on_global_decl_impl_only_config with (3 := on_global_decl_d0) => //.
     { intros. eapply X; cycle -1; tea; split; tea. }
-    { intros. now eapply Xcmp. }
   Qed.
 
-  Lemma on_wf_global_env_impl `{checker_flags} {Σ : global_env} {wfΣ : on_global_env (cumul_gen typing) (lift_typing typing) Σ} P Q :
-    (forall Σ Γ pb t T, cumul_gen P Σ Γ pb t T -> cumul_gen Q Σ Γ pb t T) ->
-    (forall Σ Γ j, on_global_env (cumul_gen typing) (lift_typing typing) Σ.1 ->
-        on_global_env (cumul_gen P) (lift_typing P) Σ.1 ->
-        on_global_env (cumul_gen Q) (lift_typing Q) Σ.1 ->
+  Lemma on_wf_global_env_impl `{checker_flags} {Σ : global_env} {wfΣ : on_global_env (lift_typing typing) Σ} P Q :
+    (forall Σ Γ j, on_global_env (lift_typing typing) Σ.1 ->
+        on_global_env (lift_typing P) Σ.1 ->
+        on_global_env (lift_typing Q) Σ.1 ->
         lift_typing P Σ Γ j -> lift_typing Q Σ Γ j) ->
-    on_global_env (cumul_gen P) (lift_typing P) Σ -> on_global_env (cumul_gen Q) (lift_typing Q) Σ.
+    on_global_env (lift_typing P) Σ -> on_global_env (lift_typing Q) Σ.
   Proof.
     unshelve eapply on_wf_global_env_impl_config; eauto; reflexivity.
   Qed.
 
   Section Properties.
-    Context {cf : checker_flags}.
-    Context {Pcmp: global_env_ext -> context -> conv_pb -> term -> term -> Type}.
     Context {P: global_env_ext -> context -> judgment -> Type}.
 
-  Let wf := on_global_env Pcmp P.
+  Let wf := on_global_env P.
 
   Lemma declared_constant_from_gen {Σ kn cdecl} :
     declared_constant_gen (lookup_env Σ) kn cdecl ->
@@ -2220,7 +2026,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
   {wfΣ : wf Σ} :
   declared_constant Σ kn cdecl ->
   declared_constant_gen (lookup_env Σ) kn cdecl.
-  Proof using P Pcmp cf.
+  Proof using P.
     intro H; eapply lookup_global_Some_iff_In_NoDup in H.
     - apply lookup_constant_declared_gen => //.
       unfold lookup_constant_gen, lookup_env.
@@ -2233,7 +2039,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
    {wfΣ : wf Σ} :
     declared_minductive Σ ind mdecl ->
     declared_minductive_gen (lookup_env Σ) ind mdecl.
-  Proof using P Pcmp cf.
+  Proof using P.
     intro H; eapply lookup_global_Some_iff_In_NoDup in H.
     - apply lookup_minductive_declared_gen => //.
       unfold lookup_minductive_gen, lookup_env.
@@ -2255,7 +2061,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
   {wfΣ : wf Σ} :
     declared_inductive Σ ind mdecl idecl ->
     declared_inductive_gen (lookup_env Σ) ind mdecl idecl.
-  Proof using P Pcmp cf.
+  Proof using P.
     intros []; split => //.
     eapply declared_minductive_to_gen; eauto.
     Unshelve. all:eauto.
@@ -2273,7 +2079,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
     {wfΣ : wf Σ} :
     declared_constructor Σ id mdecl idecl cdecl ->
     declared_constructor_gen (lookup_env Σ) id mdecl idecl cdecl.
-  Proof using P Pcmp cf.
+  Proof using P.
     intros []; split => //.
     eapply declared_inductive_to_gen; eauto.
     Unshelve. all:eauto.
@@ -2291,7 +2097,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
     {wfΣ : wf Σ} :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     declared_projection_gen (lookup_env Σ) p mdecl idecl cdecl pdecl.
-  Proof using P Pcmp cf.
+  Proof using P.
     intros [? []]. split => //.
     eapply declared_constructor_to_gen; eauto.
     Unshelve. all:eauto.

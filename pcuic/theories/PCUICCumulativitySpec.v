@@ -10,21 +10,22 @@ Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags).
 
-Definition cumul_predicate (cumul : context -> term -> term -> Type) cumul_universe Γ p p' :=
-  All2 (cumul Γ) p.(pparams) p'.(pparams) ×
+Definition cumul_predicate (cumul : context -> term -> term -> term -> Type) cumul_universe Γ p p' pty ps :=
+  All3 (cumul Γ) p.(pparams) p'.(pparams) pty ×
   cmp_universe_instance cumul_universe p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
-  cumul (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn).
+  cumul (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn) (tSort ps).
 
-Definition cumul_predicate_dep {cumul cumul_universe Γ p p'}
-  (H : cumul_predicate cumul cumul_universe Γ p p')
-  (cumul' : forall Γ p p', cumul Γ p p' -> Type)
+  (*
+Definition cumul_predicate_dep {cumul cumul_universe Γ p p' pty ps}
+  (H : cumul_predicate cumul cumul_universe Γ p p' pty ps)
+  (cumul' : forall Γ p p' A, cumul Γ p p' A -> Type)
   cumul_universe'
   :=
   let '(Hparams, (Huinst, (Heq, Hcumul))) := H in
-  All2_dep (cumul' Γ) Hparams ×
+  All3_dep (cumul' Γ) Hparams ×
   cmp_universe_instance_dep cumul_universe cumul_universe' Huinst ×
-  cumul' _ _ _ Hcumul.
+  cumul' _ _ _ _ Hcumul.
 
 Lemma cumul_predicate_undep {cumul cumul_universe Γ p p' H cumul' cumul_universe'} :
   @cumul_predicate cumul' cumul_universe' Γ p p' <~>
@@ -34,23 +35,24 @@ Proof.
   split; intro; repeat destruct ?; subst; rdest; try assumption.
   all: repeat first [ assumption | toAll ].
 Qed.
+*)
 
-Definition cumul_branch (cumul_term : context -> term -> term -> Type) Γ p br br' :=
+Definition cumul_branch (cumul_term : context -> term -> term -> term -> Type) Γ p br br' ty :=
   eq_context_upto_names br.(bcontext) br'.(bcontext) ×
-  cumul_term (Γ ,,, inst_case_branch_context p br) br.(bbody) br'.(bbody).
+  cumul_term (Γ ,,, inst_case_branch_context p br) br.(bbody) br'.(bbody) ty.
 
-Definition cumul_branches cumul_term Γ p brs brs' := All2 (cumul_branch cumul_term Γ p) brs brs'.
+Definition cumul_branches cumul_term Γ p brs brs' typs := All3 (cumul_branch cumul_term Γ p) brs brs' typs.
 
-Definition cumul_mfixpoint (cumul_term : context -> term -> term -> Type) Γ mfix mfix' :=
+Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type) Γ mfix mfix' :=
   All2 (fun d d' =>
-    cumul_term Γ d.(dtype) d'.(dtype) ×
-    cumul_term (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody) ×
+    ∑ s, cumul_term Γ d.(dtype) d'.(dtype) (tSort s) ×
+    cumul_term (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody) d.(dtype) ×
     d.(rarg) = d'.(rarg) ×
     eq_binder_annot d.(dname) d'.(dname)
   ) mfix mfix'.
 
-Reserved Notation " Σ ;;; Γ ⊢ t ≤s[ pb ] u" (at level 50, Γ, t, u at next level,
-  format "Σ  ;;;  Γ  ⊢  t  ≤s[ pb ]  u").
+Reserved Notation " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A " (at level 50, Γ, t, u at next level,
+  format "Σ  ;;;  Γ  ⊢  t  ≤s[ pb ]  u : A ").
 
 Definition cumul_Ind_univ {cf} (Σ : global_env_ext) pb i napp :=
   cmp_global_instance Σ (compare_universe Σ) pb (IndRef i) napp.
@@ -75,141 +77,166 @@ Fixpoint make_projections ci c pparams puinst pcontext ctx ctx_args :=
     tCase ci (mk_predicate pparams puinst pcontext Tsubst) c [mk_branch ctx (tRel (#|ctx| - (S #|ctx_args|)))] :: proj_list
   end.
 
+(** ** Typing relation *)
+
+Include PCUICEnvTyping.
 (** * Definition of cumulativity and conversion relations *)
 Local Unset Elimination Schemes.
+
 Inductive cumulSpec0 {cf : checker_flags} 
   (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type)
-  (Σ : global_env_ext) Γ (pb : conv_pb) : term -> term -> Type :=
+  (Σ : global_env_ext) Γ (pb : conv_pb) : term -> term -> term -> Type :=
 
 (* transitivity *)
 
 | cumul_Trans : forall t u v A,
     (* typing instead of is_closed_context *)
     is_closed_context Γ -> 
-    typing Σ Γ t A ->
-    typing Σ Γ u A -> 
-    typing Σ Γ v A ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u ->
-    Σ ;;; Γ ⊢ u ≤s[pb] v ->
-    Σ ;;; Γ ⊢ t ≤s[pb] v
+    Σ ;;; Γ ⊢ t ≤s[pb] u : A ->
+    Σ ;;; Γ ⊢ u ≤s[pb] v : A ->
+    Σ ;;; Γ ⊢ t ≤s[pb] v : A
 
 (* symmetry *)
 
-| cumul_Sym : forall t u,
-    Σ ;;; Γ ⊢ t ≤s[Conv] u ->
-    Σ ;;; Γ ⊢ u ≤s[pb] t
+| cumul_Sym : forall t u A,
+    Σ ;;; Γ ⊢ t ≤s[Conv] u : A ->
+    Σ ;;; Γ ⊢ u ≤s[pb] t : A
 
 (* reflexivity *)
 
-| cumul_Refl : forall t,
-    Σ ;;; Γ ⊢ t ≤s[pb] t
+| cumul_Refl : forall t A,
+    typing Σ Γ t A ->
+    Σ ;;; Γ ⊢ t ≤s[pb] t : A
 
 (* Cumulativity rules *)
 
-| cumul_Ind : forall i u u' args args',
+| cumul_Ind : forall i u u' A args args' typs,
     cumul_Ind_univ Σ pb i #|args| u u' ->
-    All2 (fun t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) args args' ->
-    Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤s[pb] mkApps (tInd i u') args'
+    All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) args args' typs ->
+    Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤s[pb] mkApps (tInd i u') args' : A
 
-| cumul_Construct : forall i k u u' args args',
+| cumul_Construct : forall i k u u' A args args' typs,
     cumul_Construct_univ Σ pb i k #|args| u u' ->
-    All2 (fun t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) args args' ->
-    Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤s[pb] mkApps (tConstruct i k u') args'
+    All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) args args' typs ->
+    Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤s[pb] mkApps (tConstruct i k u') args' : A
 
 | cumul_Sort : forall s s',
     compare_sort Σ pb s s' ->
-    Σ ;;; Γ ⊢ tSort s ≤s[pb] tSort s'
+    Σ ;;; Γ ⊢ tSort s ≤s[pb] tSort s' : tSort (Sort.super s')
 
-| cumul_Const : forall c u u',
+| cumul_Const : forall c u u' A,
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    Σ ;;; Γ ⊢ tConst c u ≤s[pb] tConst c u'
+    Σ ;;; Γ ⊢ tConst c u ≤s[pb] tConst c u' : A
 
 (* congruence rules *)
 
-| cumul_App : forall t t' u u',
-    Σ ;;; Γ ⊢ t ≤s[pb] t' ->
-    Σ ;;; Γ ⊢ u ≤s[Conv] u' ->
-    Σ ;;; Γ ⊢ tApp t u ≤s[pb] tApp t' u'
+| cumul_App : forall t t' u u' na A B,
+    Σ ;;; Γ ⊢ t ≤s[pb] t' : tProd na A B  ->
+    Σ ;;; Γ ⊢ u ≤s[Conv] u' : A ->
+    Σ ;;; Γ ⊢ tApp t u ≤s[pb] tApp t' u' : B{0 := u}
 
-| cumul_Lambda : forall na na' ty ty' t t',
+| cumul_Lambda : forall na na' ty ty' codom s t t',
     eq_binder_annot na na' ->
-    Σ ;;; Γ ⊢ ty ≤s[Conv] ty' ->
-    Σ ;;; Γ ,, vass na ty ⊢ t ≤s[Conv] t' ->
-    Σ ;;; Γ ⊢ tLambda na ty t ≤s[pb] tLambda na' ty' t'
+    Σ ;;; Γ ⊢ ty ≤s[Conv] ty' : tSort s ->
+    Σ ;;; Γ ,, vass na ty ⊢ t ≤s[Conv] t' : codom ->
+    Σ ;;; Γ ⊢ tLambda na ty t ≤s[pb] tLambda na' ty' t' : tProd na ty codom
 
-| cumul_Prod : forall na na' a a' b b',
+| cumul_Prod : forall na na' a a' b b' s1 s2,
     eq_binder_annot na na' ->
-    Σ ;;; Γ ⊢ a ≤s[Conv] a' ->
-    Σ ;;; Γ ,, vass na a ⊢ b ≤s[pb] b' ->
-    Σ ;;; Γ ⊢ tProd na a b ≤s[pb] tProd na' a' b'
+    Σ ;;; Γ ⊢ a ≤s[Conv] a' : tSort s1 ->
+    Σ ;;; Γ ,, vass na a ⊢ b ≤s[pb] b' : tSort s2 ->
+    Σ ;;; Γ ⊢ tProd na a b ≤s[pb] tProd na' a' b' : tSort (Sort.sort_of_product s1 s2)
 
-| cumul_LetIn : forall na na' t t' ty ty' u u',
+| cumul_LetIn : forall na na' t t' ty ty' codom s u u',
     eq_binder_annot na na' ->
-    Σ ;;; Γ ⊢ t ≤s[Conv] t' ->
-    Σ ;;; Γ ⊢ ty ≤s[Conv] ty' ->
-    Σ ;;; Γ ,, vdef na t ty ⊢ u ≤s[Conv] u' ->
-    Σ ;;; Γ ⊢ tLetIn na t ty u ≤s[pb] tLetIn na' t' ty' u'
+    Σ ;;; Γ ⊢ t ≤s[Conv] t' : ty ->
+    Σ ;;; Γ ⊢ ty ≤s[Conv] ty' : tSort s ->
+    Σ ;;; Γ ,, vdef na t ty ⊢ u ≤s[Conv] u' : codom ->
+    Σ ;;; Γ ⊢ tLetIn na t ty u ≤s[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom
 
-| cumul_Case indn : forall p p' c c' brs brs',
-    cumul_predicate (fun Γ t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) (compare_universe Σ Conv) Γ p p' ->
-    Σ ;;; Γ ⊢ c ≤s[Conv] c' ->
-    cumul_branches (fun Γ t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) Γ p brs brs' ->
-    Σ ;;; Γ ⊢ tCase indn p c brs ≤s[pb] tCase indn p' c' brs'
+| cumul_Case : forall ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
+    Σ ;;; Γ ⊢ c ≤s[Conv] c' : (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ p brs brs' typs ->
+    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] tCase ci p' c' brs' : mkApps ptm (indices ++ [c])
 
-| cumul_Proj : forall p c c',
-    Σ ;;; Γ ⊢ c ≤s[Conv] c' ->
-    Σ ;;; Γ ⊢ tProj p c ≤s[pb] tProj p c'
+| cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    Σ ;;; Γ ⊢ c ≤s[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
+    Σ ;;; Γ ⊢ tProj p c ≤s[pb] tProj p c' : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
-| cumul_Fix : forall mfix mfix' idx,
-    cumul_mfixpoint (fun Γ t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) Γ mfix mfix' ->
-    Σ ;;; Γ ⊢ tFix mfix idx ≤s[pb] tFix mfix' idx
+| cumul_Fix : forall mfix mfix' idx decl,
+    nth_error mfix idx = Some decl ->
+    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) Γ mfix mfix' ->
+    Σ ;;; Γ ⊢ tFix mfix idx ≤s[pb] tFix mfix' idx : decl.(dtype)
 
-| cumul_CoFix : forall mfix mfix' idx,
-    cumul_mfixpoint (fun Γ t u => Σ ;;; Γ ⊢ t ≤s[Conv] u) Γ mfix mfix' ->
-    Σ ;;; Γ ⊢ tCoFix mfix idx ≤s[pb] tCoFix mfix' idx
+| cumul_CoFix : forall mfix mfix' idx decl,
+    nth_error mfix idx = Some decl ->
+    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ mfix mfix' ->
+    Σ ;;; Γ ⊢ tCoFix mfix idx ≤s[pb] tCoFix mfix' idx : decl.(dtype)
 
-| cumul_Prim p p' :
+(* | cumul_Prim p p' :
+  wf_local Σ Γ ->
+  primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
+  declared_constant Σ prim_ty cdecl ->
+  primitive_invariants (prim_val_tag p) cdecl ->
+  primitive_typing_hyps typing Σ Γ p ->
+  Σ ;;; Γ |- tPrim p : prim_type p prim_ty
   onPrims (fun x y => Σ ;;; Γ ⊢ x ≤s[Conv] y) (compare_universe Σ Conv) p p' ->
-  Σ ;;; Γ ⊢ tPrim p ≤s[pb] tPrim p'
+  Σ ;;; Γ ⊢ tPrim p ≤s[pb] tPrim p' 
+*)
 
 (** Reductions *)
 
 (** Beta red *)
-| cumul_beta : forall na t b a,
-    Σ ;;; Γ ⊢ tApp (tLambda na t b) a ≤s[pb] b {0 := a}
+| cumul_beta : forall na A t a B,
+    lift_typing typing Σ Γ (j_vass na A) ->
+    typing Σ (Γ ,, vass na A) t B ->
+    typing Σ Γ a A ->
+    Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤s[pb] t {0 := a} : B {0 := a}
 
 (** Let *)
-| cumul_zeta : forall na b t b',
-    Σ ;;; Γ ⊢ tLetIn na b t b' ≤s[pb] b' {0 := b}
+| cumul_zeta : forall na A t a B,
+    lift_typing typing Σ Γ (j_vass na A) ->
+    typing Σ (Γ ,, vass na A) t B ->
+    typing Σ Γ a A ->
+    Σ ;;; Γ ⊢ tLetIn na a A t ≤s[pb] t {0 := a} : B {0 := a}
 
-| cumul_rel i body :
-    option_map decl_body (nth_error Γ i) = Some (Some body) ->
-    Σ ;;; Γ ⊢ tRel i ≤s[pb] lift0 (S i) body
+| cumul_rel i body decl :
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    nth_error Γ i = Some decl ->
+    decl.(decl_body) = Some body ->
+    Σ ;;; Γ ⊢ tRel i ≤s[pb] lift0 (S i) body : lift0 (S i) decl.(decl_type)
 
 (** iota red for relevant types *)
-| cumul_iota_rel : forall ci c u args p brs br T,
-    typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) T ->
-    is_relevant typing Σ Γ T ->
+| cumul_iota_rel : forall ci mdecl idecl c u args p brs br indices,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
+    is_relevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     nth_error brs c = Some br ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-    Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs  ≤s[pb] iota_red ci.(ci_npar) p args br
+    Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs  ≤s[pb] iota_red ci.(ci_npar) p args br 
+      : mkApps ptm (indices ++ [tConstruct ci.(ci_ind) c u])
 
 (** iota red for irrelevant types *)
 (** following the paper https://nantes-universite.hal.science/hal-05688985/ *)
 (** we just check that the return type of the match and the type of the (unique) branch coincide *)
-| cumul_iota_irrel : forall ci mdecl idecl cdecl params indices c p brs br,
+| cumul_iota_irrel : forall ci mdecl idecl cdecl indices c p brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (params++indices)) ->
-    is_irrelevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (params++indices)) -> 
+    typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
+    is_irrelevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) -> 
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[pb] cbty.2 ->
+    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[pb] cbty.2 : tSort s ->
     let nargs := ci.(ci_npar) in
     let ci_br := mk_case_info ci.(ci_ind) nargs Irrelevant in
     let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext) cbty.1 (map decl_type cbty.1) in 
-    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] iota_red nargs p (get_proj c) br
+    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] iota_red nargs p (get_proj c) br : mkApps ptm (indices ++ [c])
 
 (** Fix unfolding, with guard *)
 | cumul_fix : forall mfix idx args narg fn T,
@@ -218,41 +245,45 @@ Inductive cumulSpec0 {cf : checker_flags}
     is_relevant typing Σ Γ T ->
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg args = true ->
-    Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args
+    Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
 
 (** CoFix-case unfolding *)
-| cumul_cofix_case : forall ip p mfix idx args narg fn brs,
+| cumul_cofix_case : forall ip p mfix idx args narg fn brs T,
+    typing Σ Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
     unfold_cofix mfix idx = Some (narg, fn) ->
-    Σ ;;; Γ ⊢ tCase ip p (mkApps (tCoFix mfix idx) args) brs ≤s[pb] tCase ip p (mkApps fn args) brs
+    Σ ;;; Γ ⊢ tCase ip p (mkApps (tCoFix mfix idx) args) brs ≤s[pb] tCase ip p (mkApps fn args) brs : T
 
 (** CoFix-proj unfolding *)
-| cumul_cofix_proj : forall p mfix idx args narg fn,
+| cumul_cofix_proj : forall p mfix idx args narg fn T,
+    typing Σ Γ (tProj p (mkApps (tCoFix mfix idx) args)) T ->
     unfold_cofix mfix idx = Some (narg, fn) ->
-    Σ ;;; Γ ⊢ tProj p (mkApps (tCoFix mfix idx) args) ≤s[pb] tProj p (mkApps fn args)
+    Σ ;;; Γ ⊢ tProj p (mkApps (tCoFix mfix idx) args) ≤s[pb] tProj p (mkApps fn args) : T
 
 (** Constant unfolding *)
 | cumul_delta : forall c decl body (isdecl : declared_constant Σ c decl) u,
+    typing Σ Γ (tConst c u) (decl.(cst_type)@[u]) ->
     decl.(cst_body) = Some body ->
-    Σ ;;; Γ ⊢ tConst c u ≤s[pb] body@[u]
+    Σ ;;; Γ ⊢ tConst c u ≤s[pb] body@[u] : decl.(cst_type)@[u]
 
 (** Proj *)
-| cumul_proj : forall p args u arg,
+| cumul_proj : forall p args u arg T,
+    typing Σ Γ (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) T ->
     nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-    Σ ;;; Γ ⊢ tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) ≤s[pb] arg
+    Σ ;;; Γ ⊢ tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) ≤s[pb] arg : T
 
 (** Proof Irrelveance *)
 | cumul_PI : forall t u A,
     typing Σ Γ t A ->
     typing Σ Γ u A ->
     is_irrelevant typing Σ Γ A ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u
+    Σ ;;; Γ ⊢ t ≤s[pb] u : A
 
 (** η for functions *)
 | cumul_η_fun : forall na t u A B,
     typing Σ Γ t (tProd na A B) ->
     typing Σ Γ u (tProd na A B) ->
-    Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0) ≤s[Conv] tApp (lift0 1 u) (tRel 0) ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u
+    Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0) ≤s[Conv] tApp (lift0 1 u) (tRel 0) : B ->
+    Σ ;;; Γ ⊢ t ≤s[pb] u : tProd na A B
 
 (** η for records *)
 | cumul_η_record : forall t u p mdecl idecl cdecl pdecl univ args,
@@ -266,10 +297,10 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ mkApps build_record
                 (args ++ mapi (get_proj t) (idecl.(ind_projs))) 
          ≤s[Conv] mkApps build_record
-                (args ++ mapi (get_proj u) (idecl.(ind_projs))) ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u 
+                (args ++ mapi (get_proj u) (idecl.(ind_projs))) : (mkApps (tInd ind univ) args) ->
+    Σ ;;; Γ ⊢ t ≤s[pb] u : (mkApps (tInd ind univ) args)
 
-where " Σ ;;; Γ ⊢ t ≤s[ pb ] u " := (@cumulSpec0 _ _ Σ Γ pb t u) : type_scope.
+where " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A" := (@cumulSpec0 _ _ Σ Γ pb t u A) : type_scope.
 
 Definition convSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.
 Definition cumulSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Cumul.
@@ -285,25 +316,23 @@ Notation " Σ ⊢ Γ ≤s[ pb ] Δ " := (@cumul_pb_context _ pb Σ Γ Δ) (at le
 Notation " Σ ⊢ Γ ≤s Δ " := (@cumul_pb_context _ Cumul Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
 Notation " Σ ⊢ Γ =s Δ " := (@cumul_pb_context _ Conv Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
 
-#[global]
-Instance cumul_spec_refl {cf:checker_flags} typing Σ Γ pb : Reflexive (cumulSpec0 typing Σ Γ pb).
-Proof. intro; constructor 3. Qed.
+Lemma cumul_spec_refl {cf:checker_flags} typing Σ Γ pb t T : typing Σ Γ t T -> cumulSpec0 typing Σ Γ pb t t T.
+Proof. intro; constructor 3; eauto. Qed.
 
-#[global]
-Instance conv_refl' {cf:checker_flags} typing Σ Γ : Reflexive (convSpec typing Σ Γ) := _.
-
-#[global]
+(* #[global]
 Instance cumul_pb_decls_refl {cf:checker_flags} pb typing Σ Γ Γ' : Reflexive (cumul_pb_decls (cumulSpec0 typing) pb Σ Γ Γ').
 Proof.
-  intros x. destruct x as [na [b|] ty]; constructor; auto.
-  all:constructor; reflexivity.
+  intros x. destruct x as [na [b|] ty]; econstructor; auto.
+  - constructor 3. 
+  all:econstructor; try exact sProp. 
+  - reflexivity.
 Qed.
 
 #[global]
 Instance conv_decls_refl {cf:checker_flags} typing Σ Γ Γ' : Reflexive (conv_decls (cumulSpec0 typing) Σ Γ Γ') := _.
 #[global]
 Instance cumul_decls_refl {cf:checker_flags} typing Σ Γ Γ' : Reflexive (cumul_decls (cumulSpec0 typing) Σ Γ Γ') := _.
-
+ 
 Section ContextConversion.
   Context {cf : checker_flags}.
   Context (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type).
@@ -312,7 +341,7 @@ Section ContextConversion.
   Abbreviation conv_context := (conv_context (cumulSpec0 typing) Σ).
   Abbreviation cumul_context := (cumul_context (cumulSpec0 typing) Σ).
 
-  Global Instance cumul_pb_ctx_refl pb : Reflexive (cumul_pb_context (cumulSpec0 typing)  pb Σ).
+  Global Instance cumul_pb_ctx_refl pb t T : typing Σ Γ t T -> cumul_pb_context (cumulSpec0 typing) pb Σ).
   Proof using Type.
     intro Γ; induction Γ; try econstructor; auto.
     reflexivity.
@@ -891,3 +920,4 @@ Proof.
   all: repeat split; eauto.
   all: eapply All2_dep_impl; tea; cbv beta; intuition auto.
 Defined.
+*)

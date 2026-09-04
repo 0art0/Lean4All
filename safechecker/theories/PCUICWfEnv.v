@@ -9,7 +9,7 @@ Definition level_mem : global_env_ext -> Level.t -> bool
   := fun X l => LevelSet.mem l (global_ext_levels X).
 
 Definition on_global_decls {cf:checker_flags} Σ :=
-  on_global_decls_data (cumulSpec0 typing) (lift_typing typing) (cf:=cf) Σ.(universes) Σ.(retroknowledge) Σ.(declarations).
+  on_global_decls_data (lift_typing typing) Σ.(universes) Σ.(retroknowledge) Σ.(declarations).
 
 Class abstract_env_struct {cf:checker_flags} (abstract_env_impl abstract_env_ext_impl : Type) := {
   (* This part of the structure is here to state the correctness properties *)

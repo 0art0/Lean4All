@@ -98,7 +98,7 @@ Section DeclaredInv.
     unfold declared_minductive in h.
     eapply lookup_on_global_env in h; tea.
     destruct h as (Σ' & ext & wfΣ' & decl').
-    red in decl'. destruct decl' as [h ? ? ?].
+    red in decl'. destruct decl' as [h ? ?].
     now rewrite onNpars.
   Qed.
 
@@ -110,7 +110,7 @@ Definition clean_uctx (uctx : ContextSet.t) :=
   (LevelSet.remove Level.lzero uctx.1, uctx.2).
 
 Definition wf_global_uctx_invariants {cf:checker_flags} {P} Σ :
-  on_global_env(cumulSpec0 typing)P Σ ->
+  on_global_env P Σ ->
   global_uctx_invariants (clean_uctx (global_uctx Σ)).
 Proof.
  intros HΣ. split.
@@ -135,7 +135,7 @@ Proof.
 Qed.
 
 Definition wf_ext_global_uctx_invariants {cf:checker_flags} {P} Σ :
-  on_global_env_ext(cumulSpec0 typing)P Σ ->
+  on_global_env_ext P Σ ->
   global_uctx_invariants (clean_uctx (global_ext_uctx Σ)).
 Proof.
  intros HΣ. split.
@@ -157,14 +157,14 @@ Proof.
 Qed.
 
 Lemma wf_consistent {cf:checker_flags} Σ {P} :
-  on_global_env(cumulSpec0 typing)P Σ -> consistent (global_constraints Σ).
+  on_global_env P Σ -> consistent (global_constraints Σ).
 Proof.
   destruct Σ.
   intros [cu ong]. apply cu.
 Qed.
 
 Definition global_ext_uctx_consistent {cf:checker_flags} {P} Σ
- : on_global_env_ext(cumulSpec0 typing)P Σ -> consistent (global_ext_uctx Σ).2.
+ : on_global_env_ext P Σ -> consistent (global_ext_uctx Σ).2.
 Proof.
   intros HΣ. cbn. unfold global_ext_constraints.
   unfold wf_ext, on_global_env_ext in HΣ.

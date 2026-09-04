@@ -300,8 +300,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
  | type_Cumul : forall Σ Γ t A B s,
     Σ ;;; Γ |- t : A ->
     Σ ;;; Γ |- B : tSort s ->
-(*     Σ ;;; Γ |- A <=s B -> *)
-   cumulSpec0 typing Σ Γ Cumul A B ->
+   cumulSpec0 typing Σ Γ Cumul A B (tSort s) ->
     Σ ;;; Γ |- t : B 
 
 where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
@@ -309,8 +308,8 @@ and "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
 
 (* ** Syntactic cumulativity up-to universes *)
 
-Notation " Σ ;;; Γ |- t <=s u " := (@cumulSpec _ typing Σ Γ t u) (at level 50, Γ, t, u at next level).
-Notation " Σ ;;; Γ |- t =s u " := (@convSpec _ typing Σ Γ t u) (at level 50, Γ, t, u at next level).
+Notation " Σ ;;; Γ |- t <=s u : A " := (@cumulSpec _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
+Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
 
 Lemma meta_conv {cf} {Σ Γ t A B} :
     Σ ;;; Γ |- t : A ->
@@ -507,7 +506,7 @@ Arguments lexprod [A B].
 
 (** We make these well-formedness conditions type-classes as they are genrally
     globally available. *)
-Definition wf `{checker_flags} := on_global_env (cumulSpec0 typing) (lift_typing typing).
+Definition wf `{checker_flags} := on_global_env (lift_typing typing).
 Existing Class wf.
 
 #[global]
@@ -517,7 +516,7 @@ Lemma wf_env_non_var_levels (Σ : global_env) `{checker_flags} (hΣ : ∥ wf Σ 
   LS.For_all (negb ∘ Level.is_var) (PCUICLookup.global_levels Σ).
 Proof. now destruct hΣ as [[[_ [? _]] _]]. Qed.
 
-Definition wf_ext `{checker_flags} := on_global_env_ext (cumulSpec0 typing) (lift_typing typing).
+Definition wf_ext `{checker_flags} := on_global_env_ext (lift_typing typing).
 Existing Class wf_ext.
 #[global]
 Hint Mode wf_ext + + : typeclass_instances.
@@ -576,7 +575,7 @@ Hint Resolve lift_typing_wf_local : wf.
 
 Definition env_prop `{checker_flags} (P : forall Σ Γ t T, Type) (Pj : forall Σ Γ j, Type) (PΓ : forall Σ Γ, Type) :=
   forall Σ (wfΣ : wf Σ.1) Γ t T (ty : Σ ;;; Γ |- t : T),
-  on_global_env (cumulSpec0 typing) Pj Σ.1 * (PΓ Σ Γ * P Σ Γ t T).
+  on_global_env Pj Σ.1 * (PΓ Σ Γ * P Σ Γ t T).
 
 Lemma env_prop_typing `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
   forall Σ (wfΣ : wf Σ.1) (Γ : context) (t T : term),
@@ -600,20 +599,20 @@ Lemma type_Prop `{checker_flags} Σ : Σ ;;; [] |- tSort sProp : tSort Sort.type
 Defined.
 
 Lemma env_prop_sigma `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
-  forall (Σ : global_env) (wfΣ : wf Σ), on_global_env (cumulSpec0 typing) Pj Σ.
+  forall (Σ : global_env) (wfΣ : wf Σ), on_global_env Pj Σ.
 Proof.
   intros. red in X. eapply (X (empty_ext Σ)).
   apply wfΣ.
   apply type_Prop.
 Defined.
 
-Lemma type_Cumul' {cf:checker_flags} {Σ Γ t} T {T'} :
+Lemma type_Cumul' {cf:checker_flags} {Σ Γ t} T {T'} s :
   Σ ;;; Γ |- t : T ->
-  isType Σ Γ T' ->
-  Σ ;;; Γ |- T <=s T' ->
+  Σ ;;; Γ |- T' : tSort s ->
+  Σ ;;; Γ |- T <=s T' : tSort s ->
   Σ ;;; Γ |- t : T'.
 Proof.
-  intros Ht (_ & s & Hs & _) cum.
+  intros Ht Hs cum.
   eapply type_Cumul; eauto.
 Qed.
 
@@ -730,7 +729,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        P Σ Γ (tApp t u) (B{0 := u})) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) cst u (decl : constant_body),
-       on_global_env (cumulSpec0 typing) Pj Σ.1 ->
+       on_global_env Pj Σ.1 ->
        PΓ Σ Γ ->
        declared_constant Σ.1 cst decl ->
        consistent_instance_ext Σ decl.(cst_universes) u ->
@@ -738,14 +737,14 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u
          mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
-       on_global_env (cumulSpec0 typing) Pj Σ.1 ->
+       on_global_env Pj Σ.1 ->
        PΓ Σ Γ ->
        consistent_instance_ext Σ mdecl.(ind_universes) u ->
        P Σ Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u
            mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
-       on_global_env (cumulSpec0 typing) Pj Σ.1 ->
+       on_global_env Pj Σ.1 ->
        PΓ Σ Γ ->
        consistent_instance_ext Σ mdecl.(ind_universes) u ->
        P Σ Γ (tConstruct ind i u) (type_of_constructor mdecl cdecl (ind, i) u)) ->
@@ -753,7 +752,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
      (forall (Σ : global_env_ext) (wfΣ : wf Σ) (Γ : context) (wfΓ : wf_local Σ Γ),
       forall (ci : case_info) p c brs indices ps mdecl idecl
         (isdecl : declared_inductive Σ.1 ci.(ci_ind) mdecl idecl),
-        on_global_env (cumulSpec0 typing) Pj Σ.1 ->
+        on_global_env Pj Σ.1 ->
         PΓ Σ Γ ->
         mdecl.(ind_npars) = ci.(ci_npar) ->
         eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
@@ -783,7 +782,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args,
-       on_global_env(cumulSpec0 typing)Pj Σ.1 -> PΓ Σ Γ ->
+       on_global_env Pj Σ.1 -> PΓ Σ Γ ->
        Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
        P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
        #|args| = ind_npars mdecl ->
@@ -828,7 +827,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        P Σ Γ t A ->
        Σ ;;; Γ |- B : tSort s ->
        P Σ Γ B (tSort s) ->
-       Σ ;;; Γ |- A <=s B ->
+       Σ ;;; Γ |- A <=s B : tSort s ->
        P Σ Γ t B) ->
 
       env_prop P Pj PΓ.
@@ -866,7 +865,7 @@ Proof.
     rename o into ongu. rename o0 into o. cbn in o |- *.
     destruct o. { constructor. }
     rename o0 into Xg.
-    set (wfΣ := (ongu, o) : on_global_env(cumulSpec0 typing)(lift_typing typing) {| universes := univs; declarations := Σ |}).
+    set (wfΣ := (ongu, o) : on_global_env (lift_typing typing) {| universes := univs; declarations := Σ |}).
     set (Σ':= {| universes := univs; declarations := Σ |}) in *.
     destruct Xg.
     rename on_global_decl_d into Xg.
@@ -888,7 +887,7 @@ Proof.
         { unshelve eset (IH' := fun p => IH ((Σ', udecl); wfΣ; p) _).
           constructor. cbn; subst Σ' Σg; lia. clearbody IH'. cbn in IH'.
           clear IH; rename IH' into IH.
-          eapply Alli_impl; eauto. cbn in IH. clear onI onP onNP onV. intros n x Xg.
+          eapply Alli_impl; eauto. cbn in IH. clear onI onP onNP. intros n x Xg.
           refine {| ind_arity_eq := Xg.(ind_arity_eq);
                     ind_cunivs := Xg.(ind_cunivs) |}.
           - apply onArity in Xg. apply Xj; tas.
@@ -910,8 +909,7 @@ Proof.
           - pose proof (onProjections Xg); auto.
           - pose proof (ind_sorts Xg) as Xg'. unfold check_ind_sorts in *.
             destruct Sort.to_family; auto.
-           - apply Xg.(ind_relevance_compat).
-           - apply (onIndices Xg). }
+           - apply Xg.(ind_relevance_compat). }
         { apply All_local_env_impl with (1 := onP); intros ?? Hj. apply Xj; tas.
           apply lift_typing_impl with (1 := Hj); intros ?? HT. split; tas.
           apply (IH ((Σ', udecl); (wfΣ; _; _; _; HT))).
@@ -919,7 +917,7 @@ Proof.
 
   - assert (forall Γ t T (Hty : Σ ;;; Γ |- t : T),
                   typing_size Hty < typing_size H ->
-                  on_global_env(cumulSpec0 typing)Pj Σ.1 * P Σ Γ t T).
+                  on_global_env Pj Σ.1 * P Σ Γ t T).
     { intros.
       specialize (IH (Σ; wfΣ; _; _; _; Hty)).
       simpl in IH.
@@ -928,7 +926,7 @@ Proof.
       split; apply IH. }
     (* rename X13 into X14. *)
 
-    assert (Hdecls: typing_size H > 1 -> on_global_env(cumulSpec0 typing)Pj Σ.1).
+    assert (Hdecls: typing_size H > 1 -> on_global_env Pj Σ.1).
     { specialize (X14 _ _ _  (type_Prop _)).
       cbn in X14. intros Hle. apply X14. lia. }
 
@@ -1189,7 +1187,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
         P Σ Γ (tApp t u) (B{0 := u})) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) cst u (decl : constant_body),
-        on_global_env(cumulSpec0 typing)Pj Σ.1 ->
+        on_global_env Pj Σ.1 ->
         PΓ Σ Γ ->
         declared_constant Σ.1 cst decl ->
         consistent_instance_ext Σ decl.(cst_universes) u ->
@@ -1197,14 +1195,14 @@ Lemma typing_ind_env `{cf : checker_flags} :
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u
           mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
-        on_global_env(cumulSpec0 typing)Pj Σ.1 ->
+        on_global_env Pj Σ.1 ->
         PΓ Σ Γ ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         P Σ Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u
             mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
-        on_global_env(cumulSpec0 typing)Pj Σ.1 ->
+        on_global_env Pj Σ.1 ->
         PΓ Σ Γ ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         P Σ Γ (tConstruct ind i u) (type_of_constructor mdecl cdecl (ind, i) u)) ->
@@ -1212,7 +1210,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
     (forall (Σ : global_env_ext) (wfΣ : wf Σ) (Γ : context) (wfΓ : wf_local Σ Γ),
     forall (ci : case_info) p c brs indices ps mdecl idecl
       (isdecl : declared_inductive Σ.1 ci.(ci_ind) mdecl idecl),
-      on_global_env(cumulSpec0 typing)Pj Σ.1 ->
+      on_global_env Pj Σ.1 ->
       PΓ Σ Γ ->
       mdecl.(ind_npars) = ci.(ci_npar) ->
       eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
@@ -1242,7 +1240,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
           mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args,
-        on_global_env(cumulSpec0 typing)Pj Σ.1 -> PΓ Σ Γ ->
+        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
         Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
         P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
         #|args| = ind_npars mdecl ->
@@ -1287,7 +1285,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
         P Σ Γ t A ->
         Σ ;;; Γ |- B : tSort s ->
         P Σ Γ B (tSort s) ->
-        Σ ;;; Γ |- A <=s B ->
+        Σ ;;; Γ |- A <=s B : tSort s ->
         P Σ Γ t B) ->
 
        env_prop P Pj PΓ.
