@@ -33,6 +33,7 @@ theories/PCUICSigmaCalculus.v
 theories/PCUICReduction.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICTyping.v
+theories/PCUICCumulSize.v
 theories/PCUICGuardCondition.v
 theories/PCUICGlobalEnv.v
 
