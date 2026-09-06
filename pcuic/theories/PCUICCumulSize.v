@@ -111,18 +111,19 @@ Section CumulSize.
     (*  4 *) | cumul_Cumul _ _ _ _ _ c1 h c2 =>
                  S (mx (cumulSpec0_size c1)
                     (mx (tsize _ _ _ _ h) (cumulSpec0_size c2)))
-    (*  5 *) | cumul_Ind _ _ _ _ _ _ _ _ _ w _ _ _ a3 h =>
+    (*  5 *) | cumul_Ind _ _ _ _ _ _ _ _ _ w _ _ _ _ a3 h =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (all3_size _ (fun _ _ _ c => cumulSpec0_size c) a3)
                         (tsize _ _ _ _ h)))
-    (*  6 *) | cumul_Construct _ _ _ _ _ _ _ _ _ _ _ w _ _ _ a3 h =>
+    (*  6 *) | cumul_Construct _ _ _ _ _ _ _ _ _ _ _ w _ _ _ _ a3 h =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (all3_size _ (fun _ _ _ c => cumulSpec0_size c) a3)
                         (tsize _ _ _ _ h)))
     (*  7 *) | cumul_Sort _ _ w _ _ _ => S (All_local_env_size (tsize Σ) _ w)
-    (*  8 *) | cumul_Const _ _ _ _ w _ _ _ => S (All_local_env_size (tsize Σ) _ w)
-    (*  9 *) | cumul_App _ _ _ _ _ _ _ c1 c2 =>
-                 S (mx (cumulSpec0_size c1) (cumulSpec0_size c2))
+    (*  8 *) | cumul_Const _ _ _ _ w _ _ _ _ => S (All_local_env_size (tsize Σ) _ w)
+    (*  9 *) | cumul_App _ _ _ _ _ _ _ _ h c1 c2 =>
+                 S (mx (tsize _ _ _ _ h)
+                    (mx (cumulSpec0_size c1) (cumulSpec0_size c2)))
     (* 10 *) | cumul_Lambda _ _ _ _ _ _ _ _ _ lt c1 c2 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (cumulSpec0_size c1) (cumulSpec0_size c2)))
@@ -759,6 +760,7 @@ Section CombinedInd.
         wflP Γ ->
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cumul_Ind_univ Σ pb i #|args| u u' ->
         All3 (cumulP Conv Γ) args args' typs ->
         Σ ;;; Γ |- mkApps (tInd i u) args : A -> Ptyping Γ (mkApps (tInd i u) args) A ->
@@ -769,6 +771,7 @@ Section CombinedInd.
         wflP Γ ->
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cumul_Construct_univ Σ pb i k #|args| u u' ->
         All3 (cumulP Conv Γ) args args' typs ->
         Σ ;;; Γ |- mkApps (tConstruct i k u) args : A ->
@@ -787,11 +790,14 @@ Section CombinedInd.
         wflP Γ ->
         declared_constant Σ c decl ->
         consistent_instance_ext Σ decl.(cst_universes) u ->
+        consistent_instance_ext Σ decl.(cst_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
         Pcumul Γ pb (tConst c u) (tConst c u') decl.(cst_type)@[u]) ->
 
     (* C9. cumul_App *)
-    (forall Γ pb t t' u u' na A B,
+    (forall Γ pb t t' u u' na A B s,
+        Σ ;;; Γ |- tProd na A B : tSort s ->
+        Ptyping Γ (tProd na A B) (tSort s) ->
         cumulT Γ pb t t' (tProd na A B) -> Pcumul Γ pb t t' (tProd na A B) ->
         cumulT Γ Conv u u' A -> Pcumul Γ Conv u u' A ->
         Pcumul Γ pb (tApp t u) (tApp t' u') (B {0 := u})) ->
@@ -799,7 +805,7 @@ Section CombinedInd.
     (* C10. cumul_Lambda *)
     (forall Γ pb na na' ty ty' codom s t t',
         eq_binder_annot na na' ->
-        lift_typing1 TP Γ (j_vass na ty) ->
+        lift_typing1 TP Γ (j_vass_s na ty s) ->
         cumulT Γ Conv ty ty' (tSort s) -> Pcumul Γ Conv ty ty' (tSort s) ->
         cumulT (Γ ,, vass na ty) Conv t t' codom ->
         Pcumul (Γ ,, vass na ty) Conv t t' codom ->
@@ -818,7 +824,7 @@ Section CombinedInd.
     (* C12. cumul_LetIn *)
     (forall Γ pb na na' t t' ty ty' codom s u u',
         eq_binder_annot na na' ->
-        lift_typing1 TP Γ (j_vdef na t ty) ->
+        lift_typing1 TP Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
         cumulT Γ Conv t t' ty -> Pcumul Γ Conv t t' ty ->
         cumulT Γ Conv ty ty' (tSort s) -> Pcumul Γ Conv ty ty' (tSort s) ->
         cumulT (Γ ,, vdef na t ty) Conv u u' codom ->
