@@ -37,83 +37,58 @@ Qed.
 
 (** ** [make_projections] *)
 
-Lemma make_projections_length ci c pparams puinst pcontext ctx ctx_args :
-  #|make_projections ci c pparams puinst pcontext ctx ctx_args| = #|ctx_args|.
+Lemma make_projections_length ci c pparams puinst pcontext bctx ctx ctx_args :
+  #|make_projections ci c pparams puinst pcontext bctx ctx ctx_args| = #|ctx_args|.
 Proof.
   induction ctx_args as [|T ctx_args ih]; cbn; auto.
   now rewrite ih.
 Qed.
 
 (** [make_projections] rebuilds, for every type [T] in [ctx_args], a [tCase]
-    whose *return predicate* is [subst0 proj_list T], checked under
-    [shiftnP #|pcontext| P] rather than under [P].  So the accumulator
-    [proj_list] has to be [on_free_vars]-good for [P] *and* for
-    [shiftnP #|pcontext| P], and (recursively) for every iterated shift.
+    whose *return predicate* is [lift0 #|pcontext| (subst0 proj_list T)].  That
+    slot is traversed under [#|pcontext|] binders, so it is checked under
+    [shiftnP #|pcontext| P]; the explicit [lift0] absorbs exactly that shift,
+    since [on_free_vars (shiftnP k P) (lift0 k t)] follows from
+    [on_free_vars P t].  The accumulator [proj_list] therefore only ever has to
+    be [on_free_vars]-good for [P] itself, and the induction runs at a fixed
+    predicate.
 
-    [on_free_vars P t -> on_free_vars (shiftnP k P) t] is NOT valid for an
-    arbitrary [P] (at [i >= k], [shiftnP k P i = P (i - k)]); it holds exactly
-    when [P] is downward closed.  Hence the [down_closedP] side condition.
-    Every predicate of the form [shiftnP n xpred0] -- i.e. every
-    [is_open_term Γ] -- is downward closed ([down_closedP_shiftnP_xpred0]
-    below), so the condition is free at the call site in [cumul_iota_irrel]. *)
-
-Definition down_closedP (P : nat -> bool) := forall i j, j <= i -> P i -> P j.
-
-Lemma down_closedP_shiftnP_xpred0 n : down_closedP (shiftnP n xpred0).
-Proof.
-  intros i j hij hi. rewrite /shiftnP /xpred0 /= !orb_false_r in hi |- *.
-  apply/Nat.ltb_lt. move/Nat.ltb_lt: hi. lia.
-Qed.
-
-Lemma down_closedP_shiftnP k P : down_closedP P -> down_closedP (shiftnP k P).
-Proof.
-  intros hP i j hij hi. rewrite /shiftnP in hi |- *.
-  destruct (Nat.ltb_spec j k) as [|hjk]; [reflexivity|].
-  destruct (Nat.ltb_spec i k) as [hik|hik]; [lia|].
-  cbn in hi |- *. eapply hP; [|exact hi]. lia.
-Qed.
-
-Lemma on_free_vars_shiftnP_down_closed P k t :
-  down_closedP P -> on_free_vars P t -> on_free_vars (shiftnP k P) t.
-Proof.
-  intros hP. apply on_free_vars_impl. intros i hi.
-  rewrite /shiftnP. destruct (Nat.ltb_spec i k) as [|hik]; [reflexivity|].
-  cbn. eapply hP; [|exact hi]. lia.
-Qed.
-
-Lemma on_free_vars_shiftnP_le P j k t :
-  down_closedP P -> j <= k -> on_free_vars (shiftnP j P) t -> on_free_vars (shiftnP k P) t.
-Proof.
-  intros hP hjk. apply on_free_vars_impl. intros i.
-  rewrite /shiftnP.
-  destruct (Nat.ltb_spec i j) as [hij|hij].
-  - intros _. destruct (Nat.ltb_spec i k); [reflexivity|lia].
-  - destruct (Nat.ltb_spec i k) as [|hik]; [reflexivity|].
-    cbn. intros hi. eapply hP; [|exact hi]. lia.
-Qed.
+    (Before the [lift0] was added the substituted term sat directly in the
+    predicate slot, so [proj_list] had to be good for [P] and for every
+    iterated [shiftnP #|pcontext|] of it.  Since
+    [on_free_vars P t -> on_free_vars (shiftnP k P) t] is not valid for an
+    arbitrary [P], that forced a [down_closedP] side condition and a chain of
+    weakening steps.  Both are gone.) *)
 
 (** the [i]-th entry of [ctx_args] is substituted by an accumulator of length
     [#|ctx_args| - S i], so it must be open [that] many binders deeper than the
     ambient [P]; this is exactly what [on_free_vars_ctx P ctx] gives for
     [ctx_args = map decl_type ctx] (see [nth_error_map_decl_type_on_free_vars]
-    below), which is the shape [cumul_iota_irrel] uses. *)
-Lemma on_free_vars_make_projections P ci c pparams puinst pcontext ctx ctx_args :
-  down_closedP P ->
+    below), which is the shape [cumul_iota_irrel] uses.
+
+    Note which of the two contexts each hypothesis is about.  [bctx] is the one
+    stored in the [bcontext] slot of the generated branches, so it is the one
+    [on_free_vars] tests with [test_context_k .. #|pparams|]; that is why the
+    closedness hypothesis is on [bctx] and not on [ctx].  [ctx] contributes
+    only its length: the body of the [i]-th branch is [tRel (#|ctx| - S i)],
+    which must be in scope for [shiftnP #|bctx| P], hence the [#|bctx| = #|ctx|]
+    hypothesis, and [#|ctx_args| <= #|ctx|] keeps that index below [#|ctx|]
+    uniformly along the recursion (it holds at the call site, where
+    [ctx_args = map decl_type ctx]). *)
+Lemma on_free_vars_make_projections P ci c pparams puinst pcontext bctx ctx ctx_args :
   forallb (on_free_vars P) pparams ->
   test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pparams| pcontext ->
-  test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pparams| ctx ->
+  test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pparams| bctx ->
   on_free_vars P c ->
-  (* the branch body of the [i]-th projection is [tRel (#|ctx| - S i)]; it is
-     in scope for [shiftnP #|ctx| P] exactly when [#|ctx| <> 0], which this
-     guarantees uniformly along the recursion.  It holds at the call site,
-     where [ctx_args = map decl_type ctx]. *)
+  #|bctx| = #|ctx| ->
   #|ctx_args| <= #|ctx| ->
   (forall i T, nth_error ctx_args i = Some T ->
      on_free_vars (shiftnP (#|ctx_args| - S i) P) T) ->
-  forallb (on_free_vars P) (make_projections ci c pparams puinst pcontext ctx ctx_args).
+  forallb (on_free_vars P)
+    (make_projections ci c pparams puinst pcontext bctx ctx ctx_args).
 Proof.
-  revert P.
-  induction ctx_args as [|T ctx_args ih]; intros P hP hpars hpctx hctx hc hlen hargs => //=.
+  induction ctx_args as [|T ctx_args ih];
+    intros hpars hpctx hbctx hc hlenb hlen hargs => //=.
   cbn in hlen.
   assert (hT : on_free_vars (shiftnP #|ctx_args| P) T).
   { pose proof (hargs 0 T eq_refl) as h. cbn in h.
@@ -124,30 +99,21 @@ Proof.
     now replace (S #|ctx_args| - S (S i)) with (#|ctx_args| - S i) in h by lia. }
   clear hargs.
   assert (hctxpos : #|ctx| <> 0) by lia.
-  apply/andP; split; cycle 1.
+  assert (hrec : forallb (on_free_vars P)
+                   (make_projections ci c pparams puinst pcontext bctx ctx ctx_args)).
   { apply ih => //. lia. }
+  apply/andP; split; cycle 1.
+  { exact hrec. }
   cbn. apply/and5P; split.
   - exact hpars.
-  - (* the return predicate [subst0 (make_projections .. ctx_args) T] *)
-    cbn. apply on_free_vars_subst.
-    + apply ih.
-      * now apply down_closedP_shiftnP.
-      * eapply forallb_impl; [|exact hpars]. intros x _.
-        now apply on_free_vars_shiftnP_down_closed.
-      * exact hpctx.
-      * exact hctx.
-      * now apply on_free_vars_shiftnP_down_closed.
-      * lia.
-      * intros i T' hi.
-        rewrite (on_free_vars_ext _ _ _ (shiftnP_add (#|ctx_args| - S i) #|pcontext| P)).
-        eapply on_free_vars_shiftnP_le; [exact hP| |exact (hargs' i T' hi)]. lia.
-    + rewrite make_projections_length.
-      rewrite (on_free_vars_ext _ _ _ (shiftnP_add #|ctx_args| #|pcontext| P)).
-      eapply on_free_vars_shiftnP_le; [exact hP| |exact hT]. lia.
+  - (* the return predicate [lift0 #|pcontext| (subst0 (make_projections .. ctx_args) T)] *)
+    cbn. eapply on_free_vars_lift0. rewrite addnP_shiftnP.
+    apply on_free_vars_subst; [exact hrec|].
+    now rewrite make_projections_length.
   - exact hpctx.
   - exact hc.
-  - cbn. rewrite hctx /= andb_true_r.
-    rewrite /shiftnP.
+  - cbn. rewrite hbctx /= andb_true_r.
+    rewrite /shiftnP hlenb.
     destruct (Nat.ltb_spec (#|ctx| - S #|ctx_args|) #|ctx|); [reflexivity|].
     exfalso. lia.
 Qed.
@@ -246,6 +212,30 @@ Qed.
     [Γ ,,, fix_context mfix]).  Since [fix_context] does not look at [dbody],
     the circularity is broken by replaying the lemma on a mfixpoint whose
     bodies are its types. *)
+(** [on_free_vars P t -> on_free_vars (shiftnP k P) t] is not valid for an
+    arbitrary [P] (at [i >= k], [shiftnP k P i = P (i - k)]); it holds exactly
+    when [P] is downward closed.  [fix_context_closed] below needs that
+    weakening, so it carries the side condition; every predicate of the form
+    [shiftnP n xpred0], i.e. every [is_open_term Γ], is downward closed. *)
+
+Definition down_closedP (P : nat -> bool) := forall i j, j <= i -> P i -> P j.
+
+Lemma down_closedP_shiftnP k P : down_closedP P -> down_closedP (shiftnP k P).
+Proof.
+  intros hP i j hij hi. rewrite /shiftnP in hi |- *.
+  destruct (Nat.ltb_spec j k) as [|hjk]; [reflexivity|].
+  destruct (Nat.ltb_spec i k) as [hik|hik]; [lia|].
+  cbn in hi |- *. eapply hP; [|exact hi]. lia.
+Qed.
+
+Lemma on_free_vars_shiftnP_down_closed P k t :
+  down_closedP P -> on_free_vars P t -> on_free_vars (shiftnP k P) t.
+Proof.
+  intros hP. apply on_free_vars_impl. intros i hi.
+  rewrite /shiftnP. destruct (Nat.ltb_spec i k) as [|hik]; [reflexivity|].
+  cbn. eapply hP; [|exact hi]. lia.
+Qed.
+
 Lemma down_closedP_xpred0 : down_closedP xpred0.
 Proof. now intros i j hij. Qed.
 
@@ -674,17 +664,16 @@ Proof.
     + rewrite on_free_vars_mkApps. apply/andP; split; [exact hptm|].
       rewrite forallb_app hindices /=. now rewrite hctor.
 
-  (* --- 21. cumul_iota_irrel ------------------- 2/3 proved, 1/3 ADMITTED -- *)
-  (* The two [tCase]-shaped components (the left-hand side and the type) are
-     proved below exactly as in cases 13 and 20.  The middle one -- openness of
-     the right-hand side [iota_red nargs p (get_proj c) br] -- is reduced by
-     [on_free_vars_iota_red] and [on_free_vars_make_projections] to exactly two
-     residual obligations, both of which are FALSE as the rule now stands; they
-     are defects of [cumul_iota_irrel] / [make_projections], not missing
-     metatheory.  They are the two [admit]s below; everything else in this case
-     is discharged.  See the comments there. *)
+  (* --- 21. cumul_iota_irrel ------------------------------------ proved -- *)
+  (* The two obligations that used to be admitted here are exactly the two the
+     repair of [cumul_iota_irrel] supplies.  The generated branches now store
+     the *uninstantiated* [cstr_branch_context ci mdecl cdecl], whose
+     [test_context_k .. #|pparams|] closedness is [Hcstrbctx]
+     ([closed_cstr_branch_context_npars]); and the rule now carries the
+     let-free premise [context_assumptions br.(bcontext) = #|br.(bcontext)|],
+     which together with [iota_red 0] makes the two arities agree. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-      hdecl ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv nargs ci_br
+      hdecl ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv hlet ci_br
       get_proj hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hc hind].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
@@ -694,76 +683,51 @@ Proof.
                 hside hbrty hpars) as [hpctx hpreturn hbrsf hptm].
     pose proof (nth_error_all hnthbr hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
+    assert (hnpars : #|p.(pparams)| = ind_npars mdecl).
+    { destruct hside as [? wf_pred ? ? ? ? ? ? ?].
+      exact (wf_predicate_length_pars wf_pred). }
+    (* the context the generated branches store: uninstantiated, hence closed
+       under the parameters, which is what [on_free_vars] asks of a
+       [bcontext]. *)
+    assert (hcbctx : test_context_k (fun k => on_free_vars (closedP k xpredT))
+                       #|p.(pparams)| (cstr_branch_context ci.(ci_ind) mdecl cdecl)).
+    { rewrite test_context_k_closed_on_free_vars_ctx -closedn_ctx_on_free_vars
+        hnpars.
+      apply (Hcstrbctx ci.(ci_ind) 0 mdecl idecl cdecl).
+      split; [exact hdecl | exact hnthc]. }
+    (* the 0-th branch context, the instantiated branch context [cbty.1] and
+       [cstr_branch_context] all have the same length. *)
+    destruct hbrty as [wf_brs brs_ty].
+    apply Forall2_All2 in wf_brs.
+    eapply All2i_All2_mix_left in brs_ty; tea.
+    pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [hwfbr [halpha _]].
+    assert (hcbtylen : #|cbty.1| = #|br.(bcontext)|).
+    { rewrite /cbty case_branch_type_fst.
+      exact (case_branch_context_length hwfbr). }
+    assert (hcbctxlen : #|cstr_branch_context ci.(ci_ind) mdecl cdecl| = #|cbty.1|).
+    { rewrite hcbtylen. symmetry. exact (All2_length halpha). }
     repeat split.
     + cbn. apply/and5P; split => //. now apply All_forallb.
     + (* [wf_local_closed_context] on the branch context of the 0-th branch,
          which is what [on_free_vars_make_projections] needs for the entries of
          [ctx_args = map decl_type cbty.1]. *)
       assert (hbrctx : on_free_vars_ctx (shiftnP #|Γ| xpred0) cbty.1).
-      { destruct hbrty as [wf_brs brs_ty].
-        pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [halpha [wfbr _]].
+      { pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [_ [_ [wfbr _]]].
         pose proof (Hwfl _ wfbr) as h.
         move: h. rewrite on_free_vars_ctx_app. now move/andP => []. }
       eapply on_free_vars_iota_red; [| exact hpars | exact hbctx | exact hbbody |].
       * apply on_free_vars_make_projections;
-          [apply down_closedP_shiftnP_xpred0 | exact hpars | exact hpctx | | exact hc
+          [exact hpars | exact hpctx
+           | exact hcbctx | exact hc | exact hcbctxlen
            | rewrite length_map; lia | ].
-        -- (* Remaining goal:
-                [test_context_k (fun k => on_free_vars (closedP k xpredT))
-                   #|p.(pparams)| cbty.1].
-              This is FALSE in general, and it is not the missing-metatheory
-              obligation the original comment guessed at.  [make_projections]
-              builds, for each entry of [ctx_args], the term
-                [tCase ci_br (mk_predicate pparams puinst pcontext _) c
-                       [mk_branch ctx (tRel _)]]
-              with [ctx := cbty.1], i.e. it stores an ALREADY INSTANTIATED
-              context in a branch's [bcontext] slot.  [on_free_vars] requires
-              every [bcontext] to be closed w.r.t. the number of parameters
-              only ([closedn_ctx #|pparams|]) -- that is the syntactic
-              invariant of PCUIC's [tCase]: branch and predicate contexts are
-              uninstantiated caches.  But
-                [cbty.1 = case_branch_context ci mdecl p (forget_types
-                            br.(bcontext)) cdecl]
-                        = map2 set_binder_name (forget_types br.(bcontext))
-                            (inst_case_context p.(pparams) p.(puinst)
-                               (cstr_branch_context ci mdecl cdecl))
-              has [p.(pparams)] substituted in, so its declarations mention the
-              free variables of [p.(pparams)], which live in [Γ].  Concretely,
-              with [Γ] of length 2, one parameter and [p.(pparams) = [tRel 1]],
-              the outermost declaration of [cbty.1] contains [tRel 1] and is
-              tested against [closedP #|pparams| xpredT = closedP 1 xpredT],
-              which rejects it.  [closed_cstr_branch_context_npars] gives
-              [closedn_ctx (ind_npars mdecl) (cstr_branch_context ci mdecl
-              cdecl)] -- about the UNinstantiated [cstr_branch_context], which
-              is a different context; there is no lemma bridging the two
-              because the statement is not true.
-              The fix belongs in [PCUICCumulativitySpec.v]: [make_projections]
-              should put the uninstantiated [cstr_branch_context ci mdecl cdecl]
-              (equivalently [br.(bcontext)]) in the [bcontext] slot, and use
-              [cbty.1] only where an instantiated context is meant. *)
-           admit.
-        -- intros i T hi. rewrite length_map.
-           eapply nth_error_map_decl_type_on_free_vars; tea.
-      * (* Remaining goal: [#|get_proj c| = nargs + context_assumptions
-              br.(bcontext)], i.e. (since [#|get_proj c| = #|map decl_type
-              cbty.1| = #|cbty.1| = #|br.(bcontext)|])
-                [#|br.(bcontext)| = ci.(ci_npar) + context_assumptions
-                   br.(bcontext)],
-              i.e. [ci_npar] equals the number of let-ins of the branch context.
-              This is the length mismatch already recorded as (S4) in the header
-              of PCUICCumulTyping.v: [iota_red npar p args br] drops the first
-              [npar] entries of [args] and then needs exactly
-              [context_assumptions br.(bcontext)] of them, while [get_proj c]
-              has only [#|br.(bcontext)|] entries in total.  [cumul_iota_rel]
-              carries the corresponding premise explicitly; this rule cannot,
-              because [get_proj c] is not universally quantified.  As (S4) says,
-              [iota_red 0 p (get_proj c) br] over the smashed branch context is
-              what the rule appears to mean.  Nothing weaker than a change to
-              the rule discharges this: [on_free_vars_iota_red] can be relaxed
-              from [=] to [>=] (the surplus substitutes are harmless, by
-              [on_free_vars_shiftnP_le]), but [#|br.(bcontext)| - ci_npar >=
-              context_assumptions br.(bcontext)] is false just as often. *)
-        admit.
+        intros i T hi. rewrite length_map.
+        eapply nth_error_map_decl_type_on_free_vars; tea.
+      * (* [#|get_proj c| = 0 + context_assumptions br.(bcontext)]: the
+           projection list has one entry per declaration of [cbty.1], and
+           [iota_red 0] consumes [context_assumptions br.(bcontext)] of them,
+           which the let-free premise [hlet] equates with [#|br.(bcontext)|]. *)
+        rewrite /get_proj make_projections_length length_map hcbtylen /=.
+        now rewrite hlet.
     + rewrite on_free_vars_mkApps. apply/andP; split; [exact hptm|].
       rewrite forallb_app hindices /=. now rewrite hc.
 
@@ -829,7 +793,7 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [ht' hind].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
-Admitted.
+Qed.
 
 (* [cumulSpec0] is parameterised by the [typing] relation and the notation of
    PCUICCumulativitySpec.v leaves that parameter open; pin it here. *)

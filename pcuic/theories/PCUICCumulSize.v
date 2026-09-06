@@ -28,7 +28,20 @@
     shape in one constructor (e.g. [cumul_Cumul]'s two [cumulSpec0] premises,
     at [pb] and at [Cumul]) are disambiguated by unification of [apply], not
     by the order of the [first] alternatives.  A new premise form is the only
-    thing that costs a new [*_conj] helper plus a new [conj_step] alternative. *)
+    thing that costs a new [*_conj] helper plus a new [conj_step] alternative.
+
+    ** Writing a motive for [typing_cumulSpec0_ind].
+
+    A motive that swaps the global environment, as environment weakening's
+    [fun Δ t T => forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Δ |- t : T]
+    does, must ascribe the pair the type [global_env_ext] explicitly, either by
+    writing [((Σ', Σ.2) : global_env_ext)] or by declaring the abbreviation that
+    names it at that type.  Without the ascription the pair elaborates as a bare
+    [prod], the [global_ext_constraints] coercion
+    ([global_env_ext >-> UnivConstraintSet.t], [EnvironmentTyping.v:243]) never
+    fires, and the failure surfaces far from its cause: three unrelated-looking
+    type errors, on the universe side conditions rather than on the pair.  This
+    cost one client three debugging rounds. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -522,6 +535,238 @@ Section ConjHelpers.
 End ConjHelpers.
 
 (* ========================================================================= *)
+(** ** Motive-generic "un-conjoining" helpers.
+
+    Mirror image of the [*_conj] family above, one lemma per [*_conj].
+    [typing_cumulSpec0_ind] hands every nested premise over at the *conjoined*
+    relation, e.g.
+    [All_local_env (lift_typing1 (fun Delta t T => typing Sigma Delta t T x Ptyping Delta t T))],
+    and every client then has to push that premise back down to whatever
+    relation its own goal is stated at.  Written by hand that costs some 200
+    lines per client (see [PCUICWeakeningEnvTyp]'s [*_wk] family, which is
+    exactly the environment-weakening instance of what follows), so the
+    recursion is done once here with the target relation left as a parameter.
+
+    Where the premise is itself indexed by a global environment
+    ([case_side_conditions], [case_branch_typing], [primitive_typing_hyps],
+    [is_relevant], [is_irrelevant]) the *target* environment is a parameter
+    too, since a client such as environment weakening lands in a different
+    one.  The parts of those premises that are not about the two relations
+    ([consistent_instance_ext] in [case_side_conditions], [wf_universe] in
+    [primitive_typing_hyps], the universe instance comparison in
+    [cumul_predicate]) cannot be transported generically, so each is taken as
+    an extra hypothesis rather than being assumed to hold on the nose.
+
+    Argument convention: every helper takes [Σ] and exactly one of the two
+    motives, [Ptyping] for the ten typing-side helpers and [Pcumul] for the
+    five conversion-side ones (this is what the per-lemma [Proof using] buys).
+    Both are then determined by the premise, so [eapply lt_conj_impl] and
+    friends leave no uninferable placeholder behind; the [*_conj] family above
+    takes all of [Σ Ptyping Pcumul n Xt Xc] uniformly instead, because there
+    [conj_step] supplies [Xt] and [Xc] and they pin the motives down.
+
+    [cumul_mfixpoint_conj_impl] goes through [all2_mfix_conj_impl] for the same
+    reason [cumul_mfixpoint_conj] goes through [all2_mfix_conj]: the element
+    predicate mentions [fix_context mfix], the very list the [All2] ranges
+    over, so the induction only goes through once that context has been
+    abstracted into a separate parameter.  Clients should reuse
+    [all2_mfix_conj_impl] rather than rediscover this.                        *)
+(* ========================================================================= *)
+
+Section ConjImplHelpers.
+  Context {cf : checker_flags}.
+  Context (Σ : global_env_ext).
+  Context (Ptyping : context -> term -> term -> Type).
+  Context (Pcumul : context -> conv_pb -> term -> term -> term -> Type).
+
+  Abbreviation TP := (fun Δ t T => ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
+  Abbreviation TPΣ := (fun (_ : global_env_ext) Δ t T =>
+                         ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
+  Abbreviation CP pb :=
+    (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
+
+  (** The typing half.  [Q] is the target relation; the second argument is the
+      pointwise implication out of the conjoined one. *)
+
+  Lemma lt_conj_impl {Γ j} {Q : context -> term -> term -> Type} :
+    lift_typing1 TP Γ j ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    lift_typing1 Q Γ j.
+  Proof using Σ Ptyping.
+    intros H h. apply lift_typing_impl with (1 := H).
+    intros t T [Hty HP]. exact (h _ _ _ Hty HP).
+  Qed.
+
+  Lemma wfl_conj_impl {Γ} {Q : context -> term -> term -> Type} :
+    All_local_env (lift_typing1 TP) Γ ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    All_local_env (lift_typing1 Q) Γ.
+  Proof using Σ Ptyping.
+    intros H h. eapply All_local_env_impl; tea.
+    intros Δ j Hj. exact (lt_conj_impl Hj h).
+  Qed.
+
+  Lemma all_on_def_type_conj_impl {Γ mfix} {Q : context -> term -> term -> Type} :
+    All (on_def_type (lift_typing1 TP) Γ) mfix ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    All (on_def_type (lift_typing1 Q) Γ) mfix.
+  Proof using Σ Ptyping.
+    intros H h. eapply All_impl; tea. intros d Hd. exact (lt_conj_impl Hd h).
+  Qed.
+
+  Lemma all_on_def_body_conj_impl {types Γ mfix} {Q : context -> term -> term -> Type} :
+    All (on_def_body (lift_typing1 TP) types Γ) mfix ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    All (on_def_body (lift_typing1 Q) types Γ) mfix.
+  Proof using Σ Ptyping.
+    intros H h. eapply All_impl; tea. intros d Hd. exact (lt_conj_impl Hd h).
+  Qed.
+
+  Lemma ctx_inst_conj_impl {Γ args Δ} {Q : context -> term -> term -> Type} :
+    ctx_inst (TPΣ Σ) Γ args Δ ->
+    (forall Δ' t T, Σ ;;; Δ' |- t : T -> Ptyping Δ' t T -> Q Δ' t T) ->
+    ctx_inst Q Γ args Δ.
+  Proof using Σ Ptyping.
+    intros H h. eapply ctx_inst_impl; tea.
+    intros t T [Hty HP]. exact (h _ _ _ Hty HP).
+  Qed.
+
+  Lemma is_relevant_conj_impl {Γ A} {Σ' : global_env_ext}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    is_relevant TPΣ Σ Γ A ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    is_relevant Q Σ' Γ A.
+  Proof using Σ Ptyping.
+    intros [s [[Hty HP] Hr]] h. exists s. split; [exact (h _ _ _ Hty HP)|exact Hr].
+  Qed.
+
+  Lemma is_irrelevant_conj_impl {Γ A} {Σ' : global_env_ext}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    is_irrelevant TPΣ Σ Γ A ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    is_irrelevant Q Σ' Γ A.
+  Proof using Σ Ptyping.
+    intros [s [[Hty HP] Hr]] h. exists s. split; [exact (h _ _ _ Hty HP)|exact Hr].
+  Qed.
+
+  Lemma csc_conj_impl {Γ ci p ps mdecl idecl indices predctx} {Σ' : global_env_ext}
+    {Qwfl : global_env_ext -> context -> Type}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
+      Σ Γ ci p ps mdecl idecl indices predctx ->
+    (forall u, consistent_instance_ext Σ (ind_universes mdecl) u ->
+               consistent_instance_ext Σ' (ind_universes mdecl) u) ->
+    (forall Δ, All_local_env (lift_typing1 TP) Δ -> Qwfl Σ' Δ) ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    case_side_conditions Qwfl Q Σ' Γ ci p ps mdecl idecl indices predctx.
+  Proof using Σ Ptyping.
+    intros [] hcons hwfl h. econstructor; tea.
+    - now apply hcons.
+    - now apply hwfl.
+    - eapply ctx_inst_conj_impl; tea.
+  Qed.
+
+  Lemma cbt_conj_impl {Γ ci p ps mdecl idecl ptm brs} {Σ' : global_env_ext}
+    {Qwfl : global_env_ext -> context -> Type}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
+      Σ Γ ci p ps mdecl idecl ptm brs ->
+    (forall Δ, All_local_env (lift_typing1 TP) Δ -> Qwfl Σ' Δ) ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    case_branch_typing Qwfl Q Σ' Γ ci p ps mdecl idecl ptm brs.
+  Proof using Σ Ptyping.
+    intros [wf_brs brs_ty] hwfl h. econstructor; tea.
+    eapply All2i_impl; tea. cbn.
+    intros i cdecl br [Hctx [Hwf [[Hbod HPbod] [Hty HPty]]]].
+    split; [exact Hctx|].
+    split; [now apply hwfl|].
+    split; [exact (h _ _ _ Hbod HPbod)|exact (h _ _ _ Hty HPty)].
+  Qed.
+
+  Lemma prim_hyps_conj_impl {Γ p} {Σ' : global_env_ext}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    primitive_typing_hyps TPΣ Σ Γ p ->
+    (forall u, wf_universe Σ u -> wf_universe Σ' u) ->
+    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    primitive_typing_hyps Q Σ' Γ p.
+  Proof using Σ Ptyping.
+    intros [i|f|st|a wfl [hty HPty] [hdef HPdef] hvalue] huniv h.
+    1-3: constructor.
+    constructor.
+    - now apply huniv.
+    - exact (h _ _ _ hty HPty).
+    - exact (h _ _ _ hdef HPdef).
+    - eapply All_impl; tea. intros x [Hx HPx]. exact (h _ _ _ Hx HPx).
+  Qed.
+
+  (** The conversion half. *)
+
+  Lemma all3_cumul_conj_impl {Γ pb l1 l2 l3}
+    {Q : context -> term -> term -> term -> Type} :
+    All3 (CP pb Γ) l1 l2 l3 ->
+    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ pb t u A -> Pcumul Δ pb t u A -> Q Δ t u A) ->
+    All3 (Q Γ) l1 l2 l3.
+  Proof using Σ Pcumul.
+    intros H h. induction H as [|x y z l l' l'' r rs IH]; constructor; [|exact IH].
+    destruct r as [Hr HPr]. exact (h _ _ _ _ Hr HPr).
+  Qed.
+
+  Lemma cumul_predicate_conj_impl {Γ p p' pty ps}
+    {cu' : Universe.t -> Universe.t -> Prop}
+    {Q : context -> term -> term -> term -> Type} :
+    cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
+    (forall x y, compare_universe Σ Conv x y -> cu' x y) ->
+    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
+    cumul_predicate Q cu' Γ p p' pty ps.
+  Proof using Σ Pcumul.
+    intros [Hpars [Huniv [Hctx [Hret HPret]]]] hu h.
+    refine (_ , (_ , (Hctx , h _ _ _ _ Hret HPret))).
+    - exact (all3_cumul_conj_impl Hpars h).
+    - eapply cmp_universe_instance_impl'; [exact hu|exact Huniv].
+  Qed.
+
+  Lemma cumul_branches_conj_impl {Γ p brs brs' typs}
+    {Q : context -> term -> term -> term -> Type} :
+    cumul_branches (CP Conv) Γ p brs brs' typs ->
+    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
+    cumul_branches Q Γ p brs brs' typs.
+  Proof using Σ Pcumul.
+    unfold cumul_branches, cumul_branch. intros H h.
+    induction H as [|x y z l l' l'' r rs IH]; constructor; [|exact IH].
+    destruct r as [Hctx [Hbod HPbod]].
+    split; [exact Hctx|exact (h _ _ _ _ Hbod HPbod)].
+  Qed.
+
+  (** [Δ] is [fix_context mfix] at every call site, but has to be abstracted
+      for the induction to typecheck; see [cumul_mfixpoint_conj_impl]. *)
+  Lemma all2_mfix_conj_impl {Γ Δ mfix mfix'}
+    {Q : context -> term -> term -> term -> Type} :
+    All2 (fun d d' => ∑ s,
+           (CP Conv Γ d.(dtype) d'.(dtype) (tSort s)) ×
+           (CP Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+           d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)) mfix mfix' ->
+    (forall Δ' t u A, @cumulSpec0 cf typing Σ Δ' Conv t u A -> Pcumul Δ' Conv t u A -> Q Δ' t u A) ->
+    All2 (fun d d' => ∑ s,
+           (Q Γ d.(dtype) d'.(dtype) (tSort s)) ×
+           (Q (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+           d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)) mfix mfix'.
+  Proof using Σ Pcumul.
+    intros H h. induction H as [|x y l l' r rs IH]; constructor; [|exact IH].
+    destruct r as [s [[Hty HPty] [[Hbod HPbod] [Hrarg Hname]]]].
+    exists s.
+    exact (h _ _ _ _ Hty HPty , (h _ _ _ _ Hbod HPbod , (Hrarg , Hname))).
+  Qed.
+
+  Lemma cumul_mfixpoint_conj_impl {Γ mfix mfix'}
+    {Q : context -> term -> term -> term -> Type} :
+    cumul_mfixpoint (CP Conv) Γ mfix mfix' ->
+    (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
+    cumul_mfixpoint Q Γ mfix mfix'.
+  Proof using Σ Pcumul. exact (@all2_mfix_conj_impl Γ (fix_context mfix) mfix mfix' Q). Qed.
+
+End ConjImplHelpers.
+
+(* ========================================================================= *)
 (** ** The combined, constructor-shaped induction principle.
 
     One hypothesis per [typing] constructor (15) and one per [cumulSpec0]
@@ -947,11 +1192,13 @@ Section CombinedInd.
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         Pcumul (Γ ,,, cbty.1) pb
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-        let nargs := ci.(ci_npar) in
-        let ci_br := mk_case_info ci.(ci_ind) nargs Irrelevant in
+        context_assumptions br.(bcontext) = #|br.(bcontext)| ->
+        let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
         let get_proj x := make_projections ci_br x p.(pparams) p.(puinst)
-                            p.(pcontext) cbty.1 (map decl_type cbty.1) in
-        Pcumul Γ pb (tCase ci p c brs) (iota_red nargs p (get_proj c) br)
+                            p.(pcontext)
+                            (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                            cbty.1 (map decl_type cbty.1) in
+        Pcumul Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
                     (mkApps ptm (indices ++ [c]))) ->
 
     (* C22. cumul_fix *)

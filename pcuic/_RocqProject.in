@@ -45,6 +45,9 @@ theories/Conversion/PCUICOnFreeVarsSpec.v
 theories/PCUICGuardCondition.v
 theories/PCUICGlobalEnv.v
 
+theories/Conversion/PCUICRenameConv.v
+theories/Conversion/PCUICInstConv.v
+
 theories/PCUICSN.v
 theories/PCUICWfUniverses.v
 

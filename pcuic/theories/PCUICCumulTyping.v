@@ -126,8 +126,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping.
     carries.  Note this closes only part (a): the case is still admitted,
     now solely on (b) and (c).
 
-    (S4) [cumul_iota_irrel] looks off by [ci_npar], and this is a length
-    mismatch, not a typing subtlety.  The rule concludes with
+    (S4) [FIXED] [cumul_iota_irrel] used to be off by [ci_npar], a length
+    mismatch rather than a typing subtlety.  It concluded with
     [iota_red nargs p (get_proj c) br] where [nargs := ci.(ci_npar)] and
     [get_proj c] is [make_projections ... cbty.1 (map decl_type cbty.1)],
     hence of length [#|cbty.1| = #|br.(bcontext)|].  But
@@ -135,12 +135,20 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping.
     [expand_lets (inst_case_branch_context p br) br.(bbody)], which needs
     exactly [context_assumptions br.(bcontext)] terms.  [cumul_iota_rel] gets
     this right only because it carries the premise
-    [#|args| = ci_npar + context_assumptions br.(bcontext)].  Here the counts
-    agree only when [ci_npar] happens to equal the number of let-ins of the
-    branch context; for a let-free branch context and [ci_npar > 0] the first
-    [ci_npar] projections are silently dropped.  [iota_red 0 p (get_proj c) br],
-    with [get_proj] built over the smashed branch context, is what the rule
-    appears to mean.  Checked at the level of lengths only.
+    [#|args| = ci_npar + context_assumptions br.(bcontext)].
+    The rule now uses [iota_red 0], since [get_proj c] is the branch's
+    arguments alone with no parameters in front to skip, and carries the
+    premise [context_assumptions br.(bcontext) = #|br.(bcontext)|], which is
+    exactly the case where the two arities agree.  A second defect was fixed
+    at the same time: [make_projections] took a single context and stored it
+    in the [bcontext] slot of the branches it generates, where the call site
+    passed the already instantiated [cbty.1]; [on_free_vars] and [wf_branch]
+    require a [bcontext] to be closed under the parameters, so it now takes
+    the uninstantiated [cstr_branch_context ci mdecl cdecl] separately, and
+    uses [cbty.1] only for the de Bruijn arithmetic.  Together these two
+    changes close the two [admit]s that case 21 of [cumulSpec0_is_open] had
+    (Conversion/PCUICOnFreeVarsSpec.v), which is now [Qed].  The right half of
+    case 21 below is still admitted, but now on subject reduction alone.
 
     (S5) [FIXED] Minor, and was the sole reason cases 10 and 12 were harder
     than case 11: [cumul_Lambda] carried [lift_typing typing Σ Γ (j_vass na ty)]
@@ -535,26 +543,25 @@ Proof.
   (* --- 21. cumul_iota_irrel -------------------------------- 1/2 closed -- *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
       hdecl hty hirr hret hside hbrty hcd hbr cbty _ [hlift hcbty]
-      nargs ci_br get_proj.
+      hlet ci_br get_proj.
     split.
     + (* the rule now carries the full [type_Case] premise set, and here the
          scrutinee [c] is already the whole term, so the conclusion type
          [mkApps ptm (indices ++ [c])] is literally [type_Case]'s. *)
       exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
                hdecl hret hty hside hbrty).
-    + (* Confirmed open, and see (S4) in the header: the substitution
-         [List.rev (skipn ci_npar (get_proj c))] performed by
-         [iota_red nargs p (get_proj c) br] has length
-         [#|br.(bcontext)| - ci_npar] where [expand_lets] leaves
-         [context_assumptions br.(bcontext)] variables to fill, so the term
-         in the conclusion looks mis-scoped unless [ci_npar] equals the
-         number of let-ins of the branch context.  Independently of that, the
-         obligation needs typing of [make_projections] (the projection
-         encoding of the branch arguments) and subject reduction for the
-         irrelevant iota rule (was PCUICSubstitution.v / PCUICSpine.v /
-         PCUICSR.v).  The [is_irrelevant] premise is about the type of the
-         scrutinee, not about [mkApps ptm (indices ++ [c])], so [cumul_PI]
-         does not shortcut it -- and it would give a conversion anyway. *)
+    + (* Still open, but the length half of the old diagnosis is gone: (S4)
+         is now FIXED, so [iota_red 0 p (get_proj c) br] does receive exactly
+         the [context_assumptions br.(bcontext)] terms [expand_lets] leaves to
+         fill ([#|get_proj c| = #|cbty.1| = #|br.(bcontext)|], and [hlet]
+         equates that with [context_assumptions br.(bcontext)]).  What remains
+         is typing of [make_projections] (the projection encoding of the
+         branch arguments, each entry of which is a [tCase] at an irrelevant
+         [case_info]) and subject reduction for the irrelevant iota rule (was
+         PCUICSubstitution.v / PCUICSpine.v / PCUICSR.v).  The [is_irrelevant]
+         premise is about the type of the scrutinee, not about
+         [mkApps ptm (indices ++ [c])], so [cumul_PI] does not shortcut it --
+         and it would give a conversion anyway. *)
       admit.
 
   (* --- 22. cumul_fix --------------------------------------- 1/2 closed -- *)
@@ -714,9 +721,11 @@ Qed.
                              AND substitution
     19   cumul_rel           closed      admit (weakening)
     20   cumul_iota_rel      closed      admit (subject reduction)
-    21   cumul_iota_irrel    closed      admit [!] subject reduction, and
-                                         SPEC (S4): the conclusion looks
-                                         off by ci_npar
+    21   cumul_iota_irrel    closed      admit [!] SPEC (S4) now FIXED, so
+                                         the ci_npar length mismatch is
+                                         gone; remaining: typing of
+                                         make_projections + subject
+                                         reduction
     22   cumul_fix           closed      admit (subject reduction)
     23   cumul_cofix_case    closed      admit (subject reduction)
     24   cumul_cofix_proj    closed      admit (subject reduction)

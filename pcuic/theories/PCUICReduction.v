@@ -69,7 +69,13 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) <=s cbty.2 : tSort s ->
     let nargs := ci.(ci_npar) in
     let ci_br := mk_case_info ci.(ci_ind) nargs Irrelevant in
-    let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext) cbty.1 (map decl_type cbty.1) in 
+    (* the [bcontext] slot of the generated branches must hold the
+       *uninstantiated* constructor branch context (see [make_projections] in
+       PCUICCumulativitySpec.v); [cbty.1] is only what the de Bruijn indices
+       count against. *)
+    let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext)
+                        (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                        cbty.1 (map decl_type cbty.1) in 
     Σ ;;; Γ |- tCase ci p c brs ⇝ iota_red nargs p (get_proj c) br
 
 (** Fix unfolding, with guard *)
