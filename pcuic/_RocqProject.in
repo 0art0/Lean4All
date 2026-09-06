@@ -34,6 +34,14 @@ theories/PCUICReduction.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICTyping.v
 theories/PCUICCumulSize.v
+
+theories/PCUICWeakeningEnv.v
+theories/Conversion/PCUICWeakeningEnvConv.v
+theories/Typing/PCUICWeakeningEnvTyp.v
+theories/Conversion/PCUICClosedConv.v
+theories/Typing/PCUICClosedTyp.v
+theories/Conversion/PCUICOnFreeVarsConv.v
+theories/Conversion/PCUICOnFreeVarsSpec.v
 theories/PCUICGuardCondition.v
 theories/PCUICGlobalEnv.v
 
