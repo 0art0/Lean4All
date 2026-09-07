@@ -181,6 +181,37 @@ pins `#|pcontext| = S #|ind_indices|`. Lifting only the substituted
 projections, `subst0 (map (lift0 #|pcontext|) proj_list) T`, leaves `T`'s own
 free variables at the wrong depth.
 
+### 9. `0b407118`, a fourth conjunct in `usubst`
+
+Not a change to `cumulSpec0`, but a change to a definition of Matthieu's that
+the expert should see. `usubst` in `Syntax/PCUICInstDef.v` gained, in the left
+disjunct of its let-case,
+
+```coq
+rename (rshiftk (S x')) decl'.(decl_type) = decl.(decl_type).[↑^(S x) ∘s σ]
+```
+
+`cumul_rel` concludes at the type `lift0 (S i) decl.(decl_type)`. When `σ`
+sends a let-bound variable to a variable `x'` of the target, the instantiated
+derivation must be a `cumul_rel` at `x'`, whose index is
+`lift0 (S x') decl'.(decl_type)`; `well_subst` supplies a typing derivation but
+nothing moves the index, and `cumul_Cumul` would need a conversion between the
+two types that is not available. **`urenaming` already carries exactly this
+equation**, for every variable rather than only let-bound ones, which is why
+renaming never met the problem.
+
+It cannot be hoisted out of the disjunct: a substitution list may send a
+let-bound variable to a term that is a `tRel` whose declared type is merely
+convertible to the substituted one, and there the right disjunct applies and
+the case closes by `cumul_Refl` instead.
+
+Blast radius was small. `usubst` is used only in `PCUICInstDef.v`,
+`PCUICInstConv.v` and `PCUICSubslet.v`; the five constructions
+(`usubst_ext`, `usubst_Up`, `usubst_Up'`, `subs_usubst`, `subslet_usubst`)
+each prove the new conjunct with the script that already proved the
+`decl_body` one beside it, about 45 lines. `usubst_app`, `usubst_up_vass`,
+`usubst_up_vdef` and the `closed_subst_*` family came for free.
+
 ---
 
 ## Open questions and decisions
@@ -271,108 +302,103 @@ proved.
 
 ---
 
-## Current state of affairs, 2026-09-06
+## Current state of affairs, 2026-09-07
 
-**TLDR.** The specification is sound and its 29 rules mirror their typing
-counterparts; it had none of that at the start, and both milestone lemmas were
-false. There is now an induction principle for `cumulSpec0`, where there was
-none. 37 of 58 half-obligations of the milestone are proved, and the 21 that
-remain need metatheory this branch had deleted, not cleverness. Renaming,
-instantiation, environment weakening and closedness are restored. Nothing is
-admitted anywhere except those 21 obligations, and no axiom beyond the
-pre-existing `guard_checking` is used. The build is green.
+**TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
+rules mirror their typing counterparts, and there is an induction principle for
+`cumulSpec0` where there was none; none of that existed at the start, and both
+milestone lemmas were false. **41 of 58** half-obligations are proved.
+Renaming, instantiation, substitution, context conversion, weakening and
+closedness are all restored, none of them admitting anything. The 17 that
+remain need validity, `wf_sort` from typing, spine lemmas, inversion and
+subject reduction, which is step 5 and wants a conversation first. Build green,
+53 files.
 
 ### Proved
 
 | | |
 |---|---|
-| `Conversion_implies_typing`, `Cumulativity_implies_typing` | 37 of 58 half-obligations, 21 admits, each naming its missing lemma |
-| `cumulSpec0_is_open` | all 29 rules, no admits |
-| `weakening_env` for typing | complete, with the seven `on_declared_*` corollaries |
-| `typecheck_closed` and the closedness family | complete |
+| `Conversion_implies_typing`, `Cumulativity_implies_typing` | 41 of 58, 17 admits, each naming its missing lemma |
+| `cumulSpec0_is_open` | all 29 rules |
+| `weakening_env` for typing | with the seven `on_declared_*` corollaries |
+| `typing_rename`, `cumulSpec0_rename` | `cumul_iota_irrel` parked |
+| `weakening_typing`, `weakening_cumulSpec0`, `shift_typing` | |
+| `type_inst`, `cumulSpec0_inst`, `substitution`, `substitution0`, `substitution_let`, `substitution_cumulSpec0` | `cumul_iota_irrel` parked |
+| `context_cumulativity_typing`, `context_cumulativity_cumulSpec0` | nothing parked |
+| `typecheck_closed` and the closedness family | |
 
-Nine rules of the milestone are complete on both sides: `cumul_Trans`,
-`cumul_Sym`, `cumul_Refl`, `cumul_Cumul`, `cumul_Sort`, `cumul_Prod`,
-`cumul_Fix`, `cumul_CoFix`, `cumul_PI`, and both eta rules.
+Twelve rules are complete on both sides: `cumul_Trans`, `cumul_Sym`,
+`cumul_Refl`, `cumul_Cumul`, `cumul_Sort`, `cumul_Prod`, `cumul_Fix`,
+`cumul_CoFix`, `cumul_PI`, both eta rules, and `cumul_rel`.
+
+### What steps 1 to 4 actually gave
+
+| step | result | count |
+|---|---|---|
+| 1, renaming | the critical path, everything else rests on it | 37 |
+| 2, weakening | `cumul_rel` right; also `shift_typing`, which unblocked `subslet_well_subst` early | 38 |
+| 3, instantiation and substitution | `cumul_beta` and `cumul_zeta` right | 40 |
+| 4, context conversion | `cumul_Prod` right only, against a predicted four | 41 |
+
+Step 4 came in at the bottom of its range, and the useful output was
+correcting three admit comments that were wrong. `cumul_Lambda` right needs
+**validity alone**, not the `tProd` congruence previously blamed, since
+`cumul_Prod` supplies that once the codomain has a sort. `cumul_LetIn` right
+needs validity **and** `wf_sort`; the congruence does exist, through
+`cumul_LetIn` and `cumul_zeta`. `cumul_Case` right needs a spine lemma
+relating the two `inst_case_predicate_context`s, retyping of the scrutinee,
+and validity.
 
 ### Infrastructure
 
-- Three induction principles for `cumulSpec0` (`cumulSpec0_ind_all`,
-  `convSpec0_ind_all`, `cumulSpec0_rect`), registered, audited 29 of 29 against
-  negative tests.
-- `typing_cumulSpec0_ind`, the simultaneous principle over `typing` and
-  `cumulSpec0`, needed because `type_Cumul` stores a conversion derivation and
-  most conversion rules store typing derivations. Upstream avoided this through
-  the untyped `ws_cumul_pb` bridge, which cannot be rebuilt for a relation
-  containing `cumul_PI`, the eta rules and `cumul_iota_irrel`.
-- The `*_conj` and `*_conj_impl` helper families for building and consuming its
-  conjoined premises.
-- `PCUICWeakeningEnv`, `PCUICClosedTyp`, `PCUICRenameConv`, `PCUICInstConv` and
-  the openness theory, all axiom-free.
+Three induction principles for `cumulSpec0`, registered and audited 29 of 29
+against negative tests, plus `typing_cumulSpec0_ind`, the simultaneous
+principle over `typing` and `cumulSpec0`. That one is needed because
+`type_Cumul` stores a conversion derivation and most conversion rules store
+typing derivations; upstream avoided this through the untyped `ws_cumul_pb`
+bridge, which cannot be rebuilt for a relation containing `cumul_PI`, the eta
+rules and `cumul_iota_irrel`. It has three helper families and now supplies
+well-formedness of `Γ ,,, fix_context mfix` in the fixpoint cases, which saved
+82 lines per client from step 3 onward.
 
-### What the 21 remaining obligations need
+### Parked and deferred
 
-Substitution and context conversion for typing, then validity, spine,
-inversion and subject reduction. The syntactic halves of renaming and
-instantiation are done, so the next steps are `typing_rename` with
-`cumulSpec0_rename`, then `type_inst` with `cumulSpec0_inst`, then
-substitution, each proved by simultaneous induction. Roughly: substitution and
-context conversion take the count to about 46 of 58; the last dozen need
-validity and subject reduction, which is the larger part of the work.
+`cumul_iota_irrel` is parked by team decision, pending the shape of the rule.
+It appears as two isolated admitted lemmas, `cumul_iota_irrel_rename` and
+`cumul_iota_irrel_inst`, so the theorems that use them stay `Qed`. Context
+conversion did not need to park it, since that client keeps terms fixed.
+`make_projections_length` is proved twice, in `PCUICOnFreeVarsSpec` and in
+`PCUICRenameConv`, since the latter must not depend on the former.
 
-### Deferred, and why
+### On factorisation, decided
 
-`well_subst_Up`, `well_subst_Up'`, `well_subst_app_up` and `well_subst_app`
-route through weakening for typing and belong with the typed instantiation
-proof. `weakening_env`'s ergonomic `on_declared_*` forms are present, but any
-later client wanting `env_prop` packaging must rebuild it, 8 lines via
-`on_global_env_impl`. `make_projections_length` is proved twice, in
-`PCUICOnFreeVarsSpec` and in `PCUICRenameConv`, since the latter must not
-depend on the former.
+Renaming, instantiation and context conversion each pay for per-extension
+transport and for commutation lemmas identifying a mapped context extension.
+An abstract substitution algebra would remove that, and has been **declined**:
+the sigma calculus already serves that purpose. The measured cost of writing
+step 3 plainly was about 400 lines, of which some 250 is a line-for-line image
+of the renaming proof. Recorded because the estimate given at the time was 150
+and was wrong by a factor of nearly three, not to reopen the decision.
 
 ### What most needs your eye
 
-1. **`make_projections`.** Three defects have been found in this one encoding,
-   sections 7 and 8. Each fix is individually justified, but the question worth
-   asking is whether the device is right at all.
+1. **`make_projections`**, sections 7 and 8. Three defects in one small
+   encoding. Each fix is justified individually; whether the device is right
+   at all is the question.
 2. **The let-free restriction on `cumul_iota_irrel`**, the one place a
    provably-sound reading was chosen over a guess at intent.
-3. **`red_iota_irrel` in `PCUICReduction.v`**, which now disagrees with
+3. **The fourth conjunct of `usubst`**, section 9, a change to a definition
+   rather than to a rule.
+4. **`red_iota_irrel`** in `PCUICReduction.v`, which disagrees with
    `cumul_iota_irrel` about irrelevant iota.
-4. The judgement call in section 1 and the `cumul_Const` alternative in
+5. The judgement call in section 1 and the `cumul_Const` alternative in
    section 4.
 
-### Plan for the next steps
+### Next
 
-Steps 1 to 4 are supported by what is already in the tree. Step 5 is not the
-same kind of work.
-
-1. **Renaming for typing and conversion**, `typing_rename` and
-   `cumulSpec0_rename` together by `typing_cumulSpec0_ind`. The syntactic port
-   is done, openness is a theorem rather than threaded hypotheses, the
-   `*_conj_impl` helpers exist, and `weakening_env` is a worked template. Moves
-   the count by nothing on its own, but everything below depends on it.
-2. **Weakening**, `weakening_renaming` and `weakening_typing`, nearly free once
-   renaming lands. Closes `cumul_rel` right. **37 to 38.**
-3. **Instantiation then substitution**, `type_inst` and `cumulSpec0_inst`,
-   which unblocks the four deferred `well_subst_*` lemmas, then `subslet` and
-   `substitution`. Closes `cumul_beta` and `cumul_zeta` right. **38 to 40.**
-4. **Context conversion**, which needs `weakening_cumulSpec0` from step 2 and
-   so must follow it. Closes the right halves of `cumul_Lambda`, `cumul_Prod`,
-   `cumul_LetIn` and `cumul_Case`. **40 to 44.**
-5. **The remaining fourteen** need validity, spine, inversion and subject
-   reduction. Subject reduction on a *typed* conversion relation has no
-   upstream version to port, and upstream reaches validity through confluence
-   of untyped reduction, which this branch deleted. Worth agreeing the target
-   before committing to it.
-
-Not to be done without a ruling: making `red_iota_irrel` agree with
-`cumul_iota_irrel`, and lifting the let-free restriction. Both are recorded
-above and neither blocks steps 1 to 4.
-
-One measurement to take during step 1. Proving `weakening_env` cost 44 lines
-for its 44 constructor cases and 200 for the fifteen consumer helpers it wrote
-by hand, which is why the `*_conj_impl` family was added. If renaming pays
-close to nothing for that second figure, the investment was right; if it does
-not, the helpers are wrong and it is better to learn that before instantiation
-and substitution repeat it.
+Step 5 is the remaining 17, and it is not the same kind of work as steps 1 to
+4. Subject reduction on a *typed* conversion relation has no upstream version
+to port, and upstream reaches validity through confluence of untyped
+reduction, which this branch deleted. `wf_sort` from typing is a further gap:
+`PCUICWfUniverses.v` here is 71 lines of definitions with none of the
+metatheory. Worth agreeing the target before committing to it.

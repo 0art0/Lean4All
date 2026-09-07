@@ -317,15 +317,23 @@ Proof.
     * rewrite Upn_eq /subst_consn idsn_lt //.
     * rewrite nth_error_app_lt; len => //.
       change (fun m => S (n + m)) with (lift_renaming (S n) 0).
-      rewrite nth_error_subst_context /= hnth /=. split; eauto.
-      rewrite /= hb /=. f_equal.
-      rewrite subst_inst. rewrite Nat.add_0_r.
-      rewrite rename_inst.
-      replace #|Γ''| with ((#|Γ''| - S n) + S n) at 2 by lia.
-      set (k := S n).
-      sigma. apply inst_ext.
-      rewrite /rshiftk. rewrite (ren_shiftk (S n)).
-      rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+      rewrite nth_error_subst_context /= hnth /=. split; [eauto|]. split.
+      + rewrite /= hb /=. f_equal.
+        rewrite subst_inst. rewrite Nat.add_0_r.
+        rewrite rename_inst.
+        replace #|Γ''| with ((#|Γ''| - S n) + S n) at 2 by lia.
+        set (k := S n).
+        sigma. apply inst_ext.
+        rewrite /rshiftk. rewrite (ren_shiftk (S n)).
+        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+      + cbn.
+        rewrite subst_inst. rewrite Nat.add_0_r.
+        rewrite rename_inst.
+        replace #|Γ''| with ((#|Γ''| - S n) + S n) at 2 by lia.
+        set (k := S n).
+        sigma. apply inst_ext.
+        rewrite /rshiftk. rewrite (ren_shiftk (S n)).
+        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
   - move: hnth.
     case: (nth_error_app_context Γ Γ' _) => // x' hnth hn' [=] eq; subst x'.
     * exfalso.
@@ -356,6 +364,18 @@ Proof.
         rewrite -(subst_compose_assoc _ _ (↑^#|Γ''|)).
         rewrite subst_consn_shiftn //.
         rewrite !shiftk_compose. intros i; lia_f_equal.
+      + rewrite -lift_renaming_0_rshift /=.
+        rewrite rename_inst. rewrite lift_renaming_spec shiftn0 ren_shiftk.
+        apply inst_ext.
+        apply subs_length in subs.
+        replace (S n) with ((S (n - #|Γ''|)) + #|Γ''|) by lia.
+        rewrite -shiftk_compose subst_compose_assoc.
+        rewrite shiftn_Upn -subst_compose_assoc.
+        replace (S (n - #|Γ''|)) with ((S (n - #|Γ''|) - #|Γ'|) + #|Γ'|) by lia.
+        rewrite -shiftk_compose !subst_compose_assoc.
+        rewrite -(subst_compose_assoc _ _ (↑^#|Γ''|)).
+        rewrite subst_consn_shiftn //.
+        rewrite !shiftk_compose. intros i; lia_f_equal.
 Qed.
 
 (* Let-expanding substitution *)
@@ -370,14 +390,21 @@ Proof.
     * rewrite Upn_eq /subst_consn idsn_lt //.
     * rewrite nth_error_app_lt; len => //.
       change (rshiftk (S n)) with (lift_renaming (S n) 0).
-      rewrite nth_error_subst_context /= hnth /=. split; eauto.
-      rewrite /= hb /=. f_equal.
-      rewrite subst_inst. rewrite Nat.add_0_r.
-      rewrite rename_inst. rewrite ren_lift_renaming Upn_0.
-      replace #|Γ'| with ((#|Γ'| - S n) + S n) at 2 by lia.
-      set (k := S n).
-      sigma. apply inst_ext.
-      rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+      rewrite nth_error_subst_context /= hnth /=. split; [eauto|]. split.
+      + rewrite /= hb /=. f_equal.
+        rewrite subst_inst. rewrite Nat.add_0_r.
+        rewrite rename_inst. rewrite ren_lift_renaming Upn_0.
+        replace #|Γ'| with ((#|Γ'| - S n) + S n) at 2 by lia.
+        set (k := S n).
+        sigma. apply inst_ext.
+        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+      + cbn.
+        rewrite subst_inst. rewrite Nat.add_0_r.
+        rewrite rename_inst. rewrite ren_lift_renaming Upn_0.
+        replace #|Γ'| with ((#|Γ'| - S n) + S n) at 2 by lia.
+        set (k := S n).
+        sigma. apply inst_ext.
+        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
   - move: hnth.
     case: (nth_error_app_context Γ Δ _) => // x' hnth hn' [=] eq; subst x'.
     * right.
@@ -407,6 +434,16 @@ Proof.
         rewrite -hnth. lia_f_equal.
       + rewrite -lift_renaming_0_rshift hb /=.
         f_equal; sigma.
+        apply inst_ext. rewrite -shiftk_shift.
+        rewrite - !subst_compose_assoc -shiftk_shift.
+        replace (S n) with ((S n - #|Γ'|) + #|Γ'|) by lia.
+        rewrite -shiftk_compose subst_compose_assoc shiftn_Upn.
+        replace (S n - #|Γ'|) with (S (n - #|Γ'| - #|s|) + #|s|) by lia.
+        rewrite -shiftk_compose subst_compose_assoc -(subst_compose_assoc (↑^#|s|)).
+        rewrite subst_consn_shiftn //. sigma.
+        rewrite -shiftk_shift. rewrite -shiftk_shift_l shiftk_compose.
+        now replace (n - #|Γ'| - #|s| + S #|Γ'|) with (S (n - #|s|)) by lia.
+      + rewrite -lift_renaming_0_rshift /=. sigma.
         apply inst_ext. rewrite -shiftk_shift.
         rewrite - !subst_compose_assoc -shiftk_shift.
         replace (S n) with ((S n - #|Γ'|) + #|Γ'|) by lia.

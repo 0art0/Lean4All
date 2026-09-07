@@ -43,6 +43,16 @@ Definition inst_mutual_inductive_body σ m :=
 
 
 (* Untyped substitution for untyped reduction / cumulativity *)
+(** The last conjunct of the left disjunct, on [decl_type], has no counterpart
+    upstream, where the cumulativity relation is untyped.  Here [cumul_rel]
+    concludes at [lift0 (S i) decl.(decl_type)], so instantiating a [cumul_rel]
+    derivation that lands in the left disjunct has to produce the *same* type
+    at the target index; that is exactly this equation, and it is the analogue
+    of the [decl_type] equation [urenaming] (PCUICRenameDef) already carries.
+    It cannot be stated outside the disjunct: a substitution list may send a
+    let-bound variable to a term that happens to be a [tRel] whose declared
+    type is only convertible, not equal, to the substituted one, and there
+    [subslet_usubst] takes the right disjunct instead. *)
 Definition usubst (Γ : context) σ (Δ : context) :=
   forall x decl,
     nth_error Γ x = Some decl ->
@@ -51,7 +61,10 @@ Definition usubst (Γ : context) σ (Δ : context) :=
         (∑ x' decl', σ x = tRel x' ×
           nth_error Δ x' = Some decl' ×
           (** This is let-preservation *)
-          option_map (rename (rshiftk (S x'))) decl'.(decl_body) = Some (b.[↑^(S x) ∘s σ])) +
+          option_map (rename (rshiftk (S x'))) decl'.(decl_body) = Some (b.[↑^(S x) ∘s σ]) ×
+          (** ... and this is type-preservation, which the typed [cumul_rel]
+              needs and which the untyped theory could do without *)
+          rename (rshiftk (S x')) decl'.(decl_type) = decl.(decl_type).[↑^(S x) ∘s σ]) +
         (* This allows to expand a let-binding everywhere *)
         (σ x = b.[↑^(S x) ∘s σ])).
 

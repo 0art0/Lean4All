@@ -1360,9 +1360,9 @@ Proof using Type.
   intros Hσ eq n decl hnth.
   specialize (Hσ n decl hnth) as hb.
   intros b hd. specialize (hb b hd).
-    destruct hb as [[x' [decl' [eqn [hnth' hsome]]]]|h].
+    destruct hb as [[x' [decl' [eqn [hnth' [hsome htyp]]]]]|h].
     * left; exists x', decl'. rewrite -(eq n). repeat split; auto.
-      now rewrite -eq.
+      all: now rewrite -eq.
     * right. now rewrite -(eq n) -eq.
 Qed.
 
@@ -1395,17 +1395,21 @@ Proof.
     * cbn -[rshiftk] in *.
       specialize (h _ _ e) as h1.
       intros b hb.
-        specialize (h1 _ hb) as [[x' [decl' [hrel [hnth hdecl]]]]|].
-        ++ left. exists (S x'), decl'.
+        specialize (h1 _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|].
+        ++ assert (hstep : forall t t', rename (rshiftk (S x')) t' = t.[↑^(S n) ∘s σ] ->
+                            rename (rshiftk (S (S x'))) t' = t.[↑^(S (S n)) ∘s ⇑ σ]).
+           { intros t t' HH.
+             replace (S (S n)) with (S n + 1) by lia.
+             rewrite -shiftk_compose subst_compose_assoc.
+             rewrite -Upn_1_Up (shiftn_Upn 1) -subst_compose_assoc -inst_assoc -HH.
+             sigma. now rewrite ren_shift compose_ren. }
+           left. exists (S x'), decl'.
         split.
         ** unfold subst_compose at 1. now rewrite hrel.
-        ** cbn -[rshiftk]. split; auto.
-         destruct (decl_body decl') => //. cbn -[rshiftk] in hdecl |- *.
-         noconf hdecl. f_equal.
-         replace (S (S n)) with (S n + 1) by lia.
-         rewrite -shiftk_compose subst_compose_assoc.
-         rewrite -Upn_1_Up (shiftn_Upn 1) -subst_compose_assoc -inst_assoc -H.
-         sigma. now rewrite ren_shift compose_ren.
+        ** cbn -[rshiftk]. split; auto. split.
+           --- destruct (decl_body decl') => //. cbn -[rshiftk] in hdecl |- *.
+               noconf hdecl. f_equal. now apply hstep.
+           --- now apply hstep.
       ++ right.
       unfold subst_compose at 1. rewrite e0.
       now rewrite inst_assoc.
@@ -1437,21 +1441,25 @@ Proof using Type.
     * simpl in *. inversion e. subst. clear e. simpl.
       intros b [= ->].
       left. exists 0. eexists _; intuition eauto.
-      simpl. sigma. reflexivity.
+      all: simpl; sigma; reflexivity.
     * cbn -[rshiftk] in *.
       specialize (h _ _ e) as h2.
       + intros b hb.
-        specialize (h2 _ hb) as [[x' [decl' [hrel [hnth hdecl]]]]|].
-      ++ left. exists (S x'), decl'.
+        specialize (h2 _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|].
+      ++ assert (hstep : forall v v', rename (rshiftk (S x')) v' = v.[↑^(S n) ∘s σ] ->
+                          rename (rshiftk (S (S x'))) v' = v.[↑^(S (S n)) ∘s ⇑ σ]).
+         { intros v v' HH.
+           replace (S (S n)) with (S n + 1) by lia.
+           rewrite -shiftk_compose subst_compose_assoc.
+           rewrite -Upn_1_Up (shiftn_Upn 1) -subst_compose_assoc -inst_assoc -HH.
+           sigma. now rewrite ren_shift compose_ren. }
+         left. exists (S x'), decl'.
       split.
       ** unfold subst_compose at 1. now rewrite hrel.
-      ** cbn -[rshiftk]. split; auto.
-        destruct (decl_body decl') => //. cbn -[rshiftk] in hdecl |- *.
-        noconf hdecl. f_equal.
-        replace (S (S n)) with (S n + 1) by lia.
-        rewrite -shiftk_compose subst_compose_assoc.
-        rewrite -Upn_1_Up (shiftn_Upn 1) -subst_compose_assoc -inst_assoc -H.
-        sigma. now rewrite ren_shift compose_ren.
+      ** cbn -[rshiftk]. split; auto. split.
+        --- destruct (decl_body decl') => //. cbn -[rshiftk] in hdecl |- *.
+            noconf hdecl. f_equal. now apply hstep.
+        --- now apply hstep.
     ++ right.
       unfold subst_compose at 1. rewrite e0.
       now rewrite inst_assoc.

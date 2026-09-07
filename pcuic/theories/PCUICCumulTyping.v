@@ -3,7 +3,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
-  PCUICWeakeningTyp.
+  PCUICWeakeningTyp PCUICSubstitution PCUICContextConversionTyp.
 
 (** * First milestone: the typed cumulativity relation implies typing.
 
@@ -98,6 +98,36 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
     that case also needs the global-environment part (a closed constant body
     typed in the empty context) together with universe substitution, so it
     stays admitted.
+
+    ** Update: substitution landed.
+
+    [Typing/PCUICInstTyp.v] proves instantiation for typing and for typed
+    conversion, and [PCUICSubstitution.v] derives substitution from it through
+    [PCUICSubslet.subslet_well_subst].  [substitution0] and [substitution_let]
+    are exactly what cases 17-right ([cumul_beta]) and 18-right
+    ([cumul_zeta]) were waiting for, and both are now closed by a one-line
+    application: the score is 40/58 with 18 [admit]s.  No other obligation is
+    unlocked.  Substitution was named as a *contributing* ingredient in cases
+    9-right, 14-right and 18-left, but each of those also needs something the
+    branch still lacks (the substitution congruence for typed conversion in
+    9-right, and validity in 18-left), so they stay admitted.
+
+    ** Update: context conversion landed.
+
+    [Typing/PCUICContextConversionTyp.v] proves context conversion for typing
+    and for typed conversion.  Its context relation is [cumul_pb_context]
+    instantiated at [cumul_typed], the typed conversion PAIRED WITH the typing
+    of its right-hand side; that decoration is forced by the [type_Rel] case
+    of that file and is explained in its header, and it costs the clients here
+    nothing, since their induction hypotheses type both sides of every
+    premise.  [context_cumulativity_typing] is exactly what case 11-right
+    ([cumul_Prod]) was waiting for, and nothing else: the score is 41/58 with
+    17 [admit]s.  Cases 10-right ([cumul_Lambda]) and 12-right ([cumul_LetIn])
+    each needed it too, and each still needs validity on top of it, so they
+    stay admitted; both diagnoses below have been machine-checked by
+    discharging the remaining ingredient as a hypothesis and closing the half.
+    Case 13-right ([cumul_Case]) needed it as one ingredient among several and
+    is still far from closing.
 
     (S1) [FIXED] [cumul_Construct], right-hand side: was FALSE as stated.  Its universe
     premise is [cumul_Construct_univ Σ pb i k #|args| u u'], i.e.
@@ -351,45 +381,67 @@ Proof.
          is all that is needed (relevance included).  The body IH supplies
          the second premise. *)
       exact (type_Lambda Σ Γ na ty t codom (lift_sorting_forget_univ hj) ht).
-    + (* Still out of reach, but one gap fewer than before: (S5) is fixed, so
-         the old uniqueness-of-sorts gap (a) is GONE.  [hj] is now
-         [lift_typing typing Σ Γ (j_vass_s na ty s)], pinned at the very [s]
-         of the conversion premise, so [lift_typing typing Σ Γ (j_vass_s na' ty' s)]
-         is built exactly as in case 11 from [hty' : Σ ;;; Γ |- ty' : tSort s]
-         and [hna : eq_binder_annot na na'], and forgetting the sort gives
-         [type_Lambda]'s [j_vass na' ty'].  What [type_Lambda] on the right
-         still needs, and what is still missing on this branch:
-         (b) context conversion for typing (was PCUICContextConversion.v), to
-             move [ht' : t' : codom] from [Γ ,, vass na ty] to
-             [Γ ,, vass na' ty'].
-         (c) [type_Cumul] from [tProd na' ty' codom] to [tProd na ty codom]:
-             a [tProd] congruence for typed conversion (which [cumul_Prod]
-             cannot supply, as it wants [codom] typed at a sort in the
-             binder context) plus validity for [tProd na ty codom : tSort _]. *)
+    + (* CORRECTED, and now down to VALIDITY ALONE.  Of the three gaps the
+         previous comment listed, (a) went with the (S5) spec fix and (b)
+         went with [Typing/PCUICContextConversionTyp.v]; (c) turns out to be
+         validity and nothing else, because [cumul_Prod] DOES supply the
+         [tProd] congruence once the codomain has a sort.  In detail, with
+         [hcod : Σ ;;; Γ ,, vass na ty |- codom : tSort s2] as the only extra
+         hypothesis the half closes, and this was machine-checked:
+           - [lift_typing typing Σ Γ (j_vass_s na' ty' s)] from [hty'] and
+             [hna], exactly as in case 11;
+           - the context relation [Γ ,, vass na' ty' ≤s Γ ,, vass na ty],
+             built from [cumul_ctx_pb_refl] on [Γ] and one [vass] step whose
+             conversion is [cumul_Sym] of the [ty] premise and whose typing
+             decoration is [hty], moves both [ht'] and [hcod] into
+             [Γ ,, vass na' ty'];
+           - [type_Lambda] then gives [tLambda na' ty' t' : tProd na' ty' codom],
+             [type_Prod hj hcod] gives [tProd na ty codom : tSort (sort_of_product s s2)],
+             and [cumul_Prod] with [cumul_Refl hcod'] gives the congruence
+             [tProd na' ty' codom ≤s[Cumul] tProd na ty codom] at that sort,
+             so [type_Cumul] applies.
+         So the single remaining ingredient is validity (was PCUICValidity.v):
+         the rule's conversion premise [Γ ,, vass na ty ⊢ t ≤s[Conv] t' : codom]
+         does not type [codom] at any sort. *)
       admit.
 
-  (* --- 11. cumul_Prod -------------------------------------- 1/2 closed -- *)
-  - intros Γ pb na na' a a' b b' s1 s2 hna hj _ [ha ha'] _ [hb hb'].
+  (* --- 11. cumul_Prod -------------------------------------- 2/2 closed -- *)
+  - intros Γ pb na na' a a' b b' s1 s2 hna hj hcv [ha ha'] _ [hb hb'].
     split.
     + (* the rule now carries [lift_typing typing Σ Γ (j_vass_s na a s1)],
          which is exactly [type_Prod]'s first premise (relevance included);
          the codomain IH supplies the second. *)
       exact (type_Prod Σ Γ na a b s1 s2 hj hb).
-    + (* CORRECTED.  The previous comment claimed that a sort for [a'] was
-         available only up to uniqueness of sorts (PCUICPrincipality.v).
-         That was a stale guess: [hj] pins the sort [s1] and the conversion
-         premise is at [tSort s1], so [ha'] IS [Σ ;;; Γ |- a' : tSort s1] on
-         the nose, and [hna : eq_binder_annot na na'] transports
-         [isSortRel s1 na.(binder_relevance)] from [hj] to [na'].  Concretely
-         [lift_typing typing Σ Γ (j_vass_s na' a' s1)] is
-           (tt, existT _ s1 (ha', conj eq_refl (eq_rect _ _ hrel _ hna)))
-         up to the [isSortRelOpt] unfolding, and it was machine-checked
-         against this signature.
-         So the SINGLE remaining obstruction is context conversion for typing
-         (was PCUICContextConversion.v): [hb'] types [b'] at [tSort s2] in
-         [Γ ,, vass na a] and [type_Prod] wants it in [Γ ,, vass na' a'].
-         Nothing else -- no validity, no principality, no congruence. *)
-      admit.
+    + (* CLOSED.  The previous comment had it exactly right: the two
+         ingredients are the right-hand binder judgement, which is derivable
+         here, and context conversion for typing, which
+         [Typing/PCUICContextConversionTyp.v] now provides.
+         [hj] pins the sort [s1] and the conversion premise is at [tSort s1],
+         so [ha'] IS [Σ ;;; Γ |- a' : tSort s1] on the nose and
+         [hna : eq_binder_annot na na'] transports
+         [isSortRel s1 na.(binder_relevance)] from [hj] to [na'], which gives
+         [lift_typing typing Σ Γ (j_vass_s na' a' s1)].  The context relation
+         [Σ ⊢ Γ ,, vass na' a' ≤s Γ ,, vass na a] is then built from
+         reflexivity on [Γ] and one [vass] step whose conversion is
+         [cumul_Sym hcv] and whose typing decoration (see the header of
+         [PCUICContextConversionTyp.v]) is [ha]; it moves [hb'] from
+         [Γ ,, vass na a] to [Γ ,, vass na' a'], where [type_Prod] applies.
+         No validity, no principality, no congruence. *)
+      assert (hj' : lift_typing typing Σ Γ (j_vass_s na' a' s1)).
+      { destruct hj as (_ & s & _ & e & er). cbn in e. subst s.
+        split; [exact tt|].
+        exists s1. split; [exact ha'|].
+        split; [reflexivity|].
+        cbn in er |- *. now rewrite -hna. }
+      eapply type_Prod; [exact hj'|].
+      eapply (context_cumulativity_typing (Γ := Γ ,, vass na a)).
+      * constructor.
+        -- exact (cumul_ctx_pb_refl (typing_wf_local ha)).
+        -- eapply all_decls_alpha_vass; [exact (eq_sym hna)|].
+           split; [exact (cumul_Sym typing Σ Γ Cumul a a' (tSort s1) hcv)|exact ha].
+      * exact (All_local_env_snoc (decl := vass na' a') (typing_wf_local ha)
+                 (lift_sorting_forget_univ hj')).
+      * exact hb'.
 
   (* --- 12. cumul_LetIn ------------------------------------- 1/2 closed -- *)
   - intros Γ pb na na' t t' ty ty' codom s u u' hna hj
@@ -401,27 +453,31 @@ Proof.
          with the sort forgotten, so [lift_sorting_forget_univ] suffices
          (relevance included).  The body IH supplies the second premise. *)
       exact (type_LetIn Σ Γ na t ty u codom (lift_sorting_forget_univ hj) hu).
-    + (* Still open; the previous comment was right but incomplete.  Of the
-         premises [type_LetIn] wants for the right-hand [tLetIn]:
-         (a) [Σ ;;; Γ |- t' : ty'] is now DERIVABLE and needs nothing
-             missing: [ht' : t' : ty], [hty' : ty' : tSort s], and
-             [cumul_Sym] twice turns the [Conv] premise [ty ≤s[Conv] ty']
-             into [ty ≤s[Cumul] ty'], so [type_Cumul] applies.
-             (Machine-checked separately.)
-         (b) [isSortRel] for [ty'] against [na'] is now DERIVABLE too: (S5) is
-             fixed, [hj] is pinned at the [s] of the conversion premise
-             ([Judge (Some t) ty (Some s) (Some na.(binder_relevance))]), so
-             the relevance transports along [hna] exactly as in case 11 and
-             the old uniqueness-of-sorts gap is gone.
-         (c) context conversion for typing (was PCUICContextConversion.v) to
-             move [hu' : u' : codom] from [Γ ,, vdef na t ty] to
-             [Γ ,, vdef na' t' ty'].
-         (d) the conclusion type is the LET [tLetIn na t ty codom], so the
-             final step is a [type_Cumul] from [tLetIn na' t' ty' codom],
-             i.e. a [tLetIn] congruence for typed conversion at a sort;
-             [cumul_LetIn] cannot be used for it, since its own conclusion
-             type is again a [tLetIn], not a [tSort].  Validity is needed
-             too, for [tLetIn na t ty codom : tSort _]. *)
+    + (* CORRECTED.  (a) and (b) are still derivable and (c), context
+         conversion, has landed with [Typing/PCUICContextConversionTyp.v].
+         (d) was half wrong: [cumul_LetIn] CAN be used for the congruence,
+         at its own [tLetIn] type index, and [cumul_zeta] then re-indexes
+         that conversion down to [tSort s2] -- so no missing congruence.
+         What is missing is TWO ingredients, not one:
+           - validity (was PCUICValidity.v), for
+             [hcod : Σ ;;; Γ ,, vdef na t ty |- codom : tSort s2]; the rule's
+             conversion premise on the bodies does not type [codom];
+           - [wf_sort Σ s2], to type [tSort s2] and so to run the two
+             [cumul_zeta] steps and the final [type_Cumul].  A validity
+             theorem stating [isType] would not supply it: it is the
+             "typing implies well-formed universes" theorem, and this
+             branch's PCUICWfUniverses.v has only the [wf_universeb]
+             definitions, none of the metatheory.
+         With those two as hypotheses the half closes, and this was
+         machine-checked: [t' : ty'] and the sort-pinned
+         [Judge (Some t') ty' (Some s) (Some na'.(binder_relevance))] by
+         [type_Cumul] along [ty ≤s[Cumul] ty'], the context relation
+         [Γ ,, vdef na' t' ty' ≤s Γ ,, vdef na t ty] from [cumul_ctx_pb_refl]
+         and one [vdef] step (its body conversion is [cumul_Sym] of the [t]
+         premise re-indexed to [ty'] by [cumul_Cumul], its decorations are
+         [Σ ;;; Γ |- t : ty'] and [hty]), [type_LetIn] on the primed
+         declaration, and [type_Cumul] against the [cumul_LetIn] congruence
+         re-indexed by [cumul_zeta]. *)
       admit.
 
   (* --- 13. cumul_Case -------------------------------------- 1/2 closed -- *)
@@ -431,17 +487,25 @@ Proof.
     + (* left: the rule now mirrors [type_Case] exactly *)
       exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
                hdecl hret hc hside hbrty).
-    + (* Still open, unchanged diagnosis.  [type_Case] on [p'], [c'], [brs']
+    + (* CORRECTED only in its bookkeeping: context conversion for typing has
+         landed, and it is one of the ingredients this case wants, but it is
+         far from being the last one.  [type_Case] on [p'], [c'], [brs']
          needs the whole of [case_side_conditions] and [case_branch_typing]
          transported from [p] to [p'] along [hp : cumul_predicate ...] (which
          only relates the parameters, the universe instance, the context
-         names and the return type) and from [brs] to [brs'] along [hbrs];
-         that is context conversion for typing plus the spine lemmas about
-         [case_predicate_context] / [case_branch_type] (was
-         PCUICContextConversion.v / PCUICSpine.v).  The conclusion type is
-         built from [p], so a final [type_Cumul] against the motive built
-         from [p'] is needed as well, hence also validity.  [cumul_Cumul]
-         supplies none of these. *)
+         names and the return type) and from [brs] to [brs'] along [hbrs].
+         Context conversion can carry a judgement between two contexts once
+         the two are related declaration by declaration, and here the two
+         contexts are [inst_case_predicate_context p] and
+         [inst_case_predicate_context p'], built by substituting the
+         respective parameter lists into the same declaration context: turning
+         [hp]'s [All3] of parameter conversions into that relation is a
+         substitution/spine lemma (was PCUICSpine.v), which this branch does
+         not have, and the same holds branch by branch for
+         [case_branch_type].  [c'] must also be retyped from [p]'s parameter
+         spine to [p']'s.  The conclusion type is built from [p], so a final
+         [type_Cumul] against the motive built from [p'] is needed as well,
+         hence also validity. *)
       admit.
 
   (* --- 14. cumul_Proj -------------------------------------- 1/2 closed -- *)
@@ -485,7 +549,7 @@ Proof.
       * exact hdty.
       * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hcty).
 
-  (* --- 17. cumul_beta -------------------------------------- 0/2 closed -- *)
+  (* --- 17. cumul_beta -------------------------------------- 1/2 closed -- *)
   - intros Γ pb na A t a B hj hbod ha.
     split.
     + (* Confirmed: validity (was PCUICValidity.v) is the ONLY gap, and this
@@ -498,12 +562,11 @@ Proof.
          premise [Σ ;;; Γ |- tProd na A B : tSort s] is all that is missing,
          and the rule only gives [Σ ;;; Γ ,, vass na A |- t : B]. *)
       admit.
-    + (* needs: substitution for typing (was PCUICSubstitution.v), to turn
-         [hbod : Σ ;;; Γ ,, vass na A |- t : B] and [ha : Σ ;;; Γ |- a : A]
-         into [Σ ;;; Γ |- t{0:=a} : B{0:=a}].  Nothing else. *)
-      admit.
+    + (* CLOSED.  The missing ingredient was substitution for typing, which
+         [PCUICSubstitution.v] now derives from [type_inst]. *)
+      exact (substitution0 hbod ha).
 
-  (* --- 18. cumul_zeta -------------------------------------- 0/2 closed -- *)
+  (* --- 18. cumul_zeta -------------------------------------- 1/2 closed -- *)
   - intros Γ pb na A t a B hj hbod.
     split.
     + (* CORRECTED: TWO gaps, not one.  [type_LetIn hj hbod] applies verbatim
@@ -518,10 +581,8 @@ Proof.
          old comment named only (i).  The rest was machine-checked: with
          both hypotheses the half closes exactly as displayed above. *)
       admit.
-    + (* needs: substitution for typing, in its let-in form (was
-         PCUICSubstitution.v), to turn [Σ ;;; Γ ,, vdef na a A |- t : B] into
-         [Σ ;;; Γ |- t{0:=a} : B{0:=a}].  Nothing else. *)
-      admit.
+    + (* CLOSED, by the let-in form of substitution for typing. *)
+      exact (substitution_let hbod).
 
   (* --- 19. cumul_rel --------------------------------------- 1/2 closed -- *)
   - intros Γ pb i body decl wfl hnth hbody.
@@ -680,14 +741,18 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (** ** Score card (29 rules x 2 halves = 58 obligations).
 
-   closed 38 / 58.  Unchanged by the addition of [cumul_Cumul], and unchanged
+   closed 41 / 58.  Unchanged by the addition of [cumul_Cumul], and unchanged
    again by the spec fixes (S1)-(S3) and (S5): see the re-audit paragraph in
    the header for why [cumul_Cumul] closes no typing obligation, and the five
    cases below (5, 6, 8, 10, 12) for why the new premises, though each removes
    a real obstruction, leave a metatheory gap behind in every one of them.
-   The one change since is case 9-left, closed by the paranoid [typing]
-   premise now carried by [cumul_App] (36 -> 37), and case 19-right, closed by
-   local weakening now that [Typing/PCUICWeakeningTyp.v] exists (37 -> 38).
+   The changes since are case 9-left, closed by the paranoid [typing]
+   premise now carried by [cumul_App] (36 -> 37); case 19-right, closed by
+   local weakening now that [Typing/PCUICWeakeningTyp.v] exists (37 -> 38);
+   cases 17-right and 18-right, closed by [substitution0] and
+   [substitution_let] now that [PCUICSubstitution.v] exists (38 -> 40);
+   and case 11-right, closed by context conversion now that
+   [Typing/PCUICContextConversionTyp.v] exists (40 -> 41).
    The reasons below have been corrected where the old ones were wrong or
    imprecise; the corrections are marked [!].
 
@@ -714,27 +779,35 @@ Qed.
                              now carries              + subst typing; the
                              [type_App]'s paranoid    paranoid premise does
                              premise                  not help here)
-    10   cumul_Lambda        closed      admit [!] SPEC (S5) now FIXED, so
-                                         the uniqueness-of-sorts gap is
-                                         gone; remaining: ctx conv +
-                                         tProd congruence/validity
-    11   cumul_Prod          closed      admit [!] context conversion ONLY
-                                         (the j_vass_s for na' IS derivable;
-                                         the old principality claim was
-                                         stale)
-    12   cumul_LetIn         closed      admit [!] SPEC (S5) now FIXED, so
-                                         the uniqueness-of-sorts gap is
-                                         gone; remaining: ctx conv +
-                                         tLetIn congruence/validity
-                                         (t' : ty' is derivable)
-    13   cumul_Case          closed      admit (ctx conv + spine + validity)
+    10   cumul_Lambda        closed      admit [!] ctx conv has landed;
+                                         remaining: VALIDITY ALONE, for
+                                         codom : tSort s2 (the tProd
+                                         congruence is cumul_Prod once the
+                                         codomain has a sort)
+    11   cumul_Prod          closed      closed [!] context conversion has
+                                         landed
+                                         ([context_cumulativity_typing])
+    12   cumul_LetIn         closed      admit [!] ctx conv has landed and
+                                         the tLetIn congruence IS derivable
+                                         (cumul_LetIn re-indexed by
+                                         cumul_zeta); remaining: validity
+                                         for codom AND wf_sort of its sort
+    13   cumul_Case          closed      admit [!] ctx conv has landed but is
+                                         only one ingredient; remaining:
+                                         spine lemmas relating the two
+                                         instantiated case contexts, and
+                                         validity
     14   cumul_Proj          closed      admit (substitution conversion
                                                 + validity)
     15   cumul_Fix           closed      closed
     16   cumul_CoFix         closed      closed
-    17   cumul_beta          admit (validity)      admit (substitution)
-    18   cumul_zeta          admit [!] validity    admit (substitution)
-                             AND substitution
+    17   cumul_beta          admit (validity)      closed [!] substitution
+                                                    has landed
+                                                    ([substitution0])
+    18   cumul_zeta          admit [!] validity    closed [!] substitution
+                             AND substitution;                has landed
+                             substitution has now             ([substitution_let])
+                             landed, validity has not
     19   cumul_rel           closed      closed [!] weakening has landed
                                          ([All_local_env_nth_error_weaken])
     20   cumul_iota_rel      closed      admit (subject reduction)
