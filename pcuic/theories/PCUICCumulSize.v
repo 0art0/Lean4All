@@ -280,6 +280,19 @@ Lemma cumulSpec0_size_pos {cf : checker_flags} {Σ Γ pb t u A} (c : cumulSpec0 
   0 < cumul_size c.
 Proof. destruct c; cbn; lia. Qed.
 
+(** [PCUICTyping]'s [typing_wf_local_size] at [typing_size'].  Needed to hand
+    the well-formedness of the fixpoint context over in the four fixpoint
+    cases of [typing_cumulSpec0_ind], exactly as [typing_ind_env] does. *)
+Lemma typing_wf_local_size' {cf : checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) :
+  All_local_env_size (@typing_size' cf Σ) _ (typing_wf_local d) < typing_size' d.
+Proof.
+  revert Σ Γ t T d. fix f 5.
+  induction d; try destruct c0, c1; simpl;
+  change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size' Hty)
+    with (@typing_size' cf Σ); try lia.
+  all: pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size_gen; cbn in *; try lia.
+Qed.
+
 (** ** The core simultaneous well-founded recursion principle.
 
     Everything else (the constructor-shaped principle below) is derived from
@@ -395,6 +408,31 @@ Section ConjHelpers.
     induction a; intro Hle; constructor.
     - unshelve eapply lt_conj; [exact p|]. szle Hle.
     - apply IHa. szle Hle.
+  Defined.
+
+  (** [typing_ind_env] hands [PΓ Σ (Γ ,,, fix_context mfix)] over in its two
+      fixpoint cases; this is that premise at the conjoined relation.  It comes
+      from exactly the same place: [typing_wf_local] of the first [on_def_body]
+      derivation, whose size is below the [all_size] of the whole [All].  The
+      empty [mfix] has no such derivation, and is covered instead by the
+      [wf_local] of [Γ] itself, since [fix_context [] = []]; that case is what
+      the [mfix = [] -> types = []] premise is for (the caller discharges it by
+      computation, [types] being [fix_context mfix] at all four call sites). *)
+  Lemma fix_wfl_conj {Γ types mfix}
+    (w : All_local_env (lift_typing1 (typing Σ)) Γ)
+    (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :
+    (mfix = [] -> types = []) ->
+    All_local_env_size (@typing_size' cf Σ) _ w < n ->
+    all_size _ (fun x p => on_def_body_size (@typing_size' cf Σ) _ _ _ p) a < n ->
+    All_local_env (lift_typing1 TP) (Γ ,,, types).
+  Proof using Σ Ptyping Pcumul n Xt Xc.
+    intros hnil Hw Ha. destruct a as [|x l p a'].
+    - specialize (hnil eq_refl). subst types. exact (wfl_conj w Hw).
+    - unshelve eapply wfl_conj; [exact (typing_wf_local p.1)|].
+      eapply Nat.le_lt_trans; [|exact Ha].
+      pose proof (typing_wf_local_size' p.1) as H. cbn.
+      etransitivity; [exact (Nat.lt_le_incl _ _ H)|]. clear H.
+      etransitivity; apply Nat.le_add_r.
   Defined.
 
   Lemma ctx_inst_conj {Γ args Δ} (c : ctx_inst (typing Σ) Γ args Δ) :
@@ -570,7 +608,12 @@ End ConjHelpers.
     predicate mentions [fix_context mfix], the very list the [All2] ranges
     over, so the induction only goes through once that context has been
     abstracted into a separate parameter.  Clients should reuse
-    [all2_mfix_conj_impl] rather than rediscover this.                        *)
+    [all2_mfix_conj_impl] rather than rediscover this.
+
+    This family serves clients whose target relation is UNIFORM IN THE CONTEXT
+    (environment weakening).  A client that also moves the context and the
+    terms (renaming, instantiation, substitution) wants [ConjMapHelpers]
+    below instead; the two are independent and a client may use both.        *)
 (* ========================================================================= *)
 
 Section ConjImplHelpers.
@@ -767,6 +810,188 @@ Section ConjImplHelpers.
 End ConjImplHelpers.
 
 (* ========================================================================= *)
+(** ** Motive-generic "un-conjoining" helpers, second family: the target moves.
+
+    The [*_conj_impl] family above takes an implication
+
+      [forall Delta t T, Sigma ;;; Delta |- t : T -> Ptyping Delta t T -> Q Delta t T]
+
+    quantified over an ARBITRARY [Delta], whose conclusion keeps the premise's
+    own context and terms.  That is right for a client whose target relation is
+    uniform in the context, environment weakening being the example, and it is
+    useless for one whose target relation is not.  Renaming is the counterexample
+    that motivated this second family: its [Q] can be discharged only at the one
+    [Gamma] it holds a [renaming] out of, and its conclusion has to land in a
+    RENAMED context on RENAMED terms.  Instantiating [*_conj_impl] there forces
+    [Q := Ptyping], which makes the helper the identity.
+
+    The implication here is therefore
+
+      [forall t T, Sigma ;;; Gamma |- t : T -> Ptyping Gamma t T -> Q Delta (h t) (h T)]
+
+    with [Gamma] FIXED at the premise's own context, [Delta] the corresponding
+    target context and [h] the term map at that context.  The task's suggested
+    [Q (g Gamma) (h t) (h T)] is this with [g Gamma] named [Delta] outright: no
+    client ever needs [g] as a function, since it always already holds the one
+    target context it is mapping into, and taking it as a function would only
+    force every instance to name a context map that has to be defined anyway.
+    [rename f], [inst sigma] and [subst s k] are all instances of [h], and
+    [Delta] is the client's own target context in each.
+
+    ** What this family covers, and what it deliberately does not
+
+    Covered, i.e. every premise form whose sub-derivations live at the
+    premise's own [Gamma]: [lift_typing1], [All (on_def_type ...)], [ctx_inst]
+    (the context is fixed; it is the TELESCOPE that moves, which is why the
+    three telescope equations below are parameters), [is_relevant],
+    [is_irrelevant], [primitive_typing_hyps], and [All3] of [cumulSpec0].
+    Seven of the fifteen.
+
+    NOT covered, by decision rather than by omission: the eight forms whose
+    sub-derivations live under a context EXTENSION ([All_local_env] on
+    [Gamma ,,, Xi], [All (on_def_body ...)], [case_side_conditions] and
+    [case_branch_typing] as wholes, [cumul_predicate], [cumul_branches],
+    [all2_mfix], [cumul_mfixpoint]).  For those the helper would have to be
+    handed, per extension, the client's transport into the extended target
+    context, plus the client's own commutation lemma identifying the mapped
+    extension ([rename_fix_context], [inst_case_branch_context_rename], ...).
+    Both are client data that no combinator can manufacture, and writing them
+    as hypotheses makes the helper's statement longer than the client code it
+    would replace: [PCUICRenameTyp]'s [cumul_branches_rename] is 41 lines, of
+    which 8 are the [All3] recursion this family could do and 33 are the
+    per-branch [renaming] and the [inst_case_branch_context_rename] rewrite
+    that it could not.  What those eight forms actually want is not a different
+    implication shape but an abstract substitution algebra (a representation
+    type [R], [tm : R -> term -> term], [up : nat -> R -> R], a transport
+    relation and its commutation lemmas), which is a much larger piece of
+    infrastructure than this file; see the report in the commit that added
+    this section.
+
+    Argument convention matches [*_conj_impl]: [Sigma] plus exactly one motive.
+    The [forall s, h (tSort s) = tSort s] side condition is what
+    [lift_typing_map] needs and what keeps a sort index fixed under [h]; every
+    intended instance discharges it with [fun _ => eq_refl].                  *)
+(* ========================================================================= *)
+
+Section ConjMapHelpers.
+  Context {cf : checker_flags}.
+  Context (Σ : global_env_ext).
+  Context (Ptyping : context -> term -> term -> Type).
+  Context (Pcumul : context -> conv_pb -> term -> term -> term -> Type).
+
+  Abbreviation TP := (fun Δ t T => ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
+  Abbreviation TPΣ := (fun (_ : global_env_ext) Δ t T =>
+                         ((Σ ;;; Δ |- t : T) × Ptyping Δ t T)%type).
+  Abbreviation CP pb :=
+    (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (Pcumul Δ pb t u A))%type).
+
+  (** The typing half. *)
+
+  Lemma lt_conj_map {Γ Δ j} {h : term -> term} {Q : context -> term -> term -> Type} :
+    lift_typing1 TP Γ j ->
+    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
+    (forall s, h (tSort s) = tSort s) ->
+    lift_typing1 Q Δ (judgment_map h j).
+  Proof using Σ Ptyping.
+    intros X impl hs.
+    eapply lift_typing_map with (j := j); [|exact hs].
+    eapply lift_typing_impl; [exact X|].
+    intros t T [Hty HP]. exact (impl _ _ Hty HP).
+  Qed.
+
+  Lemma all_on_def_type_conj_map {Γ Δ mfix} {h g : term -> term}
+    {Q : context -> term -> term -> Type} :
+    All (on_def_type (lift_typing1 TP) Γ) mfix ->
+    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
+    (forall s, h (tSort s) = tSort s) ->
+    All (on_def_type (lift_typing1 Q) Δ) (map (map_def h g) mfix).
+  Proof using Σ Ptyping.
+    intros X impl hs. apply All_map. eapply All_impl; [exact X|].
+    intros d Hd. exact (lt_conj_map Hd impl hs).
+  Qed.
+
+  (** [ctx_inst]'s context is fixed at [Γ]; what moves is the telescope, and it
+      moves with a shift that reappears at every [ctx_inst_ass] / [ctx_inst_def]
+      step and is undone by the [subst_telescope] of the next one.  Hence the
+      two telescope maps [H] (at the ambient map) and [H1] (one binder deeper)
+      and the three equations relating them, which are exactly
+      [rename_telescope_cons] and [rename_subst_telescope] for the renaming
+      instance. *)
+  Lemma ctx_inst_conj_map {Γ Δ args Ξ} {h : term -> term} {H H1 : context -> context}
+    {Q : context -> term -> term -> Type} :
+    ctx_inst (TPΣ Σ) Γ args Ξ ->
+    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
+    H [] = [] ->
+    (forall d Ξ', H (d :: Ξ') = map_decl h d :: H1 Ξ') ->
+    (forall a Ξ', H (subst_telescope [a] 0 Ξ') = subst_telescope [h a] 0 (H1 Ξ')) ->
+    ctx_inst Q Δ (map h args) (H Ξ).
+  Proof using Σ Ptyping.
+    intros X impl hnil hcons hsub.
+    induction X as [|na t i inst Ξ' Hty X ih|na b t inst Ξ' X ih].
+    - rewrite hnil. constructor.
+    - rewrite hcons. cbn. constructor.
+      + exact (impl _ _ Hty.1 Hty.2).
+      + rewrite -hsub. exact ih.
+    - rewrite hcons. cbn. constructor.
+      rewrite -hsub. exact ih.
+  Qed.
+
+  Lemma is_relevant_conj_map {Γ Δ A} {h : term -> term} {Σ' : global_env_ext}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    is_relevant TPΣ Σ Γ A ->
+    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
+    (forall s, h (tSort s) = tSort s) ->
+    is_relevant Q Σ' Δ (h A).
+  Proof using Σ Ptyping.
+    intros [s [[Hty HP] Hr]] impl hs. exists s. split; [|exact Hr].
+    rewrite -(hs s). exact (impl _ _ Hty HP).
+  Qed.
+
+  Lemma is_irrelevant_conj_map {Γ Δ A} {h : term -> term} {Σ' : global_env_ext}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    is_irrelevant TPΣ Σ Γ A ->
+    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
+    (forall s, h (tSort s) = tSort s) ->
+    is_irrelevant Q Σ' Δ (h A).
+  Proof using Σ Ptyping.
+    intros [s [[Hty HP] Hr]] impl hs. exists s. split; [|exact Hr].
+    rewrite -(hs s). exact (impl _ _ Hty HP).
+  Qed.
+
+  Lemma prim_hyps_conj_map {Γ Δ p} {h : term -> term} {Σ' : global_env_ext}
+    {Q : global_env_ext -> context -> term -> term -> Type} :
+    primitive_typing_hyps TPΣ Σ Γ p ->
+    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
+    (forall s, h (tSort s) = tSort s) ->
+    (forall u, wf_universe Σ u -> wf_universe Σ' u) ->
+    primitive_typing_hyps Q Σ' Δ (map_prim h p).
+  Proof using Σ Ptyping.
+    intros [i|fl|st|a wfl [hty HPty] [hdef HPdef] hvalue] impl hs huniv.
+    1-3: constructor.
+    cbn. constructor; cbn.
+    - now apply huniv.
+    - rewrite -(hs _). exact (impl _ _ hty HPty).
+    - exact (impl _ _ hdef HPdef).
+    - apply All_map. eapply All_impl; [exact hvalue|].
+      intros x [Hx HPx]. exact (impl _ _ Hx HPx).
+  Qed.
+
+  (** The conversion half. *)
+
+  Lemma all3_cumul_conj_map {Γ Δ pb l1 l2 l3} {h : term -> term}
+    {Q : context -> term -> term -> term -> Type} :
+    All3 (CP pb Γ) l1 l2 l3 ->
+    (forall t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> Pcumul Γ pb t u A ->
+                   Q Δ (h t) (h u) (h A)) ->
+    All3 (Q Δ) (map h l1) (map h l2) (map h l3).
+  Proof using Σ Pcumul.
+    intros X impl. induction X as [|x y z l l' l'' r rs ih]; [constructor|].
+    cbn. constructor; [|exact ih]. exact (impl _ _ _ r.1 r.2).
+  Qed.
+
+End ConjMapHelpers.
+
+(* ========================================================================= *)
 (** ** The combined, constructor-shaped induction principle.
 
     One hypothesis per [typing] constructor (15) and one per [cumulSpec0]
@@ -782,7 +1007,18 @@ End ConjImplHelpers.
     The new content w.r.t. the existing principles is:
       - [X_Cumul] receives [Pcumul Γ Cumul A B (tSort s)];
       - every [cumulSpec0] hypothesis that stores a [typing] derivation also
-        receives the corresponding [Ptyping] fact.                            *)
+        receives the corresponding [Ptyping] fact.
+    One premise is handed over that no constructor carries: the four fixpoint
+    cases ([type_Fix], [type_CoFix], [cumul_Fix], [cumul_CoFix]) receive
+    [wflP (Γ ,,, fix_context mfix)], the conjoined-relation analogue of the
+    [PΓ Σ (Γ ,,, types)] that [typing_ind_env] hands over in its two fixpoint
+    cases, and [cumul_Fix] / [cumul_CoFix] receive it for [mfix'] as well.
+    It comes from the same place there and here, [typing_wf_local] of an
+    [on_def_body] derivation; see [fix_wfl_conj].  Without it a client whose
+    target relation is not uniform in the context has to rebuild it by hand,
+    and cannot use upstream's [All_mfix_wf] to do so if weakening is
+    downstream of what it is proving (renaming's case: that reconstruction
+    was 82 lines).                                                            *)
 (* ========================================================================= *)
 
 (** The [let]-bound arguments of [type_Case] / [cumul_Case] / [cumul_iota_*] /
@@ -820,6 +1056,15 @@ Section CombinedInd.
         apply (IHc _ _ _ _ _ H); sz end
     | match goal with H : All_local_env _ _ |- _ =>
         apply (wfl_conj _ _ _ _ IHt IHc H); sz end
+    (* the well-formedness of [Gamma ,,, fix_context mfix] handed over in the
+       four fixpoint cases; [match goal] backtracks over the two [All
+       (on_def_body ...)] hypotheses of [cumul_Fix] / [cumul_CoFix], so
+       [mfix] and [mfix'] are told apart by unification, not by order. *)
+    | match goal with
+      | Hw : All_local_env _ _, Hb : All (on_def_body _ _ _) _ |- _ =>
+          apply (fix_wfl_conj _ _ _ _ IHt IHc Hw Hb);
+            [ intros ->; reflexivity | sz | sz ]
+      end
     | match goal with H : lift_typing0 _ _ |- _ =>
         apply (lt_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : All (on_def_type _ _) _ |- _ =>
@@ -942,6 +1187,7 @@ Section CombinedInd.
         nth_error mfix n = Some decl ->
         All (on_def_type (lift_typing1 TP) Γ) mfix ->
         All (on_def_body (lift_typing1 TP) (fix_context mfix) Γ) mfix ->
+        wflP (Γ ,,, fix_context mfix) ->
         wf_fixpoint Σ mfix ->
         Ptyping Γ (tFix mfix n) decl.(dtype)) ->
 
@@ -952,6 +1198,7 @@ Section CombinedInd.
         nth_error mfix n = Some decl ->
         All (on_def_type (lift_typing1 TP) Γ) mfix ->
         All (on_def_body (lift_typing1 TP) (fix_context mfix) Γ) mfix ->
+        wflP (Γ ,,, fix_context mfix) ->
         wf_cofixpoint Σ mfix ->
         Ptyping Γ (tCoFix mfix n) decl.(dtype)) ->
 
@@ -1113,6 +1360,8 @@ Section CombinedInd.
         All (on_def_body (lift_typing1 TP) (fix_context mfix) Γ) mfix ->
         All (on_def_type (lift_typing1 TP) Γ) mfix' ->
         All (on_def_body (lift_typing1 TP) (fix_context mfix') Γ) mfix' ->
+        wflP (Γ ,,, fix_context mfix) ->
+        wflP (Γ ,,, fix_context mfix') ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
         cumul_mfixpoint (cumulP Conv) Γ mfix mfix' ->
         Pcumul Γ pb (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
@@ -1126,6 +1375,8 @@ Section CombinedInd.
         All (on_def_body (lift_typing1 TP) (fix_context mfix) Γ) mfix ->
         All (on_def_type (lift_typing1 TP) Γ) mfix' ->
         All (on_def_body (lift_typing1 TP) (fix_context mfix') Γ) mfix' ->
+        wflP (Γ ,,, fix_context mfix) ->
+        wflP (Γ ,,, fix_context mfix') ->
         wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
         cumul_mfixpoint (cumulP Conv) Γ mfix mfix' ->
         Pcumul Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->

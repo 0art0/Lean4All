@@ -47,12 +47,13 @@
       names from [pcontext]/[bcontext] and their types from the declaration,
       which [conv_pctx] / the branch alpha-equation say are the same.
 
-    - [renaming_lift_source] ... [wf_local_rename_fix_context], rebuilding
-      [wf_local Σ (Δ ,,, rename_context f (fix_context mfix))] from the
-      [on_def_type] premises alone.  [typing_cumulSpec0_ind] does not hand over
-      [PΓ Σ (Γ ,,, fix_context mfix)] (which [typing_ind_env] does), and
-      upstream's [All_mfix_wf] cannot replace it here because it goes through
-      weakening, which in this development is a consequence of renaming. *)
+    The well-formedness of the renamed fixpoint context, on the other hand, is
+    no longer rebuilt here.  [typing_cumulSpec0_ind] now hands
+    [All_local_env (lift_typing1 ...) (Γ ,,, fix_context mfix)] over in its
+    four fixpoint cases, exactly as [typing_ind_env] hands [PΓ Σ (Γ ,,, types)]
+    over in its two, so [wfl_ren] applies to it directly.  (Upstream's
+    [All_mfix_wf] could not have replaced it: it goes through weakening, which
+    in this development is a consequence of renaming.) *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -513,19 +514,16 @@ Qed.
 
 
 (** Turning a [lift_typing] premise handed over at the conjoined relation into
-    the corresponding premise for the renamed judgement.  The two steps are
-    [lift_typing_impl] (drop the derivation half of the conjunction and apply
-    the induction hypothesis) and [lift_typing_map] (push [rename f] through
-    the judgement), neither of which the [*_conj_impl] family performs. *)
+    the corresponding premise for the renamed judgement: the renaming instance
+    of [lt_conj_map], kept as an abbreviation because the fifteen call sites
+    would otherwise all repeat the same implication. *)
 Lemma lt_rename {Γ j P Δ f} :
   lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type) Γ j ->
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
   lift_typing0 (typing Σ Δ) (judgment_map (rename f) j).
 Proof.
   intros X hf.
-  eapply lift_typing_map with (j := j) => //.
-  eapply lift_typing_impl; [exact X|].
-  intros t T [_ HT]. exact (HT _ _ _ hf).
+  exact (lt_conj_map Σ _ (Δ := Δ) X (fun t T _ HT => HT _ _ _ hf) (fun _ => eq_refl)).
 Qed.
 
 (** [wf_local] for a renamed context extension, straight from the premise the
@@ -543,88 +541,6 @@ Proof.
   eapply (wf_local_app_renaming P Γ Ξ); [|exact hf].
   refine (snd (All_local_env_app_inv (Γ := Γ) (Γ' := Ξ) _)).
   refine (wfl_conj_impl Σ _ X _). intros ? ? ? _ h; exact h.
-Qed.
-
-(** ** [wf_local] of a renamed [fix_context]
-
-    [typing_cumulSpec0_ind] does not hand over [wf_local Σ (Γ ,,, fix_context
-    mfix)] for [type_Fix] / [cumul_Fix] (unlike [typing_ind_env], which passes
-    [PΓ Σ (Γ ,,, types)]), and it cannot be recovered here with upstream's
-    [All_mfix_wf]: that goes through weakening, which in this development is a
-    consequence of renaming rather than a prerequisite.  The three lemmas below
-    rebuild it from the [on_def_type] premises alone. *)
-
-(** A renaming out of [Γ ,,, Ξ] restricts to one out of [Γ]. *)
-Lemma renaming_lift_source {Γ Ξ P Δ f} :
-  renaming (shiftnP #|Γ ,,, Ξ| P) Σ (Γ ,,, Ξ) Δ f ->
-  renaming (shiftnP #|Γ| P) Σ Γ Δ (f ∘ rshiftk #|Ξ|).
-Proof.
-  intros [hΔ hf]. split; [exact hΔ|].
-  intros i decl hi hnth.
-  assert (hi' : shiftnP #|Γ ,,, Ξ| P (#|Ξ| + i)).
-  { revert hi. rewrite /shiftnP length_app.
-    replace (#|Ξ| + i - (#|Ξ| + #|Γ|)) with (i - #|Γ|) by lia.
-    destruct (Nat.ltb_spec0 (#|Ξ| + i) (#|Ξ| + #|Γ|)) as [hlt|hge].
-    - intros _. reflexivity.
-    - destruct (Nat.ltb_spec0 i #|Γ|) as [|_]; [lia|]. now cbn. }
-  assert (hnth' : nth_error (Γ ,,, Ξ) (#|Ξ| + i) = Some decl).
-  { rewrite /app_context nth_error_app2; [lia|].
-    now replace (#|Ξ| + i - #|Ξ|) with i by lia. }
-  destruct (hf _ _ hi' hnth') as [decl' [e [eqann [hty hbod]]]].
-  exists decl'. split; [exact e|]. split; [exact eqann|].
-  assert (hext : (f ∘ rshiftk #|Ξ|) ∘ rshiftk (S i) ≐1 f ∘ rshiftk (S (#|Ξ| + i))).
-  { intro j. rewrite /rshiftk /=. f_equal. lia. }
-  split.
-  - rewrite (rename_ext _ _ hext). exact hty.
-  - destruct (decl_body decl) as [b|] => //=.
-    rewrite (rename_ext _ _ hext). exact hbod.
-Qed.
-
-(** ...and the motive travels with it. *)
-Lemma rename_typing_pred_lift {Γ Ξ t T} :
-  rename_typing_pred Γ t T ->
-  rename_typing_pred (Γ ,,, Ξ) (lift0 #|Ξ| t) (lift0 #|Ξ| T).
-Proof.
-  intros h P Δ f hf.
-  assert (e : forall u, rename f (lift0 #|Ξ| u) = rename (f ∘ rshiftk #|Ξ|) u).
-  { intro u. rewrite lift0_rename. apply rename_compose. }
-  rewrite !e.
-  exact (h P Δ _ (renaming_lift_source hf)).
-Qed.
-
-Lemma All_local_rel_fix_ctx {Γ} mfix :
-  All (on_def_type (lift_typing1 rename_typing_pred) Γ) mfix ->
-  forall (Ξ : context),
-  All_local_rel (lift_typing1 rename_typing_pred) Γ Ξ ->
-  All_local_rel (lift_typing1 rename_typing_pred) Γ
-    (Ξ ,,, List.rev (mapi_rec (fun i d => vass d.(dname) (lift i 0 d.(dtype))) mfix #|Ξ|)).
-Proof.
-  induction 1 as [|x l hx a ih]; intros Ξ wΞ.
-  - exact wΞ.
-  - cbn [mapi_rec List.rev].
-    rewrite /app_context -app_assoc.
-    refine (ih (Ξ ,, vass (dname x) (lift #|Ξ| 0 (dtype x))) _).
-    apply All_local_rel_snoc; [exact wΞ|].
-    change (lift #|Ξ| 0 (dtype x)) with (lift0 #|Ξ| (dtype x)).
-    refine (lift_typing_map (lift0 #|Ξ|) (TypRel (dtype x) (dname x).(binder_relevance)) _ _).
-    2: reflexivity.
-    eapply lift_typing_impl; [exact hx|].
-    intros t T HT. exact (rename_typing_pred_lift (Ξ := Ξ) HT).
-Qed.
-
-Lemma wf_local_rename_fix_context {Γ mfix P Δ f} :
-  All (on_def_type (lift_typing1
-        (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type)) Γ) mfix ->
-  renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
-  wf_local Σ (Δ ,,, rename_context f (fix_context mfix)).
-Proof.
-  intros a hf.
-  eapply (wf_local_app_renaming P Γ (fix_context mfix)); [|exact hf].
-  unfold fix_context.
-  rewrite -{1}(app_context_nil_l (List.rev (mapi (fun i d => vass d.(dname) (lift i 0 d.(dtype))) mfix))).
-  refine (All_local_rel_fix_ctx mfix _ [] All_local_rel_nil).
-  eapply All_impl; [exact a|]. intros d hd.
-  eapply lift_typing_impl; [exact hd|]. intros t T h. exact h.2.
 Qed.
 
 (** ** Renaming the two [tCase] side-condition records
@@ -662,15 +578,9 @@ Proof.
       now rewrite closedn_subst_instance_context. }
     rewrite rename_context_telescope.
     rewrite rename_telescope_shiftn0.
-    clear -P Δ f hf.
-    induction 1.
-    { constructor; auto. }
-    { destruct t0 as [_ iht]; simpl. rewrite rename_telescope_cons.
-      constructor; cbn; [now eapply iht|].
-      now rewrite rename_subst_telescope /= in IHind_inst. }
-    { simpl. rewrite rename_telescope_cons.
-      constructor; cbn.
-      now rewrite rename_subst_telescope /= in IHind_inst. }
+    intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
+                      eq_refl (rename_telescope_cons f)
+                      (fun a Ξ => rename_subst_telescope f [a] Ξ)).
 Qed.
 
 Lemma cbt_rename {Γ ci p ps mdecl idecl brs P Δ f} :
@@ -1035,14 +945,14 @@ Proof.
       rewrite List.length_rev. rewrite e. assumption.
 
   (* T12. type_Fix *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffix P Δ f hf.
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix P Δ f hf.
     cbn. eapply meta_conv.
     + eapply type_Fix.
       * apply hf.
       * destruct hf as [hΔ hf]; eapply fix_guard_rename; eauto.
       * rewrite nth_error_map hdecl //.
-      * apply All_map. eapply All_impl; [exact hmfixt|].
-        intros x Hx. exact (lt_rename Hx hf).
+      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+                 (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
       * apply All_map. eapply All_impl; [exact hmfixb|].
         intros x Hx. unfold on_def_body in *.
         rewrite fix_context_length length_map /=.
@@ -1051,7 +961,7 @@ Proof.
         2:{ len. rewrite -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
             f_equal. apply (rename_ext _ _ (shiftn0 f)). }
         rewrite rename_fix_context.
-        split; [eapply wf_local_rename_fix_context; eassumption|].
+        split; [exact (wfl_ren wffixctx hf)|].
         rewrite -(fix_context_length mfix).
         eapply urenaming_ext.
         { now rewrite length_app -shiftnP_add. }
@@ -1061,14 +971,14 @@ Proof.
     + reflexivity.
 
   (* T13. type_CoFix *)
-  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wfcofix P Δ f hf.
+  - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wfcofix P Δ f hf.
     cbn. eapply meta_conv.
     + eapply type_CoFix.
       * apply hf.
       * destruct hf as [hΔ hf]; eapply cofix_guard_rename; eauto.
       * rewrite nth_error_map hdecl //.
-      * apply All_map. eapply All_impl; [exact hmfixt|].
-        intros x Hx. exact (lt_rename Hx hf).
+      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+                 (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
       * apply All_map. eapply All_impl; [exact hmfixb|].
         intros x Hx. unfold on_def_body in *.
         rewrite fix_context_length length_map /=.
@@ -1077,7 +987,7 @@ Proof.
         2:{ len. rewrite -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
             f_equal. apply (rename_ext _ _ (shiftn0 f)). }
         rewrite rename_fix_context.
-        split; [eapply wf_local_rename_fix_context; eassumption|].
+        split; [exact (wfl_ren wffixctx hf)|].
         rewrite -(fix_context_length mfix).
         eapply urenaming_ext.
         { now rewrite length_app -shiftnP_add. }
@@ -1092,10 +1002,8 @@ Proof.
     * apply hf.
     * rewrite prim_val_tag_map //.
     * rewrite prim_val_tag_map //.
-    * destruct IH as [i|fl|st|a wfl hty hdef hvalue]; cbn; constructor; cbn; tea.
-      + exact (hty.2 _ _ _ hf).
-      + exact (hdef.2 _ _ _ hf).
-      + apply All_map. eapply All_impl; tea. cbn. intros x hx. exact (hx.2 _ _ _ hf).
+    * exact (prim_hyps_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) IH (fun t T _ ht => ht _ _ _ hf)
+               (fun _ => eq_refl) (fun _ hu => hu)).
 
   (* T15. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum P Δ f hf.
@@ -1137,9 +1045,8 @@ Proof.
     + eassumption.
     + eassumption.
     + rewrite length_map. assumption.
-    + apply (All3_map_all _ args args' typs (rename f) (rename f) (rename f)).
-      eapply All3_impl; [exact ha3|].
-      intros x y z h. exact (h.2 P Δ f hf hΓ).
+    + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+               ha3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
     + specialize (ihty _ _ _ hf). now rewrite rename_mkApps in ihty.
 
   (* C6. cumul_Construct *)
@@ -1152,9 +1059,8 @@ Proof.
     + eassumption.
     + eassumption.
     + rewrite length_map. assumption.
-    + apply (All3_map_all _ args args' typs (rename f) (rename f) (rename f)).
-      eapply All3_impl; [exact ha3|].
-      intros x y z h. exact (h.2 P Δ f hf hΓ).
+    + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+               ha3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
     + specialize (ihty _ _ _ hf). now rewrite rename_mkApps in ihty.
 
   (* C7. cumul_Sort *)
@@ -1284,9 +1190,8 @@ Proof.
       destruct hp as [hpars3 [huniv [hpctxeq [hpret ihpret]]]].
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
       refine (_, (huniv, (hpctxeq, _))).
-      * apply (All3_map_all _ p.(pparams) p'.(pparams) pty (rename f) (rename f) (rename f)).
-        eapply All3_impl; [exact hpars3|].
-        intros x y z h. exact (h.2 P Δ f hf hΓ).
+      * exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+                 hpars3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
       * assert (wficp : All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type))
                   (Γ ,,, inst_case_predicate_context p))
@@ -1326,8 +1231,8 @@ Proof.
     + specialize (icc _ _ _ hf hΓ). now rewrite rename_mkApps in icc.
 
   (* C15. cumul_Fix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wf1 wf2 hmf
-      P Δ f hf hΓ.
+  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+      wf1 wf2 hmf P Δ f hf hΓ.
     assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
     assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
     { eapply All_impl; [exact hty1|]. intros d hd.
@@ -1336,7 +1241,7 @@ Proof.
       by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
     assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
                      (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f)).
-    { split; [eapply wf_local_rename_fix_context; eassumption|].
+    { split; [exact (wfl_ren wfc1 hf)|].
       rewrite -(fix_context_length mfix).
       eapply urenaming_ext.
       { now rewrite length_app -shiftnP_add. }
@@ -1344,7 +1249,7 @@ Proof.
       apply urenaming_context. apply hf. }
     assert (hren' : renaming (shiftnP #|Γ ,,, fix_context mfix'| P) Σ (Γ ,,, fix_context mfix')
                       (Δ ,,, rename_context f (fix_context mfix')) (shiftn #|mfix'| f)).
-    { split; [eapply wf_local_rename_fix_context; eassumption|].
+    { split; [exact (wfl_ren wfc2 hf)|].
       rewrite -(fix_context_length mfix').
       eapply urenaming_ext.
       { now rewrite length_app -shiftnP_add. }
@@ -1357,8 +1262,8 @@ Proof.
     + apply hf.
     + eapply fix_guard_rename; [apply hf|exact g1].
     + eapply fix_guard_rename; [apply hf|exact g2].
-    + apply All_map. eapply All_impl; [exact hty1|].
-      intros x Hx. exact (lt_rename Hx hf).
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod1|].
       intros x Hx. unfold on_def_body in *.
       rewrite fix_context_length length_map /=.
@@ -1367,8 +1272,8 @@ Proof.
       2:{ len. rewrite -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
           f_equal. apply (rename_ext _ _ (shiftn0 f)). }
       rewrite rename_fix_context. exact hren.
-    + apply All_map. eapply All_impl; [exact hty2|].
-      intros x Hx. exact (lt_rename Hx hf).
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod2|].
       intros x Hx. unfold on_def_body in *.
       rewrite fix_context_length length_map /=.
@@ -1393,8 +1298,8 @@ Proof.
       * exact hname.
 
   (* C16. cumul_CoFix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wf1 wf2 hmf
-      P Δ f hf hΓ.
+  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+      wf1 wf2 hmf P Δ f hf hΓ.
     assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
     assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
     { eapply All_impl; [exact hty1|]. intros d hd.
@@ -1403,7 +1308,7 @@ Proof.
       by exact (fix_context_closed _ _ _ down_closedP_xpred0 hΓ hdtype).
     assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
                      (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f)).
-    { split; [eapply wf_local_rename_fix_context; eassumption|].
+    { split; [exact (wfl_ren wfc1 hf)|].
       rewrite -(fix_context_length mfix).
       eapply urenaming_ext.
       { now rewrite length_app -shiftnP_add. }
@@ -1411,7 +1316,7 @@ Proof.
       apply urenaming_context. apply hf. }
     assert (hren' : renaming (shiftnP #|Γ ,,, fix_context mfix'| P) Σ (Γ ,,, fix_context mfix')
                       (Δ ,,, rename_context f (fix_context mfix')) (shiftn #|mfix'| f)).
-    { split; [eapply wf_local_rename_fix_context; eassumption|].
+    { split; [exact (wfl_ren wfc2 hf)|].
       rewrite -(fix_context_length mfix').
       eapply urenaming_ext.
       { now rewrite length_app -shiftnP_add. }
@@ -1424,8 +1329,8 @@ Proof.
     + apply hf.
     + eapply cofix_guard_rename; [apply hf|exact g1].
     + eapply cofix_guard_rename; [apply hf|exact g2].
-    + apply All_map. eapply All_impl; [exact hty1|].
-      intros x Hx. exact (lt_rename Hx hf).
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty1
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod1|].
       intros x Hx. unfold on_def_body in *.
       rewrite fix_context_length length_map /=.
@@ -1434,8 +1339,8 @@ Proof.
       2:{ len. rewrite -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
           f_equal. apply (rename_ext _ _ (shiftn0 f)). }
       rewrite rename_fix_context. exact hren.
-    + apply All_map. eapply All_impl; [exact hty2|].
-      intros x Hx. exact (lt_rename Hx hf).
+    + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
+               (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod2|].
       intros x Hx. unfold on_def_body in *.
       rewrite fix_context_length length_map /=.
@@ -1541,9 +1446,9 @@ Proof.
     eapply cumul_iota_rel.
     + exact isdecl.
     + specialize (iht _ _ _ hf). rewrite !rename_mkApps map_app in iht. exact iht.
-    + destruct hrel as [s [[hs ihs] hr]]. exists s.
-      split; [|exact hr].
-      specialize (ihs _ _ _ hf). rewrite rename_mkApps map_app in ihs. exact ihs.
+    + pose proof (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
+                    (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)) as hr'.
+      rewrite rename_mkApps map_app in hr'. exact hr'.
     + rewrite -epctx.
       cbn. relativize (shiftn #|p.(pcontext)| f).
       1: exact (ihret _ _ _ hrenpctx).
@@ -1562,8 +1467,8 @@ Proof.
     rewrite !rename_mkApps /=.
     eapply cumul_fix.
     + specialize (iht _ _ _ hf). now rewrite rename_mkApps in iht.
-    + destruct hrel as [s [[hs ihs] hr]]. exists s.
-      split; [exact (ihs _ _ _ hf)|exact hr].
+    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel (fun t T _ ht => ht _ _ _ hf)
+               (fun _ => eq_refl)).
     + now eapply rename_unfold_fix.
     + now rewrite -is_constructor_rename.
 
@@ -1604,8 +1509,8 @@ Proof.
     eapply cumul_PI.
     + exact (iht _ _ _ hf).
     + exact (ihu _ _ _ hf).
-    + destruct hirr as [s [[hs ihs] hr]]. exists s.
-      split; [exact (ihs _ _ _ hf)|exact hr].
+    + exact (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr (fun t T _ ht => ht _ _ _ hf)
+               (fun _ => eq_refl)).
 
   (* C28. cumul_η_fun *)
   - intros Γ pb na t u A B X ht iht hu ihu c ic P Δ f hf hΓ.
