@@ -48,7 +48,9 @@ theories/PCUICGlobalEnv.v
 
 theories/Conversion/PCUICRenameConv.v
 theories/Conversion/PCUICInstConv.v
+theories/Conversion/PCUICWeakeningConv.v
 theories/Typing/PCUICRenameTyp.v
+theories/Typing/PCUICWeakeningTyp.v
 theories/PCUICSubslet.v
 
 theories/PCUICSN.v

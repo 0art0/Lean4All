@@ -2,7 +2,8 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
+  PCUICWeakeningTyp.
 
 (** * First milestone: the typed cumulativity relation implies typing.
 
@@ -81,10 +82,22 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping.
     premise, exactly [type_App]'s first hypothesis and for exactly the same
     reason (it is what validity would otherwise have to supply).  That is the
     one ingredient case 9-left was missing, so 9-left is now closed by a
-    direct [type_App] application and the score is 37/58 with 21 [admit]s.
+    direct [type_App] application, which took the score to 37/58 with 21
+    [admit]s.
     9-right is untouched: its obstruction was never validity but the
     substitution congruence for typed conversion needed to move from
     [B{0:=u'}] to [B{0:=u}], plus substitution for typing.
+
+    ** Update: local weakening landed.
+
+    [Typing/PCUICWeakeningTyp.v] now derives weakening of the local context
+    from renaming.  Its [All_local_env_nth_error_weaken] is exactly what case
+    19-right ([cumul_rel]) was waiting for, and nothing else: the score is
+    38/58 with 20 [admit]s.  No other obligation is unlocked by it.  Weakening
+    was named as a *contributing* ingredient in case 25 ([cumul_delta]), but
+    that case also needs the global-environment part (a closed constant body
+    typed in the empty context) together with universe substitution, so it
+    stays admitted.
 
     (S1) [FIXED] [cumul_Construct], right-hand side: was FALSE as stated.  Its universe
     premise is [cumul_Construct_univ Σ pb i k #|args| u u'], i.e.
@@ -514,14 +527,16 @@ Proof.
   - intros Γ pb i body decl wfl hnth hbody.
     split.
     + exact (type_Rel Σ Γ i decl wfl hnth).
-    + (* Confirmed, unchanged.  [All_local_env_nth_error] (EnvironmentTyping.v,
-         available) applied to [wfl] and [hnth] gives
-         [on_local_decl _ (skipn (S i) Γ) decl], hence with [hbody]
-         [Σ ;;; skipn (S i) Γ |- body : decl.(decl_type)].  The only missing
-         ingredient is weakening for typing (was PCUICWeakeningTyp.v), to
-         lift that to
-         [Σ ;;; Γ |- lift0 (S i) body : lift0 (S i) decl.(decl_type)]. *)
-      admit.
+    + (* CLOSED.  The missing ingredient was weakening for typing, which
+         [Typing/PCUICWeakeningTyp.v] now provides.  Its
+         [All_local_env_nth_error_weaken] packages the two steps the old
+         comment described: [All_local_env_nth_error] on [wfl] and [hnth]
+         gives [on_local_decl _ (skipn (S i) Γ) decl], and weakening lifts it
+         back into [Γ], yielding
+         [lift_typing typing Σ Γ (j_decl (map_decl (lift0 (S i)) decl))].
+         With [hbody] its term component is literally the goal. *)
+      pose proof (All_local_env_nth_error_weaken wfΣ wfl hnth) as hj.
+      destruct hj as [hb _]. rewrite /= hbody /= in hb. exact hb.
 
   (* --- 20. cumul_iota_rel ---------------------------------- 1/2 closed -- *)
   - intros Γ pb ci mdecl idecl c ui args p ps brs br indices predctx ptm
@@ -665,13 +680,14 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (** ** Score card (29 rules x 2 halves = 58 obligations).
 
-   closed 37 / 58.  Unchanged by the addition of [cumul_Cumul], and unchanged
+   closed 38 / 58.  Unchanged by the addition of [cumul_Cumul], and unchanged
    again by the spec fixes (S1)-(S3) and (S5): see the re-audit paragraph in
    the header for why [cumul_Cumul] closes no typing obligation, and the five
    cases below (5, 6, 8, 10, 12) for why the new premises, though each removes
    a real obstruction, leave a metatheory gap behind in every one of them.
    The one change since is case 9-left, closed by the paranoid [typing]
-   premise now carried by [cumul_App] (36 -> 37).
+   premise now carried by [cumul_App] (36 -> 37), and case 19-right, closed by
+   local weakening now that [Typing/PCUICWeakeningTyp.v] exists (37 -> 38).
    The reasons below have been corrected where the old ones were wrong or
    imprecise; the corrections are marked [!].
 
@@ -719,7 +735,8 @@ Qed.
     17   cumul_beta          admit (validity)      admit (substitution)
     18   cumul_zeta          admit [!] validity    admit (substitution)
                              AND substitution
-    19   cumul_rel           closed      admit (weakening)
+    19   cumul_rel           closed      closed [!] weakening has landed
+                                         ([All_local_env_nth_error_weaken])
     20   cumul_iota_rel      closed      admit (subject reduction)
     21   cumul_iota_irrel    closed      admit [!] SPEC (S4) now FIXED, so
                                          the ci_npar length mismatch is

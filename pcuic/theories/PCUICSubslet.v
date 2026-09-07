@@ -6,7 +6,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICIndu
      PCUICUnivSubst PCUICTyping PCUICContextSubst
      PCUICWeakeningEnvConv PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICClosed PCUICClosedConv PCUICClosedTyp
-     PCUICRenameDef PCUICRenameConv PCUICInstDef PCUICInstConv PCUICOnFreeVars.
+     PCUICRenameDef PCUICRenameConv PCUICInstDef PCUICInstConv PCUICOnFreeVars
+     PCUICWeakeningConv PCUICRenameTyp PCUICWeakeningTyp.
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -607,9 +608,10 @@ Qed.
 
     None of the following needs [type_inst] or the substitution theorem, so it
     is kept here.  [usubst_well_subst] in particular is the second half of the
-    bridge: together with [subslet_usubst] it is what the eventual
-    [subslet_well_subst] will be assembled from, once weakening for typing
-    ([shift_typing]) is available. *)
+    bridge: together with [subslet_usubst] it is what [subslet_well_subst] is
+    assembled from.  That last lemma was blocked on weakening for typing
+    ([Typing/PCUICWeakeningTyp.shift_typing]), which has now landed, so it is
+    proved below. *)
 
 Lemma typed_subst `{checker_flags} Σ Γ t T n k :
   wf Σ.1 -> k >= #|Γ| ->
@@ -677,6 +679,71 @@ Lemma usubst_well_subst {cf:checker_flags} {Σ} {Γ σ Δ} :
 Proof.
   intros us hty. split; eauto.
   intros x decl hnth. specialize (hty x decl hnth). now sigma.
+Qed.
+
+(** The bridge from a well-typed substitution list to a well-typed
+    substitution.  Ported verbatim from upstream [PCUICSubstitution.v]; the one
+    ingredient it was waiting for is [shift_typing]. *)
+Lemma subslet_well_subst {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' s Δ} :
+  subslet Σ Γ s Γ' ->
+  wf_local Σ (Γ ,,, subst_context s 0 Δ) ->
+  well_subst Σ (Γ ,,, Γ' ,,, Δ) (⇑^#|Δ| (s ⋅n ids)) (Γ ,,, subst_context s 0 Δ).
+Proof.
+  intros hs hsΔ.
+  apply usubst_well_subst.
+  * apply (subslet_usubst hs).
+  * intros x decl.
+    case: nth_error_app_context => //.
+    { intros d hnth hn [= ->].
+      rewrite {1}Upn_eq subst_consn_lt; len => //. rewrite /subst_fn.
+      rewrite idsn_lt //.
+      eapply meta_conv.
+      - econstructor; auto.
+        rewrite nth_error_app_lt; len => //.
+        now rewrite nth_error_subst_context hnth.
+      - rewrite /subst_decl. simpl.
+        sigma. rewrite -shiftk_shift -subst_compose_assoc -shiftk_shift.
+        rewrite subst_shift_comm.
+        rewrite -subst_fn_subst_consn. lia_f_equal. }
+    { intros n hnth; len; intros hd [= ->].
+      pose proof (subslet_length hs).
+      move: hnth; case: nth_error_app_context => //.
+      * intros n hnth hx [= ->].
+        rewrite {1}Upn_eq subst_consn_ge; len => //; try lia.
+        rewrite subst_consn_compose.
+        rewrite subst_consn_lt; len; try lia.
+        unfold subst_fn. rewrite nth_error_map.
+        destruct (subslet_nth_error hs hnth) as [t [hnths [hty hb]]].
+        rewrite hnths /=. sigma in hty.
+        eapply meta_conv in hty.
+        2:now rewrite skipn_subst ?Upn_0; try lia.
+        eapply (shift_typing (Δ := subst_context s 0 Δ)) in hty.
+        2:tas.
+        2:now len.
+        rewrite inst_assoc in hty.
+        rewrite Upn_eq.
+        eapply meta_conv; eauto.
+        eapply inst_ext.
+        rewrite (shift_subst_consn_ge (S x)); len; try lia.
+        rewrite subst_compose_assoc.
+        now replace (S x - #|Δ|) with (S (x - #|Δ|)) by lia.
+      * intros n hnth hn [= ->].
+        eapply meta_conv_all.
+        2:reflexivity.
+        2:{ rewrite Upn_subst_consn_ge; try lia. rewrite compose_ids_l.
+            instantiate (1 := tRel (x - #|s|)).
+            rewrite /shiftk. lia_f_equal. }
+        2:{ econstructor; eauto. }
+        eapply meta_conv.
+        { econstructor; tas.
+          rewrite nth_error_app_context_ge; len; try lia.
+          rewrite H. erewrite <- hnth. lia_f_equal. }
+        rewrite lift0_inst.
+        rewrite Upn_eq.
+        rewrite shift_subst_consn_ge; len; try lia.
+        rewrite subst_consn_compose shift_subst_consn_ge; len; try lia.
+        rewrite H. rewrite shiftk_compose. lia_f_equal.
+    }
 Qed.
 
 (** ** Substitution and the compare relations
