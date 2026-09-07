@@ -29,6 +29,7 @@ theories/Syntax/PCUICClosed.v
 theories/Syntax/PCUICViews.v
 
 theories/PCUICEquality.v
+theories/PCUICContextSubst.v
 theories/PCUICSigmaCalculus.v
 theories/PCUICReduction.v
 theories/PCUICCumulativitySpec.v
@@ -47,6 +48,8 @@ theories/PCUICGlobalEnv.v
 
 theories/Conversion/PCUICRenameConv.v
 theories/Conversion/PCUICInstConv.v
+theories/Typing/PCUICRenameTyp.v
+theories/PCUICSubslet.v
 
 theories/PCUICSN.v
 theories/PCUICWfUniverses.v
