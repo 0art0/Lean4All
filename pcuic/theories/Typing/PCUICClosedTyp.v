@@ -285,10 +285,6 @@ Proof.
     rewrite fix_context_length in b. intuition auto.
     eapply nth_error_all in X1 as (_ & X1)%andb_and; eauto.
 
-  - destruct p as [[] pv]; cbn in X0 |- *; simp prim_type => //.
-    depelim pv. simp prim_type. cbn. depelim X1.
-    move/andP: hdef => [] -> ->; rewrite !andb_true_r. split => //.
-    solve_all.
 Qed.
 
 Lemma declared_minductive_closed {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} {mdecl mind} :

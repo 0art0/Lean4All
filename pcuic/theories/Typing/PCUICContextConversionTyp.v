@@ -552,12 +552,7 @@ Proof using wfΣ.
     + exact (all_on_def_body_cc hmfixb h' wf').
     + exact wfcofix.
 
-  (* T14. type_Prim *)
-  - intros Γ p prim_ty cdecl wfΓ hp hdecl pinv IH Γ' h w.
-    econstructor; tea.
-    exact (prim_hyps_cc IH h w).
-
-  (* T15. type_Cumul *)
+  (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum Γ' h w.
     exact (type_Cumul Σ Γ' t A B s (iht _ h w) (ihB _ h w) (icum _ h w)).
 

@@ -4,7 +4,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
   PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICSubstitution
-  PCUICContextConversionTyp PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp.
+  PCUICContextConversionTyp PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
+  PCUICLiftSubst PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosed PCUICClosedTyp
+  PCUICUnivInstanceCongr.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -136,7 +138,23 @@ Derive Signature for typing.
     Case 13-right ([cumul_Case]) needed it as one ingredient among several and
     is still far from closing.
 
-    ** Update: universe-instance substitution landed.
+    ** Update: the universe-instance CONGRUENCE landed, and case 8 closes.
+
+    [Typing/PCUICUnivInstanceCongr.v] proves
+
+      [(Σ.1, univs) ;;; Γ |- t : T -> cmp_universe_instance (eq_universe Σ) ui ui' ->
+       Σ ;;; Γ@[ui] |- t@[ui] ≤s[Conv] t@[ui'] : T@[ui]]
+
+    by one induction over typing with one congruence rule of [cumulSpec0] per
+    typing rule, all fourteen cases proved.  It was blocked on [type_Prim],
+    which had no matching rule of [cumulSpec0]; that rule is now commented out
+    (PCUICTyping.v), which is what unblocked it.  Composed with
+    [weaken_ctx_cumulSpec0] below it closes case 8-right ([cumul_Const])
+    outright: **the score is 43/58 with 15 [admit]s.**  No other obligation is
+    unlocked by it; cases 5, 6, 9 and 13 need inversion onto a spine, the
+    substitution congruence for typed conversion, or validity.
+
+    ** Earlier update: universe-instance substitution landed.
 
     [Conversion/PCUICUnivSubstitutionConv.v] and
     [Typing/PCUICUnivSubstitutionTyp.v] now exist, the latter proving
@@ -145,11 +163,9 @@ Derive Signature for typing.
     ([on_declared_constant]) and local weakening ([weaken_ctx]) it closes case
     25-right ([cumul_delta]) outright: the score is 42/58 with 16 [admit]s.
     Case 8-right ([cumul_Const]) is the other case that named it, and there it
-    closes gap (c) only, the [type_Cumul] premise
-    [Σ ;;; Γ |- decl.(cst_type)@[ui] : tSort s]; that step is now taken in the
-    proof and what stays admitted is the single remaining conversion, gap (b),
-    whose obstruction is identified there as a missing [cumul_Prim]
-    congruence rule.  No other obligation is unlocked: cases 5 and 6 named
+    closed gap (c) only, the [type_Cumul] premise
+    [Σ ;;; Γ |- decl.(cst_type)@[ui] : tSort s].  No other obligation is
+    unlocked: cases 5 and 6 named
     universe substitution as one ingredient, but [type_Ind] and
     [type_Construct] already assign the head of the spine its type, so what
     those two are missing is inversion onto the spine plus validity, not the
@@ -345,6 +361,32 @@ Proof.
            (declared_constant_lookup (wfΣ := wfΣ) isdecl) hs cu).
 Qed.
 
+(** Weakening a conversion between CLOSED terms out of the empty context.
+    [weaken_ctx] does this for typing; the conversion analogue needs the
+    openness facts, which [cumulSpec0_is_open] reads off the derivation. *)
+Lemma closed_of_is_open_nil {t} : is_open_term ([] : context) t -> closed t.
+Proof. unfold is_open_term. cbn. now rewrite closed_on_free_vars_none. Qed.
+
+Lemma weaken_ctx_cumulSpec0 {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} {pb M N A} Δ :
+  wf_local Σ Δ ->
+  @cumulSpec0 cf typing Σ [] pb M N A ->
+  @cumulSpec0 cf typing Σ Δ pb M N A.
+Proof.
+  intros wfΔ h.
+  destruct (cumulSpec0_is_open (Γ := []) eq_refl h) as (hM & hN & hA).
+  epose proof (X := weakening_cumulSpec0 (Σ := Σ) (Γ := []) (Γ' := [])
+                      (Γ'' := Δ) (pb := pb) (M := M) (N := N) (A := A)).
+  rewrite !app_context_nil_l in X.
+  forward X by exact wfΔ.
+  forward X by reflexivity.
+  specialize (X h). cbn in X.
+  rewrite (lift_closed #|Δ| 0 M (closed_of_is_open_nil hM)) in X.
+  rewrite (lift_closed #|Δ| 0 N (closed_of_is_open_nil hN)) in X.
+  rewrite (lift_closed #|Δ| 0 A (closed_of_is_open_nil hA)) in X.
+  exact X.
+Qed.
+
 (* ------------------------------------------------------------------------ *)
 (** ** The workhorse.                                                        *)
 (* ------------------------------------------------------------------------ *)
@@ -433,7 +475,7 @@ Proof.
                  (compare_sort_super Σ pb s s' hs)).
     + exact (type_Sort Σ Γ s' wfl ws').
 
-  (* --- 8. cumul_Const -------------------------------------- 1/2 closed -- *)
+  (* --- 8. cumul_Const -------------------------------------- 2/2 closed -- *)
   - intros Γ pb c decl ui ui' wfl hdecl hcons hcons' hui.
     split.
     + exact (type_Const Σ Γ c ui decl wfl hdecl hcons).
@@ -450,25 +492,35 @@ Proof.
            [(Σ.1, univs) ;;; Γ |- t : T -> cmp_universe_instance (eq_universe Σ) ui ui' ->
             Σ ;;; Γ@[ui] ⊢ t@[ui] ≤s[Conv] t@[ui'] : T@[ui]],
          proved by induction over the typing derivation, one congruence rule
-         of [cumulSpec0] per typing rule.  Fourteen of the fifteen typing
-         rules have their congruence: [type_Rel] and any [subst_instance]-fixed
-         subject by [cumul_Refl], [type_Sort] by [cumul_Sort], [type_Prod] /
+         of [cumulSpec0] per typing rule.  All fourteen typing rules have
+         their congruence: [type_Rel] and any [subst_instance]-fixed subject
+         by [cumul_Refl], [type_Sort] by [cumul_Sort], [type_Prod] /
          [type_Lambda] / [type_LetIn] / [type_App] / [type_Case] / [type_Proj]
          / [type_Fix] / [type_CoFix] by their congruences, [type_Const] by
          [cumul_Const] itself, [type_Ind] and [type_Construct] by [cumul_Ind]
-         and [cumul_Construct] at [napp = 0].  The fifteenth, [type_Prim], has
-         none: [cumulSpec0] has no [cumul_Prim] rule, and [subst_instance] does
-         move a primitive array's universe, so [tPrim p@[ui]] and
-         [tPrim p@[ui']] are distinct terms that no rule relates.  Adding that
-         rule is a spec change, and the induction is then a development of its
-         own; neither is this file's to make. *)
-      destruct (declared_constant_type_typing (wfΣ := wfΣ) wfl hdecl hcons)
-        as [s hs].
-      eapply (type_Cumul Σ Γ _ (decl.(cst_type)@[ui']) _ s).
+         and [cumul_Construct] at [napp = 0].
+
+         [type_Prim] used to be the one exception, since [cumulSpec0] has no
+         [cumul_Prim] rule while [subst_instance] does move a primitive
+         array's universe.  It has been commented out (PCUICTyping.v), so the
+         obstruction is gone and this is now an ordinary, if long,
+         induction. *)
+      pose proof (ond := on_declared_constant wfΣ hdecl).
+      destruct ond as (_ & s0 & hs0 & _). cbn in hs0.
+      pose proof (look := declared_constant_lookup (wfΣ := wfΣ) hdecl).
+      eapply (type_Cumul Σ Γ _ (decl.(cst_type)@[ui']) _ s0@[ui]).
       * exact (type_Const Σ Γ c ui' decl wfl hdecl hcons').
-      * exact hs.
-      * (* the typed universe-instance congruence, diagnosed above *)
-        admit.
+      * eapply (weaken_ctx (Γ := []) Γ wfl).
+        exact (typing_subst_instance_decl Σ [] decl.(cst_type) (tSort s0) c
+                 (ConstantDecl decl) ui wfΣ look hs0 hcons).
+      * (* The typed universe-instance congruence, at the declaration's own
+           universes and in the empty context, weakened to [Γ].  Read from
+           [ui] to [ui'] so that its type index is already [tSort s0@[ui]],
+           then reversed by [cumul_Sym], which also moves [Conv] to [pb]. *)
+        eapply (weaken_ctx_cumulSpec0 (Σ := Σ) Γ wfl).
+        eapply cumul_Sym.
+        exact (typing_univ_instance_congr_decl Σ [] decl.(cst_type) (tSort s0)
+                 c (ConstantDecl decl) ui ui' wfΣ look hs0 hcons hcons' hui).
 
   (* --- 9. cumul_App ---------------------------------------- 1/2 closed -- *)
   - intros Γ pb t t' u u' na A B s hProd _ [ht ht'] _ [hu hu'].

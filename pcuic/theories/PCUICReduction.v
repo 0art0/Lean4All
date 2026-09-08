@@ -50,8 +50,13 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     Σ ;;; Γ |- tRel i ⇝ lift0 (S i) body
 
 (** Case (relevant and irrelevant) *)
+(* [T] is the TYPE of the scrutinee, as in [cumul_iota_rel], not a reduct of
+   it.  Written with the reduction notation, as it was, the rule demanded that
+   the scrutinee reduce, so iota never fired on a scrutinee already in normal
+   form, and [is_relevant typing Σ Γ T] constrained a reduct rather than the
+   type whose relevance the rule is about. *)
 | red_iota_rel ci c u args p brs br T :
-    Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c u) args ⇝ T ->
+    typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) T ->
     is_relevant typing Σ Γ T ->
     nth_error brs c = Some br ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
@@ -66,7 +71,11 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) <=s cbty.2 : tSort s ->
+    (* At [Conv], not at [Cumul]: this rule's shadow in [cumulSpec0] carries the
+       premise at the [pb] of its own conclusion, and every client that maps
+       [red1] into [cumulSpec0] concludes at [Conv], since reduction sequences
+       are used in both directions. *)
+    Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) =s cbty.2 : tSort s ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     (* Kept in step with [cumul_iota_irrel] (PCUICCumulativitySpec.v), which
        this rule is the untyped shadow of: the [bcontext] slot of the generated

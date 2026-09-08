@@ -57,14 +57,18 @@ theories/PCUICSubstitution.v
 theories/Typing/PCUICContextConversionTyp.v
 theories/PCUICValidity.v
 theories/Conversion/PCUICSortRelevance.v
+theories/Conversion/PCUICNormal.v
 theories/Conversion/PCUICAlgoConv.v
 theories/Conversion/PCUICAlgoConvProps.v
+theories/Conversion/PCUICAlgoConvCtx.v
 theories/Conversion/PCUICAlgoConvSound.v
 
 theories/PCUICSN.v
+theories/Conversion/PCUICWhnfProgress.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v
+theories/Typing/PCUICUnivInstanceCongr.v
 
 # milestones files #
 

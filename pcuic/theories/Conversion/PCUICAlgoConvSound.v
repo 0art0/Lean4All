@@ -9,7 +9,7 @@
     branch cannot discharge, each parked on its own below with a precise
     account of what it needs:
 
-      - [red1_cumulSpec], which is (O2) itself;
+      - [whred1_cumulSpec], which is (O2) itself;
       - [record_eta_spine], the single missing ingredient of (O10).
 
     Nothing else is admitted, and no appeal to subject reduction is made
@@ -67,14 +67,14 @@
 
     No rule of the algorithmic system turned out to be unsound.  Two rules of
     [red1] did turn out not to map onto their [cumulSpec0] counterparts; see
-    the note on [red1_cumulSpec]. *)
+    the note on [whred1_cumulSpec]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICAlgoConv.
+     PCUICWfUniverses PCUICNormal PCUICAlgoConv.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -82,30 +82,6 @@ Local Open Scope type_scope.
 (* ========================================================================== *)
 (** * Adapters for the nested premises                                        *)
 (* ========================================================================== *)
-
-Lemma All3_all_impl {A B C} {R : A -> B -> C -> Type}
-  {PR : forall a b c, R a b c -> Type} {Q : A -> B -> C -> Type}
-  {l l' l''} {a : All3 R l l' l''} :
-  All3_all A B C R PR l l' l'' a ->
-  (forall x y z r, PR x y z r -> Q x y z) ->
-  All3 Q l l' l''.
-Proof. intros h H. induction h; constructor; eauto. Qed.
-
-Lemma All2_all_impl {A B} {R : A -> B -> Type}
-  {PR : forall a b, R a b -> Type} {Q : A -> B -> Type}
-  {l l'} {a : All2 R l l'} :
-  All2_all A B R PR l l' a ->
-  (forall x y r, PR x y r -> Q x y) ->
-  All2 Q l l'.
-Proof. intros h H. induction h; constructor; eauto. Qed.
-
-Lemma Alli_all_impl {A} {P : nat -> A -> Type}
-  {PP : forall n a, P n a -> Type} {Q : nat -> A -> Type}
-  {n l} {a : Alli P n l} :
-  Alli_all A P PP n l a ->
-  (forall i x r, PP i x r -> Q i x) ->
-  Alli Q n l.
-Proof. intros h H. induction h; constructor; eauto. Qed.
 
 Lemma All3_app {A B C} {R : A -> B -> C -> Type} {l1 l2 l1' l2' l1'' l2''} :
   All3 R l1 l1' l1'' -> All3 R l2 l2' l2'' ->
@@ -124,8 +100,29 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 (** (O2).  PARKED, and it is the only reason [red_typed_spec] and hence
     [algo_impl_spec] are not closed under [Print Assumptions].
 
+    ** Restated at [whred1], and what that bought
+
+    [red_typed] now carries the DETERMINISTIC weak head step of
+    Conversion/PCUICNormal.v, not an arbitrary [red1], so this is the
+    statement the two call sites need.  That is strictly easier, and the
+    analysis below is the earlier one with everything the strategy removed
+    struck out.  Of the NINE rules of [red1] that did not go through, SIX are
+    gone:
+
+    - [fix_red_ty], [fix_red_body], [cofix_red_ty], [cofix_red_body] needed
+      subject reduction, [fix_guard Σ Γ mfix'] and [wf_fixpoint Σ mfix'] for a
+      REDUCED mfixpoint.  [whred1] never reduces inside a fixpoint's
+      definitions, so these four rules do not exist;
+    - [array_red_val], [array_red_def], [array_red_type] needed a
+      [cumul_Prim].  [whred1] has no rule for [tPrim] either;
+    - the two defects of [PCUICReduction.v] the earlier note reported,
+      [red_iota_rel]'s reduction premise where a typing premise was meant and
+      [red_iota_irrel]'s premise at [Cumul] where [Conv] is needed, are FIXED
+      (see TO_REVIEW.md section 18).  [wh_iota] mirrors [cumul_iota_rel]'s
+      typing premise, and [red_iota_irrel] is not a strategy step at all.
+
     The proof that works is induction on the TYPING derivation with the
-    [red1] step as a side hypothesis, not inversion of typing at each redex:
+    [whred1] step as a side hypothesis, not inversion of typing at each redex:
     the [type_Cumul] case is then [cumul_Cumul] applied to the induction
     hypothesis, which is exactly the re-indexing that inversion cannot
     perform (see below).  Rocq's generated eliminator for [typing] is usable,
@@ -133,22 +130,16 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     ([All_local_env_all], [sigT_all], [prod_all]), so the parameters of a
     case and the bodies of a fixpoint do get their hypotheses.
 
-    With that structure, most cases are direct.  [type_Rel] against
-    [red_rel] is a two line proof and was checked to go through; so do the
-    congruence rules ([abs_red_l], [abs_red_r], [letin_red_def],
-    [letin_red_ty], [letin_red_body], [app_red_l], [app_red_r],
-    [prod_red_l], [prod_red_r], [proj_red], [case_red_param],
-    [case_red_return], [case_red_discr], [case_red_brs]), each mapping onto
-    the [cumulSpec0] congruence of the same shape with the untouched
-    components filled in by [cumul_Refl]; and so do [red_delta],
-    [red_cofix_case], [red_cofix_proj] and [red_proj], whose [cumulSpec0]
-    counterparts conclude at a type supplied by a typing premise, which under
-    induction on typing is the ambient type index.  [evar_red] is vacuous,
-    since [typing] has no rule for [tEvar].
+    With that structure the congruences ([wh_app], [wh_case], [wh_proj_c],
+    [wh_fix_arg]) map onto the [cumulSpec0] congruence of the same shape with
+    the untouched components filled in by [cumul_Refl], and so do [wh_rel],
+    [wh_delta], [wh_cofix_case], [wh_cofix_proj], [wh_proj] and [wh_iota],
+    whose [cumulSpec0] counterparts conclude at a type supplied by a typing
+    premise, which under induction on typing is the ambient type index.
 
-    Nine rules do not go through, for five distinct reasons.
+    ** The three that remain, and they are the same three as everywhere else
 
-    1. [red_beta].  [cumul_beta] concludes at [B {0 := a}] where
+    1. [wh_beta].  [cumul_beta] concludes at [B {0 := a}] where
        [Σ ;;; Γ ,, vass na A |- t : B], so the lambda's typing has to be
        inverted.  Inversion of [Σ ;;; Γ |- tLambda na M b : T] has to chain
        the [type_Cumul] steps, and those chains do not compose in a TYPED
@@ -158,72 +149,33 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
        needs one type index.  Moving a conversion between types from
        [tSort s0] to [tSort s] would need [tSort s0 ≤s[Cumul] tSort s], which
        is false in general.  So an inversion lemma for [tLambda] is itself
-       an open statement on this branch, and it is what [red_beta] waits on.
+       an open statement on this branch, and it is what [wh_beta] waits on.
 
-    2. [red_zeta].  [type_LetIn] concludes at [tLetIn na b B A] and
+    2. [wh_zeta].  [type_LetIn] concludes at [tLetIn na b B A] and
        [cumul_zeta] at [A {0 := b}].  Bridging them is [cumul_Cumul], which
        demands [typing Σ Γ (tLetIn na b B A) (tSort s)], that is, validity.
        Validity is only conditional on this branch ([validity_mod] takes
        [validity_global Σ]).  This is the same re-indexing that
        PCUICValidity.v records as the client of [validity_sort].
 
-    3. [red_fix].  [cumul_fix] needs [is_relevant typing Σ Γ T] for the T it
+    3. [wh_fix].  [cumul_fix] needs [is_relevant typing Σ Γ T] for the T it
        concludes at, which under induction on typing is the ambient type
-       index; [red_fix] supplies relevance of ITS OWN [T], a possibly
+       index; [wh_fix] supplies relevance of ITS OWN [T], a possibly
        different type of the same term.  Transporting relevance between two
        types of one term is uniqueness of types plus
        Conversion/PCUICSortRelevance.v's [compare_sort_relevance], and
        uniqueness of types is not available here.
 
-    4. [fix_red_ty], [fix_red_body], [cofix_red_ty], [cofix_red_body].
-       [cumul_Fix] and [cumul_CoFix] ask for [fix_guard Σ Γ mfix'],
-       [wf_fixpoint Σ mfix'] and full typing of the REDUCED mfixpoint.  None
-       of the three survives a reduction inside a type or a body without
-       subject reduction, and the guard is an axiom.  [cumul_Fix]'s own
-       comment in PCUICCumulativitySpec.v says exactly this.
-
-    5. [array_red_val], [array_red_def], [array_red_type].  [cumulSpec0] has
-       NO rule for [tPrim]: [cumul_Prim] is commented out
-       (PCUICCumulativitySpec.v, just before the reduction rules), while
-       [typing] does have [type_Prim].  So reduction inside a primitive array
-       has no declarative counterpart at all, and these three cases are not
-       merely hard, they are underivable as the two relations stand.  This is
-       a gap in [cumulSpec0], not in the proof.
-
-    Two further rules of [red1] look like defects rather than difficulties,
-    and both are one line fixes in PCUICReduction.v, which is why they are
-    reported rather than worked around here.
-
-    6. [red_iota_rel] reads
-
-         Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c u) args ⇝ T ->
-         is_relevant typing Σ Γ T -> ...
-
-       The first premise uses the REDUCTION notation, so it is a recursive
-       [red1] premise, where the corresponding premise of [cumul_iota_rel]
-       (and of [red_fix] two rules below, and of [red_iota_irrel] just above)
-       is a TYPING premise, [... : T].  As written the rule demands that the
-       scrutinee reduce, so iota never fires on a scrutinee already in normal
-       form, and the [T] it binds is a reduct rather than a type, so
-       [is_relevant typing Σ Γ T] says nothing about the relevance of the
-       scrutinee's type, which is what [cumul_iota_rel] wants.  There is no
-       way to map this rule onto [cumul_iota_rel].  Not a soundness problem
-       (it only shrinks [red1]), but the mapping is impossible until the
-       [⇝] is a [:].
-
-    7. [red_iota_irrel] carries its branch premise at [<=s], that is at
-       [Cumul], while [cumul_iota_irrel] carries it at the [pb] of its own
-       conclusion.  [red1_cumulSpec] concludes at [Conv] (which is what
-       [red_typed_spec] and then [cc_red] need, since [cc_red] uses the
-       reduction sequences in both directions), so the premise is needed at
-       [Conv] and only [Cumul] is available.
+    So what is left is exactly inversion, validity and uniqueness of types,
+    the cluster the whole branch is blocked on, with nothing specific to
+    reduction in it any more.
 
     In the shape below the hypothesis [Σ ;;; Γ |- t : A] is what the two
     call sites in [red_typed_spec] supply; [red_typed] also has the target
     typed at [A], via [red_typed_source] of its tail, and that extra
-    hypothesis was checked not to unblock any of the seven cases above. *)
-Lemma red1_cumulSpec Γ t u A :
-  Σ ;;; Γ |- t : A -> red1 Σ Γ t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
+    hypothesis was checked not to unblock any of the three cases above. *)
+Lemma whred1_cumulSpec Γ t u A :
+  Σ ;;; Γ |- t : A -> whred1 Σ Γ t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
 Proof.
 Admitted.
 
@@ -241,7 +193,7 @@ Proof.
   induction 1 as [t ht|t v w ht r _ IH].
   - now apply cumul_Refl.
   - eapply cumul_Trans; [exact (typing_closed_context ht)| |exact IH].
-    eapply red1_cumulSpec; eassumption.
+    eapply whred1_cumulSpec; eassumption.
 Qed.
 
 (* ========================================================================== *)
@@ -336,7 +288,7 @@ Qed.
     script below discharges the checking layers and the neutral layers
     together, and the neutral-layer form of (O3) comes out as a projection
     rather than as a second copy of the proof. *)
-Lemma algo_impl_spec_all Γ pb :
+Lemma algo_impl_spec_all (hO14 : @NeutralPrincipalTypeStatement cf) Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
@@ -361,7 +313,7 @@ Proof.
       1: now apply spec_sym_pb, red_typed_spec, rA. }
 
   (* --- cnw_red -------------------------------------------------------- *)
-  17:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
+  19:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
        eapply cumul_Cumul with (A := A') (s := s).
        1: now apply spec_conv_pb.
        1: (eapply red_typed_target; eassumption).
@@ -371,8 +323,20 @@ Proof.
   (* --- cd_Refl -------------------------------------------------------- *)
   1:{ intros Γ' pb' t' A' ht. now apply cumul_Refl. }
 
-  (* --- cd_ne ---------------------------------------------------------- *)
-  1:{ intros Γ' pb' t' u' A' c IH. now apply spec_conv_pb. }
+  (* --- cd_ne: [ne-ins].  The comparison is at [M] and the conclusion at
+         [A'], and the rule relates them by nothing, so moving between them is
+         (O14), principality of the inferred type of a neutral. ------------- *)
+  1:{ intros Γ' pb' t' u' A' M ht hu hne c IH.
+      destruct (hO14 Σ Γ' t' u' M A' wfΣ c ht) as (sA & hsA & hcum).
+      eapply cumul_Cumul with (A := M) (s := sA);
+        [now apply spec_conv_pb|exact hsA|exact hcum]. }
+
+  (* --- cd_ne_type: the same, at a sort ------------------------------- *)
+  (* --- cd_ne_type: the inferred type IS the sort, so no (O14) here ----- *)
+  1:{ intros Γ' pb' t' u' s c IH. now apply spec_conv_pb. }
+
+  (* --- cd_ne_ind: [ℕ-ins] generalised; same shape as [cd_ne] ---------- *)
+  1:{ intros Γ' pb' t' u' i univ args c IH. now apply spec_conv_pb. }
 
   (* --- cd_PI ---------------------------------------------------------- *)
   1:{ intros Γ' pb' t' u' A' ht hu hi. now eapply cumul_PI. }
@@ -461,14 +425,14 @@ Qed.
 (** (O3) at the checking layer, in the shape [algo_impl_spec] had.  The
     [is_closed_context Γ] hypothesis is kept so the statement is unchanged;
     it is no longer needed, see the head of this file. *)
-Lemma algo_impl_spec Γ pb t u A :
+Lemma algo_impl_spec (hO14 : @NeutralPrincipalTypeStatement cf) Γ pb t u A :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> is_closed_context Γ -> Σ ;;; Γ ⊢ t ≤S[pb] u : A.
-Proof. intros d _. exact ((algo_impl_spec_all Γ pb).1 t u A d). Qed.
+Proof. intros d _. exact ((algo_impl_spec_all hO14 Γ pb).1 t u A d). Qed.
 
 (** (O3) at the neutral layer, where the type is inferred. *)
-Lemma neutral_impl_spec Γ pb t u A :
+Lemma neutral_impl_spec (hO14 : @NeutralPrincipalTypeStatement cf) Γ pb t u A :
   Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A.
-Proof. exact ((algo_impl_spec_all Γ pb).2.2.1 t u A). Qed.
+Proof. exact ((algo_impl_spec_all hO14 Γ pb).2.2.1 t u A). Qed.
 
 End Easy.
 
@@ -479,23 +443,27 @@ End Easy.
 (*  stated in [OpenStatements] cannot drift apart.                             *)
 (* ========================================================================== *)
 
-(** (O2), verbatim.  This is [red1_cumulSpec] and is therefore still open. *)
-Lemma O2_red1_cumulSpec {cf : checker_flags} : @Red1CumulSpecStatement cf.
-Proof. intros Σ Γ t u A wfΣ ht r. now eapply (@red1_cumulSpec cf Σ wfΣ). Qed.
+(** (O2), verbatim.  This is [whred1_cumulSpec] and is therefore still open. *)
+Lemma O2_whred1_cumulSpec {cf : checker_flags} : @Whred1CumulSpecStatement cf.
+Proof. intros Σ Γ t u A wfΣ ht r. now eapply (@whred1_cumulSpec cf Σ wfΣ). Qed.
 
-(** (O3), verbatim, at the checking layer.  PROVED. *)
-Lemma O3_algo_impl_spec {cf : checker_flags} : @AlgoImpliesSpecStatement cf.
+(** (O3), verbatim, at the checking layer.  PROVED, now modulo (O14): the
+    [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
+    the type of the conclusion by nothing, so bridging them is principality. *)
+Lemma O3_algo_impl_spec {cf : checker_flags} :
+  @NeutralPrincipalTypeStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
-  intros Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ Γ pb).1 t u A d).
+  intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
+  exact ((@algo_impl_spec_all cf Σ wfΣ hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
-Lemma O3_neutral_impl_spec {cf : checker_flags} : @NeutralImpliesSpecStatement cf.
+Lemma O3_neutral_impl_spec {cf : checker_flags} :
+  @NeutralPrincipalTypeStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
-  intros Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ Γ Conv).2.2.1 t u A d).
+  intros hO14 Σ Γ t u A wfΣ wfΓ d.
+  exact ((@algo_impl_spec_all cf Σ wfΣ hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine] alone; the [wf_local]

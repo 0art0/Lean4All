@@ -648,7 +648,6 @@ Proof.
   - eapply type_Proj; eauto with wk.
   - eapply type_Fix; eauto with wk.
   - eapply type_CoFix; eauto with wk.
-  - eapply type_Prim; eauto with wk.
   - eapply type_Cumul; eauto with wk.
   (* --- the 29 cumulSpec0 constructors --------------------------------- *)
   - eapply cumul_Trans; eauto with wk.

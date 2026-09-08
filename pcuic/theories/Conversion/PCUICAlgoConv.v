@@ -303,7 +303,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
-     PCUICCumulativitySpec PCUICTyping PCUICReduction.
+     PCUICCumulativitySpec PCUICTyping PCUICReduction
+     PCUICContextConversionTyp PCUICNormal.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -320,32 +321,14 @@ Scheme All for Alli.
 (* ========================================================================== *)
 (** * Weak head normal forms                                                  *)
 (*                                                                            *)
-(*  PCUICNormal.v is not on this branch, so these are defined here.  They are  *)
-(*  a COARSE over-approximation on purpose; see design note, section 4.        *)
-(*  [whne] does not check that a [tConst] lacks a body, nor that a stuck       *)
-(*  [tFix] really is stuck, nor that a [tCase] scrutinee is not a [tCoFix].    *)
-(*  Every such omission enlarges the relation, which is the safe direction.    *)
+(*  [whne] and [whnf] now live in Conversion/PCUICNormal.v, together with the  *)
+(*  deterministic weak head reduction [whred1] they are the normal forms of.   *)
+(*  They used to be defined here as a coarse over-approximation, which made    *)
+(*  the weak head normal form of a term non-unique and left [cd_ne] of (O4)     *)
+(*  waiting on confluence.  The sharp versions are indexed by [Σ] and [Γ],     *)
+(*  since whether a [tRel] or a [tConst] is blocked depends on whether it has  *)
+(*  a body there.                                                              *)
 (* ========================================================================== *)
-
-Inductive whne : term -> Type :=
-| whne_tRel i : whne (tRel i)
-| whne_tVar id : whne (tVar id)
-| whne_tEvar n l : whne (tEvar n l)
-| whne_tConst c u : whne (tConst c u)
-| whne_tFix mfix idx : whne (tFix mfix idx)
-| whne_tCoFix mfix idx : whne (tCoFix mfix idx)
-| whne_tApp t a : whne t -> whne (tApp t a)
-| whne_tCase ci p c brs : whne c -> whne (tCase ci p c brs)
-| whne_tProj p c : whne c -> whne (tProj p c).
-
-Inductive whnf : term -> Type :=
-| whnf_ne t : whne t -> whnf t
-| whnf_tSort s : whnf (tSort s)
-| whnf_tProd na A B : whnf (tProd na A B)
-| whnf_tLambda na A t : whnf (tLambda na A t)
-| whnf_tInd i u args : whnf (mkApps (tInd i u) args)
-| whnf_tConstruct i k u args : whnf (mkApps (tConstruct i k u) args)
-| whnf_tPrim p : whnf (tPrim p).
 
 (* ========================================================================== *)
 (** * Typed reduction sequences                                               *)
@@ -367,7 +350,12 @@ Inductive red_typed {cf : checker_flags}
 | red_typed_refl t : typing Σ Γ t A -> red_typed typing Σ Γ A t t
 | red_typed_step t v u :
     typing Σ Γ t A ->
-    red1 Σ Γ t v ->
+    (* The DETERMINISTIC weak head step, not an arbitrary [red1].  With an
+       arbitrary step a term has many weak head normal forms and [cc_red]
+       determines nothing; with this one it has at most one, by
+       [whred1_det] and [whnf_whred1].  Everything [whred1] does is a [red1]
+       step ([whred1_red1]), so the relation only shrinks. *)
+    whred1 Σ Γ t v ->
     red_typed typing Σ Γ A v u ->
     red_typed typing Σ Γ A t u.
 
@@ -395,9 +383,9 @@ Inductive conv_check {cf : checker_flags}
 
 | cc_red : forall t u A B t' u' s,
     typing Σ Γ A (tSort s) ->
-    red_typed typing Σ Γ (tSort s) A B ->  whnf B ->
-    red_typed typing Σ Γ B t t' ->         whnf t' ->
-    red_typed typing Σ Γ B u u' ->         whnf u' ->
+    red_typed typing Σ Γ (tSort s) A B ->  whnf Σ Γ B ->
+    red_typed typing Σ Γ B t t' ->         whnf Σ Γ t' ->
+    red_typed typing Σ Γ B u u' ->         whnf Σ Γ u' ->
     Σ ;;; Γ ⊢ t' ≤↓[pb] u' : B ->
     Σ ;;; Γ ⊢ t ≤↑[pb] u : A
 
@@ -416,9 +404,48 @@ with conv_whnf {cf : checker_flags}
 (* --- the neutral layer, injected.  logrel-mltt's [ne-ins].  That rule also
        demands [Neutral A]; omitting it enlarges the relation, which is the
        safe direction, and it costs nothing in the easy direction. ---------- *)
-| cd_ne : forall t u A,
-    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ A ->
+(** logrel-mltt's [ne-ins], transcribed:
+
+      [ne-ins : Γ ⊢ k ∷ N -> Γ ⊢ l ∷ N -> Neutral N -> Γ ⊢ k ~ l ↓! M ->
+                Γ ⊢ k [conv↓] l ∷ N]
+
+    Note what it does NOT say.  The inferred type [M] of the neutral
+    comparison and the type [N] the conclusion is at are related by nothing at
+    all: [N] comes from the two typing premises, and the only condition on it
+    is that it be NEUTRAL.  An earlier version of this rule here read
+    [t ~↓[Conv] u ▹ A -> t ≤↓[pb] u : A], reading the conclusion type off the
+    comparison; that is what left type conversion (O4) stuck at this rule. *)
+| cd_ne : forall t u A M,
+    typing Σ Γ t A ->
+    typing Σ Γ u A ->
+    whne Σ Γ A ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
     Σ ;;; Γ ⊢ t ≤↓[pb] u : A
+
+(** logrel-mltt keeps a separate judgement for TYPES, whose neutral rule is
+    [ne : Γ ⊢ K ~ L ↓! U -> Γ ⊢ K [conv↓] L].  Here types are compared at a
+    sort by the same judgement, so that rule appears as a second neutral case:
+    [cd_ne] above cannot cover it, since a sort is not neutral.  The
+    The inferred type of the comparison IS the sort, as in [ne]; there are no
+    separate typing premises and no carried neutrality.  An earlier version
+    carried both, which made type conversion easier at this rule but was not
+    the rule of the reference. *)
+| cd_ne_type : forall t u s,
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ tSort s ->
+    Σ ;;; Γ ⊢ t ≤↓[pb] u : tSort s
+
+(** logrel-mltt's [ℕ-ins], which compares two NEUTRALS at an inductive type.
+    It is stated there once, at [ℕ], because that development has exactly one
+    inductive type; here it is a rule about an arbitrary applied inductive.
+    [cd_ne] cannot cover it, since an applied inductive is a value and not
+    neutral, and [cd_Construct] covers only canonical terms, so without this
+    rule two neutrals of inductive type could not be compared at all.
+
+    As in [cd_ne_type], the inferred type of the comparison IS the inductive
+    type, so the rule has no premises beyond the comparison itself. *)
+| cd_ne_ind : forall t u i univ args,
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ mkApps (tInd i univ) args ->
+    Σ ;;; Γ ⊢ t ≤↓[pb] u : mkApps (tInd i univ) args
 
 (* --- proof irrelevance.  Verbatim [cumul_PI].  A checker resolves the
        overlap with every other rule by testing irrelevance of the whnf of the
@@ -436,7 +463,7 @@ with conv_whnf {cf : checker_flags}
     lift_typing typing Σ Γ (j_vass na A) ->
     typing Σ Γ t (tProd na A B) ->
     typing Σ Γ u (tProd na A B) ->
-    whnf t -> whnf u ->
+    whnf Σ Γ t -> whnf Σ Γ u ->
     Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0) ≤↑[Conv] tApp (lift0 1 u) (tRel 0) : B ->
     Σ ;;; Γ ⊢ t ≤↓[pb] u : tProd na A B
 
@@ -452,7 +479,7 @@ with conv_whnf {cf : checker_flags}
     #|args| = nargs ->
     typing Σ Γ t (mkApps (tInd ind univ) args) ->
     typing Σ Γ u (mkApps (tInd ind univ) args) ->
-    whnf t -> whnf u ->
+    whnf Σ Γ t -> whnf Σ Γ u ->
     Alli (fun i pd =>
             Σ ;;; Γ ⊢ tProj (mkProjection ind nargs i) t
                  ≤↑[Conv] tProj (mkProjection ind nargs i) u
@@ -611,7 +638,7 @@ with conv_ne_whnf {cf : checker_flags}
     Σ ;;; Γ ⊢ t ~↑[Conv] u ▹ A ->
     typing Σ Γ A (tSort s) ->
     red_typed typing Σ Γ (tSort s) A B ->
-    whnf B ->
+    whnf Σ Γ B ->
     Σ ;;; Γ ⊢ t ~↓[pb] u ▹ B
 
 where " Σ ;;; Γ ⊢ t ≤↑[ pb ] u : A" := (@conv_check _ _ Σ Γ pb t u A) : type_scope
@@ -684,6 +711,39 @@ Notation " Σ ;;; Γ ⊢ t ~W[ pb ] u ▹ A " := (@conv_ne_whnf _ typing Σ Γ p
 Notation " Σ ;;; Γ ⊢ t ≤S[ pb ] u : A " := (@cumulSpec0 _ typing Σ Γ pb t u A)
   (at level 50, Γ, t, u at next level) : type_scope.
 
+(* ========================================================================== *)
+(** * Adapters for the nested premises                                        *)
+(*                                                                            *)
+(*  [conv_mutrect] hands the induction hypothesis for a nested [All3], [All2]  *)
+(*  or [Alli] premise as the parametricity lifting [Scheme All] generates for  *)
+(*  it, which is a second structure over the first rather than a hypothesis    *)
+(*  per element.  These turn one into the other.                               *)
+(* ========================================================================== *)
+
+Lemma All3_all_impl {A B C} {R : A -> B -> C -> Type}
+  {PR : forall a b c, R a b c -> Type} {Q : A -> B -> C -> Type}
+  {l l' l''} {a : All3 R l l' l''} :
+  All3_all A B C R PR l l' l'' a ->
+  (forall x y z r, PR x y z r -> Q x y z) ->
+  All3 Q l l' l''.
+Proof. intros h H. induction h; constructor; eauto. Qed.
+
+Lemma All2_all_impl {A B} {R : A -> B -> Type}
+  {PR : forall a b, R a b -> Type} {Q : A -> B -> Type}
+  {l l'} {a : All2 R l l'} :
+  All2_all A B R PR l l' a ->
+  (forall x y r, PR x y r -> Q x y) ->
+  All2 Q l l'.
+Proof. intros h H. induction h; constructor; eauto. Qed.
+
+Lemma Alli_all_impl {A} {P : nat -> A -> Type}
+  {PP : forall n a, P n a -> Type} {Q : nat -> A -> Type}
+  {n l} {a : Alli P n l} :
+  Alli_all A P PP n l a ->
+  (forall i x r, PP i x r -> Q i x) ->
+  Alli Q n l.
+Proof. intros h H. induction h; constructor; eauto. Qed.
+
 (** Reflexivity.  This is NOT a [Reflexive] instance and cannot be one: the
     relation is ternary and reflexivity holds only on well-typed terms.
     Upstream's [cumul_refl'] and [conv_refl'] are unconditional [Reflexive]
@@ -693,8 +753,8 @@ Lemma conv_whnf_refl {cf} tying Σ Γ pb t A :
   tying Σ Γ t A -> @conv_whnf cf tying Σ Γ pb t t A.
 Proof. intro; constructor; assumption. Qed.
 
-Lemma conv_check_refl {cf} tying Σ Γ pb t A s :
-  tying Σ Γ t A -> tying Σ Γ A (tSort s) -> whnf A -> whnf t ->
+Lemma conv_check_refl {cf} tying (Σ : global_env_ext) (Γ : context) pb t A s :
+  tying Σ Γ t A -> tying Σ Γ A (tSort s) -> whnf Σ Γ A -> whnf Σ Γ t ->
   @conv_check cf tying Σ Γ pb t t A.
 Proof.
   intros ht hA hwA hwt.
@@ -744,14 +804,20 @@ Section OpenStatements.
     forall (Σ : global_env_ext) Γ t u A,
       wf Σ -> Σ ;;; Γ |- t : A -> red1 Σ Γ t u -> Σ ;;; Γ |- u : A.
 
-  (** (O2) One reduction step is a conversion in the declarative system: the
-      workhorse of the easy direction.  Not free: every [red1] rule has a
+  (** (O2) One STRATEGY step is a conversion in the declarative system: the
+      workhorse of the easy direction.  Not free: every [whred1] rule has a
       matching [cumulSpec0] rule, but the [cumulSpec0] one carries typing
-      premises that [red1] does not, and concludes at the natural type of the
-      redex rather than at an arbitrary [A]. *)
-  Definition Red1CumulSpecStatement :=
+      premises that [whred1] does not, and concludes at the natural type of the
+      redex rather than at an arbitrary [A].
+
+      Stated at [whred1] rather than at [red1], which is what [red_typed] now
+      carries.  That is strictly easier: [whred1] has no congruence under a
+      binder and none inside a fixpoint's definitions, so the four cases
+      ([fix_red_ty], [fix_red_body], [cofix_red_ty], [cofix_red_body]) that
+      needed subject reduction simply do not arise. *)
+  Definition Whred1CumulSpecStatement :=
     forall (Σ : global_env_ext) Γ t u A,
-      wf Σ -> Σ ;;; Γ |- t : A -> red1 Σ Γ t u ->
+      wf Σ -> Σ ;;; Γ |- t : A -> whred1 Σ Γ t u ->
       Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
 
   (** (O3) The easy direction, over all four judgements simultaneously.  By
@@ -861,27 +927,74 @@ Section OpenStatements.
            0 idecl.(ind_projs) ->
       Σ ;;; Γ ⊢ t ≤S[pb] u : mkApps (tInd ind univ) args.
 
-  (** (O11) [whnf] here is a coarse over-approximation (design note, section
-      4).  A decision procedure needs the sharp one: no [tConst] with a body,
-      no [tFix] whose recursive argument is a constructor application, no
-      [tCase] or [tProj] on a [tCoFix].  Sharpening it shrinks the relation,
-      so completeness has to be re-checked, which is this statement. *)
-  Definition WhnfSharpeningStatement :=
-    forall (Σ : global_env_ext) Γ t,
-      wf Σ -> whnf t -> (∑ u, red1 Σ Γ t u) -> unit.
-      (* placeholder shape: the real statement is that the sharp whnf is
-         reached by [red_typed] from any coarse whnf, so replacing the guard
-         loses nothing.  It cannot be stated before the sharp [whnf] exists. *)
+  (** (O11) [whnf] used to be a coarse over-approximation defined in this file,
+      and this statement was a placeholder for sharpening it.  That is DONE:
+      Conversion/PCUICNormal.v has the sharp [whnf], the deterministic weak
+      head reduction [whred1] it is the normal form of, and the two facts the
+      sharpening was for, [whred1_det] and [whnf_whred1].  Together they say a
+      term has at most one weak head normal form, which is what [cd_ne] of (O4)
+      was waiting on.
+
+      What remains under this number is the other half, PROGRESS: a well typed
+      term is either a weak head normal form or it steps.  That is what makes
+      [cc_red] constructible, so it is needed for completeness (O8) but NOT for
+      (O4), which only needs uniqueness.  It is genuinely hard: the [tCase],
+      [tProj] and [tFix] cases need that a well typed scrutinee of inductive
+      type is a constructor application or neutral. *)
+  Definition WhnfProgressStatement :=
+    forall (Σ : global_env_ext) Γ t A,
+      wf Σ -> Σ ;;; Γ |- t : A ->
+      whnf Σ Γ t + (∑ v, whred1 Σ Γ t v).
+
+  (** (O14) The inferred type of a neutral is below every type the term has.
+
+      This is what [cd_ne] and [cd_ne_type] now ask of SOUNDNESS (O3), and it
+      replaces the transport statement that stood here.  Following
+      logrel-mltt's [ne-ins], those rules relate the inferred type [M] of the
+      comparison to the type [A] of the conclusion by nothing at all, so
+      turning [t ≤S[Conv] u : M] into [t ≤S[pb] u : A] needs a conversion
+      between the two types, and it is available in one direction only: [M] is
+      the PRINCIPAL type of the neutral, so it sits below [A].
+
+      In logrel-mltt this is free, since types there are unique.  In PCUIC it
+      is principality, which is the same cluster as validity and inversion.
+      The trade is deliberate: the earlier shape of [cd_ne] made this side
+      free and left (O4) stuck instead, and (O4) is the statement completeness
+      is downstream of. *)
+  (* The sort is an OUTPUT, so that a client does not have to supply validity
+     of [A] separately; principality gives both at once. *)
+  Definition NeutralPrincipalTypeStatement :=
+    forall (Σ : global_env_ext) Γ t u M A,
+      wf Σ ->
+      Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
+      Σ ;;; Γ |- t : A ->
+      ∑ s, (Σ ;;; Γ |- A : tSort s) × (Σ ;;; Γ ⊢ M ≤S[Cumul] A : tSort s).
 
   (** (O12) Stability under context conversion, which symmetry at [cd_Prod]
       needs: the codomain premise lives in [Γ ,, vass na a] and the swapped
       rule needs it in [Γ ,, vass na' a']. *)
+  (* Restated with the hypotheses the analysis in TO_REVIEW.md section 13
+     showed it needs, and which are now all available:
+
+     - the DECORATED context relation [cumul_ctx], because every rule carries
+       typing derivations and [context_cumulativity_typing] is what moves
+       those; a relation carrying only [conv_check] derivations, as this
+       statement used to have, is not strong enough to feed it;
+     - [wf_local Σ Δ], for the same reason;
+     - [ctx_bodies_eq Δ Γ], because the strategy is context sensitive at
+       [wh_rel], which unfolds the body stored at a variable, and [whne_tRel]
+       is blocked exactly when there is none.  The intended client, [cd_eta_fun]
+       under type conversion, extends by a [vass], so this costs it nothing.
+
+     The third obstruction section 13 recorded, [cn_Rel] reading its type off
+     the context, is gone: that rule now takes its type from a typing premise. *)
   Definition ContextConversionStatement :=
     forall (Σ : global_env_ext) Γ Δ pb t u A,
       wf Σ ->
+      cumul_ctx Σ Δ Γ ->
+      wf_local Σ Δ ->
+      ctx_bodies_eq Δ Γ ->
       Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
-      All2_fold (fun Γ' Δ' => All_decls_alpha_pb Conv
-                   (fun pb x y T => @conv_check _ typing Σ Γ' pb x y T)) Γ Δ ->
       Σ ;;; Δ ⊢ t ≤A[pb] u : A.
 
   (** (O13) Reduction absorbed into [cc_red]: a [red_typed] prefix on either

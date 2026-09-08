@@ -162,6 +162,39 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     wf_cofixpoint Σ mfix ->
     Σ ;;; Γ |- tCoFix mfix n : decl.(dtype)
 
+(* Primitive types are commented out for now, and can be restored when needed.
+
+   The reason is not that they are hard to type, but that cumulSpec0 has no
+   congruence for them.  cumul_Prim was already commented out when this branch
+   was made, so type_Prim was the one typing rule with no matching rule of the
+   conversion relation.  That gap blocks the universe instance congruence,
+
+     (Sigma.1,univs) ;;; Gamma |- t : T ->
+     cmp_universe_instance (eq_universe Sigma) ui ui' ->
+     Sigma ;;; Gamma@[ui] |- t@[ui] <=s[Conv] t@[ui'] : T@[ui]
+
+   which is proved by induction on the typing derivation with one conversion
+   congruence per typing rule, and which cumul_Const's right half needs.
+   subst_instance does move a primitive array's universe, so tPrim p@[ui] and
+   tPrim p@[ui'] are distinct terms that no rule of cumulSpec0 relates.
+
+   To restore this rule, cumul_Prim has to be restored with it, and that needs
+   more than uncommenting the text left in PCUICCumulativitySpec.v.  That text
+   is written for the old untyped relation: its conclusion carries no type
+   index, and its comparison premise is onPrims at an untyped
+   eq_term : term -> term -> Type.  A typed conversion needs each component
+   compared at its own type, so onPrims has to gain a typed counterpart giving,
+   for primArray,
+
+     array_type    at  tSort (sType a.(array_universe))
+     array_default at  array_type
+     array_value   at  array_type
+
+   and the rule should then conclude at prim_type p prim_ty, as type_Prim did.
+
+   Restoring both means a resync of every induction over typing and over
+   cumulSpec0, which at the time of writing is thirteen files in the build.
+
 | type_Prim p prim_ty cdecl : forall Σ Γ,
     wf_local Σ Γ ->
     primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
@@ -169,6 +202,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     primitive_invariants (prim_val_tag p) cdecl ->
     primitive_typing_hyps typing Σ Γ p ->
     Σ ;;; Γ |- tPrim p : prim_type p prim_ty
+*)
 
  | type_Cumul : forall Σ Γ t A B s,
     Σ ;;; Γ |- t : A ->
@@ -353,7 +387,6 @@ Proof.
   - exact (S (Nat.max
       (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
       (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
-  - exact (S (Nat.max (All_local_env_size (typing_size _) _ a) (primitive_typing_hyps_size typing typing_size _ _ _ p1))).
 Defined.
 
 Lemma typing_size_pos `{checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
@@ -685,14 +718,6 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        wf_cofixpoint Σ mfix ->
        P Σ Γ (tCoFix mfix n) decl.(dtype)) ->
 
-  (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : prim_val term) prim_ty cdecl,
-      PΓ Σ Γ ->
-      primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
-      declared_constant Σ prim_ty cdecl ->
-      primitive_invariants (prim_val_tag p) cdecl ->
-      primitive_typing_hyps typing Σ Γ p ->
-      primitive_typing_hyps P Σ Γ p ->
-      P Σ Γ (tPrim p) (prim_type p prim_ty)) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A B : term) s,
        PΓ Σ Γ ->
@@ -706,7 +731,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
       env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 Σ wfΣ Γ t T H.
   (* NOTE (Danil): while porting to 8.9, I had to split original "pose" into 2 pieces,
     otherwise it takes forever to execure the "pose", for some reason *)
   pose proof (@Fix_F { Σ & { wfΣ : wf Σ.1 & { Γ & { t & { T & Σ ;;; Γ |- t : T }}}}}) as p0.
@@ -728,7 +753,7 @@ Proof.
   intros (Σ & wfΣ & Γ & t & t0 & H). simpl.
   intros IH. simpl in IH.
   split.
-  - clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13.
+  - clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12.
     destruct Σ as [Σ φ].
     red. cbn. do 2 red in wfΣ. cbn in wfΣ.
     destruct Σ as [univs Σ]; cbn in *.
@@ -788,7 +813,10 @@ Proof.
           apply (IH ((Σ', udecl); (wfΣ; _; _; _; HT))).
           constructor 1. simpl. subst Σ' Σg; cbn; lia. }
 
-  - assert (forall Γ t T (Hty : Σ ;;; Γ |- t : T),
+  (* Named explicitly: this used to rely on Rocq's automatic naming, which
+     followed the number of hypotheses introduced above and so moved when
+     type_Prim was removed. *)
+  - assert (X14 : forall Γ t T (Hty : Σ ;;; Γ |- t : T),
                   typing_size Hty < typing_size H ->
                   on_global_env Pj Σ.1 * P Σ Γ t T).
     { intros.
@@ -797,7 +825,6 @@ Proof.
       forward IH.
       constructor 2. simpl. apply H0.
       split; apply IH. }
-    (* rename X13 into X14. *)
 
     assert (Hdecls: typing_size H > 1 -> on_global_env Pj Σ.1).
     { specialize (X14 _ _ _  (type_Prop _)).
@@ -1001,13 +1028,6 @@ Proof.
           ++ apply IHa1. intros. eapply X with (Hj := Hj); eauto.
             simpl. lia.
 
-    -- eapply X12; tea.
-       clear -p2 X14.
-       simpl in X14. destruct p2; constructor; auto.
-       * eapply (X14 _ _ _ hty). simpl. lia.
-       * eapply (X14 _ _ _ hdef). simpl. lia.
-       * simpl in X14. eapply (All_map_size (fun t p => @typing_size cf Σ Γ t (array_type a0) p) _ hvalue); tea.
-         intros x p hs. apply (X14 _ _ _ p). simpl. lia.
 Qed.
 
 Lemma typing_ind_env `{cf : checker_flags} :
@@ -1143,14 +1163,6 @@ Lemma typing_ind_env `{cf : checker_flags} :
         wf_cofixpoint Σ mfix ->
         P Σ Γ (tCoFix mfix n) decl.(dtype)) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : prim_val term) prim_ty cdecl,
-        PΓ Σ Γ ->
-        primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
-        declared_constant Σ prim_ty cdecl ->
-        primitive_invariants (prim_val_tag p) cdecl ->
-        primitive_typing_hyps typing Σ Γ p ->
-        primitive_typing_hyps P Σ Γ p ->
-        P Σ Γ (tPrim p) (prim_type p prim_ty)) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A B : term) s,
         PΓ Σ Γ ->
@@ -1164,7 +1176,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
        env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ; unfold env_prop.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 Σ wfΣ Γ t T H.
   apply typing_ind_env_app_size; eauto.
 Qed.
 

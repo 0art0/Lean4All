@@ -496,16 +496,7 @@ Proof using All.
         rewrite map_map_compose. now rewrite subst_instance_check_one_cofix.
     + reflexivity.
 
-  (* T14. type_Prim *)
-  - intros Γ p prim_ty cdecl wfΓ hp hdecl pinv IH u univs cu.
-    cbn. rewrite subst_instance_prim_type. econstructor.
-    * exact (wfl_su wfΓ cu).
-    * rewrite subst_instance_prim_val_tag //.
-    * exact hdecl.
-    * rewrite subst_instance_prim_val_tag //.
-    * exact (prim_hyps_su IH cu).
-
-  (* T15. type_Cumul *)
+  (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum u univs cu.
     eapply type_Cumul.
     + exact (iht _ _ cu).

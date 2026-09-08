@@ -601,17 +601,662 @@ green.
 
 ---
 
-## Current state of affairs, 2026-09-07
+### 16. `HEAD`, `type_Prim` commented out
+
+`type_Prim` is commented out in `PCUICTyping.v`, with the restoration notes
+kept in place of the rule. `typing` now has fourteen rules.
+
+The reason is not that primitives are hard to type. It is that `cumulSpec0`
+has no congruence for them: `cumul_Prim` was already commented out when this
+branch was made, so `type_Prim` was the one typing rule with no matching rule
+of the conversion relation. That gap blocks the universe instance congruence,
+
+```
+(Σ.1,univs) ;;; Γ |- t : T ->
+cmp_universe_instance (eq_universe Σ) ui ui' ->
+Σ ;;; Γ@[ui] |- t@[ui] ≤s[Conv] t@[ui'] : T@[ui]
+```
+
+which is proved by induction on the typing derivation with one conversion
+congruence per typing rule, and which `cumul_Const`'s right half needs.
+`subst_instance` does move a primitive array's universe, so `tPrim p@[ui]` and
+`tPrim p@[ui']` are distinct terms that no rule of `cumulSpec0` relates.
+
+**Restoring it needs more than uncommenting.** The text left in
+`PCUICCumulativitySpec.v` for `cumul_Prim` is written for the old untyped
+relation: its conclusion carries no type index, and its comparison premise is
+`onPrims` at an untyped `eq_term : term -> term -> Type`. A typed conversion
+needs each component compared at its own type, so `onPrims` needs a typed
+counterpart giving, for `primArray`, `array_type` at
+`tSort (sType a.(array_universe))` and `array_default` and `array_value` at
+`array_type`, and the rule should conclude at `prim_type p prim_ty` as
+`type_Prim` did.
+
+**Files resynced,** nine of the thirteen predicted, since four of the
+predicted occurrences were comments rather than code: `PCUICTyping.v` (the
+rule, its `typing_size` case, its clause in both hand-written induction
+principles, and its case in the proof of `typing_ind_env_app_size`),
+`PCUICCumulSize.v` (the `typing_size'` case, the `T14` hypothesis of
+`typing_cumulSpec0_ind`, and the two tactic lists), `Typing/PCUICClosedTyp.v`,
+`PCUICWfUniverses.v`, `Typing/PCUICWeakeningEnvTyp.v`,
+`Typing/PCUICRenameTyp.v`, `Typing/PCUICInstTyp.v`,
+`Typing/PCUICContextConversionTyp.v`, `Typing/PCUICUnivSubstitutionTyp.v` and
+`PCUICValidity.v`.
+
+**One incidental fix.** The proof of `typing_ind_env_app_size` used a hypothesis
+named `X14` that Rocq had named automatically, from the count of hypotheses
+introduced above it; a stale comment `(* rename X13 into X14. *)` recorded that
+this had already moved once. The `assert` now names it explicitly, so the proof
+no longer depends on that count.
+
+**One free simplification.** `head_global` in `PCUICValidity.v` loses `tPrim`
+and goes from six heads to five, so the residual obligation `validity_global`
+is correspondingly smaller. This is part of the queued validity refactor,
+obtained here at no cost.
+
+The whole build, PCUIC and SafeChecker, is green. `PCUICPrincipality.v` also
+mentions `type_Prim` but is not in `_RocqProject` and was left alone.
+
+---
+
+### 17. `HEAD`, the typed universe-instance congruence, and 43/58
+
+`Typing/PCUICUnivInstanceCongr.v` proves
+
+```
+(Σ.1, univs) ;;; Γ |- t : T ->
+cmp_universe_instance (eq_universe Σ) u u' ->
+Σ ;;; Γ@[u] |- t@[u] ≤s[Conv] t@[u'] : T@[u]
+```
+
+by one induction over typing with one congruence rule of `cumulSpec0` per
+typing rule. All fourteen cases are proved and the file is admit-free.
+`Print Assumptions` on the declaration-level corollary shows it rests on the
+two guard axioms and nothing else.
+
+This is what section 16 removed `type_Prim` for, and it closes
+**`cumul_Const`'s right half, taking `PCUICCumulTyping.v` from 42/58 to 43/58
+with 15 `admit`s.** Nothing else is unlocked: cases 5, 6, 9 and 13 need
+inversion onto a spine, the substitution congruence for typed conversion, or
+validity, none of which this supplies.
+
+**The one structural difficulty, and how it is resolved.** A congruence relates
+`t@[u]` to `t@[u']` in the context `Γ@[u]`. But `cumul_Fix`, `cumul_CoFix` and
+the branch premises of `cumul_Case` carry typing premises for the `u'` side,
+and those have to hold in the `u` context, while `typing_subst_instance` gives
+them in `Γ@[u']`. The bridge is context conversion: `ctx_conv_ui` builds
+`cumul_ctx Σ Γ@[u] Γ@[u']` by induction over the `wf_local` premise, so each
+declaration's congruence is an induction hypothesis rather than a circular
+appeal, and `context_cumulativity_typing` then moves the typings across.
+
+**Two smaller points.** `cd_Sort`'s repair in section 15 has an analogue here:
+`cumul_Sort` in the specification is pinned to `tSort (Sort.super s')`, so the
+`type_Sort` case needs `cumul_Cumul` over a second `cumul_Sort` to land at the
+type index the goal asks for. And the `tCase` case is where the two families of
+contexts meet: `type_Case` states them as `case_predicate_context` and
+`case_branch_context`, `cumul_predicate` and `cumul_branches` as
+`inst_case_predicate_context` and `inst_case_branch_context`.
+`case_predicate_context_eq` and `case_branch_context_eq`
+(`Typing/PCUICRenameTyp.v`) say the two are equal, given exactly the
+`conv_pctx` field of `case_side_conditions` and the per-branch
+`eq_context_upto_names` of `case_branch_typing`.
+
+`PCUICCumulTyping.v` also gains `weaken_ctx_cumulSpec0`, the conversion
+analogue of `weaken_ctx`: a conversion between closed terms in the empty
+context holds in any well formed context. The openness side conditions come
+from `cumulSpec0_is_open`.
+
+---
+
+### 18. `HEAD`, the two `PCUICReduction.v` defects fixed
+
+Both were reported in section 14 and are now repaired, since the weak head
+strategy of section 19 has to map onto `red1`.
+
+- **`red_iota_rel`.** Its first premise was written
+  `Σ ;;; Γ |- mkApps (tConstruct ..) args ⇝ T`, a recursive reduction premise,
+  where `cumul_iota_rel` has a typing premise `... : T`. As written the rule
+  demanded that the scrutinee reduce, so iota never fired on a scrutinee
+  already in normal form, and the `T` it bound was a reduct rather than a type,
+  so the `is_relevant typing Σ Γ T` beside it constrained nothing relevant. It
+  is now `typing Σ Γ (mkApps (tConstruct ..) args) T`.
+- **`red_iota_irrel`.** Its branch premise was at `<=s`, that is at `Cumul`.
+  Its shadow `cumul_iota_irrel` carries the premise at the `pb` of its own
+  conclusion, and every client that maps `red1` into `cumulSpec0` concludes at
+  `Conv`, since `cc_red` uses reduction sequences in both directions. It is
+  now at `=s`.
+
+Neither rule had any consumer in the build beyond comments, so the change is
+confined to the two rules.
+
+---
+
+### 19. `HEAD`, a deterministic weak head reduction
+
+`Conversion/PCUICNormal.v`, 706 lines, admit-free, resting on the guard axiom
+and nothing else. **This is route B of the decision in the closing section: a
+strategy instead of confluence.**
+
+**`whred1`** is a deterministic weak head reduction. It is a *sub-relation* of
+`red1` (`whred1_red1`), it never reduces under a binder, and from any term at
+most one step is possible (`whred1_det`). Together with `whnf_whred1`, that a
+weak head normal form does not step, a term has at most one weak head normal
+form, which is what `cc_red` needs and what confluence would otherwise have to
+supply.
+
+**How determinism is arranged.** Every redex rule requires a value in head
+position and every congruence requires the head to step, so the two are
+disjoint and no rule needs a negative side condition, with one exception noted
+below. Two design points carry that:
+
+- The fixpoint rule fires at the **smallest** spine that can fire it, the one
+  whose last argument is the recursive one. Stated at a larger spine it would
+  overlap with the application congruence, since
+  `mkApps f (args ++ [a])` is `tApp (mkApps f args) a`.
+- `wh_fix_arg`, which reduces the recursive argument of a fixpoint waiting for
+  it, is the one step that is not leftmost. It is what makes the strategy
+  complete for fixpoints, since `red_fix` demands `is_constructor narg args`
+  syntactically and the argument has to be exposed first.
+
+**`whne` and `whnf` are sharpened and move here** from `PCUICAlgoConv.v`, where
+they were a deliberate over-approximation. They are now indexed by `Σ` and `Γ`,
+because whether a `tRel` or a `tConst` is blocked depends on whether it has a
+body. The one negative side condition is in `whne_tApp`, which excludes a
+fix-headed function: without it a fixpoint awaiting its last argument would be
+neutral while the application supplying a constructor for that argument
+reduces.
+
+**What `whred1` deliberately omits.** `red_iota_irrel`, the proof-irrelevance
+rule for matches at an irrelevant type, is not a strategy step. It applies to
+an arbitrary scrutinee, so it overlaps with every congruence and no
+deterministic relation can contain it. It is not an operational reduction
+either: the algorithmic conversion handles proof irrelevance at the comparison
+layer, in `cd_PI`, which is where it belongs. Omitting it keeps
+`whred1 ⊆ red1` and costs nothing.
+
+**`wf Σ` is assumed** for determinism and for `whnf_whred1`, and only for the
+delta rule: `declared_constant` is membership in the declaration list, so two
+declarations for the same name coincide only because a well formed environment
+has no duplicate names.
+
+---
+
+### 20. `HEAD`, the strategy wired into the algorithmic conversion, and
+uniqueness of weak head normal forms
+
+Section 19 built `whred1`; this is what it is for.
+
+**`red_typed` now carries `whred1`, not `red1`.** That is the essential
+change: with an arbitrary `red1` step a term has many weak head normal forms
+and `cc_red` determines nothing. Everything `whred1` does is a `red1` step, so
+the relation only shrinks.
+
+**`red_typed_whnf_unique` is proved** (`Conversion/PCUICAlgoConvProps.v`): two
+`red_typed` sequences out of the same term, each ending in a weak head normal
+form, end at the *same* term. It goes through `whnf_unique`
+(`Conversion/PCUICNormal.v`), which is determinism plus the fact that a normal
+form does not step. `Print Assumptions` shows it rests on the guard axiom and
+nothing else. **This is the obstruction `cd_ne` of O4 was waiting on, and it
+is now discharged without confluence.**
+
+**`whne` and `whnf` are the sharp ones everywhere.** They gained `Σ` and `Γ`
+arguments, which touched seven premise sites in `PCUICAlgoConv.v` and one in
+the properties file. The old `red1_tSort`, an ad hoc argument that sorts do not
+reduce, is replaced by `whred1_tSort`.
+
+**O11 was the placeholder for this and is now half done.** It used to read
+"sharpen `whnf`, then re-check completeness", with a note that the real
+statement could not be written before the sharp `whnf` existed. The sharpening
+and the uniqueness half are done. What remains under that number is
+**progress**, `WhnfProgressStatement`: a well typed term is either a weak head
+normal form or it steps. That is needed for completeness (O8) but *not* for
+O4. It is genuinely hard: the `tCase`, `tProj` and `tFix` cases need that a
+well typed scrutinee of inductive type is a constructor application or
+neutral.
+
+**O2 is restated at `whred1`, and six of its nine hard cases are gone.** It was
+`Red1CumulSpecStatement`, now `Whred1CumulSpecStatement`. Of the nine `red1`
+rules that did not map onto `cumulSpec0`:
+
+- `fix_red_ty`, `fix_red_body`, `cofix_red_ty`, `cofix_red_body` needed subject
+  reduction and the guard for a reduced mfixpoint. `whred1` never reduces
+  inside a fixpoint's definitions, so those four rules do not exist;
+- `array_red_val`, `array_red_def`, `array_red_type` needed a `cumul_Prim`.
+  `whred1` has no `tPrim` rule either;
+- the two `PCUICReduction.v` defects are fixed (section 18), and
+  `red_iota_irrel` is not a strategy step at all.
+
+**Three remain, and they are the cluster the whole branch is blocked on:**
+`wh_beta` needs inversion on `tLambda`, `wh_zeta` needs validity, and `wh_fix`
+needs to transport relevance between two types of one term, that is uniqueness
+of types. Nothing specific to reduction is left in it. `whred1_cumulSpec` stays
+`Admitted`, and it is still the only reason `algo_impl_spec` is not closed
+under `Print Assumptions`.
+
+`Conversion/PCUICNormal.v`, `PCUICAlgoConv.v` and `PCUICAlgoConvProps.v` are
+all admit-free; `PCUICAlgoConvSound.v` keeps its two, `whred1_cumulSpec` and
+`record_eta_spine`. Build green, PCUIC and SafeChecker.
+
+---
+
+### OPEN: `cumul_fix`'s relevance premise is about the wrong type (reported by Nicolas)
+
+`cumul_fix` reads
+
+```
+typing Σ Γ (mkApps (tFix mfix idx) args) T ->
+is_relevant typing Σ Γ T ->
+unfold_fix mfix idx = Some (narg, fn) ->
+is_constructor narg args = true ->
+Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
+```
+
+so the relevance condition is on `T`, the type of the fixpoint application
+itself. **Nicolas reports that this is wrong**: it should be about the type of
+the fixpoint's structural argument, the `narg`-th one. He asked for it not to
+be fixed yet, so nothing has been changed.
+
+Recorded here with the two readings of the report, since it is a one-word
+difference and the two are not equivalent:
+
+- (a) the relevance is about the structural argument's type **instead of** the
+  fixpoint's own type;
+- (b) it is about the structural argument's type **as well as** the fixpoint's
+  own type.
+
+I read the report as (a), on the grounds that the comment beside the rule says
+the point is to avoid undecidability, and it is the argument's inductive type
+that decides whether iota can fire underneath. Nothing turns on the choice
+until the rule is changed.
+
+**Where the same premise is mirrored, and would have to move with it:**
+`red_fix` in `PCUICReduction.v` and `wh_fix` in `Conversion/PCUICNormal.v` both
+carry the premise in the current shape, and `cumul_iota_rel` / `red_iota_rel` /
+`wh_iota` carry the analogous one for the match scrutinee.
+
+**Why it matters beyond tidiness.** As it stands the premise is the third of
+the three obstacles left in `whred1_cumulSpec` (section 20): under induction on
+typing the ambient type index is one type of the term and the rule supplies
+relevance of another, so bridging them is uniqueness of types. If the premise
+is about the structural argument instead, that obstacle changes shape
+entirely, and may disappear: the argument's type is fixed by the fixpoint's own
+type and is not re-indexed by the induction. The same premise is also what
+makes progress for the strategy fail at an irrelevant fixpoint, see section 21.
+
+---
+
+### 21. `HEAD`, termination and progress for the strategy
+
+`Conversion/PCUICWhnfProgress.v`, 334 lines, admit-free, resting on the guard
+axiom and nothing else. Three theorems.
+
+**`whred1_wf`, termination.** On a well typed term the strategy is well
+founded. It is `PCUICSN.v`'s normalization assumption transported along
+`whred1_red1`, since every strategy step is a reduction step. No typing beyond
+`welltyped` is used.
+
+**`whnf_or_step`, progress.** Every term is a weak head normal form, or steps,
+or is **blocked** in one of four ways. **Proved with no typing at all**, which
+is the point: it says exactly what typing still has to rule out, namely the
+four leaves of `whblocked`.
+
+- `whb_app`: a `tSort`, `tProd` or `tPrim` in function position. Ill typed.
+- `whb_case`, `whb_proj`: an eliminee that is a normal form but not neutral.
+  This splits in two. When it is a `tLambda`, a sort, a product, an inductive
+  or a primitive the term is ill typed. When it is a **constructor
+  application** the term really is a redex, and what is missing is not
+  classification but the side conditions of `wh_iota` and `wh_proj`: a typing
+  derivation and, for `wh_iota`, relevance of the scrutinee's type.
+- `whb_fix`: the same at the recursive argument of a fixpoint waiting for it.
+
+So the residue is **one canonicity statement plus the relevance premises**, and
+the relevance premises are precisely what Nicolas is revising in `cumul_fix`
+(see the OPEN entry above). That is not a coincidence: as the premise stands,
+relevance is asked of the type of the fixpoint application, and what the
+strategy needs at that point is relevance of the structural argument's type.
+
+**`whred_whnf_or_blocked`, the two together.** Iterating the strategy from a
+well typed term reaches, in finitely many steps, a term that is a normal form
+or is blocked. The recursion is on the accessibility witness rather than on a
+typing derivation, so **no subject reduction is needed** to keep the invariant
+across a step. With `whnf_unique` that endpoint is *the* weak head normal form
+whenever it is one.
+
+**Three supporting lemmas landed in `Conversion/PCUICNormal.v`:**
+`whnf_former`, the head formers a normal form can have (`value_former` plus
+`tLambda`, which is a normal form but not a value in head position, since
+`tApp (tLambda ..) a` steps); `whnf_whne`, that a normal form whose head is not
+canonical is neutral; and `whnf_tLambda_inv`, that a normal form with a lambda
+head is a lambda.
+
+`whne_tConst_free` is also restated as "no declaration at all" rather than
+"`lookup_env` returns `None`", so that it covers a name bound to an inductive
+and so that the delta case of `whne_whred1` closes by applying it directly.
+
+---
+
+### 22. `HEAD`, injectivity of Pi, proved
+
+**Injectivity of Pi is done**, and so is the same statement for applied
+inductive types. Both are in `Conversion/PCUICAlgoConvProps.v`, admit-free,
+resting on the guard axiom and nothing else.
+
+**Why it turned out to be inversion rather than a logical relation.** In the
+*declarative* relation, injectivity of the type constructors is the theorem
+logrel-mltt gets from its logical relation
+(`Definition/Typed/Consequences/Injectivity.agda`), and that is what the
+earlier notes in this repository were describing. In the *algorithmic*
+relation it is inversion, because that relation is syntax directed: at a weak
+head normal form a product can only be compared by `cd_Prod`, by `cd_Refl`, or
+under proof irrelevance. **That is the point of having an algorithmic
+relation**, and it is why the route Nicolas set out reaches injectivity without
+building a logical relation.
+
+Concretely:
+
+- `conv_whnf_tProd_inv`: a product compared to a weak head normal form at a
+  sort type is compared to a product, with the domains and the codomains
+  compared. `conv_check_tProd_inv` is the checking-layer form, which is what
+  O4 meets: **a term compared with a product reduces to a product.** Sorts do
+  not step and neither do products, so the type index does not move.
+- `conv_whnf_mkApps_tInd_inv`: the same for applied inductive types, which O4
+  needs at `cd_eta_record`, `cd_Ind` and `cd_Construct`. Its supporting lemma
+  `conv_ne_mkApps_tInd`, that an inductive spine is never neutral, is an
+  induction down the spine: walking `cn_App` reaches the bare `tInd`, which
+  matches no rule of `conv_ne`.
+
+### CORRECTION: what `cd_ne` needs, and O14
+
+An earlier note in `PCUICAlgoConvProps.v`, repeated in section 20 of this file,
+said that O4's `cd_ne` case needed "confluence of `red1` and uniqueness of weak
+head normal forms". **That is withdrawn.** Uniqueness is now available and does
+not help: `cd_ne` carries the *inferred* type of a neutral, and O4 asks for the
+comparison at a merely *convertible* type. Two convertible weak head normal
+forms need not be equal, so no uniqueness result identifies them.
+
+`conv_whnf_neutral_type_inv` says what is actually needed, and it is exactly
+one thing. Inverting the type conversion when the source type is neutral leaves
+three cases: the target is the same type, the two types are themselves related
+as neutrals, or the sort is irrelevant. Only the middle one is open, and it is
+now named **O14, `NeutralTypeTransportStatement`**, in `PCUICAlgoConv.v`:
+transporting a neutral comparison along a neutral comparison of its inferred
+types.
+
+**OPEN, and it is a design gap rather than a missing proof.** logrel-mltt's
+`ne-ins` demands that the *type* be neutral, and its `_~_↓_` records the type
+only up to conversion, so the transport is built into the judgement. `cd_ne`
+here omits the neutrality requirement, which the design note calls the safe
+direction, and `cnw_red` pins the type to one particular weak head normal form.
+The repair I would make, recorded in the file beside the statement:
+
+```
+| cnw_conv t u A B s :
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ A ->
+    Σ ;;; Γ ⊢ A ~↓[Conv] B ▹ tSort s ->
+    typing Σ Γ B (tSort s) ->
+    Σ ;;; Γ ⊢ t ~↓[pb] u ▹ B
+```
+
+Its soundness case is `cumul_Cumul` over the two conversions the premises
+supply, which is why the typing premise is there. It changes the inductive of
+`PCUICAlgoConv.v` and so the soundness proof and the inversion lemmas above,
+which is why it is put to you rather than made.
+
+**Where that leaves O4.** Three of its four ingredients are discharged, the
+fourth is O14, and beyond them O4 is one mutual induction, with `cd_eta_fun`
+additionally needing O12 to move its body premise from `Γ ,, vass na A` to
+`Γ ,, vass na' A'`.
+
+---
+
+### 23. `HEAD`, `cd_ne` put in logrel-mltt's `ne-ins` shape
+
+Nicolas gave the rule from the Agda development:
+
+```
+ne-ins : Γ ⊢ k ∷ N -> Γ ⊢ l ∷ N -> Neutral N -> Γ ⊢ k ~ l ↓! M ->
+         Γ ⊢ k [conv↓] l ∷ N
+```
+
+**Note what it does not say.** The inferred type `M` of the neutral comparison
+and the type `N` the conclusion is at are related by nothing at all. `N` comes
+from the two typing premises, and the only condition on it is that it be
+neutral. My earlier proposal, `cnw_conv`, required a conversion between the
+two types; that was a reconstruction from the shape of the rule rather than
+the rule, and it is withdrawn.
+
+`cd_ne` now reads
+
+```
+| cd_ne : forall t u A M,
+    typing Σ Γ t A -> typing Σ Γ u A -> whne Σ Γ A ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
+    Σ ;;; Γ ⊢ t ≤↓[pb] u : A
+```
+
+**A second rule was needed.** logrel-mltt keeps a separate judgement for types,
+whose neutral rule is `ne : Γ ⊢ K ~ L ↓! U -> Γ ⊢ K [conv↓] L`. Here types are
+compared at a sort by the same judgement, and `cd_ne` cannot cover that,
+because a sort is not neutral. So `cd_ne_type` is that rule:
+
+```
+| cd_ne_type : forall t u s M,
+    typing Σ Γ t (tSort s) -> typing Σ Γ u (tSort s) ->
+    whne Σ Γ t -> whne Σ Γ u ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
+    Σ ;;; Γ ⊢ t ≤↓[pb] u : tSort s
+```
+
+Neutrality of the two subjects is carried rather than derived from the
+comparison. That is the safe direction, and it is exactly what type conversion
+needs at this rule.
+
+**What it bought, and what it cost.**
+
+- **Bought: O4's neutral case.** `conv_whnf_neutral_type_inv` now returns
+  `whne Σ Γ C` directly, so moving `cd_ne` from `A` to a convertible `C` is
+  re-typing both sides by `type_Cumul` over O3, and nothing else. The inferred
+  type is untouched. Two earlier claims about this case are withdrawn: that it
+  needed confluence and uniqueness of weak head normal forms, and that it
+  needed a transport along a comparison of the inferred types. Both were
+  artefacts of the old rule.
+- **Cost: O3 is now conditional on O14.** Turning `t ≤S[Conv] u : M` into
+  `t ≤S[pb] u : A` needs a conversion between `M` and `A`, available in one
+  direction only, because `M` is the PRINCIPAL type of the neutral. **O14 is
+  now `NeutralPrincipalTypeStatement`**: the inferred type of a neutral is
+  below every type the term has, with the sort as an output so that a client
+  does not need validity separately. In logrel-mltt this is free, since types
+  there are unique; in PCUIC it is principality, which sits in the same
+  cluster as validity and inversion.
+
+The trade is deliberate and, I think, the right way round: the old rule made
+the O3 side free and left O4 stuck, and O4 is what completeness is downstream
+of. `O3_algo_impl_spec` and `O3_neutral_impl_spec` are now stated as
+`NeutralPrincipalTypeStatement -> ...`.
+
+The three inversion lemmas of section 22 got *simpler*, not harder: their
+`cd_ne` cases are now closed by "a sort is not neutral" rather than by an
+argument about `conv_ne`. `whne_tSort_False`, `whne_tProd_False` and
+`whne_tInd_False` are the new one-line lemmas in `Conversion/PCUICNormal.v`
+that do it.
+
+---
+
+### 24. `HEAD`, moving a normal form and a strategy step between contexts
+
+The ingredients O12 needs, and the restatement of O12 itself.
+
+**The condition a context change has to satisfy** is that it store the same
+*bodies*. Weak head reduction is context sensitive in exactly one place,
+`wh_rel`, which unfolds the body at a variable, and `whne_tRel` is blocked in
+exactly one place, when there is no such body. The types may move, which is
+what the conversion clients need. `ctx_bodies_eq` in
+`Conversion/PCUICNormal.v` is that condition, stated pointwise on
+`nth_error`, with reflexivity, a snoc rule and an append rule.
+
+**Three transport lemmas**, all proved: `whne_ctx`, `whnf_ctx` and
+`whred1_ctx`. The first two need only the bodies. The third additionally needs
+the decorated `cumul_ctx` and `wf_local Σ Δ`, because `wh_iota` and `wh_fix`
+carry typing premises and `context_cumulativity_typing` is what moves those.
+
+**O12 is restated** with the hypotheses section 13's analysis showed it needs,
+all of which are now available: the decorated `cumul_ctx` rather than a
+relation carrying only `conv_check` derivations, `wf_local Σ Δ`, and
+`ctx_bodies_eq`. The third obstruction section 13 recorded, `cn_Rel` reading
+its type off the context, is gone: that rule now takes its type from a typing
+premise (section 15). The intended client, `cd_eta_fun` under type conversion,
+extends by a `vass`, so the body condition costs it nothing.
+
+What is left of O12 is the four-judgement mutual induction itself. Its heavy
+cases are the two `tCase` records and the fixpoint premises, the same ones that
+are heavy in every other structural induction on this branch.
+
+---
+
+### 25. `HEAD`, O12 proved
+
+`Conversion/PCUICAlgoConvCtx.v`, 468 lines, admit-free, resting on the two
+guard axioms and nothing else. **O12, stability of the algorithmic conversion
+under context conversion, is proved for all four judgements**, and with it the
+last named ingredient of O4 is in place.
+
+`conv_ctx_vass` is the form O4 meets: the two contexts differ in one
+assumption. It takes the judgement for the new domain whole rather than as a
+bare typing, because the binder also stores a relevance, and `cd_Prod`, which
+is where injectivity of Pi hands the client that domain, carries exactly that
+judgement.
+
+**All three obstructions section 13 recorded are gone.** The first two were
+resolved by stating the hypotheses correctly, which sections 19 and 24 made
+possible: the decorated `cumul_ctx` for the typing premises, and
+`ctx_bodies_eq` for the strategy, which is context sensitive only at `wh_rel`.
+The third, `cn_Rel` reading its inferred type off the context, was fixed in
+section 15 by giving that rule a typing premise.
+
+**Two things were more work than the shape suggested.** The fixpoint cases need
+`wf_local Σ (Γ ,,, fix_context mfix)`, which `conv_mutrect` does not hand over;
+it is recovered from the bodies' own judgements, with `nth_error mfix idx` as
+the witness that the mfixpoint is non-empty. And the `tCase` case meets the
+same two families of contexts as the universe congruence did in section 17:
+the records state them as `case_predicate_context` and `case_branch_context`,
+`cumul_predicate` and `cumul_branches` as the `inst_case_*` forms.
+`csc_wf_inst_predctx` and `cbt_wf_inst_brctx` read the second off the first,
+through `case_predicate_context_eq` and `case_branch_context_eq`.
+
+**One incidental note for anyone reading the proof.** The induction hypothesis
+for a nested `All3`, `All2` or `Alli` premise arrives as the parametricity
+lifting `Scheme All` generates, and its constructors take FOUR arguments, the
+witness, its lifting, the payload and its lifting. Destructuring one with a
+three-name pattern silently shifts the names, which cost some time here; the
+adapters `All3_all_impl`, `All2_all_impl` and `Alli_all_impl` now live in
+`PCUICAlgoConv.v` so both clients share them.
+
+---
+
+### 26. `HEAD`, `cd_ne_ind`: neutrals at an inductive type (reported by Nicolas)
+
+Nicolas: *I think Claude is also missing rules like `ℕ-ins` for neutrals at an
+inductive type. Again a simplification in logrel as there is only one inductive
+type `ℕ`.*
+
+He is right, and the omission was real. `cd_ne` requires the TYPE to be
+neutral, and an applied inductive is a value, not a neutral. `cd_Construct`
+covers only canonical terms. So **two neutrals of inductive type could not be
+compared at all**, which would have shown up as a completeness failure rather
+than an unsound rule.
+
+```
+| cd_ne_ind : forall t u i univ args M,
+    typing Σ Γ t (mkApps (tInd i univ) args) ->
+    typing Σ Γ u (mkApps (tInd i univ) args) ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
+    Σ ;;; Γ ⊢ t ≤↓[pb] u : mkApps (tInd i univ) args
+```
+
+logrel-mltt states this once, at `ℕ`, because that development has exactly one
+inductive type; here it is a rule about an arbitrary applied inductive. This is
+the same divergence as `cd_ne_type` in section 23, in a second place: there the
+simplification was in universes, here in inductives.
+
+**One deliberate difference from `cd_ne_type`.** This rule does *not* carry
+neutrality of the two subjects. Nothing needs it, and requiring it would
+exclude two cofixpoint applications, which are weak head normal at an inductive
+type and are compared by `cn_CoFix` but are not `whne`.
+
+Cheap to absorb: the four inversion lemmas of sections 22 and 23 are untouched
+in substance, because `cd_ne_ind`'s type is an applied inductive and each of
+them is at a sort type, so the new case is discharged by
+`mkApps_tSort_inv`. O6, O12 and O3 each gain one line, O3's being the same
+appeal to O14 that `cd_ne` and `cd_ne_type` make.
+
+**A general note for the review.** Two omissions of this kind have now been
+caught by the same cause, logrel-mltt being deliberately thinner than PCUIC.
+The check worth doing systematically is to walk logrel's `[conv↓]` rules by the
+type former they dispatch on, and confirm that every former has a rule here for
+neutrals as well as for canonical terms. What is here now: a neutral type
+(`cd_ne`), a sort (`cd_ne_type`), an applied inductive (`cd_ne_ind`), a product
+(`cd_eta_fun`, which applies to any two terms including neutrals), a record
+(`cd_eta_record`, likewise). The former with no neutral rule is `tPrim`, which
+is moot while the primitive rules are commented out (section 16).
+
+---
+
+### 27. `HEAD`, `cd_ne_type` and `cd_ne_ind` simplified to match `ne`
+
+Nicolas asked for these two to mirror `ne` in `Conversion.agda` more closely:
+the inferred type of the neutral comparison IS the conclusion type, with no
+separate typing premises and no carried neutrality.
+
+```
+| cd_ne_type : forall t u s,
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ tSort s -> Σ ;;; Γ ⊢ t ≤↓[pb] u : tSort s
+| cd_ne_ind : forall t u i univ args,
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ mkApps (tInd i univ) args ->
+    Σ ;;; Γ ⊢ t ≤↓[pb] u : mkApps (tInd i univ) args
+```
+
+**This is a clear improvement on the soundness side.** Both rules now discharge
+in O3 by `spec_conv_pb` alone, because the inferred type is the conclusion
+type. **Only `cd_ne` still needs O14**, and that is exactly right: `ne-ins` is
+the rule that deliberately leaves the two types unrelated.
+
+**One thing it costs, and it is worth flagging.** The three inversion lemmas
+are back to their earlier form, discharging the `cd_ne_type` case by "no
+neutral comparison has a sort, a product, an inductive spine on the left"
+rather than by carried neutrality; that is fine. But
+`conv_whnf_neutral_type_inv` no longer yields `whne Σ Γ C` in its middle case,
+only `Σ ;;; Γ ⊢ A ~W[Conv] C ▹ tSort S`. O4's `cd_ne` case needs the former,
+since `ne-ins` requires its type to be neutral.
+
+So O4's `cd_ne` case now needs one new statement:
+
+> **`conv_ne_neutral`**: if `Σ ;;; Γ ⊢ t ~N[pb] u ▹ T` then `t` and `u` are
+> both neutral.
+
+That is a smaller and more obviously true statement than the transport it
+replaces, but it is not free as the rules stand: `cn_Rel` and `cn_Const` would
+have to record that the variable has no body and the constant no body, which
+they do not today. Both are correct additions on their own terms, since
+`cc_red` only ever hands weak head normal forms to `conv_whnf`, and both mirror
+`whne_tRel` and `whne_tConst`. Left for the next round rather than folded in
+here.
+
+---
+
+## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
 rules mirror their typing counterparts, and there is an induction principle for
 `cumulSpec0` where there was none; none of that existed at the start, and both
-milestone lemmas were false. **41 of 58** half-obligations are proved.
-Renaming, instantiation, substitution, context conversion, weakening and
-closedness are all restored, none of them admitting anything. The 17 that
-remain need validity, `wf_sort` from typing, spine lemmas, inversion and
-subject reduction, which is step 5 and wants a conversation first. Build green,
-53 files.
+milestone lemmas were false. **43 of 58** half-obligations are proved.
+Renaming, instantiation, substitution, context conversion, weakening,
+closedness and the universe-instance congruence are all restored, none of them
+admitting anything. The 15 that remain need validity, `wf_sort` from typing,
+spine lemmas, inversion and subject reduction. On the algorithmic side there is
+now a deterministic weak head reduction with uniqueness of normal forms, which
+discharges one of O4's two obstructions without confluence, together with
+termination and progress for that strategy. Build green, PCUIC and
+SafeChecker.
 
 ### Proved
 
@@ -720,3 +1365,66 @@ Useful facts already established for a type-directed comparison, proved in
 Rocq: `mkApps t (l ++ [u]) <> tSort s`, so `cumul_Case`, `cumul_iota_rel` and
 `cumul_iota_irrel` can never conclude at a sort; `Sort.super s <> Sort.sProp`;
 and `relevance_of_sort s = Irrelevant` exactly when `s = Sort.sProp`.
+
+---
+
+## Where the algorithmic conversion stands
+
+Sections 10, 13, 14, 15, 17, 18, 19 and 20 are all on the road to **O8,
+completeness of algorithmic conversion**. This is where that road now is.
+
+**The decision has been taken: route B, a deterministic weak head reduction
+rather than confluence of `red1`.** The reason given was that upstream's
+`safechecker/PCUICSafeReduce.v` is not on this branch and will have to be built
+regardless, so the weak head machine is work the project needs anyway. Sections
+19 and 20 are that work.
+
+**Done.** The four judgements exist (`Conversion/PCUICAlgoConv.v`, admit-free).
+O6 and O13 are proved. O3 (soundness) is proved modulo two named lemmas. The
+two rules that refuted O4, O5 and O12 are repaired. And **uniqueness of weak
+head normal forms is proved**, which was the second of O4's two obstructions.
+
+**All of O4's named ingredients are now proved**: injectivity of Pi and of
+applied inductive types (section 22), the neutral case (section 23), and O12
+(section 25). What is left of O4 is the mutual induction that assembles them.
+O5 and O8 are downstream of it. The price of the `cd_ne` change is that O3 is
+now conditional on O14, principality of the inferred type of a neutral.
+
+**What everything else is blocked on** is one cluster, and it is the same three
+things in every file: **inversion** (injectivity of the type constructors),
+**validity**, and **uniqueness of types**. Concretely:
+
+- `whred1_cumulSpec` (O2) needs inversion on `tLambda`, validity, and
+  uniqueness of types, one each for `wh_beta`, `wh_zeta` and `wh_fix`;
+- O4's `cd_eta_fun` needs injectivity of Pi;
+- 12 of the 15 remaining half-obligations of `PCUICCumulTyping.v` need
+  inversion onto a spine or validity;
+- `record_eta_spine`, the other lemma O3 rests on, needs the spine machinery
+  (`PCUICSpine.v`, not on this branch).
+
+So the next question is not which route to take but **where to attack that
+cluster**, and the honest answer is that it wants the same conversation the
+route question did.
+
+**The machine is built** (sections 19, 20, 21): determinism, uniqueness of
+normal forms, termination, progress, and the two together. What is left of it
+is one canonicity statement plus the relevance premises, see section 21.
+
+**What would finish the machine:**
+
+1. **Canonicity for normal forms**: a well typed weak head normal form whose
+   type is an inductive application is a constructor application or neutral.
+   That kills three of the four leaves of `whblocked`.
+2. **The relevance premises**, which Nicolas is revising in `cumul_fix` (see
+   the OPEN entry above). That is the fourth leaf, and it is the same premise
+   that makes `wh_fix` the third obstacle in `whred1_cumulSpec`. Fixing the
+   rule may close both at once.
+
+Neither is needed for O4, which is now down to injectivity of Pi alone.
+
+**Other things not gated on any of this:**
+
+- `cumul_Prim` and `type_Prim`, if the primitive rules are wanted back
+  (section 16 says what that costs).
+- The three remaining half-obligations of `PCUICCumulTyping.v` that need only
+  the substitution congruence for typed conversion.

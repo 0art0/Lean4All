@@ -258,9 +258,6 @@ Fixpoint typing_size' {cf : checker_flags}
       S (mx (mx (All_local_env_size (@typing_size' cf Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf Σ) _ _ p) a0))
             (all_size _ (fun x p => on_def_body_size (@typing_size' cf Σ) _ _ _ p) a1))
-  | type_Prim _ _ _ Σ Γ w _ _ _ hyps =>
-      S (mx (All_local_env_size (@typing_size' cf Σ) _ w)
-            (primitive_typing_hyps_size typing (@typing_size' cf) _ _ _ hyps))
   (** the point of the whole exercise: the conversion derivation is measured *)
   | type_Cumul _ _ _ _ _ _ h1 h2 c =>
       S (mx (typing_size' _ _ _ _ h1)
@@ -1202,16 +1199,7 @@ Section CombinedInd.
         wf_cofixpoint Σ mfix ->
         Ptyping Γ (tCoFix mfix n) decl.(dtype)) ->
 
-    (* T14. type_Prim *)
-    (forall Γ p prim_ty cdecl,
-        wflP Γ ->
-        primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
-        declared_constant Σ prim_ty cdecl ->
-        primitive_invariants (prim_val_tag p) cdecl ->
-        primitive_typing_hyps TPΣ Σ Γ p ->
-        Ptyping Γ (tPrim p) (prim_type p prim_ty)) ->
-
-    (* T15. type_Cumul  -- THE POINT: an IH for the conversion derivation *)
+    (* T14. type_Cumul  -- THE POINT: an IH for the conversion derivation *)
     (forall Γ t A B s,
         Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
         Σ ;;; Γ |- B : tSort s -> Ptyping Γ B (tSort s) ->
@@ -1533,7 +1521,7 @@ Section CombinedInd.
     × (forall Γ pb t u A, cumulT Γ pb t u A -> Pcumul Γ pb t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
-           XFix XCoFix XPrim XCumul.
+           XFix XCoFix XCumul.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29.
     apply typing_cumulSpec0_size_ind.
@@ -1542,7 +1530,7 @@ Section CombinedInd.
         [ eapply XRel | eapply XSort | eapply XProd | eapply XLam | eapply XLet
         | eapply XApp | eapply XConst | eapply XInd | eapply XConstruct
         | eapply XCase | eapply XProj | eapply XFix | eapply XCoFix
-        | eapply XPrim | eapply XCumul ];
+        | eapply XCumul ];
         try solve [ fin IHt IHc ].
     - intros Γ pb t u A c IHt IHc.
       destruct c;

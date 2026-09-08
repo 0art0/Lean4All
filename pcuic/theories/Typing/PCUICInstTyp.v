@@ -864,15 +864,7 @@ Proof.
       * now eapply inst_wf_cofixpoint.
     + reflexivity.
 
-  (* T14. type_Prim *)
-  - intros Γ p prim_ty cdecl wfΓ hp hdecl pinv IH Δ σ hΔ hσ.
-    cbn. rewrite inst_prim_type /=. econstructor; tea.
-    * rewrite prim_val_tag_map //.
-    * rewrite prim_val_tag_map //.
-    * exact (prim_hyps_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) IH
-               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl) (fun _ hu => hu)).
-
-  (* T15. type_Cumul *)
+  (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum icum Δ σ hΔ hσ.
     eapply type_Cumul.
     + eapply iht; tea.

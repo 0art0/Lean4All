@@ -6,15 +6,14 @@
 
       [Theorem validity {Σ} {wfΣ : wf Σ} {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T]
 
-    by [typing_ind_env].  Six of its seventeen cases rest on files this branch
+    by [typing_ind_env].  Five of its sixteen cases rest on files this branch
     deleted along with the untyped conversion relation ([PCUICArities],
     [PCUICSpine], [PCUICInductives], and behind them [PCUICConversion],
-    [PCUICConfluence], [Typing/PCUICUnivSubstitutionTyp], ...).  Those six are
+    [PCUICConfluence], [Typing/PCUICUnivSubstitutionTyp], ...).  Those five are
     exactly the cases whose conclusion type is read off a global declaration:
-    [type_Const], [type_Ind], [type_Construct], [type_Case], [type_Proj] and
-    [type_Prim].
+    [type_Const], [type_Ind], [type_Construct], [type_Case] and [type_Proj].
 
-    This file proves the other eleven cases unconditionally, and states the
+    This file proves the other ten cases unconditionally, and states the
     residue as one sub-statement of validity itself,
 
       [validity_global Σ := forall Γ t T,
@@ -119,15 +118,14 @@ Qed.
     declaration stays open: [type_Const], [type_Ind] and [type_Construct] need
     universe-instance substitution for typing (was
     [Typing/PCUICUnivSubstitutionTyp.v]), [type_Case] and [type_Proj] need the
-    spine machinery (was [PCUICArities.v], [PCUICSpine.v], [PCUICInductives.v]),
-    and [type_Prim] is grouped with them.  They are exactly the terms with the
-    following head formers, so the whole residue is one statement: validity at
-    those six heads. *)
+    spine machinery (was [PCUICArities.v], [PCUICSpine.v], [PCUICInductives.v]).
+    They are exactly the terms with the following head formers, so the whole
+    residue is one statement: validity at those five heads. *)
 
 Definition head_global (t : term) : bool :=
   match t with
   | tConst _ _ | tInd _ _ | tConstruct _ _ _
-  | tCase _ _ _ _ | tProj _ _ | tPrim _ => true
+  | tCase _ _ _ _ | tProj _ _ => true
   | _ => false
   end.
 
@@ -226,11 +224,6 @@ Proof.
   - (* CoFix *)
     intros Σ wfΣ Γ wfΓ mfix n decl types hguard hnth _ hty _ _ _ _ _.
     refine (isTypeRel_isType _ _ _ _ _). exact (nth_error_all hnth hty).
-
-  - (* Prim *)
-    intros Σ wfΣ Γ wfΓ p prim_ty cdecl _ hprim hdecl hinv hhyps _ gv.
-    exact (gv Γ (tPrim p) _
-             (type_Prim p prim_ty cdecl Σ Γ wfΓ hprim hdecl hinv hhyps) eq_refl).
 
   - (* Cumul *)
     intros Σ wfΣ Γ wfΓ t A B s _ ht _ hB _ _ _.

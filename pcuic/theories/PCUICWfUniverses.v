@@ -1297,11 +1297,6 @@ Section CheckerFlags.
       solve_all.
       eapply nth_error_all in X0 as (? & _)%andb_and; eauto.
 
-    - apply/andP; split; eauto.
-      destruct X0; cbn => //.
-      rtoProp; intuition eauto. solve_all.
-      destruct X0; cbn => //.
-      simp prim_type. cbn. rtoProp; intuition.
 Qed.
 
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :

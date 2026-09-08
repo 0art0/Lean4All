@@ -1,0 +1,334 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Termination and progress for the weak head strategy.
+
+    Conversion/PCUICNormal.v gives the deterministic weak head reduction
+    [whred1] and shows that a term has at most ONE weak head normal form.  This
+    file is the other half of what a reduction machine needs: that the strategy
+    TERMINATES, and that it stops only where it should.
+
+    ** Termination
+
+    [whred1_wf]: on a well typed term the strategy is well founded.  It is the
+    normalization assumption of [PCUICSN.v] transported along
+    [whred1_red1], since every strategy step is a reduction step.  No typing
+    beyond [welltyped] is used.
+
+    ** Progress, and what typing has to contribute
+
+    [whnf_or_step]: every term is a weak head normal form, or steps, or is
+    BLOCKED in one of four ways, all of them an eliminator applied to a value
+    it cannot consume.  The theorem is proved with no typing at all, so it says
+    exactly what typing still has to rule out, namely the four leaves of
+    [whblocked]:
+
+    - [whb_app], a [tSort], [tProd] or [tPrim] in function position.  Ill
+      typed, and classification rules it out.
+    - [whb_case] and [whb_proj], an eliminee that is a weak head normal form
+      but not neutral.  This splits in two.  When the eliminee is a [tLambda],
+      a sort, a product, an inductive or a primitive it is ill typed, and
+      classification rules it out.  When it is a CONSTRUCTOR application the
+      term really is a redex, and what is missing is not classification but the
+      side conditions of [wh_iota] and [wh_proj]: a typing derivation and, for
+      [wh_iota], relevance of the scrutinee's type.
+    - [whb_fix], the same at the recursive argument of a fixpoint waiting for
+      it.
+
+    So the residue is one canonicity statement plus the relevance premises.
+    Those premises are exactly what TO_REVIEW.md records Nicolas as revising in
+    [cumul_fix]: as they stand the relevance is asked of the type of the
+    fixpoint application, and it is the type of the structural argument that
+    the strategy would need. *)
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
+     PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICReduction PCUICGlobalEnv
+     PCUICInduction PCUICSN PCUICNormal.
+
+From Equations Require Import Equations.
+From Equations.Prop Require Import DepElim.
+
+Set Default Goal Selector "!".
+
+Implicit Types (cf : checker_flags).
+
+(* ========================================================================== *)
+(** * Termination                                                             *)
+(* ========================================================================== *)
+
+Section Termination.
+Context {cf : checker_flags} {no : normalizing_flags}
+        {Σ : global_env_ext} {normΣ : NormalizationIn Σ}.
+
+(** The strategy, flipped and squashed, so that [Acc] applies to it. *)
+Definition whred1_flip (Γ : context) (v u : term) : Prop := ∥ Σ ;;; Γ |- u ⇝w v ∥.
+
+Lemma whred1_cored {Γ t v} : Σ ;;; Γ |- t ⇝w v -> cored Σ Γ v t.
+Proof using Type. intro h. constructor. now eapply whred1_red1. Qed.
+
+(** On a well typed term the strategy has no infinite run. *)
+Lemma whred1_wf {Γ t} : welltyped Σ Γ t -> Acc (whred1_flip Γ) t.
+Proof using normΣ.
+  intro hw. pose proof (normalization_in Γ t hw) as a.
+  clear hw. revert a. induction 1 as [t _ ih].
+  constructor. intros v [hv]. apply ih. now apply whred1_cored.
+Qed.
+
+End Termination.
+
+(* ========================================================================== *)
+(** * Progress                                                                *)
+(* ========================================================================== *)
+
+Section Progress.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** The heads that cannot appear in function position in a well typed term. *)
+Definition app_stuck (t : term) : bool :=
+  match head t with
+  | tSort _ | tProd _ _ _ | tPrim _ => true
+  | _ => false
+  end.
+
+(** Where the strategy stops without having reached a weak head normal form.
+    Every leaf is an eliminator applied to a value it cannot consume. *)
+Inductive whblocked (Γ : context) : term -> Type :=
+| whb_app f a :
+    app_stuck f = true -> whblocked Γ (tApp f a)
+| whb_case ci p c brs :
+    whnf Σ Γ c -> (whne Σ Γ c -> False) -> whblocked Γ (tCase ci p c brs)
+| whb_proj p c :
+    whnf Σ Γ c -> (whne Σ Γ c -> False) -> whblocked Γ (tProj p c)
+| whb_fix mfix idx args a narg fn :
+    unfold_fix mfix idx = Some (narg, fn) -> #|args| = narg ->
+    whnf Σ Γ a -> (whne Σ Γ a -> False) ->
+    whblocked Γ (tApp (mkApps (tFix mfix idx) args) a)
+
+(* the same, one eliminator further out *)
+| whb_app_c f a : whblocked Γ f -> whblocked Γ (tApp f a)
+| whb_case_c ci p c brs : whblocked Γ c -> whblocked Γ (tCase ci p c brs)
+| whb_proj_c p c : whblocked Γ c -> whblocked Γ (tProj p c)
+| whb_fix_arg mfix idx args a narg fn :
+    unfold_fix mfix idx = Some (narg, fn) -> #|args| = narg ->
+    whblocked Γ a ->
+    whblocked Γ (tApp (mkApps (tFix mfix idx) args) a).
+
+(** [mkApps] on the right, which the congruence rules of [whred1] and the
+    fixpoint cases of [whne] need in the opposite orientation from
+    [mkApps_app]. *)
+Lemma mkApps_snoc (g : term) (l : list term) (x : term) :
+  tApp (mkApps g l) x = mkApps g (l ++ [x]).
+Proof using Type. rewrite mkApps_app //. Qed.
+
+(** Inverting a neutral fixpoint spine into the three ways it can be stuck. *)
+Lemma whne_tFix_inv {Γ mfix idx args} :
+  whne Σ Γ (mkApps (tFix mfix idx) args) ->
+  (unfold_fix mfix idx = None)
+  + (∑ narg fn, (unfold_fix mfix idx = Some (narg, fn))
+                × (nth_error args narg = None))
+  + (∑ narg fn a, (unfold_fix mfix idx = Some (narg, fn))
+                  × (nth_error args narg = Some a) × whne Σ Γ a).
+Proof using Type.
+  intro h.
+  (* the head of the subject is a [tFix], which every non-fixpoint case of
+     [whne] contradicts *)
+  assert (hd : forall u, mkApps (tFix mfix idx) args = u -> head u = tFix mfix idx).
+  { intros u <-. exact (value_head_mkApps (f := tFix mfix idx) eq_refl). }
+  depelim h.
+  1-6,11,12: exfalso; specialize (hd _ H); cbn in hd; discriminate hd.
+  - (* whne_tApp: [isFixApp] excludes exactly this *)
+    exfalso. specialize (hd _ H). rewrite head_tapp in hd.
+    unfold isFixApp in e. rewrite hd in e. discriminate e.
+  - destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+    noconf hhd. subst. now left; left.
+  - destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+    noconf hhd. subst. left; right. now do 2 eexists.
+  - destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+    noconf hhd. subst. right. now do 3 eexists.
+Qed.
+
+(** ** Progress
+
+    Every term is a weak head normal form, or steps, or is blocked.  Proved
+    with no typing: what typing has to contribute is exactly the elimination of
+    the four leaves of [whblocked]. *)
+
+(** The application case, factored out: the function is already known to be a
+    weak head normal form, and everything turns on its head former. *)
+Lemma whnf_app_progress Γ f a :
+  whnf Σ Γ f ->
+  whnf Σ Γ (tApp f a) + (∑ v, Σ ;;; Γ |- tApp f a ⇝w v) + whblocked Γ (tApp f a)
+  + (∑ mfix idx args narg fn,
+       (f = mkApps (tFix mfix idx) args)
+       × (unfold_fix mfix idx = Some (narg, fn)) × (#|args| = narg)).
+Proof using Type.
+  intro hf.
+  destruct (whnf_former (head f)) eqn:hv.
+  2:{ (* the function is neutral *)
+      pose proof (hne := whnf_whne hf hv).
+      destruct (head f) eqn:hh; cbn in hv; try discriminate hv.
+      (* every neutral head but [tFix] closes the same way; [reflexivity]
+         rather than [//] so that the [tFix] goal is left standing *)
+      all: try (left; left; left; apply whnf_ne, whne_tApp;
+                [exact hne|unfold isFixApp; rewrite hh; reflexivity]).
+      (* the head is a [tFix]: read off which of the three stuck shapes *)
+      rewrite -(head_arguments f) hh in hne |- *.
+      destruct (whne_tFix_inv hne) as [[hu|(narg & fn & hu & hn)]|(narg & fn & b & hu & hn & hb)].
+      - left; left; left. rewrite mkApps_snoc.
+        apply whnf_ne. now eapply whne_tFix_undef.
+      - (* not enough arguments yet: either this one completes the spine, or
+           the fixpoint is still short *)
+        destruct (Nat.eq_dec #|arguments f| narg) as [heq|hne'].
+        + right. now do 5 eexists.
+        + left; left; left. rewrite mkApps_snoc.
+          apply whnf_ne. eapply whne_tFix_short; [exact hu|].
+          apply nth_error_None. apply nth_error_None in hn.
+          rewrite length_app /=. lia.
+      - left; left; left. rewrite mkApps_snoc.
+        apply whnf_ne. eapply whne_tFix_stuck; [exact hu| |exact hb].
+        rewrite nth_error_app1 //. now eapply nth_error_Some_length. }
+  (* the function is a value in head position *)
+  destruct (head f) eqn:hh; cbn in hv; try discriminate hv.
+  - (* tSort, tProd, tPrim: nothing can be applied to them *)
+    left; right. apply whb_app. unfold app_stuck. rewrite hh //.
+  - left; right. apply whb_app. unfold app_stuck. rewrite hh //.
+  - (* a lambda: beta *)
+    pose proof (e := whnf_tLambda_inv hf hh). subst f.
+    left; left; right. eexists. apply wh_beta.
+  - (* an inductive, a constructor or a cofix spine: still a value *)
+    left; left; left. rewrite -(head_arguments f) hh mkApps_snoc. apply whnf_tInd.
+  - left; left; left. rewrite -(head_arguments f) hh mkApps_snoc. apply whnf_tConstruct.
+  - left; left; left. rewrite -(head_arguments f) hh mkApps_snoc. apply whnf_tCoFix.
+  - left; right. apply whb_app. unfold app_stuck. rewrite hh //.
+Qed.
+
+(** The eliminee of a [tCase] or a [tProj] is either neutral, in which case the
+    elimination is neutral, or it is a value, in which case the strategy either
+    consumes it or is blocked. *)
+Lemma whnf_elim_progress Γ c :
+  whnf Σ Γ c -> whne Σ Γ c + ((whne Σ Γ c -> False) × whnf Σ Γ c).
+Proof using Type.
+  intro h. destruct (whnf_former (head c)) eqn:hv.
+  - right. split; [|exact h].
+    intro hn. pose proof (e := whne_not_whnf_former hn). congruence.
+  - left. now eapply whnf_whne.
+Qed.
+
+Theorem whnf_or_step Γ t :
+  whnf Σ Γ t + (∑ v, Σ ;;; Γ |- t ⇝w v) + whblocked Γ t.
+Proof using wfΣ.
+  induction t using term_forall_list_ind.
+
+  - (* tRel *)
+    destruct (nth_error Γ n) as [d|] eqn:hn.
+    + destruct (decl_body d) as [b|] eqn:hb.
+      * left; right. eexists. eapply wh_rel. rewrite hn /= hb //.
+      * left; left. apply whnf_ne, whne_tRel. rewrite hn /= hb //.
+    + left; left. apply whnf_ne. apply whne_tRel_free. rewrite hn //.
+  - (* tVar *) left; left. apply whnf_ne. apply whne_tVar.
+  - (* tEvar *) left; left. apply whnf_ne. apply whne_tEvar.
+  - (* tSort *) left; left. apply whnf_tSort.
+  - (* tProd *) left; left. apply whnf_tProd.
+  - (* tLambda *) left; left. apply whnf_tLambda.
+  - (* tLetIn: zeta always fires *) left; right. eexists. apply wh_zeta.
+
+  - (* tApp *)
+    destruct IHt1 as [[hf|[f' hf]]|hf].
+    2:{ left; right. eexists. now apply wh_app. }
+    2:{ right. now apply whb_app_c. }
+    destruct (whnf_app_progress Γ t1 t2 hf)
+      as [[[hw|hs]|hb]|(mfix & idx & args & narg & fn & -> & hu & hlen)].
+    + left; left. exact hw.
+    + left; right. exact hs.
+    + right. exact hb.
+    + (* the fixpoint is waiting for exactly this argument *)
+      destruct IHt2 as [[ha|[a' ha]]|ha].
+      * destruct (whnf_elim_progress Γ t2 ha) as [hane|[hanot _]].
+        { left; left. rewrite mkApps_snoc. apply whnf_ne.
+          eapply whne_tFix_stuck; [exact hu| |exact hane].
+          rewrite nth_error_app2; [lia|]. rewrite hlen Nat.sub_diag //. }
+        { right. now eapply whb_fix. }
+      * left; right. eexists. now eapply wh_fix_arg.
+      * right. now eapply whb_fix_arg.
+
+  - (* tConst *)
+    destruct (lookup_env Σ s) as [[decl|mdecl]|] eqn:hl.
+    + destruct (cst_body decl) as [b|] eqn:hb.
+      * left; right. eexists. eapply wh_delta; [|exact hb].
+        eapply declared_constant_from_gen. red. rewrite hl //.
+      * left; left. apply whnf_ne. eapply whne_tConst; [|exact hb].
+        eapply declared_constant_from_gen. red. rewrite hl //.
+    + left; left. apply whnf_ne. apply whne_tConst_free.
+      intros decl hd. unshelve eapply declared_constant_to_gen in hd; tea.
+      red in hd. rewrite hl in hd. discriminate hd.
+    + left; left. apply whnf_ne. apply whne_tConst_free.
+      intros decl hd. unshelve eapply declared_constant_to_gen in hd; tea.
+      red in hd. rewrite hl in hd. discriminate hd.
+
+  - (* tInd *) left; left. eapply (whnf_tInd _ _ _ _ []).
+  - (* tConstruct *) left; left. eapply (whnf_tConstruct _ _ _ _ _ []).
+
+  - (* tCase *)
+    destruct IHt as [[hc|[c' hc]]|hc].
+    2:{ left; right. eexists. now apply wh_case. }
+    2:{ right. now apply whb_case_c. }
+    destruct (whnf_elim_progress Γ t hc) as [hne|[hnot _]].
+    + left; left. apply whnf_ne. now apply whne_tCase.
+    + right. now apply whb_case.
+
+  - (* tProj *)
+    destruct IHt as [[hc|[c' hc]]|hc].
+    2:{ left; right. eexists. now apply wh_proj_c. }
+    2:{ right. now apply whb_proj_c. }
+    destruct (whnf_elim_progress Γ t hc) as [hne|[hnot _]].
+    + left; left. apply whnf_ne. now apply whne_tProj.
+    + right. now apply whb_proj.
+
+  - (* tFix: a bare fixpoint is stuck at any of the three shapes *)
+    left; left. apply whnf_ne.
+    match goal with |- whne _ _ (tFix ?m ?i) =>
+      destruct (unfold_fix m i) as [[narg fn]|] eqn:hu end.
+    + eapply (whne_tFix_short _ _ _ _ [] narg fn); [exact hu|].
+      now rewrite nth_error_nil.
+    + eapply (whne_tFix_undef _ _ _ _ []). exact hu.
+  - (* tCoFix *) left; left. eapply (whnf_tCoFix _ _ _ _ []).
+  - (* tPrim *) left; left. apply whnf_tPrim.
+Qed.
+
+End Progress.
+
+(* ========================================================================== *)
+(** * The machine terminates                                                  *)
+(*                                                                            *)
+(*  Termination and progress together: iterating the strategy from a well      *)
+(*  typed term reaches, in finitely many steps, a term that is a weak head     *)
+(*  normal form or is blocked.  With [whnf_unique] that endpoint is the        *)
+(*  unique weak head normal form whenever it is one.                           *)
+(* ========================================================================== *)
+
+Section Normalize.
+Context {cf : checker_flags} {no : normalizing_flags}
+        {Σ : global_env_ext} {wfΣ : wf Σ} {normΣ : NormalizationIn Σ}.
+
+(** Recursion on the accessibility witness rather than on a typing derivation,
+    so no subject reduction is needed to keep the invariant across a step. *)
+Lemma whred_normalize {Γ t} :
+  Acc (whred1_flip (Σ := Σ) Γ) t ->
+  ∑ u, whred (Σ := Σ) Γ t u × (whnf Σ Γ u + whblocked (Σ := Σ) Γ u).
+Proof using wfΣ.
+  induction 1 as [t _ ih].
+  destruct (whnf_or_step (wfΣ := wfΣ) Γ t) as [[hw|[v hv]]|hb].
+  - exists t. split; [constructor|now left].
+  - destruct (ih v (sq hv)) as (u & hu & hnu).
+    exists u. split; [|exact hnu]. now econstructor.
+  - exists t. split; [constructor|now right].
+Qed.
+
+Theorem whred_whnf_or_blocked {Γ t} :
+  welltyped Σ Γ t ->
+  ∑ u, whred (Σ := Σ) Γ t u × (whnf Σ Γ u + whblocked (Σ := Σ) Γ u).
+Proof using normΣ wfΣ.
+  intro hw. apply whred_normalize. now apply whred1_wf.
+Qed.
+
+End Normalize.
