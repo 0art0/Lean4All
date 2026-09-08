@@ -801,12 +801,15 @@ Proof using wfΣ.
     + exact (ihlift _ hc' wc').
 
   (* C22. cumul_fix *)
-  - intros Γ pb mfix idx args narg fn T ht iht hrel hunf hcstr Γ' h w.
+  - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
+      harg iharg hrel Γ' h w.
     eapply cumul_fix.
     + exact (iht _ h w).
-    + exact (is_relevant_cc hrel h w).
     + exact hunf.
     + exact hcstr.
+    + exact hnth.
+    + exact (iharg _ h w).
+    + exact (is_relevant_cc hrel h w).
 
   (* C23. cumul_cofix_case *)
   - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf Γ' h w.

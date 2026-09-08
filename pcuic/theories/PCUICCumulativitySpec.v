@@ -649,12 +649,20 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c])
 
 (** Fix unfolding, with guard *)
-| cumul_fix : forall mfix idx args narg fn T,
-    (* only unfold relevant fixpoint to avoid undecidability *)
+| cumul_fix : forall mfix idx args narg fn arg Targ T,
+    (* Only unfold a fixpoint whose STRUCTURAL ARGUMENT has a relevant type.
+       The relevance used to be asked of [T], the type of the fixpoint
+       application itself, which is the wrong type: what decides whether the
+       recursive call may fire is the argument being matched on, exactly as
+       [cumul_iota_rel] asks it of the scrutinee.  Asking it of [T] also made
+       the rule undecidable in practice, since [T] is not determined by the
+       redex, and it was the premise that blocked (O2). *)
     typing Σ Γ (mkApps (tFix mfix idx) args) T ->
-    is_relevant typing Σ Γ T ->
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg args = true ->
+    nth_error args narg = Some arg ->
+    typing Σ Γ arg Targ ->
+    is_relevant typing Σ Γ Targ ->
     Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
 
 (** CoFix-case unfolding *)
@@ -1019,11 +1027,13 @@ Section CumulSpec0IndAll.
                (mkApps ptm (indices ++ [c]))) ->
 
     (* 22. cumul_fix *)
-    (forall Γ pb mfix idx args narg fn T,
+    (forall Γ pb mfix idx args narg fn arg Targ T,
         typing Σ Γ (mkApps (tFix mfix idx) args) T ->
-        is_relevant typing Σ Γ T ->
         unfold_fix mfix idx = Some (narg, fn) ->
         is_constructor narg args = true ->
+        nth_error args narg = Some arg ->
+        typing Σ Γ arg Targ ->
+        is_relevant typing Σ Γ Targ ->
         P Γ pb (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
     (* 23. cumul_cofix_case *)
@@ -1132,7 +1142,8 @@ Section CumulSpec0IndAll.
       | ci mdecl idecl cdecl indices c p ps brs br s
           predctx ptm Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
           ci_br get_proj                                   (* 21 iota_irr*)
-      | mfix idx args narg fn T Ht Hrel Hufix Hctor             (* 22 fix     *)
+      | mfix idx args narg fn arg Targ T
+          Ht Hufix Hctor Hnth Harg Hrel                         (* 22 fix     *)
       | ip p mfix idx args narg fn brs T Ht Hucofix             (* 23 cof_case*)
       | pr mfix idx args narg fn T Ht Hucofix                   (* 24 cof_proj*)
       | kn d body isdecl ui Ht Hbody                            (* 25 delta   *)
@@ -1241,8 +1252,8 @@ Section CumulSpec0IndAll.
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
                         br s Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr
                         Hconv (aux _ _ _ _ _ Hconv)).
-    (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn T
-                        Ht Hrel Hufix Hctor).
+    (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
+                        Ht Hufix Hctor Hnth Harg Hrel).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
                         Ht Hucofix).
     (* 24 *) - exact (Xcofixproj Γ pb pr mfix idx args narg fn T Ht Hucofix).
@@ -1520,11 +1531,13 @@ Section ConvSpec0IndAll.
                (mkApps ptm (indices ++ [c]))) ->
 
     (* 22. cumul_fix *)
-    (forall Γ mfix idx args narg fn T,
+    (forall Γ mfix idx args narg fn arg Targ T,
         typing Σ Γ (mkApps (tFix mfix idx) args) T ->
-        is_relevant typing Σ Γ T ->
         unfold_fix mfix idx = Some (narg, fn) ->
         is_constructor narg args = true ->
+        nth_error args narg = Some arg ->
+        typing Σ Γ arg Targ ->
+        is_relevant typing Σ Γ Targ ->
         P Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
     (* 23. cumul_cofix_case *)
@@ -1680,8 +1693,10 @@ Section ConvSpec0IndAll.
         exact (Xiotairrel Γ ci mdecl idecl cdecl indices c p ps brs br s
                  Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr Hconv
                  (IHconv eq_refl)).
-      - intros Γ pb mfix idx args narg fn T Ht Hrel Hufix Hctor e; subst pb.
-        exact (Xunfoldfix Γ mfix idx args narg fn T Ht Hrel Hufix Hctor).
+      - intros Γ pb mfix idx args narg fn arg Targ T
+               Ht Hufix Hctor Hnth Harg Hrel e; subst pb.
+        exact (Xunfoldfix Γ mfix idx args narg fn arg Targ T
+                 Ht Hufix Hctor Hnth Harg Hrel).
       - intros Γ pb ip p mfix idx args narg fn brs T Ht Hucofix e; subst pb.
         exact (Xcofixcase Γ ip p mfix idx args narg fn brs T Ht Hucofix).
       - intros Γ pb p mfix idx args narg fn T Ht Hucofix e; subst pb.
@@ -1996,13 +2011,15 @@ Section CumulSpec0Rect.
                        Hcd Hbr Hconv)) ->
 
     (* 22. cumul_fix *)
-    (forall Γ pb mfix idx args narg fn T
+    (forall Γ pb mfix idx args narg fn arg Targ T
             (Ht : typing Σ Γ (mkApps (tFix mfix idx) args) T)
-            (Hrel : is_relevant typing Σ Γ T)
             (Hufix : unfold_fix mfix idx = Some (narg, fn))
-            (Hctor : is_constructor narg args = true),
-        P _ _ _ _ _ (@cumul_fix cf typing Σ Γ pb mfix idx args narg fn T
-                       Ht Hrel Hufix Hctor)) ->
+            (Hctor : is_constructor narg args = true)
+            (Hnth : nth_error args narg = Some arg)
+            (Harg : typing Σ Γ arg Targ)
+            (Hrel : is_relevant typing Σ Γ Targ),
+        P _ _ _ _ _ (@cumul_fix cf typing Σ Γ pb mfix idx args narg fn arg Targ T
+                       Ht Hufix Hctor Hnth Harg Hrel)) ->
 
     (* 23. cumul_cofix_case *)
     (forall Γ pb ip p mfix idx args narg fn brs T
@@ -2109,7 +2126,7 @@ Section CumulSpec0Rect.
       | ci mdecl idecl cdecl indices c p ps brs br s
           predctx ptm Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
           ci_br get_proj
-      | mfix idx args narg fn T Ht Hrel Hufix Hctor
+      | mfix idx args narg fn arg Targ T Ht Hufix Hctor Hnth Harg Hrel
       | ip p mfix idx args narg fn brs T Ht Hucofix
       | pr mfix idx args narg fn T Ht Hucofix
       | kn d body isdecl ui Ht Hbody
@@ -2217,8 +2234,8 @@ Section CumulSpec0Rect.
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
                         br s Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr
                         Hconv (aux _ _ _ _ _ Hconv)).
-    (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn T
-                        Ht Hrel Hufix Hctor).
+    (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
+                        Ht Hufix Hctor Hnth Harg Hrel).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
                         Ht Hucofix).
     (* 24 *) - exact (Xcofixproj Γ pb pr mfix idx args narg fn T Ht Hucofix).

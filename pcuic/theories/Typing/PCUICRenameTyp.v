@@ -1571,14 +1571,17 @@ Proof.
   - exact cumul_iota_irrel_rename.
 
   (* C22. cumul_fix *)
-  - intros Γ pb mfix idx args narg fn T ht iht hrel hunf hcstr P Δ f hf hΓ.
+  - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
+      harg iharg hrel P Δ f hf hΓ.
     rewrite !rename_mkApps /=.
     eapply cumul_fix.
     + specialize (iht _ _ _ hf). now rewrite rename_mkApps in iht.
-    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel (fun t T _ ht => ht _ _ _ hf)
-               (fun _ => eq_refl)).
     + now eapply rename_unfold_fix.
     + now rewrite -is_constructor_rename.
+    + rewrite nth_error_map hnth //.
+    + exact (iharg _ _ _ hf).
+    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel (fun t T _ ht => ht _ _ _ hf)
+               (fun _ => eq_refl)).
 
   (* C23. cumul_cofix_case *)
   - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf P Δ f hf hΓ.

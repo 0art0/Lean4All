@@ -810,7 +810,7 @@ Proof.
       admit.
 
   (* --- 22. cumul_fix --------------------------------------- 1/2 closed -- *)
-  - intros Γ pb mfix idx args narg fn T hty hrel hfix hctor.
+  - intros Γ pb mfix idx args narg fn arg Targ T hty hfix hctor hnth harg hrel.
     split.
     + (* left: exactly the [typing] premise the rule carries *)
       exact hty.

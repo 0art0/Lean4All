@@ -1301,14 +1301,17 @@ Proof.
   - exact cumul_iota_irrel_inst.
 
   (* C22. cumul_fix *)
-  - intros Γ pb mfix idx args narg fn T ht iht hrel hunf hcstr Δ σ hΔ hσ hΓ.
+  - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
+      harg iharg hrel Δ σ hΔ hσ hΓ.
     rewrite !inst_mkApps /=.
     eapply cumul_fix.
     + specialize (iht _ _ hΔ hσ). now rewrite inst_mkApps in iht.
-    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
-               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
     + now eapply inst_unfold_fix.
     + now apply is_constructor_inst.
+    + rewrite nth_error_map hnth //.
+    + exact (iharg _ _ hΔ hσ).
+    + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
+               (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
 
   (* C23. cumul_cofix_case *)
   - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf Δ σ hΔ hσ hΓ.

@@ -851,10 +851,10 @@ is_constructor narg args = true ->
 Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
 ```
 
-so the relevance condition is on `T`, the type of the fixpoint application
-itself. **Nicolas reports that this is wrong**: it should be about the type of
-the fixpoint's structural argument, the `narg`-th one. He asked for it not to
-be fixed yet, so nothing has been changed.
+so the relevance condition was on `T`, the type of the fixpoint application
+itself. **Nicolas reported that this is wrong**: it should be about the type of
+the fixpoint's structural argument, the `narg`-th one. **Now fixed under
+reading (a); see section 28.**
 
 Recorded here with the two readings of the report, since it is a one-word
 difference and the two are not equivalent:
@@ -1240,6 +1240,75 @@ they do not today. Both are correct additions on their own terms, since
 `cc_red` only ever hands weak head normal forms to `conv_whnf`, and both mirror
 `whne_tRel` and `whne_tConst`. Left for the next round rather than folded in
 here.
+
+---
+
+### 28. `HEAD`, `cumul_fix`'s relevance premise moved to the structural argument
+
+Reading (a) of the OPEN entry above, as instructed. The relevance is now asked
+of the type of the fixpoint's **structural argument**, not of the type of the
+fixpoint application:
+
+```
+| cumul_fix : forall mfix idx args narg fn arg Targ T,
+    typing Σ Γ (mkApps (tFix mfix idx) args) T ->
+    unfold_fix mfix idx = Some (narg, fn) ->
+    is_constructor narg args = true ->
+    nth_error args narg = Some arg ->
+    typing Σ Γ arg Targ ->
+    is_relevant typing Σ Γ Targ ->
+    Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
+```
+
+`red_fix` (`PCUICReduction.v`) and `wh_fix` (`Conversion/PCUICNormal.v`) are
+moved in step. Everything downstream absorbed it: the three induction
+principles, `cumulSpec0_size`, `typing_cumulSpec0_ind`, renaming,
+instantiation, universe substitution, context conversion, weakening,
+openness, and the milestone file. **Determinism, uniqueness of weak head normal
+forms, progress and termination all survive unchanged.** Build green.
+
+The premise it replaces is the one section 20 named as the third of the three
+obstacles left in `whred1_cumulSpec`, and that obstacle is now a different
+shape: the argument's type is fixed by the redex rather than re-indexed by the
+induction. Whether it closes is the next thing to try.
+
+### OPEN: the matching `whne` case needs a decision, not just an edit
+
+Nicolas also asked for `whne` to be fixed. It does need a new case, and the
+reason is exactly the change above: with the relevance on the argument, a
+fixpoint applied to a **constructor of irrelevant type** no longer fires, so it
+is a normal form the algorithm has to be able to reach. Without a case for it,
+`cc_red` can never be built on such a term, which is a completeness hole.
+
+**Three formulations, each costing a different theorem, which is why this is
+put to you rather than decided here.**
+
+1. **Positive**, carrying `typing Σ Γ a Targ` and `is_irrelevant Σ Γ Targ`.
+   Then `whnf_whred1` (a normal form does not step) needs to rule out the
+   fixpoint also firing, and `wh_fix` supplies relevance of a *possibly
+   different* type of the same argument. So it needs
+   `relevance_exclusive`, now stated in `Conversion/PCUICNormal.v`: a term
+   cannot have both a relevant and an irrelevant type. That is uniqueness of
+   the relevance of a term, which `PCUICSortRelevance.v` isolates and which is
+   not available here.
+2. **Negative**, carrying `forall T, typing Σ Γ a T -> is_relevant Σ Γ T -> False`.
+   `whnf_whred1` is then immediate, but a negative premise does not transport
+   along a context change, so `whne_ctx` and with it **O12** break.
+3. **Do nothing**, leaving such terms classified as blocked by
+   `whnf_or_step` rather than as normal forms. Everything stays proved, and
+   the completeness hole stays open.
+
+There is a fourth wrinkle whichever is chosen: the case must also require the
+argument to be a normal form, since a *reducible* argument of irrelevant type
+still steps by `wh_fix_arg`. Requiring `whnf Σ Γ a` makes `whne` and `whnf`
+mutually inductive, which is a restructuring of both and of every proof that
+inverts them.
+
+My recommendation is (1) plus the mutual restructuring, on the grounds that
+`relevance_exclusive` is a smaller and more clearly true statement than
+anything else currently open, and that (2) trades away a theorem that is
+already proved. But it is a real fork and the cost falls in a different place
+each way.
 
 ---
 

@@ -814,7 +814,8 @@ Proof using All.
   - exact cumul_iota_irrel_subst_instance.
 
   (* C22. cumul_fix *)
-  - intros Γ pb mfix idx args narg fn T ht iht hrel hunf hcstr u univs cu.
+  - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
+      harg iharg hrel u univs cu.
     unfold unfold_fix in hunf.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
@@ -822,7 +823,6 @@ Proof using All.
     rewrite !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
     eapply cumul_fix.
     + specialize (iht _ _ cu). now rewrite subst_instance_mkApps in iht.
-    + exact (is_relevant_su hrel cu).
     + unfold unfold_fix. rewrite nth_error_map E.
       cbn [option_map map_def rarg dbody].
       now rewrite subst_instance_subst fix_subst_instance_subst.
@@ -830,6 +830,9 @@ Proof using All.
       destruct (nth_error args (rarg d)) eqn:E2; [|discriminate].
       rewrite nth_error_map E2. cbn [option_map].
       now rewrite isConstruct_app_subst_instance.
+    + rewrite nth_error_map hnth //.
+    + exact (iharg _ _ cu).
+    + exact (is_relevant_su hrel cu).
 
   (* C23. cumul_cofix_case *)
   - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf u univs cu.

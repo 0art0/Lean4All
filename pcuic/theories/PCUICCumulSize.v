@@ -191,8 +191,9 @@ Section CumulSize.
                     (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside)
                     (mx (cbt_size tsize Hbrty) (cumulSpec0_size Hconv))))))
-    (* 22 *) | cumul_fix _ _ _ _ _ _ Ht Hrel _ _ =>
-                 S (mx (tsize _ _ _ _ Ht) (is_relevant_size tsize Hrel))
+    (* 22 *) | cumul_fix _ _ _ _ _ _ _ _ Ht _ _ _ Harg Hrel =>
+                 S (mx (tsize _ _ _ _ Ht)
+                    (mx (tsize _ _ _ _ Harg) (is_relevant_size tsize Hrel)))
     (* 23 *) | cumul_cofix_case _ _ _ _ _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
     (* 24 *) | cumul_cofix_proj _ _ _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
     (* 25 *) | cumul_delta _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
@@ -1440,12 +1441,15 @@ Section CombinedInd.
                     (mkApps ptm (indices ++ [c]))) ->
 
     (* C22. cumul_fix *)
-    (forall Γ pb mfix idx args narg fn T,
+    (forall Γ pb mfix idx args narg fn arg Targ T,
         Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
         Ptyping Γ (mkApps (tFix mfix idx) args) T ->
-        is_relevant TPΣ Σ Γ T ->
         unfold_fix mfix idx = Some (narg, fn) ->
         is_constructor narg args = true ->
+        nth_error args narg = Some arg ->
+        Σ ;;; Γ |- arg : Targ ->
+        Ptyping Γ arg Targ ->
+        is_relevant TPΣ Σ Γ Targ ->
         Pcumul Γ pb (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
     (* C23. cumul_cofix_case *)

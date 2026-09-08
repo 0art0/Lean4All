@@ -704,7 +704,7 @@ Proof.
       rewrite forallb_app hindices /=. now rewrite hc.
 
   (* --- 22. cumul_fix ------------------------------------------- proved -- *)
-  - intros Γ pb mfix idx args narg fn T hty _ hunf _ hΓ.
+  - intros Γ pb mfix idx args narg fn arg Targ T hty hunf _ _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     assert (hl' := hl). rewrite on_free_vars_mkApps in hl'.
     move/andP: hl' => [] hfix hargs.

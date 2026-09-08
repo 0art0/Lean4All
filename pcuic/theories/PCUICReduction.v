@@ -91,11 +91,15 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     Σ ;;; Γ |- tCase ci p c brs ⇝ iota_red 0 p (get_proj c) br
 
 (** Fix unfolding, with guard *)
-| red_fix mfix idx args narg fn T :
-    Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
-    is_relevant typing Σ Γ T ->
+(* The relevance is about the type of the STRUCTURAL ARGUMENT, not of the
+   fixpoint application; kept in step with [cumul_fix], whose premise this
+   mirrors, and see TO_REVIEW.md for why that is the right type. *)
+| red_fix mfix idx args narg fn arg Targ :
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg args = true ->
+    nth_error args narg = Some arg ->
+    typing Σ Γ arg Targ ->
+    is_relevant typing Σ Γ Targ ->
     Σ ;;; Γ |- mkApps (tFix mfix idx) args ⇝ mkApps fn args
 
 (** CoFix-case unfolding *)

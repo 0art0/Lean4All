@@ -101,6 +101,7 @@ Inductive whne (Γ : context) : term -> Type :=
     nth_error args narg = Some a -> whne Γ a ->
     whne Γ (mkApps (tFix mfix idx) args)
 
+
 | whne_tCase ci p c brs : whne Γ c -> whne Γ (tCase ci p c brs)
 | whne_tProj p c : whne Γ c -> whne Γ (tProj p c).
 
@@ -122,6 +123,14 @@ Derive Signature for whne.
 Derive Signature for whnf.
 
 End Normal.
+
+(** What the missing [whne] case would need; see TO_REVIEW.md.  A term cannot
+    have both a relevant and an irrelevant type.  This is uniqueness of the
+    relevance of a term, which [Conversion/PCUICSortRelevance.v] isolates and
+    which is not available on this branch. *)
+Definition relevance_exclusive `{checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ a T T', typing Σ Γ a T -> typing Σ Γ a T' ->
+    is_relevant typing Σ Γ T -> is_irrelevant typing Σ Γ T' -> False.
 
 (* ========================================================================== *)
 (** * The deterministic weak head reduction                                   *)
@@ -178,12 +187,14 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
     last argument is the recursive one.  Stated at a larger spine the rule
     would overlap with [wh_app], since [mkApps f (args ++ [a])] is
     [tApp (mkApps f args) a]. *)
-| wh_fix mfix idx args a narg fn T :
-    typing Σ Γ (mkApps (tFix mfix idx) (args ++ [a])) T ->
-    is_relevant typing Σ Γ T ->
+| wh_fix mfix idx args a narg fn Targ :
     unfold_fix mfix idx = Some (narg, fn) ->
     #|args| = narg ->
     isConstruct_app a = true ->
+    (* the structural argument is the last one, and its type is what has to be
+       relevant; see [cumul_fix] and TO_REVIEW.md *)
+    typing Σ Γ a Targ ->
+    is_relevant typing Σ Γ Targ ->
     Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a ⇝w mkApps fn (args ++ [a])
 
 (* --- congruences, on the spine of an elimination ------------------------- *)
@@ -236,10 +247,12 @@ Proof using Type.
     assert (e2 : tApp (mkApps (tFix mfix idx) args) a
                  = mkApps (tFix mfix idx) (args ++ [a]))
       by (rewrite mkApps_app //).
-    rewrite e2. eapply red_fix; tea.
-    unfold is_constructor.
+    rewrite e2.
     assert (hn : narg = #|args|) by (symmetry; assumption).
-    rewrite nth_error_app2; [lia|]. rewrite hn Nat.sub_diag //.
+    assert (hnth : nth_error (args ++ [a]) narg = Some a)
+      by (rewrite nth_error_app2; [lia|]; rewrite hn Nat.sub_diag //).
+    eapply red_fix; tea.
+    unfold is_constructor. rewrite hnth //.
   - (* wh_fix_arg *) now apply app_red_r.
   - (* wh_app *) now apply app_red_l.
   - (* wh_case *) now apply case_red_discr.
