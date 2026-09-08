@@ -37,16 +37,10 @@ Qed.
 
 (** ** [make_projections] *)
 
-Lemma make_projections_length ci c pparams puinst pcontext bctx ctx ctx_args :
-  #|make_projections ci c pparams puinst pcontext bctx ctx ctx_args| = #|ctx_args|.
-Proof.
-  induction ctx_args as [|T ctx_args ih]; cbn; auto.
-  now rewrite ih.
-Qed.
-
-(** [make_projections] rebuilds, for every type [T] in [ctx_args], a [tCase]
-    whose *return predicate* is [lift0 #|pcontext| (subst0 proj_list T)].  That
-    slot is traversed under [#|pcontext|] binders, so it is checked under
+(** [make_projections] rebuilds, for every *assumption* [d] of [ctx_args], a
+    [tCase] whose *return predicate* is
+    [lift0 #|pcontext| (subst0 proj_list (expand_lets ctx_args (decl_type d)))].
+    That slot is traversed under [#|pcontext|] binders, so it is checked under
     [shiftnP #|pcontext| P]; the explicit [lift0] absorbs exactly that shift,
     since [on_free_vars (shiftnP k P) (lift0 k t)] follows from
     [on_free_vars P t].  The accumulator [proj_list] therefore only ever has to
@@ -60,21 +54,22 @@ Qed.
     arbitrary [P], that forced a [down_closedP] side condition and a chain of
     weakening steps.  Both are gone.) *)
 
-(** the [i]-th entry of [ctx_args] is substituted by an accumulator of length
-    [#|ctx_args| - S i], so it must be open [that] many binders deeper than the
-    ambient [P]; this is exactly what [on_free_vars_ctx P ctx] gives for
-    [ctx_args = map decl_type ctx] (see [nth_error_map_decl_type_on_free_vars]
-    below), which is the shape [cumul_iota_irrel] uses.
+(** The hypothesis on the entries is now just [on_free_vars_ctx P ctx_args]:
+    the type of the [i]-th declaration is open [#|ctx_args| - S i] binders
+    deeper than [P], which is what [on_free_vars_ctx] says, and
+    [on_free_vars_expand_lets_k] turns that into openness of
+    [expand_lets ctx_args] at [shiftnP (context_assumptions ctx_args) P], the
+    depth at which [proj_list] is substituted.
 
     Note which of the two contexts each hypothesis is about.  [bctx] is the one
     stored in the [bcontext] slot of the generated branches, so it is the one
     [on_free_vars] tests with [test_context_k .. #|pparams|]; that is why the
     closedness hypothesis is on [bctx] and not on [ctx].  [ctx] contributes
-    only its length: the body of the [i]-th branch is [tRel (#|ctx| - S i)],
-    which must be in scope for [shiftnP #|bctx| P], hence the [#|bctx| = #|ctx|]
-    hypothesis, and [#|ctx_args| <= #|ctx|] keeps that index below [#|ctx|]
-    uniformly along the recursion (it holds at the call site, where
-    [ctx_args = map decl_type ctx]). *)
+    only its length: the body of each generated branch is
+    [tRel (#|ctx| - S #|ctx_args|)], which must be in scope for
+    [shiftnP #|bctx| P], hence the [#|bctx| = #|ctx|] hypothesis, and
+    [#|ctx_args| <= #|ctx|] keeps that index below [#|ctx|] uniformly along the
+    recursion (it holds at the call site, where [ctx_args = ctx]). *)
 Lemma on_free_vars_make_projections P ci c pparams puinst pcontext bctx ctx ctx_args :
   forallb (on_free_vars P) pparams ->
   test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pparams| pcontext ->
@@ -82,57 +77,35 @@ Lemma on_free_vars_make_projections P ci c pparams puinst pcontext bctx ctx ctx_
   on_free_vars P c ->
   #|bctx| = #|ctx| ->
   #|ctx_args| <= #|ctx| ->
-  (forall i T, nth_error ctx_args i = Some T ->
-     on_free_vars (shiftnP (#|ctx_args| - S i) P) T) ->
+  on_free_vars_ctx P ctx_args ->
   forallb (on_free_vars P)
     (make_projections ci c pparams puinst pcontext bctx ctx ctx_args).
 Proof.
-  induction ctx_args as [|T ctx_args ih];
+  induction ctx_args as [|d ctx_args ih];
     intros hpars hpctx hbctx hc hlenb hlen hargs => //=.
   cbn in hlen.
-  assert (hT : on_free_vars (shiftnP #|ctx_args| P) T).
-  { pose proof (hargs 0 T eq_refl) as h. cbn in h.
-    now replace (S #|ctx_args| - 1) with #|ctx_args| in h by lia. }
-  assert (hargs' : forall i T', nth_error ctx_args i = Some T' ->
-                     on_free_vars (shiftnP (#|ctx_args| - S i) P) T').
-  { intros i T' hi. pose proof (hargs (S i) T' hi) as h. cbn in h.
-    now replace (S #|ctx_args| - S (S i)) with (#|ctx_args| - S i) in h by lia. }
-  clear hargs.
-  assert (hctxpos : #|ctx| <> 0) by lia.
+  move: (on_free_vars_ctx_snoc_impl hargs) => [] hctx hd.
   assert (hrec : forallb (on_free_vars P)
                    (make_projections ci c pparams puinst pcontext bctx ctx ctx_args)).
   { apply ih => //. lia. }
+  destruct d as [na [b|] ty] => //=.
+  move: hd. rewrite /on_free_vars_decl /test_decl /= => hT.
   apply/andP; split; cycle 1.
   { exact hrec. }
   cbn. apply/and5P; split.
   - exact hpars.
-  - (* the return predicate [lift0 #|pcontext| (subst0 (make_projections .. ctx_args) T)] *)
+  - (* the return predicate
+       [lift0 #|pcontext| (subst0 proj_list (expand_lets ctx_args ty))] *)
     cbn. eapply on_free_vars_lift0. rewrite addnP_shiftnP.
     apply on_free_vars_subst; [exact hrec|].
-    now rewrite make_projections_length.
+    rewrite make_projections_length /expand_lets.
+    eapply on_free_vars_expand_lets_k => //.
   - exact hpctx.
   - exact hc.
   - cbn. rewrite hbctx /= andb_true_r.
     rewrite /shiftnP hlenb.
     destruct (Nat.ltb_spec (#|ctx| - S #|ctx_args|) #|ctx|); [reflexivity|].
     exfalso. lia.
-Qed.
-
-(** the [ctx_args] hypothesis of [on_free_vars_make_projections], in the form
-    [cumul_iota_irrel] supplies it: [ctx_args = map decl_type ctx]. *)
-Lemma nth_error_map_decl_type_on_free_vars P (ctx : context) i T :
-  on_free_vars_ctx P ctx ->
-  nth_error (map decl_type ctx) i = Some T ->
-  on_free_vars (shiftnP (#|ctx| - S i) P) T.
-Proof.
-  rewrite /on_free_vars_ctx => /alli_Alli hctx.
-  rewrite nth_error_map.
-  destruct (nth_error ctx i) as [d|] eqn:hnth => //= [=] <-.
-  assert (hi : i < #|ctx|) by now apply nth_error_Some_length in hnth.
-  rewrite (nth_error_rev _ _ hi) in hnth.
-  pose proof (Alli_nth_error _ _ _ _ _ _ hctx hnth) as hd.
-  cbn in hd. move: hd. rewrite /on_free_vars_decl /test_decl.
-  now move/andP => [] _.
 Qed.
 
 (** ** the projection list of [cumul_η_record] *)
@@ -665,15 +638,14 @@ Proof.
       rewrite forallb_app hindices /=. now rewrite hctor.
 
   (* --- 21. cumul_iota_irrel ------------------------------------ proved -- *)
-  (* The two obligations that used to be admitted here are exactly the two the
-     repair of [cumul_iota_irrel] supplies.  The generated branches now store
-     the *uninstantiated* [cstr_branch_context ci mdecl cdecl], whose
-     [test_context_k .. #|pparams|] closedness is [Hcstrbctx]
-     ([closed_cstr_branch_context_npars]); and the rule now carries the
-     let-free premise [context_assumptions br.(bcontext) = #|br.(bcontext)|],
-     which together with [iota_red 0] makes the two arities agree. *)
+  (* The generated branches store the *uninstantiated*
+     [cstr_branch_context ci mdecl cdecl], whose [test_context_k .. #|pparams|]
+     closedness is [Hcstrbctx] ([closed_cstr_branch_context_npars]); and the
+     projection list has one entry per assumption of [cbty.1], which is exactly
+     the number of terms [iota_red 0] consumes
+     ([make_projections_case_branch_length]), with no let-free restriction. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-      hdecl ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv hlet ci_br
+      hdecl ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv ci_br
       get_proj hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hc hind].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
@@ -709,25 +681,25 @@ Proof.
     repeat split.
     + cbn. apply/and5P; split => //. now apply All_forallb.
     + (* [wf_local_closed_context] on the branch context of the 0-th branch,
-         which is what [on_free_vars_make_projections] needs for the entries of
-         [ctx_args = map decl_type cbty.1]. *)
+         which is the [on_free_vars_ctx] hypothesis
+         [on_free_vars_make_projections] asks of [ctx_args = cbty.1]. *)
       assert (hbrctx : on_free_vars_ctx (shiftnP #|Γ| xpred0) cbty.1).
       { pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [_ [_ [wfbr _]]].
         pose proof (Hwfl _ wfbr) as h.
         move: h. rewrite on_free_vars_ctx_app. now move/andP => []. }
       eapply on_free_vars_iota_red; [| exact hpars | exact hbctx | exact hbbody |].
-      * apply on_free_vars_make_projections;
+      * rewrite /get_proj forallb_rev.
+        apply on_free_vars_make_projections;
           [exact hpars | exact hpctx
            | exact hcbctx | exact hc | exact hcbctxlen
-           | rewrite length_map; lia | ].
-        intros i T hi. rewrite length_map.
-        eapply nth_error_map_decl_type_on_free_vars; tea.
+           | lia | exact hbrctx].
       * (* [#|get_proj c| = 0 + context_assumptions br.(bcontext)]: the
-           projection list has one entry per declaration of [cbty.1], and
-           [iota_red 0] consumes [context_assumptions br.(bcontext)] of them,
-           which the let-free premise [hlet] equates with [#|br.(bcontext)|]. *)
-        rewrite /get_proj make_projections_length length_map hcbtylen /=.
-        now rewrite hlet.
+           projection list has one entry per assumption of [cbty.1], and
+           [iota_red 0] consumes [context_assumptions br.(bcontext)] of
+           them. *)
+        rewrite /get_proj /=.
+        now apply (make_projections_case_branch_length _ mdecl idecl cdecl p br
+                     ptm ci_br c).
     + rewrite on_free_vars_mkApps. apply/andP; split; [exact hptm|].
       rewrite forallb_app hindices /=. now rewrite hc.
 

@@ -409,6 +409,196 @@ steps, so that blocking conversions between sorts suffices. That is false, and
 puts a beta-redex in the type position, well typed at the same sort, so the
 intermediate types of the chain need not be sorts at all.
 
+### 12. `51d9ce26`, the let restriction lifted, and an argument-order defect
+
+**The let-free premise on `cumul_iota_irrel` is gone.**
+`make_projections` now recurses over a **context** rather than a list of types,
+and emits **no projection for a let declaration**: a let is not a component of
+the scrutinee, its value being determined by the assumptions around it, and
+`expand_lets` has already replaced it in the branch body. So the list has one
+entry per assumption, which is what `iota_red 0` consumes.
+
+The de Bruijn index is **unchanged**, still `tRel (#|ctx| - S #|ctx_args|)`.
+Since `ctx_args` is now a suffix of `ctx` itself, that expression already is
+the position of the declaration in the unsmashed context. What was wrong was
+never the index, it was that lets were being given one at all.
+
+The return predicate now substitutes into `expand_lets ctx_args (decl_type d)`
+rather than `decl_type d`. That is the whole of the fix: the type lives in
+`ctx_args`, `expand_lets` moves it to the smashed context, and the projections
+of the tail are exactly a substitution for that. On a let-free context
+`expand_lets` is the identity, so this specialises to the previous definition.
+
+The arity is now a stated lemma, `make_projections_case_branch_length`,
+`#|get_proj x| = context_assumptions br.(bcontext)`, under the alpha premise
+`case_branch_typing` already carries.
+
+**A separate defect found while doing it: the arguments were in the wrong
+order.** `make_projections` must emit innermost-assumption-first, since that is
+the order the return predicates want, but `iota_red` reverses the list it is
+given, which is why `cumul_iota_rel` hands it `args` in constructor-application
+order. The old rule passed the list unreversed, so the branch body received its
+arguments **backwards**: `tRel 0`, the last constructor argument, was
+substituted by the projection of the first. `get_proj` is now
+`List.rev (make_projections ...)`. This was independent of let-ins, and
+invisible to the `on_free_vars` and `rename` lemmas, which are order-blind.
+Confirmed by computation on `[a2; z := b; a1]`.
+
+**`red_iota_irrel` in `PCUICReduction.v` is now in step**: same projection
+list, same `iota_red 0`, no let-free premise. The disagreement recorded in
+section 7 is resolved.
+
+Both consumers got **easier**, which is some evidence the shape is right.
+`on_free_vars_make_projections` loses its pointwise per-entry hypothesis for a
+plain `on_free_vars_ctx`, and its helper is deleted;
+`rename_make_projections` loses a `mapi_ext` argument for two rewrites, needing
+one new four-line lemma. `cumulSpec0_is_open` remains proved for all 29 rules
+with no admits.
+
+---
+
+### 13. `aa66f996`, what the algorithmic judgements do and do not satisfy
+
+`Conversion/PCUICAlgoConvProps.v` collects the properties of the four
+algorithmic judgements of section 10. It is admit-free, and its value is as
+much in what it refutes as in what it proves.
+
+**Proved.** O6, that the algorithmic relation is stable under weakening of the
+context by a well formed extension, and O13, that a neutral comparison
+determines its inferred type up to conversion, both by the mutual induction
+over the four judgements.
+
+**Refuted, with counterexamples in the file.** O4 (reflexivity of
+`conv_check` on well typed terms), O5 (transitivity), and O12 (that a
+neutral comparison at `Cumul` implies one at `Conv`). None of the three holds
+as stated. O4 and O5 fail because the judgements are type-directed and a
+reflexivity or transitivity proof has to pick the whnf of the ambient type,
+which the statements did not quantify over correctly. O12 fails outright: at
+`Cumul` a neutral comparison may relate two sorts that are not equal.
+
+These three are not defects of the algorithm; they are defects of the
+statements I wrote in section 10, and they are the reason the completeness
+argument is not simply an induction on the algorithmic relation.
+
+**Two rules of `PCUICAlgoConv.v` still need repair,** found while proving the
+above and not yet applied:
+
+- `cd_Sort` concludes at `tSort (Sort.super s')` with no premise relating the
+  two sorts' well formedness to that conclusion in the way `cd_Ind`,
+  `cd_Construct` and `cd_Prod` do. It needs the same mirror premises.
+- `cn_Rel` reads the type of the conclusion off `nth_error Γ n` directly. It
+  should take it from a typing premise, as `var-refl` does in `logrel-mltt`,
+  so that the inferred type is the one typing assigns rather than the raw
+  declaration.
+
+---
+
+### 14. `HEAD`, soundness of the algorithmic conversion, modulo two lemmas
+
+`Conversion/PCUICAlgoConvSound.v` proves **O3, that the algorithmic relation
+implies the specification**: everything the algorithm accepts is derivable in
+`cumulSpec0`. The induction is complete. It goes through
+`algo_impl_spec_all`, a single simultaneous induction over all four
+judgements, which is what the four-way mutual definition forces; no smaller
+induction closes.
+
+`O3_algo_impl_spec`, `O3_neutral_impl_spec`, `O10_eta_record_pairwise` and
+`O2_red1_cumulSpec` are all discharged. `Print Assumptions` on each shows they
+rest on exactly two named lemmas and nothing else, not even the guard axioms:
+
+- `red1_cumulSpec`, that a `red1` step from a well typed term is a `Conv`
+  derivation in the specification. Nine `red1` rules do not map across today.
+  Four of them (`fix_red_ty`, `fix_red_body`, `cofix_red_ty`, `cofix_red_body`)
+  need subject reduction, `red_beta` needs inversion on `tLambda`, `red_zeta`
+  needs validity, and `red_fix` needs the relevance of the ambient type. Those
+  are real dependencies, not gaps in the script.
+- `record_eta_spine`, that the parameters of a well typed inductive
+  application are well typed with a consistent instance, and that the
+  constructor applied to the parameters and to all projections of `t` is again
+  at the record type. This is record eta for typing.
+
+**Two defects of `PCUICReduction.v` found here,** neither yet fixed:
+
+- `red_iota_rel`'s first premise is written `Σ ;;; Γ |- ... ⇝ T`, a recursive
+  reduction premise, where `cumul_iota_rel` has a typing premise `... : T`. As
+  written the rule demands the scrutinee reduce, so iota never fires on a
+  scrutinee already in normal form, and the `T` it binds is a reduct, not a
+  type, so the `is_relevant typing Σ Γ T` beside it constrains nothing
+  relevant. This only shrinks `red1`, so it is not unsound, but the rule
+  cannot be mapped onto `cumul_iota_rel` until the `⇝` becomes a `:`.
+- `red_iota_irrel` carries its branch premise at `Cumul`. `red1_cumulSpec`
+  concludes at `Conv`, which is what `cc_red` needs since it uses reduction
+  sequences in both directions, so the premise is needed at `Conv` and only
+  `Cumul` is available.
+
+Separately, the `array_red_*` rules are underivable, because `cumulSpec0` has
+no `tPrim` rule at all. That is the same hole as the commented out
+`cumul_Prim`, seen from the reduction side.
+
+One simplification worth noting: threading `is_closed_context` through the
+soundness proof turned out to be unnecessary, since `typing_closed_context`
+recovers it from the typing derivation that `cc_red` already carries.
+
+---
+
+### 15. `HEAD`, two rules of the algorithmic conversion repaired, and two
+refutations withdrawn
+
+Section 13 recorded O4, O5 and O12 as refuted. Two of the three refutations
+turned on defects in the rules, not on the statements, and both rules are now
+repaired. **The refutations of O4 and O5 are withdrawn**; O12's is too, in the
+part that section 13 called fatal.
+
+**`cd_Sort`.** Its type index was written `tSort (Sort.super s')`,
+syntactically, while its premise `compare_sort Σ pb s s'` is a semantic
+comparison (`eq_sort` is `forall v, satisfies v φ -> val v u = val v u'`). So
+two `Conv`-comparable sorts had their comparison at one type index and at no
+other. It now carries the universe bound
+`compare_sort Σ Cumul (Sort.super s') S` and concludes at `tSort S`.
+
+A typing premise, the shape `cd_Ind` and `cd_Construct` use, would **not** have
+worked: `cumul_Sort` in the specification is pinned the same way, so deriving
+the conclusion at `tSort S` from `typing Σ Γ (tSort s') (tSort S)` needs
+inversion on typing, which is the thing being built toward. The universe bound
+is the same content in a form O3 can discharge, by `cumul_Sort` followed by
+`cumul_Cumul`.
+
+Two lemmas in `PCUICAlgoConvProps.v` now demonstrate the repair, both proved:
+`conv_whnf_tSort_conv` is the sort case of O4, and `conv_whnf_tSort_sym` is the
+sort case of O5, where symmetry recovers the bound for `s` from the bound for
+`s'` by `leq_sort_super` and transitivity. `conv_whnf_tSort_conv` takes
+`is_irrelevant typing Σ Γ (tSort S) -> is_irrelevant typing Σ Γ (tSort S')` as
+a hypothesis for its `cd_PI` case, rather than smuggling in
+`sort_not_irrelevant`, which `Conversion/PCUICSortRelevance.v` places at the
+level of injectivity of type constructors.
+
+**`cn_Rel`.** It read the inferred type off the context,
+`lift0 (S n) decl.(decl_type)`. Under a context whose n-th declaration has a
+merely convertible type the inferred type changed with it, and `conv_ne` has no
+rule that converts an inferred type, which is what refuted O12. It now takes
+its type from a typing premise, `typing Σ Γ (tRel n) A`, as logrel-mltt's
+`var-refl` does. A typing premise is closed under conversion of the type by
+`type_Cumul`, so the `cn_Rel` case of O12 closes by
+`context_cumulativity_typing` alone.
+
+**`ConvNeSymStatement`** now states the residual equality of the two inferred
+types with the declarative `≤S` rather than the algorithmic `≤A`. Stated
+algorithmically it implied weak normalisation of the type of every variable,
+since `cc_red` can only produce a reflexive comparison by exhibiting a weak
+head normal form. logrel-mltt's `sym~↑` likewise returns the declarative
+`Γ ⊢ A ≡ B`.
+
+**What is not withdrawn.** O4 still needs injectivity of Pi, at `cd_eta_fun`,
+and confluence of `red1` with uniqueness of weak head normal forms, at
+`cd_ne`. O5 is downstream of O4 through `cd_ne`. The existential shape of the
+neutral half of O5 is not a defect and stays: `cn_App`, `cn_Proj` and `cn_Case`
+infer a type mentioning the left-hand side. O12's other two obstructions stand,
+namely that its context relation must be the decorated `cumul_ctx_pb` and must
+preserve `decl_body` on the nose.
+
+Both files remain admit-free and the whole build, PCUIC and SafeChecker, is
+green.
+
 ---
 
 ## Current state of affairs, 2026-09-07

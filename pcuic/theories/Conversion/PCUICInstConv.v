@@ -1088,6 +1088,69 @@ Proof.
   - rewrite -Upn_Upn Nat.add_comm inst_lift //.
 Qed.
 
+(** ** Instantiation and [make_projections]
+
+    The counterpart of [PCUICRenameConv.rename_make_projections], and it holds
+    for the same reason.  [make_projections] lifts the motive of each generated
+    projection by [lift0 #|pcontext|], and [inst (up k f)] commutes with
+    [lift0 k] ([inst_lift]), so the projection list, the scrutinee and the
+    parameters are all instantiated by the same [f] at every depth of the
+    recursion.  Before that lift was added to [make_projections] the statement
+    was not expressible at all, exactly as on the renaming side: the projection
+    list occurred at two different binder depths, growing by another
+    [#|pcontext|] at each level.
+
+    [ctx_args] is instantiated by [inst_context], which is the pointwise
+    instantiation its entries need: the [i]-th declaration is instantiated by
+    [⇑^(#|ctx_args| - S i) f], the number of declarations of [ctx_args] below
+    it. *)
+Lemma inst_make_projections f ci c pparams puinst pcontext bctx ctx ctx_args :
+  #|bctx| = #|ctx| ->
+  #|ctx_args| <= #|ctx| ->
+  map (inst f) (make_projections ci c pparams puinst pcontext bctx ctx ctx_args) =
+  make_projections ci (inst f c) (map (inst f) pparams) puinst pcontext bctx ctx
+    (inst_context f ctx_args).
+Proof.
+  intros hlenb hlen. revert hlen.
+  induction ctx_args as [|d ctx_args ih]; intros hlen.
+  1: reflexivity.
+  simpl in hlen. forward ih by lia.
+  rewrite inst_context_snoc.
+  destruct d as [na [b|] ty]; cbn [make_projections decl_body map_decl] => //=.
+  rewrite -ih.
+  cbn [map].
+  f_equal.
+  cbn [inst].
+  unfold map_predicate_shift, map_branch_shift; cbn [map].
+  f_equal.
+  - f_equal.
+    rewrite up_Upn.
+    replace (⇑^#|pcontext| f) with (⇑^(#|pcontext| + 0) f)
+      by now rewrite Nat.add_0_r.
+    rewrite inst_lift (inst_ext _ _ (Upn_0 f)).
+    rewrite inst_subst0 make_projections_length.
+    now rewrite inst_expand_lets.
+  - cbn. do 2 f_equal.
+    rewrite /up hlenb. len.
+    destruct (Nat.leb_spec #|ctx| (#|ctx| - S #|ctx_args|)); [lia|reflexivity].
+Qed.
+
+(** The shape [cumul_iota_irrel] needs, where [ctx_args = ctx]: the projections
+    of the instantiated context are the instantiations of the projections. *)
+Corollary inst_make_projections_ctx f ci c pparams puinst pcontext bctx ctx :
+  #|bctx| = #|ctx| ->
+  map (inst f)
+    (make_projections ci c pparams puinst pcontext bctx ctx ctx) =
+  make_projections ci (inst f c) (map (inst f) pparams) puinst pcontext bctx
+    (inst_context f ctx) (inst_context f ctx).
+Proof.
+  intros hlenb.
+  rewrite (inst_make_projections f ci c pparams puinst pcontext bctx ctx _
+             hlenb (Nat.le_refl _)).
+  now rewrite (make_projections_ctx_length _ _ _ _ _ _ ctx (inst_context f ctx));
+    [len|].
+Qed.
+
 Lemma inst_iota_red :
   forall f p pars args br,
   #|skipn pars args| = context_assumptions br.(bcontext) ->

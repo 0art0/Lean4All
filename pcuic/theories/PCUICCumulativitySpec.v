@@ -126,21 +126,117 @@ Definition is_irrelevant (typing : forall (Σ:global_env_ext) (Γ : context), te
     *uninstantiated* constructor branch context: [on_free_vars] and [wf_branch]
     require every [bcontext] to be closed under the parameters.  [ctx] is the
     context the de Bruijn indices refer to, which is the instantiated one.  The
-    two have the same length, so the index arithmetic is the same for both. *)
-Fixpoint make_projections ci c pparams puinst pcontext (bctx ctx : context) ctx_args :=
-  match ctx_args with 
-  | [] => [] 
-  | T :: ctx_args => 
+    two have the same length, so the index arithmetic is the same for both.
+
+    [ctx_args] is the suffix of [ctx] that is still to be projected, so the
+    declaration being treated sits at position [#|ctx| - S #|ctx_args|] of
+    [ctx], and that is the index its branch body returns: an index in the
+    *unsmashed* context, which is what a branch of a [tCase] on [ctx] binds.
+
+    A let-declaration gets no projection of its own.  It is not a component of
+    the scrutinee: its value is determined by the assumptions around it, and
+    [expand_lets] has already replaced it in the branch body [iota_red]
+    substitutes into.  So the list holds exactly one entry per assumption, its
+    [i]-th entry projecting the [i]-th entry of [smash_context [] ctx_args],
+    and its length is [context_assumptions ctx_args]
+    ([make_projections_length]).
+
+    That is also why the return predicate substitutes into
+    [expand_lets ctx_args (decl_type d)] and not into [decl_type d] itself: the
+    type of the declaration lives in [ctx_args], [expand_lets] moves it to
+    [smash_context [] ctx_args], and [proj_list] is precisely a substitution
+    for that smashed context.  On a let-free [ctx_args], [expand_lets] is the
+    identity, so this is the former definition. *)
+Fixpoint make_projections ci c pparams puinst pcontext (bctx ctx ctx_args : context) :=
+  match ctx_args with
+  | [] => []
+  | d :: ctx_args =>
     let proj_list := make_projections ci c pparams puinst pcontext bctx ctx ctx_args in
-    (* The result is a term of the ambient context, but it is placed as [preturn],
-       which map_predicate_shift traverses under #|pcontext| binders, so it must
-       be lifted.  This also makes the motive constant, which is what a
-       projection encoded as a match needs: its result type must not depend on
-       the scrutinee.  Without the lift no commutation lemma for rename or inst
-       is statable at all, since proj_list then occurs at two binder depths. *)
-    let Tsubst := lift0 #|pcontext| (subst0 proj_list T) in
-    tCase ci (mk_predicate pparams puinst pcontext Tsubst) c [mk_branch bctx (tRel (#|ctx| - (S #|ctx_args|)))] :: proj_list
+    match d.(decl_body) with
+    | Some _ => proj_list
+    | None =>
+      (* The result is a term of the ambient context, but it is placed as
+         [preturn], which map_predicate_shift traverses under #|pcontext|
+         binders, so it must be lifted.  This also makes the motive constant,
+         which is what a projection encoded as a match needs: its result type
+         must not depend on the scrutinee.  Without the lift no commutation
+         lemma for rename or inst is statable at all, since proj_list then
+         occurs at two binder depths. *)
+      let Tsubst := lift0 #|pcontext|
+                      (subst0 proj_list (expand_lets ctx_args d.(decl_type))) in
+      tCase ci (mk_predicate pparams puinst pcontext Tsubst) c
+        [mk_branch bctx (tRel (#|ctx| - (S #|ctx_args|)))] :: proj_list
+    end
   end.
+
+Lemma make_projections_length ci c pparams puinst pcontext bctx ctx ctx_args :
+  #|make_projections ci c pparams puinst pcontext bctx ctx ctx_args| =
+  context_assumptions ctx_args.
+Proof.
+  induction ctx_args as [|[na [b|] ty] ctx_args ih]; cbn; auto.
+  all: now rewrite ih.
+Qed.
+
+(** [ctx] only ever enters [make_projections] through its length, in the de
+    Bruijn index of the branch body, so a context of the same length may be put
+    in its place.  Both the renaming and the instantiation commutation lemmas
+    need this to bring the [ctx] and [ctx_args] arguments back in step. *)
+Lemma make_projections_ctx_length ci c pparams puinst pcontext bctx ctx ctx' ctx_args :
+  #|ctx| = #|ctx'| ->
+  make_projections ci c pparams puinst pcontext bctx ctx ctx_args =
+  make_projections ci c pparams puinst pcontext bctx ctx' ctx_args.
+Proof.
+  intros h. induction ctx_args as [|[na [b|] ty] ctx_args ih]; cbn.
+  - reflexivity.
+  - exact ih.
+  - rewrite ih. now rewrite h.
+Qed.
+
+Lemma eq_context_upto_names_context_assumptions (Gamma Delta : context) :
+  eq_context_upto_names Gamma Delta ->
+  context_assumptions Gamma = context_assumptions Delta.
+Proof.
+  induction 1 as [|d d' Gamma' Delta' hd _ ih]; [reflexivity|].
+  destruct hd; cbn; now rewrite ih.
+Qed.
+
+(** The branch context [case_branch_type] computes has the same assumptions as
+    the [bcontext] the branch stores: instantiation preserves
+    [context_assumptions], and the two are alpha-equal by the premise
+    [case_branch_typing] carries. *)
+Lemma case_branch_context_assumptions_alpha ind mdecl p br cdecl :
+  eq_context_upto_names br.(bcontext) (cstr_branch_context ind mdecl cdecl) ->
+  context_assumptions
+    (case_branch_context ind mdecl p (forget_types br.(bcontext)) cdecl) =
+  context_assumptions br.(bcontext).
+Proof.
+  intros halpha.
+  apply All2_length in halpha as hlen.
+  unfold case_branch_context, case_branch_context_gen,
+    pre_case_branch_context_gen.
+  rewrite map2_set_binder_name_context_assumptions.
+  - rewrite inst_case_context_assumptions.
+    symmetry. now apply eq_context_upto_names_context_assumptions.
+  - unfold forget_types. len. rewrite hlen. now len.
+Qed.
+
+(** The arity obligation of [cumul_iota_irrel] below: the projection list it
+    hands to [iota_red 0] has exactly the [context_assumptions br.(bcontext)]
+    entries that [expand_lets (inst_case_branch_context p br)] leaves to be
+    filled. *)
+Lemma make_projections_case_branch_length ind mdecl idecl cdecl p br ptm ci_br x :
+  eq_context_upto_names br.(bcontext) (cstr_branch_context ind mdecl cdecl) ->
+  let cbty := case_branch_type ind mdecl idecl p br ptm 0 cdecl in
+  let get_proj y := List.rev (make_projections ci_br y p.(pparams) p.(puinst)
+                       p.(pcontext) (cstr_branch_context ind mdecl cdecl)
+                       cbty.1 cbty.1) in
+  #|get_proj x| = context_assumptions br.(bcontext).
+Proof.
+  intros halpha cbty get_proj.
+  unfold get_proj, cbty.
+  rewrite List.length_rev, make_projections_length, case_branch_type_fst.
+  now apply case_branch_context_assumptions_alpha.
+Qed.
 
 (** ** Typing relation *)
 
@@ -531,19 +627,23 @@ Inductive cumulSpec0 {cf : checker_flags}
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
     Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[pb] cbty.2 : tSort s ->
-    (* The branch context must be let-free.  [get_proj c] has one projection per
-       entry of [cbty.1], while [iota_red 0] substitutes into
-       [expand_lets (inst_case_branch_context p br) (bbody br)], which consumes
-       exactly [context_assumptions br.(bcontext)] terms; [#|cbty.1|] equals
-       [#|br.(bcontext)|], so the two agree exactly when the branch context has
-       no let-ins.  See TO_REVIEW.md: lifting this restriction means projecting
-       the assumptions of the smashed context, which changes the de Bruijn
-       indices [make_projections] generates. *)
-    context_assumptions br.(bcontext) = #|br.(bcontext)| ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext)
+    (* One projection per *assumption* of the branch context, and no let-free
+       restriction: its length is [context_assumptions br.(bcontext)]
+       ([make_projections_case_branch_length]), which is exactly the number of
+       terms [iota_red 0] consumes.
+
+       The [List.rev] is the argument order.  [make_projections] emits the
+       projections in context order, the innermost (most recently bound)
+       assumption first, which is the order the return predicates substitute
+       them in; [iota_red] reverses the list it is given, so what it must be
+       given is the constructor-application order, outermost argument first,
+       exactly as [cumul_iota_rel] hands it [args].  Without the [List.rev] the
+       branch body would receive its arguments backwards. *)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
-                        (map decl_type cbty.1) in
+                        cbty.1) in
     (* 0, not ci_npar: [get_proj c] is the branch's arguments alone, with no
        parameters in front to skip, unlike cumul_iota_rel's [args]. *)
     Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c])
@@ -910,12 +1010,11 @@ Section CumulSpec0IndAll.
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         P (Γ ,,, cbty.1) pb
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-        context_assumptions br.(bcontext) = #|br.(bcontext)| ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-        let get_proj x := make_projections ci_br x p.(pparams) p.(puinst)
-                            p.(pcontext)
+        let get_proj x := List.rev (make_projections ci_br x p.(pparams)
+                            p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                            cbty.1 (map decl_type cbty.1) in
+                            cbty.1 cbty.1) in
         P Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
                (mkApps ptm (indices ++ [c]))) ->
 
@@ -1032,7 +1131,7 @@ Section CumulSpec0IndAll.
           predctx ptm Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen   (* 20 iota_rel*)
       | ci mdecl idecl cdecl indices c p ps brs br s
           predctx ptm Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
-          Hlet ci_br get_proj                                   (* 21 iota_irr*)
+          ci_br get_proj                                   (* 21 iota_irr*)
       | mfix idx args narg fn T Ht Hrel Hufix Hctor             (* 22 fix     *)
       | ip p mfix idx args narg fn brs T Ht Hucofix             (* 23 cof_case*)
       | pr mfix idx args narg fn T Ht Hucofix                   (* 24 cof_proj*)
@@ -1141,7 +1240,7 @@ Section CumulSpec0IndAll.
                         indices Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
                         br s Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr
-                        Hconv (aux _ _ _ _ _ Hconv) Hlet).
+                        Hconv (aux _ _ _ _ _ Hconv)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn T
                         Ht Hrel Hufix Hctor).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
@@ -1412,12 +1511,11 @@ Section ConvSpec0IndAll.
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         P (Γ ,,, cbty.1)
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-        context_assumptions br.(bcontext) = #|br.(bcontext)| ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-        let get_proj x := make_projections ci_br x p.(pparams) p.(puinst)
-                            p.(pcontext)
+        let get_proj x := List.rev (make_projections ci_br x p.(pparams)
+                            p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                            cbty.1 (map decl_type cbty.1) in
+                            cbty.1 cbty.1) in
         P Γ (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
                (mkApps ptm (indices ++ [c]))) ->
 
@@ -1577,11 +1675,11 @@ Section ConvSpec0IndAll.
                  Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
       - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
                Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv IHconv
-               Hlet ci_br get_proj e.
+               ci_br get_proj e.
         subst pb.
         exact (Xiotairrel Γ ci mdecl idecl cdecl indices c p ps brs br s
                  Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr Hconv
-                 (IHconv eq_refl) Hlet).
+                 (IHconv eq_refl)).
       - intros Γ pb mfix idx args narg fn T Ht Hrel Hufix Hctor e; subst pb.
         exact (Xunfoldfix Γ mfix idx args narg fn T Ht Hrel Hufix Hctor).
       - intros Γ pb ip p mfix idx args narg fn brs T Ht Hucofix e; subst pb.
@@ -1893,10 +1991,9 @@ Section CumulSpec0Rect.
                      (lift0 #|cbty.1| (mkApps ptm (indices ++ [c])))
                      cbty.2 (tSort s)),
         P _ _ _ _ _ Hconv ->
-        forall (Hlet : context_assumptions br.(bcontext) = #|br.(bcontext)|),
         P _ _ _ _ _ (@cumul_iota_irrel cf typing Σ Γ pb ci mdecl idecl cdecl
                        indices c p ps brs br s Hdecl Ht Hirr Hret Hside Hbrty
-                       Hcd Hbr Hconv Hlet)) ->
+                       Hcd Hbr Hconv)) ->
 
     (* 22. cumul_fix *)
     (forall Γ pb mfix idx args narg fn T
@@ -2011,7 +2108,7 @@ Section CumulSpec0Rect.
           predctx ptm Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen
       | ci mdecl idecl cdecl indices c p ps brs br s
           predctx ptm Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
-          Hlet ci_br get_proj
+          ci_br get_proj
       | mfix idx args narg fn T Ht Hrel Hufix Hctor
       | ip p mfix idx args narg fn brs T Ht Hucofix
       | pr mfix idx args narg fn T Ht Hucofix
@@ -2119,7 +2216,7 @@ Section CumulSpec0Rect.
                         indices Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
                         br s Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr
-                        Hconv (aux _ _ _ _ _ Hconv) Hlet).
+                        Hconv (aux _ _ _ _ _ Hconv)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn T
                         Ht Hrel Hufix Hctor).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T

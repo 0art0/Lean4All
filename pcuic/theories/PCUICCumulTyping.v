@@ -3,7 +3,13 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
-  PCUICWeakeningTyp PCUICSubstitution PCUICContextConversionTyp.
+  PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICSubstitution
+  PCUICContextConversionTyp PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp.
+
+From Equations Require Import Equations.
+From Equations.Prop Require Import DepElim.
+
+Derive Signature for typing.
 
 (** * First milestone: the typed cumulativity relation implies typing.
 
@@ -32,9 +38,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
     rule that reads a global declaration ([cumul_Ind], [cumul_Construct],
     [cumul_Case], the [iota] rules, [cumul_proj], [cumul_η_record]).
     [wf Σ] is therefore added to the workhorse and, minimally, to the two
-    corollaries.  It is *not* used by any of the cases that are actually
-    closed below -- it is there to make the statement true, not to make any
-    proof easier.
+    corollaries.  Until universe substitution landed it was used by no case
+    that actually closed; it is now used by exactly one, case 25
+    ([cumul_delta]), which is the case that made it necessary in the first
+    place, and by no other.
 
     [wf_local Σ Γ] is deliberately NOT added: it is never needed.  Every rule
     either carries [All_local_env (lift_typing1 (typing Σ)) Γ] as a premise
@@ -129,6 +136,25 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
     Case 13-right ([cumul_Case]) needed it as one ingredient among several and
     is still far from closing.
 
+    ** Update: universe-instance substitution landed.
+
+    [Conversion/PCUICUnivSubstitutionConv.v] and
+    [Typing/PCUICUnivSubstitutionTyp.v] now exist, the latter proving
+    [typing_subst_instance] and [cumulSpec0_subst_instance] by one
+    simultaneous induction.  Composed with global-environment weakening
+    ([on_declared_constant]) and local weakening ([weaken_ctx]) it closes case
+    25-right ([cumul_delta]) outright: the score is 42/58 with 16 [admit]s.
+    Case 8-right ([cumul_Const]) is the other case that named it, and there it
+    closes gap (c) only, the [type_Cumul] premise
+    [Σ ;;; Γ |- decl.(cst_type)@[ui] : tSort s]; that step is now taken in the
+    proof and what stays admitted is the single remaining conversion, gap (b),
+    whose obstruction is identified there as a missing [cumul_Prim]
+    congruence rule.  No other obligation is unlocked: cases 5 and 6 named
+    universe substitution as one ingredient, but [type_Ind] and
+    [type_Construct] already assign the head of the spine its type, so what
+    those two are missing is inversion onto the spine plus validity, not the
+    instantiation.
+
     (S1) [FIXED] [cumul_Construct], right-hand side: was FALSE as stated.  Its universe
     premise is [cumul_Construct_univ Σ pb i k #|args| u u'], i.e.
     [cmp_global_instance Σ (compare_universe Σ) pb (ConstructRef i k) #|args|].
@@ -180,9 +206,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
     this right only because it carries the premise
     [#|args| = ci_npar + context_assumptions br.(bcontext)].
     The rule now uses [iota_red 0], since [get_proj c] is the branch's
-    arguments alone with no parameters in front to skip, and carries the
-    premise [context_assumptions br.(bcontext) = #|br.(bcontext)|], which is
-    exactly the case where the two arities agree.  A second defect was fixed
+    arguments alone with no parameters in front to skip, and
+    [make_projections] emits one projection per *assumption* of the branch
+    context, in the order [iota_red] consumes them, so the two arities agree
+    for every branch context, let-ins included.  A second defect was fixed
     at the same time: [make_projections] took a single context and stored it
     in the [bcontext] slot of the branches it generates, where the call site
     passed the already instantiated [cbty.1]; [on_free_vars] and [wf_branch]
@@ -244,6 +271,81 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
+(** ** What universe substitution supplies to the two constant cases.
+
+    [Typing/PCUICUnivSubstitutionTyp.v] closes the last link of the chain that
+    cases 25 ([cumul_delta]) and 8 ([cumul_Const]) were waiting for:
+    [on_declared_constant] (global-environment weakening, PCUICWeakeningEnvTyp)
+    puts the declaration's own typing at [Σ.1] with the declaration's
+    universes, [typing_subst_instance_decl] instantiates it at the rule's
+    instance, and [weaken_ctx] (PCUICWeakeningTyp) moves it from [[]] to [Γ].
+    The two lemmas below are that chain, once for the body and once for the
+    type.                                                                     *)
+(* ------------------------------------------------------------------------ *)
+
+(** Only [type_Const] and [type_Cumul] can conclude at a [tConst] subject, so
+    the universe instance's consistency is read off the derivation by a plain
+    induction.  [cumul_delta] and [cumul_Const] both need it and neither
+    carries it: their [typing] premise is all there is. *)
+Lemma inversion_Const_consistent {cf : checker_flags} {Σ : global_env_ext} {Γ c u T} :
+  Σ ;;; Γ |- tConst c u : T ->
+  ∑ decl, declared_constant Σ c decl
+        × consistent_instance_ext Σ decl.(cst_universes) u.
+Proof.
+  intros H. depind H.
+  - exists decl. split; assumption.
+  - exact IHtyping1.
+Qed.
+
+Lemma declared_constant_lookup {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} {c decl} :
+  declared_constant Σ c decl -> lookup_env Σ.1 c = Some (ConstantDecl decl).
+Proof.
+  intro isdecl. unshelve eapply declared_constant_to_gen in isdecl; tea.
+Qed.
+
+Lemma declared_constant_body_typing {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} {Γ c decl body u} :
+  wf_local Σ Γ ->
+  declared_constant Σ c decl ->
+  decl.(cst_body) = Some body ->
+  consistent_instance_ext Σ decl.(cst_universes) u ->
+  Σ ;;; Γ |- body@[u] : decl.(cst_type)@[u].
+Proof.
+  intros wfΓ isdecl hbody cu.
+  pose proof (on_declared_constant wfΣ isdecl) as ond.
+  unfold on_constant_decl in ond. rewrite hbody in ond.
+  pose proof (unlift_TermTyp ond) as hb. cbn in hb.
+  eapply (weaken_ctx (Γ := []) Γ wfΓ).
+  eapply (typing_subst_instance_decl Σ [] body decl.(cst_type) c
+            (ConstantDecl decl) u).
+  - exact wfΣ.
+  - exact (declared_constant_lookup (wfΣ := wfΣ) isdecl).
+  - exact hb.
+  - exact cu.
+Qed.
+
+(** The [type_Cumul] premise that case 8 was missing, its gap (c).  Nothing
+    else in that case depends on the constant's body, so this is exactly the
+    part of it that universe substitution closes. *)
+Lemma declared_constant_type_typing {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} {Γ c decl u} :
+  wf_local Σ Γ ->
+  declared_constant Σ c decl ->
+  consistent_instance_ext Σ decl.(cst_universes) u ->
+  ∑ s, Σ ;;; Γ |- decl.(cst_type)@[u] : tSort s.
+Proof.
+  intros wfΓ isdecl cu.
+  pose proof (on_declared_constant wfΣ isdecl) as ond.
+  destruct ond as (_ & s & hs & _). cbn in hs.
+  exists s@[u].
+  eapply (weaken_ctx (Γ := []) Γ wfΓ).
+  exact (typing_subst_instance_decl Σ [] decl.(cst_type) (tSort s) c
+           (ConstantDecl decl) u wfΣ
+           (declared_constant_lookup (wfΣ := wfΣ) isdecl) hs cu).
+Qed.
+
+(* ------------------------------------------------------------------------ *)
 (** ** The workhorse.                                                        *)
 (* ------------------------------------------------------------------------ *)
 
@@ -282,12 +384,16 @@ Proof.
          the right side is no longer trivially untypeable
          ([hui : cumul_Ind_univ Σ pb i #|args| ui ui'] relates [ui] and [ui']
          by [True] at every [Variance.Irrelevant] position and gives nothing).
-         What remains is pure metatheory, none of it on this branch: inversion of
+         What remains is inversion of
          [mkApps (tInd i ui) args : A] onto the inductive spine, cumulativity
          of inductive types along [cmp_global_instance], and validity for the
-         final [type_Cumul] -- i.e. PCUICInversion.v / PCUICSpine.v /
-         PCUICUnivSubstitutionTyp.v / PCUICValidity.v, none of which is in
-         _RocqProject.in.  Note also that [typs] is not tied to the
+         final [type_Cumul] -- i.e. PCUICInversion.v and PCUICSpine.v, neither
+         of which is in _RocqProject.in, plus validity, which this branch has
+         only modulo [validity_global].  [!] Universe substitution was listed
+         here before it existed; now that
+         [Typing/PCUICUnivSubstitutionTyp.v] does exist it is clear it was
+         never an ingredient, since [type_Ind] already assigns [tInd i ui']
+         its type.  Note also that [typs] is not tied to the
          inductive telescope by any premise, so [hargs] alone says nothing
          about the spine. *)
       admit.
@@ -306,9 +412,11 @@ Proof.
          [mkApps (tConstruct i k ui') args'] was untypeable at any type.
          With that premise the remaining gap is the same as for [cumul_Ind]:
          inversion onto the constructor spine and cumulativity of
-         [type_of_constructor], plus validity -- i.e. PCUICInversion.v /
-         PCUICSpine.v / PCUICUnivSubstitutionTyp.v / PCUICValidity.v, none of
-         which is in _RocqProject.in. *)
+         [type_of_constructor], plus validity -- i.e. PCUICInversion.v and
+         PCUICSpine.v, neither of which is in _RocqProject.in, together with
+         validity.  As in case 5, universe substitution was listed here before
+         it existed and is not in fact an ingredient: [type_Construct] already
+         assigns [tConstruct i k ui'] its type. *)
       admit.
 
   (* --- 7. cumul_Sort --------------------------------------- 2/2 closed -- *)
@@ -329,29 +437,38 @@ Proof.
   - intros Γ pb c decl ui ui' wfl hdecl hcons hcons' hui.
     split.
     + exact (type_Const Σ Γ c ui decl wfl hdecl hcons).
-    + (* Still open, but CONSISTENCY IS NO LONGER THE OBSTRUCTION: the spec
-         gap of (S3) is closed and the rule now carries
-         [hcons' : consistent_instance_ext Σ decl.(cst_universes) ui'], so
-         [type_Const Σ Γ c ui' decl wfl hdecl hcons'] does give
-         [Σ ;;; Γ |- tConst c ui' : decl.(cst_type)@[ui']].  The goal is at
-         [decl.(cst_type)@[ui]], so the [type_Cumul] step down to it is what
-         is missing, and it still needs TWO things, neither available:
-         (b) congruence of *typed* conversion under pointwise-equal universe
-             instances, i.e.
-             [Σ ;;; Γ ⊢ decl.(cst_type)@[ui'] ≤s[Cumul] decl.(cst_type)@[ui] : tSort s].
-             [cumulSpec0] has no such rule, and deriving it means an
-             induction over the syntax of [cst_type] carrying a typing
-             derivation at every node -- the typed analogue of
-             [eq_term_upto_univ_subst_instance] (was
-             PCUICUnivSubstitutionConv.v), which does not transport to the
-             typed setting for free.
-         (c) [Σ ;;; Γ |- decl.(cst_type)@[ui] : tSort s], the second premise
-             of [type_Cumul].  Even that is out of reach here: it needs
-             [on_constant_decl] out of [wfΣ], then universe substitution and
-             weakening for typing.
-         [cumul_Cumul] does not help with either: it produces conversions, and
-         (b) is precisely the conversion that is missing. *)
-      admit.
+    + (* Still open, but only on (b) now: gap (c) is CLOSED.  The [type_Cumul]
+         step down from [decl.(cst_type)@[ui']] to [decl.(cst_type)@[ui]] is
+         made below; its second premise
+         [Σ ;;; Γ |- decl.(cst_type)@[ui] : tSort s] is
+         [declared_constant_type_typing] above, i.e. universe substitution
+         composed with the two weakenings, exactly as in case 25.  What is
+         left is the single conversion
+           [Σ ;;; Γ ⊢ decl.(cst_type)@[ui'] ≤s[Cumul] decl.(cst_type)@[ui] : tSort s],
+         and the diagnosis of it is now sharper than "no such rule".  The
+         statement one wants is the typed universe-instance congruence
+           [(Σ.1, univs) ;;; Γ |- t : T -> cmp_universe_instance (eq_universe Σ) ui ui' ->
+            Σ ;;; Γ@[ui] ⊢ t@[ui] ≤s[Conv] t@[ui'] : T@[ui]],
+         proved by induction over the typing derivation, one congruence rule
+         of [cumulSpec0] per typing rule.  Fourteen of the fifteen typing
+         rules have their congruence: [type_Rel] and any [subst_instance]-fixed
+         subject by [cumul_Refl], [type_Sort] by [cumul_Sort], [type_Prod] /
+         [type_Lambda] / [type_LetIn] / [type_App] / [type_Case] / [type_Proj]
+         / [type_Fix] / [type_CoFix] by their congruences, [type_Const] by
+         [cumul_Const] itself, [type_Ind] and [type_Construct] by [cumul_Ind]
+         and [cumul_Construct] at [napp = 0].  The fifteenth, [type_Prim], has
+         none: [cumulSpec0] has no [cumul_Prim] rule, and [subst_instance] does
+         move a primitive array's universe, so [tPrim p@[ui]] and
+         [tPrim p@[ui']] are distinct terms that no rule relates.  Adding that
+         rule is a spec change, and the induction is then a development of its
+         own; neither is this file's to make. *)
+      destruct (declared_constant_type_typing (wfΣ := wfΣ) wfl hdecl hcons)
+        as [s hs].
+      eapply (type_Cumul Σ Γ _ (decl.(cst_type)@[ui']) _ s).
+      * exact (type_Const Σ Γ c ui' decl wfl hdecl hcons').
+      * exact hs.
+      * (* the typed universe-instance congruence, diagnosed above *)
+        admit.
 
   (* --- 9. cumul_App ---------------------------------------- 1/2 closed -- *)
   - intros Γ pb t t' u u' na A B s hProd _ [ht ht'] _ [hu hu'].
@@ -619,7 +736,7 @@ Proof.
   (* --- 21. cumul_iota_irrel -------------------------------- 1/2 closed -- *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
       hdecl hty hirr hret hside hbrty hcd hbr cbty _ [hlift hcbty]
-      hlet ci_br get_proj.
+      ci_br get_proj.
     split.
     + (* the rule now carries the full [type_Case] premise set, and here the
          scrutinee [c] is already the whole term, so the conclusion type
@@ -629,8 +746,8 @@ Proof.
     + (* Still open, but the length half of the old diagnosis is gone: (S4)
          is now FIXED, so [iota_red 0 p (get_proj c) br] does receive exactly
          the [context_assumptions br.(bcontext)] terms [expand_lets] leaves to
-         fill ([#|get_proj c| = #|cbty.1| = #|br.(bcontext)|], and [hlet]
-         equates that with [context_assumptions br.(bcontext)]).  What remains
+         fill, for any branch context, let-ins included
+         ([make_projections_case_branch_length]).  What remains
          is typing of [make_projections] (the projection encoding of the
          branch arguments, each entry of which is a [tCase] at an irrelevant
          [case_info]) and subject reduction for the irrelevant iota rule (was
@@ -669,25 +786,29 @@ Proof.
          projection (was PCUICSR.v).  Same remark as case 22. *)
       admit.
 
-  (* --- 25. cumul_delta ------------------------------------- 1/2 closed -- *)
+  (* --- 25. cumul_delta ------------------------------------- 2/2 closed -- *)
   - intros Γ pb c decl body isdecl ui hty hbody.
     split.
     + exact hty.
-    + (* Confirmed open; one more ingredient than the old comment listed.
-         [lookup_on_global_env] (EnvironmentTyping.v, available) applied to
-         [wfΣ] and [isdecl] yields a PREFIX extension [Σ'] of [Σ] with
-         [on_constant_decl Σ' decl], i.e.
-         [Σ' ;;; [] |- body : decl.(cst_type)] at the declaration's own
-         universes.  Reaching the goal then needs, in order:
-           - weakening of the global environment from [Σ'] to [Σ]
-             (was PCUICWeakeningEnvTyp.v) -- omitted by the old comment;
-           - universe substitution for typing, to instantiate at [ui]
-             (was PCUICUnivSubstitutionTyp.v);
-           - weakening of the local context from [[]] to [Γ]
-             (was PCUICWeakeningTyp.v), using [typing_wf_local hty].
+    + (* CLOSED.  The three ingredients the previous comment listed have all
+         landed, and [declared_constant_body_typing] above is exactly their
+         composition: [on_declared_constant] (global-environment weakening,
+         PCUICWeakeningEnvTyp) gives [Σ ;;; [] |- body : decl.(cst_type)] at
+         the declaration's own universes, [typing_subst_instance_decl]
+         (Typing/PCUICUnivSubstitutionTyp) instantiates it at [ui], and
+         [weaken_ctx] (Typing/PCUICWeakeningTyp) moves it from [[]] to [Γ].
+         The one thing the rule does not carry is
+         [consistent_instance_ext Σ decl.(cst_universes) ui]; it is read off
+         the rule's own [typing] premise by [inversion_Const_consistent], and
+         the constant it names is [decl] because [lookup_env] is a function.
          This is the obligation that makes [wf Σ] necessary in the
-         statement. *)
-      admit.
+         statement, and it is the only case that uses it. *)
+      destruct (inversion_Const_consistent hty) as [decl' [isdecl' cu]].
+      pose proof (declared_constant_lookup (wfΣ := wfΣ) isdecl) as l1.
+      pose proof (declared_constant_lookup (wfΣ := wfΣ) isdecl') as l2.
+      rewrite l1 in l2. noconf l2.
+      exact (declared_constant_body_typing (wfΣ := wfΣ)
+               (typing_wf_local hty) isdecl hbody cu).
 
   (* --- 26. cumul_proj -------------------------------------- 1/2 closed -- *)
   - intros Γ pb p args ui arg T hty hnth.
@@ -741,7 +862,7 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (** ** Score card (29 rules x 2 halves = 58 obligations).
 
-   closed 41 / 58.  Unchanged by the addition of [cumul_Cumul], and unchanged
+   closed 42 / 58.  Unchanged by the addition of [cumul_Cumul], and unchanged
    again by the spec fixes (S1)-(S3) and (S5): see the re-audit paragraph in
    the header for why [cumul_Cumul] closes no typing obligation, and the five
    cases below (5, 6, 8, 10, 12) for why the new premises, though each removes
@@ -751,8 +872,10 @@ Qed.
    local weakening now that [Typing/PCUICWeakeningTyp.v] exists (37 -> 38);
    cases 17-right and 18-right, closed by [substitution0] and
    [substitution_let] now that [PCUICSubstitution.v] exists (38 -> 40);
-   and case 11-right, closed by context conversion now that
-   [Typing/PCUICContextConversionTyp.v] exists (40 -> 41).
+   case 11-right, closed by context conversion now that
+   [Typing/PCUICContextConversionTyp.v] exists (40 -> 41);
+   and case 25-right, closed by universe-instance substitution now that
+   [Typing/PCUICUnivSubstitutionTyp.v] exists (41 -> 42).
    The reasons below have been corrected where the old ones were wrong or
    imprecise; the corrections are marked [!].
 
@@ -763,18 +886,25 @@ Qed.
      4   cumul_Cumul         closed      closed
      5   cumul_Ind           closed      admit [!] SPEC (S2) now FIXED
                                          (u' is consistent); remaining:
-                                         inversion/spine + univ subst
-                                         + validity
+                                         inversion/spine + validity.
+                                         [!] univ subst has landed and turns
+                                         out never to have been an ingredient
      6   cumul_Construct     closed      admit [!] SPEC (S1) now FIXED
                                          (was FALSE as stated); remaining:
                                          inversion/spine + cumulativity of
-                                         type_of_constructor + validity
+                                         type_of_constructor + validity.
+                                         [!] univ subst has landed and, as in
+                                         case 5, was never an ingredient
      7   cumul_Sort          closed      closed
      8   cumul_Const         closed      admit [!] SPEC (S3) now FIXED
                                          (u' is consistent, so tConst c u'
-                                         types at cst_type@[u']); remaining:
-                                         typed univ-instance congruence
-                                         and validity of cst_type@[u]
+                                         types at cst_type@[u']); [!] univ
+                                         subst has landed and closes gap (c),
+                                         cst_type@[u] : tSort s, which the
+                                         proof now takes; remaining: the typed
+                                         univ-instance congruence alone, which
+                                         needs a cumul_Prim rule the spec does
+                                         not have
      9   cumul_App           closed [!] the rule  admit (subst conv
                              now carries              + subst typing; the
                              [type_App]'s paranoid    paranoid premise does
@@ -813,14 +943,17 @@ Qed.
     20   cumul_iota_rel      closed      admit (subject reduction)
     21   cumul_iota_irrel    closed      admit [!] SPEC (S4) now FIXED, so
                                          the ci_npar length mismatch is
-                                         gone; remaining: typing of
+                                         gone, for every branch context;
+                                         remaining: typing of
                                          make_projections + subject
                                          reduction
     22   cumul_fix           closed      admit (subject reduction)
     23   cumul_cofix_case    closed      admit (subject reduction)
     24   cumul_cofix_proj    closed      admit (subject reduction)
-    25   cumul_delta         closed      admit [!] wf Σ + global-env
-                                         weakening + univ subst + weakening
+    25   cumul_delta         closed      closed [!] univ subst has landed;
+                                         with global-env weakening and local
+                                         weakening it closes this half
+                                         (declared_constant_body_typing)
     26   cumul_proj          closed      admit (inversion + subject
                                                 reduction)
     27   cumul_PI            closed      closed

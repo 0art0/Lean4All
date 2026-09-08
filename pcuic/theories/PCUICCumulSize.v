@@ -185,7 +185,7 @@ Section CumulSize.
                     (mx (is_relevant_size tsize Hrel)
                     (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside) (cbt_size tsize Hbrty)))))
-    (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hirr Hret Hside Hbrty _ _ _ Hconv _ _ _ =>
+    (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hirr Hret Hside Hbrty _ _ _ Hconv _ _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (is_irrelevant_size tsize Hirr)
                     (mx (tsize _ _ _ _ Hret)
@@ -1443,12 +1443,11 @@ Section CombinedInd.
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         Pcumul (Γ ,,, cbty.1) pb
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-        context_assumptions br.(bcontext) = #|br.(bcontext)| ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-        let get_proj x := make_projections ci_br x p.(pparams) p.(puinst)
-                            p.(pcontext)
+        let get_proj x := List.rev (make_projections ci_br x p.(pparams)
+                            p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                            cbty.1 (map decl_type cbty.1) in
+                            cbty.1 cbty.1) in
         Pcumul Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
                     (mkApps ptm (indices ++ [c]))) ->
 

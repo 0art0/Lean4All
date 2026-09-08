@@ -783,7 +783,7 @@ Proof using wfΣ.
      context of the 0-th branch, which [case_branch_typing] supplies at index
      0 through [All2i_nth_error]. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl
-      hc ihc hirr hret ihret Hside Hbrty hcd hbr cbty hlift ihlift hlet
+      hc ihc hirr hret ihret Hside Hbrty hcd hbr cbty hlift ihlift
       ci_br get_proj Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -804,7 +804,6 @@ Proof using wfΣ.
     + exact hcd.
     + exact hbr.
     + exact (ihlift _ hc' wc').
-    + exact hlet.
 
   (* C22. cumul_fix *)
   - intros Γ pb mfix idx args narg fn T ht iht hrel hunf hcstr Γ' h w.

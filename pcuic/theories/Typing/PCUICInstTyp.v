@@ -11,11 +11,9 @@
 
     ** What is taken on trust
 
-    Exactly one thing: [cumul_iota_irrel_inst], the [cumul_iota_irrel] case,
-    PARKED BY DECISION (TO_REVIEW.md section 7 and its DECISION entry), stated
-    and [Admitted] in isolation so that [typing_cumulSpec0_inst] itself is
-    [Qed] and the other 43 constructor cases are genuinely proved.  This is the
-    exact analogue of [PCUICRenameTyp.cumul_iota_irrel_rename].
+    Nothing.  All 44 constructor cases are proved and every result in the file
+    is closed by [Qed].  As in [PCUICRenameTyp.v], the [cumul_iota_irrel] case
+    is kept out of line, as [cumul_iota_irrel_inst], because of its length.
 
     ** Why [well_subst] and not [closed_subst]
 
@@ -534,21 +532,23 @@ Proof using wfΣ.
   cbn. rewrite -hlenb !inst_up_Upn. exact ihbod.
 Qed.
 
-(** ** The one parked rule: [cumul_iota_irrel]
+(** ** The [cumul_iota_irrel] case, split off as its own lemma
 
-    PARKED BY DECISION, exactly as [PCUICRenameTyp.cumul_iota_irrel_rename] is.
-    The team is unsure of the best statement of [cumul_iota_irrel] and of
-    whether [make_projections] is the right device, and has deferred the
-    question; see TO_REVIEW.md section 7 and the [DECISION] entry there.  The
-    rule is therefore admitted here, in isolation, so that the 28 other
-    conversion rules and the 15 typing rules of [typing_cumulSpec0_inst] below
-    are genuinely proved and that theorem is closed by [Qed]: this lemma is the
-    *only* thing this file takes on trust.
+    The exact analogue of [PCUICRenameTyp.cumul_iota_irrel_rename], kept out of
+    line for the same reason, its length, and proved by the same route as the
+    [cumul_iota_rel] case just above: [csc_inst] and [cbt_inst] for the [tCase]
+    side conditions, [case_open_facts_typing] for the openness facts the
+    syntactic lemmas ask for, and, for the reduct,
+    [Conversion/PCUICInstConv]'s [inst_make_projections_ctx] followed by
+    [inst_iota_red].
 
-    Its renaming twin records what the proof will need once the statement
-    settles.  For instantiation the missing ingredient is the [inst]
-    counterpart of [PCUICRenameConv.rename_make_projections], which does not
-    exist yet either; [inst_iota_red] already handles the [iota_red 0]. *)
+    [inst_make_projections] is the one lemma this case needed that did not
+    exist.  It could not even be stated before commit 1536196c lifted the
+    motive of [make_projections] by [lift0 #|pcontext|]; with that lift in
+    place it holds exactly as its renaming twin does, since [inst (up k σ)]
+    commutes with [lift0 k] ([inst_lift]), so the projection list, the
+    scrutinee and the parameters are instantiated by the same [σ] at every
+    depth of the recursion. *)
 Lemma cumul_iota_irrel_inst :
   forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -574,17 +574,126 @@ Lemma cumul_iota_irrel_inst :
       (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
     inst_cumul_pred (Γ ,,, cbty.1) pb
       (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-    context_assumptions br.(bcontext) = #|br.(bcontext)| ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
-                        (map decl_type cbty.1) in
+                        cbty.1) in
     inst_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
       (mkApps ptm (indices ++ [c])).
 Proof.
-  (* PARKED, see the comment above: TO_REVIEW.md section 7, DECISION entry. *)
-  admit.
-Admitted.
+  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl
+    ht iht hirr hret ihret Hside Hbrty hnthc hnthbr cbty hconv ihconv ci_br
+    get_proj Δ σ hΔ hσ hΓ.
+  pose proof Hside as Hside0.
+  destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
+  (* openness of the parameters and indices, read off the type of the scrutinee *)
+  assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
+  { pose proof (type_is_open_term ht) as h.
+    move: h. rewrite on_free_vars_mkApps /=. trivial. }
+  rewrite forallb_app in hpi. move/andP: hpi => [] hpars hindices.
+  destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
+              (cbt_strip_inst Hbrty) hpars)
+    as [hpctx hpreturn hbrsf hptm].
+  pose proof (nth_error_all hnthbr hbrsf) as hbr.
+  move/andP: hbr => [] hbctx hbbody.
+  assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
+  { rewrite closedn_ctx_on_free_vars.
+    now rewrite test_context_k_closed_on_free_vars_ctx in hbctx. }
+  (* the data of the 0-th branch *)
+  pose proof Hbrty as Hbrty0.
+  destruct Hbrty0 as [wf_brs brs_ty].
+  apply Forall2_All2 in wf_brs.
+  eapply All2i_All2_mix_left in brs_ty; tea.
+  pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [hwfbr [halpha [hwfbrctx _]]].
+  cbn [Nat.add] in hwfbrctx.
+  assert (declc : declared_constructor Σ (ci.(ci_ind), 0) mdecl idecl cdecl)
+    by (split; tea).
+  assert (hcbtylen : #|cbty.1| = #|br.(bcontext)|).
+  { rewrite /cbty case_branch_type_fst. exact (case_branch_context_length hwfbr). }
+  assert (hcbctxlen : #|cstr_branch_context ci.(ci_ind) mdecl cdecl| = #|cbty.1|).
+  { rewrite hcbtylen. symmetry. exact (All2_length halpha). }
+  assert (ecdecl : inst_constructor_body mdecl σ cdecl = cdecl).
+  { apply inst_closed_constructor_body.
+    eapply (declared_constructor_closed (c := (ci.(ci_ind), 0))); tea. }
+  assert (epctx : inst_context σ predctx
+                = case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
+    by exact (inst_case_predicate_context (Σ := Σ) isdecl wfp).
+  set (ptm' := it_mkLambda_or_LetIn
+                 (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
+                 (inst_predicate σ p).(preturn)).
+  assert (eptm : ptm.[σ] = ptm').
+  { rewrite /ptm /ptm' inst_it_mkLambda_or_LetIn epctx -inst_predicate_preturn.
+    rewrite /predctx case_predicate_context_length //. }
+  set (cbty' := case_branch_type ci.(ci_ind) mdecl idecl (inst_predicate σ p)
+                  (inst_branch σ br) ptm' 0 cdecl).
+  assert (ecbty : cbty' = map_pair (inst_context σ) (inst (up #|br.(bcontext)| σ)) cbty).
+  { rewrite /cbty' -{1}ecdecl.
+    exact (inst_case_branch_type (Σ := Σ) (wfΣ := wfΣ) σ ci 0 mdecl idecl p br cdecl
+             declc wfp hwfbr). }
+  (* the three components of the goal, each pushed through the substitution *)
+  assert (egoal1 : (tCase ci p c brs).[σ]
+                 = tCase ci (inst_predicate σ p) c.[σ] (map (inst_branch σ) brs))
+    by reflexivity.
+  assert (egoal3 : (mkApps ptm (indices ++ [c])).[σ]
+                 = mkApps ptm' (map (inst σ) indices ++ [c.[σ]])).
+  { rewrite inst_mkApps map_app /= eptm //. }
+  assert (hskip : #|skipn 0 (get_proj c)| = context_assumptions br.(bcontext)).
+  { rewrite skipn_0 /get_proj.
+    exact (make_projections_case_branch_length ci.(ci_ind) mdecl idecl cdecl p br ptm
+             ci_br c halpha). }
+  assert (egoal2 : (iota_red 0 p (get_proj c) br).[σ]
+                 = iota_red 0 (inst_predicate σ p)
+                     (List.rev (make_projections ci_br c.[σ]
+                        (inst_predicate σ p).(pparams) (inst_predicate σ p).(puinst)
+                        (inst_predicate σ p).(pcontext)
+                        (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty'.1 cbty'.1))
+                     (inst_branch σ br)).
+  { rewrite (inst_iota_red σ p 0 (get_proj c) br hskip hclbctx).
+    f_equal.
+    rewrite /get_proj map_rev.
+    rewrite (inst_make_projections_ctx σ ci_br c p.(pparams) p.(puinst) p.(pcontext)
+               (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1 hcbctxlen).
+    rewrite ecbty //. }
+  (* the two substitutions the induction hypotheses are applied at *)
+  assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
+    by exact (wfl_inst wfpctx hΔ hσ).
+  assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
+    by now apply well_subst_app.
+  assert (wfcbty' : wf_local Σ (Δ ,,, inst_context σ cbty.1))
+    by exact (wfl_inst hwfbrctx hΔ hσ).
+  assert (hsubcbty : Σ ;;; Δ ,,, inst_context σ cbty.1 ⊢ ⇑^#|cbty.1| σ : Γ ,,, cbty.1)
+    by now apply well_subst_app.
+  assert (hclcbty : is_closed_context (Γ ,,, cbty.1)).
+  { pose proof (wfl_conj_impl Σ _ hwfbrctx (fun _ _ _ ht _ => ht)) as hwf.
+    exact (wf_local_closed_context hwf). }
+  assert (elift : (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))).[⇑^#|cbty.1| σ]
+                = lift0 #|cbty.1| (mkApps ptm' (map (inst σ) indices ++ [c.[σ]]))).
+  { rewrite -egoal3.
+    replace (⇑^#|cbty.1| σ) with (⇑^(#|cbty.1| + 0) σ) by now rewrite Nat.add_0_r.
+    rewrite inst_lift. now rewrite (inst_ext _ _ (Upn_0 σ)). }
+  rewrite egoal1 egoal2 egoal3.
+  eapply cumul_iota_irrel.
+  + exact isdecl.
+  + specialize (iht _ _ hΔ hσ). rewrite inst_mkApps map_app in iht. exact iht.
+  + pose proof (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr
+                  (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)) as hirr'.
+    rewrite inst_mkApps map_app in hirr'. exact hirr'.
+  + rewrite -epctx.
+    cbn. rewrite inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
+    1: exact (ihret _ _ wfpctx' hsubp).
+    rewrite /predctx case_predicate_context_length //.
+  + exact (csc_inst isdecl Hside hΔ hσ).
+  + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+  + exact hnthc.
+  + rewrite nth_error_map hnthbr //.
+  + rewrite -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
+    rewrite -hcbtylen.
+    replace #|inst_context σ cbty.1| with #|cbty.1| by (now len).
+    rewrite -elift inst_up_Upn.
+    exact (ihconv _ _ wfcbty' hsubcbty hclcbty).
+  Unshelve. all: exact wfΣ.
+Qed.
 
 Lemma typing_cumulSpec0_inst :
   (forall Γ t A, Σ ;;; Γ |- t : A -> inst_typing_pred Γ t A)
@@ -1195,8 +1304,8 @@ Proof.
     + rewrite nth_error_map hnth //.
     + cbn. len.
 
-  (* C21. cumul_iota_irrel: PARKED by decision, see [cumul_iota_irrel_inst]
-     above, TO_REVIEW.md section 7 and its DECISION entry. *)
+  (* C21. cumul_iota_irrel: proved above as [cumul_iota_irrel_inst], kept out
+     of line only because of its length. *)
   - exact cumul_iota_irrel_inst.
 
   (* C22. cumul_fix *)

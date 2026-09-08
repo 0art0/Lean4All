@@ -1015,11 +1015,11 @@ Defined.
 
 (** ** Renaming and [make_projections]
 
-    [make_projections] (PCUICCumulativitySpec) builds, for each entry [T] of
-    [ctx_args], a [tCase] whose return predicate is
-    [lift0 #|pcontext| (subst0 proj_list T)], with [proj_list] the projections
-    already built for the tail of [ctx_args], and whose single branch is
-    [mk_branch bctx (tRel (#|ctx| - S #|ctx_args|))].
+    [make_projections] (PCUICCumulativitySpec) builds, for each *assumption* [d]
+    of [ctx_args], a [tCase] whose return predicate is
+    [lift0 #|pcontext| (subst0 proj_list (expand_lets ctx_args (decl_type d)))],
+    with [proj_list] the projections already built for the tail of [ctx_args],
+    and whose single branch is [mk_branch bctx (tRel (#|ctx| - S #|ctx_args|))].
 
     Historical note.  Before the [lift0 #|pcontext|] fix landed in
     [make_projections], the commutation lemma below was not statable at all,
@@ -1041,24 +1041,22 @@ Defined.
     commutes with [lift0 k] ([rename_shiftnk]), so every occurrence of
     [proj_list], of [c] and of [pparams], at every depth, is renamed by the
     same [f].  The lemma now holds with no side condition beyond the two
-    length constraints, and the [i]-th entry of [ctx_args] is renamed by
-    [shiftn (#|ctx_args| - S i) f], the number of projections substituted
-    into it. *)
+    length constraints, and [ctx_args] is renamed by [rename_context], which
+    is exactly the pointwise renaming the entries need: [rename_context_alt]
+    renames the [i]-th declaration by [shiftn (#|ctx_args| - S i) f], the
+    number of declarations of [ctx_args] below it. *)
 
-Lemma make_projections_length ci c pparams puinst pcontext bctx ctx ctx_args :
-  #|make_projections ci c pparams puinst pcontext bctx ctx ctx_args| = #|ctx_args|.
-Proof.
-  induction ctx_args as [|T ctx_args ih]; cbn; auto.
-  now rewrite ih.
-Qed.
-
-Lemma make_projections_ctx_length ci c pparams puinst pcontext bctx ctx ctx' ctx_args :
-  #|ctx| = #|ctx'| ->
-  make_projections ci c pparams puinst pcontext bctx ctx ctx_args =
-  make_projections ci c pparams puinst pcontext bctx ctx' ctx_args.
-Proof.
-  intros h. induction ctx_args as [|T ctx_args ih] => //=.
-  now rewrite ih h.
+(** Renaming commutes with [expand_lets], which is what the return predicate of
+    each generated projection substitutes into. *)
+Lemma rename_expand_lets f Gamma t :
+  rename (shiftn (context_assumptions Gamma) f) (expand_lets Gamma t) =
+  expand_lets (rename_context f Gamma) (rename (shiftn #|Gamma| f) t).
+Proof using Type.
+  rewrite /expand_lets /expand_lets_k.
+  rewrite rename_subst0. len.
+  rewrite rename_extended_subst.
+  rewrite shiftn_add Nat.add_comm rename_shiftnk.
+  reflexivity.
 Qed.
 
 Lemma rename_make_projections f ci c pparams puinst pcontext bctx ctx ctx_args :
@@ -1066,20 +1064,18 @@ Lemma rename_make_projections f ci c pparams puinst pcontext bctx ctx ctx_args :
   #|ctx_args| <= #|ctx| ->
   map (rename f) (make_projections ci c pparams puinst pcontext bctx ctx ctx_args) =
   make_projections ci (rename f c) (map (rename f) pparams) puinst pcontext bctx ctx
-    (mapi (fun i T => rename (shiftn (#|ctx_args| - S i) f) T) ctx_args).
-Proof.
+    (rename_context f ctx_args).
+Proof using Type.
   intros hlenb hlen. revert hlen.
-  induction ctx_args as [|T ctx_args ih]; intros hlen.
+  induction ctx_args as [|d ctx_args ih]; intros hlen.
   1: reflexivity.
   simpl in hlen. forward ih by lia.
-  rewrite mapi_cons.
-  cbn [make_projections map].
-  replace (#|T :: ctx_args| - 1) with #|ctx_args| by (cbn; lia).
-  change (fun (x : nat) (T0 : term) => rename (shiftn (#|T :: ctx_args| - S (S x)) f) T0)
-    with (fun (i : nat) (T0 : term) => rename (shiftn (#|ctx_args| - S i) f) T0).
-  rewrite mapi_length -ih.
+  rewrite rename_context_snoc.
+  destruct d as [na [b|] ty]; cbn [make_projections decl_body map_decl] => //=.
+  rewrite -ih.
+  cbn [map].
   f_equal.
-  cbn [rename map].
+  cbn [rename].
   unfold map_predicate_shift, map_branch_shift; cbn [map].
   f_equal.
   - f_equal.
@@ -1087,27 +1083,24 @@ Proof.
       by now rewrite Nat.add_0_r.
     rewrite rename_shiftnk (rename_ext _ _ (shiftn0 f)).
     rewrite rename_subst0 make_projections_length.
-    reflexivity.
+    now rewrite rename_expand_lets.
   - cbn. do 3 f_equal.
-    rewrite /shiftn hlenb.
+    rewrite /shiftn hlenb. len.
     destruct (Nat.ltb_spec (#|ctx| - S #|ctx_args|) #|ctx|); [reflexivity|lia].
 Qed.
 
-(** The shape [cumul_iota_irrel] needs, where [ctx_args = map decl_type ctx]:
-    the renamed arguments are exactly the types of [rename_context f ctx]. *)
+(** The shape [cumul_iota_irrel] needs, where [ctx_args = ctx]: the projections
+    of the renamed context are the renamings of the projections. *)
 Corollary rename_make_projections_ctx f ci c pparams puinst pcontext bctx ctx :
   #|bctx| = #|ctx| ->
   map (rename f)
-    (make_projections ci c pparams puinst pcontext bctx ctx (map decl_type ctx)) =
+    (make_projections ci c pparams puinst pcontext bctx ctx ctx) =
   make_projections ci (rename f c) (map (rename f) pparams) puinst pcontext bctx
-    (rename_context f ctx) (map decl_type (rename_context f ctx)).
-Proof.
+    (rename_context f ctx) (rename_context f ctx).
+Proof using Type.
   intros hlenb.
-  assert (hle : #|map decl_type ctx| <= #|ctx|) by (len; lia).
-  rewrite (rename_make_projections f ci c pparams puinst pcontext bctx ctx _ hlenb hle).
-  rewrite (make_projections_ctx_length _ _ _ _ _ _ ctx (rename_context f ctx));
-    [now len|].
-  f_equal.
-  rewrite rename_context_alt map_mapi mapi_map length_map.
-  apply mapi_ext => n x. rewrite /map_decl /=. do 2 f_equal. lia.
+  rewrite (rename_make_projections f ci c pparams puinst pcontext bctx ctx _
+             hlenb (Nat.le_refl _)).
+  now rewrite (make_projections_ctx_length _ _ _ _ _ _ ctx (rename_context f ctx));
+    [len|].
 Qed.

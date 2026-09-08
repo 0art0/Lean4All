@@ -461,11 +461,23 @@ with conv_whnf {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤↓[pb] u : mkApps (tInd ind univ) args
 
 (* --- type formers, at a sort ---------------------------------------------- *)
-| cd_Sort : forall s s',
+(* The conclusion type is taken from the two typing premises, the way
+   [cd_Construct] takes its [A], and NOT written [tSort (Sort.super s')].
+   Written that way the type index was syntactically pinned to the RIGHT-hand
+   sort, while [compare_sort] is a semantic comparison, so two [Conv]-comparable
+   sorts had their comparison at one type index and at no other, refuting (O4)
+   and (O5).  A typing premise would not do: [cumul_Sort] in the specification
+   is pinned the same way, so deriving the conclusion at [tSort S] from
+   [typing Σ Γ (tSort s') (tSort S)] would need inversion on typing.  The
+   universe bound is the same content, stated so that (O3) closes by
+   [cumul_Sort] followed by [cumul_Cumul].  At [Conv] symmetry recovers the
+   bound for [s] from the one for [s'] by [leq_sort_super]. *)
+| cd_Sort : forall s s' S,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
-    wf_sort Σ s -> wf_sort Σ s' ->
+    wf_sort Σ s -> wf_sort Σ s' -> wf_sort Σ S ->
     compare_sort Σ pb s s' ->
-    Σ ;;; Γ ⊢ tSort s ≤↓[pb] tSort s' : tSort (Sort.super s')
+    compare_sort Σ Cumul (Sort.super s') S ->
+    Σ ;;; Γ ⊢ tSort s ≤↓[pb] tSort s' : tSort S
 
 (* The mirror premise [lift_typing ... na' a' s1] is what symmetry needs and
    what [cumul_Prod] does not carry; see design note, section 7. *)
@@ -512,11 +524,16 @@ with conv_ne {cf : checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> term -> Type :=
 
-(* mirrors type_Rel; logrel-mltt's [var-refl] *)
-| cn_Rel : forall n decl,
-    All_local_env (lift_typing1 (typing Σ)) Γ ->
-    nth_error Γ n = Some decl ->
-    Σ ;;; Γ ⊢ tRel n ~↑[pb] tRel n ▹ lift0 (S n) decl.(decl_type)
+(* logrel-mltt's [var-refl], which reads [Γ ⊢ var x ∷ A -> Γ ⊢ var x ~ var x ↑ A].
+   The type comes from a TYPING premise and not from [nth_error Γ n]: read off
+   the context, the inferred type of a variable changes when one moves to a
+   context whose n-th declaration has a merely convertible type, and [conv_ne]
+   has no rule that converts an inferred type, which refuted (O12).  A typing
+   premise is closed under conversion of the type by [type_Cumul], so the
+   [cn_Rel] case of (O12) closes by [context_cumulativity_typing] alone. *)
+| cn_Rel : forall n A,
+    typing Σ Γ (tRel n) A ->
+    Σ ;;; Γ ⊢ tRel n ~↑[pb] tRel n ▹ A
 
 | cn_Const : forall c decl u u',
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -779,7 +796,13 @@ Section OpenStatements.
     forall (Σ : global_env_ext) Γ t u A,
       wf Σ ->
       Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
-      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s).
+  (* The residual equality on the inferred types is the DECLARATIVE [≤S] and
+     not the algorithmic [≤A].  Stated algorithmically it implied weak
+     normalisation of the type of every variable, since [cc_red] can only
+     produce a reflexive comparison by exhibiting a weak head normal form; see
+     PCUICAlgoConvProps.v, [conv_ne_sym_needs_whnf].  logrel-mltt's [sym~↑]
+     likewise returns the declarative [Γ ⊢ A ≡ B]. *)
 
   (** (O6) [Conv] is contained in [Cumul].  Upstream this is
       [eq_term_leq_term], a one-line [eq_term_upto_univ_impl].  Typed it is a

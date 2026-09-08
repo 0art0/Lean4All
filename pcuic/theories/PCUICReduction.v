@@ -67,16 +67,19 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
     Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) <=s cbty.2 : tSort s ->
-    let nargs := ci.(ci_npar) in
-    let ci_br := mk_case_info ci.(ci_ind) nargs Irrelevant in
-    (* the [bcontext] slot of the generated branches must hold the
-       *uninstantiated* constructor branch context (see [make_projections] in
-       PCUICCumulativitySpec.v); [cbty.1] is only what the de Bruijn indices
-       count against. *)
-    let get_proj x := make_projections ci_br x p.(pparams) p.(puinst) p.(pcontext)
+    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+    (* Kept in step with [cumul_iota_irrel] (PCUICCumulativitySpec.v), which
+       this rule is the untyped shadow of: the [bcontext] slot of the generated
+       branches holds the *uninstantiated* constructor branch context, [cbty.1]
+       is only what the de Bruijn indices count against, the list has one entry
+       per assumption of [cbty.1] and is reversed into the order [iota_red]
+       consumes, and the redex is [iota_red 0] because [get_proj c] is the
+       branch arguments alone, with no parameters in front to skip. *)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                        cbty.1 (map decl_type cbty.1) in 
-    Σ ;;; Γ |- tCase ci p c brs ⇝ iota_red nargs p (get_proj c) br
+                        cbty.1 cbty.1) in
+    Σ ;;; Γ |- tCase ci p c brs ⇝ iota_red 0 p (get_proj c) br
 
 (** Fix unfolding, with guard *)
 | red_fix mfix idx args narg fn T :
