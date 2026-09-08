@@ -300,6 +300,115 @@ and the `consistent_instance_ext … u'` of section 4. Each exists only because
 `cumulSpec0_typing` cannot yet be appealed to. Worth sweeping once it is fully
 proved.
 
+### 10. `14957bd7`, the type-directed algorithmic conversion
+
+`Conversion/PCUICAlgoConv.v` and `Conversion/PCUICAlgoConvSound.v`. Not a
+change to `cumulSpec0`, but the design the route to injectivity rests on, so
+recorded here for review.
+
+Four judgements, on the shape of `logrel-mltt`'s `Definition/Conversion.agda`:
+`conv_check` reduces the type and both terms to weak head normal form and
+defers to `conv_whnf`; `conv_ne` compares neutrals and **infers** a type rather
+than checking against one; `conv_ne_whnf` is `conv_ne` with that inferred type
+reduced. Reduction is part of the rules rather than layered over them.
+
+**The untyped comparison cannot survive as a fallback.** At `list (nat -> nat)`
+the arguments `g` and `fun x => g x` are related by `cumulSpec0`, through
+`cumul_Construct` on the spine and then `cumul_η_fun`, but the type there is
+neither a product nor irrelevant, so a fallback branch would hand both to
+`eq_term_upto_univ_napp` and fail. Eta at a subterm is visible only if the
+recursive call knows the subterm's type.
+
+**Record eta compares projections pairwise**, not by rebuilding the constructor
+of the projections. This is what one wants in practice and it also makes the
+recursion descend, at the projection's own type rather than at the record type
+on strictly larger terms. The eta rules carry weak head normal form guards,
+which the declarative rules do not.
+
+**Two unplanned payoffs.** The `napp` overlap disappears, since `tInd` and
+`tConstruct` are not neutral and so never head an application node, meaning
+cumulativity of inductives can no longer be silently weakened to instance
+equality. And `cumul_alt`, left commented out upstream, stops being a lemma: it
+is what `conv_check` says.
+
+**Symmetry forced mirror typing premises** on `cd_Ind`, `cd_Construct` and
+`cd_Prod`. At the neutral layers the inferred type mentions the left side, so
+swapping roles changes it to a convertible but not identical type; symmetry is
+existential there, as `sym~` is in `Symmetry.agda`.
+
+**`whnf` and `whne` are a deliberate over-approximation**, `PCUICNormal.v` not
+existing here. A coarser guard enlarges the relation, so soundness is easier
+and completeness harder, which is the safe direction. Sharpening it is O11.
+
+Open statements, none of them proved:
+
+| | |
+|---|---|
+| O1 | subject reduction |
+| O2 | `red1` included in `cumulSpec` |
+| O3 | algorithmic implies declarative, over all four judgements |
+| O4 | admissibility of type conversion |
+| O5 | symmetry: same type at the checking layers, existential at the neutral ones |
+| O6 | `Conv` included in `Cumul` |
+| O7 | the untyped comparison is contained in the typed one |
+| O8 | declarative implies algorithmic |
+| O9 | the coincidence theorem |
+| O10 | pairwise record eta against `cumul_η_record` |
+| O11 | sharpening `whnf` |
+| O12 | stability under context conversion |
+| O13 | absorbing a reduction prefix into a `conv_check` derivation |
+
+`eq_term_App`, that the comparison preserves head shape, is **dropped and not
+recoverable**: it is exactly the property surrendered to absorb eta, since at
+`nat -> nat` eta relates a variable to an application.
+
+This was described in earlier drafts as the most disruptive item in the port,
+on the reasoning that every downstream consumer of head-shape preservation
+would have to be re-derived from typing. **That was wrong and is withdrawn.**
+`eq_term_App` and `leq_term_App` occur exactly twice in the whole upstream
+tree, on their own `Lemma` lines: they have no consumers at all. Dropping them
+costs nothing. The observation about eta and head shape stands; the cost
+estimate attached to it did not.
+
+### 11. `f9b1c145`, sort relevance, and a dependency that runs the other way
+
+`Conversion/PCUICSortRelevance.v`. No admits, everything `Qed`. Landed for two
+results and one correction.
+
+**`cumulSpec0_sorts_inv`** is a complete inversion of a conversion between two
+sorts at a sort type index. Exactly five rules survive: `cumul_Refl` and
+`cumul_Sort`, which settle relevance outright, plus `cumul_Trans`, `cumul_Sym`,
+`cumul_Cumul`, and `cumul_PI`. Everything else is excluded syntactically, the
+congruences and reductions by the shape of their left-hand side, the eta rules
+and the three case-shaped rules by the shape of their type index.
+
+So **at a sort type index the only rule without an untyped counterpart that can
+fire is `cumul_PI`**, and it fires exactly when `sort_not_irrelevant` fails.
+That is the fact a type-directed comparison needs in order to dispatch
+deterministically on a sort.
+
+**`sort_not_irrelevant` is not proved, and it is not below injectivity of the
+type constructors, it is at the same level.** Closing it needs a
+confluence-strength analysis of chains passing through a redex that contracts
+to a sort, and no-confusion between a sort and a product, since `cumul_η_fun`
+fires as soon as `Σ ;;; Γ |- tSort a : tProd na A B` is derivable, which is
+another instance of the same statement. It should therefore be picked up
+**after** the algorithmic comparison of section 10, not before it. No
+counterexample was found and it is not believed to be false.
+
+`sort_typing_chain` reduces the whole remaining content to a single statement
+about chains at the meta level, which sidesteps the reason a direct induction
+fails: `cumulSpec0` composes only at a fixed type index, so index-sensitive
+invariants die at `cumul_Cumul` and index-insensitive ones die at
+`cumul_Trans`.
+
+**A correction worth recording.** It is tempting to argue that a derivation of
+`Σ ;;; Γ |- tSort s : tSort sProp` must be `type_Sort` followed by `type_Cumul`
+steps, so that blocking conversions between sorts suffices. That is false, and
+`type_sort_at_beta_redex` is the counterexample: `cumul_beta` read backwards
+puts a beta-redex in the type position, well typed at the same sort, so the
+intermediate types of the chain need not be sorts at all.
+
 ---
 
 ## Current state of affairs, 2026-09-07
