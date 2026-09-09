@@ -4289,6 +4289,69 @@ a sort. One reduced to a single branch, goal 13. Three open: goal 2
 
 ---
 
+### 84. `HEAD`, `whred1_rename_iota_irrel` is NOT provable as stated, and why
+
+The single case `Conversion/PCUICAlgoConvRename.v` parks was attacked and the
+answer is a negative one, which is more useful than a forced positive.
+
+**Almost all of it was already there.** `make_projections`, the part expected to
+be expensive, cost nothing: `rename_make_projections` and
+`rename_make_projections_ctx` already exist in
+`Conversion/PCUICRenameConv.v`, and the `lift0 #|pcontext|` inside the
+`Fixpoint` is exactly what makes them statable, with no `shiftn` needed.
+`rename_iota_red`, `rename_case_branch_context_gen`,
+`rename_case_predicate_context`, `rename_case_branch_type`,
+`make_projections_case_branch_length`, `typing_rename_P` and
+`cumulSpec0_rename` all exist too, and
+`Typing/PCUICRenameTyp.cumul_iota_irrel_rename` is the same computation for the
+specification rule.
+
+**What is missing is four SHAPE equations**, and they do not follow from
+`wh_iota_irrel`'s premises: `#|pparams p| = ind_npars mdecl`,
+`#|pcontext p| = S #|ind_indices idecl|`, `#|bcontext br| = #|cstr_args cdecl|`
+and the matching `context_assumptions` equation. Given them,
+`whred1_rename_iota_irrel_prem` proves the case outright.
+
+**The natural strengthening is REFUTABLE**, which is the seventh statement of
+that kind this project has met. "The rule's premises imply `wf_predicate` and
+`wf_branch`" fails over an inductive in `SProp` with no parameter, no index and
+one nullary constructor: a predicate whose `pcontext` is empty makes
+`predctx = []`, `ptm = preturn` and `cbty.1 = []`, so `declared_inductive`, the
+typing of the constructor spine, `is_irrelevant`, both `nth_error`s, the
+`wf_local` and the conversion premise (whose two sides become the same term) all
+hold, while `#|pcontext p| = S #|ind_indices idecl|` fails. The refutation is
+recorded in prose in the file rather than formalised, since it needs a concrete
+global environment and nothing in the tree makes that cheap.
+
+**Why this is not a defect in `wh_iota_irrel`.** The obvious reaction is to add
+`wf_predicate` and `wf_branch` to the rule, mirroring what `cumul_iota_irrel`
+carries through `case_side_conditions`. That would work, but it is the wrong
+trade: it makes the strategy relation SMALLER, and everything that PRODUCES a
+`wh_iota_irrel` step, including the progress residues `case_ctor_fires` and
+`hIrrelFires`, would then owe those premises as well. The strategy is meant to
+be light on typing where it can be, and it already gets away with it everywhere
+else. (O2) does not meet this problem because it is handed a typing of the whole
+`tCase` and can invert `type_Case`.
+
+**DECISION: the repair belongs in the renaming lemma, not the rule.**
+`whred1_rename` carries `closedn #|Γ| t` where it should carry a typing of the
+subject; with a typing, `type_Case` gives all four shape equations directly and
+the residue closes outright. What that needs first is a small `tCase` typing
+inversion, since `PCUICInversion.v` is not in `_RocqProject` on this branch
+(section 67). That is the recorded next step for this hypothesis.
+
+**What landed meanwhile.** `hIotaIrrelRen` is reduced to its ILL-SHAPED
+fragment: `whred1_rename_iota_irrel_illshaped` is the same statement with the
+extra premise that the shape equations FAIL, and
+`whred1_rename_iota_irrel_of_illshaped` proves the two equivalent. So the
+well-shaped case, which is every case that arises from a well typed term, is now
+proved, and what is still assumed is a fragment that a typing premise would
+show empty. Narrowing the five sites that pass the hypothesis is a one line
+edit each and is deliberately not done yet, since it changes `whred1_rename`'s
+type.
+
+---
+
 ## Appendix: inventory of open hypotheses, 2026-09-09
 
 A raw count of `Context` lines across `pcuic/theories` overstates the debt
@@ -4365,9 +4428,9 @@ tried against it:
 The list is longer than it was, and that is the point of the exercise rather
 than a regress: every entry is a statement someone can read, argue with and
 attack, and every one added since section 58 is stated over the derivations it
-serves so that no variable is quantified in a conclusion alone. Five statements
-of the other kind have been refuted (sections 47, 56, 58, 81), which is what
-the convention exists to prevent.
+serves so that no variable is quantified in a conclusion alone. Seven statements
+of the other kind have been refuted (sections 47, 56, 58, 81, 83, 84), which is
+what the convention exists to prevent.
 
 
 ## Current state of affairs, 2026-09-08
