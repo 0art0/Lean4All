@@ -3254,6 +3254,56 @@ algorithm under universe instance substitution.
 
 ---
 
+### 67. `HEAD`, the spine hypotheses cannot be imported, only proved
+
+Several of the branch's parked hypotheses are, word for word, statements that
+upstream MetaRocq proves in `PCUICSpine.v` and `PCUICInductives.v`:
+`vg_case_spine`, `vg_proj_type` and `vg_ind_params` of `PCUICValidityFull.v`,
+`telescope_chain_app` and `ind_telescope_chain_ind` of `PCUICIndSpine.v`, and
+the `hProjType` and `hIndParams` of `PCUICValidityProj.v` that name their
+upstream counterparts explicitly. The obvious question is whether they could be
+discharged simply by adding those upstream files to the build. **They cannot,
+and the reason is structural rather than incidental.**
+
+`pcuic/theories/PCUICSpine.v` and `pcuic/theories/PCUICInversion.v` are still
+present in the tree but are absent from `_RocqProject.in`, so neither is
+compiled. Their import lists were checked directly. `PCUICSpine.v` requires
+`PCUICConfluence`, `PCUICParallelReductionConfluence`, `PCUICArities`,
+`PCUICConversion`, `PCUICContextConversion`, `PCUICGeneration`, `PCUICContexts`
+and `PCUICWellScopedCumulativity`; `PCUICInversion.v` requires
+`PCUICConfluence`, `PCUICConversion` and `PCUICWellScopedCumulativity`. **Every
+one of those files has been DELETED from this branch**, not merely dropped from
+the build: only `PCUICSubstitution.v` and `PCUICContextSubst.v` among their
+dependencies survive, and both of those are already in the build.
+
+That is not an accident of packaging. Those are the untyped conversion stack,
+and this branch replaces untyped conversion with typed conversion; confluence
+of `red1` and the well-scoped cumulativity relation are precisely what it does
+not have and does not want. So `PCUICSpine.v` and `PCUICInversion.v` are dead
+files here, and no amount of `_RocqProject.in` editing will revive them.
+
+**DECISION, recorded so that it is not attempted again.** The spine
+hypotheses have to be PROVED from the typed system, from `type_Ind`,
+`type_Construct`, `on_declared_inductive` and the declaration invariants of
+`common/theories/EnvironmentTyping.v` (`on_projection`, `on_projections`,
+`sorts_local_ctx`), not imported. `PCUICIndSpine.v`, `PCUICConstructSpine.v`,
+`PCUICValidityCtor.v` and `PCUICValidityProj.v` are already doing exactly that,
+which is why they are structured as thin layers over a small number of named
+residues. The residues are the part of `PCUICSpine.v` that has to be
+reconstructed, and reconstructing them is a substantial piece of work in its
+own right, not a packaging step.
+
+One consequence worth stating: `vg_proj_type` is upstream's
+`declared_projection_type`, proved there by an `Alli` induction over
+`ind_projs` that rebuilds the single constructor's argument context one
+projection at a time. The invariant it needs, `on_proj_type` of
+`common/theories/EnvironmentTyping.v`, is available here and gives the
+projection type as an explicit double substitution into a declaration of the
+smashed argument context. So the route exists; what it costs is the
+substitution and `subslet` lemmas that `PCUICSpine.v` would have supplied.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
