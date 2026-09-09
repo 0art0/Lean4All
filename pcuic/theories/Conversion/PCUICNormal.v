@@ -22,15 +22,48 @@
     term at most one step is possible ([whred1_det]).  A [whnf] does not step
     at all ([whnf_whred1]), so a term has at most one weak head normal form.
 
-    ** What [whred1] deliberately omits
+    ** How [whred1] restricts [red_iota_irrel]
 
-    [red_iota_irrel], the proof-irrelevance rule for matches at an irrelevant
-    type, is NOT a strategy step.  It applies to an arbitrary scrutinee, so it
-    overlaps with every congruence and no deterministic relation can contain
-    it.  It is not a reduction in the operational sense either: the
-    algorithmic conversion handles proof irrelevance at the comparison layer,
-    in [cd_PI], which is where it belongs.  Omitting it keeps
-    [whred1 ⊆ red1] and costs nothing.
+    [red_iota_irrel], the rule that computes a match whose SCRUTINEE has an
+    irrelevant type, IS a strategy step here, in a restricted form:
+    [wh_iota_irrel] fires only on a CONSTRUCTOR spine.
+
+    An earlier version of this file left the rule out altogether, on two
+    grounds.  The first stands: [red_iota_irrel] applies to an arbitrary
+    scrutinee, so as stated it overlaps with the [wh_case] congruence and with
+    [wh_cofix_case], and no deterministic relation can contain it.  The second
+    was WRONG, and it is worth recording why, since it is what left a hole in
+    the classification.  It said that proof irrelevance is not a reduction in
+    the operational sense, the algorithmic conversion handling it at the
+    comparison layer in [cd_PI].  But [cd_PI] asks that the type OF THE
+    COMPARISON be irrelevant, whereas [cumul_iota_irrel] asks that the type of
+    the SCRUTINEE be irrelevant and says nothing about the type of the match.
+    In the case where the scrutinee is irrelevant and the [tCase] itself is
+    RELEVANT, [cd_PI] does not apply at all and the match genuinely has to
+    compute: it projects the fields of the single constructor out of the
+    scrutinee, which is sound precisely because a proposition has one
+    constructor, so no case analysis is performed.  Leaving that out made a
+    well typed [tCase] on a constructor spine of irrelevant type neither
+    reducible ([wh_iota] asks for a RELEVANT scrutinee type) nor a normal form.
+
+    So the restriction is about determinism only, and it is the least one that
+    buys it.  Firing at a constructor spine is disjoint from [wh_case] because
+    a constructor spine does not step, from [wh_cofix_case] by the head, and
+    from [wh_iota] by [relevance_exclusive].  Restricting instead to a
+    scrutinee in weak head normal form would NOT do: a neutral scrutinee of
+    irrelevant type makes the match itself neutral by [whne_tCase], and the
+    rule would then apply to a normal form.
+
+    The rule does NOT ask that the [tCase]'s own type be relevant.  It is
+    sound without it, [red_iota_irrel] carrying no such premise, and it must
+    not ask for it: what the rule is here for is that a well typed match on a
+    constructor spine of irrelevant type always steps, whatever the relevance
+    of the match.
+
+    [wh_proj] needs no companion: unlike [wh_iota] it carries no relevance
+    premise, so a well typed projection on a constructor spine fires whether
+    the record's type is relevant or not, and there is no unclassified shape
+    at [tProj].
 
     ** How determinism is arranged
 
@@ -45,8 +78,8 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
-     PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICReduction PCUICGlobalEnv
-     PCUICContextConversionTyp.
+     PCUICLiftSubst PCUICUnivSubst PCUICCumulativitySpec PCUICTyping
+     PCUICReduction PCUICGlobalEnv PCUICContextConversionTyp.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -195,6 +228,44 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
     Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs
            ⇝w iota_red ci.(ci_npar) p args br
 
+(** Proof irrelevance at a match, the restricted form of
+    [PCUICReduction.red_iota_irrel] the header explains: it fires only on a
+    CONSTRUCTOR spine, which is the shape that otherwise neither steps nor is
+    a normal form.  Everything else is [red_iota_irrel] verbatim, with the
+    parameters PINNED to [p.(pparams)] exactly as [wh_iota] pins them, so that
+    the typing and irrelevance premises speak of the type the predicate
+    determines.
+
+    Two premises are here that [red_iota_irrel] does not have.
+    [declared_inductive] makes [mdecl] and [idecl], hence the projections on
+    the right-hand side, a FUNCTION of the subject, which is what determinism
+    needs and what a non-deterministic relation can do without.  The
+    [wf_local] is what [whred1_ctx] needs in order to move the branch-type
+    premise below to another context; every well typed instance of the rule
+    has it, from [case_branch_typing]. *)
+| wh_iota_irrel ci mdecl idecl cdecl indices ind k u args p brs br s :
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    typing Σ Γ (mkApps (tConstruct ind k u) args)
+           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    is_irrelevant typing Σ Γ
+           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
+    nth_error brs 0 = Some br ->
+    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+    wf_local Σ (Γ ,,, cbty.1) ->
+    Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1|
+        (mkApps ptm (indices ++ [mkApps (tConstruct ind k u) args]))
+      =s cbty.2 : tSort s ->
+    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext)
+                        (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                        cbty.1 cbty.1) in
+    Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs
+           ⇝w iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br
+
 | wh_cofix_case ci p mfix idx args narg fn brs :
     unfold_cofix mfix idx = Some (narg, fn) ->
     Σ ;;; Γ |- tCase ci p (mkApps (tCoFix mfix idx) args) brs
@@ -265,6 +336,9 @@ Proof using Type.
   - (* wh_rel *) now apply red_rel.
   - (* wh_delta *) now eapply red_delta.
   - (* wh_iota *) now eapply red_iota_rel.
+  - (* wh_iota_irrel: the rule's own premises are [red_iota_irrel]'s, with
+       [params] instantiated to [p.(pparams)] *)
+    now eapply red_iota_irrel.
   - (* wh_cofix_case *) now eapply red_cofix_case.
   - (* wh_cofix_proj *) now eapply red_cofix_proj.
   - (* wh_proj *) now eapply red_proj.
@@ -423,13 +497,18 @@ End NoStep.
 
 (** [wf Σ] is needed only for [wh_delta]: [declared_constant] is membership in
     the declaration list, so two declarations for the same name coincide only
-    because a well formed environment has no duplicate names. *)
+    because a well formed environment has no duplicate names.
+    [relevance_exclusive] is needed only to separate [wh_iota] from
+    [wh_iota_irrel]: both fire at a constructor spine, and what tells them
+    apart is that one asks the scrutinee's type to be relevant and the other
+    asks it to be irrelevant. *)
 Section Determinism.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+        {hrel : relevance_exclusive Σ}.
 
 Lemma whred1_det {Γ t v v'} :
   Σ ;;; Γ |- t ⇝w v -> Σ ;;; Γ |- t ⇝w v' -> v = v'.
-Proof using wfΣ.
+Proof using wfΣ hrel.
   intro h. revert v'. induction h; intros v' h'.
 
   - (* wh_beta *)
@@ -457,15 +536,56 @@ Proof using wfΣ.
     + (* another iota: the spine, hence the branch, is determined *)
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst args0. congruence.
+    + (* wh_iota_irrel at the same spine: the scrutinee's type would be both
+         relevant and irrelevant *)
+      exfalso.
+      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+      noconf hhd. subst args0.
+      match goal with
+      | ht : typing Σ Γ ?x _, ht' : typing Σ Γ ?x _,
+        hr : is_relevant _ _ Γ _, hi : is_irrelevant _ _ Γ _ |- _ =>
+          exact (hrel _ _ _ _ ht ht' hr hi)
+      end.
     + (* cofix in a case: the scrutinee cannot be both *)
       exfalso. pose proof (e' := f_equal head H).
       rewrite !(value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
       rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
     + (* the scrutinee steps *) exfalso. eapply whred1_tConstruct; eassumption.
 
+  - (* wh_iota_irrel *)
+    depelim h'.
+    + (* wh_iota at the same spine: relevance and irrelevance again *)
+      exfalso.
+      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+      noconf hhd. subst args0.
+      match goal with
+      | ht : typing Σ Γ ?x _, ht' : typing Σ Γ ?x _,
+        hr : is_relevant _ _ Γ _, hi : is_irrelevant _ _ Γ _ |- _ =>
+          exact (hrel _ _ _ _ ht ht' hr hi)
+      end.
+    + (* another wh_iota_irrel: [declared_inductive] identifies the two
+         declarations, and with them the constructor, the branch and the
+         projections on the right *)
+      unshelve eapply declared_inductive_to_gen in d, d0; tea.
+      destruct (declared_inductive_inj d d0) as [-> ->].
+      rewrite e in e1. noconf e1.
+      rewrite e0 in e2. noconf e2.
+      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+      noconf hhd. subst args0.
+      reflexivity.
+    + (* cofix in a case *)
+      exfalso. pose proof (e' := f_equal head H).
+      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
+      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+    + (* the scrutinee steps *) exfalso. eapply whred1_tConstruct; eassumption.
+
   - (* wh_cofix_case *)
     depelim h'.
     + exfalso. pose proof (e' := f_equal head H).
+      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
+      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+    + (* wh_iota_irrel: the same head clash *)
+      exfalso. pose proof (e' := f_equal head H).
       rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
       rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
     + (* another cofix step at the same spine *)
@@ -543,6 +663,9 @@ Proof using wfΣ.
   - (* wh_case *)
     depelim h'.
     + exfalso. eapply whred1_tConstruct; eassumption.
+    + (* wh_iota_irrel: the scrutinee is a constructor spine, which does not
+         step *)
+      exfalso. eapply whred1_tConstruct; eassumption.
     + exfalso. eapply whred1_tCoFix; eassumption.
     + f_equal. now apply IHh.
 
@@ -845,6 +968,9 @@ Proof using wfΣ hrel.
   - (* whne_tCase *)
     intros ci p c brs hn IH v h. depelim h.
     + exfalso. now eapply whne_tConstruct_False.
+    + (* wh_iota_irrel: its scrutinee is a constructor spine, which is not
+         neutral *)
+      exfalso. now eapply whne_tConstruct_False.
     + exfalso. now eapply whne_tCoFix_False.
     + now eapply IH.
 
@@ -900,7 +1026,7 @@ Proof using wfΣ hrel.
   - depelim h'.
     + exfalso. exact (whnf_whred1 (hrel := hrel) hv r).
     + (* both sequences take a step, and the step is the same one *)
-      pose proof (e := whred1_det r w0). subst.
+      pose proof (e := whred1_det (hrel := hrel) r w0). subst.
       exact (ih _ hu h' hv).
 Qed.
 
@@ -1008,6 +1134,18 @@ Proof using wfΣ.
         destruct hi as (s & hs & hr) end.
       exists s. split; [|exact hr].
       exact (context_cumulativity_typing hc hw hs).
+  - (* wh_iota_irrel.  Beyond the typing and the irrelevance, the branch-type
+       premise lives under the branch context, so it moves by
+       [context_cumulativity_cumulSpec0] against the EXTENDED relation, which
+       [context_cumulativity_wf_local] builds out of the rule's own
+       [wf_local] premise. *)
+    destruct (context_cumulativity_wf_local hc hw a) as [w' h'].
+    eapply wh_iota_irrel; tea.
+    + exact (context_cumulativity_typing hc hw t).
+    + destruct i as (s' & hs & hr). exists s'. split; [|exact hr].
+      exact (context_cumulativity_typing hc hw hs).
+    + (* the [wf_local] premise is [w'], which [tea] has already used *)
+      exact (context_cumulativity_cumulSpec0 h' w' c).
   - now eapply wh_cofix_case.
   - now eapply wh_cofix_proj.
   - now eapply wh_proj.

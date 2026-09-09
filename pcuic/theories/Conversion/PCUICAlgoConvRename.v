@@ -32,11 +32,15 @@
 
     ** What is assumed
 
-    Nothing.  The whole file is proved outright, over [wf Σ], and in
-    particular the four judgement induction uses no open statement of
-    PCUICAlgoConv.v.  That matters for the intended client, symmetry (O5):
-    (O5) is one of the ingredients of (O8), so a weakening lemma resting on
-    (O8) would be circular there. *)
+    One named hypothesis, [hIotaIrrelRen], and it is a single case of
+    [whred1_rename]: the [wh_iota_irrel] step, whose reduct is a projection
+    list built by [make_projections].  The comment on the hypothesis says what
+    it would take to discharge it.  Everything else is proved outright over
+    [wf Σ], and in particular the four judgement induction uses no open
+    statement of PCUICAlgoConv.v.  That matters for the intended client,
+    symmetry (O5): (O5) is one of the ingredients of (O8), so a weakening
+    lemma resting on (O8) would be circular there, and [hIotaIrrelRen] is not
+    of that kind, being a statement about renaming a reduction step. *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -159,11 +163,53 @@ Proof.
 Qed.
 
 (* ========================================================================== *)
+(** * The one case of [whred1_rename] this file does not prove                *)
+(* ========================================================================== *)
+
+(** [wh_iota_irrel] is the strategy's restriction of
+    [PCUICReduction.red_iota_irrel]; see the header of
+    Conversion/PCUICNormal.v for why the strategy has to contain it.  Pushing
+    a renaming through it means pushing one through the PROJECTION LIST its
+    reduct is applied to, and that is done once already, for the conversion
+    rule this step shadows, as
+    [Typing/PCUICRenameTyp.cumul_iota_irrel_rename].  What stops that proof
+    from being reused verbatim is that it reads its openness facts off
+    [type_Case]'s side conditions, through [case_open_facts_typing], and
+    [wh_iota_irrel] carries [PCUICReduction.red_iota_irrel]'s premises only.
+    So discharging this means either giving the rule [case_side_conditions]
+    and [case_branch_typing] as premises, which is the whole of [type_Case]
+    on a reduction rule, or recovering them from a typing of the subject.
+
+    Stated as exactly the case it stands for, the step itself being a
+    hypothesis, and with the two components of [ren_change] spelled out so
+    that the statement can be written before that record is: it is a
+    sub-statement of [whred1_rename], hence neither false nor vacuous. *)
+Definition whred1_rename_iota_irrel {cf : checker_flags}
+  (Σ : global_env_ext) : Type :=
+  forall Γ Δ f ci mdecl idecl cdecl ind k u args p brs br,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                        cbty.1 cbty.1) in
+    renaming (shiftnP #|Γ| xpredT) Σ Γ Δ f -> ren_bodies_eq Γ Δ f ->
+    Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs
+           ⇝w iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br ->
+    closedn #|Γ| (tCase ci p (mkApps (tConstruct ind k u) args) brs) ->
+    Σ ;;; Δ |- rename f (tCase ci p (mkApps (tConstruct ind k u) args) brs)
+           ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
+
+(* ========================================================================== *)
 (** * Normal forms and the strategy under a renaming                          *)
 (* ========================================================================== *)
 
 Section AlgoRename.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** The one parked case; see the comment on the definition above. *)
+Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
 
 (** The two hypotheses always travel together, and always extend together, so
     they are bundled exactly as [ctx_change] bundles the three hypotheses of
@@ -304,6 +350,7 @@ Lemma whnf_rename {Γ Δ f t} :
   ren_change Γ Δ f -> whnf Σ Γ t -> whnf Σ Δ (rename f t).
 Proof using wfΣ. intro h. exact (snd (whne_whnf_rename h) t). Qed.
 
+
 (** ** The strategy
 
     Closedness of the SUBJECT is carried, and it is needed in exactly one
@@ -318,13 +365,15 @@ Lemma whred1_rename {Γ Δ f t v} :
   Σ ;;; Γ |- t ⇝w v ->
   closedn #|Γ| t ->
   Σ ;;; Δ |- rename f t ⇝w rename f v.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros h r.
   induction r as
     [na A b a | na b B t
     | i body e
     | cst decl body u hdecl hbody
     | ci cnum u args p brs br T hty hrel hnth hlen
+    | ci mdecl idecl cdecl indices ind k u args p brs br s predctx ptm
+      hdi hty' hirr hnc hnb cbty hwfl hconv ci_br gproj
     | ci p mfix idx args narg fn brs hu
     | pr mfix idx args narg fn hu
     | pr args u arg hnth
@@ -383,6 +432,11 @@ Proof using wfΣ.
     + rewrite nth_error_map hnth //.
     + cbn. rewrite length_map hlen //.
 
+  (* --- wh_iota_irrel: parked, see [hIotaIrrelRen] --------------------- *)
+  - refine (hIotaIrrelRen Γ Δ f ci mdecl idecl cdecl ind k u args p brs br
+              h.(rch_ren) h.(rch_bodies) _ hcl).
+    eapply wh_iota_irrel; eassumption.
+
   (* --- the two cofix unfoldings -------------------------------------- *)
   - cbn. rewrite !rename_mkApps /=.
     eapply wh_cofix_case. exact (rename_unfold_cofix _ _ _ _ f hu).
@@ -420,7 +474,7 @@ Lemma red_typed_rename {Γ Δ f A t u} :
   ren_change Γ Δ f ->
   red_typed typing Σ Γ A t u ->
   red_typed typing Σ Δ (rename f A) (rename f t) (rename f u).
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intro h. induction 1 as [t ht|t w u ht r _ ih].
   - apply red_typed_refl. exact (ty_ren h ht).
   - eapply red_typed_step; [exact (ty_ren h ht)| |exact ih].
@@ -532,7 +586,7 @@ Lemma conv_rename_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      forall Δ f, ren_change Γ Δ f ->
        Σ ;;; Δ ⊢ rename f t ~W[pb] rename f u ▹ rename f A).
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall Δ f, ren_change Γ Δ f ->
@@ -1000,6 +1054,8 @@ End AlgoRename.
 
 Section Weakening.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
+
 
 (** [renaming] carries [wf_local] of its TARGET, so weakening a derivation
     living in [Γ ,,, Δ] needs [wf_local Σ (Γ ,,, Δ)], which the statement does
@@ -1086,9 +1142,9 @@ Lemma weakening_conv_check {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ≤A[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ≤A[pb] lift #|Γ'| #|Δ| N : lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).1 _ _ _ h _ _
+  exact ((conv_rename_all hIotaIrrelRen _ _).1 _ _ _ h _ _
            (weakening_ren_change (conv_check_wf_local h) wext)).
 Qed.
 
@@ -1097,9 +1153,9 @@ Lemma weakening_conv_whnf {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ≤D[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ≤D[pb] lift #|Γ'| #|Δ| N : lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).2.1 _ _ _ h _ _
+  exact ((conv_rename_all hIotaIrrelRen _ _).2.1 _ _ _ h _ _
            (weakening_ren_change (conv_whnf_wf_local h) wext)).
 Qed.
 
@@ -1108,9 +1164,9 @@ Lemma weakening_conv_ne {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ~N[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ~N[pb] lift #|Γ'| #|Δ| N ▹ lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).2.2.1 _ _ _ h _ _
+  exact ((conv_rename_all hIotaIrrelRen _ _).2.2.1 _ _ _ h _ _
            (weakening_ren_change (conv_ne_wf_local h) wext)).
 Qed.
 
@@ -1119,9 +1175,9 @@ Lemma weakening_conv_ne_whnf {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ~W[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ~W[pb] lift #|Γ'| #|Δ| N ▹ lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).2.2.2 _ _ _ h _ _
+  exact ((conv_rename_all hIotaIrrelRen _ _).2.2.2 _ _ _ h _ _
            (weakening_ren_change (conv_ne_whnf_wf_local h) wext)).
 Qed.
 
@@ -1135,7 +1191,7 @@ Corollary weakening_conv_check_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ≤A[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ≤A[pb] lift0 #|Γ'| N : lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. exact (weakening_conv_check (Δ := []) wext h).
 Qed.
 
@@ -1143,7 +1199,7 @@ Corollary weakening_conv_whnf_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ≤D[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ≤D[pb] lift0 #|Γ'| N : lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. exact (weakening_conv_whnf (Δ := []) wext h).
 Qed.
 
@@ -1151,7 +1207,7 @@ Corollary weakening_conv_ne_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ~N[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ~N[pb] lift0 #|Γ'| N ▹ lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. exact (weakening_conv_ne (Δ := []) wext h).
 Qed.
 
@@ -1159,7 +1215,7 @@ Corollary weakening_conv_ne_whnf_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ~W[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ~W[pb] lift0 #|Γ'| N ▹ lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hIotaIrrelRen.
   intros wext h. exact (weakening_conv_ne_whnf (Δ := []) wext h).
 Qed.
 
