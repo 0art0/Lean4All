@@ -3768,6 +3768,146 @@ lemmas are all at a single `vass` binder.
 
 ---
 
+### 77. `HEAD`, what the `hO8Ty` cycle actually is, and why reordering will not remove it
+
+Section 62 recorded that (O5) assumes `hO8Ty`, which is (O8) restricted to two
+types compared at a sort, while (O8)'s `cumul_Sym` case needs (O5), and left
+the question of whether the two can be stratified. Tracing the actual use
+answers it, and the answer is more interesting than a reordering.
+
+**Where `hO8Ty` enters (O5), exactly.** Through `app_ty_derivable` of
+`Conversion/PCUICSubstAudit.v`, which discharges the `cn_App` residue. It uses
+`hO8Ty` twice, and BOTH uses have the same shape: it takes an algorithmic
+codomain comparison (from `cd_Prod`, or reflexivity when the two products
+coincide) and an algorithmic argument comparison, maps both DOWN to the
+specification by (O3), substitutes there with `cumulSpec0_subst0_sort`, and
+maps the result back UP with `hO8Ty`. The general power of (O8) is not used:
+the specification derivation handed to `hO8Ty` is never arbitrary, it is always
+one substitution step applied to derivations that were already algorithmic.
+
+**So what (O5) actually needs is not (O8) at types.** It is
+
+```coq
+Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : tSort s ->
+Σ ;;; Γ ⊢ a ≤A[Conv] a' : A ->
+Σ ;;; Γ ⊢ B {0 := a} ≤A[pb] B' {0 := a'} : tSort s
+```
+
+which is `conv_check_subst0_sort` of `Conversion/PCUICAlgoConvSubst.v`:
+congruence of the ALGORITHMIC relation under substitution at a sort. That is
+neither implied by nor implying (O8). **DECISION: `app_ty_derivable` should
+take that statement instead of `hO8Ty`.** It states the dependency accurately,
+it makes (O5)'s hypothesis list say what (O5) is really waiting for, and it
+removes (O8) from (O5)'s stated dependencies.
+
+**But it does not remove the difficulty, and this is the part worth being
+clear about.** `conv_check_subst0_sort` is itself proved in that file by the
+same detour, down by (O3), substitute declaratively, back up by `hO8Ty`; and
+the header of `Conversion/PCUICAlgoConvSubst.v` argues that no structural proof
+is available, because weak head normal forms are not stable under substitution,
+so every `conv_whnf` rule with a normal form premise is unreplayable and the
+two neutral judgements are not even stable as statements. So the only known
+route to the algorithmic substitution congruence runs through completeness.
+Renaming the hypothesis relocates the cycle; it does not break it.
+
+**The shape of the remaining difficulty.** Two things now resist, and they
+resist in the same way:
+
+- congruence of the algorithmic relation under substitution, which section 70
+  also met at `cumul_LetIn` as `ConvCheckSubstLetStatement`, and which
+  `Conversion/PCUICAlgoConvSubst.v` argues has no structural proof;
+- the eta recursion of section 74, whose measure needs a canonical normal form
+  this branch deliberately does not have.
+
+Both are places where a purely syntactic argument runs out. In the reference
+development the corresponding facts are consequences of the logical relation
+and its fundamental theorem, not of an induction on derivations, so they come
+out together with completeness rather than before it. **That suggests the
+remaining gap is architectural rather than a matter of proving more lemmas in
+this order**, and it is recorded here as the question to put to the reference
+rather than as a settled conclusion: whether logrel-mltt derives substitution
+congruence and the eta recursion from its logical relation, and if so what the
+corresponding construction would be here.
+
+Nothing about the twenty one closed cases of (O8) depends on this. It bears on
+`cumul_Sym`, on `cumul_LetIn`'s residue and on the eta recursion, and on
+nothing else.
+
+---
+
+### 78. `HEAD`, what the cited paper says about the architecture, and it answers section 77
+
+Section 77 ended by asking whether the remaining circularities are
+architectural, and said it should be put to the reference rather than settled
+by assertion. The paper this branch ALREADY cites answers it. `cumul_iota_irrel`
+in `PCUICCumulativitySpec.v` points at
+`https://nantes-universite.hal.science/hal-05688985/`, which is Felicissimo,
+Bocquet, Maillard, Tabareau, Tanter and Winterhalter, *Consolidating Equality
+in a Proof Irrelevant Universe*. A copy is on this machine and what follows is
+quoted from it, not reconstructed.
+
+**Their architecture is a logical relation, and completeness comes out of its
+fundamental lemma.** They prove decidability of conversion "by characterizing
+it as equi-normalization: two terms are convertible iff they have the same
+normal forms, which can be computed by interleaving weak-head reduction with
+eta-expansion". And: "The heart of the proof is establishing that every well
+typed term has a normal form, a result that, as usual, follows by setting up a
+logical relation", building on "Poiret et al. [2026]'s recent improvement of
+Abel et al. [2018]'s seminal logical relation for decidability of conversion".
+Completeness of equi-normalization is then used as a lemma, and they note it
+"can only be shown after proving the fundamental lemma".
+
+Two things follow for this branch.
+
+**First, the design is right.** Their normal forms are computed "by
+interleaving weak-head reduction with eta-expansion", which is exactly what
+`whred1` plus `cd_eta_fun` do here. So the deterministic weak head strategy and
+the eta rules are the reference's own procedure, not a local invention, and the
+places where this development has found the strategy sufficient (transitivity,
+section 63; peeling, section 72) are genuine economies rather than luck.
+
+**Second, section 77's suspicion is confirmed, and they hit the same
+circularity.** They write that "the property that `Γ ⊢ C : σ` implies
+`Γ ⊢ C : τ` whenever `σ` and `τ` are convertible can usually only be shown
+AFTER proving the fundamental lemma, yet, because of the conversion hypothesis
+in TranspMotive, we now need this property DURING the proof of the fundamental
+lemma". That is the same shape as `hO8Ty`: a property that belongs after
+completeness, needed before it.
+
+**Their fix has a name and it is worth recording.** "The main insight of our
+proof technique is that, by taking inspiration from the work on observational
+type theory, we can introduce a middleman between `Γ ⊢ C : σ` and `Γ ⊢ C : τ`
+sufficient to finish the proof." Concretely they extend the theory with a
+silent operator `convert` with rules
+
+```
+Convert     Γ ⊢ σ ≅ τ : U    Γ ⊢ C : σ    =>  Γ ⊢ convert(σ, τ, C) : τ
+ConvertId   Γ ⊢ σ ≅ τ : U    Γ ⊢ C : σ    =>  Γ ⊢ convert(σ, τ, C) ≅ C : τ
+```
+
+which reduces away at universes, at neutral types and by eta-expansion at
+product types, so that "conversion can be used as a proxy for equi-normalization
+before we proved completeness"; when it does not reduce away it is "a stuck
+term witnessing the fact that we reached an impossible case, that we cannot
+refute yet".
+
+**DECISION, in the sense of a direction rather than a change made today.** The
+remaining obstacles of sections 74 and 77, the eta measure and the algorithmic
+substitution congruence, are not lemmas waiting to be proved in the present
+order. Reaching them means either building the logical relation and its
+fundamental lemma, which is what the reference does and what the (O8) note in
+`PCUICAlgoConv.v` was gesturing at when it called (O8) out of scope, or
+adopting the `convert` middleman to get past the specific ordering problem. The
+twenty one closed cases of (O8) are unaffected either way: they are the cases a
+syntactic argument does reach, and it is now clear which ones those are and
+why.
+
+This should be checked against the accompanying Agda development,
+`logrel-mltt` on the `impredicativity-cast-compute-refl` branch, which is the
+standing reference for the rules and is not on this machine.
+
+---
+
 ## Current state of affairs, 2026-09-09
 
 This supersedes the 2026-09-08 summary below, which is kept for the record.
