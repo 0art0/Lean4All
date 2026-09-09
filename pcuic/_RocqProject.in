@@ -73,6 +73,7 @@ theories/PCUICSN.v
 theories/Conversion/PCUICWhnfProgress.v
 theories/Conversion/PCUICWhredSR.v
 theories/Conversion/PCUICAlgoConvSym.v
+theories/Conversion/PCUICSymAudit.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v
