@@ -47,6 +47,10 @@ Section ConvImpliesCumul.
     - now intros ->.
   Qed.
 
+  (* No longer used: [cd_Ind] and [cd_Construct] compare their instances at
+     [Conv] whatever [pb] is, since inductive cumulativity is ruled out.  Kept
+     because it is the generic statement for [cmp_global_instance], which
+     PCUICEquality still exports. *)
   Lemma cmp_global_instance_pb_le {pb pb' gr napp u u'} :
     pb_le pb pb' ->
     cmp_global_instance Σ (compare_universe Σ) pb gr napp u u' ->
@@ -86,12 +90,11 @@ Section ConvImpliesCumul.
     - (* cd_eta_record *) eapply cd_eta_record; eassumption.
     - (* cd_Sort *) eapply cd_Sort; eauto using compare_sort_pb_le.
     - (* cd_Prod *) eapply cd_Prod; eauto.
-    - (* cd_Ind *)
-      eapply cd_Ind; try eassumption.
-      unfold cumul_Ind_univ in *. now eapply cmp_global_instance_pb_le.
-    - (* cd_Construct *)
-      eapply cd_Construct; try eassumption.
-      unfold cumul_Construct_univ in *. now eapply cmp_global_instance_pb_le.
+    - (* cd_Ind.  The universe premise is at [Conv] whatever [pb] is, since
+         inductive cumulativity is ruled out, so there is nothing to weaken. *)
+      now eapply cd_Ind.
+    - (* cd_Construct.  Same. *)
+      now eapply cd_Construct.
     - (* cn_Rel *) now eapply cn_Rel.
     - (* cn_Const *) now eapply cn_Const.
     - (* cn_App *) eapply cn_App; eauto.
@@ -440,7 +443,7 @@ Section Inversions.
     + (∑ univ' args' typs mdecl idecl,
          (u = mkApps (tInd i univ') args')
          × declared_inductive Σ i mdecl idecl
-         × cumul_Ind_univ Σ pb i #|args| univ univ'
+         × cmp_universe_instance (compare_universe Σ Conv) univ univ'
          × All3 (fun t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) args args' typs)
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.

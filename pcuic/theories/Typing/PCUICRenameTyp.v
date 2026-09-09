@@ -1152,7 +1152,7 @@ Proof.
     + eassumption.
     + eassumption.
     + eassumption.
-    + rewrite length_map. assumption.
+    + assumption.
     + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
                ha3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
     + specialize (ihty _ _ _ hf). now rewrite rename_mkApps in ihty.
@@ -1166,7 +1166,7 @@ Proof.
     + eassumption.
     + eassumption.
     + eassumption.
-    + rewrite length_map. assumption.
+    + assumption.
     + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
                ha3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
     + specialize (ihty _ _ _ hf). now rewrite rename_mkApps in ihty.

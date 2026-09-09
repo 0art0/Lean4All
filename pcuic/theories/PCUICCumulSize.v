@@ -1242,7 +1242,7 @@ Section CombinedInd.
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cumul_Ind_univ Σ pb i #|args| u u' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
         All3 (cumulP Conv Γ) args args' typs ->
         Σ ;;; Γ |- mkApps (tInd i u) args : A -> Ptyping Γ (mkApps (tInd i u) args) A ->
         Pcumul Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args') A) ->
@@ -1253,7 +1253,7 @@ Section CombinedInd.
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cumul_Construct_univ Σ pb i k #|args| u u' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
         All3 (cumulP Conv Γ) args args' typs ->
         Σ ;;; Γ |- mkApps (tConstruct i k u) args : A ->
         Ptyping Γ (mkApps (tConstruct i k u) args) A ->

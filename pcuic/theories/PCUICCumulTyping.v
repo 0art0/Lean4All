@@ -2,7 +2,7 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping
+From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICCumulativitySpec PCUICTyping
   PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICSubstitution
   PCUICContextConversionTyp PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
   PCUICLiftSubst PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosed PCUICClosedTyp
@@ -232,6 +232,21 @@ Derive Signature for typing.
     [Variance.Irrelevant] position of [var].  Same missing premise
     [consistent_instance_ext Σ mdecl.(ind_universes) u'], which [cumul_Ind]
     now carries.
+
+    (S1)/(S2), LATER AND MORE RADICALLY.  The [consistent_instance_ext ... u']
+    premise makes [u']'s levels declared; it does not make the two sides live
+    in the same type, and section 5 of [PCUICCongrRight.v] exhibits a
+    cumulative inductive for which both halves are still false.  That is now
+    closed at the source: [cumul_Ind] and [cumul_Construct] no longer compare
+    their instances through the declaration's variance at all, but
+    positionwise at [Conv], with
+    [cmp_universe_instance (compare_universe Σ Conv) u u'], exactly as
+    [cumul_Const] does.  Inductive cumulativity is thereby ruled out of the
+    specification, on the grounds that it is outside the specification of
+    Lean, which this development targets, and is a Rocq-only feature;
+    [cd_Ind] and [cd_Construct] changed in step so that the two relations
+    still coincide.  The two [consistent_instance_ext ... u'] premises stay,
+    for the reason (S3) gives for [cumul_Const].
 
     (S3) [FIXED] [cumul_Const], right-hand side: the premise is
     [cmp_universe_instance (compare_universe Σ Conv) u u'], i.e. pointwise
@@ -555,30 +570,31 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
   (** (G6) Case 5 ([cumul_Ind], right), stated with exactly the premises the
       rule carries.  What it needs is inversion of the left-hand typing onto
-      the inductive spine and cumulativity of inductive types along
-      [cumul_Ind_univ], i.e. PCUICInversion.v and PCUICSpine.v, plus validity
-      for the final [type_Cumul].  Note that [typs] is not tied to the
-      inductive telescope by any premise, so the argument conversions alone
-      say nothing about the spine. *)
-  gaps_Ind_right : forall Γ pb i u u' A args args' typs mdecl idecl,
+      the inductive spine, i.e. PCUICInversion.v and PCUICSpine.v.  It no
+      longer needs cumulativity of inductive types: the rule's universe
+      premise is now positionwise equality at [Conv], so the head's type does
+      not move.  Note that [typs] is not tied to the inductive telescope by
+      any premise, so the argument conversions alone say nothing about the
+      spine, and that is what keeps this a gap. *)
+  gaps_Ind_right : forall Γ i u u' A args args' typs mdecl idecl,
       All_local_env (lift_typing1 (typing Σ)) Γ ->
       declared_inductive Σ i mdecl idecl ->
       consistent_instance_ext Σ mdecl.(ind_universes) u ->
       consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-      cumul_Ind_univ Σ pb i #|args| u u' ->
+      cmp_universe_instance (compare_universe Σ Conv) u u' ->
       All3 (fun x y z => cumulSpec0 typing Σ Γ Conv x y z) args args' typs ->
       Σ ;;; Γ |- mkApps (tInd i u) args : A ->
       Σ ;;; Γ |- mkApps (tInd i u') args' : A ;
 
   (** (G7) Case 6 ([cumul_Construct], right), same shape and same missing
-      ingredients, with cumulativity of [type_of_constructor] in place of
-      cumulativity of the inductive type. *)
-  gaps_Construct_right : forall Γ pb i k u u' A args args' typs mdecl idecl cdecl,
+      ingredient: the spine has to move from [args] to [args'], with
+      [type_of_constructor] in place of the inductive type. *)
+  gaps_Construct_right : forall Γ i k u u' A args args' typs mdecl idecl cdecl,
       All_local_env (lift_typing1 (typing Σ)) Γ ->
       declared_constructor Σ (i, k) mdecl idecl cdecl ->
       consistent_instance_ext Σ mdecl.(ind_universes) u ->
       consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-      cumul_Construct_univ Σ pb i k #|args| u u' ->
+      cmp_universe_instance (compare_universe Σ Conv) u u' ->
       All3 (fun x y z => cumulSpec0 typing Σ Γ Conv x y z) args args' typs ->
       Σ ;;; Γ |- mkApps (tConstruct i k u) args : A ->
       Σ ;;; Γ |- mkApps (tConstruct i k u') args' : A ;
@@ -658,24 +674,22 @@ Proof.
     split.
     + (* left: exactly the [typing] premise the rule carries *)
       exact hty.
-    + (* The spec gap of (S2) is closed: the rule now carries
+    + (* The spec gaps of (S2) are closed twice over.  The rule carries
          [hcons' : consistent_instance_ext Σ mdecl.(ind_universes) ui'], so
-         the right side is no longer trivially untypeable
-         ([hui : cumul_Ind_univ Σ pb i #|args| ui ui'] relates [ui] and [ui']
-         by [True] at every [Variance.Irrelevant] position and gives nothing).
-         What remains is inversion of
-         [mkApps (tInd i ui) args : A] onto the inductive spine, cumulativity
-         of inductive types along [cmp_global_instance], and validity for the
-         final [type_Cumul] -- i.e. PCUICInversion.v and PCUICSpine.v, neither
-         of which is in _RocqProject.in, plus validity, which this branch has
-         only modulo [validity_global].  [!] Universe substitution was listed
-         here before it existed; now that
-         [Typing/PCUICUnivSubstitutionTyp.v] does exist it is clear it was
-         never an ingredient, since [type_Ind] already assigns [tInd i ui']
-         its type.  Note also that [typs] is not tied to the
+         the right side is not trivially untypeable; and its universe premise
+         is now [hui : cmp_universe_instance (compare_universe Σ Conv) ui ui'],
+         positionwise at [Conv], so inductive cumulativity is ruled out and
+         the head's type does not move.  What remains is inversion of
+         [mkApps (tInd i ui) args : A] onto the inductive spine, i.e.
+         PCUICInversion.v and PCUICSpine.v, neither of which is in
+         _RocqProject.in.  [!] Universe substitution was listed here before it
+         existed; now that [Typing/PCUICUnivSubstitutionTyp.v] does exist it
+         is clear it was never an ingredient, since [type_Ind] already assigns
+         [tInd i ui'] its type.  Note also that [typs] is not tied to the
          inductive telescope by any premise, so [hargs] alone says nothing
-         about the spine. *)
-      exact (gaps_Ind_right gaps Γ pb i ui ui' A args args' typs mdecl idecl
+         about the spine, and moving [args] to [args'] is what keeps this
+         open. *)
+      exact (gaps_Ind_right gaps Γ i ui ui' A args args' typs mdecl idecl
                wfl hdecl hcons hcons' hui
                (All3_impl hargs (fun x y z h => fst h)) hty).
 
@@ -685,20 +699,21 @@ Proof.
     split.
     + (* left: exactly the [typing] premise the rule carries *)
       exact hty.
-    + (* The spec gap of (S1) is closed: the rule now carries
+    + (* The spec gap of (S1) is closed: the rule carries
          [hcons' : consistent_instance_ext Σ mdecl.(ind_universes) ui'].
          Without it the half was FALSE -- for a fully applied constructor
-         [cumul_Construct_univ] degenerates to [#|ui| = #|ui'|], so [ui'] could
+         [cumul_Construct_univ] degenerated to [#|ui| = #|ui'|], so [ui'] could
          carry levels outside [global_ext_levels Σ] and
-         [mkApps (tConstruct i k ui') args'] was untypeable at any type.
-         With that premise the remaining gap is the same as for [cumul_Ind]:
-         inversion onto the constructor spine and cumulativity of
-         [type_of_constructor], plus validity -- i.e. PCUICInversion.v and
-         PCUICSpine.v, neither of which is in _RocqProject.in, together with
-         validity.  As in case 5, universe substitution was listed here before
-         it existed and is not in fact an ingredient: [type_Construct] already
-         assigns [tConstruct i k ui'] its type. *)
-      exact (gaps_Construct_right gaps Γ pb i k ui ui' A args args' typs
+         [mkApps (tConstruct i k ui') args'] was untypeable at any type.  That
+         premise stays, and the universe premise itself is now positionwise
+         equality at [Conv], so [cumul_Construct_univ] is out of the rule
+         entirely.  The remaining gap is the same as for [cumul_Ind]:
+         inversion onto the constructor spine, i.e. PCUICInversion.v and
+         PCUICSpine.v, neither of which is in _RocqProject.in.  As in case 5,
+         universe substitution was listed here before it existed and is not in
+         fact an ingredient: [type_Construct] already assigns
+         [tConstruct i k ui'] its type. *)
+      exact (gaps_Construct_right gaps Γ i k ui ui' A args args' typs
                mdecl idecl cdecl wfl hdecl hcons hcons' hui
                (All3_impl hargs (fun x y z h => fst h)) hty).
 
@@ -1254,11 +1269,11 @@ Qed.
      3   cumul_Refl          closed      closed
      4   cumul_Cumul         closed      closed
      5   cumul_Ind           closed      (G6)   inversion onto the inductive
-                                         spine, cumulativity of inductive
-                                         types along cumul_Ind_univ, and
-                                         validity; SPEC (S2) is FIXED, so u'
-                                         is consistent
-     6   cumul_Construct     closed      (G7)   the same, with cumulativity of
+                                         spine, then moving it from args to
+                                         args'; SPEC (S2) is FIXED, and
+                                         inductive cumulativity is now ruled
+                                         out of the rule altogether
+     6   cumul_Construct     closed      (G7)   the same, with
                                          type_of_constructor; SPEC (S1) is
                                          FIXED, and without that fix the half
                                          was FALSE

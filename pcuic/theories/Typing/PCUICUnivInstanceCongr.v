@@ -517,7 +517,7 @@ Proof using All.
     { destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea. }
     eapply (cumul_Ind _ _ _ _ ind ui@[u] ui@[u'] _ [] [] []); tea.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
-    + now eapply subst_equal_inst_global_inst; [tc|].
+    + now eapply subst_equal_inst_inst; [tc|].
     + constructor.
     + cbn. eapply type_Ind; tea.
       exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
@@ -530,7 +530,7 @@ Proof using All.
     cbn.
     eapply (cumul_Construct _ _ _ _ ind i ui@[u] ui@[u'] _ [] [] []); tea.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
-    + now eapply subst_equal_inst_global_inst; [tc|].
+    + now eapply subst_equal_inst_inst; [tc|].
     + constructor.
     + cbn. eapply meta_conv.
       * eapply type_Construct; tea.

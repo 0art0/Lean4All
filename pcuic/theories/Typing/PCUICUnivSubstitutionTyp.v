@@ -535,13 +535,10 @@ Proof using All.
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
-    + rewrite length_map. unfold cumul_Ind_univ in *.
-      apply precompose_subst_instance_global.
-      eapply cmp_global_instance_impl_same_napp; [| |exact hcmp].
-      * apply eq_universe_subst_instance.
-        now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-      * apply compare_universe_subst_instance.
-        now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + apply precompose_subst_instance.
+      eapply cmp_universe_instance_impl; [|exact hcmp].
+      apply eq_universe_subst_instance.
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
                (Q := fun Δ' => cumulSpec0 typing (Σ.1, univs) Δ' Conv)
                ha3 (fun t v A _ hc => hc _ _ cu)).
@@ -556,13 +553,10 @@ Proof using All.
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
-    + rewrite length_map. unfold cumul_Construct_univ in *.
-      apply precompose_subst_instance_global.
-      eapply cmp_global_instance_impl_same_napp; [| |exact hcmp].
-      * apply eq_universe_subst_instance.
-        now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-      * apply compare_universe_subst_instance.
-        now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + apply precompose_subst_instance.
+      eapply cmp_universe_instance_impl; [|exact hcmp].
+      apply eq_universe_subst_instance.
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
                (Q := fun Δ' => cumulSpec0 typing (Σ.1, univs) Δ' Conv)
                ha3 (fun t v A _ hc => hc _ _ cu)).
