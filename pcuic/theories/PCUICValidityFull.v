@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
-     PCUICContextConversionTyp PCUICValidity PCUICValidityDecl.
+     PCUICContextConversionTyp PCUICValidity PCUICValidityDecl PCUICValidityCtor.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -33,13 +33,9 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     concludes.  They are proved in PCUICValidityDecl.v, PCUICValidityCtor.v,
     PCUICValidityProj.v and PCUICValidityCase.v. *)
 
-(* [type_Const] and [type_Ind] are PROVED, in PCUICValidityDecl.v, so they are
-   not hypotheses here. *)
-
-Context (hCtor : forall Γ ind i u mdecl idecl cdecl,
-            wf_local Σ Γ -> declared_constructor Σ (ind, i) mdecl idecl cdecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u ->
-            isType Σ Γ (type_of_constructor mdecl cdecl (ind, i) u)).
+(* [type_Const] and [type_Ind] are PROVED in PCUICValidityDecl.v, and
+   [type_Construct] in PCUICValidityCtor.v, so none of the three is a
+   hypothesis here. *)
 
 (** [tCase] and [tProj] are taken at the HEAD rather than rule by rule, because
     their rules carry a dozen premises apiece and the assembly does not look at
@@ -52,11 +48,11 @@ Context (hProj : forall Γ pr c T,
             Σ ;;; Γ |- tProj pr c : T -> isType Σ Γ T).
 
 Theorem validity_global_of : validity_global Σ.
-Proof using wfΣ hCtor hCase hProj.
+Proof using wfΣ hCase hProj.
   intros Γ t T ht. induction ht; cbn; try discriminate; intros hg.
   - (* type_Const, proved *) eapply validity_Const; eassumption.
   - (* type_Ind, proved *) eapply validity_Ind; eassumption.
-  - (* type_Construct *) eapply hCtor; eassumption.
+  - (* type_Construct, proved *) eapply validity_Construct; eassumption.
   - (* type_Case *) eapply hCase. eapply type_Case; eassumption.
   - (* type_Proj *) eapply hProj. eapply type_Proj; eassumption.
   - (* type_Cumul: the conclusion type is typed at a sort by the rule's own
@@ -66,7 +62,7 @@ Qed.
 
 (** Validity proper, for this environment. *)
 Theorem validity_full {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ hCtor hCase hProj.
+Proof using wfΣ hCase hProj.
   exact (validity_mod validity_global_of).
 Qed.
 
@@ -87,27 +83,23 @@ Section EnvProp.
 Context {cf : checker_flags}.
 
 (** The five cases, now uniformly in the environment. *)
-Context (hCtor : forall (Σ : global_env_ext), wf Σ -> forall Γ ind i u mdecl idecl cdecl,
-            wf_local Σ Γ -> declared_constructor Σ (ind, i) mdecl idecl cdecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u ->
-            isType Σ Γ (type_of_constructor mdecl cdecl (ind, i) u))
-        (hCase : forall (Σ : global_env_ext), wf Σ -> forall Γ ci p c brs T,
+Context (hCase : forall (Σ : global_env_ext), wf Σ -> forall Γ ci p c brs T,
             Σ ;;; Γ |- tCase ci p c brs : T -> isType Σ Γ T)
         (hProj : forall (Σ : global_env_ext), wf Σ -> forall Γ pr c T,
             Σ ;;; Γ |- tProj pr c : T -> isType Σ Γ T).
 
 Lemma validity_any {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using hCtor hCase hProj.
+Proof using hCase hProj.
   eapply (validity_full (wfΣ := wfΣ));
-    [ exact (hCtor Σ wfΣ) | exact (hCase Σ wfΣ) | exact (hProj Σ wfΣ) ].
+    [ exact (hCase Σ wfΣ) | exact (hProj Σ wfΣ) ].
 Qed.
 
 Theorem validity_env_full :
   env_prop (fun Σ Γ t T => isType Σ Γ T)
     (fun Σ Γ j => lift_sorting (fun _ T => isType Σ Γ T) (fun _ s => wf_sort Σ s) j)
     (fun Σ Γ => wf_local Σ Γ).
-Proof using hCtor hCase hProj.
+Proof using hCase hProj.
   intros Σ wfΣ Γ t T ty.
   split; [|split].
   - (* the global environment.  [on_global_env_impl] reduces this to one
