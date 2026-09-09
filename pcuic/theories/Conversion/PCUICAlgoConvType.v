@@ -39,6 +39,17 @@
     - [sort_relevance_unique]: the relevance of the sort a term inhabits does
       not depend on which typing derivation is used.  This is what moves
       [cd_PI]'s [is_irrelevant] from the old type index to the new one.
+    - [hProjIndices], the [cd_eta_record] residue: for the two spines and the
+      two universe instances that [cd_Ind] actually relates, the projection
+      types substituted over them compare.  This is (O15) of
+      Conversion/PCUICAlgoConvSubst.v followed by (O8) at a sort, and it
+      mentions no projection comparison.
+
+      It REPLACES [hProjTypes], which was refuted in
+      Conversion/PCUICSubstAudit.v and whose call site here discarded the
+      induction hypothesis; see TO_REVIEW.md sections 51 and 58.  The
+      [cd_eta_record] case is now closed inside the induction, from [IHa] and
+      [alli_proj_types_move].
 
     plus (O12) and the uniqueness of weak head normal forms, both proved. *)
 
@@ -50,7 +61,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
-     PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx.
+     PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
+     PCUICSubstAudit.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -85,21 +97,51 @@ Context (hO3A : forall Γ pb t u A,
         (hO3D : forall Γ pb t u A,
             Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
 
-(** The [cd_eta_record] case, parked.  Moving that rule to a convertible
-    inductive type means moving each projection comparison from
-    [subst0 (t :: rev args) pd.(proj_type)@[univ]] to the same with [args']
-    and [univ'], and [cd_Ind] relates [args] to [args'] but says nothing about
-    the two substituted projection types.  Building that comparison is
-    congruence of substitution for the algorithmic relation, which this branch
-    does not have. *)
-Context (hProjTypes : forall Γ (i : inductive) univ univ' args args' nargs k
-            (pd : projection_body) pb t u,
-            Σ ;;; Γ ⊢ tProj (mkProjection i nargs k) t
-                 ≤A[pb] tProj (mkProjection i nargs k) u
-                 : subst0 (t :: List.rev args) pd.(proj_type)@[univ] ->
-            Σ ;;; Γ ⊢ tProj (mkProjection i nargs k) t
-                 ≤A[pb] tProj (mkProjection i nargs k) u
-                 : subst0 (t :: List.rev args') pd.(proj_type)@[univ']).
+(** The [cd_eta_record] residue, and it is a comparison of two TYPE INDICES
+    and nothing about projections.
+
+    This slot used to hold [hProjTypes], which moved a projection comparison
+    from [subst0 (t :: rev args) pd.(proj_type)@[univ]] to the same with
+    [args'] and [univ'] with NOTHING relating the two spines or the two
+    instances.  That statement is REFUTED, by [proj_types_refutes] of
+    Conversion/PCUICSubstAudit.v: with [pd.(proj_type)] chosen as a de Bruijn
+    index reading past the head of the substitution, the conclusion compares a
+    term that is not closed in its own context, which [cc_red]'s typing
+    premise contradicts through [subject_closed].  Worse, its call site here
+    applied it to the RAW [Alli] premise and dropped [IHa], so discharging it
+    would have proved nothing.  See TO_REVIEW.md sections 51 and 58.
+
+    What is assumed instead is the residue that is left once the case is
+    closed from [IHa] by [alli_proj_types_move] of that file: for the two
+    spines and the two instances that [cd_Ind] ACTUALLY relates, the projection
+    types substituted over them compare.  Every piece of the conclusion is now
+    tied to a premise: [args] to [args'] by the [All3], [univ] to [univ'] by
+    [cmp_universe_instance], the projection bodies to the declaration, and [t]
+    by its typing.  So the [subject_closed] test that killed [hProjTypes] does
+    not apply.
+
+    This is (O15), [SubstListCongruenceStatement] of
+    Conversion/PCUICAlgoConvSubst.v, followed by (O8) restricted to types, at
+    the substitution [t :: List.rev args] over the projection context, whose
+    [subslet] is what [declared_projection] and the spine typing supply.  It is
+    stated here in the shape the case meets rather than derived, because the
+    passage from the spine typing to that [subslet] is the parameter subslet
+    of PCUICIndSpine.v, which TO_REVIEW.md section 58 repairs separately. *)
+Context (hProjIndices : forall Γ (i : inductive) mdecl idecl univ univ'
+            args args' typs S t,
+            declared_inductive Σ i mdecl idecl ->
+            consistent_instance_ext Σ mdecl.(ind_universes) univ ->
+            consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
+            cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
+            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
+            Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
+            Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
+            Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
+            Alli (fun _ pd => ∑ S',
+                    Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
+                         ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
+                         : tSort S')
+                 0 idecl.(ind_projs)).
 
 (* ========================================================================== *)
 (** * Retyping along a type comparison                                        *)
@@ -157,7 +199,20 @@ Lemma conv_whnf_type_shape {Γ A B S} :
        × (Σ ;;; Γ ,, vass na a ⊢ b ≤A[Cumul] b' : tSort s2))
   + (∑ i u u' args args',
        (A = mkApps (tInd i u) args) × (B = mkApps (tInd i u') args')
-       × (#|args| = #|args'|)).
+       × (#|args| = #|args'|)
+       (* [cd_Ind]'s own data, kept rather than forgotten: it is what ties the
+          two spines and the two instances to each other, and [cd_eta_record]
+          needs exactly that to move its projection comparisons.  Reading only
+          the length here is what left [hProjTypes] with nothing to hold on
+          to; see TO_REVIEW.md section 58. *)
+       × (∑ typs mdecl idecl,
+            declared_inductive Σ i mdecl idecl
+            × consistent_instance_ext Σ mdecl.(ind_universes) u
+            × consistent_instance_ext Σ mdecl.(ind_universes) u'
+            × cmp_universe_instance (compare_universe Σ Conv) u u'
+            × All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs
+            × (Σ ;;; Γ |- mkApps (tInd i u) args : tSort S)
+            × (Σ ;;; Γ |- mkApps (tInd i u') args' : tSort S))).
 Proof using wfΣ hSort hConstr.
   intro h. depelim h.
   - (* cd_Refl *) do 4 left; reflexivity.
@@ -181,7 +236,10 @@ Proof using wfΣ hSort hConstr.
     split; [exact (lift_sorting_forget_univ l0)|].
     split; [exact (unlift_TypUniv l)|]. split; eassumption.
   - (* cd_Ind *) right. eexists _, _, _, _, _.
-    split; [reflexivity|]. split; [reflexivity|]. now eapply All3_length.
+    split; [reflexivity|]. split; [reflexivity|].
+    split; [now eapply All3_length|].
+    eexists _, _, _.
+    do 6 (split; [eassumption|]). eassumption.
   - (* cd_Construct: a constructor spine is not a type *)
     exfalso. eapply hConstr; eassumption.
 Qed.
@@ -201,7 +259,7 @@ Lemma conv_type_conv_all Γ pb :
      forall B S, Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> unit) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A -> unit).
-Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
+Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjIndices.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall B S,
@@ -315,20 +373,39 @@ Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
     destruct (conv_whnf_type_shape hT)
       as [[[[e|[hA _]]|[s3 [s' [e1 _]]]]
            |[na1 [na' [a0 [a' [b [b' [s1 [s2 [e1 _]]]]]]]]]]
-          |[i0 [u0 [u1 [args0 [args' [e1 [e2 elen]]]]]]]].
+          |[i0 [u0 [u1 [args0 [args' [e1 [e2 [elen hind]]]]]]]]].
     + subst B. eapply cd_eta_record; eassumption.
     + exfalso. eapply whne_tInd_False; eassumption.
     + exfalso. now apply mkApps_tSort_inv in e1 as [_ [=]].
     + exfalso. now apply mkApps_tProd_inv in e1 as [_ [=]].
     + destruct (mkApps_eq_inj (eq_sym e1) eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst args0. subst B.
+      destruct hind as (typs & mdecl1 & idecl1 & hdi & hc0 & hc1 & hcmp & hal
+                        & hty0 & hty1).
+      (* the inductive [cd_Ind] declares is the one the projection declares *)
+      assert (hdp : declared_inductive Σ ind mdecl idecl) by exact hd.p1.p1.
+      assert (eids : mdecl1 = mdecl /\ idecl1 = idecl).
+      { pose proof (hdig := hdi).
+        unshelve eapply declared_inductive_to_gen in hdp; tea.
+        unshelve eapply declared_inductive_to_gen in hdig; tea.
+        exact (declared_inductive_inj hdp hdig). }
+      destruct eids as [em ei]. subst mdecl1 idecl1.
       eapply cd_eta_record; [exact hd| | | | | |].
       * unfold nargs in hlen |- *. congruence.
       * exact (ty_retype ht hT).
       * exact (ty_retype hu hT).
       * exact wt.
       * exact wu.
-      * eapply Alli_impl; [exact a|]. intros n x hx. eapply hProjTypes. exact hx.
+      (* The case closed from ITS OWN induction hypothesis, by
+         [alli_proj_types_move] of Conversion/PCUICSubstAudit.v: [IHa] moves
+         each projection comparison along a comparison of the two type
+         indices, and [hProjIndices] supplies that comparison from the data
+         [cd_Ind] carries.  The refuted [hProjTypes] used to be applied to the
+         raw premise [a] here, with [IHa] dropped. *)
+      * eapply alli_proj_types_move;
+          [eapply Alli_all_impl; [exact IHa|]; intros n x r X; exact X|].
+        exact (hProjIndices Γ _ mdecl idecl univ u1 args args' typs S t
+                 hdi hc0 hc1 hcmp hal hty0 hty1 ht).
 
   (* --- cd_Sort -------------------------------------------------------- *)
   - intros Γ pb s s' S0 wfΓ ws ws' wS cs cS B S hT.
@@ -396,7 +473,7 @@ Theorem conv_type_conv {Γ pb t u A B s} :
   Σ ;;; Γ |- B : tSort s ->
   Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : B.
-Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
+Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjIndices.
   intros d _ hT. exact ((conv_type_conv_all Γ pb).1 t u A d B s hT).
 Qed.
 
@@ -410,7 +487,8 @@ End TypeConversion.
 (*  isolates, the second and third are the two "this shape is not a type"      *)
 (*  facts, the fourth is uniqueness of the relevance of a term's sort, the     *)
 (*  fifth and sixth are (O3) at its two checking layers, and the last is the   *)
-(*  [cd_eta_record] case.  [gaps] is the eight obligations                     *)
+(*  index comparison the [cd_eta_record] case is left with once it is closed   *)
+(*  from its own induction hypothesis.  [gaps] is the eight obligations        *)
 (*  [PCUICCumulTyping.cumulSpec0_typing] rests on, taken uniformly in [Σ] in   *)
 (*  the same way.                                                             *)
 (* ========================================================================== *)
@@ -428,14 +506,21 @@ Theorem algo_type_conversion {cf : checker_flags}
       Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
   (hO3D : forall (Σ : global_env_ext) Γ pb t u A, wf Σ ->
       Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
-  (hProjTypes : forall (Σ : global_env_ext) Γ (i : inductive) univ univ'
-      args args' nargs k (pd : projection_body) pb t u, wf Σ ->
-      Σ ;;; Γ ⊢ tProj (mkProjection i nargs k) t
-           ≤A[pb] tProj (mkProjection i nargs k) u
-           : subst0 (t :: List.rev args) pd.(proj_type)@[univ] ->
-      Σ ;;; Γ ⊢ tProj (mkProjection i nargs k) t
-           ≤A[pb] tProj (mkProjection i nargs k) u
-           : subst0 (t :: List.rev args') pd.(proj_type)@[univ']) :
+  (hProjIndices : forall (Σ : global_env_ext) Γ (i : inductive) mdecl idecl
+      univ univ' args args' typs S t, wf Σ ->
+      declared_inductive Σ i mdecl idecl ->
+      consistent_instance_ext Σ mdecl.(ind_universes) univ ->
+      consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
+      cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
+      All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
+      Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
+      Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
+      Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
+      Alli (fun _ pd => ∑ S',
+              Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
+                   ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
+                   : tSort S')
+           0 idecl.(ind_projs)) :
   @AlgoTypeConversionStatement cf.
 Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
@@ -444,8 +529,9 @@ Proof.
            (fun Γ' A' s1 s2 => hRelUniq Σ Γ' A' s1 s2 wfΣ)
            (fun Γ' pb' t' u' A' => hO3A Σ Γ' pb' t' u' A' wfΣ)
            (fun Γ' pb' t' u' A' => hO3D Σ Γ' pb' t' u' A' wfΣ)
-           (fun Γ' i univ univ' args args' nargs k pd pb' t' u' =>
-              hProjTypes Σ Γ' i univ univ' args args' nargs k pd pb' t' u' wfΣ)
+           (fun Γ' i mdecl idecl univ univ' args args' typs S' t' =>
+              hProjIndices Σ Γ' i mdecl idecl univ univ' args args' typs S' t'
+                wfΣ)
            Γ pb t u A B s d hB hT).
 Qed.
 

@@ -80,13 +80,12 @@
 
     ** On the transcriptions
 
-    All four statements are copied from the [Context] declarations they audit.
-    For [hProjTypes] the copy is machine checked, by
-    [proj_types_transcription_check] in section 7 below, which feeds it to
-    [algo_type_conversion] in that hypothesis's slot.  The three (O5)
-    statements were compared character for character against
-    Conversion/PCUICAlgoConvSym.v instead, that file being under concurrent
-    edit; see the note in section 7. *)
+    All four statements are copied from the [Context] declarations they audit,
+    and all four of those declarations are now GONE: the rewire recorded in
+    TO_REVIEW.md section 58 deleted them and put the repaired forms below in
+    their place, so the statements here are kept as a record of what was
+    assumed and refuted, not as live transcriptions.  Section 7 says what
+    happened to the machine checked transcription check. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -622,31 +621,29 @@ Qed.
 End SubstAudit.
 
 (* ========================================================================== *)
-(** * 7.  The transcription, machine checked                                  *)
+(** * 7.  The transcription                                                   *)
 (*                                                                            *)
-(*  [ProjTypesStatement] above is a transcription of a hypothesis declared in  *)
-(*  another file, so the refutation is only worth what the transcription is.   *)
-(*  The definition below closes that gap: it feeds the uniform form of         *)
-(*  [ProjTypesStatement] to [algo_type_conversion] of                          *)
-(*  Conversion/PCUICAlgoConvType.v in the [hProjTypes] slot, which type checks  *)
-(*  only if the two statements agree.  So what [proj_types_refutes] refutes is  *)
-(*  the hypothesis (O4) actually assumes.                                      *)
+(*  [ProjTypesStatement] above was a transcription of a hypothesis declared in *)
+(*  Conversion/PCUICAlgoConvType.v, and this section used to close the gap     *)
+(*  between the two by feeding the uniform form of [ProjTypesStatement] to     *)
+(*  [algo_type_conversion] in the [hProjTypes] slot, which type checks only if *)
+(*  the two agree.                                                            *)
 (*                                                                            *)
-(*  The three (O5) statements are transcribed the same way, from the [Context]  *)
-(*  declarations of Conversion/PCUICAlgoConvSym.v, and deliberately NOT linked  *)
-(*  by an import: that file is under concurrent edit, and section 51's repair   *)
-(*  of [hNoBlock] and [hFixSym] will change its hypothesis list.                *)
+(*  That check is GONE because its subject is gone: TO_REVIEW.md section 58's  *)
+(*  first action has been carried out, [hProjTypes] is deleted from (O4), and  *)
+(*  the [cd_eta_record] case is now closed inside the induction from its own   *)
+(*  induction hypothesis by [alli_proj_types_move] above.  There is no slot    *)
+(*  left to feed.  Dropping the check also lets the dependency run the right   *)
+(*  way round: this file is now BELOW Conversion/PCUICAlgoConvType.v and       *)
+(*  Conversion/PCUICAlgoConvSym.v, both of which import it for the repaired    *)
+(*  forms.  [proj_types_uniform_refutes] below is unaffected, and records what *)
+(*  the deleted hypothesis actually said.                                     *)
+(*                                                                            *)
+(*  The three (O5) statements are transcribed the same way, from the [Context] *)
+(*  declarations of Conversion/PCUICAlgoConvSym.v; [hAppTy], [hProjTy] and     *)
+(*  [hEtaRecordSym] are deleted there too, for the repaired forms of section 5 *)
+(*  and section 6 above.                                                      *)
 (* ========================================================================== *)
-
-From MetaRocq.PCUIC Require Import PCUICAlgoConvType.
-
-Definition proj_types_transcription_check {cf}
-  hrel gaps hSort hConstr hRelUniq hO3A hO3D
-  (h : forall Σ : global_env_ext, wf Σ -> @ProjTypesStatement cf Σ)
-  : @AlgoTypeConversionStatement cf :=
-  @algo_type_conversion cf hrel gaps hSort hConstr hRelUniq hO3A hO3D
-    (fun Σ Γ i univ univ' args args' nargs k pd pb t u wfΣ =>
-       h Σ wfΣ Γ i univ univ' args args' nargs k pd pb t u).
 
 (** And the refutation at that uniform form: (O4)'s [cd_eta_record] case is
     vacuous in every well formed environment, not just in one. *)

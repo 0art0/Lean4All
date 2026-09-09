@@ -345,7 +345,7 @@ Proof using wfΣ.
   (* --- cn_Case -------------------------------------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hbrs IHbrs Δ h.
+      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hc2 IHc2 hbrs IHbrs Δ h.
     (* the predicate context, in the form [cumul_predicate] states it *)
     pose proof (csc_wf_inst_predctx hside) as wpred.
     pose proof (cbt_wf_inst_brctx hbrty) as wbrs.
@@ -369,6 +369,8 @@ Proof using wfΣ.
       refine (_, (huniv, (hctx, IHret2 _ (ctx_change_app h wpred)))).
       eapply All3_all_impl; [exact IHpars|]. intros x y z r X. exact (X _ h).
     + exact (IHc _ h).
+    + (* the scrutinee mirror premise, transported the same way *)
+      exact (IHc2 _ h).
     + (* cumul_branches *)
       unfold cumul_branches, cumul_branch in *.
       clear hbrty hbrty'. revert wbrs. induction IHbrs; intro wbrs.
