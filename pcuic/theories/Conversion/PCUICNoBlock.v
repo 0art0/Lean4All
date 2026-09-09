@@ -7,13 +7,15 @@
     eliminator sitting on a value it cannot consume.  This file is the typing
     side of that theorem.
 
-    ** The statement assumed as [hNoBlock] is FALSE
+    ** The statement that used to be assumed as [hNoBlock] is FALSE
 
-    Conversion/PCUICAlgoConvSym.v assumes
+    Conversion/PCUICAlgoConvSym.v used to assume
 
       [forall Γ t A, Σ ;;; Γ |- t : A -> whblocked Γ t -> False].
 
-    That cannot be proved, because it is not true: [whblocked] is a purely
+    It no longer does: it takes the five residues of this file instead and
+    gets [whnf_of] proved.  The assumption cannot be proved, because it is not
+    true: [whblocked] is a purely
     syntactic classification with no premise saying that the term does not
     step, and its [whb_case], [whb_proj] and [whb_fix] leaves therefore hold
     at GENUINE REDEXES.  [tCase ci p (mkApps (tConstruct ind k u) args) brs] is
@@ -25,31 +27,38 @@
     classification lemmas of Conversion/PCUICNormal.v.
 
     What is true, and what every use of [hNoBlock] actually needs, is that a
-    well typed blocked term STEPS.  That is [whblocked_typed] below, and
-    [red_typed_to_whnf_irrel] is the repaired form of [whnf_of]: iterating the
-    strategy from a well typed term reaches a weak head normal form, the
-    blocked outcome having been consumed by the extra step rather than
-    contradicted.
+    well typed blocked term STEPS, or is a normal form after all.  That is
+    [whblocked_typed] below, and [red_typed_to_whnf_whnf] is [whnf_of] itself:
+    iterating the strategy from a well typed term reaches a weak head normal
+    form, the blocked outcome having been consumed by the extra step rather
+    than contradicted.
 
     ** The second correction: an irrelevant scrutinee
 
-    "A well typed blocked term steps" is itself false in one place, and the
-    place is already visible in Conversion/PCUICNormal.v.  [wh_iota] fires only
-    at a scrutinee whose type is RELEVANT: [red1]'s [red_iota_irrel] is
-    deliberately not in [whred1], the irrelevant case being handled by
-    [cumul_iota_irrel] in the conversion rather than by a step.  A well typed
-    [tCase] on a constructor application of irrelevant type therefore does not
-    step, and it is not a weak head normal form either, because [whne] has no
-    constructor for it.  At the FIXPOINT the same situation was already
-    recognised and repaired: [whne_tFix_irrel] makes a fixpoint whose
-    structural argument is a normal form of irrelevant type neutral.  The
-    missing constructors are the [tCase] and [tProj] analogues.
+    "A well typed blocked term steps" was itself false in one place, and the
+    place was visible in Conversion/PCUICNormal.v.  [wh_iota] fires only at a
+    scrutinee whose type is RELEVANT, so a well typed [tCase] on a constructor
+    application of IRRELEVANT type did not step, and it was not a weak head
+    normal form either.  The repair is in [whred1]: [wh_iota_irrel], the
+    restriction of [PCUICReduction.red_iota_irrel] to a constructor spine, is
+    now a strategy step, because such a match genuinely has to compute.  See
+    the header of Conversion/PCUICNormal.v, which records why the earlier
+    reading, that proof irrelevance belongs at the comparison layer in
+    [cd_PI], was wrong: [cd_PI] asks the type of the COMPARISON to be
+    irrelevant and [cumul_iota_irrel] asks the type of the SCRUTINEE to be,
+    and the match itself may well be relevant.
 
-    So the conclusion of [whblocked_typed] is "steps, or is one of those
-    irrelevant eliminations", [irrel_block] being that shape, closed under the
-    same four congruences as [whblocked].  If [whne] gains the two missing
-    constructors, [irrel_block] collapses into [whnf] and [whblocked_typed]
-    becomes "steps or is a weak head normal form", which is what the
+    At the [tProj] the question never arose: [wh_proj] carries no relevance
+    premise, so a well typed projection on a constructor spine fires whatever
+    the record's relevance.
+
+    What remains, at the FIXPOINT, is a shape that does not step and IS
+    classified: [wh_fix] asks for a relevant structural argument, and
+    [whne_tFix_irrel] makes a fixpoint whose structural argument is a normal
+    form of irrelevant type neutral.  So the conclusion of [whblocked_typed]
+    is "steps, or is one of those stuck fixpoints", [irrel_block] being that
+    shape, closed under the same four congruences as [whblocked]; and
+    [irrel_block_whnf] collapses it into [whnf], which is what the
     normalisation loop wants.
 
     ** What is proved and what is parked
@@ -82,13 +91,15 @@
     - [case_ctor_fires], [proj_ctor_fires], [fix_fires]: the redex leaves.
       These are the canonicity-flavoured residue the header of
       Conversion/PCUICWhnfProgress.v announces.  [case_ctor_fires] and
-      [proj_ctor_fires] carry the side conditions of [wh_iota] and [wh_proj],
-      which upstream come out of [PCUICInductiveInversion.Construct_Ind_ind_eq]
-      (the constructor's inductive is the eliminated one and its spine has the
-      arity of the branch context); [fix_fires] additionally needs that the
-      structural argument of a well typed fixpoint has an inductive type,
-      which is [wf_fixpoint] plus injectivity of [tProd].  Each is stated with
-      the irrelevant escape, so that each is TRUE as stated.
+      [proj_ctor_fires] carry the side conditions of [wh_iota], of
+      [wh_iota_irrel] and of [wh_proj], which upstream come out of
+      [PCUICInductiveInversion.Construct_Ind_ind_eq] (the constructor's
+      inductive is the eliminated one and its spine has the arity of the
+      branch context); [fix_fires] additionally needs that the structural
+      argument of a well typed fixpoint has an inductive type, which is
+      [wf_fixpoint] plus injectivity of [tProd].  Only [fix_fires] keeps the
+      irrelevant escape, and it is what makes it TRUE as stated; the other two
+      do not need one any more.
 
     Nothing is admitted and this file declares no axiom. *)
 
@@ -221,26 +232,23 @@ Qed.
 (** * 3. The blocked shapes that carry no step                                *)
 (* ========================================================================== *)
 
-(** A [tCase] or a [tProj] on a constructor application of IRRELEVANT type.
-    The strategy has no rule for it, [wh_iota] asking for relevance and
-    [red_iota_irrel] not being part of [whred1]; and [whne] has no constructor
-    for it either, so it is not a weak head normal form.  [whne_tFix_irrel] is
-    the analogous shape at the fixpoint, already repaired there, and is kept
-    here only because [whblocked] still exhibits it as [whb_fix].
+(** The ONE leaf that a well typed blocked term can still be: a fixpoint
+    waiting for a structural argument that is a normal form of IRRELEVANT
+    type.  [wh_fix] asks for a RELEVANT argument type, so the fixpoint does
+    not fire; and unlike the [tCase] and the [tProj] leaves this one is
+    already classified, by [whne_tFix_irrel].
+
+    There is no [tCase] or [tProj] leaf any more.  There used to be, because
+    [wh_iota] asks for a relevant scrutinee type and the strategy had no other
+    rule for a match on a constructor spine.  It now has [wh_iota_irrel], so a
+    well typed [tCase] on a constructor spine steps whatever the relevance;
+    and at a [tProj] the question never arose, [wh_proj] carrying no relevance
+    premise at all.  See the header of Conversion/PCUICNormal.v.
 
     Closed under the four congruences of [whblocked], so that the theorem can
     be proved by a plain induction on [whblocked]. *)
 Inductive irrel_block {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   : term -> Type :=
-| ib_case ci p c brs T :
-    Σ ;;; Γ |- c : T -> is_irrelevant typing Σ Γ T ->
-    irrel_block Σ Γ (tCase ci p c brs)
-| ib_proj pr c T :
-    Σ ;;; Γ |- c : T -> is_irrelevant typing Σ Γ T ->
-    irrel_block Σ Γ (tProj pr c)
-(** The premises of [whne_tFix_irrel] are kept, so that [ib_fix_whne] below
-    can say that this leaf, unlike the other two, IS a weak head normal
-    form. *)
 | ib_fix mfix idx args a narg fn T :
     unfold_fix mfix idx = Some (narg, fn) -> #|args| = narg -> whnf Σ Γ a ->
     Σ ;;; Γ |- a : T -> is_irrelevant typing Σ Γ T ->
@@ -249,13 +257,15 @@ Inductive irrel_block {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
 | ib_app f a : irrel_block Σ Γ f -> irrel_block Σ Γ (tApp f a)
 | ib_case_c ci p c brs : irrel_block Σ Γ c -> irrel_block Σ Γ (tCase ci p c brs)
 | ib_proj_c pr c : irrel_block Σ Γ c -> irrel_block Σ Γ (tProj pr c)
-| ib_fix_arg mfix idx args a :
+(** The two premises [whb_fix_arg] carries are kept here as well: without them
+    the spine [args ++ [a]] is not known to have its structural argument in
+    last position, which is what makes the whole application neutral. *)
+| ib_fix_arg mfix idx args a narg fn :
+    unfold_fix mfix idx = Some (narg, fn) -> #|args| = narg ->
     irrel_block Σ Γ a -> irrel_block Σ Γ (tApp (mkApps (tFix mfix idx) args) a).
 
-(** The fixpoint leaf of [irrel_block] is already covered by [whne]: it is
-    [whne_tFix_irrel], at the spine that ends with the structural argument.
-    So of the three leaves only the [tCase] and the [tProj] ones are shapes
-    Conversion/PCUICNormal.v does not classify. *)
+(** The fixpoint leaf of [irrel_block] is covered by [whne]: it is
+    [whne_tFix_irrel], at the spine that ends with the structural argument. *)
 Lemma ib_fix_whne {cf : checker_flags} {Σ : global_env_ext}
       {Γ mfix idx args a narg fn T} :
   unfold_fix mfix idx = Some (narg, fn) -> #|args| = narg -> whnf Σ Γ a ->
@@ -267,6 +277,71 @@ Proof.
   eapply whne_tFix_irrel; [exact hu| |exact hw|exact ht|exact hi].
   rewrite nth_error_app2; [lia|]. rewrite hlen Nat.sub_diag //.
 Qed.
+
+(** ** [irrel_block] collapses into [whne]
+
+    Every leaf and every congruence of [irrel_block] is now a shape
+    Conversion/PCUICNormal.v classifies, so the third outcome of
+    [whblocked_typed] below is not a third outcome at all.  The induction is
+    strengthened over a SPINE of further arguments, because the [ib_app] case
+    hands back a neutral term that may be a fixpoint spine, and
+    [whne_tApp] excludes those: what carries such a term over one more
+    argument is the fixpoint constructor it came from, at the longer spine. *)
+
+Lemma mkApps_snoc_app (g : term) (args : list term) (a : term) (l : list term) :
+  mkApps (tApp (mkApps g args) a) l = mkApps g ((args ++ [a]) ++ l).
+Proof. rewrite mkApps_app -mkApps_snoc //. Qed.
+
+Lemma nth_error_snoc_app {A} (args : list A) (a : A) (l : list A) {narg} :
+  #|args| = narg -> nth_error ((args ++ [a]) ++ l) narg = Some a.
+Proof.
+  intro hlen.
+  rewrite nth_error_app1; [rewrite length_app /=; lia|].
+  rewrite nth_error_app2; [lia|]. rewrite hlen Nat.sub_diag //.
+Qed.
+
+Section Collapse.
+Context {cf : checker_flags} {Σ : global_env_ext}.
+
+(** A neutral term whose head is not a fixpoint stays neutral under further
+    arguments, by [whne_tApp] once per argument. *)
+Lemma whne_mkApps_nonfix {Γ t} l :
+  whne Σ Γ t -> isFixApp t = false -> whne Σ Γ (mkApps t l).
+Proof using Type.
+  revert t. induction l as [|x l ih]; intros t h hf; [exact h|].
+  cbn. apply ih.
+  - now apply whne_tApp.
+  - unfold isFixApp in *. rewrite head_tapp //.
+Qed.
+
+Lemma isFixApp_tCase ci p c brs : isFixApp (tCase ci p c brs) = false.
+Proof using Type. reflexivity. Qed.
+
+Lemma isFixApp_tProj pr c : isFixApp (tProj pr c) = false.
+Proof using Type. reflexivity. Qed.
+
+Lemma irrel_block_whne {Γ t} : irrel_block Σ Γ t -> forall l, whne Σ Γ (mkApps t l).
+Proof using Type.
+  induction 1 as [mfix idx args a narg fn T hu hlen hw ht hi
+                 |f a _ ih|ci p c brs _ ih|pr c _ ih
+                 |mfix idx args a narg fn hu hlen _ ih]; intro l.
+  - rewrite mkApps_snoc_app.
+    eapply whne_tFix_irrel; [exact hu| |exact hw|exact ht|exact hi].
+    now apply nth_error_snoc_app.
+  - exact (ih (a :: l)).
+  - apply whne_mkApps_nonfix; [|apply isFixApp_tCase].
+    apply whne_tCase. exact (ih []).
+  - apply whne_mkApps_nonfix; [|apply isFixApp_tProj].
+    apply whne_tProj. exact (ih []).
+  - rewrite mkApps_snoc_app.
+    eapply whne_tFix_stuck; [exact hu| |exact (ih [])].
+    now apply nth_error_snoc_app.
+Qed.
+
+Corollary irrel_block_whnf {Γ t} : irrel_block Σ Γ t -> whnf Σ Γ t.
+Proof using Type. intro h. apply whnf_ne. exact (irrel_block_whne h []). Qed.
+
+End Collapse.
 
 (* ========================================================================== *)
 (** * 4. The five residues                                                    *)
@@ -317,22 +392,27 @@ Definition no_junk_at_ind {cf} (Σ : global_env_ext) : Type :=
     (so that [nth_error brs k] is a branch) and that its spine has the arity
     the branch context expects, both from upstream's [Construct_Ind_ind_eq];
     and the dichotomy relevant/irrelevant on the scrutinee's type, which is
-    validity plus the fact that a sort is one or the other. *)
+    validity plus the fact that a sort is one or the other.
+
+    No irrelevant escape: whichever side of the dichotomy the scrutinee's type
+    falls on, the match steps, by [wh_iota] or by [wh_iota_irrel].  On the
+    irrelevant side the side conditions are different ones, the single
+    constructor of the eliminated inductive and the branch-type conversion
+    [wh_iota_irrel] carries, but they are of the same kind: what an inversion
+    of the [tCase]'s typing supplies. *)
 Definition case_ctor_fires {cf} (Σ : global_env_ext) : Type :=
   forall Γ ci p ind k u args brs A,
     Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs : A ->
-    (∑ v, Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs ⇝w v)
-    + (∑ T, (Σ ;;; Γ |- mkApps (tConstruct ind k u) args : T)
-            × is_irrelevant typing Σ Γ T).
+    ∑ v, Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs ⇝w v.
 
 (** Projection.  Missing: the same, plus that the constructor of a record is
-    the zeroth one and that the projected argument is present in the spine. *)
+    the zeroth one and that the projected argument is present in the spine.
+    No escape either, and here not even a dichotomy is involved: [wh_proj],
+    unlike [wh_iota], carries no relevance premise. *)
 Definition proj_ctor_fires {cf} (Σ : global_env_ext) : Type :=
   forall Γ pr ind k u args A,
     Σ ;;; Γ |- tProj pr (mkApps (tConstruct ind k u) args) : A ->
-    (∑ v, Σ ;;; Γ |- tProj pr (mkApps (tConstruct ind k u) args) ⇝w v)
-    + (∑ T, (Σ ;;; Γ |- mkApps (tConstruct ind k u) args : T)
-            × is_irrelevant typing Σ Γ T).
+    ∑ v, Σ ;;; Γ |- tProj pr (mkApps (tConstruct ind k u) args) ⇝w v.
 
 (** The fixpoint.  Missing: that the structural argument of a well typed
     fixpoint spine has an INDUCTIVE type, which is [wf_fixpoint] read through
@@ -434,9 +514,8 @@ Proof using wfΣ hProd hInd hCase hProj hFix.
       as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
     destruct (elim_scrutinee hc hw hn)
       as [(ind' & k & ui & sp & ->)|(mf & i & sp & narg & fn & -> & hu)].
-    + destruct (hCase _ _ _ _ _ _ _ _ _ ht) as [[v hv]|(T & hcT & hirr)].
-      * left. now exists v.
-      * right. now econstructor.
+    + destruct (hCase _ _ _ _ _ _ _ _ _ ht) as [v hv].
+      left. now exists v.
     + left. eexists. now eapply wh_cofix_case.
 
   - (* whb_proj *)
@@ -444,9 +523,8 @@ Proof using wfΣ hProd hInd hCase hProj hFix.
       as (u & mdecl & idecl & cdecl & pdecl & args & hdecl & hc & hlen & _).
     destruct (elim_scrutinee hc hw hn)
       as [(ind' & k & ui & sp & ->)|(mf & i & sp & narg & fn & -> & hu)].
-    + destruct (hProj _ _ _ _ _ _ _ ht) as [[v hv]|(T & hcT & hirr)].
-      * left. now exists v.
-      * right. now econstructor.
+    + destruct (hProj _ _ _ _ _ _ _ ht) as [v hv].
+      left. now exists v.
     + left. eexists. now eapply wh_cofix_proj.
 
   - (* whb_fix *)
@@ -478,19 +556,22 @@ Proof using wfΣ hProd hInd hCase hProj hFix.
     destruct (inversion_App ht) as (na & A' & B' & _ & ha & _).
     destruct (ih _ ha) as [[v hv]|hi].
     + left. eexists. eapply wh_fix_arg; eassumption.
-    + right. now apply ib_fix_arg.
+    + right. now eapply ib_fix_arg.
 Qed.
 
 End NoBlock.
 
 (* ========================================================================== *)
-(** * 6. The repaired [whnf_of]                                               *)
+(** * 6. [whnf_of], proved                                                    *)
 (*                                                                            *)
-(*  Conversion/PCUICAlgoConvSym.v builds the weak head normal form of a well   *)
-(*  typed term by running [red_typed_to_whnf] and killing the blocked outcome  *)
-(*  with [hNoBlock].  Since that outcome is not empty, the loop has to consume *)
-(*  it instead: the extra step given by [whblocked_typed] is fed back into the *)
-(*  accessibility recursion, exactly as a strategy step is.                    *)
+(*  Conversion/PCUICAlgoConvSym.v used to build the weak head normal form of a *)
+(*  well typed term by running [red_typed_to_whnf] and killing the blocked     *)
+(*  outcome with [hNoBlock].  Since that outcome is not empty, the loop        *)
+(*  consumes it instead: the extra step given by [whblocked_typed] is fed back *)
+(*  into the accessibility recursion, exactly as a strategy step is, and the   *)
+(*  one blocked shape that does not step is a normal form after all, by        *)
+(*  [irrel_block_whnf].  So the conclusion is [whnf] and nothing else, which   *)
+(*  is what [whnf_of] asks for.                                                *)
 (* ========================================================================== *)
 
 Section Normalize.
@@ -506,32 +587,31 @@ Context (hProd : no_type_former_at_prod Σ)
 (** (O1) at [whred1], as Conversion/PCUICWhnfProgress.v states it. *)
 Context (hSR : whred1_subject_reduction (Σ := Σ)).
 
-Lemma red_typed_normalize_irrel {Γ A t} :
+Lemma red_typed_normalize_whnf {Γ A t} :
   Acc (whred1_flip (Σ := Σ) Γ) t ->
   Σ ;;; Γ |- t : A ->
-  ∑ u, red_typed typing Σ Γ A t u × (whnf Σ Γ u + irrel_block Σ Γ u).
+  ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
 Proof using wfΣ hProd hInd hCase hProj hFix hSR.
   intro acc. revert A. induction acc as [t _ ih]. intros A ht.
   destruct (whnf_or_step (wfΣ := wfΣ) Γ t) as [[hw|[v hv]]|hb].
-  - exists t. split; [now constructor|now left].
+  - exists t. now split; [constructor|].
   - destruct (ih v (sq hv) A (hSR _ _ _ _ ht hv)) as (u & hu & hnu).
     exists u. split; [|exact hnu]. econstructor; eassumption.
   - destruct (whblocked_typed hProd hInd hCase hProj hFix hb _ ht)
       as [[v hv]|hi].
     + destruct (ih v (sq hv) A (hSR _ _ _ _ ht hv)) as (u & hu & hnu).
       exists u. split; [|exact hnu]. econstructor; eassumption.
-    + exists t. split; [now constructor|now right].
+    + exists t. split; [now constructor|exact (irrel_block_whnf hi)].
 Qed.
 
-(** The statement Conversion/PCUICAlgoConvSym.v calls [whnf_of], with the
-    blocked outcome replaced by the irrelevant eliminations rather than by
-    [False].  With the two missing [whne] constructors it becomes [whnf_of]
-    itself. *)
-Theorem red_typed_to_whnf_irrel {Γ A t} :
+(** The statement Conversion/PCUICAlgoConvSym.v calls [whnf_of], verbatim.
+    It is what that file used to derive from [hNoBlock], which is refutable;
+    see section 7. *)
+Theorem red_typed_to_whnf_whnf {Γ A t} :
   Σ ;;; Γ |- t : A ->
-  ∑ u, red_typed typing Σ Γ A t u × (whnf Σ Γ u + irrel_block Σ Γ u).
+  ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
 Proof using wfΣ normΣ hProd hInd hCase hProj hFix hSR.
-  intro ht. eapply red_typed_normalize_irrel; [|exact ht].
+  intro ht. eapply red_typed_normalize_whnf; [|exact ht].
   apply whred1_wf. econstructor; eassumption.
 Qed.
 

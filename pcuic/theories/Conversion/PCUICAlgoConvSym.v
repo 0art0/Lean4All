@@ -33,7 +33,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICCumulTyping PCUICValidityFull PCUICSN PCUICNormal
      PCUICSortRelevance
-     PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress.
+     PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
+     PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -46,12 +47,22 @@ Context {cf : checker_flags} {no : normalizing_flags}
 (** (O1) at [whred1], which is what [red_typed_to_whnf] consumes. *)
 Context (hSR : whred1_subject_reduction (Σ := Σ)).
 
-(** A well typed term is never BLOCKED.  [whnf_or_step] leaves that third
+(** What a well typed BLOCKED term is.  [whnf_or_step] leaves that third
     outcome open because it is typing free; the blocked shapes are either ill
     typed or genuine redexes whose side conditions the syntax cannot check.
-    See the header of Conversion/PCUICWhnfProgress.v. *)
-Context (hNoBlock : forall Γ t A,
-            Σ ;;; Γ |- t : A -> whblocked (Σ := Σ) Γ t -> False).
+
+    This used to be assumed as [hNoBlock], "a well typed term is never
+    blocked".  That statement is REFUTABLE, and the refutation is machine
+    checked in Conversion/PCUICNoBlock.v: [whblocked] is purely syntactic and
+    carries no premise saying the term does not step, so it holds at genuine
+    iota, projection and cofix redexes, and [hNoBlock] would say that no well
+    typed such redex exists.  What is assumed instead is the five named
+    residues that file parks, from which it PROVES [whnf_of] below. *)
+Context (hProd : no_type_former_at_prod Σ)
+        (hInd : no_junk_at_ind Σ)
+        (hCase : case_ctor_fires Σ)
+        (hProj : proj_ctor_fires Σ)
+        (hFix : fix_fires Σ).
 
 (** The validity lemma's own residue, bundled in PCUICCumulTyping.v.  Every
     client of [cumulSpec0_typing] has to supply it. *)
@@ -78,6 +89,10 @@ Context (vg : validity_gaps Σ).
 
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
   := validity_sort_of_gaps vg.
+
+(** The one case Conversion/PCUICAlgoConvRename.v parks; it reaches here
+    through the weakening lemma [cn_Fix_sym] rests on. *)
+Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 Context (hO4 : forall Γ pb t u A B s,
@@ -117,7 +132,7 @@ Context (hEtaRecordSym : forall Γ (i : inductive) univ args (nargs k : nat)
                  ≤A[Conv] tProj (mkProjection i nargs k) t
                  : subst0 (u :: List.rev args) pd.(proj_type)@[univ]).
 
-(** Four inference rules whose swap is parked whole, each stated as exactly the
+(** Two inference rules whose swap is parked whole, each stated as exactly the
     motive at that head former.  What each is waiting for, precisely:
 
     - [cn_Const] infers [decl.(cst_type)@[u]] and its swap infers
@@ -126,33 +141,22 @@ Context (hEtaRecordSym : forall Γ (i : inductive) univ args (nargs k : nat)
       the specification only, and lifting it means building a [cc_red], hence
       normalising [cst_type@[u]].
 
-    - [cn_Fix] and [cn_CoFix] have their mirror premises already, and
-      [All2_nth_error] gives the swapped declaration and the residual
-      [dtype] comparison straight off [cumul_mfixpoint].  What is missing is
-      the BODY comparison: [cumul_mfixpoint] states it in [Γ ,,, fix_context mfix]
-      at type [lift0 #|fix_context mfix| d.(dtype)], and the swap needs it in
-      [Γ ,,, fix_context mfix'] at [lift0 #|fix_context mfix'| d'.(dtype)].
-      That is WEAKENING for the algorithmic relation, plus context conversion
-      between the two fixpoint contexts.  Weakening is a second structural
-      lemma the branch does not have, in the same family as the substitution
-      congruence below.
-
     - [cn_Case] needs its scrutinee's inferred spine identified with the
       RIGHT-hand predicate's parameters and indices.  The mirror premises added
       to that rule supply everything else; this last constraint is between the
       inversion's output and [cumul_predicate]'s components, and is the point
-      flagged in TO_REVIEW.md section 36. *)
+      flagged in TO_REVIEW.md section 36.
+
+    [cn_Fix] and [cn_CoFix] used to be parked here in the same way, and that
+    was a mistake: stating them at the motive on the bare derivation discards
+    the induction hypothesis, so discharging them at that type proves symmetry
+    from symmetry.  They are now closed inside the induction, by [cn_Fix_sym]
+    and [cn_CoFix_sym] of Conversion/PCUICAlgoConvSymFix.v, which take the
+    rule's premises plus a [fix_swap_data] built from the rule's own
+    [cumul_mfixpoint] and from [IHcm], and assume no symmetry. *)
 Context (hConstSym : forall Γ pb c u u' A,
             Σ ;;; Γ ⊢ tConst c u ~N[pb] tConst c u' ▹ A ->
             ∑ B s, (Σ ;;; Γ ⊢ tConst c u' ~N[Conv] tConst c u ▹ B)
-                   × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s))
-        (hFixSym : forall Γ pb mfix mfix' idx A,
-            Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
-            ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
-                   × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s))
-        (hCoFixSym : forall Γ pb mfix mfix' idx A,
-            Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
-            ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
                    × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s))
         (hCaseSym : forall Γ pb ci p p' c c' brs brs' A,
             Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs' ▹ A ->
@@ -176,12 +180,8 @@ Qed.
     sequence [cc_red] and [cnw_red] consume. *)
 Lemma whnf_of {Γ A t} :
   Σ ;;; Γ |- t : A -> ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
-Proof using wfΣ normΣ hSR hNoBlock.
-  intro ht.
-  destruct (red_typed_to_whnf hSR ht) as (u & r & [w|hb]).
-  - exists u. now split.
-  - exfalso. eapply hNoBlock; [|exact hb].
-    exact (red_typed_target _ _ _ _ _ _ r).
+Proof using wfΣ normΣ hSR hProd hInd hCase hProj hFix.
+  exact (red_typed_to_whnf_whnf hProd hInd hCase hProj hFix hSR).
 Qed.
 
 (** Reflexivity of the checking layer at a TYPE.  This is what [cn_Rel] and
@@ -189,7 +189,7 @@ Qed.
     is the whole cost of making the residual comparison algorithmic. *)
 Lemma algo_refl {Γ A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
-Proof using wfΣ normΣ hSR hNoBlock.
+Proof using wfΣ normΣ hSR hProd hInd hCase hProj hFix.
   intro h.
   destruct (whnf_of h) as (B & r & wB).
   eapply cc_red.
@@ -213,7 +213,7 @@ Qed.
 Lemma algo_refl_term (hO2 : @Whred1CumulSpecStatement cf) {Γ t A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- t : A ->
   Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
-Proof using wfΣ normΣ hSR hNoBlock.
+Proof using wfΣ normΣ hSR hProd hInd hCase hProj hFix.
   intros hA ht.
   destruct (whnf_of hA) as (B & rA & wB).
   assert (htB : Σ ;;; Γ |- t : B)
@@ -314,8 +314,8 @@ Lemma conv_sym_all Γ pb :
      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
-      hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
+Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hAppTy hProjTy
+      hEtaRecordSym hConstSym hCaseSym hIotaIrrelRen.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => pb = Conv -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A)
@@ -471,15 +471,37 @@ Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
       rewrite <- (All3_len al). exact hlen.
     + exfalso. eapply sort_not_irrelevant_of_no_sort_at_sProp; eassumption.
 
-  (* --- cn_Fix, parked ------------------------------------------------- *)
+  (* --- cn_Fix: closed inside the induction, so that [IHcm] is what
+         supplies the backward halves of [fix_swap_data] ------------------ *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (hFixSym _ pb). eapply cn_Fix; eassumption.
+    eapply (cn_Fix_sym gaps hO3A hIotaIrrelRen hO4);
+      [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
+      |exact hty'|exact hbod'|exact hwf|exact hwf'|].
+    (* [existT_all] takes four arguments, the witness, its lifting, the
+       payload and ITS lifting; the lifting carries both the raw comparison
+       and the induction hypothesis, which is the swapped one. *)
+    eapply All2_all_impl; [exact IHcm|].
+    intros d d' r X. destruct X as [sx _ praw plift].
+    destruct plift as [hdt IHdt hrest IHrest].
+    destruct IHrest as [hdb IHdb hr _].
+    exists sx. split; [exact hdt|].
+    split; [exact (IHdt eq_refl)|].
+    split; [exact (IHdb eq_refl)|exact hr].
 
-  (* --- cn_CoFix, parked ----------------------------------------------- *)
+  (* --- cn_CoFix: the same, [fix_swap_data] being shared ----------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (hCoFixSym _ pb). eapply cn_CoFix; eassumption.
+    eapply (cn_CoFix_sym gaps hO3A hIotaIrrelRen hO4);
+      [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
+      |exact hty'|exact hbod'|exact hwf|exact hwf'|].
+    eapply All2_all_impl; [exact IHcm|].
+    intros d d' r X. destruct X as [sx _ praw plift].
+    destruct plift as [hdt IHdt hrest IHrest].
+    destruct IHrest as [hdb IHdb hr _].
+    exists sx. split; [exact hdt|].
+    split; [exact (IHdt eq_refl)|].
+    split; [exact (IHdb eq_refl)|exact hr].
 
   (* --- cnw_red: normalise the swapped inferred type, and read the residual
          off the comparison the induction hypothesis already produced ----- *)
@@ -505,16 +527,16 @@ Qed.
 (** (O5) at the two statement types of PCUICAlgoConv.v, for this [Σ]. *)
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
-Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
-      hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
+Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hAppTy hProjTy
+      hEtaRecordSym hConstSym hCaseSym hIotaIrrelRen.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
 
 Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
-      hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
+Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hAppTy hProjTy
+      hEtaRecordSym hConstSym hCaseSym hIotaIrrelRen.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
 

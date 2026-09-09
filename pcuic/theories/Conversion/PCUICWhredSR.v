@@ -13,13 +13,14 @@
     ** What is proved, and what is left
 
     [whred1_sr] is (O1) at [whred1], under one hypothesis: a record
-    [whred_sr_gaps] with eleven fields, one per fact the proof cannot
+    [whred_sr_gaps] with thirteen fields, one per fact the proof cannot
     discharge.  Every field is a statement that already exists on this branch,
-    and [whred_sr_gaps_of_gaps] builds the record from three bundles that are
-    assumed elsewhere already: [PCUICCumulTyping.cumul_typing_gaps] (eight
-    fields verbatim), [beta_obligation] and [relevance_indices_independent] of
-    Conversion/PCUICAlgoConvSound.v.  So (O1) at [whred1] is not new debt;
-    [whred1_sr_from_named_debt] states that.
+    and [whred_sr_gaps_of_gaps] builds the record from four bundles that are
+    assumed elsewhere already: [PCUICCumulTyping.cumul_typing_gaps] (nine
+    fields verbatim), [beta_obligation], [relevance_indices_independent] and
+    [iota_irrel_indices_independent] of Conversion/PCUICAlgoConvSound.v.  So
+    (O1) at [whred1] is not new debt; [whred1_sr_from_named_debt] states
+    that.
 
     There is also a one-line derivation of the same corollary that does not go
     through the proof below at all: (O2) turns the step into a typed
@@ -27,9 +28,11 @@
     [PCUICCumulTyping.cumulSpec0_typing] types the right-hand side of a typed
     conversion.  It is not used, because it goes through the whole of
     [cumulSpec0] and so inherits the whole of [cumul_typing_gaps], including
-    the three fields no strategy step can reach ([gaps_iota_irrel_rhs],
-    [gaps_Ind_right], [gaps_Construct_right]).  The direct proof below says
-    exactly which facts subject reduction for the strategy needs.
+    the two fields no strategy step can reach ([gaps_Ind_right],
+    [gaps_Construct_right]).  The direct proof below says exactly which facts
+    subject reduction for the strategy needs.  [gaps_iota_irrel_rhs] used to
+    be a third such field; since [wh_iota_irrel] joined the strategy it is
+    reached, as [wsr_iota_irrel].
 
     ** The shape of the direct proof
 
@@ -65,7 +68,13 @@
       whose type index does not move, and it costs nothing.
     - [wh_beta], [wh_fix], [wh_cofix_case] and [wh_cofix_proj] are the
       retyping facts about redexes that this branch does not have; they are
-      the fields of the same name. *)
+      the fields of the same name.
+    - [wh_iota_irrel] is [wsr_iota_irrel], which is
+      [PCUICCumulTyping.gaps_iota_irrel_rhs] verbatim, plus
+      [wsr_iota_irrel_indices], which moves the rule's own irrelevance and
+      branch-type premises onto [type_Case]'s index list.  The second is the
+      [wh_iota_irrel] analogue of what [relevance_indices_independent] does
+      for [wh_iota], and it is the same statement (O2) assumes. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -163,6 +172,33 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
       Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
              : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]) ;
 
+  (** [wh_iota_irrel].  [cumul_typing_gaps.gaps_iota_irrel_rhs], verbatim.
+      The rule was added to [whred1] because a well typed match on a
+      constructor spine of IRRELEVANT scrutinee type otherwise neither steps
+      nor is a normal form; see the header of Conversion/PCUICNormal.v. *)
+  wsr_iota_irrel : forall Γ ci mdecl idecl cdecl indices c p brs br s,
+      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+      let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+      let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+      let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                          p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                          cbty.1 cbty.1) in
+      Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
+      is_irrelevant typing Σ Γ
+        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+      nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+      nth_error brs 0 = Some br ->
+      cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+        (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+      Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]) ;
+
+  (** What moves [wh_iota_irrel]'s own two premises onto [type_Case]'s index
+      list.  It is [PCUICAlgoConvSound.iota_irrel_indices_independent], which
+      (O2) assumes for the same rule and for the same reason
+      [relevance_indices_independent] is assumed for [wh_iota]. *)
+  wsr_iota_irrel_indices : iota_irrel_indices_independent Σ ;
+
   (** [wh_proj].  [cumul_typing_gaps.gaps_proj_rhs], verbatim, which is what
       [PCUICIotaTyping.proj_rhs_typing] proves modulo the constructor
       spine. *)
@@ -218,6 +254,8 @@ Arguments wsr_fix {cf Σ} _.
 Arguments wsr_cofix_case {cf Σ} _.
 Arguments wsr_cofix_proj {cf Σ} _.
 Arguments wsr_iota {cf Σ} _.
+Arguments wsr_iota_irrel {cf Σ} _.
+Arguments wsr_iota_irrel_indices {cf Σ} _.
 Arguments wsr_proj {cf Σ} _.
 Arguments wsr_conv_subst0 {cf Σ} _.
 Arguments wsr_conv_subst_proj {cf Σ} _.
@@ -325,6 +363,18 @@ Proof.
          typing and relevance premises are not used *)
       exact (wsr_iota g Γ ci mdecl idecl c0 u args p ps brs br indices
                hd hc hret hside hbrs e e0).
+    + (* wh_iota_irrel.  [declared_inductive_inj] identifies the rule's
+         declarations with [type_Case]'s, and [wsr_iota_irrel_indices] moves
+         the rule's irrelevance and branch-type premises onto [type_Case]'s
+         index list; [wsr_iota_irrel] then applies verbatim. *)
+      pose proof (hd' := hd). pose proof (d' := d).
+      unshelve eapply declared_inductive_to_gen in hd', d'; tea.
+      destruct (declared_inductive_inj hd' d') as [-> ->].
+      destruct (wsr_iota_irrel_indices g Γ ci mdecl idecl cdecl p br _
+                  indices0 indices s t hc i c0) as [ii' [s' cc']].
+      eapply wsr_iota_irrel; tea.
+      exact (type_Case Σ Γ ci p _ brs indices ps mdecl idecl
+               hd hret hc hside hbrs).
     + (* wh_cofix_case *)
       exact (wsr_cofix_case g Γ ci p mfix idx args narg fn brs _
                (type_Case Σ Γ ci p _ brs indices ps mdecl idecl
@@ -413,18 +463,22 @@ Qed.
 
 (** Every field of [whred_sr_gaps] is a statement that is already assumed
     elsewhere on this branch, so (O1) at [whred1] adds no debt of its own.
-    Eight fields are fields of [cumul_typing_gaps] verbatim; [wsr_step_conv]
+    Nine fields are fields of [cumul_typing_gaps] verbatim; [wsr_step_conv]
     is (O2), which [whred1_cumulSpec_gen] proves from validity,
-    [beta_obligation] and [relevance_indices_independent]; and [wsr_beta] is
-    [beta_obligation] composed with [cumulSpec0_typing], which types the
-    right-hand side of the conversion that obligation produces. *)
+    [beta_obligation], [relevance_indices_independent] and
+    [iota_irrel_indices_independent]; [wsr_iota_irrel_indices] is the last of
+    those four again; and [wsr_beta] is [beta_obligation] composed with
+    [cumulSpec0_typing], which types the right-hand side of the conversion
+    that obligation produces. *)
 Definition whred_sr_gaps_of_gaps
   (gaps : cumul_typing_gaps Σ)
   (hbeta : beta_obligation Σ)
-  (hrel : relevance_indices_independent Σ) : whred_sr_gaps Σ :=
+  (hrel : relevance_indices_independent Σ)
+  (hirrel : iota_irrel_indices_independent Σ) : whred_sr_gaps Σ :=
   {| wsr_validity := gaps_validity gaps ;
      wsr_step_conv := fun Γ t v A ht r =>
-       whred1_cumulSpec_gen Σ Γ t A ht wfΣ (gaps_validity gaps) hbeta hrel v r ;
+       whred1_cumulSpec_gen Σ Γ t A ht wfΣ (gaps_validity gaps) hbeta hrel
+         hirrel v r ;
      wsr_beta := fun Γ na A b a T ht =>
        snd (cumulSpec0_typing Σ wfΣ gaps Γ Conv (tApp (tLambda na A b) a)
               (b {0 := a}) T (hbeta Γ na A b a T ht)) ;
@@ -432,6 +486,8 @@ Definition whred_sr_gaps_of_gaps
      wsr_cofix_case := gaps_cofix_case_rhs gaps ;
      wsr_cofix_proj := gaps_cofix_proj_rhs gaps ;
      wsr_iota := gaps_iota_rhs gaps ;
+     wsr_iota_irrel := gaps_iota_irrel_rhs gaps ;
+     wsr_iota_irrel_indices := hirrel ;
      wsr_proj := gaps_proj_rhs gaps ;
      wsr_conv_subst0 := gaps_conv_subst0 gaps ;
      wsr_conv_subst_proj := gaps_conv_subst_proj gaps ;
@@ -480,9 +536,10 @@ Qed.
 Corollary whred1_sr_from_named_debt
   (gaps : cumul_typing_gaps Σ)
   (hbeta : beta_obligation Σ)
-  (hrel : relevance_indices_independent Σ) : whred1_subject_reduction (Σ := Σ).
+  (hrel : relevance_indices_independent Σ)
+  (hirrel : iota_irrel_indices_independent Σ) : whred1_subject_reduction (Σ := Σ).
 Proof using wfΣ.
-  exact (whred1_sr (whred_sr_gaps_of_gaps gaps hbeta hrel)).
+  exact (whred1_sr (whred_sr_gaps_of_gaps gaps hbeta hrel hirrel)).
 Qed.
 
 End WhredSR.
