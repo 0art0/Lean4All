@@ -233,11 +233,15 @@ Qed.
     layer at a type comparison.  It is not symmetry, and it is not a
     consequence of anything assumed in Conversion/PCUICAlgoConvSym.v, so this
     settles the shape of the debt [hConstSym] really carries. *)
+(* [weakening_conv_check_0] acquired this when [wh_iota_irrel] was added to the
+   strategy, so it travels here too; see Conversion/PCUICAlgoConvRename.v. *)
+Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
+
 Context (hCompleteA : forall Γ A B s,
             Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 
 Lemma const_univ_congr_of_completeness : const_univ_congr.
-Proof using wfΣ hCompleteA.
+Proof using wfΣ hIotaIrrelRen hCompleteA.
   intros Γ c decl u u' wfΓ hd hu hu' hcmp.
   pose proof (ond := on_declared_constant wfΣ hd).
   destruct ond as (_ & s & hs & _). cbn in hs.
@@ -254,16 +258,16 @@ Proof using wfΣ hCompleteA.
     exact (subject_closed hs). }
   exists s@[u].
   pose proof (halgo := hCompleteA [] _ _ _ hspec).
+  assert (hnil : wf_local Σ ([] ,,, Γ)) by (rewrite app_context_nil_l; exact wfΓ).
   pose proof (hw := weakening_conv_check_0 (Σ := Σ) (wfΣ := wfΣ)
-                (Γ := []) (Γ' := Γ)
-                ltac:(now rewrite app_context_nil_l) halgo).
-  rewrite app_context_nil_l in hw.
+                hIotaIrrelRen (Γ := []) (Γ' := Γ) hnil halgo).
+  rewrite ?app_context_nil_l in hw.
   rewrite (lift_closed _ _ _ hcl), (lift_closed _ _ _ hcl') in hw.
   cbn in hw. exact hw.
 Qed.
 
 Lemma hConstSym_of_completeness : ConstSymStatement.
-Proof using wfΣ hCompleteA.
+Proof using wfΣ hIotaIrrelRen hCompleteA.
   exact (hConstSym_of_const_univ_congr const_univ_congr_of_completeness).
 Qed.
 

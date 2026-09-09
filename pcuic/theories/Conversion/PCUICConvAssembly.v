@@ -62,7 +62,13 @@ Context (vgp : forall Σ : global_env_ext, wf Σ ->
     is documented where it is defined. *)
 Context (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
         (hrelidx : forall Σ : global_env_ext, wf Σ ->
-            relevance_indices_independent Σ).
+            relevance_indices_independent Σ)
+        (* Added when [wh_iota_irrel] entered the strategy: the rule chooses
+           its own index list and [type_Case] has its own, so the irrelevance
+           and branch type premises have to move between them.  Same shape as
+           [hrelidx]. *)
+        (hiotaidx : forall Σ : global_env_ext, wf Σ ->
+            iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
     [record_proj_telescope] of PCUICRecordEta.v.  Both are statements about
@@ -168,8 +174,8 @@ Qed.
 
 (** One strategy step is a declarative conversion. *)
 Theorem assembled_whred1_cumulSpec : @Whred1CumulSpecStatement cf.
-Proof using vgp hbeta hrelidx.
-  exact (O2_whred1_cumulSpec assembled_validity_gaps hbeta hrelidx).
+Proof using vgp hbeta hrelidx hiotaidx.
+  exact (O2_whred1_cumulSpec assembled_validity_gaps hbeta hrelidx hiotaidx).
 Qed.
 
 (* ========================================================================== *)
@@ -187,15 +193,15 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 (* ========================================================================== *)
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
-Proof using vgp hbeta hrelidx hCtorParams hRecordProj gaps hNeTypeEq.
-  exact (O3_algo_impl_spec assembled_validity_gaps hbeta hrelidx
+Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq.
+  exact (O3_algo_impl_spec assembled_validity_gaps hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta
            assembled_conv_type_independence).
 Qed.
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
-Proof using vgp hbeta hrelidx hCtorParams hRecordProj gaps hNeTypeEq.
-  exact (O3_neutral_impl_spec assembled_validity_gaps hbeta hrelidx
+Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq.
+  exact (O3_neutral_impl_spec assembled_validity_gaps hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta
            assembled_conv_type_independence).
 Qed.
@@ -207,14 +213,14 @@ Qed.
 Definition assembled_O3A (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A :=
   (@algo_impl_spec_all cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
-     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
+     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
      (assembled_record_eta Σ wfΣ) assembled_conv_type_independence Γ pb).1
     t u A.
 
 Definition assembled_O3D (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
   Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A :=
   (@algo_impl_spec_all cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
-     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
+     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
      (assembled_record_eta Σ wfΣ) assembled_conv_type_independence Γ pb).2.1
     t u A.
 
@@ -228,9 +234,9 @@ Definition assembled_O3D (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
     its own: every field of its [whred_sr_gaps] is one of those. *)
 Theorem assembled_whred1_sr (Σ : global_env_ext) (wfΣ : wf Σ) :
   @whred1_subject_reduction cf Σ.
-Proof using gaps hbeta hrelidx.
+Proof using gaps hbeta hrelidx hiotaidx.
   exact (@whred1_sr_from_named_debt cf Σ wfΣ (gaps Σ wfΣ) (hbeta Σ wfΣ)
-           (hrelidx Σ wfΣ)).
+           (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)).
 Qed.
 
 (* ========================================================================== *)
@@ -248,7 +254,7 @@ Definition assembled_no_constructor_at_sort
 
 (** Admissibility of type conversion for the algorithmic judgement. *)
 Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
-Proof using vgp hbeta hrelidx hCtorParams hRecordProj gaps hNeTypeEq
+Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hRelExcl hNoSortSProp hArityReach hRelUniq hProjTypes.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp
            assembled_no_constructor_at_sort hRelUniq

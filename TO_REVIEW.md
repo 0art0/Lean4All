@@ -2875,6 +2875,57 @@ the refutation is usually `subject_closed` on a de Bruijn index. **That test is
 cheap and should be run on every new parked statement before it is committed**,
 not months later.
 
+### 59. `HEAD`, `wh_iota_irrel` is added, `hNoBlock` is gone, O5 is at 18 of 20
+
+Section 54's action is carried out. **`wh_iota_irrel` is now a step of
+`whred1`**, and the two payoffs landed.
+
+**The rule fires on a CONSTRUCTOR SPINE, not merely on a weak head normal
+form**, and my suggestion of the latter was wrong. A whnf premise does not keep
+the rule disjoint: a NEUTRAL scrutinee of irrelevant type makes the whole match
+neutral by `whne_tCase`, so the rule would apply to a normal form; and a
+COFIXPOINT spine of irrelevant type is a whnf too, so it would overlap
+`wh_cofix_case`. A constructor spine is the least restriction that works, and
+it is exactly the shape that was unclassified. Disjointness: from `wh_case`
+because a constructor spine does not step, from `wh_cofix_case` by the head,
+from `wh_iota` by `relevance_exclusive`, now a hypothesis of the determinism
+section too.
+
+**Relevance of the `tCase`'s own type is NOT a premise, and must not be.**
+`red_iota_irrel` has none, and requiring it would defeat the purpose: the point
+is that such a match ALWAYS steps, whatever the match's own relevance.
+
+**The `tProj` side needs nothing.** `wh_proj` carries no relevance premise, so a
+well typed projection on a constructor spine fires whether the record's type is
+relevant or not, and a `whne_tProj_irrel` would have been REFUTABLE against
+`whne_whred1`. There was never an unclassified shape at `tProj`.
+
+**Payoffs.** `hNoBlock` is DELETED from O5, which now takes the five named
+residues of `PCUICNoBlock.v` instead, and `whnf_of` is proved outright. So O5
+is no longer vacuous on that count. And `cn_Fix`/`cn_CoFix` are rewired
+non circularly inside `conv_sym_all` using `cn_Fix_sym`: **O5 is at 18 of 20
+rules**, with only `hConstSym` (sound, section 56) and `hCaseSym` (circular)
+parked.
+
+**The price, named honestly.** Two new obligations: `iota_irrel_indices_independent`
+(the `wh_iota_irrel` analogue of `relevance_indices_independent`, since the rule
+chooses its own index list and `type_Case` has its own) and
+`whred1_rename_iota_irrel`, the renaming case of the new step, which
+`Conversion/PCUICAlgoConvRename.v` previously did not need, that file having
+assumed nothing before.
+
+**Integration note.** `case_ctor_fires` and `proj_ctor_fires` lost their
+irrelevant escape, since the redex now simply steps. `PCUICConstructSpine.v`
+(section 57) was written against the old statements, so its `case_ctor_fires_from`
+gains a named `hIrrelFires` for the irrelevant half: building `wh_iota_irrel`
+needs the rule's conversion premise between the lifted case type and the branch
+type, which `inversion_Case` does not supply. `proj_ctor_fires_from` simply
+lost a dead branch.
+
+**O5's remaining vacuity.** `hNoBlock` is gone, but `hProjTy` was refuted in
+section 58 and is still assumed, so **O5 is still vacuous until section 58's
+first action is done.** The same holds for O4 through `hProjTypes`.
+
 ---
 
 ## Current state of affairs, 2026-09-08

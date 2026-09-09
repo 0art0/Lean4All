@@ -497,17 +497,31 @@ Qed.
     Of the four premises of [wh_iota], the typing of the scrutinee and the
     branch are read off [inversion_Case]; the constructor's inductive and the
     arity of its spine are section 6; the relevance is the dichotomy above. *)
+(** The irrelevant half of [case_ctor_fires], named rather than proved: the
+    step is [wh_iota_irrel], whose conversion premise between the lifted case
+    type and the branch type is not supplied by [inversion_Case].  It is the
+    same content as [gaps_iota_irrel_rhs] of PCUICCumulTyping.v seen from the
+    reduction side. *)
+Context (hIrrelFires : forall Γ ci p ind k u args brs indices mdecl idecl,
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+             : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    is_irrelevant typing Σ Γ
+      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    ∑ v, Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs ⇝w v).
+
 Theorem case_ctor_fires_from : case_ctor_fires Σ.
-Proof using wfΣ gv hsp hinj.
+Proof using wfΣ gv hsp hinj hIrrelFires.
   intros Γ ci p ind k u args brs A ht.
   destruct (inversion_Case ht)
     as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
   cbn zeta in hbrs.
-  (* the escape: an irrelevant scrutinee does not step *)
+  (* Since [wh_iota_irrel] entered the strategy, an irrelevant scrutinee no
+     longer escapes: it steps too.  Building that step needs the rule's own
+     conversion premise between the lifted case type and the branch type,
+     which [inversion_Case] does not supply, so it is named. *)
   destruct (relevance_dichotomy hc) as [hrel|hirr];
-    [|right; exists (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices));
-      exact (hc, hirr)].
-  left.
+    [|eapply hIrrelFires; [exact isdecl|exact hc|exact hirr]].
   (* the spine *)
   destruct (construct_ind_ind_eq hsp hinj hc) as [-> cs].
   (* the declaration the derivation used is the one [type_Case] used *)
@@ -544,7 +558,6 @@ Proof using wfΣ hsp hinj.
   intros Γ pr ind k u args A ht.
   destruct (inversion_Proj ht)
     as (ui & mdecl & idecl & cdecl & pdecl & args' & hdecl & hc & hlen & _).
-  left.
   destruct (construct_ind_ind_eq hsp hinj hc) as [-> cs].
   pose proof (cs.(cs_declared)) as declc.
   destruct (on_declared_projection hdecl) as [[_ hctors] [[[_ _] hlt] _]].
