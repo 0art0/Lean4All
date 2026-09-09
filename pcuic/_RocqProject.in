@@ -64,6 +64,7 @@ theories/Conversion/PCUICAlgoConvProps.v
 theories/Conversion/PCUICAlgoConvCtx.v
 theories/Conversion/PCUICAlgoConvType.v
 theories/Conversion/PCUICAlgoConvSubst.v
+theories/Conversion/PCUICAlgoConvRenameIota.v
 theories/Conversion/PCUICAlgoConvRename.v
 theories/Conversion/PCUICAlgoConvSound.v
 theories/Conversion/PCUICConvAssembly.v
