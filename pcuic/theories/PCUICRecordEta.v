@@ -208,6 +208,56 @@ Proof using Type.
   - econstructor; [exact hj|exact ht|]. now apply IH.
 Qed.
 
+(** The two facts about the shape of the record constructor's type that this
+    file does NOT prove, each as a NAMED statement so that a client can refer
+    to it, in the style of [record_eta_typing] of
+    Conversion/PCUICAlgoConvSound.v.  They are taken as section hypotheses
+    below under the names [hCtorParamTelescope] and [hRecordProjTelescope],
+    which is how the header comment refers to them.  They cannot be stated
+    before the section because [prod_telescope] is a section-local inductive
+    and so does not fix its [Σ] once it is discharged.
+
+    [ctor_param_telescope]: the parameters [args] walk the constructor's type
+    down to some [T], each typed at the domain it is consumed at.  Upstream
+    this is the parameter part of the constructor's arity spine
+    (PCUICArities.v, PCUICSpine.v), whose typing half is
+    [PCUICInductives.isType_mkApps_Ind_inv]; PCUICValidityProj.v assumes the
+    latter in its own form, as [hIndParams]. *)
+Definition ctor_param_telescope : Type :=
+  forall Γ p mdecl idecl cdecl pdecl univ args w,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = mdecl.(ind_npars) ->
+    Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
+    ∑ ptys, ∑ T,
+      prod_telescope Γ (type_of_constructor mdecl cdecl (p.(proj_ind), 0) univ)
+        args ptys T
+      × All2 (fun a A => Σ ;;; Γ |- a : A) args ptys.
+
+(** [record_proj_telescope]: what is left of the constructor's type after the
+    parameters is exactly the telescope of the stored projection types,
+    instantiated at the record value [w], and it ends at the record type.
+    This is the [on_projections] invariant of a record declaration; upstream
+    it is [PCUICInductives.declared_projections].
+
+    [T] is quantified rather than taken from [ctor_param_telescope]: since
+    [prod_telescope] has no cumulativity step, the head of the type decides
+    which of its three constructors applies at each step, so [T] is a function
+    of the constructor's type and [args] and the two forms are equivalent. *)
+Definition record_proj_telescope : Type :=
+  forall Γ p mdecl idecl cdecl pdecl univ args w ptys T,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = mdecl.(ind_npars) ->
+    Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
+    prod_telescope Γ (type_of_constructor mdecl cdecl (p.(proj_ind), 0) univ)
+      args ptys T ->
+    prod_telescope Γ T
+      (mapi (fun i (_ : projection_body) =>
+               tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) w)
+            idecl.(ind_projs))
+      (mapi (fun i pd => subst0 (w :: List.rev args) pd.(proj_type)@[univ])
+            idecl.(ind_projs))
+      (mkApps (tInd p.(proj_ind) univ) args).
+
 (** Validity, which this branch parks behind [validity_global] (PCUICValidity.v),
     is what supplies the "paranoid" sorting premise of [type_App]. *)
 Context (gv : validity_global Σ).
@@ -283,46 +333,10 @@ Qed.
     for the [type_Construct] premise of the same name. *)
 Context (hIndSpine : ind_spine_inversion Σ).
 
-(** The parameter half of the constructor's spine: the parameters walk the
-    constructor's type down to some [T], each typed at the domain it is
-    consumed at.  Upstream this is the parameter part of the constructor's
-    arity spine (PCUICArities.v, PCUICSpine.v), whose typing half is
-    [PCUICInductives.isType_mkApps_Ind_inv]; PCUICValidityProj.v assumes the
-    latter in its own form, as [hIndParams]. *)
-Context (hCtorParamTelescope :
-  forall Γ p mdecl idecl cdecl pdecl univ args w,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    #|args| = mdecl.(ind_npars) ->
-    Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
-    ∑ ptys T,
-      prod_telescope Γ (type_of_constructor mdecl cdecl (p.(proj_ind), 0) univ)
-        args ptys T
-      × All2 (fun a A => Σ ;;; Γ |- a : A) args ptys).
-
-(** The projection half of the constructor's spine, as a SHAPE: what is left
-    of the constructor's type after the parameters is the telescope of the
-    stored projection types, instantiated at the record value [w], and it ends
-    at the record type.  This is the [on_projections] invariant of a record
-    declaration; upstream it is [PCUICInductives.declared_projections].
-
-    [T] is quantified rather than taken from [hCtorParamTelescope]: since
-    [prod_telescope] has no cumulativity step, the head of the type decides
-    which of its three constructors applies at each step, so [T] is a function
-    of the constructor's type and [args] and the two forms are equivalent. *)
-Context (hRecordProjTelescope :
-  forall Γ p mdecl idecl cdecl pdecl univ args w ptys T,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    #|args| = mdecl.(ind_npars) ->
-    Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
-    prod_telescope Γ (type_of_constructor mdecl cdecl (p.(proj_ind), 0) univ)
-      args ptys T ->
-    prod_telescope Γ T
-      (mapi (fun i (_ : projection_body) =>
-               tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) w)
-            idecl.(ind_projs))
-      (mapi (fun i pd => subst0 (w :: List.rev args) pd.(proj_type)@[univ])
-            idecl.(ind_projs))
-      (mkApps (tInd p.(proj_ind) univ) args)).
+(** The two named statements above, taken as hypotheses.  The names are the
+    ones the header comment of this file uses. *)
+Context (hCtorParamTelescope : ctor_param_telescope)
+        (hRecordProjTelescope : record_proj_telescope).
 
 (** (O10)'s second hypothesis, [record_eta_typing] of
     Conversion/PCUICAlgoConvSound.v, verbatim. *)
