@@ -84,6 +84,7 @@ theories/PCUICIndSpine.v
 theories/PCUICValidityProj.v
 theories/PCUICValidityFull.v
 theories/Typing/PCUICUnivInstanceCongr.v
+theories/Conversion/PCUICNoBlock.v
 
 # milestones files #
 
