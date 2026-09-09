@@ -2291,6 +2291,45 @@ discharges cannot be wired INSIDE the client; they belong in a file above it,
 the way `PCUICValidityFull.v` assembles validity. Nothing is lost, but the
 assembly point has to be built.
 
+### 48. `HEAD`, the three iota and projection retypings, and a defect in my own field
+
+`PCUICIotaTyping.v` discharges all three of `gaps_iota_rhs`, `gaps_proj_rhs`
+and `gaps_iota_irrel_rhs`, each at the record field's statement VERBATIM,
+checked by unifying the two types in a scratch file rather than by eye.
+
+Proved, not assumed: the whole iota substitution layer.
+`case_branch_context_eq` shows the branch context `case_branch_typing` uses and
+the one `iota_red` expands lets in are EQUAL; `mk_ctx_subst` supplies the
+`context_subst` from the arity equation alone; `context_subst_subst_expand_lets`
+bridges `subst0 s t` and `subst0 (rev args) (expand_lets Δ t)`. Also
+`inversion_Proj` and `inversion_Case`, full inversions of the two subjects,
+returning the passage to the ambient type as a RETYPING FUNCTION rather than a
+`cumulSpec0` derivation, which is what the clients want and which removes any
+need for a reflexivity lemma for typed conversion.
+
+The residues are `branch_spine_subst_stmt` (upstream's `Construct_Ind_ind_eq`),
+`proj_arg_typing_stmt` (the same composed with `declared_projection_type` and
+`projection_subslet`), and `iota_irrel_rhs_stmt`.
+
+**A defect in how I stated `gaps_iota_irrel_rhs`, worth fixing.** That field is
+phrased with strictly WEAKER premises than `cumul_iota_irrel` itself: the rule
+carries `declared_inductive` and `case_branch_typing`, and my field replaced
+all of them by the single typing of the left-hand side. Inverting that typing
+returns `type_Case`'s premises, but for the `mdecl'` and `idecl'` that
+derivation used, and nothing in the field identifies those with the field's own
+`mdecl` and `idecl`: they occur in the field only inside `ptm` and `cbty`, and
+a typing's type index pins neither, since `type_Cumul` can change it. That is
+the whole reason component (i) of `iota_irrel_rhs_stmt` exists, and it is an
+artefact of my phrasing, not content.
+
+**ACTION, not yet taken:** restate `gaps_iota_irrel_rhs` carrying the rule's own
+premises, as `gaps_iota_rhs` already does. Component (i) then disappears.
+Component (ii) is the left half of `cumulSpec0_typing` applied to the field's
+own conversion premise, so it is an induction hypothesis at the call site and
+should be passed in there rather than assumed. Component (iii) is the genuine
+content. Not done here because the discharging lemma matches the current
+statement verbatim and changing the field means adapting that proof.
+
 ---
 
 ## Current state of affairs, 2026-09-08

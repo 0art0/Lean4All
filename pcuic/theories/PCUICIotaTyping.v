@@ -1,0 +1,461 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Retyping the right-hand side of the three constructor-facing rules.
+
+    [PCUICCumulTyping.v] proves [cumulSpec0_typing] under a record of named
+    gaps, [cumul_typing_gaps].  Three of its fields say that a reduction
+    rule's right-hand side has the type its left-hand side has, for the three
+    rules whose left-hand side has a CONSTRUCTOR at its head:
+
+      [gaps_iota_rhs]        rule 20, [cumul_iota_rel];
+      [gaps_iota_irrel_rhs]  rule 21, [cumul_iota_irrel];
+      [gaps_proj_rhs]        rule 26, [cumul_proj].
+
+    This file discharges them down to what is genuinely about the CONSTRUCTOR
+    SPINE, which is upstream's [PCUICInductiveInversion.Construct_Ind_ind_eq]
+    and the [PCUICSpine.v] machinery around it: neither file is in
+    [pcuic/_RocqProject.in] on this branch, both being written against the
+    untyped conversion this branch deletes.  Each such residue is a [Context]
+    hypothesis of the section below, in the style of
+    [Conversion/PCUICAlgoConvType.v]; nothing is [admit]ted and no [Axiom],
+    [Parameter] or [Hypothesis] is declared.
+
+    What IS proved here, and what each lemma therefore contributes:
+
+    - the substitution layer of iota.  [case_branch_typing] types
+      [br.(bbody)] at [(case_branch_type ...).2] in the BRANCH context, while
+      [iota_red] substitutes [List.rev (skipn npar args)] into
+      [expand_lets (inst_case_branch_context p br) br.(bbody)].  Relating the
+      two is [PCUICContextSubst.context_subst_subst_expand_lets] (the
+      [expand_lets] form of a [context_subst]) composed with
+      [PCUICRenameTyp.case_branch_context_eq] (the branch context of
+      [case_branch_typing] and the one [iota_red] expands lets in are EQUAL,
+      not merely alpha-equal, once the rule's [eq_context_upto_names] premise
+      is used) and [PCUICSubstitution.substitution].  The [context_subst]
+      itself is not assumed either: it is [PCUICContextSubst.mk_ctx_subst],
+      whose defining property needs only the arity equation the rule carries.
+
+    - the sort at which the conclusion type has to be compared.  It is not
+      assumed: the premises of [gaps_iota_rhs] are exactly those of
+      [type_Case], so the case expression itself is well typed and validity
+      sorts its type.  Validity on this branch is [PCUICValidity.validity_mod]
+      modulo [validity_global], which is the section's first hypothesis and is
+      the same one [cumul_typing_gaps.gaps_validity] carries.
+
+    - the inversion of [tProj], for [gaps_proj_rhs]: only [type_Proj] and
+      [type_Cumul] can conclude at a [tProj] subject, so the declaration, the
+      scrutinee's inductive type and a cumulativity from the projection's own
+      type to the ambient one are read off the derivation by a plain
+      induction.  That is the half of the rule that is not about the spine,
+      and it is proved here as [inversion_Proj].
+
+    - the inversion of [tCase], for [gaps_iota_irrel_rhs], in the same shape;
+      and the arity of the projection list [make_projections] emits, which is
+      [context_assumptions] of the branch context and so is exactly what
+      [expand_lets] of that context leaves to be filled.
+
+    What is left over is stated at the point of use, one named [Definition]
+    per field so that a client can refer to it:
+
+    - [branch_spine_subst_stmt]: which subslet the constructor's arguments
+      form for the branch context, and that the branch type, so substituted,
+      converts to the case's own type;
+    - [proj_arg_typing_stmt]: which type the projected argument of a
+      constructor application has;
+    - [iota_irrel_rhs_stmt]: that the generated projections are well typed,
+      plus two components that are artefacts of how [gaps_iota_irrel_rhs] was
+      extracted from [cumul_iota_irrel] rather than of the rule (see the
+      comment on that definition).  *)
+
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
+     PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
+     PCUICContextSubst PCUICSubslet PCUICSubstitution
+     PCUICEquality PCUICGlobalEnv PCUICWeakeningEnv PCUICRenameTyp PCUICValidity.
+
+From Equations Require Import Equations.
+From Stdlib Require Import ssreflect ssrbool.
+
+Implicit Types (cf : checker_flags) (Σ : global_env_ext).
+
+Set Default Goal Selector "!".
+
+(* ========================================================================== *)
+(** * 1. Iota, at the case's own type                                         *)
+(* ========================================================================== *)
+
+(** ** What is missing: the constructor spine.
+
+    The premises of [cumul_iota_rel] type the scrutinee
+    [mkApps (tConstruct ci.(ci_ind) c ui) args] at
+    [mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)] and fix
+    its length, [#|args| = ci.(ci_npar) + context_assumptions br.(bcontext)].
+    Upstream reads off that typing, through
+    [PCUICInductiveInversion.Construct_Ind_ind_eq], that
+
+      - [firstn ci.(ci_npar) args] are the parameters [p.(pparams)],
+      - [skipn ci.(ci_npar) args] instantiate the branch context, forming a
+        [PCUICSpine.spine_subst] over it,
+      - [indices] are the constructor's own indices under that substitution,
+      - [ui] and [p.(puinst)] are related by the inductive's cumulativity.
+
+    The [context_subst] half of the second item is proved below without any
+    hypothesis (it is [mk_ctx_subst], and only the arity equation is needed
+    for it), so what is assumed here is the [subslet] half, and the effect of
+    the first, third and fourth items on the branch's TYPE.  The latter is
+    stated as a conversion rather than an equation because the fourth item is
+    genuinely not an equation: [(case_branch_type ...).2] mentions
+    [tConstruct ci.(ci_ind) c p.(puinst)] where the goal has
+    [tConstruct ci.(ci_ind) c ui], and the two instances are only related up
+    to the constructor's universe cumulativity.
+
+    The sort the conversion is compared at is an argument, not an output, so
+    that the caller can supply the one validity gives it. *)
+Definition branch_spine_subst_stmt {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ (ci : case_info) mdecl idecl cdecl c ui args p indices br ptm ss,
+    declared_constructor Σ (ci.(ci_ind), c) mdecl idecl cdecl ->
+    Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
+           : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
+    eq_context_upto_names br.(bcontext)
+      (cstr_branch_context ci.(ci_ind) mdecl cdecl) ->
+    Σ ;;; Γ |- mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args])
+             : tSort ss ->
+    let brctxty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm c cdecl in
+    let s := mk_ctx_subst brctxty.1 (List.skipn ci.(ci_npar) args) in
+    subslet Σ Γ s brctxty.1
+    × cumulSpec0 typing Σ Γ Cumul (subst0 s brctxty.2)
+        (mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]))
+        (tSort ss).
+
+Section IotaRhs.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** Validity, modulo its own residue at the five global heads.  This is
+    [PCUICValidity.validity_global], exactly the field
+    [cumul_typing_gaps.gaps_validity]; it is a hypothesis here so that this
+    file does not have to be placed after [PCUICValidityFull.v]. *)
+Context (hvalidity : validity_global Σ).
+
+Context (branch_spine_subst : branch_spine_subst_stmt Σ).
+
+(** The statement is [cumul_typing_gaps.gaps_iota_rhs], verbatim. *)
+Lemma iota_rhs_typing Γ ci mdecl idecl c ui args p ps brs br indices :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
+         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p ps mdecl idecl indices predctx ->
+  case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p ps mdecl idecl ptm brs ->
+  nth_error brs c = Some br ->
+  #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
+  Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
+         : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]).
+Proof using wfΣ hvalidity branch_spine_subst.
+  intros predctx ptm isdecl hc hret hside hbrs hnth hargs.
+  (* the branch's own data, at index [c] of [ind_ctors] *)
+  destruct hbrs as [wfbrs brs_ty].
+  destruct (All2i_nth_error_r _ _ _ _ _ _ brs_ty hnth)
+    as [cdecl [hcdecl hbrdata]].
+  cbn in hbrdata.
+  destruct hbrdata as [halpha [hwfbrctx [hbody _]]].
+  (* the case expression is well typed by exactly the premises at hand, so
+     validity sorts the type the goal asks for *)
+  assert (hcase : Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ci.(ci_ind) c ui) args) brs
+                  : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args])).
+  { eapply type_Case; try eassumption. split; eassumption. }
+  destruct (validity_mod hvalidity hcase) as (_ & ss & hss & _). cbn in hss.
+  (* the branch context and the context [iota_red] expands lets in are equal *)
+  pose proof (case_branch_context_eq (ci := ci.(ci_ind)) (mdecl := mdecl)
+                (cdecl := cdecl) (p := p) (br := br) halpha) as hctxeq.
+  set (brctxty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm c cdecl)
+    in hbody |- *.
+  assert (hbrctx : brctxty.1 = inst_case_branch_context p br) by exact hctxeq.
+  (* the arguments form a substitution for it: only the arity equation is
+     needed, [mk_ctx_subst] does the rest *)
+  set (s := mk_ctx_subst brctxty.1 (List.skipn ci.(ci_npar) args)).
+  assert (hcs : context_subst brctxty.1 (List.skipn ci.(ci_npar) args) s).
+  { apply mk_ctx_subst_spec.
+    rewrite hbrctx /inst_case_branch_context inst_case_context_assumptions.
+    rewrite List.length_skipn hargs. lia. }
+  (* the spine hypothesis *)
+  destruct (branch_spine_subst Γ ci mdecl idecl cdecl c ui args p indices br ptm ss
+              (conj isdecl hcdecl) hc hargs halpha hss) as [hsub hconv].
+  cbn zeta in hsub, hconv.
+  (* [iota_red] is the substitution of [s] into the branch body *)
+  assert (hiota : iota_red ci.(ci_npar) p args br = subst0 s (bbody br)).
+  { rewrite /iota_red -hbrctx.
+    symmetry. exact (context_subst_subst_expand_lets _ _ _ _ 0 hcs). }
+  rewrite hiota.
+  eapply type_Cumul; [| exact hss | exact hconv].
+  epose proof (substitution (Γ := Γ) (Γ' := brctxty.1) (Δ := []) (s := s)
+                 hsub) as X.
+  cbn in X.
+  exact (X hbody).
+Qed.
+
+
+End IotaRhs.
+
+(* ========================================================================== *)
+(** * 2. Projection, at the projection's type                                 *)
+(* ========================================================================== *)
+
+Section ProjInversion.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** ** The half that is not about the spine: inversion of [tProj].
+
+    Only [type_Proj] and [type_Cumul] can conclude at a [tProj] subject, so
+    the declaration, the scrutinee's inductive type and the passage from the
+    projection's own type to the ambient one are read off the derivation by a
+    plain induction, exactly as [PCUICCumulTyping.inversion_Const_consistent]
+    does for [tConst].
+
+    The last component is stated as a RETYPING FUNCTION rather than as a
+    [cumulSpec0] derivation.  That is what the client needs, and it is also
+    what makes the induction go through without any reflexivity lemma for
+    typed conversion: the [type_Proj] case returns the identity, and the
+    [type_Cumul] case post-composes one [type_Cumul] step.  Nothing is
+    assumed. *)
+Lemma inversion_Proj {Γ} {pr : projection} {c T} :
+  Σ ;;; Γ |- tProj pr c : T ->
+  ∑ u mdecl idecl cdecl pdecl args,
+    declared_projection Σ pr mdecl idecl cdecl pdecl
+    × (Σ ;;; Γ |- c : mkApps (tInd pr.(proj_ind) u) args)
+    × (#|args| = ind_npars mdecl)
+    × (forall t, Σ ;;; Γ |- t : subst0 (c :: List.rev args) pdecl.(proj_type)@[u] ->
+                 Σ ;;; Γ |- t : T).
+Proof using wfΣ.
+  intros H. depind H.
+  - eexists _, _, _, _, _, _.
+    refine (_, (_, (_, _))); try eassumption.
+    intros t' ht'. exact ht'.
+  - specialize (IHtyping1 wfΣ).
+    destruct IHtyping1 as (u & mdecl & idecl & cdecl & pdecl & args &
+                           hdecl & hc & hlen & hret).
+    eexists _, _, _, _, _, _.
+    refine (hdecl, (hc, (hlen, _))).
+    intros t' ht'. eapply type_Cumul; [exact (hret _ ht')|..]; eassumption.
+Qed.
+
+End ProjInversion.
+
+(** ** What is missing: the type of one argument of a constructor spine.
+
+    This is the whole content of [cumul_proj]'s right-hand side that is not
+    the inversion above.  Upstream it is the composition of
+
+      - [PCUICInductiveInversion.Construct_Ind_ind_eq], which reads off the
+        typing of [mkApps (tConstruct ind 0 u') args] at
+        [mkApps (tInd ind u) args'] that the first [ind_npars mdecl] of [args]
+        are the parameters [args'] and that the rest form a [spine_subst] over
+        the constructor's argument context;
+      - [PCUICInductiveInversion.declared_projection_type] and
+        [PCUICInductiveInversion.projection_subslet], which identify
+        [pdecl.(proj_type)], instantiated by the scrutinee and the reversed
+        parameter spine, with the type the [proj_arg]-th argument has under
+        that [spine_subst].
+
+    Neither file is on this branch.  This is a statement about a CONSTRUCTOR
+    spine; the [ind_spine_inversion] being proved in [PCUICIndSpine.v] inverts
+    a typing at an INDUCTIVE application, which is one ingredient of the first
+    item above but not the whole of it, so the two are connected elsewhere. *)
+Definition proj_arg_typing_stmt {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ (pr : projection) mdecl idecl cdecl pdecl u u' args args' arg,
+    declared_projection Σ pr mdecl idecl cdecl pdecl ->
+    Σ ;;; Γ |- mkApps (tConstruct pr.(proj_ind) 0 u') args
+           : mkApps (tInd pr.(proj_ind) u) args' ->
+    #|args'| = ind_npars mdecl ->
+    nth_error args (pr.(proj_npars) + pr.(proj_arg)) = Some arg ->
+    Σ ;;; Γ |- arg
+           : subst0 (mkApps (tConstruct pr.(proj_ind) 0 u') args :: List.rev args')
+               pdecl.(proj_type)@[u].
+
+Section ProjRhs.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (proj_arg_typing : proj_arg_typing_stmt Σ).
+
+(** The statement is [cumul_typing_gaps.gaps_proj_rhs], verbatim. *)
+Lemma proj_rhs_typing Γ (p : projection) args u arg T :
+  Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
+  nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
+  Σ ;;; Γ |- arg : T.
+Proof using wfΣ proj_arg_typing.
+  intros hproj hnth.
+  destruct (inversion_Proj hproj)
+    as (ui & mdecl & idecl & cdecl & pdecl & args' & hdecl & hc & hlen & hret).
+  apply hret.
+  exact (proj_arg_typing Γ p mdecl idecl cdecl pdecl ui u args args' arg
+           hdecl hc hlen hnth).
+Qed.
+
+End ProjRhs.
+
+(* ========================================================================== *)
+(** * 3. Iota at an irrelevant type                                           *)
+(* ========================================================================== *)
+
+(** ** Inversion of [tCase].
+
+    As for [tProj]: only [type_Case] and [type_Cumul] conclude at a [tCase]
+    subject, so all of [type_Case]'s premises are read off the derivation by a
+    plain induction, and the passage from the type [type_Case] concludes at to
+    the ambient one is returned as a retyping function rather than as a
+    [cumulSpec0] derivation, which is what makes the induction go through with
+    no reflexivity lemma.  Nothing is assumed. *)
+Section CaseInversion.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+Lemma inversion_Case {Γ ci p c brs T} :
+  Σ ;;; Γ |- tCase ci p c brs : T ->
+  ∑ indices ps mdecl idecl,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl
+    × (Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps)
+    × (Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
+    × case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+        typing Σ Γ ci p ps mdecl idecl indices predctx
+    × case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+        typing Σ Γ ci p ps mdecl idecl ptm brs
+    × (forall t, Σ ;;; Γ |- t : mkApps ptm (indices ++ [c]) -> Σ ;;; Γ |- t : T).
+Proof using wfΣ.
+  intros H. depind H.
+  - eexists _, _, _, _.
+    refine (_, (_, (_, (_, (_, _))))); try eassumption.
+    intros t' ht'. exact ht'.
+  - specialize (IHtyping1 wfΣ).
+    destruct IHtyping1 as (indices & ps & mdecl & idecl &
+                           isdecl & hret & hc & hside & hbrs & hcum).
+    eexists _, _, _, _.
+    refine (isdecl, (hret, (hc, (hside, (hbrs, _))))).
+    intros t' ht'. eapply type_Cumul; [exact (hcum _ ht')|..]; eassumption.
+Qed.
+
+End CaseInversion.
+
+(** ** What is missing.
+
+    Three things, and the first of them is a defect of the FIELD rather than
+    of the rule.
+
+    (i) [declared_inductive Σ ci.(ci_ind) mdecl idecl].  [cumul_iota_irrel]
+    carries it, and carries [case_branch_typing] as well, but
+    [gaps_iota_irrel_rhs] carries neither: it replaces all of them by the
+    single typing of the left-hand side, [Σ ;;; Γ |- tCase ci p c brs : ...].
+    Inverting that typing gives [type_Case]'s premises back, but for the
+    [mdecl'] and [idecl'] the derivation used, and nothing in the field's
+    premises identifies those with the field's own [mdecl] and [idecl] (the
+    two occur in the field only inside [ptm] and [cbty], and the type index of
+    a typing pins neither, since [type_Cumul] can change it).  With
+    [declared_inductive] to hand, [declared_inductive_inj] identifies them and
+    everything [case_branch_typing] supplies for the 0-th branch follows.  So
+    this component would disappear if the field were restated with the rule's
+    own premises; it is stated here rather than silently added to the lemma.
+
+    (ii) [Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) : tSort s].
+    The rule's conversion premise is stated at [tSort s], while validity would
+    give the case's type at a sort of its own, and [type_Cumul] needs the two
+    to be the SAME sort.  This is exactly the left half of [cumulSpec0_typing]
+    applied to that conversion premise, so at the point where
+    [gaps_iota_irrel_rhs] is used it is an induction hypothesis; the caller may
+    well be able to discharge it there.
+
+    (iii) [subslet Σ Γ (mk_ctx_subst cbty.1 (get_proj c)) cbty.1], the real
+    content of the rule: the generated projections are well typed, each at the
+    type of the branch argument it projects.  That is the content of the
+    encoding of projections by [make_projections], and it is where the
+    irrelevance premise is spent: each projection is a [tCase] at
+    [Irrelevant], typed by [type_Case] with a constant motive.  Nothing on
+    this branch types it.
+
+    Note that the arity obligation is NOT among these: the projection list has
+    [context_assumptions cbty.1] entries by [make_projections_length], which is
+    exactly what [expand_lets cbty.1] leaves to be filled, so the
+    [context_subst] is [mk_ctx_subst] and is proved below. *)
+Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ (ci : case_info) mdecl idecl cdecl indices c p brs br s,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                        cbty.1 cbty.1) in
+    Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
+    is_irrelevant typing Σ Γ
+      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+    nth_error brs 0 = Some br ->
+    cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+      (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+    declared_inductive Σ ci.(ci_ind) mdecl idecl
+    × (Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) : tSort s)
+    × subslet Σ Γ (mk_ctx_subst cbty.1 (get_proj c)) cbty.1.
+
+Section IotaIrrelRhs.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (iota_irrel_rhs : iota_irrel_rhs_stmt Σ).
+
+(** The statement is [cumul_typing_gaps.gaps_iota_irrel_rhs], verbatim. *)
+Lemma iota_irrel_rhs_typing Γ ci mdecl idecl cdecl indices c p brs br s :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+  let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+  let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                      p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                      cbty.1 cbty.1) in
+  Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
+  is_irrelevant typing Σ Γ
+    (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+  nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+  nth_error brs 0 = Some br ->
+  cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+    (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+  Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]).
+Proof using wfΣ iota_irrel_rhs.
+  intros predctx ptm ci_br cbty get_proj hcase hirr hcd hbr hconv.
+  destruct (iota_irrel_rhs Γ ci mdecl idecl cdecl indices c p brs br s
+              hcase hirr hcd hbr hconv) as (isdecl & hlifted & hsub).
+  cbn zeta in hlifted, hsub.
+  (* the branch data, recovered from the typing of the left-hand side *)
+  destruct (inversion_Case hcase)
+    as (indices' & ps & mdecl' & idecl' & isdecl' & _ & _ & _ & hbrs & _).
+  cbn zeta in hbrs.
+  unshelve epose proof (isdecl'g := declared_inductive_to_gen isdecl'); eauto.
+  unshelve epose proof (isdeclg := declared_inductive_to_gen isdecl); eauto.
+  destruct (declared_inductive_inj isdecl'g isdeclg) as [<- <-].
+  destruct hbrs as [wfbrs brs_ty].
+  destruct (All2i_nth_error_r _ _ _ _ _ _ brs_ty hbr) as [cdecl' [hcd' hbrdata]].
+  rewrite hcd in hcd'. noconf hcd'.
+  cbn in hbrdata. destruct hbrdata as [halpha [hwfbrctx [hbody _]]].
+  (* the projection list has exactly the arity [expand_lets] leaves *)
+  set (sub := mk_ctx_subst cbty.1 (get_proj c)) in hsub |- *.
+  assert (hcs : context_subst cbty.1 (get_proj c) sub).
+  { apply mk_ctx_subst_spec.
+    rewrite /get_proj List.length_rev make_projections_length. reflexivity. }
+  (* [iota_red] is the substitution of that list into the branch body *)
+  assert (hiota : iota_red 0 p (get_proj c) br = subst0 sub (bbody br)).
+  { rewrite /iota_red skipn_0 -(case_branch_context_eq halpha).
+    symmetry. exact (context_subst_subst_expand_lets _ _ _ _ 0 hcs). }
+  rewrite hiota.
+  (* the body, retyped at the lifted conclusion type *)
+  assert (hbody' : Σ ;;; Γ ,,, cbty.1 |- bbody br
+                   : lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))).
+  { eapply type_Cumul; [exact hbody | exact hlifted |].
+    eapply cumul_Sym. exact hconv. }
+  assert (hl : #|cbty.1| = #|sub|)
+    by (symmetry; exact (subslet_length hsub)).
+  epose proof (substitution (Γ := Γ) (Γ' := cbty.1) (Δ := []) (s := sub)
+                 hsub) as X.
+  cbn in X. specialize (X hbody').
+  now rewrite (simpl_subst_k sub _ 0 #|cbty.1| hl) in X.
+Qed.
+
+End IotaIrrelRhs.
