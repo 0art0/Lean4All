@@ -414,24 +414,69 @@ with conv_whnf {cf : checker_flags}
     all: [N] comes from the two typing premises, and the only condition on it
     is that it be NEUTRAL.  An earlier version of this rule here read
     [t ~↓[Conv] u ▹ A -> t ≤↓[pb] u : A], reading the conclusion type off the
-    comparison; that is what left type conversion (O4) stuck at this rule. *)
+    comparison; that is what left type conversion (O4) stuck at this rule.
+
+    ** The two extra [whne] premises on the SUBJECTS
+
+    logrel-mltt does not carry them because it derives them: [ne~↑!] of
+    Definition/Conversion/Whnf.agda reads [Neutral k × Neutral l] straight off
+    a [~↑] derivation.  That extraction is not available here, and not for a
+    superficial reason.  Three of the [conv_ne] rules have subjects PCUIC does
+    not consider neutral: [cn_Rel] at a let bound variable, which [wh_rel]
+    unfolds; [cn_Const] at a transparent constant, which [wh_delta] unfolds;
+    and [cn_CoFix], whose subject is a value rather than a neutral, since a
+    cofixpoint is unfolded only when a [tCase] or a [tProj] demands it.
+    logrel-mltt has none of the three.
+
+    So neutrality is carried rather than derived, exactly as [cn_App] carries
+    its own for the analogous reason.  It is what (O14) consumes: the type of a
+    NEUTRAL is unique up to conversion, and without the neutrality that
+    principle is false.  Recovering the extraction instead would mean
+    constraining [cn_Rel] and [cn_Const] and moving [cn_CoFix] to the whnf
+    layer; that is recorded as an option at (O14) rather than taken. *)
 | cd_ne : forall t u A M,
     typing Σ Γ t A ->
     typing Σ Γ u A ->
     whne Σ Γ A ->
+    whne Σ Γ t -> whne Σ Γ u ->
     Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
     Σ ;;; Γ ⊢ t ≤↓[pb] u : A
 
 (** logrel-mltt keeps a separate judgement for TYPES, whose neutral rule is
     [ne : Γ ⊢ K ~ L ↓! U -> Γ ⊢ K [conv↓] L].  Here types are compared at a
     sort by the same judgement, so that rule appears as a second neutral case:
-    [cd_ne] above cannot cover it, since a sort is not neutral.  The
-    The inferred type of the comparison IS the sort, as in [ne]; there are no
-    separate typing premises and no carried neutrality.  An earlier version
-    carried both, which made type conversion easier at this rule but was not
-    the rule of the reference. *)
-| cd_ne_type : forall t u s,
-    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ tSort s ->
+    [cd_ne] above cannot cover it, since a sort is not neutral.
+
+    ** Why the inferred type is EXISTENTIAL here and pinned in [ne]
+
+    [ne] pins it: the comparison is at [Univ r lU] and so is the conclusion.
+    That is sound there because logrel-mltt has one universe per level and
+    [U≡A-whnf] of Definition/Typed/Consequences/Equality.agda says a weak head
+    normal form equal to [Univ r lU] IS [Univ r lU], syntactically.  PCUIC has
+    a lattice of sorts instead, and [cd_Sort] relates [tSort s] to a
+    syntactically different [tSort s'], so the pinned form is REFUTED by (O4).
+
+    The counterexample, with [Γ = [f : Nat -> Type0, n : Nat]]: take
+    [t = tApp (tRel 1) (tRel 0)] and [u = tApp (tRel 1) (tApp (tLambda _ Nat (tRel 0)) (tRel 0))].
+    Both are neutral, [cn_App] compares their arguments at the checking layer,
+    which reduces the redex away, and the inferred type is [tSort s0].  So the
+    pinned rule gives [t ≤↓[Conv] u : tSort s0].  Both terms also have type
+    [tSort s1] for [s0 < s1], so (O4) demands [t ≤↓[Conv] u : tSort s1], and no
+    rule produces it: [cd_Refl] needs [t = u], [cd_PI] needs [tSort s1]
+    irrelevant, [cd_ne] needs [tSort s1] neutral, and the pinned rule needs the
+    inferred type to be [tSort s1], which it is not, the inferred type being the
+    unique weak head normal form of the type [cn_App] reads off.
+
+    So this rule takes the shape of [ne-ins] instead, with [Neutral N] replaced
+    by "N is a sort", which is the SPLIT the reference forces on any port that
+    has a single judgement indexed by a type.  The three neutral rules
+    ([cd_ne], [cd_ne_type], [cd_ne_ind]) are then uniform, and one (O14)
+    discharges all three. *)
+| cd_ne_type : forall t u s M,
+    typing Σ Γ t (tSort s) ->
+    typing Σ Γ u (tSort s) ->
+    whne Σ Γ t -> whne Σ Γ u ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
     Σ ;;; Γ ⊢ t ≤↓[pb] u : tSort s
 
 (** logrel-mltt's [ℕ-ins], which compares two NEUTRALS at an inductive type.
@@ -441,10 +486,16 @@ with conv_whnf {cf : checker_flags}
     neutral, and [cd_Construct] covers only canonical terms, so without this
     rule two neutrals of inductive type could not be compared at all.
 
-    As in [cd_ne_type], the inferred type of the comparison IS the inductive
-    type, so the rule has no premises beyond the comparison itself. *)
-| cd_ne_ind : forall t u i univ args,
-    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ mkApps (tInd i univ) args ->
+    The inferred type is existential for the same reason as in [cd_ne_type],
+    and the counterexample is the same one with [list nat] in place of
+    [tSort s0]: [cd_Ind] relates [mkApps (tInd i u) args] to a syntactically
+    different [mkApps (tInd i u') args'], where [ℕ≡A] leaves logrel-mltt no
+    room to differ.  [cd_eta_record] is an escape only at RECORD types. *)
+| cd_ne_ind : forall t u i univ args M,
+    typing Σ Γ t (mkApps (tInd i univ) args) ->
+    typing Σ Γ u (mkApps (tInd i univ) args) ->
+    whne Σ Γ t -> whne Σ Γ u ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M ->
     Σ ;;; Γ ⊢ t ≤↓[pb] u : mkApps (tInd i univ) args
 
 (* --- proof irrelevance.  Verbatim [cumul_PI].  A checker resolves the
@@ -507,14 +558,25 @@ with conv_whnf {cf : checker_flags}
     Σ ;;; Γ ⊢ tSort s ≤↓[pb] tSort s' : tSort S
 
 (* The mirror premise [lift_typing ... na' a' s1] is what symmetry needs and
-   what [cumul_Prod] does not carry; see design note, section 7. *)
-| cd_Prod : forall na na' a a' b b' s1 s2,
+   what [cumul_Prod] does not carry; see design note, section 7.
+
+   The conclusion type is [tSort S] under a universe bound, and NOT the pinned
+   [tSort (Sort.sort_of_product s1 s2)], for the reason spelled out at
+   [cd_Sort] just above: a syntactically pinned sort index gives the comparison
+   at one index and at no other, which refutes (O4).  [cd_Sort] was unpinned
+   when that was found; this rule was overlooked, and (O4)'s case analysis on a
+   type comparison at a sort walks straight into it.  [cumul_Prod] in the
+   specification stays pinned, since the specification has [cumul_Cumul] to
+   re-index and the algorithmic system deliberately does not. *)
+| cd_Prod : forall na na' a a' b b' s1 s2 S,
     eq_binder_annot na na' ->
     lift_typing typing Σ Γ (j_vass_s na a s1) ->
     lift_typing typing Σ Γ (j_vass_s na' a' s1) ->
+    wf_sort Σ (Sort.sort_of_product s1 s2) -> wf_sort Σ S ->
+    compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S ->
     Σ ;;; Γ ⊢ a ≤↑[Conv] a' : tSort s1 ->
     Σ ;;; Γ ,, vass na a ⊢ b ≤↑[pb] b' : tSort s2 ->
-    Σ ;;; Γ ⊢ tProd na a b ≤↓[pb] tProd na' a' b' : tSort (Sort.sort_of_product s1 s2)
+    Σ ;;; Γ ⊢ tProd na a b ≤↓[pb] tProd na' a' b' : tSort S
 
 (* Cumulativity of inductives.  Stated on the collected spine; this is where
    [napp] used to live, and the stratification guarantees this rule and not an
@@ -551,13 +613,18 @@ with conv_ne {cf : checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> term -> Type :=
 
-(* logrel-mltt's [var-refl], which reads [Γ ⊢ var x ∷ A -> Γ ⊢ var x ~ var x ↑ A].
-   The type comes from a TYPING premise and not from [nth_error Γ n]: read off
-   the context, the inferred type of a variable changes when one moves to a
-   context whose n-th declaration has a merely convertible type, and [conv_ne]
-   has no rule that converts an inferred type, which refuted (O12).  A typing
-   premise is closed under conversion of the type by [type_Cumul], so the
-   [cn_Rel] case of (O12) closes by [context_cumulativity_typing] alone. *)
+(* logrel-mltt's [var-refl], verbatim:
+
+     var-refl : Γ ⊢ var x ∷ A -> x ≡ y -> Γ ⊢ var x ~ var y ↑ A
+
+   The type comes from a TYPING premise and not from [nth_error Γ n].  That is
+   the reference's own choice and it is kept deliberately; see the discussion
+   at (O14), which records why reading the type off the context is the wrong
+   repair for the non-principality it causes.  Two things it buys here.  The
+   inferred type does not move under context conversion, so (O12) can be
+   stated with the inferred type fixed, and the [cn_Rel] case of (O12) closes
+   by [context_cumulativity_typing] alone, a typing premise being closed under
+   conversion of its type by [type_Cumul]. *)
 | cn_Rel : forall n A,
     typing Σ Γ (tRel n) A ->
     Σ ;;; Γ ⊢ tRel n ~↑[pb] tRel n ▹ A
@@ -571,22 +638,55 @@ with conv_ne {cf : checker_flags}
     Σ ;;; Γ ⊢ tConst c u ~↑[pb] tConst c u' ▹ decl.(cst_type)@[u]
 
 (* logrel-mltt's [app-cong]: the head is compared at the ↓ layer, so its type
-   is already a whnf and can be read as a [tProd]. *)
+   is already a whnf and can be read as a [tProd].
+
+   The two [whne] premises keep the rule inside the NEUTRALS.  Without them it
+   compares [tApp t a] with [tApp t' a'] whenever the heads are related,
+   including when the head is a fixpoint about to fire, and then the
+   application is a redex rather than a neutral.  logrel-mltt does not meet
+   this: it has no fixpoint node, and its [natrec] takes all its arguments at
+   once, so an application there is neutral as soon as its head is.
+
+   It has to be [whne] of the whole application rather than a condition on the
+   head alone.  A fixpoint waiting for exactly one more argument does not fire
+   on a NEUTRAL argument, so excluding fix-headed heads outright would lose
+   those comparisons; and it does not fire on a lambda either, but such a term
+   is ill typed and is not neutral, so a condition mentioning only the head
+   cannot separate the two.  Both are recorded rather than derived, which
+   costs nothing where the rule is used: [cc_red] hands [conv_whnf] weak head
+   normal forms, and a weak head normal form whose head is a fixpoint is
+   already one of the stuck cases of [whne]. *)
 | cn_App : forall t t' a a' na A B s,
     typing Σ Γ (tProd na A B) (tSort s) ->
     Σ ;;; Γ ⊢ t ~↓[Conv] t' ▹ tProd na A B ->
     Σ ;;; Γ ⊢ a ≤↑[Conv] a' : A ->
+    whne Σ Γ (tApp t a) -> whne Σ Γ (tApp t' a') ->
     Σ ;;; Γ ⊢ tApp t a ~↑[pb] tApp t' a' ▹ B {0 := a}
 
-| cn_Case : forall ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+(* The three MIRROR premises, at the right-hand predicate [p'], are what
+   symmetry (O5) needs and what [cumul_Case] does not carry; the reasoning is
+   design note section 7, where [cd_Prod] carries
+   [lift_typing typing Σ Γ (j_vass_s na' a' s1)] for exactly this reason, and
+   [cd_Ind] and [cd_Construct] carry theirs.  Without them, swapping the two
+   sides leaves the rule's typing premises stranded on the wrong predicate and
+   [cn_Case] cannot be rebuilt at all.  (O3) discharges them by not using
+   them, as it already does for the other three. *)
+| cn_Case : forall ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+    let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
     case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                          typing Σ Γ ci p ps mdecl idecl indices predctx ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                        typing Σ Γ ci p ps mdecl idecl ptm brs ->
+    typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps) ->
+    case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                         typing Σ Γ ci p' ps mdecl idecl indices' predctx' ->
+    case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                       typing Σ Γ ci p' ps mdecl idecl ptm' brs' ->
     cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
     Σ ;;; Γ ⊢ c ~↓[Conv] c' ▹ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ p brs brs' typs ->
@@ -837,7 +937,14 @@ Section OpenStatements.
       Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
 
   (** (O4) Admissibility of type conversion.  Deliberately not a rule; see
-      design note, section 6. *)
+      design note, section 6.
+
+      PROVED, in Conversion/PCUICAlgoConvType.v as [algo_type_conversion],
+      under seven named hypotheses and nothing else.  Stating it over the
+      ALGORITHMIC comparison of the two types rather than the declarative one
+      is what makes it tractable: casing on that comparison hands over the
+      shape of both types AND the comparisons of their components, so neither
+      logrel-mltt's Consequences/Equality.agda nor Pi injectivity is needed. *)
   Definition AlgoTypeConversionStatement :=
     forall (Σ : global_env_ext) Γ pb t u A B s,
       wf Σ ->
@@ -862,13 +969,29 @@ Section OpenStatements.
     forall (Σ : global_env_ext) Γ t u A,
       wf Σ ->
       Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
-      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s).
-  (* The residual equality on the inferred types is the DECLARATIVE [≤S] and
-     not the algorithmic [≤A].  Stated algorithmically it implied weak
-     normalisation of the type of every variable, since [cc_red] can only
-     produce a reflexive comparison by exhibiting a weak head normal form; see
-     PCUICAlgoConvProps.v, [conv_ne_sym_needs_whnf].  logrel-mltt's [sym~↑]
-     likewise returns the declarative [Γ ⊢ A ≡ B]. *)
+      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+  (* The residual comparison of the two inferred types is the ALGORITHMIC [≤A]
+     and not the declarative [≤S], which is where this statement differs from
+     logrel-mltt's [sym~↑], and deliberately.
+
+     Its [sym~↑] returns the declarative [Γ ⊢ A ≡ B], and pays for that in the
+     [app-cong] case: the head's symmetric comparison then infers a type only
+     DECLARATIVELY equal to [Π F ▹ G], so recovering a product out of it needs
+     [Π≡A] of Definition/Typed/Consequences/Equality.agda and then
+     [injectivity].  Symmetry.agda imports both.
+
+     With the algorithmic residual, [cn_App] instead cases on
+     [tProd na A B ≤A[Conv] C : tSort s] with [conv_check_tProd_inv], which
+     hands over the shape of [C] AND the comparisons of its domain and
+     codomain in one step.  This is exactly the move that made (O4) free of Pi
+     injectivity, and it works here for the same reason.
+
+     What it costs is weak head normalisation of the type of a variable, since
+     [cc_red] can only produce a reflexive comparison by exhibiting a weak head
+     normal form.  That was the reason recorded for preferring [≤S] here, and
+     it no longer bites: Conversion/PCUICWhnfProgress.v, [red_typed_to_whnf],
+     produces the [red_typed] sequence from termination, progress and (O1) at
+     [whred1], and (O8) has to build [cc_red] derivations anyway. *)
 
   (** (O6) [Conv] is contained in [Cumul].  Upstream this is
       [eq_term_leq_term], a one-line [eq_term_upto_univ_impl].  Typed it is a
@@ -946,29 +1069,97 @@ Section OpenStatements.
       wf Σ -> Σ ;;; Γ |- t : A ->
       whnf Σ Γ t + (∑ v, whred1 Σ Γ t v).
 
-  (** (O14) The inferred type of a neutral is below every type the term has.
+  (** (O14) The type of a NEUTRAL is unique up to conversion, together with
+      the consequence [cd_ne] asks of soundness (O3).
 
-      This is what [cd_ne] and [cd_ne_type] now ask of SOUNDNESS (O3), and it
-      replaces the transport statement that stood here.  Following
-      logrel-mltt's [ne-ins], those rules relate the inferred type [M] of the
-      comparison to the type [A] of the conclusion by nothing at all, so
-      turning [t ≤S[Conv] u : M] into [t ≤S[pb] u : A] needs a conversion
-      between the two types, and it is available in one direction only: [M] is
-      the PRINCIPAL type of the neutral, so it sits below [A].
+      ** Where this comes from
 
-      In logrel-mltt this is free, since types there are unique.  In PCUIC it
-      is principality, which is the same cluster as validity and inversion.
-      The trade is deliberate: the earlier shape of [cd_ne] made this side
-      free and left (O4) stuck instead, and (O4) is the statement completeness
-      is downstream of. *)
-  (* The sort is an OUTPUT, so that a client does not have to supply validity
-     of [A] separately; principality gives both at once. *)
-  Definition NeutralPrincipalTypeStatement :=
+      It is logrel-mltt's [neTypeEq], of
+      Definition/Typed/Consequences/NeTypeEq.agda:
+
+        neTypeEq : Neutral t -> Γ ⊢ t ∷ A -> Γ ⊢ t ∷ B -> Γ ⊢ A ≡ B
+
+      and it is exactly what discharges [ne-ins] in that development's
+      soundness proof, Definition/Conversion/Soundness.agda:
+
+        soundnessConv↓Term (ne-ins t u x x₁) =
+          let whnfM , neA , neB = ne~↓! x₁
+              X = soundness~↓! x₁
+              _ , t∷M , _ = syntacticEqTerm X
+              _ , M≡A' = neTypeEq neA t∷M t
+          in conv X M≡A'
+
+      Three things to read off that.  The principle is about TYPING, not about
+      the algorithmic conversion: nothing in it mentions [~↑] or [~↓].  It is
+      restricted to a NEUTRAL subject, the neutrality being supplied by [ne~↓!],
+      which is [conv_ne_whnf_neutral] here.  And only the LEFT term's two
+      typings are used, so the [u : A] premise this statement used to carry is
+      not needed.
+
+      ** A correction, twice over
+
+      This statement first read "the inferred type of a neutral is below every
+      type the term has", which is false as stated: [cn_Rel] takes an arbitrary
+      typing premise and so infers whatever type the derivation chose, and with
+      [Γ = [x : Type0]] it infers [Type1] as readily as [Type0].
+
+      It was then replaced by an unrestricted re-indexing principle, carrying a
+      note that logrel-mltt gets this step for free because types there are
+      unique.  That note was wrong.  [neTypeEq] is a real theorem there, proved
+      by induction on the neutral with inversion of typing, and its application
+      case needs Pi injectivity
+      ([Definition.Typed.Consequences.Injectivity]) and substitution in a type
+      equality.  PCUIC's version needs the same two, which are the standing hard
+      lemmas of this branch; it is not free here either, but it is no worse.
+
+      ** Why [cn_Rel] keeps its typing premise
+
+      The tempting repair is to make [cn_Rel] read [lift0 (S n) decl.(decl_type)]
+      off [nth_error Γ n], so that the inferred type is principal by
+      construction and the original (O14) becomes provable.  It is the wrong
+      repair, for two reasons.
+
+      The reference does not do it: [var-refl] takes a typing premise, and
+      principality is recovered downstream by [varTypeEq] inside [neTypeEq],
+      which inverts the two typing derivations rather than constraining the
+      conversion rule.  Principality of a neutral's type is a property of
+      TYPING, so it is not something the shape of the [cn_XXX] rules has to
+      secure.
+
+      And it would cost (O12).  With the type read off the context, the
+      inferred type moves when the context does, so (O12) could only be stated
+      existentially at the two neutral layers; then [cd_ne_type] and
+      [cd_ne_ind], which pin the inferred type to the conclusion type, would no
+      longer be provable from it, and the whole [ne] / [ℕ-ins] shape the
+      reference uses at the whnf layer would have to go back to typing premises
+      plus carried neutrality.  Nothing is gained for that.
+
+      ** Where the neutrality comes from
+
+      The statement needs [whne Σ Γ t], and [cd_ne] now carries it; see the
+      note at that rule.  logrel-mltt derives it instead, by [ne~↑!] of
+      Definition/Conversion/Whnf.agda.  That extraction could be recovered here
+      at a price: [cn_Rel] would have to exclude a let bound variable and
+      [cn_Const] a transparent constant, both of which weak head reduction
+      unfolds, and [cn_CoFix] would have to move to the whnf layer, a bare
+      cofixpoint being a value rather than a neutral.  Carrying the premise is
+      cheaper, and is what [cn_App] already does. *)
+  Definition NeTypeEqStatement :=
+    forall (Σ : global_env_ext) Γ t A B,
+      wf Σ -> whne Σ Γ t ->
+      Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B ->
+      ∑ s, Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s.
+
+  (** The consequence, [cd_ne]'s obligation.  The comparison of the two types
+      is asked at [Cumul] because that is the side [cumul_Cumul] consumes; the
+      statement above is universally quantified in [A] and [B], so instantiating
+      it both ways gives the equality when it is wanted. *)
+  Definition ConvTypeIndependenceStatement :=
     forall (Σ : global_env_ext) Γ t u M A,
-      wf Σ ->
-      Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
+      wf Σ -> whne Σ Γ t ->
+      Σ ;;; Γ ⊢ t ≤S[Conv] u : M ->
       Σ ;;; Γ |- t : A ->
-      ∑ s, (Σ ;;; Γ |- A : tSort s) × (Σ ;;; Γ ⊢ M ≤S[Cumul] A : tSort s).
+      Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
 
   (** (O12) Stability under context conversion, which symmetry at [cd_Prod]
       needs: the codomain premise lives in [Γ ,, vass na a] and the swapped

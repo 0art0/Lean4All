@@ -1272,7 +1272,7 @@ obstacles left in `whred1_cumulSpec`, and that obstacle is now a different
 shape: the argument's type is fixed by the redex rather than re-indexed by the
 induction. Whether it closes is the next thing to try.
 
-### OPEN: the matching `whne` case needs a decision, not just an edit
+### RESOLVED (see section 29): the matching `whne` case
 
 Nicolas also asked for `whne` to be fixed. It does need a new case, and the
 reason is exactly the change above: with the relevance on the argument, a
@@ -1304,11 +1304,517 @@ still steps by `wh_fix_arg`. Requiring `whnf Σ Γ a` makes `whne` and `whnf`
 mutually inductive, which is a restructuring of both and of every proof that
 inverts them.
 
-My recommendation is (1) plus the mutual restructuring, on the grounds that
-`relevance_exclusive` is a smaller and more clearly true statement than
-anything else currently open, and that (2) trades away a theorem that is
-already proved. But it is a real fork and the cost falls in a different place
-each way.
+My recommendation was (1) plus the mutual restructuring, and that is what was
+chosen; section 29 records what it cost.
+
+---
+
+### 29. `HEAD`, the matching `whne` case, option (1)
+
+Option (1) of the OPEN entry above, as instructed. `whne` gains a fourth
+stuck-fixpoint case, and `whne` and `whnf` become **mutually inductive**.
+
+```
+| whne_tFix_irrel mfix idx args narg fn a Targ :
+    unfold_fix mfix idx = Some (narg, fn) ->
+    nth_error args narg = Some a ->
+    whnf Γ a ->
+    typing Σ Γ a Targ -> is_irrelevant typing Σ Γ Targ ->
+    whne Γ (mkApps (tFix mfix idx) args)
+```
+
+The `whnf Γ a` premise is what makes it mutual, and it is not decoration: a
+*reducible* argument of irrelevant type still steps, by `wh_fix_arg`. Both
+premises are needed to rule out both fixpoint rules.
+
+**The assumption this buys, and where it is confined.**
+`relevance_exclusive Σ` says a term cannot have both a relevant and an
+irrelevant type. It is stated in `Conversion/PCUICNormal.v` and taken as a
+hypothesis by exactly the results that must rule out a fixpoint being at once
+fireable and stuck: `whne_whred1`, `whnf_whred1`, `whnf_unique`, and their two
+clients `red_typed_whnf_unique` and `conv_check_neutral_type_inv`. Nothing else
+sees it. It is uniqueness of the relevance of a term, which
+`Conversion/PCUICSortRelevance.v` isolates.
+
+**What had to be restructured.**
+
+- `whne_whred1` and `whnf_whred1` are now one mutual induction,
+  `whne_whnf_whred1`, over `whne_whnf_mutrect`. The new case needs exactly the
+  other half's conclusion for its argument, which is why they cannot be
+  separated.
+- `whne_ctx` and `whnf_ctx` likewise become one mutual lemma, and they now need
+  the **decorated** `cumul_ctx` and `wf_local Σ Δ`, not only `ctx_bodies_eq`,
+  because the new case carries a typing derivation. O12's `whne_cc` and
+  `whnf_cc` pass the bundle they already had, so O12 itself is unchanged.
+- `whred1_tFix_stuck`, the helper behind all the stuck cases, had its third
+  hypothesis generalised from `isConstruct_app a = false` to "`wh_fix` cannot
+  fire at this argument". A neutral argument discharges that because it is not
+  constructor headed; an argument of irrelevant type discharges it by
+  `relevance_exclusive`. One helper now serves both.
+- `whne_tFix_inv` gains a fourth disjunct, and the fixpoint branch of
+  `whnf_app_progress` a fourth case.
+
+**Everything else survives**: determinism, uniqueness of weak head normal
+forms, progress, termination and O12 are all still proved, admit-free, on the
+two guard axioms. Note that `whnf_or_step` cannot itself produce the new case,
+since irrelevance is not decidable from the syntax; such a term is still
+reported as blocked there, which is correct, since progress is a statement
+about what the strategy does rather than about which terms are normal.
+
+---
+
+### 30. `HEAD`, the fixpoint case of O2 closes, and what is left
+
+**`whred1_cumulSpec_fix` is proved**, six lines. It is the `wh_fix` case of O2
+and the payoff of section 28: both `cumul_fix` and `wh_fix` now speak of the
+type of the **structural argument**, the same type, so there is nothing to
+bridge. Before the move, one asked for relevance of the ambient type index and
+the other supplied relevance of a possibly different type of the same term, and
+bridging them was uniqueness of types.
+
+**O2's list of hard cases is now two, and neither is about reduction**:
+`wh_beta` needs inversion at `tLambda`, `wh_zeta` needs validity. Everything
+else in that induction is a congruence or a rule whose `cumulSpec0` counterpart
+concludes at a type supplied by a typing premise.
+
+## What is next, in order
+
+**1. O4's neutral case needs a decision, and it is the same shape as the last
+two.** With `cd_ne_type` simplified (section 27),
+`conv_whnf_neutral_type_inv` gives `Σ ;;; Γ ⊢ A ~W[Conv] C ▹ tSort S` and O4
+needs `whne Σ Γ C`, because `ne-ins` requires its type to be neutral. I
+investigated the obvious route, "a `conv_ne` relates neutrals", and **it is
+false as the rules stand**:
+
+- `cn_Rel` does not record that the variable has no body, and `cn_Const` does
+  not record that the constant has none. Both are correct additions and mirror
+  `whne_tRel` and `whne_tConst`.
+- `cn_App` is the real obstruction. It compares `tApp t a` with `tApp t' a'`
+  whenever the heads are related, including when the head is a fixpoint about
+  to fire, in which case the application is not neutral at all. The weaker
+  statement "`conv_ne` PRESERVES neutrality" fails at the same place, because
+  the arguments are compared by the CHECKING judgement, which carries no
+  neutrality.
+
+  This is not unsoundness; it is `conv_ne` being larger than the neutrals, the
+  safe direction for completeness. But it means O4 cannot read neutrality of
+  the right-hand side off the comparison without a side condition on `cn_App`.
+
+In logrel-mltt the corresponding step of `convConv` gets "a whnf convertible to
+a neutral type is neutral" from the logical relation. **The cheapest analogue
+here is to give `cn_App` the condition that keeps it inside the neutrals**, but
+that is a rule change and belongs to you.
+
+**2. O14**, principality of the inferred type of a neutral, which O3 has needed
+since `cd_ne` took its `ne-ins` shape, and which O4 needs through O3.
+
+**3. O4 itself**, once 1 and 2 are settled. Every other ingredient is proved:
+injectivity of Pi and of applied inductives (section 22), O12 (section 25).
+
+**4. The two remaining cases of O2**, inversion at `tLambda` and validity, and
+`record_eta_spine`, which wants the spine machinery. These are the same cluster
+the 15 remaining half-obligations of `PCUICCumulTyping.v` wait on.
+
+---
+
+### 31. `HEAD`, `cn_App` keeps the neutral judgement inside the neutrals
+
+Nicolas's diagnosis, and his proposal to make it a side condition of `cn_App`
+that the head is not a fixpoint about to fire. Two things came out of trying
+it, one of them a correction to the proposal.
+
+**The condition has to mention the ARGUMENT, not only the head.** A fixpoint
+waiting for exactly one more argument does not fire on a NEUTRAL argument, so
+excluding fix-headed heads outright would lose those comparisons, which are
+legitimate. And it does not fire on a lambda either, but such a term is ill
+typed and is not neutral, so no condition on the head alone separates the two
+cases. Nicolas's own remark points at the fix: when the terms are in weak head
+normal form the bad configuration cannot arise, and what is missing is that the
+rule does not record it. So the rule records it:
+
+```
+| cn_App : forall t t' a a' na A B s,
+    typing Σ Γ (tProd na A B) (tSort s) ->
+    Σ ;;; Γ ⊢ t ~↓[Conv] t' ▹ tProd na A B ->
+    Σ ;;; Γ ⊢ a ≤↑[Conv] a' : A ->
+    whne Σ Γ (tApp t a) -> whne Σ Γ (tApp t' a') ->
+    Σ ;;; Γ ⊢ tApp t a ~↑[pb] tApp t' a' ▹ B {0 := a}
+```
+
+It costs nothing where the rule is used: `cc_red` hands `conv_whnf` weak head
+normal forms, and a normal form whose head is a fixpoint is already one of the
+four stuck cases of `whne`.
+
+**`conv_ne_neutral` is proved**, and it is a PRESERVATION statement, not
+"`conv_ne` relates neutrals". The latter is false and will stay false:
+`cn_Fix` compares two bare fixpoints, which are neutral, but `cn_CoFix`
+compares two cofixpoints, which are values. Stated as
+`t ~N u ▹ T -> whne Σ Γ t -> whne Σ Γ u`, the cofixpoint case is discharged by
+the hypothesis being impossible, and `cn_Rel` and `cn_Const` need no new
+premises, because the hypothesis already carries what they would have had to
+record.
+
+**`conv_whnf_neutral_type_inv` gives `whne Σ Γ C` again**, so **O4's `cd_ne`
+case is unblocked**: moving `cd_ne` from `A` to a convertible `C` is re-typing
+both sides by `type_Cumul` over O3, plus this. Four small `whne` inversions
+landed in `Conversion/PCUICNormal.v` to support it (`whne_tConst_instance`,
+`whne_tCase_inv`, `whne_tProj_inv`, `whne_tFix_bare`), each a `depelim` whose
+fixpoint cases are discharged by a head clash.
+
+---
+
+### 32. `HEAD`, O14 was false as stated, and O4 is blocked at `cd_ne_type`
+
+I went to prove O14 and it does not hold. The corrected statement is in place
+and it does discharge what it was for, but the investigation turned up a
+tension that is yours to resolve, so both findings are here rather than acted
+on.
+
+**O14 as stated was false.** It read "the inferred type of a neutral is below
+every type the term has", i.e. principality. But `cn_Rel` takes an arbitrary
+typing premise,
+
+```
+| cn_Rel : forall n A, typing Σ Γ (tRel n) A -> Σ ;;; Γ ⊢ tRel n ~↑[pb] tRel n ▹ A
+```
+
+so the inferred type of a variable is whatever type the derivation chose, not
+the principal one. With `Γ = [x : Type0]` the rule infers `Type1` as readily as
+`Type0`, and `Type1 ≤ Type0` is false. Making it principal would mean reading
+the type off the context again, which is exactly what O12 needed removing. In
+logrel-mltt the step is free because types there are unique; PCUIC has
+cumulativity and they are not.
+
+**O14 is now `ConvTypeIndependenceStatement`**: a conversion may be re-indexed
+at any type both sides have,
+
+```
+Σ ;;; Γ ⊢ t ≤S[Conv] u : M -> Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
+Σ ;;; Γ ⊢ t ≤S[Conv] u : A
+```
+
+This is a statement about the declarative relation alone, it is admissible
+rather than derivable (`cumul_Cumul` moves the index only along a conversion
+between the two types, and there is none between two arbitrary types of one
+term), and **it closes O3's `cd_ne` case in one line**.
+
+**O4 is blocked at `cd_ne_type`, and this is machine-checked.** After section
+27 that rule reads `t ~↓[Conv] u ▹ tSort s -> t ≤↓[pb] u : tSort s`, so its
+inferred type IS its conclusion type. O4 has to move the conclusion from
+`tSort s` to a convertible `tSort s'` with `s ≤ s'`, and
+`conv_whnf_neutral_at_sort_inv` (proved) says what is available at a sort type
+with two neutral subjects: `cd_Refl`, `cd_ne_type` itself, or proof
+irrelevance. `cd_Refl` needs the two terms equal; `cd_ne_type` would need the
+comparison at `tSort s'` already, which determinism of the strategy forbids.
+So under strict cumulativity of sorts the case cannot be closed.
+
+**The fork, and my reading of it.** The two shapes trade the difficulty between
+O3 and O4:
+
+| `cd_ne_type` shape | O3 | O4 |
+|---|---|---|
+| `ne`, inferred = conclusion (section 27, current) | free | blocked, above |
+| typing premises + carried `whne` (section 23) | needs O14 | free |
+
+The argument I gave for the `ne` shape was that it made O3 free for these
+rules. **That argument is now weaker than it looked**, because `cd_ne` needs
+O14 regardless, and the *same* O14 discharges the typing-premise shape of
+`cd_ne_type` and `cd_ne_ind` as well. So paying O14 once buys O3 for all three
+neutral rules, and the typing-premise shape additionally unblocks O4.
+
+**The same blockage at `cd_ne_ind`, with one escape.**
+`conv_whnf_neutral_at_ind_inv` is also proved, and at an applied inductive type
+with two neutral subjects the rules are `cd_Refl`, `cd_ne_ind` itself, proof
+irrelevance, and, **only when the inductive is a record**, `cd_eta_record`,
+which applies to any two terms. So the record case has a way out that the sort
+case does not; for a non-record inductive the situation is exactly the sort
+one.
+
+**Scope of the proposed change.** Only `cd_ne_type` and `cd_ne_ind` are at
+issue, the neutral rules at a SORT and at an INDUCTIVE type. `cd_ne`, the
+neutral rule at a NEUTRAL type, is already in the `ne-ins` shape and would not
+move. On the evidence I would put those two back to typing premises with
+carried neutrality and pay O14 once, since `cd_ne` needs O14 regardless and the
+same O14 discharges all three. But that reverses a deliberate choice, so it is
+recorded rather than made.
+
+---
+
+### 33. `HEAD`, O14 is `neTypeEq`, `cn_Rel` keeps its typing premise
+
+**The question.** Nicolas proposed inlining `type_Rel`'s premises into
+`cn_Rel`, so that it concludes at `lift0 (S n) decl.(decl_type)` rather than at
+a type an arbitrary typing premise supplies, on the ground that "if we want the
+neutral infer principal type lemma, we need all `cn_XXX` rules to not rely on
+typing premises".
+
+**DECISION: keep `cn_Rel` as it is.** The premise of that reasoning does not
+hold, and the reference settles it directly.
+
+**What the reference does.** logrel-mltt's `var-refl`, in
+`Definition/Conversion.agda`, is
+
+    var-refl : Γ ⊢ var x ∷ A → x ≡ y → Γ ⊢ var x ~ var y ↑ A
+
+a typing premise, exactly as here. Principality is recovered downstream, and
+not from the conversion rules at all: `Definition/Typed/Consequences/NeTypeEq.agda`
+proves
+
+    neTypeEq : Neutral t → Γ ⊢ t ∷ A → Γ ⊢ t ∷ B → Γ ⊢ A ≡ B
+
+by induction on the neutral with inversion of TYPING, its variable case being
+`varTypeEq`, which reads `nth_error` off the two typing derivations. So
+principality of a neutral's type is a property of typing, and the shape of the
+`cn_XXX` rules does not have to secure it.
+
+**This is exactly O14.** `Definition/Conversion/Soundness.agda` discharges
+`ne-ins` with
+
+    let whnfM , neA , neB = ne~↓! x₁
+        X = soundness~↓! x₁
+        _ , t∷M , _ = syntacticEqTerm X
+        _ , M≡A' = neTypeEq neA t∷M t
+    in conv X M≡A'
+
+which is the `cd_ne` case of O3 line for line. Three things follow, all now in
+the code:
+
+- O14 splits into `NeTypeEqStatement`, the PCUIC analogue of `neTypeEq`, and
+  `ConvTypeIndependenceStatement`, its consequence.
+  `ne_type_eq_implies_type_independence` in `PCUICAlgoConvProps.v` derives the
+  second from the first in four lines, via `cumulSpec0_typing` and
+  `cumul_Cumul`. **Proved.**
+- The re-indexing is restricted to a NEUTRAL subject. The unrestricted version
+  recorded in section 32 was more than is needed and more than is true of the
+  reference.
+- Only the LEFT term's two typings are used, so O14's old `u : A` premise is
+  gone.
+
+**A correction to what section 32 recorded.** The note at O14 claimed
+logrel-mltt gets this step for free because types are unique there. That is
+wrong: `neTypeEq` is a real theorem, and its application case needs Pi
+injectivity and substitution in a type equality. PCUIC needs the same two,
+which are the standing hard lemmas of this branch. O14 is not free there
+either, but it is no worse here.
+
+**SPEC CHANGE: `cd_ne` gains `whne Σ Γ t` and `whne Σ Γ u`.** `neTypeEq` needs
+neutrality of the subject, and logrel-mltt derives it by `ne~↑!` of
+`Definition/Conversion/Whnf.agda`. That extraction fails here at three rules
+whose subjects PCUIC does not consider neutral and logrel-mltt does not have:
+`cn_Rel` at a let bound variable, which `wh_rel` unfolds; `cn_Const` at a
+transparent constant, which `wh_delta` unfolds; and `cn_CoFix`, whose subject
+is a value, a cofixpoint being unfolded only when a `tCase` or a `tProj`
+demands it. So the neutrality is carried, exactly as `cn_App` already carries
+its own for the analogous reason. Recovering the extraction instead would mean
+constraining `cn_Rel` and `cn_Const` and moving `cn_CoFix` to the whnf layer;
+recorded as an option, not taken.
+
+**Consequences for the section 32 fork: it is closed, in favour of the
+simplification.** Reading the type off the context would have made the inferred
+type move under context conversion, so O12 could only have been stated
+existentially at the two neutral layers, and `cd_ne_type` and `cd_ne_ind`,
+which pin the inferred type to the conclusion type, would have stopped being
+provable from it. Keeping `cn_Rel`'s typing premise keeps O12 as proved in
+`PCUICAlgoConvCtx.v` and keeps those two rules in the `ne` / `ℕ-ins` shape the
+reference uses. What section 32 called blocked is O4's neutral case, and that
+is now the same obligation as everything else here: inversion.
+
+**Build.** Green, PCUIC and SafeChecker. Every conversion file admit free
+except the two standing `Admitted`s of `PCUICAlgoConvSound.v`.
+
+---
+
+### 34. `HEAD`, two pinned type indices refute O4, and both are unpinned
+
+Walking O4's case analysis found two rules whose conclusion type is pinned
+syntactically. A pinned index gives the comparison at one type and at no other,
+which is exactly what type conversion has to move, so each is a counterexample
+to O4. `cd_Sort` had already been unpinned for this reason (section 12); these
+two were missed.
+
+**SPEC CHANGE 1: `cd_ne_type` and `cd_ne_ind` leave the inferred type
+existential.** This reverses the simplification of section 32 and adopts what
+section 32 recommended, on evidence rather than on judgement. The
+counterexample, with `Γ = [f : Nat -> Type0, n : Nat]`:
+
+    t = f n                        u = f ((fun x : Nat => x) n)
+
+Both are neutral, `cn_App` compares the arguments at the checking layer, which
+reduces the redex away, and the inferred type is `tSort s0`. The pinned rule
+gives `t ≤D[Conv] u : tSort s0`. Both terms also have type `tSort s1` for
+`s0 < s1`, so O4 demands `t ≤D[Conv] u : tSort s1`, and nothing produces it:
+`cd_Refl` needs `t = u`, `cd_PI` needs `tSort s1` irrelevant, `cd_ne` needs
+`tSort s1` neutral, and the pinned rule needs the inferred type to BE
+`tSort s1`, which it is not, the inferred type being the unique weak head
+normal form of the type `cn_App` reads off. The same construction with
+`list nat` against `list ((fun x => x) nat)` refutes the pinned `cd_ne_ind`,
+where `cd_eta_record` is an escape only at record types.
+
+Why logrel-mltt can pin `ne` and `ℕ-ins` and we cannot: `U≡A-whnf` and `ℕ≡A` of
+`Definition/Typed/Consequences/Equality.agda` say a weak head normal form equal
+to `U` IS `U`, syntactically, because there is one universe per level and one
+inductive type. PCUIC has a lattice of sorts and `cd_Sort` relates
+syntactically different ones.
+
+The three neutral rules are now uniform, all in the `ne-ins` shape with typing
+premises, carried neutrality of both subjects, and an existential inferred
+type, and the single O14 of section 33 discharges all three in O3.
+
+**SPEC CHANGE 2: `cd_Prod` concludes at `tSort S` under a universe bound**
+rather than at the pinned `tSort (Sort.sort_of_product s1 s2)`. Two new
+premises, `wf_sort Σ (Sort.sort_of_product s1 s2)` and `wf_sort Σ S`, plus
+`compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S`, exactly mirroring
+`cd_Sort`. O3 closes it the way it closes `cd_Sort`: `cumul_Prod` at the pinned
+sort, then `cumul_Cumul` over a `cumul_Sort`. `cumul_Prod` in the specification
+stays pinned, and should: the specification has `cumul_Cumul` to re-index, and
+the algorithmic system deliberately does not.
+
+**Knock-on.** `conv_whnf_tProd_inv` and `conv_check_tProd_inv` in
+`PCUICAlgoConvProps.v` returned `S = Sort.sort_of_product s1 s2` and now return
+the bound. `conv_whnf_neutral_at_sort_inv` and `conv_whnf_neutral_at_ind_inv`
+were written as evidence that O4 is blocked at the pinned neutral rules; they
+now return the inferred type existentially and read as the positive case
+analysis O4 performs.
+
+**Build.** Green, PCUIC and SafeChecker, admits unchanged.
+
+---
+
+### 35. `HEAD`, O4 is proved, in `Conversion/PCUICAlgoConvType.v`
+
+**O4 holds**, as `algo_type_conversion`, at the type of
+`AlgoTypeConversionStatement`, admit free, under seven named hypotheses and
+nothing else. The file is 300 lines.
+
+**Why it is much smaller than logrel-mltt's.** The reference proves the same
+thing in `Definition/Conversion/Conversion.agda` from a DECLARATIVE type
+equality `Γ ⊢ A ≡ B`, so every case has to recover the shape of `B` from that
+equality. That is what `Definition/Typed/Consequences/Equality.agda` is for
+(`ℕ≡A`, `U≡A-whnf`, `ne≡A`, `Π≡A`), and the `η-eq` case additionally needs
+`injectivity` to split `Π F ▹ G ≡ Π F′ ▹ G′`.
+
+O4 here is stated over the ALGORITHMIC comparison `A ≤A[Cumul] B : tSort S`,
+which is already syntax directed: casing on it hands over the shape of both
+sides and the comparisons of their components in one step. So none of
+`Consequences/Equality.agda` is needed, and **Pi injectivity is not needed
+either**: what `injectivity` extracts there, `cd_Prod` simply carries here.
+That is the payoff of not stating O4 over the declarative relation, and it is
+worth keeping in mind for O5 and O8.
+
+**Shape of the proof.** One lemma, `conv_whnf_type_shape`, does the eleven-way
+case analysis once and returns the five ways two types can be related: equal,
+both neutral, two sorts under a bound, two products with their components
+compared, or two applied inductives. Six rules of `conv_whnf` cannot explain a
+comparison whose type index is a sort; four fall to a syntactic clash, one to
+`no_sort_at_sProp` and one to `hConstr`. The main result is then the four
+judgement mutual induction, with the trivial motive on the two neutral layers,
+since those INFER their type and there is nothing for type conversion to move.
+
+**The seven hypotheses.**
+
+1. `relevance_exclusive Σ`, already isolated in `Conversion/PCUICNormal.v`.
+2. `no_sort_at_sProp`, already isolated in `Conversion/PCUICSortRelevance.v`: a
+   sort is never itself of an irrelevant sort. Without it `cd_PI` could be why
+   two TYPES are related, and then the relation between them carries nothing.
+3. `hConstr`: a constructor spine is not a type. Same role, for `cd_Construct`
+   read as a comparison of two types. OPEN, and it is typing inversion.
+4. `hRelUniq`: the relevance of the sort a term inhabits does not depend on
+   which typing derivation is used. This moves `cd_PI`'s `is_irrelevant` from
+   the old type index to the new one. OPEN.
+5. and 6. O3 at its two checking layers, which is where the `cumulSpec0`
+   derivations `type_Cumul` consumes come from.
+7. `hProjTypes`, the `cd_eta_record` case: moving that rule to a convertible
+   inductive type means moving each projection comparison from
+   `subst0 (t :: rev args) pd.(proj_type)@[univ]` to the same with `args'` and
+   `univ'`, and `cd_Ind` relates `args` to `args'` but says nothing about the
+   two substituted projection types. This is congruence of substitution for the
+   algorithmic relation, which this branch does not have. OPEN.
+
+`cumul_Sym`'s conclusion is at an arbitrary `pb`, so no separate `Conv` implies
+`Cumul` for the specification was needed at `cd_eta_fun`; O3 followed by
+`cumul_Sym` gives the context conversion O12 wants directly.
+
+**Build.** Green, PCUIC and SafeChecker. The new file is admit free.
+
+---
+
+### 36. `HEAD`, O5's residual becomes algorithmic, and `red_typed_to_whnf`
+
+**DECISION: `ConvNeSymStatement` returns the ALGORITHMIC comparison of the two
+inferred types, not the declarative one.** It read
+
+    ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s)
+
+and now reads `≤A` in place of `≤S`.
+
+**Why.** logrel-mltt's `sym~↑` returns the declarative `Γ ⊢ A ≡ B`, and pays
+for it in `app-cong`: the head's symmetric comparison then infers a type only
+declaratively equal to `Π F ▹ G`, so recovering a product needs `Π≡A` of
+`Consequences/Equality.agda` and then `injectivity`. `Symmetry.agda` imports
+both. With the algorithmic residual, `cn_App` cases on
+`tProd na A B ≤A[Conv] C : tSort s` with `conv_check_tProd_inv`, which is
+already proved and hands over the shape of `C` and the comparisons of its
+domain and codomain in one step. **This is the same move that made O4 free of
+Pi injectivity, and it works here for the same reason.**
+
+**What it costs, and why that is now affordable.** The `cn_Rel` and `cn_Const`
+cases have to produce a reflexive `A ≤A[Conv] A : tSort s`, and `cc_red` can
+only do that by exhibiting the weak head normal form of `A`. That cost is the
+reason the statement previously said `≤S`; the note recorded it as pointing at
+a lemma `conv_ne_sym_needs_whnf` in `PCUICAlgoConvProps.v`, which does not
+exist and never did, so it was an observation rather than a machine-checked
+obstruction. It is now paid for outright.
+
+**New: `red_typed_to_whnf`** in `Conversion/PCUICWhnfProgress.v`.
+`whred_whnf_or_blocked` there produces a bare `whred` sequence, which is all
+progress and termination give on their own; what the algorithmic conversion
+consumes is a `red_typed` sequence, since `cc_red` and `cnw_red` want a typing
+derivation at every term. The only thing needed to upgrade one to the other is
+subject reduction for a SINGLE strategy step, isolated as
+`whred1_subject_reduction`, which is O1 restricted to `whred1` and at a fixed
+type index. Proved by recursion on the accessibility witness, admit free. O8
+has to build `cc_red` derivations anyway, so this is not work spent only on O5.
+
+**Where O5 stands.** The four cases have been walked. `cc_red`, `cd_Refl`, the
+three neutral rules, `cd_PI`, `cd_eta_fun`, `cd_Sort`, `cd_Prod`, `cd_Ind`,
+`cd_Construct`, `cn_Rel`, `cn_Const`, `cn_Fix`, `cn_CoFix` and `cnw_red` are
+mechanical given O3, O4, O6, O12 and `red_typed_to_whnf`. The three neutral
+rules are trivial precisely because section 34 made their inferred type
+existential; logrel-mltt needs `U≡A-whnf` and `ℕ≡A` at the corresponding `ne`
+and `ℕ-ins` cases.
+
+**One structural lemma is missing, and it is the same one three times over.**
+`cn_App` must relate `B {0 := a}` to `B' {0 := a'}` from
+`Γ ,, vass na A ⊢ B ≤A[Conv] B' : tSort s` and `a ≤A[Conv] a' : A`; `cn_Proj`
+and `cn_Case` need the same on their substituted types; and `cd_eta_record`
+needs the projection comparison moved from `subst0 (t :: rev args) ...` to
+`subst0 (u :: rev args) ...`. This is **congruence of substitution for the
+algorithmic relation**, which the branch does not have. It is also exactly
+O4's parked `hProjTypes`. Worth proving once, as its own lemma, rather than
+assumed four times.
+
+**A second finding, and it is a SPEC gap: `cn_Case` cannot be symmetrized as
+it stands.** Rebuilding that rule with the two sides swapped needs its typing
+premises for the RIGHT predicate `p'`, namely
+`typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps)`, `case_side_conditions` at
+`p'` and `case_branch_typing` at `p'`, and the rule carries them only for `p`.
+This is exactly the situation design note section 7 records for `cd_Prod`,
+which carries the mirror premise `lift_typing typing Σ Γ (j_vass_s na' a' s1)`
+precisely so that symmetry can rebuild it, and which `cd_Ind` and
+`cd_Construct` also carry. `cn_Case` was left without one.
+
+**PROPOSED, not yet made:** give `cn_Case` the mirror premises, quantifying a
+second `indices'` and `predctx'` for `p'`. O3 discharges them by not using
+them, as it already does for `cd_Prod`, `cd_Ind` and `cd_Construct`; O12
+transports them with the `csc_ccx` and `cbt_ccx` it already has. The one part
+that needs care is that symmetry's head comparison arrives via the inversion of
+`mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices) ≤A[Conv] C`, and that
+`C`'s spine has to be identified with `p'.(pparams) ++ indices'`, which is a
+constraint between the inversion's output and `cumul_predicate`'s components
+rather than something the mirror premises give on their own.
+
+Everything else in O5 is mechanical. O5 is therefore blocked on exactly two
+things, one lemma and one spec change, both named above.
 
 ---
 

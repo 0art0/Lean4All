@@ -88,8 +88,13 @@ Inductive whne (Γ : context) : term -> Type :=
 | whne_tApp f a :
     whne Γ f -> isFixApp f = false -> whne Γ (tApp f a)
 
-(** A stuck fixpoint, in the three ways it can be stuck: no unfolding, too few
-    arguments, or a recursive argument that is itself neutral. *)
+(** A stuck fixpoint, in the four ways it can be stuck: no unfolding, too few
+    arguments, a recursive argument that is itself neutral, or a recursive
+    argument that is a normal form of IRRELEVANT type.  The fourth is what
+    makes [whne] and [whnf] mutual, and it appeared when [wh_fix] moved its
+    relevance premise onto the structural argument: such a fixpoint no longer
+    fires however canonical the argument is, so it is a normal form and the
+    algorithmic conversion has to be able to reach it. *)
 | whne_tFix_undef mfix idx args :
     unfold_fix mfix idx = None -> whne Γ (mkApps (tFix mfix idx) args)
 | whne_tFix_short mfix idx args narg fn :
@@ -100,16 +105,22 @@ Inductive whne (Γ : context) : term -> Type :=
     unfold_fix mfix idx = Some (narg, fn) ->
     nth_error args narg = Some a -> whne Γ a ->
     whne Γ (mkApps (tFix mfix idx) args)
-
+| whne_tFix_irrel mfix idx args narg fn a Targ :
+    unfold_fix mfix idx = Some (narg, fn) ->
+    nth_error args narg = Some a ->
+    (* normal, so [wh_fix_arg] does not fire either *)
+    whnf Γ a ->
+    typing Σ Γ a Targ -> is_irrelevant typing Σ Γ Targ ->
+    whne Γ (mkApps (tFix mfix idx) args)
 
 | whne_tCase ci p c brs : whne Γ c -> whne Γ (tCase ci p c brs)
-| whne_tProj p c : whne Γ c -> whne Γ (tProj p c).
+| whne_tProj p c : whne Γ c -> whne Γ (tProj p c)
 
 (** A WEAK HEAD NORMAL FORM: a neutral term, or a value, i.e. a term whose head
     former is a canonical one.  A [tCoFix] application is a value: it is only
     unfolded when a [tCase] or a [tProj] demands it, and those are the
     [wh_cofix_*] rules, not a step of the cofix itself. *)
-Inductive whnf (Γ : context) : term -> Type :=
+with whnf (Γ : context) : term -> Type :=
 | whnf_ne t : whne Γ t -> whnf Γ t
 | whnf_tSort s : whnf Γ (tSort s)
 | whnf_tProd na A B : whnf Γ (tProd na A B)
@@ -121,6 +132,10 @@ Inductive whnf (Γ : context) : term -> Type :=
 
 Derive Signature for whne.
 Derive Signature for whnf.
+
+Scheme whne_rect' := Induction for whne Sort Type
+  with whnf_rect' := Induction for whnf Sort Type.
+Combined Scheme whne_whnf_mutrect from whne_rect', whnf_rect'.
 
 End Normal.
 
@@ -539,7 +554,8 @@ End Determinism.
 (* ========================================================================== *)
 
 Section NoStepWhnf.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+        {hrel : relevance_exclusive Σ}.
 
 (** A neutral term has no canonical head former.  Same shape as
     [whred1_not_value_head], and it is what rules out a constructor or a cofix
@@ -601,7 +617,11 @@ Qed.
 Lemma whred1_tFix_stuck {Γ mfix idx narg fn a} :
   unfold_fix mfix idx = Some (narg, fn) ->
   (forall w, Σ ;;; Γ |- a ⇝w w -> False) ->
-  isConstruct_app a = false ->
+  (* [wh_fix] cannot fire at this argument.  A NEUTRAL argument closes this
+     because it is not constructor headed; an argument of IRRELEVANT type
+     closes it because relevance and irrelevance are exclusive. *)
+  (forall Targ, typing Σ Γ a Targ -> is_relevant typing Σ Γ Targ ->
+     isConstruct_app a = true -> False) ->
   forall args v, nth_error args narg = Some a ->
   Σ ;;; Γ |- mkApps (tFix mfix idx) args ⇝w v -> False.
 Proof using Type.
@@ -633,7 +653,11 @@ Proof using Type.
         rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
         cbn in e'. discriminate e'.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
-        noconf hhd. subst args0. congruence.
+        noconf hhd. subst args0.
+        match goal with
+        | ht : typing Σ Γ ?y _, hr : is_relevant _ _ Γ _,
+          hc : isConstruct_app ?y = true |- _ => exact (hnc _ ht hr hc)
+        end.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
         noconf hhd. subst args0. now eapply hns.
       * eapply whred1_tFix_short; [exact hu| |eassumption]. lia.
@@ -641,6 +665,49 @@ Proof using Type.
       exfalso. rewrite nth_error_app2 in hnth; [lia|].
       destruct (narg - #|args|) as [|k] eqn:ek; [lia|].
       cbn in hnth. destruct k; cbn in hnth; discriminate.
+Qed.
+
+(** Three small inversions.  Each is a [depelim] whose fixpoint cases are
+    discharged by the head clash, which is why they are worth stating once. *)
+Ltac whne_fix_head_clash :=
+  exfalso;
+  match goal with
+  | H : mkApps (tFix _ _) _ = _ |- _ =>
+      pose proof (f_equal head H) as e';
+      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e';
+      cbn in e'; discriminate e'
+  | H : _ = mkApps (tFix _ _) _ |- _ =>
+      pose proof (f_equal head (eq_sym H)) as e';
+      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e';
+      cbn in e'; discriminate e'
+  end.
+
+Lemma whne_tConst_instance {Γ c u u'} :
+  whne Σ Γ (tConst c u) -> whne Σ Γ (tConst c u').
+Proof using Type.
+  intro h. depelim h.
+  1: eapply whne_tConst; eassumption.
+  1: now apply whne_tConst_free.
+  all: whne_fix_head_clash.
+Qed.
+
+Lemma whne_tCase_inv {Γ ci p c brs} :
+  whne Σ Γ (tCase ci p c brs) -> whne Σ Γ c.
+Proof using Type.
+  intro h. depelim h; try whne_fix_head_clash; assumption.
+Qed.
+
+Lemma whne_tProj_inv {Γ p c} : whne Σ Γ (tProj p c) -> whne Σ Γ c.
+Proof using Type.
+  intro h. depelim h; try whne_fix_head_clash; assumption.
+Qed.
+
+Lemma whne_tFix_bare {Γ mfix idx} : whne Σ Γ (tFix mfix idx).
+Proof using Type.
+  destruct (unfold_fix mfix idx) as [[narg fn]|] eqn:hu.
+  - eapply (whne_tFix_short _ _ _ _ [] narg fn); [exact hu|].
+    now rewrite nth_error_nil.
+  - eapply (whne_tFix_undef _ _ _ _ []). exact hu.
 Qed.
 
 (** A lambda is not neutral.  Only the three fixpoint constructors survive
@@ -651,55 +718,6 @@ Proof using Type.
   all: pose proof (e' := f_equal head H);
        rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e';
        cbn in e'; discriminate e'.
-Qed.
-
-Lemma whne_whred1 {Γ t v} : whne Σ Γ t -> Σ ;;; Γ |- t ⇝w v -> False.
-Proof using wfΣ.
-  intro hn. revert v. induction hn; intros v h.
-
-  - (* whne_tRel: the variable has no body *)
-    depelim h. rewrite e in e0. discriminate e0.
-  - (* whne_tRel_free *)
-    depelim h. rewrite e in e0. cbn in e0. discriminate e0.
-  - (* whne_tVar *) depelim h.
-  - (* whne_tEvar *) depelim h.
-  - (* whne_tConst: the constant has no body *)
-    depelim h.
-    unshelve eapply declared_constant_to_gen in d, d0; tea.
-    pose proof (declared_constant_inj _ _ d d0). subst decl0. congruence.
-  - (* whne_tConst_free *) depelim h. now eapply f.
-
-  - (* whne_tApp: the head is neutral and not a fixpoint spine *)
-    depelim h.
-    + (* beta: a lambda is not neutral *) exfalso. now eapply whne_tLambda_False.
-    + (* the fixpoint fires: excluded by [isFixApp f = false] *)
-      exfalso. unfold isFixApp in e.
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
-    + (* the recursive argument steps: same exclusion *)
-      exfalso. unfold isFixApp in e.
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
-    + (* the head steps *) now eapply IHhn.
-
-  - (* whne_tFix_undef *) now eapply whred1_tFix_undef.
-  - (* whne_tFix_short: too few arguments *)
-    eapply whred1_tFix_short; [eassumption| |eassumption].
-    now apply nth_error_None.
-  - (* whne_tFix_stuck: the recursive argument is neutral *)
-    eapply whred1_tFix_stuck; [eassumption| | |eassumption|eassumption].
-    + exact IHhn.
-    + now eapply whne_not_isConstruct_app.
-
-  - (* whne_tCase *)
-    depelim h.
-    + exfalso. now eapply whne_tConstruct_False.
-    + exfalso. now eapply whne_tCoFix_False.
-    + now eapply IHhn.
-
-  - (* whne_tProj *)
-    depelim h.
-    + exfalso. now eapply whne_tCoFix_False.
-    + exfalso. now eapply whne_tConstruct_False.
-    + now eapply IHhn.
 Qed.
 
 (** The head formers a weak head normal form can have, [value_former] plus
@@ -768,20 +786,82 @@ Proof using Type.
   - cbn in e; discriminate e.
 Qed.
 
+(** The two halves are now one mutual induction: the fourth stuck-fixpoint case
+    of [whne] carries a [whnf] premise, and what it needs of that argument is
+    exactly that a normal form does not step. *)
+Lemma whne_whnf_whred1 Γ :
+  (forall t, whne Σ Γ t -> forall v, Σ ;;; Γ |- t ⇝w v -> False)
+  × (forall t, whnf Σ Γ t -> forall v, Σ ;;; Γ |- t ⇝w v -> False).
+Proof using wfΣ hrel.
+  apply (whne_whnf_mutrect Σ Γ
+    (fun t _ => forall v, Σ ;;; Γ |- t ⇝w v -> False)
+    (fun t _ => forall v, Σ ;;; Γ |- t ⇝w v -> False)); cbn.
+
+  - (* whne_tRel: the variable has no body *)
+    intros i e v h. depelim h. rewrite e in e0. discriminate e0.
+  - (* whne_tRel_free *)
+    intros i e v h. depelim h. rewrite e in e0. cbn in e0. discriminate e0.
+  - (* whne_tVar *) intros id v h. depelim h.
+  - (* whne_tEvar *) intros n l v h. depelim h.
+  - (* whne_tConst: the constant has no body *)
+    intros c u decl d e v h. depelim h.
+    unshelve eapply declared_constant_to_gen in d, d0; tea.
+    pose proof (declared_constant_inj _ _ d d0). subst decl0. congruence.
+  - (* whne_tConst_free *) intros c u f v h. depelim h. now eapply f.
+
+  - (* whne_tApp: the head is neutral and not a fixpoint spine *)
+    intros f a hn IH e v h. depelim h.
+    + (* beta: a lambda is not neutral *) exfalso. now eapply whne_tLambda_False.
+    + exfalso. unfold isFixApp in e.
+      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
+    + exfalso. unfold isFixApp in e.
+      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
+    + now eapply IH.
+
+  - (* whne_tFix_undef *) intros mfix idx args hu v h.
+    now eapply whred1_tFix_undef.
+  - (* whne_tFix_short *) intros mfix idx args narg fn hu hn v h.
+    eapply whred1_tFix_short; [exact hu| |exact h]. now apply nth_error_None.
+  - (* whne_tFix_stuck: the argument is neutral, hence not constructor headed *)
+    intros mfix idx args narg fn a hu hn hna IH v h.
+    eapply whred1_tFix_stuck; [exact hu|exact IH| |exact hn|exact h].
+    intros Targ _ _ hc.
+    pose proof (e := whne_not_isConstruct_app hna). congruence.
+  - (* whne_tFix_irrel: the argument is normal and of irrelevant type *)
+    intros mfix idx args narg fn a Targ hu hn hwa IH ht hirr v h.
+    eapply whred1_tFix_stuck; [exact hu|exact IH| |exact hn|exact h].
+    intros Targ' ht' hr' _. exact (hrel _ _ _ _ ht' ht hr' hirr).
+
+  - (* whne_tCase *)
+    intros ci p c brs hn IH v h. depelim h.
+    + exfalso. now eapply whne_tConstruct_False.
+    + exfalso. now eapply whne_tCoFix_False.
+    + now eapply IH.
+
+  - (* whne_tProj *)
+    intros p c hn IH v h. depelim h.
+    + exfalso. now eapply whne_tCoFix_False.
+    + exfalso. now eapply whne_tConstruct_False.
+    + now eapply IH.
+
+  (* --- the [whnf] half ------------------------------------------------- *)
+  - intros t hn IH v h. now eapply IH.
+  - intros s v h. exact (whred1_tSort h).
+  - intros na A B v h. exact (whred1_tProd h).
+  - intros na A t v h. exact (whred1_tLambda h).
+  - intros i u args v h. exact (whred1_tInd h).
+  - intros i k u args v h. exact (whred1_tConstruct h).
+  - intros mfix idx args v h. exact (whred1_tCoFix h).
+  - intros p v h. exact (whred1_tPrim h).
+Qed.
+
+Lemma whne_whred1 {Γ t v} : whne Σ Γ t -> Σ ;;; Γ |- t ⇝w v -> False.
+Proof using wfΣ hrel. intro hn. exact (fst (whne_whnf_whred1 Γ) t hn v). Qed.
+
 (** The theorem this file is for: a weak head normal form does not step, so with
     [whred1_det] a term has at most one weak head normal form. *)
 Lemma whnf_whred1 {Γ t v} : whnf Σ Γ t -> Σ ;;; Γ |- t ⇝w v -> False.
-Proof using wfΣ.
-  intro hf. destruct hf; intro h.
-  - exact (whne_whred1 w h).
-  - exact (whred1_tSort h).
-  - exact (whred1_tProd h).
-  - exact (whred1_tLambda h).
-  - exact (whred1_tInd h).
-  - exact (whred1_tConstruct h).
-  - exact (whred1_tCoFix h).
-  - exact (whred1_tPrim h).
-Qed.
+Proof using wfΣ hrel. intro hf. exact (snd (whne_whnf_whred1 Γ) t hf v). Qed.
 
 End NoStepWhnf.
 
@@ -793,7 +873,8 @@ End NoStepWhnf.
 (* ========================================================================== *)
 
 Section Unique.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+        {hrel : relevance_exclusive Σ}.
 
 Inductive whred (Γ : context) : term -> term -> Type :=
 | whred_refl t : whred Γ t t
@@ -801,13 +882,13 @@ Inductive whred (Γ : context) : term -> term -> Type :=
 
 Lemma whnf_unique {Γ t u v} :
   whred Γ t u -> whnf Σ Γ u -> whred Γ t v -> whnf Σ Γ v -> u = v.
-Proof using wfΣ.
+Proof using wfΣ hrel.
   intros h. revert v. induction h as [t|t w u r _ ih]; intros v hu h' hv.
   - (* [t] is already normal, so the other sequence is empty too *)
     depelim h'; [reflexivity|].
-    exfalso. exact (whnf_whred1 hu w).
+    exfalso. exact (whnf_whred1 (hrel := hrel) hu w).
   - depelim h'.
-    + exfalso. exact (whnf_whred1 hv r).
+    + exfalso. exact (whnf_whred1 (hrel := hrel) hv r).
     + (* both sequences take a step, and the step is the same one *)
       pose proof (e := whred1_det r w0). subst.
       exact (ih _ hu h' hv).
@@ -849,30 +930,54 @@ Qed.
 Section ContextChange.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-Lemma whne_ctx {Γ Δ t} : ctx_bodies_eq Δ Γ -> whne Σ Γ t -> whne Σ Δ t.
-Proof using Type.
-  intros hb h. induction h.
-  - apply whne_tRel. now rewrite (hb i).
-  - apply whne_tRel_free.
+(** The two go together, because the fourth stuck-fixpoint case of [whne]
+    carries a [whnf] premise.  And unlike before they need the decorated
+    relation, because that case also carries a typing derivation. *)
+Lemma whne_whnf_ctx {Γ Δ} :
+  cumul_ctx Σ Δ Γ -> wf_local Σ Δ -> ctx_bodies_eq Δ Γ ->
+  (forall t, whne Σ Γ t -> whne Σ Δ t) × (forall t, whnf Σ Γ t -> whnf Σ Δ t).
+Proof using wfΣ.
+  intros hc hw hb.
+  apply (whne_whnf_mutrect Σ Γ (fun t _ => whne Σ Δ t) (fun t _ => whnf Σ Δ t));
+    cbn.
+  - intros i e. apply whne_tRel. now rewrite (hb i).
+  - intros i e. apply whne_tRel_free.
     pose proof (e' := hb i). rewrite e in e'. cbn in e'.
     now destruct (nth_error Δ i).
-  - apply whne_tVar.
-  - apply whne_tEvar.
-  - now eapply whne_tConst.
-  - now apply whne_tConst_free.
-  - now apply whne_tApp.
-  - now eapply whne_tFix_undef.
-  - now eapply whne_tFix_short.
-  - now eapply whne_tFix_stuck.
-  - now apply whne_tCase.
-  - now apply whne_tProj.
+  - intros id. apply whne_tVar.
+  - intros n l. apply whne_tEvar.
+  - intros c u decl d e. now eapply whne_tConst.
+  - intros c u f. now apply whne_tConst_free.
+  - intros f a _ IH e. now apply whne_tApp.
+  - intros mfix idx args hu. now eapply whne_tFix_undef.
+  - intros mfix idx args narg fn hu hn. now eapply whne_tFix_short.
+  - intros mfix idx args narg fn a hu hn _ IH. now eapply whne_tFix_stuck.
+  - intros mfix idx args narg fn a Targ hu hn _ IH ht hirr.
+    eapply whne_tFix_irrel; [exact hu|exact hn|exact IH| |].
+    + exact (context_cumulativity_typing hc hw ht).
+    + destruct hirr as (s & hs & hr). exists s. split; [|exact hr].
+      exact (context_cumulativity_typing hc hw hs).
+  - intros ci p c brs _ IH. now apply whne_tCase.
+  - intros p c _ IH. now apply whne_tProj.
+  - intros t _ IH. now apply whnf_ne.
+  - intros s. apply whnf_tSort.
+  - intros na A B. apply whnf_tProd.
+  - intros na A t. apply whnf_tLambda.
+  - intros i u args. apply whnf_tInd.
+  - intros i k u args. apply whnf_tConstruct.
+  - intros mfix idx args. apply whnf_tCoFix.
+  - intros p. apply whnf_tPrim.
 Qed.
 
-Lemma whnf_ctx {Γ Δ t} : ctx_bodies_eq Δ Γ -> whnf Σ Γ t -> whnf Σ Δ t.
-Proof using Type.
-  intros hb h. destruct h; try now constructor.
-  apply whnf_ne. now eapply whne_ctx.
-Qed.
+Lemma whne_ctx {Γ Δ t} :
+  cumul_ctx Σ Δ Γ -> wf_local Σ Δ -> ctx_bodies_eq Δ Γ ->
+  whne Σ Γ t -> whne Σ Δ t.
+Proof using wfΣ. intros hc hw hb. exact (fst (whne_whnf_ctx hc hw hb) t). Qed.
+
+Lemma whnf_ctx {Γ Δ t} :
+  cumul_ctx Σ Δ Γ -> wf_local Σ Δ -> ctx_bodies_eq Δ Γ ->
+  whnf Σ Γ t -> whnf Σ Δ t.
+Proof using wfΣ. intros hc hw hb. exact (snd (whne_whnf_ctx hc hw hb) t). Qed.
 
 (** The strategy itself.  Beyond the bodies this needs the decorated context
     relation, because [wh_iota] and [wh_fix] carry typing premises and

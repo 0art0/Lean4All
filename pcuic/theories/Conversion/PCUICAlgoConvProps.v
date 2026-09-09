@@ -13,7 +13,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICNormal PCUICAlgoConv.
+     PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICAlgoConv.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -184,26 +184,30 @@ Proof using Type.
 Qed.
 
 Lemma red_typed_whnf_unique {Γ A B t u v} :
+  relevance_exclusive Σ ->
   red_typed typing Σ Γ A t u -> whnf Σ Γ u ->
   red_typed typing Σ Γ B t v -> whnf Σ Γ v ->
   u = v.
 Proof using wfΣ.
-  intros h1 hu h2 hv.
-  exact (whnf_unique (red_typed_whred h1) hu (red_typed_whred h2) hv).
+  intros hrel h1 hu h2 hv.
+  exact (whnf_unique (hrel := hrel) (red_typed_whred h1) hu
+           (red_typed_whred h2) hv).
 Qed.
 
 (** The two forms [cc_red] hands over: the weak head normal form of the TYPE,
     and the weak head normal form of a TERM at it, are each determined. *)
 Lemma conv_check_whnf_type_unique {Γ pb pb' t u t' u' A} :
+  relevance_exclusive Σ ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t' ≤A[pb'] u' : A ->
   ∑ B, (∑ s, red_typed typing Σ Γ (tSort s) A B) × whnf Σ Γ B
        × (forall C, (∑ s, red_typed typing Σ Γ (tSort s) A C) -> whnf Σ Γ C -> C = B).
 Proof using wfΣ.
-  intros h _. destruct h as [t0 u0 A0 B t0' u0' s hA hAB wB _ _ _ _ _].
+  intros hrel h _. destruct h as [t0 u0 A0 B t0' u0' s hA hAB wB _ _ _ _ _].
   exists B. repeat split.
   - now exists s.
   - exact wB.
-  - intros C [s' hC] wC. eapply red_typed_whnf_unique; eassumption.
+  - intros C [s' hC] wC.
+    eapply (red_typed_whnf_unique hrel); eassumption.
 Qed.
 
 (** (O13), on the left. *)
@@ -353,7 +357,7 @@ Section Inversions.
          × eq_binder_annot na na'
          × (Σ ;;; Γ ⊢ A ≤A[Conv] A' : tSort s1)
          × (Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : tSort s2)
-         × (S = Sort.sort_of_product s1 s2))
+         × compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S)
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intro h; depelim h.
@@ -370,7 +374,10 @@ Section Inversions.
        subject where the goal has a product. *)
     - (* cd_eta_record: its type is an applied inductive *)
       exfalso. symmetry in H. now apply mkApps_tSort_inv in H as [_ [=]].
-    - (* cd_Prod *) left; right. now do 5 eexists.
+    - (* cd_Prod *)
+      left; right. eexists _, _, _, _, _.
+      split; [reflexivity|]. split; [eassumption|]. split; [eassumption|].
+      split; eassumption.
     - (* cd_Ind: its subject is an applied inductive, not a product *)
       exfalso. symmetry in H. now apply mkApps_tProd_inv in H as [_ [=]].
     - (* cd_Construct: likewise *)
@@ -389,7 +396,7 @@ Section Inversions.
                   × eq_binder_annot na na'
                   × (Σ ;;; Γ ⊢ A ≤A[Conv] A' : tSort s1)
                   × (Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : tSort s2)
-                  × (S = Sort.sort_of_product s1 s2))
+                  × compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S)
              + is_irrelevant typing Σ Γ (tSort S)).
   Proof using Type.
     intro h. depelim h.
@@ -480,11 +487,49 @@ Section Inversions.
   (*  principality of the inferred type of a neutral, which is (O14) now.      *)
   (* ---------------------------------------------------------------------- *)
 
+  (** [conv_ne] PRESERVES neutrality.  Not "relates neutrals": [cn_Fix]
+      compares two bare fixpoints, which are neutral, but [cn_CoFix] compares
+      two cofixpoints, which are values, so the right statement is the
+      implication and the cofixpoint case is discharged by the hypothesis
+      being impossible.
+
+      This is what O4 needs at [cd_ne], and it is what the two [whne] premises
+      of [cn_App] were added for. *)
+  Lemma conv_ne_neutral {Γ pb t u T} :
+    Σ ;;; Γ ⊢ t ~N[pb] u ▹ T -> whne Σ Γ t -> whne Σ Γ u.
+  Proof using Type.
+    revert Γ pb t u T.
+    fix aux 6. intros Γ pb t u T h hn. destruct h.
+    - (* cn_Rel: the two sides are the same variable *) exact hn.
+    - (* cn_Const: the [whne] case does not mention the instance *)
+      now eapply whne_tConst_instance.
+    - (* cn_App: recorded on the rule *) assumption.
+    - (* cn_Case *)
+      match goal with
+      | hc : @conv_ne_whnf _ _ _ _ _ _ _ _ |- _ => depelim hc
+      end.
+      apply whne_tCase. eapply aux; [eassumption|now eapply whne_tCase_inv].
+    - (* cn_Proj *)
+      match goal with
+      | hc : @conv_ne_whnf _ _ _ _ _ _ _ _ |- _ => depelim hc
+      end.
+      apply whne_tProj. eapply aux; [eassumption|now eapply whne_tProj_inv].
+    - (* cn_Fix: a bare fixpoint is always stuck *) apply whne_tFix_bare.
+    - (* cn_CoFix: a cofixpoint is a value, so the hypothesis is impossible *)
+      exfalso. eapply (whne_mkApps_value (f := tCoFix _ _) (args := []));
+        [reflexivity|reflexivity|exact hn].
+  Qed.
+
+  Lemma conv_ne_whnf_neutral {Γ pb t u T} :
+    Σ ;;; Γ ⊢ t ~W[pb] u ▹ T -> whne Σ Γ t -> whne Σ Γ u.
+  Proof using Type.
+    intros h hn. depelim h. eapply conv_ne_neutral; eassumption.
+  Qed.
+
   Lemma conv_whnf_neutral_type_inv {Γ pb A C S} :
     whne Σ Γ A ->
     Σ ;;; Γ ⊢ A ≤D[pb] C : tSort S ->
-    (C = A) + (Σ ;;; Γ ⊢ A ~W[Conv] C ▹ tSort S)
-    + is_irrelevant typing Σ Γ (tSort S).
+    (C = A) + whne Σ Γ C + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intros hn h.
     (* the value cases are excluded because a neutral has no canonical head *)
@@ -493,8 +538,8 @@ Section Inversions.
     - (* cd_Refl *) left; now left.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
-    - (* cd_ne_type: the two types are compared as neutrals *)
-      left; now right.
+    - (* cd_ne_type: the rule carries neutrality of both subjects *)
+      left; right; eassumption.
     - (* cd_ne_ind: its type is an applied inductive, not a sort *)
       exfalso. symmetry in H. now apply mkApps_tSort_inv in H as [_ [=]].
     - (* cd_PI *) now right.
@@ -510,22 +555,104 @@ Section Inversions.
       discriminate hv.
   Qed.
 
+  (** At a SORT type, a comparison of two neutral terms can only come from
+      [cd_Refl], from [cd_ne_type], or from proof irrelevance.  Nothing else at
+      a sort type takes two neutral subjects.
+
+      This lemma was written as the evidence that (O4) is blocked at
+      [cd_ne_type], back when that rule pinned its inferred type to the
+      conclusion type: moving the conclusion from [tSort s] to a strictly
+      larger [tSort s'] meant reapplying the rule, which then wanted the
+      comparison to be at [tSort s'] already.  The rule now leaves the inferred
+      type existential, which is exactly the [M] below, and this reads instead
+      as the POSITIVE case analysis (O4) performs at a sort. *)
+  Lemma conv_whnf_neutral_at_sort_inv {Γ pb t u S} :
+    whne Σ Γ t -> whne Σ Γ u ->
+    Σ ;;; Γ ⊢ t ≤D[pb] u : tSort S ->
+    (t = u) + (∑ M, Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M)
+    + is_irrelevant typing Σ Γ (tSort S).
+  Proof using Type.
+    intros hnt hnu h.
+    pose proof (hv := whne_not_whnf_former hnt).
+    depelim h.
+    - (* cd_Refl *) left; now left.
+    - (* cd_ne: its type must be neutral, and a sort is not *)
+      exfalso. eapply whne_tSort_False; eassumption.
+    - (* cd_ne_type: the comparison, at its own inferred type *)
+      left; right. eexists; eassumption.
+    - (* cd_ne_ind: its type is an applied inductive, not a sort *)
+      exfalso. symmetry in H. now apply mkApps_tSort_inv in H as [_ [=]].
+    - (* cd_PI *) now right.
+    - (* cd_eta_record: its type is an applied inductive *)
+      exfalso. symmetry in H. now apply mkApps_tSort_inv in H as [_ [=]].
+    - (* cd_Sort: a sort is not neutral *)
+      exfalso. cbn in hv. discriminate hv.
+    - (* cd_Prod: a product is not neutral *)
+      exfalso. cbn in hv. discriminate hv.
+    - (* cd_Ind *)
+      exfalso. rewrite (value_head_mkApps (f := tInd _ _) eq_refl) in hv.
+      discriminate hv.
+    - (* cd_Construct *)
+      exfalso. rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in hv.
+      discriminate hv.
+  Qed.
+
+  (** The same at an applied inductive type, which is where [cd_ne_ind] sits.
+      One more rule survives here than at a sort: at a RECORD type
+      [cd_eta_record] applies to any two terms, neutral or not, so it is an
+      escape that the sort case does not have.  For a non-record inductive the
+      situation is exactly the sort one. *)
+  Lemma conv_whnf_neutral_at_ind_inv {Γ pb t u i univ args} :
+    whne Σ Γ t -> whne Σ Γ u ->
+    Σ ;;; Γ ⊢ t ≤D[pb] u : mkApps (tInd i univ) args ->
+    (t = u)
+    + (∑ M, Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M)
+    + is_irrelevant typing Σ Γ (mkApps (tInd i univ) args)
+    + (∑ p mdecl idecl cdecl pdecl,
+         declared_projection Σ p mdecl idecl cdecl pdecl).
+  Proof using Type.
+    intros hnt hnu h.
+    pose proof (hv := whne_not_whnf_former hnt).
+    depelim h.
+    - (* cd_Refl *) left; left; now left.
+    - (* cd_ne: its type must be neutral, and an inductive spine is not *)
+      exfalso. eapply whne_tInd_False; eassumption.
+    - (* cd_ne_type: its type is a sort, not an inductive spine *)
+      exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+    - (* cd_ne_ind: the comparison, at its own inferred type *)
+      left; left; right. eexists; eassumption.
+    - (* cd_PI *) left; now right.
+    - (* cd_eta_fun: its type is a product, not an inductive spine *)
+      exfalso. now apply mkApps_tProd_inv in H as [_ [=]].
+    - (* cd_eta_record: the escape, and it is only at a RECORD type *)
+      right. do 5 eexists. eassumption.
+    - (* cd_Sort: a sort is not neutral *)
+      exfalso. cbn in hv. discriminate hv.
+    - (* cd_Prod: a product is not neutral *)
+      exfalso. cbn in hv. discriminate hv.
+    - (* cd_Ind *)
+      exfalso. rewrite (value_head_mkApps (f := tInd _ _) eq_refl) in hv.
+      discriminate hv.
+    - (* cd_Construct *)
+      exfalso. rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in hv.
+      discriminate hv.
+  Qed.
+
   (** The same at the checking layer, which is the form (O4) meets. *)
   Lemma conv_check_neutral_type_inv {Γ pb A C S} :
-    wf Σ ->
+    wf Σ -> relevance_exclusive Σ ->
     whne Σ Γ A ->
     Σ ;;; Γ ⊢ A ≤A[pb] C : tSort S ->
     ∑ C', (red_typed typing Σ Γ (tSort S) C C') × whnf Σ Γ C'
-          × ((C' = A) + (Σ ;;; Γ ⊢ A ~W[Conv] C' ▹ tSort S)
-             + is_irrelevant typing Σ Γ (tSort S)).
+          × ((C' = A) + whne Σ Γ C' + is_irrelevant typing Σ Γ (tSort S)).
   Proof using Type.
-    intros wfΣ hn h. depelim h.
+    intros wfΣ hrel hn h. depelim h.
     apply red_typed_tSort in r as ->.
     assert (e : t' = A).
     { depelim r0; [reflexivity|].
       exfalso.
       match goal with hw : Σ ;;; _ |- _ ⇝w _ |- _ =>
-        exact (whne_whred1 (wfΣ := wfΣ) hn hw) end. }
+        exact (whne_whred1 (wfΣ := wfΣ) (hrel := hrel) hn hw) end. }
     subst t'.
     exists u'. repeat split; [exact r1|exact w1|].
     exact (conv_whnf_neutral_type_inv hn c).
@@ -812,3 +939,28 @@ End SymmetrySortCase.
 (*  premise does convert.  What is refuted is that the four-judgement mutual   *)
 (*  induction can be carried out, which is the only route to it.               *)
 (* ========================================================================== *)
+
+(* ========================================================================== *)
+(** * (O14) from the neutral type uniqueness principle                        *)
+(*                                                                            *)
+(*  The section 3 note just above was written before [cn_Rel] was repaired.    *)
+(*  The repair it prescribes was carried out, (O12) is proved in              *)
+(*  PCUICAlgoConvCtx.v, and the OPPOSITE change, reading the type off the      *)
+(*  context so that the inferred type is principal, is now recorded as         *)
+(*  rejected; the reasons are at (O14) in PCUICAlgoConv.v.                    *)
+(*                                                                            *)
+(*  What that costs is the obligation below, and it is the same obligation     *)
+(*  logrel-mltt pays: its [ne-ins] case of soundness converts the type of the  *)
+(*  neutral comparison to the type of the conclusion by [neTypeEq], a lemma    *)
+(*  about TYPING rather than about the algorithmic conversion.                *)
+(* ========================================================================== *)
+
+Lemma ne_type_eq_implies_type_independence {cf : checker_flags} :
+  @NeTypeEqStatement cf -> @ConvTypeIndependenceStatement cf.
+Proof.
+  intros hne Σ Γ t u M A wfΣ wt hconv hA.
+  destruct (cumulSpec0_typing Σ wfΣ Γ Conv t u M hconv) as [htM _].
+  destruct (hne Σ Γ t M A wfΣ wt htM hA) as [s hs].
+  destruct (cumulSpec0_typing Σ wfΣ Γ Cumul M A (tSort s) hs) as [_ hAs].
+  eapply cumul_Cumul; eassumption.
+Qed.

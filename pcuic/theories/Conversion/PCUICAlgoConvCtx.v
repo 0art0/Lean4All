@@ -113,10 +113,10 @@ Proof using wfΣ.
 Qed.
 
 Lemma whnf_cc {Δ Γ t} : ctx_change Δ Γ -> whnf Σ Γ t -> whnf Σ Δ t.
-Proof using Type. intros [_ _ hb] h. exact (whnf_ctx hb h). Qed.
+Proof using wfΣ. intros [hc hw hb] h. exact (whnf_ctx hc hw hb h). Qed.
 
 Lemma whne_cc {Δ Γ t} : ctx_change Δ Γ -> whne Σ Γ t -> whne Σ Δ t.
-Proof using Type. intros [_ _ hb] h. exact (whne_ctx hb h). Qed.
+Proof using wfΣ. intros [hc hw hb] h. exact (whne_ctx hc hw hb h). Qed.
 
 Lemma red_typed_cc {Δ Γ A t u} :
   ctx_change Δ Γ ->
@@ -252,15 +252,22 @@ Proof using wfΣ.
   - intros Γ pb t A ht Δ h. apply cd_Refl. exact (ty_cc h ht).
 
   (* --- cd_ne ---------------------------------------------------------- *)
-  - intros Γ pb t u A M ht hu hne c IH Δ h.
+  - intros Γ pb t u A M ht hu hne hnt hnu c IH Δ h.
     eapply cd_ne;
-      [exact (ty_cc h ht)|exact (ty_cc h hu)|exact (whne_cc h hne)|exact (IH _ h)].
+      [exact (ty_cc h ht)|exact (ty_cc h hu)|exact (whne_cc h hne)
+      |exact (whne_cc h hnt)|exact (whne_cc h hnu)|exact (IH _ h)].
 
   (* --- cd_ne_type ----------------------------------------------------- *)
-  - intros Γ pb t u s c IH Δ h. eapply cd_ne_type. exact (IH _ h).
+  - intros Γ pb t u s M ht hu hnt hnu c IH Δ h.
+    eapply cd_ne_type;
+      [exact (ty_cc h ht)|exact (ty_cc h hu)
+      |exact (whne_cc h hnt)|exact (whne_cc h hnu)|exact (IH _ h)].
 
   (* --- cd_ne_ind ------------------------------------------------------ *)
-  - intros Γ pb t u i univ args c IH Δ h. eapply cd_ne_ind. exact (IH _ h).
+  - intros Γ pb t u i univ args M ht hu hnt hnu c IH Δ h.
+    eapply cd_ne_ind;
+      [exact (ty_cc h ht)|exact (ty_cc h hu)
+      |exact (whne_cc h hnt)|exact (whne_cc h hnu)|exact (IH _ h)].
 
   (* --- cd_PI ---------------------------------------------------------- *)
   - intros Γ pb t u A ht hu hi Δ h.
@@ -291,11 +298,14 @@ Proof using wfΣ.
     eapply cd_Sort; tea. exact h.(cch_wf).
 
   (* --- cd_Prod -------------------------------------------------------- *)
-  - intros Γ pb na na' a a' b b' s1 s2 hna hj hj' ca IHa cb IHb Δ h.
+  - intros Γ pb na na' a a' b b' s1 s2 S hna hj hj' wP wS cS ca IHa cb IHb Δ h.
     eapply cd_Prod.
     + exact hna.
     + exact (lt_ccx h hj).
     + exact (lt_ccx h hj').
+    + exact wP.
+    + exact wS.
+    + exact cS.
     + exact (IHa _ h).
     + apply IHb.
       exact (ctx_change_snoc (decl := vass na a) h
@@ -327,22 +337,31 @@ Proof using wfΣ.
     eapply cn_Const; tea. exact h.(cch_wf).
 
   (* --- cn_App --------------------------------------------------------- *)
-  - intros Γ pb t t' a a' na A B s hprod ht IHt ha IHa Δ h.
-    eapply cn_App; [exact (ty_cc h hprod)|exact (IHt _ h)|exact (IHa _ h)].
+  - intros Γ pb t t' a a' na A B s hprod ht IHt ha IHa hne hne' Δ h.
+    eapply cn_App;
+      [exact (ty_cc h hprod)|exact (IHt _ h)|exact (IHa _ h)
+      |exact (whne_cc h hne)|exact (whne_cc h hne')].
 
   (* --- cn_Case -------------------------------------------------------- *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm
-      hdecl hret hside hbrty hp IHp hc IHc hbrs IHbrs Δ h.
+  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm'
+      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hbrs IHbrs Δ h.
     (* the predicate context, in the form [cumul_predicate] states it *)
     pose proof (csc_wf_inst_predctx hside) as wpred.
     pose proof (cbt_wf_inst_brctx hbrty) as wbrs.
     (* and in the form [cn_Case]'s own typing premise states it *)
     assert (wpctx : wf_local Σ (Γ ,,, predctx))
       by (destruct hside as [_ _ _ w _ _ _ _ _]; exact w).
+    pose proof (csc_wf_inst_predctx hside') as wpred'.
+    assert (wpctx' : wf_local Σ (Γ ,,, predctx'))
+      by (destruct hside' as [_ _ _ w _ _ _ _ _]; exact w).
     eapply cn_Case; tea.
     + exact (ty_cc (ctx_change_app h wpctx) hret).
     + exact (csc_ccx h hside).
     + exact (cbt_ccx h hbrty).
+    + exact (ty_cc (ctx_change_app h wpctx') hret').
+    + exact (csc_ccx h hside').
+    + exact (cbt_ccx h hbrty').
     + (* cumul_predicate *)
       destruct IHp as [hpars IHpars hrest IHrest].
       destruct IHrest as [huniv _ hrest2 IHrest2].
@@ -352,7 +371,7 @@ Proof using wfΣ.
     + exact (IHc _ h).
     + (* cumul_branches *)
       unfold cumul_branches, cumul_branch in *.
-      clear hbrty. revert wbrs. induction IHbrs; intro wbrs.
+      clear hbrty hbrty'. revert wbrs. induction IHbrs; intro wbrs.
       * constructor.
       * depelim wbrs. constructor; [|now apply IHIHbrs].
         destruct p0 as [eqb _ hbod IHbod].
