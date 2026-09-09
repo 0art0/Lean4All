@@ -40,7 +40,17 @@
     [typing_cofix_spine_type], are proved.  What is left,
     [no_prod_chain_to_sort] and [no_cofix_chain_to_sort], mentions no
     typing rule at all: each says that no chain of [Cumul] steps takes the
-    head's own type to a sort. *)
+    head's own type to a sort.
+
+    The COFIXPOINT half then costs nothing new.  `wf_cofixpoint_ind_arity` of
+    Conversion/PCUICTypeShape.v reads the [ind_arity] shape of a cofixpoint's
+    declared type off [check_one_cofix], which is the exact analogue at the
+    other head of [ind_arity_type_of_constructor], so
+    [no_cofix_chain_to_sort_from] below mirrors
+    [no_ctor_spine_type_at_sort_from] line for line and rests on the same two
+    hypotheses that file already parks for the constructor,
+    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv].  So the only
+    residue this file adds is the LAMBDA one. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -49,7 +59,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICSN PCUICNormal
-     PCUICAlgoConv PCUICTypeShape.
+     PCUICAlgoConv PCUICSortRelevance PCUICTypeShape.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -119,7 +129,8 @@ Ltac cofix_clash :=
 Inductive cofix_spine_type {cf : checker_flags} (Σ : global_env_ext)
   (Γ : context) : term -> Type :=
 | cs_decl mfix idx decl :
-    nth_error mfix idx = Some decl -> cofix_spine_type Σ Γ decl.(dtype)
+    nth_error mfix idx = Some decl -> wf_cofixpoint Σ mfix ->
+    cofix_spine_type Σ Γ decl.(dtype)
 | cs_app na A B a :
     cofix_spine_type Σ Γ (tProd na A B) -> cofix_spine_type Σ Γ (B {0 := a})
 | cs_conv A B s :
@@ -208,6 +219,31 @@ Theorem no_cofix_spine_at_sort_from :
 Proof using Type.
   intros h Γ mfix idx args S hty.
   exact (h Γ S (typing_cofix_spine_type hty mfix idx args eq_refl)).
+Qed.
+
+(** And that residue is discharged from the SAME two hypotheses the
+    constructor case already uses.  [wf_cofixpoint_ind_arity] of
+    Conversion/PCUICTypeShape.v reads the [ind_arity] shape of a cofixpoint's
+    declared type off [check_one_cofix], which is the exact analogue of
+    [ind_arity_type_of_constructor] at the other head, and the rest of the
+    argument is [no_ctor_spine_type_at_sort_from] line for line.  So the
+    cofixpoint half of [whnf_type_shape] costs NOTHING new: it rests on
+    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv], which
+    Conversion/PCUICTypeShape.v already parks for the constructor half. *)
+Theorem no_cofix_chain_to_sort_from :
+  @ind_arity_upto_not_sort cf Σ -> @ind_arity_upto_tProd_inv cf Σ ->
+  no_cofix_chain_to_sort.
+Proof using wfΣ.
+  intros hns hprod Γ S h.
+  assert (hinv : forall Γ' T, cofix_spine_type Σ Γ' T -> @ind_arity_upto cf Σ Γ' T).
+  { intros Γ' T c.
+    induction c as [mfix idx decl hnth hwf|na A B a c IH|A B s c IH hc].
+    - exact (ind_arity_upto_intro (wf_cofixpoint_ind_arity hwf hnth)).
+    - exact (hprod Γ' na A B a IH).
+    - destruct IH as [Δ [ind [u [l ch]]]].
+      exists Δ, ind, u, l. eapply chain_snoc; [exact ch|].
+      exists (tSort s). exact hc. }
+  exact (hns Γ S (hinv Γ (tSort S) h)).
 Qed.
 
 Theorem whnf_type_shape

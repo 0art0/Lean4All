@@ -3908,6 +3908,116 @@ standing reference for the rules and is not on this machine.
 
 ---
 
+### 79. `HEAD`, the cofixpoint gap of section 65 is repaired
+
+`cd_CoFix` is added to `conv_whnf`, with the design section 65 proposed and in
+the shape recorded there: `cn_CoFix`'s own premises, plus the two that make it
+usable, `typing Σ Γ A (tSort s)` and `Σ ;;; Γ ⊢ decl.(dtype) ≤↑[Cumul] A :
+tSort s`, concluding at `A`. The re-indexing premise is the point: `cumul_CoFix`
+in the specification concludes at `decl.(dtype)`, so a rule concluding at an
+arbitrary type with only two typing premises would not map onto it and would
+leave (O3) needing uniqueness of types. Carrying the re-indexing
+algorithmically is the same move `cd_Sort` makes with its `compare_sort Σ Cumul
+(Sort.super s') S` premise.
+
+(O3) closed exactly as predicted, in three lines: `cumul_Cumul` with `A :=
+decl.(dtype)`, its first argument `cumul_CoFix` from the unchanged premises and
+its third the rule's own re-indexing premise through the induction hypothesis.
+No new gap. (O8)'s goal 16 closed too, as `complete_CoFix`, though by a slightly
+longer route than reflexivity at `decl.(dtype)`: `cc_red` puts the whnf layer
+at the NORMAL FORM of `decl.(dtype)`, so the last premise is the type's own
+reduction read as a conversion by `whred_algo` and (O6).
+
+`cn_CoFix` is left in place with a comment recording that it is unreachable and
+why. Removing it is a separate, purely subtractive change.
+
+**The design is not free, and the cost is worth recording.** At `cd_Sort` and
+`cd_Prod` the analogous premise is a `compare_sort` and both (O4) and (O5)
+close it with `etransitivity`. Here it is a full algorithmic conversion, so
+(O4) must compose `dtype decl ≤A[Cumul] A` with the `A ≤D[Cumul] B` it is
+handed, and (O5) must compose the backward `dtype d' ≤A[Conv] dtype decl` from
+`cumul_mfixpoint` with `dtype decl ≤A[Cumul] A`. Both are parked, as
+`hCoFixReindex` and `hCoFixSymReindex`, each stated over the derivations. The
+escapes were checked before parking: making the premise declarative does not
+help, because `cumul_Trans` needs the two derivations to share a type index and
+these two do not; importing `conv_whnf_trans` is a build cycle; and pinning the
+conclusion to `decl.(dtype)` kills (O4), which is why it was unpinned.
+`hCoFixMid` is the third, the overlap with `cd_eta_fun` and `cd_eta_record`,
+stated exactly as the existing `hConstructMid`. **So unpinning the index buys
+(O4) at the price of a transitivity obligation in (O4) and (O5).** That trade
+is recorded rather than hidden; it is the same trade `cd_Sort` makes, and it is
+cheap there only because a sort comparison is decidable outright.
+
+**One side condition was proved rather than parked, and it pays twice.**
+`cd_CoFix` needs "a cofixpoint is not a type", the analogue of the existing
+`hConstr`. `Conversion/PCUICTypeShape.v` gains `cofix_type`, `typing_cofix_type`
+and `wf_cofixpoint_ind_arity`, the last reading the `ind_arity` shape of a
+cofixpoint's declared type straight off `check_one_cofix`. That is the exact
+analogue at the other head of `ind_arity_type_of_constructor`. Two consequences:
+the assembly gains only ONE entry rather than two, and `no_cofix_spine_at_sort`
+of `Conversion/PCUICWhnfTypeShape.v`, one of the two residues section 68 left,
+is now discharged too, by `no_cofix_chain_to_sort_from`, which mirrors
+`no_ctor_spine_type_at_sort_from` line for line and rests on the same two
+hypotheses that file already parks for the constructor. **So the whnf type
+shape statement, through which six cases of (O8) pass, now adds exactly one
+residue of its own, the LAMBDA one.**
+
+Files that needed a case: `PCUICAlgoConvProps.v`, `PCUICAlgoConvCtx.v`,
+`PCUICAlgoConvType.v`, `PCUICAlgoConvRename.v`, `PCUICAlgoConvSound.v`,
+`PCUICAlgoConvSym.v`, `PCUICAlgoConvTrans.v`, `PCUICAlgoConvComplete.v`.
+Files that did not break: `PCUICAlgoConvSubst.v`, `PCUICAlgoConvSymFix.v`,
+`PCUICSymAudit.v`, `PCUICSubstAudit.v`, `PCUICNoBlock.v`, `PCUICNormal.v` (which
+already had `whne_tCoFix_False`), and the whole of `safechecker`. Three existing
+proofs changed beyond gaining a case, all mechanical: a goal selector in
+`PCUICAlgoConvSound.v` that addresses `cnw_red` by number, and two closing
+tactics in `PCUICAlgoConvTrans.v` that now face two overlap goals instead of
+one.
+
+**(O8) is at twenty two of twenty nine.** Goal 16 is closed.
+
+---
+
+### 80. `HEAD`, record eta closes, and (O8) is at twenty three of twenty nine
+
+`complete_eta_record` closes goal 29, down to one named statement,
+`EtaRecordConverseStatement`. That statement is not new debt discovered here:
+it is the CONVERSE of (O10), and (O10)'s own comment in `PCUICAlgoConv.v`
+already says "Stated in the direction the easy direction needs; the converse is
+what the hard direction will need." This is the hard direction, so the converse
+is exactly what it needs, and it is now stated rather than left implicit.
+
+**Why the residue carries the normalisation.** `cd_eta_record` demands both
+subjects be weak head normal forms and `cumul_η_record` carries no such
+premise, so the case has to normalise, and here the peeling of section 5b does
+NOT help. The two terms being compared in the specification's premise are
+REBUILT RECORDS, `mkApps (tConstruct ind 0 univ) (args ++ projections)`, which
+are constructor spines: already weak head normal, and they never step. So no
+strategy step relates the record built over a subject to the one built over its
+normal form. That passage is a congruence, not a reduction, and it is inside
+the residue rather than outside it. This is the first case where peeling was
+tried and did not apply, which is worth recording alongside the four cases
+where it did (sections 70 and 72).
+
+The residue also RETURNS `#|args| = ind_npars mdecl` rather than assuming it,
+because that equation is not available at this rule: `cumul_η_record` does not
+carry it while `cd_eta_record` needs it, and it is a fact about the inductive's
+arity rather than about conversion.
+
+**Where (O8) stands.** Twenty three of twenty nine closed: goals 1, 3, 4, 6, 7,
+8, 10, 11, 12, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29. One in
+part: goal 5, `cumul_Ind`, at a sort. Five open: goal 2 (`cumul_Sym`, the
+architectural obstacle of sections 77 and 78), goals 9, 13 and 14
+(`cumul_App`, `cumul_Case`, `cumul_Proj`, each needing the neutral completeness
+of section 71), and goal 21 (`cumul_iota_irrel`, the one reduction rule that is
+not a strategy step).
+
+Of the five, four are of the same character: they need a comparison read back
+at a layer the induction hypothesis does not supply it at. Only goal 2 is
+blocked by the ordering problem that section 78 shows the reference solves with
+a logical relation.
+
+---
+
 ## Current state of affairs, 2026-09-09
 
 This supersedes the 2026-09-08 summary below, which is kept for the record.
@@ -3961,13 +4071,13 @@ at the weak head normal form layer, `conv_whnf_trans`. `PCUICConvAssembly.v`
 assembles O1, O2, O3, O4 and O10 under six named hypotheses and its axiom
 surface is machine-checked.
 
-**(O8), completeness, is at 21 of 29 cases**, in
+**(O8), completeness, is at 23 of 29 cases**, in
 `Conversion/PCUICAlgoConvComplete.v`. Closed: transitivity, reflexivity, the
 cumulativity rule, the two type formers, `cumul_Construct`, `cumul_Const`,
-`cumul_Lambda`, `cumul_LetIn`, `cumul_Fix`, `cumul_PI`, `cumul_η_fun` and all
-nine reduction rules that are strategy steps. In part: `cumul_Ind` at a sort.
-Open: `cumul_Sym`, `cumul_App`, `cumul_Case`, `cumul_Proj`, `cumul_CoFix`,
-`cumul_iota_irrel` and `cumul_η_record`.
+`cumul_Lambda`, `cumul_LetIn`, `cumul_Fix`, `cumul_CoFix`, `cumul_PI`, both eta
+rules and all nine reduction rules that are strategy steps. In part:
+`cumul_Ind` at a sort. Open: `cumul_Sym`, `cumul_App`, `cumul_Case`,
+`cumul_Proj` and `cumul_iota_irrel`.
 
 ### What was found, as opposed to built
 

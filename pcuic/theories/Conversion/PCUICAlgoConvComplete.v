@@ -255,15 +255,16 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Twenty of the twenty nine here; transitivity in section 4 and eta in      *)
-(*  section 5b make twenty two: the nine reduction rules that are strategy        *)
-(*  steps, the three structural rules other than symmetry, the two type       *)
-(*  formers, [cumul_Construct], [cumul_Lambda], [cumul_LetIn],                *)
-(*  [cumul_Fix], [cumul_CoFix], [cumul_Const] and [cumul_η_fun].  One more is *)
-(*  closed in                                                                 *)
+(*  Twenty of the twenty nine here; transitivity in section 4 and the two eta *)
+(*  rules in sections 5b and 5c make twenty three: the nine reduction rules   *)
+(*  that are strategy steps, the three structural rules other than symmetry,  *)
+(*  the two type formers, [cumul_Construct], [cumul_Lambda], [cumul_LetIn],   *)
+(*  [cumul_Fix], [cumul_CoFix], [cumul_Const], [cumul_η_fun] and              *)
+(*  [cumul_η_record].  One more is closed in                                  *)
 (*  PART: [cumul_Ind] at a sort, which is the only type its algorithmic rule  *)
-(*  concludes at.  [cumul_LetIn] rests on one substitution hypothesis and     *)
-(*  [cumul_Const] on one universe instance hypothesis,                        *)
+(*  concludes at.  [cumul_LetIn] rests on one substitution hypothesis,        *)
+(*  [cumul_Const] on one universe instance hypothesis and [cumul_η_record] on *)
+(*  the converse of (O10),                                                    *)
 (*  each stated and argued for on the spot.  Each lemma is stated in exactly  *)
 (*  the shape the corresponding case of [cumulSpec0_ind_all] presents, so     *)
 (*  that assembling the induction is mechanical once the rest are settled.    *)
@@ -1409,6 +1410,99 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid.
   - exact (complete_Const_opaque hProdNe hShape hwf hd hb hc hc' hcmp).
 Qed.
 
+(** ** 5c. Record eta, goal 29
+
+    The residue here is the CONVERSE of (O10).  (O10) says the pairwise
+    comparison of projections implies the specification's single comparison of
+    two rebuilt records, and its comment in PCUICAlgoConv.v says in as many
+    words: "Stated in the direction the easy direction needs; the converse is
+    what the hard direction will need."  This is the hard direction, so what is
+    needed is the converse, and it is stated here rather than assumed silently.
+
+    It carries the normalisation, and it has to.  [cd_eta_record] demands both
+    subjects be weak head normal forms, and the peeling of section 5b does not
+    help: the two rebuilt records are CONSTRUCTOR SPINES, which are already
+    weak head normal and never step, so no strategy step relates the record
+    built over [t] to the one built over the normal form of [t].  Moving
+    between them is a congruence, not a reduction, which is why the statement
+    takes the two reductions as premises and returns the [Alli] at the normal
+    forms.
+
+    Every variable of the conclusion is pinned by a premise: [args] and [univ]
+    by the two typings, [idecl] and [mdecl] by [declared_projection], and [t']
+    and [u'] by the two [red_typed] premises.  The refutation shape that caught
+    [hProjTy] and [hProjTypes] therefore has nothing to attack.  The length
+    equation is returned rather than assumed because it is not available at
+    this rule: [cumul_η_record] does not carry it, while [cd_eta_record] needs
+    it, and it is a fact about the inductive's arity, not about conversion. *)
+Definition EtaRecordConverseStatement : Type :=
+  forall Γ t u t' u' p mdecl idecl cdecl pdecl univ args,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    Σ ;;; Γ |- t : mkApps (tInd p.(proj_ind) univ) args ->
+    Σ ;;; Γ |- u : mkApps (tInd p.(proj_ind) univ) args ->
+    red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) univ) args) t t' ->
+    whnf Σ Γ t' ->
+    red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) univ) args) u u' ->
+    whnf Σ Γ u' ->
+    Σ ;;; Γ ⊢ mkApps (tConstruct p.(proj_ind) 0 univ)
+                (args ++ mapi (fun i _ =>
+                   tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
+                   idecl.(ind_projs))
+         ≤A[Conv] mkApps (tConstruct p.(proj_ind) 0 univ)
+                (args ++ mapi (fun i _ =>
+                   tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u)
+                   idecl.(ind_projs))
+         : mkApps (tInd p.(proj_ind) univ) args ->
+    (#|args| = mdecl.(ind_npars))
+    × Alli (fun i pd =>
+              Σ ;;; Γ ⊢ tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t'
+                   ≤A[Conv] tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u'
+                   : subst0 (t' :: List.rev args) pd.(proj_type)@[univ])
+           0 idecl.(ind_projs).
+
+(** [cumul_η_record], goal 29.  The type is an applied inductive, hence
+    already a weak head normal form, so [cc_red] only has to normalise the two
+    subjects; the rest is the residue above and [cd_eta_record]. *)
+Lemma complete_eta_record (hEtaRec : EtaRecordConverseStatement)
+  {Γ pb t u p mdecl idecl cdecl pdecl univ args} :
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  Σ ;;; Γ |- t : mkApps (tInd p.(proj_ind) univ) args ->
+  Σ ;;; Γ |- u : mkApps (tInd p.(proj_ind) univ) args ->
+  Σ ;;; Γ ⊢ mkApps (tConstruct p.(proj_ind) 0 univ)
+              (args ++ mapi (fun i _ =>
+                 tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
+                 idecl.(ind_projs))
+       ≤A[Conv] mkApps (tConstruct p.(proj_ind) 0 univ)
+              (args ++ mapi (fun i _ =>
+                 tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u)
+                 idecl.(ind_projs))
+       : mkApps (tInd p.(proj_ind) univ) args ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : mkApps (tInd p.(proj_ind) univ) args.
+Proof using wfΣ hWhnfOf hValid.
+  intros hd ht hu heta.
+  destruct (hValid _ _ _ ht) as (s & hA).
+  destruct (hWhnfOf _ _ _ ht) as (t' & rt & wt).
+  destruct (hWhnfOf _ _ _ hu) as (u' & ru & wu).
+  destruct (hEtaRec Γ t u t' u' p mdecl idecl cdecl pdecl univ args
+              hd ht hu rt wt ru wu heta) as [hlen halli].
+  eapply cc_red.
+  - exact hA.
+  - apply red_typed_refl. exact hA.
+  - apply whnf_tInd.
+  - exact rt.
+  - exact wt.
+  - exact ru.
+  - exact wu.
+  - eapply cd_eta_record.
+    + exact hd.
+    + exact hlen.
+    + exact (red_typed_target _ _ _ _ _ _ rt).
+    + exact (red_typed_target _ _ _ _ _ _ ru).
+    + exact wt.
+    + exact wu.
+    + exact halli.
+Qed.
+
 (* ========================================================================== *)
 (** * 6. What (O8) still costs                                                *)
 (*                                                                            *)
@@ -1530,11 +1624,13 @@ Qed.
 (*    by [wh_app], and the premise for the normal forms is the given premise  *)
 (*    with those steps peeled off.  No transitivity is used.                  *)
 (*                                                                            *)
-(*  - Goal 29, [cumul_η_record]: the same shape, and (O10) supplies the       *)
-(*    passage between the specification's single comparison of two rebuilt    *)
-(*    records and [cd_eta_record]'s [Alli] of projection comparisons.  What   *)
-(*    is not yet done is the normalisation and stripping, which needs the     *)
-(*    projections of the two subjects to be walked in step.                   *)
+(*  - Goal 29, [cumul_η_record], is CLOSED by section 5c, down to the         *)
+(*    CONVERSE of (O10), which (O10)'s own comment already names as what the  *)
+(*    hard direction will need.  The residue carries the normalisation, and   *)
+(*    it has to: the two rebuilt records are constructor spines, already weak *)
+(*    head normal and never stepping, so the peeling of section 5b cannot     *)
+(*    move between the record built over a subject and the one built over its *)
+(*    normal form.  That passage is a congruence, not a reduction.            *)
 (*                                                                            *)
 (*  - The superseded note, kept for the record: [cd_eta_fun] needs            *)
 (*    both sides in weak head normal form, which [cumul_η_fun] does not       *)
