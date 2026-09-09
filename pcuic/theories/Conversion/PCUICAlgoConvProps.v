@@ -95,6 +95,9 @@ Section ConvImpliesCumul.
       now eapply cd_Ind.
     - (* cd_Construct.  Same. *)
       now eapply cd_Construct.
+    - (* cd_CoFix.  Every premise is at a fixed [pb] ([Conv] on the bodies,
+         [Cumul] on the re-indexing), so there is nothing to weaken. *)
+      now eapply cd_CoFix.
     - (* cn_Rel *) now eapply cn_Rel.
     - (* cn_Const *) now eapply cn_Const.
     - (* cn_App *) eapply cn_App; eauto.
@@ -115,6 +118,30 @@ Section ConvImpliesCumul.
   Proof using Type. intro h. exact ((conv_pb_le_all Γ Conv).2.1 _ _ _ h Cumul I). Qed.
 
 End ConvImpliesCumul.
+
+(** The left subject of [cd_CoFix] is typed at the rule's CONCLUSION type.
+    [type_CoFix] gives it at [dtype decl] out of the rule's own guard, arity
+    and body premises, and the rule's re-indexing premise moves it to [A] by
+    [type_Cumul]; that is what the premise is there for.  The (O3) hypothesis
+    is what turns the algorithmic re-indexing into the declarative comparison
+    [type_Cumul] consumes.  It is passed as an argument rather than assumed,
+    this file having no hypotheses of its own. *)
+Lemma cd_CoFix_typed {cf} {Σ : global_env_ext} {Γ mfix idx decl A s} :
+  (forall Γ' pb t u T, Σ ;;; Γ' ⊢ t ≤A[pb] u : T -> Σ ;;; Γ' ⊢ t ≤S[pb] u : T) ->
+  wf_local Σ Γ ->
+  cofix_guard Σ Γ mfix ->
+  nth_error mfix idx = Some decl ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+  wf_cofixpoint Σ mfix ->
+  Σ ;;; Γ |- A : tSort s ->
+  Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
+  Σ ;;; Γ |- tCoFix mfix idx : A.
+Proof.
+  intros hO3 wfΓ hg hnth ht hb hwf hA hre.
+  eapply type_Cumul; [|exact hA|exact (hO3 _ _ _ _ _ hre)].
+  eapply type_CoFix; eassumption.
+Qed.
 
 (** (O6) at the statement type of [PCUICAlgoConv.ConvImpliesCumulStatement]. *)
 Lemma conv_implies_cumul {cf} : @ConvImpliesCumulStatement cf.
@@ -262,6 +289,13 @@ Qed.
 
 Lemma mkApps_tProd_inv f args na A B :
   mkApps f args = tProd na A B -> (args = []) * (f = tProd na A B).
+Proof.
+  induction args using rev_ind; [now split|].
+  rewrite mkApps_app. cbn. discriminate.
+Qed.
+
+Lemma mkApps_tCoFix_inv f args mfix idx :
+  mkApps f args = tCoFix mfix idx -> (args = []) * (f = tCoFix mfix idx).
 Proof.
   induction args using rev_ind; [now split|].
   rewrite mkApps_app. cbn. discriminate.
@@ -469,6 +503,8 @@ Section Inversions.
     - (* cd_Construct: a constructor spine, not an inductive one *)
       exfalso. destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       discriminate hhd.
+    - (* cd_CoFix: its subject is a bare cofixpoint, not an inductive spine *)
+      exfalso. now apply mkApps_tCoFix_inv in H as [_ [=]].
   Qed.
 
   (* ---------------------------------------------------------------------- *)
@@ -559,6 +595,8 @@ Section Inversions.
     - (* cd_Construct *)
       exfalso. rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in hv.
       discriminate hv.
+    - (* cd_CoFix: a bare cofixpoint is a value, not a neutral *)
+      exfalso. cbn in hv. discriminate hv.
   Qed.
 
   (** At a SORT type, a comparison of two neutral terms can only come from
@@ -601,6 +639,8 @@ Section Inversions.
     - (* cd_Construct *)
       exfalso. rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in hv.
       discriminate hv.
+    - (* cd_CoFix: a bare cofixpoint is a value, not a neutral *)
+      exfalso. cbn in hv. discriminate hv.
   Qed.
 
   (** The same at an applied inductive type, which is where [cd_ne_ind] sits.
@@ -642,6 +682,8 @@ Section Inversions.
     - (* cd_Construct *)
       exfalso. rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in hv.
       discriminate hv.
+    - (* cd_CoFix: a bare cofixpoint is a value, not a neutral *)
+      exfalso. cbn in hv. discriminate hv.
   Qed.
 
   (** The same at the checking layer, which is the form (O4) meets. *)

@@ -115,6 +115,21 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
       two TYPE INDICES, for the two parameter spines and the two universe
       instances that [cd_Ind] relates.  It replaces [hProjTypes], which was
       refuted in Conversion/PCUICSubstAudit.v; see TO_REVIEW.md section 58. *)
+(** The [cd_CoFix] residue of (O4), [hCoFixReindex] of
+    Conversion/PCUICAlgoConvType.v.  It is transitivity of the algorithmic
+    type comparison at the one place [cd_CoFix]'s re-indexing premise needs
+    it, and it is parked rather than assembled because the file that proves
+    transitivity, Conversion/PCUICAlgoConvTrans.v, goes through (O4) itself.
+    See the comment at the hypothesis. *)
+Context (hCoFixReindex : forall (Σ : global_env_ext) Γ mfix idx decl A B s S,
+            wf Σ ->
+            nth_error mfix idx = Some decl ->
+            wf_cofixpoint Σ mfix ->
+            Σ ;;; Γ |- A : tSort s ->
+            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
+            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S).
+
 Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
         (hNoSortSProp : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
         (hArityReach : forall Σ : global_env_ext, wf Σ ->
@@ -261,12 +276,24 @@ Definition assembled_no_constructor_at_sort
   @PCUICRecordEta.no_constructor_at_sort_from_reach cf Σ wfΣ
     (hArityReach Σ wfΣ) Γ i k u args S.
 
+(** And [hCoFixTy], the [cd_CoFix] side condition, from the SAME hypothesis:
+    PCUICRecordEta.v's [no_cofix_at_sort_from_reach] needs no more than
+    [arity_reach_not_sort], since a bare cofixpoint reaches only [ar_arity]
+    and [ar_step]. *)
+Definition assembled_no_cofix_at_sort
+  (Σ : global_env_ext) Γ mfix idx S (wfΣ : wf Σ) :
+  Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False :=
+  @PCUICRecordEta.no_cofix_at_sort_from_reach cf Σ
+    (hArityReach Σ wfΣ) Γ mfix idx S.
+
 (** Admissibility of type conversion for the algorithmic judgement. *)
 Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
-            hRelExcl hNoSortSProp hArityReach hRelUniq hProjIndices.
+            hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
+            hProjIndices.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp
-           assembled_no_constructor_at_sort hRelUniq
+           assembled_no_constructor_at_sort assembled_no_cofix_at_sort
+           hCoFixReindex hRelUniq
            assembled_O3A assembled_O3D hProjIndices).
 Qed.
 
@@ -304,9 +331,15 @@ End Assembly.
 (*                                                                            *)
 (*  assembled_algo_type_conversion  (O4, AlgoTypeConversionStatement)          *)
 (*      vgp, hbeta, hrelidx, hCtorParams, hRecordProj, gaps, hNeTypeEq,        *)
-(*      hRelExcl, hNoSortSProp, hArityReach, hRelUniq, hProjIndices            *)
+(*      hRelExcl, hNoSortSProp, hArityReach, hRelUniq, hCoFixReindex,          *)
+(*      hProjIndices                                                          *)
 (*                                                                            *)
-(*  Twelve distinct hypotheses in all.  They are not twelve independent facts: *)
+(*  [cd_CoFix] adds exactly ONE hypothesis to this list, [hCoFixReindex]; the  *)
+(*  other side condition it creates, that a bare cofixpoint is not a type, is  *)
+(*  assembled from [hArityReach], which was already here for the constructor   *)
+(*  case.                                                                     *)
+(*                                                                            *)
+(*  Thirteen distinct hypotheses in all.  They are not twelve independent facts: *)
 (*  [gaps] carries a [validity_global] field that [vgp] already produces, so    *)
 (*  a builder for [cumul_typing_gaps] would cut the count.  Nothing here is     *)
 (*  about the algorithmic judgement itself except [hNeTypeEq] and              *)

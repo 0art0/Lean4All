@@ -199,6 +199,31 @@ Context (hConstructMid : forall Γ pb t v A i k univ args,
             Σ ;;; Γ ⊢ mkApps (tConstruct i k univ) args ≤D[pb] v : A ->
             Σ ;;; Γ ⊢ t ≤D[pb] v : A).
 
+(** The same four pairs for [cd_CoFix], and for the same reason: that rule too
+    concludes at an ARBITRARY type index, read off its two re-indexing
+    premises, so it overlaps [cd_eta_fun] at a product type and
+    [cd_eta_record] at a record type, in both orders.  The middle term is a
+    bare cofixpoint, and the composite has to be built by the eta rule, whose
+    premises [cd_CoFix] does not carry.
+
+    Restricting the index is not an option here either, and less so than at
+    [cd_Construct]: [cumul_CoFix] in the specification concludes at
+    [dtype decl], which is an arbitrary type, and pinning the algorithmic rule
+    to it is what refutes (O4); see the design note at [cd_CoFix].
+
+    This is transitivity restricted to a bare cofixpoint in the middle.  It
+    does NOT entail the theorem, and it is not assumed anywhere else in this
+    file.  [cd_CoFix] against [cd_CoFix] does NOT use it: that pair composes
+    by [cumul_mfixpoint_compose] and the LEFT rule's own re-indexing premise,
+    with no residue.
+
+    Refutation attempted: every variable occurs in a premise, and the middle
+    term is pinned to a [tCoFix], so this is not transitivity in disguise. *)
+Context (hCoFixMid : forall Γ pb t v A mfix idx,
+            Σ ;;; Γ ⊢ t ≤D[pb] tCoFix mfix idx : A ->
+            Σ ;;; Γ ⊢ tCoFix mfix idx ≤D[pb] v : A ->
+            Σ ;;; Γ ⊢ t ≤D[pb] v : A).
+
 (** [cd_eta_record] on the LEFT, against anything.  Its [Alli] premise
     compares the projections of [t] and [u] at the type index
     [subst0 (t :: List.rev args) ...], which mentions the LEFT term, so the
@@ -517,6 +542,7 @@ Ltac trans_clash :=
     | eapply whne_tProd_False; eassumption
     | eapply whne_tInd_False; eassumption
     | eapply whne_tConstruct_False; eassumption
+    | eapply (whne_tCoFix_False (args := [])); eassumption
     | match goal with
       | H : mkApps _ _ = tSort _ |- _ => apply mkApps_tSort_inv in H as [_ [=]]
       | H : tSort _ = mkApps _ _ |- _ =>
@@ -524,6 +550,9 @@ Ltac trans_clash :=
       | H : mkApps _ _ = tProd _ _ _ |- _ => apply mkApps_tProd_inv in H as [_ [=]]
       | H : tProd _ _ _ = mkApps _ _ |- _ =>
           symmetry in H; apply mkApps_tProd_inv in H as [_ [=]]
+      | H : mkApps _ _ = tCoFix _ _ |- _ => apply mkApps_tCoFix_inv in H as [_ [=]]
+      | H : tCoFix _ _ = mkApps _ _ |- _ =>
+          symmetry in H; apply mkApps_tCoFix_inv in H as [_ [=]]
       | H : mkApps _ _ = mkApps _ _ |- _ =>
           destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd _]; discriminate hhd
       end ].
@@ -646,8 +675,9 @@ Lemma conv_trans_all Γ pb :
      forall v pb' B, Σ ;;; Γ ⊢ u ~N[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~N[Conv] v ▹ A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      forall v pb' B, Σ ;;; Γ ⊢ u ~W[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~W[Conv] v ▹ A).
-Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMove
-      hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign hMfixBodyAlign.
+Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
+      hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hMfixBodyAlign.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall v,
@@ -726,7 +756,11 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMov
     all: try exact h1c.
     all: try ((eapply cd_eta_fun; [exact hj|exact ht|eassumption|exact wt|exact wv|]);
               (eapply IH; eassumption)).
-    eapply hConstructMid; [exact h1c|exact h2c].
+    (* the two overlaps the free type indices of [cd_Construct] and
+       [cd_CoFix] create, a constructor spine and a bare cofixpoint in the
+       middle at a PRODUCT type *)
+    all: first [ (eapply hConstructMid; [exact h1c|exact h2c])
+               | (eapply hCoFixMid; [exact h1c|exact h2c]) ].
 
   (* --- cd_eta_record: the projections of [t] and [u] are compared at the
          index [subst0 (t :: ...)], and that is the index the induction
@@ -827,7 +861,36 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMov
                    [(eapply All3_all_impl; [exact IHal|]; intros x y z r H; exact H)
                    |exact hal|eassumption])
                 |exact ht|eassumption]).
-    all: eapply hConstructMid; [exact h1c|exact h2c].
+    all: first [ (eapply hConstructMid; [exact h1c|exact h2c])
+               | (eapply hCoFixMid; [exact h1c|exact h2c]) ].
+
+  (* --- cd_CoFix: against itself the definitions compose by
+         [cumul_mfixpoint_compose] and the conclusion keeps the LEFT rule's
+         own re-indexing premise, so that pair has NO residue.  What is left
+         is the overlap with the two eta rules, [hCoFixMid]. --------------- *)
+  - intros Γ pb mfix mfix' idx decl A s0 hnth wfΓ hg hg' hty hbod hty' hbod'
+      hwf hwf' hcm IHcm hAs hre IHre v wv h2.
+    pose proof (h2c := h2).
+    assert (h1c : Σ ;;; Γ ⊢ tCoFix mfix idx ≤D[pb] tCoFix mfix' idx : A)
+      by (eapply cd_CoFix;
+          [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
+          |exact hty'|exact hbod'|exact hwf|exact hwf'|exact hcm|exact hAs
+          |exact hre]).
+    assert (htc : Σ ;;; Γ |- tCoFix mfix idx : A)
+      by exact (conv_whnf_typed h1c).1.
+    assert (hdata : mfix_trans_data Γ mfix mfix') by mfix_data IHcm.
+    depelim h2.
+    all: try trans_clash.
+    all: try trans_mkapps_eq.
+    all: try (eapply cd_PI; [exact htc|eassumption|eassumption]).
+    all: try exact h1c.
+    all: try ((eapply cd_CoFix;
+                 [exact hnth|exact wfΓ|exact hg|eassumption|exact hty|exact hbod
+                 |eassumption|eassumption|exact hwf|eassumption| |exact hAs
+                 |exact hre]);
+              (eapply cumul_mfixpoint_compose;
+                 [exact hcm|exact hdata|eassumption])).
+    all: eapply hCoFixMid; [exact h1c|exact h2c].
 
   (* --- cn_Rel: the two sides are the same variable and the inferred type
          is the left derivation's own typing premise --------------------- *)
@@ -911,8 +974,9 @@ Qed.
 (** [ConvWhnfTransStatement] of Conversion/PCUICAlgoConvComplete.v, which
     [conv_check_trans] and [complete_Trans] take as their input. *)
 Theorem conv_whnf_trans : @ConvWhnfTransStatement cf Σ.
-Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMove
-      hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign hMfixBodyAlign.
+Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
+      hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hMfixBodyAlign.
   intros Γ pb t u v A wA wt wu wv h1 h2.
   exact ((conv_trans_all Γ pb).2.1 t u A h1 v wv h2).
 Qed.
@@ -923,8 +987,9 @@ Qed.
 Theorem conv_check_trans_direct {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMove
-      hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign hMfixBodyAlign.
+Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
+      hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hMfixBodyAlign.
   intros h1 h2. exact ((conv_trans_all Γ pb).1 t u A h1 v h2).
 Qed.
 

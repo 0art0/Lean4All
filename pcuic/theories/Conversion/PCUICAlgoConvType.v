@@ -90,12 +90,65 @@ Context (hSort : @no_sort_at_sProp cf Σ)
             Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
             isSortRel s Irrelevant -> isSortRel s' Irrelevant).
 
+(** The COFIXPOINT analogue of [hConstr]: a bare cofixpoint is not a type.
+    It rules out [cd_CoFix] as an explanation of a comparison whose type index
+    is a sort, exactly as [hConstr] rules out [cd_Construct].
+
+    NOT a new global assumption: PCUICRecordEta.v derives it from
+    [arity_reach_not_sort], the single residue [hConstr] already reduces to,
+    and Conversion/PCUICConvAssembly.v supplies both from that one hypothesis.
+    It is a [Context] here only because the derivation lives in a file that
+    depends on this one.  The argument is short: only [type_CoFix] and
+    [type_Cumul] can conclude at a bare [tCoFix], so the type is [dtype decl]
+    up to a chain of sort-indexed conversions, and [wf_cofixpoint] forces
+    [dtype decl] to be a telescope over an applied inductive, which is
+    [arity_reach].
+
+    Refutation attempted and failed, as it must: a witness would be a
+    cofixpoint whose type is a sort, and [wf_cofixpoint] pins that type's
+    conclusion to a coinductive spine. *)
+Context (hCoFixTy : forall Γ mfix idx S,
+            Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False).
+
 (** (O3), which is where the [cumulSpec0] derivations come from, at the two
     checking layers.  Both are projections of [algo_impl_spec_all]. *)
 Context (hO3A : forall Γ pb t u A,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
         (hO3D : forall Γ pb t u A,
             Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+
+(** The [cd_CoFix] residue of (O4), and it is TRANSITIVITY of the type
+    comparison, restricted to the one place the rule needs it.
+
+    [cd_CoFix] carries its own re-indexing, [dtype decl ≤A[Cumul] A], the way
+    [cd_Sort] carries [compare_sort Σ Cumul (Sort.super s') S]; see the design
+    note at that rule.  (O4) has to rebuild the rule at [B], so it has to
+    compose that premise with the type comparison [A ≤D[Cumul] B] it is given.
+    At [cd_Sort] and [cd_Prod] the same step is [etransitivity] on
+    [compare_sort] and costs nothing.  Here the re-indexing is a full
+    conversion, so composing it IS transitivity of the algorithmic relation at
+    a sort index.
+
+    That statement is proved, at the whnf layer, as [conv_whnf_trans] of
+    Conversion/PCUICAlgoConvTrans.v.  It cannot be imported here:
+    PCUICAlgoConvTrans.v goes through Conversion/PCUICAlgoConvComplete.v,
+    which needs (O4), so importing it would close a cycle.  So it is parked,
+    in the shape the case meets, and every variable it quantifies over occurs
+    in one of its premises.
+
+    Refutation attempted: the pattern that killed [hProjTypes], a variable
+    universally quantified but occurring only in the conclusion, does not
+    occur.  The only candidate is [S], and it occurs in the last premise; the
+    conclusion is at [tSort S] rather than at an existential sort precisely so
+    that the typing of [B] the case needs is the one the last premise already
+    gives, through [conv_whnf_type_typed]. *)
+Context (hCoFixReindex : forall Γ mfix idx decl A B s S,
+            nth_error mfix idx = Some decl ->
+            wf_cofixpoint Σ mfix ->
+            Σ ;;; Γ |- A : tSort s ->
+            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
+            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S).
 
 (** The [cd_eta_record] residue, and it is a comparison of two TYPE INDICES
     and nothing about projections.
@@ -213,7 +266,7 @@ Lemma conv_whnf_type_shape {Γ A B S} :
             × All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs
             × (Σ ;;; Γ |- mkApps (tInd i u) args : tSort S)
             × (Σ ;;; Γ |- mkApps (tInd i u') args' : tSort S))).
-Proof using wfΣ hSort hConstr.
+Proof using wfΣ hSort hConstr hCoFixTy hO3A.
   intro h. depelim h.
   - (* cd_Refl *) do 4 left; reflexivity.
   - (* cd_ne: the type index would have to be neutral, and it is a sort *)
@@ -242,6 +295,11 @@ Proof using wfΣ hSort hConstr.
     do 6 (split; [eassumption|]). eassumption.
   - (* cd_Construct: a constructor spine is not a type *)
     exfalso. eapply hConstr; eassumption.
+  - (* cd_CoFix: a cofixpoint is not a type either.  The rule does not carry a
+       typing of its subject, so it is built here out of the premises
+       [type_CoFix] asks for and the rule's own re-indexing premise. *)
+    exfalso. eapply (hCoFixTy Γ mfix idx S).
+    eapply (cd_CoFix_typed hO3A); eassumption.
 Qed.
 
 
@@ -259,7 +317,8 @@ Lemma conv_type_conv_all Γ pb :
      forall B S, Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> unit) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A -> unit).
-Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjIndices.
+Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
+            hO3A hO3D hProjIndices.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall B S,
@@ -455,6 +514,27 @@ Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjIndices.
     + exact (ty_retype ht hT).
     + exact (ty_retype ht' hT).
 
+  (* --- cd_CoFix ------------------------------------------------------- *)
+  (* The one premise that has to move is the re-indexing, and moving it is
+     [hCoFixReindex]; everything else the rule asks for is at [Γ] and is
+     untouched by a change of the conclusion type. *)
+  - intros Γ pb mfix mfix' idx decl A s0 hnth wfΓ hg hg' ht hb ht' hb' hwf hwf'
+      hcm IHcm hAs hre IHre B S hT.
+    eapply cd_CoFix.
+    + exact hnth.
+    + exact wfΓ.
+    + exact hg.
+    + exact hg'.
+    + exact ht.
+    + exact hb.
+    + exact ht'.
+    + exact hb'.
+    + exact hwf.
+    + exact hwf'.
+    + exact hcm.
+    + exact (conv_whnf_type_typed hT).2.
+    + exact (hCoFixReindex Γ mfix idx decl A B s0 S hnth hwf hAs hre hT).
+
   (* --- the four neutral layers, and [cnw_red] ------------------------- *)
   - intros. exact tt.
   - intros. exact tt.
@@ -473,7 +553,8 @@ Theorem conv_type_conv {Γ pb t u A B s} :
   Σ ;;; Γ |- B : tSort s ->
   Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : B.
-Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjIndices.
+Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
+            hO3A hO3D hProjIndices.
   intros d _ hT. exact ((conv_type_conv_all Γ pb).1 t u A d B s hT).
 Qed.
 
@@ -499,6 +580,15 @@ Theorem algo_type_conversion {cf : checker_flags}
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
   (hConstr : forall (Σ : global_env_ext) Γ i k u args S, wf Σ ->
       Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False)
+  (hCoFixTy : forall (Σ : global_env_ext) Γ mfix idx S, wf Σ ->
+      Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False)
+  (hCoFixReindex : forall (Σ : global_env_ext) Γ mfix idx decl A B s S, wf Σ ->
+      nth_error mfix idx = Some decl ->
+      wf_cofixpoint Σ mfix ->
+      Σ ;;; Γ |- A : tSort s ->
+      Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
+      Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+      Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S)
   (hRelUniq : forall (Σ : global_env_ext) Γ A s s', wf Σ ->
       Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
       isSortRel s Irrelevant -> isSortRel s' Irrelevant)
@@ -527,8 +617,11 @@ Proof.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
            (fun Γ' i k u' args S' => hConstr Σ Γ' i k u' args S' wfΣ)
            (fun Γ' A' s1 s2 => hRelUniq Σ Γ' A' s1 s2 wfΣ)
+           (fun Γ' mfix idx S' => hCoFixTy Σ Γ' mfix idx S' wfΣ)
            (fun Γ' pb' t' u' A' => hO3A Σ Γ' pb' t' u' A' wfΣ)
            (fun Γ' pb' t' u' A' => hO3D Σ Γ' pb' t' u' A' wfΣ)
+           (fun Γ' mfix idx decl A' B' s1 S' =>
+              hCoFixReindex Σ Γ' mfix idx decl A' B' s1 S' wfΣ)
            (fun Γ' i mdecl idecl univ univ' args args' typs S' t' =>
               hProjIndices Σ Γ' i mdecl idecl univ univ' args args' typs S' t'
                 wfΣ)

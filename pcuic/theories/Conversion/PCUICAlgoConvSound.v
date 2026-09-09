@@ -755,8 +755,9 @@ Proof.
       1: exact hA.
       1: now apply spec_sym_pb, red_typed_spec, rA. }
 
-  (* --- cnw_red -------------------------------------------------------- *)
-  19:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
+  (* --- cnw_red.  One goal further along than it used to be: [cd_CoFix]
+         adds a rule to [conv_whnf]. ---------------------------------------- *)
+  20:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
        eapply cumul_Cumul with (A := A') (s := s).
        1: now apply spec_conv_pb.
        1: (eapply red_typed_target; eassumption).
@@ -825,6 +826,22 @@ Proof.
   1:{ intros Γ' pb' i k u0 u' A0 args args' typs mdecl idecl cdecl wfΓ hd hc hc' hu al IHal ht ht'.
       eapply cumul_Construct; try eassumption.
       eapply All3_all_impl; [exact IHal|]. intros x y z r H. exact H. }
+
+  (* --- cd_CoFix.  This is what the rule's last two premises are for:
+         [cumul_CoFix] concludes at [dtype decl] and the re-indexing premise,
+         at the checking layer, is exactly the third argument of
+         [cumul_Cumul].  No appeal to uniqueness of types. ------------------ *)
+  1:{ intros Γ' pb' mfix mfix' idx decl A0 s0 hnth wfΓ g g' t1 b1 t2 b2
+        wf1 wf2 cm IHcm hAs hre IHre.
+      eapply cumul_Cumul with (A := decl.(dtype)) (s := s0).
+      - eapply cumul_CoFix; try eassumption.
+        eapply All2_all_impl; [exact IHcm|].
+        intros d d' r X. destruct X as [s _ H0 X0].
+        destruct X0 as [hty IHty rest IHrest].
+        destruct IHrest as [hbod IHbod hr _].
+        exact (existT _ s (IHty, (IHbod, hr))).
+      - exact hAs.
+      - exact IHre. }
 
   (* --- cn_Rel --------------------------------------------------------- *)
   1:{ intros Γ' pb' n A hn. now apply cumul_Refl. }

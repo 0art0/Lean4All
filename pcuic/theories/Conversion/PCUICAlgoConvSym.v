@@ -101,6 +101,35 @@ Context (hO4 : forall Γ pb t u A B s,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
             Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
 
+(** The [cd_CoFix] residue of (O5), and it is the SAME transitivity that
+    [hCoFixReindex] of Conversion/PCUICAlgoConvType.v is, composed on the
+    other side.
+
+    [cd_CoFix] concludes at an arbitrary [A] and carries its own re-indexing,
+    [dtype decl ≤A[Cumul] A], where [decl] is the declaration at [idx] in the
+    LEFT mfixpoint.  Swapping the two sides makes the left mfixpoint [mfix']
+    and the declaration [d'], so the swapped rule wants
+    [dtype d' ≤A[Cumul] A], and what the induction supplies is the backward
+    comparison [dtype d' ≤A[Conv] dtype decl] carried by [cumul_mfixpoint].
+    Composing the two is transitivity, at two different sort indices.
+
+    Nothing else in the rule has to move: every other premise is carried
+    twice, once at [mfix] and once at [mfix'], and [cumul_mfixpoint] is
+    swapped by [cumul_mfixpoint_swap] of Conversion/PCUICAlgoConvSymFix.v,
+    which [cn_CoFix] already uses.
+
+    Refutation attempted: every variable occurs in a premise, [d'] and [sx]
+    included, and the conclusion is at the rule's own [tSort s] rather than at
+    an existential sort, so there is no variable free to vary in the
+    conclusion alone.  The pattern that refuted [hProjTypes] does not apply. *)
+Context (hCoFixSymReindex : forall Γ mfix mfix' idx decl d' A s sx,
+            nth_error mfix idx = Some decl ->
+            nth_error mfix' idx = Some d' ->
+            wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
+            Σ ;;; Γ ⊢ d'.(dtype) ≤A[Conv] decl.(dtype) : tSort sx ->
+            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
+            Σ ;;; Γ ⊢ d'.(dtype) ≤A[Cumul] A : tSort s).
+
 (** (O8) restricted to TYPES, [hO8Ty] of Conversion/PCUICAlgoConvSubst.v: a
     specification-level comparison of two types, at a sort, is algorithmic.
     It is a NEW hypothesis of (O5), and deliberately so: it is what turns the
@@ -422,8 +451,8 @@ Lemma conv_sym_all Γ pb :
      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hO8Ty hProjTy
-      hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
+Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => pb = Conv -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A)
@@ -532,6 +561,33 @@ Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg 
     + now symmetry.
     + apply All3_swap. eapply All3_all_impl; [exact IHal|].
       intros x y z r X. exact (X eq_refl).
+
+  (* --- cd_CoFix: the swap of [cn_CoFix], at a fixed type.  The
+         [cumul_mfixpoint] premise is swapped by exactly the machinery that
+         file built for [cn_CoFix]; what is new is the re-indexing premise,
+         which has to be moved from [decl] to [d']. -------------------------- *)
+  - intros Γ pb mfix mfix' idx decl A s0 hnth wfΓ hg hg' hty hbod hty' hbod'
+      hwf hwf' hcm IHcm hAs hre IHre e. subst pb.
+    assert (hdata : @fix_swap_data cf Σ Γ mfix mfix').
+    { eapply All2_all_impl; [exact IHcm|].
+      intros d d' r X. destruct X as [sx _ praw plift].
+      destruct plift as [hdt IHdt hrest IHrest].
+      destruct IHrest as [hdb IHdb hr _].
+      exists sx. split; [exact hdt|].
+      split; [exact (IHdt eq_refl)|].
+      split; [exact (IHdb eq_refl)|exact hr]. }
+    destruct (All2_nth_error_Some _ _ hdata hnth)
+      as (d' & hnth' & (sx & hfw & hbw & _)).
+    assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix'))
+      by exact (wf_local_fix_context_of_body hnth' hbod').
+    eapply cd_CoFix;
+      [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
+      |exact hty|exact hbod|exact hwf'|exact hwf| | |].
+    + eapply (cumul_mfixpoint_swap gaps hO3A hIotaIrrelRen hO4);
+        [exact wfΓ|exact wfx'|exact hdata].
+    + exact hAs.
+    + exact (hCoFixSymReindex Γ mfix mfix' idx decl d' A s0 sx
+               hnth hnth' hwf hwf' hbw hre).
 
   (* --- cn_Rel: the two sides are the same variable and the inferred type
          does not move, so the residual is reflexivity at that type ------- *)
@@ -684,16 +740,16 @@ Qed.
 (** (O5) at the two statement types of PCUICAlgoConv.v, for this [Σ]. *)
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
-Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hO8Ty hProjTy
-      hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
+Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
 
 Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hO8Ty hProjTy
-      hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
+Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
 

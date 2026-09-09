@@ -255,11 +255,12 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Nineteen of the twenty nine here; transitivity in section 4 and eta in    *)
-(*  section 5b make twenty one: the nine reduction rules that are strategy        *)
+(*  Twenty of the twenty nine here; transitivity in section 4 and eta in      *)
+(*  section 5b make twenty two: the nine reduction rules that are strategy        *)
 (*  steps, the three structural rules other than symmetry, the two type       *)
 (*  formers, [cumul_Construct], [cumul_Lambda], [cumul_LetIn],                *)
-(*  [cumul_Fix], [cumul_Const] and [cumul_η_fun].  One more is closed in      *)
+(*  [cumul_Fix], [cumul_CoFix], [cumul_Const] and [cumul_η_fun].  One more is *)
+(*  closed in                                                                 *)
 (*  PART: [cumul_Ind] at a sort, which is the only type its algorithmic rule  *)
 (*  concludes at.  [cumul_LetIn] rests on one substitution hypothesis and     *)
 (*  [cumul_Const] on one universe instance hypothesis,                        *)
@@ -1141,6 +1142,61 @@ Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   - exact hty'.
 Qed.
 
+(** [cumul_CoFix], goal 16, CLOSED, and NOT through [ne_to_check].
+
+    This is where [cd_CoFix] earns its place.  A bare cofixpoint is a VALUE
+    and not a neutral, so the route [complete_Fix] takes is closed: none of
+    [cd_ne], [cd_ne_type], [cd_ne_ind] accepts a [tCoFix] subject.  Before
+    [cd_CoFix] existed no rule at all related two distinct cofixpoints with
+    convertible bodies, which is the gap TO_REVIEW.md section 65 records.
+
+    With the rule the case is the shape of [complete_Construct] instead:
+    normalise the type, retype both cofixpoints along that reduction, and
+    apply the rule at the normal form.  The two subjects are already weak head
+    normal forms, [whnf_tCoFix], so the two term reductions of [cc_red] are
+    reflexivities.  The rule's last two premises are what carry the
+    re-indexing from [dtype decl] to the normal form [B], and the second of
+    them IS the type's own reduction read as a conversion, [whred_algo]. *)
+Lemma complete_CoFix {Γ pb mfix mfix' idx decl} :
+  nth_error mfix idx = Some decl ->
+  wf_local Σ Γ ->
+  cofix_guard Σ Γ mfix -> cofix_guard Σ Γ mfix' ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
+  wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A) Γ mfix mfix' ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
+  Σ ;;; Γ ⊢ tCoFix mfix idx ≤A[pb] tCoFix mfix' idx : decl.(dtype).
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+  intros hnth hwf hg hg' ht hb ht' hb' hwfx hwfx' hcvS hcvA.
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_CoFix typing Σ Γ pb mfix mfix' idx decl hnth hwf hg hg'
+                 ht hb ht' hb' hwfx hwfx' hcvS)) as [hty hty'].
+  destruct (hValid _ _ _ hty) as (s & hA).
+  destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
+  assert (htB : Σ ;;; Γ |- tCoFix mfix idx : B)
+    by (eapply (retype_along_red hO2); [exact rA|exact hty]).
+  assert (htB' : Σ ;;; Γ |- tCoFix mfix' idx : B)
+    by (eapply (retype_along_red hO2); [exact rA|exact hty']).
+  assert (hS : Σ ;;; Γ |- tSort s : tSort (Sort.super s))
+    by (apply type_Sort; [exact hwf|exact (typing_wf_sort wfΣ hA)]).
+  eapply cc_red.
+  - exact hA.
+  - exact rA.
+  - exact wB.
+  - apply red_typed_refl. exact htB.
+  - exact (whnf_tCoFix _ _ _ _ []).
+  - apply red_typed_refl. exact htB'.
+  - exact (whnf_tCoFix _ _ _ _ []).
+  - eapply cd_CoFix;
+      [exact hnth|exact hwf|exact hg|exact hg'|exact ht|exact hb|exact ht'
+      |exact hb'|exact hwfx|exact hwfx'|exact hcvA
+      |exact (red_typed_target _ _ _ _ _ _ rA)|].
+    exact (hO6 Σ Γ _ _ _ (whred_algo hS hA (red_typed_whred rA))).
+Qed.
+
 (** The dual of [cc_red_prepend]: a strategy step in front of BOTH sides can
     also be removed.  This is where determinism does the work.  [cc_red] is the
     only rule of the checking layer, so the derivation reduces [t] to a weak
@@ -1419,7 +1475,18 @@ Qed.
 (*    [cd_ne] rules hand back a [~W].  So these three need the neutral        *)
 (*    completeness of the algorithm and not just a case split.                *)
 (*                                                                            *)
-(*  - Goal 16, [cumul_CoFix], is blocked by the rule gap described below.     *)
+(*  - Goal 16, [cumul_CoFix], is CLOSED, by [complete_CoFix], and it is the   *)
+(*    one case in this group that does NOT go through [ne_to_check].  A bare  *)
+(*    cofixpoint is a VALUE and not a neutral, [whne] having no [tCoFix]      *)
+(*    rule, so none of the three [cd_ne] rules accepts it; the case is the    *)
+(*    shape of [cumul_Construct] instead, at the rule [cd_CoFix] of           *)
+(*    Conversion/PCUICAlgoConv.v.  Before that rule existed, NO rule of the   *)
+(*    algorithm related two distinct cofixpoints with convertible bodies, and *)
+(*    the case was blocked outright; TO_REVIEW.md section 65 records the gap  *)
+(*    and the design note at [cd_CoFix] records the repair.  The rule's two   *)
+(*    re-indexing premises are what this case supplies: the typing of the     *)
+(*    normalised type, and the type's own reduction read as a conversion by   *)
+(*    [whred_algo].  No transitivity is used.                                 *)
 (*                                                                            *)
 (*  - Goal 10, [cumul_Lambda], is CLOSED by section 3d, and it is NOT one of  *)
 (*    the six above.  Its conclusion is at a product type, where the only     *)
