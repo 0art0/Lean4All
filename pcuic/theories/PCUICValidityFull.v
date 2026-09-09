@@ -19,7 +19,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
-     PCUICContextConversionTyp PCUICValidity PCUICValidityDecl PCUICValidityCtor.
+     PCUICContextConversionTyp PCUICSubslet PCUICValidity
+     PCUICValidityDecl PCUICValidityCtor PCUICValidityProj.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -37,24 +38,36 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
    [type_Construct] in PCUICValidityCtor.v, so none of the three is a
    hypothesis here. *)
 
-(** [tCase] and [tProj] are taken at the HEAD rather than rule by rule, because
-    their rules carry a dozen premises apiece and the assembly does not look at
-    any of them: it only has to hand the derivation back.  The two files that
-    discharge these do state them rule by rule. *)
+(** [tCase] is taken at the HEAD rather than rule by rule, because its rule
+    carries a dozen premises and the assembly looks at none of them: it only
+    hands the derivation back. *)
 Context (hCase : forall Γ ci p c brs T,
             Σ ;;; Γ |- tCase ci p c brs : T -> isType Σ Γ T).
 
-Context (hProj : forall Γ pr c T,
-            Σ ;;; Γ |- tProj pr c : T -> isType Σ Γ T).
+(** [type_Proj] is reduced in PCUICValidityProj.v to two facts about
+    projections and inductive spines, which travel here so that the assembly's
+    dependency on them stays visible. *)
+Context (hProjType : forall (pr : projection) mdecl idecl cdecl pdecl,
+            declared_projection Σ pr mdecl idecl cdecl pdecl ->
+            isType (Σ.1, ind_universes mdecl)
+              (projection_context_gen pr.(proj_ind) mdecl idecl)
+              pdecl.(proj_type))
+        (hIndParams : forall Γ (ind : inductive) mdecl idecl u c args,
+            declared_inductive Σ ind mdecl idecl ->
+            Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
+            #|args| = ind_npars mdecl ->
+            consistent_instance_ext Σ (ind_universes mdecl) u
+            × subslet Σ Γ (List.rev args)
+                (smash_context [] mdecl.(ind_params)@[u])).
 
 Theorem validity_global_of : validity_global Σ.
-Proof using wfΣ hCase hProj.
+Proof using wfΣ hCase hProjType hIndParams.
   intros Γ t T ht. induction ht; cbn; try discriminate; intros hg.
   - (* type_Const, proved *) eapply validity_Const; eassumption.
   - (* type_Ind, proved *) eapply validity_Ind; eassumption.
   - (* type_Construct, proved *) eapply validity_Construct; eassumption.
   - (* type_Case *) eapply hCase. eapply type_Case; eassumption.
-  - (* type_Proj *) eapply hProj. eapply type_Proj; eassumption.
+  - (* type_Proj, reduced *) eapply (validity_Proj hProjType hIndParams); eassumption.
   - (* type_Cumul: the conclusion type is typed at a sort by the rule's own
        premise, so there is nothing to recurse on *)
     now eapply has_sort_isType.
@@ -62,7 +75,7 @@ Qed.
 
 (** Validity proper, for this environment. *)
 Theorem validity_full {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ hCase hProj.
+Proof using wfΣ hCase hProjType hIndParams.
   exact (validity_mod validity_global_of).
 Qed.
 
