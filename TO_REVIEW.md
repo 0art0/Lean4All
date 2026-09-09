@@ -2677,6 +2677,59 @@ which its `Σ` becomes an implicit that no application argument determines. A
 `Definition` inside a section is exported generalised over `cf` and `Σ`, which
 is exactly the visibility needed.
 
+### 56. `HEAD`, the O5 audit: `hConstSym` is sound, `hCaseSym` is not, and `cn_Case`'s mirror premises are INCOMPLETE
+
+`Conversion/PCUICSymAudit.v`, 516 lines, sixteen `Qed`, no assumption beyond
+the development's baseline axioms. Section 51 asked for two questions per
+parked hypothesis; here are the answers for O5's remaining two.
+
+**`hConstSym` is SOUND**, and the audit says why rather than merely failing to
+break it. `cn_Const_swap` proves the `~N` half of the swap UNCONDITIONALLY:
+every premise of `cn_Const` is either symmetric in the two instances or does
+not mention them, and its universe comparison is at `Conv` whatever `pb` is.
+`hConstSym` is then proved EQUIVALENT to `const_univ_congr`, a universe
+instance congruence for the algorithmic relation at the constant's type, a
+statement mentioning no symmetry, so the parking is honest. Two positive
+results: it holds OUTRIGHT for any environment whose declared constants are
+monomorphic, and in general it follows from completeness of the checking layer
+at a type comparison, the converse of O3. **So the real debt at `cn_Const` is
+completeness, not symmetry.** No induction hypothesis is discarded either:
+`cn_Const` has no conversion premise, so the case binds none.
+
+**`hCaseSym` is DEFECTIVE, with the `hFixSym` defect**, and this is machine
+checked rather than argued: `hCaseSym_entails_predicate_swap`,
+`hCaseSym_entails_branches_swap` and `hCaseSym_entails_scrutinee_swap` derive
+the swapped `cumul_predicate`, `cumul_branches` and scrutinee comparison from
+`hCaseSym` and a `cn_Case` derivation alone, while `cn_Case_inv` shows
+inversion returns only the forward versions. The call site binds
+`hp IHp hc IHc hbrs IHbrs` and drops all three induction hypotheses.
+
+**SPEC FINDING, and it corrects section 37: `cn_Case`'s mirror premises are
+incomplete.** That section added mirrors for the return type judgement,
+`case_side_conditions` and `case_branch_typing` at `p'`. It did NOT mirror the
+SCRUTINEE premise, which is the only premise mentioning both the scrutinee and
+the indices, so **nothing ties `indices'` to `c'`**. The swapped rule's
+scrutinee premise therefore cannot be built even with all three induction
+hypotheses in hand, since `IHc` delivers the swapped comparison at whatever
+type it infers. `hCaseSym_entails_scrutinee_swap` is exactly that missing
+mirror, in machine checked form.
+
+Not refuted, and the file says so plainly: refuting would need a `cn_Case`
+derivation with no swap, hence a complete inductive declaration in the
+environment. The unconstrained `indices'` is grounds for suspicion, not a
+proof.
+
+**The usable replacement**, mirroring `PCUICAlgoConvSymFix.v`: `case_swap_data`
+holds exactly what the three induction hypotheses give, in the LEFT hand
+contexts where the motive puts them, plus two `ctx_change`s and the missing
+scrutinee mirror; `cumul_predicate_swap` and `cumul_branches_swap` do the work,
+moving the return type and each branch body to the `p'` contexts by O12; and
+`cn_Case_sym` concludes the motive **assuming no symmetry**.
+
+**Two actions.** Add the missing scrutinee mirror premise to `cn_Case`, and
+rewire the case with `cn_Case_sym`. Neither is done here, because another agent
+holds `Conversion/PCUICAlgoConvSym.v` at the moment.
+
 ---
 
 ## Current state of affairs, 2026-09-08
