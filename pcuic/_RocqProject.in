@@ -66,6 +66,7 @@ theories/Conversion/PCUICAlgoConvSound.v
 
 theories/PCUICSN.v
 theories/Conversion/PCUICWhnfProgress.v
+theories/Conversion/PCUICAlgoConvSym.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v

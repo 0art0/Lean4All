@@ -1818,6 +1818,94 @@ things, one lemma and one spec change, both named above.
 
 ---
 
+### 37. `HEAD`, `cn_Case` gets its mirror premises, and O5 holds for 16 of 20 rules
+
+**SPEC CHANGE: `cn_Case` now carries the mirror typing premises**, which
+section 36 proposed and this section makes. It quantifies a second `indices'`
+and `predctx'` and carries `typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps)`,
+`case_side_conditions` at `p'` and `case_branch_typing` at `p'`. O3 discharges
+them by not using them, exactly as it already does for `cd_Prod`, `cd_Ind` and
+`cd_Construct`; O12 transports them with the `csc_ccx` and `cbt_ccx` it already
+had.
+
+**O5 is proved for 16 of the 20 rules**, in the new
+`Conversion/PCUICAlgoConvSym.v`, admit free. `conv_sym_all` is the four
+judgement mutual induction; `conv_check_sym` and `conv_ne_sym` are its
+projections at the two statement types.
+
+Proved outright: `cc_red`, `cd_Refl`, the three neutral rules, `cd_PI`,
+`cd_eta_fun`, `cd_eta_record`, `cd_Sort`, `cd_Prod`, `cd_Ind`, `cd_Construct`,
+`cn_Rel`, `cn_App`, `cn_Proj`, `cnw_red`.
+
+Three things paid off here that were decided earlier:
+
+- The three neutral rules are one line each, because section 34 made their
+  inferred type existential. logrel-mltt's `Symmetry.agda` needs `U≡A-whnf`
+  and `ℕ≡A` at the corresponding `ne` and `ℕ-ins` cases.
+- `cn_App` and `cn_Proj` go through `conv_check_tProd_inv` and a new
+  `conv_check_mkApps_tInd_inv`, with **no Pi injectivity anywhere**, where the
+  reference imports `Consequences/Injectivity` for exactly this case. That is
+  section 36's decision to make the residual comparison algorithmic.
+- `cnw_red` normalises the swapped inferred type with `red_typed_to_whnf`, the
+  cost that decision incurred, and reads the residual off the comparison the
+  induction hypothesis already produced.
+
+**The four parked rules, and what each is waiting for.** Each is stated as
+exactly the motive at that head former, so nothing is hidden.
+
+- `cn_Const`: a UNIVERSE INSTANCE congruence for the algorithmic relation.
+  `Typing/PCUICUnivInstanceCongr.v` has it for the specification only.
+- `cn_Fix` and `cn_CoFix`: their mirror premises are already there and
+  `All2_nth_error` gives the swapped declaration and the residual `dtype`
+  comparison straight off `cumul_mfixpoint`. What is missing is the BODY
+  comparison, stated in `Γ ,,, fix_context mfix` at
+  `lift0 #|fix_context mfix| d.(dtype)` and needed in `Γ ,,, fix_context mfix'`
+  at `lift0 #|fix_context mfix'| d'.(dtype)`. That is **WEAKENING for the
+  algorithmic relation**, a second structural lemma the branch does not have,
+  in the same family as the substitution congruence.
+- `cn_Case`: the last constraint, between the scrutinee's inverted spine and
+  `cumul_predicate`'s components.
+
+**So the structural gap is now two lemmas, not one:** congruence of
+substitution (section 36, needed four times) and weakening, both for the
+algorithmic relation. Everything else parked in O4 and O5 is a consequence of
+those two plus the universe instance congruence.
+
+---
+
+### 38. `HEAD`, the true axiom surface, by `Print Assumptions`
+
+Measured rather than asserted. Beyond Rocq's own primitive axioms (`Int63`,
+`Float`, `PrimString`) and the two standing guard axioms
+(`PCUICCumulativitySpec.guard_checking`,
+`PCUICGuardCondition.guard_checking_correct`), here is what each result of the
+conversion development actually rests on:
+
+| result | project axioms |
+| --- | --- |
+| O12 `conv_ctx_change` | none |
+| O6 `conv_implies_cumul` | none |
+| O11 `whnf_or_step` | none |
+| O2 `O2_whred1_cumulSpec` | `whred1_cumulSpec` |
+| O10 `O10_eta_record_pairwise` | `record_eta_spine` |
+| O14 `ne_type_eq_implies_type_independence` | `cumulSpec0_typing` |
+| O4 `algo_type_conversion` | `cumulSpec0_typing` |
+| O5 `conv_check_sym` | `cumulSpec0_typing` |
+
+**So the entire conversion development turns on exactly three `Admitted`s**,
+and nothing else: `cumulSpec0_typing` in `PCUICCumulTyping.v`, and
+`whred1_cumulSpec` and `record_eta_spine` in `Conversion/PCUICAlgoConvSound.v`.
+Every other obligation is an explicit `Context` hypothesis, visible in the type
+of the theorem that uses it, rather than an axiom hiding behind a `Qed`.
+
+Two things worth noting. O12, O6 and O11 are closed outright, which is stronger
+than the score card elsewhere in this file suggests. And the parked obligations
+of TO_REVIEW.md section 7, `PCUICRenameTyp.cumul_iota_irrel_rename` and
+`PCUICInstTyp.cumul_iota_irrel_inst`, are NOT reached by any of these, so they
+do not currently cost the conversion development anything.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
