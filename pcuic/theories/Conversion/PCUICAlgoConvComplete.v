@@ -255,15 +255,15 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Eighteen of the twenty nine here; transitivity in section 4 and eta in    *)
-(*  section 5b make twenty: the nine reduction rules that are strategy        *)
+(*  Nineteen of the twenty nine here; transitivity in section 4 and eta in    *)
+(*  section 5b make twenty one: the nine reduction rules that are strategy        *)
 (*  steps, the three structural rules other than symmetry, the two type       *)
 (*  formers, [cumul_Construct], [cumul_Lambda], [cumul_LetIn],                *)
-(*  [cumul_Fix] and [cumul_η_fun].  Two more are closed in PART:              *)
-(*  [cumul_Ind] at a sort, which is the only type its algorithmic rule        *)
-(*  concludes at, and [cumul_Const] at an OPAQUE constant, a transparent one  *)
-(*  not being neutral.  [cumul_LetIn] rests on one substitution hypothesis,   *)
-(*  stated and argued for in section 3d.  Each lemma is stated in exactly     *)
+(*  [cumul_Fix], [cumul_Const] and [cumul_η_fun].  One more is closed in      *)
+(*  PART: [cumul_Ind] at a sort, which is the only type its algorithmic rule  *)
+(*  concludes at.  [cumul_LetIn] rests on one substitution hypothesis and     *)
+(*  [cumul_Const] on one universe instance hypothesis,                        *)
+(*  each stated and argued for on the spot.  Each lemma is stated in exactly  *)
 (*  the shape the corresponding case of [cumulSpec0_ind_all] presents, so     *)
 (*  that assembling the induction is mechanical once the rest are settled.    *)
 (*  What is left, and why, is listed at the end of the file.                  *)
@@ -949,7 +949,23 @@ Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
     typings), so the shape of refutation that caught [hProjTy] and
     [hProjTypes], a variable quantified but occurring only in the conclusion,
     does not apply: the only such variable is the inferred type [M], and it
-    occurs in the [~W] premise. *)
+    occurs in the [~W] premise.
+
+    ** Where the measure would have to come from
+
+    [NormalizationIn] on this branch is [Acc (cored Σ Γ)] on well typed terms,
+    that is STRONG normalisation of [red1], so a measure exists in principle:
+    the number of products in a normal form of the type.  What is missing is a
+    way to speak of THE normal form.  The development has a deterministic WEAK
+    HEAD strategy and deliberately no confluence, so a term has one weak head
+    normal form but no canonical full normal form, and the natural measure is
+    not definable without either confluence or a deterministic full reduction.
+    This appears to be the only place in the development where one of those
+    two is actually needed; everywhere else, [whred1_det] and [whnf_unique]
+    have been enough, including for transitivity (section 4).  Note the
+    contrast with the [cumul_Ind] case at a product type, section 6, where the
+    number of eta steps is the remaining arity of the inductive, a natural
+    number read off the declaration, so no such measure is needed there. *)
 Definition NeutralAtProdStatement : Type :=
   forall Γ pb t u na A0 B0 M,
     whne Σ Γ t -> whne Σ Γ u ->
@@ -1283,6 +1299,60 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hValid hIotaIrrelRen.
       exact heta.
 Qed.
 
+(** The residue of the TRANSPARENT half of [cumul_Const]: two instantiations
+    of the same constant body are convertible when the two instances are
+    positionwise equal.  This is congruence of the algorithm under universe
+    instance substitution, and it is not derivable from the rules here: the
+    two bodies are arbitrary terms differing only in their instances, and no
+    rule of [conv_whnf] relates two such terms without descending into them.
+
+    Every variable of the conclusion is pinned by a premise: [body] by
+    [cst_body], [decl] and [c] by [declared_constant], both instances by their
+    consistency premises and by [cmp_universe_instance], and the type by the
+    typing premise.  The refutation shape that caught [hProjTy] and
+    [hProjTypes], a variable quantified but occurring only in the conclusion,
+    therefore has nothing to attack.  At [u' := u] it degenerates to
+    reflexivity at [body@[u]], which [complete_Refl] proves. *)
+Definition ConstBodyInstanceStatement : Type :=
+  forall Γ c decl u u' body,
+    declared_constant Σ c decl ->
+    decl.(cst_body) = Some body ->
+    consistent_instance_ext Σ decl.(cst_universes) u ->
+    consistent_instance_ext Σ decl.(cst_universes) u' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
+    Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
+    Σ ;;; Γ ⊢ body@[u] ≤A[Conv] body@[u'] : decl.(cst_type)@[u].
+
+(** [cumul_Const], goal 8, CLOSED, in its two halves.  An OPAQUE constant is
+    neutral and goes through [ne_to_check]; a TRANSPARENT one is not, since
+    [wh_delta] unfolds it, so both sides take one strategy step and
+    [cc_red_prepend] reduces the case to the two instantiated bodies. *)
+Lemma complete_Const
+  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hInst : ConstBodyInstanceStatement)
+  {Γ pb c decl u u'} :
+  wf_local Σ Γ ->
+  declared_constant Σ c decl ->
+  consistent_instance_ext Σ decl.(cst_universes) u ->
+  consistent_instance_ext Σ decl.(cst_universes) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  Σ ;;; Γ ⊢ tConst c u ≤A[pb] tConst c u' : decl.(cst_type)@[u].
+Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid.
+  intros hwf hd hc hc' hcmp.
+  destruct (decl.(cst_body)) as [body|] eqn:hb.
+  - destruct (hSpecTyped _ _ _ _ _
+                (cumul_Const typing Σ Γ pb c decl u u' hwf hd hc hc' hcmp))
+      as [ht hu].
+    eapply cc_red_prepend.
+    + eapply wh_delta; [exact hd|exact hb].
+    + eapply wh_delta; [exact hd|exact hb].
+    + exact ht.
+    + exact hu.
+    + destruct pb; [exact (hInst Γ c decl u u' body hd hb hc hc' hcmp ht)|].
+      exact (hO6 Σ Γ _ _ _ (hInst Γ c decl u u' body hd hb hc hc' hcmp ht)).
+  - exact (complete_Const_opaque hProdNe hShape hwf hd hb hc hc' hcmp).
+Qed.
+
 (* ========================================================================== *)
 (** * 6. What (O8) still costs                                                *)
 (*                                                                            *)
@@ -1313,8 +1383,13 @@ Qed.
 (*    be weak head normal forms and NOT to be lambdas, precisely so that eta  *)
 (*    expansion can add one argument at a time until the spine is complete    *)
 (*    and [cd_Ind] applies at the sort.  What the case needs is that          *)
-(*    recursion together with a termination measure for it, the remaining     *)
-(*    arity of the inductive; the weakening lemma it also needs is proved.    *)
+(*    recursion together with a termination measure for it.  Here the measure *)
+(*    IS available in principle and does not need normalisation: the number   *)
+(*    of eta steps is the remaining arity of the inductive, a natural number  *)
+(*    read off the declaration, so this case is blocked by the spine          *)
+(*    machinery rather than by termination.  Contrast                         *)
+(*    [NeutralAtProdStatement] of section 5, where the type is arbitrary and  *)
+(*    no such number is available; see the note there.                        *)
 (*                                                                            *)
 (*  - Goal 15, [cumul_Fix], is CLOSED.  It is the one congruence of this      *)
 (*    group whose subject cannot be a redex: a BARE fixpoint has no           *)
@@ -1323,7 +1398,12 @@ Qed.
 (*    premise is a [cumul_mfixpoint] and not a comparison of a scrutinee, so  *)
 (*    nothing has to be recovered at the neutral layer either.                *)
 (*                                                                            *)
-(*  - Goal 8, [cumul_Const], is closed at an OPAQUE constant, as above.       *)
+(*  - Goal 8, [cumul_Const], is CLOSED in both halves.  An opaque constant is *)
+(*    neutral and goes through [ne_to_check]; a transparent one is not, since *)
+(*    [wh_delta] unfolds it, so both sides take one strategy step and         *)
+(*    [cc_red_prepend] reduces the case to the two instantiated bodies.  What *)
+(*    is left there is [ConstBodyInstanceStatement], congruence of the        *)
+(*    algorithm under universe instance substitution.                         *)
 (*                                                                            *)
 (*  - Goals 9, 13, 14, [cumul_App], [cumul_Case] and [cumul_Proj]: each has   *)
 (*    a subject that CAN be a redex (an application whose head is a lambda, a *)

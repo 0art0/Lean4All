@@ -3604,6 +3604,56 @@ transitivity, before any of the six is attacked.
 
 ---
 
+### 74. `HEAD`, `cumul_Const` closes in both halves, and where a measure is missing
+
+`complete_Const` closes goal 8 of (O8) outright, bringing the count to twenty
+one of twenty nine. The rule splits cleanly and the split is the interesting
+part. An OPAQUE constant is neutral (`whne_tConst`), so it goes through
+`ne_to_check`. A TRANSPARENT one is not, `wh_delta` unfolding it, so both sides
+take one strategy step and `cc_red_prepend` reduces the case to comparing the
+two instantiated bodies.
+
+What is left there is `ConstBodyInstanceStatement`: two instantiations of the
+same constant body are convertible when the two instances are positionwise
+equal. That is congruence of the algorithm under universe instance
+substitution, and it is not derivable from the rules, the two bodies being
+arbitrary terms differing only in their instances while no rule of `conv_whnf`
+relates two such terms without descending into them. Every variable of its
+conclusion is pinned by a premise, and at `u' := u` it degenerates to
+reflexivity, which `complete_Refl` proves.
+
+**Where the eta recursion's missing measure would have to come from.** This is
+the sharpest statement of the remaining structural boundary, and it was worth
+chasing down. `NormalizationIn` on this branch is `Acc (cored Σ Γ)` on well
+typed terms, that is STRONG normalisation of `red1`. So a measure for the eta
+recursion exists in principle: the number of products in a normal form of the
+type. What is missing is a way to speak of THE normal form. This development
+has a deterministic WEAK HEAD strategy and deliberately no confluence, so a
+term has exactly one weak head normal form (`whnf_unique`) but no canonical
+full normal form, and the natural measure is not definable without either
+confluence or a deterministic full reduction.
+
+**That appears to be the only place in the development where one of those two
+is actually needed.** Everywhere else `whred1_det` and `whnf_unique` have been
+enough, including for transitivity, which section 63 showed needs no confluence
+at all. So the picture is not "the algorithm needs confluence" but "one
+recursion, eta expansion at an arbitrary function type, needs a canonical
+normal form, and nothing else does".
+
+Note the contrast with `cumul_Ind` at a product type, which is a partially
+applied inductive. There the number of eta steps is the remaining arity of the
+inductive, a natural number read off the declaration, so no such measure is
+needed: that case is blocked by the spine machinery of section 67, not by
+termination.
+
+**Where (O8) stands.** Twenty one of twenty nine closed: goals 1, 3, 4, 6, 7,
+8, 10, 11, 12, 15, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28. One in part:
+goal 5 at a sort. Seven open: goal 2 (`cumul_Sym`), goals 9, 13, 14
+(`cumul_App`, `cumul_Case`, `cumul_Proj`), goal 16 (`cumul_CoFix`, the rule gap
+of section 65), goal 21 (`cumul_iota_irrel`), goal 29 (`cumul_η_record`).
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
