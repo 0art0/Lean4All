@@ -2991,6 +2991,193 @@ those land.
 
 ---
 
+### 61. `HEAD`, section 58's list is finished: no refuted hypothesis survives
+
+The first, second and fourth actions of section 58 are done, alongside the
+third recorded in section 60. What follows is the merged result, checked
+against the tree rather than taken from the report that produced it.
+
+**`hProjTypes` (O4) is gone.** `conv_whnf_type_shape` used to read only
+`#|args| = #|args'|` off a `cd_Ind`, which is why the eta-record case had
+nothing to hold onto and reached for a hypothesis that turned out to be
+refutable. It now keeps `cd_Ind`'s own data: the declaration, both consistent
+instances, the `cmp_universe_instance`, the `All3` of argument comparisons and
+both spine typings. The `cd_eta_record` case then closes from its own induction
+hypothesis through `alli_proj_types_move`. The residue is `hProjIndices`, a
+comparison of the two type indices for exactly the spines and instances
+`cd_Ind` relates, with no projection comparison in it.
+
+**`hAppTy` (O5) is proved, not assumed.** `app_ty_derivable` of
+`PCUICSubstAudit.v` derives it from the validity residue, O3, `hO8Ty` and
+`no_sort_at_sProp`. Of the four substitution residues it is the one that keeps
+the relation between the two substituted terms, its product premise carrying
+the codomain comparison, which is why it goes through and the others do not.
+
+**`hProjTy` is repaired.** The projection body used to be universally
+quantified and to occur in the conclusion alone, which is what
+`proj_ty_refutes` exploited by choosing a de Bruijn index past the head of the
+substitution. It is now tied to the environment by a `declared_projection`
+premise and the two spine lengths, so that index does not exist.
+
+**DECISION, and a caveat stated plainly.** `ProjTySafeStatement` was not wired
+in literally. It is stated at one universe instance and over two `subslet`s at
+the same projection context, while `cn_Proj`'s second branch has two different
+instances and no `All3` at the projection context's declared types. Bridging
+that is new work rather than rewiring, so what is assumed is the tied statement
+above. The refutation no longer applies to it, which was the point of the
+action.
+
+**`hEtaRecordSym` is deleted outright**, not replaced: the case closes by
+`eta_record_sym_usable` with both premises supplied on the spot,
+`eta_record_conv_check` for the conversion premise and
+`proj_type_under_record_binder` for the typing under the record binder. The
+latter is a new lemma of `PCUICValidityProj.v`, proved from two existing
+`validity_gaps` fields, filling a substitution `validity_Proj` stopped short
+of.
+
+**SPEC CHANGE: `cn_Case` gains a fourth mirror premise.** The scrutinee one, in
+the swapped orientation, `c' ~↓[Conv] c ▹ mkApps (tInd ci) (p'.pparams ++
+indices')`. `hCaseSym_entails_scrutinee_swap` shows it is needed: without it
+the swapped rule cannot be rebuilt at all. This is the same repair the other
+three mirror premises received in section 56, and it is the fourth and last.
+`hCaseSym`, which was circular, is deleted; the case closes by `cn_Case_sym`.
+Fallout: O3 drops the premise, O12 and renaming transport it,
+`conv_ne_neutral` now selects the scrutinee premise by the subject the goal
+asks about rather than by `match goal`'s search order, and `cn_Case_inv` and
+`cn_Case_sym` carry it. Two residues remain, `hCaseTy` and `hCaseCtx`, both
+stated over a `cn_Case` derivation so that every piece of their conclusions is
+tied to the rule's own data, and neither mentioning symmetry.
+
+**The hypothesis lists, after.** O4 (`algo_type_conversion`): `wfΣ`, `hrel`,
+`gaps`, `hSort`, `hConstr`, `hRelUniq`, `hO3A`, `hO3D`, `hProjIndices`. O5
+(`conv_check_sym`, `conv_ne_sym`): `wfΣ`, `normΣ`, `hrel`, `hSR`, `hProd`,
+`hInd`, `hCase`, `hProj`, `hFix`, `gaps`, `hO3A`, `hSort`, `vg`,
+`hIotaIrrelRen`, `hO4`, `hO8Ty`, `hProjTy`, `hConstSym`, `hCaseTy`, `hCaseCtx`.
+
+**Verified here, not taken on report.** `make pcuic` and `make safechecker`
+both exit 0 on the merged tree. `Print Assumptions` on `algo_type_conversion`,
+`conv_check_sym` and `whred1_algo` lists only
+`PCUICCumulativitySpec.guard_checking`,
+`PCUICGuardCondition.guard_checking_correct` and Rocq's primitive integer,
+float and string axioms. A grep for `hNoBlock`, `hProjTypes`, `hEtaRecordSym`
+and `hCaseSym` finds them only inside comments that record their refutation.
+So section 58's verdict, that O4 and O5 concluded nothing, is lifted: neither
+statement now rests on a refuted hypothesis.
+
+---
+
+### 62. `HEAD`, (O8) is started: a strategy step is an algorithmic conversion
+
+New file `Conversion/PCUICAlgoConvComplete.v`. The point of departure is that
+every algorithmic derivation ends in `cc_red`, so every case of (O8) has to
+produce weak head normal forms of the type and of both terms before it can say
+anything. Weak head normalisation is therefore an input to the whole file; it
+is taken as `hWhnfOf`, which is not a gap, being `whnf_of` of
+`Conversion/PCUICAlgoConvSym.v`, restated so that this file does not inherit
+that one's context. The same is done for `hSpecTyped` (`cumulSpec0_typing`) and
+`hValid` (validity).
+
+**The one new idea.** If a well typed `t` takes one deterministic weak head
+step to `v`, then `t` and `v` have the SAME weak head normal form, so `cc_red`
+can send both sides to it and `cd_Refl` closes without comparing anything. That
+is `whred1_algo`, and it holds before transitivity is available, which is what
+makes it usable. `whred_algo` is the same at a whole sequence, again not a
+corollary of transitivity.
+
+**Nine of the ten reduction rules are strategy steps.** Eight are literally one
+head rule of `whred1` modulo the shape of a side condition. `cumul_fix` needs a
+spine lemma: `wh_fix` fires at the exact arity of the fixpoint, so that it does
+not overlap `wh_app`, while the specification rule fires at any spine long
+enough to expose the recursive argument; `fix_whred1` puts the extra arguments
+back on with `whred1_mkApps`. All nine close, each stated in the shape
+`cumulSpec0_ind_all` presents it, so assembling the induction later is
+mechanical.
+
+**OPEN: a dependency to untangle before the induction is assembled.** O5 now
+assumes `hO8Ty`, which is (O8) restricted to two types compared at a sort, and
+the `cumul_Sym` case of (O8) needs O5. As stated the two are mutually
+dependent, because `hO8Ty` is quantified over all derivations rather than over
+smaller ones. This is not obviously vicious: the reference stratifies type
+conversion below term conversion, and an induction on the specification
+derivation would let O5 appeal to (O8) at a strictly smaller derivation. But
+the stratification has to be made explicit before the `cumul_Sym` case can be
+closed, and it is recorded now rather than discovered later.
+
+**What (O8) still costs.** Section 4 of the new file lists the twenty remaining
+cases grouped by what each needs. In short: transitivity of the algorithmic
+relation is the one genuinely hard input and eight congruence cases wait on it,
+because `cn_App`, `cn_Case`, `cn_Proj`, `cn_Fix`, `cn_CoFix` and `cn_Const` all
+demand neutral subjects and a specification congruence carries no such premise;
+`cumul_Ind` and `cumul_Construct` conclude at an arbitrary type where the
+algorithmic rules conclude at a sort, which is O4 plus the two right-hand
+typing gaps already recorded; `cumul_iota_irrel` is the one reduction rule that
+is not a strategy step, for the reason section 59 records; and `cumul_Sort`,
+`cumul_Prod`, `cumul_Refl`, `cumul_Cumul`, `cumul_Sym` and `cumul_PI` need
+nothing new beyond the dependency above.
+
+---
+
+### 63. `HEAD`, transitivity of the algorithm needs no confluence
+
+The header of `PCUICAlgoConv.v` puts (O8) out of scope on the grounds that it
+needs transitivity of the algorithmic relation, hence confluence of `red1`,
+hence local confluence plus `PCUICSN.NormalizationIn` through Newman's lemma.
+**That is true of an algorithm whose reduction is an arbitrary `red1`. It is
+not true of this one, and the difference is the whole reason the deterministic
+strategy was worth having.**
+
+`cc_red` is the ONLY rule of the checking layer. So two composable derivations
+`t ≤A[pb] u : A` and `u ≤A[pb] v : A` both reduce the same type `A` and the
+same middle term `u` to weak head normal form. `whnf_unique` of
+`Conversion/PCUICNormal.v`, which rests on `whred1_det` and nothing else, makes
+those two normal forms equal. The two derivations therefore meet, and
+transitivity of the checking layer follows from transitivity at the whnf layer
+alone. This is `conv_check_trans` of `Conversion/PCUICAlgoConvComplete.v`,
+proved, with `wfΣ` and `relevance_exclusive` its only inputs: no confluence, no
+normalisation, no `NormalizationIn` anywhere in the argument.
+
+**DECISION.** What is left is stated as `ConvWhnfTransStatement`: two
+composable comparisons between weak head normal forms, at a weak head normal
+type, compose. That is a mutual induction over `conv_mutrect` comparing two
+derivations rule by rule, the same shape as O4 and O5, and it is a much
+smaller thing to owe than confluence. The eight congruence cases of (O8) that
+were waiting on transitivity now wait on this instead.
+
+The claim in `PCUICAlgoConv.v`'s (O8) comment is therefore too pessimistic and
+should be read as superseded. It is left in place for now, since rewording it
+touches the file every other conversion file depends on.
+
+### 64. `HEAD`, (O8) stands at fifteen of twenty nine cases
+
+`complete_Refl`, `complete_Cumul`, `complete_PI`, `complete_Sort`,
+`complete_Prod` and `complete_Trans` join the nine reduction rules of section
+62. None of them needs anything the branch does not already have.
+
+`cumul_PI` transports the irrelevance along the type's own reduction, which is
+immediate because `is_irrelevant` is a typing at a sort and the sort does not
+move. `cumul_Prod` derives the mirror binder judgement `cd_Prod` asks for from
+the rule's own domain premise, exactly the derivation `cumulSpec0_typing` makes
+at that rule, so the missing mirror premise is bookkeeping there rather than
+debt.
+
+**A question decided along the way.** `cd_Ind` concludes at `tSort s` while
+`cd_Construct` concludes at an arbitrary type read off its typing premises, and
+`cumul_Ind` concludes at an arbitrary type too. The asymmetry looks like a
+defect: a PARTIALLY applied inductive, `list` at `Type -> Type` say, is not
+typed at a sort, so `cd_Ind` cannot relate two of them with different universe
+instances, and no other whnf rule obviously can either, `tInd` not being
+neutral. **DECISION: this is not a defect and `cd_Ind` is not changed.** At a
+product type the escape is `cd_eta_fun`, whose two subjects are required to be
+weak head normal forms and NOT to be lambdas; eta expansion adds one argument
+at a time until the spine is complete, and `cd_Ind` then applies at the sort.
+This is why `cd_eta_fun` is stated with `whnf` guards rather than at two
+lambdas. The `cumul_Ind` and `cumul_Construct` cases of (O8) accordingly need a
+case analysis on the weak head normal form of the conclusion type, sort against
+product, and an induction on the arguments still to come in the product case.
+They are open for that reason, not because a rule is missing.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29

@@ -36,10 +36,17 @@
       cases have to case on whether the term is neutral or steps, and in the
       stepping case they need transitivity.
 
-    - The three STRUCTURAL rules are [cumul_Refl] (which is [algo_refl_term]),
-      [cumul_Cumul] (which is (O4)), [cumul_Sym] (which is (O5)) and
-      [cumul_Trans], which is transitivity of the algorithmic relation and is
-      the one genuinely hard input.  It is assumed here, as [hTrans].
+    - The four STRUCTURAL rules are [cumul_Refl] (a local replay of
+      [algo_refl_term]), [cumul_Cumul] (which is (O4)), [cumul_Sym] (which is
+      (O5)) and [cumul_Trans].  Transitivity was expected to be the one
+      genuinely hard input, needing confluence of [red1] and Newman's lemma.
+      Section 4 shows it is not: [cc_red] is the only rule of the checking
+      layer, so two composable derivations reduce the same type and the same
+      middle term to weak head normal form, and [whnf_unique], which rests on
+      [whred1_det] alone, makes those normal forms equal.  Transitivity of the
+      checking layer therefore follows from transitivity at the WHNF layer,
+      with no confluence and no normalisation in the argument.  That is what
+      the deterministic strategy buys.
 
     Nothing in this file is [admit]ted.  What is not proved is a named
     hypothesis of the section, and the list of them IS the remaining cost of
@@ -89,6 +96,11 @@ Context (hSpecTyped : forall Γ pb t u A,
 (** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v, three of
     whose five global-head cases are closed on this branch. *)
 Context (hValid : forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s).
+
+(** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
+Context (hO4 : forall Γ pb t u A B s,
+            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
+            Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
 
 (** (O6).  A mutual induction over [conv_mutrect]; not proved yet. *)
 Context (hO6 : @ConvImpliesCumulStatement cf).
@@ -232,10 +244,13 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Fifteen of the twenty nine.  Each lemma is stated in exactly the shape    *)
-(*  the corresponding case of [cumulSpec0_ind_all] presents, so that          *)
-(*  assembling the induction is mechanical once the remaining fourteen are    *)
-(*  settled.  What is left, and why, is listed at the end of the file.        *)
+(*  Fourteen of the twenty nine here, and transitivity in section 4 makes     *)
+(*  fifteen: the nine reduction rules that are strategy steps, the three      *)
+(*  structural rules other than symmetry, and the two type formers.  Each     *)
+(*  lemma is stated in exactly the shape the corresponding case of            *)
+(*  [cumulSpec0_ind_all] presents, so that assembling the induction is        *)
+(*  mechanical once the remaining fourteen are settled.  What is left, and    *)
+(*  why, is listed at the end of the file.                                    *)
 (* ========================================================================== *)
 
 (** The workhorse for the nine reduction rules.  A rule that is a strategy
@@ -373,5 +388,254 @@ Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
   intros hty he.
   apply complete_step; [now eapply cumul_proj|now eapply wh_proj].
 Qed.
+
+
+(** ** 3b. The four structural rules and the two type formers *)
+
+(** [cumul_Refl], goal 3.  The type is normalised first, the term retyped
+    along that reduction and normalised in turn, and [cd_Refl] closes it:
+    both sides are the same term, so they have the same weak head normal
+    form. *)
+Lemma complete_Refl {Γ pb t A} :
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[pb] t : A.
+Proof using wfΣ hSR hO2 hWhnfOf hValid.
+  intro ht.
+  destruct (hValid _ _ _ ht) as (s & hA).
+  destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
+  assert (htB : Σ ;;; Γ |- t : B)
+    by (eapply (retype_along_red hO2); [exact rA|exact ht]).
+  destruct (hWhnfOf _ _ _ htB) as (t' & rt & wt).
+  eapply cc_red; [exact hA|exact rA|exact wB|exact rt|exact wt|exact rt|exact wt|].
+  apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rt).
+Qed.
+
+(** [cumul_Cumul], goal 4.  This is (O4) verbatim, which is the whole reason
+    (O4) is stated as an admissibility rather than added to the system. *)
+Lemma complete_Cumul {Γ pb t u A B s} :
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
+  Σ ;;; Γ |- B : tSort s ->
+  Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : B.
+Proof using hO4. intros h hB hAB. exact (hO4 Γ pb t u A B s h hB hAB). Qed.
+
+(** [cumul_PI], goal 27.  [is_irrelevant] is a typing at a sort, and the sort
+    does not move when the type reduces, so the irrelevance transports along
+    the type's own reduction and [cd_PI] applies at the normal form. *)
+Lemma complete_PI {Γ pb t u A} :
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
+  is_irrelevant typing Σ Γ A ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A.
+Proof using wfΣ hSR hO2 hWhnfOf.
+  intros ht hu hirr.
+  destruct hirr as (s & hA & hir).
+  destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
+  assert (htB : Σ ;;; Γ |- t : B)
+    by (eapply (retype_along_red hO2); [exact rA|exact ht]).
+  assert (huB : Σ ;;; Γ |- u : B)
+    by (eapply (retype_along_red hO2); [exact rA|exact hu]).
+  destruct (hWhnfOf _ _ _ htB) as (t' & rt & wt).
+  destruct (hWhnfOf _ _ _ huB) as (u' & ru & wu).
+  eapply cc_red; [exact hA|exact rA|exact wB|exact rt|exact wt|exact ru|exact wu|].
+  eapply cd_PI.
+  - exact (red_typed_target _ _ _ _ _ _ rt).
+  - exact (red_typed_target _ _ _ _ _ _ ru).
+  - exists s. exact (red_typed_target _ _ _ _ _ _ rA, hir).
+Qed.
+
+(** [cumul_Sort], goal 7.  Everything is already in weak head normal form, so
+    [cc_red] is three reflexivities, and [cd_Sort] takes the rule's premises
+    with [S] instantiated to the specification's own [Sort.super s']. *)
+Lemma complete_Sort {Γ pb s s'} :
+  wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
+  Σ ;;; Γ ⊢ tSort s ≤A[pb] tSort s' : tSort (Sort.super s').
+Proof using wfΣ hSpecTyped.
+  intros hwf ws ws' hc.
+  destruct (hSpecTyped _ _ _ _ _ (cumul_Sort typing Σ Γ pb s s' hwf ws ws' hc))
+    as [hts hts'].
+  assert (hS : Σ ;;; Γ |- tSort (Sort.super s')
+                        : tSort (Sort.super (Sort.super s')))
+    by (apply type_Sort; [exact hwf|now apply wf_sort_super]).
+  eapply cc_red.
+  - exact hS.
+  - apply red_typed_refl. exact hS.
+  - apply whnf_tSort.
+  - apply red_typed_refl. exact hts.
+  - apply whnf_tSort.
+  - apply red_typed_refl. exact hts'.
+  - apply whnf_tSort.
+  - eapply cd_Sort;
+      [exact hwf|exact ws|exact ws'|now apply wf_sort_super|exact hc|].
+    reflexivity.
+Qed.
+
+(** [cumul_Prod], goal 11.  [cd_Prod] takes these premises with [S]
+    instantiated to the specification's own [Sort.sort_of_product s1 s2].  The
+    one thing the specification rule does not carry is the MIRROR binder
+    judgement, and it is derivable rather than debt: the rule pins the sort
+    [s1] and its conversion premise is at [tSort s1], so the right-hand
+    domain is typed at [tSort s1] on the nose, and [eq_binder_annot]
+    transports the relevance.  This is the same derivation
+    [cumulSpec0_typing] makes at this rule. *)
+Lemma complete_Prod {Γ pb na na' a a' b b' s1 s2} :
+  eq_binder_annot na na' ->
+  lift_typing typing Σ Γ (j_vass_s na a s1) ->
+  Σ ;;; Γ ⊢ a ≤S[Conv] a' : tSort s1 ->
+  Σ ;;; Γ ⊢ a ≤A[Conv] a' : tSort s1 ->
+  Σ ;;; Γ ,, vass na a ⊢ b ≤S[pb] b' : tSort s2 ->
+  Σ ;;; Γ ,, vass na a ⊢ b ≤A[pb] b' : tSort s2 ->
+  Σ ;;; Γ ⊢ tProd na a b ≤A[pb] tProd na' a' b'
+       : tSort (Sort.sort_of_product s1 s2).
+Proof using wfΣ hSpecTyped.
+  intros hna hj hcvS hcvA hbS hbA.
+  destruct (hSpecTyped _ _ _ _ _ hcvS) as [ha ha'].
+  destruct (hSpecTyped _ _ _ _ _ hbS) as [hb _].
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_Prod typing Σ Γ pb na na' a a' b b' s1 s2 hna hj hcvS hbS))
+    as [hp hp'].
+  assert (ws1 : wf_sort Σ s1) by exact (typing_wf_sort wfΣ ha).
+  assert (ws2 : wf_sort Σ s2) by exact (typing_wf_sort wfΣ hb).
+  assert (hj' : lift_typing typing Σ Γ (j_vass_s na' a' s1)).
+  { destruct hj as (_ & s & _ & e & er). cbn in e. subst s.
+    split; [exact tt|]. exists s1. split; [exact ha'|].
+    split; [reflexivity|]. cbn in er |- *. now rewrite <- hna. }
+  assert (hprod : wf_sort Σ (Sort.sort_of_product s1 s2))
+    by (now apply wf_sort_product).
+  assert (hS : Σ ;;; Γ |- tSort (Sort.sort_of_product s1 s2)
+                        : tSort (Sort.super (Sort.sort_of_product s1 s2)))
+    by (apply type_Sort; [exact (typing_wf_local ha)|exact hprod]).
+  eapply cc_red.
+  - exact hS.
+  - apply red_typed_refl. exact hS.
+  - apply whnf_tSort.
+  - apply red_typed_refl. exact hp.
+  - apply whnf_tProd.
+  - apply red_typed_refl. exact hp'.
+  - apply whnf_tProd.
+  - eapply cd_Prod;
+      [exact hna|exact hj|exact hj'|exact hprod|exact hprod| |exact hcvA
+      |exact hbA].
+    reflexivity.
+Qed.
+
+(* ========================================================================== *)
+(** * 4. Transitivity: the strategy replaces confluence                       *)
+(*                                                                            *)
+(*  Goal 1, [cumul_Trans], is the case the header of PCUICAlgoConv.v puts out *)
+(*  of scope, on the grounds that transitivity of the algorithmic relation    *)
+(*  needs confluence of [red1] and so Newman's lemma.  That is true of an     *)
+(*  algorithm whose reduction is an arbitrary [red1].  It is NOT true here,   *)
+(*  and this section is the reason the deterministic strategy was worth       *)
+(*  having.                                                                   *)
+(*                                                                            *)
+(*  [cc_red] is the only rule of the checking layer, so two composable        *)
+(*  derivations both reduce the SAME type and the SAME middle term to weak    *)
+(*  head normal form.  [whnf_unique], which rests on [whred1_det] alone,      *)
+(*  says those normal forms are equal.  So the two derivations meet, and      *)
+(*  transitivity of the checking layer follows from transitivity at the whnf  *)
+(*  layer, with no confluence and no normalisation anywhere in the argument.  *)
+(* ========================================================================== *)
+
+Definition ConvWhnfTransStatement : Type :=
+  forall Γ pb t u v A,
+    whnf Σ Γ A -> whnf Σ Γ t -> whnf Σ Γ u -> whnf Σ Γ v ->
+    Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ u ≤D[pb] v : A ->
+    Σ ;;; Γ ⊢ t ≤D[pb] v : A.
+
+(** Transitivity of the checking layer, from transitivity at the whnf layer.
+    The whole content is the two applications of [whnf_unique]: one pins the
+    type both derivations normalise to, the other pins the normal form of the
+    middle term. *)
+Theorem conv_check_trans (hD : ConvWhnfTransStatement) {Γ pb t u v A} :
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
+  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
+  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
+Proof using wfΣ hrel.
+  intros h1 h2.
+  depelim h1. rename B into B1, t' into tn, u' into un1, s into s1.
+  depelim h2. rename B into B2, t' into un2, u' into vn, s into s2.
+  (* the two derivations normalise the same type *)
+  assert (eB : B1 = B2)
+    by exact (whnf_unique (hrel := hrel) (red_typed_whred r) w (red_typed_whred r2) w2).
+  subst B2.
+  (* and the same middle term *)
+  assert (eu : un1 = un2)
+    by exact (whnf_unique (hrel := hrel) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
+  subst un2.
+  eapply cc_red;
+    [exact t0|exact r|exact w|exact r0|exact w0|exact r4|exact w4|].
+  exact (hD _ _ _ _ _ _ w w0 w1 w4 c c0).
+Qed.
+
+(** [cumul_Trans], goal 1, is then [conv_check_trans] on the two induction
+    hypotheses.  The closedness premise is not used: it is there for the
+    specification's own bookkeeping. *)
+Lemma complete_Trans (hD : ConvWhnfTransStatement) {Γ pb t u v A} :
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
+  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
+  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
+Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
+
+(* ========================================================================== *)
+(** * 5. What (O8) still costs                                                *)
+(*                                                                            *)
+(*  The fourteen cases this file does not close, grouped by what each needs.  *)
+(*  Goal numbers are the case numbers of [cumulSpec0_ind_all], in the order   *)
+(*  the constructors of [cumulSpec0] are declared.                            *)
+(*                                                                            *)
+(*  - Goal 1, [cumul_Trans], is CLOSED by section 4, modulo transitivity at   *)
+(*    the whnf layer alone ([ConvWhnfTransStatement]).  Confluence is not     *)
+(*    needed and neither is normalisation; see the header of section 4.  What *)
+(*    is left there is a mutual induction over [conv_mutrect] comparing two   *)
+(*    composable whnf derivations rule by rule, which is the same shape as    *)
+(*    (O4) and (O5).                                                          *)
+(*                                                                            *)
+(*  - Goal 2, [cumul_Sym]: (O5), which needs nothing new but is held up by    *)
+(*    the note below.                                                         *)
+(*                                                                            *)
+(*  - Goals 5, 6, [cumul_Ind] and [cumul_Construct]: the specification rules  *)
+(*    conclude at an ARBITRARY type [A] carried by a typing premise, while    *)
+(*    [cd_Ind] concludes at a sort and [cd_Construct] at the type of the      *)
+(*    left-hand spine.  Bridging that is (O4) plus the right-hand typing,     *)
+(*    which is [gaps_Ind_right] and [gaps_Construct_right] of                 *)
+(*    PCUICCumulTyping.v.  Nothing about reduction is involved.               *)
+(*                                                                            *)
+(*  - Goals 8, 9, 10, 12, 13, 14, 15, 16: the congruence rules with no        *)
+(*    algorithmic counterpart at the whnf layer.  [cn_App], [cn_Case],        *)
+(*    [cn_Proj], [cn_Fix], [cn_CoFix] and [cn_Const] all demand that their    *)
+(*    subjects be NEUTRAL, and a specification congruence carries no such     *)
+(*    premise, so each case has to split on whether the term is neutral or    *)
+(*    steps.  In the stepping branch it needs transitivity, so all eight now  *)
+(*    wait on [ConvWhnfTransStatement] rather than on confluence.  [cumul_Lambda] (goal 10) is the same story through          *)
+(*    [cd_eta_fun] and a beta step; [cumul_LetIn] (goal 12) concludes at the  *)
+(*    type [tLetIn na t ty codom], which is itself a redex.                   *)
+(*                                                                            *)
+(*  - Goal 21, [cumul_iota_irrel]: the one reduction rule that is NOT a       *)
+(*    strategy step.  [wh_iota_irrel] fires only on a CONSTRUCTOR spine,      *)
+(*    while the specification rule fires on any scrutinee of irrelevant       *)
+(*    inductive type.  When the scrutinee's weak head normal form is a        *)
+(*    constructor spine the two differ only in that the strategy projects out *)
+(*    of the normal form and the specification out of the original scrutinee, *)
+(*    which is a congruence of [iota_red] under conversion of the projection  *)
+(*    list; when it is a neutral, the case is genuinely stuck and this is the *)
+(*    content of the irrelevant iota rule not being a strategy step.          *)
+(*                                                                            *)
+(*  - Goals 28, 29, [cumul_η_fun] and [cumul_η_record]: [cd_eta_fun] needs    *)
+(*    both sides in weak head normal form, which [cumul_η_fun] does not       *)
+(*    carry, so the case has to normalise first and then relate the two eta   *)
+(*    expansions, which needs transitivity.  [cd_eta_record] is (O10), which  *)
+(*    is proved, modulo the same normalisation.                               *)
+(*                                                                            *)
+(*  ** A dependency to untangle before the induction is assembled             *)
+(*                                                                            *)
+(*  (O5) as it now stands assumes [hO8Ty], which is (O8) restricted to two    *)
+(*  types compared at a sort, and goal 2 of this induction needs (O5).  As    *)
+(*  stated the two are mutually dependent, since [hO8Ty] is quantified over   *)
+(*  all derivations rather than over smaller ones.  It is not obviously       *)
+(*  vicious: the reference stratifies type conversion below term conversion,  *)
+(*  and an induction on the specification derivation would let (O5) appeal to *)
+(*  (O8) at a strictly smaller derivation.  But the stratification has to be  *)
+(*  made explicit before goal 2 can be closed, and it is recorded here rather *)
+(*  than discovered later.                                                    *)
+(* ========================================================================== *)
 
 End Completeness.
