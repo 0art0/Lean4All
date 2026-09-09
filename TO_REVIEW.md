@@ -2778,6 +2778,103 @@ structural argument of a well typed fixpoint spine has an inductive type,
 inductive type (the fixpoint rule having no cofix escape, unlike
 `wh_cofix_case` and `wh_cofix_proj`).
 
+### 58. `HEAD`, THE AUDIT'S VERDICT: O4 AND O5 ARE BOTH VACUOUS
+
+This is the most important section in this file. Section 51 asked for every
+parked hypothesis to be checked for two defects. The audit is done, and the
+result is worse than the two cases that prompted it. **Read this before
+believing any earlier "PROVED" in sections 33 to 57.**
+
+#### Refuted outright, each with a machine checked proof
+
+| hypothesis | where | consequence |
+| --- | --- | --- |
+| `hNoBlock` | O5, `PCUICAlgoConvSym.v` | **O5 is vacuous** (section 51) |
+| `hProjTypes` | O4, `PCUICAlgoConvType.v` | **O4 is vacuous** |
+| `hProjTy` | O5, `cn_Proj` | O5 again |
+| `arity_spine_chain_app` | `PCUICIndSpine.v` | `ind_params_subslet` had an unreachable residue, and `PCUICConstructSpine.v` (section 57) is vacuous |
+
+**So both O4 and O5, reported as proved earlier today, currently conclude
+nothing.** So does section 57's `Construct_Ind_ind_eq` and the three
+obligations discharged from it.
+
+The common cause in the three conversion cases is one omission: each drops the
+pointwise relation between the two substitutions that the DECLARATIVE
+congruence of section 42 requires. `hProjTypes` quantifies over `args'`,
+`univ'` and the whole `projection_body` with nothing relating them to `args`
+and `univ`, so it moves a projection comparison to an index not closed in its
+own context, which `cc_red`'s own typing premise contradicts through
+`subject_closed`. Its consequence `proj_types_kills_eta_record` is the exact
+analogue of `no_block_refutes_iota`: under it, **no `cd_eta_record` derivation
+exists at all** for a record with a projection. `hProjTy` fails the same way
+with `pd` free.
+
+`arity_spine_chain_app` fails differently and its refutation is unconditional:
+its source `T0` is universally quantified, so it may be a BETA REDEX whose
+contractum is the product, and `arity_spine` cannot start at a redex.
+
+#### Circular: parked in a form that discards the induction hypothesis
+
+`hFixSym`, `hCoFixSym` (section 51), `hCaseSym` (section 56), and `hProjTypes`
+again, whose call site drops `IHa`. Usable non circular replacements exist for
+all of them: `cn_Fix_sym`, `cn_CoFix_sym`, `cn_Case_sym`,
+`alli_proj_types_move`.
+
+#### Sound
+
+`hConstSym` (section 56), and `hAppTy`, which is not merely sound but
+**DERIVABLE**: `app_ty_derivable` proves it from validity, O3, O8 restricted to
+types and `no_sort_at_sProp`. It is the one of the four that KEEPS the
+pointwise relation, its product premise carrying the codomain comparison, which
+is exactly why it goes through. `hEtaRecordSym` is neither refuted nor
+derivable, and the file says why: refuting it would need inversion of typing.
+
+#### A correction to section 47
+
+Section 47 claimed `arity_spine_chain_app` and `ind_arity_upto_tProd_inv` are
+"the same underlying fact in two disguises". **That is wrong.** The second
+constrains its chain's source to a telescope over an inductive spine, so it is
+never a redex; the first had lost that constraint. One is false and the other
+is not known to be. They were never one fact.
+
+#### What is proved, and it is the useful part
+
+- The REPAIR: `arity_chain_app` restricts the source to `it_mkProd_or_LetIn Δ (tSort ps)`,
+  which is what every use actually supplies, and `ind_params_subslet_from_arity`
+  has the right type. Checked not to be a sideways trade: the empty chain
+  instance is PROVED, and the hypothesis is shown to contain "a sort does not
+  chain-convert to a product" and injectivity of `tProd` on both components.
+- WHERE THE INDUCTION BREAKS, proved rather than asserted.
+  `cumulSpec0_tProd_left_inv` kills 21 of the 29 rules on the left hand side's
+  shape alone and three more by no confusion facts reduced to a chain out of a
+  sort. Five survive, and **`cumul_Sym` is the residue**:
+  `step_into_tProd_absurd` and `step_out_of_tProd_absurd` show the invariant
+  "is syntactically a `tProd`" fails on BOTH sides of a single step, and the
+  two orientations imply each other through `cumul_Sym`, so no choice of
+  direction avoids it. The invariant that could work is "weak head reduces to a
+  `tProd`", and carrying it through `cumul_App`, `cumul_Case` and `cumul_Proj`
+  needs the same statement at every head former at once, which is O8.
+
+#### The actions, in order
+
+1. Restate `hProjTypes`, `hProjTy` and `hEtaRecordSym` in their repaired forms
+   (`alli_proj_types_move`, `ProjTySafeStatement`, `eta_record_sym_usable`),
+   and rewire O4 and O5 to them. Until this is done neither statement means
+   anything.
+2. Replace `hAppTy` by `app_ty_derivable`; it is not an open statement.
+3. Rewire `arity_spine_chain_app` to `arity_chain_app` in `PCUICIndSpine.v`,
+   and give `PCUICConstructSpine.v` the analogous restriction, whose source is
+   a telescope over an INDUCTIVE spine rather than over a sort.
+4. Rewire the four circular cases to their usable replacements.
+
+#### The lesson, sharper than section 51's
+
+A parked hypothesis that quantifies over the pieces of its conclusion without a
+premise tying them to the pieces of its premises is almost certainly false, and
+the refutation is usually `subject_closed` on a de Bruijn index. **That test is
+cheap and should be run on every new parked statement before it is committed**,
+not months later.
+
 ---
 
 ## Current state of affairs, 2026-09-08
