@@ -2234,6 +2234,63 @@ now derives it from the same bundle. So O2, O3, O10 and O5 all now name the
 same three inductive facts rather than an opaque validity hypothesis, which is
 what makes the shared dependency visible.
 
+### 47. `HEAD`, the spine keystone, record eta, and a convergence
+
+Two of the five Phase 1 files are in, `PCUICIndSpine.v` and
+`PCUICRecordEta.v`, both admit free and both adding no axiom.
+
+**`ind_spine_inversion` is fully proved**, resting on nothing but
+`validity_global` (which is now the bundle of section 46). That discharges
+O10's `hIndSpine` in `Conversion/PCUICAlgoConvSound.v`. The device is
+`typing_ind_app_type`: only `type_Ind`, `type_App` and `type_Cumul` can
+conclude at a subject `mkApps (tInd ind u) args`, so one family reads that off
+any derivation, keeping the spine and all three `type_App` premises. Same trick
+as section 2 of `Conversion/PCUICTypeShape.v`.
+
+Also proved outright, with nothing about inductives entering:
+`arity_spine_subslet`, which is upstream's `ctx_inst_spine_subst` plus
+`spine_subst_smash` collapsed into ONE induction on the telescope, over
+`smash_context_app_def` and `smash_context_app_ass`.
+
+`ind_params_subslet` (validity's `hIndParams`) follows, modulo one further
+statement, `arity_spine_chain_app`.
+
+**`record_eta_typing_of` discharges O10's other half**, `hRecordEta`, modulo
+four named facts, two of which are `validity_global` and `ind_spine_inversion`
+itself. It proves `prod_telescope`, a structural relation with a zeta
+unfolding constructor so it follows an `it_mkProd_or_LetIn` over a parameter
+context with let-ins, and `type_projections`. Two deliberate departures from
+upstream's `typing_spine`: the argument typings live OUTSIDE the relation,
+which is what let the projection half be proved rather than assumed, and there
+is no cumulativity step, so the target is a function of the type and the
+argument list.
+
+**The O4 constructor-shape residue shrank rather than moved.** Section 41 left
+two hypotheses about `ind_arity_upto`; they are replaced by ONE weaker
+hypothesis, `arity_reach_not_sort`, with `arity_reach_not_sort_of` proving that
+the old pair implies the new one, so the assumption is demonstrably weakened.
+`ind_arity_upto` closes the telescopes under conversion chains only, so the
+`type_App` move had to be done from outside by taking a `tProd` apart, which is
+where injectivity entered; `arity_reach` closes them under BOTH moves the rules
+make, so the three constructors of `ctor_spine_type` map one to one onto its
+three and nothing is left to invert.
+
+**The convergence worth recording.** `arity_spine_chain_app` (the spine file's
+only new residue) and `ind_arity_upto_tProd_inv` (which the constructor-shape
+work has now eliminated) are the SAME underlying fact: injectivity of `tProd`
+for the typed conversion, carried over the `Chain` of
+`Conversion/PCUICSortRelevance.v` because a syntactic invariant does not
+survive `cumul_beta` read backwards. It is also what section 42 predicted would
+be unavoidable at transitivity. So Pi injectivity is now isolated in one place
+under one name, rather than appearing three times in different disguises.
+
+**A structural note for whoever assembles this.** Both new files reference
+their clients' statements verbatim by importing them (`PCUICIndSpine.v` and
+`PCUICRecordEta.v` both import `Conversion/PCUICAlgoConvSound.v`), so the
+discharges cannot be wired INSIDE the client; they belong in a file above it,
+the way `PCUICValidityFull.v` assembles validity. Nothing is lost, but the
+assembly point has to be built.
+
 ---
 
 ## Current state of affairs, 2026-09-08
