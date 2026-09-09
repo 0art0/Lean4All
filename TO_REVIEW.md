@@ -3304,6 +3304,85 @@ substitution and `subslet` lemmas that `PCUICSpine.v` would have supplied.
 
 ---
 
+### 68. `HEAD`, the whnf type-shape statement, down to two residues
+
+`WhnfTypeShapeStatement` is one of the two inputs to `neutral_at_any_type`, so
+six cases of (O8) pass through it: a weak head normal form typed at a sort is a
+sort, a product, an applied inductive, or a neutral. It says nothing about
+conversion; it is inversion of typing at a sort.
+
+`Conversion/PCUICWhnfTypeShape.v` proves it, `whnf_type_shape`. `whnf` has
+eight rules, four of which give the four shapes the conclusion offers, so all
+the content is that the other four are not types. Of those four:
+
+- the CONSTRUCTOR spine is `no_ctor_spine_type_at_sort` of
+  `Conversion/PCUICTypeShape.v`, which already exists and is already reduced
+  there to two statements about inductive arities;
+- the PRIMITIVE is **proved outright**, `no_prim_typed`, and for a reason
+  particular to this branch: `type_Prim` is commented out in `PCUICTyping.v`,
+  the comment there explaining that `cumulSpec0` has no congruence for
+  primitives so `type_Prim` would be the one typing rule with no matching
+  conversion rule. A primitive therefore has no typing rule at all, and the
+  only derivation that could give it a type is `type_Cumul`, which needs one
+  already, so the induction closes on every rule. The lemma proved is stronger
+  than the statement needed: a primitive has no type whatsoever;
+- the LAMBDA and the COFIXPOINT spine are parked, as `no_lambda_at_sort` and
+  `no_cofix_spine_at_sort`.
+
+**DECISION on how the two residues are stated.** Each names the term whose
+typing is to be refuted, so the subject is quantified in the PREMISE and never
+in the conclusion alone. That is the shape of hypothesis this development has
+been burned by four times (sections 47, 56, 58), and stating them this way is
+deliberate. Both are true for the same reason and neither is about conversion:
+a lambda's type is a product up to a conversion chain and a cofixpoint's is its
+declared `dtype` up to one, so reaching a sort means a chain from a non-sort to
+a sort, which is the vocabulary of sections 7 and 8 of
+`Conversion/PCUICSortRelevance.v` and of the `ind_arity_upto` argument of
+`Conversion/PCUICTypeShape.v`. Reconstructing them is the same work as
+`no_ctor_spine_type_at_sort_from`, once per head.
+
+---
+
+### 69. `HEAD`, (O6) was already proved, and the lambda residue splits in two
+
+**(O6) is proved and has been for some time.** `conv_implies_cumul` of
+`Conversion/PCUICAlgoConvProps.v` line 120 is `@ConvImpliesCumulStatement cf`
+verbatim, ending in `Qed.`, under no hypothesis beyond `cf` and `Σ`. It goes
+through `conv_pb_le_all`, a mutual induction over `conv_mutrect` generalised to
+a relation `pb_le`, with `compare_sort_pb_le` (from `compare_sort_subrel` of
+`common/theories/Universes.v`) at `cd_Sort` and the codomain induction
+hypothesis at `cd_Prod`; the two neutral judgements need no side condition at
+all. `Print Assumptions` gives only `guard_checking` and three Rocq primitive
+sorts, not even `guard_checking_correct`.
+
+This was rediscovered the hard way, by dispatching work to prove it. Two
+comments are stale and caused that: the `(O6)` note in `PCUICAlgoConv.v`'s
+`OpenStatements` section describes what the proof should be but, unlike the
+`(O4)` note, never records that it exists; and
+`Conversion/PCUICAlgoConvComplete.v` says "not proved yet" at its `hO6`
+hypothesis. **DECISION: `hO6` in that file is to be discharged by
+`conv_implies_cumul`, which is already imported there, and both comments
+corrected.** Recorded here rather than done immediately because that file is
+being edited concurrently.
+
+**The lambda residue of section 68 now splits the way the constructor one
+does.** `Conversion/PCUICTypeShape.v` splits `no_ctor_spine_type_at_sort` into
+a typing part, one induction over the typing derivation collecting what the
+type of a constructor spine can be, and a conversion part, the refutation of
+the resulting chain. `Conversion/PCUICWhnfTypeShape.v` now does the same for
+the lambda: `typing_lam_type` is proved, and `no_lambda_at_sort` reduces to
+`no_prod_chain_to_sort`, which says that no chain of `Cumul` steps takes a
+PRODUCT to a SORT. Nothing about typing survives in it.
+
+A detail worth recording, since it cost time: `lam_type` and `typing_lam_type`
+are stated OUTSIDE the file's section with `Σ` explicit. The constructors of
+`typing` quantify over the environment, so an induction on a typing derivation
+generalises it, and a motive mentioning a fixed section variable cannot be
+formed. `Conversion/PCUICTypeShape.v` states `ctor_spine_type` the same way,
+for the same reason.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
