@@ -3178,6 +3178,82 @@ They are open for that reason, not because a rule is missing.
 
 ---
 
+### 65. `HEAD`, a real gap in the rules: two cofixpoints are related by nothing
+
+Found while working the `cumul_CoFix` case of (O8), and machine checked against
+the definitions rather than argued from the comments.
+
+A cofixpoint spine is a weak head normal form, `whnf_tCoFix` of
+`Conversion/PCUICNormal.v`, and it never takes a strategy step,
+`whred1_tCoFix` proves exactly that. It is also NOT neutral: `whne` has no
+`tCoFix` rule, deliberately, since a cofixpoint is unfolded only when a `tCase`
+or a `tProj` demands it, which is `wh_cofix_case` and `wh_cofix_proj` and not a
+step of the cofixpoint itself.
+
+Put those together and consider two DISTINCT cofixpoints with convertible
+bodies at an ordinary coinductive type. `cc_red` cannot reduce either away,
+since neither steps. Of the eleven `conv_whnf` rules, `cd_ne`, `cd_ne_type` and
+`cd_ne_ind` all require both subjects to be `whne`, which a cofixpoint is not;
+`cd_Sort`, `cd_Prod`, `cd_Ind`, `cd_Construct` and `cd_eta_fun` are at the
+wrong head or the wrong type; `cd_Refl` needs the two cofixpoints to be equal,
+`cd_PI` needs the type irrelevant, and `cd_eta_record` needs it to be a record.
+**No rule relates them.** The specification, by contrast, relates them through
+`cumul_CoFix`, so (O8) fails at that rule and (O9) fails with it.
+
+`cn_CoFix` is stated in `conv_ne` but is UNREACHABLE. Its conclusion can only
+be consumed by the three `cd_ne*` rules, which demand a neutrality its subject
+does not have, or by `cn_App`, which demands the same of its head. So the rule
+that was meant to cover cofixpoints covers nothing.
+
+**DECISION.** The repair is the one `PCUICAlgoConv.v` already records as an
+option at (O14), and this makes it not optional: move `cn_CoFix` out of
+`conv_ne` and into `conv_whnf` as a `cd_CoFix` concluding at an ARBITRARY type
+read off two typing premises, exactly as `cd_Construct` does, and with
+otherwise the premises `cn_CoFix` already has (the guard conditions, the two
+`on_def_type` and `on_def_body` families, `wf_cofixpoint` on both sides and the
+`cumul_mfixpoint` comparison at the checking layer). Concluding at an arbitrary
+type rather than at `dtype decl` is what `cumul_CoFix` itself does, and it is
+what lets the case of (O8) close without an appeal to (O4).
+
+This is not done yet: it is a change to `PCUICAlgoConv.v`, which every other
+conversion file depends on, so it means replaying O3, O4, O5, O12, weakening
+and renaming at the new rule. It is recorded here as the next spec change to
+make, with the argument above as its justification.
+
+### 66. `HEAD`, the neutral cases of (O8), isolated to one statement
+
+Six cases of (O8) build a neutral comparison and then have to inject it at the
+type the specification rule concludes at. The algorithm has three injection
+rules, `cd_ne` at a neutral type, `cd_ne_type` at a sort and `cd_ne_ind` at an
+applied inductive, and a weak head normal TYPE has exactly one further shape, a
+PRODUCT. There is no neutral rule there, deliberately: at a product type the
+only rule is `cd_eta_fun`, and two neutrals of function type are compared by
+eta expanding both.
+
+`Conversion/PCUICAlgoConvComplete.v` section 5 isolates all of this into
+`neutral_at_any_type`, proved, whose only two inputs are
+`NeutralAtProdStatement` (the eta case) and `WhnfTypeShapeStatement` (a weak
+head normal type is a sort, a product, an applied inductive or a neutral, which
+is inversion of typing at a sort and says nothing about conversion, the same
+species as the already parked `no_type_former_at_prod` and `no_junk_at_ind`).
+`ne_to_check` packages it for the six cases.
+
+`NeutralAtProdStatement` is not proved and the reason is recorded on the spot:
+eta expanding a neutral at a function type produces a comparison at the
+codomain whose subjects are one application longer, so the recursion terminates
+on the remaining arity of the type and not on either derivation, and it needs a
+measure the file does not have. The refutation shape that caught `hProjTy` and
+`hProjTypes`, a variable quantified but occurring only in the conclusion, does
+not apply: the only such variable is the inferred type `M`, and it occurs in
+the rule's own `~W` premise.
+
+`complete_Const_opaque` is the first client, closing `cumul_Const` at an opaque
+constant. A transparent one is not neutral, `wh_delta` unfolds it, so that half
+of the rule is a reduction case whose remaining content is congruence of the
+algorithm under universe instance substitution.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
