@@ -57,6 +57,7 @@ theories/PCUICSubstitution.v
 theories/Typing/PCUICContextConversionTyp.v
 theories/PCUICValidity.v
 theories/Conversion/PCUICSortRelevance.v
+theories/Conversion/PCUICTypeShape.v
 theories/Conversion/PCUICNormal.v
 theories/Conversion/PCUICAlgoConv.v
 theories/Conversion/PCUICAlgoConvProps.v
