@@ -20,7 +20,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec PCUICSubslet
-     PCUICValidity PCUICValidityProj PCUICValidityFull PCUICIndSpine PCUICRecordEta
+     PCUICValidity PCUICValidityProj PCUICProjTypeValid PCUICValidityFull
+     PCUICIndSpine PCUICRecordEta
      PCUICCumulTyping
      PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
      PCUICSortRelevance PCUICNormal PCUICAlgoConvType
@@ -40,22 +41,20 @@ Context {cf : checker_flags}.
 (*  these and from results that end in [Qed].                                  *)
 (* ========================================================================== *)
 
-(** Validity's residue, two facts about projections; see PCUICValidityFull.v.
-    The third field of [validity_gaps], the case predicate's spine, is PROVED
-    (PCUICCasePredicate.v), which is why only these two travel. *)
+(** Validity's residue, now a SINGLE fact, about the parameters of an applied
+    inductive.  Two of the three fields of [validity_gaps] are proved: the case
+    predicate's spine by [case_predicate_spine_subst] (PCUICCasePredicate.v),
+    and the projection's stored type by [projection_type_valid]
+    (PCUICProjTypeValid.v), which needs nothing beyond [wf Σ].  So only this
+    one travels. *)
 Context (vgp : forall Σ : global_env_ext, wf Σ ->
-            (forall (pr : projection) mdecl idecl cdecl pdecl,
-                declared_projection Σ pr mdecl idecl cdecl pdecl ->
-                isType (Σ.1, ind_universes mdecl)
-                  (projection_context_gen pr.(proj_ind) mdecl idecl)
-                  pdecl.(proj_type))
-            × (forall Γ (ind : inductive) mdecl idecl u c args,
+            forall Γ (ind : inductive) mdecl idecl u c args,
                 declared_inductive Σ ind mdecl idecl ->
                 Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
                 #|args| = ind_npars mdecl ->
                 consistent_instance_ext Σ (ind_universes mdecl) u
                 × subslet Σ Γ (List.rev args)
-                    (smash_context [] mdecl.(ind_params)@[u]))).
+                    (smash_context [] mdecl.(ind_params)@[u])).
 
 (** (O2)'s two gaps other than validity, [beta_obligation] and
     [relevance_indices_independent] of Conversion/PCUICAlgoConvSound.v.  Each
@@ -159,7 +158,7 @@ Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
 
 Definition assembled_validity_gaps (Σ : global_env_ext) (wfΣ : wf Σ)
   : validity_gaps Σ :=
-  validity_gaps_of_proj (wfΣ := wfΣ) (vgp Σ wfΣ).1 (vgp Σ wfΣ).2.
+  validity_gaps_of_ind_params (wfΣ := wfΣ) (vgp Σ wfΣ).
 
 Definition assembled_validity_global (Σ : global_env_ext) (wfΣ : wf Σ)
   : validity_global Σ :=
@@ -313,8 +312,11 @@ End Assembly.
 (* ========================================================================== *)
 (** * The true surface                                                        *)
 (*                                                                            *)
-(*  Named hypotheses per assembled statement.  [vgp] abbreviates the two       *)
-(*  projection facts of PCUICValidityFull.v that validity is still parked on.  *)
+(*  Named hypotheses per assembled statement.  [vgp] is now a SINGLE fact,     *)
+(*  about the parameters of an applied inductive: the other two fields of      *)
+(*  [validity_gaps] are proved, the case predicate's spine by                  *)
+(*  [case_predicate_spine_subst] and the projection's stored type by           *)
+(*  [projection_type_valid], the latter under no hypothesis at all.            *)
 (*                                                                            *)
 (*  assembled_eta_record_pairwise   (O10, EtaRecordPairwiseStatement)          *)
 (*      vgp, hCtorParams, hRecordProj                                          *)

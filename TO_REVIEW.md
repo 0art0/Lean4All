@@ -4105,9 +4105,10 @@ strategy `whred1` with `whred1_det` and `whnf_unique`. The determinism is not a
 convenience: sections 63 and 72 show it is what replaces confluence, both for
 transitivity and for moving derivations along reductions.
 
-Validity itself is proved down to two facts about inductive declarations,
-`vg_proj_type` and `vg_ind_params`; its third residue, the case predicate's
-spine, is proved (`case_predicate_spine_subst`).
+Validity itself is proved down to ONE fact about inductive declarations,
+`vg_ind_params`; its other two residues are proved, the case predicate's spine
+by `case_predicate_spine_subst` and the projection's stored type by
+`projection_type_valid`, the latter under no hypothesis at all (section 82).
 
 **Proved.** (O1) subject reduction at `whred1`; (O2) a strategy step is a
 declarative conversion; (O3) the easy direction, over all four judgements;
@@ -4170,6 +4171,59 @@ Four things this work turned up that were not part of the plan:
   in a conclusion alone, and carries the refutation that was tried against it.
   That convention is the reason the later ones have held.
 
+### 82. `HEAD`, validity is down to ONE fact
+
+`vg_proj_type`, one of validity's two remaining residues, is **proved, with no
+residue at all**: `projection_type_valid` of the new
+`pcuic/theories/PCUICProjTypeValid.v` needs nothing beyond `wf Σ`, and
+`Print Assumptions` on it reports only the guard axioms and Rocq's primitives.
+
+**So `validity_gaps` now has one open field, `vg_ind_params`.** The other two
+are proved: the case predicate's spine by `case_predicate_spine_subst`
+(section 67's correction), and now the projection's stored type.
+`validity_gaps_of_ind_params` of `PCUICValidityFull.v` builds the whole record
+from that single input, and `Conversion/PCUICConvAssembly.v`'s `vgp` has been
+narrowed accordingly, so the root hypothesis set of O1, O2, O3, O4 and O10 is
+one statement lighter.
+
+**How it was done, and what it says about section 67.** Section 67 recorded
+that the spine hypotheses cannot be imported, because `PCUICSpine.v` and
+`PCUICInductives.v` are dead files on this branch, and must be reconstructed
+from the typed system and the declaration invariants. This is the first one
+reconstructed, and it confirms the diagnosis: the proof is the `Alli` induction
+over `ind_projs` that upstream uses, rebuilding the single constructor's
+argument context one projection at a time, but it takes a shorter route at the
+`isType` half. Upstream assembles a `wf_local` for the whole smashed context of
+parameters, record value and constructor arguments and then reads the
+declaration off it; here the argument's type is carried through three steps
+instead, the `inds` substitution for the arities, the extended substitution that
+smashes the parameters, and the weakening past the record value, which land
+exactly where the subslet closes it. None of upstream's `wf_local` gymnastics
+is needed.
+
+Which invariants did the work: `on_declared_projection` for the single
+constructor, `on_projections` (`on_projs`, `on_projs_all`, `on_projs_noidx`),
+`on_proj_type`, `on_declared_constructor` for `on_cargs`, and
+`on_declared_inductive` for `ind_arity_eq`, `onArity`, `onParams`, `onNpars`.
+Expected but not needed: `on_projs_elim`, `on_proj_name`, `on_proj_relevance`,
+and the `ind_cunivs` component, the same `sorts_local_ctx` coming more cheaply
+from the constructor.
+
+**One thing to keep an eye on.** The proof needs two facts about the abstract
+instance of a declaration that upstream keeps in the `SubstIdentity` section of
+`Conversion/PCUICUnivSubstitutionConv.v`, which this branch trimmed just before
+them. They are restored in a new `pcuic/theories/PCUICAbstractInstance.v` as
+upstream's text with six local repairs, five of them cosmetic. The sixth is
+worth naming: upstream's proof ends with a `destruct check_univs`, and this
+branch's `valid_constraints` no longer carries that guard, being
+`valid_constraints0` outright. This was checked against
+`common/theories/Universes.v` rather than taken on trust. Dropping the
+`destruct` is therefore correct and the resulting statement is if anything
+STRONGER here, since it holds unconditionally rather than only when universe
+checking is on.
+
+---
+
 ## Appendix: inventory of open hypotheses, 2026-09-09
 
 A raw count of `Context` lines across `pcuic/theories` overstates the debt
@@ -4192,8 +4246,8 @@ earlier estimate of the remaining work too pessimistic.
 `Conversion/PCUICConvAssembly.v` is written to expose exactly this, and it has
 seven entries:
 
-- `vgp`, validity's two residues, `vg_proj_type` and `vg_ind_params`, both
-  facts about inductive declarations (section 67 says why they must be
+- `vgp`, validity's ONE remaining residue, `vg_ind_params` (section 82;
+  `vg_proj_type` is now proved outright, and section 67 says why these must be
   reconstructed rather than imported);
 - `hbeta` and `hCtorParams`, (O2)'s two non-validity gaps;
 - `gaps`, the `cumul_typing_gaps` record, twelve fields of which one is
