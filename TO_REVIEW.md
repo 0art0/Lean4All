@@ -2581,6 +2581,61 @@ and common-sort repairs were considered and not taken. Parallel notes are in
 the `(S1)/(S2)` header and cases 5 and 6 of `PCUICCumulTyping.v`, and in
 section 5 of the `PCUICAlgoConv.v` design notes.
 
+### 54. `HEAD`, CORRECTION: `iota_irrel` IS a reduction, and my repair was backwards
+
+**Nicolas's correction, and it reverses section 51's proposed action:**
+
+> iota_irrel is a reduction in case the scrutinee is irrelevant, but the tCase
+> is relevant
+
+Section 51 recorded a hole in the classification: a well typed `tCase` on a
+constructor spine of IRRELEVANT type neither steps (since `wh_iota` demands a
+relevant scrutinee type) nor is a `whnf` (since `whne` has no constructor for
+it), which is what made `hNoBlock` refutable. I proposed to close it by adding
+two `whne` constructors, making such terms NEUTRAL, by analogy with
+`whne_tFix_irrel`. **That is the wrong repair.**
+
+The reasoning I inherited and repeated, in the "What `whred1` deliberately
+omits" paragraph of `Conversion/PCUICNormal.v`'s header, is that proof
+irrelevance "is not a reduction in the operational sense" because the
+algorithmic conversion handles it at the comparison layer in `cd_PI`. **That
+half of the argument is false, and the reason is a confusion between two
+different types:**
+
+- `cd_PI` requires the type OF THE COMPARISON to be irrelevant.
+- `cumul_iota_irrel` requires the type OF THE SCRUTINEE to be irrelevant, and
+  constrains the match's own type not at all.
+
+So when the scrutinee is irrelevant and the `tCase` is RELEVANT, `cd_PI` does
+not apply, and the match genuinely has to compute: it projects the single
+constructor's fields out of the scrutinee, which is sound exactly because a
+proposition has one constructor and no case analysis is needed. Such a term is
+a redex, not a normal form, and classifying it as neutral would be wrong.
+
+**ACTION, replacing section 51's:** add a `wh_iota_irrel` step to `whred1`,
+modelled on `cumul_iota_irrel` and `PCUICReduction.red_iota_irrel`. The other
+half of the header's argument still stands and dictates the shape: the rule
+applies to an arbitrary scrutinee, so it overlaps with the `wh_case`
+congruence, and determinism requires restricting it. Following the file's own
+discipline (redex rules require a VALUE head, congruences require the head to
+STEP), the step should require the scrutinee to be in weak head normal form.
+Disjointness from `wh_iota` comes from `relevance_exclusive`, already a section
+hypothesis there. Whether relevance of the `tCase`'s own type is needed as a
+premise is to be settled rather than assumed, as is whether the `tProj` leaf of
+`PCUICNoBlock.v`'s `irrel_block` needs an analogous step or is genuinely
+neutral.
+
+The payoff is unchanged: `hNoBlock` becomes provable and can be deleted, since
+the shape that refuted it now steps.
+
+**The general lesson, worth more than this instance:** when reasoning about
+irrelevance here, always ask WHICH type a rule constrains the relevance of. The
+scrutinee's and the conclusion's are different, rules mentioning one say
+nothing about the other, and any argument that slides between them is wrong.
+This is the same distinction behind section 28's repair of `cumul_fix`, which
+had to ask relevance of the structural argument's type rather than of the
+fixpoint application's.
+
 ---
 
 ## Current state of affairs, 2026-09-08
