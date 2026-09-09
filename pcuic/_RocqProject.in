@@ -76,6 +76,7 @@ theories/Typing/PCUICUnivSubstitutionTyp.v
 theories/PCUICValidityCase.v
 theories/PCUICValidityCtor.v
 theories/PCUICValidityDecl.v
+theories/PCUICIndSpine.v
 theories/PCUICValidityProj.v
 theories/PCUICValidityFull.v
 theories/Typing/PCUICUnivInstanceCongr.v
