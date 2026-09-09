@@ -34,9 +34,17 @@
 
     One named hypothesis, [hIotaIrrelRen], and it is a single case of
     [whred1_rename]: the [wh_iota_irrel] step, whose reduct is a projection
-    list built by [make_projections].  The comment on the hypothesis says what
-    it would take to discharge it.  Everything else is proved outright over
-    [wf Σ], and in particular the four judgement induction uses no open
+    list built by [make_projections].  Most of that case is now proved:
+    Conversion/PCUICAlgoConvRenameIota.v discharges it from the rule's own
+    premises plus four SHAPE equations relating the predicate and the branch
+    to the inductive declaration, and
+    [whred1_rename_iota_irrel_of_illshaped] below shows that the hypothesis
+    follows from its own restriction to the steps where those equations FAIL.
+    So what is really open is that fragment; the section's [Context] still
+    asks for the whole statement only because the clients that pass it
+    (Conversion/PCUICAlgoConvSym.v, Conversion/PCUICAlgoConvComplete.v) do,
+    and narrowing them is a separate edit.  Everything else is proved outright
+    over [wf Σ], and in particular the four judgement induction uses no open
     statement of PCUICAlgoConv.v.  That matters for the intended client,
     symmetry (O5): (O5) is one of the ingredients of (O8), so a weakening
     lemma resting on (O8) would be circular there, and [hIotaIrrelRen] is not
@@ -50,7 +58,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICSigmaCalculus PCUICClosed PCUICClosedTyp PCUICOnFreeVarsConv
      PCUICRenameDef PCUICRenameConv PCUICInstDef PCUICWeakeningConv
      PCUICRenameTyp PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICNormal PCUICAlgoConv.
+     PCUICNormal PCUICAlgoConvRenameIota PCUICAlgoConv.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -180,6 +188,15 @@ Qed.
     and [case_branch_typing] as premises, which is the whole of [type_Case]
     on a reduction rule, or recovering them from a typing of the subject.
 
+    Conversion/PCUICAlgoConvRenameIota.v settles the first horn of that
+    alternative, and more cheaply than it sounds: what
+    [cumul_iota_irrel_rename] reads off the side conditions is used only
+    through FOUR LENGTHS, the parameter count, the predicate context length,
+    the branch context length and the number of assumptions of the branch
+    context, so the commutation lemmas are restated over those alone.  What is
+    left open is the four lengths themselves, and see below for why they are
+    not derivable and what is kept in their place.
+
     Stated as exactly the case it stands for, the step itself being a
     hypothesis, and with the two components of [ren_change] spelled out so
     that the statement can be written before that record is: it is a
@@ -200,6 +217,115 @@ Definition whred1_rename_iota_irrel {cf : checker_flags}
     closedn #|Γ| (tCase ci p (mkApps (tConstruct ind k u) args) brs) ->
     Σ ;;; Δ |- rename f (tCase ci p (mkApps (tConstruct ind k u) args) brs)
            ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
+
+(** ** What is left of it
+
+    The four shape equations of [PCUICAlgoConvRenameIota.case_shape] are the
+    only thing the case needs beyond the rule's own premises, and
+    [PCUICAlgoConvRenameIota.whred1_rename_iota_irrel_prem] proves it from
+    them.  They do NOT follow from the premises: over an inductive in [SProp]
+    with no parameter, no index and one nullary constructor, a predicate whose
+    [pcontext] is empty satisfies the [declared_inductive], the typing of the
+    constructor spine, the [is_irrelevant], the two [nth_error]s, the
+    [wf_local] and the conversion, while [#|pcontext p| = S #|ind_indices
+    idecl|] fails; so an assumption saying that the shape follows from the
+    premises would be refutable, and none is made.
+
+    What is kept instead is the COMPLEMENTARY CASE of the statement itself:
+    [whred1_rename_iota_irrel_illshaped] is [whred1_rename_iota_irrel] with
+    the extra premise that the shape equations do NOT hold.  Being a
+    restriction of the statement it wants, it is neither false nor vacuous,
+    and it is tied to exactly the same data.
+    [whred1_rename_iota_irrel_of_illshaped] below turns it back into
+    [whred1_rename_iota_irrel], so the section's [Context] can be narrowed to
+    it as soon as the clients that pass [whred1_rename_iota_irrel] are
+    narrowed too. *)
+Definition whred1_rename_iota_irrel_illshaped {cf : checker_flags}
+  (Σ : global_env_ext) : Type :=
+  forall Γ Δ f ci mdecl idecl cdecl ind k u args p brs br,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                        p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                        cbty.1 cbty.1) in
+    ~ case_shape ci.(ci_ind) mdecl idecl cdecl p br ->
+    renaming (shiftnP #|Γ| xpredT) Σ Γ Δ f -> ren_bodies_eq Γ Δ f ->
+    Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs
+           ⇝w iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br ->
+    closedn #|Γ| (tCase ci p (mkApps (tConstruct ind k u) args) brs) ->
+    Σ ;;; Δ |- rename f (tCase ci p (mkApps (tConstruct ind k u) args) brs)
+           ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
+
+Lemma whred1_rename_iota_irrel_of_illshaped {cf : checker_flags}
+  {Σ : global_env_ext} {wfΣ : wf Σ} :
+  whred1_rename_iota_irrel_illshaped Σ -> whred1_rename_iota_irrel Σ.
+Proof.
+  intros hill Γ Δ f ci mdecl idecl cdecl ind k u args p brs br
+    predctx ptm cbty ci_br get_proj hren hbod hstep hcl.
+  remember (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br) as v
+    eqn:hv.
+  clear hv.
+  depelim hstep.
+
+  - (* wh_iota: the same reduct, reached by the RELEVANT rule.  Nothing about
+       the projections is needed, so this is the [wh_iota] case of
+       [whred1_rename] verbatim. *)
+    match goal with H : mkApps _ _ = mkApps _ _ |- _ =>
+      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl] end.
+    noconf hhd. subst args.
+    cbn in hcl. rtoProp.
+    match goal with hn : nth_error _ _ = Some _,
+                    hb : is_true (test_branches_k _ _ _ _) |- _ =>
+      pose proof (hbr := nth_error_forallb hn hb) end.
+    unfold test_branch_k in hbr. move/andP: hbr => [] hbctx _.
+    match goal with hl : #|_| = (_ + _)%nat |- _ =>
+      assert (hskip : #|skipn ci.(ci_npar) args0| = context_assumptions (bcontext br0))
+        by (rewrite length_skipn hl; lia) end.
+    rewrite (rename_iota_red f p ci.(ci_npar) args0 br0 hskip hbctx).
+    cbn [rename]. rewrite rename_mkApps. cbn [rename].
+    eapply wh_iota.
+    + match goal with ht : Σ ;;; Γ |- _ : _ |- _ =>
+        pose proof (ht' := typing_rename_P hren ht) end.
+      rewrite ?rename_mkApps ?map_app /= in ht'. cbn. exact ht'.
+    + match goal with hr : is_relevant _ _ Γ _ |- _ =>
+        destruct hr as (s' & hs & hsr) end.
+      pose proof (hs' := typing_rename_P hren hs).
+      rewrite ?rename_mkApps ?map_app /= in hs'.
+      exists s'. split; [cbn; exact hs'|exact hsr].
+    + match goal with hn : nth_error _ _ = Some _ |- _ =>
+        rewrite nth_error_map hn // end.
+    + cbn. len.
+
+  - (* wh_iota_irrel, the case itself *)
+    match goal with H : mkApps _ _ = mkApps _ _ |- _ =>
+      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl] end.
+    noconf hhd. subst args.
+    pose proof (hcl' := hcl). cbn in hcl'. rtoProp.
+    match goal with hn : nth_error brs 0 = Some _,
+                    hb : is_true (test_branches_k _ _ _ _) |- _ =>
+      pose proof (hbr := nth_error_forallb hn hb) end.
+    unfold test_branch_k in hbr. move/andP: hbr => [] hbctx _.
+    match goal with
+    | d : declared_inductive _ _ ?md ?id, hnc : nth_error (ind_ctors ?id) 0 = Some ?cd,
+      hnb : nth_error brs 0 = Some ?b |- _ =>
+      destruct (case_shape_dec ci.(ci_ind) md id cd p b) as [hshape|hshape]
+    end.
+    + eapply whred1_rename_iota_irrel_prem; tea.
+    + eapply hill; tea.
+      eapply wh_iota_irrel; tea.
+
+  - (* wh_cofix_case: the scrutinee cannot have both head formers *)
+    exfalso.
+    match goal with H : mkApps _ _ = mkApps _ _ |- _ =>
+      pose proof (e' := f_equal head H) end.
+    rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
+    rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+
+  - (* wh_case: a constructor spine does not step *)
+    exfalso. eapply whred1_tConstruct; eassumption.
+Qed.
 
 (* ========================================================================== *)
 (** * Normal forms and the strategy under a renaming                          *)
