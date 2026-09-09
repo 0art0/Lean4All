@@ -1906,6 +1906,48 @@ do not currently cost the conversion development anything.
 
 ---
 
+### 39. `HEAD`, `cumulSpec0_typing` is proved: 58 of 58
+
+**All 15 remaining `admit.`s in `PCUICCumulTyping.v` are gone and
+`cumulSpec0_typing` ends in `Qed.`** `Print Assumptions` on it now lists only
+the two guard axioms and the standard library's primitives. Section 38's table
+therefore improves: O4 (`algo_type_conversion`) and O5 (`conv_check_sym`) also
+now rest on nothing but the guard axioms, and **only two project `Admitted`s
+remain in the whole development**, `whred1_cumulSpec` (O2) and
+`record_eta_spine` (O10), both in `Conversion/PCUICAlgoConvSound.v`.
+
+**Four halves were closed outright** from metatheory already on the branch:
+10-right and 12-right are `cumul_Lambda_right_validity` and
+`cumul_LetIn_right_validity`, which `PCUICValidity.v` already stated and proved
+with exactly these rules' premises; 17-left is `type_App` over
+`type_Prod`/`type_Lambda`; 18-left is `type_LetIn` retyped through
+`cumul_zeta`, with `substitution_let` for the `type_Cumul` premise. The old
+diagnosis for case 12 listed `wf_sort Σ s2` as a second missing ingredient; it
+is not, `typing_wf_sort` supplies it from the sorting validity produces.
+
+**The other eleven are reduced to named fields of one record**,
+`cumul_typing_gaps Σ`, now an argument of the lemma, in the house style of
+`PCUICValidity.validity_global`. The fields are `validity_global`; subject
+reduction for `red1` (which alone closes 20, 22, 23, 24 and 26 on the right);
+a substitution congruence for `cumulSpec0` at `subst0` and at a projection
+type (9-right and 14-right); and the right halves of `cumul_Ind`,
+`cumul_Construct` and `cumul_Case`, each stated with exactly its rule's
+premises.
+
+**A correction to an earlier diagnosis.** Case 26 (`cumul_proj`) was recorded
+as needing inversion onto the constructor spine as well as subject reduction.
+That is wrong: the rule's premises are `red_proj`'s verbatim, so subject
+reduction alone does it. The same holds for 20, 22, 23 and 24.
+
+**OPEN, and it is a spec question.** After the section 4 repair, the only thing
+separating `cumul_iota_irrel` from `PCUICReduction.red_iota_irrel` is that the
+specification rule carries its type comparison at the `pb` of its conclusion
+while `red1` carries it at `Conv`. That gap is isolated as its own field rather
+than folded into subject reduction, because at `Cumul` the branch type is only
+a supertype and the two are not obviously interchangeable. Worth Nicolas's eye.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29

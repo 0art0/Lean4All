@@ -52,6 +52,10 @@ Context (hSR : whred1_subject_reduction (Σ := Σ)).
 Context (hNoBlock : forall Γ t A,
             Σ ;;; Γ |- t : A -> whblocked (Σ := Σ) Γ t -> False).
 
+(** The validity lemma's own residue, bundled in PCUICCumulTyping.v.  Every
+    client of [cumulSpec0_typing] has to supply it. *)
+Context (gaps : cumul_typing_gaps Σ).
+
 (** (O3), at the two checking layers. *)
 Context (hO3A : forall Γ pb t u A,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
@@ -217,9 +221,9 @@ Qed.
 Lemma conv_check_typed {Γ pb A B S} :
   Σ ;;; Γ ⊢ A ≤A[pb] B : tSort S ->
   (Σ ;;; Γ |- A : tSort S) × (Σ ;;; Γ |- B : tSort S).
-Proof using wfΣ hO3A.
+Proof using wfΣ gaps hO3A.
   intro h.
-  exact (cumulSpec0_typing Σ wfΣ Γ pb A B (tSort S) (hO3A _ _ _ _ _ h)).
+  exact (cumulSpec0_typing Σ wfΣ gaps Γ pb A B (tSort S) (hO3A _ _ _ _ _ h)).
 Qed.
 
 
@@ -303,7 +307,7 @@ Lemma conv_sym_all Γ pb :
      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-Proof using wfΣ normΣ hrel hSR hNoBlock hO3A hSort hValid hO4 hAppTy hProjTy
+Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hProjTy
       hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -496,7 +500,7 @@ Qed.
 (** (O5) at the two statement types of PCUICAlgoConv.v, for this [Σ]. *)
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
-Proof using wfΣ normΣ hrel hSR hNoBlock hO3A hSort hValid hO4 hAppTy hProjTy
+Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hProjTy
       hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
@@ -504,7 +508,7 @@ Qed.
 Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hSR hNoBlock hO3A hSort hValid hO4 hAppTy hProjTy
+Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hProjTy
       hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
