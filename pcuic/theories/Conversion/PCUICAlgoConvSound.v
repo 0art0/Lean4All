@@ -849,53 +849,53 @@ End Easy.
     is parked on.  The statement quantifies over [Σ], so each of them has to
     be assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
-  (vg : forall Σ : global_env_ext, validity_gaps Σ)
-  (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
-  (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ) :
+  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
+  (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
   intros Σ Γ t u A wfΣ ht r.
-  now eapply (@whred1_cumulSpec cf Σ wfΣ (vg Σ) (hbeta Σ) (hrel Σ)).
+  now eapply (@whred1_cumulSpec cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ)).
 Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, now modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}
-  (vg : forall Σ : global_env_ext, validity_gaps Σ)
-  (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
-  (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ)
-  (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
-  (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
+  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
+  (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
+  (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
+  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
 Lemma O3_neutral_impl_spec {cf : checker_flags}
-  (vg : forall Σ : global_env_ext, validity_gaps Σ)
-  (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
-  (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ)
-  (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
-  (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
+  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
+  (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
+  (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
+  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine], hence from the two
     obligations that lemma is parked on; the [wf_local] hypothesis of the
     statement is not needed. *)
 Lemma O10_eta_record_pairwise {cf : checker_flags}
-  (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
-  (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
+  (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
+  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ) :
   @EtaRecordPairwiseStatement cf.
 Proof.
   intros Σ Γ pb t u p mdecl idecl cdecl pdecl univ args wfΣ wfΓ hd ind nargs
     hlen ht hu h.
-  now eapply (@cumul_eta_record_pairwise cf Σ wfΣ (hIndSpine Σ) (hRecordEta Σ)).
+  now eapply (@cumul_eta_record_pairwise cf Σ wfΣ (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ)).
 Qed.
