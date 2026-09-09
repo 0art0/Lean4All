@@ -180,9 +180,8 @@ Derive Signature for typing.
     - reduced to a named field of [cumul_typing_gaps] and closed from it:
       9-right and 14-right (the substitution congruence for typed conversion,
       (G4) and (G5)), 20/22/23/24/26-right (subject reduction for one [red1]
-      step, (G2); in each of those five the rule's own premises are exactly
-      the corresponding [red1] constructor's, so nothing else is needed),
-      21-right ((G2) alone, since [cumul_iota_irrel] now carries its type
+      step, one field per rule, (G2a) to (G2e)),
+      21-right ((G2a) alone, since [cumul_iota_irrel] now carries its type
       comparison at [Conv], exactly as [red_iota_irrel] does), and 5-right,
       6-right,
       13-right ((G6), (G7), (G8), each stated with exactly its rule's
@@ -449,13 +448,87 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
       case 14 ([cumul_Proj]) compares its two projection types at. *)
   gaps_validity : validity_global Σ ;
 
-  (** (G2) Subject reduction for one step of untyped reduction.  Closes the
-      five right halves whose right-hand side is literally a [red1] reduct of
-      its left-hand side, with the rule's own premises supplying the [red1]
-      step: cases 20 ([cumul_iota_rel]), 22 ([cumul_fix]), 23
-      ([cumul_cofix_case]), 24 ([cumul_cofix_proj]) and 26 ([cumul_proj]). *)
-  gaps_subject_reduction : forall Γ t u T,
-      Σ ;;; Γ |- t : T -> red1 Σ Γ t u -> Σ ;;; Γ |- u : T ;
+  (** (G2a) to (G2e).  The five right halves whose right-hand side is a reduct
+      of the left-hand side, one field each.
+
+      These were a single field, subject reduction for one step of [red1].
+      That is far more than any of them needs: [red1] also has beta, zeta,
+      delta, eta and every congruence, and none of those arises here.  Each
+      field below asks only that THIS rule's right-hand side has the type its
+      left-hand side has, under exactly this rule's own premises, so what is
+      still missing is visible per rule rather than hidden behind one theorem.
+      Note also that no conversion step is involved in any of them: the type
+      index is literally the same on both sides, so [cumul_Cumul] is of no use
+      and the content is entirely the retyping. *)
+
+  (** (G2a) Iota.  The branch body, substituted, has the type the whole case
+      has.  [case_branch_typing] types [br.(bbody)] at [(case_branch_type ...).2]
+      in the branch context, so this is a substitution and spine obligation,
+      not an inversion one. *)
+  gaps_iota_rhs : forall Γ ci mdecl idecl c ui args p ps brs br indices,
+      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+      declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+      Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
+             : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+      Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+      case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+        typing Σ Γ ci p ps mdecl idecl indices predctx ->
+      case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+        typing Σ Γ ci p ps mdecl idecl ptm brs ->
+      nth_error brs c = Some br ->
+      #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
+      Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
+             : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]) ;
+
+  (** (G2a') Iota at an IRRELEVANT type.  Same shape as (G2a), for the rule
+      that projects the single branch instead of selecting one. *)
+  gaps_iota_irrel_rhs : forall Γ ci mdecl idecl cdecl indices c p brs br s,
+      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+      let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+      let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+      let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+                          p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                          cbty.1 cbty.1) in
+      Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
+      is_irrelevant typing Σ Γ
+        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+      nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+      nth_error brs 0 = Some br ->
+      cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+        (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+      Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]) ;
+
+  (** (G2b) Fix unfolding.  All of the rule's guard premises are kept, so the
+      field is as weak as the rule allows. *)
+  gaps_fix_rhs : forall Γ mfix idx args narg fn arg Targ T,
+      Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
+      unfold_fix mfix idx = Some (narg, fn) ->
+      is_constructor narg args = true ->
+      nth_error args narg = Some arg ->
+      Σ ;;; Γ |- arg : Targ ->
+      is_relevant typing Σ Γ Targ ->
+      Σ ;;; Γ |- mkApps fn args : T ;
+
+  (** (G2c) CoFix unfolding, under a case. *)
+  gaps_cofix_case_rhs : forall Γ ip p mfix idx args narg fn brs T,
+      Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
+      unfold_cofix mfix idx = Some (narg, fn) ->
+      Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ;
+
+  (** (G2d) CoFix unfolding, under a projection. *)
+  gaps_cofix_proj_rhs : forall Γ p mfix idx args narg fn T,
+      Σ ;;; Γ |- tProj p (mkApps (tCoFix mfix idx) args) : T ->
+      unfold_cofix mfix idx = Some (narg, fn) ->
+      Σ ;;; Γ |- tProj p (mkApps fn args) : T ;
+
+  (** (G2e) Projection.  This one IS an inversion: the argument's type has to
+      be read off the constructor spine. *)
+  gaps_proj_rhs : forall Γ p args u arg T,
+      Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
+      nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
+      Σ ;;; Γ |- arg : T ;
 
   (** (G4) Typed conversion is a congruence for substitution, at one hole.
       This is the rule [cumulSpec0] does not have and that [cumul_Cumul]
@@ -538,7 +611,12 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 }.
 
 Arguments gaps_validity {cf Σ} _.
-Arguments gaps_subject_reduction {cf Σ} _.
+Arguments gaps_iota_rhs {cf Σ} _.
+Arguments gaps_iota_irrel_rhs {cf Σ} _.
+Arguments gaps_fix_rhs {cf Σ} _.
+Arguments gaps_cofix_case_rhs {cf Σ} _.
+Arguments gaps_cofix_proj_rhs {cf Σ} _.
+Arguments gaps_proj_rhs {cf Σ} _.
 Arguments gaps_conv_subst0 {cf Σ} _.
 Arguments gaps_conv_subst_proj {cf Σ} _.
 Arguments gaps_Ind_right {cf Σ} _.
@@ -999,13 +1077,10 @@ Proof.
          computation (was PCUICSubstitution.v / PCUICSpine.v / PCUICSR.v).
          [hbrty] does type [br.(bbody)] at [(case_branch_type ...).2] in the
          branch context, so this is genuinely a substitution + spine
-         obligation and not an inversion one.  It is now (G2): the rule's own
-         premises are exactly [PCUICReduction.red_iota_rel]'s, so the left
-         half plus one subject-reduction step is the right half. *)
-      eapply (gaps_subject_reduction gaps).
-      * exact (type_Case Σ Γ ci p (mkApps (tConstruct ci.(ci_ind) c ui) args) brs
-                 indices ps mdecl idecl hdecl hret hty hside hbrty).
-      * exact (red_iota_rel Σ Γ ci c ui args p brs br _ hty hrel hbr hlen).
+         obligation and not an inversion one.  It is (G2a), which asks for
+         exactly this rule's right-hand side under exactly this rule's
+         premises. *)
+      eapply (gaps_iota_rhs gaps); eassumption.
 
   (* --- 21. cumul_iota_irrel -------------------------------- 2/2 closed -- *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
@@ -1031,11 +1106,10 @@ Proof.
          and it would give a conversion anyway.  Both are now accounted for:
          the [red1] step is [red_iota_irrel] itself (the rule's premises are
          [PCUICReduction.red_iota_irrel]'s verbatim, now that both carry the
-         type comparison at [Conv]), and (G2) turns it into the typing. *)
-      eapply (gaps_subject_reduction gaps).
-      * exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
-                 hdecl hret hty hside hbrty).
-      * eapply red_iota_irrel; eassumption.
+         type comparison at [Conv]), and (G2a') is the retyping. *)
+      eapply (gaps_iota_irrel_rhs gaps); try eassumption.
+      exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
+               hdecl hret hty hside hbrty).
 
   (* --- 22. cumul_fix --------------------------------------- 2/2 closed -- *)
   - intros Γ pb mfix idx args narg fn arg Targ T hty hfix hctor hnth harg hrel.
@@ -1047,12 +1121,9 @@ Proof.
          [hty] types the whole application at [T] and the conclusion is at
          the same [T], so no conversion step -- and hence no help from
          [cumul_Cumul] -- is involved; the missing content is entirely SR.
-         It is now (G2), applied to the rule's own [typing] premise and to
-         [PCUICReduction.red_fix], whose premises the rule carries verbatim. *)
-      eapply (gaps_subject_reduction gaps).
-      * exact hty.
-      * exact (red_fix Σ Γ mfix idx args narg fn arg Targ
-                 hfix hctor hnth harg hrel).
+         It is (G2b), which keeps all of the rule's guard premises so that the
+         field is as weak as the rule allows. *)
+      eapply (gaps_fix_rhs gaps); eassumption.
 
   (* --- 23. cumul_cofix_case -------------------------------- 2/2 closed -- *)
   - intros Γ pb ip p mfix idx args narg fn brs T hty hcofix.
@@ -1060,22 +1131,16 @@ Proof.
     + exact hty.
     + (* Confirmed, unchanged: subject reduction for cofix unfolding under a
          case (was PCUICSR.v).  Same remark as case 22: the type index is the
-         same [T] on both sides.  Now (G2) plus
-         [PCUICReduction.red_cofix_case]. *)
-      eapply (gaps_subject_reduction gaps).
-      * exact hty.
-      * exact (red_cofix_case Σ Γ ip p mfix idx args narg fn brs hcofix).
+         same [T] on both sides.  It is (G2c). *)
+      eapply (gaps_cofix_case_rhs gaps); eassumption.
 
   (* --- 24. cumul_cofix_proj -------------------------------- 2/2 closed -- *)
   - intros Γ pb p mfix idx args narg fn T hty hcofix.
     split.
     + exact hty.
     + (* Confirmed, unchanged: subject reduction for cofix unfolding under a
-         projection (was PCUICSR.v).  Same remark as case 22.  Now (G2) plus
-         [PCUICReduction.red_cofix_proj]. *)
-      eapply (gaps_subject_reduction gaps).
-      * exact hty.
-      * exact (red_cofix_proj Σ Γ p mfix idx args narg fn hcofix).
+         projection (was PCUICSR.v).  Same remark as case 22.  It is (G2d). *)
+      eapply (gaps_cofix_proj_rhs gaps); eassumption.
 
   (* --- 25. cumul_delta ------------------------------------- 2/2 closed -- *)
   - intros Γ pb c decl body isdecl ui hty hbody.
@@ -1110,12 +1175,10 @@ Proof.
          spine, and subject reduction for the projection rule (was
          PCUICInversion.v / PCUICSpine.v / PCUICSR.v).  As in case 22 the
          type index is the same [T] on both sides, so no conversion step is
-         involved and [cumul_Cumul] is of no use.  Both are now (G2): the
-         rule's premises are [PCUICReduction.red_proj]'s, so no inversion is
-         needed here after all, only subject reduction. *)
-      eapply (gaps_subject_reduction gaps).
-      * exact hty.
-      * exact (red_proj Σ Γ p args ui arg hnth).
+         involved and [cumul_Cumul] is of no use.  It is (G2e), and unlike the
+         other four it really is an inversion: the argument's type has to be
+         read off the constructor spine. *)
+      eapply (gaps_proj_rhs gaps); eassumption.
 
   (* --- 27. cumul_PI ---------------------------------------- 2/2 closed -- *)
   - intros Γ pb t u A ht hu hirr. exact (ht, hu).
@@ -1166,7 +1229,12 @@ Qed.
    honestly, but its proof consumes field [Gn]:
 
      (G1) validity ([PCUICValidity.validity_global])
-     (G2) subject reduction for one [red1] step
+     (G2a)  iota: the substituted branch body has the case's type
+     (G2a') the same at an irrelevant type
+     (G2b)  fix unfolding
+     (G2c)  cofix unfolding under a case
+     (G2d)  cofix unfolding under a projection
+     (G2e)  projection: the argument has the projection's type
      (G4) substitution congruence for typed conversion, one hole
      (G5) the same congruence for a projection's type
      (G6) case 5 ([cumul_Ind], right), with the rule's own premises
@@ -1224,20 +1292,20 @@ Qed.
     17   cumul_beta          (G1)        closed (substitution0)
     18   cumul_zeta          (G1)        closed (substitution_let)
     19   cumul_rel           closed      closed (local weakening)
-    20   cumul_iota_rel      closed      (G2)   the rule's premises are
-                                         red_iota_rel's verbatim
-    21   cumul_iota_irrel    closed      (G2)       SPEC (S4) is FIXED, so the
+    20   cumul_iota_rel      closed      (G2a)  the substituted branch body,
+                                         at the case's own type
+    21   cumul_iota_irrel    closed      (G2a') SPEC (S4) is FIXED, so the
                                          ci_npar length mismatch is gone; what
                                          is left is the redex step, whose only
                                          obstruction is that cumul_iota_irrel
                                          carries its type comparison at pb and
                                          red_iota_irrel at Conv
-    22   cumul_fix           closed      (G2)   red_fix
-    23   cumul_cofix_case    closed      (G2)   red_cofix_case
-    24   cumul_cofix_proj    closed      (G2)   red_cofix_proj
+    22   cumul_fix           closed      (G2ba)   red_fix
+    23   cumul_cofix_case    closed      (G2ca)   red_cofix_case
+    24   cumul_cofix_proj    closed      (G2da)   red_cofix_proj
     25   cumul_delta         closed      closed (universe substitution with
                                          the two weakenings)
-    26   cumul_proj          closed      (G2)   red_proj; the old diagnosis
+    26   cumul_proj          closed      (G2ea)   red_proj; the old diagnosis
                                          also named inversion onto the
                                          constructor spine, which was wrong
     27   cumul_PI            closed      closed

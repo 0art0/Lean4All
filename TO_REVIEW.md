@@ -2182,6 +2182,38 @@ the universe-instantiation layer could be proved rather than assumed.
 half (invert a typing at an inductive application), whereas what is proved here
 builds a typing from a spine.
 
+### 45. `HEAD`, subject reduction was overkill: six narrow fields instead
+
+`cumul_typing_gaps` had a field `gaps_subject_reduction`, subject reduction for
+one step of `red1`, used to close six right halves. That is far more than any
+of them needs: `red1` also has beta, zeta, delta, eta and every congruence, and
+none of those arises. **Replaced by one field per rule**, each asking only that
+THIS rule's right-hand side has the type its left-hand side has, under exactly
+THIS rule's own premises:
+
+| field | rule | what it asks |
+| --- | --- | --- |
+| `gaps_iota_rhs` | 20 `cumul_iota_rel` | the substituted branch body, at the case's own type |
+| `gaps_iota_irrel_rhs` | 21 `cumul_iota_irrel` | the same at an irrelevant type |
+| `gaps_fix_rhs` | 22 `cumul_fix` | fix unfolding, keeping all the guard premises |
+| `gaps_cofix_case_rhs` | 23 `cumul_cofix_case` | cofix unfolding under a case |
+| `gaps_cofix_proj_rhs` | 24 `cumul_cofix_proj` | cofix unfolding under a projection |
+| `gaps_proj_rhs` | 26 `cumul_proj` | the projected argument, at the projection's type |
+
+Two things this makes visible that the single field hid. **No conversion step is
+involved in any of them**: the type index is literally the same on both sides,
+so `cumul_Cumul` is of no use and the whole content is the retyping. And the
+six are not the same kind of obligation: five are substitution and spine facts,
+while `gaps_proj_rhs` alone is an INVERSION, since the argument's type has to be
+read off the constructor spine.
+
+Note also that `cumul_rel` (case 19) never needed this at all: its right half is
+closed outright by local weakening, from `All_local_env_nth_error_weaken`.
+
+The record is at eight fields again, but they are six narrow ones plus
+validity and the substitution congruences, rather than one theorem standing in
+for six unrelated facts.
+
 ---
 
 ## Current state of affairs, 2026-09-08
