@@ -28,13 +28,15 @@
 
     - The CONGRUENCE rules split.  [cumul_Sort], [cumul_Prod], [cumul_Ind] and
       [cumul_Construct] have a matching algorithmic rule whose premises are the
-      same ones, and they close directly.  [cumul_Lambda], [cumul_App],
-      [cumul_LetIn], [cumul_Case], [cumul_Proj], [cumul_Fix], [cumul_CoFix] and
-      [cumul_Const] do NOT: the algorithm has no congruence for them at the
-      whnf layer, only the neutral rules, which demand that both sides be
-      neutral.  A specification congruence carries no such premise, so these
-      cases have to case on whether the term is neutral or steps, and in the
-      stepping case they need transitivity.
+      same ones, and they close directly.  [cumul_App], [cumul_Case],
+      [cumul_Proj], [cumul_Fix], [cumul_CoFix] and [cumul_Const] do NOT: the
+      algorithm has no congruence for them at the whnf layer, only the neutral
+      rules, which demand that both sides be neutral.  A specification
+      congruence carries no such premise, so these cases have to case on
+      whether the term is neutral or steps, and in the stepping case they need
+      transitivity.  [cumul_Lambda] and [cumul_LetIn] are the two the
+      algorithm answers by REDUCING instead, one step on each side, so they
+      need no transitivity either; section 3d does both.
 
     - The four STRUCTURAL rules are [cumul_Refl] (a local replay of
       [algo_refl_term]), [cumul_Cumul] (which is (O4)), [cumul_Sym] (which is
@@ -60,7 +62,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICSN PCUICNormal
-     PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress.
+     PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress
+     PCUICSigmaCalculus PCUICWeakeningTyp.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -244,11 +247,13 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Fifteen of the twenty nine here, and transitivity in section 4 makes      *)
-(*  sixteen: the nine reduction rules that are strategy steps, the three      *)
-(*  structural rules other than symmetry, the two type formers and            *)
-(*  [cumul_Construct].  [cumul_Ind] is closed at a sort, which is the only    *)
-(*  type its algorithmic rule concludes at.  Each lemma is stated in exactly  *)
+(*  Sixteen of the twenty nine here, and transitivity in section 4 makes      *)
+(*  seventeen: the nine reduction rules that are strategy steps, the three    *)
+(*  structural rules other than symmetry, the two type formers,               *)
+(*  [cumul_Construct] and [cumul_Lambda].  [cumul_Ind] is closed at a sort,   *)
+(*  which is the only type its algorithmic rule concludes at, and             *)
+(*  [cumul_LetIn] is closed down to one substitution hypothesis, stated and   *)
+(*  argued for in section 3d.  Each lemma is stated in exactly                *)
 (*  the shape the corresponding case of [cumulSpec0_ind_all] presents, so     *)
 (*  that assembling the induction is mechanical once the rest are settled.    *)
 (*  What is left, and why, is listed at the end of the file.                  *)
@@ -597,6 +602,259 @@ Proof using wfΣ hSpecTyped.
       |exact hty|exact hty'].
 Qed.
 
+
+(** ** 3d. The two binder congruences whose subjects step *)
+
+(*  [cumul_Lambda] and [cumul_LetIn] are the two congruences the algorithm    *)
+(*  answers by REDUCING rather than by a rule of its own, and each of them    *)
+(*  reduces with exactly one step on each side.  So neither of them needs     *)
+(*  transitivity, and what they share is the lemma that says so.              *)
+
+(** One step on EACH side, prepended to a checking derivation of the two
+    reducts.  [cc_red] is the only rule of the checking layer, so [depelim]
+    exposes the given derivation's own type reduction and its two term
+    reductions; [retype_along_red] moves the two SOURCES along the type
+    reduction and [red_typed_step] puts the extra step in front of each term
+    reduction.
+
+    Conversion/PCUICAlgoConvProps.v proves (O13), the same absorption for a
+    whole [red_typed] sequence, on one side at a time.  This is the two sided
+    one step form, and it is cheaper: a [red_typed] sequence carries a typing
+    witness at every term it passes through, so (O13) has to be handed one,
+    whereas here the typing of the reduct comes from the derivation being
+    prepended to and only the source has to be typed.  Nothing is composed,
+    so no transitivity and no confluence enter. *)
+Lemma cc_red_prepend {Γ pb t t1 u u1 A} :
+  Σ ;;; Γ |- t ⇝w t1 -> Σ ;;; Γ |- u ⇝w u1 ->
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
+  Σ ;;; Γ ⊢ t1 ≤A[pb] u1 : A -> Σ ;;; Γ ⊢ t ≤A[pb] u : A.
+Proof using wfΣ hO2.
+  intros st su ht hu h.
+  depelim h.
+  (* [h]'s own data, under the names [depelim] gives it: [t1] types the type,
+     [r] reduces it to the normal form [B], and [r0] and [r1] reduce the two
+     REDUCTS to their normal forms.  Only those two move. *)
+  eapply cc_red; [exact t1|exact r|exact w| |exact w0| |exact w1|exact c].
+  - eapply red_typed_step;
+      [eapply (retype_along_red hO2); [exact r|exact ht]|exact st|exact r0].
+  - eapply red_typed_step;
+      [eapply (retype_along_red hO2); [exact r|exact hu]|exact su|exact r1].
+Qed.
+
+(** The syntactic identity eta expansion turns on: applying a term lifted over
+    one binder to [tRel 0] undoes the lift.  [subst_rel0_lift_id] of
+    PCUICSpine.v is the same statement, but that file is not in this build;
+    the proof here is the sigma calculus lemma [subst_reli_lift_id] of
+    PCUICSigmaCalculus.v at [i = n = 0], followed by [lift0_id]. *)
+Lemma subst_rel0_lift_id (M : term) : (lift 1 1 M) {0 := tRel 0} = M.
+Proof using Type.
+  unfold subst1.
+  change 1 with (S 0) at 2.
+  rewrite (subst_reli_lift_id 0 0 M (le_n 0)).
+  apply lift0_id.
+Qed.
+
+(** An eta expansion is a BETA REDEX, and the previous identity says the redex
+    contracts back to the term that was expanded. *)
+Lemma eta_beta_step {Γ na ty M} :
+  Σ ;;; Γ |- tApp (lift0 1 (tLambda na ty M)) (tRel 0) ⇝w M.
+Proof using Type.
+  pose proof (h := wh_beta Σ Γ na (lift0 1 ty) (lift 1 1 M) (tRel 0)).
+  rewrite subst_rel0_lift_id in h. exact h.
+Qed.
+
+(** [cumul_Lambda], goal 10.  The conclusion is at a PRODUCT type, where the
+    algorithm's only rule is [cd_eta_fun], and that rule fits: its two
+    subjects are the two lambdas, which are already weak head normal forms,
+    so the three reductions of [cc_red] are reflexivities.  Its premise
+    compares the two eta expansions at the codomain, and both of those are
+    beta redexes contracting to the two subjects of the induction hypothesis,
+    so [cc_red_prepend] closes it with one step on each side.  The
+    specification rule's binder judgement is pinned at the sort [s], which
+    [cd_eta_fun] does not ask for, so [lift_sorting_forget_univ] drops it. *)
+Lemma complete_Lambda {Γ pb na na' ty ty' codom s t t'} :
+  eq_binder_annot na na' ->
+  lift_typing typing Σ Γ (j_vass_s na ty s) ->
+  Σ ;;; Γ ⊢ ty ≤S[Conv] ty' : tSort s ->
+  Σ ;;; Γ ⊢ ty ≤A[Conv] ty' : tSort s ->
+  Σ ;;; Γ ,, vass na ty ⊢ t ≤S[Conv] t' : codom ->
+  Σ ;;; Γ ,, vass na ty ⊢ t ≤A[Conv] t' : codom ->
+  Σ ;;; Γ ⊢ tLambda na ty t ≤A[pb] tLambda na' ty' t' : tProd na ty codom.
+Proof using wfΣ hO2 hSpecTyped hValid.
+  intros hna hj htyS htyA htS htA.
+  destruct (hSpecTyped _ _ _ _ _ htS) as [htt htt'].
+  pose proof (wfΓ' := typing_wf_local htt).
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_Lambda typing Σ Γ pb na na' ty ty' codom s t t'
+                 hna hj htyS htS)) as [hL hL'].
+  destruct (hValid _ _ _ hL) as (sp & hP).
+  (* The two eta expansions, typed at the codomain.  Both go through the SAME
+     weakened product, since both lambdas are typed at [tProd na ty codom]. *)
+  assert (hrel0 : Σ ;;; Γ ,, vass na ty |- tRel 0 : lift0 1 ty)
+    by exact (type_Rel Σ _ 0 (vass na ty) wfΓ' eq_refl).
+  assert (hPw : Σ ;;; Γ ,, vass na ty
+                  |- tProd na (lift0 1 ty) (lift 1 1 codom) : tSort sp)
+    by exact (weakening Σ Γ [vass na ty] _ _ wfΣ wfΓ' hP).
+  assert (happ : Σ ;;; Γ ,, vass na ty
+                   |- tApp (lift0 1 (tLambda na ty t)) (tRel 0) : codom).
+  { pose proof (h := type_App Σ (Γ ,, vass na ty) (lift0 1 (tLambda na ty t))
+                      na (lift0 1 ty) (lift 1 1 codom) sp (tRel 0) hPw
+                      (weakening Σ Γ [vass na ty] _ _ wfΣ wfΓ' hL) hrel0).
+    rewrite subst_rel0_lift_id in h. exact h. }
+  assert (happ' : Σ ;;; Γ ,, vass na ty
+                    |- tApp (lift0 1 (tLambda na' ty' t')) (tRel 0) : codom).
+  { pose proof (h := type_App Σ (Γ ,, vass na ty) (lift0 1 (tLambda na' ty' t'))
+                      na (lift0 1 ty) (lift 1 1 codom) sp (tRel 0) hPw
+                      (weakening Σ Γ [vass na ty] _ _ wfΣ wfΓ' hL') hrel0).
+    rewrite subst_rel0_lift_id in h. exact h. }
+  eapply cc_red.
+  - exact hP.
+  - apply red_typed_refl. exact hP.
+  - apply whnf_tProd.
+  - apply red_typed_refl. exact hL.
+  - apply whnf_tLambda.
+  - apply red_typed_refl. exact hL'.
+  - apply whnf_tLambda.
+  - eapply cd_eta_fun;
+      [exact (lift_sorting_forget_univ hj)|exact hL|exact hL'
+      |apply whnf_tLambda|apply whnf_tLambda|].
+    eapply cc_red_prepend;
+      [apply eta_beta_step|apply eta_beta_step|exact happ|exact happ'|exact htA].
+Qed.
+
+(** [whred1_algo] of section 1, MIRRORED.  Not a corollary of it and not an
+    appeal to symmetry: the proof is again that the two ends of a step share a
+    weak head normal form, and [cc_red] is free to send the left side and the
+    right side to it in either order.  It is what lets the type of a
+    comparison be stepped as well as its two subjects. *)
+Lemma whred1_algo_sym {Γ t v A s} :
+  Σ ;;; Γ |- A : tSort s ->
+  Σ ;;; Γ |- t : A ->
+  Σ ;;; Γ |- t ⇝w v ->
+  Σ ;;; Γ ⊢ v ≤A[Conv] t : A.
+Proof using wfΣ hSR hO2 hWhnfOf.
+  intros hA ht st.
+  destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
+  assert (htB : Σ ;;; Γ |- t : B)
+    by (eapply (retype_along_red hO2); [exact rA|exact ht]).
+  assert (hvB : Σ ;;; Γ |- v : B) by exact (hSR _ _ _ _ htB st).
+  destruct (hWhnfOf _ _ _ hvB) as (v' & rv & wv).
+  eapply cc_red.
+  - exact hA.
+  - exact rA.
+  - exact wB.
+  - exact rv.
+  - exact wv.
+  - exact (red_typed_step _ _ _ _ _ _ _ htB st rv).
+  - exact wv.
+  - apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rv).
+Qed.
+
+(** [cc_red_prepend] for the TYPE rather than for the two subjects.  This one
+    is NOT a matter of prepending a step to the derivation's own type
+    reduction: that reduction is indexed at the sort the reduct is typed at,
+    and the sort the source is typed at is a different variable.  So the step
+    is absorbed the other way, by (O4): the type before the step and the type
+    after it are convertible, by the mirrored strategy step above, and (O6)
+    turns that conversion into the cumulativity (O4) consumes. *)
+Lemma cc_red_type_prepend {Γ pb t u A A1 s} :
+  Σ ;;; Γ |- A : tSort s ->
+  Σ ;;; Γ |- A ⇝w A1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A.
+Proof using wfΣ hSR hO2 hO4 hO6 hWhnfOf.
+  intros hA st h.
+  assert (hS : Σ ;;; Γ |- tSort s : tSort (Sort.super s))
+    by (apply type_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort wfΣ hA)]).
+  eapply hO4; [exact h|exact hA|].
+  exact (hO6 Σ Γ A1 A (tSort s) (whred1_algo_sym hS hA st)).
+Qed.
+
+(** The substitution congruence at a LET binding, and the ONE thing goal 12 is
+    missing.  Everything else about [cumul_LetIn] is discharged below: both
+    subjects zeta step and so does the conclusion type, and the two lemmas
+    above absorb all three steps.  What is left is that the induction
+    hypothesis compares [u] and [u'] in [Γ ,, vdef na t ty] while the goal
+    compares [u {0 := t}] with [u' {0 := t'}] in [Γ].
+
+    NOT proved, and not provable by induction on the algorithmic derivation.
+    Conversion/PCUICAlgoConvSubst.v settles that in its header: weak head
+    normal forms are not stable under substitution, so every rule of
+    [conv_whnf] carrying a normal form premise is unreplayable, and the two
+    neutral judgements are not even stable AS STATEMENTS.  That file obtains
+    the algorithmic congruence only by routing through the declarative one and
+    back, and the way back is (O8), which is what this file is proving.  Its
+    declarative counterpart, [cumulSpec0_subst0], is proved there outright, so
+    this statement is a consequence of (O9) and not an independent axiom.
+
+    Tied to the rule's data, as rule 2 of this development demands: each of
+    [Γ], [na], [t], [t'], [ty], [codom], [u] and [u'] occurs in a premise, so
+    the refutation that caught [hProjTy] and [hProjTypes], a variable
+    universally quantified but occurring only in the conclusion, has nothing
+    to attack.  Two instantiations were tried against it and neither refutes
+    it: at [t' := t] and [u' := u] the conclusion is reflexivity at
+    [u {0 := t}], which [complete_Refl] proves; at [u := tRel 0],
+    [u' := tRel 0] and [codom := lift0 1 ty] the conclusion is the premise
+    [Σ ;;; Γ ⊢ t ≤A[Conv] t' : ty] back again.  The conclusion is also well
+    typed on the right, which is the other way a statement of this shape goes
+    wrong: [u'] is typed at [codom] in [Γ ,, vdef na t ty] and [t'] is only
+    CONVERTIBLE to [t], but conversion of contexts types [u'] in
+    [Γ ,, vdef na t' ty] as well, so [u' {0 := t'}] is typed at
+    [codom {0 := t'}], which is convertible to the index above. *)
+Definition ConvCheckSubstLetStatement : Type :=
+  forall Γ na t t' ty codom u u',
+    Σ ;;; Γ |- t : ty -> Σ ;;; Γ |- t' : ty ->
+    Σ ;;; Γ ,, vdef na t ty |- u : codom ->
+    Σ ;;; Γ ,, vdef na t ty |- u' : codom ->
+    Σ ;;; Γ ⊢ t ≤A[Conv] t' : ty ->
+    Σ ;;; Γ ,, vdef na t ty ⊢ u ≤A[Conv] u' : codom ->
+    Σ ;;; Γ ⊢ u {0 := t} ≤A[Conv] u' {0 := t'} : codom {0 := t}.
+
+(** [cumul_LetIn], goal 12, modulo that one statement.  The conclusion type
+    [tLetIn na t ty codom] is itself a zeta redex, so the type is stepped by
+    [cc_red_type_prepend] before the two subjects are stepped by
+    [cc_red_prepend]; the two subjects are then retyped at the stepped type,
+    which is [retype_along_red] along the one step sequence.  As in
+    [complete_step], the induction hypothesis is at [Conv] and the conclusion
+    at [pb], and (O6) covers the difference. *)
+Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement)
+  {Γ pb na na' t t' ty ty' codom s u u'} :
+  eq_binder_annot na na' ->
+  lift_typing typing Σ Γ
+    (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
+  Σ ;;; Γ ⊢ t ≤S[Conv] t' : ty ->
+  Σ ;;; Γ ⊢ t ≤A[Conv] t' : ty ->
+  Σ ;;; Γ ⊢ ty ≤S[Conv] ty' : tSort s ->
+  Σ ;;; Γ ⊢ ty ≤A[Conv] ty' : tSort s ->
+  Σ ;;; Γ ,, vdef na t ty ⊢ u ≤S[Conv] u' : codom ->
+  Σ ;;; Γ ,, vdef na t ty ⊢ u ≤A[Conv] u' : codom ->
+  Σ ;;; Γ ⊢ tLetIn na t ty u ≤A[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom.
+Proof using wfΣ hSR hO2 hO4 hO6 hWhnfOf hSpecTyped hValid.
+  intros hna hj htS htA htyS htyA huS huA.
+  destruct (hSpecTyped _ _ _ _ _ htS) as [htt htt'].
+  destruct (hSpecTyped _ _ _ _ _ huS) as [huu huu'].
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_LetIn typing Σ Γ pb na na' t t' ty ty' codom s u u'
+                 hna hj htS htyS huS)) as [hLet hLet'].
+  destruct (hValid _ _ _ hLet) as (sl & hT).
+  pose proof (hzeta := wh_zeta Σ Γ na t ty codom).
+  assert (rr : red_typed typing Σ Γ (tSort sl)
+                 (tLetIn na t ty codom) (codom {0 := t}))
+    by exact (red_typed_step _ _ _ _ _ _ _ hT hzeta
+                (red_typed_refl _ _ _ _ _ (hSR _ _ _ _ hT hzeta))).
+  assert (hLetc : Σ ;;; Γ |- tLetIn na t ty u : codom {0 := t})
+    by (eapply (retype_along_red hO2); [exact rr|exact hLet]).
+  assert (hLetc' : Σ ;;; Γ |- tLetIn na' t' ty' u' : codom {0 := t})
+    by (eapply (retype_along_red hO2); [exact rr|exact hLet']).
+  eapply (cc_red_type_prepend hT hzeta).
+  eapply cc_red_prepend;
+    [apply wh_zeta|apply wh_zeta|exact hLetc|exact hLetc'|].
+  destruct pb.
+  - exact (hLetSubst Γ na t t' ty codom u u' htt htt' huu huu' htA huA).
+  - exact (hO6 Σ Γ _ _ _
+             (hLetSubst Γ na t t' ty codom u u' htt htt' huu huu' htA huA)).
+Qed.
+
 (* ========================================================================== *)
 (** * 4. Transitivity: the strategy replaces confluence                       *)
 (*                                                                            *)
@@ -831,15 +1089,36 @@ Qed.
 (*    recursion together with a termination measure for it, the remaining     *)
 (*    arity of the inductive; the weakening lemma it also needs is proved.    *)
 (*                                                                            *)
-(*  - Goals 8, 9, 10, 12, 13, 14, 15, 16: the congruence rules with no        *)
-(*    algorithmic counterpart at the whnf layer.  [cn_App], [cn_Case],        *)
-(*    [cn_Proj], [cn_Fix], [cn_CoFix] and [cn_Const] all demand that their    *)
-(*    subjects be NEUTRAL, and a specification congruence carries no such     *)
-(*    premise, so each case has to split on whether the term is neutral or    *)
-(*    steps.  In the stepping branch it needs transitivity, so all eight now  *)
-(*    wait on [ConvWhnfTransStatement] rather than on confluence.  [cumul_Lambda] (goal 10) is the same story through          *)
-(*    [cd_eta_fun] and a beta step; [cumul_LetIn] (goal 12) concludes at the  *)
-(*    type [tLetIn na t ty codom], which is itself a redex.                   *)
+(*  - Goals 8, 9, 13, 14, 15, 16: the congruence rules with no algorithmic    *)
+(*    counterpart at the whnf layer.  [cn_App], [cn_Case], [cn_Proj],         *)
+(*    [cn_Fix], [cn_CoFix] and [cn_Const] all demand that their subjects be   *)
+(*    NEUTRAL, and a specification congruence carries no such premise: each   *)
+(*    case has to split on whether the term is neutral or steps.  In the      *)
+(*    stepping branch it needs transitivity, so all six now wait on           *)
+(*    [ConvWhnfTransStatement] rather than on confluence.                     *)
+(*                                                                            *)
+(*  - Goal 10, [cumul_Lambda], is CLOSED by section 3d, and it is NOT one of  *)
+(*    the six above.  Its conclusion is at a product type, where the only     *)
+(*    rule of the algorithm is [cd_eta_fun], and that rule fits on the nose:  *)
+(*    its two subjects are the two lambdas, which are already weak head       *)
+(*    normal forms, and its premise compares the two eta expansions, which    *)
+(*    are BETA REDEXES contracting to the two subjects of the induction       *)
+(*    hypothesis.  One step on each side, absorbed by [cc_red_prepend],       *)
+(*    closes it, so the case needs neither transitivity nor confluence.       *)
+(*                                                                            *)
+(*  - Goal 12, [cumul_LetIn], is closed by section 3d down to ONE hypothesis, *)
+(*    [ConvCheckSubstLetStatement].  Both subjects zeta step and so does the  *)
+(*    conclusion type [tLetIn na t ty codom], and [cc_red_prepend] together   *)
+(*    with [cc_red_type_prepend] absorb all three steps, again with no        *)
+(*    transitivity.  What is left is exactly the substitution congruence at a *)
+(*    let binding: the induction hypothesis compares [u] and [u'] in          *)
+(*    [Γ ,, vdef na t ty] and the goal compares [u {0 := t}] with             *)
+(*    [u' {0 := t'}].  Conversion/PCUICAlgoConvSubst.v is why that is parked  *)
+(*    rather than proved: the algorithmic relation admits no structural       *)
+(*    substitution lemma, since weak head normal forms are not stable under   *)
+(*    substitution, and the route that file takes goes through the            *)
+(*    declarative relation and back, the way back being (O8) itself.  See the *)
+(*    comment on the statement for the instantiations tried against it.       *)
 (*                                                                            *)
 (*  - Goal 21, [cumul_iota_irrel]: the one reduction rule that is NOT a       *)
 (*    strategy step.  [wh_iota_irrel] fires only on a CONSTRUCTOR spine,      *)
