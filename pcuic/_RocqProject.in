@@ -73,6 +73,7 @@ theories/Conversion/PCUICAlgoConvSym.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v
+theories/PCUICValidityCtor.v
 theories/Typing/PCUICUnivInstanceCongr.v
 
 # milestones files #
