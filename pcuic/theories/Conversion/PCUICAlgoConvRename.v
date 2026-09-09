@@ -756,7 +756,8 @@ Proof using wfΣ hIotaIrrelRen.
   (* --- cn_Case -------------------------------------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hbrs IHbrs Δ f h.
+      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hc2 IHc2
+      hbrs IHbrs Δ f h.
     unfold ptm, ptm', predctx, predctx' in *.
     clear ptm ptm' predctx predctx'.
     (* the fields of the two records that are used more than once *)
@@ -885,6 +886,9 @@ Proof using wfΣ hIotaIrrelRen.
           by (rewrite -hlenp; exact X).
         rewrite (inst_case_predicate_context_rename f p hpctxof). exact Y.
     + pose proof (X := IHc _ _ h).
+      rewrite rename_mkApps map_app in X. cbn [rename] in X. exact X.
+    + (* the scrutinee mirror premise, renamed the same way *)
+      pose proof (X := IHc2 _ _ h).
       rewrite rename_mkApps map_app in X. cbn [rename] in X. exact X.
     + exact Hbr.
 

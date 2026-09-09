@@ -22,7 +22,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec PCUICSubslet
      PCUICValidity PCUICValidityProj PCUICValidityFull PCUICIndSpine PCUICRecordEta
      PCUICCumulTyping
-     PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
+     PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
      PCUICSortRelevance PCUICNormal PCUICAlgoConvType
      PCUICWhnfProgress PCUICWhredSR.
 
@@ -111,8 +111,10 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
       is not assumed;
     - [hRelUniq]: the relevance of the sort a type is typed at does not depend
       on which sorting derivation is used;
-    - [hProjTypes]: the [cd_eta_record] case of (O4), moving a projection
-      comparison from one parameter spine and universe instance to another. *)
+    - [hProjIndices]: the [cd_eta_record] residue of (O4), a comparison of the
+      two TYPE INDICES, for the two parameter spines and the two universe
+      instances that [cd_Ind] relates.  It replaces [hProjTypes], which was
+      refuted in Conversion/PCUICSubstAudit.v; see TO_REVIEW.md section 58. *)
 Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
         (hNoSortSProp : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
         (hArityReach : forall Σ : global_env_ext, wf Σ ->
@@ -120,14 +122,21 @@ Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
         (hRelUniq : forall (Σ : global_env_ext) Γ A s s', wf Σ ->
             Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
             isSortRel s Irrelevant -> isSortRel s' Irrelevant)
-        (hProjTypes : forall (Σ : global_env_ext) Γ (i : inductive) univ univ'
-            args args' nargs k (pd : projection_body) pb t u, wf Σ ->
-            Σ ;;; Γ ⊢ tProj (mkProjection i nargs k) t
-                 ≤A[pb] tProj (mkProjection i nargs k) u
-                 : subst0 (t :: List.rev args) pd.(proj_type)@[univ] ->
-            Σ ;;; Γ ⊢ tProj (mkProjection i nargs k) t
-                 ≤A[pb] tProj (mkProjection i nargs k) u
-                 : subst0 (t :: List.rev args') pd.(proj_type)@[univ']).
+        (hProjIndices : forall (Σ : global_env_ext) Γ (i : inductive) mdecl
+            idecl univ univ' args args' typs S t, wf Σ ->
+            declared_inductive Σ i mdecl idecl ->
+            consistent_instance_ext Σ mdecl.(ind_universes) univ ->
+            consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
+            cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
+            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
+            Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
+            Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
+            Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
+            Alli (fun _ pd => ∑ S',
+                    Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
+                         ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
+                         : tSort S')
+                 0 idecl.(ind_projs)).
 
 (* ========================================================================== *)
 (** * Validity, and the two halves of (O10)                                   *)
@@ -255,10 +264,10 @@ Definition assembled_no_constructor_at_sort
 (** Admissibility of type conversion for the algorithmic judgement. *)
 Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
-            hRelExcl hNoSortSProp hArityReach hRelUniq hProjTypes.
+            hRelExcl hNoSortSProp hArityReach hRelUniq hProjIndices.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp
            assembled_no_constructor_at_sort hRelUniq
-           assembled_O3A assembled_O3D hProjTypes).
+           assembled_O3A assembled_O3D hProjIndices).
 Qed.
 
 (* ========================================================================== *)
@@ -295,13 +304,13 @@ End Assembly.
 (*                                                                            *)
 (*  assembled_algo_type_conversion  (O4, AlgoTypeConversionStatement)          *)
 (*      vgp, hbeta, hrelidx, hCtorParams, hRecordProj, gaps, hNeTypeEq,        *)
-(*      hRelExcl, hNoSortSProp, hArityReach, hRelUniq, hProjTypes              *)
+(*      hRelExcl, hNoSortSProp, hArityReach, hRelUniq, hProjIndices            *)
 (*                                                                            *)
 (*  Twelve distinct hypotheses in all.  They are not twelve independent facts: *)
 (*  [gaps] carries a [validity_global] field that [vgp] already produces, so    *)
 (*  a builder for [cumul_typing_gaps] would cut the count.  Nothing here is     *)
 (*  about the algorithmic judgement itself except [hNeTypeEq] and              *)
-(*  [hProjTypes]; the rest is validity, retyping, inductive declarations and    *)
+(*  [hProjIndices]; the rest is validity, retyping, inductive declarations and *)
 (*  relevance.                                                                 *)
 (*                                                                            *)
 (*  [Print Assumptions] on each of the six theorems above reports exactly      *)

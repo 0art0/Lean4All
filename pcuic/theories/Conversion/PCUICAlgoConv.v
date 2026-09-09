@@ -671,14 +671,31 @@ with conv_ne {cf : checker_flags}
     whne Σ Γ (tApp t a) -> whne Σ Γ (tApp t' a') ->
     Σ ;;; Γ ⊢ tApp t a ~↑[pb] tApp t' a' ▹ B {0 := a}
 
-(* The three MIRROR premises, at the right-hand predicate [p'], are what
+(* The FOUR MIRROR premises, at the right-hand predicate [p'], are what
    symmetry (O5) needs and what [cumul_Case] does not carry; the reasoning is
    design note section 7, where [cd_Prod] carries
    [lift_typing typing Σ Γ (j_vass_s na' a' s1)] for exactly this reason, and
    [cd_Ind] and [cd_Construct] carry theirs.  Without them, swapping the two
    sides leaves the rule's typing premises stranded on the wrong predicate and
    [cn_Case] cannot be rebuilt at all.  (O3) discharges them by not using
-   them, as it already does for the other three. *)
+   them, as it already does for the other three.
+
+   The FOURTH is the SCRUTINEE mirror, and it was missing.  The rule used to
+   mirror the return type judgement, [case_side_conditions] and
+   [case_branch_typing] at [p'] and stop there, but the scrutinee premise is
+   the only one mentioning both the scrutinee and the indices, so nothing tied
+   [indices'] to [c'] and the swapped rule's scrutinee premise could not be
+   built even with all three induction hypotheses in hand: the induction
+   hypothesis at the scrutinee delivers the swapped comparison at whatever
+   type IT infers, and identifying that with the [p'] spine is exactly what is
+   missing.  [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v
+   derives this premise from the parked [hCaseSym] and a [cn_Case] derivation
+   alone, which is the machine checked form of "it is what that hypothesis was
+   really assuming"; see TO_REVIEW.md sections 56 and 58.  It is stated in the
+   SWAPPED orientation, [c'] against [c], because that is the orientation
+   [case_swap_data] and [cn_Case_sym] consume, and because in the forward
+   orientation it would say nothing that the forward premise does not already
+   say. *)
 | cn_Case : forall ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
@@ -697,6 +714,7 @@ with conv_ne {cf : checker_flags}
                        typing Σ Γ ci p' ps mdecl idecl ptm' brs' ->
     cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
     Σ ;;; Γ ⊢ c ~↓[Conv] c' ▹ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    Σ ;;; Γ ⊢ c' ~↓[Conv] c ▹ (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ p brs brs' typs ->
     Σ ;;; Γ ⊢ tCase ci p c brs ~↑[pb] tCase ci p' c' brs' ▹ mkApps ptm (indices ++ [c])
 

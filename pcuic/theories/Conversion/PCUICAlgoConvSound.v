@@ -839,7 +839,9 @@ Proof.
   (* --- cn_Case -------------------------------------------------------- *)
   1:{ intros Γ' pb' ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
         predctx ptm predctx' ptm' hd hret hside hbrty hret' hside' hbrty'
-        cp IHcp hc IHc cb IHcb.
+        cp IHcp hc IHc hc2 IHc2 cb IHcb.
+      (* the scrutinee mirror premise is dropped, as the other three mirrors
+         already are: [cumul_Case] does not carry them *)
       eapply cumul_Case; try eassumption.
       1:{ destruct IHcp as [par IHpar rest IHrest].
           destruct IHrest as [hu _ rest2 IHrest2].

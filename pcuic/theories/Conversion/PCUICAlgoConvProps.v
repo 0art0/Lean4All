@@ -507,11 +507,14 @@ Section Inversions.
     - (* cn_Const: the [whne] case does not mention the instance *)
       now eapply whne_tConst_instance.
     - (* cn_App: recorded on the rule *) assumption.
-    - (* cn_Case *)
+    - (* cn_Case.  The rule now carries TWO scrutinee premises, the forward one
+         and its mirror at [p'], so the one to read is picked by the subject
+         the goal asks about rather than by [match goal]'s search order. *)
+      apply whne_tCase.
       match goal with
-      | hc : @conv_ne_whnf _ _ _ _ _ _ _ _ |- _ => depelim hc
+      | hc : @conv_ne_whnf _ _ _ _ _ _ ?y _ |- whne _ _ ?y => depelim hc
       end.
-      apply whne_tCase. eapply aux; [eassumption|now eapply whne_tCase_inv].
+      eapply aux; [eassumption|now eapply whne_tCase_inv].
     - (* cn_Proj *)
       match goal with
       | hc : @conv_ne_whnf _ _ _ _ _ _ _ _ |- _ => depelim hc

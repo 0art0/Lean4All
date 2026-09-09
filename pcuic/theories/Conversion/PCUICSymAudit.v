@@ -312,11 +312,16 @@ Lemma cn_Case_inv {Γ pb ci p p' c c' brs brs' A} :
         (compare_universe Σ Conv) Γ p p' pty ps
     × (Σ ;;; Γ ⊢ c ~W[Conv] c'
          ▹ mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
+    (* the scrutinee MIRROR premise, added to [cn_Case] since this file was
+       written: it is what [hCaseSym_entails_scrutinee_swap] below showed the
+       parked hypothesis was really assuming *)
+    × (Σ ;;; Γ ⊢ c' ~W[Conv] c
+         ▹ mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices'))
     × cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs' typs.
 Proof using Type.
   intro h. depelim h.
   exists mdecl, idecl, pty, ps, typs, indices, indices'.
-  exact (eq_refl, (d, (t, (c1, (c2, (t0, (c3, (c4, (c5, (c6, c7)))))))))).
+  exact (eq_refl, (d, (t, (c1, (c2, (t0, (c3, (c4, (c5, (c6, (c7, c8))))))))))).
 Qed.
 
 (** ** [hCaseSym] entails the three swapped sub-comparisons
@@ -499,6 +504,10 @@ Lemma cn_Case_sym {Γ ci p p' pty ps c c' brs brs' typs indices indices'
   cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
     (compare_universe Σ Conv) Γ p p' pty ps ->
   cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs' typs ->
+  (* the rule's own forward scrutinee premise, which becomes the swapped
+     rule's scrutinee MIRROR premise *)
+  (Σ ;;; Γ ⊢ c ~W[Conv] c'
+     ▹ mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
   case_swap_data Γ ci p p' c c' brs brs' pty typs ps indices' ->
   (∑ s, Σ ;;; Γ ⊢ mkApps ptm (indices ++ [c])
           ≤A[Conv] mkApps ptm' (indices' ++ [c']) : tSort s) ->
@@ -506,14 +515,15 @@ Lemma cn_Case_sym {Γ ci p p' pty ps c c' brs brs' typs indices indices'
          × (Σ ;;; Γ ⊢ mkApps ptm (indices ++ [c]) ≤A[Conv] B : tSort s).
 Proof using wfΣ.
   intros predctx ptm predctx' ptm' hdecl hret hside hbrty hret' hside' hbrty'
-    hp hbrs hdata hty.
+    hp hbrs hscr hdata hty.
   destruct hty as [s hty].
   exists (mkApps ptm' (indices' ++ [c'])), s. split; [|exact hty].
   eapply cn_Case;
     [exact hdecl|exact hret'|exact hside'|exact hbrty'|exact hret|exact hside
-    |exact hbrty| | |].
+    |exact hbrty| | | |].
   - exact (cumul_predicate_swap hp hdata).
   - exact hdata.2.2.2.2.
+  - exact hscr.
   - exact (cumul_branches_swap hbrs hdata).
 Qed.
 

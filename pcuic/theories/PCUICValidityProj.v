@@ -299,4 +299,56 @@ Proof.
   now eapply has_sort_isType.
 Qed.
 
+(** The same construction stopped ONE substitution short: the parameters go in,
+    the record value does not, so the stored projection type becomes a type
+    under the record binder.
+
+    This is what symmetry of the record eta rule needs.  [eta_record_sym_usable]
+    of Conversion/PCUICSubstAudit.v has to move a projection comparison from the
+    index [subst0 (t :: List.rev args) pdecl.(proj_type)@[u]] to the same with
+    [u] in the head slot, and it does so by exhibiting both as instances of ONE
+    term under a binder, which is exactly the term below.  [validity_Proj] is
+    this lemma followed by [substitution0] at the scrutinee, and nothing here is
+    new: the ingredients are the same [hProjType], [hIndParams] and
+    [subst_instance_projection_context_gen]. *)
+Lemma proj_type_under_record_binder {Γ p c u mdecl idecl cdecl pdecl args} :
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+  #|args| = ind_npars mdecl ->
+  ∑ s, Σ ;;; Γ ,, vass {| binder_name := nNamed idecl.(ind_name) ;
+                          binder_relevance := idecl.(ind_relevance) |}
+                       (mkApps (tInd p.(proj_ind) u) args)
+         |- subst (List.rev args) 1 pdecl.(proj_type)@[u] : tSort s.
+Proof.
+  intros isdecl hc hlen.
+  pose proof (proj1 (proj1 isdecl)) as decli.
+  pose proof (wfΓ := typing_wf_local hc).
+  destruct (hIndParams Γ p.(proj_ind) mdecl idecl u c args decli hc hlen)
+    as [cu subsp].
+  pose proof (onNpars (on_declared_minductive wfΣ (proj1 decli))) as npars.
+  assert (hass : assumption_context (smash_context [] mdecl.(ind_params)@[u]))
+    by (apply assumption_context_smash; constructor).
+  assert (hlens : #|List.rev args| = #|smash_context [] mdecl.(ind_params)@[u]|).
+  { rewrite List.length_rev smash_context_length /= context_assumptions_subst_instance.
+    rewrite npars. exact hlen. }
+  (* the stored type, at the abstract instance *)
+  destruct (hProjType p mdecl idecl cdecl pdecl isdecl) as (_ & s & hs & _).
+  cbn in hs.
+  eapply (typing_subst_instance_decl Σ _ _ _ (inductive_mind p.(proj_ind))
+            (InductiveDecl mdecl) u) in hs; tea.
+  2: exact (declared_projection_lookup isdecl).
+  rewrite (subst_instance_projection_context_gen cu) in hs.
+  eapply (weaken_ctx Γ) in hs; tea.
+  eexists.
+  (* [projection_context] is the smashed parameters with ONE declaration on
+     top, so the parameters can be substituted with that declaration left
+     standing as the [Δ] of [substitution] *)
+  unfold projection_context in hs.
+  eapply (substitution (Δ := [_]) subsp) in hs.
+  rewrite subst_context_snoc /subst_decl /map_decl /= in hs.
+  rewrite subst_mkApps /= in hs.
+  rewrite (map_subst_to_extended_list _ _ hass hlens) List.rev_involutive in hs.
+  exact hs.
+Qed.
+
 End ValidityProj.
