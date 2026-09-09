@@ -2097,6 +2097,91 @@ the choice is Pi injectivity against O8-for-types, not against nothing. Left as
 recorded rather than reversed, since O5 is currently proved at 16 of 20 rules
 with the algorithmic residual and reversing it would reopen those.
 
+### 43. `HEAD`, `cumul_iota_irrel` compares at `Conv`
+
+**DECISION, and it resolves the open question of section 39.** The rule is a
+REDUCTION rule: it says the match reduces to its single branch, and the premise
+is the side condition that the return type and the branch type agree, not a
+place where cumulativity is being used. It now carries that premise at `Conv`
+rather than at the `pb` of its conclusion.
+
+With both at `Conv`, `cumul_iota_irrel`'s premises coincide verbatim with
+`PCUICReduction.red_iota_irrel`'s, so case 21 of `cumulSpec0_typing` closes
+from that rule plus subject reduction alone. **The `(G3)` field of
+`cumul_typing_gaps` is deleted**: the record is down from eight fields to seven.
+
+Threaded through the three induction principles of `PCUICCumulativitySpec.v`,
+`PCUICCumulSize.v`, and the `iota_irrel` helpers of `Typing/PCUICRenameTyp.v`,
+`Typing/PCUICInstTyp.v` and `Typing/PCUICUnivSubstitutionTyp.v`.
+
+---
+
+### 44. `HEAD`, validity: three of the five global-head cases proved outright
+
+`PCUICValidity.v` parked five cases behind `validity_global`, exactly the rules
+whose conclusion type is read off a global declaration. Four new files close or
+reduce them, and `PCUICValidityFull.v` assembles the result.
+
+**The assembly.** `validity_global_of` discharges `validity_global` from the
+five, by the induction `no_global_head_no_decls` already uses: on the typing
+derivation with `head_global` as a side condition, so every rule with a non
+global head former falls to `discriminate`. `type_Cumul` does not recurse, its
+conclusion type being typed at a sort by its own premise. `validity_full` is
+then `validity_mod` applied to it, and `validity_env_full` is upstream's
+`env_prop` statement, whose global-environment component comes from
+`on_global_env_impl` with validity for the term half and `typing_wf_sort` for
+the sort half.
+
+**Proved outright, no residual hypotheses at all:**
+
+- `validity_Const` and `validity_Ind` (`PCUICValidityDecl.v`). The first is the
+  `declared_constant_type_typing` chain repackaged as an `isType`; the second
+  is the same chain with `onArity` of `on_ind_body` supplying the arity's sort
+  in the empty context.
+- `validity_Construct` (`PCUICValidityCtor.v`). This one had to supply two
+  pieces of files not in the build: `subslet_inds` (upstream `PCUICArities.v`)
+  and `instantiate_minductive` (upstream `PCUICContexts.v`). The `subslet`
+  proof is shorter than upstream's, since it reads each `tInd`'s typing off
+  `type_Ind` over the declaration rather than off `on_declared_minductive`, so
+  it consumes no `on_inductive` data.
+
+**Reduced, not proved:**
+
+- `validity_Proj` (`PCUICValidityProj.v`) rests on two facts: upstream's
+  `declared_projection_type` verbatim, and upstream's `isType_mkApps_Ind_inv`
+  in the one form used, rephrased over the typing of the scrutinee since the
+  rule carries no `isType` for it. Proved along the way, and NOT assumed:
+  `projection_subslet` (which upstream imports from `PCUICInductives.v`),
+  derived here from the fact that a smashed context has no let-in, plus the
+  universe-instantiation, weakening and substitution layers.
+- `validity_Case` (`PCUICValidityCase.v`) rests on ONE fact: the passage from
+  the rule's `ctx_inst` premise to a `spine_subst` for the case predicate
+  context. Everything above it is proved, and it collapses further than
+  upstream's because `type_Case`'s telescope codomain is a SORT: no
+  cumulativity step is needed at the end of the spine, so `typing_spine`,
+  `wf_arity_spine_typing_spine`, `typing_spine_strengthen` and the whole
+  `ws_cumul_pb` layer disappear. What survives is `type_it_mkProd_or_LetIn_sort`,
+  `type_it_mkLambda_or_LetIn`, `arity_spine`, `spine_subst` and
+  `arity_spine_it_mkProd_or_LetIn_sort`. Note `arity_spine` needed a sort
+  witness in each binder case that upstream does not, because this branch's
+  `type_App` carries the premise `Σ ;;; Γ |- tProd na A B : tSort s` and
+  upstream obtains it from validity, which is what is being proved.
+
+**So validity holds under three named hypotheses**, all about inductive
+declarations, where before it held under one opaque `validity_global`. None of
+`PCUICArities.v`, `PCUICSpine.v` or `PCUICInductives.v` was added to the build.
+
+**A correction.** `PCUICValidity.v`'s header says `Typing/PCUICUnivSubstitutionTyp.v`
+was deleted on this branch. It was not; it is in the build, just after
+`PCUICValidity.v`. That is why the four new files sit where they do, and why
+the universe-instantiation layer could be proved rather than assumed.
+
+**Not discharged by this work:** `ind_spine_inversion` of
+`Conversion/PCUICAlgoConvSound.v`. Its comment calls it `typing_spine` from
+`PCUICSpine.v`, which names the right source file, but it is the INVERSION
+half (invert a typing at an inductive application), whereas what is proved here
+builds a typing from a spine.
+
 ---
 
 ## Current state of affairs, 2026-09-08

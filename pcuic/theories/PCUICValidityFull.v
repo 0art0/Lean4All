@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
      PCUICContextConversionTyp PCUICSubslet PCUICValidity
-     PCUICValidityDecl PCUICValidityCtor PCUICValidityProj.
+     PCUICValidityDecl PCUICValidityCtor PCUICValidityProj PCUICValidityCase.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -38,11 +38,19 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
    [type_Construct] in PCUICValidityCtor.v, so none of the three is a
    hypothesis here. *)
 
-(** [tCase] is taken at the HEAD rather than rule by rule, because its rule
-    carries a dozen premises and the assembly looks at none of them: it only
-    hands the derivation back. *)
-Context (hCase : forall Γ ci p c brs T,
-            Σ ;;; Γ |- tCase ci p c brs : T -> isType Σ Γ T).
+(** [type_Case] is reduced in PCUICValidityCase.v to one fact: the passage
+    from the rule's [ctx_inst] premise to a [spine_subst] for the case
+    predicate context.  Everything above that, the telescope plumbing, is
+    proved there. *)
+Context (hCaseSpine : forall Γ ci p c indices ps mdecl idecl
+            (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
+            wf_local Σ Γ ->
+            declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+            case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                                 mdecl idecl indices predctx ->
+            Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
+                             (p.(pparams) ++ indices) ->
+            ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx).
 
 (** [type_Proj] is reduced in PCUICValidityProj.v to two facts about
     projections and inductive spines, which travel here so that the assembly's
@@ -61,13 +69,16 @@ Context (hProjType : forall (pr : projection) mdecl idecl cdecl pdecl,
                 (smash_context [] mdecl.(ind_params)@[u])).
 
 Theorem validity_global_of : validity_global Σ.
-Proof using wfΣ hCase hProjType hIndParams.
+Proof using wfΣ hCaseSpine hProjType hIndParams.
   intros Γ t T ht. induction ht; cbn; try discriminate; intros hg.
   - (* type_Const, proved *) eapply validity_Const; eassumption.
   - (* type_Ind, proved *) eapply validity_Ind; eassumption.
   - (* type_Construct, proved *) eapply validity_Construct; eassumption.
-  - (* type_Case *) eapply hCase. eapply type_Case; eassumption.
-  - (* type_Proj, reduced *) eapply (validity_Proj hProjType hIndParams); eassumption.
+  - (* type_Case, reduced *) eapply (validity_Case hCaseSpine); try eassumption.
+    eapply typing_wf_local; eassumption.
+  - (* type_Proj, reduced *)
+    eapply (validity_Proj hProjType hIndParams); try eassumption.
+    eapply typing_wf_local; eassumption.
   - (* type_Cumul: the conclusion type is typed at a sort by the rule's own
        premise, so there is nothing to recurse on *)
     now eapply has_sort_isType.
@@ -75,7 +86,7 @@ Qed.
 
 (** Validity proper, for this environment. *)
 Theorem validity_full {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ hCase hProjType hIndParams.
+Proof using wfΣ hCaseSpine hProjType hIndParams.
   exact (validity_mod validity_global_of).
 Qed.
 
@@ -95,24 +106,46 @@ End Assemble.
 Section EnvProp.
 Context {cf : checker_flags}.
 
-(** The five cases, now uniformly in the environment. *)
-Context (hCase : forall (Σ : global_env_ext), wf Σ -> forall Γ ci p c brs T,
-            Σ ;;; Γ |- tCase ci p c brs : T -> isType Σ Γ T)
-        (hProj : forall (Σ : global_env_ext), wf Σ -> forall Γ pr c T,
-            Σ ;;; Γ |- tProj pr c : T -> isType Σ Γ T).
+(** What is left of the five cases, now uniformly in the environment: one fact
+    about the case predicate's spine and two about projections and inductive
+    spines.  [type_Const], [type_Ind] and [type_Construct] are proved. *)
+Context (hCaseSpine : forall (Σ : global_env_ext), wf Σ ->
+            forall Γ ci p c indices ps mdecl idecl
+              (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
+            wf_local Σ Γ ->
+            declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+            case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                                 mdecl idecl indices predctx ->
+            Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
+                             (p.(pparams) ++ indices) ->
+            ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx)
+        (hProjType : forall (Σ : global_env_ext), wf Σ ->
+            forall (pr : projection) mdecl idecl cdecl pdecl,
+            declared_projection Σ pr mdecl idecl cdecl pdecl ->
+            isType (Σ.1, ind_universes mdecl)
+              (projection_context_gen pr.(proj_ind) mdecl idecl)
+              pdecl.(proj_type))
+        (hIndParams : forall (Σ : global_env_ext), wf Σ ->
+            forall Γ (ind : inductive) mdecl idecl u c args,
+            declared_inductive Σ ind mdecl idecl ->
+            Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
+            #|args| = ind_npars mdecl ->
+            consistent_instance_ext Σ (ind_universes mdecl) u
+            × subslet Σ Γ (List.rev args)
+                (smash_context [] mdecl.(ind_params)@[u])).
 
 Lemma validity_any {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using hCase hProj.
+Proof using hCaseSpine hProjType hIndParams.
   eapply (validity_full (wfΣ := wfΣ));
-    [ exact (hCase Σ wfΣ) | exact (hProj Σ wfΣ) ].
+    [ exact (hCaseSpine Σ wfΣ) | exact (hProjType Σ wfΣ) | exact (hIndParams Σ wfΣ) ].
 Qed.
 
 Theorem validity_env_full :
   env_prop (fun Σ Γ t T => isType Σ Γ T)
     (fun Σ Γ j => lift_sorting (fun _ T => isType Σ Γ T) (fun _ s => wf_sort Σ s) j)
     (fun Σ Γ => wf_local Σ Γ).
-Proof using hCase hProj.
+Proof using hCaseSpine hProjType hIndParams.
   intros Σ wfΣ Γ t T ty.
   split; [|split].
   - (* the global environment.  [on_global_env_impl] reduces this to one
