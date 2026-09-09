@@ -2330,6 +2330,66 @@ should be passed in there rather than assumed. Component (iii) is the genuine
 content. Not done here because the discharging lemma matches the current
 statement verbatim and changing the field means adapting that proof.
 
+### 49. `HEAD`, the case predicate spine is proved, and `cumul_Ind` is UNSOUND
+
+**`case_predicate_spine_subst` is fully proved**, in `PCUICCasePredicate.v`,
+with no residual hypothesis at all. That was the single residue of validity at
+`type_Case`. It is shorter than upstream's route because `PCUICValidityCase.v`
+already turns a `spine_subst` on the UNSMASHED predicate context into the arity
+spine it needs, so `spine_subst_smash` and `arity_spine_case_predicate` are not
+needed. Binder names are handled by proving that `ctx_inst`, `context_subst`
+and `to_extended_list` ignore them, rather than by transporting `wf_local`
+along alpha, which would have needed `typing_alpha` and so something downstream
+of renaming.
+
+Wired in `PCUICValidityFull.v` as `validity_gaps_of_proj`, so **the validity
+residue is now TWO facts, both about projections**, where section 46 had three.
+It could not be wired inside `PCUICValidityCase.v`, which defines `spine_subst`
+and is therefore imported by the file that proves the lemma.
+
+### `cumul_Ind` and `cumul_Construct` are unsound, and this is the important part
+
+Both rules index their conclusion at a type `A` pinned by typing the LEFT side
+only. That is sound only if both sides live in the same type, which inductive
+CUMULATIVITY does not give. Take a parameterless polymorphic `I` with arity
+`tSort Type@{a}` and `ind_variance = Some [Covariant]`, and levels `u < v`.
+
+- `cumul_Ind` at `Cumul` with `args = args' = []`: the arity's context has no
+  assumptions, so `global_variance_gen` passes its `napp` test at 0 and answers
+  `Variance [Covariant]`, which at `Cumul` is `leq_universe`; hence
+  `cumul_Ind_univ Σ Cumul I 0 [u] [v]` holds. With `A` read off the left as
+  `tSort Type@{u}`, the rule relates `tInd I [u]` to `tInd I [v]` at
+  `tSort Type@{u}`, and `tInd I [v]` does not have that type.
+- `cumul_Construct` with a nullary constructor: `global_variance_gen` answers
+  `AllIrrelevant` for a fully applied constructor, so `u'` is unconstrained
+  beyond being declared, while the conclusion is at `A = tInd I [u]` and the
+  right side is typed at `tInd I [u']`.
+
+This is the (S1)/(S2) family, and the `consistent_instance_ext ... u'` premise
+those repairs added does NOT reach it: that makes `u'`'s levels declared, not
+the two sorts comparable. Note also that nothing in `on_inductive` constrains
+`ind_variance` on this branch, so `Irrelevant` is available too.
+
+**Status: paper argument, not machine checked.** Building a well formed
+environment with a cumulative inductive is a development of its own. What IS
+machine checked is that `gaps_Ind_right` and `gaps_Construct_right` reduce to
+exactly two spine hypotheses, and the counterexample instantiates those
+directly, so the reduction is faithful rather than lossy.
+
+**PROPOSED REPAIR, attempted and then withdrawn.** Give both rules the MIRROR
+typing premise, `typing Σ Γ (mkApps (tInd i u') args') A`, which is exactly what
+the algorithmic `cd_Ind` and `cd_Construct` have carried all along; the
+specification is the one out of step. I carried this through the rule, the three
+induction principles, the size measure and five of the transport lemmas, and
+then withdrew it, because `Typing/PCUICUnivInstanceCongr.v` proves that
+`type_Ind` and `type_Construct` at two instances are related by these very
+rules, at `A = ind_type@[ui@[u]]` while the right side is typed at
+`ind_type@[ui@[u']]`. So that file either needs a genuine sub-lemma relating the
+two instantiated arities, or it is itself resting on the defect. **That is the
+question to settle before repairing**, and it is a spec decision, so it is
+recorded rather than taken. The alternative repair is to index the conclusion at
+a sort typing both sides.
+
 ---
 
 ## Current state of affairs, 2026-09-08
