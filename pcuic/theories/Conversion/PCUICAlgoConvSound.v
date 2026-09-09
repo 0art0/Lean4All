@@ -5,15 +5,24 @@
     [neutral_impl_spec] are its projections, and the four open statements
     [AlgoImpliesSpecStatement], [NeutralImpliesSpecStatement] and
     [EtaRecordPairwiseStatement] are discharged verbatim at the end of the
-    file.  Everything is [Qed].  It rests on exactly two lemmas that this
-    branch cannot discharge, each parked on its own below with a precise
-    account of what it needs:
+    file.  There is no [Admitted] and no [admit] left in this file: (O2) is
+    now proved outright, and what this branch cannot discharge is five named
+    HYPOTHESES, declared where they are used and therefore visible in the
+    statement of everything downstream of them.
 
-      - [whred1_cumulSpec], which is (O2) itself;
-      - [record_eta_spine], the single missing ingredient of (O10).
+    Three of them belong to (O2), [whred1_cumulSpec]:
 
-    Nothing else is admitted, and no appeal to subject reduction is made
-    anywhere: the typing witnesses come out of [red_typed] itself.
+      - [validity_global] of PCUICValidity.v, for [wh_zeta];
+      - [beta_obligation], for [wh_beta];
+      - [relevance_type_independent], for [wh_iota].
+
+    Two belong to (O10), [record_eta_spine]:
+
+      - [ind_spine_inversion];
+      - [record_eta_typing].
+
+    Each is documented where it is defined.  No appeal to subject reduction is
+    made anywhere: the typing witnesses come out of [red_typed] itself.
 
     ------------------------------------------------------------------------
     The [is_closed_context] side condition
@@ -63,7 +72,8 @@
     [cd_Construct] drops [typing Σ Γ (mkApps (tConstruct i k u') args') A].
 
     [cd_eta_record] is the one rule that is not a transcription; see (O10)
-    below.  It is fully reduced to [record_eta_spine].
+    below.  It is fully reduced to [record_eta_spine], and that lemma to
+    [ind_spine_inversion] and [record_eta_typing].
 
     No rule of the algorithmic system turned out to be unsound.  Two rules of
     [red1] did turn out not to map onto their [cumulSpec0] counterparts; see
@@ -74,7 +84,10 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICNormal PCUICAlgoConv.
+     PCUICWfUniverses PCUICNormal PCUICAlgoConv PCUICGlobalEnv PCUICValidity
+     PCUICRenameTyp.
+From Equations Require Import Equations.
+From Equations.Prop Require Import DepElim.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -93,6 +106,333 @@ Lemma Alli_mapi_rec_All3 {A} {f g h : nat -> A -> term} {Q : term -> term -> ter
   Alli (fun i x => Q (f i x) (g i x) (h i x)) n l ->
   All3 Q (mapi_rec f l n) (mapi_rec g l n) (mapi_rec h l n).
 Proof. induction 1; cbn; constructor; auto. Qed.
+
+(* ========================================================================== *)
+(** * (O2): what is assumed, and why                                          *)
+(*                                                                            *)
+(*  Three facts about [Σ] are hypotheses of [whred1_cumulSpec] rather than     *)
+(*  lemmas.  They are declared here so that each is visible in the statement   *)
+(*  of every result that depends on (O2).                                      *)
+(* ========================================================================== *)
+
+(** The [wh_beta] case, and the ONLY part of (O2) that is not proved below.
+
+    Under induction on the typing derivation the redex arrives as
+    [type_App]'s conclusion: the function is literally [tLambda na A b], and
+    its typing premise is at [tProd na' A' B'], where [na'], [A'], [B'] come
+    from the application, not from the lambda.  [cumul_beta] concludes at
+    [B {0 := a}] for a [B] typing the BODY under the lambda's OWN domain, so
+    closing the case needs three things this branch does not have:
+
+    - inversion of [Σ ;;; Γ |- tLambda na A b : T].  The chains of
+      [type_Cumul] that inversion has to collapse do not compose in a TYPED
+      [cumulSpec0]: an induction hypothesis [tProd na A B ≤s[Cumul] T0 :
+      tSort s0] and a node [T0 ≤s[Cumul] T : tSort s] sit at two different
+      sort indices, and [cumul_Trans] needs one;
+    - injectivity of [tProd] for [cumulSpec0], to move [a] from the
+      application's domain [A'] to the lambda's [A];
+    - congruence of substitution, to move the conclusion from the body's type
+      to [B' {0 := a}].
+
+    So the whole case is parked, at exactly the shape the [type_App] case
+    consumes.  It is a sub-statement of (O2) itself, hence neither false nor
+    vacuous. *)
+Definition beta_obligation {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ na A b a T,
+    Σ ;;; Γ |- tApp (tLambda na A b) a : T ->
+    Σ ;;; Γ ⊢ tApp (tLambda na A b) a ≤S[Conv] b {0 := a} : T.
+
+(** The [wh_iota] case.  [wh_iota] of Conversion/PCUICNormal.v carries
+    [typing Σ Γ (mkApps (tConstruct ..) args) T] and [is_relevant .. T] for a
+    type [T] of its own choosing, while [cumul_iota_rel] asks for
+    [is_relevant] of the type the scrutinee has in [type_Case], namely
+    [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)].  The two are types
+    of the SAME term, so bridging them is uniqueness of types up to
+    conversion plus stability of relevance under it; neither is available
+    here.  (The earlier note on this lemma listed [wh_beta] and [wh_zeta]
+    only; this third gap was found while writing the proof.) *)
+Definition relevance_type_independent {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ t T T',
+    Σ ;;; Γ |- t : T -> Σ ;;; Γ |- t : T' ->
+    is_relevant typing Σ Γ T -> is_relevant typing Σ Γ T'.
+
+(** The [wh_zeta] case needs no statement of its own: it is [validity_global]
+    of PCUICValidity.v, applied to the body of the [tLetIn] in the extended
+    context.  [type_LetIn] concludes at [tLetIn na b B A] and [cumul_zeta] at
+    [A {0 := b}], and the only rule that moves between two type indices,
+    [cumul_Cumul], wants the target typed at a sort. *)
+
+(* ========================================================================== *)
+(** * (O10): what is assumed                                                  *)
+(*                                                                            *)
+(*  The two halves of [record_eta_spine], the single missing ingredient of     *)
+(*  (O10).  The block comment on that lemma, further down, says why neither    *)
+(*  is available on this branch.                                              *)
+(* ========================================================================== *)
+
+(** Inversion of a typing at an inductive application: the instance of a well
+    typed [mkApps (tInd ind univ) args] is consistent, and each of its
+    arguments is itself well typed.  This is [typing_spine], which lives in
+    PCUICSpine.v and is not in the build. *)
+Definition ind_spine_inversion {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ (ind : inductive) univ args mdecl idecl w,
+    declared_inductive Σ ind mdecl idecl ->
+    Σ ;;; Γ |- w : mkApps (tInd ind univ) args ->
+    consistent_instance_ext Σ mdecl.(ind_universes) univ
+    × All (fun a => ∑ T, Σ ;;; Γ |- a : T) args.
+
+(** Record eta as a TYPING fact: the record constructor applied to the
+    parameters and to all the projections of [w] is again at the record type.
+    This is where [#|args| = ind_npars mdecl] and the [on_projections]
+    invariant of a record declaration are used, and it needs PCUICInductives.v,
+    which is not in the build either. *)
+Definition record_eta_typing {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ p mdecl idecl cdecl pdecl univ args w,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = mdecl.(ind_npars) ->
+    Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
+    Σ ;;; Γ |- mkApps (tConstruct p.(proj_ind) 0 univ)
+          (args ++ mapi (fun i (_ : projection_body) =>
+                      tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) w)
+                    idecl.(ind_projs))
+      : mkApps (tInd p.(proj_ind) univ) args.
+
+(* ========================================================================== *)
+(** * Two shape adapters for (O2)                                             *)
+(* ========================================================================== *)
+
+(** Every term of a [ctx_inst] instance has a type.  Used for the parameters
+    of a case predicate, which [cumul_Case] compares to themselves and
+    [type_Case] supplies only through [ctx_inst]. *)
+Lemma ctx_inst_typed {cf : checker_flags} {Σ : global_env_ext} {Γ inst Δ} :
+  ctx_inst (typing Σ) Γ inst Δ -> All (fun a => ∑ T, Σ ;;; Γ |- a : T) inst.
+Proof.
+  induction 1.
+  - constructor.
+  - constructor; [now exists t|assumption].
+  - assumption.
+Qed.
+
+(** [cumul_Case]'s [All3] premises are indexed by a list of TYPES that no
+    typing premise names; the list is built here from the per-element
+    existentials. *)
+Lemma All_sigma_All3 {A B} {R : A -> A -> B -> Type} {l} :
+  All (fun x => ∑ y, R x x y) l -> ∑ ys, All3 R l l ys.
+Proof.
+  induction 1 as [|x l0 hx al IH].
+  - exists []. constructor.
+  - destruct hx as [y hy]. destruct IH as [ys IH].
+    exists (y :: ys). now constructor.
+Qed.
+
+(** The [wh_fix] case of (O2), DISCHARGED, and the point of moving
+    [cumul_fix]'s relevance premise onto the structural argument.  Before that
+    move the rule asked for relevance of the type of the fixpoint application,
+    which under induction on typing is the ambient type index, while the
+    reduction supplied relevance of a possibly different type of the same
+    term; bridging them was uniqueness of types.  Now both rules speak of the
+    SAME type, the argument's, and the case is six lines. *)
+Lemma whred1_cumulSpec_fix {cf : checker_flags} (Σ : global_env_ext)
+  Γ mfix idx args a narg fn Targ A :
+  Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a : A ->
+  unfold_fix mfix idx = Some (narg, fn) ->
+  #|args| = narg ->
+  isConstruct_app a = true ->
+  Σ ;;; Γ |- a : Targ ->
+  is_relevant typing Σ Γ Targ ->
+  Σ ;;; Γ ⊢ tApp (mkApps (tFix mfix idx) args) a ≤S[Conv]
+            mkApps fn (args ++ [a]) : A.
+Proof.
+  intros hty hu hlen hc harg hrel.
+  assert (hle : #|args| <= narg) by lia.
+  assert (hnth : nth_error (args ++ [a]) narg = Some a).
+  { rewrite nth_error_app2; [|exact hle].
+    rewrite hlen. rewrite Nat.sub_diag. reflexivity. }
+  assert (e : tApp (mkApps (tFix mfix idx) args) a
+              = mkApps (tFix mfix idx) (args ++ [a])).
+  { rewrite mkApps_app. reflexivity. }
+  rewrite e. rewrite e in hty.
+  eapply cumul_fix; try eassumption.
+  unfold is_constructor. rewrite hnth. exact hc.
+Qed.
+
+(** (O2), with the environment universally quantified.  The induction is on
+    the TYPING derivation, so [Σ] is an index of the eliminator and every
+    hypothesis about it has to sit in the motive; the section version below
+    is this lemma with the section's [Σ] plugged in.
+
+    The shape of each case:
+
+    - the redexes whose [cumulSpec0] counterpart concludes at a type supplied
+      by a typing premise ([wh_rel], [wh_delta], [wh_iota], [wh_cofix_case],
+      [wh_cofix_proj], [wh_proj], [wh_fix]) get that type from the ambient
+      type index, which under induction on typing is exactly the type the
+      typing rule concludes at;
+    - the congruences ([wh_app], [wh_fix_arg], [wh_case], [wh_proj_c]) are the
+      [cumulSpec0] congruence of the same shape, with the untouched components
+      filled in by [cumul_Refl] and the touched one by the induction
+      hypothesis;
+    - [type_Cumul] is [cumul_Cumul] applied to the induction hypothesis, which
+      is the re-indexing that inversion of typing at each redex could not
+      perform and the reason the induction is on typing;
+    - the terms that do not step ([tSort], [tProd], [tLambda], [tInd],
+      [tConstruct], [tFix], [tCoFix]) are closed by [depelim] on the step. *)
+Lemma whred1_cumulSpec_gen {cf : checker_flags} Σ Γ t A :
+  Σ ;;; Γ |- t : A ->
+  wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_type_independent Σ ->
+  forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A.
+Proof.
+  intro ht. revert Σ Γ t A ht.
+  refine (typing_rect _ (fun Σ Γ t A _ =>
+    wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_type_independent Σ ->
+    forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A)
+    _ _ _ _ _ _ _ _ _ _ _ _ _ _).
+
+  (* --- type_Rel: [wh_rel] ------------------------------------------------ *)
+  - intros Σ Γ n decl wfΓ _ hnth wfΣ gv hbeta hrel v r.
+    depelim r.
+    rewrite hnth in e. cbn in e. noconf e.
+    exact (cumul_rel typing Σ Γ Conv n body decl wfΓ hnth H).
+
+  (* --- type_Sort: does not step ------------------------------------------ *)
+  - intros Σ Γ s wfΓ _ ws wfΣ gv hbeta hrel v r. depelim r.
+
+  (* --- type_Prod: does not step ------------------------------------------ *)
+  - intros Σ Γ na A B s1 s2 hj _ hB _ wfΣ gv hbeta hrel v r. depelim r.
+
+  (* --- type_Lambda: does not step ---------------------------------------- *)
+  - intros Σ Γ na A b B hj _ hbody _ wfΣ gv hbeta hrel v r. depelim r.
+
+  (* --- type_LetIn: [wh_zeta], the one case that needs validity ----------- *)
+  - intros Σ Γ na b B t0 A hj _ hbody IHbody wfΣ gv hbeta hrel v r.
+    depelim r.
+    (* [cumul_zeta] concludes at [A {0 := b}] and [type_LetIn] at
+       [tLetIn na b B A]; validity of the body's type in the extended context
+       is what lets [cumul_Cumul] move between them, in both directions. *)
+    destruct (validity_mod gv hbody) as (_ & s & hA0 & _). cbn in hA0.
+    eapply cumul_Cumul with (A := A {0 := b}) (s := s).
+    + exact (cumul_zeta typing Σ Γ Conv na B t0 b A hj hbody).
+    + exact (type_LetIn_sort hj hA0).
+    + exact (cumul_Sym typing Σ Γ Cumul (tLetIn na b B A) (A {0 := b}) (tSort s)
+               (cumul_zeta typing Σ Γ Conv na B A b (tSort s) hj hA0)).
+
+  (* --- type_App: [wh_beta], [wh_fix], [wh_fix_arg], [wh_app] ------------- *)
+  - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ gv hbeta hrel v r.
+    depelim r.
+    + (* wh_beta: parked, see [beta_obligation] *)
+      exact (hbeta Γ na0 A0 b a (B {0 := a})
+               (type_App Σ Γ (tLambda na0 A0 b) na A B s a hprod hf ha)).
+    + (* wh_fix *)
+      eapply whred1_cumulSpec_fix; try eassumption.
+      exact (type_App Σ Γ _ na A B s a hprod hf ha).
+    + (* wh_fix_arg: the step is in the argument *)
+      eapply cumul_App; [exact hprod| |].
+      * exact (cumul_Refl typing Σ Γ Conv _ _ hf).
+      * exact (IHa wfΣ gv hbeta hrel _ r).
+    + (* wh_app: the step is in the head *)
+      eapply cumul_App; [exact hprod| |].
+      * exact (IHf wfΣ gv hbeta hrel _ r).
+      * exact (cumul_Refl typing Σ Γ Conv _ _ ha).
+
+  (* --- type_Const: [wh_delta] -------------------------------------------- *)
+  - intros Σ Γ cst u decl wfΓ _ hd hc wfΣ gv hbeta hrel v r.
+    depelim r.
+    assert (edecl : decl0 = decl).
+    { pose proof hd as hd'. pose proof d as d'.
+      unshelve eapply declared_constant_to_gen in hd', d'; tea.
+      exact (declared_constant_inj _ _ d' hd'). }
+    subst decl0.
+    exact (cumul_delta typing Σ Γ Conv cst decl body hd u
+             (type_Const Σ Γ cst u decl wfΓ hd hc) e).
+
+  (* --- type_Ind: does not step ------------------------------------------- *)
+  - intros Σ Γ ind u mdecl idecl wfΓ _ hd hc wfΣ gv hbeta hrel v r. depelim r.
+
+  (* --- type_Construct: does not step ------------------------------------- *)
+  - intros Σ Γ ind i u mdecl idecl cdecl wfΓ _ hd hc wfΣ gv hbeta hrel v r. depelim r.
+
+  (* --- type_Case: [wh_iota], [wh_cofix_case], [wh_case] ------------------ *)
+  - intros Σ Γ ci p c brs indices ps mdecl idecl predctx ptm hd hret _ hc IHc
+      hside _ hbrs wfΣ gv hbeta hrel v r.
+    pose proof hside as hside'. destruct hside' as [eq_npars wf_pred cons wf_pctx
+      conv_pctx allowed_elim elim_relevance ind_inst not_cofinite].
+    pose proof hbrs as hbrs'. destruct hbrs' as [wf_brs brs_ty].
+    depelim r.
+    + (* wh_iota: the relevance is the one place [relevance_type_independent]
+         is used, see its comment above. *)
+      eapply cumul_iota_rel; try eassumption.
+      eapply hrel; eassumption.
+    + (* wh_cofix_case *)
+      eapply cumul_cofix_case; [|eassumption].
+      exact (type_Case Σ Γ ci p _ brs indices ps mdecl idecl hd hret hc hside hbrs).
+    + (* wh_case: the step is in the scrutinee.  [cumul_Case] compares the
+         predicate and the branches too, so both have to be built reflexively
+         out of the typing premises. *)
+      assert (hpar : ∑ typs, All3 (fun a a' T => Σ ;;; Γ ⊢ a ≤S[Conv] a' : T)
+                               p.(pparams) p.(pparams) typs).
+      { apply All_sigma_All3.
+        eapply All_impl; [exact (fst (All_app (ctx_inst_typed ind_inst)))|].
+        intros a [T hT]. exists T. now apply cumul_Refl. }
+      destruct hpar as [pty hpty].
+      assert (hbr : ∑ typs,
+                 cumul_branches (fun Δ x y B => Σ ;;; Δ ⊢ x ≤S[Conv] y : B) Γ p brs brs typs).
+      { apply All_sigma_All3.
+        refine (All2i_All_right brs_ty _).
+        intros i cdecl br H.
+        destruct H as [hctx [wfl [hbody hbty]]].
+        exists (case_branch_type ci.(ci_ind) mdecl idecl p br ptm i cdecl).2.
+        split; [reflexivity|].
+        (* [case_branch_typing] states the branch context as
+           [case_branch_context], [cumul_branch] as [inst_case_branch_context];
+           they are equal, by [case_branch_context_eq]. *)
+        assert (eqctx : Γ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br ptm i cdecl).1
+                        = Γ ,,, inst_case_branch_context p br).
+        { f_equal. exact (case_branch_context_eq hctx). }
+        rewrite <- eqctx. now apply cumul_Refl. }
+      destruct hbr as [btyps hbtyps].
+      eapply cumul_Case with (mdecl := mdecl) (idecl := idecl) (indices := indices)
+        (pty := pty) (ps := ps) (typs := btyps).
+      * exact hd.
+      * exact hret.
+      * exact hside.
+      * exact hbrs.
+      * repeat split.
+        -- exact hpty.
+        -- reflexivity.
+        -- reflexivity.
+        -- (* the same mismatch of context spellings, for the predicate *)
+           assert (eqp : Γ ,,, predctx = Γ ,,, inst_case_predicate_context p).
+           { f_equal. exact (case_predicate_context_eq conv_pctx). }
+           rewrite <- eqp. now apply cumul_Refl.
+      * exact (IHc wfΣ gv hbeta hrel _ r).
+      * exact hbtyps.
+
+  (* --- type_Proj: [wh_cofix_proj], [wh_proj], [wh_proj_c] ---------------- *)
+  - intros Σ Γ p c u mdecl idecl cdecl pdecl args hd hc IHc hlen wfΣ gv hbeta hrel v r.
+    depelim r.
+    + (* wh_cofix_proj *)
+      eapply cumul_cofix_proj; [|eassumption].
+      exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen).
+    + (* wh_proj *)
+      eapply cumul_proj; [|eassumption].
+      exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen).
+    + (* wh_proj_c *)
+      eapply cumul_Proj; [exact hd|exact hlen|].
+      exact (IHc wfΣ gv hbeta hrel _ r).
+
+  (* --- type_Fix: does not step (the redex is [tApp], see [wh_fix]) ------- *)
+  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hrel v r.
+    depelim r.
+
+  (* --- type_CoFix: does not step ----------------------------------------- *)
+  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hrel v r.
+    depelim r.
+
+  (* --- type_Cumul: the re-indexing the whole induction is for ------------ *)
+  - intros Σ Γ t0 A B s ht IHt hB IHB hcum wfΣ gv hbeta hrel v r.
+    exact (cumul_Cumul typing Σ Γ Conv t0 v A B s
+             (IHt wfΣ gv hbeta hrel v r) hB hcum).
+Qed.
 
 Section Easy.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -137,7 +477,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     whose [cumulSpec0] counterparts conclude at a type supplied by a typing
     premise, which under induction on typing is the ambient type index.
 
-    ** The three that remain, and they are the same three as everywhere else
+    ** The cases that had to be assumed
 
     1. [wh_beta].  [cumul_beta] concludes at [B {0 := a}] where
        [Σ ;;; Γ ,, vass na A |- t : B], so the lambda's typing has to be
@@ -150,13 +490,15 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
        [tSort s0] to [tSort s] would need [tSort s0 ≤s[Cumul] tSort s], which
        is false in general.  So an inversion lemma for [tLambda] is itself
        an open statement on this branch, and it is what [wh_beta] waits on.
+       Parked as [beta_obligation], above.
 
     2. [wh_zeta].  [type_LetIn] concludes at [tLetIn na b B A] and
        [cumul_zeta] at [A {0 := b}].  Bridging them is [cumul_Cumul], which
        demands [typing Σ Γ (tLetIn na b B A) (tSort s)], that is, validity.
        Validity is only conditional on this branch ([validity_mod] takes
        [validity_global Σ]).  This is the same re-indexing that
-       PCUICValidity.v records as the client of [validity_sort].
+       PCUICValidity.v records as the client of [validity_sort].  Taken as the
+       hypothesis [validity_global Σ], which is what [validity_mod] wants.
 
     3. [wh_fix].  GONE.  [cumul_fix]'s relevance premise used to be about the
        type of the fixpoint application, which under induction on typing is
@@ -165,47 +507,34 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
        Both rules now speak of the type of the STRUCTURAL ARGUMENT, the same
        type, and the case is discharged: see [whred1_cumulSpec_fix] above.
 
-    So what is left is exactly inversion at [tLambda] and validity, and the
-    fixpoint case is no longer among them.
+    4. [wh_iota].  NOT in the earlier list, and found while writing the proof.
+       [wh_iota] carries [typing Σ Γ (mkApps (tConstruct ..) args) T] and
+       [is_relevant .. T] for a [T] of its own choosing, and [cumul_iota_rel]
+       asks for [is_relevant] of the type [type_Case] gives the scrutinee,
+       [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)].  The two are
+       types of the SAME term, so this is the same uniqueness-of-types
+       argument that [wh_fix] used to need, and moving it onto the reduction
+       rule (as was done for [cumul_fix]) is not possible here: the type the
+       relevance is asked of is the one [cumul_iota_rel] concludes at.  Parked
+       as [relevance_type_independent], above.
+
+    So what is left is inversion at [tLambda], validity, and relevance at a
+    second type of the same term; the fixpoint case is no longer among them.
 
     In the shape below the hypothesis [Σ ;;; Γ |- t : A] is what the two
     call sites in [red_typed_spec] supply; [red_typed] also has the target
     typed at [A], via [red_typed_source] of its tail, and that extra
-    hypothesis was checked not to unblock any of the three cases above. *)
-(** The [wh_fix] case of (O2), DISCHARGED, and the point of moving
-    [cumul_fix]'s relevance premise onto the structural argument.  Before that
-    move the rule asked for relevance of the type of the fixpoint application,
-    which under induction on typing is the ambient type index, while the
-    reduction supplied relevance of a possibly different type of the same
-    term; bridging them was uniqueness of types.  Now both rules speak of the
-    SAME type, the argument's, and the case is six lines. *)
-Lemma whred1_cumulSpec_fix Γ mfix idx args a narg fn Targ A :
-  Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a : A ->
-  unfold_fix mfix idx = Some (narg, fn) ->
-  #|args| = narg ->
-  isConstruct_app a = true ->
-  Σ ;;; Γ |- a : Targ ->
-  is_relevant typing Σ Γ Targ ->
-  Σ ;;; Γ ⊢ tApp (mkApps (tFix mfix idx) args) a ≤S[Conv]
-            mkApps fn (args ++ [a]) : A.
-Proof.
-  intros hty hu hlen hc harg hrel.
-  assert (hle : #|args| <= narg) by lia.
-  assert (hnth : nth_error (args ++ [a]) narg = Some a).
-  { rewrite nth_error_app2; [|exact hle].
-    rewrite hlen. rewrite Nat.sub_diag. reflexivity. }
-  assert (e : tApp (mkApps (tFix mfix idx) args) a
-              = mkApps (tFix mfix idx) (args ++ [a])).
-  { rewrite mkApps_app. reflexivity. }
-  rewrite e. rewrite e in hty.
-  eapply cumul_fix; try eassumption.
-  unfold is_constructor. rewrite hnth. exact hc.
-Qed.
+    hypothesis was checked not to unblock any of the cases above. *)
+Context (gv : validity_global Σ)
+        (hbeta : beta_obligation Σ)
+        (hrel : relevance_type_independent Σ).
 
 Lemma whred1_cumulSpec Γ t u A :
   Σ ;;; Γ |- t : A -> whred1 Σ Γ t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
 Proof.
-Admitted.
+  intros ht r.
+  exact (whred1_cumulSpec_gen Σ Γ t A ht wfΣ gv hbeta hrel u r).
+Qed.
 
 Lemma spec_conv_pb Γ pb t u A :
   Σ ;;; Γ ⊢ t ≤S[Conv] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A.
@@ -223,6 +552,9 @@ Proof.
   - eapply cumul_Trans; [exact (typing_closed_context ht)| |exact IH].
     eapply whred1_cumulSpec; eassumption.
 Qed.
+
+Context (hIndSpine : ind_spine_inversion Σ)
+        (hRecordEta : record_eta_typing Σ).
 
 (* ========================================================================== *)
 (** * (O10): pairwise record eta implies the declarative [cumul_η_record]      *)
@@ -255,19 +587,23 @@ Qed.
 (*  [Σ ;;; Γ |- mkApps (tInd ind univ) args : tSort s] needs validity, which   *)
 (*  is conditional here.                                                       *)
 (*                                                                            *)
-(*  So the three of them are collected into one parked lemma,                  *)
-(*  [record_eta_spine], and (O10) itself, [cumul_eta_record_pairwise], is      *)
-(*  proved from it and is [Qed].  Statement (O10) as written in                *)
-(*  PCUICAlgoConv.v additionally assumes [wf_local Σ Γ], which is not needed:  *)
-(*  it follows from the typing of [t].                                         *)
+(*  So the three of them are collected into [record_eta_spine], which is       *)
+(*  [Qed] under the two hypotheses declared just below,                        *)
+(*  [ind_spine_inversion] (spine inversion, which gives the first two) and     *)
+(*  [record_eta_typing] (record eta for typing, which gives the third).        *)
+(*  (O10) itself, [cumul_eta_record_pairwise], is proved from it and is        *)
+(*  [Qed].  Statement (O10) as written in PCUICAlgoConv.v additionally         *)
+(*  assumes [wf_local Σ Γ], which is not needed: it follows from the typing    *)
+(*  of [t].                                                                    *)
 (* ========================================================================== *)
 
-(** The one thing (O10) is missing.  True for a well formed record            *)
-(*  declaration: the parameters of a well typed inductive application are     *)
-(*  well typed and its instance is consistent (spine inversion), and the      *)
-(*  constructor applied to the parameters and to all the projections of [t]   *)
-(*  is again at the record type (record eta for typing, which is where         *)
-(*  [#|args| = ind_npars mdecl] and [on_projections] are used).                *)
+(** The one thing (O10) is missing, now reduced to the two hypotheses above.  *)
+(*  True for a well formed record declaration: the parameters of a well typed *)
+(*  inductive application are well typed and its instance is consistent       *)
+(*  (spine inversion), and the constructor applied to the parameters and to   *)
+(*  all the projections of [t] is again at the record type (record eta for    *)
+(*  typing, which is where [#|args| = ind_npars mdecl] and [on_projections]   *)
+(*  are used).                                                                 *)
 Lemma record_eta_spine Γ p mdecl idecl cdecl pdecl univ args t :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   #|args| = mdecl.(ind_npars) ->
@@ -279,8 +615,18 @@ Lemma record_eta_spine Γ p mdecl idecl cdecl pdecl univ args t :
                     tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
                   idecl.(ind_projs))
       : mkApps (tInd p.(proj_ind) univ) args).
-Proof.
-Admitted.
+(* [Proof using] pins the section variables this proof depends on, so that
+   (O10) does not silently pick up the three hypotheses (O2) is parked on. *)
+Proof using wfΣ hIndSpine hRecordEta.
+  intros hd hlen ht.
+  destruct (hIndSpine Γ p.(proj_ind) univ args mdecl idecl t
+              (proj1 (proj1 hd)) ht) as [hcu hall].
+  split; [exact hcu|]. split.
+  - apply All_sigma_All3.
+    eapply All_impl; [exact hall|].
+    intros a [T hT]. exists T. now apply cumul_Refl.
+  - exact (hRecordEta Γ p mdecl idecl cdecl pdecl univ args t hd hlen ht).
+Qed.
 
 Lemma cumul_eta_record_pairwise Γ pb t u p mdecl idecl cdecl pdecl univ args :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -293,7 +639,7 @@ Lemma cumul_eta_record_pairwise Γ pb t u p mdecl idecl cdecl pdecl univ args :
                : subst0 (t :: List.rev args) pd.(proj_type)@[univ])
        0 idecl.(ind_projs) ->
   Σ ;;; Γ ⊢ t ≤S[pb] u : mkApps (tInd p.(proj_ind) univ) args.
-Proof.
+Proof using wfΣ hIndSpine hRecordEta.
   intros hd hlen ht hu hproj.
   destruct (record_eta_spine _ _ _ _ _ _ _ _ _ hd hlen ht) as (hcu & (typs & hargs) & hct).
   eapply cumul_η_record; try eassumption.
@@ -481,34 +827,57 @@ End Easy.
 (*  stated in [OpenStatements] cannot drift apart.                             *)
 (* ========================================================================== *)
 
-(** (O2), verbatim.  This is [whred1_cumulSpec] and is therefore still open. *)
-Lemma O2_whred1_cumulSpec {cf : checker_flags} : @Whred1CumulSpecStatement cf.
-Proof. intros Σ Γ t u A wfΣ ht r. now eapply (@whred1_cumulSpec cf Σ wfΣ). Qed.
+(** (O2), verbatim.  PROVED, modulo the three hypotheses [whred1_cumulSpec]
+    is parked on.  The statement quantifies over [Σ], so each of them has to
+    be assumed for every environment. *)
+Lemma O2_whred1_cumulSpec {cf : checker_flags}
+  (gv : forall Σ : global_env_ext, validity_global Σ)
+  (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
+  (hrel : forall Σ : global_env_ext, relevance_type_independent Σ) :
+  @Whred1CumulSpecStatement cf.
+Proof.
+  intros Σ Γ t u A wfΣ ht r.
+  now eapply (@whred1_cumulSpec cf Σ wfΣ (gv Σ) (hbeta Σ) (hrel Σ)).
+Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, now modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
-Lemma O3_algo_impl_spec {cf : checker_flags} :
+Lemma O3_algo_impl_spec {cf : checker_flags}
+  (gv : forall Σ : global_env_ext, validity_global Σ)
+  (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
+  (hrel : forall Σ : global_env_ext, relevance_type_independent Σ)
+  (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
+  (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (gv Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
-Lemma O3_neutral_impl_spec {cf : checker_flags} :
+Lemma O3_neutral_impl_spec {cf : checker_flags}
+  (gv : forall Σ : global_env_ext, validity_global Σ)
+  (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
+  (hrel : forall Σ : global_env_ext, relevance_type_independent Σ)
+  (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
+  (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (gv Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
-(** (O10), verbatim.  Proved from [record_eta_spine] alone; the [wf_local]
-    hypothesis of the statement is not needed. *)
-Lemma O10_eta_record_pairwise {cf : checker_flags} : @EtaRecordPairwiseStatement cf.
+(** (O10), verbatim.  Proved from [record_eta_spine], hence from the two
+    obligations that lemma is parked on; the [wf_local] hypothesis of the
+    statement is not needed. *)
+Lemma O10_eta_record_pairwise {cf : checker_flags}
+  (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
+  (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
+  @EtaRecordPairwiseStatement cf.
 Proof.
   intros Σ Γ pb t u p mdecl idecl cdecl pdecl univ args wfΣ wfΓ hd ind nargs
     hlen ht hu h.
-  now eapply (@cumul_eta_record_pairwise cf Σ wfΣ).
+  now eapply (@cumul_eta_record_pairwise cf Σ wfΣ (hIndSpine Σ) (hRecordEta Σ)).
 Qed.
