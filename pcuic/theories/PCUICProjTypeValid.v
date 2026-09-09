@@ -21,22 +21,23 @@
       and the well formedness of a smashed context;
     - section 3, the [subslet] for [extended_subst] and the [spine_subst] that
       exhibits a smashed context as an instance of the context it smashes;
-    - section 5, the declaration invariants, read off [on_declared_projection];
-    - sections 6 to 8, the induction itself.
+    - section 4, what the abstract instance of the declaration gives;
+    - section 5, the context the stored type lives in;
+    - sections 6 to 9, the argument context, the syntax of the stored shape,
+      and the induction itself.
 
-    ** The residue
+    ** What it rests on
 
-    Two facts about the ABSTRACT INSTANCE of a declaration are assumed, in
-    section 4, as [hAbstractCons] and [hAbstractId].  Both are upstream lemmas
-    of [Conversion/PCUICUnivSubstitutionConv.v]
-    ([consistent_instance_ext_abstract_instance] and
-    [typed_subst_abstract_instance]); the versions on this branch stop short of
-    them, and both go through machinery about universes and about the typing
-    judgement that has nothing to do with projections.  They are stated here
-    tied to a [declared_minductive], which is the only shape this file uses
-    them in.  See section 4 for the record of what was tried against them.
+    Nothing beyond the branch, in the end.  The argument needs two facts about
+    the ABSTRACT INSTANCE of a declaration, that it is a consistent instance of
+    the declaration's own universe context and that it acts as the identity on
+    anything typed there.  Both are upstream lemmas of the [SubstIdentity]
+    section of [Conversion/PCUICUnivSubstitutionConv.v], which this branch
+    trimmed just short of them; PCUICAbstractInstance.v repeats that section
+    and PROVES both, so [projection_type_valid] below is unconditional.
 
-    Nothing is admitted and this file declares no axiom. *)
+    Nothing is admitted and this file declares no axiom; through typing it
+    inherits the branch's usual [guard_checking] axioms. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -48,7 +49,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICIndu
      PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWeakeningConv PCUICWeakeningTyp
      PCUICSubslet PCUICSubstitution PCUICInstConv PCUICOnFreeVars
      PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
-     PCUICWfUniverses PCUICCasePredicate PCUICValidityCase PCUICValidityCtor
+     PCUICWfUniverses PCUICAbstractInstance
+     PCUICCasePredicate PCUICValidityCase PCUICValidityCtor
      PCUICValidityProj.
 
 From Stdlib Require Import ssreflect ssrbool.
@@ -58,10 +60,10 @@ Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 (* ========================================================================== *)
 (** * 1. Syntax: [smash_context], [extended_subst] and [to_extended_list]     *)
 (*                                                                            *)
-(*  All of this section is upstream's, from [PCUICContexts.v],                 *)
-(*  [Conversion/PCUICWeakeningConv.v], [PCUICSpine.v] and                      *)
-(*  [PCUICInductives.v], repeated here because none of those files is in this  *)
-(*  build.  Nothing in it mentions typing.                                     *)
+(*  All of this section is upstream's, from [PCUICContexts.v],                *)
+(*  [Conversion/PCUICWeakeningConv.v], [PCUICSpine.v] and                     *)
+(*  [PCUICInductives.v], repeated here because none of those files is in this *)
+(*  build.  Nothing in it mentions typing.                                    *)
 (* ========================================================================== *)
 
 (** [Conversion/PCUICWeakeningConv.smash_context_lift]. *)
@@ -338,9 +340,9 @@ Qed.
 (* ========================================================================== *)
 (** * 2. Smashing a context preserves well formedness                         *)
 (*                                                                            *)
-(*  Upstream's [PCUICContexts.v], section [WfEnv].  A let-in of the context is *)
-(*  substituted into what stands under it, which is [substitution] with a      *)
-(*  one-entry [subslet].                                                       *)
+(*  Upstream's [PCUICContexts.v], section [WfEnv].  A let-in of the context is*)
+(*  substituted into what stands under it, which is [substitution] with a     *)
+(*  one-entry [subslet].                                                      *)
 (* ========================================================================== *)
 
 Section WfSmash.
@@ -406,9 +408,9 @@ End WfSmash.
 (* ========================================================================== *)
 (** * 3. The substitution a smashed context provides                          *)
 (*                                                                            *)
-(*  [extended_subst Δ 0] instantiates [Δ] in [smash_context [] Δ]: the         *)
-(*  assumptions go to their own de Bruijn indices and the definitions to their *)
-(*  bodies.  Upstream's [PCUICContexts.v] and [PCUICInductives.v].             *)
+(*  [extended_subst Δ 0] instantiates [Δ] in [smash_context [] Δ]: the        *)
+(*  assumptions go to their own de Bruijn indices and the definitions to their*)
+(*  bodies.  Upstream's [PCUICContexts.v] and [PCUICInductives.v].            *)
 (* ========================================================================== *)
 
 (** [PCUICContexts.subslet_lift]. *)
@@ -565,20 +567,14 @@ Proof.
 Qed.
 
 (* ========================================================================== *)
-(** * 4. The abstract instance of a declaration: THE RESIDUE                  *)
+(** * 4. What the abstract instance of a declaration gives                    *)
 (*                                                                            *)
-(*  Everything below rests on two facts about the ABSTRACT INSTANCE of a       *)
-(*  mutual inductive declaration, in the environment that declaration's own    *)
-(*  universes make.  Both are upstream lemmas of                               *)
-(*  Conversion/PCUICUnivSubstitutionConv.v; neither survives on this branch,   *)
-(*  and neither can be rebuilt here.                                          *)
+(*  [abstract_instance_consistent] and [abstract_instance_typed_id] of        *)
+(*  PCUICAbstractInstance.v: the abstract instance of a mutual inductive is a *)
+(*  consistent instance of that declaration's own universe context, and it    *)
+(*  acts as the identity on anything typed in the environment that context    *)
+(*  makes.  Everything in this section is read off those two.                 *)
 (* ========================================================================== *)
-
-(** The abstract instance of a declaration, as an [Instance.t].  The invariant
-    [on_proj_type] of common/theories/EnvironmentTyping.v writes it exactly
-    this way, and so does [projection_context_gen] of PCUICValidityProj.v. *)
-Definition uabs (mdecl : mutual_inductive_body) : Instance.t :=
-  Instance.of_level_instance (abstract_instance mdecl.(ind_universes)).
 
 (** [subst_instance] on a context is a plain map, so it commutes with a snoc.
     PCUICValidityProj.v has the [vass] instance; the induction below needs the
@@ -615,57 +611,6 @@ Qed.
 Section AbstractInstance.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** RESIDUE 1, upstream's
-    [PCUICUnivSubstitutionConv.consistent_instance_ext_abstract_instance]:
-    the abstract instance of a declaration is a consistent instance of that
-    declaration's own universe context, in the environment extended by it.
-
-    Upstream proves it from [wf_global_ext], by unfolding the abstract instance
-    into [unfold #|univs| Level.lvar] and checking the three components of
-    [consistent_instance] against [on_udecl_prop].  It is pure universe
-    manipulation and mentions no term; the branch's
-    Conversion/PCUICUnivSubstitutionConv.v keeps [subst_instance_id_mdecl] and
-    [declared_inductive_wf_global_ext] but stops before this one, and that file
-    is not mine to extend.
-
-    Refutation attempted and failed: [mdecl] is not free here, it is the
-    declaration a [declared_minductive] names, so the statement cannot be
-    instantiated at a declaration that is not in [Σ]; and for a monomorphic
-    declaration it is already provable ([abstract_instance Monomorphic_ctx] is
-    empty and [consistent_instance] then only asks for length zero), so it is
-    not vacuous either.  It is upstream's lemma verbatim, with the
-    [Instance.of_level_instance] coercion this branch's [Instance.t] needs. *)
-Context (hAbstractCons : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  consistent_instance_ext (Σ.1, ind_universes mdecl) (ind_universes mdecl)
-    (uabs mdecl)).
-
-(** RESIDUE 2, upstream's
-    [PCUICUnivSubstitutionConv.typed_subst_abstract_instance]: in that same
-    environment the abstract instance acts as the identity on anything typed.
-
-    Upstream proves it by [subst_abstract_instance_id], an [env_prop] induction
-    over the whole typing judgement whose universe steps go through
-    [subst_abs_universe] and [consistent_instance_ext_subst_abs]; the branch has
-    neither, and the induction would have to be redone for this branch's
-    conversion rules.
-
-    Refutation attempted and failed: as above, [mdecl] is pinned by a
-    [declared_minductive], and the conclusion speaks only of terms that the
-    hypothesis has already typed in [(Σ.1, ind_universes mdecl)], so no term is
-    universally quantified without occurring in a premise.  Taking [Γ], [t],
-    [T] free of the declaration does not make it false: a term typed in that
-    environment can only mention levels of [global_ext_levels], and the
-    abstract instance is by construction the identity on those. *)
-Context (hAbstractId : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  forall Γ t T, (Σ.1, ind_universes mdecl) ;;; Γ |- t : T ->
-    (t@[uabs mdecl] = t) × (T@[uabs mdecl] = T)).
-
-(** ** What the two residues give
-
-    Everything below is proved. *)
-
 (** The abstract instance is the identity on a well formed context of the
     declaration's own environment.  [wf_local] is [All_local_env] of
     [lift_typing], so this is one induction over the context, reading a typing
@@ -673,17 +618,17 @@ Context (hAbstractId : forall mind mdecl,
 Lemma abstract_instance_id_ctx {mind mdecl} (decl : declared_minductive Σ mind mdecl) Γ :
   wf_local (Σ.1, ind_universes mdecl) Γ ->
   Γ@[uabs mdecl] = Γ.
-Proof using hAbstractId.
+Proof using wfΣ.
   induction 1 as [|Γ na j wfΓ ih hj|Γ na b t wfΓ ih hj]; [reflexivity| |].
   - rewrite subst_instance_context_snoc ih. f_equal.
     rewrite /map_decl /=.
     destruct hj as (_ & s & hs & _). cbn in hs.
-    now rewrite (fst (hAbstractId _ _ decl _ _ _ hs)).
+    now rewrite (fst (abstract_instance_typed_id _ _ decl _ _ _ hs)).
   - rewrite subst_instance_context_snoc ih. f_equal.
     rewrite /map_decl /=.
     destruct hj as (hb & s & hs & _). cbn in hb, hs.
-    rewrite (fst (hAbstractId _ _ decl _ _ _ hb)).
-    now rewrite (fst (hAbstractId _ _ decl _ _ _ hs)).
+    rewrite (fst (abstract_instance_typed_id _ _ decl _ _ _ hb)).
+    now rewrite (fst (abstract_instance_typed_id _ _ decl _ _ _ hs)).
 Qed.
 
 (** [PCUICUnivSubstitutionTyp.subst_instance_ind_type_id]: the abstract
@@ -692,11 +637,11 @@ Qed.
 Lemma subst_instance_ind_type_id {ind mdecl idecl} :
   declared_inductive Σ ind mdecl idecl ->
   idecl.(ind_type)@[uabs mdecl] = idecl.(ind_type).
-Proof using wfΣ hAbstractId.
+Proof using wfΣ.
   intros decli.
   destruct (on_declared_inductive decli) as [_ oib].
   destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
-  exact (fst (hAbstractId _ _ (proj1 decli) _ _ _ hs)).
+  exact (fst (abstract_instance_typed_id _ _ (proj1 decli) _ _ _ hs)).
 Qed.
 
 (** [PCUICArities.subslet_inds_gen] at the abstract instance: the inductive
@@ -708,14 +653,14 @@ Lemma subslet_inds_abs {ind mdecl idecl} :
   subslet (Σ.1, ind_universes mdecl) []
     (inds (inductive_mind ind) (uabs mdecl) (ind_bodies mdecl))
     (arities_context (ind_bodies mdecl)).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros decli.
   pose proof (proj1 decli) as declm.
   assert (wfar : wf_local (Σ.1, ind_universes mdecl) (arities_context (ind_bodies mdecl)))
     by exact (wf_arities_context declm).
   pose proof (subslet_inds (Σ := (Σ.1, ind_universes mdecl)) (wfΣ := wfΣ)
                 (ind := ind) (u := uabs mdecl) (mdecl := mdecl) (idecl := idecl)
-                decli (hAbstractCons _ _ declm)) as hsub.
+                decli (abstract_instance_consistent _ _ declm)) as hsub.
   rewrite (abstract_instance_id_ctx declm _ wfar) in hsub.
   exact hsub.
 Qed.
@@ -725,22 +670,14 @@ End AbstractInstance.
 (* ========================================================================== *)
 (** * 5. The context a projection type is stored in is well formed            *)
 (*                                                                            *)
-(*  [projection_context_gen] of PCUICValidityProj.v: the smashed parameters,   *)
-(*  extended by a value of the record type at the abstract instance.  Only the *)
-(*  second entry has content, and it is [type_Ind] followed by the spine of    *)
-(*  the parameters, which [spine_subst_smash_inv] of section 3 supplies.       *)
+(*  [projection_context_gen] of PCUICValidityProj.v: the smashed parameters,  *)
+(*  extended by a value of the record type at the abstract instance.  Only the*)
+(*  second entry has content, and it is [type_Ind] followed by the spine of   *)
+(*  the parameters, which [spine_subst_smash_inv] of section 3 supplies.      *)
 (* ========================================================================== *)
 
 Section ProjContext.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hAbstractCons : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  consistent_instance_ext (Σ.1, ind_universes mdecl) (ind_universes mdecl)
-    (uabs mdecl)).
-Context (hAbstractId : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  forall Γ t T, (Σ.1, ind_universes mdecl) ;;; Γ |- t : T ->
-    (t@[uabs mdecl] = t) × (T@[uabs mdecl] = T)).
 
 (** [PCUICInductives.on_inductive_sort]: the sort a declared inductive's arity
     ends at is well formed.  Read off [onArity] through the syntactic
@@ -767,7 +704,7 @@ Lemma wf_projection_context_gen {ind mdecl idecl cdecl} :
   on_projections mdecl (inductive_mind ind) (inductive_ind ind)
     idecl (ind_indices idecl) cdecl ->
   wf_local (Σ.1, ind_universes mdecl) (projection_context_gen ind mdecl idecl).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros decli onps.
   destruct (on_declared_inductive decli) as [onmib oib].
   assert (wfpars : wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl))
@@ -784,8 +721,8 @@ Proof using wfΣ hAbstractCons hAbstractId.
                : tSort (ind_sort idecl)).
   { eapply type_arity_spine.
     - eapply (type_Ind _ _ ind (uabs mdecl) mdecl idecl); tea.
-      exact (hAbstractCons _ _ (proj1 decli)).
-    - rewrite (subst_instance_ind_type_id hAbstractId decli).
+      exact (abstract_instance_consistent _ _ (proj1 decli)).
+    - rewrite (subst_instance_ind_type_id decli).
       rewrite oib.(ind_arity_eq).
       (* a record has no indices *)
       pose proof (on_projs_noidx _ _ _ _ _ _ onps) as hidx.
@@ -804,22 +741,14 @@ End ProjContext.
 (* ========================================================================== *)
 (** * 6. The argument context of the first [k] projections                    *)
 (*                                                                            *)
-(*  [PCUICInductives.projection_arg_ctx]: the last [k] arguments of the        *)
-(*  record's constructor, with the inductive definitions substituted for the   *)
-(*  arities, weakened past the record value, and with the parameters smashed.  *)
-(*  It is the context the substitution [projs ind npars k] fills.              *)
+(*  [PCUICInductives.projection_arg_ctx]: the last [k] arguments of the       *)
+(*  record's constructor, with the inductive definitions substituted for the  *)
+(*  arities, weakened past the record value, and with the parameters smashed. *)
+(*  It is the context the substitution [projs ind npars k] fills.             *)
 (* ========================================================================== *)
 
 Section ProjArgCtx.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hAbstractCons : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  consistent_instance_ext (Σ.1, ind_universes mdecl) (ind_universes mdecl)
-    (uabs mdecl)).
-Context (hAbstractId : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  forall Γ t T, (Σ.1, ind_universes mdecl) ;;; Γ |- t : T ->
-    (t@[uabs mdecl] = t) × (T@[uabs mdecl] = T)).
 
 (** [PCUICInductives.declared_constructor_wf_pars_args]: the parameters
     followed by the constructor's arguments, with the inductive definitions
@@ -830,7 +759,7 @@ Lemma declared_constructor_wf_pars_args {ind i mdecl idecl cdecl} :
     (ind_params mdecl ,,,
      subst_context (inds (inductive_mind ind) (uabs mdecl) (ind_bodies mdecl))
        #|ind_params mdecl| (cstr_args cdecl)).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros onc.
   epose proof (on_declared_constructor onc) as [[onmib oib] [cs [_ o]]].
   eapply on_cargs in o.
@@ -840,7 +769,7 @@ Proof using wfΣ hAbstractCons hAbstractId.
       - now eapply onParams in onmib. }
   rewrite -app_context_assoc -[_ ,,, _]app_context_nil_l app_context_assoc in o.
   eapply (substitution_wf_local (Γ := [])) in o.
-  2:exact (subslet_inds_abs hAbstractCons hAbstractId (proj1 onc)).
+  2:exact (subslet_inds_abs (proj1 onc)).
   rewrite app_context_nil_l in o.
   rewrite subst_context_app in o.
   rewrite closed_ctx_subst in o.
@@ -866,7 +795,7 @@ Lemma wf_projection_arg_ctx {ind mdecl idecl cdecl} :
   forall k,
   wf_local (Σ.1, ind_universes mdecl)
     (projection_context_gen ind mdecl idecl ,,, projection_arg_ctx ind mdecl cdecl k).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros declc onps k.
   assert (clargs : closedn_ctx #|ind_params mdecl|
      (subst_context (inds (inductive_mind ind) (uabs mdecl) (ind_bodies mdecl))
@@ -879,7 +808,7 @@ Proof using wfΣ hAbstractCons hAbstractId.
   rewrite subst_context_lift_context_comm //.
   rewrite /projection_context_gen.
   eapply (weakening_wf_local (Γ'' := [_])).
-  2:{ eapply (wf_projection_context_gen hAbstractCons hAbstractId);
+  2:{ eapply wf_projection_context_gen;
       [exact (proj1 declc)|exact onps]. }
   rewrite - !skipn_subst_context.
   eapply All_local_env_app_skipn.
@@ -898,13 +827,13 @@ End ProjArgCtx.
 (* ========================================================================== *)
 (** * 7. The three shapes a projection type can be written in                 *)
 (*                                                                            *)
-(*  Upstream's [projection_type], [projection_type'] and                       *)
-(*  [projection_decls_type].  The last is the shape the [on_proj_type]         *)
-(*  invariant stores, over a declaration of the FULLY smashed context          *)
-(*  [smash_context [] (cstr_args ++ ind_params)]; the first is the same over a *)
-(*  declaration of [smash_context [] cstr_args], with the parameter smashing   *)
-(*  written out; the second is that one with the substitutions commuted into   *)
-(*  the order the induction produces them.                                     *)
+(*  Upstream's [projection_type], [projection_type'] and                      *)
+(*  [projection_decls_type].  The last is the shape the [on_proj_type]        *)
+(*  invariant stores, over a declaration of the FULLY smashed context         *)
+(*  [smash_context [] (cstr_args ++ ind_params)]; the first is the same over a*)
+(*  declaration of [smash_context [] cstr_args], with the parameter smashing  *)
+(*  written out; the second is that one with the substitutions commuted into  *)
+(*  the order the induction produces them.                                    *)
 (* ========================================================================== *)
 
 Definition projection_type (mdecl : mutual_inductive_body) (ind : inductive)
@@ -1055,25 +984,17 @@ Qed.
 (* ========================================================================== *)
 (** * 9. The induction                                                        *)
 (*                                                                            *)
-(*  Upstream's [PCUICInductives.declared_projections], with the substitution   *)
-(*  lemma [declared_projections_subslet_ind] it is interleaved with.  The      *)
-(*  induction is on the projection index and it is strong: typing the [k]-th   *)
-(*  projection's stored type needs the substitution [projs ind npars k], and   *)
-(*  the [j]-th entry of that substitution is [tTproj] at the [j]-th            *)
-(*  projection, which [type_Proj] types only once that projection's own stored *)
-(*  type is known to be a type.                                                *)
+(*  Upstream's [PCUICInductives.declared_projections], with the substitution  *)
+(*  lemma [declared_projections_subslet_ind] it is interleaved with.  The     *)
+(*  induction is on the projection index and it is strong: typing the [k]-th  *)
+(*  projection's stored type needs the substitution [projs ind npars k], and  *)
+(*  the [j]-th entry of that substitution is [tTproj] at the [j]-th           *)
+(*  projection, which [type_Proj] types only once that projection's own stored*)
+(*  type is known to be a type.                                               *)
 (* ========================================================================== *)
 
 Section DeclaredProjections.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hAbstractCons : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  consistent_instance_ext (Σ.1, ind_universes mdecl) (ind_universes mdecl)
-    (uabs mdecl)).
-Context (hAbstractId : forall mind mdecl,
-  declared_minductive Σ mind mdecl ->
-  forall Γ t T, (Σ.1, ind_universes mdecl) ;;; Γ |- t : T ->
-    (t@[uabs mdecl] = t) × (T@[uabs mdecl] = T)).
 
 (** What the induction proves at one projection index: the stored type is a
     type, and it comes from a specific smashed constructor argument, in the
@@ -1118,12 +1039,12 @@ Lemma declared_projections_subslet_ind {ind mdecl idecl} :
     (projection_context_gen ind mdecl idecl)
     (projs ind (ind_npars mdecl) i)
     (projection_arg_ctx ind mdecl cdecl i).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros decli cdecl hctors alli i IH onps hile hnpars hprojslen.
   assert (declc : declared_constructor Σ (ind, 0) mdecl idecl cdecl).
   { split; [exact decli|]. now rewrite hctors. }
   split.
-  { eapply (wf_projection_arg_ctx hAbstractCons hAbstractId); tea. }
+  { eapply wf_projection_arg_ctx; tea. }
   rewrite /projection_arg_ctx.
   revert IH hile.
   induction i as [|i IHi]; intros IH hile.
@@ -1176,7 +1097,7 @@ Proof using wfΣ hAbstractCons hAbstractId.
             + econstructor; [exact (typing_wf_local hsp)|cbn; reflexivity].
             + cbn. rewrite lift_mkApps. cbn. reflexivity.
           - len. }
-        { rewrite (fst (hAbstractId _ _ (proj1 decli) _ _ _ hsp)).
+        { rewrite (fst (abstract_instance_typed_id _ _ (proj1 decli) _ _ _ hsp)).
           eapply (subst_id _ (projection_context_gen ind mdecl idecl)).
           - eapply closed_upwards; [exact (subject_closed hsp)|].
             rewrite /projection_context_gen /= List.length_rev length_map.
@@ -1205,7 +1126,7 @@ Lemma declared_projections {ind mdecl idecl cdecl} :
   on_projections mdecl (inductive_mind ind) (inductive_ind ind) idecl
     (ind_indices idecl) cdecl ->
   Alli (proj_ok ind mdecl idecl cdecl) 0 (ind_projs idecl).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros decli hctors onps.
   assert (declc : declared_constructor Σ (ind, 0) mdecl idecl cdecl).
   { split; [exact decli|]. now rewrite hctors. }
@@ -1284,7 +1205,7 @@ Proof using wfΣ hAbstractCons hAbstractId.
       |- decl_type decl : tSort sB).
   { rewrite app_context_nil_l app_context_assoc. exact hsB. }
   eapply (substitution (Γ := []) (Γ' := arities_context (ind_bodies mdecl))
-            (subslet_inds_abs hAbstractCons hAbstractId decli)) in hsB'.
+            (subslet_inds_abs decli)) in hsB'.
   rewrite app_context_nil_l subst_context_app (closed_ctx_subst _ 0 _ clpars) in hsB'.
   rewrite Nat.add_0_r in hsB'.
   assert (hlenD : #|ind_params mdecl ,,,
@@ -1313,7 +1234,7 @@ Proof using wfΣ hAbstractCons hAbstractId.
                              binder_relevance := ind_relevance idecl |}
                        (mkApps (tInd ind (uabs mdecl))
                           (to_extended_list (smash_context [] (ind_params mdecl))))])) in hsB'.
-  2:{ exact (wf_projection_context_gen hAbstractCons hAbstractId decli onps). }
+  2:{ exact (wf_projection_context_gen decli onps). }
   assert (hlenY2 : #|subst_context (extended_subst (ind_params mdecl) 0) 0
                       (subst_context
                          (inds (inductive_mind ind) (uabs mdecl) (ind_bodies mdecl))
@@ -1343,7 +1264,7 @@ Theorem declared_projection_type {pr mdecl idecl cdecl pdecl} :
   declared_projection Σ pr mdecl idecl cdecl pdecl ->
   isType (Σ.1, ind_universes mdecl)
     (projection_context_gen pr.(proj_ind) mdecl idecl) pdecl.(proj_type).
-Proof using wfΣ hAbstractCons hAbstractId.
+Proof using wfΣ.
   intros isdecl.
   destruct (on_declared_projection isdecl) as [[_ hctors] [[[_ onps] _] _]].
   pose proof (declared_projections (proj1 (proj1 isdecl)) hctors onps) as h.
@@ -1356,26 +1277,17 @@ End DeclaredProjections.
 (* ========================================================================== *)
 (** * 10. The statement PCUICValidityProj.v and PCUICValidityFull.v assume    *)
 (*                                                                            *)
-(*  [hProjType] of PCUICValidityProj.v and [vg_proj_type] of                   *)
-(*  PCUICValidityFull.v, verbatim, from the two abstract-instance residues of  *)
-(*  section 4 and nothing else.                                               *)
+(*  [hProjType] of PCUICValidityProj.v and [vg_proj_type] of                  *)
+(*  PCUICValidityFull.v, verbatim, and unconditionally.                       *)
 (* ========================================================================== *)
 
-Theorem projection_type_valid {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-  (hAbstractCons : forall mind mdecl,
-     declared_minductive Σ mind mdecl ->
-     consistent_instance_ext (Σ.1, ind_universes mdecl) (ind_universes mdecl)
-       (uabs mdecl))
-  (hAbstractId : forall mind mdecl,
-     declared_minductive Σ mind mdecl ->
-     forall Γ t T, (Σ.1, ind_universes mdecl) ;;; Γ |- t : T ->
-       (t@[uabs mdecl] = t) × (T@[uabs mdecl] = T)) :
+Theorem projection_type_valid {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} :
   forall (pr : projection) mdecl idecl cdecl pdecl,
     declared_projection Σ pr mdecl idecl cdecl pdecl ->
     isType (Σ.1, ind_universes mdecl)
       (projection_context_gen pr.(proj_ind) mdecl idecl) pdecl.(proj_type).
 Proof.
   intros pr mdecl idecl cdecl pdecl isdecl.
-  exact (declared_projection_type hAbstractCons hAbstractId isdecl).
+  exact (declared_projection_type isdecl).
 Qed.
 

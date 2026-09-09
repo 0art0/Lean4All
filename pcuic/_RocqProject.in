@@ -80,6 +80,7 @@ theories/Conversion/PCUICSymAudit.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v
+theories/PCUICAbstractInstance.v
 theories/PCUICRecordEta.v
 theories/PCUICIotaTyping.v
 theories/PCUICCongrRight.v

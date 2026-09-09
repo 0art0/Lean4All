@@ -174,7 +174,12 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     extended by the record value.  Upstream proves it by
     [declared_projections], an [Alli] induction over [ind_projs] that rebuilds
     the argument context of the single constructor one projection at a time;
-    every step there goes through [PCUICSpine.v]. *)
+    every step there goes through [PCUICSpine.v].
+
+    It is no longer a gap: PCUICProjTypeValid.v PROVES it, unconditionally, as
+    [projection_type_valid].  It cannot be discharged here, since that file
+    reuses [projection_context_gen] and so has to sit after this one; the
+    discharge is [validity_gaps_of_ind_params] of PCUICValidityFull.v. *)
 Context (hProjType :
   forall (p : projection) mdecl idecl cdecl pdecl,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
