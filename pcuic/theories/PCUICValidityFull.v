@@ -165,3 +165,66 @@ Qed.
 
 End EnvProp.
 
+(* ========================================================================== *)
+(** * The residue, bundled                                                    *)
+(*                                                                            *)
+(*  Clients of validity elsewhere in the development assumed [validity_global] *)
+(*  as a whole, or validity itself.  Three fifths of it is now proved, so what *)
+(*  they should assume is only what is left, and only once.  [validity_gaps]   *)
+(*  is that: the case predicate's spine, and the two projection facts.  Every  *)
+(*  one is a statement about INDUCTIVE DECLARATIONS; nothing about conversion, *)
+(*  reduction or the algorithmic judgements survives here.                     *)
+(* ========================================================================== *)
+
+Record validity_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
+  vg_case_spine : forall Γ ci p c indices ps mdecl idecl
+      (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
+      wf_local Σ Γ ->
+      declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+      case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                           mdecl idecl indices predctx ->
+      Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
+                       (p.(pparams) ++ indices) ->
+      ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx ;
+
+  vg_proj_type : forall (pr : projection) mdecl idecl cdecl pdecl,
+      declared_projection Σ pr mdecl idecl cdecl pdecl ->
+      isType (Σ.1, ind_universes mdecl)
+        (projection_context_gen pr.(proj_ind) mdecl idecl) pdecl.(proj_type) ;
+
+  vg_ind_params : forall Γ (ind : inductive) mdecl idecl u c args,
+      declared_inductive Σ ind mdecl idecl ->
+      Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
+      #|args| = ind_npars mdecl ->
+      consistent_instance_ext Σ (ind_universes mdecl) u
+      × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u])
+}.
+
+Arguments vg_case_spine {cf Σ} _.
+Arguments vg_proj_type {cf Σ} _.
+Arguments vg_ind_params {cf Σ} _.
+
+Section FromGaps.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+        (vg : validity_gaps Σ).
+
+Theorem validity_global_of_gaps : validity_global Σ.
+Proof using wfΣ vg.
+  exact (validity_global_of (vg_case_spine vg) (vg_proj_type vg)
+           (vg_ind_params vg)).
+Qed.
+
+(** Validity proper, from the bundle. *)
+Theorem validity_of_gaps {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
+Proof using wfΣ vg. exact (validity_mod validity_global_of_gaps). Qed.
+
+(** The shape the algorithmic conversion's clients want. *)
+Corollary validity_sort_of_gaps {Γ t T} :
+  Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
+Proof using wfΣ vg.
+  intro ht. destruct (validity_of_gaps ht) as (_ & s & hs & _). cbn in hs.
+  now exists s.
+Qed.
+
+End FromGaps.
+

@@ -12,7 +12,7 @@
 
     Three of them belong to (O2), [whred1_cumulSpec]:
 
-      - [validity_global] of PCUICValidity.v, for [wh_zeta];
+      - [validity_gaps] of PCUICValidityFull.v, for [wh_zeta];
       - [beta_obligation], for [wh_beta];
       - [relevance_indices_independent], for [wh_iota].
 
@@ -85,6 +85,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquali
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICNormal PCUICAlgoConv PCUICGlobalEnv PCUICValidity
+     PCUICValidityFull
      PCUICRenameTyp.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -536,9 +537,15 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     call sites in [red_typed_spec] supply; [red_typed] also has the target
     typed at [A], via [red_typed_source] of its tail, and that extra
     hypothesis was checked not to unblock any of the cases above. *)
-Context (gv : validity_global Σ)
+(** Validity enters only through [wh_zeta].  Three of its five global-head
+    cases are proved on this branch, so what is assumed is the residue,
+    [validity_gaps] of PCUICValidityFull.v: three statements about INDUCTIVE
+    DECLARATIONS, and nothing about conversion or reduction. *)
+Context (vg : validity_gaps Σ)
         (hbeta : beta_obligation Σ)
         (hrel : relevance_indices_independent Σ).
+
+Definition gv : validity_global Σ := validity_global_of_gaps vg.
 
 Lemma whred1_cumulSpec Γ t u A :
   Σ ;;; Γ |- t : A -> whred1 Σ Γ t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
@@ -842,20 +849,20 @@ End Easy.
     is parked on.  The statement quantifies over [Σ], so each of them has to
     be assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
-  (gv : forall Σ : global_env_ext, validity_global Σ)
+  (vg : forall Σ : global_env_ext, validity_gaps Σ)
   (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
   intros Σ Γ t u A wfΣ ht r.
-  now eapply (@whred1_cumulSpec cf Σ wfΣ (gv Σ) (hbeta Σ) (hrel Σ)).
+  now eapply (@whred1_cumulSpec cf Σ wfΣ (vg Σ) (hbeta Σ) (hrel Σ)).
 Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, now modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}
-  (gv : forall Σ : global_env_ext, validity_global Σ)
+  (vg : forall Σ : global_env_ext, validity_gaps Σ)
   (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ)
   (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
@@ -863,13 +870,13 @@ Lemma O3_algo_impl_spec {cf : checker_flags}
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (gv Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
 Lemma O3_neutral_impl_spec {cf : checker_flags}
-  (gv : forall Σ : global_env_ext, validity_global Σ)
+  (vg : forall Σ : global_env_ext, validity_gaps Σ)
   (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ)
   (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
@@ -877,7 +884,7 @@ Lemma O3_neutral_impl_spec {cf : checker_flags}
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (gv Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ) (hbeta Σ) (hrel Σ) (hIndSpine Σ) (hRecordEta Σ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine], hence from the two

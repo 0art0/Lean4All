@@ -31,7 +31,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICSN PCUICNormal PCUICSortRelevance
+     PCUICWfUniverses PCUICCumulTyping PCUICValidityFull PCUICSN PCUICNormal
+     PCUICSortRelevance
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress.
 
 Set Default Goal Selector "!".
@@ -68,9 +69,15 @@ Context (hO3A : forall Γ pb t u A,
 Context (hSort : @no_sort_at_sProp cf Σ).
 
 (** Validity, in the form [cn_Rel] needs: the inferred type of a variable is
-    itself a type, so the checking layer can be reflexive at it.  Proved on
-    this branch in PCUICValidity.v under one named hypothesis. *)
-Context (hValid : forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s).
+    itself a type, so the checking layer can be reflexive at it.  Three of the
+    five global-head cases of validity are proved on this branch, so what is
+    assumed here is only the residue, [validity_gaps] of PCUICValidityFull.v,
+    which is three statements about INDUCTIVE DECLARATIONS and nothing about
+    conversion or reduction. *)
+Context (vg : validity_gaps Σ).
+
+Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
+  := validity_sort_of_gaps vg.
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 Context (hO4 : forall Γ pb t u A B s,
@@ -307,7 +314,7 @@ Lemma conv_sym_all Γ pb :
      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hProjTy
+Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
       hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -403,7 +410,7 @@ Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hPro
   (* --- cn_Rel: the two sides are the same variable and the inferred type
          does not move, so the residual is reflexivity at that type ------- *)
   - intros Γ pb n A ht.
-    destruct (hValid _ _ _ ht) as [s hAs].
+    destruct (hValid ht) as [s hAs].
     exists A, s. split; [now apply cn_Rel|exact (algo_refl hAs)].
 
   (* --- cn_Const, parked ----------------------------------------------- *)
@@ -500,7 +507,7 @@ Qed.
 (** (O5) at the two statement types of PCUICAlgoConv.v, for this [Σ]. *)
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
-Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hProjTy
+Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
       hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
@@ -508,7 +515,7 @@ Qed.
 Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort hValid hO4 hAppTy hProjTy
+Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
       hEtaRecordSym hConstSym hFixSym hCoFixSym hCaseSym.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.

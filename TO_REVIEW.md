@@ -2216,6 +2216,26 @@ for six unrelated facts.
 
 ---
 
+### 46. `HEAD`, the validity residue, bundled, and its clients rewired
+
+Three of validity's five global-head cases are proved (section 44), so the
+places that assumed validity WHOLESALE were assuming more than is still open.
+`validity_gaps Σ` in `PCUICValidityFull.v` bundles what is actually left:
+`vg_case_spine`, `vg_proj_type` and `vg_ind_params`. **Every one is a statement
+about INDUCTIVE DECLARATIONS**; nothing about conversion, reduction or the
+algorithmic judgements survives in it. `validity_global_of_gaps`,
+`validity_of_gaps` and `validity_sort_of_gaps` are the three shapes clients
+want.
+
+Rewired accordingly: `Conversion/PCUICAlgoConvSound.v` assumed
+`validity_global Σ` for its `wh_zeta` case and now assumes `validity_gaps Σ`;
+`Conversion/PCUICAlgoConvSym.v` assumed validity in sort form for `cn_Rel` and
+now derives it from the same bundle. So O2, O3, O10 and O5 all now name the
+same three inductive facts rather than an opaque validity hypothesis, which is
+what makes the shared dependency visible.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
