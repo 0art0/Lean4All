@@ -3529,6 +3529,81 @@ by the rule gap of section 65), goal 21 (`cumul_iota_irrel`), and goal 29.
 
 ---
 
+### 73. `HEAD`, transitivity at the whnf layer, and an honest verdict on two of its hypotheses
+
+`Conversion/PCUICAlgoConvTrans.v` proves `conv_whnf_trans :
+ConvWhnfTransStatement`, the obligation section 63 reduced transitivity to, by
+one mutual induction `conv_trans_all` over `conv_mutrect` on the LEFT
+derivation, casing on the right one, over all four judgements. It also gives
+`conv_check_trans_direct`, the checking-layer instance, which is what
+`complete_Trans` of the (O8) file needs.
+
+**The design decision that made it work** is worth recording: the motive at the
+two neutral layers is that the composite infers the LEFT derivation's type
+UNCHANGED. An existential motive fails at `cn_App`, which needs the composite
+head comparison to infer a product before it can rebuild the application.
+
+**What collapsed.** `cc_red` (two uses of the weak head normal form being
+unique, no confluence and no normalisation, exactly as in section 63);
+`cd_Refl` and `cd_PI` on either side; the three `cd_ne` rules against
+themselves; `cd_eta_fun` against itself, where the type index pins binder,
+domain and codomain so the two body premises are literally in the same context
+at the same type; `cd_Sort` against itself; `cn_Rel`, `cn_Proj`, `cnw_red`; and
+every type or subject clash.
+
+**Eight hypotheses are parked, and they are not all of the same quality.** Six
+are statements about re-indexing or alignment, each stated over the two
+derivations so that their premises pin what would otherwise be free:
+`hProdTrans`, `hArgsAlign`, `hConstructMid`, `hEtaProjsMove`, `hNeEtaRecord`,
+`hAppArg`. Each carries the refutation that was tried against it. One of those
+refutations is itself a useful result and is recorded here: **the general
+principle "a comparison may be taken at any type index" is FALSE at `Cumul`**.
+`tSort Type0 ≤A[Cumul] tSort Type1 : tSort Type2` holds by `cd_Sort`, whose
+bound is `super Type1 ≤ Type2`; the same comparison at `tSort Type1` would need
+`super Type1 ≤ Type1`, and no rule produces it. That is why these hypotheses
+are stated over derivations rather than over a comparison and a free sort.
+
+**The other two, `hCaseTrans` and `hMfixTrans`, are NOT progress, and should
+be counted as open cases rather than as hypotheses.** `hCaseTrans` is
+transitivity of `~N` restricted to a `tCase` subject; `hMfixTrans` is
+transitivity of `cumul_mfixpoint` under the algorithmic relation. Both discard
+the induction hypotheses the rule they serve carries, which is exactly the
+defect section 58 found in `hCaseSym`, `hFixSym` and `hCoFixSym` and removed
+them for. The agent that wrote them flagged them as the weakest part of the
+result rather than dressing them up, which is the right call, but the
+conclusion follows: **`cn_Case`, `cn_Fix` and `cn_CoFix` are not proved
+transitive, they are assumed transitive.**
+
+**They can be demoted, though not simply discharged, and the difference
+matters.** The induction hypotheses ARE available: printing the type of the one
+the `cn_Fix` case receives shows, for each pair of definitions `d`, `d'`, an
+`All2_all` carrying exactly
+
+```
+forall v, dtype d' ≤A[Conv] v : tSort s -> dtype d ≤A[Conv] v : tSort s
+```
+
+and the matching clause for the bodies, wrapped in `sigT_all` and `prod_all`,
+which is the parametricity shape the `conv_mutrect` note in `PCUICAlgoConv.v`
+warns about. So the transitivity content is there for the taking.
+
+What is NOT free is the alignment. The two hypotheses compose only after two
+re-indexings: the left comparison of the `dtype`s is at a sort `s` and the
+right one at some other sort `s'`, and the left comparison of the `dbody`s is
+in `Γ ,,, fix_context mfix` at `lift0 #|fix_context mfix| (dtype d)` while the
+right one is in `Γ ,,, fix_context mfix'` at the primed type. So the induction
+hypothesis applies only once the second comparison has been moved to the first
+one's sort, context and type.
+
+**DECISION: `hMfixTrans` and `hCaseTrans` are to be REPLACED by those alignment
+statements, not assumed as transitivity.** That demotes them to the species of
+the other six, which are alignment statements stated over two derivations, and
+it is a genuine improvement rather than bookkeeping: after it, no hypothesis of
+this file assumes what the file is proving. This is the next thing to do on
+transitivity, before any of the six is attacked.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
