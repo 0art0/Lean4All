@@ -3654,6 +3654,75 @@ of section 65), goal 21 (`cumul_iota_irrel`), goal 29 (`cumul_η_record`).
 
 ---
 
+### 75. `HEAD`, `hMfixTrans` is demoted, `hCaseTrans` resists, and why
+
+Section 73's decision is carried out for one of the two. `hMfixTrans`, which
+assumed transitivity of `cumul_mfixpoint` and threw away the induction
+hypotheses `cn_Fix` and `cn_CoFix` carry, is **deleted**. In its place are two
+alignment statements of the same species as the other six:
+
+```coq
+Context (hMfixSortAlign : forall Γ A B C s s',
+            Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s ->
+            Σ ;;; Γ ⊢ B ≤A[Conv] C : tSort s' ->
+            Σ ;;; Γ ⊢ B ≤A[Conv] C : tSort s).
+```
+
+plus `hMfixBodyAlign`, which reads the right derivation's body comparison in
+the LEFT fixpoint context at the LEFT type. The transitivity itself now comes
+from the induction hypotheses, consumed through `All2_all_impl` and a new
+`All2_chain`, the same recipe the `cn_Fix` case of
+`Conversion/PCUICAlgoConvSound.v` already uses for the parametricity encoding;
+`rarg` and the binder annotation compose by transitivity of equality.
+
+**Both are the right shape for a further reason:** the comment on
+`hMfixBodyAlign` names the machinery that would prove it, and it is machinery
+this branch has. The context move is (O12), fed with the `cumul_ctx` that
+`cumul_ctx_fix_context` builds out of the WHOLE `cumul_mfixpoint` premise, and
+the type move is (O4) at the weakened `dtype` comparison. Both are exactly what
+`conv_check_move_body` of `Conversion/PCUICAlgoConvSymFix.v` already performs
+in the other direction for symmetry. That is why the hypothesis takes the whole
+`cumul_mfixpoint` premise rather than one pair of definitions: one pair does not
+relate the two fixpoint contexts.
+
+**`hCaseTrans` resists, and the account of why is a finding in its own right.**
+Of `cn_Case`'s eleven premises, seven cost nothing new: the declared inductive
+by injectivity, the three typings at the left predicate and branches verbatim,
+and `cumul_predicate`, `cumul_branches` and the forward scrutinee through their
+own induction hypotheses after three alignments of the acceptable species. Four
+do not:
+
+- The three typing premises at the third predicate and branch list arrive from
+  the right derivation at ITS sort `ps'`, while the composite is built at the
+  left `ps`. Nothing forces `ps = ps'`, the conclusion `mkApps ptm (indices ++
+  [c])` not mentioning the sort, and building at `ps'` only moves the problem
+  to the left triple. Re-indexing a TYPING at another sort of the same term is
+  uniqueness of types, not the re-indexing of a comparison that the other
+  hypotheses are.
+- The MIRROR scrutinee premise needs `c'' ~↓ c`. What is in hand is the right
+  derivation's mirror, from `c''` to `c'`, and the left's, from `c'` to `c`, so
+  composing them means composing on the LEFT of `c'`, while the available
+  induction hypothesis runs the other way and the right derivation's premises
+  carry no induction hypothesis at all.
+
+**A design tension worth naming.** That mirror premise is the fourth one
+`cn_Case` gained in section 61, and it was added because symmetry could not
+rebuild the swapped rule without it. It now turns out to cost transitivity: a
+premise stated in the swapped orientation composes in the swapped order, which
+is not the order the induction supplies. So the mirror premises are not free,
+and this is the first place that has shown. It does not argue for removing
+them, symmetry genuinely needs them, but it does mean `cn_Case` is the rule
+where symmetry and transitivity pull against each other, and any future repair
+of one should be checked against the other.
+
+**DECISION.** `hCaseTrans` stays as it is for now, with the account above
+recorded on it in the file, rather than being traded for the six-or-more
+hypotheses that stating each of the four residues separately would cost. It is
+the last hypothesis in the development that assumes what is being proved, and
+it is confined to one rule.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
