@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
-     PCUICContextConversionTyp PCUICValidity.
+     PCUICContextConversionTyp PCUICValidity PCUICValidityDecl.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -33,15 +33,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     concludes.  They are proved in PCUICValidityDecl.v, PCUICValidityCtor.v,
     PCUICValidityProj.v and PCUICValidityCase.v. *)
 
-Context (hConst : forall Γ cst u decl,
-            wf_local Σ Γ -> declared_constant Σ cst decl ->
-            consistent_instance_ext Σ decl.(cst_universes) u ->
-            isType Σ Γ decl.(cst_type)@[u]).
-
-Context (hInd : forall Γ ind u mdecl idecl,
-            wf_local Σ Γ -> declared_inductive Σ ind mdecl idecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u ->
-            isType Σ Γ idecl.(ind_type)@[u]).
+(* [type_Const] and [type_Ind] are PROVED, in PCUICValidityDecl.v, so they are
+   not hypotheses here. *)
 
 Context (hCtor : forall Γ ind i u mdecl idecl cdecl,
             wf_local Σ Γ -> declared_constructor Σ (ind, i) mdecl idecl cdecl ->
@@ -59,10 +52,10 @@ Context (hProj : forall Γ pr c T,
             Σ ;;; Γ |- tProj pr c : T -> isType Σ Γ T).
 
 Theorem validity_global_of : validity_global Σ.
-Proof using wfΣ hConst hInd hCtor hCase hProj.
+Proof using wfΣ hCtor hCase hProj.
   intros Γ t T ht. induction ht; cbn; try discriminate; intros hg.
-  - (* type_Const *) eapply hConst; eassumption.
-  - (* type_Ind *) eapply hInd; eassumption.
+  - (* type_Const, proved *) eapply validity_Const; eassumption.
+  - (* type_Ind, proved *) eapply validity_Ind; eassumption.
   - (* type_Construct *) eapply hCtor; eassumption.
   - (* type_Case *) eapply hCase. eapply type_Case; eassumption.
   - (* type_Proj *) eapply hProj. eapply type_Proj; eassumption.
@@ -73,7 +66,7 @@ Qed.
 
 (** Validity proper, for this environment. *)
 Theorem validity_full {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ hConst hInd hCtor hCase hProj.
+Proof using wfΣ hCtor hCase hProj.
   exact (validity_mod validity_global_of).
 Qed.
 
@@ -94,15 +87,7 @@ Section EnvProp.
 Context {cf : checker_flags}.
 
 (** The five cases, now uniformly in the environment. *)
-Context (hConst : forall (Σ : global_env_ext), wf Σ -> forall Γ cst u decl,
-            wf_local Σ Γ -> declared_constant Σ cst decl ->
-            consistent_instance_ext Σ decl.(cst_universes) u ->
-            isType Σ Γ decl.(cst_type)@[u])
-        (hInd : forall (Σ : global_env_ext), wf Σ -> forall Γ ind u mdecl idecl,
-            wf_local Σ Γ -> declared_inductive Σ ind mdecl idecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u ->
-            isType Σ Γ idecl.(ind_type)@[u])
-        (hCtor : forall (Σ : global_env_ext), wf Σ -> forall Γ ind i u mdecl idecl cdecl,
+Context (hCtor : forall (Σ : global_env_ext), wf Σ -> forall Γ ind i u mdecl idecl cdecl,
             wf_local Σ Γ -> declared_constructor Σ (ind, i) mdecl idecl cdecl ->
             consistent_instance_ext Σ mdecl.(ind_universes) u ->
             isType Σ Γ (type_of_constructor mdecl cdecl (ind, i) u))
@@ -113,17 +98,16 @@ Context (hConst : forall (Σ : global_env_ext), wf Σ -> forall Γ cst u decl,
 
 Lemma validity_any {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using hConst hInd hCtor hCase hProj.
+Proof using hCtor hCase hProj.
   eapply (validity_full (wfΣ := wfΣ));
-    [ exact (hConst Σ wfΣ) | exact (hInd Σ wfΣ) | exact (hCtor Σ wfΣ)
-    | exact (hCase Σ wfΣ) | exact (hProj Σ wfΣ) ].
+    [ exact (hCtor Σ wfΣ) | exact (hCase Σ wfΣ) | exact (hProj Σ wfΣ) ].
 Qed.
 
 Theorem validity_env_full :
   env_prop (fun Σ Γ t T => isType Σ Γ T)
     (fun Σ Γ j => lift_sorting (fun _ T => isType Σ Γ T) (fun _ s => wf_sort Σ s) j)
     (fun Σ Γ => wf_local Σ Γ).
-Proof using hConst hInd hCtor hCase hProj.
+Proof using hCtor hCase hProj.
   intros Σ wfΣ Γ t T ty.
   split; [|split].
   - (* the global environment.  [on_global_env_impl] reduces this to one
