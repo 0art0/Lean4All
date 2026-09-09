@@ -60,7 +60,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
-     PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
+     PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
      PCUICWfUniverses PCUICSN PCUICNormal
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSigmaCalculus PCUICWeakeningTyp.
@@ -255,8 +255,9 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Twenty of the twenty nine here; transitivity in section 4 and the two eta *)
-(*  rules in sections 5b and 5c make twenty three: the nine reduction rules   *)
+(*  Twenty of the twenty nine here; transitivity in section 4, the two eta   *)
+(*  rules in sections 5b and 5c, [cumul_Proj] in section 5d and              *)
+(*  [cumul_Case] in section 5e make twenty five: the nine reduction rules    *)
 (*  that are strategy steps, the three structural rules other than symmetry,  *)
 (*  the two type formers, [cumul_Construct], [cumul_Lambda], [cumul_LetIn],   *)
 (*  [cumul_Fix], [cumul_CoFix], [cumul_Const], [cumul_η_fun] and              *)
@@ -1504,6 +1505,777 @@ Proof using wfΣ hWhnfOf hValid.
 Qed.
 
 (* ========================================================================== *)
+(** * 5d. Goal 14, [cumul_Proj]                                              *)
+(*                                                                            *)
+(*  The rule hands the scrutinee comparison at the CHECKING layer and         *)
+(*  [cn_Proj] wants it at the NEUTRAL one.  Recovering it is NOT inversion,   *)
+(*  and the tempting shortcut, that a checking comparison between two        *)
+(*  neutrals yields a neutral one, is FALSE: two distinct variables of an    *)
+(*  IRRELEVANT inductive type are related by [cd_PI] with no neutral         *)
+(*  comparison between them at all.  What the case does instead is           *)
+(*  normalise the two scrutinees and CASE on the resulting [conv_whnf]       *)
+(*  derivation.  The type is an applied                                      *)
+(*  inductive, which is already a weak head normal form, so the checking      *)
+(*  derivation reduces only the two subjects, and six of the twelve rules of  *)
+(*  [conv_whnf] can conclude at an applied inductive:                         *)
+(*                                                                            *)
+(*  - [cd_Refl], the two normal forms are equal, so the two projections are,  *)
+(*    and [complete_Refl] closes it.  CLOSED.                                 *)
+(*  - [cd_ne_ind], the branch [cn_Proj] was written for.  It does NOT hand    *)
+(*    the comparison at the type wanted: the rule leaves the inferred type    *)
+(*    [M] existential and unrelated to the conclusion type, deliberately (see *)
+(*    its design note in Conversion/PCUICAlgoConv.v), while [cn_Proj] reads   *)
+(*    the instance and the parameters off the scrutinee's comparison.  This   *)
+(*    is [NeutralIndTypeStatement] below.                                     *)
+(*  - [cd_PI], the inductive type is irrelevant.  Whether the two             *)
+(*    projections are still comparable turns on whether the PROJECTION's type *)
+(*    is irrelevant too, which does not follow from anything here; that is    *)
+(*    [ProjIrrelevantStatement] below, and with it [complete_PI] closes the   *)
+(*    branch.                                                                 *)
+(*  - [cd_eta_record], whose [Alli] of projection comparisons is exactly what *)
+(*    this case wants, at the projection index in question.  It delivers them *)
+(*    at the NORMAL FORM of the scrutinee while the conclusion type is built  *)
+(*    from the scrutinee itself, so the branch closes modulo                  *)
+(*    [ProjTypeRedStatement] below and (O4).                                  *)
+(*  - [cd_Construct] and [cd_CoFix], where both projections are REDEXES,      *)
+(*    by [wh_proj] and by [wh_cofix_proj].  [complete_Proj_step] does both,   *)
+(*    modulo [ProjStepStatement] below.                                       *)
+(*                                                                            *)
+(*  The other six rules are ruled out by the shape of the type index alone:   *)
+(*  [cd_ne] wants a NEUTRAL type and an applied inductive is a value;         *)
+(*  [cd_ne_type], [cd_Sort], [cd_Prod] and [cd_Ind] conclude at a sort and    *)
+(*  [cd_eta_fun] at a product.                                                *)
+(* ========================================================================== *)
+
+(** A weak head normal form is the endpoint of its own [red_typed] sequence.
+    [red_typed_tSort] and [red_typed_tProd] of
+    Conversion/PCUICAlgoConvProps.v are this at two particular normal forms. *)
+Lemma red_typed_at_whnf {Γ A t v} :
+  whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
+Proof using wfΣ hrel.
+  intros wt r. depelim r; [reflexivity|].
+  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
+Qed.
+
+(** A [tProj] whose scrutinee is not neutral is not a weak head normal form:
+    the only [whnf] rule that could take it is [whnf_ne], the value rules all
+    having a canonical head. *)
+Lemma whnf_tProj_whne {Γ p t} : whnf Σ Γ (tProj p t) -> whne Σ Γ t.
+Proof using wfΣ hrel.
+  intro h. eapply whne_tProj_inv. eapply whnf_whne; [exact h|reflexivity].
+Qed.
+
+(** The scrutinee's own reduction, read under the projection.  [wh_proj_c] is
+    the congruence and [hSR] keeps the typing at the FIXED type of the whole
+    projection supplied at every intermediate term, which is what [red_typed]
+    demands. *)
+Lemma red_typed_proj {Γ T p t v} :
+  Σ ;;; Γ |- tProj p t : T ->
+  whred (Σ := Σ) Γ t v ->
+  red_typed typing Σ Γ T (tProj p t) (tProj p v).
+Proof using hSR.
+  intros ht h. induction h as [t0|t0 w0 v0 s0 _ ih] in T, ht |- *.
+  - apply red_typed_refl. exact ht.
+  - eapply red_typed_step; [exact ht|exact (wh_proj_c _ _ _ _ _ s0)|].
+    exact (ih _ (hSR _ _ _ _ ht (wh_proj_c _ _ _ _ _ s0))).
+Qed.
+
+(** A term that is not a weak head normal form takes a step.  This is
+    [hWhnfOf] read backwards, not progress: the sequence it returns is not
+    empty, and its first step is the one wanted. *)
+Lemma whnf_or_step {Γ A t} :
+  Σ ;;; Γ |- t : A -> (whnf Σ Γ t -> False) -> ∑ v, Σ ;;; Γ |- t ⇝w v.
+Proof using hWhnfOf.
+  intros ht hnw. destruct (hWhnfOf _ _ _ ht) as (v & r & wv).
+  depelim r; [exfalso; exact (hnw wv)|]. eexists; eassumption.
+Qed.
+
+(** The inferred type of a neutral comparison whose left subject has an
+    applied inductive type is again an applied inductive of the SAME
+    inductive, with a spine of the same length, and is itself a type of that
+    subject.  This is what [cd_ne_ind] does not say: it leaves [M]
+    existential, and (O14), [NeTypeEqStatement] of
+    Conversion/PCUICAlgoConv.v, is the principle it belongs to.
+
+    ** The refutation this shape dodges
+
+    The statement one would rather have is the RETARGETING,
+    [t ~W[Conv] u ▹ M -> Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
+     t ~W[Conv] u ▹ mkApps (tInd i univ) args], and that one is FALSE.  Take a
+    record [R] with one parameter and a fixpoint [mfix] whose [dtype] is
+    [R (2+2)], at an index [idx] with [nth_error mfix idx = Some decl]; a bare
+    fixpoint is neutral, [whne_tFix_bare], and [tFix mfix idx] has type [R 4]
+    by [type_Cumul].  [cn_Fix] PINS the inferred type to [decl.(dtype)], and
+    [cnw_red] can only weak head reduce it, while [R (2+2)] is an applied
+    inductive and so already a normal form: no reduction takes it to [R 4].
+    So every premise of the retargeting holds and its conclusion is
+    underivable.  Keeping the inferred type EXISTENTIAL and asking only for
+    its shape is what survives that counterexample, which satisfies this
+    statement with [M := R (2+2)]: same inductive, same spine length, and a
+    type of the subject.
+
+    Every variable of the conclusion is pinned by a premise ([M] by the [~W]
+    premise, [i], [univ] and [args] by the typing premise), so the shape that
+    caught [hProjTy] and [hProjTypes], a variable quantified but occurring
+    only in the conclusion, has nothing to attack either. *)
+Definition NeutralIndTypeStatement : Type :=
+  forall Γ t u i univ args M,
+    whne Σ Γ t -> whne Σ Γ u ->
+    Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
+    Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
+    ∑ univ' args',
+      (M = mkApps (tInd i univ') args') × (#|args'| = #|args|)
+      × (Σ ;;; Γ |- t : M).
+
+(** The type of a projection out of an IRRELEVANT record is itself
+    irrelevant.  This is the [cd_PI] branch, and it is the one branch of the
+    case that is not about conversion at all: nothing in
+    [declared_projection] constrains the sort of a field relative to the sort
+    of the record, so this is a property of the well formedness of the
+    inductive DECLARATION, and it is parked as such rather than derived.  It
+    holds in the theory this development targets, where a structure in an
+    irrelevant sort eliminates only into irrelevant sorts, so a record with a
+    relevant field admits no projection; PCUIC's [declared_projection] does
+    not record that restriction.
+
+    Nothing about conversion appears in it, so the irrelevance refutation
+    that killed "two neutrals are related only by a neutral comparison" has
+    no purchase, and every variable of the conclusion is pinned by a premise:
+    [c] by its typing, [mdecl], [idecl] and [pdecl] by [declared_projection],
+    [u] and [args] by the typing of [c].  With [complete_PI] it closes the
+    branch outright. *)
+Definition ProjIrrelevantStatement : Type :=
+  forall Γ p mdecl idecl cdecl pdecl u args c,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = ind_npars mdecl ->
+    Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+    is_irrelevant typing Σ Γ (mkApps (tInd p.(proj_ind) u) args) ->
+    is_irrelevant typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
+
+(** The type of a projection is stable, up to [Cumul], under weak head
+    reduction of the SCRUTINEE.  Three of the six branches need it, because
+    the conclusion type of [cumul_Proj] is built from the scrutinee [c] while
+    every rule of [conv_whnf] that applies speaks of its normal form [cn].
+
+    This is NOT the refutable "a comparison may be taken at any type index":
+    the two types here are tied to each other by the reduction [c ⇝w* cn]
+    that is a premise, and are not two types that happen to share a subject.
+    (That refutation, for the record, is at [Cumul]:
+    [tSort Type0 ≤A[Cumul] tSort Type1 : tSort Type2] holds by [cd_Sort],
+    whose bound is [super Type1 <= Type2], while the same comparison at
+    [tSort Type1] would need [super Type1 <= Type1].)  At [cn = c] it
+    degenerates to reflexivity at the projection type, which [complete_Refl]
+    proves from the sort typing premise.
+
+    It is parked rather than proved for the reason
+    Conversion/PCUICAlgoConvSubst.v records at [ConvCheckSubstLetStatement]:
+    it is a substitution congruence, here along a reduction of one of the
+    substituted terms, and the algorithmic relation admits none, weak head
+    normal forms not being stable under substitution.  [hO2] and
+    [red_typed_cumulSpec0] give the corresponding SPECIFICATION comparison at
+    once; turning that into an algorithmic one is (O8), which is what this
+    file is proving. *)
+Definition ProjTypeRedStatement : Type :=
+  forall Γ p mdecl idecl cdecl pdecl u args c cn s,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = ind_npars mdecl ->
+    Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+    red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) u) args) c cn ->
+    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+    Σ ;;; Γ ⊢ subst0 (cn :: List.rev args) pdecl.(proj_type)@[u]
+         ≤A[Cumul] subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s.
+
+(** When the two normal forms make both projections REDEXES, the two
+    contracta are comparable at the projection's type.  This is the
+    [cd_Construct] and [cd_CoFix] branches at once: those are the only two
+    shapes a weak head normal scrutinee can have that let [tProj] step, by
+    [wh_proj] and by [wh_cofix_proj] respectively, [wh_proj_c] being ruled
+    out by the scrutinee being normal.
+
+    Neither branch is free.  At [cd_Construct] the two contracta are the two
+    projected FIELDS, and the rule's [All3] compares the two spines at a list
+    [typs] that the rule constrains in no way at all, so nothing ties the
+    field comparison to the projection's type; recovering it means knowing
+    that a well typed constructor spine has its arguments at the
+    constructor's own argument types, which is the constructor spine analysis
+    of PCUICConstructSpine.v and not conversion.  At [cd_CoFix] the two
+    contracta are [tProj p (mkApps fn args)] for the two unfoldings, so the
+    branch is a CORECURSIVE step: it reduces the case to itself at a larger
+    term, and closing it needs the guarded coinduction this file does not
+    have.
+
+    The conclusion is pinned to the projection's OWN type and not asked at an
+    arbitrary common type of the two contracta, which is what keeps the
+    irrelevance refutation away: at an arbitrary type the statement would say
+    that a comparison holding at one type holds at any other the two subjects
+    have, and [cd_PI] refutes that.  Every variable of the conclusion is
+    pinned by a premise: [arg] and [arg'] by the two step premises, [cn] and
+    [cn'] by the [conv_whnf] premise and their typings, [u] and [args] by
+    those typings, [pdecl] by [declared_projection]. *)
+Definition ProjStepStatement : Type :=
+  forall Γ p mdecl idecl cdecl pdecl u args cn cn' arg arg',
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = ind_npars mdecl ->
+    whnf Σ Γ cn -> whnf Σ Γ cn' ->
+    Σ ;;; Γ |- cn : mkApps (tInd p.(proj_ind) u) args ->
+    Σ ;;; Γ |- cn' : mkApps (tInd p.(proj_ind) u) args ->
+    Σ ;;; Γ ⊢ cn ≤D[Conv] cn' : mkApps (tInd p.(proj_ind) u) args ->
+    Σ ;;; Γ |- tProj p cn ⇝w arg -> Σ ;;; Γ |- tProj p cn' ⇝w arg' ->
+    Σ ;;; Γ ⊢ arg ≤A[Conv] arg'
+         : subst0 (cn :: List.rev args) pdecl.(proj_type)@[u].
+
+(** The two branches whose projections are redexes, [cd_Construct] and
+    [cd_CoFix], share this shape: the scrutinee's normal form is not neutral,
+    so the projection is not a weak head normal form either, so it steps; one
+    step on each side is absorbed by [cc_red_prepend]; and what is left is
+    [ProjStepStatement] at the normal form's own projection type, moved to
+    the conclusion type by (O4) and [ProjTypeRedStatement]. *)
+Lemma complete_Proj_step
+  (hProjTyRed : ProjTypeRedStatement) (hProjStep : ProjStepStatement)
+  {Γ pb p mdecl idecl cdecl pdecl u args c cn cn'} :
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  #|args| = ind_npars mdecl ->
+  Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+  red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) u) args) c cn ->
+  whnf Σ Γ cn -> whnf Σ Γ cn' ->
+  (whne Σ Γ cn -> False) -> (whne Σ Γ cn' -> False) ->
+  Σ ;;; Γ |- cn : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ |- cn' : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ ⊢ cn ≤D[Conv] cn' : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ |- tProj p cn : subst0 (c :: List.rev args) pdecl.(proj_type)@[u] ->
+  Σ ;;; Γ |- tProj p cn' : subst0 (c :: List.rev args) pdecl.(proj_type)@[u] ->
+  Σ ;;; Γ ⊢ tProj p cn ≤A[pb] tProj p cn'
+       : subst0 (c :: List.rev args) pdecl.(proj_type)@[u].
+Proof using wfΣ hrel hO2 hWhnfOf hValid hO4.
+  intros hd hlen hc rc wcn wcn' hne hne' hcn hcn' hcd hpcn hpcn'.
+  destruct (whnf_or_step hpcn (fun h => hne (whnf_tProj_whne h))) as (v & sv).
+  destruct (whnf_or_step hpcn' (fun h => hne' (whnf_tProj_whne h))) as (v' & sv').
+  eapply cc_red_prepend; [exact sv|exact sv'|exact hpcn|exact hpcn'|].
+  destruct (hValid _ _ _ hpcn) as (sT & hT).
+  assert (hmove : Σ ;;; Γ ⊢ v ≤A[Conv] v'
+                   : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
+  { eapply hO4;
+      [exact (hProjStep Γ p mdecl idecl cdecl pdecl u args cn cn' v v'
+                hd hlen wcn wcn' hcn hcn' hcd sv sv')
+      |exact hT
+      |exact (hProjTyRed Γ p mdecl idecl cdecl pdecl u args c cn sT
+                hd hlen hc rc hT)]. }
+  destruct pb; [exact hmove|exact (hO6 Σ Γ _ _ _ hmove)].
+Qed.
+
+(** [cumul_Proj], goal 14, CLOSED modulo the four statements above, and the
+    two [ne_to_check] carries.  The six branches are the ones the banner of
+    this section lists. *)
+Lemma complete_Proj
+  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hNeInd : NeutralIndTypeStatement)
+  (hProjIrrel : ProjIrrelevantStatement)
+  (hProjTyRed : ProjTypeRedStatement)
+  (hProjStep : ProjStepStatement)
+  {Γ pb p c c' u mdecl idecl cdecl pdecl args} :
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  #|args| = ind_npars mdecl ->
+  Σ ;;; Γ ⊢ c ≤S[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ ⊢ c ≤A[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ ⊢ tProj p c ≤A[pb] tProj p c'
+       : subst0 (c :: List.rev args) pdecl.(proj_type)@[u].
+Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4.
+  intros hd hlen hcS hcA.
+  destruct (hSpecTyped _ _ _ _ _ hcS) as [hc hc'].
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_Proj typing Σ Γ pb p c c' u mdecl idecl cdecl pdecl args
+                 hd hlen hcS)) as [hpc hpc'].
+  depelim hcA.
+  rewrite (red_typed_at_whnf (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  clear r.
+  rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
+         w1 into wcn', c0 into hcd.
+  assert (hcn : Σ ;;; Γ |- cn : mkApps (tInd p.(proj_ind) u) args)
+    by exact (red_typed_target _ _ _ _ _ _ rc).
+  assert (hcn' : Σ ;;; Γ |- cn' : mkApps (tInd p.(proj_ind) u) args)
+    by exact (red_typed_target _ _ _ _ _ _ rc').
+  assert (hpcn : Σ ;;; Γ |- tProj p cn
+                 : subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+    by exact (whred_typed hpc (red_typed_whred (red_typed_proj hpc
+                (red_typed_whred rc)))).
+  assert (hpcn' : Σ ;;; Γ |- tProj p cn'
+                  : subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+    by exact (whred_typed hpc' (red_typed_whred (red_typed_proj hpc'
+                (red_typed_whred rc')))).
+  eapply (conv_check_red_l hO2 (red_typed_proj hpc (red_typed_whred rc))).
+  eapply (conv_check_red_r hO2 (red_typed_proj hpc' (red_typed_whred rc'))).
+  depelim hcd.
+  - (* cd_Refl *)
+    exact (complete_Refl hpcn).
+  - (* cd_ne: an applied inductive is not neutral *)
+    exfalso. exact (whne_tInd_False w0).
+  - (* cd_ne_type: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_ne_ind *)
+    destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+    noconf hhd. subst args0.
+    destruct (hNeInd Γ cn cn' p.(proj_ind) u args M w0 w1 hcn c0)
+      as (univ' & args' & hM & hlen' & hcnM).
+    subst M.
+    assert (hlen'' : #|args'| = ind_npars mdecl) by (rewrite hlen'; exact hlen).
+    assert (hprojM : Σ ;;; Γ |- tProj p cn
+                     : subst0 (cn :: List.rev args') pdecl.(proj_type)@[univ'])
+      by (eapply type_Proj; [exact hd|exact hcnM|exact hlen'']).
+    destruct (hValid _ _ _ hprojM) as (sM & hM).
+    eapply (ne_to_check hProdNe hShape
+              (cn_Proj typing Σ Γ Conv p cn cn' univ' mdecl idecl cdecl pdecl
+                 args' hd hlen'' c0) hM).
+    + apply whne_tProj. exact w0.
+    + apply whne_tProj. exact w1.
+    + exact hpcn.
+    + exact hpcn'.
+  - (* cd_PI *)
+    exact (complete_PI hpcn hpcn'
+             (hProjIrrel Γ p mdecl idecl cdecl pdecl u args c hd hlen hc i)).
+  - (* cd_eta_fun: its type is a product *)
+    exfalso. now apply mkApps_tProd_inv in H as [_ [=]].
+  - (* cd_eta_record *)
+    destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
+    noconf hhd.
+    assert (hdi : declared_inductive Σ p.(proj_ind) mdecl idecl)
+      by exact (proj1 (proj1 hd)).
+    assert (hdi0 : declared_inductive Σ ind mdecl0 idecl0)
+      by exact (proj1 (proj1 d)).
+    rewrite <- H0 in hdi0.
+    unshelve eapply declared_inductive_to_gen in hdi, hdi0; tea.
+    destruct (declared_inductive_inj hdi0 hdi) as [em ei].
+    assert (eind : ind = p.(proj_ind)) by (symmetry; exact H0).
+    assert (enargs : nargs = ind_npars mdecl0) by reflexivity.
+    clearbody ind nargs.
+    subst ind nargs mdecl0 idecl0. subst args0.
+    assert (enp : #|args| = p.(proj_npars))
+      by (rewrite hlen; exact (proj2 (proj2 hd))).
+    pose proof (hAl := Alli_nth_error _ _ _ _ _ _ a (proj1 (proj2 hd))).
+    cbn in hAl. rewrite enp in hAl.
+    assert (ep : mkProjection p.(proj_ind) p.(proj_npars) p.(proj_arg) = p)
+      by (destruct p; reflexivity).
+    rewrite ep in hAl.
+    destruct (hValid _ _ _ hpcn) as (sT & hT).
+    assert (hmove : Σ ;;; Γ ⊢ tProj p cn ≤A[Conv] tProj p cn'
+                    : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
+    { eapply hO4;
+        [exact hAl|exact hT
+        |exact (hProjTyRed Γ p mdecl idecl cdecl pdecl u args c cn sT
+                  hd hlen hc rc hT)]. }
+    destruct pb; [exact hmove|exact (hO6 Σ Γ _ _ _ hmove)].
+  - (* cd_Sort: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_Prod: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_Ind: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_Construct: both projections are redexes *)
+    eapply (complete_Proj_step hProjTyRed hProjStep hd hlen hc rc wcn wcn');
+      [exact (fun h => whne_tConstruct_False h)
+      |exact (fun h => whne_tConstruct_False h)
+      |exact hcn|exact hcn'| |exact hpcn|exact hpcn'].
+    eapply cd_Construct; eassumption.
+  - (* cd_CoFix: both projections are redexes *)
+    eapply (complete_Proj_step hProjTyRed hProjStep hd hlen hc rc wcn wcn');
+      [exact (fun h => whne_tCoFix_False (args := []) h)
+      |exact (fun h => whne_tCoFix_False (args := []) h)
+      |exact hcn|exact hcn'| |exact hpcn|exact hpcn'].
+    eapply cd_CoFix; eassumption.
+Qed.
+
+
+(* ========================================================================== *)
+(** * 5e. Goal 13, [cumul_Case]                                              *)
+(*                                                                            *)
+(*  Same shape as section 5d at the scrutinee, and the same first move:       *)
+(*  the conclusion type is normalised by [cc_red] on its own, the two         *)
+(*  scrutinees are normalised, and [wh_case] carries their reductions under   *)
+(*  the two case terms so that (O13) absorbs them.                            *)
+(*                                                                            *)
+(*  What is NOT the same is the split.  For a [tProj] the six rules of        *)
+(*  [conv_whnf] that conclude at an applied inductive each said something     *)
+(*  usable about the projection, so section 5d cases on the rule.  For a      *)
+(*  [tCase] they do not: what the algorithm does next with [tCase ci p cn brs] *)
+(*  depends on ONE thing, whether the scrutinee [cn] is neutral, since that   *)
+(*  is exactly when the case term is itself a weak head normal form           *)
+(*  ([whne_tCase] one way, [whnf_whne] and [whne_tCase_inv] the other).  So   *)
+(*  the split here is on whether each of the two case terms is normal, which  *)
+(*  [hWhnfOf] decides, and it has three outcomes, not six:                    *)
+(*                                                                            *)
+(*  - BOTH normal, so both scrutinees are neutral.  This is the branch        *)
+(*    [cn_Case] was written for, and it is [CaseNeutralStatement] below.      *)
+(*  - BOTH step, so each side is an iota redex or a cofix unfolding.  This is *)
+(*    [CaseStepStatement] below; one step on each side is absorbed by         *)
+(*    [cc_red_prepend], so no transitivity enters here either.                *)
+(*  - MIXED, one normal and one stepping.  [conv_whnf_ind_mixed] below shows  *)
+(*    this can only come from [cd_PI] or from [cd_eta_record]: every other    *)
+(*    rule that concludes at an applied inductive either equates the two      *)
+(*    normal forms, or carries neutrality of both, or gives both the same     *)
+(*    canonical head.  It is [CaseMixedStatement] below.                      *)
+(*                                                                            *)
+(*  The six rules therefore map onto the three outcomes: [cd_ne_ind] is       *)
+(*  always the first, [cd_Construct] and [cd_CoFix] always the second,        *)
+(*  [cd_Refl] is one or the other and never the third (the two sides then     *)
+(*  have the SAME scrutinee), and only [cd_PI] and [cd_eta_record] can        *)
+(*  produce the third.                                                        *)
+(* ========================================================================== *)
+
+Lemma whnf_tCase_whne {Γ ci pr t brs} :
+  whnf Σ Γ (tCase ci pr t brs) -> whne Σ Γ t.
+Proof using wfΣ hrel.
+  intro h. eapply whne_tCase_inv. eapply whnf_whne; [exact h|reflexivity].
+Qed.
+
+Lemma red_typed_case {Γ T ci pr t v brs} :
+  Σ ;;; Γ |- tCase ci pr t brs : T ->
+  whred (Σ := Σ) Γ t v ->
+  red_typed typing Σ Γ T (tCase ci pr t brs) (tCase ci pr v brs).
+Proof using hSR.
+  intros ht h. induction h as [t0|t0 w0 v0 s0 _ ih] in T, ht |- *.
+  - apply red_typed_refl. exact ht.
+  - eapply red_typed_step; [exact ht|exact (wh_case _ _ _ _ _ _ _ s0)|].
+    exact (ih _ (hSR _ _ _ _ ht (wh_case _ _ _ _ _ _ _ s0))).
+Qed.
+
+(** Two weak head normal forms compared at an applied inductive type that
+    DISAGREE on neutrality can only have been compared by [cd_PI] or by
+    [cd_eta_record].  This is what confines the mixed outcome, and it is the
+    one place where the rule by rule analysis of section 5d is still worth
+    doing here: [cd_Refl] equates the two, [cd_ne_ind] carries neutrality of
+    both, [cd_Construct] and [cd_CoFix] give both a canonical head and so
+    neither is neutral, and the remaining six rules cannot conclude at an
+    applied inductive at all. *)
+Lemma conv_whnf_ind_mixed {Γ pb t u i univ args} :
+  Σ ;;; Γ ⊢ t ≤D[pb] u : mkApps (tInd i univ) args ->
+  ((whne Σ Γ t × (whne Σ Γ u -> False))
+   + ((whne Σ Γ t -> False) × whne Σ Γ u)) ->
+  is_irrelevant typing Σ Γ (mkApps (tInd i univ) args)
+  + (∑ pr mdecl0 idecl0 cdecl0 pdecl0,
+       declared_projection Σ pr mdecl0 idecl0 cdecl0 pdecl0
+       × (pr.(proj_ind) = i)).
+Proof using Type.
+  intros h hmix. depelim h.
+  - (* cd_Refl: the two normal forms are equal *)
+    exfalso. destruct hmix as [[hx hy]|[hx hy]]; [exact (hy hx)|exact (hx hy)].
+  - (* cd_ne: an applied inductive is not neutral *)
+    exfalso. exact (whne_tInd_False w).
+  - (* cd_ne_type: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_ne_ind: both subjects are neutral *)
+    exfalso. destruct hmix as [[hx hy]|[hx hy]]; [exact (hy w0)|exact (hx w)].
+  - (* cd_PI *)
+    now left.
+  - (* cd_eta_fun: its type is a product *)
+    exfalso. now apply mkApps_tProd_inv in H as [_ [=]].
+  - (* cd_eta_record: the type is a RECORD *)
+    right. destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd _].
+    noconf hhd. do 5 eexists. split; [eassumption|reflexivity].
+  - (* cd_Sort: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_Prod: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_Ind: its type is a sort *)
+    exfalso. now apply mkApps_tSort_inv in H as [_ [=]].
+  - (* cd_Construct: neither subject is neutral *)
+    exfalso. destruct hmix as [[hx _]|[_ hy]];
+      [exact (whne_tConstruct_False hx)|exact (whne_tConstruct_False hy)].
+  - (* cd_CoFix: neither subject is neutral *)
+    exfalso. destruct hmix as [[hx _]|[_ hy]];
+      [exact (whne_tCoFix_False (args := []) hx)
+      |exact (whne_tCoFix_False (args := []) hy)].
+Qed.
+
+(** The branch [cn_Case] was written for: two NEUTRAL scrutinees, comparable
+    at the scrutinee type, make the two case terms comparable.  It is parked
+    whole, because [cn_Case] wants five things this case does not have, and
+    each of the five is a known open item rather than a step of the argument.
+
+    - The FOUR MIRROR premises, the return type judgement, the side
+      conditions and the branch typing at the right hand predicate [p'].
+      [cumul_Case] carries them only at [p].  They are inversion of the
+      typing of [tCase ci p' c' brs'], which this file has (from
+      [hSpecTyped]) but at the LEFT hand type [mkApps ptm (indices ++ [c])],
+      so the inversion has to peel a [type_Cumul] first; the design note at
+      [cn_Case] in Conversion/PCUICAlgoConv.v records why the rule carries
+      them.
+    - The SWAPPED scrutinee premise, [c' ~W[Conv] c] at the [p'] spine.  This
+      is the fourth mirror, and it is exactly what
+      [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v derives
+      from the parked [hCaseSym]; TO_REVIEW.md sections 56 and 58 record how
+      it was found.  It is symmetry, (O5), and not something the induction
+      hypothesis at the scrutinee supplies.
+    - The forward scrutinee premise at the RIGHT type.  The induction
+      hypothesis gives a checking comparison, and the neutral one it yields
+      through [cd_ne_ind] infers a type of its own that the rule leaves
+      existential; [cn_Case] pins the type to [p]'s own instance and
+      parameters.  This is the same obstruction [NeutralIndTypeStatement] of
+      section 5d isolates, and the same refutation applies to the naive
+      repair of retargeting a neutral comparison to another type.
+
+    Every variable of the conclusion is pinned by a premise: [cn] and [cn']
+    by their typings and by the [conv_whnf] premise, [c] by the two typings
+    of the case terms, [p'], [brs'] and [typs] by [cumul_predicate] and
+    [cumul_branches], [indices] by the side conditions.  The conclusion is at
+    the specification rule's OWN type and not at an arbitrary common type of
+    the two case terms, which is what keeps the irrelevance refutation away:
+    at an arbitrary type the statement would say that a comparison holding at
+    one type holds at any other the two subjects have, and [cd_PI] refutes
+    that. *)
+Definition CaseNeutralStatement : Type :=
+  forall Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl
+                         idecl indices predctx ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                       ptm brs ->
+    cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
+                    (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs'
+                   typs ->
+    Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    whne Σ Γ cn -> whne Σ Γ cn' ->
+    Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
+         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
+    Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
+    Σ ;;; Γ ⊢ tCase ci p cn brs ≤A[pb] tCase ci p' cn' brs'
+         : mkApps ptm (indices ++ [c]).
+
+(** Both case terms are redexes.  A weak head normal scrutinee that is not
+    neutral leaves [wh_case] blocked, so the step is [wh_iota], [wh_iota_irrel]
+    or [wh_cofix_case], and the statement says the two contracta are
+    comparable at the case's own type.
+
+    Neither of the two ways it arises is free.  At [wh_iota] the contracta are
+    the two [iota_red]s, and relating them means relating the branch bodies at
+    the branch type, which [cumul_branches] gives at the type list [typs] that
+    the rule constrains in no way at all, and instantiating the branch context
+    with the constructor's arguments, which is the constructor spine analysis
+    of PCUICConstructSpine.v and not conversion.  At [wh_cofix_case] the
+    contracta are two case terms again, on the two unfoldings, so the branch
+    is a CORECURSIVE step and closing it needs the guarded coinduction this
+    file does not have.  [wh_iota_irrel] is goal 21's own rule, which section
+    6 already records as the one reduction rule that is not a strategy step.
+
+    Every variable of the conclusion is pinned: [v] and [v'] by the two step
+    premises, and the type by the same premises that pin it in
+    [CaseNeutralStatement]. *)
+Definition CaseStepStatement : Type :=
+  forall Γ ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl v v',
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl
+                         idecl indices predctx ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                       ptm brs ->
+    cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
+                    (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs'
+                   typs ->
+    whnf Σ Γ cn -> whnf Σ Γ cn' ->
+    Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
+         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
+    Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
+    Σ ;;; Γ |- tCase ci p cn brs ⇝w v ->
+    Σ ;;; Γ |- tCase ci p' cn' brs' ⇝w v' ->
+    Σ ;;; Γ ⊢ v ≤A[Conv] v' : mkApps ptm (indices ++ [c]).
+
+(** One case term is normal and the other steps.  [conv_whnf_ind_mixed] above
+    confines this to two rules, and its conclusion is a premise here so that
+    whoever discharges the statement starts from that confinement rather than
+    re-deriving it.
+
+    Under [cd_PI] the scrutinee type is irrelevant, one scrutinee is neutral
+    and the other is a constructor or cofixpoint spine, and this is goal 21's
+    obstruction in another guise: [wh_iota_irrel] fires on the spine and
+    nothing fires on the neutral, so the two sides are related only if the
+    case's own type is irrelevant too, which does not follow (a record in an
+    irrelevant sort may still eliminate into a relevant one).  Under
+    [cd_eta_record] the scrutinee type is a record, the two scrutinees are
+    related projectionwise, and again one side reduces while the other does
+    not.
+
+    Every variable of the conclusion is pinned by a premise, exactly as in
+    [CaseNeutralStatement], and the conclusion is at the specification rule's
+    own type for the same reason. *)
+Definition CaseMixedStatement : Type :=
+  forall Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl
+                         idecl indices predctx ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                       ptm brs ->
+    cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
+                    (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs'
+                   typs ->
+    whnf Σ Γ cn -> whnf Σ Γ cn' ->
+    Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
+         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    ((whne Σ Γ cn × (whne Σ Γ cn' -> False))
+     + ((whne Σ Γ cn -> False) × whne Σ Γ cn')) ->
+    (is_irrelevant typing Σ Γ
+       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
+     + (∑ pr mdecl0 idecl0 cdecl0 pdecl0,
+          declared_projection Σ pr mdecl0 idecl0 cdecl0 pdecl0
+          × (pr.(proj_ind) = ci.(ci_ind)))) ->
+    Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
+    Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
+    Σ ;;; Γ ⊢ tCase ci p cn brs ≤A[pb] tCase ci p' cn' brs'
+         : mkApps ptm (indices ++ [c]).
+
+(** The three way split, at the two normalised scrutinees.  [hWhnfOf] is what
+    decides which of the three outcomes obtains, on each side independently:
+    the sequence it returns is empty exactly when the case term is already a
+    weak head normal form. *)
+Lemma complete_Case_at_whnf
+  (hCaseNe : CaseNeutralStatement) (hCaseStep : CaseStepStatement)
+  (hCaseMix : CaseMixedStatement)
+  {Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl} :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                       indices predctx ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                     ptm brs ->
+  cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
+                  (compare_universe Σ Conv) Γ p p' pty ps ->
+  cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs' typs ->
+  whnf Σ Γ cn -> whnf Σ Γ cn' ->
+  Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
+       : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
+  Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
+  Σ ;;; Γ ⊢ tCase ci p cn brs ≤A[pb] tCase ci p' cn' brs'
+       : mkApps ptm (indices ++ [c]).
+Proof using wfΣ hrel hO2 hWhnfOf.
+  cbn zeta. intros hdecl hret hside hbrty hpred hbrs wcn wcn' hcn hcn' hcd
+    htcn htcn'.
+  destruct (hWhnfOf _ _ _ htcn) as (v & rv & wv).
+  destruct (hWhnfOf _ _ _ htcn') as (v' & rv' & wv').
+  depelim rv; depelim rv'.
+  - (* both sides are already normal, so both scrutinees are neutral *)
+    exact (hCaseNe Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl
+             idecl hdecl hret hside hbrty hpred hbrs hcn hcn'
+             (whnf_tCase_whne wv) (whnf_tCase_whne wv') hcd htcn htcn').
+  - (* the right side steps, the left one does not *)
+    assert (hmix : (whne Σ Γ cn × (whne Σ Γ cn' -> False))
+                   + ((whne Σ Γ cn -> False) × whne Σ Γ cn')).
+    { left. split; [exact (whnf_tCase_whne wv)|].
+      intro hn. exact (whne_whred1 (hrel := hrel) (whne_tCase _ _ _ _ _ _ hn) w). }
+    exact (hCaseMix Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl
+             idecl hdecl hret hside hbrty hpred hbrs wcn wcn' hcn hcn' hcd hmix
+             (conv_whnf_ind_mixed hcd hmix) htcn htcn').
+  - (* the left side steps, the right one does not *)
+    assert (hmix : (whne Σ Γ cn × (whne Σ Γ cn' -> False))
+                   + ((whne Σ Γ cn -> False) × whne Σ Γ cn')).
+    { right. split; [|exact (whnf_tCase_whne wv')].
+      intro hn. exact (whne_whred1 (hrel := hrel) (whne_tCase _ _ _ _ _ _ hn) w). }
+    exact (hCaseMix Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl
+             idecl hdecl hret hside hbrty hpred hbrs wcn wcn' hcn hcn' hcd hmix
+             (conv_whnf_ind_mixed hcd hmix) htcn htcn').
+  - (* both sides step *)
+    assert (hstep : Σ ;;; Γ ⊢ v0 ≤A[Conv] v1
+                    : mkApps (it_mkLambda_or_LetIn
+                                (case_predicate_context ci.(ci_ind) mdecl idecl p)
+                                p.(preturn)) (indices ++ [c]))
+      by exact (hCaseStep Γ ci p p' pty ps c cn cn' brs brs' typs indices mdecl
+                  idecl v0 v1 hdecl hret hside hbrty hpred hbrs wcn wcn' hcn
+                  hcn' hcd htcn htcn' w w0).
+    eapply cc_red_prepend; [exact w|exact w0|exact htcn|exact htcn'|].
+    destruct pb; [exact hstep|exact (hO6 Σ Γ _ _ _ hstep)].
+Qed.
+
+(** [cumul_Case], goal 13, CLOSED modulo the three statements above.  The
+    scrutinees are normalised, [wh_case] carries their reductions under the
+    two case terms, (O13) absorbs them, and [complete_Case_at_whnf] does the
+    rest.  No transitivity is used. *)
+Lemma complete_Case
+  (hCaseNe : CaseNeutralStatement) (hCaseStep : CaseStepStatement)
+  (hCaseMix : CaseMixedStatement)
+  {Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl} :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                       indices predctx ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+                     ptm brs ->
+  cumul_predicate
+    (fun Δ t u A => (Σ ;;; Δ ⊢ t ≤S[Conv] u : A) × (Σ ;;; Δ ⊢ t ≤A[Conv] u : A))
+    (compare_universe Σ Conv) Γ p p' pty ps ->
+  Σ ;;; Γ ⊢ c ≤S[Conv] c'
+       : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ⊢ c ≤A[Conv] c'
+       : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  cumul_branches
+    (fun Δ t u A => (Σ ;;; Δ ⊢ t ≤S[Conv] u : A) × (Σ ;;; Δ ⊢ t ≤A[Conv] u : A))
+    Γ p brs brs' typs ->
+  Σ ;;; Γ ⊢ tCase ci p c brs ≤A[pb] tCase ci p' c' brs'
+       : mkApps ptm (indices ++ [c]).
+Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped.
+  cbn zeta. intros hdecl hret hside hbrty hpred hcS hcA hbrs.
+  assert (hpredS : cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A)
+                     (compare_universe Σ Conv) Γ p p' pty ps)
+    by exact (cumul_predicate_impl hpred (fun _ _ _ _ h => fst h)).
+  assert (hbrsS : cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A)
+                    Γ p brs brs' typs)
+    by exact (cumul_branches_impl hbrs (fun _ _ _ _ h => fst h)).
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_Case typing Σ Γ pb ci p p' pty ps c c' brs brs' typs
+                 indices mdecl idecl hdecl hret hside hbrty hpredS hcS hbrsS))
+    as [htc htc'].
+  depelim hcA.
+  rewrite (red_typed_at_whnf (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  clear r.
+  rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
+         w1 into wcn', c0 into hcd.
+  assert (hcn : Σ ;;; Γ |- cn
+                : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
+    by exact (red_typed_target _ _ _ _ _ _ rc).
+  assert (hcn' : Σ ;;; Γ |- cn'
+                 : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
+    by exact (red_typed_target _ _ _ _ _ _ rc').
+  assert (htcn : Σ ;;; Γ |- tCase ci p cn brs
+                 : mkApps (it_mkLambda_or_LetIn
+                             (case_predicate_context ci.(ci_ind) mdecl idecl p)
+                             p.(preturn)) (indices ++ [c]))
+    by exact (whred_typed htc (red_typed_whred (red_typed_case htc
+                (red_typed_whred rc)))).
+  assert (htcn' : Σ ;;; Γ |- tCase ci p' cn' brs'
+                  : mkApps (it_mkLambda_or_LetIn
+                              (case_predicate_context ci.(ci_ind) mdecl idecl p)
+                              p.(preturn)) (indices ++ [c]))
+    by exact (whred_typed htc' (red_typed_whred (red_typed_case htc'
+                (red_typed_whred rc')))).
+  eapply (conv_check_red_l hO2 (red_typed_case htc (red_typed_whred rc))).
+  eapply (conv_check_red_r hO2 (red_typed_case htc' (red_typed_whred rc'))).
+  exact (complete_Case_at_whnf hCaseNe hCaseStep hCaseMix hdecl hret hside hbrty
+           (cumul_predicate_impl hpred (fun _ _ _ _ h => snd h))
+           (cumul_branches_impl hbrs (fun _ _ _ _ h => snd h))
+           wcn wcn' hcn hcn' hcd htcn htcn').
+Qed.
+
+(* ========================================================================== *)
 (** * 6. What (O8) still costs                                                *)
 (*                                                                            *)
 (*  The thirteen cases this file does not close, and the half of a            *)
@@ -1555,19 +2327,52 @@ Qed.
 (*    is left there is [ConstBodyInstanceStatement], congruence of the        *)
 (*    algorithm under universe instance substitution.                         *)
 (*                                                                            *)
-(*  - Goals 9, 13, 14, [cumul_App], [cumul_Case] and [cumul_Proj]: each has   *)
-(*    a subject that CAN be a redex (an application whose head is a lambda, a *)
-(*    case or a projection on a constructor spine), so each splits on whether *)
-(*    the term is neutral or steps, and the stepping branch needs             *)
-(*    transitivity, hence [ConvWhnfTransStatement].  The neutral branch is    *)
-(*    not free either, and this is worth stating: [cn_App], [cn_Case] and     *)
-(*    [cn_Proj] each want their head or scrutinee compared at the NEUTRAL     *)
-(*    layer, while the induction hypothesis supplies only a CHECKING          *)
-(*    comparison.  Recovering one from the other is not mere inversion:       *)
-(*    a checking comparison between two neutrals can also come from           *)
-(*    [cd_Refl], [cd_PI], [cd_eta_fun] or [cd_eta_record], and only the three *)
-(*    [cd_ne] rules hand back a [~W].  So these three need the neutral        *)
-(*    completeness of the algorithm and not just a case split.                *)
+(*  - Goal 9, [cumul_App], has a subject that CAN be a redex, an application  *)
+(*    whose head is a lambda, so it splits on whether the term is neutral or  *)
+(*    steps.  The neutral branch is not free either, and this is worth        *)
+(*    stating: [cn_App] wants its head compared at the NEUTRAL layer, while   *)
+(*    the induction hypothesis supplies only a CHECKING comparison.           *)
+(*    Recovering one from the other is not mere inversion: a checking         *)
+(*    comparison between two neutrals can also come from [cd_Refl],           *)
+(*    [cd_PI], [cd_eta_fun] or [cd_eta_record], and only the three [cd_ne]    *)
+(*    rules hand back a [~W].  So it needs the neutral completeness of the    *)
+(*    algorithm and not just a case split.  Sections 5d and 5e carry that     *)
+(*    split out in full for the other two members of the group, goals 14 and  *)
+(*    13, and no transitivity turned out to be needed in either: each branch  *)
+(*    either closes outright or reduces both sides by the SAME number of      *)
+(*    steps, which [cc_red_prepend] and (O13) absorb.                         *)
+(*                                                                            *)
+(*  - Goal 13, [cumul_Case], is CLOSED by section 5e, down to three           *)
+(*    statements.  The split there is NOT the rule by rule one of section     *)
+(*    5d: what the algorithm does next with a [tCase] depends only on         *)
+(*    whether the scrutinee is neutral, since that is exactly when the case   *)
+(*    term is itself a weak head normal form, so the outcomes are three, both *)
+(*    sides normal ([CaseNeutralStatement], the branch [cn_Case] was written  *)
+(*    for), both sides stepping ([CaseStepStatement], an iota redex or a      *)
+(*    cofix unfolding on each side), and one of each ([CaseMixedStatement]).  *)
+(*    [conv_whnf_ind_mixed] shows the third can only come from [cd_PI] or     *)
+(*    [cd_eta_record], so the mixed residue is confined to proof irrelevance  *)
+(*    and record eta.  The first of the three is the largest: [cn_Case] wants *)
+(*    its four MIRROR premises at [p'], which [cumul_Case] does not carry,    *)
+(*    the SWAPPED scrutinee premise, which is (O5) and which                  *)
+(*    Conversion/PCUICSymAudit.v traces to [hCaseSym], and the forward        *)
+(*    scrutinee premise at the type [cn_Case] pins, which is the obstruction  *)
+(*    [NeutralIndTypeStatement] isolates in section 5d.                       *)
+(*                                                                            *)
+(*  - Goal 14, [cumul_Proj], is CLOSED by section 5d, down to four            *)
+(*    statements, one per branch that does not close outright.  Read the      *)
+(*    banner of that section for the six way case analysis; in brief          *)
+(*    [cd_Refl] closes outright, [cd_ne_ind] costs                            *)
+(*    [NeutralIndTypeStatement] (the SHAPE of the inferred type of a neutral  *)
+(*    comparison, [cd_ne_ind] leaving it existential; the retargeting one     *)
+(*    would rather have is refuted at the statement), [cd_PI] costs           *)
+(*    [ProjIrrelevantStatement] (the field type of an irrelevant record is    *)
+(*    irrelevant, a property of the DECLARATION and not of conversion),       *)
+(*    [cd_eta_record] costs [ProjTypeRedStatement] (stability of the          *)
+(*    projection type under reduction of the scrutinee, which the two         *)
+(*    stepping branches use as well), and [cd_Construct] and [cd_CoFix] cost  *)
+(*    [ProjStepStatement], the constructor spine analysis in the first case   *)
+(*    and a corecursive step in the second.                                   *)
 (*                                                                            *)
 (*  - Goal 16, [cumul_CoFix], is CLOSED, by [complete_CoFix], and it is the   *)
 (*    one case in this group that does NOT go through [ne_to_check].  A bare  *)
