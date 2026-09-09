@@ -1019,7 +1019,15 @@ Section OpenStatements.
      produces the [red_typed] sequence from termination, progress and (O1) at
      [whred1], and (O8) has to build [cc_red] derivations anyway. *)
 
-  (** (O6) [Conv] is contained in [Cumul].  Upstream this is
+  (** (O6) [Conv] is contained in [Cumul].
+
+      PROVED, in Conversion/PCUICAlgoConvProps.v as [conv_implies_cumul],
+      under no hypothesis beyond [cf] and [Σ].  The note below describes what
+      the proof is and is kept for that; it is not a statement of work
+      outstanding.  Not recording the proof here once cost a round of
+      duplicated effort, which is why this paragraph is now first.
+
+      Upstream this is
       [eq_term_leq_term], a one-line [eq_term_upto_univ_impl].  Typed it is a
       mutual induction over [conv_mutrect] plus
       [compare_sort Σ Conv ⊆ compare_sort Σ Cumul].  [cd_Ind] and

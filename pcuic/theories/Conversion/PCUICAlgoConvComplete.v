@@ -62,7 +62,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICSN PCUICNormal
-     PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress
+     PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSigmaCalculus PCUICWeakeningTyp.
 
 Set Default Goal Selector "!".
@@ -100,13 +100,21 @@ Context (hSpecTyped : forall Γ pb t u A,
     whose five global-head cases are closed on this branch. *)
 Context (hValid : forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s).
 
+(** The one case Conversion/PCUICAlgoConvRename.v parks, reached here through
+    the weakening of a strategy step that the eta case of section 5b needs. *)
+Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
+
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 Context (hO4 : forall Γ pb t u A B s,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
             Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
 
-(** (O6).  A mutual induction over [conv_mutrect]; not proved yet. *)
-Context (hO6 : @ConvImpliesCumulStatement cf).
+(** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is
+    this statement verbatim, ending in [Qed.] under no hypothesis beyond [cf]
+    and [Σ].  It was parked here as an assumption for a while because the
+    (O6) note in PCUICAlgoConv.v's [OpenStatements] section describes what the
+    proof should be without recording that it exists, unlike the (O4) note. *)
+Definition hO6 : @ConvImpliesCumulStatement cf := @conv_implies_cumul cf.
 
 (* ========================================================================== *)
 (** * 1. A strategy step is an algorithmic conversion                         *)
@@ -247,13 +255,15 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Sixteen of the twenty nine here, and transitivity in section 4 makes      *)
-(*  seventeen: the nine reduction rules that are strategy steps, the three    *)
-(*  structural rules other than symmetry, the two type formers,               *)
-(*  [cumul_Construct] and [cumul_Lambda].  [cumul_Ind] is closed at a sort,   *)
-(*  which is the only type its algorithmic rule concludes at, and             *)
-(*  [cumul_LetIn] is closed down to one substitution hypothesis, stated and   *)
-(*  argued for in section 3d.  Each lemma is stated in exactly                *)
+(*  Eighteen of the twenty nine here; transitivity in section 4 and eta in    *)
+(*  section 5b make twenty: the nine reduction rules that are strategy        *)
+(*  steps, the three structural rules other than symmetry, the two type       *)
+(*  formers, [cumul_Construct], [cumul_Lambda], [cumul_LetIn],                *)
+(*  [cumul_Fix] and [cumul_η_fun].  Two more are closed in PART:              *)
+(*  [cumul_Ind] at a sort, which is the only type its algorithmic rule        *)
+(*  concludes at, and [cumul_Const] at an OPAQUE constant, a transparent one  *)
+(*  not being neutral.  [cumul_LetIn] rests on one substitution hypothesis,   *)
+(*  stated and argued for in section 3d.  Each lemma is stated in exactly     *)
 (*  the shape the corresponding case of [cumulSpec0_ind_all] presents, so     *)
 (*  that assembling the induction is mechanical once the rest are settled.    *)
 (*  What is left, and why, is listed at the end of the file.                  *)
@@ -266,7 +276,7 @@ Lemma complete_step {Γ pb t v A} :
   Σ ;;; Γ ⊢ t ≤S[pb] v : A ->
   Σ ;;; Γ |- t ⇝w v ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hs st.
   destruct (hSpecTyped _ _ _ _ _ hs) as [ht _].
   destruct (hValid _ _ _ ht) as (s & hA).
@@ -282,7 +292,7 @@ Lemma complete_beta {Γ pb na A t a B} :
   Σ ;;; Γ ,, vass na A |- t : B ->
   Σ ;;; Γ |- a : A ->
   Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤A[pb] t {0 := a} : B {0 := a}.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hj ht ha.
   apply complete_step; [now eapply cumul_beta|apply wh_beta].
 Qed.
@@ -292,7 +302,7 @@ Lemma complete_zeta {Γ pb na A t a B} :
   lift_typing typing Σ Γ (j_vdef na a A) ->
   Σ ;;; Γ ,, vdef na a A |- t : B ->
   Σ ;;; Γ ⊢ tLetIn na a A t ≤A[pb] t {0 := a} : B {0 := a}.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hj ht.
   apply complete_step; [now eapply cumul_zeta|apply wh_zeta].
 Qed.
@@ -303,7 +313,7 @@ Lemma complete_rel {Γ pb i body decl} :
   nth_error Γ i = Some decl ->
   decl_body decl = Some body ->
   Σ ;;; Γ ⊢ tRel i ≤A[pb] lift0 (S i) body : lift0 (S i) (decl_type decl).
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hwf he hb.
   apply complete_step; [now eapply cumul_rel|exact (rel_whred1 he hb)].
 Qed.
@@ -328,7 +338,7 @@ Lemma complete_iota_rel {Γ pb ci mdecl idecl c u args p ps brs br indices} :
   Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs
        ≤A[pb] iota_red ci.(ci_npar) p args br
        : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c u) args]).
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   cbn zeta. intros hdecl hty hirrel hret hside hbr hnth hlen.
   apply complete_step.
   - now eapply cumul_iota_rel.
@@ -345,7 +355,7 @@ Lemma complete_fix {Γ pb mfix idx args narg fn arg Targ T} :
   Σ ;;; Γ |- arg : Targ ->
   is_relevant typing Σ Γ Targ ->
   Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤A[pb] mkApps fn args : T.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty hu hc he ha hr.
   apply complete_step.
   - now eapply cumul_fix.
@@ -358,7 +368,7 @@ Lemma complete_cofix_case {Γ pb ip p mfix idx args narg fn brs T} :
   unfold_cofix mfix idx = Some (narg, fn) ->
   Σ ;;; Γ ⊢ tCase ip p (mkApps (tCoFix mfix idx) args) brs
        ≤A[pb] tCase ip p (mkApps fn args) brs : T.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty hu.
   apply complete_step; [now eapply cumul_cofix_case|now eapply wh_cofix_case].
 Qed.
@@ -369,7 +379,7 @@ Lemma complete_cofix_proj {Γ pb p mfix idx args narg fn T} :
   unfold_cofix mfix idx = Some (narg, fn) ->
   Σ ;;; Γ ⊢ tProj p (mkApps (tCoFix mfix idx) args)
        ≤A[pb] tProj p (mkApps fn args) : T.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty hu.
   apply complete_step; [now eapply cumul_cofix_proj|now eapply wh_cofix_proj].
 Qed.
@@ -380,7 +390,7 @@ Lemma complete_delta {Γ pb c decl body u} :
   Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
   decl.(cst_body) = Some body ->
   Σ ;;; Γ ⊢ tConst c u ≤A[pb] body@[u] : decl.(cst_type)@[u].
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hd hty hb.
   apply complete_step; [now eapply cumul_delta|now eapply wh_delta].
 Qed.
@@ -390,7 +400,7 @@ Lemma complete_proj {Γ pb p args u arg T} :
   Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
   nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
   Σ ;;; Γ ⊢ tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) ≤A[pb] arg : T.
-Proof using wfΣ hSR hO2 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty he.
   apply complete_step; [now eapply cumul_proj|now eapply wh_proj].
 Qed.
@@ -762,7 +772,7 @@ Lemma cc_red_type_prepend {Γ pb t u A A1 s} :
   Σ ;;; Γ |- A ⇝w A1 ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A1 ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A.
-Proof using wfΣ hSR hO2 hO4 hO6 hWhnfOf.
+Proof using wfΣ hSR hO2 hO4 hWhnfOf.
   intros hA st h.
   assert (hS : Σ ;;; Γ |- tSort s : tSort (Sort.super s))
     by (apply type_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort wfΣ hA)]).
@@ -829,7 +839,7 @@ Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement)
   Σ ;;; Γ ,, vdef na t ty ⊢ u ≤S[Conv] u' : codom ->
   Σ ;;; Γ ,, vdef na t ty ⊢ u ≤A[Conv] u' : codom ->
   Σ ;;; Γ ⊢ tLetIn na t ty u ≤A[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom.
-Proof using wfΣ hSR hO2 hO4 hO6 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hO4 hWhnfOf hSpecTyped hValid.
   intros hna hj htS htA htyS htyA huS huA.
   destruct (hSpecTyped _ _ _ _ _ htS) as [htt htt'].
   destruct (hSpecTyped _ _ _ _ _ huS) as [huu huu'].
@@ -960,6 +970,22 @@ Definition WhnfTypeShapeStatement : Type :=
     ((∑ s0, A = tSort s0) + (∑ na A0 B0, A = tProd na A0 B0))
     + ((∑ i univ args, A = mkApps (tInd i univ) args) + whne Σ Γ A).
 
+(** [WhnfTypeShapeStatement] is NOT a new species of debt.
+    Conversion/PCUICWhnfTypeShape.v proves it, [whnf_type_shape], from three
+    narrower statements: [no_ctor_spine_type_at_sort], which (O4) already
+    assumes as [hConstr] and which Conversion/PCUICTypeShape.v reduces to two
+    statements about inductive arities; [no_lambda_at_sort]; and
+    [no_cofix_spine_at_sort].  The last two are split there into a typing half,
+    proved, and a conversion half, [no_prod_chain_to_sort] and
+    [no_cofix_chain_to_sort], each saying only that no chain of [Cumul] steps
+    takes the head's own type to a sort.  The primitive case needs nothing at
+    all, [type_Prim] being commented out on this branch. *)
+Definition whnf_type_shape_of
+  (hCtor : @no_ctor_spine_type_at_sort cf Σ)
+  (hLam : @no_lambda_at_sort cf Σ)
+  (hCoFix : @no_cofix_spine_at_sort cf Σ) : WhnfTypeShapeStatement
+  := @whnf_type_shape cf Σ wfΣ hCtor hLam hCoFix.
+
 (** Two neutrals with a neutral comparison are comparable at ANY well formed
     type.  Three of the four shapes are one of the algorithm's own rules; the
     fourth is eta. *)
@@ -1056,6 +1082,207 @@ Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   - exact hu.
 Qed.
 
+(** A bare fixpoint is ALWAYS neutral: with no arguments the recursive one is
+    never reached, so [whne_tFix_short] applies whenever the fixpoint unfolds
+    and [whne_tFix_undef] when it does not.  This is what makes [cumul_Fix]
+    close outright rather than splitting into a neutral half and a stepping
+    half the way [cumul_App], [cumul_Case] and [cumul_Proj] do: those three
+    have a subject that can be a redex, and a bare [tFix] cannot. *)
+Lemma whne_tFix_bare {Γ mfix idx} : whne Σ Γ (tFix mfix idx).
+Proof using Type.
+  destruct (unfold_fix mfix idx) as [[narg fn]|] eqn:e.
+  - eapply (whne_tFix_short _ _ _ _ [] narg fn e). now destruct narg.
+  - eapply (whne_tFix_undef _ _ _ _ [] e).
+Qed.
+
+(** [cumul_Fix], goal 15, CLOSED. *)
+Lemma complete_Fix
+  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  {Γ pb mfix mfix' idx decl} :
+  nth_error mfix idx = Some decl ->
+  wf_local Σ Γ ->
+  fix_guard Σ Γ mfix -> fix_guard Σ Γ mfix' ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
+  wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A) Γ mfix mfix' ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
+  Σ ;;; Γ ⊢ tFix mfix idx ≤A[pb] tFix mfix' idx : decl.(dtype).
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+  intros hnth hwf hg hg' ht hb ht' hb' hwfx hwfx' hcvS hcvA.
+  destruct (hSpecTyped _ _ _ _ _
+              (cumul_Fix typing Σ Γ pb mfix mfix' idx decl hnth hwf hg hg'
+                 ht hb ht' hb' hwfx hwfx' hcvS)) as [hty hty'].
+  destruct (hValid _ _ _ hty) as (sM & hM).
+  eapply (ne_to_check hProdNe hShape
+            (cn_Fix typing Σ Γ Conv mfix mfix' idx decl hnth hwf hg hg'
+               ht hb ht' hb' hwfx hwfx' hcvA) hM).
+  - exact whne_tFix_bare.
+  - exact whne_tFix_bare.
+  - exact hty.
+  - exact hty'.
+Qed.
+
+(** The dual of [cc_red_prepend]: a strategy step in front of BOTH sides can
+    also be removed.  This is where determinism does the work.  [cc_red] is the
+    only rule of the checking layer, so the derivation reduces [t] to a weak
+    head normal form; [t] takes a step, so it is not one already, so that
+    reduction is not empty; and its first step is [t ⇝w t1] by [whred1_det].
+    Removing it leaves the rest of the same sequence. *)
+Lemma cc_red_strip {Γ pb t t1 u u1 A} :
+  Σ ;;; Γ |- t ⇝w t1 -> Σ ;;; Γ |- u ⇝w u1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
+  Σ ;;; Γ ⊢ t1 ≤A[pb] u1 : A.
+Proof using wfΣ hrel.
+  intros st su h. depelim h.
+  rename r0 into rt, r1 into ru, w0 into wt, w1 into wu.
+  assert (rt1 : red_typed typing Σ Γ B t1 t').
+  { depelim rt.
+    - exfalso. exact (whnf_whred1 (hrel := hrel) wt st).
+    - rewrite (whred1_det (hrel := hrel) st w0). exact rt. }
+  assert (ru1 : red_typed typing Σ Γ B u1 u').
+  { depelim ru.
+    - exfalso. exact (whnf_whred1 (hrel := hrel) wu su).
+    - rewrite (whred1_det (hrel := hrel) su w0). exact ru. }
+  eapply cc_red; [exact t0|exact r|exact w|exact rt1|exact wt|exact ru1|exact wu|].
+  exact c.
+Qed.
+
+(** One-sided strips.  [cc_red_strip] above needs both sides to step, and the
+    eta case needs to walk two reduction sequences of DIFFERENT lengths, so
+    each side is peeled on its own. *)
+Lemma cc_red_strip_l {Γ pb t t1 u A} :
+  Σ ;;; Γ |- t ⇝w t1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t1 ≤A[pb] u : A.
+Proof using wfΣ hrel.
+  intros st h. depelim h.
+  rename r0 into rt, r1 into ru, w0 into wt, w1 into wu.
+  assert (rt1 : red_typed typing Σ Γ B t1 t').
+  { depelim rt.
+    - exfalso. exact (whnf_whred1 (hrel := hrel) wt st).
+    - rewrite (whred1_det (hrel := hrel) st w0). exact rt. }
+  eapply cc_red; [exact t0|exact r|exact w|exact rt1|exact wt|exact ru|exact wu|].
+  exact c.
+Qed.
+
+Lemma cc_red_strip_r {Γ pb t u u1 A} :
+  Σ ;;; Γ |- u ⇝w u1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤A[pb] u1 : A.
+Proof using wfΣ hrel.
+  intros su h. depelim h.
+  rename r0 into rt, r1 into ru, w0 into wt, w1 into wu.
+  assert (ru1 : red_typed typing Σ Γ B u1 u').
+  { depelim ru.
+    - exfalso. exact (whnf_whred1 (hrel := hrel) wu su).
+    - rewrite (whred1_det (hrel := hrel) su w0). exact ru. }
+  eapply cc_red; [exact t0|exact r|exact w|exact rt|exact wt|exact ru1|exact wu|].
+  exact c.
+Qed.
+
+Lemma cc_red_strip_whred_l {Γ pb t t1 u A} :
+  whred (Σ := Σ) Γ t t1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t1 ≤A[pb] u : A.
+Proof using wfΣ hrel.
+  induction 1 as [t0|t0 w0 v0 s0 _ ih]; [exact (fun h => h)|].
+  intro h. exact (ih (cc_red_strip_l s0 h)).
+Qed.
+
+Lemma cc_red_strip_whred_r {Γ pb t u u1 A} :
+  whred (Σ := Σ) Γ u u1 ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤A[pb] u1 : A.
+Proof using wfΣ hrel.
+  induction 1 as [u0|u0 w0 v0 s0 _ ih]; [exact (fun h => h)|].
+  intro h. exact (ih (cc_red_strip_r s0 h)).
+Qed.
+
+(** ** 5b. Eta, goal 28
+
+    [cd_eta_fun] demands that both subjects be weak head normal forms, and
+    [cumul_η_fun] carries no such premise, so the case has to normalise both
+    sides and move the rule's eta premise along with them.  Moving it is what
+    the one-sided strips above are for: the eta premise compares two
+    APPLICATIONS of the lifted subjects, and a step of a subject becomes a
+    step of the application by [wh_app], so the premise for the normal forms
+    is the given premise with those steps peeled off. *)
+
+(** One step, weakened by one assumption.  This is [whred1_rename] of
+    Conversion/PCUICAlgoConvRename.v at the one renaming that matters here.
+    It is the only place this file needs that file's parked hypothesis. *)
+Lemma whred1_lift1 {Γ na A t v} :
+  wf_local Σ Γ -> wf_local Σ (Γ ,, vass na A) ->
+  closedn #|Γ| t ->
+  Σ ;;; Γ |- t ⇝w v ->
+  Σ ;;; Γ ,, vass na A |- lift0 1 t ⇝w lift0 1 v.
+Proof using wfΣ hIotaIrrelRen.
+  intros wf wext hcl st.
+  assert (rc : ren_change (Σ := Σ) Γ (Γ ,, vass na A) (lift_renaming 1 0)).
+  { exact (weakening_ren_change (Γ := Γ) (Γ' := [vass na A]) (Δ := []) wf wext). }
+  rewrite !lift_rename.
+  exact (whred1_rename hIotaIrrelRen rc st hcl).
+Qed.
+
+(** A whole sequence, weakened the same way.  The typing is threaded only to
+    keep the closedness premise supplied at each step. *)
+Lemma whred_lift1 {Γ na A T t v} :
+  wf_local Σ Γ -> wf_local Σ (Γ ,, vass na A) ->
+  Σ ;;; Γ |- t : T ->
+  whred (Σ := Σ) Γ t v ->
+  whred (Σ := Σ) (Γ ,, vass na A) (lift0 1 t) (lift0 1 v).
+Proof using wfΣ hSR hIotaIrrelRen.
+  intros wf wext hty h.
+  induction h as [t0|t0 w0 v0 s0 _ ih] in T, hty |- *; [constructor|].
+  econstructor.
+  - exact (whred1_lift1 wf wext (subject_closed hty) s0).
+  - exact (ih _ (hSR _ _ _ _ hty s0)).
+Qed.
+
+(** A sequence under an application, by [wh_app]. *)
+Lemma whred_app_l {Γ f f' a} :
+  whred (Σ := Σ) Γ f f' -> whred (Σ := Σ) Γ (tApp f a) (tApp f' a).
+Proof using Type.
+  induction 1 as [f0|f0 g0 h0 s0 _ ih]; [constructor|].
+  econstructor; [exact (wh_app _ _ _ _ _ s0)|exact ih].
+Qed.
+
+(** [cumul_η_fun], goal 28, CLOSED. *)
+Lemma complete_eta_fun {Γ pb na t u A B} :
+  lift_typing typing Σ Γ (j_vass na A) ->
+  Σ ;;; Γ |- t : tProd na A B ->
+  Σ ;;; Γ |- u : tProd na A B ->
+  Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0)
+       ≤A[Conv] tApp (lift0 1 u) (tRel 0) : B ->
+  Σ ;;; Γ ⊢ t ≤A[pb] u : tProd na A B.
+Proof using wfΣ hrel hSR hO2 hWhnfOf hValid hIotaIrrelRen.
+  intros hj ht hu heta.
+  assert (wf : wf_local Σ Γ) by exact (typing_wf_local ht).
+  assert (wext : wf_local Σ (Γ ,, vass na A))
+    by exact (All_local_env_snoc (decl := vass na A) wf hj).
+  destruct (hWhnfOf _ _ _ ht) as (t' & rt & wt).
+  destruct (hWhnfOf _ _ _ hu) as (u' & ru & wu).
+  destruct (hValid _ _ _ ht) as (s & hP).
+  eapply cc_red.
+  - exact hP.
+  - apply red_typed_refl. exact hP.
+  - apply whnf_tProd.
+  - exact rt.
+  - exact wt.
+  - exact ru.
+  - exact wu.
+  - eapply cd_eta_fun.
+    + exact hj.
+    + exact (red_typed_target _ _ _ _ _ _ rt).
+    + exact (red_typed_target _ _ _ _ _ _ ru).
+    + exact wt.
+    + exact wu.
+    + eapply cc_red_strip_whred_r;
+        [exact (whred_app_l (whred_lift1 wf wext hu (red_typed_whred ru)))|].
+      eapply cc_red_strip_whred_l;
+        [exact (whred_app_l (whred_lift1 wf wext ht (red_typed_whred rt)))|].
+      exact heta.
+Qed.
+
 (* ========================================================================== *)
 (** * 6. What (O8) still costs                                                *)
 (*                                                                            *)
@@ -1089,13 +1316,30 @@ Qed.
 (*    recursion together with a termination measure for it, the remaining     *)
 (*    arity of the inductive; the weakening lemma it also needs is proved.    *)
 (*                                                                            *)
-(*  - Goals 8, 9, 13, 14, 15, 16: the congruence rules with no algorithmic    *)
-(*    counterpart at the whnf layer.  [cn_App], [cn_Case], [cn_Proj],         *)
-(*    [cn_Fix], [cn_CoFix] and [cn_Const] all demand that their subjects be   *)
-(*    NEUTRAL, and a specification congruence carries no such premise: each   *)
-(*    case has to split on whether the term is neutral or steps.  In the      *)
-(*    stepping branch it needs transitivity, so all six now wait on           *)
-(*    [ConvWhnfTransStatement] rather than on confluence.                     *)
+(*  - Goal 15, [cumul_Fix], is CLOSED.  It is the one congruence of this      *)
+(*    group whose subject cannot be a redex: a BARE fixpoint has no           *)
+(*    arguments, so the recursive one is never reached and                    *)
+(*    [whne_tFix_short] or [whne_tFix_undef] always applies.  Its comparison  *)
+(*    premise is a [cumul_mfixpoint] and not a comparison of a scrutinee, so  *)
+(*    nothing has to be recovered at the neutral layer either.                *)
+(*                                                                            *)
+(*  - Goal 8, [cumul_Const], is closed at an OPAQUE constant, as above.       *)
+(*                                                                            *)
+(*  - Goals 9, 13, 14, [cumul_App], [cumul_Case] and [cumul_Proj]: each has   *)
+(*    a subject that CAN be a redex (an application whose head is a lambda, a *)
+(*    case or a projection on a constructor spine), so each splits on whether *)
+(*    the term is neutral or steps, and the stepping branch needs             *)
+(*    transitivity, hence [ConvWhnfTransStatement].  The neutral branch is    *)
+(*    not free either, and this is worth stating: [cn_App], [cn_Case] and     *)
+(*    [cn_Proj] each want their head or scrutinee compared at the NEUTRAL     *)
+(*    layer, while the induction hypothesis supplies only a CHECKING          *)
+(*    comparison.  Recovering one from the other is not mere inversion:       *)
+(*    a checking comparison between two neutrals can also come from           *)
+(*    [cd_Refl], [cd_PI], [cd_eta_fun] or [cd_eta_record], and only the three *)
+(*    [cd_ne] rules hand back a [~W].  So these three need the neutral        *)
+(*    completeness of the algorithm and not just a case split.                *)
+(*                                                                            *)
+(*  - Goal 16, [cumul_CoFix], is blocked by the rule gap described below.     *)
 (*                                                                            *)
 (*  - Goal 10, [cumul_Lambda], is CLOSED by section 3d, and it is NOT one of  *)
 (*    the six above.  Its conclusion is at a product type, where the only     *)
@@ -1130,7 +1374,22 @@ Qed.
 (*    list; when it is a neutral, the case is genuinely stuck and this is the *)
 (*    content of the irrelevant iota rule not being a strategy step.          *)
 (*                                                                            *)
-(*  - Goals 28, 29, [cumul_η_fun] and [cumul_η_record]: [cd_eta_fun] needs    *)
+(*  - Goal 28, [cumul_η_fun], is CLOSED by section 5b.  [cd_eta_fun] demands  *)
+(*    both subjects be weak head normal forms and the specification rule      *)
+(*    carries no such premise, so the case normalises both sides and moves    *)
+(*    the rule's eta premise along with them.  Moving it is what the          *)
+(*    one-sided strips are for: the premise compares two APPLICATIONS of the  *)
+(*    lifted subjects, a step of a subject becomes a step of the application  *)
+(*    by [wh_app], and the premise for the normal forms is the given premise  *)
+(*    with those steps peeled off.  No transitivity is used.                  *)
+(*                                                                            *)
+(*  - Goal 29, [cumul_η_record]: the same shape, and (O10) supplies the       *)
+(*    passage between the specification's single comparison of two rebuilt    *)
+(*    records and [cd_eta_record]'s [Alli] of projection comparisons.  What   *)
+(*    is not yet done is the normalisation and stripping, which needs the     *)
+(*    projections of the two subjects to be walked in step.                   *)
+(*                                                                            *)
+(*  - The superseded note, kept for the record: [cd_eta_fun] needs            *)
 (*    both sides in weak head normal form, which [cumul_η_fun] does not       *)
 (*    carry, so the case has to normalise first and then relate the two eta   *)
 (*    expansions, which needs transitivity.  [cd_eta_record] is (O10), which  *)
