@@ -388,15 +388,18 @@ Definition rigid_concl_ind ind u l : rigid_concl (mkApps (tInd ind u) l) :=
     gets from confluence of the untyped reduction
     ([PCUICSpine.typing_spine_strengthen] and [ws_cumul_pb_Prod_r_inv]) and
     what section 3 of Conversion/PCUICTypeShape.v parks as
-    [ind_arity_upto_tProd_inv].  It mentions no inductive spine of the term
-    and no spine of length more than one.
+    [ind_arity_upto_tProd_inv].  It mentions no constructor, no declaration,
+    and no spine of length more than one; the codomain is the only thing it
+    knows about the inductives at all.
 
     Its two degenerate instances, [Δ] empty at either codomain, are the two
     no-confusion facts "a sort does not chain-convert to a product" and "an
     applied inductive does not chain-convert to a product"; its one-binder
-    instance is injectivity of [tProd] on both components.  Section 4 of
-    PCUICPiInjectivity.v checks all of that, so that the restriction is known
-    not to be a sideways trade. *)
+    instances are injectivity of [tProd] on both components, at either
+    codomain.  Sections 4 and 4b of PCUICPiInjectivity.v check all of that, so
+    that the restriction is known not to be a sideways trade, and
+    [telescope_source_not_beta_redex] there checks that the refutation of
+    [arity_spine_chain_app] does not reach this statement. *)
 Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ C na A B s a,
     rigid_concl C ->

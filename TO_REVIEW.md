@@ -2928,6 +2928,69 @@ first action is done.** The same holds for O4 through `hProjTypes`.
 
 ---
 
+### 60. `HEAD`, the refuted spine hypothesis is replaced by a restricted one
+
+Section 58's third action is done. `arity_spine_chain_app` of `PCUICIndSpine.v`
+was refuted in section 47: it let the source of the conversion chain be an
+arbitrary term, so it applied to a beta redex `tApp (tLambda na A t) a`, which
+`cumul_beta` converts to a product for free, and from that the statement derives
+`False` (`arity_spine_chain_app_absurd` in `PCUICPiInjectivity.v`). Every
+consumer of it in `PCUICIndSpine.v` and `PCUICConstructSpine.v` was therefore
+concluding nothing.
+
+**DECISION.** The two files now assume one statement instead, parameterised by
+the codomain of the telescope:
+
+```coq
+Definition rigid_concl (C : term) : Type :=
+  (∑ ps, C = tSort ps) + (∑ ind u l, C = mkApps (tInd ind u) l).
+
+Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
+  forall Γ Δ C na A B s a,
+    rigid_concl C ->
+    Chain Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) ->
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
+    ∑ T1, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
+          × Chain Σ Γ T1 (B {0 := a}).
+```
+
+The source is now a telescope over a rigid codomain, a sort or an applied
+inductive, which is exactly the shape both call sites actually feed it: an
+inductive arity on the `PCUICIndSpine.v` side, a constructor type on the
+`PCUICConstructSpine.v` side. One statement covers both because `rigid_concl`
+is the disjunction of the two codomains; there is no second hypothesis.
+
+**Why this is not a sideways trade.** The refutation was re-run against the new
+statement and does not reach it, machine checked as
+`telescope_source_not_beta_redex`: a source of this shape that is an
+application at all has `tInd` under its function part, never `tLambda`, and
+with a non-empty telescope it is not an application at all. Three further
+checks say the statement has content rather than being vacuous:
+`telescope_chain_app_refl` proves the empty-chain instance outright,
+`telescope_chain_app_ind_not_prod` and `telescope_chain_app_ind_tProd_inv`
+carry the injectivity content at the inductive codomain. The statement itself
+is still assumed, not proved; it needs injectivity of the conversion chain,
+which is the same debt as everywhere else in this file.
+
+`arity_spine_chain_app` is kept in `PCUICIndSpine.v` only as the subject of its
+refutation, marked `REFUTED. DO NOT ASSUME THIS AGAIN` with a pointer to
+`arity_spine_chain_app_absurd`. The vacuous `ind_app_arity_spine_from` is
+deleted. Downstream, `ind_app_arity_spine` and `ind_params_subslet` now come
+through `ind_app_arity_spine_from_telescope`, and `construct_ind_ind_eq`,
+`case_ctor_fires_from`, `proj_ctor_fires_from` and `fix_fires_from` rest on
+`telescope_chain_app` plus `ind_telescope_chain_ind` as before.
+
+`make pcuic` and `make safechecker` both exit 0. No `admit`, no `Admitted`, no
+new axioms.
+
+**Still open from section 58.** The first, second and fourth actions:
+`hProjTypes` (O4), `hProjTy` and `hEtaRecordSym` (O5), `hAppTy`, and `hCaseSym`
+with the scrutinee mirror premise on `cn_Case`. O4 and O5 stay vacuous until
+those land.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
