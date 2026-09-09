@@ -76,6 +76,7 @@ theories/Typing/PCUICUnivSubstitutionTyp.v
 theories/PCUICRecordEta.v
 theories/PCUICIotaTyping.v
 theories/PCUICCongrRight.v
+theories/PCUICCasePredicate.v
 theories/PCUICValidityCase.v
 theories/PCUICValidityCtor.v
 theories/PCUICValidityDecl.v

@@ -20,7 +20,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
      PCUICContextConversionTyp PCUICSubslet PCUICValidity
-     PCUICValidityDecl PCUICValidityCtor PCUICValidityProj PCUICValidityCase.
+     PCUICValidityDecl PCUICValidityCtor PCUICValidityProj PCUICValidityCase
+     PCUICCasePredicate.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -227,4 +228,27 @@ Proof using wfΣ vg.
 Qed.
 
 End FromGaps.
+
+(** [vg_case_spine] is PROVED, in PCUICCasePredicate.v: the passage from the
+    rule's [ctx_inst] premise to a [spine_subst] for the case predicate context
+    is not an assumption any more.  It cannot be wired inside
+    PCUICValidityCase.v, which defines [spine_subst] and so is imported by the
+    file that proves it; the discharge belongs here.  So a client of validity
+    has to supply only the two PROJECTION facts. *)
+Definition validity_gaps_of_proj {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ}
+  (hProjType : forall (pr : projection) mdecl idecl cdecl pdecl,
+      declared_projection Σ pr mdecl idecl cdecl pdecl ->
+      isType (Σ.1, ind_universes mdecl)
+        (projection_context_gen pr.(proj_ind) mdecl idecl) pdecl.(proj_type))
+  (hIndParams : forall Γ (ind : inductive) mdecl idecl u c args,
+      declared_inductive Σ ind mdecl idecl ->
+      Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
+      #|args| = ind_npars mdecl ->
+      consistent_instance_ext Σ (ind_universes mdecl) u
+      × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u]))
+  : validity_gaps Σ :=
+  {| vg_case_spine := @PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ ;
+     vg_proj_type := hProjType ;
+     vg_ind_params := hIndParams |}.
 
