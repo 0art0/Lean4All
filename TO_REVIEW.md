@@ -2540,6 +2540,47 @@ strategy step can reach them. That keeps (O1) off the three fields most
 entangled with inductive declarations, and off the two that section 50's
 decision is removing.
 
+### 53. `HEAD`, inductive cumulativity is removed, and what it did NOT buy
+
+Section 50's decision is carried out. The four rules now compare universe
+instances positionwise at `Conv` with
+`cmp_universe_instance (compare_universe Σ Conv) u u'`, exactly as
+`cumul_Const` and `cn_Const` do: `cumul_Ind` and `cumul_Construct` in
+`PCUICCumulativitySpec.v` with its three induction principles, and `cd_Ind` and
+`cd_Construct` in `Conversion/PCUICAlgoConv.v`. Fourteen files touched, build
+green, no new named hypothesis anywhere, and `PCUICCongrRight.v` still declares
+exactly the same nine residues it did before.
+
+`cumul_Ind_univ` and `cumul_Construct_univ` are kept, since other code and
+prose refer to them; `cmp_global_instance_pb_le` in
+`Conversion/PCUICAlgoConvProps.v` is now unused and marked so. `pb` became
+genuinely unused in `gaps_Ind_right`, `gaps_Construct_right`,
+`ind_spine_instance` and `construct_spine_instance`, and was dropped from those
+four statements rather than annotated as a dead binder.
+
+**The payoff I predicted did NOT materialise, and that is worth recording.**
+`gaps_Ind_right` and `gaps_Construct_right` are still not proved and both
+fields remain. The universe instance was never the only obstacle: the spine
+still has to move from `args` to `args'`, and `typs` is tied to the inductive
+telescope by no premise, so typing `args'` at the telescope's types would need
+uniqueness of types, and through it the very mutual theorem being proved.
+
+What DID change is the status of the two spine hypotheses those fields reduce
+to. `ind_spine_instance` and `construct_spine_instance` are **no longer known
+to be false**: section 49's counterexample rested entirely on the variance
+comparison and no longer applies. Their remaining universe content, that
+`ind_type@[u]` is convertible to `ind_type@[u']`, is now within reach of
+`typing_univ_instance_congr_decl`, but wiring that in needs validity of a
+declared inductive's type and local weakening of `cumulSpec0`, which
+`PCUICCongrRight.v` deliberately does not import, so it is left.
+
+The counterexample prose is kept in section 5 of `PCUICCongrRight.v`, restated
+in the past tense, with a paragraph recording that the repair taken was to rule
+out cumulativity on the Lean-specification grounds, and that the mirror-premise
+and common-sort repairs were considered and not taken. Parallel notes are in
+the `(S1)/(S2)` header and cases 5 and 6 of `PCUICCumulTyping.v`, and in
+section 5 of the `PCUICAlgoConv.v` design notes.
+
 ---
 
 ## Current state of affairs, 2026-09-08
