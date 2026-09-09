@@ -2636,6 +2636,47 @@ This is the same distinction behind section 28's repair of `cumul_fix`, which
 had to ask relevance of the structural argument's type rather than of the
 fixpoint application's.
 
+### 55. `HEAD`, the assembly is finished: the true surface, machine checked
+
+`Conversion/PCUICConvAssembly.v` now assembles six statements, and their
+hypothesis lists are by construction exactly what the development still
+assumes. **`Print Assumptions` on all six reports no axiom beyond
+`guard_checking`, `guard_checking_correct` and Rocq's primitives**, and no
+`Section Variables` block, so every remaining assumption really is an argument
+of the theorem rather than an axiom hiding behind a `Qed`.
+
+| theorem | statement | hypotheses |
+| --- | --- | --- |
+| `assembled_eta_record_pairwise` | O10 | `vgp`, `hCtorParams`, `hRecordProj` |
+| `assembled_whred1_cumulSpec` | O2 | `vgp`, `hbeta`, `hrelidx` |
+| `assembled_algo_impl_spec` | O3 | those plus `hCtorParams`, `hRecordProj`, `gaps`, `hNeTypeEq` |
+| `assembled_neutral_impl_spec` | O3 neutral | the same seven |
+| `assembled_whred1_sr` | O1 at `whred1` | `hbeta`, `hrelidx`, `gaps` |
+| `assembled_algo_type_conversion` | O4 | the seven plus `hRelExcl`, `hNoSortSProp`, `hArityReach`, `hRelUniq`, `hProjTypes` |
+
+**Twelve distinct open hypotheses in the whole conversion development.** Two
+points of care in how they are counted. O14 is NOT assumed directly: the
+section takes `NeTypeEqStatement` and derives O14 through
+`ne_type_eq_implies_type_independence`, so the debt recorded is the finer one.
+And O4's `hConstr` is not assumed either; it comes from
+`no_constructor_at_sort_from_reach` applied to `hArityReach`.
+
+**A redundancy worth closing.** `gaps : forall Σ, wf Σ -> cumul_typing_gaps Σ`
+is not independent of `vgp`: its `gaps_validity` field IS `validity_global`,
+which `assembled_validity_global` already builds from `vgp`. And no builder for
+`cumul_typing_gaps` exists anywhere in the tree, even though `PCUICIotaTyping.v`
+and `PCUICCongrRight.v` reduce several of its fields further. Writing that
+builder would both remove the overlap and pull those reductions into the
+assembled surface. That is a separate, well defined job.
+
+Prerequisite done along the way: `PCUICRecordEta.v`'s two telescope facts are
+now named `ctor_param_telescope` and `record_proj_telescope`. They sit INSIDE
+the section rather than above it, deliberately: `prod_telescope` is a section
+local inductive, and hoisting the statements would need it hoisted too, after
+which its `Σ` becomes an implicit that no application argument determines. A
+`Definition` inside a section is exported generalised over `cf` and `Σ`, which
+is exactly the visibility needed.
+
 ---
 
 ## Current state of affairs, 2026-09-08
