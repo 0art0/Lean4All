@@ -3258,10 +3258,14 @@ algorithm under universe instance substitution.
 
 Several of the branch's parked hypotheses are, word for word, statements that
 upstream MetaRocq proves in `PCUICSpine.v` and `PCUICInductives.v`:
-`vg_case_spine`, `vg_proj_type` and `vg_ind_params` of `PCUICValidityFull.v`,
+`vg_proj_type` and `vg_ind_params` of `PCUICValidityFull.v`,
 `telescope_chain_app` and `ind_telescope_chain_ind` of `PCUICIndSpine.v`, and
 the `hProjType` and `hIndParams` of `PCUICValidityProj.v` that name their
-upstream counterparts explicitly. The obvious question is whether they could be
+upstream counterparts explicitly. (The third field of `validity_gaps`,
+`vg_case_spine`, is NOT among them: it is PROVED on this branch, by
+`case_predicate_spine_subst` of `PCUICCasePredicate.v`, whose type is
+`vg_case_spine`'s on the nose, which is why `PCUICConvAssembly.v` carries only
+the other two.) The obvious question is whether they could be
 discharged simply by adding those upstream files to the build. **They cannot,
 and the reason is structural rather than incidental.**
 
@@ -3723,6 +3727,151 @@ it is confined to one rule.
 
 ---
 
+### 76. `HEAD`, `gaps_conv_subst0` is redundant, and the record can lose a field
+
+`cumul_typing_gaps` has twelve fields. One of them, `gaps_conv_subst0`, is not
+independent of the others.
+
+`cumulSpec0_subst0_sort` of `Conversion/PCUICAlgoConvSubst.v` proves
+
+```coq
+Σ ;;; Γ ,, vass na A ⊢ B ≤S[pb] B' : tSort s ->
+Σ ;;; Γ ⊢ a ≤S[Conv] a' : A ->
+Σ ;;; Γ ⊢ B {0 := a} ≤S[pb] B' {0 := a'} : tSort s
+```
+
+and instantiating it at `pb := Conv`, `B' := B` and `hB := cumul_Refl` gives
+`gaps_conv_subst0` exactly. So the field follows from the substitution
+machinery plus the rest of the record.
+
+**It cannot simply be deleted, and the reason is a build-order cycle rather
+than a mathematical one.** `cumulSpec0_subst0_sort` is proved `Proof using wfΣ
+gaps`, taking the WHOLE record in order to type both sides of its premises
+through `cumulSpec0_typing`. So discharging `gaps_conv_subst0` from it would
+use the record that field belongs to. `PCUICAlgoConvSubst.v` also sits well
+after `PCUICCumulTyping.v` in the build, so the field cannot be filled where it
+is declared.
+
+**DECISION, recorded as a cleanup rather than done now.** Removing the field
+means stratifying: proving `cumulSpec0_subst0_sort` from only the fields it
+actually needs, which are the ones `cumulSpec0_typing` uses on its two premises
+and not the substitution field itself, and then filling `gaps_conv_subst0` in a
+file after `PCUICAlgoConvSubst.v`, the way `PCUICConvAssembly.v` already fills
+`vg_case_spine` for `validity_gaps`. It is worth doing because a redundant
+field overstates the debt: a reader counting the record's fields counts one
+obligation that is not really open.
+
+The other substitution field, `gaps_conv_subst_proj`, is NOT in this position.
+It is a multi-substitution over the projection context, and
+`Conversion/PCUICAlgoConvSubst.v` has nothing general enough: its declarative
+lemmas are all at a single `vass` binder.
+
+---
+
+## Current state of affairs, 2026-09-09
+
+This supersedes the 2026-09-08 summary below, which is kept for the record.
+Everything here was checked against the tree rather than carried forward from
+an earlier note.
+
+**TLDR.** The specification is finished and sound: 29 rules mirroring their
+typing counterparts, an induction principle for `cumulSpec0`, and
+`cumulSpec0_typing` closing 58 of 58 half-obligations and ending in `Qed.`
+under one record of named gaps. On the algorithmic side, seven of the fifteen
+open statements are proved, transitivity turns out not to need confluence, and
+completeness (O8) stands at 21 of its 29 cases. One genuine defect in the rules
+was found and is being repaired. `make pcuic` and `make safechecker` both exit
+0; there is no `admit` and no `Admitted` anywhere in `pcuic/theories` outside
+three pre-existing upstream files, and no axiom beyond the two guard axioms and
+Rocq's primitives.
+
+### The specification
+
+`cumulSpec0` has 29 rules. `cumulSpec0_typing` of `PCUICCumulTyping.v` types
+both sides of every one of them, 58 of 58, ending in `Qed.` The residue is the
+record `cumul_typing_gaps`, twelve named fields, of which the substantial ones
+are validity, the well-typedness of the right-hand side at the five reduction
+rules that need it, two substitution congruences and the three right-hand
+congruence gaps at `cumul_Ind`, `cumul_Construct` and `cumul_Case`.
+
+Spec changes made and recorded: `cumul_iota_irrel`'s type comparison moved to
+`Conv`; inductive cumulativity removed from `cumul_Ind` and `cumul_Construct`,
+which now compare instances positionwise at `Conv`, since MetaLean targets
+Lean; and four mirror premises added to `cn_Case`, the last of them in section
+61.
+
+### The algorithm
+
+Four judgements in `Conversion/PCUICAlgoConv.v`, over a DETERMINISTIC weak head
+strategy `whred1` with `whred1_det` and `whnf_unique`. The determinism is not a
+convenience: sections 63 and 72 show it is what replaces confluence, both for
+transitivity and for moving derivations along reductions.
+
+Validity itself is proved down to two facts about inductive declarations,
+`vg_proj_type` and `vg_ind_params`; its third residue, the case predicate's
+spine, is proved (`case_predicate_spine_subst`).
+
+**Proved.** (O1) subject reduction at `whred1`; (O2) a strategy step is a
+declarative conversion; (O3) the easy direction, over all four judgements;
+(O4) admissibility of type conversion, `algo_type_conversion`; (O5) symmetry,
+`conv_check_sym` and `conv_ne_sym`; (O6) `Conv` inside `Cumul`,
+`conv_implies_cumul`, under no hypothesis at all; (O10) pairwise record eta;
+(O12) stability under context conversion, `conv_ctx_change`; and transitivity
+at the weak head normal form layer, `conv_whnf_trans`. `PCUICConvAssembly.v`
+assembles O1, O2, O3, O4 and O10 under six named hypotheses and its axiom
+surface is machine-checked.
+
+**(O8), completeness, is at 21 of 29 cases**, in
+`Conversion/PCUICAlgoConvComplete.v`. Closed: transitivity, reflexivity, the
+cumulativity rule, the two type formers, `cumul_Construct`, `cumul_Const`,
+`cumul_Lambda`, `cumul_LetIn`, `cumul_Fix`, `cumul_PI`, `cumul_η_fun` and all
+nine reduction rules that are strategy steps. In part: `cumul_Ind` at a sort.
+Open: `cumul_Sym`, `cumul_App`, `cumul_Case`, `cumul_Proj`, `cumul_CoFix`,
+`cumul_iota_irrel` and `cumul_η_record`.
+
+### What was found, as opposed to built
+
+Four things this work turned up that were not part of the plan:
+
+1. **Transitivity needs no confluence** (section 63). `cc_red` is the only rule
+   of the checking layer, so two composable derivations reduce the same type
+   and the same middle term to weak head normal form, and `whnf_unique` makes
+   those equal. The `(O8)` note in `PCUICAlgoConv.v` saying otherwise is too
+   pessimistic and should be read as superseded.
+
+2. **A real gap in the rules** (section 65). Two distinct cofixpoints with
+   convertible bodies are related by no rule of the algorithm, a cofixpoint
+   being a weak head normal form that never steps and is not neutral, and
+   `cn_CoFix` is unreachable. The repair, a `cd_CoFix` at the whnf layer
+   carrying its own re-indexing the way `cd_Sort` does, is in progress.
+
+3. **Exactly one place needs confluence** (section 74). Eta expansion at an
+   arbitrary function type recurses on the type's arity, and naming the measure
+   needs a canonical normal form, which this branch deliberately lacks.
+   Nowhere else does: `whred1_det` and `whnf_unique` have sufficed everywhere,
+   including transitivity.
+
+4. **The spine hypotheses cannot be imported** (section 67). `PCUICSpine.v` and
+   `PCUICInversion.v` are dead files here: every dependency they need has been
+   deleted from this branch, being the untyped conversion stack it replaces.
+   They have to be reconstructed from the typed system and the declaration
+   invariants.
+
+### What to watch
+
+- **`hO8Ty`** (section 62). (O5) assumes (O8) restricted to types at a sort,
+  and (O8)'s `cumul_Sym` case needs (O5). The stratification has to be made
+  explicit before that case can close.
+- **`hCaseTrans`** (section 75). The last hypothesis in the development that
+  assumes what is being proved, confined to `cn_Case`. Section 75 records what
+  resists and why, including that the mirror premise added for symmetry is what
+  costs transitivity, so those two properties pull against each other there.
+- **The parked-hypothesis discipline** has now caught four refutable statements
+  (sections 47, 56, 58) and one circular family. Every hypothesis added since
+  is stated over the derivations it serves, so that no variable is quantified
+  in a conclusion alone, and carries the refutation that was tried against it.
+  That convention is the reason the later ones have held.
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
@@ -3849,6 +3998,14 @@ and `relevance_of_sort s = Irrelevant` exactly when `s = Sort.sProp`.
 ---
 
 ## Where the algorithmic conversion stands
+
+**Superseded by the 2026-09-09 summary above, and kept for the record.** It was
+written when O4 was still being assembled. Several of its claims have since
+been overtaken: O4 and O5 are proved, O8 is at 21 of its 29 cases, and its
+statement that everything is blocked on inversion, validity and uniqueness of
+types is no longer the whole picture, since the deterministic strategy turned
+out to replace confluence for transitivity (section 63) and for moving
+derivations along reductions (section 72). What follows is the note as written.
 
 Sections 10, 13, 14, 15, 17, 18, 19 and 20 are all on the road to **O8,
 completeness of algorithmic conversion**. This is where that road now is.
