@@ -1948,6 +1948,91 @@ a supertype and the two are not obviously interchangeable. Worth Nicolas's eye.
 
 ---
 
+### 40. `HEAD`, O2 and O10 are proved, and `wh_iota` is repaired
+
+**`whred1_cumulSpec` (O2) and `record_eta_spine` (O10) both end in `Qed.`**
+`Conversion/PCUICAlgoConvSound.v` has no `Admitted` and no `admit` left, and
+**neither does anything else in the conversion development.** `Print
+Assumptions` on `O2_whred1_cumulSpec`, `O3_algo_impl_spec`,
+`O10_eta_record_pairwise`, `algo_type_conversion` and `conv_check_sym` now
+lists only the two guard axioms and the standard library's primitives.
+
+O2 went through the way the note prescribed, by induction on the TYPING
+derivation with the `whred1` step as a side hypothesis. Since `Σ` is an index
+of that eliminator the work is done in `whred1_cumulSpec_gen`, stated with `Σ`
+universally quantified. It rests on three named hypotheses: `validity_global`
+for `wh_zeta` as predicted, `beta_obligation` for `wh_beta`, and the relevance
+one below. Everything else went through unassisted, including `wh_case`, which
+needed reflexive `cumul_predicate` and `cumul_branches` built out of the
+`type_Case` premises.
+
+O10 was split into its two genuine halves, `ind_spine_inversion` (which is
+`typing_spine` of `PCUICSpine.v`, not in the build) and `record_eta_typing`
+(`PCUICInductives.v`, likewise). The split is real: neither half is
+`record_eta_spine`, and the first also supplies the parameter half of
+`cumul_Construct`'s spine.
+
+**SPEC CHANGE: `wh_iota` pins its typing and relevance premises.** It carried
+`typing Σ Γ (mkApps (tConstruct ..) args) T` and `is_relevant .. T` for a type
+`T` of its own choosing, while `cumul_iota_rel` asks for the type the scrutinee
+has in `type_Case`, namely `mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)`.
+Bridging two arbitrary types of one term is uniqueness of types. Unlike
+`cumul_fix` (section 28), the premise cannot simply be moved, since the type in
+question is the one the rule concludes at. So `wh_iota` now pins both premises
+to that shape, mirroring `cumul_iota_rel`, which is the standing rule for
+repairs here. Nothing is lost: in a well typed `tCase` the scrutinee has
+exactly that type, by `type_Case`. The whole build went green on the rule
+change alone.
+
+What remains after the repair is much narrower and is now stated as
+`relevance_indices_independent`: the rule chooses its own `indices` and the
+`type_Case` premise has its own, so the two types differ at most in the index
+arguments of ONE inductive application. That is injectivity of an applied
+inductive type restricted to what relevance can see, not uniqueness of types.
+
+---
+
+### 41. `HEAD`, O4's two typing side conditions, reduced but not closed
+
+New file `Conversion/PCUICTypeShape.v`, admit free. **Neither of O4's two
+typing side conditions is proved outright**, and that should be said plainly;
+both are reduced, the first much further than the second.
+
+**A constructor spine is not a type** (`hConstr`). The typing side is complete
+and unconditional: `typing_ctor_spine_type` inducts over the 14 typing rules,
+refutes 11 syntactically, and shows the 3 survivors (`type_Construct`,
+`type_App`, `type_Cumul`) are exactly the constructors of a new inductive
+closure `ctor_spine_type`. `no_constructor_at_sort_from` then has exactly
+`hConstr`'s type from one hypothesis, `no_ctor_spine_type_at_sort`.
+
+Proved outright underneath that: `type_of_constructor` is a telescope over an
+inductive spine, that shape is never a sort, and it survives instantiating a
+head `tProd`. `nth_error_inds` and `subst_inds_concl_head` had to be reproved,
+since `PCUICInductives.v` is not in the build.
+
+**A finding worth keeping:** `ind_arity` is NOT stable under `cumulSpec0`,
+because `cumul_beta` read backwards through `cumul_Sym` puts a beta redex on
+the other side. So the invariant has to be taken up to the `Chain` of
+`PCUICSortRelevance.v`, and the residue is two hypotheses about `ind_arity_upto`,
+whose empty-chain instances are the lemmas just proved. The second of them is a
+form of `tProd` injectivity, which is the level section 8 of that file already
+identifies.
+
+**Relevance of the inhabited sort** (`hRelUniq`) reduces much less, to
+`sort_types_join` (principality for sort types, up to chains) and
+`chain_sorts_unique`. `sort_types_join` is proved only for `tSort` and `tRel`,
+the two subjects whose rule leaves no choice; at `tLambda`, `tApp`, `tCase` and
+`tProj` the two derivations end in the same rule but choose different types in
+the premises, and relating those is the `isTermRel` development that recent
+MetaCoq has and this base does not.
+
+**Two consolidations.** `chain_sorts_unique` is not a new assumption: it
+implies `no_sort_at_sProp`, so O4's `hSort` and `hRelUniq` collapse into one.
+And `relevance_exclusive` of `PCUICNormal.v` turns out not to help here at all,
+being vacuous when both types are sorts, since a sort is never irrelevant.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29

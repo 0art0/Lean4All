@@ -177,9 +177,19 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
     declared_constant Σ c decl -> decl.(cst_body) = Some body ->
     Σ ;;; Γ |- tConst c u ⇝w subst_instance u body
 
-| wh_iota ci c u args p brs br T :
-    typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) T ->
-    is_relevant typing Σ Γ T ->
+(* The typing and relevance premises are PINNED to the inductive application
+   the predicate determines, exactly as [cumul_iota_rel] pins them, and not
+   taken at a type [T] of the rule's own choosing.  With a free [T] the two
+   rules speak of different types of the same term, and mapping this step onto
+   [cumul_iota_rel] in (O2) needed uniqueness of types to bridge them; unlike
+   [cumul_fix], the premise cannot be moved instead, since the type in question
+   is the one the rule concludes at.  Nothing is lost: in a well typed [tCase]
+   the scrutinee HAS this type, by [type_Case]. *)
+| wh_iota ci c u args p brs br indices :
+    typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
+           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    is_relevant typing Σ Γ
+           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     nth_error brs c = Some br ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
     Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs

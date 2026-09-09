@@ -14,7 +14,7 @@
 
       - [validity_global] of PCUICValidity.v, for [wh_zeta];
       - [beta_obligation], for [wh_beta];
-      - [relevance_type_independent], for [wh_iota].
+      - [relevance_indices_independent], for [wh_iota].
 
     Two belong to (O10), [record_eta_spine]:
 
@@ -142,19 +142,30 @@ Definition beta_obligation {cf : checker_flags} (Σ : global_env_ext) : Type :=
     Σ ;;; Γ |- tApp (tLambda na A b) a : T ->
     Σ ;;; Γ ⊢ tApp (tLambda na A b) a ≤S[Conv] b {0 := a} : T.
 
-(** The [wh_iota] case.  [wh_iota] of Conversion/PCUICNormal.v carries
-    [typing Σ Γ (mkApps (tConstruct ..) args) T] and [is_relevant .. T] for a
-    type [T] of its own choosing, while [cumul_iota_rel] asks for
-    [is_relevant] of the type the scrutinee has in [type_Case], namely
-    [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)].  The two are types
-    of the SAME term, so bridging them is uniqueness of types up to
-    conversion plus stability of relevance under it; neither is available
-    here.  (The earlier note on this lemma listed [wh_beta] and [wh_zeta]
-    only; this third gap was found while writing the proof.) *)
-Definition relevance_type_independent {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ t T T',
-    Σ ;;; Γ |- t : T -> Σ ;;; Γ |- t : T' ->
-    is_relevant typing Σ Γ T -> is_relevant typing Σ Γ T'.
+(** The [wh_iota] case, and the third gap of (O2); the earlier note on this
+    lemma listed [wh_beta] and [wh_zeta] only.
+
+    [wh_iota] originally carried [typing Σ Γ (mkApps (tConstruct ..) args) T]
+    and [is_relevant .. T] for a type [T] of its own choosing, while
+    [cumul_iota_rel] asks for the type the scrutinee has in [type_Case],
+    namely [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)].  Bridging
+    two arbitrary types of the same term is uniqueness of types, which is not
+    available here.  [wh_iota] has since been repaired to PIN its two premises
+    to that shape, mirroring [cumul_iota_rel]; see the comment on the rule in
+    Conversion/PCUICNormal.v.
+
+    What is left after that repair is much narrower, and is stated below: the
+    rule chooses its own INDICES, and the [type_Case] premise has its own, so
+    the two types differ at most in the index arguments of one inductive
+    application.  Closing it is injectivity of an applied inductive type,
+    restricted to what relevance can see; it is no longer uniqueness of types
+    in general. *)
+Definition relevance_indices_independent {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ t i u pars ind1 ind2,
+    Σ ;;; Γ |- t : mkApps (tInd i u) (pars ++ ind1) ->
+    Σ ;;; Γ |- t : mkApps (tInd i u) (pars ++ ind2) ->
+    is_relevant typing Σ Γ (mkApps (tInd i u) (pars ++ ind1)) ->
+    is_relevant typing Σ Γ (mkApps (tInd i u) (pars ++ ind2)).
 
 (** The [wh_zeta] case needs no statement of its own: it is [validity_global]
     of PCUICValidity.v, applied to the body of the [tLetIn] in the extended
@@ -279,12 +290,12 @@ Qed.
       [tConstruct], [tFix], [tCoFix]) are closed by [depelim] on the step. *)
 Lemma whred1_cumulSpec_gen {cf : checker_flags} Σ Γ t A :
   Σ ;;; Γ |- t : A ->
-  wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_type_independent Σ ->
+  wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_indices_independent Σ ->
   forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A.
 Proof.
   intro ht. revert Σ Γ t A ht.
   refine (typing_rect _ (fun Σ Γ t A _ =>
-    wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_type_independent Σ ->
+    wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_indices_independent Σ ->
     forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A)
     _ _ _ _ _ _ _ _ _ _ _ _ _ _).
 
@@ -358,7 +369,7 @@ Proof.
       conv_pctx allowed_elim elim_relevance ind_inst not_cofinite].
     pose proof hbrs as hbrs'. destruct hbrs' as [wf_brs brs_ty].
     depelim r.
-    + (* wh_iota: the relevance is the one place [relevance_type_independent]
+    + (* wh_iota: the relevance is the one place [relevance_indices_independent]
          is used, see its comment above. *)
       eapply cumul_iota_rel; try eassumption.
       eapply hrel; eassumption.
@@ -516,7 +527,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
        argument that [wh_fix] used to need, and moving it onto the reduction
        rule (as was done for [cumul_fix]) is not possible here: the type the
        relevance is asked of is the one [cumul_iota_rel] concludes at.  Parked
-       as [relevance_type_independent], above.
+       as [relevance_indices_independent], above.
 
     So what is left is inversion at [tLambda], validity, and relevance at a
     second type of the same term; the fixpoint case is no longer among them.
@@ -527,7 +538,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     hypothesis was checked not to unblock any of the cases above. *)
 Context (gv : validity_global Σ)
         (hbeta : beta_obligation Σ)
-        (hrel : relevance_type_independent Σ).
+        (hrel : relevance_indices_independent Σ).
 
 Lemma whred1_cumulSpec Γ t u A :
   Σ ;;; Γ |- t : A -> whred1 Σ Γ t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
@@ -833,7 +844,7 @@ End Easy.
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
   (gv : forall Σ : global_env_ext, validity_global Σ)
   (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
-  (hrel : forall Σ : global_env_ext, relevance_type_independent Σ) :
+  (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
   intros Σ Γ t u A wfΣ ht r.
@@ -846,7 +857,7 @@ Qed.
 Lemma O3_algo_impl_spec {cf : checker_flags}
   (gv : forall Σ : global_env_ext, validity_global Σ)
   (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
-  (hrel : forall Σ : global_env_ext, relevance_type_independent Σ)
+  (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ)
   (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
   (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
@@ -860,7 +871,7 @@ Qed.
 Lemma O3_neutral_impl_spec {cf : checker_flags}
   (gv : forall Σ : global_env_ext, validity_global Σ)
   (hbeta : forall Σ : global_env_ext, beta_obligation Σ)
-  (hrel : forall Σ : global_env_ext, relevance_type_independent Σ)
+  (hrel : forall Σ : global_env_ext, relevance_indices_independent Σ)
   (hIndSpine : forall Σ : global_env_ext, ind_spine_inversion Σ)
   (hRecordEta : forall Σ : global_env_ext, record_eta_typing Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
