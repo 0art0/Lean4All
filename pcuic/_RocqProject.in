@@ -87,6 +87,7 @@ theories/PCUICValidityDecl.v
 theories/PCUICIndSpine.v
 theories/PCUICValidityProj.v
 theories/PCUICValidityFull.v
+theories/PCUICPiInjectivity.v
 theories/Typing/PCUICUnivInstanceCongr.v
 theories/Conversion/PCUICNoBlock.v
 theories/PCUICConstructSpine.v
