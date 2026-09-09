@@ -733,6 +733,71 @@ Proof using wfΣ hIotaIrrelRen.
     + pose proof (X := ty_ren h ht). rewrite rename_mkApps in X. exact X.
     + pose proof (X := ty_ren h ht'). rewrite rename_mkApps in X. exact X.
 
+  (* --- cd_CoFix ------------------------------------------------------- *)
+  (* The same transports as [cn_CoFix] below, plus the two premises that carry
+     the re-indexing: the typing of the conclusion type and the comparison of
+     [dtype decl] with it, both moved by their own induction hypothesis. *)
+  - intros Γ pb mfix mfix' idx decl A s hnth wfΓ hg hg' hty hbod hty' hbod'
+      wf wf' hcm IHcm hAs hre IHre Δ f h.
+    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hcm)).
+    assert (wfx : wf_local Σ (Γ ,,, fix_context mfix)).
+    { pose proof (hdd := nth_error_all hnth hbod).
+      unfold on_def_body in hdd. destruct hdd as [_ (sx & hs & _)].
+      exact (typing_wf_local hs). }
+    assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix')).
+    { destruct (All2_nth_error_Some _ _ hcm hnth) as (d' & hnth' & _).
+      pose proof (hdd := nth_error_all hnth' hbod').
+      unfold on_def_body in hdd. destruct hdd as [_ (sx & hs & _)].
+      exact (typing_wf_local hs). }
+    pose proof (hren := ren_change_app h (wfl_rename wfx h)).
+    pose proof (hren' := ren_change_app h (wfl_rename wfx' h)).
+    rewrite fix_context_length in hren.
+    rewrite fix_context_length in hren'.
+    cbn [rename].
+    eapply cd_CoFix.
+    + rewrite nth_error_map hnth //.
+    + exact (rch_wf h).
+    + eapply cofix_guard_rename; [exact h.(rch_ren).2|exact hg].
+    + eapply cofix_guard_rename; [exact h.(rch_ren).2|exact hg'].
+    + apply All_map. eapply All_impl; [exact hty|].
+      intros d hd. unfold on_def_type in *. exact (lt_ren h hd).
+    + apply All_map. eapply All_impl; [exact hbod|].
+      intros x Hx. unfold on_def_body in *.
+      rewrite fix_context_length length_map /=.
+      relativize (lift0 _ _).
+      1: refine (lt_ren _ Hx).
+      2:{ len. rewrite -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
+          f_equal. exact (rename_ext _ _ (shiftn0 f) _). }
+      rewrite rename_fix_context. exact hren.
+    + apply All_map. eapply All_impl; [exact hty'|].
+      intros d hd. unfold on_def_type in *. exact (lt_ren h hd).
+    + apply All_map. eapply All_impl; [exact hbod'|].
+      intros x Hx. unfold on_def_body in *.
+      rewrite fix_context_length length_map /=.
+      relativize (lift0 _ _).
+      1: refine (lt_ren _ Hx).
+      2:{ len. rewrite -{1}(Nat.add_0_r #|mfix'|) rename_shiftnk.
+          f_equal. exact (rename_ext _ _ (shiftn0 f) _). }
+      rewrite rename_fix_context. exact hren'.
+    + now eapply rename_wf_cofixpoint.
+    + now eapply rename_wf_cofixpoint.
+    + unfold cumul_mfixpoint. apply All2_map.
+      eapply All2_all_impl; [exact IHcm|].
+      cbn. intros d d' r X. destruct X as [sx _ praw plift].
+      destruct plift as [hdty IHdty hrest IHrest].
+      destruct IHrest as [hdbod IHdbod hr _].
+      exists sx. split.
+      * pose proof (Y := IHdty _ _ h). cbn [rename] in Y. exact Y.
+      * split; [|exact hr].
+        pose proof (Y := IHdbod _ _ hren).
+        rewrite fix_context_length in Y.
+        rewrite rename_fix_context hlen.
+        relativize (lift0 _ _); [exact Y|].
+        len. rewrite -{1}(Nat.add_0_r #|mfix|) rename_shiftnk.
+        f_equal. exact (rename_ext _ _ (shiftn0 f) _).
+    + pose proof (X := ty_ren h hAs). cbn [rename] in X. exact X.
+    + pose proof (Y := IHre _ _ h). cbn [rename] in Y. exact Y.
+
   (* --- cn_Rel --------------------------------------------------------- *)
   - intros Γ pb n A ht Δ f h. cbn [rename]. eapply cn_Rel.
     pose proof (X := ty_ren h ht). cbn [rename] in X. exact X.

@@ -438,7 +438,10 @@ with conv_whnf {cf : checker_flags}
     NEUTRAL is unique up to conversion, and without the neutrality that
     principle is false.  Recovering the extraction instead would mean
     constraining [cn_Rel] and [cn_Const] and moving [cn_CoFix] to the whnf
-    layer; that is recorded as an option at (O14) rather than taken. *)
+    layer; that is recorded as an option at (O14) rather than taken.  The
+    cofixpoint half of it has since been forced for an independent reason:
+    [cd_CoFix] above now does the work at the whnf layer, and [cn_CoFix] is
+    kept only as an unreachable leftover. *)
 | cd_ne : forall t u A M,
     typing Σ Γ t A ->
     typing Σ Γ u A ->
@@ -612,6 +615,51 @@ with conv_whnf {cf : checker_flags}
     typing Σ Γ (mkApps (tConstruct i k u') args') A ->
     Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤↓[pb] mkApps (tConstruct i k u') args' : A
 
+(* --- cofixpoints, at an arbitrary type ------------------------------------ *)
+(** A bare cofixpoint is a VALUE, not a neutral.  [whnf_tCoFix] of
+    Conversion/PCUICNormal.v makes it a weak head normal form, [whred1_tCoFix]
+    says it never steps, and [whne] has no [tCoFix] rule, deliberately: a
+    cofixpoint is unfolded only when a [tCase] or a [tProj] demands it, which
+    is [wh_cofix_case] and [wh_cofix_proj] and not a step of the cofixpoint
+    itself.  So the congruence has to live HERE, at the whnf layer, and not at
+    the neutral layer where [cn_CoFix] puts it: [cc_red] cannot reduce a
+    cofixpoint away, and none of [cd_ne], [cd_ne_type], [cd_ne_ind] can take
+    it, since all three demand [whne] subjects.  Without this rule two
+    DISTINCT cofixpoints with convertible bodies are related by no rule at
+    all, while [cumul_CoFix] relates them, so (O8) fails at that rule and (O9)
+    fails with it.  See TO_REVIEW.md section 65.
+
+    ** Why the conclusion is at an arbitrary [A] and not at [dtype decl]
+
+    The premises up to [cumul_mfixpoint] are [cn_CoFix]'s own, unchanged.  The
+    last two are the point of the design.  [cumul_CoFix] in the specification
+    concludes at [decl.(dtype)], so a rule concluding at an arbitrary [A] with
+    only two typing premises would NOT map onto it, and (O3) would be left
+    needing uniqueness of types.  Instead the rule carries the RE-INDEXING
+    itself, algorithmically, exactly the way [cd_Sort] carries
+    [compare_sort Σ Cumul (Sort.super s') S] and concludes at [tSort S] rather
+    than at the pinned sort; read the design note at [cd_Sort] above, this is
+    the same move for the same reason.
+
+    (O3) then closes this case by [cumul_CoFix] followed by [cumul_Cumul],
+    using (O3) recursively on the last premise, and no new gap appears.
+    (O8)'s [cumul_CoFix] case closes by taking [A := decl.(dtype)] and the last
+    premise by reflexivity of the checking layer at [decl.(dtype)], whose
+    type-at-a-sort comes from the [on_def_type] premise. *)
+| cd_CoFix : forall mfix mfix' idx decl A s,
+    nth_error mfix idx = Some decl ->
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    cofix_guard Σ Γ mfix -> cofix_guard Σ Γ mfix' ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
+    wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
+    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ mfix mfix' ->
+    typing Σ Γ A (tSort s) ->
+    Σ ;;; Γ ⊢ decl.(dtype) ≤↑[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ tCoFix mfix idx ≤↓[pb] tCoFix mfix' idx : A
+
 (** ** conv_ne: the spine walk on neutrals, INFERRING the type.
     logrel-mltt's [_⊢_~_↑_].  [pb] is inert here and always instantiated at
     [Conv]; it is a parameter only because Rocq requires the members of a
@@ -739,6 +787,14 @@ with conv_ne {cf : checker_flags}
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tFix mfix idx ~↑[pb] tFix mfix' idx ▹ decl.(dtype)
 
+(** UNREACHABLE, and kept only because removing it is a separate, purely
+    subtractive change that would need its unreachability proved first.  Its
+    conclusion can only be consumed by [cd_ne], [cd_ne_type] and [cd_ne_ind],
+    all three of which demand [whne] subjects, or by [cn_App], whose own
+    [whne] premise then fails; and a bare [tCoFix] is NOT [whne], [whne]
+    having no [tCoFix] rule.  So this rule covers nothing.  The rule that does
+    the work is [cd_CoFix] in [conv_whnf] above; see the note there and
+    TO_REVIEW.md section 65. *)
 | cn_CoFix : forall mfix mfix' idx decl,
     nth_error mfix idx = Some decl ->
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -1178,7 +1234,10 @@ Section OpenStatements.
       [cn_Const] a transparent constant, both of which weak head reduction
       unfolds, and [cn_CoFix] would have to move to the whnf layer, a bare
       cofixpoint being a value rather than a neutral.  Carrying the premise is
-      cheaper, and is what [cn_App] already does. *)
+      cheaper, and is what [cn_App] already does.  The cofixpoint clause is no
+      longer hypothetical: [cd_CoFix] of [conv_whnf] now carries the
+      cofixpoint congruence, [cn_CoFix] being unreachable, so nothing here
+      depends on a cofixpoint being neutral. *)
   Definition NeTypeEqStatement :=
     forall (Σ : global_env_ext) Γ t A B,
       wf Σ -> whne Σ Γ t ->

@@ -329,6 +329,38 @@ Proof using wfΣ.
     + exact (ty_cc h ht).
     + exact (ty_cc h ht').
 
+  (* --- cd_CoFix ------------------------------------------------------- *)
+  - intros Γ pb mfix mfix' idx decl A s hnth wfΓ hg hg' ht hb ht' hb' wf wf'
+      hcm IHcm hAs hre IHre Δ h.
+    (* same well-formedness of the two cofixpoint contexts as at [cn_Fix] *)
+    assert (wfx : wf_local Σ (Γ ,,, fix_context mfix)).
+    { pose proof (hd := nth_error_all hnth hb).
+      unfold on_def_body in hd. destruct hd as [_ (sx & hs & _)].
+      exact (typing_wf_local hs). }
+    assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix')).
+    { destruct (All2_nth_error_Some _ _ hcm hnth) as (d' & hnth' & _).
+      pose proof (hd := nth_error_all hnth' hb').
+      unfold on_def_body in hd. destruct hd as [_ (sx & hs & _)].
+      exact (typing_wf_local hs). }
+    eapply cd_CoFix; tea.
+    + exact h.(cch_wf).
+    + eapply guard_context_cumulativity;
+        [exact (cumul_ctx_pb_undec h.(cch_cumul))|exact hg].
+    + eapply guard_context_cumulativity;
+        [exact (cumul_ctx_pb_undec h.(cch_cumul))|exact hg'].
+    + exact (all_on_def_type_ccx h ht).
+    + exact (all_on_def_body_ccx h wfx hb).
+    + exact (all_on_def_type_ccx h ht').
+    + exact (all_on_def_body_ccx h wfx' hb').
+    + eapply All2_all_impl; [exact IHcm|].
+      intros d d' r X. destruct X as [sx _ praw plift].
+      destruct plift as [hty IHty hrest IHrest].
+      destruct IHrest as [hbod IHbod hr _].
+      exists sx. split; [exact (IHty _ h)|].
+      split; [exact (IHbod _ (ctx_change_app h wfx))|exact hr].
+    + exact (ty_cc h hAs).
+    + exact (IHre _ h).
+
   (* --- cn_Rel --------------------------------------------------------- *)
   - intros Γ pb n A ht Δ h. eapply cn_Rel. exact (ty_cc h ht).
 

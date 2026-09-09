@@ -431,6 +431,30 @@ Proof using wfΣ.
   exact (no_constructor_at_sort_from (no_ctor_spine_type_at_sort_from_reach h)).
 Qed.
 
+(** (O4)'s [hCoFixTy], from the SAME hypothesis.  A bare [tCoFix] is not an
+    application, so [type_App] cannot conclude at one and only [type_CoFix]
+    and [type_Cumul] are left; those are [ar_arity] and [ar_step], and the
+    [ar_arity] shape of the definition's own type is what [wf_cofixpoint]
+    pins, [wf_cofixpoint_ind_arity] of Conversion/PCUICTypeShape.v.  So no
+    hypothesis beyond [arity_reach_not_sort] is needed, and in particular
+    [ar_app] is never used here. *)
+Lemma cofix_type_arity_reach {Γ T} : cofix_type Σ Γ T -> arity_reach Γ T.
+Proof using Type.
+  induction 1 as [mfix idx decl hnth hwf|A B s c IH hc].
+  - destruct (wf_cofixpoint_ind_arity hwf hnth) as [Δ [ind [u [l e]]]].
+    rewrite e. apply ar_arity.
+  - eapply ar_step; [exact IH|]. exists s. exact hc.
+Qed.
+
+Theorem no_cofix_at_sort_from_reach :
+  arity_reach_not_sort ->
+  forall (Γ : context) mfix idx S,
+    Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False.
+Proof using Type.
+  intros h Γ mfix idx S H.
+  exact (h Γ S (cofix_type_arity_reach (typing_cofix_type H mfix idx eq_refl))).
+Qed.
+
 (** The replacement is not a strengthening: [arity_reach] lands inside
     [ind_arity_upto] as soon as [ind_arity_upto_tProd_inv] is available, so
     the pair of hypotheses of Conversion/PCUICTypeShape.v implies the single

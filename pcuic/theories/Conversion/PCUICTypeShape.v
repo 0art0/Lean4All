@@ -406,6 +406,107 @@ Proof.
 Qed.
 
 (* ========================================================================== *)
+(** * 4bis. A bare cofixpoint is not a type either                            *)
+(*                                                                            *)
+(*  The cofixpoint counterpart of section 2, and it is strictly easier: a      *)
+(*  bare [tCoFix] is not an application, so [type_App] cannot produce one and  *)
+(*  the only rules left are [type_CoFix] and [type_Cumul].  So there is no     *)
+(*  product instantiation to invert, and the whole of the residue is the       *)
+(*  [ind_arity] shape of the cofixpoint's own type, which [wf_cofixpoint]      *)
+(*  pins syntactically.                                                       *)
+(*                                                                            *)
+(*  This is what discharges [hCoFixTy] of Conversion/PCUICAlgoConvType.v,      *)
+(*  which [cd_CoFix] creates; PCUICRecordEta.v does the last step, since the   *)
+(*  closure the two typing rules generate is its [arity_reach].               *)
+(* ========================================================================== *)
+
+Section CoFixShape.
+
+(** [decompose_prod_assum] loses nothing: the telescope it peels off and the
+    body it stops at rebuild the term it was given. *)
+Lemma decompose_prod_assum_spec {Γ t ctx ty} :
+  decompose_prod_assum Γ t = (ctx, ty) ->
+  it_mkProd_or_LetIn ctx ty = it_mkProd_or_LetIn Γ t.
+Proof.
+  induction t in Γ, ctx, ty |- *; cbn; try (intros [= <- <-]; reflexivity).
+  - intro h. exact (IHt2 _ _ _ h).
+  - intro h. exact (IHt3 _ _ _ h).
+Qed.
+
+(** [check_one_cofix] succeeds exactly when the definition's type is a
+    telescope over an applied inductive, which is [ind_arity]. *)
+Lemma check_one_cofix_ind_arity {d ind} :
+  check_one_cofix d = Some ind -> ind_arity d.(dtype).
+Proof.
+  destruct d as [na ty bod arg]; cbn.
+  destruct (decompose_prod_assum [] ty) as [ctx ty'] eqn:e1.
+  destruct (decompose_app ty') as [hd args] eqn:e2.
+  destruct hd; cbn; try discriminate.
+  intros _.
+  assert (e : ty = it_mkProd_or_LetIn ctx (mkApps (tInd ind0 ui) args)).
+  { rewrite -(decompose_app_inv e2). exact (eq_sym (decompose_prod_assum_spec e1)). }
+  rewrite e. exact (ind_arity_intro eq_refl).
+Qed.
+
+(** Every entry of a well formed cofixpoint passes [check_one_cofix]. *)
+Lemma map_option_out_map_nth {A B} {f : A -> option B} {l l' i x} :
+  map_option_out (map f l) = Some l' -> nth_error l i = Some x ->
+  ∑ y, f x = Some y.
+Proof.
+  induction l in l', i |- *; cbn.
+  - intros _ h. rewrite nth_error_nil in h. discriminate h.
+  - destruct (f a) as [b|] eqn:ea; [|discriminate].
+    destruct (map_option_out (map f l)) as [l0|] eqn:el; [|discriminate].
+    intros _ h. destruct i as [|i]; cbn in h.
+    + noconf h. exists b. exact ea.
+    + exact (IHl l0 i eq_refl h).
+Qed.
+
+Lemma wf_cofixpoint_ind_arity {Σ : global_env} {mfix idx decl} :
+  wf_cofixpoint Σ mfix -> nth_error mfix idx = Some decl ->
+  ind_arity decl.(dtype).
+Proof.
+  intros hwf hnth.
+  unfold wf_cofixpoint, wf_cofixpoint_gen in hwf.
+  destruct (map_option_out (map check_one_cofix mfix)) as [l|] eqn:e;
+    [|discriminate hwf].
+  destruct (map_option_out_map_nth e hnth) as [ind hind].
+  exact (check_one_cofix_ind_arity hind).
+Qed.
+
+(** The closure of the cofixpoint types under the two moves the typing rules
+    make on a bare [tCoFix].  There are only two: [type_CoFix] itself and
+    [type_Cumul].  Compare [ctor_spine_type] of section 2, which needs a third
+    for [type_App]; a bare cofixpoint is not an application, so that rule
+    cannot conclude at one. *)
+Inductive cofix_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Type :=
+| cft_decl mfix idx decl :
+    nth_error mfix idx = Some decl ->
+    wf_cofixpoint Σ mfix ->
+    cofix_type Σ Γ decl.(dtype)
+| cft_conv A B s :
+    cofix_type Σ Γ A ->
+    @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
+    cofix_type Σ Γ B.
+Arguments cft_decl {cf Σ Γ} [mfix idx decl].
+Arguments cft_conv {cf Σ Γ} [A B s].
+
+(** The whole of the typing side, in one induction.  Every rule but
+    [type_CoFix] and [type_Cumul] has a subject that is not a [tCoFix]. *)
+Lemma typing_cofix_type {cf} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall mfix idx, t = tCoFix mfix idx -> cofix_type Σ Γ T.
+Proof.
+  induction H; intros mfix0 idx0 Heq; try discriminate Heq.
+  - (* type_CoFix, the base case, verbatim *)
+    noconf Heq. eapply cft_decl; eassumption.
+  - (* type_Cumul *)
+    exact (cft_conv (IHtyping1 mfix0 idx0 Heq) c).
+Qed.
+
+End CoFixShape.
+
+(* ========================================================================== *)
 (** * 5. What is left                                                         *)
 (*                                                                            *)
 (*  [no_constructor_at_sort_from] and [sort_relevance_unique_from] have        *)
