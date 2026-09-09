@@ -232,6 +232,113 @@ Proof.
 Qed.
 
 (* ========================================================================== *)
+(** * The shape equations, read off a typing of the [tCase]                   *)
+(* ========================================================================== *)
+
+(** [wh_iota_irrel] does not pin the four numbers, and section 84 of
+    TO_REVIEW.md records why asking it to would be the wrong trade.  A TYPING
+    of the subject does pin them: [type_Case] carries [case_side_conditions]
+    and [case_branch_typing], and [wf_predicate], the branch's
+    [eq_context_upto_names] and [wf_branches] between them give all four.
+
+    PCUICInversion.v is not in [_RocqProject] on this branch (its dependencies
+    are the untyped conversion stack this branch deleted, see section 67), so
+    the inversion is written here, and NARROWLY: only the four numbers
+    [case_shape] asks for are extracted, never the rest of the side
+    conditions.  Only two rules can conclude at a [tCase], [type_Case] and
+    [type_Cumul], and the second only threads the induction hypothesis
+    through.
+
+    Stated OUTSIDE the section below, with [Σ] explicit, because the
+    constructors of [typing] quantify over the environment: an induction on a
+    typing derivation generalises it, and a motive mentioning a FIXED section
+    variable cannot be formed.  Conversion/PCUICWhnfTypeShape.v states
+    [typing_lam_type] the same way and says so.
+
+    The branch half is an [All2i] over the constructors, since that is the
+    shape [case_branch_typing] hands it in; [All2i_nth_error_r] and friends
+    read the single branch out of it. *)
+Lemma typing_tCase_shape {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall ci p c brs, t = tCase ci p c brs ->
+  ∑ mdecl idecl,
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ×
+    (#|p.(pparams)| = ind_npars mdecl) ×
+    (#|p.(pcontext)| = S #|ind_indices idecl|) ×
+    All2i (fun _ cdecl br =>
+             (#|br.(bcontext)| = #|cstr_args cdecl|) ×
+             (context_assumptions br.(bcontext)
+              = context_assumptions (cstr_branch_context ci.(ci_ind) mdecl cdecl)))
+          0 idecl.(ind_ctors) brs.
+Proof.
+  induction H; intros ciX pX cX brsX ecase; try discriminate ecase.
+  - (* type_Case: the only rule that builds a [tCase] *)
+    clear X. noconf ecase.
+    destruct c0 as [eq_npars wf_pred cons_ wf_pctx conv_pctx allow_elim elim_rel
+                    ind_inst not_cofin].
+    destruct c1 as [wf_brs brs_ty].
+    destruct wf_pred as [hpars hannots].
+    exists mdecl, idecl. split; [exact d|]. split; [exact hpars|]. split.
+    + (* [wf_predicate] pins one binder per index plus one for the scrutinee *)
+      apply Forall2_length in hannots.
+      unfold forget_types in hannots. cbn in hannots.
+      rewrite length_map in hannots. exact hannots.
+    + (* the branch's [eq_context_upto_names] pins both branch numbers *)
+      eapply All2i_impl; [exact brs_ty|].
+      intros i cdecl br (halpha & _). split.
+      * apply All2_length in halpha. rewrite halpha. now len.
+      * now apply eq_context_upto_names_context_assumptions.
+  - (* type_Cumul: only threads the induction hypothesis through *)
+    exact (IHtyping1 ciX pX cX brsX ecase).
+Qed.
+
+(** ** The three congruence inversions
+
+    [whred1_rename]'s induction has to hand its induction hypothesis a typing
+    of the SUBTERM the congruence steps in, and only four rules of [whred1]
+    have a subterm at all: [wh_app] and [wh_fix_arg] step in an application,
+    [wh_case] in a scrutinee, [wh_proj_c] in a projected term.  Each is one
+    more induction of the same shape, and each is stated as weakly as the use
+    demands: a typing of the subterm at SOME type, since which type it is
+    never matters. *)
+
+Lemma typing_tApp_inv {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall u v, t = tApp u v ->
+  (∑ Tu, Σ ;;; Γ |- u : Tu) × (∑ Tv, Σ ;;; Γ |- v : Tv).
+Proof.
+  induction H; intros uX vX eapp; try discriminate eapp.
+  - (* type_App *)
+    noconf eapp. split.
+    + eexists. eassumption.
+    + eexists. eassumption.
+  - (* type_Cumul *)
+    exact (IHtyping1 uX vX eapp).
+Qed.
+
+Lemma typing_tCase_scrut {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall ci p c brs, t = tCase ci p c brs -> ∑ Tc, Σ ;;; Γ |- c : Tc.
+Proof.
+  induction H; intros ciX pX cX brsX ecase; try discriminate ecase.
+  - (* type_Case *)
+    clear X. noconf ecase. eexists. eassumption.
+  - (* type_Cumul *)
+    exact (IHtyping1 ciX pX cX brsX ecase).
+Qed.
+
+Lemma typing_tProj_scrut {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall pr c, t = tProj pr c -> ∑ Tc, Σ ;;; Γ |- c : Tc.
+Proof.
+  induction H; intros prX cX eproj; try discriminate eproj.
+  - (* type_Proj *)
+    noconf eproj. eexists. eassumption.
+  - (* type_Cumul *)
+    exact (IHtyping1 prX cX eproj).
+Qed.
+
+(* ========================================================================== *)
 (** * The [wh_iota_irrel] step under a renaming                               *)
 (* ========================================================================== *)
 

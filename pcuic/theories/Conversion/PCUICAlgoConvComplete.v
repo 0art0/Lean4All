@@ -100,10 +100,6 @@ Context (hSpecTyped : forall Γ pb t u A,
     whose five global-head cases are closed on this branch. *)
 Context (hValid : forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s).
 
-(** The one case Conversion/PCUICAlgoConvRename.v parks, reached here through
-    the weakening of a strategy step that the eta case of section 5b needs. *)
-Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
-
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 Context (hO4 : forall Γ pb t u A B s,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
@@ -1282,33 +1278,33 @@ Qed.
     is the given premise with those steps peeled off. *)
 
 (** One step, weakened by one assumption.  This is [whred1_rename] of
-    Conversion/PCUICAlgoConvRename.v at the one renaming that matters here.
-    It is the only place this file needs that file's parked hypothesis. *)
-Lemma whred1_lift1 {Γ na A t v} :
+    Conversion/PCUICAlgoConvRename.v at the one renaming that matters here,
+    and it carries that lemma's premise, a TYPING of the subject. *)
+Lemma whred1_lift1 {Γ na A T t v} :
   wf_local Σ Γ -> wf_local Σ (Γ ,, vass na A) ->
-  closedn #|Γ| t ->
+  Σ ;;; Γ |- t : T ->
   Σ ;;; Γ |- t ⇝w v ->
   Σ ;;; Γ ,, vass na A |- lift0 1 t ⇝w lift0 1 v.
-Proof using wfΣ hIotaIrrelRen.
-  intros wf wext hcl st.
+Proof using wfΣ.
+  intros wf wext hty st.
   assert (rc : ren_change (Σ := Σ) Γ (Γ ,, vass na A) (lift_renaming 1 0)).
   { exact (weakening_ren_change (Γ := Γ) (Γ' := [vass na A]) (Δ := []) wf wext). }
   rewrite !lift_rename.
-  exact (whred1_rename hIotaIrrelRen rc st hcl).
+  exact (whred1_rename rc st hty).
 Qed.
 
-(** A whole sequence, weakened the same way.  The typing is threaded only to
-    keep the closedness premise supplied at each step. *)
+(** A whole sequence, weakened the same way.  The typing is threaded because
+    each step of [whred1_lift1] asks for one. *)
 Lemma whred_lift1 {Γ na A T t v} :
   wf_local Σ Γ -> wf_local Σ (Γ ,, vass na A) ->
   Σ ;;; Γ |- t : T ->
   whred (Σ := Σ) Γ t v ->
   whred (Σ := Σ) (Γ ,, vass na A) (lift0 1 t) (lift0 1 v).
-Proof using wfΣ hSR hIotaIrrelRen.
+Proof using wfΣ hSR.
   intros wf wext hty h.
   induction h as [t0|t0 w0 v0 s0 _ ih] in T, hty |- *; [constructor|].
   econstructor.
-  - exact (whred1_lift1 wf wext (subject_closed hty) s0).
+  - exact (whred1_lift1 wf wext hty s0).
   - exact (ih _ (hSR _ _ _ _ hty s0)).
 Qed.
 
@@ -1328,7 +1324,7 @@ Lemma complete_eta_fun {Γ pb na t u A B} :
   Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0)
        ≤A[Conv] tApp (lift0 1 u) (tRel 0) : B ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : tProd na A B.
-Proof using wfΣ hrel hSR hO2 hWhnfOf hValid hIotaIrrelRen.
+Proof using wfΣ hrel hSR hO2 hWhnfOf hValid.
   intros hj ht hu heta.
   assert (wf : wf_local Σ Γ) by exact (typing_wf_local ht).
   assert (wext : wf_local Σ (Γ ,, vass na A))

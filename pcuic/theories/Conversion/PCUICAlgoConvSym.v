@@ -92,10 +92,6 @@ Context (vg : validity_gaps Σ).
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
   := validity_sort_of_gaps vg.
 
-(** The one case Conversion/PCUICAlgoConvRename.v parks; it reaches here
-    through the weakening lemma [cn_Fix_sym] rests on. *)
-Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
-
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 Context (hO4 : forall Γ pb t u A B s,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
@@ -452,7 +448,7 @@ Lemma conv_sym_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
 Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => pb = Conv -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A)
@@ -583,7 +579,7 @@ Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg 
     eapply cd_CoFix;
       [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
       |exact hty|exact hbod|exact hwf'|exact hwf| | |].
-    + eapply (cumul_mfixpoint_swap gaps hO3A hIotaIrrelRen hO4);
+    + eapply (cumul_mfixpoint_swap gaps hO3A hO4);
         [exact wfΓ|exact wfx'|exact hdata].
     + exact hAs.
     + exact (hCoFixSymReindex Γ mfix mfix' idx decl d' A s0 sx
@@ -688,7 +684,7 @@ Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg 
          supplies the backward halves of [fix_swap_data] ------------------ *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_Fix_sym gaps hO3A hIotaIrrelRen hO4);
+    eapply (cn_Fix_sym gaps hO3A hO4);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
     (* [existT_all] takes four arguments, the witness, its lifting, the
@@ -705,7 +701,7 @@ Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg 
   (* --- cn_CoFix: the same, [fix_swap_data] being shared ----------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_CoFix_sym gaps hO3A hIotaIrrelRen hO4);
+    eapply (cn_CoFix_sym gaps hO3A hO4);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
     eapply All2_all_impl; [exact IHcm|].
@@ -741,7 +737,7 @@ Qed.
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
 Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
 
@@ -749,7 +745,7 @@ Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIotaIrrelRen.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
 

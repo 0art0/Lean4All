@@ -4352,6 +4352,50 @@ type.
 
 ---
 
+### 85. `HEAD`, section 84's repair is done: `hIotaIrrelRen` is gone
+
+The repair section 84 recorded is carried out, and the residue is **fully
+discharged**. `grep -rn hIotaIrrelRen pcuic/theories` now finds nothing, not
+even in comments, so (O5) and (O8) each genuinely lose a hypothesis.
+
+**The `tCase` typing inversion cost 18 lines.** `typing_tCase_shape` of
+`Conversion/PCUICAlgoConvRenameIota.v` is an induction on the typing derivation
+with the subject pinned, which leaves only `type_Case` and `type_Cumul`, and it
+returns exactly the four shape equations, the branch ones as an `All2i` because
+that is the shape `case_branch_typing` carries. `wf_predicate` gives the
+parameter count directly and the predicate context length through
+`Forall2_length`; the branch's `eq_context_upto_names` gives both branch numbers
+through `All2_length` and the existing
+`eq_context_upto_names_context_assumptions`. Stated outside the file's section
+with `Σ` explicit, for the reason `PCUICWhnfTypeShape.v` already records: the
+constructors of `typing` quantify over the environment, so an induction
+generalises it and a motive mentioning a fixed section variable cannot be
+formed.
+
+**Three more inversions were needed and had not been anticipated.** The
+congruence rules `wh_app`, `wh_fix_arg`, `wh_case` and `wh_proj_c` step in a
+SUBTERM, so a typing premise cannot be threaded through the induction unless
+the subterm's typing is recoverable. `typing_tApp_inv`, `typing_tCase_scrut`
+and `typing_tProj_scrut` supply it, six lines each. This is the price of
+strengthening a premise from `closedn` to a typing, and it is worth recording:
+closedness is compositional under subterms and a typing is not, so every
+congruence rule of the strategy needs its own inversion.
+
+`whred1_rename` now takes `∑ T, Σ ;;; Γ |- t : T` in place of
+`closedn #|Γ| t`, and `subject_closed` recovers the closedness where the old
+proof used it, so **no existing case was reproved**. `whred1_lift1` of the (O8)
+file took the same strengthening, and `whred_lift1` was already threading a
+typing, so it just passes it.
+
+**Two statements are kept although nothing references them any more**, and
+deliberately: `whred1_rename_iota_irrel` and its ill-shaped fragment, with
+`whred1_rename_iota_irrel_of_illshaped` relating them. They record, in
+statements rather than in prose, exactly what the closedness premise was short
+of, which is the content of section 84. Deleting them is a one line each change
+and is left as a judgement call rather than made silently.
+
+---
+
 ## Appendix: inventory of open hypotheses, 2026-09-09
 
 A raw count of `Context` lines across `pcuic/theories` overstates the debt
@@ -4388,8 +4432,7 @@ seven entries:
 
 Beyond the root set: the five progress residues `hProd`, `hInd`, `hCase`,
 `hProj`, `hFix` of `Conversion/PCUICNoBlock.v`; `hSort`
-(`no_sort_at_sProp`); `hIotaIrrelRen`, the single case renaming parks;
-`hO8Ty`, whose real content section 77 traces to the algorithmic substitution
+(`no_sort_at_sProp`); `hO8Ty`, whose real content section 77 traces to the algorithmic substitution
 congruence; `hProjTy`, `hConstSym`, `hCaseTy`, `hCaseCtx`; and
 `hCoFixSymReindex`.
 

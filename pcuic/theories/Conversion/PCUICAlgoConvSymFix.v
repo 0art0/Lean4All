@@ -222,10 +222,6 @@ Context (hO3A : forall Γ pb t u A,
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v.  [hO4] of
     PCUICAlgoConvSym.v. *)
-(** The one case Conversion/PCUICAlgoConvRename.v parks, which the weakening
-    lemma used below rests on; see the comment on the definition there. *)
-Context (hIotaIrrelRen : whred1_rename_iota_irrel Σ).
-
 Context (hO4 : forall Γ pb t u A B s,
             Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
             Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
@@ -260,7 +256,7 @@ Lemma conv_check_move_body {Γ mfix mfix' d d' s} :
     : lift0 #|fix_context mfix| d.(dtype) ->
   Σ ;;; Γ ,,, fix_context mfix' ⊢ d'.(dbody) ≤A[Conv] d.(dbody)
     : lift0 #|fix_context mfix'| d'.(dtype).
-Proof using wfΣ gaps hO3A hO4 hIotaIrrelRen.
+Proof using wfΣ gaps hO3A hO4.
   intros wfx' hc elen hty hbod.
   (* (O12): the same comparison, at the same type, in the other context *)
   assert (hbod' : Σ ;;; Γ ,,, fix_context mfix' ⊢ d'.(dbody) ≤A[Conv] d.(dbody)
@@ -276,7 +272,7 @@ Proof using wfΣ gaps hO3A hO4 hIotaIrrelRen.
   - assert (X := weakening Σ Γ (fix_context mfix') d'.(dtype) (tSort s)
                    wfΣ wfx' (conv_check_typed hty).2).
     rewrite fix_context_length in X. exact X.
-  - assert (X := weakening_conv_check_0 hIotaIrrelRen (Γ' := fix_context mfix') wfx' hty).
+  - assert (X := weakening_conv_check_0 (Γ' := fix_context mfix') wfx' hty).
     rewrite fix_context_length in X.
     exact (conv_check_conv_cumul _ _ _ _ X).
 Qed.
@@ -313,7 +309,7 @@ Lemma cumul_mfixpoint_swap {Γ mfix mfix'} :
   wf_local Σ (Γ ,,, fix_context mfix') ->
   fix_swap_data Γ mfix mfix' ->
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix' mfix.
-Proof using wfΣ gaps hO3A hO4 hIotaIrrelRen.
+Proof using wfΣ gaps hO3A hO4.
   intros wfΓ wfx' hall.
   assert (elen : #|mfix| = #|mfix'|) by exact (All2_length hall).
   (* the context relation, out of the FORWARD [dtype] comparisons *)
@@ -367,7 +363,7 @@ Lemma cn_Fix_sym {Γ mfix mfix' idx decl} :
   fix_swap_data Γ mfix mfix' ->
   ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hIotaIrrelRen.
+Proof using wfΣ gaps hO3A hO4.
   intros hnth wfΓ hg hg' hty hbod hty' hbod' hwf hwf' hdata.
   destruct (All2_nth_error_Some _ _ hdata hnth) as (d' & hnth' & (s & hfw & _)).
   assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix'))
@@ -394,7 +390,7 @@ Lemma cn_CoFix_sym {Γ mfix mfix' idx decl} :
   fix_swap_data Γ mfix mfix' ->
   ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hIotaIrrelRen.
+Proof using wfΣ gaps hO3A hO4.
   intros hnth wfΓ hg hg' hty hbod hty' hbod' hwf hwf' hdata.
   destruct (All2_nth_error_Some _ _ hdata hnth) as (d' & hnth' & (s & hfw & _)).
   assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix'))
@@ -440,7 +436,7 @@ Theorem hFixSym : forall Γ pb mfix mfix' idx A,
   Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hSymA hIotaIrrelRen.
+Proof using wfΣ gaps hO3A hO4 hSymA.
   intros Γ pb mfix mfix' idx A h. depelim h.
   eapply cn_Fix_sym;
     [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
@@ -453,7 +449,7 @@ Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
   Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hSymA hIotaIrrelRen.
+Proof using wfΣ gaps hO3A hO4 hSymA.
   intros Γ pb mfix mfix' idx A h. depelim h.
   eapply cn_CoFix_sym;
     [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
