@@ -1428,9 +1428,9 @@ Section CombinedInd.
         nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
         nth_error brs 0 = Some br ->
         let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-        cumulT (Γ ,,, cbty.1) pb
+        cumulT (Γ ,,, cbty.1) Conv
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-        Pcumul (Γ ,,, cbty.1) pb
+        Pcumul (Γ ,,, cbty.1) Conv
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
         let get_proj x := List.rev (make_projections ci_br x p.(pparams)

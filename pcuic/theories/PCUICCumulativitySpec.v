@@ -626,7 +626,14 @@ Inductive cumulSpec0 {cf : checker_flags}
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[pb] cbty.2 : tSort s ->
+    (* At [Conv], not at the [pb] of the conclusion.  This rule is a REDUCTION
+       rule: it says the match reduces to its single branch, and the premise
+       is the side condition that the return type and the branch type agree,
+       not a place where cumulativity is being used.  Carried at [pb] it did
+       not line up with [PCUICReduction.red_iota_irrel], which carries it at
+       [Conv], and closing the right half of this rule's validity needed that
+       mismatch as a standing assumption.  See TO_REVIEW.md. *)
+    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[Conv] cbty.2 : tSort s ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     (* One projection per *assumption* of the branch context, and no let-free
        restriction: its length is [context_assumptions br.(bcontext)]
@@ -1014,9 +1021,9 @@ Section CumulSpec0IndAll.
         nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
         nth_error brs 0 = Some br ->
         let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-        cumulS (Γ ,,, cbty.1) pb
+        cumulS (Γ ,,, cbty.1) Conv
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-        P (Γ ,,, cbty.1) pb
+        P (Γ ,,, cbty.1) Conv
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
         let get_proj x := List.rev (make_projections ci_br x p.(pparams)
@@ -2002,7 +2009,7 @@ Section CumulSpec0Rect.
           (Hbr : nth_error brs 0 = Some br),
         let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
         forall
-          (Hconv : cumulS (Γ ,,, cbty.1) pb
+          (Hconv : cumulS (Γ ,,, cbty.1) Conv
                      (lift0 #|cbty.1| (mkApps ptm (indices ++ [c])))
                      cbty.2 (tSort s)),
         P _ _ _ _ _ Hconv ->

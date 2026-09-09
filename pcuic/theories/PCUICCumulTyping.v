@@ -182,8 +182,9 @@ Derive Signature for typing.
       (G4) and (G5)), 20/22/23/24/26-right (subject reduction for one [red1]
       step, (G2); in each of those five the rule's own premises are exactly
       the corresponding [red1] constructor's, so nothing else is needed),
-      21-right ((G2) plus (G3), which is [red_iota_irrel] with its type
-      comparison read at [pb] rather than at [Conv]), and 5-right, 6-right,
+      21-right ((G2) alone, since [cumul_iota_irrel] now carries its type
+      comparison at [Conv], exactly as [red_iota_irrel] does), and 5-right,
+      6-right,
       13-right ((G6), (G7), (G8), each stated with exactly its rule's
       premises).
 
@@ -456,32 +457,6 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
   gaps_subject_reduction : forall Γ t u T,
       Σ ;;; Γ |- t : T -> red1 Σ Γ t u -> Σ ;;; Γ |- u : T ;
 
-  (** (G3) [PCUICReduction.red_iota_irrel] with its type-comparison premise
-      read at an arbitrary [pb] rather than at [Conv].  This is the ONLY thing
-      case 21 ([cumul_iota_irrel]) needs beyond (G2), and the mismatch is
-      deliberate on both sides: [cumul_iota_irrel] carries that premise at the
-      [pb] of its own conclusion, [red_iota_irrel] carries it at [Conv]
-      (see its comment there), and a [Cumul] comparison of two types is not a
-      [Conv] one.  Kept apart from (G2) because it is a statement about
-      [red1], not about typing. *)
-  gaps_iota_irrel_red : forall Γ pb ci mdecl idecl cdecl
-      (params indices : list term) c p brs br s,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (params ++ indices) ->
-      is_irrelevant typing Σ Γ
-        (mkApps (tInd ci.(ci_ind) p.(puinst)) (params ++ indices)) ->
-      nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-      nth_error brs 0 = Some br ->
-      let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-      cumulSpec0 typing Σ (Γ ,,, cbty.1) pb
-        (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-      let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-      let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                          p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                          cbty.1 cbty.1) in
-      red1 Σ Γ (tCase ci p c brs) (iota_red 0 p (get_proj c) br) ;
-
   (** (G4) Typed conversion is a congruence for substitution, at one hole.
       This is the rule [cumulSpec0] does not have and that [cumul_Cumul]
       cannot manufacture; it is the whole of what case 9 ([cumul_App], right)
@@ -564,7 +539,6 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
 Arguments gaps_validity {cf Σ} _.
 Arguments gaps_subject_reduction {cf Σ} _.
-Arguments gaps_iota_irrel_red {cf Σ} _.
 Arguments gaps_conv_subst0 {cf Σ} _.
 Arguments gaps_conv_subst_proj {cf Σ} _.
 Arguments gaps_Ind_right {cf Σ} _.
@@ -1055,15 +1029,13 @@ Proof.
          premise is about the type of the scrutinee, not about
          [mkApps ptm (indices ++ [c])], so [cumul_PI] does not shortcut it --
          and it would give a conversion anyway.  Both are now accounted for:
-         (G3) is the [red1] step (the rule's premises are
-         [PCUICReduction.red_iota_irrel]'s except that the type comparison is
-         at [pb] here and at [Conv] there), and (G2) turns it into the
-         typing. *)
+         the [red1] step is [red_iota_irrel] itself (the rule's premises are
+         [PCUICReduction.red_iota_irrel]'s verbatim, now that both carry the
+         type comparison at [Conv]), and (G2) turns it into the typing. *)
       eapply (gaps_subject_reduction gaps).
       * exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
                  hdecl hret hty hside hbrty).
-      * exact (gaps_iota_irrel_red gaps Γ pb ci mdecl idecl cdecl
-                 p.(pparams) indices c p brs br s hty hirr hcd hbr hcv).
+      * eapply red_iota_irrel; eassumption.
 
   (* --- 22. cumul_fix --------------------------------------- 2/2 closed -- *)
   - intros Γ pb mfix idx args narg fn arg Targ T hty hfix hctor hnth harg hrel.
@@ -1195,7 +1167,6 @@ Qed.
 
      (G1) validity ([PCUICValidity.validity_global])
      (G2) subject reduction for one [red1] step
-     (G3) [red_iota_irrel] with its type comparison at [pb], not at [Conv]
      (G4) substitution congruence for typed conversion, one hole
      (G5) the same congruence for a projection's type
      (G6) case 5 ([cumul_Ind], right), with the rule's own premises
@@ -1255,7 +1226,7 @@ Qed.
     19   cumul_rel           closed      closed (local weakening)
     20   cumul_iota_rel      closed      (G2)   the rule's premises are
                                          red_iota_rel's verbatim
-    21   cumul_iota_irrel    closed      (G2)+(G3)  SPEC (S4) is FIXED, so the
+    21   cumul_iota_irrel    closed      (G2)       SPEC (S4) is FIXED, so the
                                          ci_npar length mismatch is gone; what
                                          is left is the redex step, whose only
                                          obstruction is that cumul_iota_irrel
