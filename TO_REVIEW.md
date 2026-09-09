@@ -2390,6 +2390,45 @@ question to settle before repairing**, and it is a spec decision, so it is
 recorded rather than taken. The alternative repair is to index the conclusion at
 a sort typing both sides.
 
+### 50. `HEAD`, DECISION: inductive cumulativity is ruled out
+
+**Nicolas's decision, and it supersedes the two repairs section 49 proposed:**
+
+> I think it is safer to rule out inductive cumulativity for the moment, this
+> part is already out of the spec of Lean and is only available in Rocq
+
+So neither repair is taken. Instead the four rules that compared universe
+instances through the DECLARATION'S VARIANCE now compare them POSITIONWISE at
+`Conv`, exactly as `cumul_Const` and `cn_Const` already do:
+
+    cmp_universe_instance (compare_universe Σ Conv) u u'
+
+in place of `cumul_Ind_univ` / `cumul_Construct_univ`, which are
+`cmp_global_instance`. The four are `cumul_Ind` and `cumul_Construct` in
+`PCUICCumulativitySpec.v`, and `cd_Ind` and `cd_Construct` in
+`Conversion/PCUICAlgoConv.v`. Both relations change together, or the
+specification and the algorithmic relation stop coinciding.
+
+This removes the section 49 unsoundness at its root rather than patching around
+it: with the instances equal up to universe equality, the two sides of the rule
+inhabit the same type and reading the conclusion's type off the left is
+legitimate again. It also closes the question section 49 left open about
+`Typing/PCUICUnivInstanceCongr.v`, since that file's `type_Ind` and
+`type_Construct` cases now go through `subst_equal_inst_inst`, which is what
+its `type_Const` case already used.
+
+**Worth generalising, and recorded as a standing scope note:** MetaLean targets
+LEAN's type theory, so a PCUIC feature that Lean does not have is a candidate
+for deletion rather than support. Before investing in repairing an expensive or
+unsound rule, check whether Lean has the feature at all.
+
+The refactor itself is mechanical but wide (four rules, three induction
+principles, the size measure, five transport lemmas, and the intro patterns of
+every client), and is being carried out on its own branch. A payoff to check
+when it lands: with the instances now equal, `gaps_Ind_right` and
+`gaps_Construct_right` of `cumul_typing_gaps` may become provable outright, in
+which case both fields disappear.
+
 ---
 
 ## Current state of affairs, 2026-09-08
