@@ -46,12 +46,21 @@
     4. [ind_params_subslet], assembled from 1, 3 and the [on_declared_inductive]
        invariants, plus the single hypothesis [ind_app_arity_spine]: that the
        [type_Cumul] steps of section 1 can be pushed out of the spine.  That
-       hypothesis is not the residue either: section 4b proves it from
-       [arity_spine_chain_app], which speaks of ONE application step and of no
-       inductive, by carrying the [type_Cumul] steps in a conversion chain.
-       So the residue of the whole file is [arity_spine_chain_app], and it is
-       injectivity of [tProd] for the typed conversion, the gap section 3 of
+       hypothesis is not the residue either: section 4c proves it from
+       [telescope_chain_app], which speaks of ONE application step, by
+       carrying the [type_Cumul] steps in a conversion chain.  So the residue
+       of the whole file is [telescope_chain_app], and it is injectivity of
+       [tProd] for the typed conversion, the gap section 3 of
        Conversion/PCUICTypeShape.v parks as [ind_arity_upto_tProd_inv].
+
+       The statement this file used to reduce to, [arity_spine_chain_app] of
+       section 4b, is FALSE, and PCUICPiInjectivity.v refutes it: its source
+       was an arbitrary term, hence possibly a beta redex, and [arity_spine]
+       cannot start at a redex.  It is kept as the subject of that refutation
+       and nothing is proved from it.  The repair restricts the source to a
+       telescope over a RIGID codomain, a sort or an applied inductive, which
+       is what the two clients (this file, and PCUICConstructSpine.v for a
+       constructor's type) actually supply, and the two share one hypothesis.
 
     Nothing is admitted and this file declares no axiom; through typing it
     inherits the branch's usual [guard_checking] axioms. *)
@@ -319,6 +328,56 @@ Definition ind_app_arity_spine {cf} (Σ : global_env_ext) : Type :=
 (*  compose at unrelated type indices, exactly as [iat_cumul] needs.           *)
 (* ========================================================================== *)
 
+(** REFUTED.  DO NOT ASSUME THIS AGAIN, AND DO NOT PROVE ANYTHING FROM IT.
+
+    [PCUICPiInjectivity.arity_spine_chain_app_absurd] refutes it outright, for
+    every global environment and with no hypothesis at all: the source [T0] is
+    universally quantified, so it may be a BETA REDEX whose contractum is the
+    product, and [arity_spine] cannot start at a redex, none of its three
+    constructors having an application as its subject, while a one-step
+    conversion chain reaches the product by [cumul_beta].
+
+    It is kept only because that refutation has to name something.  What this
+    file assumes instead is [telescope_chain_app] of section 4c, whose source
+    is a telescope over a RIGID codomain and so is never a redex. *)
+Definition arity_spine_chain_app {cf} (Σ : global_env_ext) : Type :=
+  forall Γ T0 na A B s a,
+    Chain Σ Γ T0 (tProd na A B) ->
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
+    ∑ T1, arity_spine (Σ := Σ) Γ T0 [a] T1 × Chain Σ Γ T1 (B {0 := a}).
+
+(* ========================================================================== *)
+(** * 4c. The repaired hypothesis: one application step down a telescope      *)
+(*                                                                            *)
+(*  The source of the chain is not an arbitrary term but the type the spine    *)
+(*  has ARRIVED at, and every spine in this development starts at a telescope  *)
+(*  whose codomain is one of exactly two shapes: the sort a declared           *)
+(*  inductive's arity ends at (this file), and the applied inductive a         *)
+(*  constructor's type ends at (PCUICConstructSpine.v).  Both are stable       *)
+(*  under the substitutions the spine performs, so the shape is an invariant   *)
+(*  of the induction rather than an accident of its base case, and neither is  *)
+(*  an application whose head is a [tLambda], which is what the refutation of  *)
+(*  section 4b exploits.                                                       *)
+(*                                                                            *)
+(*  So the two clients share ONE hypothesis, parameterised by that codomain.   *)
+(*  Its conclusion does not have to preserve the shape: [arity_spine_rigid]    *)
+(*  below recovers it from the spine itself, at every step.                    *)
+(* ========================================================================== *)
+
+(** The codomains a telescope may have here: a sort, or an applied inductive.
+    Both are rigid in the sense that matters, namely that a telescope over one
+    of them is a [tProd], a [tLetIn], a [tInd] or an application headed by a
+    [tInd], and never a redex. *)
+Definition rigid_concl (C : term) : Type :=
+  (∑ ps, C = tSort ps) + (∑ ind u l, C = mkApps (tInd ind u) l).
+
+Definition rigid_concl_sort ps : rigid_concl (tSort ps) :=
+  inl (ps; eq_refl).
+
+Definition rigid_concl_ind ind u l : rigid_concl (mkApps (tInd ind u) l) :=
+  inr (ind; (u; (l; eq_refl))).
+
 (** The one thing missing, in one application step: a type reached by the
     spine so far is chain-connected to the product [type_App] used, and the
     argument has to be applicable to that type directly, landing chain-
@@ -329,14 +388,23 @@ Definition ind_app_arity_spine {cf} (Σ : global_env_ext) : Type :=
     gets from confluence of the untyped reduction
     ([PCUICSpine.typing_spine_strengthen] and [ws_cumul_pb_Prod_r_inv]) and
     what section 3 of Conversion/PCUICTypeShape.v parks as
-    [ind_arity_upto_tProd_inv].  It mentions no inductive and no spine of
-    length more than one. *)
-Definition arity_spine_chain_app {cf} (Σ : global_env_ext) : Type :=
-  forall Γ T0 na A B s a,
-    Chain Σ Γ T0 (tProd na A B) ->
+    [ind_arity_upto_tProd_inv].  It mentions no inductive spine of the term
+    and no spine of length more than one.
+
+    Its two degenerate instances, [Δ] empty at either codomain, are the two
+    no-confusion facts "a sort does not chain-convert to a product" and "an
+    applied inductive does not chain-convert to a product"; its one-binder
+    instance is injectivity of [tProd] on both components.  Section 4 of
+    PCUICPiInjectivity.v checks all of that, so that the restriction is known
+    not to be a sideways trade. *)
+Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
+  forall Γ Δ C na A B s a,
+    rigid_concl C ->
+    Chain Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
-    ∑ T1, arity_spine (Σ := Σ) Γ T0 [a] T1 × Chain Σ Γ T1 (B {0 := a}).
+    ∑ T1, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
+          × Chain Σ Γ T1 (B {0 := a}).
 
 Section ArityChain.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -353,11 +421,139 @@ Proof using Type.
   - econstructor; [eassumption|eassumption|]. now apply IHsp.
 Qed.
 
-(** With it, the hypothesis of section 4a is a three-case induction. *)
-Theorem ind_app_arity_spine_from :
-  arity_spine_chain_app Σ -> ind_app_arity_spine Σ.
+(** A spine over a type that is neither a product nor a let-in is empty. *)
+Lemma arity_spine_nonbinder {Γ T args T0} (sp : arity_spine (Σ := Σ) Γ T args T0) :
+  (forall na a A B, T = tLetIn na a A B -> False) ->
+  (forall na A B, T = tProd na A B -> False) ->
+  (args = []) × (T0 = T).
+Proof using Type.
+  induction sp; intros h1 h2.
+  - split; reflexivity.
+  - exfalso. now eapply h1.
+  - exfalso. now eapply h2.
+Qed.
+
+Lemma rigid_concl_not_tProd {C} :
+  rigid_concl C -> forall na A B, C = tProd na A B -> False.
+Proof using Type.
+  intros [[ps ->]|[ind [u [l ->]]]] na A B e; [discriminate e|].
+  destruct (mkApps_nisApp e eq_refl) as [e' _]. discriminate e'.
+Qed.
+
+Lemma rigid_concl_not_tLetIn {C} :
+  rigid_concl C -> forall na b A B, C = tLetIn na b A B -> False.
+Proof using Type.
+  intros [[ps ->]|[ind [u [l ->]]]] na b A B e; [discriminate e|].
+  destruct (mkApps_nisApp e eq_refl) as [e' _]. discriminate e'.
+Qed.
+
+(** Rigidity survives the substitutions a spine performs: a sort has no
+    subterms and an inductive application keeps its head. *)
+Lemma rigid_concl_subst {C} : rigid_concl C -> forall s k, rigid_concl (subst s k C).
+Proof using Type.
+  intros [[ps ->]|[ind [u [l ->]]]] s k; cbn.
+  - exact (rigid_concl_sort ps).
+  - rewrite subst_mkApps. cbn. exact (rigid_concl_ind ind u _).
+Qed.
+
+(** Where a spine down a telescope lands, for any codomain that is neither a
+    binder nor destroyed by the substitutions the spine performs: at a
+    telescope over such a codomain again.  This is why [telescope_chain_app]
+    does not have to say so itself, and it is the abstract form of
+    [PCUICConstructSpine.arity_spine_ind_concl], which says the same for an
+    inductive codomain and counts the spines as well. *)
+Lemma arity_spine_concl_pred {Γ} (P : term -> Type)
+  (hPprod : forall C, P C -> forall na A B, C = tProd na A B -> False)
+  (hPlet : forall C, P C -> forall na b A B, C = tLetIn na b A B -> False)
+  (hPsubst : forall C, P C -> forall s k, P (subst s k C))
+  Δ {C args T0} :
+  P C ->
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) args T0 ->
+  ∑ Δ' C', P C' × (T0 = it_mkProd_or_LetIn Δ' C').
+Proof using Type.
+  revert C args T0.
+  induction Δ using ctx_length_rev_ind; intros C args T0 pc sp.
+  - (* the telescope is exhausted, hence so is the spine *)
+    cbn in sp.
+    destruct (arity_spine_nonbinder sp
+                (fun na b A B e => hPlet C pc na b A B e)
+                (fun na A B e => hPprod C pc na A B e)) as [_ ->].
+    exists [], C. split; [exact pc|reflexivity].
+  - rename Γ0 into Δ. rename X into IH.
+    rewrite it_mkProd_or_LetIn_app in sp.
+    destruct d as [na [b|] ty]; cbn in sp |- *.
+    + (* a definition *)
+      depelim sp.
+      * exists (Δ ++ [vdef na b ty]), C.
+        rewrite it_mkProd_or_LetIn_app /=. split; [exact pc|reflexivity].
+      * rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+        exact (IH (subst_context [b] 0 Δ) ltac:(len; lia) _ _ _
+                 (hPsubst C pc _ _) sp).
+    + (* an assumption *)
+      depelim sp.
+      * exists (Δ ++ [vass na ty]), C.
+        rewrite it_mkProd_or_LetIn_app /=. split; [exact pc|reflexivity].
+      * rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+        exact (IH (subst_context [hd] 0 Δ) ltac:(len; lia) _ _ _
+                 (hPsubst C pc _ _) sp).
+Qed.
+
+(** The instance the induction below needs: rigidity is preserved. *)
+Lemma arity_spine_rigid {Γ} Δ {C args T0} :
+  rigid_concl C ->
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) args T0 ->
+  ∑ Δ' C', rigid_concl C' × (T0 = it_mkProd_or_LetIn Δ' C').
+Proof using Type.
+  refine (arity_spine_concl_pred rigid_concl _ _ _ Δ).
+  - intros C0 rc. exact (rigid_concl_not_tProd rc).
+  - intros C0 rc. exact (rigid_concl_not_tLetIn rc).
+  - intros C0 rc. exact (rigid_concl_subst rc).
+Qed.
+
+(** The sharper instance for an ARITY: a spine down a telescope over a sort
+    lands at a telescope over the SAME sort, substitution having nothing to do
+    to a sort.  PCUICPiInjectivity.v uses it to recover, from
+    [telescope_chain_app], the shape-preserving form [arity_chain_app] whose
+    content it analyses. *)
+Lemma arity_spine_sort {Γ} Δ {ps args T0} :
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ (tSort ps)) args T0 ->
+  ∑ Δ', T0 = it_mkProd_or_LetIn Δ' (tSort ps).
+Proof using Type.
+  intros sp.
+  unshelve refine (let r := arity_spine_concl_pred (fun C => C = tSort ps)
+                             _ _ _ Δ (C := tSort ps) eq_refl sp in _).
+  - intros C0 -> na A B e. discriminate e.
+  - intros C0 -> na b A B e. discriminate e.
+  - intros C0 -> s k. reflexivity.
+  - destruct r as (Δ' & C' & -> & ->). now exists Δ'.
+Qed.
+
+(** The declared arity of an inductive, instantiated, is a telescope over a
+    sort: the base case of the induction below already has the shape the
+    hypothesis wants.  Only [ind_arity_eq] of [on_declared_inductive] is
+    used. *)
+Lemma ind_type_arity {ind mdecl idecl u} :
+  declared_inductive Σ ind mdecl idecl ->
+  idecl.(ind_type)@[u]
+  = it_mkProd_or_LetIn ((ind_params mdecl ,,, ind_indices idecl)@[u])
+                       (tSort (idecl.(ind_sort)@[u])).
+Proof using wfΣ.
+  intros decli.
+  destruct (on_declared_inductive decli) as [_ oib].
+  rewrite oib.(ind_arity_eq).
+  rewrite <- it_mkProd_or_LetIn_app.
+  rewrite subst_instance_it_mkProd_or_LetIn. reflexivity.
+Qed.
+
+(** With it, the hypothesis of section 4a is the same three-case induction as
+    before, with one step added: at [iat_app] the type the spine has arrived
+    at is put back into the shape [telescope_chain_app] asks for, which
+    [arity_spine_rigid] does from the spine itself. *)
+Theorem ind_app_arity_spine_from_telescope :
+  telescope_chain_app Σ -> ind_app_arity_spine Σ.
 Proof using wfΣ.
   intros h Γ ind u args T mdecl idecl decli hiat.
+  pose proof (ind_type_arity (u := u) decli) as harity.
   (* the invariant: the spine has been replayed over the declared arity, and
      the type the derivation is at is chain-connected to where it lands *)
   assert (inv : ∑ T0, arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args T0
@@ -370,7 +566,11 @@ Proof using wfΣ.
       destruct (declared_inductive_inj decli_ decli'_) as [_ e]. subst.
       eexists. split; [constructor|constructor].
     - destruct ih as [T0 [sp ch]].
-      destruct (h Γ T0 na A B s a ch hprod ha) as [T1 [sp1 ch1]].
+      pose proof sp as sp'. rewrite harity in sp'.
+      destruct (arity_spine_rigid _ (rigid_concl_sort _) sp')
+        as (Δ' & C' & rc & e0).
+      subst T0.
+      destruct (h Γ Δ' C' na A B s a rc ch hprod ha) as [T1 [sp1 ch1]].
       exists T1. split; [exact (arity_spine_snoc sp sp1)|exact ch1].
     - destruct ih as [T0 [sp ch]]. exists T0. split; [exact sp|].
       eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
