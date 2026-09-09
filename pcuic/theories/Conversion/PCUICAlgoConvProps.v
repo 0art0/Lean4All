@@ -955,12 +955,19 @@ End SymmetrySortCase.
 (*  about TYPING rather than about the algorithmic conversion.                *)
 (* ========================================================================== *)
 
+(*  The [cumul_typing_gaps] hypothesis is what [PCUICCumulTyping.v] now makes  *)
+(*  explicit: [cumulSpec0_typing] holds for a well-formed environment modulo   *)
+(*  the eight obligations that branch cannot discharge, and the statement      *)
+(*  being proved here quantifies over every environment, so the hypothesis     *)
+(*  does too.                                                                  *)
 Lemma ne_type_eq_implies_type_independence {cf : checker_flags} :
+  (forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ) ->
   @NeTypeEqStatement cf -> @ConvTypeIndependenceStatement cf.
 Proof.
-  intros hne Σ Γ t u M A wfΣ wt hconv hA.
-  destruct (cumulSpec0_typing Σ wfΣ Γ Conv t u M hconv) as [htM _].
+  intros gaps hne Σ Γ t u M A wfΣ wt hconv hA.
+  destruct (cumulSpec0_typing Σ wfΣ (gaps Σ wfΣ) Γ Conv t u M hconv) as [htM _].
   destruct (hne Σ Γ t M A wfΣ wt htM hA) as [s hs].
-  destruct (cumulSpec0_typing Σ wfΣ Γ Cumul M A (tSort s) hs) as [_ hAs].
+  destruct (cumulSpec0_typing Σ wfΣ (gaps Σ wfΣ) Γ Cumul M A (tSort s) hs)
+    as [_ hAs].
   eapply cumul_Cumul; eassumption.
 Qed.

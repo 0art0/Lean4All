@@ -66,6 +66,11 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
 (** The two facts that say a SORT and a CONSTRUCTOR SPINE cannot both be the
     type index of a comparison of two types.  Each rules out one rule of
     [conv_whnf] as an explanation of [A ≤D[Cumul] B : tSort S]. *)
+(** The obligations [PCUICCumulTyping.cumulSpec0_typing] rests on: it is what
+    turns a [cumulSpec0] derivation into typings of its two sides, which is
+    where every retyping step below starts. *)
+Context (gaps : cumul_typing_gaps Σ).
+
 Context (hSort : @no_sort_at_sProp cf Σ)
         (hConstr : forall Γ i k u args S,
             Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False)
@@ -103,14 +108,15 @@ Context (hProjTypes : forall Γ (i : inductive) univ univ' args args' nargs k
 Lemma conv_whnf_type_typed {Γ A B S} :
   Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
   (Σ ;;; Γ |- A : tSort S) × (Σ ;;; Γ |- B : tSort S).
-Proof using wfΣ hO3D.
-  intro h. exact (cumulSpec0_typing Σ wfΣ Γ Cumul A B (tSort S) (hO3D _ _ _ _ _ h)).
+Proof using wfΣ gaps hO3D.
+  intro h.
+  exact (cumulSpec0_typing Σ wfΣ gaps Γ Cumul A B (tSort S) (hO3D _ _ _ _ _ h)).
 Qed.
 
 (** The workhorse: a term of the old type is a term of the new one. *)
 Lemma ty_retype {Γ w A B S} :
   Σ ;;; Γ |- w : A -> Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ |- w : B.
-Proof using wfΣ hO3D.
+Proof using wfΣ gaps hO3D.
   intros hw h.
   eapply type_Cumul; [exact hw| |exact (hO3D _ _ _ _ _ h)].
   exact (conv_whnf_type_typed h).2.
@@ -120,7 +126,7 @@ Qed.
 Lemma irrel_retype {Γ A B S} :
   is_irrelevant typing Σ Γ A ->
   Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> is_irrelevant typing Σ Γ B.
-Proof using wfΣ hO3D hRelUniq.
+Proof using wfΣ gaps hO3D hRelUniq.
   intros [sA [hA hrA]] h.
   destruct (conv_whnf_type_typed h) as [hAS hBS].
   exists S. split; [exact hBS|]. exact (hRelUniq Γ A sA S hA hAS hrA).
@@ -195,7 +201,7 @@ Lemma conv_type_conv_all Γ pb :
      forall B S, Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> unit) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A -> unit).
-Proof using wfΣ hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
+Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall B S,
@@ -390,7 +396,7 @@ Theorem conv_type_conv {Γ pb t u A B s} :
   Σ ;;; Γ |- B : tSort s ->
   Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : B.
-Proof using wfΣ hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
+Proof using wfΣ gaps hrel hSort hConstr hRelUniq hO3A hO3D hProjTypes.
   intros d _ hT. exact ((conv_type_conv_all Γ pb).1 t u A d B s hT).
 Qed.
 
@@ -404,11 +410,14 @@ End TypeConversion.
 (*  isolates, the second and third are the two "this shape is not a type"      *)
 (*  facts, the fourth is uniqueness of the relevance of a term's sort, the     *)
 (*  fifth and sixth are (O3) at its two checking layers, and the last is the   *)
-(*  [cd_eta_record] case.                                                     *)
+(*  [cd_eta_record] case.  [gaps] is the eight obligations                     *)
+(*  [PCUICCumulTyping.cumulSpec0_typing] rests on, taken uniformly in [Σ] in   *)
+(*  the same way.                                                             *)
 (* ========================================================================== *)
 
 Theorem algo_type_conversion {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
+  (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ)
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
   (hConstr : forall (Σ : global_env_ext) Γ i k u args S, wf Σ ->
       Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False)
@@ -430,7 +439,7 @@ Theorem algo_type_conversion {cf : checker_flags}
   @AlgoTypeConversionStatement cf.
 Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
-  exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (hSort Σ wfΣ)
+  exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
            (fun Γ' i k u' args S' => hConstr Σ Γ' i k u' args S' wfΣ)
            (fun Γ' A' s1 s2 => hRelUniq Σ Γ' A' s1 s2 wfΣ)
            (fun Γ' pb' t' u' A' => hO3A Σ Γ' pb' t' u' A' wfΣ)
