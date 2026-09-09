@@ -2033,6 +2033,72 @@ being vacuous when both types are sorts, since a sort is never irrelevant.
 
 ---
 
+### 42. `HEAD`, weakening is free, and substitution is NOT a structural gap
+
+Two new files, `Conversion/PCUICAlgoConvRename.v` (1161 lines) and
+`Conversion/PCUICAlgoConvSubst.v` (394 lines), both admit free. **This section
+corrects sections 36 and 37**, which called congruence of substitution for the
+algorithmic relation a structural gap on a par with weakening. It is not.
+
+**Weakening is proved OUTRIGHT**, over `wf Σ`, resting on no open statement.
+`weakening_conv_check` and its three siblings, plus the four `lift0`
+corollaries, follow from a twenty-case renaming lemma for the four judgements.
+That it is unconditional matters for its client: O5 is an ingredient of O8, so
+a weakening lemma resting on O8 would be circular inside the symmetry proof.
+
+Renaming works where substitution does not, because a renaming sends a variable
+to a variable and so preserves head formers. `urenaming` alone was not enough,
+since its body condition is one sided (`Syntax/PCUICRenameDef.v` says outright
+that a renaming may instantiate an assumption with a well typed body), so
+`ren_bodies_eq Γ Δ f := forall i, body_shape Δ (f i) = body_shape Γ i` is added
+and bundled with the renaming as `ren_change`. `whne_rename`, `whnf_rename`,
+`whred1_rename` and `red_typed_rename` come first, all unconditional.
+
+**Substitution is a different animal, and the correction is this: it is a
+consequence of O8, not an independent gap.** Two reasons, both with a
+counterexample.
+
+1. **Weak head normal forms are not stable under substitution.** With
+   `Γ' = [f : nat -> nat]`, the term `tApp (tRel 0) a` is a `whne`, hence a
+   `whnf`; substituting a lambda for `f` makes it a beta redex, neither. So
+   every rule carrying a normal-form premise (`cc_red`, `cnw_red`, `cd_ne`,
+   `cd_ne_type`, `cd_ne_ind`, `cd_eta_fun`, `cd_eta_record`, `cn_App`) is
+   unreplayable.
+2. **The neutral layers are not even stable as STATEMENTS.** The same term is
+   a counterexample: no rule of `conv_ne` has a beta redex as its subject, so
+   there is no derivation to produce. The substitution lemma can only land in
+   `conv_check`.
+
+What is stable is the reduction data: a `whred1` step survives instantiation,
+degenerating to zero steps in exactly `usubst`'s let-expanding disjunct. Only
+the normal-form side breaks. Rebuilding a `cc_red` for terms whose normal forms
+are not the source's, out of a declarative comparison, IS O8. logrel-mltt has
+no substitution lemma for `_⊢_[conv↑]_∷_` either, and gets these facts from its
+fundamental theorem.
+
+**Proved unconditionally, on the declarative side**, and this is where the four
+clients' side conditions actually live: `cumulSpec0_subst0_sort` and
+`cumulSpec0_subst0`. No induction is needed: `substitution_cumulSpec0` moves
+the same substitution on both sides, and `cumul_beta` with `cumul_App` moves
+the substituted term alone through `tApp (tLambda na A B') a`.
+
+**Proved conditionally, on the algorithmic side**, under O3 and O8, the latter
+restricted at three of the four to comparisons of two TYPES (`hO8Ty`), which is
+all the clients need since what they move is a type index:
+`substitution_conv_check`, `substitution_conv_check_0`,
+`conv_check_subst0_sort`, `conv_check_subst0`.
+
+**A design consequence worth weighing.** Section 36 made O5's residual
+comparison algorithmic to keep Pi injectivity out of `cn_App`. The price, now
+visible, is that building that residual needs O8 restricted to types. The
+declarative residual logrel-mltt uses has the opposite profile: building it is
+free (the two lemmas above), and using it at `cn_App` costs Pi injectivity. So
+the choice is Pi injectivity against O8-for-types, not against nothing. Left as
+recorded rather than reversed, since O5 is currently proved at 16 of 20 rules
+with the algorithmic residual and reversing it would reopen those.
+
+---
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29

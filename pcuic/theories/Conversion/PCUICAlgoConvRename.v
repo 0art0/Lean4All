@@ -372,9 +372,14 @@ Proof using wfΣ.
     rewrite (rename_iota_red f p ci.(ci_npar) args br hskip hbctx).
     cbn [rename]. rewrite rename_mkApps. cbn [rename].
     eapply wh_iota.
+    (* [wh_iota] now pins its two premises to the predicate's inductive
+       application, so both have to be pushed through the renaming rather than
+       taken as they come; [rename_predicate] leaves [puinst] alone and maps
+       [pparams], which is what [cbn] exposes. *)
     + pose proof (hty' := ty_ren h hty).
-      rewrite rename_mkApps /= in hty'. exact hty'.
-    + exact (is_rel_ren h hrel).
+      rewrite ?rename_mkApps ?map_app /= in hty'. cbn. exact hty'.
+    + pose proof (hrel' := is_rel_ren h hrel).
+      rewrite ?rename_mkApps ?map_app /= in hrel'. cbn. exact hrel'.
     + rewrite nth_error_map hnth //.
     + cbn. rewrite length_map hlen //.
 

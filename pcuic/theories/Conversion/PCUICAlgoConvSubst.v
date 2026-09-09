@@ -125,6 +125,10 @@ Implicit Types (cf : checker_flags).
 Section SpecSubst.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
+(** The residue of the validity lemma, bundled in PCUICCumulTyping.v; every
+    client of [cumulSpec0_typing] has to supply it. *)
+Context (gaps : cumul_typing_gaps Σ).
+
 (** Reading the domain's judgement off the well formedness of the extended
     context.  Every lemma below needs it, because [cumul_beta] and
     [type_Lambda] both ask for [j_vass na A] and the client only ever has the
@@ -160,10 +164,10 @@ Lemma cumulSpec0_subst0_sort {Γ na A B B' a a' pb s} :
   Σ ;;; Γ ,, vass na A ⊢ B ≤S[pb] B' : tSort s ->
   Σ ;;; Γ ⊢ a ≤S[Conv] a' : A ->
   Σ ;;; Γ ⊢ B {0 := a} ≤S[pb] B' {0 := a'} : tSort s.
-Proof using wfΣ.
+Proof using wfΣ gaps.
   intros hB ha.
-  destruct (cumulSpec0_typing Σ wfΣ _ _ _ _ _ hB) as [hBty hB'ty].
-  destruct (cumulSpec0_typing Σ wfΣ _ _ _ _ _ ha) as [haty ha'ty].
+  destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hB) as [hBty hB'ty].
+  destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ ha) as [haty ha'ty].
   pose proof (wfΓA := typing_wf_local hBty).
   destruct (wf_local_vass_inv wfΓA) as [wfΓ hjA].
   assert (hcl : is_closed_context Γ)
@@ -213,10 +217,10 @@ Lemma cumulSpec0_subst0 {Γ na A T B B' a a' pb s} :
   Σ ;;; Γ ,, vass na A ⊢ B ≤S[pb] B' : T ->
   Σ ;;; Γ ⊢ a ≤S[Conv] a' : A ->
   Σ ;;; Γ ⊢ B {0 := a} ≤S[pb] B' {0 := a'} : T {0 := a}.
-Proof using wfΣ.
+Proof using wfΣ gaps.
   intros hT hB ha.
-  destruct (cumulSpec0_typing Σ wfΣ _ _ _ _ _ hB) as [hBty hB'ty].
-  destruct (cumulSpec0_typing Σ wfΣ _ _ _ _ _ ha) as [haty ha'ty].
+  destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hB) as [hBty hB'ty].
+  destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ ha) as [haty ha'ty].
   pose proof (wfΓA := typing_wf_local hBty).
   destruct (wf_local_vass_inv wfΓA) as [wfΓ hjA].
   assert (hcl : is_closed_context Γ)
@@ -262,6 +266,7 @@ End SpecSubst.
 
 Section AlgoSubst.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (gaps : cumul_typing_gaps Σ).
 
 (** (O3), the easy direction, at the checking layer.  This is the same
     hypothesis Conversion/PCUICAlgoConvType.v carries as [hO3A], and it is a
@@ -299,7 +304,7 @@ Lemma substitution_conv_check {Γ Γ' Δ s pb M N A} :
   Σ ;;; Γ ,,, Γ' ,,, Δ ⊢ M ≤A[pb] N : A ->
   Σ ;;; Γ ,,, subst_context s 0 Δ ⊢
     subst s #|Δ| M ≤A[pb] subst s #|Δ| N : subst s #|Δ| A.
-Proof using wfΣ hO3 hO8.
+Proof using wfΣ gaps hO3 hO8.
   intros hs wf h.
   apply hO8; [now eapply substitution_wf_local|].
   eapply substitution_cumulSpec0; [exact hs|exact wf|exact (hO3 _ _ _ _ _ h)].
@@ -310,7 +315,7 @@ Corollary substitution_conv_check_0 {Γ Γ' s pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ,,, Γ' ⊢ M ≤A[pb] N : A ->
   Σ ;;; Γ ⊢ subst0 s M ≤A[pb] subst0 s N : subst0 s A.
-Proof using wfΣ hO3 hO8.
+Proof using wfΣ gaps hO3 hO8.
   intros hs wf h. exact (substitution_conv_check (Δ := []) hs wf h).
 Qed.
 
@@ -323,13 +328,13 @@ Lemma conv_check_subst0_sort {Γ na A B B' a a' pb s} :
   Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : tSort s ->
   Σ ;;; Γ ⊢ a ≤A[Conv] a' : A ->
   Σ ;;; Γ ⊢ B {0 := a} ≤A[pb] B' {0 := a'} : tSort s.
-Proof using wfΣ hO3 hO8Ty.
+Proof using wfΣ gaps hO3 hO8Ty.
   intros hB ha.
   pose proof (hBs := hO3 _ _ _ _ _ hB).
   pose proof (has := hO3 _ _ _ _ _ ha).
-  destruct (cumulSpec0_typing Σ wfΣ _ _ _ _ _ has) as [haty _].
+  destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ has) as [haty _].
   apply hO8Ty; [exact (typing_wf_local haty)|].
-  exact (cumulSpec0_subst0_sort hBs has).
+  exact (cumulSpec0_subst0_sort gaps hBs has).
 Qed.
 
 (** The same at an arbitrary type index; the index moves with the substituted
@@ -339,13 +344,13 @@ Lemma conv_check_subst0 {Γ na A T B B' a a' pb s} :
   Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : T ->
   Σ ;;; Γ ⊢ a ≤A[Conv] a' : A ->
   Σ ;;; Γ ⊢ B {0 := a} ≤A[pb] B' {0 := a'} : T {0 := a}.
-Proof using wfΣ hO3 hO8.
+Proof using wfΣ gaps hO3 hO8.
   intros hT hB ha.
   pose proof (hBs := hO3 _ _ _ _ _ hB).
   pose proof (has := hO3 _ _ _ _ _ ha).
-  destruct (cumulSpec0_typing Σ wfΣ _ _ _ _ _ has) as [haty _].
+  destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ has) as [haty _].
   apply hO8; [exact (typing_wf_local haty)|].
-  exact (cumulSpec0_subst0 hT hBs has).
+  exact (cumulSpec0_subst0 gaps hT hBs has).
 Qed.
 
 End AlgoSubst.
