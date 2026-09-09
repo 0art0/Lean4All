@@ -67,6 +67,7 @@ theories/Conversion/PCUICAlgoConvSubst.v
 theories/Conversion/PCUICAlgoConvRename.v
 theories/Conversion/PCUICAlgoConvSound.v
 theories/Conversion/PCUICConvAssembly.v
+theories/Conversion/PCUICAlgoConvSymFix.v
 
 theories/PCUICSN.v
 theories/Conversion/PCUICWhnfProgress.v

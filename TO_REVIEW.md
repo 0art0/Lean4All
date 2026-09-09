@@ -2429,6 +2429,81 @@ when it lands: with the instances now equal, `gaps_Ind_right` and
 `gaps_Construct_right` of `cumul_typing_gaps` may become provable outright, in
 which case both fields disappear.
 
+### 51. `HEAD`, TWO OF MY OWN PARKED HYPOTHESES WERE WRONG
+
+Both findings are about how obligations were PARKED in this development, not
+about the mathematics, and both invalidate something recorded earlier as done.
+
+#### (a) `hNoBlock` is FALSE, so O5 currently rests on a false hypothesis
+
+O5 (`Conversion/PCUICAlgoConvSym.v`) assumes
+
+    hNoBlock : forall Γ t A, Σ ;;; Γ |- t : A -> whblocked Σ Γ t -> False
+
+**That is refutable, and the refutation is machine checked.**
+`Conversion/PCUICNoBlock.v` derives from `hNoBlock` ALONE three theorems,
+`no_block_refutes_iota`, `no_block_refutes_proj` and `no_block_refutes_cofix`,
+saying that no well typed `tCase` on a constructor spine exists, and likewise
+for `tProj` and for a cofixpoint spine. So `hNoBlock` cannot hold for any
+environment declaring an inductive with a constructor.
+
+The cause: `whblocked` is purely SYNTACTIC and carries no premise saying the
+term does not step, so `whb_case`, `whb_proj` and `whb_fix` hold at genuine
+redexes. `tCase ci p (mkApps (tConstruct ..) args) brs` is blocked whatever its
+typing, a constructor application being a `whnf` and not a `whne`.
+
+**Consequence: everything O5 concludes is currently vacuous.** That has to be
+said plainly. What the clients actually need, and what is true, is that a well
+typed blocked term STEPS, which is `whblocked_typed` in the new file.
+
+**And a second, sharper correction.** Even "a well typed blocked term steps" is
+false at one shape: `wh_iota` asks for a RELEVANT scrutinee type
+(`red_iota_irrel` is deliberately not a strategy step), so a well typed `tCase`
+or `tProj` on a constructor of IRRELEVANT type neither steps nor is a `whnf`,
+since `whne` has no constructor for it. This is exactly the shape
+`whne_tFix_irrel` was added for at the fixpoint (section 28), and `whne` is
+missing the other two members of that family.
+
+**ACTION: add two constructors to `whne` in `Conversion/PCUICNormal.v`**, for
+`tCase` and `tProj` on a constructor spine of irrelevant type, mirroring
+`whne_tFix_irrel`. `PCUICNoBlock.v` proves `ib_fix_whne`, that the fixpoint
+leaf of its `irrel_block` IS already neutral, so those two are precisely what
+is missing. With them, `red_typed_to_whnf_irrel` in that file becomes
+`whnf_of` verbatim and `hNoBlock` can be dropped rather than assumed.
+
+Also worth recording: the header of `Conversion/PCUICWhnfProgress.v` claims
+`whb_app` falls to inversion of `type_App`. It does not; it reduces to "a sort
+or a product is not a function", which is inversion of the typed conversion.
+
+#### (b) `hFixSym` and `hCoFixSym` were parked in a form that discards the IH
+
+Section 37 parked four O5 rules "each stated as exactly the motive at that head
+former". For `cn_Fix` and `cn_CoFix` that phrasing throws away the induction
+hypothesis: `conv_sym_all` applies the parked hypothesis to a REBUILT `cn_Fix`
+and drops `IHcm`, so the swapped `cumul_mfixpoint` has to symmetrise the
+`dtype` and `dbody` comparisons with nothing to symmetrise them from.
+**Discharging the hypothesis at its stated type therefore proves symmetry from
+symmetry and buys nothing.**
+
+`Conversion/PCUICAlgoConvSymFix.v` confines that to two thin wrappers and
+provides the usable form: `cn_Fix_sym` and `cn_CoFix_sym` take the rule's
+premises plus a `fix_swap_data` record and assume NO symmetry, resting only on
+`wfΣ`, the validity bundle, O3 and O4. **The correct rewire is to delete the
+two parked hypotheses, keep the cases inside the induction, and close them with
+those, building `fix_swap_data` from `hcm` and `IHcm`.**
+
+Genuinely proved there, and reusable: `cumul_ctx_fix_context` builds the
+`cumul_ctx` between two fixpoint contexts from the `All2` of `dtype`
+comparisons, and `conv_check_move_body` does the two transports in order, O12
+for the context and O4 against `weakening_conv_check_0` for the type.
+
+#### The lesson
+
+Parking a case as "the motive at that head former" is only sound when the case
+needs no induction hypothesis. Where it does, the parked statement is either
+circular or unusable, and neither shows up as a build failure. **Every parked
+hypothesis in this development should be checked against that.**
+
 ---
 
 ## Current state of affairs, 2026-09-08
