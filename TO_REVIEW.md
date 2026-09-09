@@ -2730,6 +2730,54 @@ moving the return type and each branch body to the `p'` contexts by O12; and
 rewire the case with `cn_Case_sym`. Neither is done here, because another agent
 holds `Conversion/PCUICAlgoConvSym.v` at the moment.
 
+### 57. `HEAD`, `Construct_Ind_ind_eq` is proved, and three obligations fall out
+
+`PCUICConstructSpine.v`, 673 lines, proves upstream's `Construct_Ind_ind_eq`:
+
+    construct_ind_ind_eq : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+                                   : mkApps (tInd ind' u') args' ->
+                           (ind = ind') × constructor_spine Σ Γ ind k u args #|args'|
+
+where `constructor_spine` carries the declaration, the instance's consistency,
+the telescope decomposition of `type_of_constructor`, the three length
+equations, and the `subslet` for the reversed arguments.
+
+The route reuses the device that worked at `tInd`: a family
+`construct_app_type` with `typing_construct_app_type`, an UNCONDITIONAL
+inversion keeping the spine, then a replay of the derivation over the declared
+type keeping the conversion chain, a sharpening of
+`PCUICTypeShape.ind_arity_type_of_constructor` that identifies the inductive
+and counts both sides, and finally `PCUICIndSpine.arity_spine_subslet`.
+
+**Three of the five obligations it was meant to unify are discharged**, each
+stated verbatim at its assumption site: `case_ctor_fires`, `proj_ctor_fires`
+and `fix_fires` of `Conversion/PCUICNoBlock.v`.
+
+**The other two are not, and the reason for one of them is a circularity worth
+recording.** `branch_spine_subst_stmt` needs the passage from smashed to
+unsmashed plus the parameter split. `proj_arg_typing_stmt` is more
+interesting: `on_projection` expresses `proj_type` under the preceding
+PROJECTIONS while the subslet gives it under the preceding ARGUMENTS, and the
+bridge upstream uses precisely the rule `cumul_proj`, which is the rule being
+retyped here. So that one has to come from record eta instead, not from the
+spine.
+
+**Residual hypotheses.** `arity_spine_chain_app` (the isolated `tProd`
+injectivity, unchanged), `validity_global` (used only for the
+relevant/irrelevant dichotomy), and one new statement,
+`ind_telescope_chain_ind`: a `Chain` from `it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)`
+to `mkApps (tInd ind' u') l'` gives `context_assumptions Δ = 0`, `ind = ind'`
+and `#|l| = #|l'|`. It is deliberately weak, asserting nothing about the spine
+entries or the instances, and its empty chain instance is proved. It is the
+inductive analogue of the `tProd` injectivity already isolated, so **the two
+together are now the whole no-confusion debt of the branch.**
+
+`fix_fires` alone needs three more, none about the constructor spine: that the
+structural argument of a well typed fixpoint spine has an inductive type,
+`PCUICNoBlock.no_junk_at_ind`, and that a cofixpoint spine is not at an
+inductive type (the fixpoint rule having no cofix escape, unlike
+`wh_cofix_case` and `wh_cofix_proj`).
+
 ---
 
 ## Current state of affairs, 2026-09-08
