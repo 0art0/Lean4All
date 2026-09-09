@@ -21,7 +21,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
      PCUICContextConversionTyp PCUICSubslet PCUICValidity
      PCUICValidityDecl PCUICValidityCtor PCUICValidityProj PCUICValidityCase
-     PCUICCasePredicate.
+     PCUICCasePredicate PCUICProjTypeValid.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -96,11 +96,11 @@ End Assemble.
 (* ========================================================================== *)
 (** * Validity at the [env_prop] statement upstream uses                      *)
 (*                                                                            *)
-(*  Upstream's [validity_env] is stated as an [env_prop], which additionally   *)
-(*  asks for the judgement predicate on every judgement of the GLOBAL          *)
-(*  environment.  That component is a property of the environment alone, so it *)
-(*  is obtained by [on_global_env_impl] from well-formedness, with the         *)
-(*  pointwise step being validity for the term half and [typing_wf_sort] for   *)
+(*  Upstream's [validity_env] is stated as an [env_prop], which additionally  *)
+(*  asks for the judgement predicate on every judgement of the GLOBAL         *)
+(*  environment.  That component is a property of the environment alone, so it*)
+(*  is obtained by [on_global_env_impl] from well-formedness, with the        *)
+(*  pointwise step being validity for the term half and [typing_wf_sort] for  *)
 (*  the sort half.                                                            *)
 (* ========================================================================== *)
 
@@ -169,12 +169,12 @@ End EnvProp.
 (* ========================================================================== *)
 (** * The residue, bundled                                                    *)
 (*                                                                            *)
-(*  Clients of validity elsewhere in the development assumed [validity_global] *)
-(*  as a whole, or validity itself.  Three fifths of it is now proved, so what *)
-(*  they should assume is only what is left, and only once.  [validity_gaps]   *)
-(*  is that: the case predicate's spine, and the two projection facts.  Every  *)
-(*  one is a statement about INDUCTIVE DECLARATIONS; nothing about conversion, *)
-(*  reduction or the algorithmic judgements survives here.                     *)
+(*  Clients of validity elsewhere in the development assumed [validity_global]*)
+(*  as a whole, or validity itself.  Three fifths of it is now proved, so what*)
+(*  they should assume is only what is left, and only once.  [validity_gaps]  *)
+(*  is that: the case predicate's spine, and the two projection facts.  Every *)
+(*  one is a statement about INDUCTIVE DECLARATIONS; nothing about conversion,*)
+(*  reduction or the algorithmic judgements survives here.                    *)
 (* ========================================================================== *)
 
 Record validity_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
@@ -252,3 +252,31 @@ Definition validity_gaps_of_proj {cf : checker_flags} {Σ : global_env_ext}
      vg_proj_type := hProjType ;
      vg_ind_params := hIndParams |}.
 
+
+
+(* ========================================================================== *)
+(** * [vg_proj_type] is PROVED too                                            *)
+(*                                                                            *)
+(*  PCUICProjTypeValid.v closes [hProjType]: the stored type of a projection  *)
+(*  is a type in [projection_context_gen].  It is upstream's                  *)
+(*  [PCUICInductives.declared_projection_type], reproved from the typed       *)
+(*  system, and it is unconditional: what it needs beyond this branch, two    *)
+(*  facts about the ABSTRACT INSTANCE of a declaration, is proved in          *)
+(*  PCUICAbstractInstance.v.                                                  *)
+(*                                                                            *)
+(*  So a client of validity has to supply only [vg_ind_params], which         *)
+(*  PCUICIndSpine.v reduces further.                                          *)
+(* ========================================================================== *)
+
+Definition validity_gaps_of_ind_params {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ}
+  (hIndParams : forall Γ (ind : inductive) mdecl idecl u c args,
+      declared_inductive Σ ind mdecl idecl ->
+      Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
+      #|args| = ind_npars mdecl ->
+      consistent_instance_ext Σ (ind_universes mdecl) u
+      × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u]))
+  : validity_gaps Σ :=
+  {| vg_case_spine := @PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ ;
+     vg_proj_type := @projection_type_valid cf Σ wfΣ ;
+     vg_ind_params := hIndParams |}.
