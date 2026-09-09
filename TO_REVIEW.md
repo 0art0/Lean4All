@@ -2504,6 +2504,42 @@ needs no induction hypothesis. Where it does, the parked statement is either
 circular or unusable, and neither shows up as a build failure. **Every parked
 hypothesis in this development should be checked against that.**
 
+### 52. `HEAD`, (O1) at `whred1` is proved, and it is NOT new debt
+
+`Conversion/PCUICWhredSR.v` proves `whred1_subject_reduction` of
+`Conversion/PCUICWhnfProgress.v`, the hypothesis `red_typed_to_whnf` needs and
+through it O5. Two forms: `whred1_sr` from a record `whred_sr_gaps` of eleven
+fields, and `whred1_sr_from_named_debt`, which builds that record from three
+bundles the branch ALREADY assumes. **So (O1) at the strategy costs nothing
+new.**
+
+It is the direct proof the note prescribed: induction on the TYPING derivation
+with the `whred1` step as a side hypothesis, fourteen cases, `depelim` on the
+step in each.
+
+Discharged outright, needing nothing: `wh_rel` (local weakening), `wh_zeta`
+(`substitution_let` with `cumul_zeta` and validity), `wh_delta`, `wh_app` (the
+one congruence whose type index does not move), the eight typing rules whose
+subject cannot step, and `type_Cumul`.
+
+Of the eleven parked fields, **eight are fields of `cumul_typing_gaps`
+verbatim**: validity, the three fix and cofix retypings, the iota and
+projection retypings, and the two substitution congruences, plus
+`gaps_Case_right` at its `p' = p`, `brs' = brs` instance only. The iota and
+projection ones go further down: `wsr_iota_of_spine` and `wsr_proj_of_spine`
+build them from `PCUICIotaTyping.v`, so they reduce to `branch_spine_subst_stmt`
+and `proj_arg_typing_stmt`, which are about the constructor spine and nothing
+else. The remaining three are (O2) at `whred1`, which
+`PCUICAlgoConvSound.whred1_cumulSpec_gen` supplies, and `beta_obligation` in
+retyping form.
+
+**What the direct proof buys** over the one line
+`cumulSpec0_typing ∘ whred1_cumulSpec`: it deliberately does not touch
+`gaps_iota_irrel_rhs`, `gaps_Ind_right` or `gaps_Construct_right`, because no
+strategy step can reach them. That keeps (O1) off the three fields most
+entangled with inductive declarations, and off the two that section 50's
+decision is removing.
+
 ---
 
 ## Current state of affairs, 2026-09-08
