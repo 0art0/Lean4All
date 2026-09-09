@@ -50,8 +50,9 @@
     So the structural layer itself has to be typed.  [eq_term_upto_univ_napp]
     is therefore neither extended nor wrapped.  It is SUPERSEDED as a
     comparison, and kept for two other jobs: it supplies the universe-level
-    ingredients [cmp_universe_instance], [cmp_global_instance],
-    [compare_sort], reused verbatim here; and it remains the untyped
+    ingredients [cmp_universe_instance] and [compare_sort], reused verbatim
+    here (but not [cmp_global_instance]: inductive cumulativity is ruled out,
+    see section 5 below); and it remains the untyped
     approximation, with 'the typed comparison contains the untyped one on
     well-typed terms' as a lemma, (O7) below.
 
@@ -177,25 +178,29 @@
     many arguments it is under, to decide whether the declared variance may be
     used ([cmp_global_instance] consults [global_variance_gen gr napp]).
 
-    The typed comparison has no use for it.  [cd_Ind] and [cd_Construct] are
-    stated on the collected spine, so the application count is read off as
-    [#|args|].  This is forced anyway: to type the arguments one must walk the
-    head's telescope, which means collecting the spine.  So [napp] is replaced
-    by [#|args|] and disappears as a judgement index.
+    The typed comparison has no use for it, and now has no use for the
+    declared variance either.  INDUCTIVE CUMULATIVITY IS RULED OUT: [cd_Ind]
+    and [cd_Construct] compare their instances positionwise at [Conv], with
+    [cmp_universe_instance (compare_universe Σ Conv)], exactly as [cn_Const]
+    does, mirroring [cumul_Ind] and [cumul_Construct] in
+    [PCUICCumulativitySpec.v].  It is outside the specification of Lean, which
+    this development targets, and it made [cumul_Ind] unsound; section 5 of
+    [PCUICCongrRight.v] has the counterexample.  With no variance to consult
+    there is nothing left for [napp] to index, so it disappears entirely.
 
-    In the single-pair draft this created an overlap: [tApp (tInd i u) a]
-    matched both the [tInd] spine rule and the application rule, which are not
+    In the single-pair draft the variance created an overlap: [tApp (tInd i u) a]
+    matched both the [tInd] spine rule and the application rule, which were not
     equivalent, since [cmp_global_instance] at napp 0 falls back on instance
-    equality while at napp 1 may use variance.  THE STRATIFICATION REMOVES
-    THAT OVERLAP.  [tInd] and [tConstruct] are not neutral, so they never
-    appear as the head of [cn_App]; a [tInd] spine can only be compared by
-    [cd_Ind], with its full spine, and cumulativity of inductives is never
-    silently downgraded to equality.  This is a concrete argument for the
-    stratified presentation independent of determinism.
+    equality while at napp 1 may use variance.  THE STRATIFICATION REMOVED
+    THAT OVERLAP already, and ruling out cumulativity makes the two agree
+    outright.  [tInd] and [tConstruct] are still not neutral, so they never
+    appear as the head of [cn_App], and a [tInd] spine can only be compared by
+    [cd_Ind], with its full spine.  The stratification remains motivated by
+    the need to walk the head's telescope to type the arguments.
 
-    Cumulativity of inductives is also the only place where [pb] survives a
-    congruence at a non-sort type.  Everywhere else [pb] is consumed at
-    [tSort] or [tProd].  In particular lambda bodies are compared at [Conv]
+    With cumulativity gone, [pb] no longer survives a congruence at a non-sort
+    type anywhere: it is consumed at [tSort] or [tProd], and [cd_Ind] /
+    [cd_Construct] ignore it.  In particular lambda bodies are compared at [Conv]
     (as in [cumul_Lambda]), so at a product type there is no cumulativity to
     propagate and the eta rule compares the codomain at [Conv], matching
     [cumul_η_fun].  The two neutral judgements carry [pb] only because Rocq
@@ -578,15 +583,18 @@ with conv_whnf {cf : checker_flags}
     Σ ;;; Γ ,, vass na a ⊢ b ≤↑[pb] b' : tSort s2 ->
     Σ ;;; Γ ⊢ tProd na a b ≤↓[pb] tProd na' a' b' : tSort S
 
-(* Cumulativity of inductives.  Stated on the collected spine; this is where
-   [napp] used to live, and the stratification guarantees this rule and not an
-   iterated [cn_App] is what applies.  Mirror typing premise for symmetry. *)
+(* Inductives.  Stated on the collected spine; this is where [napp] used to
+   live, and the stratification guarantees this rule and not an iterated
+   [cn_App] is what applies.  Mirror typing premise for symmetry.  The
+   instances are compared POSITIONWISE at [Conv], not through the
+   declaration's variance: inductive cumulativity is ruled out, matching
+   [cumul_Ind] in [PCUICCumulativitySpec.v], so [pb] is inert here. *)
 | cd_Ind : forall i u u' s args args' typs mdecl idecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cumul_Ind_univ Σ pb i #|args| u u' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
     All3 (fun t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) args args' typs ->
     typing Σ Γ (mkApps (tInd i u) args) (tSort s) ->
     typing Σ Γ (mkApps (tInd i u') args') (tSort s) ->
@@ -598,7 +606,7 @@ with conv_whnf {cf : checker_flags}
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cumul_Construct_univ Σ pb i k #|args| u u' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
     All3 (fun t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) args args' typs ->
     typing Σ Γ (mkApps (tConstruct i k u) args) A ->
     typing Σ Γ (mkApps (tConstruct i k u') args') A ->
@@ -996,8 +1004,9 @@ Section OpenStatements.
   (** (O6) [Conv] is contained in [Cumul].  Upstream this is
       [eq_term_leq_term], a one-line [eq_term_upto_univ_impl].  Typed it is a
       mutual induction over [conv_mutrect] plus
-      [compare_sort Σ Conv ⊆ compare_sort Σ Cumul] and the same for
-      [cmp_global_instance]. *)
+      [compare_sort Σ Conv ⊆ compare_sort Σ Cumul].  [cd_Ind] and
+      [cd_Construct] cost nothing, since their universe premise is at [Conv]
+      whatever [pb] is. *)
   Definition ConvImpliesCumulStatement :=
     forall (Σ : global_env_ext) Γ t u A,
       Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ t ≤A[Cumul] u : A.

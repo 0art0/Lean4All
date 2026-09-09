@@ -583,8 +583,8 @@ Context (hIndSpine : ind_spine_inversion Σ)
 (*  bridge is [cumul_Construct] on the rebuilt spine, and it goes through      *)
 (*  cleanly: the projection half of the spine is exactly the [Alli] premise    *)
 (*  of [cd_eta_record], transposed by [Alli_mapi_rec_All3], and the universe   *)
-(*  side condition [cumul_Construct_univ Σ Conv ind 0 _ univ univ] is          *)
-(*  reflexivity of [cmp_global_instance].                                      *)
+(*  side condition [cmp_universe_instance (compare_universe Σ Conv) univ univ] *)
+(*  is reflexivity.                                                            *)
 (*                                                                            *)
 (*  What does NOT come for free is the PARAMETER half.  [cumul_Construct]      *)
 (*  compares the whole spine, parameters included, so it needs                 *)
@@ -669,7 +669,7 @@ Proof using wfΣ hIndSpine hRecordEta.
   1: exact (proj1 hd).
   1: exact hcu.
   1: exact hcu.
-  1: (unfold cumul_Construct_univ; reflexivity).
+  1: reflexivity.
   1:{ apply All3_app; [exact hargs|].
       unfold mapi. now apply Alli_mapi_rec_All3. }
   1: exact hct.

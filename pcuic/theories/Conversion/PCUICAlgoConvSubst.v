@@ -377,10 +377,11 @@ Section OpenStatements.
         Mechanical, but it is a genuine induction over [subslet] with a
         moving type index.
 
-      - The UNIVERSE INSTANCE.  [univ] and [univ'] are related by
-        [cumul_Ind_univ], not by equality, so the two projection types differ
-        by a universe substitution as well as by a term substitution, and
-        nothing in this file addresses that.  The ingredient is
+      - The UNIVERSE INSTANCE.  [univ] and [univ'] are related positionwise at
+        [Conv] by [cmp_universe_instance (compare_universe Σ Conv)], not by
+        syntactic equality, so the two projection types differ by a universe
+        substitution as well as by a term substitution, and nothing in this
+        file addresses that.  The ingredient is
         Typing/PCUICUnivInstanceCongr.v, not a substitution lemma. *)
   Definition SubstListCongruenceStatement :=
     forall (Σ : global_env_ext) Γ Γ' s s' T u,

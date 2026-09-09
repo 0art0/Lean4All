@@ -424,11 +424,17 @@ Inductive cumulSpec0 {cf : checker_flags}
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    (* [u'] needs its own consistency: cumul_Ind_univ is cmp_global_instance,
-       which on Variance.Irrelevant positions relates u and u' by True, so
-       unlike cumul_Const it does not transport declaredness of the levels. *)
+    (* Inductive cumulativity is deliberately NOT available: the instances are
+       compared POSITIONWISE at [Conv], exactly as in [cumul_Const], and not
+       through the declaration's variance.  Lean, which this development
+       targets, has no cumulative inductives, and comparing through the
+       variance made this rule unsound, since [A] is pinned by typing the left
+       side only while a variance-related [u'] gives the right side a different
+       type.  [u'] still needs its own consistency, for the reason recorded at
+       [cumul_Const]: [cmp_universe_instance] does not syntactically give
+       declaredness of its levels. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cumul_Ind_univ Σ pb i #|args| u u' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
     All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) args args' typs ->
     (* Unlike type_Ind, the head here is applied to [args], whose result type has
        no closed form before PCUICSpine; [A] is pinned by typing the left side. *)
@@ -439,14 +445,14 @@ Inductive cumulSpec0 {cf : checker_flags}
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    (* Without this the rule is unsound: for a fully applied constructor
-       global_variance_gen yields AllIrrelevant, and cmp_opt_variance on
-       AllIrrelevant is just #|u| = #|u'|, so u' may carry levels outside
-       global_ext_levels Σ.  consistent_instance's first conjunct is a
-       syntactic declaredness check, so the right-hand side would then be
-       untypeable at any type. *)
+    (* As in [cumul_Ind], the instances are compared positionwise at [Conv]
+       rather than through the declaration's variance.  [u'] still needs its
+       own consistency: [cmp_universe_instance] does not syntactically give
+       declaredness of its levels, and [consistent_instance]'s first conjunct
+       is exactly that syntactic check, so without this premise the right-hand
+       side could be untypeable at any type. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cumul_Construct_univ Σ pb i k #|args| u u' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
     All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) args args' typs ->
     (* see cumul_Ind: [A] is pinned by typing the left side *)
     typing Σ Γ (mkApps (tConstruct i k u) args) A ->
@@ -834,7 +840,7 @@ Section CumulSpec0IndAll.
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cumul_Ind_univ Σ pb i #|args| u u' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
         All3 (cumulP Conv Γ) args args' typs ->
         typing Σ Γ (mkApps (tInd i u) args) A ->
         P Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args') A) ->
@@ -845,7 +851,7 @@ Section CumulSpec0IndAll.
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cumul_Construct_univ Σ pb i k #|args| u u' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
         All3 (cumulP Conv Γ) args args' typs ->
         typing Σ Γ (mkApps (tConstruct i k u) args) A ->
         P Γ pb (mkApps (tConstruct i k u) args)
@@ -1285,7 +1291,7 @@ End CumulSpec0IndAll.
 (* iota_irrel pb, eta_fun Conv, eta_record Conv), so a [Conv]-rooted           *)
 (* derivation is at [Conv] throughout.  The gain over just using [cumulSpec0_ind_all]     *)
 (* pb-ignoring motive is that the *side conditions* specialise too:            *)
-(* [compare_sort Σ Conv], [cumul_Ind_univ Σ Conv], ... instead of the          *)
+(* [compare_sort Σ Conv], [compare_universe Σ Conv], ... instead of the       *)
 (* [pb]-generic ones.  It is derived from the above by instantiating the motive *)
 (*    fun Γ pb t u A => (pb = Conv -> P Γ t u A).                              *)
 (* ========================================================================= *)
@@ -1338,7 +1344,7 @@ Section ConvSpec0IndAll.
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cumul_Ind_univ Σ Conv i #|args| u u' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
         All3 (convP Γ) args args' typs ->
         typing Σ Γ (mkApps (tInd i u) args) A ->
         P Γ (mkApps (tInd i u) args) (mkApps (tInd i u') args') A) ->
@@ -1349,7 +1355,7 @@ Section ConvSpec0IndAll.
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cumul_Construct_univ Σ Conv i k #|args| u u' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
         All3 (convP Γ) args args' typs ->
         typing Σ Γ (mkApps (tConstruct i k u) args) A ->
         P Γ (mkApps (tConstruct i k u) args)
@@ -1789,7 +1795,7 @@ Section CumulSpec0Rect.
             (Hdecl : declared_inductive Σ i mdecl idecl)
             (Hcons : consistent_instance_ext Σ mdecl.(ind_universes) u)
             (Hcons' : consistent_instance_ext Σ mdecl.(ind_universes) u')
-            (Hui : cumul_Ind_univ Σ pb i #|args| u u')
+            (Hui : cmp_universe_instance (compare_universe Σ Conv) u u')
             (Hargs : All3 (fun t u A => cumulS Γ Conv t u A) args args' typs)
             (Hty : typing Σ Γ (mkApps (tInd i u) args) A),
         All3_dep (fun t u A H => P Γ Conv t u A H) Hargs ->
@@ -1802,7 +1808,7 @@ Section CumulSpec0Rect.
             (Hdecl : declared_constructor Σ (i, k) mdecl idecl cdecl)
             (Hcons : consistent_instance_ext Σ mdecl.(ind_universes) u)
             (Hcons' : consistent_instance_ext Σ mdecl.(ind_universes) u')
-            (Hui : cumul_Construct_univ Σ pb i k #|args| u u')
+            (Hui : cmp_universe_instance (compare_universe Σ Conv) u u')
             (Hargs : All3 (fun t u A => cumulS Γ Conv t u A) args args' typs)
             (Hty : typing Σ Γ (mkApps (tConstruct i k u) args) A),
         All3_dep (fun t u A H => P Γ Conv t u A H) Hargs ->

@@ -281,7 +281,7 @@ Lemma conv_check_mkApps_tInd_inv {Γ pb i univ args u S} :
            + (∑ univ' args' typs mdecl idecl,
                 (u' = mkApps (tInd i univ') args')
                 × declared_inductive Σ i mdecl idecl
-                × cumul_Ind_univ Σ pb i #|args| univ univ'
+                × cmp_universe_instance (compare_universe Σ Conv) univ univ'
                 × All3 (fun t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) args args' typs)
            + is_irrelevant typing Σ Γ (tSort S)).
 Proof using wfΣ hrel.
@@ -391,19 +391,17 @@ Proof using wfΣ normΣ hrel hSR hNoBlock gaps hO3A hSort vg hO4 hAppTy hProjTy
   (* --- cd_Ind --------------------------------------------------------- *)
   - intros Γ pb i u u' s args args' typs mdecl idecl wfΓ hdecl hc hc' hu al IHal
       ht ht' e. subst pb.
-    assert (elen : #|args| = #|args'|) by exact (All3_len al).
     eapply cd_Ind; [exact wfΓ|exact hdecl|exact hc'|exact hc| | |exact ht'|exact ht].
-    + rewrite <- elen. now symmetry.
+    + now symmetry.
     + apply All3_swap. eapply All3_all_impl; [exact IHal|].
       intros x y z r X. exact (X eq_refl).
 
   (* --- cd_Construct --------------------------------------------------- *)
   - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl hc hc' hu
       al IHal ht ht' e. subst pb.
-    assert (elen : #|args| = #|args'|) by exact (All3_len al).
     eapply cd_Construct;
       [exact wfΓ|exact hdecl|exact hc'|exact hc| | |exact ht'|exact ht].
-    + rewrite <- elen. now symmetry.
+    + now symmetry.
     + apply All3_swap. eapply All3_all_impl; [exact IHal|].
       intros x y z r X. exact (X eq_refl).
 

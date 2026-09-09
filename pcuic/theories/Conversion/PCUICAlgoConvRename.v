@@ -661,7 +661,7 @@ Proof using wfΣ.
     + exact hdecl.
     + exact hc.
     + exact hc'.
-    + rewrite length_map. exact hu.
+    + exact hu.
     + exact (All3_all_map (g := rename f) IHal (fun x y z r X => X _ _ h)).
     + pose proof (X := ty_ren h ht). rewrite rename_mkApps in X. exact X.
     + pose proof (X := ty_ren h ht'). rewrite rename_mkApps in X. exact X.
@@ -674,7 +674,7 @@ Proof using wfΣ.
     + exact hdecl.
     + exact hc.
     + exact hc'.
-    + rewrite length_map. exact hu.
+    + exact hu.
     + exact (All3_all_map (g := rename f) IHal (fun x y z r X => X _ _ h)).
     + pose proof (X := ty_ren h ht). rewrite rename_mkApps in X. exact X.
     + pose proof (X := ty_ren h ht'). rewrite rename_mkApps in X. exact X.
