@@ -94,6 +94,13 @@ Proof.
   induction 1; intros l3 h2; depelim h2; constructor; auto.
 Qed.
 
+Lemma All2_chain {A B C} {Q : B -> C -> Type} {R : A -> C -> Type} {l1 l2} :
+  All2 (fun x y => forall z, Q y z -> R x z) l1 l2 ->
+  forall l3, All2 Q l2 l3 -> All2 R l1 l3.
+Proof.
+  induction 1; intros l3 h2; depelim h2; constructor; auto.
+Qed.
+
 Lemma Alli_chain {A} {Q R : nat -> A -> Type} {n l} :
   Alli (fun i x => Q i x -> R i x) n l -> Alli Q n l -> Alli R n l.
 Proof.
@@ -273,30 +280,131 @@ Context (hAppArg : forall Γ t t' t'' a' a'' na A B na1 A1 B1,
 
     Parked over the two DERIVATIONS, so that every piece of the conclusion is
     tied to the rule's own data, and with the right-hand side left as an
-    arbitrary [v] so that no shape has to be guessed at the call site. *)
+    arbitrary [v] so that no shape has to be guessed at the call site.
+
+    ** Why this one is NOT replaceable by alignments, unlike [hMfixSortAlign]
+       and [hMfixBodyAlign]
+
+    The attempt was made and it fails.  The rule has eleven premises, and the
+    composite needs all eleven, with the third predicate [p''] and the third
+    branch list [brs''] read off the right derivation.  Seven of them cost
+    nothing new:
+
+    - [declared_inductive] is the left derivation's, the right one's being the
+      same declaration by [decl_ind_inj];
+    - the three typing premises at [p] and [brs] are the left derivation's,
+      taken verbatim, which is why the composite is built at the LEFT sort
+      [ps];
+    - [cumul_predicate] and [cumul_branches] are composed by [IHp] and
+      [IHbrs], which do carry the right hypotheses per element, after three
+      ALIGNMENTS of exactly the species this section already parks: the
+      [hArgsAlign] move between the two lists of parameter types, the move of
+      the return comparison from [Γ ,,, inst_case_predicate_context p'] at
+      [tSort ps'] to [Γ ,,, inst_case_predicate_context p] at [tSort ps], and
+      the move of each branch body between the two branch contexts;
+    - the FORWARD scrutinee premise needs no alignment at all, the motive at
+      the [~W] layer accepting an arbitrary [pb'] and an arbitrary inferred
+      type on the right: [IHc], of type
+      [forall v pb' B, Σ ;;; Γ ⊢ c' ~W[pb'] v ▹ B ->
+       Σ ;;; Γ ⊢ c ~W[Conv] v ▹ mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)],
+      consumes the right derivation's forward premise verbatim.
+
+    Four do not, and the last of them is what makes this hypothesis different
+    in kind from [hMfixSortAlign] and [hMfixBodyAlign].
+
+    The three typing premises at [p''] and [brs''] are the right derivation's,
+    and the right derivation states them at ITS sort [ps'], while the
+    composite, built at [ps], wants them at [ps].  Nothing forces [ps = ps']:
+    the conclusion [mkApps ptm (indices ++ [c])] does not mention the sort, so
+    the two derivations pick it independently, and building at [ps'] instead
+    only moves the same problem to the LEFT triple.  Re-indexing a TYPING at
+    another sort of the same term is not a re-indexing of a comparison; it is
+    uniqueness of types, which this branch does not have.
+
+    The fourth is the MIRROR scrutinee premise, the one TO_REVIEW.md section
+    58 added, and it is not an alignment of anything.  The composite must
+    supply [Σ ;;; Γ ⊢ c'' ~↓[Conv] c ▹ mkApps (tInd ci p''.(puinst))
+      (p''.(pparams) ++ indices'')].  In hand are the RIGHT derivation's
+    mirror premise, which relates [c''] to [c'] at exactly that type, and the
+    LEFT derivation's mirror premise, which relates [c'] to [c].  Composing
+    them means composing on the LEFT of [c'], and the induction runs the other
+    way: [IHc2] has type
+    [forall v pb' B, Σ ;;; Γ ⊢ c ~W[pb'] v ▹ B ->
+     Σ ;;; Γ ⊢ c' ~W[Conv] v ▹ mkApps (tInd ci p'.(puinst)) (p'.(pparams) ++ indices')],
+    so it extends [c'] past [c] on the RIGHT and says nothing about [c''], and
+    no induction hypothesis is attached to the right derivation's premises at
+    all, [conv_mutrect] running on the left derivation alone.
+
+    So closing that premise is composing two [~↓] derivations neither of which
+    is a subderivation of the left one, which is the theorem itself and not a
+    re-indexing.  Stating it would be transitivity at the [~↓] layer under
+    another name, and trading this one hypothesis for that plus five others
+    would be a worse bargain, not a better one.  It is therefore left as it
+    is, with the account above of which premises it is really carrying. *)
 Context (hCaseTrans : forall Γ pb pb' ci p p' c c' brs brs' v T T',
             Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs' ▹ T ->
             Σ ;;; Γ ⊢ tCase ci p' c' brs' ~N[pb'] v ▹ T' ->
             Σ ;;; Γ ⊢ tCase ci p c brs ~N[Conv] v ▹ T).
 
-(** [cn_Fix] and [cn_CoFix], which share [cumul_mfixpoint].  Its body clause
-    is stated in [Γ ,,, fix_context mfix] at [lift0 #|fix_context mfix|
-    d.(dtype)], both of which name the LEFT mutual block, so the two inputs
-    below live in [Γ ,,, fix_context mfix] and [Γ ,,, fix_context mfix']
-    respectively while the output has to live in the first.  Bridging that is
-    (O12) together with the same sort re-indexing [hProdTrans] records, and it
-    is the transitivity counterpart of [cn_Fix_sym] and [cn_CoFix_sym] of
-    Conversion/PCUICAlgoConvSymFix.v, which is a file of its own.
+(** [cn_Fix] and [cn_CoFix], which share [cumul_mfixpoint].  The two clauses
+    of that combinator are compared at data the LEFT mutual block owns, so two
+    composable premises do NOT meet: the [dtype] clause of the left one is at
+    a sort [s] chosen by its own existential and the right one at some other
+    sort [s'], and the [dbody] clause of the left one lives in
+    [Γ ,,, fix_context mfix] at [lift0 #|fix_context mfix| d.(dtype)] while the
+    right one lives in [Γ ,,, fix_context mfix'] at the primed type.
 
-    This one DOES discard the induction hypotheses the rule carries, and that
-    is recorded rather than hidden: they compose the definitions pairwise once
-    the context and the type index are aligned, and the alignment is the whole
-    content.  It is not circular: it is transitivity of one combinator, and it
-    does not entail transitivity of the relation. *)
-Context (hMfixTrans : forall Γ mfix mfix' mfix'',
-            cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
-            cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) Γ mfix' mfix'' ->
-            cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) Γ mfix mfix'').
+    That mismatch, and nothing else, is what the two hypotheses below assert.
+    Composing the definitions themselves is NOT assumed: it is done by the
+    induction hypotheses [cn_Fix] and [cn_CoFix] already carry for their
+    [cumul_mfixpoint] premise, read off the [All2_all] / [sigT_all] /
+    [prod_all] parametricity shape by the [mfix_data] tactic and consumed by
+    [cumul_mfixpoint_compose] below.  This replaces the earlier [hMfixTrans],
+    which was transitivity of [cumul_mfixpoint] restricted to one rule and
+    discarded exactly those induction hypotheses. *)
+
+(** The [dtype] alignment.  The right derivation's comparison of the two
+    types is read at the sort the LEFT derivation's own existential picked.
+    Stated over the two comparisons, so [Γ], [B], [C] and [s] are all pinned
+    by a premise and only [A] and [s'] are not, each of them occurring in a
+    premise alone.
+
+    The refutation tried is the [Cumul] one recorded at [hProdTrans], a
+    comparison of two sorts whose bound holds at one index and fails at
+    another.  It does not apply: both [cumul_mfixpoint] clauses are at [Conv],
+    where [cd_Sort] forces the two sorts equal and the index only has to bound
+    their successor, and the first premise already types [B] at [tSort s].
+    The free-variable pattern of TO_REVIEW.md section 58 does not occur, [s]
+    being pinned by the first premise rather than universally quantified. *)
+Context (hMfixSortAlign : forall Γ A B C s s',
+            Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s ->
+            Σ ;;; Γ ⊢ B ≤A[Conv] C : tSort s' ->
+            Σ ;;; Γ ⊢ B ≤A[Conv] C : tSort s).
+
+(** The [dbody] alignment: the right derivation's body comparison is read in
+    the LEFT fixpoint context at the LEFT type.  Both moves are the ones
+    Conversion/PCUICAlgoConvSymFix.v performs in the other direction, in
+    [conv_check_move_body]: the context move is (O12), fed with the
+    [cumul_ctx] that [cumul_ctx_fix_context] builds out of the WHOLE
+    [cumul_mfixpoint] premise, and the type move is (O4) at the weakened
+    [dtype] comparison, both fixpoint contexts having the same length.  The
+    first premise is that whole premise, and it is what makes the context move
+    stateable at all: one pair of declarations does not relate the two
+    contexts.
+
+    The refutation tried is again the [Cumul] one of [hProdTrans].  It does
+    not apply, every comparison here being at [Conv].  Every variable of the
+    conclusion occurs in a premise: [Γ], [mfix], [d] and [d'] in the third,
+    [d''] in the fourth; [mfix'] and [s] occur in premises alone. *)
+Context (hMfixBodyAlign : forall Γ mfix mfix' d d' d'' s,
+            cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
+            Σ ;;; Γ ⊢ d.(dtype) ≤A[Conv] d'.(dtype) : tSort s ->
+            Σ ;;; Γ ,,, fix_context mfix ⊢ d.(dbody) ≤A[Conv] d'.(dbody)
+              : lift0 #|fix_context mfix| d.(dtype) ->
+            Σ ;;; Γ ,,, fix_context mfix' ⊢ d'.(dbody) ≤A[Conv] d''.(dbody)
+              : lift0 #|fix_context mfix'| d'.(dtype) ->
+            Σ ;;; Γ ,,, fix_context mfix ⊢ d'.(dbody) ≤A[Conv] d''.(dbody)
+              : lift0 #|fix_context mfix| d.(dtype)).
 
 (* ========================================================================== *)
 (** * Reading the two derivations                                             *)
@@ -460,6 +568,71 @@ Proof using hArgsAlign.
   exact (All3_chain ih _ (hArgsAlign Γ args args' args'' typs typs' h1 h2)).
 Qed.
 
+(** The [cumul_mfixpoint] premise of [cn_Fix] and [cn_CoFix] composed.
+
+    [mfix_trans_data] is what the two cases of the mutual induction actually
+    have in hand: for each paired definition the rule's own two comparisons,
+    AND the two induction hypotheses attached to them, which is the
+    composition power the earlier [hMfixTrans] threw away.  Taking it as data
+    is what keeps [cumul_mfixpoint_compose] free of any transitivity
+    assumption; the shape is the one [fix_swap_data] of
+    Conversion/PCUICAlgoConvSymFix.v takes for the symmetric problem. *)
+Definition mfix_trans_data Γ mfix mfix' :=
+  All2 (fun d d' =>
+      ∑ s, (Σ ;;; Γ ⊢ d.(dtype) ≤A[Conv] d'.(dtype) : tSort s)
+         × (forall w, Σ ;;; Γ ⊢ d'.(dtype) ≤A[Conv] w : tSort s ->
+                      Σ ;;; Γ ⊢ d.(dtype) ≤A[Conv] w : tSort s)
+         × (Σ ;;; Γ ,,, fix_context mfix ⊢ d.(dbody) ≤A[Conv] d'.(dbody)
+              : lift0 #|fix_context mfix| d.(dtype))
+         × (forall w, Σ ;;; Γ ,,, fix_context mfix ⊢ d'.(dbody) ≤A[Conv] w
+                        : lift0 #|fix_context mfix| d.(dtype) ->
+                      Σ ;;; Γ ,,, fix_context mfix ⊢ d.(dbody) ≤A[Conv] w
+                        : lift0 #|fix_context mfix| d.(dtype))
+         × (d.(rarg) = d'.(rarg))
+         × eq_binder_annot d.(dname) d'.(dname)) mfix mfix'.
+
+(** [mfix_trans_data] read off the induction hypothesis [conv_mutrect] hands
+    the [cumul_mfixpoint] premise.  That hypothesis arrives in the unary
+    PARAMETRICITY shape, [All2_all] over the premise with the per-element
+    payload lifted through [sigT_all] and [prod_all], and not the [All2_dep]
+    shape [cumul_mfixpoint_impl] consumes; the NOTE at [conv_mutrect] in
+    Conversion/PCUICAlgoConv.v records that mismatch.  [All2_all_impl] of that
+    file is the adapter that fits, and one destructuring of the nesting then
+    exposes, per definition, the rule's own two comparisons together with the
+    two induction hypotheses attached to them.  The [cn_Fix] case of
+    Conversion/PCUICAlgoConvSound.v reads the same hypothesis the same way. *)
+Ltac mfix_data IH :=
+  unfold mfix_trans_data;
+  (eapply All2_all_impl; [exact IH|]);
+  intros ? ? ? Xpar;
+  destruct Xpar as [sPar ? ? Xprod];
+  destruct Xprod as [hTyPar ihTyPar ? ihRest];
+  destruct ihRest as [hBodPar ihBodPar hEqPar ?];
+  exact (existT _ sPar (hTyPar, (ihTyPar, (hBodPar, (ihBodPar, hEqPar))))).
+
+(** The whole content of the two cases.  Nothing here assumes transitivity:
+    the definitions are composed by the induction hypotheses carried in
+    [mfix_trans_data], and the two alignments are the only residues. *)
+Lemma cumul_mfixpoint_compose {Γ mfix mfix' mfix''} :
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
+  mfix_trans_data Γ mfix mfix' ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix' mfix'' ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix''.
+Proof using hMfixSortAlign hMfixBodyAlign.
+  intros hcm hdata hcm'.
+  eapply All2_chain; [|exact hcm'].
+  eapply All2_impl; [exact hdata|].
+  intros d d' (s & hty & ihty & hbod & ihbod & hrarg & hna) d''
+         (s' & hty' & hbod' & hrarg' & hna').
+  exists s. split; [|split].
+  - apply ihty.
+    exact (hMfixSortAlign Γ d.(dtype) d'.(dtype) d''.(dtype) s s' hty hty').
+  - apply ihbod.
+    exact (hMfixBodyAlign Γ mfix mfix' d d' d'' s hcm hty hbod hbod').
+  - split; [now transitivity d'.(rarg)|].
+    unfold eq_binder_annot in *. now transitivity d'.(dname).(binder_relevance).
+Qed.
+
 (* ========================================================================== *)
 (** * Transitivity, over the four judgements at once                          *)
 (* ========================================================================== *)
@@ -474,7 +647,7 @@ Lemma conv_trans_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      forall v pb' B, Σ ;;; Γ ⊢ u ~W[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~W[Conv] v ▹ A).
 Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMove
-      hNeEtaRecord hAppArg hCaseTrans hMfixTrans.
+      hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign hMfixBodyAlign.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall v,
@@ -703,23 +876,26 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMov
     subst v.
     eapply cn_Proj; [exact hdecl|exact hlen|exact (IHc _ _ _ hc2)].
 
-  (* --- cn_Fix: parked at [cumul_mfixpoint]; see [hMfixTrans] ----------- *)
+  (* --- cn_Fix: the definitions are composed by [IHcm], the two residues
+         being the alignments [hMfixSortAlign] and [hMfixBodyAlign] ------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwf hwf'
       hcm IHcm v pb' B h2.
+    assert (hdata : mfix_trans_data Γ mfix mfix') by mfix_data IHcm.
     depelim h2.
     eapply cn_Fix;
       [exact hnth|exact wfΓ|exact hg|eassumption|exact hty|exact hbod
       |eassumption|eassumption|exact hwf|eassumption|].
-    eapply hMfixTrans; [exact hcm|eassumption].
+    eapply cumul_mfixpoint_compose; [exact hcm|exact hdata|eassumption].
 
   (* --- cn_CoFix: the same ---------------------------------------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwf hwf'
       hcm IHcm v pb' B h2.
+    assert (hdata : mfix_trans_data Γ mfix mfix') by mfix_data IHcm.
     depelim h2.
     eapply cn_CoFix;
       [exact hnth|exact wfΓ|exact hg|eassumption|exact hty|exact hbod
       |eassumption|eassumption|exact hwf|eassumption|].
-    eapply hMfixTrans; [exact hcm|eassumption].
+    eapply cumul_mfixpoint_compose; [exact hcm|exact hdata|eassumption].
 
   (* --- cnw_red: the inferred type does not move, so the reduction of the
          left derivation is reused verbatim ------------------------------ *)
@@ -736,7 +912,7 @@ Qed.
     [conv_check_trans] and [complete_Trans] take as their input. *)
 Theorem conv_whnf_trans : @ConvWhnfTransStatement cf Σ.
 Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMove
-      hNeEtaRecord hAppArg hCaseTrans hMfixTrans.
+      hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign hMfixBodyAlign.
   intros Γ pb t u v A wA wt wu wv h1 h2.
   exact ((conv_trans_all Γ pb).2.1 t u A h1 v wv h2).
 Qed.
@@ -748,7 +924,7 @@ Theorem conv_check_trans_direct {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
 Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hEtaProjsMove
-      hNeEtaRecord hAppArg hCaseTrans hMfixTrans.
+      hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign hMfixBodyAlign.
   intros h1 h2. exact ((conv_trans_all Γ pb).1 t u A h1 v h2).
 Qed.
 
@@ -794,14 +970,22 @@ Qed.
 (*     ([hConstructMid]).                                                     *)
 (*   - [cd_ne_ind] against [cd_eta_record] ([hNeEtaRecord]).                   *)
 (*   - [cn_Case] against itself ([hCaseTrans]).                               *)
-(*   - [cn_Fix] and [cn_CoFix], at [cumul_mfixpoint] ([hMfixTrans]).           *)
+(*   - [cn_Fix] and [cn_CoFix], at [cumul_mfixpoint]: the two ALIGNMENTS       *)
+(*     [hMfixSortAlign] and [hMfixBodyAlign], the composition itself being     *)
+(*     done by the rule's own induction hypotheses in                          *)
+(*     [cumul_mfixpoint_compose].                                              *)
 (*                                                                            *)
-(*  Two of the five, [hCaseTrans] and [hMfixTrans], discard the induction      *)
-(*  hypotheses their rule carries, and that is said at each of them rather     *)
-(*  than hidden; the other three do not.  None of the eight entails the        *)
-(*  theorem, and none of them is assumed by (O4) or (O5) in the other          *)
-(*  direction: (O4) takes [hProjIndices], (O5) takes [hProjTy], [hConstSym],   *)
-(*  [hCaseTy] and [hCaseCtx], and none of those is transitivity.               *)
+(*  [hCaseTrans] is now the ONLY hypothesis of this file that discards the     *)
+(*  induction hypotheses its rule carries.  The comment on it records the      *)
+(*  attempt to demote it the same way and says exactly which of the eleven     *)
+(*  premises of [cn_Case] resist: the three typing premises at the third       *)
+(*  predicate, which sit at the RIGHT derivation's sort, and the mirror        *)
+(*  scrutinee premise, which is transitivity at the [~down] layer and not a    *)
+(*  re-indexing of anything.                                                   *)
+(*  None of the nine entails the theorem, and none of them is assumed by      *)
+(*  (O4) or (O5) in the other direction: (O4) takes [hProjIndices], (O5)       *)
+(*  takes [hProjTy], [hConstSym], [hCaseTy] and [hCaseCtx], and none of those  *)
+(*  is transitivity.                                                          *)
 (* ========================================================================== *)
 
 End Transitivity.
