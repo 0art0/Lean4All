@@ -13,7 +13,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICAlgoConv.
+     PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSigmaCalculus
+     PCUICAlgoConv.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -266,6 +267,63 @@ Qed.
   Qed.
 
 End RedAbsorption.
+
+(** A weak head normal form is the endpoint of its own [red_typed] sequence.
+    [red_typed_tSort] and [red_typed_tProd] above are this at two particular
+    normal forms.
+
+    It sits here, rather than in one of the files that use it, because BOTH
+    Conversion/PCUICAlgoConvComplete.v and Conversion/PCUICAlgoConvEta.v need
+    it and neither may require the other: Eta PROVES the statement Complete
+    used to assume as [hProdNe], so the [Require] edge has to run from
+    Complete to Eta. *)
+Lemma red_typed_at_whnf {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} {hrel : relevance_exclusive Σ} {Γ A t v} :
+  whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
+Proof.
+  intros wt r. depelim r; [reflexivity|].
+  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
+Qed.
+
+(** The syntactic identity eta expansion turns on: applying a term lifted over
+    one binder to [tRel 0] undoes the lift.  [subst_rel0_lift_id] of
+    PCUICSpine.v is the same statement, but that file is not in this build;
+    the proof here is the sigma calculus lemma [subst_reli_lift_id] of
+    PCUICSigmaCalculus.v at [i = n = 0], followed by [lift0_id].
+
+    Here for the same reason as [red_typed_at_whnf] just above: it is the one
+    other thing Conversion/PCUICAlgoConvEta.v used to take from
+    Conversion/PCUICAlgoConvComplete.v. *)
+Lemma subst_rel0_lift_id (M : term) : (lift 1 1 M) {0 := tRel 0} = M.
+Proof.
+  unfold subst1.
+  change 1 with (S 0) at 2.
+  rewrite (subst_reli_lift_id 0 0 M (le_n 0)).
+  apply lift0_id.
+Qed.
+
+
+(** The binder judgement of a well typed product, in the shape [cd_eta_fun]
+    asks for.  The same three line induction as [inversion_Prod_codom] of
+    PCUICValidity.v, at the OTHER premise of [type_Prod]: only [type_Prod] and
+    [type_Cumul] can conclude at a product subject.
+
+    OUTSIDE any section on purpose.  [induction] on a typing derivation
+    generalises [Σ], and a section hypothesis that mentions [Σ] would be
+    dragged into the proof term by the tactic.
+
+    Here rather than in Conversion/PCUICAlgoConvComplete.v, where it used to
+    be, for the same reason as the two lemmas above: it is one of the three
+    things Conversion/PCUICAlgoConvEta.v takes from that file, and that file
+    now comes after Eta. *)
+Lemma inversion_Prod_binder {cf : checker_flags} {Σ : global_env_ext} {Γ x T}
+  (H : Σ ;;; Γ |- x : T) :
+  forall na A0 B0, x = tProd na A0 B0 -> lift_typing typing Σ Γ (j_vass na A0).
+Proof.
+  induction H; intros nax Ax Bx hprodeq; try discriminate.
+  - noconf hprodeq. eapply lift_sorting_forget_univ. eassumption.
+  - now eapply IHtyping1.
+Qed.
 
 (** (O13) at the statement type of [PCUICAlgoConv.ConvCheckRedLStatement],
     conditionally on (O2). *)

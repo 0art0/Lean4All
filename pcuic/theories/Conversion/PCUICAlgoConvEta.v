@@ -1,13 +1,17 @@
 (* Distributed under the terms of the MIT license. *)
 (** * [NeutralAtProdStatement], PROVED: two neutrals at a PRODUCT type.
 
-    [NeutralAtProdStatement] of Conversion/PCUICAlgoConvComplete.v, section 5,
-    is the fourth shape of the neutral injection: at a product type the
-    algorithm has no neutral rule, only [cd_eta_fun], so two neutrals of
-    function type have to be eta expanded and the two applications compared at
-    the codomain.  That file parks the statement, on the ground that the
-    recursion terminates on "the number of products in a normal form of the
-    type", a measure this branch cannot express for want of confluence.
+    [NeutralAtProdStatement] of Conversion/PCUICOpenStatements.v is the
+    fourth shape of the neutral injection: at a product type the algorithm has
+    no neutral rule, only [cd_eta_fun], so two neutrals of function type have
+    to be eta expanded and the two applications compared at the codomain.  The
+    statement used to be parked, on the ground that the recursion terminates
+    on "the number of products in a normal form of the type", a measure this
+    branch cannot express for want of confluence.
+
+    This file comes BEFORE Conversion/PCUICAlgoConvComplete.v, which is the
+    file that used to assume the statement and now applies [neutral_at_prod]
+    below instead.  Nothing here depends on that file.
 
     That ground is WITHDRAWN, and the measure that works is the one section 0
     of the same file already writes down for [AlgoReflStatement], taken on the
@@ -54,8 +58,9 @@
     asks for the argument [tRel 0] to be compared with itself at the DOMAIN of
     the head's inferred product, IN THE CONTEXT EXTENDED BY THE NEW BINDER.
     That is reflexivity at a variable, [refl_at_tRel] of
-    PCUICAlgoConvComplete.v, and that lemma cannot be used here: it is proved
-    there FROM [NeutralAtProdStatement], which is the statement being proved.
+    Conversion/PCUICAlgoConvComplete.v, and that lemma could not be used here
+    even if this file came later: it is proved there FROM
+    [NeutralAtProdStatement], which is the statement being proved.
 
     So the domain has to be one of the recursion's own states, and as a state
     it is the domain of the type's weak head normal form, a strict subterm, in
@@ -111,7 +116,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICGlobalEnv PCUICValidity
      PCUICWfUniverses PCUICSN PCUICNormal
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape
-     PCUICWhnfTypeShape PCUICAlgoConvRename PCUICAlgoConvComplete
+     PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICSortRelevance
      PCUICOpenStatements.
 
@@ -163,9 +168,10 @@ Context {cf : checker_flags} {no : normalizing_flags}
 (** (O2). *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
-(** Weak head normalisation, as [cc_red] consumes it.  [whnf_of] of
-    Conversion/PCUICAlgoConvSym.v; restated, exactly as
-    PCUICAlgoConvComplete.v restates it. *)
+(** Weak head normalisation, as [cc_red] consumes it.  It is
+    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, over that file's
+    five progress residues; taken as one hypothesis here so that this file
+    does not require that one. *)
 Context (hWhnfOf : forall Γ A t,
             Σ ;;; Γ |- t : A -> ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u).
 
@@ -184,8 +190,9 @@ Context (hO3A : forall Γ pb t u A,
 Context (hSort : @no_sort_at_sProp cf Σ).
 
 (** The four shapes of a weak head normal TYPE,
-    [WhnfTypeShapeStatement] of PCUICAlgoConvComplete.v, proved there as
-    [whnf_type_shape_of] from three narrower statements. *)
+    [WhnfTypeShapeStatement] of Conversion/PCUICOpenStatements.v, proved as
+    [whnf_type_shape] of Conversion/PCUICWhnfTypeShape.v from three narrower
+    statements. *)
 Context (hShape : @WhnfTypeShapeStatement cf Σ).
 
 (** (O14) at the ALGORITHMIC layer: two types of the same neutral term are
@@ -715,7 +722,7 @@ Qed.
 (** * 5. What the recursion gives                                             *)
 (* ========================================================================== *)
 
-(** [neutral_conv_check] of PCUICAlgoConvComplete.v, PROVED. *)
+(** [neutral_conv_check] of Conversion/PCUICAlgoConvComplete.v, PROVED. *)
 Theorem neutral_conv_check_proved {Γ pb t u A M} :
   whne Σ Γ t -> whne Σ Γ u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
@@ -748,7 +755,8 @@ Proof using wfΣ hrel.
   exact c.
 Qed.
 
-(** [NeutralAtProdStatement] of PCUICAlgoConvComplete.v, section 5, PROVED. *)
+(** [NeutralAtProdStatement] of Conversion/PCUICOpenStatements.v, PROVED.
+    Conversion/PCUICAlgoConvComplete.v takes this theorem as its [hProdNe]. *)
 Theorem neutral_at_prod : @NeutralAtProdStatement cf Σ.
 Proof using wfΣ normΣ hrel hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA.
   intros Γ pb t u na A0 B0 M wt wu ht hu hne.

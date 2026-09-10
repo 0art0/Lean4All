@@ -88,7 +88,9 @@
 (*  AlgoTypeConversionAtStatement  RESTATEMENT  AlgoConvComplete (hO4),      *)
 (*                                              AlgoConvSym (hO4),           *)
 (*                                              AlgoConvSymFix (hO4)         *)
-(*  WhnfOfStatement                RESTATEMENT  AlgoConvComplete (hWhnfOf)   *)
+(*  WhnfOfStatement                DISCHARGED   none; AlgoConvComplete       *)
+(*                                              derives it from the five     *)
+(*                                              progress residues           *)
 (*  SpecTypedStatement             DISCHARGED   none; AlgoConvComplete       *)
 (*                                              derives it from [gaps]       *)
 (*  ValidSortStatement             DISCHARGED   none; AlgoConvComplete       *)
@@ -231,12 +233,13 @@ Definition AlgoTypeConversionAtStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
     Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B.
 
-(** Weak head normalisation, in the form [cc_red] consumes.  NOT a gap: this
-    is [whnf_of] of Conversion/PCUICAlgoConvSym.v, proved there from
-    [NormalizationIn] and the five progress residues of
-    Conversion/PCUICNoBlock.v.  It is restated as a hypothesis so that this
-    file does not inherit that file's whole context. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hWhnfOf). *)
+(** Weak head normalisation, in the form [cc_red] consumes.  NOT a gap: it is
+    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, proved there from
+    [NormalizationIn] and that file's five progress residues, and [whnf_of] of
+    Conversion/PCUICAlgoConvSym.v is one line over the same five. *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
+    used to take it as [hWhnfOf]; it now takes the five residues and applies
+    [red_typed_to_whnf_whnf] itself. *)
 (** Proved as [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, and as
     [whnf_of] of Conversion/PCUICAlgoConvSym.v. *)
 Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=

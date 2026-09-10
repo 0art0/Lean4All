@@ -9,11 +9,12 @@
 
     Every algorithmic derivation is a [cc_red], so every case of the induction
     has to produce weak head normal forms of the TYPE and of BOTH terms before
-    it can say anything.  That is why this file takes weak head normalisation
-    as an input ([hWhnfOf]) rather than deriving it: it is proved, as
-    [whnf_of] of Conversion/PCUICAlgoConvSym.v, from [NormalizationIn] plus
-    the five progress residues, and restating it here keeps this file
-    independent of that one's context.
+    it can say anything.  Weak head normalisation is therefore the first thing
+    this file needs, and it DERIVES it rather than assuming it: [hWhnfOf]
+    below is [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v applied to
+    [NormalizationIn] and to the five progress residues that file names, which
+    are what the section takes instead.  Conversion/PCUICAlgoConvSym.v's
+    [whnf_of] is the same one line over the same five.
 
     ** The three groups of rules
 
@@ -79,31 +80,13 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
-     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping
+     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping PCUICNoBlock
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-(** The binder judgement of a well typed product, in the shape [cd_eta_fun]
-    asks for.  The same three line induction as [inversion_Prod_codom] of
-    PCUICValidity.v, at the OTHER premise of [type_Prod]: only [type_Prod] and
-    [type_Cumul] can conclude at a product subject.
-
-    OUTSIDE the section on purpose.  [induction] on a typing derivation
-    generalises [Σ], and every hypothesis of [Section Completeness] mentions
-    [Σ], so inside the section the tactic drags the whole context into the
-    proof term. *)
-Lemma inversion_Prod_binder {cf : checker_flags} {Σ : global_env_ext} {Γ x T}
-  (H : Σ ;;; Γ |- x : T) :
-  forall na A0 B0, x = tProd na A0 B0 -> lift_typing typing Σ Γ (j_vass na A0).
-Proof.
-  induction H; intros nax Ax Bx hprodeq; try discriminate.
-  - noconf hprodeq. eapply lift_sorting_forget_univ. eassumption.
-  - now eapply IHtyping1.
-Qed.
 
 Section Completeness.
 Context {cf : checker_flags} {no : normalizing_flags}
@@ -117,7 +100,24 @@ Context (hSR : whred1_subject_reduction (Σ := Σ)).
     reduction. *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
-Context (hWhnfOf : WhnfOfStatement Σ).
+(** The five progress residues of Conversion/PCUICNoBlock.v, which is what
+    weak head normalisation actually costs.  They replace [WhnfOfStatement],
+    which this file used to assume: that statement IS the conclusion of
+    [red_typed_to_whnf_whnf] there, and that theorem rests on these five and
+    on (O1) at [whred1], which this section already has as [hSR]. *)
+Context (hProd : no_type_former_at_prod Σ)
+        (hInd : no_junk_at_ind Σ)
+        (hCase : case_ctor_fires Σ)
+        (hProj : proj_ctor_fires Σ)
+        (hFix : fix_fires Σ).
+
+(** [WhnfOfStatement] of Conversion/PCUICOpenStatements.v, PROVED here rather
+    than assumed.  Conversion/PCUICAlgoConvSym.v's [whnf_of] is the same one
+    line; the two files now derive it from the same theorem instead of one of
+    them restating the other's conclusion. *)
+Let hWhnfOf : WhnfOfStatement Σ :=
+  fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
+                 hProd hInd hCase hProj hFix hSR Γ A t.
 
 (** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests on.
     They replace [SpecTypedStatement], which this file used to assume: that
@@ -175,15 +175,12 @@ Definition hO6 : @ConvImpliesCumulStatement cf := @conv_implies_cumul cf.
 
 Context (hRefl : AlgoReflStatement Σ).
 
-(** A weak head normal form is the endpoint of its own [red_typed] sequence.
-    [red_typed_tSort] and [red_typed_tProd] of
-    Conversion/PCUICAlgoConvProps.v are this at two particular normal forms. *)
-Lemma red_typed_at_whnf {Γ A t v} :
-  whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
-Proof using wfΣ hrel.
-  intros wt r. depelim r; [reflexivity|].
-  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
-Qed.
+(** [red_typed_at_whnf], which says a weak head normal form is the endpoint
+    of its own [red_typed] sequence, used to be proved here.  It moved to
+    Conversion/PCUICAlgoConvProps.v, together with [subst_rel0_lift_id] of
+    section 5, because Conversion/PCUICAlgoConvEta.v needs both and now comes
+    BEFORE this file: it proves [NeutralAtProdStatement], which this file used
+    to assume. *)
 
 (** Reflexivity at the WHNF layer, which is what the constructions of this
     file actually consumed from [cd_Refl].  It is not a second hypothesis:
@@ -197,9 +194,9 @@ Lemma algo_refl_whnf {Γ t A} :
 Proof using wfΣ hrel hRefl.
   intros wA wt ht.
   pose proof (h := hRefl _ _ _ ht). depelim h.
-  rewrite (red_typed_at_whnf wA r) in r0, r1, c.
-  rewrite (red_typed_at_whnf wt r0) in c.
-  rewrite (red_typed_at_whnf wt r1) in c.
+  rewrite (red_typed_at_whnf (hrel := hrel) wA r) in r0, r1, c.
+  rewrite (red_typed_at_whnf (hrel := hrel) wt r0) in c.
+  rewrite (red_typed_at_whnf (hrel := hrel) wt r1) in c.
   exact c.
 Qed.
 
@@ -856,19 +853,6 @@ Proof using wfΣ hO2.
       [eapply (retype_along_red hO2); [exact r|exact hu]|exact su|exact r1].
 Qed.
 
-(** The syntactic identity eta expansion turns on: applying a term lifted over
-    one binder to [tRel 0] undoes the lift.  [subst_rel0_lift_id] of
-    PCUICSpine.v is the same statement, but that file is not in this build;
-    the proof here is the sigma calculus lemma [subst_reli_lift_id] of
-    PCUICSigmaCalculus.v at [i = n = 0], followed by [lift0_id]. *)
-Lemma subst_rel0_lift_id (M : term) : (lift 1 1 M) {0 := tRel 0} = M.
-Proof using Type.
-  unfold subst1.
-  change 1 with (S 0) at 2.
-  rewrite (subst_reli_lift_id 0 0 M (le_n 0)).
-  apply lift0_id.
-Qed.
-
 (** An eta expansion is a BETA REDEX, and the previous identity says the redex
     contracts back to the term that was expanded. *)
 Lemma eta_beta_step {Γ na ty M} :
@@ -1117,8 +1101,9 @@ Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
     [cd_eta_fun] applies on the nose: the subject is a weak head normal form,
     both its typing premises are the one derivation, and its eta premise
     compares [tApp (lift0 1 (tLambda na' ty b)) (tRel 0)] with ITSELF.  That
-    term is a BETA REDEX contracting to [b], by [subst_rel0_lift_id] of section
-    3d, so [cc_red_prepend] takes one step on each side and what is left is
+    term is a BETA REDEX contracting to [b], by [subst_rel0_lift_id] of
+    Conversion/PCUICAlgoConvProps.v, so [cc_red_prepend] takes one step on
+    each side and what is left is
     reflexivity at [b], a STRICT SUBTERM of the subject, in the context
     extended by the PRODUCT's binder.  Nothing beyond the recursion itself is
     consumed, which is the point: the branch costs a subterm and no new
@@ -1802,7 +1787,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4.
               (cumul_Proj typing Σ Γ pb p c c' u mdecl idecl cdecl pdecl args
                  hd hlen hcS)) as [hpc hpc'].
   depelim hcA.
-  rewrite (red_typed_at_whnf (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  rewrite (red_typed_at_whnf (hrel := hrel) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.
   rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
          w1 into wcn', c0 into hcd.
@@ -2106,7 +2091,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped.
                  indices mdecl idecl hdecl hret hside hbrty hpredS hcS hbrsS))
     as [htc htc'].
   depelim hcA.
-  rewrite (red_typed_at_whnf (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  rewrite (red_typed_at_whnf (hrel := hrel) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.
   rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
          w1 into wcn', c0 into hcd.
