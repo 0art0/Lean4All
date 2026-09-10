@@ -84,7 +84,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICClosed
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
      PCUICSortRelevance PCUICTypeShape
-     PCUICNormal PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock.
+     PCUICNormal PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -529,18 +530,7 @@ Qed.
     Of the four premises of [wh_iota], the typing of the scrutinee and the
     branch are read off [inversion_Case]; the constructor's inductive and the
     arity of its spine are section 6; the relevance is the dichotomy above. *)
-(** The irrelevant half of [case_ctor_fires], named rather than proved: the
-    step is [wh_iota_irrel], whose conversion premise between the lifted case
-    type and the branch type is not supplied by [inversion_Case].  It is the
-    same content as [gaps_iota_irrel_rhs] of PCUICCumulTyping.v seen from the
-    reduction side. *)
-Context (hIrrelFires : forall Γ ci p ind k u args brs indices mdecl idecl,
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    Σ ;;; Γ |- mkApps (tConstruct ind k u) args
-             : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    is_irrelevant typing Σ Γ
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    ∑ v, Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs ⇝w v).
+Context (hIrrelFires : IrrelFiresStatement Σ).
 
 Theorem case_ctor_fires_from : case_ctor_fires Σ.
 Proof using wfΣ gv hsp hinj hIrrelFires.

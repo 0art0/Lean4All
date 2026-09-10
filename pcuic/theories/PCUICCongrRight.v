@@ -438,62 +438,74 @@ Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
 
 Context (hvalidity : validity_global Σ).
 
-Context (case_right_scrut_left :
+Definition CaseRightScrutLeftStatement : Type :=
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-    case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
-    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
-                          (p.(pparams) ++ indices)).
+  case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
+  Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
+                        (p.(pparams) ++ indices).
 
-Context (case_right_preturn :
+Definition CaseRightPreturnStatement : Type :=
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-    case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
-    Σ ;;; Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p'
-      |- p'.(preturn) : tSort ps).
+  case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
+  Σ ;;; Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p'
+    |- p'.(preturn) : tSort ps.
 
-Context (case_right_scrut :
+Definition CaseRightScrutStatement : Type :=
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-    case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
-    Σ ;;; Γ |- c' : mkApps (tInd ci.(ci_ind) p'.(puinst))
-                           (p'.(pparams) ++ indices)).
+  case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
+  Σ ;;; Γ |- c' : mkApps (tInd ci.(ci_ind) p'.(puinst))
+                         (p'.(pparams) ++ indices).
 
-Context (case_right_side :
+Definition CaseRightSideStatement : Type :=
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-    case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
-    case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-      typing Σ Γ ci p' ps mdecl idecl indices
-      (case_predicate_context ci.(ci_ind) mdecl idecl p')).
+  case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
+  case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p' ps mdecl idecl indices
+    (case_predicate_context ci.(ci_ind) mdecl idecl p').
 
-Context (case_right_branches :
+Definition CaseRightBranchesStatement : Type :=
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-    case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
-    case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-      typing Σ Γ ci p' ps mdecl idecl
-      (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) mdecl idecl p')
-                            p'.(preturn))
-      brs').
+  case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
+  case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p' ps mdecl idecl
+    (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) mdecl idecl p')
+                          p'.(preturn))
+    brs'.
+
+Definition CaseRightCumulStatement : Type :=
+  forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+  case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
+  forall s,
+    (Σ ;;; Γ |- mkApps (it_mkLambda_or_LetIn
+                          (case_predicate_context ci.(ci_ind) mdecl idecl p)
+                          p.(preturn))
+                       (indices ++ [c]) : tSort s) ->
+    cumulSpec0 typing Σ Γ Cumul
+      (mkApps (it_mkLambda_or_LetIn
+                 (case_predicate_context ci.(ci_ind) mdecl idecl p')
+                 p'.(preturn))
+              (indices ++ [c']))
+      (mkApps (it_mkLambda_or_LetIn
+                 (case_predicate_context ci.(ci_ind) mdecl idecl p)
+                 p.(preturn))
+              (indices ++ [c]))
+      (tSort s).
+
+Context (case_right_scrut_left : CaseRightScrutLeftStatement).
+
+Context (case_right_preturn : CaseRightPreturnStatement).
+
+Context (case_right_scrut : CaseRightScrutStatement).
+
+Context (case_right_side : CaseRightSideStatement).
+
+Context (case_right_branches : CaseRightBranchesStatement).
 
 (** The type-level congruence for [tCase]: the two case types are related at
     whatever sort the left one lives in.  The sort is an argument rather than
     an existential precisely so that this hypothesis says nothing about
     validity: the sort is the one validity has already produced. *)
-Context (case_right_cumul :
-  forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-    case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl ->
-    forall s,
-      (Σ ;;; Γ |- mkApps (it_mkLambda_or_LetIn
-                            (case_predicate_context ci.(ci_ind) mdecl idecl p)
-                            p.(preturn))
-                         (indices ++ [c]) : tSort s) ->
-      cumulSpec0 typing Σ Γ Cumul
-        (mkApps (it_mkLambda_or_LetIn
-                   (case_predicate_context ci.(ci_ind) mdecl idecl p')
-                   p'.(preturn))
-                (indices ++ [c']))
-        (mkApps (it_mkLambda_or_LetIn
-                   (case_predicate_context ci.(ci_ind) mdecl idecl p)
-                   p.(preturn))
-                (indices ++ [c]))
-        (tSort s)).
+Context (case_right_cumul : CaseRightCumulStatement).
 
 (** ** (G8), verbatim. *)
 Lemma cumul_Case_right :

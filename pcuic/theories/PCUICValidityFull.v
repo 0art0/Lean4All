@@ -43,31 +43,13 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     from the rule's [ctx_inst] premise to a [spine_subst] for the case
     predicate context.  Everything above that, the telescope plumbing, is
     proved there. *)
-Context (hCaseSpine : forall Γ ci p c indices ps mdecl idecl
-            (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
-            wf_local Σ Γ ->
-            declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-            case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
-                                 mdecl idecl indices predctx ->
-            Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
-                             (p.(pparams) ++ indices) ->
-            ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx).
+Context (hCaseSpine : @CaseSpineStatement cf Σ).
 
 (** [type_Proj] is reduced in PCUICValidityProj.v to two facts about
     projections and inductive spines, which travel here so that the assembly's
     dependency on them stays visible. *)
-Context (hProjType : forall (pr : projection) mdecl idecl cdecl pdecl,
-            declared_projection Σ pr mdecl idecl cdecl pdecl ->
-            isType (Σ.1, ind_universes mdecl)
-              (projection_context_gen pr.(proj_ind) mdecl idecl)
-              pdecl.(proj_type))
-        (hIndParams : forall Γ (ind : inductive) mdecl idecl u c args,
-            declared_inductive Σ ind mdecl idecl ->
-            Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-            #|args| = ind_npars mdecl ->
-            consistent_instance_ext Σ (ind_universes mdecl) u
-            × subslet Σ Γ (List.rev args)
-                (smash_context [] mdecl.(ind_params)@[u])).
+Context (hProjType : @ProjTypeStatement cf Σ)
+        (hIndParams : @IndParamsStatement cf Σ).
 
 Theorem validity_global_of : validity_global Σ.
 Proof using wfΣ hCaseSpine hProjType hIndParams.
@@ -110,30 +92,9 @@ Context {cf : checker_flags}.
 (** What is left of the five cases, now uniformly in the environment: one fact
     about the case predicate's spine and two about projections and inductive
     spines.  [type_Const], [type_Ind] and [type_Construct] are proved. *)
-Context (hCaseSpine : forall (Σ : global_env_ext), wf Σ ->
-            forall Γ ci p c indices ps mdecl idecl
-              (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
-            wf_local Σ Γ ->
-            declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-            case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
-                                 mdecl idecl indices predctx ->
-            Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst))
-                             (p.(pparams) ++ indices) ->
-            ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx)
-        (hProjType : forall (Σ : global_env_ext), wf Σ ->
-            forall (pr : projection) mdecl idecl cdecl pdecl,
-            declared_projection Σ pr mdecl idecl cdecl pdecl ->
-            isType (Σ.1, ind_universes mdecl)
-              (projection_context_gen pr.(proj_ind) mdecl idecl)
-              pdecl.(proj_type))
-        (hIndParams : forall (Σ : global_env_ext), wf Σ ->
-            forall Γ (ind : inductive) mdecl idecl u c args,
-            declared_inductive Σ ind mdecl idecl ->
-            Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-            #|args| = ind_npars mdecl ->
-            consistent_instance_ext Σ (ind_universes mdecl) u
-            × subslet Σ Γ (List.rev args)
-                (smash_context [] mdecl.(ind_params)@[u])).
+Context (hCaseSpine : forall (Σ : global_env_ext), wf Σ -> @CaseSpineStatement cf Σ)
+        (hProjType : forall (Σ : global_env_ext), wf Σ -> @ProjTypeStatement cf Σ)
+        (hIndParams : forall (Σ : global_env_ext), wf Σ -> @IndParamsStatement cf Σ).
 
 Lemma validity_any {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> isType Σ Γ T.

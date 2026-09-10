@@ -260,15 +260,22 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
     type.  It is not the [ind_spine_inversion] of
     [Conversion/PCUICAlgoConvSound.v]: that one goes the other way, inverting
     a typing at an inductive application, and is not implied by this. *)
-Context (case_predicate_spine_subst :
+(** [REDUCTION].  The statement, named so that PCUICValidityFull.v can take
+    the same one rather than restate it.  It stays in this file because it
+    is phrased over this file's local [spine_subst], which is why it is not
+    in Conversion/PCUICOpenStatements.v.  Consumed by PCUICValidityCase
+    (case_predicate_spine_subst) and PCUICValidityFull (hCaseSpine). *)
+Definition CaseSpineStatement : Type :=
   forall Γ (ci : case_info) p c indices ps mdecl idecl
-    (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
-    wf_local Σ Γ ->
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
-                         mdecl idecl indices predctx ->
-    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx).
+  (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),
+  wf_local Σ Γ ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                       mdecl idecl indices predctx ->
+  Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx.
+
+Context (case_predicate_spine_subst : CaseSpineStatement).
 
 (** ** Validity for [type_Case].
 

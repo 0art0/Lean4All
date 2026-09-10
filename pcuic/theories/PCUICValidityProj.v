@@ -180,11 +180,32 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     [projection_type_valid].  It cannot be discharged here, since that file
     reuses [projection_context_gen] and so has to sit after this one; the
     discharge is [validity_gaps_of_ind_params] of PCUICValidityFull.v. *)
-Context (hProjType :
+(** [RESTATEMENT].  PROVED as [projection_type_valid] of
+    PCUICProjTypeValid.v, which cannot be imported here.  Named so that
+    PCUICValidityFull.v takes the same statement rather than restate it; it
+    stays in this file because it is phrased over [projection_context_gen]
+    just above.  Consumed by PCUICValidityProj (hProjType) and
+    PCUICValidityFull (hProjType). *)
+Definition ProjTypeStatement : Type :=
   forall (p : projection) mdecl idecl cdecl pdecl,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    isType (Σ.1, ind_universes mdecl)
-      (projection_context_gen p.(proj_ind) mdecl idecl) pdecl.(proj_type)).
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  isType (Σ.1, ind_universes mdecl)
+    (projection_context_gen p.(proj_ind) mdecl idecl) pdecl.(proj_type).
+
+(** [REDUCTION].  Validity's one remaining residue.  Consumed by
+    PCUICValidityProj (hIndParams) and PCUICValidityFull (hIndParams); its
+    environment-quantified form is [IndParamsEnvStatement] of
+    Conversion/PCUICOpenStatements.v, which is
+    [forall Sigma, wf Sigma -> IndParamsStatement Sigma] verbatim. *)
+Definition IndParamsStatement : Type :=
+  forall Γ (ind : inductive) mdecl idecl u c args,
+  declared_inductive Σ ind mdecl idecl ->
+  Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
+  #|args| = ind_npars mdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u
+  × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u]).
+
+Context (hProjType : ProjTypeStatement).
 
 (** [PCUICInductives.isType_mkApps_Ind_inv], the inversion of a typing at an
     applied inductive type, in the one form this proof uses: the instance is
@@ -202,13 +223,7 @@ Context (hProjType :
     substitution to a substitution for the whole [projection_context], which is
     where the record value and [#|args| = ind_npars mdecl] come in, is
     [projection_subslet] below, and it is proved. *)
-Context (hIndParams :
-  forall Γ (ind : inductive) mdecl idecl u c args,
-    declared_inductive Σ ind mdecl idecl ->
-    Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-    #|args| = ind_npars mdecl ->
-    consistent_instance_ext Σ (ind_universes mdecl) u
-    × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u])).
+Context (hIndParams : IndParamsStatement).
 
 (** ** Layer 3, proved. *)
 
