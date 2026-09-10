@@ -770,9 +770,6 @@ Proof using wfΣ.
     + exact (whnf_rename h wu).
     + exact (IH _ _ h).
 
-  (* --- cd_Refl -------------------------------------------------------- *)
-  - intros Γ pb t A ht Δ f h. apply cd_Refl. exact (ty_ren h ht).
-
   (* --- cd_ne ---------------------------------------------------------- *)
   - intros Γ pb t u A M ht hu hneA hnt hnu c IH Δ f h.
     eapply cd_ne;

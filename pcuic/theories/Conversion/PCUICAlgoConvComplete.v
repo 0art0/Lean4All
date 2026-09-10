@@ -24,7 +24,9 @@
       redexes, so each of them is one step of the deterministic strategy.
       Section 1 proves once and for all that a strategy step is an
       algorithmic conversion, and every one of the ten then closes by exhibiting
-      its redex as a [whred1] step.  This group costs nothing new.
+      its redex as a [whred1] step.  This group used to cost nothing new; since
+      [cd_Refl] was removed it costs REFLEXIVITY at the shared weak head normal
+      form, which is [AlgoReflStatement] of section 0, and nothing else.
 
     - The CONGRUENCE rules split.  [cumul_Sort], [cumul_Prod], [cumul_Ind] and
       [cumul_Construct] have a matching algorithmic rule whose premises are the
@@ -38,9 +40,10 @@
       algorithm answers by REDUCING instead, one step on each side, so they
       need no transitivity either; section 3d does both.
 
-    - The four STRUCTURAL rules are [cumul_Refl] (a local replay of
-      [algo_refl_term]), [cumul_Cumul] (which is (O4)), [cumul_Sym] (which is
-      (O5)) and [cumul_Trans].  Transitivity was expected to be the one
+    - The four STRUCTURAL rules are [cumul_Refl] (which IS
+      [AlgoReflStatement] of section 0, no longer a replay of a rule),
+      [cumul_Cumul] (which is (O4)), [cumul_Sym] (which is (O5)) and
+      [cumul_Trans].  Transitivity was expected to be the one
       genuinely hard input, needing confluence of [red1] and Newman's lemma.
       Section 4 shows it is not: [cc_red] is the only rule of the checking
       layer, so two composable derivations reduce the same type and the same
@@ -49,6 +52,17 @@
       checking layer therefore follows from transitivity at the WHNF layer,
       with no confluence and no normalisation in the argument.  That is what
       the deterministic strategy buys.
+
+    ** What the removal of [cd_Refl] changed here
+
+    [conv_whnf] used to carry a generic reflexivity rule.  It is gone, for the
+    reasons in the design note of Conversion/PCUICAlgoConv.v, section 2, and
+    this file is where the bill arrives: reflexivity is [AlgoReflStatement] of
+    section 0, a hypothesis of the section, and eleven of the cases that used
+    to close outright now close modulo it.  The recount is in section 3's
+    banner and, case by case, in section 6.  The number of cases closed went
+    from twenty four to TWENTY THREE, [cumul_Refl] having stopped being a case
+    that closes and become the hypothesis itself.
 
     Nothing in this file is [admit]ted.  What is not proved is a named
     hypothesis of the section, and the list of them IS the remaining cost of
@@ -67,6 +81,24 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
+
+(** The binder judgement of a well typed product, in the shape [cd_eta_fun]
+    asks for.  The same three line induction as [inversion_Prod_codom] of
+    PCUICValidity.v, at the OTHER premise of [type_Prod]: only [type_Prod] and
+    [type_Cumul] can conclude at a product subject.
+
+    OUTSIDE the section on purpose.  [induction] on a typing derivation
+    generalises [Σ], and every hypothesis of [Section Completeness] mentions
+    [Σ], so inside the section the tactic drags the whole context into the
+    proof term. *)
+Lemma inversion_Prod_binder {cf : checker_flags} {Σ : global_env_ext} {Γ x T}
+  (H : Σ ;;; Γ |- x : T) :
+  forall na A0 B0, x = tProd na A0 B0 -> lift_typing typing Σ Γ (j_vass na A0).
+Proof.
+  induction H; intros nax Ax Bx hprodeq; try discriminate.
+  - noconf hprodeq. eapply lift_sorting_forget_univ. eassumption.
+  - now eapply IHtyping1.
+Qed.
 
 Section Completeness.
 Context {cf : checker_flags} {no : normalizing_flags}
@@ -113,13 +145,154 @@ Context (hO4 : forall Γ pb t u A B s,
 Definition hO6 : @ConvImpliesCumulStatement cf := @conv_implies_cumul cf.
 
 (* ========================================================================== *)
+(** * 0. Reflexivity, a THEOREM and no longer a rule                          *)
+(*                                                                            *)
+(*  [conv_whnf] used to carry a generic reflexivity rule, [cd_Refl], and this *)
+(*  file closed nine of (O8)'s cases with it, directly or through             *)
+(*  [whred1_algo] of section 1.  The rule is gone: it applies at every type   *)
+(*  and every head, so it overlaps every other rule, it makes every case      *)
+(*  analysis on a derivation acquire a branch that carries no information,    *)
+(*  and it destroys syntax-directedness, which is what makes these judgements *)
+(*  an algorithm.  logrel-mltt's Conversion.agda has no such rule.  See the   *)
+(*  design note of Conversion/PCUICAlgoConv.v, section 2.                     *)
+(*                                                                            *)
+(*  Reflexivity is [AlgoReflStatement] below instead, and it is where the     *)
+(*  NORMALIZATION assumption is spent.                                        *)
+(* ========================================================================== *)
+
+(** Reflexivity of the checking layer.  This is the shape the owner asked for,
+    and it is the ONE hypothesis this file parks in place of the removed rule.
+
+    ** The recursion it stands for, and its measure
+
+    Given [Σ ;;; Γ |- t : A]: normalise [A] to a weak head normal form [B]
+    with [hWhnfOf], retype [t] at [B] with [retype_along_red], normalise [t]
+    to a weak head normal form [t'], and case on the shapes of [B] and [t'].
+    Every branch that closes does so by a rule of [conv_whnf] whose premises
+    compare STRICT SUBTERMS of [t'] (and, at [cd_Prod], [cd_eta_fun] and
+    [cd_CoFix], in an EXTENDED context), recursively at the checking layer.
+
+    So the recursion is not structural in [t]: the subterms are subterms of
+    [t'], the weak head normal form, and [t'] is not a subterm of [t].  The
+    measure is the LEXICOGRAPHIC pair
+
+        (the ordinal height of [Acc (cored Σ Γ) t],  size t)
+
+    ordered lexicographically, which is well founded because
+
+      - the first component exists on every well typed term: that is exactly
+        [normΣ : NormalizationIn Σ], which on this branch is
+        [Acc (cored Σ Γ) t] for well typed [t];
+      - normalising [t] to [t'] either leaves [t] alone or takes at least one
+        [whred1] step, and [whred1_red1] makes that a [red1] step, hence a
+        [cored] step, so the first component strictly decreases and the second
+        may do anything;
+      - passing from [t'] to a strict subterm [s] leaves the first component
+        no larger, since [red1] is a congruence, so a reduction sequence out
+        of [s] lifts to one out of [t'] of the same length, and it makes the
+        second component strictly smaller;
+      - extending the context is harmless for the same reason: [red1] under a
+        binder is a [red1] of the whole term, so the height of a subterm in
+        [Γ ,, d] is bounded by the height of the term in [Γ].
+
+    Nothing in the argument needs confluence, and nothing needs a canonical
+    FULL normal form; contrast [NeutralAtProdStatement] of section 5, whose
+    natural measure is the number of products in a normal form of the TYPE,
+    which this development cannot speak of.
+
+    ** Why it is parked here rather than proved
+
+    Not for want of the measure: for want of INVERSION OF TYPING at a weak
+    head normal form.  Every branch of the case analysis has to read the
+    premises of its rule off the typing derivation of [t'] at [B], and this
+    branch has no inversion principles beyond [inversion_Sort_wf] and
+    [inversion_Prod_codom] of PCUICValidity.v.  Concretely:
+
+      - [B] a sort, [t'] a sort: [cd_Sort] wants
+        [compare_sort Σ Cumul (Sort.super s0) S] from [tSort s0 : tSort S],
+        which is inversion at a sort through [type_Cumul];
+      - [B] a sort, [t'] a product: [cd_Prod] wants the two sorts of the
+        domain and codomain AND the bound on [Sort.sort_of_product], which is
+        inversion at a product through [type_Cumul];
+      - [B] a sort, [t'] an applied inductive: [cd_Ind] wants
+        [declared_inductive], [consistent_instance_ext] and a TYPE FOR EVERY
+        ARGUMENT, which is inversion at an inductive spine, i.e. a
+        [typing_spine] this build does not have (PCUICSpine.v is not in
+        pcuic/_RocqProject.in);
+      - [B] an applied inductive, [t'] a constructor spine: [cd_Construct],
+        the same at [declared_constructor];
+      - [t'] a cofixpoint: [cd_CoFix] wants the guard, the two [All]s and
+        [wf_cofixpoint], which is inversion at [tCoFix];
+      - [t'] NEUTRAL: the [cd_ne] family, which wants reflexivity of the
+        NEUTRAL judgement, a second mutual induction structural on the [whne]
+        derivation ([cn_Rel], [cn_Const], [cn_App], [cn_Case], [cn_Proj],
+        [cn_Fix], [cn_CoFix]); [cn_App] alone wants the head's inferred type
+        exposed as a [tProd], which is inversion at [tApp].  Its BASE CASE is
+        an exception and is discharged: [refl_at_tRel].
+
+    Three branches are NOT of that species and they are settled below.
+
+      - [t'] a VARIABLE, at ANY type: [refl_at_tRel], free, [cn_Rel] taking
+        its inferred type from a typing premise.
+      - [B] a product, [t'] a LAMBDA is FREE: [refl_eta_lambda].
+      - [B] a product, [t'] NOT a lambda is the residue, and it is NOT
+        [NeutralAtProdStatement] alone; see [refl_at_prod_neutral] and the
+        note above it.
+
+    ** Refutation attempted
+
+    Every variable of the statement occurs in the premise [Σ ;;; Γ |- t : A],
+    so the shape that refuted [hProjTy], [hProjTypes] and the five other
+    statements of TO_REVIEW.md sections 47, 56, 58, 81, 83 and 84, a variable
+    universally quantified that occurs only in the conclusion, does not apply:
+    there is no such variable.  Nor is the statement vacuous or too strong: it
+    is [cumul_Refl] of [cumulSpec0] read algorithmically, it is provable in
+    logrel-mltt (Properties.agda's [refl~], [reflConv↑] and [reflConv↓], by
+    exactly the recursion described above), and the three branch lemmas below
+    exhibit three of its cases discharged. *)
+Definition AlgoReflStatement : Type :=
+  forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
+
+Context (hRefl : AlgoReflStatement).
+
+(** A weak head normal form is the endpoint of its own [red_typed] sequence.
+    [red_typed_tSort] and [red_typed_tProd] of
+    Conversion/PCUICAlgoConvProps.v are this at two particular normal forms. *)
+Lemma red_typed_at_whnf {Γ A t v} :
+  whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
+Proof using wfΣ hrel.
+  intros wt r. depelim r; [reflexivity|].
+  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
+Qed.
+
+(** Reflexivity at the WHNF layer, which is what the constructions of this
+    file actually consumed from [cd_Refl].  It is not a second hypothesis:
+    [cc_red] is the only rule of the checking layer, so a checking derivation
+    whose type and whose two subjects are already weak head normal forms has
+    all three of its reductions reflexive, by [red_typed_at_whnf], and the
+    whnf comparison it carries is at the very terms one started from. *)
+Lemma algo_refl_whnf {Γ t A} :
+  whnf Σ Γ A -> whnf Σ Γ t -> Σ ;;; Γ |- t : A ->
+  Σ ;;; Γ ⊢ t ≤D[Conv] t : A.
+Proof using wfΣ hrel hRefl.
+  intros wA wt ht.
+  pose proof (h := hRefl _ _ _ ht). depelim h.
+  rewrite (red_typed_at_whnf wA r) in r0, r1, c.
+  rewrite (red_typed_at_whnf wt r0) in c.
+  rewrite (red_typed_at_whnf wt r1) in c.
+  exact c.
+Qed.
+
+
+(* ========================================================================== *)
 (** * 1. A strategy step is an algorithmic conversion                         *)
 (*                                                                            *)
 (*  The algorithmic counterpart of (O2), and what the ten reduction rules of  *)
 (*  the specification all reduce to.  The proof is the observation that makes *)
 (*  the deterministic strategy worth having: if [t] steps to [v], then [t]    *)
 (*  and [v] have the SAME weak head normal form, so [cc_red] can send both    *)
-(*  sides to it and close by [cd_Refl] without comparing anything.            *)
+(*  sides to it and close by reflexivity at that normal form, section 0's     *)
+(*  [algo_refl_whnf], without comparing anything.                             *)
 (* ========================================================================== *)
 
 Lemma whred1_algo {Γ t v A s} :
@@ -127,7 +300,7 @@ Lemma whred1_algo {Γ t v A s} :
   Σ ;;; Γ |- t : A ->
   Σ ;;; Γ |- t ⇝w v ->
   Σ ;;; Γ ⊢ t ≤A[Conv] v : A.
-Proof using wfΣ hSR hO2 hWhnfOf.
+Proof using wfΣ hrel hRefl hSR hO2 hWhnfOf.
   intros hA ht st.
   destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
   assert (htB : Σ ;;; Γ |- t : B)
@@ -142,7 +315,7 @@ Proof using wfΣ hSR hO2 hWhnfOf.
   - exact wv.
   - exact rv.
   - exact wv.
-  - apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rv).
+  - exact (algo_refl_whnf wB wv (red_typed_target _ _ _ _ _ _ rv)).
 Qed.
 
 (** Typing is preserved along a whole strategy sequence. *)
@@ -171,7 +344,7 @@ Lemma whred_algo {Γ t v A s} :
   Σ ;;; Γ |- t : A ->
   whred (Σ := Σ) Γ t v ->
   Σ ;;; Γ ⊢ t ≤A[Conv] v : A.
-Proof using wfΣ hSR hO2 hWhnfOf.
+Proof using wfΣ hrel hRefl hSR hO2 hWhnfOf.
   intros hA ht st.
   destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
   assert (htB : Σ ;;; Γ |- t : B)
@@ -180,7 +353,7 @@ Proof using wfΣ hSR hO2 hWhnfOf.
   eapply cc_red;
     [exact hA|exact rA|exact wB
     |exact (whred_red_typed _ _ htB st rv)|exact wv|exact rv|exact wv|].
-  apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rv).
+  exact (algo_refl_whnf wB wv (red_typed_target _ _ _ _ _ _ rv)).
 Qed.
 
 (* ========================================================================== *)
@@ -251,15 +424,41 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Twenty of the twenty nine here; transitivity in section 4, the two eta    *)
-(*  rules in sections 5b and 5c and [cumul_Proj] in section 5d make twenty    *)
-(*  four: the nine reduction rules that are strategy steps, the three         *)
-(*  structural rules other than symmetry, the two type formers,               *)
-(*  [cumul_Construct], [cumul_Lambda], [cumul_LetIn], [cumul_Fix],            *)
-(*  [cumul_CoFix], [cumul_Const], [cumul_η_fun], [cumul_η_record] and         *)
-(*  [cumul_Proj].  One more is closed in                                      *)
-(*  PART: [cumul_Ind] at a sort, which is the only type its algorithmic rule  *)
-(*  concludes at.  [cumul_LetIn] rests on one substitution hypothesis,        *)
+(*  Nineteen of the twenty nine here; transitivity in section 4, the two eta  *)
+(*  rules in sections 5b and 5c and [cumul_Proj] in section 5d make TWENTY    *)
+(*  THREE: the nine reduction rules that are strategy steps, [cumul_Trans]    *)
+(*  and [cumul_Cumul], the two type formers, [cumul_PI], [cumul_Construct],   *)
+(*  [cumul_Lambda], [cumul_LetIn], [cumul_Fix], [cumul_CoFix],                *)
+(*  [cumul_Const], [cumul_η_fun], [cumul_η_record] and [cumul_Proj].  One     *)
+(*  more is closed in PART: [cumul_Ind] at a sort, which is the only type its *)
+(*  algorithmic rule concludes at.                                            *)
+(*                                                                            *)
+(*  ** The count used to be twenty four, and it went DOWN                     *)
+(*                                                                            *)
+(*  [cumul_Refl] was the twenty fourth.  With [cd_Refl] removed it is not a   *)
+(*  case that closes any more: it IS [AlgoReflStatement] of section 0.  So    *)
+(*  the count is twenty three, and it is stated that way rather than          *)
+(*  preserved.                                                                *)
+(*                                                                            *)
+(*  ** Eleven of the twenty three are closed only MODULO reflexivity          *)
+(*                                                                            *)
+(*  The nine reduction rules go through [complete_step] and [whred1_algo],    *)
+(*  which send both sides to a shared weak head normal form and then need     *)
+(*  reflexivity THERE; [cumul_LetIn] goes through [cc_red_type_prepend] and   *)
+(*  [whred1_algo_sym], which does the same on the type; and [cumul_CoFix]     *)
+(*  goes through [whred_algo].  The other twelve are independent of           *)
+(*  reflexivity: [cumul_Trans], [cumul_Cumul], [cumul_Sort], [cumul_Prod],    *)
+(*  [cumul_PI], [cumul_Construct], [cumul_Lambda], [cumul_Fix],               *)
+(*  [cumul_Const], [cumul_η_fun], [cumul_η_record] and [cumul_Proj].          *)
+(*                                                                            *)
+(*  The split is not a judgement call.  [hRefl] is a SECTION VARIABLE, so a   *)
+(*  proof that uses it cannot fail to declare it in its [Proof using]         *)
+(*  annotation, and the twelve above are exactly the lemmas whose annotation  *)
+(*  does not mention it.  [cumul_Proj] is on that side because the [cd_Refl]  *)
+(*  branch of its six way case analysis, which used to close by               *)
+(*  [complete_Refl], is not a branch any more.                                *)
+(*                                                                            *)
+(*  [cumul_LetIn] rests in addition on one substitution hypothesis,           *)
 (*  [cumul_Const] on one universe instance hypothesis and [cumul_η_record] on *)
 (*  the converse of (O10),                                                    *)
 (*  each stated and argued for on the spot.  Each lemma is stated in exactly  *)
@@ -275,7 +474,7 @@ Lemma complete_step {Γ pb t v A} :
   Σ ;;; Γ ⊢ t ≤S[pb] v : A ->
   Σ ;;; Γ |- t ⇝w v ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hs st.
   destruct (hSpecTyped _ _ _ _ _ hs) as [ht _].
   destruct (hValid _ _ _ ht) as (s & hA).
@@ -291,7 +490,7 @@ Lemma complete_beta {Γ pb na A t a B} :
   Σ ;;; Γ ,, vass na A |- t : B ->
   Σ ;;; Γ |- a : A ->
   Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤A[pb] t {0 := a} : B {0 := a}.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hj ht ha.
   apply complete_step; [now eapply cumul_beta|apply wh_beta].
 Qed.
@@ -301,7 +500,7 @@ Lemma complete_zeta {Γ pb na A t a B} :
   lift_typing typing Σ Γ (j_vdef na a A) ->
   Σ ;;; Γ ,, vdef na a A |- t : B ->
   Σ ;;; Γ ⊢ tLetIn na a A t ≤A[pb] t {0 := a} : B {0 := a}.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hj ht.
   apply complete_step; [now eapply cumul_zeta|apply wh_zeta].
 Qed.
@@ -312,7 +511,7 @@ Lemma complete_rel {Γ pb i body decl} :
   nth_error Γ i = Some decl ->
   decl_body decl = Some body ->
   Σ ;;; Γ ⊢ tRel i ≤A[pb] lift0 (S i) body : lift0 (S i) (decl_type decl).
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hwf he hb.
   apply complete_step; [now eapply cumul_rel|exact (rel_whred1 he hb)].
 Qed.
@@ -337,7 +536,7 @@ Lemma complete_iota_rel {Γ pb ci mdecl idecl c u args p ps brs br indices} :
   Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs
        ≤A[pb] iota_red ci.(ci_npar) p args br
        : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c u) args]).
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   cbn zeta. intros hdecl hty hirrel hret hside hbr hnth hlen.
   apply complete_step.
   - now eapply cumul_iota_rel.
@@ -354,7 +553,7 @@ Lemma complete_fix {Γ pb mfix idx args narg fn arg Targ T} :
   Σ ;;; Γ |- arg : Targ ->
   is_relevant typing Σ Γ Targ ->
   Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤A[pb] mkApps fn args : T.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty hu hc he ha hr.
   apply complete_step.
   - now eapply cumul_fix.
@@ -367,7 +566,7 @@ Lemma complete_cofix_case {Γ pb ip p mfix idx args narg fn brs T} :
   unfold_cofix mfix idx = Some (narg, fn) ->
   Σ ;;; Γ ⊢ tCase ip p (mkApps (tCoFix mfix idx) args) brs
        ≤A[pb] tCase ip p (mkApps fn args) brs : T.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty hu.
   apply complete_step; [now eapply cumul_cofix_case|now eapply wh_cofix_case].
 Qed.
@@ -378,7 +577,7 @@ Lemma complete_cofix_proj {Γ pb p mfix idx args narg fn T} :
   unfold_cofix mfix idx = Some (narg, fn) ->
   Σ ;;; Γ ⊢ tProj p (mkApps (tCoFix mfix idx) args)
        ≤A[pb] tProj p (mkApps fn args) : T.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty hu.
   apply complete_step; [now eapply cumul_cofix_proj|now eapply wh_cofix_proj].
 Qed.
@@ -389,7 +588,7 @@ Lemma complete_delta {Γ pb c decl body u} :
   Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
   decl.(cst_body) = Some body ->
   Σ ;;; Γ ⊢ tConst c u ≤A[pb] body@[u] : decl.(cst_type)@[u].
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hd hty hb.
   apply complete_step; [now eapply cumul_delta|now eapply wh_delta].
 Qed.
@@ -399,7 +598,7 @@ Lemma complete_proj {Γ pb p args u arg T} :
   Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
   nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
   Σ ;;; Γ ⊢ tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) ≤A[pb] arg : T.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hty he.
   apply complete_step; [now eapply cumul_proj|now eapply wh_proj].
 Qed.
@@ -407,21 +606,16 @@ Qed.
 
 (** ** 3b. The four structural rules and the two type formers *)
 
-(** [cumul_Refl], goal 3.  The type is normalised first, the term retyped
-    along that reduction and normalised in turn, and [cd_Refl] closes it:
-    both sides are the same term, so they have the same weak head normal
-    form. *)
+(** [cumul_Refl], goal 3.  This case IS [AlgoReflStatement] of section 0, at
+    [Conv]; at [Cumul] it is that followed by (O6).  It used to be closed by
+    normalising the type and the term and applying [cd_Refl] at the two normal
+    forms, which is exactly the reasoning that rule hid.  Now closed MODULO
+    [AlgoReflStatement]; see the recount in section 6. *)
 Lemma complete_Refl {Γ pb t A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[pb] t : A.
-Proof using wfΣ hSR hO2 hWhnfOf hValid.
-  intro ht.
-  destruct (hValid _ _ _ ht) as (s & hA).
-  destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
-  assert (htB : Σ ;;; Γ |- t : B)
-    by (eapply (retype_along_red hO2); [exact rA|exact ht]).
-  destruct (hWhnfOf _ _ _ htB) as (t' & rt & wt).
-  eapply cc_red; [exact hA|exact rA|exact wB|exact rt|exact wt|exact rt|exact wt|].
-  apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rt).
+Proof using hRefl.
+  intro ht. destruct pb; [exact (hRefl _ _ _ ht)|].
+  exact (hO6 Σ Γ t t A (hRefl _ _ _ ht)).
 Qed.
 
 (** [cumul_Cumul], goal 4.  This is (O4) verbatim, which is the whole reason
@@ -741,7 +935,7 @@ Lemma whred1_algo_sym {Γ t v A s} :
   Σ ;;; Γ |- t : A ->
   Σ ;;; Γ |- t ⇝w v ->
   Σ ;;; Γ ⊢ v ≤A[Conv] t : A.
-Proof using wfΣ hSR hO2 hWhnfOf.
+Proof using wfΣ hrel hRefl hSR hO2 hWhnfOf.
   intros hA ht st.
   destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
   assert (htB : Σ ;;; Γ |- t : B)
@@ -756,7 +950,7 @@ Proof using wfΣ hSR hO2 hWhnfOf.
   - exact wv.
   - exact (red_typed_step _ _ _ _ _ _ _ htB st rv).
   - exact wv.
-  - apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rv).
+  - exact (algo_refl_whnf wB wv (red_typed_target _ _ _ _ _ _ rv)).
 Qed.
 
 (** [cc_red_prepend] for the TYPE rather than for the two subjects.  This one
@@ -771,7 +965,7 @@ Lemma cc_red_type_prepend {Γ pb t u A A1 s} :
   Σ ;;; Γ |- A ⇝w A1 ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A1 ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A.
-Proof using wfΣ hSR hO2 hO4 hWhnfOf.
+Proof using hrel hRefl wfΣ hSR hO2 hO4 hWhnfOf.
   intros hA st h.
   assert (hS : Σ ;;; Γ |- tSort s : tSort (Sort.super s))
     by (apply type_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort wfΣ hA)]).
@@ -838,7 +1032,7 @@ Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement)
   Σ ;;; Γ ,, vdef na t ty ⊢ u ≤S[Conv] u' : codom ->
   Σ ;;; Γ ,, vdef na t ty ⊢ u ≤A[Conv] u' : codom ->
   Σ ;;; Γ ⊢ tLetIn na t ty u ≤A[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom.
-Proof using wfΣ hSR hO2 hO4 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hO4 hWhnfOf hSpecTyped hValid.
   intros hna hj htS htA htyS htyA huS huA.
   destruct (hSpecTyped _ _ _ _ _ htS) as [htt htt'].
   destruct (hSpecTyped _ _ _ _ _ huS) as [huu huu'].
@@ -973,6 +1167,90 @@ Definition NeutralAtProdStatement : Type :=
     Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
     Σ ;;; Γ ⊢ t ≤D[pb] u : tProd na A0 B0.
 
+(* -------------------------------------------------------------------------- *)
+(** ** The two branches of reflexivity at a PRODUCT type                       *)
+(*                                                                             *)
+(*  Section 0 lists the branches of the recursion [AlgoReflStatement] stands   *)
+(*  for and says which of them are inversion of typing.  These two are not,    *)
+(*  and they are settled here rather than there because they need              *)
+(*  [cc_red_prepend] and [eta_beta_step] of section 3d and the statement just  *)
+(*  above.                                                                     *)
+(* -------------------------------------------------------------------------- *)
+
+(** Reflexivity at a product type when the subject is a LAMBDA, and it is FREE.
+
+    [cd_eta_fun] applies on the nose: the subject is a weak head normal form,
+    both its typing premises are the one derivation, and its eta premise
+    compares [tApp (lift0 1 (tLambda na' ty b)) (tRel 0)] with ITSELF.  That
+    term is a BETA REDEX contracting to [b], by [subst_rel0_lift_id] of section
+    3d, so [cc_red_prepend] takes one step on each side and what is left is
+    reflexivity at [b], a STRICT SUBTERM of the subject, in the context
+    extended by the PRODUCT's binder.  Nothing beyond the recursion itself is
+    consumed, which is the point: the branch costs a subterm and no new
+    hypothesis. *)
+Lemma refl_eta_lambda {Γ na A0 B0 na' ty b} :
+  Σ ;;; Γ |- tLambda na' ty b : tProd na A0 B0 ->
+  Σ ;;; Γ ⊢ tLambda na' ty b ≤D[Conv] tLambda na' ty b : tProd na A0 B0.
+Proof using wfΣ hrel hRefl hSR hO2 hValid.
+  intro hL.
+  destruct (hValid _ _ _ hL) as (sp & hP).
+  pose proof (hj := inversion_Prod_binder hP na A0 B0 eq_refl).
+  pose proof (wfΓ := typing_wf_local hL).
+  assert (wfΓ' : wf_local Σ (Γ ,, vass na A0))
+    by exact (localenv_cons_abs wfΓ hj).
+  assert (hrel0 : Σ ;;; Γ ,, vass na A0 |- tRel 0 : lift0 1 A0)
+    by exact (type_Rel Σ _ 0 (vass na A0) wfΓ' eq_refl).
+  assert (hPw : Σ ;;; Γ ,, vass na A0
+                  |- tProd na (lift0 1 A0) (lift 1 1 B0) : tSort sp)
+    by exact (weakening Σ Γ [vass na A0] _ _ wfΣ wfΓ' hP).
+  assert (happ : Σ ;;; Γ ,, vass na A0
+                   |- tApp (lift0 1 (tLambda na' ty b)) (tRel 0) : B0).
+  { pose proof (h := type_App Σ (Γ ,, vass na A0) (lift0 1 (tLambda na' ty b))
+                      na (lift0 1 A0) (lift 1 1 B0) sp (tRel 0) hPw
+                      (weakening Σ Γ [vass na A0] _ _ wfΣ wfΓ' hL) hrel0).
+    rewrite subst_rel0_lift_id in h. exact h. }
+  assert (hb : Σ ;;; Γ ,, vass na A0 |- b : B0)
+    by exact (hSR _ _ _ _ happ eta_beta_step).
+  eapply cd_eta_fun;
+    [exact hj|exact hL|exact hL|apply whnf_tLambda|apply whnf_tLambda|].
+  eapply cc_red_prepend;
+    [apply eta_beta_step|apply eta_beta_step|exact happ|exact happ|].
+  exact (hRefl _ _ _ hb).
+Qed.
+
+(** Reflexivity at a product type when the subject is NOT a lambda: the branch
+    that resists, and the answer to "is it [NeutralAtProdStatement]?" is YES
+    FOR THE NEUTRAL PART AND NO FOR THE BRANCH.
+
+    At a NEUTRAL subject it is exactly [NeutralAtProdStatement] instantiated at
+    [u := t], which is what this lemma is, and it is why that statement is not
+    a hypothesis peculiar to the six neutral cases of (O8): reflexivity needs
+    it too, and needs it at the very shape those cases do.
+
+    What it is not is the WHOLE branch.  A weak head normal form of function
+    type need be neither a lambda nor a neutral: [whnf] also admits an applied
+    inductive, an applied constructor and an applied cofixpoint, and each of
+    those has a PRODUCT type whenever its spine is SHORT of the declared arity,
+    [list] at [Type -> Type] being the standard example.  (The remaining three
+    shapes of [whnf], [tSort], [tProd] and [tPrim], are not left over: the two
+    type formers at a product type are [no_type_former_at_prod], which this
+    development already parks, and [type_Prim] is commented out on this
+    branch.)  [cd_eta_fun] is the only rule at a product type that can take a
+    short spine, so those too have to be eta expanded, one argument at a time,
+    until the spine is complete and [cd_Ind], [cd_Construct] or [cd_CoFix]
+    applies.  That is NOT a new residue: it is
+    goal 5's, recorded in section 6 as [cumul_Ind] at a type whose weak head
+    normal form is a product, and the measure there is available (the remaining
+    arity, read off the declaration) where [NeutralAtProdStatement]'s is not. *)
+Lemma refl_at_prod_neutral (hProdNe : NeutralAtProdStatement)
+  {Γ t na A0 B0 M} :
+  whne Σ Γ t -> Σ ;;; Γ |- t : tProd na A0 B0 ->
+  Σ ;;; Γ ⊢ t ~W[Conv] t ▹ M ->
+  Σ ;;; Γ ⊢ t ≤D[Conv] t : tProd na A0 B0.
+Proof using Type.
+  intros w ht h. exact (hProdNe Γ Conv t t na A0 B0 M w w ht ht h).
+Qed.
+
 (** The four shapes of a weak head normal TYPE.  [whnf] has eight rules; the
     four this rules out ([tLambda], a constructor spine, a cofixpoint spine
     and a primitive) are not types, so the statement is inversion of typing at
@@ -1068,6 +1346,35 @@ Proof using wfΣ hSR hO2 hWhnfOf hValid.
   destruct (hWhnfOf _ _ _ hM) as (B & rM & wB).
   eapply (neutral_conv_check hProdNe hShape wt wu ht hu).
   eapply cnw_red; [exact hne|exact hM|exact rM|exact wB].
+Qed.
+
+(** The BASE CASE of the neutral half of reflexivity, and it CLOSES.
+
+    Section 0's account of [AlgoReflStatement] says that the branch where the
+    subject is neutral wants reflexivity of the NEUTRAL judgement, by an
+    induction structural on the [whne] derivation with a case per rule of
+    [conv_ne].  This is [cn_Rel], its base case, and it is free: [cn_Rel]
+    takes the inferred type from a TYPING premise rather than from
+    [nth_error Γ n] (see the note at the rule, and (O14)), so the very
+    derivation that says [tRel n] is well typed is the neutral comparison of
+    [tRel n] with itself, and [ne_to_check] then injects it at whatever type
+    the variable has.
+
+    So reflexivity at a VARIABLE is discharged, at ANY type, under the two
+    hypotheses this section already takes for the six neutral cases of (O8)
+    and nothing else.  The [whne] premise is not a restriction that can be
+    dropped: a [tRel] bound to a BODY is not neutral, [wh_rel] unfolds it, and
+    at such a variable reflexivity is the reduction case rather than this
+    one. *)
+Lemma refl_at_tRel
+  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  {Γ n A} :
+  whne Σ Γ (tRel n) -> Σ ;;; Γ |- tRel n : A ->
+  Σ ;;; Γ ⊢ tRel n ≤A[Conv] tRel n : A.
+Proof using wfΣ hSR hO2 hWhnfOf hValid.
+  intros w h.
+  destruct (hValid _ _ _ h) as (s & hA).
+  exact (ne_to_check hProdNe hShape (cn_Rel typing Σ Γ Conv n A h) hA w w h h).
 Qed.
 
 (** [cumul_Const], goal 8, at an OPAQUE constant.  A transparent one is not a
@@ -1167,7 +1474,7 @@ Lemma complete_CoFix {Γ pb mfix mfix' idx decl} :
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A) Γ mfix mfix' ->
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
   Σ ;;; Γ ⊢ tCoFix mfix idx ≤A[pb] tCoFix mfix' idx : decl.(dtype).
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
   intros hnth hwf hg hg' ht hb ht' hb' hwfx hwfx' hcvS hcvA.
   destruct (hSpecTyped _ _ _ _ _
               (cumul_CoFix typing Σ Γ pb mfix mfix' idx decl hnth hwf hg hg'
@@ -1512,11 +1819,12 @@ Qed.
 (*  normalise the two scrutinees and CASE on the resulting [conv_whnf]       *)
 (*  derivation.  The type is an applied                                      *)
 (*  inductive, which is already a weak head normal form, so the checking      *)
-(*  derivation reduces only the two subjects, and six of the twelve rules of  *)
-(*  [conv_whnf] can conclude at an applied inductive:                         *)
+(*  derivation reduces only the two subjects, and five of the eleven rules of *)
+(*  [conv_whnf] can conclude at an applied inductive.  There used to be six   *)
+(*  of twelve: [cd_Refl] was one, closing by [complete_Refl] when the two     *)
+(*  normal forms were equal.  With that rule removed the branch is not there  *)
+(*  to close, and this case stopped depending on reflexivity.                 *)
 (*                                                                            *)
-(*  - [cd_Refl], the two normal forms are equal, so the two projections are,  *)
-(*    and [complete_Refl] closes it.  CLOSED.                                 *)
 (*  - [cd_ne_ind], the branch [cn_Proj] was written for.  It does NOT hand    *)
 (*    the comparison at the type wanted: the rule leaves the inferred type    *)
 (*    [M] existential and unrelated to the conclusion type, deliberately (see *)
@@ -1542,16 +1850,6 @@ Qed.
 (*  [cd_ne_type], [cd_Sort], [cd_Prod] and [cd_Ind] conclude at a sort and    *)
 (*  [cd_eta_fun] at a product.                                                *)
 (* ========================================================================== *)
-
-(** A weak head normal form is the endpoint of its own [red_typed] sequence.
-    [red_typed_tSort] and [red_typed_tProd] of
-    Conversion/PCUICAlgoConvProps.v are this at two particular normal forms. *)
-Lemma red_typed_at_whnf {Γ A t v} :
-  whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
-Proof using wfΣ hrel.
-  intros wt r. depelim r; [reflexivity|].
-  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
-Qed.
 
 (** A [tProj] whose scrutinee is not neutral is not a weak head normal form:
     the only [whnf] rule that could take it is [whnf_ne], the value rules all
@@ -1801,8 +2099,6 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4.
   eapply (conv_check_red_l hO2 (red_typed_proj hpc (red_typed_whred rc))).
   eapply (conv_check_red_r hO2 (red_typed_proj hpc' (red_typed_whred rc'))).
   depelim hcd.
-  - (* cd_Refl *)
-    exact (complete_Refl hpcn).
   - (* cd_ne: an applied inductive is not neutral *)
     exfalso. exact (whne_tInd_False w0).
   - (* cd_ne_type: its type is a sort *)
@@ -1909,11 +2205,11 @@ Qed.
 (*    normal forms, or carries neutrality of both, or gives both the same     *)
 (*    canonical head.  It is [CaseMixedStatement] below.                      *)
 (*                                                                            *)
-(*  The six rules therefore map onto the three outcomes: [cd_ne_ind] is       *)
-(*  always the first, [cd_Construct] and [cd_CoFix] always the second,        *)
-(*  [cd_Refl] is one or the other and never the third (the two sides then     *)
-(*  have the SAME scrutinee), and only [cd_PI] and [cd_eta_record] can        *)
-(*  produce the third.                                                        *)
+(*  The five rules therefore map onto the three outcomes: [cd_ne_ind] is      *)
+(*  always the first, [cd_Construct] and [cd_CoFix] always the second, and    *)
+(*  only [cd_PI] and [cd_eta_record] can produce the third.  (A sixth rule,   *)
+(*  [cd_Refl], used to be one of the first two and never the third, the two   *)
+(*  sides then having the SAME scrutinee; it is gone.)                        *)
 (* ========================================================================== *)
 
 Lemma whnf_tCase_whne {Γ ci pr t brs} :
@@ -1937,10 +2233,9 @@ Qed.
     DISAGREE on neutrality can only have been compared by [cd_PI] or by
     [cd_eta_record].  This is what confines the mixed outcome, and it is the
     one place where the rule by rule analysis of section 5d is still worth
-    doing here: [cd_Refl] equates the two, [cd_ne_ind] carries neutrality of
-    both, [cd_Construct] and [cd_CoFix] give both a canonical head and so
-    neither is neutral, and the remaining six rules cannot conclude at an
-    applied inductive at all. *)
+    doing here: [cd_ne_ind] carries neutrality of both, [cd_Construct] and
+    [cd_CoFix] give both a canonical head and so neither is neutral, and the
+    remaining six rules cannot conclude at an applied inductive at all. *)
 Lemma conv_whnf_ind_mixed {Γ pb t u i univ args} :
   Σ ;;; Γ ⊢ t ≤D[pb] u : mkApps (tInd i univ) args ->
   ((whne Σ Γ t × (whne Σ Γ u -> False))
@@ -1951,8 +2246,6 @@ Lemma conv_whnf_ind_mixed {Γ pb t u i univ args} :
        × (pr.(proj_ind) = i)).
 Proof using Type.
   intros h hmix. depelim h.
-  - (* cd_Refl: the two normal forms are equal *)
-    exfalso. destruct hmix as [[hx hy]|[hx hy]]; [exact (hy hx)|exact (hx hy)].
   - (* cd_ne: an applied inductive is not neutral *)
     exfalso. exact (whne_tInd_False w).
   - (* cd_ne_type: its type is a sort *)
@@ -2274,10 +2567,65 @@ Qed.
 (* ========================================================================== *)
 (** * 6. What (O8) still costs                                                *)
 (*                                                                            *)
-(*  The thirteen cases this file does not close, and the half of a            *)
-(*  fourteenth, grouped by what each needs.                                   *)
-(*  Goal numbers are the case numbers of [cumulSpec0_ind_all], in the order   *)
-(*  the constructors of [cumulSpec0] are declared.                            *)
+(*  Case by case, grouped by what each needs.  Goal numbers are the case      *)
+(*  numbers of [cumulSpec0_ind_all], in the order the constructors of         *)
+(*  [cumulSpec0] are declared.                                                *)
+(*                                                                            *)
+(*  ** The recount, after the removal of [cd_Refl]                            *)
+(*                                                                            *)
+(*  TWENTY THREE of the twenty nine close here, down from twenty four, plus   *)
+(*  goal 5 in part.  Eleven of the twenty three close only MODULO             *)
+(*  [AlgoReflStatement] of section 0.  Per case:                              *)
+(*                                                                            *)
+(*    goal  1  cumul_Trans      closed, modulo [ConvWhnfTransStatement]       *)
+(*    goal  2  cumul_Sym        NOT closed; (O5)                              *)
+(*    goal  3  cumul_Refl       NOT closed; it IS [AlgoReflStatement]         *)
+(*    goal  4  cumul_Cumul      closed, modulo (O4)                           *)
+(*    goal  5  cumul_Ind        closed AT A SORT only                         *)
+(*    goal  6  cumul_Construct  closed OUTRIGHT                               *)
+(*    goal  7  cumul_Sort       closed OUTRIGHT                               *)
+(*    goal  8  cumul_Const      closed, modulo [ConstBodyInstanceStatement]   *)
+(*    goal  9  cumul_App        NOT closed                                    *)
+(*    goal 10  cumul_Lambda     closed OUTRIGHT                               *)
+(*    goal 11  cumul_Prod       closed OUTRIGHT                               *)
+(*    goal 12  cumul_LetIn      closed, modulo [AlgoReflStatement] and        *)
+(*                              [ConvCheckSubstLetStatement]                  *)
+(*    goal 13  cumul_Case       NOT closed; reduced to three statements       *)
+(*    goal 14  cumul_Proj       closed, modulo four statements; NOT modulo    *)
+(*                              [AlgoReflStatement] any more, its [cd_Refl]   *)
+(*                              branch having ceased to exist                 *)
+(*    goal 15  cumul_Fix        closed OUTRIGHT                               *)
+(*    goal 16  cumul_CoFix      closed, modulo [AlgoReflStatement]            *)
+(*    goal 17  cumul_beta       closed, modulo [AlgoReflStatement]            *)
+(*    goal 18  cumul_zeta       closed, modulo [AlgoReflStatement]            *)
+(*    goal 19  cumul_rel        closed, modulo [AlgoReflStatement]            *)
+(*    goal 20  cumul_iota_rel   closed, modulo [AlgoReflStatement]            *)
+(*    goal 21  cumul_iota_irrel NOT closed; not a strategy step               *)
+(*    goal 22  cumul_fix        closed, modulo [AlgoReflStatement]            *)
+(*    goal 23  cumul_cofix_case closed, modulo [AlgoReflStatement]            *)
+(*    goal 24  cumul_cofix_proj closed, modulo [AlgoReflStatement]            *)
+(*    goal 25  cumul_delta      closed, modulo [AlgoReflStatement]            *)
+(*    goal 26  cumul_proj       closed, modulo [AlgoReflStatement]            *)
+(*    goal 27  cumul_PI         closed OUTRIGHT                               *)
+(*    goal 28  cumul_η_fun      closed OUTRIGHT                               *)
+(*    goal 29  cumul_η_record   closed, modulo the converse of (O10)          *)
+(*                                                                            *)
+(*  'Modulo [AlgoReflStatement]' is read off the [Proof using] annotations    *)
+(*  and not judged: [hRefl] is a section variable, so a proof that uses it    *)
+(*  must declare it.  The nine reduction rules and goal 16 need it because    *)
+(*  [whred1_algo] and [whred_algo] send both sides to a shared weak head      *)
+(*  normal form and then have to close THERE, which is precisely the work     *)
+(*  [cd_Refl] used to hide; goal 12 needs it through                          *)
+(*  [cc_red_type_prepend], which steps the TYPE by the same argument.         *)
+(*                                                                            *)
+(*  - Goal 3, [cumul_Refl], is NOT a case that closes any more.  It used to   *)
+(*    be [complete_Refl], which normalised the type and the term and applied  *)
+(*    the rule [cd_Refl] at the two normal forms.  That rule is gone and the  *)
+(*    case is now [AlgoReflStatement] of section 0 verbatim (at [Cumul], that *)
+(*    followed by (O6)).  Section 0 records the recursion it stands for, its  *)
+(*    measure and, branch by branch, what the branches cost; three of them    *)
+(*    are discharged, at [refl_at_tRel], [refl_eta_lambda] and                *)
+(*    [refl_at_prod_neutral] of section 5.                                    *)
 (*                                                                            *)
 (*  - Goal 1, [cumul_Trans], is CLOSED by section 4, modulo transitivity at   *)
 (*    the whnf layer alone ([ConvWhnfTransStatement]).  Confluence is not     *)
@@ -2329,8 +2677,8 @@ Qed.
 (*    stating: [cn_App] wants its head compared at the NEUTRAL layer, while   *)
 (*    the induction hypothesis supplies only a CHECKING comparison.           *)
 (*    Recovering one from the other is not mere inversion: a checking         *)
-(*    comparison between two neutrals can also come from [cd_Refl],           *)
-(*    [cd_PI], [cd_eta_fun] or [cd_eta_record], and only the three [cd_ne]    *)
+(*    comparison between two neutrals can also come from [cd_PI],             *)
+(*    [cd_eta_fun] or [cd_eta_record], and only the three [cd_ne]             *)
 (*    rules hand back a [~W].  So it needs the neutral completeness of the    *)
 (*    algorithm and not just a case split.  Sections 5d and 5e carry that     *)
 (*    split out in full for the other two members of the group, goals 14 and  *)
@@ -2364,8 +2712,10 @@ Qed.
 (*                                                                            *)
 (*  - Goal 14, [cumul_Proj], is CLOSED by section 5d, down to four            *)
 (*    statements, one per branch that does not close outright.  Read the      *)
-(*    banner of that section for the six way case analysis; in brief          *)
-(*    [cd_Refl] closes outright, [cd_ne_ind] costs                            *)
+(*    banner of that section for the case analysis; it used to be six way and *)
+(*    is now FIVE way, the [cd_Refl] branch having ceased to exist with the   *)
+(*    rule, which is why this goal does not depend on reflexivity.  In brief  *)
+(*    [cd_ne_ind] costs                                                       *)
 (*    [NeutralIndTypeStatement] (the SHAPE of the inferred type of a neutral  *)
 (*    comparison, [cd_ne_ind] leaving it existential; the retargeting one     *)
 (*    would rather have is refuted at the statement), [cd_PI] costs           *)

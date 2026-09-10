@@ -248,9 +248,6 @@ Proof using wfΣ.
     + exact (whnf_cc h wu).
     + exact (IH _ h).
 
-  (* --- cd_Refl -------------------------------------------------------- *)
-  - intros Γ pb t A ht Δ h. apply cd_Refl. exact (ty_cc h ht).
-
   (* --- cd_ne ---------------------------------------------------------- *)
   - intros Γ pb t u A M ht hu hne hnt hnu c IH Δ h.
     eapply cd_ne;

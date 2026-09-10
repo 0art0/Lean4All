@@ -370,10 +370,19 @@ Qed.
 
     A refutation is only as good as the premises it consumes, so here they are,
     built.  [cn_Rel] and [cnw_red] give the first from a variable whose type has
-    a weak head normal form, and [cd_Refl] gives the second from the inductive
-    type alone.  So [hProjTy] fails in every well formed environment that
-    declares an inductive type, exactly as [hNoBlock] fails in every one that
-    declares a constructor. *)
+    a weak head normal form, and REFLEXIVITY gives the second from the
+    inductive type alone.  So [hProjTy] fails in every well formed environment
+    that declares an inductive type, exactly as [hNoBlock] fails in every one
+    that declares a constructor.
+
+    Reflexivity used to be the rule [cd_Refl] and so cost nothing.  That rule
+    is gone (design note of Conversion/PCUICAlgoConv.v, section 2), so the two
+    lemmas below now take it as an argument.  It is [AlgoReflStatement] of
+    Conversion/PCUICAlgoConvComplete.v, restated here because that file comes
+    later in the build.  The refutation is thereby conditional on reflexivity
+    of the algorithm, which is not a weakening of substance: reflexivity is a
+    theorem of the system and of the reference, and the refutation would be
+    worth nothing in a system where it failed. *)
 Lemma ne_whnf_of_rel {Γ n A B s} :
   Σ ;;; Γ |- tRel n : A ->
   Σ ;;; Γ |- A : tSort s ->
@@ -384,19 +393,18 @@ Proof using Type.
   eapply cnw_red; [apply cn_Rel; exact hn|exact hA|exact r|exact w].
 Qed.
 
-Lemma conv_check_ind_refl {Γ i univ args s} :
+Lemma conv_check_ind_refl
+  (hRefl : forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A)
+  {Γ i univ args s} :
   Σ ;;; Γ |- mkApps (tInd i univ) args : tSort s ->
   Σ ;;; Γ ⊢ mkApps (tInd i univ) args
        ≤A[Conv] mkApps (tInd i univ) args : tSort s.
-Proof using wfΣ.
-  intro h.
-  eapply conv_check_of_whnf;
-    [apply type_Sort; [exact (typing_wf_local h)|exact (typing_wf_sort wfΣ h)]
-    |apply whnf_tSort|exact h|apply whnf_tInd|exact h|apply whnf_tInd|].
-  now apply cd_Refl.
+Proof using Type.
+  intro h. exact (hRefl _ _ _ h).
 Qed.
 
 Lemma proj_ty_refutes_from_data (h : ProjTyStatement)
+  (hRefl : forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A)
   {Γ n A B s i univ args s'} :
   Σ ;;; Γ |- tRel n : A ->
   Σ ;;; Γ |- A : tSort s ->
@@ -406,7 +414,7 @@ Lemma proj_ty_refutes_from_data (h : ProjTyStatement)
 Proof using wfΣ.
   intros hn hA r w hind.
   exact (proj_ty_refutes h (ne_whnf_of_rel hn hA r w)
-           (conv_check_ind_refl hind)).
+           (conv_check_ind_refl hRefl hind)).
 Qed.
 
 (** The repaired statement, and its cost.  Both substitutions are given as

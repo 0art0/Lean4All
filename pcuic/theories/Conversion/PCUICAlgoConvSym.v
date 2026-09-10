@@ -296,6 +296,27 @@ Context (hCaseCtx : forall Γ pb ci p p' c c' brs brs' (typs indices : list term
                                        (Γ ,,, inst_case_branch_context p br))
                    brs brs' typs).
 
+(** Reflexivity of the checking layer.  This is [AlgoReflStatement] of
+    Conversion/PCUICAlgoConvComplete.v, restated here because that file comes
+    LATER in the build; the restating goes the other way too, that file taking
+    [whnf_of] of this one as its [hWhnfOf] for the mirror reason.
+
+    It is a hypothesis and not a lemma because [conv_whnf] has no reflexivity
+    RULE any more: [cd_Refl] was removed, being a rule that applies at every
+    type and every head and so destroying syntax-directedness, and reflexivity
+    became a theorem resting on normalisation.  The recursion it stands for,
+    its measure and the per-branch account of what that recursion costs are at
+    [AlgoReflStatement] in Conversion/PCUICAlgoConvComplete.v; this file does
+    not repeat them.
+
+    Refutation attempted: every variable occurs in the premise
+    [Σ ;;; Γ |- t : A], so the pattern that refuted [hProjTy] just below, a
+    variable universally quantified that occurs only in the conclusion, does
+    not apply here.  The statement is [cumul_Refl] of [cumulSpec0] read
+    algorithmically, and it is a theorem of the reference (logrel-mltt's
+    [reflConv↑]). *)
+Context (hRefl : forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A).
+
 (* ========================================================================== *)
 (** * Normalisation, and reflexivity of the checking layer                    *)
 (* ========================================================================== *)
@@ -319,42 +340,33 @@ Qed.
 
 (** Reflexivity of the checking layer at a TYPE.  This is what [cn_Rel] and
     [cn_Const] need, their inferred type being unchanged by the swap, and it
-    is the whole cost of making the residual comparison algorithmic. *)
+    is the whole cost of making the residual comparison algorithmic.
+
+    A CORROLARY of [hRefl] now, and no longer a normalise-and-close-by-
+    [cd_Refl] one-liner: it is [hRefl] at the term [A] and the type [tSort s],
+    the [tSort s] premise being what says the term in question is a type.  The
+    normalisation the old proof did by hand is inside the recursion [hRefl]
+    stands for. *)
 Lemma algo_refl {Γ A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
-Proof using wfΣ normΣ hSR hProd hInd hCase hProj hFix.
-  intro h.
-  destruct (whnf_of h) as (B & r & wB).
-  eapply cc_red.
-  - apply type_Sort; [exact (typing_wf_local h)|].
-    exact (typing_wf_sort wfΣ h).
-  - apply red_typed_refl. apply type_Sort;
-      [exact (typing_wf_local h)|exact (typing_wf_sort wfΣ h)].
-  - apply whnf_tSort.
-  - exact r.
-  - exact wB.
-  - exact r.
-  - exact wB.
-  - apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ r).
+Proof using hRefl.
+  intro h. exact (hRefl _ _ _ h).
 Qed.
 
 (** Reflexivity of the checking layer at an arbitrary well typed term, which
-    (O8) needs wherever the specification uses [cumul_Refl].  The type is
-    normalised first, then the term is retyped along that reduction and
-    normalised in turn, and [cd_Refl] closes it: both sides are the same term,
-    so they have the same weak head normal form. *)
+    (O8) needs wherever the specification uses [cumul_Refl].  Also a corollary
+    of [hRefl], and it is [hRefl] itself: the sort premise and [hO2], which the
+    old proof used to retype [t] along the type's own reduction, are no longer
+    consumed here.  They are kept in the statement so that the callers of this
+    lemma need not change; [hO2] is marked as unused by the [Proof using]
+    annotation rather than dropped from the signature, since removing an
+    argument would be a change to a lemma this repair is not entitled to
+    make. *)
 Lemma algo_refl_term (hO2 : @Whred1CumulSpecStatement cf) {Γ t A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- t : A ->
   Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
-Proof using wfΣ normΣ hSR hProd hInd hCase hProj hFix.
-  intros hA ht.
-  destruct (whnf_of hA) as (B & rA & wB).
-  assert (htB : Σ ;;; Γ |- t : B)
-    by (eapply (retype_along_red hO2); [exact rA|exact ht]).
-  destruct (whnf_of htB) as (t' & rt & wt).
-  eapply cc_red;
-    [exact hA|exact rA|exact wB|exact rt|exact wt|exact rt|exact wt|].
-  apply cd_Refl. exact (red_typed_target _ _ _ _ _ _ rt).
+Proof using hRefl.
+  intros hA ht. exact (hRefl _ _ _ ht).
 Qed.
 
 (** Both sides of a type comparison are types at the index. *)
@@ -447,7 +459,7 @@ Lemma conv_sym_all Γ pb :
      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -463,9 +475,6 @@ Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg 
     eapply cc_red;
       [exact hA|exact rA|exact wB|exact ru|exact wu|exact rt|exact wt
       |exact (IH eq_refl)].
-
-  (* --- cd_Refl: the two sides are the same term ------------------------ *)
-  - intros Γ pb t A ht e. now apply cd_Refl.
 
   (* --- cd_ne: the inferred type is existential, so the swap is free ---- *)
   - intros Γ pb t u A M ht hu hneA hnt hnu c IH e.
@@ -736,7 +745,7 @@ Qed.
 (** (O5) at the two statement types of PCUICAlgoConv.v, for this [Σ]. *)
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
-Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
@@ -744,7 +753,7 @@ Qed.
 Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.

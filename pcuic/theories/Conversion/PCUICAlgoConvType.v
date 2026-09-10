@@ -268,7 +268,6 @@ Lemma conv_whnf_type_shape {Γ A B S} :
             × (Σ ;;; Γ |- mkApps (tInd i u') args' : tSort S))).
 Proof using wfΣ hSort hConstr hCoFixTy hO3A.
   intro h. depelim h.
-  - (* cd_Refl *) do 4 left; reflexivity.
   - (* cd_ne: the type index would have to be neutral, and it is a sort *)
     exfalso. eapply whne_tSort_False; eassumption.
   - (* cd_ne_type: both subjects are neutral, which is the second case *)
@@ -349,9 +348,6 @@ Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
       intros z hz. eapply ty_retype; eassumption.
     + exact wu.
     + eapply IH. eassumption.
-
-  (* --- cd_Refl -------------------------------------------------------- *)
-  - intros Γ pb t A ht B S hT. apply cd_Refl. exact (ty_retype ht hT).
 
   (* --- cd_ne ---------------------------------------------------------- *)
   - intros Γ pb t u A M ht hu hneA hnt hnu c IH B S hT.
