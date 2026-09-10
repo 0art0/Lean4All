@@ -36,7 +36,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICSortRelevance
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
-     PCUICSymAudit
+     PCUICSymAudit PCUICAlgoConvType
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
@@ -92,8 +92,42 @@ Context (vg : validity_gaps Σ).
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
   := validity_sort_of_gaps vg.
 
-(** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-Context (hO4 : AlgoTypeConversionAtStatement Σ).
+
+(** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
+    What follows is that theorem's own hypotheses, so that this file can apply
+    it instead of restating its conclusion.  Every one of them is a statement
+    the development already assumes somewhere else. *)
+
+(** A constructor spine is not a type. *)
+Context (hConstr : NoCtorAtSortStatement Σ).
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** A bare cofixpoint is not a type. *)
+Context (hCoFixTy : CoFixTyStatement Σ).
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed: it is [conv_type_conv] of
+    Conversion/PCUICAlgoConvType.v at this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hConstr hRelUniq hCoFixTy
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
 
 Context (hCoFixSymReindex : CoFixSymReindexStatement Σ).
 
@@ -452,7 +486,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     eapply cd_CoFix;
       [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
       |exact hty|exact hbod|exact hwf'|exact hwf| | |].
-    + eapply (cumul_mfixpoint_swap gaps hO3A hO4);
+    + eapply (cumul_mfixpoint_swap gaps hO3A hrel hSort hConstr hRelUniq hCoFixTy hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
         [exact wfΓ|exact wfx'|exact hdata].
     + exact hAs.
     + exact (hCoFixSymReindex Γ mfix mfix' idx decl d' A s0 sx
@@ -557,7 +592,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
          supplies the backward halves of [fix_swap_data] ------------------ *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_Fix_sym gaps hO3A hO4);
+    eapply (cn_Fix_sym gaps hO3A hrel hSort hConstr hRelUniq hCoFixTy hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
     (* [existT_all] takes four arguments, the witness, its lifting, the
@@ -574,7 +610,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   (* --- cn_CoFix: the same, [fix_swap_data] being shared ----------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_CoFix_sym gaps hO3A hO4);
+    eapply (cn_CoFix_sym gaps hO3A hrel hSort hConstr hRelUniq hCoFixTy hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
     eapply All2_all_impl; [exact IHcm|].

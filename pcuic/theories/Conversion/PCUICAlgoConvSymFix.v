@@ -75,8 +75,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
      PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICNormal PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
-     PCUICAlgoConvRename
+     PCUICNormal PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
+     PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType
      PCUICOpenStatements.
 
 From Equations Require Import Equations.
@@ -220,9 +220,50 @@ Context (gaps : cumul_typing_gaps Σ).
 (** (O3) at the two checking layers.  [hO3A] of PCUICAlgoConvSym.v. *)
 Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
 
-(** (O4), proved in Conversion/PCUICAlgoConvType.v.  [hO4] of
-    PCUICAlgoConvSym.v. *)
-Context (hO4 : AlgoTypeConversionAtStatement Σ).
+
+(** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
+    What follows is that theorem's own hypotheses, so that this file can apply
+    it instead of restating its conclusion.  Every one of them is a statement
+    the development already assumes somewhere else. *)
+
+(** A term is not both relevant and irrelevant;
+    [relevance_exclusive] of Conversion/PCUICNormal.v. *)
+Context (hrel : relevance_exclusive Σ).
+
+(** A sort is never itself of an irrelevant sort;
+    [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v. *)
+Context (hSort : @no_sort_at_sProp cf Σ).
+
+(** A constructor spine is not a type. *)
+Context (hConstr : NoCtorAtSortStatement Σ).
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** A bare cofixpoint is not a type. *)
+Context (hCoFixTy : CoFixTyStatement Σ).
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed: it is [conv_type_conv] of
+    Conversion/PCUICAlgoConvType.v at this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hConstr hRelUniq hCoFixTy
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
 
 (** Both sides of a type comparison are types at the index; [conv_check_typed]
     of PCUICAlgoConvSym.v, repeated here so that this file does not depend on

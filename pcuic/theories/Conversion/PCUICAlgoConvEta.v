@@ -116,7 +116,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICGlobalEnv PCUICValidity
      PCUICWfUniverses PCUICSN PCUICNormal
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape
-     PCUICWhnfTypeShape PCUICAlgoConvRename
+     PCUICWhnfTypeShape PCUICAlgoConvRename PCUICCumulTyping PCUICAlgoConvType
+     PCUICNoBlock
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICSortRelevance
      PCUICOpenStatements.
 
@@ -168,15 +169,35 @@ Context {cf : checker_flags} {no : normalizing_flags}
 (** (O2). *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
-(** Weak head normalisation, as [cc_red] consumes it.  It is
-    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, over that file's
-    five progress residues; taken as one hypothesis here so that this file
-    does not require that one. *)
-Context (hWhnfOf : forall Γ A t,
-            Σ ;;; Γ |- t : A -> ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u).
+(** (O1) at [whred1], as Conversion/PCUICWhnfProgress.v states it. *)
+Context (hSR : whred1_subject_reduction (Σ := Σ)).
 
-(** Validity. *)
-Context (hValid : forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s).
+(** The five progress residues of Conversion/PCUICNoBlock.v, which is what
+    weak head normalisation costs.  [WhnfOfStatement] is not assumed: it is
+    the conclusion of [red_typed_to_whnf_whnf] there. *)
+Context (hProd : no_type_former_at_prod Σ)
+        (hInd : no_junk_at_ind Σ)
+        (hCase : case_ctor_fires Σ)
+        (hProj : proj_ctor_fires Σ)
+        (hFix : fix_fires Σ).
+
+(** Weak head normalisation, as [cc_red] consumes it: [WhnfOfStatement] of
+    Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hWhnfOf : WhnfOfStatement Σ :=
+  fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
+                 hProd hInd hCase hProj hFix hSR Γ A t.
+
+(** Validity's global-head residue, from which [validity_sort] of
+    PCUICValidity.v gives a sorting of any type that types something. *)
+Context (gv : validity_global Σ).
+
+(** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hValid : ValidSortStatement Σ.
+Proof.
+  intros Γ t T ht.
+  destruct (validity_sort (wfΣ := wfΣ) gv ht) as (s & hs & _).
+  exact (s; hs).
+Defined.
 
 (** (O3) at the checking layer, [AlgoImpliesSpecStatement] of PCUICAlgoConv.v,
     proved in Conversion/PCUICAlgoConvSound.v modulo (O14).  Taken here in the
@@ -217,16 +238,47 @@ Defined.
 
 Context (hNeTypeEqA : NeTypeEqAlgoStatement).
 
-(** (O4), type conversion for the checking layer, proved in
-    Conversion/PCUICAlgoConvType.v.  Taken in the shape
-    Conversion/PCUICAlgoConvComplete.v and Conversion/PCUICAlgoConvSym.v take
-    it.  It is what moves the reflexivity of the argument [tRel 0] from the
-    domain of the type's own weak head normal form, where the recursion
-    produces it, to the domain of the HEAD'S INFERRED product, where [cn_App]
-    wants it. *)
-Context (hO4 : forall Γ pb t u A B s,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
-            Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
+(** (O4), type conversion for the checking layer.  It is what moves the
+    reflexivity of the argument [tRel 0] from the domain of the type's own
+    weak head normal form, where the recursion produces it, to the domain of
+    the HEAD'S INFERRED product, where [cn_App] wants it.
+
+    PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v, so what
+    this section takes is that theorem's own hypotheses.  Four of them it
+    already has, [wfΣ], [hrel], [hO3A] and [hSort]; the rest are below, and
+    every one of them is a statement the development already assumes
+    elsewhere. *)
+Context (gaps : cumul_typing_gaps Σ).
+
+(** A constructor spine is not a type. *)
+Context (hConstr : NoCtorAtSortStatement Σ).
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** A bare cofixpoint is not a type. *)
+Context (hCoFixTy : CoFixTyStatement Σ).
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v, at
+    this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hConstr hRelUniq hCoFixTy
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
 
 (* ========================================================================== *)
 (** * 0. Two renamings the recursion builds                                   *)

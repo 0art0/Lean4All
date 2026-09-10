@@ -82,7 +82,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
      PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping PCUICNoBlock
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
-     PCUICSortRelevance PCUICAlgoConvEta
+     PCUICSortRelevance PCUICAlgoConvType PCUICAlgoConvEta
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
      PCUICOpenStatements.
 
@@ -147,20 +147,6 @@ Proof.
   exact (s; hs).
 Defined.
 
-(** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-Context (hO4 : AlgoTypeConversionAtStatement Σ).
-
-(* ========================================================================== *)
-(** * What [NeutralAtProdStatement] costs, now that it is not assumed          *)
-(*                                                                            *)
-(*  [hProdNe] below used to be a hypothesis of eight lemmas of section 5.      *)
-(*  Conversion/PCUICAlgoConvEta.v PROVES it, as [neutral_at_prod], and now     *)
-(*  comes before this file, so what this section takes instead is that         *)
-(*  theorem's own hypotheses.  Four of them the section already had: (O2),     *)
-(*  weak head normalisation, validity and (O4).  The four below are the rest,  *)
-(*  and every one of them is a statement the development already assumes       *)
-(*  somewhere else, so the surface does not grow.                              *)
-(* ========================================================================== *)
 
 (** (O3) at the checking layer, in the shape Conversion/PCUICAlgoConvType.v
     and Conversion/PCUICAlgoConvSym.v take it. *)
@@ -169,6 +155,55 @@ Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
 (** A sort is never of type [sProp]; [no_sort_at_sProp] of
     Conversion/PCUICSortRelevance.v. *)
 Context (hSort : @no_sort_at_sProp cf Σ).
+
+(** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
+    What follows is that theorem's own hypotheses, so that this file can apply
+    it instead of restating its conclusion.  Every one of them is a statement
+    the development already assumes somewhere else. *)
+
+(** A constructor spine is not a type. *)
+Context (hConstr : NoCtorAtSortStatement Σ).
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** A bare cofixpoint is not a type. *)
+Context (hCoFixTy : CoFixTyStatement Σ).
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed: it is [conv_type_conv] of
+    Conversion/PCUICAlgoConvType.v at this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hConstr hRelUniq hCoFixTy
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
+
+(* ========================================================================== *)
+(** * What [NeutralAtProdStatement] costs, now that it is not assumed          *)
+(*                                                                            *)
+(*  [hProdNe] below used to be a hypothesis of eight lemmas of section 5.      *)
+(*  Conversion/PCUICAlgoConvEta.v PROVES it, as [neutral_at_prod], and now     *)
+(*  comes before this file, so what this section takes instead is that         *)
+(*  theorem's own hypotheses.  Six of them the section already has above:     *)
+(*  (O2), weak head normalisation, validity, (O4), (O3) at the checking layer  *)
+(*  and [no_sort_at_sProp].  The two below are the rest, and both are          *)
+(*  statements the development already assumes elsewhere, so the surface does  *)
+(*  not grow.                                                                  *)
+(* ========================================================================== *)
 
 (** The four shapes of a weak head normal TYPE.  It used to be a hypothesis of
     the same eight lemmas of section 5; it is a section hypothesis now because
@@ -184,8 +219,9 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     Conversion/PCUICAlgoConvEta.v, whose header explains the measure that
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
-  @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 hWhnfOf hValid hO3A hSort
-    hShape hNeTypeEqA hO4.
+  @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 hSR hProd hInd hCase hProj hFix
+    gv hO3A hSort hShape hNeTypeEqA gaps hConstr hRelUniq hCoFixTy hO3D
+    hConstructReindex hCoFixReindex hProjIndices.
 
 (** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is
     this statement verbatim, ending in [Qed.] under no hypothesis beyond [cf]
