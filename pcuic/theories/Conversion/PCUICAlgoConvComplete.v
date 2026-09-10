@@ -130,7 +130,21 @@ Context (gaps : cumul_typing_gaps Σ).
 Let hSpecTyped : SpecTypedStatement Σ :=
   fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
 
-Context (hValid : ValidSortStatement Σ).
+(** Validity, in the form PCUICValidity.v takes it: the global-head residue
+    [validity_global], from which [validity_sort] gives a sorting of any type
+    that types something.  It replaces [ValidSortStatement], which this file
+    used to assume. *)
+Context (gv : validity_global Σ).
+
+(** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
+    rather than assumed.  [validity_sort] gives one field more than the
+    statement asks for, the well-formedness of the sort, which is dropped. *)
+Let hValid : ValidSortStatement Σ.
+Proof.
+  intros Γ t T ht.
+  destruct (validity_sort (wfΣ := wfΣ) gv ht) as (s & hs & _).
+  exact (s; hs).
+Defined.
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 Context (hO4 : AlgoTypeConversionAtStatement Σ).

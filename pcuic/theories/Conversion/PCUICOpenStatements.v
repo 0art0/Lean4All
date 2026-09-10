@@ -91,7 +91,8 @@
 (*  WhnfOfStatement                RESTATEMENT  AlgoConvComplete (hWhnfOf)   *)
 (*  SpecTypedStatement             DISCHARGED   none; AlgoConvComplete       *)
 (*                                              derives it from [gaps]       *)
-(*  ValidSortStatement             RESTATEMENT  AlgoConvComplete (hValid)    *)
+(*  ValidSortStatement             DISCHARGED   none; AlgoConvComplete       *)
+(*                                              derives it from [gv]         *)
 (*  ConvCheckSymAtStatement        RESTATEMENT  AlgoConvSymFix (hSymA)       *)
 (*  ConvWhnfTransStatement         RESTATEMENT  AlgoConvComplete (hD),       *)
 (*                                              AlgoConvTrans                *)
@@ -259,7 +260,9 @@ Definition SpecTypedStatement {cf : checker_flags}
 
 (** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v, three of
     whose five global-head cases are closed on this branch. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hValid). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
+    used to take it as [hValid]; it now takes [validity_global] and applies
+    [validity_sort] of PCUICValidity.v itself. *)
 (** Proved as [validity_full] of PCUICValidityFull.v, modulo
     [validity_gaps]. *)
 Definition ValidSortStatement {cf : checker_flags}
