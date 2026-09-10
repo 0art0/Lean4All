@@ -75,8 +75,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
      PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICNormal PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
-     PCUICAlgoConvRename
+     PCUICNormal PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
+     PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
      PCUICOpenStatements.
 
 From Equations Require Import Equations.
@@ -220,9 +220,57 @@ Context (gaps : cumul_typing_gaps Σ).
 (** (O3) at the two checking layers.  [hO3A] of PCUICAlgoConvSym.v. *)
 Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
 
-(** (O4), proved in Conversion/PCUICAlgoConvType.v.  [hO4] of
-    PCUICAlgoConvSym.v. *)
-Context (hO4 : AlgoTypeConversionAtStatement Σ).
+
+(** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
+    What follows is that theorem's own hypotheses, so that this file can apply
+    it instead of restating its conclusion.  Every one of them is a statement
+    the development already assumes somewhere else. *)
+
+(** A term is not both relevant and irrelevant;
+    [relevance_exclusive] of Conversion/PCUICNormal.v. *)
+Context (hrel : relevance_exclusive Σ).
+
+(** A sort is never itself of an irrelevant sort;
+    [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v. *)
+Context (hSort : @no_sort_at_sProp cf Σ).
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
+
+(** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hConstr : NoCtorAtSortStatement Σ :=
+  @no_constructor_at_sort_from_reach cf Σ wfΣ hArityReach.
+
+(** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hCoFixTy : CoFixTyStatement Σ :=
+  @no_cofix_at_sort_from_reach cf Σ hArityReach.
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed: it is [conv_type_conv] of
+    Conversion/PCUICAlgoConvType.v at this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
 
 (** Both sides of a type comparison are types at the index; [conv_check_typed]
     of PCUICAlgoConvSym.v, repeated here so that this file does not depend on
@@ -402,46 +450,13 @@ Qed.
 
 (* ========================================================================== *)
 (** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
+(*                                                                            *)
+(*  [fix_swap_data_of_sym], [hFixSym] and [hCoFixSym] used to be here, over a  *)
+(*  section hypothesis [hSymA] restating (O5) at the checking layer.  They    *)
+(*  moved to Conversion/PCUICAlgoConvSym.v, after [conv_check_sym], which     *)
+(*  PROVES that hypothesis: nothing outside this file ever used the three, so *)
+(*  the move costs nothing and takes ConvCheckSymAtStatement off the list of  *)
+(*  statements the development assumes.                                       *)
 (* ========================================================================== *)
-
-Context (hSymA : ConvCheckSymAtStatement Σ).
-
-(** [fix_swap_data] out of the rule's premise alone, by assuming symmetry. *)
-Lemma fix_swap_data_of_sym {Γ mfix mfix'} :
-  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
-  fix_swap_data Γ mfix mfix'.
-Proof using hSymA.
-  intro hcm. eapply All2_impl; [exact hcm|].
-  intros d d' (s & hty & hbod & hrarg & hna).
-  exists s. split; [exact hty|].
-  split; [exact (hSymA _ _ _ _ hty)|].
-  split; [exact (hSymA _ _ _ _ hbod)|now split].
-Qed.
-
-(** [hFixSym] as Conversion/PCUICAlgoConvSym.v used to state it, verbatim.
-    Kept for the record; that file no longer assumes it. *)
-Theorem hFixSym : forall Γ pb mfix mfix' idx A,
-  Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
-  ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
-         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hSymA.
-  intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply cn_Fix_sym;
-    [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
-    |exact i|exact i0|exact (fix_swap_data_of_sym c)].
-Qed.
-
-(** [hCoFixSym] as Conversion/PCUICAlgoConvSym.v used to state it, verbatim.
-    Kept for the record; that file no longer assumes it. *)
-Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
-  Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
-  ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
-         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hSymA.
-  intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply cn_CoFix_sym;
-    [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
-    |exact i|exact i0|exact (fix_swap_data_of_sym c1)].
-Qed.
 
 End FixSymmetry.

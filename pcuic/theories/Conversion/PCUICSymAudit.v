@@ -178,40 +178,18 @@ Proof using wfΣ.
   exists s. exact hres.
 Qed.
 
-Context (hReflTy : ReflTyStatement Σ).
+(** ** A nonempty class of environments where [hConstSym] holds outright
 
-(** Validity's own residue, as in Conversion/PCUICAlgoConvSym.v. *)
-Context (vg : validity_gaps Σ).
-
-Definition constants_monomorphic :=
-  forall c decl, declared_constant Σ c decl ->
-                 decl.(cst_universes) = Monomorphic_ctx.
-
-(** A monomorphic constant has only the empty instance, so the two sides of
-    the congruence are the SAME term and reflexivity closes it.  There is no
-    circularity anywhere in this proof, so [hConstSym] is satisfiable. *)
-Lemma const_univ_congr_of_monomorphic :
-  constants_monomorphic -> const_univ_congr.
-Proof using wfΣ hReflTy vg.
-  intros hmono Γ c decl u u' wfΓ hd hu hu' _.
-  assert (eu : u = []).
-  { unfold consistent_instance_ext, consistent_instance in hu.
-    rewrite (hmono _ _ hd) in hu.
-    now destruct u. }
-  assert (eu' : u' = []).
-  { unfold consistent_instance_ext, consistent_instance in hu'.
-    rewrite (hmono _ _ hd) in hu'.
-    now destruct u'. }
-  subst u u'.
-  destruct (validity_sort_of_gaps vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
-  exists s. exact (hReflTy _ _ _ hs).
-Qed.
-
-Lemma hConstSym_of_monomorphic : constants_monomorphic -> ConstSymStatement Σ.
-Proof using wfΣ hReflTy vg.
-  intro h.
-  exact (hConstSym_of_const_univ_congr (const_univ_congr_of_monomorphic h)).
-Qed.
+    [constants_monomorphic], [const_univ_congr_of_monomorphic] and
+    [hConstSym_of_monomorphic] used to be here, over a hypothesis [hReflTy]
+    restating reflexivity of the checking layer at a type.  They moved to
+    Conversion/PCUICAlgoConvSym.v, after [algo_refl], which PROVES that
+    hypothesis: nothing outside this file used the three, so the move costs
+    nothing and takes ReflTyStatement off the list of statements the
+    development assumes.  What the audit says is unchanged, and one thing
+    about it becomes visible rather than restated: reflexivity at a type is
+    [hRefl], so the monomorphic class rests on reflexivity and on validity's
+    residue, and on nothing else. *)
 
 Context (hCompleteA : CompleteAStatement Σ).
 

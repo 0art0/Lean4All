@@ -36,7 +36,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICSortRelevance
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
-     PCUICSymAudit
+     PCUICSymAudit PCUICAlgoConvType PCUICRecordEta
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
@@ -92,8 +92,49 @@ Context (vg : validity_gaps Σ).
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
   := validity_sort_of_gaps vg.
 
-(** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-Context (hO4 : AlgoTypeConversionAtStatement Σ).
+
+(** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
+    What follows is that theorem's own hypotheses, so that this file can apply
+    it instead of restating its conclusion.  Every one of them is a statement
+    the development already assumes somewhere else. *)
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
+
+(** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hConstr : NoCtorAtSortStatement Σ :=
+  @no_constructor_at_sort_from_reach cf Σ wfΣ hArityReach.
+
+(** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hCoFixTy : CoFixTyStatement Σ :=
+  @no_cofix_at_sort_from_reach cf Σ hArityReach.
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed: it is [conv_type_conv] of
+    Conversion/PCUICAlgoConvType.v at this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
 
 Context (hCoFixSymReindex : CoFixSymReindexStatement Σ).
 
@@ -452,7 +493,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     eapply cd_CoFix;
       [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
       |exact hty|exact hbod|exact hwf'|exact hwf| | |].
-    + eapply (cumul_mfixpoint_swap gaps hO3A hO4);
+    + eapply (cumul_mfixpoint_swap gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
         [exact wfΓ|exact wfx'|exact hdata].
     + exact hAs.
     + exact (hCoFixSymReindex Γ mfix mfix' idx decl d' A s0 sx
@@ -557,7 +599,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
          supplies the backward halves of [fix_swap_data] ------------------ *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_Fix_sym gaps hO3A hO4);
+    eapply (cn_Fix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
     (* [existT_all] takes four arguments, the witness, its lifting, the
@@ -574,7 +617,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   (* --- cn_CoFix: the same, [fix_swap_data] being shared ----------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_CoFix_sym gaps hO3A hO4);
+    eapply (cn_CoFix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
     eapply All2_all_impl; [exact IHcm|].
@@ -620,6 +664,99 @@ Theorem conv_ne_sym {Γ t u A} :
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
+Qed.
+
+(* ========================================================================== *)
+(** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
+(*                                                                            *)
+(*  These three were in Conversion/PCUICAlgoConvSymFix.v, over a section       *)
+(*  hypothesis [hSymA] restating [conv_check_sym] above.  Nothing outside      *)
+(*  that file used them, so they moved here instead, where the hypothesis is   *)
+(*  the theorem just proved and no restatement is needed.                      *)
+(* ========================================================================== *)
+
+(** [fix_swap_data] out of the rule's premise alone, by symmetry. *)
+Lemma fix_swap_data_of_sym {Γ mfix mfix'} :
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
+  fix_swap_data (Σ := Σ) Γ mfix mfix'.
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+  intro hcm. eapply All2_impl; [exact hcm|].
+  intros d d' (s & hty & hbod & hrarg & hna).
+  exists s. split; [exact hty|].
+  split; [exact (conv_check_sym hty)|].
+  split; [exact (conv_check_sym hbod)|now split].
+Qed.
+
+(** [hFixSym] as this file used to state it, verbatim.  Kept for the record;
+    nothing assumes it. *)
+Theorem hFixSym : forall Γ pb mfix mfix' idx A,
+  Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
+  ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
+         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+  intros Γ pb mfix mfix' idx A h. depelim h.
+  eapply (cn_Fix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
+    [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
+    |exact i|exact i0|exact (fix_swap_data_of_sym c)].
+Qed.
+
+(** [hCoFixSym] as this file used to state it, verbatim.  Kept for the record;
+    nothing assumes it. *)
+Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
+  Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
+  ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
+         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+  intros Γ pb mfix mfix' idx A h. depelim h.
+  eapply (cn_CoFix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
+    [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
+    |exact i|exact i0|exact (fix_swap_data_of_sym c1)].
+Qed.
+
+(* ========================================================================== *)
+(** * A nonempty class of environments where [hConstSym] holds outright       *)
+(*                                                                            *)
+(*  These three were in Conversion/PCUICSymAudit.v, over a hypothesis          *)
+(*  [hReflTy] restating [algo_refl] above.  Nothing outside that file used     *)
+(*  them, so they are here instead, where the hypothesis is the theorem.  The  *)
+(*  audit is unchanged and one thing about it is now visible rather than       *)
+(*  restated: reflexivity at a type is [hRefl], so the monomorphic class rests *)
+(*  on reflexivity and on validity's residue [vg], and on nothing else.        *)
+(* ========================================================================== *)
+
+Definition constants_monomorphic :=
+  forall c decl, declared_constant Σ c decl ->
+                 decl.(cst_universes) = Monomorphic_ctx.
+
+(** A monomorphic constant has only the empty instance, so the two sides of
+    the congruence are the SAME term and reflexivity closes it.  There is no
+    circularity anywhere in this proof, so [hConstSym] is satisfiable. *)
+Lemma const_univ_congr_of_monomorphic :
+  constants_monomorphic -> const_univ_congr (Σ := Σ).
+Proof using wfΣ hRefl vg.
+  intros hmono Γ c decl u u' wfΓ hd hu hu' _.
+  assert (eu : u = []).
+  { unfold consistent_instance_ext, consistent_instance in hu.
+    rewrite (hmono _ _ hd) in hu.
+    now destruct u. }
+  assert (eu' : u' = []).
+  { unfold consistent_instance_ext, consistent_instance in hu'.
+    rewrite (hmono _ _ hd) in hu'.
+    now destruct u'. }
+  subst u u'.
+  destruct (validity_sort_of_gaps vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
+  exists s. exact (algo_refl hs).
+Qed.
+
+Lemma hConstSym_of_monomorphic : constants_monomorphic -> ConstSymStatement Σ.
+Proof using wfΣ hRefl vg.
+  intro h.
+  exact (hConstSym_of_const_univ_congr (const_univ_congr_of_monomorphic h)).
 Qed.
 
 End Symmetry.

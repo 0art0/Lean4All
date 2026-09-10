@@ -9,11 +9,12 @@
 
     Every algorithmic derivation is a [cc_red], so every case of the induction
     has to produce weak head normal forms of the TYPE and of BOTH terms before
-    it can say anything.  That is why this file takes weak head normalisation
-    as an input ([hWhnfOf]) rather than deriving it: it is proved, as
-    [whnf_of] of Conversion/PCUICAlgoConvSym.v, from [NormalizationIn] plus
-    the five progress residues, and restating it here keeps this file
-    independent of that one's context.
+    it can say anything.  Weak head normalisation is therefore the first thing
+    this file needs, and it DERIVES it rather than assuming it: [hWhnfOf]
+    below is [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v applied to
+    [NormalizationIn] and to the five progress residues that file names, which
+    are what the section takes instead.  Conversion/PCUICAlgoConvSym.v's
+    [whnf_of] is the same one line over the same five.
 
     ** The three groups of rules
 
@@ -79,31 +80,14 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
-     PCUICWfUniverses PCUICSN PCUICNormal
+     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping PCUICNoBlock
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
+     PCUICSortRelevance PCUICAlgoConvType PCUICRecordEta PCUICAlgoConvEta
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-
-(** The binder judgement of a well typed product, in the shape [cd_eta_fun]
-    asks for.  The same three line induction as [inversion_Prod_codom] of
-    PCUICValidity.v, at the OTHER premise of [type_Prod]: only [type_Prod] and
-    [type_Cumul] can conclude at a product subject.
-
-    OUTSIDE the section on purpose.  [induction] on a typing derivation
-    generalises [Σ], and every hypothesis of [Section Completeness] mentions
-    [Σ], so inside the section the tactic drags the whole context into the
-    proof term. *)
-Lemma inversion_Prod_binder {cf : checker_flags} {Σ : global_env_ext} {Γ x T}
-  (H : Σ ;;; Γ |- x : T) :
-  forall na A0 B0, x = tProd na A0 B0 -> lift_typing typing Σ Γ (j_vass na A0).
-Proof.
-  induction H; intros nax Ax Bx hprodeq; try discriminate.
-  - noconf hprodeq. eapply lift_sorting_forget_univ. eassumption.
-  - now eapply IHtyping1.
-Qed.
 
 Section Completeness.
 Context {cf : checker_flags} {no : normalizing_flags}
@@ -117,14 +101,134 @@ Context (hSR : whred1_subject_reduction (Σ := Σ)).
     reduction. *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
-Context (hWhnfOf : WhnfOfStatement Σ).
+(** The five progress residues of Conversion/PCUICNoBlock.v, which is what
+    weak head normalisation actually costs.  They replace [WhnfOfStatement],
+    which this file used to assume: that statement IS the conclusion of
+    [red_typed_to_whnf_whnf] there, and that theorem rests on these five and
+    on (O1) at [whred1], which this section already has as [hSR]. *)
+Context (hProd : no_type_former_at_prod Σ)
+        (hInd : no_junk_at_ind Σ)
+        (hCase : case_ctor_fires Σ)
+        (hProj : proj_ctor_fires Σ)
+        (hFix : fix_fires Σ).
 
-Context (hSpecTyped : SpecTypedStatement Σ).
+(** [WhnfOfStatement] of Conversion/PCUICOpenStatements.v, PROVED here rather
+    than assumed.  Conversion/PCUICAlgoConvSym.v's [whnf_of] is the same one
+    line; the two files now derive it from the same theorem instead of one of
+    them restating the other's conclusion. *)
+Let hWhnfOf : WhnfOfStatement Σ :=
+  fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
+                 hProd hInd hCase hProj hFix hSR Γ A t.
 
-Context (hValid : ValidSortStatement Σ).
+(** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests on.
+    They replace [SpecTypedStatement], which this file used to assume: that
+    statement IS the conclusion of [cumulSpec0_typing], so taking the record
+    the theorem needs and applying it is strictly better than restating it. *)
+Context (gaps : cumul_typing_gaps Σ).
 
-(** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-Context (hO4 : AlgoTypeConversionAtStatement Σ).
+(** [SpecTypedStatement] of Conversion/PCUICOpenStatements.v, PROVED here
+    rather than assumed. *)
+Let hSpecTyped : SpecTypedStatement Σ :=
+  fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
+
+(** Validity, in the form PCUICValidity.v takes it: the global-head residue
+    [validity_global], from which [validity_sort] gives a sorting of any type
+    that types something.  It replaces [ValidSortStatement], which this file
+    used to assume. *)
+Context (gv : validity_global Σ).
+
+(** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
+    rather than assumed.  [validity_sort] gives one field more than the
+    statement asks for, the well-formedness of the sort, which is dropped. *)
+Let hValid : ValidSortStatement Σ.
+Proof.
+  intros Γ t T ht.
+  destruct (validity_sort (wfΣ := wfΣ) gv ht) as (s & hs & _).
+  exact (s; hs).
+Defined.
+
+
+(** (O3) at the checking layer, in the shape Conversion/PCUICAlgoConvType.v
+    and Conversion/PCUICAlgoConvSym.v take it. *)
+Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
+
+(** A sort is never of type [sProp]; [no_sort_at_sProp] of
+    Conversion/PCUICSortRelevance.v. *)
+Context (hSort : @no_sort_at_sProp cf Σ).
+
+(** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
+    What follows is that theorem's own hypotheses, so that this file can apply
+    it instead of restating its conclusion.  Every one of them is a statement
+    the development already assumes somewhere else. *)
+
+(** The relevance of the sort a type is typed at does not depend on which
+    sorting derivation is used. *)
+Context (hRelUniq : RelSortUniqueStatement Σ).
+
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
+
+(** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hConstr : NoCtorAtSortStatement Σ :=
+  @no_constructor_at_sort_from_reach cf Σ wfΣ hArityReach.
+
+(** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hCoFixTy : CoFixTyStatement Σ :=
+  @no_cofix_at_sort_from_reach cf Σ hArityReach.
+
+(** (O3) at the whnf layer. *)
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+
+(** The [cd_Construct] re-indexing of (O4). *)
+Context (hConstructReindex : ConstructReindexStatement Σ).
+
+(** The [cd_CoFix] re-indexing of (O4). *)
+Context (hCoFixReindex : CoFixReindexStatement Σ).
+
+(** The [cd_eta_record] residue of (O4). *)
+Context (hProjIndices : ProjIndicesStatement Σ).
+
+(** [AlgoTypeConversionAtStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed: it is [conv_type_conv] of
+    Conversion/PCUICAlgoConvType.v at this [Σ]. *)
+Let hO4 : AlgoTypeConversionAtStatement Σ :=
+  fun Γ pb t u A B s d hB hT =>
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
+      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      Γ pb t u A B s d hB hT.
+
+(* ========================================================================== *)
+(** * What [NeutralAtProdStatement] costs, now that it is not assumed          *)
+(*                                                                            *)
+(*  [hProdNe] below used to be a hypothesis of eight lemmas of section 5.      *)
+(*  Conversion/PCUICAlgoConvEta.v PROVES it, as [neutral_at_prod], and now     *)
+(*  comes before this file, so what this section takes instead is that         *)
+(*  theorem's own hypotheses.  Six of them the section already has above:     *)
+(*  (O2), weak head normalisation, validity, (O4), (O3) at the checking layer  *)
+(*  and [no_sort_at_sProp].  The two below are the rest, and both are          *)
+(*  statements the development already assumes elsewhere, so the surface does  *)
+(*  not grow.                                                                  *)
+(* ========================================================================== *)
+
+(** The four shapes of a weak head normal TYPE.  It used to be a hypothesis of
+    the same eight lemmas of section 5; it is a section hypothesis now because
+    [neutral_at_prod] needs it before any of them is stated. *)
+Context (hShape : WhnfTypeShapeStatement Σ).
+
+(** (O14) at the ALGORITHMIC layer, the statement
+    Conversion/PCUICAlgoConvEta.v names and derives from (O14) and [hO8Ty]. *)
+Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
+
+(** [NeutralAtProdStatement] of Conversion/PCUICOpenStatements.v, PROVED
+    rather than assumed: it is [neutral_at_prod] of
+    Conversion/PCUICAlgoConvEta.v, whose header explains the measure that
+    makes the eta recursion terminate. *)
+Let hProdNe : NeutralAtProdStatement Σ :=
+  @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 hSR hProd hInd hCase hProj hFix
+    gv hO3A hSort hShape hNeTypeEqA gaps hRelUniq hArityReach hO3D
+    hConstructReindex hCoFixReindex hProjIndices.
 
 (** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is
     this statement verbatim, ending in [Qed.] under no hypothesis beyond [cf]
@@ -152,15 +256,12 @@ Definition hO6 : @ConvImpliesCumulStatement cf := @conv_implies_cumul cf.
 
 Context (hRefl : AlgoReflStatement Σ).
 
-(** A weak head normal form is the endpoint of its own [red_typed] sequence.
-    [red_typed_tSort] and [red_typed_tProd] of
-    Conversion/PCUICAlgoConvProps.v are this at two particular normal forms. *)
-Lemma red_typed_at_whnf {Γ A t v} :
-  whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
-Proof using wfΣ hrel.
-  intros wt r. depelim r; [reflexivity|].
-  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
-Qed.
+(** [red_typed_at_whnf], which says a weak head normal form is the endpoint
+    of its own [red_typed] sequence, used to be proved here.  It moved to
+    Conversion/PCUICAlgoConvProps.v, together with [subst_rel0_lift_id] of
+    section 5, because Conversion/PCUICAlgoConvEta.v needs both and now comes
+    BEFORE this file: it proves [NeutralAtProdStatement], which this file used
+    to assume. *)
 
 (** Reflexivity at the WHNF layer, which is what the constructions of this
     file actually consumed from [cd_Refl].  It is not a second hypothesis:
@@ -174,9 +275,9 @@ Lemma algo_refl_whnf {Γ t A} :
 Proof using wfΣ hrel hRefl.
   intros wA wt ht.
   pose proof (h := hRefl _ _ _ ht). depelim h.
-  rewrite (red_typed_at_whnf wA r) in r0, r1, c.
-  rewrite (red_typed_at_whnf wt r0) in c.
-  rewrite (red_typed_at_whnf wt r1) in c.
+  rewrite (red_typed_at_whnf (hrel := hrel) wA r) in r0, r1, c.
+  rewrite (red_typed_at_whnf (hrel := hrel) wt r0) in c.
+  rewrite (red_typed_at_whnf (hrel := hrel) wt r1) in c.
   exact c.
 Qed.
 
@@ -833,19 +934,6 @@ Proof using wfΣ hO2.
       [eapply (retype_along_red hO2); [exact r|exact hu]|exact su|exact r1].
 Qed.
 
-(** The syntactic identity eta expansion turns on: applying a term lifted over
-    one binder to [tRel 0] undoes the lift.  [subst_rel0_lift_id] of
-    PCUICSpine.v is the same statement, but that file is not in this build;
-    the proof here is the sigma calculus lemma [subst_reli_lift_id] of
-    PCUICSigmaCalculus.v at [i = n = 0], followed by [lift0_id]. *)
-Lemma subst_rel0_lift_id (M : term) : (lift 1 1 M) {0 := tRel 0} = M.
-Proof using Type.
-  unfold subst1.
-  change 1 with (S 0) at 2.
-  rewrite (subst_reli_lift_id 0 0 M (le_n 0)).
-  apply lift0_id.
-Qed.
-
 (** An eta expansion is a BETA REDEX, and the previous identity says the redex
     contracts back to the term that was expanded. *)
 Lemma eta_beta_step {Γ na ty M} :
@@ -1027,39 +1115,15 @@ Qed.
 (* ========================================================================== *)
 
 
-(** Transitivity of the checking layer, from transitivity at the whnf layer.
-    The whole content is the two applications of [whnf_unique]: one pins the
-    type both derivations normalise to, the other pins the normal form of the
-    middle term. *)
-Theorem conv_check_trans (hD : ConvWhnfTransStatement Σ) {Γ pb t u v A} :
-  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
-  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
-  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel.
-  intros h1 h2.
-  depelim h1. rename B into B1, t' into tn, u' into un1, s into s1.
-  depelim h2. rename B into B2, t' into un2, u' into vn, s into s2.
-  (* the two derivations normalise the same type *)
-  assert (eB : B1 = B2)
-    by exact (whnf_unique (hrel := hrel) (red_typed_whred r) w (red_typed_whred r2) w2).
-  subst B2.
-  (* and the same middle term *)
-  assert (eu : un1 = un2)
-    by exact (whnf_unique (hrel := hrel) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
-  subst un2.
-  eapply cc_red;
-    [exact t0|exact r|exact w|exact r0|exact w0|exact r4|exact w4|].
-  exact (hD _ _ _ _ _ _ w w0 w1 w4 c c0).
-Qed.
+(** [conv_check_trans] and [complete_Trans] used to be here, over a
+    hypothesis [hD] restating [ConvWhnfTransStatement].  They moved to
+    Conversion/PCUICAlgoConvTrans.v, straight after [conv_whnf_trans], which
+    PROVES that hypothesis.  Nothing in this file used either of them, so the
+    move costs nothing and takes ConvWhnfTransStatement off the list of
+    statements the development assumes; goal 1 is CLOSED there rather than
+    conditionally closed here.  The argument is unchanged and is the one the
+    banner above describes. *)
 
-(** [cumul_Trans], goal 1, is then [conv_check_trans] on the two induction
-    hypotheses.  The closedness premise is not used: it is there for the
-    specification's own bookkeeping. *)
-Lemma complete_Trans (hD : ConvWhnfTransStatement Σ) {Γ pb t u v A} :
-  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
-  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
-  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
 
 (* ========================================================================== *)
 (** * 5. Two neutrals, at any type                                            *)
@@ -1094,8 +1158,9 @@ Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
     [cd_eta_fun] applies on the nose: the subject is a weak head normal form,
     both its typing premises are the one derivation, and its eta premise
     compares [tApp (lift0 1 (tLambda na' ty b)) (tRel 0)] with ITSELF.  That
-    term is a BETA REDEX contracting to [b], by [subst_rel0_lift_id] of section
-    3d, so [cc_red_prepend] takes one step on each side and what is left is
+    term is a BETA REDEX contracting to [b], by [subst_rel0_lift_id] of
+    Conversion/PCUICAlgoConvProps.v, so [cc_red_prepend] takes one step on
+    each side and what is left is
     reflexivity at [b], a STRICT SUBTERM of the subject, in the context
     extended by the PRODUCT's binder.  Nothing beyond the recursion itself is
     consumed, which is the point: the branch costs a subterm and no new
@@ -1153,13 +1218,18 @@ Qed.
     applies.  That is NOT a new residue: it is
     goal 5's, recorded in section 6 as [cumul_Ind] at a type whose weak head
     normal form is a product, and the measure there is available (the remaining
-    arity, read off the declaration) where [NeutralAtProdStatement]'s is not. *)
-Lemma refl_at_prod_neutral (hProdNe : NeutralAtProdStatement Σ)
-  {Γ t na A0 B0 M} :
+    arity, read off the declaration).
+
+    This lemma is UNCONDITIONAL now.  [NeutralAtProdStatement] is no longer
+    assumed: [hProdNe] above is [neutral_at_prod] of
+    Conversion/PCUICAlgoConvEta.v, and the measure that statement was said to
+    want is the one that file builds.  Conversion/PCUICAlgoConvEta.v carries
+    the same corollary, [refl_at_prod_neutral_proved]. *)
+Lemma refl_at_prod_neutral {Γ t na A0 B0 M} :
   whne Σ Γ t -> Σ ;;; Γ |- t : tProd na A0 B0 ->
   Σ ;;; Γ ⊢ t ~W[Conv] t ▹ M ->
   Σ ;;; Γ ⊢ t ≤D[Conv] t : tProd na A0 B0.
-Proof using Type.
+Proof using hProdNe.
   intros w ht h. exact (hProdNe Γ Conv t t na A0 B0 M w w ht ht h).
 Qed.
 
@@ -1184,14 +1254,13 @@ Definition whnf_type_shape_of
     type.  Three of the four shapes are one of the algorithm's own rules; the
     fourth is eta. *)
 Theorem neutral_at_any_type
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb t u A M s} :
   whnf Σ Γ A -> Σ ;;; Γ |- A : tSort s ->
   whne Σ Γ t -> whne Σ Γ u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
   Σ ;;; Γ ⊢ t ≤D[pb] u : A.
-Proof using Type.
+Proof using hProdNe hShape.
   intros wA hA wt wu ht hu hne.
   destruct (hShape _ _ _ wA hA) as [[(s0 & ->)|(na & A0 & B0 & ->)]
                                    |[(i & univ & args & ->)|wneA]].
@@ -1205,13 +1274,12 @@ Qed.
     the type is normalised first, the two neutrals are already weak head
     normal forms, and [neutral_at_any_type] closes at the normal form. *)
 Theorem neutral_conv_check
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb t u A M} :
   whne Σ Γ t -> whne Σ Γ u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A.
-Proof using wfΣ hSR hO2 hWhnfOf hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hValid hProdNe hShape.
   intros wt wu ht hu hne.
   destruct (hValid _ _ _ ht) as (s & hA).
   destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
@@ -1227,7 +1295,7 @@ Proof using wfΣ hSR hO2 hWhnfOf hValid.
   - apply whnf_ne. exact wt.
   - apply red_typed_refl. exact huB.
   - apply whnf_ne. exact wu.
-  - exact (neutral_at_any_type hProdNe hShape wB
+  - exact (neutral_at_any_type wB
              (red_typed_target _ _ _ _ _ _ rA) wt wu htB huB hne).
 Qed.
 
@@ -1235,17 +1303,16 @@ Qed.
     at whatever type the two subjects have.  This is the interface the six
     neutral cases of (O8) use. *)
 Theorem ne_to_check
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb t u M A sM} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ M ->
   Σ ;;; Γ |- M : tSort sM ->
   whne Σ Γ t -> whne Σ Γ u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A.
-Proof using wfΣ hSR hO2 hWhnfOf hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hValid hProdNe hShape.
   intros hne hM wt wu ht hu.
   destruct (hWhnfOf _ _ _ hM) as (B & rM & wB).
-  eapply (neutral_conv_check hProdNe hShape wt wu ht hu).
+  eapply (neutral_conv_check wt wu ht hu).
   eapply cnw_red; [exact hne|exact hM|exact rM|exact wB].
 Qed.
 
@@ -1268,21 +1335,19 @@ Qed.
     at such a variable reflexivity is the reduction case rather than this
     one. *)
 Lemma refl_at_tRel
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ n A} :
   whne Σ Γ (tRel n) -> Σ ;;; Γ |- tRel n : A ->
   Σ ;;; Γ ⊢ tRel n ≤A[Conv] tRel n : A.
-Proof using wfΣ hSR hO2 hWhnfOf hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hValid hProdNe hShape.
   intros w h.
   destruct (hValid _ _ _ h) as (s & hA).
-  exact (ne_to_check hProdNe hShape (cn_Rel typing Σ Γ Conv n A h) hA w w h h).
+  exact (ne_to_check (cn_Rel typing Σ Γ Conv n A h) hA w w h h).
 Qed.
 
 (** [cumul_Const], goal 8, at an OPAQUE constant.  A transparent one is not a
     neutral, [wh_delta] unfolds it, so that half of the rule is a reduction
     case and not this one; see section 6. *)
 Lemma complete_Const_opaque
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb c decl u u'} :
   wf_local Σ Γ ->
   declared_constant Σ c decl ->
@@ -1291,13 +1356,13 @@ Lemma complete_Const_opaque
   consistent_instance_ext Σ decl.(cst_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   Σ ;;; Γ ⊢ tConst c u ≤A[pb] tConst c u' : decl.(cst_type)@[u].
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid hProdNe hShape.
   intros hwf hd hb hc hc' hcmp.
   destruct (hSpecTyped _ _ _ _ _
               (cumul_Const typing Σ Γ pb c decl u u' hwf hd hc hc' hcmp))
     as [ht hu].
   destruct (hValid _ _ _ ht) as (sM & hM).
-  eapply (ne_to_check hProdNe hShape
+  eapply (ne_to_check
             (cn_Const typing Σ Γ Conv c decl u u' hwf hd hc hc' hcmp) hM).
   - eapply whne_tConst; [exact hd|exact hb].
   - eapply whne_tConst; [exact hd|exact hb].
@@ -1320,7 +1385,6 @@ Qed.
 
 (** [cumul_Fix], goal 15, CLOSED. *)
 Lemma complete_Fix
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb mfix mfix' idx decl} :
   nth_error mfix idx = Some decl ->
   wf_local Σ Γ ->
@@ -1333,13 +1397,13 @@ Lemma complete_Fix
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A) Γ mfix mfix' ->
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
   Σ ;;; Γ ⊢ tFix mfix idx ≤A[pb] tFix mfix' idx : decl.(dtype).
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid hProdNe hShape.
   intros hnth hwf hg hg' ht hb ht' hb' hwfx hwfx' hcvS hcvA.
   destruct (hSpecTyped _ _ _ _ _
               (cumul_Fix typing Σ Γ pb mfix mfix' idx decl hnth hwf hg hg'
                  ht hb ht' hb' hwfx hwfx' hcvS)) as [hty hty'].
   destruct (hValid _ _ _ hty) as (sM & hM).
-  eapply (ne_to_check hProdNe hShape
+  eapply (ne_to_check
             (cn_Fix typing Σ Γ Conv mfix mfix' idx decl hnth hwf hg hg'
                ht hb ht' hb' hwfx hwfx' hcvA) hM).
   - exact whne_tFix_bare.
@@ -1567,7 +1631,6 @@ Qed.
     [wh_delta] unfolds it, so both sides take one strategy step and
     [cc_red_prepend] reduces the case to the two instantiated bodies. *)
 Lemma complete_Const
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   (hInst : ConstBodyInstanceStatement Σ)
   {Γ pb c decl u u'} :
   wf_local Σ Γ ->
@@ -1576,7 +1639,7 @@ Lemma complete_Const
   consistent_instance_ext Σ decl.(cst_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   Σ ;;; Γ ⊢ tConst c u ≤A[pb] tConst c u' : decl.(cst_type)@[u].
-Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid.
+Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hProdNe hShape.
   intros hwf hd hc hc' hcmp.
   destruct (decl.(cst_body)) as [body|] eqn:hb.
   - destruct (hSpecTyped _ _ _ _ _
@@ -1589,7 +1652,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid.
     + exact hu.
     + destruct pb; [exact (hInst Γ c decl u u' body hd hb hc hc' hcmp ht)|].
       exact (hO6 Σ Γ _ _ _ (hInst Γ c decl u u' body hd hb hc hc' hcmp ht)).
-  - exact (complete_Const_opaque hProdNe hShape hwf hd hb hc hc' hcmp).
+  - exact (complete_Const_opaque hwf hd hb hc hc' hcmp).
 Qed.
 
 
@@ -1760,7 +1823,6 @@ Qed.
     two [ne_to_check] carries.  The six branches are the ones the banner of
     this section lists. *)
 Lemma complete_Proj
-  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   (hNeInd : NeutralIndTypeStatement Σ)
   (hProjIrrel : ProjIrrelevantStatement Σ)
   (hProjTyRed : ProjTypeRedStatement Σ)
@@ -1772,14 +1834,14 @@ Lemma complete_Proj
   Σ ;;; Γ ⊢ c ≤A[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
   Σ ;;; Γ ⊢ tProj p c ≤A[pb] tProj p c'
        : subst0 (c :: List.rev args) pdecl.(proj_type)@[u].
-Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4.
+Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4 hProdNe hShape.
   intros hd hlen hcS hcA.
   destruct (hSpecTyped _ _ _ _ _ hcS) as [hc hc'].
   destruct (hSpecTyped _ _ _ _ _
               (cumul_Proj typing Σ Γ pb p c c' u mdecl idecl cdecl pdecl args
                  hd hlen hcS)) as [hpc hpc'].
   depelim hcA.
-  rewrite (red_typed_at_whnf (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  rewrite (red_typed_at_whnf (hrel := hrel) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.
   rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
          w1 into wcn', c0 into hcd.
@@ -1813,7 +1875,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4.
                      : subst0 (cn :: List.rev args') pdecl.(proj_type)@[univ'])
       by (eapply type_Proj; [exact hd|exact hcnM|exact hlen'']).
     destruct (hValid _ _ _ hprojM) as (sM & hM).
-    eapply (ne_to_check hProdNe hShape
+    eapply (ne_to_check
               (cn_Proj typing Σ Γ Conv p cn cn' univ' mdecl idecl cdecl pdecl
                  args' hd hlen'' c0) hM).
     + apply whne_tProj. exact w0.
@@ -2083,7 +2145,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped.
                  indices mdecl idecl hdecl hret hside hbrty hpredS hcS hbrsS))
     as [htc htc'].
   depelim hcA.
-  rewrite (red_typed_at_whnf (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  rewrite (red_typed_at_whnf (hrel := hrel) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.
   rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
          w1 into wcn', c0 into hcd.
@@ -2132,7 +2194,7 @@ Qed.
 (*  [AlgoReflStatement] of section 0, up from eleven, goal 6 having joined    *)
 (*  them.  Per case:                                                          *)
 (*                                                                            *)
-(*    goal  1  cumul_Trans      closed, modulo [ConvWhnfTransStatement]       *)
+(*    goal  1  cumul_Trans      CLOSED, in AlgoConvTrans; see section 4      *)
 (*    goal  2  cumul_Sym        NOT closed; (O5)                              *)
 (*    goal  3  cumul_Refl       NOT closed; it IS [AlgoReflStatement]         *)
 (*    goal  4  cumul_Cumul      closed, modulo (O4)                           *)
@@ -2184,12 +2246,15 @@ Qed.
 (*    are discharged, at [refl_at_tRel], [refl_eta_lambda] and                *)
 (*    [refl_at_prod_neutral] of section 5.                                    *)
 (*                                                                            *)
-(*  - Goal 1, [cumul_Trans], is CLOSED by section 4, modulo transitivity at   *)
-(*    the whnf layer alone ([ConvWhnfTransStatement]).  Confluence is not     *)
-(*    needed and neither is normalisation; see the header of section 4.  What *)
-(*    is left there is a mutual induction over [conv_mutrect] comparing two   *)
-(*    composable whnf derivations rule by rule, which is the same shape as    *)
-(*    (O4) and (O5).                                                          *)
+(*  - Goal 1, [cumul_Trans], is CLOSED.  Section 4 reduces it to             *)
+(*    transitivity at the whnf layer alone; confluence is not needed and      *)
+(*    neither is normalisation, see the header of section 4.  That whnf-layer *)
+(*    statement is PROVED, as [conv_whnf_trans] of                            *)
+(*    Conversion/PCUICAlgoConvTrans.v, by a mutual induction over             *)
+(*    [conv_mutrect] comparing two composable whnf derivations rule by rule,  *)
+(*    which is the same shape as (O4) and (O5); the reduction itself,         *)
+(*    [conv_check_trans], and goal 1, [complete_Trans], live at the end of    *)
+(*    that file, where the statement is a theorem rather than a hypothesis.   *)
 (*                                                                            *)
 (*  - Goal 2, [cumul_Sym]: (O5), which needs nothing new but is held up by    *)
 (*    the note below.                                                         *)

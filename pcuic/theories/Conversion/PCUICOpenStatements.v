@@ -19,6 +19,12 @@
       the [Require] graph runs the wrong way, or to avoid inheriting another
       file's whole context.  Not debt.  The note at the statement says where
       it is proved.
+    - [DISCHARGED]: was a RESTATEMENT and is one no longer.  No file assumes
+      it any more: every former consumer applies the theorem that proves it,
+      paying that theorem's own hypotheses instead.  The statement is kept
+      because the discharging [Let] still names it, so the type the consumer
+      obtains is visibly the one this file states.  These count for nothing in
+      the open surface.
     - [REDUCTION]: genuinely open, and strictly smaller than what it serves.
       This is the honest debt, and each one carries on the spot the refutation
       that was tried against it.
@@ -73,43 +79,68 @@
 
 (*  statement                      kind         consumers *)
 (*  ------------------------------ ------------ ----------------------------- *)
-(*  AlgoImpliesSpecCheckStatement  RESTATEMENT  AlgoConvType (hO3A),         *)
+(*  AlgoTypeConversionAtStatement  DISCHARGED   none; AlgoConvComplete,      *)
+(*                                              AlgoConvSym, AlgoConvSymFix  *)
+(*                                              and AlgoConvEta each apply   *)
+(*                                              [conv_type_conv]             *)
+(*  WhnfOfStatement                DISCHARGED   none; AlgoConvComplete and   *)
+(*                                              AlgoConvEta derive it from   *)
+(*                                              the five progress residues   *)
+(*  SpecTypedStatement             DISCHARGED   none; AlgoConvComplete       *)
+(*                                              derives it from [gaps]       *)
+(*  ValidSortStatement             DISCHARGED   none; AlgoConvComplete and   *)
+(*                                              AlgoConvEta derive it from   *)
+(*                                              [gv]                         *)
+(*  NeutralAtProdStatement         DISCHARGED   none; AlgoConvEta PROVES it  *)
+(*                                              and AlgoConvComplete applies *)
+(*                                              it                           *)
+(*                                                                           *)
+(*  ConvCheckSymAtStatement        DISCHARGED   none; the three lemmas that  *)
+(*                                              assumed it moved into        *)
+(*                                              AlgoConvSym, after           *)
+(*                                              [conv_check_sym]             *)
+(*  ConvWhnfTransStatement         DISCHARGED   none; the two lemmas that    *)
+(*                                              assumed it moved into        *)
+(*                                              AlgoConvTrans, after         *)
+(*                                              [conv_whnf_trans]            *)
+(*  CoFixTyStatement               DISCHARGED   none; the five files that    *)
+(*                                              assumed it take              *)
+(*                                              [arity_reach_not_sort]       *)
+(*                                              instead                      *)
+(*  ReflTyStatement                DISCHARGED   none; the audit lemmas that  *)
+(*                                              assumed it moved into        *)
+(*                                              AlgoConvSym, after           *)
+(*                                              [algo_refl]                  *)
+(*  NoCtorAtSortStatement          DISCHARGED   none; the five files that    *)
+(*                                              assumed it take              *)
+(*                                              [arity_reach_not_sort]       *)
+(*                                              instead                      *)
+(*                                                                           *)
+(*  AlgoImpliesSpecCheckStatement  RESTATEMENT  AlgoConvComplete (hO3A),     *)
+(*                                              AlgoConvSubst (hO3),         *)
 (*                                              AlgoConvSym (hO3A),          *)
 (*                                              AlgoConvSymFix (hO3A),       *)
-(*                                              AlgoConvSubst (hO3)          *)
-(*  AlgoImpliesSpecWhnfStatement   RESTATEMENT  AlgoConvTrans (hO3D),        *)
+(*                                              AlgoConvType (hO3A)          *)
+(*  AlgoImpliesSpecWhnfStatement   RESTATEMENT  AlgoConvComplete (hO3D),     *)
+(*                                              AlgoConvEta (hO3D),          *)
+(*                                              AlgoConvSym (hO3D),          *)
+(*                                              AlgoConvSymFix (hO3D),       *)
+(*                                              AlgoConvTrans (hO3D),        *)
 (*                                              AlgoConvType (hO3D)          *)
-(*  AlgoTypeConversionAtStatement  RESTATEMENT  AlgoConvComplete (hO4),      *)
-(*                                              AlgoConvSym (hO4),           *)
-(*                                              AlgoConvSymFix (hO4)         *)
-(*  WhnfOfStatement                RESTATEMENT  AlgoConvComplete (hWhnfOf)   *)
-(*  SpecTypedStatement             RESTATEMENT  AlgoConvComplete             *)
-(*                                              (hSpecTyped)                 *)
-(*  ValidSortStatement             RESTATEMENT  AlgoConvComplete (hValid)    *)
-(*  ConvCheckSymAtStatement        RESTATEMENT  AlgoConvSymFix (hSymA)       *)
-(*  ConvWhnfTransStatement         RESTATEMENT  AlgoConvComplete (hD),       *)
-(*                                              AlgoConvTrans                *)
 (*  WhnfTypeShapeStatement         RESTATEMENT  AlgoConvComplete (hShape),   *)
-(*                                              PCUICWhnfTypeShape,          *)
 (*                                              AlgoConvEta (hShape)         *)
-(*  CoFixTyStatement               RESTATEMENT  AlgoConvType (hCoFixTy)      *)
-(*  ReflTyStatement                RESTATEMENT  PCUICSymAudit (hReflTy)      *)
-(*  NeutralAtProdStatement         RESTATEMENT  AlgoConvComplete (hProdNe),  *)
-(*                                              AlgoConvEta                  *)
-(*  NoCtorAtSortStatement          RESTATEMENT  AlgoConvType (hConstr)       *)
 (*                                                                           *)
 (*  AlgoReflStatement              REDUCTION    AlgoConvComplete (hRefl),    *)
 (*                                              AlgoConvSym (hRefl)          *)
 (*  ConvCheckSubstLetStatement     REDUCTION    AlgoConvComplete (hLetSubst) *)
-(*  ConstBodyInstanceStatement     REDUCTION    AlgoConvComplete             *)
-(*                                              (hConstBody)                 *)
+(*  ConstBodyInstanceStatement     REDUCTION    AlgoConvComplete (hInst)     *)
 (*  EtaRecordConverseStatement     REDUCTION    AlgoConvComplete (hEtaRec)   *)
-(*  NeutralIndTypeStatement        REDUCTION    AlgoConvComplete             *)
-(*  ProjIrrelevantStatement        REDUCTION    AlgoConvComplete             *)
-(*  ProjTypeRedStatement           REDUCTION    AlgoConvComplete             *)
-(*  ProjStepStatement              REDUCTION    AlgoConvComplete             *)
-(*  CaseStepStatement              REDUCTION    AlgoConvComplete             *)
-(*  CaseMixedStatement             REDUCTION    AlgoConvComplete             *)
+(*  NeutralIndTypeStatement        REDUCTION    AlgoConvComplete (hNeInd)    *)
+(*  ProjIrrelevantStatement        REDUCTION    AlgoConvComplete (hProjIrrel)*)
+(*  ProjTypeRedStatement           REDUCTION    AlgoConvComplete (hProjTyRed)*)
+(*  ProjStepStatement              REDUCTION    AlgoConvComplete (hProjStep) *)
+(*  CaseStepStatement              REDUCTION    AlgoConvComplete (hCaseStep) *)
+(*  CaseMixedStatement             REDUCTION    AlgoConvComplete (hCaseMix)  *)
 (*  SpecImpliesAlgoTypeStatement   REDUCTION    AlgoConvSubst (hO8Ty),       *)
 (*                                              AlgoConvSym (hO8Ty)          *)
 (*  SpecImpliesAlgoAtStatement     REDUCTION    AlgoConvSubst (hO8)          *)
@@ -117,8 +148,7 @@
 (*  CoFixSymReindexStatement       REDUCTION    AlgoConvSym                  *)
 (*                                              (hCoFixSymReindex)           *)
 (*  SymProjTyStatement             REDUCTION    AlgoConvSym (hProjTy)        *)
-(*  ConstSymStatement              REDUCTION    AlgoConvSym (hConstSym),     *)
-(*                                              PCUICSymAudit                *)
+(*  ConstSymStatement              REDUCTION    AlgoConvSym (hConstSym)      *)
 (*  CaseTyStatement                REDUCTION    AlgoConvSym (hCaseTy)        *)
 (*  CaseCtxStatement               REDUCTION    AlgoConvSym (hCaseCtx)       *)
 (*  IndSpineSwapStatement          REDUCTION    AlgoConvSym (hIndSpineSwap)  *)
@@ -128,22 +158,32 @@
 (*                                              (hIndSpineTrans)             *)
 (*  CtorSpineTransStatement        REDUCTION    AlgoConvTrans                *)
 (*                                              (hCtorSpineTrans)            *)
-(*  ConstructMidStatement          REDUCTION    AlgoConvTrans                *)
-(*                                              (hConstructMid)              *)
+(*  ConstructMidStatement          REDUCTION    AlgoConvTrans (hConstructMid)*)
 (*  CoFixMidStatement              REDUCTION    AlgoConvTrans (hCoFixMid)    *)
-(*  EtaProjsMoveStatement          REDUCTION    AlgoConvTrans                *)
-(*                                              (hEtaProjsMove)              *)
+(*  EtaProjsMoveStatement          REDUCTION    AlgoConvTrans (hEtaProjsMove)*)
 (*  NeEtaRecordStatement           REDUCTION    AlgoConvTrans (hNeEtaRecord) *)
 (*  AppArgStatement                REDUCTION    AlgoConvTrans (hAppArg)      *)
 (*  MfixSortAlignStatement         REDUCTION    AlgoConvTrans                *)
 (*                                              (hMfixSortAlign)             *)
 (*  MfixBodyAlignStatement         REDUCTION    AlgoConvTrans                *)
 (*                                              (hMfixBodyAlign)             *)
-(*  RelSortUniqueStatement         REDUCTION    AlgoConvType (hRelUniq)      *)
-(*  ConstructReindexStatement      REDUCTION    AlgoConvType                 *)
-(*                                              (hConstructReindex)          *)
-(*  CoFixReindexStatement          REDUCTION    AlgoConvType (hCoFixReindex) *)
-(*  ProjIndicesStatement           REDUCTION    AlgoConvType (hProjIndices)  *)
+(*  RelSortUniqueStatement         REDUCTION    AlgoConvComplete (hRelUniq), *)
+(*                                              AlgoConvEta (hRelUniq),      *)
+(*                                              AlgoConvSym (hRelUniq),      *)
+(*                                              AlgoConvSymFix (hRelUniq),   *)
+(*                                              AlgoConvType (hRelUniq)      *)
+(*  ConstructReindexStatement      REDUCTION    (hConstructReindex) in       *)
+(*                                              AlgoConvComplete,            *)
+(*                                              AlgoConvEta, AlgoConvSym,    *)
+(*                                              AlgoConvSymFix, AlgoConvType *)
+(*  CoFixReindexStatement          REDUCTION    (hCoFixReindex) in           *)
+(*                                              AlgoConvComplete,            *)
+(*                                              AlgoConvEta, AlgoConvSym,    *)
+(*                                              AlgoConvSymFix, AlgoConvType *)
+(*  ProjIndicesStatement           REDUCTION    (hProjIndices) in            *)
+(*                                              AlgoConvComplete,            *)
+(*                                              AlgoConvEta, AlgoConvSym,    *)
+(*                                              AlgoConvSymFix, AlgoConvType *)
 (*  IrrelFiresStatement            REDUCTION    PCUICConstructSpine          *)
 (*                                              (hIrrelFires)                *)
 (*  IndParamsEnvStatement          REDUCTION    PCUICConvAssembly (vgp)      *)
@@ -155,12 +195,19 @@
 (*  ProjIndicesEnvStatement        REDUCTION    PCUICConvAssembly            *)
 (*                                              (hProjIndices)               *)
 (*                                                                           *)
-(*  CaseNeutralStatement           PLACEHOLDER  AlgoConvComplete             *)
+(*                                                                           *)
+(*  CaseNeutralStatement           PLACEHOLDER  AlgoConvComplete (hCaseNe)   *)
 (*  CaseTransStatement             PLACEHOLDER  AlgoConvTrans (hCaseTrans)   *)
+(*                                                                           *)
 (*                                                                           *)
 (*  NoBlockStatement               REFUTED      PCUICNoBlock (hNoBlock)      *)
 (*                                                                           *)
-
+(*                                                                           *)
+(*  Counts, which is the number that matters when a restatement is           *)
+(*  discharged: 3 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
+(*  10 DISCHARGED, which are assumed by nothing and count for nothing.  Nine  *)
+(*  more are stated in the file that assumes them and are listed just below.  *)
+(*                                                                           *)
 (*  Stated in the file that assumes them, for the reason given above:        *)
 (*                                                                           *)
 (*  CaseSpineStatement             REDUCTION    PCUICValidityCase,           *)
@@ -215,21 +262,27 @@ Definition AlgoImpliesSpecWhnfStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A.
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hO4), AlgoConvSym (hO4),
-    AlgoConvSymFix (hO4). *)
-(** Proved as [algo_type_conversion] of Conversion/PCUICAlgoConvType.v (O4). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvType.v comes
+    before all four files that used to assume it, and none of them is in its
+    [Require] closure, so each applies [conv_type_conv] and takes that
+    theorem's eleven hypotheses instead.  Conversion/PCUICAlgoConvEta.v was
+    assuming the statement too, in unfolded form, which the table did not
+    record. *)
+(** Proved as [conv_type_conv] of Conversion/PCUICAlgoConvType.v at a fixed
+    environment, and as [algo_type_conversion] uniformly in it (O4). *)
 Definition AlgoTypeConversionAtStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ pb t u A B s,
     Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
     Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B.
 
-(** Weak head normalisation, in the form [cc_red] consumes.  NOT a gap: this
-    is [whnf_of] of Conversion/PCUICAlgoConvSym.v, proved there from
-    [NormalizationIn] and the five progress residues of
-    Conversion/PCUICNoBlock.v.  It is restated as a hypothesis so that this
-    file does not inherit that file's whole context. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hWhnfOf). *)
+(** Weak head normalisation, in the form [cc_red] consumes.  NOT a gap: it is
+    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, proved there from
+    [NormalizationIn] and that file's five progress residues, and [whnf_of] of
+    Conversion/PCUICAlgoConvSym.v is one line over the same five. *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
+    used to take it as [hWhnfOf]; it now takes the five residues and applies
+    [red_typed_to_whnf_whnf] itself. *)
 (** Proved as [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, and as
     [whnf_of] of Conversion/PCUICAlgoConvSym.v. *)
 Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
@@ -240,7 +293,9 @@ Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     this is [cumulSpec0_typing] of PCUICCumulTyping.v, which is proved and
     ends in [Qed], modulo the [cumul_typing_gaps] record its clients supply.
     Restated here so that this file does not take that record. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hSpecTyped). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
+    used to take it as [hSpecTyped]; it now takes [cumul_typing_gaps] and
+    applies [cumulSpec0_typing] itself. *)
 (** Proved as [cumulSpec0_typing] of PCUICCumulTyping.v, modulo
     [cumul_typing_gaps]. *)
 Definition SpecTypedStatement {cf : checker_flags}
@@ -251,7 +306,9 @@ Definition SpecTypedStatement {cf : checker_flags}
 
 (** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v, three of
     whose five global-head cases are closed on this branch. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hValid). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
+    used to take it as [hValid]; it now takes [validity_global] and applies
+    [validity_sort] of PCUICValidity.v itself. *)
 (** Proved as [validity_full] of PCUICValidityFull.v, modulo
     [validity_gaps]. *)
 Definition ValidSortStatement {cf : checker_flags}
@@ -267,14 +324,24 @@ Definition ValidSortStatement {cf : checker_flags}
     discarded.  That induction hypothesis is precisely the [All2] that
     [cumul_mfixpoint_swap] consumes, so a [cn_Fix] case kept inside the
     induction of PCUICAlgoConvSym.v needs no such assumption; see the header. *)
-(** [RESTATEMENT]. Consumed by AlgoConvSymFix (hSymA). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvSym.v proves
+    it and requires Conversion/PCUICAlgoConvSymFix.v, so the edge cannot be
+    reversed; it did not have to be.  The three lemmas that assumed it in
+    SymFix, [fix_swap_data_of_sym], [hFixSym] and [hCoFixSym], were used by
+    NOTHING, in that file or out of it, so they moved into Sym after
+    [conv_check_sym] and take the theorem in place of the hypothesis. *)
 (** Proved as [conv_check_sym] of Conversion/PCUICAlgoConvSym.v (O5). *)
 Definition ConvCheckSymAtStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ t u A,
     Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
 
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hD), AlgoConvTrans. *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvTrans.v proves
+    it and requires Conversion/PCUICAlgoConvComplete.v, so the edge cannot be
+    reversed; it did not have to be.  The two lemmas that assumed it in
+    Complete, [conv_check_trans] and [complete_Trans], were used by NOTHING
+    in that file, so they moved into Trans after [conv_whnf_trans].  Goal 1 of
+    (O8), [cumul_Trans], is CLOSED there rather than conditionally closed. *)
 (** Proved as [conv_whnf_trans] of Conversion/PCUICAlgoConvTrans.v. *)
 Definition ConvWhnfTransStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
@@ -317,8 +384,12 @@ Definition WhnfTypeShapeStatement {cf : checker_flags}
     Refutation attempted and failed, as it must: a witness would be a
     cofixpoint whose type is a sort, and [wf_cofixpoint] pins that type's
     conclusion to a coinductive spine. *)
-(** [RESTATEMENT]. Consumed by AlgoConvType (hCoFixTy). *)
-(** Derived in PCUICRecordEta.v from [arity_reach_not_sort]; assembled in
+(** [DISCHARGED]. Assumed by nothing.  PCUICRecordEta.v proves it as
+    [no_cofix_at_sort_from_reach] and depends on none of the five files that
+    used to assume it, so each of them requires that file and takes
+    [arity_reach_not_sort], the ONE residue, in place of this statement and
+    of [NoCtorAtSortStatement] together. *)
+(** Derived in PCUICRecordEta.v from [arity_reach_not_sort]; also assembled in
     Conversion/PCUICConvAssembly.v. *)
 Definition CoFixTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     forall Γ mfix idx S,
@@ -330,17 +401,26 @@ Definition CoFixTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     Conversion/PCUICAlgoConvSym.v, taken as data here so that this file does
     not inherit that file's [hNoBlock], which TO_REVIEW.md section 51 refutes.
     It is not symmetry. *)
-(** [RESTATEMENT]. Consumed by PCUICSymAudit (hReflTy). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvSym.v proves
+    it as [algo_refl] and requires Conversion/PCUICSymAudit.v, so the edge
+    cannot be reversed; it did not have to be.  The audit lemmas that assumed
+    it, [constants_monomorphic], [const_univ_congr_of_monomorphic] and
+    [hConstSym_of_monomorphic], were used by NOTHING outside that file, so
+    they moved into Sym after [algo_refl].  What the audit rests on is now
+    visible: [hRefl] and [vg], and nothing else. *)
 (** Proved as [algo_refl] of Conversion/PCUICAlgoConvSym.v, at a type. *)
 Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     forall Γ A s,
     Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
 
-(** The product shape, which is eta.  Not proved: eta expanding a neutral at a
-    function type produces a comparison at the codomain whose subjects are one
-    application longer, and the recursion terminates on the remaining arity of
-    the type rather than on either derivation, so it needs a measure this file
-    does not have.  Every piece of the conclusion is tied to a premise (the
+(** The product shape, which is eta.  PROVED, in
+    Conversion/PCUICAlgoConvEta.v; what follows is the account of why it was
+    parked for a long time, kept because the measure it says is missing is the
+    thing that file had to build.  Eta expanding a neutral at a function type
+    produces a comparison at the codomain whose subjects are one application
+    longer, and the recursion terminates on the remaining arity of the type
+    rather than on either derivation, so it needs a measure this file does not
+    have.  Every piece of the conclusion is tied to a premise (the
     two subjects to their typings and their neutrality, the type to both
     typings), so the shape of refutation that caught [hProjTy] and
     [hProjTypes], a variable quantified but occurring only in the conclusion,
@@ -362,7 +442,11 @@ Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     contrast with the [cumul_Ind] case at a product type, section 6, where the
     number of eta steps is the remaining arity of the inductive, a natural
     number read off the declaration, so no such measure is needed there. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hProdNe), AlgoConvEta. *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvEta.v PROVES
+    it as [neutral_at_prod], and Conversion/PCUICAlgoConvComplete.v, which
+    used to assume it as [hProdNe], now comes AFTER that file and applies the
+    theorem.  The three lemmas Eta used to take from Complete moved to
+    Conversion/PCUICAlgoConvProps.v so that the edge could be reversed. *)
 (** PROVED as [neutral_at_prod] of Conversion/PCUICAlgoConvEta.v. *)
 Definition NeutralAtProdStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
@@ -376,9 +460,11 @@ Definition NeutralAtProdStatement {cf : checker_flags}
 (** The two facts that say a SORT and a CONSTRUCTOR SPINE cannot both be the
     type index of a comparison of two types.  Each rules out one rule of
     [conv_whnf] as an explanation of [A ≤D[Cumul] B : tSort S]. *)
-(** [RESTATEMENT]. Consumed by AlgoConvType (hConstr). *)
-(** Obtained in Conversion/PCUICConvAssembly.v from [arity_reach_not_sort]
-    of PCUICRecordEta.v. *)
+(** [DISCHARGED]. Assumed by nothing.  PCUICRecordEta.v proves it as
+    [no_constructor_at_sort_from_reach] from [arity_reach_not_sort], which is
+    what the five files that used to assume it take instead. *)
+(** Obtained in PCUICRecordEta.v from [arity_reach_not_sort], and also
+    assembled in Conversion/PCUICConvAssembly.v. *)
 Definition NoCtorAtSortStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ i k u args S,
@@ -465,7 +551,11 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
       - [B] a product, [t'] a LAMBDA is FREE: [refl_eta_lambda].
       - [B] a product, [t'] NOT a lambda is the residue, and it is NOT
         [NeutralAtProdStatement] alone; see [refl_at_prod_neutral] and the
-        note above it.
+        note above it.  Its NEUTRAL half is now unconditional, since
+        [NeutralAtProdStatement] is discharged: what is left of that branch is
+        a weak head normal form of function type that is an applied inductive,
+        an applied constructor or an applied cofixpoint with a spine short of
+        its declared arity.
 
     ** Refutation attempted
 

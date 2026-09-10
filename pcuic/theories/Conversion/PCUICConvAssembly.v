@@ -290,8 +290,7 @@ Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
             hConstructReindex hProjIndices hCtorSpine.
-  exact (algo_type_conversion hRelExcl gaps hNoSortSProp
-           assembled_no_constructor_at_sort assembled_no_cofix_at_sort
+  exact (algo_type_conversion hRelExcl gaps hNoSortSProp hArityReach
            hCoFixReindex hRelUniq
            assembled_O3A assembled_O3D hConstructReindex hProjIndices).
 Qed.
