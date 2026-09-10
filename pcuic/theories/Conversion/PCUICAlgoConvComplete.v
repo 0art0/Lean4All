@@ -81,7 +81,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
      PCUICWfUniverses PCUICSN PCUICNormal
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
-     PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity.
+     PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -116,30 +117,14 @@ Context (hSR : whred1_subject_reduction (Σ := Σ)).
     reduction. *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
-(** Weak head normalisation, in the form [cc_red] consumes.  NOT a gap: this
-    is [whnf_of] of Conversion/PCUICAlgoConvSym.v, proved there from
-    [NormalizationIn] and the five progress residues of
-    Conversion/PCUICNoBlock.v.  It is restated as a hypothesis so that this
-    file does not inherit that file's whole context. *)
-Context (hWhnfOf : forall Γ A t,
-            Σ ;;; Γ |- t : A -> ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u).
+Context (hWhnfOf : WhnfOfStatement Σ).
 
-(** Well-typedness of both sides of a specification conversion.  NOT a gap:
-    this is [cumulSpec0_typing] of PCUICCumulTyping.v, which is proved and
-    ends in [Qed], modulo the [cumul_typing_gaps] record its clients supply.
-    Restated here so that this file does not take that record. *)
-Context (hSpecTyped : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤S[pb] u : A ->
-            (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A)).
+Context (hSpecTyped : SpecTypedStatement Σ).
 
-(** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v, three of
-    whose five global-head cases are closed on this branch. *)
-Context (hValid : forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s).
+Context (hValid : ValidSortStatement Σ).
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-Context (hO4 : forall Γ pb t u A B s,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
-            Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
+Context (hO4 : AlgoTypeConversionAtStatement Σ).
 
 (** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is
     this statement verbatim, ending in [Qed.] under no hypothesis beyond [cf]
@@ -164,100 +149,8 @@ Definition hO6 : @ConvImpliesCumulStatement cf := @conv_implies_cumul cf.
 (*  NORMALIZATION assumption is spent.                                        *)
 (* ========================================================================== *)
 
-(** Reflexivity of the checking layer.  This is the shape the owner asked for,
-    and it is the ONE hypothesis this file parks in place of the removed rule.
 
-    ** The recursion it stands for, and its measure
-
-    Given [Σ ;;; Γ |- t : A]: normalise [A] to a weak head normal form [B]
-    with [hWhnfOf], retype [t] at [B] with [retype_along_red], normalise [t]
-    to a weak head normal form [t'], and case on the shapes of [B] and [t'].
-    Every branch that closes does so by a rule of [conv_whnf] whose premises
-    compare STRICT SUBTERMS of [t'] (and, at [cd_Prod], [cd_eta_fun] and
-    [cd_CoFix], in an EXTENDED context), recursively at the checking layer.
-
-    So the recursion is not structural in [t]: the subterms are subterms of
-    [t'], the weak head normal form, and [t'] is not a subterm of [t].  The
-    measure is the LEXICOGRAPHIC pair
-
-        (the ordinal height of [Acc (cored Σ Γ) t],  size t)
-
-    ordered lexicographically, which is well founded because
-
-      - the first component exists on every well typed term: that is exactly
-        [normΣ : NormalizationIn Σ], which on this branch is
-        [Acc (cored Σ Γ) t] for well typed [t];
-      - normalising [t] to [t'] either leaves [t] alone or takes at least one
-        [whred1] step, and [whred1_red1] makes that a [red1] step, hence a
-        [cored] step, so the first component strictly decreases and the second
-        may do anything;
-      - passing from [t'] to a strict subterm [s] leaves the first component
-        no larger, since [red1] is a congruence, so a reduction sequence out
-        of [s] lifts to one out of [t'] of the same length, and it makes the
-        second component strictly smaller;
-      - extending the context is harmless for the same reason: [red1] under a
-        binder is a [red1] of the whole term, so the height of a subterm in
-        [Γ ,, d] is bounded by the height of the term in [Γ].
-
-    Nothing in the argument needs confluence, and nothing needs a canonical
-    FULL normal form; contrast [NeutralAtProdStatement] of section 5, whose
-    natural measure is the number of products in a normal form of the TYPE,
-    which this development cannot speak of.
-
-    ** Why it is parked here rather than proved
-
-    Not for want of the measure: for want of INVERSION OF TYPING at a weak
-    head normal form.  Every branch of the case analysis has to read the
-    premises of its rule off the typing derivation of [t'] at [B], and this
-    branch has no inversion principles beyond [inversion_Sort_wf] and
-    [inversion_Prod_codom] of PCUICValidity.v.  Concretely:
-
-      - [B] a sort, [t'] a sort: [cd_Sort] wants
-        [compare_sort Σ Cumul (Sort.super s0) S] from [tSort s0 : tSort S],
-        which is inversion at a sort through [type_Cumul];
-      - [B] a sort, [t'] a product: [cd_Prod] wants the two sorts of the
-        domain and codomain AND the bound on [Sort.sort_of_product], which is
-        inversion at a product through [type_Cumul];
-      - [B] a sort, [t'] an applied inductive: [cd_Ind] wants
-        [declared_inductive], [consistent_instance_ext] and a TYPE FOR EVERY
-        ARGUMENT, which is inversion at an inductive spine, i.e. a
-        [typing_spine] this build does not have (PCUICSpine.v is not in
-        pcuic/_RocqProject.in);
-      - [B] an applied inductive, [t'] a constructor spine: [cd_Construct],
-        the same at [declared_constructor];
-      - [t'] a cofixpoint: [cd_CoFix] wants the guard, the two [All]s and
-        [wf_cofixpoint], which is inversion at [tCoFix];
-      - [t'] NEUTRAL: the [cd_ne] family, which wants reflexivity of the
-        NEUTRAL judgement, a second mutual induction structural on the [whne]
-        derivation ([cn_Rel], [cn_Const], [cn_App], [cn_Case], [cn_Proj],
-        [cn_Fix], [cn_CoFix]); [cn_App] alone wants the head's inferred type
-        exposed as a [tProd], which is inversion at [tApp].  Its BASE CASE is
-        an exception and is discharged: [refl_at_tRel].
-
-    Three branches are NOT of that species and they are settled below.
-
-      - [t'] a VARIABLE, at ANY type: [refl_at_tRel], free, [cn_Rel] taking
-        its inferred type from a typing premise.
-      - [B] a product, [t'] a LAMBDA is FREE: [refl_eta_lambda].
-      - [B] a product, [t'] NOT a lambda is the residue, and it is NOT
-        [NeutralAtProdStatement] alone; see [refl_at_prod_neutral] and the
-        note above it.
-
-    ** Refutation attempted
-
-    Every variable of the statement occurs in the premise [Σ ;;; Γ |- t : A],
-    so the shape that refuted [hProjTy], [hProjTypes] and the five other
-    statements of TO_REVIEW.md sections 47, 56, 58, 81, 83 and 84, a variable
-    universally quantified that occurs only in the conclusion, does not apply:
-    there is no such variable.  Nor is the statement vacuous or too strong: it
-    is [cumul_Refl] of [cumulSpec0] read algorithmically, it is provable in
-    logrel-mltt (Properties.agda's [refl~], [reflConv↑] and [reflConv↓], by
-    exactly the recursion described above), and the three branch lemmas below
-    exhibit three of its cases discharged. *)
-Definition AlgoReflStatement : Type :=
-  forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
-
-Context (hRefl : AlgoReflStatement).
+Context (hRefl : AlgoReflStatement Σ).
 
 (** A weak head normal form is the endpoint of its own [red_typed] sequence.
     [red_typed_tSort] and [red_typed_tProd] of
@@ -1069,45 +962,6 @@ Proof using hrel hRefl wfΣ hSR hO2 hO4 hWhnfOf.
   exact (hO6 Σ Γ A1 A (tSort s) (whred1_algo_sym hS hA st)).
 Qed.
 
-(** The substitution congruence at a LET binding, and the ONE thing goal 12 is
-    missing.  Everything else about [cumul_LetIn] is discharged below: both
-    subjects zeta step and so does the conclusion type, and the two lemmas
-    above absorb all three steps.  What is left is that the induction
-    hypothesis compares [u] and [u'] in [Γ ,, vdef na t ty] while the goal
-    compares [u {0 := t}] with [u' {0 := t'}] in [Γ].
-
-    NOT proved, and not provable by induction on the algorithmic derivation.
-    Conversion/PCUICAlgoConvSubst.v settles that in its header: weak head
-    normal forms are not stable under substitution, so every rule of
-    [conv_whnf] carrying a normal form premise is unreplayable, and the two
-    neutral judgements are not even stable AS STATEMENTS.  That file obtains
-    the algorithmic congruence only by routing through the declarative one and
-    back, and the way back is (O8), which is what this file is proving.  Its
-    declarative counterpart, [cumulSpec0_subst0], is proved there outright, so
-    this statement is a consequence of (O9) and not an independent axiom.
-
-    Tied to the rule's data, as rule 2 of this development demands: each of
-    [Γ], [na], [t], [t'], [ty], [codom], [u] and [u'] occurs in a premise, so
-    the refutation that caught [hProjTy] and [hProjTypes], a variable
-    universally quantified but occurring only in the conclusion, has nothing
-    to attack.  Two instantiations were tried against it and neither refutes
-    it: at [t' := t] and [u' := u] the conclusion is reflexivity at
-    [u {0 := t}], which [complete_Refl] proves; at [u := tRel 0],
-    [u' := tRel 0] and [codom := lift0 1 ty] the conclusion is the premise
-    [Σ ;;; Γ ⊢ t ≤A[Conv] t' : ty] back again.  The conclusion is also well
-    typed on the right, which is the other way a statement of this shape goes
-    wrong: [u'] is typed at [codom] in [Γ ,, vdef na t ty] and [t'] is only
-    CONVERTIBLE to [t], but conversion of contexts types [u'] in
-    [Γ ,, vdef na t' ty] as well, so [u' {0 := t'}] is typed at
-    [codom {0 := t'}], which is convertible to the index above. *)
-Definition ConvCheckSubstLetStatement : Type :=
-  forall Γ na t t' ty codom u u',
-    Σ ;;; Γ |- t : ty -> Σ ;;; Γ |- t' : ty ->
-    Σ ;;; Γ ,, vdef na t ty |- u : codom ->
-    Σ ;;; Γ ,, vdef na t ty |- u' : codom ->
-    Σ ;;; Γ ⊢ t ≤A[Conv] t' : ty ->
-    Σ ;;; Γ ,, vdef na t ty ⊢ u ≤A[Conv] u' : codom ->
-    Σ ;;; Γ ⊢ u {0 := t} ≤A[Conv] u' {0 := t'} : codom {0 := t}.
 
 (** [cumul_LetIn], goal 12, modulo that one statement.  The conclusion type
     [tLetIn na t ty codom] is itself a zeta redex, so the type is stepped by
@@ -1116,7 +970,7 @@ Definition ConvCheckSubstLetStatement : Type :=
     which is [retype_along_red] along the one step sequence.  As in
     [complete_step], the induction hypothesis is at [Conv] and the conclusion
     at [pb], and (O6) covers the difference. *)
-Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement)
+Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement Σ)
   {Γ pb na na' t t' ty ty' codom s u u'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ
@@ -1172,17 +1026,12 @@ Qed.
 (*  layer, with no confluence and no normalisation anywhere in the argument.  *)
 (* ========================================================================== *)
 
-Definition ConvWhnfTransStatement : Type :=
-  forall Γ pb t u v A,
-    whnf Σ Γ A -> whnf Σ Γ t -> whnf Σ Γ u -> whnf Σ Γ v ->
-    Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ u ≤D[pb] v : A ->
-    Σ ;;; Γ ⊢ t ≤D[pb] v : A.
 
 (** Transitivity of the checking layer, from transitivity at the whnf layer.
     The whole content is the two applications of [whnf_unique]: one pins the
     type both derivations normalise to, the other pins the normal form of the
     middle term. *)
-Theorem conv_check_trans (hD : ConvWhnfTransStatement) {Γ pb t u v A} :
+Theorem conv_check_trans (hD : ConvWhnfTransStatement Σ) {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
   Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
@@ -1206,7 +1055,7 @@ Qed.
 (** [cumul_Trans], goal 1, is then [conv_check_trans] on the two induction
     hypotheses.  The closedness premise is not used: it is there for the
     specification's own bookkeeping. *)
-Lemma complete_Trans (hD : ConvWhnfTransStatement) {Γ pb t u v A} :
+Lemma complete_Trans (hD : ConvWhnfTransStatement Σ) {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
   Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
@@ -1229,39 +1078,6 @@ Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
 (*  statement, and the three shapes that already have a rule are discharged.  *)
 (* ========================================================================== *)
 
-(** The product shape, which is eta.  Not proved: eta expanding a neutral at a
-    function type produces a comparison at the codomain whose subjects are one
-    application longer, and the recursion terminates on the remaining arity of
-    the type rather than on either derivation, so it needs a measure this file
-    does not have.  Every piece of the conclusion is tied to a premise (the
-    two subjects to their typings and their neutrality, the type to both
-    typings), so the shape of refutation that caught [hProjTy] and
-    [hProjTypes], a variable quantified but occurring only in the conclusion,
-    does not apply: the only such variable is the inferred type [M], and it
-    occurs in the [~W] premise.
-
-    ** Where the measure would have to come from
-
-    [NormalizationIn] on this branch is [Acc (cored Σ Γ)] on well typed terms,
-    that is STRONG normalisation of [red1], so a measure exists in principle:
-    the number of products in a normal form of the type.  What is missing is a
-    way to speak of THE normal form.  The development has a deterministic WEAK
-    HEAD strategy and deliberately no confluence, so a term has one weak head
-    normal form but no canonical full normal form, and the natural measure is
-    not definable without either confluence or a deterministic full reduction.
-    This appears to be the only place in the development where one of those
-    two is actually needed; everywhere else, [whred1_det] and [whnf_unique]
-    have been enough, including for transitivity (section 4).  Note the
-    contrast with the [cumul_Ind] case at a product type, section 6, where the
-    number of eta steps is the remaining arity of the inductive, a natural
-    number read off the declaration, so no such measure is needed there. *)
-Definition NeutralAtProdStatement : Type :=
-  forall Γ pb t u na A0 B0 M,
-    whne Σ Γ t -> whne Σ Γ u ->
-    Σ ;;; Γ |- t : tProd na A0 B0 ->
-    Σ ;;; Γ |- u : tProd na A0 B0 ->
-    Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
-    Σ ;;; Γ ⊢ t ≤D[pb] u : tProd na A0 B0.
 
 (* -------------------------------------------------------------------------- *)
 (** ** The two branches of reflexivity at a PRODUCT type                       *)
@@ -1338,7 +1154,7 @@ Qed.
     goal 5's, recorded in section 6 as [cumul_Ind] at a type whose weak head
     normal form is a product, and the measure there is available (the remaining
     arity, read off the declaration) where [NeutralAtProdStatement]'s is not. *)
-Lemma refl_at_prod_neutral (hProdNe : NeutralAtProdStatement)
+Lemma refl_at_prod_neutral (hProdNe : NeutralAtProdStatement Σ)
   {Γ t na A0 B0 M} :
   whne Σ Γ t -> Σ ;;; Γ |- t : tProd na A0 B0 ->
   Σ ;;; Γ ⊢ t ~W[Conv] t ▹ M ->
@@ -1347,17 +1163,6 @@ Proof using Type.
   intros w ht h. exact (hProdNe Γ Conv t t na A0 B0 M w w ht ht h).
 Qed.
 
-(** The four shapes of a weak head normal TYPE.  [whnf] has eight rules; the
-    four this rules out ([tLambda], a constructor spine, a cofixpoint spine
-    and a primitive) are not types, so the statement is inversion of typing at
-    a sort and nothing about conversion.  It is the same species as
-    [no_type_former_at_prod] and [no_junk_at_ind], which this development
-    already parks. *)
-Definition WhnfTypeShapeStatement : Type :=
-  forall Γ A s,
-    whnf Σ Γ A -> Σ ;;; Γ |- A : tSort s ->
-    ((∑ s0, A = tSort s0) + (∑ na A0 B0, A = tProd na A0 B0))
-    + ((∑ i univ args, A = mkApps (tInd i univ) args) + whne Σ Γ A).
 
 (** [WhnfTypeShapeStatement] is NOT a new species of debt.
     Conversion/PCUICWhnfTypeShape.v proves it, [whnf_type_shape], from three
@@ -1372,14 +1177,14 @@ Definition WhnfTypeShapeStatement : Type :=
 Definition whnf_type_shape_of
   (hCtor : @no_ctor_spine_type_at_sort cf Σ)
   (hLam : @no_lambda_at_sort cf Σ)
-  (hCoFix : @no_cofix_spine_at_sort cf Σ) : WhnfTypeShapeStatement
+  (hCoFix : @no_cofix_spine_at_sort cf Σ) : WhnfTypeShapeStatement Σ
   := @whnf_type_shape cf Σ wfΣ hCtor hLam hCoFix.
 
 (** Two neutrals with a neutral comparison are comparable at ANY well formed
     type.  Three of the four shapes are one of the algorithm's own rules; the
     fourth is eta. *)
 Theorem neutral_at_any_type
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb t u A M s} :
   whnf Σ Γ A -> Σ ;;; Γ |- A : tSort s ->
   whne Σ Γ t -> whne Σ Γ u ->
@@ -1400,7 +1205,7 @@ Qed.
     the type is normalised first, the two neutrals are already weak head
     normal forms, and [neutral_at_any_type] closes at the normal form. *)
 Theorem neutral_conv_check
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb t u A M} :
   whne Σ Γ t -> whne Σ Γ u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
@@ -1430,7 +1235,7 @@ Qed.
     at whatever type the two subjects have.  This is the interface the six
     neutral cases of (O8) use. *)
 Theorem ne_to_check
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb t u M A sM} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ M ->
   Σ ;;; Γ |- M : tSort sM ->
@@ -1463,7 +1268,7 @@ Qed.
     at such a variable reflexivity is the reduction case rather than this
     one. *)
 Lemma refl_at_tRel
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ n A} :
   whne Σ Γ (tRel n) -> Σ ;;; Γ |- tRel n : A ->
   Σ ;;; Γ ⊢ tRel n ≤A[Conv] tRel n : A.
@@ -1477,7 +1282,7 @@ Qed.
     neutral, [wh_delta] unfolds it, so that half of the rule is a reduction
     case and not this one; see section 6. *)
 Lemma complete_Const_opaque
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb c decl u u'} :
   wf_local Σ Γ ->
   declared_constant Σ c decl ->
@@ -1515,7 +1320,7 @@ Qed.
 
 (** [cumul_Fix], goal 15, CLOSED. *)
 Lemma complete_Fix
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
   {Γ pb mfix mfix' idx decl} :
   nth_error mfix idx = Some decl ->
   wf_local Σ Γ ->
@@ -1756,37 +1561,14 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hValid.
       exact heta.
 Qed.
 
-(** The residue of the TRANSPARENT half of [cumul_Const]: two instantiations
-    of the same constant body are convertible when the two instances are
-    positionwise equal.  This is congruence of the algorithm under universe
-    instance substitution, and it is not derivable from the rules here: the
-    two bodies are arbitrary terms differing only in their instances, and no
-    rule of [conv_whnf] relates two such terms without descending into them.
-
-    Every variable of the conclusion is pinned by a premise: [body] by
-    [cst_body], [decl] and [c] by [declared_constant], both instances by their
-    consistency premises and by [cmp_universe_instance], and the type by the
-    typing premise.  The refutation shape that caught [hProjTy] and
-    [hProjTypes], a variable quantified but occurring only in the conclusion,
-    therefore has nothing to attack.  At [u' := u] it degenerates to
-    reflexivity at [body@[u]], which [complete_Refl] proves. *)
-Definition ConstBodyInstanceStatement : Type :=
-  forall Γ c decl u u' body,
-    declared_constant Σ c decl ->
-    decl.(cst_body) = Some body ->
-    consistent_instance_ext Σ decl.(cst_universes) u ->
-    consistent_instance_ext Σ decl.(cst_universes) u' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
-    Σ ;;; Γ ⊢ body@[u] ≤A[Conv] body@[u'] : decl.(cst_type)@[u].
 
 (** [cumul_Const], goal 8, CLOSED, in its two halves.  An OPAQUE constant is
     neutral and goes through [ne_to_check]; a TRANSPARENT one is not, since
     [wh_delta] unfolds it, so both sides take one strategy step and
     [cc_red_prepend] reduces the case to the two instantiated bodies. *)
 Lemma complete_Const
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
-  (hInst : ConstBodyInstanceStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
+  (hInst : ConstBodyInstanceStatement Σ)
   {Γ pb c decl u u'} :
   wf_local Σ Γ ->
   declared_constant Σ c decl ->
@@ -1810,60 +1592,11 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid.
   - exact (complete_Const_opaque hProdNe hShape hwf hd hb hc hc' hcmp).
 Qed.
 
-(** ** 5c. Record eta, goal 29
-
-    The residue here is the CONVERSE of (O10).  (O10) says the pairwise
-    comparison of projections implies the specification's single comparison of
-    two rebuilt records, and its comment in PCUICAlgoConv.v says in as many
-    words: "Stated in the direction the easy direction needs; the converse is
-    what the hard direction will need."  This is the hard direction, so what is
-    needed is the converse, and it is stated here rather than assumed silently.
-
-    It carries the normalisation, and it has to.  [cd_eta_record] demands both
-    subjects be weak head normal forms, and the peeling of section 5b does not
-    help: the two rebuilt records are CONSTRUCTOR SPINES, which are already
-    weak head normal and never step, so no strategy step relates the record
-    built over [t] to the one built over the normal form of [t].  Moving
-    between them is a congruence, not a reduction, which is why the statement
-    takes the two reductions as premises and returns the [Alli] at the normal
-    forms.
-
-    Every variable of the conclusion is pinned by a premise: [args] and [univ]
-    by the two typings, [idecl] and [mdecl] by [declared_projection], and [t']
-    and [u'] by the two [red_typed] premises.  The refutation shape that caught
-    [hProjTy] and [hProjTypes] therefore has nothing to attack.  The length
-    equation is returned rather than assumed because it is not available at
-    this rule: [cumul_η_record] does not carry it, while [cd_eta_record] needs
-    it, and it is a fact about the inductive's arity, not about conversion. *)
-Definition EtaRecordConverseStatement : Type :=
-  forall Γ t u t' u' p mdecl idecl cdecl pdecl univ args,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    Σ ;;; Γ |- t : mkApps (tInd p.(proj_ind) univ) args ->
-    Σ ;;; Γ |- u : mkApps (tInd p.(proj_ind) univ) args ->
-    red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) univ) args) t t' ->
-    whnf Σ Γ t' ->
-    red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) univ) args) u u' ->
-    whnf Σ Γ u' ->
-    Σ ;;; Γ ⊢ mkApps (tConstruct p.(proj_ind) 0 univ)
-                (args ++ mapi (fun i _ =>
-                   tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
-                   idecl.(ind_projs))
-         ≤A[Conv] mkApps (tConstruct p.(proj_ind) 0 univ)
-                (args ++ mapi (fun i _ =>
-                   tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u)
-                   idecl.(ind_projs))
-         : mkApps (tInd p.(proj_ind) univ) args ->
-    (#|args| = mdecl.(ind_npars))
-    × Alli (fun i pd =>
-              Σ ;;; Γ ⊢ tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t'
-                   ≤A[Conv] tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u'
-                   : subst0 (t' :: List.rev args) pd.(proj_type)@[univ])
-           0 idecl.(ind_projs).
 
 (** [cumul_η_record], goal 29.  The type is an applied inductive, hence
     already a weak head normal form, so [cc_red] only has to normalise the two
     subjects; the rest is the residue above and [cd_eta_record]. *)
-Lemma complete_eta_record (hEtaRec : EtaRecordConverseStatement)
+Lemma complete_eta_record (hEtaRec : EtaRecordConverseStatement Σ)
   {Γ pb t u p mdecl idecl cdecl pdecl univ args} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   Σ ;;; Γ |- t : mkApps (tInd p.(proj_ind) univ) args ->
@@ -1980,139 +1713,9 @@ Proof using hWhnfOf.
   depelim r; [exfalso; exact (hnw wv)|]. eexists; eassumption.
 Qed.
 
-(** The inferred type of a neutral comparison whose left subject has an
-    applied inductive type is again an applied inductive of the SAME
-    inductive, with a spine of the same length, and is itself a type of that
-    subject.  This is what [cd_ne_ind] does not say: it leaves [M]
-    existential, and (O14), [NeTypeEqStatement] of
-    Conversion/PCUICAlgoConv.v, is the principle it belongs to.
 
-    ** The refutation this shape dodges
 
-    The statement one would rather have is the RETARGETING,
-    [t ~W[Conv] u ▹ M -> Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-     t ~W[Conv] u ▹ mkApps (tInd i univ) args], and that one is FALSE.  Take a
-    record [R] with one parameter and a fixpoint [mfix] whose [dtype] is
-    [R (2+2)], at an index [idx] with [nth_error mfix idx = Some decl]; a bare
-    fixpoint is neutral, [whne_tFix_bare], and [tFix mfix idx] has type [R 4]
-    by [type_Cumul].  [cn_Fix] PINS the inferred type to [decl.(dtype)], and
-    [cnw_red] can only weak head reduce it, while [R (2+2)] is an applied
-    inductive and so already a normal form: no reduction takes it to [R 4].
-    So every premise of the retargeting holds and its conclusion is
-    underivable.  Keeping the inferred type EXISTENTIAL and asking only for
-    its shape is what survives that counterexample, which satisfies this
-    statement with [M := R (2+2)]: same inductive, same spine length, and a
-    type of the subject.
 
-    Every variable of the conclusion is pinned by a premise ([M] by the [~W]
-    premise, [i], [univ] and [args] by the typing premise), so the shape that
-    caught [hProjTy] and [hProjTypes], a variable quantified but occurring
-    only in the conclusion, has nothing to attack either. *)
-Definition NeutralIndTypeStatement : Type :=
-  forall Γ t u i univ args M,
-    whne Σ Γ t -> whne Σ Γ u ->
-    Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-    Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
-    ∑ univ' args',
-      (M = mkApps (tInd i univ') args') × (#|args'| = #|args|)
-      × (Σ ;;; Γ |- t : M).
-
-(** The type of a projection out of an IRRELEVANT record is itself
-    irrelevant.  This is the [cd_PI] branch, and it is the one branch of the
-    case that is not about conversion at all: nothing in
-    [declared_projection] constrains the sort of a field relative to the sort
-    of the record, so this is a property of the well formedness of the
-    inductive DECLARATION, and it is parked as such rather than derived.  It
-    holds in the theory this development targets, where a structure in an
-    irrelevant sort eliminates only into irrelevant sorts, so a record with a
-    relevant field admits no projection; PCUIC's [declared_projection] does
-    not record that restriction.
-
-    Nothing about conversion appears in it, so the irrelevance refutation
-    that killed "two neutrals are related only by a neutral comparison" has
-    no purchase, and every variable of the conclusion is pinned by a premise:
-    [c] by its typing, [mdecl], [idecl] and [pdecl] by [declared_projection],
-    [u] and [args] by the typing of [c].  With [complete_PI] it closes the
-    branch outright. *)
-Definition ProjIrrelevantStatement : Type :=
-  forall Γ p mdecl idecl cdecl pdecl u args c,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    #|args| = ind_npars mdecl ->
-    Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
-    is_irrelevant typing Σ Γ (mkApps (tInd p.(proj_ind) u) args) ->
-    is_irrelevant typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
-
-(** The type of a projection is stable, up to [Cumul], under weak head
-    reduction of the SCRUTINEE.  Three of the six branches need it, because
-    the conclusion type of [cumul_Proj] is built from the scrutinee [c] while
-    every rule of [conv_whnf] that applies speaks of its normal form [cn].
-
-    This is NOT the refutable "a comparison may be taken at any type index":
-    the two types here are tied to each other by the reduction [c ⇝w* cn]
-    that is a premise, and are not two types that happen to share a subject.
-    (That refutation, for the record, is at [Cumul]:
-    [tSort Type0 ≤A[Cumul] tSort Type1 : tSort Type2] holds by [cd_Sort],
-    whose bound is [super Type1 <= Type2], while the same comparison at
-    [tSort Type1] would need [super Type1 <= Type1].)  At [cn = c] it
-    degenerates to reflexivity at the projection type, which [complete_Refl]
-    proves from the sort typing premise.
-
-    It is parked rather than proved for the reason
-    Conversion/PCUICAlgoConvSubst.v records at [ConvCheckSubstLetStatement]:
-    it is a substitution congruence, here along a reduction of one of the
-    substituted terms, and the algorithmic relation admits none, weak head
-    normal forms not being stable under substitution.  [hO2] and
-    [red_typed_cumulSpec0] give the corresponding SPECIFICATION comparison at
-    once; turning that into an algorithmic one is (O8), which is what this
-    file is proving. *)
-Definition ProjTypeRedStatement : Type :=
-  forall Γ p mdecl idecl cdecl pdecl u args c cn s,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    #|args| = ind_npars mdecl ->
-    Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
-    red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) u) args) c cn ->
-    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
-    Σ ;;; Γ ⊢ subst0 (cn :: List.rev args) pdecl.(proj_type)@[u]
-         ≤A[Cumul] subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s.
-
-(** When the two normal forms make both projections REDEXES, the two
-    contracta are comparable at the projection's type.  This is the
-    [cd_Construct] and [cd_CoFix] branches at once: those are the only two
-    shapes a weak head normal scrutinee can have that let [tProj] step, by
-    [wh_proj] and by [wh_cofix_proj] respectively, [wh_proj_c] being ruled
-    out by the scrutinee being normal.
-
-    Neither branch is free.  At [cd_Construct] the two contracta are the two
-    projected FIELDS, and the rule's [All3] compares the two spines at a list
-    [typs] that the rule constrains in no way at all, so nothing ties the
-    field comparison to the projection's type; recovering it means knowing
-    that a well typed constructor spine has its arguments at the
-    constructor's own argument types, which is the constructor spine analysis
-    of PCUICConstructSpine.v and not conversion.  At [cd_CoFix] the two
-    contracta are [tProj p (mkApps fn args)] for the two unfoldings, so the
-    branch is a CORECURSIVE step: it reduces the case to itself at a larger
-    term, and closing it needs the guarded coinduction this file does not
-    have.
-
-    The conclusion is pinned to the projection's OWN type and not asked at an
-    arbitrary common type of the two contracta, which is what keeps the
-    irrelevance refutation away: at an arbitrary type the statement would say
-    that a comparison holding at one type holds at any other the two subjects
-    have, and [cd_PI] refutes that.  Every variable of the conclusion is
-    pinned by a premise: [arg] and [arg'] by the two step premises, [cn] and
-    [cn'] by the [conv_whnf] premise and their typings, [u] and [args] by
-    those typings, [pdecl] by [declared_projection]. *)
-Definition ProjStepStatement : Type :=
-  forall Γ p mdecl idecl cdecl pdecl u args cn cn' arg arg',
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    #|args| = ind_npars mdecl ->
-    whnf Σ Γ cn -> whnf Σ Γ cn' ->
-    Σ ;;; Γ |- cn : mkApps (tInd p.(proj_ind) u) args ->
-    Σ ;;; Γ |- cn' : mkApps (tInd p.(proj_ind) u) args ->
-    Σ ;;; Γ ⊢ cn ≤D[Conv] cn' : mkApps (tInd p.(proj_ind) u) args ->
-    Σ ;;; Γ |- tProj p cn ⇝w arg -> Σ ;;; Γ |- tProj p cn' ⇝w arg' ->
-    Σ ;;; Γ ⊢ arg ≤A[Conv] arg'
-         : subst0 (cn :: List.rev args) pdecl.(proj_type)@[u].
 
 (** The two branches whose projections are redexes, [cd_Construct] and
     [cd_CoFix], share this shape: the scrutinee's normal form is not neutral,
@@ -2121,7 +1724,7 @@ Definition ProjStepStatement : Type :=
     [ProjStepStatement] at the normal form's own projection type, moved to
     the conclusion type by (O4) and [ProjTypeRedStatement]. *)
 Lemma complete_Proj_step
-  (hProjTyRed : ProjTypeRedStatement) (hProjStep : ProjStepStatement)
+  (hProjTyRed : ProjTypeRedStatement Σ) (hProjStep : ProjStepStatement Σ)
   {Γ pb p mdecl idecl cdecl pdecl u args c cn cn'} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   #|args| = ind_npars mdecl ->
@@ -2157,11 +1760,11 @@ Qed.
     two [ne_to_check] carries.  The six branches are the ones the banner of
     this section lists. *)
 Lemma complete_Proj
-  (hProdNe : NeutralAtProdStatement) (hShape : WhnfTypeShapeStatement)
-  (hNeInd : NeutralIndTypeStatement)
-  (hProjIrrel : ProjIrrelevantStatement)
-  (hProjTyRed : ProjTypeRedStatement)
-  (hProjStep : ProjStepStatement)
+  (hProdNe : NeutralAtProdStatement Σ) (hShape : WhnfTypeShapeStatement Σ)
+  (hNeInd : NeutralIndTypeStatement Σ)
+  (hProjIrrel : ProjIrrelevantStatement Σ)
+  (hProjTyRed : ProjTypeRedStatement Σ)
+  (hProjStep : ProjStepStatement Σ)
   {Γ pb p c c' u mdecl idecl cdecl pdecl args} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   #|args| = ind_npars mdecl ->
@@ -2370,166 +1973,16 @@ Proof using Type.
       |exact (whne_tCoFix_False (args := []) hy)].
 Qed.
 
-(** The branch [cn_Case] was written for: two NEUTRAL scrutinees, comparable
-    at the scrutinee type, make the two case terms comparable.  It is parked
-    whole, because [cn_Case] wants five things this case does not have, and
-    each of the five is a known open item rather than a step of the argument.
 
-    - The FOUR MIRROR premises, the return type judgement, the side
-      conditions and the branch typing at the right hand predicate [p'].
-      [cumul_Case] carries them only at [p].  They are inversion of the
-      typing of [tCase ci p' c' brs'], which this file has (from
-      [hSpecTyped]) but at the LEFT hand type [mkApps ptm (indices ++ [c])],
-      so the inversion has to peel a [type_Cumul] first; the design note at
-      [cn_Case] in Conversion/PCUICAlgoConv.v records why the rule carries
-      them.
-    - The SWAPPED scrutinee premise, [c' ~W[Conv] c] at the [p'] spine.  This
-      is the fourth mirror, and it is exactly what
-      [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v derives
-      from the parked [hCaseSym]; TO_REVIEW.md sections 56 and 58 record how
-      it was found.  It is symmetry, (O5), and not something the induction
-      hypothesis at the scrutinee supplies.
-    - The forward scrutinee premise at the RIGHT type.  The induction
-      hypothesis gives a checking comparison, and the neutral one it yields
-      through [cd_ne_ind] infers a type of its own that the rule leaves
-      existential; [cn_Case] pins the type to [p]'s own instance and
-      parameters.  This is the same obstruction [NeutralIndTypeStatement] of
-      section 5d isolates, and the same refutation applies to the naive
-      repair of retargeting a neutral comparison to another type.
 
-    Every variable of the conclusion is pinned by a premise: [cn] and [cn']
-    by their typings and by the [conv_whnf] premise, [c] by the two typings
-    of the case terms, [p'], [brs'] and [typs] by [cumul_predicate] and
-    [cumul_branches], [indices] by the side conditions.  The conclusion is at
-    the specification rule's OWN type and not at an arbitrary common type of
-    the two case terms, which is what keeps the irrelevance refutation away:
-    at an arbitrary type the statement would say that a comparison holding at
-    one type holds at any other the two subjects have, and [cd_PI] refutes
-    that. *)
-Definition CaseNeutralStatement : Type :=
-  forall Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl,
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl
-                         idecl indices predctx ->
-    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
-                       ptm brs ->
-    cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
-                    (compare_universe Σ Conv) Γ p p' pty ps ->
-    cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs'
-                   typs ->
-    Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    whne Σ Γ cn -> whne Σ Γ cn' ->
-    Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
-         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
-    Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
-    Σ ;;; Γ ⊢ tCase ci p cn brs ≤A[pb] tCase ci p' cn' brs'
-         : mkApps ptm (indices ++ [c]).
-
-(** Both case terms are redexes.  A weak head normal scrutinee that is not
-    neutral leaves [wh_case] blocked, so the step is [wh_iota], [wh_iota_irrel]
-    or [wh_cofix_case], and the statement says the two contracta are
-    comparable at the case's own type.
-
-    Neither of the two ways it arises is free.  At [wh_iota] the contracta are
-    the two [iota_red]s, and relating them means relating the branch bodies at
-    the branch type, which [cumul_branches] gives at the type list [typs] that
-    the rule constrains in no way at all, and instantiating the branch context
-    with the constructor's arguments, which is the constructor spine analysis
-    of PCUICConstructSpine.v and not conversion.  At [wh_cofix_case] the
-    contracta are two case terms again, on the two unfoldings, so the branch
-    is a CORECURSIVE step and closing it needs the guarded coinduction this
-    file does not have.  [wh_iota_irrel] is goal 21's own rule, which section
-    6 already records as the one reduction rule that is not a strategy step.
-
-    Every variable of the conclusion is pinned: [v] and [v'] by the two step
-    premises, and the type by the same premises that pin it in
-    [CaseNeutralStatement]. *)
-Definition CaseStepStatement : Type :=
-  forall Γ ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl v v',
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl
-                         idecl indices predctx ->
-    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
-                       ptm brs ->
-    cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
-                    (compare_universe Σ Conv) Γ p p' pty ps ->
-    cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs'
-                   typs ->
-    whnf Σ Γ cn -> whnf Σ Γ cn' ->
-    Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
-         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
-    Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
-    Σ ;;; Γ |- tCase ci p cn brs ⇝w v ->
-    Σ ;;; Γ |- tCase ci p' cn' brs' ⇝w v' ->
-    Σ ;;; Γ ⊢ v ≤A[Conv] v' : mkApps ptm (indices ++ [c]).
-
-(** One case term is normal and the other steps.  [conv_whnf_ind_mixed] above
-    confines this to two rules, and its conclusion is a premise here so that
-    whoever discharges the statement starts from that confinement rather than
-    re-deriving it.
-
-    Under [cd_PI] the scrutinee type is irrelevant, one scrutinee is neutral
-    and the other is a constructor or cofixpoint spine, and this is goal 21's
-    obstruction in another guise: [wh_iota_irrel] fires on the spine and
-    nothing fires on the neutral, so the two sides are related only if the
-    case's own type is irrelevant too, which does not follow (a record in an
-    irrelevant sort may still eliminate into a relevant one).  Under
-    [cd_eta_record] the scrutinee type is a record, the two scrutinees are
-    related projectionwise, and again one side reduces while the other does
-    not.
-
-    Every variable of the conclusion is pinned by a premise, exactly as in
-    [CaseNeutralStatement], and the conclusion is at the specification rule's
-    own type for the same reason. *)
-Definition CaseMixedStatement : Type :=
-  forall Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl,
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl
-                         idecl indices predctx ->
-    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
-                       ptm brs ->
-    cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
-                    (compare_universe Σ Conv) Γ p p' pty ps ->
-    cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs'
-                   typs ->
-    whnf Σ Γ cn -> whnf Σ Γ cn' ->
-    Σ ;;; Γ |- cn : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ |- cn' : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ ⊢ cn ≤D[Conv] cn'
-         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    ((whne Σ Γ cn × (whne Σ Γ cn' -> False))
-     + ((whne Σ Γ cn -> False) × whne Σ Γ cn')) ->
-    (is_irrelevant typing Σ Γ
-       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
-     + (∑ pr mdecl0 idecl0 cdecl0 pdecl0,
-          declared_projection Σ pr mdecl0 idecl0 cdecl0 pdecl0
-          × (pr.(proj_ind) = ci.(ci_ind)))) ->
-    Σ ;;; Γ |- tCase ci p cn brs : mkApps ptm (indices ++ [c]) ->
-    Σ ;;; Γ |- tCase ci p' cn' brs' : mkApps ptm (indices ++ [c]) ->
-    Σ ;;; Γ ⊢ tCase ci p cn brs ≤A[pb] tCase ci p' cn' brs'
-         : mkApps ptm (indices ++ [c]).
 
 (** The three way split, at the two normalised scrutinees.  [hWhnfOf] is what
     decides which of the three outcomes obtains, on each side independently:
     the sequence it returns is empty exactly when the case term is already a
     weak head normal form. *)
 Lemma complete_Case_at_whnf
-  (hCaseNe : CaseNeutralStatement) (hCaseStep : CaseStepStatement)
-  (hCaseMix : CaseMixedStatement)
+  (hCaseNe : CaseNeutralStatement Σ) (hCaseStep : CaseStepStatement Σ)
+  (hCaseMix : CaseMixedStatement Σ)
   {Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
@@ -2594,8 +2047,8 @@ Qed.
     two case terms, (O13) absorbs them, and [complete_Case_at_whnf] does the
     rest.  No transitivity is used. *)
 Lemma complete_Case
-  (hCaseNe : CaseNeutralStatement) (hCaseStep : CaseStepStatement)
-  (hCaseMix : CaseMixedStatement)
+  (hCaseNe : CaseNeutralStatement Σ) (hCaseStep : CaseStepStatement Σ)
+  (hCaseMix : CaseMixedStatement Σ)
   {Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in

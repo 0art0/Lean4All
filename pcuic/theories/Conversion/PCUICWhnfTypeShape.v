@@ -59,7 +59,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICSN PCUICNormal
-     PCUICAlgoConv PCUICSortRelevance PCUICTypeShape.
+     PCUICAlgoConv PCUICSortRelevance PCUICTypeShape
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -171,13 +172,11 @@ Definition no_cofix_spine_at_sort : Type :=
 Definition no_prim_at_sort : Type :=
   forall Γ p S, Σ ;;; Γ |- tPrim p : tSort S -> False.
 
-(** The statement, restated here so that this file does not depend on
-    Conversion/PCUICAlgoConvComplete.v.  It is the same one, word for word. *)
-Definition WhnfTypeShapeStatement : Type :=
-  forall Γ A s,
-    whnf Σ Γ A -> Σ ;;; Γ |- A : tSort s ->
-    ((∑ s0, A = tSort s0) + (∑ na A0 B0, A = tProd na A0 B0))
-    + ((∑ i univ args, A = mkApps (tInd i univ) args) + whne Σ Γ A).
+(** The statement is [WhnfTypeShapeStatement] of
+    Conversion/PCUICOpenStatements.v.  It used to be restated here, word for
+    word, so that this file would not depend on
+    Conversion/PCUICAlgoConvComplete.v, which defined it; the two copies were
+    byte for byte identical and are now one. *)
 
 (** [no_prim_at_sort] is PROVED, and for a reason worth stating: [type_Prim]
     is commented out on this branch (see PCUICTyping.v, where the comment
@@ -250,7 +249,7 @@ Theorem whnf_type_shape
   (hCtor : @no_ctor_spine_type_at_sort cf Σ)
   (hLam : no_lambda_at_sort)
   (hCoFix : no_cofix_spine_at_sort) :
-  WhnfTypeShapeStatement.
+  WhnfTypeShapeStatement Σ.
 Proof using wfΣ.
   intros Γ A s w hA.
   destruct w as [t wne|s0|na A0 B0|na A0 t|i univ args|i k u args|mfix idx args|p].

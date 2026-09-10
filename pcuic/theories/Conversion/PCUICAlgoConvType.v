@@ -62,7 +62,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
-     PCUICSubstAudit.
+     PCUICSubstAudit
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -84,150 +85,21 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
 Context (gaps : cumul_typing_gaps Σ).
 
 Context (hSort : @no_sort_at_sProp cf Σ)
-        (hConstr : forall Γ i k u args S,
-            Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False)
-        (hRelUniq : forall Γ A s s',
-            Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
-            isSortRel s Irrelevant -> isSortRel s' Irrelevant).
+        (hConstr : NoCtorAtSortStatement Σ)
+        (hRelUniq : RelSortUniqueStatement Σ).
 
-(** The COFIXPOINT analogue of [hConstr]: a bare cofixpoint is not a type.
-    It rules out [cd_CoFix] as an explanation of a comparison whose type index
-    is a sort, exactly as [hConstr] rules out [cd_Construct].
-
-    NOT a new global assumption: PCUICRecordEta.v derives it from
-    [arity_reach_not_sort], the single residue [hConstr] already reduces to,
-    and Conversion/PCUICConvAssembly.v supplies both from that one hypothesis.
-    It is a [Context] here only because the derivation lives in a file that
-    depends on this one.  The argument is short: only [type_CoFix] and
-    [type_Cumul] can conclude at a bare [tCoFix], so the type is [dtype decl]
-    up to a chain of sort-indexed conversions, and [wf_cofixpoint] forces
-    [dtype decl] to be a telescope over an applied inductive, which is
-    [arity_reach].
-
-    Refutation attempted and failed, as it must: a witness would be a
-    cofixpoint whose type is a sort, and [wf_cofixpoint] pins that type's
-    conclusion to a coinductive spine. *)
-Context (hCoFixTy : forall Γ mfix idx S,
-            Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False).
+Context (hCoFixTy : CoFixTyStatement Σ).
 
 (** (O3), which is where the [cumulSpec0] derivations come from, at the two
     checking layers.  Both are projections of [algo_impl_spec_all]. *)
-Context (hO3A : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
-        (hO3D : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+Context (hO3A : AlgoImpliesSpecCheckStatement Σ)
+        (hO3D : AlgoImpliesSpecWhnfStatement Σ).
 
-(** The [cd_CoFix] residue of (O4), and it is TRANSITIVITY of the type
-    comparison, restricted to the one place the rule needs it.
+Context (hConstructReindex : ConstructReindexStatement Σ).
 
-    [cd_CoFix] carries its own re-indexing, [dtype decl ≤A[Cumul] A], the way
-    [cd_Sort] carries [compare_sort Σ Cumul (Sort.super s') S]; see the design
-    note at that rule.  (O4) has to rebuild the rule at [B], so it has to
-    compose that premise with the type comparison [A ≤D[Cumul] B] it is given.
-    At [cd_Sort] and [cd_Prod] the same step is [etransitivity] on
-    [compare_sort] and costs nothing.  Here the re-indexing is a full
-    conversion, so composing it IS transitivity of the algorithmic relation at
-    a sort index.
+Context (hCoFixReindex : CoFixReindexStatement Σ).
 
-    That statement is proved, at the whnf layer, as [conv_whnf_trans] of
-    Conversion/PCUICAlgoConvTrans.v.  It cannot be imported here:
-    PCUICAlgoConvTrans.v goes through Conversion/PCUICAlgoConvComplete.v,
-    which needs (O4), so importing it would close a cycle.  So it is parked,
-    in the shape the case meets, and every variable it quantifies over occurs
-    in one of its premises.
-
-    Refutation attempted: the pattern that killed [hProjTypes], a variable
-    universally quantified but occurring only in the conclusion, does not
-    occur.  The only candidate is [S], and it occurs in the last premise; the
-    conclusion is at [tSort S] rather than at an existential sort precisely so
-    that the typing of [B] the case needs is the one the last premise already
-    gives, through [conv_whnf_type_typed]. *)
-(** The [cd_Construct] residue of (O4), and it is the SAME statement as
-    [hCoFixReindex] just below, at the other rule that carries its own
-    re-indexing.
-
-    [cd_Construct] used to conclude at a type read off its two typing
-    premises, so (O4) moved it with [ty_retype] and cost nothing.  It now
-    walks its spine against [type_of_constructor] with [conv_spine], which
-    ends at a type [T] the telescope computes rather than at the conclusion
-    type; pinning the conclusion to [T] would make the rule incomplete for the
-    reason recorded at [cd_Ind] in Conversion/PCUICAlgoConv.v, so the rule
-    carries [T ≤A[Cumul] A] instead, exactly as [cd_CoFix] carries
-    [dtype decl ≤A[Cumul] A].  (O4) then has to compose that premise with the
-    type comparison it is given, and composing two conversions IS transitivity
-    of the algorithmic relation at a sort index.
-
-    Same status as [hCoFixReindex]: proved at the whnf layer as
-    [conv_whnf_trans] of Conversion/PCUICAlgoConvTrans.v, which cannot be
-    imported here without closing a cycle through
-    Conversion/PCUICAlgoConvComplete.v.
-
-    Refutation attempted, the pattern being a variable quantified in the
-    conclusion only.  There is none: [T] occurs in the second premise, [A] in
-    all three, [s] in the first two, [B] and [S] in the third, and the
-    conclusion is stated at [tSort S] rather than at an existential sort so
-    that the typing of [B] the case needs is the one the last premise already
-    supplies through [conv_whnf_type_typed]. *)
-Context (hConstructReindex : forall Γ T A B s S,
-            Σ ;;; Γ |- A : tSort s ->
-            Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
-            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-            Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S).
-
-Context (hCoFixReindex : forall Γ mfix idx decl A B s S,
-            nth_error mfix idx = Some decl ->
-            wf_cofixpoint Σ mfix ->
-            Σ ;;; Γ |- A : tSort s ->
-            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S).
-
-(** The [cd_eta_record] residue, and it is a comparison of two TYPE INDICES
-    and nothing about projections.
-
-    This slot used to hold [hProjTypes], which moved a projection comparison
-    from [subst0 (t :: rev args) pd.(proj_type)@[univ]] to the same with
-    [args'] and [univ'] with NOTHING relating the two spines or the two
-    instances.  That statement is REFUTED, by [proj_types_refutes] of
-    Conversion/PCUICSubstAudit.v: with [pd.(proj_type)] chosen as a de Bruijn
-    index reading past the head of the substitution, the conclusion compares a
-    term that is not closed in its own context, which [cc_red]'s typing
-    premise contradicts through [subject_closed].  Worse, its call site here
-    applied it to the RAW [Alli] premise and dropped [IHa], so discharging it
-    would have proved nothing.  See TO_REVIEW.md sections 51 and 58.
-
-    What is assumed instead is the residue that is left once the case is
-    closed from [IHa] by [alli_proj_types_move] of that file: for the two
-    spines and the two instances that [cd_Ind] ACTUALLY relates, the projection
-    types substituted over them compare.  Every piece of the conclusion is now
-    tied to a premise: [args] to [args'] by the [All3], [univ] to [univ'] by
-    [cmp_universe_instance], the projection bodies to the declaration, and [t]
-    by its typing.  So the [subject_closed] test that killed [hProjTypes] does
-    not apply.
-
-    This is (O15), [SubstListCongruenceStatement] of
-    Conversion/PCUICAlgoConvSubst.v, followed by (O8) restricted to types, at
-    the substitution [t :: List.rev args] over the projection context, whose
-    [subslet] is what [declared_projection] and the spine typing supply.  It is
-    stated here in the shape the case meets rather than derived, because the
-    passage from the spine typing to that [subslet] is the parameter subslet
-    of PCUICIndSpine.v, which TO_REVIEW.md section 58 repairs separately. *)
-Context (hProjIndices : forall Γ (i : inductive) mdecl idecl univ univ'
-            args args' s S t,
-            declared_inductive Σ i mdecl idecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) univ ->
-            consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
-            cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-              Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
-            Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
-            Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
-            Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-            Alli (fun _ pd => ∑ S',
-                    Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                         ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
-                         : tSort S')
-                 0 idecl.(ind_projs)).
+Context (hProjIndices : ProjIndicesStatement Σ).
 
 (* ========================================================================== *)
 (** * Retyping along a type comparison                                        *)

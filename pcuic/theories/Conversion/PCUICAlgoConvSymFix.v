@@ -76,7 +76,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
      PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
      PCUICNormal PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
-     PCUICAlgoConvRename.
+     PCUICAlgoConvRename
+     PCUICOpenStatements.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -217,14 +218,11 @@ Qed.
 Context (gaps : cumul_typing_gaps Σ).
 
 (** (O3) at the two checking layers.  [hO3A] of PCUICAlgoConvSym.v. *)
-Context (hO3A : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v.  [hO4] of
     PCUICAlgoConvSym.v. *)
-Context (hO4 : forall Γ pb t u A B s,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
-            Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
+Context (hO4 : AlgoTypeConversionAtStatement Σ).
 
 (** Both sides of a type comparison are types at the index; [conv_check_typed]
     of PCUICAlgoConvSym.v, repeated here so that this file does not depend on
@@ -406,17 +404,7 @@ Qed.
 (** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
 (* ========================================================================== *)
 
-(** The one hypothesis that is NOT a section hypothesis of
-    Conversion/PCUICAlgoConvSym.v: symmetry at the checking layer, which is
-    that file's own conclusion [conv_check_sym].
-
-    It is here only because the two motives below are stated on the bare
-    derivation, with the induction hypothesis of the mutual induction
-    discarded.  That induction hypothesis is precisely the [All2] that
-    [cumul_mfixpoint_swap] consumes, so a [cn_Fix] case kept inside the
-    induction of PCUICAlgoConvSym.v needs no such assumption; see the header. *)
-Context (hSymA : forall Γ t u A,
-            Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A).
+Context (hSymA : ConvCheckSymAtStatement Σ).
 
 (** [fix_swap_data] out of the rule's premise alone, by assuming symmetry. *)
 Lemma fix_swap_data_of_sym {Γ mfix mfix'} :

@@ -25,7 +25,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICCumulTyping
      PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
      PCUICSortRelevance PCUICNormal PCUICAlgoConvType
-     PCUICWhnfProgress PCUICWhredSR.
+     PCUICWhnfProgress PCUICWhredSR
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -41,20 +42,7 @@ Context {cf : checker_flags}.
 (*  these and from results that end in [Qed].                                  *)
 (* ========================================================================== *)
 
-(** Validity's residue, now a SINGLE fact, about the parameters of an applied
-    inductive.  Two of the three fields of [validity_gaps] are proved: the case
-    predicate's spine by [case_predicate_spine_subst] (PCUICCasePredicate.v),
-    and the projection's stored type by [projection_type_valid]
-    (PCUICProjTypeValid.v), which needs nothing beyond [wf Σ].  So only this
-    one travels. *)
-Context (vgp : forall Σ : global_env_ext, wf Σ ->
-            forall Γ (ind : inductive) mdecl idecl u c args,
-                declared_inductive Σ ind mdecl idecl ->
-                Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-                #|args| = ind_npars mdecl ->
-                consistent_instance_ext Σ (ind_universes mdecl) u
-                × subslet Σ Γ (List.rev args)
-                    (smash_context [] mdecl.(ind_params)@[u])).
+Context (vgp : @IndParamsEnvStatement cf).
 
 (** (O2)'s two gaps other than validity, [beta_obligation] and
     [relevance_indices_independent] of Conversion/PCUICAlgoConvSound.v.  Each
@@ -124,56 +112,16 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
       two TYPE INDICES, for the two parameter spines and the two universe
       instances that [cd_Ind] relates.  It replaces [hProjTypes], which was
       refuted in Conversion/PCUICSubstAudit.v; see TO_REVIEW.md section 58. *)
-(** The [cd_CoFix] residue of (O4), [hCoFixReindex] of
-    Conversion/PCUICAlgoConvType.v.  It is transitivity of the algorithmic
-    type comparison at the one place [cd_CoFix]'s re-indexing premise needs
-    it, and it is parked rather than assembled because the file that proves
-    transitivity, Conversion/PCUICAlgoConvTrans.v, goes through (O4) itself.
-    See the comment at the hypothesis. *)
-(** The [cd_Construct] residue of (O4), [hConstructReindex] of
-    Conversion/PCUICAlgoConvType.v.  Same content and same reason as
-    [hCoFixReindex] just below: [cd_Construct] now walks its spine against
-    [type_of_constructor] and carries the re-indexing from the type the spine
-    ends at to its conclusion type, so (O4) has to compose that premise with
-    the type comparison it is handed. *)
-Context (hConstructReindex : forall (Σ : global_env_ext) Γ T A B s S, wf Σ ->
-            Σ ;;; Γ |- A : tSort s ->
-            Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
-            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-            Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S).
+Context (hConstructReindex : @ConstructReindexEnvStatement cf).
 
-Context (hCoFixReindex : forall (Σ : global_env_ext) Γ mfix idx decl A B s S,
-            wf Σ ->
-            nth_error mfix idx = Some decl ->
-            wf_cofixpoint Σ mfix ->
-            Σ ;;; Γ |- A : tSort s ->
-            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S).
+Context (hCoFixReindex : @CoFixReindexEnvStatement cf).
 
 Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
         (hNoSortSProp : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
         (hArityReach : forall Σ : global_env_ext, wf Σ ->
             @arity_reach_not_sort cf Σ)
-        (hRelUniq : forall (Σ : global_env_ext) Γ A s s', wf Σ ->
-            Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
-            isSortRel s Irrelevant -> isSortRel s' Irrelevant)
-        (hProjIndices : forall (Σ : global_env_ext) Γ (i : inductive) mdecl
-            idecl univ univ' args args' s S t, wf Σ ->
-            declared_inductive Σ i mdecl idecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) univ ->
-            consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
-            cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-              Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
-            Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
-            Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
-            Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-            Alli (fun _ pd => ∑ S',
-                    Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                         ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
-                         : tSort S')
-                 0 idecl.(ind_projs)).
+        (hRelUniq : @RelSortUniqueEnvStatement cf)
+        (hProjIndices : @ProjIndicesEnvStatement cf).
 
 (* ========================================================================== *)
 (** * Validity, and the two halves of (O10)                                   *)

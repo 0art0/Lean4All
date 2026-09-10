@@ -109,7 +109,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICReduction PCUICGlobalEnv PCUICSN PCUICIotaTyping
-     PCUICNormal PCUICAlgoConv PCUICWhnfProgress.
+     PCUICNormal PCUICAlgoConv PCUICWhnfProgress
+     PCUICOpenStatements.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -630,8 +631,7 @@ End Normalize.
 Section Refutation.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-Context (hNoBlock : forall Γ t A,
-            Σ ;;; Γ |- t : A -> whblocked (Σ := Σ) Γ t -> False).
+Context (hNoBlock : NoBlockStatement Σ).
 
 (** A value in eliminee position is a normal form and is not neutral, which is
     all [whb_case] and [whb_proj] ask for. *)

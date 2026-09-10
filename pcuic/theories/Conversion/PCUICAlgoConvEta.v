@@ -112,7 +112,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICWfUniverses PCUICSN PCUICNormal
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape
      PCUICWhnfTypeShape PCUICAlgoConvRename PCUICAlgoConvComplete
-     PCUICSigmaCalculus PCUICWeakeningTyp PCUICSortRelevance.
+     PCUICSigmaCalculus PCUICWeakeningTyp PCUICSortRelevance
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

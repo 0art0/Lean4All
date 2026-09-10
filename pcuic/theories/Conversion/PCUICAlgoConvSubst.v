@@ -106,7 +106,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulativitySpec PCUICTyping PCUICReduction
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
      PCUICValidity PCUICSubslet PCUICSubstitution
-     PCUICNormal PCUICAlgoConv.
+     PCUICNormal PCUICAlgoConv
+     PCUICOpenStatements.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -271,26 +272,10 @@ Context (gaps : cumul_typing_gaps Σ).
 (** (O3), the easy direction, at the checking layer.  This is the same
     hypothesis Conversion/PCUICAlgoConvType.v carries as [hO3A], and it is a
     projection of [algo_impl_spec_all]. *)
-Context (hO3 : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+Context (hO3 : AlgoImpliesSpecCheckStatement Σ).
 
-(** (O8), the hard direction, [SpecImpliesAlgoStatement] of PCUICAlgoConv.v at
-    this [Σ].  It is NOT discharged anywhere on this branch and is explicitly
-    out of scope there; it is assumed here because, as the header argues, no
-    weaker bridge can do the job.  Every algorithmic statement below rests on
-    it, and nothing above does.
-
-    Split in two on purpose.  [hO8Ty] is (O8) restricted to comparisons of two
-    TYPES, at a sort.  That restricted form is all the clients need, since what
-    they have to move is a type index, and it is the only form
-    [conv_check_subst0_sort] below uses; the unrestricted [hO8] is used only
-    where the conclusion sits at an arbitrary type.  Keeping them apart says
-    precisely how much of the hard direction each result costs. *)
-Context (hO8Ty : forall Γ pb A B s,
-            wf_local Σ Γ -> Σ ;;; Γ ⊢ A ≤S[pb] B : tSort s ->
-            Σ ;;; Γ ⊢ A ≤A[pb] B : tSort s).
-Context (hO8 : forall Γ pb t u A,
-            wf_local Σ Γ -> Σ ;;; Γ ⊢ t ≤S[pb] u : A -> Σ ;;; Γ ⊢ t ≤A[pb] u : A).
+Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
+Context (hO8 : SpecImpliesAlgoAtStatement Σ).
 
 (** ** Step 1: stability, the same substitution on both sides
 

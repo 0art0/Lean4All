@@ -62,6 +62,7 @@ theories/Conversion/PCUICNormal.v
 theories/Conversion/PCUICAlgoConv.v
 theories/Conversion/PCUICAlgoConvProps.v
 theories/Conversion/PCUICAlgoConvCtx.v
+theories/Conversion/PCUICOpenStatements.v
 theories/Conversion/PCUICAlgoConvType.v
 theories/Conversion/PCUICAlgoConvSubst.v
 theories/Conversion/PCUICAlgoConvRenameIota.v

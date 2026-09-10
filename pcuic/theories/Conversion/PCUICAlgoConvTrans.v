@@ -75,7 +75,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
-     PCUICAlgoConvComplete.
+     PCUICAlgoConvComplete
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -120,8 +121,7 @@ Context (gaps : cumul_typing_gaps Σ).
 
 (** (O3) at the whnf layer, a projection of [algo_impl_spec_all].  Same input
     as (O4)'s [hO3D], and used for the same thing. *)
-Context (hO3D : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
 
 
 (* ========================================================================== *)
@@ -133,297 +133,23 @@ Context (hO3D : forall Γ pb t u A,
 (*  does not occur here, and each comment says which refutation was tried.     *)
 (* ========================================================================== *)
 
-(** [cd_Prod] against [cd_Prod].  The two derivations agree on the type index
-    [tSort S] and on the middle product, and nothing else: the left one takes
-    its domain comparison at [tSort s1] and its codomain comparison in
-    [Γ ,, vass na a] at [tSort s2], the right one at its own [tSort s1'] and
-    in [Γ ,, vass na' a'] at [tSort s2'].  Composing them therefore needs
-    (O12), [ContextConversionStatement] of PCUICAlgoConv.v, to move the right
-    codomain comparison to the left binder, and a re-indexing of both
-    comparisons at the left derivation's sorts.
+Context (hProdTrans : ProdTransStatement Σ).
 
-    That re-indexing is NOT the general principle "a comparison can be taken
-    at any type index", which is REFUTABLE: with [pb = Cumul],
-    [tSort Type0 ≤A[Cumul] tSort Type1 : tSort Type2] holds by [cd_Sort],
-    whose bound is [Sort.super Type1 ≤ Type2], while the same comparison at
-    [tSort Type1] would need [Sort.super Type1 ≤ Type1], and no other rule
-    produces it ([cd_PI] needs [tSort Type1] irrelevant, [cd_ne_type] needs
-    [tSort Type0] neutral; the removed [cd_Refl] would have needed the two
-    sorts equal).  What is
-    true, and what this hypothesis asserts, is the re-indexing along the sorts
-    the OTHER derivation's own premises make the middle product's domain and
-    codomain inhabit; that is why the statement is over the two derivations
-    rather than over one comparison and a free sort. *)
-Context (hProdTrans : forall Γ pb na na' na'' a a' a'' b b' b'' S,
-            Σ ;;; Γ ⊢ tProd na a b ≤D[pb] tProd na' a' b' : tSort S ->
-            Σ ;;; Γ ⊢ tProd na' a' b' ≤D[pb] tProd na'' a'' b'' : tSort S ->
-            Σ ;;; Γ ⊢ tProd na a b ≤D[pb] tProd na'' a'' b'' : tSort S).
+Context (hIndSpineTrans : IndSpineTransStatement Σ).
 
-(** [cd_Ind] against [cd_Ind], and [cd_Construct] against [cd_Construct].
+Context (hCtorSpineTrans : CtorSpineTransStatement Σ).
 
-    This is the successor of [hArgsAlign], and the change is worth recording.
-    [hArgsAlign] said that the second derivation's [All3] of argument
-    comparisons could be re-read at the FIRST's list of argument types, and it
-    had to be assumed because those two lists, [typs] and [typs'], were free:
-    no premise of either rule tied them to the inductive's telescope.  The
-    spine is now a [conv_spine] walking the head's own type, so there is no
-    free list left to align, and the question the two statements below ask is
-    a different and sharper one: the two spines are read against
-    [idecl.(ind_type)@[u]] and [idecl.(ind_type)@[u']], and the second one
-    substitutes [args'] where the first substitutes [args], so their
-    intermediate domains differ by exactly the conversions the two derivations
-    themselves establish.  Re-reading the second at the first's types is
-    therefore stability of [conv_spine] under conversion of the type it walks,
-    which is (O4) for the spine plus injectivity of [tProd]; neither is
-    available here, since Conversion/PCUICAlgoConvType.v depends on this file
-    through Conversion/PCUICAlgoConvComplete.v.
+Context (hConstructMid : ConstructMidStatement Σ).
 
-    So [hArgsAlign] did NOT become provable.  It became better tied, and its
-    successors say what is actually missing instead of hiding it behind a free
-    list of types.
+Context (hCoFixMid : CoFixMidStatement Σ).
 
-    Both take the per-argument induction hypotheses as DATA, in the
-    [conv_spine_all] shape the induction produces, so neither assumes
-    transitivity of the argument comparisons: those compose by themselves.
+Context (hEtaProjsMove : EtaProjsMoveStatement Σ).
 
-    Refutation tried, the pattern being a variable quantified universally and
-    occurring only in the conclusion.  There is none: every variable of either
-    statement occurs in a premise, and the conclusion is at the FIRST spine's
-    end type rather than at a fresh one, which is the whole content.  The
-    earlier refutation attempt recorded for [hArgsAlign], a [Cumul] mismatch
-    of two sort indices, still does not apply, for the same reason: every
-    comparison here is at [Conv], both rules comparing their instances and
-    their arguments at [Conv] because inductive cumulativity is ruled out
-    (TO_REVIEW.md section 50). *)
-Context (hIndSpineTrans : forall Γ (i : inductive) mdecl idecl u u' u''
-            args args' args'' s s'
-            (sp : conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C)
-                    (typing Σ) Γ (idecl.(ind_type)@[u]) args args' (tSort s)),
-            declared_inductive Σ i mdecl idecl ->
-            cmp_universe_instance (compare_universe Σ Conv) u u' ->
-            cmp_universe_instance (compare_universe Σ Conv) u' u'' ->
-            conv_spine_all _
-              (fun Δ x y C (_ : Σ ;;; Δ ⊢ x ≤A[Conv] y : C) => forall z,
-                 Σ ;;; Δ ⊢ y ≤A[Conv] z : C -> Σ ;;; Δ ⊢ x ≤A[Conv] z : C)
-              (typing Σ) (fun _ _ _ _ => unit)
-              Γ (idecl.(ind_type)@[u]) args args' (tSort s) sp ->
-            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-              Γ (idecl.(ind_type)@[u']) args' args'' (tSort s') ->
-            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-              Γ (idecl.(ind_type)@[u]) args args'' (tSort s)).
+Context (hNeEtaRecord : NeEtaRecordStatement Σ).
 
-Context (hCtorSpineTrans : forall Γ (i : inductive) k mdecl idecl cdecl
-            u u' u'' args args' args'' T T'
-            (sp : conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C)
-                    (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u)
-                    args args' T),
-            declared_constructor Σ (i, k) mdecl idecl cdecl ->
-            cmp_universe_instance (compare_universe Σ Conv) u u' ->
-            cmp_universe_instance (compare_universe Σ Conv) u' u'' ->
-            conv_spine_all _
-              (fun Δ x y C (_ : Σ ;;; Δ ⊢ x ≤A[Conv] y : C) => forall z,
-                 Σ ;;; Δ ⊢ y ≤A[Conv] z : C -> Σ ;;; Δ ⊢ x ≤A[Conv] z : C)
-              (typing Σ) (fun _ _ _ _ => unit)
-              Γ (type_of_constructor mdecl cdecl (i, k) u) args args' T sp ->
-            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-              Γ (type_of_constructor mdecl cdecl (i, k) u') args' args'' T' ->
-            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-              Γ (type_of_constructor mdecl cdecl (i, k) u) args args'' T).
+Context (hAppArg : AppArgStatement Σ).
 
-(** The four pairs [cd_Construct]'s unrestricted type index creates:
-    [cd_eta_fun] against [cd_Construct] and [cd_eta_record] against
-    [cd_Construct], in both orders.  In all four the MIDDLE term is a
-    constructor spine, at a product type or at a record type, and the
-    composite has to be built by the eta rule, whose premises the constructor
-    rule does not carry: at a product it needs the two eta expansions
-    compared, at a record it needs the projections compared.
-
-    This is transitivity restricted to a constructor spine in the middle.  It
-    does NOT entail the theorem, which needs every other pair as well, and it
-    is not assumed anywhere else in this file.  The alternative repair,
-    restricting [cd_Construct]'s type index to an applied inductive, is
-    REFUTED: a partially applied constructor such as [@cons nat] is a weak
-    head normal form of product type, so [cd_Construct] at a [tProd] index has
-    both its typing premises and the restricted rule would lose those
-    comparisons.  TO_REVIEW.md section 64 decides that partially applied
-    spines are reached through [cd_eta_fun] instead, which is exactly why this
-    overlap exists. *)
-Context (hConstructMid : forall Γ pb t v A i k univ args,
-            Σ ;;; Γ ⊢ t ≤D[pb] mkApps (tConstruct i k univ) args : A ->
-            Σ ;;; Γ ⊢ mkApps (tConstruct i k univ) args ≤D[pb] v : A ->
-            Σ ;;; Γ ⊢ t ≤D[pb] v : A).
-
-(** The same four pairs for [cd_CoFix], and for the same reason: that rule too
-    concludes at an ARBITRARY type index, read off its two re-indexing
-    premises, so it overlaps [cd_eta_fun] at a product type and
-    [cd_eta_record] at a record type, in both orders.  The middle term is a
-    bare cofixpoint, and the composite has to be built by the eta rule, whose
-    premises [cd_CoFix] does not carry.
-
-    Restricting the index is not an option here either, and less so than at
-    [cd_Construct]: [cumul_CoFix] in the specification concludes at
-    [dtype decl], which is an arbitrary type, and pinning the algorithmic rule
-    to it is what refutes (O4); see the design note at [cd_CoFix].
-
-    This is transitivity restricted to a bare cofixpoint in the middle.  It
-    does NOT entail the theorem, and it is not assumed anywhere else in this
-    file.  [cd_CoFix] against [cd_CoFix] does NOT use it: that pair composes
-    by [cumul_mfixpoint_compose] and the LEFT rule's own re-indexing premise,
-    with no residue.
-
-    Refutation attempted: every variable occurs in a premise, and the middle
-    term is pinned to a [tCoFix], so this is not transitivity in disguise. *)
-Context (hCoFixMid : forall Γ pb t v A mfix idx,
-            Σ ;;; Γ ⊢ t ≤D[pb] tCoFix mfix idx : A ->
-            Σ ;;; Γ ⊢ tCoFix mfix idx ≤D[pb] v : A ->
-            Σ ;;; Γ ⊢ t ≤D[pb] v : A).
-
-(** [cd_eta_record] on the LEFT, against anything.  Its [Alli] premise
-    compares the projections of [t] and [u] at the type index
-    [subst0 (t :: List.rev args) ...], which mentions the LEFT term, so the
-    induction hypotheses it carries can only consume a comparison of the
-    projections of [u] with those of [v] AT THAT SAME INDEX.  This hypothesis
-    supplies it, from the two derivations and the typing of [t].
-
-    Two things it is not.  It is not the refuted [hProjTypes] of TO_REVIEW.md
-    sections 51 and 58: the projection body is not free here, it is tied to
-    the environment by [declared_projection], so the de Bruijn index reading
-    past the head of the substitution that killed that statement does not
-    exist ([on_projection] places the body in the projection context).  And it
-    is not transitivity: it asserts nothing about [t], whose projections are
-    then related to [v]'s by the rule's own induction hypotheses. *)
-Context (hEtaProjsMove : forall Γ pb t u v p mdecl idecl cdecl pdecl univ args,
-            declared_projection Σ p mdecl idecl cdecl pdecl ->
-            #|args| = ind_npars mdecl ->
-            Σ ;;; Γ |- t : mkApps (tInd (proj_ind p) univ) args ->
-            Σ ;;; Γ ⊢ t ≤D[pb] u : mkApps (tInd (proj_ind p) univ) args ->
-            Σ ;;; Γ ⊢ u ≤D[pb] v : mkApps (tInd (proj_ind p) univ) args ->
-            Alli (fun n pd =>
-                    Σ ;;; Γ ⊢ tProj (mkProjection (proj_ind p) (ind_npars mdecl) n) u
-                         ≤A[Conv] tProj (mkProjection (proj_ind p) (ind_npars mdecl) n) v
-                         : subst0 (t :: List.rev args) (proj_type pd)@[univ])
-                 0 (ind_projs idecl)).
-
-(** [cd_ne_ind] against [cd_eta_record]: two neutrals compared at a record
-    type, then an eta expansion.  The composite can only be [cd_eta_record],
-    since [v] need not be neutral, so it needs the projections of [t] compared
-    with those of [v]; and the LEFT derivation's only premise is the neutral
-    comparison [t ~W u], whose induction hypothesis lives at the neutral layer
-    and says nothing about projections.  So there is no induction hypothesis
-    to discard here, which is what separates this from the [hCaseSym] mistake
-    of TO_REVIEW.md sections 56 and 58.
-
-    The refutation tried is a scoping one, as at [hEtaProjsMove]: choose a
-    projection body reading past the head of the substitution.  It does not
-    apply, for the same reason, [declared_projection] being a premise. *)
-Context (hNeEtaRecord : forall Γ pb t u v i univ args M,
-            whne Σ Γ t -> whne Σ Γ u ->
-            Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
-            Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-            Σ ;;; Γ |- u : mkApps (tInd i univ) args ->
-            Σ ;;; Γ ⊢ u ≤D[pb] v : mkApps (tInd i univ) args ->
-            Σ ;;; Γ ⊢ t ≤D[pb] v : mkApps (tInd i univ) args).
-
-(** [cn_App] against [cn_App].  The induction hypothesis at the head delivers
-    the composite head comparison at the LEFT product [tProd na A B], so the
-    rule can be rebuilt as soon as the right derivation's argument comparison,
-    which is taken at ITS domain [A1], is read at [A].  Both products are
-    inferred types of the same middle head [t'], which is what ties [A] to
-    [A1]: PCUIC's subtyping is INVARIANT in the domain of a product, so two
-    types of one neutral that are both products have convertible domains, and
-    that is (O14), [NeTypeEqStatement] of PCUICAlgoConv.v, in the form this
-    rule meets it.
-
-    The refutation tried is the [Cumul] one recorded at [hProdTrans]: it does
-    not apply, both comparisons being at [Conv] ([cn_App] compares its
-    arguments at [Conv] and nothing else), and the free-variable pattern of
-    TO_REVIEW.md section 58 does not occur, [A] and [A1] both being pinned by
-    the two head premises. *)
-Context (hAppArg : forall Γ t t' t'' a' a'' na A B na1 A1 B1,
-            Σ ;;; Γ ⊢ t ~W[Conv] t' ▹ tProd na A B ->
-            Σ ;;; Γ ⊢ t' ~W[Conv] t'' ▹ tProd na1 A1 B1 ->
-            Σ ;;; Γ ⊢ a' ≤A[Conv] a'' : A1 ->
-            Σ ;;; Γ ⊢ a' ≤A[Conv] a'' : A).
-
-(** [cn_Case] against [cn_Case].  The rule carries seven typing premises at
-    two predicates, a [cumul_predicate], a [cumul_branches] and TWO scrutinee
-    comparisons, the forward one and the mirror one that TO_REVIEW.md section
-    58 added.  Composing two of them needs the predicate's return comparison
-    moved between [Γ ,,, inst_case_predicate_context p] and the primed
-    context, each branch body moved between its two branch contexts, and the
-    mirror scrutinee premise rebuilt in the composite orientation, which is
-    the one direction the induction hypotheses do not run in: the left
-    derivation's mirror premise composes on the WRONG side.  That is the same
-    obstruction (O5) meets at this rule, where it is [cn_Case_sym] of
-    Conversion/PCUICSymAudit.v plus [hCaseTy] and [hCaseCtx].
-
-    Parked over the two DERIVATIONS, so that every piece of the conclusion is
-    tied to the rule's own data, and with the right-hand side left as an
-    arbitrary [v] so that no shape has to be guessed at the call site.
-
-    ** Why this one is NOT replaceable by alignments, unlike [hMfixSortAlign]
-       and [hMfixBodyAlign]
-
-    The attempt was made and it fails.  The rule has eleven premises, and the
-    composite needs all eleven, with the third predicate [p''] and the third
-    branch list [brs''] read off the right derivation.  Seven of them cost
-    nothing new:
-
-    - [declared_inductive] is the left derivation's, the right one's being the
-      same declaration by [decl_ind_inj];
-    - the three typing premises at [p] and [brs] are the left derivation's,
-      taken verbatim, which is why the composite is built at the LEFT sort
-      [ps];
-    - [cumul_predicate] and [cumul_branches] are composed by [IHp] and
-      [IHbrs], which do carry the right hypotheses per element, after three
-      ALIGNMENTS of exactly the species this section already parks: the
-      [hArgsAlign] move between the two lists of parameter types, the move of
-      the return comparison from [Γ ,,, inst_case_predicate_context p'] at
-      [tSort ps'] to [Γ ,,, inst_case_predicate_context p] at [tSort ps], and
-      the move of each branch body between the two branch contexts;
-    - the FORWARD scrutinee premise needs no alignment at all, the motive at
-      the [~W] layer accepting an arbitrary [pb'] and an arbitrary inferred
-      type on the right: [IHc], of type
-      [forall v pb' B, Σ ;;; Γ ⊢ c' ~W[pb'] v ▹ B ->
-       Σ ;;; Γ ⊢ c ~W[Conv] v ▹ mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)],
-      consumes the right derivation's forward premise verbatim.
-
-    Four do not, and the last of them is what makes this hypothesis different
-    in kind from [hMfixSortAlign] and [hMfixBodyAlign].
-
-    The three typing premises at [p''] and [brs''] are the right derivation's,
-    and the right derivation states them at ITS sort [ps'], while the
-    composite, built at [ps], wants them at [ps].  Nothing forces [ps = ps']:
-    the conclusion [mkApps ptm (indices ++ [c])] does not mention the sort, so
-    the two derivations pick it independently, and building at [ps'] instead
-    only moves the same problem to the LEFT triple.  Re-indexing a TYPING at
-    another sort of the same term is not a re-indexing of a comparison; it is
-    uniqueness of types, which this branch does not have.
-
-    The fourth is the MIRROR scrutinee premise, the one TO_REVIEW.md section
-    58 added, and it is not an alignment of anything.  The composite must
-    supply [Σ ;;; Γ ⊢ c'' ~↓[Conv] c ▹ mkApps (tInd ci p''.(puinst))
-      (p''.(pparams) ++ indices'')].  In hand are the RIGHT derivation's
-    mirror premise, which relates [c''] to [c'] at exactly that type, and the
-    LEFT derivation's mirror premise, which relates [c'] to [c].  Composing
-    them means composing on the LEFT of [c'], and the induction runs the other
-    way: [IHc2] has type
-    [forall v pb' B, Σ ;;; Γ ⊢ c ~W[pb'] v ▹ B ->
-     Σ ;;; Γ ⊢ c' ~W[Conv] v ▹ mkApps (tInd ci p'.(puinst)) (p'.(pparams) ++ indices')],
-    so it extends [c'] past [c] on the RIGHT and says nothing about [c''], and
-    no induction hypothesis is attached to the right derivation's premises at
-    all, [conv_mutrect] running on the left derivation alone.
-
-    So closing that premise is composing two [~↓] derivations neither of which
-    is a subderivation of the left one, which is the theorem itself and not a
-    re-indexing.  Stating it would be transitivity at the [~↓] layer under
-    another name, and trading this one hypothesis for that plus five others
-    would be a worse bargain, not a better one.  It is therefore left as it
-    is, with the account above of which premises it is really carrying. *)
-Context (hCaseTrans : forall Γ pb pb' ci p p' c c' brs brs' v T T',
-            Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs' ▹ T ->
-            Σ ;;; Γ ⊢ tCase ci p' c' brs' ~N[pb'] v ▹ T' ->
-            Σ ;;; Γ ⊢ tCase ci p c brs ~N[Conv] v ▹ T).
+Context (hCaseTrans : CaseTransStatement Σ).
 
 (** [cn_Fix] and [cn_CoFix], which share [cumul_mfixpoint].  The two clauses
     of that combinator are compared at data the LEFT mutual block owns, so two
@@ -442,48 +168,9 @@ Context (hCaseTrans : forall Γ pb pb' ci p p' c c' brs brs' v T T',
     which was transitivity of [cumul_mfixpoint] restricted to one rule and
     discarded exactly those induction hypotheses. *)
 
-(** The [dtype] alignment.  The right derivation's comparison of the two
-    types is read at the sort the LEFT derivation's own existential picked.
-    Stated over the two comparisons, so [Γ], [B], [C] and [s] are all pinned
-    by a premise and only [A] and [s'] are not, each of them occurring in a
-    premise alone.
+Context (hMfixSortAlign : MfixSortAlignStatement Σ).
 
-    The refutation tried is the [Cumul] one recorded at [hProdTrans], a
-    comparison of two sorts whose bound holds at one index and fails at
-    another.  It does not apply: both [cumul_mfixpoint] clauses are at [Conv],
-    where [cd_Sort] forces the two sorts equal and the index only has to bound
-    their successor, and the first premise already types [B] at [tSort s].
-    The free-variable pattern of TO_REVIEW.md section 58 does not occur, [s]
-    being pinned by the first premise rather than universally quantified. *)
-Context (hMfixSortAlign : forall Γ A B C s s',
-            Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s ->
-            Σ ;;; Γ ⊢ B ≤A[Conv] C : tSort s' ->
-            Σ ;;; Γ ⊢ B ≤A[Conv] C : tSort s).
-
-(** The [dbody] alignment: the right derivation's body comparison is read in
-    the LEFT fixpoint context at the LEFT type.  Both moves are the ones
-    Conversion/PCUICAlgoConvSymFix.v performs in the other direction, in
-    [conv_check_move_body]: the context move is (O12), fed with the
-    [cumul_ctx] that [cumul_ctx_fix_context] builds out of the WHOLE
-    [cumul_mfixpoint] premise, and the type move is (O4) at the weakened
-    [dtype] comparison, both fixpoint contexts having the same length.  The
-    first premise is that whole premise, and it is what makes the context move
-    stateable at all: one pair of declarations does not relate the two
-    contexts.
-
-    The refutation tried is again the [Cumul] one of [hProdTrans].  It does
-    not apply, every comparison here being at [Conv].  Every variable of the
-    conclusion occurs in a premise: [Γ], [mfix], [d] and [d'] in the third,
-    [d''] in the fourth; [mfix'] and [s] occur in premises alone. *)
-Context (hMfixBodyAlign : forall Γ mfix mfix' d d' d'' s,
-            cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
-            Σ ;;; Γ ⊢ d.(dtype) ≤A[Conv] d'.(dtype) : tSort s ->
-            Σ ;;; Γ ,,, fix_context mfix ⊢ d.(dbody) ≤A[Conv] d'.(dbody)
-              : lift0 #|fix_context mfix| d.(dtype) ->
-            Σ ;;; Γ ,,, fix_context mfix' ⊢ d'.(dbody) ≤A[Conv] d''.(dbody)
-              : lift0 #|fix_context mfix'| d'.(dtype) ->
-            Σ ;;; Γ ,,, fix_context mfix ⊢ d'.(dbody) ≤A[Conv] d''.(dbody)
-              : lift0 #|fix_context mfix| d.(dtype)).
+Context (hMfixBodyAlign : MfixBodyAlignStatement Σ).
 
 (* ========================================================================== *)
 (** * Reading the two derivations                                             *)

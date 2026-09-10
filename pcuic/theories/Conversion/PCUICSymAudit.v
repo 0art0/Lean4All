@@ -87,7 +87,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulTyping PCUICValidityFull PCUICNormal
      PCUICClosed PCUICClosedTyp PCUICWeakeningTyp PCUICWeakeningEnvTyp
      PCUICUnivSubstitutionTyp
-     PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICAlgoConvRename.
+     PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICAlgoConvRename
+     PCUICOpenStatements.
 From MetaRocq.PCUIC Require Import PCUICUnivInstanceCongr PCUICValidityDecl.
 
 Set Default Goal Selector "!".
@@ -102,12 +103,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 (** * [hConstSym]                                                             *)
 (* ========================================================================== *)
 
-(** The parked hypothesis, verbatim from Conversion/PCUICAlgoConvSym.v. *)
-Definition ConstSymStatement :=
-  forall Γ pb c u u' A,
-    Σ ;;; Γ ⊢ tConst c u ~N[pb] tConst c u' ▹ A ->
-    ∑ B s, (Σ ;;; Γ ⊢ tConst c u' ~N[Conv] tConst c u ▹ B)
-           × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+(** The parked hypothesis is [ConstSymStatement] of
+    Conversion/PCUICOpenStatements.v.  It used to be restated here, verbatim
+    from Conversion/PCUICAlgoConvSym.v; the two copies were byte for byte
+    identical and are now one. *)
 
 (** The residual the header of Conversion/PCUICAlgoConvSym.v names: a universe
     instance congruence for the ALGORITHMIC relation, at the type of a
@@ -154,7 +153,7 @@ Proof using Type.
 Qed.
 
 (** So the whole of [hConstSym] is the congruence. *)
-Lemma hConstSym_of_const_univ_congr : const_univ_congr -> ConstSymStatement.
+Lemma hConstSym_of_const_univ_congr : const_univ_congr -> ConstSymStatement Σ.
 Proof using Type.
   intros hcongr Γ pb c u u' A h.
   destruct (cn_Const_inv h) as (decl & -> & wfΓ & hd & hu & hu' & hcmp).
@@ -166,7 +165,7 @@ Qed.
 (** And conversely, so the two are equivalent.  This is what says the parking
     is HONEST: what [hConstSym] asks for is exactly a congruence, and a
     congruence is not the theorem [hConstSym] is used to prove. *)
-Lemma const_univ_congr_of_hConstSym : ConstSymStatement -> const_univ_congr.
+Lemma const_univ_congr_of_hConstSym : ConstSymStatement Σ -> const_univ_congr.
 Proof using wfΣ.
   intros hsym Γ c decl u u' wfΓ hd hu hu' hcmp.
   assert (h : Σ ;;; Γ ⊢ tConst c u ~N[Conv] tConst c u' ▹ decl.(cst_type)@[u])
@@ -179,14 +178,7 @@ Proof using wfΣ.
   exists s. exact hres.
 Qed.
 
-(** ** A nonempty class of environments where [hConstSym] holds outright
-
-    The reflexivity of the checking layer at a type, [algo_refl] of
-    Conversion/PCUICAlgoConvSym.v, taken as data here so that this file does
-    not inherit that file's [hNoBlock], which TO_REVIEW.md section 51 refutes.
-    It is not symmetry. *)
-Context (hReflTy : forall Γ A s,
-            Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s).
+Context (hReflTy : ReflTyStatement Σ).
 
 (** Validity's own residue, as in Conversion/PCUICAlgoConvSym.v. *)
 Context (vg : validity_gaps Σ).
@@ -215,26 +207,13 @@ Proof using wfΣ hReflTy vg.
   exists s. exact (hReflTy _ _ _ hs).
 Qed.
 
-Lemma hConstSym_of_monomorphic : constants_monomorphic -> ConstSymStatement.
+Lemma hConstSym_of_monomorphic : constants_monomorphic -> ConstSymStatement Σ.
 Proof using wfΣ hReflTy vg.
   intro h.
   exact (hConstSym_of_const_univ_congr (const_univ_congr_of_monomorphic h)).
 Qed.
 
-(** ** And in general, modulo COMPLETENESS
-
-    The congruence is already proved for the SPECIFICATION, in the empty
-    context and at the constant's own universes, by
-    [typing_univ_instance_congr_decl] of Typing/PCUICUnivInstanceCongr.v.  The
-    constant's type is closed, so weakening the algorithmic comparison from
-    the empty context to [Γ] is [weakening_conv_check_0] of
-    Conversion/PCUICAlgoConvRename.v followed by [lift_closed].  What is left
-    between the two is the CONVERSE of (O3), completeness of the checking
-    layer at a type comparison.  It is not symmetry, and it is not a
-    consequence of anything assumed in Conversion/PCUICAlgoConvSym.v, so this
-    settles the shape of the debt [hConstSym] really carries. *)
-Context (hCompleteA : forall Γ A B s,
-            Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+Context (hCompleteA : CompleteAStatement Σ).
 
 Lemma const_univ_congr_of_completeness : const_univ_congr.
 Proof using wfΣ hCompleteA.
@@ -262,7 +241,7 @@ Proof using wfΣ hCompleteA.
   cbn in hw. exact hw.
 Qed.
 
-Lemma hConstSym_of_completeness : ConstSymStatement.
+Lemma hConstSym_of_completeness : ConstSymStatement Σ.
 Proof using wfΣ hCompleteA.
   exact (hConstSym_of_const_univ_congr const_univ_congr_of_completeness).
 Qed.

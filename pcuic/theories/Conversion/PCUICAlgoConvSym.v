@@ -36,7 +36,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICSortRelevance
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
-     PCUICSymAudit.
+     PCUICSymAudit
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -71,8 +72,7 @@ Context (hProd : no_type_former_at_prod Σ)
 Context (gaps : cumul_typing_gaps Σ).
 
 (** (O3), at the two checking layers. *)
-Context (hO3A : forall Γ pb t u A,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
 
 
 (** A sort is never itself of an irrelevant sort; isolated in
@@ -93,38 +93,9 @@ Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort
   := validity_sort_of_gaps vg.
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
-Context (hO4 : forall Γ pb t u A B s,
-            Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
-            Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B).
+Context (hO4 : AlgoTypeConversionAtStatement Σ).
 
-(** The [cd_CoFix] residue of (O5), and it is the SAME transitivity that
-    [hCoFixReindex] of Conversion/PCUICAlgoConvType.v is, composed on the
-    other side.
-
-    [cd_CoFix] concludes at an arbitrary [A] and carries its own re-indexing,
-    [dtype decl ≤A[Cumul] A], where [decl] is the declaration at [idx] in the
-    LEFT mfixpoint.  Swapping the two sides makes the left mfixpoint [mfix']
-    and the declaration [d'], so the swapped rule wants
-    [dtype d' ≤A[Cumul] A], and what the induction supplies is the backward
-    comparison [dtype d' ≤A[Conv] dtype decl] carried by [cumul_mfixpoint].
-    Composing the two is transitivity, at two different sort indices.
-
-    Nothing else in the rule has to move: every other premise is carried
-    twice, once at [mfix] and once at [mfix'], and [cumul_mfixpoint] is
-    swapped by [cumul_mfixpoint_swap] of Conversion/PCUICAlgoConvSymFix.v,
-    which [cn_CoFix] already uses.
-
-    Refutation attempted: every variable occurs in a premise, [d'] and [sx]
-    included, and the conclusion is at the rule's own [tSort s] rather than at
-    an existential sort, so there is no variable free to vary in the
-    conclusion alone.  The pattern that refuted [hProjTypes] does not apply. *)
-Context (hCoFixSymReindex : forall Γ mfix mfix' idx decl d' A s sx,
-            nth_error mfix idx = Some decl ->
-            nth_error mfix' idx = Some d' ->
-            wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-            Σ ;;; Γ ⊢ d'.(dtype) ≤A[Conv] decl.(dtype) : tSort sx ->
-            Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-            Σ ;;; Γ ⊢ d'.(dtype) ≤A[Cumul] A : tSort s).
+Context (hCoFixSymReindex : CoFixSymReindexStatement Σ).
 
 (** (O8) restricted to TYPES, [hO8Ty] of Conversion/PCUICAlgoConvSubst.v: a
     specification-level comparison of two types, at a sort, is algorithmic.
@@ -132,9 +103,7 @@ Context (hCoFixSymReindex : forall Γ mfix mfix' idx decl d' A s sx,
     parked [hAppTy] into a proved lemma, and it is the price
     Conversion/PCUICAlgoConvSubst.v already records for every algorithmic
     congruence. *)
-Context (hO8Ty : forall Γ pb A B s,
-            wf_local Σ Γ -> Σ ;;; Γ ⊢ A ≤S[pb] B : tSort s ->
-            Σ ;;; Γ ⊢ A ≤A[pb] B : tSort s).
+Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
 
 (** The residual comparison at [cn_App], which infers [B {0 := a}] while its
     swap infers [B' {0 := a'}].
@@ -148,50 +117,7 @@ Context (hO8Ty : forall Γ pb A B s,
 Definition hAppTy : @AppTyStatement cf Σ :=
   @app_ty_derivable cf Σ wfΣ hrel gaps hO3A hO8Ty hSort.
 
-(** The residual at [cn_Proj], which infers a [subst0] over the scrutinee and
-    the parameters while its swap infers one over the other scrutinee and the
-    other parameters.
-
-    This slot used to hold a statement whose PROJECTION BODY was universally
-    quantified and occurred in the conclusion alone.  That statement is
-    REFUTED, by [proj_ty_refutes] of Conversion/PCUICSubstAudit.v: choosing
-    [pd.(proj_type)] to be a de Bruijn index past the head of the substitution
-    makes the conclusion compare a term that is not closed in its own context,
-    which [cc_red]'s typing premise contradicts through [subject_closed].  Its
-    two premises are jointly satisfiable at [cn_Proj]
-    ([proj_ty_refutes_from_data]), so the refutation is not vacuous.  See
-    TO_REVIEW.md sections 51 and 58.
-
-    The call site was never the problem: [IHc] supplies the type comparison
-    and nothing is dropped.  The defect is in the statement, and the repair is
-    to TIE the projection body to the environment, which is the only piece the
-    old statement left free.  With [declared_projection] as a premise the
-    projection type is no longer the auditor's to choose: [on_projection]
-    places it in the projection context, so it is closed there, and the
-    de Bruijn index the refutation needs does not exist.
-
-    What is left is [ProjTySafeStatement] of Conversion/PCUICSubstAudit.v, and
-    [proj_ty_safe_of_O15] shows THAT is (O15) of
-    Conversion/PCUICAlgoConvSubst.v followed by [hO8Ty] and nothing else.  Two
-    things separate the two statements, and both are already recorded rather
-    than new: the passage from the two spine comparisons to the two
-    [subslet]s, which is [projection_subslet] of PCUICValidityProj.v over
-    [vg_ind_params]; and the two universe instances, which
-    [ProjTySafeStatement] deliberately keeps equal and whose general case is
-    Typing/PCUICUnivInstanceCongr.v, the second of the two gaps the (O15) note
-    lists. *)
-Context (hProjTy : forall Γ (i : inductive) mdecl idecl cdecl pdecl
-            (pr : projection) univ univ' args args' c c' T S,
-            declared_projection Σ pr mdecl idecl cdecl pdecl ->
-            pr.(proj_ind) = i ->
-            #|args| = mdecl.(ind_npars) ->
-            #|args'| = mdecl.(ind_npars) ->
-            Σ ;;; Γ ⊢ c ~W[Conv] c' ▹ T ->
-            Σ ;;; Γ ⊢ mkApps (tInd i univ) args
-                 ≤A[Conv] mkApps (tInd i univ') args' : tSort S ->
-            ∑ s', Σ ;;; Γ ⊢ subst0 (c :: List.rev args) pdecl.(proj_type)@[univ]
-                       ≤A[Conv] subst0 (c' :: List.rev args') pdecl.(proj_type)@[univ']
-                       : tSort s').
+Context (hProjTy : SymProjTyStatement Σ).
 
 (** The residual at [cd_eta_record]: its projection comparisons are indexed by
     a type mentioning the LEFT term, so the swap has to move each of them from
@@ -215,86 +141,11 @@ Context (hProjTy : forall Γ (i : inductive) mdecl idecl cdecl pdecl
       [validity_Proj] stopped one substitution short and rests on the two
       fields of [validity_gaps] this section already assumes as [vg]. *)
 
-(** One inference rule whose swap is parked whole, stated as exactly the motive
-    at that head former.  [cn_Const] infers [decl.(cst_type)@[u]] and its swap
-    infers [decl.(cst_type)@[u']], so the residual is a UNIVERSE INSTANCE
-    congruence for the ALGORITHMIC relation.  Typing/PCUICUnivInstanceCongr.v
-    has it for the specification only, and lifting it means building a
-    [cc_red], hence normalising [cst_type@[u]].
+Context (hConstSym : ConstSymStatement Σ).
 
-    Parking it at the motive is sound HERE and nowhere else on this list:
-    [cn_Const] has no conversion premise, so its case binds no induction
-    hypothesis and none is discarded.  [cn_Const_swap] of
-    Conversion/PCUICSymAudit.v proves the [~N] half unconditionally, and
-    [hConstSym] is proved EQUIVALENT there to [const_univ_congr], a statement
-    mentioning no symmetry; so the real debt at this rule is completeness of
-    the checking layer, not symmetry.  See TO_REVIEW.md section 56.
+Context (hCaseTy : CaseTyStatement Σ).
 
-    [cn_Fix], [cn_CoFix] and [cn_Case] used to be parked here in the same way,
-    and that was a mistake: stating them at the motive on the bare derivation
-    discards the induction hypothesis, so discharging them at that type proves
-    symmetry from symmetry.  They are now closed inside the induction, by
-    [cn_Fix_sym] and [cn_CoFix_sym] of Conversion/PCUICAlgoConvSymFix.v and by
-    [cn_Case_sym] of Conversion/PCUICSymAudit.v, none of which assumes any
-    symmetry. *)
-Context (hConstSym : forall Γ pb c u u' A,
-            Σ ;;; Γ ⊢ tConst c u ~N[pb] tConst c u' ▹ A ->
-            ∑ B s, (Σ ;;; Γ ⊢ tConst c u' ~N[Conv] tConst c u ▹ B)
-                   × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-
-(** The two residues of the [cn_Case] case, both stated over a [cn_Case]
-    DERIVATION so that every piece of the conclusion is tied to the rule's own
-    data, and neither mentioning symmetry.
-
-    [hCaseSym] used to be parked here, at the motive, and that is circular:
-    [hCaseSym_entails_predicate_swap], [hCaseSym_entails_branches_swap] and
-    [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v derive the
-    three swapped sub-comparisons from it and a [cn_Case] derivation alone,
-    while the call site bound [IHp], [IHc] and [IHbrs] and dropped all three.
-    See TO_REVIEW.md sections 56 and 58.
-
-    What is left once the case is closed from those three induction hypotheses
-    by [cn_Case_sym] is:
-
-    - [hCaseTy], the comparison of the two INFERRED types, which is the same
-      kind of residual as at [cn_App] and [cn_Proj]: the inferred type mentions
-      the left predicate, the indices and the scrutinee, and the swap infers
-      the primed one;
-    - [hCaseCtx], the two context moves, which are congruence of
-      [inst_case_context] under the predicate's own parameter and instance
-      comparisons, transported to the relation (O12) consumes.  Both are
-      structural and neither is about symmetry. *)
-Context (hCaseTy : forall Γ pb ci p p' c c' brs brs' (indices indices' : list term)
-            mdecl idecl,
-            Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs'
-                 ▹ mkApps (it_mkLambda_or_LetIn
-                             (case_predicate_context ci.(ci_ind) mdecl idecl p)
-                             p.(preturn))
-                          (indices ++ [c]) ->
-            ∑ s, Σ ;;; Γ
-                   ⊢ mkApps (it_mkLambda_or_LetIn
-                               (case_predicate_context ci.(ci_ind) mdecl idecl p)
-                               p.(preturn))
-                            (indices ++ [c])
-                   ≤A[Conv] mkApps (it_mkLambda_or_LetIn
-                               (case_predicate_context ci.(ci_ind) mdecl idecl p')
-                               p'.(preturn))
-                            (indices' ++ [c'])
-                   : tSort s).
-
-Context (hCaseCtx : forall Γ pb ci p p' c c' brs brs' (typs indices : list term)
-            mdecl idecl,
-            Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs'
-                 ▹ mkApps (it_mkLambda_or_LetIn
-                             (case_predicate_context ci.(ci_ind) mdecl idecl p)
-                             p.(preturn))
-                          (indices ++ [c]) ->
-            @ctx_change cf Σ (Γ ,,, inst_case_predicate_context p')
-                             (Γ ,,, inst_case_predicate_context p)
-            × All3 (fun br br' (_ : term) =>
-                      @ctx_change cf Σ (Γ ,,, inst_case_branch_context p' br')
-                                       (Γ ,,, inst_case_branch_context p br))
-                   brs brs' typs).
+Context (hCaseCtx : CaseCtxStatement Σ).
 
 (** Reflexivity of the checking layer.  This is [AlgoReflStatement] of
     Conversion/PCUICAlgoConvComplete.v, restated here because that file comes
@@ -315,81 +166,11 @@ Context (hCaseCtx : forall Γ pb ci p p' c c' brs brs' (typs indices : list term
     not apply here.  The statement is [cumul_Refl] of [cumulSpec0] read
     algorithmically, and it is a theorem of the reference (logrel-mltt's
     [reflConv↑]). *)
-(** ** Swapping the spine of [cd_Ind] and of [cd_Construct]
+Context (hIndSpineSwap : IndSpineSwapStatement Σ).
 
-    These two are NEW, and they are the price of tying the spine's argument
-    types to the head's telescope.  The premise they replace was
-    [All3 ... typs], swapped in one line by [All3_swap]; that line was free
-    only because both sides of the old rule shared a list of argument types
-    that no premise related to the declaration.  Fixing that is the whole
-    point of the change, and reading a spine backwards is not a syntactic
-    operation any more:
+Context (hCtorSpineSwap : CtorSpineSwapStatement Σ).
 
-      - [cs_cons] substitutes the LEFT argument into the codomain, so the
-        swapped spine walks the telescope substituted with [args'] instead of
-        with [args], and every intermediate domain moves;
-      - the head type itself moves, from [idecl.(ind_type)@[u]] to
-        [idecl.(ind_type)@[u']].
-
-    Both moves are conversions, so what is really needed is stability of
-    [conv_spine] under conversion of the type it is read against, which is
-    (O4) for the spine plus injectivity of [tProd].  Neither can be used here:
-    Conversion/PCUICAlgoConvType.v, where (O4) lives, depends on this file.
-    This is the same obstruction the NEUTRAL layers meet, which is why (O5) is
-    stated existentially there; see the design note in
-    Conversion/PCUICAlgoConv.v, section 7.
-
-    Both are given the per-argument swapped comparisons as DATA, in the
-    [conv_spine_all] shape the induction actually produces, exactly as
-    [fix_swap_data] and [case_swap_data] take theirs.  So neither of them
-    assumes symmetry: they assume only that a spine whose arguments are known
-    to compare both ways can be read backwards.
-
-    Refutation attempted.  The shape refuted seven times in this development
-    is a variable quantified universally and occurring only in the conclusion.
-    There is none here: both conclusions are EXISTENTIAL in the type the
-    swapped spine ends at, and every universally quantified variable occurs in
-    a premise.  A first draft asked for the swapped spine to end at the SAME
-    type, and that is refutable outright, since the end type of a spine is
-    computed from the head's type and the arguments substituted into it, so it
-    differs as soon as the telescope is dependent. *)
-Context (hIndSpineSwap : forall Γ (i : inductive) mdecl idecl u u' args args' s S
-            (sp : conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
-                    (typing Σ) Γ (idecl.(ind_type)@[u]) args args' (tSort s)),
-            declared_inductive Σ i mdecl idecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-            cmp_universe_instance (compare_universe Σ Conv) u u' ->
-            conv_spine_all _ (fun Δ t v A (_ : Σ ;;; Δ ⊢ t ≤A[Conv] v : A) =>
-                                Σ ;;; Δ ⊢ v ≤A[Conv] t : A)
-              (typing Σ) (fun _ _ _ _ => unit)
-              Γ (idecl.(ind_type)@[u]) args args' (tSort s) sp ->
-            wf_sort Σ s -> wf_sort Σ S -> compare_sort Σ Cumul s S ->
-            ∑ s', (conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
-                     (typing Σ) Γ (idecl.(ind_type)@[u']) args' args (tSort s'))
-                  × wf_sort Σ s' × compare_sort Σ Cumul s' S).
-
-Context (hCtorSpineSwap : forall Γ (i : inductive) k mdecl idecl cdecl u u'
-            args args' T A s
-            (sp : conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤A[Conv] v : A0)
-                    (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u)
-                    args args' T),
-            declared_constructor Σ (i, k) mdecl idecl cdecl ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u ->
-            consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-            cmp_universe_instance (compare_universe Σ Conv) u u' ->
-            conv_spine_all _ (fun Δ t v A0 (_ : Σ ;;; Δ ⊢ t ≤A[Conv] v : A0) =>
-                                Σ ;;; Δ ⊢ v ≤A[Conv] t : A0)
-              (typing Σ) (fun _ _ _ _ => unit)
-              Γ (type_of_constructor mdecl cdecl (i, k) u) args args' T sp ->
-            Σ ;;; Γ |- A : tSort s ->
-            Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
-            ∑ T', (conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤A[Conv] v : A0)
-                     (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u')
-                     args' args T')
-                  × (Σ ;;; Γ ⊢ T' ≤A[Cumul] A : tSort s)).
-
-Context (hRefl : forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A).
+Context (hRefl : AlgoReflStatement Σ).
 
 (* ========================================================================== *)
 (** * Normalisation, and reflexivity of the checking layer                    *)
