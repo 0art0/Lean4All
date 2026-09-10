@@ -84,7 +84,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSortRelevance PCUICAlgoConvType PCUICRecordEta PCUICAlgoConvEta
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
-     PCUICOpenStatements.
+     PCUICValidityFull PCUICAlgoConvSound
+     PCUICOpenStatements PCUICSoundnessOf.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -131,11 +132,19 @@ Context (gaps : cumul_typing_gaps Σ).
 Let hSpecTyped : SpecTypedStatement Σ :=
   fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
 
+(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
+    reduction.  It REPLACES the [validity_global] this file used to assume,
+    rather than joining it: (O3) below needs the stronger form, and
+    [validity_global] is derived from it in one line, so assuming both would be
+    assuming the same thing twice. *)
+Context (vg : validity_gaps Σ).
+
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
     that types something.  It replaces [ValidSortStatement], which this file
     used to assume. *)
-Context (gv : validity_global Σ).
+Let gv : validity_global Σ := @validity_global_of_gaps cf Σ wfΣ vg.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed.  [validity_sort] gives one field more than the
@@ -147,10 +156,6 @@ Proof.
   exact (s; hs).
 Defined.
 
-
-(** (O3) at the checking layer, in the shape Conversion/PCUICAlgoConvType.v
-    and Conversion/PCUICAlgoConvSym.v take it. *)
-Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
 
 (** A sort is never of type [sProp]; [no_sort_at_sProp] of
     Conversion/PCUICSortRelevance.v. *)
@@ -178,8 +183,42 @@ Let hConstr : NoCtorAtSortStatement Σ :=
 Let hCoFixTy : CoFixTyStatement Σ :=
   @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
-(** (O3) at the whnf layer. *)
-Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+    and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
+    the first two projections off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
+    own hypotheses, so that this file can apply them instead of restating
+    their conclusions.  Every one of them is a statement the development
+    already assumes somewhere else. *)
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O10)'s two telescope facts, [ctor_param_telescope] and
+    [record_proj_telescope] of PCUICRecordEta.v, and its third half,
+    [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProj : @record_proj_telescope cf Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
+
+(** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
+    consumes: the type at which a NEUTRAL comparison holds may be replaced by
+    any type of its left side.  It is the only thing (O3) needs beyond (O2)
+    and (O10). *)
+Context (hO14 : @ConvTypeIndependenceStatement cf).
+
+(** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
+  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+
+(** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
+  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -196,7 +235,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
 (* ========================================================================== *)
@@ -227,7 +267,8 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
   @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 hSR hProd hInd hCase hProj hFix
-    gv hO3A hSort hShape hNeTypeEqA gaps hRelUniq hArityReach hO3D
+    vg hSort hShape hNeTypeEqA gaps hRelUniq hArityReach
+    hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
     hConstructReindex hCoFixReindex hProjIndices.
 
 (** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is

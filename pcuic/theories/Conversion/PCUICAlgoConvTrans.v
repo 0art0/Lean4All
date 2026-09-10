@@ -79,7 +79,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICAlgoConvComplete
-     PCUICOpenStatements.
+     PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
+     PCUICOpenStatements PCUICSoundnessOf.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -122,9 +123,43 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
     into typings of its two sides. *)
 Context (gaps : cumul_typing_gaps Σ).
 
-(** (O3) at the whnf layer, a projection of [algo_impl_spec_all].  Same input
-    as (O4)'s [hO3D], and used for the same thing. *)
-Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+    and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
+    the first two projections off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
+    own hypotheses, so that this file can apply them instead of restating
+    their conclusions.  Every one of them is a statement the development
+    already assumes somewhere else. *)
+
+(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
+    reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed. *)
+Context (vg : validity_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O10)'s two telescope facts, [ctor_param_telescope] and
+    [record_proj_telescope] of PCUICRecordEta.v, and its third half,
+    [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProj : @record_proj_telescope cf Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
+
+(** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
+    consumes: the type at which a NEUTRAL comparison holds may be replaced by
+    any type of its left side.  It is the only thing (O3) needs beyond (O2)
+    and (O10). *)
+Context (hO14 : @ConvTypeIndependenceStatement cf).
+
+(** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
+  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 
 (* ========================================================================== *)

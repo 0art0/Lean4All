@@ -77,7 +77,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
      PCUICNormal PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
      PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
-     PCUICOpenStatements.
+     PCUICValidityFull PCUICAlgoConvSound
+     PCUICOpenStatements PCUICSoundnessOf.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -217,10 +218,6 @@ Qed.
     [cumulSpec0_typing] has to supply.  [gaps] of PCUICAlgoConvSym.v. *)
 Context (gaps : cumul_typing_gaps Σ).
 
-(** (O3) at the two checking layers.  [hO3A] of PCUICAlgoConvSym.v. *)
-Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
-
-
 (** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
     What follows is that theorem's own hypotheses, so that this file can apply
     it instead of restating its conclusion.  Every one of them is a statement
@@ -251,8 +248,48 @@ Let hConstr : NoCtorAtSortStatement Σ :=
 Let hCoFixTy : CoFixTyStatement Σ :=
   @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
-(** (O3) at the whnf layer. *)
-Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+    and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
+    the first two projections off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
+    own hypotheses, so that this file can apply them instead of restating
+    their conclusions.  Every one of them is a statement the development
+    already assumes somewhere else. *)
+
+(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
+    reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed. *)
+Context (vg : validity_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O10)'s two telescope facts, [ctor_param_telescope] and
+    [record_proj_telescope] of PCUICRecordEta.v, and its third half,
+    [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProj : @record_proj_telescope cf Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
+
+(** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
+    consumes: the type at which a NEUTRAL comparison holds may be replaced by
+    any type of its left side.  It is the only thing (O3) needs beyond (O2)
+    and (O10). *)
+Context (hO14 : @ConvTypeIndependenceStatement cf).
+
+(** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
+  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+
+(** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
+  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -269,7 +306,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
 (** Both sides of a type comparison are types at the index; [conv_check_typed]
