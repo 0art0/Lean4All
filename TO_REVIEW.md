@@ -4396,6 +4396,74 @@ and is left as a judgement call rather than made silently.
 
 ---
 
+### 86. `HEAD`, DIRECTION CHANGE: `cd_Refl` is removed, reflexivity becomes a theorem
+
+**From the repository owner.** `cd_Refl` is a generic reflexivity rule and
+logrel-mltt's `Conversion.agda` does not have one. Completeness of the
+algorithm for the specification's `cumul_Refl` is to rest on the NORMALIZATION
+assumption instead. The rule is removed.
+
+**Why the old justification was wrong.** The design note in
+`Conversion/PCUICAlgoConv.v` kept the rule on the grounds that it is decidable,
+that it creates no completeness problem, and that "without it reflexivity of the
+comparison would be an induction over typing rather than a one-liner". The last
+of those is an argument from convenience. The first two are worse than that:
+they are wrong on the substance. A rule that applies at every type and every
+head destroys syntax-directedness. It overlaps every other rule, so every case
+analysis on a derivation acquires a branch that carries no information, and a
+checker reading the rules off the page would have to test syntactic equality at
+every node before doing anything else.
+
+**And it does not avoid the induction, it HIDES one.** This is the part worth
+recording, because it changes the map. Of the eleven rules of `conv_whnf`, the
+ones that can conclude at a `tProd` type are `cd_Refl`, `cd_PI` (which needs the
+type irrelevant), `cd_eta_fun`, and `cd_Construct` and `cd_CoFix` (which
+conclude at an arbitrary type but pin the term's head). So once `cd_Refl` is
+gone, **reflexivity at a NEUTRAL term of function type has no route but eta**,
+and that is exactly `NeutralAtProdStatement` of section 74 instantiated at
+`t = u`. The rule was silently discharging the one case the development had
+already identified as needing the type's arity as a measure, which is to say
+the one case sections 77 and 78 trace to the logical relation.
+
+**`cd_PI` stays, and the owner has confirmed it: it corresponds to
+`_⊢_~_↑%_^_` of `Conversion.agda`.** So the contrast is not a judgement call
+made here, it is the reference's own shape. Proof irrelevance is also a rule
+that relates arbitrary terms, so the objection raised against `cd_Refl` looks
+like it should apply to it as well, and it does not. `cd_PI` is GUARDED by a
+condition on the type, that the type is irrelevant, and a checker resolves the
+overlap by testing that guard on the weak head normal form of the type before
+looking at the terms at all, which is what the rule's own comment already says.
+It is type-directed, which is the form of syntax-directedness this system has.
+`cd_Refl` is guarded by nothing. That is the line: a rule may overlap others if
+a decidable condition on the TYPE says when it applies.
+
+One shape difference is worth noting for later, since it is not an objection
+but it is a divergence. In the reference the irrelevant comparison lives in the
+NEUTRAL family, `~↑%`, while `cd_PI` here is a rule of `conv_whnf`. That is the
+safe direction, since it relates at least as much, and non-neutral terms of an
+irrelevant type are related trivially either way. It is recorded only so that
+nobody later reads the two as identical in placement.
+
+**Expected consequence, stated in advance.** `whred1_algo`, `whred_algo` and
+`complete_Refl` of `Conversion/PCUICAlgoConvComplete.v` all end by sending both
+sides to a shared weak head normal form and closing with `cd_Refl`, and
+`whred1_algo` is the workhorse behind nine of (O8)'s cases. So reflexivity
+becomes the foundation of that file rather than a free rule, and the count of
+closed cases will go DOWN before it goes up, because part of it was propped up
+by `cd_Refl`. That is the right trade and the number should be allowed to fall.
+
+**What replaces it.** `AlgoReflStatement`, reflexivity at the checking layer,
+proved by normalising the type and the term and recursing on the shape of the
+weak head normal form: `cd_Sort` at a sort, `cd_Prod` and `cd_Ind` recursing on
+strict subterms, `cd_Construct` and `cd_CoFix` likewise, the `cd_ne` family with
+reflexivity of the neutral judgement by a structural induction on the `whne`
+derivation, and `cd_eta_fun` at a lambda, which is free because the eta
+expansion beta reduces to the body by `subst_rel0_lift_id` and `cc_red_prepend`
+absorbs the step. The branch that resists is the product type with a
+non-lambda, and it is `NeutralAtProdStatement`.
+
+---
+
 ## Appendix: inventory of open hypotheses, 2026-09-09
 
 A raw count of `Context` lines across `pcuic/theories` overstates the debt
