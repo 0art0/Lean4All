@@ -62,7 +62,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
-     PCUICSubstAudit
+     PCUICSubstAudit PCUICRecordEta
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
@@ -85,10 +85,22 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
 Context (gaps : cumul_typing_gaps Σ).
 
 Context (hSort : @no_sort_at_sProp cf Σ)
-        (hConstr : NoCtorAtSortStatement Σ)
         (hRelUniq : RelSortUniqueStatement Σ).
 
-Context (hCoFixTy : CoFixTyStatement Σ).
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4.  It replaces [NoCtorAtSortStatement] and
+    [CoFixTyStatement], which this file used to assume separately and which
+    PCUICRecordEta.v derives from this one. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
+
+(** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hConstr : NoCtorAtSortStatement Σ :=
+  @no_constructor_at_sort_from_reach cf Σ wfΣ hArityReach.
+
+(** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hCoFixTy : CoFixTyStatement Σ :=
+  @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
 (** (O3), which is where the [cumulSpec0] derivations come from, at the two
     checking layers.  Both are projections of [algo_impl_spec_all]. *)
@@ -173,7 +185,7 @@ Lemma conv_whnf_type_shape {Γ A B S} :
             × wf_sort Σ s × wf_sort Σ S × compare_sort Σ Cumul s S
             × (Σ ;;; Γ |- mkApps (tInd i u) args : tSort S)
             × (Σ ;;; Γ |- mkApps (tInd i u') args' : tSort S))).
-Proof using wfΣ hSort hConstr hCoFixTy hO3A.
+Proof using wfΣ hSort hArityReach hO3A.
   intro h. depelim h.
   - (* cd_ne: the type index would have to be neutral, and it is a sort *)
     exfalso. eapply whne_tSort_False; eassumption.
@@ -223,7 +235,7 @@ Lemma conv_type_conv_all Γ pb :
      forall B S, Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> unit) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A -> unit).
-Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hConstructReindex hRelUniq
+Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRelUniq
             hO3A hO3D hProjIndices.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -475,7 +487,7 @@ Theorem conv_type_conv {Γ pb t u A B s} :
   Σ ;;; Γ |- B : tSort s ->
   Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : B.
-Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hConstructReindex hRelUniq
+Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRelUniq
             hO3A hO3D hProjIndices.
   intros d _ hT. exact ((conv_type_conv_all Γ pb).1 t u A d B s hT).
 Qed.
@@ -487,23 +499,20 @@ End TypeConversion.
 (*                                                                            *)
 (*  The section's hypotheses, taken uniformly in [Σ].  Nothing here is new:    *)
 (*  the first is the relevance exclusivity Conversion/PCUICNormal.v already    *)
-(*  isolates, the second and third are the two "this shape is not a type"      *)
-(*  facts, the fourth is uniqueness of the relevance of a term's sort, the     *)
-(*  fifth and sixth are (O3) at its two checking layers, and the last is the   *)
-(*  index comparison the [cd_eta_record] case is left with once it is closed   *)
-(*  from its own induction hypothesis.  [gaps] is the eight obligations        *)
-(*  [PCUICCumulTyping.cumulSpec0_typing] rests on, taken uniformly in [Σ] in   *)
-(*  the same way.                                                             *)
+(*  isolates, [hArityReach] is the ONE residue that both "a constructor spine  *)
+(*  is not a type" and "a bare cofixpoint is not a type" reduce to, then       *)
+(*  uniqueness of the relevance of a term's sort, then (O3) at its two         *)
+(*  checking layers, and last the index comparison the [cd_eta_record] case is *)
+(*  left with once it is closed from its own induction hypothesis.  [gaps] is  *)
+(*  the obligations [PCUICCumulTyping.cumulSpec0_typing] rests on, taken       *)
+(*  uniformly in [Σ] in the same way.                                         *)
 (* ========================================================================== *)
 
 Theorem algo_type_conversion {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
   (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ)
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
-  (hConstr : forall (Σ : global_env_ext) Γ i k u args S, wf Σ ->
-      Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False)
-  (hCoFixTy : forall (Σ : global_env_ext) Γ mfix idx S, wf Σ ->
-      Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False)
+  (hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ)
   (hCoFixReindex : forall (Σ : global_env_ext) Γ mfix idx decl A B s S, wf Σ ->
       nth_error mfix idx = Some decl ->
       wf_cofixpoint Σ mfix ->
@@ -543,9 +552,8 @@ Theorem algo_type_conversion {cf : checker_flags}
 Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
-           (fun Γ' i k u' args S' => hConstr Σ Γ' i k u' args S' wfΣ)
            (fun Γ' A' s1 s2 => hRelUniq Σ Γ' A' s1 s2 wfΣ)
-           (fun Γ' mfix idx S' => hCoFixTy Σ Γ' mfix idx S' wfΣ)
+           (hArityReach Σ wfΣ)
            (fun Γ' pb' t' u' A' => hO3A Σ Γ' pb' t' u' A' wfΣ)
            (fun Γ' pb' t' u' A' => hO3D Σ Γ' pb' t' u' A' wfΣ)
            (fun Γ' T' A' B' s1 S' => hConstructReindex Σ Γ' T' A' B' s1 S' wfΣ)

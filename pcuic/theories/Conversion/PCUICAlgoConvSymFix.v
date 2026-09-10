@@ -76,7 +76,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
      PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
      PCUICNormal PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
-     PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType
+     PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
      PCUICOpenStatements.
 
 From Equations Require Import Equations.
@@ -234,15 +234,22 @@ Context (hrel : relevance_exclusive Σ).
     [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v. *)
 Context (hSort : @no_sort_at_sProp cf Σ).
 
-(** A constructor spine is not a type. *)
-Context (hConstr : NoCtorAtSortStatement Σ).
-
 (** The relevance of the sort a type is typed at does not depend on which
     sorting derivation is used. *)
 Context (hRelUniq : RelSortUniqueStatement Σ).
 
-(** A bare cofixpoint is not a type. *)
-Context (hCoFixTy : CoFixTyStatement Σ).
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
+
+(** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hConstr : NoCtorAtSortStatement Σ :=
+  @no_constructor_at_sort_from_reach cf Σ wfΣ hArityReach.
+
+(** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
+Let hCoFixTy : CoFixTyStatement Σ :=
+  @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
 (** (O3) at the whnf layer. *)
 Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
@@ -261,7 +268,7 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     Conversion/PCUICAlgoConvType.v at this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel gaps hSort hConstr hRelUniq hCoFixTy
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
       hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
