@@ -44,7 +44,9 @@
     progress residues of Conversion/PCUICNoBlock.v, [whred1_subject_reduction]
     (Conversion/PCUICWhnfProgress.v), [no_sort_at_sProp]
     (Conversion/PCUICSortRelevance.v), [relevance_exclusive]
-    (Conversion/PCUICNormal.v), [beta_obligation] and [ind_spine_inversion]
+    (Conversion/PCUICNormal.v), [beta_obligation],
+    [relevance_indices_independent], [iota_irrel_indices_independent],
+    [ind_spine_inversion], [record_eta_typing] and [record_eta_ctor_spine]
     (Conversion/PCUICAlgoConvSound.v), [ctor_param_telescope] and
     [record_proj_telescope] (PCUICRecordEta.v), [telescope_chain_app]
     (PCUICIndSpine.v), [ind_telescope_chain_ind] (PCUICConstructSpine.v), the
@@ -115,18 +117,18 @@
 (*                                              assumed it take              *)
 (*                                              [arity_reach_not_sort]       *)
 (*                                              instead                      *)
+(*  AlgoImpliesSpecCheckStatement  DISCHARGED   none; the six files          *)
+(*                                              that assumed it apply        *)
+(*                                              [algo_impl_spec_check_of] of *)
+(*                                              Conversion/PCUICSoundnessOf.v*)
+(*                                              AlgoConvEta was assuming it  *)
+(*                                              INLINE, unfolded, which the  *)
+(*                                              table did not record         *)
+(*  AlgoImpliesSpecWhnfStatement   DISCHARGED   none; the six files          *)
+(*                                              that assumed it apply        *)
+(*                                              [algo_impl_spec_whnf_of] of  *)
+(*                                              the same file                *)
 (*                                                                           *)
-(*  AlgoImpliesSpecCheckStatement  RESTATEMENT  AlgoConvComplete (hO3A),     *)
-(*                                              AlgoConvSubst (hO3),         *)
-(*                                              AlgoConvSym (hO3A),          *)
-(*                                              AlgoConvSymFix (hO3A),       *)
-(*                                              AlgoConvType (hO3A)          *)
-(*  AlgoImpliesSpecWhnfStatement   RESTATEMENT  AlgoConvComplete (hO3D),     *)
-(*                                              AlgoConvEta (hO3D),          *)
-(*                                              AlgoConvSym (hO3D),          *)
-(*                                              AlgoConvSymFix (hO3D),       *)
-(*                                              AlgoConvTrans (hO3D),        *)
-(*                                              AlgoConvType (hO3D)          *)
 (*  WhnfTypeShapeStatement         RESTATEMENT  AlgoConvComplete (hShape),   *)
 (*                                              AlgoConvEta (hShape)         *)
 (*                                                                           *)
@@ -204,8 +206,8 @@
 (*                                                                           *)
 (*                                                                           *)
 (*  Counts, which is the number that matters when a restatement is           *)
-(*  discharged: 3 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
-(*  10 DISCHARGED, which are assumed by nothing and count for nothing.  Nine  *)
+(*  discharged: 1 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
+(*  12 DISCHARGED, which are assumed by nothing and count for nothing.  Nine  *)
 (*  more are stated in the file that assumes them and are listed just below.  *)
 (*                                                                           *)
 (*  Stated in the file that assumes them, for the reason given above:        *)
@@ -244,9 +246,18 @@ Local Open Scope type_scope.
 
 (** (O3), which is where the [cumulSpec0] derivations come from, at the two
     checking layers.  Both are projections of [algo_impl_spec_all]. *)
-(** [RESTATEMENT]. Consumed by AlgoConvType (hO3A), AlgoConvSym (hO3A),
-    AlgoConvSymFix (hO3A), AlgoConvSubst (hO3). *)
-(** Proved as [algo_impl_spec_all] of Conversion/PCUICAlgoConvSound.v (O3). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICConvAssembly.v proves
+    it, as [assembled_O3A], but cannot serve it: it requires
+    Conversion/PCUICAlgoConvType.v and hence Conversion/PCUICAlgoConvSubst.v,
+    and both of those used to assume it.  Conversion/PCUICSoundnessOf.v exists
+    for that reason and sits before all six consumers, none of which is in its
+    [Require] closure, so each applies [algo_impl_spec_check_of] and takes that
+    definition's eight hypotheses instead.  Conversion/PCUICAlgoConvEta.v was
+    assuming the statement too, in unfolded form, which the table did not
+    record; the same oversight had already been made for (O4). *)
+(** Proved as [algo_impl_spec_check_of] of Conversion/PCUICSoundnessOf.v,
+    which reads the first projection off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v (O3). *)
 Definition AlgoImpliesSpecCheckStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ pb t u A,
@@ -254,8 +265,14 @@ Definition AlgoImpliesSpecCheckStatement {cf : checker_flags}
 
 (** (O3) at the whnf layer, a projection of [algo_impl_spec_all].  Same input
     as (O4)'s [hO3D], and used for the same thing. *)
-(** [RESTATEMENT]. Consumed by AlgoConvTrans (hO3D), AlgoConvType (hO3D). *)
-(** Proved as [algo_impl_spec_all] of Conversion/PCUICAlgoConvSound.v (O3). *)
+(** [DISCHARGED]. Assumed by nothing.  The six files that assumed it apply
+    [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, for the reason
+    given at the checking layer just above: the two are the first and second
+    projection of one induction and are discharged together, at the same
+    price. *)
+(** Proved as [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v,
+    which reads the second projection off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v (O3). *)
 Definition AlgoImpliesSpecWhnfStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ pb t u A,

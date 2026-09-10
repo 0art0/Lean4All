@@ -37,7 +37,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
      PCUICSymAudit PCUICAlgoConvType PCUICRecordEta
-     PCUICOpenStatements.
+     PCUICAlgoConvSound
+     PCUICOpenStatements PCUICSoundnessOf.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -70,10 +71,6 @@ Context (hProd : no_type_former_at_prod Σ)
 (** The validity lemma's own residue, bundled in PCUICCumulTyping.v.  Every
     client of [cumulSpec0_typing] has to supply it. *)
 Context (gaps : cumul_typing_gaps Σ).
-
-(** (O3), at the two checking layers. *)
-Context (hO3A : AlgoImpliesSpecCheckStatement Σ).
-
 
 (** A sort is never itself of an irrelevant sort; isolated in
     Conversion/PCUICSortRelevance.v.  It rules out [cd_PI] as the reason two
@@ -115,8 +112,42 @@ Let hConstr : NoCtorAtSortStatement Σ :=
 Let hCoFixTy : CoFixTyStatement Σ :=
   @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
-(** (O3) at the whnf layer. *)
-Context (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+    and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
+    the first two projections off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
+    own hypotheses, so that this file can apply them instead of restating
+    their conclusions.  Every one of them is a statement the development
+    already assumes somewhere else. *)
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O10)'s two telescope facts, [ctor_param_telescope] and
+    [record_proj_telescope] of PCUICRecordEta.v, and its third half,
+    [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProj : @record_proj_telescope cf Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
+
+(** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
+    consumes: the type at which a NEUTRAL comparison holds may be replaced by
+    any type of its left side.  It is the only thing (O3) needs beyond (O2)
+    and (O10). *)
+Context (hO14 : @ConvTypeIndependenceStatement cf).
+
+(** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
+  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+
+(** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
+  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -133,7 +164,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      hO3A hO3D hConstructReindex hCoFixReindex hProjIndices
+      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
 Context (hCoFixSymReindex : CoFixSymReindexStatement Σ).
@@ -493,7 +525,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     eapply cd_CoFix;
       [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
       |exact hty|exact hbod|exact hwf'|exact hwf| | |].
-    + eapply (cumul_mfixpoint_swap gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+    + eapply (cumul_mfixpoint_swap gaps hrel hSort hRelUniq hArityReach
+         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
         [exact wfΓ|exact wfx'|exact hdata].
     + exact hAs.
@@ -599,7 +632,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
          supplies the backward halves of [fix_swap_data] ------------------ *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_Fix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+    eapply (cn_Fix_sym gaps hrel hSort hRelUniq hArityReach
+         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
@@ -617,7 +651,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   (* --- cn_CoFix: the same, [fix_swap_data] being shared ----------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_CoFix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+    eapply (cn_CoFix_sym gaps hrel hSort hRelUniq hArityReach
+         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
@@ -697,7 +732,8 @@ Theorem hFixSym : forall Γ pb mfix mfix' idx A,
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply (cn_Fix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+  eapply (cn_Fix_sym gaps hrel hSort hRelUniq hArityReach
+         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
     [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
     |exact i|exact i0|exact (fix_swap_data_of_sym c)].
@@ -712,7 +748,8 @@ Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply (cn_CoFix_sym gaps hO3A hrel hSort hRelUniq hArityReach hO3D
+  eapply (cn_CoFix_sym gaps hrel hSort hRelUniq hArityReach
+         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
     [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
     |exact i|exact i0|exact (fix_swap_data_of_sym c1)].

@@ -67,11 +67,13 @@
       congruence, so it can express 'the same function at two arguments'.
 
     Section [AlgoSubst] transports both to the algorithmic relation, and it
-    cannot do so unconditionally.  It assumes exactly two things, both of them
+    cannot do so unconditionally.  It needs exactly two things, both of them
     named open statements of PCUICAlgoConv.v and neither of them new:
 
-    - (O3) [AlgoImpliesSpecStatement], the easy direction, already assumed the
-      same way by Conversion/PCUICAlgoConvType.v;
+    - (O3) [AlgoImpliesSpecStatement], the easy direction.  This one is not
+      assumed: it is [algo_impl_spec_check_of] of
+      Conversion/PCUICSoundnessOf.v, so what the section takes is that
+      definition's own eight hypotheses instead;
     - (O8) [SpecImpliesAlgoStatement], the hard direction, in two forms: the
       restricted one, at comparisons of two TYPES, which is all the clients
       need and all that the one-variable congruence at a sort uses, and the
@@ -107,7 +109,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
      PCUICValidity PCUICSubslet PCUICSubstitution
      PCUICNormal PCUICAlgoConv
-     PCUICOpenStatements.
+     PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
+     PCUICOpenStatements PCUICSoundnessOf.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -269,10 +272,45 @@ Section AlgoSubst.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (gaps : cumul_typing_gaps Σ).
 
+(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+    and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
+    the first two projections off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
+    own hypotheses, so that this file can apply them instead of restating
+    their conclusions.  Every one of them is a statement the development
+    already assumes somewhere else. *)
+
+(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
+    reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed. *)
+Context (vg : validity_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O10)'s two telescope facts, [ctor_param_telescope] and
+    [record_proj_telescope] of PCUICRecordEta.v, and its third half,
+    [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProj : @record_proj_telescope cf Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
+
+(** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
+    consumes: the type at which a NEUTRAL comparison holds may be replaced by
+    any type of its left side.  It is the only thing (O3) needs beyond (O2)
+    and (O10). *)
+Context (hO14 : @ConvTypeIndependenceStatement cf).
+
 (** (O3), the easy direction, at the checking layer.  This is the same
-    hypothesis Conversion/PCUICAlgoConvType.v carries as [hO3A], and it is a
-    projection of [algo_impl_spec_all]. *)
-Context (hO3 : AlgoImpliesSpecCheckStatement Σ).
+    statement Conversion/PCUICAlgoConvType.v carries as [hO3A], and it is the
+    first projection of [algo_impl_spec_all].  PROVED here rather than
+    assumed. *)
+Let hO3 : AlgoImpliesSpecCheckStatement Σ :=
+  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
 Context (hO8 : SpecImpliesAlgoAtStatement Σ).

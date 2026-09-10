@@ -63,7 +63,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICSubstAudit PCUICRecordEta
-     PCUICOpenStatements.
+     PCUICValidityFull PCUICAlgoConvSound
+     PCUICOpenStatements PCUICSoundnessOf.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -103,9 +104,50 @@ Let hCoFixTy : CoFixTyStatement Σ :=
   @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
 (** (O3), which is where the [cumulSpec0] derivations come from, at the two
-    checking layers.  Both are projections of [algo_impl_spec_all]. *)
-Context (hO3A : AlgoImpliesSpecCheckStatement Σ)
-        (hO3D : AlgoImpliesSpecWhnfStatement Σ).
+    checking layers.  Both are projections of [algo_impl_spec_all], and both
+    are PROVED rather than assumed. *)
+(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+    and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
+    the first two projections off [algo_impl_spec_all] of
+    Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
+    own hypotheses, so that this file can apply them instead of restating
+    their conclusions.  Every one of them is a statement the development
+    already assumes somewhere else. *)
+
+(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
+    reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed. *)
+Context (vg : validity_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O10)'s two telescope facts, [ctor_param_telescope] and
+    [record_proj_telescope] of PCUICRecordEta.v, and its third half,
+    [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProj : @record_proj_telescope cf Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
+
+(** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
+    consumes: the type at which a NEUTRAL comparison holds may be replaced by
+    any type of its left side.  It is the only thing (O3) needs beyond (O2)
+    and (O10). *)
+Context (hO14 : @ConvTypeIndependenceStatement cf).
+
+(** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
+  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+
+(** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
+    PROVED here rather than assumed. *)
+Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
+  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 Context (hConstructReindex : ConstructReindexStatement Σ).
 
@@ -501,8 +543,9 @@ End TypeConversion.
 (*  the first is the relevance exclusivity Conversion/PCUICNormal.v already    *)
 (*  isolates, [hArityReach] is the ONE residue that both "a constructor spine  *)
 (*  is not a type" and "a bare cofixpoint is not a type" reduce to, then       *)
-(*  uniqueness of the relevance of a term's sort, then (O3) at its two         *)
-(*  checking layers, and last the index comparison the [cd_eta_record] case is *)
+(*  uniqueness of the relevance of a term's sort, then the eight hypotheses    *)
+(*  (O3) is PROVED from in Conversion/PCUICSoundnessOf.v, and last the index   *)
+(*  comparison the [cd_eta_record] case is                                     *)
 (*  left with once it is closed from its own induction hypothesis.  [gaps] is  *)
 (*  the obligations [PCUICCumulTyping.cumulSpec0_typing] rests on, taken       *)
 (*  uniformly in [Σ] in the same way.                                         *)
@@ -523,10 +566,16 @@ Theorem algo_type_conversion {cf : checker_flags}
   (hRelUniq : forall (Σ : global_env_ext) Γ A s s', wf Σ ->
       Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
       isSortRel s Irrelevant -> isSortRel s' Irrelevant)
-  (hO3A : forall (Σ : global_env_ext) Γ pb t u A, wf Σ ->
-      Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
-  (hO3D : forall (Σ : global_env_ext) Γ pb t u A, wf Σ ->
-      Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
+  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (hBeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
+  (hRelIdx : forall Σ : global_env_ext, wf Σ ->
+      relevance_indices_independent Σ)
+  (hIotaIdx : forall Σ : global_env_ext, wf Σ ->
+      iota_irrel_indices_independent Σ)
+  (hCtorParams : forall Σ : global_env_ext, wf Σ -> @ctor_param_telescope cf Σ)
+  (hRecordProj : forall Σ : global_env_ext, wf Σ -> @record_proj_telescope cf Σ)
+  (hCtorSpine : forall Σ : global_env_ext, wf Σ -> @record_eta_ctor_spine cf Σ)
+  (hO14 : @ConvTypeIndependenceStatement cf)
   (hConstructReindex : forall (Σ : global_env_ext) Γ T A B s S, wf Σ ->
       Σ ;;; Γ |- A : tSort s ->
       Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
@@ -554,8 +603,8 @@ Proof.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
            (fun Γ' A' s1 s2 => hRelUniq Σ Γ' A' s1 s2 wfΣ)
            (hArityReach Σ wfΣ)
-           (fun Γ' pb' t' u' A' => hO3A Σ Γ' pb' t' u' A' wfΣ)
-           (fun Γ' pb' t' u' A' => hO3D Σ Γ' pb' t' u' A' wfΣ)
+           (vg Σ wfΣ) (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
+           (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ) hO14
            (fun Γ' T' A' B' s1 S' => hConstructReindex Σ Γ' T' A' B' s1 S' wfΣ)
            (fun Γ' mfix idx decl A' B' s1 S' =>
               hCoFixReindex Σ Γ' mfix idx decl A' B' s1 S' wfΣ)

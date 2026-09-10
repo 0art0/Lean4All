@@ -26,7 +26,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
      PCUICSortRelevance PCUICNormal PCUICAlgoConvType
      PCUICWhnfProgress PCUICWhredSR
-     PCUICAlgoConvRename PCUICOpenStatements.
+     PCUICAlgoConvRename PCUICOpenStatements PCUICSoundnessOf.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -194,12 +194,16 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps h
            assembled_conv_type_independence).
 Qed.
 
-(** (O3) in the form the four consuming files actually assume, and the reason
-    this lemma exists at all.
+(** (O3) in the form the consuming files USED to assume, and the reason this
+    lemma exists at all.  None of them assumes it any more: each one applies
+    [algo_impl_spec_check_of] of Conversion/PCUICSoundnessOf.v, which this file
+    cannot serve because it requires Conversion/PCUICAlgoConvType.v and hence
+    Conversion/PCUICAlgoConvSubst.v.  The lemma is kept because the comparison
+    below is what settled the classification.
 
-    Those files take [AlgoImpliesSpecCheckStatement], which carries NEITHER
+    Those files took [AlgoImpliesSpecCheckStatement], which carries NEITHER
     [wf Σ] NOR [wf_local Σ Γ], while [AlgoImpliesSpecStatement] above carries
-    both.  So what they assume is formally STRONGER than the theorem meant to
+    both.  So what they assumed was formally STRONGER than the theorem meant to
     discharge it, and classifying it as a restatement rather than as debt was,
     until this lemma, an unverified claim.  The consolidation of the open
     statements is what made the mismatch visible: inline, the two shapes sat in
@@ -227,25 +231,25 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps h
            assembled_conv_type_independence).
 Qed.
 
-(** The two projections of the same mutual induction that (O4) consumes.
-    They are [algo_impl_spec_all] read off at its first and second component,
-    and differ from [AlgoImpliesSpecStatement] only in not asking for
-    [wf_local Σ Γ], which that statement carries but does not use. *)
-Definition assembled_O3A (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
-  Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A :=
-  (@algo_impl_spec_all cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
-     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
-     (assembled_record_eta Σ wfΣ) (hCtorSpine Σ wfΣ)
-     assembled_conv_type_independence Γ pb).1
-    t u A.
+(** The two projections of the same mutual induction, which is what
+    [AlgoImpliesSpecCheckStatement] and [AlgoImpliesSpecWhnfStatement] of
+    Conversion/PCUICOpenStatements.v are.  Written here as applications of
+    Conversion/PCUICSoundnessOf.v rather than as a second copy of the wiring,
+    so that the two files cannot drift: that file is the one the seven
+    consuming files use, since this one is out of their reach. *)
+Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
+  AlgoImpliesSpecCheckStatement Σ :=
+  @algo_impl_spec_check_of cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
+    (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
+    (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
+    assembled_conv_type_independence.
 
-Definition assembled_O3D (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
-  Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A :=
-  (@algo_impl_spec_all cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
-     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
-     (assembled_record_eta Σ wfΣ) (hCtorSpine Σ wfΣ)
-     assembled_conv_type_independence Γ pb).2.1
-    t u A.
+Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
+  AlgoImpliesSpecWhnfStatement Σ :=
+  @algo_impl_spec_whnf_of cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
+    (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
+    (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
+    assembled_conv_type_independence.
 
 (* ========================================================================== *)
 (** * (O1) at the strategy                                                    *)
@@ -292,7 +296,10 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hConstructReindex hProjIndices hCtorSpine.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp hArityReach
            hCoFixReindex hRelUniq
-           assembled_O3A assembled_O3D hConstructReindex hProjIndices).
+           assembled_validity_gaps hbeta hrelidx hiotaidx
+           hCtorParams hRecordProj hCtorSpine
+           assembled_conv_type_independence
+           hConstructReindex hProjIndices).
 Qed.
 
 (* ========================================================================== *)
