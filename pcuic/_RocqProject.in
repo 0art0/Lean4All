@@ -76,6 +76,7 @@ theories/Conversion/PCUICWhredSR.v
 theories/Conversion/PCUICAlgoConvSym.v
 theories/Conversion/PCUICWhnfTypeShape.v
 theories/Conversion/PCUICAlgoConvComplete.v
+theories/Conversion/PCUICAlgoConvEta.v
 theories/Conversion/PCUICAlgoConvTrans.v
 theories/Conversion/PCUICSymAudit.v
 theories/PCUICWfUniverses.v
