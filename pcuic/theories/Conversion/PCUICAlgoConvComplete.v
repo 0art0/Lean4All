@@ -79,7 +79,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
-     PCUICWfUniverses PCUICSN PCUICNormal
+     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
      PCUICOpenStatements.
@@ -119,7 +119,16 @@ Context (hO2 : @Whred1CumulSpecStatement cf).
 
 Context (hWhnfOf : WhnfOfStatement Σ).
 
-Context (hSpecTyped : SpecTypedStatement Σ).
+(** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests on.
+    They replace [SpecTypedStatement], which this file used to assume: that
+    statement IS the conclusion of [cumulSpec0_typing], so taking the record
+    the theorem needs and applying it is strictly better than restating it. *)
+Context (gaps : cumul_typing_gaps Σ).
+
+(** [SpecTypedStatement] of Conversion/PCUICOpenStatements.v, PROVED here
+    rather than assumed. *)
+Let hSpecTyped : SpecTypedStatement Σ :=
+  fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
 
 Context (hValid : ValidSortStatement Σ).
 

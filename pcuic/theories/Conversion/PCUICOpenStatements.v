@@ -19,6 +19,12 @@
       the [Require] graph runs the wrong way, or to avoid inheriting another
       file's whole context.  Not debt.  The note at the statement says where
       it is proved.
+    - [DISCHARGED]: was a RESTATEMENT and is one no longer.  No file assumes
+      it any more: every former consumer applies the theorem that proves it,
+      paying that theorem's own hypotheses instead.  The statement is kept
+      because the discharging [Let] still names it, so the type the consumer
+      obtains is visibly the one this file states.  These count for nothing in
+      the open surface.
     - [REDUCTION]: genuinely open, and strictly smaller than what it serves.
       This is the honest debt, and each one carries on the spot the refutation
       that was tried against it.
@@ -83,8 +89,8 @@
 (*                                              AlgoConvSym (hO4),           *)
 (*                                              AlgoConvSymFix (hO4)         *)
 (*  WhnfOfStatement                RESTATEMENT  AlgoConvComplete (hWhnfOf)   *)
-(*  SpecTypedStatement             RESTATEMENT  AlgoConvComplete             *)
-(*                                              (hSpecTyped)                 *)
+(*  SpecTypedStatement             DISCHARGED   none; AlgoConvComplete       *)
+(*                                              derives it from [gaps]       *)
 (*  ValidSortStatement             RESTATEMENT  AlgoConvComplete (hValid)    *)
 (*  ConvCheckSymAtStatement        RESTATEMENT  AlgoConvSymFix (hSymA)       *)
 (*  ConvWhnfTransStatement         RESTATEMENT  AlgoConvComplete (hD),       *)
@@ -240,7 +246,9 @@ Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     this is [cumulSpec0_typing] of PCUICCumulTyping.v, which is proved and
     ends in [Qed], modulo the [cumul_typing_gaps] record its clients supply.
     Restated here so that this file does not take that record. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hSpecTyped). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
+    used to take it as [hSpecTyped]; it now takes [cumul_typing_gaps] and
+    applies [cumulSpec0_typing] itself. *)
 (** Proved as [cumulSpec0_typing] of PCUICCumulTyping.v, modulo
     [cumul_typing_gaps]. *)
 Definition SpecTypedStatement {cf : checker_flags}
