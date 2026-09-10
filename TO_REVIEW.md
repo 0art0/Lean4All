@@ -4616,6 +4616,123 @@ applications go through eta still stands.
 
 ---
 
+## Appendix: the dependency map, and whether anything is circular
+
+Written because the record had grown to the point where it was no longer
+possible to see, by reading it, whether the parked hypotheses form a cycle.
+This is the answer, checked against the tree rather than remembered. It is
+accurate at the commit that introduces it; two changes were in flight when it
+was written, so refresh it after they land.
+
+### 1. Circularity INSIDE the proofs is impossible, and this is not an opinion
+
+Every result in `pcuic/theories` is a closed Rocq term. A `Context` hypothesis
+inside a section is not an axiom: when the section closes it becomes an
+ordinary lambda-bound argument of every theorem that used it, so a theorem
+carrying hypotheses is a CONDITIONAL theorem and nothing more. Two consequences:
+
+- Rocq's file dependency graph is a DAG, enforced at compile time. A file
+  cannot use a result from a file that comes after it. So no two theorems can
+  be proved from each other.
+- The only things that could hide a cycle are axioms and `Admitted`. The whole
+  of `pcuic/theories/Conversion` has NEITHER. In the rest of the tree there are
+  exactly two axioms, `guard_checking` and `guard_checking_correct`, both about
+  the guard condition and both inherited from upstream, and two `Admitted`, in
+  `PCUICConsistency.v` and `PCUICCanonicity.v`, both pre-existing upstream files
+  that nothing in the conversion development depends on.
+
+So the question is not whether the PROOFS are circular. They cannot be.
+
+### 2. The question that does make sense: circularity of DISCHARGE
+
+The real risk is different, and it is what the record has been calling a
+placeholder. A hypothesis `X` assumed while proving `Y` is vicious if
+discharging `X` would need `Y`. Rocq cannot see this, because both are
+conditional theorems and both compile. It has to be tracked by hand, which is
+what this map is for.
+
+### 3. The assumption graph today, and it is ACYCLIC
+
+The order that matters is the `Require` graph, not the order of
+`_RocqProject.in`, which is only a file list. Read off the import blocks:
+`PCUICAlgoConvType` (O4) requires `AlgoConv`, `Ctx`, `Props`, `Subst` and
+`SubstAudit`; `PCUICAlgoConvSym` (O5) requires those plus `Rename`, `SymFix`
+and `SymAudit`; **`PCUICAlgoConvComplete` (O8) requires `Sym`**; and
+`PCUICAlgoConvTrans` requires `Complete`, `Sym` and `Type`. Edges, read off the
+`Context` declarations:
+
+```
+  assembly (O1, O2, O3, O4, O10)  <-  vgp, hbeta, hCtorParams, gaps,
+                                      hNeTypeEq (O14), hCoFixReindex, hRelExcl
+  O4   <-  O3, gaps, hSort, hCoFixTy, hCoFixReindex, hProjIndices
+  O5   <-  O1, O3, O4, validity, gaps, hSort, the five progress residues,
+           hRefl, hO8Ty, hProjTy, hConstSym, hCaseTy, hCaseCtx,
+           hCoFixSymReindex
+  O8   <-  O1, O2, O4, hRefl, hWhnfOf, hSpecTyped, hValid
+  Trans <- O3, gaps, and ten alignment statements
+```
+
+**O8 does not assume O5.** Checked: `PCUICAlgoConvComplete.v`'s `Context` list
+is `hSR hO2 hWhnfOf hSpecTyped hValid hO4 hRefl`, with no symmetry in it. And
+the reverse edge is impossible for a reason Rocq enforces rather than a
+convention: `Complete` REQUIRES `Sym`, so `Sym` cannot require `Complete`. So
+the graph has no cycle.
+
+Worth noticing while reading that: `Complete` requires `Sym` and yet still
+assumes `hWhnfOf`, which `Sym` PROVES as `whnf_of`. It does so because
+`whnf_of` sits inside `Sym`'s section behind fourteen hypotheses, so using it
+directly would mean supplying all fourteen. That is the concrete cost of
+stating assumptions locally, and the cleaning phase of section 89 is what
+removes it: with one shared record threaded through both files, `Complete` can
+apply `Sym`'s theorem instead of re-assuming it, and a RESTATEMENT becomes a
+real dependency.
+
+### 4. The ONE latent cycle, and where it would appear
+
+`O5 <- hO8Ty`, and `hO8Ty` is (O8) restricted to two types compared at a sort.
+So if (O8)'s `cumul_Sym` case (goal 2) were ever closed by invoking (O5), the
+two would become mutually dependent. **That is why goal 2 is open**, and it is
+the only place in the development where closing a case would create a cycle.
+Section 77 traces `hO8Ty`'s real content to congruence of the ALGORITHMIC
+relation under substitution, which is neither implied by nor implies (O8); if
+`hO8Ty` is restated that way, the latent cycle disappears rather than being
+worked around.
+
+Nothing else is even close: `hRefl` is shared by (O5) and (O8) but is a LEAF in
+both, assumed by each and discharged by neither, which is not a cycle.
+
+### 5. How to read a hypothesis: three kinds, and only one is debt
+
+- **RESTATEMENT.** Proved in another file, restated as a hypothesis because the
+  build order runs the wrong way or to avoid inheriting a whole context. Not
+  debt. These are `hO3A`/`hO3D` (O3), `hO4` (O4), `hSR` (O1), `hO2` (O2),
+  `hWhnfOf` (`whnf_of`), `hSpecTyped` (`cumulSpec0_typing`), `hValid`
+  (validity), and `vg_case_spine` (`case_predicate_spine_subst`). Counting
+  these as open is what made earlier estimates of the remaining work too
+  pessimistic.
+- **REDUCTION.** Genuinely open, and strictly smaller than what it serves.
+  Everything else, and each one carries on the spot the refutation that was
+  tried against it. This is the honest debt.
+- **PLACEHOLDER.** Its conclusion IS the served goal restricted to a case, so
+  it does not reduce anything. There are exactly two, both labelled as such
+  where they stand: `hCaseTrans` (section 75) and `CaseNeutralStatement`
+  (section 83). They are the reason `cumul_Case` is recorded as reduced rather
+  than closed and the reason transitivity's account says what it says.
+
+`hRefl` deserves a note. Its statement coincides with (O8)'s goal 3, so by the
+letter of the rule above it looks like a placeholder. It is classified as a
+reduction instead, for two reasons: goal 3 is a base case with no premises, so
+no induction hypothesis is being discarded, and eleven OTHER cases go through
+it, so it is doing work far beyond its own. Three of its branches are proved.
+
+### 6. What to check when this changes
+
+When a case is closed or a hypothesis added, the two questions are: does the
+new hypothesis appear anywhere upstream of the theorem it serves, and is its
+conclusion the served goal restricted to a case. The first is answered by the
+build order plus the `Context` lists above. The second has to be read.
+
+
 ## Appendix: inventory of open hypotheses, 2026-09-09
 
 A raw count of `Context` lines across `pcuic/theories` overstates the debt
