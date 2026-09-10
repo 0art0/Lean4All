@@ -26,7 +26,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
      PCUICSortRelevance PCUICNormal PCUICAlgoConvType
      PCUICWhnfProgress PCUICWhredSR
-     PCUICOpenStatements.
+     PCUICAlgoConvRename PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -193,6 +193,32 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps h
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
+
+(** (O3) in the form the four consuming files actually assume, and the reason
+    this lemma exists at all.
+
+    Those files take [AlgoImpliesSpecCheckStatement], which carries NEITHER
+    [wf Σ] NOR [wf_local Σ Γ], while [AlgoImpliesSpecStatement] above carries
+    both.  So what they assume is formally STRONGER than the theorem meant to
+    discharge it, and classifying it as a restatement rather than as debt was,
+    until this lemma, an unverified claim.  The consolidation of the open
+    statements is what made the mismatch visible: inline, the two shapes sat in
+    different files and nobody compared them.
+
+    It is dischargeable, and cheaply.  [wf Σ] is a section hypothesis wherever
+    the statement is used.  [wf_local Σ Γ] does not have to be supplied at all:
+    it is read off the derivation itself by [conv_check_wf_local], which needs
+    nothing, since [cc_red] carries a typing of the type and typing carries its
+    own well formed context.  So the stronger form is earned rather than
+    assumed. *)
+Theorem assembled_algo_impl_spec_check (Σ : global_env_ext) (wfΣ : wf Σ) :
+  AlgoImpliesSpecCheckStatement Σ.
+Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps
+      hNeTypeEq.
+  intros Γ pb t u A h.
+  exact (assembled_algo_impl_spec Σ Γ pb t u A wfΣ (conv_check_wf_local h) h).
+Qed.
+
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.

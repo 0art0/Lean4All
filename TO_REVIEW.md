@@ -4743,10 +4743,99 @@ try, not to declare.
 
 ---
 
+### 91. `HEAD`, the cleaning phase: every open assumption is now stated once
+
+At the owner's request, the assumptions are collected in
+`Conversion/PCUICOpenStatements.v`, placed just after
+`Conversion/PCUICAlgoConvCtx.v`, which is where the `Require` graph allows: the
+file needs the four judgements, `ctx_change`, `cumul_typing_gaps`,
+`validity_global`, `whblocked` and the syntax files, and none of those
+transitively depends on any consumer. One file sufficed. Consumers take the
+statements they use INDIVIDUALLY, one `Context` each, as the owner chose, so
+that every theorem's real surface stays visible; a record exists only as a way
+to name the total surface and no file takes it.
+
+**Sixty five statements, headed by a table** of statement, kind and consuming
+files, which is the artefact the exercise was for. Fifty six are central; nine
+could not move, not for build order but because their TEXT mentions a
+definition local to the file that assumes them (`PCUICValidityCase.v`'s own
+`spine_subst`, `PCUICValidityProj.v`'s `projection_context_gen`,
+`PCUICCongrRight.v`'s `case_right_premises`). Those are named in place and
+appear in the same table.
+
+**Kinds: 13 RESTATEMENT, 42 REDUCTION, 2 PLACEHOLDER, 1 REFUTED.** The two
+placeholders are exactly the two the appendix already named, `CaseTransStatement`
+and `CaseNeutralStatement`, and **no third was found**, which is the reassuring
+result. A fourth kind had to be added for `hNoBlock` of
+`Conversion/PCUICNoBlock.v`, which is neither restatement, reduction nor
+placeholder: it is REFUTED in the very file that states it, and nothing
+downstream assumes it.
+
+**The drift the exercise was for, in order of importance.**
+
+1. **(O3) as assumed was STRONGER than (O3) as proved, and nobody had checked
+   it.** Four files take `AlgoImpliesSpecCheckStatement`, which carries NEITHER
+   `wf Σ` nor `wf_local Σ Γ`, while `AlgoImpliesSpecStatement` of
+   `PCUICAlgoConv.v` carries both. Classifying it as a restatement was
+   therefore an unverified claim about a statement that is formally stronger
+   than the theorem meant to discharge it. **It is now discharged**, by
+   `assembled_algo_impl_spec_check` of `PCUICConvAssembly.v`: `wf Σ` is a
+   section hypothesis wherever it is used, and `wf_local Σ Γ` need not be
+   supplied at all, being read off the derivation itself by
+   `conv_check_wf_local`, since `cc_red` carries a typing of the type and
+   typing carries its own well formed context. The label is now earned. This is
+   precisely the kind of thing the owner was worried about, and it was
+   invisible while the two shapes sat inline in different files.
+2. **`PCUICConvAssembly.v` quantifies `wf Σ` in two incompatible positions.**
+   Most of its hypotheses read `forall Σ, wf Σ -> <per-Σ statement>`, but four
+   read `forall Σ Γ ..., wf Σ -> ...`, with `wf Σ` after the whole binder list.
+   Those four are therefore NOT instances of the shared statements; the
+   quantifiers are permuted and the types are not convertible. They are carried
+   verbatim as four separate `*EnvStatement`s rather than being silently
+   unified.
+3. **`WhnfTypeShapeStatement` was defined twice, byte for byte**, in
+   `PCUICAlgoConvComplete.v` and in `Conversion/PCUICWhnfTypeShape.v`, the file
+   that PROVES it. Because `Complete` requires `WhnfTypeShape`, `Complete`'s
+   copy SHADOWED it, so every external reference, `Conversion/PCUICAlgoConvEta.v`
+   in particular, resolved to the copy in the file that does not prove it. The
+   two being identical, nothing was unsound, but the connection to the proof was
+   an accident of name resolution rather than a fact. Now there is one
+   definition.
+4. `ConstSymStatement` was written twice, identically. Now once.
+5. `vgp` of the assembly is `IndParamsStatement` of `PCUICValidityProj.v`
+   verbatim, and neither file said so. NOT folded: the assembly already
+   requires that file, so folding is a one-line change, but it alters what the
+   assembly's statement refers to and belongs to the deferred phase.
+6. `PCUICValidityFull.v` restated three of its dependencies' statements inline,
+   twice each, differing only in a bound name and an inferable annotation. All
+   six now point at the shared names.
+7. `CaseSymStatement` of `PCUICSymAudit.v` carries a stale comment claiming it
+   is verbatim from `PCUICAlgoConvSym.v`, which no longer parks `hCaseSym`.
+   Left alone.
+
+Four files needed no change at all: their `Context` lines were already
+references to named statements. And the refuted or proved statements of the two
+audit files were deliberately NOT collected, since a file called "the open
+statements" would misrepresent them; they are listed in the header's "what is
+not here".
+
+**Nothing was proved or weakened.** The diff is moves and renames: no proof
+body, no `Proof using` clause and no tactic line changed, and `Print Assumptions`
+on `conv_check_sym`, `conv_whnf_trans`, `neutral_at_prod` and
+`cumulSpec0_typing` is unchanged. The one addition is
+`assembled_algo_impl_spec_check`, which discharges finding 1 rather than
+assuming it.
+
+---
+
 ## Appendix: the dependency map, and whether anything is circular
 
 Written because the record had grown to the point where it was no longer
 possible to see, by reading it, whether the parked hypotheses form a cycle.
+Since section 91 the authoritative, maintained version of this is the table at
+the head of `Conversion/PCUICOpenStatements.v`, which lists every statement,
+its kind and its consumers; what follows is the argument, which that table does
+not carry.
 This is the answer, checked against the tree rather than remembered. It is
 accurate at the commit that introduces it; two changes were in flight when it
 was written, so refresh it after they land.
