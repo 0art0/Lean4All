@@ -443,46 +443,13 @@ Qed.
 
 (* ========================================================================== *)
 (** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
+(*                                                                            *)
+(*  [fix_swap_data_of_sym], [hFixSym] and [hCoFixSym] used to be here, over a  *)
+(*  section hypothesis [hSymA] restating (O5) at the checking layer.  They    *)
+(*  moved to Conversion/PCUICAlgoConvSym.v, after [conv_check_sym], which     *)
+(*  PROVES that hypothesis: nothing outside this file ever used the three, so *)
+(*  the move costs nothing and takes ConvCheckSymAtStatement off the list of  *)
+(*  statements the development assumes.                                       *)
 (* ========================================================================== *)
-
-Context (hSymA : ConvCheckSymAtStatement Σ).
-
-(** [fix_swap_data] out of the rule's premise alone, by assuming symmetry. *)
-Lemma fix_swap_data_of_sym {Γ mfix mfix'} :
-  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
-  fix_swap_data Γ mfix mfix'.
-Proof using hSymA.
-  intro hcm. eapply All2_impl; [exact hcm|].
-  intros d d' (s & hty & hbod & hrarg & hna).
-  exists s. split; [exact hty|].
-  split; [exact (hSymA _ _ _ _ hty)|].
-  split; [exact (hSymA _ _ _ _ hbod)|now split].
-Qed.
-
-(** [hFixSym] as Conversion/PCUICAlgoConvSym.v used to state it, verbatim.
-    Kept for the record; that file no longer assumes it. *)
-Theorem hFixSym : forall Γ pb mfix mfix' idx A,
-  Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
-  ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
-         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hSymA.
-  intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply cn_Fix_sym;
-    [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
-    |exact i|exact i0|exact (fix_swap_data_of_sym c)].
-Qed.
-
-(** [hCoFixSym] as Conversion/PCUICAlgoConvSym.v used to state it, verbatim.
-    Kept for the record; that file no longer assumes it. *)
-Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
-  Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
-  ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
-         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4 hSymA.
-  intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply cn_CoFix_sym;
-    [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
-    |exact i|exact i0|exact (fix_swap_data_of_sym c1)].
-Qed.
 
 End FixSymmetry.

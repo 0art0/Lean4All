@@ -659,4 +659,56 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
 
+(* ========================================================================== *)
+(** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
+(*                                                                            *)
+(*  These three were in Conversion/PCUICAlgoConvSymFix.v, over a section       *)
+(*  hypothesis [hSymA] restating [conv_check_sym] above.  Nothing outside      *)
+(*  that file used them, so they moved here instead, where the hypothesis is   *)
+(*  the theorem just proved and no restatement is needed.                      *)
+(* ========================================================================== *)
+
+(** [fix_swap_data] out of the rule's premise alone, by symmetry. *)
+Lemma fix_swap_data_of_sym {Γ mfix mfix'} :
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
+  fix_swap_data (Σ := Σ) Γ mfix mfix'.
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+  intro hcm. eapply All2_impl; [exact hcm|].
+  intros d d' (s & hty & hbod & hrarg & hna).
+  exists s. split; [exact hty|].
+  split; [exact (conv_check_sym hty)|].
+  split; [exact (conv_check_sym hbod)|now split].
+Qed.
+
+(** [hFixSym] as this file used to state it, verbatim.  Kept for the record;
+    nothing assumes it. *)
+Theorem hFixSym : forall Γ pb mfix mfix' idx A,
+  Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
+  ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
+         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+  intros Γ pb mfix mfix' idx A h. depelim h.
+  eapply (cn_Fix_sym gaps hO3A hrel hSort hConstr hRelUniq hCoFixTy hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
+    [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
+    |exact i|exact i0|exact (fix_swap_data_of_sym c)].
+Qed.
+
+(** [hCoFixSym] as this file used to state it, verbatim.  Kept for the record;
+    nothing assumes it. *)
+Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
+  Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
+  ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
+         × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+  intros Γ pb mfix mfix' idx A h. depelim h.
+  eapply (cn_CoFix_sym gaps hO3A hrel hSort hConstr hRelUniq hCoFixTy hO3D
+         hConstructReindex hCoFixReindex hProjIndices);
+    [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
+    |exact i|exact i0|exact (fix_swap_data_of_sym c1)].
+Qed.
+
 End Symmetry.

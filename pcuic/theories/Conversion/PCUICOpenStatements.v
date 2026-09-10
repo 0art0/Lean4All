@@ -106,7 +106,10 @@
 (*                                              AlgoConvSymFix (hO3D),       *)
 (*                                              AlgoConvTrans (hO3D),        *)
 (*                                              AlgoConvType (hO3D)          *)
-(*  ConvCheckSymAtStatement        RESTATEMENT  AlgoConvSymFix (hSymA)       *)
+(*  ConvCheckSymAtStatement        DISCHARGED   none; the three lemmas that  *)
+(*                                              assumed it moved into        *)
+(*                                              AlgoConvSym, after           *)
+(*                                              [conv_check_sym]             *)
 (*  ConvWhnfTransStatement         RESTATEMENT  AlgoConvComplete (hD)        *)
 (*  WhnfTypeShapeStatement         RESTATEMENT  AlgoConvComplete (hShape),   *)
 (*                                              AlgoConvEta (hShape)         *)
@@ -193,8 +196,8 @@
 (*  NoBlockStatement               REFUTED      PCUICNoBlock (hNoBlock)      *)
 (*                                                                           *)
 (*  Counts, which is the number that matters when a restatement is           *)
-(*  discharged: 8 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
-(*  5 DISCHARGED, which are assumed by nothing and count for nothing.  Nine   *)
+(*  discharged: 7 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
+(*  6 DISCHARGED, which are assumed by nothing and count for nothing.  Nine   *)
 (*  more are stated in the file that assumes them and are listed just below.  *)
 (*                                                                           *)
 (*  Stated in the file that assumes them, for the reason given above:        *)
@@ -313,7 +316,12 @@ Definition ValidSortStatement {cf : checker_flags}
     discarded.  That induction hypothesis is precisely the [All2] that
     [cumul_mfixpoint_swap] consumes, so a [cn_Fix] case kept inside the
     induction of PCUICAlgoConvSym.v needs no such assumption; see the header. *)
-(** [RESTATEMENT]. Consumed by AlgoConvSymFix (hSymA). *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvSym.v proves
+    it and requires Conversion/PCUICAlgoConvSymFix.v, so the edge cannot be
+    reversed; it did not have to be.  The three lemmas that assumed it in
+    SymFix, [fix_swap_data_of_sym], [hFixSym] and [hCoFixSym], were used by
+    NOTHING, in that file or out of it, so they moved into Sym after
+    [conv_check_sym] and take the theorem in place of the hypothesis. *)
 (** Proved as [conv_check_sym] of Conversion/PCUICAlgoConvSym.v (O5). *)
 Definition ConvCheckSymAtStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
