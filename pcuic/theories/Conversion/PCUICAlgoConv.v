@@ -43,8 +43,8 @@
     The type is neither a product nor irrelevant, so the third branch fires
     and hands both sides to the untyped comparison, which compares the
     arguments [g] and [fun x => g x] untypedly and fails.  The declarative
-    relation relates them: [cumul_Construct] on the spine, then [cumul_η_fun]
-    on that one argument.  Eta at a subterm is visible only if the recursive
+    relation relates them: [cumul_Construct] and a chain of [cumul_App]s
+    on the spine, then [cumul_η_fun] on that one argument.  Eta at a subterm is visible only if the recursive
     call at that subterm knows the subterm's type.
 
     So the structural layer itself has to be typed.  [eq_term_upto_univ_napp]
@@ -153,8 +153,10 @@
     This is the one place where the algorithmic rule is NOT a transcription of
     the declarative one, so their equivalence is a proof obligation and not a
     matter of reading off a constructor: (O10) below, in both directions.
-    Left to right (pairwise implies constructor-of-projections) should follow
-    from [cumul_Construct] on the rebuilt spine.  Right to left needs
+    Left to right (pairwise implies constructor-of-projections) is
+    [cumul_Construct] on the rebuilt spine followed by a chain of
+    [cumul_App]s, one per argument; since [cumul_Construct] is now bare, the
+    chain is where the work is.  Right to left needs
     [cumul_proj] to fire on each projection of the rebuilt constructor, which
     is where [cumul_η_record]'s [#|args| = ind_npars] side condition earns its
     keep.  Note also that [cumul_η_record] is unguarded, while [cd_eta_record]
@@ -211,6 +213,15 @@
     [cd_Ind], with its full spine.  The stratification remains motivated by
     the need to walk the head's telescope to type the arguments.
 
+    THIS IS WHERE THE TWO SYSTEMS PART.  [cumul_Ind] and [cumul_Construct] in
+    PCUICCumulativitySpec.v have LOST their spines, precisely because the
+    spine was the vehicle of inductive cumulativity and nothing else; there
+    the arguments are compared by iterated [cumul_App].  Here the spine STAYS,
+    for the reason just given: [cn_App] cannot peel arguments off a canonical
+    head.  What the algorithmic rules gave up instead is the free list of
+    argument types: [conv_spine], just below, walks the head's telescope, so
+    the types are computed rather than guessed.
+
     With cumulativity gone, [pb] no longer survives a congruence at a non-sort
     type anywhere: it is consumed at [tSort] or [tProd], and [cd_Ind] /
     [cd_Construct] ignore it.  In particular lambda bodies are compared at [Conv]
@@ -245,12 +256,13 @@
     7.  Symmetry: which side of the fork, and why
     ------------------------------------------------------------------------
 
-    [cumul_Ind] carries [typing Σ Γ (mkApps (tInd i u) args) A], the LEFT side
-    only.  That suffices declaratively because [cumul_Sym] is a rule, so the
-    symmetric statement is one constructor away.  Algorithmically [Sym] is not
-    a rule, so proving it by induction requires rebuilding [cd_Ind] with the
-    roles swapped, and that needs the right side typed, which no premise
-    supplies.  Same for [cd_Construct], [cn_Case], [cn_Fix], [cn_CoFix].
+    [cumul_Refl] carries a typing of the LEFT side only, and so did the older
+    [cumul_Ind].  That suffices declaratively because [cumul_Sym] is a rule,
+    so the symmetric statement is one constructor away.  Algorithmically [Sym]
+    is not a rule, so proving it by induction requires rebuilding [cd_Ind]
+    with the roles swapped, and that needs the right side typed, which no
+    premise supplies.  Same for [cd_Construct], [cn_Case], [cn_Fix],
+    [cn_CoFix].
 
     THE STRATIFICATION SETTLES THIS, and not in the direction the single-pair
     draft suggested.  Two observations.
@@ -290,6 +302,21 @@
     [Γ ,, vass na' a'].  Those two contexts are convertible but not equal, so
     symmetry at products needs stability of the judgement under context
     conversion, (O12).
+
+    ** [conv_spine] is asymmetric, and for the same reason the neutral layers
+       are
+
+    [cs_cons] substitutes the LEFT argument into the codomain, so a spine read
+    right to left ends at a DIFFERENT, though convertible, type.  A plain swap
+       [conv_spine R S Γ T args args' T' -> conv_spine R S Γ T args' args T']
+    is therefore not provable, and it is not a matter of the proof: the end
+    type of a spine is DETERMINED by the head's type and the list substituted
+    into it, so the swapped spine's end type is the one computed from [args'],
+    which is [T'] only when the telescope is non dependent.  This is the same
+    obstruction the neutral layers meet at [cn_App], and it is why (O5) has to
+    carry an alignment premise at [cd_Ind] and [cd_Construct] rather than
+    swapping the spine outright.  The old [All3 ... typs] premise avoided it
+    only by letting both sides share a list of types that was tied to nothing.
 
     ------------------------------------------------------------------------
     8.  Structural recursion: no
@@ -389,6 +416,97 @@ Reserved Notation " Σ ;;; Γ ⊢ t ~↑[ pb ] u ▹ A " (at level 50, Γ, t, u 
   format "Σ  ;;;  Γ  ⊢  t  ~↑[ pb ]  u  ▹  A ").
 Reserved Notation " Σ ;;; Γ ⊢ t ~↓[ pb ] u ▹ A " (at level 50, Γ, t, u at next level,
   format "Σ  ;;;  Γ  ⊢  t  ~↓[ pb ]  u  ▹  A ").
+
+(** ** [conv_spine]: comparing an argument spine against the head's type
+
+    [cd_Ind] and [cd_Construct] KEEP their spines, unlike [cumul_Ind] and
+    [cumul_Construct] in PCUICCumulativitySpec.v which have just lost theirs.
+    The reason is not symmetry with the specification, it is that the
+    algorithm compares WEAK HEAD NORMAL FORMS: the head of a canonical spine
+    is not neutral, so [cn_App] cannot peel arguments off it and there is no
+    other rule that would.
+
+    What the two rules did NOT have to keep is the [All3 ... typs] they used
+    to carry.  That premise compared [args] to [args'] at a list of types
+    [typs] tied to the inductive's telescope by NO premise at all, so it said
+    nothing about the spine; soundness went through only because both sides of
+    the goal happened to share [typs].  This relation replaces it and threads
+    the head's type instead: starting from the head's type it strips one
+    [tProd] per argument, compares the two arguments at the domain, and
+    substitutes into the codomain.  The result type is an output, which is why
+    [cd_Construct]'s conclusion type is now DETERMINED by the spine rather
+    than arbitrary.
+
+    It is parameterised by the comparison relation [R] rather than mentioning
+    [conv_check], for the same reason [cumul_mfixpoint], [cumul_predicate] and
+    [cumul_branches] are: with the recursive relation appearing only as a
+    parameter, Rocq's [Scheme] threads induction hypotheses through the nested
+    premise. *)
+Inductive conv_spine (R : context -> term -> term -> term -> Type)
+                    (S : context -> term -> term -> Type) (Γ : context)
+  : term -> list term -> list term -> term -> Type :=
+| cs_nil T : conv_spine R S Γ T [] [] T
+| cs_cons na A B a a' args args' T s :
+    S Γ (tProd na A B) (tSort s) ->
+    R Γ a a' A ->
+    conv_spine R S Γ (B {0 := a}) args args' T ->
+    conv_spine R S Γ (tProd na A B) (a :: args) (a' :: args') T.
+Scheme All for conv_spine.
+
+Lemma conv_spine_impl {R R' S Γ T args args' T'} :
+  conv_spine R S Γ T args args' T' ->
+  (forall Δ t u A, R Δ t u A -> R' Δ t u A) ->
+  conv_spine R' S Γ T args args' T'.
+Proof.
+  intros h hR. induction h; econstructor; eauto.
+Defined.
+
+Lemma conv_spine_length {R S Γ T args args' T'} :
+  conv_spine R S Γ T args args' T' -> #|args| = #|args'|.
+Proof. induction 1; cbn; congruence. Qed.
+
+(** The same implication, but consuming the DEPENDENT lifting
+    [conv_spine_all] that [Scheme] hands to the induction principle of
+    [conv_whnf].  This is the shape every proof by induction on the
+    conversion needs at [cd_Ind] and [cd_Construct]. *)
+Lemma conv_spine_all_impl {R S R' Γ T args args' T'}
+  {PR : forall Δ t u A, R Δ t u A -> Type}
+  {PS : forall Δ t u, S Δ t u -> Type}
+  {h : conv_spine R S Γ T args args' T'} :
+  conv_spine_all R PR S PS Γ T args args' T' h ->
+  (forall Δ t u A (r : R Δ t u A), PR Δ t u A r -> R' Δ t u A) ->
+  conv_spine R' S Γ T args args' T'.
+Proof.
+  intros hall hR. induction hall; econstructor; eauto.
+Defined.
+
+(** Mapping the dependent lifting itself, without collapsing it: what a proof
+    needs when it has to hand the per-argument induction hypotheses on to
+    something else, as (O5) hands them to the spine swap. *)
+Lemma conv_spine_all_dep_impl {R S Γ T args args' T'}
+  {PR PR' : forall Δ t u A, R Δ t u A -> Type}
+  {PS : forall Δ t u, S Δ t u -> Type}
+  {h : conv_spine R S Γ T args args' T'} :
+  conv_spine_all R PR S PS Γ T args args' T' h ->
+  (forall Δ t u A (r : R Δ t u A), PR Δ t u A r -> PR' Δ t u A r) ->
+  conv_spine_all R PR' S PS Γ T args args' T' h.
+Proof.
+  intros hall hR. induction hall; econstructor; eauto.
+Defined.
+
+(** The same, moving the ambient context as well: what (O12) needs, where the
+    spine has to be rebuilt in a converted context. *)
+Lemma conv_spine_all_move {R S R' S' Γ Δ T args args' T'}
+  {PR : forall Δ0 t u A, R Δ0 t u A -> Type}
+  {PS : forall Δ0 t u, S Δ0 t u -> Type}
+  {h : conv_spine R S Γ T args args' T'} :
+  conv_spine_all R PR S PS Γ T args args' T' h ->
+  (forall t u A (r : R Γ t u A), PR Γ t u A r -> R' Δ t u A) ->
+  (forall t u, S Γ t u -> S' Δ t u) ->
+  conv_spine R' S' Δ T args args' T'.
+Proof.
+  intros hall hR hS. induction hall; econstructor; eauto.
+Defined.
 
 Local Unset Elimination Schemes.
 
@@ -618,26 +736,57 @@ with conv_whnf {cf : checker_flags}
    [cn_App] is what applies.  Mirror typing premise for symmetry.  The
    instances are compared POSITIONWISE at [Conv], not through the
    declaration's variance: inductive cumulativity is ruled out, matching
-   [cumul_Ind] in [PCUICCumulativitySpec.v], so [pb] is inert here. *)
-| cd_Ind : forall i u u' s args args' typs mdecl idecl,
+   [cumul_Ind] in [PCUICCumulativitySpec.v], so [pb] is inert here.
+
+   The spine is compared by [conv_spine] against the declared arity
+   [idecl.(ind_type)@[u]], NOT by an [All3] at a free list of types.  The old
+   premise left the types unconstrained, which is why (O3) could only close
+   this case by handing the same list to the specification's rule; now the
+   types are computed from the arity and (O3) is an induction.
+
+   ** Why the conclusion sort is NOT the sort the spine ends at
+
+   The spine ends at [tSort s], the arity's own conclusion, and the rule
+   concludes at [tSort S] under [compare_sort Σ Cumul s S].  Pinning [S] to
+   [s] would make the rule INCOMPLETE, not merely awkward to reason about:
+   the type index of the checking layer is a weak head normal form of the
+   subject's type, and [type_Cumul] can have raised that sort, so [list nat]
+   is legitimately compared at [Type@{1}] while its arity ends at [Type@{0}].
+   Carrying the bound is the move [cd_Sort] already makes for exactly this
+   reason, and (O3) closes the gap between the two by [cumul_Cumul] over
+   [cumul_Sort], the same way it closes [cd_Sort]. *)
+| cd_Ind : forall i u u' s S args args' mdecl idecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) args args' typs ->
-    typing Σ Γ (mkApps (tInd i u) args) (tSort s) ->
-    typing Σ Γ (mkApps (tInd i u') args') (tSort s) ->
-    Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤↓[pb] mkApps (tInd i u') args' : tSort s
+    conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤↑[Conv] v : A) (typing Σ) Γ
+      (idecl.(ind_type)@[u]) args args' (tSort s) ->
+    wf_sort Σ s -> wf_sort Σ S ->
+    compare_sort Σ Cumul s S ->
+    typing Σ Γ (mkApps (tInd i u) args) (tSort S) ->
+    typing Σ Γ (mkApps (tInd i u') args') (tSort S) ->
+    Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤↓[pb] mkApps (tInd i u') args' : tSort S
 
-(* --- constructors, at an inductive type ----------------------------------- *)
-| cd_Construct : forall i k u u' A args args' typs mdecl idecl cdecl,
+(* --- constructors, at an inductive type -----------------------------------
+   The spine is walked against [type_of_constructor mdecl cdecl (i, k) u] and
+   ends at [T].  The conclusion is still at an arbitrary [A], and the rule
+   carries the RE-INDEXING from [T] to [A] itself, which is exactly what
+   [cd_CoFix] does with [dtype decl]; read the design note there.  Pinning
+   [A := T] would break (O4) and would make the rule incomplete for the same
+   reason spelled out at [cd_Ind] just above.  The two typing premises are
+   kept, for symmetry and because deriving them is spine inversion. ------- *)
+| cd_Construct : forall i k u u' A T s args args' mdecl idecl cdecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) args args' typs ->
+    conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤↑[Conv] v : A0) (typing Σ) Γ
+      (type_of_constructor mdecl cdecl (i, k) u) args args' T ->
+    typing Σ Γ A (tSort s) ->
+    Σ ;;; Γ ⊢ T ≤↑[Cumul] A : tSort s ->
     typing Σ Γ (mkApps (tConstruct i k u) args) A ->
     typing Σ Γ (mkApps (tConstruct i k u') args') A ->
     Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤↓[pb] mkApps (tConstruct i k u') args' : A
@@ -1366,7 +1515,8 @@ End OpenStatements.
 (*     - [eq_term_eq_term_napp], [leq_term_leq_term_napp]: DROPPED.  They say *)
 (*       a comparison at [napp = 0] is also valid at any [napp].  There is no *)
 (*       [napp] index; the spine is collected once, at [cd_Ind] /             *)
-(*       [cd_Construct], and [#|args|] is by construction the right count.    *)
+(*       [cd_Construct], and its length is forced by [conv_spine] walking    *)
+(*       the head's telescope, one [tProd] per argument.                      *)
 (*     - [eq_termp_napp], [eq_termp]: DROPPED.  Abbreviations over            *)
 (*       [compare_term_napp]; replaced by the typed judgements.               *)
 (*     - [eq_term_eq_termp]: SURVIVES as (O6).                                *)

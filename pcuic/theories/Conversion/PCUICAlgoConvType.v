@@ -142,6 +142,38 @@ Context (hO3A : forall Γ pb t u A,
     conclusion is at [tSort S] rather than at an existential sort precisely so
     that the typing of [B] the case needs is the one the last premise already
     gives, through [conv_whnf_type_typed]. *)
+(** The [cd_Construct] residue of (O4), and it is the SAME statement as
+    [hCoFixReindex] just below, at the other rule that carries its own
+    re-indexing.
+
+    [cd_Construct] used to conclude at a type read off its two typing
+    premises, so (O4) moved it with [ty_retype] and cost nothing.  It now
+    walks its spine against [type_of_constructor] with [conv_spine], which
+    ends at a type [T] the telescope computes rather than at the conclusion
+    type; pinning the conclusion to [T] would make the rule incomplete for the
+    reason recorded at [cd_Ind] in Conversion/PCUICAlgoConv.v, so the rule
+    carries [T ≤A[Cumul] A] instead, exactly as [cd_CoFix] carries
+    [dtype decl ≤A[Cumul] A].  (O4) then has to compose that premise with the
+    type comparison it is given, and composing two conversions IS transitivity
+    of the algorithmic relation at a sort index.
+
+    Same status as [hCoFixReindex]: proved at the whnf layer as
+    [conv_whnf_trans] of Conversion/PCUICAlgoConvTrans.v, which cannot be
+    imported here without closing a cycle through
+    Conversion/PCUICAlgoConvComplete.v.
+
+    Refutation attempted, the pattern being a variable quantified in the
+    conclusion only.  There is none: [T] occurs in the second premise, [A] in
+    all three, [s] in the first two, [B] and [S] in the third, and the
+    conclusion is stated at [tSort S] rather than at an existential sort so
+    that the typing of [B] the case needs is the one the last premise already
+    supplies through [conv_whnf_type_typed]. *)
+Context (hConstructReindex : forall Γ T A B s S,
+            Σ ;;; Γ |- A : tSort s ->
+            Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
+            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+            Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S).
+
 Context (hCoFixReindex : forall Γ mfix idx decl A B s S,
             nth_error mfix idx = Some decl ->
             wf_cofixpoint Σ mfix ->
@@ -181,12 +213,13 @@ Context (hCoFixReindex : forall Γ mfix idx decl A B s S,
     passage from the spine typing to that [subslet] is the parameter subslet
     of PCUICIndSpine.v, which TO_REVIEW.md section 58 repairs separately. *)
 Context (hProjIndices : forall Γ (i : inductive) mdecl idecl univ univ'
-            args args' typs S t,
+            args args' s S t,
             declared_inductive Σ i mdecl idecl ->
             consistent_instance_ext Σ mdecl.(ind_universes) univ ->
             consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
             cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
+            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+              Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
             Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
             Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
             Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
@@ -258,12 +291,14 @@ Lemma conv_whnf_type_shape {Γ A B S} :
           needs exactly that to move its projection comparisons.  Reading only
           the length here is what left [hProjTypes] with nothing to hold on
           to; see TO_REVIEW.md section 58. *)
-       × (∑ typs mdecl idecl,
+       × (∑ mdecl idecl s,
             declared_inductive Σ i mdecl idecl
             × consistent_instance_ext Σ mdecl.(ind_universes) u
             × consistent_instance_ext Σ mdecl.(ind_universes) u'
             × cmp_universe_instance (compare_universe Σ Conv) u u'
-            × All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs
+            × conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+                Γ (idecl.(ind_type)@[u]) args args' (tSort s)
+            × wf_sort Σ s × wf_sort Σ S × compare_sort Σ Cumul s S
             × (Σ ;;; Γ |- mkApps (tInd i u) args : tSort S)
             × (Σ ;;; Γ |- mkApps (tInd i u') args' : tSort S))).
 Proof using wfΣ hSort hConstr hCoFixTy hO3A.
@@ -289,9 +324,9 @@ Proof using wfΣ hSort hConstr hCoFixTy hO3A.
     split; [exact (unlift_TypUniv l)|]. split; eassumption.
   - (* cd_Ind *) right. eexists _, _, _, _, _.
     split; [reflexivity|]. split; [reflexivity|].
-    split; [now eapply All3_length|].
+    split; [now eapply conv_spine_length|].
     eexists _, _, _.
-    do 6 (split; [eassumption|]). eassumption.
+    do 9 (split; [eassumption|]). eassumption.
   - (* cd_Construct: a constructor spine is not a type *)
     exfalso. eapply hConstr; eassumption.
   - (* cd_CoFix: a cofixpoint is not a type either.  The rule does not carry a
@@ -316,7 +351,7 @@ Lemma conv_type_conv_all Γ pb :
      forall B S, Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> unit) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A -> unit).
-Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
+Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hConstructReindex hRelUniq
             hO3A hO3D hProjIndices.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -435,8 +470,8 @@ Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
     + exfalso. now apply mkApps_tProd_inv in e1 as [_ [=]].
     + destruct (mkApps_eq_inj (eq_sym e1) eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst args0. subst B.
-      destruct hind as (typs & mdecl1 & idecl1 & hdi & hc0 & hc1 & hcmp & hal
-                        & hty0 & hty1).
+      destruct hind as (mdecl1 & idecl1 & sind & hdi & hc0 & hc1 & hcmp & hal
+                        & wsind & wS1 & cS1 & hty0 & hty1).
       (* the inductive [cd_Ind] declares is the one the projection declares *)
       assert (hdp : declared_inductive Σ ind mdecl idecl) by exact hd.p1.p1.
       assert (eids : mdecl1 = mdecl /\ idecl1 = idecl).
@@ -459,7 +494,7 @@ Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
          raw premise [a] here, with [IHa] dropped. *)
       * eapply alli_proj_types_move;
           [eapply Alli_all_impl; [exact IHa|]; intros n x r X; exact X|].
-        exact (hProjIndices Γ _ mdecl idecl univ u1 args args' typs S t
+        exact (hProjIndices Γ _ mdecl idecl univ u1 args args' sind S t
                  hdi hc0 hc1 hcmp hal hty0 hty1 ht).
 
   (* --- cd_Sort -------------------------------------------------------- *)
@@ -489,24 +524,43 @@ Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
     + exfalso. symmetry in e1. now apply mkApps_tSort_inv in e1 as [_ [=]].
 
   (* --- cd_Ind --------------------------------------------------------- *)
-  - intros Γ pb i u u' s args args' typs mdecl idecl wfΓ hdecl hc hc' hu al IHal
-      ht ht' B S hT.
+  - intros Γ pb i u u' s S0 args args' mdecl idecl wfΓ hdecl hc hc' hu sp IHsp
+      ws wS0 cS0 ht ht' B S hT.
     destruct (conv_whnf_type_shape hT)
-      as [[[[e|[hA _]]|[s3 [s4 [e1 [e2 _]]]]]
+      as [[[[e|[hA _]]|[s3 [s4 [e1 [e2 [wf4 c4]]]]]]
            |[na1 [na2 [a0 [a2 [b0 [b2 [s5 [s6 [e1 _]]]]]]]]]]
           |[i0 [u0 [u1 [args0 [args'0 [e1 _]]]]]]].
-    + subst B. eapply cd_Ind; eassumption.
+    + subst B. eapply cd_Ind with (s := s); eassumption.
     + exfalso. eapply whne_tSort_False; eassumption.
-    + subst B. eapply cd_Ind; try eassumption.
+    + (* the universe bound composes, exactly as at [cd_Sort] and [cd_Prod] *)
+      noconf e1. subst B. eapply cd_Ind with (s := s).
+      * exact wfΓ.
+      * exact hdecl.
+      * exact hc.
+      * exact hc'.
+      * exact hu.
+      * exact sp.
+      * exact ws.
+      * exact wf4.
+      * etransitivity; eassumption.
       * exact (ty_retype ht hT).
       * exact (ty_retype ht' hT).
     + discriminate e1.
     + exfalso. symmetry in e1. now apply mkApps_tSort_inv in e1 as [_ [=]].
 
-  (* --- cd_Construct --------------------------------------------------- *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl hc hc' hu
-      al IHal ht ht' B S hT.
-    eapply cd_Construct; try eassumption.
+  (* --- cd_Construct.  As at [cd_CoFix] below, the one premise that has to
+         move is the re-indexing, and moving it is [hConstructReindex]. ---- *)
+  - intros Γ pb i k u u' A T s args args' mdecl idecl cdecl wfΓ hdecl hc hc' hu
+      sp IHsp hA hre IHre ht ht' B S hT.
+    eapply cd_Construct with (T := T) (s := S).
+    + exact wfΓ.
+    + exact hdecl.
+    + exact hc.
+    + exact hc'.
+    + exact hu.
+    + exact sp.
+    + exact (conv_whnf_type_typed hT).2.
+    + exact (hConstructReindex Γ T A B s S hA hre hT).
     + exact (ty_retype ht hT).
     + exact (ty_retype ht' hT).
 
@@ -549,7 +603,7 @@ Theorem conv_type_conv {Γ pb t u A B s} :
   Σ ;;; Γ |- B : tSort s ->
   Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : B.
-Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hRelUniq
+Proof using wfΣ gaps hrel hSort hConstr hCoFixTy hCoFixReindex hConstructReindex hRelUniq
             hO3A hO3D hProjIndices.
   intros d _ hT. exact ((conv_type_conv_all Γ pb).1 t u A d B s hT).
 Qed.
@@ -592,13 +646,19 @@ Theorem algo_type_conversion {cf : checker_flags}
       Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
   (hO3D : forall (Σ : global_env_ext) Γ pb t u A, wf Σ ->
       Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A)
+  (hConstructReindex : forall (Σ : global_env_ext) Γ T A B s S, wf Σ ->
+      Σ ;;; Γ |- A : tSort s ->
+      Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
+      Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+      Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S)
   (hProjIndices : forall (Σ : global_env_ext) Γ (i : inductive) mdecl idecl
-      univ univ' args args' typs S t, wf Σ ->
+      univ univ' args args' s S t, wf Σ ->
       declared_inductive Σ i mdecl idecl ->
       consistent_instance_ext Σ mdecl.(ind_universes) univ ->
       consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
       cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-      All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
+      conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+        Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
       Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
       Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
       Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
@@ -616,10 +676,11 @@ Proof.
            (fun Γ' mfix idx S' => hCoFixTy Σ Γ' mfix idx S' wfΣ)
            (fun Γ' pb' t' u' A' => hO3A Σ Γ' pb' t' u' A' wfΣ)
            (fun Γ' pb' t' u' A' => hO3D Σ Γ' pb' t' u' A' wfΣ)
+           (fun Γ' T' A' B' s1 S' => hConstructReindex Σ Γ' T' A' B' s1 S' wfΣ)
            (fun Γ' mfix idx decl A' B' s1 S' =>
               hCoFixReindex Σ Γ' mfix idx decl A' B' s1 S' wfΣ)
-           (fun Γ' i mdecl idecl univ univ' args args' typs S' t' =>
-              hProjIndices Σ Γ' i mdecl idecl univ univ' args args' typs S' t'
+           (fun Γ' i mdecl idecl univ univ' args args' s1 S' t' =>
+              hProjIndices Σ Γ' i mdecl idecl univ univ' args args' s1 S' t'
                 wfΣ)
            Γ pb t u A B s d hB hT).
 Qed.

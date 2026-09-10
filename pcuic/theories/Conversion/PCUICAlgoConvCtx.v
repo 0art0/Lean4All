@@ -308,21 +308,30 @@ Proof using wfΣ.
       exact (ctx_change_snoc (decl := vass na a) h
                (lift_sorting_forget_univ (lt_ccx h hj))).
 
-  (* --- cd_Ind --------------------------------------------------------- *)
-  - intros Γ pb i u u' s args args' typs mdecl idecl wfΓ hdecl hc hc' hu al IHal
-      ht ht' Δ h.
-    eapply cd_Ind; tea.
+  (* --- cd_Ind.  The spine premise is a [conv_spine] now, so it moves by
+         [conv_spine_all_move]: the comparisons by their induction
+         hypotheses, and the per-argument sorting of the head's telescope by
+         [ty_cc], the same transport the two typing premises use. ---------- *)
+  - intros Γ pb i u u' s S args args' mdecl idecl wfΓ hdecl hc hc' hu sp IHsp
+      ws wS cS ht ht' Δ h.
+    eapply cd_Ind with (s := s) (S := S); tea.
     + exact h.(cch_wf).
-    + eapply All3_all_impl; [exact IHal|]. intros x y z r X. exact (X _ h).
+    + refine (conv_spine_all_move IHsp _ _).
+      * intros x y z r X. exact (X _ h).
+      * intros x y hx. exact (ty_cc h hx).
     + exact (ty_cc h ht).
     + exact (ty_cc h ht').
 
   (* --- cd_Construct --------------------------------------------------- *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl hc hc' hu
-      al IHal ht ht' Δ h.
-    eapply cd_Construct; tea.
+  - intros Γ pb i k u u' A T s args args' mdecl idecl cdecl wfΓ hdecl hc hc' hu
+      sp IHsp hA hre IHre ht ht' Δ h.
+    eapply cd_Construct with (T := T) (s := s); tea.
     + exact h.(cch_wf).
-    + eapply All3_all_impl; [exact IHal|]. intros x y z r X. exact (X _ h).
+    + refine (conv_spine_all_move IHsp _ _).
+      * intros x y z r X. exact (X _ h).
+      * intros x y hx. exact (ty_cc h hx).
+    + exact (ty_cc h hA).
+    + exact (IHre _ h).
     + exact (ty_cc h ht).
     + exact (ty_cc h ht').
 

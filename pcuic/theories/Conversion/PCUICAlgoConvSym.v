@@ -315,6 +315,80 @@ Context (hCaseCtx : forall Γ pb ci p p' c c' brs brs' (typs indices : list term
     not apply here.  The statement is [cumul_Refl] of [cumulSpec0] read
     algorithmically, and it is a theorem of the reference (logrel-mltt's
     [reflConv↑]). *)
+(** ** Swapping the spine of [cd_Ind] and of [cd_Construct]
+
+    These two are NEW, and they are the price of tying the spine's argument
+    types to the head's telescope.  The premise they replace was
+    [All3 ... typs], swapped in one line by [All3_swap]; that line was free
+    only because both sides of the old rule shared a list of argument types
+    that no premise related to the declaration.  Fixing that is the whole
+    point of the change, and reading a spine backwards is not a syntactic
+    operation any more:
+
+      - [cs_cons] substitutes the LEFT argument into the codomain, so the
+        swapped spine walks the telescope substituted with [args'] instead of
+        with [args], and every intermediate domain moves;
+      - the head type itself moves, from [idecl.(ind_type)@[u]] to
+        [idecl.(ind_type)@[u']].
+
+    Both moves are conversions, so what is really needed is stability of
+    [conv_spine] under conversion of the type it is read against, which is
+    (O4) for the spine plus injectivity of [tProd].  Neither can be used here:
+    Conversion/PCUICAlgoConvType.v, where (O4) lives, depends on this file.
+    This is the same obstruction the NEUTRAL layers meet, which is why (O5) is
+    stated existentially there; see the design note in
+    Conversion/PCUICAlgoConv.v, section 7.
+
+    Both are given the per-argument swapped comparisons as DATA, in the
+    [conv_spine_all] shape the induction actually produces, exactly as
+    [fix_swap_data] and [case_swap_data] take theirs.  So neither of them
+    assumes symmetry: they assume only that a spine whose arguments are known
+    to compare both ways can be read backwards.
+
+    Refutation attempted.  The shape refuted seven times in this development
+    is a variable quantified universally and occurring only in the conclusion.
+    There is none here: both conclusions are EXISTENTIAL in the type the
+    swapped spine ends at, and every universally quantified variable occurs in
+    a premise.  A first draft asked for the swapped spine to end at the SAME
+    type, and that is refutable outright, since the end type of a spine is
+    computed from the head's type and the arguments substituted into it, so it
+    differs as soon as the telescope is dependent. *)
+Context (hIndSpineSwap : forall Γ (i : inductive) mdecl idecl u u' args args' s S
+            (sp : conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
+                    (typing Σ) Γ (idecl.(ind_type)@[u]) args args' (tSort s)),
+            declared_inductive Σ i mdecl idecl ->
+            consistent_instance_ext Σ mdecl.(ind_universes) u ->
+            consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+            cmp_universe_instance (compare_universe Σ Conv) u u' ->
+            conv_spine_all _ (fun Δ t v A (_ : Σ ;;; Δ ⊢ t ≤A[Conv] v : A) =>
+                                Σ ;;; Δ ⊢ v ≤A[Conv] t : A)
+              (typing Σ) (fun _ _ _ _ => unit)
+              Γ (idecl.(ind_type)@[u]) args args' (tSort s) sp ->
+            wf_sort Σ s -> wf_sort Σ S -> compare_sort Σ Cumul s S ->
+            ∑ s', (conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
+                     (typing Σ) Γ (idecl.(ind_type)@[u']) args' args (tSort s'))
+                  × wf_sort Σ s' × compare_sort Σ Cumul s' S).
+
+Context (hCtorSpineSwap : forall Γ (i : inductive) k mdecl idecl cdecl u u'
+            args args' T A s
+            (sp : conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤A[Conv] v : A0)
+                    (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u)
+                    args args' T),
+            declared_constructor Σ (i, k) mdecl idecl cdecl ->
+            consistent_instance_ext Σ mdecl.(ind_universes) u ->
+            consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+            cmp_universe_instance (compare_universe Σ Conv) u u' ->
+            conv_spine_all _ (fun Δ t v A0 (_ : Σ ;;; Δ ⊢ t ≤A[Conv] v : A0) =>
+                                Σ ;;; Δ ⊢ v ≤A[Conv] t : A0)
+              (typing Σ) (fun _ _ _ _ => unit)
+              Γ (type_of_constructor mdecl cdecl (i, k) u) args args' T sp ->
+            Σ ;;; Γ |- A : tSort s ->
+            Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
+            ∑ T', (conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤A[Conv] v : A0)
+                     (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u')
+                     args' args T')
+                  × (Σ ;;; Γ ⊢ T' ≤A[Cumul] A : tSort s)).
+
 Context (hRefl : forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A).
 
 (* ========================================================================== *)
@@ -423,11 +497,12 @@ Lemma conv_check_mkApps_tInd_inv {Γ pb i univ args u S} :
   Σ ;;; Γ ⊢ mkApps (tInd i univ) args ≤A[pb] u : tSort S ->
   ∑ u', (red_typed typing Σ Γ (tSort S) u u') × whnf Σ Γ u'
         × ((u' = mkApps (tInd i univ) args)
-           + (∑ univ' args' typs mdecl idecl,
+           + (∑ univ' args' mdecl idecl s,
                 (u' = mkApps (tInd i univ') args')
                 × declared_inductive Σ i mdecl idecl
                 × cmp_universe_instance (compare_universe Σ Conv) univ univ'
-                × All3 (fun t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) args args' typs)
+                × conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
+                    (typing Σ) Γ (idecl.(ind_type)@[univ]) args args' (tSort s))
            + is_irrelevant typing Σ Γ (tSort S)).
 Proof using wfΣ hrel.
   intro h. apply cc_red_inv in h as (t' & u' & rt & wt & ru & wu & hd).
@@ -460,7 +535,7 @@ Lemma conv_sym_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => pb = Conv -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A)
@@ -550,22 +625,30 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     + apply cumul_Sym. exact (hO3A _ _ _ _ _ ca).
     + exact (IHb eq_refl).
 
-  (* --- cd_Ind --------------------------------------------------------- *)
-  - intros Γ pb i u u' s args args' typs mdecl idecl wfΓ hdecl hc hc' hu al IHal
-      ht ht' e. subst pb.
-    eapply cd_Ind; [exact wfΓ|exact hdecl|exact hc'|exact hc| | |exact ht'|exact ht].
-    + now symmetry.
-    + apply All3_swap. eapply All3_all_impl; [exact IHal|].
-      intros x y z r X. exact (X eq_refl).
+  (* --- cd_Ind.  The spine is swapped by [hIndSpineSwap], fed the
+         per-argument swapped comparisons the induction produces. ---------- *)
+  - intros Γ pb i u u' s S args args' mdecl idecl wfΓ hdecl hc hc' hu sp IHsp
+      ws wS cS ht ht' e. subst pb.
+    assert (hu' : cmp_universe_instance (compare_universe Σ Conv) u' u)
+      by now symmetry.
+    destruct (hIndSpineSwap Γ i mdecl idecl u u' args args' s S sp hdecl hc hc'
+                hu (conv_spine_all_dep_impl IHsp (fun _ _ _ _ _ X => X eq_refl)) ws wS cS)
+      as (s' & sp' & ws' & cS').
+    eapply cd_Ind with (s := s') (S := S);
+      [exact wfΓ|exact hdecl|exact hc'|exact hc|exact hu'|exact sp'
+      |exact ws'|exact wS|exact cS'|exact ht'|exact ht].
 
   (* --- cd_Construct --------------------------------------------------- *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl hc hc' hu
-      al IHal ht ht' e. subst pb.
-    eapply cd_Construct;
-      [exact wfΓ|exact hdecl|exact hc'|exact hc| | |exact ht'|exact ht].
-    + now symmetry.
-    + apply All3_swap. eapply All3_all_impl; [exact IHal|].
-      intros x y z r X. exact (X eq_refl).
+  - intros Γ pb i k u u' A T s args args' mdecl idecl cdecl wfΓ hdecl hc hc' hu
+      sp IHsp hA hre IHre ht ht' e. subst pb.
+    assert (hu' : cmp_universe_instance (compare_universe Σ Conv) u' u)
+      by now symmetry.
+    destruct (hCtorSpineSwap Γ i k mdecl idecl cdecl u u' args args' T A s sp
+                hdecl hc hc' hu (conv_spine_all_dep_impl IHsp (fun _ _ _ _ _ X => X eq_refl)) hA hre)
+      as (T' & sp' & hre').
+    eapply cd_Construct with (T := T') (s := s);
+      [exact wfΓ|exact hdecl|exact hc'|exact hc|exact hu'|exact sp'
+      |exact hA|exact hre'|exact ht'|exact ht].
 
   (* --- cd_CoFix: the swap of [cn_CoFix], at a fixed type.  The
          [cumul_mfixpoint] premise is swapped by exactly the machinery that
@@ -672,7 +755,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     destruct (conv_check_mkApps_tInd_inv hAC) as (C' & rC & wC' & disj).
     assert (eC : C = C') by (eapply red_typed_whnf_refl; [exact wC|exact rC]).
     subst C'.
-    destruct disj as [[eq|(u1 & args1 & typs1 & mdecl1 & idecl1 & eq & _ & _ & al)]|hirr].
+    destruct disj as [[eq|(u1 & args1 & mdecl1 & idecl1 & s1 & eq & _ & _ & al)]|hirr].
     + subst C.
       destruct (hProjTy _ _ mdecl idecl cdecl pdecl p u u args args c c' _ _
                   hdecl eq_refl hlen hlen hc hAC)
@@ -681,7 +764,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
       eapply cn_Proj; [exact hdecl|exact hlen|exact hheadsym].
     + subst C.
       assert (hlen1 : #|args1| = ind_npars mdecl)
-        by (rewrite <- (All3_len al); exact hlen).
+        by (rewrite <- (conv_spine_length al); exact hlen).
       destruct (hProjTy _ _ mdecl idecl cdecl pdecl p u u1 args args1 c c' _ _
                   hdecl eq_refl hlen hlen1 hc hAC)
         as [s' hres].
@@ -746,7 +829,7 @@ Qed.
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
 
@@ -754,7 +837,7 @@ Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
 

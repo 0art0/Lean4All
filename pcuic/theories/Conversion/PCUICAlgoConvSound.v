@@ -17,10 +17,13 @@
       - [relevance_indices_independent], for [wh_iota];
       - [iota_irrel_indices_independent], for [wh_iota_irrel].
 
-    Two belong to (O10), [record_eta_spine]:
+    Three belong to (O10):
 
       - [ind_spine_inversion];
-      - [record_eta_typing].
+      - [record_eta_typing];
+      - [record_eta_ctor_spine], which is new: [cumul_Construct] no longer
+        compares a spine, so the rebuilt record constructor has to be reached
+        by a chain of [cumul_App]s and this is that chain.
 
     Each is documented where it is defined.  No appeal to subject reduction is
     made anywhere: the typing witnesses come out of [red_typed] itself.
@@ -56,8 +59,9 @@
     [cd_Refl] used to be a tenth, by [cumul_Refl]; the rule is gone, so the
     case is gone with it and this direction got shorter, not longer.
 
-    Five need the adapters at the top of this file: [cd_Ind],
-    [cd_Construct], [cn_Case], [cn_Fix], [cn_CoFix].  [Scheme Induction]
+    Three need the adapters at the top of this file: [cn_Case], [cn_Fix],
+    [cn_CoFix]; [cd_Ind] and [cd_Construct] need [conv_spine_all_impl] of
+    PCUICAlgoConv.v, which is the same adapter for the spine premise.  [Scheme Induction]
     hands the nested premises over in the unary parametricity shape
     ([All3_all], [All2_all], [Alli_all], [prod_all], [sigT_all]) rather than
     the [All3_dep] shape that [cumul_predicate_impl] and friends consume, and
@@ -74,9 +78,20 @@
     [cd_Ind] drops [typing Σ Γ (mkApps (tInd i u') args') (tSort s)],
     [cd_Construct] drops [typing Σ Γ (mkApps (tConstruct i k u') args') A].
 
-    [cd_eta_record] is the one rule that is not a transcription; see (O10)
-    below.  It is fully reduced to [record_eta_spine], and that lemma to
-    [ind_spine_inversion] and [record_eta_typing].
+    [cd_Ind] and [cd_Construct] are no longer transcriptions either, and this
+    is the change that motivated the rewrite of [cumul_Ind] and
+    [cumul_Construct].  The specification's rules are BARE: they relate the
+    heads at the declaration's own type and nothing else.  So the two cases
+    apply the bare rule and then unfold the [conv_spine] premise into a chain
+    of [cumul_App] steps, by [cumul_spine_App] below.  The old proof was a
+    one-to-one map only because both systems carried the same unconstrained
+    list of argument types; with the types computed from the head's telescope
+    the map is an induction, and it goes through with no new hypothesis.
+
+    [cd_eta_record] is the one rule that was never a transcription; see (O10)
+    below.  It is fully reduced to [record_eta_spine] and
+    [record_eta_ctor_spine], hence to [ind_spine_inversion],
+    [record_eta_typing] and that third statement.
 
     No rule of the algorithmic system turned out to be unsound.  Two rules of
     [red1] did turn out not to map onto their [cumulSpec0] counterparts; see
@@ -247,6 +262,53 @@ Definition record_eta_typing {cf : checker_flags} (Σ : global_env_ext) : Type :
                       tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) w)
                     idecl.(ind_projs))
       : mkApps (tInd p.(proj_ind) univ) args.
+
+(** The record constructor's telescope, read as a spine of the SPECIFICATION's
+    conversion.  This is what (O10) needs now that [cumul_Construct] is bare:
+    the two rebuilt constructor applications are reached from the bare head by
+    a chain of [cumul_App]s, and [conv_spine] is that chain.
+
+    It REPLACES the [∑ typs, All3 ...] component [record_eta_spine] used to
+    produce, and the replacement is the point of the change: [typs] was a free
+    list of argument types tied to nothing, whereas here the types are read
+    off [type_of_constructor] one [tProd] at a time and the end type is forced
+    to be the record type.
+
+    Like [ind_spine_inversion] and [record_eta_typing] this is spine
+    inversion, so PCUICSpine.v; on top of that each product of the telescope
+    has to be sorted, which is validity along the spine.
+
+    Refutation tried, since seven statements of the wrong shape have been
+    refuted in this development: the shape that fails is a variable
+    universally quantified that occurs only in the conclusion.  There is none
+    here.  [mdecl], [idecl], [cdecl], [pdecl], [univ] and [args] are all fixed
+    by [declared_projection] and by the typing of [t]; [t] and [u] occur in
+    their typings and in the [Alli]; and the spine's end type is not free
+    either, being determined by the head's type and the argument list.  The
+    [Alli] premise is what makes the projection half of the spine hold, so
+    dropping it would make the statement false as soon as [t] and [u] are
+    unrelated. *)
+Definition record_eta_ctor_spine {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ p mdecl idecl cdecl pdecl univ args t u,
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    #|args| = mdecl.(ind_npars) ->
+    Σ ;;; Γ |- t : mkApps (tInd p.(proj_ind) univ) args ->
+    Σ ;;; Γ |- u : mkApps (tInd p.(proj_ind) univ) args ->
+    Alli (fun i pd =>
+            cumulSpec0 typing Σ Γ Conv
+              (tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
+              (tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u)
+              (subst0 (t :: List.rev args) pd.(proj_type)@[univ]))
+         0 idecl.(ind_projs) ->
+    conv_spine (fun Δ x y A => cumulSpec0 typing Σ Δ Conv x y A) (typing Σ) Γ
+      (type_of_constructor mdecl cdecl (p.(proj_ind), 0) univ)
+      (args ++ mapi (fun i (_ : projection_body) =>
+                  tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
+                idecl.(ind_projs))
+      (args ++ mapi (fun i (_ : projection_body) =>
+                  tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) u)
+                idecl.(ind_projs))
+      (mkApps (tInd p.(proj_ind) univ) args).
 
 (* ========================================================================== *)
 (** * Two shape adapters for (O2)                                             *)
@@ -624,8 +686,32 @@ Proof.
     eapply whred1_cumulSpec; eassumption.
 Qed.
 
+(** The chain of [cumul_App] steps that a [conv_spine] over the
+    SPECIFICATION's conversion unfolds to.
+
+    This is what replaces the old one-to-one map of [cd_Ind] and
+    [cd_Construct] onto the specification's spine rules.  Those rules have no
+    spine any more, so the head is compared bare and every argument is one
+    [cumul_App] step; [cs_cons] carries exactly what that rule asks for, the
+    sorting of the product (which is [cumul_App]'s own paranoid premise,
+    kept for the same reason [type_App] keeps it) and the argument comparison
+    at its domain, and it recurses at the substituted codomain, which is
+    [cumul_App]'s conclusion type. *)
+Lemma cumul_spine_App {Γ pb T args args' T'} :
+  conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤S[Conv] v : A) (typing Σ) Γ
+    T args args' T' ->
+  forall h h', Σ ;;; Γ ⊢ h ≤S[pb] h' : T ->
+  Σ ;;; Γ ⊢ mkApps h args ≤S[pb] mkApps h' args' : T'.
+Proof using Type.
+  intro sp. induction sp as [T|na A B a a' args args' T s hs r sp ih];
+    intros h h' hhd.
+  - exact hhd.
+  - cbn [mkApps]. apply ih. eapply cumul_App; eassumption.
+Qed.
+
 Context (hIndSpine : ind_spine_inversion Σ)
-        (hRecordEta : record_eta_typing Σ).
+        (hRecordEta : record_eta_typing Σ)
+        (hCtorSpine : record_eta_ctor_spine Σ).
 
 (* ========================================================================== *)
 (** * (O10): pairwise record eta implies the declarative [cumul_η_record]      *)
@@ -680,7 +766,6 @@ Lemma record_eta_spine Γ p mdecl idecl cdecl pdecl univ args t :
   #|args| = mdecl.(ind_npars) ->
   Σ ;;; Γ |- t : mkApps (tInd p.(proj_ind) univ) args ->
   consistent_instance_ext Σ mdecl.(ind_universes) univ
-  × (∑ typs, All3 (fun a a' T => Σ ;;; Γ ⊢ a ≤S[Conv] a' : T) args args typs)
   × (Σ ;;; Γ |- mkApps (tConstruct p.(proj_ind) 0 univ)
         (args ++ mapi (fun i (_ : projection_body) =>
                     tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) t)
@@ -692,11 +777,8 @@ Proof using wfΣ hIndSpine hRecordEta.
   intros hd hlen ht.
   destruct (hIndSpine Γ p.(proj_ind) univ args mdecl idecl t
               (proj1 (proj1 hd)) ht) as [hcu hall].
-  split; [exact hcu|]. split.
-  - apply All_sigma_All3.
-    eapply All_impl; [exact hall|].
-    intros a [T hT]. exists T. now apply cumul_Refl.
-  - exact (hRecordEta Γ p mdecl idecl cdecl pdecl univ args t hd hlen ht).
+  split; [exact hcu|].
+  exact (hRecordEta Γ p mdecl idecl cdecl pdecl univ args t hd hlen ht).
 Qed.
 
 Lemma cumul_eta_record_pairwise Γ pb t u p mdecl idecl cdecl pdecl univ args :
@@ -710,22 +792,21 @@ Lemma cumul_eta_record_pairwise Γ pb t u p mdecl idecl cdecl pdecl univ args :
                : subst0 (t :: List.rev args) pd.(proj_type)@[univ])
        0 idecl.(ind_projs) ->
   Σ ;;; Γ ⊢ t ≤S[pb] u : mkApps (tInd p.(proj_ind) univ) args.
-Proof using wfΣ hIndSpine hRecordEta.
+Proof using wfΣ hIndSpine hRecordEta hCtorSpine.
   intros hd hlen ht hu hproj.
-  destruct (record_eta_spine _ _ _ _ _ _ _ _ _ hd hlen ht) as (hcu & (typs & hargs) & hct).
+  destruct (record_eta_spine _ _ _ _ _ _ _ _ _ hd hlen ht) as (hcu & hct).
   eapply cumul_η_record; try eassumption.
   cbn.
-  eapply cumul_Construct with
-    (typs := typs ++ mapi (fun i pd =>
-        subst0 (t :: List.rev args) pd.(proj_type)@[univ]) idecl.(ind_projs)).
-  1: exact (typing_wf_local ht).
-  1: exact (proj1 hd).
-  1: exact hcu.
-  1: exact hcu.
-  1: reflexivity.
-  1:{ apply All3_app; [exact hargs|].
-      unfold mapi. now apply Alli_mapi_rec_All3. }
-  1: exact hct.
+  (* [cumul_Construct] is bare now, so the spine is a chain of [cumul_App]s
+     built by [cumul_spine_App] out of [hCtorSpine]. *)
+  eapply cumul_spine_App.
+  - exact (hCtorSpine Γ p mdecl idecl cdecl pdecl univ args t u hd hlen ht hu hproj).
+  - eapply cumul_Construct.
+    + exact (typing_wf_local ht).
+    + exact (proj1 hd).
+    + exact hcu.
+    + exact hcu.
+    + reflexivity.
 Qed.
 
 (** (O3), over all four judgements at once.  [conv_mutrect] is the combined
@@ -816,15 +897,34 @@ Proof.
       - now apply type_Sort.
       - apply cumul_Sort; tas. }
 
-  (* --- cd_Ind --------------------------------------------------------- *)
-  1:{ intros Γ' pb' i u0 u' s args args' typs mdecl idecl wfΓ hd hc hc' hu al IHal ht ht'.
-      eapply cumul_Ind; try eassumption.
-      eapply All3_all_impl; [exact IHal|]. intros x y z r H. exact H. }
+  (* --- cd_Ind.  No longer a one-to-one map: [cumul_Ind] gives the bare
+         head at the declared arity, and the spine is unfolded into a chain
+         of [cumul_App]s by [cumul_spine_App].  This is the whole point of
+         removing the spine from the specification. -------------------------- *)
+  1:{ intros Γ' pb' i u0 u' s S args args' mdecl idecl wfΓ hd hc hc' hu sp IHsp
+        ws wS cS ht ht'.
+      (* the chain lands at the arity's own sort; the rule's universe bound
+         moves it to [tSort S], by [cumul_Cumul] over [cumul_Sort], which is
+         the move [cd_Sort]'s case makes for the same reason *)
+      assert (wfΓ' : wf_local Σ Γ') by exact wfΓ.
+      eapply cumul_Cumul with (A := tSort s) (s := Sort.super S).
+      - eapply cumul_spine_App.
+        + refine (conv_spine_all_impl IHsp _). intros ? ? ? ? r H. exact H.
+        + eapply cumul_Ind; eassumption.
+      - now apply type_Sort.
+      - now apply cumul_Sort. }
 
-  (* --- cd_Construct --------------------------------------------------- *)
-  1:{ intros Γ' pb' i k u0 u' A0 args args' typs mdecl idecl cdecl wfΓ hd hc hc' hu al IHal ht ht'.
-      eapply cumul_Construct; try eassumption.
-      eapply All3_all_impl; [exact IHal|]. intros x y z r H. exact H. }
+  (* --- cd_Construct.  Same chain, and the rule's own re-indexing premise
+         takes it from the spine's end type to the conclusion, exactly the way
+         [cd_CoFix]'s does. --------------------------------------------------- *)
+  1:{ intros Γ' pb' i k u0 u' A0 T s args args' mdecl idecl cdecl wfΓ hd hc hc' hu
+        sp IHsp hA hre IHre ht ht'.
+      eapply cumul_Cumul with (A := T) (s := s).
+      - eapply cumul_spine_App.
+        + refine (conv_spine_all_impl IHsp _). intros ? ? ? ? r H. exact H.
+        + eapply cumul_Construct; eassumption.
+      - exact hA.
+      - exact IHre. }
 
   (* --- cd_CoFix.  This is what the rule's last two premises are for:
          [cumul_CoFix] concludes at [dtype decl] and the re-indexing premise,
@@ -937,11 +1037,12 @@ Lemma O3_algo_impl_spec {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
   (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
-  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ) :
+  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ)
+  (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
@@ -952,22 +1053,25 @@ Lemma O3_neutral_impl_spec {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
   (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
-  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ) :
+  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ)
+  (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
-(** (O10), verbatim.  Proved from [record_eta_spine], hence from the two
-    obligations that lemma is parked on; the [wf_local] hypothesis of the
-    statement is not needed. *)
+(** (O10), verbatim.  Proved from [record_eta_spine] and [record_eta_ctor_spine],
+    hence from the obligations those are parked on; the [wf_local] hypothesis
+    of the statement is not needed. *)
 Lemma O10_eta_record_pairwise {cf : checker_flags}
   (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
-  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ) :
+  (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ)
+  (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @EtaRecordPairwiseStatement cf.
 Proof.
   intros Σ Γ pb t u p mdecl idecl cdecl pdecl univ args wfΣ wfΓ hd ind nargs
     hlen ht hu h.
-  now eapply (@cumul_eta_record_pairwise cf Σ wfΣ (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ)).
+  now eapply (@cumul_eta_record_pairwise cf Σ wfΣ (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ)
+                (hCtorSpine Σ wfΣ)).
 Qed.

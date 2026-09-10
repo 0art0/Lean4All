@@ -160,24 +160,75 @@ Context (hProdTrans : forall Γ pb na na' na'' a a' a'' b b' b'' S,
             Σ ;;; Γ ⊢ tProd na a b ≤D[pb] tProd na'' a'' b'' : tSort S).
 
 (** [cd_Ind] against [cd_Ind], and [cd_Construct] against [cd_Construct].
-    Both rules compare their spines with an EXISTENTIAL list of argument
-    types, so two composable derivations carry two such lists, [typs] and
-    [typs'], for the same positions of the same telescope.  This says the
-    second spine's comparisons may be read at the first's list.
 
-    It is the only thing the two cases need: the argument comparisons are then
-    composed by their own induction hypotheses ([All3_chain] below), and the
-    universe instances by [compare_universe_trans].  The refutation tried is
-    the one above, a [Cumul] mismatch of two sort indices; it does not apply,
-    because both [All3]s are at [Conv] (both rules compare their instances and
-    their arguments at [Conv]; inductive cumulativity is ruled out, TO_REVIEW.md
-    section 50) and because [typs] and [typs'] are the argument types of one
-    and the same declared telescope, tied here by the two [All3] premises
-    sharing [args']. *)
-Context (hArgsAlign : forall Γ (args args' args'' typs typs' : list term),
-            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
-            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args' args'' typs' ->
-            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args' args'' typs).
+    This is the successor of [hArgsAlign], and the change is worth recording.
+    [hArgsAlign] said that the second derivation's [All3] of argument
+    comparisons could be re-read at the FIRST's list of argument types, and it
+    had to be assumed because those two lists, [typs] and [typs'], were free:
+    no premise of either rule tied them to the inductive's telescope.  The
+    spine is now a [conv_spine] walking the head's own type, so there is no
+    free list left to align, and the question the two statements below ask is
+    a different and sharper one: the two spines are read against
+    [idecl.(ind_type)@[u]] and [idecl.(ind_type)@[u']], and the second one
+    substitutes [args'] where the first substitutes [args], so their
+    intermediate domains differ by exactly the conversions the two derivations
+    themselves establish.  Re-reading the second at the first's types is
+    therefore stability of [conv_spine] under conversion of the type it walks,
+    which is (O4) for the spine plus injectivity of [tProd]; neither is
+    available here, since Conversion/PCUICAlgoConvType.v depends on this file
+    through Conversion/PCUICAlgoConvComplete.v.
+
+    So [hArgsAlign] did NOT become provable.  It became better tied, and its
+    successors say what is actually missing instead of hiding it behind a free
+    list of types.
+
+    Both take the per-argument induction hypotheses as DATA, in the
+    [conv_spine_all] shape the induction produces, so neither assumes
+    transitivity of the argument comparisons: those compose by themselves.
+
+    Refutation tried, the pattern being a variable quantified universally and
+    occurring only in the conclusion.  There is none: every variable of either
+    statement occurs in a premise, and the conclusion is at the FIRST spine's
+    end type rather than at a fresh one, which is the whole content.  The
+    earlier refutation attempt recorded for [hArgsAlign], a [Cumul] mismatch
+    of two sort indices, still does not apply, for the same reason: every
+    comparison here is at [Conv], both rules comparing their instances and
+    their arguments at [Conv] because inductive cumulativity is ruled out
+    (TO_REVIEW.md section 50). *)
+Context (hIndSpineTrans : forall Γ (i : inductive) mdecl idecl u u' u''
+            args args' args'' s s'
+            (sp : conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C)
+                    (typing Σ) Γ (idecl.(ind_type)@[u]) args args' (tSort s)),
+            declared_inductive Σ i mdecl idecl ->
+            cmp_universe_instance (compare_universe Σ Conv) u u' ->
+            cmp_universe_instance (compare_universe Σ Conv) u' u'' ->
+            conv_spine_all _
+              (fun Δ x y C (_ : Σ ;;; Δ ⊢ x ≤A[Conv] y : C) => forall z,
+                 Σ ;;; Δ ⊢ y ≤A[Conv] z : C -> Σ ;;; Δ ⊢ x ≤A[Conv] z : C)
+              (typing Σ) (fun _ _ _ _ => unit)
+              Γ (idecl.(ind_type)@[u]) args args' (tSort s) sp ->
+            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+              Γ (idecl.(ind_type)@[u']) args' args'' (tSort s') ->
+            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+              Γ (idecl.(ind_type)@[u]) args args'' (tSort s)).
+
+Context (hCtorSpineTrans : forall Γ (i : inductive) k mdecl idecl cdecl
+            u u' u'' args args' args'' T T'
+            (sp : conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C)
+                    (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u)
+                    args args' T),
+            declared_constructor Σ (i, k) mdecl idecl cdecl ->
+            cmp_universe_instance (compare_universe Σ Conv) u u' ->
+            cmp_universe_instance (compare_universe Σ Conv) u' u'' ->
+            conv_spine_all _
+              (fun Δ x y C (_ : Σ ;;; Δ ⊢ x ≤A[Conv] y : C) => forall z,
+                 Σ ;;; Δ ⊢ y ≤A[Conv] z : C -> Σ ;;; Δ ⊢ x ≤A[Conv] z : C)
+              (typing Σ) (fun _ _ _ _ => unit)
+              Γ (type_of_constructor mdecl cdecl (i, k) u) args args' T sp ->
+            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+              Γ (type_of_constructor mdecl cdecl (i, k) u') args' args'' T' ->
+            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+              Γ (type_of_constructor mdecl cdecl (i, k) u) args args'' T).
 
 (** The four pairs [cd_Construct]'s unrestricted type index creates:
     [cd_eta_fun] against [cd_Construct] and [cd_eta_record] against
@@ -586,19 +637,11 @@ Proof using Type.
   split; [reflexivity|]. split; [eassumption|]. split; eassumption.
 Qed.
 
-(** The two spines of [cd_Ind] and [cd_Construct] composed: the induction
-    hypotheses do the composing, [hArgsAlign] only lines up the two lists of
-    argument types. *)
-Lemma All3_compose {Γ args args' args'' typs typs'} :
-  All3 (fun x y C => forall z,
-          Σ ;;; Γ ⊢ y ≤A[Conv] z : C -> Σ ;;; Γ ⊢ x ≤A[Conv] z : C) args args' typs ->
-  All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
-  All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args' args'' typs' ->
-  All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args'' typs.
-Proof using hArgsAlign.
-  intros ih h1 h2.
-  exact (All3_chain ih _ (hArgsAlign Γ args args' args'' typs typs' h1 h2)).
-Qed.
+(** The two spines of [cd_Ind] and [cd_Construct] compose directly out of the
+    two statements above: they already take the induction hypotheses as data,
+    so nothing is left to do here.  [All3_compose], which used to sit at this
+    point and combined [All3_chain] with [hArgsAlign], is gone with the
+    [All3]. *)
 
 (** The [cumul_mfixpoint] premise of [cn_Fix] and [cn_CoFix] composed.
 
@@ -678,7 +721,7 @@ Lemma conv_trans_all Γ pb :
      forall v pb' B, Σ ;;; Γ ⊢ u ~N[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~N[Conv] v ▹ A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      forall v pb' B, Σ ;;; Γ ⊢ u ~W[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~W[Conv] v ▹ A).
-Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
+Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hMfixBodyAlign.
   revert Γ pb.
@@ -809,13 +852,13 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
     eapply hProdTrans; [exact h1c|exact h2c].
 
   (* --- cd_Ind -------------------------------------------------------- *)
-  - intros Γ pb i u u' s args args' typs mdecl idecl wfΓ hdecl hc hc' hcmp hal IHal
-      ht ht' v wv h2.
+  - intros Γ pb i u u' s S args args' mdecl idecl wfΓ hdecl hc hc' hcmp sp IHsp
+      ws wS cS ht ht' v wv h2.
     assert (h1c : Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤D[pb] mkApps (tInd i u') args'
-                       : tSort s)
+                       : tSort S)
       by (eapply cd_Ind;
-          [exact wfΓ|exact hdecl|exact hc|exact hc'|exact hcmp|exact hal|exact ht
-          |exact ht']).
+          [exact wfΓ|exact hdecl|exact hc|exact hc'|exact hcmp|exact sp
+          |exact ws|exact wS|exact cS|exact ht|exact ht']).
     depelim h2.
     all: try trans_clash.
     all: try trans_mkapps_eq.
@@ -826,24 +869,25 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
                   tryif constr_eq m mdecl then fail
                   else destruct (decl_ind_inj H hdecl) as [-> ->]
               end).
-    eapply cd_Ind;
+    eapply cd_Ind with (s := s);
       [exact wfΓ|exact hdecl|exact hc|eassumption
       |(etransitivity; [exact hcmp|eassumption])
-      |(eapply All3_compose;
-         [(eapply All3_all_impl; [exact IHal|]; intros x y z r H; exact H)
-         |exact hal|eassumption])
-      |exact ht|eassumption].
+      |(eapply hIndSpineTrans;
+         [exact hdecl|exact hcmp|eassumption
+         |exact (conv_spine_all_dep_impl IHsp (fun _ _ _ _ _ X => X))
+         |eassumption])
+      |exact ws|eassumption|eassumption|exact ht|eassumption].
 
   (* --- cd_Construct: the same, plus the overlap with the two eta rules
          that its unrestricted type index creates ------------------------ *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl hc hc' hcmp
-      hal IHal ht ht' v wv h2.
+  - intros Γ pb i k u u' A T s args args' mdecl idecl cdecl wfΓ hdecl hc hc' hcmp
+      sp IHsp hA hre IHre ht ht' v wv h2.
     pose proof (h2c := h2).
     assert (h1c : Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args
                        ≤D[pb] mkApps (tConstruct i k u') args' : A)
       by (eapply cd_Construct;
-          [exact wfΓ|exact hdecl|exact hc|exact hc'|exact hcmp|exact hal|exact ht
-          |exact ht']).
+          [exact wfΓ|exact hdecl|exact hc|exact hc'|exact hcmp|exact sp
+          |exact hA|exact hre|exact ht|exact ht']).
     depelim h2.
     all: try trans_clash.
     all: try trans_mkapps_eq.
@@ -854,13 +898,14 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
                   tryif constr_eq m mdecl then fail
                   else destruct (decl_ctor_inj H hdecl) as (-> & -> & ->)
               end).
-    all: try (eapply cd_Construct;
+    all: try (eapply cd_Construct with (T := T) (s := s);
                 [exact wfΓ|exact hdecl|exact hc|eassumption
                 |(etransitivity; [exact hcmp|eassumption])
-                |(eapply All3_compose;
-                   [(eapply All3_all_impl; [exact IHal|]; intros x y z r H; exact H)
-                   |exact hal|eassumption])
-                |exact ht|eassumption]).
+                |(eapply hCtorSpineTrans;
+                   [exact hdecl|exact hcmp|eassumption
+                   |exact (conv_spine_all_dep_impl IHsp (fun _ _ _ _ _ X => X))
+                   |eassumption])
+                |exact hA|exact hre|exact ht|eassumption]).
     all: first [ (eapply hConstructMid; [exact h1c|exact h2c])
                | (eapply hCoFixMid; [exact h1c|exact h2c]) ].
 
@@ -974,7 +1019,7 @@ Qed.
 (** [ConvWhnfTransStatement] of Conversion/PCUICAlgoConvComplete.v, which
     [conv_check_trans] and [complete_Trans] take as their input. *)
 Theorem conv_whnf_trans : @ConvWhnfTransStatement cf Σ.
-Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
+Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hMfixBodyAlign.
   intros Γ pb t u v A wA wt wu wv h1 h2.
@@ -987,7 +1032,7 @@ Qed.
 Theorem conv_check_trans_direct {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
+Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hMfixBodyAlign.
   intros h1 h2. exact ((conv_trans_all Γ pb).1 t u A h1 v h2).
@@ -1021,9 +1066,12 @@ Qed.
 (*     type off its left subject.  [cn_Const] additionally needs              *)
 (*     [declared_constant] to be injective and the two instance comparisons    *)
 (*     to compose.                                                            *)
-(*   - [cd_Ind] and [cd_Construct] against themselves, modulo [hArgsAlign]:    *)
-(*     the argument comparisons are composed by their OWN induction            *)
-(*     hypotheses, and the only residue is the two lists of argument types.    *)
+(*   - [cd_Ind] and [cd_Construct] against themselves, modulo                 *)
+(*     [hIndSpineTrans] and [hCtorSpineTrans]: the argument comparisons are    *)
+(*     composed by their OWN induction hypotheses, and the only residue is     *)
+(*     re-reading the second spine against the first's telescope.  These two   *)
+(*     replace [hArgsAlign], which did not become provable; see the comment    *)
+(*     on them for what changed and what did not.                             *)
 (*   - [cn_App], modulo [hAppArg]: likewise, the head is composed by its own   *)
 (*     induction hypothesis and the only residue is the argument's type index. *)
 (*                                                                            *)
