@@ -103,8 +103,8 @@
 (*                                              AlgoConvEta (hShape)         *)
 (*  CoFixTyStatement               RESTATEMENT  AlgoConvType (hCoFixTy)      *)
 (*  ReflTyStatement                RESTATEMENT  PCUICSymAudit (hReflTy)      *)
-(*  NeutralAtProdStatement         RESTATEMENT  AlgoConvComplete (hProdNe),  *)
-(*                                              AlgoConvEta                  *)
+(*  NeutralAtProdStatement         DISCHARGED   none; AlgoConvEta PROVES it, *)
+(*                                              AlgoConvComplete applies it  *)
 (*  NoCtorAtSortStatement          RESTATEMENT  AlgoConvType (hConstr)       *)
 (*                                                                           *)
 (*  AlgoReflStatement              REDUCTION    AlgoConvComplete (hRefl),    *)
@@ -350,11 +350,14 @@ Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     forall Γ A s,
     Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
 
-(** The product shape, which is eta.  Not proved: eta expanding a neutral at a
-    function type produces a comparison at the codomain whose subjects are one
-    application longer, and the recursion terminates on the remaining arity of
-    the type rather than on either derivation, so it needs a measure this file
-    does not have.  Every piece of the conclusion is tied to a premise (the
+(** The product shape, which is eta.  PROVED, in
+    Conversion/PCUICAlgoConvEta.v; what follows is the account of why it was
+    parked for a long time, kept because the measure it says is missing is the
+    thing that file had to build.  Eta expanding a neutral at a function type
+    produces a comparison at the codomain whose subjects are one application
+    longer, and the recursion terminates on the remaining arity of the type
+    rather than on either derivation, so it needs a measure this file does not
+    have.  Every piece of the conclusion is tied to a premise (the
     two subjects to their typings and their neutrality, the type to both
     typings), so the shape of refutation that caught [hProjTy] and
     [hProjTypes], a variable quantified but occurring only in the conclusion,
@@ -376,7 +379,11 @@ Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     contrast with the [cumul_Ind] case at a product type, section 6, where the
     number of eta steps is the remaining arity of the inductive, a natural
     number read off the declaration, so no such measure is needed there. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hProdNe), AlgoConvEta. *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvEta.v PROVES
+    it as [neutral_at_prod], and Conversion/PCUICAlgoConvComplete.v, which
+    used to assume it as [hProdNe], now comes AFTER that file and applies the
+    theorem.  The three lemmas Eta used to take from Complete moved to
+    Conversion/PCUICAlgoConvProps.v so that the edge could be reversed. *)
 (** PROVED as [neutral_at_prod] of Conversion/PCUICAlgoConvEta.v. *)
 Definition NeutralAtProdStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
@@ -479,7 +486,11 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
       - [B] a product, [t'] a LAMBDA is FREE: [refl_eta_lambda].
       - [B] a product, [t'] NOT a lambda is the residue, and it is NOT
         [NeutralAtProdStatement] alone; see [refl_at_prod_neutral] and the
-        note above it.
+        note above it.  Its NEUTRAL half is now unconditional, since
+        [NeutralAtProdStatement] is discharged: what is left of that branch is
+        a weak head normal form of function type that is an applied inductive,
+        an applied constructor or an applied cofixpoint with a spine short of
+        its declared arity.
 
     ** Refutation attempted
 
