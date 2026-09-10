@@ -4121,7 +4121,7 @@ head normal form layer, `conv_whnf_trans`. `PCUICConvAssembly.v`
 assembles O1, O2, O3, O4 and O10 under six named hypotheses and its axiom
 surface is machine-checked.
 
-**(O8), completeness, is at 24 of 29 cases**, in
+**(O8), completeness, is at 23 of 29 cases**, eleven of them modulo reflexivity,, in
 `Conversion/PCUICAlgoConvComplete.v`. Closed: transitivity, reflexivity, the
 cumulativity rule, the two type formers, `cumul_Construct`, `cumul_Const`,
 `cumul_Lambda`, `cumul_LetIn`, `cumul_Fix`, `cumul_CoFix`, `cumul_PI`, both eta
@@ -4461,6 +4461,80 @@ derivation, and `cd_eta_fun` at a lambda, which is free because the eta
 expansion beta reduces to the body by `subst_rel0_lift_id` and `cc_red_prepend`
 absorbs the step. The branch that resists is the product type with a
 non-lambda, and it is `NeutralAtProdStatement`.
+
+---
+
+### 87. `HEAD`, `cd_Refl` is gone, and the count went down as predicted
+
+Section 86's change is carried out. The rule is removed from `conv_whnf`, the
+design note carries the owner's reasoning, and `grep` finds `cd_Refl` only
+inside explanatory comments. Both builds exit 0.
+
+**Two casualties worth naming.** `conv_whnf_refl` and `conv_check_refl` of
+`PCUICAlgoConv.v` are deleted rather than reproved, and the reason is
+structural: both were parametric in `typing`, and **no proof of reflexivity can
+be parametric**, because every remaining rule of `conv_whnf` constrains the
+shape of the type or of the subject, so reflexivity must case on a weak head
+normal form and producing one needs normalisation of the concrete `typing`.
+That is the change in one sentence: reflexivity stops being a syntactic fact
+and becomes a semantic one.
+
+**The measure, which is what the owner asked to see.** `AlgoReflStatement` is
+proved by the lexicographic pair (ordinal height of `Acc (cored Σ Γ) t`,
+`size t`). It is well founded from `normΣ : NormalizationIn Σ` alone:
+normalising either does nothing or takes a `whred1` step, which `whred1_red1`
+makes a `cored` step and strictly decreases the first component; passing to a
+strict subterm leaves the first no larger, since `red1` is a congruence so a
+reduction out of a subterm lifts to one out of the whole, while strictly
+decreasing the size; extending the context is harmless for the same reason.
+**No confluence and no canonical full normal form**, which is what distinguishes
+this measure from the one `NeutralAtProdStatement` needs.
+
+**What actually blocks the recursion is not the measure but INVERSION OF TYPING
+at a weak head normal form.** This branch has only `inversion_Sort_wf` and
+`inversion_Prod_codom`. `cd_Sort` wants the `compare_sort` bound out of
+`tSort s0 : tSort S` through `type_Cumul`; `cd_Prod` wants both sorts and the
+`sort_of_product` bound; `cd_Ind` and `cd_Construct` want a type for EVERY
+argument, that is a `typing_spine`, and `PCUICSpine.v` is not in the build
+(section 67); `cd_CoFix` wants the guard, the two `All`s and `wf_cofixpoint`.
+So reflexivity is blocked on the same inversion cluster as everything else, not
+on anything new.
+
+**Three branches are discharged.** `refl_at_tRel`, reflexivity at a variable at
+any type, which is free for a reason worth keeping: `cn_Rel` reads its inferred
+type off a TYPING premise, so the derivation that types `tRel n` IS its own
+neutral comparison. `refl_eta_lambda`, the product type with a lambda subject,
+free as predicted, the eta premise beta reducing to the body by
+`subst_rel0_lift_id` with `cc_red_prepend` absorbing the step.
+`refl_at_prod_neutral` for the neutral part of the remaining branch.
+
+**A correction to section 86's prediction.** I said the resisting branch was
+`NeutralAtProdStatement` at `t = u`. That is the neutral part of it, and no new
+hypothesis is needed there, but it is not the whole branch: a weak head normal
+form of function type need be neither a lambda nor a neutral, since
+`whnf_tInd`, `whnf_tConstruct` and `whnf_tCoFix` all admit a spine SHORT of the
+declared arity, and such a term has a product type (`list` at `Type -> Type`).
+Those subjects are not `whne`, so that statement cannot take them. The second
+half is goal 5's problem, where the measure IS available, being the remaining
+arity read off the declaration. The other three `whnf` shapes are not left
+over: type formers at a product type are `no_type_former_at_prod`, already
+parked, and `type_Prim` is commented out.
+
+**The recount, and it went down: 24 to 23**, with goal 5 still in part.
+`cumul_Refl` stopped being a case that closes and became the hypothesis. Of the
+23, **eleven close only modulo `AlgoReflStatement`** and twelve are independent
+of it. The split is not a judgement: `hRefl` is a section variable, so Rocq
+refuses any proof that uses it without declaring it, and the twelve are exactly
+the lemmas whose `Proof using` omits it. Verified here by reading those clauses
+rather than by taking the report's word.
+
+Modulo reflexivity: the nine reduction rules through `whred1_algo`, plus
+`cumul_LetIn` and `cumul_CoFix`. Independent: `cumul_Trans`, `cumul_Cumul`,
+`cumul_Construct`, `cumul_Sort`, `cumul_Const`, `cumul_Lambda`, `cumul_Prod`,
+`cumul_Proj`, `cumul_Fix`, `cumul_PI`, `cumul_η_fun`, `cumul_η_record`. Note
+`cumul_Proj` moved to the independent side because its `cd_Refl` branch ceased
+to exist, so its case analysis went from six-way to five-way: removing the rule
+made one proof simpler, not harder.
 
 ---
 

@@ -521,7 +521,21 @@ with conv_whnf {cf : checker_flags}
 
 (* --- proof irrelevance.  Verbatim [cumul_PI].  A checker resolves the
        overlap with every other rule by testing irrelevance of the whnf of the
-       type first, before looking at the terms at all. --------------------- *)
+       type first, before looking at the terms at all.
+
+       This rule STAYS, and the contrast with the removed [cd_Refl] is not a
+       judgement call made here: it corresponds to [_⊢_~_↑%_^_] of
+       Conversion.agda.  Both rules relate arbitrary terms, but this one is
+       GUARDED by a decidable condition on the TYPE, which is the form of
+       syntax-directedness this system has, whereas [cd_Refl] was guarded by
+       nothing.  A rule may overlap others when a condition on the type says
+       when it applies.
+
+       One divergence from the reference, recorded so the two are not read as
+       identical in placement: there the irrelevant comparison lives in the
+       NEUTRAL family, [~↑%], while this is a rule of [conv_whnf].  That is the
+       safe direction, since it relates at least as much, and two non-neutral
+       terms of an irrelevant type are related either way. ------------------ *)
 | cd_PI : forall t u A,
     typing Σ Γ t A ->
     typing Σ Γ u A ->
