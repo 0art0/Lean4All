@@ -81,7 +81,6 @@ Section ConvImpliesCumul.
       (fun Γ pb t u A _ => forall pb', @conv_ne_whnf cf typing Σ Γ pb' t u A));
       cbn; intros.
     - (* cc_red *) eapply cc_red; eauto.
-    - (* cd_Refl *) now eapply cd_Refl.
     - (* cd_ne *) eapply cd_ne; eauto.
     - (* cd_ne_type *) now eapply cd_ne_type.
     - (* cd_ne_ind *) now eapply cd_ne_ind.
@@ -327,10 +326,12 @@ Section Inversions.
   Lemma conv_ne_whnf_tSort {Γ pb s u A} : Σ ;;; Γ ⊢ tSort s ~W[pb] u ▹ A -> False.
   Proof using Type. intro h; depelim h. eapply conv_ne_tSort; eassumption. Qed.
 
-  (** At a sort type only three rules apply: [cd_Sort], which now carries a
-      universe bound rather than a syntactically pinned type index, [cd_Refl]
-      (the two sorts are literally the same) and [cd_PI] (the type is
-      irrelevant). *)
+  (** At a sort type only two rules apply: [cd_Sort], which now carries a
+      universe bound rather than a syntactically pinned type index, and
+      [cd_PI] (the type is irrelevant).  A third, [cd_Refl] (the two sorts
+      literally the same), was removed from the system; the disjunct it fed,
+      [s = s'], is kept in the conclusion so that this lemma's clients need
+      not change, and is now simply never produced. *)
   Lemma conv_whnf_tSort_inv {Γ pb s s' S} :
     Σ ;;; Γ ⊢ tSort s ≤D[pb] tSort s' : tSort S ->
     ((compare_sort Σ pb s s' × compare_sort Σ Cumul (Sort.super s') S)
@@ -338,7 +339,6 @@ Section Inversions.
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intro h; depelim h.
-    - (* cd_Refl *) left; now right.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: no neutral comparison has a sort on the left *)
@@ -362,7 +362,7 @@ Section Inversions.
   (*  relation this is the theorem [logrel-mltt] gets from the logical         *)
   (*  relation.  In the ALGORITHMIC relation it is inversion, because that     *)
   (*  relation is syntax directed: at a whnf a product can only be compared    *)
-  (*  by [cd_Prod], by [cd_Refl], or under proof irrelevance.  That is the     *)
+  (*  by [cd_Prod] or under proof irrelevance.  That is the                    *)
   (*  point of having an algorithmic relation at all.                          *)
   (* ---------------------------------------------------------------------- *)
 
@@ -398,7 +398,6 @@ Section Inversions.
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intro h; depelim h.
-    - (* cd_Refl *) left; now left.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: no neutral comparison has a product on the left *)
@@ -482,7 +481,6 @@ Section Inversions.
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intro h; depelim h.
-    - (* cd_Refl *) left; now left.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: no neutral comparison has an inductive spine on the
@@ -577,7 +575,6 @@ Section Inversions.
     (* the value cases are excluded because a neutral has no canonical head *)
     pose proof (hv := whne_not_whnf_former hn).
     depelim h.
-    - (* cd_Refl *) left; now left.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: the rule carries neutrality of both subjects *)
@@ -600,8 +597,9 @@ Section Inversions.
   Qed.
 
   (** At a SORT type, a comparison of two neutral terms can only come from
-      [cd_Refl], from [cd_ne_type], or from proof irrelevance.  Nothing else at
-      a sort type takes two neutral subjects.
+      [cd_ne_type] or from proof irrelevance.  Nothing else at a sort type
+      takes two neutral subjects.  [cd_Refl] used to be a third source and is
+      no longer a rule.
 
       This lemma was written as the evidence that (O4) is blocked at
       [cd_ne_type], back when that rule pinned its inferred type to the
@@ -619,7 +617,6 @@ Section Inversions.
     intros hnt hnu h.
     pose proof (hv := whne_not_whnf_former hnt).
     depelim h.
-    - (* cd_Refl *) left; now left.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: the comparison, at its own inferred type *)
@@ -660,7 +657,6 @@ Section Inversions.
     intros hnt hnu h.
     pose proof (hv := whne_not_whnf_former hnt).
     depelim h.
-    - (* cd_Refl *) left; left; now left.
     - (* cd_ne: its type must be neutral, and an inductive spine is not *)
       exfalso. eapply whne_tInd_False; eassumption.
     - (* cd_ne_type: its type is a sort, not an inductive spine *)
@@ -845,7 +841,6 @@ Section TypeConversionSortCase.
   Proof using Type.
     intros wS wS' h hSS' hirr.
     depelim h.
-    - (* cd_Refl *) eapply cd_Refl. eapply (retype_at_tSort wS wS' hSS'); eassumption.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: no neutral comparison has a sort on the left *)
@@ -913,7 +908,6 @@ Section SymmetrySortCase.
     Σ ;;; Γ ⊢ tSort s' ≤D[Conv] tSort s : tSort S.
   Proof using Type.
     intro h. depelim h.
-    - (* cd_Refl *) now eapply cd_Refl.
     - (* cd_ne: its type must be neutral, and a sort is not *)
       exfalso. eapply whne_tSort_False; eassumption.
     - (* cd_ne_type: no neutral comparison has a sort on the left *)
@@ -982,10 +976,11 @@ End SymmetrySortCase.
 (*     [context_cumulativity_typing] alone.  With that one change, and the two *)
 (*     restrictions above, (O12) becomes an ordinary induction.                *)
 (*                                                                            *)
-(*  Note that the [conv_check]-only statement is not thereby refuted: at       *)
-(*  [tRel] the checking layer can fall back on [cd_Refl], whose typing         *)
-(*  premise does convert.  What is refuted is that the four-judgement mutual   *)
-(*  induction can be carried out, which is the only route to it.               *)
+(*  Note that the [conv_check]-only statement was not thereby refuted: at      *)
+(*  [tRel] the checking layer could fall back on [cd_Refl], whose typing       *)
+(*  premise does convert.  That escape is gone with the rule, so the note is   *)
+(*  kept only for the record.  What is refuted is that the four-judgement      *)
+(*  mutual induction can be carried out, which is the only route to it.        *)
 (* ========================================================================== *)
 
 (* ========================================================================== *)

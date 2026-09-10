@@ -44,15 +44,17 @@
     reason, since [red_typed] carries a typing derivation at every term.
 
     ------------------------------------------------------------------------
-    Verdict on the sixteen congruence cases
+    Verdict on the fifteen congruence cases
     ------------------------------------------------------------------------
 
-    Fifteen of the sixteen are transcriptions: the [cumulSpec0] constructor
+    Fourteen of the fifteen are transcriptions: the [cumulSpec0] constructor
     of the same name applied to the induction hypotheses.
 
-    Ten of those need nothing but the constructor: [cd_Refl], [cd_ne] (via
+    Nine of those need nothing but the constructor: [cd_ne] (via
     [spec_conv_pb]), [cd_PI], [cd_eta_fun], [cd_Sort], [cd_Prod], [cn_Rel]
     (via [cumul_Refl] and [type_Rel]), [cn_Const], [cn_App] and [cn_Proj].
+    [cd_Refl] used to be a tenth, by [cumul_Refl]; the rule is gone, so the
+    case is gone with it and this direction got shorter, not longer.
 
     Five need the adapters at the top of this file: [cd_Ind],
     [cd_Construct], [cn_Case], [cn_Fix], [cn_CoFix].  [Scheme Induction]
@@ -66,7 +68,7 @@
     the shape that fits, and each of the five is then one application of an
     adapter plus a destructuring of the [prod_all] / [sigT_all] nesting.
 
-    Three of the fifteen carry the mirror typing premises that symmetry needs
+    Three of the fourteen carry the mirror typing premises that symmetry needs
     and [cumulSpec0] does not have, and they discharge by simply not using
     them: [cd_Prod] drops [lift_typing typing Σ Γ (j_vass_s na' a' s1)],
     [cd_Ind] drops [typing Σ Γ (mkApps (tInd i u') args') (tSort s)],
@@ -755,17 +757,14 @@ Proof.
       1: exact hA.
       1: now apply spec_sym_pb, red_typed_spec, rA. }
 
-  (* --- cnw_red.  One goal further along than it used to be: [cd_CoFix]
-         adds a rule to [conv_whnf]. ---------------------------------------- *)
-  20:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
+  (* --- cnw_red.  The last goal: [cd_CoFix] added a rule to [conv_whnf] and
+         the removal of [cd_Refl] took one away again. --------------------- *)
+  19:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
        eapply cumul_Cumul with (A := A') (s := s).
        1: now apply spec_conv_pb.
        1: (eapply red_typed_target; eassumption).
        1: now apply spec_conv_pb, red_typed_spec. }
 
-
-  (* --- cd_Refl -------------------------------------------------------- *)
-  1:{ intros Γ' pb' t' A' ht. now apply cumul_Refl. }
 
   (* --- cd_ne: [ne-ins].  The comparison is at [M] and the conclusion at
          [A'], and the rule relates them by nothing, so moving between them is

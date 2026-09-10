@@ -41,10 +41,12 @@
     [cd_Construct] is the one rule the type index does NOT dispatch, since it
     concludes at whatever type its premises give it; see below.
 
-    [cd_Refl] and [cd_PI] are the two rules that apply at any type and to any
-    subject, and they collapse on their own: if either side is [cd_Refl] the
-    answer is the other side, and if either side is [cd_PI] the answer is
-    [cd_PI], both endpoints being typed at the same irrelevant type.
+    [cd_PI] is the one rule left that applies at any type and to any subject,
+    and it collapses on its own: if either side is [cd_PI] the answer is
+    [cd_PI], both endpoints being typed at the same irrelevant type.  There
+    used to be a second such rule, [cd_Refl], answered by the other side; it
+    was removed for destroying syntax-directedness, so that pair of cases is
+    gone and this proof is shorter by one rule against everything.
 
     ** The overlap [cd_Construct] creates
 
@@ -145,8 +147,9 @@ Context (hO3D : forall Γ pb t u A,
     [tSort Type0 ≤A[Cumul] tSort Type1 : tSort Type2] holds by [cd_Sort],
     whose bound is [Sort.super Type1 ≤ Type2], while the same comparison at
     [tSort Type1] would need [Sort.super Type1 ≤ Type1], and no other rule
-    produces it ([cd_Refl] needs the two sorts equal, [cd_PI] needs [tSort
-    Type1] irrelevant, [cd_ne_type] needs [tSort Type0] neutral).  What is
+    produces it ([cd_PI] needs [tSort Type1] irrelevant, [cd_ne_type] needs
+    [tSort Type0] neutral; the removed [cd_Refl] would have needed the two
+    sorts equal).  What is
     true, and what this hypothesis asserts, is the re-indexing along the sorts
     the OTHER derivation's own premises make the middle product's domain and
     codomain inhabit; that is why the statement is over the two derivations
@@ -701,11 +704,8 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hArgsAlign hConstructMid hCoFixMid
     eapply cc_red; [exact hA|exact rA|exact wB|exact rt|exact wt|exact rv|exact wv|].
     exact (IH _ wv hd2).
 
-  (* --- cd_Refl on the left: the answer is the right derivation --------- *)
-  - intros Γ pb t A ht v wv h2. exact h2.
-
-  (* --- cd_ne: the type is neutral, so only [cd_Refl], [cd_PI] and [cd_ne]
-         survive on the right ------------------------------------------- *)
+  (* --- cd_ne: the type is neutral, so only [cd_PI] and [cd_ne] survive on
+         the right ------------------------------------------------------ *)
   - intros Γ pb t u A M ht hu hneA hnt hnu c IH v wv h2.
     depelim h2.
     all: try trans_clash.
@@ -1004,7 +1004,7 @@ Qed.
 (*   - [cc_red] against [cc_red], the whole checking layer.  Two applications *)
 (*     of [red_typed_whnf_unique], one for the type and one for the middle    *)
 (*     term; no confluence and no normalisation.                              *)
-(*   - [cd_Refl] and [cd_PI] against everything, on either side.              *)
+(*   - [cd_PI] against everything, on either side.                            *)
 (*   - [cd_ne], [cd_ne_type], [cd_ne_ind] against themselves, by the neutral  *)
 (*     layer's own induction hypothesis.                                      *)
 (*   - [cd_eta_fun] against itself: the type index pins the binder, the       *)

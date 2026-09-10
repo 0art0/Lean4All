@@ -107,15 +107,28 @@
       3 extensional   PI, eta_fun, eta_record -> conv_whnf
       4 type formers  Sort, Prod, Ind         -> conv_whnf at a sort
                       Construct               -> conv_whnf at an inductive
-      1 refl          Refl                    -> conv_whnf (see below)
+      1 refl          Refl                    -> NO RULE; a theorem (see below)
       6 neutral       Const, App, Case, Proj,
                       Fix, CoFix              -> conv_ne
 
-    [ct_Refl] is kept as a rule of conv_whnf.  Unlike Trans, Sym and Cumul it
-    is decidable (syntactic equality) and creates no completeness problem, and
-    without it reflexivity of the comparison would be an induction over typing
-    rather than a one-liner.  MetaRocq's untyped [cumulAlgo_gen] has it too,
-    via reflexivity of [compare_term].
+    [cd_Refl] is NOT a rule of this system, and the reference is the reason.
+    logrel-mltt's Conversion.agda has no generic reflexivity rule, and a rule
+    that applies at every type and every head would destroy the property that
+    makes these judgements an algorithm: syntax-directedness.  It overlaps
+    every other rule, so every case analysis on a derivation acquires a branch
+    that carries no information, and a checker reading the rules would have to
+    try syntactic equality at every node.  Reflexivity is a THEOREM here, and
+    it rests on the normalization assumption: normalise the type and the term,
+    then recurse on the shape of the weak head normal form.  What that costs is
+    recorded at [AlgoReflStatement] in Conversion/PCUICAlgoConvComplete.v.
+
+    An earlier version of this file kept the rule on the grounds that it is
+    decidable and that without it "reflexivity would be an induction over
+    typing rather than a one-liner".  That is an argument from convenience, and
+    it was wrong on the substance too: the rule does not avoid the induction,
+    it HIDES it, and specifically it hides reflexivity at a NEUTRAL of function
+    type, which no other rule of the system can derive and which needs the same
+    measure as [NeutralAtProdStatement].
 
     ------------------------------------------------------------------------
     3.  Record eta: pairwise projections, not constructor-of-projections
@@ -401,10 +414,7 @@ with conv_whnf {cf : checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> term -> Type :=
 
-(* --- reflexivity; see design note, section 2 ------------------------------ *)
-| cd_Refl : forall t A,
-    typing Σ Γ t A ->
-    Σ ;;; Γ ⊢ t ≤↓[pb] t : A
+(* --- NO reflexivity rule; see design note, section 2 ---------------------- *)
 
 (* --- the neutral layer, injected.  logrel-mltt's [ne-ins].  That rule also
        demands [Neutral A]; omitting it enlarges the relation, which is the
@@ -470,10 +480,13 @@ with conv_whnf {cf : checker_flags}
     which reduces the redex away, and the inferred type is [tSort s0].  So the
     pinned rule gives [t ≤↓[Conv] u : tSort s0].  Both terms also have type
     [tSort s1] for [s0 < s1], so (O4) demands [t ≤↓[Conv] u : tSort s1], and no
-    rule produces it: [cd_Refl] needs [t = u], [cd_PI] needs [tSort s1]
-    irrelevant, [cd_ne] needs [tSort s1] neutral, and the pinned rule needs the
-    inferred type to be [tSort s1], which it is not, the inferred type being the
-    unique weak head normal form of the type [cn_App] reads off.
+    rule produces it: [cd_PI] needs [tSort s1] irrelevant, [cd_ne] needs
+    [tSort s1] neutral, and the pinned rule needs the inferred type to be
+    [tSort s1], which it is not, the inferred type being the unique weak head
+    normal form of the type [cn_App] reads off.  (The counterexample was
+    written when a generic reflexivity rule was still present; it ruled that
+    rule out by [t] and [u] being distinct terms, and it survives that rule's
+    removal unchanged.)
 
     So this rule takes the shape of [ne-ins] instead, with [Neutral N] replaced
     by "N is a sort", which is the SPLIT the reference forces on any port that
@@ -926,30 +939,19 @@ Lemma Alli_all_impl {A} {P : nat -> A -> Type}
   Alli Q n l.
 Proof. intros h H. induction h; constructor; eauto. Qed.
 
-(** Reflexivity.  This is NOT a [Reflexive] instance and cannot be one: the
-    relation is ternary and reflexivity holds only on well-typed terms.
-    Upstream's [cumul_refl'] and [conv_refl'] are unconditional [Reflexive]
-    instances; every downstream [reflexivity] on a conversion goal now has to
-    supply a typing derivation instead. *)
-Lemma conv_whnf_refl {cf} tying Σ Γ pb t A :
-  tying Σ Γ t A -> @conv_whnf cf tying Σ Γ pb t t A.
-Proof. intro; constructor; assumption. Qed.
+(** Reflexivity is a THEOREM of this system and not a rule, and it is not
+    provable at the level of generality this file works at: the two lemmas
+    [conv_whnf_refl] and [conv_check_refl] that used to stand here were the
+    generic reflexivity rule and one [cc_red] on top of it, and they went with
+    it.  Both were parametric in [typing], and no proof of either can be:
+    every remaining rule of [conv_whnf] constrains the SHAPE of the type or of
+    the subject, so reflexivity has to case on a weak head normal form, and
+    producing one needs normalisation of the concrete [typing].
 
-Lemma conv_check_refl {cf} tying (Σ : global_env_ext) (Γ : context) pb t A s :
-  tying Σ Γ t A -> tying Σ Γ A (tSort s) -> whnf Σ Γ A -> whnf Σ Γ t ->
-  @conv_check cf tying Σ Γ pb t t A.
-Proof.
-  intros ht hA hwA hwt.
-  eapply cc_red with (B := A) (t' := t) (u' := t) (s := s).
-  - exact hA.
-  - now constructor.
-  - exact hwA.
-  - now constructor.
-  - exact hwt.
-  - now constructor.
-  - exact hwt.
-  - now apply conv_whnf_refl.
-Qed.
+    What replaces them is [AlgoReflStatement] of
+    Conversion/PCUICAlgoConvComplete.v, at the concrete [typing] and under
+    [NormalizationIn Σ], together with the derivation of the whnf-layer form
+    from it there.  See the design note, section 2. *)
 
 (** Both endpoints of a typed reduction sequence are typed, with no appeal to
     subject reduction: the witnesses are carried by the sequence itself. *)
@@ -1315,9 +1317,12 @@ End OpenStatements.
 (*  B. [cumul_pb_decls_refl], [conv_decls_refl], [cumul_decls_refl],          *)
 (*     [cumul_refl'], [conv_refl'], and the [ContextConversion] section's     *)
 (*     [conv_ctx_refl], [cumul_ctx_refl].                                     *)
-(*     SURVIVE, WEAKENED.  None can remain a [Reflexive] typeclass instance:  *)
-(*     the relations are ternary.  They become plain lemmas conditional on    *)
-(*     typing ([conv_whnf_refl], [conv_check_refl]) resp. on [wf_local].  The *)
+(*     SURVIVE, WEAKENED, AND THE REFLEXIVITY ONES MOVE.  None can remain a   *)
+(*     [Reflexive] typeclass instance: the relations are ternary.  The         *)
+(*     [wf_local] ones become plain lemmas conditional on [wf_local].  The     *)
+(*     reflexivity ones are not lemmas of this file at all any more: with no   *)
+(*     [cd_Refl] rule, reflexivity is [AlgoReflStatement] of                   *)
+(*     Conversion/PCUICAlgoConvComplete.v and rests on normalisation.  The     *)
 (*     [All2_fold] / [cumul_pb_decls] combinators themselves need no change:  *)
 (*     [PCUICConversion] in Common/EnvironmentTyping.v is already typed on    *)
 (*     this branch.  Downstream cost: every [reflexivity] on a conversion     *)
