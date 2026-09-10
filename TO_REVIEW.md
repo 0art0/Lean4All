@@ -4538,6 +4538,84 @@ made one proof simpler, not harder.
 
 ---
 
+### 88. `HEAD`, DIRECTION CHANGE: `cumul_Ind` and `cumul_Construct` go bare
+
+**From the repository owner.** The argument spines in `cumul_Ind` and
+`cumul_Construct` are there because of cumulative inductive types, and that
+feature has been removed from this specification. So the rules can and should
+be written without `args` and `args'`, like `type_Ind` and `type_Construct`,
+with spine comparisons left to the `cumul_App` congruence.
+
+This is the same principle as section 86, applied subtractively: when a feature
+goes, the machinery that existed only to support it should go with it. The
+owner has now had to point that out twice, which is worth noting.
+
+**DECISION, agreed in advance.** Three parts.
+
+- `type_of_constructor` moves from `PCUICTyping.v` to `PCUICAst.v`, next to
+  `inds`. The new rule needs it and `PCUICTyping.v` is downstream of the
+  specification file; every ingredient is already available upstream, so this
+  is a move, not a redefinition.
+- The two rules become bare, at `idecl.(ind_type)@[u]` and at
+  `type_of_constructor mdecl cdecl (i, k) u` respectively, with the same
+  positionwise `Conv` comparison of instances they already carry.
+- The ALGORITHMIC rules `cd_Ind` and `cd_Construct` keep their spines, and this
+  is not an inconsistency: the algorithm compares weak head normal forms, and
+  the head of a canonical spine is not neutral, so `cn_App` cannot peel its
+  arguments off. Making them bare would leave two constructor spines at an
+  inductive type related by no rule, which is the canonical case.
+
+**Why the algorithmic rules nonetheless had to change.** Soundness (O3) maps
+`cd_Ind` onto `cumul_Ind` ONE TO ONE, passing the `All3` straight through. That
+works only because both rules share the same defect: `typs`, the list of types
+at which the arguments are compared, is tied to the inductive's telescope by no
+premise. `PCUICCumulTyping.v`'s own comment already names this as "what keeps
+this open". Making the specification bare therefore exposes the defect on the
+algorithmic side, because soundness must now rebuild the spine as a chain of
+`cumul_App` steps and each step needs the argument compared at the DOMAIN of
+the head's type, which `typs` does not supply.
+
+**DECISION: the untied `All3` is replaced by a spine relation that threads the
+head's type.** Defined before the mutual block and parameterised by a
+comparison relation, the way `cumul_mfixpoint`, `cumul_predicate` and
+`cumul_branches` already are, so that `Scheme` threads induction hypotheses
+through it:
+
+```coq
+Inductive conv_spine (R : context -> term -> term -> term -> Type) (Γ : context)
+  : term -> list term -> list term -> term -> Type :=
+| cs_nil T : conv_spine R Γ T [] [] T
+| cs_cons na A B a a' args args' T :
+    R Γ a a' A ->
+    conv_spine R Γ (B {0 := a}) args args' T ->
+    conv_spine R Γ (tProd na A B) (a :: args) (a' :: args') T.
+```
+
+This needs none of the blocked spine machinery of section 67: the applicative
+structure supplies the types by itself. Soundness's bridge then becomes a plain
+induction on `conv_spine` producing the `cumul_App` chain, since `cs_cons`
+gives exactly the argument comparison at the domain that `cumul_App` wants.
+
+**What it should buy.** `gaps_Ind_right` and `gaps_Construct_right` exist only
+to type the right-hand side of the old spine rules, and both are UNREACHABLE,
+needing inversion onto the inductive spine. Bare, the right-hand side is
+`type_Ind` or `type_Construct` at `u'` followed by `type_Cumul`, exactly as the
+`cumul_Const` case already does it, through the proved
+`typing_univ_instance_congr_decl`. So the gap record should fall from ten
+fields to eight, and the two that go are two of the ones with no route at all.
+The `cumul_Const` case's own comment says the universe-instance congruence
+wants `cumul_Ind` and `cumul_Construct` "at napp = 0", which is precisely the
+bare form: the spine was working against that proof.
+
+**A side benefit.** With `conv_spine`, `cd_Construct`'s conclusion type is
+DETERMINED by the spine instead of being an arbitrary type read off a typing
+premise. That was the second of the two rules flagged as not directed by the
+type. The overlap with `cd_eta_fun` at a short spine remains, since a partial
+application still has a product type, and section 64's decision that partial
+applications go through eta still stands.
+
+---
+
 ## Appendix: inventory of open hypotheses, 2026-09-09
 
 A raw count of `Context` lines across `pcuic/theories` overstates the debt
