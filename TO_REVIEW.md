@@ -4131,6 +4131,210 @@ REDUCTION, PLACEHOLDER or REFUTED) and its consumers. The appendix below gives
 the argument that the assumptions are not circular, which the table does not
 carry. Sections 86 to 91 are the current work.
 
+## Appendix: the dependency map, and whether anything is circular
+
+Written because the record had grown to the point where it was no longer
+possible to see, by reading it, whether the parked hypotheses form a cycle.
+Since section 91 the authoritative, maintained version of this is the table at
+the head of `Conversion/PCUICOpenStatements.v`, which lists every statement,
+its kind and its consumers; what follows is the argument, which that table does
+not carry.
+This is the answer, checked against the tree rather than remembered. It is
+accurate at the commit that introduces it; two changes were in flight when it
+was written, so refresh it after they land.
+
+### 1. Circularity INSIDE the proofs is impossible, and this is not an opinion
+
+Every result in `pcuic/theories` is a closed Rocq term. A `Context` hypothesis
+inside a section is not an axiom: when the section closes it becomes an
+ordinary lambda-bound argument of every theorem that used it, so a theorem
+carrying hypotheses is a CONDITIONAL theorem and nothing more. Two consequences:
+
+- Rocq's file dependency graph is a DAG, enforced at compile time. A file
+  cannot use a result from a file that comes after it. So no two theorems can
+  be proved from each other.
+- The only things that could hide a cycle are axioms and `Admitted`. The whole
+  of `pcuic/theories/Conversion` has NEITHER. In the rest of the tree there are
+  exactly two axioms, `guard_checking` and `guard_checking_correct`, both about
+  the guard condition and both inherited from upstream, and two `Admitted`, in
+  `PCUICConsistency.v` and `PCUICCanonicity.v`, both pre-existing upstream files
+  that nothing in the conversion development depends on.
+
+So the question is not whether the PROOFS are circular. They cannot be.
+
+### 2. The question that does make sense: circularity of DISCHARGE
+
+The real risk is different, and it is what the record has been calling a
+placeholder. A hypothesis `X` assumed while proving `Y` is vicious if
+discharging `X` would need `Y`. Rocq cannot see this, because both are
+conditional theorems and both compile. It has to be tracked by hand, which is
+what this map is for.
+
+### 3. The assumption graph, and it is ACYCLIC
+
+**This section was WRONG in its first version, and the error is instructive.**
+It claimed, in bold and twice, that `PCUICAlgoConvComplete.v` requires
+`PCUICAlgoConvSym.v`, and rested the acyclicity argument on that. It does not,
+and never did. The claim came from grepping the file's first ninety lines for
+file names, which matches COMMENTS as readily as `Require` lines: the same
+mistake this appendix warns against elsewhere. The authority is `coqdep`, whose
+output is `.Makefile.rocq.d`, and it says:
+
+- `PCUICAlgoConvSym.v` requires `AlgoConv`, `Ctx`, `Props`, `Rename`, `SymFix`
+  and `Type`;
+- `PCUICAlgoConvComplete.v` requires `AlgoConv`, `Props`, `Rename`, `Type`,
+  `NoBlock`, `WhnfTypeShape` and `Eta`;
+- so **`Sym` and `Complete` are INDEPENDENT**: neither requires the other.
+
+That is stronger than what was claimed, and still gives what was wanted. The
+edges, read off the `Context` declarations at the commit that records this:
+
+```
+  assembly (O1, O2, O3, O4, O10)  <-  vgp, hbeta, hCtorParams, hCtorSpine,
+                                      gaps, hNeTypeEq (O14), hRelExcl,
+                                      hConstructReindex, hCoFixReindex
+  O4    <-  gaps, hSort, hArityReach, O3, hConstructReindex, hCoFixReindex,
+            hProjIndices
+  Eta   <-  O2, O1, hProd, validity, O3, hSort, hShape, hNeTypeEqA, gaps,
+            hRelUniq, hArityReach, the two reindexings, hProjIndices
+  O8    <-  the same set as Eta, plus hRefl
+  O5    <-  O1, hProd, gaps, O3, hSort, validity, hRelUniq, hArityReach,
+            the two reindexings, hProjIndices, hCoFixSymReindex, hO8Ty,
+            hProjTy, hConstSym, hCaseTy, hCaseCtx, the two spine swaps, hRefl
+  Trans <-  gaps, O3, and ten alignment statements
+```
+
+**O8 does not assume O5, and O5 does not assume O8**, so there is no cycle.
+
+### 4. The ONE latent cycle, and where it would appear
+
+`O5 <- hO8Ty`, and `hO8Ty` is (O8) restricted to two types compared at a sort.
+So if (O8)'s `cumul_Sym` case (goal 2) were ever closed by invoking (O5), the
+two would become mutually dependent. **That is why goal 2 is open**, and it is
+the only place where closing a case would create a cycle. Section 77 traces
+`hO8Ty`'s real content to congruence of the ALGORITHMIC relation under
+substitution, which neither implies nor is implied by (O8); restating it that
+way makes the latent cycle disappear rather than routing around it.
+
+Nothing else is close. `hRefl` is shared by (O5) and (O8) but is a LEAF in
+both. A second near miss was caught during the eta proof and is worth
+recording: the plan for it called for `refl_at_tRel`, which is proved IN
+`PCUICAlgoConvComplete.v` FROM `NeutralAtProdStatement`, so using it there
+would have closed a circle. It was caught by looking at who proves what, not at
+the statements, which is the argument for keeping this map at all.
+
+### 5. How to read a hypothesis: three kinds, and only one is debt
+
+- **RESTATEMENT.** Proved in another file, restated as a hypothesis because the
+  build order runs the wrong way or to avoid inheriting a whole context. Not
+  debt. These are `hO3A`/`hO3D` (O3), `hO4` (O4), `hSR` (O1), `hO2` (O2),
+  `hWhnfOf` (`whnf_of`), `hSpecTyped` (`cumulSpec0_typing`), `hValid`
+  (validity), and `vg_case_spine` (`case_predicate_spine_subst`). Counting
+  these as open is what made earlier estimates of the remaining work too
+  pessimistic.
+- **REDUCTION.** Genuinely open, and strictly smaller than what it serves.
+  Everything else, and each one carries on the spot the refutation that was
+  tried against it. This is the honest debt.
+- **PLACEHOLDER.** Its conclusion IS the served goal restricted to a case, so
+  it does not reduce anything. There are exactly two, both labelled as such
+  where they stand: `hCaseTrans` (section 75) and `CaseNeutralStatement`
+  (section 83). They are the reason `cumul_Case` is recorded as reduced rather
+  than closed and the reason transitivity's account says what it says.
+
+`hRefl` deserves a note. Its statement coincides with (O8)'s goal 3, so by the
+letter of the rule above it looks like a placeholder. It is classified as a
+reduction instead, for two reasons: goal 3 is a base case with no premises, so
+no induction hypothesis is being discarded, and eleven OTHER cases go through
+it, so it is doing work far beyond its own. Three of its branches are proved.
+
+### 6. What to check when this changes
+
+When a case is closed or a hypothesis added, the two questions are: does the
+new hypothesis appear anywhere upstream of the theorem it serves, and is its
+conclusion the served goal restricted to a case. The first is answered by the
+build order plus the `Context` lists above. The second has to be read.
+
+
+## Appendix: inventory of open hypotheses, 2026-09-09
+
+A raw count of `Context` lines across `pcuic/theories` overstates the debt
+badly, because the same hypothesis is threaded through many files and because
+several files restate, as a `Context`, something that is PROVED elsewhere and
+merely inconvenient to import. What follows is the curated list, grouped by
+what depends on it. It was read off the tree, not carried forward.
+
+### Restated but proved, so not debt
+
+These appear as `Context` in some file and are proved in another:
+`hO2` (O2), `hO3A` and `hO3D` (O3), `hO4` (O4), `hSR` (O1), `hWhnfOf`
+(`whnf_of`), `hSpecTyped` (`cumulSpec0_typing`), `hValid` (validity),
+`case_predicate_spine_subst` (`PCUICCasePredicate.v`). `hO6` used to be on this
+list and is now discharged in place. Counting these as open was what made an
+earlier estimate of the remaining work too pessimistic.
+
+### A. The root set, which O1, O2, O3, O4 and O10 rest on
+
+`Conversion/PCUICConvAssembly.v` is written to expose exactly this, and it has
+seven entries:
+
+- `vgp`, validity's ONE remaining residue, `vg_ind_params` (section 82;
+  `vg_proj_type` is now proved outright, and section 67 says why these must be
+  reconstructed rather than imported);
+- `hbeta` and `hCtorParams`, (O2)'s two non-validity gaps;
+- `gaps`, the `cumul_typing_gaps` record, twelve fields of which one is
+  redundant (section 76);
+- `hNeTypeEq`, which is (O14);
+- `hCoFixReindex`, new with the cofixpoint repair (section 79);
+- `hRelExcl`, relevance exclusivity.
+
+### B. What (O5) adds
+
+Beyond the root set: the five progress residues `hProd`, `hInd`, `hCase`,
+`hProj`, `hFix` of `Conversion/PCUICNoBlock.v`; `hSort`
+(`no_sort_at_sProp`); `hO8Ty`, whose real content section 77 traces to the algorithmic substitution
+congruence; `hProjTy`, `hConstSym`, `hCaseTy`, `hCaseCtx`; and
+`hCoFixSymReindex`.
+
+### C. What transitivity at the whnf layer adds
+
+Eight alignment statements, `hProdTrans`, `hArgsAlign`, `hConstructMid`,
+`hCoFixMid`, `hEtaProjsMove`, `hNeEtaRecord`, `hAppArg`, `hMfixSortAlign` and
+`hMfixBodyAlign`, plus `hCaseTrans`, which is the only hypothesis in the
+development that still assumes what is being proved (section 75).
+
+### D. What (O8) adds
+
+Five statements, each stated where it is used and each carrying the refutation
+tried against it:
+
+- `ConvWhnfTransStatement`, discharged by `conv_whnf_trans`;
+- `WhnfTypeShapeStatement`, discharged by `whnf_type_shape` down to one residue
+  of its own, the lambda one (sections 68 and 79);
+- `NeutralAtProdStatement`, the eta recursion, blocked on a measure (section
+  74);
+- `ConvCheckSubstLetStatement`, the substitution congruence at a `vdef` binder
+  (section 70);
+- `ConstBodyInstanceStatement`, congruence under universe instance
+  substitution (section 74);
+- `EtaRecordConverseStatement`, the converse of (O10) (section 80);
+- from `cumul_Proj` (section 83): `NeutralIndTypeStatement`, whose naive form
+  is refutable; `ProjIrrelevantStatement`, about the declaration only;
+  `ProjTypeRedStatement`; and `ProjStepStatement`;
+- from `cumul_Case` (section 83): `CaseStepStatement` and `CaseMixedStatement`,
+  the latter confined to proof irrelevance and record eta, plus
+  `CaseNeutralStatement`, which is a PLACEHOLDER for that goal's neutral
+  branch rather than a reduction of it, and is counted as such.
+
+### How to read this
+
+The list is longer than it was, and that is the point of the exercise rather
+than a regress: every entry is a statement someone can read, argue with and
+attack, and every one added since section 58 is stated over the derivations it
+serves so that no variable is quantified in a conclusion alone. Seven statements
+of the other kind have been refuted (sections 47, 56, 58, 81, 83, 84), which is
+what the convention exists to prevent.
+
+
 ## Current state of affairs, 2026-09-08
 
 **TLDR.** Steps 1 to 4 of the plan are done. The specification is sound, its 29
