@@ -1,13 +1,16 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Transitivity of the algorithmic conversion at the whnf layer.
 
-    [ConvWhnfTransStatement] of Conversion/PCUICAlgoConvComplete.v.  Section 4
-    of that file reduces transitivity of the whole checking layer to this one
-    statement: [cc_red] is the only rule of the checking layer, so two
-    composable derivations reduce the SAME type and the SAME middle term to
-    weak head normal form, and [whnf_unique] makes those normal forms equal.
-    No confluence and no normalisation enter the argument; see TO_REVIEW.md
-    section 63.
+    [ConvWhnfTransStatement] of Conversion/PCUICOpenStatements.v.
+    Transitivity of the whole CHECKING layer reduces to this one statement:
+    [cc_red] is the only rule of the checking layer, so two composable
+    derivations reduce the SAME type and the SAME middle term to weak head
+    normal form, and [whnf_unique] makes those normal forms equal.  No
+    confluence and no normalisation enter the argument; see TO_REVIEW.md
+    section 63.  That reduction, [conv_check_trans], and goal 1 of (O8),
+    [complete_Trans], are at the END of this file: they used to be in
+    Conversion/PCUICAlgoConvComplete.v over the statement as a hypothesis,
+    and here they are over the theorem.
 
     ** The shape of the proof
 
@@ -703,8 +706,9 @@ Qed.
 (** * The statement (O8) consumes                                             *)
 (* ========================================================================== *)
 
-(** [ConvWhnfTransStatement] of Conversion/PCUICAlgoConvComplete.v, which
-    [conv_check_trans] and [complete_Trans] take as their input. *)
+(** [ConvWhnfTransStatement] of Conversion/PCUICOpenStatements.v, which
+    [conv_check_trans] and [complete_Trans] at the end of this file take as
+    their input. *)
 Theorem conv_whnf_trans : @ConvWhnfTransStatement cf Σ.
 Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
@@ -787,5 +791,64 @@ Qed.
 (*  takes [hProjTy], [hConstSym], [hCaseTy] and [hCaseCtx], and none of those  *)
 (*  is transitivity.                                                          *)
 (* ========================================================================== *)
+
+(* ========================================================================== *)
+(** * Transitivity of the CHECKING layer, and goal 1 of (O8)                  *)
+(*                                                                            *)
+(*  These two were in Conversion/PCUICAlgoConvComplete.v, over a hypothesis    *)
+(*  [hD] restating [ConvWhnfTransStatement], which is [conv_whnf_trans]        *)
+(*  above.  Nothing in that file used them, so they are here instead, where    *)
+(*  the hypothesis is the theorem and goal 1 is CLOSED rather than             *)
+(*  conditionally closed.                                                      *)
+(*                                                                            *)
+(*  The argument is the reason the deterministic strategy was worth having.    *)
+(*  [cc_red] is the only rule of the checking layer, so two composable         *)
+(*  derivations both reduce the SAME type and the SAME middle term to weak     *)
+(*  head normal form.  [whnf_unique], which rests on [whred1_det] alone, says  *)
+(*  those normal forms are equal.  So the two derivations meet, and            *)
+(*  transitivity of the checking layer follows from transitivity at the whnf   *)
+(*  layer, with no confluence and no normalisation anywhere in it.  It is a    *)
+(*  SECOND route to [conv_check_trans_direct]'s statement, which comes         *)
+(*  straight out of [conv_trans_all]; both are kept, since the two say         *)
+(*  different things about what transitivity costs.                            *)
+(* ========================================================================== *)
+
+(** Transitivity of the checking layer, from transitivity at the whnf layer.
+    The whole content is the two applications of [whnf_unique]: one pins the
+    type both derivations normalise to, the other pins the normal form of the
+    middle term. *)
+Theorem conv_check_trans {Γ pb t u v A} :
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
+  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
+  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
+Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+      hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hMfixBodyAlign.
+  intros h1 h2.
+  depelim h1. rename B into B1, t' into tn, u' into un1, s into s1.
+  depelim h2. rename B into B2, t' into un2, u' into vn, s into s2.
+  (* the two derivations normalise the same type *)
+  assert (eB : B1 = B2)
+    by exact (whnf_unique (hrel := hrel) (red_typed_whred r) w (red_typed_whred r2) w2).
+  subst B2.
+  (* and the same middle term *)
+  assert (eu : un1 = un2)
+    by exact (whnf_unique (hrel := hrel) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
+  subst un2.
+  eapply cc_red;
+    [exact t0|exact r|exact w|exact r0|exact w0|exact r4|exact w4|].
+  exact (conv_whnf_trans _ _ _ _ _ _ w w0 w1 w4 c c0).
+Qed.
+
+(** [cumul_Trans], goal 1 of (O8), is then [conv_check_trans] on the two
+    induction hypotheses.  The closedness premise is not used: it is there for
+    the specification's own bookkeeping. *)
+Lemma complete_Trans {Γ pb t u v A} :
+  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
+  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
+  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
+Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+      hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hMfixBodyAlign. exact conv_check_trans. Qed.
 
 End Transitivity.

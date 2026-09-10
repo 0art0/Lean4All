@@ -1108,39 +1108,15 @@ Qed.
 (* ========================================================================== *)
 
 
-(** Transitivity of the checking layer, from transitivity at the whnf layer.
-    The whole content is the two applications of [whnf_unique]: one pins the
-    type both derivations normalise to, the other pins the normal form of the
-    middle term. *)
-Theorem conv_check_trans (hD : ConvWhnfTransStatement Σ) {Γ pb t u v A} :
-  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
-  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
-  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel.
-  intros h1 h2.
-  depelim h1. rename B into B1, t' into tn, u' into un1, s into s1.
-  depelim h2. rename B into B2, t' into un2, u' into vn, s into s2.
-  (* the two derivations normalise the same type *)
-  assert (eB : B1 = B2)
-    by exact (whnf_unique (hrel := hrel) (red_typed_whred r) w (red_typed_whred r2) w2).
-  subst B2.
-  (* and the same middle term *)
-  assert (eu : un1 = un2)
-    by exact (whnf_unique (hrel := hrel) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
-  subst un2.
-  eapply cc_red;
-    [exact t0|exact r|exact w|exact r0|exact w0|exact r4|exact w4|].
-  exact (hD _ _ _ _ _ _ w w0 w1 w4 c c0).
-Qed.
+(** [conv_check_trans] and [complete_Trans] used to be here, over a
+    hypothesis [hD] restating [ConvWhnfTransStatement].  They moved to
+    Conversion/PCUICAlgoConvTrans.v, straight after [conv_whnf_trans], which
+    PROVES that hypothesis.  Nothing in this file used either of them, so the
+    move costs nothing and takes ConvWhnfTransStatement off the list of
+    statements the development assumes; goal 1 is CLOSED there rather than
+    conditionally closed here.  The argument is unchanged and is the one the
+    banner above describes. *)
 
-(** [cumul_Trans], goal 1, is then [conv_check_trans] on the two induction
-    hypotheses.  The closedness premise is not used: it is there for the
-    specification's own bookkeeping. *)
-Lemma complete_Trans (hD : ConvWhnfTransStatement Σ) {Γ pb t u v A} :
-  Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
-  Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
-  Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel. exact (conv_check_trans hD). Qed.
 
 (* ========================================================================== *)
 (** * 5. Two neutrals, at any type                                            *)
@@ -2211,7 +2187,7 @@ Qed.
 (*  [AlgoReflStatement] of section 0, up from eleven, goal 6 having joined    *)
 (*  them.  Per case:                                                          *)
 (*                                                                            *)
-(*    goal  1  cumul_Trans      closed, modulo [ConvWhnfTransStatement]       *)
+(*    goal  1  cumul_Trans      CLOSED, in AlgoConvTrans; see section 4      *)
 (*    goal  2  cumul_Sym        NOT closed; (O5)                              *)
 (*    goal  3  cumul_Refl       NOT closed; it IS [AlgoReflStatement]         *)
 (*    goal  4  cumul_Cumul      closed, modulo (O4)                           *)
@@ -2263,12 +2239,15 @@ Qed.
 (*    are discharged, at [refl_at_tRel], [refl_eta_lambda] and                *)
 (*    [refl_at_prod_neutral] of section 5.                                    *)
 (*                                                                            *)
-(*  - Goal 1, [cumul_Trans], is CLOSED by section 4, modulo transitivity at   *)
-(*    the whnf layer alone ([ConvWhnfTransStatement]).  Confluence is not     *)
-(*    needed and neither is normalisation; see the header of section 4.  What *)
-(*    is left there is a mutual induction over [conv_mutrect] comparing two   *)
-(*    composable whnf derivations rule by rule, which is the same shape as    *)
-(*    (O4) and (O5).                                                          *)
+(*  - Goal 1, [cumul_Trans], is CLOSED.  Section 4 reduces it to             *)
+(*    transitivity at the whnf layer alone; confluence is not needed and      *)
+(*    neither is normalisation, see the header of section 4.  That whnf-layer *)
+(*    statement is PROVED, as [conv_whnf_trans] of                            *)
+(*    Conversion/PCUICAlgoConvTrans.v, by a mutual induction over             *)
+(*    [conv_mutrect] comparing two composable whnf derivations rule by rule,  *)
+(*    which is the same shape as (O4) and (O5); the reduction itself,         *)
+(*    [conv_check_trans], and goal 1, [complete_Trans], live at the end of    *)
+(*    that file, where the statement is a theorem rather than a hypothesis.   *)
 (*                                                                            *)
 (*  - Goal 2, [cumul_Sym]: (O5), which needs nothing new but is held up by    *)
 (*    the note below.                                                         *)

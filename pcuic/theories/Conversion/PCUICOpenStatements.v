@@ -110,7 +110,10 @@
 (*                                              assumed it moved into        *)
 (*                                              AlgoConvSym, after           *)
 (*                                              [conv_check_sym]             *)
-(*  ConvWhnfTransStatement         RESTATEMENT  AlgoConvComplete (hD)        *)
+(*  ConvWhnfTransStatement         DISCHARGED   none; the two lemmas that    *)
+(*                                              assumed it moved into        *)
+(*                                              AlgoConvTrans, after         *)
+(*                                              [conv_whnf_trans]            *)
 (*  WhnfTypeShapeStatement         RESTATEMENT  AlgoConvComplete (hShape),   *)
 (*                                              AlgoConvEta (hShape)         *)
 (*  CoFixTyStatement               RESTATEMENT  AlgoConvComplete (hCoFixTy), *)
@@ -196,8 +199,8 @@
 (*  NoBlockStatement               REFUTED      PCUICNoBlock (hNoBlock)      *)
 (*                                                                           *)
 (*  Counts, which is the number that matters when a restatement is           *)
-(*  discharged: 7 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
-(*  6 DISCHARGED, which are assumed by nothing and count for nothing.  Nine   *)
+(*  discharged: 6 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
+(*  7 DISCHARGED, which are assumed by nothing and count for nothing.  Nine   *)
 (*  more are stated in the file that assumes them and are listed just below.  *)
 (*                                                                           *)
 (*  Stated in the file that assumes them, for the reason given above:        *)
@@ -328,7 +331,12 @@ Definition ConvCheckSymAtStatement {cf : checker_flags}
     forall Γ t u A,
     Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
 
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hD), AlgoConvTrans. *)
+(** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvTrans.v proves
+    it and requires Conversion/PCUICAlgoConvComplete.v, so the edge cannot be
+    reversed; it did not have to be.  The two lemmas that assumed it in
+    Complete, [conv_check_trans] and [complete_Trans], were used by NOTHING
+    in that file, so they moved into Trans after [conv_whnf_trans].  Goal 1 of
+    (O8), [cumul_Trans], is CLOSED there rather than conditionally closed. *)
 (** Proved as [conv_whnf_trans] of Conversion/PCUICAlgoConvTrans.v. *)
 Definition ConvWhnfTransStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
