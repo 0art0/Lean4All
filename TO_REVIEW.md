@@ -4616,6 +4616,133 @@ applications go through eta still stands.
 
 ---
 
+### 89. `HEAD`, the bare rules land, and two unreachable gaps are gone
+
+Section 88's change is done. `cumul_Ind` and `cumul_Construct` are bare,
+`type_of_constructor` has moved to `PCUICAst.v`, and `conv_spine` replaces the
+untied `All3` in `cd_Ind` and `cd_Construct`.
+
+**The payoff was real.** `gaps_Ind_right` and `gaps_Construct_right` are
+deleted, so `cumul_typing_gaps` falls from twelve fields to ten, and the two
+that went were among those with no route at all. Cases 5 and 6 of
+`cumulSpec0_typing` now close exactly as `cumul_Const` does, `type_Ind` or
+`type_Construct` at `u'` followed by `type_Cumul` over the proved
+`typing_univ_instance_congr_decl`. The constructor case needed one thing the
+plan did not foresee: `type_of_constructor` is a substitution INTO the
+declaration rather than a field of it, so the congruence lemma wants a subject
+typed under `ind_universes mdecl`, which `validity_Construct` supplies at the
+ABSTRACT instance, and `subst_instance_id_mdecl` then reaches both `u` and `u'`
+from that one derivation. No new hypothesis.
+
+Soundness's `cumul_App` chain went through as predicted, in five lines by
+induction on `conv_spine`, with one correction to the design: `cumul_App`
+carries a typing premise, so `cs_cons` must carry it too, and `conv_spine` is
+therefore parameterised by a TYPING relation as well as by a comparison
+relation. Without that, O3 would have needed validity along the spine, which
+would have been a new hypothesis and would have defeated the point.
+
+**A deviation from my sketch that is a genuine correction.** I proposed pinning
+`cd_Ind` and `cd_Construct` to the type their spine ends at. That would make
+both rules INCOMPLETE, not merely awkward: the checking layer's type index is a
+weak head normal form of the subject's type, and `type_Cumul` may have raised
+its sort, so `list nat` is legitimately compared at `Type@{1}` while its arity
+ends at `Type@{0}`. Both rules therefore carry the re-indexing themselves,
+`cd_Ind` in `cd_Sort`'s shape and `cd_Construct` in `cd_CoFix`'s. This is the
+same lesson as section 79 and I should have seen it coming.
+
+`hArgsAlign` did NOT become provable. It is replaced by `hIndSpineTrans` and
+`hCtorSpineTrans`, which ask a sharper question and take the per-argument
+induction hypotheses as data, so the argument comparisons compose by
+themselves. The obstruction is structural: `cs_cons` substitutes the LEFT
+argument into the codomain, so two composable spines walk telescopes differing
+by exactly the conversions the derivations establish.
+
+**The (O8) count did not move: 23 of 29, goal 5 still in part.** What moved is
+behind it, in both directions. Goal 6 got easier, the spine being empty, but
+joined the reflexivity side, so the split is now twelve modulo reflexivity and
+eleven independent where it was eleven and twelve. Goal 5's "in part" got
+SMALLER and more honest: it used to close for every fully applied inductive,
+and now closes only when the arity ends at a bare sort, the rest being the eta
+branch section 87 already named. Nothing is parked for it.
+
+`PCUICCongrRight.v`'s section 5 became dead and was deleted, taking two more
+parked hypotheses with it.
+
+### 90. `HEAD`, `NeutralAtProdStatement` IS PROVED; sections 74, 77 and 78 are retracted
+
+The owner asked why a logical relation or the paper's `convert` middleman
+should be needed. The answer is that they are not, and the retraction is now
+backed by a proof rather than an argument.
+
+`neutral_at_prod` of the new `Conversion/PCUICAlgoConvEta.v` is
+`NeutralAtProdStatement`, proved, **with nothing parked**: no `admit`, no
+`Admitted`, no new axiom, and `Print Assumptions` gives only the guard axioms
+and Rocq's primitives.
+
+**Where the earlier reasoning went wrong**, restating section 77's diagnosis
+now that it is settled. Two errors, one on top of the other. The surface one
+was reaching for "the number of products in a normal form of the type" as the
+measure, which does need a canonical normal form this branch lacks; the measure
+that works is the lexicographic pair of the accessibility height under `cored`
+and the size, which was already written down and justified for the reflexivity
+proof in the same file, next to a sentence asserting it did not apply here. The
+deeper one was letting the reference's architecture stand for ours: the cited
+paper builds a logical relation in order to PROVE normalization, and this
+branch ASSUMES normalization, so the logical relation's principal job is
+already discharged by hypothesis.
+
+**How the recursion is actually set up**, which is worth recording because the
+obvious formulation does not typecheck. The ordinal height of an `Acc` is not
+expressible, and a lexicographic product of `cored` with `lt` cannot say "the
+height did not grow", since two `Acc` proofs are not comparable. So the first
+component is represented by THE TERM it is the height of: each state carries a
+base context, a term `T` accessible under `cored`, and a map `g` (always a nest
+of products) that reflects reduction, with `g A = T`. Then "height unchanged"
+is the syntactic equation `g A' = T`, and "height dropped" is
+`cored Σ Γ (g A') T`. The induction is `Acc_rect` on `T` with a strong `nat`
+induction on the size nested inside.
+
+**Two obstacles the plan did not anticipate.**
+
+The first is a circularity I walked the agent into. I said to use `refl_at_tRel`
+for the `tRel 0` argument comparison, but that lemma is proved IN
+`PCUICAlgoConvComplete.v` FROM `NeutralAtProdStatement`, so using it here would
+have closed a circle. It was caught and removed. The fix is better than the
+original plan: the domain of the head's product IS a state of the recursion, a
+strict subterm of the type's weak head normal form, but a state in the BASE
+context while the comparison is wanted at it lifted over the new binder, so
+every state now carries a renaming into the context the comparison is asked in.
+This is a good illustration of why the dependency map matters: the circularity
+was invisible from the statement and visible only from who proves what.
+
+The second is that (O14) alone was not enough, for two reasons, both fixed
+without new debt. No lemma gave the subject typing of a neutral comparison at
+the type it infers, so `conv_ne_subject_typed` was proved, a recursion over
+`conv_ne` in which each rule carries exactly the premises of the matching rule
+of `typing`. And (O14) as stated lands in the DECLARATIVE relation while the
+product inversion reads the ALGORITHMIC one, and the two do not compose without
+(O8) itself; so the hypothesis taken is (O14) at the algorithmic layer, with
+`ne_type_eq_algo_of` deriving it from the declarative form plus `hO8Ty`, which
+keeps it from being a new species of debt.
+
+**It does not assume reflexivity in any form**, verified by reading its
+`Context` list, so `refl_at_prod_neutral_proved` genuinely discharges that
+branch of `AlgoReflStatement`. Its hypotheses are `wf`, `NormalizationIn`,
+`relevance_exclusive`, (O2), `whnf_of`, validity, (O3), (O4),
+`no_sort_at_sProp`, `WhnfTypeShapeStatement` and (O14) at the algorithmic
+layer.
+
+**Consequence for the map.** The eta recursion is no longer an architectural
+obstacle; it is an ordinary well founded proof. What remains of sections 77 and
+78 is only the question about congruence of the algorithmic relation under
+substitution, and the argument there was also weaker than it was presented:
+`PCUICAlgoConvSubst.v` shows the STRUCTURAL replay fails, which is not the same
+as no measured recursion existing, and beta being a `cored` step means that
+recursion has a decreasing measure of the same kind. That is the next thing to
+try, not to declare.
+
+---
+
 ## Appendix: the dependency map, and whether anything is circular
 
 Written because the record had grown to the point where it was no longer
