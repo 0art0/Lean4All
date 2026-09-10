@@ -27,12 +27,13 @@
     conversion at the SAME type index, and
     [PCUICCumulTyping.cumulSpec0_typing] types the right-hand side of a typed
     conversion.  It is not used, because it goes through the whole of
-    [cumulSpec0] and so inherits the whole of [cumul_typing_gaps], including
-    the two fields no strategy step can reach ([gaps_Ind_right],
-    [gaps_Construct_right]).  The direct proof below says exactly which facts
-    subject reduction for the strategy needs.  [gaps_iota_irrel_rhs] used to
-    be a third such field; since [wh_iota_irrel] joined the strategy it is
-    reached, as [wsr_iota_irrel].
+    [cumulSpec0] and so inherits the whole of [cumul_typing_gaps].  The direct
+    proof below says exactly which facts subject reduction for the strategy
+    needs.  [gaps_Ind_right] and [gaps_Construct_right] used to be named here
+    as two fields no strategy step can reach; both have since been deleted
+    from the record, [cumul_Ind] and [cumul_Construct] having lost their
+    argument spines.  [gaps_iota_irrel_rhs] was a third; since
+    [wh_iota_irrel] joined the strategy it is reached, as [wsr_iota_irrel].
 
     ** The shape of the direct proof
 

@@ -78,6 +78,16 @@ Context (hCtorParams : forall Σ : global_env_ext, wf Σ ->
         (hRecordProj : forall Σ : global_env_ext, wf Σ ->
             @record_proj_telescope cf Σ).
 
+(** (O10)'s third half, [record_eta_ctor_spine] of
+    Conversion/PCUICAlgoConvSound.v.  It is new: [cumul_Construct] no longer
+    compares a spine, so the rebuilt record constructor has to be reached from
+    the bare head by a chain of [cumul_App]s, and this is that chain.  It
+    REPLACES the [∑ typs, All3 ...] half of [record_eta_spine], which was a
+    free list of argument types tied to nothing; see the comment at the
+    statement. *)
+Context (hCtorSpine : forall Σ : global_env_ext, wf Σ ->
+            @record_eta_ctor_spine cf Σ).
+
 (** [cumul_typing_gaps] of PCUICCumulTyping.v: the twelve named obligations
     [cumulSpec0_typing] rests on, i.e. what it takes to read typings of the
     two sides off a declarative conversion.  Taken as one record because that
@@ -120,6 +130,18 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
     it, and it is parked rather than assembled because the file that proves
     transitivity, Conversion/PCUICAlgoConvTrans.v, goes through (O4) itself.
     See the comment at the hypothesis. *)
+(** The [cd_Construct] residue of (O4), [hConstructReindex] of
+    Conversion/PCUICAlgoConvType.v.  Same content and same reason as
+    [hCoFixReindex] just below: [cd_Construct] now walks its spine against
+    [type_of_constructor] and carries the re-indexing from the type the spine
+    ends at to its conclusion type, so (O4) has to compose that premise with
+    the type comparison it is handed. *)
+Context (hConstructReindex : forall (Σ : global_env_ext) Γ T A B s S, wf Σ ->
+            Σ ;;; Γ |- A : tSort s ->
+            Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
+            Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+            Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S).
+
 Context (hCoFixReindex : forall (Σ : global_env_ext) Γ mfix idx decl A B s S,
             wf Σ ->
             nth_error mfix idx = Some decl ->
@@ -137,12 +159,13 @@ Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
             Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
             isSortRel s Irrelevant -> isSortRel s' Irrelevant)
         (hProjIndices : forall (Σ : global_env_ext) Γ (i : inductive) mdecl
-            idecl univ univ' args args' typs S t, wf Σ ->
+            idecl univ univ' args args' s S t, wf Σ ->
             declared_inductive Σ i mdecl idecl ->
             consistent_instance_ext Σ mdecl.(ind_universes) univ ->
             consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
             cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-            All3 (fun x y C => Σ ;;; Γ ⊢ x ≤A[Conv] y : C) args args' typs ->
+            conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
+              Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
             Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
             Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
             Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
@@ -187,8 +210,9 @@ Definition assembled_record_eta (Σ : global_env_ext) (wfΣ : wf Σ)
 
 (** Pairwise record eta implies the declarative [cumul_η_record]. *)
 Theorem assembled_eta_record_pairwise : @EtaRecordPairwiseStatement cf.
-Proof using vgp hCtorParams hRecordProj.
-  exact (O10_eta_record_pairwise assembled_ind_spine assembled_record_eta).
+Proof using vgp hCtorParams hRecordProj hCtorSpine.
+  exact (O10_eta_record_pairwise assembled_ind_spine assembled_record_eta
+           hCtorSpine).
 Qed.
 
 (* ========================================================================== *)
@@ -216,16 +240,16 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 (* ========================================================================== *)
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
-Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq.
+Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
   exact (O3_algo_impl_spec assembled_validity_gaps hbeta hrelidx hiotaidx
-           assembled_ind_spine assembled_record_eta
+           assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
-Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq.
+Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
   exact (O3_neutral_impl_spec assembled_validity_gaps hbeta hrelidx hiotaidx
-           assembled_ind_spine assembled_record_eta
+           assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
 
@@ -237,14 +261,16 @@ Definition assembled_O3A (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A :=
   (@algo_impl_spec_all cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
      (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
-     (assembled_record_eta Σ wfΣ) assembled_conv_type_independence Γ pb).1
+     (assembled_record_eta Σ wfΣ) (hCtorSpine Σ wfΣ)
+     assembled_conv_type_independence Γ pb).1
     t u A.
 
 Definition assembled_O3D (Σ : global_env_ext) Γ pb t u A (wfΣ : wf Σ) :
   Σ ;;; Γ ⊢ t ≤D[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A :=
   (@algo_impl_spec_all cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
      (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (assembled_ind_spine Σ wfΣ)
-     (assembled_record_eta Σ wfΣ) assembled_conv_type_independence Γ pb).2.1
+     (assembled_record_eta Σ wfΣ) (hCtorSpine Σ wfΣ)
+     assembled_conv_type_independence Γ pb).2.1
     t u A.
 
 (* ========================================================================== *)
@@ -289,11 +315,11 @@ Definition assembled_no_cofix_at_sort
 Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
-            hProjIndices.
+            hConstructReindex hProjIndices hCtorSpine.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp
            assembled_no_constructor_at_sort assembled_no_cofix_at_sort
            hCoFixReindex hRelUniq
-           assembled_O3A assembled_O3D hProjIndices).
+           assembled_O3A assembled_O3D hConstructReindex hProjIndices).
 Qed.
 
 (* ========================================================================== *)

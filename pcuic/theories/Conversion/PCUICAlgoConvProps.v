@@ -473,11 +473,12 @@ Section Inversions.
   Lemma conv_whnf_mkApps_tInd_inv {Γ pb i univ args u S} :
     Σ ;;; Γ ⊢ mkApps (tInd i univ) args ≤D[pb] u : tSort S ->
     (u = mkApps (tInd i univ) args)
-    + (∑ univ' args' typs mdecl idecl,
+    + (∑ univ' args' mdecl idecl s,
          (u = mkApps (tInd i univ') args')
          × declared_inductive Σ i mdecl idecl
          × cmp_universe_instance (compare_universe Σ Conv) univ univ'
-         × All3 (fun t u A => Σ ;;; Γ ⊢ t ≤A[Conv] u : A) args args' typs)
+         × conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A) (typing Σ) Γ
+             (idecl.(ind_type)@[univ]) args args' (tSort s))
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intro h; depelim h.

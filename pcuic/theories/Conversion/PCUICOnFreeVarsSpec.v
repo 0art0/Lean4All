@@ -347,6 +347,11 @@ Lemma cumulSpec0_is_open_gen {cf : checker_flags}
   (Hty : forall Δ v B, is_closed_context Δ -> typing Σ Δ v B ->
            is_open_term Δ v × is_open_term Δ B)
   (Hcstty : forall c decl, declared_constant Σ c decl -> closed decl.(cst_type))
+  (Hindty : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
+              closed idecl.(ind_type))
+  (Hctorty : forall c mdecl idecl cdecl u,
+               declared_constructor Σ c mdecl idecl cdecl ->
+               closed (type_of_constructor mdecl cdecl c u))
   (Hcstbody : forall c decl body, declared_constant Σ c decl ->
                 decl.(cst_body) = Some body -> closed body)
   (Hprojty : forall p mdecl idecl cdecl pdecl,
@@ -387,18 +392,17 @@ Proof.
     repeat split => //.
 
   (* --- 5. cumul_Ind -------------------------------------------- proved -- *)
-  - intros Γ pb i ui ui' A args args' typs mdecl idecl _ _ _ _ _ hargs hty hΓ.
-    destruct (Hty _ _ _ hΓ hty) as [hl hA].
-    repeat split => //.
-    rewrite on_free_vars_mkApps /=.
-    eapply All3_forallb_mid; tea. now intros x y z [_ h]; apply h.
+  (* The spine is gone: both sides are bare heads, and the type is the
+     declaration's [ind_type] at [u], closed by [Hindty]. *)
+  - intros Γ pb i ui ui' mdecl idecl _ hdecl _ _ _ hΓ.
+    repeat split => //=.
+    rewrite on_free_vars_subst_instance.
+    apply closed_on_free_vars. exact (Hindty _ _ _ hdecl).
 
   (* --- 6. cumul_Construct -------------------------------------- proved -- *)
-  - intros Γ pb i k ui ui' A args args' typs mdecl idecl cdecl _ _ _ _ _ hargs hty hΓ.
-    destruct (Hty _ _ _ hΓ hty) as [hl hA].
-    repeat split => //.
-    rewrite on_free_vars_mkApps /=.
-    eapply All3_forallb_mid; tea. now intros x y z [_ h]; apply h.
+  - intros Γ pb i k ui ui' mdecl idecl cdecl _ hdecl _ _ _ hΓ.
+    repeat split => //=.
+    apply closed_on_free_vars. exact (Hctorty _ _ _ _ _ hdecl).
 
   (* --- 7. cumul_Sort ------------------------------------------- proved -- *)
   - intros Γ pb s s' _ _ _ _ hΓ. now repeat split.
@@ -779,10 +783,14 @@ Lemma cumulSpec0_is_open {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf �
   is_open_term Γ t × is_open_term Γ u × is_open_term Γ A.
 Proof.
   intros hΓ h.
-  unshelve eapply (cumulSpec0_is_open_gen typing Σ _ _ _ _ _ _ _ Γ pb t u A h hΓ).
+  unshelve eapply (cumulSpec0_is_open_gen typing Σ _ _ _ _ _ _ _ _ _ Γ pb t u A h hΓ).
   - intros Δ v B _ hv.
     exact (subject_is_open_term hv, type_is_open_term hv).
   - intros c decl hd. exact (declared_constant_closed_type hd).
+  - intros ind mdecl idecl hd.
+    exact (declared_inductive_closed_type _ _ _ _ wfΣ hd).
+  - intros c mdecl idecl cdecl ui hd.
+    exact (declared_constructor_closed_type hd).
   - intros c decl body hd hb.
     exact (declared_constant_closed_body Σ c decl body wfΣ hd hb).
   - intros p mdecl idecl cdecl pdecl hd.

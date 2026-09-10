@@ -28,9 +28,13 @@
       [cd_Refl] was removed it costs REFLEXIVITY at the shared weak head normal
       form, which is [AlgoReflStatement] of section 0, and nothing else.
 
-    - The CONGRUENCE rules split.  [cumul_Sort], [cumul_Prod], [cumul_Ind] and
-      [cumul_Construct] have a matching algorithmic rule whose premises are the
-      same ones, and they close directly.  [cumul_App], [cumul_Case],
+    - The CONGRUENCE rules split.  [cumul_Sort] and [cumul_Prod] have a
+      matching algorithmic rule whose premises are the same ones, and they
+      close directly.  [cumul_Ind] and [cumul_Construct] used to be in that
+      group; they no longer compare an argument spine, so their algorithmic
+      counterparts are reached at the EMPTY spine, which closes
+      [cumul_Construct] outright and leaves [cumul_Ind] closed only when the
+      declared arity is a sort.  Section 6 says what the other case costs.  [cumul_App], [cumul_Case],
       [cumul_Proj], [cumul_Fix], [cumul_CoFix] and [cumul_Const] do NOT: the
       algorithm has no congruence for them at the whnf layer, only the neutral
       rules, which demand that both sides be neutral.  A specification
@@ -77,7 +81,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
      PCUICWfUniverses PCUICSN PCUICNormal
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
-     PCUICSigmaCalculus PCUICWeakeningTyp.
+     PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -430,30 +434,52 @@ Qed.
 (*  and [cumul_Cumul], the two type formers, [cumul_PI], [cumul_Construct],   *)
 (*  [cumul_Lambda], [cumul_LetIn], [cumul_Fix], [cumul_CoFix],                *)
 (*  [cumul_Const], [cumul_η_fun], [cumul_η_record] and [cumul_Proj].  One     *)
-(*  more is closed in PART: [cumul_Ind] at a sort, which is the only type its *)
-(*  algorithmic rule concludes at.                                            *)
+(*  more is closed in PART: [cumul_Ind].                                      *)
 (*                                                                            *)
-(*  ** The count used to be twenty four, and it went DOWN                     *)
+(*  ** The count is STILL twenty three, and goal 5's part got smaller         *)
 (*                                                                            *)
-(*  [cumul_Refl] was the twenty fourth.  With [cd_Refl] removed it is not a   *)
-(*  case that closes any more: it IS [AlgoReflStatement] of section 0.  So    *)
-(*  the count is twenty three, and it is stated that way rather than          *)
-(*  preserved.                                                                *)
+(*  It went from twenty four to twenty three when [cd_Refl] was removed:      *)
+(*  [cumul_Refl] stopped being a case that closes and became                  *)
+(*  [AlgoReflStatement] of section 0.  Removing the argument spine from       *)
+(*  [cumul_Ind] and [cumul_Construct] does NOT move the number again, but it  *)
+(*  moves what is behind it, in opposite directions:                          *)
 (*                                                                            *)
-(*  ** Eleven of the twenty three are closed only MODULO reflexivity          *)
+(*   - goal 6, [cumul_Construct], got EASIER.  The rule is bare, so the case  *)
+(*     is the empty spine instance of [cd_Construct] and there is no [All3]   *)
+(*     of argument comparisons left to transport.                             *)
+(*   - goal 5, [cumul_Ind], got HARDER, and the honest statement of what is   *)
+(*     closed is narrower than before.  It used to be closed whenever the     *)
+(*     type was a sort, which covered every fully applied inductive, because  *)
+(*     the rule carried the whole spine.  The rule is bare now, so the type   *)
+(*     at which the two heads are compared is the declared ARITY, and         *)
+(*     [cd_Ind] concludes at a sort; so the case closes exactly when the      *)
+(*     arity IS a sort, that is for an inductive with no parameters and no    *)
+(*     indices.  Everything else is the eta branch [complete_Ind_at_sort]     *)
+(*     names, which is goal 5's known residue (TO_REVIEW.md section 87).      *)
+(*     Nothing is parked for it.                                              *)
+(*                                                                            *)
+(*  ** Twelve of the twenty three are closed only MODULO reflexivity          *)
 (*                                                                            *)
 (*  The nine reduction rules go through [complete_step] and [whred1_algo],    *)
 (*  which send both sides to a shared weak head normal form and then need     *)
 (*  reflexivity THERE; [cumul_LetIn] goes through [cc_red_type_prepend] and   *)
-(*  [whred1_algo_sym], which does the same on the type; and [cumul_CoFix]     *)
-(*  goes through [whred_algo].  The other twelve are independent of           *)
-(*  reflexivity: [cumul_Trans], [cumul_Cumul], [cumul_Sort], [cumul_Prod],    *)
-(*  [cumul_PI], [cumul_Construct], [cumul_Lambda], [cumul_Fix],               *)
-(*  [cumul_Const], [cumul_η_fun], [cumul_η_record] and [cumul_Proj].          *)
+(*  [whred1_algo_sym], which does the same on the type; [cumul_CoFix] goes    *)
+(*  through [whred_algo]; and [cumul_Construct] now goes through              *)
+(*  [red_typed_to_whnf_algo], because the re-indexing premise [cd_Construct]  *)
+(*  carries has to take the constructor's declared type to its weak head      *)
+(*  normal form, and exhibiting that comparison needs reflexivity at the      *)
+(*  normal form.  That is the one move in the count: eleven became twelve,    *)
+(*  and eleven independent became eleven.                                     *)
+(*                                                                            *)
+(*  The other eleven are independent of reflexivity: [cumul_Trans],           *)
+(*  [cumul_Cumul], [cumul_Sort], [cumul_Prod], [cumul_PI], [cumul_Ind],       *)
+(*  [cumul_Lambda], [cumul_Fix], [cumul_Const], [cumul_η_fun],                *)
+(*  [cumul_η_record] and [cumul_Proj] -- twelve names, of which [cumul_Ind]   *)
+(*  counts only in part, so eleven whole cases.                               *)
 (*                                                                            *)
 (*  The split is not a judgement call.  [hRefl] is a SECTION VARIABLE, so a   *)
 (*  proof that uses it cannot fail to declare it in its [Proof using]         *)
-(*  annotation, and the twelve above are exactly the lemmas whose annotation  *)
+(*  annotation, and the list above is exactly the lemmas whose annotation     *)
 (*  does not mention it.  [cumul_Proj] is on that side because the [cd_Refl]  *)
 (*  branch of its six way case analysis, which used to close by               *)
 (*  [complete_Refl], is not a branch any more.                                *)
@@ -667,11 +693,11 @@ Proof using wfΣ hSpecTyped.
   eapply cc_red.
   - exact hS.
   - apply red_typed_refl. exact hS.
-  - apply whnf_tSort.
+  - exact (whnf_tSort _ _ _).
   - apply red_typed_refl. exact hts.
-  - apply whnf_tSort.
+  - exact (whnf_tSort _ _ _).
   - apply red_typed_refl. exact hts'.
-  - apply whnf_tSort.
+  - exact (whnf_tSort _ _ _).
   - eapply cd_Sort;
       [exact hwf|exact ws|exact ws'|now apply wf_sort_super|exact hc|].
     reflexivity.
@@ -715,7 +741,7 @@ Proof using wfΣ hSpecTyped.
   eapply cc_red.
   - exact hS.
   - apply red_typed_refl. exact hS.
-  - apply whnf_tSort.
+  - exact (whnf_tSort _ _ _).
   - apply red_typed_refl. exact hp.
   - apply whnf_tProd.
   - apply red_typed_refl. exact hp'.
@@ -728,83 +754,153 @@ Qed.
 
 (** ** 3c. The two head congruences *)
 
-(** [cumul_Construct], goal 6.  [cd_Construct] concludes at an ARBITRARY type
-    read off its two typing premises, exactly as the specification rule does,
-    so this case needs no analysis of the type at all: normalise it, retype
-    both spines along that reduction, and apply the rule.  The two spines are
-    already weak head normal forms, being constructor applications, so the two
-    term reductions of [cc_red] are reflexivities. *)
-Lemma complete_Construct {Γ pb i k u u' A args args' typs mdecl idecl cdecl} :
+(** A [red_typed] sequence to a weak head normal form, read as a checking
+    comparison at the ambient sort.  This is [whred_algo] for a sequence that
+    is already packaged as [red_typed], which is the shape [hWhnfOf] returns;
+    both goals below need it to move from the declaration's own type to its
+    weak head normal form. *)
+Lemma red_typed_to_whnf_algo {Γ A B s} :
+  Σ ;;; Γ |- A : tSort s ->
+  red_typed typing Σ Γ (tSort s) A B -> whnf Σ Γ B ->
+  Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s.
+Proof using wfΣ hrel hRefl.
+  intros hA rA wB.
+  assert (hS : Σ ;;; Γ |- tSort s : tSort (Sort.super s))
+    by (apply type_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort wfΣ hA)]).
+  eapply cc_red.
+  - exact hS.
+  - apply red_typed_refl. exact hS.
+  - exact (whnf_tSort _ _ _).
+  - exact rA.
+  - exact wB.
+  - apply red_typed_refl. exact (red_typed_target _ _ _ _ _ _ rA).
+  - exact wB.
+  - exact (algo_refl_whnf (whnf_tSort _ _ _) wB (red_typed_target _ _ _ _ _ _ rA)).
+Qed.
+
+(** [cumul_Construct], goal 6.  The specification rule is BARE now: it relates
+    the two heads at [type_of_constructor mdecl cdecl (i, k) u] and compares
+    no arguments at all.  So this case is the EMPTY spine instance of
+    [cd_Construct]: [cs_nil] for the spine, and the rule's own re-indexing
+    premise carries the type from the constructor's declared type to its weak
+    head normal form, which is where [cc_red] has to leave it.  The two
+    subjects are bare constructors, hence weak head normal forms, so the two
+    term reductions of [cc_red] are reflexivities.
+
+    It got SHORTER: the old proof had to transport an [All3] of argument
+    comparisons, and there are no arguments any more. *)
+Lemma complete_Construct {Γ pb i k u u' mdecl idecl cdecl} :
   wf_local Σ Γ ->
   declared_constructor Σ (i, k) mdecl idecl cdecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  All3 (fun t v B => Σ ;;; Γ ⊢ t ≤S[Conv] v : B) args args' typs ->
-  All3 (fun t v B => Σ ;;; Γ ⊢ t ≤A[Conv] v : B) args args' typs ->
-  Σ ;;; Γ |- mkApps (tConstruct i k u) args : A ->
-  Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args
-       ≤A[pb] mkApps (tConstruct i k u') args' : A.
-Proof using wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
-  intros hwf hdecl hc hc' hcmp hallS hallA hty.
+  Σ ;;; Γ ⊢ tConstruct i k u ≤A[pb] tConstruct i k u'
+       : type_of_constructor mdecl cdecl (i, k) u.
+Proof using wfΣ hrel hRefl hSR hO2 hWhnfOf hSpecTyped hValid.
+  intros hwf hdecl hc hc' hcmp.
   destruct (hSpecTyped _ _ _ _ _
-              (cumul_Construct typing Σ Γ pb i k u u' A args args' typs
-                 mdecl idecl cdecl hwf hdecl hc hc' hcmp hallS hty))
-    as [_ hty'].
+              (cumul_Construct typing Σ Γ pb i k u u' mdecl idecl cdecl
+                 hwf hdecl hc hc' hcmp))
+    as [hty hty'].
   destruct (hValid _ _ _ hty) as (s & hA).
   destruct (hWhnfOf _ _ _ hA) as (B & rA & wB).
-  assert (htB : Σ ;;; Γ |- mkApps (tConstruct i k u) args : B)
+  assert (htB : Σ ;;; Γ |- tConstruct i k u : B)
     by (eapply (retype_along_red hO2); [exact rA|exact hty]).
-  assert (htB' : Σ ;;; Γ |- mkApps (tConstruct i k u') args' : B)
+  assert (htB' : Σ ;;; Γ |- tConstruct i k u' : B)
     by (eapply (retype_along_red hO2); [exact rA|exact hty']).
   eapply cc_red.
   - exact hA.
   - exact rA.
   - exact wB.
   - apply red_typed_refl. exact htB.
-  - apply whnf_tConstruct.
+  - exact (whnf_tConstruct Σ Γ i k u []).
   - apply red_typed_refl. exact htB'.
-  - apply whnf_tConstruct.
-  - eapply cd_Construct;
-      [exact hwf|exact hdecl|exact hc|exact hc'|exact hcmp|exact hallA
-      |exact htB|exact htB'].
+  - exact (whnf_tConstruct Σ Γ i k u' []).
+  - eapply (cd_Construct _ _ _ _ i k u u' B
+              (type_of_constructor mdecl cdecl (i, k) u) s [] []).
+    + exact hwf.
+    + exact hdecl.
+    + exact hc.
+    + exact hc'.
+    + exact hcmp.
+    + constructor.
+    + exact (red_typed_target _ _ _ _ _ _ rA).
+    + exact (hO6 Σ Γ _ _ _ (red_typed_to_whnf_algo hA rA wB)).
+    + exact htB.
+    + exact htB'.
 Qed.
 
-(** [cumul_Ind], goal 5, at a type whose weak head normal form is a SORT.
-    [cd_Ind] pins its conclusion to a sort, unlike [cd_Construct], so this is
-    the case that rule covers; section 5 records what the other case costs and
-    why it is not a defect of the rule. *)
-Lemma complete_Ind_at_sort {Γ pb i u u' s args args' typs mdecl idecl} :
+(** [cumul_Ind], goal 5.  Bare as well, and this is where the change COSTS
+    something, so it is worth being precise.
+
+    The specification rule now relates the two heads at the declared ARITY
+    [idecl.(ind_type)@[u]], with no arguments.  [cd_Ind] concludes at a sort
+    and its spine must END at a sort, so the empty spine fits only when the
+    arity IS a sort, which is the premise [har] below: an inductive with no
+    parameters and no indices.
+
+    For every other inductive the arity is a product, and a [tInd] at a
+    product type is a weak head normal form that is neither a lambda nor a
+    neutral.  That is exactly the branch TO_REVIEW.md section 87 identified as
+    goal 5's own: it has to be reached through [cd_eta_fun], eta expanding
+    both heads until the spine of variables is long enough for [cd_Ind] to
+    fire at the arity's final sort, with the remaining arity as the measure.
+    Nothing is parked for it here; the case is not closed and section 6 says
+    so.
+
+    Before the spine was removed this goal was closed for every FULLY applied
+    inductive, since the rule then carried the whole spine and the type was a
+    sort.  The spine moved to the algorithm, and with it that coverage: the
+    specification rule no longer mentions arguments, so completeness for it
+    has to build the spine, and building it is the eta recursion above.  This
+    is the one place where the change makes (O8) weaker rather than stronger,
+    and it is recorded rather than hidden. *)
+Lemma complete_Ind_at_sort {Γ pb i u u' s0 mdecl idecl} :
+  idecl.(ind_type) = tSort s0 ->
   wf_local Σ Γ ->
   declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  All3 (fun t v B => Σ ;;; Γ ⊢ t ≤S[Conv] v : B) args args' typs ->
-  All3 (fun t v B => Σ ;;; Γ ⊢ t ≤A[Conv] v : B) args args' typs ->
-  Σ ;;; Γ |- mkApps (tInd i u) args : tSort s ->
-  Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤A[pb] mkApps (tInd i u') args' : tSort s.
-Proof using wfΣ hSpecTyped.
-  intros hwf hdecl hc hc' hcmp hallS hallA hty.
+  Σ ;;; Γ ⊢ tInd i u ≤A[pb] tInd i u' : idecl.(ind_type)@[u].
+Proof using wfΣ hSpecTyped hValid.
+  intros har hwf hdecl hc hc' hcmp.
   destruct (hSpecTyped _ _ _ _ _
-              (cumul_Ind typing Σ Γ pb i u u' (tSort s) args args' typs
-                 mdecl idecl hwf hdecl hc hc' hcmp hallS hty))
-    as [_ hty'].
-  assert (hS : Σ ;;; Γ |- tSort s : tSort (Sort.super s))
-    by (apply type_Sort; [exact hwf|exact (typing_wf_sort wfΣ hty)]).
+              (cumul_Ind typing Σ Γ pb i u u' mdecl idecl hwf hdecl hc hc' hcmp))
+    as [hty hty'].
+  destruct (hValid _ _ _ hty) as (S & hA).
+  assert (ws : wf_sort Σ s0@[u]).
+  { revert hA. rewrite har. cbn [subst_instance subst_instance_constr].
+    intro h. exact (inversion_Sort_wf h). }
+  assert (hS : Σ ;;; Γ |- idecl.(ind_type)@[u] : tSort (Sort.super s0@[u])).
+  { rewrite har. cbn [subst_instance subst_instance_constr].
+    exact (type_Sort Σ Γ s0@[u] hwf ws). }
+  assert (ew : whnf Σ Γ (idecl.(ind_type)@[u]))
+    by (rewrite har; exact (whnf_tSort _ _ _)).
   eapply cc_red.
   - exact hS.
   - apply red_typed_refl. exact hS.
-  - apply whnf_tSort.
+  - exact ew.
   - apply red_typed_refl. exact hty.
-  - apply whnf_tInd.
+  - exact (whnf_tInd Σ Γ i u []).
   - apply red_typed_refl. exact hty'.
-  - apply whnf_tInd.
-  - eapply cd_Ind;
-      [exact hwf|exact hdecl|exact hc|exact hc'|exact hcmp|exact hallA
-      |exact hty|exact hty'].
+  - exact (whnf_tInd Σ Γ i u' []).
+  - revert hty hty'. rewrite har.
+    cbn [subst_instance subst_instance_constr]. intros hty hty'.
+    eapply (cd_Ind _ _ _ _ i u u' s0@[u] s0@[u] [] []).
+    + exact hwf.
+    + exact hdecl.
+    + exact hc.
+    + exact hc'.
+    + exact hcmp.
+    + rewrite har. cbn [subst_instance subst_instance_constr]. constructor.
+    + exact ws.
+    + exact ws.
+    + reflexivity.
+    + exact hty.
+    + exact hty'.
 Qed.
-
 
 (** ** 3d. The two binder congruences whose subjects step *)
 
@@ -2571,18 +2667,24 @@ Qed.
 (*  numbers of [cumulSpec0_ind_all], in the order the constructors of         *)
 (*  [cumulSpec0] are declared.                                                *)
 (*                                                                            *)
-(*  ** The recount, after the removal of [cd_Refl]                            *)
+(*  ** The recount, after removing the spine from cumul_Ind/cumul_Construct   *)
 (*                                                                            *)
-(*  TWENTY THREE of the twenty nine close here, down from twenty four, plus   *)
-(*  goal 5 in part.  Eleven of the twenty three close only MODULO             *)
-(*  [AlgoReflStatement] of section 0.  Per case:                              *)
+(*  TWENTY THREE of the twenty nine close here, plus goal 5 in part.  The     *)
+(*  number did NOT move: it went twenty four to twenty three when [cd_Refl]   *)
+(*  was removed, and removing the spine leaves it there.  What moved is       *)
+(*  behind the number, in both directions: goal 6 got easier (empty spine,    *)
+(*  no [All3] to transport) and goal 5's "in part" got SMALLER, from every    *)
+(*  fully applied inductive to an inductive whose declared arity is a bare    *)
+(*  sort.  TWELVE of the twenty three now close only MODULO                   *)
+(*  [AlgoReflStatement] of section 0, up from eleven, goal 6 having joined    *)
+(*  them.  Per case:                                                          *)
 (*                                                                            *)
 (*    goal  1  cumul_Trans      closed, modulo [ConvWhnfTransStatement]       *)
 (*    goal  2  cumul_Sym        NOT closed; (O5)                              *)
 (*    goal  3  cumul_Refl       NOT closed; it IS [AlgoReflStatement]         *)
 (*    goal  4  cumul_Cumul      closed, modulo (O4)                           *)
-(*    goal  5  cumul_Ind        closed AT A SORT only                         *)
-(*    goal  6  cumul_Construct  closed OUTRIGHT                               *)
+(*    goal  5  cumul_Ind        closed only when the declared ARITY is a sort *)
+(*    goal  6  cumul_Construct  closed OUTRIGHT, modulo [AlgoReflStatement]   *)
 (*    goal  7  cumul_Sort       closed OUTRIGHT                               *)
 (*    goal  8  cumul_Const      closed, modulo [ConstBodyInstanceStatement]   *)
 (*    goal  9  cumul_App        NOT closed                                    *)
@@ -2616,7 +2718,9 @@ Qed.
 (*  [whred1_algo] and [whred_algo] send both sides to a shared weak head      *)
 (*  normal form and then have to close THERE, which is precisely the work     *)
 (*  [cd_Refl] used to hide; goal 12 needs it through                          *)
-(*  [cc_red_type_prepend], which steps the TYPE by the same argument.         *)
+(*  [cc_red_type_prepend], which steps the TYPE by the same argument; and     *)
+(*  goal 6 needs it through [red_typed_to_whnf_algo], which steps the type in *)
+(*  the same way to feed [cd_Construct]'s re-indexing premise.                *)
 (*                                                                            *)
 (*  - Goal 3, [cumul_Refl], is NOT a case that closes any more.  It used to   *)
 (*    be [complete_Refl], which normalised the type and the term and applied  *)
@@ -2637,25 +2741,35 @@ Qed.
 (*  - Goal 2, [cumul_Sym]: (O5), which needs nothing new but is held up by    *)
 (*    the note below.                                                         *)
 (*                                                                            *)
-(*  - Goal 6, [cumul_Construct], is CLOSED: [cd_Construct] concludes at an    *)
-(*    arbitrary type read off its typing premises, exactly as the             *)
-(*    specification rule does, so no analysis of the type is needed.          *)
+(*  - Goal 6, [cumul_Construct], is CLOSED, and it got SHORTER.  The          *)
+(*    specification rule is bare, so the case is the EMPTY spine instance of  *)
+(*    [cd_Construct]: [cs_nil], no arguments to transport, and the rule's own *)
+(*    re-indexing premise carries the type from the constructor's declared    *)
+(*    type to its weak head normal form.  Exhibiting that last comparison is  *)
+(*    what puts the case on the reflexivity side of the split, which is the   *)
+(*    only respect in which it is more expensive than before.                 *)
 (*                                                                            *)
-(*  - Goal 5, [cumul_Ind], is closed AT A SORT, which is the only type        *)
-(*    [cd_Ind] concludes at.  The other case is a type whose weak head normal *)
-(*    form is a PRODUCT, that is, a partially applied inductive such as       *)
-(*    [list] at [Type -> Type].  That is not a defect of [cd_Ind]: the escape *)
-(*    at a product type is [cd_eta_fun], whose two subjects are required to   *)
-(*    be weak head normal forms and NOT to be lambdas, precisely so that eta  *)
-(*    expansion can add one argument at a time until the spine is complete    *)
-(*    and [cd_Ind] applies at the sort.  What the case needs is that          *)
-(*    recursion together with a termination measure for it.  Here the measure *)
-(*    IS available in principle and does not need normalisation: the number   *)
-(*    of eta steps is the remaining arity of the inductive, a natural number  *)
-(*    read off the declaration, so this case is blocked by the spine          *)
-(*    machinery rather than by termination.  Contrast                         *)
+(*  - Goal 5, [cumul_Ind], is where this change COSTS coverage, and the loss  *)
+(*    is stated rather than hidden.  The specification rule is bare, so the   *)
+(*    type at which the two heads are compared is the declared ARITY, while   *)
+(*    [cd_Ind] concludes at a sort.  So the case closes exactly when the      *)
+(*    arity IS a sort, that is for an inductive with no parameters and no     *)
+(*    indices.  It used to be closed for every fully applied inductive,       *)
+(*    because the rule then carried the whole spine and the type was a sort;  *)
+(*    that spine has moved to the algorithm, and completeness for the bare    *)
+(*    rule now has to BUILD it.                                               *)
+(*                                                                            *)
+(*    The route is unchanged and so is the diagnosis.  A [tInd] at a product  *)
+(*    type is a weak head normal form that is neither a lambda nor a neutral, *)
+(*    and the escape is [cd_eta_fun], whose two subjects are required to be   *)
+(*    weak head normal forms and NOT lambdas precisely so that eta expansion  *)
+(*    can add one argument at a time until the spine is complete and [cd_Ind] *)
+(*    applies at the arity's final sort.  The measure IS available and does   *)
+(*    not need normalisation: the number of eta steps is the remaining arity, *)
+(*    a natural number read off the declaration.  Contrast                    *)
 (*    [NeutralAtProdStatement] of section 5, where the type is arbitrary and  *)
-(*    no such number is available; see the note there.                        *)
+(*    no such number is available; see the note there.  Nothing is parked for *)
+(*    this branch.                                                            *)
 (*                                                                            *)
 (*  - Goal 15, [cumul_Fix], is CLOSED.  It is the one congruence of this      *)
 (*    group whose subject cannot be a redex: a BARE fixpoint has no           *)

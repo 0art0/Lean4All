@@ -420,7 +420,7 @@ Inductive cumulSpec0 {cf : checker_flags}
 
 (* Cumulativity rules *)
 
-| cumul_Ind : forall i u u' A args args' typs mdecl idecl,
+| cumul_Ind : forall i u u' mdecl idecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
@@ -428,20 +428,29 @@ Inductive cumulSpec0 {cf : checker_flags}
        compared POSITIONWISE at [Conv], exactly as in [cumul_Const], and not
        through the declaration's variance.  Lean, which this development
        targets, has no cumulative inductives, and comparing through the
-       variance made this rule unsound, since [A] is pinned by typing the left
-       side only while a variance-related [u'] gives the right side a different
-       type.  [u'] still needs its own consistency, for the reason recorded at
-       [cumul_Const]: [cmp_universe_instance] does not syntactically give
-       declaredness of its levels. *)
+       variance made this rule unsound, since [A] was pinned by typing the
+       left side only while a variance-related [u'] gives the right side a
+       different type.  [u'] still needs its own consistency, for the reason
+       recorded at [cumul_Const]: [cmp_universe_instance] does not
+       syntactically give declaredness of its levels.
+
+       THE ARGUMENT SPINE IS GONE, and the rule now mirrors [type_Ind]
+       exactly.  The spine existed ONLY to carry inductive cumulativity: the
+       declaration's variance relates [mkApps (tInd i u) args] to
+       [mkApps (tInd i u') args'] directly, at once, so the rule had to see
+       the whole application.  With the variance ruled out there is nothing
+       left for it to do, and it was actively harmful: the list [typs] was
+       tied to the inductive's telescope by no premise at all, and the type
+       [A] of the conclusion had to be supplied by a typing premise on the
+       left-hand side, which left the right-hand side untypeable without
+       inversion onto an inductive spine.  Argument comparisons are now
+       spelled by iterated [cumul_App], which threads the domain and codomain
+       of each [tProd] and so pins every intermediate type by construction. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) args args' typs ->
-    (* Unlike type_Ind, the head here is applied to [args], whose result type has
-       no closed form before PCUICSpine; [A] is pinned by typing the left side. *)
-    typing Σ Γ (mkApps (tInd i u) args) A ->
-    Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤s[pb] mkApps (tInd i u') args' : A
+    Σ ;;; Γ ⊢ tInd i u ≤s[pb] tInd i u' : idecl.(ind_type)@[u]
 
-| cumul_Construct : forall i k u u' A args args' typs mdecl idecl cdecl,
+| cumul_Construct : forall i k u u' mdecl idecl cdecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
@@ -450,13 +459,19 @@ Inductive cumulSpec0 {cf : checker_flags}
        own consistency: [cmp_universe_instance] does not syntactically give
        declaredness of its levels, and [consistent_instance]'s first conjunct
        is exactly that syntactic check, so without this premise the right-hand
-       side could be untypeable at any type. *)
+       side could be untypeable at any type.
+
+       THE ARGUMENT SPINE IS GONE here for the same reason as at [cumul_Ind]:
+       it carried inductive cumulativity and nothing else.  The rule now
+       mirrors [type_Construct], concluding at
+       [type_of_constructor mdecl cdecl (i, k) u], which is a CLOSED form, so
+       the right-hand side is typed by [type_Construct] at [u'] followed by
+       [type_Cumul] with no inversion anywhere.  Arguments are compared by
+       iterated [cumul_App]. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) args args' typs ->
-    (* see cumul_Ind: [A] is pinned by typing the left side *)
-    typing Σ Γ (mkApps (tConstruct i k u) args) A ->
-    Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤s[pb] mkApps (tConstruct i k u') args' : A
+    Σ ;;; Γ ⊢ tConstruct i k u ≤s[pb] tConstruct i k u'
+         : type_of_constructor mdecl cdecl (i, k) u
 
 | cumul_Sort : forall s s',
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -800,9 +815,7 @@ Section CumulSpec0IndAll.
 
   (* [cumulS] : the relation itself.  [cumulP pb] : the conjoined relation,
      of type [context -> term -> term -> term -> Type], as expected by
-     [cumul_predicate] / [cumul_branches] / [cumul_mfixpoint]; for the
-     ternary [All3] premises of cumul_Ind / cumul_Construct it is applied to
-     the ambient [Γ] first. *)
+     [cumul_predicate] / [cumul_branches] / [cumul_mfixpoint]. *)
   Abbreviation cumulS Δ pb t u A := (@cumulSpec0 cf typing Σ Δ pb t u A).
   Abbreviation cumulP pb :=
     (fun Δ t u A => ((@cumulSpec0 cf typing Σ Δ pb t u A) × (P Δ pb t u A))%type).
@@ -835,27 +848,23 @@ Section CumulSpec0IndAll.
         P Γ pb t u B) ->
 
     (* 5. cumul_Ind *)
-    (forall Γ pb i u u' A args args' typs mdecl idecl,
+    (forall Γ pb i u u' mdecl idecl,
         wfl Γ ->
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
-        All3 (cumulP Conv Γ) args args' typs ->
-        typing Σ Γ (mkApps (tInd i u) args) A ->
-        P Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args') A) ->
+        P Γ pb (tInd i u) (tInd i u') (idecl.(ind_type)@[u])) ->
 
     (* 6. cumul_Construct *)
-    (forall Γ pb i k u u' A args args' typs mdecl idecl cdecl,
+    (forall Γ pb i k u u' mdecl idecl cdecl,
         wfl Γ ->
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
-        All3 (cumulP Conv Γ) args args' typs ->
-        typing Σ Γ (mkApps (tConstruct i k u) args) A ->
-        P Γ pb (mkApps (tConstruct i k u) args)
-               (mkApps (tConstruct i k u') args') A) ->
+        P Γ pb (tConstruct i k u) (tConstruct i k u')
+               (type_of_constructor mdecl cdecl (i, k) u)) ->
 
     (* 7. cumul_Sort *)
     (forall Γ pb s s',
@@ -1129,10 +1138,10 @@ Section CumulSpec0IndAll.
       | t u A Htu                                               (*  2 Sym     *)
       | t A Ht                                                  (*  3 Refl    *)
       | t u A B s Htu HB HAB                                    (*  4 Cumul   *)
-      | ind ui ui' A args args' typs mdecl idecl
-          Hwf Hdecl Hcons Hcons' Hui Hargs Hty                  (*  5 Ind     *)
-      | ind k ui ui' A args args' typs mdecl idecl cdecl
-          Hwf Hdecl Hcons Hcons' Hui Hargs Hty                  (*  6 Constr  *)
+      | ind ui ui' mdecl idecl
+          Hwf Hdecl Hcons Hcons' Hui                            (*  5 Ind     *)
+      | ind k ui ui' mdecl idecl cdecl
+          Hwf Hdecl Hcons Hcons' Hui                            (*  6 Constr  *)
       | s s' Hwf Hws Hws' Hs                                    (*  7 Sort    *)
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui              (*  8 Const   *)
       | t t' u u' na A B s HProd Ht Hu                          (*  9 App     *)
@@ -1173,22 +1182,10 @@ Section CumulSpec0IndAll.
     (*  3 *) - exact (Xrefl Γ pb t A Ht).
     (*  4 *) - exact (Xcumul Γ pb t u A B s Htu (aux _ _ _ _ _ Htu) HB
                         HAB (aux _ _ _ _ _ HAB)).
-    (*  5 *) - refine (Xind Γ pb ind ui ui' A args args' typs mdecl idecl
-                         Hwf Hdecl Hcons Hcons' Hui _ Hty).
-               clear -Hargs aux.
-               revert args args' typs Hargs.
-               fix aux' 4. intros args args' typs Hargs.
-               destruct Hargs as [|x y z l l' l'' r rs].
-               { exact All3_nil. }
-               { exact (All3_cons (r, aux _ _ _ _ _ r) (aux' _ _ _ rs)). }
-    (*  6 *) - refine (Xconstruct Γ pb ind k ui ui' A args args' typs
-                         mdecl idecl cdecl Hwf Hdecl Hcons Hcons' Hui _ Hty).
-               clear -Hargs aux.
-               revert args args' typs Hargs.
-               fix aux' 4. intros args args' typs Hargs.
-               destruct Hargs as [|x y z l l' l'' r rs].
-               { exact All3_nil. }
-               { exact (All3_cons (r, aux _ _ _ _ _ r) (aux' _ _ _ rs)). }
+    (*  5 *) - exact (Xind Γ pb ind ui ui' mdecl idecl
+                        Hwf Hdecl Hcons Hcons' Hui).
+    (*  6 *) - exact (Xconstruct Γ pb ind k ui ui' mdecl idecl cdecl
+                        Hwf Hdecl Hcons Hcons' Hui).
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
     (*  9 *) - exact (Xapp Γ pb t t' u u' na A B s HProd
@@ -1339,27 +1336,23 @@ Section ConvSpec0IndAll.
         P Γ t u B) ->
 
     (* 5. cumul_Ind *)
-    (forall Γ i u u' A args args' typs mdecl idecl,
+    (forall Γ i u u' mdecl idecl,
         wfl Γ ->
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
-        All3 (convP Γ) args args' typs ->
-        typing Σ Γ (mkApps (tInd i u) args) A ->
-        P Γ (mkApps (tInd i u) args) (mkApps (tInd i u') args') A) ->
+        P Γ (tInd i u) (tInd i u') (idecl.(ind_type)@[u])) ->
 
     (* 6. cumul_Construct *)
-    (forall Γ i k u u' A args args' typs mdecl idecl cdecl,
+    (forall Γ i k u u' mdecl idecl cdecl,
         wfl Γ ->
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
-        All3 (convP Γ) args args' typs ->
-        typing Σ Γ (mkApps (tConstruct i k u) args) A ->
-        P Γ (mkApps (tConstruct i k u) args)
-               (mkApps (tConstruct i k u') args') A) ->
+        P Γ (tConstruct i k u) (tConstruct i k u')
+            (type_of_constructor mdecl cdecl (i, k) u)) ->
 
     (* 7. cumul_Sort *)
     (forall Γ s s',
@@ -1636,16 +1629,13 @@ Section ConvSpec0IndAll.
         (* [HAB] is at [Cumul]: its induction hypothesis is vacuous here, the
            derivation itself is what [Xcumul] asks for. *)
         exact (Xcumul Γ t u A B s Htu (IHtu eq_refl) HB HAB).
-      - intros Γ pb i u u' A args args' typs mdecl idecl
-               Hwf Hdecl Hcons Hcons' Hui Hargs Hty e; subst pb.
-        refine (Xind Γ i u u' A args args' typs mdecl idecl
-                  Hwf Hdecl Hcons Hcons' Hui _ Hty).
-        refine (All3_impl Hargs _). intros x y z [h ih]. exact (h, ih eq_refl).
-      - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl
-               Hwf Hdecl Hcons Hcons' Hui Hargs Hty e; subst pb.
-        refine (Xconstruct Γ i k u u' A args args' typs mdecl idecl cdecl
-                  Hwf Hdecl Hcons Hcons' Hui _ Hty).
-        refine (All3_impl Hargs _). intros x y z [h ih]. exact (h, ih eq_refl).
+      - intros Γ pb i u u' mdecl idecl
+               Hwf Hdecl Hcons Hcons' Hui e; subst pb.
+        exact (Xind Γ i u u' mdecl idecl Hwf Hdecl Hcons Hcons' Hui).
+      - intros Γ pb i k u u' mdecl idecl cdecl
+               Hwf Hdecl Hcons Hcons' Hui e; subst pb.
+        exact (Xconstruct Γ i k u u' mdecl idecl cdecl
+                 Hwf Hdecl Hcons Hcons' Hui).
       - intros Γ pb s s' Hwf Hws Hws' Hs e; subst pb.
         exact (Xsort Γ s s' Hwf Hws Hws' Hs).
       - intros Γ pb c decl u u' Hwf Hdecl Hcons Hcons' Hui e; subst pb.
@@ -1790,31 +1780,25 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ (@cumul_Cumul cf typing Σ Γ pb t u A B s Htu HB HAB)) ->
 
     (* 5. cumul_Ind *)
-    (forall Γ pb i u u' A args args' typs mdecl idecl
+    (forall Γ pb i u u' mdecl idecl
             (Hwf : wfl Γ)
             (Hdecl : declared_inductive Σ i mdecl idecl)
             (Hcons : consistent_instance_ext Σ mdecl.(ind_universes) u)
             (Hcons' : consistent_instance_ext Σ mdecl.(ind_universes) u')
-            (Hui : cmp_universe_instance (compare_universe Σ Conv) u u')
-            (Hargs : All3 (fun t u A => cumulS Γ Conv t u A) args args' typs)
-            (Hty : typing Σ Γ (mkApps (tInd i u) args) A),
-        All3_dep (fun t u A H => P Γ Conv t u A H) Hargs ->
-        P _ _ _ _ _ (@cumul_Ind cf typing Σ Γ pb i u u' A args args' typs
-                       mdecl idecl Hwf Hdecl Hcons Hcons' Hui Hargs Hty)) ->
+            (Hui : cmp_universe_instance (compare_universe Σ Conv) u u'),
+        P _ _ _ _ _ (@cumul_Ind cf typing Σ Γ pb i u u'
+                       mdecl idecl Hwf Hdecl Hcons Hcons' Hui)) ->
 
     (* 6. cumul_Construct *)
-    (forall Γ pb i k u u' A args args' typs mdecl idecl cdecl
+    (forall Γ pb i k u u' mdecl idecl cdecl
             (Hwf : wfl Γ)
             (Hdecl : declared_constructor Σ (i, k) mdecl idecl cdecl)
             (Hcons : consistent_instance_ext Σ mdecl.(ind_universes) u)
             (Hcons' : consistent_instance_ext Σ mdecl.(ind_universes) u')
-            (Hui : cmp_universe_instance (compare_universe Σ Conv) u u')
-            (Hargs : All3 (fun t u A => cumulS Γ Conv t u A) args args' typs)
-            (Hty : typing Σ Γ (mkApps (tConstruct i k u) args) A),
-        All3_dep (fun t u A H => P Γ Conv t u A H) Hargs ->
-        P _ _ _ _ _ (@cumul_Construct cf typing Σ Γ pb i k u u' A args args'
-                       typs mdecl idecl cdecl
-                       Hwf Hdecl Hcons Hcons' Hui Hargs Hty)) ->
+            (Hui : cmp_universe_instance (compare_universe Σ Conv) u u'),
+        P _ _ _ _ _ (@cumul_Construct cf typing Σ Γ pb i k u u'
+                       mdecl idecl cdecl
+                       Hwf Hdecl Hcons Hcons' Hui)) ->
 
     (* 7. cumul_Sort *)
     (forall Γ pb s s' (Hwf : wfl Γ)
@@ -2114,10 +2098,10 @@ Section CumulSpec0Rect.
       | t u A Htu
       | t A Ht
       | t u A B s Htu HB HAB
-      | ind ui ui' A args args' typs mdecl idecl
-          Hwf Hdecl Hcons Hcons' Hui Hargs Hty
-      | ind k ui ui' A args args' typs mdecl idecl cdecl
-          Hwf Hdecl Hcons Hcons' Hui Hargs Hty
+      | ind ui ui' mdecl idecl
+          Hwf Hdecl Hcons Hcons' Hui
+      | ind k ui ui' mdecl idecl cdecl
+          Hwf Hdecl Hcons Hcons' Hui
       | s s' Hwf Hws Hws' Hs
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui
       | t t' u u' na A B s HProd Ht Hu
@@ -2156,22 +2140,10 @@ Section CumulSpec0Rect.
     (*  3 *) - exact (Xrefl Γ pb t A Ht).
     (*  4 *) - exact (Xcumul Γ pb t u A B s Htu HB HAB
                         (aux _ _ _ _ _ Htu) (aux _ _ _ _ _ HAB)).
-    (*  5 *) - refine (Xind Γ pb ind ui ui' A args args' typs mdecl idecl
-                         Hwf Hdecl Hcons Hcons' Hui Hargs Hty _).
-               clear -Hargs aux.
-               revert args args' typs Hargs.
-               fix aux' 4. intros args args' typs Hargs.
-               destruct Hargs as [|x y z l l' l'' r rs].
-               { exact All3_dep_nil. }
-               { exact (All3_dep_cons (aux _ _ _ _ _ r) (aux' _ _ _ rs)). }
-    (*  6 *) - refine (Xconstruct Γ pb ind k ui ui' A args args' typs
-                         mdecl idecl cdecl Hwf Hdecl Hcons Hcons' Hui Hargs Hty _).
-               clear -Hargs aux.
-               revert args args' typs Hargs.
-               fix aux' 4. intros args args' typs Hargs.
-               destruct Hargs as [|x y z l l' l'' r rs].
-               { exact All3_dep_nil. }
-               { exact (All3_dep_cons (aux _ _ _ _ _ r) (aux' _ _ _ rs)). }
+    (*  5 *) - exact (Xind Γ pb ind ui ui' mdecl idecl
+                        Hwf Hdecl Hcons Hcons' Hui).
+    (*  6 *) - exact (Xconstruct Γ pb ind k ui ui' mdecl idecl cdecl
+                        Hwf Hdecl Hcons Hcons' Hui).
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
     (*  9 *) - exact (Xapp Γ pb t t' u u' na A B s HProd Ht Hu

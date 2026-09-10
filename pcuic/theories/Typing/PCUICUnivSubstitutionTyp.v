@@ -526,11 +526,11 @@ Proof using All.
     + exact (ihB _ _ cu).
     + exact (ic2 _ _ cu).
 
-  (* C5. cumul_Ind *)
-  - intros Γ pb i ui ui' A args args' typs mdecl idecl wfΓ hdecl cup cup' hcmp ha3 hty ihty
-      u univs cu.
-    rewrite !subst_instance_mkApps /=.
-    eapply cumul_Ind.
+  (* C5. cumul_Ind.  Bare rule: the conclusion type is [ind_type idecl]
+     instantiated, and [subst_instance_two] composes the two instances,
+     exactly as at [cumul_Const] below. *)
+  - intros Γ pb i ui ui' mdecl idecl wfΓ hdecl cup cup' hcmp u univs cu.
+    cbn. rewrite subst_instance_two. eapply cumul_Ind.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -539,16 +539,20 @@ Proof using All.
       eapply cmp_universe_instance_impl; [|exact hcmp].
       apply eq_universe_subst_instance.
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-    + exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
-               (Q := fun Δ' => cumulSpec0 typing (Σ.1, univs) Δ' Conv)
-               ha3 (fun t v A _ hc => hc _ _ cu)).
-    + specialize (ihty _ _ cu). now rewrite subst_instance_mkApps in ihty.
 
-  (* C6. cumul_Construct *)
-  - intros Γ pb i k ui ui' A args args' typs mdecl idecl cdecl wfΓ hdecl cup cup' hcmp
-      ha3 hty ihty u univs cu.
-    rewrite !subst_instance_mkApps /=.
-    eapply cumul_Construct.
+  (* C6. cumul_Construct.  Same, through [type_of_constructor]: the [inds]
+     substitution is invariant under instantiation because its entries are
+     bare [tInd]s, and [subst_instance_two] composes on the constructor's
+     type.  This is [type_Construct]'s own computation, at T9 above. *)
+  - intros Γ pb i k ui ui' mdecl idecl cdecl wfΓ hdecl cup cup' hcmp u univs cu.
+    assert (e : (type_of_constructor mdecl cdecl (i, k) ui)@[u]
+                = type_of_constructor mdecl cdecl (i, k) ui@[u]).
+    { unfold type_of_constructor; cbn.
+      rewrite subst_instance_subst. f_equal.
+      - unfold inds. generalize #|ind_bodies mdecl|. induction n; [reflexivity|].
+        cbn. now rewrite IHn.
+      - apply subst_instance_two. }
+    cbn [subst_instance subst_instance_constr]. rewrite e. eapply cumul_Construct.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -557,10 +561,6 @@ Proof using All.
       eapply cmp_universe_instance_impl; [|exact hcmp].
       apply eq_universe_subst_instance.
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-    + exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
-               (Q := fun Δ' => cumulSpec0 typing (Σ.1, univs) Δ' Conv)
-               ha3 (fun t v A _ hc => hc _ _ cu)).
-    + specialize (ihty _ _ cu). now rewrite subst_instance_mkApps in ihty.
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp u univs cu.

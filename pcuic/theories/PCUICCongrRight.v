@@ -2,17 +2,18 @@
 (** * The right-hand side of the three spine congruences.
 
     [PCUICCumulTyping.cumulSpec0_typing] is proved under a record of named
-    gaps, [cumul_typing_gaps].  Three of its fields ask that the RIGHT-hand
+    gaps, [cumul_typing_gaps].  ONE of its fields asks that the RIGHT-hand
     term of a congruence rule is well typed at the rule's own type index,
-    under exactly that rule's premises:
+    under exactly that rule's premises: [gaps_Case_right] ([cumul_Case]).
 
-      [gaps_Ind_right]        ([cumul_Ind]),
-      [gaps_Construct_right]  ([cumul_Construct]),
-      [gaps_Case_right]       ([cumul_Case]).
+    There used to be three.  [gaps_Ind_right] and [gaps_Construct_right] are
+    gone, and not because this file proved them: [cumul_Ind] and
+    [cumul_Construct] no longer compare an argument spine, so their
+    right-hand sides are bare heads and both halves close outright.  Section
+    5 records what was withdrawn.
 
-    This file takes the three statements verbatim and proves each of them
-    from named hypotheses that are strictly smaller than the field.  What is
-    proved outright, and what is left, is different for the three.
+    This file takes the remaining statement verbatim and proves it from named
+    hypotheses that are strictly smaller than the field.
 
     ** 1. What is proved outright: the spine of an application.
 
@@ -38,31 +39,17 @@
     are the reason the two fields reduce to a statement about spines alone,
     with no typing derivation left in it.
 
-    ** 2. What is left for [cumul_Ind] and [cumul_Construct].
+    ** 2. [cumul_Ind] and [cumul_Construct]: nothing is left.
 
-    A note on history first: both fields used to be FALSE, for an environment
-    declaring a cumulative inductive, and the reduction below was faithful
-    enough that the counterexample showed up verbatim in the hypothesis it
-    reduces to.  That defect is now closed at the source: [cumul_Ind] and
-    [cumul_Construct] compare their instances POSITIONWISE at [Conv], not
-    through the declaration's variance, so inductive cumulativity is ruled
-    out of the specification.  See the analysis in section 5, after the two
-    hypotheses.
-
-    One hypothesis each, [ind_spine_instance] and [construct_spine_instance]:
-    a spine of the head's type at the instance [u], on [args], transports to
-    a spine of the head's type at [u'], on [args'], landing at the SAME
-    codomain, given the rule's universe premise and its argument conversions.
-    Two ingredients live there.  One is that the head's type does not move:
-    with the instances positionwise equal at [Conv], [ind_type@[u]] and
-    [ind_type@[u']] are convertible, which is the universe-instance
-    congruence of [Typing/PCUICUnivInstanceCongr.v] rather than the
-    cumulativity of a cumulative inductive that the old premise needed.  The
-    other, which is what actually keeps these as hypotheses, is that [args']
-    are well typed at the telescope's types: the record notes that [typs] is
-    tied to the telescope by no premise, so this cannot come from the [All3]
-    alone.  Nothing else is missing: given the hypothesis, each field is
-    [type_Ind] / [type_Construct] followed by [type_mkApps].
+    Both fields used to be FALSE, for an environment declaring a cumulative
+    inductive, and the reduction this file used to perform was faithful enough
+    that the counterexample showed up verbatim in the hypothesis it reduced
+    to.  That defect was first closed at the source, by comparing the
+    instances POSITIONWISE at [Conv] rather than through the declaration's
+    variance.  The spine itself has since been removed from both rules, for
+    the same reason: it existed only to carry inductive cumulativity.  With no
+    spine there is no transport to perform, so section 5's two hypotheses are
+    withdrawn along with the fields they served.
 
     ** 3. What is left for [cumul_Case].
 
@@ -358,196 +345,23 @@ Qed.
 End HeadSpine.
 
 (* ========================================================================== *)
-(** * 5. [gaps_Ind_right] and [gaps_Construct_right]                          *)
+(** * 5. WITHDRAWN: [gaps_Ind_right] and [gaps_Construct_right] are GONE      *)
+(*                                                                            *)
+(*  This section reduced those two fields of [cumul_typing_gaps] to two       *)
+(*  hypotheses about transporting a spine from one universe instance to       *)
+(*  another, [ind_spine_instance] and [construct_spine_instance].  Both        *)
+(*  fields have since been DELETED from the record, and not because they were *)
+(*  proved: [cumul_Ind] and [cumul_Construct] no longer compare an argument    *)
+(*  spine at all, so their right-hand sides are bare heads that [type_Ind] and *)
+(*  [type_Construct] type outright, followed by one [type_Cumul] step over the *)
+(*  universe-instance congruence.  Cases 5 and 6 of                            *)
+(*  [PCUICCumulTyping.cumulSpec0_typing] close there, with nothing assumed.    *)
+(*                                                                            *)
+(*  So the reduction had no client left, and its two hypotheses are removed    *)
+(*  with it.  Sections 1 to 4 stay: [typing_spine], [type_mkApps],             *)
+(*  [typing_spine_inv], [ind_head_spine] and [construct_head_spine] are proved *)
+(*  outright and are the branch's only inversion onto an application spine.    *)
 (* ========================================================================== *)
-
-Section SpineCongruence.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-
-(** ** What is missing, stated exactly.
-
-    The head of the right-hand side is typed by [type_Ind] at
-    [idecl.(ind_type)@[u']] and by [type_Construct] at
-    [type_of_constructor mdecl cdecl (i,k) u'], and by section 4 the left-hand
-    side gives a spine of the same type at [u].  All that is left is to move
-    the spine, and that is exactly the two hypotheses below.
-
-    They are strictly smaller than the fields they discharge: no typing
-    derivation of an application occurs in them any more, only the two
-    telescopes and the rule's own universe and argument premises.  What they
-    ask for is the two ingredients the record's comments on (G6) and (G7)
-    name, and nothing else:
-
-    - that the head's type does not move: the rules' universe premise is
-      [cmp_universe_instance (compare_universe Σ Conv) u u'], so [u] and [u']
-      are equal position by position and the two instantiated telescopes are
-      convertible.  This used to read "cumulativity of the head's type along
-      [cumul_Ind_univ] / [cumul_Construct_univ]", and that is exactly the
-      reading that made the hypotheses false; see section 5;
-
-    - that [args'] are well typed at the telescope's types.  The record's
-      comment is right that the [All3] premise alone does not give this,
-      since [typs] is tied to nothing; the conversions have to be read
-      together with the spine, which is why the spine is a premise of the
-      hypothesis rather than the [All3] being used on its own.
-
-    The codomain [T] is the same on both sides.  That is what makes the
-    hypothesis usable at all: the fields conclude at the type index [A] of
-    the rule, which is read off the LEFT-hand typing, so the transported
-    spine has to land where the original one landed. *)
-
-Context (ind_spine_instance :
-  forall Γ i mdecl idecl u u' args args' typs T,
-    declared_inductive Σ i mdecl idecl ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun x y z => cumulSpec0 typing Σ Γ Conv x y z) args args' typs ->
-    typing_spine Σ Γ (idecl.(ind_type)@[u]) args T ->
-    typing_spine Σ Γ (idecl.(ind_type)@[u']) args' T).
-
-Context (construct_spine_instance :
-  forall Γ i k mdecl idecl cdecl u u' args args' typs T,
-    declared_constructor Σ (i, k) mdecl idecl cdecl ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun x y z => cumulSpec0 typing Σ Γ Conv x y z) args args' typs ->
-    typing_spine Σ Γ (type_of_constructor mdecl cdecl (i, k) u) args T ->
-    typing_spine Σ Γ (type_of_constructor mdecl cdecl (i, k) u') args' T).
-
-(** ** A defect in [cumul_Ind] and [cumul_Construct] that this exposed,
-       and how it was closed.
-
-    The two hypotheses above USED TO BE false, for an environment declaring a
-    cumulative inductive, and so were the two fields they discharge.  The
-    reduction is faithful, in that the falsity survived it verbatim and in
-    the smallest possible instance, which is how it was noticed.  The repair
-    was a change to [PCUICCumulativitySpec.v]: the analysis is kept here
-    because it is what motivated the change, and because it is the record of
-    why the two rules are shaped the way they now are.
-
-    Take a polymorphic inductive block with one body [I], no parameters, no
-    indices, arity [tSort Type@{a}] over its own level [a], and
-    [ind_variance = Some [Covariant]].  That is what is inferred whenever
-    nothing forces [Invariant]; note also that no field of [on_inductive]
-    constrains [ind_variance] at all on this branch, so [Irrelevant] is
-    available too and gives the same counterexample.  Let [u] and [v] be two
-    levels of the environment with [u < v] among its constraints.
-
-    - [cumul_Ind] at [pb = Cumul] with [args = args' = []], back when its
-      universe premise was [cumul_Ind_univ Σ pb i #|args| u u'].  The arity's
-      context has no assumptions, so [global_variance_gen] passes its [napp]
-      test at [napp = 0] and answers [Variance [Covariant]]; [cmp_universe_variance]
-      at [Covariant] is [compare_universe Σ Cumul], that is [leq_universe], so
-      [cumul_Ind_univ Σ Cumul I 0 [u] [v]] held.  Both instances are
-      consistent, and the left-hand side is typed at [A := tSort Type@{u}].
-      The rule concludes
-      [Σ ;;; [] ⊢ tInd I [u] ≤s[Cumul] tInd I [v] : tSort Type@{u}].  Its
-      right-hand side is typed at [tSort Type@{v}] and at no smaller sort:
-      [tInd I [v] : tSort Type@{u}] would take a [type_Cumul] step along
-      [tSort Type@{v} ≤s[Cumul] tSort Type@{u}], which [cumul_Sort] grants
-      only at [leq_sort Σ Type@{v} Type@{u}].
-
-    - [cumul_Construct] with a nullary constructor of [I] and
-      [args = args' = []], back when its universe premise was
-      [cumul_Construct_univ].  Here [global_variance_gen] answers [AllIrrelevant],
-      since the constructor is fully applied ([cstr_arity + ind_npars = 0 <= 0]),
-      and [cmp_opt_variance] on [AllIrrelevant] is [#|u| = #|u'|], so [v] is
-      arbitrary.  The rule concludes at [A := tInd I [u]], and
-      [tConstruct I 0 [v] : tInd I [u]] would take a [Cumul] chain from
-      [tInd I [v]] to [tInd I [u]], which [cumul_Ind] grants only at
-      [leq_universe Σ v u].
-
-    The two are one defect.  It is the one the comment on
-    [global_variance_gen] states when it says that fully applied constructors
-    "are always compared at the same supertype": that is an argument about
-    UNTYPED conversion, where the two sides are terms of a common type and
-    the instance cannot be observed.  Once the judgement carries a type index
-    read off the LEFT-hand side, as [cumul_Ind] and [cumul_Construct] both
-    do, the index can be the left side's own sort, and the right side does
-    not live there.  This is the family of (S1) and (S2) in the header of
-    [PCUICCumulTyping.v]; the premise those two added,
-    [consistent_instance_ext Σ mdecl.(ind_universes) u'], is necessary but
-    does not reach this.
-
-    Nothing in the counterexample is machine checked: building a well-formed
-    environment with a cumulative inductive is a development of its own.
-    What is machine checked is that the two fields reduce to exactly the two
-    hypotheses, so the counterexample had only to be read against them.
-
-    THE REPAIR TAKEN: rule inductive cumulativity out of the specification.
-    Both rules now compare their instances with
-    [cmp_universe_instance (compare_universe Σ Conv) u u'], positionwise at
-    [Conv], exactly as [cumul_Const] and the algorithmic [cn_Const] already
-    did; [cd_Ind] and [cd_Construct] in [Conversion/PCUICAlgoConv.v] changed
-    in step, since the specification and the algorithmic relation must
-    coincide.  This is a spec decision, and it was taken on the grounds that
-    inductive cumulativity is outside the specification of Lean, which this
-    development targets: it is a Rocq-only feature.  Ruling it out removes
-    the unsoundness as a side effect, because with the instances equal at
-    every position the head's type no longer moves, and the type index read
-    off the left-hand side is a type of the right-hand side too.
-
-    Two repairs were considered and not taken.  One was to make each rule
-    carry the typing of its RIGHT-hand side at [A] alongside the typing of
-    its left-hand side, which is what [cumul_App] does with [type_App]'s
-    paranoid premise; it was withdrawn because
-    [Typing/PCUICUnivInstanceCongr.v] relates [type_Ind] at two instances
-    through these very rules, at two differently instantiated arities.  The
-    other was to index the conclusion at a sort typing both sides, which is
-    closer to the intended meaning of inductive cumulativity but changes the
-    shape of the rule; it is moot once cumulativity is gone.
-
-    The two hypotheses above are therefore no longer known to be false, and
-    the counterexample no longer applies to them.  They remain
-    hypotheses for the OTHER reason named in section 2: the spine still has
-    to move from [args] to [args'], and nothing on this branch says that
-    [args'] are well typed at the telescope's types, since [typs] is tied to
-    the telescope by no premise. *)
-
-(** ** (G6), verbatim. *)
-Lemma cumul_Ind_right :
-  forall Γ i u u' A args args' typs mdecl idecl,
-    All_local_env (lift_typing1 (typing Σ)) Γ ->
-    declared_inductive Σ i mdecl idecl ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun x y z => cumulSpec0 typing Σ Γ Conv x y z) args args' typs ->
-    Σ ;;; Γ |- mkApps (tInd i u) args : A ->
-    Σ ;;; Γ |- mkApps (tInd i u') args' : A.
-Proof using wfΣ ind_spine_instance.
-  intros Γ i u u' A args args' typs mdecl idecl wfΓ isdecl cu cu' hvar hargs ht.
-  eapply type_mkApps.
-  - exact (type_Ind Σ Γ i u' mdecl idecl wfΓ isdecl cu').
-  - refine (ind_spine_instance Γ i mdecl idecl u u' args args' typs A
-              isdecl cu cu' hvar hargs _).
-    exact (ind_head_spine isdecl ht).
-Qed.
-
-(** ** (G7), verbatim. *)
-Lemma cumul_Construct_right :
-  forall Γ i k u u' A args args' typs mdecl idecl cdecl,
-    All_local_env (lift_typing1 (typing Σ)) Γ ->
-    declared_constructor Σ (i, k) mdecl idecl cdecl ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All3 (fun x y z => cumulSpec0 typing Σ Γ Conv x y z) args args' typs ->
-    Σ ;;; Γ |- mkApps (tConstruct i k u) args : A ->
-    Σ ;;; Γ |- mkApps (tConstruct i k u') args' : A.
-Proof using wfΣ construct_spine_instance.
-  intros Γ i k u u' A args args' typs mdecl idecl cdecl
-         wfΓ isdecl cu cu' hvar hargs ht.
-  eapply type_mkApps.
-  - exact (type_Construct Σ Γ i k u' mdecl idecl cdecl wfΓ isdecl cu').
-  - refine (construct_spine_instance Γ i k mdecl idecl cdecl u u' args args'
-              typs A isdecl cu cu' hvar hargs _).
-    exact (construct_head_spine isdecl ht).
-Qed.
-
-End SpineCongruence.
 
 (* ========================================================================== *)
 (** * 6. [gaps_Case_right]                                                    *)

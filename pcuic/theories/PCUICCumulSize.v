@@ -124,14 +124,10 @@ Section CumulSize.
     (*  4 *) | cumul_Cumul _ _ _ _ _ c1 h c2 =>
                  S (mx (cumulSpec0_size c1)
                     (mx (tsize _ _ _ _ h) (cumulSpec0_size c2)))
-    (*  5 *) | cumul_Ind _ _ _ _ _ _ _ _ _ w _ _ _ _ a3 h =>
-                 S (mx (All_local_env_size (tsize Σ) _ w)
-                    (mx (all3_size _ (fun _ _ _ c => cumulSpec0_size c) a3)
-                        (tsize _ _ _ _ h)))
-    (*  6 *) | cumul_Construct _ _ _ _ _ _ _ _ _ _ _ w _ _ _ _ a3 h =>
-                 S (mx (All_local_env_size (tsize Σ) _ w)
-                    (mx (all3_size _ (fun _ _ _ c => cumulSpec0_size c) a3)
-                        (tsize _ _ _ _ h)))
+    (*  5 *) | cumul_Ind _ _ _ _ _ w _ _ _ _ =>
+                 S (All_local_env_size (tsize Σ) _ w)
+    (*  6 *) | cumul_Construct _ _ _ _ _ _ _ w _ _ _ _ =>
+                 S (All_local_env_size (tsize Σ) _ w)
     (*  7 *) | cumul_Sort _ _ w _ _ _ => S (All_local_env_size (tsize Σ) _ w)
     (*  8 *) | cumul_Const _ _ _ _ w _ _ _ _ => S (All_local_env_size (tsize Σ) _ w)
     (*  9 *) | cumul_App _ _ _ _ _ _ _ _ h c1 c2 =>
@@ -1237,28 +1233,23 @@ Section CombinedInd.
         Pcumul Γ pb t u B) ->
 
     (* C5. cumul_Ind *)
-    (forall Γ pb i u u' A args args' typs mdecl idecl,
+    (forall Γ pb i u u' mdecl idecl,
         wflP Γ ->
         declared_inductive Σ i mdecl idecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
-        All3 (cumulP Conv Γ) args args' typs ->
-        Σ ;;; Γ |- mkApps (tInd i u) args : A -> Ptyping Γ (mkApps (tInd i u) args) A ->
-        Pcumul Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args') A) ->
+        Pcumul Γ pb (tInd i u) (tInd i u') (idecl.(ind_type)@[u])) ->
 
     (* C6. cumul_Construct *)
-    (forall Γ pb i k u u' A args args' typs mdecl idecl cdecl,
+    (forall Γ pb i k u u' mdecl idecl cdecl,
         wflP Γ ->
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
-        All3 (cumulP Conv Γ) args args' typs ->
-        Σ ;;; Γ |- mkApps (tConstruct i k u) args : A ->
-        Ptyping Γ (mkApps (tConstruct i k u) args) A ->
-        Pcumul Γ pb (mkApps (tConstruct i k u) args)
-                    (mkApps (tConstruct i k u') args') A) ->
+        Pcumul Γ pb (tConstruct i k u) (tConstruct i k u')
+                    (type_of_constructor mdecl cdecl (i, k) u)) ->
 
     (* C7. cumul_Sort *)
     (forall Γ pb s s',

@@ -34,9 +34,8 @@ Fixpoint isArity T :=
   | _ => false
   end.
 
-Definition type_of_constructor mdecl (cdecl : constructor_body) (c : inductive * nat) (u : Instance.t) :=
-  let mind := inductive_mind (fst c) in
-  subst0 (inds mind u mdecl.(ind_bodies)) (subst_instance u (cstr_type cdecl)).
+(* [type_of_constructor] moved to PCUICAst.v, which is upstream of
+   PCUICCumulativitySpec.v where [cumul_Construct] now needs it. *)
 
 (** ** Typing relation *)
 
