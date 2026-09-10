@@ -4066,6 +4066,41 @@ one. That is being done now.
 
 ---
 
+### 92. `HEAD`, the cofixpoint spine reduces to the same residue as the constructor one
+
+A three line induction, and it changes whether discharging
+`WhnfTypeShapeStatement` is worth doing at all.
+
+`cofix_spine_type_arity_reach` of `Conversion/PCUICWhnfTypeShape.v` maps the
+three constructors of `cofix_spine_type` one to one onto the three of
+`arity_reach` of `PCUICRecordEta.v`, exactly as `ctor_spine_type_arity_reach`
+already did for constructors, with the base case going through
+`wf_cofixpoint_ind_arity` where the constructor case goes through
+`ind_arity_type_of_constructor`. `no_cofix_spine_at_sort_from_reach` follows.
+
+**Why it matters.** `whnf_type_shape` takes three inputs, and the statement it
+proves is consumed by six cases of (O8) through `neutral_at_any_type`. Before
+this, discharging it was one assumption out and THREE in: the constructor half
+was already free, since every consumer takes `arity_reach_not_sort`, but the
+cofixpoint half went through `ind_arity_upto_not_sort` and
+`ind_arity_upto_tProd_inv`, which nothing else assumed, and the lambda half
+through `no_prod_chain_to_sort`. So the discharge would have moved the global
+count UP by two, which is why the previous phase correctly declined it.
+
+Now the cofixpoint half reduces to `arity_reach_not_sort`, the same single
+residue the constructor half reduces to, and
+`whnf_type_shape_of_reach` states the result in that form: two inputs, one of
+which everything already assumes. **The discharge is now one out and one in,
+and the one is the LAMBDA residue**, which is genuinely open and genuinely
+smaller than what it serves.
+
+The general point is worth keeping. A restatement is only worth discharging
+when the discharge does not import more than it removes, and that is a property
+of the PROOF, not of the statement. Here a three line induction changed the
+answer from no to yes without touching either statement.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

@@ -59,7 +59,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICSN PCUICNormal
-     PCUICAlgoConv PCUICSortRelevance PCUICTypeShape
+     PCUICAlgoConv PCUICSortRelevance PCUICTypeShape PCUICRecordEta
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
@@ -213,6 +213,39 @@ Qed.
 Definition no_cofix_chain_to_sort : Type :=
   forall Γ S, cofix_spine_type Σ Γ (tSort S) -> False.
 
+(** ** The cofixpoint residue costs nothing new either
+
+    The three constructors of [cofix_spine_type] map one to one onto the three
+    of [arity_reach] of PCUICRecordEta.v, exactly as [ctor_spine_type]'s do,
+    and the base case goes through [wf_cofixpoint_ind_arity] of
+    Conversion/PCUICTypeShape.v where the constructor case goes through
+    [ind_arity_type_of_constructor].  So the cofixpoint half of
+    [whnf_type_shape] reduces to [arity_reach_not_sort], the SAME single
+    residue the constructor half already reduces to, rather than to the pair
+    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv].
+
+    That is what makes discharging [WhnfTypeShapeStatement] worth doing: it
+    was one statement out and three in, and it is now one out and one in, the
+    one being the LAMBDA residue, which is genuinely open and genuinely
+    smaller. *)
+Lemma cofix_spine_type_arity_reach {Γ T} :
+  cofix_spine_type Σ Γ T -> @arity_reach cf Σ Γ T.
+Proof using wfΣ.
+  induction 1 as [mfix idx decl hnth hwf|na A B a c IH|A B s c IH hc].
+  - destruct (wf_cofixpoint_ind_arity hwf hnth) as [Δ [ind [u [l e]]]].
+    rewrite e. apply ar_arity.
+  - eapply ar_app. exact IH.
+  - eapply ar_step; [exact IH|]. exists s. exact hc.
+Qed.
+
+Theorem no_cofix_spine_at_sort_from_reach :
+  @arity_reach_not_sort cf Σ -> no_cofix_spine_at_sort.
+Proof using wfΣ.
+  intros h Γ mfix idx args S hty.
+  exact (h Γ S (cofix_spine_type_arity_reach
+                  (typing_cofix_spine_type hty mfix idx args eq_refl))).
+Qed.
+
 Theorem no_cofix_spine_at_sort_from :
   no_cofix_chain_to_sort -> no_cofix_spine_at_sort.
 Proof using Type.
@@ -261,6 +294,29 @@ Proof using wfΣ.
   - exfalso. exact (no_constructor_at_sort_from hCtor _ i k u args _ hA).
   - exfalso. exact (hCoFix _ _ _ _ _ hA).
   - exfalso. exact (no_prim_at_sort_proved _ _ _ hA).
+Qed.
+
+
+(** The form that makes discharging [WhnfTypeShapeStatement] worth doing.
+
+    [whnf_type_shape] above takes three inputs.  Two of them,
+    [no_ctor_spine_type_at_sort] and [no_cofix_spine_at_sort], now reduce to
+    the SAME single residue, [arity_reach_not_sort], which every consumer of
+    this statement already assumes.  So the whole statement costs exactly one
+    thing that is not already assumed: the LAMBDA residue.
+
+    That is the difference between a discharge that is worth making and one
+    that is not.  Before the cofixpoint induction above, discharging this
+    statement traded one assumption for three, since the cofixpoint half went
+    through [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv], which
+    nothing else assumed.  Now it trades one for one. *)
+Theorem whnf_type_shape_of_reach
+  (hReach : @arity_reach_not_sort cf Σ)
+  (hLam : no_lambda_at_sort) :
+  WhnfTypeShapeStatement Σ.
+Proof using wfΣ.
+  exact (whnf_type_shape (no_ctor_spine_type_at_sort_from_reach hReach) hLam
+           (no_cofix_spine_at_sort_from_reach hReach)).
 Qed.
 
 End Shape.
