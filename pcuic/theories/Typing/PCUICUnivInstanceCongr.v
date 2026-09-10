@@ -508,37 +508,34 @@ Proof using All.
     + destruct Σ as [Σ0 φ]; cbn in *.
       eapply (consistent_ext_trans Σ0 φ univs); tea.
     + now eapply subst_equal_inst_inst; [tc|].
-  (* T8. type_Ind.  [cumul_Ind] on the empty spine. *)
+  (* T8. type_Ind.  This is [cumul_Ind] itself now that the rule is bare:
+     its conclusion type is the declaration's [ind_type] at the instance, and
+     [subst_instance_two] identifies it with the goal's. *)
   - intros Γ ind ui mdecl idecl wfΓ isdecl hcons u u' univs cu cu' hcmp.
     cbn. rewrite subst_instance_two.
     assert (hc : consistent_instance_ext (Σ.1, univs) mdecl.(ind_universes) ui@[u]).
     { destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea. }
     assert (hc' : consistent_instance_ext (Σ.1, univs) mdecl.(ind_universes) ui@[u']).
     { destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea. }
-    eapply (cumul_Ind _ _ _ _ ind ui@[u] ui@[u'] _ [] [] []); tea.
+    eapply (cumul_Ind _ _ _ _ ind ui@[u] ui@[u']); tea.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
     + now eapply subst_equal_inst_inst; [tc|].
-    + constructor.
-    + cbn. eapply type_Ind; tea.
-      exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
-  (* T9. type_Construct.  [cumul_Construct] on the empty spine. *)
+  (* T9. type_Construct.  [cumul_Construct], bare, after pushing the outer
+     instance through [type_of_constructor]. *)
   - intros Γ ind i ui mdecl idecl cdecl wfΓ isdecl hcons u u' univs cu cu' hcmp.
     assert (hc : consistent_instance_ext (Σ.1, univs) mdecl.(ind_universes) ui@[u]).
     { destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea. }
     assert (hc' : consistent_instance_ext (Σ.1, univs) mdecl.(ind_universes) ui@[u']).
     { destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea. }
-    cbn.
-    eapply (cumul_Construct _ _ _ _ ind i ui@[u] ui@[u'] _ [] [] []); tea.
+    assert (e : (type_of_constructor mdecl cdecl (ind, i) ui)@[u]
+                = type_of_constructor mdecl cdecl (ind, i) ui@[u]).
+    { unfold type_of_constructor; cbn.
+      now rewrite subst_instance_subst subst_instance_two
+        [(inds _ _ _)@[u]]subst_instance_inds. }
+    cbn [subst_instance subst_instance_constr]. rewrite e.
+    eapply (cumul_Construct _ _ _ _ ind i ui@[u] ui@[u']); tea.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
     + now eapply subst_equal_inst_inst; [tc|].
-    + constructor.
-    + cbn. eapply meta_conv.
-      * eapply type_Construct; tea.
-        exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
-      *
-      unfold type_of_constructor; cbn.
-      now rewrite subst_instance_subst subst_instance_two
-        [(inds _ _ _)@[u]]subst_instance_inds.
   (* T10. type_Case.  The one case where the contexts of [typing] and of
      [cumulSpec0] differ: [type_Case] states them as [case_predicate_context]
      and [case_branch_context], built from the global declaration, while

@@ -894,33 +894,21 @@ Proof.
     + exact (ihB _ _ hΔ hσ).
     + exact (ic2 _ _ hΔ hσ hΓ).
 
-  (* C5. cumul_Ind *)
-  - intros Γ pb i u u' A args args' typs mdecl idecl wfΓ hdecl cu cu' hcmp ha3 hty ihty
-      Δ σ hΔ hσ hΓ.
-    rewrite !inst_mkApps /=.
-    eapply cumul_Ind.
-    + exact hΔ.
-    + eassumption.
-    + eassumption.
-    + eassumption.
-    + assumption.
-    + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
-               ha3 (fun t u A _ hc => hc _ _ hΔ hσ hΓ)).
-    + specialize (ihty _ _ hΔ hσ). now rewrite inst_mkApps in ihty.
+  (* C5. cumul_Ind.  Bare rule: the type is closed, so the substitution
+     leaves it alone, exactly as at [cumul_Const] below. *)
+  - intros Γ pb i u u' mdecl idecl wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
+    assert (e : (ind_type idecl)@[u].[σ] = (ind_type idecl)@[u]).
+    { rewrite inst_closed0 //. rewrite closedn_subst_instance.
+      eapply declared_inductive_closed_type; eassumption. }
+    cbn. rewrite e. eapply cumul_Ind; tea.
 
   (* C6. cumul_Construct *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl cu cu' hcmp ha3
-      hty ihty Δ σ hΔ hσ hΓ.
-    rewrite !inst_mkApps /=.
-    eapply cumul_Construct.
-    + exact hΔ.
-    + eassumption.
-    + eassumption.
-    + eassumption.
-    + assumption.
-    + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
-               ha3 (fun t u A _ hc => hc _ _ hΔ hσ hΓ)).
-    + specialize (ihty _ _ hΔ hσ). now rewrite inst_mkApps in ihty.
+  - intros Γ pb i k u u' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
+    assert (e : (type_of_constructor mdecl cdecl (i, k) u).[σ]
+                = type_of_constructor mdecl cdecl (i, k) u).
+    { rewrite inst_closed0 //.
+      eapply declared_constructor_closed_type; eassumption. }
+    cbn. rewrite e. eapply cumul_Construct; tea.
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp Δ σ hΔ hσ hΓ.

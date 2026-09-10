@@ -1143,33 +1143,22 @@ Proof.
     + exact (ihB _ _ _ hf).
     + exact (ic2 _ _ _ hf hΓ).
 
-  (* C5. cumul_Ind *)
-  - intros Γ pb i u u' A args args' typs mdecl idecl wfΓ hdecl cu cu' hcmp ha3 hty ihty
-      P Δ f hf hΓ.
-    rewrite !rename_mkApps /=.
-    eapply cumul_Ind.
-    + apply hf.
-    + eassumption.
-    + eassumption.
-    + eassumption.
-    + assumption.
-    + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
-               ha3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
-    + specialize (ihty _ _ _ hf). now rewrite rename_mkApps in ihty.
+  (* C5. cumul_Ind.  Bare rule: the conclusion type is the declaration's
+     [ind_type] at [u], which is closed, so renaming leaves it alone.  The
+     same move as [cumul_Const] just below. *)
+  - intros Γ pb i u u' mdecl idecl wfΓ hdecl cu cu' hcmp P Δ f hf hΓ.
+    assert (e : rename f (ind_type idecl)@[u] = (ind_type idecl)@[u]).
+    { rewrite rename_subst_instance. f_equal. apply rename_closed.
+      eapply declared_inductive_closed_type; eassumption. }
+    cbn. rewrite e. eapply cumul_Ind; tea. apply hf.
 
-  (* C6. cumul_Construct *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl cu cu' hcmp ha3
-      hty ihty P Δ f hf hΓ.
-    rewrite !rename_mkApps /=.
-    eapply cumul_Construct.
-    + apply hf.
-    + eassumption.
-    + eassumption.
-    + eassumption.
-    + assumption.
-    + exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
-               ha3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
-    + specialize (ihty _ _ _ hf). now rewrite rename_mkApps in ihty.
+  (* C6. cumul_Construct.  Same, with [type_of_constructor] closed. *)
+  - intros Γ pb i k u u' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp P Δ f hf hΓ.
+    assert (e : rename f (type_of_constructor mdecl cdecl (i, k) u)
+                = type_of_constructor mdecl cdecl (i, k) u).
+    { apply rename_closed.
+      eapply declared_constructor_closed_type; eassumption. }
+    cbn. rewrite e. eapply cumul_Construct; tea. apply hf.
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp P Δ f hf hΓ.

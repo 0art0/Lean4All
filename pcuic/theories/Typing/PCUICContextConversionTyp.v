@@ -580,28 +580,12 @@ Proof using wfΣ.
     + exact (ic2 _ h w).
 
   (* C5. cumul_Ind *)
-  - intros Γ pb i u u' A args args' typs mdecl idecl wfΓ hdecl cu cu' hcmp ha3
-      hty ihty Γ' h w.
-    eapply cumul_Ind.
-    + exact w.
-    + exact hdecl.
-    + exact cu.
-    + exact cu'.
-    + exact hcmp.
-    + exact (all3_cc ha3 h w).
-    + exact (ihty _ h w).
+  - intros Γ pb i u u' mdecl idecl wfΓ hdecl cu cu' hcmp Γ' h w.
+    eapply cumul_Ind; [exact w|exact hdecl|exact cu|exact cu'|exact hcmp].
 
   (* C6. cumul_Construct *)
-  - intros Γ pb i k u u' A args args' typs mdecl idecl cdecl wfΓ hdecl cu cu' hcmp
-      ha3 hty ihty Γ' h w.
-    eapply cumul_Construct.
-    + exact w.
-    + exact hdecl.
-    + exact cu.
-    + exact cu'.
-    + exact hcmp.
-    + exact (all3_cc ha3 h w).
-    + exact (ihty _ h w).
+  - intros Γ pb i k u u' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp Γ' h w.
+    eapply cumul_Construct; [exact w|exact hdecl|exact cu|exact cu'|exact hcmp].
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp Γ' h w.
