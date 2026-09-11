@@ -146,7 +146,7 @@ Definition is_irrelevant (typing : forall (Σ:global_env_ext) (Γ : context), te
     type of the declaration lives in [ctx_args], [expand_lets] moves it to
     [smash_context [] ctx_args], and [proj_list] is precisely a substitution
     for that smashed context.  On a let-free [ctx_args], [expand_lets] is the
-    identity, so this is the former definition. *)
+    identity. *)
 Fixpoint make_projections ci c pparams puinst pcontext (bctx ctx ctx_args : context) :=
   match ctx_args with
   | [] => []
@@ -243,9 +243,10 @@ Qed.
 Include PCUICEnvTyping.
 
 (* ---------------------------------------------------------------------- *)
-(* Moved here from PCUICTyping.v: the typed cumulativity rules below must   *)
-(* mirror the premises of the corresponding typing rules, and this file is  *)
-(* imported *by* PCUICTyping.v, so these definitions have to precede it.    *)
+(* Defined here rather than in PCUICTyping.v: the typed cumulativity        *)
+(* rules below must mirror the premises of the corresponding typing         *)
+(* rules, and this file is imported *by* PCUICTyping.v, so these            *)
+(* definitions have to precede it.                                          *)
 (* ---------------------------------------------------------------------- *)
 
 (* AXIOM Postulate existence of a guard condition checker *)
@@ -426,26 +427,27 @@ Inductive cumulSpec0 {cf : checker_flags}
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     (* Inductive cumulativity is deliberately NOT available: the instances are
        compared POSITIONWISE at [Conv], exactly as in [cumul_Const], and not
-       through the declaration's variance.  Lean, which this development
-       targets, has no cumulative inductives, and comparing through the
-       variance made this rule unsound, since [A] was pinned by typing the
-       left side only while a variance-related [u'] gives the right side a
-       different type.  [u'] still needs its own consistency, for the reason
-       recorded at [cumul_Const]: [cmp_universe_instance] does not
-       syntactically give declaredness of its levels.
+       through the declaration's variance.  Lean, whose type theory this
+       development targets, has no cumulative inductives, so the feature is
+       out of scope.  Comparing through the variance would also be UNSOUND
+       here: [A] is pinned by typing the left side only, while a
+       variance-related [u'] gives the right side a different type.  [u']
+       still needs its own consistency, for the reason recorded at
+       [cumul_Const]: [cmp_universe_instance] does not syntactically give
+       declaredness of its levels.
 
-       THE ARGUMENT SPINE IS GONE, and the rule now mirrors [type_Ind]
-       exactly.  The spine existed ONLY to carry inductive cumulativity: the
+       There is NO ARGUMENT SPINE, and the rule mirrors [type_Ind] exactly.  A
+       spine would serve ONLY to carry inductive cumulativity, where the
        declaration's variance relates [mkApps (tInd i u) args] to
-       [mkApps (tInd i u') args'] directly, at once, so the rule had to see
-       the whole application.  With the variance ruled out there is nothing
-       left for it to do, and it was actively harmful: the list [typs] was
-       tied to the inductive's telescope by no premise at all, and the type
-       [A] of the conclusion had to be supplied by a typing premise on the
-       left-hand side, which left the right-hand side untypeable without
-       inversion onto an inductive spine.  Argument comparisons are now
-       spelled by iterated [cumul_App], which threads the domain and codomain
-       of each [tProd] and so pins every intermediate type by construction. *)
+       [mkApps (tInd i u') args'] directly, at once, so that the rule has to
+       see the whole application.  With the variance ruled out a spine is not
+       merely idle but harmful: the list [typs] is tied to the inductive's
+       telescope by no premise at all, and the type [A] of the conclusion has
+       to be supplied by a typing premise on the left-hand side, which leaves
+       the right-hand side untypeable without inversion onto an inductive
+       spine.  Argument comparisons are spelled by iterated [cumul_App]
+       instead, which threads the domain and codomain of each [tProd] and so
+       pins every intermediate type by construction. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
     Σ ;;; Γ ⊢ tInd i u ≤s[pb] tInd i u' : idecl.(ind_type)@[u]
@@ -461,9 +463,9 @@ Inductive cumulSpec0 {cf : checker_flags}
        is exactly that syntactic check, so without this premise the right-hand
        side could be untypeable at any type.
 
-       THE ARGUMENT SPINE IS GONE here for the same reason as at [cumul_Ind]:
-       it carried inductive cumulativity and nothing else.  The rule now
-       mirrors [type_Construct], concluding at
+       There is NO ARGUMENT SPINE here either, for the same reason as at
+       [cumul_Ind]: one would carry inductive cumulativity and nothing else.
+       The rule mirrors [type_Construct], concluding at
        [type_of_constructor mdecl cdecl (i, k) u], which is a CLOSED form, so
        the right-hand side is typed by [type_Construct] at [u'] followed by
        [type_Cumul] with no inversion anywhere.  Arguments are compared by
@@ -627,7 +629,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
     (* the scrutinee is the WHOLE application, so the type is
        mkApps ptm (indices ++ [mkApps (tConstruct ..) args]); dropping [args]
-       here made this rule's left-hand side unprovable outright. *)
+       here would leave this rule's left-hand side unprovable outright. *)
     Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs  ≤s[pb] iota_red ci.(ci_npar) p args br 
       : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c u) args])
 
@@ -650,10 +652,10 @@ Inductive cumulSpec0 {cf : checker_flags}
     (* At [Conv], not at the [pb] of the conclusion.  This rule is a REDUCTION
        rule: it says the match reduces to its single branch, and the premise
        is the side condition that the return type and the branch type agree,
-       not a place where cumulativity is being used.  Carried at [pb] it did
-       not line up with [PCUICReduction.red_iota_irrel], which carries it at
-       [Conv], and closing the right half of this rule's validity needed that
-       mismatch as a standing assumption.  See TO_REVIEW.md. *)
+       not a place where cumulativity is being used.  Carried at [pb] it
+       would not line up with [PCUICReduction.red_iota_irrel], which carries
+       it at [Conv], and closing the right half of this rule's validity would
+       then need that mismatch as a standing assumption. *)
     Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[Conv] cbty.2 : tSort s ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     (* One projection per *assumption* of the branch context, and no let-free
@@ -679,12 +681,12 @@ Inductive cumulSpec0 {cf : checker_flags}
 (** Fix unfolding, with guard *)
 | cumul_fix : forall mfix idx args narg fn arg Targ T,
     (* Only unfold a fixpoint whose STRUCTURAL ARGUMENT has a relevant type.
-       The relevance used to be asked of [T], the type of the fixpoint
-       application itself, which is the wrong type: what decides whether the
-       recursive call may fire is the argument being matched on, exactly as
-       [cumul_iota_rel] asks it of the scrutinee.  Asking it of [T] also made
-       the rule undecidable in practice, since [T] is not determined by the
-       redex, and it was the premise that blocked (O2). *)
+       [T], the type of the fixpoint application itself, is the WRONG type to
+       ask relevance of: what decides whether the recursive call may fire is
+       the argument being matched on, exactly as [cumul_iota_rel] asks it of
+       the scrutinee.  Asking it of [T] would also make the rule undecidable
+       in practice, [T] not being determined by the redex, and it is the
+       premise that would block (O2). *)
     typing Σ Γ (mkApps (tFix mfix idx) args) T ->
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg args = true ->
@@ -1729,8 +1731,7 @@ End ConvSpec0IndAll.
 (*  Trick that keeps this manageable: the motive is applied to the constructor *)
 (*  application, which determines all five of [Γ pb t u A], so every           *)
 (*  conclusion is written [P _ _ _ _ _ (<ctor> ...)].  No index expression is  *)
-(*  ever repeated -- that repetition is what had rotted in the old commented   *)
-(*  out version.                                                               *)
+(*  ever repeated, and that repetition is what makes such a principle rot.     *)
 (*                                                                            *)
 (*  RECOMMENDATION: use [cumulSpec0_ind_all] unless you genuinely need to      *)
 (*  compute over the derivation.  It costs you [All3_dep] /                    *)
@@ -2247,8 +2248,8 @@ Definition cumulSpec0_ind {cf : checker_flags} typing Σ
    [cumulSpec0] hypothesis resolves to [cumulSpec0_ind] properly rather than
    through the by-name eliminator lookup deprecated in Rocq 9.2 (which warns
    "Found unregistered eliminator ... Use \"Register Scheme\" with it instead"
-   at every call site).  Registration was checked not to disturb [induction] /
-   [destruct]: both still produce the same 29 goals with the same hypotheses.
+   at every call site).  Registration does not disturb [induction] /
+   [destruct]: both produce the same 29 goals with the same hypotheses.
    Note that [induction H using (cumulSpec0_ind_all typing Σ P)] does NOT work
    ("Cannot recognize an induction scheme"), exactly as for [typing_ind_env];
    use [revert ...; apply (cumulSpec0_ind_all typing Σ P)] instead. *)

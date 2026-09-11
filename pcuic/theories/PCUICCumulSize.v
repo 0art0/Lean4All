@@ -9,21 +9,21 @@
 
     ** Maintenance note: adding a [cumulSpec0] constructor.
 
-    The design is meant to cost exactly one branch in [cumulSpec0_size] and
-    one hypothesis in [typing_cumulSpec0_ind] per constructor; adding
-    [cumul_Cumul] (commit a0a4b742) confirmed that, with no restructuring:
+    The design costs exactly one branch in [cumulSpec0_size] and one
+    hypothesis in [typing_cumulSpec0_ind] per constructor, and no
+    restructuring:
       - one [match] branch, [S] of the [Nat.max] of the measures of all its
         recursive premises -- [cumul_Cumul] has three (two [cumulSpec0], one
-        [typing]) and needed nothing beyond nesting one more [mx];
+        [typing]) and needs nothing beyond nesting one more [mx];
       - one hypothesis, listing every recursive premise twice (derivation +
         motive) and every nested premise once at the conjoined relation;
       - one more [eapply C_n] in the [destruct] branch list.
     The [conj_step] tactic is driven by the *shape* of the premise, not by its
     position, so a constructor built only from premise forms that already occur
     elsewhere ([typing], [cumulSpec0], [lift_typing], [All_local_env], ...)
-    needs no new helper: the three [lift_typing] premises added to
-    [cumul_Lambda], [cumul_LetIn] and [cumul_η_fun] by the same commit were
-    absorbed by [lt_conj], which [cumul_Prod] already used.  Note that
+    needs no new helper: the [lift_typing] premises of [cumul_Lambda],
+    [cumul_LetIn] and [cumul_η_fun] are absorbed by [lt_conj], which
+    [cumul_Prod] also uses.  Note that
     [match goal] backtracks over hypotheses, so several premises of the same
     shape in one constructor (e.g. [cumul_Cumul]'s two [cumulSpec0] premises,
     at [pb] and at [Cumul]) are disambiguated by unification of [apply], not
@@ -40,8 +40,7 @@
     [prod], the [global_ext_constraints] coercion
     ([global_env_ext >-> UnivConstraintSet.t], [EnvironmentTyping.v:243]) never
     fires, and the failure surfaces far from its cause: three unrelated-looking
-    type errors, on the universe side conditions rather than on the pair.  This
-    cost one client three debugging rounds. *)
+    type errors, on the universe side conditions rather than on the pair. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -858,8 +857,7 @@ End ConjImplHelpers.
     implication shape but an abstract substitution algebra (a representation
     type [R], [tm : R -> term -> term], [up : nat -> R -> R], a transport
     relation and its commutation lemmas), which is a much larger piece of
-    infrastructure than this file; see the report in the commit that added
-    this section.
+    infrastructure than this file.
 
     Argument convention matches [*_conj_impl]: [Sigma] plus exactly one motive.
     The [forall s, h (tSort s) = tSort s] side condition is what

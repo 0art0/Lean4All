@@ -1,24 +1,19 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The right-hand side of the three spine congruences.
+(** * The right-hand side of a congruence rule.
 
     [PCUICCumulTyping.cumulSpec0_typing] is proved under a record of named
     gaps, [cumul_typing_gaps].  ONE of its fields asks that the RIGHT-hand
     term of a congruence rule is well typed at the rule's own type index,
     under exactly that rule's premises: [gaps_Case_right] ([cumul_Case]).
 
-    There used to be three.  [gaps_Ind_right] and [gaps_Construct_right] are
-    gone, and not because this file proved them: [cumul_Ind] and
-    [cumul_Construct] no longer compare an argument spine, so their
-    right-hand sides are bare heads and both halves close outright.  Section
-    5 records what was withdrawn.
-
-    This file takes the remaining statement verbatim and proves it from named
+    This file takes that statement verbatim and proves it from named
     hypotheses that are strictly smaller than the field.
 
     ** 1. What is proved outright: the spine of an application.
 
     Sections 1 to 4 rebuild, over the typed conversion of this branch, the
-    fragment of upstream's [PCUICSpine.v] that the first two fields need:
+    fragment of upstream's [PCUICSpine.v] that an inversion onto an
+    application spine needs:
     [typing_spine], [type_mkApps] and [inversion_mkApps].  Upstream's
     [typing_spine] carries [isType] premises, which are exactly what validity
     supplies; here the two typing witnesses that [type_App] and [type_Cumul]
@@ -34,22 +29,16 @@
       [construct_head_spine]        with [T = type_of_constructor ...] when
                                     the head is a declared [tConstruct]
 
-    The last two are the inversion "onto the inductive spine" that the
-    comments on (G6) and (G7) in [PCUICCumulTyping.v] name as missing.  They
-    are the reason the two fields reduce to a statement about spines alone,
-    with no typing derivation left in it.
+    The last two invert a typing whose SUBJECT is an inductive or a
+    constructor spine onto the head's own arity; they are this branch's only
+    inversion of that shape.
 
-    ** 2. [cumul_Ind] and [cumul_Construct]: nothing is left.
+    ** 2. [cumul_Ind] and [cumul_Construct] need nothing from this file.
 
-    Both fields used to be FALSE, for an environment declaring a cumulative
-    inductive, and the reduction this file used to perform was faithful enough
-    that the counterexample showed up verbatim in the hypothesis it reduced
-    to.  That defect was first closed at the source, by comparing the
-    instances POSITIONWISE at [Conv] rather than through the declaration's
-    variance.  The spine itself has since been removed from both rules, for
-    the same reason: it existed only to carry inductive cumulativity.  With no
-    spine there is no transport to perform, so section 5's two hypotheses are
-    withdrawn along with the fields they served.
+    Neither rule compares an argument spine, so both right-hand sides are
+    bare heads and close outright.  Section 5 says why, and why the looser
+    rules that compare instances through the declaration's variance are
+    refutable.
 
     ** 3. What is left for [cumul_Case].
 
@@ -308,9 +297,7 @@ Section HeadSpine.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** Inversion of a typing whose SUBJECT is an inductive spine, onto the
-    inductive's own arity.  This is the "inversion of the left-hand typing
-    onto the inductive spine" that the comment on (G6) in
-    [PCUICCumulTyping.v] names.  Note that the declaration is an input: the
+    inductive's own arity.  Note that the declaration is an input: the
     inversion produces one of its own and the two are identified by
     [declared_inductive_inj], which is why [wf Σ] is needed here and nowhere
     else in sections 1 to 3. *)
@@ -345,22 +332,23 @@ Qed.
 End HeadSpine.
 
 (* ========================================================================== *)
-(** * 5. WITHDRAWN: [gaps_Ind_right] and [gaps_Construct_right] are GONE      *)
+(** * 5. [cumul_Ind] and [cumul_Construct] need no spine transport           *)
 (*                                                                            *)
-(*  This section reduced those two fields of [cumul_typing_gaps] to two       *)
-(*  hypotheses about transporting a spine from one universe instance to       *)
-(*  another, [ind_spine_instance] and [construct_spine_instance].  Both        *)
-(*  fields have since been DELETED from the record, and not because they were *)
-(*  proved: [cumul_Ind] and [cumul_Construct] no longer compare an argument    *)
-(*  spine at all, so their right-hand sides are bare heads that [type_Ind] and *)
-(*  [type_Construct] type outright, followed by one [type_Cumul] step over the *)
-(*  universe-instance congruence.  Cases 5 and 6 of                            *)
-(*  [PCUICCumulTyping.cumulSpec0_typing] close there, with nothing assumed.    *)
+(*  Neither rule compares an argument spine, so their right-hand sides are    *)
+(*  bare heads that [type_Ind] and [type_Construct] type outright, followed   *)
+(*  by one [type_Cumul] step over the universe-instance congruence.  Cases    *)
+(*  5 and 6 of [PCUICCumulTyping.cumulSpec0_typing] close there with          *)
+(*  nothing assumed, so there is no spine to transport from one universe      *)
+(*  instance to another and this section holds no hypothesis.                 *)
 (*                                                                            *)
-(*  So the reduction had no client left, and its two hypotheses are removed    *)
-(*  with it.  Sections 1 to 4 stay: [typing_spine], [type_mkApps],             *)
-(*  [typing_spine_inv], [ind_head_spine] and [construct_head_spine] are proved *)
-(*  outright and are the branch's only inversion onto an application spine.    *)
+(*  The looser rules that compare the instances through the declaration's     *)
+(*  variance are REFUTABLE: for an environment declaring a cumulative         *)
+(*  inductive, the variance relates [u] and [u'] by [True] at an              *)
+(*  irrelevant position, the two sides of the rule then need not live in      *)
+(*  the same type, and the right-hand side is not typeable at the rule's      *)
+(*  own type index.  Comparing the instances positionwise at [Conv], as       *)
+(*  both rules now do, avoids it, at the price of ruling inductive            *)
+(*  cumulativity out of the specification.                                    *)
 (* ========================================================================== *)
 
 (* ========================================================================== *)
@@ -370,7 +358,7 @@ End HeadSpine.
 Section CaseCongruence.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The seven premises of [cumul_Case], packaged so that the five hypotheses
+(** The seven premises of [cumul_Case], packaged so that the hypotheses
     below can each be stated with exactly them and no more. *)
 Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
   mdecl idecl : Type :=
@@ -391,7 +379,7 @@ Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
 
 (** ** What is missing, stated exactly.
 
-    Unlike sections 4 and 5 this is NOT a reduction to a smaller piece of
+    Unlike section 4 this is NOT a reduction to a smaller piece of
     metatheory.  [tCase] is not an application, so nothing above applies to
     it, and the only structure available is the shape of the proof the field
     would have: [type_Case] at [p'], [c'], [brs'], concluding at the type
@@ -414,18 +402,16 @@ Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
 
     [gaps_validity] (that is [PCUICValidity.validity_global], already a field
     of [cumul_typing_gaps], so no new debt) gives the sort at which the
-    [type_Cumul] step happens.  This is the appeal to validity that the
-    record's comment on (G8) predicts, and isolating it is the point of
-    splitting [case_right_cumul] off: that hypothesis is now the type-level
-    congruence for [tCase] and nothing else.
+    [type_Cumul] step happens.  Validity is confined to that one step, which
+    is why [case_right_cumul] is the type-level congruence for [tCase] and
+    nothing else.
 
     The four transports are each a premise of [cumul_predicate] or
     [cumul_branches] read as a typing statement, and each needs the same two
-    things case 13 of [PCUICCumulTyping.v] is described as needing: the
-    typing of the right-hand side of a conversion, and the relation between
-    the two instantiated case contexts [case_predicate_context ... p] and
-    [case_predicate_context ... p'], which differ by the parameter
-    substitution and the universe instance and which
+    things: the typing of the right-hand side of a conversion, and the
+    relation between the two instantiated case contexts
+    [case_predicate_context ... p] and [case_predicate_context ... p'], which
+    differ by the parameter substitution and the universe instance and which
     [context_cumulativity_typing] would consume once they are related
     declaration by declaration.
 
@@ -507,7 +493,7 @@ Context (case_right_branches : CaseRightBranchesStatement).
     validity: the sort is the one validity has already produced. *)
 Context (case_right_cumul : CaseRightCumulStatement).
 
-(** ** (G8), verbatim. *)
+(** ** [gaps_Case_right], verbatim. *)
 Lemma cumul_Case_right :
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
