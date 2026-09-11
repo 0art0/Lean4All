@@ -31,11 +31,8 @@
       [validity_no_decls : declarations Σ.1 = [] ->
                            Σ ;;; Γ |- t : T -> isType Σ Γ T].
 
-    Nothing here is admitted and this file declares no axiom.  Through
-    weakening and substitution it does inherit the branch's own parked
-    obligations [PCUICRenameTyp.cumul_iota_irrel_rename] and
-    [PCUICInstTyp.cumul_iota_irrel_inst] (TO_REVIEW.md section 7), plus the
-    usual [guard_checking] axioms.
+    Nothing here is admitted and this file declares no axiom; through weakening
+    and substitution it inherits the usual [guard_checking] axioms.
 
     The two clients named in [PCUICCumulTyping.v], the right halves of
     [cumul_Lambda] and [cumul_LetIn], are closed at the end of the file from

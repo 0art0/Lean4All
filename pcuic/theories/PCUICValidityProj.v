@@ -54,8 +54,8 @@
 
     So the residue is the two [Context] hypotheses [hProjType] and
     [hIndParams].  Nothing is admitted and this file declares no axiom; through
-    weakening and substitution it inherits the branch's parked obligations the
-    same way [PCUICValidity.v] does, plus the usual [guard_checking] axioms. *)
+    weakening and substitution it inherits the usual [guard_checking]
+    axioms. *)
 
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
@@ -176,7 +176,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     the argument context of the single constructor one projection at a time;
     every step there goes through [PCUICSpine.v].
 
-    It is no longer a gap: PCUICProjTypeValid.v PROVES it, unconditionally, as
+    It is not a gap: PCUICProjTypeValid.v PROVES it, unconditionally, as
     [projection_type_valid].  It cannot be discharged here, since that file
     reuses [projection_context_gen] and so has to sit after this one; the
     discharge is [validity_gaps_of_ind_params] of PCUICValidityFull.v. *)

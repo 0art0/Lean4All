@@ -14,21 +14,20 @@
     [Conversion/PCUICUnivSubstitutionConv.v].  That file exists on this branch
     but stops just short of them: it keeps [subst_instance_id_mdecl],
     [declared_inductive_wf_ext_wk] and [declared_inductive_wf_global_ext] and
-    ends there.  The material is repeated here rather than added there because
-    the whole of [Conversion/] is off limits in the work this file was written
-    for; it is upstream's, verbatim, with six local repairs, all of them
-    caused by changes this branch made elsewhere:
+    ends there.  The material is repeated here rather than added there: it is
+    upstream's, verbatim, with six local repairs, all of them caused by changes
+    this branch made elsewhere:
 
     - [AUContext.levels] and [AUContext.repr] are not unfolded by [simpl]
       here, so three [rewrite (mapi_unfold Level.lvar)] steps need the
       projections unfolded by hand first (in
       [consistent_instance_ext_abstract_instance] twice, in [subst_abs_level]
       once);
-    - [valid_constraints] on this branch no longer carries the
+    - [valid_constraints] on this branch does not carry the
       [if check_univs then ... else True] guard, so the [destruct check_univs]
-      that opened the last step of [consistent_instance_ext_abstract_instance]
-      is dropped; the branch kept is the one upstream proves anyway, so the
-      statement is if anything stronger here;
+      that opens the last step of [consistent_instance_ext_abstract_instance]
+      upstream is not needed; the branch kept is the one upstream proves
+      anyway, so the statement is if anything stronger here;
     - two [rewrite [subst_instance_universe _ _]...] steps, in
       [consistent_instance_ext_subst_abs] and
       [consistent_instance_ext_subst_abs_inds], do not find their pattern and
