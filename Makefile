@@ -111,3 +111,8 @@ ci-opam:
 
 checktodos:
 	sh checktodos.sh
+
+# Report statements that this tree PROVES somewhere and still ASSUMES
+# somewhere.  Needs pcuic/.Makefile.rocq.d, so run `make pcuic` first.
+checkclosure:
+	python3 checkclosure.py

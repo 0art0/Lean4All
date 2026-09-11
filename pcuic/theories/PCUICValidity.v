@@ -132,6 +132,162 @@ Definition head_global (t : term) : bool :=
 Definition validity_global (Σ : global_env_ext) : Type :=
   forall Γ t T, Σ ;;; Γ |- t : T -> head_global t -> isType Σ Γ T.
 
+(** ** The five cases, named
+
+    [validity_global] parks the five rules whose conclusion type is read off a
+    global declaration.  Naming them one by one instead lets the induction take
+    them as arguments, which matters for ONE of them: [type_Proj] can be closed
+    from the induction hypothesis at the scrutinee, and a bundle stated over
+    arbitrary well typed terms cannot express that.  See [ValidityProjStatement]
+    below.
+
+    All five are proved downstream, in PCUICValidityDecl.v, PCUICValidityCtor.v,
+    PCUICValidityCase.v and PCUICValidityProj.v; they are stated here so that
+    those files conclude at the name rather than at a copy of it. *)
+
+Definition ValidityConstStatement (Σ : global_env_ext) : Type :=
+  forall Γ cst u decl,
+    wf_local Σ Γ -> declared_constant Σ cst decl ->
+    consistent_instance_ext Σ decl.(cst_universes) u ->
+    isType Σ Γ decl.(cst_type)@[u].
+
+Definition ValidityIndStatement (Σ : global_env_ext) : Type :=
+  forall Γ ind u mdecl idecl,
+    wf_local Σ Γ -> declared_inductive Σ ind mdecl idecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    isType Σ Γ idecl.(ind_type)@[u].
+
+Definition ValidityConstructStatement (Σ : global_env_ext) : Type :=
+  forall Γ ind i u mdecl idecl cdecl,
+    wf_local Σ Γ -> declared_constructor Σ (ind, i) mdecl idecl cdecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    isType Σ Γ (type_of_constructor mdecl cdecl (ind, i) u).
+
+Definition ValidityCaseStatement (Σ : global_env_ext) : Type :=
+  forall Γ ci p c brs indices ps mdecl idecl,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    wf_local Σ Γ ->
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                         mdecl idecl indices predctx ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                       mdecl idecl ptm brs ->
+    isType Σ Γ (mkApps ptm (indices ++ [c])).
+
+(** The one case that carries an INDUCTION HYPOTHESIS, the fourth premise:
+    [isType] of the scrutinee's type.  [typing_ind_env]'s [tProj] case hands
+    exactly that over, at exactly this instance, so an induction whose predicate
+    is plain [isType] can supply it and the case needs no appeal to validity at
+    large.  That is the whole of why this file can stop threading
+    [validity_global] through its own statement. *)
+Definition ValidityProjStatement (Σ : global_env_ext) : Type :=
+  forall Γ p c u mdecl idecl cdecl pdecl args,
+    wf_local Σ Γ ->
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+    isType Σ Γ (mkApps (tInd p.(proj_ind) u) args) ->
+    #|args| = ind_npars mdecl ->
+    isType Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
+
+Theorem validity_env_of
+  (hConst : forall Σ : global_env_ext, wf Σ -> ValidityConstStatement Σ)
+  (hInd : forall Σ : global_env_ext, wf Σ -> ValidityIndStatement Σ)
+  (hConstruct : forall Σ : global_env_ext, wf Σ -> ValidityConstructStatement Σ)
+  (hCase : forall Σ : global_env_ext, wf Σ -> ValidityCaseStatement Σ)
+  (hProj : forall Σ : global_env_ext, wf Σ -> ValidityProjStatement Σ) :
+  env_prop (fun Σ Γ t T => isType Σ Γ T)
+           (fun Σ Γ j => unit)
+           (fun Σ Γ => wf_local Σ Γ).
+Proof.
+  apply typing_ind_env.
+  - (* judgements *) intros; exact tt.
+  - (* contexts *) intros Σ wfΣ Γ wfΓ _ _. exact wfΓ.
+
+  - (* Rel *)
+    intros Σ wfΣ Γ wfΓ n decl hnth _.
+    destruct (All_local_env_nth_error wfΓ hnth) as (_ & s & Hs & _).
+    eapply isType_lift; eauto.
+    1: now apply nth_error_Some_length in hnth.
+    now eapply has_sort_isType.
+
+  - (* Sort *)
+    intros Σ wfΣ Γ wfΓ u _ hu.
+    eapply has_sort_isType with (s := Sort.super (Sort.super u)).
+    constructor; auto. now apply wf_sort_super.
+
+  - (* Prod *)
+    intros Σ wfΣ Γ wfΓ na t b s1 s2 _ hj _ hb _.
+    eapply has_sort_isType with (s := Sort.super (Sort.sort_of_product s1 s2)).
+    constructor; auto.
+    apply wf_sort_product.
+    + exact (typing_wf_sort wfΣ (unlift_TypUniv hj)).
+    + exact (typing_wf_sort wfΣ hb).
+
+  - (* Lambda *)
+    intros Σ wfΣ Γ wfΓ na t b bty _ hj _ hb ihb.
+    destruct ihb as (_ & s2 & hbty & _). cbn in hbty.
+    eapply has_sort_isType.
+    eapply type_Prod; [ exact (lift_sorting_extract hj) | exact hbty ].
+
+  - (* LetIn *)
+    intros Σ wfΣ Γ wfΓ na b b_ty b' b'_ty _ hj _ hb' ihb'.
+    destruct ihb' as (_ & s & hb'ty & _). cbn in hb'ty.
+    eapply has_sort_isType with (s := s).
+    exact (type_LetIn_sort hj hb'ty).
+
+  - (* App *)
+    intros Σ wfΣ Γ wfΓ t na A B u s _ hprod _ ht _ hu _.
+    destruct (inversion_Prod_codom hprod) as [s2 hB].
+    eapply has_sort_isType with (s := s2).
+    exact (substitution0 hB hu).
+
+  - (* Const, PROVED downstream *)
+    intros Σ wfΣ Γ wfΓ cst u decl _ _ hdecl hcu.
+    exact (hConst Σ wfΣ Γ cst u decl wfΓ hdecl hcu).
+
+  - (* Ind, PROVED downstream *)
+    intros Σ wfΣ Γ wfΓ ind u mdecl idecl isdecl _ _ hcu.
+    exact (hInd Σ wfΣ Γ ind u mdecl idecl wfΓ isdecl hcu).
+
+  - (* Construct, PROVED downstream *)
+    intros Σ wfΣ Γ wfΓ ind i u mdecl idecl cdecl isdecl _ _ hcu.
+    exact (hConstruct Σ wfΣ Γ ind i u mdecl idecl cdecl wfΓ isdecl hcu).
+
+  - (* Case *)
+    intros Σ wfΣ Γ wfΓ ci p c brs indices ps mdecl idecl isdecl.
+    intros _ _ hnpars hpctx predctx hwfp hcu hwfpctx pret _ _ helim hrel
+           hctxinst hc _ hcofin ptm hwfbrs hbrs.
+    refine (hCase Σ wfΣ Γ ci p c brs indices ps mdecl idecl wfΓ isdecl pret hc
+              _ _).
+    + (* case_side_conditions *)
+      constructor; try assumption.
+      exact (ctx_inst_impl _ _ _ _ _ hctxinst (fun t T ty => fst ty)).
+    + (* case_branch_typing *)
+      constructor; [ exact hwfbrs |].
+      eapply All2i_impl; [ exact hbrs |].
+      intros i cdecl br (heq & hwfbr & hbody & hbrty).
+      exact (heq, (hwfbr, (fst hbody, fst hbrty))).
+
+  - (* Proj, the ONE case that uses its induction hypothesis *)
+    intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args _ _ hc ihc hlen.
+    exact (hProj Σ wfΣ Γ p c u mdecl idecl cdecl pdecl args wfΓ isdecl hc ihc hlen).
+
+  - (* Fix *)
+    intros Σ wfΣ Γ wfΓ mfix n decl types hguard hnth _ hty _ _ _ _.
+    refine (isTypeRel_isType _ _ _ _ _). exact (nth_error_all hnth hty).
+
+  - (* CoFix *)
+    intros Σ wfΣ Γ wfΓ mfix n decl types hguard hnth _ hty _ _ _ _.
+    refine (isTypeRel_isType _ _ _ _ _). exact (nth_error_all hnth hty).
+
+  - (* Cumul *)
+    intros Σ wfΣ Γ wfΓ t A B s _ ht _ hB _ _.
+    now eapply has_sort_isType with (s := s).
+Qed.
+
 (** ** Validity modulo those obligations. *)
 
 Theorem validity_env :

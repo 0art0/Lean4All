@@ -291,17 +291,23 @@ Proof.
   exact hc.
 Qed.
 
-Lemma validity_Proj {Γ p c u mdecl idecl cdecl pdecl args} :
+(** [validity_Proj] below uses [hIndParams] at ONE instance, with the [Γ], [u],
+    [c] and [args] of its own premises and no others.  It is stated that way
+    here so that the fact is checked rather than read off the proof script: a
+    client that has the parameter substitution only at this instance, which is
+    what the [type_Proj] case of [typing_ind_env] can supply from its induction
+    hypothesis at [c], can use this form. *)
+Lemma validity_Proj_at {Γ p c u mdecl idecl cdecl pdecl args} :
   wf_local Σ Γ ->
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
   #|args| = ind_npars mdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u
+  × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u]) ->
   isType Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
-Proof.
-  intros wfΓ isdecl hc hlen.
+Proof using wfΣ hProjType.
+  intros wfΓ isdecl hc hlen [cu subsp].
   pose proof (proj1 (proj1 isdecl)) as decli.
-  destruct (hIndParams Γ p.(proj_ind) mdecl idecl u c args decli hc hlen)
-    as [cu subsp].
   pose proof (projection_subslet decli hc hlen subsp) as subs.
   (* 1: the stored type is a type at the abstract instance *)
   destruct (hProjType p mdecl idecl cdecl pdecl isdecl) as (_ & s & hs & _).
@@ -316,6 +322,20 @@ Proof.
   (* 3c: substitute the scrutinee and the parameters *)
   eapply isType_subst; [exact subs|].
   now eapply has_sort_isType.
+Qed.
+
+(** The form the assembly uses, from the universally quantified statement. *)
+Lemma validity_Proj {Γ p c u mdecl idecl cdecl pdecl args} :
+  wf_local Σ Γ ->
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+  #|args| = ind_npars mdecl ->
+  isType Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
+Proof using wfΣ hProjType hIndParams.
+  intros wfΓ isdecl hc hlen.
+  exact (validity_Proj_at wfΓ isdecl hc hlen
+           (hIndParams Γ p.(proj_ind) mdecl idecl u c args
+              (proj1 (proj1 isdecl)) hc hlen)).
 Qed.
 
 (** The same construction stopped ONE substitution short: the parameters go in,

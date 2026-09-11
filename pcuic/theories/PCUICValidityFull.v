@@ -21,7 +21,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
      PCUICContextConversionTyp PCUICSubslet PCUICValidity
      PCUICValidityDecl PCUICValidityCtor PCUICValidityProj PCUICValidityCase
-     PCUICCasePredicate PCUICProjTypeValid.
+     PCUICCasePredicate PCUICProjTypeValid PCUICIndSpine.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -165,3 +165,91 @@ Proof using wfΣ vg.
 Qed.
 
 End FromIndParams.
+
+
+(* ========================================================================== *)
+(** * Validity with NO residue of its own                                     *)
+(*                                                                            *)
+(*  [validity_global] exists because the five global head cases could not be   *)
+(*  done inside PCUICValidity.v.  Four of them need nothing at all, and the    *)
+(*  fifth, [type_Proj], needs the sort of the SCRUTINEE's type, which          *)
+(*  [typing_ind_env] hands its case as an induction hypothesis.  So the        *)
+(*  induction can be run with [isType] as its predicate and no hypothesis      *)
+(*  threaded through it, which is [PCUICValidity.validity_env_of].             *)
+(*                                                                            *)
+(*  What is left is [ind_app_arity_spine], which PCUICIndSpine.v reduces to    *)
+(*  [telescope_chain_app], injectivity of [tProd] for the typed conversion.    *)
+(*  That is not a residue of validity: it is the same fact                     *)
+(*  [ind_arity_upto_tProd_inv] and [ind_telescope_chain_ind] park at other     *)
+(*  codomains.                                                                 *)
+(* ========================================================================== *)
+
+Section FromAritySpine.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+        (hsp : ind_app_arity_spine Σ).
+
+(** The [type_Proj] case, from the induction hypothesis and the spine fact. *)
+Lemma validity_proj_of_arity_spine : @ValidityProjStatement cf Σ.
+Proof using wfΣ hsp.
+  intros Γ p c u mdecl idecl cdecl pdecl args wfΓ isdecl hc hisT hlen.
+  destruct hisT as (_ & s & hs & _). cbn in hs.
+  eapply (validity_Proj_at (@projection_type_valid cf Σ wfΣ)); try eassumption.
+  exact (ind_params_subslet_at hsp (proj1 (proj1 isdecl)) hc (s; hs) hlen).
+Qed.
+
+End FromAritySpine.
+
+Theorem validity_env_of_arity_spine {cf : checker_flags}
+  (hsp : forall Σ : global_env_ext, wf Σ -> ind_app_arity_spine Σ) :
+  env_prop (fun Σ Γ t T => isType Σ Γ T)
+           (fun Σ Γ j => unit)
+           (fun Σ Γ => wf_local Σ Γ).
+Proof.
+  apply validity_env_of.
+  - intros Σ wfΣ Γ cst u decl wfΓ hd hcu. exact (validity_Const wfΓ hd hcu).
+  - intros Σ wfΣ Γ ind u mdecl idecl wfΓ hd hcu. exact (validity_Ind wfΓ hd hcu).
+  - intros Σ wfΣ Γ ind i u mdecl idecl cdecl wfΓ hd hcu.
+    exact (validity_Construct wfΓ hd hcu).
+  - intros Σ wfΣ Γ ci p c brs indices ps mdecl idecl predctx ptm wfΓ hd hret hc
+      hside hbrs.
+    exact (validity_Case (@PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ)
+             Γ ci p c brs indices ps mdecl idecl wfΓ hd hret hc hside hbrs).
+  - intros Σ wfΣ. exact (validity_proj_of_arity_spine (hsp Σ wfΣ)).
+Qed.
+
+(** Validity proper, for one environment, with [ind_app_arity_spine] as the
+    only hypothesis. *)
+Theorem validity_of_arity_spine {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} (hsp : forall Σ' : global_env_ext, wf Σ' -> ind_app_arity_spine Σ')
+  {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
+Proof.
+  intro ht.
+  exact (env_prop_typing (validity_env_of_arity_spine hsp) _ wfΣ _ _ _ ht).
+Qed.
+
+(** And therefore [validity_global], which is what the development assumes
+    today.  This is the theorem that makes [IndParamsStatement] replaceable by
+    [ind_app_arity_spine] at every consumer. *)
+Theorem validity_global_of_arity_spine {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} (hsp : forall Σ' : global_env_ext, wf Σ' -> ind_app_arity_spine Σ') :
+  validity_global Σ.
+Proof.
+  intros Γ t T ht _. exact (validity_of_arity_spine hsp ht).
+Qed.
+
+(** And at the fact the development already parks.  PCUICIndSpine.v proves
+    [ind_app_arity_spine] from [telescope_chain_app] and nothing else, so
+    validity costs exactly one application step down a telescope over a rigid
+    codomain, which is injectivity of [tProd] for the typed conversion.
+    Conversion/PCUICTypeShape.v parks the same fact as
+    [ind_arity_upto_tProd_inv] and PCUICConstructSpine.v as
+    [ind_telescope_chain_ind]; validity is now a third consumer of it rather
+    than a source of debt of its own. *)
+Theorem validity_global_of_telescope_chain {cf : checker_flags}
+  {Σ : global_env_ext} {wfΣ : wf Σ}
+  (h : forall Σ' : global_env_ext, wf Σ' -> telescope_chain_app Σ') :
+  validity_global Σ.
+Proof.
+  refine (validity_global_of_arity_spine _).
+  intros Σ' wfΣ'. exact (ind_app_arity_spine_from_telescope (wfΣ := wfΣ') (h Σ' wfΣ')).
+Qed.
