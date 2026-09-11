@@ -508,7 +508,7 @@ Proof using All.
     + destruct Σ as [Σ0 φ]; cbn in *.
       eapply (consistent_ext_trans Σ0 φ univs); tea.
     + now eapply subst_equal_inst_inst; [tc|].
-  (* T8. type_Ind.  This is [cumul_Ind] itself now that the rule is bare:
+  (* T8. type_Ind.  This is [cumul_Ind] itself, the rule being bare:
      its conclusion type is the declaration's [ind_type] at the instance, and
      [subst_instance_two] identifies it with the goal's. *)
   - intros Γ ind ui mdecl idecl wfΓ isdecl hcons u u' univs cu cu' hcmp.

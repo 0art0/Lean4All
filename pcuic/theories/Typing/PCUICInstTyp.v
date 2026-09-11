@@ -11,7 +11,7 @@
 
     ** What is taken on trust
 
-    Nothing.  All 44 constructor cases are proved and every result in the file
+    Nothing.  All 43 constructor cases are proved and every result in the file
     is closed by [Qed].  As in [PCUICRenameTyp.v], the [cumul_iota_irrel] case
     is kept out of line, as [cumul_iota_irrel_inst], because of its length.
 
@@ -542,9 +542,9 @@ Qed.
     [Conversion/PCUICInstConv]'s [inst_make_projections_ctx] followed by
     [inst_iota_red].
 
-    [inst_make_projections] is the one lemma this case needed that did not
-    exist.  It could not even be stated before commit 1536196c lifted the
-    motive of [make_projections] by [lift0 #|pcontext|]; with that lift in
+    [inst_make_projections] is the one lemma this case needs that upstream
+    does not have.  It is statable only because the motive of
+    [make_projections] carries a [lift0 #|pcontext|]; with that lift in
     place it holds exactly as its renaming twin does, since [inst (up k σ)]
     commutes with [lift0 k] ([inst_lift]), so the projection list, the
     scrutinee and the parameters are instantiated by the same [σ] at every

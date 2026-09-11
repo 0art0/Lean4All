@@ -10,7 +10,7 @@
 
     ** What is taken on trust
 
-    Nothing.  All 44 constructor cases are proved and every result in the file
+    Nothing.  All 43 constructor cases are proved and every result in the file
     is closed by [Qed].  The [cumul_iota_irrel] case is the one that is long
     enough to be worth reading on its own, so it is kept as a separate lemma,
     [cumul_iota_irrel_rename], rather than inlined in the induction.
@@ -46,8 +46,8 @@
       names from [pcontext]/[bcontext] and their types from the declaration,
       which [conv_pctx] / the branch alpha-equation say are the same.
 
-    The well-formedness of the renamed fixpoint context, on the other hand, is
-    no longer rebuilt here.  [typing_cumulSpec0_ind] now hands
+    The well-formedness of the renamed fixpoint context, on the other hand,
+    does not have to be rebuilt here.  [typing_cumulSpec0_ind] hands
     [All_local_env (lift_typing1 ...) (Γ ,,, fix_context mfix)] over in its
     four fixpoint cases, exactly as [typing_ind_env] hands [PΓ Σ (Γ ,,, types)]
     over in its two, so [wfl_ren] applies to it directly.  (Upstream's

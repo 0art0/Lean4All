@@ -7,9 +7,9 @@
     same per-extension transport lemmas, same single pass through
     [PCUICCumulSize.typing_cumulSpec0_ind].  The duplication between the three
     is a decision, not an oversight; removing it would mean an abstract
-    framework over renaming, instantiation and context conversion, which the
-    project's experts have declined on the grounds that the sigma calculus
-    already serves that purpose.
+    framework over renaming, instantiation and context conversion, which has
+    been declined on the grounds that the sigma calculus already serves that
+    purpose.
 
     ** What is taken on trust
 
@@ -61,8 +61,7 @@
     so openness is never needed: [is_closed_context Γ'], where a rule wants it
     ([cumul_Trans]), comes from [wf_local Σ Γ'] through
     [wf_local_closed_context].  The hypothesis is therefore not part of the
-    statement, which makes these two lemmas strictly stronger than the ones
-    the milestone asked for.
+    statement.
 
     ** Which family of [PCUICCumulSize] helpers fits
 
@@ -73,14 +72,12 @@
     [*_conj_impl] family is unusable, and the [*_conj_map] family, whose
     implication fixes [Gamma] and lands in a separate target context [Delta],
     is the one that fits, with the term map [h] taken to be the identity.
-    What the diagnosis in the task got right is that the two families split on
-    whether the client moves the context; what it got wrong is which side of
-    that split "context-fixed" means.  [ConjImplHelpers] fits a client whose
-    TARGET RELATION is uniform in the context (environment weakening, whose
-    conclusion holds at every context at once); a client that keeps the terms
-    fixed but moves the context is on the [ConjMapHelpers] side.
+    The two families split on whether the TARGET RELATION is uniform in the
+    context: [ConjImplHelpers] fits a client whose conclusion holds at every
+    context at once (environment weakening), while a client that keeps the
+    terms fixed but moves the context is on the [ConjMapHelpers] side.
 
-    In the event neither family is used at all.  At the identity map the
+    Neither family is used in the end.  At the identity map the
     [*_conj_map] statements return [map h l], [judgment_map h j],
     [map_decl h d], none of which is convertible to its argument, so every
     call site would have to undo the identity map by rewriting first.  Each
