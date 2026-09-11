@@ -16,11 +16,7 @@
       [wh_rel], which unfolds the body stored at a variable, and [whne_tRel]
       is blocked exactly when there is none.  The types may move, which is
       what the client needs; only the bodies are pinned.  [cd_eta_fun] extends
-      by a [vass], so this costs it nothing.
-
-    TO_REVIEW.md section 13 recorded a third obstruction, [cn_Rel] reading its
-    inferred type off the context.  It is gone: that rule now takes its type
-    from a typing premise. *)
+      by a [vass], so this costs it nothing. *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -308,7 +304,7 @@ Proof using wfΣ.
       exact (ctx_change_snoc (decl := vass na a) h
                (lift_sorting_forget_univ (lt_ccx h hj))).
 
-  (* --- cd_Ind.  The spine premise is a [conv_spine] now, so it moves by
+  (* --- cd_Ind.  The spine premise is a [conv_spine], so it moves by
          [conv_spine_all_move]: the comparisons by their induction
          hypotheses, and the per-argument sorting of the head's telescope by
          [ty_cc], the same transport the two typing premises use. ---------- *)

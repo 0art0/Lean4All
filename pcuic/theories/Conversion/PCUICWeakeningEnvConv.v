@@ -137,7 +137,7 @@ Proof using P cf.
 Qed.
 
 (* [weakening_env_red1] dropped: in this fork [red1] takes a [global_env_ext]
-   and [red1_ind_all] no longer exists (reduction theory is deleted), so the
-   upstream statement/proof does not typecheck.  Nothing in stage 0 needs it. *)
+   and [red1_ind_all] does not exist (the reduction theory is not part of this
+   branch), so the upstream statement and proof do not typecheck. *)
 
 End ExtendsWf.

@@ -22,9 +22,7 @@
     commented out in PCUICTyping.v, so a primitive has no typing rule at all
     and therefore no type at all.  The remaining two are parked here, each
     stated at the term whose typing is to be refuted, so that the subject is
-    quantified in the PREMISE and not in the conclusion alone; that is the
-    shape of hypothesis this development has been burned by four times, and it
-    is why these are written this way.
+    quantified in the PREMISE and not in the conclusion alone.
 
     All three are true for the same reason and none of them is about
     conversion.  A lambda's type is a product up to a conversion chain, a
@@ -226,10 +224,7 @@ Definition no_prim_at_sort : Type :=
   forall Γ p S, Σ ;;; Γ |- tPrim p : tSort S -> False.
 
 (** The statement is [WhnfTypeShapeStatement] of
-    Conversion/PCUICOpenStatements.v.  It used to be restated here, word for
-    word, so that this file would not depend on
-    Conversion/PCUICAlgoConvComplete.v, which defined it; the two copies were
-    byte for byte identical and are now one. *)
+    Conversion/PCUICOpenStatements.v. *)
 
 (** [no_prim_at_sort] is PROVED, and for a reason worth stating: [type_Prim]
     is commented out on this branch (see PCUICTyping.v, where the comment
@@ -275,12 +270,7 @@ Definition no_cofix_chain_to_sort : Type :=
     [ind_arity_type_of_constructor].  So the cofixpoint half of
     [whnf_type_shape] reduces to [arity_reach_not_sort], the SAME single
     residue the constructor half already reduces to, rather than to the pair
-    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv].
-
-    That is what makes discharging [WhnfTypeShapeStatement] worth doing: it
-    was one statement out and three in, and it is now one out and one in, the
-    one being the LAMBDA residue, which is genuinely open and genuinely
-    smaller. *)
+    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv]. *)
 Lemma cofix_spine_type_arity_reach {Γ T} :
   cofix_spine_type Σ Γ T -> @arity_reach cf Σ Γ T.
 Proof using wfΣ.
@@ -356,13 +346,7 @@ Qed.
     [no_ctor_spine_type_at_sort] and [no_cofix_spine_at_sort], now reduce to
     the SAME single residue, [arity_reach_not_sort], which every consumer of
     this statement already assumes.  So the whole statement costs exactly one
-    thing that is not already assumed: the LAMBDA residue.
-
-    That is the difference between a discharge that is worth making and one
-    that is not.  Before the cofixpoint induction above, discharging this
-    statement traded one assumption for three, since the cofixpoint half went
-    through [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv], which
-    nothing else assumed.  Now it trades one for one. *)
+    thing that is not already assumed: the LAMBDA residue. *)
 (** The conversion half, and the only thing [cd_Sort] still costs.  See the
     note above for the two phrasings that are refutable and why this one is
     stated at the chain's endpoint instead. *)

@@ -32,17 +32,16 @@
 
     ** What is assumed
 
-    NOTHING.  This file used to park one case of [whred1_rename], the
-    [wh_iota_irrel] step, whose reduct is a projection list built by
-    [make_projections]; the four SHAPE equations that case needs do not
-    follow from the rule's own premises, and the natural strengthening of the
-    rule is refutable (section 84 of TO_REVIEW.md).  The repair is in
-    [whred1_rename] itself, which now carries a TYPING of its subject rather
-    than the bare closedness: [PCUICAlgoConvRenameIota.typing_tCase_shape]
-    reads all four equations off [type_Case], and
+    NOTHING.  The one case that needs more than its rule's own premises is the
+    [wh_iota_irrel] step of [whred1_rename], whose reduct is a projection list
+    built by [make_projections]: the four SHAPE equations it needs do not
+    follow from those premises, and the natural strengthening of the rule is
+    refutable.  So [whred1_rename] carries a TYPING of its subject rather than
+    the bare closedness: [PCUICAlgoConvRenameIota.typing_tCase_shape] reads
+    all four equations off [type_Case], and
     [whred1_rename_iota_irrel_prem] closes the case outright.
 
-    So everything here is proved over [wf Σ], and in particular the four
+    Everything here is therefore proved over [wf Σ], and in particular the four
     judgement induction uses no open statement of PCUICAlgoConv.v.  That
     matters for the intended client, symmetry (O5): (O5) is one of the
     ingredients of (O8), so a weakening lemma resting on (O8) would be
@@ -169,15 +168,14 @@ Proof.
 Qed.
 
 (* ========================================================================== *)
-(** * The case [whred1_rename] used to park, kept as a record                 *)
+(** * What the [wh_iota_irrel] case asks for, on record                       *)
 (* ========================================================================== *)
 
-(** NOTHING BELOW IS ASSUMED ANY MORE.  [whred1_rename] proves the
-    [wh_iota_irrel] case outright, because it carries a TYPING of its subject;
-    the two definitions and the lemma in this section are what the file
-    assumed while it carried only closedness, and they are kept because they
-    record, in statements rather than in prose, exactly what the closedness
-    premise was short of.  Nothing refers to them.
+(** NOTHING BELOW IS ASSUMED.  [whred1_rename] proves the [wh_iota_irrel]
+    case outright, because it carries a TYPING of its subject.  The two
+    definitions and the lemma in this section record, in statements rather
+    than in prose, exactly what a bare closedness premise is short of, and
+    nothing refers to them.
 
     [wh_iota_irrel] is the strategy's restriction of
     [PCUICReduction.red_iota_irrel]; see the header of
@@ -189,25 +187,24 @@ Qed.
     from being reused verbatim is that it reads its openness facts off
     [type_Case]'s side conditions, through [case_open_facts_typing], and
     [wh_iota_irrel] carries [PCUICReduction.red_iota_irrel]'s premises only.
-    So discharging it means either giving the rule [case_side_conditions] and
-    [case_branch_typing] as premises, which is the whole of [type_Case] on a
-    reduction rule, or recovering them from a typing of the subject.  The
-    second is what [whred1_rename] now does, through
+    So there are two ways to close it: give the rule [case_side_conditions]
+    and [case_branch_typing] as premises, which is the whole of [type_Case] on
+    a reduction rule, or recover them from a typing of the subject.
+    [whred1_rename] does the second, through
     [PCUICAlgoConvRenameIota.typing_tCase_shape].
 
-    Conversion/PCUICAlgoConvRenameIota.v had settled the first horn of that
-    alternative, and more cheaply than it sounds: what
-    [cumul_iota_irrel_rename] reads off the side conditions is used only
-    through FOUR LENGTHS, the parameter count, the predicate context length,
-    the branch context length and the number of assumptions of the branch
-    context, so the commutation lemmas are restated over those alone.  What
-    stayed open, until the typing arrived, was the four lengths themselves.
+    Either way the cost is small, because what [cumul_iota_irrel_rename] reads
+    off the side conditions is used only through FOUR LENGTHS, the parameter
+    count, the predicate context length, the branch context length and the
+    number of assumptions of the branch context; that is why
+    Conversion/PCUICAlgoConvRenameIota.v's commutation lemmas are stated over
+    those alone, as [case_shape].
 
-    Stated as exactly the case it stands for, the step itself being a
-    hypothesis, and with the two components of [ren_change] spelled out so
-    that the statement can be written before that record is: it is a
-    sub-statement of the OLD [whred1_rename], the one that carried
-    [closedn #|Γ| t], hence neither false nor vacuous. *)
+    The statement below is exactly the case it stands for, the step itself
+    being a hypothesis, and with the two components of [ren_change] spelled
+    out so that it can be written before that record is.  It is
+    [whred1_rename] with [closedn #|Γ| t] in place of the typing, restricted
+    to this one step, hence neither false nor vacuous. *)
 Definition whred1_rename_iota_irrel {cf : checker_flags}
   (Σ : global_env_ext) : Type :=
   forall Γ Δ f ci mdecl idecl cdecl ind k u args p brs br,
@@ -225,7 +222,7 @@ Definition whred1_rename_iota_irrel {cf : checker_flags}
     Σ ;;; Δ |- rename f (tCase ci p (mkApps (tConstruct ind k u) args) brs)
            ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
 
-(** ** Why closedness was not enough
+(** ** Why closedness is not enough
 
     The four shape equations of [PCUICAlgoConvRenameIota.case_shape] are the
     only thing the case needs beyond the rule's own premises, and
@@ -235,17 +232,17 @@ Definition whred1_rename_iota_irrel {cf : checker_flags}
     [pcontext] is empty satisfies the [declared_inductive], the typing of the
     constructor spine, the [is_irrelevant], the two [nth_error]s, the
     [wf_local] and the conversion, while [#|pcontext p| = S #|ind_indices
-    idecl|] fails; so an assumption saying that the shape follows from the
-    premises alone is refutable, and none was ever made.  A TYPING of the
-    subject does pin them, which is why [whred1_rename] carries one.
+    idecl|] fails.  So any statement saying that the shape follows from the
+    premises alone is REFUTABLE, and none is made.  A TYPING of the subject
+    does pin the four equations, which is why [whred1_rename] carries one.
 
-    What was assumed in the meantime is the COMPLEMENTARY CASE of the
-    statement itself: [whred1_rename_iota_irrel_illshaped] is
+    What a closedness premise leaves open is therefore only the COMPLEMENTARY
+    CASE: [whred1_rename_iota_irrel_illshaped] is
     [whred1_rename_iota_irrel] with the extra premise that the shape
     equations do NOT hold.  Being a restriction of the statement it wants, it
     is neither false nor vacuous, and it is tied to exactly the same data.
     [whred1_rename_iota_irrel_of_illshaped] below turns it back into
-    [whred1_rename_iota_irrel].  Both are now unused. *)
+    [whred1_rename_iota_irrel].  Neither is used. *)
 Definition whred1_rename_iota_irrel_illshaped {cf : checker_flags}
   (Σ : global_env_ext) : Type :=
   forall Γ Δ f ci mdecl idecl cdecl ind k u args p brs br,
@@ -492,10 +489,11 @@ Proof using wfΣ. intro h. exact (snd (whne_whnf_rename h) t). Qed.
 
     What the typing buys is the [wh_iota_irrel] case.  That rule carries
     [red_iota_irrel]'s premises only, and they do NOT pin the four numbers
-    Conversion/PCUICAlgoConvRenameIota.v's [case_shape] asks for; section 84
-    of TO_REVIEW.md records the counterexample and why adding them to the
-    RULE would be the wrong trade.  [typing_tCase_shape] reads all four off
-    [type_Case] instead, so the case closes outright and nothing is parked.
+    Conversion/PCUICAlgoConvRenameIota.v's [case_shape] asks for: the record
+    above has the counterexample, and pinning them in the RULE would put the
+    whole of [type_Case]'s side conditions on a reduction rule.
+    [typing_tCase_shape] reads all four off [type_Case] instead, so the case
+    closes outright and nothing is assumed.
 
     The typing is carried as [∑ T, Σ ;;; Γ |- t : T] through the induction,
     because the congruence rules step in a SUBTERM whose type is not the

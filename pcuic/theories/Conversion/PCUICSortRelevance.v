@@ -251,10 +251,10 @@ Proof. intros h. apply mkApps_eq_sort in h as [_ h]. discriminate. Qed.
     with one at [tSort s], and [cumulSpec0] has no rule composing conversions
     at different type indices.
 
-    [sort_conv_relevance] is route 1 of the brief.  Its [cumul_Trans] case has
-    an intermediate term about which nothing is known, and which by section 4
-    need not be a sort; its [cumul_PI] case is [sort_not_irrelevant] itself at
-    an arbitrary type.
+    [sort_conv_relevance] says that a conversion between two sorts equates
+    their relevance.  Its [cumul_Trans] case has an intermediate term about
+    which nothing is known, and which by section 4 need not be a sort; its
+    [cumul_PI] case is [sort_not_irrelevant] itself at an arbitrary type.
 
     Section 7 replaces both by one hypothesis, and proves the reduction. *)
 (* ------------------------------------------------------------------ *)

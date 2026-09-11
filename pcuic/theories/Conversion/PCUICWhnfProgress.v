@@ -33,11 +33,9 @@
     - [whb_fix], the same at the recursive argument of a fixpoint waiting for
       it.
 
-    So the residue is one canonicity statement plus the relevance premises.
-    Those premises are exactly what TO_REVIEW.md records Nicolas as revising in
-    [cumul_fix]: as they stand the relevance is asked of the type of the
-    fixpoint application, and it is the type of the structural argument that
-    the strategy would need. *)
+    So the residue is one canonicity statement plus the relevance premises of
+    [wh_iota] and of [cumul_fix], each of which asks relevance of the type of
+    the term being matched on. *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.

@@ -47,14 +47,14 @@ Qed.
     be [on_free_vars]-good for [P] itself, and the induction runs at a fixed
     predicate.
 
-    (Before the [lift0] was added the substituted term sat directly in the
-    predicate slot, so [proj_list] had to be good for [P] and for every
-    iterated [shiftnP #|pcontext|] of it.  Since
+    Without that [lift0] the substituted term would sit directly in the
+    predicate slot, so [proj_list] would have to be good for [P] and for every
+    iterated [shiftnP #|pcontext|] of it; since
     [on_free_vars P t -> on_free_vars (shiftnP k P) t] is not valid for an
-    arbitrary [P], that forced a [down_closedP] side condition and a chain of
-    weakening steps.  Both are gone.) *)
+    arbitrary [P], that would force a [down_closedP] side condition and a chain
+    of weakening steps. *)
 
-(** The hypothesis on the entries is now just [on_free_vars_ctx P ctx_args]:
+(** The hypothesis on the entries is just [on_free_vars_ctx P ctx_args]:
     the type of the [i]-th declaration is open [#|ctx_args| - S i] binders
     deeper than [P], which is what [on_free_vars_ctx] says, and
     [on_free_vars_expand_lets_k] turns that into openness of

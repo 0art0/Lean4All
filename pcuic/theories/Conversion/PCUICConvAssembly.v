@@ -50,10 +50,9 @@ Context (vgp : @IndParamsEnvStatement cf).
 Context (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
         (hrelidx : forall Σ : global_env_ext, wf Σ ->
             relevance_indices_independent Σ)
-        (* Added when [wh_iota_irrel] entered the strategy: the rule chooses
-           its own index list and [type_Case] has its own, so the irrelevance
-           and branch type premises have to move between them.  Same shape as
-           [hrelidx]. *)
+        (* For [wh_iota_irrel]: the rule chooses its own index list and
+           [type_Case] has its own, so the irrelevance and branch type premises
+           have to move between them.  Same shape as [hrelidx]. *)
         (hiotaidx : forall Σ : global_env_ext, wf Σ ->
             iota_irrel_indices_independent Σ).
 
@@ -67,23 +66,20 @@ Context (hCtorParams : forall Σ : global_env_ext, wf Σ ->
             @record_proj_telescope cf Σ).
 
 (** (O10)'s third half, [record_eta_ctor_spine] of
-    Conversion/PCUICAlgoConvSound.v.  It is new: [cumul_Construct] no longer
-    compares a spine, so the rebuilt record constructor has to be reached from
-    the bare head by a chain of [cumul_App]s, and this is that chain.  It
-    REPLACES the [∑ typs, All3 ...] half of [record_eta_spine], which was a
-    free list of argument types tied to nothing; see the comment at the
-    statement. *)
+    Conversion/PCUICAlgoConvSound.v.  [cumul_Construct] does not compare a
+    spine, so the rebuilt record constructor has to be reached from the bare
+    head by a chain of [cumul_App]s, and this is that chain. *)
 Context (hCtorSpine : forall Σ : global_env_ext, wf Σ ->
             @record_eta_ctor_spine cf Σ).
 
-(** [cumul_typing_gaps] of PCUICCumulTyping.v: the twelve named obligations
+(** [cumul_typing_gaps] of PCUICCumulTyping.v: the named obligations
     [cumulSpec0_typing] rests on, i.e. what it takes to read typings of the
     two sides off a declarative conversion.  Taken as one record because that
     is how [cumulSpec0_typing] and its clients consume it.
 
     NOT independent of [vgp]: its first field is [validity_global], which
-    [assembled_validity_global] below produces from [vgp] alone.  The other
-    eleven are genuinely open here, though PCUICIotaTyping.v and
+    [assembled_validity_global] below produces from [vgp] alone.  Its other
+    fields are genuinely open here, though PCUICIotaTyping.v and
     PCUICCongrRight.v reduce several of them further, to statements about a
     constructor spine; wiring those reductions into a builder for this record
     is a separate piece of assembly and is not done here. *)
@@ -110,8 +106,12 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
       on which sorting derivation is used;
     - [hProjIndices]: the [cd_eta_record] residue of (O4), a comparison of the
       two TYPE INDICES, for the two parameter spines and the two universe
-      instances that [cd_Ind] relates.  It replaces [hProjTypes], which was
-      refuted in Conversion/PCUICSubstAudit.v; see TO_REVIEW.md section 58. *)
+      instances that [cd_Ind] relates.  The looser shape that compares the two
+      full PROJECTION TYPES, with the two parameter spines unrelated, is
+      REFUTABLE: by [proj_types_refutes] of Conversion/PCUICSubstAudit.v it
+      makes every comparison of two projections of the same name vacuous.
+      This statement avoids it because the spines it relates are tied to each
+      other by [cd_Ind]. *)
 Context (hConstructReindex : @ConstructReindexEnvStatement cf).
 
 Context (hCoFixReindex : @CoFixReindexEnvStatement cf).
@@ -194,27 +194,18 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps h
            assembled_conv_type_independence).
 Qed.
 
-(** (O3) in the form the consuming files USED to assume, and the reason this
-    lemma exists at all.  None of them assumes it any more: each one applies
-    [algo_impl_spec_check_of] of Conversion/PCUICSoundnessOf.v, which this file
-    cannot serve because it requires Conversion/PCUICAlgoConvType.v and hence
-    Conversion/PCUICAlgoConvSubst.v.  The lemma is kept because the comparison
-    below is what settled the classification.
+(** (O3) in the CHECK form, which carries NEITHER [wf Σ] NOR [wf_local Σ Γ],
+    while [AlgoImpliesSpecStatement] above carries both.  The check form is
+    therefore formally STRONGER, and this lemma is what shows the difference
+    costs nothing: [wf Σ] is a section hypothesis wherever the statement is
+    used, and [wf_local Σ Γ] does not have to be supplied at all, since
+    [conv_check_wf_local] reads it off the derivation itself ([cc_red] carries
+    a typing of the type, and typing carries its own well formed context).
 
-    Those files took [AlgoImpliesSpecCheckStatement], which carries NEITHER
-    [wf Σ] NOR [wf_local Σ Γ], while [AlgoImpliesSpecStatement] above carries
-    both.  So what they assumed was formally STRONGER than the theorem meant to
-    discharge it, and classifying it as a restatement rather than as debt was,
-    until this lemma, an unverified claim.  The consolidation of the open
-    statements is what made the mismatch visible: inline, the two shapes sat in
-    different files and nobody compared them.
-
-    It is dischargeable, and cheaply.  [wf Σ] is a section hypothesis wherever
-    the statement is used.  [wf_local Σ Γ] does not have to be supplied at all:
-    it is read off the derivation itself by [conv_check_wf_local], which needs
-    nothing, since [cc_red] carries a typing of the type and typing carries its
-    own well formed context.  So the stronger form is earned rather than
-    assumed. *)
+    The consuming files apply [algo_impl_spec_check_of] of
+    Conversion/PCUICSoundnessOf.v rather than this lemma, which cannot serve
+    them because it requires Conversion/PCUICAlgoConvType.v and hence
+    Conversion/PCUICAlgoConvSubst.v. *)
 Theorem assembled_algo_impl_spec_check (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps
@@ -235,8 +226,8 @@ Qed.
     [AlgoImpliesSpecCheckStatement] and [AlgoImpliesSpecWhnfStatement] of
     Conversion/PCUICOpenStatements.v are.  Written here as applications of
     Conversion/PCUICSoundnessOf.v rather than as a second copy of the wiring,
-    so that the two files cannot drift: that file is the one the seven
-    consuming files use, since this one is out of their reach. *)
+    so that the two files cannot drift: that file is the one the consuming
+    files use, since this one is out of their reach. *)
 Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ :=
   @algo_impl_spec_check_of cf Σ wfΣ (assembled_validity_gaps Σ wfΣ)
@@ -308,9 +299,8 @@ Qed.
 (*  (O5), symmetry at [Conv], would fit here: Conversion/PCUICAlgoConvSym.v    *)
 (*  proves it under [relevance_exclusive], [no_sort_at_sProp],                 *)
 (*  [cumul_typing_gaps] and (O1) at [whred1], and every one of those is        *)
-(*  already a hypothesis of this section or assembled above.  It is left out   *)
-(*  because that file is being changed concurrently; wiring it is a one-line   *)
-(*  addition once it settles.                                                  *)
+(*  already a hypothesis of this section or assembled above.  Wiring it is     *)
+(*  a one-line addition, not done here.                                        *)
 (* ========================================================================== *)
 
 End Assembly.
@@ -318,43 +308,44 @@ End Assembly.
 (* ========================================================================== *)
 (** * The true surface                                                        *)
 (*                                                                            *)
-(*  Named hypotheses per assembled statement.  [vgp] is now a SINGLE fact,     *)
+(*  Named hypotheses per assembled statement.  [vgp] is a SINGLE fact,         *)
 (*  about the parameters of an applied inductive: the other two fields of      *)
 (*  [validity_gaps] are proved, the case predicate's spine by                  *)
 (*  [case_predicate_spine_subst] and the projection's stored type by           *)
 (*  [projection_type_valid], the latter under no hypothesis at all.            *)
 (*                                                                            *)
 (*  assembled_eta_record_pairwise   (O10, EtaRecordPairwiseStatement)          *)
-(*      vgp, hCtorParams, hRecordProj                                          *)
+(*      vgp, hCtorParams, hRecordProj, hCtorSpine                              *)
 (*                                                                            *)
 (*  assembled_whred1_cumulSpec      (O2, Whred1CumulSpecStatement)             *)
-(*      vgp, hbeta, hrelidx                                                    *)
+(*      vgp, hbeta, hrelidx, hiotaidx                                          *)
 (*                                                                            *)
 (*  assembled_algo_impl_spec        (O3, AlgoImpliesSpecStatement)             *)
 (*  assembled_neutral_impl_spec     (O3, NeutralImpliesSpecStatement)          *)
-(*      vgp, hbeta, hrelidx, hCtorParams, hRecordProj, gaps, hNeTypeEq         *)
+(*      vgp, hbeta, hrelidx, hiotaidx, hCtorParams, hRecordProj,               *)
+(*      hCtorSpine, gaps, hNeTypeEq                                            *)
 (*                                                                            *)
 (*  assembled_whred1_sr             (O1 at whred1)                             *)
-(*      hbeta, hrelidx, gaps                                                   *)
+(*      hbeta, hrelidx, hiotaidx, gaps                                         *)
 (*                                                                            *)
 (*  assembled_algo_type_conversion  (O4, AlgoTypeConversionStatement)          *)
-(*      vgp, hbeta, hrelidx, hCtorParams, hRecordProj, gaps, hNeTypeEq,        *)
-(*      hRelExcl, hNoSortSProp, hArityReach, hRelUniq, hCoFixReindex,          *)
-(*      hProjIndices                                                          *)
+(*      vgp, hbeta, hrelidx, hiotaidx, hCtorParams, hRecordProj,               *)
+(*      hCtorSpine, gaps, hNeTypeEq, hRelExcl, hNoSortSProp,                   *)
+(*      hArityReach, hRelUniq, hCoFixReindex, hConstructReindex,               *)
+(*      hProjIndices                                                           *)
 (*                                                                            *)
-(*  [cd_CoFix] adds exactly ONE hypothesis to this list, [hCoFixReindex]; the  *)
-(*  other side condition it creates, that a bare cofixpoint is not a type, is  *)
-(*  assembled from [hArityReach], which was already here for the constructor   *)
-(*  case.                                                                     *)
+(*  [cd_CoFix] costs exactly ONE hypothesis here, [hCoFixReindex]; the         *)
+(*  other side condition it creates, that a bare cofixpoint is not a type,     *)
+(*  is assembled from [hArityReach], which the constructor case needs          *)
+(*  anyway.                                                                    *)
 (*                                                                            *)
-(*  Thirteen distinct hypotheses in all.  They are not twelve independent facts: *)
-(*  [gaps] carries a [validity_global] field that [vgp] already produces, so    *)
-(*  a builder for [cumul_typing_gaps] would cut the count.  Nothing here is     *)
-(*  about the algorithmic judgement itself except [hNeTypeEq] and              *)
-(*  [hProjIndices]; the rest is validity, retyping, inductive declarations and *)
-(*  relevance.                                                                 *)
+(*  These are not independent facts: [gaps] carries a [validity_global]        *)
+(*  field that [vgp] already produces, so a builder for                        *)
+(*  [cumul_typing_gaps] would subsume it.  Nothing here is about the           *)
+(*  algorithmic judgement itself except [hNeTypeEq] and [hProjIndices];        *)
+(*  the rest is validity, retyping, inductive declarations and relevance.      *)
 (*                                                                            *)
-(*  [Print Assumptions] on each of the six theorems above reports exactly      *)
+(*  [Print Assumptions] on each of the theorems above reports exactly          *)
 (*  [PCUICCumulativitySpec.guard_checking],                                    *)
 (*  [PCUICGuardCondition.guard_checking_correct] and Rocq's primitive          *)
 (*  int/float/string axioms, and nothing else.  The hypotheses listed above    *)

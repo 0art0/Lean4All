@@ -26,14 +26,8 @@
     through the proof below at all: (O2) turns the step into a typed
     conversion at the SAME type index, and
     [PCUICCumulTyping.cumulSpec0_typing] types the right-hand side of a typed
-    conversion.  It is not used, because it goes through the whole of
-    [cumulSpec0] and so inherits the whole of [cumul_typing_gaps].  The direct
-    proof below says exactly which facts subject reduction for the strategy
-    needs.  [gaps_Ind_right] and [gaps_Construct_right] used to be named here
-    as two fields no strategy step can reach; both have since been deleted
-    from the record, [cumul_Ind] and [cumul_Construct] having lost their
-    argument spines.  [gaps_iota_irrel_rhs] was a third; since
-    [wh_iota_irrel] joined the strategy it is reached, as [wsr_iota_irrel].
+    conversion.  The direct proof below is kept because it says, rule by rule,
+    exactly which facts subject reduction for the strategy needs.
 
     ** The shape of the direct proof
 
@@ -96,9 +90,10 @@ Implicit Types (cf : checker_flags).
 (* ========================================================================== *)
 (** * What subject reduction for the strategy needs                           *)
 (*                                                                            *)
-(*  One field per fact that is not proved on this branch.  Eight of the       *)
-(*  eleven are fields of [PCUICCumulTyping.cumul_typing_gaps], verbatim; the   *)
-(*  other three are (O2), validity, and beta.  See [whred_sr_gaps_of_gaps].    *)
+(*  One field per fact that is not proved on this branch.  Ten of the         *)
+(*  thirteen are the fields of [PCUICCumulTyping.cumul_typing_gaps],          *)
+(*  verbatim; the other three are (O2), beta, and the [wh_iota_irrel] index   *)
+(*  fact.  See [whred_sr_gaps_of_gaps].                                       *)
 (* ========================================================================== *)
 
 Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
@@ -464,7 +459,7 @@ Qed.
 
 (** Every field of [whred_sr_gaps] is a statement that is already assumed
     elsewhere on this branch, so (O1) at [whred1] adds no debt of its own.
-    Nine fields are fields of [cumul_typing_gaps] verbatim; [wsr_step_conv]
+    Ten fields are the fields of [cumul_typing_gaps] verbatim; [wsr_step_conv]
     is (O2), which [whred1_cumulSpec_gen] proves from validity,
     [beta_obligation], [relevance_indices_independent] and
     [iota_irrel_indices_independent]; [wsr_iota_irrel_indices] is the last of
@@ -531,9 +526,8 @@ Proof using wfΣ.
 Qed.
 
 (** (O1) at [whred1] from the three bundles the branch already carries.  It is
-    also, directly, [cumulSpec0_typing] applied to (O2); the point of the
-    direct proof above is that it does not use the three fields of
-    [cumul_typing_gaps] that no strategy step can reach. *)
+    also, directly, [cumulSpec0_typing] applied to (O2); what the direct proof
+    above adds is the rule-by-rule account of which facts are used where. *)
 Corollary whred1_sr_from_named_debt
   (gaps : cumul_typing_gaps Σ)
   (hbeta : beta_obligation Σ)

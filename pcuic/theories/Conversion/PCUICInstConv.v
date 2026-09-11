@@ -47,9 +47,7 @@ Open Scope sigma_scope.
     [subst_instance_to_extended_list] belongs in PCUICUnivSubstitutionConv,
     which has not been ported to this branch yet.  It is reproduced here so
     that this file is self-contained; move it to its proper home once that
-    module lands.  The other three borrowings this block used to carry
-    ([rename_subst_instance], [map2_set_binder_name_fold] and [inst_closed])
-    now come from Conversion/PCUICRenameConv, which is imported above. *)
+    module lands. *)
 
 Lemma subst_instance_to_extended_list u l
   : List.map (subst_instance u) (to_extended_list l)
@@ -1095,10 +1093,9 @@ Qed.
     projection by [lift0 #|pcontext|], and [inst (up k f)] commutes with
     [lift0 k] ([inst_lift]), so the projection list, the scrutinee and the
     parameters are all instantiated by the same [f] at every depth of the
-    recursion.  Before that lift was added to [make_projections] the statement
-    was not expressible at all, exactly as on the renaming side: the projection
-    list occurred at two different binder depths, growing by another
-    [#|pcontext|] at each level.
+    recursion.  That lift is what makes the statement expressible at all, just
+    as on the renaming side: without it the projection list would occur at two
+    different binder depths, growing by another [#|pcontext|] at each level.
 
     [ctx_args] is instantiated by [inst_context], which is the pointwise
     instantiation its entries need: the [i]-th declaration is instantiated by

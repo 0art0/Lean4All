@@ -235,15 +235,14 @@ Qed.
 (** * The shape equations, read off a typing of the [tCase]                   *)
 (* ========================================================================== *)
 
-(** [wh_iota_irrel] does not pin the four numbers, and section 84 of
-    TO_REVIEW.md records why asking it to would be the wrong trade.  A TYPING
-    of the subject does pin them: [type_Case] carries [case_side_conditions]
-    and [case_branch_typing], and [wf_predicate], the branch's
+(** [wh_iota_irrel] does not pin the four numbers.  A TYPING of the subject
+    does pin them: [type_Case] carries [case_side_conditions] and
+    [case_branch_typing], and [wf_predicate], the branch's
     [eq_context_upto_names] and [wf_branches] between them give all four.
 
     PCUICInversion.v is not in [_RocqProject] on this branch (its dependencies
-    are the untyped conversion stack this branch deleted, see section 67), so
-    the inversion is written here, and NARROWLY: only the four numbers
+    are the untyped conversion stack this branch does not build), so the
+    inversion is written here, and NARROWLY: only the four numbers
     [case_shape] asks for are extracted, never the rest of the side
     conditions.  Only two rules can conclude at a [tCase], [type_Case] and
     [type_Cumul], and the second only threads the induction hypothesis

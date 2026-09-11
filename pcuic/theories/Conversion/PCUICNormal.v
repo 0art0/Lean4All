@@ -28,23 +28,23 @@
     irrelevant type, IS a strategy step here, in a restricted form:
     [wh_iota_irrel] fires only on a CONSTRUCTOR spine.
 
-    An earlier version of this file left the rule out altogether, on two
-    grounds.  The first stands: [red_iota_irrel] applies to an arbitrary
-    scrutinee, so as stated it overlaps with the [wh_case] congruence and with
-    [wh_cofix_case], and no deterministic relation can contain it.  The second
-    was WRONG, and it is worth recording why, since it is what left a hole in
-    the classification.  It said that proof irrelevance is not a reduction in
-    the operational sense, the algorithmic conversion handling it at the
-    comparison layer in [cd_PI].  But [cd_PI] asks that the type OF THE
-    COMPARISON be irrelevant, whereas [cumul_iota_irrel] asks that the type of
-    the SCRUTINEE be irrelevant and says nothing about the type of the match.
-    In the case where the scrutinee is irrelevant and the [tCase] itself is
-    RELEVANT, [cd_PI] does not apply at all and the match genuinely has to
-    compute: it projects the fields of the single constructor out of the
-    scrutinee, which is sound precisely because a proposition has one
-    constructor, so no case analysis is performed.  Leaving that out made a
-    well typed [tCase] on a constructor spine of irrelevant type neither
-    reducible ([wh_iota] asks for a RELEVANT scrutinee type) nor a normal form.
+    The rule cannot be taken verbatim: [red_iota_irrel] applies to an
+    arbitrary scrutinee, so as stated it overlaps with the [wh_case]
+    congruence and with [wh_cofix_case], and no deterministic relation can
+    contain it.  Nor can it be dropped, and that is worth spelling out,
+    because the tempting argument for dropping it is WRONG.  The argument says
+    that proof irrelevance is not a reduction in the operational sense, the
+    algorithmic conversion handling it at the comparison layer in [cd_PI].
+    But [cd_PI] asks that the type OF THE COMPARISON be irrelevant, whereas
+    [cumul_iota_irrel] asks that the type of the SCRUTINEE be irrelevant and
+    says nothing about the type of the match.  Where the scrutinee is
+    irrelevant and the [tCase] itself is RELEVANT, [cd_PI] does not apply at
+    all and the match genuinely has to compute: it projects the fields of the
+    single constructor out of the scrutinee, which is sound precisely because
+    a proposition has one constructor, so no case analysis is performed.
+    Without the rule, a well typed [tCase] on a constructor spine of
+    irrelevant type would be neither reducible ([wh_iota] asks for a RELEVANT
+    scrutinee type) nor a normal form.
 
     So the restriction is about determinism only, and it is the least one that
     buys it.  Firing at a constructor spine is disjoint from [wh_case] because
@@ -124,10 +124,10 @@ Inductive whne (Γ : context) : term -> Type :=
 (** A stuck fixpoint, in the four ways it can be stuck: no unfolding, too few
     arguments, a recursive argument that is itself neutral, or a recursive
     argument that is a normal form of IRRELEVANT type.  The fourth is what
-    makes [whne] and [whnf] mutual, and it appeared when [wh_fix] moved its
-    relevance premise onto the structural argument: such a fixpoint no longer
-    fires however canonical the argument is, so it is a normal form and the
-    algorithmic conversion has to be able to reach it. *)
+    makes [whne] and [whnf] mutual.  [wh_fix] asks its structural argument to
+    have a RELEVANT type, so such a fixpoint does not fire however canonical
+    that argument is; it is therefore a normal form, and the algorithmic
+    conversion has to be able to reach it. *)
 | whne_tFix_undef mfix idx args :
     unfold_fix mfix idx = None -> whne Γ (mkApps (tFix mfix idx) args)
 | whne_tFix_short mfix idx args narg fn :
@@ -172,10 +172,12 @@ Combined Scheme whne_whnf_mutrect from whne_rect', whnf_rect'.
 
 End Normal.
 
-(** What the missing [whne] case would need; see TO_REVIEW.md.  A term cannot
-    have both a relevant and an irrelevant type.  This is uniqueness of the
-    relevance of a term, which [Conversion/PCUICSortRelevance.v] isolates and
-    which is not available on this branch. *)
+(** Uniqueness of the relevance of a term: it cannot have both a relevant and
+    an irrelevant type.  [Conversion/PCUICSortRelevance.v] isolates it and it
+    is not available on this branch, so it is a hypothesis wherever it is
+    needed.  Determinism needs it to separate [wh_iota] from [wh_iota_irrel],
+    which fire at the same constructor spine and differ only in the relevance
+    of the scrutinee's type. *)
 Definition relevance_exclusive `{checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ a T T', typing Σ Γ a T -> typing Σ Γ a T' ->
     is_relevant typing Σ Γ T -> is_irrelevant typing Σ Γ T' -> False.
@@ -214,7 +216,7 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
    the predicate determines, exactly as [cumul_iota_rel] pins them, and not
    taken at a type [T] of the rule's own choosing.  With a free [T] the two
    rules speak of different types of the same term, and mapping this step onto
-   [cumul_iota_rel] in (O2) needed uniqueness of types to bridge them; unlike
+   [cumul_iota_rel] in (O2) would need uniqueness of types to bridge them; unlike
    [cumul_fix], the premise cannot be moved instead, since the type in question
    is the one the rule concludes at.  Nothing is lost: in a well typed [tCase]
    the scrutinee HAS this type, by [type_Case]. *)
@@ -288,7 +290,7 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
     #|args| = narg ->
     isConstruct_app a = true ->
     (* the structural argument is the last one, and its type is what has to be
-       relevant; see [cumul_fix] and TO_REVIEW.md *)
+       relevant, as in [cumul_fix] *)
     typing Σ Γ a Targ ->
     is_relevant typing Σ Γ Targ ->
     Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a ⇝w mkApps fn (args ++ [a])
@@ -919,7 +921,7 @@ Proof using Type.
   - cbn in e; discriminate e.
 Qed.
 
-(** The two halves are now one mutual induction: the fourth stuck-fixpoint case
+(** The two halves are one mutual induction: the fourth stuck-fixpoint case
     of [whne] carries a [whnf] premise, and what it needs of that argument is
     exactly that a normal form does not step. *)
 Lemma whne_whnf_whred1 Γ :
@@ -1004,8 +1006,8 @@ End NoStepWhnf.
 (* ========================================================================== *)
 (** * A term has at most one weak head normal form                            *)
 (*                                                                            *)
-(*  The theorem this file exists for.  It is what [cd_ne] of (O4) was waiting  *)
-(*  on, and it replaces confluence of [red1] there.                            *)
+(*  The theorem this file exists for.  It is what [cd_ne] of (O4) needs, and  *)
+(*  it replaces confluence of [red1] there.                                   *)
 (* ========================================================================== *)
 
 Section Unique.
@@ -1067,8 +1069,8 @@ Section ContextChange.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The two go together, because the fourth stuck-fixpoint case of [whne]
-    carries a [whnf] premise.  And unlike before they need the decorated
-    relation, because that case also carries a typing derivation. *)
+    carries a [whnf] premise.  They need the decorated relation, because that
+    case also carries a typing derivation. *)
 Lemma whne_whnf_ctx {Γ Δ} :
   cumul_ctx Σ Δ Γ -> wf_local Σ Δ -> ctx_bodies_eq Δ Γ ->
   (forall t, whne Σ Γ t -> whne Σ Δ t) × (forall t, whnf Σ Γ t -> whnf Σ Δ t).
