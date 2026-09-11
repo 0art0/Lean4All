@@ -646,9 +646,8 @@ Qed.
     None of the following needs [type_inst] or the substitution theorem, so it
     is kept here.  [usubst_well_subst] in particular is the second half of the
     bridge: together with [subslet_usubst] it is what [subslet_well_subst] is
-    assembled from.  That last lemma was blocked on weakening for typing
-    ([Typing/PCUICWeakeningTyp.shift_typing]), which has now landed, so it is
-    proved below. *)
+    assembled from.  That last lemma needs weakening for typing
+    ([Typing/PCUICWeakeningTyp.shift_typing]), and is proved below. *)
 
 Lemma typed_subst `{checker_flags} Σ Γ t T n k :
   wf Σ.1 -> k >= #|Γ| ->

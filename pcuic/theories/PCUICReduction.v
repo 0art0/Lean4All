@@ -51,10 +51,10 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
 
 (** Case (relevant and irrelevant) *)
 (* [T] is the TYPE of the scrutinee, as in [cumul_iota_rel], not a reduct of
-   it.  Written with the reduction notation, as it was, the rule demanded that
-   the scrutinee reduce, so iota never fired on a scrutinee already in normal
-   form, and [is_relevant typing Σ Γ T] constrained a reduct rather than the
-   type whose relevance the rule is about. *)
+   it.  Writing it with the reduction notation instead would demand that the
+   scrutinee reduce, so iota would never fire on a scrutinee already in normal
+   form, and [is_relevant typing Σ Γ T] would constrain a reduct rather than
+   the type whose relevance the rule is about. *)
 | red_iota_rel ci c u args p brs br T :
     typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) T ->
     is_relevant typing Σ Γ T ->
@@ -93,7 +93,8 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
 (** Fix unfolding, with guard *)
 (* The relevance is about the type of the STRUCTURAL ARGUMENT, not of the
    fixpoint application; kept in step with [cumul_fix], whose premise this
-   mirrors, and see TO_REVIEW.md for why that is the right type. *)
+   mirrors.  What decides whether the recursive call may fire is the argument
+   being matched on, exactly as [red_iota_rel] asks it of the scrutinee. *)
 | red_fix mfix idx args narg fn arg Targ :
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg args = true ->

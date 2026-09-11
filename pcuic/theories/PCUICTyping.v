@@ -34,8 +34,8 @@ Fixpoint isArity T :=
   | _ => false
   end.
 
-(* [type_of_constructor] moved to PCUICAst.v, which is upstream of
-   PCUICCumulativitySpec.v where [cumul_Construct] now needs it. *)
+(* [type_of_constructor] is defined in PCUICAst.v, which is upstream of
+   PCUICCumulativitySpec.v where [cumul_Construct] needs it. *)
 
 (** ** Typing relation *)
 
@@ -164,9 +164,10 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
 (* Primitive types are commented out for now, and can be restored when needed.
 
    The reason is not that they are hard to type, but that cumulSpec0 has no
-   congruence for them.  cumul_Prim was already commented out when this branch
-   was made, so type_Prim was the one typing rule with no matching rule of the
-   conversion relation.  That gap blocks the universe instance congruence,
+   congruence for them.  cumul_Prim is commented out in
+   PCUICCumulativitySpec.v, so type_Prim would be the one typing rule with no
+   matching rule of the conversion relation.  That gap blocks the universe
+   instance congruence,
 
      (Sigma.1,univs) ;;; Gamma |- t : T ->
      cmp_universe_instance (eq_universe Sigma) ui ui' ->
@@ -192,7 +193,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
    and the rule should then conclude at prim_type p prim_ty, as type_Prim did.
 
    Restoring both means a resync of every induction over typing and over
-   cumulSpec0, which at the time of writing is thirteen files in the build.
+   cumulSpec0, i.e. of every file in the build that performs one.
 
 | type_Prim p prim_ty cdecl : forall Σ Γ,
     wf_local Σ Γ ->
@@ -812,9 +813,9 @@ Proof.
           apply (IH ((Σ', udecl); (wfΣ; _; _; _; HT))).
           constructor 1. simpl. subst Σ' Σg; cbn; lia. }
 
-  (* Named explicitly: this used to rely on Rocq's automatic naming, which
-     followed the number of hypotheses introduced above and so moved when
-     type_Prim was removed. *)
+  (* Named explicitly rather than by Rocq's automatic naming, which follows
+     the number of hypotheses introduced above and so moves whenever a typing
+     rule is added or removed. *)
   - assert (X14 : forall Γ t T (Hty : Σ ;;; Γ |- t : T),
                   typing_size Hty < typing_size H ->
                   on_global_env Pj Σ.1 * P Σ Γ t T).

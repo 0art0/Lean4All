@@ -507,10 +507,10 @@ Definition inds ind u (l : list one_inductive_body) :=
   in aux (List.length l).
 
 (** The type of a constructor, with the inductive substitution and the
-    universe instance applied.  This lives here, rather than in
-    PCUICTyping.v where it used to, because PCUICCumulativitySpec.v is
-    UPSTREAM of PCUICTyping.v and [cumul_Construct] states its conclusion
-    type with it. *)
+    universe instance applied.  This lives here rather than in
+    PCUICTyping.v because PCUICCumulativitySpec.v is UPSTREAM of
+    PCUICTyping.v and [cumul_Construct] states its conclusion type with
+    it. *)
 Definition type_of_constructor mdecl (cdecl : constructor_body) (c : inductive * nat) (u : Instance.t) :=
   let mind := inductive_mind (fst c) in
   subst0 (inds mind u mdecl.(ind_bodies)) (subst_instance u (cstr_type cdecl)).
