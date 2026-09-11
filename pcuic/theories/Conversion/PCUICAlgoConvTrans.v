@@ -76,7 +76,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICAlgoConvComplete
      PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
-     PCUICOpenStatements PCUICSoundnessOf.
+     PCUICOpenStatements PCUICSoundnessOf
+     PCUICValidityProj.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -120,11 +121,11 @@ Context (gaps : cumul_typing_gaps Σ).
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
 
-(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+(** Validity's residue, [IndParamsStatement] of PCUICValidityFull.v: three
     statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
     reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
     reconstructed from it, so neither of those is assumed. *)
-Context (vg : validity_gaps Σ).
+Context (vg : @IndParamsStatement cf Σ).
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)

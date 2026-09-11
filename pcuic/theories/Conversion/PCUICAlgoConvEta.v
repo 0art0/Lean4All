@@ -121,7 +121,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICNoBlock
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICSortRelevance
      PCUICValidityFull PCUICAlgoConvSound
-     PCUICOpenStatements PCUICSoundnessOf.
+     PCUICOpenStatements PCUICSoundnessOf
+     PCUICValidityProj PCUICWhredSR.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -171,8 +172,20 @@ Context {cf : checker_flags} {no : normalizing_flags}
 (** (O2). *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
-(** (O1) at [whred1], as Conversion/PCUICWhnfProgress.v states it. *)
-Context (hSR : whred1_subject_reduction (Σ := Σ)).
+(** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests
+    on, and (O2)'s three gaps other than validity. *)
+Context (gaps : cumul_typing_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O1) at [whred1] is NOT assumed: Conversion/PCUICWhredSR.v proves it
+    from exactly the four hypotheses just above, so it is derived. *)
+Let hSR : whred1_subject_reduction (Σ := Σ) :=
+  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx.
 
 (** The five progress residues of Conversion/PCUICNoBlock.v, which is what
     weak head normalisation costs.  [WhnfOfStatement] is not assumed: it is
@@ -189,16 +202,16 @@ Let hWhnfOf : WhnfOfStatement Σ :=
   fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
                  hProd hInd hCase hProj hFix hSR Γ A t.
 
-(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+(** Validity's residue, [IndParamsStatement] of PCUICValidityFull.v: three
     statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
     reduction.  It is the only validity hypothesis of this section: (O3) below
     needs this stronger form, and [validity_global] follows from it in the one
     line just after, so there is nothing to be gained by assuming that too. *)
-Context (vg : validity_gaps Σ).
+Context (vg : @IndParamsStatement cf Σ).
 
 (** Validity's global-head residue, from which [validity_sort] of
     PCUICValidity.v gives a sorting of any type that types something. *)
-Let gv : validity_global Σ := @validity_global_of_gaps cf Σ wfΣ vg.
+Let gv : validity_global Σ := @validity_global_of_ind_params cf Σ wfΣ vg.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hValid : ValidSortStatement Σ.
@@ -245,9 +258,9 @@ Context (hNeTypeEqA : NeTypeEqAlgoStatement).
 
     PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v, so what
     this section takes is that theorem's own hypotheses.  Three of them it
-    already has, [wfΣ], [hrel] and [hSort]; the rest are below, and every one
-    of them is a statement the development already assumes elsewhere. *)
-Context (gaps : cumul_typing_gaps Σ).
+    already has, [wfΣ], [hrel] and [hSort], and [gaps] is declared above with
+    the four that (O1) is derived from; the rest are below, and every one of
+    them is a statement the development already assumes elsewhere. *)
 
 (** The relevance of the sort a type is typed at does not depend on which
     sorting derivation is used. *)
@@ -287,12 +300,6 @@ Let hShape : @WhnfTypeShapeStatement cf Σ :=
     own hypotheses, so that this file can apply them instead of restating
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
-
-(** (O2)'s three gaps other than validity, each documented where it is
-    defined in Conversion/PCUICAlgoConvSound.v. *)
-Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
-        (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
     [record_proj_telescope] of PCUICRecordEta.v, and its third half,

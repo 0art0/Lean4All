@@ -37,7 +37,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
      PCUICSymAudit PCUICAlgoConvType PCUICRecordEta
-     PCUICAlgoConvSound
+     PCUICAlgoConvSound PCUICWhredSR
      PCUICOpenStatements PCUICSoundnessOf.
 
 Set Default Goal Selector "!".
@@ -48,8 +48,21 @@ Context {cf : checker_flags} {no : normalizing_flags}
         {Σ : global_env_ext} {wfΣ : wf Σ} {normΣ : NormalizationIn Σ}
         {hrel : relevance_exclusive Σ}.
 
-(** (O1) at [whred1], which is what [red_typed_to_whnf] consumes. *)
-Context (hSR : whred1_subject_reduction (Σ := Σ)).
+(** The validity lemma's own residue, bundled in PCUICCumulTyping.v.  Every
+    client of [cumulSpec0_typing] has to supply it. *)
+Context (gaps : cumul_typing_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O1) at [whred1], which is what [red_typed_to_whnf] consumes.  It is NOT
+    assumed: Conversion/PCUICWhredSR.v proves it from exactly the four
+    hypotheses just above, so it is derived. *)
+Let hSR : whred1_subject_reduction (Σ := Σ) :=
+  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx.
 
 (** What a well typed BLOCKED term is.  [whnf_or_step] leaves that third
     outcome open because it is typing free; the blocked shapes are either ill
@@ -68,10 +81,6 @@ Context (hProd : no_type_former_at_prod Σ)
         (hProj : proj_ctor_fires Σ)
         (hFix : fix_fires Σ).
 
-(** The validity lemma's own residue, bundled in PCUICCumulTyping.v.  Every
-    client of [cumulSpec0_typing] has to supply it. *)
-Context (gaps : cumul_typing_gaps Σ).
-
 (** A sort is never itself of an irrelevant sort; isolated in
     Conversion/PCUICSortRelevance.v.  It rules out [cd_PI] as the reason two
     TYPES are related, which the product inversion below reports as a third
@@ -80,13 +89,13 @@ Context (hSort : @no_sort_at_sProp cf Σ).
 
 (** Validity, in the form [cn_Rel] needs: the inferred type of a variable is
     itself a type, so the checking layer can be reflexive at it.  What is
-    assumed is only validity's residue, [validity_gaps] of
+    assumed is only validity's residue, [IndParamsStatement] of
     PCUICValidityFull.v, which is three statements about INDUCTIVE
     DECLARATIONS and nothing about conversion or reduction. *)
-Context (vg : validity_gaps Σ).
+Context (vg : @IndParamsStatement cf Σ).
 
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
-  := validity_sort_of_gaps vg.
+  := validity_sort_of_ind_params vg.
 
 
 (** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
@@ -118,12 +127,6 @@ Let hCoFixTy : CoFixTyStatement Σ :=
     own hypotheses, so that this file can apply them instead of restating
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
-
-(** (O2)'s three gaps other than validity, each documented where it is
-    defined in Conversion/PCUICAlgoConvSound.v. *)
-Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
-        (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
     [record_proj_telescope] of PCUICRecordEta.v, and its third half,
@@ -212,7 +215,7 @@ Context (hProjTy : SymProjTyStatement Σ).
     - the typing of the projection type under the record binder is
       [proj_type_under_record_binder] of PCUICValidityProj.v, which is
       [validity_Proj] stopped one substitution short and rests on the two
-      fields of [validity_gaps] this section already assumes as [vg]. *)
+      fields of [IndParamsStatement] this section already assumes as [vg]. *)
 
 Context (hConstSym : ConstSymStatement Σ).
 
@@ -442,7 +445,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     assert (hdi : declared_projection Σ (mkProjection ind nargs i)
                     mdecl idecl cdecl x)
       by (split; [exact (proj1 hd)|split; [exact hx|reflexivity]]).
-    destruct (proj_type_under_record_binder (vg_proj_type vg) (vg_ind_params vg)
+    destruct (proj_type_under_record_binder
+                (@PCUICProjTypeValid.projection_type_valid cf Σ wfΣ) vg
                 hdi ht hlen) as [sx hX].
     exact (eta_record_sym_usable gaps hO3A hO8Ty hO4 hX htu hpr).
 
@@ -768,7 +772,7 @@ Proof using wfΣ hRefl vg.
     rewrite (hmono _ _ hd) in hu'.
     now destruct u'. }
   subst u u'.
-  destruct (validity_sort_of_gaps vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
+  destruct (validity_sort_of_ind_params vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
   exists s. exact (algo_refl hs).
 Qed.
 

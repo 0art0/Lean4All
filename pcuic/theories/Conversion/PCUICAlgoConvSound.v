@@ -12,7 +12,7 @@
 
     Four of them belong to (O2), [whred1_cumulSpec]:
 
-      - [validity_gaps] of PCUICValidityFull.v, for [wh_zeta];
+      - [IndParamsStatement] of PCUICValidityFull.v, for [wh_zeta];
       - [beta_obligation], for [wh_beta];
       - [relevance_indices_independent], for [wh_iota];
       - [iota_irrel_indices_independent], for [wh_iota_irrel].
@@ -100,7 +100,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquali
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICNormal PCUICAlgoConv PCUICGlobalEnv PCUICValidity
      PCUICValidityFull
-     PCUICRenameTyp.
+     PCUICRenameTyp
+     PCUICValidityProj.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 
@@ -627,14 +628,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     unblocks none of the cases above. *)
 (** Validity enters only through [wh_zeta].  Three of its five global-head
     cases are proved on this branch, so what is assumed is the residue,
-    [validity_gaps] of PCUICValidityFull.v: three statements about INDUCTIVE
+    [IndParamsStatement] of PCUICValidityFull.v: three statements about INDUCTIVE
     DECLARATIONS, and nothing about conversion or reduction. *)
-Context (vg : validity_gaps Σ)
+Context (vg : @IndParamsStatement cf Σ)
         (hbeta : beta_obligation Σ)
         (hrel : relevance_indices_independent Σ)
         (hirrel : iota_irrel_indices_independent Σ).
 
-Definition gv : validity_global Σ := validity_global_of_gaps vg.
+Definition gv : validity_global Σ := validity_global_of_ind_params vg.
 
 Lemma whred1_cumulSpec : Whred1CumulSpecAtStatement Σ.
 Proof.
@@ -989,7 +990,7 @@ End Easy.
     parked on.  The statement quantifies over [Σ], so each of them has to be
     assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
-  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (vg : forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ) :
@@ -1003,7 +1004,7 @@ Qed.
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}
-  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (vg : forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1019,7 +1020,7 @@ Qed.
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
 Lemma O3_neutral_impl_spec {cf : checker_flags}
-  (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
+  (vg : forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)

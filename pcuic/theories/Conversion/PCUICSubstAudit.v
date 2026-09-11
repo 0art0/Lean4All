@@ -91,7 +91,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
      PCUICValidity PCUICSubslet PCUICSubstitution
      PCUICSortRelevance PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
-     PCUICAlgoConvSubst.
+     PCUICAlgoConvSubst
+     PCUICValidityProj.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -597,7 +598,7 @@ Qed.
 (** And the missing premise is free at the call site: it is [cd_eta_record]
     rebuilt from the very hypotheses the case introduces, lifted to the
     checking layer by [conv_check_of_whnf].  The type of the record is a type
-    by validity, which [conv_sym_all] already assumes as [validity_gaps]. *)
+    by validity, which [conv_sym_all] already assumes as [IndParamsStatement]. *)
 Lemma eta_record_conv_check
   {Γ pb t u p mdecl idecl cdecl pdecl univ args s} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->

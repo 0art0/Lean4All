@@ -76,7 +76,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICSortRelevance PCUICAlgoConvType PCUICRecordEta PCUICAlgoConvEta
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
      PCUICValidityFull PCUICAlgoConvSound
-     PCUICOpenStatements PCUICSoundnessOf.
+     PCUICOpenStatements PCUICSoundnessOf
+     PCUICValidityProj PCUICWhredSR.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -86,8 +87,25 @@ Context {cf : checker_flags} {no : normalizing_flags}
         {Σ : global_env_ext} {wfΣ : wf Σ} {normΣ : NormalizationIn Σ}
         {hrel : relevance_exclusive Σ}.
 
-(** (O1) at [whred1]. *)
-Context (hSR : whred1_subject_reduction (Σ := Σ)).
+(** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests on.
+    They are what the section takes instead of [SpecTypedStatement]: that
+    statement IS the conclusion of [cumulSpec0_typing], so taking the record
+    the theorem needs and applying it is better than restating it. *)
+Context (gaps : cumul_typing_gaps Σ).
+
+(** (O2)'s three gaps other than validity, each documented where it is
+    defined in Conversion/PCUICAlgoConvSound.v. *)
+Context (hBeta : beta_obligation Σ)
+        (hRelIdx : relevance_indices_independent Σ)
+        (hIotaIdx : iota_irrel_indices_independent Σ).
+
+(** (O1) at [whred1] is NOT assumed: Conversion/PCUICWhredSR.v proves it from
+    exactly the four hypotheses just above, so it is derived.  Assuming it
+    instead would make every result below look as though it rested on subject
+    reduction in its own right, when it rests on [gaps], [hBeta], [hRelIdx]
+    and [hIotaIdx] and on nothing else. *)
+Let hSR : whred1_subject_reduction (Σ := Σ) :=
+  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx.
 
 (** (O2), which [retype_along_red] consumes to move a term along the type's
     reduction. *)
@@ -111,28 +129,22 @@ Let hWhnfOf : WhnfOfStatement Σ :=
   fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
                  hProd hInd hCase hProj hFix hSR Γ A t.
 
-(** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests on.
-    They are what the section takes instead of [SpecTypedStatement]: that
-    statement IS the conclusion of [cumulSpec0_typing], so taking the record
-    the theorem needs and applying it is better than restating it. *)
-Context (gaps : cumul_typing_gaps Σ).
-
 (** [SpecTypedStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed. *)
 Let hSpecTyped : SpecTypedStatement Σ :=
   fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
 
-(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+(** Validity's residue, [IndParamsStatement] of PCUICValidityFull.v: three
     statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
     reduction.  (O3) below needs this stronger form, and [validity_global] is
     derived from it in one line just after, so there is no reason to assume
     both. *)
-Context (vg : validity_gaps Σ).
+Context (vg : @IndParamsStatement cf Σ).
 
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
     that types something. *)
-Let gv : validity_global Σ := @validity_global_of_gaps cf Σ wfΣ vg.
+Let gv : validity_global Σ := @validity_global_of_ind_params cf Σ wfΣ vg.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed.  [validity_sort] gives one field more than the
@@ -170,12 +182,6 @@ Context (hArityReach : @arity_reach_not_sort cf Σ).
     own hypotheses, so that this file can apply them instead of restating
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
-
-(** (O2)'s three gaps other than validity, each documented where it is
-    defined in Conversion/PCUICAlgoConvSound.v. *)
-Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
-        (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
     [record_proj_telescope] of PCUICRecordEta.v, and its third half,
@@ -250,9 +256,9 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     Conversion/PCUICAlgoConvEta.v, whose header explains the measure that
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
-  @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 hSR hProd hInd hCase hProj hFix
-    vg hSort hNeTypeEqA gaps hRelUniq hArityReach hProdChain
-    hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+  @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 gaps hBeta hRelIdx hIotaIdx
+    hProd hInd hCase hProj hFix vg hSort hNeTypeEqA hRelUniq hArityReach
+    hProdChain hCtorParams hRecordProj hCtorSpine hO14
     hConstructReindex hCoFixReindex hProjIndices.
 
 (** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is

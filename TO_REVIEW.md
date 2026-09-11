@@ -4725,6 +4725,65 @@ The note at the end of PCUICConstructSpine.v is sharpened to say this, since it
 previously listed three missing steps without distinguishing the two that are
 mechanical from the one that is open.
 
+### 104. `HEAD`, files stop assuming what the tree already proves
+
+The owner pointed at `PCUICValidityFull.v`, which took `hCaseSpine :
+CaseSpineStatement` although `PCUICCasePredicate.case_predicate_spine_subst`
+proves it and that file was already required, and asked for the pattern to be
+fixed everywhere: a theorem's printed type is how they see what is totally
+closed, so a discharged statement left in a `Context` makes a finished result
+look conditional.
+
+**`PCUICValidityFull.v` now applies both proofs.** `validity_global_of` takes
+ONE hypothesis, `IndParamsStatement`; `type_Case` goes through
+`case_predicate_spine_subst` and `type_Proj` through
+`PCUICProjTypeValid.projection_type_valid`, both applied rather than assumed.
+
+**The `validity_gaps` record is gone.** Two of its three fields had been proved
+since it was written, and a bundle whose fields are discharged makes a closed
+result look open in every type that mentions it. Its fourteen consumers now take
+`@IndParamsStatement cf Σ` directly, and `validity_global_of_gaps` and its two
+companions are `validity_global_of_ind_params`, `validity_of_ind_params`,
+`validity_sort_of_ind_params`. `IndParamsEnvStatement` moved to
+PCUICValidityProj.v, beside the statement it lifts, since PCUICValidityFull.v
+needs it upstream of the algorithmic statements file.
+
+**(O1) is derived rather than assumed in the three files that can.**
+`whred1_sr_from_named_debt` of Conversion/PCUICWhredSR.v proves
+`whred1_subject_reduction` from `cumul_typing_gaps`, `beta_obligation`,
+`relevance_indices_independent` and `iota_irrel_indices_independent`, and
+`PCUICAlgoConvComplete.v`, `PCUICAlgoConvEta.v` and `PCUICAlgoConvSym.v` already
+assume all four. Each now declares those four first and binds `hSR` as a `Let`.
+That required moving section variables, which changed `neutral_at_prod`'s
+positional argument order; the compiler caught it and the application was
+rewritten against the new signature.
+
+`PCUICNoBlock.v` still assumes (O1) on purpose: it has none of the four, so
+deriving it there would mean adding four hypotheses to remove one.
+
+**What the headline types say now.** `conv_check_sym` lost two hypotheses:
+`whred1_subject_reduction` is gone outright, and `validity_gaps Σ`, a three field
+record, became `PCUICValidityProj.IndParamsStatement`, one fact. The same holds
+for `complete_Proj` and `assembled_algo_impl_spec`. This is the first change in
+this run that deliberately MOVES those types rather than preserving them, and
+that is the point of it.
+
+**The sweep, so this does not need a second message.** A script collected every
+`Definition X : Type` in `pcuic/theories`, every place one is concluded by a
+`Theorem`/`Lemma`, and every place one is taken by a `Context`, and intersected
+the last two. Seven pairs survive and every one is legitimate:
+
+- `CaseSpineStatement` in PCUICValidityCase.v and `ProjTypeStatement` in
+  PCUICValidityProj.v are structural, the file that proves each being
+  DOWNSTREAM of the file that states it;
+- `IndParamsStatement`, `NeTypeEqAlgoStatement` and `arity_reach_not_sort` have
+  only CONDITIONAL proofs, each resting on statements that are themselves open;
+- `no_prod_chain_to_sort` is a false positive of the script, which matched
+  `no_lambda_at_sort_from`, a lemma that CONSUMES it;
+- `whred1_subject_reduction` in PCUICNoBlock.v is the deliberate case above.
+
+Both builds exit 0.
+
 ---
 
 ## Current state of affairs, 2026-09-10

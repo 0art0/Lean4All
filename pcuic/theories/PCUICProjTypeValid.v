@@ -1277,7 +1277,7 @@ End DeclaredProjections.
 (* ========================================================================== *)
 (** * 10. The statement PCUICValidityProj.v and PCUICValidityFull.v assume    *)
 (*                                                                            *)
-(*  [hProjType] of PCUICValidityProj.v and [vg_proj_type] of                  *)
+(*  [hProjType] of PCUICValidityProj.v, which PCUICValidityFull.v now         *)
 (*  PCUICValidityFull.v, verbatim, and unconditionally.                       *)
 (* ========================================================================== *)
 

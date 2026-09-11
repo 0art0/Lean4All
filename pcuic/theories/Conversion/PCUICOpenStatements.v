@@ -39,7 +39,7 @@
     Statements already carried by a named [Definition] elsewhere are left
     where they are, since they are already references rather than inline
     blocks: the nine of PCUICOpenStatementsCore.v, which is the upstream half
-    of this file and holds what the TYPING layer assumes, [validity_gaps] and
+    of this file and holds what the TYPING layer assumes, [IndParamsStatement] and
     [validity_global] (PCUICValidityFull.v, PCUICValidity.v), the five
     progress residues of Conversion/PCUICNoBlock.v, [whred1_subject_reduction]
     (Conversion/PCUICWhnfProgress.v), [no_sort_at_sProp]
@@ -188,7 +188,9 @@
 (*                                              AlgoConvSymFix, AlgoConvType  *)
 (*  IrrelFiresStatement            REDUCTION    PCUICConstructSpine           *)
 (*                                              (hIrrelFires)                 *)
-(*  IndParamsEnvStatement          REDUCTION    PCUICConvAssembly (vgp)       *)
+(*  (IndParamsEnvStatement is defined in PCUICValidityProj.v, beside the      *)
+(*   statement it lifts, since PCUICValidityFull.v needs it upstream of this  *)
+(*   file; PCUICConvAssembly takes it as [vgp].)                              *)
 (*  ConstructReindexEnvStatement   REDUCTION    PCUICConvAssembly             *)
 (*                                              (hConstructReindex)           *)
 (*  CoFixReindexEnvStatement       REDUCTION    PCUICConvAssembly             *)
@@ -263,7 +265,7 @@ Local Open Scope type_scope.
 (*  requiring THIS one: it sits in the Conversion/ layer and mentions the     *)
 (*  four judgements, so it is far downstream of the typing files.  The three  *)
 (*  records [cumul_typing_gaps] (ten fields), [whred_sr_gaps] (thirteen) and  *)
-(*  [validity_gaps] (three) are bundles of named statements and state nothing *)
+(*  [IndParamsStatement] (three) are bundles of named statements and state nothing *)
 (*  of their own; there are exactly three such records and a grep for top-    *)
 (*  level [Record] finds them all.  Nor does any theorem state one: every     *)
 (*  [*EnvStatement] below is the LIFT of its at-one-environment counterpart,  *)
@@ -281,12 +283,20 @@ Local Open Scope type_scope.
 (*  ConvSubstProjStatement         PCUICOpenStatementsCore.v       (G5)       *)
 (*  CaseRightStatement             PCUICOpenStatementsCore.v       (G8)       *)
 (*  BetaRhsStatement               PCUICOpenStatementsCore.v       (G9)       *)
-(*  validity_gaps                  PCUICValidityFull.v (a record, 3 fields,   *)
-(*                                 two of them DISCHARGED)                    *)
+(*  IndParamsStatement             PCUICValidityProj.v; validity's ONE        *)
+(*                                 residue, the other four global head cases  *)
+(*                                 being proved in PCUICValidityFull.v        *)
 (*  Whred1CumulSpecAtStatement     Conversion/PCUICAlgoConv.v   (O2 at one Σ) *)
 (*  validity_global                PCUICValidity.v                 (G1)       *)
 (*  relevance_exclusive            Conversion/PCUICNormal.v                   *)
-(*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1)     *)
+(*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1);    *)
+(*                                 DERIVED, not assumed, in AlgoConvComplete, *)
+(*                                 AlgoConvEta and AlgoConvSym, by            *)
+(*                                 [whred1_sr_from_named_debt] from the four  *)
+(*                                 hypotheses those files already take.  Only *)
+(*                                 PCUICNoBlock.v still assumes it, and there *)
+(*                                 deriving it would mean adding four         *)
+(*                                 hypotheses to remove one.                  *)
 (*  Whred1CumulSpecStatement       Conversion/PCUICAlgoConv.v      (= O2)     *)
 (*  NeTypeEqStatement              Conversion/PCUICAlgoConv.v      (= O14)    *)
 (*  ConvTypeIndependenceStatement  Conversion/PCUICAlgoConv.v                 *)
@@ -403,12 +413,12 @@ Definition SpecTypedStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤S[pb] u : A ->
     (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
 
-(** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v. *)
+(** Validity.  Proved modulo [IndParamsStatement] of PCUICValidityFull.v. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
     takes [validity_global] and applies [validity_sort] of PCUICValidity.v
     itself. *)
 (** Proved as [validity_full] of PCUICValidityFull.v, modulo
-    [validity_gaps]. *)
+    [IndParamsStatement]. *)
 Definition ValidSortStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
@@ -1176,7 +1186,7 @@ Definition CoFixSymReindexStatement {cf : checker_flags}
     things separate the two statements: the passage from the two spine
     comparisons to the two
     [subslet]s, which is [projection_subslet] of PCUICValidityProj.v over
-    [vg_ind_params]; and the two universe instances, which
+    [IndParamsStatement]; and the two universe instances, which
     [ProjTySafeStatement] deliberately keeps equal and whose general case is
     Typing/PCUICUnivInstanceCongr.v, the second of the two gaps the (O15) note
     lists. *)
@@ -1800,16 +1810,12 @@ Definition IrrelFiresStatement {cf : checker_flags}
     ∑ v, Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs ⇝w v.
 
 (** Validity's residue, now a SINGLE fact, about the parameters of an applied
-    inductive.  Two of the three fields of [validity_gaps] are proved: the case
+    inductive.  Two of the three fields of [IndParamsStatement] are proved: the case
     predicate's spine by [case_predicate_spine_subst] (PCUICCasePredicate.v),
     and the projection's stored type by [projection_type_valid]
     (PCUICProjTypeValid.v), which needs nothing beyond [wf Σ].  So only this
     one travels. *)
 (** [REDUCTION]. Consumed by PCUICConvAssembly (vgp). *)
-(** Validity's one remaining residue, environment-quantified. *)
-Definition IndParamsEnvStatement {cf : checker_flags} : Type :=
-    forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ.
-
 (** The [cd_Construct] residue of (O4), [hConstructReindex] of
     Conversion/PCUICAlgoConvType.v.  Same content and same reason as
     [hCoFixReindex] just below: [cd_Construct] now walks its spine against

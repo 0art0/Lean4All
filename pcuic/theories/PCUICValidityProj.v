@@ -178,9 +178,9 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
     It is not a gap: PCUICProjTypeValid.v PROVES it, unconditionally, as
     [projection_type_valid].  It cannot be discharged here, since that file
-    reuses [projection_context_gen] and so has to sit after this one; the
-    discharge is [validity_gaps_of_ind_params] of PCUICValidityFull.v. *)
-(** [RESTATEMENT].  PROVED as [projection_type_valid] of
+    reuses [projection_context_gen] and so has to sit after this one;
+    PCUICValidityFull.v applies [projection_type_valid] directly. *)
+(** [DISCHARGED].  PROVED as [projection_type_valid] of
     PCUICProjTypeValid.v, which cannot be imported here.  Named so that
     PCUICValidityFull.v takes the same statement rather than restate it; it
     stays in this file because it is phrased over [projection_context_gen]
@@ -194,8 +194,8 @@ Definition ProjTypeStatement : Type :=
 
 (** [REDUCTION].  Validity's one remaining residue.  Consumed by
     PCUICValidityProj (hIndParams) and PCUICValidityFull (hIndParams); its
-    environment-quantified form is [IndParamsEnvStatement] of
-    Conversion/PCUICOpenStatements.v, which is DEFINED as the lift of this. *)
+    environment-quantified form is [IndParamsEnvStatement] at the end of this
+    file, which is DEFINED as the lift of this. *)
 Definition IndParamsStatement : Type :=
   forall Γ (ind : inductive) mdecl idecl u c args,
   declared_inductive Σ ind mdecl idecl ->
@@ -371,3 +371,10 @@ Proof.
 Qed.
 
 End ValidityProj.
+
+(** The environment-quantified form, written as the LIFT so that the two never
+    drift apart.  It lives beside the statement it lifts rather than in
+    Conversion/PCUICOpenStatements.v, because PCUICValidityFull.v needs it and
+    sits upstream of that file. *)
+Definition IndParamsEnvStatement {cf : checker_flags} : Type :=
+  forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ.

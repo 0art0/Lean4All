@@ -39,28 +39,30 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
    [type_Construct] in PCUICValidityCtor.v, so none of the three is a
    hypothesis here. *)
 
-(** [type_Case] is reduced in PCUICValidityCase.v to one fact: the passage
+(** [type_Case] is reduced in PCUICValidityCase.v to one fact, the passage
     from the rule's [ctx_inst] premise to a [spine_subst] for the case
-    predicate context.  Everything above that, the telescope plumbing, is
-    proved there. *)
-Context (hCaseSpine : @CaseSpineStatement cf Σ).
+    predicate context, and that fact is PROVED, as
+    [PCUICCasePredicate.case_predicate_spine_subst].  So it is applied here
+    rather than assumed.
 
-(** [type_Proj] is reduced in PCUICValidityProj.v to two facts about
-    projections and inductive spines, which travel here so that the assembly's
-    dependency on them stays visible. *)
-Context (hProjType : @ProjTypeStatement cf Σ)
-        (hIndParams : @IndParamsStatement cf Σ).
+    [type_Proj] is reduced in PCUICValidityProj.v to two facts.  One of them,
+    [ProjTypeStatement], is PROVED as [PCUICProjTypeValid.projection_type_valid]
+    and is likewise applied.  The other travels on. *)
+Context (hIndParams : @IndParamsStatement cf Σ).
 
 Theorem validity_global_of : validity_global Σ.
-Proof using wfΣ hCaseSpine hProjType hIndParams.
+Proof using wfΣ hIndParams.
   intros Γ t T ht. induction ht; cbn; try discriminate; intros hg.
   - (* type_Const, proved *) eapply validity_Const; eassumption.
   - (* type_Ind, proved *) eapply validity_Ind; eassumption.
   - (* type_Construct, proved *) eapply validity_Construct; eassumption.
-  - (* type_Case, reduced *) eapply (validity_Case hCaseSpine); try eassumption.
+  - (* type_Case, PROVED *)
+    eapply (validity_Case (@PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ));
+      try eassumption.
     eapply typing_wf_local; eassumption.
-  - (* type_Proj, reduced *)
-    eapply (validity_Proj hProjType hIndParams); try eassumption.
+  - (* type_Proj, reduced to [hIndParams] alone *)
+    eapply (validity_Proj (@projection_type_valid cf Σ wfΣ) hIndParams);
+      try eassumption.
     eapply typing_wf_local; eassumption.
   - (* type_Cumul: the conclusion type is typed at a sort by the rule's own
        premise, so there is nothing to recurse on *)
@@ -69,7 +71,7 @@ Qed.
 
 (** Validity proper, for this environment. *)
 Theorem validity_full {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ hCaseSpine hProjType hIndParams.
+Proof using wfΣ hIndParams.
   exact (validity_mod validity_global_of).
 Qed.
 
@@ -89,25 +91,24 @@ End Assemble.
 Section EnvProp.
 Context {cf : checker_flags}.
 
-(** What is left of the five cases, now uniformly in the environment: one fact
-    about the case predicate's spine and two about projections and inductive
-    spines.  [type_Const], [type_Ind] and [type_Construct] are proved. *)
-Context (hCaseSpine : forall (Σ : global_env_ext), wf Σ -> @CaseSpineStatement cf Σ)
-        (hProjType : forall (Σ : global_env_ext), wf Σ -> @ProjTypeStatement cf Σ)
-        (hIndParams : forall (Σ : global_env_ext), wf Σ -> @IndParamsStatement cf Σ).
+(** What is left of the five cases, now uniformly in the environment: ONE fact,
+    about the parameter spine of an inductive application.  The other four
+    cases are proved, [type_Const], [type_Ind] and [type_Construct] in
+    PCUICValidityDecl.v and PCUICValidityCtor.v, and [type_Case] by
+    [PCUICCasePredicate.case_predicate_spine_subst]. *)
+Context (hIndParams : @IndParamsEnvStatement cf).
 
 Lemma validity_any {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using hCaseSpine hProjType hIndParams.
-  eapply (validity_full (wfΣ := wfΣ));
-    [ exact (hCaseSpine Σ wfΣ) | exact (hProjType Σ wfΣ) | exact (hIndParams Σ wfΣ) ].
+Proof using hIndParams.
+  exact (validity_full (wfΣ := wfΣ) (hIndParams Σ wfΣ)).
 Qed.
 
 Theorem validity_env_full :
   env_prop (fun Σ Γ t T => isType Σ Γ T)
     (fun Σ Γ j => lift_sorting (fun _ T => isType Σ Γ T) (fun _ s => wf_sort Σ s) j)
     (fun Σ Γ => wf_local Σ Γ).
-Proof using hCaseSpine hProjType hIndParams.
+Proof using hIndParams.
   intros Σ wfΣ Γ t T ty.
   split; [|split].
   - (* the global environment.  [on_global_env_impl] reduces this to one
@@ -128,93 +129,39 @@ Qed.
 End EnvProp.
 
 (* ========================================================================== *)
-(** * The residue, bundled                                                    *)
+(** * The residue, at the ONE fact that is left                               *)
 (*                                                                            *)
-(*  A client of validity elsewhere in the development need not assume         *)
-(*  [validity_global] as a whole, nor validity itself: what it should assume  *)
-(*  is only what is left, and only once.  [validity_gaps]                     *)
-(*  is that: the case predicate's spine, and the two projection facts.  Every *)
-(*  one is a statement about INDUCTIVE DECLARATIONS; nothing about conversion,*)
-(*  reduction or the algorithmic judgements survives here.                    *)
+(*  A client of validity elsewhere in the development need not assume          *)
+(*  [validity_global], nor validity itself, nor a bundle: of the five global   *)
+(*  head cases, four are PROVED here and the fifth is reduced to               *)
+(*  [IndParamsStatement], that the parameter spine of an inductive application *)
+(*  is a substitution for the smashed parameter context.  So that is what a    *)
+(*  client takes, and its type says so.                                       *)
+(*                                                                            *)
+(*  There used to be a record, [IndParamsStatement], with three fields.  Two of     *)
+(*  them, [CaseSpineStatement] and [ProjTypeStatement], have been proved since *)
+(*  it was written, by PCUICCasePredicate.v and PCUICProjTypeValid.v, and a    *)
+(*  bundle whose fields are discharged makes a closed result look open in      *)
+(*  every type that mentions it.  The record is gone.                          *)
 (* ========================================================================== *)
 
-Record validity_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
-
-  (** Validity for [type_Case] needs the index spine of the scrutinee as a
-      [spine_subst] for the predicate context. *)
-  vg_case_spine : @CaseSpineStatement cf Σ ;
-
-  (** A declared projection's type is a type in the projection context. *)
-  vg_proj_type : @ProjTypeStatement cf Σ ;
-
-  (** Validity's one remaining residue: the parameter spine of an inductive
-      application is a substitution for the smashed parameter context. *)
-  vg_ind_params : @IndParamsStatement cf Σ
-}.
-
-Arguments vg_case_spine {cf Σ} _.
-Arguments vg_proj_type {cf Σ} _.
-Arguments vg_ind_params {cf Σ} _.
-
-Section FromGaps.
+Section FromIndParams.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        (vg : validity_gaps Σ).
+        (vg : @IndParamsStatement cf Σ).
 
-Theorem validity_global_of_gaps : validity_global Σ.
-Proof using wfΣ vg.
-  exact (validity_global_of (vg_case_spine vg) (vg_proj_type vg)
-           (vg_ind_params vg)).
-Qed.
+Theorem validity_global_of_ind_params : validity_global Σ.
+Proof using wfΣ vg. exact (validity_global_of vg). Qed.
 
-(** Validity proper, from the bundle. *)
-Theorem validity_of_gaps {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ vg. exact (validity_mod validity_global_of_gaps). Qed.
+(** Validity proper. *)
+Theorem validity_of_ind_params {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
+Proof using wfΣ vg. exact (validity_mod validity_global_of_ind_params). Qed.
 
 (** The shape the algorithmic conversion's clients want. *)
-Corollary validity_sort_of_gaps {Γ t T} :
+Corollary validity_sort_of_ind_params {Γ t T} :
   Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
 Proof using wfΣ vg.
-  intro ht. destruct (validity_of_gaps ht) as (_ & s & hs & _). cbn in hs.
+  intro ht. destruct (validity_of_ind_params ht) as (_ & s & hs & _). cbn in hs.
   now exists s.
 Qed.
 
-End FromGaps.
-
-(** [vg_case_spine] is PROVED, in PCUICCasePredicate.v: the passage from the
-    rule's [ctx_inst] premise to a [spine_subst] for the case predicate context
-    is not an assumption any more.  It cannot be wired inside
-    PCUICValidityCase.v, which defines [spine_subst] and so is imported by the
-    file that proves it; the discharge belongs here.  So a client of validity
-    has to supply only the two PROJECTION facts. *)
-Definition validity_gaps_of_proj {cf : checker_flags} {Σ : global_env_ext}
-  {wfΣ : wf Σ}
-  (hProjType : @ProjTypeStatement cf Σ)
-  (hIndParams : @IndParamsStatement cf Σ)
-  : validity_gaps Σ :=
-  {| vg_case_spine := @PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ ;
-     vg_proj_type := hProjType ;
-     vg_ind_params := hIndParams |}.
-
-
-
-(* ========================================================================== *)
-(** * [vg_proj_type] is PROVED too                                            *)
-(*                                                                            *)
-(*  PCUICProjTypeValid.v closes [hProjType]: the stored type of a projection  *)
-(*  is a type in [projection_context_gen].  It is upstream's                  *)
-(*  [PCUICInductives.declared_projection_type], reproved from the typed       *)
-(*  system, and it is unconditional: what it needs beyond this branch, two    *)
-(*  facts about the ABSTRACT INSTANCE of a declaration, is proved in          *)
-(*  PCUICAbstractInstance.v.                                                  *)
-(*                                                                            *)
-(*  So a client of validity has to supply only [vg_ind_params], which         *)
-(*  PCUICIndSpine.v reduces further.                                          *)
-(* ========================================================================== *)
-
-Definition validity_gaps_of_ind_params {cf : checker_flags} {Σ : global_env_ext}
-  {wfΣ : wf Σ}
-  (hIndParams : @IndParamsStatement cf Σ)
-  : validity_gaps Σ :=
-  {| vg_case_spine := @PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ ;
-     vg_proj_type := @projection_type_valid cf Σ wfΣ ;
-     vg_ind_params := hIndParams |}.
+End FromIndParams.

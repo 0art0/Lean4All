@@ -63,7 +63,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICNormal PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
      PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
      PCUICValidityFull PCUICAlgoConvSound
-     PCUICOpenStatements PCUICSoundnessOf.
+     PCUICOpenStatements PCUICSoundnessOf
+     PCUICValidityProj.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -241,11 +242,11 @@ Let hCoFixTy : CoFixTyStatement Σ :=
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
 
-(** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
+(** Validity's residue, [IndParamsStatement] of PCUICValidityFull.v: three
     statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
     reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
     reconstructed from it, so neither of those is assumed. *)
-Context (vg : validity_gaps Σ).
+Context (vg : @IndParamsStatement cf Σ).
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
