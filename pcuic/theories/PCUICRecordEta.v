@@ -8,7 +8,7 @@
     ** (O10)'s [record_eta_typing]
 
     [Conversion/PCUICAlgoConvSound.v] proves the open statement (O10),
-    [cumul_eta_record_pairwise], modulo two hypotheses.  This file closes as
+    [EtaRecordPairwiseStatement], modulo two hypotheses.  This file closes as
     much of the second of them,
 
       [record_eta_typing Σ := forall Γ p mdecl idecl cdecl pdecl univ args w,
@@ -65,8 +65,7 @@
     Section 3 assembles.  The head is typed by [type_Construct], whose
     [declared_constructor] premise is the first component of
     [declared_projection] and whose [consistent_instance_ext] premise comes
-    from [ind_spine_inversion], the companion hypothesis of (O10) (another
-    agent's lemma; see the comment there).
+    from [ind_spine_inversion], the companion hypothesis of (O10).
 
     ** What is left
 
@@ -327,10 +326,10 @@ Qed.
 (* ========================================================================== *)
 
 (** Spine inversion at an inductive application.  This is the OTHER hypothesis
-    (O10) is parked on in Conversion/PCUICAlgoConvSound.v, and it is being
-    proved separately in PCUICIndSpine.v; it is taken here as a hypothesis
-    rather than reproved.  Only its [consistent_instance_ext] half is used,
-    for the [type_Construct] premise of the same name. *)
+    (O10) is parked on in Conversion/PCUICAlgoConvSound.v; PCUICIndSpine.v
+    proves it from validity, and Conversion/PCUICConvAssembly.v supplies it
+    here.  Only its [consistent_instance_ext] half is used, for the
+    [type_Construct] premise of the same name. *)
 Context (hIndSpine : ind_spine_inversion Σ).
 
 (** The two named statements above, taken as hypotheses.  The names are the

@@ -2,11 +2,10 @@
 (** * Injectivity of [tProd] for the typed conversion: a refutation, a repair,
       and an inversion.
 
-    The branch parks what it calls one open fact under two names,
+    Two named open facts of this branch,
     [PCUICIndSpine.arity_spine_chain_app] and
-    [Conversion/PCUICTypeShape.ind_arity_upto_tProd_inv], and treats them as
-    the same statement in two disguises.  They are not, and the first of them
-    is false.
+    [Conversion/PCUICTypeShape.ind_arity_upto_tProd_inv], look like the same
+    statement in two disguises.  They are not: the first of them is false.
 
     - [PCUICIndSpine.arity_spine_chain_app] is FALSE.  Section 2 refutes it
       outright, for EVERY global environment and with no hypothesis at all
@@ -21,20 +20,21 @@
     - [Conversion/PCUICTypeShape.ind_arity_upto_tProd_inv] is NOT refutable
       that way, and the difference is the whole point: there the source of the
       chain is constrained to be a telescope over an inductive spine, so it is
-      never a redex.  The two statements were not, after all, the same fact in
-      two disguises; one of them had simply lost the constraint on its source.
+      never a redex.  The constraint on the source is the whole difference
+      between the two.
 
     - Section 3 repairs the first.  [arity_chain_app] is
       [arity_spine_chain_app] with [T0] restricted to an ARITY,
       [it_mkProd_or_LetIn Δ (tSort ps)], which is what every use of it in
       PCUICIndSpine.v actually supplies, and [ind_app_arity_spine_from_arity]
       proves [PCUICIndSpine.ind_app_arity_spine] from it, by the same
-      three-case induction as before with "the spine has arrived at an arity"
-      added to the invariant and discharged at the base by [ind_arity_eq].  So
-      [PCUICIndSpine.ind_params_subslet] is usable again, from a hypothesis
-      that is not refutable by the redex above.
+      three-case induction as PCUICIndSpine.v's with "the spine has arrived at
+      an arity" added to the invariant and discharged at the base by
+      [ind_arity_eq].  So
+      [PCUICIndSpine.ind_params_subslet] rests on a hypothesis that is not
+      refutable by the redex above.
 
-      The hypothesis the two clients now share is
+      The hypothesis the two clients share is
       [PCUICIndSpine.telescope_chain_app], which is this one with the
       codomain of the telescope left open between the two RIGID shapes that
       occur, a sort (this file, PCUICIndSpine.v) and an applied inductive
@@ -217,7 +217,7 @@ End Refutation.
 (*  exactly what the induction needs, and it is not refutable by section 2,    *)
 (*  since a telescope over a sort is never an application.                     *)
 (*                                                                            *)
-(*  PCUICIndSpine.v now assumes [PCUICIndSpine.telescope_chain_app], the same  *)
+(*  PCUICIndSpine.v assumes [PCUICIndSpine.telescope_chain_app], the same      *)
 (*  restriction with the codomain of the telescope left open between the two   *)
 (*  RIGID shapes that occur, a sort here and an applied inductive in           *)
 (*  PCUICConstructSpine.v, so that the two clients share one hypothesis.       *)
@@ -253,10 +253,8 @@ Proof using Type.
   exists Δ', ps. exact (sp1, ch1).
 Qed.
 
-(** The declared arity of an inductive, instantiated, is a telescope over a
-    sort: [PCUICIndSpine.ind_type_arity], which is where the same fact is now
-    stated, the induction below having moved there as
-    [PCUICIndSpine.ind_app_arity_spine_from_telescope]. *)
+(** That the declared arity of an inductive, instantiated, is a telescope over
+    a sort is [PCUICIndSpine.ind_type_arity]. *)
 
 (** [PCUICIndSpine.ind_app_arity_spine], from the corrected hypothesis.  It is
     the three-case induction of PCUICIndSpine.v with the invariant
@@ -291,8 +289,8 @@ Proof using wfΣ.
 Qed.
 
 (** And so [PCUICIndSpine.ind_params_subslet], which is [hIndParams] of
-    PCUICValidityProj.v, is available again: this has exactly the type that
-    theorem has, with the false hypothesis replaced. *)
+    PCUICValidityProj.v, is available: this has exactly the type that theorem
+    has, with the refuted hypothesis replaced. *)
 Theorem ind_params_subslet_from_arity
   (gv : validity_global Σ) (h : arity_chain_app Σ) :
   forall Γ (ind : inductive) mdecl idecl u c args,

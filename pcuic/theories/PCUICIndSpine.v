@@ -53,14 +53,14 @@
        [tProd] for the typed conversion, the gap section 3 of
        Conversion/PCUICTypeShape.v parks as [ind_arity_upto_tProd_inv].
 
-       The statement this file used to reduce to, [arity_spine_chain_app] of
-       section 4b, is FALSE, and PCUICPiInjectivity.v refutes it: its source
-       was an arbitrary term, hence possibly a beta redex, and [arity_spine]
-       cannot start at a redex.  It is kept as the subject of that refutation
-       and nothing is proved from it.  The repair restricts the source to a
-       telescope over a RIGID codomain, a sort or an applied inductive, which
-       is what the two clients (this file, and PCUICConstructSpine.v for a
-       constructor's type) actually supply, and the two share one hypothesis.
+       The looser shape [arity_spine_chain_app] of section 4b, with an
+       arbitrary source term, is REFUTABLE, by PCUICPiInjectivity.v: such a
+       source may be a beta redex, and [arity_spine] cannot start at a redex.
+       It is kept only as the subject of that refutation and nothing is proved
+       from it.  [telescope_chain_app] avoids the refutation by restricting
+       the source to a telescope over a RIGID codomain, a sort or an applied
+       inductive, which is what the two clients (this file, and
+       PCUICConstructSpine.v for a constructor's type) actually supply.
 
     Nothing is admitted and this file declares no axiom; through typing it
     inherits the branch's usual [guard_checking] axioms. *)

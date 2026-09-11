@@ -32,7 +32,7 @@
 
     Section 4 replays the family of section 1 as an [arity_spine] over the
     constructor's declared type, exactly as PCUICIndSpine.v does for an
-    inductive, and with the SAME hypothesis it now uses,
+    inductive, and with the SAME hypothesis it uses,
     [PCUICIndSpine.telescope_chain_app], which speaks of one application step
     down a telescope over a RIGID codomain, and is injectivity of [tProd] for
     the typed conversion.  The codomain here is the applied inductive a
@@ -42,14 +42,14 @@
     [type_Cumul] steps are not discarded, they are carried in a conversion
     chain, because the target type is where the inductive has to be recognised.
 
-    That the hypothesis is the same one at both clients, rather than two, is
-    the whole difference from the statement this file used to assume,
-    [PCUICIndSpine.arity_spine_chain_app], which left the source of the chain
-    an arbitrary term and is REFUTED
+    The looser shape [PCUICIndSpine.arity_spine_chain_app], which leaves the
+    source of the chain an arbitrary term, is REFUTABLE
     ([PCUICPiInjectivity.arity_spine_chain_app_absurd]): an arbitrary term may
     be a beta redex, and [arity_spine] cannot start at a redex.  A telescope
     over an applied inductive cannot: with binders it is a [tProd] or a
-    [tLetIn], and without them an application whose head is a [tInd].
+    [tLetIn], and without them an application whose head is a [tInd].  That is
+    why [telescope_chain_app] is what is assumed here, and why one hypothesis
+    serves both clients rather than two.
 
     Section 5 is where the type index of the derivation finally has to be
     recognised, and it is the one genuinely missing ingredient: [type_Cumul]
