@@ -1,61 +1,66 @@
 (* Distributed under the terms of the MIT license. *)
-(** * An audit of the four parked SUBSTITUTION residues.
+(** * An audit of four shapes a SUBSTITUTION residue could take.
 
-    TO_REVIEW.md section 51 records two ways a parked hypothesis can be wrong
-    without the build ever noticing: it can be FALSE ([hNoBlock], refuted in
-    Conversion/PCUICNoBlock.v from the hypothesis alone), and it can be parked
-    in a form that DISCARDS the induction hypothesis its case needs, so that
-    discharging it proves the theorem from itself ([hFixSym] and [hCoFixSym],
-    repaired in Conversion/PCUICAlgoConvSymFix.v).
+    An open hypothesis can be wrong in two ways that the build never notices:
+    it can be FALSE ([NoBlockStatement], refuted in Conversion/PCUICNoBlock.v
+    from the hypothesis alone), and it can be stated in a form that DISCARDS
+    the induction hypothesis its case needs, so that discharging it proves the
+    theorem from itself (the defect repaired for the [cn_Fix] and [cn_CoFix]
+    cases in Conversion/PCUICAlgoConvSymFix.v).
 
-    This file runs both tests against the four residues that are instances of
-    congruence of SUBSTITUTION:
-
-    - [hProjTypes] of Conversion/PCUICAlgoConvType.v, the (O4) residue at
-      [cd_eta_record];
-    - [hAppTy], [hProjTy] and [hEtaRecordSym] of
-      Conversion/PCUICAlgoConvSym.v, the (O5) residues at [cn_App],
-      [cn_Proj] and [cd_eta_record].
+    This file runs both tests against the four shapes that the substitution
+    congruence residues of (O4) and (O5) could have taken: one at
+    [cd_eta_record] for (O4), and three at [cn_App], [cn_Proj] and
+    [cd_eta_record] for (O5).  None of the four is assumed anywhere: the
+    statements below are the record of what is REFUTABLE, and the repaired
+    forms proved here are what Conversion/PCUICAlgoConvType.v and
+    Conversion/PCUICAlgoConvSym.v use, both importing this file for them.
 
     ** Summary of the findings
 
-    - [hProjTypes] is REFUTED, by [proj_types_refutes] below, and it ALSO
-      discards its induction hypothesis.  Both defects have the same cause:
-      the statement quantifies over [args'], [univ'] and the whole projection
-      body [pd] with NO premise relating them to [args] and [univ], so it is
-      not the motive at that premise (the motive carries the comparison of the
-      two type indices) but an unconditional retyping.  Instantiated at
-      [pd.(proj_type) := tRel 1], [args := [X]] and [args' := [tRel #|Γ|]] it
-      moves any projection comparison to an index that is not even closed in
-      its own context, which [conv_check]'s only rule contradicts.  So
-      [hProjTypes] says that NO two projections of the same projection name
-      are ever compared at the checking layer, and hence that no
-      [cd_eta_record] derivation exists for a record with at least one
-      projection ([proj_types_kills_eta_record]).
+    - [ProjTypesStatement] is REFUTABLE, by [proj_types_refutes] below, and it
+      ALSO discards the induction hypothesis of the case it would serve.  Both
+      defects have the same cause: the statement quantifies over [args'],
+      [univ'] and the whole projection body [pd] with NO premise relating them
+      to [args] and [univ], so it is not the motive at that premise (the
+      motive carries the comparison of the two type indices) but an
+      unconditional retyping.  Instantiated at [pd.(proj_type) := tRel 1],
+      [args := [X]] and [args' := [tRel #|Γ|]] it moves any projection
+      comparison to an index that is not even closed in its own context, which
+      [conv_check]'s only rule contradicts.  So that shape says that NO two
+      projections of the same projection name are ever compared at the
+      checking layer, and hence that no [cd_eta_record] derivation exists for
+      a record with at least one
+      projection ([proj_types_kills_eta_record]).  (O4) escapes it by closing
+      the [cd_eta_record] case inside the induction, from its own induction
+      hypothesis and [alli_proj_types_move] below.
 
-    - [hProjTy] is REFUTED, by [proj_ty_refutes], for the same reason at one
-      remove: its projection body [pd] is universally quantified and appears
-      in the CONCLUSION only, so [pd.(proj_type) := tRel (#|c :: rev args| + #|Γ|)]
-      makes the conclusion compare a term that is not closed in [Γ].  Its two
-      premises are jointly satisfiable in any environment with an inductive
-      type and a variable, which is exactly the situation at [cn_Proj], and
-      [proj_ty_refutes_from_data] builds them: a variable whose type has a
-      weak head normal form gives the first and the inductive type itself
-      gives the second.  So (O5) currently rests on a false hypothesis at that
-      rule as well as at [hNoBlock].  Its CALL SITE, by contrast, is sound:
-      [IHc] supplies the type comparison the hypothesis is applied to and
-      nothing is dropped.  The defect is in the statement alone.
+    - [ProjTyStatement] is REFUTABLE, by [proj_ty_refutes], for the same
+      reason at one remove: its projection body [pd] is universally quantified
+      and appears in the CONCLUSION only, so taking [pd.(proj_type)] to be
+      [tRel (#|c :: rev args| + #|Γ|)] makes the conclusion compare a term that
+      is not closed in [Γ].  Its two premises are jointly satisfiable in any
+      environment with an inductive type and a variable, which is exactly the
+      situation at [cn_Proj], and [proj_ty_refutes_from_data] builds them: a
+      variable whose type has a weak head normal form gives the first and the
+      inductive type itself
+      gives the second.  The defect is in the STATEMENT alone; the call site
+      is sound, [IHc] supplying the type comparison the hypothesis is applied
+      to with nothing dropped.  [ProjTySafeStatement] is the shape that
+      escapes the refutation, by tying the projection body to both
+      substitutions through [subslet]s over one context.
 
-    - [hAppTy] is SOUND, and better: it is DERIVABLE.  [app_ty_derivable]
-      proves it outright from [wf Σ], the validity residue, (O3) at the
-      checking layer, (O8) restricted to types, and [no_sort_at_sProp].  It is
-      therefore not an open statement at all, only an unstated appeal to
-      [conv_check_subst0_sort] of Conversion/PCUICAlgoConvSubst.v.  Its call
-      site discards no induction hypothesis: both [IHt] and [IHa] are used.
+    - [AppTyStatement] is SOUND, and better: it is DERIVABLE.
+      [app_ty_derivable] proves it outright from [wf Σ], the validity residue,
+      (O3) at the checking layer, (O8) restricted to types, and
+      [no_sort_at_sProp].  It is therefore not an open statement at all, only
+      an unstated appeal to [conv_check_subst0_sort] of
+      Conversion/PCUICAlgoConvSubst.v.  Its call site discards no induction
+      hypothesis: both [IHt] and [IHa] are used.
 
-    - [hEtaRecordSym] is NOT refuted, and its call site does NOT discard an
-      induction hypothesis (it is applied to [X eq_refl], the swapped
-      comparison the induction hands over).  But it is not derivable as
+    - [EtaRecordSymStatement] is NOT refutable, and its call site does NOT
+      discard an induction hypothesis (it is applied to [X eq_refl], the
+      swapped comparison the induction hands over).  But it is not derivable as
       stated either: its two type indices differ by the head of a
       substitution, [t] against [u], and nothing in its premises relates [t]
       to [u].  What saves it from refutation is that both [t] and [u] occur in
@@ -72,20 +77,11 @@
 
     Nothing that is not already recorded.  [app_ty_derivable] and
     [eta_record_sym_usable] rest on (O3), (O8) restricted to types and (O4);
-    [alli_proj_types_move] is the [hProjTypes] case closed from its own
+    [alli_proj_types_move] closes the [cd_eta_record] case from its own
     induction hypothesis plus a comparison of the two type indices, which is
     (O15) of Conversion/PCUICAlgoConvSubst.v; and [proj_ty_safe_of_O15] shows
-    the repaired [hProjTy] is (O15) followed by (O8) at a sort.  No new open
-    statement is introduced by this file.
-
-    ** On the transcriptions
-
-    All four statements are copied from the [Context] declarations they audit,
-    and all four of those declarations are now GONE: the rewire recorded in
-    TO_REVIEW.md section 58 deleted them and put the repaired forms below in
-    their place, so the statements here are kept as a record of what was
-    assumed and refuted, not as live transcriptions.  Section 7 says what
-    happened to the machine checked transcription check. *)
+    the repaired projection statement is (O15) followed by (O8) at a sort.  No
+    new open statement is introduced by this file. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -170,7 +166,7 @@ Qed.
 (* ========================================================================== *)
 (** * 1.  The instrument: an arbitrary projection body                        *)
 (*                                                                            *)
-(*  All three parked statements below quantify over the [projection_body]      *)
+(*  All three projection statements below quantify over the [projection_body]  *)
 (*  with no [declared_projection] premise tying it to the projection name in   *)
 (*  their subjects.  So the auditor may choose [proj_type], and a de Bruijn    *)
 (*  index chooses which slot of the substitution the conclusion reads.         *)
@@ -202,10 +198,11 @@ Proof using Type.
 Qed.
 
 (* ========================================================================== *)
-(** * 2.  [hProjTypes] is refutable                                           *)
+(** * 2.  [ProjTypesStatement] is refutable                                   *)
 (* ========================================================================== *)
 
-(** The hypothesis, verbatim from Conversion/PCUICAlgoConvType.v. *)
+(** The shape, as the (O4) residue at [cd_eta_record] would most naively be
+    stated: the two spines and the two instances are unrelated. *)
 Definition ProjTypesStatement :=
   forall Γ (i : inductive) univ univ' args args' nargs k
          (pd : projection_body) pb t u,
@@ -224,7 +221,7 @@ Definition ProjTypesStatement :=
     argument of the right one, and the two spines are unrelated.  Taking [Y]
     to be [tRel #|Γ|] contradicts [cc_red]'s own typing premise on the index.
 
-    So [hProjTypes] entails that no two projections of the same projection name
+    So this shape entails that no two projections of the same projection name
     are ever compared at the checking layer, in any context and at any type.
     That is the exact analogue of [no_block_refutes_iota]: the hypothesis is
     not merely unproved, it makes its own case vacuous. *)
@@ -241,9 +238,9 @@ Proof using wfΣ.
   exact (tRel_len_not_closed (cc_index_closed (h' hc))).
 Qed.
 
-(** The consequence at the rule the hypothesis serves: the [Alli] premise of
-    [cd_eta_record] cannot be met by a record with a projection, so under
-    [hProjTypes] no such derivation exists and (O4)'s [cd_eta_record] case is
+(** The consequence at the rule the hypothesis would serve: the [Alli] premise
+    of [cd_eta_record] cannot be met by a record with a projection, so under
+    this shape no such derivation exists and (O4)'s [cd_eta_record] case is
     vacuous. *)
 Lemma proj_types_kills_eta_record (h : ProjTypesStatement)
   {Γ pb t u ind nargs univ args pd rest n} :
@@ -258,22 +255,19 @@ Proof using wfΣ.
 Qed.
 
 (* ========================================================================== *)
-(** * 3.  [hProjTypes] also discards its induction hypothesis                 *)
+(** * 3.  [ProjTypesStatement] also discards its induction hypothesis         *)
 (*                                                                            *)
-(*  Conversion/PCUICAlgoConvType.v introduces the [cd_eta_record] case as       *)
-(*                                                                            *)
-(*    intros ... ht hu wt wu a IHa B S hT.                                     *)
-(*                                                                            *)
-(*  and closes the [Alli] with [eapply Alli_impl; [exact a|] ...], applying     *)
-(*  [hProjTypes] to the RAW premise [a] and dropping [IHa].  That is the        *)
-(*  [hFixSym] defect: the motive at each element of the [Alli] is              *)
+(*  At the [cd_eta_record] case of (O4) the motive at each element of the     *)
+(*  [Alli] premise is                                                         *)
 (*                                                                            *)
 (*    forall B S, index ≤A[Cumul] B : tSort S -> tProj .. t ≤A[pb] tProj .. u : B *)
 (*                                                                            *)
-(*  and [hProjTypes] is that motive with its type-comparison premise ERASED,   *)
-(*  which is precisely what makes it refutable.  The lemma below is the case   *)
-(*  closed from [IHa]: what is then needed is a comparison of the two type      *)
-(*  INDICES, and nothing about projections at all.                            *)
+(*  and [ProjTypesStatement] is that motive with its type-comparison premise  *)
+(*  ERASED, which is precisely what makes it refutable: applying it to the    *)
+(*  raw [Alli] premise drops the induction hypothesis.  The lemma below       *)
+(*  closes the case from that induction hypothesis instead; what is then      *)
+(*  needed is a comparison of the two type INDICES, and nothing about         *)
+(*  projections at all.                                                       *)
 (* ========================================================================== *)
 
 Lemma alli_proj_types_move {Γ pb t u ind nargs args args' univ univ' projs n} :
@@ -309,7 +303,7 @@ Qed.
     Nothing about the projection survives into it. *)
 
 (* ========================================================================== *)
-(** * 4.  [hProjTy] is refutable                                              *)
+(** * 4.  [ProjTyStatement] is refutable                                      *)
 (* ========================================================================== *)
 
 Definition ProjTyStatement :=
@@ -322,9 +316,9 @@ Definition ProjTyStatement :=
                ≤A[Conv] subst0 (c' :: List.rev args') pd.(proj_type)@[univ']
                : tSort s'.
 
-(** Unlike [hProjTypes], the two spines here are tied to each other by the
-    second premise, so they cannot be chosen.  The projection body still can:
-    it occurs in the conclusion alone.  An index past the end of the left
+(** Unlike [ProjTypesStatement], the two spines here are tied to each other by
+    the second premise, so they cannot be chosen.  The projection body still
+    can: it occurs in the conclusion alone.  An index past the end of the left
     substitution makes the conclusion compare [tRel #|Γ|], which no derivation
     of the checking layer can have as a subject.
 
@@ -371,18 +365,17 @@ Qed.
     A refutation is only as good as the premises it consumes, so here they are,
     built.  [cn_Rel] and [cnw_red] give the first from a variable whose type has
     a weak head normal form, and REFLEXIVITY gives the second from the
-    inductive type alone.  So [hProjTy] fails in every well formed environment
-    that declares an inductive type, exactly as [hNoBlock] fails in every one
-    that declares a constructor.
+    inductive type alone.  So this shape fails in every well formed environment
+    that declares an inductive type, exactly as [NoBlockStatement] fails in
+    every one that declares a constructor.
 
-    Reflexivity used to be the rule [cd_Refl] and so cost nothing.  That rule
-    is gone (design note of Conversion/PCUICAlgoConv.v, section 2), so the two
-    lemmas below now take it as an argument.  It is [AlgoReflStatement] of
+    Reflexivity of the checking layer is a theorem and not a rule, so the two
+    lemmas below take it as an argument: it is [AlgoReflStatement] of
     Conversion/PCUICAlgoConvComplete.v, restated here because that file comes
     later in the build.  The refutation is thereby conditional on reflexivity
-    of the algorithm, which is not a weakening of substance: reflexivity is a
-    theorem of the system and of the reference, and the refutation would be
-    worth nothing in a system where it failed. *)
+    of the algorithm, which is not a weakening of substance: reflexivity holds
+    of the system and of the reference, and the refutation would be worth
+    nothing in a system where it failed. *)
 Lemma ne_whnf_of_rel {Γ n A B s} :
   Σ ;;; Γ |- tRel n : A ->
   Σ ;;; Γ |- A : tSort s ->
@@ -425,8 +418,8 @@ Qed.
 
     Stated at ONE universe instance.  The general case, where [cd_Ind] relates
     [univ] to [univ'] by [cmp_universe_instance] rather than by equality, needs
-    Typing/PCUICUnivInstanceCongr.v on top; that is the second of the two gaps
-    the (O15) note already records, and it is not a substitution lemma. *)
+    Typing/PCUICUnivInstanceCongr.v on top; that is one of the two gaps the
+    (O15) note records, and it is not a substitution lemma. *)
 Definition ProjTySafeStatement :=
   forall Γ (i : inductive) univ args args' (pd : projection_body) c c' Γ' s,
     wf_local Σ Γ ->
@@ -452,7 +445,7 @@ Proof using wfΣ.
 Qed.
 
 (* ========================================================================== *)
-(** * 5.  [hAppTy] is not an open statement: it is derivable                  *)
+(** * 5.  [AppTyStatement] is not an open statement: it is derivable          *)
 (* ========================================================================== *)
 
 Definition AppTyStatement :=
@@ -461,7 +454,7 @@ Definition AppTyStatement :=
     Σ ;;; Γ ⊢ a ≤A[Conv] a' : A ->
     ∑ s', Σ ;;; Γ ⊢ B {0 := a} ≤A[Conv] B' {0 := a'} : tSort s'.
 
-(** Everything the proof needs is already named on the branch:
+(** Everything the proof needs is already available:
     [conv_check_tProd_inv] hands over the codomain comparison in the extended
     context, [cumulSpec0_subst0_sort] moves the two substituted terms on the
     declarative side, where it is unconditional, and (O8) restricted to types
@@ -470,7 +463,7 @@ Definition AppTyStatement :=
     case of the inversion, an irrelevant sort, is what [no_sort_at_sProp] is
     for.
 
-    So [hAppTy] costs exactly [hO8Ty], the same price
+    So [AppTyStatement] costs exactly [hO8Ty], the same price
     Conversion/PCUICAlgoConvSubst.v records for every algorithmic congruence.
     It is NOT a new gap, and its call site in [conv_sym_all] discards nothing:
     [IHt] supplies the type comparison it is applied to and [IHa] rebuilds the
@@ -511,7 +504,7 @@ Proof using wfΣ hrel.
 Qed.
 
 (* ========================================================================== *)
-(** * 6.  [hEtaRecordSym]: sound, but only with the premise it does not carry *)
+(** * 6.  [EtaRecordSymStatement]: sound, but not as stated                   *)
 (* ========================================================================== *)
 
 Definition EtaRecordSymStatement :=
@@ -524,7 +517,7 @@ Definition EtaRecordSymStatement :=
          ≤A[Conv] tProj (mkProjection i nargs k) t
          : subst0 (u :: List.rev args) pd.(proj_type)@[univ].
 
-(** Why the refutation of the two projection statements does not reach this
+(** Why the refutation of the two projection shapes does not reach this
     one.  Its two indices are the SAME projection type under two
     substitutions differing only in the head, so choosing [pd.(proj_type)]
     moves premise and conclusion together: at [tRel 1] and beyond both sides
@@ -533,8 +526,8 @@ Definition EtaRecordSymStatement :=
     already constrained to be well typed record terms.  There is no slot the
     auditor can point at an unconstrained term.
 
-    The [tRel 0] instance is the sharpest reading, and it is recorded here
-    rather than as a refutation: the hypothesis turns "the left projection is
+    The [tRel 0] instance is the sharpest reading, and it stops short of a
+    refutation: the hypothesis turns "the left projection is
     compared at the right term" into "it is compared at the left term", so it
     forces [u] to be a type as soon as [t] is one.  Deriving a contradiction
     from that would need a term to be barred from having both a sort and an
@@ -554,7 +547,7 @@ Qed.
 
 (** ** The usable form
 
-    The premise the parked statement lacks is a comparison of [t] with [u] at
+    The premise the statement above lacks is a comparison of [t] with [u] at
     the record type.  With it, the two indices are one substitution apart in
     the head slot, so [cumulSpec0_subst0_sort] compares them declaratively,
     (O8) at a sort makes that comparison algorithmic and (O4) moves the
@@ -629,32 +622,12 @@ Qed.
 End SubstAudit.
 
 (* ========================================================================== *)
-(** * 7.  The transcription                                                   *)
-(*                                                                            *)
-(*  [ProjTypesStatement] above was a transcription of a hypothesis declared in *)
-(*  Conversion/PCUICAlgoConvType.v, and this section used to close the gap     *)
-(*  between the two by feeding the uniform form of [ProjTypesStatement] to     *)
-(*  [algo_type_conversion] in the [hProjTypes] slot, which type checks only if *)
-(*  the two agree.                                                            *)
-(*                                                                            *)
-(*  That check is GONE because its subject is gone: TO_REVIEW.md section 58's  *)
-(*  first action has been carried out, [hProjTypes] is deleted from (O4), and  *)
-(*  the [cd_eta_record] case is now closed inside the induction from its own   *)
-(*  induction hypothesis by [alli_proj_types_move] above.  There is no slot    *)
-(*  left to feed.  Dropping the check also lets the dependency run the right   *)
-(*  way round: this file is now BELOW Conversion/PCUICAlgoConvType.v and       *)
-(*  Conversion/PCUICAlgoConvSym.v, both of which import it for the repaired    *)
-(*  forms.  [proj_types_uniform_refutes] below is unaffected, and records what *)
-(*  the deleted hypothesis actually said.                                     *)
-(*                                                                            *)
-(*  The three (O5) statements are transcribed the same way, from the [Context] *)
-(*  declarations of Conversion/PCUICAlgoConvSym.v; [hAppTy], [hProjTy] and     *)
-(*  [hEtaRecordSym] are deleted there too, for the repaired forms of section 5 *)
-(*  and section 6 above.                                                      *)
+(** * 7.  The refutation uniformly in the environment                         *)
 (* ========================================================================== *)
 
-(** And the refutation at that uniform form: (O4)'s [cd_eta_record] case is
-    vacuous in every well formed environment, not just in one. *)
+(** The refutation of section 2 taken uniformly in [Σ]: under
+    [ProjTypesStatement], (O4)'s [cd_eta_record] case is vacuous in every well
+    formed environment, not just in one. *)
 Lemma proj_types_uniform_refutes {cf}
   (h : forall Σ : global_env_ext, wf Σ -> @ProjTypesStatement cf Σ)
   (Σ : global_env_ext) (wfΣ : wf Σ) Γ i nargs k pb t u X :

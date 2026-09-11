@@ -11,13 +11,12 @@
 
     That file already proves both, as [assembled_O3A] and [assembled_O3D].
     It cannot serve them, though: it requires Conversion/PCUICAlgoConvType.v,
-    which requires Conversion/PCUICAlgoConvSubst.v, and those two are among
-    the seven files that assumed the statements.  So the discharge has to sit
-    BEFORE Conversion/PCUICAlgoConvSubst.v, and when this file was written no
-    file at all both sat there and required all four of PCUICValidityFull.v,
-    PCUICIndSpine.v, PCUICRecordEta.v and
-    Conversion/PCUICAlgoConvSound.v.  Hence a file of its own, with nothing in
-    it but the application.
+    which requires Conversion/PCUICAlgoConvSubst.v, and those two are
+    themselves consumers of the statements.  So the discharge has to sit
+    BEFORE Conversion/PCUICAlgoConvSubst.v, and no other file both sits there
+    and requires all four of PCUICValidityFull.v, PCUICIndSpine.v,
+    PCUICRecordEta.v and Conversion/PCUICAlgoConvSound.v.  Hence a file of its
+    own, with nothing in it but the application.
 
     The placement is checked against [rocq dep], not against the order of
     pcuic/_RocqProject.in, which is grouped by topic and is not topological:
@@ -81,7 +80,7 @@ Context (hBeta : beta_obligation Σ)
 Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProj : @record_proj_telescope cf Σ).
 
-(** (O10)'s third half: [cumul_Construct] no longer compares a spine, so the
+(** (O10)'s third half: [cumul_Construct] does not compare a spine, so the
     rebuilt record constructor has to be reached from the bare head by a chain
     of [cumul_App]s, and this is that chain. *)
 Context (hCtorSpine : record_eta_ctor_spine Σ).

@@ -2,12 +2,9 @@
 (** * The [cn_Fix] and [cn_CoFix] cases of (O5), symmetry of the algorithmic
       conversion.
 
-    Conversion/PCUICAlgoConvSym.v used to park four inference rules as named
-    [Context] hypotheses.  This file is what took [cn_Fix] and [cn_CoFix] off
-    that list: they are now closed INSIDE the induction of that file, by
-    [cn_Fix_sym] and [cn_CoFix_sym] below, and [hFixSym] and [hCoFixSym] are
-    kept here only as the verbatim statements of what used to be assumed.
-    Nothing consumes them any more.
+    The two cases are closed INSIDE the mutual induction of
+    Conversion/PCUICAlgoConvSym.v, by [cn_Fix_sym] and [cn_CoFix_sym] below,
+    so neither rule is parked as a hypothesis there.
 
     ** What the swap costs
 
@@ -38,35 +35,23 @@
     Conversion/PCUICAlgoConvRename.v.  Both fixpoint contexts consist only of
     [vass], so the [ctx_bodies_eq] that (O12) also wants is immediate.
 
-    ** The one hypothesis, and why it is where it is
+    ** Why neither case is parked as a hypothesis
 
     Symmetry of the sub-comparisons is exactly the INDUCTION HYPOTHESIS of the
-    mutual induction of PCUICAlgoConvSym.v.  Parking the case as a hypothesis
-    on the bare derivation throws that induction hypothesis away, so a
-    standalone proof of [hFixSym] can only get it back by assuming symmetry,
-    which is the conclusion of the very file that consumes [hFixSym].
+    mutual induction of PCUICAlgoConvSym.v.  A hypothesis stated on the BARE
+    derivation throws that induction hypothesis away, so proving it standalone
+    could only get it back by assuming symmetry, which is the conclusion of
+    the file that would consume it.  The bare-derivation forms [hFixSym] and
+    [hCoFixSym] therefore live in PCUICAlgoConvSym.v, after symmetry is
+    proved, and nothing consumes them.
 
-    The file is therefore organised so that the circularity is confined to the
-    last two lemmas:
-
-    - [fix_swap_data] names what the swap consumes, and
-      [cumul_mfixpoint_swap], [cn_Fix_sym] and [cn_CoFix_sym] take it as DATA.
-      They assume no symmetry.  [cn_Fix_sym] and [cn_CoFix_sym] take the
-      premises of their rule one by one and conclude the motive, so they are
-      exactly the two cases of the induction, callable from inside it with
-      [IHcm] supplying the backward halves of [fix_swap_data].
-    - [hFixSym] and [hCoFixSym] have the exact types stated in
-      PCUICAlgoConvSym.v.  They invert the derivation, build [fix_swap_data]
-      out of the section hypothesis [hSymA], which IS (O5) at the checking
-      layer, and call [cn_Fix_sym] and [cn_CoFix_sym].
-
-    So plugging [hFixSym] straight into PCUICAlgoConvSym.v proves symmetry
-    from symmetry, and buys nothing.  The use that buys something is to delete
-    the two parked hypotheses, keep the [cn_Fix] and [cn_CoFix] cases inside
-    the induction, and close them with [cn_Fix_sym] and [cn_CoFix_sym], the
-    backward halves of [fix_swap_data] being read off [IHcm] the way
-    Conversion/PCUICAlgoConvCtx.v reads its own.  That is what
-    PCUICAlgoConvSym.v now does. *)
+    Everything here is free of any symmetry assumption.  [fix_swap_data] names
+    what the swap consumes, and [cumul_mfixpoint_swap], [cn_Fix_sym] and
+    [cn_CoFix_sym] take it as DATA.  [cn_Fix_sym] and [cn_CoFix_sym] take the
+    premises of their rule one by one and conclude the motive, so they are
+    exactly the two cases of the induction, callable from inside it with
+    [IHcm] supplying the backward halves of [fix_swap_data], the way
+    Conversion/PCUICAlgoConvCtx.v reads its own. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
@@ -485,16 +470,5 @@ Proof using wfΣ gaps hO3A hO4.
     |exact hty|exact hbod|exact hwf'|exact hwf|].
   eapply cumul_mfixpoint_swap; [exact wfΓ|exact wfx'|exact hdata].
 Qed.
-
-(* ========================================================================== *)
-(** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
-(*                                                                            *)
-(*  [fix_swap_data_of_sym], [hFixSym] and [hCoFixSym] used to be here, over a  *)
-(*  section hypothesis [hSymA] restating (O5) at the checking layer.  They    *)
-(*  moved to Conversion/PCUICAlgoConvSym.v, after [conv_check_sym], which     *)
-(*  PROVES that hypothesis: nothing outside this file ever used the three, so *)
-(*  the move costs nothing and takes ConvCheckSymAtStatement off the list of  *)
-(*  statements the development assumes.                                       *)
-(* ========================================================================== *)
 
 End FixSymmetry.

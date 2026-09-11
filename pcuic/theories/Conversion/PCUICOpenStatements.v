@@ -13,18 +13,17 @@
 
     ** How to read the table
 
-    Each statement is classified as exactly one of four kinds.
+    Each statement is classified as exactly one of five kinds.
 
     - [RESTATEMENT]: proved elsewhere in the tree, assumed here only because
       the [Require] graph runs the wrong way, or to avoid inheriting another
       file's whole context.  Not debt.  The note at the statement says where
       it is proved.
-    - [DISCHARGED]: was a RESTATEMENT and is one no longer.  No file assumes
-      it any more: every former consumer applies the theorem that proves it,
-      paying that theorem's own hypotheses instead.  The statement is kept
-      because the discharging [Let] still names it, so the type the consumer
-      obtains is visibly the one this file states.  These count for nothing in
-      the open surface.
+    - [DISCHARGED]: no file assumes it.  Each consumer applies the theorem
+      that proves it, paying that theorem's own hypotheses instead.  The
+      statement is kept because the discharging [Let] still names it, so the
+      type the consumer obtains is visibly the one this file states.  These
+      count for nothing in the open surface.
     - [REDUCTION]: genuinely open, and strictly smaller than what it serves.
       This is the honest debt, and each one carries on the spot the refutation
       that was tried against it.
@@ -121,16 +120,16 @@
 (*                                              that assumed it apply        *)
 (*                                              [algo_impl_spec_check_of] of *)
 (*                                              Conversion/PCUICSoundnessOf.v*)
-(*                                              AlgoConvEta was assuming it  *)
-(*                                              INLINE, unfolded, which the  *)
-(*                                              table did not record         *)
 (*  AlgoImpliesSpecWhnfStatement   DISCHARGED   none; the six files          *)
 (*                                              that assumed it apply        *)
 (*                                              [algo_impl_spec_whnf_of] of  *)
 (*                                              the same file                *)
 (*                                                                           *)
-(*  WhnfTypeShapeStatement         RESTATEMENT  AlgoConvComplete (hShape),   *)
-(*                                              AlgoConvEta (hShape)         *)
+(*  WhnfTypeShapeStatement         DISCHARGED    none; derived as a Let in     *)
+(*                                              AlgoConvComplete and in       *)
+(*                                              AlgoConvEta, from             *)
+(*                                              arity_reach_not_sort and      *)
+(*                                              no_prod_chain_to_sort         *)
 (*                                                                           *)
 (*  AlgoReflStatement              REDUCTION    AlgoConvComplete (hRefl),    *)
 (*                                              AlgoConvSym (hRefl)          *)
@@ -205,10 +204,10 @@
 (*  NoBlockStatement               REFUTED      PCUICNoBlock (hNoBlock)      *)
 (*                                                                           *)
 (*                                                                           *)
-(*  Counts, which is the number that matters when a restatement is           *)
-(*  discharged: 1 RESTATEMENT, 40 REDUCTION, 2 PLACEHOLDER, 1 REFUTED, and    *)
-(*  12 DISCHARGED, which are assumed by nothing and count for nothing.  Nine  *)
-(*  more are stated in the file that assumes them and are listed just below.  *)
+(*  Kinds of the fifty six statements held here: 40 REDUCTION, 2             *)
+(*  PLACEHOLDER, 1 REFUTED and 13 DISCHARGED, the last of which are assumed   *)
+(*  by nothing and count for nothing.  Nine more are stated in the file that  *)
+(*  assumes them and are listed just below.                                   *)
 (*                                                                           *)
 (*  Stated in the file that assumes them, for the reason given above:        *)
 (*                                                                           *)
@@ -241,6 +240,57 @@ Implicit Types (cf : checker_flags).
 Local Open Scope type_scope.
 
 (* ========================================================================== *)
+(*  PART TWO OF THE CENSUS: assumptions that live in OTHER files               *)
+(*                                                                            *)
+(*  The table above lists the statements this file HOLDS.  It is not the whole *)
+(*  census, and reading it as one would understate the assumption set by       *)
+(*  twenty one entries.  Those twenty one are already single-sourced, each     *)
+(*  being a named [Definition] or [Record] in the file that introduces it; but *)
+(*  they ARE assumed, by a [Context] somewhere, and a census that omits them   *)
+(*  is misleading.  They are listed here with where they are defined, so that  *)
+(*  this file answers the question "what does the development assume"          *)
+(*  completely.                                                                *)
+(*                                                                            *)
+(*  Two records dominate the list and between them carry most of the debt:     *)
+(*  [cumul_typing_gaps] (ten fields) and [validity_gaps] (one field).          *)
+(*                                                                            *)
+(*  statement                      defined in                                  *)
+(*  ------------------------------ ------------------------------------------  *)
+(*  cumul_typing_gaps              PCUICCumulTyping.v (a record, 10 fields)    *)
+(*  validity_gaps                  PCUICValidityFull.v (a record, 1 field)     *)
+(*  validity_global                PCUICValidity.v                             *)
+(*  relevance_exclusive            Conversion/PCUICNormal.v                    *)
+(*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1)      *)
+(*  Whred1CumulSpecStatement       Conversion/PCUICAlgoConv.v      (= O2)      *)
+(*  NeTypeEqStatement              Conversion/PCUICAlgoConv.v      (= O14)     *)
+(*  ConvTypeIndependenceStatement  Conversion/PCUICAlgoConv.v                  *)
+(*  NeTypeEqAlgoStatement          Conversion/PCUICAlgoConvEta.v               *)
+(*  no_type_former_at_prod         Conversion/PCUICNoBlock.v                   *)
+(*  no_sort_at_sProp               Conversion/PCUICSortRelevance.v             *)
+(*  arity_reach_not_sort           PCUICRecordEta.v                            *)
+(*  ctor_param_telescope           PCUICRecordEta.v                            *)
+(*  beta_obligation                Conversion/PCUICAlgoConvSound.v             *)
+(*  ind_spine_inversion            Conversion/PCUICAlgoConvSound.v             *)
+(*  record_eta_ctor_spine          Conversion/PCUICAlgoConvSound.v             *)
+(*  telescope_chain_app            PCUICIndSpine.v                             *)
+(*  ind_telescope_chain_ind        PCUICConstructSpine.v                       *)
+(*  branch_spine_subst_stmt        PCUICIotaTyping.v                           *)
+(*  iota_irrel_rhs_stmt            PCUICIotaTyping.v                           *)
+(*  proj_arg_typing_stmt           PCUICIotaTyping.v                           *)
+(*  no_prod_chain_to_sort          Conversion/PCUICWhnfTypeShape.v (the one    *)
+(*                                 residue [whnf_type_shape] still rests on)   *)
+(*                                                                            *)
+(*  How this list was produced, so it can be reproduced rather than trusted:   *)
+(*  every name bound by a [Context] anywhere in pcuic/theories was collected   *)
+(*  mechanically, and those not appearing in the table above were looked up.   *)
+(*  Do the same after changing anything, since the table above is maintained   *)
+(*  by hand.  Watch in particular for a consumer that assumes a statement      *)
+(*  INLINE, in unfolded form, rather than by name: such a one is invisible to  *)
+(*  a search for the statement's name.                                         *)
+(* ========================================================================== *)
+
+
+(* ========================================================================== *)
 (** * RESTATEMENT: proved elsewhere; not debt *)
 (* ========================================================================== *)
 
@@ -248,13 +298,11 @@ Local Open Scope type_scope.
     checking layers.  Both are projections of [algo_impl_spec_all]. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICConvAssembly.v proves
     it, as [assembled_O3A], but cannot serve it: it requires
-    Conversion/PCUICAlgoConvType.v and hence Conversion/PCUICAlgoConvSubst.v,
-    and both of those used to assume it.  Conversion/PCUICSoundnessOf.v exists
-    for that reason and sits before all six consumers, none of which is in its
-    [Require] closure, so each applies [algo_impl_spec_check_of] and takes that
-    definition's eight hypotheses instead.  Conversion/PCUICAlgoConvEta.v was
-    assuming the statement too, in unfolded form, which the table did not
-    record; the same oversight had already been made for (O4). *)
+    Conversion/PCUICAlgoConvType.v and hence Conversion/PCUICAlgoConvSubst.v.
+    Conversion/PCUICSoundnessOf.v exists for that reason and sits before all
+    six consumers, none of which is in its [Require] closure, so each applies
+    [algo_impl_spec_check_of] and takes that definition's eight hypotheses
+    instead. *)
 (** Proved as [algo_impl_spec_check_of] of Conversion/PCUICSoundnessOf.v,
     which reads the first projection off [algo_impl_spec_all] of
     Conversion/PCUICAlgoConvSound.v (O3). *)
@@ -280,11 +328,9 @@ Definition AlgoImpliesSpecWhnfStatement {cf : checker_flags}
 
 (** (O4), proved in Conversion/PCUICAlgoConvType.v. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvType.v comes
-    before all four files that used to assume it, and none of them is in its
-    [Require] closure, so each applies [conv_type_conv] and takes that
-    theorem's eleven hypotheses instead.  Conversion/PCUICAlgoConvEta.v was
-    assuming the statement too, in unfolded form, which the table did not
-    record. *)
+    before all four consumers, and none of them is in its [Require] closure,
+    so each applies [conv_type_conv] and takes that theorem's eleven
+    hypotheses instead. *)
 (** Proved as [conv_type_conv] of Conversion/PCUICAlgoConvType.v at a fixed
     environment, and as [algo_type_conversion] uniformly in it (O4). *)
 Definition AlgoTypeConversionAtStatement {cf : checker_flags}
@@ -298,8 +344,8 @@ Definition AlgoTypeConversionAtStatement {cf : checker_flags}
     [NormalizationIn] and that file's five progress residues, and [whnf_of] of
     Conversion/PCUICAlgoConvSym.v is one line over the same five. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
-    used to take it as [hWhnfOf]; it now takes the five residues and applies
-    [red_typed_to_whnf_whnf] itself. *)
+    takes the five progress residues and applies [red_typed_to_whnf_whnf]
+    itself. *)
 (** Proved as [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, and as
     [whnf_of] of Conversion/PCUICAlgoConvSym.v. *)
 Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
@@ -311,8 +357,7 @@ Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     ends in [Qed], modulo the [cumul_typing_gaps] record its clients supply.
     Restated here so that this file does not take that record. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
-    used to take it as [hSpecTyped]; it now takes [cumul_typing_gaps] and
-    applies [cumulSpec0_typing] itself. *)
+    takes [cumul_typing_gaps] and applies [cumulSpec0_typing] itself. *)
 (** Proved as [cumulSpec0_typing] of PCUICCumulTyping.v, modulo
     [cumul_typing_gaps]. *)
 Definition SpecTypedStatement {cf : checker_flags}
@@ -321,11 +366,10 @@ Definition SpecTypedStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤S[pb] u : A ->
     (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
 
-(** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v, three of
-    whose five global-head cases are closed on this branch. *)
+(** Validity.  Proved modulo [validity_gaps] of PCUICValidityFull.v. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
-    used to take it as [hValid]; it now takes [validity_global] and applies
-    [validity_sort] of PCUICValidity.v itself. *)
+    takes [validity_global] and applies [validity_sort] of PCUICValidity.v
+    itself. *)
 (** Proved as [validity_full] of PCUICValidityFull.v, modulo
     [validity_gaps]. *)
 Definition ValidSortStatement {cf : checker_flags}
@@ -355,10 +399,9 @@ Definition ConvCheckSymAtStatement {cf : checker_flags}
 
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvTrans.v proves
     it and requires Conversion/PCUICAlgoConvComplete.v, so the edge cannot be
-    reversed; it did not have to be.  The two lemmas that assumed it in
-    Complete, [conv_check_trans] and [complete_Trans], were used by NOTHING
-    in that file, so they moved into Trans after [conv_whnf_trans].  Goal 1 of
-    (O8), [cumul_Trans], is CLOSED there rather than conditionally closed. *)
+    reversed and does not have to be: [conv_check_trans] and [complete_Trans]
+    live in Trans, after [conv_whnf_trans], and goal 1 of (O8),
+    [cumul_Trans], is CLOSED there rather than conditionally closed. *)
 (** Proved as [conv_whnf_trans] of Conversion/PCUICAlgoConvTrans.v. *)
 Definition ConvWhnfTransStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
@@ -373,8 +416,9 @@ Definition ConvWhnfTransStatement {cf : checker_flags}
     a sort and nothing about conversion.  It is the same species as
     [no_type_former_at_prod] and [no_junk_at_ind], which this development
     already parks. *)
-(** [RESTATEMENT]. Consumed by AlgoConvComplete (hShape),
-    PCUICWhnfTypeShape, AlgoConvEta (hShape). *)
+(** [DISCHARGED]. Assumed by nothing.  AlgoConvComplete and AlgoConvEta bind
+    [hShape] as a [Let], from [arity_reach_not_sort] and
+    [no_prod_chain_to_sort]. *)
 (** Proved as [whnf_type_shape] of Conversion/PCUICWhnfTypeShape.v, down to
     the lambda residue. *)
 Definition WhnfTypeShapeStatement {cf : checker_flags}
@@ -402,49 +446,44 @@ Definition WhnfTypeShapeStatement {cf : checker_flags}
     cofixpoint whose type is a sort, and [wf_cofixpoint] pins that type's
     conclusion to a coinductive spine. *)
 (** [DISCHARGED]. Assumed by nothing.  PCUICRecordEta.v proves it as
-    [no_cofix_at_sort_from_reach] and depends on none of the five files that
-    used to assume it, so each of them requires that file and takes
-    [arity_reach_not_sort], the ONE residue, in place of this statement and
-    of [NoCtorAtSortStatement] together. *)
+    [no_cofix_at_sort_from_reach] and depends on none of its five consumers,
+    so each of them requires that file and takes [arity_reach_not_sort], the
+    ONE residue, in place of this statement and of [NoCtorAtSortStatement]
+    together. *)
 (** Derived in PCUICRecordEta.v from [arity_reach_not_sort]; also assembled in
     Conversion/PCUICConvAssembly.v. *)
 Definition CoFixTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     forall Γ mfix idx S,
     Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False.
 
-(** ** A nonempty class of environments where [hConstSym] holds outright
-
-    The reflexivity of the checking layer at a type, [algo_refl] of
+(** Reflexivity of the checking layer at a type, [algo_refl] of
     Conversion/PCUICAlgoConvSym.v, taken as data here so that this file does
-    not inherit that file's [hNoBlock], which TO_REVIEW.md section 51 refutes.
-    It is not symmetry. *)
+    not inherit that file's [hNoBlock], which is refutable.  It is not
+    symmetry. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvSym.v proves
     it as [algo_refl] and requires Conversion/PCUICSymAudit.v, so the edge
-    cannot be reversed; it did not have to be.  The audit lemmas that assumed
-    it, [constants_monomorphic], [const_univ_congr_of_monomorphic] and
-    [hConstSym_of_monomorphic], were used by NOTHING outside that file, so
-    they moved into Sym after [algo_refl].  What the audit rests on is now
-    visible: [hRefl] and [vg], and nothing else. *)
+    cannot be reversed and does not have to be: the monomorphic audit lemmas
+    live in Sym, after [algo_refl].  What that audit rests on is [hRefl] and
+    [vg], and nothing else. *)
 (** Proved as [algo_refl] of Conversion/PCUICAlgoConvSym.v, at a type. *)
 Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     forall Γ A s,
     Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
 
 (** The product shape, which is eta.  PROVED, in
-    Conversion/PCUICAlgoConvEta.v; what follows is the account of why it was
-    parked for a long time, kept because the measure it says is missing is the
-    thing that file had to build.  Eta expanding a neutral at a function type
-    produces a comparison at the codomain whose subjects are one application
-    longer, and the recursion terminates on the remaining arity of the type
-    rather than on either derivation, so it needs a measure this file does not
-    have.  Every piece of the conclusion is tied to a premise (the
+    Conversion/PCUICAlgoConvEta.v; what follows is what that proof costs.  Eta
+    expanding a neutral at a function type produces a comparison at the
+    codomain whose subjects are one application longer, and the recursion
+    terminates on the remaining arity of the type rather than on either
+    derivation, so it needs a measure this file does not have.  Every piece of
+    the conclusion is tied to a premise (the
     two subjects to their typings and their neutrality, the type to both
     typings), so the shape of refutation that caught [hProjTy] and
     [hProjTypes], a variable quantified but occurring only in the conclusion,
     does not apply: the only such variable is the inferred type [M], and it
     occurs in the [~W] premise.
 
-    ** Where the measure would have to come from
+    ** Where the measure comes from
 
     [NormalizationIn] on this branch is [Acc (cored Σ Γ)] on well typed terms,
     that is STRONG normalisation of [red1], so a measure exists in principle:
@@ -455,15 +494,15 @@ Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     not definable without either confluence or a deterministic full reduction.
     This appears to be the only place in the development where one of those
     two is actually needed; everywhere else, [whred1_det] and [whnf_unique]
-    have been enough, including for transitivity (section 4).  Note the
-    contrast with the [cumul_Ind] case at a product type, section 6, where the
-    number of eta steps is the remaining arity of the inductive, a natural
-    number read off the declaration, so no such measure is needed there. *)
+    are enough, transitivity included.  Note the contrast with the [cumul_Ind]
+    case at a product type, where the number of eta steps is the remaining
+    arity of the inductive, a natural number read off the declaration, so no
+    such measure is needed there. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvEta.v PROVES
-    it as [neutral_at_prod], and Conversion/PCUICAlgoConvComplete.v, which
-    used to assume it as [hProdNe], now comes AFTER that file and applies the
-    theorem.  The three lemmas Eta used to take from Complete moved to
-    Conversion/PCUICAlgoConvProps.v so that the edge could be reversed. *)
+    it as [neutral_at_prod], and Conversion/PCUICAlgoConvComplete.v comes
+    AFTER that file and applies the theorem.  The three lemmas Eta needs from
+    Complete live in Conversion/PCUICAlgoConvProps.v, so that this edge can
+    run this way. *)
 (** PROVED as [neutral_at_prod] of Conversion/PCUICAlgoConvEta.v. *)
 Definition NeutralAtProdStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
@@ -479,7 +518,7 @@ Definition NeutralAtProdStatement {cf : checker_flags}
     [conv_whnf] as an explanation of [A ≤D[Cumul] B : tSort S]. *)
 (** [DISCHARGED]. Assumed by nothing.  PCUICRecordEta.v proves it as
     [no_constructor_at_sort_from_reach] from [arity_reach_not_sort], which is
-    what the five files that used to assume it take instead. *)
+    what its five consumers take instead. *)
 (** Obtained in PCUICRecordEta.v from [arity_reach_not_sort], and also
     assembled in Conversion/PCUICConvAssembly.v. *)
 Definition NoCtorAtSortStatement {cf : checker_flags}
@@ -577,10 +616,10 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
     ** Refutation attempted
 
     Every variable of the statement occurs in the premise [Σ ;;; Γ |- t : A],
-    so the shape that refuted [hProjTy], [hProjTypes] and the five other
-    statements of TO_REVIEW.md sections 47, 56, 58, 81, 83 and 84, a variable
-    universally quantified that occurs only in the conclusion, does not apply:
-    there is no such variable.  Nor is the statement vacuous or too strong: it
+    so the shape that refuted [hProjTy], [hProjTypes] and five other
+    statements of this development, a variable universally quantified that
+    occurs only in the conclusion, does not apply: there is no such
+    variable.  Nor is the statement vacuous or too strong: it
     is [cumul_Refl] of [cumulSpec0] read algorithmically, it is provable in
     logrel-mltt (Properties.agda's [refl~], [reflConv↑] and [reflConv↓], by
     exactly the recursion described above), and the three branch lemmas below
@@ -1044,29 +1083,26 @@ Definition CoFixSymReindexStatement {cf : checker_flags}
     the parameters while its swap infers one over the other scrutinee and the
     other parameters.
 
-    This slot used to hold a statement whose PROJECTION BODY was universally
-    quantified and occurred in the conclusion alone.  That statement is
-    REFUTED, by [proj_ty_refutes] of Conversion/PCUICSubstAudit.v: choosing
-    [pd.(proj_type)] to be a de Bruijn index past the head of the substitution
-    makes the conclusion compare a term that is not closed in its own context,
-    which [cc_red]'s typing premise contradicts through [subject_closed].  Its
-    two premises are jointly satisfiable at [cn_Proj]
-    ([proj_ty_refutes_from_data]), so the refutation is not vacuous.  See
-    TO_REVIEW.md sections 51 and 58.
-
-    The call site was never the problem: [IHc] supplies the type comparison
-    and nothing is dropped.  The defect is in the statement, and the repair is
-    to TIE the projection body to the environment, which is the only piece the
-    old statement left free.  With [declared_projection] as a premise the
-    projection type is no longer the auditor's to choose: [on_projection]
-    places it in the projection context, so it is closed there, and the
-    de Bruijn index the refutation needs does not exist.
+    [declared_projection] is what TIES the projection body to the
+    environment, and that premise is what keeps the statement standing.
+    Leaving the body universally quantified instead, occurring in the
+    conclusion alone, is REFUTABLE, by [proj_ty_refutes] of
+    Conversion/PCUICSubstAudit.v: choosing [pd.(proj_type)] to be a de Bruijn
+    index past the head of the substitution makes the conclusion compare a
+    term that is not closed in its own context, which [cc_red]'s typing
+    premise contradicts through [subject_closed], and
+    [proj_ty_refutes_from_data] shows the two premises of that weaker shape
+    are jointly satisfiable at [cn_Proj], so the refutation is not vacuous.
+    With [declared_projection] in hand the projection type is not the
+    auditor's to choose: [on_projection] places it in the projection context,
+    so it is closed there, and the de Bruijn index the refutation needs does
+    not exist.
 
     What is left is [ProjTySafeStatement] of Conversion/PCUICSubstAudit.v, and
     [proj_ty_safe_of_O15] shows THAT is (O15) of
     Conversion/PCUICAlgoConvSubst.v followed by [hO8Ty] and nothing else.  Two
-    things separate the two statements, and both are already recorded rather
-    than new: the passage from the two spine comparisons to the two
+    things separate the two statements: the passage from the two spine
+    comparisons to the two
     [subslet]s, which is [projection_subslet] of PCUICValidityProj.v over
     [vg_ind_params]; and the two universe instances, which
     [ProjTySafeStatement] deliberately keeps equal and whose general case is
@@ -1102,18 +1138,17 @@ Definition SymProjTyStatement {cf : checker_flags}
     Conversion/PCUICSymAudit.v proves the [~N] half unconditionally, and
     [hConstSym] is proved EQUIVALENT there to [const_univ_congr], a statement
     mentioning no symmetry; so the real debt at this rule is completeness of
-    the checking layer, not symmetry.  See TO_REVIEW.md section 56.
+    the checking layer, not symmetry.
 
-    [cn_Fix], [cn_CoFix] and [cn_Case] used to be parked here in the same way,
-    and that was a mistake: stating them at the motive on the bare derivation
-    discards the induction hypothesis, so discharging them at that type proves
-    symmetry from symmetry.  They are now closed inside the induction, by
+    [cn_Fix], [cn_CoFix] and [cn_Case] must NOT be parked here in the same
+    way: stating them at the motive on the bare derivation discards the
+    induction hypothesis, so discharging them at that type would prove
+    symmetry from symmetry.  They are closed inside the induction instead, by
     [cn_Fix_sym] and [cn_CoFix_sym] of Conversion/PCUICAlgoConvSymFix.v and by
     [cn_Case_sym] of Conversion/PCUICSymAudit.v, none of which assumes any
     symmetry. *)
 (** [REDUCTION]. Consumed by AlgoConvSym (hConstSym), PCUICSymAudit. *)
-(** The [cn_Const] residue of (O5). PCUICSymAudit.v used to restate this
-    byte for byte as its own [ConstSymStatement]; the two are now one. *)
+(** The [cn_Const] residue of (O5). *)
 Definition ConstSymStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ pb c u u' A,
@@ -1125,12 +1160,12 @@ Definition ConstSymStatement {cf : checker_flags}
     DERIVATION so that every piece of the conclusion is tied to the rule's own
     data, and neither mentioning symmetry.
 
-    [hCaseSym] used to be parked here, at the motive, and that is circular:
+    Parking a single [hCaseSym] here, at the motive, would be circular:
     [hCaseSym_entails_predicate_swap], [hCaseSym_entails_branches_swap] and
     [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v derive the
-    three swapped sub-comparisons from it and a [cn_Case] derivation alone,
-    while the call site bound [IHp], [IHc] and [IHbrs] and dropped all three.
-    See TO_REVIEW.md sections 56 and 58.
+    three swapped sub-comparisons from such a hypothesis and a [cn_Case]
+    derivation alone, while the call site has [IHp], [IHc] and [IHbrs] in hand
+    and would be dropping all three.
 
     What is left once the case is closed from those three induction hypotheses
     by [cn_Case_sym] is:
@@ -1183,13 +1218,12 @@ Definition CaseCtxStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
 
 (** ** Swapping the spine of [cd_Ind] and of [cd_Construct]
 
-    These two are NEW, and they are the price of tying the spine's argument
-    types to the head's telescope.  The premise they replace was
-    [All3 ... typs], swapped in one line by [All3_swap]; that line was free
-    only because both sides of the old rule shared a list of argument types
-    that no premise related to the declaration.  Fixing that is the whole
-    point of the change, and reading a spine backwards is not a syntactic
-    operation any more:
+    These two are the price of tying the spine's argument types to the head's
+    telescope.  A rule whose two sides merely shared a list of argument types
+    [typs] that no premise related to the declaration could swap that list in
+    one line with [All3_swap], and that line was free only because the list was
+    free.  With the types read off the telescope, reading a spine backwards is
+    not a syntactic operation:
 
       - [cs_cons] substitutes the LEFT argument into the codomain, so the
         swapped spine walks the telescope substituted with [args'] instead of
@@ -1215,10 +1249,10 @@ Definition CaseCtxStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     is a variable quantified universally and occurring only in the conclusion.
     There is none here: both conclusions are EXISTENTIAL in the type the
     swapped spine ends at, and every universally quantified variable occurs in
-    a premise.  A first draft asked for the swapped spine to end at the SAME
-    type, and that is refutable outright, since the end type of a spine is
-    computed from the head's type and the arguments substituted into it, so it
-    differs as soon as the telescope is dependent. *)
+    a premise.  Asking instead for the swapped spine to end at the SAME type
+    is refutable outright, since the end type of a spine is computed from the
+    head's type and the arguments substituted into it, so it differs as soon
+    as the telescope is dependent. *)
 (** [REDUCTION]. Consumed by AlgoConvSym (hIndSpineSwap). *)
 (** Reading [cd_Ind]'s spine backwards. *)
 Definition IndSpineSwapStatement {cf : checker_flags}
@@ -1278,8 +1312,7 @@ Definition CtorSpineSwapStatement {cf : checker_flags}
     whose bound is [Sort.super Type1 ≤ Type2], while the same comparison at
     [tSort Type1] would need [Sort.super Type1 ≤ Type1], and no other rule
     produces it ([cd_PI] needs [tSort Type1] irrelevant, [cd_ne_type] needs
-    [tSort Type0] neutral; the removed [cd_Refl] would have needed the two
-    sorts equal).  What is
+    [tSort Type0] neutral).  What is
     true, and what this hypothesis asserts, is the re-indexing along the sorts
     the OTHER derivation's own premises make the middle product's domain and
     codomain inhabit; that is why the statement is over the two derivations
@@ -1295,14 +1328,9 @@ Definition ProdTransStatement {cf : checker_flags}
 
 (** [cd_Ind] against [cd_Ind], and [cd_Construct] against [cd_Construct].
 
-    This is the successor of [hArgsAlign], and the change is worth recording.
-    [hArgsAlign] said that the second derivation's [All3] of argument
-    comparisons could be re-read at the FIRST's list of argument types, and it
-    had to be assumed because those two lists, [typs] and [typs'], were free:
-    no premise of either rule tied them to the inductive's telescope.  The
-    spine is now a [conv_spine] walking the head's own type, so there is no
-    free list left to align, and the question the two statements below ask is
-    a different and sharper one: the two spines are read against
+    The spine is a [conv_spine] walking the head's own type, so there is no
+    free list of argument types to align, and what these two statements ask is
+    sharper than such an alignment: the two spines are read against
     [idecl.(ind_type)@[u]] and [idecl.(ind_type)@[u']], and the second one
     substitutes [args'] where the first substitutes [args], so their
     intermediate domains differ by exactly the conversions the two derivations
@@ -1310,10 +1338,8 @@ Definition ProdTransStatement {cf : checker_flags}
     therefore stability of [conv_spine] under conversion of the type it walks,
     which is (O4) for the spine plus injectivity of [tProd]; neither is
     available here, since Conversion/PCUICAlgoConvType.v depends on this file
-    through Conversion/PCUICAlgoConvComplete.v.
-
-    So [hArgsAlign] did NOT become provable.  It became better tied, and its
-    successors say what is actually missing instead of hiding it behind a free
+    through Conversion/PCUICAlgoConvComplete.v.  So these are not provable
+    here; they say what is actually missing instead of hiding it behind a free
     list of types.
 
     Both take the per-argument induction hypotheses as DATA, in the
@@ -1324,11 +1350,10 @@ Definition ProdTransStatement {cf : checker_flags}
     occurring only in the conclusion.  There is none: every variable of either
     statement occurs in a premise, and the conclusion is at the FIRST spine's
     end type rather than at a fresh one, which is the whole content.  The
-    earlier refutation attempt recorded for [hArgsAlign], a [Cumul] mismatch
-    of two sort indices, still does not apply, for the same reason: every
-    comparison here is at [Conv], both rules comparing their instances and
-    their arguments at [Conv] because inductive cumulativity is ruled out
-    (TO_REVIEW.md section 50). *)
+    [Cumul] mismatch of two sort indices that refutes re-indexing in general
+    does not apply either: every comparison here is at [Conv], both rules
+    comparing their instances and their arguments at [Conv] because inductive
+    cumulativity is out of scope for this development. *)
 (** [REDUCTION]. Consumed by AlgoConvTrans (hIndSpineTrans). *)
 (** [cd_Ind] against [cd_Ind]. *)
 Definition IndSpineTransStatement {cf : checker_flags}
@@ -1387,9 +1412,8 @@ Definition CtorSpineTransStatement {cf : checker_flags}
     REFUTED: a partially applied constructor such as [@cons nat] is a weak
     head normal form of product type, so [cd_Construct] at a [tProd] index has
     both its typing premises and the restricted rule would lose those
-    comparisons.  TO_REVIEW.md section 64 decides that partially applied
-    spines are reached through [cd_eta_fun] instead, which is exactly why this
-    overlap exists. *)
+    comparisons.  Partially applied spines are reached through [cd_eta_fun]
+    instead, which is exactly why this overlap exists. *)
 (** [REDUCTION]. Consumed by AlgoConvTrans (hConstructMid). *)
 (** Transitivity restricted to a constructor spine in the middle. *)
 Definition ConstructMidStatement {cf : checker_flags}
@@ -1435,13 +1459,13 @@ Definition CoFixMidStatement {cf : checker_flags}
     projections of [u] with those of [v] AT THAT SAME INDEX.  This hypothesis
     supplies it, from the two derivations and the typing of [t].
 
-    Two things it is not.  It is not the refuted [hProjTypes] of TO_REVIEW.md
-    sections 51 and 58: the projection body is not free here, it is tied to
-    the environment by [declared_projection], so the de Bruijn index reading
-    past the head of the substitution that killed that statement does not
-    exist ([on_projection] places the body in the projection context).  And it
-    is not transitivity: it asserts nothing about [t], whose projections are
-    then related to [v]'s by the rule's own induction hypotheses. *)
+    Two things it is not.  It is not the refutable shape with a FREE
+    projection body: the body is tied to the environment by
+    [declared_projection], so the de Bruijn index reading past the head of the
+    substitution, which refutes that shape, does not exist ([on_projection]
+    places the body in the projection context).  And it is not transitivity:
+    it asserts nothing about [t], whose projections are then related to [v]'s
+    by the rule's own induction hypotheses. *)
 (** [REDUCTION]. Consumed by AlgoConvTrans (hEtaProjsMove). *)
 (** [cd_eta_record] on the left, against anything. *)
 Definition EtaProjsMoveStatement {cf : checker_flags}
@@ -1464,8 +1488,8 @@ Definition EtaProjsMoveStatement {cf : checker_flags}
     with those of [v]; and the LEFT derivation's only premise is the neutral
     comparison [t ~W u], whose induction hypothesis lives at the neutral layer
     and says nothing about projections.  So there is no induction hypothesis
-    to discard here, which is what separates this from the [hCaseSym] mistake
-    of TO_REVIEW.md sections 56 and 58.
+    to discard here, which is what separates this from a hypothesis stated at
+    the motive of a rule that does bind some.
 
     The refutation tried is a scoping one, as at [hEtaProjsMove]: choose a
     projection body reading past the head of the substitution.  It does not
@@ -1494,9 +1518,8 @@ Definition NeEtaRecordStatement {cf : checker_flags}
 
     The refutation tried is the [Cumul] one recorded at [hProdTrans]: it does
     not apply, both comparisons being at [Conv] ([cn_App] compares its
-    arguments at [Conv] and nothing else), and the free-variable pattern of
-    TO_REVIEW.md section 58 does not occur, [A] and [A1] both being pinned by
-    the two head premises. *)
+    arguments at [Conv] and nothing else), and the free-variable pattern does
+    not occur, [A] and [A1] both being pinned by the two head premises. *)
 (** [REDUCTION]. Consumed by AlgoConvTrans (hAppArg). *)
 (** [cn_App] against [cn_App]. *)
 Definition AppArgStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
@@ -1517,8 +1540,8 @@ Definition AppArgStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     another.  It does not apply: both [cumul_mfixpoint] clauses are at [Conv],
     where [cd_Sort] forces the two sorts equal and the index only has to bound
     their successor, and the first premise already types [B] at [tSort s].
-    The free-variable pattern of TO_REVIEW.md section 58 does not occur, [s]
-    being pinned by the first premise rather than universally quantified. *)
+    The free-variable pattern does not occur either, [s] being pinned by the
+    first premise rather than universally quantified. *)
 (** [REDUCTION]. Consumed by AlgoConvTrans (hMfixSortAlign). *)
 (** The [dtype] alignment of [cn_Fix] and [cn_CoFix]. *)
 Definition MfixSortAlignStatement {cf : checker_flags}
@@ -1570,9 +1593,8 @@ Definition RelSortUniqueStatement {cf : checker_flags}
     [hCoFixReindex] just below, at the other rule that carries its own
     re-indexing.
 
-    [cd_Construct] used to conclude at a type read off its two typing
-    premises, so (O4) moved it with [ty_retype] and cost nothing.  It now
-    walks its spine against [type_of_constructor] with [conv_spine], which
+    [cd_Construct] walks its spine against [type_of_constructor] with
+    [conv_spine], which
     ends at a type [T] the telescope computes rather than at the conclusion
     type; pinning the conclusion to [T] would make the rule incomplete for the
     reason recorded at [cd_Ind] in Conversion/PCUICAlgoConv.v, so the rule
@@ -1642,25 +1664,23 @@ Definition CoFixReindexStatement {cf : checker_flags}
 (** The [cd_eta_record] residue, and it is a comparison of two TYPE INDICES
     and nothing about projections.
 
-    This slot used to hold [hProjTypes], which moved a projection comparison
-    from [subst0 (t :: rev args) pd.(proj_type)@[univ]] to the same with
-    [args'] and [univ'] with NOTHING relating the two spines or the two
-    instances.  That statement is REFUTED, by [proj_types_refutes] of
+    The shape to avoid here moves a projection comparison from
+    [subst0 (t :: rev args) pd.(proj_type)@[univ]] to the same with [args'] and
+    [univ'] with NOTHING relating the two spines or the two instances.  That
+    shape is REFUTABLE, by [proj_types_refutes] of
     Conversion/PCUICSubstAudit.v: with [pd.(proj_type)] chosen as a de Bruijn
     index reading past the head of the substitution, the conclusion compares a
     term that is not closed in its own context, which [cc_red]'s typing
-    premise contradicts through [subject_closed].  Worse, its call site here
-    applied it to the RAW [Alli] premise and dropped [IHa], so discharging it
-    would have proved nothing.  See TO_REVIEW.md sections 51 and 58.
+    premise contradicts through [subject_closed].  It is also too weak to be
+    worth having, since applied to the RAW [Alli] premise it drops [IHa].
 
     What is assumed instead is the residue that is left once the case is
     closed from [IHa] by [alli_proj_types_move] of that file: for the two
     spines and the two instances that [cd_Ind] ACTUALLY relates, the projection
-    types substituted over them compare.  Every piece of the conclusion is now
+    types substituted over them compare.  Every piece of the conclusion is
     tied to a premise: [args] to [args'] by the [All3], [univ] to [univ'] by
     [cmp_universe_instance], the projection bodies to the declaration, and [t]
-    by its typing.  So the [subject_closed] test that killed [hProjTypes] does
-    not apply.
+    by its typing.  So the [subject_closed] test does not apply.
 
     This is (O15), [SubstListCongruenceStatement] of
     Conversion/PCUICAlgoConvSubst.v, followed by (O8) restricted to types, at
@@ -1668,7 +1688,7 @@ Definition CoFixReindexStatement {cf : checker_flags}
     [subslet] is what [declared_projection] and the spine typing supply.  It is
     stated here in the shape the case meets rather than derived, because the
     passage from the spine typing to that [subslet] is the parameter subslet
-    of PCUICIndSpine.v, which TO_REVIEW.md section 58 repairs separately. *)
+    of PCUICIndSpine.v, which is carried separately. *)
 (** [REDUCTION]. Consumed by AlgoConvType (hProjIndices). *)
 (** The [cd_eta_record] residue of (O4). *)
 Definition ProjIndicesStatement {cf : checker_flags}
@@ -1776,8 +1796,9 @@ Definition CoFixReindexEnvStatement {cf : checker_flags} : Type :=
       on which sorting derivation is used;
     - [hProjIndices]: the [cd_eta_record] residue of (O4), a comparison of the
       two TYPE INDICES, for the two parameter spines and the two universe
-      instances that [cd_Ind] relates.  It replaces [hProjTypes], which was
-      refuted in Conversion/PCUICSubstAudit.v; see TO_REVIEW.md section 58. *)
+      instances that [cd_Ind] relates.  The looser shape that moves a
+      projection comparison with nothing relating the two spines is refutable,
+      in Conversion/PCUICSubstAudit.v. *)
 (** [REDUCTION]. Consumed by PCUICConvAssembly (hRelUniq). *)
 (** The environment-quantified [RelSortUniqueStatement], with [wf Sigma]
     after the binder list. *)
@@ -1827,9 +1848,8 @@ Definition ProjIndicesEnvStatement {cf : checker_flags} : Type :=
     - The SWAPPED scrutinee premise, [c' ~W[Conv] c] at the [p'] spine.  This
       is the fourth mirror, and it is exactly what
       [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v derives
-      from the parked [hCaseSym]; TO_REVIEW.md sections 56 and 58 record how
-      it was found.  It is symmetry, (O5), and not something the induction
-      hypothesis at the scrutinee supplies.
+      from a [cn_Case] hypothesis stated at the motive.  It is symmetry, (O5),
+      and not something the induction hypothesis at the scrutinee supplies.
     - The forward scrutinee premise at the RIGHT type.  The induction
       hypothesis gives a checking comparison, and the neutral one it yields
       through [cd_ne_ind] infers a type of its own that the rule leaves
@@ -1876,8 +1896,8 @@ Definition CaseNeutralStatement {cf : checker_flags}
 
 (** [cn_Case] against [cn_Case].  The rule carries seven typing premises at
     two predicates, a [cumul_predicate], a [cumul_branches] and TWO scrutinee
-    comparisons, the forward one and the mirror one that TO_REVIEW.md section
-    58 added.  Composing two of them needs the predicate's return comparison
+    comparisons, the forward one and the mirror one.  Composing two of them
+    needs the predicate's return comparison
     moved between [Γ ,,, inst_case_predicate_context p] and the primed
     context, each branch body moved between its two branch contexts, and the
     mirror scrutinee premise rebuilt in the composite orientation, which is
@@ -1929,8 +1949,8 @@ Definition CaseNeutralStatement {cf : checker_flags}
     another sort of the same term is not a re-indexing of a comparison; it is
     uniqueness of types, which this branch does not have.
 
-    The fourth is the MIRROR scrutinee premise, the one TO_REVIEW.md section
-    58 added, and it is not an alignment of anything.  The composite must
+    The fourth is the MIRROR scrutinee premise, and it is not an alignment of
+    anything.  The composite must
     supply [Σ ;;; Γ ⊢ c'' ~↓[Conv] c ▹ mkApps (tInd ci p''.(puinst))
       (p''.(pparams) ++ indices'')].  In hand are the RIGHT derivation's
     mirror premise, which relates [c''] to [c'] at exactly that type, and the

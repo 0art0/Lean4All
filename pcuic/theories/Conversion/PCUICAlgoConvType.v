@@ -25,30 +25,38 @@
 
     ** What is assumed
 
-    Five things, all of them named and none of them new:
+    All of it is named, and none of it is new:
 
-    - (O14), from which (O3) follows, and (O3) is what turns a type comparison
-      into the [cumulSpec0] derivation [type_Cumul] consumes.  Retyping the
-      typing premises of a rule is most of the work in most cases.
-    - (O2), which (O3) also needs.
+    - (O2) and (O14), from which (O3) follows, and (O3) is what turns a type
+      comparison into the [cumulSpec0] derivation [type_Cumul] consumes.
+      Retyping the typing premises of a rule is most of the work in most
+      cases.  (O3) itself is PROVED here; what the section takes is the eight
+      hypotheses it is proved from in Conversion/PCUICSoundnessOf.v.
     - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v: a sort is never
       itself of an irrelevant sort.  Without it [cd_PI] could be the reason two
       TYPES are related, and then the relation between them carries nothing.
-    - [no_constructor_at_sort]: a constructor spine is not a type.  Same role,
-      for [cd_Construct] read as a comparison of two types.
-    - [sort_relevance_unique]: the relevance of the sort a term inhabits does
+    - [arity_reach_not_sort] of PCUICRecordEta.v: the ONE residue that both "a
+      constructor spine is not a type" and "a bare cofixpoint is not a type"
+      reduce to, so [NoCtorAtSortStatement] and [CoFixTyStatement] are proved
+      here rather than assumed.  Same role as the previous item, for
+      [cd_Construct] and [cd_CoFix] read as comparisons of two types.
+    - [RelSortUniqueStatement]: the relevance of the sort a term inhabits does
       not depend on which typing derivation is used.  This is what moves
       [cd_PI]'s [is_irrelevant] from the old type index to the new one.
+    - [hConstructReindex] and [hCoFixReindex]: the re-indexing premise those
+      two rules carry, composed with the type comparison, which IS
+      transitivity of the algorithmic relation at a sort index.
     - [hProjIndices], the [cd_eta_record] residue: for the two spines and the
       two universe instances that [cd_Ind] actually relates, the projection
       types substituted over them compare.  This is (O15) of
       Conversion/PCUICAlgoConvSubst.v followed by (O8) at a sort, and it
       mentions no projection comparison.
 
-      It REPLACES [hProjTypes], which was refuted in
-      Conversion/PCUICSubstAudit.v and whose call site here discarded the
-      induction hypothesis; see TO_REVIEW.md sections 51 and 58.  The
-      [cd_eta_record] case is now closed inside the induction, from [IHa] and
+      The looser shape, which moves a projection comparison with NOTHING
+      relating the two spines or the two universe instances, is REFUTABLE, by
+      [proj_types_refutes] of Conversion/PCUICSubstAudit.v; [hProjIndices]
+      avoids it by quantifying over the data [cd_Ind] carries.  The
+      [cd_eta_record] case is closed inside the induction, from [IHa] and
       [alli_proj_types_move].
 
     plus (O12) and the uniqueness of weak head normal forms, both proved. *)
@@ -77,22 +85,23 @@ Section TypeConversion.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
         {hrel : relevance_exclusive Σ}.
 
-(** The two facts that say a SORT and a CONSTRUCTOR SPINE cannot both be the
-    type index of a comparison of two types.  Each rules out one rule of
-    [conv_whnf] as an explanation of [A ≤D[Cumul] B : tSort S]. *)
 (** The obligations [PCUICCumulTyping.cumulSpec0_typing] rests on: it is what
     turns a [cumulSpec0] derivation into typings of its two sides, which is
     where every retyping step below starts. *)
 Context (gaps : cumul_typing_gaps Σ).
 
+(** A sort is never itself of an irrelevant sort, which rules [cd_PI] out as an
+    explanation of [A ≤D[Cumul] B : tSort S]; and the relevance of the sort a
+    term inhabits does not depend on the derivation, which is what moves
+    [cd_PI]'s own [is_irrelevant] from the old type index to the new one. *)
 Context (hSort : @no_sort_at_sProp cf Σ)
         (hRelUniq : RelSortUniqueStatement Σ).
 
 (** The ONE residue that both "a constructor spine is not a type" and "a bare
     cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
-    PCUICRecordEta.v, section 4.  It replaces [NoCtorAtSortStatement] and
-    [CoFixTyStatement], which this file used to assume separately and which
-    PCUICRecordEta.v derives from this one. *)
+    PCUICRecordEta.v, section 4.  [NoCtorAtSortStatement] and
+    [CoFixTyStatement] are derived from it just below, so neither is
+    assumed. *)
 Context (hArityReach : @arity_reach_not_sort cf Σ).
 
 (** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
@@ -103,10 +112,8 @@ Let hConstr : NoCtorAtSortStatement Σ :=
 Let hCoFixTy : CoFixTyStatement Σ :=
   @no_cofix_at_sort_from_reach cf Σ hArityReach.
 
-(** (O3), which is where the [cumulSpec0] derivations come from, at the two
-    checking layers.  Both are projections of [algo_impl_spec_all], and both
-    are PROVED rather than assumed. *)
-(** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
+(** (O3) is where the [cumulSpec0] derivations come from.  At the two
+    checking layers it is PROVED, as [algo_impl_spec_check_of]
     and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
     the first two projections off [algo_impl_spec_all] of
     Conversion/PCUICAlgoConvSound.v.  What follows is those two definitions'
@@ -149,6 +156,15 @@ Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
   @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
+(** The re-indexing premise of [cd_Construct] and of [cd_CoFix], composed with
+    the type comparison the case is given.  Composing two conversions at a sort
+    index IS transitivity of the algorithmic relation, which is proved at the
+    whnf layer as [conv_whnf_trans] of Conversion/PCUICAlgoConvTrans.v; that
+    file cannot be imported here, since it goes through
+    Conversion/PCUICAlgoConvComplete.v, which needs (O4), so the import would
+    close a cycle.  Hence both are parked, in the shape the case meets.  Their
+    comments in Conversion/PCUICOpenStatements.v record the refutation tried
+    against each. *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
 
 Context (hCoFixReindex : CoFixReindexStatement Σ).
@@ -215,8 +231,8 @@ Lemma conv_whnf_type_shape {Γ A B S} :
        (* [cd_Ind]'s own data, kept rather than forgotten: it is what ties the
           two spines and the two instances to each other, and [cd_eta_record]
           needs exactly that to move its projection comparisons.  Reading only
-          the length here is what left [hProjTypes] with nothing to hold on
-          to; see TO_REVIEW.md section 58. *)
+          the length here would leave such a move with nothing to hold on
+          to. *)
        × (∑ mdecl idecl s,
             declared_inductive Σ i mdecl idecl
             × consistent_instance_ext Σ mdecl.(ind_universes) u
@@ -416,8 +432,7 @@ Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRe
          [alli_proj_types_move] of Conversion/PCUICSubstAudit.v: [IHa] moves
          each projection comparison along a comparison of the two type
          indices, and [hProjIndices] supplies that comparison from the data
-         [cd_Ind] carries.  The refuted [hProjTypes] used to be applied to the
-         raw premise [a] here, with [IHa] dropped. *)
+         [cd_Ind] carries. *)
       * eapply alli_proj_types_move;
           [eapply Alli_all_impl; [exact IHa|]; intros n x r X; exact X|].
         exact (hProjIndices Γ _ mdecl idecl univ u1 args args' sind S t
@@ -539,16 +554,17 @@ End TypeConversion.
 (* ========================================================================== *)
 (** * (O4) at the type of [PCUICAlgoConv.AlgoTypeConversionStatement]          *)
 (*                                                                            *)
-(*  The section's hypotheses, taken uniformly in [Σ].  Nothing here is new:    *)
-(*  the first is the relevance exclusivity Conversion/PCUICNormal.v already    *)
-(*  isolates, [hArityReach] is the ONE residue that both "a constructor spine  *)
-(*  is not a type" and "a bare cofixpoint is not a type" reduce to, then       *)
-(*  uniqueness of the relevance of a term's sort, then the eight hypotheses    *)
-(*  (O3) is PROVED from in Conversion/PCUICSoundnessOf.v, and last the index   *)
-(*  comparison the [cd_eta_record] case is                                     *)
-(*  left with once it is closed from its own induction hypothesis.  [gaps] is  *)
-(*  the obligations [PCUICCumulTyping.cumulSpec0_typing] rests on, taken       *)
-(*  uniformly in [Σ] in the same way.                                         *)
+(*  The section's hypotheses, taken uniformly in [Σ], which is the whole of    *)
+(*  what [conv_type_conv] costs: relevance exclusivity, already isolated by    *)
+(*  Conversion/PCUICNormal.v; [gaps], the obligations                          *)
+(*  [PCUICCumulTyping.cumulSpec0_typing] rests on; [hSort]; [hArityReach],     *)
+(*  the ONE residue that both "a constructor spine is not a type" and "a       *)
+(*  bare cofixpoint is not a type" reduce to; uniqueness of the relevance of   *)
+(*  a term's sort; the eight hypotheses (O3) is PROVED from in                 *)
+(*  Conversion/PCUICSoundnessOf.v; the two re-indexings [hConstructReindex]    *)
+(*  and [hCoFixReindex]; and last the index comparison [hProjIndices] that     *)
+(*  the [cd_eta_record] case is left with once it is closed from its own       *)
+(*  induction hypothesis.  Nothing here is new.                                *)
 (* ========================================================================== *)
 
 Theorem algo_type_conversion {cf : checker_flags}

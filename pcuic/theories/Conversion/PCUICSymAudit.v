@@ -1,22 +1,16 @@
 (* Distributed under the terms of the MIT license. *)
-(** * An audit of the two remaining parked hypotheses of (O5).
+(** * An audit of (O5) at [cn_Const] and at [cn_Case].
 
-    Conversion/PCUICAlgoConvSym.v parks four inference rules of the neutral
-    layer as named [Context] hypotheses, "each stated as exactly the motive at
-    that head former".  TO_REVIEW.md section 51 records that two of the parked
-    hypotheses of that file were defective and that neither defect showed up
-    as a build failure:
+    Two questions are asked of a statement that parks a whole inference rule
+    of the neutral layer, "stated as exactly the motive at that head former":
+    is it FALSE, and does stating it on the BARE derivation discard the
+    induction hypothesis that case needs?  The second is a real defect and not
+    a build failure: a statement on the bare derivation has none of the
+    induction hypotheses, so discharging it at its stated type proves symmetry
+    from symmetry.  [cn_Fix] and [cn_CoFix] have it, and
+    Conversion/PCUICAlgoConvSymFix.v is how it is avoided there.
 
-    - [hNoBlock] is outright FALSE, refuted in Conversion/PCUICNoBlock.v;
-    - [hFixSym] and [hCoFixSym] are stated on the BARE derivation, which
-      discards the induction hypothesis the case needs, so discharging them at
-      their stated type proves symmetry from symmetry.
-
-    This file audits the two that were left, [hConstSym] and [hCaseSym],
-    against the same two questions.  Nothing here is assumed by anything else;
-    the file is a report with machine checked contents.
-
-    ** Summary of the findings
+    ** What the audit establishes
 
     [hConstSym] is SOUND.  It is EQUIVALENT, over the rule's own premises, to
     a universe instance congruence for the algorithmic relation at the
@@ -25,57 +19,57 @@
     [const_univ_congr_of_hConstSym] prove the two directions.  Correspondingly
     the [cn_Const] case of [conv_sym_all] binds NO induction hypothesis, the
     rule having no conversion premise, so nothing is discarded there.  It is
-    also satisfiable.  [hConstSym_of_monomorphic] proves it outright, with no
-    circular assumption, for every [Σ] whose declared constants are universe
-    monomorphic; and [hConstSym_of_completeness] proves it in general from
-    COMPLETENESS of the checking layer at a type comparison, the converse of
-    (O3), by way of the specification-level congruence
+    also satisfiable.  [hConstSym_of_monomorphic] of
+    Conversion/PCUICAlgoConvSym.v proves it outright, with no circular
+    assumption, for every [Σ] whose declared constants are universe
+    monomorphic; and [hConstSym_of_completeness] here proves it in general
+    from COMPLETENESS of the checking layer at a type comparison, the converse
+    of (O3), by way of the specification-level congruence
     [typing_univ_instance_congr_decl] of Typing/PCUICUnivInstanceCongr.v and
     [weakening_conv_check_0] of Conversion/PCUICAlgoConvRename.v.  So the debt
     [hConstSym] carries is completeness, and completeness is not symmetry.
 
-    [hCaseSym] has the [hFixSym] defect, and one more besides.
+    At [cn_Case], parking a single hypothesis at the motive would be CIRCULAR.
+    [CaseSymStatement] below is that shape, and it is assumed nowhere.
 
     - It discards three induction hypotheses.  The [cn_Case] case of
-      [conv_sym_all] binds [IHp], [IHc] and [IHbrs] and then applies the
-      parked hypothesis to a REBUILT [cn_Case], so all three are thrown away.
-      [hCaseSym_entails_predicate_swap], [hCaseSym_entails_branches_swap] and
-      [hCaseSym_entails_scrutinee_swap] show that the parked statement then
-      has to produce exactly what those three supply: each derives, from
-      [hCaseSym] and the rule's premises alone, the SWAPPED comparison of the
-      predicate, of the branches and of the scrutinee.  None of those is a
-      consequence of the premises, so discharging [hCaseSym] at its stated
-      type is discharging symmetry from symmetry, as at [cn_Fix].
+      [conv_sym_all] binds [IHp], [IHc] and [IHbrs]; a hypothesis applied to a
+      REBUILT [cn_Case] throws all three away, and then has to produce exactly
+      what they supply.  [hCaseSym_entails_predicate_swap],
+      [hCaseSym_entails_branches_swap] and [hCaseSym_entails_scrutinee_swap]
+      derive, from [CaseSymStatement] and the rule's premises alone, the
+      SWAPPED comparison of the predicate, of the branches and of the
+      scrutinee.  The predicate and branch swaps are not consequences of the
+      premises, so discharging [CaseSymStatement] at its stated type is
+      discharging symmetry from symmetry, as at [cn_Fix].
 
-    - Independently of that, [cn_Case]'s mirror premises are INCOMPLETE.  The
-      rule mirrors the return type judgement, the side conditions and the
-      branch typing at [p'], but not the SCRUTINEE premise, which is the only
-      premise mentioning both the scrutinee and the indices.  Nothing in the
-      rule ties [indices'] to [c'], so the swapped rule's scrutinee premise,
-      [c' ~W[Conv] c] at the [p'] spine, cannot be built from the premises
-      even with all three induction hypotheses in hand.
-      [hCaseSym_entails_scrutinee_swap] is the machine checked form of that:
-      [hCaseSym] entails a statement about [c'] and [indices'] that the
-      premises do not constrain.
+    - The scrutinee is the one the rule pays for explicitly.  The swapped
+      rule's scrutinee premise must read [c' ~W[Conv] c] at the [p'] spine,
+      and [IHc] delivers the swapped comparison at whatever type IT infers, so
+      identifying the two is not something symmetry at the subterms gives.  Of
+      the rule's premises only the scrutinee one mentions both the scrutinee
+      and the indices, so without a mirror of it nothing would tie [indices']
+      to [c'].  [cn_Case] carries that mirror as a premise of its own, and
+      [hCaseSym_entails_scrutinee_swap] is the machine checked form of what a
+      single parked hypothesis would be assuming instead.
 
     - The usable form is [cn_Case_sym]: it takes the premises of [cn_Case]
       plus [case_swap_data], concludes the motive, and assumes NO symmetry.
       [case_swap_data] holds exactly what the three induction hypotheses give,
       in the LEFT-hand contexts, together with the two context moves and the
-      missing scrutinee mirror, which are structural residuals and not
+      rule's scrutinee mirror, which are structural residuals and not
       symmetry.  This is the [cn_Fix_sym] arrangement of
-      Conversion/PCUICAlgoConvSymFix.v, transposed.
+      Conversion/PCUICAlgoConvSymFix.v, transposed, and it is what the
+      [cn_Case] case of Conversion/PCUICAlgoConvSym.v calls.
 
     ** What is NOT settled here
 
-    Neither hypothesis is refuted.  For [hConstSym] that is decisive: the
+    Neither statement is refuted.  For [hConstSym] that is decisive: the
     equivalence above turns it into a congruence statement that is proved at
     the specification level and follows here from completeness.  For
-    [hCaseSym] it is not: refuting it would mean exhibiting a [cn_Case]
-    derivation with no swap at all, which needs a complete inductive
-    declaration, and the obstruction found above (the unconstrained
-    [indices']) is a reason to suspect the statement is not provable in the
-    intended way rather than a proof that it is false. *)
+    [CaseSymStatement] it is not: refuting it would mean exhibiting a
+    [cn_Case] derivation with no swap at all, which needs a complete inductive
+    declaration. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -104,9 +98,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 (* ========================================================================== *)
 
 (** The parked hypothesis is [ConstSymStatement] of
-    Conversion/PCUICOpenStatements.v.  It used to be restated here, verbatim
-    from Conversion/PCUICAlgoConvSym.v; the two copies were byte for byte
-    identical and are now one. *)
+    Conversion/PCUICOpenStatements.v, stated there once and assumed by
+    Conversion/PCUICAlgoConvSym.v as [hConstSym]. *)
 
 (** The residual the header of Conversion/PCUICAlgoConvSym.v names: a universe
     instance congruence for the ALGORITHMIC relation, at the type of a
@@ -181,15 +174,10 @@ Qed.
 (** ** A nonempty class of environments where [hConstSym] holds outright
 
     [constants_monomorphic], [const_univ_congr_of_monomorphic] and
-    [hConstSym_of_monomorphic] used to be here, over a hypothesis [hReflTy]
-    restating reflexivity of the checking layer at a type.  They moved to
-    Conversion/PCUICAlgoConvSym.v, after [algo_refl], which PROVES that
-    hypothesis: nothing outside this file used the three, so the move costs
-    nothing and takes ReflTyStatement off the list of statements the
-    development assumes.  What the audit says is unchanged, and one thing
-    about it becomes visible rather than restated: reflexivity at a type is
-    [hRefl], so the monomorphic class rests on reflexivity and on validity's
-    residue, and on nothing else. *)
+    [hConstSym_of_monomorphic] are in Conversion/PCUICAlgoConvSym.v, after
+    [algo_refl], which is the reflexivity of the checking layer at a type that
+    they consume: so the monomorphic class rests on reflexivity and on
+    validity's residue, and on nothing else. *)
 
 Context (hCompleteA : CompleteAStatement Σ).
 
@@ -225,10 +213,13 @@ Proof using wfΣ hCompleteA.
 Qed.
 
 (* ========================================================================== *)
-(** * [hCaseSym]                                                              *)
+(** * The [cn_Case] case                                                      *)
 (* ========================================================================== *)
 
-(** The parked hypothesis, verbatim from Conversion/PCUICAlgoConvSym.v. *)
+(** The shape a single parked hypothesis at [cn_Case] would have: exactly the
+    motive at that head former.  It is assumed nowhere.  What
+    Conversion/PCUICAlgoConvSym.v assumes at this rule is [hCaseTy] and
+    [hCaseCtx], the two residues [cn_Case_sym] below leaves open. *)
 Definition CaseSymStatement :=
   forall Γ pb ci p p' c c' brs brs' A,
     Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs' ▹ A ->
@@ -236,8 +227,8 @@ Definition CaseSymStatement :=
            × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 
 (** Inverting [cn_Case] returns its premises and nothing else.  Read against
-    [cn_Const_inv] above, this is the whole difference between the two parked
-    hypotheses: three of the premises returned here, the [cumul_predicate],
+    [cn_Const_inv] above, this is the whole difference between the two
+    statements: three of the premises returned here, the [cumul_predicate],
     the scrutinee comparison and the [cumul_branches], are derivations of the
     very judgements (O5) is about, and the swapped rule needs them the OTHER
     way round.  Inversion does not supply that; the induction hypothesis
@@ -265,9 +256,9 @@ Lemma cn_Case_inv {Γ pb ci p p' c c' brs brs' A} :
         (compare_universe Σ Conv) Γ p p' pty ps
     × (Σ ;;; Γ ⊢ c ~W[Conv] c'
          ▹ mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
-    (* the scrutinee MIRROR premise, added to [cn_Case] since this file was
-       written: it is what [hCaseSym_entails_scrutinee_swap] below showed the
-       parked hypothesis was really assuming *)
+    (* the scrutinee MIRROR premise, which is what
+       [hCaseSym_entails_scrutinee_swap] below shows a single parked hypothesis
+       at this rule would be assuming *)
     × (Σ ;;; Γ ⊢ c' ~W[Conv] c
          ▹ mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices'))
     × cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs' typs.
@@ -277,17 +268,16 @@ Proof using Type.
   exact (eq_refl, (d, (t, (c1, (c2, (t0, (c3, (c4, (c5, (c6, (c7, c8))))))))))).
 Qed.
 
-(** ** [hCaseSym] entails the three swapped sub-comparisons
+(** ** [CaseSymStatement] entails the three swapped sub-comparisons
 
-    The [cn_Case] case of [conv_sym_all] binds [IHp], [IHc] and [IHbrs] and
-    then applies the parked hypothesis to a REBUILT [cn_Case], discarding all
-    three.  The three lemmas below say what that costs: from [hCaseSym] and a
-    [cn_Case] derivation alone, each of the three swapped comparisons comes
-    back out.  So the parked statement is at least as strong as symmetry at
-    the predicate, at the scrutinee and at the branches, and none of those is
-    a consequence of the rule's premises; discharging [hCaseSym] at its stated
-    type is therefore discharging symmetry from symmetry, exactly as at
-    [cn_Fix]. *)
+    A proof of [CaseSymStatement] works on the bare derivation, so it has
+    none of the three induction hypotheses the [cn_Case] case of
+    [conv_sym_all] binds.  The three lemmas below say what that costs: from
+    [CaseSymStatement] and a [cn_Case] derivation alone, each of the three
+    swapped comparisons comes back out.  The predicate and the branch swaps
+    are not consequences of the rule's premises, so discharging
+    [CaseSymStatement] at its stated type is discharging symmetry from
+    symmetry, exactly as at [cn_Fix]. *)
 
 Lemma hCaseSym_entails_predicate_swap :
   CaseSymStatement ->
@@ -313,22 +303,18 @@ Proof using Type.
   depelim hswap. now exists typs.
 Qed.
 
-(** The sharpest of the three, and the one that is not only about the
-    discarded induction hypothesis.
+(** The scrutinee, and why [cn_Case] carries a scrutinee MIRROR premise.
 
-    [cn_Case]'s mirror premises are INCOMPLETE.  The rule mirrors the return
-    type judgement, [case_side_conditions] and [case_branch_typing] at [p'],
-    but NOT the scrutinee premise, which is the only one mentioning both the
-    scrutinee and the indices.  So nothing in the rule ties [indices'] to
-    [c'], and the swapped rule's scrutinee premise, which must read
-    [c' ~W[Conv] c] at the [p'] spine, cannot be built even with all three
-    induction hypotheses: [IHc] delivers the swapped comparison at whatever
-    type IT infers, and identifying that with the [p'] spine is the constraint
-    the header of Conversion/PCUICAlgoConvSym.v flags.
-
-    What [hCaseSym] entails is exactly the missing mirror: some [indices'']
-    carrying the [p'] side conditions and the swapped scrutinee at the
-    corresponding spine. *)
+    The swapped rule's scrutinee premise must read [c' ~W[Conv] c] at the [p']
+    spine, and [IHc] delivers the swapped comparison at whatever type IT
+    infers, so identifying the two is not something symmetry at the subterms
+    gives.  Of the rule's premises only the scrutinee one mentions both the
+    scrutinee and the indices, so without a mirror of it nothing would tie
+    [indices'] to [c'].  The rule carries that mirror, and this lemma is the
+    machine checked form of what a single parked hypothesis would be assuming
+    instead: from [CaseSymStatement] alone it yields some [indices''] carrying
+    the [p'] side conditions and the swapped scrutinee at the corresponding
+    spine. *)
 Lemma hCaseSym_entails_scrutinee_swap :
   CaseSymStatement ->
   forall Γ pb ci p p' c c' brs brs' A,
@@ -367,8 +353,8 @@ Qed.
     - the two [ctx_change]s are congruence of [inst_case_context] under the
       predicate's own parameter and instance comparisons, transported to the
       context relation (O12) consumes;
-    - the scrutinee field is the mirror premise [cn_Case] does not carry, the
-      one [hCaseSym_entails_scrutinee_swap] extracts. *)
+    - the scrutinee field is the rule's own scrutinee MIRROR premise, the one
+      [hCaseSym_entails_scrutinee_swap] extracts from [CaseSymStatement]. *)
 Definition case_swap_data Γ (ci : case_info) p p' c c' brs brs' pty typs ps
     indices' :=
   (* (IHp, parameters) *)
@@ -385,7 +371,7 @@ Definition case_swap_data Γ (ci : case_info) p p' c c' brs brs' pty typs ps
   (* the predicate context move *)
   × @ctx_change cf Σ (Γ ,,, inst_case_predicate_context p')
       (Γ ,,, inst_case_predicate_context p)
-  (* the mirror premise the rule does not carry *)
+  (* the rule's own scrutinee mirror premise *)
   × (Σ ;;; Γ ⊢ c' ~W[Conv] c
        ▹ mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')).
 

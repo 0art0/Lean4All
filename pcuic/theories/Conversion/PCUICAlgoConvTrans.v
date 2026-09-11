@@ -6,11 +6,10 @@
     [cc_red] is the only rule of the checking layer, so two composable
     derivations reduce the SAME type and the SAME middle term to weak head
     normal form, and [whnf_unique] makes those normal forms equal.  No
-    confluence and no normalisation enter the argument; see TO_REVIEW.md
-    section 63.  That reduction, [conv_check_trans], and goal 1 of (O8),
-    [complete_Trans], are at the END of this file: they used to be in
-    Conversion/PCUICAlgoConvComplete.v over the statement as a hypothesis,
-    and here they are over the theorem.
+    confluence and no normalisation enter the argument.  That reduction,
+    [conv_check_trans], and goal 1 of (O8), [complete_Trans], are at the END
+    of this file, over the theorem rather than over a hypothesis restating
+    it.
 
     ** The shape of the proof
 
@@ -44,12 +43,9 @@
     [cd_Construct] is the one rule the type index does NOT dispatch, since it
     concludes at whatever type its premises give it; see below.
 
-    [cd_PI] is the one rule left that applies at any type and to any subject,
-    and it collapses on its own: if either side is [cd_PI] the answer is
-    [cd_PI], both endpoints being typed at the same irrelevant type.  There
-    used to be a second such rule, [cd_Refl], answered by the other side; it
-    was removed for destroying syntax-directedness, so that pair of cases is
-    gone and this proof is shorter by one rule against everything.
+    [cd_PI] is the one rule that applies at any type and to any subject, and
+    it collapses on its own: if either side is [cd_PI] the answer is [cd_PI],
+    both endpoints being typed at the same irrelevant type.
 
     ** The overlap [cd_Construct] creates
 
@@ -58,9 +54,9 @@
     comment in PCUICAlgoConv.v says it is for.  That is not a defect that can
     be repaired by restricting the index: a PARTIALLY applied constructor is a
     weak head normal form of PRODUCT type, so "the type index of [cd_Construct]
-    is an applied inductive" is refutable outright, and TO_REVIEW.md section 64
-    decides that partially applied spines are reached through [cd_eta_fun]
-    rather than by changing the rule.  The price is paid here: [cd_Construct]
+    is an applied inductive" is refutable outright.  Partially applied spines
+    are reached through [cd_eta_fun] instead, and the price is paid here:
+    [cd_Construct]
     overlaps [cd_eta_fun] at a product type and [cd_eta_record] at a record
     type, in both orders, and those four pairs are what [hConstructMid] below
     covers.
@@ -165,10 +161,11 @@ Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
 (* ========================================================================== *)
 (** * The residues, each tied to the rule pair it serves                      *)
 (*                                                                            *)
-(*  Every hypothesis below quantifies only over data that occurs in one of     *)
-(*  its premises.  The pattern TO_REVIEW.md sections 47, 56 and 58 record,     *)
-(*  a variable universally quantified but occurring in the conclusion alone,   *)
-(*  does not occur here, and each comment says which refutation was tried.     *)
+(*  Every hypothesis below quantifies only over data that occurs in one of    *)
+(*  its premises.  A variable universally quantified but occurring in the     *)
+(*  conclusion alone makes a statement refutable, and none of these has one.  *)
+(*  Each is defined, with its kind and the refutation tried against it, in    *)
+(*  Conversion/PCUICOpenStatements.v.                                         *)
 (* ========================================================================== *)
 
 Context (hProdTrans : ProdTransStatement Σ).
@@ -202,9 +199,9 @@ Context (hCaseTrans : CaseTransStatement Σ).
     induction hypotheses [cn_Fix] and [cn_CoFix] already carry for their
     [cumul_mfixpoint] premise, read off the [All2_all] / [sigT_all] /
     [prod_all] parametricity shape by the [mfix_data] tactic and consumed by
-    [cumul_mfixpoint_compose] below.  This replaces the earlier [hMfixTrans],
-    which was transitivity of [cumul_mfixpoint] restricted to one rule and
-    discarded exactly those induction hypotheses. *)
+    [cumul_mfixpoint_compose] below.  Assuming transitivity of
+    [cumul_mfixpoint] outright would throw those induction hypotheses away,
+    and is not needed. *)
 
 Context (hMfixSortAlign : MfixSortAlignStatement Σ).
 
@@ -362,19 +359,17 @@ Proof using Type.
   split; [reflexivity|]. split; [eassumption|]. split; eassumption.
 Qed.
 
-(** The two spines of [cd_Ind] and [cd_Construct] compose directly out of the
-    two statements above: they already take the induction hypotheses as data,
-    so nothing is left to do here.  [All3_compose], which used to sit at this
-    point and combined [All3_chain] with [hArgsAlign], is gone with the
-    [All3]. *)
+(** The two spines of [cd_Ind] and [cd_Construct] compose directly out of
+    [hIndSpineTrans] and [hCtorSpineTrans]: they already take the induction
+    hypotheses as data, so nothing is left to do here. *)
 
 (** The [cumul_mfixpoint] premise of [cn_Fix] and [cn_CoFix] composed.
 
     [mfix_trans_data] is what the two cases of the mutual induction actually
     have in hand: for each paired definition the rule's own two comparisons,
     AND the two induction hypotheses attached to them, which is the
-    composition power the earlier [hMfixTrans] threw away.  Taking it as data
-    is what keeps [cumul_mfixpoint_compose] free of any transitivity
+    composition power a bare transitivity assumption throws away.  Taking it
+    as data is what keeps [cumul_mfixpoint_compose] free of any transitivity
     assumption; the shape is the one [fix_swap_data] of
     Conversion/PCUICAlgoConvSymFix.v takes for the symmetric problem. *)
 Definition mfix_trans_data Γ mfix mfix' :=
@@ -793,11 +788,12 @@ Qed.
 (*     [declared_constant] to be injective and the two instance comparisons    *)
 (*     to compose.                                                            *)
 (*   - [cd_Ind] and [cd_Construct] against themselves, modulo                 *)
-(*     [hIndSpineTrans] and [hCtorSpineTrans]: the argument comparisons are    *)
-(*     composed by their OWN induction hypotheses, and the only residue is     *)
-(*     re-reading the second spine against the first's telescope.  These two   *)
-(*     replace [hArgsAlign], which did not become provable; see the comment    *)
-(*     on them for what changed and what did not.                             *)
+(*     [hIndSpineTrans] and [hCtorSpineTrans]: the argument comparisons are   *)
+(*     composed by their OWN induction hypotheses, and the only residue is    *)
+(*     re-reading the second spine against the first's telescope.  Stating    *)
+(*     that residue over a FREE list of argument types to align does not      *)
+(*     become provable; the comment on the two statements in                  *)
+(*     Conversion/PCUICOpenStatements.v says why.                             *)
 (*   - [cn_App], modulo [hAppArg]: likewise, the head is composed by its own   *)
 (*     induction hypothesis and the only residue is the argument's type index. *)
 (*                                                                            *)
@@ -814,27 +810,25 @@ Qed.
 (*     done by the rule's own induction hypotheses in                          *)
 (*     [cumul_mfixpoint_compose].                                              *)
 (*                                                                            *)
-(*  [hCaseTrans] is now the ONLY hypothesis of this file that discards the     *)
-(*  induction hypotheses its rule carries.  The comment on it records the      *)
-(*  attempt to demote it the same way and says exactly which of the eleven     *)
-(*  premises of [cn_Case] resist: the three typing premises at the third       *)
-(*  predicate, which sit at the RIGHT derivation's sort, and the mirror        *)
-(*  scrutinee premise, which is transitivity at the [~down] layer and not a    *)
-(*  re-indexing of anything.                                                   *)
-(*  None of the nine entails the theorem, and none of them is assumed by      *)
-(*  (O4) or (O5) in the other direction: (O4) takes [hProjIndices], (O5)       *)
-(*  takes [hProjTy], [hConstSym], [hCaseTy] and [hCaseCtx], and none of those  *)
-(*  is transitivity.                                                          *)
+(*  [hCaseTrans] is the ONLY hypothesis of this file that discards the        *)
+(*  induction hypotheses its rule carries.  Demoting it to alignments, as     *)
+(*  [hMfixSortAlign] and [hMfixBodyAlign] are, fails on four of the eleven    *)
+(*  premises of [cn_Case]: the three typing premises at the third             *)
+(*  predicate, which sit at the RIGHT derivation's sort, and the mirror       *)
+(*  scrutinee premise, which is transitivity at the [~down] layer and not a   *)
+(*  re-indexing of anything.                                                  *)
+(*  None of these residues entails the theorem, and none of them is assumed   *)
+(*  by (O4) or (O5) in the other direction: (O4) takes [hProjIndices], (O5)   *)
+(*  takes [hProjTy], [hConstSym], [hCaseTy] and [hCaseCtx], and none of       *)
+(*  those is transitivity.                                                    *)
 (* ========================================================================== *)
 
 (* ========================================================================== *)
 (** * Transitivity of the CHECKING layer, and goal 1 of (O8)                  *)
 (*                                                                            *)
-(*  These two were in Conversion/PCUICAlgoConvComplete.v, over a hypothesis    *)
-(*  [hD] restating [ConvWhnfTransStatement], which is [conv_whnf_trans]        *)
-(*  above.  Nothing in that file used them, so they are here instead, where    *)
-(*  the hypothesis is the theorem and goal 1 is CLOSED rather than             *)
-(*  conditionally closed.                                                      *)
+(*  Both are over [conv_whnf_trans] above rather than over a hypothesis       *)
+(*  restating [ConvWhnfTransStatement], so goal 1 of (O8) is CLOSED here      *)
+(*  rather than conditionally closed.                                         *)
 (*                                                                            *)
 (*  The argument is the reason the deterministic strategy was worth having.    *)
 (*  [cc_red] is the only rule of the checking layer, so two composable         *)
@@ -843,9 +837,9 @@ Qed.
 (*  those normal forms are equal.  So the two derivations meet, and            *)
 (*  transitivity of the checking layer follows from transitivity at the whnf   *)
 (*  layer, with no confluence and no normalisation anywhere in it.  It is a    *)
-(*  SECOND route to [conv_check_trans_direct]'s statement, which comes         *)
-(*  straight out of [conv_trans_all]; both are kept, since the two say         *)
-(*  different things about what transitivity costs.                            *)
+(*  SECOND route to [conv_check_trans_direct]'s statement, which comes        *)
+(*  straight out of [conv_trans_all]; both are kept, since the two say        *)
+(*  different things about what transitivity costs.                           *)
 (* ========================================================================== *)
 
 (** Transitivity of the checking layer, from transitivity at the whnf layer.

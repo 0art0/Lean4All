@@ -4101,6 +4101,123 @@ answer from no to yes without touching either statement.
 
 ---
 
+### 93. `HEAD`, (O3) is discharged, and the census was incomplete
+
+**The two (O3) statements are discharged.** `Conversion/PCUICSoundnessOf.v`
+proves them before `AlgoConvSubst`, applying `algo_impl_spec_all` of
+`PCUICAlgoConvSound.v` directly, since that file and the three others it needs
+depend on none of the consumers, checked against `rocq dep` rather than by
+grepping file heads. `PCUICConvAssembly.v` really is out of reach, as suspected.
+No `Context` on either statement survives anywhere.
+
+Individual hypotheses were used, as chosen, and no record was needed: the
+cross-file cascade measured eleven application sites, which is manageable. The
+per-file cost is five to seven new hypotheses in each of seven files, and
+`algo_type_conversion` went from nine parameters to fifteen. None of them is
+new to the development.
+
+**Two corrections to my own brief.** The statements were assumed in SEVEN files,
+not the five I listed: I missed `AlgoConvComplete` and `AlgoConvEta`. And
+`AlgoConvEta` was assuming the checking-layer form **INLINE**, unfolded, rather
+than by name, so the table's consumer column said five where the truth was six.
+That is the THIRD instance of this error class, after `hO3A` being formally
+stronger than the (O3) meant to discharge it and `Eta` assuming three other
+statements inline. The lesson is now unambiguous: a hand-maintained consumer
+column cannot be trusted, and the table must be regenerated from every binder
+in the tree.
+
+**And the census itself was incomplete, which matters more.** The point of the
+cleaning phase was one place that answers "what does this development assume".
+The table answered a narrower question: what does this FILE hold. A mechanical
+count of every name bound by a `Context` anywhere in `pcuic/theories` gives
+sixty two distinct entries, against the table's forty four, and the twenty one
+missing ones are not small: they include `cumul_typing_gaps` (ten fields),
+`validity_gaps`, `validity_global`, `relevance_exclusive`, (O1), (O2), (O14),
+the progress residues, and every spine hypothesis.
+
+They were omitted for an understandable reason and it is not a good one. Each is
+already a named `Definition` or `Record` in the file that introduces it, so
+there was nothing to CONSOLIDATE, and the phase was scoped to consolidation. But
+they are assumed, and a census that omits them understates the assumption set by
+a third. **A second table has been added** listing all twenty one with where
+each is defined, so the file now answers the whole question. The header records
+how the list was produced, by collecting every `Context` binder mechanically,
+so it can be reproduced rather than trusted.
+
+**The count, stated the way it should have been from the start.** Distinct
+things assumed anywhere: 62. Of those, two are placeholders, one is refuted, and
+the rest divide into the honest debt and the handful of remaining restatements
+(`WhnfTypeShapeStatement`, now worth discharging after section 92, and
+`ProjTypeStatement`). The earlier figures of 65, 55 and 44 were all counting the
+statements file's own rows at different moments, which is a smaller denominator
+than the question deserves.
+
+**One strengthening to note.** `AlgoConvComplete` and `AlgoConvEta` assumed
+`validity_global` and now assume `validity_gaps` instead, not as well, because
+(O3) needs the stronger one and carrying both would be assuming one thing twice.
+Neither is a table row of the first kind, so no count moved, but two files'
+hypotheses are genuinely stronger than before.
+
+---
+
+### 94. `HEAD`, reflexivity at a sort, and an eighth refutation
+
+Work on `AlgoReflStatement`'s remaining branches, with the MCP server usable
+for the first time, which made the exploration cheap enough to find the
+refutation below instead of parking it.
+
+**The typing half is proved.** `sort_type` of
+`Conversion/PCUICWhnfTypeShape.v` is the family of types a SORT can have,
+`tSort (Sort.super s0)` followed by any number of `type_Cumul` steps, and
+`typing_sort_type` reads it off any derivation. Same shape as `typing_lam_type`
+and `typing_cofix_spine_type`: only `type_Sort` and `type_Cumul` can conclude at
+a sort. It took two attempts through the MCP server rather than two full
+rebuilds.
+
+**The obvious conversion half is FALSE, and so is its two-sided version.** This
+is the eighth statement of the refutable kind this project has met, and the
+second caught before being written down. The counterexample is one instance of
+`cumul_beta` with its body instantiated to a sort, so that the contractum IS
+the sort:
+
+```
+tApp (tLambda na A (tSort s0)) a  ≤s[pb]  tSort s0
+```
+
+All three premises of the rule are satisfiable, so this is not vacuous. It
+refutes "the right side is a sort implies the left side is", the left being an
+application. And `cumul_Sym`, whose conclusion is at `pb` while its premise is
+at `Conv`, turns it round and refutes the other direction. **A sort is related
+to every redex that contracts to it, in both directions.** I had started from
+the one-sided version, found through the induction that `cumul_Sym`'s premise
+being at `Conv` made the induction hypothesis point the wrong way, generalised
+to the two-sided version to fix that, and only then saw that beta refutes both.
+Worth recording in that order, because the first symptom looked like a proof
+engineering problem and was in fact the statement being wrong.
+
+**What is actually needed** is stated at the END of the chain rather than step
+by step: `sort_chain_leq`, that WHEN a chain out of `tSort (Sort.super s0)`
+ends at a sort, the universes are ordered. The detour through a redex does not
+disturb it, because returning to a sort requires a genuine `cumul_Sort` step and
+that step carries the order. It is the same species as
+`ind_arity_upto_not_sort` and `no_prod_chain_to_sort`: a no-confusion fact about
+`Cumul` chains, which is the cluster everything else in this development is
+blocked on too.
+
+**So the `cd_Sort` branch of reflexivity costs one named chain statement**, not
+"inversion of typing at a weak head normal form" in the vague sense section 87
+recorded. The remaining branches (`cd_Prod`, `cd_Ind`, `cd_Construct`,
+`cd_CoFix`, and the `cd_ne` family beyond its `cn_Rel` base case) should each
+reduce the same way, to a chain statement at their own head, and the cofixpoint
+one already has its family (`cofix_spine_type`) and its typing half.
+
+A note on method, since it paid for itself immediately: a statement that looks
+obvious should be attacked rather than parked, because the attack is what finds
+the counterexample. Parking this one would have put a false statement in the
+open set, where it would have made everything downstream of it vacuous.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

@@ -48,10 +48,10 @@ Section ConvImpliesCumul.
     - now intros ->.
   Qed.
 
-  (* No longer used: [cd_Ind] and [cd_Construct] compare their instances at
-     [Conv] whatever [pb] is, since inductive cumulativity is ruled out.  Kept
-     because it is the generic statement for [cmp_global_instance], which
-     PCUICEquality still exports. *)
+  (* Not used by the judgements: [cd_Ind] and [cd_Construct] compare their
+     instances at [Conv] whatever [pb] is, since inductive cumulativity is
+     ruled out.  Kept because it is the generic statement for
+     [cmp_global_instance], which PCUICEquality still exports. *)
   Lemma cmp_global_instance_pb_le {pb pb' gr napp u u'} :
     pb_le pb pb' ->
     cmp_global_instance Σ (compare_universe Σ) pb gr napp u u' ->
@@ -158,9 +158,8 @@ Proof. intros Σ Γ t u A. apply conv_check_conv_cumul. Qed.
 (*  [Σ ;;; Γ ⊢ A ≤s[Cumul] B : tSort s].  That is (O2) iterated along the      *)
 (*  type reduction, and nothing else: the typing of [B] at [tSort s] and the   *)
 (*  typing of every intermediate term are already carried by the two           *)
-(*  [red_typed] sequences.  The note at (O13) in PCUICAlgoConv.v guesses (O1)  *)
-(*  (subject reduction); (O1) is in fact neither sufficient nor needed here,   *)
-(*  since what has to move is the TYPE of a fixed term, not the term.          *)
+(*  [red_typed] sequences.  Subject reduction is neither sufficient nor needed *)
+(*  here, since what has to move is the TYPE of a fixed term, not the term.    *)
 (* ========================================================================== *)
 
 Section RedAbsorption.
@@ -274,9 +273,8 @@ End RedAbsorption.
 
     It sits here, rather than in one of the files that use it, because BOTH
     Conversion/PCUICAlgoConvComplete.v and Conversion/PCUICAlgoConvEta.v need
-    it and neither may require the other: Eta PROVES the statement Complete
-    used to assume as [hProdNe], so the [Require] edge has to run from
-    Complete to Eta. *)
+    it and neither may require the other: Eta proves the [hProdNe] that
+    Complete consumes, so the [Require] edge runs from Complete to Eta. *)
 Lemma red_typed_at_whnf {cf : checker_flags} {Σ : global_env_ext}
   {wfΣ : wf Σ} {hrel : relevance_exclusive Σ} {Γ A t v} :
   whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
@@ -291,8 +289,8 @@ Qed.
     the proof here is the sigma calculus lemma [subst_reli_lift_id] of
     PCUICSigmaCalculus.v at [i = n = 0], followed by [lift0_id].
 
-    Here for the same reason as [red_typed_at_whnf] just above: it is the one
-    other thing Conversion/PCUICAlgoConvEta.v used to take from
+    Here for the same reason as [red_typed_at_whnf] just above:
+    Conversion/PCUICAlgoConvEta.v needs it and comes before
     Conversion/PCUICAlgoConvComplete.v. *)
 Lemma subst_rel0_lift_id (M : term) : (lift 1 1 M) {0 := tRel 0} = M.
 Proof.
@@ -312,10 +310,9 @@ Qed.
     generalises [Σ], and a section hypothesis that mentions [Σ] would be
     dragged into the proof term by the tactic.
 
-    Here rather than in Conversion/PCUICAlgoConvComplete.v, where it used to
-    be, for the same reason as the two lemmas above: it is one of the three
-    things Conversion/PCUICAlgoConvEta.v takes from that file, and that file
-    now comes after Eta. *)
+    Here rather than in Conversion/PCUICAlgoConvComplete.v for the same reason
+    as the two lemmas above: Conversion/PCUICAlgoConvEta.v needs it and comes
+    before that file. *)
 Lemma inversion_Prod_binder {cf : checker_flags} {Σ : global_env_ext} {Γ x T}
   (H : Σ ;;; Γ |- x : T) :
   forall na A0 B0, x = tProd na A0 B0 -> lift_typing typing Σ Γ (j_vass na A0).
@@ -384,12 +381,11 @@ Section Inversions.
   Lemma conv_ne_whnf_tSort {Γ pb s u A} : Σ ;;; Γ ⊢ tSort s ~W[pb] u ▹ A -> False.
   Proof using Type. intro h; depelim h. eapply conv_ne_tSort; eassumption. Qed.
 
-  (** At a sort type only two rules apply: [cd_Sort], which now carries a
-      universe bound rather than a syntactically pinned type index, and
-      [cd_PI] (the type is irrelevant).  A third, [cd_Refl] (the two sorts
-      literally the same), was removed from the system; the disjunct it fed,
-      [s = s'], is kept in the conclusion so that this lemma's clients need
-      not change, and is now simply never produced. *)
+  (** At a sort type only two rules apply: [cd_Sort], which carries a universe
+      bound rather than a syntactically pinned type index, and [cd_PI] (the
+      type is irrelevant).  The [s = s'] disjunct of the conclusion is
+      therefore never produced; it is kept so that this lemma's clients need
+      not change. *)
   Lemma conv_whnf_tSort_inv {Γ pb s s' S} :
     Σ ;;; Γ ⊢ tSort s ≤D[pb] tSort s' : tSort S ->
     ((compare_sort Σ pb s s' × compare_sort Σ Cumul (Sort.super s') S)
@@ -572,15 +568,8 @@ Section Inversions.
   (*  a convertible [C] one re-types both sides at [C], which is [type_Cumul]  *)
   (*  over (O3), and exhibits [whne Σ Γ C], which is this lemma.  The inferred *)
   (*  type of the comparison is untouched, because [ne-ins] does not relate it *)
-  (*  to the conclusion type at all.                                           *)
-  (*                                                                          *)
-  (*  Two earlier notes are WITHDRAWN.  The first said this case needed        *)
-  (*  confluence of [red1] and uniqueness of weak head normal forms; the       *)
-  (*  second, that it needed a transport of a neutral comparison along a       *)
-  (*  comparison of its inferred types (the statement briefly numbered O14).   *)
-  (*  Both came from the old shape of [cd_ne], which read the conclusion type  *)
-  (*  off the comparison.  What the corrected rule needs of (O3) instead is    *)
-  (*  principality of the inferred type of a neutral, which is (O14) now.      *)
+  (*  to the conclusion type at all.  What [cd_ne] asks of (O3) in exchange is *)
+  (*  principality of the inferred type of a neutral, which is (O14).          *)
   (* ---------------------------------------------------------------------- *)
 
   (** [conv_ne] PRESERVES neutrality.  Not "relates neutrals": [cn_Fix]
@@ -600,9 +589,9 @@ Section Inversions.
     - (* cn_Const: the [whne] case does not mention the instance *)
       now eapply whne_tConst_instance.
     - (* cn_App: recorded on the rule *) assumption.
-    - (* cn_Case.  The rule now carries TWO scrutinee premises, the forward one
-         and its mirror at [p'], so the one to read is picked by the subject
-         the goal asks about rather than by [match goal]'s search order. *)
+    - (* cn_Case.  The rule carries TWO scrutinee premises, the forward one and
+         its mirror at [p'], so the one to read is picked by the subject the
+         goal asks about rather than by [match goal]'s search order. *)
       apply whne_tCase.
       match goal with
       | hc : @conv_ne_whnf _ _ _ _ _ _ ?y _ |- whne _ _ ?y => depelim hc
@@ -656,17 +645,13 @@ Section Inversions.
   Qed.
 
   (** At a SORT type, a comparison of two neutral terms can only come from
-      [cd_ne_type] or from proof irrelevance.  Nothing else at a sort type
-      takes two neutral subjects.  [cd_Refl] used to be a third source and is
-      no longer a rule.
-
-      This lemma was written as the evidence that (O4) is blocked at
-      [cd_ne_type], back when that rule pinned its inferred type to the
-      conclusion type: moving the conclusion from [tSort s] to a strictly
-      larger [tSort s'] meant reapplying the rule, which then wanted the
-      comparison to be at [tSort s'] already.  The rule now leaves the inferred
-      type existential, which is exactly the [M] below, and this reads instead
-      as the POSITIVE case analysis (O4) performs at a sort. *)
+      [cd_ne_type] or from proof irrelevance: nothing else at a sort type takes
+      two neutral subjects.  [cd_ne_type] leaves its inferred type existential,
+      which is the [M] below, so this is the case analysis (O4) performs at a
+      sort.  Pinning that inferred type to the conclusion type instead BLOCKS
+      (O4) here: moving the conclusion from [tSort s] to a strictly larger
+      [tSort s'] means reapplying the rule, which then wants the comparison to
+      be at [tSort s'] already. *)
   Lemma conv_whnf_neutral_at_sort_inv {Γ pb t u S} :
     whne Σ Γ t -> whne Σ Γ u ->
     Σ ;;; Γ ⊢ t ≤D[pb] u : tSort S ->
@@ -822,49 +807,42 @@ Section Inversions.
 End Inversions.
 
 (* ========================================================================== *)
-(** * (O4)  Admissibility of type conversion: NOT PROVED                     *)
+(** * (O4)  Admissibility of type conversion: the ingredients                 *)
 (*                                                                            *)
-(*  This block previously recorded (O4) as refuted.  It was, by [cd_Sort],     *)
-(*  whose type index was written [tSort (Sort.super s')], syntactically,       *)
-(*  while its premise [compare_sort Σ pb s s'] is a SEMANTIC comparison:       *)
-(*  [eq_sort] is [forall v, satisfies v φ -> val v u = val v u'].  Two sorts   *)
-(*  could therefore be [Conv]-comparable at one type index and at no other.    *)
-(*  The rule has been repaired to carry the universe bound                     *)
-(*  [compare_sort Σ Cumul (Sort.super s') S] instead, and                      *)
-(*  [conv_whnf_tSort_conv] below is the sort case of (O4), now discharged.     *)
-(*  It is the evidence that the repair does what it was made for.             *)
-(*                                                                            *)
-(*  What (O4) still needs, rule by rule.  Two of the four items below are      *)
-(*  now DISCHARGED, and one earlier claim is withdrawn:                        *)
+(*  (O4) itself is PROVED in Conversion/PCUICAlgoConvType.v, as                *)
+(*  [algo_type_conversion].  What this file contributes are the inversion      *)
+(*  lemmas that proof consumes, rule by rule.                                  *)
 (*                                                                            *)
 (*    - [cd_eta_fun]: a whnf convertible to [tProd na A B] must itself be a    *)
 (*      product with convertible domain and codomain, i.e. INJECTIVITY OF Pi.  *)
-(*      DONE, [conv_whnf_tProd_inv] and [conv_check_tProd_inv] below.  In the  *)
+(*      [conv_whnf_tProd_inv] and [conv_check_tProd_inv] below.  In the        *)
 (*      declarative relation this is what logrel-mltt gets from the logical    *)
 (*      relation (Definition/Typed/Consequences/Injectivity.agda); in the      *)
 (*      ALGORITHMIC relation it is inversion, because that relation is syntax  *)
 (*      directed.  That is the point of having one.                            *)
 (*    - [cd_eta_record], [cd_Ind], [cd_Construct]: the same for applied        *)
-(*      inductive types.  DONE, [conv_whnf_mkApps_tInd_inv] below.             *)
-(*    - [cd_ne], [cd_ne_type]: the conclusion type has to move to a           *)
-(*      convertible one.  DONE, once [cd_ne] was put in logrel-mltt's         *)
-(*      [ne-ins] shape: re-type both sides by [type_Cumul] over (O3), and     *)
-(*      exhibit neutrality of the new type, which is                          *)
-(*      [conv_whnf_neutral_type_inv] below.  The inferred type of the         *)
-(*      comparison is untouched.  TWO earlier notes here are withdrawn: that   *)
-(*      this case needed confluence and uniqueness of weak head normal forms,  *)
-(*      and that it needed a transport of a neutral comparison along a         *)
-(*      comparison of its inferred types.  Both were artefacts of the old      *)
-(*      shape of [cd_ne].  What the corrected rule asks of (O3) instead is     *)
-(*      (O14), principality of the inferred type of a neutral.                 *)
+(*      inductive types, [conv_whnf_mkApps_tInd_inv] below.                    *)
+(*    - [cd_ne], [cd_ne_type]: the conclusion type has to move to a            *)
+(*      convertible one.  In logrel-mltt's [ne-ins] shape that is re-typing    *)
+(*      both sides by [type_Cumul] over (O3) and exhibiting neutrality of the  *)
+(*      new type, which is [conv_whnf_neutral_type_inv] below; the inferred    *)
+(*      type of the comparison is untouched.  What the rule asks of (O3) in    *)
+(*      exchange is (O14), principality of the inferred type of a neutral.     *)
 (*    - [cd_PI], [cd_Ind], [cd_Construct], [cd_eta_*]: their typing premises   *)
 (*      have to be re-typed at the new type index by [type_Cumul], whose       *)
 (*      conversion premise is DECLARATIVE, so (O3) is needed to turn the       *)
 (*      algorithmic hypothesis [A ≤A[Cumul] B] into a [cumulSpec0] one.        *)
 (*                                                                            *)
-(*  Beyond those, (O4) is one mutual induction, and [cd_eta_fun] additionally  *)
-(*  needs (O12) to move its body premise from [Γ ,, vass na A] to              *)
-(*  [Γ ,, vass na' A'].                                                        *)
+(*  The sort case is [conv_whnf_tSort_conv] below, and it is also the          *)
+(*  evidence that [cd_Sort]'s universe bound does what it was put there for:   *)
+(*  written with the type index syntactically pinned to                        *)
+(*  [tSort (Sort.super s')], that rule REFUTES (O4), since [compare_sort] is   *)
+(*  a SEMANTIC comparison ([eq_sort] is                                        *)
+(*  [forall v, satisfies v φ -> val v u = val v u']) and two sorts could       *)
+(*  then be [Conv]-comparable at one type index and at no other.               *)
+(*                                                                            *)
+(*  Beyond these, [cd_eta_fun] needs (O12) to move its body premise from       *)
+(*  [Γ ,, vass na A] to [Γ ,, vass na' A'].                                    *)
 (* ========================================================================== *)
 
 Section TypeConversionSortCase.
@@ -921,40 +899,35 @@ Section TypeConversionSortCase.
 End TypeConversionSortCase.
 
 (* ========================================================================== *)
-(** * (O5)  Symmetry: NOT PROVED                                              *)
+(** * (O5)  Symmetry: the sort case, and two shapes that do not work          *)
 (*                                                                            *)
-(*  This block previously recorded two defects that made (O5) unprovable.      *)
-(*  Both have been repaired at the rules, and neither survives:                *)
+(*  (O5) proper is Conversion/PCUICAlgoConvSym.v.  Two shapes of the           *)
+(*  statement are ruled out, and both are worth keeping on record.             *)
 (*                                                                            *)
-(*  (a) [cd_Sort]'s syntactically pinned type index forced the two             *)
-(*      [Sort.super]s to be syntactically equal.  With the universe bound      *)
-(*      [compare_sort Σ Cumul (Sort.super s') S] in its place, symmetry at     *)
-(*      [Conv] recovers the bound for [s] from the bound for [s'] by           *)
-(*      [leq_sort_super] and transitivity; [conv_whnf_tSort_sym] below is      *)
-(*      that argument, discharged.                                             *)
+(*  (a) A [cd_Sort] whose type index is syntactically pinned forces the two    *)
+(*      [Sort.super]s to be syntactically equal, so it has no symmetry at all. *)
+(*      With the universe bound [compare_sort Σ Cumul (Sort.super s') S] in    *)
+(*      its place, symmetry at [Conv] recovers the bound for [s] from the      *)
+(*      bound for [s'] by [leq_sort_super] and transitivity;                   *)
+(*      [conv_whnf_tSort_sym] below is that argument, discharged.              *)
 (*                                                                            *)
-(*  (b) [ConvNeSymStatement] stated the residual equality of the two inferred  *)
-(*      types as an ALGORITHMIC conversion [A ≤A[Conv] B : tSort s].  That     *)
-(*      made the statement imply weak normalisation: already for [cn_Rel],     *)
-(*      where the two types coincide, it asks for [A ≤A[Conv] A : tSort s],    *)
-(*      and [cc_red] can only produce that by exhibiting a weak head normal    *)
-(*      form of [A].  The statement now uses the DECLARATIVE [≤S], as          *)
-(*      logrel-mltt's [sym~↑] returns the declarative [Γ ⊢ A ≡ B], and         *)
-(*      [cumul_Refl] closes [cn_Rel], [cn_Const], [cn_Fix] and [cn_CoFix]      *)
-(*      outright.                                                              *)
+(*  (b) A same-type statement at the NEUTRAL layers is not even well formed:   *)
+(*      [cn_App], [cn_Proj] and [cn_Case] infer a type mentioning the LEFT     *)
+(*      hand side, [cn_App] concluding at [B {0 := a}].  So the existential    *)
+(*      shape of [ConvNeSymStatement] is not a defect.  Its residual           *)
+(*      comparison of the two inferred types is the ALGORITHMIC [≤A], which    *)
+(*      commits it to exhibiting a weak head normal form of the type of a      *)
+(*      variable even at [cn_Rel], where the two types coincide; why that is   *)
+(*      paid rather than using the declarative [≤S], as logrel-mltt's [sym~↑]  *)
+(*      does, is at (O5) in PCUICAlgoConv.v.                                   *)
 (*                                                                            *)
-(*  The existential shape of the neutral half is NOT a defect and stays:       *)
-(*  [cn_App], [cn_Proj] and [cn_Case] infer a type mentioning the LEFT-hand    *)
-(*  side, for instance [cn_App] concludes at [B {0 := a}], so no same-type     *)
-(*  statement is even well formed there.                                       *)
-(*                                                                            *)
-(*  What (O5) still needs is the checking layer: [cd_eta_fun] and              *)
-(*  [cd_eta_record] compare under a binder and at a projection, and swapping   *)
-(*  their two sides needs the mirror typing premises to be available on the    *)
-(*  other side, which for [cd_Prod] is what its second [lift_typing] premise   *)
-(*  was added for.  [cd_ne] needs the neutral half, hence the existential,     *)
-(*  hence (O4) to bring the two inferred types together.  So (O5) is           *)
-(*  downstream of (O4) and not independently blocked.                          *)
+(*  What (O5) needs beyond the sort case is the checking layer:                *)
+(*  [cd_eta_fun] and [cd_eta_record] compare under a binder and at a           *)
+(*  projection, and swapping their two sides needs the mirror typing premises  *)
+(*  to be available on the other side, which for [cd_Prod] is what its second  *)
+(*  [lift_typing] premise is there for.  [cd_ne] needs the neutral half,       *)
+(*  hence the existential, hence (O4) to bring the two inferred types          *)
+(*  together.  So (O5) is downstream of (O4) and not independently blocked.    *)
 (* ========================================================================== *)
 
 Section SymmetrySortCase.
@@ -992,76 +965,57 @@ Section SymmetrySortCase.
 End SymmetrySortCase.
 
 (* ========================================================================== *)
-(** * (O12)  Stability under context conversion: NOT PROVED                   *)
+(** * (O12)  Stability under context conversion: what it costs                *)
 (*                                                                            *)
-(*  Three obstructions, in increasing order of seriousness.                    *)
+(*  PROVED in Conversion/PCUICAlgoConvCtx.v.  Two of the three hypotheses      *)
+(*  [ContextConversionStatement] carries are forced, and a third shape of the  *)
+(*  neutral layers is RULED OUT.                                               *)
 (*                                                                            *)
 (*  1. The typing premises.  Every rule carries typing derivations, and        *)
 (*     moving those to the second context is                                   *)
 (*     [PCUICContextConversionTyp.context_cumulativity_typing], which takes    *)
 (*     the DECORATED relation [cumul_ctx_pb] at [cumul_typed], i.e. a          *)
-(*     [cumulSpec0] conversion plus a typing of the right-hand side.  So the   *)
-(*     answer to 'does (O12) need the decorated relation as the typing        *)
-(*     analogue did?' is yes, but for a different reason than there: not       *)
-(*     [type_Rel] and uniqueness of sorts, but simply because the hypothesis   *)
-(*     has to be strong enough to feed that lemma.  A relation carrying only   *)
-(*     [conv_check] derivations, as [ContextConversionStatement] has it, is    *)
-(*     not: turning a [conv_check] into a [cumulSpec0] is (O3).                *)
+(*     [cumulSpec0] conversion plus a typing of the right-hand side.  A        *)
+(*     relation carrying only [conv_check] derivations is not strong enough to *)
+(*     feed it; turning a [conv_check] into a [cumulSpec0] is (O3).            *)
 (*                                                                            *)
 (*  2. The reduction premises.  [cc_red] and [cnw_red] carry [red_typed]       *)
-(*     sequences, and [red1] is context sensitive through [red_rel], which     *)
-(*     unfolds the BODY stored at a variable.  Under a context relation whose  *)
-(*     [vdef] declarations have merely convertible bodies, a [red_rel] step at *)
-(*     one context is not a step at the other, and realigning the two          *)
-(*     reduction sequences is confluence.  So the context relation must, in    *)
-(*     addition, preserve [decl_body] on the nose.  That costs the intended    *)
-(*     client nothing: symmetry at [cd_Prod] extends by a [vass].              *)
+(*     sequences, and weak head reduction is context sensitive through         *)
+(*     [wh_rel], which unfolds the BODY stored at a variable.  Under a context *)
+(*     relation whose [vdef] declarations have merely convertible bodies, a    *)
+(*     step at one context is not a step at the other, and realigning the two  *)
+(*     sequences is confluence.  So the relation must preserve [decl_body] on  *)
+(*     the nose, which is [ctx_bodies_eq].  That costs the intended client     *)
+(*     nothing: symmetry at [cd_Prod] extends by a [vass].                     *)
 (*                                                                            *)
-(*  3. [cn_Rel], which is fatal, and which the decoration does not answer.     *)
-(*     [conv_ne_tRel_inv] above says the inferred type of a variable IS the    *)
-(*     one stored in the context: [lift0 (S n) decl.(decl_type)].  Move to a   *)
-(*     context whose n-th declaration has a convertible but different type and *)
-(*     the inferred type changes with it, while [conv_ne] has no rule that     *)
-(*     converts an inferred type.  So the neutral half of (O12) can only be    *)
-(*     stated existentially, exactly as (O5)'s is, and then [cn_App] needs a   *)
-(*     whnf convertible to [tProd na A B] to be a product, i.e. injectivity of *)
-(*     Pi again.                                                               *)
-(*                                                                            *)
-(*     The repair is at the rule, not at the proof: [cn_Rel] should take its   *)
-(*     type from a typing premise, [typing Σ Γ (tRel n) A], the way            *)
-(*     logrel-mltt's [var-refl] does, rather than reading [nth_error Γ n].     *)
-(*     A typing premise is closed under conversion of the type via             *)
-(*     [type_Cumul], so the [cn_Rel] case would then close by                  *)
-(*     [context_cumulativity_typing] alone.  With that one change, and the two *)
-(*     restrictions above, (O12) becomes an ordinary induction.                *)
-(*                                                                            *)
-(*  Note that the [conv_check]-only statement was not thereby refuted: at      *)
-(*  [tRel] the checking layer could fall back on [cd_Refl], whose typing       *)
-(*  premise does convert.  That escape is gone with the rule, so the note is   *)
-(*  kept only for the record.  What is refuted is that the four-judgement      *)
-(*  mutual induction can be carried out, which is the only route to it.        *)
+(*  3. Reading [cn_Rel]'s inferred type off the context, as                    *)
+(*     [lift0 (S n) decl.(decl_type)], is RULED OUT.  The inferred type would  *)
+(*     then move with the context, and [conv_ne] has no rule that converts an  *)
+(*     inferred type, so the neutral half could only be stated existentially,  *)
+(*     exactly as (O5) is, and [cn_App] would again need a whnf convertible    *)
+(*     to [tProd na A B] to be a product, i.e. injectivity of Pi.  The rule    *)
+(*     takes a typing premise instead, as logrel-mltt's [var-refl] does, and   *)
+(*     a typing premise is closed under conversion of its type by              *)
+(*     [type_Cumul], so the [cn_Rel] case closes by                            *)
+(*     [context_cumulativity_typing] alone; [conv_ne_tRel_inv] above is that   *)
+(*     premise read back off the rule.  What the choice costs is (O14).        *)
 (* ========================================================================== *)
 
 (* ========================================================================== *)
 (** * (O14) from the neutral type uniqueness principle                        *)
 (*                                                                            *)
-(*  The section 3 note just above was written before [cn_Rel] was repaired.    *)
-(*  The repair it prescribes was carried out, (O12) is proved in              *)
-(*  PCUICAlgoConvCtx.v, and the OPPOSITE change, reading the type off the      *)
-(*  context so that the inferred type is principal, is now recorded as         *)
-(*  rejected; the reasons are at (O14) in PCUICAlgoConv.v.                    *)
-(*                                                                            *)
-(*  What that costs is the obligation below, and it is the same obligation     *)
-(*  logrel-mltt pays: its [ne-ins] case of soundness converts the type of the  *)
-(*  neutral comparison to the type of the conclusion by [neTypeEq], a lemma    *)
-(*  about TYPING rather than about the algorithmic conversion.                *)
+(*  [cn_Rel] takes its inferred type from a typing premise rather than off     *)
+(*  the context, and the price of that choice is the obligation below.  It is  *)
+(*  the same obligation logrel-mltt pays: its [ne-ins] case of soundness       *)
+(*  converts the type of the neutral comparison to the type of the conclusion  *)
+(*  by [neTypeEq], a lemma about TYPING rather than about the algorithmic      *)
+(*  conversion.  The reasons for the choice are at (O14) in PCUICAlgoConv.v.   *)
 (* ========================================================================== *)
 
-(*  The [cumul_typing_gaps] hypothesis is what [PCUICCumulTyping.v] now makes  *)
+(*  The [cumul_typing_gaps] hypothesis is what [PCUICCumulTyping.v] makes      *)
 (*  explicit: [cumulSpec0_typing] holds for a well-formed environment modulo   *)
-(*  the eight obligations that branch cannot discharge, and the statement      *)
-(*  being proved here quantifies over every environment, so the hypothesis     *)
-(*  does too.                                                                  *)
+(*  the obligations that branch cannot discharge, and the statement being      *)
+(*  proved here quantifies over every environment, so the hypothesis does too. *)
 Lemma ne_type_eq_implies_type_independence {cf : checker_flags} :
   (forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ) ->
   @NeTypeEqStatement cf -> @ConvTypeIndependenceStatement cf.

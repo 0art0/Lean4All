@@ -4,18 +4,17 @@
     [NeutralAtProdStatement] of Conversion/PCUICOpenStatements.v is the
     fourth shape of the neutral injection: at a product type the algorithm has
     no neutral rule, only [cd_eta_fun], so two neutrals of function type have
-    to be eta expanded and the two applications compared at the codomain.  The
-    statement used to be parked, on the ground that the recursion terminates
-    on "the number of products in a normal form of the type", a measure this
-    branch cannot express for want of confluence.
+    to be eta expanded and the two applications compared at the codomain.
 
-    This file comes BEFORE Conversion/PCUICAlgoConvComplete.v, which is the
-    file that used to assume the statement and now applies [neutral_at_prod]
-    below instead.  Nothing here depends on that file.
+    This file comes BEFORE Conversion/PCUICAlgoConvComplete.v, which applies
+    [neutral_at_prod] below.  Nothing here depends on that file.
 
-    That ground is WITHDRAWN, and the measure that works is the one section 0
-    of the same file already writes down for [AlgoReflStatement], taken on the
-    TYPE rather than on the term: the lexicographic pair
+    The obvious measure, "the number of products in a normal form of the
+    type", is not expressible on this branch: there is no confluence here, so
+    no canonical normal form to count in.  The measure used instead is the one
+    section 0 of Conversion/PCUICAlgoConvComplete.v writes down for
+    [AlgoReflStatement], taken on the TYPE rather than on the term: the
+    lexicographic pair
 
         (the ordinal height of [Acc (cored Σ Γ) A],  size A).
 
@@ -85,11 +84,12 @@
     Nothing that is not already a named statement of this development, and in
     particular NOT reflexivity:
 
-      - [hShape], [WhnfTypeShapeStatement], which section 5 already takes;
+      - [hShape], [WhnfTypeShapeStatement], which is derived below from
+        [hArityReach] and [hProdChain] rather than assumed;
       - [hSort], [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v, to
         kill the irrelevance branch of [conv_check_tProd_inv];
-      - [hO3A], (O3) at the checking layer, which Conversion/PCUICAlgoConvSym.v
-        already takes, to read a typing off the domain comparison;
+      - [hO3A], (O3) at the checking layer, to read a typing off the domain
+        comparison; it too is derived below rather than assumed;
       - [hO4], (O4), proved in Conversion/PCUICAlgoConvType.v;
       - (O14) at the ALGORITHMIC layer, [NeTypeEqAlgoStatement] below.  (O14)
         as stated in PCUICAlgoConv.v lands in the DECLARATIVE [≤S], and
@@ -191,10 +191,9 @@ Let hWhnfOf : WhnfOfStatement Σ :=
 
 (** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
     statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
-    reduction.  It REPLACES the [validity_global] this section used to assume,
-    rather than joining it: (O3) below needs the stronger form, and
-    [validity_global] is derived from it in one line, so assuming both would be
-    assuming the same thing twice. *)
+    reduction.  It is the only validity hypothesis of this section: (O3) below
+    needs this stronger form, and [validity_global] follows from it in the one
+    line just after, so there is nothing to be gained by assuming that too. *)
 Context (vg : validity_gaps Σ).
 
 (** Validity's global-head residue, from which [validity_sort] of
@@ -214,11 +213,8 @@ Defined.
     branch of [conv_check_tProd_inv], exactly as it does at [cn_App] of (O5). *)
 Context (hSort : @no_sort_at_sProp cf Σ).
 
-(** The four shapes of a weak head normal TYPE,
-    [WhnfTypeShapeStatement] of Conversion/PCUICOpenStatements.v, proved as
-    [whnf_type_shape] of Conversion/PCUICWhnfTypeShape.v from three narrower
-    statements. *)
-Context (hShape : @WhnfTypeShapeStatement cf Σ).
+(** [WhnfTypeShapeStatement] is derived below, once [hArityReach] is in
+    scope.  See the note there. *)
 
 (** (O14) at the ALGORITHMIC layer: two types of the same neutral term are
     comparable, algorithmically.  [NeTypeEqStatement] of PCUICAlgoConv.v is
@@ -269,6 +265,20 @@ Let hConstr : NoCtorAtSortStatement Σ :=
 (** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hCoFixTy : CoFixTyStatement Σ :=
   @no_cofix_at_sort_from_reach cf Σ hArityReach.
+
+(** The four shapes of a weak head normal TYPE, derived here rather than
+    assumed.  [whnf_type_shape] of Conversion/PCUICWhnfTypeShape.v proves it
+    from three narrower statements, two of which reduce to
+    [arity_reach_not_sort], which this section already assumes.  So the only
+    thing left to assume for it is the LAMBDA residue,
+    [no_prod_chain_to_sort]: no chain of [Cumul] steps takes a product to a
+    sort.  That residue is genuinely open and genuinely smaller than the
+    statement it serves. *)
+Context (hProdChain : @no_prod_chain_to_sort cf Σ).
+
+Let hShape : @WhnfTypeShapeStatement cf Σ :=
+  @whnf_type_shape_of_reach cf Σ wfΣ hArityReach
+    (@no_lambda_at_sort_from cf Σ hProdChain).
 
 (** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
     and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
@@ -601,9 +611,9 @@ Qed.
 (* ========================================================================== *)
 
 (** Two neutrals with a neutral comparison are comparable at ANY well typed
-    type, by recursion on the type.  [neutral_conv_check] of
-    PCUICAlgoConvComplete.v is this statement, assumed there; this is it
-    proved.
+    type, by recursion on the type.  It is the statement of
+    [neutral_conv_check] in PCUICAlgoConvComplete.v, which that file derives
+    from [hProdNe]; here it is proved outright.
 
     [Γ], [T] and [g] are the measure: [T] stands for the first component of
     the pair, [size A] for the second, and [g] is what makes "the first
@@ -819,7 +829,8 @@ Qed.
 (** * 5. What the recursion gives                                             *)
 (* ========================================================================== *)
 
-(** [neutral_conv_check] of Conversion/PCUICAlgoConvComplete.v, PROVED. *)
+(** The statement of [neutral_conv_check] of
+    Conversion/PCUICAlgoConvComplete.v, proved here without [hProdNe]. *)
 Theorem neutral_conv_check_proved {Γ pb t u A M} :
   whne Σ Γ t -> whne Σ Γ u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
@@ -871,7 +882,8 @@ Qed.
     head normal form of function type can also be an applied inductive, an
     applied constructor or an applied cofixpoint with a spine short of its
     declared arity, and the note at [refl_at_prod_neutral] in
-    PCUICAlgoConvComplete.v says why those belong to goal 5 instead. *)
+    PCUICAlgoConvComplete.v says why those belong to the [cumul_Ind] goal
+    instead. *)
 Corollary refl_at_prod_neutral_proved {Γ t na A0 B0 M} :
   whne Σ Γ t -> Σ ;;; Γ |- t : tProd na A0 B0 ->
   Σ ;;; Γ ⊢ t ~W[Conv] t ▹ M ->

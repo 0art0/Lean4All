@@ -25,17 +25,17 @@
       redexes, so each of them is one step of the deterministic strategy.
       Section 1 proves once and for all that a strategy step is an
       algorithmic conversion, and every one of the ten then closes by exhibiting
-      its redex as a [whred1] step.  This group used to cost nothing new; since
-      [cd_Refl] was removed it costs REFLEXIVITY at the shared weak head normal
-      form, which is [AlgoReflStatement] of section 0, and nothing else.
+      its redex as a [whred1] step.  This group costs REFLEXIVITY at the
+      shared weak head normal form, which is [AlgoReflStatement] of section 0,
+      and nothing else.
 
     - The CONGRUENCE rules split.  [cumul_Sort] and [cumul_Prod] have a
       matching algorithmic rule whose premises are the same ones, and they
-      close directly.  [cumul_Ind] and [cumul_Construct] used to be in that
-      group; they no longer compare an argument spine, so their algorithmic
-      counterparts are reached at the EMPTY spine, which closes
-      [cumul_Construct] outright and leaves [cumul_Ind] closed only when the
-      declared arity is a sort.  Section 6 says what the other case costs.  [cumul_App], [cumul_Case],
+      close directly.  [cumul_Ind] and [cumul_Construct] compare no argument
+      spine, so their algorithmic counterparts are reached at the EMPTY spine,
+      which closes [cumul_Construct] outright and leaves [cumul_Ind] closed
+      only when the declared arity is a sort.  Section 6 says what the other
+      case costs.  [cumul_App], [cumul_Case],
       [cumul_Proj], [cumul_Fix], [cumul_CoFix] and [cumul_Const] do NOT: the
       algorithm has no congruence for them at the whnf layer, only the neutral
       rules, which demand that both sides be neutral.  A specification
@@ -46,28 +46,18 @@
       need no transitivity either; section 3d does both.
 
     - The four STRUCTURAL rules are [cumul_Refl] (which IS
-      [AlgoReflStatement] of section 0, no longer a replay of a rule),
-      [cumul_Cumul] (which is (O4)), [cumul_Sym] (which is (O5)) and
-      [cumul_Trans].  Transitivity was expected to be the one
-      genuinely hard input, needing confluence of [red1] and Newman's lemma.
-      Section 4 shows it is not: [cc_red] is the only rule of the checking
-      layer, so two composable derivations reduce the same type and the same
+      [AlgoReflStatement] of section 0), [cumul_Cumul] (which is (O4)),
+      [cumul_Sym] (which is (O5)) and [cumul_Trans].  Transitivity looks like
+      the one genuinely hard input, since transitivity of an algorithmic
+      relation normally needs confluence of [red1] and Newman's lemma.
+      Section 4 shows it is not needed here: [cc_red] is the only rule of
+      the checking layer, so two composable derivations reduce the same type
+      and the same
       middle term to weak head normal form, and [whnf_unique], which rests on
       [whred1_det] alone, makes those normal forms equal.  Transitivity of the
       checking layer therefore follows from transitivity at the WHNF layer,
       with no confluence and no normalisation in the argument.  That is what
       the deterministic strategy buys.
-
-    ** What the removal of [cd_Refl] changed here
-
-    [conv_whnf] used to carry a generic reflexivity rule.  It is gone, for the
-    reasons in the design note of Conversion/PCUICAlgoConv.v, section 2, and
-    this file is where the bill arrives: reflexivity is [AlgoReflStatement] of
-    section 0, a hypothesis of the section, and eleven of the cases that used
-    to close outright now close modulo it.  The recount is in section 3's
-    banner and, case by case, in section 6.  The number of cases closed went
-    from twenty four to TWENTY THREE, [cumul_Refl] having stopped being a case
-    that closes and become the hypothesis itself.
 
     Nothing in this file is [admit]ted.  What is not proved is a named
     hypothesis of the section, and the list of them IS the remaining cost of
@@ -103,8 +93,8 @@ Context (hSR : whred1_subject_reduction (Σ := Σ)).
 Context (hO2 : @Whred1CumulSpecStatement cf).
 
 (** The five progress residues of Conversion/PCUICNoBlock.v, which is what
-    weak head normalisation actually costs.  They replace [WhnfOfStatement],
-    which this file used to assume: that statement IS the conclusion of
+    weak head normalisation actually costs.  They are what the section takes
+    instead of [WhnfOfStatement]: that statement IS the conclusion of
     [red_typed_to_whnf_whnf] there, and that theorem rests on these five and
     on (O1) at [whred1], which this section already has as [hSR]. *)
 Context (hProd : no_type_former_at_prod Σ)
@@ -115,16 +105,15 @@ Context (hProd : no_type_former_at_prod Σ)
 
 (** [WhnfOfStatement] of Conversion/PCUICOpenStatements.v, PROVED here rather
     than assumed.  Conversion/PCUICAlgoConvSym.v's [whnf_of] is the same one
-    line; the two files now derive it from the same theorem instead of one of
-    them restating the other's conclusion. *)
+    line, so the two files derive it from the same theorem. *)
 Let hWhnfOf : WhnfOfStatement Σ :=
   fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
                  hProd hInd hCase hProj hFix hSR Γ A t.
 
 (** The twelve obligations [cumulSpec0_typing] of PCUICCumulTyping.v rests on.
-    They replace [SpecTypedStatement], which this file used to assume: that
+    They are what the section takes instead of [SpecTypedStatement]: that
     statement IS the conclusion of [cumulSpec0_typing], so taking the record
-    the theorem needs and applying it is strictly better than restating it. *)
+    the theorem needs and applying it is better than restating it. *)
 Context (gaps : cumul_typing_gaps Σ).
 
 (** [SpecTypedStatement] of Conversion/PCUICOpenStatements.v, PROVED here
@@ -134,16 +123,14 @@ Let hSpecTyped : SpecTypedStatement Σ :=
 
 (** Validity's residue, [validity_gaps] of PCUICValidityFull.v: three
     statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
-    reduction.  It REPLACES the [validity_global] this file used to assume,
-    rather than joining it: (O3) below needs the stronger form, and
-    [validity_global] is derived from it in one line, so assuming both would be
-    assuming the same thing twice. *)
+    reduction.  (O3) below needs this stronger form, and [validity_global] is
+    derived from it in one line just after, so there is no reason to assume
+    both. *)
 Context (vg : validity_gaps Σ).
 
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
-    that types something.  It replaces [ValidSortStatement], which this file
-    used to assume. *)
+    that types something. *)
 Let gv : validity_global Σ := @validity_global_of_gaps cf Σ wfΣ vg.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
@@ -240,22 +227,30 @@ Let hO4 : AlgoTypeConversionAtStatement Σ :=
       Γ pb t u A B s d hB hT.
 
 (* ========================================================================== *)
-(** * What [NeutralAtProdStatement] costs, now that it is not assumed          *)
+(** * What [NeutralAtProdStatement] costs                                     *)
 (*                                                                            *)
-(*  [hProdNe] below used to be a hypothesis of eight lemmas of section 5.      *)
-(*  Conversion/PCUICAlgoConvEta.v PROVES it, as [neutral_at_prod], and now     *)
-(*  comes before this file, so what this section takes instead is that         *)
-(*  theorem's own hypotheses.  Six of them the section already has above:     *)
-(*  (O2), weak head normalisation, validity, (O4), (O3) at the checking layer  *)
-(*  and [no_sort_at_sProp].  The two below are the rest, and both are          *)
-(*  statements the development already assumes elsewhere, so the surface does  *)
-(*  not grow.                                                                  *)
+(*  [hProdNe] below is PROVED and not assumed: it is [neutral_at_prod] of     *)
+(*  Conversion/PCUICAlgoConvEta.v, which comes before this file, so what this *)
+(*  section takes is that theorem's own hypotheses.  Six of them the section  *)
+(*  already has above: (O2), weak head normalisation, validity, (O4), (O3) at *)
+(*  the checking layer and [no_sort_at_sProp].  The two below are the rest,   *)
+(*  and both are statements the development already assumes elsewhere, so     *)
+(*  the surface does not grow.                                                *)
 (* ========================================================================== *)
 
-(** The four shapes of a weak head normal TYPE.  It used to be a hypothesis of
-    the same eight lemmas of section 5; it is a section hypothesis now because
-    [neutral_at_prod] needs it before any of them is stated. *)
-Context (hShape : WhnfTypeShapeStatement Σ).
+(** The four shapes of a weak head normal TYPE are NOT a hypothesis here.
+    [whnf_type_shape] of Conversion/PCUICWhnfTypeShape.v proves them from three
+    narrower statements, and two of the three reduce to
+    [arity_reach_not_sort], which this section already assumes.  So the only
+    thing that has to be assumed for them is the LAMBDA residue,
+    [no_prod_chain_to_sort]: no chain of [Cumul] steps takes a product to a
+    sort.  That is one assumption for one, and [no_prod_chain_to_sort] is
+    genuinely open and genuinely smaller than what it serves. *)
+Context (hProdChain : @no_prod_chain_to_sort cf Σ).
+
+Let hShape : @WhnfTypeShapeStatement cf Σ :=
+  @whnf_type_shape_of_reach cf Σ wfΣ hArityReach
+    (@no_lambda_at_sort_from cf Σ hProdChain).
 
 (** (O14) at the ALGORITHMIC layer, the statement
     Conversion/PCUICAlgoConvEta.v names and derives from (O14) and [hO8Ty]. *)
@@ -267,45 +262,37 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
   @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 hSR hProd hInd hCase hProj hFix
-    vg hSort hShape hNeTypeEqA gaps hRelUniq hArityReach
+    vg hSort hNeTypeEqA gaps hRelUniq hArityReach hProdChain
     hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
     hConstructReindex hCoFixReindex hProjIndices.
 
 (** (O6), PROVED: [conv_implies_cumul] of Conversion/PCUICAlgoConvProps.v is
     this statement verbatim, ending in [Qed.] under no hypothesis beyond [cf]
-    and [Σ].  It was parked here as an assumption for a while because the
-    (O6) note in PCUICAlgoConv.v's [OpenStatements] section describes what the
-    proof should be without recording that it exists, unlike the (O4) note. *)
+    and [Σ]. *)
 Definition hO6 : @ConvImpliesCumulStatement cf := @conv_implies_cumul cf.
 
 (* ========================================================================== *)
-(** * 0. Reflexivity, a THEOREM and no longer a rule                          *)
+(** * 0. Reflexivity of the checking layer                                    *)
 (*                                                                            *)
-(*  [conv_whnf] used to carry a generic reflexivity rule, [cd_Refl], and this *)
-(*  file closed nine of (O8)'s cases with it, directly or through             *)
-(*  [whred1_algo] of section 1.  The rule is gone: it applies at every type   *)
-(*  and every head, so it overlaps every other rule, it makes every case      *)
-(*  analysis on a derivation acquire a branch that carries no information,    *)
-(*  and it destroys syntax-directedness, which is what makes these judgements *)
-(*  an algorithm.  logrel-mltt's Conversion.agda has no such rule.  See the   *)
-(*  design note of Conversion/PCUICAlgoConv.v, section 2.                     *)
-(*                                                                            *)
-(*  Reflexivity is [AlgoReflStatement] below instead, and it is where the     *)
-(*  NORMALIZATION assumption is spent.                                        *)
+(*  [conv_whnf] has no reflexivity RULE, so reflexivity of the checking layer *)
+(*  is a hypothesis here, [AlgoReflStatement], and it is where the            *)
+(*  NORMALIZATION assumption is spent.  The recursion it stands for, its      *)
+(*  measure and the per-branch account of what the branches cost are at its   *)
+(*  definition in Conversion/PCUICOpenStatements.v; three of those branches   *)
+(*  are discharged in this file, at [refl_at_tRel], [refl_eta_lambda] and     *)
+(*  [refl_at_prod_neutral] of section 5.                                      *)
 (* ========================================================================== *)
 
 
 Context (hRefl : AlgoReflStatement Σ).
 
 (** [red_typed_at_whnf], which says a weak head normal form is the endpoint
-    of its own [red_typed] sequence, used to be proved here.  It moved to
-    Conversion/PCUICAlgoConvProps.v, together with [subst_rel0_lift_id] of
-    section 5, because Conversion/PCUICAlgoConvEta.v needs both and now comes
-    BEFORE this file: it proves [NeutralAtProdStatement], which this file used
-    to assume. *)
+    of its own [red_typed] sequence, and [subst_rel0_lift_id], used in
+    section 5, are both in Conversion/PCUICAlgoConvProps.v, which comes before
+    this file and before Conversion/PCUICAlgoConvEta.v; both files use them. *)
 
 (** Reflexivity at the WHNF layer, which is what the constructions of this
-    file actually consumed from [cd_Refl].  It is not a second hypothesis:
+    file actually consume.  It is not a second hypothesis:
     [cc_red] is the only rule of the checking layer, so a checking derivation
     whose type and whose two subjects are already weak head normal forms has
     all three of its reductions reflexive, by [red_typed_at_whnf], and the
@@ -463,69 +450,57 @@ Qed.
 (* ========================================================================== *)
 (** * 3. The cases of (O8) that close with no new input                       *)
 (*                                                                            *)
-(*  Nineteen of the twenty nine here; transitivity in section 4, the two eta  *)
-(*  rules in sections 5b and 5c and [cumul_Proj] in section 5d make TWENTY    *)
-(*  THREE: the nine reduction rules that are strategy steps, [cumul_Trans]    *)
-(*  and [cumul_Cumul], the two type formers, [cumul_PI], [cumul_Construct],   *)
-(*  [cumul_Lambda], [cumul_LetIn], [cumul_Fix], [cumul_CoFix],                *)
-(*  [cumul_Const], [cumul_η_fun], [cumul_η_record] and [cumul_Proj].  One     *)
-(*  more is closed in PART: [cumul_Ind].                                      *)
+(*  The cases that close here are the nine reduction rules that are strategy  *)
+(*  steps, [cumul_Cumul], the two type formers, [cumul_PI],                   *)
+(*  [cumul_Construct], [cumul_Lambda], [cumul_LetIn], [cumul_Fix],            *)
+(*  [cumul_CoFix] and [cumul_Const]; [cumul_Trans] is in section 4, the two   *)
+(*  eta rules at [complete_eta_fun] and [complete_eta_record], and            *)
+(*  [cumul_Proj] in section 5d.  One more is closed only in PART:             *)
+(*  [cumul_Ind].                                                              *)
 (*                                                                            *)
-(*  ** The count is STILL twenty three, and goal 5's part got smaller         *)
+(*  ** What [cumul_Ind] closes, and what it does not                          *)
 (*                                                                            *)
-(*  It went from twenty four to twenty three when [cd_Refl] was removed:      *)
-(*  [cumul_Refl] stopped being a case that closes and became                  *)
-(*  [AlgoReflStatement] of section 0.  Removing the argument spine from       *)
-(*  [cumul_Ind] and [cumul_Construct] does NOT move the number again, but it  *)
-(*  moves what is behind it, in opposite directions:                          *)
+(*  [cumul_Ind] and [cumul_Construct] are BARE: neither compares an argument  *)
+(*  spine.  For [cumul_Construct] that makes the case the empty spine         *)
+(*  instance of [cd_Construct], with no [All3] of argument comparisons to     *)
+(*  transport.  For [cumul_Ind] it is a restriction: the type at which the    *)
+(*  two heads are compared is the declared ARITY, and [cd_Ind] concludes at   *)
+(*  a sort, so the case closes exactly when the arity IS a sort, that is for  *)
+(*  an inductive with no parameters and no indices.  Everything else is the   *)
+(*  eta branch [complete_Ind_at_sort] names, which is goal 5's known          *)
+(*  residue: a [tInd] at a product type has to be eta expanded until the      *)
+(*  spine reaches the arity's final sort.  Nothing is parked for it.          *)
 (*                                                                            *)
-(*   - goal 6, [cumul_Construct], got EASIER.  The rule is bare, so the case  *)
-(*     is the empty spine instance of [cd_Construct] and there is no [All3]   *)
-(*     of argument comparisons left to transport.                             *)
-(*   - goal 5, [cumul_Ind], got HARDER, and the honest statement of what is   *)
-(*     closed is narrower than before.  It used to be closed whenever the     *)
-(*     type was a sort, which covered every fully applied inductive, because  *)
-(*     the rule carried the whole spine.  The rule is bare now, so the type   *)
-(*     at which the two heads are compared is the declared ARITY, and         *)
-(*     [cd_Ind] concludes at a sort; so the case closes exactly when the      *)
-(*     arity IS a sort, that is for an inductive with no parameters and no    *)
-(*     indices.  Everything else is the eta branch [complete_Ind_at_sort]     *)
-(*     names, which is goal 5's known residue (TO_REVIEW.md section 87).      *)
-(*     Nothing is parked for it.                                              *)
-(*                                                                            *)
-(*  ** Twelve of the twenty three are closed only MODULO reflexivity          *)
+(*  ** The cases that are closed only MODULO reflexivity                      *)
 (*                                                                            *)
 (*  The nine reduction rules go through [complete_step] and [whred1_algo],    *)
 (*  which send both sides to a shared weak head normal form and then need     *)
 (*  reflexivity THERE; [cumul_LetIn] goes through [cc_red_type_prepend] and   *)
 (*  [whred1_algo_sym], which does the same on the type; [cumul_CoFix] goes    *)
-(*  through [whred_algo]; and [cumul_Construct] now goes through              *)
+(*  through [whred_algo]; and [cumul_Construct] goes through                  *)
 (*  [red_typed_to_whnf_algo], because the re-indexing premise [cd_Construct]  *)
 (*  carries has to take the constructor's declared type to its weak head      *)
 (*  normal form, and exhibiting that comparison needs reflexivity at the      *)
-(*  normal form.  That is the one move in the count: eleven became twelve,    *)
-(*  and eleven independent became eleven.                                     *)
+(*  normal form.                                                              *)
 (*                                                                            *)
-(*  The other eleven are independent of reflexivity: [cumul_Trans],           *)
-(*  [cumul_Cumul], [cumul_Sort], [cumul_Prod], [cumul_PI], [cumul_Ind],       *)
-(*  [cumul_Lambda], [cumul_Fix], [cumul_Const], [cumul_η_fun],                *)
-(*  [cumul_η_record] and [cumul_Proj] -- twelve names, of which [cumul_Ind]   *)
-(*  counts only in part, so eleven whole cases.                               *)
+(*  Independent of reflexivity are [cumul_Trans], [cumul_Cumul],              *)
+(*  [cumul_Sort], [cumul_Prod], [cumul_PI], [cumul_Ind], [cumul_Lambda],      *)
+(*  [cumul_Fix], [cumul_Const], [cumul_η_fun], [cumul_η_record] and           *)
+(*  [cumul_Proj]; [cumul_Ind] belongs there only in the part of it that       *)
+(*  closes.                                                                   *)
 (*                                                                            *)
 (*  The split is not a judgement call.  [hRefl] is a SECTION VARIABLE, so a   *)
 (*  proof that uses it cannot fail to declare it in its [Proof using]         *)
 (*  annotation, and the list above is exactly the lemmas whose annotation     *)
-(*  does not mention it.  [cumul_Proj] is on that side because the [cd_Refl]  *)
-(*  branch of its six way case analysis, which used to close by               *)
-(*  [complete_Refl], is not a branch any more.                                *)
+(*  does not mention it.                                                      *)
 (*                                                                            *)
 (*  [cumul_LetIn] rests in addition on one substitution hypothesis,           *)
-(*  [cumul_Const] on one universe instance hypothesis and [cumul_η_record] on *)
-(*  the converse of (O10),                                                    *)
-(*  each stated and argued for on the spot.  Each lemma is stated in exactly  *)
-(*  the shape the corresponding case of [cumulSpec0_ind_all] presents, so     *)
-(*  that assembling the induction is mechanical once the rest are settled.    *)
-(*  What is left, and why, is listed at the end of the file.                  *)
+(*  [cumul_Const] on one universe instance hypothesis and [cumul_η_record]    *)
+(*  on the converse of (O10), each stated and argued for on the spot.  Each   *)
+(*  lemma is stated in exactly the shape the corresponding case of            *)
+(*  [cumulSpec0_ind_all] presents, so that assembling the induction is        *)
+(*  mechanical once the rest are settled.  What is left, and why, is listed   *)
+(*  at the end of the file.                                                   *)
 (* ========================================================================== *)
 
 (** The workhorse for the nine reduction rules.  A rule that is a strategy
@@ -668,10 +643,8 @@ Qed.
 (** ** 3b. The four structural rules and the two type formers *)
 
 (** [cumul_Refl], goal 3.  This case IS [AlgoReflStatement] of section 0, at
-    [Conv]; at [Cumul] it is that followed by (O6).  It used to be closed by
-    normalising the type and the term and applying [cd_Refl] at the two normal
-    forms, which is exactly the reasoning that rule hid.  Now closed MODULO
-    [AlgoReflStatement]; see the recount in section 6. *)
+    [Conv]; at [Cumul] it is that followed by (O6).  So it is not a case that
+    closes: it is the hypothesis itself, and section 6 says what that costs. *)
 Lemma complete_Refl {Γ pb t A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[pb] t : A.
 Proof using hRefl.
@@ -813,17 +786,15 @@ Proof using wfΣ hrel hRefl.
   - exact (algo_refl_whnf (whnf_tSort _ _ _) wB (red_typed_target _ _ _ _ _ _ rA)).
 Qed.
 
-(** [cumul_Construct], goal 6.  The specification rule is BARE now: it relates
+(** [cumul_Construct], goal 6.  The specification rule is BARE: it relates
     the two heads at [type_of_constructor mdecl cdecl (i, k) u] and compares
     no arguments at all.  So this case is the EMPTY spine instance of
     [cd_Construct]: [cs_nil] for the spine, and the rule's own re-indexing
     premise carries the type from the constructor's declared type to its weak
     head normal form, which is where [cc_red] has to leave it.  The two
     subjects are bare constructors, hence weak head normal forms, so the two
-    term reductions of [cc_red] are reflexivities.
-
-    It got SHORTER: the old proof had to transport an [All3] of argument
-    comparisons, and there are no arguments any more. *)
+    term reductions of [cc_red] are reflexivities.  There is no [All3] of
+    argument comparisons to transport. *)
 Lemma complete_Construct {Γ pb i k u u' mdecl idecl cdecl} :
   wf_local Σ Γ ->
   declared_constructor Σ (i, k) mdecl idecl cdecl ->
@@ -869,7 +840,7 @@ Qed.
 (** [cumul_Ind], goal 5.  Bare as well, and this is where the change COSTS
     something, so it is worth being precise.
 
-    The specification rule now relates the two heads at the declared ARITY
+    The specification rule relates the two heads at the declared ARITY
     [idecl.(ind_type)@[u]], with no arguments.  [cd_Ind] concludes at a sort
     and its spine must END at a sort, so the empty spine fits only when the
     arity IS a sort, which is the premise [har] below: an inductive with no
@@ -877,20 +848,13 @@ Qed.
 
     For every other inductive the arity is a product, and a [tInd] at a
     product type is a weak head normal form that is neither a lambda nor a
-    neutral.  That is exactly the branch TO_REVIEW.md section 87 identified as
-    goal 5's own: it has to be reached through [cd_eta_fun], eta expanding
-    both heads until the spine of variables is long enough for [cd_Ind] to
-    fire at the arity's final sort, with the remaining arity as the measure.
-    Nothing is parked for it here; the case is not closed and section 6 says
-    so.
-
-    Before the spine was removed this goal was closed for every FULLY applied
-    inductive, since the rule then carried the whole spine and the type was a
-    sort.  The spine moved to the algorithm, and with it that coverage: the
-    specification rule no longer mentions arguments, so completeness for it
-    has to build the spine, and building it is the eta recursion above.  This
-    is the one place where the change makes (O8) weaker rather than stronger,
-    and it is recorded rather than hidden. *)
+    neutral.  That is goal 5's own residue: it has to be reached through
+    [cd_eta_fun], eta expanding both heads until the spine of variables is
+    long enough for [cd_Ind] to fire at the arity's final sort, with the
+    remaining arity as the measure.  Nothing is parked for it here; the case
+    is not closed and section 6 says so.  Since the specification rule does
+    not mention arguments, completeness for it has to BUILD that spine, and
+    building it is the eta recursion just described. *)
 Lemma complete_Ind_at_sort {Γ pb i u u' s0 mdecl idecl} :
   idecl.(ind_type) = tSort s0 ->
   wf_local Σ Γ ->
@@ -1140,12 +1104,11 @@ Qed.
 (* ========================================================================== *)
 (** * 4. Transitivity: the strategy replaces confluence                       *)
 (*                                                                            *)
-(*  Goal 1, [cumul_Trans], is the case the header of PCUICAlgoConv.v puts out *)
-(*  of scope, on the grounds that transitivity of the algorithmic relation    *)
-(*  needs confluence of [red1] and so Newman's lemma.  That is true of an     *)
-(*  algorithm whose reduction is an arbitrary [red1].  It is NOT true here,   *)
-(*  and this section is the reason the deterministic strategy was worth       *)
-(*  having.                                                                   *)
+(*  Goal 1, [cumul_Trans], is the case the (O8) note of PCUICAlgoConv.v puts  *)
+(*  out of scope, on the grounds that transitivity of the algorithmic         *)
+(*  relation needs confluence of [red1] and so Newman's lemma.  That is true  *)
+(*  of an algorithm whose reduction is an arbitrary [red1].  It is NOT true   *)
+(*  here, and this section is what the deterministic strategy buys.           *)
 (*                                                                            *)
 (*  [cc_red] is the only rule of the checking layer, so two composable        *)
 (*  derivations both reduce the SAME type and the SAME middle term to weak    *)
@@ -1156,14 +1119,11 @@ Qed.
 (* ========================================================================== *)
 
 
-(** [conv_check_trans] and [complete_Trans] used to be here, over a
-    hypothesis [hD] restating [ConvWhnfTransStatement].  They moved to
-    Conversion/PCUICAlgoConvTrans.v, straight after [conv_whnf_trans], which
-    PROVES that hypothesis.  Nothing in this file used either of them, so the
-    move costs nothing and takes ConvWhnfTransStatement off the list of
-    statements the development assumes; goal 1 is CLOSED there rather than
-    conditionally closed here.  The argument is unchanged and is the one the
-    banner above describes. *)
+(** Goal 1 is CLOSED, in Conversion/PCUICAlgoConvTrans.v: [conv_whnf_trans]
+    there PROVES transitivity at the whnf layer, and [conv_check_trans] and
+    [complete_Trans] follow it, by the argument the banner above describes.
+    Nothing in this file uses either of them, so they live where the whnf
+    layer statement is a theorem rather than a hypothesis. *)
 
 
 (* ========================================================================== *)
@@ -1185,13 +1145,13 @@ Qed.
 
 
 (* -------------------------------------------------------------------------- *)
-(** ** The two branches of reflexivity at a PRODUCT type                       *)
-(*                                                                             *)
-(*  Section 0 lists the branches of the recursion [AlgoReflStatement] stands   *)
-(*  for and says which of them are inversion of typing.  These two are not,    *)
-(*  and they are settled here rather than there because they need              *)
-(*  [cc_red_prepend] and [eta_beta_step] of section 3d and the statement just  *)
-(*  above.                                                                     *)
+(** ** The two branches of reflexivity at a PRODUCT type                      *)
+(*                                                                            *)
+(*  The branches of the recursion [AlgoReflStatement] stands for are listed   *)
+(*  at its definition in Conversion/PCUICOpenStatements.v, which says which   *)
+(*  of them are inversion of typing.  These two are not, and they are settled *)
+(*  here because they need [cc_red_prepend] and [eta_beta_step] of section 3d *)
+(*  and [hProdNe] above.                                                      *)
 (* -------------------------------------------------------------------------- *)
 
 (** Reflexivity at a product type when the subject is a LAMBDA, and it is FREE.
@@ -1261,11 +1221,10 @@ Qed.
     normal form is a product, and the measure there is available (the remaining
     arity, read off the declaration).
 
-    This lemma is UNCONDITIONAL now.  [NeutralAtProdStatement] is no longer
-    assumed: [hProdNe] above is [neutral_at_prod] of
-    Conversion/PCUICAlgoConvEta.v, and the measure that statement was said to
-    want is the one that file builds.  Conversion/PCUICAlgoConvEta.v carries
-    the same corollary, [refl_at_prod_neutral_proved]. *)
+    This lemma is UNCONDITIONAL: [hProdNe] above is [neutral_at_prod] of
+    Conversion/PCUICAlgoConvEta.v, whose header explains the measure that
+    makes the eta recursion terminate.  That file carries the same corollary,
+    [refl_at_prod_neutral_proved]. *)
 Lemma refl_at_prod_neutral {Γ t na A0 B0 M} :
   whne Σ Γ t -> Σ ;;; Γ |- t : tProd na A0 B0 ->
   Σ ;;; Γ ⊢ t ~W[Conv] t ▹ M ->
@@ -1277,14 +1236,18 @@ Qed.
 
 (** [WhnfTypeShapeStatement] is NOT a new species of debt.
     Conversion/PCUICWhnfTypeShape.v proves it, [whnf_type_shape], from three
-    narrower statements: [no_ctor_spine_type_at_sort], which (O4) already
-    assumes as [hConstr] and which Conversion/PCUICTypeShape.v reduces to two
-    statements about inductive arities; [no_lambda_at_sort]; and
-    [no_cofix_spine_at_sort].  The last two are split there into a typing half,
-    proved, and a conversion half, [no_prod_chain_to_sort] and
-    [no_cofix_chain_to_sort], each saying only that no chain of [Cumul] steps
-    takes the head's own type to a sort.  The primitive case needs nothing at
-    all, [type_Prim] being commented out on this branch. *)
+    narrower statements: [no_ctor_spine_type_at_sort], which
+    Conversion/PCUICTypeShape.v reduces to two statements about inductive
+    arities and which [no_ctor_spine_type_at_sort_from_reach] of
+    PCUICRecordEta.v derives from [arity_reach_not_sort];
+    [no_lambda_at_sort]; and [no_cofix_spine_at_sort].  The last two are split
+    there into a typing half, proved, and a conversion half,
+    [no_prod_chain_to_sort] and [no_cofix_chain_to_sort], each saying only
+    that no chain of [Cumul] steps takes the head's own type to a sort.  The
+    primitive case needs nothing at all, [type_Prim] being commented out on
+    this branch.  This definition is that three statement form; the section
+    itself uses [hShape], which [whnf_type_shape_of_reach] builds from
+    [hArityReach] and [hProdChain]. *)
 Definition whnf_type_shape_of
   (hCtor : @no_ctor_spine_type_at_sort cf Σ)
   (hLam : @no_lambda_at_sort cf Σ)
@@ -1359,10 +1322,11 @@ Qed.
 
 (** The BASE CASE of the neutral half of reflexivity, and it CLOSES.
 
-    Section 0's account of [AlgoReflStatement] says that the branch where the
-    subject is neutral wants reflexivity of the NEUTRAL judgement, by an
-    induction structural on the [whne] derivation with a case per rule of
-    [conv_ne].  This is [cn_Rel], its base case, and it is free: [cn_Rel]
+    The account of [AlgoReflStatement] at its definition in
+    Conversion/PCUICOpenStatements.v says that the branch where the subject is
+    neutral wants reflexivity of the NEUTRAL judgement, by an induction
+    structural on the [whne] derivation with a case per rule of [conv_ne].
+    This is [cn_Rel], its base case, and it is free: [cn_Rel]
     takes the inferred type from a TYPING premise rather than from
     [nth_error Γ n] (see the note at the rule, and (O14)), so the very
     derivation that says [tRel n] is well typed is the neutral comparison of
@@ -1457,9 +1421,11 @@ Qed.
 
     This is where [cd_CoFix] earns its place.  A bare cofixpoint is a VALUE
     and not a neutral, so the route [complete_Fix] takes is closed: none of
-    [cd_ne], [cd_ne_type], [cd_ne_ind] accepts a [tCoFix] subject.  Before
-    [cd_CoFix] existed no rule at all related two distinct cofixpoints with
-    convertible bodies, which is the gap TO_REVIEW.md section 65 records.
+    [cd_ne], [cd_ne_type], [cd_ne_ind] accepts a [tCoFix] subject.  Without
+    [cd_CoFix] no rule of the algorithm would relate two DISTINCT cofixpoints
+    with convertible bodies at all: a cofixpoint spine never takes a strategy
+    step, so [cc_red] cannot reduce either side away, and every other rule is
+    at the wrong head or the wrong type.
 
     With the rule the case is the shape of [complete_Construct] instead:
     normalise the type, retype both cofixpoints along that reduction, and
@@ -1745,18 +1711,16 @@ Qed.
 (*                                                                            *)
 (*  The rule hands the scrutinee comparison at the CHECKING layer and         *)
 (*  [cn_Proj] wants it at the NEUTRAL one.  Recovering it is NOT inversion,   *)
-(*  and the tempting shortcut, that a checking comparison between two        *)
-(*  neutrals yields a neutral one, is FALSE: two distinct variables of an    *)
-(*  IRRELEVANT inductive type are related by [cd_PI] with no neutral         *)
-(*  comparison between them at all.  What the case does instead is           *)
-(*  normalise the two scrutinees and CASE on the resulting [conv_whnf]       *)
-(*  derivation.  The type is an applied                                      *)
-(*  inductive, which is already a weak head normal form, so the checking      *)
-(*  derivation reduces only the two subjects, and five of the eleven rules of *)
-(*  [conv_whnf] can conclude at an applied inductive.  There used to be six   *)
-(*  of twelve: [cd_Refl] was one, closing by [complete_Refl] when the two     *)
-(*  normal forms were equal.  With that rule removed the branch is not there  *)
-(*  to close, and this case stopped depending on reflexivity.                 *)
+(*  and the tempting shortcut, that a checking comparison between two         *)
+(*  neutrals yields a neutral one, is FALSE: two distinct variables of an     *)
+(*  IRRELEVANT inductive type are related by [cd_PI] with no neutral          *)
+(*  comparison between them at all.  What the case does instead is normalise  *)
+(*  the two scrutinees and CASE on the resulting [conv_whnf] derivation.      *)
+(*  The type is an applied inductive, which is already a weak head normal     *)
+(*  form, so the checking derivation reduces only the two subjects, and five  *)
+(*  of the eleven rules of [conv_whnf] can conclude at an applied inductive.  *)
+(*  None of the five is a reflexivity rule, so this case does not depend on   *)
+(*  reflexivity.                                                              *)
 (*                                                                            *)
 (*  - [cd_ne_ind], the branch [cn_Proj] was written for.  It does NOT hand    *)
 (*    the comparison at the type wanted: the rule leaves the inferred type    *)
@@ -2009,9 +1973,7 @@ Qed.
 (*                                                                            *)
 (*  The five rules therefore map onto the three outcomes: [cd_ne_ind] is      *)
 (*  always the first, [cd_Construct] and [cd_CoFix] always the second, and    *)
-(*  only [cd_PI] and [cd_eta_record] can produce the third.  (A sixth rule,   *)
-(*  [cd_Refl], used to be one of the first two and never the third, the two   *)
-(*  sides then having the SAME scrutinee; it is gone.)                        *)
+(*  only [cd_PI] and [cd_eta_record] can produce the third.                   *)
 (* ========================================================================== *)
 
 Lemma whnf_tCase_whne {Γ ci pr t brs} :
@@ -2223,17 +2185,7 @@ Qed.
 (*  numbers of [cumulSpec0_ind_all], in the order the constructors of         *)
 (*  [cumulSpec0] are declared.                                                *)
 (*                                                                            *)
-(*  ** The recount, after removing the spine from cumul_Ind/cumul_Construct   *)
-(*                                                                            *)
-(*  TWENTY THREE of the twenty nine close here, plus goal 5 in part.  The     *)
-(*  number did NOT move: it went twenty four to twenty three when [cd_Refl]   *)
-(*  was removed, and removing the spine leaves it there.  What moved is       *)
-(*  behind the number, in both directions: goal 6 got easier (empty spine,    *)
-(*  no [All3] to transport) and goal 5's "in part" got SMALLER, from every    *)
-(*  fully applied inductive to an inductive whose declared arity is a bare    *)
-(*  sort.  TWELVE of the twenty three now close only MODULO                   *)
-(*  [AlgoReflStatement] of section 0, up from eleven, goal 6 having joined    *)
-(*  them.  Per case:                                                          *)
+(*  Per case:                                                                 *)
 (*                                                                            *)
 (*    goal  1  cumul_Trans      CLOSED, in AlgoConvTrans; see section 4      *)
 (*    goal  2  cumul_Sym        NOT closed; (O5)                              *)
@@ -2250,8 +2202,7 @@ Qed.
 (*                              [ConvCheckSubstLetStatement]                  *)
 (*    goal 13  cumul_Case       NOT closed; reduced to three statements       *)
 (*    goal 14  cumul_Proj       closed, modulo four statements; NOT modulo    *)
-(*                              [AlgoReflStatement] any more, its [cd_Refl]   *)
-(*                              branch having ceased to exist                 *)
+(*                              [AlgoReflStatement]                           *)
 (*    goal 15  cumul_Fix        closed OUTRIGHT                               *)
 (*    goal 16  cumul_CoFix      closed, modulo [AlgoReflStatement]            *)
 (*    goal 17  cumul_beta       closed, modulo [AlgoReflStatement]            *)
@@ -2272,19 +2223,17 @@ Qed.
 (*  and not judged: [hRefl] is a section variable, so a proof that uses it    *)
 (*  must declare it.  The nine reduction rules and goal 16 need it because    *)
 (*  [whred1_algo] and [whred_algo] send both sides to a shared weak head      *)
-(*  normal form and then have to close THERE, which is precisely the work     *)
-(*  [cd_Refl] used to hide; goal 12 needs it through                          *)
+(*  normal form and then have to close THERE; goal 12 needs it through        *)
 (*  [cc_red_type_prepend], which steps the TYPE by the same argument; and     *)
 (*  goal 6 needs it through [red_typed_to_whnf_algo], which steps the type in *)
 (*  the same way to feed [cd_Construct]'s re-indexing premise.                *)
 (*                                                                            *)
-(*  - Goal 3, [cumul_Refl], is NOT a case that closes any more.  It used to   *)
-(*    be [complete_Refl], which normalised the type and the term and applied  *)
-(*    the rule [cd_Refl] at the two normal forms.  That rule is gone and the  *)
-(*    case is now [AlgoReflStatement] of section 0 verbatim (at [Cumul], that *)
-(*    followed by (O6)).  Section 0 records the recursion it stands for, its  *)
-(*    measure and, branch by branch, what the branches cost; three of them    *)
-(*    are discharged, at [refl_at_tRel], [refl_eta_lambda] and                *)
+(*  - Goal 3, [cumul_Refl], is NOT a case that closes: it is                  *)
+(*    [AlgoReflStatement] of section 0 verbatim (at [Cumul], that followed    *)
+(*    by (O6)).  The recursion it stands for, its measure and, branch by      *)
+(*    branch, what the branches cost are recorded at its definition in        *)
+(*    Conversion/PCUICOpenStatements.v; three of the branches are             *)
+(*    discharged, at [refl_at_tRel], [refl_eta_lambda] and                    *)
 (*    [refl_at_prod_neutral] of section 5.                                    *)
 (*                                                                            *)
 (*  - Goal 1, [cumul_Trans], is CLOSED.  Section 4 reduces it to             *)
@@ -2300,26 +2249,23 @@ Qed.
 (*  - Goal 2, [cumul_Sym]: (O5), which needs nothing new but is held up by    *)
 (*    the note below.                                                         *)
 (*                                                                            *)
-(*  - Goal 6, [cumul_Construct], is CLOSED, and it got SHORTER.  The          *)
-(*    specification rule is bare, so the case is the EMPTY spine instance of  *)
-(*    [cd_Construct]: [cs_nil], no arguments to transport, and the rule's own *)
-(*    re-indexing premise carries the type from the constructor's declared    *)
-(*    type to its weak head normal form.  Exhibiting that last comparison is  *)
-(*    what puts the case on the reflexivity side of the split, which is the   *)
-(*    only respect in which it is more expensive than before.                 *)
+(*  - Goal 6, [cumul_Construct], is CLOSED.  The specification rule is bare,  *)
+(*    so the case is the EMPTY spine instance of [cd_Construct]: [cs_nil],    *)
+(*    no arguments to transport, and the rule's own re-indexing premise       *)
+(*    carries the type from the constructor's declared type to its weak head  *)
+(*    normal form.  Exhibiting that last comparison is what puts the case on  *)
+(*    the reflexivity side of the split.                                      *)
 (*                                                                            *)
-(*  - Goal 5, [cumul_Ind], is where this change COSTS coverage, and the loss  *)
-(*    is stated rather than hidden.  The specification rule is bare, so the   *)
-(*    type at which the two heads are compared is the declared ARITY, while   *)
-(*    [cd_Ind] concludes at a sort.  So the case closes exactly when the      *)
-(*    arity IS a sort, that is for an inductive with no parameters and no     *)
-(*    indices.  It used to be closed for every fully applied inductive,       *)
-(*    because the rule then carried the whole spine and the type was a sort;  *)
-(*    that spine has moved to the algorithm, and completeness for the bare    *)
-(*    rule now has to BUILD it.                                               *)
+(*  - Goal 5, [cumul_Ind], is the one case that is closed only in PART, and   *)
+(*    the gap is stated rather than hidden.  The specification rule is bare,  *)
+(*    so the type at which the two heads are compared is the declared ARITY,  *)
+(*    while [cd_Ind] concludes at a sort.  So the case closes exactly when    *)
+(*    the arity IS a sort, that is for an inductive with no parameters and    *)
+(*    no indices.  For every other inductive completeness has to BUILD the    *)
+(*    spine the rule does not carry.                                          *)
 (*                                                                            *)
-(*    The route is unchanged and so is the diagnosis.  A [tInd] at a product  *)
-(*    type is a weak head normal form that is neither a lambda nor a neutral, *)
+(*    The route is the eta recursion.  A [tInd] at a product type is a weak   *)
+(*    head normal form that is neither a lambda nor a neutral,                *)
 (*    and the escape is [cd_eta_fun], whose two subjects are required to be   *)
 (*    weak head normal forms and NOT lambdas precisely so that eta expansion  *)
 (*    can add one argument at a time until the spine is complete and [cd_Ind] *)
@@ -2355,7 +2301,7 @@ Qed.
 (*    rules hand back a [~W].  So it needs the neutral completeness of the    *)
 (*    algorithm and not just a case split.  Sections 5d and 5e carry that     *)
 (*    split out in full for the other two members of the group, goals 14 and  *)
-(*    13, and no transitivity turned out to be needed in either: each branch  *)
+(*    13, and no transitivity is needed in either: each branch               *)
 (*    either closes outright or reduces both sides by the SAME number of      *)
 (*    steps, which [cc_red_prepend] and (O13) absorb.                         *)
 (*                                                                            *)
@@ -2375,20 +2321,19 @@ Qed.
 (*    and record eta.  The first of the three is the largest: [cn_Case] wants *)
 (*    its four MIRROR premises at [p'], which [cumul_Case] does not carry,    *)
 (*    the SWAPPED scrutinee premise, which is (O5) and which                  *)
-(*    Conversion/PCUICSymAudit.v traces to [hCaseSym], and the forward        *)
-(*    scrutinee premise at the type [cn_Case] pins, which is the obstruction  *)
-(*    [NeutralIndTypeStatement] isolates in section 5d.  Since                *)
+(*    Conversion/PCUICSymAudit.v audits as [CaseSymStatement], and the        *)
+(*    forward scrutinee premise at the type [cn_Case] pins, which is the      *)
+(*    obstruction [NeutralIndTypeStatement] isolates in section 5d.  Since    *)
 (*    [CaseNeutralStatement]'s conclusion IS this goal restricted to that     *)
 (*    branch, it is a placeholder for the branch and not a reduction of it,   *)
-(*    which is why the count above stops at twenty four.  The work in         *)
+(*    which is why the goal is not counted as closed.  The work in            *)
 (*    section 5e is real, but it is the other two branches.                   *)
 (*                                                                            *)
 (*  - Goal 14, [cumul_Proj], is CLOSED by section 5d, down to four            *)
 (*    statements, one per branch that does not close outright.  Read the      *)
-(*    banner of that section for the case analysis; it used to be six way and *)
-(*    is now FIVE way, the [cd_Refl] branch having ceased to exist with the   *)
-(*    rule, which is why this goal does not depend on reflexivity.  In brief  *)
-(*    [cd_ne_ind] costs                                                       *)
+(*    banner of that section for the case analysis, which is FIVE way; none   *)
+(*    of the five branches is reflexivity, which is why this goal does not    *)
+(*    depend on it.  In brief [cd_ne_ind] costs                               *)
 (*    [NeutralIndTypeStatement] (the SHAPE of the inferred type of a neutral  *)
 (*    comparison, [cd_ne_ind] leaving it existential; the retargeting one     *)
 (*    would rather have is refuted at the statement), [cd_PI] costs           *)
@@ -2405,10 +2350,10 @@ Qed.
 (*    cofixpoint is a VALUE and not a neutral, [whne] having no [tCoFix]      *)
 (*    rule, so none of the three [cd_ne] rules accepts it; the case is the    *)
 (*    shape of [cumul_Construct] instead, at the rule [cd_CoFix] of           *)
-(*    Conversion/PCUICAlgoConv.v.  Before that rule existed, NO rule of the   *)
-(*    algorithm related two distinct cofixpoints with convertible bodies, and *)
-(*    the case was blocked outright; TO_REVIEW.md section 65 records the gap  *)
-(*    and the design note at [cd_CoFix] records the repair.  The rule's two   *)
+(*    Conversion/PCUICAlgoConv.v.  Without that rule NO rule of the algorithm *)
+(*    would relate two distinct cofixpoints with convertible bodies and the   *)
+(*    case would be blocked outright; the design note at [cd_CoFix] says why  *)
+(*    the rule has the shape it has.  The rule's two                          *)
 (*    re-indexing premises are what this case supplies: the typing of the     *)
 (*    normalised type, and the type's own reduction read as a conversion by   *)
 (*    [whred_algo].  No transitivity is used.                                 *)
@@ -2455,24 +2400,18 @@ Qed.
 (*    by [wh_app], and the premise for the normal forms is the given premise  *)
 (*    with those steps peeled off.  No transitivity is used.                  *)
 (*                                                                            *)
-(*  - Goal 29, [cumul_η_record], is CLOSED by section 5c, down to the         *)
-(*    CONVERSE of (O10), which (O10)'s own comment already names as what the  *)
-(*    hard direction will need.  The residue carries the normalisation, and   *)
-(*    it has to: the two rebuilt records are constructor spines, already weak *)
-(*    head normal and never stepping, so the peeling of section 5b cannot     *)
-(*    move between the record built over a subject and the one built over its *)
-(*    normal form.  That passage is a congruence, not a reduction.            *)
-(*                                                                            *)
-(*  - The superseded note, kept for the record: [cd_eta_fun] needs            *)
-(*    both sides in weak head normal form, which [cumul_η_fun] does not       *)
-(*    carry, so the case has to normalise first and then relate the two eta   *)
-(*    expansions, which needs transitivity.  [cd_eta_record] is (O10), which  *)
-(*    is proved, modulo the same normalisation.                               *)
+(*  - Goal 29, [cumul_η_record], is CLOSED by [complete_eta_record], down to  *)
+(*    the CONVERSE of (O10), which (O10)'s own comment already names as what  *)
+(*    the hard direction will need.  The residue carries the normalisation,   *)
+(*    and it has to: the two rebuilt records are constructor spines, already  *)
+(*    weak head normal and never stepping, so the peeling of section 5b       *)
+(*    cannot move between the record built over a subject and the one built   *)
+(*    over its normal form.  That passage is a congruence, not a reduction.   *)
 (*                                                                            *)
 (*  ** A dependency to untangle before the induction is assembled             *)
 (*                                                                            *)
-(*  (O5) as it now stands assumes [hO8Ty], which is (O8) restricted to two    *)
-(*  types compared at a sort, and goal 2 of this induction needs (O5).  As    *)
+(*  (O5) assumes [hO8Ty], which is (O8) restricted to two types compared at a *)
+(*  sort, and goal 2 of this induction needs (O5).  As                        *)
 (*  stated the two are mutually dependent, since [hO8Ty] is quantified over   *)
 (*  all derivations rather than over smaller ones.  It is not obviously       *)
 (*  vicious: the reference stratifies type conversion below term conversion,  *)

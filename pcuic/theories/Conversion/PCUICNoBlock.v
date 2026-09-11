@@ -7,52 +7,51 @@
     eliminator sitting on a value it cannot consume.  This file is the typing
     side of that theorem.
 
-    ** The statement that used to be assumed as [hNoBlock] is FALSE
+    ** [NoBlockStatement] is REFUTABLE and must not be assumed
 
-    Conversion/PCUICAlgoConvSym.v used to assume
+    The statement
 
-      [forall Γ t A, Σ ;;; Γ |- t : A -> whblocked Γ t -> False].
+      [forall Γ t A, Σ ;;; Γ |- t : A -> whblocked Γ t -> False]
 
-    It no longer does: it takes the five residues of this file instead and
-    gets [whnf_of] proved.  The assumption cannot be proved, because it is not
-    true: [whblocked] is a purely
+    is FALSE, and section 7 derives [False] from it at any environment with an
+    inductive type with a constructor.  [whblocked] is a purely
     syntactic classification with no premise saying that the term does not
     step, and its [whb_case], [whb_proj] and [whb_fix] leaves therefore hold
     at GENUINE REDEXES.  [tCase ci p (mkApps (tConstruct ind k u) args) brs] is
     blocked by [whb_case] whatever its typing, since a constructor application
-    is a weak head normal form and is not neutral.  So the assumption says that
-    no well typed iota redex exists.  That is proved below, from the
-    assumption alone, as [no_block_refutes_iota] (and [no_block_refutes_proj],
-    [no_block_refutes_cofix]): it needs no counter-model, only the two
-    classification lemmas of Conversion/PCUICNormal.v.
+    is a weak head normal form and is not neutral.  So the statement says that
+    no well typed iota redex exists, which is what
+    [no_block_refutes_iota] (and [no_block_refutes_proj],
+    [no_block_refutes_cofix]) exhibits: the refutation needs no counter-model,
+    only the two classification lemmas of Conversion/PCUICNormal.v.
 
-    What is true, and what every use of [hNoBlock] actually needs, is that a
+    What is true, and what a use of that statement actually needs, is that a
     well typed blocked term STEPS, or is a normal form after all.  That is
     [whblocked_typed] below, and [red_typed_to_whnf_whnf] is [whnf_of] itself:
     iterating the strategy from a well typed term reaches a weak head normal
     form, the blocked outcome having been consumed by the extra step rather
-    than contradicted.
+    than contradicted.  Conversion/PCUICAlgoConvSym.v takes the five residues
+    of this file and gets [whnf_of] proved.
 
-    ** The second correction: an irrelevant scrutinee
+    ** An irrelevant scrutinee
 
-    "A well typed blocked term steps" was itself false in one place, and the
-    place was visible in Conversion/PCUICNormal.v.  [wh_iota] fires only at a
-    scrutinee whose type is RELEVANT, so a well typed [tCase] on a constructor
-    application of IRRELEVANT type did not step, and it was not a weak head
-    normal form either.  The repair is in [whred1]: [wh_iota_irrel], the
-    restriction of [PCUICReduction.red_iota_irrel] to a constructor spine, is
-    now a strategy step, because such a match genuinely has to compute.  See
-    the header of Conversion/PCUICNormal.v, which records why the earlier
-    reading, that proof irrelevance belongs at the comparison layer in
-    [cd_PI], was wrong: [cd_PI] asks the type of the COMPARISON to be
+    "A well typed blocked term steps" needs a strategy step at a match on a
+    constructor application of IRRELEVANT type: [wh_iota] fires only at a
+    scrutinee whose type is RELEVANT, and such a [tCase] is not a weak head
+    normal form either.  The step is [wh_iota_irrel], the
+    restriction of [PCUICReduction.red_iota_irrel] to a constructor spine,
+    because such a match genuinely has to compute.  It is not
+    subsumed by putting proof irrelevance at the comparison layer in
+    [cd_PI]: [cd_PI] asks the type of the COMPARISON to be
     irrelevant and [cumul_iota_irrel] asks the type of the SCRUTINEE to be,
-    and the match itself may well be relevant.
+    and the match itself may well be relevant.  See the header of
+    Conversion/PCUICNormal.v.
 
-    At the [tProj] the question never arose: [wh_proj] carries no relevance
+    At the [tProj] the question does not arise: [wh_proj] carries no relevance
     premise, so a well typed projection on a constructor spine fires whatever
     the record's relevance.
 
-    What remains, at the FIXPOINT, is a shape that does not step and IS
+    At the FIXPOINT there is a shape that does not step and IS
     classified: [wh_fix] asks for a relevant structural argument, and
     [whne_tFix_irrel] makes a fixpoint whose structural argument is a normal
     form of irrelevant type neutral.  So the conclusion of [whblocked_typed]
@@ -97,9 +96,9 @@
       inductive is the eliminated one and its spine has the arity of the
       branch context); [fix_fires] additionally needs that the structural
       argument of a well typed fixpoint has an inductive type, which is
-      [wf_fixpoint] plus injectivity of [tProd].  Only [fix_fires] keeps the
-      irrelevant escape, and it is what makes it TRUE as stated; the other two
-      do not need one any more.
+      [wf_fixpoint] plus injectivity of [tProd].  Only [fix_fires] carries the
+      irrelevant escape, which is what makes it TRUE as stated; the other two
+      need none.
 
     Nothing is admitted and this file declares no axiom. *)
 
@@ -239,12 +238,11 @@ Qed.
     not fire; and unlike the [tCase] and the [tProj] leaves this one is
     already classified, by [whne_tFix_irrel].
 
-    There is no [tCase] or [tProj] leaf any more.  There used to be, because
-    [wh_iota] asks for a relevant scrutinee type and the strategy had no other
-    rule for a match on a constructor spine.  It now has [wh_iota_irrel], so a
-    well typed [tCase] on a constructor spine steps whatever the relevance;
-    and at a [tProj] the question never arose, [wh_proj] carrying no relevance
-    premise at all.  See the header of Conversion/PCUICNormal.v.
+    There is no [tCase] or [tProj] leaf: a well typed [tCase] on a constructor
+    spine steps whatever the relevance of the scrutinee's type, by [wh_iota]
+    or by [wh_iota_irrel], and at a [tProj] the question does not arise,
+    [wh_proj] carrying no relevance premise at all.  See the header of
+    Conversion/PCUICNormal.v.
 
     Closed under the four congruences of [whblocked], so that the theorem can
     be proved by a plain induction on [whblocked]. *)
@@ -565,10 +563,8 @@ End NoBlock.
 (* ========================================================================== *)
 (** * 6. [whnf_of], proved                                                    *)
 (*                                                                            *)
-(*  Conversion/PCUICAlgoConvSym.v used to build the weak head normal form of a *)
-(*  well typed term by running [red_typed_to_whnf] and killing the blocked     *)
-(*  outcome with [hNoBlock].  Since that outcome is not empty, the loop        *)
-(*  consumes it instead: the extra step given by [whblocked_typed] is fed back *)
+(*  The blocked outcome of the strategy is not empty, so the normalisation     *)
+(*  loop consumes it: the extra step given by [whblocked_typed] is fed back    *)
 (*  into the accessibility recursion, exactly as a strategy step is, and the   *)
 (*  one blocked shape that does not step is a normal form after all, by        *)
 (*  [irrel_block_whnf].  So the conclusion is [whnf] and nothing else, which   *)
@@ -606,8 +602,8 @@ Proof using wfΣ hProd hInd hCase hProj hFix hSR.
 Qed.
 
 (** The statement Conversion/PCUICAlgoConvSym.v calls [whnf_of], verbatim.
-    It is what that file used to derive from [hNoBlock], which is refutable;
-    see section 7. *)
+    Deriving it from [NoBlockStatement] instead is not an option: that
+    statement is refutable, see section 7. *)
 Theorem red_typed_to_whnf_whnf {Γ A t} :
   Σ ;;; Γ |- t : A ->
   ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
@@ -619,13 +615,13 @@ Qed.
 End Normalize.
 
 (* ========================================================================== *)
-(** * 7. [hNoBlock] as assumed refutes the redexes                            *)
+(** * 7. [NoBlockStatement] refutes the redexes                               *)
 (*                                                                            *)
 (*  Nothing above is used here.  These three are the reason the conclusion of  *)
-(*  section 5 is not [False]: the assumption of Conversion/PCUICAlgoConvSym.v  *)
-(*  makes every well typed iota redex, projection redex and cofixpoint         *)
-(*  elimination disappear, so it cannot be proved for any environment that     *)
-(*  has an inductive type with a constructor.                                  *)
+(*  section 5 is not [False]: [NoBlockStatement] makes every well typed iota   *)
+(*  redex, projection redex and cofixpoint elimination disappear, so it        *)
+(*  cannot be proved for any environment that has an inductive type with a     *)
+(*  constructor.                                                               *)
 (* ========================================================================== *)
 
 Section Refutation.

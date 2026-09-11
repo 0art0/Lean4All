@@ -1,11 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Congruence of substitution for conversion.
 
-    Four places on this branch want the same thing: a comparison whose type
-    index is a substitution instance has to move when the substituted terms
-    move.  [Conversion/PCUICAlgoConvType.v] parks it as [hProjTypes], and
-    TO_REVIEW.md records it twice more.  This file is that lemma, and the
-    first thing it has to say is where it can and cannot be proved.
+    Several places want the same thing: a comparison whose type index is a
+    substitution instance has to move when the substituted terms move.
+    Conversion/PCUICAlgoConvType.v needs it for [hProjIndices].  This file is
+    that lemma, and the first thing it has to say is where it can and cannot
+    be proved.
 
     ------------------------------------------------------------------------
     1.  There is NO structural proof over the algorithmic relation
@@ -68,7 +68,7 @@
 
     Section [AlgoSubst] transports both to the algorithmic relation, and it
     cannot do so unconditionally.  It needs exactly two things, both of them
-    named open statements of PCUICAlgoConv.v and neither of them new:
+    named open statements of PCUICAlgoConv.v:
 
     - (O3) [AlgoImpliesSpecStatement], the easy direction.  This one is not
       assumed: it is [algo_impl_spec_check_of] of
@@ -386,9 +386,9 @@ Section OpenStatements.
   Context {cf : checker_flags}.
 
   (** (O15) The ITERATED congruence: a whole substitution LIST moves.  This is
-      the shape [hProjTypes] of Conversion/PCUICAlgoConvType.v needs, where the
-      two indices are [subst0 (t :: List.rev args) pd.(proj_type)@[univ]] and
-      the same with [args'] and [univ'].
+      the shape [hProjIndices] of Conversion/PCUICAlgoConvType.v needs, where
+      the two indices are [subst0 (t :: List.rev args) pd.(proj_type)@[univ]]
+      and the same with [args'] and [univ'].
 
       Two things separate it from [cumulSpec0_subst0] above, and only the
       first is routine.

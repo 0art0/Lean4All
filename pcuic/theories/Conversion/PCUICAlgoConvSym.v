@@ -2,11 +2,11 @@
 (** * (O5) Symmetry of the algorithmic conversion at [Conv].
 
     Two statements, [ConvCheckSymStatement] and [ConvNeSymStatement] of
-    PCUICAlgoConv.v, and the difference between them is the point of design
-    note section 7: at the two CHECKING layers the type is given, so symmetry
-    holds at the same type; at the two NEUTRAL layers the type is INFERRED and
-    mentions the left-hand side, so swapping the sides substitutes the right
-    one into it and the statement can only be existential.
+    PCUICAlgoConv.v, and they differ in shape: at the two CHECKING layers the
+    type is given, so symmetry holds at the same type; at the two NEUTRAL
+    layers the type is INFERRED and mentions the left-hand side, so swapping
+    the sides substitutes the right one into it and the statement can only be
+    existential.
 
     ** Why the residual comparison is algorithmic
 
@@ -55,13 +55,13 @@ Context (hSR : whred1_subject_reduction (Σ := Σ)).
     outcome open because it is typing free; the blocked shapes are either ill
     typed or genuine redexes whose side conditions the syntax cannot check.
 
-    This used to be assumed as [hNoBlock], "a well typed term is never
-    blocked".  That statement is REFUTABLE, and the refutation is machine
-    checked in Conversion/PCUICNoBlock.v: [whblocked] is purely syntactic and
-    carries no premise saying the term does not step, so it holds at genuine
-    iota, projection and cofix redexes, and [hNoBlock] would say that no well
-    typed such redex exists.  What is assumed instead is the five named
-    residues that file parks, from which it PROVES [whnf_of] below. *)
+    The blunt statement "a well typed term is never blocked" is REFUTABLE, and
+    the refutation is machine checked in Conversion/PCUICNoBlock.v:
+    [whblocked] is purely syntactic and carries no premise saying the term
+    does not step, so it holds at genuine iota, projection and cofix redexes,
+    and that statement would say no well typed such redex exists.  What is
+    assumed instead is the five named residues that file parks, from which it
+    PROVES [whnf_of] below. *)
 Context (hProd : no_type_former_at_prod Σ)
         (hInd : no_junk_at_ind Σ)
         (hCase : case_ctor_fires Σ)
@@ -79,11 +79,10 @@ Context (gaps : cumul_typing_gaps Σ).
 Context (hSort : @no_sort_at_sProp cf Σ).
 
 (** Validity, in the form [cn_Rel] needs: the inferred type of a variable is
-    itself a type, so the checking layer can be reflexive at it.  Three of the
-    five global-head cases of validity are proved on this branch, so what is
-    assumed here is only the residue, [validity_gaps] of PCUICValidityFull.v,
-    which is three statements about INDUCTIVE DECLARATIONS and nothing about
-    conversion or reduction. *)
+    itself a type, so the checking layer can be reflexive at it.  What is
+    assumed is only validity's residue, [validity_gaps] of
+    PCUICValidityFull.v, which is three statements about INDUCTIVE
+    DECLARATIONS and nothing about conversion or reduction. *)
 Context (vg : validity_gaps Σ).
 
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
@@ -181,9 +180,9 @@ Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
 (** The residual comparison at [cn_App], which infers [B {0 := a}] while its
     swap infers [B' {0 := a'}].
 
-    This is NOT an open statement, and it used to be parked here as [hAppTy]:
-    [app_ty_derivable] of Conversion/PCUICSubstAudit.v PROVES it, from the
-    validity residue, (O3), [hO8Ty] and [no_sort_at_sProp].  It is the one of
+    This is NOT an open statement: [app_ty_derivable] of
+    Conversion/PCUICSubstAudit.v PROVES it, from the validity residue, (O3),
+    [hO8Ty] and [no_sort_at_sProp].  It is the one of
     the four substitution residues that KEEPS the relation between the two
     substituted terms, its product premise carrying the codomain comparison,
     which is exactly why it goes through. *)
@@ -196,13 +195,14 @@ Context (hProjTy : SymProjTyStatement Σ).
     a type mentioning the LEFT term, so the swap has to move each of them from
     [subst0 (t :: ...)] to [subst0 (u :: ...)].
 
-    [hEtaRecordSym] used to be parked here.  It is not refuted, but it is not
-    usable as stated either: its two type indices differ by the head of a
-    substitution, [t] against [u], and nothing in its premises relates the two;
-    the missing link is smuggled in semantically rather than carried.
-    [eta_record_sym_usable] of Conversion/PCUICSubstAudit.v is the form that
-    carries it, as a comparison of [t] with [u] at the record type, and it is
-    PROVED, from (O3), [hO8Ty] and (O4).  So nothing is parked here any more.
+    The shape that asks for those comparisons directly, [hEtaRecordSym], is
+    not refuted but is not usable either: its two type indices differ by the
+    head of a substitution, [t] against [u], and nothing in its premises
+    relates the two, so the missing link would have to be smuggled in
+    semantically rather than carried.  [eta_record_sym_usable] of
+    Conversion/PCUICSubstAudit.v is the form that carries it, as a comparison
+    of [t] with [u] at the record type, and it is PROVED, from (O3), [hO8Ty]
+    and (O4).  So nothing is parked at this rule.
 
     Both of its premises are free at the call site:
 
@@ -220,29 +220,25 @@ Context (hCaseTy : CaseTyStatement Σ).
 
 Context (hCaseCtx : CaseCtxStatement Σ).
 
-(** Reflexivity of the checking layer.  This is [AlgoReflStatement] of
-    Conversion/PCUICAlgoConvComplete.v, restated here because that file comes
-    LATER in the build; the restating goes the other way too, that file taking
-    [whnf_of] of this one as its [hWhnfOf] for the mirror reason.
-
-    It is a hypothesis and not a lemma because [conv_whnf] has no reflexivity
-    RULE any more: [cd_Refl] was removed, being a rule that applies at every
-    type and every head and so destroying syntax-directedness, and reflexivity
-    became a theorem resting on normalisation.  The recursion it stands for,
-    its measure and the per-branch account of what that recursion costs are at
-    [AlgoReflStatement] in Conversion/PCUICAlgoConvComplete.v; this file does
-    not repeat them.
-
-    Refutation attempted: every variable occurs in the premise
-    [Σ ;;; Γ |- t : A], so the pattern that refuted [hProjTy] just below, a
-    variable universally quantified that occurs only in the conclusion, does
-    not apply here.  The statement is [cumul_Refl] of [cumulSpec0] read
-    algorithmically, and it is a theorem of the reference (logrel-mltt's
-    [reflConv↑]). *)
 Context (hIndSpineSwap : IndSpineSwapStatement Σ).
 
 Context (hCtorSpineSwap : CtorSpineSwapStatement Σ).
 
+(** Reflexivity of the checking layer, [AlgoReflStatement] of
+    Conversion/PCUICOpenStatements.v.
+
+    It is a hypothesis and not a lemma because [conv_whnf] has no reflexivity
+    RULE: reflexivity rests on normalisation, and is a theorem.  The recursion
+    it stands for, its measure and the per-branch account of what that
+    recursion costs are at [AlgoReflStatement] in
+    Conversion/PCUICOpenStatements.v; this file does not repeat them.
+
+    It is not refutable by the pattern that refutes the loose shape of the
+    [cn_Proj] residue, a variable universally quantified that occurs only in
+    the conclusion: every variable here occurs in the premise
+    [Σ ;;; Γ |- t : A].  The statement is [cumul_Refl] of [cumulSpec0] read
+    algorithmically, and it is a theorem of the reference (logrel-mltt's
+    [reflConv↑]). *)
 Context (hRefl : AlgoReflStatement Σ).
 
 (* ========================================================================== *)
@@ -270,11 +266,9 @@ Qed.
     [cn_Const] need, their inferred type being unchanged by the swap, and it
     is the whole cost of making the residual comparison algorithmic.
 
-    A CORROLARY of [hRefl] now, and no longer a normalise-and-close-by-
-    [cd_Refl] one-liner: it is [hRefl] at the term [A] and the type [tSort s],
-    the [tSort s] premise being what says the term in question is a type.  The
-    normalisation the old proof did by hand is inside the recursion [hRefl]
-    stands for. *)
+    A corollary of [hRefl]: it is [hRefl] at the term [A] and the type
+    [tSort s], the [tSort s] premise being what says the term in question is a
+    type.  The normalisation is inside the recursion [hRefl] stands for. *)
 Lemma algo_refl {Γ A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
 Proof using hRefl.
@@ -282,14 +276,11 @@ Proof using hRefl.
 Qed.
 
 (** Reflexivity of the checking layer at an arbitrary well typed term, which
-    (O8) needs wherever the specification uses [cumul_Refl].  Also a corollary
-    of [hRefl], and it is [hRefl] itself: the sort premise and [hO2], which the
-    old proof used to retype [t] along the type's own reduction, are no longer
-    consumed here.  They are kept in the statement so that the callers of this
-    lemma need not change; [hO2] is marked as unused by the [Proof using]
-    annotation rather than dropped from the signature, since removing an
-    argument would be a change to a lemma this repair is not entitled to
-    make. *)
+    (O8) needs wherever the specification uses [cumul_Refl].  It is [hRefl]
+    itself: neither the sort premise nor [hO2] is consumed.  Both are kept in
+    the signature so that the callers of this lemma need not change, [hO2]
+    being marked unused by the [Proof using] annotation rather than dropped
+    from it. *)
 Lemma algo_refl_term (hO2 : @Whred1CumulSpecStatement cf) {Γ t A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- t : A ->
   Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
@@ -574,9 +565,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
 
   (* --- cn_Case: closed inside the induction, so that [IHp] and [IHbrs] are
          what supply the backward halves of [case_swap_data].  The scrutinee
-         half is the rule's own MIRROR premise [hc2], which is why that premise
-         had to be added; see the head of Conversion/PCUICAlgoConv.v at
-         [cn_Case]. --------------------------------------------------------- *)
+         half is the rule's own MIRROR premise [hc2]; see the head of
+         Conversion/PCUICAlgoConv.v at [cn_Case]. ------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' hdecl hret hside hbrty hret' hside' hbrty'
       hp IHp hc IHc hc2 IHc2 hbrs IHbrs.
@@ -704,10 +694,9 @@ Qed.
 (* ========================================================================== *)
 (** * (O5) at [cn_Fix] and [cn_CoFix]                                         *)
 (*                                                                            *)
-(*  These three were in Conversion/PCUICAlgoConvSymFix.v, over a section       *)
-(*  hypothesis [hSymA] restating [conv_check_sym] above.  Nothing outside      *)
-(*  that file used them, so they moved here instead, where the hypothesis is   *)
-(*  the theorem just proved and no restatement is needed.                      *)
+(*  The symmetry these three consume is [conv_check_sym] just proved, so no    *)
+(*  restatement of symmetry is involved.  The content of the two cases is in   *)
+(*  Conversion/PCUICAlgoConvSymFix.v, which assumes no symmetry at all.        *)
 (* ========================================================================== *)
 
 (** [fix_swap_data] out of the rule's premise alone, by symmetry. *)
@@ -723,8 +712,9 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   split; [exact (conv_check_sym hbod)|now split].
 Qed.
 
-(** [hFixSym] as this file used to state it, verbatim.  Kept for the record;
-    nothing assumes it. *)
+(** (O5) at [tFix], on the BARE derivation.  Nothing consumes it: the
+    [cn_Fix] case is closed inside [conv_sym_all] above, where the induction
+    hypothesis is still in hand. *)
 Theorem hFixSym : forall Γ pb mfix mfix' idx A,
   Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
@@ -739,8 +729,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     |exact i|exact i0|exact (fix_swap_data_of_sym c)].
 Qed.
 
-(** [hCoFixSym] as this file used to state it, verbatim.  Kept for the record;
-    nothing assumes it. *)
+(** (O5) at [tCoFix], on the BARE derivation.  Nothing consumes it either:
+    the [cn_CoFix] case is closed inside [conv_sym_all] above. *)
 Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
   Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
@@ -758,12 +748,8 @@ Qed.
 (* ========================================================================== *)
 (** * A nonempty class of environments where [hConstSym] holds outright       *)
 (*                                                                            *)
-(*  These three were in Conversion/PCUICSymAudit.v, over a hypothesis          *)
-(*  [hReflTy] restating [algo_refl] above.  Nothing outside that file used     *)
-(*  them, so they are here instead, where the hypothesis is the theorem.  The  *)
-(*  audit is unchanged and one thing about it is now visible rather than       *)
-(*  restated: reflexivity at a type is [hRefl], so the monomorphic class rests *)
-(*  on reflexivity and on validity's residue [vg], and on nothing else.        *)
+(*  Reflexivity at a type is [algo_refl] above, hence [hRefl], so this class   *)
+(*  rests on reflexivity and on validity's residue [vg], and on nothing else.  *)
 (* ========================================================================== *)
 
 Definition constants_monomorphic :=

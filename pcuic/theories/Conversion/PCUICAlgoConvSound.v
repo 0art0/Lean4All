@@ -3,12 +3,12 @@
     (O3) of PCUICAlgoConv.v is proved here over all four judgements at once,
     by [conv_mutrect], as [algo_impl_spec_all]; [algo_impl_spec] and
     [neutral_impl_spec] are its projections, and the four open statements
-    [AlgoImpliesSpecStatement], [NeutralImpliesSpecStatement] and
-    [EtaRecordPairwiseStatement] are discharged verbatim at the end of the
-    file.  There is no [Admitted] and no [admit] left in this file: (O2) is
-    now proved outright, and what this branch cannot discharge is six named
-    HYPOTHESES, declared where they are used and therefore visible in the
-    statement of everything downstream of them.
+    [Whred1CumulSpecStatement], [AlgoImpliesSpecStatement],
+    [NeutralImpliesSpecStatement] and [EtaRecordPairwiseStatement] are
+    discharged verbatim at the end of the file.  There is no [Admitted] and no
+    [admit] in this file: (O2) is proved outright, and what this branch cannot
+    discharge is seven named HYPOTHESES, declared where they are used and
+    therefore visible in the statement of everything downstream of them.
 
     Four of them belong to (O2), [whred1_cumulSpec]:
 
@@ -21,9 +21,9 @@
 
       - [ind_spine_inversion];
       - [record_eta_typing];
-      - [record_eta_ctor_spine], which is new: [cumul_Construct] no longer
-        compares a spine, so the rebuilt record constructor has to be reached
-        by a chain of [cumul_App]s and this is that chain.
+      - [record_eta_ctor_spine]: [cumul_Construct] compares no spine, so the
+        rebuilt record constructor has to be reached by a chain of
+        [cumul_App]s, and this is that chain.
 
     Each is documented where it is defined.  No appeal to subject reduction is
     made anywhere: the typing witnesses come out of [red_typed] itself.
@@ -34,32 +34,31 @@
 
     [cumul_Trans] is the only rule of [cumulSpec0] that asks for
     [is_closed_context Γ], and [cc_red] is the only case that uses
-    [cumul_Trans].  An earlier draft threaded [is_closed_context Γ] through
-    the motive of the mutual induction, which then had to be reestablished in
-    the extended contexts of [cd_Prod], [cd_eta_fun], [cn_Case], [cn_Fix] and
-    [cn_CoFix].  That is unnecessary: [cc_red] carries
-    [typing Σ Γ A (tSort s)], and [typing_closed_context]
-    (Typing/PCUICClosedTyp.v) turns any typing derivation into
-    [is_closed_context] of its context.  So the motive is the bare conclusion,
-    the extended contexts never come up, and the [is_closed_context Γ]
-    hypothesis of [algo_impl_spec] is kept only so the statement is unchanged;
-    it is not used.  [red_typed_spec] loses the hypothesis for the same
-    reason, since [red_typed] carries a typing derivation at every term.
+    [cumul_Trans].  Threading [is_closed_context Γ] through the motive of the
+    mutual induction would oblige one to reestablish it in the extended
+    contexts of [cd_Prod], [cd_eta_fun], [cn_Case], [cn_Fix] and [cn_CoFix],
+    and is unnecessary: [cc_red] carries [typing Σ Γ A (tSort s)], and
+    [typing_closed_context] (Typing/PCUICClosedTyp.v) turns any typing
+    derivation into [is_closed_context] of its context.  So the motive is the
+    bare conclusion, the extended contexts never come up, and the
+    [is_closed_context Γ] hypothesis of [algo_impl_spec] is kept only so that
+    its statement matches [AlgoImpliesSpecStatement]; it is not used.
+    [red_typed_spec] does not carry the hypothesis at all, for the same
+    reason: [red_typed] has a typing derivation at every term.
 
     ------------------------------------------------------------------------
-    Verdict on the fifteen congruence cases
+    The congruence cases
     ------------------------------------------------------------------------
 
-    Fourteen of the fifteen are transcriptions: the [cumulSpec0] constructor
-    of the same name applied to the induction hypotheses.
+    All but [cd_eta_record], [cd_Ind] and [cd_Construct] are transcriptions:
+    the [cumulSpec0] constructor of the same name applied to the induction
+    hypotheses.
 
-    Nine of those need nothing but the constructor: [cd_ne] (via
-    [spec_conv_pb]), [cd_PI], [cd_eta_fun], [cd_Sort], [cd_Prod], [cn_Rel]
-    (via [cumul_Refl] and [type_Rel]), [cn_Const], [cn_App] and [cn_Proj].
-    [cd_Refl] used to be a tenth, by [cumul_Refl]; the rule is gone, so the
-    case is gone with it and this direction got shorter, not longer.
+    These need nothing but the constructor: [cd_ne] (via [spec_conv_pb]),
+    [cd_PI], [cd_eta_fun], [cd_Sort], [cd_Prod], [cn_Rel] (via [cumul_Refl]
+    and [type_Rel]), [cn_Const], [cn_App] and [cn_Proj].
 
-    Three need the adapters at the top of this file: [cn_Case], [cn_Fix],
+    These need the adapters at the top of this file: [cn_Case], [cn_Fix],
     [cn_CoFix]; [cd_Ind] and [cd_Construct] need [conv_spine_all_impl] of
     PCUICAlgoConv.v, which is the same adapter for the spine premise.  [Scheme Induction]
     hands the nested premises over in the unary parametricity shape
@@ -72,30 +71,27 @@
     the shape that fits, and each of the five is then one application of an
     adapter plus a destructuring of the [prod_all] / [sigT_all] nesting.
 
-    Three of the fourteen carry the mirror typing premises that symmetry needs
-    and [cumulSpec0] does not have, and they discharge by simply not using
-    them: [cd_Prod] drops [lift_typing typing Σ Γ (j_vass_s na' a' s1)],
-    [cd_Ind] drops [typing Σ Γ (mkApps (tInd i u') args') (tSort s)],
-    [cd_Construct] drops [typing Σ Γ (mkApps (tConstruct i k u') args') A].
+    Three cases carry the mirror typing premises that symmetry needs and
+    [cumulSpec0] does not have, and they discharge by simply not using them:
+    [cd_Prod] drops [lift_typing typing Σ Γ (j_vass_s na' a' s1)], [cd_Ind]
+    drops [typing Σ Γ (mkApps (tInd i u') args') (tSort s)], [cd_Construct]
+    drops [typing Σ Γ (mkApps (tConstruct i k u') args') A].
 
-    [cd_Ind] and [cd_Construct] are no longer transcriptions either, and this
-    is the change that motivated the rewrite of [cumul_Ind] and
-    [cumul_Construct].  The specification's rules are BARE: they relate the
-    heads at the declaration's own type and nothing else.  So the two cases
-    apply the bare rule and then unfold the [conv_spine] premise into a chain
-    of [cumul_App] steps, by [cumul_spine_App] below.  The old proof was a
-    one-to-one map only because both systems carried the same unconstrained
-    list of argument types; with the types computed from the head's telescope
-    the map is an induction, and it goes through with no new hypothesis.
+    [cd_Ind] and [cd_Construct] are not transcriptions, because the
+    specification's rules are BARE: they relate the heads at the declaration's
+    own type and nothing else.  So the two cases apply the bare rule and then
+    unfold the [conv_spine] premise into a chain of [cumul_App] steps, by
+    [cumul_spine_App] below.  A one-to-one map would need both systems to
+    carry the same unconstrained list of argument types; with the types
+    computed from the head's telescope the map is an induction, and it goes
+    through with no new hypothesis.
 
-    [cd_eta_record] is the one rule that was never a transcription; see (O10)
-    below.  It is fully reduced to [record_eta_spine] and
+    [cd_eta_record] has no rule of the specification to transcribe at all; see
+    (O10) below.  It is fully reduced to [record_eta_spine] and
     [record_eta_ctor_spine], hence to [ind_spine_inversion],
     [record_eta_typing] and that third statement.
 
-    No rule of the algorithmic system turned out to be unsound.  Two rules of
-    [red1] did turn out not to map onto their [cumulSpec0] counterparts; see
-    the note on [whred1_cumulSpec]. *)
+    No rule of the algorithmic system is unsound. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -161,24 +157,23 @@ Definition beta_obligation {cf : checker_flags} (Σ : global_env_ext) : Type :=
     Σ ;;; Γ |- tApp (tLambda na A b) a : T ->
     Σ ;;; Γ ⊢ tApp (tLambda na A b) a ≤S[Conv] b {0 := a} : T.
 
-(** The [wh_iota] case, and the third gap of (O2); the earlier note on this
-    lemma listed [wh_beta] and [wh_zeta] only.
+(** The [wh_iota] case, and the third gap of (O2).
 
-    [wh_iota] originally carried [typing Σ Γ (mkApps (tConstruct ..) args) T]
-    and [is_relevant .. T] for a type [T] of its own choosing, while
-    [cumul_iota_rel] asks for the type the scrutinee has in [type_Case],
-    namely [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)].  Bridging
-    two arbitrary types of the same term is uniqueness of types, which is not
-    available here.  [wh_iota] has since been repaired to PIN its two premises
-    to that shape, mirroring [cumul_iota_rel]; see the comment on the rule in
-    Conversion/PCUICNormal.v.
+    [wh_iota] PINS its two premises to the shape [cumul_iota_rel] asks for,
+    the type the scrutinee has in [type_Case], namely
+    [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)]; see the comment on
+    the rule in Conversion/PCUICNormal.v.  Carrying
+    [typing Σ Γ (mkApps (tConstruct ..) args) T] and [is_relevant .. T] for a
+    type [T] of the rule's own choosing instead would leave two arbitrary
+    types of the same term to bridge, which is uniqueness of types and is not
+    available here.
 
-    What is left after that repair is much narrower, and is stated below: the
-    rule chooses its own INDICES, and the [type_Case] premise has its own, so
-    the two types differ at most in the index arguments of one inductive
-    application.  Closing it is injectivity of an applied inductive type,
-    restricted to what relevance can see; it is no longer uniqueness of types
-    in general. *)
+    What the pinning leaves over is narrower, and is stated below: the rule
+    chooses its own INDICES, and the [type_Case] premise has its own, so the
+    two types differ at most in the index arguments of one inductive
+    application.  Closing it is injectivity of an applied inductive type
+    restricted to what relevance can see, not uniqueness of types in
+    general. *)
 Definition relevance_indices_independent {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ t i u pars ind1 ind2,
     Σ ;;; Γ |- t : mkApps (tInd i u) (pars ++ ind1) ->
@@ -231,9 +226,10 @@ Definition iota_irrel_indices_independent {cf : checker_flags}
 (* ========================================================================== *)
 (** * (O10): what is assumed                                                  *)
 (*                                                                            *)
-(*  The two halves of [record_eta_spine], the single missing ingredient of     *)
-(*  (O10).  The block comment on that lemma, further down, says why neither    *)
-(*  is available on this branch.                                              *)
+(*  The three hypotheses (O10) rests on: the two halves of                    *)
+(*  [record_eta_spine], and the constructor's telescope read as a spine of    *)
+(*  the specification's conversion.  The block comment on [record_eta_spine], *)
+(*  further down, says why none of them is available on this branch.          *)
 (* ========================================================================== *)
 
 (** Inversion of a typing at an inductive application: the instance of a well
@@ -268,19 +264,16 @@ Definition record_eta_typing {cf : checker_flags} (Σ : global_env_ext) : Type :
     the two rebuilt constructor applications are reached from the bare head by
     a chain of [cumul_App]s, and [conv_spine] is that chain.
 
-    It REPLACES the [∑ typs, All3 ...] component [record_eta_spine] used to
-    produce, and the replacement is the point of the change: [typs] was a free
-    list of argument types tied to nothing, whereas here the types are read
-    off [type_of_constructor] one [tProd] at a time and the end type is forced
-    to be the record type.
+    A [∑ typs, All3 ...] component would leave [typs] a free list of argument
+    types tied to nothing; here the types are read off [type_of_constructor]
+    one [tProd] at a time and the end type is forced to be the record type.
 
     Like [ind_spine_inversion] and [record_eta_typing] this is spine
     inversion, so PCUICSpine.v; on top of that each product of the telescope
     has to be sorted, which is validity along the spine.
 
-    Refutation tried, since seven statements of the wrong shape have been
-    refuted in this development: the shape that fails is a variable
-    universally quantified that occurs only in the conclusion.  There is none
+    Refutation tried: the shape that is refutable is a variable universally
+    quantified that occurs only in the conclusion.  There is none
     here.  [mdecl], [idecl], [cdecl], [pdecl], [univ] and [args] are all fixed
     by [declared_projection] and by the typing of [t]; [t] and [u] occur in
     their typings and in the [Alli]; and the spine's end type is not free
@@ -338,13 +331,12 @@ Proof.
     exists (y :: ys). now constructor.
 Qed.
 
-(** The [wh_fix] case of (O2), DISCHARGED, and the point of moving
-    [cumul_fix]'s relevance premise onto the structural argument.  Before that
-    move the rule asked for relevance of the type of the fixpoint application,
-    which under induction on typing is the ambient type index, while the
-    reduction supplied relevance of a possibly different type of the same
-    term; bridging them was uniqueness of types.  Now both rules speak of the
-    SAME type, the argument's, and the case is six lines. *)
+(** The [wh_fix] case of (O2), and the point of [cumul_fix]'s relevance
+    premise being about the STRUCTURAL ARGUMENT.  Relevance of the type of the
+    fixpoint application, which under induction on typing is the ambient type
+    index, would have to be bridged with relevance of a possibly different
+    type of the same term, and that is uniqueness of types.  Both rules speak
+    of the same type, the argument's, so the case is six lines. *)
 Lemma whred1_cumulSpec_fix {cf : checker_flags} (Σ : global_env_ext)
   Γ mfix idx args a narg fn Targ A :
   Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a : A ->
@@ -563,29 +555,24 @@ Qed.
 Section Easy.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** (O2).  PARKED, and it is the only reason [red_typed_spec] and hence
-    [algo_impl_spec] are not closed under [Print Assumptions].
+(** (O2).  PARKED, and it is why [red_typed_spec] is not closed under
+    [Print Assumptions].
 
-    ** Restated at [whred1], and what that bought
+    ** Stated at [whred1], not at [red1]
 
-    [red_typed] now carries the DETERMINISTIC weak head step of
+    [red_typed] carries the DETERMINISTIC weak head step of
     Conversion/PCUICNormal.v, not an arbitrary [red1], so this is the
-    statement the two call sites need.  That is strictly easier, and the
-    analysis below is the earlier one with everything the strategy removed
-    struck out.  Of the NINE rules of [red1] that did not go through, SIX are
-    gone:
+    statement the two call sites need, and it is strictly easier.  Several
+    rules of [red1] have no [whred1] counterpart and so raise no obligation:
 
-    - [fix_red_ty], [fix_red_body], [cofix_red_ty], [cofix_red_body] needed
-      subject reduction, [fix_guard Σ Γ mfix'] and [wf_fixpoint Σ mfix'] for a
-      REDUCED mfixpoint.  [whred1] never reduces inside a fixpoint's
-      definitions, so these four rules do not exist;
-    - [array_red_val], [array_red_def], [array_red_type] needed a
+    - [fix_red_ty], [fix_red_body], [cofix_red_ty], [cofix_red_body] would
+      need subject reduction, [fix_guard Σ Γ mfix'] and [wf_fixpoint Σ mfix']
+      for a REDUCED mfixpoint.  [whred1] never reduces inside a fixpoint's
+      definitions;
+    - [array_red_val], [array_red_def], [array_red_type] would need a
       [cumul_Prim].  [whred1] has no rule for [tPrim] either;
-    - the two defects of [PCUICReduction.v] the earlier note reported,
-      [red_iota_rel]'s reduction premise where a typing premise was meant and
-      [red_iota_irrel]'s premise at [Cumul] where [Conv] is needed, are FIXED
-      (see TO_REVIEW.md section 18).  [wh_iota] mirrors [cumul_iota_rel]'s
-      typing premise, and [red_iota_irrel] is not a strategy step at all.
+    - [red_iota_irrel] is not a strategy step at all, and [wh_iota] mirrors
+      [cumul_iota_rel]'s typing premise.
 
     The proof that works is induction on the TYPING derivation with the
     [whred1] step as a side hypothesis, not inversion of typing at each redex:
@@ -603,7 +590,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     whose [cumulSpec0] counterparts conclude at a type supplied by a typing
     premise, which under induction on typing is the ambient type index.
 
-    ** The cases that had to be assumed
+    ** The three cases that are assumed
 
     1. [wh_beta].  [cumul_beta] concludes at [B {0 := a}] where
        [Σ ;;; Γ ,, vass na A |- t : B], so the lambda's typing has to be
@@ -626,31 +613,23 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
        PCUICValidity.v records as the client of [validity_sort].  Taken as the
        hypothesis [validity_global Σ], which is what [validity_mod] wants.
 
-    3. [wh_fix].  GONE.  [cumul_fix]'s relevance premise used to be about the
-       type of the fixpoint application, which under induction on typing is
-       the ambient type index, while [wh_fix] supplied relevance of a possibly
-       different type of the same term; bridging them was uniqueness of types.
-       Both rules now speak of the type of the STRUCTURAL ARGUMENT, the same
-       type, and the case is discharged: see [whred1_cumulSpec_fix] above.
+    3. [wh_iota].  [cumul_iota_rel] asks for [is_relevant] of the type
+       [type_Case] gives the scrutinee,
+       [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)], while the rule
+       chooses its own index list.  The two are types of the SAME term, and
+       the uniqueness-of-types argument cannot be moved onto the reduction
+       rule the way [cumul_fix]'s was, because the type the relevance is asked
+       of is the one [cumul_iota_rel] concludes at.  Parked as
+       [relevance_indices_independent], above; [wh_iota_irrel] raises the same
+       obligation twice over, as [iota_irrel_indices_independent].
 
-    4. [wh_iota].  NOT in the earlier list, and found while writing the proof.
-       [wh_iota] carries [typing Σ Γ (mkApps (tConstruct ..) args) T] and
-       [is_relevant .. T] for a [T] of its own choosing, and [cumul_iota_rel]
-       asks for [is_relevant] of the type [type_Case] gives the scrutinee,
-       [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)].  The two are
-       types of the SAME term, so this is the same uniqueness-of-types
-       argument that [wh_fix] used to need, and moving it onto the reduction
-       rule (as was done for [cumul_fix]) is not possible here: the type the
-       relevance is asked of is the one [cumul_iota_rel] concludes at.  Parked
-       as [relevance_indices_independent], above.
+    So what is assumed is inversion at [tLambda], validity, and relevance at a
+    second type of the same term.
 
-    So what is left is inversion at [tLambda], validity, and relevance at a
-    second type of the same term; the fixpoint case is no longer among them.
-
-    In the shape below the hypothesis [Σ ;;; Γ |- t : A] is what the two
-    call sites in [red_typed_spec] supply; [red_typed] also has the target
-    typed at [A], via [red_typed_source] of its tail, and that extra
-    hypothesis was checked not to unblock any of the cases above. *)
+    In the shape below the hypothesis [Σ ;;; Γ |- t : A] is what the two call
+    sites in [red_typed_spec] supply.  [red_typed] also has the target typed
+    at [A], via [red_typed_source] of its tail, and that extra hypothesis
+    unblocks none of the cases above. *)
 (** Validity enters only through [wh_zeta].  Three of its five global-head
     cases are proved on this branch, so what is assumed is the residue,
     [validity_gaps] of PCUICValidityFull.v: three statements about INDUCTIVE
@@ -689,10 +668,10 @@ Qed.
 (** The chain of [cumul_App] steps that a [conv_spine] over the
     SPECIFICATION's conversion unfolds to.
 
-    This is what replaces the old one-to-one map of [cd_Ind] and
-    [cd_Construct] onto the specification's spine rules.  Those rules have no
-    spine any more, so the head is compared bare and every argument is one
-    [cumul_App] step; [cs_cons] carries exactly what that rule asks for, the
+    [cd_Ind] and [cd_Construct] cannot map one-to-one onto the
+    specification's rules, which carry no spine: the head is compared bare and
+    every argument is one [cumul_App] step.  [cs_cons] carries exactly what
+    that rule asks for, the
     sorting of the product (which is [cumul_App]'s own paranoid premise,
     kept for the same reason [type_App] keeps it) and the argument comparison
     at its domain, and it recurses at the substituted codomain, which is
@@ -838,8 +817,7 @@ Proof.
       1: exact hA.
       1: now apply spec_sym_pb, red_typed_spec, rA. }
 
-  (* --- cnw_red.  The last goal: [cd_CoFix] added a rule to [conv_whnf] and
-         the removal of [cd_Refl] took one away again. --------------------- *)
+  (* --- cnw_red.  The last goal of the combined scheme. ------------------ *)
   19:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
        eapply cumul_Cumul with (A := A') (s := s).
        1: now apply spec_conv_pb.
@@ -897,10 +875,9 @@ Proof.
       - now apply type_Sort.
       - apply cumul_Sort; tas. }
 
-  (* --- cd_Ind.  No longer a one-to-one map: [cumul_Ind] gives the bare
-         head at the declared arity, and the spine is unfolded into a chain
-         of [cumul_App]s by [cumul_spine_App].  This is the whole point of
-         removing the spine from the specification. -------------------------- *)
+  (* --- cd_Ind.  Not a one-to-one map: [cumul_Ind] gives the bare head at
+         the declared arity, and the spine is unfolded into a chain of
+         [cumul_App]s by [cumul_spine_App]. -------------------------------- *)
   1:{ intros Γ' pb' i u0 u' s S args args' mdecl idecl wfΓ hd hc hc' hu sp IHsp
         ws wS cS ht ht'.
       (* the chain lands at the arity's own sort; the rule's universe bound
@@ -993,9 +970,9 @@ Proof.
       exact (existT _ s (IHty, (IHbod, hr))). }
 Qed.
 
-(** (O3) at the checking layer, in the shape [algo_impl_spec] had.  The
-    [is_closed_context Γ] hypothesis is kept so the statement is unchanged;
-    it is no longer needed, see the head of this file. *)
+(** (O3) at the checking layer.  The [is_closed_context Γ] hypothesis is kept
+    so that the statement matches [AlgoImpliesSpecStatement]; it is not used,
+    see the head of this file. *)
 Lemma algo_impl_spec (hO14 : @ConvTypeIndependenceStatement cf) Γ pb t u A :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> is_closed_context Γ -> Σ ;;; Γ ⊢ t ≤S[pb] u : A.
 Proof. intros d _. exact ((algo_impl_spec_all hO14 Γ pb).1 t u A d). Qed.
@@ -1014,9 +991,9 @@ End Easy.
 (*  stated in [OpenStatements] cannot drift apart.                             *)
 (* ========================================================================== *)
 
-(** (O2), verbatim.  PROVED, modulo the three hypotheses [whred1_cumulSpec]
-    is parked on.  The statement quantifies over [Σ], so each of them has to
-    be assumed for every environment. *)
+(** (O2), verbatim.  PROVED, modulo the four hypotheses [whred1_cumulSpec] is
+    parked on.  The statement quantifies over [Σ], so each of them has to be
+    assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
   (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
@@ -1028,7 +1005,7 @@ Proof.
   now eapply (@whred1_cumulSpec cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
 Qed.
 
-(** (O3), verbatim, at the checking layer.  PROVED, now modulo (O14): the
+(** (O3), verbatim, at the checking layer.  PROVED, modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}

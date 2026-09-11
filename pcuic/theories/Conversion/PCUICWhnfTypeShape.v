@@ -156,6 +156,59 @@ Proof.
     exact (cs_conv _ _ _ _ _ (IHtyping1 mfix0 idx0 sp ecofix) c).
 Qed.
 
+(** ** The typing half at a SORT, and two statements that are FALSE
+
+    Reflexivity's [cd_Sort] branch needs, from [Σ ;;; Γ |- tSort s0 : A] with
+    [A]'s weak head normal form a sort [tSort S], the bound
+    [compare_sort Σ Cumul (Sort.super s0) S].  The typing half is the same
+    induction as [typing_lam_type]: only [type_Sort] and [type_Cumul] can
+    conclude at a sort.
+
+    ** Why the obvious conversion half is FALSE, twice
+
+    It is tempting to state the rest as "a [Cumul] comparison with a sort on
+    one side has a sort on the other", in one direction or both.  **Both are
+    refutable, and by the same well typed counterexample.**  Take [cumul_beta]
+    with its body [t] instantiated to [tSort s0], so that [t {0 := a}] IS
+    [tSort s0]:
+
+      [tApp (tLambda na A (tSort s0)) a  ≤s[pb]  tSort s0]
+
+    All three premises are satisfiable, so this is not a vacuous instance. It
+    refutes "the right side is a sort implies the left side is", the left being
+    an application.  And [cumul_Sym], whose conclusion is at [pb] while its
+    premise is at [Conv], turns it round:
+
+      [tSort s0  ≤s[pb]  tApp (tLambda na A (tSort s0)) a]
+
+    which refutes "the left side is a sort implies the right side is".  A sort
+    is related to every redex that contracts to it, in both directions, so
+    neither one-sided nor two-sided phrasing survives.
+
+    That is why the residue below is stated at the END of the chain and not
+    step by step: it says only that WHEN the chain's endpoint is a sort, the
+    universes are ordered, which the detour through a redex does not disturb,
+    since returning to a sort requires a genuine [cumul_Sort] step and that
+    step carries the order.  It is the same species as
+    [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v and as
+    [no_prod_chain_to_sort] above: a no-confusion fact about [Cumul] chains. *)
+
+Inductive sort_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
+  (s0 : sort) : term -> Type :=
+| sot_sort : sort_type Σ Γ s0 (tSort (Sort.super s0))
+| sot_conv A B s :
+    sort_type Σ Γ s0 A -> Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s ->
+    sort_type Σ Γ s0 B.
+
+Lemma typing_sort_type {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall s0, t = tSort s0 -> sort_type Σ Γ s0 T.
+Proof.
+  induction H; intros ssub esort; try discriminate esort.
+  - noconf esort. apply sot_sort.
+  - eapply sot_conv; [exact (IHtyping1 ssub esort)|eassumption].
+Qed.
+
 Section Shape.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -310,6 +363,13 @@ Qed.
     statement traded one assumption for three, since the cofixpoint half went
     through [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv], which
     nothing else assumed.  Now it trades one for one. *)
+(** The conversion half, and the only thing [cd_Sort] still costs.  See the
+    note above for the two phrasings that are refutable and why this one is
+    stated at the chain's endpoint instead. *)
+Definition sort_chain_leq : Type :=
+  forall Γ s0 S,
+    sort_type Σ Γ s0 (tSort S) -> compare_sort Σ Cumul (Sort.super s0) S.
+
 Theorem whnf_type_shape_of_reach
   (hReach : @arity_reach_not_sort cf Σ)
   (hLam : no_lambda_at_sort) :

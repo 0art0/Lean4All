@@ -60,9 +60,8 @@
     2.  Four judgements, after logrel-mltt
     ------------------------------------------------------------------------
 
-    An earlier draft of this file used a single mutual pair kept in bijection
-    with [cumulSpec0]'s constructors.  That is not what is wanted: it is not
-    deterministic, and determinism is the whole point of an algorithmic
+    A single mutual pair kept in bijection with [cumulSpec0]'s constructors is
+    not deterministic, and determinism is the whole point of an algorithmic
     presentation.  The stratification below is Conversion.agda's, with its
     [conv-up] / [conv-down] and [~-up] / [~-down] intertwining:
 
@@ -111,24 +110,15 @@
       6 neutral       Const, App, Case, Proj,
                       Fix, CoFix              -> conv_ne
 
-    [cd_Refl] is NOT a rule of this system, and the reference is the reason.
-    logrel-mltt's Conversion.agda has no generic reflexivity rule, and a rule
-    that applies at every type and every head would destroy the property that
-    makes these judgements an algorithm: syntax-directedness.  It overlaps
-    every other rule, so every case analysis on a derivation acquires a branch
-    that carries no information, and a checker reading the rules would have to
-    try syntactic equality at every node.  Reflexivity is a THEOREM here, and
-    it rests on the normalization assumption: normalise the type and the term,
-    then recurse on the shape of the weak head normal form.  What that costs is
-    recorded at [AlgoReflStatement] in Conversion/PCUICAlgoConvComplete.v.
-
-    An earlier version of this file kept the rule on the grounds that it is
-    decidable and that without it "reflexivity would be an induction over
-    typing rather than a one-liner".  That is an argument from convenience, and
-    it was wrong on the substance too: the rule does not avoid the induction,
-    it HIDES it, and specifically it hides reflexivity at a NEUTRAL of function
-    type, which no other rule of the system can derive and which needs the same
-    measure as [NeutralAtProdStatement].
+    There is NO generic reflexivity rule: logrel-mltt's Conversion.agda has
+    none, and a rule applying at every type and every head would overlap every
+    other rule and so destroy the property that makes these judgements an
+    algorithm, syntax-directedness.  Reflexivity is a THEOREM here, resting on
+    the normalization assumption (normalise the type and the term, then recurse
+    on the shape of the weak head normal form); it is [AlgoReflStatement] of
+    Conversion/PCUICOpenStatements.v, whose hard branch is reflexivity at a
+    NEUTRAL of function type and needs the measure of
+    [NeutralAtProdStatement].
 
     ------------------------------------------------------------------------
     3.  Record eta: pairwise projections, not constructor-of-projections
@@ -174,15 +164,11 @@
     been reduced yet and the system is again nondeterministic.  [cd_eta_fun]
     and [cd_eta_record] below carry [whnf t] and [whnf u].
 
-    [PCUICNormal.v] does not exist on this branch, so [whnf] and [whne] are
-    defined here.  They are deliberately a COARSE over-approximation: [whne]
-    treats every [tConst] as neutral without checking that it has no body, and
-    every [tFix] / [tCoFix] head as neutral without checking whether its
-    recursive argument is a constructor.  A coarser guard makes the relation
-    LARGER, which is the safe direction: it can only make soundness
-    (algorithmic implies declarative) easier and completeness harder, never
-    the reverse.  Sharpening [whnf] to the real one is exactly what a decision
-    procedure will need, and is noted as (O11).
+    [whnf] and [whne] come from Conversion/PCUICNormal.v, where they are the
+    normal forms of the deterministic weak head reduction [whred1] and are
+    indexed by [Σ] and [Γ], since whether a [tRel] or a [tConst] is blocked
+    depends on whether it has a body there.  What a decision procedure still
+    needs of them is PROGRESS, (O11).
 
     ------------------------------------------------------------------------
     5.  What happens to [napp]
@@ -199,27 +185,26 @@
     [cmp_universe_instance (compare_universe Σ Conv)], exactly as [cn_Const]
     does, mirroring [cumul_Ind] and [cumul_Construct] in
     [PCUICCumulativitySpec.v].  It is outside the specification of Lean, which
-    this development targets, and it made [cumul_Ind] unsound; section 5 of
+    this development targets, and it made [cumul_Ind] unsound;
     [PCUICCongrRight.v] has the counterexample.  With no variance to consult
     there is nothing left for [napp] to index, so it disappears entirely.
 
-    In the single-pair draft the variance created an overlap: [tApp (tInd i u) a]
-    matched both the [tInd] spine rule and the application rule, which were not
-    equivalent, since [cmp_global_instance] at napp 0 falls back on instance
-    equality while at napp 1 may use variance.  THE STRATIFICATION REMOVED
-    THAT OVERLAP already, and ruling out cumulativity makes the two agree
-    outright.  [tInd] and [tConstruct] are still not neutral, so they never
-    appear as the head of [cn_App], and a [tInd] spine can only be compared by
-    [cd_Ind], with its full spine.  The stratification remains motivated by
-    the need to walk the head's telescope to type the arguments.
+    Variance would also create an overlap: [tApp (tInd i u) a] matches both the
+    [tInd] spine rule and the application rule, which are not equivalent, since
+    [cmp_global_instance] at napp 0 falls back on instance equality while at
+    napp 1 may use variance.  The stratification removes that overlap, and
+    ruling out cumulativity makes the two agree outright.  [tInd] and
+    [tConstruct] are not neutral, so they never appear as the head of [cn_App],
+    and a [tInd] spine can only be compared by [cd_Ind], with its full spine.
+    What motivates the stratification instead is the need to walk the head's
+    telescope to type the arguments.
 
     THIS IS WHERE THE TWO SYSTEMS PART.  [cumul_Ind] and [cumul_Construct] in
-    PCUICCumulativitySpec.v have LOST their spines, precisely because the
-    spine was the vehicle of inductive cumulativity and nothing else; there
-    the arguments are compared by iterated [cumul_App].  Here the spine STAYS,
-    for the reason just given: [cn_App] cannot peel arguments off a canonical
-    head.  What the algorithmic rules gave up instead is the free list of
-    argument types: [conv_spine], just below, walks the head's telescope, so
+    PCUICCumulativitySpec.v carry NO spine, the spine having been the vehicle
+    of inductive cumulativity and nothing else; there the arguments are
+    compared by iterated [cumul_App].  Here the spine STAYS, for the reason
+    just given: [cn_App] cannot peel arguments off a canonical head.  What the
+    algorithmic rules gave up instead is the free list of argument types: [conv_spine], just below, walks the head's telescope, so
     the types are computed rather than guessed.
 
     With cumulativity gone, [pb] no longer survives a congruence at a non-sort
@@ -256,16 +241,15 @@
     7.  Symmetry: which side of the fork, and why
     ------------------------------------------------------------------------
 
-    [cumul_Refl] carries a typing of the LEFT side only, and so did the older
-    [cumul_Ind].  That suffices declaratively because [cumul_Sym] is a rule,
-    so the symmetric statement is one constructor away.  Algorithmically [Sym]
+    [cumul_Refl] carries a typing of the LEFT side only.  That suffices
+    declaratively because [cumul_Sym] is a rule, so the symmetric statement is
+    one constructor away.  Algorithmically [Sym]
     is not a rule, so proving it by induction requires rebuilding [cd_Ind]
     with the roles swapped, and that needs the right side typed, which no
     premise supplies.  Same for [cd_Construct], [cn_Case], [cn_Fix],
     [cn_CoFix].
 
-    THE STRATIFICATION SETTLES THIS, and not in the direction the single-pair
-    draft suggested.  Two observations.
+    The stratification settles this.  Two observations.
 
       - At the two CHECKING layers ([conv_check], [conv_whnf]) the type is
         given, so symmetry can be stated at the same [A], and the missing
@@ -315,8 +299,9 @@
     which is [T'] only when the telescope is non dependent.  This is the same
     obstruction the neutral layers meet at [cn_App], and it is why (O5) has to
     carry an alignment premise at [cd_Ind] and [cd_Construct] rather than
-    swapping the spine outright.  The old [All3 ... typs] premise avoided it
-    only by letting both sides share a list of types that was tied to nothing.
+    swapping the spine outright.  An [All3] premise at a FREE list of types
+    dodges the obstruction only by tying that list to nothing, which is why
+    [conv_spine] threads the head's telescope instead.
 
     ------------------------------------------------------------------------
     8.  Structural recursion: no
@@ -366,13 +351,12 @@ Scheme All for Alli.
 (* ========================================================================== *)
 (** * Weak head normal forms                                                  *)
 (*                                                                            *)
-(*  [whne] and [whnf] now live in Conversion/PCUICNormal.v, together with the  *)
+(*  [whne] and [whnf] live in Conversion/PCUICNormal.v, together with the      *)
 (*  deterministic weak head reduction [whred1] they are the normal forms of.   *)
-(*  They used to be defined here as a coarse over-approximation, which made    *)
-(*  the weak head normal form of a term non-unique and left [cd_ne] of (O4)     *)
-(*  waiting on confluence.  The sharp versions are indexed by [Σ] and [Γ],     *)
-(*  since whether a [tRel] or a [tConst] is blocked depends on whether it has  *)
-(*  a body there.                                                              *)
+(*  They are indexed by [Σ] and [Γ], since whether a [tRel] or a [tConst] is   *)
+(*  blocked depends on whether it has a body there.  A term therefore has at   *)
+(*  most one weak head normal form, by [whred1_det] and [whnf_whred1], which   *)
+(*  is what [cd_ne] of (O4) needs.                                             *)
 (* ========================================================================== *)
 
 (* ========================================================================== *)
@@ -545,9 +529,9 @@ with conv_whnf {cf : checker_flags}
     Note what it does NOT say.  The inferred type [M] of the neutral
     comparison and the type [N] the conclusion is at are related by nothing at
     all: [N] comes from the two typing premises, and the only condition on it
-    is that it be NEUTRAL.  An earlier version of this rule here read
-    [t ~↓[Conv] u ▹ A -> t ≤↓[pb] u : A], reading the conclusion type off the
-    comparison; that is what left type conversion (O4) stuck at this rule.
+    is that it be NEUTRAL.  Reading the conclusion type off the comparison
+    instead, as [t ~↓[Conv] u ▹ A -> t ≤↓[pb] u : A], leaves type conversion
+    (O4) stuck at this rule.
 
     ** The two extra [whne] premises on the SUBJECTS
 
@@ -567,9 +551,8 @@ with conv_whnf {cf : checker_flags}
     principle is false.  Recovering the extraction instead would mean
     constraining [cn_Rel] and [cn_Const] and moving [cn_CoFix] to the whnf
     layer; that is recorded as an option at (O14) rather than taken.  The
-    cofixpoint half of it has since been forced for an independent reason:
-    [cd_CoFix] above now does the work at the whnf layer, and [cn_CoFix] is
-    kept only as an unreachable leftover. *)
+    cofixpoint half is forced anyway: [cd_CoFix] below does that work at the
+    whnf layer, [cn_CoFix] being unreachable. *)
 | cd_ne : forall t u A M,
     typing Σ Γ t A ->
     typing Σ Γ u A ->
@@ -601,10 +584,7 @@ with conv_whnf {cf : checker_flags}
     rule produces it: [cd_PI] needs [tSort s1] irrelevant, [cd_ne] needs
     [tSort s1] neutral, and the pinned rule needs the inferred type to be
     [tSort s1], which it is not, the inferred type being the unique weak head
-    normal form of the type [cn_App] reads off.  (The counterexample was
-    written when a generic reflexivity rule was still present; it ruled that
-    rule out by [t] and [u] being distinct terms, and it survives that rule's
-    removal unchanged.)
+    normal form of the type [cn_App] reads off.
 
     So this rule takes the shape of [ne-ins] instead, with [Neutral N] replaced
     by "N is a sort", which is the SPLIT the reference forces on any port that
@@ -641,13 +621,11 @@ with conv_whnf {cf : checker_flags}
        overlap with every other rule by testing irrelevance of the whnf of the
        type first, before looking at the terms at all.
 
-       This rule STAYS, and the contrast with the removed [cd_Refl] is not a
-       judgement call made here: it corresponds to [_⊢_~_↑%_^_] of
-       Conversion.agda.  Both rules relate arbitrary terms, but this one is
-       GUARDED by a decidable condition on the TYPE, which is the form of
-       syntax-directedness this system has, whereas [cd_Refl] was guarded by
-       nothing.  A rule may overlap others when a condition on the type says
-       when it applies.
+       That it overlaps is not a defect, and keeping it is not a judgement
+       call made here: it corresponds to [_⊢_~_↑%_^_] of Conversion.agda.  It
+       relates arbitrary terms, but is GUARDED by a decidable condition on the
+       TYPE, which is the form of syntax-directedness this system has.  A rule
+       may overlap others when a condition on the type says when it applies.
 
        One divergence from the reference, recorded so the two are not read as
        identical in placement: there the irrelevant comparison lives in the
@@ -694,11 +672,12 @@ with conv_whnf {cf : checker_flags}
 (* --- type formers, at a sort ---------------------------------------------- *)
 (* The conclusion type is taken from the two typing premises, the way
    [cd_Construct] takes its [A], and NOT written [tSort (Sort.super s')].
-   Written that way the type index was syntactically pinned to the RIGHT-hand
-   sort, while [compare_sort] is a semantic comparison, so two [Conv]-comparable
-   sorts had their comparison at one type index and at no other, refuting (O4)
-   and (O5).  A typing premise would not do: [cumul_Sort] in the specification
-   is pinned the same way, so deriving the conclusion at [tSort S] from
+   Written that way the type index is syntactically pinned to the RIGHT-hand
+   sort, while [compare_sort] is a semantic comparison, so two
+   [Conv]-comparable sorts would have their comparison at one type index and at
+   no other, which REFUTES (O4) and (O5).  A typing premise would not do:
+   [cumul_Sort] in the specification is pinned the same way, so deriving the
+   conclusion at [tSort S] from
    [typing Σ Γ (tSort s') (tSort S)] would need inversion on typing.  The
    universe bound is the same content, stated so that (O3) closes by
    [cumul_Sort] followed by [cumul_Cumul].  At [Conv] symmetry recovers the
@@ -716,10 +695,10 @@ with conv_whnf {cf : checker_flags}
    The conclusion type is [tSort S] under a universe bound, and NOT the pinned
    [tSort (Sort.sort_of_product s1 s2)], for the reason spelled out at
    [cd_Sort] just above: a syntactically pinned sort index gives the comparison
-   at one index and at no other, which refutes (O4).  [cd_Sort] was unpinned
-   when that was found; this rule was overlooked, and (O4)'s case analysis on a
-   type comparison at a sort walks straight into it.  [cumul_Prod] in the
-   specification stays pinned, since the specification has [cumul_Cumul] to
+   at one index and at no other, which refutes (O4), and (O4)'s case analysis
+   on a type comparison at a sort walks straight into this rule.  [cumul_Prod]
+   in the specification stays pinned, since the specification has [cumul_Cumul]
+   to
    re-index and the algorithmic system deliberately does not. *)
 | cd_Prod : forall na na' a a' b b' s1 s2 S,
     eq_binder_annot na na' ->
@@ -731,18 +710,18 @@ with conv_whnf {cf : checker_flags}
     Σ ;;; Γ ,, vass na a ⊢ b ≤↑[pb] b' : tSort s2 ->
     Σ ;;; Γ ⊢ tProd na a b ≤↓[pb] tProd na' a' b' : tSort S
 
-(* Inductives.  Stated on the collected spine; this is where [napp] used to
-   live, and the stratification guarantees this rule and not an iterated
+(* Inductives.  Stated on the collected spine, which is what [napp] would have
+   indexed; the stratification guarantees this rule and not an iterated
    [cn_App] is what applies.  Mirror typing premise for symmetry.  The
    instances are compared POSITIONWISE at [Conv], not through the
    declaration's variance: inductive cumulativity is ruled out, matching
    [cumul_Ind] in [PCUICCumulativitySpec.v], so [pb] is inert here.
 
    The spine is compared by [conv_spine] against the declared arity
-   [idecl.(ind_type)@[u]], NOT by an [All3] at a free list of types.  The old
-   premise left the types unconstrained, which is why (O3) could only close
-   this case by handing the same list to the specification's rule; now the
-   types are computed from the arity and (O3) is an induction.
+   [idecl.(ind_type)@[u]], NOT by an [All3] at a free list of types.  A free
+   list leaves the argument types unconstrained, and (O3) can then close this
+   case only by handing the same list to the specification's rule; computed
+   from the arity, they make (O3) an induction.
 
    ** Why the conclusion sort is NOT the sort the spine ends at
 
@@ -803,7 +782,7 @@ with conv_whnf {cf : checker_flags}
     it, since all three demand [whne] subjects.  Without this rule two
     DISTINCT cofixpoints with convertible bodies are related by no rule at
     all, while [cumul_CoFix] relates them, so (O8) fails at that rule and (O9)
-    fails with it.  See TO_REVIEW.md section 65.
+    fails with it.
 
     ** Why the conclusion is at an arbitrary [A] and not at [dtype decl]
 
@@ -904,19 +883,19 @@ with conv_ne {cf : checker_flags}
    [cn_Case] cannot be rebuilt at all.  (O3) discharges them by not using
    them, as it already does for the other three.
 
-   The FOURTH is the SCRUTINEE mirror, and it was missing.  The rule used to
-   mirror the return type judgement, [case_side_conditions] and
-   [case_branch_typing] at [p'] and stop there, but the scrutinee premise is
-   the only one mentioning both the scrutinee and the indices, so nothing tied
-   [indices'] to [c'] and the swapped rule's scrutinee premise could not be
-   built even with all three induction hypotheses in hand: the induction
-   hypothesis at the scrutinee delivers the swapped comparison at whatever
-   type IT infers, and identifying that with the [p'] spine is exactly what is
-   missing.  [hCaseSym_entails_scrutinee_swap] of Conversion/PCUICSymAudit.v
-   derives this premise from the parked [hCaseSym] and a [cn_Case] derivation
-   alone, which is the machine checked form of "it is what that hypothesis was
-   really assuming"; see TO_REVIEW.md sections 56 and 58.  It is stated in the
-   SWAPPED orientation, [c'] against [c], because that is the orientation
+   The FOURTH is the SCRUTINEE mirror, and mirroring only the return type
+   judgement, [case_side_conditions] and [case_branch_typing] at [p'], is NOT
+   enough: the scrutinee premise is the only one mentioning both the scrutinee
+   and the indices, so without it nothing ties [indices'] to [c'] and the
+   swapped rule's scrutinee premise cannot be built even with all three
+   induction hypotheses in hand, the induction hypothesis at the scrutinee
+   delivering the swapped comparison at whatever type IT infers rather than at
+   the [p'] spine.  [hCaseSym_entails_scrutinee_swap] of
+   Conversion/PCUICSymAudit.v derives this premise from a symmetry hypothesis
+   stated at the motive of [cn_Case], [CaseSymStatement] of that file, and a
+   [cn_Case] derivation alone, which is the machine checked form of what such
+   a hypothesis would really be assuming.  It is stated in the SWAPPED
+   orientation, [c'] against [c], because that is the orientation
    [case_swap_data] and [cn_Case_sym] consume, and because in the forward
    orientation it would say nothing that the forward premise does not already
    say. *)
@@ -969,8 +948,7 @@ with conv_ne {cf : checker_flags}
     all three of which demand [whne] subjects, or by [cn_App], whose own
     [whne] premise then fails; and a bare [tCoFix] is NOT [whne], [whne]
     having no [tCoFix] rule.  So this rule covers nothing.  The rule that does
-    the work is [cd_CoFix] in [conv_whnf] above; see the note there and
-    TO_REVIEW.md section 65. *)
+    the work is [cd_CoFix] in [conv_whnf] above; see the note there. *)
 | cn_CoFix : forall mfix mfix' idx decl,
     nth_error mfix idx = Some decl ->
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -1102,19 +1080,14 @@ Lemma Alli_all_impl {A} {P : nat -> A -> Type}
   Alli Q n l.
 Proof. intros h H. induction h; constructor; eauto. Qed.
 
-(** Reflexivity is a THEOREM of this system and not a rule, and it is not
-    provable at the level of generality this file works at: the two lemmas
-    [conv_whnf_refl] and [conv_check_refl] that used to stand here were the
-    generic reflexivity rule and one [cc_red] on top of it, and they went with
-    it.  Both were parametric in [typing], and no proof of either can be:
-    every remaining rule of [conv_whnf] constrains the SHAPE of the type or of
-    the subject, so reflexivity has to case on a weak head normal form, and
-    producing one needs normalisation of the concrete [typing].
+(** Reflexivity is a THEOREM of this system and not a rule, and no statement
+    parametric in [typing] can give it: every rule of [conv_whnf] constrains
+    the SHAPE of the type or of the subject, so reflexivity has to case on a
+    weak head normal form, and producing one needs normalisation of the
+    concrete [typing].
 
-    What replaces them is [AlgoReflStatement] of
-    Conversion/PCUICAlgoConvComplete.v, at the concrete [typing] and under
-    [NormalizationIn Σ], together with the derivation of the whnf-layer form
-    from it there.  See the design note, section 2. *)
+    It is [AlgoReflStatement] of Conversion/PCUICOpenStatements.v, at the
+    concrete [typing] and under [NormalizationIn Σ]. *)
 
 (** Both endpoints of a typed reduction sequence are typed, with no appeal to
     subject reduction: the witnesses are carried by the sequence itself. *)
@@ -1137,8 +1110,9 @@ Qed.
 (* ========================================================================== *)
 (** * Statements left open                                                    *)
 (*                                                                            *)
-(*  Stated precisely, proved nowhere.  These are the obligations the design    *)
-(*  generates, in dependency order.                                           *)
+(*  Stated precisely here and proved elsewhere or not at all.  These are the  *)
+(*  obligations the design generates, in dependency order; each note says      *)
+(*  where its statement stands.                                               *)
 (* ========================================================================== *)
 
 Section OpenStatements.
@@ -1235,20 +1209,16 @@ Section OpenStatements.
 
      What it costs is weak head normalisation of the type of a variable, since
      [cc_red] can only produce a reflexive comparison by exhibiting a weak head
-     normal form.  That was the reason recorded for preferring [≤S] here, and
-     it no longer bites: Conversion/PCUICWhnfProgress.v, [red_typed_to_whnf],
-     produces the [red_typed] sequence from termination, progress and (O1) at
-     [whred1], and (O8) has to build [cc_red] derivations anyway. *)
+     normal form.  That is affordable: Conversion/PCUICWhnfProgress.v,
+     [red_typed_to_whnf], produces the [red_typed] sequence from termination,
+     progress and (O1) at [whred1], and (O8) has to build [cc_red] derivations
+     anyway. *)
 
   (** (O6) [Conv] is contained in [Cumul].
 
       PROVED, in Conversion/PCUICAlgoConvProps.v as [conv_implies_cumul],
-      under no hypothesis beyond [cf] and [Σ].  The note below describes what
-      the proof is and is kept for that; it is not a statement of work
-      outstanding.  Not recording the proof here once cost a round of
-      duplicated effort, which is why this paragraph is now first.
-
-      Upstream this is
+      under no hypothesis beyond [cf] and [Σ].  The paragraph below says what
+      the proof is, not what is outstanding.  Upstream this is
       [eq_term_leq_term], a one-line [eq_term_upto_univ_impl].  Typed it is a
       mutual induction over [conv_mutrect] plus
       [compare_sort Σ Conv ⊆ compare_sort Σ Cumul].  [cd_Ind] and
@@ -1306,20 +1276,13 @@ Section OpenStatements.
            0 idecl.(ind_projs) ->
       Σ ;;; Γ ⊢ t ≤S[pb] u : mkApps (tInd ind univ) args.
 
-  (** (O11) [whnf] used to be a coarse over-approximation defined in this file,
-      and this statement was a placeholder for sharpening it.  That is DONE:
-      Conversion/PCUICNormal.v has the sharp [whnf], the deterministic weak
-      head reduction [whred1] it is the normal form of, and the two facts the
-      sharpening was for, [whred1_det] and [whnf_whred1].  Together they say a
-      term has at most one weak head normal form, which is what [cd_ne] of (O4)
-      was waiting on.
-
-      What remains under this number is the other half, PROGRESS: a well typed
-      term is either a weak head normal form or it steps.  That is what makes
-      [cc_red] constructible, so it is needed for completeness (O8) but NOT for
-      (O4), which only needs uniqueness.  It is genuinely hard: the [tCase],
-      [tProj] and [tFix] cases need that a well typed scrutinee of inductive
-      type is a constructor application or neutral. *)
+  (** (O11) PROGRESS: a well typed term is either a weak head normal form or
+      it steps.  It is what makes [cc_red] constructible, so it is needed for
+      completeness (O8) but NOT for (O4), which needs only UNIQUENESS of weak
+      head normal forms, and that half is available from [whred1_det] and
+      [whnf_whred1] of Conversion/PCUICNormal.v.  Progress is genuinely hard:
+      the [tCase], [tProj] and [tFix] cases need that a well typed scrutinee of
+      inductive type is a constructor application or neutral. *)
   Definition WhnfProgressStatement :=
     forall (Σ : global_env_ext) Γ t A,
       wf Σ -> Σ ;;; Γ |- t : A ->
@@ -1349,21 +1312,20 @@ Section OpenStatements.
       the algorithmic conversion: nothing in it mentions [~↑] or [~↓].  It is
       restricted to a NEUTRAL subject, the neutrality being supplied by [ne~↓!],
       which is [conv_ne_whnf_neutral] here.  And only the LEFT term's two
-      typings are used, so the [u : A] premise this statement used to carry is
-      not needed.
+      typings are used, so no premise about [u] is needed.
 
-      ** A correction, twice over
+      ** Two looser shapes, neither available
 
-      This statement first read "the inferred type of a neutral is below every
-      type the term has", which is false as stated: [cn_Rel] takes an arbitrary
-      typing premise and so infers whatever type the derivation chose, and with
-      [Γ = [x : Type0]] it infers [Type1] as readily as [Type0].
+      "The inferred type of a neutral is below every type the term has" is
+      REFUTABLE: [cn_Rel] takes an arbitrary typing premise and so infers
+      whatever type the derivation chose, and with [Γ = [x : Type0]] it infers
+      [Type1] as readily as [Type0].  That is why the statement is restricted
+      to a neutral subject and to two typings of the SAME term.
 
-      It was then replaced by an unrestricted re-indexing principle, carrying a
-      note that logrel-mltt gets this step for free because types there are
-      unique.  That note was wrong.  [neTypeEq] is a real theorem there, proved
-      by induction on the neutral with inversion of typing, and its application
-      case needs Pi injectivity
+      Nor is an unrestricted re-indexing principle free on the ground that
+      types in logrel-mltt are unique.  [neTypeEq] is a real theorem there,
+      proved by induction on the neutral with inversion of typing, and its
+      application case needs Pi injectivity
       ([Definition.Typed.Consequences.Injectivity]) and substitution in a type
       equality.  PCUIC's version needs the same two, which are the standing hard
       lemmas of this branch; it is not free here either, but it is no worse.
@@ -1399,10 +1361,10 @@ Section OpenStatements.
       [cn_Const] a transparent constant, both of which weak head reduction
       unfolds, and [cn_CoFix] would have to move to the whnf layer, a bare
       cofixpoint being a value rather than a neutral.  Carrying the premise is
-      cheaper, and is what [cn_App] already does.  The cofixpoint clause is no
-      longer hypothetical: [cd_CoFix] of [conv_whnf] now carries the
-      cofixpoint congruence, [cn_CoFix] being unreachable, so nothing here
-      depends on a cofixpoint being neutral. *)
+      cheaper, and is what [cn_App] already does.  The cofixpoint clause costs
+      nothing in any case: [cd_CoFix] of [conv_whnf] carries the cofixpoint
+      congruence, [cn_CoFix] being unreachable, so nothing here depends on a
+      cofixpoint being neutral. *)
   Definition NeTypeEqStatement :=
     forall (Σ : global_env_ext) Γ t A B,
       wf Σ -> whne Σ Γ t ->
@@ -1423,21 +1385,22 @@ Section OpenStatements.
   (** (O12) Stability under context conversion, which symmetry at [cd_Prod]
       needs: the codomain premise lives in [Γ ,, vass na a] and the swapped
       rule needs it in [Γ ,, vass na' a']. *)
-  (* Restated with the hypotheses the analysis in TO_REVIEW.md section 13
-     showed it needs, and which are now all available:
+  (* Each hypothesis earns its place:
 
      - the DECORATED context relation [cumul_ctx], because every rule carries
        typing derivations and [context_cumulativity_typing] is what moves
-       those; a relation carrying only [conv_check] derivations, as this
-       statement used to have, is not strong enough to feed it;
+       those; a relation carrying only [conv_check] derivations is not strong
+       enough to feed it;
      - [wf_local Σ Δ], for the same reason;
      - [ctx_bodies_eq Δ Γ], because the strategy is context sensitive at
        [wh_rel], which unfolds the body stored at a variable, and [whne_tRel]
        is blocked exactly when there is none.  The intended client, [cd_eta_fun]
        under type conversion, extends by a [vass], so this costs it nothing.
 
-     The third obstruction section 13 recorded, [cn_Rel] reading its type off
-     the context, is gone: that rule now takes its type from a typing premise. *)
+     [cn_Rel] takes its inferred type from a typing premise and not off the
+     context, so that type does not move when the context does and the neutral
+     layers need no existential here.  PROVED, in
+     Conversion/PCUICAlgoConvCtx.v. *)
   Definition ContextConversionStatement :=
     forall (Σ : global_env_ext) Γ Δ pb t u A,
       wf Σ ->
@@ -1449,9 +1412,11 @@ Section OpenStatements.
 
   (** (O13) Reduction absorbed into [cc_red]: a [red_typed] prefix on either
       side can be merged into the derivation's own reduction sequence.  Easy
-      in substance, but the type index of [red_typed] has to be realigned
-      (the prefix reduces at [A], the derivation at the whnf [B] of [A]), so
-      it wants (O1) or a version of [red_typed] indexed by nothing. *)
+      in substance, but the type index of [red_typed] has to be realigned (the
+      prefix reduces at [A], the derivation at the whnf [B] of [A]), which is
+      (O2) iterated along the type reduction and NOT subject reduction, what
+      moves being the type of a fixed term.  PROVED, conditionally on (O2), in
+      Conversion/PCUICAlgoConvProps.v as [conv_check_red_l]. *)
   Definition ConvCheckRedLStatement :=
     forall (Σ : global_env_ext) Γ pb t v u A,
       wf Σ ->
@@ -1483,9 +1448,9 @@ End OpenStatements.
 (*     SURVIVE, WEAKENED, AND THE REFLEXIVITY ONES MOVE.  None can remain a   *)
 (*     [Reflexive] typeclass instance: the relations are ternary.  The         *)
 (*     [wf_local] ones become plain lemmas conditional on [wf_local].  The     *)
-(*     reflexivity ones are not lemmas of this file at all any more: with no   *)
-(*     [cd_Refl] rule, reflexivity is [AlgoReflStatement] of                   *)
-(*     Conversion/PCUICAlgoConvComplete.v and rests on normalisation.  The     *)
+(*     reflexivity ones are not lemmas of this file: reflexivity is not a      *)
+(*     rule, so it is [AlgoReflStatement] of                                   *)
+(*     Conversion/PCUICOpenStatements.v and rests on normalisation.  The       *)
 (*     [All2_fold] / [cumul_pb_decls] combinators themselves need no change:  *)
 (*     [PCUICConversion] in Common/EnvironmentTyping.v is already typed on    *)
 (*     this branch.  Downstream cost: every [reflexivity] on a conversion     *)
@@ -1538,9 +1503,9 @@ End OpenStatements.
 (*         * neutral head: iterate [cn_App], in the [conv_ne] layer;          *)
 (*         * [tInd] / [tConstruct] head: ONE application of [cd_Ind] /        *)
 (*           [cd_Construct] with the full spine, in the [conv_whnf] layer.    *)
-(*       In the single-pair draft these two overlapped and the [cn_App]       *)
-(*       reading silently downgraded cumulativity of inductives to instance   *)
-(*       equality.  The stratification separates them, because [tInd] and     *)
+(*       Unstratified, these two overlap and the [cn_App] reading silently    *)
+(*       downgrades cumulativity of inductives to instance equality.  The     *)
+(*       stratification separates them, because [tInd] and                    *)
 (*       [tConstruct] are not neutral.  This is the concrete place where      *)
 (*       application depth, cumulativity of inductives and eta interact, and  *)
 (*       it is why the answer to 'extend or wrap [eq_term_upto_univ_napp]?'   *)
