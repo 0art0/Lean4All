@@ -73,7 +73,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICGlobalEnv PCUICCumulativitySpec
      PCUICContextSubst PCUICSubslet PCUICSubstitution
      PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICValidity PCUICInduction
-     PCUICValidityCase PCUICClosed PCUICSortRelevance.
+     PCUICValidityCase PCUICValidityProj PCUICClosed PCUICSortRelevance.
 
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -594,12 +594,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     to get from the typing of [c] to a typing of its type; it is parked
     behind [validity_global] on this branch, so it is an argument here. *)
 Theorem ind_params_subslet (gv : validity_global Σ) (hsp : ind_app_arity_spine Σ) :
-  forall Γ (ind : inductive) mdecl idecl u c args,
-    declared_inductive Σ ind mdecl idecl ->
-    Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-    #|args| = ind_npars mdecl ->
-    consistent_instance_ext Σ (ind_universes mdecl) u
-    × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u]).
+  @IndParamsStatement cf Σ.
 Proof using wfΣ.
   intros Γ ind mdecl idecl u c args decli hc hlen.
   destruct (validity_mod gv hc) as (_ & s & hs & _).

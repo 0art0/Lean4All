@@ -84,18 +84,11 @@ Local Open Scope type_scope.
 (* ========================================================================== *)
 (** * List combinators the induction needs                                    *)
 (*                                                                            *)
-(*  [conv_mutrect] hands a nested [All3] or [Alli] premise its induction       *)
-(*  hypotheses as a parametricity lifting; [All3_all_impl] and [Alli_all_impl] *)
-(*  of PCUICAlgoConv.v turn that into a plain structure, and these two chain   *)
-(*  it against the right derivation's own structure.                           *)
+(*  [conv_mutrect] hands a nested [All3] or [Alli] premise its induction      *)
+(*  hypotheses as a parametricity lifting; [All3_all_impl] and                *)
+(*  [Alli_all_impl] of PCUICAlgoConv.v turn that into a plain structure,      *)
+(*  and these two chain it against the right derivation's own structure.      *)
 (* ========================================================================== *)
-
-Lemma All3_chain {Q R : term -> term -> term -> Type} {l1 l2 typs} :
-  All3 (fun x y t => forall z, Q y z t -> R x z t) l1 l2 typs ->
-  forall l3, All3 Q l2 l3 typs -> All3 R l1 l3 typs.
-Proof.
-  induction 1; intros l3 h2; depelim h2; constructor; auto.
-Qed.
 
 Lemma All2_chain {A B C} {Q : B -> C -> Type} {R : A -> C -> Type} {l1 l2} :
   All2 (fun x y => forall z, Q y z -> R x z) l1 l2 ->

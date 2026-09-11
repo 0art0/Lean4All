@@ -195,8 +195,7 @@ Definition ProjTypeStatement : Type :=
 (** [REDUCTION].  Validity's one remaining residue.  Consumed by
     PCUICValidityProj (hIndParams) and PCUICValidityFull (hIndParams); its
     environment-quantified form is [IndParamsEnvStatement] of
-    Conversion/PCUICOpenStatements.v, which is
-    [forall Sigma, wf Sigma -> IndParamsStatement Sigma] verbatim. *)
+    Conversion/PCUICOpenStatements.v, which is DEFINED as the lift of this. *)
 Definition IndParamsStatement : Type :=
   forall Γ (ind : inductive) mdecl idecl u c args,
   declared_inductive Σ ind mdecl idecl ->

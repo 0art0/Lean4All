@@ -172,13 +172,6 @@ Proof.
   now rewrite (on_free_vars_ext _ _ t (shiftnP_add 1 #|Γ| xpred0)).
 Qed.
 
-Lemma All3_forallb_mid {A B C} (R : A -> B -> C -> Type) (p : B -> bool) l1 l2 l3 :
-  All3 R l1 l2 l3 -> (forall x y z, R x y z -> p y) -> forallb p l2.
-Proof.
-  induction 1; cbn => //= h.
-  rewrite (h _ _ _ r) /=. now apply IHX.
-Qed.
-
 (** [on_free_vars_fix_context] asks for [test_def], i.e. also for the openness
     of the bodies -- which, in [cumulSpec0_is_open_gen]'s [cumul_Fix] case, is
     what one is trying to establish (the bodies are typed in

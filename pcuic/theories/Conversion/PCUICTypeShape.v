@@ -79,7 +79,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICCumulativitySpec PCUICTyping
-     PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICSortRelevance.
+     PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICSortRelevance
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 
@@ -395,10 +396,7 @@ Qed.
 
 (** [hRelUniq], from the two. *)
 Theorem sort_relevance_unique_from {cf} {Σ : global_env_ext} :
-  sort_types_join Σ -> chain_sorts_unique Σ ->
-  forall (Γ : context) A s s',
-    Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
-    isSortRel s Irrelevant -> isSortRel s' Irrelevant.
+  sort_types_join Σ -> chain_sorts_unique Σ -> @RelSortUniqueStatement cf Σ.
 Proof.
   intros hjoin huniq Γ A s s' h h' hr.
   destruct (hjoin Γ A s s' h h') as [T0 [ch ch']].

@@ -86,6 +86,7 @@ theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v
 theories/PCUICAbstractInstance.v
 theories/PCUICRecordEta.v
+theories/PCUICOpenStatementsCore.v
 theories/PCUICIotaTyping.v
 theories/PCUICCongrRight.v
 theories/PCUICCasePredicate.v

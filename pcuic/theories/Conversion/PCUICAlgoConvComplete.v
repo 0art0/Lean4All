@@ -70,7 +70,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
-     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping PCUICNoBlock
+     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping PCUICIotaTyping
+     PCUICNoBlock
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSortRelevance PCUICAlgoConvType PCUICRecordEta PCUICAlgoConvEta
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
@@ -162,14 +163,6 @@ Context (hRelUniq : RelSortUniqueStatement Σ).
     PCUICRecordEta.v, section 4. *)
 Context (hArityReach : @arity_reach_not_sort cf Σ).
 
-(** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
-Let hConstr : NoCtorAtSortStatement Σ :=
-  @no_constructor_at_sort_from_reach cf Σ wfΣ hArityReach.
-
-(** [CoFixTyStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
-Let hCoFixTy : CoFixTyStatement Σ :=
-  @no_cofix_at_sort_from_reach cf Σ hArityReach.
-
 (** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
     and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
     the first two projections off [algo_impl_spec_all] of
@@ -196,16 +189,6 @@ Context (hCtorParams : @ctor_param_telescope cf Σ)
     any type of its left side.  It is the only thing (O3) needs beyond (O2)
     and (O10). *)
 Context (hO14 : @ConvTypeIndependenceStatement cf).
-
-(** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
-    PROVED here rather than assumed. *)
-Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
-
-(** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
-    PROVED here rather than assumed. *)
-Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -247,6 +230,12 @@ Let hO4 : AlgoTypeConversionAtStatement Σ :=
     sort.  That is one assumption for one, and [no_prod_chain_to_sort] is
     genuinely open and genuinely smaller than what it serves. *)
 Context (hProdChain : @no_prod_chain_to_sort cf Σ).
+
+(** [sort_chain_leq] of Conversion/PCUICWhnfTypeShape.v, the ONE thing the
+    [cd_Sort] branch of reflexivity still costs.  See the note there for the
+    two phrasings of it that are REFUTABLE and why this one is stated at the
+    end of the [Cumul] chain instead of step by step. *)
+Context (hSortChain : @sort_chain_leq cf Σ).
 
 Let hShape : @WhnfTypeShapeStatement cf Σ :=
   @whnf_type_shape_of_reach cf Σ wfΣ hArityReach
@@ -1231,6 +1220,237 @@ Lemma refl_at_prod_neutral {Γ t na A0 B0 M} :
   Σ ;;; Γ ⊢ t ≤D[Conv] t : tProd na A0 B0.
 Proof using hProdNe.
   intros w ht h. exact (hProdNe Γ Conv t t na A0 B0 M w w ht ht h).
+Qed.
+
+(** The [cd_Sort] branch of reflexivity.  The type index is a sort because the
+    case analysis on the type's weak head normal form put us here, so what is
+    left is the four side conditions of [cd_Sort] and its two universe
+    comparisons.
+
+    [compare_sort Σ Conv s0 s0] is reflexivity of the sort comparison and free.
+    The bound [compare_sort Σ Cumul (Sort.super s0) S] is exactly [hSortChain],
+    applied to the chain [typing_sort_type] reads off the typing derivation.
+    The three [wf_sort]s come from [typing_wf_universes], which gives them for
+    both the subject and its type at once. *)
+Lemma refl_at_sort {Γ s0 S} :
+  Σ ;;; Γ |- tSort s0 : tSort S ->
+  Σ ;;; Γ ⊢ tSort s0 ≤D[Conv] tSort s0 : tSort S.
+Proof using wfΣ hSortChain.
+  intro h.
+  pose proof (ws0 := typing_sort_wf h s0 eq_refl).
+  apply cd_Sort.
+  - exact (typing_wf_local h).
+  - exact ws0.
+  - exact ws0.
+  - exact (typing_wf_sort wfΣ h).
+  - apply compare_sort_refl.
+  - exact (hSortChain Γ (Sort.super s0) S (typing_sort_type h s0 eq_refl)).
+Qed.
+
+(** Both sort-indexed branches at the CHECKING layer, which is where
+    [AlgoReflStatement] is stated, through one [cc_red] wrapper.
+
+    The reduction of the type is an INPUT, since it is the case analysis of the
+    eventual reflexivity theorem that produces it; the subject does not reduce
+    at all, being a weak head normal form already.  What the wrapper adds is
+    that nothing else is needed: [retype_along_red] moves the subject's typing
+    along the type's reduction, and the branch lemma then applies at the
+    reduced type. *)
+Lemma refl_check_of_whnf {Γ t A S s} :
+  whnf Σ Γ t ->
+  Σ ;;; Γ |- A : tSort s ->
+  red_typed typing Σ Γ (tSort s) A (tSort S) ->
+  Σ ;;; Γ |- t : A ->
+  (Σ ;;; Γ |- t : tSort S -> Σ ;;; Γ ⊢ t ≤D[Conv] t : tSort S) ->
+  Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
+Proof using wfΣ hO2.
+  intros w hA rA h k.
+  pose proof (h' := retype_along_red hO2 rA _ h).
+  eapply cc_red.
+  - exact hA.
+  - exact rA.
+  - apply whnf_tSort.
+  - apply red_typed_refl. exact h'.
+  - exact w.
+  - apply red_typed_refl. exact h'.
+  - exact w.
+  - exact (k h').
+Qed.
+
+(** [cd_Sort] at the checking layer. *)
+Lemma refl_at_sort_check {Γ s0 A S s} :
+  Σ ;;; Γ |- A : tSort s ->
+  red_typed typing Σ Γ (tSort s) A (tSort S) ->
+  Σ ;;; Γ |- tSort s0 : A ->
+  Σ ;;; Γ ⊢ tSort s0 ≤A[Conv] tSort s0 : A.
+Proof using wfΣ hSortChain hO2.
+  intros hA rA h.
+  eapply refl_check_of_whnf; [apply whnf_tSort|exact hA|exact rA|exact h|].
+  intro h'. exact (refl_at_sort h').
+Qed.
+
+(** The [cd_Prod] branch, and it costs NOTHING the [cd_Sort] branch did not
+    already cost.
+
+    [cd_Prod] mirrors [type_Prod] premise for premise, so [prod_type] of
+    Conversion/PCUICWhnfTypeShape.v carries what the rule wants at the base of
+    its chain and [prod_type_chain] hands it back: the two sorts, the
+    [lift_typing] of the domain, the typing of the codomain in the extended
+    context, and a [sort_chain] from [Sort.sort_of_product s1 s2] for the rest.
+    So the universe bound is [hSortChain] again, at a different base sort,
+    which is why that statement was generalised away from [Sort.super].
+
+    The two comparison premises are reflexivity at the domain and at the
+    codomain, both STRICT SUBTERMS of the subject, the second under the
+    product's own binder, so they are the recursion and not a new assumption;
+    the measure note above [AlgoReflStatement] covers passing under a binder. *)
+Lemma refl_at_prod {Γ na a b S} :
+  Σ ;;; Γ |- tProd na a b : tSort S ->
+  Σ ;;; Γ ⊢ tProd na a b ≤D[Conv] tProd na a b : tSort S.
+Proof using wfΣ hSortChain hRefl.
+  intro h.
+  destruct (prod_type_chain (typing_prod_type h na a b eq_refl))
+    as [s1 [s2 [ha [hb ch]]]].
+  pose proof (hacopy := ha).
+  destruct hacopy as (_ & s1' & hA & es1 & hrel1).
+  cbn in hA, es1. subst s1'.
+  apply (cd_Prod typing Σ Γ Conv na na a a b b s1 s2 S).
+  - reflexivity.
+  - exact ha.
+  - exact ha.
+  - exact (wf_sort_product (typing_wf_sort wfΣ hA) (typing_wf_sort wfΣ hb)).
+  - exact (typing_wf_sort wfΣ h).
+  - exact (hSortChain Γ (Sort.sort_of_product s1 s2) S ch).
+  - exact (hRefl Γ a (tSort s1) hA).
+  - exact (hRefl (Γ ,, vass na a) b (tSort s2) hb).
+Qed.
+
+(** [cd_Prod] at the checking layer, through the same wrapper. *)
+Lemma refl_at_prod_check {Γ na a b A S s} :
+  Σ ;;; Γ |- A : tSort s ->
+  red_typed typing Σ Γ (tSort s) A (tSort S) ->
+  Σ ;;; Γ |- tProd na a b : A ->
+  Σ ;;; Γ ⊢ tProd na a b ≤A[Conv] tProd na a b : A.
+Proof using wfΣ hSortChain hRefl hO2.
+  intros hA rA h.
+  eapply refl_check_of_whnf; [apply whnf_tProd|exact hA|exact rA|exact h|].
+  intro h'. exact (refl_at_prod h').
+Qed.
+
+(* ========================================================================== *)
+(** * Reflexivity at the NEUTRAL judgement                                    *)
+(*                                                                            *)
+(*  Three of the seven [cn_*] rules conclude at the DECLARATION's own type,    *)
+(*  exactly where their [type_*] counterpart concludes, so they need the base  *)
+(*  of the typing chain and nothing about its endpoint: no residue at all,     *)
+(*  unlike [cd_Sort] and [cd_Prod], whose rules conclude at an arbitrary sort  *)
+(*  under a bound.  [cn_Rel] is the fourth and is already discharged, by       *)
+(*  [refl_at_tRel] below.                                                     *)
+(*                                                                            *)
+(*  The other three, [cn_App], [cn_Case] and [cn_Proj], are a different        *)
+(*  species: each compares a SUBTERM at the [~W] layer, so each needs the      *)
+(*  neutral recursion to return an inferred type and then needs that type      *)
+(*  related to the one inversion gives, which is (O14).  See the note at the   *)
+(*  end of this block.                                                        *)
+(* ========================================================================== *)
+
+(** Reflexivity of the mfixpoint comparison, from the two [All]s that
+    [type_Fix] and [type_CoFix] already carry.  Both components are the
+    recursion at a strict subterm, the body under the fixpoint's own context
+    extension. *)
+Lemma refl_mfixpoint {Γ mfix} :
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+  cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix.
+Proof using hRefl.
+  intros hty hbody.
+  eapply All_All2; [exact (All_prod _ _ _ _ hty hbody)|].
+  intros d [ht hb].
+  destruct ht as (_ & s & hdty & _). cbn in hdty.
+  destruct hb as (hdbody & _). cbn in hdbody.
+  exists s.
+  split; [exact (hRefl Γ d.(dtype) (tSort s) hdty)|].
+  split; [exact (hRefl (Γ ,,, fix_context mfix) d.(dbody) _ hdbody)|].
+  split; reflexivity.
+Qed.
+
+(** [cn_Const].  The rule concludes at [cst_type@[u]], which is [type_Const]'s
+    own conclusion, so the chain's endpoint plays no part. *)
+Lemma refl_ne_const {Γ c u T} :
+  Σ ;;; Γ |- tConst c u : T ->
+  ∑ decl, Σ ;;; Γ ⊢ tConst c u ~N[Conv] tConst c u ▹ decl.(cst_type)@[u].
+Proof using Type.
+  intro h.
+  destruct (typing_const_base h c u eq_refl) as [decl [wfΓ [hdecl hcu]]].
+  exists decl.
+  apply (cn_Const typing Σ Γ Conv c decl u u wfΓ hdecl hcu hcu).
+  reflexivity.
+Qed.
+
+(** [cn_Fix].  Same shape: [decl.(dtype)] is [type_Fix]'s conclusion. *)
+Lemma refl_ne_fix {Γ mfix idx T} :
+  Σ ;;; Γ |- tFix mfix idx : T ->
+  ∑ decl, Σ ;;; Γ ⊢ tFix mfix idx ~N[Conv] tFix mfix idx ▹ decl.(dtype).
+Proof using hRefl.
+  intro h.
+  destruct (typing_fix_base h mfix idx eq_refl)
+    as [decl [wfΓ [hguard [hnth [hty [hbody hwf]]]]]].
+  exists decl.
+  exact (cn_Fix typing Σ Γ Conv mfix mfix idx decl hnth wfΓ hguard hguard
+           hty hbody hty hbody hwf hwf (refl_mfixpoint hty hbody)).
+Qed.
+
+(** [cn_CoFix].  The rule is UNREACHABLE, a bare [tCoFix] not being [whne];
+    the branch is proved anyway so that the case analysis is total without a
+    separate unreachability argument. *)
+Lemma refl_ne_cofix {Γ mfix idx T} :
+  Σ ;;; Γ |- tCoFix mfix idx : T ->
+  ∑ decl, Σ ;;; Γ ⊢ tCoFix mfix idx ~N[Conv] tCoFix mfix idx ▹ decl.(dtype).
+Proof using hRefl.
+  intro h.
+  destruct (typing_cofix_base h mfix idx eq_refl)
+    as [decl [wfΓ [hguard [hnth [hty [hbody hwf]]]]]].
+  exists decl.
+  exact (cn_CoFix typing Σ Γ Conv mfix mfix idx decl hnth wfΓ hguard hguard
+           hty hbody hty hbody hwf hwf (refl_mfixpoint hty hbody)).
+Qed.
+
+(** The step the other three [cn_*] rules all need: a [~N] derivation exposes
+    its inferred type at the [~W] layer.  [conv_ne_subject_typed] of
+    Conversion/PCUICAlgoConvEta.v types the SUBJECT at the inferred type,
+    [hValid] gives that type a sort, and [hWhnfOf] reduces it; [cnw_red] is
+    then the rule.  Nothing here is about reflexivity. *)
+Lemma ne_to_ne_whnf {Γ pb t u B} :
+  Σ ;;; Γ ⊢ t ~N[Conv] u ▹ B -> ∑ M, Σ ;;; Γ ⊢ t ~W[pb] u ▹ M.
+Proof using wfΣ hO2 hValid hWhnfOf.
+  intro h.
+  assert (ht : Σ ;;; Γ |- t : B) by (eapply conv_ne_subject_typed; eassumption).
+  destruct (hValid _ _ _ ht) as (s & hB).
+  destruct (hWhnfOf Γ (tSort s) B hB) as (M & rB & wM).
+  exists M. exact (cnw_red typing Σ Γ pb t u B M s h hB rB wM).
+Qed.
+
+(** [cn_Proj], given the neutral recursion.  The scrutinee's inferred type is
+    whatever the recursion returns; [NeutralIndTypeStatement] is what turns it
+    into the inductive application the rule wants, and [complete_Proj] below
+    already takes that statement for (O8)'s own projection case.  So this
+    branch costs the recursion and NOTHING that was not already on the bill. *)
+Lemma refl_ne_proj (hReflNe : AlgoReflNeStatement Σ)
+  (hNeInd : NeutralIndTypeStatement Σ) {Γ p c T} :
+  whne Σ Γ c -> Σ ;;; Γ |- tProj p c : T ->
+  ∑ B, Σ ;;; Γ ⊢ tProj p c ~N[Conv] tProj p c ▹ B.
+Proof using wfΣ hO2 hValid hWhnfOf.
+  intros w h.
+  destruct (inversion_Proj h)
+    as (ui & mdecl & idecl & cdecl & pdecl & args & hdecl & hc & hlen & _).
+  destruct (hReflNe Γ c _ w hc) as [B hne].
+  destruct (ne_to_ne_whnf (pb := Conv) hne) as [M hW].
+  destruct (hNeInd Γ c c p.(proj_ind) ui args M w w hc hW)
+    as (univ' & args' & eM & elen & hcM).
+  subst M.
+  eexists.
+  exact (cn_Proj typing Σ Γ Conv p c c univ' mdecl idecl cdecl pdecl args'
+           hdecl (eq_trans elen hlen) hW).
 Qed.
 
 

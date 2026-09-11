@@ -3,9 +3,9 @@
    half (upstream lines 1 to 925).  Dropped: red1_rename, red_rename,
    conv_renameP and cumul_renameP, which rest on the reduction theory this
    branch does not have; the typed conversion analogue is a separate stage.
-   Added at the end: the four lemmas commit b031d484 had to leave out of
-   Conversion/PCUICOnFreeVarsConv.v because they depend on urenaming_context
-   and rename_inst_case_context, and the analysis of make_projections. *)
+   Added at the end: the four lemmas that Conversion/PCUICOnFreeVarsConv.v
+   cannot carry, because they depend on urenaming_context and
+   rename_inst_case_context, and the analysis of make_projections. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -938,9 +938,8 @@ End Renaming2.
 (** ** Lemmas held back from [Conversion/PCUICOnFreeVarsConv.v]
 
     The four lemmas below are stated over [on_free_vars] but their proofs need
-    [urenaming_context] and [rename_inst_case_context], which live here.  They
-    were dropped from PCUICOnFreeVarsConv in commit b031d484 with a comment
-    pointing at this file. *)
+    [urenaming_context] and [rename_inst_case_context], which live here, so
+    they are held back from PCUICOnFreeVarsConv and stated here instead. *)
 
 Lemma urename_on_free_vars_shift P Γ Δ f u (Ξ : context) :
    let sP := shiftnP #|Γ| P in
@@ -1021,26 +1020,22 @@ Defined.
     with [proj_list] the projections already built for the tail of [ctx_args],
     and whose single branch is [mk_branch bctx (tRel (#|ctx| - S #|ctx_args|))].
 
-    Historical note.  Before the [lift0 #|pcontext|] fix landed in
-    [make_projections], the commutation lemma below was not statable at all,
-    and this file carried a machine-checked refutation of it
-    ([rename_make_projections_no_uniform_rhs]) saying so: already for
-    [#|ctx_args| = 2] there was no pair of renamings [r0], [r1] making the
-    image of [make_projections] under [rename S] equal to the
-    [make_projections] of the renamed arguments.  The reason was that
-    [proj_list] occurred at two different binder depths, once as the tail of
-    the list being built, in the ambient scope, and once inside [preturn],
-    which [rename] traverses under [shiftn #|p.(pcontext)| f]; the discrepancy
-    grew by another [#|pcontext|] at each level of the recursion, and the same
-    applied to [c], to [pparams] and to the [ctx_args] entries.
-    [on_free_vars] escaped this because a predicate can be re-run at
-    [shiftnP #|pcontext| P] (that is what the [down_closedP] hypothesis of
-    [on_free_vars_make_projections] buys); an equation has no such escape
-    hatch.  The refutation was about the old definition and has been deleted:
-    the added lift removes the obstruction, since [rename (shiftn k f)]
-    commutes with [lift0 k] ([rename_shiftnk]), so every occurrence of
-    [proj_list], of [c] and of [pparams], at every depth, is renamed by the
-    same [f].  The lemma now holds with no side condition beyond the two
+    The [lift0 #|pcontext|] is what makes the commutation lemma below
+    statable at all.  Without it, [proj_list] occurs at two different binder
+    depths, once as the tail of the list being built, in the ambient scope, and
+    once inside [preturn], which [rename] traverses under
+    [shiftn #|p.(pcontext)| f]; the discrepancy grows by another [#|pcontext|]
+    at each level of the recursion, and the same applies to [c], to [pparams]
+    and to the [ctx_args] entries.  No pair of renamings [r0], [r1] can then
+    make the image of [make_projections] under [rename S] equal to the
+    [make_projections] of the renamed arguments, already at
+    [#|ctx_args| = 2].  [on_free_vars] escapes this because a predicate can be
+    re-run at [shiftnP #|pcontext| P] (that is what the [down_closedP]
+    hypothesis of [on_free_vars_make_projections] buys); an equation has no
+    such escape hatch.  With the lift, [rename (shiftn k f)] commutes with
+    [lift0 k] ([rename_shiftnk]), so every occurrence of [proj_list], of [c]
+    and of [pparams], at every depth, is renamed by the
+    same [f].  The lemma holds with no side condition beyond the two
     length constraints, and [ctx_args] is renamed by [rename_context], which
     is exactly the pointwise renaming the entries need: [rename_context_alt]
     renames the [i]-th declaration by [shiftn (#|ctx_args| - S i) f], the

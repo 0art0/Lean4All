@@ -461,7 +461,7 @@ Proof using wfΣ hO2.
   - now apply cumul_Refl.
   - eapply cumul_Trans; [| |exact ih].
     + exact (wf_local_closed_context (typing_wf_local ht)).
-    + eapply cumul_Sym, cumul_Sym. exact (hO2 Σ Γ t v (tSort s) wfΣ ht r).
+    + eapply cumul_Sym, cumul_Sym. exact (hO2 Σ wfΣ Γ t v (tSort s) ht r).
 Qed.
 
 (** Both sides of a comparison AT A SORT are types at that sort.  Free: the

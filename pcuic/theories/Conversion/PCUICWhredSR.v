@@ -76,7 +76,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICGlobalEnv PCUICSubstitution PCUICWeakeningTyp PCUICValidity
-     PCUICIotaTyping PCUICCumulTyping PCUICRenameTyp PCUICNormal PCUICAlgoConv
+     PCUICIotaTyping PCUICOpenStatementsCore PCUICCumulTyping PCUICRenameTyp
+     PCUICNormal PCUICAlgoConv
      PCUICAlgoConvSound PCUICSN PCUICWhnfProgress.
 
 From Equations Require Import Equations.
@@ -91,16 +92,18 @@ Implicit Types (cf : checker_flags).
 (** * What subject reduction for the strategy needs                           *)
 (*                                                                            *)
 (*  One field per fact that is not proved on this branch.  Ten of the         *)
-(*  thirteen are the fields of [PCUICCumulTyping.cumul_typing_gaps],          *)
-(*  verbatim; the other three are (O2), beta, and the [wh_iota_irrel] index   *)
-(*  fact.  See [whred_sr_gaps_of_gaps].                                       *)
+(*  thirteen are statements of PCUICOpenStatementsCore.v and so are the same   *)
+(*  assumptions [PCUICCumulTyping.cumul_typing_gaps] bundles, now by NAME      *)
+(*  rather than by a hand copy annotated "verbatim"; the equality is type      *)
+(*  checked in [whred_sr_gaps_of_gaps].  The other three are (O2), the         *)
+(*  [wh_iota_irrel] index fact, and validity.                                 *)
 (* ========================================================================== *)
 
 Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
   (** Validity, modulo its own residue at the five global heads.  Used by
       [wh_zeta] and by the two congruences that have to sort the type they
-      move away from.  This is [cumul_typing_gaps.gaps_validity]. *)
+      move away from.  (G1). *)
   wsr_validity : validity_global Σ ;
 
   (** (O2) at [whred1]: a strategy step is a typed conversion at the same type
@@ -108,86 +111,33 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
       three congruences that move the type index need in order to move it.
       Note that it is NOT enough on its own: it gives a conversion of the
       SUBTERM, and the type index is a function of that subterm. *)
-  wsr_step_conv : forall Γ t v A,
-      Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t ⇝w v ->
-      cumulSpec0 typing Σ Γ Conv t v A ;
+  wsr_step_conv : Whred1CumulSpecAtStatement Σ ;
 
-  (** [wh_beta].  Under induction on typing the redex arrives as [type_App]'s
-      conclusion, so the lambda is typed at the application's product, not at
-      one of its own, and closing the case needs inversion of a [tLambda]
-      typing, injectivity of [tProd] for [cumulSpec0] and congruence of
-      substitution.  The note on [beta_obligation] in
-      Conversion/PCUICAlgoConvSound.v says why none of the three is available;
-      this field is that obligation with the conversion replaced by the
-      retyping it is used for. *)
-  wsr_beta : forall Γ na A b a T,
-      Σ ;;; Γ |- tApp (tLambda na A b) a : T ->
-      Σ ;;; Γ |- b {0 := a} : T ;
+  (** [wh_beta].  (G9). *)
+  wsr_beta : BetaRhsStatement Σ ;
 
-  (** [wh_fix].  [cumul_typing_gaps.gaps_fix_rhs], verbatim. *)
-  wsr_fix : forall Γ mfix idx args narg fn arg Targ T,
-      Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
-      unfold_fix mfix idx = Some (narg, fn) ->
-      is_constructor narg args = true ->
-      nth_error args narg = Some arg ->
-      Σ ;;; Γ |- arg : Targ ->
-      is_relevant typing Σ Γ Targ ->
-      Σ ;;; Γ |- mkApps fn args : T ;
+  (** [wh_fix].  (G2b). *)
+  wsr_fix : FixRhsStatement Σ ;
 
-  (** [wh_cofix_case].  [cumul_typing_gaps.gaps_cofix_case_rhs], verbatim.
-      Unlike a fixpoint, a cofixpoint only unfolds under an eliminator, so
-      there is no conversion between the two scrutinees to appeal to and the
-      whole elimination has to be retyped at once. *)
-  wsr_cofix_case : forall Γ ip p mfix idx args narg fn brs T,
-      Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
-      unfold_cofix mfix idx = Some (narg, fn) ->
-      Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ;
+  (** [wh_cofix_case].  (G2c).  Unlike a fixpoint, a cofixpoint only unfolds
+      under an eliminator, so there is no conversion between the two
+      scrutinees to appeal to and the whole elimination has to be retyped at
+      once. *)
+  wsr_cofix_case : CoFixCaseRhsStatement Σ ;
 
-  (** [wh_cofix_proj].  [cumul_typing_gaps.gaps_cofix_proj_rhs], verbatim. *)
-  wsr_cofix_proj : forall Γ p mfix idx args narg fn T,
-      Σ ;;; Γ |- tProj p (mkApps (tCoFix mfix idx) args) : T ->
-      unfold_cofix mfix idx = Some (narg, fn) ->
-      Σ ;;; Γ |- tProj p (mkApps fn args) : T ;
+  (** [wh_cofix_proj].  (G2d). *)
+  wsr_cofix_proj : CoFixProjRhsStatement Σ ;
 
-  (** [wh_iota].  [cumul_typing_gaps.gaps_iota_rhs], verbatim, which is
-      exactly the statement [PCUICIotaTyping.iota_rhs_typing] proves modulo
-      the constructor spine. *)
-  wsr_iota : forall Γ ci mdecl idecl c ui args p ps brs br indices,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-      Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
-             : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-      Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-      case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl indices predctx ->
-      case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-      nth_error brs c = Some br ->
-      #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-      Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
-             : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]) ;
+  (** [wh_iota].  (G2a), which is exactly what
+      [PCUICIotaTyping.iota_rhs_typing] proves modulo the constructor
+      spine. *)
+  wsr_iota : IotaRhsStatement Σ ;
 
-  (** [wh_iota_irrel].  [cumul_typing_gaps.gaps_iota_irrel_rhs], verbatim.
-      The rule was added to [whred1] because a well typed match on a
-      constructor spine of IRRELEVANT scrutinee type otherwise neither steps
-      nor is a normal form; see the header of Conversion/PCUICNormal.v. *)
-  wsr_iota_irrel : forall Γ ci mdecl idecl cdecl indices c p brs br s,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-      let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-      let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                          p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                          cbty.1 cbty.1) in
-      Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
-      is_irrelevant typing Σ Γ
-        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-      nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-      nth_error brs 0 = Some br ->
-      cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
-        (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-      Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]) ;
+  (** [wh_iota_irrel].  (G2a').  The rule was added to [whred1] because a
+      well typed match on a constructor spine of IRRELEVANT scrutinee type
+      otherwise neither steps nor is a normal form; see the header of
+      Conversion/PCUICNormal.v. *)
+  wsr_iota_irrel : IotaIrrelRhsStatement Σ ;
 
   (** What moves [wh_iota_irrel]'s own two premises onto [type_Case]'s index
       list.  It is [PCUICAlgoConvSound.iota_irrel_indices_independent], which
@@ -195,52 +145,23 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
       [relevance_indices_independent] is assumed for [wh_iota]. *)
   wsr_iota_irrel_indices : iota_irrel_indices_independent Σ ;
 
-  (** [wh_proj].  [cumul_typing_gaps.gaps_proj_rhs], verbatim, which is what
-      [PCUICIotaTyping.proj_rhs_typing] proves modulo the constructor
-      spine. *)
-  wsr_proj : forall Γ p args u arg T,
-      Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
-      nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-      Σ ;;; Γ |- arg : T ;
+  (** [wh_proj].  (G2e), which is what [PCUICIotaTyping.proj_rhs_typing]
+      proves modulo the constructor spine. *)
+  wsr_proj : ProjRhsStatement Σ ;
 
   (** [wh_fix_arg], the congruence at the recursive argument of a fixpoint:
       [type_App] concludes at [B {0 := a}] and the step is inside [a].
-      [cumul_typing_gaps.gaps_conv_subst0], verbatim. *)
-  wsr_conv_subst0 : forall Γ na A B s u u',
-      Σ ;;; Γ ,, vass na A |- B : tSort s ->
-      cumulSpec0 typing Σ Γ Conv u u' A ->
-      cumulSpec0 typing Σ Γ Conv (B {0 := u}) (B {0 := u'}) (tSort s) ;
+      (G4). *)
+  wsr_conv_subst0 : ConvSubst0Statement Σ ;
 
-  (** [wh_proj_c], the congruence at the eliminee of a projection.
-      [cumul_typing_gaps.gaps_conv_subst_proj], verbatim. *)
-  wsr_conv_subst_proj : forall Γ ind ui args c c' pty s,
-      Σ ;;; Γ |- c : mkApps (tInd ind ui) args ->
-      cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd ind ui) args) ->
-      Σ ;;; Γ |- subst0 (c :: List.rev args) pty : tSort s ->
-      cumulSpec0 typing Σ Γ Conv (subst0 (c :: List.rev args) pty)
-        (subst0 (c' :: List.rev args) pty) (tSort s) ;
+  (** [wh_proj_c], the congruence at the eliminee of a projection.  (G5). *)
+  wsr_conv_subst_proj : ConvSubstProjStatement Σ ;
 
   (** [wh_case], the congruence at the scrutinee: [type_Case] concludes at
       [mkApps ptm (indices ++ [c])], which mentions the scrutinee, so the new
-      case expression has to be typed at the OLD index.
-      [cumul_typing_gaps.gaps_Case_right], verbatim; only the instance with
-      [p' = p] and [brs' = brs] is used here. *)
-  wsr_case_index : forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-      Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-      case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl indices predctx ->
-      case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-      cumul_predicate (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
-        (compare_universe Σ Conv) Γ p p' pty ps ->
-      cumulSpec0 typing Σ Γ Conv c c'
-        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-      cumul_branches (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
-        Γ p brs brs' typs ->
-      Σ ;;; Γ |- tCase ci p' c' brs' : mkApps ptm (indices ++ [c])
+      case expression has to be typed at the OLD index.  (G8); only the
+      instance with [p' = p] and [brs' = brs] is used here. *)
+  wsr_case_index : CaseRightStatement Σ
 }.
 
 Arguments wsr_validity {cf Σ} _.
@@ -497,30 +418,13 @@ Definition whred_sr_gaps_of_gaps
     the same [validity_global] the record already carries. *)
 Lemma wsr_iota_of_spine (hv : validity_global Σ)
   (bss : branch_spine_subst_stmt Σ) :
-  forall Γ ci mdecl idecl c ui args p ps brs br indices,
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
-           : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-    case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-      typing Σ Γ ci p ps mdecl idecl indices predctx ->
-    case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-      typing Σ Γ ci p ps mdecl idecl ptm brs ->
-    nth_error brs c = Some br ->
-    #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-    Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
-           : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]).
+  IotaRhsStatement Σ.
 Proof using wfΣ.
   exact (iota_rhs_typing (wfΣ := wfΣ) hv bss).
 Qed.
 
 Lemma wsr_proj_of_spine (pat : proj_arg_typing_stmt Σ) :
-  forall Γ p args u arg T,
-    Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
-    nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-    Σ ;;; Γ |- arg : T.
+  ProjRhsStatement Σ.
 Proof using wfΣ.
   exact (proj_rhs_typing (wfΣ := wfΣ) pat).
 Qed.

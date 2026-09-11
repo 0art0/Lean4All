@@ -111,11 +111,6 @@ Local Open Scope type_scope.
 (** * Adapters for the nested premises                                        *)
 (* ========================================================================== *)
 
-Lemma All3_app {A B C} {R : A -> B -> C -> Type} {l1 l2 l1' l2' l1'' l2''} :
-  All3 R l1 l1' l1'' -> All3 R l2 l2' l2'' ->
-  All3 R (l1 ++ l2) (l1' ++ l2') (l1'' ++ l2'').
-Proof. induction 1; cbn; [trivial|]. intro h. constructor; auto. Qed.
-
 Lemma Alli_mapi_rec_All3 {A} {f g h : nat -> A -> term} {Q : term -> term -> term -> Type}
   {n} {l : list A} :
   Alli (fun i x => Q (f i x) (g i x) (h i x)) n l ->
@@ -641,10 +636,9 @@ Context (vg : validity_gaps Σ)
 
 Definition gv : validity_global Σ := validity_global_of_gaps vg.
 
-Lemma whred1_cumulSpec Γ t u A :
-  Σ ;;; Γ |- t : A -> whred1 Σ Γ t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
+Lemma whred1_cumulSpec : Whred1CumulSpecAtStatement Σ.
 Proof.
-  intros ht r.
+  intros Γ t u A ht r.
   exact (whred1_cumulSpec_gen Σ Γ t A ht wfΣ gv hbeta hrel hirrel u r).
 Qed.
 
@@ -1001,7 +995,7 @@ Lemma O2_whred1_cumulSpec {cf : checker_flags}
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
-  intros Σ Γ t u A wfΣ ht r.
+  intros Σ wfΣ Γ t u A ht r.
   now eapply (@whred1_cumulSpec cf Σ wfΣ (vg Σ wfΣ) (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
 Qed.
 

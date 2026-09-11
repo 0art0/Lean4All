@@ -71,7 +71,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICContextSubst PCUICSubslet PCUICSubstitution
-     PCUICEquality PCUICGlobalEnv PCUICWeakeningEnv PCUICRenameTyp PCUICValidity.
+     PCUICEquality PCUICGlobalEnv PCUICWeakeningEnv PCUICRenameTyp PCUICValidity
+     PCUICOpenStatementsCore.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -140,22 +141,9 @@ Context (hvalidity : validity_global Σ).
 Context (branch_spine_subst : branch_spine_subst_stmt Σ).
 
 (** The statement is [cumul_typing_gaps.gaps_iota_rhs], verbatim. *)
-Lemma iota_rhs_typing Γ ci mdecl idecl c ui args p ps brs br indices :
-  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
-         : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-  case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-    typing Σ Γ ci p ps mdecl idecl indices predctx ->
-  case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-    typing Σ Γ ci p ps mdecl idecl ptm brs ->
-  nth_error brs c = Some br ->
-  #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
-         : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]).
+Lemma iota_rhs_typing : IotaRhsStatement Σ.
 Proof using wfΣ hvalidity branch_spine_subst.
+  intros Γ ci mdecl idecl c ui args p ps brs br indices.
   intros predctx ptm isdecl hc hret hside hbrs hnth hargs.
   (* the branch's own data, at index [c] of [ind_ctors] *)
   destruct hbrs as [wfbrs brs_ty].
@@ -281,11 +269,9 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (proj_arg_typing : proj_arg_typing_stmt Σ).
 
 (** The statement is [cumul_typing_gaps.gaps_proj_rhs], verbatim. *)
-Lemma proj_rhs_typing Γ (p : projection) args u arg T :
-  Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
-  nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-  Σ ;;; Γ |- arg : T.
+Lemma proj_rhs_typing : ProjRhsStatement Σ.
 Proof using wfΣ proj_arg_typing.
+  intros Γ p args u arg T.
   intros hproj hnth.
   destruct (inversion_Proj hproj)
     as (ui & mdecl & idecl & cdecl & pdecl & args' & hdecl & hc & hlen & hret).
@@ -403,23 +389,9 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (iota_irrel_rhs : iota_irrel_rhs_stmt Σ).
 
 (** The statement is [cumul_typing_gaps.gaps_iota_irrel_rhs], verbatim. *)
-Lemma iota_irrel_rhs_typing Γ ci mdecl idecl cdecl indices c p brs br s :
-  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-  let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-  let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-  let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                      p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                      cbty.1 cbty.1) in
-  Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
-  is_irrelevant typing Σ Γ
-    (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-  nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-  nth_error brs 0 = Some br ->
-  cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
-    (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-  Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]).
+Lemma iota_irrel_rhs_typing : IotaIrrelRhsStatement Σ.
 Proof using wfΣ iota_irrel_rhs.
+  intros Γ ci mdecl idecl cdecl indices c p brs br s.
   intros predctx ptm ci_br cbty get_proj hcase hirr hcd hbr hconv.
   destruct (iota_irrel_rhs Γ ci mdecl idecl cdecl indices c p brs br s
               hcase hirr hcd hbr hconv) as (isdecl & hlifted & hsub).

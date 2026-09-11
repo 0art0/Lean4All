@@ -3,6 +3,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICCumulativitySpec PCUICTyping
+  PCUICOpenStatementsCore
   PCUICUnivSubst
   PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICSubstitution
   PCUICContextConversionTyp PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
@@ -319,144 +320,31 @@ Qed.
 
 Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
-  (** (G1) Validity, itself modulo its own residue at the five global heads
-      ([PCUICValidity.validity_global]).  Closes the left halves of cases 17
-      ([cumul_beta]) and 18 ([cumul_zeta]) and the right halves of cases 10
-      ([cumul_Lambda]) and 12 ([cumul_LetIn]), and supplies the sort that
-      case 14 ([cumul_Proj]) compares its two projection types at. *)
+  (** (G1) Validity, itself modulo its own residue at the five global heads.
+      Closes the left halves of cases 17 ([cumul_beta]) and 18 ([cumul_zeta])
+      and the right halves of cases 10 ([cumul_Lambda]) and 12
+      ([cumul_LetIn]), and supplies the sort that case 14 ([cumul_Proj])
+      compares its two projection types at. *)
   gaps_validity : validity_global Σ ;
 
   (** (G2a) to (G2e).  The five right halves whose right-hand side is a reduct
-      of the left-hand side, one field each.
+      of the left-hand side, one field each, plus (G2a') for iota at an
+      irrelevant type.  Cases 19 to 23 and 26. *)
+  gaps_iota_rhs : IotaRhsStatement Σ ;
+  gaps_iota_irrel_rhs : IotaIrrelRhsStatement Σ ;
+  gaps_fix_rhs : FixRhsStatement Σ ;
+  gaps_cofix_case_rhs : CoFixCaseRhsStatement Σ ;
+  gaps_cofix_proj_rhs : CoFixProjRhsStatement Σ ;
+  gaps_proj_rhs : ProjRhsStatement Σ ;
 
-      One field of subject reduction for a step of [red1] would cover all
-      five, and would be far more than any of them needs: [red1] also has
-      beta, zeta, delta, eta and every congruence, and none of those arises
-      here.  Each field below asks only that THIS rule's right-hand side has
-      the type its left-hand side has, under exactly this rule's own premises,
-      so what is missing is visible per rule rather than hidden behind one
-      theorem.
-      Note also that no conversion step is involved in any of them: the type
-      index is literally the same on both sides, so [cumul_Cumul] is of no use
-      and the content is entirely the retyping. *)
+  (** (G4) and (G5), the substitution congruence for typed conversion at one
+      hole, in the two shapes case 9 ([cumul_App], right) and case 14
+      ([cumul_Proj], right) need it. *)
+  gaps_conv_subst0 : ConvSubst0Statement Σ ;
+  gaps_conv_subst_proj : ConvSubstProjStatement Σ ;
 
-  (** (G2a) Iota.  The branch body, substituted, has the type the whole case
-      has.  [case_branch_typing] types [br.(bbody)] at [(case_branch_type ...).2]
-      in the branch context, so this is a substitution and spine obligation,
-      not an inversion one. *)
-  gaps_iota_rhs : forall Γ ci mdecl idecl c ui args p ps brs br indices,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-      Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
-             : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-      Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-      case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl indices predctx ->
-      case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-      nth_error brs c = Some br ->
-      #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-      Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
-             : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]) ;
-
-  (** (G2a') Iota at an IRRELEVANT type.  Same shape as (G2a), for the rule
-      that projects the single branch instead of selecting one. *)
-  gaps_iota_irrel_rhs : forall Γ ci mdecl idecl cdecl indices c p brs br s,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-      let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-      let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                          p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                          cbty.1 cbty.1) in
-      Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
-      is_irrelevant typing Σ Γ
-        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-      nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-      nth_error brs 0 = Some br ->
-      cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
-        (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-      Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]) ;
-
-  (** (G2b) Fix unfolding.  All of the rule's guard premises are kept, so the
-      field is as weak as the rule allows. *)
-  gaps_fix_rhs : forall Γ mfix idx args narg fn arg Targ T,
-      Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
-      unfold_fix mfix idx = Some (narg, fn) ->
-      is_constructor narg args = true ->
-      nth_error args narg = Some arg ->
-      Σ ;;; Γ |- arg : Targ ->
-      is_relevant typing Σ Γ Targ ->
-      Σ ;;; Γ |- mkApps fn args : T ;
-
-  (** (G2c) CoFix unfolding, under a case. *)
-  gaps_cofix_case_rhs : forall Γ ip p mfix idx args narg fn brs T,
-      Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
-      unfold_cofix mfix idx = Some (narg, fn) ->
-      Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ;
-
-  (** (G2d) CoFix unfolding, under a projection. *)
-  gaps_cofix_proj_rhs : forall Γ p mfix idx args narg fn T,
-      Σ ;;; Γ |- tProj p (mkApps (tCoFix mfix idx) args) : T ->
-      unfold_cofix mfix idx = Some (narg, fn) ->
-      Σ ;;; Γ |- tProj p (mkApps fn args) : T ;
-
-  (** (G2e) Projection.  This one IS an inversion: the argument's type has to
-      be read off the constructor spine. *)
-  gaps_proj_rhs : forall Γ p args u arg T,
-      Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
-      nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-      Σ ;;; Γ |- arg : T ;
-
-  (** (G4) Typed conversion is a congruence for substitution, at one hole.
-      This is the rule [cumulSpec0] does not have and that [cumul_Cumul]
-      cannot manufacture; it is the whole of what case 9 ([cumul_App], right)
-      is missing, the rest of that half being [type_App], [substitution0] and
-      [PCUICValidity.inversion_Prod_codom]. *)
-  gaps_conv_subst0 : forall Γ na A B s u u',
-      Σ ;;; Γ ,, vass na A |- B : tSort s ->
-      cumulSpec0 typing Σ Γ Conv u u' A ->
-      cumulSpec0 typing Σ Γ Conv (B {0 := u}) (B {0 := u'}) (tSort s) ;
-
-  (** (G5) The same congruence in the shape case 14 ([cumul_Proj], right)
-      needs it: the projection's type is substituted with the scrutinee and
-      the reversed parameter spine, and only the scrutinee moves.  It is a
-      separate field because [c :: List.rev args] is a substitution for the
-      projection's context, and exhibiting it as one is the spine machinery
-      this branch does not have. *)
-  gaps_conv_subst_proj : forall Γ ind ui args c c' pty s,
-      Σ ;;; Γ |- c : mkApps (tInd ind ui) args ->
-      cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd ind ui) args) ->
-      Σ ;;; Γ |- subst0 (c :: List.rev args) pty : tSort s ->
-      cumulSpec0 typing Σ Γ Conv (subst0 (c :: List.rev args) pty)
-        (subst0 (c' :: List.rev args) pty) (tSort s) ;
-
-  (** (G8) Case 13 ([cumul_Case], right), again with exactly the rule's
-      premises.  Retyping [tCase ci p' c' brs'] asks for the whole of
-      [case_side_conditions] and [case_branch_typing] transported from [p] to
-      [p'] along the predicate conversion, and the two instantiated case
-      contexts are built by substituting the two parameter lists into the same
-      declaration context, so relating them declaration by declaration (which
-      is what [context_cumulativity_typing] would then consume) is a
-      substitution/spine lemma; the conclusion type is built from [p], so
-      validity is needed for the final [type_Cumul] as well. *)
-  gaps_Case_right : forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
-      let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-      declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-      Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-      case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl indices predctx ->
-      case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-      cumul_predicate (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
-        (compare_universe Σ Conv) Γ p p' pty ps ->
-      cumulSpec0 typing Σ Γ Conv c c'
-        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-      cumul_branches (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
-        Γ p brs brs' typs ->
-      Σ ;;; Γ |- tCase ci p' c' brs' : mkApps ptm (indices ++ [c])
+  (** (G8) Case 13 ([cumul_Case], right). *)
+  gaps_Case_right : CaseRightStatement Σ
 }.
 
 Arguments gaps_validity {cf Σ} _.

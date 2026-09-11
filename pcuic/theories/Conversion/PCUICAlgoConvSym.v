@@ -362,10 +362,6 @@ Lemma All3_swap {A B C} {R : A -> B -> C -> Type} {l l' l''} :
   All3 (fun x y z => R y x z) l l' l'' -> All3 R l' l l''.
 Proof using Type. induction 1; now constructor. Qed.
 
-Lemma All3_len {A B C} {R : A -> B -> C -> Type} {l l' l''} :
-  All3 R l l' l'' -> #|l| = #|l'|.
-Proof using Type. induction 1; cbn; congruence. Qed.
-
 (* ========================================================================== *)
 (** * (O5), over the four judgements at once                                  *)
 (* ========================================================================== *)

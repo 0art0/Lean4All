@@ -38,7 +38,8 @@
 
     Statements already carried by a named [Definition] elsewhere are left
     where they are, since they are already references rather than inline
-    blocks: [cumul_typing_gaps] (PCUICCumulTyping.v), [validity_gaps] and
+    blocks: the nine of PCUICOpenStatementsCore.v, which is the upstream half
+    of this file and holds what the TYPING layer assumes, [validity_gaps] and
     [validity_global] (PCUICValidityFull.v, PCUICValidity.v), the five
     progress residues of Conversion/PCUICNoBlock.v, [whred1_subject_reduction]
     (Conversion/PCUICWhnfProgress.v), [no_sort_at_sProp]
@@ -75,155 +76,160 @@
     that assumes anything, so every consumer can require it. *)
 
 (* ========================================================================== *)
-(** * The table                                                              *)
+(** * The table                                                               *)
 (* ========================================================================== *)
 
-(*  statement                      kind         consumers *)
+(*  statement                      kind         consumers                     *)
 (*  ------------------------------ ------------ ----------------------------- *)
-(*  AlgoTypeConversionAtStatement  DISCHARGED   none; AlgoConvComplete,      *)
-(*                                              AlgoConvSym, AlgoConvSymFix  *)
-(*                                              and AlgoConvEta each apply   *)
-(*                                              [conv_type_conv]             *)
-(*  WhnfOfStatement                DISCHARGED   none; AlgoConvComplete and   *)
-(*                                              AlgoConvEta derive it from   *)
-(*                                              the five progress residues   *)
-(*  SpecTypedStatement             DISCHARGED   none; AlgoConvComplete       *)
-(*                                              derives it from [gaps]       *)
-(*  ValidSortStatement             DISCHARGED   none; AlgoConvComplete and   *)
-(*                                              AlgoConvEta derive it from   *)
-(*                                              [gv]                         *)
-(*  NeutralAtProdStatement         DISCHARGED   none; AlgoConvEta PROVES it  *)
-(*                                              and AlgoConvComplete applies *)
-(*                                              it                           *)
-(*                                                                           *)
-(*  ConvCheckSymAtStatement        DISCHARGED   none; the three lemmas that  *)
-(*                                              assumed it moved into        *)
-(*                                              AlgoConvSym, after           *)
-(*                                              [conv_check_sym]             *)
-(*  ConvWhnfTransStatement         DISCHARGED   none; the two lemmas that    *)
-(*                                              assumed it moved into        *)
-(*                                              AlgoConvTrans, after         *)
-(*                                              [conv_whnf_trans]            *)
-(*  CoFixTyStatement               DISCHARGED   none; the five files that    *)
-(*                                              assumed it take              *)
-(*                                              [arity_reach_not_sort]       *)
-(*                                              instead                      *)
-(*  ReflTyStatement                DISCHARGED   none; the audit lemmas that  *)
-(*                                              assumed it moved into        *)
-(*                                              AlgoConvSym, after           *)
-(*                                              [algo_refl]                  *)
-(*  NoCtorAtSortStatement          DISCHARGED   none; the five files that    *)
-(*                                              assumed it take              *)
-(*                                              [arity_reach_not_sort]       *)
-(*                                              instead                      *)
-(*  AlgoImpliesSpecCheckStatement  DISCHARGED   none; the six files          *)
-(*                                              that assumed it apply        *)
-(*                                              [algo_impl_spec_check_of] of *)
-(*                                              Conversion/PCUICSoundnessOf.v*)
-(*  AlgoImpliesSpecWhnfStatement   DISCHARGED   none; the six files          *)
-(*                                              that assumed it apply        *)
-(*                                              [algo_impl_spec_whnf_of] of  *)
-(*                                              the same file                *)
-(*                                                                           *)
-(*  WhnfTypeShapeStatement         DISCHARGED    none; derived as a Let in     *)
+(*  AlgoTypeConversionAtStatement  DISCHARGED   none; AlgoConvComplete,       *)
+(*                                              AlgoConvSym, AlgoConvSymFix   *)
+(*                                              and AlgoConvEta each apply    *)
+(*                                              [conv_type_conv]              *)
+(*  WhnfOfStatement                DISCHARGED   none; AlgoConvComplete and    *)
+(*                                              AlgoConvEta derive it from    *)
+(*                                              the five progress residues    *)
+(*  SpecTypedStatement             DISCHARGED   none; AlgoConvComplete        *)
+(*                                              derives it from [gaps]        *)
+(*  ValidSortStatement             DISCHARGED   none; AlgoConvComplete and    *)
+(*                                              AlgoConvEta derive it from    *)
+(*                                              [gv]                          *)
+(*  NeutralAtProdStatement         DISCHARGED   none; AlgoConvEta PROVES it   *)
+(*                                              and AlgoConvComplete applies  *)
+(*                                              it                            *)
+(*                                                                            *)
+(*  ConvCheckSymAtStatement        DISCHARGED   none; the three lemmas that   *)
+(*                                              assumed it moved into         *)
+(*                                              AlgoConvSym, after            *)
+(*                                              [conv_check_sym]              *)
+(*  ConvWhnfTransStatement         DISCHARGED   none; the two lemmas that     *)
+(*                                              assumed it moved into         *)
+(*                                              AlgoConvTrans, after          *)
+(*                                              [conv_whnf_trans]             *)
+(*  CoFixTyStatement               DISCHARGED   none; the five files that     *)
+(*                                              assumed it take               *)
+(*                                              [arity_reach_not_sort]        *)
+(*                                              instead                       *)
+(*  ReflTyStatement                DISCHARGED   none; the audit lemmas that   *)
+(*                                              assumed it moved into         *)
+(*                                              AlgoConvSym, after            *)
+(*                                              [algo_refl]                   *)
+(*  NoCtorAtSortStatement          DISCHARGED   none; the five files that     *)
+(*                                              assumed it take               *)
+(*                                              [arity_reach_not_sort]        *)
+(*                                              instead                       *)
+(*  AlgoImpliesSpecCheckStatement  DISCHARGED   none; the six files           *)
+(*                                              that assumed it apply         *)
+(*                                              [algo_impl_spec_check_of] of  *)
+(*                                              Conversion/PCUICSoundnessOf.v *)
+(*  AlgoImpliesSpecWhnfStatement   DISCHARGED   none; the six files           *)
+(*                                              that assumed it apply         *)
+(*                                              [algo_impl_spec_whnf_of] of   *)
+(*                                              the same file                 *)
+(*                                                                            *)
+(*  WhnfTypeShapeStatement         DISCHARGED    none; derived as a Let in    *)
 (*                                              AlgoConvComplete and in       *)
 (*                                              AlgoConvEta, from             *)
 (*                                              arity_reach_not_sort and      *)
 (*                                              no_prod_chain_to_sort         *)
-(*                                                                           *)
-(*  AlgoReflStatement              REDUCTION    AlgoConvComplete (hRefl),    *)
-(*                                              AlgoConvSym (hRefl)          *)
-(*  ConvCheckSubstLetStatement     REDUCTION    AlgoConvComplete (hLetSubst) *)
-(*  ConstBodyInstanceStatement     REDUCTION    AlgoConvComplete (hInst)     *)
-(*  EtaRecordConverseStatement     REDUCTION    AlgoConvComplete (hEtaRec)   *)
-(*  NeutralIndTypeStatement        REDUCTION    AlgoConvComplete (hNeInd)    *)
-(*  ProjIrrelevantStatement        REDUCTION    AlgoConvComplete (hProjIrrel)*)
-(*  ProjTypeRedStatement           REDUCTION    AlgoConvComplete (hProjTyRed)*)
-(*  ProjStepStatement              REDUCTION    AlgoConvComplete (hProjStep) *)
-(*  CaseStepStatement              REDUCTION    AlgoConvComplete (hCaseStep) *)
-(*  CaseMixedStatement             REDUCTION    AlgoConvComplete (hCaseMix)  *)
-(*  SpecImpliesAlgoTypeStatement   REDUCTION    AlgoConvSubst (hO8Ty),       *)
-(*                                              AlgoConvSym (hO8Ty)          *)
-(*  SpecImpliesAlgoAtStatement     REDUCTION    AlgoConvSubst (hO8)          *)
-(*  CompleteAStatement             REDUCTION    PCUICSymAudit (hCompleteA)   *)
-(*  CoFixSymReindexStatement       REDUCTION    AlgoConvSym                  *)
-(*                                              (hCoFixSymReindex)           *)
-(*  SymProjTyStatement             REDUCTION    AlgoConvSym (hProjTy)        *)
-(*  ConstSymStatement              REDUCTION    AlgoConvSym (hConstSym)      *)
-(*  CaseTyStatement                REDUCTION    AlgoConvSym (hCaseTy)        *)
-(*  CaseCtxStatement               REDUCTION    AlgoConvSym (hCaseCtx)       *)
-(*  IndSpineSwapStatement          REDUCTION    AlgoConvSym (hIndSpineSwap)  *)
-(*  CtorSpineSwapStatement         REDUCTION    AlgoConvSym (hCtorSpineSwap) *)
-(*  ProdTransStatement             REDUCTION    AlgoConvTrans (hProdTrans)   *)
-(*  IndSpineTransStatement         REDUCTION    AlgoConvTrans                *)
-(*                                              (hIndSpineTrans)             *)
-(*  CtorSpineTransStatement        REDUCTION    AlgoConvTrans                *)
-(*                                              (hCtorSpineTrans)            *)
-(*  ConstructMidStatement          REDUCTION    AlgoConvTrans (hConstructMid)*)
-(*  CoFixMidStatement              REDUCTION    AlgoConvTrans (hCoFixMid)    *)
-(*  EtaProjsMoveStatement          REDUCTION    AlgoConvTrans (hEtaProjsMove)*)
-(*  NeEtaRecordStatement           REDUCTION    AlgoConvTrans (hNeEtaRecord) *)
-(*  AppArgStatement                REDUCTION    AlgoConvTrans (hAppArg)      *)
-(*  MfixSortAlignStatement         REDUCTION    AlgoConvTrans                *)
-(*                                              (hMfixSortAlign)             *)
-(*  MfixBodyAlignStatement         REDUCTION    AlgoConvTrans                *)
-(*                                              (hMfixBodyAlign)             *)
-(*  RelSortUniqueStatement         REDUCTION    AlgoConvComplete (hRelUniq), *)
-(*                                              AlgoConvEta (hRelUniq),      *)
-(*                                              AlgoConvSym (hRelUniq),      *)
-(*                                              AlgoConvSymFix (hRelUniq),   *)
-(*                                              AlgoConvType (hRelUniq)      *)
-(*  ConstructReindexStatement      REDUCTION    (hConstructReindex) in       *)
-(*                                              AlgoConvComplete,            *)
-(*                                              AlgoConvEta, AlgoConvSym,    *)
-(*                                              AlgoConvSymFix, AlgoConvType *)
-(*  CoFixReindexStatement          REDUCTION    (hCoFixReindex) in           *)
-(*                                              AlgoConvComplete,            *)
-(*                                              AlgoConvEta, AlgoConvSym,    *)
-(*                                              AlgoConvSymFix, AlgoConvType *)
-(*  ProjIndicesStatement           REDUCTION    (hProjIndices) in            *)
-(*                                              AlgoConvComplete,            *)
-(*                                              AlgoConvEta, AlgoConvSym,    *)
-(*                                              AlgoConvSymFix, AlgoConvType *)
-(*  IrrelFiresStatement            REDUCTION    PCUICConstructSpine          *)
-(*                                              (hIrrelFires)                *)
-(*  IndParamsEnvStatement          REDUCTION    PCUICConvAssembly (vgp)      *)
-(*  ConstructReindexEnvStatement   REDUCTION    PCUICConvAssembly            *)
-(*                                              (hConstructReindex)          *)
-(*  CoFixReindexEnvStatement       REDUCTION    PCUICConvAssembly            *)
-(*                                              (hCoFixReindex)              *)
-(*  RelSortUniqueEnvStatement      REDUCTION    PCUICConvAssembly (hRelUniq) *)
-(*  ProjIndicesEnvStatement        REDUCTION    PCUICConvAssembly            *)
-(*                                              (hProjIndices)               *)
-(*                                                                           *)
-(*                                                                           *)
-(*  CaseNeutralStatement           PLACEHOLDER  AlgoConvComplete (hCaseNe)   *)
-(*  CaseTransStatement             PLACEHOLDER  AlgoConvTrans (hCaseTrans)   *)
-(*                                                                           *)
-(*                                                                           *)
-(*  NoBlockStatement               REFUTED      PCUICNoBlock (hNoBlock)      *)
-(*                                                                           *)
-(*                                                                           *)
-(*  Kinds of the fifty six statements held here: 40 REDUCTION, 2             *)
+(*                                                                            *)
+(*  AlgoReflStatement              REDUCTION    AlgoConvComplete (hRefl),     *)
+(*                                              AlgoConvSym (hRefl)           *)
+(*  ConvCheckSubstLetStatement     REDUCTION    AlgoConvComplete (hLetSubst)  *)
+(*  ConstBodyInstanceStatement     REDUCTION    AlgoConvComplete (hInst)      *)
+(*  EtaRecordConverseStatement     REDUCTION    AlgoConvComplete (hEtaRec)    *)
+(*  NeutralIndTypeStatement        REDUCTION    AlgoConvComplete (hNeInd)     *)
+(*  ProjIrrelevantStatement        REDUCTION    AlgoConvComplete (hProjIrrel) *)
+(*  ProjTypeRedStatement           REDUCTION    AlgoConvComplete (hProjTyRed) *)
+(*  ProjStepStatement              REDUCTION    AlgoConvComplete (hProjStep)  *)
+(*  CaseStepStatement              REDUCTION    AlgoConvComplete (hCaseStep)  *)
+(*  CaseMixedStatement             REDUCTION    AlgoConvComplete (hCaseMix)   *)
+(*  SpecImpliesAlgoTypeStatement   REDUCTION    AlgoConvSubst (hO8Ty),        *)
+(*                                              AlgoConvSym (hO8Ty)           *)
+(*  SpecImpliesAlgoAtStatement     REDUCTION    AlgoConvSubst (hO8)           *)
+(*  CompleteAStatement             REDUCTION    PCUICSymAudit (hCompleteA)    *)
+(*  CoFixSymReindexStatement       REDUCTION    AlgoConvSym                   *)
+(*                                              (hCoFixSymReindex)            *)
+(*  SymProjTyStatement             REDUCTION    AlgoConvSym (hProjTy)         *)
+(*  ConstSymStatement              REDUCTION    AlgoConvSym (hConstSym)       *)
+(*  CaseTyStatement                REDUCTION    AlgoConvSym (hCaseTy)         *)
+(*  CaseCtxStatement               REDUCTION    AlgoConvSym (hCaseCtx)        *)
+(*  IndSpineSwapStatement          REDUCTION    AlgoConvSym (hIndSpineSwap)   *)
+(*  CtorSpineSwapStatement         REDUCTION    AlgoConvSym (hCtorSpineSwap)  *)
+(*  ProdTransStatement             REDUCTION    AlgoConvTrans (hProdTrans)    *)
+(*  IndSpineTransStatement         REDUCTION    AlgoConvTrans                 *)
+(*                                              (hIndSpineTrans)              *)
+(*  CtorSpineTransStatement        REDUCTION    AlgoConvTrans                 *)
+(*                                              (hCtorSpineTrans)             *)
+(*  ConstructMidStatement          REDUCTION    AlgoConvTrans (hConstructMid) *)
+(*  CoFixMidStatement              REDUCTION    AlgoConvTrans (hCoFixMid)     *)
+(*  EtaProjsMoveStatement          REDUCTION    AlgoConvTrans (hEtaProjsMove) *)
+(*  NeEtaRecordStatement           REDUCTION    AlgoConvTrans (hNeEtaRecord)  *)
+(*  AppArgStatement                REDUCTION    AlgoConvTrans (hAppArg)       *)
+(*  MfixSortAlignStatement         REDUCTION    AlgoConvTrans                 *)
+(*                                              (hMfixSortAlign)              *)
+(*  MfixBodyAlignStatement         REDUCTION    AlgoConvTrans                 *)
+(*                                              (hMfixBodyAlign)              *)
+(*  RelSortUniqueStatement         REDUCTION    AlgoConvComplete (hRelUniq),  *)
+(*                                              AlgoConvEta (hRelUniq),       *)
+(*                                              AlgoConvSym (hRelUniq),       *)
+(*                                              AlgoConvSymFix (hRelUniq),    *)
+(*                                              AlgoConvType (hRelUniq)       *)
+(*  ConstructReindexStatement      REDUCTION    (hConstructReindex) in        *)
+(*                                              AlgoConvComplete,             *)
+(*                                              AlgoConvEta, AlgoConvSym,     *)
+(*                                              AlgoConvSymFix, AlgoConvType  *)
+(*  CoFixReindexStatement          REDUCTION    (hCoFixReindex) in            *)
+(*                                              AlgoConvComplete,             *)
+(*                                              AlgoConvEta, AlgoConvSym,     *)
+(*                                              AlgoConvSymFix, AlgoConvType  *)
+(*  ProjIndicesStatement           REDUCTION    (hProjIndices) in             *)
+(*                                              AlgoConvComplete,             *)
+(*                                              AlgoConvEta, AlgoConvSym,     *)
+(*                                              AlgoConvSymFix, AlgoConvType  *)
+(*  IrrelFiresStatement            REDUCTION    PCUICConstructSpine           *)
+(*                                              (hIrrelFires)                 *)
+(*  IndParamsEnvStatement          REDUCTION    PCUICConvAssembly (vgp)       *)
+(*  ConstructReindexEnvStatement   REDUCTION    PCUICConvAssembly             *)
+(*                                              (hConstructReindex)           *)
+(*  CoFixReindexEnvStatement       REDUCTION    PCUICConvAssembly             *)
+(*                                              (hCoFixReindex)               *)
+(*  RelSortUniqueEnvStatement      REDUCTION    PCUICConvAssembly (hRelUniq)  *)
+(*  ProjIndicesEnvStatement        REDUCTION    PCUICConvAssembly             *)
+(*                                              (hProjIndices)                *)
+(*                                                                            *)
+(*                                                                            *)
+(*  CaseNeutralStatement           PLACEHOLDER  AlgoConvComplete (hCaseNe)    *)
+(*  CaseTransStatement             PLACEHOLDER  AlgoConvTrans (hCaseTrans)    *)
+(*                                                                            *)
+(*                                                                            *)
+(*  NoBlockStatement               REFUTED      PCUICNoBlock (hNoBlock)       *)
+(*                                                                            *)
+(*                                                                            *)
+(*  Kinds of the fifty six statements held here: 40 REDUCTION, 2              *)
 (*  PLACEHOLDER, 1 REFUTED and 13 DISCHARGED, the last of which are assumed   *)
 (*  by nothing and count for nothing.  Nine more are stated in the file that  *)
 (*  assumes them and are listed just below.                                   *)
-(*                                                                           *)
-(*  Stated in the file that assumes them, for the reason given above:        *)
-(*                                                                           *)
-(*  CaseSpineStatement             REDUCTION    PCUICValidityCase,           *)
-(*                                              PCUICValidityFull            *)
-(*  ProjTypeStatement              RESTATEMENT  PCUICValidityProj,           *)
-(*                                              PCUICValidityFull            *)
-(*  IndParamsStatement             REDUCTION    PCUICValidityProj,           *)
-(*                                              PCUICValidityFull            *)
-(*  CaseRightScrutLeftStatement    REDUCTION    PCUICCongrRight              *)
-(*  CaseRightPreturnStatement      REDUCTION    PCUICCongrRight              *)
-(*  CaseRightScrutStatement        REDUCTION    PCUICCongrRight              *)
-(*  CaseRightSideStatement         REDUCTION    PCUICCongrRight              *)
-(*  CaseRightBranchesStatement     REDUCTION    PCUICCongrRight              *)
-(*  CaseRightCumulStatement        REDUCTION    PCUICCongrRight              *)
-(*                                                                           *)
+(*                                                                            *)
+(*  Stated in the file that assumes them, for the reason given above:         *)
+(*                                                                            *)
+(*  CaseSpineStatement             DISCHARGED   PCUICValidityCase,            *)
+(*                                              PCUICValidityFull; PROVED as  *)
+(*                                              [case_predicate_spine_subst]  *)
+(*                                              of PCUICCasePredicate.v       *)
+(*  ProjTypeStatement              DISCHARGED   PCUICValidityProj,            *)
+(*                                              PCUICValidityFull; PROVED as  *)
+(*                                              [projection_type_valid] of    *)
+(*                                              PCUICProjTypeValid.v          *)
+(*  IndParamsStatement             REDUCTION    PCUICValidityProj,            *)
+(*                                              PCUICValidityFull; the ONE    *)
+(*                                              residue of validity           *)
+(*  CaseRightScrutLeftStatement    REDUCTION    PCUICCongrRight               *)
+(*  CaseRightPreturnStatement      REDUCTION    PCUICCongrRight               *)
+(*  CaseRightScrutStatement        REDUCTION    PCUICCongrRight               *)
+(*  CaseRightSideStatement         REDUCTION    PCUICCongrRight               *)
+(*  CaseRightBranchesStatement     REDUCTION    PCUICCongrRight               *)
+(*  CaseRightCumulStatement        REDUCTION    PCUICCongrRight               *)
+(*                                                                            *)
 
 From Stdlib Require Import ssreflect.
 From Equations Require Import Equations.
@@ -233,6 +239,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICSubslet PCUICWfUniverses PCUICCumulTyping PCUICValidity
+     PCUICValidityProj
      PCUICNormal PCUICSortRelevance PCUICGlobalEnv
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress.
 
@@ -240,53 +247,83 @@ Implicit Types (cf : checker_flags).
 Local Open Scope type_scope.
 
 (* ========================================================================== *)
-(*  PART TWO OF THE CENSUS: assumptions that live in OTHER files               *)
+(*  PART TWO OF THE CENSUS: assumptions that live in OTHER files              *)
 (*                                                                            *)
-(*  The table above lists the statements this file HOLDS.  It is not the whole *)
-(*  census, and reading it as one would understate the assumption set by       *)
-(*  twenty one entries.  Those twenty one are already single-sourced, each     *)
-(*  being a named [Definition] or [Record] in the file that introduces it; but *)
-(*  they ARE assumed, by a [Context] somewhere, and a census that omits them   *)
-(*  is misleading.  They are listed here with where they are defined, so that  *)
-(*  this file answers the question "what does the development assume"          *)
-(*  completely.                                                                *)
+(*  The table above lists the statements this file HOLDS.  It is not the whole*)
+(*  census, and reading it as one would understate the assumption set by      *)
+(*  twenty one entries.  Those twenty one are already single-sourced, each    *)
+(*  being a named [Definition] or [Record] in the file that introduces it; but*)
+(*  they ARE assumed, by a [Context] somewhere, and a census that omits them  *)
+(*  is misleading.  They are listed here with where they are defined, so that *)
+(*  this file answers the question "what does the development assume"         *)
+(*  completely.                                                               *)
 (*                                                                            *)
-(*  Two records dominate the list and between them carry most of the debt:     *)
-(*  [cumul_typing_gaps] (ten fields) and [validity_gaps] (one field).          *)
+(*  The ten statements of PCUICOpenStatementsCore.v dominate the list.  That  *)
+(*  file exists only because build order forbids PCUICCumulTyping.v from      *)
+(*  requiring THIS one: it sits in the Conversion/ layer and mentions the     *)
+(*  four judgements, so it is far downstream of the typing files.  The three  *)
+(*  records [cumul_typing_gaps] (ten fields), [whred_sr_gaps] (thirteen) and  *)
+(*  [validity_gaps] (three) are bundles of named statements and state nothing *)
+(*  of their own; there are exactly three such records and a grep for top-    *)
+(*  level [Record] finds them all.  Nor does any theorem state one: every     *)
+(*  [*EnvStatement] below is the LIFT of its at-one-environment counterpart,  *)
+(*  and the theorems that prove or consume one take it by NAME.               *)
 (*                                                                            *)
-(*  statement                      defined in                                  *)
-(*  ------------------------------ ------------------------------------------  *)
-(*  cumul_typing_gaps              PCUICCumulTyping.v (a record, 10 fields)    *)
-(*  validity_gaps                  PCUICValidityFull.v (a record, 1 field)     *)
-(*  validity_global                PCUICValidity.v                             *)
-(*  relevance_exclusive            Conversion/PCUICNormal.v                    *)
-(*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1)      *)
-(*  Whred1CumulSpecStatement       Conversion/PCUICAlgoConv.v      (= O2)      *)
-(*  NeTypeEqStatement              Conversion/PCUICAlgoConv.v      (= O14)     *)
-(*  ConvTypeIndependenceStatement  Conversion/PCUICAlgoConv.v                  *)
-(*  NeTypeEqAlgoStatement          Conversion/PCUICAlgoConvEta.v               *)
-(*  no_type_former_at_prod         Conversion/PCUICNoBlock.v                   *)
-(*  no_sort_at_sProp               Conversion/PCUICSortRelevance.v             *)
-(*  arity_reach_not_sort           PCUICRecordEta.v                            *)
-(*  ctor_param_telescope           PCUICRecordEta.v                            *)
-(*  beta_obligation                Conversion/PCUICAlgoConvSound.v             *)
-(*  ind_spine_inversion            Conversion/PCUICAlgoConvSound.v             *)
-(*  record_eta_ctor_spine          Conversion/PCUICAlgoConvSound.v             *)
-(*  telescope_chain_app            PCUICIndSpine.v                             *)
-(*  ind_telescope_chain_ind        PCUICConstructSpine.v                       *)
-(*  branch_spine_subst_stmt        PCUICIotaTyping.v                           *)
-(*  iota_irrel_rhs_stmt            PCUICIotaTyping.v                           *)
-(*  proj_arg_typing_stmt           PCUICIotaTyping.v                           *)
-(*  no_prod_chain_to_sort          Conversion/PCUICWhnfTypeShape.v (the one    *)
-(*                                 residue [whnf_type_shape] still rests on)   *)
+(*  statement                      defined in                                 *)
+(*  ------------------------------ ------------------------------------------ *)
+(*  IotaRhsStatement               PCUICOpenStatementsCore.v       (G2a)      *)
+(*  IotaIrrelRhsStatement          PCUICOpenStatementsCore.v       (G2a')     *)
+(*  FixRhsStatement                PCUICOpenStatementsCore.v       (G2b)      *)
+(*  CoFixCaseRhsStatement          PCUICOpenStatementsCore.v       (G2c)      *)
+(*  CoFixProjRhsStatement          PCUICOpenStatementsCore.v       (G2d)      *)
+(*  ProjRhsStatement               PCUICOpenStatementsCore.v       (G2e)      *)
+(*  ConvSubst0Statement            PCUICOpenStatementsCore.v       (G4)       *)
+(*  ConvSubstProjStatement         PCUICOpenStatementsCore.v       (G5)       *)
+(*  CaseRightStatement             PCUICOpenStatementsCore.v       (G8)       *)
+(*  BetaRhsStatement               PCUICOpenStatementsCore.v       (G9)       *)
+(*  validity_gaps                  PCUICValidityFull.v (a record, 3 fields,   *)
+(*                                 two of them DISCHARGED)                    *)
+(*  Whred1CumulSpecAtStatement     Conversion/PCUICAlgoConv.v   (O2 at one Σ) *)
+(*  validity_global                PCUICValidity.v                 (G1)       *)
+(*  relevance_exclusive            Conversion/PCUICNormal.v                   *)
+(*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1)     *)
+(*  Whred1CumulSpecStatement       Conversion/PCUICAlgoConv.v      (= O2)     *)
+(*  NeTypeEqStatement              Conversion/PCUICAlgoConv.v      (= O14)    *)
+(*  ConvTypeIndependenceStatement  Conversion/PCUICAlgoConv.v                 *)
+(*  NeTypeEqAlgoStatement          Conversion/PCUICAlgoConvEta.v              *)
+(*  no_type_former_at_prod         Conversion/PCUICNoBlock.v                  *)
+(*  no_sort_at_sProp               Conversion/PCUICSortRelevance.v            *)
+(*  arity_reach_not_sort           PCUICRecordEta.v                           *)
+(*  ctor_param_telescope           PCUICRecordEta.v                           *)
+(*  beta_obligation                Conversion/PCUICAlgoConvSound.v            *)
+(*  ind_spine_inversion            Conversion/PCUICAlgoConvSound.v            *)
+(*  record_eta_ctor_spine          Conversion/PCUICAlgoConvSound.v            *)
+(*  telescope_chain_app            PCUICIndSpine.v                            *)
+(*  ind_telescope_chain_ind        PCUICConstructSpine.v                      *)
+(*  branch_spine_subst_stmt        PCUICIotaTyping.v                          *)
+(*  iota_irrel_rhs_stmt            PCUICIotaTyping.v                          *)
+(*  proj_arg_typing_stmt           PCUICIotaTyping.v                          *)
+(*  (PCUICIotaTyping.v's three lemmas now CONCLUDE at the Core statements, so *)
+(*   the claim that they prove (G2a), (G2a') and (G2e) is type checked rather *)
+(*   than asserted in a comment.)                                             *)
+(*  no_prod_chain_to_sort          Conversion/PCUICWhnfTypeShape.v (the one   *)
+(*                                 residue [whnf_type_shape] still rests on)  *)
+(*  AlgoReflNeStatement            HELD HERE, assumed by nothing; taken as an *)
+(*                                 explicit parameter by the [cn_App],        *)
+(*                                 [cn_Case] and [cn_Proj] branch lemmas of   *)
+(*                                 AlgoConvComplete                           *)
+(*  sort_chain_leq                 Conversion/PCUICWhnfTypeShape.v (the whole *)
+(*                                 cost of reflexivity's [cd_Sort] AND        *)
+(*                                 [cd_Prod] branches, consumed by            *)
+(*                                 AlgoConvComplete as [hSortChain])          *)
 (*                                                                            *)
-(*  How this list was produced, so it can be reproduced rather than trusted:   *)
-(*  every name bound by a [Context] anywhere in pcuic/theories was collected   *)
-(*  mechanically, and those not appearing in the table above were looked up.   *)
-(*  Do the same after changing anything, since the table above is maintained   *)
-(*  by hand.  Watch in particular for a consumer that assumes a statement      *)
-(*  INLINE, in unfolded form, rather than by name: such a one is invisible to  *)
-(*  a search for the statement's name.                                         *)
+(*  How this list was produced, so it can be reproduced rather than trusted:  *)
+(*  every name bound by a [Context] anywhere in pcuic/theories was collected  *)
+(*  mechanically, and those not appearing in the table above were looked up.  *)
+(*  Do the same after changing anything, since the table above is maintained  *)
+(*  by hand.  Watch in particular for a consumer that assumes a statement     *)
+(*  INLINE, in unfolded form, rather than by name: such a one is invisible to *)
+(*  a search for the statement's name.                                        *)
 (* ========================================================================== *)
 
 
@@ -578,12 +615,6 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
     branch has no inversion principles beyond [inversion_Sort_wf] and
     [inversion_Prod_codom] of PCUICValidity.v.  Concretely:
 
-      - [B] a sort, [t'] a sort: [cd_Sort] wants
-        [compare_sort Σ Cumul (Sort.super s0) S] from [tSort s0 : tSort S],
-        which is inversion at a sort through [type_Cumul];
-      - [B] a sort, [t'] a product: [cd_Prod] wants the two sorts of the
-        domain and codomain AND the bound on [Sort.sort_of_product], which is
-        inversion at a product through [type_Cumul];
       - [B] a sort, [t'] an applied inductive: [cd_Ind] wants
         [declared_inductive], [consistent_instance_ext] and a TYPE FOR EVERY
         ARGUMENT, which is inversion at an inductive spine, i.e. a
@@ -594,14 +625,39 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
       - [t'] a cofixpoint: [cd_CoFix] wants the guard, the two [All]s and
         [wf_cofixpoint], which is inversion at [tCoFix];
       - [t'] NEUTRAL: the [cd_ne] family, which wants reflexivity of the
-        NEUTRAL judgement, a second mutual induction structural on the [whne]
-        derivation ([cn_Rel], [cn_Const], [cn_App], [cn_Case], [cn_Proj],
-        [cn_Fix], [cn_CoFix]); [cn_App] alone wants the head's inferred type
-        exposed as a [tProd], which is inversion at [tApp].  Its BASE CASE is
-        an exception and is discharged: [refl_at_tRel].
+        NEUTRAL judgement, [AlgoReflNeStatement] below, a second mutual
+        induction structural on the [whne] derivation.  FIVE of its seven
+        cases are discharged in Conversion/PCUICAlgoConvComplete.v:
+        [refl_at_tRel] ([cn_Rel]), [refl_ne_const], [refl_ne_fix],
+        [refl_ne_cofix] and [refl_ne_proj].  Two are not, and each wants one
+        specific thing beyond the recursion:
 
-    Three branches are NOT of that species and they are settled below.
+          - [cn_App] wants the head's inferred type exposed as a [tProd] and
+            then the argument's reflexivity moved from the type inversion at
+            [tApp] gives to the one that product carries, which is injectivity
+            of [tProd] for the algorithmic comparison, the same fact (O4) is
+            down to;
+          - [cn_Case] wants the scrutinee's [~W] premise in BOTH directions
+            and reflexivity of [cumul_predicate] and [cumul_branches], so it
+            is the largest of the seven and not blocked on anything the others
+            are not.
 
+    Five branches are NOT of that species and they are settled below.
+
+      - [B] a sort, [t'] a SORT: [refl_at_sort], whose whole cost is
+        [sort_chain_leq] of Conversion/PCUICWhnfTypeShape.v.  The four side
+        conditions of [cd_Sort] come from the typing derivation
+        ([typing_wf_local], [typing_sort_wf] twice and [typing_wf_sort]), the
+        [Conv] comparison is [compare_sort_refl], and the universe bound is
+        the chain statement applied to [typing_sort_type].
+      - [B] a sort, [t'] a PRODUCT: [refl_at_prod], and it costs NOTHING the
+        sort branch did not.  [cd_Prod] mirrors [type_Prod] premise for
+        premise, so [prod_type] carries them at the base of its chain and
+        [prod_type_chain] hands them back together with a [sort_chain] from
+        [Sort.sort_of_product s1 s2]; the bound is [sort_chain_leq] again, at a
+        different base sort, which is why that statement is stated over an
+        arbitrary sort rather than over [Sort.super].  The two comparison
+        premises are the recursion at the domain and at the codomain.
       - [t'] a VARIABLE, at ANY type: [refl_at_tRel], free, [cn_Rel] taking
         its inferred type from a typing premise.
       - [B] a product, [t'] a LAMBDA is FREE: [refl_eta_lambda].
@@ -622,13 +678,29 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
     variable.  Nor is the statement vacuous or too strong: it
     is [cumul_Refl] of [cumulSpec0] read algorithmically, it is provable in
     logrel-mltt (Properties.agda's [refl~], [reflConv↑] and [reflConv↓], by
-    exactly the recursion described above), and the three branch lemmas below
-    exhibit three of its cases discharged. *)
-(** [REDUCTION]. Consumed by AlgoConvComplete (hRefl), AlgoConvSym (hRefl). *)
+    exactly the recursion described above), and the branch lemmas below
+    exhibit five of its cases discharged. *)
+(** [REDUCTION]. Consumed by AlgoConvComplete (hRefl), AlgoConvSym (hRefl).   *)
 (** Reflexivity of the checking layer; eleven cases of (O8) go through it. *)
 Definition AlgoReflStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ t A, Σ ;;; Γ |- t : A -> Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
+
+(** The NEUTRAL half of the same mutual induction.  The inferred type is
+    EXISTENTIAL, because the neutral judgement computes it rather than
+    receiving it, and the caller relates it to whatever type it has in hand
+    by (O14).
+
+    Not assumed anywhere.  It is taken as an explicit parameter by the
+    [cn_App], [cn_Case] and [cn_Proj] branch lemmas of
+    Conversion/PCUICAlgoConvComplete.v, which is what makes those branches
+    exhibitable before the mutual induction that discharges both halves at
+    once is written.  It is named here rather than written out at each of
+    those lemmas so that the three cannot drift apart. *)
+Definition AlgoReflNeStatement {cf : checker_flags}
+    (Σ : global_env_ext) : Type :=
+    forall Γ t A, whne Σ Γ t -> Σ ;;; Γ |- t : A ->
+    ∑ B, Σ ;;; Γ ⊢ t ~N[Conv] t ▹ B.
 
 (** The substitution congruence at a LET binding, and the ONE thing goal 12 is
     missing.  Everything else about [cumul_LetIn] is discharged below: both
@@ -1734,17 +1806,9 @@ Definition IrrelFiresStatement {cf : checker_flags}
     (PCUICProjTypeValid.v), which needs nothing beyond [wf Σ].  So only this
     one travels. *)
 (** [REDUCTION]. Consumed by PCUICConvAssembly (vgp). *)
-(** Validity's one remaining residue. Equal to [forall Sigma, wf Sigma ->
-    IndParamsStatement Sigma] of PCUICValidityProj.v. *)
+(** Validity's one remaining residue, environment-quantified. *)
 Definition IndParamsEnvStatement {cf : checker_flags} : Type :=
-    forall Σ : global_env_ext, wf Σ ->
-    forall Γ (ind : inductive) mdecl idecl u c args,
-        declared_inductive Σ ind mdecl idecl ->
-        Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-        #|args| = ind_npars mdecl ->
-        consistent_instance_ext Σ (ind_universes mdecl) u
-        × subslet Σ Γ (List.rev args)
-            (smash_context [] mdecl.(ind_params)@[u]).
+    forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ.
 
 (** The [cd_Construct] residue of (O4), [hConstructReindex] of
     Conversion/PCUICAlgoConvType.v.  Same content and same reason as
@@ -1753,15 +1817,9 @@ Definition IndParamsEnvStatement {cf : checker_flags} : Type :=
     ends at to its conclusion type, so (O4) has to compose that premise with
     the type comparison it is handed. *)
 (** [REDUCTION]. Consumed by PCUICConvAssembly (hConstructReindex). *)
-(** The environment-quantified [ConstructReindexStatement]. NOT literally
-    [forall Sigma, wf Sigma -> ConstructReindexStatement Sigma]: [wf Sigma]
-    sits after the whole binder list. *)
+(** The environment-quantified [ConstructReindexStatement]. *)
 Definition ConstructReindexEnvStatement {cf : checker_flags} : Type :=
-    forall (Σ : global_env_ext) Γ T A B s S, wf Σ ->
-    Σ ;;; Γ |- A : tSort s ->
-    Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
-    Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-    Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S.
+    forall Σ : global_env_ext, wf Σ -> @ConstructReindexStatement cf Σ.
 
 (** The [cd_CoFix] residue of (O4), [hCoFixReindex] of
     Conversion/PCUICAlgoConvType.v.  It is transitivity of the algorithmic
@@ -1770,17 +1828,9 @@ Definition ConstructReindexEnvStatement {cf : checker_flags} : Type :=
     transitivity, Conversion/PCUICAlgoConvTrans.v, goes through (O4) itself.
     See the comment at the hypothesis. *)
 (** [REDUCTION]. Consumed by PCUICConvAssembly (hCoFixReindex). *)
-(** The environment-quantified [CoFixReindexStatement], with [wf Sigma]
-    after the binder list. *)
+(** The environment-quantified [CoFixReindexStatement]. *)
 Definition CoFixReindexEnvStatement {cf : checker_flags} : Type :=
-    forall (Σ : global_env_ext) Γ mfix idx decl A B s S,
-    wf Σ ->
-    nth_error mfix idx = Some decl ->
-    wf_cofixpoint Σ mfix ->
-    Σ ;;; Γ |- A : tSort s ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-    Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S.
+    forall Σ : global_env_ext, wf Σ -> @CoFixReindexStatement cf Σ.
 
 (** (O4)'s side conditions other than (O3) and the retyping bundle.
 
@@ -1800,33 +1850,14 @@ Definition CoFixReindexEnvStatement {cf : checker_flags} : Type :=
       projection comparison with nothing relating the two spines is refutable,
       in Conversion/PCUICSubstAudit.v. *)
 (** [REDUCTION]. Consumed by PCUICConvAssembly (hRelUniq). *)
-(** The environment-quantified [RelSortUniqueStatement], with [wf Sigma]
-    after the binder list. *)
+(** The environment-quantified [RelSortUniqueStatement]. *)
 Definition RelSortUniqueEnvStatement {cf : checker_flags} : Type :=
-    forall (Σ : global_env_ext) Γ A s s', wf Σ ->
-    Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
-    isSortRel s Irrelevant -> isSortRel s' Irrelevant.
+    forall Σ : global_env_ext, wf Σ -> @RelSortUniqueStatement cf Σ.
 
 (** [REDUCTION]. Consumed by PCUICConvAssembly (hProjIndices). *)
-(** The environment-quantified [ProjIndicesStatement], with [wf Sigma]
-    after the binder list. *)
+(** The environment-quantified [ProjIndicesStatement]. *)
 Definition ProjIndicesEnvStatement {cf : checker_flags} : Type :=
-    forall (Σ : global_env_ext) Γ (i : inductive) mdecl
-    idecl univ univ' args args' s S t, wf Σ ->
-    declared_inductive Σ i mdecl idecl ->
-    consistent_instance_ext Σ mdecl.(ind_universes) univ ->
-    consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
-    cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-    conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-      Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
-    Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
-    Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
-    Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-    Alli (fun _ pd => ∑ S',
-            Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                 ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
-                 : tSort S')
-         0 idecl.(ind_projs).
+    forall Σ : global_env_ext, wf Σ -> @ProjIndicesStatement cf Σ.
 
 (* ========================================================================== *)
 (** * PLACEHOLDER: its conclusion IS the served goal restricted to a case *)
@@ -1980,7 +2011,7 @@ Definition CaseTransStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ tCase ci p c brs ~N[Conv] v ▹ T.
 
 (* ========================================================================== *)
-(** * REFUTED: kept only because a machine checked refutation is attached to it *)
+(** * REFUTED: kept only because a machine checked refutation is attached to it*)
 (* ========================================================================== *)
 
 (** [REFUTED]. Consumed by PCUICNoBlock (hNoBlock). *)

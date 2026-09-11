@@ -186,7 +186,7 @@ Section RedAbsorption.
     - now apply cumul_Refl.
     - eapply cumul_Trans; [|  |exact ih].
       + exact (wf_local_closed_context (typing_wf_local ht)).
-      + eapply cumul_Sym, cumul_Sym. exact (hO2 Σ Γ t v (tSort s) wfΣ ht r).
+      + eapply cumul_Sym, cumul_Sym. exact (hO2 Σ wfΣ Γ t v (tSort s) ht r).
   Qed.
 
   (** Retyping along the type reduction of a [cc_red]. *)

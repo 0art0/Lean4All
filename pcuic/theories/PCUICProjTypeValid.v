@@ -1282,10 +1282,7 @@ End DeclaredProjections.
 (* ========================================================================== *)
 
 Theorem projection_type_valid {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} :
-  forall (pr : projection) mdecl idecl cdecl pdecl,
-    declared_projection Σ pr mdecl idecl cdecl pdecl ->
-    isType (Σ.1, ind_universes mdecl)
-      (projection_context_gen pr.(proj_ind) mdecl idecl) pdecl.(proj_type).
+  @ProjTypeStatement cf Σ.
 Proof.
   intros pr mdecl idecl cdecl pdecl isdecl.
   exact (declared_projection_type isdecl).

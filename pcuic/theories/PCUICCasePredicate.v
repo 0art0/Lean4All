@@ -702,15 +702,9 @@ Section CasePredicate.
 Context {cf : checker_flags}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-Lemma case_predicate_spine_subst Γ (ci : case_info) p c indices ps mdecl idecl
-    (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) :
-    wf_local Σ Γ ->
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
-                         mdecl idecl indices predctx ->
-    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-    ∑ s, spine_subst (Σ := Σ) Γ (indices ++ [c]) s predctx.
+Lemma case_predicate_spine_subst : @CaseSpineStatement cf Σ.
 Proof using wfΣ.
+  intros Γ ci p c indices ps mdecl idecl predctx.
   intros wfΓ isdecl hside hc.
   destruct hside as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel indinst notcofin].
   pose proof wfpctx as wfpctx0.

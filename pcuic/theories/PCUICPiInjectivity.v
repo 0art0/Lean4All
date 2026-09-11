@@ -85,7 +85,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICGlobalEnv PCUICCumulativitySpec
      PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses
-     PCUICSubslet PCUICValidity PCUICValidityCase PCUICIndSpine
+     PCUICSubslet PCUICValidity PCUICValidityCase PCUICValidityProj PCUICIndSpine
      PCUICSortRelevance PCUICTypeShape.
 
 Set Default Goal Selector "!".
@@ -293,12 +293,7 @@ Qed.
     has, with the refuted hypothesis replaced. *)
 Theorem ind_params_subslet_from_arity
   (gv : validity_global Σ) (h : arity_chain_app Σ) :
-  forall Γ (ind : inductive) mdecl idecl u c args,
-    declared_inductive Σ ind mdecl idecl ->
-    Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
-    #|args| = ind_npars mdecl ->
-    consistent_instance_ext Σ (ind_universes mdecl) u
-    × subslet Σ Γ (List.rev args) (smash_context [] mdecl.(ind_params)@[u]).
+  @IndParamsStatement cf Σ.
 Proof using wfΣ.
   exact (ind_params_subslet gv (ind_app_arity_spine_from_arity h)).
 Qed.

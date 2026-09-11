@@ -4218,6 +4218,515 @@ open set, where it would have made everything downstream of it vacuous.
 
 ---
 
+### 95. `HEAD`, the comments are cleaned, and fourteen of them were FALSE
+
+At the owner's request the comments in `pcuic/theories` were cut back to what
+describes the code as it is. The history stays here and in git, so nothing is
+lost by removing it from the source. 48 files, about 570 comment lines net,
+concentrated in `PCUICCumulTyping.v`, whose running "Update: X landed"
+chronology with scores from 36/58 to 43/58 accounted for 204 of them.
+
+**The edit is verified to be comment-only, not asserted to be.** A stripper
+removes every comment and normalises whitespace; the hash of each of the 112
+files in `pcuic/theories` is byte-identical before and after. Both builds exit
+0.
+
+**What was deliberately kept**, because it reads like history and is not: every
+refutation, rephrased from "this slot used to hold X, which was refuted" into
+"the looser shape X is REFUTABLE, by this lemma; this statement escapes it
+because of this premise". Those notes are the evidence a parked statement is
+not false, and without them someone re-introduces one that already was. Also
+kept: the measures and termination arguments in full, the reasons a tempting
+simplification is wrong, the build facts about which upstream files are
+unusable here, and the census tables. One sentence about a generic reflexivity
+rule destroying syntax-directedness survives in `PCUICAlgoConv.v` alone, cut
+from eight other files.
+
+**Fourteen classes of comment were FALSE about the current code.** This is the
+part worth having done the pass for, and several of them were understating what
+is proved:
+
+- `PCUICAlgoConvProps.v` headed three boxes "NOT PROVED" for (O4), (O6) and
+  (O12). All three are proved.
+- `PCUICCumulTyping.v` case 8, `cumul_Const` on the right, was labelled "Still
+  open" while the code below it closes it, and named four gap fields that do
+  not exist.
+- `PCUICConvAssembly.v`'s "true surface" table was stale in EVERY row, omitting
+  `hiotaidx` from four entries, `hCtorSpine` from three and
+  `hConstructReindex` from the (O4) entry. Rebuilt from the `Proof using`
+  clauses.
+- `PCUICOpenStatements.v` contradicted itself about `WhnfTypeShapeStatement`,
+  the table saying DISCHARGED and the annotation saying RESTATEMENT. The table
+  was right: both consumers bind it as a `Let`. The kind counts are corrected
+  to 40 reduction, 2 placeholder, 1 refuted, 13 discharged, and no restatement
+  held in that file.
+- Five comments said `cn_Case` does NOT carry its scrutinee mirror premise and
+  concluded that nothing ties `indices'` to `c'`. It does carry it, and
+  symmetry passes it. The circularity claim is narrowed to the predicate and
+  branch swaps, which genuinely do not follow.
+- `PCUICValidity.v` and `PCUICValidityProj.v` claimed to inherit parked
+  obligations from two `Typing/` files that have none.
+- `PCUICWhnfProgress.v` said the relevance premises still needed revising; that
+  revision landed, and `cumul_fix` asks relevance of the structural argument's
+  type.
+- Plus stale record sizes, hypotheses referenced by names that no longer exist,
+  two inductions described as having 44 cases when they have 43, and a handful
+  of orphaned or misplaced comment blocks.
+
+The lesson for this record is not about comments. **A stale comment is worse
+than a historical one**: three separate places were telling a reader that
+results already proved were open, which is the opposite of the error this
+project has been guarding against. The census tables are hand-maintained and
+have now been found stale three times, so they should be regenerated
+mechanically rather than edited.
+
+Two items were left for a code pass, since they are code and not comments:
+`All3_chain` of `PCUICAlgoConvTrans.v` appears dead now that the comment
+mentioning it is gone, and `PCUICAlgoConvComplete.v` binds four derived
+statements it never uses.
+
+### 96. `HEAD`, the code pass, and what "dead" has to mean before deleting
+
+Section 95 left two items for a code pass because they are code. Both are done,
+and the pass was widened to look for the same thing everywhere rather than only
+where a comment had pointed at it.
+
+**Five helper lemmas are deleted, all of them genuinely unreferenced**:
+`All3_chain` (`PCUICAlgoConvTrans.v`), `All3_length`
+(`PCUICAlgoConvType.v`), `All3_app` (`PCUICAlgoConvSound.v`), `All3_len`
+(`PCUICAlgoConvSym.v`), `All3_forallb_mid` (`PCUICOnFreeVarsSpec.v`). Four of
+the five were about `All3` and three of those were the same statement written
+three times, which is what happens when each file grows its own list
+combinators. `PCUICAlgoConvComplete.v` also bound four derived statements it
+never used, `hConstr`, `hCoFixTy`, `hO3A` and `hO3D`; each was a `Let` with one
+definition and no occurrence.
+
+**Evidence, not grep.** Deadness was decided from the `.glob` files, which
+record every reference Rocq resolved, so they answer "is this name used" without
+the false positives of a text search. This matters here because the previous
+pass was burnt by exactly that: a claim about the dependency graph had been made
+by grepping a file head, which matched a comment.
+
+**What was deliberately NOT deleted.** `Alli_mapi_rec_All3`
+(`PCUICAlgoConvSound.v`) has no references either, but a comment names it as the
+mechanism for the still-parked `record_eta_ctor_spine` bridge. It is
+anticipated, not dead, and an unreferenced lemma that a parked obligation is
+waiting on is worth the line.
+
+**The safety check that actually says something.** Deleting a lemma cannot
+change a theorem's statement, but it can change which section variables a
+`Proof using` clause generalises, and that does move types. So the seven
+headline theorems, `cumulSpec0_typing`, `conv_type_conv`, `conv_check_sym`,
+`neutral_at_prod`, `conv_whnf_trans`, `complete_Proj` and
+`assembled_algo_impl_spec`, were printed in full before and after and compared:
+215 lines, byte-identical. Both builds exit 0.
+
+One methodological note worth keeping, since it cost a wasted build. The first
+attempt deleted each lemma with a regex ending at `^Qed\.`, which is
+line-anchored, and four of the five proofs are one-liners of the form
+`Proof. ... Qed.`, so the match ran past the lemma to the next standalone `Qed.`
+and swallowed 100 to 300 lines, including `beta_obligation`. **Print and measure
+every match before deleting it.** After the fix each match was 8 lines or fewer.
+
+The probe file used for the type comparison, `pcuic/theories/ZZTypes.v`, is
+removed along with its `_RocqProject` entry. Its first run reported "up to
+date", which would have made the comparison vacuous; the lesson is that a probe
+has to be forced to rebuild, since `make` has no way to know its content is
+meant to be a question.
+
+### 97. `HEAD`, the gap records stop stating anything, and the census gets an upstream half
+
+The owner asked why `cumul_typing_gaps` was still being used in
+`PCUICCumulTyping.v` when those assumptions should come from
+`PCUICOpenStatements.v`. The answer to the "why" is build order, and the answer
+to the instruction is a second statements file, not the status quo.
+
+**Why it could not already be done.** `coqdep` puts
+`Conversion/PCUICOpenStatements.vo` downstream of `theories/PCUICCumulTyping.vo`,
+which is forced: the statements file mentions the four algorithmic judgements,
+`whnf` and `whred1`, so it cannot sit before the typing layer. Importing it from
+`PCUICCumulTyping.v` is a cycle. That is a reason to add a file, not a licence to
+keep the statements inline, and the original instruction already allowed "several
+if needed for dependencies".
+
+**`pcuic/theories/PCUICOpenStatementsCore.v` is that file**, ten statements,
+placed between `PCUICValidity.v` and `PCUICIotaTyping.v`: `IotaRhsStatement`,
+`IotaIrrelRhsStatement`, `FixRhsStatement`, `CoFixCaseRhsStatement`,
+`CoFixProjRhsStatement`, `ProjRhsStatement`, `ConvSubst0Statement`,
+`ConvSubstProjStatement`, `CaseRightStatement`, `BetaRhsStatement`. It requires
+only `PCUICAst`, `PCUICAstUtils`, `PCUICEquality`, `PCUICCumulativitySpec`,
+`PCUICTyping`, `PCUICLiftSubst`, `PCUICCases` and `PCUICValidity`, which is a
+subset of what every consumer already has. (G1) needs nothing new: validity
+already has a name, `validity_global`.
+
+**Two records now state nothing of their own.** `cumul_typing_gaps` (ten fields)
+and `whred_sr_gaps` (thirteen) are bundles of those named statements. Nothing
+about the theory changed, and that is checkable rather than assertable: the seven
+headline theorems, `cumulSpec0_typing`, `conv_type_conv`, `conv_check_sym`,
+`neutral_at_prod`, `conv_whnf_trans`, `complete_Proj` and
+`assembled_algo_impl_spec`, print byte-identically to the baseline taken before
+the change, 213 lines. Both builds exit 0.
+
+**What the duplication actually was, and it was worse than the owner's question
+implied.** `PCUICWhredSR.v` carried NINE of the ten statements as hand copies,
+each annotated "verbatim", and `wsr_iota_of_spine` and `wsr_proj_of_spine` each
+carried a tenth and eleventh. A script checked every one of them against the
+record field it claimed to copy before substituting the name: all were
+byte-for-byte identical, so the comments were true. They were also unverifiable,
+which is the point. `PCUICIotaTyping.v`'s three lemmas, which PROVE (G2a),
+(G2a') and (G2e), were stated with explicit binders and a comment saying "the
+statement is `cumul_typing_gaps.gaps_iota_rhs`, verbatim"; they now conclude at
+`IotaRhsStatement Σ`, `IotaIrrelRhsStatement Σ` and `ProjRhsStatement Σ`, so that
+claim is type checked.
+
+**The lesson, and it is not about this record.** The rule "state every
+assumption once" had been read as applying to `Context` lines in the
+`Conversion/` layer. A record of open obligations is a local restatement of
+assumptions just as much as a list of `Context` lines is, and it is worse in one
+way: its fields are not named statements, so a second file that needs the same
+obligation cannot refer to it and writes it out again instead. That is precisely
+what happened, twice. Apply the rule to every shape an assumption takes.
+
+Two incidental fixes found on the way. `pcuic/_RocqProject` is GENERATED from
+`_RocqProject.in` plus `metarocq-config`, so editing the generated file does
+nothing that survives the next `make`; section 96's probe removal happened to be
+harmless only because the probe had never reached `.in`. And
+`PCUICAlgoConvType.v` had a comment with a quoted phrase split across the box
+border, which put the `*)` inside an unterminated string and made Rocq warn that
+it was not reading it as the comment terminator. The comment boxes in
+`PCUICOpenStatements.v` are also realigned: its rules were 80 columns and its
+content lines 79 or 81.
+
+### 98. `HEAD`, `validity_gaps` too, and two "verbatim" claims that were discharges
+
+The owner pointed out the same defect in `validity_gaps`, and the lesson is the
+scope rather than the record: there are exactly three records of this shape in
+`pcuic/theories`, a grep for top-level `Record` finds all of them, and section 97
+should have swept rather than fixing the one that was named.
+
+**`validity_gaps` now names its three fields**, and all three already had names,
+which is what makes this the clearest case of the defect: `CaseSpineStatement`
+(PCUICValidityCase.v), `ProjTypeStatement` and `IndParamsStatement`
+(PCUICValidityProj.v). `PCUICValidityFull.v` was already using those names in its
+own two sections, at lines 46 to 52 and 95 to 97, while the record twenty lines
+below restated all three inline.
+
+**Two of the three are not debt at all, and the files that discharge them were
+also restating them.** `projection_type_valid` of PCUICProjTypeValid.v and
+`case_predicate_spine_subst` of PCUICCasePredicate.v each proved one of these
+unconditionally and each wrote the statement out again, under a banner saying it
+was the record field "verbatim". Both now conclude at `@ProjTypeStatement cf Σ`
+and `@CaseSpineStatement cf Σ`, so the two are DISCHARGED in the census with the
+discharge type checked. That settles the open question left over from section 95
+about whether `ProjTypeStatement`'s RESTATEMENT label could be trusted: it could
+not, and the right label is DISCHARGED.
+
+**Validity's debt is therefore exactly one fact**, `IndParamsStatement`: the
+parameter spine of an inductive application is a substitution for the smashed
+parameter context. `IndParamsEnvStatement` of Conversion/PCUICOpenStatements.v is
+now written as `forall Σ, wf Σ -> @IndParamsStatement cf Σ` rather than as a copy
+under a comment claiming that equality.
+
+**`whred_sr_gaps`' last inline field is named too.** `wsr_step_conv` was (O2) at
+a fixed environment, written out because the only name for it,
+`Whred1CumulSpecStatement`, is quantified over Σ with `wf Σ` after the whole
+binder list. PCUICAlgoConv.v now defines `Whred1CumulSpecAtStatement Σ` and keeps
+the environment-quantified form beside it, documented the way the five
+`*EnvStatement`s of the statements file already are.
+
+**The sweep, so this does not need a third message.** All three obligation
+records now state nothing of their own. Every `Context` declaration in
+`pcuic/theories` whose type is a bare `forall` was collected by script: sixteen,
+of which eleven are `forall Σ, wf Σ -> <named statement> Σ` lifts and five are
+genuine parameters of a construction (`typing`, `P`, `tsize`, `f`) rather than
+open assumptions. So no open assumption in the library is stated anonymously any
+more.
+
+The seven headline theorems print byte-identically to the baseline, 213 lines,
+for the third time. Both builds exit 0.
+
+What is NOT single-sourced, deliberately: the five `*EnvStatement`s other than
+`IndParamsEnvStatement`, and `Whred1CumulSpecStatement`, duplicate their
+at-one-environment bodies because they put `wf Σ` after the binder list instead of
+before it. Rewriting them as lifts would change their types and so would change
+the types of the theorems that take them, including the seven above. That is a
+separate change and wants its own decision.
+
+### 99. `HEAD`, the environment-quantified statements become lifts, and 99 lines go
+
+The owner asked for the duplication section 98 left on purpose to be removed, so
+every environment-quantified statement is now written as the lift of its
+at-one-environment counterpart. Two corrections to what section 98 said about
+this. There were FOUR such statements left, not five: `IndParamsEnvStatement`,
+`ConstructReindexEnvStatement`, `CoFixReindexEnvStatement`,
+`RelSortUniqueEnvStatement` and `ProjIndicesEnvStatement` are five in total and
+the first was already a lift. And the change does NOT move the seven headline
+theorems' printed types, contrary to the warning: they take these statements BY
+NAME, so the printed signature is the name and is unaffected. The bodies did
+change, so anything consuming one now asks for the reordered form, and what
+certifies that every consumer was updated is that both builds exit 0, not the
+printed diff.
+
+**What the duplication was costing.** `algo_type_conversion` of
+Conversion/PCUICAlgoConvType.v restated all four of those statements inline in
+its own signature, which is where the binder order came from, and then paid for
+it in its body with four eta-expansions whose only job was to move `wf Σ` from
+the end of the binder list to the front:
+
+    (fun Γ' T' A' B' s1 S' => hConstructReindex Σ Γ' T' A' B' s1 S' wfΣ)
+
+Those are now `hConstructReindex Σ wfΣ`. The file is 46 lines shorter and the
+theorem takes its hypotheses by name.
+
+**(O2) as well.** `Whred1CumulSpecStatement` of Conversion/PCUICAlgoConv.v is
+now `forall Σ, wf Σ -> Whred1CumulSpecAtStatement Σ`. Most of its two dozen uses
+pass it wholesale to `retype_along_red` or `conv_check_red_l` and were
+unaffected; three applied it directly and needed `wf Σ` moved.
+
+**The sweep found five more restatements of the at-one-environment forms**, none
+of them in a record, which is why section 98's sweep over records did not see
+them:
+
+- `ind_params_subslet` (PCUICIndSpine.v) and `ind_params_subslet_from_arity`
+  (PCUICPiInjectivity.v) each concluded at a hand copy of `IndParamsStatement`;
+- `validity_gaps_of` and `validity_gaps_of_ind_params` (PCUICValidityFull.v)
+  took it, and `ProjTypeStatement`, as inline hypotheses;
+- `whred1_cumulSpec` (Conversion/PCUICAlgoConvSound.v) concluded at a copy of
+  `Whred1CumulSpecAtStatement`, and `sort_relevance_unique_from`
+  (Conversion/PCUICTypeShape.v) at a copy of `RelSortUniqueStatement`.
+
+All six now conclude at or take the named statement. Three files gained a
+require to see the name, `PCUICValidityProj` in PCUICIndSpine.v and
+PCUICPiInjectivity.v and `PCUICOpenStatements` in PCUICTypeShape.v, and all
+three additions were checked for acyclicity against the TRANSITIVE closure of
+`coqdep`'s output rather than its direct edges, which is the only check that
+answers the question.
+
+Net effect across eleven files: 43 lines added, 142 removed. Both builds exit 0.
+
+**The general lesson, which is the one worth keeping.** A statement needed at two
+quantifications should be written once and lifted, even when the lift forces
+`wf Σ` to a different position than the hand-written version had. The position
+was never load bearing; it was an artefact of whoever wrote the second copy, and
+keeping it cost four eta-expansions, five more copies elsewhere, and a comment
+asserting an equality no reader could check.
+
+### 100. `HEAD`, the `cd_Sort` branch of reflexivity is discharged, and it costs one hypothesis
+
+`sort_chain_leq` had been stated in Conversion/PCUICWhnfTypeShape.v with no
+consumer, so the branch was prepared and not wired. It is wired now, and the
+branch is the cheapest of the six: ONE hypothesis and nothing else.
+
+**`refl_at_sort`** (Conversion/PCUICAlgoConvComplete.v) gives
+`Σ ;;; Γ ⊢ tSort s0 ≤D[Conv] tSort s0 : tSort S` from
+`Σ ;;; Γ |- tSort s0 : tSort S`. Its closed type asks for `wf Σ` and
+`sort_chain_leq` and for nothing else. The six premises of `cd_Sort` come out
+as follows, and it is worth recording that none of them needed inversion:
+
+- `All_local_env (lift_typing1 (typing Σ)) Γ` is `typing_wf_local`;
+- the two `wf_sort Σ s0` are a new `typing_sort_wf`, the same two case
+  induction as `typing_sort_type` beside it, since only `type_Sort` and
+  `type_Cumul` can conclude at a sort and the first carries `wf_sort` as a
+  premise;
+- `wf_sort Σ S` is `typing_wf_sort` of PCUICWfUniverses.v;
+- `compare_sort Σ Conv s0 s0` is `compare_sort_refl`;
+- `compare_sort Σ Cumul (Sort.super s0) S` is `sort_chain_leq` applied to the
+  chain `typing_sort_type` reads off the derivation.
+
+**`refl_at_sort_check`** lifts it to the checking layer, which is where
+`AlgoReflStatement` lives, through `cc_red`: the type reduces to its weak head
+normal form and neither side reduces at all, a sort being normal already. The
+reduction of the type is an INPUT, because it is the eventual reflexivity
+theorem's case analysis that produces it; what the lemma adds is that nothing
+else is needed, `retype_along_red` moving the subject's typing along that
+reduction. Its cost is `wf Σ`, (O2) and `sort_chain_leq`.
+
+So four of reflexivity's branches are now discharged, not three:
+`refl_at_sort`, `refl_at_tRel`, `refl_eta_lambda` and `refl_at_prod_neutral`.
+The note above `AlgoReflStatement` is corrected: the `cd_Sort` line is removed
+from the list of branches waiting on inversion of typing at a weak head normal
+form, since it no longer waits on it.
+
+What is left of reflexivity is `cd_Prod`, `cd_Ind`, `cd_Construct`, `cd_CoFix`
+and the `cn_*` family past `cn_Rel`, and all five want the same thing: the
+premises of their rule read off the typing derivation of a weak head normal
+form. The pattern `refl_at_sort` sets is the one to repeat: find the no
+confusion fact about `Cumul` chains that the branch actually needs, state it at
+the END of the chain so that the detour through a redex cannot refute it, and
+take the rest off the typing derivation directly.
+
+The seven headline theorems print byte-identically to the baseline. Both builds
+exit 0. `sort_chain_leq` is now listed in the census's second part with its
+consumer named.
+
+### 101. `HEAD`, the `cd_Prod` branch, and one residue now serves two branches
+
+`cd_Prod` is discharged, and it costs NOTHING that `cd_Sort` did not already
+cost. That is the useful finding, and it came from generalising a statement
+rather than from adding one.
+
+**What had to change first.** `sort_chain_leq` was stated over the chain from
+`tSort (Sort.super s0)`, which is the type `type_Sort` gives a sort. `cd_Prod`
+needs the same fact about the chain from `tSort (Sort.sort_of_product s1 s2)`,
+which is the type `type_Prod` gives a product. The base sort was incidental, so
+the chain inductive is now `sort_chain Σ Γ s0` over an ARBITRARY base and
+`sort_chain_leq` reads
+
+    forall Γ s0 S, sort_chain Σ Γ s0 (tSort S) -> compare_sort Σ Cumul s0 S
+
+with `typing_sort_type` concluding at `sort_chain Σ Γ (Sort.super s0) T`. One
+residue, two branches. The refutation recorded at the original statement is
+untouched by the generalisation: what makes the phrasing survive is that it
+speaks only about the END of the chain, and that is unchanged.
+
+**The branch itself is short because the two systems mirror each other.**
+`cd_Prod`'s premise block IS `type_Prod`'s, so `prod_type` carries exactly those
+premises at the base of its chain and `prod_type_chain` hands them back, paired
+with a `sort_chain` from `Sort.sort_of_product s1 s2` for everything after the
+base. Nothing is reconstructed, only carried. The remaining premises:
+`eq_binder_annot na na` is `reflexivity`; the two `wf_sort`s are
+`wf_sort_product` of the domain's and codomain's, each by `typing_wf_sort`, and
+`typing_wf_sort` again for the type index; the bound is `sort_chain_leq`; and the
+two comparison premises are the recursion at the domain and at the codomain, the
+second under the product's own binder, which the measure allows.
+
+This is the first branch where the mirroring rule paid off as a proof technique
+rather than as a statement hygiene rule, and it is worth saying why: because
+`cd_Prod` asks for `lift_typing typing Σ Γ (j_vass_s na a s1)` and not for some
+repackaging of it, the chain can carry the hypothesis untouched and hand it
+straight to the rule.
+
+**The two checking-layer corollaries now share a wrapper.** `refl_check_of_whnf`
+does the `cc_red` step once, for any subject that is already a weak head normal
+form and any type whose reduction to a sort is supplied: the type's reduction is
+an input, because it is the eventual reflexivity theorem's case analysis that
+produces it, and `retype_along_red` moves the subject's typing along it.
+`refl_at_sort_check` and `refl_at_prod_check` are four lines each on top of it.
+
+Closed costs, from `Check`: `refl_at_prod` asks for `wf Σ`, `sort_chain_leq` and
+`AlgoReflStatement` itself, the last being the recursion at strict subterms;
+`refl_at_prod_check` adds (O2) for the retyping. So five of reflexivity's
+branches are discharged and the count of its residues is still ONE.
+
+What is left is `cd_Ind`, `cd_Construct`, `cd_CoFix` and the `cn_*` family past
+`cn_Rel`. The first three are a different species from the two just done: their
+rules ask for a type for every argument of a spine, which is a `typing_spine`
+this build does not have, so the chain trick will hand back the declaration's
+own type and the spine will still have to be walked. The `cn_*` family is a
+second mutual induction and is probably the right next target, since `cn_App` is
+the only one of those that wants anything beyond its own premises.
+
+The seven headline theorems print byte-identically to the baseline. Both builds
+exit 0.
+
+### 102. `HEAD`, five of the seven `cn_*` branches, and one of them is free
+
+Reflexivity's neutral half is a second mutual induction, seven cases. Five are
+discharged now. The split between them is sharp and worth recording, because it
+is the same split that made `cd_Sort` and `cd_Prod` cheap.
+
+**Three rules conclude at the DECLARATION's own type**, exactly where their
+`type_*` counterpart concludes: `cn_Const` at `cst_type@[u]`, `cn_Fix` and
+`cn_CoFix` at `decl.(dtype)`. So they need the BASE of the typing chain and
+nothing whatever about its endpoint, unlike `cd_Sort` and `cd_Prod`, whose rules
+conclude at an arbitrary sort under a bound and therefore needed a residue about
+the chain. `typing_const_base`, `typing_fix_base` and `typing_cofix_base` of
+Conversion/PCUICWhnfTypeShape.v are that extraction, each the same two case
+induction as `typing_prod_type`.
+
+The closed costs say it plainly. `refl_ne_const` asks for NOTHING: not the
+recursion, not even `wf Σ`. `refl_ne_fix` and `refl_ne_cofix` ask for
+`AlgoReflStatement` alone, through `refl_mfixpoint`, which builds
+`cumul_mfixpoint`'s reflexivity out of the two `All`s that `type_Fix` already
+carries. `cn_CoFix` is proved although the rule is UNREACHABLE, a bare `tCoFix`
+not being `whne`, so that the case analysis is total without a separate
+unreachability argument.
+
+**`cn_Proj` needed one new piece of plumbing and no new assumption.**
+`ne_to_ne_whnf` turns a `~N` derivation into a `~W` one:
+`conv_ne_subject_typed` types the subject at the inferred type, `hValid` gives
+that type a sort, `hWhnfOf` reduces it, and `cnw_red` is the rule. Then
+`NeutralIndTypeStatement`, which `complete_Proj` already takes for (O8)'s own
+projection case, turns the inferred type into the inductive application the rule
+wants. So the branch costs the recursion and nothing that was not already on the
+bill.
+
+**The recursion is named rather than written out.** `AlgoReflNeStatement` is the
+neutral half of the statement, with the inferred type EXISTENTIAL because the
+neutral judgement computes it rather than receiving it. It is assumed nowhere;
+the branch lemmas that need it take it as an explicit parameter, so it adds no
+global debt, and naming it keeps the three consumers from drifting apart.
+
+**The two that are left, and what each actually wants.** `cn_App` wants the
+head's inferred type exposed as a `tProd` and then the argument's reflexivity
+moved from the type inversion at `tApp` gives to the one that product carries.
+That second step is injectivity of `tProd` for the algorithmic comparison, which
+is the same fact (O4) is down to, so `cn_App` is not independent work. `cn_Case`
+wants the scrutinee's `~W` premise in BOTH directions and reflexivity of
+`cumul_predicate` and `cumul_branches`; it is the largest of the seven and is
+blocked on nothing the others are not.
+
+Counting both halves, reflexivity now has ten of its thirteen cases exhibited.
+The seven headline theorems print byte-identically to the baseline. Both builds
+exit 0.
+
+### 103. `IotaRhsStatement` is already PROVED, and its residue is one injectivity fact
+
+The owner asked whether `IotaRhsStatement`, being a statement about typing and
+not about conversion, is provable directly. It is already proved, and the
+machine-checked answer to what it rests on is this, from `Check`:
+
+    @iota_rhs_typing : forall cf Σ, wf Σ ->
+      PCUICValidity.validity_global Σ ->
+      branch_spine_subst_stmt Σ ->
+      IotaRhsStatement Σ
+
+`Print Assumptions` on it lists only Rocq's primitive-integer, float and string
+axioms plus MetaRocq's own two guard-checking parameters. Nothing is admitted.
+So the question is not whether (G2a) is proved but whether its second hypothesis
+can go, and `validity_global` is not at issue, being a gap the whole development
+already carries and itself down to `IndParamsStatement` alone.
+
+**`branch_spine_subst_stmt` is not directly provable, and the reason is not the
+spine machinery.** I checked each step the note at the end of PCUICConstructSpine.v
+lists, against what is actually in this build:
+
+| step | needs | in the build? |
+|---|---|---|
+| commute `smash_context` past the split | `smash_context_subst` | yes, Syntax/PCUICClosed.v |
+| | `expand_lets_smash_context`, `smash_context_app` | yes, PCUICProjTypeValid.v |
+| split the substitution at the parameters | `subslet_app_inv`, `subslet_app` | yes, PCUICSubslet.v |
+| | `spine_subst_smash_app_inv` | only in the DEAD PCUICSpine.v |
+| unsmash | `ctx_inst_spine_subst` | yes, ported in PCUICCasePredicate.v |
+
+PCUICCasePredicate.v even records how it avoided needing
+`spine_subst_smash_app_inv`. So the bookkeeping is mechanical here rather than
+missing.
+
+**What is genuinely absent is one fact**: the strengthening of
+`ind_telescope_chain_ind` from the LENGTHS of the two spines to their ENTRIES.
+Section 5 of PCUICConstructSpine.v states it at lengths deliberately, because
+that is all section 6 needed. `branch_spine_subst_stmt` needs more: it has to
+identify the constructor application's own parameters with `p.(pparams)`, and
+its universe instance with `p.(puinst)`, and neither follows from a count.
+
+**It cannot be routed around by staying inside typing.** A well typed
+constructor application reaches its ambient type through `type_Cumul` steps, so
+the conclusion type is only CONVERTIBLE to the one the declaration computes,
+never equal to it. And since `cumul_Ind` is now stated at a BARE head, following
+section 5 of the design notes, the relation between the two spines has to be
+recovered by inverting a chain of `cumul_App` congruences. That is exactly the
+inversion this branch parks, and it is the same fact `telescope_chain_app` and
+`ind_arity_upto_tProd_inv` are instances of. So (G2a) is not an isolated
+obligation that was overlooked; it is another consumer of the one inversion
+statement, and it will close when that does.
+
+The note at the end of PCUICConstructSpine.v is sharpened to say this, since it
+previously listed three missing steps without distinguishing the two that are
+mechanical from the one that is open.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

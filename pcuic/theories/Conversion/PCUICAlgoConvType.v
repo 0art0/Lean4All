@@ -77,10 +77,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma All3_length {A B C} {P : A -> B -> C -> Type} {l l' l''} :
-  All3 P l l' l'' -> #|l| = #|l'|.
-Proof. induction 1; cbn; congruence. Qed.
-
 Section TypeConversion.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
         {hrel : relevance_exclusive Σ}.
@@ -552,19 +548,19 @@ Qed.
 End TypeConversion.
 
 (* ========================================================================== *)
-(** * (O4) at the type of [PCUICAlgoConv.AlgoTypeConversionStatement]          *)
+(** * (O4) at the type of [PCUICAlgoConv.AlgoTypeConversionStatement]         *)
 (*                                                                            *)
-(*  The section's hypotheses, taken uniformly in [Σ], which is the whole of    *)
-(*  what [conv_type_conv] costs: relevance exclusivity, already isolated by    *)
-(*  Conversion/PCUICNormal.v; [gaps], the obligations                          *)
-(*  [PCUICCumulTyping.cumulSpec0_typing] rests on; [hSort]; [hArityReach],     *)
-(*  the ONE residue that both "a constructor spine is not a type" and "a       *)
-(*  bare cofixpoint is not a type" reduce to; uniqueness of the relevance of   *)
-(*  a term's sort; the eight hypotheses (O3) is PROVED from in                 *)
-(*  Conversion/PCUICSoundnessOf.v; the two re-indexings [hConstructReindex]    *)
-(*  and [hCoFixReindex]; and last the index comparison [hProjIndices] that     *)
-(*  the [cd_eta_record] case is left with once it is closed from its own       *)
-(*  induction hypothesis.  Nothing here is new.                                *)
+(*  The section's hypotheses, taken uniformly in [Σ], which is the whole of   *)
+(*  what [conv_type_conv] costs: relevance exclusivity, already isolated by   *)
+(*  Conversion/PCUICNormal.v; [gaps], the obligations                         *)
+(*  [PCUICCumulTyping.cumulSpec0_typing] rests on; [hSort]; [hArityReach],    *)
+(*  the ONE residue that both of the facts, a constructor spine is not a type *)
+(*  and a bare cofixpoint is not a type, reduce to; uniqueness of the         *)
+(*  relevance of a term's sort; the eight hypotheses (O3) is PROVED from in   *)
+(*  Conversion/PCUICSoundnessOf.v; the two re-indexings [hConstructReindex]   *)
+(*  and [hCoFixReindex]; and last the index comparison [hProjIndices] that    *)
+(*  the [cd_eta_record] case is left with once it is closed from its own      *)
+(*  induction hypothesis.  Nothing here is new.                               *)
 (* ========================================================================== *)
 
 Theorem algo_type_conversion {cf : checker_flags}
@@ -572,16 +568,8 @@ Theorem algo_type_conversion {cf : checker_flags}
   (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ)
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
   (hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ)
-  (hCoFixReindex : forall (Σ : global_env_ext) Γ mfix idx decl A B s S, wf Σ ->
-      nth_error mfix idx = Some decl ->
-      wf_cofixpoint Σ mfix ->
-      Σ ;;; Γ |- A : tSort s ->
-      Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-      Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-      Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S)
-  (hRelUniq : forall (Σ : global_env_ext) Γ A s s', wf Σ ->
-      Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
-      isSortRel s Irrelevant -> isSortRel s' Irrelevant)
+  (hCoFixReindex : @CoFixReindexEnvStatement cf)
+  (hRelUniq : @RelSortUniqueEnvStatement cf)
   (vg : forall Σ : global_env_ext, wf Σ -> validity_gaps Σ)
   (hBeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hRelIdx : forall Σ : global_env_ext, wf Σ ->
@@ -592,41 +580,17 @@ Theorem algo_type_conversion {cf : checker_flags}
   (hRecordProj : forall Σ : global_env_ext, wf Σ -> @record_proj_telescope cf Σ)
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> @record_eta_ctor_spine cf Σ)
   (hO14 : @ConvTypeIndependenceStatement cf)
-  (hConstructReindex : forall (Σ : global_env_ext) Γ T A B s S, wf Σ ->
-      Σ ;;; Γ |- A : tSort s ->
-      Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
-      Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-      Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S)
-  (hProjIndices : forall (Σ : global_env_ext) Γ (i : inductive) mdecl idecl
-      univ univ' args args' s S t, wf Σ ->
-      declared_inductive Σ i mdecl idecl ->
-      consistent_instance_ext Σ mdecl.(ind_universes) univ ->
-      consistent_instance_ext Σ mdecl.(ind_universes) univ' ->
-      cmp_universe_instance (compare_universe Σ Conv) univ univ' ->
-      conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
-        Γ (idecl.(ind_type)@[univ]) args args' (tSort s) ->
-      Σ ;;; Γ |- mkApps (tInd i univ) args : tSort S ->
-      Σ ;;; Γ |- mkApps (tInd i univ') args' : tSort S ->
-      Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
-      Alli (fun _ pd => ∑ S',
-              Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                   ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
-                   : tSort S')
-           0 idecl.(ind_projs)) :
+  (hConstructReindex : @ConstructReindexEnvStatement cf)
+  (hProjIndices : @ProjIndicesEnvStatement cf) :
   @AlgoTypeConversionStatement cf.
 Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
-           (fun Γ' A' s1 s2 => hRelUniq Σ Γ' A' s1 s2 wfΣ)
-           (hArityReach Σ wfΣ)
+           (hRelUniq Σ wfΣ) (hArityReach Σ wfΣ)
            (vg Σ wfΣ) (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
            (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ) hO14
-           (fun Γ' T' A' B' s1 S' => hConstructReindex Σ Γ' T' A' B' s1 S' wfΣ)
-           (fun Γ' mfix idx decl A' B' s1 S' =>
-              hCoFixReindex Σ Γ' mfix idx decl A' B' s1 S' wfΣ)
-           (fun Γ' i mdecl idecl univ univ' args args' s1 S' t' =>
-              hProjIndices Σ Γ' i mdecl idecl univ univ' args args' s1 S' t'
-                wfΣ)
+           (hConstructReindex Σ wfΣ) (hCoFixReindex Σ wfΣ)
+           (hProjIndices Σ wfΣ)
            Γ pb t u A B s d hB hT).
 Qed.
 
