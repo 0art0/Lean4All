@@ -105,6 +105,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquali
      PCUICIndSpine.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICOpenStatementsCore.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -627,14 +628,23 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     sites in [red_typed_spec] supply.  [red_typed] also has the target typed
     at [A], via [red_typed_source] of its tail, and that extra hypothesis
     unblocks none of the cases above. *)
-(** Validity enters only through [wh_zeta].  Three of its five global-head
-    cases are proved on this branch, so what is assumed is the residue,
-    [IndParamsStatement] of PCUICValidityFull.v: three statements about INDUCTIVE
-    DECLARATIONS, and nothing about conversion or reduction. *)
-Context (vg : @telescope_chain_app_env cf)
+(** Validity enters only through [wh_zeta], and what it costs is no longer
+    assumed here: [PCUICIndSpine.telescope_chain_app_env] is DERIVED from
+    Property 1 and from inversion of a let-in typed at a sort, which is what
+    the two hypotheses below are.  Section 120 of TO_REVIEW.md records the
+    wiring; [vg] below keeps the old name for the derived fact. *)
+Context (hinj : @ChainTypeConstructorsInj_env cf)
+        (hlet : @LetInSortInv_env cf)
         (hbeta : beta_obligation Σ)
         (hrel : relevance_indices_independent Σ)
         (hirrel : iota_irrel_indices_independent Σ).
+
+(** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
+    DERIVED from the two above rather than assumed: section 120 of
+    TO_REVIEW.md.  It is kept under its old name so that everything below
+    reads as it did. *)
+Let vg : @telescope_chain_app_env cf :=
+  @telescope_chain_app_env_of_inj cf hinj hlet.
 
 Definition gv : validity_global Σ := validity_global_of_telescope_chain vg.
 
@@ -991,21 +1001,24 @@ End Easy.
     parked on.  The statement quantifies over [Σ], so each of them has to be
     assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
-  (vg : @telescope_chain_app_env cf)
+  (hinj : @ChainTypeConstructorsInj_env cf)
+  (hlet : @LetInSortInv_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
+  pose proof (@telescope_chain_app_env_of_inj cf hinj hlet) as vg.
   intros Σ wfΣ Γ t u A ht r.
-  now eapply (@whred1_cumulSpec cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
+  now eapply (@whred1_cumulSpec cf Σ wfΣ hinj hlet (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
 Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}
-  (vg : @telescope_chain_app_env cf)
+  (hinj : @ChainTypeConstructorsInj_env cf)
+  (hlet : @LetInSortInv_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1014,14 +1027,16 @@ Lemma O3_algo_impl_spec {cf : checker_flags}
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
+  pose proof (@telescope_chain_app_env_of_inj cf hinj hlet) as vg.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ hinj hlet (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
 Lemma O3_neutral_impl_spec {cf : checker_flags}
-  (vg : @telescope_chain_app_env cf)
+  (hinj : @ChainTypeConstructorsInj_env cf)
+  (hlet : @LetInSortInv_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1030,8 +1045,9 @@ Lemma O3_neutral_impl_spec {cf : checker_flags}
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
+  pose proof (@telescope_chain_app_env_of_inj cf hinj hlet) as vg.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ hinj hlet (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine] and [record_eta_ctor_spine],

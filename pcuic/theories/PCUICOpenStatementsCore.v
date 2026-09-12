@@ -4,7 +4,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes BasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
   PCUICCumulativitySpec PCUICTyping PCUICLiftSubst PCUICCases
-  PCUICValidity.
+  PCUICValidity
+  Conversion.PCUICNormal Conversion.PCUICAlgoConv
+  Conversion.PCUICSortRelevance.
 
 Local Open Scope type_scope.
 Import MRMonadNotation.
@@ -185,3 +187,153 @@ Definition BetaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ na A b a T,
   Σ ;;; Γ |- tApp (tLambda na A b) a : T ->
   Σ ;;; Γ |- b {0 := a} : T.
+
+(* ========================================================================== *)
+(** * (G10) Inversion of a let-in typed at a sort                             *)
+(*                                                                            *)
+(*  The one thing a TELESCOPE with a let-in costs.  Running an [arity_spine]   *)
+(*  down [it_mkProd_or_LetIn Delta C] has to step through each declaration of  *)
+(*  the telescope, and [arity_spine_def] asks for the body of the let typed    *)
+(*  at a SORT in the extended context.  What a derivation of the telescope at  *)
+(*  a sort gives is [type_LetIn]'s premise, the body typed at an ARBITRARY     *)
+(*  type, plus a chain from [tLetIn na b A that_type] to the sort; closing the *)
+(*  gap means reading that chain backwards, and the zeta step it starts with   *)
+(*  needs the body's type to have a type, which is validity.                  *)
+(*                                                                            *)
+(*  Upstream has it as the let-in case of                                     *)
+(*  [PCUICSpine.type_it_mkProd_or_LetIn_inv], proved through                   *)
+(*  [ws_cumul_pb_LetIn_l_inv] and [ws_cumul_pb_Sort_r_inv], both of which come *)
+(*  from confluence of the untyped reduction.  PCUICSpine.v is not on this     *)
+(*  branch and neither is confluence, so it is parked here.                    *)
+(*                                                                            *)
+(*  It is the LAST thing between Property 1 and                                *)
+(*  [PCUICIndSpine.telescope_chain_app]: section 119 of TO_REVIEW.md records    *)
+(*  that [PCUICConstructSpine.telescope_chain_app_of_inj] proves that          *)
+(*  statement from Property 1 and this one alone, and that the SHAPE reading    *)
+(*  of the same fact, [ind_arity_upto_tProd_inv], needs Property 1 and its     *)
+(*  reduction half only.  The [tProd] half of the same inversion is PROVED,    *)
+(*  as [PCUICValidity.inversion_Prod_codom]: there [type_Prod] already types   *)
+(*  the codomain at a sort, so nothing has to be read backwards.               *)
+(* ========================================================================== *)
+
+Definition LetInSortInvStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ na b A D s,
+    Σ ;;; Γ |- tLetIn na b A D : tSort s ->
+    ∑ s', Σ ;;; Γ ,, vdef na b A |- D : tSort s'.
+
+(* ========================================================================== *)
+(** * Injectivity and no confusion for type constructors, in ONE statement    *)
+(*                                                                            *)
+(*  The shape Meven Lennon-Bertrand isolates as Property 1 of What Does It    *)
+(*  Take to Certify a Conversion Checker, FSCD 2025, and which                *)
+(*  CoqHott/logrel-coq states on the [fscd25] branch as                       *)
+(*                                                                            *)
+(*    Class TypeConstructorsInj := { ty_conv_inj Γ T T' (nfT : isType T)      *)
+(*                                     (nfT' : isType T') :                   *)
+(*                                   [Γ |- T ≅ T'] -> type_hd_view Γ nfT nfT' }*)
+(*                                                                            *)
+(*  with [type_hd_view] a match on the two head constructors whose off        *)
+(*  diagonal is [False].  One statement carries BOTH halves: the diagonal is  *)
+(*  injectivity, the off diagonal is no confusion.  That is why it cannot be  *)
+(*  added to [cumulSpec0] as a rule, as section 112 of TO_REVIEW.md records:  *)
+(*  a constructor can supply the diagonal and never the off diagonal.         *)
+(*                                                                            *)
+(*  Two differences from the reference, both forced.  Its conversion carries  *)
+(*  no type index, so its product case reads [Γ |- A' ≅ A]; here the index is *)
+(*  explicit and the contravariance shows as the domain being compared at     *)
+(*  [Conv] with the sides swapped.  And it has no inductive types, so the     *)
+(*  applied inductive case below has no counterpart there; its spine          *)
+(*  comparison is where inductive cumulativity would have entered had it not  *)
+(*  been ruled out for Lean.                                                  *)
+(*                                                                            *)
+(*  Stated over a CHAIN rather than a single step, because that is what every *)
+(*  consumer in this development has: the five statements listed in section   *)
+(*  113 of TO_REVIEW.md are all about chains, and re-deriving the endpoints'  *)
+(*  typing at each step in order to reduce it would need [cumulSpec0_typing], *)
+(*  hence validity, hence the very facts being derived.                       *)
+(* ========================================================================== *)
+
+(** The four weak head normal TYPE shapes of this system, which is what
+    [WhnfTypeShapeStatement] classifies: a sort, a product, an applied
+    inductive, or a neutral.  There is no case for a lambda, a constructor
+    spine, a bare cofixpoint or a primitive, because none of those is a type,
+    which is the content of that statement. *)
+Definition type_hd_view {cf : checker_flags} (Σ : global_env_ext)
+  (Γ : context) (pb : conv_pb) (T T' : term) : Type :=
+  (* both sorts: the universes are ordered *)
+  (∑ s s', (T = tSort s) × (T' = tSort s') × compare_sort Σ pb s s')
+  (* both products: injectivity, contravariant in the domain.  The last
+     component is [cumul_Prod]'s OWN premise, [lift_typing typing Σ Γ
+     (j_vass_s na A s1)], so that this case is exactly the inversion of that
+     rule: the domain typed at the sort the comparison is indexed by, with the
+     binder's relevance pinned.  Without it the sort of the domain and the
+     index of the domain comparison need not agree, and [type_Cumul], which
+     asks for both at one sort, cannot retype an argument across the
+     comparison.  See section 119 of TO_REVIEW.md. *)
+  + (∑ na na' A A' B B' s1 s2,
+       (T = tProd na A B) × (T' = tProd na' A' B')
+       × eq_binder_annot na na'
+       × (Σ ;;; Γ ⊢ A' ≤S[Conv] A : tSort s1)
+       × (Σ ;;; Γ ,, vass na A ⊢ B ≤S[pb] B' : tSort s2)
+       × lift_typing typing Σ Γ (j_vass_s na A s1))
+  (* both applied inductives: the SAME inductive, instances and spines
+     related.  Positionwise at [Conv] and not through the declaration's
+     variance, exactly as [cumul_Ind] compares its instances. *)
+  + (∑ i u u' args args',
+       (T = mkApps (tInd i u) args) × (T' = mkApps (tInd i u') args')
+       × cmp_universe_instance (compare_universe Σ Conv) u u'
+       × All2 (fun x y => ∑ C, Σ ;;; Γ ⊢ x ≤S[Conv] y : C) args args')
+  (* both neutral: nothing is read off the shape, the conversion IS the
+     information.  logrel-coq's corresponding case returns the comparison at
+     the universe. *)
+  + (whne Σ Γ T × whne Σ Γ T').
+
+Section Property1.
+Context {cf : checker_flags} {Σ : global_env_ext}.
+
+(** Property 1, at this system's chains.  Everything the five parked
+    no-confusion statements ask for is an instance of it. *)
+Definition ChainTypeConstructorsInj : Type :=
+  forall Γ T T',
+    whnf Σ Γ T -> whnf Σ Γ T' ->
+    Chain Σ Γ T T' -> type_hd_view Σ Γ Cumul T T'.
+
+End Property1.
+
+Arguments ChainTypeConstructorsInj {cf} Σ.
+
+(* ========================================================================== *)
+(** * The reduction half, which is the reference's other class               *)
+(* ========================================================================== *)
+
+(** The reference's OTHER class, [TypeReductionComplete], at this system's
+    chains: a chain between two types can be taken between their weak head
+    normal forms.  Stated separately for the same reason it is a separate class
+    there, and needed here for the three statements whose source is a
+    TELESCOPE, since [it_mkProd_or_LetIn Δ C] is a weak head normal form only
+    when [Δ] has no let: with a let it zeta-steps.
+
+    It carries no typing hypothesis, and that is where it is stronger than the
+    reference's, whose [isType] premises supply one.  The consumers have no
+    typing to hand, by section 111 of TO_REVIEW.md: recovering it would need
+    [cumulSpec0_typing], hence validity, hence the facts being derived. *)
+Definition ChainReductionComplete {cf : checker_flags}
+  (Σ : global_env_ext) : Type :=
+  forall Γ T T',
+    Chain Σ Γ T T' ->
+    ∑ W W', @whred _ Σ Γ T W × whnf Σ Γ W
+            × @whred _ Σ Γ T' W' × whnf Σ Γ W'
+            × Chain Σ Γ W W'.
+
+(** The environment-quantified forms, written as LIFTS.  They are what every
+    consumer of validity in the development takes, since
+    [PCUICIndSpine.telescope_chain_app_env] is derived from the first and from
+    [LetInSortInvStatement] above. *)
+Definition ChainTypeConstructorsInj_env {cf : checker_flags} : Type :=
+  forall Σ : global_env_ext, wf Σ -> ChainTypeConstructorsInj Σ.
+
+Definition ChainReductionComplete_env {cf : checker_flags} : Type :=
+  forall Σ : global_env_ext, wf Σ -> ChainReductionComplete Σ.
+
+Definition LetInSortInv_env {cf : checker_flags} : Type :=
+  forall Σ : global_env_ext, wf Σ -> LetInSortInvStatement Σ.

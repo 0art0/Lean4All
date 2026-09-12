@@ -112,7 +112,7 @@ def split_top(s, sep):
 
 def head_and_type(sentence):
     """(keyword, name, binders, type, body) for a declaration, else None."""
-    m = re.match(r"(Theorem|Lemma|Corollary|Definition|Record)\s+([A-Za-z_0-9']+)\b(.*)",
+    m = re.match(r"(Theorem|Lemma|Corollary|Definition|Record|Let)\s+([A-Za-z_0-9']+)\b(.*)",
                  sentence, re.S)
     if not m:
         return None
@@ -249,6 +249,32 @@ def main():
                 used = mentions(m.group(2), names)
                 if used:
                     hyp_stmt[f][m.group(1)] = sorted(used)[0]
+
+    # A section-local abbreviation for a DERIVED fact, [Let x : T := body] or
+    # [Definition x : T := body], inherits whatever its body leans on.  Without
+    # this a hypothesis that has been wired in, so that what used to be a
+    # [Context] is now a [Let] applying the derivation to the statements the
+    # derivation needs, would look unconditional to the census and every
+    # consumer of the abbreviation would be reported as actionable.  Iterated to
+    # a fixpoint, since one abbreviation may be defined from another.
+    for _ in range(len(names) + 1):
+        grew = False
+        for f, sents in parsed.items():
+            for s in sents:
+                h = head_and_type(s)
+                if not h or h[0] not in ("Definition", "Let"):
+                    continue
+                name, body = h[1], h[4]
+                if not body.strip() or name in hyp_stmt[f]:
+                    continue
+                for w in set(IDENT.findall(body)):
+                    w = w.split(".")[-1]
+                    if w in hyp_stmt[f]:
+                        hyp_stmt[f][name] = hyp_stmt[f][w]
+                        grew = True
+                        break
+        if not grew:
+            break
 
     proved = collections.defaultdict(list)
     assumed = collections.defaultdict(list)

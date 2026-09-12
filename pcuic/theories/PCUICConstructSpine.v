@@ -82,10 +82,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICContextSubst PCUICSubslet PCUICSubstitution PCUICInduction
      PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICClosed
-     PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
+     PCUICValidity PCUICValidityCase PCUICValidityCtor PCUICRecordEta
+     PCUICIndSpine PCUICIotaTyping
      PCUICSortRelevance PCUICTypeShape
      PCUICNormal PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
-     PCUICOpenStatements.
+     PCUICOpenStatementsCore PCUICOpenStatements
+     Conversion.PCUICWhnfTypeShape.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -255,14 +257,19 @@ Theorem construct_app_arity_spine {cf} {Σ : global_env_ext} {wfΣ : wf Σ}
     declared_constructor Σ (ind, k) mdecl idecl cdecl
     × consistent_instance_ext Σ (ind_universes mdecl) u
     × arity_spine (Σ := Σ) Γ (type_of_constructor mdecl cdecl (ind, k) u) args T0
-    × Chain Σ Γ T0 T.
+    × Chain Σ Γ T0 T
+    (* the type the spine has ARRIVED at is typed, which is the premise
+       [telescope_chain_app] now asks for: the base case has it from
+       [validity_Construct] and each step keeps it by [arity_spine_isType] *)
+    × isType Σ Γ T0.
 Proof.
   induction 1 as [mdecl idecl cdecl wfΓ declc cu
                  |args na A B s a hcat ih hprod ha
                  |args A B s hcat ih hB hc].
   - eexists _, _, _, _.
-    refine (declc, (cu, (arity_spine_nil _ _, chain_nil _ _ _))).
-  - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch).
+    refine (declc, (cu, (arity_spine_nil _ _, (chain_nil _ _ _, _)))).
+    exact (validity_Construct wfΓ declc cu).
+  - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & hT0).
     (* where the spine started: a telescope over the constructor's own
        inductive, applied *)
     destruct (type_of_constructor_shape (u := u) declc) as (Δ & l & heq & _ & _).
@@ -271,12 +278,13 @@ Proof.
     destruct (arity_spine_ind_concl Δ sp') as (Δ' & l' & e0 & _ & _).
     subst T0.
     destruct (h Γ Δ' (mkApps (tInd ind u) l') na A B s a
-                (rigid_concl_ind ind u l') ch hprod ha) as [T1 [sp1 ch1]].
+                (rigid_concl_ind ind u l') hT0 ch hprod ha) as [T1 [sp1 ch1]].
     eexists _, _, _, _.
-    refine (declc, (cu, (arity_spine_snoc sp sp1, ch1))).
-  - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch).
+    refine (declc, (cu, (arity_spine_snoc sp sp1, (ch1, _)))).
+    exact (arity_spine_isType sp1 hT0).
+  - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & hT0).
     eexists _, _, _, _.
-    refine (declc, (cu, (sp, _))).
+    refine (declc, (cu, (sp, (_, hT0)))).
     eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc.
 Qed.
 
@@ -313,6 +321,56 @@ Definition ind_telescope_chain_ind {cf} (Σ : global_env_ext) : Type :=
               (mkApps (tInd ind' u') l') ->
     (context_assumptions Δ = 0) × (ind = ind') × (#|l| = #|l'|).
 
+(** [ind_telescope_chain_ind] from Property 1, ported in
+    Conversion/PCUICWhnfTypeShape.v as [ChainTypeConstructorsInj], together
+    with its reduction half.  The source is a TELESCOPE, which is a weak head
+    normal form only when its outermost declaration is an assumption, so the
+    reduction half is what makes the head view applicable at all;
+    [telescope_whred_shape] says the telescope's own weak head normal form is
+    either a product or the inductive application it ends at, and the head view
+    then rules the product out. *)
+Theorem ind_telescope_chain_ind_of_inj {cf : checker_flags}
+  {Σ : global_env_ext} {wfΣ : wf Σ} {hrel : relevance_exclusive Σ}
+  (hinj : @ChainTypeConstructorsInj cf Σ)
+  (hred : @ChainReductionComplete cf Σ) :
+  ind_telescope_chain_ind Σ.
+Proof.
+  intros Γ Δ ind u l ind' u' l' ch.
+  destruct (hred Γ _ _ ch) as (W & W' & rW & wW & rW' & wW' & chW).
+  assert (eW' : W' = mkApps (tInd ind' u') l')
+    by (eapply whnf_unique; [exact rW'|exact wW'|apply whred_refl|apply whnf_tInd]).
+  subst W'.
+  destruct (telescope_whred_shape (Σ := Σ) (Γ := Γ) Δ (ind := ind) (u := u) (l := l))
+    as [(na & ty & Δ0 & l0 & rP & _)|(l'' & rI & hl & hass)].
+  - (* the telescope's own whnf is a PRODUCT: the head view's off diagonal *)
+    assert (eW : W = tProd na ty (it_mkProd_or_LetIn Δ0 (mkApps (tInd ind u) l0)))
+      by (eapply whnf_unique; [exact rW|exact wW|exact rP|apply whnf_tProd]).
+    subst W.
+    destruct (hinj Γ _ _ wW wW' chW)
+      as [[[(s0 & s0' & e1 & _) | (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & _ & e2 & _)]
+          | (i & v & v' & args & args' & e1 & _)] | [_ w']].
+    + discriminate e1.
+    + exfalso. destruct (mkApps_nisApp e2 eq_refl) as [e' _]. discriminate e'.
+    + exfalso. destruct (mkApps_nisApp (eq_sym e1) eq_refl) as [e' _]. discriminate e'.
+    + exfalso. exact (whne_tInd_False w').
+  - (* it is the inductive application, so the head view's inductive case
+       gives the inductive and, through [All2_length], the two arities *)
+    assert (eW : W = mkApps (tInd ind u) l'')
+      by (eapply whnf_unique; [exact rW|exact wW|exact rI|apply whnf_tInd]).
+    subst W.
+    destruct (hinj Γ _ _ wW wW' chW)
+      as [[[(s0 & s0' & e1 & _) | (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & e1 & _)]
+          | (i & v & v' & args & args' & e1 & e2 & _ & hall)] | [w _]].
+    + exfalso. destruct (mkApps_nisApp e1 eq_refl) as [e' _]. discriminate e'.
+    + exfalso. destruct (mkApps_nisApp e1 eq_refl) as [e' _]. discriminate e'.
+    + destruct (mkApps_eq_inj e1 eq_refl eq_refl) as [ei ->]. noconf ei.
+      destruct (mkApps_eq_inj e2 eq_refl eq_refl) as [ei' ->]. noconf ei'.
+      split; [exact hass|]. split; [reflexivity|].
+      rewrite <- hl. exact (All2_length hall).
+    + exfalso. exact (whne_tInd_False w).
+  Unshelve. all: assumption.
+Qed.
+
 (** A telescope with a binder is a [tProd] or a [tLetIn], hence never an
     inductive application. *)
 Lemma it_mkProd_or_LetIn_eq_mkApps_tInd {Δ ind u l ind' u' l'} :
@@ -336,6 +394,17 @@ Proof.
   cbn in e. destruct (mkApps_eq_inj e eq_refl eq_refl) as [e' ->].
   noconf e'. exact (eq_refl, (eq_refl, eq_refl)).
 Qed.
+
+(* ========================================================================== *)
+(** * 5b. Both readings of injectivity down a telescope live upstream        *)
+(*                                                                            *)
+(*  The SPINE reading is [PCUICIndSpine.telescope_chain_app_of_inj] and the    *)
+(*  SHAPE reading [PCUICRecordEta.ind_arity_upto_tProd_inv_of_inj], each as    *)
+(*  far upstream as its first consumer forced it: PCUICValidityFull.v for the  *)
+(*  first, Conversion/PCUICAlgoConvType.v for the second.  Sections 119 to 121 *)
+(*  of TO_REVIEW.md record why the two readings are different statements and   *)
+(*  where each ended up.                                                      *)
+(* ========================================================================== *)
 
 (* ========================================================================== *)
 (** * 6. The constructor spine                                                *)
@@ -415,7 +484,7 @@ Proof using wfΣ.
   intros ht.
   pose proof (typing_construct_app_type ht ind k u args eq_refl) as hcat.
   destruct (construct_app_arity_spine hsp hcat)
-    as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch).
+    as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & _).
   destruct (type_of_constructor_shape (u := u) declc)
     as (Δ & l & heq & hass & hlenl).
   rewrite heq in sp.

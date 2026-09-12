@@ -89,6 +89,25 @@ Proof.
   - exact IHtyping1.
 Qed.
 
+(** The binder judgement of a well-typed let-in.  Only [type_LetIn] and
+    [type_Cumul] conclude at a let-in subject, so the same plain induction as
+    [inversion_Prod_codom] gives it.
+
+    The BODY's sorting does NOT come out this way, and that is not an
+    oversight: [type_LetIn] types the body at an arbitrary [A], not at a sort,
+    and moving from that [A] to a sort means reading a chain from
+    [tLetIn na b B A] to [tSort s] backwards, which needs the body's own type,
+    hence validity.  It is parked as [LetInSortInvStatement] of
+    PCUICOpenStatementsCore.v; upstream gets it from
+    [PCUICSpine.type_it_mkProd_or_LetIn_inv], through confluence. *)
+Lemma inversion_LetIn_judge {Σ : global_env_ext} {Γ na b B t T} :
+  Σ ;;; Γ |- tLetIn na b B t : T -> lift_typing typing Σ Γ (j_vdef na b B).
+Proof.
+  intros H. depind H.
+  - assumption.
+  - exact IHtyping1.
+Qed.
+
 (** A [tLetIn] whose body is a type can be typed at that body's sort: the
     [cumul_zeta] step turns [type_LetIn]'s [tLetIn na b B (tSort s)] into
     [tSort s].  Used both by validity's [type_LetIn] case and by the

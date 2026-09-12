@@ -58,7 +58,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICSN PCUICNormal
      PCUICAlgoConv PCUICSortRelevance PCUICTypeShape PCUICRecordEta
-     PCUICOpenStatements.
+     PCUICOpenStatementsCore PCUICOpenStatements
+     PCUICInduction.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -330,6 +331,18 @@ Proof.
   - exact (IHtyping1 mfix0 n0 ecofix).
 Qed.
 
+(* ========================================================================== *)
+(** * Property 1 lives in PCUICOpenStatementsCore.v                          *)
+(*                                                                            *)
+(*  [type_hd_view], [ChainTypeConstructorsInj] and [ChainReductionComplete]    *)
+(*  were stated here.  They are open assumptions, so they belong in a          *)
+(*  statements file, and they had to move UPSTREAM for a second reason: the     *)
+(*  derivation they feed, [PCUICIndSpine.telescope_chain_app_of_inj], has to   *)
+(*  sit before PCUICValidityFull.v, which is where the first consumer of       *)
+(*  [telescope_chain_app_env] is.  Section 120 of TO_REVIEW.md records the      *)
+(*  move.  What is left here is everything PROVED from them.                   *)
+(* ========================================================================== *)
+
 Section Shape.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -484,6 +497,53 @@ Definition sort_chain_leq : Type :=
   forall Γ s0 S,
     sort_chain Σ Γ s0 (tSort S) -> compare_sort Σ Cumul s0 S.
 
+(** A [lam_type] family IS a chain out of some product; the family exists only
+    because the product is not known in advance. *)
+Lemma lam_type_chain {Γ T} : lam_type Σ Γ T -> ∑ na A B, Chain Σ Γ (tProd na A B) T.
+Proof using Type.
+  induction 1 as [na A B|A B s c IH hc].
+  - exists na, A, B. apply chain_nil.
+  - destruct IH as [na [A0 [B0 ch]]]. exists na, A0, B0.
+    eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc.
+Qed.
+
+(** [no_prod_chain_to_sort] from Property 1: the two endpoints are weak head
+    normal, a product and a sort, so the head view lands in its OFF DIAGONAL
+    and there is nothing there. *)
+Theorem no_prod_chain_to_sort_of_inj :
+  ChainTypeConstructorsInj Σ -> no_prod_chain_to_sort.
+Proof using wfΣ.
+  intros h Γ S lt.
+  destruct (lam_type_chain lt) as [na [A [B ch]]].
+  destruct (h Γ (tProd na A B) (tSort S) (whnf_tProd _ _ _ _ _) (whnf_tSort _ _ _) ch)
+    as [[[(s0 & s0' & e1 & _) | (na' & na'' & A' & A'' & B' & B'' & s1 & s2 & _ & e2 & _)]
+        | (i & u & u' & args & args' & e1 & _)] | [_ w']].
+  - discriminate e1.
+  - discriminate e2.
+  - destruct (mkApps_nisApp (eq_sym e1) eq_refl) as [e' _]. discriminate e'.
+  - exact (whne_tSort_False w').
+Qed.
+
+(** [sort_chain_leq] from the same: both endpoints are sorts, so the head view
+    lands in its sort case and hands back the universe comparison. *)
+Theorem sort_chain_leq_of_inj :
+  ChainTypeConstructorsInj Σ -> sort_chain_leq.
+Proof using wfΣ.
+  intros h Γ s0 S ch.
+  assert (chain : Chain Σ Γ (tSort s0) (tSort S)).
+  { clear h. induction ch as [|A B s c IH hc].
+    - apply chain_nil.
+    - eapply chain_snoc; [exact IH|]. exists (tSort s). exact hc. }
+  destruct (h Γ (tSort s0) (tSort S) (whnf_tSort _ _ _) (whnf_tSort _ _ _) chain)
+    as [[[(sa & sb & ea & eb & hcmp) | (na & na' & A & A' & B & B' & s1 & s2 & ea & _)]
+        | (i & u & u' & args & args' & ea & _)] | [w _]].
+  - noconf ea. noconf eb. exact hcmp.
+  - discriminate ea.
+  - exfalso. destruct (mkApps_nisApp (eq_sym ea) eq_refl) as [e' _]. discriminate e'.
+  - exfalso. exact (whne_tSort_False w).
+Qed.
+
+
 Theorem whnf_type_shape_of_reach
   (hReach : @arity_reach_not_sort cf Σ)
   (hLam : no_lambda_at_sort) :
@@ -494,3 +554,23 @@ Proof using wfΣ.
 Qed.
 
 End Shape.
+
+(* ========================================================================== *)
+(** * The reduction half, which needs relevance exclusivity                   *)
+(*                                                                            *)
+(*  [whred] is indexed by [relevance_exclusive], so this half lives in its own *)
+(*  section rather than widening [Shape]'s hypotheses and with them the closed *)
+(*  types of everything proved there.                                         *)
+(* ========================================================================== *)
+
+Section ShapeRed.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+        {hrel : relevance_exclusive Σ}.
+
+(** [telescope_whred_shape] moved to PCUICRecordEta.v, where the SHAPE reading
+    of injectivity down a telescope now lives: the earliest consumer of
+    [arity_reach_not_sort] is Conversion/PCUICAlgoConvType.v, upstream of this
+    file, so the derivation had to go upstream with it.  Section 121 of
+    TO_REVIEW.md records the move. *)
+
+End ShapeRed.
