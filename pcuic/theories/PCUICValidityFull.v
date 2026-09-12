@@ -247,9 +247,37 @@ Qed.
     than a source of debt of its own. *)
 Theorem validity_global_of_telescope_chain {cf : checker_flags}
   {Σ : global_env_ext} {wfΣ : wf Σ}
-  (h : forall Σ' : global_env_ext, wf Σ' -> telescope_chain_app Σ') :
+  (h : @telescope_chain_app_env cf) :
   validity_global Σ.
 Proof.
   refine (validity_global_of_arity_spine _).
   intros Σ' wfΣ'. exact (ind_app_arity_spine_from_telescope (wfΣ := wfΣ') (h Σ' wfΣ')).
+Qed.
+
+(** Validity proper and the sorting corollary, at the same hypothesis.  These
+    are what the [Conversion/] files take: the shape they used to get from
+    [IndParamsStatement], now from the fact that is actually left. *)
+Theorem validity_of_telescope_chain {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} (h : @telescope_chain_app_env cf) {Γ t T} :
+  Σ ;;; Γ |- t : T -> isType Σ Γ T.
+Proof.
+  intro ht. exact (validity_mod (validity_global_of_telescope_chain h) ht).
+Qed.
+
+Corollary validity_sort_of_telescope_chain {cf : checker_flags}
+  {Σ : global_env_ext} {wfΣ : wf Σ} (h : @telescope_chain_app_env cf) {Γ t T} :
+  Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
+Proof.
+  intro ht. destruct (validity_of_telescope_chain h ht) as (_ & s & hs & _).
+  cbn in hs. now exists s.
+Qed.
+
+(** [IndParamsStatement] itself, for the few places that still want the
+    parameter substitution rather than validity.  It is no longer an
+    assumption anywhere: it follows from the one fact validity costs. *)
+Theorem ind_params_of_telescope_chain {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} (h : @telescope_chain_app_env cf) : @IndParamsStatement cf Σ.
+Proof.
+  exact (ind_params_subslet (validity_global_of_telescope_chain h)
+           (ind_app_arity_spine_from_telescope (wfΣ := wfΣ) (h Σ wfΣ))).
 Qed.

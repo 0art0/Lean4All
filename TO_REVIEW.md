@@ -5013,6 +5013,370 @@ the end rather than piecemeal.
 
 Both builds exit 0 and `make checkclosure` reports nothing actionable.
 
+### 109. The twelve files take `telescope_chain_app`, and `IndParamsStatement` is assumed nowhere
+
+Section 108 left the consumers untouched, so the headline types still said
+`IndParamsStatement`. They say `telescope_chain_app_env` now.
+
+**What changed.** Nine `Context (vg : @IndParamsStatement cf Σ)` and four
+environment-quantified parameters of the same type became
+`@telescope_chain_app_env cf`, the lift of `telescope_chain_app` added beside it
+in PCUICIndSpine.v. Each file's `Let gv` now goes through
+`validity_global_of_telescope_chain` instead of `validity_global_of_ind_params`,
+and PCUICValidityFull.v gained `validity_of_telescope_chain`,
+`validity_sort_of_telescope_chain` and `ind_params_of_telescope_chain` so that
+the shapes the consumers used are all still available from the new hypothesis.
+PCUICConvAssembly.v's `vgp` is the telescope fact directly, and
+`assembled_ind_params` is gone: there is nothing left to assemble.
+
+**The headline types.** `conv_check_sym` and `assembled_algo_impl_spec` now show
+
+    PCUICIndSpine.telescope_chain_app_env ->
+
+where they showed `IndParamsStatement` or, two commits ago, a three field
+`validity_gaps` record. `make checkclosure` drops from 55 conditional pairs to
+46, the nine being the `IndParamsStatement` assumptions that no longer exist.
+
+**One hypothesis did get stronger, and it is worth being explicit.** The old
+`IndParamsStatement` was taken at ONE environment; `telescope_chain_app_env` is
+`forall Σ, wf Σ -> telescope_chain_app Σ`. That is forced: `validity_env_of` is
+an `env_prop`, so it quantifies over environments and so must what feeds it. It
+costs nothing in practice, since PCUICConvAssembly.v already supplied the
+environment-quantified form and most of these sections' other hypotheses, (O2),
+(O14) and the sort facts among them, are environment-quantified already.
+
+**Three snags, all mechanical, recorded because they are the shape this kind of
+pass takes.** Eight files needed `PCUICIndSpine` added to their requires, which
+`coqdep` confirmed acyclic. Three theorems in PCUICAlgoConvSound.v and one in
+PCUICAlgoConvType.v passed `(vg Σ wfΣ)` where the section variable had become
+environment-quantified and wanted plain `vg`. And PCUICAlgoConvSym.v has the one
+place that genuinely wants the parameter substitution rather than validity,
+inside the record eta case; it takes `ind_params_of_telescope_chain vg`, which
+is why that corollary exists.
+
+Both builds exit 0.
+
+### 110. Two of the four names are one fact; the other two are a second fact
+
+I said last time that `telescope_chain_app`, `ind_arity_upto_tProd_inv`,
+`ind_telescope_chain_ind` and (G2a)'s need were "one fact wearing four names".
+**That was wrong**, and reading the four statements says so:
+
+- `telescope_chain_app` and `ind_arity_upto_tProd_inv` both say that a
+  conversion chain out of a telescope over a rigid codomain survives ONE
+  application step. Same fact.
+- `ind_telescope_chain_ind` says something else: that a chain from such a
+  telescope to an applied inductive forces the telescope to be exhausted, the
+  two inductives to agree and the two spines to have the same LENGTH. It is an
+  identification, not a step, and (G2a) wants it strengthened from lengths to
+  ENTRIES.
+
+So it is two facts, and only the first pair unifies. That pair is unified now.
+
+**What stood in the way was three inductive families dropping a premise.**
+`ctor_spine_type`'s `ct_app`, `arity_reach`'s `ar_app` and `cofix_spine_type`'s
+`cs_app` each stepped from `tProd na A B` to `B {0 := a}` with `a` ARBITRARY,
+carrying no typing. That is why `ind_arity_upto_tProd_inv` quantified over an
+arbitrary `a` and so was strictly stronger than `telescope_chain_app`, which
+asks for `Σ ;;; Γ |- a : A` and a sort for the product.
+
+All three now carry both. It costs nothing: every construction of these families
+goes through `type_App`, which has both premises in scope, and the three
+construction lemmas needed only `eapply ...; [eassumption|eassumption|]` where
+they had a direct application. And it is a strict improvement independent of the
+unification: a family with more premises on its constructors is SMALLER, so every
+residue stated over it, `arity_reach_not_sort` and
+`no_ctor_spine_type_at_sort` among them, is WEAKER than it was.
+
+**The derivation is then four lines.** `ind_arity_upto_tProd_inv_of_telescope`
+of PCUICRecordEta.v: apply `telescope_chain_app` to get a spine step and a chain
+to `B {0 := a}`, then `arity_spine_ind_concl` to see that running a spine down a
+telescope over an inductive application lands at a telescope over the same
+inductive application, which is what `ind_arity_upto` asks for.
+`arity_reach_not_sort_of_telescope` follows, so of the two no-confusion facts
+that family was reduced to, only `ind_arity_upto_not_sort` is genuinely its own,
+and that one is about SORTS rather than products.
+
+Three incidental things. `arity_spine_ind_concl` and the two syntax lemmas it
+uses moved from PCUICConstructSpine.v to PCUICIndSpine.v, beside
+`arity_spine_nonbinder` that they use, so that files upstream of ConstructSpine
+can reach them. Adding `PCUICIndSpine` to PCUICRecordEta.v's requires exposed a
+NAME CLASH: `ind_spine_inversion` is a `Theorem` in PCUICIndSpine.v and a
+`Definition` in Conversion/PCUICAlgoConvSound.v, and RecordEta wanted the second,
+so its `Context` now qualifies the name. And the audit is unchanged at 46
+conditional pairs, since the newly derived statement was already conditional.
+
+**What is NOT unified, and why it cannot be here.** `ind_telescope_chain_ind`
+concludes an identification and `telescope_chain_app` concludes a step; neither
+implies the other by rewriting. Section 103 showed (G2a) needs the
+identification strengthened to entries, which is strictly more than
+`ind_telescope_chain_ind` says. So the branch has two inversion facts, not one,
+and the second is the one (G2a) and the constructor spine are waiting on.
+
+Both builds exit 0.
+
+### 111. The chain-construction check: every site has the typing, five families drop it
+
+The question was whether all sixteen places that build a `Chain` have the typing
+of the endpoints to hand, since that decides whether `cstep` can be strengthened
+to carry it and so whether the whnf route to `chain_sort_not_prod` is open
+without going through validity. **They all do**, and where they seem not to, the
+fact is present one or two constructors up the road.
+
+| site | new endpoint | where its typing is |
+|---|---|---|
+| `PCUICConstructSpine.v:264` | `type_of_constructor` | `validity_Construct`, which needs nothing |
+| `PCUICConstructSpine.v:280` | `B` | `cat_cumul`'s own premise, ALREADY carried |
+| `PCUICRecordEta.v:493` | the arity | dropped by `ar_arity`; present at both roots |
+| `PCUICRecordEta.v:495` | `Y` | dropped by `sort_cstep` and `ar_step`; present at `type_Cumul` |
+| `PCUICIndSpine.v:598` | `B` | dropped by `ct_conv`; present at `type_Cumul` |
+| `PCUICPiInjectivity.v:190` | the redex | built explicitly by `cumul_beta_to_tProd` |
+| `PCUICPiInjectivity.v:287` | `B` | dropped by `ct_conv`; present at `type_Cumul` |
+| `PCUICPiInjectivity.v:655` | `tSort (sort_of_product s1 s2)` | `type_Sort`, from `wf_sort` |
+| `PCUICPiInjectivity.v:658` | `B` | `type_Cumul`'s second premise |
+| `PCUICPiInjectivity.v:691` | `tSort s` | inside `is_irrelevant`, which IS a typing at a sort |
+| `Conversion/PCUICWhnfTypeShape.v:444` | `B` | dropped by `cs_conv`; present at `type_Cumul` |
+| `Conversion/PCUICTypeShape.v:291` | the arity | dropped by `ind_arity_upto_intro` |
+| `Conversion/PCUICTypeShape.v:329` | `B` | dropped by `ct_conv`; present at `type_Cumul` |
+| `Conversion/PCUICTypeShape.v:352` | `tSort a` | the OTHER chain argument carries it |
+| `Conversion/PCUICTypeShape.v:386` | `lift0 (S n) decl.(decl_type)` | the context's `wf_local` |
+| `Conversion/PCUICTypeShape.v:388` | `B` | `type_Cumul`'s second premise |
+
+**The pattern is the one section 110 fixed, and it repeats.** Every chain is
+built, ultimately, out of a typing derivation, and at the two places a chain can
+grow, `type_Cumul` and `type_App`, the typing of the new endpoint is a PREMISE of
+the rule: `type_Cumul` carries `Σ ;;; Γ |- B : tSort s` outright. What loses it is
+the intermediate families:
+
+- `cstep` itself, `∑ T, cumulSpec0 typing Σ Γ Cumul X Y T`, keeps the type index
+  and drops both typings;
+- `ctor_spine_type`'s `ct_conv` and `cofix_spine_type`'s `cs_conv`;
+- `arity_reach`'s `ar_arity` and `ar_step`, and `sort_cstep` under it;
+- `ind_arity_upto_intro`.
+
+**And one family already does it right**, which is worth noting because it shows
+the convention exists: `construct_app_type` of PCUICConstructSpine.v carries
+`Σ ;;; Γ |- tProd na A B : tSort s`, `Σ ;;; Γ |- a : A` and
+`Σ ;;; Γ |- B : tSort s` on `cat_app` and `cat_cumul`. That is the model, and the
+site at line 280 is the only one of the sixteen that needs nothing done to it.
+
+**Two sites that looked like counterexamples are not.** `PCUICPiInjectivity.v:691`
+builds `chain_nil` at `tSort s` with no typing in scope, but its hypothesis is
+`is_irrelevant typing Σ Γ (tSort s)`, which unfolds to
+`∑ s', Σ ;;; Γ |- tSort s : tSort s' × isSortRel s' Irrelevant`, so the typing is
+inside it. `Conversion/PCUICTypeShape.v:352` builds `chain_nil` at `tSort a` and
+passes a second chain from the same point, so a strengthened `Chain` would supply
+the endpoint typing through that argument, provided the strengthening exposes
+endpoint typings as projections. That is a constraint on HOW to strengthen, not
+an obstruction.
+
+**So the route is open**, and the cost is five families plus `cstep`, each
+gaining premises its constructions already have, in the style of section 110.
+What that buys is that `Chain` supports normalization without
+`cumulSpec0_typing`, hence without `cumul_typing_gaps`, hence without validity,
+which is what breaks the circle: validity is now `telescope_chain_app`, and
+`telescope_chain_app` implies `chain_sort_not_prod`.
+
+**What it does NOT buy.** Breaking the circle only makes the whnf argument
+ADMISSIBLE. The argument itself, that a conversion preserves the head kind of the
+weak head normal form, still has to be proved, by the `(Acc cored, size)` measure,
+and its hard case is `cumul_App` with lambda heads, which needs the substitution
+congruence. That is the same measure `NeutralAtProdStatement` was proved by, so it
+is not new territory, but it is a theorem and not a rearrangement. And the owner's
+recorded position is that inversion here is reached by extending `compare_term`
+with eta and proof irrelevance and reproving that `cumulAlgo_gen` coincides with
+`cumulSpec`; the head-kind invariant is essentially that coincidence at the head
+layer, so proving these three facts one at a time may duplicate that work.
+
+### 112. The (O8) cost of injectivity rules, checked: cheaper than I said, and for a reason I had missed
+
+The proposal is to add injectivity of sorts, Pi and inductive types to
+`cumulSpec0` as RULES instead of proving them admissible. I estimated the
+completeness side at "one inversion each" and flagged that estimate as the only
+part I had not verified. Checked now, and it holds, but **my stated reason for
+doubting it was wrong** and the correction is the useful part.
+
+**What I feared.** That each (O8) case would have to rule out `cd_PI`,
+`cd_eta_fun` and `cd_eta_record` as alternative ways to derive the premise
+algorithmically, and that those three escapes need exactly the three negative
+facts the proposal cannot supply, `tProd_not_irrelevant`, `tProd_not_at_prod` and
+`tProd_not_at_ind` of PCUICPiInjectivity.v.
+
+**Why that is wrong.** All three candidate rules conclude at a SORT index:
+`cumul_Prod` at `tSort (Sort.sort_of_product s1 s2)`, `cumul_Sort` at a sort,
+`cumul_Ind` at the declaration's own type. With a sort index, `cd_eta_fun` (whose
+index must be a product) and `cd_eta_record` (whose index must be an applied
+inductive) are excluded SYNTACTICALLY, by `mkApps_tSort_inv`, and `cd_PI` needs
+only "a sort is not irrelevant", which is `no_sort_at_sProp` and is already
+assumed all over this development. The three negative facts are needed when the
+index is ARBITRARY, which is PCUICPiInjectivity.v's setting, not this one.
+
+**And the inversions are already there, all unconditional.**
+Conversion/PCUICAlgoConvProps.v has `conv_whnf_tSort_inv` and
+`conv_check_tSort_inv`, `conv_whnf_tProd_inv` and `conv_check_tProd_inv`, and
+`conv_whnf_mkApps_tInd_inv`, every one of them `Proof using Type`, that is with
+no hypothesis at all. Each returns the corresponding `cd_*` rule's data plus two
+escapes: a reflexive disjunct (`u = ...`), which `AlgoReflStatement` covers, and
+`is_irrelevant typing Σ Γ (tSort S)`, which `no_sort_at_sProp` covers. Both are
+already on the bill.
+
+So an (O8) case for an injectivity rule is: apply the existing inversion, kill the
+irrelevance disjunct with `no_sort_at_sProp`, handle the reflexive disjunct with
+`AlgoReflStatement`, and re-index with (O4) if the sorts differ. **No new debt.**
+
+**One gap.** There is no `conv_check_mkApps_tInd_inv`: the whnf-layer inversion
+for applied inductives exists, its checking-layer lift does not, while Pi and Sort
+both have theirs. By analogy with `conv_check_tProd_inv`, which is five lines
+(`depelim`, two `red_typed` lemmas to see that neither the sort index nor the
+subject steps, then the whnf inversion), it is a small piece of work, and it is
+the only thing the three cases need that is not already in the tree.
+
+**What this does and does not settle.** It settles that the completeness side is
+cheap, which was the open part of the estimate. It does not change the rest of
+section 111's assessment: `cumulSpec0_typing` still grows from 58 halves to 64
+and that is where the proof work lands; the negative facts, `chain_sort_not_prod`
+and the other two, are still untouched by the proposal, since a constructor
+cannot prove a non-derivability; and the spec still stops being generated by
+congruence and computation, which is what makes its adequacy readable today.
+
+### 113. DECISION: injectivity of type constructors stays ASSUMED, confluence deferred
+
+The owner's decision on the question sections 111 and 112 explored: do not add
+injectivity to `cumulSpec0` as rules. Injectivity of type constructors stays an
+assumption, and whether it can be proved from confluence is left for later.
+
+Two things from the exploration are worth keeping, since they are what makes the
+decision cheap to revisit. The proposal would have come to ONE rule, or two with
+the codomain, not three: only `cumul_Prod`'s content is a conversion and so
+invertible by a constructor, while `cumul_Sort` and `cumul_Ind` carry theirs in
+side conditions (`compare_sort`, `cmp_universe_instance`), which no constructor
+can conclude at. And the completeness cost would have been small, since the
+premise's type index is a sort and `conv_check_tProd_inv` is already proved
+unconditionally.
+
+**The target list for a future confluence proof**, counted by hypothesis site:
+
+| statement | where | sites |
+|---|---|---|
+| `telescope_chain_app`, and its lift `telescope_chain_app_env` | PCUICIndSpine.v | 3 + 18 |
+| `arity_reach_not_sort` | PCUICRecordEta.v | 5 |
+| `ind_telescope_chain_ind` | PCUICConstructSpine.v | 2 |
+| `no_prod_chain_to_sort` | Conversion/PCUICWhnfTypeShape.v | 2 |
+| `sort_chain_leq` | Conversion/PCUICWhnfTypeShape.v | 1 |
+
+Five names, thirty-one sites. `arity_reach_not_sort` is not independent: section
+110's `arity_reach_not_sort_of_telescope` derives it from
+`ind_arity_upto_not_sort` and `telescope_chain_app`, so a confluence argument that
+closes the first two closes it. The names NOT in the list are the ones that are
+stated but assumed nowhere, `ind_arity_upto_tProd_inv` (derived since section
+110), `chain_sort_not_prod`, `chain_sort_not_ind`,
+`chain_from_sort_not_irrelevant`, `sort_types_join` and `chain_sorts_unique`; they
+are analysis, not debt.
+
+Each of the five splits into a positive half, injectivity proper, and a negative
+half, no confusion. Confluence gives both at once, which is exactly why it is the
+route worth trying and why adding rules was not: a constructor can only supply the
+positive half.
+
+### 114. `cn_App` is discharged, and it never needed injectivity of the SPECIFICATION
+
+Section 102 recorded `cn_App` as waiting on "injectivity of `tProd` for the
+algorithmic comparison, the same fact (O4) is down to". That reading was too
+pessimistic, and the correction is worth having because it is the same
+distinction section 112 turned on.
+
+**Injectivity of `tProd` for the ALGORITHMIC relation is free.** The algorithmic
+system is syntax-directed, so `conv_check_tProd_inv` of
+Conversion/PCUICAlgoConvProps.v proves it outright, `Proof using Type`, under no
+hypothesis at all. What is open is injectivity for the SPECIFICATION, which is
+what `telescope_chain_app` carries. `cn_App` needs only the first.
+
+`refl_ne_app` therefore assembles from pieces the section already had. The
+recursion gives the head's inferred type `C`; `conv_ne_subject_typed` types the
+head at it; (O14) relates `C` to the product that inversion of `tApp` supplies;
+`conv_check_tProd_inv` turns that into "`C` reduces to a product, and the two
+domains are compared"; `cnw_red` lifts the `~N` to the `~W` the rule wants.
+
+**Two disjuncts, and they differ only in where the argument's reflexivity
+lands.** If the inferred type is the very product inversion gave, `hRefl` applies
+at the right domain and there is nothing to do. If it is another product, (O4)
+moves the reflexivity along the domain comparison, whose target is typed by (O3)
+composed with `cumulSpec0_typing`. The third disjunct is `cd_PI`'s escape, and it
+dies for the reason section 112 identified: the type index is a SORT, so
+`no_sort_at_sProp` closes it.
+
+Its closed type carries nothing new. Every hypothesis is already on (O8)'s bill:
+`cumul_typing_gaps`, the three (O2) gaps, (O2) itself, the five progress
+residues, `telescope_chain_app_env`, `no_sort_at_sProp`,
+`RelSortUniqueStatement`, `arity_reach_not_sort`, the two telescopes,
+`record_eta_ctor_spine`, (O14), the three re-indexings, `NeTypeEqAlgoStatement`,
+and the two halves of reflexivity itself.
+
+So the neutral half of reflexivity is SIX of seven. `cn_Case` alone is left, and
+it is blocked on nothing the others were: it wants the scrutinee's `~W` premise
+in both directions and reflexivity of `cumul_predicate` and `cumul_branches`. It
+is the largest of the seven, not the hardest.
+
+Counting both halves, reflexivity now has eleven of its thirteen cases exhibited,
+`cd_Ind`, `cd_Construct`, `cd_CoFix` and `cn_Case` being what remain. The first
+three are the spine species that section 101 flagged: they want a type for every
+argument of a spine, which is a `typing_spine` this build does not have.
+
+Both builds exit 0 and `make checkclosure` reports nothing actionable.
+
+### 115. The `cn_Case` check: one statement does NOT serve both branches
+
+The question was whether the reflexivity branch of `cn_Case` can be built from
+`CaseSymStatement`, which symmetry already parks, so that one statement serves
+two branches the way `sort_chain_leq` came to serve `cd_Sort` and `cd_Prod`. It
+cannot, and the reason is a difference in kind rather than in strength.
+
+`CaseSymStatement` **consumes** a `cn_Case` derivation and returns the swapped
+one together with a comparison of the two inferred types. Reflexivity has no
+`cn_Case` derivation to consume: it has to build the first one. So the symmetry
+statement is unusable there whatever its strength.
+
+**What reflexivity actually needs**, spelled out, is the scrutinee premise at the
+type the predicate PINS:
+
+    Σ ;;; Γ ⊢ c ~W[Conv] c ▹ mkApps (tInd ci.(ci_ind) p.(puinst))
+                                    (p.(pparams) ++ indices)
+
+while the recursion delivers `c ~N[Conv] c ▹ C` for the type IT infers, and
+`cnw_red` can only reduce `C` to its weak head normal form. So the missing fact
+is that the whnf of a neutral's inferred type EQUALS any whnf type it has. That
+is uniqueness of types for neutrals up to weak head normal form, which is
+principality together with no confusion, strictly stronger than (O14), which
+only compares two types of a neutral.
+
+It is also strictly stronger than `NeutralIndTypeStatement`, which `cn_Proj`
+uses: that one gives the head and the ARITY of the inferred type and a typing of
+the subject at it, and `cn_Proj` survives on that because its own conclusion type
+is existential in the instance and the arguments. `cn_Case`'s is not.
+
+**Two lemmas checked along the way, neither of which helps.**
+`conv_check_whnf_type_unique` determines the whnf of ONE given type, not the
+whnfs of two types of the same term. `NeutralIndTypeStatement` stops at head and
+arity by design, because that is all `cn_Proj` needed.
+
+**So the real choice is the one the owner's instinct pointed at.** `cn_Case` is
+the only `cn_*` rule whose type is pinned rather than inferred: `cn_Rel` reads it
+off a typing premise, `cn_App` computes `B {0 := a}`, `cn_Proj` quantifies over
+the instance and the arguments. Making `cn_Case` uniform with them, by
+quantifying the scrutinee premise over the instance and parameters it infers and
+relating those to `p`'s, is what would let the recursion's own output be used.
+
+The conclusion type does not obstruct this: `mkApps ptm (indices ++ [c])` mentions
+`p` and `indices` and NOT the scrutinee's instance or parameters, so loosening the
+premise costs nothing there. What it does cost is (O3): `cumul_Case` in the
+specification pins the scrutinee's type to `p`'s spine, so rebuilding it from a
+loosened `cn_Case` needs the scrutinee comparison re-indexed, which is (O4) and
+(O10) work.
+
+That is the trade to weigh: loosen the algorithmic rule and pay at (O3), or park a
+new statement, uniqueness of neutral types up to whnf, which is not the one
+symmetry already pays for.
+
 ---
 
 ## Current state of affairs, 2026-09-10

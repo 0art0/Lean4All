@@ -64,7 +64,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
      PCUICValidityFull PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
-     PCUICValidityProj.
+     PCUICValidityProj
+     PCUICIndSpine.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -242,11 +243,16 @@ Let hCoFixTy : CoFixTyStatement Σ :=
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
 
-(** Validity's residue, [IndParamsStatement] of PCUICValidityFull.v: three
-    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
-    reduction.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
-    reconstructed from it, so neither of those is assumed. *)
-Context (vg : @IndParamsStatement cf Σ).
+(** What VALIDITY costs, and the only validity hypothesis of this section.
+    PCUICValidityFull.v runs the validity induction with [isType] as its
+    predicate, filling all five global head cases, so validity is no longer a
+    source of debt: what is left is [telescope_chain_app], one application step
+    down a telescope over a rigid codomain, which is injectivity of [tProd] for
+    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
+    park the same fact at other codomains.  (O10)'s
+    [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
+    neither of those is assumed. *)
+Context (vg : @telescope_chain_app_env cf).
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)

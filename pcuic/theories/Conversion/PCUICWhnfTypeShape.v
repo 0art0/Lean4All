@@ -130,7 +130,11 @@ Inductive cofix_spine_type {cf : checker_flags} (Σ : global_env_ext)
 | cs_decl mfix idx decl :
     nth_error mfix idx = Some decl -> wf_cofixpoint Σ mfix ->
     cofix_spine_type Σ Γ decl.(dtype)
-| cs_app na A B a :
+(** Same as [ctor_spine_type]'s [ct_app]: the argument's typing and the
+    product's sort travel with the step. *)
+| cs_app na A B a s :
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
     cofix_spine_type Σ Γ (tProd na A B) -> cofix_spine_type Σ Γ (B {0 := a})
 | cs_conv A B s :
     cofix_spine_type Σ Γ A ->
@@ -145,7 +149,8 @@ Proof.
   induction H; intros mfix0 idx0 sp ecofix; try cofix_clash.
   - (* type_App: the spine loses its last argument, and [cs_app] puts it back *)
     destruct (mkApps_tCoFix_eq_tApp (eq_sym ecofix)) as [sp' [_ e]].
-    exact (cs_app _ _ _ _ _ u (IHtyping2 mfix0 idx0 sp' e)).
+    eapply cs_app; [eassumption|eassumption|].
+    exact (IHtyping2 mfix0 idx0 sp' e).
   - (* type_CoFix: the base case *)
     destruct sp as [|x sp _] using rev_ind;
       [cbn in ecofix; noconf ecofix; eapply cs_decl; eassumption|].
@@ -392,10 +397,11 @@ Definition no_cofix_chain_to_sort : Type :=
 Lemma cofix_spine_type_arity_reach {Γ T} :
   cofix_spine_type Σ Γ T -> @arity_reach cf Σ Γ T.
 Proof using wfΣ.
-  induction 1 as [mfix idx decl hnth hwf|na A B a c IH|A B s c IH hc].
+  induction 1 as [mfix idx decl hnth hwf
+                 |na A B a s hprodty ha c IH|A B s c IH hc].
   - destruct (wf_cofixpoint_ind_arity hwf hnth) as [Δ [ind [u [l e]]]].
     rewrite e. apply ar_arity.
-  - eapply ar_app. exact IH.
+  - eapply ar_app; [exact hprodty|exact ha|exact IH].
   - eapply ar_step; [exact IH|]. exists s. exact hc.
 Qed.
 
@@ -430,9 +436,10 @@ Proof using wfΣ.
   intros hns hprod Γ S h.
   assert (hinv : forall Γ' T, cofix_spine_type Σ Γ' T -> @ind_arity_upto cf Σ Γ' T).
   { intros Γ' T c.
-    induction c as [mfix idx decl hnth hwf|na A B a c IH|A B s c IH hc].
+    induction c as [mfix idx decl hnth hwf
+                   |na A B a s hprodty ha c IH|A B s c IH hc].
     - exact (ind_arity_upto_intro (wf_cofixpoint_ind_arity hwf hnth)).
-    - exact (hprod Γ' na A B a IH).
+    - exact (hprod Γ' na A B a s hprodty ha IH).
     - destruct IH as [Δ [ind [u [l ch]]]].
       exists Δ, ind, u, l. eapply chain_snoc; [exact ch|].
       exists (tSort s). exact hc. }

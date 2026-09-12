@@ -131,13 +131,21 @@ Inductive ctor_spine_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Ty
 | ct_decl ind i u mdecl idecl cdecl :
     declared_constructor Σ (ind, i) mdecl idecl cdecl ->
     ctor_spine_type Σ Γ (type_of_constructor mdecl cdecl (ind, i) u)
-| ct_app na A B a :
+(** The argument's TYPING is carried, and the product's sort with it.  Both
+    are in scope at every [type_App] step of [typing_ctor_spine_type] below,
+    so carrying them costs nothing there and makes this family SMALLER, which
+    makes every residue stated over it weaker.  Dropping them is what made
+    [ind_arity_upto_tProd_inv] quantify over an arbitrary [a], and that is
+    what separated it from [PCUICIndSpine.telescope_chain_app], which is the
+    same fact with these premises. *)
+| ct_app na A B a s :
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
     ctor_spine_type Σ Γ (tProd na A B) -> ctor_spine_type Σ Γ (B {0 := a})
 | ct_conv A B s :
     ctor_spine_type Σ Γ A ->
     @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
     ctor_spine_type Σ Γ B.
-Arguments ct_app {cf Σ Γ} [na A B] a.
 Arguments ct_conv {cf Σ Γ} [A B s].
 
 (** The whole of the typing side of [hConstr], in one induction.  Eleven of the
@@ -150,7 +158,8 @@ Proof.
   induction H; intros i0 k0 u0 sp Heq; try ctor_clash.
   - (* type_App: the spine loses its last argument, and [ct_app] puts it back *)
     destruct (mkApps_tConstruct_eq_tApp (eq_sym Heq)) as [sp' [_ e]].
-    exact (ct_app u (IHtyping2 i0 k0 u0 sp' e)).
+    eapply ct_app; [eassumption|eassumption|].
+    exact (IHtyping2 i0 k0 u0 sp' e).
   - (* type_Construct: the base case, verbatim *)
     eapply ct_decl; eassumption.
   - (* type_Cumul *)
@@ -293,8 +302,14 @@ Qed.
 Definition ind_arity_upto_not_sort : Type :=
   forall (Γ : context) (S : sort), ind_arity_upto Γ (tSort S) -> False.
 
+(** With [ct_app] carrying the argument's typing, so does this: the [a] is no
+    longer arbitrary.  That is what makes it the same statement as
+    [PCUICIndSpine.telescope_chain_app] restricted to an inductive codomain,
+    rather than a strictly stronger one. *)
 Definition ind_arity_upto_tProd_inv : Type :=
-  forall (Γ : context) na A B a,
+  forall (Γ : context) na A B a s,
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
     ind_arity_upto Γ (tProd na A B) -> ind_arity_upto Γ (B {0 := a}).
 
 Theorem no_ctor_spine_type_at_sort_from :
@@ -306,9 +321,10 @@ Proof using wfΣ.
      discharged here, and [ct_conv] is one [chain_snoc]. *)
   assert (hinv : forall Γ' T, ctor_spine_type Σ Γ' T -> ind_arity_upto Γ' T).
   { intros Γ' T c.
-    induction c as [ind i u mdecl idecl cdecl declc|na A B a c IH|A B s c IH hc].
+    induction c as [ind i u mdecl idecl cdecl declc
+                   |na A B a s hprodty ha c IH|A B s c IH hc].
     - exact (ind_arity_upto_intro (ind_arity_type_of_constructor declc)).
-    - exact (hprod Γ' na A B a IH).
+    - exact (hprod Γ' na A B a s hprodty ha IH).
     - destruct IH as [Δ [ind [u [l ch]]]].
       exists Δ, ind, u, l. eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
   exact (hns Γ S (hinv Γ (tSort S) h)).

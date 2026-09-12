@@ -38,7 +38,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
      PCUICSymAudit PCUICAlgoConvType PCUICRecordEta
      PCUICAlgoConvSound PCUICWhredSR
-     PCUICOpenStatements PCUICSoundnessOf.
+     PCUICOpenStatements PCUICSoundnessOf
+     PCUICIndSpine.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -89,13 +90,13 @@ Context (hSort : @no_sort_at_sProp cf Σ).
 
 (** Validity, in the form [cn_Rel] needs: the inferred type of a variable is
     itself a type, so the checking layer can be reflexive at it.  What is
-    assumed is only validity's residue, [IndParamsStatement] of
+    assumed is only what validity costs, [telescope_chain_app] of
     PCUICValidityFull.v, which is three statements about INDUCTIVE
     DECLARATIONS and nothing about conversion or reduction. *)
-Context (vg : @IndParamsStatement cf Σ).
+Context (vg : @telescope_chain_app_env cf).
 
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
-  := validity_sort_of_ind_params vg.
+  := validity_sort_of_telescope_chain vg.
 
 
 (** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
@@ -215,7 +216,7 @@ Context (hProjTy : SymProjTyStatement Σ).
     - the typing of the projection type under the record binder is
       [proj_type_under_record_binder] of PCUICValidityProj.v, which is
       [validity_Proj] stopped one substitution short and rests on the two
-      fields of [IndParamsStatement] this section already assumes as [vg]. *)
+      validity, which this section already has from [vg]. *)
 
 Context (hConstSym : ConstSymStatement Σ).
 
@@ -446,7 +447,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
                     mdecl idecl cdecl x)
       by (split; [exact (proj1 hd)|split; [exact hx|reflexivity]]).
     destruct (proj_type_under_record_binder
-                (@PCUICProjTypeValid.projection_type_valid cf Σ wfΣ) vg
+                (@PCUICProjTypeValid.projection_type_valid cf Σ wfΣ)
+                (@ind_params_of_telescope_chain cf Σ wfΣ vg)
                 hdi ht hlen) as [sx hX].
     exact (eta_record_sym_usable gaps hO3A hO8Ty hO4 hX htu hpr).
 
@@ -772,7 +774,7 @@ Proof using wfΣ hRefl vg.
     rewrite (hmono _ _ hd) in hu'.
     now destruct u'. }
   subst u u'.
-  destruct (validity_sort_of_ind_params vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
+  destruct (validity_sort_of_telescope_chain vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
   exists s. exact (algo_refl hs).
 Qed.
 

@@ -409,6 +409,25 @@ Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
     ∑ T1, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
           × Chain Σ Γ T1 (B {0 := a}).
 
+(** The environment-quantified form, written as the LIFT.  It is what validity
+    costs once PCUICValidityFull.v runs its induction without threading
+    [validity_global], and therefore what every client of validity in the
+    development takes. *)
+Definition telescope_chain_app_env {cf : checker_flags} : Type :=
+  forall Σ : global_env_ext, wf Σ -> telescope_chain_app Σ.
+
+Lemma mkApps_tInd_not_tProd {ind u l na A B} :
+  mkApps (tInd ind u) l = tProd na A B -> False.
+Proof.
+  intros e. destruct (mkApps_nisApp e eq_refl) as [e' _]. discriminate e'.
+Qed.
+
+Lemma mkApps_tInd_not_tLetIn {ind u l na a A B} :
+  mkApps (tInd ind u) l = tLetIn na a A B -> False.
+Proof.
+  intros e. destruct (mkApps_nisApp e eq_refl) as [e' _]. discriminate e'.
+Qed.
+
 Section ArityChain.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -579,6 +598,52 @@ Proof using wfΣ.
       eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
   destruct inv as [T0 [sp _]]. now exists T0.
 Qed.
+
+Lemma arity_spine_ind_concl {Γ} Δ {ind u l args T0} :
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) args T0 ->
+  ∑ Δ' l',
+    (T0 = it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l'))
+    × (#|l'| = #|l|)
+    × (context_assumptions Δ' + #|args| = context_assumptions Δ)%nat.
+Proof using Type.
+  revert l args T0.
+  induction Δ using ctx_length_rev_ind; intros l args T0 sp.
+  - (* the telescope is exhausted, hence so is the spine *)
+    cbn in sp.
+    destruct (arity_spine_nonbinder sp
+                (fun na a A B e => mkApps_tInd_not_tLetIn e)
+                (fun na A B e => mkApps_tInd_not_tProd e)) as [-> ->].
+    exists [], l. cbn. refine (eq_refl, (eq_refl, eq_refl)).
+  - rename Γ0 into Δ. rename X into IH.
+    rewrite it_mkProd_or_LetIn_app in sp.
+    destruct d as [na [b|] ty]; cbn in sp |- *.
+    + (* a definition *)
+      depelim sp.
+      * (* the spine stops here *)
+        exists (Δ ++ [vdef na b ty]), l.
+        rewrite it_mkProd_or_LetIn_app /=.
+        refine (eq_refl, (eq_refl, _)). now rewrite Nat.add_0_r.
+      * rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
+        destruct (IH (subst_context [b] 0 Δ) ltac:(len; lia) _ _ _ sp)
+          as (Δ' & l' & -> & hlen & hass).
+        exists Δ', l'. refine (eq_refl, (_, _)).
+        -- rewrite hlen. now rewrite length_map.
+        -- rewrite context_assumptions_app /=.
+           rewrite context_assumptions_subst_context in hass. lia.
+    + (* an assumption *)
+      depelim sp.
+      * exists (Δ ++ [vass na ty]), l.
+        rewrite it_mkProd_or_LetIn_app /=.
+        refine (eq_refl, (eq_refl, _)). now rewrite Nat.add_0_r.
+      * rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
+        destruct (IH (subst_context [hd] 0 Δ) ltac:(len; lia) _ _ _ sp)
+          as (Δ' & l' & -> & hlen & hass).
+        exists Δ', l'. refine (eq_refl, (_, _)).
+        -- rewrite hlen. now rewrite length_map.
+        -- rewrite context_assumptions_app /=.
+           rewrite context_assumptions_subst_context in hass. cbn. lia.
+Qed.
+
 
 End ArityChain.
 

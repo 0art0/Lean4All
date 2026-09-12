@@ -42,7 +42,7 @@ Context {cf : checker_flags}.
 (*  these and from results that end in [Qed].                                  *)
 (* ========================================================================== *)
 
-Context (vgp : @IndParamsEnvStatement cf).
+Context (vgp : @telescope_chain_app_env cf).
 
 (** (O2)'s two gaps other than validity, [beta_obligation] and
     [relevance_indices_independent] of Conversion/PCUICAlgoConvSound.v.  Each
@@ -127,15 +127,13 @@ Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
 (** * Validity, and the two halves of (O10)                                   *)
 (* ========================================================================== *)
 
-(** Validity's ONE residue at this environment.  There is nothing to assemble
-    any more: four of the five global head cases are proved in
-    PCUICValidityFull.v and the fifth is this. *)
-Definition assembled_ind_params (Σ : global_env_ext) (wfΣ : wf Σ)
-  : @IndParamsStatement cf Σ := vgp Σ wfΣ.
-
+(** Validity, from the ONE fact it costs.  There is nothing to assemble any
+    more: PCUICValidityFull.v runs the induction with [isType] as its predicate
+    and fills all five global head cases, four of them outright and [type_Proj]
+    from the induction hypothesis at the scrutinee. *)
 Definition assembled_validity_global (Σ : global_env_ext) (wfΣ : wf Σ)
   : validity_global Σ :=
-  validity_global_of_ind_params (wfΣ := wfΣ) (assembled_ind_params Σ wfΣ).
+  @validity_global_of_telescope_chain cf Σ wfΣ vgp.
 
 (** (O10)'s first half.  [ind_spine_inversion] is proved in PCUICIndSpine.v
     from validity alone, so it costs nothing beyond [vgp]. *)
@@ -172,7 +170,7 @@ Qed.
 (** One strategy step is a declarative conversion. *)
 Theorem assembled_whred1_cumulSpec : @Whred1CumulSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx.
-  exact (O2_whred1_cumulSpec assembled_ind_params hbeta hrelidx hiotaidx).
+  exact (O2_whred1_cumulSpec vgp hbeta hrelidx hiotaidx).
 Qed.
 
 (* ========================================================================== *)
@@ -191,7 +189,7 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_algo_impl_spec assembled_ind_params hbeta hrelidx hiotaidx
+  exact (O3_algo_impl_spec vgp hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -219,7 +217,7 @@ Qed.
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_neutral_impl_spec assembled_ind_params hbeta hrelidx hiotaidx
+  exact (O3_neutral_impl_spec vgp hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -232,14 +230,14 @@ Qed.
     files use, since this one is out of their reach. *)
 Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ (assembled_ind_params Σ wfΣ)
+  @algo_impl_spec_check_of cf Σ wfΣ vgp
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
 
 Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ (assembled_ind_params Σ wfΣ)
+  @algo_impl_spec_whnf_of cf Σ wfΣ vgp
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
@@ -289,7 +287,7 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hConstructReindex hProjIndices hCtorSpine.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp hArityReach
            hCoFixReindex hRelUniq
-           assembled_ind_params hbeta hrelidx hiotaidx
+           vgp hbeta hrelidx hiotaidx
            hCtorParams hRecordProj hCtorSpine
            assembled_conv_type_independence
            hConstructReindex hProjIndices).
@@ -312,7 +310,7 @@ End Assembly.
 (*                                                                            *)
 (*  Named hypotheses per assembled statement.  [vgp] is a SINGLE fact,         *)
 (*  about the parameters of an applied inductive: the other two fields of      *)
-(*  [IndParamsStatement] are proved, the case predicate's spine by                  *)
+(*  validity's own cases are proved, the case predicate's spine by                 *)
 (*  [case_predicate_spine_subst] and the projection's stored type by           *)
 (*  [projection_type_valid], the latter under no hypothesis at all.            *)
 (*                                                                            *)

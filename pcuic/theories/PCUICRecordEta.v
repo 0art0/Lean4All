@@ -149,7 +149,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv
      PCUICSubslet PCUICSubstitution PCUICValidity PCUICSortRelevance
-     PCUICTypeShape PCUICAlgoConvSound.
+     PCUICTypeShape PCUICAlgoConvSound
+     PCUICIndSpine.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -330,7 +331,7 @@ Qed.
     proves it from validity, and Conversion/PCUICConvAssembly.v supplies it
     here.  Only its [consistent_instance_ext] half is used, for the
     [type_Construct] premise of the same name. *)
-Context (hIndSpine : ind_spine_inversion Σ).
+Context (hIndSpine : PCUICAlgoConvSound.ind_spine_inversion Σ).
 
 (** The two named statements above, taken as hypotheses.  The names are the
     ones the header comment of this file uses. *)
@@ -394,7 +395,12 @@ Inductive arity_reach (Γ : context) : term -> Type :=
     arity_reach Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
 | ar_step X Y :
     arity_reach Γ X -> sort_cstep Γ X Y -> arity_reach Γ Y
-| ar_app na A B a :
+(** As in [ctor_spine_type], the argument's typing and the product's sort are
+    carried: every construction of this family has them, and carrying them
+    makes the family smaller and so [arity_reach_not_sort] weaker. *)
+| ar_app na A B a s :
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
     arity_reach Γ (tProd na A B) -> arity_reach Γ (B {0 := a}).
 
 (** The single residue. *)
@@ -407,10 +413,11 @@ Definition arity_reach_not_sort : Type :=
 Lemma ctor_spine_type_arity_reach {Γ T} :
   ctor_spine_type Σ Γ T -> arity_reach Γ T.
 Proof using wfΣ.
-  induction 1 as [ind i u mdecl idecl cdecl declc|na A B a c IH|A B s c IH hc].
+  induction 1 as [ind i u mdecl idecl cdecl declc
+                 |na A B a s hprodty ha c IH|A B s c IH hc].
   - destruct (ind_arity_type_of_constructor (u := u) declc) as [Δ [ind' [u' [l e]]]].
     rewrite e. apply ar_arity.
-  - eapply ar_app. exact IH.
+  - eapply ar_app; [exact hprodty|exact ha|exact IH].
   - eapply ar_step; [exact IH|]. exists s. exact hc.
 Qed.
 
@@ -458,14 +465,35 @@ Qed.
     [ind_arity_upto] as soon as [ind_arity_upto_tProd_inv] is available, so
     the pair of hypotheses of Conversion/PCUICTypeShape.v implies the single
     one above. *)
+(** [ind_arity_upto_tProd_inv] is PCUICIndSpine's [telescope_chain_app] at an
+    inductive codomain, and now that [ct_app], [ar_app] and [cs_app] carry the
+    argument's typing the two really are the same statement: the [a] is no
+    longer arbitrary, which is the only thing that separated them.
+
+    [telescope_chain_app] gives a spine step and a chain to [B {0 := a}];
+    [arity_spine_ind_concl] says that running a spine down a telescope over an
+    inductive application lands at a telescope over the SAME inductive
+    application, which is exactly what [ind_arity_upto] asks for.  So this
+    assumption is not one: it is a consequence of one the development already
+    makes. *)
+Theorem ind_arity_upto_tProd_inv_of_telescope (h : telescope_chain_app Σ) :
+  @ind_arity_upto_tProd_inv cf Σ.
+Proof using wfΣ.
+  intros Γ na A B a s hprodty ha [Δ [ind [u [l ch]]]].
+  destruct (h Γ Δ (mkApps (tInd ind u) l) na A B s a
+              (rigid_concl_ind ind u l) ch hprodty ha) as [T1 [sp ch1]].
+  destruct (arity_spine_ind_concl Δ sp) as [Δ' [l' [-> _]]].
+  exists Δ', ind, u, l'. exact ch1.
+Qed.
+
 Lemma arity_reach_ind_arity_upto (hprod : @ind_arity_upto_tProd_inv cf Σ) {Γ T} :
   arity_reach Γ T -> @ind_arity_upto cf Σ Γ T.
 Proof using Type.
-  induction 1 as [Δ ind u l|X Y c IH st|na A B a c IH].
+  induction 1 as [Δ ind u l|X Y c IH st|na A B a s hprodty ha c IH].
   - exists Δ, ind, u, l. apply chain_nil.
   - destruct IH as [Δ [ind [u [l ch]]]]. exists Δ, ind, u, l.
     eapply chain_snoc; [exact ch|]. exact (sort_cstep_cstep st).
-  - exact (hprod Γ na A B a IH).
+  - exact (hprod Γ na A B a s hprodty ha IH).
 Qed.
 
 Theorem arity_reach_not_sort_of :
@@ -474,6 +502,18 @@ Theorem arity_reach_not_sort_of :
 Proof using Type.
   intros hns hprod Γ S c.
   exact (hns Γ S (arity_reach_ind_arity_upto hprod c)).
+Qed.
+
+(** The same, at the fact the development already assumes.  Of the two inputs
+    to [arity_reach_not_sort_of], one is now a consequence: only
+    [ind_arity_upto_not_sort] is left, and it is about SORTS, not about
+    products.  So the two no-confusion facts this family was reduced to are
+    one fact plus an instance of [telescope_chain_app]. *)
+Theorem arity_reach_not_sort_of_telescope :
+  @ind_arity_upto_not_sort cf Σ -> telescope_chain_app Σ -> arity_reach_not_sort.
+Proof using wfΣ.
+  intros hns h.
+  exact (arity_reach_not_sort_of hns (ind_arity_upto_tProd_inv_of_telescope h)).
 Qed.
 
 End CtorSpineShape.

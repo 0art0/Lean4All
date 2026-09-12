@@ -77,7 +77,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICSigmaCalculus PCUICWeakeningTyp PCUICValidity
      PCUICValidityFull PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
-     PCUICValidityProj PCUICWhredSR.
+     PCUICValidityProj PCUICWhredSR
+     PCUICIndSpine.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -134,17 +135,20 @@ Let hWhnfOf : WhnfOfStatement Σ :=
 Let hSpecTyped : SpecTypedStatement Σ :=
   fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
 
-(** Validity's residue, [IndParamsStatement] of PCUICValidityFull.v: three
-    statements about INDUCTIVE DECLARATIONS, and nothing about conversion or
-    reduction.  (O3) below needs this stronger form, and [validity_global] is
-    derived from it in one line just after, so there is no reason to assume
-    both. *)
-Context (vg : @IndParamsStatement cf Σ).
+(** What VALIDITY costs, and the only validity hypothesis of this section.
+    PCUICValidityFull.v runs the validity induction with [isType] as its
+    predicate, filling all five global head cases, so validity is no longer a
+    source of debt: what is left is [telescope_chain_app], one application step
+    down a telescope over a rigid codomain, which is injectivity of [tProd] for
+    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
+    park the same fact at other codomains.  [validity_global] follows in the
+    line just after. *)
+Context (vg : @telescope_chain_app_env cf).
 
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
     that types something. *)
-Let gv : validity_global Σ := @validity_global_of_ind_params cf Σ wfΣ vg.
+Let gv : validity_global Σ := @validity_global_of_telescope_chain cf Σ wfΣ vg.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed.  [validity_sort] gives one field more than the
@@ -1457,6 +1461,66 @@ Proof using wfΣ hO2 hValid hWhnfOf.
   eexists.
   exact (cn_Proj typing Σ Γ Conv p c c univ' mdecl idecl cdecl pdecl args'
            hdecl (eq_trans elen hlen) hW).
+Qed.
+
+(** [cn_App], given the neutral recursion.  The rule wants the head's inferred
+    type exposed as a PRODUCT, and the argument compared at THAT product's
+    domain rather than at the one inversion of [tApp] supplies.  Both come from
+    [conv_check_tProd_inv] of Conversion/PCUICAlgoConvProps.v, which is
+    injectivity of [tProd] for the algorithmic comparison and is proved there
+    outright, under no hypothesis at all.
+
+    So this branch does not wait on injectivity of [tProd] for the
+    SPECIFICATION, which is what [telescope_chain_app] carries and what the
+    branch was recorded as blocked on.  The algorithmic relation is
+    syntax-directed, so its own injectivity is free; what the inversion leaves
+    is the [cd_PI] escape, and there the type index is a SORT, so
+    [no_sort_at_sProp] closes it.
+
+    The two disjuncts differ only in whether the inferred type is the very
+    product inversion gave: if it is, the argument's reflexivity is already at
+    the right domain; if it is another product, (O4) moves it there along the
+    domain comparison the inversion returns, whose target is typed by (O3)
+    composed with [cumulSpec0_typing]. *)
+Lemma refl_ne_app (hReflNe : AlgoReflNeStatement Σ) {Γ t a T} :
+  whne Σ Γ t -> whne Σ Γ (tApp t a) ->
+  Σ ;;; Γ |- tApp t a : T ->
+  ∑ B, Σ ;;; Γ ⊢ tApp t a ~N[Conv] tApp t a ▹ B.
+Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl vg hBeta hRelIdx
+      hIotaIdx hCtorParams hRecordProj hCtorSpine hO14 gaps.
+  intros wt wta h.
+  destruct (inversion_App h) as (na & A & B0 & ht & ha & hret).
+  destruct (hReflNe Γ t _ wt ht) as [C hne].
+  assert (hC : Σ ;;; Γ |- t : C) by (eapply conv_ne_subject_typed; eassumption).
+  destruct (hNeTypeEqA Γ t (tProd na A B0) C wt ht hC) as [s' hcmp].
+  destruct (conv_check_tProd_inv hcmp)
+    as (C' & rC & wC' & [[eq1 | (na' & A' & B' & s1 & s2 & eq2 & eba & hdom
+                                 & hcod & hsrt)] | hirr]).
+  - (* the inferred type IS the product inversion of [tApp] gave *)
+    subst C'. eexists. eapply cn_App.
+    + exact (red_typed_target _ _ _ _ _ _ rC).
+    + eapply cnw_red; [exact hne| |exact rC|exact wC'].
+      exact (red_typed_source _ _ _ _ _ _ rC).
+    + exact (hRefl Γ a A ha).
+    + exact wta.
+    + exact wta.
+  - (* another product, with the two domains compared *)
+    subst C'.
+    pose proof (@algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx
+                  hCtorParams hRecordProj hCtorSpine hO14) as hO3A.
+    assert (hA' : Σ ;;; Γ |- A' : tSort s1)
+      by exact (snd (hSpecTyped Γ Conv A A' (tSort s1)
+                       (hO3A Γ Conv A A' (tSort s1) hdom))).
+    eexists. eapply cn_App.
+    + exact (red_typed_target _ _ _ _ _ _ rC).
+    + eapply cnw_red; [exact hne| |exact rC|exact wC'].
+      exact (red_typed_source _ _ _ _ _ _ rC).
+    + eapply hO4; [exact (hRefl Γ a A ha)|exact hA'|].
+      exact (hO6 Σ Γ A A' (tSort s1) hdom).
+    + exact wta.
+    + exact wta.
+  - (* the [cd_PI] escape: the index is a sort, and a sort is not irrelevant *)
+    exfalso. exact (sort_not_irrelevant_of_no_sort_at_sProp hSort Γ s' hirr).
 Qed.
 
 

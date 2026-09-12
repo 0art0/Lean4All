@@ -222,7 +222,15 @@
 (*                                              PCUICValidityFull; PROVED as  *)
 (*                                              [projection_type_valid] of    *)
 (*                                              PCUICProjTypeValid.v          *)
-(*  IndParamsStatement             REDUCTION    PCUICValidityProj,            *)
+(*  IndParamsStatement             DISCHARGED   assumed by NOTHING; validity  *)
+(*                                 no longer has a residue of its own, and    *)
+(*                                 PCUICValidityFull.v derives this from      *)
+(*                                 [telescope_chain_app]                      *)
+(*  telescope_chain_app            PCUICIndSpine.v; what validity costs, and  *)
+(*                                 the same fact as                           *)
+(*                                 [ind_arity_upto_tProd_inv] and             *)
+(*                                 [ind_telescope_chain_ind] at other         *)
+(*                                 codomains                                  *)
 (*                                              PCUICValidityFull; the ONE    *)
 (*                                              residue of validity           *)
 (*  CaseRightScrutLeftStatement    REDUCTION    PCUICCongrRight               *)
@@ -642,11 +650,6 @@ Definition NoCtorAtSortStatement {cf : checker_flags}
         [refl_ne_cofix] and [refl_ne_proj].  Two are not, and each wants one
         specific thing beyond the recursion:
 
-          - [cn_App] wants the head's inferred type exposed as a [tProd] and
-            then the argument's reflexivity moved from the type inversion at
-            [tApp] gives to the one that product carries, which is injectivity
-            of [tProd] for the algorithmic comparison, the same fact (O4) is
-            down to;
           - [cn_Case] wants the scrutinee's [~W] premise in BOTH directions
             and reflexivity of [cumul_predicate] and [cumul_branches], so it
             is the largest of the seven and not blocked on anything the others

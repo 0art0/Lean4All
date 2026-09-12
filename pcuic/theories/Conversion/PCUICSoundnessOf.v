@@ -31,7 +31,7 @@
     rather than as one record, so that the surface of the two theorems stays
     readable at the point of use:
 
-      - [IndParamsStatement] (PCUICValidityFull.v), which is also what
+      - [telescope_chain_app] (PCUICIndSpine.v), which is also what
         [ind_spine_inversion] and [record_eta_typing] are reconstructed from
         below, so neither of those is assumed here;
       - [beta_obligation], [relevance_indices_independent] and
@@ -45,7 +45,7 @@
         in the consequence form [cd_ne] consumes.
 
     This is exactly the list Conversion/PCUICConvAssembly.v feeds to
-    [assembled_O3A], with [vgp] replaced by the [IndParamsStatement] it produces
+    [assembled_O3A], with [vgp] the environment-quantified telescope fact
     and with (O14) taken directly instead of being rebuilt from a uniform
     [cumul_typing_gaps] and [NeTypeEqStatement].  Taking it directly is what
     keeps the count at eight: every consumer already carries a
@@ -68,7 +68,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** Validity's residue: three statements about INDUCTIVE DECLARATIONS, and
     nothing about conversion or reduction. *)
-Context (vg : @IndParamsStatement cf Σ).
+Context (vg : @telescope_chain_app_env cf).
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -92,7 +92,7 @@ Context (hCtorSpine : record_eta_ctor_spine Σ).
 Context (hO14 : @ConvTypeIndependenceStatement cf).
 
 (** Validity in the form the two reconstructions below want. *)
-Let gv : validity_global Σ := @validity_global_of_ind_params cf Σ wfΣ vg.
+Let gv : validity_global Σ := @validity_global_of_telescope_chain cf Σ wfΣ vg.
 
 (** (O10)'s first half, proved in PCUICIndSpine.v from validity alone, so it
     costs nothing beyond [vg]. *)
