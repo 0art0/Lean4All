@@ -211,11 +211,17 @@ Let hWhnfOf : WhnfOfStatement Σ :=
     the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
     park the same fact at other codomains.  [validity_global] follows in the
     line just after. *)
-Context (vg : @telescope_chain_app_env cf).
+(** What is left of validity: the sort of a PROJECTION's instantiated type,
+    from the scrutinee's typing.  Validity itself is a theorem of this branch
+    ([PCUICValidityFull.validity_global_of]); this is what [type_Proj] carrying
+    that typing leaves open, and it is strictly weaker than the
+    [telescope_chain_app_env] that used to stand here.  Section 120 of
+    TO_REVIEW.md. *)
+Context (hProjSort : @ValidityProjStatement cf Σ).
 
 (** Validity's global-head residue, from which [validity_sort] of
     PCUICValidity.v gives a sorting of any type that types something. *)
-Let gv : validity_global Σ := @validity_global_of_telescope_chain cf Σ wfΣ vg.
+Let gv : validity_global Σ := @validity_global_of cf Σ wfΣ.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hValid : ValidSortStatement Σ.
@@ -321,12 +327,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -342,7 +348,7 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 

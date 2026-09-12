@@ -75,7 +75,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICAlgoConvComplete
-     PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
+     PCUICValidity PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
      PCUICValidityProj
      PCUICIndSpine.
@@ -131,7 +131,13 @@ Context (gaps : cumul_typing_gaps Σ).
     park the same fact at other codomains.  (O10)'s
     [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
     neither of those is assumed. *)
-Context (vg : @telescope_chain_app_env cf).
+(** What is left of validity: the sort of a PROJECTION's instantiated type,
+    from the scrutinee's typing.  Validity itself is a theorem of this branch
+    ([PCUICValidityFull.validity_global_of]); this is what [type_Proj] carrying
+    that typing leaves open, and it is strictly weaker than the
+    [telescope_chain_app_env] that used to stand here.  Section 120 of
+    TO_REVIEW.md. *)
+Context (hProjSort : @ValidityProjStatement cf Σ).
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -155,7 +161,7 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 
 (* ========================================================================== *)

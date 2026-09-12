@@ -222,17 +222,21 @@
 (*                                              PCUICValidityFull; PROVED as  *)
 (*                                              [projection_type_valid] of    *)
 (*                                              PCUICProjTypeValid.v          *)
-(*  IndParamsStatement             DISCHARGED   assumed by NOTHING; validity  *)
-(*                                 no longer has a residue of its own, and    *)
-(*                                 PCUICValidityFull.v derives this from      *)
-(*                                 [telescope_chain_app]                      *)
+(*  ValidityProjStatement         PCUICValidity.v; what is left of validity   *)
+(*                                 once [type_Proj] carries the typing of its *)
+(*                                 conclusion type, assumed by eight files of *)
+(*                                 Conversion/ and by PCUICRecordEta.v        *)
+(*  IndParamsStatement             PCUICValidityProj.v; the parameter subslet,*)
+(*                                 which Conversion/PCUICAlgoConvSym.v needs  *)
+(*                                 at [cd_eta_record] and from which          *)
+(*                                 [ValidityProjStatement] follows            *)
 (*  telescope_chain_app            PCUICIndSpine.v; what validity costs, and  *)
 (*                                 the same fact as                           *)
 (*                                 [ind_arity_upto_tProd_inv] and             *)
 (*                                 [ind_telescope_chain_ind] at other         *)
 (*                                 codomains                                  *)
-(*                                              PCUICValidityFull; the ONE    *)
-(*                                              residue of validity           *)
+(*                                              PCUICValidityFull; validity   *)
+(*                                              itself is a THEOREM now       *)
 (*  CaseRightScrutLeftStatement    REDUCTION    PCUICCongrRight               *)
 (*  CaseRightPreturnStatement      REDUCTION    PCUICCongrRight               *)
 (*  CaseRightScrutStatement        REDUCTION    PCUICCongrRight               *)
@@ -291,11 +295,9 @@ Local Open Scope type_scope.
 (*  ConvSubstProjStatement         PCUICOpenStatementsCore.v       (G5)       *)
 (*  CaseRightStatement             PCUICOpenStatementsCore.v       (G8)       *)
 (*  BetaRhsStatement               PCUICOpenStatementsCore.v       (G9)       *)
-(*  IndParamsStatement             PCUICValidityProj.v; validity's ONE        *)
-(*                                 residue, the other four global head cases  *)
-(*                                 being proved in PCUICValidityFull.v        *)
+(*  ValidityProjStatement         PCUICValidity.v; what is left of validity   *)
+(*  IndParamsStatement             PCUICValidityProj.v; the parameter subslet *)
 (*  Whred1CumulSpecAtStatement     Conversion/PCUICAlgoConv.v   (O2 at one Σ) *)
-(*  validity_global                PCUICValidity.v                 (G1)       *)
 (*  relevance_exclusive            Conversion/PCUICNormal.v                   *)
 (*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1);    *)
 (*                                 DERIVED, not assumed, in AlgoConvComplete, *)
@@ -421,12 +423,11 @@ Definition SpecTypedStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤S[pb] u : A ->
     (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
 
-(** Validity.  Proved modulo [IndParamsStatement] of PCUICValidityFull.v. *)
+(** Validity.  A THEOREM of this branch. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
-    takes [validity_global] and applies [validity_sort] of PCUICValidity.v
-    itself. *)
-(** Proved as [validity_full] of PCUICValidityFull.v, modulo
-    [IndParamsStatement]. *)
+    applies [validity_sort_full] of PCUICValidityFull.v itself. *)
+(** Proved as [validity_full] of PCUICValidityFull.v, under no hypothesis;
+    section 120 of TO_REVIEW.md. *)
 Definition ValidSortStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.

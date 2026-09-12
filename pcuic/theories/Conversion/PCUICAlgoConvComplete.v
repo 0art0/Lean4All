@@ -143,21 +143,20 @@ Let hSpecTyped : SpecTypedStatement Σ :=
     the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
     park the same fact at other codomains.  [validity_global] follows in the
     line just after. *)
-Context (vg : @telescope_chain_app_env cf).
+(** What is left of validity on this branch: the sort of a PROJECTION's
+    instantiated type, from the scrutinee's typing.  Validity itself is a
+    THEOREM ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md);
+    this is what [type_Proj] and [cn_Proj] carrying that typing leave open,
+    and it is what a file that BUILDS a projection comparison at a new
+    universe instance and parameter spine, as [refl_ne_proj] and
+    [complete_Proj] do, has to produce.  Strictly weaker than the
+    [telescope_chain_app_env] that used to stand here. *)
+Context (hProjSort : @ValidityProjStatement cf Σ).
 
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
     that types something. *)
-Let gv : validity_global Σ := @validity_global_of_telescope_chain cf Σ wfΣ vg.
-
-(** What is left of validity once [type_Proj] and [cn_Proj] carry the typing
-    of the projection's instantiated type: that typing, from the scrutinee's.
-    It is the only thing [vg] is still used for here beyond [gv], and it is
-    what a file that BUILDS a projection comparison needs.  Section 120 of
-    TO_REVIEW.md. *)
-Let hProjSort : @ValidityProjStatement cf Σ :=
-  @validity_proj_of_arity_spine cf Σ wfΣ
-    (@ind_app_arity_spine_from_telescope cf Σ wfΣ (vg Σ wfΣ)).
+Let gv : validity_global Σ := @validity_global_of cf Σ wfΣ.
 
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed.  [validity_sort] gives one field more than the
@@ -224,7 +223,7 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -270,7 +269,7 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
   @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 gaps hBeta hRelIdx hIotaIdx
-    hProd hInd hCase hProj hFix vg hSort hNeTypeEqA hRelUniq hArityReach
+    hProd hInd hCase hProj hFix hProjSort hSort hNeTypeEqA hRelUniq hArityReach
     hProdChain hCtorParams hRecordProj hCtorSpine hO14
     hConstructReindex hCoFixReindex hProjIndices.
 
@@ -1470,7 +1469,7 @@ Lemma refl_ne_proj (hReflNe : AlgoReflNeStatement Σ)
   (hNeInd : NeutralIndTypeStatement Σ) {Γ p c T} :
   whne Σ Γ c -> Σ ;;; Γ |- tProj p c : T ->
   ∑ B, Σ ;;; Γ ⊢ tProj p c ~N[Conv] tProj p c ▹ B.
-Proof using wfΣ hO2 hValid hWhnfOf vg.
+Proof using wfΣ hO2 hValid hWhnfOf hProjSort.
   intros w h.
   destruct (inversion_Proj h)
     as (ui & mdecl & idecl & cdecl & pdecl & args & hdecl & hc & hlen & _).
@@ -1510,7 +1509,7 @@ Lemma refl_ne_app (hReflNe : AlgoReflNeStatement Σ) {Γ t a T} :
   whne Σ Γ t -> whne Σ Γ (tApp t a) ->
   Σ ;;; Γ |- tApp t a : T ->
   ∑ B, Σ ;;; Γ ⊢ tApp t a ~N[Conv] tApp t a ▹ B.
-Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl vg hBeta hRelIdx
+Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl hProjSort hBeta hRelIdx
       hIotaIdx hCtorParams hRecordProj hCtorSpine hO14 gaps.
   intros wt wta h.
   destruct (inversion_App h) as (na & A & B0 & ht & ha & hret).
@@ -1530,7 +1529,7 @@ Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl vg hBeta hRelIdx
     + exact wta.
   - (* another product, with the two domains compared *)
     subst C'.
-    pose proof (@algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx
+    pose proof (@algo_impl_spec_check_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx
                   hCtorParams hRecordProj hCtorSpine hO14) as hO3A.
     assert (hA' : Σ ;;; Γ |- A' : tSort s1)
       by exact (snd (hSpecTyped Γ Conv A A' (tSort s1)

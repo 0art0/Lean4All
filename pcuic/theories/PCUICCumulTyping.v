@@ -989,11 +989,8 @@ Qed.
           three declaration cases 5, 6 and 8.  Cases 10, 12, 14, 17 and 18
           carry the sort of the relevant type in the rule instead (sections
           116 to 119 of TO_REVIEW.md), so no case reads validity directly.
-          The field is [PCUICIndSpine.telescope_chain_app_env] rather than
-          [PCUICValidity.validity_global], since the declaration cases need
-          validity at the declaration's own universes; [gaps_validity_at]
-          reads it at the ambient environment, for the clients that want it
-          in that shape
+          [gaps_validity_at] is kept as an accessor for the clients that used
+          to read validity off this record
      (G2a)  iota: the substituted branch body has the case's type
      (G2a') the same at an irrelevant type
      (G2b)  fix unfolding

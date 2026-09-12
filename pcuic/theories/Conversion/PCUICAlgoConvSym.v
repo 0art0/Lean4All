@@ -31,7 +31,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICValidityProj PCUICValidityFull
+     PCUICWfUniverses PCUICCumulTyping PCUICValidityProj PCUICValidity PCUICValidityFull
      PCUICSN PCUICNormal
      PCUICSortRelevance
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
@@ -93,10 +93,20 @@ Context (hSort : @no_sort_at_sProp cf Σ).
     assumed is only what validity costs, [telescope_chain_app] of
     PCUICValidityFull.v, which is three statements about INDUCTIVE
     DECLARATIONS and nothing about conversion or reduction. *)
-Context (vg : @telescope_chain_app_env cf).
+(** What is left of validity on this branch.  Validity itself is a THEOREM
+    ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md).  This
+    section wants one thing beyond it, the PARAMETER SUBSLET of an inductive
+    application, at [cd_eta_record]; [IndParamsStatement] is that fact, it is
+    strictly weaker than the [telescope_chain_app_env] that used to stand
+    here, and the projection sort the soundness reconstructions need follows
+    from it. *)
+Context (hIndParams : @IndParamsStatement cf Σ).
+
+Let hProjSort : @ValidityProjStatement cf Σ :=
+  @validity_proj_of_ind_params cf Σ wfΣ hIndParams.
 
 Definition hValid {Γ t T} : Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s
-  := validity_sort_of_telescope_chain vg.
+  := validity_sort_full.
 
 
 (** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
@@ -145,12 +155,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -167,7 +177,7 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -216,7 +226,7 @@ Context (hProjTy : SymProjTyStatement Σ).
     - the typing of the projection type under the record binder is
       [proj_type_under_record_binder] of PCUICValidityProj.v, which is
       [validity_Proj] stopped one substitution short and rests on the two
-      validity, which this section already has from [vg]. *)
+      validity, which is a theorem. *)
 
 Context (hConstSym : ConstSymStatement Σ).
 
@@ -379,7 +389,7 @@ Lemma conv_sym_all Γ pb :
      ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
-Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -448,7 +458,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
       by (split; [exact (proj1 hd)|split; [exact hx|reflexivity]]).
     destruct (proj_type_under_record_binder
                 (@PCUICProjTypeValid.projection_type_valid cf Σ wfΣ)
-                (@ind_params_of_telescope_chain cf Σ wfΣ vg)
+                hIndParams
                 hdi ht hlen) as [sx hX].
     exact (eta_record_sym_usable gaps hO3A hO8Ty hO4 hX htu hpr).
 
@@ -519,7 +529,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
       [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
       |exact hty|exact hbod|exact hwf'|exact hwf| | |].
     + eapply (cumul_mfixpoint_swap gaps hrel hSort hRelUniq hArityReach
-         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+         hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
         [exact wfΓ|exact wfx'|exact hdata].
     + exact hAs.
@@ -625,7 +635,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
     eapply (cn_Fix_sym gaps hrel hSort hRelUniq hArityReach
-         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+         hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
@@ -644,7 +654,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
     eapply (cn_CoFix_sym gaps hrel hSort hRelUniq hArityReach
-         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+         hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
@@ -680,7 +690,7 @@ Qed.
 (** (O5) at the two statement types of PCUICAlgoConv.v, for this [Σ]. *)
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
-Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
@@ -688,7 +698,7 @@ Qed.
 Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
@@ -705,7 +715,7 @@ Qed.
 Lemma fix_swap_data_of_sym {Γ mfix mfix'} :
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
   fix_swap_data (Σ := Σ) Γ mfix mfix'.
-Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intro hcm. eapply All2_impl; [exact hcm|].
   intros d d' (s & hty & hbod & hrarg & hna).
@@ -721,11 +731,11 @@ Theorem hFixSym : forall Γ pb mfix mfix' idx A,
   Σ ;;; Γ ⊢ tFix mfix idx ~N[pb] tFix mfix' idx ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intros Γ pb mfix mfix' idx A h. depelim h.
   eapply (cn_Fix_sym gaps hrel hSort hRelUniq hArityReach
-         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+         hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
     [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
     |exact i|exact i0|exact (fix_swap_data_of_sym c)].
@@ -737,11 +747,11 @@ Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
   Σ ;;; Γ ⊢ tCoFix mfix idx ~N[pb] tCoFix mfix' idx ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
-Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort vg hO4 hCoFixSymReindex
+Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
       hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
   intros Γ pb mfix mfix' idx A h. depelim h.
   eapply (cn_CoFix_sym gaps hrel hSort hRelUniq hArityReach
-         vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+         hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
          hConstructReindex hCoFixReindex hProjIndices);
     [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
     |exact i|exact i0|exact (fix_swap_data_of_sym c1)].
@@ -751,7 +761,7 @@ Qed.
 (** * A nonempty class of environments where [hConstSym] holds outright       *)
 (*                                                                            *)
 (*  Reflexivity at a type is [algo_refl] above, hence [hRefl], so this class   *)
-(*  rests on reflexivity and on validity's residue [vg], and on nothing else.  *)
+(*  rests on reflexivity alone: validity is a theorem.                          *)
 (* ========================================================================== *)
 
 Definition constants_monomorphic :=
@@ -763,7 +773,7 @@ Definition constants_monomorphic :=
     circularity anywhere in this proof, so [hConstSym] is satisfiable. *)
 Lemma const_univ_congr_of_monomorphic :
   constants_monomorphic -> const_univ_congr (Σ := Σ).
-Proof using wfΣ hRefl vg.
+Proof using wfΣ hRefl.
   intros hmono Γ c decl u u' wfΓ hd hu hu' _.
   assert (eu : u = []).
   { unfold consistent_instance_ext, consistent_instance in hu.
@@ -774,12 +784,12 @@ Proof using wfΣ hRefl vg.
     rewrite (hmono _ _ hd) in hu'.
     now destruct u'. }
   subst u u'.
-  destruct (validity_sort_of_telescope_chain vg (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
+  destruct (validity_sort_full (type_Const _ _ _ _ _ wfΓ hd hu)) as [s hs].
   exists s. exact (algo_refl hs).
 Qed.
 
 Lemma hConstSym_of_monomorphic : constants_monomorphic -> ConstSymStatement Σ.
-Proof using wfΣ hRefl vg.
+Proof using wfΣ hRefl.
   intro h.
   exact (hConstSym_of_const_univ_congr (const_univ_congr_of_monomorphic h)).
 Qed.

@@ -631,16 +631,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     sites in [red_typed_spec] supply.  [red_typed] also has the target typed
     at [A], via [red_typed_source] of its tail, and that extra hypothesis
     unblocks none of the cases above. *)
-(** Validity enters only through [wh_zeta].  Three of its five global-head
-    cases are proved on this branch, so what is assumed is the residue,
-    [IndParamsStatement] of PCUICValidityFull.v: three statements about INDUCTIVE
-    DECLARATIONS, and nothing about conversion or reduction. *)
-Context (vg : @telescope_chain_app_env cf)
-        (hbeta : beta_obligation Σ)
+(** Validity enters only through [wh_zeta], and it is a THEOREM of this branch
+    ([PCUICValidityFull.validity_global_of], section 120 of TO_REVIEW.md), so
+    it is not assumed here. *)
+Context (hbeta : beta_obligation Σ)
         (hrel : relevance_indices_independent Σ)
         (hirrel : iota_irrel_indices_independent Σ).
 
-Definition gv : validity_global Σ := validity_global_of_telescope_chain vg.
+Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 Lemma whred1_cumulSpec : Whred1CumulSpecAtStatement Σ.
 Proof.
@@ -997,21 +995,19 @@ End Easy.
     parked on.  The statement quantifies over [Σ], so each of them has to be
     assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
-  (vg : @telescope_chain_app_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
   intros Σ wfΣ Γ t u A ht r.
-  now eapply (@whred1_cumulSpec cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
+  now eapply (@whred1_cumulSpec cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
 Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}
-  (vg : @telescope_chain_app_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1021,13 +1017,12 @@ Lemma O3_algo_impl_spec {cf : checker_flags}
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
 Lemma O3_neutral_impl_spec {cf : checker_flags}
-  (vg : @telescope_chain_app_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1037,7 +1032,7 @@ Lemma O3_neutral_impl_spec {cf : checker_flags}
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine] and [record_eta_ctor_spine],

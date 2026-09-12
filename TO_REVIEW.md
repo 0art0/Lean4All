@@ -5767,11 +5767,33 @@ safechecker can compute the new premise wherever it infers a projection, so
 nothing is lost operationally. It is recorded here so the choice is visible
 rather than buried in a rule.
 
-**Not done.** The `vg` hypotheses that now serve only to produce
-`ValidityProjStatement` are still spelled as `telescope_chain_app_env` and
-threaded positionally through eight files of `Conversion/`. Narrowing them, or
-deleting the ones that turn out to be dead, is a mechanical sweep that has not
-been made.
+**The sweep, done.** `telescope_chain_app_env` is now assumed NOWHERE. Every
+hypothesis that carried it has been narrowed to what the file actually needs:
+
+- eight files (`Conversion/PCUICAlgoConvSubst`, `PCUICAlgoConvTrans`,
+  `PCUICAlgoConvType`, `PCUICAlgoConvSymFix`, `PCUICAlgoConvEta`,
+  `PCUICSoundnessOf`, `PCUICAlgoConvComplete`, `PCUICConvAssembly`) and
+  `PCUICRecordEta.v` take `PCUICValidity.ValidityProjStatement`, the sort of a
+  projection's instantiated type from the scrutinee's typing, which is exactly
+  what `type_Proj` and `cn_Proj` carrying that typing leaves open;
+- `Conversion/PCUICAlgoConvSym.v` takes `IndParamsStatement`, because it wants
+  the parameter subslet itself at `cd_eta_record`, and derives the projection
+  sort from it through the new `validity_proj_of_ind_params`;
+- `Conversion/PCUICAlgoConvSound.v` had its hypothesis DELETED: it used it only
+  for validity, so `O2_whred1_cumulSpec`, `O3_algo_impl_spec` and
+  `O3_neutral_impl_spec` each take one argument fewer.
+
+Both narrowings are strictly weaker than what stood there, and the chain is now
+named all the way down: `ValidityProjStatement` rests on `IndParamsStatement`
+rests on `telescope_chain_app`, with `validity_proj_of_ind_params` and
+`ind_params_of_telescope_chain` as the two bridges `checkclosure` reads. That
+is why its conditional-pair count went UP, from 43 to 50: the same debt is now
+spelled out in named steps instead of being one opaque hypothesis, and the
+census counts pairs, not facts. `PCUICValidityFull.v` lost the wrappers that
+derived validity from `IndParamsStatement`, from `ind_app_arity_spine` and from
+`telescope_chain_app_env`, and gained `validity_sort_full` and
+`validity_proj_of_ind_params`: a theorem stated with a hypothesis it does not
+use reads as a debt that is not there.
 
 ---
 
