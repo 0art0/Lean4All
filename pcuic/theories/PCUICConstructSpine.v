@@ -56,10 +56,13 @@
     can change the type, so the derivation lands at
     [mkApps (tInd ind' u') args'] only CHAIN-connected to the constructor's own
     conclusion.  Injectivity of applied inductive types for the typed
-    conversion is what identifies the two, and it is stated as the named
-    hypothesis [ind_telescope_chain_ind] with the comment there.  Its
-    empty-chain instance is proved, as [ind_telescope_chain_ind_nil], so that
-    the statement is known not to be malformed.
+    conversion is what identifies the two, and it is named there as
+    [ind_telescope_chain_ind].  It is no longer ASSUMED anywhere:
+    [ind_telescope_chain_ind_of_inj] proves it from Property 1 and its
+    reduction half, and section 123 of TO_REVIEW.md records the wiring.  Its
+    empty-chain instance is proved separately, as
+    [ind_telescope_chain_ind_nil], so that the statement is known not to be
+    malformed.
 
     Section 6 assembles [construct_ind_ind_eq], the central fact, and section 7
     discharges from it the three redex obligations of
@@ -301,12 +304,14 @@ Qed.
 (*  indices, exactly as [cat_cumul] needs).  Identifying them is injectivity  *)
 (*  of applied inductive types for the typed conversion.                      *)
 (*                                                                            *)
-(*  It is stated here as a hypothesis, and not proved: it is the inductive    *)
-(*  analogue of the injectivity of [tProd] that Conversion/PCUICTypeShape.v   *)
-(*  parks as [ind_arity_upto_tProd_inv] and PCUICIndSpine.v parks as          *)
-(*  [telescope_chain_app].  Upstream both come out of confluence of the       *)
-(*  untyped reduction, and none of the files that establish it survives on    *)
-(*  this branch.                                                              *)
+(*  It is the inductive analogue of the injectivity of [tProd] that           *)
+(*  Conversion/PCUICTypeShape.v names [ind_arity_upto_tProd_inv] and          *)
+(*  PCUICIndSpine.v [telescope_chain_app], and like both of those it is now    *)
+(*  DERIVED rather than assumed, by [ind_telescope_chain_ind_of_inj] just     *)
+(*  below, from Property 1 and its reduction half.  Upstream all three come   *)
+(*  out of confluence of the untyped reduction, and none of the files that    *)
+(*  establish that survives on this branch, which is why Property 1 is what   *)
+(*  is assumed in its place.                                                  *)
 (*                                                                            *)
 (*  Three things are asked of the chain, and none of them is an equality of   *)
 (*  universe instances, which the rule [cumul_Ind] does NOT give: that the    *)
@@ -318,59 +323,102 @@ Qed.
 Definition ind_telescope_chain_ind {cf} (Σ : global_env_ext) : Type :=
   forall (Γ Δ : context) (ind : inductive) (u : Instance.t) (l : list term)
          (ind' : inductive) (u' : Instance.t) (l' : list term),
+    (* the telescope's own typing, which every consumer has: section 124 of
+       TO_REVIEW.md.  With it the let-ins of the telescope can be zeta-stepped
+       by [cumul_zeta], which is what the reduction half of Property 1 was
+       doing here, and nothing else was. *)
+    (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l) : Ty) ->
     Chain Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
               (mkApps (tInd ind' u') l') ->
     (context_assumptions Δ = 0) × (ind = ind') × (#|l| = #|l'|).
 
-(** [ind_telescope_chain_ind] from Property 1, ported in
-    Conversion/PCUICWhnfTypeShape.v as [ChainTypeConstructorsInj], together
-    with its reduction half.  The source is a TELESCOPE, which is a weak head
-    normal form only when its outermost declaration is an assumption, so the
-    reduction half is what makes the head view applicable at all;
-    [telescope_whred_shape] says the telescope's own weak head normal form is
-    either a product or the inductive application it ends at, and the head view
-    then rules the product out. *)
-Theorem ind_telescope_chain_ind_of_inj {cf : checker_flags}
-  {Σ : global_env_ext} {wfΣ : wf Σ} {hrel : relevance_exclusive Σ}
-  (hinj : @ChainTypeConstructorsInj cf Σ)
-  (hred : @ChainReductionComplete cf Σ) :
-  ind_telescope_chain_ind Σ.
-Proof.
-  intros Γ Δ ind u l ind' u' l' ch.
-  destruct (hred Γ _ _ ch) as (W & W' & rW & wW & rW' & wW' & chW).
-  assert (eW' : W' = mkApps (tInd ind' u') l')
-    by (eapply whnf_unique; [exact rW'|exact wW'|apply whred_refl|apply whnf_tInd]).
-  subst W'.
-  destruct (telescope_whred_shape (Σ := Σ) (Γ := Γ) Δ (ind := ind) (u := u) (l := l))
-    as [(na & ty & Δ0 & l0 & rP & _)|(l'' & rI & hl & hass)].
-  - (* the telescope's own whnf is a PRODUCT: the head view's off diagonal *)
-    assert (eW : W = tProd na ty (it_mkProd_or_LetIn Δ0 (mkApps (tInd ind u) l0)))
-      by (eapply whnf_unique; [exact rW|exact wW|exact rP|apply whnf_tProd]).
-    subst W.
-    destruct (hinj Γ _ _ wW wW' chW)
-      as [[[(s0 & s0' & e1 & _) | (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & _ & e2 & _)]
-          | (i & v & v' & args & args' & e1 & _)] | [_ w']].
-    + discriminate e1.
-    + exfalso. destruct (mkApps_nisApp e2 eq_refl) as [e' _]. discriminate e'.
-    + exfalso. destruct (mkApps_nisApp (eq_sym e1) eq_refl) as [e' _]. discriminate e'.
-    + exfalso. exact (whne_tInd_False w').
-  - (* it is the inductive application, so the head view's inductive case
-       gives the inductive and, through [All2_length], the two arities *)
-    assert (eW : W = mkApps (tInd ind u) l'')
-      by (eapply whnf_unique; [exact rW|exact wW|exact rI|apply whnf_tInd]).
-    subst W.
-    destruct (hinj Γ _ _ wW wW' chW)
-      as [[[(s0 & s0' & e1 & _) | (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & e1 & _)]
-          | (i & v & v' & args & args' & e1 & e2 & _ & hall)] | [w _]].
-    + exfalso. destruct (mkApps_nisApp e1 eq_refl) as [e' _]. discriminate e'.
-    + exfalso. destruct (mkApps_nisApp e1 eq_refl) as [e' _]. discriminate e'.
-    + destruct (mkApps_eq_inj e1 eq_refl eq_refl) as [ei ->]. noconf ei.
-      destruct (mkApps_eq_inj e2 eq_refl eq_refl) as [ei' ->]. noconf ei'.
-      split; [exact hass|]. split; [reflexivity|].
-      rewrite <- hl. exact (All2_length hall).
-    + exfalso. exact (whne_tInd_False w).
-  Unshelve. all: assumption.
+Section IndChainOfInj.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hinj : ChainTypeConstructorsInj Σ).
+
+(** The head view's off diagonal, at the two shapes a telescope presents when
+    its outermost declaration is an assumption or when it has none left. *)
+Lemma no_chain_tProd_ind {Γ na A B ind' u' l'} :
+  Chain Σ Γ (tProd na A B) (mkApps (tInd ind' u') l') -> False.
+Proof using wfΣ hinj.
+  intros ch.
+  destruct (hinj Γ _ _ (whnf_tProd _ _ _ _ _) (whnf_tInd _ _ _ _ _) ch)
+    as [[[hs | hp] | hi] | [_ w']].
+  - destruct hs as (s0 & s0' & e1 & _). discriminate e1.
+  - destruct hp as (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & _ & e2 & _).
+    exact (mkApps_tInd_not_tProd e2).
+  - destruct hi as (i & v & v' & args & args' & e1 & _).
+    exact (mkApps_tInd_not_tProd (eq_sym e1)).
+  - exact (whne_tInd_False w').
 Qed.
+
+Lemma chain_ind_ind {Γ ind u l ind' u' l'} :
+  Chain Σ Γ (mkApps (tInd ind u) l) (mkApps (tInd ind' u') l') ->
+  (ind = ind') × (#|l| = #|l'|).
+Proof using wfΣ hinj.
+  intros ch.
+  destruct (hinj Γ _ _ (whnf_tInd _ _ _ _ _) (whnf_tInd _ _ _ _ _) ch)
+    as [[[hs | hp] | hi] | [w _]].
+  - destruct hs as (s0 & s0' & e1 & _).
+    exfalso. destruct (mkApps_nisApp e1 eq_refl) as [e' _]. discriminate e'.
+  - destruct hp as (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & e1 & _).
+    exfalso. destruct (mkApps_nisApp e1 eq_refl) as [e' _]. discriminate e'.
+  - destruct hi as (i & v & v' & args & args' & e1 & e2 & _ & hall).
+    destruct (mkApps_eq_inj e1 eq_refl eq_refl) as [ei ->]. noconf ei.
+    destruct (mkApps_eq_inj e2 eq_refl eq_refl) as [ei' ->]. noconf ei'.
+    split; [reflexivity|exact (All2_length hall)].
+  - exfalso. exact (whne_tInd_False w).
+Qed.
+
+(** [ind_telescope_chain_ind] from Property 1 ALONE, ported in
+    Conversion/PCUICOpenStatementsCore.v as [ChainTypeConstructorsInj].  It
+    used to need the reduction half as well, to bring the telescope to a weak
+    head normal form before the head view could be applied; what that
+    reduction consisted of was zeta steps and nothing else, and a zeta step is
+    [cumul_zeta], whose premises are the let's own judgement and ANY typing of
+    its body.  So the telescope's typing does the same work, and section 124
+    of TO_REVIEW.md records the trade.
+
+    The induction peels the outermost declaration.  An ASSUMPTION makes the
+    telescope a product against an applied inductive, which is off the
+    diagonal; the EMPTY telescope is the diagonal, and reads the inductive and
+    the arities off it; a DEFINITION zeta-steps and recurses. *)
+Theorem ind_telescope_chain_ind_of_inj : ind_telescope_chain_ind Σ.
+Proof using wfΣ hinj.
+  intros Γ Δ ind u l ind' u' l'. revert Γ l.
+  induction Δ using ctx_length_rev_ind; intros Γ' l hT ch.
+  - cbn in ch. destruct (chain_ind_ind ch) as [-> hlen].
+    exact (eq_refl, (eq_refl, hlen)).
+  - rename Γ into Δ. rename H into IH.
+    destruct hT as [Ty hTy].
+    rewrite it_mkProd_or_LetIn_app in hTy, ch.
+    destruct d as [nd [bd|] td]; cbn in hTy, ch.
+    + (* a definition: zeta-step the chain forward and recurse *)
+      pose proof (inversion_LetIn_judge hTy) as hj.
+      destruct (inversion_LetIn_body hTy) as [Dty hD].
+      assert (chz : Chain Σ Γ'
+                      ((it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) {0 := bd})
+                      (mkApps (tInd ind' u') l')).
+      { eapply chain_cons; [|exact ch]. exists (Dty {0 := bd}).
+        exact (cumul_Sym typing Σ Γ' Cumul _ _ _
+                 (cumul_zeta typing Σ Γ' Conv nd td _ bd Dty hj hD)). }
+      assert (hTz : ∑ Ty', Σ ;;; Γ' |-
+                      (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) {0 := bd} : Ty')
+        by (exists (Dty {0 := bd}); exact (substitution_let hD)).
+      unfold subst1 in chz, hTz.
+      rewrite subst_it_mkProd_or_LetIn subst_mkApps /= Nat.add_0_r in chz.
+      rewrite subst_it_mkProd_or_LetIn subst_mkApps /= Nat.add_0_r in hTz.
+      destruct (IH (subst_context [bd] 0 Δ) ltac:(len; lia) _
+                   (map (subst [bd] #|Δ|) l) hTz chz) as (hass & hindeq & hlen).
+      split; [|split; [exact hindeq|]].
+      * rewrite context_assumptions_app. cbn.
+        rewrite context_assumptions_subst_context in hass. lia.
+      * rewrite <- hlen. now rewrite length_map.
+    + (* an assumption: a product against an applied inductive *)
+      exact (False_rect _ (no_chain_tProd_ind ch)).
+Qed.
+
+End IndChainOfInj.
 
 (** A telescope with a binder is a [tProd] or a [tLetIn], hence never an
     inductive application. *)
@@ -469,29 +517,37 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** The central fact.
 
-    Upstream's [PCUICInductiveInversion.Construct_Ind_ind_eq].  The two
-    hypotheses are the two injectivity statements of the typed conversion,
-    neither of them about constructors: [telescope_chain_app] of
-    PCUICIndSpine.v (one application step down a telescope over a rigid
-    codomain, injectivity of [tProd]) and [ind_telescope_chain_ind] of
-    section 5 (injectivity of applied inductive types).  Nothing else is assumed; in particular validity is not needed,
-    the subject being typed at the inductive application already. *)
+    Upstream's [PCUICInductiveInversion.Construct_Ind_ind_eq].  It used to take
+    the two injectivity statements of the typed conversion by name,
+    [telescope_chain_app] of PCUICIndSpine.v (one application step down a
+    telescope over a rigid codomain, injectivity of [tProd]) and
+    [ind_telescope_chain_ind] of section 5 (injectivity of applied inductive
+    types).  Neither is assumed any more: the first is
+    [PCUICIndSpine.telescope_chain_app_of_inj] from Property 1 alone and the
+    second [ind_telescope_chain_ind_of_inj] above from Property 1 and its
+    reduction half, so what this fact costs is ONE class, Property 1 itself.
+    Sections 123 and 124 of TO_REVIEW.md record the wiring and the removal of
+    the reduction half.  Validity is still not needed, the subject being typed
+    at the inductive application already. *)
 Theorem construct_ind_ind_eq
-    (hsp : telescope_chain_app Σ) (hinj : ind_telescope_chain_ind Σ)
+    (hInj : ChainTypeConstructorsInj Σ)
     {Γ ind k u args ind' u' args'} :
   Σ ;;; Γ |- mkApps (tConstruct ind k u) args : mkApps (tInd ind' u') args' ->
   (ind = ind') × constructor_spine Σ Γ ind k u args #|args'|.
 Proof using wfΣ.
   intros ht.
+  pose proof (@telescope_chain_app_of_inj cf Σ wfΣ hInj) as hsp.
+  pose proof (@ind_telescope_chain_ind_of_inj cf Σ wfΣ hInj) as hinj.
   pose proof (typing_construct_app_type ht ind k u args eq_refl) as hcat.
   destruct (construct_app_arity_spine hsp hcat)
-    as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & _).
+    as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & hT0).
   destruct (type_of_constructor_shape (u := u) declc)
     as (Δ & l & heq & hass & hlenl).
   rewrite heq in sp.
   destruct (arity_spine_ind_concl Δ sp) as (Δ' & l' & e0 & hl' & hcount).
-  rewrite e0 in ch.
-  destruct (hinj Γ Δ' ind u l' ind' u' args' ch) as (hΔ' & hindeq & hargs').
+  rewrite e0 in ch. rewrite e0 in hT0.
+  destruct (hinj Γ Δ' ind u l' ind' u' args' hT0 ch)
+    as (hΔ' & hindeq & hargs').
   split; [exact hindeq|].
   assert (hlenargs : #|args| = context_assumptions Δ) by lia.
   refine {| cs_mdecl := mdecl ; cs_idecl := idecl ; cs_cdecl := cdecl ;
@@ -520,8 +576,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 (** Validity, modulo its own residue at the five global heads; the same
     hypothesis PCUICIotaTyping.v and PCUICIndSpine.v carry. *)
 Context (gv : validity_global Σ).
-Context (hsp : telescope_chain_app Σ).
-Context (hinj : ind_telescope_chain_ind Σ).
+
+(** What the central fact of section 6 costs, now that neither injectivity
+    statement is assumed: Property 1, and nothing else. *)
+Context (hInj : ChainTypeConstructorsInj Σ).
 
 (** The dichotomy the relevance premises of [wh_iota] and [wh_fix] need: the
     type of a well typed term is a type, and a sort is relevant or
@@ -546,7 +604,7 @@ Qed.
 Context (hIrrelFires : IrrelFiresStatement Σ).
 
 Theorem case_ctor_fires_from : case_ctor_fires Σ.
-Proof using wfΣ gv hsp hinj hIrrelFires.
+Proof using wfΣ gv hInj hIrrelFires.
   intros Γ ci p ind k u args brs A ht.
   destruct (inversion_Case ht)
     as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
@@ -558,7 +616,7 @@ Proof using wfΣ gv hsp hinj hIrrelFires.
   destruct (relevance_dichotomy hc) as [hrel|hirr];
     [|eapply hIrrelFires; [exact isdecl|exact hc|exact hirr]].
   (* the spine *)
-  destruct (construct_ind_ind_eq hsp hinj hc) as [-> cs].
+  destruct (construct_ind_ind_eq hInj hc) as [-> cs].
   (* the declaration the derivation used is the one [type_Case] used *)
   pose proof (cs.(cs_declared)) as declc.
   unshelve epose proof (isdeclg := declared_inductive_to_gen isdecl); eauto.
@@ -589,11 +647,11 @@ Qed.
     (cstr_args cdecl)].  [wh_proj] has no relevance premise, so the escape of
     the statement is not used. *)
 Theorem proj_ctor_fires_from : proj_ctor_fires Σ.
-Proof using wfΣ hsp hinj.
+Proof using wfΣ hInj.
   intros Γ pr ind k u args A ht.
   destruct (inversion_Proj ht)
     as (ui & mdecl & idecl & cdecl & pdecl & args' & hdecl & hc & hlen & _).
-  destruct (construct_ind_ind_eq hsp hinj hc) as [-> cs].
+  destruct (construct_ind_ind_eq hInj hc) as [-> cs].
   pose proof (cs.(cs_declared)) as declc.
   destruct (on_declared_projection hdecl) as [[_ hctors] [[[_ _] hlt] _]].
   (* the declarations agree *)

@@ -241,10 +241,11 @@ Qed.
     [ind_app_arity_spine] from [telescope_chain_app] and nothing else, so
     validity costs exactly one application step down a telescope over a rigid
     codomain, which is injectivity of [tProd] for the typed conversion.
-    Conversion/PCUICTypeShape.v parks the same fact as
-    [ind_arity_upto_tProd_inv] and PCUICConstructSpine.v as
-    [ind_telescope_chain_ind]; validity is now a third consumer of it rather
-    than a source of debt of its own. *)
+    Conversion/PCUICTypeShape.v names the same fact
+    [ind_arity_upto_tProd_inv] and PCUICConstructSpine.v
+    [ind_telescope_chain_ind]; validity is a third consumer of it rather than
+    a source of debt of its own, and all three are now derived from Property 1
+    rather than assumed. *)
 Theorem validity_global_of_telescope_chain {cf : checker_flags}
   {Σ : global_env_ext} {wfΣ : wf Σ}
   (h : @telescope_chain_app_env cf) :
