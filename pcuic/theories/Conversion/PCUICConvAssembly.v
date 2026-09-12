@@ -43,15 +43,14 @@ Context {cf : checker_flags}.
 (*  these and from results that end in [Qed].                                  *)
 (* ========================================================================== *)
 
-Context (hinj : @ChainTypeConstructorsInj_env cf)
-        (hlet : @LetInSortInv_env cf).
+Context (hinj : @ChainTypeConstructorsInj_env cf).
 
 (** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
     DERIVED from the two above rather than assumed: section 120 of
     TO_REVIEW.md.  It is kept under its old name so that everything below
     reads as it did. *)
 Let vgp : @telescope_chain_app_env cf :=
-  @telescope_chain_app_env_of_inj cf hinj hlet.
+  @telescope_chain_app_env_of_inj cf hinj.
 
 (** (O2)'s two gaps other than validity, [beta_obligation] and
     [relevance_indices_independent] of Conversion/PCUICAlgoConvSound.v.  Each
@@ -86,7 +85,7 @@ Context (hCtorSpine : forall Σ : global_env_ext, wf Σ ->
     two sides off a declarative conversion.  Taken as one record because that
     is how [cumulSpec0_typing] and its clients consume it.
 
-    NOT independent of [hinj] and [hlet]: its first field is
+    NOT independent of [hinj]: its first field is
     [validity_global], which [assembled_validity_global] below produces from
     those two alone, through [vgp].  Its other
     fields are genuinely open here, though PCUICIotaTyping.v and
@@ -156,7 +155,7 @@ Definition assembled_validity_global (Σ : global_env_ext) (wfΣ : wf Σ)
   @validity_global_of_telescope_chain cf Σ wfΣ vgp.
 
 (** (O10)'s first half.  [ind_spine_inversion] is proved in PCUICIndSpine.v
-    from validity alone, so it costs nothing beyond [hinj] and [hlet]. *)
+    from validity alone, so it costs nothing beyond [hinj]. *)
 Definition assembled_ind_spine (Σ : global_env_ext) (wfΣ : wf Σ)
   : ind_spine_inversion Σ :=
   @PCUICIndSpine.ind_spine_inversion cf Σ wfΣ (assembled_validity_global Σ wfΣ).
@@ -190,7 +189,7 @@ Qed.
 (** One strategy step is a declarative conversion. *)
 Theorem assembled_whred1_cumulSpec : @Whred1CumulSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx.
-  exact (O2_whred1_cumulSpec hinj hlet hbeta hrelidx hiotaidx).
+  exact (O2_whred1_cumulSpec hinj hbeta hrelidx hiotaidx).
 Qed.
 
 (* ========================================================================== *)
@@ -209,7 +208,7 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_algo_impl_spec hinj hlet hbeta hrelidx hiotaidx
+  exact (O3_algo_impl_spec hinj hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -237,7 +236,7 @@ Qed.
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_neutral_impl_spec hinj hlet hbeta hrelidx hiotaidx
+  exact (O3_neutral_impl_spec hinj hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -250,14 +249,14 @@ Qed.
     files use, since this one is out of their reach. *)
 Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hinj hlet
+  @algo_impl_spec_check_of cf Σ wfΣ hinj
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
 
 Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hinj hlet
+  @algo_impl_spec_whnf_of cf Σ wfΣ hinj
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
@@ -307,7 +306,7 @@ Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hConstructReindex hProjIndices hCtorSpine.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp hRed
            hCoFixReindex hRelUniq
-           hinj hlet hbeta hrelidx hiotaidx
+           hinj hbeta hrelidx hiotaidx
            hCtorParams hRecordProj hCtorSpine
            assembled_conv_type_independence
            hConstructReindex hProjIndices).
@@ -330,8 +329,8 @@ End Assembly.
 (*                                                                            *)
 (*  Named hypotheses per assembled statement.  What used to be the single      *)
 (*  fact [vgp], one application step down a telescope, is now DERIVED from      *)
-(*  [hinj], Property 1, and [hlet], inversion of a let-in typed at a sort;      *)
-(*  [vgp] survives as a local abbreviation for that derivation.  Validity's     *)
+(*  [hinj], which is Property 1; [vgp] survives as a local abbreviation for     *)
+(*  that derivation.  Validity's                                                *)
 (*  other cases are proved outright, the case predicate's spine by              *)
 (*  [case_predicate_spine_subst] and the projection's stored type by            *)
 (*  [projection_type_valid], the latter under no hypothesis at all.             *)
@@ -362,7 +361,7 @@ End Assembly.
 (*  anyway.                                                                    *)
 (*                                                                            *)
 (*  These are not independent facts: [gaps] carries a [validity_global]        *)
-(*  field that [hinj] and [hlet] already produce, so a builder for             *)
+(*  field that [hinj] already produce, so a builder for             *)
 (*  [cumul_typing_gaps] would subsume it.  Nothing here is about the           *)
 (*  algorithmic judgement itself except [hNeTypeEq] and [hProjIndices];        *)
 (*  the rest is validity, retyping, inductive declarations and relevance.      *)

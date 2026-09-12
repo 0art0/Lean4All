@@ -5901,6 +5901,95 @@ to 121, is the whole of injectivity of `tProd` down a telescope in both its
 readings, validity's cost, and the constructor-spine family. What it has not
 discharged is `LetInSortInvStatement`, which is not about conversion at all.
 
+### 122. `LetInSortInvStatement` is gone, and the reason is that it was never needed
+
+Section 119 introduced it as the last thing between Property 1 and
+`telescope_chain_app`, and listed three routes to proving it that do not work.
+All three are still blocked. What was wrong was the framing: the statement was
+never what the construction needed, only what the construction as I had written
+it happened to ask for.
+
+**What it said, and why it is out of reach.** `arity_spine_def` wants the body
+of a let-in typed at a SORT in the extended context. `type_LetIn` types the
+body at an arbitrary `A` and concludes at `tLetIn na b B A`, so what a
+derivation of the telescope at a sort hands over is the body at some type plus
+a chain from `tLetIn na b B A` to the sort. Reading the sort back off that
+chain needs the zeta step, whose premise is that `A` itself has a type, which
+is validity, which is what the whole construction is for. The three routes
+section 119 records, reducing with the reduction half, lifting the chain into
+the extended context, and decomposing the telescope at the consumers, each fail
+for their own reason and are not worth re-trying.
+
+**What replaces it.** Two observations, neither of which needs anything new.
+
+The first is that the failure is CONFINED. `rigid_telescope_sorted` says that a
+telescope over a rigid codomain which has a type either has a SORT type or has
+no assumption at all:
+
+    rigid_telescope_sorted Δ : rigid_concl C ->
+      Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : T ->
+      (∑ s, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s)
+      + (context_assumptions Δ = 0)
+
+and the two cases that do not recurse carry it. An ASSUMPTION outermost makes
+the telescope a `tProd`, and `inversion_Prod_sorted`, proved by the same plain
+induction as `inversion_Prod_codom`, sorts a product whatever type it was
+given, because `type_Prod` already concludes at a sort. The EMPTY telescope is
+the right disjunct outright, with no typing used at all. Only a DEFINITION
+outermost recurses, and there `type_LetIn_sort` puts the let back together once
+the body is sorted, the body being a shorter telescope.
+
+The second is that the right disjunct is HARMLESS.
+`no_chain_all_def_telescope` says that a telescope over a rigid codomain with
+no assumption never chain-converts to a product: zeta-step the chain forward
+declaration by declaration, which `cumul_zeta` does from the let's own
+judgement and ANY typing of its body, exactly what `inversion_LetIn_judge` and
+`inversion_LetIn_body` give, and the empty telescope at the end is the head
+view's off diagonal, which `rigid_concl_no_chain_tProd` already refuted. No
+sorting anywhere, and no reduction either.
+
+So in the let-in case of `telescope_chain_app_of_inj` the construction asks
+`rigid_telescope_sorted` about the BODY, in the extended context. Sorted, and
+`arity_spine_def` steps through as before. Not sorted, and the telescope has no
+assumption, so the chain the statement was handed does not exist and there is
+nothing to build. The statement is not proved; the case where it was wanted is
+shown not to arise.
+
+**The premise weakened, too.** `telescope_chain_app` asked for
+`isType Σ Γ (it_mkProd_or_LetIn Δ C)`; it now asks only for
+`∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : Ty`, since a sort type is exactly
+what is no longer available in general. That is WEAKER, so every consumer got
+easier: `arity_spine_isType` became `arity_spine_welltyped`, at the same three
+cases, and the two threading inductions now carry a type rather than a sort,
+taking it from `validity_Ind` and `validity_Construct` by projecting the sort
+out of their `isType`. Note that `welltyped` of PCUICTyping.v could not be used
+for this: it is an inductive in `Prop` whose field is in `Type`, so eliminating
+it into the `∑`-type the conclusion lives in is not allowed.
+
+**The closed type, which is the whole point.**
+
+    telescope_chain_app_of_inj
+      : wf Σ -> ChainTypeConstructorsInj Σ -> telescope_chain_app Σ
+
+Property 1 and nothing else. And `assembled_algo_type_conversion` opens with
+`ChainTypeConstructorsInj_env ->` where four commits ago it opened with
+`telescope_chain_app_env ->`.
+
+**Where this leaves the four sections.** Across 119 to 122, Property 1 has
+discharged: injectivity of `tProd` down a telescope in its SPINE reading, which
+is validity's entire cost; the same in its SHAPE reading,
+`ind_arity_upto_tProd_inv`; `ind_arity_upto_not_sort`; and therefore
+`arity_reach_not_sort`, `NoCtorAtSortStatement`, `CoFixTyStatement` and
+`WhnfTypeShapeStatement`. What the whole group costs is `ChainTypeConstructorsInj`
+and, for the constructor-spine half alone, `ChainReductionComplete`. Both are
+the reference's own two classes, ported in section 116.
+
+`checkclosure` is unchanged at 2 structural and 46 conditional pairs, which is
+the right answer: `LetInSortInvStatement` was assumed in no file that also
+proved it, so it never contributed a pair, and removing it changes no count.
+Section 121 said the pair count measures wiring not yet done rather than how
+much is open, and this is the same lesson from the other side.
+
 ---
 
 ## Current state of affairs, 2026-09-10

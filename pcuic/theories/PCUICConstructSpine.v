@@ -258,17 +258,18 @@ Theorem construct_app_arity_spine {cf} {Σ : global_env_ext} {wfΣ : wf Σ}
     × consistent_instance_ext Σ (ind_universes mdecl) u
     × arity_spine (Σ := Σ) Γ (type_of_constructor mdecl cdecl (ind, k) u) args T0
     × Chain Σ Γ T0 T
-    (* the type the spine has ARRIVED at is typed, which is the premise
+    (* the type the spine has ARRIVED at has a type, which is the premise
        [telescope_chain_app] now asks for: the base case has it from
-       [validity_Construct] and each step keeps it by [arity_spine_isType] *)
-    × isType Σ Γ T0.
+       [validity_Construct] and each step keeps it by [arity_spine_welltyped] *)
+    × (∑ Ty, Σ ;;; Γ |- T0 : Ty).
 Proof.
   induction 1 as [mdecl idecl cdecl wfΓ declc cu
                  |args na A B s a hcat ih hprod ha
                  |args A B s hcat ih hB hc].
   - eexists _, _, _, _.
     refine (declc, (cu, (arity_spine_nil _ _, (chain_nil _ _ _, _)))).
-    exact (validity_Construct wfΓ declc cu).
+    destruct (validity_Construct wfΓ declc cu) as (_ & s0 & hs0 & _).
+    exists (tSort s0). exact hs0.
   - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & hT0).
     (* where the spine started: a telescope over the constructor's own
        inductive, applied *)
@@ -281,7 +282,7 @@ Proof.
                 (rigid_concl_ind ind u l') hT0 ch hprod ha) as [T1 [sp1 ch1]].
     eexists _, _, _, _.
     refine (declc, (cu, (arity_spine_snoc sp sp1, (ch1, _)))).
-    exact (arity_spine_isType sp1 hT0).
+    exact (arity_spine_welltyped sp1 hT0).
   - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch & hT0).
     eexists _, _, _, _.
     refine (declc, (cu, (sp, (_, hT0)))).

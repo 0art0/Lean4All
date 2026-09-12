@@ -191,7 +191,7 @@
 (*  (IndParamsEnvStatement is defined in PCUICValidityProj.v, beside the      *)
 (*   statement it lifts, since PCUICValidityFull.v needs it upstream of this  *)
 (*   file.  PCUICConvAssembly no longer takes it: validity comes there from    *)
-(*   [hinj] and [hlet], the two names Property 1 and the let-in inversion      *)
+(*   [hinj], the two names Property 1 and the let-in inversion      *)
 (*   occupy in that file.)                                                    *)
 (*  ConstructReindexEnvStatement   REDUCTION    PCUICConvAssembly             *)
 (*                                              (hConstructReindex)           *)
@@ -332,16 +332,17 @@ Local Open Scope type_scope.
 (*  telescope_chain_app            PCUICIndSpine.v; DERIVED, not assumed,     *)
 (*                                 anywhere, by                               *)
 (*                                 [telescope_chain_app_of_inj] there, from    *)
-(*                                 the two rows below.  Section 120 of         *)
-(*                                 TO_REVIEW.md records the wiring.            *)
+(*                                 the next row and NOTHING else.  Sections    *)
+(*                                 120 and 122 of TO_REVIEW.md record the      *)
+(*                                 wiring and the removal of the let-in        *)
+(*                                 inversion it used to need as well.          *)
 (*  ChainTypeConstructorsInj       PCUICOpenStatementsCore.v; Property 1 of    *)
-(*                                 Lennon-Bertrand, FSCD 2025.  What validity  *)
-(*                                 now costs, together with the next row.      *)
-(*  LetInSortInvStatement          PCUICOpenStatementsCore.v       (G10)       *)
+(*                                 Lennon-Bertrand, FSCD 2025.  This is what   *)
+(*                                 validity costs, in full.                    *)
 (*  ChainReductionComplete         PCUICOpenStatementsCore.v; the reference's  *)
-(*                                 other class, used by the SHAPE reading of   *)
-(*                                 injectivity down a telescope in             *)
-(*                                 PCUICConstructSpine.v                       *)
+(*                                 other class.  What the constructor-spine    *)
+(*                                 family costs, with the row above: see       *)
+(*                                 [PCUICRecordEta.arity_reach_not_sort_of_inj]*)
 (*  ind_telescope_chain_ind        PCUICConstructSpine.v                      *)
 (*  branch_spine_subst_stmt        PCUICIotaTyping.v                          *)
 (*  iota_irrel_rhs_stmt            PCUICIotaTyping.v                          *)
@@ -544,7 +545,7 @@ Definition CoFixTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     it as [algo_refl] and requires Conversion/PCUICSymAudit.v, so the edge
     cannot be reversed and does not have to be: the monomorphic audit lemmas
     live in Sym, after [algo_refl].  What that audit rests on is [hRefl] and
-    validity, which that file now gets from [hinj] and [hlet]. *)
+    validity, which that file now gets from [hinj]. *)
 (** Proved as [algo_refl] of Conversion/PCUICAlgoConvSym.v, at a type. *)
 Definition ReflTyStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     forall Γ A s,
@@ -1844,7 +1845,7 @@ Definition IrrelFiresStatement {cf : checker_flags}
     (PCUICProjTypeValid.v), which needs nothing beyond [wf Σ].  So only this
     one travels. *)
 (** [REDUCTION]. No longer consumed by PCUICConvAssembly: validity reaches it
-    there through [hinj] and [hlet] instead. *)
+    there through [hinj] instead. *)
 (** The [cd_Construct] residue of (O4), [hConstructReindex] of
     Conversion/PCUICAlgoConvType.v.  Same content and same reason as
     [hCoFixReindex] just below: [cd_Construct] now walks its spine against

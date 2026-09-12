@@ -427,7 +427,7 @@ Definition rigid_concl_ind ind u l : rigid_concl (mkApps (tInd ind u) l) :=
 Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ C na A B s a,
     rigid_concl C ->
-    isType Σ Γ (it_mkProd_or_LetIn Δ C) ->
+    (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : Ty) ->
     Chain Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
@@ -582,15 +582,16 @@ Qed.
     what lets the induction below thread the premise [telescope_chain_app]
     now asks for: the type the spine has ARRIVED at is typed because the
     declared arity it started from is. *)
-Lemma arity_spine_isType {Γ T args T0} :
-  arity_spine (Σ := Σ) Γ T args T0 -> isType Σ Γ T -> isType Σ Γ T0.
+Lemma arity_spine_welltyped {Γ T args T0} :
+  arity_spine (Σ := Σ) Γ T args T0 ->
+  (∑ Ty, Σ ;;; Γ |- T : Ty) -> ∑ Ty, Σ ;;; Γ |- T0 : Ty.
 Proof using wfΣ.
   induction 1 as [T|na a A B B' tl s hj hB sp ih
                    |na A B B' hd tl s hprod hhd sp ih]; intros hT.
   - exact hT.
-  - apply ih. exact (has_sort_isType s (substitution_let (T := tSort s) hB)).
+  - apply ih. exists (tSort s). exact (substitution_let (T := tSort s) hB).
   - apply ih. destruct (inversion_Prod_codom hprod) as [s2 hB].
-    exact (has_sort_isType s2 (substitution0 (T := tSort s2) hB hhd)).
+    exists (tSort s2). exact (substitution0 (T := tSort s2) hB hhd).
 Qed.
 
 (** The declared arity of an inductive, instantiated, is a telescope over a
@@ -621,11 +622,11 @@ Proof using wfΣ.
   pose proof (ind_type_arity (u := u) decli) as harity.
   (* the invariant: the spine has been replayed over the declared arity, and
      the type the derivation is at is chain-connected to where it lands *)
-  (* the invariant also carries the typing of that type, which is what the
+  (* the invariant also carries a typing of that type, which is what the
      hypothesis now asks for: the base case has it from [validity_Ind], and
-     each step keeps it by [arity_spine_isType] *)
+     each step keeps it by [arity_spine_welltyped] *)
   assert (inv : ∑ T0, arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args T0
-                      × Chain Σ Γ T0 T × isType Σ Γ T0).
+                      × Chain Σ Γ T0 T × (∑ Ty, Σ ;;; Γ |- T0 : Ty)).
   { induction hiat as [mdecl' idecl' wfΓ decli' cu
                                 |args na A B s a hiat ih hprod ha
                                 |args A B s hiat ih hB hc].
@@ -633,7 +634,9 @@ Proof using wfΣ.
       pose proof (declared_inductive_to_gen (wfΣ := wfΣ) decli') as decli'_.
       destruct (declared_inductive_inj decli_ decli'_) as [_ e]. subst.
       eexists. split; [constructor|].
-      split; [constructor|exact (validity_Ind wfΓ decli' cu)].
+      split; [constructor|].
+      destruct (validity_Ind wfΓ decli' cu) as (_ & s0 & hs0 & _).
+      exists (tSort s0). exact hs0.
     - destruct ih as [T0 [sp [ch hT0]]].
       pose proof sp as sp'. rewrite harity in sp'.
       destruct (arity_spine_rigid _ (rigid_concl_sort _) sp')
@@ -641,7 +644,7 @@ Proof using wfΣ.
       subst T0.
       destruct (h Γ Δ' C' na A B s a rc hT0 ch hprod ha) as [T1 [sp1 ch1]].
       exists T1. split; [exact (arity_spine_snoc sp sp1)|].
-      split; [exact ch1|exact (arity_spine_isType sp1 hT0)].
+      split; [exact ch1|exact (arity_spine_welltyped sp1 hT0)].
     - destruct ih as [T0 [sp [ch hT0]]]. exists T0. split; [exact sp|].
       split; [|exact hT0].
       eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
@@ -781,9 +784,11 @@ End IndParams.
 (*                                                                            *)
 (*  [telescope_chain_app] is no longer assumed anywhere.  It is proved below   *)
 (*  from [ChainTypeConstructorsInj] of PCUICOpenStatementsCore.v, which is     *)
-(*  Property 1 of Lennon-Bertrand, FSCD 2025, and from                        *)
-(*  [LetInSortInvStatement] of the same file, which is the let-in case of      *)
-(*  upstream's [PCUICSpine.type_it_mkProd_or_LetIn_inv].                      *)
+(*  Property 1 of Lennon-Bertrand, FSCD 2025, and from nothing else.  Section  *)
+(*  122 of TO_REVIEW.md records how the let-in of a telescope, which needs its *)
+(*  body typed at a SORT and gets it at an arbitrary type, stopped costing      *)
+(*  anything: the failure is confined to a telescope with no assumption at     *)
+(*  all, and such a telescope never chain-converts to a product.               *)
 (*                                                                            *)
 (*  It is in THIS FILE, and not next to the rest of Property 1's consequences *)
 (*  in PCUICConstructSpine.v, because the first consumer of                   *)
@@ -795,6 +800,44 @@ End IndParams.
 (*  telescope's outermost declaration, so the source is a product or a let-in  *)
 (*  on the nose at every step and never has to be reduced.                    *)
 (* ========================================================================== *)
+
+(** A rigid telescope that has a type EITHER has a sort type or has no
+    assumption at all.  The disjunction is the point: [arity_spine_def] wants
+    the let's body typed at a SORT, [type_LetIn] gives it at an arbitrary type,
+    and reading one off the other is not available (section 122 of
+    TO_REVIEW.md).  What IS available is
+    that the failure is confined to an all-definitions telescope, and such a
+    telescope never chain-converts to a product, which
+    [no_chain_all_def_telescope] below shows without any sorting at all.
+
+    The two cases that do not recurse carry the whole argument.  An ASSUMPTION
+    outermost makes the telescope a [tProd], and [inversion_Prod_sorted] sorts
+    a product whatever type it was given.  The EMPTY telescope is the right
+    disjunct outright, with no typing used.  Only a DEFINITION outermost
+    recurses, and there [type_LetIn_sort] puts the let back together once the
+    body is sorted. *)
+Lemma rigid_telescope_sorted {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} Δ {Γ C T} :
+  rigid_concl C ->
+  Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : T ->
+  (∑ s, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s)
+  + (context_assumptions Δ = 0).
+Proof.
+  revert Γ C T.
+  induction Δ using ctx_length_rev_ind; intros Γ' C T rc h.
+  - right. reflexivity.
+  - rename Γ into Δ. rename X into IH.
+    rewrite it_mkProd_or_LetIn_app in h |- *.
+    destruct d as [nd [bd|] td]; cbn in h |- *.
+    + (* a definition: recurse under the binder, then [type_LetIn_sort] *)
+      pose proof (inversion_LetIn_judge h) as hj.
+      destruct (inversion_LetIn_body h) as [Dty hD].
+      destruct (IH Δ ltac:(len; lia) _ _ _ rc hD) as [[s1 hs1]|hass].
+      * left. exists s1. exact (type_LetIn_sort hj hs1).
+      * right. rewrite context_assumptions_app. cbn. lia.
+    + (* an assumption: a product, and a product that has a type has a sort *)
+      left. exact (inversion_Prod_sorted h).
+Qed.
 
 Section TelescopeOfInj.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -868,51 +911,98 @@ Qed.
 (** The SPINE reading.  The induction peels the telescope's outermost
     declaration: a definition zeta-steps and recurses, an assumption is the
     application step itself, and the empty telescope is refuted. *)
-Context (hlet : @LetInSortInvStatement cf Σ).
+
+(** The all-definitions case, refuted with no sorting anywhere: zeta-step the
+    chain forward declaration by declaration, which [cumul_zeta] does from the
+    let's own judgement and ANY typing of its body, and the empty telescope at
+    the end is the head view's off diagonal.  This is why
+    [rigid_telescope_sorted]'s right disjunct is harmless. *)
+Lemma no_chain_all_def_telescope Δ {Γ C na A B} :
+  rigid_concl C -> context_assumptions Δ = 0 ->
+  (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : Ty) ->
+  Chain Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) -> False.
+Proof using wfΣ hinj.
+  revert Γ C na A B.
+  induction Δ using ctx_length_rev_ind; intros Γ' C na A B rc hass hT ch.
+  - cbn in ch. exact (rigid_concl_no_chain_tProd rc ch).
+  - rename Γ into Δ. rename H into IH.
+    destruct hT as [Ty hTy].
+    rewrite it_mkProd_or_LetIn_app in hTy, ch.
+    rewrite context_assumptions_app in hass.
+    destruct d as [nd [bd|] td]; cbn in hTy, ch, hass.
+    + pose proof (inversion_LetIn_judge hTy) as hj.
+      destruct (inversion_LetIn_body hTy) as [Dty hD].
+      assert (chz : Chain Σ Γ' ((it_mkProd_or_LetIn Δ C) {0 := bd}) (tProd na A B)).
+      { eapply chain_cons; [|exact ch]. exists (Dty {0 := bd}).
+        exact (cumul_Sym typing Σ Γ' Cumul _ _ _
+                 (cumul_zeta typing Σ Γ' Conv nd td _ bd Dty hj hD)). }
+      assert (hTz : ∑ Ty', Σ ;;; Γ' |- (it_mkProd_or_LetIn Δ C) {0 := bd} : Ty')
+        by (exists (Dty {0 := bd}); exact (substitution_let hD)).
+      unfold subst1 in chz, hTz.
+      rewrite subst_it_mkProd_or_LetIn Nat.add_0_r in chz.
+      rewrite subst_it_mkProd_or_LetIn Nat.add_0_r in hTz.
+      refine (IH (subst_context [bd] 0 Δ) ltac:(len; lia) _ _ na A B
+                 (rigid_concl_subst rc [bd] #|Δ|) _ hTz chz).
+      rewrite context_assumptions_subst_context. lia.
+    + exfalso. cbn in hass. lia.
+Qed.
 
 Lemma telescope_chain_app_aux {Γ} Δ {C na A B s a} :
   rigid_concl C ->
-  isType Σ Γ (it_mkProd_or_LetIn Δ C) ->
+  (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : Ty) ->
   Chain Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) ->
   Σ ;;; Γ |- tProd na A B : tSort s ->
   Σ ;;; Γ |- a : A ->
   ∑ T1, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
         × Chain Σ Γ T1 (B {0 := a}).
-Proof using wfΣ hinj hlet.
+Proof using wfΣ hinj.
   revert C na A B s a.
   induction Δ using ctx_length_rev_ind; intros C na A B s a rc hT ch hprod ha.
   - cbn in ch |- *. exact (False_rect _ (rigid_concl_no_chain_tProd rc ch)).
   - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in hT.
-    rewrite it_mkProd_or_LetIn_app in ch.
+    destruct hT as [Ty hTy].
+    pose proof ch as ch0. pose proof hTy as hTy0.
+    rewrite it_mkProd_or_LetIn_app in ch, hTy.
     rewrite it_mkProd_or_LetIn_app.
-    destruct d as [nd [bd|] td]; cbn in hT, ch |- *.
-    + destruct hT as (_ & s0 & hs0 & _).
-      pose proof (inversion_LetIn_judge hs0) as hj.
-      destruct (hlet Γ nd bd td _ _ hs0) as [s1 hD].
-      assert (chz : Chain Σ Γ ((it_mkProd_or_LetIn Δ C) {0 := bd}) (tProd na A B)).
-      { eapply chain_cons; [|exact ch]. exists ((tSort s1) {0 := bd}).
-        exact (cumul_Sym typing Σ Γ Cumul _ _ _
-                 (cumul_zeta typing Σ Γ Conv nd td _ bd (tSort s1) hj hD)). }
-      assert (hTz : isType Σ Γ ((it_mkProd_or_LetIn Δ C) {0 := bd}))
-        by exact (has_sort_isType s1 (substitution_let (T := tSort s1) hD)).
-      unfold subst1 in chz, hTz.
-      rewrite subst_it_mkProd_or_LetIn Nat.add_0_r in chz.
-      rewrite subst_it_mkProd_or_LetIn Nat.add_0_r in hTz.
-      destruct (IH (subst_context [bd] 0 Δ) ltac:(len; lia) _ na A B s a
-                   (rigid_concl_subst rc [bd] #|Δ|) hTz chz hprod ha)
-        as [T1 [sp1 ch1]].
-      exists T1. split; [|exact ch1].
-      eapply arity_spine_def; [exact hj|exact hD|].
-      unfold subst1. rewrite subst_it_mkProd_or_LetIn Nat.add_0_r. exact sp1.
-    + destruct hT as (_ & s0 & hs0 & _).
+    destruct d as [nd [bd|] td]; cbn in ch, hTy |- *.
+    + (* a DEFINITION outermost.  [type_LetIn] gives the body a type and not a
+         sort, and [arity_spine_def] wants a sort, so ask
+         [rigid_telescope_sorted] which of its two answers holds of the body. *)
+      pose proof (inversion_LetIn_judge hTy) as hj.
+      destruct (inversion_LetIn_body hTy) as [Dty hD].
+      destruct (rigid_telescope_sorted (wfΣ := wfΣ) Δ rc hD) as [[s1 hs1]|hass].
+      * (* sorted: peel the let with [arity_spine_def] and recurse *)
+        assert (chz : Chain Σ Γ ((it_mkProd_or_LetIn Δ C) {0 := bd}) (tProd na A B)).
+        { eapply chain_cons; [|exact ch]. exists ((tSort s1) {0 := bd}).
+          exact (cumul_Sym typing Σ Γ Cumul _ _ _
+                   (cumul_zeta typing Σ Γ Conv nd td _ bd (tSort s1) hj hs1)). }
+        assert (hTz : ∑ Ty', Σ ;;; Γ |- (it_mkProd_or_LetIn Δ C) {0 := bd} : Ty')
+          by (exists (tSort s1); exact (substitution_let (T := tSort s1) hs1)).
+        unfold subst1 in chz, hTz.
+        rewrite subst_it_mkProd_or_LetIn Nat.add_0_r in chz.
+        rewrite subst_it_mkProd_or_LetIn Nat.add_0_r in hTz.
+        destruct (IH (subst_context [bd] 0 Δ) ltac:(len; lia) _ na A B s a
+                     (rigid_concl_subst rc [bd] #|Δ|) hTz chz hprod ha)
+          as [T1 [sp1 ch1]].
+        exists T1. split; [|exact ch1].
+        eapply arity_spine_def; [exact hj|exact hs1|].
+        unfold subst1. rewrite subst_it_mkProd_or_LetIn Nat.add_0_r. exact sp1.
+      * (* no assumption anywhere: the chain to a product is refuted, so there
+           is nothing to build *)
+        exfalso.
+        refine (no_chain_all_def_telescope (Δ ++ [vdef nd bd td]) rc _
+                  (Ty; hTy0) ch0).
+        rewrite context_assumptions_app. cbn. lia.
+    + (* an ASSUMPTION outermost: the telescope IS a product, and a product
+         that has a type has a sort type, which is what the step needs *)
+      destruct (inversion_Prod_sorted hTy) as [s0 hs0].
       destruct (chain_tProd_step ch ha) as [hatd ch1].
       exists ((it_mkProd_or_LetIn Δ C) {0 := a}). split; [|exact ch1].
       eapply arity_spine_ass; [exact hs0|exact hatd|constructor].
 Qed.
 
 Theorem telescope_chain_app_of_inj : telescope_chain_app Σ.
-Proof using wfΣ hinj hlet.
+Proof using wfΣ hinj.
   intros Γ Δ C na A B s a rc hT ch hprod ha.
   exact (telescope_chain_app_aux Δ rc hT ch hprod ha).
 Qed.
@@ -922,9 +1012,9 @@ End TelescopeOfInj.
 
 (** The lift, which is what the consumers of validity take. *)
 Theorem telescope_chain_app_env_of_inj {cf : checker_flags}
-  (hinj : @ChainTypeConstructorsInj_env cf) (hlet : @LetInSortInv_env cf) :
+  (hinj : @ChainTypeConstructorsInj_env cf) :
   @telescope_chain_app_env cf.
 Proof.
   intros Σ wfΣ.
-  exact (@telescope_chain_app_of_inj cf Σ wfΣ (hinj Σ wfΣ) (hlet Σ wfΣ)).
+  exact (@telescope_chain_app_of_inj cf Σ wfΣ (hinj Σ wfΣ)).
 Qed.

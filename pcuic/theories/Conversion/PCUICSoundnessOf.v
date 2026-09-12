@@ -45,7 +45,7 @@
         in the consequence form [cd_ne] consumes.
 
     This is exactly the list Conversion/PCUICConvAssembly.v feeds to
-    [assembled_O3A], with [hinj] and [hlet] in place of what used to be the
+    [assembled_O3A], with [hinj] in place of what used to be the
     environment-quantified telescope fact
     and with (O14) taken directly instead of being rebuilt from a uniform
     [cumul_typing_gaps] and [NeTypeEqStatement].  Taking it directly is what
@@ -70,15 +70,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** Validity's residue: three statements about INDUCTIVE DECLARATIONS, and
     nothing about conversion or reduction. *)
-Context (hinj : @ChainTypeConstructorsInj_env cf)
-        (hlet : @LetInSortInv_env cf).
+Context (hinj : @ChainTypeConstructorsInj_env cf).
 
 (** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
     DERIVED from the two above rather than assumed: section 120 of
     TO_REVIEW.md.  It is kept under its old name so that everything below
     reads as it did. *)
 Let vg : @telescope_chain_app_env cf :=
-  @telescope_chain_app_env_of_inj cf hinj hlet.
+  @telescope_chain_app_env_of_inj cf hinj.
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -105,7 +104,7 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 Let gv : validity_global Σ := @validity_global_of_telescope_chain cf Σ wfΣ vg.
 
 (** (O10)'s first half, proved in PCUICIndSpine.v from validity alone, so it
-    costs nothing beyond [hinj] and [hlet]. *)
+    costs nothing beyond [hinj]. *)
 Let hIndSpine : ind_spine_inversion Σ :=
   @PCUICIndSpine.ind_spine_inversion cf Σ wfΣ gv.
 
@@ -121,7 +120,7 @@ Let hRecordEta : record_eta_typing Σ :=
     first projection of the mutual induction, verbatim. *)
 Definition algo_impl_spec_check_of : AlgoImpliesSpecCheckStatement Σ :=
   fun Γ pb t u A =>
-    (@algo_impl_spec_all cf Σ wfΣ hinj hlet hBeta hRelIdx hIotaIdx
+    (@algo_impl_spec_all cf Σ wfΣ hinj hBeta hRelIdx hIotaIdx
        hIndSpine hRecordEta hCtorSpine hO14 Γ pb).1 t u A.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v: the
@@ -129,7 +128,7 @@ Definition algo_impl_spec_check_of : AlgoImpliesSpecCheckStatement Σ :=
     which component is read off, which is why they are discharged together. *)
 Definition algo_impl_spec_whnf_of : AlgoImpliesSpecWhnfStatement Σ :=
   fun Γ pb t u A =>
-    (@algo_impl_spec_all cf Σ wfΣ hinj hlet hBeta hRelIdx hIotaIdx
+    (@algo_impl_spec_all cf Σ wfΣ hinj hBeta hRelIdx hIotaIdx
        hIndSpine hRecordEta hCtorSpine hO14 Γ pb).2.1 t u A.
 
 End SoundnessAt.

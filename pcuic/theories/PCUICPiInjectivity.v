@@ -233,7 +233,7 @@ End Refutation.
     binders. *)
 Definition arity_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ ps na A B s a,
-    isType Σ Γ (it_mkProd_or_LetIn Δ (tSort ps)) ->
+    (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ (tSort ps) : Ty) ->
     Chain Σ Γ (it_mkProd_or_LetIn Δ (tSort ps)) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
@@ -276,7 +276,8 @@ Proof using wfΣ.
     arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args
                 (it_mkProd_or_LetIn Δ0 (tSort ps0))
     × Chain Σ Γ (it_mkProd_or_LetIn Δ0 (tSort ps0)) T
-    × isType Σ Γ (it_mkProd_or_LetIn Δ0 (tSort ps0))).
+    × (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ0 (tSort ps0) : Ty)).
+
   { induction hiat as [mdecl' idecl' wfΓ decli' cu
                       |args na A B s a hiat ih hprod ha
                       |args A B s hiat ih hB hc].
@@ -287,11 +288,13 @@ Proof using wfΣ.
              (idecl.(ind_sort)@[u]).
       rewrite <- (ind_type_arity (u := u) decli).
       split; [constructor|].
-      split; [constructor|exact (validity_Ind wfΓ decli' cu)].
+      split; [constructor|].
+      destruct (validity_Ind wfΓ decli' cu) as (_ & s0 & hs0 & _).
+      exists (tSort s0). exact hs0.
     - destruct ih as [Δ0 [ps0 [sp [ch hT0]]]].
       destruct (h Γ Δ0 ps0 na A B s a hT0 ch hprod ha) as [Δ1 [ps1 [sp1 ch1]]].
       exists Δ1, ps1. split; [exact (arity_spine_snoc sp sp1)|].
-      split; [exact ch1|exact (arity_spine_isType sp1 hT0)].
+      split; [exact ch1|exact (arity_spine_welltyped sp1 hT0)].
     - destruct ih as [Δ0 [ps0 [sp [ch hT0]]]]. exists Δ0, ps0.
       split; [exact sp|]. split; [|exact hT0].
       eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
@@ -370,7 +373,7 @@ Qed.
 Theorem arity_chain_app_sort_not_prod :
   arity_chain_app Σ ->
   forall Γ ps na A B s a,
-    isType Σ Γ (tSort ps) ->
+    (∑ Ty, Σ ;;; Γ |- tSort ps : Ty) ->
     Chain Σ Γ (tSort ps) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A -> False.
@@ -387,7 +390,7 @@ Qed.
 Theorem arity_chain_app_tProd_inv :
   arity_chain_app Σ ->
   forall Γ n A0 ps na A B s a,
-    isType Σ Γ (tProd n A0 (tSort ps)) ->
+    (∑ Ty, Σ ;;; Γ |- tProd n A0 (tSort ps) : Ty) ->
     Chain Σ Γ (tProd n A0 (tSort ps)) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
@@ -459,7 +462,7 @@ Qed.
 Theorem telescope_chain_app_ind_not_prod :
   telescope_chain_app Σ ->
   forall Γ ind u l na A B s a,
-    isType Σ Γ (mkApps (tInd ind u) l) ->
+    (∑ Ty, Σ ;;; Γ |- mkApps (tInd ind u) l : Ty) ->
     Chain Σ Γ (mkApps (tInd ind u) l) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A -> False.
@@ -505,7 +508,7 @@ Qed.
 Theorem telescope_chain_app_ind_tProd_inv :
   telescope_chain_app Σ ->
   forall Γ n A0 ind u l na A B s a,
-    isType Σ Γ (tProd n A0 (mkApps (tInd ind u) l)) ->
+    (∑ Ty, Σ ;;; Γ |- tProd n A0 (mkApps (tInd ind u) l) : Ty) ->
     Chain Σ Γ (tProd n A0 (mkApps (tInd ind u) l)) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->

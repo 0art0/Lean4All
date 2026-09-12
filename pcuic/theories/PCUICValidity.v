@@ -89,6 +89,21 @@ Proof.
   - exact IHtyping1.
 Qed.
 
+(** A well-typed PRODUCT has a SORT type, whatever type it was given.  Only
+    [type_Prod] and [type_Cumul] conclude at a product subject, and the first
+    already concludes at a sort, so the induction just replays it.  This is
+    the companion of [inversion_Prod_codom] that keeps both of [type_Prod]'s
+    premises instead of one, and it is what lets a telescope whose outermost
+    declaration is an ASSUMPTION be sorted for free; see
+    [PCUICIndSpine.rigid_telescope_sorted]. *)
+Lemma inversion_Prod_sorted {Σ : global_env_ext} {Γ na A B T} :
+  Σ ;;; Γ |- tProd na A B : T -> ∑ s, Σ ;;; Γ |- tProd na A B : tSort s.
+Proof.
+  intros H. depind H.
+  - eexists. now econstructor.
+  - exact IHtyping1.
+Qed.
+
 (** The binder judgement of a well-typed let-in.  Only [type_LetIn] and
     [type_Cumul] conclude at a let-in subject, so the same plain induction as
     [inversion_Prod_codom] gives it.
@@ -97,14 +112,34 @@ Qed.
     oversight: [type_LetIn] types the body at an arbitrary [A], not at a sort,
     and moving from that [A] to a sort means reading a chain from
     [tLetIn na b B A] to [tSort s] backwards, which needs the body's own type,
-    hence validity.  It is parked as [LetInSortInvStatement] of
-    PCUICOpenStatementsCore.v; upstream gets it from
+    hence validity, and section 122 of TO_REVIEW.md records the three routes to
+    it that do not work.  It is not assumed either:
+    [PCUICIndSpine.rigid_telescope_sorted] shows that for a RIGID telescope the
+    failure is confined to a telescope with no assumption at all, and such a
+    telescope never chain-converts to a product, so the case where the sort
+    would be needed does not arise.  Upstream gets the sort from
     [PCUICSpine.type_it_mkProd_or_LetIn_inv], through confluence. *)
 Lemma inversion_LetIn_judge {Σ : global_env_ext} {Γ na b B t T} :
   Σ ;;; Γ |- tLetIn na b B t : T -> lift_typing typing Σ Γ (j_vdef na b B).
 Proof.
   intros H. depind H.
   - assumption.
+  - exact IHtyping1.
+Qed.
+
+(** And the BODY of a well-typed let-in has a type, in the extended context.
+    Not a SORT type: [type_LetIn] types the body at an arbitrary [A] and
+    concludes at [tLetIn na b B A], so nothing here says that [A] is a sort,
+    and section 122 of TO_REVIEW.md explains why it cannot be made to.  What
+    consumes this is the ZETA STEP, [cumul_zeta], whose premise is exactly
+    this, and the all-definitions case of
+    [PCUICIndSpine.no_chain_all_def_telescope]. *)
+Lemma inversion_LetIn_body {Σ : global_env_ext} {Γ na b B t T} :
+  Σ ;;; Γ |- tLetIn na b B t : T ->
+  ∑ Tt, Σ ;;; Γ ,, vdef na b B |- t : Tt.
+Proof.
+  intros H. depind H.
+  - now eexists.
   - exact IHtyping1.
 Qed.
 
