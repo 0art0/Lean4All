@@ -53,7 +53,7 @@
       [PCUICIotaTyping.proj_rhs_typing] prove, modulo the constructor spine.
       Under induction on typing the scrutinee's typing is [type_Case]'s own,
       so [wh_iota]'s own typing and relevance premises are not used at all.
-      [wsr_iota_of_spine] and [wsr_proj_of_spine] at the end build those two
+      the record construction below builds those two
       fields from the spine facts alone, which is as far down as this branch
       takes them.
     - the three congruences that change the type index ([wh_fix_arg],
@@ -385,9 +385,9 @@ Qed.
 
 (** Every field of [whred_sr_gaps] is a statement that is already assumed
     elsewhere on this branch, so (O1) at [whred1] adds no debt of its own.
-    Ten fields are the fields of [cumul_typing_gaps] verbatim (validity
-    through [gaps_validity_at], which reads that record's environment
-    quantified field at this environment); [wsr_step_conv]
+    Ten fields come from [cumul_typing_gaps], validity through
+    [gaps_validity_at] and the three constructor-facing ones through the
+    bridges just below, which are PCUICIotaTyping.v's proofs; [wsr_step_conv]
     is (O2), which [whred1_cumulSpec_gen] proves from validity,
     [beta_obligation], [relevance_indices_independent] and
     [iota_irrel_indices_independent]; [wsr_iota_irrel_indices] is the last of
@@ -409,31 +409,20 @@ Definition whred_sr_gaps_of_gaps
      wsr_fix := gaps_fix_rhs gaps ;
      wsr_cofix_case := gaps_cofix_case_rhs gaps ;
      wsr_cofix_proj := gaps_cofix_proj_rhs gaps ;
-     wsr_iota := gaps_iota_rhs gaps ;
-     wsr_iota_irrel := gaps_iota_irrel_rhs gaps ;
+     wsr_iota := iota_rhs_typing (gaps_branch_spine gaps) ;
+     wsr_iota_irrel := iota_irrel_rhs_typing (gaps_iota_irrel_spine gaps) ;
      wsr_iota_irrel_indices := hirrel ;
-     wsr_proj := gaps_proj_rhs gaps ;
+     wsr_proj := proj_rhs_typing (gaps_proj_arg gaps) ;
      wsr_conv_subst0 := gaps_conv_subst0 gaps ;
      wsr_conv_subst_proj := gaps_conv_subst_proj gaps ;
      wsr_case_index := gaps_Case_right gaps |}.
 
-(** The two constructor-facing fields go further down than
-    [cumul_typing_gaps] does.  PCUICIotaTyping.v proves both of them from the
-    facts that are genuinely about a CONSTRUCTOR SPINE, and nothing else, so a
-    client that has those rather than the gaps record can build the two fields
-    from them.  [iota_rhs_typing]'s other hypothesis is validity, which is a
-    theorem of this branch now, so it is not asked for. *)
-Lemma wsr_iota_of_spine (bss : branch_spine_subst_stmt Σ) :
-  IotaRhsStatement Σ.
-Proof using wfΣ.
-  exact (iota_rhs_typing (wfΣ := wfΣ) bss).
-Qed.
-
-Lemma wsr_proj_of_spine (pat : proj_arg_typing_stmt Σ) :
-  ProjRhsStatement Σ.
-Proof using wfΣ.
-  exact (proj_rhs_typing (wfΣ := wfΣ) pat).
-Qed.
+(** [wsr_iota_of_spine] and [wsr_proj_of_spine] used to stand here, wrapping
+    PCUICIotaTyping.v's two proofs for a client that had the constructor spine
+    facts rather than the gaps record.  They are gone: [cumul_typing_gaps]
+    carries the spine facts itself now, so the record construction above
+    applies those proofs directly and there is no client left with the other
+    shape.  Section 122 of TO_REVIEW.md. *)
 
 (** (O1) at [whred1] from the three bundles the branch already carries.  It is
     also, directly, [cumulSpec0_typing] applied to (O2); what the direct proof

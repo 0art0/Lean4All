@@ -1,23 +1,27 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Retyping the right-hand side of the three constructor-facing rules.
 
-    [PCUICCumulTyping.v] proves [cumulSpec0_typing] under a record of named
-    gaps, [cumul_typing_gaps].  Three of its fields say that a reduction
-    rule's right-hand side has the type its left-hand side has, for the three
-    rules whose left-hand side has a CONSTRUCTOR at its head:
+    Three rules of [cumulSpec0] say that a reduction rule's right-hand side
+    has the type its left-hand side has, for the three rules whose left-hand
+    side has a CONSTRUCTOR at its head:
 
-      [gaps_iota_rhs]        rule 20, [cumul_iota_rel];
-      [gaps_iota_irrel_rhs]  rule 21, [cumul_iota_irrel];
-      [gaps_proj_rhs]        rule 26, [cumul_proj].
+      [IotaRhsStatement]       (G2a),  rule 20, [cumul_iota_rel];
+      [IotaIrrelRhsStatement]  (G2a'), rule 21, [cumul_iota_irrel];
+      [ProjRhsStatement]       (G2e),  rule 26, [cumul_proj].
 
-    This file discharges them down to what is genuinely about the CONSTRUCTOR
-    SPINE, which is upstream's [PCUICInductiveInversion.Construct_Ind_ind_eq]
+    This file PROVES all three, down to what is genuinely about the
+    CONSTRUCTOR SPINE, which is upstream's [PCUICInductiveInversion.Construct_Ind_ind_eq]
     and the [PCUICSpine.v] machinery around it: neither file is in
     [pcuic/_RocqProject.in] on this branch, both being written against the
     untyped conversion this branch deletes.  Each such residue is a [Context]
     hypothesis of the section below, in the style of
     [Conversion/PCUICAlgoConvType.v]; nothing is [admit]ted and no [Axiom],
-    [Parameter] or [Hypothesis] is declared.
+    [Parameter] or [Hypothesis] is declared.  Those three spine hypotheses
+    are what [PCUICCumulTyping.cumul_typing_gaps] carries, as
+    [gaps_branch_spine], [gaps_iota_irrel_spine] and [gaps_proj_arg]; the
+    record used to carry the three statements above instead, so the
+    development paid twice and the three proofs here were reachable from
+    nothing.  Section 122 of TO_REVIEW.md.
 
     What IS proved here, and what each lemma therefore contributes:
 
@@ -41,14 +45,14 @@
       modulo [validity_global], which is the section's first hypothesis and
       which [cumul_typing_gaps.gaps_validity_at] reads off that record.
 
-    - the inversion of [tProj], for [gaps_proj_rhs]: only [type_Proj] and
+    - the inversion of [tProj], for (G2e): only [type_Proj] and
       [type_Cumul] can conclude at a [tProj] subject, so the declaration, the
       scrutinee's inductive type and a cumulativity from the projection's own
       type to the ambient one are read off the derivation by a plain
       induction.  That is the half of the rule that is not about the spine,
       and it is proved here as [inversion_Proj].
 
-    - the inversion of [tCase], for [gaps_iota_irrel_rhs], in the same shape;
+    - the inversion of [tCase], for (G2a'), in the same shape;
       and the arity of the projection list [make_projections] emits, which is
       [context_assumptions] of the branch context and so is exactly what
       [expand_lets] of that context leaves to be filled.
@@ -62,7 +66,7 @@
     - [proj_arg_typing_stmt]: which type the projected argument of a
       constructor application has;
     - [iota_irrel_rhs_stmt]: that the generated projections are well typed,
-      plus two components that are artefacts of how [gaps_iota_irrel_rhs] was
+      plus two components that are artefacts of how (G2a') was
       extracted from [cumul_iota_irrel] rather than of the rule (see the
       comment on that definition).  *)
 
@@ -133,11 +137,6 @@ Definition branch_spine_subst_stmt {cf : checker_flags} (Σ : global_env_ext) : 
 Section IotaRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** Validity, modulo its own residue at the five global heads.  This is
-    [PCUICValidity.validity_global], exactly what
-    [cumul_typing_gaps.gaps_validity_at] reads off that record; it is a
-    hypothesis here so that this file does not have to be placed after
-    [PCUICValidityFull.v]. *)
 (** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
     since [type_Proj] carries the typing of its conclusion type; section 120 of
     TO_REVIEW.md.  It used to be a hypothesis here. *)
@@ -145,7 +144,7 @@ Local Definition hvalidity : validity_global Σ := validity_global_of (wfΣ := w
 
 Context (branch_spine_subst : branch_spine_subst_stmt Σ).
 
-(** The statement is [cumul_typing_gaps.gaps_iota_rhs], verbatim. *)
+(** (G2a) of PCUICOpenStatementsCore.v, verbatim. *)
 Lemma iota_rhs_typing : IotaRhsStatement Σ.
 Proof using wfΣ branch_spine_subst.
   intros Γ ci mdecl idecl c ui args p ps brs br indices.
@@ -221,18 +220,24 @@ Lemma inversion_Proj {Γ} {pr : projection} {c T} :
     declared_projection Σ pr mdecl idecl cdecl pdecl
     × (Σ ;;; Γ |- c : mkApps (tInd pr.(proj_ind) u) args)
     × (#|args| = ind_npars mdecl)
+    (* The SORT of the projection's instantiated type, which [type_Proj]
+       carries (section 120 of TO_REVIEW.md) and which inversion can therefore
+       return.  Before the rule was saturated this was not recoverable here:
+       it was the residue [ValidityProjStatement], and so the parameter
+       subslet and [telescope_chain_app]. *)
+    × (∑ s, Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
     × (forall t, Σ ;;; Γ |- t : subst0 (c :: List.rev args) pdecl.(proj_type)@[u] ->
                  Σ ;;; Γ |- t : T).
 Proof using wfΣ.
   intros H. depind H.
   - eexists _, _, _, _, _, _.
-    refine (_, (_, (_, _))); try eassumption.
+    refine (_, (_, (_, ((_; _), _)))); try eassumption.
     intros t' ht'. exact ht'.
   - specialize (IHtyping1 wfΣ).
     destruct IHtyping1 as (u & mdecl & idecl & cdecl & pdecl & args &
-                           hdecl & hc & hlen & hret).
+                           hdecl & hc & hlen & hsort & hret).
     eexists _, _, _, _, _, _.
-    refine (hdecl, (hc, (hlen, _))).
+    refine (hdecl, (hc, (hlen, (hsort, _)))).
     intros t' ht'. eapply type_Cumul; [exact (hret _ ht')|..]; eassumption.
 Qed.
 
@@ -273,7 +278,7 @@ Section ProjRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (proj_arg_typing : proj_arg_typing_stmt Σ).
 
-(** The statement is [cumul_typing_gaps.gaps_proj_rhs], verbatim. *)
+(** (G2e) of PCUICOpenStatementsCore.v, verbatim. *)
 Lemma proj_rhs_typing : ProjRhsStatement Σ.
 Proof using wfΣ proj_arg_typing.
   intros Γ p args u arg T.
@@ -393,7 +398,7 @@ Section IotaIrrelRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (iota_irrel_rhs : iota_irrel_rhs_stmt Σ).
 
-(** The statement is [cumul_typing_gaps.gaps_iota_irrel_rhs], verbatim. *)
+(** (G2a') of PCUICOpenStatementsCore.v, verbatim. *)
 Lemma iota_irrel_rhs_typing : IotaIrrelRhsStatement Σ.
 Proof using wfΣ iota_irrel_rhs.
   intros Γ ci mdecl idecl cdecl indices c p brs br s.

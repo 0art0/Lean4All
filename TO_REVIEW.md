@@ -5795,6 +5795,113 @@ derived validity from `IndParamsStatement`, from `ind_app_arity_spine` and from
 `validity_proj_of_ind_params`: a theorem stated with a hypothesis it does not
 use reads as a debt that is not there.
 
+### 121. Can the chain be closed now? No, and this is where it is blocked
+
+Section 120 made validity a theorem, which raises the question of whether the
+fact it used to rest on, `telescope_chain_app`, can now be proved outright.
+Two things were checked.
+
+**Done: `inversion_Proj` returns the sort.** `PCUICIotaTyping.inversion_Proj`
+now also produces
+`∑ s, Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s`,
+which it could not before: that was exactly the residue. The rule carries it,
+so inversion returns it, under no hypothesis. Every existing destructuring
+pattern absorbed the new component without change.
+
+**Checked and REFUTED: closing the chain through completeness.** The route
+would be: `telescope_chain_app` is injectivity plus no-confusion of `tProd`
+for the typed conversion; injectivity is FREE on the algorithmic side
+(`conv_check_tProd_inv` of `Conversion/PCUICAlgoConvProps.v`, `Proof using
+Type`); so a specification chain turned into an algorithmic comparison can be
+inverted. That passage is (O8). But `Conversion/PCUICAlgoConvComplete.v`
+assumes `ValidityProjStatement`, which rests on `IndParamsStatement`, which
+rests on `telescope_chain_app`. So the route is circular unless completeness
+can be freed of that hypothesis.
+
+It cannot, and the obstruction is sharp. Completeness needs the projection
+sort at exactly two places, `refl_ne_proj` and `complete_Proj`'s `cd_ne_ind`
+branch, and in both the universe instance and the parameter spine are NOT the
+ones inversion supplies: they are the `univ'` and `args'` that
+`NeutralIndTypeStatement` reads off the WHNF of the scrutinee's inferred type.
+Feeding the inverted sort there was tried, and the compiler says what the
+argument says:
+
+    The term "hsp" has type
+      Σ;;; Γ |- subst0 (c :: List.rev args) (proj_type pdecl)@[ui] : tSort sp
+    while it is expected to have type
+      Σ;;; Γ |- subst0 (c :: List.rev args') (proj_type pdecl)@[univ'] : tSort sp
+
+Bridging the two instances needs one of two things, and neither is available:
+
+- the parameter subslet at the NEW instance, from
+  `Σ ;;; Γ |- c : mkApps (tInd i univ') args'`, which is `IndParamsStatement`
+  at that instance, that is the very fact;
+- or principality, that two types of the same term are convertible.
+  `PCUICPrincipality.principal_type_ind` is exactly that statement and would
+  do it, but that file is NOT in `_RocqProject`: it is upstream code left in
+  the tree, and its proof runs on `common_typing`, `ws_cumul_pb_Ind_r_inv` and
+  `closed_red_confluence`, the untyped confluence machinery this branch chose
+  not to have (route B, sections 10 and 13).
+
+One restructuring WOULD make completeness's file free of
+`ValidityProjStatement`: fold the projection-sort clause into
+`NeutralIndTypeStatement`, which is the statement that produces the new
+instance in the first place. It was deliberately NOT made. The fact would
+still be needed at the same place, so the only effect would be to hide a
+dependency inside another open statement and make the `checkclosure` census
+stop reporting it. A census that cannot see a dependency is worse than a
+census that reports an awkward one.
+
+**So the chain stands where it stood**, and the honest summary is: validity is
+closed, the projection case of validity is not, and the projection case is not
+closable through (O8) because (O8) needs it. What would close it is either
+(O8) proved in a way that does not touch a projection at a new instance, or
+principality without confluence, or `telescope_chain_app` attacked head on by
+induction over the `Chain`, which is what section 119 of the reverted Property
+1 route tried and got wrong.
+
+### 122. Three fields of `cumul_typing_gaps` were already proved, and were being paid for twice
+
+`PCUICIotaTyping.v` proves the three constructor-facing gaps of
+`cumulSpec0_typing`: `IotaRhsStatement` (G2a) as `iota_rhs_typing`,
+`IotaIrrelRhsStatement` (G2a') as `iota_irrel_rhs_typing`, and
+`ProjRhsStatement` (G2e) as `proj_rhs_typing`. Each is proved from one fact
+about a CONSTRUCTOR SPINE, taken as a section hypothesis there:
+`branch_spine_subst_stmt`, `iota_irrel_rhs_stmt` and `proj_arg_typing_stmt`.
+
+`cumul_typing_gaps` nevertheless asked for the three CONCLUSIONS. So the
+development assumed each of those facts twice over, once as the Core statement
+in the record and once as the spine hypothesis in `PCUICIotaTyping.v`, and the
+three proofs joining them were reachable from nothing: `iota_rhs_typing` and
+`proj_rhs_typing` were used only by two wrappers in
+`Conversion/PCUICWhredSR.v` that nothing used, and `iota_irrel_rhs_typing` was
+used nowhere at all.
+
+**The change.** The record now carries the three spine facts, as
+`gaps_branch_spine`, `gaps_iota_irrel_spine` and `gaps_proj_arg`, and cases
+20, 21 and 26 of `cumulSpec0_typing` apply `PCUICIotaTyping.v`'s three proofs.
+`whred_sr_gaps_of_gaps` does the same for the matching three fields of
+`whred_sr_gaps`, and the two dead wrappers are gone. The record still has nine
+fields; what changed is that three of them are now statements nothing in the
+tree proves.
+
+**What it removes.** `IotaRhsStatement`, `IotaIrrelRhsStatement` and
+`ProjRhsStatement` are assumed NOWHERE now. They survive only as the result
+types of the three proofs and as field types of `whred_sr_gaps`, which is
+itself assumed nowhere, being built only by `whred_sr_gaps_of_gaps`.
+
+This is not a weakening of the record: the spine facts imply the statements
+they replace, so a client now has to supply something stronger. It is a
+removal of DOUBLE COUNTING. The spine facts were already on the bill, the
+conclusions were the only route to discharging them, and `checkclosure` could
+not see the redundancy because it reads assumptions per statement and cannot
+look inside a record. That blind spot is worth remembering: a record of named
+gaps hides exactly this kind of duplication, and the other two records,
+`whred_sr_gaps` and the algorithmic bundles, should be read the same way.
+
+The remaining six fields, (G2b), (G2c), (G2d), (G4), (G5) and (G8), were
+checked the same way: nothing in the tree concludes at any of them.
+
 ---
 
 ## Current state of affairs, 2026-09-10

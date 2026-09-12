@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICCumulativitySpec 
   PCUICLiftSubst PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosed PCUICClosedTyp
   PCUICUnivInstanceCongr PCUICReduction PCUICValidity
   PCUICAbstractInstance PCUICValidityCtor PCUICValidityDecl
-  PCUICIndSpine PCUICValidityFull.
+  PCUICIndSpine PCUICValidityFull PCUICIotaTyping.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -350,13 +350,22 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
   (** (G2a) to (G2e).  The five right halves whose right-hand side is a reduct
       of the left-hand side, one field each, plus (G2a') for iota at an
-      irrelevant type.  Cases 19 to 23 and 26. *)
-  gaps_iota_rhs : IotaRhsStatement Σ ;
-  gaps_iota_irrel_rhs : IotaIrrelRhsStatement Σ ;
+      irrelevant type.  Cases 19 to 23 and 26.
+
+      THREE of the six are not asked for as the [PCUICOpenStatementsCore.v]
+      statement any more.  PCUICIotaTyping.v PROVES (G2a), (G2a') and (G2e)
+      from three facts about a CONSTRUCTOR SPINE, and those three are what
+      this record now carries: [iota_rhs_typing], [iota_irrel_rhs_typing] and
+      [proj_rhs_typing] are applied in the three cases below.  Before, the
+      development paid twice, once for the Core statement here and once for
+      the spine fact in PCUICIotaTyping.v, and the three proofs connecting
+      them were reachable from nothing.  Section 122 of TO_REVIEW.md. *)
+  gaps_branch_spine : branch_spine_subst_stmt Σ ;
+  gaps_iota_irrel_spine : iota_irrel_rhs_stmt Σ ;
   gaps_fix_rhs : FixRhsStatement Σ ;
   gaps_cofix_case_rhs : CoFixCaseRhsStatement Σ ;
   gaps_cofix_proj_rhs : CoFixProjRhsStatement Σ ;
-  gaps_proj_rhs : ProjRhsStatement Σ ;
+  gaps_proj_arg : proj_arg_typing_stmt Σ ;
 
   (** (G4) and (G5), the substitution congruence for typed conversion at one
       hole, in the two shapes case 9 ([cumul_App], right) and case 14
@@ -368,12 +377,12 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
   gaps_Case_right : CaseRightStatement Σ
 }.
 
-Arguments gaps_iota_rhs {cf Σ} _.
-Arguments gaps_iota_irrel_rhs {cf Σ} _.
+Arguments gaps_branch_spine {cf Σ} _.
+Arguments gaps_iota_irrel_spine {cf Σ} _.
 Arguments gaps_fix_rhs {cf Σ} _.
 Arguments gaps_cofix_case_rhs {cf Σ} _.
 Arguments gaps_cofix_proj_rhs {cf Σ} _.
-Arguments gaps_proj_rhs {cf Σ} _.
+Arguments gaps_proj_arg {cf Σ} _.
 Arguments gaps_conv_subst0 {cf Σ} _.
 Arguments gaps_conv_subst_proj {cf Σ} _.
 Arguments gaps_Case_right {cf Σ} _.
@@ -841,7 +850,7 @@ Proof.
          obligation and not an inversion one.  It is (G2a), which asks for
          exactly this rule's right-hand side under exactly this rule's
          premises. *)
-      eapply (gaps_iota_rhs gaps); eassumption.
+      eapply (iota_rhs_typing (gaps_branch_spine gaps)); eassumption.
 
   (* --- 21. cumul_iota_irrel ---------------------------------------------- *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
@@ -867,7 +876,7 @@ Proof.
          [red1] step is [red_iota_irrel] itself, the rule's premises being
          [PCUICReduction.red_iota_irrel]'s verbatim since both carry the type
          comparison at [Conv], and (G2a') is the retyping. *)
-      eapply (gaps_iota_irrel_rhs gaps); try eassumption.
+      eapply (iota_irrel_rhs_typing (gaps_iota_irrel_spine gaps)); try eassumption.
       exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
                hdecl hret hty hside hbrty).
 
@@ -936,7 +945,7 @@ Proof.
          involved and [cumul_Cumul] is of no use.  It is (G2e), and unlike the
          other four it really is an inversion: the argument's type has to be
          read off the constructor spine. *)
-      eapply (gaps_proj_rhs gaps); eassumption.
+      eapply (proj_rhs_typing (gaps_proj_arg gaps)); eassumption.
 
   (* --- 27. cumul_PI ------------------------------------------------------ *)
   - intros Γ pb t u A ht hu hirr. exact (ht, hu).
@@ -991,12 +1000,16 @@ Qed.
           116 to 119 of TO_REVIEW.md), so no case reads validity directly.
           [gaps_validity_at] is kept as an accessor for the clients that used
           to read validity off this record
-     (G2a)  iota: the substituted branch body has the case's type
-     (G2a') the same at an irrelevant type
+     (G2a)  iota: the substituted branch body has the case's type.  PROVED,
+            in PCUICIotaTyping.v, from the constructor spine fact
+            [branch_spine_subst_stmt], which is what the record carries
+     (G2a') the same at an irrelevant type.  PROVED there too, from
+            [iota_irrel_rhs_stmt]
      (G2b)  fix unfolding
      (G2c)  cofix unfolding under a case
      (G2d)  cofix unfolding under a projection
-     (G2e)  projection: the argument has the projection's type
+     (G2e)  projection: the argument has the projection's type.  PROVED there
+            too, from [proj_arg_typing_stmt]
      (G4) substitution congruence for typed conversion, one hole
      (G5) the same congruence for a projection's type
      (G8) case 13 ([cumul_Case], right), likewise
@@ -1056,16 +1069,19 @@ Qed.
     17   cumul_beta          closed      closed (substitution0)
     18   cumul_zeta          closed      closed (substitution_let)
     19   cumul_rel           closed      closed (local weakening)
-    20   cumul_iota_rel      closed      (G2a)  the substituted branch body,
+    20   cumul_iota_rel      closed      (G2a), PROVED from the spine fact:
+                                         the substituted branch body,
                                          at the case's own type
-    21   cumul_iota_irrel    closed      (G2a') the redex step; the arities
+    21   cumul_iota_irrel    closed      (G2a'), PROVED from the spine fact:
+                                         the redex step; the arities
                                          agree, iota_red being taken at 0
     22   cumul_fix           closed      (G2b)  red_fix
     23   cumul_cofix_case    closed      (G2c)  red_cofix_case
     24   cumul_cofix_proj    closed      (G2d)  red_cofix_proj
     25   cumul_delta         closed      closed (universe substitution with
                                          the two weakenings)
-    26   cumul_proj          closed      (G2e)  red_proj, which is all of it:
+    26   cumul_proj          closed      (G2e), PROVED from the spine fact:
+                                         red_proj, which is all of it:
                                          the rule's premises are red_proj's
                                          verbatim
     27   cumul_PI            closed      closed
