@@ -102,10 +102,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquali
      PCUICValidityFull
      PCUICRenameTyp
      PCUICValidityProj
-     PCUICIndSpine.
+     PCUICIndSpine PCUICAlgoConvProps.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICOpenStatementsCore.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -416,10 +415,12 @@ Proof.
        is what lets [cumul_Cumul] move between them, in both directions. *)
     destruct (validity_mod gv hbody) as (_ & s & hA0 & _). cbn in hA0.
     eapply cumul_Cumul with (A := A {0 := b}) (s := s).
-    + exact (cumul_zeta typing Σ Γ Conv na B t0 b A hj hbody).
+    + exact (cumul_zeta typing Σ Γ Conv na B t0 b A _ hj hbody hA0).
     + exact (type_LetIn_sort hj hA0).
     + exact (cumul_Sym typing Σ Γ Cumul (tLetIn na b B A) (A {0 := b}) (tSort s)
-               (cumul_zeta typing Σ Γ Conv na B A b (tSort s) hj hA0)).
+               (cumul_zeta typing Σ Γ Conv na B A b (tSort s) _ hj hA0
+                  (type_Sort Σ (Γ ,, vdef na b B) s (typing_wf_local hA0)
+                     (typing_wf_sort wfΣ hA0)))).
 
   (* --- type_App: [wh_beta], [wh_fix], [wh_fix_arg], [wh_app] ------------- *)
   - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ gv hbeta hrel hirrel v r.
@@ -532,8 +533,14 @@ Proof.
     + (* wh_proj *)
       eapply cumul_proj; [|eassumption].
       exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen).
-    + (* wh_proj_c *)
-      eapply cumul_Proj; [exact hd|exact hlen|].
+    + (* wh_proj_c.  [cumul_Proj] carries the sort of the projection's
+         instantiated type where [type_Proj] does not, and validity is already
+         a hypothesis of this lemma, so the premise is free here. *)
+      pose proof (hproj := type_Proj Σ Γ p c u mdecl idecl cdecl pdecl args
+                             hd hc hlen).
+      destruct (validity_mod (wfΣ := wfΣ) gv hproj) as (_ & sp & hsp & _).
+      cbn in hsp.
+      eapply cumul_Proj; [exact hd|exact hlen|exact hsp|].
       exact (IHc wfΣ gv hbeta hrel hirrel _ r).
 
   (* --- type_Fix: does not step (the redex is [tApp], see [wh_fix]) ------- *)
@@ -628,22 +635,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     sites in [red_typed_spec] supply.  [red_typed] also has the target typed
     at [A], via [red_typed_source] of its tail, and that extra hypothesis
     unblocks none of the cases above. *)
-(** Validity enters only through [wh_zeta], and what it costs is no longer
-    assumed here: [PCUICIndSpine.telescope_chain_app_env] is DERIVED from
-    Property 1 and from inversion of a let-in typed at a sort, which is what
-    the two hypotheses below are.  Section 120 of TO_REVIEW.md records the
-    wiring; [vg] below keeps the old name for the derived fact. *)
-Context (hinj : @ChainTypeConstructorsInj_env cf)
+(** Validity enters only through [wh_zeta].  Three of its five global-head
+    cases are proved on this branch, so what is assumed is the residue,
+    [IndParamsStatement] of PCUICValidityFull.v: three statements about INDUCTIVE
+    DECLARATIONS, and nothing about conversion or reduction. *)
+Context (vg : @telescope_chain_app_env cf)
         (hbeta : beta_obligation Σ)
         (hrel : relevance_indices_independent Σ)
         (hirrel : iota_irrel_indices_independent Σ).
-
-(** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
-    DERIVED from the two above rather than assumed: section 120 of
-    TO_REVIEW.md.  It is kept under its old name so that everything below
-    reads as it did. *)
-Let vg : @telescope_chain_app_env cf :=
-  @telescope_chain_app_env_of_inj cf hinj.
 
 Definition gv : validity_global Σ := validity_global_of_telescope_chain vg.
 
@@ -954,6 +953,14 @@ Proof.
 
   (* --- cn_Proj -------------------------------------------------------- *)
   1:{ intros Γ' pb' p c c' u0 mdecl idecl cdecl pdecl args hd hlen hc IHc.
+      (* [cumul_Proj] carries the sort of the projection's instantiated type
+         and [cn_Proj] does not, so it is rebuilt here: the scrutinee's typing
+         is [conv_ne_whnf_subject_typed] at this section's own (O2), and the
+         sort is validity applied to [type_Proj]. *)
+      pose proof (hcty := conv_ne_whnf_subject_typed whred1_cumulSpec hc).
+      pose proof (hproj := type_Proj Σ Γ' p c u0 mdecl idecl cdecl pdecl args
+                             hd hcty hlen).
+      destruct (validity_mod gv hproj) as (_ & sp & hsp & _). cbn in hsp.
       now eapply cumul_Proj. }
 
   (* --- cn_Fix --------------------------------------------------------- *)
@@ -1000,22 +1007,21 @@ End Easy.
     parked on.  The statement quantifies over [Σ], so each of them has to be
     assumed for every environment. *)
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
-  (hinj : @ChainTypeConstructorsInj_env cf)
+  (vg : @telescope_chain_app_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
-  pose proof (@telescope_chain_app_env_of_inj cf hinj) as vg.
   intros Σ wfΣ Γ t u A ht r.
-  now eapply (@whred1_cumulSpec cf Σ wfΣ hinj (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
+  now eapply (@whred1_cumulSpec cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
 Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, modulo (O14): the
     [ne-ins] shape of [cd_ne] relates the inferred type of the comparison to
     the type of the conclusion by nothing, so bridging them is principality. *)
 Lemma O3_algo_impl_spec {cf : checker_flags}
-  (hinj : @ChainTypeConstructorsInj_env cf)
+  (vg : @telescope_chain_app_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1024,15 +1030,14 @@ Lemma O3_algo_impl_spec {cf : checker_flags}
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
-  pose proof (@telescope_chain_app_env_of_inj cf hinj) as vg.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ hinj (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
     same induction. *)
 Lemma O3_neutral_impl_spec {cf : checker_flags}
-  (hinj : @ChainTypeConstructorsInj_env cf)
+  (vg : @telescope_chain_app_env cf)
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
@@ -1041,9 +1046,8 @@ Lemma O3_neutral_impl_spec {cf : checker_flags}
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
-  pose proof (@telescope_chain_app_env_of_inj cf hinj) as vg.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ hinj (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ vg (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine] and [record_eta_ctor_spine],

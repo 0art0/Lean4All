@@ -591,9 +591,11 @@ Proof using All.
     + exact (ic2 _ _ cu).
 
   (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom s t t' eqna X c1 ic1 c2 ic2 u univs cu.
-    cbn. eapply cumul_Lambda; [exact eqna| |exact (ic1 _ _ cu)|].
+  - intros Γ pb na na' ty ty' codom s s2 t t' eqna X c1 ic1 hcod ihcod c2 ic2
+           u univs cu.
+    cbn. eapply cumul_Lambda; [exact eqna| |exact (ic1 _ _ cu)| |].
     + exact (lt_su (j := j_vass_s na ty s) X cu).
+    + specialize (ihcod _ _ cu). now rewrite subst_instance_cons in ihcod.
     + specialize (ic2 _ _ cu). now rewrite subst_instance_cons in ic2.
 
   (* C11. cumul_Prod *)
@@ -603,10 +605,12 @@ Proof using All.
     + specialize (ic2 _ _ cu). now rewrite subst_instance_cons in ic2.
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom s v v' eqna X c1 ic1 c2 ic2 c3 ic3 u univs cu.
+  - intros Γ pb na na' t t' ty ty' codom s s2 v v' eqna X c1 ic1 c2 ic2
+           hcod ihcod c3 ic3 u univs cu.
     cbn. eapply cumul_LetIn;
-      [exact eqna| |exact (ic1 _ _ cu)|exact (ic2 _ _ cu)|].
+      [exact eqna| |exact (ic1 _ _ cu)|exact (ic2 _ _ cu)| |].
     + exact (lt_su (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X cu).
+    + specialize (ihcod _ _ cu). now rewrite subst_instance_cons in ihcod.
     + specialize (ic3 _ _ cu). now rewrite subst_instance_cons in ic3.
 
   (* C13. cumul_Case *)
@@ -653,12 +657,18 @@ Proof using All.
       exact h.
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args isdecl hlen cc icc u univs cu.
+  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args sp isdecl hlen hps ihps
+      cc icc u univs cu.
+    specialize (ihps _ _ cu). cbn in ihps.
+    rewrite subst_instance_subst in ihps. cbn in ihps.
+    rewrite subst_instance_rev subst_instance_two in ihps.
     cbn. rewrite subst_instance_subst. cbn.
     rewrite subst_instance_rev subst_instance_two.
     eapply cumul_Proj; tea.
     + rewrite length_map. assumption.
-    + specialize (icc _ _ cu). now rewrite subst_instance_mkApps in icc.
+    + (* the conclusion type's sort is [ihps], which [tea] has already used:
+         it was moved by the same two rewrites the conclusion type is *)
+      specialize (icc _ _ cu). now rewrite subst_instance_mkApps in icc.
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -757,17 +767,19 @@ Proof using All.
       * exact hname.
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B X ht iht ha iha u univs cu.
+  - intros Γ pb na A t a B sB X ht iht hB ihB ha iha u univs cu.
     cbn. rewrite !subst_instance_subst. cbn. eapply cumul_beta.
     + exact (lt_su (j := j_vass na A) X cu).
     + specialize (iht _ _ cu). now rewrite subst_instance_cons in iht.
+    + specialize (ihB _ _ cu). now rewrite subst_instance_cons in ihB.
     + exact (iha _ _ cu).
 
   (* C18. cumul_zeta *)
-  - intros Γ pb na A t a B X ht iht u univs cu.
+  - intros Γ pb na A t a B sB X ht iht hB ihB u univs cu.
     cbn. rewrite !subst_instance_subst. cbn. eapply cumul_zeta.
     + exact (lt_su (j := j_vdef na a A) X cu).
     + specialize (iht _ _ cu). now rewrite subst_instance_cons in iht.
+    + specialize (ihB _ _ cu). now rewrite subst_instance_cons in ihB.
 
   (* C19. cumul_rel *)
   - intros Γ pb i body decl wfΓ hnth hbody u univs cu.

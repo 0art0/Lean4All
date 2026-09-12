@@ -1179,7 +1179,8 @@ Proof.
     + exact (ic2 _ _ _ hf hΓ).
 
   (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom s t t' eqna X c1 ic1 c2 ic2 P Δ f hf hΓ.
+  - intros Γ pb na na' ty ty' codom s s2 t t' eqna X c1 ic1 hcod ihcod c2 ic2
+           P Δ f hf hΓ.
     destruct (cumulSpec0_is_open hΓ c1) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na ty))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -1187,6 +1188,10 @@ Proof.
       by exact (lt_rename (j := j_vass_s na ty s) X hf).
     cbn. eapply cumul_Lambda; tea.
     + exact (ic1 _ _ _ hf hΓ).
+    + eapply ihcod.
+      eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
+      eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
     + eapply ic2; [|exact hΓ'].
       eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
       eapply renaming_vass. 2: exact hf.
@@ -1207,7 +1212,8 @@ Proof.
       constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom s u u' eqna X c1 ic1 c2 ic2 c3 ic3 P Δ f hf hΓ.
+  - intros Γ pb na na' t t' ty ty' codom s s2 u u' eqna X c1 ic1 c2 ic2
+           hcod ihcod c3 ic3 P Δ f hf hΓ.
     destruct (cumulSpec0_is_open hΓ c1) as [ht [ht' hty]].
     assert (hΓ' : is_closed_context (Γ ,, vdef na t ty))
       by now apply on_free_vars_ctx_snoc_def.
@@ -1217,6 +1223,10 @@ Proof.
     cbn. eapply cumul_LetIn; tea.
     + exact (ic1 _ _ _ hf hΓ).
     + exact (ic2 _ _ _ hf hΓ).
+    + eapply ihcod.
+      eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
+      eapply renaming_vdef. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
     + eapply ic3; [|exact hΓ'].
       eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
       eapply renaming_vdef. 2: exact hf.
@@ -1314,7 +1324,8 @@ Proof.
       exact (cumul_branches_rename Allbr hbrs hf).
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args isdecl hlen cc icc P Δ f hf hΓ.
+  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args sp isdecl hlen hps ihps
+      cc icc P Δ f hf hΓ.
     cbn.
     assert (e : rename f (subst0 (c :: List.rev args) (proj_type pdecl)@[u])
               = subst0 (rename f c :: List.rev (map (rename f) args)) (proj_type pdecl)@[u]).
@@ -1325,6 +1336,9 @@ Proof.
       rewrite List.length_rev. rewrite hlen. assumption. }
     rewrite e. eapply cumul_Proj; tea.
     + rewrite length_map. assumption.
+    + (* the conclusion type's sort, transported by the typing induction
+         hypothesis the same way the conclusion type itself is *)
+      specialize (ihps _ _ _ hf). rewrite e in ihps. exact ihps.
     + specialize (icc _ _ _ hf hΓ). now rewrite rename_mkApps in icc.
 
   (* C15. cumul_Fix *)
@@ -1462,7 +1476,7 @@ Proof.
       * exact hname.
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B X ht iht ha iha P Δ f hf hΓ.
+  - intros Γ pb na A t a B sB X ht iht hB ihB ha iha P Δ f hf hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass na (rename f A)))
       by exact (lt_rename (j := j_vass na A) X hf).
     cbn. rewrite !rename_subst10. eapply cumul_beta; tea.
@@ -1470,17 +1484,25 @@ Proof.
       eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
       eapply renaming_vass. 2: exact hf.
       constructor; [apply hf|assumption].
+    + eapply ihB.
+      eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
+      eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|assumption].
     + exact (iha _ _ _ hf).
 
   (* C18. cumul_zeta *)
-  - intros Γ pb na A t a B X ht iht P Δ f hf hΓ.
+  - intros Γ pb na A t a B sB X ht iht hB ihB P Δ f hf hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vdef na (rename f a) (rename f A)))
       by exact (lt_rename (j := j_vdef na a A) X hf).
     cbn. rewrite !rename_subst10. eapply cumul_zeta; tea.
-    eapply iht.
-    eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
-    eapply renaming_vdef. 2: exact hf.
-    constructor; [apply hf|assumption].
+    + eapply iht.
+      eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
+      eapply renaming_vdef. 2: exact hf.
+      constructor; [apply hf|assumption].
+    + eapply ihB.
+      eapply renaming_extP. { now rewrite -(shiftnP_add 1). }
+      eapply renaming_vdef. 2: exact hf.
+      constructor; [apply hf|assumption].
 
   (* C19. cumul_rel *)
   - intros Γ pb i body decl wfΓ hnth hbody P Δ f hf hΓ.

@@ -132,16 +132,18 @@ Section CumulSize.
     (*  9 *) | cumul_App _ _ _ _ _ _ _ _ h c1 c2 =>
                  S (mx (tsize _ _ _ _ h)
                     (mx (cumulSpec0_size c1) (cumulSpec0_size c2)))
-    (* 10 *) | cumul_Lambda _ _ _ _ _ _ _ _ _ lt c1 c2 =>
+    (* 10 *) | cumul_Lambda _ _ _ _ _ _ _ _ _ _ lt c1 hcod c2 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
-                    (mx (cumulSpec0_size c1) (cumulSpec0_size c2)))
+                    (mx (tsize _ _ _ _ hcod)
+                     (mx (cumulSpec0_size c1) (cumulSpec0_size c2))))
     (* 11 *) | cumul_Prod _ _ _ _ _ _ _ _ _ lt c1 c2 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (cumulSpec0_size c1) (cumulSpec0_size c2)))
-    (* 12 *) | cumul_LetIn _ _ _ _ _ _ _ _ _ _ _ lt c1 c2 c3 =>
+    (* 12 *) | cumul_LetIn _ _ _ _ _ _ _ _ _ _ _ _ lt c1 c2 hcod c3 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
+                    (mx (tsize _ _ _ _ hcod)
                     (mx (cumulSpec0_size c1)
-                    (mx (cumulSpec0_size c2) (cumulSpec0_size c3))))
+                    (mx (cumulSpec0_size c2) (cumulSpec0_size c3)))))
     (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hret Hside Hbrty Hp Hc Hbrs =>
                  S (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside)
@@ -150,7 +152,8 @@ Section CumulSize.
                          + cumulSpec0_size ((Hp.2).2).2)
                     (mx (cumulSpec0_size Hc)
                         (all3_size _ (fun _ _ _ b => cumulSpec0_size b.2) Hbrs))))))
-    (* 14 *) | cumul_Proj _ _ _ _ _ _ _ _ _ _ _ c => S (cumulSpec0_size c)
+    (* 14 *) | cumul_Proj _ _ _ _ _ _ _ _ _ _ _ _ hs c =>
+                 S (mx (tsize _ _ _ _ hs) (cumulSpec0_size c))
     (* 15 *) | cumul_Fix _ _ _ _ _ w _ _ a1 a2 a3 a4 _ _ hm =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (all_size _ (fun x p => on_def_type_size (tsize Σ) _ _ p) a1)
@@ -169,11 +172,13 @@ Section CumulSize.
                         (all2_size _ (fun _ _ h =>
                            mx (cumulSpec0_size (h.π2).1)
                               (cumulSpec0_size ((h.π2).2).1)) hm))))))
-    (* 17 *) | cumul_beta _ _ _ _ _ lt h1 h2 =>
+    (* 17 *) | cumul_beta _ _ _ _ _ _ lt h1 hB h2 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
-                    (mx (tsize _ _ _ _ h1) (tsize _ _ _ _ h2)))
-    (* 18 *) | cumul_zeta _ _ _ _ _ lt h =>
-                 S (mx (lift_typing_size (tsize Σ Γ) _ lt) (tsize _ _ _ _ h))
+                    (mx (tsize _ _ _ _ h1)
+                     (mx (tsize _ _ _ _ hB) (tsize _ _ _ _ h2))))
+    (* 18 *) | cumul_zeta _ _ _ _ _ _ lt h hB =>
+                 S (mx (lift_typing_size (tsize Σ Γ) _ lt)
+                    (mx (tsize _ _ _ _ h) (tsize _ _ _ _ hB)))
     (* 19 *) | cumul_rel _ _ _ w _ _ => S (All_local_env_size (tsize Σ) _ w)
     (* 20 *) | cumul_iota_rel _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hrel Hret Hside Hbrty _ _ =>
                  S (mx (tsize _ _ _ _ Ht)
@@ -1273,10 +1278,12 @@ Section CombinedInd.
         Pcumul Γ pb (tApp t u) (tApp t' u') (B {0 := u})) ->
 
     (* C10. cumul_Lambda *)
-    (forall Γ pb na na' ty ty' codom s t t',
+    (forall Γ pb na na' ty ty' codom s s2 t t',
         eq_binder_annot na na' ->
         lift_typing1 TP Γ (j_vass_s na ty s) ->
         cumulT Γ Conv ty ty' (tSort s) -> Pcumul Γ Conv ty ty' (tSort s) ->
+        Σ ;;; Γ ,, vass na ty |- codom : tSort s2 ->
+        Ptyping (Γ ,, vass na ty) codom (tSort s2) ->
         cumulT (Γ ,, vass na ty) Conv t t' codom ->
         Pcumul (Γ ,, vass na ty) Conv t t' codom ->
         Pcumul Γ pb (tLambda na ty t) (tLambda na' ty' t') (tProd na ty codom)) ->
@@ -1292,11 +1299,13 @@ Section CombinedInd.
                     (tSort (Sort.sort_of_product s1 s2))) ->
 
     (* C12. cumul_LetIn *)
-    (forall Γ pb na na' t t' ty ty' codom s u u',
+    (forall Γ pb na na' t t' ty ty' codom s s2 u u',
         eq_binder_annot na na' ->
         lift_typing1 TP Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
         cumulT Γ Conv t t' ty -> Pcumul Γ Conv t t' ty ->
         cumulT Γ Conv ty ty' (tSort s) -> Pcumul Γ Conv ty ty' (tSort s) ->
+        Σ ;;; Γ ,, vdef na t ty |- codom : tSort s2 ->
+        Ptyping (Γ ,, vdef na t ty) codom (tSort s2) ->
         cumulT (Γ ,, vdef na t ty) Conv u u' codom ->
         Pcumul (Γ ,, vdef na t ty) Conv u u' codom ->
         Pcumul Γ pb (tLetIn na t ty u) (tLetIn na' t' ty' u')
@@ -1321,9 +1330,12 @@ Section CombinedInd.
                     (mkApps ptm (indices ++ [c]))) ->
 
     (* C14. cumul_Proj *)
-    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args,
+    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         #|args| = ind_npars mdecl ->
+        Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+        Ptyping Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+          (tSort s) ->
         cumulT Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
         Pcumul Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
         Pcumul Γ pb (tProj p c) (tProj p c')
@@ -1360,16 +1372,20 @@ Section CombinedInd.
         Pcumul Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
     (* C17. cumul_beta *)
-    (forall Γ pb na A t a B,
+    (forall Γ pb na A t a B sB,
         lift_typing1 TP Γ (j_vass na A) ->
         Σ ;;; Γ ,, vass na A |- t : B -> Ptyping (Γ ,, vass na A) t B ->
+        Σ ;;; Γ ,, vass na A |- B : tSort sB ->
+        Ptyping (Γ ,, vass na A) B (tSort sB) ->
         Σ ;;; Γ |- a : A -> Ptyping Γ a A ->
         Pcumul Γ pb (tApp (tLambda na A t) a) (t {0 := a}) (B {0 := a})) ->
 
     (* C18. cumul_zeta *)
-    (forall Γ pb na A t a B,
+    (forall Γ pb na A t a B sB,
         lift_typing1 TP Γ (j_vdef na a A) ->
         Σ ;;; Γ ,, vdef na a A |- t : B -> Ptyping (Γ ,, vdef na a A) t B ->
+        Σ ;;; Γ ,, vdef na a A |- B : tSort sB ->
+        Ptyping (Γ ,, vdef na a A) B (tSort sB) ->
         Pcumul Γ pb (tLetIn na a A t) (t {0 := a}) (B {0 := a})) ->
 
     (* C19. cumul_rel *)

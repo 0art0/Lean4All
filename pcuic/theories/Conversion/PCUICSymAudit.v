@@ -181,13 +181,14 @@ Qed.
 
 Context (hCompleteA : CompleteAStatement Σ).
 
-Lemma const_univ_congr_of_completeness : const_univ_congr.
+Lemma const_univ_congr_of_completeness (vg : @PCUICIndSpine.telescope_chain_app_env cf) :
+  const_univ_congr.
 Proof using wfΣ hCompleteA.
   intros Γ c decl u u' wfΓ hd hu hu' hcmp.
   pose proof (ond := on_declared_constant wfΣ hd).
   destruct ond as (_ & s & hs & _). cbn in hs.
   pose proof (hspec := typing_univ_instance_congr_decl Σ [] decl.(cst_type)
-                (tSort s) c (ConstantDecl decl) u u' wfΣ
+                (tSort s) c (ConstantDecl decl) u u' vg wfΣ
                 (declared_constant_lookup_env (wfΣ := wfΣ) hd) hs hu hu' hcmp).
   cbn in hspec.
   (* the declared type is closed, so lifting it over [Γ] does nothing *)
@@ -207,9 +208,10 @@ Proof using wfΣ hCompleteA.
   cbn in hw. exact hw.
 Qed.
 
-Lemma hConstSym_of_completeness : ConstSymStatement Σ.
+Lemma hConstSym_of_completeness (vg : @PCUICIndSpine.telescope_chain_app_env cf) :
+  ConstSymStatement Σ.
 Proof using wfΣ hCompleteA.
-  exact (hConstSym_of_const_univ_congr const_univ_congr_of_completeness).
+  exact (hConstSym_of_const_univ_congr (const_univ_congr_of_completeness vg)).
 Qed.
 
 (* ========================================================================== *)

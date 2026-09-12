@@ -40,7 +40,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec
   PCUICWfUniverses PCUICUnivSubstitutionConv
-  PCUICRenameTyp PCUICContextConversionTyp PCUICUnivSubstitutionTyp.
+  PCUICRenameTyp PCUICContextConversionTyp PCUICUnivSubstitutionTyp
+  PCUICIndSpine PCUICValidity PCUICValidityFull.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -97,6 +98,30 @@ Context {Σ : global_env_ext} {wfΣ : wf_ext_wk Σ}.
 
 Local Definition wfΣ1 : wf Σ := wf_ext_wk_wf _ wfΣ.
 Local Existing Instance wfΣ1.
+
+(** VALIDITY, and the only thing it is used for: the two cases whose
+    [cumulSpec0] counterpart is sort-pinned where the typing rule is not.
+    [cumul_Lambda] and [cumul_LetIn] carry the sort of the codomain, which
+    [type_Lambda] and [type_LetIn] do not, so this file has to supply it and
+    only validity can.  Sections 116 to 118 of TO_REVIEW.md weigh the trade:
+    what it buys is that [PCUICCumulTyping.cumulSpec0_typing] no longer needs
+    validity at those two cases, and what it costs is this hypothesis, which
+    that same proof then needs at [cumul_Const] instead, through this file.
+
+    The hypothesis taken is not [validity_global Σ] but the ENVIRONMENT
+    QUANTIFIED residue [telescope_chain_app_env] of PCUICIndSpine.v, from
+    which PCUICValidityFull.v proves [validity_global] at every well formed
+    environment.  The reason is [typing_univ_instance_congr_decl] below: the
+    three rules that read a global declaration ([cumul_Ind],
+    [cumul_Construct], [cumul_Const]) instantiate this section at the
+    DECLARATION's own universes, not at the ambient ones, and validity at one
+    universe context says nothing about validity at another.  Every client of
+    typed conversion already carries [telescope_chain_app_env], so asking for
+    it here creates no assumption that was not already in the development. *)
+Context (vg : @telescope_chain_app_env cf).
+
+Local Definition gv : validity_global Σ :=
+  validity_global_of_telescope_chain (wfΣ := wfΣ1) vg.
 
 (** The two motives.  The conversion motive is trivial: this induction only
     ever recurses through [typing], and [type_Cumul]'s nested conversion
@@ -469,10 +494,13 @@ Proof using All.
     destruct X as [_ (sA & hA & _ & rA)].
     assert (Xs : lift_typing1 uic_conj Γ (Judge None A (Some sA) (Some na.(binder_relevance)))).
     { split; [exact tt|]. exists sA. now repeat split. }
+    destruct (validity_mod gv ht) as (_ & sB & hBs & _). cbn in hBs.
     cbn. eapply cumul_Lambda.
     + reflexivity.
     + exact (lt_ui (j := j_vass_s na A sA) (lt_fst Xs) cu).
     + exact (lt_univ_pred (s := sA) Xs _ _ _ cu cu' hcmp).
+    + pose proof (typing_subst_instance (wfΣ := wfΣ) cu hBs) as hBu.
+      rewrite subst_instance_cons in hBu. exact hBu.
     + specialize (iht _ _ _ cu cu' hcmp).
       now rewrite subst_instance_cons in iht.
   (* T5. type_LetIn.  Same sort-pinning as T4, plus the body's own congruence. *)
@@ -480,12 +508,15 @@ Proof using All.
     destruct X as [hb (sB & hB & _ & rB)].
     assert (Xs : lift_typing1 uic_conj Γ (Judge (Some b) B (Some sB) (Some na.(binder_relevance)))).
     { split; [exact hb|]. exists sB. now repeat split. }
+    destruct (validity_mod gv ht) as (_ & sA & hAs & _). cbn in hAs.
     cbn. eapply cumul_LetIn.
     + reflexivity.
     + exact (lt_ui (j := Judge (Some b) B (Some sB) (Some na.(binder_relevance)))
                    (lt_fst Xs) cu).
     + exact (hb.2 _ _ _ cu cu' hcmp).
     + exact (lt_univ_pred (s := sB) Xs _ _ _ cu cu' hcmp).
+    + pose proof (typing_subst_instance (wfΣ := wfΣ) cu hAs) as hAu.
+      rewrite subst_instance_cons in hAu. exact hAu.
     + specialize (iht _ _ _ cu cu' hcmp).
       now rewrite subst_instance_cons in iht.
   (* T6. type_App.  [cumul_App] carries the same paranoid premise as
@@ -605,11 +636,18 @@ Proof using All.
     + exact hbtys.
 
   (* T11. type_Proj.  [cumul_Proj]; the projection type moves by
-     [subst_instance_subst] and [subst_instance_two]. *)
+     [subst_instance_subst] and [subst_instance_two].  [cumul_Proj] is
+     sort-pinned where [type_Proj] is not, so the sort of the instantiated
+     projection type comes from validity, as at T4 and T5. *)
   - intros Γ p c ui mdecl idecl cdecl pdecl args isdecl hc ihc hlen u u' univs cu cu' hcmp.
-    cbn. rewrite subst_instance_subst subst_instance_two.
     assert (e : (c :: List.rev args)@[u] = c@[u] :: List.rev (args@[u]))
       by (cbn; f_equal; apply map_rev).
+    pose proof (hproj := type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args
+                           isdecl hc hlen).
+    destruct (validity_mod gv hproj) as (_ & sp & hsp & _). cbn in hsp.
+    pose proof (hspu := typing_subst_instance (wfΣ := wfΣ) cu hsp).
+    cbn in hspu. rewrite subst_instance_subst subst_instance_two e in hspu.
+    cbn. rewrite subst_instance_subst subst_instance_two.
     rewrite e.
     eapply cumul_Proj; tea.
     + rewrite map_length //.
@@ -764,6 +802,7 @@ End UnivInstanceCongr.
     [weaken_lookup_on_global_env'] rather than being assumed. *)
 Lemma typing_univ_instance_congr_decl {cf : checker_flags}
   (Σ : global_env_ext) Γ t A c decl u u' :
+  @telescope_chain_app_env cf ->
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
   (Σ.1, universes_decl_of_decl decl) ;;; Γ |- t : A ->
@@ -772,10 +811,10 @@ Lemma typing_univ_instance_congr_decl {cf : checker_flags}
   cmp_universe_instance (compare_universe (global_ext_constraints Σ) Conv) u u' ->
   @cumulSpec0 cf typing Σ Γ@[u] Conv t@[u] t@[u'] A@[u].
 Proof.
-  destruct Σ as [Σ0 φ]. intros wfΣ look h cu cu' hcmp.
+  destruct Σ as [Σ0 φ]. intros vg wfΣ look h cu cu' hcmp.
   unshelve eapply (typing_univ_instance_congr
                      (Σ := (Σ0, universes_decl_of_decl decl)) (univs := φ)
-                     cu cu' hcmp h).
+                     vg cu cu' hcmp h).
   split; [exact wfΣ|].
   eapply weaken_lookup_on_global_env'; tea.
 Qed.

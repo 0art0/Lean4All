@@ -38,8 +38,8 @@
       assumed: the premises of [gaps_iota_rhs] are exactly those of
       [type_Case], so the case expression itself is well typed and validity
       sorts its type.  Validity on this branch is [PCUICValidity.validity_mod]
-      modulo [validity_global], which is the section's first hypothesis and is
-      the same one [cumul_typing_gaps.gaps_validity] carries.
+      modulo [validity_global], which is the section's first hypothesis and
+      which [cumul_typing_gaps.gaps_validity_at] reads off that record.
 
     - the inversion of [tProj], for [gaps_proj_rhs]: only [type_Proj] and
       [type_Cumul] can conclude at a [tProj] subject, so the declaration, the
@@ -133,9 +133,10 @@ Section IotaRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** Validity, modulo its own residue at the five global heads.  This is
-    [PCUICValidity.validity_global], exactly the field
-    [cumul_typing_gaps.gaps_validity]; it is a hypothesis here so that this
-    file does not have to be placed after [PCUICValidityFull.v]. *)
+    [PCUICValidity.validity_global], exactly what
+    [cumul_typing_gaps.gaps_validity_at] reads off that record; it is a
+    hypothesis here so that this file does not have to be placed after
+    [PCUICValidityFull.v]. *)
 Context (hvalidity : validity_global Σ).
 
 Context (branch_spine_subst : branch_spine_subst_stmt Σ).

@@ -89,60 +89,6 @@ Proof.
   - exact IHtyping1.
 Qed.
 
-(** A well-typed PRODUCT has a SORT type, whatever type it was given.  Only
-    [type_Prod] and [type_Cumul] conclude at a product subject, and the first
-    already concludes at a sort, so the induction just replays it.  This is
-    the companion of [inversion_Prod_codom] that keeps both of [type_Prod]'s
-    premises instead of one, and it is what lets a telescope whose outermost
-    declaration is an ASSUMPTION be sorted for free; see
-    [PCUICIndSpine.rigid_telescope_sorted]. *)
-Lemma inversion_Prod_sorted {Σ : global_env_ext} {Γ na A B T} :
-  Σ ;;; Γ |- tProd na A B : T -> ∑ s, Σ ;;; Γ |- tProd na A B : tSort s.
-Proof.
-  intros H. depind H.
-  - eexists. now econstructor.
-  - exact IHtyping1.
-Qed.
-
-(** The binder judgement of a well-typed let-in.  Only [type_LetIn] and
-    [type_Cumul] conclude at a let-in subject, so the same plain induction as
-    [inversion_Prod_codom] gives it.
-
-    The BODY's sorting does NOT come out this way, and that is not an
-    oversight: [type_LetIn] types the body at an arbitrary [A], not at a sort,
-    and moving from that [A] to a sort means reading a chain from
-    [tLetIn na b B A] to [tSort s] backwards, which needs the body's own type,
-    hence validity, and section 122 of TO_REVIEW.md records the three routes to
-    it that do not work.  It is not assumed either:
-    [PCUICIndSpine.rigid_telescope_sorted] shows that for a RIGID telescope the
-    failure is confined to a telescope with no assumption at all, and such a
-    telescope never chain-converts to a product, so the case where the sort
-    would be needed does not arise.  Upstream gets the sort from
-    [PCUICSpine.type_it_mkProd_or_LetIn_inv], through confluence. *)
-Lemma inversion_LetIn_judge {Σ : global_env_ext} {Γ na b B t T} :
-  Σ ;;; Γ |- tLetIn na b B t : T -> lift_typing typing Σ Γ (j_vdef na b B).
-Proof.
-  intros H. depind H.
-  - assumption.
-  - exact IHtyping1.
-Qed.
-
-(** And the BODY of a well-typed let-in has a type, in the extended context.
-    Not a SORT type: [type_LetIn] types the body at an arbitrary [A] and
-    concludes at [tLetIn na b B A], so nothing here says that [A] is a sort,
-    and section 122 of TO_REVIEW.md explains why it cannot be made to.  What
-    consumes this is the ZETA STEP, [cumul_zeta], whose premise is exactly
-    this, and the all-definitions case of
-    [PCUICIndSpine.no_chain_all_def_telescope]. *)
-Lemma inversion_LetIn_body {Σ : global_env_ext} {Γ na b B t T} :
-  Σ ;;; Γ |- tLetIn na b B t : T ->
-  ∑ Tt, Σ ;;; Γ ,, vdef na b B |- t : Tt.
-Proof.
-  intros H. depind H.
-  - now eexists.
-  - exact IHtyping1.
-Qed.
-
 (** A [tLetIn] whose body is a type can be typed at that body's sort: the
     [cumul_zeta] step turns [type_LetIn]'s [tLetIn na b B (tSort s)] into
     [tSort s].  Used both by validity's [type_LetIn] case and by the
@@ -160,7 +106,9 @@ Proof.
   - exact (type_LetIn Σ Γ na b b_ty T (tSort s) hj hT).
   - exact (type_Sort Σ Γ s wfΓ wfs).
   - exact (cumul_zeta typing Σ Γ Cumul na b_ty (tSort s) b (tSort (Sort.super s))
-             hj (type_Sort Σ (Γ ,, vdef na b b_ty) s wfΓ' wfs)).
+             _ hj (type_Sort Σ (Γ ,, vdef na b b_ty) s wfΓ' wfs)
+             (type_Sort Σ (Γ ,, vdef na b b_ty) (Sort.super s) wfΓ'
+                (wf_sort_super wfs))).
 Qed.
 
 (** ** The obligation this branch cannot discharge.
@@ -592,14 +540,18 @@ Proof.
   - exact (type_LetIn_sort (lift_sorting_forget_univ hj) hcod).
   - eapply (cumul_Cumul typing Σ Γ Cumul _ _ (tLetIn na' t' ty' (tSort s2)) (tSort s2)
               (Sort.super s2)).
-    + exact (cumul_LetIn typing Σ Γ Cumul na' na t' t ty' ty (tSort s2) s codom codom
+    + exact (cumul_LetIn typing Σ Γ Cumul na' na t' t ty' ty (tSort s2) s _
+               codom codom
                (eq_sym hna) hj' hcvt'
                (cumul_Sym typing Σ Γ Conv ty ty' (tSort s) hcvty)
+               (type_Sort Σ (Γ ,, vdef na' t' ty') s2 wfΓ' wfs2)
                (cumul_Refl typing Σ (Γ ,, vdef na' t' ty') Conv codom (tSort s2) hcod')).
     + exact (type_Sort Σ Γ s2 wfΓ wfs2).
     + exact (cumul_zeta typing Σ Γ Cumul na' ty' (tSort s2) t' (tSort (Sort.super s2))
-               (lift_sorting_forget_univ hj')
-               (type_Sort Σ (Γ ,, vdef na' t' ty') s2 wfΓ' wfs2)).
+               _ (lift_sorting_forget_univ hj')
+               (type_Sort Σ (Γ ,, vdef na' t' ty') s2 wfΓ' wfs2)
+               (type_Sort Σ (Γ ,, vdef na' t' ty') (Sort.super s2) wfΓ'
+                  (wf_sort_super wfs2))).
 Qed.
 
 (** And the same two, with the codomain typing supplied by validity. *)

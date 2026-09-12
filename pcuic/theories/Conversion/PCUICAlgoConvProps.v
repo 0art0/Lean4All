@@ -178,7 +178,7 @@ Section RedAbsorption.
   (** (O2) iterated: a typed reduction sequence at a sort is a declarative
       cumulativity.  [cumul_Trans]'s [is_closed_context] side condition comes
       from the typing witness the sequence carries at each step. *)
-  Lemma red_typed_cumulSpec0 (hO2 : @Whred1CumulSpecStatement cf) {Γ s A B} :
+  Lemma red_typed_cumulSpec0_at (hO2 : Whred1CumulSpecAtStatement Σ) {Γ s A B} :
     red_typed typing Σ Γ (tSort s) A B ->
     Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s.
   Proof using wfΣ.
@@ -186,18 +186,121 @@ Section RedAbsorption.
     - now apply cumul_Refl.
     - eapply cumul_Trans; [|  |exact ih].
       + exact (wf_local_closed_context (typing_wf_local ht)).
-      + eapply cumul_Sym, cumul_Sym. exact (hO2 Σ wfΣ Γ t v (tSort s) ht r).
+      + eapply cumul_Sym, cumul_Sym. exact (hO2 Γ t v (tSort s) ht r).
+  Qed.
+
+  Lemma red_typed_cumulSpec0 (hO2 : @Whred1CumulSpecStatement cf) {Γ s A B} :
+    red_typed typing Σ Γ (tSort s) A B ->
+    Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s.
+  Proof using wfΣ. exact (red_typed_cumulSpec0_at (hO2 Σ wfΣ)). Qed.
+
+  (** The same at [Conv], which is what a retyping run BACKWARDS along the
+      reduction consumes through [cumul_Sym]. *)
+  Lemma red_typed_cumulSpec0_conv (hO2 : Whred1CumulSpecAtStatement Σ) {Γ s A B} :
+    red_typed typing Σ Γ (tSort s) A B ->
+    Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s.
+  Proof using wfΣ.
+    induction 1 as [t ht|t v u ht r _ ih].
+    - now apply cumul_Refl.
+    - eapply cumul_Trans; [| |exact ih].
+      + exact (wf_local_closed_context (typing_wf_local ht)).
+      + eapply cumul_Sym, cumul_Sym. exact (hO2 Γ t v (tSort s) ht r).
   Qed.
 
   (** Retyping along the type reduction of a [cc_red]. *)
-  Lemma retype_along_red (hO2 : @Whred1CumulSpecStatement cf) {Γ s A B} :
+  Lemma retype_along_red_at (hO2 : Whred1CumulSpecAtStatement Σ) {Γ s A B} :
     red_typed typing Σ Γ (tSort s) A B ->
     forall w, Σ ;;; Γ |- w : A -> Σ ;;; Γ |- w : B.
   Proof using wfΣ.
     intros r w hw.
     eapply type_Cumul; [exact hw| |].
     - exact (red_typed_target _ _ _ _ _ _ r).
-    - exact (red_typed_cumulSpec0 hO2 r).
+    - exact (red_typed_cumulSpec0_at hO2 r).
+  Qed.
+
+  Lemma retype_along_red (hO2 : @Whred1CumulSpecStatement cf) {Γ s A B} :
+    red_typed typing Σ Γ (tSort s) A B ->
+    forall w, Σ ;;; Γ |- w : A -> Σ ;;; Γ |- w : B.
+  Proof using wfΣ. exact (retype_along_red_at (hO2 Σ wfΣ)). Qed.
+
+  (** ** Typing read off the judgements
+
+    The left subject of a comparison is typed at the type the comparison
+    carries or infers.  These used to live in Conversion/PCUICAlgoConvEta.v;
+    they are here because Conversion/PCUICAlgoConvSound.v needs them too, at
+    [cn_Proj], and that file is upstream of the eta one.  They are stated at
+    the AT-form of (O2), which is all their proofs use and which a file that
+    has proved (O2) for its own environment can supply. *)
+
+  (** One [cc_red], then the retyping backwards along the type's reduction. *)
+  Lemma conv_check_subject_typed (hO2 : Whred1CumulSpecAtStatement Σ)
+    {Γ pb t u A} :
+    Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- t : A.
+  Proof using wfΣ.
+    intro h. depelim h.
+    eapply type_Cumul.
+    - exact (red_typed_source _ _ _ _ _ _ r0).
+    - eassumption.
+    - apply cumul_Sym. exact (red_typed_cumulSpec0_conv hO2 r).
+  Qed.
+
+  (** The left subject of a NEUTRAL comparison is typed at the type the
+      comparison infers.  This is what (O14) has to be applied to.  The seven
+      rules of [conv_ne] each carry exactly the premises of the matching rule
+      of [typing], which is what makes the induction go through with nothing
+      new: [cn_App], [cn_Case] and [cn_Proj] read their head's typing off the
+      [~W] premise, and the [red_typed] sequence inside that premise is what
+      the retyping moves it along. *)
+  Lemma conv_ne_subject_typed (hO2 : Whred1CumulSpecAtStatement Σ) :
+    forall Γ pb t u M, Σ ;;; Γ ⊢ t ~N[pb] u ▹ M -> Σ ;;; Γ |- t : M.
+  Proof using wfΣ.
+    fix aux 6. intros Γ pb t u M h. destruct h as
+      [ n A ht
+      | c decl ui ui' wfΓ hd hci hci' hcmp
+      | f f' a a' na A B s hprod hhead harg hnef hnef'
+      | ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
+        predctx ptm predctx' ptm'
+        hdecl hret hside hbrty hret' hside' hbrty' hp hc1 hc2 hbrs
+      | p c c' ui mdecl idecl cdecl pdecl args hdecl hlen hc
+      | mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwfx hwfx' hcv
+      | mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwfx hwfx' hcv ].
+    - (* cn_Rel: the rule's own typing premise *) exact ht.
+    - (* cn_Const *) now eapply type_Const.
+    - (* cn_App *)
+      depelim hhead.
+      eapply type_App;
+        [exact hprod| |exact (conv_check_subject_typed hO2 harg)].
+      eapply (retype_along_red_at hO2); [eassumption|].
+      match goal with
+      | hc : @conv_ne _ _ _ _ _ _ _ _ |- _ => exact (aux _ _ _ _ _ hc)
+      end.
+    - (* cn_Case *)
+      depelim hc1.
+      eapply type_Case; [exact hdecl|exact hret| |exact hside|exact hbrty].
+      eapply (retype_along_red_at hO2); [eassumption|].
+      match goal with
+      | hc : @conv_ne _ _ _ _ _ _ _ _ |- _ => exact (aux _ _ _ _ _ hc)
+      end.
+    - (* cn_Proj *)
+      depelim hc.
+      eapply type_Proj; [exact hdecl| |exact hlen].
+      eapply (retype_along_red_at hO2); [eassumption|].
+      match goal with
+      | hc : @conv_ne _ _ _ _ _ _ _ _ |- _ => exact (aux _ _ _ _ _ hc)
+      end.
+    - (* cn_Fix *)
+      eapply type_Fix; [exact wfΓ|exact hg|exact hnth|exact hty|exact hbod|exact hwfx].
+    - (* cn_CoFix *)
+      eapply type_CoFix; [exact wfΓ|exact hg|exact hnth|exact hty|exact hbod|exact hwfx].
+  Qed.
+
+  Lemma conv_ne_whnf_subject_typed (hO2 : Whred1CumulSpecAtStatement Σ)
+    {Γ pb t u M} :
+    Σ ;;; Γ ⊢ t ~W[pb] u ▹ M -> Σ ;;; Γ |- t : M.
+  Proof using wfΣ.
+    intro h. depelim h.
+    eapply (retype_along_red_at hO2); [eassumption|].
+    eapply conv_ne_subject_typed; eassumption.
   Qed.
 
   (** ** A [red_typed] sequence to a weak head normal form is unique

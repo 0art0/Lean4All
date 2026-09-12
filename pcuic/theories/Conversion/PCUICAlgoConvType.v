@@ -35,12 +35,11 @@
     - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v: a sort is never
       itself of an irrelevant sort.  Without it [cd_PI] could be the reason two
       TYPES are related, and then the relation between them carries nothing.
-    (Both "a constructor spine is not a type" and "a bare cofixpoint is not a
-      type" reduce to [arity_reach_not_sort] of PCUICRecordEta.v, and section
-      5 there derives THAT from the head view alone, so neither it nor
-      [NoCtorAtSortStatement] nor [CoFixTyStatement] is assumed, and nothing
-      is listed here for [cd_Construct] and [cd_CoFix] read as comparisons of
-      two types.)
+    - [arity_reach_not_sort] of PCUICRecordEta.v: the ONE residue that both "a
+      constructor spine is not a type" and "a bare cofixpoint is not a type"
+      reduce to, so [NoCtorAtSortStatement] and [CoFixTyStatement] are proved
+      here rather than assumed.  Same role as the previous item, for
+      [cd_Construct] and [cd_CoFix] read as comparisons of two types.
     - [RelSortUniqueStatement]: the relevance of the sort a term inhabits does
       not depend on which typing derivation is used.  This is what moves
       [cd_PI]'s [is_irrelevant] from the old type index to the new one.
@@ -76,7 +75,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICOpenStatements PCUICSoundnessOf
      PCUICValidityProj
      PCUICIndSpine.
-From MetaRocq.PCUIC Require Import PCUICOpenStatementsCore.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -97,33 +95,12 @@ Context (gaps : cumul_typing_gaps Σ).
 Context (hSort : @no_sort_at_sProp cf Σ)
         (hRelUniq : RelSortUniqueStatement Σ).
 
-(** What VALIDITY costs, and the only validity hypothesis of this section.
-    PCUICValidityFull.v runs the validity induction with [isType] as its
-    predicate, filling all five global head cases, so validity is no longer a
-    source of debt: what is left is [telescope_chain_app], one application step
-    down a telescope over a rigid codomain, which is injectivity of [tProd] for
-    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
-    park the same fact at other codomains.  (O10)'s
-    [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
-    neither of those is assumed. *)
-Context (hinj : @ChainTypeConstructorsInj_env cf).
-
-(** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
-    DERIVED from the two above rather than assumed: section 120 of
-    TO_REVIEW.md.  It is kept under its old name so that everything below
-    reads as it did. *)
-Let vg : @telescope_chain_app_env cf :=
-  @telescope_chain_app_env_of_inj cf hinj.
-
-(** Both "a constructor spine is not a type" and "a bare cofixpoint is not a
-    type" reduce to [arity_reach_not_sort] of PCUICRecordEta.v, section 4, and
-    that is DERIVED in section 5 there from Property 1 and its reduction half
-    alone: BOTH inputs to [arity_reach_not_sort_of] come out of the head view,
-    the product one by [ind_arity_upto_tProd_inv_of_inj] and the sort one by
-    [ind_arity_upto_not_sort_of_inj].  Section 121 of TO_REVIEW.md records the
-    wiring; [hArityReach] keeps the old name for the derived fact. *)
-Let hArityReach : @arity_reach_not_sort cf Σ :=
-  @arity_reach_not_sort_of_inj cf Σ wfΣ (hinj Σ wfΣ).
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4.  [NoCtorAtSortStatement] and
+    [CoFixTyStatement] are derived from it just below, so neither is
+    assumed. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
 
 (** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hConstr : NoCtorAtSortStatement Σ :=
@@ -141,6 +118,17 @@ Let hCoFixTy : CoFixTyStatement Σ :=
     own hypotheses, so that this file can apply them instead of restating
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
+
+(** What VALIDITY costs, and the only validity hypothesis of this section.
+    PCUICValidityFull.v runs the validity induction with [isType] as its
+    predicate, filling all five global head cases, so validity is no longer a
+    source of debt: what is left is [telescope_chain_app], one application step
+    down a telescope over a rigid codomain, which is injectivity of [tProd] for
+    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
+    park the same fact at other codomains.  (O10)'s
+    [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
+    neither of those is assumed. *)
+Context (vg : @telescope_chain_app_env cf).
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -164,12 +152,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hinj hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hinj hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The re-indexing premise of [cd_Construct] and of [cd_CoFix], composed with
     the type comparison the case is given.  Composing two conversions at a sort
@@ -586,9 +574,10 @@ Theorem algo_type_conversion {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
   (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ)
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
+  (hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ)
   (hCoFixReindex : @CoFixReindexEnvStatement cf)
   (hRelUniq : @RelSortUniqueEnvStatement cf)
-  (hinj : @ChainTypeConstructorsInj_env cf)
+  (vg : @telescope_chain_app_env cf)
   (hBeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hRelIdx : forall Σ : global_env_ext, wf Σ ->
       relevance_indices_independent Σ)
@@ -604,9 +593,8 @@ Theorem algo_type_conversion {cf : checker_flags}
 Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
-           (hRelUniq Σ wfΣ)
-           hinj
-           (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
+           (hRelUniq Σ wfΣ) (hArityReach Σ wfΣ)
+           vg (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
            (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ) hO14
            (hConstructReindex Σ wfΣ) (hCoFixReindex Σ wfΣ)
            (hProjIndices Σ wfΣ)

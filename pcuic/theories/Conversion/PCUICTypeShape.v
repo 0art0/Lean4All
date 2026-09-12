@@ -80,7 +80,6 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICCumulativitySpec PCUICTyping
      PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICSortRelevance
-     PCUICValidityCtor
      PCUICOpenStatements.
 
 Set Default Goal Selector "!".
@@ -131,13 +130,6 @@ Ltac ctor_clash :=
 Inductive ctor_spine_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Type :=
 | ct_decl ind i u mdecl idecl cdecl :
     declared_constructor Σ (ind, i) mdecl idecl cdecl ->
-    (* the declared type's own typing, which [type_Construct] has and
-       [validity_Construct] reads off it under no hypothesis at all.  Carried
-       for the reason [ct_app] carries the argument's: every construction of
-       this family has it, and carrying it is what lets the ZETA steps of a
-       telescope be built downstream, by [cumul_zeta], instead of assumed
-       through the reduction half of Property 1.  Section 125 of TO_REVIEW.md. *)
-    (∑ Ty, Σ ;;; Γ |- type_of_constructor mdecl cdecl (ind, i) u : Ty) ->
     ctor_spine_type Σ Γ (type_of_constructor mdecl cdecl (ind, i) u)
 (** The argument's TYPING is carried, and the product's sort with it.  Both
     are in scope at every [type_App] step of [typing_ctor_spine_type] below,
@@ -159,7 +151,7 @@ Arguments ct_conv {cf Σ Γ} [A B s].
 (** The whole of the typing side of [hConstr], in one induction.  Eleven of the
     fourteen rules are refuted by [ctor_clash]; the three that survive are
     exactly the three constructors of [ctor_spine_type]. *)
-Lemma typing_ctor_spine_type {cf} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T}
+Lemma typing_ctor_spine_type {cf} {Σ : global_env_ext} {Γ t T}
   (H : Σ ;;; Γ |- t : T) :
   forall i k u args, t = mkApps (tConstruct i k u) args -> ctor_spine_type Σ Γ T.
 Proof.
@@ -167,21 +159,18 @@ Proof.
   - (* type_App: the spine loses its last argument, and [ct_app] puts it back *)
     destruct (mkApps_tConstruct_eq_tApp (eq_sym Heq)) as [sp' [_ e]].
     eapply ct_app; [eassumption|eassumption|].
-    exact (IHtyping2 wfΣ i0 k0 u0 sp' e).
-  - (* type_Construct: the base case, with the declared type's typing read off
-       [validity_Construct], which needs nothing beyond [wf Σ] *)
-    eapply ct_decl; [eassumption|].
-    destruct (validity_Construct (wfΣ := wfΣ) a d c) as (_ & s0 & hs0 & _).
-    exists (tSort s0). exact hs0.
+    exact (IHtyping2 i0 k0 u0 sp' e).
+  - (* type_Construct: the base case, verbatim *)
+    eapply ct_decl; eassumption.
   - (* type_Cumul *)
-    exact (ct_conv (IHtyping1 wfΣ i0 k0 u0 sp Heq) c).
+    exact (ct_conv (IHtyping1 i0 k0 u0 sp Heq) c).
 Qed.
 
 (** So [hConstr] is this, and nothing else. *)
 Definition no_ctor_spine_type_at_sort {cf} (Σ : global_env_ext) : Type :=
   forall (Γ : context) (S : sort), ctor_spine_type Σ Γ (tSort S) -> False.
 
-Theorem no_constructor_at_sort_from {cf} {Σ : global_env_ext} {wfΣ : wf Σ} :
+Theorem no_constructor_at_sort_from {cf} {Σ : global_env_ext} :
   no_ctor_spine_type_at_sort Σ ->
   forall (Γ : context) i k u args S,
     Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False.
@@ -295,14 +284,11 @@ Qed.
     is what [ct_conv] needs. *)
 Definition ind_arity_upto (Γ : context) (T : term) : Type :=
   ∑ (Δ : context) (ind : inductive) (u : Instance.t) (l : list term),
-    (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l) : Ty)
-    × Chain Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) T.
+    Chain Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) T.
 
-Lemma ind_arity_upto_intro {Γ T} :
-  (∑ Ty, Σ ;;; Γ |- T : Ty) -> ind_arity T -> ind_arity_upto Γ T.
+Lemma ind_arity_upto_intro {Γ T} : ind_arity T -> ind_arity_upto Γ T.
 Proof.
-  intros hT [Δ [ind [u [l ->]]]]. exists Δ, ind, u, l.
-  split; [exact hT|apply chain_nil].
+  intros [Δ [ind [u [l ->]]]]. exists Δ, ind, u, l. apply chain_nil.
 Qed.
 
 (** With that, the residue of section 2 comes down to two no-confusion facts
@@ -335,13 +321,12 @@ Proof using wfΣ.
      discharged here, and [ct_conv] is one [chain_snoc]. *)
   assert (hinv : forall Γ' T, ctor_spine_type Σ Γ' T -> ind_arity_upto Γ' T).
   { intros Γ' T c.
-    induction c as [ind i u mdecl idecl cdecl declc hTy
+    induction c as [ind i u mdecl idecl cdecl declc
                    |na A B a s hprodty ha c IH|A B s c IH hc].
-    - exact (ind_arity_upto_intro hTy (ind_arity_type_of_constructor declc)).
+    - exact (ind_arity_upto_intro (ind_arity_type_of_constructor declc)).
     - exact (hprod Γ' na A B a s hprodty ha IH).
-    - destruct IH as [Δ [ind [u [l [hTel ch]]]]].
-      exists Δ, ind, u, l. split; [exact hTel|].
-      eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
+    - destruct IH as [Δ [ind [u [l ch]]]].
+      exists Δ, ind, u, l. eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
   exact (hns Γ S (hinv Γ (tSort S) h)).
 Qed.
 
@@ -512,9 +497,6 @@ Inductive cofix_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Type :=
 | cft_decl mfix idx decl :
     nth_error mfix idx = Some decl ->
     wf_cofixpoint Σ mfix ->
-    (* as at [ct_decl]: [type_CoFix]'s [All (on_def_type ...) mfix] gives this
-       at the [nth_error] index, so carrying it costs nothing *)
-    (∑ Ty, Σ ;;; Γ |- decl.(dtype) : Ty) ->
     cofix_type Σ Γ decl.(dtype)
 | cft_conv A B s :
     cofix_type Σ Γ A ->
@@ -530,11 +512,8 @@ Lemma typing_cofix_type {cf} {Σ : global_env_ext} {Γ t T}
   forall mfix idx, t = tCoFix mfix idx -> cofix_type Σ Γ T.
 Proof.
   induction H; intros mfix0 idx0 Heq; try discriminate Heq.
-  - (* type_CoFix, the base case: the definition's own type is typed by the
-       [All (on_def_type ...)] premise at the [nth_error] index *)
-    noconf Heq. eapply cft_decl; [eassumption|eassumption|].
-    pose proof (nth_error_all e a0) as hd.
-    destruct hd as (_ & s0 & hs0 & _). exists (tSort s0). exact hs0.
+  - (* type_CoFix, the base case, verbatim *)
+    noconf Heq. eapply cft_decl; eassumption.
   - (* type_Cumul *)
     exact (cft_conv (IHtyping1 mfix0 idx0 Heq) c).
 Qed.

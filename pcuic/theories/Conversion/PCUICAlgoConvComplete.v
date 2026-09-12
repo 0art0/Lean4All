@@ -79,7 +79,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICOpenStatements PCUICSoundnessOf
      PCUICValidityProj PCUICWhredSR
      PCUICIndSpine.
-From MetaRocq.PCUIC Require Import PCUICOpenStatementsCore.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -144,14 +143,7 @@ Let hSpecTyped : SpecTypedStatement Σ :=
     the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
     park the same fact at other codomains.  [validity_global] follows in the
     line just after. *)
-Context (hinj : @ChainTypeConstructorsInj_env cf).
-
-(** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
-    DERIVED from the two above rather than assumed: section 120 of
-    TO_REVIEW.md.  It is kept under its old name so that everything below
-    reads as it did. *)
-Let vg : @telescope_chain_app_env cf :=
-  @telescope_chain_app_env_of_inj cf hinj.
+Context (vg : @telescope_chain_app_env cf).
 
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
@@ -182,15 +174,10 @@ Context (hSort : @no_sort_at_sProp cf Σ).
     sorting derivation is used. *)
 Context (hRelUniq : RelSortUniqueStatement Σ).
 
-(** Both "a constructor spine is not a type" and "a bare cofixpoint is not a
-    type" reduce to [arity_reach_not_sort] of PCUICRecordEta.v, section 4, and
-    that is DERIVED in section 5 there from Property 1 and its reduction half
-    alone: BOTH inputs to [arity_reach_not_sort_of] come out of the head view,
-    the product one by [ind_arity_upto_tProd_inv_of_inj] and the sort one by
-    [ind_arity_upto_not_sort_of_inj].  Section 121 of TO_REVIEW.md records the
-    wiring; [hArityReach] keeps the old name for the derived fact. *)
-Let hArityReach : @arity_reach_not_sort cf Σ :=
-  @arity_reach_not_sort_of_inj cf Σ wfΣ (hinj Σ wfΣ).
+(** The ONE residue that both "a constructor spine is not a type" and "a bare
+    cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
+    PCUICRecordEta.v, section 4. *)
+Context (hArityReach : @arity_reach_not_sort cf Σ).
 
 (** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
     and [algo_impl_spec_whnf_of] of Conversion/PCUICSoundnessOf.v, which read
@@ -227,9 +214,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     Conversion/PCUICAlgoConvType.v at this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq
-      hinj
-      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
+      vg hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -275,7 +261,7 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
   @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 gaps hBeta hRelIdx hIotaIdx
-    hProd hInd hCase hProj hFix hinj hSort hNeTypeEqA hRelUniq
+    hProd hInd hCase hProj hFix vg hSort hNeTypeEqA hRelUniq hArityReach
     hProdChain hCtorParams hRecordProj hCtorSpine hO14
     hConstructReindex hCoFixReindex hProjIndices.
 
@@ -534,23 +520,27 @@ Qed.
 (** ** 3a. The nine reduction rules *)
 
 (** [cumul_beta], goal 17. *)
-Lemma complete_beta {Γ pb na A t a B} :
+Lemma complete_beta {Γ pb na A t a B sB} :
   lift_typing typing Σ Γ (j_vass na A) ->
   Σ ;;; Γ ,, vass na A |- t : B ->
+  (* the rule's new premise, mirrored here so that the (O8) induction can pass
+     it straight through: section 116 of TO_REVIEW.md *)
+  Σ ;;; Γ ,, vass na A |- B : tSort sB ->
   Σ ;;; Γ |- a : A ->
   Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤A[pb] t {0 := a} : B {0 := a}.
 Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
-  intros hj ht ha.
+  intros hj ht hB ha.
   apply complete_step; [now eapply cumul_beta|apply wh_beta].
 Qed.
 
 (** [cumul_zeta], goal 18. *)
-Lemma complete_zeta {Γ pb na A t a B} :
+Lemma complete_zeta {Γ pb na A t a B sB} :
   lift_typing typing Σ Γ (j_vdef na a A) ->
   Σ ;;; Γ ,, vdef na a A |- t : B ->
+  Σ ;;; Γ ,, vdef na a A |- B : tSort sB ->
   Σ ;;; Γ ⊢ tLetIn na a A t ≤A[pb] t {0 := a} : B {0 := a}.
 Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid.
-  intros hj ht.
+  intros hj ht hB.
   apply complete_step; [now eapply cumul_zeta|apply wh_zeta].
 Qed.
 
@@ -970,22 +960,26 @@ Qed.
     so [cc_red_prepend] closes it with one step on each side.  The
     specification rule's binder judgement is pinned at the sort [s], which
     [cd_eta_fun] does not ask for, so [lift_sorting_forget_univ] drops it. *)
-Lemma complete_Lambda {Γ pb na na' ty ty' codom s t t'} :
+Lemma complete_Lambda {Γ pb na na' ty ty' codom s s2 t t'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na ty s) ->
   Σ ;;; Γ ⊢ ty ≤S[Conv] ty' : tSort s ->
   Σ ;;; Γ ⊢ ty ≤A[Conv] ty' : tSort s ->
+  Σ ;;; Γ ,, vass na ty |- codom : tSort s2 ->
   Σ ;;; Γ ,, vass na ty ⊢ t ≤S[Conv] t' : codom ->
   Σ ;;; Γ ,, vass na ty ⊢ t ≤A[Conv] t' : codom ->
   Σ ;;; Γ ⊢ tLambda na ty t ≤A[pb] tLambda na' ty' t' : tProd na ty codom.
-Proof using wfΣ hO2 hSpecTyped hValid.
-  intros hna hj htyS htyA htS htA.
+Proof using wfΣ hO2 hSpecTyped.
+  intros hna hj htyS htyA hcod htS htA.
   destruct (hSpecTyped _ _ _ _ _ htS) as [htt htt'].
   pose proof (wfΓ' := typing_wf_local htt).
   destruct (hSpecTyped _ _ _ _ _
-              (cumul_Lambda typing Σ Γ pb na na' ty ty' codom s t t'
-                 hna hj htyS htS)) as [hL hL'].
-  destruct (hValid _ _ _ hL) as (sp & hP).
+              (cumul_Lambda typing Σ Γ pb na na' ty ty' codom s s2 t t'
+                 hna hj htyS hcod htS)) as [hL hL'].
+  (* The product's sort is [hcod]'s and [hj]'s, which the rule now carries, so
+     this is [type_Prod] rather than validity. *)
+  pose (sp := Sort.sort_of_product s s2).
+  pose proof (hP := type_Prod Σ Γ na ty codom s s2 hj hcod).
   (* The two eta expansions, typed at the codomain.  Both go through the SAME
      weakened product, since both lambdas are typed at [tProd na ty codom]. *)
   assert (hrel0 : Σ ;;; Γ ,, vass na ty |- tRel 0 : lift0 1 ty)
@@ -1077,7 +1071,7 @@ Qed.
     [complete_step], the induction hypothesis is at [Conv] and the conclusion
     at [pb], and (O6) covers the difference. *)
 Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement Σ)
-  {Γ pb na na' t t' ty ty' codom s u u'} :
+  {Γ pb na na' t t' ty ty' codom s s2 u u'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ
     (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
@@ -1085,17 +1079,21 @@ Lemma complete_LetIn (hLetSubst : ConvCheckSubstLetStatement Σ)
   Σ ;;; Γ ⊢ t ≤A[Conv] t' : ty ->
   Σ ;;; Γ ⊢ ty ≤S[Conv] ty' : tSort s ->
   Σ ;;; Γ ⊢ ty ≤A[Conv] ty' : tSort s ->
+  Σ ;;; Γ ,, vdef na t ty |- codom : tSort s2 ->
   Σ ;;; Γ ,, vdef na t ty ⊢ u ≤S[Conv] u' : codom ->
   Σ ;;; Γ ,, vdef na t ty ⊢ u ≤A[Conv] u' : codom ->
   Σ ;;; Γ ⊢ tLetIn na t ty u ≤A[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom.
-Proof using hrel hRefl wfΣ hSR hO2 hO4 hWhnfOf hSpecTyped hValid.
-  intros hna hj htS htA htyS htyA huS huA.
+Proof using hrel hRefl wfΣ hSR hO2 hO4 hWhnfOf hSpecTyped.
+  intros hna hj htS htA htyS htyA hcod huS huA.
   destruct (hSpecTyped _ _ _ _ _ htS) as [htt htt'].
   destruct (hSpecTyped _ _ _ _ _ huS) as [huu huu'].
   destruct (hSpecTyped _ _ _ _ _
-              (cumul_LetIn typing Σ Γ pb na na' t t' ty ty' codom s u u'
-                 hna hj htS htyS huS)) as [hLet hLet'].
-  destruct (hValid _ _ _ hLet) as (sl & hT).
+              (cumul_LetIn typing Σ Γ pb na na' t t' ty ty' codom s s2 u u'
+                 hna hj htS htyS hcod huS)) as [hLet hLet'].
+  (* The [tLetIn] type's sort is [hcod]'s, which the rule now carries, so this
+     is [type_LetIn_sort] rather than validity. *)
+  pose (sl := s2).
+  pose proof (hT := type_LetIn_sort (lift_sorting_forget_univ hj) hcod).
   pose proof (hzeta := wh_zeta Σ Γ na t ty codom).
   assert (rr : red_typed typing Σ Γ (tSort sl)
                  (tLetIn na t ty codom) (codom {0 := t}))
@@ -1448,7 +1446,7 @@ Lemma ne_to_ne_whnf {Γ pb t u B} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ B -> ∑ M, Σ ;;; Γ ⊢ t ~W[pb] u ▹ M.
 Proof using wfΣ hO2 hValid hWhnfOf.
   intro h.
-  assert (ht : Σ ;;; Γ |- t : B) by (eapply conv_ne_subject_typed; eassumption).
+  assert (ht : Σ ;;; Γ |- t : B) by (eapply (conv_ne_subject_typed (hO2 Σ wfΣ)); eassumption).
   destruct (hValid _ _ _ ht) as (s & hB).
   destruct (hWhnfOf Γ (tSort s) B hB) as (M & rB & wM).
   exists M. exact (cnw_red typing Σ Γ pb t u B M s h hB rB wM).
@@ -1505,7 +1503,7 @@ Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl vg hBeta hRelIdx
   intros wt wta h.
   destruct (inversion_App h) as (na & A & B0 & ht & ha & hret).
   destruct (hReflNe Γ t _ wt ht) as [C hne].
-  assert (hC : Σ ;;; Γ |- t : C) by (eapply conv_ne_subject_typed; eassumption).
+  assert (hC : Σ ;;; Γ |- t : C) by (eapply (conv_ne_subject_typed (hO2 Σ wfΣ)); eassumption).
   destruct (hNeTypeEqA Γ t (tProd na A B0) C wt ht hC) as [s' hcmp].
   destruct (conv_check_tProd_inv hcmp)
     as (C' & rC & wC' & [[eq1 | (na' & A' & B' & s1 & s2 & eq2 & eba & hdom
@@ -1520,7 +1518,7 @@ Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl vg hBeta hRelIdx
     + exact wta.
   - (* another product, with the two domains compared *)
     subst C'.
-    pose proof (@algo_impl_spec_check_of cf Σ wfΣ hinj hBeta hRelIdx hIotaIdx
+    pose proof (@algo_impl_spec_check_of cf Σ wfΣ vg hBeta hRelIdx hIotaIdx
                   hCtorParams hRecordProj hCtorSpine hO14) as hO3A.
     assert (hA' : Σ ;;; Γ |- A' : tSort s1)
       by exact (snd (hSpecTyped Γ Conv A A' (tSort s1)
@@ -2136,19 +2134,22 @@ Lemma complete_Proj
   (hProjIrrel : ProjIrrelevantStatement Σ)
   (hProjTyRed : ProjTypeRedStatement Σ)
   (hProjStep : ProjStepStatement Σ)
-  {Γ pb p c c' u mdecl idecl cdecl pdecl args} :
+  {Γ pb p c c' u mdecl idecl cdecl pdecl args s} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   #|args| = ind_npars mdecl ->
+  (* the sort [cumul_Proj] now carries; the specification hands it over, so
+     this direction only has to pass it on *)
+  Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
   Σ ;;; Γ ⊢ c ≤S[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
   Σ ;;; Γ ⊢ c ≤A[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
   Σ ;;; Γ ⊢ tProj p c ≤A[pb] tProj p c'
        : subst0 (c :: List.rev args) pdecl.(proj_type)@[u].
 Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4 hProdNe hShape.
-  intros hd hlen hcS hcA.
+  intros hd hlen hs hcS hcA.
   destruct (hSpecTyped _ _ _ _ _ hcS) as [hc hc'].
   destruct (hSpecTyped _ _ _ _ _
-              (cumul_Proj typing Σ Γ pb p c c' u mdecl idecl cdecl pdecl args
-                 hd hlen hcS)) as [hpc hpc'].
+              (cumul_Proj typing Σ Γ pb p c c' u mdecl idecl cdecl pdecl args s
+                 hd hlen hs hcS)) as [hpc hpc'].
   depelim hcA.
   rewrite (red_typed_at_whnf (hrel := hrel) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.

@@ -58,8 +58,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICSN PCUICNormal
      PCUICAlgoConv PCUICSortRelevance PCUICTypeShape PCUICRecordEta
-     PCUICOpenStatementsCore PCUICOpenStatements
-     PCUICInduction.
+     PCUICOpenStatements.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -130,11 +129,6 @@ Inductive cofix_spine_type {cf : checker_flags} (Σ : global_env_ext)
   (Γ : context) : term -> Type :=
 | cs_decl mfix idx decl :
     nth_error mfix idx = Some decl -> wf_cofixpoint Σ mfix ->
-    (* as at [ct_decl] and [cft_decl] of Conversion/PCUICTypeShape.v:
-       [type_CoFix]'s [All (on_def_type ...) mfix] gives this at the
-       [nth_error] index, and downstream it is what lets the telescope's zeta
-       steps be built rather than assumed.  Section 125 of TO_REVIEW.md. *)
-    (∑ Ty, Σ ;;; Γ |- decl.(dtype) : Ty) ->
     cofix_spine_type Σ Γ decl.(dtype)
 (** Same as [ctor_spine_type]'s [ct_app]: the argument's typing and the
     product's sort travel with the step. *)
@@ -159,10 +153,7 @@ Proof.
     exact (IHtyping2 mfix0 idx0 sp' e).
   - (* type_CoFix: the base case *)
     destruct sp as [|x sp _] using rev_ind;
-      [cbn in ecofix; noconf ecofix; eapply cs_decl;
-       [eassumption|eassumption
-       |pose proof (nth_error_all e a0) as hd;
-        destruct hd as (_ & s0 & hs0 & _); exists (tSort s0); exact hs0]|].
+      [cbn in ecofix; noconf ecofix; eapply cs_decl; eassumption|].
     rewrite mkApps_app in ecofix. cbn in ecofix. discriminate ecofix.
   - (* type_Cumul *)
     exact (cs_conv _ _ _ _ _ (IHtyping1 mfix0 idx0 sp ecofix) c).
@@ -339,18 +330,6 @@ Proof.
   - exact (IHtyping1 mfix0 n0 ecofix).
 Qed.
 
-(* ========================================================================== *)
-(** * Property 1 lives in PCUICOpenStatementsCore.v                          *)
-(*                                                                            *)
-(*  [type_hd_view], [ChainTypeConstructorsInj] and [ChainReductionComplete]    *)
-(*  were stated here.  They are open assumptions, so they belong in a          *)
-(*  statements file, and they had to move UPSTREAM for a second reason: the     *)
-(*  derivation they feed, [PCUICIndSpine.telescope_chain_app_of_inj], has to   *)
-(*  sit before PCUICValidityFull.v, which is where the first consumer of       *)
-(*  [telescope_chain_app_env] is.  Section 120 of TO_REVIEW.md records the      *)
-(*  move.  What is left here is everything PROVED from them.                   *)
-(* ========================================================================== *)
-
 Section Shape.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -418,10 +397,10 @@ Definition no_cofix_chain_to_sort : Type :=
 Lemma cofix_spine_type_arity_reach {Γ T} :
   cofix_spine_type Σ Γ T -> @arity_reach cf Σ Γ T.
 Proof using wfΣ.
-  induction 1 as [mfix idx decl hnth hwf hTy
+  induction 1 as [mfix idx decl hnth hwf
                  |na A B a s hprodty ha c IH|A B s c IH hc].
   - destruct (wf_cofixpoint_ind_arity hwf hnth) as [Δ [ind [u [l e]]]].
-    rewrite e in hTy |- *. exact (ar_arity _ _ _ _ _ hTy).
+    rewrite e. apply ar_arity.
   - eapply ar_app; [exact hprodty|exact ha|exact IH].
   - eapply ar_step; [exact IH|]. exists s. exact hc.
 Qed.
@@ -457,13 +436,13 @@ Proof using wfΣ.
   intros hns hprod Γ S h.
   assert (hinv : forall Γ' T, cofix_spine_type Σ Γ' T -> @ind_arity_upto cf Σ Γ' T).
   { intros Γ' T c.
-    induction c as [mfix idx decl hnth hwf hTy
+    induction c as [mfix idx decl hnth hwf
                    |na A B a s hprodty ha c IH|A B s c IH hc].
-    - exact (ind_arity_upto_intro hTy (wf_cofixpoint_ind_arity hwf hnth)).
+    - exact (ind_arity_upto_intro (wf_cofixpoint_ind_arity hwf hnth)).
     - exact (hprod Γ' na A B a s hprodty ha IH).
-    - destruct IH as [Δ [ind [u [l [hTel ch]]]]].
-      exists Δ, ind, u, l. split; [exact hTel|].
-      eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
+    - destruct IH as [Δ [ind [u [l ch]]]].
+      exists Δ, ind, u, l. eapply chain_snoc; [exact ch|].
+      exists (tSort s). exact hc. }
   exact (hns Γ S (hinv Γ (tSort S) h)).
 Qed.
 
@@ -505,53 +484,6 @@ Definition sort_chain_leq : Type :=
   forall Γ s0 S,
     sort_chain Σ Γ s0 (tSort S) -> compare_sort Σ Cumul s0 S.
 
-(** A [lam_type] family IS a chain out of some product; the family exists only
-    because the product is not known in advance. *)
-Lemma lam_type_chain {Γ T} : lam_type Σ Γ T -> ∑ na A B, Chain Σ Γ (tProd na A B) T.
-Proof using Type.
-  induction 1 as [na A B|A B s c IH hc].
-  - exists na, A, B. apply chain_nil.
-  - destruct IH as [na [A0 [B0 ch]]]. exists na, A0, B0.
-    eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc.
-Qed.
-
-(** [no_prod_chain_to_sort] from Property 1: the two endpoints are weak head
-    normal, a product and a sort, so the head view lands in its OFF DIAGONAL
-    and there is nothing there. *)
-Theorem no_prod_chain_to_sort_of_inj :
-  ChainTypeConstructorsInj Σ -> no_prod_chain_to_sort.
-Proof using wfΣ.
-  intros h Γ S lt.
-  destruct (lam_type_chain lt) as [na [A [B ch]]].
-  destruct (h Γ (tProd na A B) (tSort S) (whnf_tProd _ _ _ _ _) (whnf_tSort _ _ _) ch)
-    as [[[(s0 & s0' & e1 & _) | (na' & na'' & A' & A'' & B' & B'' & s1 & s2 & _ & e2 & _)]
-        | (i & u & u' & args & args' & e1 & _)] | [_ w']].
-  - discriminate e1.
-  - discriminate e2.
-  - destruct (mkApps_nisApp (eq_sym e1) eq_refl) as [e' _]. discriminate e'.
-  - exact (whne_tSort_False w').
-Qed.
-
-(** [sort_chain_leq] from the same: both endpoints are sorts, so the head view
-    lands in its sort case and hands back the universe comparison. *)
-Theorem sort_chain_leq_of_inj :
-  ChainTypeConstructorsInj Σ -> sort_chain_leq.
-Proof using wfΣ.
-  intros h Γ s0 S ch.
-  assert (chain : Chain Σ Γ (tSort s0) (tSort S)).
-  { clear h. induction ch as [|A B s c IH hc].
-    - apply chain_nil.
-    - eapply chain_snoc; [exact IH|]. exists (tSort s). exact hc. }
-  destruct (h Γ (tSort s0) (tSort S) (whnf_tSort _ _ _) (whnf_tSort _ _ _) chain)
-    as [[[(sa & sb & ea & eb & hcmp) | (na & na' & A & A' & B & B' & s1 & s2 & ea & _)]
-        | (i & u & u' & args & args' & ea & _)] | [w _]].
-  - noconf ea. noconf eb. exact hcmp.
-  - discriminate ea.
-  - exfalso. destruct (mkApps_nisApp (eq_sym ea) eq_refl) as [e' _]. discriminate e'.
-  - exfalso. exact (whne_tSort_False w).
-Qed.
-
-
 Theorem whnf_type_shape_of_reach
   (hReach : @arity_reach_not_sort cf Σ)
   (hLam : no_lambda_at_sort) :
@@ -562,23 +494,3 @@ Proof using wfΣ.
 Qed.
 
 End Shape.
-
-(* ========================================================================== *)
-(** * The reduction half, which needs relevance exclusivity                   *)
-(*                                                                            *)
-(*  [whred] is indexed by [relevance_exclusive], so this half lives in its own *)
-(*  section rather than widening [Shape]'s hypotheses and with them the closed *)
-(*  types of everything proved there.                                         *)
-(* ========================================================================== *)
-
-Section ShapeRed.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
-
-(** [telescope_whred_shape] moved to PCUICRecordEta.v, where the SHAPE reading
-    of injectivity down a telescope now lives: the earliest consumer of
-    [arity_reach_not_sort] is Conversion/PCUICAlgoConvType.v, upstream of this
-    file, so the derivation had to go upstream with it.  Section 121 of
-    TO_REVIEW.md records the move. *)
-
-End ShapeRed.

@@ -417,7 +417,7 @@ Proof.
     + now apply on_free_vars_subst1.
 
   (* --- 10. cumul_Lambda ---------------------------------------- proved -- *)
-  - intros Γ pb na na' ty ty' codom s t t' _ _ _ ih1 _ ih2 hΓ.
+  - intros Γ pb na na' ty ty' codom s s2 t t' _ _ _ ih1 _ _ ih2 hΓ.
     destruct (ih1 hΓ) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na ty))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -441,7 +441,7 @@ Proof.
     + now rewrite ha' hb'.
 
   (* --- 12. cumul_LetIn ----------------------------------------- proved -- *)
-  - intros Γ pb na na' t t' ty ty' codom s u u' _ _ _ ih1 _ ih2 _ ih3 hΓ.
+  - intros Γ pb na na' t t' ty ty' codom s s2 u u' _ _ _ ih1 _ ih2 _ _ ih3 hΓ.
     destruct (ih1 hΓ) as [ht [ht' hty]].
     destruct (ih2 hΓ) as [_ [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vdef na t ty))
@@ -515,7 +515,7 @@ Proof.
       rewrite forallb_app hindices /=. now rewrite hco.
 
   (* --- 14. cumul_Proj ------------------------------------------ proved -- *)
-  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args hdecl hlen _ ih hΓ.
+  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args s hdecl hlen _ _ ih hΓ.
     destruct (ih hΓ) as [hc [hc' hind]].
     rewrite on_free_vars_mkApps in hind. move/andP: hind => [] _ hind.
     repeat split => //=.
@@ -573,7 +573,7 @@ Proof.
     + exact (nth_error_all hnth (hdtype _ hty1)).
 
   (* --- 17. cumul_beta ------------------------------------------ proved -- *)
-  - intros Γ pb na A t a B hj hty hta hΓ.
+  - intros Γ pb na A t a B sB hj hty hBs hta hΓ.
     destruct hj as [_ (s & hAs & _)].
     destruct (Hty _ _ _ hΓ hAs) as [hA _].
     assert (hΓ' : is_closed_context (Γ ,, vass na A))
@@ -587,7 +587,7 @@ Proof.
     + now apply on_free_vars_subst1.
 
   (* --- 18. cumul_zeta ------------------------------------------ proved -- *)
-  - intros Γ pb na A t a B hj hty hΓ.
+  - intros Γ pb na A t a B sB hj hty hBs hΓ.
     destruct hj as [ha (s & hAs & _)]. cbn in ha.
     destruct (Hty _ _ _ hΓ hAs) as [hA _].
     destruct (Hty _ _ _ hΓ ha) as [hao _].

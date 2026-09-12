@@ -217,7 +217,7 @@ Proof.
                     (tSort (Sort.super (Sort.super a)))).
   { apply (cumul_Sym typing Σ Γ Cumul).
     exact (cumul_beta typing Σ Γ Conv na X (tSort (Sort.super a)) e
-             (tSort (Sort.super (Sort.super a))) hj hs1 he). }
+             (tSort (Sort.super (Sort.super a))) _ hj hs1 hs2 he). }
   exact (type_Cumul Σ Γ _ _ _ _ (type_Sort Σ Γ a wfΓ wfa) happ hbeta).
 Qed.
 

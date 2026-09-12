@@ -79,6 +79,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICIotaTyping PCUICOpenStatementsCore PCUICCumulTyping PCUICRenameTyp
      PCUICNormal PCUICAlgoConv
      PCUICAlgoConvSound PCUICSN PCUICWhnfProgress.
+From MetaRocq.PCUIC Require Import PCUICWfUniverses.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -221,7 +222,9 @@ Proof.
     + exact (substitution_let (wfΣ := wfΣ) hbody).
     + exact (type_LetIn_sort (wfΣ := wfΣ) hj hA0).
     + exact (cumul_Sym typing Σ Γ Cumul (tLetIn na b B A) (A {0 := b}) (tSort s)
-               (cumul_zeta typing Σ Γ Conv na B A b (tSort s) hj hA0)).
+               (cumul_zeta typing Σ Γ Conv na B A b (tSort s) _ hj hA0
+                  (type_Sort Σ (Γ ,, vdef na b B) s (typing_wf_local hA0)
+                     (typing_wf_sort wfΣ hA0)))).
 
   (* --- type_App: [wh_beta], [wh_fix], [wh_fix_arg], [wh_app] ------------- *)
   - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ g v r.
@@ -380,7 +383,9 @@ Qed.
 
 (** Every field of [whred_sr_gaps] is a statement that is already assumed
     elsewhere on this branch, so (O1) at [whred1] adds no debt of its own.
-    Ten fields are the fields of [cumul_typing_gaps] verbatim; [wsr_step_conv]
+    Ten fields are the fields of [cumul_typing_gaps] verbatim (validity
+    through [gaps_validity_at], which reads that record's environment
+    quantified field at this environment); [wsr_step_conv]
     is (O2), which [whred1_cumulSpec_gen] proves from validity,
     [beta_obligation], [relevance_indices_independent] and
     [iota_irrel_indices_independent]; [wsr_iota_irrel_indices] is the last of
@@ -392,10 +397,10 @@ Definition whred_sr_gaps_of_gaps
   (hbeta : beta_obligation Σ)
   (hrel : relevance_indices_independent Σ)
   (hirrel : iota_irrel_indices_independent Σ) : whred_sr_gaps Σ :=
-  {| wsr_validity := gaps_validity gaps ;
+  {| wsr_validity := gaps_validity_at (wfΣ := wfΣ) gaps ;
      wsr_step_conv := fun Γ t v A ht r =>
-       whred1_cumulSpec_gen Σ Γ t A ht wfΣ (gaps_validity gaps) hbeta hrel
-         hirrel v r ;
+       whred1_cumulSpec_gen Σ Γ t A ht wfΣ (gaps_validity_at (wfΣ := wfΣ) gaps)
+         hbeta hrel hirrel v r ;
      wsr_beta := fun Γ na A b a T ht =>
        snd (cumulSpec0_typing Σ wfΣ gaps Γ Conv (tApp (tLambda na A b) a)
               (b {0 := a}) T (hbeta Γ na A b a T ht)) ;

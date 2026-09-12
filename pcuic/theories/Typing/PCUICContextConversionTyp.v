@@ -600,7 +600,8 @@ Proof using wfΣ.
     + exact (ic2 _ h w).
 
   (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom s t t' eqna X c1 ic1 c2 ic2 Γ' h w.
+  - intros Γ pb na na' ty ty' codom s s2 t t' eqna X c1 ic1 hcod ihcod c2 ic2
+           Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na ty s)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na ty) h w (lift_sorting_forget_univ HA))
       as [wext hext].
@@ -608,6 +609,7 @@ Proof using wfΣ.
     + exact eqna.
     + exact HA.
     + exact (ic1 _ h w).
+    + exact (ihcod _ hext wext).
     + exact (ic2 _ hext wext).
 
   (* C11. cumul_Prod *)
@@ -622,7 +624,8 @@ Proof using wfΣ.
     + exact (ic2 _ hext wext).
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom s u u' eqna X c1 ic1 c2 ic2 c3 ic3 Γ' h w.
+  - intros Γ pb na na' t t' ty ty' codom s s2 u u' eqna X c1 ic1 c2 ic2
+           hcod ihcod c3 ic3 Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ')
                    (Judge (Some t) ty (Some s) (Some na.(binder_relevance))))
       by exact (lt_cc X h w).
@@ -633,6 +636,7 @@ Proof using wfΣ.
     + exact HA.
     + exact (ic1 _ h w).
     + exact (ic2 _ h w).
+    + exact (ihcod _ hext wext).
     + exact (ic3 _ hext wext).
 
   (* C13. cumul_Case *)
@@ -664,8 +668,10 @@ Proof using wfΣ.
     + exact (cumul_branches_cc Allbr hbrs h w).
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args isdecl hlen cc icc Γ' h w.
-    eapply cumul_Proj; [exact isdecl|exact hlen|exact (icc _ h w)].
+  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args sp isdecl hlen hps ihps
+      cc icc Γ' h w.
+    eapply cumul_Proj;
+      [exact isdecl|exact hlen|exact (ihps _ h w)|exact (icc _ h w)].
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -704,21 +710,23 @@ Proof using wfΣ.
     + exact (cumul_mfixpoint_cc wfc1 hmf h w).
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B X ht iht ha iha Γ' h w.
+  - intros Γ pb na A t a B sB X ht iht hB ihB ha iha Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass na A)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na A) h w HA) as [wext hext].
     eapply cumul_beta.
     + exact HA.
     + exact (iht _ hext wext).
+    + exact (ihB _ hext wext).
     + exact (iha _ h w).
 
   (* C18. cumul_zeta *)
-  - intros Γ pb na A t a B X ht iht Γ' h w.
+  - intros Γ pb na A t a B sB X ht iht hB ihB Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vdef na a A)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vdef na a A) h w HA) as [wext hext].
     eapply cumul_zeta.
     + exact HA.
     + exact (iht _ hext wext).
+    + exact (ihB _ hext wext).
 
   (* C19. cumul_rel *)
   - intros Γ pb i body decl wfΓ hnth hbody Γ' h w.

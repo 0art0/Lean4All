@@ -5377,923 +5377,309 @@ That is the trade to weigh: loosen the algorithmic rule and pay at (O3), or park
 new statement, uniqueness of neutral types up to whnf, which is not the one
 symmetry already pays for.
 
-### 116. Property 1 ported: injectivity and no confusion as ONE statement
-
-The owner pointed at Property 1 of Meven Lennon-Bertrand's *What Does It Take to
-Certify a Conversion Checker?* (FSCD 2025), and at its formal counterpart on
-CoqHott/logrel-coq's `fscd25` branch, as a stronger form of the injectivity this
-development assumes. It is stronger, and the way it is stronger is the point.
-
-**What the reference has.** One class with one field:
-
-    Class TypeConstructorsInj := {
-      ty_conv_inj Γ T T' (nfT : isType T) (nfT' : isType T') :
-        [Γ |- T ≅ T'] -> type_hd_view Γ nfT nfT' }
-
-where `type_hd_view` matches on the two head constructors, gives the arguments
-related on the diagonal, and gives `False` off it. So one statement carries
-injectivity AND no confusion, for every type constructor at once. Its companion
-`TypeReductionComplete` bridges arbitrary types to weak head normal ones, and
-this branch already has that in a stronger form: normalisation gives
-`WhnfOfStatement` for any well typed term, with no conversion needed.
-
-That also settles, from the other side, why section 112's rule-addition route
-was the wrong shape. The content is the off-diagonal as much as the diagonal,
-and a constructor of `cumulSpec0` can supply the diagonal and never the
-off-diagonal. The paper's abstract puts the same judgement positively:
-injectivity properties are "crucial and sufficient to certify most desirable
-properties of conversion checkers".
-
-**What is ported.** `type_hd_view` and `ChainTypeConstructorsInj` in
-Conversion/PCUICWhnfTypeShape.v. Four differences from the reference, each
-forced by this system rather than chosen:
-
-- the conversion carries a TYPE INDEX here, so the product case's
-  contravariance shows as the domain compared at `Conv` with the sides swapped
-  rather than as `[Γ |- A' ≅ A]`;
-- there are INDUCTIVE TYPES here and none there, so the head view has an
-  applied-inductive case, comparing the instances positionwise at `Conv` and the
-  spines pointwise, exactly as `cumul_Ind` does. That case is where inductive
-  cumulativity would have entered had it not been ruled out for Lean, and
-  `ind_telescope_chain_ind` is a weak shadow of it;
-- the four shapes are sort, product, applied inductive and neutral, which is
-  precisely what `WhnfTypeShapeStatement` classifies, so there is no case for a
-  lambda, a constructor spine, a bare cofixpoint or a primitive: none of those
-  is a type, and that is the content of that statement;
-- it is stated over a CHAIN, not a single conversion step. That is not
-  gold-plating: all five statements of section 113 are chain statements, and
-  re-deriving the endpoints' typing at each step in order to reduce it would
-  need `cumulSpec0_typing`, hence validity, hence the very facts being derived.
-  Section 111 found that circularity and it applies here unchanged.
-
-**Two of the five are derived from it**, which is the evidence that it does the
-work rather than merely restating it: `no_prod_chain_to_sort_of_inj` and
-`sort_chain_leq_of_inj`. Both are four lines. The sort case of the head view
-hands back the universe comparison `sort_chain_leq` wanted; the product-versus-
-sort pair lands in the off-diagonal, which is what `no_prod_chain_to_sort`
-wanted. `lam_type_chain` is the small bridge, turning the `lam_type` family into
-the chain it always was.
-
-**The other three want more work, and it is worth saying what.**
-`telescope_chain_app` and `ind_telescope_chain_ind` both have a TELESCOPE as
-their source, and `it_mkProd_or_LetIn Δ C` is a weak head normal form only when
-`Δ` has no let: with a let it zeta-steps. So those two need the source
-zeta-reduced first, which is why `ind_telescope_chain_ind` concludes
-`context_assumptions Δ = 0` among its outputs. `arity_reach_not_sort` then
-follows from `ind_arity_upto_not_sort` and `telescope_chain_app` by section 110's
-derivation.
-
-Both builds exit 0. `make checkclosure` reports nothing actionable, at 49
-conditional pairs rather than 46, the three new ones being the two derivations
-and the statement they rest on.
-
-One recurrence worth noting since it is now twice: the comment block for this
-section split a quoted title across the box border, which puts the `*)` inside an
-unterminated string, exactly the defect section 96 recorded and section 97 fixed
-in PCUICAlgoConvType.v. Do not put double quotes in these boxes.
-
-### 117. Three of the five, and what `telescope_chain_app` still wants
-
-Section 116 ported Property 1 and derived two of the five. This adds the
-reduction half and a third derivation, and says exactly what the remaining two
-need, which is not more assumption but more construction.
-
-**The reduction half.** `ChainReductionComplete` in a new `ShapeRed` section of
-Conversion/PCUICWhnfTypeShape.v: a chain between two types can be taken between
-their weak head normal forms. It is the reference's other class,
-`TypeReductionComplete`, and it lives in its own section because `whred` is
-indexed by `relevance_exclusive`, which `Shape` does not carry; putting it there
-would have widened the closed types of everything proved in that section.
-
-It has no typing hypothesis, and that is where it is stronger than the
-reference's, whose `isType` premises supply one. The consumers have none, by
-section 111.
-
-**The telescope lemma, which is why the remaining three were different.**
-`telescope_whred_shape` says the weak head normal form of
-`it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)` is either a product or that same
-inductive application with a spine of the same length, and in the second case
-`context_assumptions Δ = 0`. It needs no typing: `wh_zeta` is purely syntactic,
-so the induction is `ctx_length_rev_ind` on Δ, zeta-stepping past each
-definition and stopping at the first assumption.
-
-One thing had to be corrected in the statement. The first disjunct cannot say
-the telescope IS a product: with a definition outermost it is a `tLetIn`, which
-only REDUCES to one. Stating it over the weak head normal form rather than over
-the term is what makes the induction go through, and it is the same distinction
-the whole port turns on.
-
-**`ind_telescope_chain_ind` follows**, as `ind_telescope_chain_ind_of_inj` in
-PCUICConstructSpine.v. Reduce both ends, note the target was already normal, ask
-`telescope_whred_shape` what the source reduced to, and let the head view rule
-out the product; the inductive case then gives the inductive by `noconf` and both
-arities by `All2_length`.
-
-**What the last two want is construction, not assumption.**
-`telescope_chain_app`'s conclusion is not a fact about shapes but a
-`∑ T1, arity_spine Γ (it_mkProd_or_LetIn Δ C) [a] T1 × Chain Σ Γ T1 (B {0 := a})`:
-it has to BUILD an arity spine. The head view supplies the product the spine
-steps through, and `arity_spine_ass` and `arity_spine_def` are the steps, but
-assembling them is the work, and it is of a different kind from anything in this
-section. `arity_reach_not_sort` then follows from it by section 110's
-`arity_reach_not_sort_of_telescope`, so the two stand or fall together.
-
-So the count is three of five derived from one statement and its reduction half,
-with the remaining two blocked on a construction rather than on an assumption.
-
-Both builds exit 0, no `Admitted` in either file, and `make checkclosure` reports
-nothing actionable at 50 conditional pairs.
-
-Two notes on the tooling, since both cost time. `Conversion/PCUICWhnfTypeShape.v`
-does NOT import ssreflect, so `rewrite /X` and space-separated rewrites are
-unavailable there and `rewrite A, B` is needed; importing ssreflect into a file
-written without it would change `rewrite` under every existing proof. And
-`whnf_unique` leaves `wf Σ` and `relevance_exclusive Σ` shelved when applied by
-`eapply`, so a proof using it three times ends with six side goals and wants
-`Unshelve. all: assumption.`
-
-### 118. The arity spine construction is blocked by a DROPPED TYPING, not by injectivity
-
-I set out to build the arity spine `telescope_chain_app` asks for and did not.
-The obstruction is not the injectivity assumption, however stated: it is that
-the statement does not give the telescope's typing, and the construction cannot
-be done without it.
-
-**What the constructors demand.** The live `arity_spine`, the one of
-PCUICValidityCase.v, requires typing at every binder it steps through:
-
-    | arity_spine_ass na A B B' hd tl s :
-        Σ ;;; Γ |- tProd na A B : tSort s ->
-        Σ ;;; Γ |- hd : A ->
-        arity_spine Γ (B {0 := hd}) tl B' ->
-        arity_spine Γ (tProd na A B) (hd :: tl) B'
-
-and `arity_spine_def` likewise, through `lift_typing ... (j_vdef na a A)`.
-
-**What the statement gives.** `telescope_chain_app` hands over
-`rigid_concl C`, the chain, `Σ ;;; Γ |- tProd na A B : tSort s` for the TARGET
-product, and `Σ ;;; Γ |- a : A`. It says nothing about
-`it_mkProd_or_LetIn Δ C`, whose binders are exactly the ones the spine has to
-step through. So no amount of injectivity closes the gap: the ingredients are
-not among the inputs.
-
-**And the consumers have the typing.** This is the section 111 pattern for the
-fourth time, after `ct_app`, `ar_app`, `cs_app` in section 110 and `cstep` in
-section 111. Both consumers build the telescope from a DECLARATION:
-`ind_app_arity_spine_from_telescope` from `ind_type_arity decli`, an inductive's
-own arity, and `construct_app_arity_spine` from `type_of_constructor_shape
-declc`. Those are typed by `validity_Ind` and `validity_Construct`, which
-section 106 showed need nothing at all. The typing is in hand at both sites and
-the statement throws it away.
-
-**So the fix is a statement shape, and then the construction goes through.** Add
-`Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s'` to `telescope_chain_app`'s
-hypotheses. Then, with the head view and its reduction half:
-
-1. the chain's target is a product, so the telescope's own weak head normal form
-   cannot be the rigid codomain: `telescope_whred_shape` generalised to a rigid
-   `C` gives a product, and the head view kills the other case;
-2. the head view's product case relates the two domains contravariantly, so
-   `type_Cumul` retypes `a` at the telescope's domain, which is what
-   `arity_spine_ass` wants;
-3. its codomain component is a conversion under the binder, and
-   `substitution_cumulSpec0` of PCUICSubstitution.v, which is PROVED, substitutes
-   `a` into both sides to give the `Chain Σ Γ T1 (B {0 := a})` the conclusion
-   asks for.
-
-Step 2 additionally wants the two domains typed at a common sort. The reference
-gets that free from its `isType` premises; here the head view's product case
-should carry `Σ ;;; Γ |- A : tSort s1` and `Σ ;;; Γ |- A' : tSort s1`, which is
-faithful to it and is the same kind of strengthening as section 110's.
-
-None of that is speculative about the hard part: the injectivity content is
-supplied by the assumption already ported, and `substitution_cumulSpec0` is
-proved. What is left is the statement change, two consumer sites, and the
-assembly. `arity_reach_not_sort` then follows by section 110's derivation.
-
-I have not made that change. It touches an assumed statement that 21 sites
-depend on, and doing it at the end of a long session is how the positional
-argument breakages of sections 97 and 109 happened.
-
-### 119. The arity spine construction, done, and what it cost
-
-Section 118 said the construction was blocked by a dropped typing and that
-adding it would let the construction through. That is what happened, with one
-surprise: the assumption case and the empty telescope needed injectivity and
-nothing else, while the LET-IN case needed one further fact, and that fact is
-now the only thing between Property 1 and the statement.
-
-**What changed in the statements.**
-
-`type_hd_view`'s product case gained `lift_typing typing Σ Γ (j_vass_s na A s1)`,
-which is `cumul_Prod`'s OWN premise, so the case is now exactly the inversion
-of that rule. It is not decoration. `type_Cumul` asks for the target type at a
-sort and the conversion indexed by the SAME sort, so retyping the argument
-across the view's contravariant component is impossible while the domain's
-sort and the comparison's index are unrelated. Everything else in the view is
-unchanged, and the three derivations already reading it were unaffected, their
-patterns absorbing the new component in a trailing wildcard.
-
-`PCUICIndSpine.telescope_chain_app` gained `isType Σ Γ (it_mkProd_or_LetIn Δ C)`,
-and `PCUICPiInjectivity.arity_chain_app` the same at its sort codomain. The
-four analysis lemmas of that file that measure what the two statements contain,
-`arity_chain_app_sort_not_prod`, `arity_chain_app_tProd_inv`,
-`telescope_chain_app_ind_not_prod` and `telescope_chain_app_ind_tProd_inv`,
-each gained the premise at their own telescope, so the measurement is still of
-the statement as it now stands.
-
-**What the consumers had to do.** Both thread the typing through their
-inductions, which needs two new lemmas and no new assumption.
-`PCUICIndSpine.arity_spine_isType` says a spine that starts at a type ends at
-one: only the empty spine needs the hypothesis, since each stepping
-constructor already carries the typing of the binder it steps through, and the
-two steps substitute by `substitution_let` and `substitution0`. And the base
-cases are `validity_Ind` and `validity_Construct`, which section 106 showed
-need nothing at all. `construct_app_arity_spine` now also RETURNS the typing
-of where the spine arrived, since that is what the next application of the
-statement needs.
-
-**The split nobody had noticed.** `ind_arity_upto_tProd_inv` of
-Conversion/PCUICTypeShape.v was derived from `telescope_chain_app` in
-PCUICRecordEta.v. It cannot be any more, and the reason is worth keeping: that
-consumer has NO typing to give. Its telescope comes from `ar_arity`, whose
-telescope is arbitrary, and `ar_step` moves along a `cstep`, which carries no
-typing of its endpoints, so threading is not available at any price. What
-saves it is that it does not need the spine either: it asks only WHERE the
-step lands.
-
-So the two statements that looked like one fact are two readings of it, and
-they part company on exactly this. The SHAPE reading needs no typing; the
-SPINE reading needs it at every binder. Both are now proved from Property 1 in
-PCUICConstructSpine.v, and PCUICRecordEta.v keeps only the two hypothesis-taking
-theorems that were always there.
-
-**The three new theorems and their closed types.**
-
-    telescope_chain_app_of_inj
-      : wf Σ -> ChainTypeConstructorsInj -> LetInSortInvStatement Σ
-        -> telescope_chain_app Σ
-
-    ind_arity_upto_tProd_inv_of_inj
-      : wf Σ -> ChainTypeConstructorsInj -> relevance_exclusive Σ
-        -> ChainReductionComplete -> ind_arity_upto_tProd_inv
-
-    arity_reach_not_sort_of_inj
-      : wf Σ -> ChainTypeConstructorsInj -> relevance_exclusive Σ
-        -> ChainReductionComplete -> ind_arity_upto_not_sort
-        -> arity_reach_not_sort
-
-The spine reading does not use the reduction half at all, which is not an
-accident: its induction peels the telescope declaration by declaration, so the
-source is a product or a let-in on the nose at every step and never has to be
-reduced. The shape reading uses it, because there the telescope is handed over
-whole. The three steps of the spine reading are the ones section 118 predicted:
-the head view forces the shape, `type_Cumul` retypes the argument at the
-telescope's own domain along the contravariant component, and
-`substitution_cumulSpec0_0`, which is PROVED, substitutes the argument into the
-codomain comparison.
-
-**The one new assumption, and why it is not avoidable here.**
-`LetInSortInvStatement` of PCUICOpenStatementsCore.v:
-
-    forall Γ na b A D s,
-      Σ ;;; Γ |- tLetIn na b A D : tSort s ->
-      ∑ s', Σ ;;; Γ ,, vdef na b A |- D : tSort s'
-
-`arity_spine_def` asks for the let's body typed at a SORT in the extended
-context, and `type_LetIn` types it at an arbitrary type instead, concluding at
-`tLetIn na b A that_type`. Recovering the sort means reading a chain from that
-let-in to `tSort s` backwards, and the zeta step such a chain starts with needs
-the body's type to itself have a type, which is validity. The companion
-`tProd` case is PROVED, as `PCUICValidity.inversion_Prod_codom`, precisely
-because `type_Prod` already types the codomain at a sort and nothing has to be
-read backwards. Upstream has the let-in case as part of
-`PCUICSpine.type_it_mkProd_or_LetIn_inv`, through `ws_cumul_pb_LetIn_l_inv` and
-`ws_cumul_pb_Sort_r_inv`, both from confluence of the untyped reduction;
-PCUICSpine.v is not on this branch and neither is confluence.
-
-Three routes to it were tried and recorded here so they are not tried again.
-Reducing the let-in with the reduction half and reading the head view gives
-that the body's type, SUBSTITUTED, reduces to a sort, which does not type the
-body at a sort in the extended context. Lifting the chain from the outer
-context loses the let-bound variable. And decomposing the telescope
-declaration by declaration at the consumers instead, so that the premise is
-`wf_local Σ (Γ ,,, Δ)` with `isType Σ (Γ ,,, Δ) C`, moves the same obstruction
-to the base cases: `on_ind_body` has `onArity` and `ind_arity_eq` but no field
-giving `wf_local Σ (ind_params ,,, ind_indices)`, and getting it from the
-arity's typing is this same inversion, let-ins in the parameters included.
-
-Also added, and PROVED: `PCUICValidity.inversion_LetIn_judge`, the binder
-judgement of a well typed let-in, by the same plain induction as
-`inversion_Prod_codom`. Only the body's sorting is open.
-
-**Where this leaves the census.** `checkclosure` is clean at 51 conditional
-pairs, one more than before, and the new one is `LetInSortInvStatement`. The
-trade is one statement about a single let-in against a statement quantified
-over telescopes, codomains, products and arguments that 21 sites depend on,
-and the 21 now have a derivation to point at. Wiring it in at those sites is
-the obvious next move and was NOT done: it would replace
-`telescope_chain_app_env` by an environment-quantified Property 1, which lives
-in Conversion/PCUICWhnfTypeShape.v, and the build order has to be checked
-against PCUICValidityFull.v first, possibly needing the second statements file
-upstream that the convention allows.
-
-`arity_reach_not_sort`, which was the other half of the ask, now follows from
-Property 1 and its reduction half together with `ind_arity_upto_not_sort`, and
-that last one is about SORTS and not about products.
-
-### 120. Wiring the derivation in, and what the headline types say now
-
-Section 119 left `telescope_chain_app` derived from Property 1 but still
-assumed at 21 sites, because the derivation sat in PCUICConstructSpine.v and
-the first consumer, PCUICValidityFull.v, is upstream of it. That is now fixed,
-and the fix was mostly a question of where things live.
-
-**Build order, and where each piece had to go.** Topologically sorting
-`pcuic/.Makefile.rocq.d` puts the relevant files at
-
-    39 Conversion/PCUICNormal.v          (whnf, whne, whred)
-    48 PCUICSubstitution.v
-    49 PCUICValidity.v
-    50 PCUICOpenStatementsCore.v
-    59 Conversion/PCUICSortRelevance.v   (Chain, cstep)
-    60 PCUICValidityCase.v               (arity_spine)
-    62 PCUICIndSpine.v                   (telescope_chain_app)
-    65 PCUICValidityFull.v               (the first consumer)
-    79 Conversion/PCUICWhnfTypeShape.v   (where Property 1 was stated)
-    91 PCUICConstructSpine.v             (where the derivation was)
-
-so the STATEMENT had to reach a file before 62 and the DERIVATION a file
-between 62 and 65. Both moves were available, and neither needed a new file:
-
-- `type_hd_view`, `ChainTypeConstructorsInj` and `ChainReductionComplete` moved
-  to PCUICOpenStatementsCore.v, which is where open assumptions belong anyway
-  and which they had never been in. Its position at 50 is not a constraint on
-  them: `Conversion/PCUICNormal.v`, `Conversion/PCUICAlgoConv.v` and
-  `Conversion/PCUICSortRelevance.v` all have light requires and none of them
-  depends, even transitively, on PCUICValidity.v, PCUICSubstitution.v,
-  PCUICCumulTyping.v or on the statements file itself, so adding all three as
-  requires closes no cycle. Their positions at 59 and below were an artifact
-  of the topological tie-break, not of a real dependency.
-- The derivation moved to the end of PCUICIndSpine.v, next to the statement it
-  proves, as section 6 there. `Conversion/PCUICNormal.v` and
-  PCUICOpenStatementsCore.v joined that file's requires; everything else it
-  needs was already there.
-
-`Conversion/PCUICWhnfTypeShape.v` keeps everything PROVED from Property 1, and
-PCUICConstructSpine.v keeps the SHAPE reading, which is the one that uses the
-reduction half.
-
-**The 21 sites.** Each `Context (vg : @telescope_chain_app_env cf)` became
-
-    Context (hinj : @ChainTypeConstructorsInj_env cf)
-            (hlet : @LetInSortInv_env cf).
-    Let vg : @telescope_chain_app_env cf :=
-      @telescope_chain_app_env_of_inj cf hinj hlet.
-
-which is the device already used for `hSR` in AlgoConvComplete: keeping the old
-name as a `Let` means nothing below it changes, and `Proof using` clauses that
-listed `vg` still work, Rocq pulling the let's own dependencies in. The four
-theorems that took the fact as an explicit BINDER, `algo_type_conversion` and
-the three `O2`/`O3` restatements, took two binders instead and open with a
-`pose proof` of the derivation under the old name.
-
-What did have to change is every PLACE where the old section variable was
-passed POSITIONALLY: eighteen applications of `algo_impl_spec_check_of`,
-`algo_impl_spec_whnf_of`, `algo_impl_spec_all`, `whred1_cumulSpec`,
-`neutral_at_prod`, `algo_type_conversion` and the three `O2`/`O3` lemmas, where
-one argument became two. This is the hazard sections 97 and 109 record, and
-the only way to find them all is to let the build do it.
-
-PCUICValidityFull.v's four theorems still take
-`@telescope_chain_app_env cf` by name. That is deliberate: they say what
-validity COSTS, one application step down a telescope over a rigid codomain,
-and their callers now hand them the derived fact. No `Context` anywhere assumes
-that statement any more.
-
-**What the headline types say now.** For instance
-
-    assembled_algo_type_conversion
-      : forall cf,
-        ChainTypeConstructorsInj_env -> LetInSortInv_env ->
-        ... -> AlgoTypeConversionStatement
-
-in place of the single `telescope_chain_app_env` that stood there before, and
-the same for `algo_impl_spec_check_of` and its relatives. Validity's cost is
-now stated as Property 1 plus one let-in inversion, which is the point of the
-exercise: the printed type of a result is how one reads off what is left.
-
-**One change to `checkclosure.py`.** The script read hypotheses off `Context`
-sentences only, so a fact that has been wired in, where a `Context` becomes a
-`Let` applying a derivation, looked to it like an unconditional proof, and it
-reported `validity_global` as ACTIONABLE in four files. It now also reads
-`Let x : T := body` and `Definition x : T := body` as carrying whatever their
-bodies lean on, iterated to a fixpoint, so a local abbreviation for a derived
-fact inherits the conditionality of what it was derived from. The census is
-clean again at the same 2 structural and 51 conditional pairs as before the
-wiring, which is the check that the move changed no classification other than
-the one it was meant to.
-
-**Still assumed, and worth noting together.** `arity_reach_not_sort` is also
-derivable now, by `PCUICConstructSpine.arity_reach_not_sort_of_inj`, and is
-still assumed at the sites that take `hArityReach`. Wiring that one in is a
-third move of the same kind: `telescope_whred_shape` would have to leave
-Conversion/PCUICWhnfTypeShape.v at 79 for PCUICRecordEta.v at 72, since the
-earliest consumer is Conversion/PCUICAlgoConvType.v at 76. It also trades one
-hypothesis for two, `ChainReductionComplete_env` and `ind_arity_upto_not_sort`,
-so it is a gain in kind rather than in count: the second of those is about
-SORTS and not about products, and neither is derivable from anything here.
-
-### 121. Wiring `arity_reach_not_sort` in, and finding that its other half is free too
-
-The third move of the kind sections 119 and 120 describe. It was meant to be
-the cheapest, the derivation being already written, and it turned into the
-largest result of the three: the constructor-spine family costs Property 1 and
-its reduction half, and nothing else at all.
-
-**Where it had to go.** The earliest consumer of `arity_reach_not_sort` is
-`Conversion/PCUICAlgoConvType.v`, at position 76 in build order, while the
-derivation sat in PCUICConstructSpine.v at 91 and the `telescope_whred_shape`
-it needs in `Conversion/PCUICWhnfTypeShape.v` at 79. Both moved to
-PCUICRecordEta.v at 72, where `arity_reach_not_sort` and
-`arity_reach_not_sort_of` already lived, so the derivation now sits next to the
-statement it discharges, as section 5 of that file. Its requires gained
-`Conversion/PCUICNormal.v`, `PCUICInduction.v` and PCUICOpenStatementsCore.v,
-none of which closes a cycle.
-
-One detail worth recording because it cost a compile: PCUICRecordEta.v does NOT
-import ssreflect, and neither did PCUICWhnfTypeShape.v, so
-`telescope_whred_shape` moved verbatim; but `ind_arity_upto_tProd_inv_of_inj`
-came from PCUICConstructSpine.v, which DOES, and its one ssreflect rewrite,
-`rewrite subst_it_mkProd_or_LetIn subst_mkApps /= Nat.add_0_r in ch1`, had to
-be respelled in the stdlib dialect, with commas and a `cbn`.
-
-**The other half was free, and I nearly logged the opposite.** Section 120
-predicted this wiring would trade one hypothesis for two, `arity_reach_not_sort`
-going out and `ChainReductionComplete` with `ind_arity_upto_not_sort` coming in,
-a gain in kind and not in count. I wrote that down, then checked it against
-`checkclosure`, which disagreed, and looking for the reason showed the
-prediction was wrong at the source: `ind_arity_upto_not_sort` is ALSO an
-instance of the head view's off diagonal.
-
-It says that a telescope over an applied inductive does not chain-convert to a
-SORT. Its target is already weak head normal, so reduce the source with
-`ChainReductionComplete`, ask `telescope_whred_shape` what it became, and both
-answers are refuted by the head view: a product against a sort and an applied
-inductive against a sort are each off the diagonal. No typing enters anywhere,
-which is exactly why this one goes through where section 119's spine reading
-did not: `ind_arity_upto` carries no typing and does not need to.
-
-So both inputs to `arity_reach_not_sort_of` are now theorems,
-`ind_arity_upto_not_sort_of_inj` and `ind_arity_upto_tProd_inv_of_inj`, and
-
-    arity_reach_not_sort_of_inj
-      : wf Σ -> relevance_exclusive Σ -> ChainTypeConstructorsInj Σ
-        -> ChainReductionComplete Σ -> arity_reach_not_sort
-
-with `ind_arity_upto_not_sort` gone from the census as an assumption and its
-lift never needed.
-
-**The sites.** Five files took `Context (hArityReach : @arity_reach_not_sort cf
-Σ)` per environment and two took the lift. Each became
-
-    Context (hRed : ChainReductionComplete Σ).
-    Let hArityReach : @arity_reach_not_sort cf Σ :=
-      @arity_reach_not_sort_of_inj cf Σ wfΣ hrel (hinj Σ wfΣ) hRed.
-
-the same `Let` device as section 120, so nothing below changes. Two of the five,
-`Conversion/PCUICAlgoConvType.v` and `Conversion/PCUICAlgoConvSymFix.v`,
-declared `hArityReach` BEFORE the injectivity hypotheses the derivation needs,
-so the `hinj`/`hlet` block moved up in those two files. That is a section
-variable reordering, and it broke eleven POSITIONAL applications:
-`conv_type_conv` in four files, `neutral_at_prod`, `cumul_mfixpoint_swap`,
-`cn_Fix_sym` twice, `cn_CoFix_sym` twice, `algo_type_conversion` and the
-explicit-binder theorem itself. Sections 97, 109 and 120 all record the same
-hazard and the same remedy: let the build enumerate them.
-
-**What the headline types say now.** `assembled_algo_type_conversion` takes
-`ChainTypeConstructorsInj_env`, `LetInSortInv_env` and
-`ChainReductionComplete_env`, and mentions neither `arity_reach_not_sort` nor
-`ind_arity_upto_not_sort`. No `Context` anywhere assumes either. The only
-remaining mention of the first is `whnf_type_shape_of_reach`'s explicit
-hypothesis in `Conversion/PCUICWhnfTypeShape.v`, a derivation taking the fact
-by name, exactly like PCUICValidityFull.v's four.
-
-**The census, and what its number does and does not mean.** `checkclosure`
-reports 2 structural and 46 conditional pairs, down from 51. The arithmetic is
-worth spelling out, because the number is easy to misread. A pair is
-(statement, assuming file), and only statements that are BOTH proved somewhere
-and assumed somewhere produce pairs. `arity_reach_not_sort` was proved by
-`arity_reach_not_sort_of` (conditionally) and assumed in five files, hence five
-pairs; it is now assumed in none, so those five are gone.
-`ChainReductionComplete`, which replaces it, is assumed in five files and
-proved nowhere, so it produces no pairs at all. The count therefore fell by
-five while the number of open FACTS went from one to one. The pair count
-measures wiring that has not been done, not how much is open; section 113's
-list of names is what measures the latter.
-
-**Where that leaves the family.** Nothing. Both statements
-Conversion/PCUICTypeShape.v parked, `ind_arity_upto_not_sort` and
-`ind_arity_upto_tProd_inv`, are proved, and with them
-`NoCtorAtSortStatement`, `CoFixTyStatement`, `WhnfTypeShapeStatement` and
-`arity_reach_not_sort`. What Property 1 has now discharged, across sections 119
-to 121, is the whole of injectivity of `tProd` down a telescope in both its
-readings, validity's cost, and the constructor-spine family. What it has not
-discharged is `LetInSortInvStatement`, which is not about conversion at all.
-
-### 122. `LetInSortInvStatement` is gone, and the reason is that it was never needed
-
-Section 119 introduced it as the last thing between Property 1 and
-`telescope_chain_app`, and listed three routes to proving it that do not work.
-All three are still blocked. What was wrong was the framing: the statement was
-never what the construction needed, only what the construction as I had written
-it happened to ask for.
-
-**What it said, and why it is out of reach.** `arity_spine_def` wants the body
-of a let-in typed at a SORT in the extended context. `type_LetIn` types the
-body at an arbitrary `A` and concludes at `tLetIn na b B A`, so what a
-derivation of the telescope at a sort hands over is the body at some type plus
-a chain from `tLetIn na b B A` to the sort. Reading the sort back off that
-chain needs the zeta step, whose premise is that `A` itself has a type, which
-is validity, which is what the whole construction is for. The three routes
-section 119 records, reducing with the reduction half, lifting the chain into
-the extended context, and decomposing the telescope at the consumers, each fail
-for their own reason and are not worth re-trying.
-
-**What replaces it.** Two observations, neither of which needs anything new.
-
-The first is that the failure is CONFINED. `rigid_telescope_sorted` says that a
-telescope over a rigid codomain which has a type either has a SORT type or has
-no assumption at all:
-
-    rigid_telescope_sorted Δ : rigid_concl C ->
-      Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : T ->
-      (∑ s, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s)
-      + (context_assumptions Δ = 0)
-
-and the two cases that do not recurse carry it. An ASSUMPTION outermost makes
-the telescope a `tProd`, and `inversion_Prod_sorted`, proved by the same plain
-induction as `inversion_Prod_codom`, sorts a product whatever type it was
-given, because `type_Prod` already concludes at a sort. The EMPTY telescope is
-the right disjunct outright, with no typing used at all. Only a DEFINITION
-outermost recurses, and there `type_LetIn_sort` puts the let back together once
-the body is sorted, the body being a shorter telescope.
-
-The second is that the right disjunct is HARMLESS.
-`no_chain_all_def_telescope` says that a telescope over a rigid codomain with
-no assumption never chain-converts to a product: zeta-step the chain forward
-declaration by declaration, which `cumul_zeta` does from the let's own
-judgement and ANY typing of its body, exactly what `inversion_LetIn_judge` and
-`inversion_LetIn_body` give, and the empty telescope at the end is the head
-view's off diagonal, which `rigid_concl_no_chain_tProd` already refuted. No
-sorting anywhere, and no reduction either.
-
-So in the let-in case of `telescope_chain_app_of_inj` the construction asks
-`rigid_telescope_sorted` about the BODY, in the extended context. Sorted, and
-`arity_spine_def` steps through as before. Not sorted, and the telescope has no
-assumption, so the chain the statement was handed does not exist and there is
-nothing to build. The statement is not proved; the case where it was wanted is
-shown not to arise.
-
-**The premise weakened, too.** `telescope_chain_app` asked for
-`isType Σ Γ (it_mkProd_or_LetIn Δ C)`; it now asks only for
-`∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : Ty`, since a sort type is exactly
-what is no longer available in general. That is WEAKER, so every consumer got
-easier: `arity_spine_isType` became `arity_spine_welltyped`, at the same three
-cases, and the two threading inductions now carry a type rather than a sort,
-taking it from `validity_Ind` and `validity_Construct` by projecting the sort
-out of their `isType`. Note that `welltyped` of PCUICTyping.v could not be used
-for this: it is an inductive in `Prop` whose field is in `Type`, so eliminating
-it into the `∑`-type the conclusion lives in is not allowed.
-
-**The closed type, which is the whole point.**
-
-    telescope_chain_app_of_inj
-      : wf Σ -> ChainTypeConstructorsInj Σ -> telescope_chain_app Σ
-
-Property 1 and nothing else. And `assembled_algo_type_conversion` opens with
-`ChainTypeConstructorsInj_env ->` where four commits ago it opened with
-`telescope_chain_app_env ->`.
-
-**Where this leaves the four sections.** Across 119 to 122, Property 1 has
-discharged: injectivity of `tProd` down a telescope in its SPINE reading, which
-is validity's entire cost; the same in its SHAPE reading,
-`ind_arity_upto_tProd_inv`; `ind_arity_upto_not_sort`; and therefore
-`arity_reach_not_sort`, `NoCtorAtSortStatement`, `CoFixTyStatement` and
-`WhnfTypeShapeStatement`. What the whole group costs is `ChainTypeConstructorsInj`
-and, for the constructor-spine half alone, `ChainReductionComplete`. Both are
-the reference's own two classes, ported in section 116.
+### 116. Can typing premises in `cumulSpec0` make presupposition validity-free? Partly, and the limit is a principle
+
+Your suggestion, checked by implementing it. The answer is that it works for
+two of the five places validity enters, is BLOCKED for the other three, and
+the thing that blocks it turns out to be the reason the mirror convention
+exists in the first place.
+
+**Where validity enters presupposition.** `cumulSpec0_typing` of
+PCUICCumulTyping.v is proved modulo `cumul_typing_gaps`, whose first field is
+`validity_global`, and that field is consumed in exactly five places:
+
+- the LEFT halves of `cumul_beta` and `cumul_zeta`, which need the codomain
+  sorted in order to apply `type_App` and `type_LetIn` plus one `type_Cumul`;
+- the RIGHT halves of `cumul_Lambda` and `cumul_LetIn`, which need the sort of
+  the product the conclusion is at, to retype the primed side;
+- `cumul_Proj`, which needs the sort the two projection types are compared at.
+
+**The pilot, on `cumul_Lambda`, your own example.** Adding
+`typing Σ (Γ ,, vass na ty) codom (tSort s2)` to the rule does exactly what you
+predicted: `PCUICValidity.cumul_Lambda_right` already takes that premise and is
+already proved, so the presupposition case closes by calling it instead of
+`cumul_Lambda_right_validity`, and validity is gone from that case. The change
+carried cleanly through `cumulSpec0_ind_all`, `convSpec0_ind_all`,
+`cumulSpec0_rect`, the combined `typing_cumulSpec0_ind` of PCUICCumulSize.v,
+the derivation-size function, and the stability files for renaming,
+instantiation, context conversion and free variables. In each of those the new
+premise is the old one transported by the same operation, which is what those
+files are for.
+
+**Where it stops.** `Typing/PCUICUnivInstanceCongr.v` rebuilds EVERY rule of
+`cumulSpec0` from the corresponding TYPING derivation: it is the typed
+universe-instance congruence, and it is what `cumul_Const`'s right half needs
+in the presupposition proof. At its `type_Lambda` case the available data is
+`lift_typing typing Σ Γ (j_vass na A)` and `Σ ;;; Γ ,, vass na A |- t : B`, and
+that is all `type_Lambda` has. There is no sort for `B`, and no induction
+hypothesis gives one, `B` not being a subterm that the induction types.
+Getting it there means validity at a strict subterm, hence validity proved
+simultaneously with the congruence, hence validity's own residue. So the
+change RELOCATES the dependency instead of removing it, and the file it
+relocates it into is upstream of the one it was removed from.
+
+**The principle, which is the useful part.** The enrichment is free exactly
+when the corresponding `type_*` rule ALREADY carries the same data, because
+the universe-instance congruence has to rebuild each conversion rule out of
+that typing rule's premises and nothing else. `cumul_App` is the positive
+case: it carries `Σ ;;; Γ |- tProd na A B : tSort s` and so does `type_App`,
+which is why that premise costs nothing anywhere. `cumul_Lambda`,
+`cumul_LetIn` and `cumul_Proj` are the negative cases: `type_Lambda` and
+`type_LetIn` do not sort their codomains and `type_Proj` does not sort the
+substituted projection type.
+
+So the standing convention, repair `cumulSpec0` by mirroring the corresponding
+`type_*` rule, is not a matter of taste. It is forced: going beyond the mirror
+makes the universe-instance congruence unprovable without validity, and going
+below it makes presupposition unprovable without validity. The mirror is the
+fixed point.
+
+**What is still worth doing, and what it buys.** Two of the five uses are not
+blocked. No typing rule produces a redex, so
+`Typing/PCUICUnivInstanceCongr.v` never builds `cumul_beta` or `cumul_zeta`, a
+grep confirms it contains neither; their other construction sites are the
+stability files, which transport, and PCUICValidity.v, PCUICRecordEta.v,
+PCUICValidityCase.v, PCUICFirstorder.v and PCUICPiInjectivity.v, where the
+body in question is a sort already or is typed on the spot. Enriching those
+two rules with the codomain's sort removes two of the five validity uses at no
+cost, and it is a faithful move by the criterion above, since there is no
+`type_*` rule to be below.
+
+It does not break the cycle. With `cumul_Lambda`, `cumul_LetIn` and
+`cumul_Proj` still needing it, presupposition still needs validity, validity
+still needs `IndParamsStatement` at its projection case, and that still needs
+the parameter subslet, hence one application step down a telescope over a
+rigid codomain. Everything continues to funnel into that one statement, and
+this investigation is a second, independent confirmation that it is the right
+place to spend effort: it is not merely one of five parked facts, it is the
+only thing between this branch and a validity-free presupposition, which is
+what the reference's architecture needs.
+
+Nothing was committed to the code. The pilot was reverted, the tree is
+unchanged, and the decision recorded here is: mirror the typing rules, enrich
+`cumul_beta` and `cumul_zeta` only, and do not enrich the congruences.
+
+### 117. `cumul_beta` and `cumul_zeta` carry the body's type sort: two of the five validity uses are gone
+
+Section 116's criterion says the enrichment is free for a rule that no
+`type_*` rule has to be rebuilt into. The two redex rules are exactly those,
+and this is the change.
+
+**What the rules say now.** `cumul_beta` gains `typing Σ (Γ ,, vass na A) B
+(tSort sB)` and `cumul_zeta` gains `typing Σ (Γ ,, vdef na a A) B (tSort sB)`,
+in each case the sort of the type the body is typed at.
+
+**What it buys.** The left halves of cases 17 and 18 of
+`PCUICCumulTyping.cumulSpec0_typing` no longer touch validity. At `cumul_beta`
+the half is `type_App`'s paranoid premise `Σ ;;; Γ |- tProd na A B : tSort s`,
+which `type_Prod` now builds from the rule's own two premises; at `cumul_zeta`
+it is `type_LetIn` followed by one `type_Cumul` along a nested zeta step, and
+both the step's second premise and `type_Cumul`'s sort come from the new
+premise and `substitution_let`. So `(G1)` is consumed in three places rather
+than five, and the per-case table in that file now reads `closed closed` for
+both rules.
+
+**What it cost.** Nothing that needed a new hypothesis. The construction sites
+divide into three kinds, and each was already carrying what the premise wants:
+
+- the stability files transport it, as they transport every other premise:
+  `Typing/PCUICRenameTyp.v`, `PCUICInstTyp.v`, `PCUICContextConversionTyp.v`,
+  `PCUICUnivSubstitutionTyp.v` and `Conversion/PCUICOnFreeVarsSpec.v` each
+  needed one more induction-hypothesis application, built the same way as the
+  body's;
+- the sites where the body's type is literally a sort supply `type_Sort`:
+  `PCUICValidity.v` twice, `PCUICValidityCase.v`, `PCUICRecordEta.v`,
+  `Conversion/PCUICSortRelevance.v` and `PCUICPiInjectivity.v`, the last being
+  the beta-redex counterexample of section 111, whose product is closed and
+  sorted on the spot;
+- the sites that already had validity in hand pass what they already
+  destructed: `Conversion/PCUICAlgoConvSound.v` and
+  `Conversion/PCUICWhredSR.v` both obtain the body's type at a sort from
+  `validity_mod` two lines above the rule they build, so the premise is free
+  there and their validity use is unchanged.
+
+Two further places needed the premise mirrored rather than supplied.
+`Conversion/PCUICAlgoConvSubst.cumulSpec0_beta_app`, the beta detour used at
+three arguments, gained it as a hypothesis and its four call sites pass either
+the sort typing they already build or the `hT` already in scope. And
+`complete_beta` and `complete_zeta` of Conversion/PCUICAlgoConvComplete.v,
+which are the (O8) cases for these two rules, gained it too: the
+specification's rule is now smaller, so the completeness direction gets the
+premise handed to it and only has to pass it on.
+
+Also touched, mechanically: the three induction principles of
+PCUICCumulativitySpec.v, the combined `typing_cumulSpec0_ind` of
+PCUICCumulSize.v, and the derivation-size function, where both new premises
+are counted in the measure exactly as `cumul_App`'s typing premise already
+was.
+
+**What it does not buy.** The cycle stands. `cumulSpec0_typing` still consumes
+validity at `cumul_Lambda`, `cumul_LetIn` and `cumul_Proj`, and section 116
+explains why those three cannot be treated this way: they are congruences, and
+`Typing/PCUICUnivInstanceCongr.v` must rebuild each one out of the
+corresponding `type_*` rule's premises, which do not include the sort. So
+presupposition still needs validity, validity still needs
+`IndParamsStatement` at its projection case, and that still needs one
+application step down a telescope over a rigid codomain.
 
 `checkclosure` is unchanged at 2 structural and 46 conditional pairs, which is
-the right answer: `LetInSortInvStatement` was assumed in no file that also
-proved it, so it never contributed a pair, and removing it changes no count.
-Section 121 said the pair count measures wiring not yet done rather than how
-much is open, and this is the same lesson from the other side.
+right: no statement left or entered the census, only the number of places one
+field of a record is read.
 
-### 123. Wiring `ind_telescope_chain_ind` in, which was the last of the four
+### 118. `cumul_Lambda` and `cumul_LetIn` carry the codomain's sort: the two congruence uses of validity move, and the specification shrinks
 
-The smallest of the four wirings, because the derivation had been written in
-section 116 and never used: `ind_telescope_chain_ind_of_inj` proves injectivity
-of applied inductive types from Property 1 and its reduction half, and sat in
-PCUICConstructSpine.v beside the statement while both consumers, a few hundred
-lines further down the same file, went on assuming it.
+Section 116 classified these two rules as the NEGATIVE cases of the mirror
+principle: `type_Lambda` and `type_LetIn` do not sort their codomain, so
+`Typing/PCUICUnivInstanceCongr.v`, which has to rebuild every rule of
+`cumulSpec0` out of the corresponding typing derivation, cannot produce the
+premise for free. The owner asked for the change anyway. It is done, the tree
+builds, and this is the accounting.
 
-**No move was needed.** Both sites are in PCUICConstructSpine.v itself, after
-the derivation, so unlike sections 120 and 121 nothing had to travel. What the
-sites are:
+**What the rules say now.** `cumul_Lambda` gains `typing Σ (Γ ,, vass na ty)
+codom (tSort s2)` and `cumul_LetIn` gains `typing Σ (Γ ,, vdef na t ty) codom
+(tSort s2)`. In both cases that is the sort of the type the two bodies are
+compared at, and it is exactly the premise `cumul_Lambda_right` and
+`cumul_LetIn_right` of `PCUICValidity.v` already took.
 
-- `construct_ind_ind_eq`, the central fact, took `telescope_chain_app Σ` and
-  `ind_telescope_chain_ind Σ` as explicit binders;
-- section 7's `Section NoBlockObligations`, which discharges the three redex
-  obligations of Conversion/PCUICNoBlock.v, took the same two as `Context`.
+**What it buys, and it is more than the case count.** Cases 10 and 12 of
+`PCUICCumulTyping.cumulSpec0_typing` are now validity-free: the right halves
+call `cumul_Lambda_right` and `cumul_LetIn_right` directly instead of their
+`_validity` wrappers. Only case 14 (`cumul_Proj`) still reads validity in that
+file directly. Downstream, the two (O8) cases `complete_Lambda` and
+`complete_LetIn` of `Conversion/PCUICAlgoConvComplete.v` lost their `hValid`
+use as well: the product's sort is now `type_Prod` applied to the rule's own
+two premises, and the let-in type's sort is `type_LetIn_sort` applied to the
+new one, where both used to destruct validity at the term the rule concludes
+about. Taken with section 117, four of the original five direct validity uses
+in presupposition are gone, and the specification is smaller in the sense that
+matters for the specification-implies-algorithm direction: fewer premises that
+the algorithmic side has to reconstruct.
 
-Both now take `relevance_exclusive Σ`, `ChainTypeConstructorsInj Σ` and
-`ChainReductionComplete Σ` instead, and `construct_ind_ind_eq` opens with two
-`pose proof`s of the derivations under the old names, so its body is unchanged.
-Relevance exclusivity is there because `whred` is indexed by it, and it is what
-the reduction half of Property 1 is stated over.
+**What it cost, stated plainly.** `Typing/PCUICUnivInstanceCongr.v` now takes
+validity. Its `type_Lambda` and `type_LetIn` cases destruct
+`validity_mod gv ht` at the rule's body premise and feed the resulting sorting
+to the new premise, after `typing_subst_instance` and `subst_instance_cons`.
+Both destructs have to happen BEFORE the `eapply`, since the sort is otherwise
+an existential out of scope of the variable that instantiates it.
 
-    construct_ind_ind_eq
-      : wf Σ -> relevance_exclusive Σ -> ChainTypeConstructorsInj Σ
-        -> ChainReductionComplete Σ
-        -> Σ ;;; Γ |- mkApps (tConstruct ind k u) args
-                     : mkApps (tInd ind' u') args'
-        -> (ind = ind') × constructor_spine Σ Γ ind k u args #|args'|
+**The cost is bigger than expected, and this is the part worth reviewing.**
+The hypothesis that file needs is NOT `validity_global Σ`. Three rules read a
+global declaration (`cumul_Ind`, `cumul_Construct`, `cumul_Const`) and they
+close their right halves through `typing_univ_instance_congr_decl`, which
+instantiates that file's section at the DECLARATION's own universe context,
+not at the ambient one. Validity at one universe declaration says nothing
+about validity at another. So the hypothesis has to be the
+environment-quantified one, and the development already has it: the lift
+`telescope_chain_app_env := forall Σ, wf Σ -> telescope_chain_app Σ` of
+`PCUICIndSpine.v`, which is what every file in `Conversion/` already carries
+and from which `PCUICValidityFull.validity_global_of_telescope_chain` proves
+`validity_global` at any well formed environment. Consequences:
 
-One name collision, worth a line because it will happen again: `hrel` is used
-as a LOCAL name inside `case_ctor_fires_from` and `fix_fires_from`, from
-`destruct (relevance_dichotomy ...) as [hrel|hirr]`, so the new section
-variable had to be `hRelExcl`. A `Context` name that shadows a tactic-introduced
-one fails at the `destruct`, not at the `Context`, which is why the error
-pointed at the wrong line.
+- `Typing/PCUICUnivInstanceCongr.v` takes `Context (vg :
+  @telescope_chain_app_env cf)` and defines `gv : validity_global Σ` from it
+  locally, so nothing in the body changed shape. It requires `PCUICValidityFull`
+  now; there is no cycle, since that file's transitive dependencies contain
+  neither `PCUICUnivInstanceCongr` nor `PCUICCumulTyping`.
+- `typing_univ_instance_congr_decl` takes the same hypothesis and passes it
+  down. Its four call sites (three in `PCUICCumulTyping.v`, one in
+  `Conversion/PCUICSymAudit.const_univ_congr_of_completeness`) pass it.
+- The field `cumul_typing_gaps.gaps_validity` changed type, from
+  `validity_global Σ` to `@telescope_chain_app_env cf`, and a derived
+  accessor `gaps_validity_at` reads `validity_global Σ` off it. This is not a
+  new assumption in the development: nothing constructs a
+  `cumul_typing_gaps` anywhere, every client assumes it, and every one of
+  those clients already had `telescope_chain_app_env` in scope as a separate
+  hypothesis. But it IS a strictly stronger field, and someone who eventually
+  discharges the record for a concrete environment will have to discharge the
+  quantified form. `checkclosure` still reports 2 structural and 46
+  conditional pairs, because no statement entered or left the census.
 
-**The four statements, and what is left.** Sections 119 to 123 have taken the
-whole injectivity group off the assumption list:
+**Decision recorded.** The trade was taken on the owner's instruction, and the
+reason to keep it is the one above: the total number of validity uses in
+presupposition does not drop, it moves, but `cumulSpec0` gets smaller, and a
+smaller specification is the thing (O8) has to reconstruct. The reason someone
+might want to reverse it is also above: `gaps_validity` is now quantified over
+universe declarations.
 
-    telescope_chain_app         PCUICIndSpine.v          Property 1
-    ind_arity_upto_tProd_inv    Conversion/PCUICTypeShape.v
-                                                         Property 1 + reduction
-    ind_arity_upto_not_sort     Conversion/PCUICTypeShape.v
-                                                         Property 1 + reduction
-    ind_telescope_chain_ind     PCUICConstructSpine.v    Property 1 + reduction
+Also touched, mechanically: the three induction principles of
+`PCUICCumulativitySpec.v`, `typing_cumulSpec0_ind` and the derivation-size
+function of `PCUICCumulSize.v` (both new premises counted in the measure the
+way `cumul_App`'s typing premise was), the five stability files
+`Typing/PCUICRenameTyp.v`, `PCUICInstTyp.v`, `PCUICContextConversionTyp.v`,
+`PCUICUnivSubstitutionTyp.v` and `Conversion/PCUICOnFreeVarsSpec.v`, and the
+`cumul_LetIn` application inside `cumul_LetIn_right`'s own proof.
 
-and with them validity's entire cost, `arity_reach_not_sort`,
-`NoCtorAtSortStatement`, `CoFixTyStatement`, `WhnfTypeShapeStatement` and the
-central fact about constructor spines. What the group costs is
-`ChainTypeConstructorsInj` and `ChainReductionComplete`, which are the two
-classes of Lennon-Bertrand's Property 1 and its companion
-`TypeReductionComplete`, ported in section 116 from the `fscd25` branch of
-CoqHott/logrel-coq.
+### 119. `cumul_Proj` carries its conclusion type's sort: presupposition reads validity nowhere directly
 
-`checkclosure` is clean at 2 structural and 44 conditional pairs, down from 46:
-the two `ind_telescope_chain_ind` sites are gone and nothing replaced them,
-since both new hypotheses were already assumed in that file's other sections.
+This is the last of the five. `cumul_Proj` gains
+`typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s)`,
+the sort of the type the rule concludes at, which is exactly what case 14 of
+`PCUICCumulTyping.cumulSpec0_typing` used to read off validity for the second
+premise of its `type_Cumul` step and for `(G5)`, the substitution congruence
+on the projection's type.
 
-**What has NOT been wired, deliberately.** Four theorems in PCUICValidityFull.v
-and one in PCUICConstructSpine.v still take `telescope_chain_app` by name, and
-`whnf_type_shape_of_reach` takes `arity_reach_not_sort` by name. Those are
-derivations whose statement IS what the fact costs, the way
-`ind_telescope_chain_ind_of_inj` is, and wiring them would turn a measurement
-into a tautology. The rule the last five sections have followed is: a `Context`
-that assumes a derivable fact gets wired; a theorem whose type records the
-price does not.
+**What it buys.** No case of `cumulSpec0_typing` reads validity directly any
+more. `(G1)` is consumed only by the three rules that read a global
+declaration, cases 5, 6 and 8, and only through
+`Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr_decl`. Case 14 is
+now `(G5)` alone, and the per-case table says so.
 
-### 124. What `ChainReductionComplete` was actually doing, and one of its three uses removed
+**What it cost, site by site.** Four kinds of construction site, as with the
+previous two sections:
 
-`ChainReductionComplete` is the reference's `TypeReductionComplete` at this
-system's chains: a chain between two types can be taken between their weak
-head normal forms. It has three consumers, all three of them telescopes, and
-looking at what they do with it shows it is being used for much less than it
-says.
+- the stability files transport the premise the way they transport the
+  conclusion type, since it IS the conclusion type: `Typing/PCUICRenameTyp.v`
+  and `PCUICInstTyp.v` rewrite it by the same `e` they prove for the
+  conclusion, `PCUICUnivSubstitutionTyp.v` by the same two
+  `subst_instance_subst` / `subst_instance_two` steps, and
+  `PCUICContextConversionTyp.v` by the typing induction hypothesis. In
+  `Conversion/PCUICOnFreeVarsSpec.v` the premise is simply skipped;
+- `Typing/PCUICUnivInstanceCongr.v` was already given validity in section 118,
+  so its `type_Proj` case builds `type_Proj` and destructs `validity_mod`
+  exactly as the `type_Lambda` and `type_LetIn` cases do. Free;
+- `Conversion/PCUICAlgoConvComplete.complete_Proj`, the (O8) case for the
+  rule, takes the premise as a hypothesis and passes it on: the
+  specification hands it over, so the completeness direction only forwards it;
+- the two places that build `cumul_Proj` from an ALGORITHMIC derivation are
+  the real cost, and both are in `Conversion/PCUICAlgoConvSound.v`.
 
-**What the three uses need.** In every one the TARGET is already weak head
-normal, a `tProd`, a `tSort` or an applied inductive, and the SOURCE is
-`it_mkProd_or_LetIn Δ C`. So the only work the statement does is move the
-source to its own weak head normal form. And that form is computed
-separately and CONSTRUCTIVELY, by `telescope_whred_shape`, which is proved
-outright: the reduction it performs is `wh_zeta` at each definition of the
-telescope and nothing else, since a telescope is a weak head normal form as
-soon as its outermost declaration is an assumption.
+**The two soundness sites, and the one refactor they forced.** In
+`whred1_cumulSpec_gen`'s `wh_proj_c` case validity is already a hypothesis and
+the scrutinee's typing is a premise of `type_Proj`, so the sort is three lines.
+In `algo_impl_spec_all`'s `cn_Proj` case, which is (O3), neither is at hand:
+the algorithmic rule `cn_Proj` carries `declared_projection` and the parameter
+count and nothing else. What was needed is the scrutinee's typing, and that is
+`conv_ne_whnf_subject_typed`, which was already PROVED, but in
+`Conversion/PCUICAlgoConvEta.v`, downstream of the soundness file.
 
-So at these three call sites `ChainReductionComplete` is doing one thing: it
-says the CHAIN survives those zeta steps. And a zeta step is `cumul_zeta`,
-whose premises are the let's own judgement and ANY typing of its body. In
-other words, where the telescope is typed, `inversion_LetIn_judge` and
-`inversion_LetIn_body` do the same work, and the reduction half is not needed.
-That is the same observation section 122 used to delete
-`LetInSortInvStatement`, applied to the other half of Property 1.
+Rather than restate it, it was MOVED, together with `conv_ne_subject_typed`,
+`conv_check_subject_typed` and `red_typed_cumulSpec0_conv`, into
+`Conversion/PCUICAlgoConvProps.v`, where the rest of the basic properties of
+the four judgements live and where `retype_along_red` (which their proofs use)
+already is. They are now stated at the AT-form of (O2),
+`Whred1CumulSpecAtStatement Σ`, which is all their proofs ever used;
+`retype_along_red` and `red_typed_cumulSpec0` gained `_at` variants and are
+one-liners over them. That matters because soundness PROVES (O2) for its own
+environment, as `whred1_cumulSpec`, from validity's residue and the three
+reduction obligations, so it can supply the AT-form and does not have to
+assume the environment-quantified one. The four call sites in
+`PCUICAlgoConvEta.v` and `PCUICAlgoConvComplete.v` now pass `(hO2 Σ wfΣ)`.
 
-**One of the three, removed.** `ind_telescope_chain_ind` gained the
-telescope's typing as a premise, which its only consumer
-`construct_ind_ind_eq` already has: `construct_app_arity_spine` has returned
-it since section 122, as the fifth component nobody was reading. Its
-derivation is now an induction peeling the telescope's outermost declaration,
-with three cases and no reduction anywhere:
+So (O3) does not gain an assumption: it gains a dependence on its own already
+proved (O2), plus validity, which its section already carries as `gv`.
 
-- an ASSUMPTION makes the telescope a product against an applied inductive,
-  which is off the head view's diagonal (`no_chain_tProd_ind`);
-- the EMPTY telescope is the diagonal, and `chain_ind_ind` reads the inductive
-  off `noconf` and the two arities off `All2_length`;
-- a DEFINITION zeta-steps the chain forward and recurses, the contractum's
-  typing coming from `substitution_let`.
+**What the five sections together have done.** `cumulSpec0` now carries the
+sort of the relevant type at `cumul_beta`, `cumul_zeta`, `cumul_Lambda`,
+`cumul_LetIn` and `cumul_Proj`, which are exactly the rules where the
+corresponding `type_*` rule does not sort it. Presupposition needs validity
+only at the three declaration rules, through the universe instance congruence.
+The specification is bigger by five premises and the presupposition proof is
+smaller by five appeals to validity, which is the trade the owner proposed and
+which is worth taking because it is the SPECIFICATION that the algorithmic
+direction has to reconstruct.
 
-The two facts that used to take three hypotheses now take one:
-
-    ind_telescope_chain_ind_of_inj
-      : wf Σ -> ChainTypeConstructorsInj Σ -> ind_telescope_chain_ind Σ
-    construct_ind_ind_eq
-      : wf Σ -> ChainTypeConstructorsInj Σ
-        -> Σ ;;; Γ |- mkApps (tConstruct ind k u) args
-                     : mkApps (tInd ind' u') args'
-        -> (ind = ind') × constructor_spine Σ Γ ind k u args #|args'|
-
-`relevance_exclusive` went with the reduction half, `whred` being what it
-indexes, so section 7's `NoBlockObligations` lost two `Context` lines and kept
-one.
-
-**The other two, and what they cost.** `ind_arity_upto_tProd_inv_of_inj` and
-`ind_arity_upto_not_sort_of_inj` of PCUICRecordEta.v still use the reduction
-half, and for the reason section 119 first recorded: their telescope comes from
-`ind_arity_upto`, which carries no typing, so the zeta step cannot be built.
-Removing it there means carrying the telescope's typing in that family, and
-that is a cascade of four inductive families, each of whose base cases HAS the
-typing at the point of construction:
-
-- `ct_decl` of `ctor_spine_type` comes from `type_Construct`, which has
-  `wf_local` and the instance's consistency, so `validity_Construct` applies;
-- `cft_decl` of `cofix_type` and the base of `cofix_spine_type` come from
-  `type_CoFix`, whose `All (on_def_type ...) mfix` with `nth_error` gives the
-  definition's type an `isTypeRel`;
-- `ar_arity` of `arity_reach` and the telescope inside `ind_arity_upto` are
-  then just passing it along, `ar_step` not touching the telescope at all.
-
-This is the same "carry what every construction has" move the file already
-made at `ar_app` and `ct_app`, and the comment at `ar_app` says so in as many
-words. It is not done here: it touches four families and six producers, and
-section 123's rule applies, one change at a time with the build as the oracle.
-
-### 125. The reduction half is gone too: Property 1 is the head view alone
-
-Section 124 removed one of `ChainReductionComplete`'s three uses and scoped
-what the other two would cost. The scope was right and the cascade went
-through, so the reference's second class is no longer assumed anywhere and the
-whole injectivity group costs `ChainTypeConstructorsInj` and nothing else.
-
-**The cascade, and why each step was free.** The two remaining uses were in
-PCUICRecordEta.v, and both needed the telescope's typing in order to build the
-zeta step that the reduction half was standing in for. The typing had to be
-carried in four inductive families, and each of their base cases HAS it at the
-point of construction, which is the same "carry what every construction has"
-move the file already made at `ct_app` and `ar_app`:
-
-- `ct_decl` of `ctor_spine_type` comes from `type_Construct`, whose `wf_local`
-  and instance consistency are exactly `validity_Construct`'s premises, and
-  that needs nothing beyond `wf Σ`. `typing_ctor_spine_type` therefore gained
-  a `wf Σ` binder, and with it its induction hypotheses gained a `wf Σ`
-  argument, which is the usual shape of this development's typing induction.
-- `cft_decl` of `cofix_type` and `cs_decl` of `cofix_spine_type` come from
-  `type_CoFix`, whose `All (on_def_type ...) mfix` at the `nth_error` index
-  gives the definition's type an `isTypeRel`. `nth_error_all` is the projection.
-- `ar_arity` of `arity_reach` and the telescope inside `ind_arity_upto` then
-  just pass it along, `ar_step` not touching the telescope at all and `ar_app`
-  going through the inversion.
-
-**The two derivations, rewritten.** Both are now an induction peeling the
-telescope's outermost declaration, with no reduction anywhere:
-
-- `ind_arity_upto_not_sort_of_inj`: an ASSUMPTION exposes a product against a
-  sort and the EMPTY telescope an applied inductive against a sort, both off
-  the head view's diagonal (`no_chain_tProd_tSort`, `no_chain_ind_tSort`); a
-  DEFINITION zeta-steps and recurses.
-- `ind_arity_upto_tProd_inv_of_inj`: the assumption case is where the answer
-  comes from, `chain_tProd_step` giving the argument at the telescope's own
-  domain and the substituted codomain comparison, with the new telescope's
-  typing from `inversion_Prod_codom` and `substitution0`; the empty telescope
-  is refuted against the product; a definition zeta-steps and recurses.
-
-    arity_reach_not_sort_of_inj
-      : wf Σ -> ChainTypeConstructorsInj Σ -> arity_reach_not_sort
-
-`relevance_exclusive` went with the reduction half everywhere, `whred` being
-what it indexes, and with it `telescope_whred_shape`, which existed only to
-bring a telescope to a weak head normal form so the head view could apply. It
-is deleted. So is `ChainReductionComplete` and its lift.
-
-**What the injectivity group costs, in full.** One statement:
-
-    ChainTypeConstructorsInj Σ
-      : forall Γ T T', whnf Σ Γ T -> whnf Σ Γ T' ->
-        Chain Σ Γ T T' -> type_hd_view Σ Γ Cumul T T'
-
-From it, across sections 119 to 125: `telescope_chain_app`, hence validity's
-entire cost; `ind_arity_upto_tProd_inv`; `ind_arity_upto_not_sort`; hence
-`arity_reach_not_sort`, `NoCtorAtSortStatement`, `CoFixTyStatement` and
-`WhnfTypeShapeStatement`; `ind_telescope_chain_ind`, hence
-`construct_ind_ind_eq` and the three redex obligations of
-Conversion/PCUICNoBlock.v. `assembled_algo_type_conversion` opens with
-`ChainTypeConstructorsInj_env ->` and mentions none of the others.
-
-**The lesson these four sections share.** In each of them the assumption that
-looked irreducible was standing in for a ZETA STEP that could be built instead,
-given a typing the consuming family had thrown away. Section 118 named the
-defect at `telescope_chain_app`; sections 110 and 111 had named it at `ct_app`,
-`ar_app`, `cs_app` and `cstep`. The pattern is now five for five: where a
-family drops a typing that every construction of it has, something downstream
-ends up assumed that need not be.
-
-`checkclosure` is unchanged at 2 structural and 44 conditional pairs.
-`ChainReductionComplete` was assumed in five files and proved in none, so like
-`LetInSortInvStatement` in section 122 it never contributed a pair, and
-deleting it moves no count. That is the third time the number has failed to
-track the thing it looks like it tracks.
-
-### 126. Property 1 as ported is REFUTABLE, and sections 119 to 125 are vacuous as they stand
-
-I went to derive `ChainTypeConstructorsInj` and found instead that it is false.
-The refutation is three lines, needs no hypothesis and no global environment,
-and it invalidates every derivation of the last five sections, since all of
-them take it as their one assumption.
-
-    ChainTypeConstructorsInj_absurd
-      : forall cf Σ, ChainTypeConstructorsInj Σ -> False
-
-**The counterexample.** `whnf` has a LAMBDA rule, `whnf_tLambda`. A lambda is
-not neutral, which `whne_tLambda_False` proves outright. And `type_hd_view` has
-four cases, a sort, a product, an applied inductive and a neutral pair, so it
-is EMPTY at two lambdas. But `chain_nil` relates any term to itself. So
-
-    h [] (tLambda anonR (tRel 0) (tRel 0)) (tLambda anonR (tRel 0) (tRel 0))
-      (whnf_tLambda _ _ _ _) (whnf_tLambda _ _ _ _) (chain_nil _ _ _)
-
-inhabits an empty type. Nothing about conversion enters: two constructors,
-`whnf_tLambda` and `chain_nil`, and the view's own case analysis.
-
-**Where it came from.** Section 116 ported Property 1 from the `fscd25` branch
-of CoqHott/logrel-coq, whose class reads
-
-    ty_conv_inj Γ T T' (nfT : isType T) (nfT' : isType T')
-      : [Γ |- T ≅ T'] -> type_hd_view Γ nfT nfT'
-
-and DROPPED the two premises, on the ground, recorded there and repeated in
-sections 118 and 119, that the consumers have no typing to hand. That ground
-was real; the conclusion drawn from it was not. Dropping a premise from an
-assumption does not make the assumption stronger, it makes it false, and the
-weaker statement was then never checked against its own degenerate instance.
-Section 111 caught exactly this at `arity_spine_chain_app`, by running the
-refutation at the empty chain; I did not run it here.
-
-**A syntactic repair is not enough, either.** The obvious fix is to replace
-`whnf Σ Γ T` by the SHAPE premise the reference's `isType` actually is there, a
-normal form whose head is a type constructor: a sort, a product, an applied
-inductive or a neutral. That kills the lambda, and every consumer supplies it
-for free, since all of them apply the view at a sort, a product or an applied
-inductive. It does NOT repair the statement, because the product case of
-`type_hd_view` asks for `lift_typing typing Σ Γ (j_vass_s na A s1)`, which is
-section 119's addition, and an UNTYPEABLE product does not have it: at
-`Γ = []` and `A = tRel 0` the prod case is empty, the other three do not
-apply, and `chain_nil` is available again. I have not formalised that second
-counterexample, so it is an observation and not a theorem, but it is enough to
-say the shape premise alone is not the repair.
-
-**So the repair needs typing, and that is the hard part.** With
-`Σ ;;; Γ |- T : tSort s` and `Σ ;;; Γ |- T' : tSort s'` as premises the lambda
-instance is vacuous and the product case's `j_vass_s` comes out of the
-premise's own inversion. What it costs is at the consumers, and the bill is
-the one sections 118 to 122 kept running into:
-
-- `rigid_concl_no_chain_tProd` is applied with the source an APPLIED
-  INDUCTIVE, and "an applied inductive that has a type has a sort type" is
-  precisely the fact section 122 recorded as not reachable on this branch;
-- `chain_tProd_step`, `no_chain_tProd_ind`, `chain_ind_ind`,
-  `no_chain_tProd_tSort` and `no_chain_ind_tSort` are applied at products,
-  sorts and applied inductives whose typings the callers have only as
-  `∑ Ty, Σ ;;; Γ |- X : Ty`, never at a sort.
-
-So the honest position is that the injectivity group costs Property 1 WITH its
-premises, that the premises are what the port removed, and that restoring them
-re-opens the question sections 119 to 125 appeared to settle. What those
-sections did establish is still worth keeping: the derivations are real
-reductions of one statement to another, and every one of them goes through
-with a premise-carrying head view provided the consumers can produce the
-premises. What is not established is that they can.
-
-**What I have done here, and what I have not.** The refutation is proved and
-committed, next to the statement, with the same DO NOT ASSUME THIS AGAIN
-marker `arity_spine_chain_app` carries. The statement is NOT deleted and the
-derivations are NOT unwound: which repair to take is a specification decision,
-and the two candidates are
-
-1. the reference's, `isType` on both endpoints, which is faithful and leaves
-   the consumers needing "an applied inductive with a type has a sort type";
-2. a shape premise plus a product case that does not ask for `j_vass_s`,
-   which needs the domain comparison's index reconciled with the sort the
-   consumer's own inversion produces, i.e. some form of uniqueness of the
-   sort of a type, which the development already assumes as
-   `RelSortUniqueStatement` for relevance and analyses as `chain_sorts` in
-   Conversion/PCUICSortRelevance.v.
-
-Both are real work and the second may well be the cheaper. Neither should be
-guessed at.
+`checkclosure` is unchanged at 2 structural and 46 conditional pairs. Both
+builds exit 0; no `admit`, no `Admitted`, no new axiom.
 
 ---
 

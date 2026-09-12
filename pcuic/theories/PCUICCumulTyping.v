@@ -3,13 +3,14 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICCumulativitySpec PCUICTyping
-  PCUICOpenStatementsCore
+  PCUICOpenStatementsCore PCUICWfUniverses
   PCUICUnivSubst
   PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICSubstitution
   PCUICContextConversionTyp PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
   PCUICLiftSubst PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosed PCUICClosedTyp
   PCUICUnivInstanceCongr PCUICReduction PCUICValidity
-  PCUICAbstractInstance PCUICValidityCtor PCUICValidityDecl.
+  PCUICAbstractInstance PCUICValidityCtor PCUICValidityDecl
+  PCUICIndSpine PCUICValidityFull.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -155,7 +156,26 @@ Derive Signature for typing.
       [eq_binder_annot na na'] and the induction hypothesis (see case 11).
       The unpinned [j_vass na ty] / [j_vdef na t ty] pin no sort and would
       force an appeal to uniqueness at no gain.  The left halves pay one
-      [lift_sorting_forget_univ] for the pinning. *)
+      [lift_sorting_forget_univ] for the pinning.
+
+    - [cumul_Lambda] and [cumul_LetIn] also carry the CODOMAIN's sort,
+      [typing Σ (Γ ,, vass na ty) codom (tSort s2)] and its [vdef] analogue;
+      [cumul_Proj] carries the sort of its own conclusion type; and
+      [cumul_beta] and [cumul_zeta] carry the sort of the body's type.
+      These five premises are the only ones in [cumulSpec0] that do NOT
+      mirror the corresponding [type_*] rule: [type_Lambda], [type_LetIn],
+      [type_Proj] and the two reduction rules do not sort those types.  They
+      are there so that this file does not have to read them off validity,
+      and sections 116 to 119 of TO_REVIEW.md weigh what each one costs at
+      the rule's construction sites.  For [cumul_beta] and [cumul_zeta] the
+      cost is nil.  For the three congruences the cost falls on
+      Typing/PCUICUnivInstanceCongr.v, which rebuilds every rule of
+      [cumulSpec0] from the corresponding typing derivation and so has only
+      the typing rule's premises to work from; that file takes validity's
+      residue as a hypothesis for exactly those three cases.  [cumul_Proj]
+      costs one more thing: the two places that build it from an ALGORITHMIC
+      derivation, both in Conversion/PCUICAlgoConvSound.v, have to produce
+      the sort, which they do from validity and the scrutinee's typing. *)
 
 (* ------------------------------------------------------------------------ *)
 (** ** Two small universe lemmas, used only by the [cumul_Sort] case.        *)
@@ -321,11 +341,33 @@ Qed.
 Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
   (** (G1) Validity, itself modulo its own residue at the five global heads.
-      Closes the left halves of cases 17 ([cumul_beta]) and 18 ([cumul_zeta])
-      and the right halves of cases 10 ([cumul_Lambda]) and 12
-      ([cumul_LetIn]), and supplies the sort that case 14 ([cumul_Proj])
-      compares its two projection types at. *)
-  gaps_validity : validity_global Σ ;
+      What is asked for is not [validity_global Σ] but the ENVIRONMENT
+      QUANTIFIED residue [PCUICIndSpine.telescope_chain_app_env], from which
+      PCUICValidityFull.v proves [validity_global] at every well formed
+      environment; [gaps_validity_at] below is that derivation and is what
+      the cases use.  The strengthening is forced by the three rules that read
+      a global declaration (cases 5, 6 and 8): they go through
+      [Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr_decl], which
+      needs validity at the DECLARATION's own universes rather than at the
+      ambient ones, and validity at one universe context says nothing about
+      validity at another.  [telescope_chain_app_env] is already the form
+      every client of typed conversion carries, so this is not a new
+      assumption in the development.
+
+      Validity is now used at exactly ONE place in this file, and only
+      indirectly: the universe instance congruence just named, at cases 5, 6
+      and 8.  No case reads it directly any more.  It used to close the left
+      halves of cases 17 ([cumul_beta]) and 18 ([cumul_zeta]), the right
+      halves of cases 10 ([cumul_Lambda]) and 12 ([cumul_LetIn]), and the
+      sort of case 14 ([cumul_Proj]); those five rules now carry the sort of
+      the relevant type themselves.  Sections 116 to 119 of TO_REVIEW.md
+      record the change and the trade: for [cumul_beta] and [cumul_zeta] the
+      extra premise is free, while for the three congruences it is paid for
+      in Typing/PCUICUnivInstanceCongr.v, which has to rebuild each rule out
+      of the corresponding [type_*] rule's premises, which do not include the
+      sort, and in the two places that build [cumul_Proj] from an algorithmic
+      derivation. *)
+  gaps_validity : @telescope_chain_app_env cf ;
 
   (** (G2a) to (G2e).  The five right halves whose right-hand side is a reduct
       of the left-hand side, one field each, plus (G2a') for iota at an
@@ -357,6 +399,12 @@ Arguments gaps_proj_rhs {cf Σ} _.
 Arguments gaps_conv_subst0 {cf Σ} _.
 Arguments gaps_conv_subst_proj {cf Σ} _.
 Arguments gaps_Case_right {cf Σ} _.
+
+(** (G1) read at the ambient environment, which is how every case below but
+    the three declaration cases uses it. *)
+Definition gaps_validity_at {cf : checker_flags} {Σ : global_env_ext}
+  {wfΣ : wf Σ} (gaps : cumul_typing_gaps Σ) : validity_global Σ :=
+  validity_global_of_telescope_chain (wfΣ := wfΣ) (gaps_validity gaps).
 
 (* ------------------------------------------------------------------------ *)
 (** ** The workhorse.                                                        *)
@@ -411,8 +459,8 @@ Proof.
         eapply (weaken_ctx_cumulSpec0 (Σ := Σ) Γ wfl).
         eapply cumul_Sym.
         exact (typing_univ_instance_congr_decl Σ [] idecl.(ind_type) (tSort s0)
-                 (inductive_mind i) (InductiveDecl mdecl) ui ui' wfΣ look hs0
-                 hcons hcons' hui).
+                 (inductive_mind i) (InductiveDecl mdecl) ui ui'
+                 (gaps_validity gaps) wfΣ look hs0 hcons hcons' hui).
 
   (* --- 6. cumul_Construct ------------------------------------------------ *)
   (* Same shape as case 5, with one extra step.  [type_of_constructor] is not
@@ -458,7 +506,8 @@ Proof.
         pose proof (h := typing_univ_instance_congr_decl Σ []
                            (type_of_constructor mdecl cdecl (i, k) (uabs mdecl))
                            (tSort s0) (inductive_mind i) (InductiveDecl mdecl)
-                           ui ui' wfΣ look hs0 hcons hcons' hui).
+                           ui ui' (gaps_validity gaps) wfΣ look hs0 hcons
+                           hcons' hui).
         rewrite eui in h. rewrite eui' in h. exact h.
 
   (* --- 7. cumul_Sort ----------------------------------------------------- *)
@@ -515,7 +564,8 @@ Proof.
         eapply (weaken_ctx_cumulSpec0 (Σ := Σ) Γ wfl).
         eapply cumul_Sym.
         exact (typing_univ_instance_congr_decl Σ [] decl.(cst_type) (tSort s0)
-                 c (ConstantDecl decl) ui ui' wfΣ look hs0 hcons hcons' hui).
+                 c (ConstantDecl decl) ui ui' (gaps_validity gaps) wfΣ look hs0
+                 hcons hcons' hui).
 
   (* --- 9. cumul_App ------------------------------------------------------ *)
   - intros Γ pb t t' u u' na A B s hProd _ [ht ht'] hcvu [hu hu'].
@@ -546,7 +596,8 @@ Proof.
                  (gaps_conv_subst0 gaps Γ na A B s2 u u' hB hcvu)).
 
   (* --- 10. cumul_Lambda --------------------------------------------------- *)
-  - intros Γ pb na na' ty ty' codom s t t' hna hj hcvty [hty hty'] _ [ht ht'].
+  - intros Γ pb na na' ty ty' codom s s2 t t' hna hj hcvty [hty hty'] hcod _
+      [ht ht'].
     split.
     + (* the rule carries the SORT-PINNED [lift_typing typing Σ Γ
          (j_vass_s na ty s)]; [type_Lambda]'s first premise is the same
@@ -554,10 +605,10 @@ Proof.
          is all that is needed (relevance included).  The body IH supplies
          the second premise. *)
       exact (type_Lambda Σ Γ na ty t codom (lift_sorting_forget_univ hj) ht).
-    + (* VALIDITY ALONE, because [cumul_Prod] DOES supply the [tProd]
-         congruence once the codomain has a sort.  With
-         [hcod : Σ ;;; Γ ,, vass na ty |- codom : tSort s2] as the only extra
-         hypothesis the half closes: the right-hand binder judgement
+    + (* NO VALIDITY, because the rule itself now carries
+         [hcod : Σ ;;; Γ ,, vass na ty |- codom : tSort s2], and [cumul_Prod]
+         DOES supply the [tProd] congruence once the codomain has a sort.
+         With [hcod] in hand the half closes: the right-hand binder judgement
          [lift_typing typing Σ Γ (j_vass_s na' ty' s)] comes from [hty'] and
          [hna] as in case 11; the context relation
          [Γ ,, vass na' ty' ≤s Γ ,, vass na ty], built from
@@ -569,14 +620,12 @@ Proof.
          [tProd na ty codom : tSort (sort_of_product s s2)], and [cumul_Prod]
          with [cumul_Refl hcod'] gives the congruence
          [tProd na' ty' codom ≤s[Cumul] tProd na ty codom] at that sort, so
-         [type_Cumul] applies.  What the rule does not give is [hcod]: its
-         conversion premise [Γ ,, vass na ty ⊢ t ≤s[Conv] t' : codom] does not
-         type [codom] at any sort.  That is (G1), and
-         [PCUICValidity.cumul_Lambda_right_validity] is the half itself,
-         stated there with exactly these premises and proved from
-         [validity_mod] and nothing else. *)
-      exact (cumul_Lambda_right_validity (gaps_validity gaps) hna hj hcvty
-               hty hty' ht ht').
+         [type_Cumul] applies.  [PCUICValidity.cumul_Lambda_right] is the half
+         itself, stated there with exactly these premises.  [hcod] used to be
+         the one thing the rule did not give, and reading it off
+         [validity_mod] was the one use of (G1) here; section 118 of
+         TO_REVIEW.md records why it is a premise of the rule instead. *)
+      exact (cumul_Lambda_right hna hj hcvty hty hty' ht' hcod).
 
   (* --- 11. cumul_Prod ---------------------------------------------------- *)
   - intros Γ pb na na' a a' b b' s1 s2 hna hj hcv [ha ha'] _ [hb hb'].
@@ -616,8 +665,8 @@ Proof.
       * exact hb'.
 
   (* --- 12. cumul_LetIn --------------------------------------------------- *)
-  - intros Γ pb na na' t t' ty ty' codom s u u' hna hj
-      hcvt [ht ht'] hcvty [hty hty'] _ [hu hu'].
+  - intros Γ pb na na' t t' ty ty' codom s s2 u u' hna hj
+      hcvt [ht ht'] hcvty [hty hty'] hcod _ [hu hu'].
     split.
     + (* the rule carries the SORT-PINNED
          [lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance)))];
@@ -627,17 +676,18 @@ Proof.
       exact (type_LetIn Σ Γ na t ty u codom (lift_sorting_forget_univ hj) hu).
     + (* No congruence is missing: [cumul_LetIn] serves, at its own [tLetIn]
          type index, and [cumul_zeta] re-indexes that conversion down to
-         [tSort s2].  Two ingredients are:
-           - validity, for
-             [hcod : Σ ;;; Γ ,, vdef na t ty |- codom : tSort s2]; the rule's
-             conversion premise on the bodies does not type [codom];
+         [tSort s2].  Two ingredients are needed and the rule now supplies
+         both:
+           - [hcod : Σ ;;; Γ ,, vdef na t ty |- codom : tSort s2], which is a
+             premise of the rule; the conversion premise on the bodies does
+             not type [codom], so this used to be read off validity;
            - [wf_sort Σ s2], to type [tSort s2] and so to run the two
-             [cumul_zeta] steps and the final [type_Cumul].  A validity
-             theorem stating [isType] would not supply it: it is the
-             "typing implies well-formed universes" theorem, and this
-             branch's PCUICWfUniverses.v has only the [wf_universeb]
-             definitions, none of the metatheory.
-         With those two as hypotheses the half closes:
+             [cumul_zeta] steps and the final [type_Cumul].  It comes from
+             [typing_wf_sort] applied to [hcod], which is the
+             "typing implies well-formed universes" theorem; a validity
+             theorem stating [isType] would not have supplied it, and this
+             branch's PCUICWfUniverses.v has the metatheory.
+         With those two the half closes:
          [t' : ty'] and the sort-pinned
          [Judge (Some t') ty' (Some s) (Some na'.(binder_relevance))] by
          [type_Cumul] along [ty ≤s[Cumul] ty'], the context relation
@@ -646,12 +696,11 @@ Proof.
          premise re-indexed to [ty'] by [cumul_Cumul], its decorations are
          [Σ ;;; Γ |- t : ty'] and [hty]), [type_LetIn] on the primed
          declaration, and [type_Cumul] against the [cumul_LetIn] congruence
-         re-indexed by [cumul_zeta].  Both are (G1): the [wf_sort] comes from
-         [typing_wf_sort] applied to the sorting validity produces, so
-         validity alone suffices.  [PCUICValidity.cumul_LetIn_right_validity]
-         is the half itself, stated there with exactly these premises. *)
-      exact (cumul_LetIn_right_validity (gaps_validity gaps) hna hj hcvt hcvty
-               ht ht' hty hty' hu hu').
+         re-indexed by [cumul_zeta].  Neither is (G1) any more; section 118 of
+         TO_REVIEW.md records why [hcod] is a premise of the rule instead.
+         [PCUICValidity.cumul_LetIn_right] is the half itself, stated there
+         with exactly these premises. *)
+      exact (cumul_LetIn_right hna hj hcvt hcvty ht ht' hty hty' hu' hcod).
 
   (* --- 13. cumul_Case ---------------------------------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm
@@ -688,20 +737,19 @@ Proof.
                (cumul_branches_impl hbrs (fun Δ x y z h => fst h))).
 
   (* --- 14. cumul_Proj ---------------------------------------------------- *)
-  - intros Γ pb p c c' ui mdecl idecl cdecl pdecl args hdecl hlen hcvc [hc hc'].
+  - intros Γ pb p c c' ui mdecl idecl cdecl pdecl args s hdecl hlen hs hcvc
+      [hc hc'].
     split.
     + exact (type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args hdecl hc hlen).
     + (* [type_Proj] gives
          [tProj p c' : subst0 (c' :: List.rev args) pdecl.(proj_type)@[u]];
          reaching [subst0 (c :: List.rev args) ...] needs a substitution
          congruence for typed conversion, of which [cumulSpec0] has no rule,
-         and validity for the second premise of [type_Cumul].  The former is
-         (G5) and the latter is (G1); with both, the half is one [type_Cumul]
-         step. *)
-      pose proof (hleft := type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args
-                             hdecl hc hlen).
-      destruct (validity_mod (gaps_validity gaps) hleft) as (_ & s & hs & _).
-      cbn in hs.
+         and the SORT of the conclusion type for the second premise of
+         [type_Cumul].  The former is (G5).  The latter used to be the last
+         direct use of validity in this file; the rule now carries it as [hs],
+         and section 119 of TO_REVIEW.md records the trade.  With both, the
+         half is one [type_Cumul] step. *)
       eapply type_Cumul
         with (A := subst0 (c' :: List.rev args) pdecl.(proj_type)@[ui]) (s := s).
       * exact (type_Proj Σ Γ p c' ui mdecl idecl cdecl pdecl args hdecl hc' hlen).
@@ -740,50 +788,47 @@ Proof.
       * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hcty).
 
   (* --- 17. cumul_beta ---------------------------------------------------- *)
-  - intros Γ pb na A t a B hj hbod ha.
+  - intros Γ pb na A t a B sB hj hbod hB ha.
     split.
-    + (* Validity is the only gap: given [Σ ;;; Γ ,, vass na A |- B : tSort s2]
-         the half closes by
+    + (* NO GAP.  [type_App]-s paranoid premise
+         [Σ ;;; Γ |- tProd na A B : tSort s] is what this half needs, and the
+         rule now carries the codomain's sort [hB], so [type_Prod] builds it
+         and the half closes by
            [type_App _ _ _ na A B (sort_of_product s1 s2) a
               (type_Prod ...) (type_Lambda ...) ha],
          the [j_vass_s na A s1] needed by [type_Prod] being read straight off
-         [hj : lift_typing typing Σ Γ (j_vass na A)].  [type_App]-s paranoid
-         premise [Σ ;;; Γ |- tProd na A B : tSort s] is all that is missing,
-         and the rule only gives [Σ ;;; Γ ,, vass na A |- t : B].  It is
-         (G1). *)
-      destruct (validity_mod (gaps_validity gaps) hbod) as (_ & s2 & hB & _).
-      cbn in hB.
+         [hj : lift_typing typing Σ Γ (j_vass na A)].  This used to be (G1),
+         and section 116 of TO_REVIEW.md records why carrying the sort here is
+         free while carrying it in the CONGRUENCES is not. *)
       assert (hjs : ∑ s1, lift_typing typing Σ Γ (j_vass_s na A s1)).
       { destruct hj as (_ & s1 & hA & _ & er). cbn in hA, er.
         exists s1. split; [exact tt|]. exists s1.
         split; [exact hA|]. split; [reflexivity|]. exact er. }
       destruct hjs as [s1 hj1].
-      exact (type_App Σ Γ (tLambda na A t) na A B (Sort.sort_of_product s1 s2) a
-               (type_Prod Σ Γ na A B s1 s2 hj1 hB)
+      exact (type_App Σ Γ (tLambda na A t) na A B (Sort.sort_of_product s1 sB) a
+               (type_Prod Σ Γ na A B s1 sB hj1 hB)
                (type_Lambda Σ Γ na A t B hj hbod) ha).
     + (* Substitution for typing, which [PCUICSubstitution.v] derives from
          [type_inst]. *)
       exact (substitution0 hbod ha).
 
   (* --- 18. cumul_zeta ---------------------------------------------------- *)
-  - intros Γ pb na A t a B hj hbod.
+  - intros Γ pb na A t a B sB hj hbod hB.
     split.
-    + (* TWO gaps.  [type_LetIn hj hbod] applies verbatim
-         but concludes at [tLetIn na a A B], not at [B{0:=a}], so one closes
-         with [type_Cumul _ _ _ (tLetIn na a A B) (B{0:=a}) s _ _
-                (cumul_zeta typing Σ Γ Cumul na A B a (tSort s) hj hB)]
-         -- note [(tSort s){0:=a}] is [tSort s] by computation.  That needs
-         (i) [hB : Σ ;;; Γ ,, vdef na a A |- B : tSort s], i.e. validity, for
-         [cumul_zeta]-s second premise, AND (ii)
-         [Σ ;;; Γ |- B{0:=a} : tSort s], i.e. substitution for typing, for
-         [type_Cumul]-s second premise.  (i) is (G1) and (ii) is
-         [substitution_let], so the half is closed modulo validity alone. *)
-      destruct (validity_mod (gaps_validity gaps) hbod) as (_ & s & hB & _).
-      cbn in hB.
-      eapply type_Cumul with (A := tLetIn na a A B) (s := s).
+    + (* NO GAP.  [type_LetIn hj hbod] applies verbatim but concludes at
+         [tLetIn na a A B], not at [B{0:=a}], so this closes with
+           [type_Cumul _ _ _ (tLetIn na a A B) (B{0:=a}) sB _ _
+              (cumul_zeta typing Σ Γ Cumul na A B a (tSort sB) _ hj hB _)]
+         -- note [(tSort sB){0:=a}] is [tSort sB] by computation.  The two
+         things it needs are [hB], the codomain's sort, which the rule now
+         carries and which used to be (G1), and
+         [Σ ;;; Γ |- B{0:=a} : tSort sB], which is [substitution_let] of it. *)
+      eapply type_Cumul with (A := tLetIn na a A B) (s := sB).
       * exact (type_LetIn Σ Γ na a A t B hj hbod).
       * exact (substitution_let hB).
-      * exact (cumul_zeta typing Σ Γ Cumul na A B a (tSort s) hj hB).
+      * exact (cumul_zeta typing Σ Γ Cumul na A B a (tSort sB) _ hj hB
+                 (type_Sort Σ (Γ ,, vdef na a A) sB (typing_wf_local hB)
+                    (typing_wf_sort wfΣ hB))).
     + (* By the let-in form of substitution for typing. *)
       exact (substitution_let hbod).
 
@@ -961,7 +1006,15 @@ Qed.
    the lemma; every other half is proved from the branch's own metatheory
    alone:
 
-     (G1) validity ([PCUICValidity.validity_global])
+     (G1) validity, now only through Typing/PCUICUnivInstanceCongr.v, at the
+          three declaration cases 5, 6 and 8.  Cases 10, 12, 14, 17 and 18
+          carry the sort of the relevant type in the rule instead (sections
+          116 to 119 of TO_REVIEW.md), so no case reads validity directly.
+          The field is [PCUICIndSpine.telescope_chain_app_env] rather than
+          [PCUICValidity.validity_global], since the declaration cases need
+          validity at the declaration's own universes; [gaps_validity_at]
+          reads it at the ambient environment, for the clients that want it
+          in that shape
      (G2a)  iota: the substituted branch body has the case's type
      (G2a') the same at an irrelevant type
      (G2b)  fix unfolding
@@ -998,27 +1051,34 @@ Qed.
                                          congruence; inversion_Prod_codom and
                                          substitution0 supply the rest, so
                                          (G4) is the whole of what is missing
-    10   cumul_Lambda        closed      (G1)   PCUICValidity.
-                                         cumul_Lambda_right_validity
+    10   cumul_Lambda        closed      closed (PCUICValidity.
+                                         cumul_Lambda_right; the rule carries
+                                         the codomain's sort, so this is
+                                         context conversion and cumul_Prod)
     11   cumul_Prod          closed      closed (context conversion)
-    12   cumul_LetIn         closed      (G1)   PCUICValidity.
-                                         cumul_LetIn_right_validity; the
-                                         wf_sort the cumul_zeta re-indexing
-                                         wants comes from typing_wf_sort on
-                                         the sorting validity produces, so
-                                         validity alone suffices
+    12   cumul_LetIn         closed      closed (PCUICValidity.
+                                         cumul_LetIn_right; the rule carries
+                                         the codomain's sort and the wf_sort
+                                         the cumul_zeta re-indexing wants
+                                         comes from typing_wf_sort on it)
     13   cumul_Case          closed      (G8)   the two instantiated case
                                          contexts have to be related
                                          declaration by declaration, which is
                                          a substitution/spine lemma, and the
                                          conclusion type is built from p, so
                                          validity is wanted too
-    14   cumul_Proj          closed      (G5)   plus (G1) for the sort the two
-                                         projection types are compared at
+    14   cumul_Proj          closed      (G5)   the sort the two projection
+                                         types are compared at is a premise of
+                                         the rule, so (G5) is now the whole of
+                                         what is missing.  Cases 5, 6 and 8
+                                         are the only ones left that touch
+                                         validity, and they touch it through
+                                         the typed universe-instance
+                                         congruence
     15   cumul_Fix           closed      closed
     16   cumul_CoFix         closed      closed
-    17   cumul_beta          (G1)        closed (substitution0)
-    18   cumul_zeta          (G1)        closed (substitution_let)
+    17   cumul_beta          closed      closed (substitution0)
+    18   cumul_zeta          closed      closed (substitution_let)
     19   cumul_rel           closed      closed (local weakening)
     20   cumul_iota_rel      closed      (G2a)  the substituted branch body,
                                          at the case's own type

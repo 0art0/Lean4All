@@ -27,7 +27,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICSortRelevance PCUICNormal PCUICAlgoConvType
      PCUICWhnfProgress PCUICWhredSR
      PCUICAlgoConvRename PCUICOpenStatements PCUICSoundnessOf.
-From MetaRocq.PCUIC Require Import PCUICOpenStatementsCore.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -43,14 +42,7 @@ Context {cf : checker_flags}.
 (*  these and from results that end in [Qed].                                  *)
 (* ========================================================================== *)
 
-Context (hinj : @ChainTypeConstructorsInj_env cf).
-
-(** What validity costs, [PCUICIndSpine.telescope_chain_app_env], is now
-    DERIVED from the two above rather than assumed: section 120 of
-    TO_REVIEW.md.  It is kept under its old name so that everything below
-    reads as it did. *)
-Let vgp : @telescope_chain_app_env cf :=
-  @telescope_chain_app_env_of_inj cf hinj.
+Context (vgp : @telescope_chain_app_env cf).
 
 (** (O2)'s two gaps other than validity, [beta_obligation] and
     [relevance_indices_independent] of Conversion/PCUICAlgoConvSound.v.  Each
@@ -85,9 +77,8 @@ Context (hCtorSpine : forall Σ : global_env_ext, wf Σ ->
     two sides off a declarative conversion.  Taken as one record because that
     is how [cumulSpec0_typing] and its clients consume it.
 
-    NOT independent of [hinj]: its first field is
-    [validity_global], which [assembled_validity_global] below produces from
-    those two alone, through [vgp].  Its other
+    NOT independent of [vgp]: its first field is [validity_global], which
+    [assembled_validity_global] below produces from [vgp] alone.  Its other
     fields are genuinely open here, though PCUICIotaTyping.v and
     PCUICCongrRight.v reduce several of them further, to statements about a
     constructor spine; wiring those reductions into a builder for this record
@@ -107,11 +98,10 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
       relevant and irrelevant;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
       typed at [sProp];
-    ("a constructor spine is not a type" costs NOTHING here any more: section
-      5 of PCUICRecordEta.v derives [arity_reach_not_sort] from the head view
-      alone, and (O4)'s [hConstr] comes from it by
-      [no_constructor_at_sort_from_reach], so neither [hConstr] nor
-      [arity_reach_not_sort] is assumed;)
+    - [arity_reach_not_sort] (PCUICRecordEta.v, section 4): the one residue
+      that "a constructor spine is not a type" reduces to.  (O4)'s [hConstr]
+      is obtained from it by [no_constructor_at_sort_from_reach], so [hConstr]
+      is not assumed;
     - [hRelUniq]: the relevance of the sort a type is typed at does not depend
       on which sorting derivation is used;
     - [hProjIndices]: the [cd_eta_record] residue of (O4), a comparison of the
@@ -128,17 +118,10 @@ Context (hCoFixReindex : @CoFixReindexEnvStatement cf).
 
 Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
         (hNoSortSProp : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
+        (hArityReach : forall Σ : global_env_ext, wf Σ ->
+            @arity_reach_not_sort cf Σ)
         (hRelUniq : @RelSortUniqueEnvStatement cf)
         (hProjIndices : @ProjIndicesEnvStatement cf).
-
-(** What both "a constructor spine is not a type" and "a bare cofixpoint is not
-    a type" reduce to, DERIVED rather than assumed: section 5 of
-    PCUICRecordEta.v proves [arity_reach_not_sort] from Property 1, its
-    reduction half, both inputs to [arity_reach_not_sort_of] coming out of the
-    head view.  Section 121 of TO_REVIEW.md records the wiring; the old name is
-    kept. *)
-Let hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ :=
-  @arity_reach_not_sort_env_of_inj cf hinj.
 
 (* ========================================================================== *)
 (** * Validity, and the two halves of (O10)                                   *)
@@ -153,7 +136,7 @@ Definition assembled_validity_global (Σ : global_env_ext) (wfΣ : wf Σ)
   @validity_global_of_telescope_chain cf Σ wfΣ vgp.
 
 (** (O10)'s first half.  [ind_spine_inversion] is proved in PCUICIndSpine.v
-    from validity alone, so it costs nothing beyond [hinj]. *)
+    from validity alone, so it costs nothing beyond [vgp]. *)
 Definition assembled_ind_spine (Σ : global_env_ext) (wfΣ : wf Σ)
   : ind_spine_inversion Σ :=
   @PCUICIndSpine.ind_spine_inversion cf Σ wfΣ (assembled_validity_global Σ wfΣ).
@@ -187,7 +170,7 @@ Qed.
 (** One strategy step is a declarative conversion. *)
 Theorem assembled_whred1_cumulSpec : @Whred1CumulSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx.
-  exact (O2_whred1_cumulSpec hinj hbeta hrelidx hiotaidx).
+  exact (O2_whred1_cumulSpec vgp hbeta hrelidx hiotaidx).
 Qed.
 
 (* ========================================================================== *)
@@ -206,7 +189,7 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_algo_impl_spec hinj hbeta hrelidx hiotaidx
+  exact (O3_algo_impl_spec vgp hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -234,7 +217,7 @@ Qed.
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_neutral_impl_spec hinj hbeta hrelidx hiotaidx
+  exact (O3_neutral_impl_spec vgp hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -247,14 +230,14 @@ Qed.
     files use, since this one is out of their reach. *)
 Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hinj
+  @algo_impl_spec_check_of cf Σ wfΣ vgp
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
 
 Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hinj
+  @algo_impl_spec_whnf_of cf Σ wfΣ vgp
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
@@ -302,9 +285,9 @@ Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
             hConstructReindex hProjIndices hCtorSpine.
-  exact (algo_type_conversion hRelExcl gaps hNoSortSProp
+  exact (algo_type_conversion hRelExcl gaps hNoSortSProp hArityReach
            hCoFixReindex hRelUniq
-           hinj hbeta hrelidx hiotaidx
+           vgp hbeta hrelidx hiotaidx
            hCtorParams hRecordProj hCtorSpine
            assembled_conv_type_independence
            hConstructReindex hProjIndices).
@@ -325,13 +308,11 @@ End Assembly.
 (* ========================================================================== *)
 (** * The true surface                                                        *)
 (*                                                                            *)
-(*  Named hypotheses per assembled statement.  What used to be the single      *)
-(*  fact [vgp], one application step down a telescope, is now DERIVED from      *)
-(*  [hinj], which is Property 1; [vgp] survives as a local abbreviation for     *)
-(*  that derivation.  Validity's                                                *)
-(*  other cases are proved outright, the case predicate's spine by              *)
-(*  [case_predicate_spine_subst] and the projection's stored type by            *)
-(*  [projection_type_valid], the latter under no hypothesis at all.             *)
+(*  Named hypotheses per assembled statement.  [vgp] is a SINGLE fact,         *)
+(*  about the parameters of an applied inductive: the other two fields of      *)
+(*  validity's own cases are proved, the case predicate's spine by                 *)
+(*  [case_predicate_spine_subst] and the projection's stored type by           *)
+(*  [projection_type_valid], the latter under no hypothesis at all.            *)
 (*                                                                            *)
 (*  assembled_eta_record_pairwise   (O10, EtaRecordPairwiseStatement)          *)
 (*      vgp, hCtorParams, hRecordProj, hCtorSpine                              *)
@@ -359,7 +340,7 @@ End Assembly.
 (*  anyway.                                                                    *)
 (*                                                                            *)
 (*  These are not independent facts: [gaps] carries a [validity_global]        *)
-(*  field that [hinj] already produce, so a builder for             *)
+(*  field that [vgp] already produces, so a builder for                        *)
 (*  [cumul_typing_gaps] would subsume it.  Nothing here is about the           *)
 (*  algorithmic judgement itself except [hNeTypeEq] and [hProjIndices];        *)
 (*  the rest is validity, retyping, inductive declarations and relevance.      *)

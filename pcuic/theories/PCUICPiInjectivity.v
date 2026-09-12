@@ -85,8 +85,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICGlobalEnv PCUICCumulativitySpec
      PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses
-     PCUICSubslet PCUICValidity PCUICValidityCase PCUICValidityProj
-     PCUICValidityDecl PCUICIndSpine
+     PCUICSubslet PCUICValidity PCUICValidityCase PCUICValidityProj PCUICIndSpine
      PCUICSortRelevance PCUICTypeShape.
 
 Set Default Goal Selector "!".
@@ -172,8 +171,12 @@ Proof using Type.
   eexists _, _, _.
   exact (cumul_beta typing Σ Γ pb anonR (tSort (Sort.super s))
            (tProd anonR (tSort s) (tSort s)) (tSort s)
-           (tSort (Sort.sort_of_product (Sort.super s) (Sort.super s)))
-           hj (type_prod_sorts wfΓ' wfs) (type_Sort Σ Γ s wfΓ wfs)).
+           (tSort (Sort.sort_of_product (Sort.super s) (Sort.super s))) _
+           hj (type_prod_sorts wfΓ' wfs)
+           (type_Sort Σ (Γ ,, vass anonR (tSort (Sort.super s)))
+              (Sort.sort_of_product (Sort.super s) (Sort.super s)) wfΓ'
+              (wf_sort_product wfs' wfs'))
+           (type_Sort Σ Γ s wfΓ wfs)).
 Qed.
 
 (** The counterexample, in any context and over any sort: the redex above
@@ -227,13 +230,8 @@ End Refutation.
 (*  section 4's analysis over to the statement actually assumed.               *)
 (* ========================================================================== *)
 
-(** The telescope's own typing is a premise here too, and for the reason
-    section 118 of TO_REVIEW.md gives at the shared statement: the conclusion
-    builds an [arity_spine], whose steps carry typing at the telescope's
-    binders. *)
 Definition arity_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ ps na A B s a,
-    (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ (tSort ps) : Ty) ->
     Chain Σ Γ (it_mkProd_or_LetIn Δ (tSort ps)) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
@@ -252,8 +250,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     [PCUICIndSpine.telescope_chain_app] instead. *)
 Theorem arity_chain_app_from_telescope : telescope_chain_app Σ -> arity_chain_app Σ.
 Proof using Type.
-  intros h Γ Δ ps na A B s a hT ch hprod ha.
-  destruct (h Γ Δ (tSort ps) na A B s a (rigid_concl_sort ps) hT ch hprod ha)
+  intros h Γ Δ ps na A B s a ch hprod ha.
+  destruct (h Γ Δ (tSort ps) na A B s a (rigid_concl_sort ps) ch hprod ha)
     as [T1 [sp1 ch1]].
   destruct (arity_spine_sort Δ sp1) as [Δ' e]. subst T1.
   exists Δ', ps. exact (sp1, ch1).
@@ -275,9 +273,7 @@ Proof using wfΣ.
   assert (inv : ∑ Δ0 ps0,
     arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args
                 (it_mkProd_or_LetIn Δ0 (tSort ps0))
-    × Chain Σ Γ (it_mkProd_or_LetIn Δ0 (tSort ps0)) T
-    × (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ0 (tSort ps0) : Ty)).
-
+    × Chain Σ Γ (it_mkProd_or_LetIn Δ0 (tSort ps0)) T).
   { induction hiat as [mdecl' idecl' wfΓ decli' cu
                       |args na A B s a hiat ih hprod ha
                       |args A B s hiat ih hB hc].
@@ -287,16 +283,11 @@ Proof using wfΣ.
       exists ((ind_params mdecl ,,, ind_indices idecl)@[u]),
              (idecl.(ind_sort)@[u]).
       rewrite <- (ind_type_arity (u := u) decli).
-      split; [constructor|].
-      split; [constructor|].
-      destruct (validity_Ind wfΓ decli' cu) as (_ & s0 & hs0 & _).
-      exists (tSort s0). exact hs0.
-    - destruct ih as [Δ0 [ps0 [sp [ch hT0]]]].
-      destruct (h Γ Δ0 ps0 na A B s a hT0 ch hprod ha) as [Δ1 [ps1 [sp1 ch1]]].
-      exists Δ1, ps1. split; [exact (arity_spine_snoc sp sp1)|].
-      split; [exact ch1|exact (arity_spine_welltyped sp1 hT0)].
-    - destruct ih as [Δ0 [ps0 [sp [ch hT0]]]]. exists Δ0, ps0.
-      split; [exact sp|]. split; [|exact hT0].
+      split; [constructor|constructor].
+    - destruct ih as [Δ0 [ps0 [sp ch]]].
+      destruct (h Γ Δ0 ps0 na A B s a ch hprod ha) as [Δ1 [ps1 [sp1 ch1]]].
+      exists Δ1, ps1. split; [exact (arity_spine_snoc sp sp1)|exact ch1].
+    - destruct ih as [Δ0 [ps0 [sp ch]]]. exists Δ0, ps0. split; [exact sp|].
       eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
   destruct inv as [Δ0 [ps0 [sp _]]]. now eexists.
 Qed.
@@ -373,13 +364,12 @@ Qed.
 Theorem arity_chain_app_sort_not_prod :
   arity_chain_app Σ ->
   forall Γ ps na A B s a,
-    (∑ Ty, Σ ;;; Γ |- tSort ps : Ty) ->
     Chain Σ Γ (tSort ps) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A -> False.
 Proof using Type.
-  intros h Γ ps na A B s a hT ch hprod ha.
-  destruct (h Γ [] ps na A B s a hT ch hprod ha) as [Δ' [ps' [sp _]]].
+  intros h Γ ps na A B s a ch hprod ha.
+  destruct (h Γ [] ps na A B s a ch hprod ha) as [Δ' [ps' [sp _]]].
   exact (no_arity_spine_tSort sp).
 Qed.
 
@@ -390,14 +380,13 @@ Qed.
 Theorem arity_chain_app_tProd_inv :
   arity_chain_app Σ ->
   forall Γ n A0 ps na A B s a,
-    (∑ Ty, Σ ;;; Γ |- tProd n A0 (tSort ps) : Ty) ->
     Chain Σ Γ (tProd n A0 (tSort ps)) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
     (Σ ;;; Γ |- a : A0) × Chain Σ Γ (tSort ps) (B {0 := a}).
 Proof using Type.
-  intros h Γ n A0 ps na A B s a hT ch hprod ha.
-  destruct (h Γ [vass n A0] ps na A B s a hT ch hprod ha) as [Δ' [ps' [sp ch']]].
+  intros h Γ n A0 ps na A B s a ch hprod ha.
+  destruct (h Γ [vass n A0] ps na A B s a ch hprod ha) as [Δ' [ps' [sp ch']]].
   destruct (arity_spine_tProd_sort_inv sp) as [ha0 e].
   split; [exact ha0|]. rewrite e. exact ch'.
 Qed.
@@ -462,14 +451,13 @@ Qed.
 Theorem telescope_chain_app_ind_not_prod :
   telescope_chain_app Σ ->
   forall Γ ind u l na A B s a,
-    (∑ Ty, Σ ;;; Γ |- mkApps (tInd ind u) l : Ty) ->
     Chain Σ Γ (mkApps (tInd ind u) l) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A -> False.
 Proof using Type.
-  intros h Γ ind u l na A B s a hT ch hprod ha.
+  intros h Γ ind u l na A B s a ch hprod ha.
   destruct (h Γ [] (mkApps (tInd ind u) l) na A B s a
-              (rigid_concl_ind ind u l) hT ch hprod ha) as [T1 [sp _]].
+              (rigid_concl_ind ind u l) ch hprod ha) as [T1 [sp _]].
   cbn in sp.
   destruct (arity_spine_nonbinder sp
               (fun n0 b0 A0 B0 e =>
@@ -508,16 +496,15 @@ Qed.
 Theorem telescope_chain_app_ind_tProd_inv :
   telescope_chain_app Σ ->
   forall Γ n A0 ind u l na A B s a,
-    (∑ Ty, Σ ;;; Γ |- tProd n A0 (mkApps (tInd ind u) l) : Ty) ->
     Chain Σ Γ (tProd n A0 (mkApps (tInd ind u) l)) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
     (Σ ;;; Γ |- a : A0)
     × Chain Σ Γ ((mkApps (tInd ind u) l) {0 := a}) (B {0 := a}).
 Proof using Type.
-  intros h Γ n A0 ind u l na A B s a hT ch hprod ha.
+  intros h Γ n A0 ind u l na A B s a ch hprod ha.
   destruct (h Γ [vass n A0] (mkApps (tInd ind u) l) na A B s a
-              (rigid_concl_ind ind u l) hT ch hprod ha) as [T1 [sp ch']].
+              (rigid_concl_ind ind u l) ch hprod ha) as [T1 [sp ch']].
   cbn in sp.
   destruct (arity_spine_tProd_ind_inv sp) as [ha0 e].
   split; [exact ha0|]. rewrite e. exact ch'.
