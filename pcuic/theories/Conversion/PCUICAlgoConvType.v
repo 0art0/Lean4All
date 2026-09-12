@@ -35,13 +35,12 @@
     - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v: a sort is never
       itself of an irrelevant sort.  Without it [cd_PI] could be the reason two
       TYPES are related, and then the relation between them carries nothing.
-    - [ChainReductionComplete], the reduction half of Property 1: both "a
-      constructor spine is not a type" and "a bare cofixpoint is not a type"
-      reduce to [arity_reach_not_sort] of PCUICRecordEta.v, and section 5
-      there derives THAT from the head view and this, so it is not assumed
-      either, and neither are [NoCtorAtSortStatement] and [CoFixTyStatement].
-      Same role as the previous item, for [cd_Construct] and [cd_CoFix] read
-      as comparisons of two types.
+    (Both "a constructor spine is not a type" and "a bare cofixpoint is not a
+      type" reduce to [arity_reach_not_sort] of PCUICRecordEta.v, and section
+      5 there derives THAT from the head view alone, so neither it nor
+      [NoCtorAtSortStatement] nor [CoFixTyStatement] is assumed, and nothing
+      is listed here for [cd_Construct] and [cd_CoFix] read as comparisons of
+      two types.)
     - [RelSortUniqueStatement]: the relevance of the sort a term inhabits does
       not depend on which typing derivation is used.  This is what moves
       [cd_PI]'s [is_irrelevant] from the old type index to the new one.
@@ -123,10 +122,8 @@ Let vg : @telescope_chain_app_env cf :=
     the product one by [ind_arity_upto_tProd_inv_of_inj] and the sort one by
     [ind_arity_upto_not_sort_of_inj].  Section 121 of TO_REVIEW.md records the
     wiring; [hArityReach] keeps the old name for the derived fact. *)
-Context (hRed : ChainReductionComplete Σ).
-
 Let hArityReach : @arity_reach_not_sort cf Σ :=
-  @arity_reach_not_sort_of_inj cf Σ wfΣ hrel (hinj Σ wfΣ) hRed.
+  @arity_reach_not_sort_of_inj cf Σ wfΣ (hinj Σ wfΣ).
 
 (** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hConstr : NoCtorAtSortStatement Σ :=
@@ -589,7 +586,6 @@ Theorem algo_type_conversion {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
   (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ)
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
-  (hRed : @ChainReductionComplete_env cf)
   (hCoFixReindex : @CoFixReindexEnvStatement cf)
   (hRelUniq : @RelSortUniqueEnvStatement cf)
   (hinj : @ChainTypeConstructorsInj_env cf)
@@ -609,7 +605,7 @@ Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
            (hRelUniq Σ wfΣ)
-           hinj (hRed Σ wfΣ)
+           hinj
            (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
            (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ) hO14
            (hConstructReindex Σ wfΣ) (hCoFixReindex Σ wfΣ)

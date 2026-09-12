@@ -248,10 +248,8 @@ Let vg : @telescope_chain_app_env cf :=
     the product one by [ind_arity_upto_tProd_inv_of_inj] and the sort one by
     [ind_arity_upto_not_sort_of_inj].  Section 121 of TO_REVIEW.md records the
     wiring; [hArityReach] keeps the old name for the derived fact. *)
-Context (hRed : ChainReductionComplete Σ).
-
 Let hArityReach : @arity_reach_not_sort cf Σ :=
-  @arity_reach_not_sort_of_inj cf Σ wfΣ hrel (hinj Σ wfΣ) hRed.
+  @arity_reach_not_sort_of_inj cf Σ wfΣ (hinj Σ wfΣ).
 
 (** [NoCtorAtSortStatement] of Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hConstr : NoCtorAtSortStatement Σ :=
@@ -313,7 +311,7 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq
-      hinj hRed
+      hinj
       hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.

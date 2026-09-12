@@ -107,12 +107,11 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
       relevant and irrelevant;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
       typed at [sProp];
-    - [ChainReductionComplete], the reduction half of Property 1, which is all
-      "a constructor spine is not a type" now costs: section 5 of
-      PCUICRecordEta.v derives [arity_reach_not_sort] from the head view and
-      this, and (O4)'s [hConstr] comes from it by
+    ("a constructor spine is not a type" costs NOTHING here any more: section
+      5 of PCUICRecordEta.v derives [arity_reach_not_sort] from the head view
+      alone, and (O4)'s [hConstr] comes from it by
       [no_constructor_at_sort_from_reach], so neither [hConstr] nor
-      [arity_reach_not_sort] is assumed;
+      [arity_reach_not_sort] is assumed;)
     - [hRelUniq]: the relevance of the sort a type is typed at does not depend
       on which sorting derivation is used;
     - [hProjIndices]: the [cd_eta_record] residue of (O4), a comparison of the
@@ -129,7 +128,6 @@ Context (hCoFixReindex : @CoFixReindexEnvStatement cf).
 
 Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
         (hNoSortSProp : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
-        (hRed : @ChainReductionComplete_env cf)
         (hRelUniq : @RelSortUniqueEnvStatement cf)
         (hProjIndices : @ProjIndicesEnvStatement cf).
 
@@ -140,7 +138,7 @@ Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
     head view.  Section 121 of TO_REVIEW.md records the wiring; the old name is
     kept. *)
 Let hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ :=
-  @arity_reach_not_sort_env_of_inj cf hRelExcl hinj hRed.
+  @arity_reach_not_sort_env_of_inj cf hinj.
 
 (* ========================================================================== *)
 (** * Validity, and the two halves of (O10)                                   *)
@@ -304,7 +302,7 @@ Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
 Proof using vgp hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
             hConstructReindex hProjIndices hCtorSpine.
-  exact (algo_type_conversion hRelExcl gaps hNoSortSProp hRed
+  exact (algo_type_conversion hRelExcl gaps hNoSortSProp
            hCoFixReindex hRelUniq
            hinj hbeta hrelidx hiotaidx
            hCtorParams hRecordProj hCtorSpine

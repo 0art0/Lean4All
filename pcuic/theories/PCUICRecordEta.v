@@ -393,6 +393,11 @@ Proof using Type. intros [s h]. exists (tSort s). exact h. Qed.
     constructor and there is nothing to invert. *)
 Inductive arity_reach (Γ : context) : term -> Type :=
 | ar_arity Δ ind u l :
+    (* the telescope's own typing, carried for the reason [ar_app] carries the
+       argument's, and for a further one: with it the ZETA steps of the
+       telescope can be BUILT, by [cumul_zeta], instead of assumed through the
+       reduction half of Property 1.  Section 125 of TO_REVIEW.md. *)
+    (∑ Ty, Σ ;;; Γ |- it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l) : Ty) ->
     arity_reach Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
 | ar_step X Y :
     arity_reach Γ X -> sort_cstep Γ X Y -> arity_reach Γ Y
@@ -414,10 +419,10 @@ Definition arity_reach_not_sort : Type :=
 Lemma ctor_spine_type_arity_reach {Γ T} :
   ctor_spine_type Σ Γ T -> arity_reach Γ T.
 Proof using wfΣ.
-  induction 1 as [ind i u mdecl idecl cdecl declc
+  induction 1 as [ind i u mdecl idecl cdecl declc hTy
                  |na A B a s hprodty ha c IH|A B s c IH hc].
   - destruct (ind_arity_type_of_constructor (u := u) declc) as [Δ [ind' [u' [l e]]]].
-    rewrite e. apply ar_arity.
+    rewrite e in hTy |- *. exact (ar_arity _ _ _ _ _ hTy).
   - eapply ar_app; [exact hprodty|exact ha|exact IH].
   - eapply ar_step; [exact IH|]. exists s. exact hc.
 Qed.
@@ -447,9 +452,9 @@ Qed.
     [ar_app] is never used here. *)
 Lemma cofix_type_arity_reach {Γ T} : cofix_type Σ Γ T -> arity_reach Γ T.
 Proof using Type.
-  induction 1 as [mfix idx decl hnth hwf|A B s c IH hc].
+  induction 1 as [mfix idx decl hnth hwf hTy|A B s c IH hc].
   - destruct (wf_cofixpoint_ind_arity hwf hnth) as [Δ [ind [u [l e]]]].
-    rewrite e. apply ar_arity.
+    rewrite e in hTy |- *. exact (ar_arity _ _ _ _ _ hTy).
   - eapply ar_step; [exact IH|]. exists s. exact hc.
 Qed.
 
@@ -488,9 +493,10 @@ Qed.
 Lemma arity_reach_ind_arity_upto (hprod : @ind_arity_upto_tProd_inv cf Σ) {Γ T} :
   arity_reach Γ T -> @ind_arity_upto cf Σ Γ T.
 Proof using Type.
-  induction 1 as [Δ ind u l|X Y c IH st|na A B a s hprodty ha c IH].
-  - exists Δ, ind, u, l. apply chain_nil.
-  - destruct IH as [Δ [ind [u [l ch]]]]. exists Δ, ind, u, l.
+  induction 1 as [Δ ind u l hTy|X Y c IH st|na A B a s hprodty ha c IH].
+  - exists Δ, ind, u, l. split; [exact hTy|apply chain_nil].
+  - destruct IH as [Δ [ind [u [l [hTel ch]]]]]. exists Δ, ind, u, l.
+    split; [exact hTel|].
     eapply chain_snoc; [exact ch|]. exact (sort_cstep_cstep st).
   - exact (hprod Γ na A B a s hprodty ha IH).
 Qed.
@@ -526,62 +532,25 @@ End CtorSpineShape.
 (*  because the earliest consumer of [arity_reach_not_sort] is                 *)
 (*  Conversion/PCUICAlgoConvType.v, which is upstream of                       *)
 (*  Conversion/PCUICWhnfTypeShape.v where the statement used to sit.  Section  *)
-(*  121 of TO_REVIEW.md records the move.  Note the section takes              *)
-(*  [relevance_exclusive], which [whred] is indexed by, so it is separate from *)
-(*  section 4's.                                                              *)
+(*  121 of TO_REVIEW.md records the move, and section 125 the removal of the   *)
+(*  reduction half, which is why this section no longer takes                   *)
+(*  [relevance_exclusive].                                                     *)
 (* ========================================================================== *)
 
 Section ShapeOfInj.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hinj : ChainTypeConstructorsInj Σ).
 
-(** The shape of a TELESCOPE's weak head normal form, and the reason the three
-    remaining statements of section 113 could not use Property 1 directly.
+(** [telescope_whred_shape], which brought a telescope to its weak head normal
+    form so that the head view could be applied to it, is GONE with the
+    reduction half it served: the induction below peels the telescope's
+    outermost declaration instead, so the source is a product, a let-in or the
+    codomain on the nose at every step and never has to be reduced.  Section
+    125 of TO_REVIEW.md records the removal. *)
 
-    [it_mkProd_or_LetIn Δ C] is a weak head normal form when the outermost
-    declaration of [Δ] is an assumption, being then a [tProd], and is NOT one
-    when it is a definition, being then a [tLetIn], which zeta-steps.  So a
-    telescope either already exposes a product or reduces, declaration by
-    declaration, to its codomain under a substitution.  Nothing here needs
-    typing: [wh_zeta] is purely syntactic. *)
-Lemma telescope_whred_shape {Γ} Δ {ind u l} :
-  (∑ na ty Δ' l',
-     @whred _ Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
-            (tProd na ty (it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l')))
-     × (#|l'| = #|l|))
-  + (∑ l', @whred _ Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
-                  (mkApps (tInd ind u) l')
-           × (#|l'| = #|l|) × (context_assumptions Δ = 0)).
-Proof using Type.
-  revert l. induction Δ using ctx_length_rev_ind; intros l.
-  - right. exists l. cbn. split; [apply whred_refl|]. split; reflexivity.
-  - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app.
-    destruct d as [na [b|] ty].
-    + cbn.
-      destruct (IH (subst_context [b] 0 Δ) ltac:(len; lia)
-                   (map (subst [b] #|Δ|) l))
-        as [(na' & ty' & Δ' & l' & r & hl)|(l' & r & hl & hass)].
-      * left. exists na', ty', Δ', l'. split.
-        { eapply whred_step; [apply wh_zeta|].
-          unfold subst1. rewrite subst_it_mkProd_or_LetIn, subst_mkApps. cbn.
-          rewrite Nat.add_0_r. exact r. }
-        now rewrite hl, length_map.
-      * right. exists l'. split.
-        { eapply whred_step; [apply wh_zeta|].
-          unfold subst1. rewrite subst_it_mkProd_or_LetIn, subst_mkApps. cbn.
-          rewrite Nat.add_0_r. exact r. }
-        split; [now rewrite hl, length_map|].
-        rewrite context_assumptions_app. cbn. rewrite Nat.add_0_r.
-        now rewrite context_assumptions_subst_context in hass.
-    + cbn. left. exists na, ty, Δ, l. split; [apply whred_refl|reflexivity].
-Qed.
-
-(** The other side of the head view's off diagonal: nothing whose weak head
-    normal form is a product or an applied inductive chain-converts to a SORT.
-    These are the two cases [telescope_whred_shape] leaves, so together they
-    refute [ind_arity_upto] at a sort. *)
+(** The other side of the head view's off diagonal: neither a product nor an
+    applied inductive chain-converts to a SORT.  These are the two shapes the
+    peeling exposes, so together they refute [ind_arity_upto] at a sort. *)
 Lemma no_chain_tProd_tSort {Γ na A B S} :
   Chain Σ Γ (tProd na A B) (tSort S) -> False.
 Proof using wfΣ hinj.
@@ -611,88 +580,112 @@ Proof using wfΣ hinj.
   - exact (whne_tInd_False w).
 Qed.
 
-(** The SHAPE reading, which needs no typing of the telescope: reduce both ends
-    with the reduction half, ask [telescope_whred_shape] what the telescope
-    became, and let the head view rule out the inductive application. *)
-Theorem ind_arity_upto_tProd_inv_of_inj
-  (hred : ChainReductionComplete Σ) :
-  @ind_arity_upto_tProd_inv cf Σ.
-Proof using wfΣ hrel hinj.
-  intros Γ na A B a s hprodty ha [Δ [ind [u [l ch]]]].
-  destruct (hred Γ _ _ ch) as (W & W' & rW & wW & rW' & wW' & chW).
-  assert (eW' : W' = tProd na A B)
-    by (eapply whnf_unique;
-        [exact rW'|exact wW'|apply whred_refl|apply whnf_tProd]).
-  subst W'.
-  destruct (telescope_whred_shape (Γ := Γ) Δ (ind := ind) (u := u) (l := l))
-    as [(na1 & ty1 & Δ1 & l1 & rP & _)|(l'' & rI & _ & _)].
-  - assert (eW : W = tProd na1 ty1 (it_mkProd_or_LetIn Δ1 (mkApps (tInd ind u) l1)))
-      by (eapply whnf_unique; [exact rW|exact wW|exact rP|apply whnf_tProd]).
-    subst W.
-    destruct (chain_tProd_step (wfΣ := wfΣ) hinj chW ha) as [_ ch1].
-    exists (subst_context [a] 0 Δ1), ind, u, (map (subst [a] #|Δ1|) l1).
-    unfold subst1 in ch1.
-    rewrite subst_it_mkProd_or_LetIn, subst_mkApps in ch1.
-    cbn in ch1. rewrite Nat.add_0_r in ch1.
-    exact ch1.
-  - assert (eW : W = mkApps (tInd ind u) l'')
-      by (eapply whnf_unique; [exact rW|exact wW|exact rI|apply whnf_tInd]).
-    subst W.
+(** The SHAPE reading, from Property 1 ALONE.  It used the reduction half, to
+    bring the telescope to a weak head normal form before the head view could
+    apply; the reduction that did was zeta at each definition of the telescope
+    and nothing else, and a zeta step is [cumul_zeta], whose premises are the
+    let's own judgement and ANY typing of its body.  So the telescope's typing,
+    which [ind_arity_upto] now carries, does the same work.  Section 125 of
+    TO_REVIEW.md records the trade.
+
+    The induction peels the outermost declaration: an ASSUMPTION exposes the
+    product the step goes through, the EMPTY telescope is refuted against the
+    product, and a DEFINITION zeta-steps and recurses. *)
+Theorem ind_arity_upto_tProd_inv_of_inj : @ind_arity_upto_tProd_inv cf Σ.
+Proof using wfΣ hinj.
+  intros Γ na A B a s hprodty ha [Δ [ind [u [l [hTel ch]]]]].
+  revert Γ l na A B a s hprodty ha hTel ch.
+  induction Δ using ctx_length_rev_ind; intros Γ' l na A B a s hprodty ha hTel ch.
+  - cbn in ch.
     exact (False_rect _ (rigid_concl_no_chain_tProd (wfΣ := wfΣ) hinj
-                           (rigid_concl_ind ind u l'') chW)).
-  Unshelve. all: assumption.
+                           (rigid_concl_ind ind u l) ch)).
+  - rename Γ into Δ. rename X into IH.
+    destruct hTel as [Ty hTy].
+    rewrite it_mkProd_or_LetIn_app in hTy, ch.
+    destruct d as [nd [bd|] td]; cbn in hTy, ch.
+    + (* a definition: zeta-step the chain and the typing, and recurse *)
+      pose proof (inversion_LetIn_judge hTy) as hj.
+      destruct (inversion_LetIn_body hTy) as [Dty hD].
+      assert (chz : Chain Σ Γ'
+                      ((it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) {0 := bd})
+                      (tProd na A B)).
+      { eapply chain_cons; [|exact ch]. exists (Dty {0 := bd}).
+        exact (cumul_Sym typing Σ Γ' Cumul _ _ _
+                 (cumul_zeta typing Σ Γ' Conv nd td _ bd Dty hj hD)). }
+      assert (hTz : ∑ Ty', Σ ;;; Γ' |-
+                      (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) {0 := bd} : Ty')
+        by (exists (Dty {0 := bd}); exact (substitution_let hD)).
+      unfold subst1 in chz, hTz.
+      rewrite subst_it_mkProd_or_LetIn, subst_mkApps in chz.
+      rewrite subst_it_mkProd_or_LetIn, subst_mkApps in hTz.
+      cbn in chz, hTz. rewrite Nat.add_0_r in chz. rewrite Nat.add_0_r in hTz.
+      exact (IH (subst_context [bd] 0 Δ) ltac:(len; lia) _
+                (map (subst [bd] #|Δ|) l) na A B a s hprodty ha hTz chz).
+    + (* an assumption: the head view's product case is the step *)
+      destruct (chain_tProd_step (wfΣ := wfΣ) hinj ch ha) as [hatd ch1].
+      destruct (inversion_Prod_codom hTy) as [s2 hD].
+      exists (subst_context [a] 0 Δ), ind, u, (map (subst [a] #|Δ|) l).
+      unfold subst1 in ch1.
+      rewrite subst_it_mkProd_or_LetIn, subst_mkApps in ch1.
+      cbn in ch1. rewrite Nat.add_0_r in ch1.
+      split; [|exact ch1].
+      exists (tSort s2).
+      pose proof (substitution0 (T := tSort s2) hD hatd) as hsub.
+      unfold subst1 in hsub.
+      rewrite subst_it_mkProd_or_LetIn, subst_mkApps in hsub.
+      cbn in hsub. rewrite Nat.add_0_r in hsub. exact hsub.
 Qed.
 
-(** And so the single residue of the constructor-spine family, which
-    section 4 reduced to [ind_arity_upto_not_sort] plus this, is not a residue
-    at all. *)
-(** The OTHER input to [arity_reach_not_sort_of], and it is not left assumed
-    either: a telescope over an applied inductive does not chain-convert to a
-    SORT.  Reduce the source, ask [telescope_whred_shape] what it became, and
-    both answers are refuted above, since the target is already weak head
-    normal.  No typing is needed anywhere, which is why this one needs nothing
-    that [ind_arity_upto] cannot give: the family carries no typing and does
-    not have to. *)
-Theorem ind_arity_upto_not_sort_of_inj (hred : ChainReductionComplete Σ) :
-  @ind_arity_upto_not_sort cf Σ.
-Proof using wfΣ hrel hinj.
-  intros Γ S [Δ [ind [u [l ch]]]].
-  destruct (hred Γ _ _ ch) as (W & W' & rW & wW & rW' & wW' & chW).
-  assert (eW' : W' = tSort S)
-    by (eapply whnf_unique;
-        [exact rW'|exact wW'|apply whred_refl|apply whnf_tSort]).
-  subst W'.
-  destruct (telescope_whred_shape (Γ := Γ) Δ (ind := ind) (u := u) (l := l))
-    as [(na1 & ty1 & Δ1 & l1 & rP & _)|(l'' & rI & _ & _)].
-  - assert (eW : W = tProd na1 ty1 (it_mkProd_or_LetIn Δ1 (mkApps (tInd ind u) l1)))
-      by (eapply whnf_unique; [exact rW|exact wW|exact rP|apply whnf_tProd]).
-    subst W. exact (no_chain_tProd_tSort chW).
-  - assert (eW : W = mkApps (tInd ind u) l'')
-      by (eapply whnf_unique; [exact rW|exact wW|exact rI|apply whnf_tInd]).
-    subst W. exact (no_chain_ind_tSort chW).
-  Unshelve. all: assumption.
+(** The other input to [arity_reach_not_sort_of], and the same induction: a
+    telescope over an applied inductive does not chain-convert to a SORT.  Both
+    shapes the peeling exposes are refuted above, the target being already weak
+    head normal. *)
+Theorem ind_arity_upto_not_sort_of_inj : @ind_arity_upto_not_sort cf Σ.
+Proof using wfΣ hinj.
+  intros Γ S [Δ [ind [u [l [hTel ch]]]]].
+  revert Γ l hTel ch.
+  induction Δ using ctx_length_rev_ind; intros Γ' l hTel ch.
+  - cbn in ch. exact (no_chain_ind_tSort ch).
+  - rename Γ into Δ. rename H into IH.
+    destruct hTel as [Ty hTy].
+    rewrite it_mkProd_or_LetIn_app in hTy, ch.
+    destruct d as [nd [bd|] td]; cbn in hTy, ch.
+    + pose proof (inversion_LetIn_judge hTy) as hj.
+      destruct (inversion_LetIn_body hTy) as [Dty hD].
+      assert (chz : Chain Σ Γ'
+                      ((it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) {0 := bd})
+                      (tSort S)).
+      { eapply chain_cons; [|exact ch]. exists (Dty {0 := bd}).
+        exact (cumul_Sym typing Σ Γ' Cumul _ _ _
+                 (cumul_zeta typing Σ Γ' Conv nd td _ bd Dty hj hD)). }
+      assert (hTz : ∑ Ty', Σ ;;; Γ' |-
+                      (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) {0 := bd} : Ty')
+        by (exists (Dty {0 := bd}); exact (substitution_let hD)).
+      unfold subst1 in chz, hTz.
+      rewrite subst_it_mkProd_or_LetIn, subst_mkApps in chz.
+      rewrite subst_it_mkProd_or_LetIn, subst_mkApps in hTz.
+      cbn in chz, hTz. rewrite Nat.add_0_r in chz. rewrite Nat.add_0_r in hTz.
+      exact (IH (subst_context [bd] 0 Δ) ltac:(len; lia) _
+                (map (subst [bd] #|Δ|) l) hTz chz).
+    + exact (no_chain_tProd_tSort ch).
 Qed.
 
 (** And so the single residue of the constructor-spine family is not a residue:
-    BOTH inputs to [arity_reach_not_sort_of] come out of Property 1 and its
-    reduction half, and nothing else is left. *)
-Theorem arity_reach_not_sort_of_inj (hred : ChainReductionComplete Σ) :
-  @arity_reach_not_sort cf Σ.
-Proof using wfΣ hrel hinj.
-  exact (arity_reach_not_sort_of (ind_arity_upto_not_sort_of_inj hred)
-           (ind_arity_upto_tProd_inv_of_inj hred)).
+    BOTH inputs to [arity_reach_not_sort_of] come out of Property 1, with no
+    reduction half and no relevance exclusivity. *)
+Theorem arity_reach_not_sort_of_inj : @arity_reach_not_sort cf Σ.
+Proof using wfΣ hinj.
+  exact (arity_reach_not_sort_of ind_arity_upto_not_sort_of_inj
+           ind_arity_upto_tProd_inv_of_inj).
 Qed.
 
 End ShapeOfInj.
 
 (** The environment-quantified form, written as the LIFT. *)
 Theorem arity_reach_not_sort_env_of_inj {cf : checker_flags}
-  (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
-  (hinj : @ChainTypeConstructorsInj_env cf)
-  (hred : @ChainReductionComplete_env cf) :
+  (hinj : @ChainTypeConstructorsInj_env cf) :
   forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ.
 Proof.
   intros Σ wfΣ.
-  exact (@arity_reach_not_sort_of_inj cf Σ wfΣ (hrel Σ wfΣ) (hinj Σ wfΣ)
-           (hred Σ wfΣ)).
+  exact (@arity_reach_not_sort_of_inj cf Σ wfΣ (hinj Σ wfΣ)).
 Qed.

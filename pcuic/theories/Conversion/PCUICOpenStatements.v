@@ -339,10 +339,11 @@ Local Open Scope type_scope.
 (*  ChainTypeConstructorsInj       PCUICOpenStatementsCore.v; Property 1 of    *)
 (*                                 Lennon-Bertrand, FSCD 2025.  This is what   *)
 (*                                 validity costs, in full.                    *)
-(*  ChainReductionComplete         PCUICOpenStatementsCore.v; the reference's  *)
-(*                                 other class.  What the constructor-spine    *)
-(*                                 family costs, with the row above: see       *)
-(*                                 [PCUICRecordEta.arity_reach_not_sort_of_inj]*)
+(*  (ChainReductionComplete, the reference's other class, was assumed here     *)
+(*   for three commits and is GONE: sections 124 and 125 of TO_REVIEW.md        *)
+(*   replace it by the telescope's own typing, carried in the families that     *)
+(*   hold the telescope.  Property 1's head view is the whole of what the       *)
+(*   injectivity group costs.)                                                 *)
 (*  ind_telescope_chain_ind        PCUICConstructSpine.v; DERIVED, not         *)
 (*                                 assumed, anywhere, by                      *)
 (*                                 [ind_telescope_chain_ind_of_inj] there,     *)
@@ -1879,12 +1880,11 @@ Definition CoFixReindexEnvStatement {cf : checker_flags} : Type :=
       relevant and irrelevant;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
       typed at [sProp];
-    - [ChainReductionComplete], the reduction half of Property 1, which is all
-      "a constructor spine is not a type" now costs: section 5 of
-      PCUICRecordEta.v derives [arity_reach_not_sort] from the head view and
-      this, and (O4)'s [hConstr] comes from it by
+    ("a constructor spine is not a type" costs NOTHING here any more: section
+      5 of PCUICRecordEta.v derives [arity_reach_not_sort] from the head view
+      alone, and (O4)'s [hConstr] comes from it by
       [no_constructor_at_sort_from_reach], so neither [hConstr] nor
-      [arity_reach_not_sort] is assumed;
+      [arity_reach_not_sort] is assumed;)
     - [hRelUniq]: the relevance of the sort a type is typed at does not depend
       on which sorting derivation is used;
     - [hProjIndices]: the [cd_eta_record] residue of (O4), a comparison of the

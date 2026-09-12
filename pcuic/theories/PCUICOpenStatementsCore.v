@@ -290,27 +290,19 @@ End Property1.
 Arguments ChainTypeConstructorsInj {cf} Σ.
 
 (* ========================================================================== *)
-(** * The reduction half, which is the reference's other class               *)
+(** * The reduction half, the reference's other class, is GONE               *)
+(*                                                                            *)
+(*  [ChainReductionComplete] said a chain between two types can be taken       *)
+(*  between their weak head normal forms, and it was assumed alongside          *)
+(*  Property 1 because the three facts about telescopes needed the telescope    *)
+(*  brought to a normal form before the head view could apply.  What that      *)
+(*  reduction consisted of was zeta at each definition of the telescope and     *)
+(*  nothing else, and a zeta step is [cumul_zeta], whose premises are the       *)
+(*  let's own judgement and ANY typing of its body.  So carrying the            *)
+(*  telescope's typing in the families that hold it does the same work, and     *)
+(*  sections 124 and 125 of TO_REVIEW.md record the trade.  What is left of      *)
+(*  Property 1 is the head view alone, [ChainTypeConstructorsInj] above.        *)
 (* ========================================================================== *)
-
-(** The reference's OTHER class, [TypeReductionComplete], at this system's
-    chains: a chain between two types can be taken between their weak head
-    normal forms.  Stated separately for the same reason it is a separate class
-    there, and needed here for the three statements whose source is a
-    TELESCOPE, since [it_mkProd_or_LetIn Δ C] is a weak head normal form only
-    when [Δ] has no let: with a let it zeta-steps.
-
-    It carries no typing hypothesis, and that is where it is stronger than the
-    reference's, whose [isType] premises supply one.  The consumers have no
-    typing to hand, by section 111 of TO_REVIEW.md: recovering it would need
-    [cumulSpec0_typing], hence validity, hence the facts being derived. *)
-Definition ChainReductionComplete {cf : checker_flags}
-  (Σ : global_env_ext) : Type :=
-  forall Γ T T',
-    Chain Σ Γ T T' ->
-    ∑ W W', @whred _ Σ Γ T W × whnf Σ Γ W
-            × @whred _ Σ Γ T' W' × whnf Σ Γ W'
-            × Chain Σ Γ W W'.
 
 (** The environment-quantified forms, written as LIFTS.  The first is what
     every consumer of validity in the development takes, since
@@ -319,6 +311,4 @@ Definition ChainReductionComplete {cf : checker_flags}
 Definition ChainTypeConstructorsInj_env {cf : checker_flags} : Type :=
   forall Σ : global_env_ext, wf Σ -> ChainTypeConstructorsInj Σ.
 
-Definition ChainReductionComplete_env {cf : checker_flags} : Type :=
-  forall Σ : global_env_ext, wf Σ -> ChainReductionComplete Σ.
 

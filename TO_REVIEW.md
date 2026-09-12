@@ -6132,6 +6132,81 @@ made at `ar_app` and `ct_app`, and the comment at `ar_app` says so in as many
 words. It is not done here: it touches four families and six producers, and
 section 123's rule applies, one change at a time with the build as the oracle.
 
+### 125. The reduction half is gone too: Property 1 is the head view alone
+
+Section 124 removed one of `ChainReductionComplete`'s three uses and scoped
+what the other two would cost. The scope was right and the cascade went
+through, so the reference's second class is no longer assumed anywhere and the
+whole injectivity group costs `ChainTypeConstructorsInj` and nothing else.
+
+**The cascade, and why each step was free.** The two remaining uses were in
+PCUICRecordEta.v, and both needed the telescope's typing in order to build the
+zeta step that the reduction half was standing in for. The typing had to be
+carried in four inductive families, and each of their base cases HAS it at the
+point of construction, which is the same "carry what every construction has"
+move the file already made at `ct_app` and `ar_app`:
+
+- `ct_decl` of `ctor_spine_type` comes from `type_Construct`, whose `wf_local`
+  and instance consistency are exactly `validity_Construct`'s premises, and
+  that needs nothing beyond `wf Σ`. `typing_ctor_spine_type` therefore gained
+  a `wf Σ` binder, and with it its induction hypotheses gained a `wf Σ`
+  argument, which is the usual shape of this development's typing induction.
+- `cft_decl` of `cofix_type` and `cs_decl` of `cofix_spine_type` come from
+  `type_CoFix`, whose `All (on_def_type ...) mfix` at the `nth_error` index
+  gives the definition's type an `isTypeRel`. `nth_error_all` is the projection.
+- `ar_arity` of `arity_reach` and the telescope inside `ind_arity_upto` then
+  just pass it along, `ar_step` not touching the telescope at all and `ar_app`
+  going through the inversion.
+
+**The two derivations, rewritten.** Both are now an induction peeling the
+telescope's outermost declaration, with no reduction anywhere:
+
+- `ind_arity_upto_not_sort_of_inj`: an ASSUMPTION exposes a product against a
+  sort and the EMPTY telescope an applied inductive against a sort, both off
+  the head view's diagonal (`no_chain_tProd_tSort`, `no_chain_ind_tSort`); a
+  DEFINITION zeta-steps and recurses.
+- `ind_arity_upto_tProd_inv_of_inj`: the assumption case is where the answer
+  comes from, `chain_tProd_step` giving the argument at the telescope's own
+  domain and the substituted codomain comparison, with the new telescope's
+  typing from `inversion_Prod_codom` and `substitution0`; the empty telescope
+  is refuted against the product; a definition zeta-steps and recurses.
+
+    arity_reach_not_sort_of_inj
+      : wf Σ -> ChainTypeConstructorsInj Σ -> arity_reach_not_sort
+
+`relevance_exclusive` went with the reduction half everywhere, `whred` being
+what it indexes, and with it `telescope_whred_shape`, which existed only to
+bring a telescope to a weak head normal form so the head view could apply. It
+is deleted. So is `ChainReductionComplete` and its lift.
+
+**What the injectivity group costs, in full.** One statement:
+
+    ChainTypeConstructorsInj Σ
+      : forall Γ T T', whnf Σ Γ T -> whnf Σ Γ T' ->
+        Chain Σ Γ T T' -> type_hd_view Σ Γ Cumul T T'
+
+From it, across sections 119 to 125: `telescope_chain_app`, hence validity's
+entire cost; `ind_arity_upto_tProd_inv`; `ind_arity_upto_not_sort`; hence
+`arity_reach_not_sort`, `NoCtorAtSortStatement`, `CoFixTyStatement` and
+`WhnfTypeShapeStatement`; `ind_telescope_chain_ind`, hence
+`construct_ind_ind_eq` and the three redex obligations of
+Conversion/PCUICNoBlock.v. `assembled_algo_type_conversion` opens with
+`ChainTypeConstructorsInj_env ->` and mentions none of the others.
+
+**The lesson these four sections share.** In each of them the assumption that
+looked irreducible was standing in for a ZETA STEP that could be built instead,
+given a typing the consuming family had thrown away. Section 118 named the
+defect at `telescope_chain_app`; sections 110 and 111 had named it at `ct_app`,
+`ar_app`, `cs_app` and `cstep`. The pattern is now five for five: where a
+family drops a typing that every construction of it has, something downstream
+ends up assumed that need not be.
+
+`checkclosure` is unchanged at 2 structural and 44 conditional pairs.
+`ChainReductionComplete` was assumed in five files and proved in none, so like
+`LetInSortInvStatement` in section 122 it never contributed a pair, and
+deleting it moves no count. That is the third time the number has failed to
+track the thing it looks like it tracks.
+
 ---
 
 ## Current state of affairs, 2026-09-10
