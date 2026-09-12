@@ -259,14 +259,10 @@ Proof.
       now rewrite Nat.add_comm.
       rewrite forallb_app. simpl. now rewrite clc clinds.
 
-  - intuition auto.
-    apply closedn_subst0.
-    + simpl. rewrite closedn_mkApps in H3.
-      rewrite forallb_rev H2. apply H3.
-    + rewrite closedn_subst_instance.
-      eapply declared_projection_closed_ind in X0; eauto.
-      simpl; rewrite List.length_rev H1.
-      eapply closed_upwards; eauto. lia.
+  (* [type_Proj]'s case is now closed by the [try solve [intuition auto]]
+     above: the rule carries the typing of its conclusion type, so the
+     induction hypothesis at that premise IS the closedness this case used to
+     compute from [closedn_subst0] and [declared_projection_closed_ind]. *)
 
   - clear H.
     split. solve_all.

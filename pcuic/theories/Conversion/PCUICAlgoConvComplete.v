@@ -150,6 +150,15 @@ Context (vg : @telescope_chain_app_env cf).
     that types something. *)
 Let gv : validity_global Σ := @validity_global_of_telescope_chain cf Σ wfΣ vg.
 
+(** What is left of validity once [type_Proj] and [cn_Proj] carry the typing
+    of the projection's instantiated type: that typing, from the scrutinee's.
+    It is the only thing [vg] is still used for here beyond [gv], and it is
+    what a file that BUILDS a projection comparison needs.  Section 120 of
+    TO_REVIEW.md. *)
+Let hProjSort : @ValidityProjStatement cf Σ :=
+  @validity_proj_of_arity_spine cf Σ wfΣ
+    (@ind_app_arity_spine_from_telescope cf Σ wfΣ (vg Σ wfΣ)).
+
 (** [ValidSortStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed.  [validity_sort] gives one field more than the
     statement asks for, the well-formedness of the sort, which is dropped. *)
@@ -1461,7 +1470,7 @@ Lemma refl_ne_proj (hReflNe : AlgoReflNeStatement Σ)
   (hNeInd : NeutralIndTypeStatement Σ) {Γ p c T} :
   whne Σ Γ c -> Σ ;;; Γ |- tProj p c : T ->
   ∑ B, Σ ;;; Γ ⊢ tProj p c ~N[Conv] tProj p c ▹ B.
-Proof using wfΣ hO2 hValid hWhnfOf.
+Proof using wfΣ hO2 hValid hWhnfOf vg.
   intros w h.
   destruct (inversion_Proj h)
     as (ui & mdecl & idecl & cdecl & pdecl & args & hdecl & hc & hlen & _).
@@ -1470,9 +1479,12 @@ Proof using wfΣ hO2 hValid hWhnfOf.
   destruct (hNeInd Γ c c p.(proj_ind) ui args M w w hc hW)
     as (univ' & args' & eM & elen & hcM).
   subst M.
+  destruct (hProjSort Γ p c univ' mdecl idecl cdecl pdecl args'
+              (typing_wf_local hcM) hdecl hcM (validity_mod gv hcM)
+              (eq_trans elen hlen)) as (_ & sp & hsp & _). cbn in hsp.
   eexists.
-  exact (cn_Proj typing Σ Γ Conv p c c univ' mdecl idecl cdecl pdecl args'
-           hdecl (eq_trans elen hlen) hW).
+  exact (cn_Proj typing Σ Γ Conv p c c univ' mdecl idecl cdecl pdecl args' sp
+           hdecl (eq_trans elen hlen) hsp hW).
 Qed.
 
 (** [cn_App], given the neutral recursion.  The rule wants the head's inferred
@@ -2181,13 +2193,20 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4 hProdNe hShape.
       as (univ' & args' & hM & hlen' & hcnM).
     subst M.
     assert (hlen'' : #|args'| = ind_npars mdecl) by (rewrite hlen'; exact hlen).
+    (* [type_Proj] and [cn_Proj] both carry the sort of the projection's
+       instantiated type, and the instance here is a NEW one, so it comes from
+       [hProjSort] rather than from the premises. *)
+    destruct (hProjSort Γ p cn univ' mdecl idecl cdecl pdecl args'
+                (typing_wf_local hcnM) hd hcnM (validity_mod gv hcnM) hlen'')
+      as (_ & sM' & hsM' & _). cbn in hsM'.
     assert (hprojM : Σ ;;; Γ |- tProj p cn
                      : subst0 (cn :: List.rev args') pdecl.(proj_type)@[univ'])
-      by (eapply type_Proj; [exact hd|exact hcnM|exact hlen'']).
+      by (eapply type_Proj;
+            [exact hd|exact hcnM|exact hlen''|exact hsM']).
     destruct (hValid _ _ _ hprojM) as (sM & hM).
     eapply (ne_to_check
               (cn_Proj typing Σ Γ Conv p cn cn' univ' mdecl idecl cdecl pdecl
-                 args' hd hlen'' c0) hM).
+                 args' sM' hd hlen'' hsM' c0) hM).
     + apply whne_tProj. exact w0.
     + apply whne_tProj. exact w1.
     + exact hpcn.

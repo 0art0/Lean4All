@@ -921,9 +921,16 @@ with conv_ne {cf : checker_flags}
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ p brs brs' typs ->
     Σ ;;; Γ ⊢ tCase ci p c brs ~↑[pb] tCase ci p' c' brs' ▹ mkApps ptm (indices ++ [c])
 
-| cn_Proj : forall p c c' u mdecl idecl cdecl pdecl args,
+| cn_Proj : forall p c c' u mdecl idecl cdecl pdecl args s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     #|args| = ind_npars mdecl ->
+    (* The MIRROR premise, exactly as [cn_App] carries [type_App]'s
+       [tProd na A B : tSort s].  [type_Proj] and [cumul_Proj] both sort the
+       instantiated projection type, so this rule does too: the seven rules of
+       [conv_ne] carry exactly the premises of the matching rule of [typing],
+       which is what makes [conv_ne_subject_typed] go through with nothing
+       new.  Section 120 of TO_REVIEW.md records the change. *)
+    typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
     Σ ;;; Γ ⊢ c ~↓[Conv] c' ▹ mkApps (tInd p.(proj_ind) u) args ->
     Σ ;;; Γ ⊢ tProj p c ~↑[pb] tProj p c' ▹ subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 

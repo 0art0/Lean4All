@@ -108,20 +108,15 @@ Local Existing Instance wfΣ1.
     validity at those two cases, and what it costs is this hypothesis, which
     that same proof then needs at [cumul_Const] instead, through this file.
 
-    The hypothesis taken is not [validity_global Σ] but the ENVIRONMENT
-    QUANTIFIED residue [telescope_chain_app_env] of PCUICIndSpine.v, from
-    which PCUICValidityFull.v proves [validity_global] at every well formed
-    environment.  The reason is [typing_univ_instance_congr_decl] below: the
-    three rules that read a global declaration ([cumul_Ind],
-    [cumul_Construct], [cumul_Const]) instantiate this section at the
-    DECLARATION's own universes, not at the ambient ones, and validity at one
-    universe context says nothing about validity at another.  Every client of
-    typed conversion already carries [telescope_chain_app_env], so asking for
-    it here creates no assumption that was not already in the development. *)
-Context (vg : @telescope_chain_app_env cf).
-
-Local Definition gv : validity_global Σ :=
-  validity_global_of_telescope_chain (wfΣ := wfΣ1) vg.
+    Validity is a THEOREM of this branch, [PCUICValidityFull.validity_global_of],
+    since [type_Proj] carries the typing of its conclusion type (section 120 of
+    TO_REVIEW.md).  So this costs no hypothesis at all.  It used to cost the
+    environment-quantified [telescope_chain_app_env], because
+    [typing_univ_instance_congr_decl] below instantiates this section at a
+    DECLARATION's own universes rather than at the ambient ones, and validity
+    at one universe context says nothing about validity at another; a theorem
+    has no such difficulty. *)
+Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ1).
 
 (** The two motives.  The conversion motive is trivial: this induction only
     ever recurses through [typing], and [type_Cumul]'s nested conversion
@@ -636,16 +631,14 @@ Proof using All.
     + exact hbtys.
 
   (* T11. type_Proj.  [cumul_Proj]; the projection type moves by
-     [subst_instance_subst] and [subst_instance_two].  [cumul_Proj] is
-     sort-pinned where [type_Proj] is not, so the sort of the instantiated
-     projection type comes from validity, as at T4 and T5. *)
-  - intros Γ p c ui mdecl idecl cdecl pdecl args isdecl hc ihc hlen u u' univs cu cu' hcmp.
+     [subst_instance_subst] and [subst_instance_two].  Both rules are
+     sort-pinned now, so the premise is the typing rule's own, moved by the
+     same two rewrites as the conclusion type. *)
+  - intros Γ p c ui mdecl idecl cdecl pdecl args sp isdecl hc ihc hlen hs ihs
+      u u' univs cu cu' hcmp.
     assert (e : (c :: List.rev args)@[u] = c@[u] :: List.rev (args@[u]))
       by (cbn; f_equal; apply map_rev).
-    pose proof (hproj := type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args
-                           isdecl hc hlen).
-    destruct (validity_mod gv hproj) as (_ & sp & hsp & _). cbn in hsp.
-    pose proof (hspu := typing_subst_instance (wfΣ := wfΣ) cu hsp).
+    pose proof (hspu := typing_subst_instance (wfΣ := wfΣ) cu hs).
     cbn in hspu. rewrite subst_instance_subst subst_instance_two e in hspu.
     cbn. rewrite subst_instance_subst subst_instance_two.
     rewrite e.
@@ -802,7 +795,6 @@ End UnivInstanceCongr.
     [weaken_lookup_on_global_env'] rather than being assumed. *)
 Lemma typing_univ_instance_congr_decl {cf : checker_flags}
   (Σ : global_env_ext) Γ t A c decl u u' :
-  @telescope_chain_app_env cf ->
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
   (Σ.1, universes_decl_of_decl decl) ;;; Γ |- t : A ->
@@ -811,10 +803,10 @@ Lemma typing_univ_instance_congr_decl {cf : checker_flags}
   cmp_universe_instance (compare_universe (global_ext_constraints Σ) Conv) u u' ->
   @cumulSpec0 cf typing Σ Γ@[u] Conv t@[u] t@[u'] A@[u].
 Proof.
-  destruct Σ as [Σ0 φ]. intros vg wfΣ look h cu cu' hcmp.
+  destruct Σ as [Σ0 φ]. intros wfΣ look h cu cu' hcmp.
   unshelve eapply (typing_univ_instance_congr
                      (Σ := (Σ0, universes_decl_of_decl decl)) (univs := φ)
-                     vg cu cu' hcmp h).
+                     cu cu' hcmp h).
   split; [exact wfΣ|].
   eapply weaken_lookup_on_global_env'; tea.
 Qed.

@@ -85,7 +85,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
      PCUICSortRelevance PCUICTypeShape
      PCUICNormal PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
-     PCUICOpenStatements.
+     PCUICOpenStatements
+     PCUICValidityFull.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -449,7 +450,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** Validity, modulo its own residue at the five global heads; the same
     hypothesis PCUICIotaTyping.v and PCUICIndSpine.v carry. *)
-Context (gv : validity_global Σ).
+(** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
+    since [type_Proj] carries the typing of its conclusion type; section 120 of
+    TO_REVIEW.md.  It used to be a hypothesis here. *)
+Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 Context (hsp : telescope_chain_app Σ).
 Context (hinj : ind_telescope_chain_ind Σ).
 
@@ -460,7 +464,7 @@ Context (hinj : ind_telescope_chain_ind Σ).
 Lemma relevance_dichotomy {Γ t T} :
   Σ ;;; Γ |- t : T ->
   is_relevant typing Σ Γ T + is_irrelevant typing Σ Γ T.
-Proof using wfΣ gv.
+Proof using wfΣ.
   intros ht.
   destruct (validity_mod gv ht) as (_ & s & hs & _). cbn in hs.
   destruct (relevance_of_sort s) eqn:e.
@@ -476,7 +480,7 @@ Qed.
 Context (hIrrelFires : IrrelFiresStatement Σ).
 
 Theorem case_ctor_fires_from : case_ctor_fires Σ.
-Proof using wfΣ gv hsp hinj hIrrelFires.
+Proof using wfΣ hsp hinj hIrrelFires.
   intros Γ ci p ind k u args brs A ht.
   destruct (inversion_Case ht)
     as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
@@ -578,7 +582,7 @@ Definition no_cofix_at_ind : Type :=
 
 Theorem fix_fires_from (hfixarg : fix_arg_ind_type)
     (hjunk : no_junk_at_ind Σ) (hcofix : no_cofix_at_ind) : fix_fires Σ.
-Proof using wfΣ gv.
+Proof using wfΣ.
   intros Γ mfix idx args a narg fn A hu hlen hw hn ht.
   destruct (hfixarg Γ mfix idx args a narg fn A hu hlen ht) as (ind & ui & sp & ha).
   (* the escape: an irrelevant structural argument does not step *)

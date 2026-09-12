@@ -340,34 +340,13 @@ Qed.
 
 Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
-  (** (G1) Validity, itself modulo its own residue at the five global heads.
-      What is asked for is not [validity_global Σ] but the ENVIRONMENT
-      QUANTIFIED residue [PCUICIndSpine.telescope_chain_app_env], from which
-      PCUICValidityFull.v proves [validity_global] at every well formed
-      environment; [gaps_validity_at] below is that derivation and is what
-      the cases use.  The strengthening is forced by the three rules that read
-      a global declaration (cases 5, 6 and 8): they go through
-      [Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr_decl], which
-      needs validity at the DECLARATION's own universes rather than at the
-      ambient ones, and validity at one universe context says nothing about
-      validity at another.  [telescope_chain_app_env] is already the form
-      every client of typed conversion carries, so this is not a new
-      assumption in the development.
-
-      Validity is now used at exactly ONE place in this file, and only
-      indirectly: the universe instance congruence just named, at cases 5, 6
-      and 8.  No case reads it directly any more.  It used to close the left
-      halves of cases 17 ([cumul_beta]) and 18 ([cumul_zeta]), the right
-      halves of cases 10 ([cumul_Lambda]) and 12 ([cumul_LetIn]), and the
-      sort of case 14 ([cumul_Proj]); those five rules now carry the sort of
-      the relevant type themselves.  Sections 116 to 119 of TO_REVIEW.md
-      record the change and the trade: for [cumul_beta] and [cumul_zeta] the
-      extra premise is free, while for the three congruences it is paid for
-      in Typing/PCUICUnivInstanceCongr.v, which has to rebuild each rule out
-      of the corresponding [type_*] rule's premises, which do not include the
-      sort, and in the two places that build [cumul_Proj] from an algorithmic
-      derivation. *)
-  gaps_validity : @telescope_chain_app_env cf ;
+  (** (G1) IS GONE.  Validity is a theorem of this branch now
+      ([PCUICValidityFull.validity_global_of]), because [type_Proj] carries
+      the typing of its conclusion type; and no case of [cumulSpec0_typing]
+      reads it any more in any case, the five rules that used to need a sort
+      ([cumul_beta], [cumul_zeta], [cumul_Lambda], [cumul_LetIn],
+      [cumul_Proj]) carrying it themselves.  Sections 116 to 120 of
+      TO_REVIEW.md record the five steps.  The record has NINE fields. *)
 
   (** (G2a) to (G2e).  The five right halves whose right-hand side is a reduct
       of the left-hand side, one field each, plus (G2a') for iota at an
@@ -389,7 +368,6 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
   gaps_Case_right : CaseRightStatement Σ
 }.
 
-Arguments gaps_validity {cf Σ} _.
 Arguments gaps_iota_rhs {cf Σ} _.
 Arguments gaps_iota_irrel_rhs {cf Σ} _.
 Arguments gaps_fix_rhs {cf Σ} _.
@@ -400,11 +378,11 @@ Arguments gaps_conv_subst0 {cf Σ} _.
 Arguments gaps_conv_subst_proj {cf Σ} _.
 Arguments gaps_Case_right {cf Σ} _.
 
-(** (G1) read at the ambient environment, which is how every case below but
-    the three declaration cases uses it. *)
+(** Validity at the ambient environment, for the clients that used to read it
+    off this record.  It is a theorem now and takes no gap. *)
 Definition gaps_validity_at {cf : checker_flags} {Σ : global_env_ext}
-  {wfΣ : wf Σ} (gaps : cumul_typing_gaps Σ) : validity_global Σ :=
-  validity_global_of_telescope_chain (wfΣ := wfΣ) (gaps_validity gaps).
+  {wfΣ : wf Σ} (_ : cumul_typing_gaps Σ) : validity_global Σ :=
+  validity_global_of (wfΣ := wfΣ).
 
 (* ------------------------------------------------------------------------ *)
 (** ** The workhorse.                                                        *)
@@ -460,7 +438,7 @@ Proof.
         eapply cumul_Sym.
         exact (typing_univ_instance_congr_decl Σ [] idecl.(ind_type) (tSort s0)
                  (inductive_mind i) (InductiveDecl mdecl) ui ui'
-                 (gaps_validity gaps) wfΣ look hs0 hcons hcons' hui).
+                 wfΣ look hs0 hcons hcons' hui).
 
   (* --- 6. cumul_Construct ------------------------------------------------ *)
   (* Same shape as case 5, with one extra step.  [type_of_constructor] is not
@@ -506,8 +484,7 @@ Proof.
         pose proof (h := typing_univ_instance_congr_decl Σ []
                            (type_of_constructor mdecl cdecl (i, k) (uabs mdecl))
                            (tSort s0) (inductive_mind i) (InductiveDecl mdecl)
-                           ui ui' (gaps_validity gaps) wfΣ look hs0 hcons
-                           hcons' hui).
+                           ui ui' wfΣ look hs0 hcons hcons' hui).
         rewrite eui in h. rewrite eui' in h. exact h.
 
   (* --- 7. cumul_Sort ----------------------------------------------------- *)
@@ -564,7 +541,7 @@ Proof.
         eapply (weaken_ctx_cumulSpec0 (Σ := Σ) Γ wfl).
         eapply cumul_Sym.
         exact (typing_univ_instance_congr_decl Σ [] decl.(cst_type) (tSort s0)
-                 c (ConstantDecl decl) ui ui' (gaps_validity gaps) wfΣ look hs0
+                 c (ConstantDecl decl) ui ui' wfΣ look hs0
                  hcons hcons' hui).
 
   (* --- 9. cumul_App ------------------------------------------------------ *)
@@ -739,8 +716,11 @@ Proof.
   (* --- 14. cumul_Proj ---------------------------------------------------- *)
   - intros Γ pb p c c' ui mdecl idecl cdecl pdecl args s hdecl hlen hs hcvc
       [hc hc'].
+    destruct (gaps_conv_subst_proj gaps Γ p.(proj_ind) ui args c c'
+                pdecl.(proj_type)@[ui] s hc hcvc hs) as [hs' hsub].
     split.
-    + exact (type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args hdecl hc hlen).
+    + exact (type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args s hdecl hc hlen
+               hs).
     + (* [type_Proj] gives
          [tProj p c' : subst0 (c' :: List.rev args) pdecl.(proj_type)@[u]];
          reaching [subst0 (c :: List.rev args) ...] needs a substitution
@@ -752,11 +732,10 @@ Proof.
          half is one [type_Cumul] step. *)
       eapply type_Cumul
         with (A := subst0 (c' :: List.rev args) pdecl.(proj_type)@[ui]) (s := s).
-      * exact (type_Proj Σ Γ p c' ui mdecl idecl cdecl pdecl args hdecl hc' hlen).
+      * exact (type_Proj Σ Γ p c' ui mdecl idecl cdecl pdecl args s hdecl hc'
+                 hlen hs').
       * exact hs.
-      * exact (cumul_Sym typing Σ Γ Cumul _ _ _
-                 (gaps_conv_subst_proj gaps Γ p.(proj_ind) ui args c c'
-                    pdecl.(proj_type)@[ui] s hc hcvc hs)).
+      * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hsub).
 
   (* --- 15. cumul_Fix ----------------------------------------------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfl hg hg' hty hbod hty' hbod' hwf hwf' hmfix.

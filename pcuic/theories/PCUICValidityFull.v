@@ -48,10 +48,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     [type_Proj] is reduced in PCUICValidityProj.v to two facts.  One of them,
     [ProjTypeStatement], is PROVED as [PCUICProjTypeValid.projection_type_valid]
     and is likewise applied.  The other travels on. *)
-Context (hIndParams : @IndParamsStatement cf Σ).
+(** [hIndParams] is GONE.  [type_Proj] carries the typing of its conclusion
+    type, so its case below is [has_sort_isType] and the induction needs
+    nothing threaded through it.  Section 120 of TO_REVIEW.md records the
+    change; what used to be parked here, [IndParamsStatement] and so
+    [telescope_chain_app_env], is no longer validity's residue. *)
 
 Theorem validity_global_of : validity_global Σ.
-Proof using wfΣ hIndParams.
+Proof using wfΣ.
   intros Γ t T ht. induction ht; cbn; try discriminate; intros hg.
   - (* type_Const, proved *) eapply validity_Const; eassumption.
   - (* type_Ind, proved *) eapply validity_Ind; eassumption.
@@ -60,10 +64,9 @@ Proof using wfΣ hIndParams.
     eapply (validity_Case (@PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ));
       try eassumption.
     eapply typing_wf_local; eassumption.
-  - (* type_Proj, reduced to [hIndParams] alone *)
-    eapply (validity_Proj (@projection_type_valid cf Σ wfΣ) hIndParams);
-      try eassumption.
-    eapply typing_wf_local; eassumption.
+  - (* type_Proj: the rule carries the typing of its conclusion type, so this
+       case, which used to be the whole of validity's debt, is one step *)
+    now eapply has_sort_isType.
   - (* type_Cumul: the conclusion type is typed at a sort by the rule's own
        premise, so there is nothing to recurse on *)
     now eapply has_sort_isType.
@@ -71,7 +74,7 @@ Qed.
 
 (** Validity proper, for this environment. *)
 Theorem validity_full {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using wfΣ hIndParams.
+Proof using wfΣ.
   exact (validity_mod validity_global_of).
 Qed.
 
@@ -100,8 +103,8 @@ Context (hIndParams : @IndParamsEnvStatement cf).
 
 Lemma validity_any {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   Σ ;;; Γ |- t : T -> isType Σ Γ T.
-Proof using hIndParams.
-  exact (validity_full (wfΣ := wfΣ) (hIndParams Σ wfΣ)).
+Proof using Type.
+  exact (validity_full (wfΣ := wfΣ)).
 Qed.
 
 Theorem validity_env_full :
@@ -150,7 +153,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
         (vg : @IndParamsStatement cf Σ).
 
 Theorem validity_global_of_ind_params : validity_global Σ.
-Proof using wfΣ vg. exact (validity_global_of vg). Qed.
+Proof using wfΣ. exact validity_global_of. Qed.
 
 (** Validity proper. *)
 Theorem validity_of_ind_params {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T.
@@ -196,6 +199,10 @@ Proof using wfΣ hsp.
   eapply (validity_Proj_at (@projection_type_valid cf Σ wfΣ)); try eassumption.
   exact (ind_params_subslet_at hsp (proj1 (proj1 isdecl)) hc (s; hs) hlen).
 Qed.
+(* [validity_env_of] no longer takes this as an argument: [type_Proj] carries
+   the typing of its conclusion type.  It is kept because it is a theorem, and
+   because a reader comparing this branch with upstream wants to see what the
+   case USED to cost. *)
 
 End FromAritySpine.
 
@@ -214,7 +221,6 @@ Proof.
       hside hbrs.
     exact (validity_Case (@PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ)
              Γ ci p c brs indices ps mdecl idecl wfΓ hd hret hc hside hbrs).
-  - intros Σ wfΣ. exact (validity_proj_of_arity_spine (hsp Σ wfΣ)).
 Qed.
 
 (** Validity proper, for one environment, with [ind_app_arity_spine] as the

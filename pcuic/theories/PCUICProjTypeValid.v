@@ -1087,16 +1087,16 @@ Proof using wfΣ.
         rewrite nthdecl in Hnth. noconf Hnth. cbn in eqpdecl, ptyeq.
         rewrite Nat.add_1_r -ptyeq eqpdecl.
         destruct isTy as (_ & sp & hsp & _). cbn in hsp.
-        eapply meta_conv.
-        { eapply (type_Proj _ _ {| proj_ind := ind; proj_npars := ind_npars mdecl;
-                                   proj_arg := i |}
-                    (tRel 0) (uabs mdecl) mdecl idecl cdecl pdecl
-                    (map (lift0 1) (to_extended_list (smash_context [] (ind_params mdecl))))).
-          - split; [exact declc|]. split; [exact Hnth'|reflexivity].
-          - eapply meta_conv.
-            + econstructor; [exact (typing_wf_local hsp)|cbn; reflexivity].
-            + cbn. rewrite lift_mkApps. cbn. reflexivity.
-          - len. }
+        (* The conclusion type of the [type_Proj] below is the stored
+           projection type back again.  That equation was inline; it is an
+           [assert] now because the rule also carries the TYPING of its
+           conclusion type, and [hsp] is that typing modulo the same
+           equation. *)
+        assert (eqty : subst0 (tRel 0 :: List.rev
+                          (map (lift0 1)
+                             (to_extended_list (smash_context [] (ind_params mdecl)))))
+                         (proj_type pdecl)@[uabs mdecl]
+                     = proj_type pdecl).
         { rewrite (fst (abstract_instance_typed_id _ _ (proj1 decli) _ _ _ hsp)).
           eapply (subst_id _ (projection_context_gen ind mdecl idecl)).
           - eapply closed_upwards; [exact (subject_closed hsp)|].
@@ -1108,6 +1108,18 @@ Proof using wfΣ.
           - rewrite /projection_context_gen /to_extended_list /to_extended_list_k /=.
             rewrite (reln_acc [tRel 0] 1 (smash_context [] (ind_params mdecl))).
             rewrite reln_lift1 rev_app_distr /=. reflexivity. }
+        eapply meta_conv.
+        { eapply (type_Proj _ _ {| proj_ind := ind; proj_npars := ind_npars mdecl;
+                                   proj_arg := i |}
+                    (tRel 0) (uabs mdecl) mdecl idecl cdecl pdecl
+                    (map (lift0 1) (to_extended_list (smash_context [] (ind_params mdecl))))).
+          - split; [exact declc|]. split; [exact Hnth'|reflexivity].
+          - eapply meta_conv.
+            + econstructor; [exact (typing_wf_local hsp)|cbn; reflexivity].
+            + cbn. rewrite lift_mkApps. cbn. reflexivity.
+          - len.
+          - rewrite eqty. exact hsp. }
+        { exact eqty. }
 Qed.
 
 (** [nth_error] exposes the head of a [skipn]. *)

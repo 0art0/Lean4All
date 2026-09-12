@@ -802,7 +802,18 @@ Proof.
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args isdecl hc ihc e Δ σ hΔ hσ.
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hs ihs
+      Δ σ hΔ hσ.
+    (* the conclusion type commutes with the substitution; the rule's sort
+       premise is transported by the same equation *)
+    assert (e0 : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]
+               = subst0 (c.[σ] :: List.rev (map (inst σ) args))
+                   (proj_type pdecl)@[u]).
+    { rewrite inst_subst0. cbn. rewrite map_rev. f_equal.
+      rewrite inst_closed. 2: reflexivity.
+      rewrite closedn_subst_instance.
+      eapply declared_projection_closed_type in isdecl.
+      rewrite List.length_rev. rewrite e. assumption. }
     cbn. eapply meta_conv.
     + econstructor.
       * eassumption.
@@ -810,11 +821,8 @@ Proof.
         -- eapply ihc; tea.
         -- rewrite inst_mkApps. reflexivity.
       * rewrite length_map. assumption.
-    + rewrite inst_subst0. cbn. rewrite map_rev. f_equal.
-      rewrite inst_closed. 2: reflexivity.
-      rewrite closedn_subst_instance.
-      eapply declared_projection_closed_type in isdecl.
-      rewrite List.length_rev. rewrite e. assumption.
+      * specialize (ihs _ _ hΔ hσ). cbn in ihs. rewrite e0 in ihs. exact ihs.
+    + exact (eq_sym e0).
 
   (* T12. type_Fix *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix Δ σ hΔ hσ.

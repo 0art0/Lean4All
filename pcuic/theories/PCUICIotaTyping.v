@@ -72,7 +72,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICContextSubst PCUICSubslet PCUICSubstitution
      PCUICEquality PCUICGlobalEnv PCUICWeakeningEnv PCUICRenameTyp PCUICValidity
-     PCUICOpenStatementsCore.
+     PCUICOpenStatementsCore
+     PCUICValidityFull.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -137,13 +138,16 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     [cumul_typing_gaps.gaps_validity_at] reads off that record; it is a
     hypothesis here so that this file does not have to be placed after
     [PCUICValidityFull.v]. *)
-Context (hvalidity : validity_global Σ).
+(** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
+    since [type_Proj] carries the typing of its conclusion type; section 120 of
+    TO_REVIEW.md.  It used to be a hypothesis here. *)
+Local Definition hvalidity : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 Context (branch_spine_subst : branch_spine_subst_stmt Σ).
 
 (** The statement is [cumul_typing_gaps.gaps_iota_rhs], verbatim. *)
 Lemma iota_rhs_typing : IotaRhsStatement Σ.
-Proof using wfΣ hvalidity branch_spine_subst.
+Proof using wfΣ branch_spine_subst.
   intros Γ ci mdecl idecl c ui args p ps brs br indices.
   intros predctx ptm isdecl hc hret hside hbrs hnth hargs.
   (* the branch's own data, at index [c] of [ind_ctors] *)

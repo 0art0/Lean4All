@@ -103,8 +103,16 @@ Let hIndSpine : ind_spine_inversion Σ :=
     [ind_spine_inversion] and the two telescope facts; the first two are
     supplied above, so what is left of it is exactly [hCtorParams] and
     [hRecordProj]. *)
+(** The sort of a projection's instantiated type, from the scrutinee's typing.
+    Validity itself is a theorem now; this is what is left of it once
+    [type_Proj] carries the typing of its conclusion type (section 120 of
+    TO_REVIEW.md), and it is still [vg]. *)
+Let hProjSort : @ValidityProjStatement cf Σ :=
+  @validity_proj_of_arity_spine cf Σ wfΣ
+    (@ind_app_arity_spine_from_telescope cf Σ wfΣ (vg Σ wfΣ)).
+
 Let hRecordEta : record_eta_typing Σ :=
-  @PCUICRecordEta.record_eta_typing_of cf Σ wfΣ gv hIndSpine
+  @PCUICRecordEta.record_eta_typing_of cf Σ wfΣ hProjSort hIndSpine
     hCtorParams hRecordProj.
 
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v: the

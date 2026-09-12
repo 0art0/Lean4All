@@ -1243,49 +1243,10 @@ Section CheckerFlags.
         move/andP:H3 => [Hb Ht] //; split; tas.
         now destruct decl_body.
 
-    - rewrite /subst1. rewrite wf_universes_subst.
-      constructor => //. eapply All_rev.
-      rewrite wf_universes_mkApps in H2.
-      move/andP: H2 => [].
-      now intros _ hargs%forallb_All.
-      pose proof (declared_projection_inv wf_universes_weaken wf X isdecl).
-      destruct (declared_inductive_inv); simpl in *.
-      destruct ind_ctors as [|cs []] => //.
-      destruct ind_cunivs as [|cunivs []] => //;
-      destruct X0 as [[[? ?] ?] ?] => //.
-      red in o0.
-      destruct nth_error eqn:heq => //.
-      destruct o0  as [_ ->].
-      rewrite wf_universes_mkApps {1}/wf_universes /= -!/(wf_universes _ _)
-        wf_universeb_instance_forall in H2.
-      move/andP: H2 => [/wf_instanceP wfu wfargs].
-      unshelve eapply declared_projection_to_gen in isdecl; eauto.
-      eapply (wf_universes_inst (ind_universes mdecl)); eauto.
-      exact (weaken_lookup_on_global_env' Σ.1 _ _ wf (proj1 (proj1 (proj1 isdecl)))).
-      rewrite wf_universes_subst.
-      eapply wf_universes_inds; eauto.
-      eapply wf_abstract_instance.
-      rewrite wf_universes_subst. apply wf_projs.
-      rewrite wf_universes_lift.
-      rewrite smash_context_app smash_context_acc in heq.
-      autorewrite with len in heq. rewrite nth_error_app_lt in heq.
-      autorewrite with len. lia.
-      rewrite nth_error_subst_context in heq.
-      autorewrite with len in heq. simpl in heq.
-      epose proof (nth_error_lift_context_eq _ (smash_context [] (ind_params mdecl)) _ _).
-      autorewrite with len in H0. simpl in H0. rewrite -> H0 in heq. clear H0.
-      autorewrite with len in heq.
-      simpl in heq.
-      destruct nth_error eqn:hnth; simpl in * => //.
-      noconf heq. simpl.
-      rewrite wf_universes_subst.
-      apply wf_extended_subst.
-      rewrite ind_arity_eq in onArity. move:onArity => /andP[] /andP[] /= _ Hs _.
-      rewrite !wf_universes_it_mkProd_or_LetIn in Hs.
-      now move/andP: Hs => /andP /andP [].
-      rewrite wf_universes_lift.
-      eapply wf_universes_local_ctx_smash in s.
-      eapply wf_universes_local_ctx_nth_error in s; eauto.
+    (* [type_Proj]'s case is now closed by the [auto] at the head of this
+       proof: the rule carries the typing of its conclusion type, so the
+       induction hypothesis at that premise IS the well-formedness this
+       case used to compute from the declaration. *)
 
     - clear X X1. unfold on_def_type, on_def_body in *; cbn in *.
       apply/andP; split; auto.

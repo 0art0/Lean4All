@@ -697,12 +697,16 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConst
 
   (* --- cn_Proj: the inferred type is read off the LEFT scrutinee and the
          left declaration, both of which the composite keeps -------------- *)
-  - intros Γ pb p c c' u mdecl idecl cdecl pdecl args hdecl hlen hc IHc v pb' B h2.
+  - intros Γ pb p c c' u mdecl idecl cdecl pdecl args sp hdecl hlen hsp hc IHc
+      v pb' B h2.
     destruct (conv_ne_tProj_data h2)
       as (c'' & univ2 & args2 & mdecl2 & idecl2 & cdecl2 & pdecl2 & ev & hd2 & hlen2
           & hc2 & eB).
     subst v.
-    eapply cn_Proj; [exact hdecl|exact hlen|exact (IHc _ _ _ hc2)].
+    (* the sort premise is at the LEFT scrutinee and the left declaration, both
+       of which the composite keeps, so it is the left derivation's own *)
+    eapply cn_Proj;
+      [exact hdecl|exact hlen|exact hsp|exact (IHc _ _ _ hc2)].
 
   (* --- cn_Fix: the definitions are composed by [IHcm], the two residues
          being the alignments [hMfixSortAlign] and [hMfixBodyAlign] ------- *)

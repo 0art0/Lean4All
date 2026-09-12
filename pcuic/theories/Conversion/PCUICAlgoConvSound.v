@@ -525,21 +525,17 @@ Proof.
       * exact hbtyps.
 
   (* --- type_Proj: [wh_cofix_proj], [wh_proj], [wh_proj_c] ---------------- *)
-  - intros Σ Γ p c u mdecl idecl cdecl pdecl args hd hc IHc hlen wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ p c u mdecl idecl cdecl pdecl args sp hd hc IHc hlen hsp ihsp
+      wfΣ gv hbeta hrel hirrel v r.
     depelim r.
     + (* wh_cofix_proj *)
       eapply cumul_cofix_proj; [|eassumption].
-      exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen).
+      exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args sp hd hc hlen hsp).
     + (* wh_proj *)
       eapply cumul_proj; [|eassumption].
-      exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen).
-    + (* wh_proj_c.  [cumul_Proj] carries the sort of the projection's
-         instantiated type where [type_Proj] does not, and validity is already
-         a hypothesis of this lemma, so the premise is free here. *)
-      pose proof (hproj := type_Proj Σ Γ p c u mdecl idecl cdecl pdecl args
-                             hd hc hlen).
-      destruct (validity_mod (wfΣ := wfΣ) gv hproj) as (_ & sp & hsp & _).
-      cbn in hsp.
+      exact (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args sp hd hc hlen hsp).
+    + (* wh_proj_c.  Both [type_Proj] and [cumul_Proj] carry the sort of the
+         projection's instantiated type, so the rule's own premise serves. *)
       eapply cumul_Proj; [exact hd|exact hlen|exact hsp|].
       exact (IHc wfΣ gv hbeta hrel hirrel _ r).
 
@@ -952,15 +948,9 @@ Proof.
           intros br br' ty r X. destruct X as [h1 _ h2 IH2]. exact (h1, IH2). } }
 
   (* --- cn_Proj -------------------------------------------------------- *)
-  1:{ intros Γ' pb' p c c' u0 mdecl idecl cdecl pdecl args hd hlen hc IHc.
-      (* [cumul_Proj] carries the sort of the projection's instantiated type
-         and [cn_Proj] does not, so it is rebuilt here: the scrutinee's typing
-         is [conv_ne_whnf_subject_typed] at this section's own (O2), and the
-         sort is validity applied to [type_Proj]. *)
-      pose proof (hcty := conv_ne_whnf_subject_typed whred1_cumulSpec hc).
-      pose proof (hproj := type_Proj Σ Γ' p c u0 mdecl idecl cdecl pdecl args
-                             hd hcty hlen).
-      destruct (validity_mod gv hproj) as (_ & sp & hsp & _). cbn in hsp.
+  1:{ intros Γ' pb' p c c' u0 mdecl idecl cdecl pdecl args sp hd hlen hsp
+        hc IHc.
+      (* one to one: [cn_Proj] and [cumul_Proj] carry the same premises *)
       now eapply cumul_Proj. }
 
   (* --- cn_Fix --------------------------------------------------------- *)

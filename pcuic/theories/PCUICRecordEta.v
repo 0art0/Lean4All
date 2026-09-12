@@ -148,7 +148,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv
-     PCUICSubslet PCUICSubstitution PCUICValidity PCUICSortRelevance
+     PCUICSubslet PCUICSubstitution PCUICValidity PCUICValidityFull
+     PCUICSortRelevance
      PCUICTypeShape PCUICAlgoConvSound
      PCUICIndSpine.
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
@@ -259,9 +260,17 @@ Definition record_proj_telescope : Type :=
             idecl.(ind_projs))
       (mkApps (tInd p.(proj_ind) univ) args).
 
-(** Validity, which this branch parks behind [validity_global] (PCUICValidity.v),
-    is what supplies the "paranoid" sorting premise of [type_App]. *)
-Context (gv : validity_global Σ).
+(** What this section needs is the sort of a PROJECTION's instantiated type
+    from the scrutinee's typing, [PCUICValidity.ValidityProjStatement].  It
+    used to need plain validity, which supplied the "paranoid" sorting premise
+    of [type_App]; validity is a theorem of this branch now
+    ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md), and what
+    is left open is exactly the projection case, because [type_Proj] carries
+    the typing of its conclusion type and this file BUILDS projection typings
+    rather than transporting them. *)
+Context (hProjSort : ValidityProjStatement Σ).
+
+Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 (** [type_App] and [type_Cumul] iterated along a [prod_telescope]. *)
 Lemma type_mkApps_telescope {Γ f T l tys U} :
@@ -269,7 +278,7 @@ Lemma type_mkApps_telescope {Γ f T l tys U} :
   prod_telescope Γ T l tys U ->
   All2 (fun a A => Σ ;;; Γ |- a : A) l tys ->
   Σ ;;; Γ |- mkApps f l : U.
-Proof using wfΣ gv.
+Proof using wfΣ.
   intros hf sp.
   induction sp as [?|? ? ? ? ? ? ? sp IH|? ? ? ? s ? ? ? hj ht sp IH] in f, hf |- *.
   - intros _. exact hf.
@@ -313,15 +322,21 @@ Lemma type_projections {Γ p mdecl idecl cdecl pdecl univ args w} :
           idecl.(ind_projs))
     (mapi (fun i pd => subst0 (w :: List.rev args) pd.(proj_type)@[univ])
           idecl.(ind_projs)).
-Proof using Type.
+Proof using wfΣ hProjSort.
   intros hd hlen hw.
   unfold mapi. apply Alli_mapi_rec_All2.
   apply forall_nth_error_Alli. intros i pd hi. cbn [Nat.add].
-  eapply (type_Proj _ _ _ _ _ mdecl idecl cdecl); [|exact hw|exact hlen].
-  split; [|split].
-  - exact (proj1 hd).
-  - exact hi.
-  - reflexivity.
+  assert (hd' : declared_projection Σ
+                  (mkProjection p.(proj_ind) mdecl.(ind_npars) i)
+                  mdecl idecl cdecl pd).
+  { split; [|split].
+    - exact (proj1 hd).
+    - exact hi.
+    - reflexivity. }
+  destruct (hProjSort Γ _ w univ mdecl idecl cdecl pd args
+              (typing_wf_local hw) hd' hw (validity_mod gv hw) hlen)
+    as (_ & sp & hsp & _). cbn in hsp.
+  exact (type_Proj _ _ _ _ _ mdecl idecl cdecl pd args sp hd' hw hlen hsp).
 Qed.
 
 (* ========================================================================== *)
@@ -343,7 +358,7 @@ Context (hCtorParamTelescope : ctor_param_telescope)
 (** (O10)'s second hypothesis, [record_eta_typing] of
     Conversion/PCUICAlgoConvSound.v, verbatim. *)
 Theorem record_eta_typing_of : record_eta_typing Σ.
-Proof using wfΣ gv hIndSpine hCtorParamTelescope hRecordProjTelescope.
+Proof using wfΣ hProjSort hIndSpine hCtorParamTelescope hRecordProjTelescope.
   intros Γ p mdecl idecl cdecl pdecl univ args w hd hlen hw.
   destruct (hIndSpine Γ p.(proj_ind) univ args mdecl idecl w
               (proj1 (proj1 hd)) hw) as [hcu _].

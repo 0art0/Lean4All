@@ -444,13 +444,20 @@ Proof using All.
     + exact (cbt_su isdecl wfp Hbrty cu).
 
   (* T11. type_Proj *)
-  - intros Γ pr c ui mdecl idecl cdecl pdecl args isdecl hc ihc e u univs cu.
+  - intros Γ pr c ui mdecl idecl cdecl pdecl args sp isdecl hc ihc e hs ihs
+      u univs cu.
+    (* the conclusion type moves by the same two rewrites as the rule's sort
+       premise, which is that type *)
+    specialize (ihs _ _ cu). cbn in ihs.
+    rewrite subst_instance_subst in ihs. cbn in ihs.
+    rewrite subst_instance_rev subst_instance_two in ihs.
     cbn. rewrite subst_instance_subst. cbn. rewrite subst_instance_rev.
     rewrite subst_instance_two.
     econstructor.
     + exact isdecl.
     + specialize (ihc _ _ cu). rewrite subst_instance_mkApps in ihc. exact ihc.
     + rewrite length_map. assumption.
+    + exact ihs.
 
   (* T12. type_Fix *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix u univs cu.

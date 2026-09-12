@@ -5681,6 +5681,98 @@ direction has to reconstruct.
 `checkclosure` is unchanged at 2 structural and 46 conditional pairs. Both
 builds exit 0; no `admit`, no `Admitted`, no new axiom.
 
+### 120. Saturating `type_Proj` makes VALIDITY a theorem
+
+This is the owner's idea: saturate the premises of some rules of `typing` and
+of `cumulSpec0` so that validity and `cumulSpec0_typing` stop needing each
+other. It works, and it turns out not to need a mutual induction at all. One
+rule suffices.
+
+**The change.** `type_Proj` gains the premise
+
+    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s
+
+exactly as `type_App` already carries `Σ ;;; Γ |- tProd na A B : tSort s`, and
+exactly as `cumul_Proj` gained it in section 119. `cn_Proj` gains it too,
+because the seven rules of `conv_ne` are supposed to carry exactly the
+premises of the matching rule of `typing`, which is what makes
+`conv_ne_subject_typed` go through with nothing new; `cn_App` already carries
+its mirror for the same reason.
+
+**What it buys.** `PCUICValidity.validity_env_of` used to take five named case
+statements as arguments. Four of them were proved; the fifth,
+`ValidityProjStatement`, was `type_Proj`, reduced in `PCUICValidityProj.v` to
+`IndParamsStatement` and so to `telescope_chain_app_env`. That case is now one
+step, `has_sort_isType` on the rule's own premise, so `validity_env_of` takes
+FOUR arguments and `PCUICValidityFull.validity_global_of` and `validity_full`
+take NONE. **Validity is a theorem of this branch.**
+
+Everything that only ever wanted validity stops paying for it:
+
+- `Typing/PCUICUnivInstanceCongr.v` had been given `telescope_chain_app_env` in
+  section 118, for the two cases whose `cumulSpec0` counterpart is sort-pinned
+  where the typing rule is not. It now defines validity locally from the
+  theorem and takes no hypothesis, and `typing_univ_instance_congr_decl` loses
+  the argument it had grown.
+- `cumul_typing_gaps` loses its first field. The record has NINE fields, and
+  `cumulSpec0_typing` reads validity in no case at all, directly or
+  indirectly: the five rules that needed a sort (`cumul_beta`, `cumul_zeta`,
+  `cumul_Lambda`, `cumul_LetIn`, `cumul_Proj`) all carry it themselves, which
+  is what sections 116 to 119 were doing.
+- `PCUICCongrRight.v`, `PCUICConstructSpine.v` and `PCUICIotaTyping.v` assumed
+  `validity_global` and now apply the theorem. `checkclosure` found all three
+  and is the reason they were fixed; it is back to reporting nothing, with the
+  conditional-pair census down from 46 to 43.
+- Three proofs whose `type_Proj` case computed by hand what the new premise
+  states are shorter by that case: `Typing/PCUICClosedTyp.typecheck_closed`,
+  `PCUICWfUniverses.wf_types` and
+  `PCUICAbstractInstance.subst_abstract_instance_id` all close it with the
+  head tactic they already had.
+
+**What it does NOT buy, and this is the part to review.**
+`telescope_chain_app_env` does not go away. It stops being validity's residue,
+but it is still what a file needs when it BUILDS a projection typing at an
+instance it was not handed: `PCUICRecordEta.type_projections` (which projects
+a record scrutinee at every field), `Conversion/PCUICAlgoConvComplete`'s
+`refl_ne_proj` and `complete_Proj` (which build a `cn_Proj` at a NEW universe
+instance and parameter spine), and the assemblies that feed them. Those now
+take `PCUICValidity.ValidityProjStatement` instead of `validity_global`, which
+is the same fact narrowed to the projection case, and derive it from `vg`
+through `validity_proj_of_arity_spine`. So the Conversion layer still carries
+`vg`; what it no longer carries is a validity obligation.
+
+Two open statements were strengthened to return one more thing, in both cases
+the type the saturated rule now asks for at the RIGHT-hand side:
+
+- `(G5)` `ConvSubstProjStatement` also returns
+  `Σ ;;; Γ |- subst0 (c' :: List.rev args) pty : tSort s`, which
+  `cumulSpec0_typing`'s case 14 and `whred1_sr_gen`'s `wh_proj_c` need to
+  build `type_Proj` at `c'`;
+- `SymProjTyStatement`, the `cn_Proj` residue of (O5), also returns the
+  swapped projection type at its sort, which symmetry needs to build `cn_Proj`
+  at the swapped scrutinee, spine and instance.
+
+Neither is extra debt in substance: both follow from validity once the
+substitution is known to be one, which is the same fact they already park.
+
+**The honest objection.** This changes `typing`, the object of study. The new
+premise is admissible (validity holds), so the saturated relation and PCUIC's
+coincide; but admissibility is exactly what this branch cannot prove, since it
+rests on `telescope_chain_app`. So the debt has changed shape rather than
+disappeared: before, every theorem about conversion was conditional on
+validity; now the theorems are unconditional and the relation they are about
+is a priori a subrelation of upstream's. The development already accepts this
+trade at `type_App`, whose paranoid premise is upstream MetaCoq's own, and the
+safechecker can compute the new premise wherever it infers a projection, so
+nothing is lost operationally. It is recorded here so the choice is visible
+rather than buried in a rule.
+
+**Not done.** The `vg` hypotheses that now serve only to produce
+`ValidityProjStatement` are still spelled as `telescope_chain_app_env` and
+threaded positionally through eight files of `Conversion/`. Narrowing them, or
+deleting the ones that turn out to be dead, is a mechanical sweep that has not
+been made.
+
 ---
 
 ## Current state of affairs, 2026-09-10

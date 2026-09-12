@@ -261,7 +261,7 @@ Section RedAbsorption.
       | ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
         predctx ptm predctx' ptm'
         hdecl hret hside hbrty hret' hside' hbrty' hp hc1 hc2 hbrs
-      | p c c' ui mdecl idecl cdecl pdecl args hdecl hlen hc
+      | p c c' ui mdecl idecl cdecl pdecl args sp hdecl hlen hsp hc
       | mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwfx hwfx' hcv
       | mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwfx hwfx' hcv ].
     - (* cn_Rel: the rule's own typing premise *) exact ht.
@@ -283,7 +283,7 @@ Section RedAbsorption.
       end.
     - (* cn_Proj *)
       depelim hc.
-      eapply type_Proj; [exact hdecl| |exact hlen].
+      eapply type_Proj; [exact hdecl| |exact hlen|exact hsp].
       eapply (retype_along_red_at hO2); [eassumption|].
       match goal with
       | hc : @conv_ne _ _ _ _ _ _ _ _ |- _ => exact (aux _ _ _ _ _ hc)

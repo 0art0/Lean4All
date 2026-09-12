@@ -69,7 +69,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec
-     PCUICTyping PCUICGlobalEnv PCUICValidity.
+     PCUICTyping PCUICGlobalEnv PCUICValidity
+     PCUICValidityFull.
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -423,7 +424,10 @@ Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
     moves in the scrutinee's type is the instance and the parameters, both of
     which [cumul_predicate] relates. *)
 
-Context (hvalidity : validity_global Σ).
+(** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
+    since [type_Proj] carries the typing of its conclusion type; section 120 of
+    TO_REVIEW.md.  It used to be a hypothesis here. *)
+Local Definition hvalidity : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 Definition CaseRightScrutLeftStatement : Type :=
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
@@ -512,9 +516,7 @@ Lemma cumul_Case_right :
     cumul_branches (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
       Γ p brs brs' typs ->
     Σ ;;; Γ |- tCase ci p' c' brs' : mkApps ptm (indices ++ [c]).
-Proof using wfΣ hvalidity case_right_scrut_left case_right_preturn
-            case_right_scrut case_right_side case_right_branches
-            case_right_cumul.
+Proof using wfΣ case_right_scrut_left case_right_preturn case_right_scrut case_right_side case_right_branches case_right_cumul.
   intros Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm.
   intros isdecl hret hside hbrs hpred hc hbrs'.
   pose (prem := (isdecl, (hret, (hside, (hbrs, (hpred, (hc, hbrs'))))))

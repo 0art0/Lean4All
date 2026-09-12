@@ -597,7 +597,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
                       mdecl idecl hder)).
 
   (* --- cn_Proj -------------------------------------------------------- *)
-  - intros Γ pb p c c' u mdecl idecl cdecl pdecl args hdecl hlen hc IHc.
+  - intros Γ pb p c c' u mdecl idecl cdecl pdecl args sp hdecl hlen hsp hc IHc.
     destruct IHc as (C & s0 & hheadsym & hAC).
     assert (wC : whnf Σ Γ C) by exact (conv_ne_whnf_type_whnf hheadsym).
     destruct (conv_check_mkApps_tInd_inv hAC) as (C' & rC & wC' & disj).
@@ -607,17 +607,17 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     + subst C.
       destruct (hProjTy _ _ mdecl idecl cdecl pdecl p u u args args c c' _ _
                   hdecl eq_refl hlen hlen hc hAC)
-        as [s' hres].
+        as (s' & hsp' & hres).
       eexists _, s'. split; [|exact hres].
-      eapply cn_Proj; [exact hdecl|exact hlen|exact hheadsym].
+      eapply cn_Proj; [exact hdecl|exact hlen|exact hsp'|exact hheadsym].
     + subst C.
       assert (hlen1 : #|args1| = ind_npars mdecl)
         by (rewrite <- (conv_spine_length al); exact hlen).
       destruct (hProjTy _ _ mdecl idecl cdecl pdecl p u u1 args args1 c c' _ _
                   hdecl eq_refl hlen hlen1 hc hAC)
-        as [s' hres].
+        as (s' & hsp' & hres).
       eexists _, s'. split; [|exact hres].
-      eapply cn_Proj; [exact hdecl|exact hlen1|exact hheadsym].
+      eapply cn_Proj; [exact hdecl|exact hlen1|exact hsp'|exact hheadsym].
     + exfalso. eapply sort_not_irrelevant_of_no_sort_at_sProp; eassumption.
 
   (* --- cn_Fix: closed inside the induction, so that [IHcm] is what

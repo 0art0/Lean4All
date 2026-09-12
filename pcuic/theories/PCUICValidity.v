@@ -198,8 +198,7 @@ Theorem validity_env_of
   (hConst : forall Σ : global_env_ext, wf Σ -> ValidityConstStatement Σ)
   (hInd : forall Σ : global_env_ext, wf Σ -> ValidityIndStatement Σ)
   (hConstruct : forall Σ : global_env_ext, wf Σ -> ValidityConstructStatement Σ)
-  (hCase : forall Σ : global_env_ext, wf Σ -> ValidityCaseStatement Σ)
-  (hProj : forall Σ : global_env_ext, wf Σ -> ValidityProjStatement Σ) :
+  (hCase : forall Σ : global_env_ext, wf Σ -> ValidityCaseStatement Σ) :
   env_prop (fun Σ Γ t T => isType Σ Γ T)
            (fun Σ Γ j => unit)
            (fun Σ Γ => wf_local Σ Γ).
@@ -273,9 +272,15 @@ Proof.
       intros i cdecl br (heq & hwfbr & hbody & hbrty).
       exact (heq, (hwfbr, (fst hbody, fst hbrty))).
 
-  - (* Proj, the ONE case that uses its induction hypothesis *)
-    intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args _ _ hc ihc hlen.
-    exact (hProj Σ wfΣ Γ p c u mdecl idecl cdecl pdecl args wfΓ isdecl hc ihc hlen).
+  - (* Proj.  The rule CARRIES the typing of its conclusion type, so this case
+       is [has_sort_isType] and nothing else.  It used to be the one case that
+       needed an induction hypothesis and a named statement of its own,
+       [ValidityProjStatement], discharged in PCUICValidityProj.v modulo
+       [IndParamsStatement]; [validity_env_of] therefore no longer takes an
+       [hProj] argument.  Section 120 of TO_REVIEW.md records the change. *)
+    intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args sp _ _ hc ihc
+           hlen hs ihs.
+    now eapply has_sort_isType.
 
   - (* Fix *)
     intros Σ wfΣ Γ wfΓ mfix n decl types hguard hnth _ hty _ _ _ _.
@@ -367,10 +372,11 @@ Proof.
       intros i cdecl br (heq & hwfbr & hbody & hbrty).
       exact (heq, (hwfbr, (fst hbody, fst hbrty))).
 
-  - (* Proj *)
-    intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args _ _ hc _ hlen gv.
-    exact (gv Γ (tProj p c) _
-             (type_Proj Σ Γ p c u mdecl idecl cdecl pdecl args isdecl hc hlen) eq_refl).
+  - (* Proj: the rule carries the typing of its conclusion type, so this case
+       no longer goes through [validity_global] either *)
+    intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args sp _ _ hc _
+           hlen hs _ _.
+    now eapply has_sort_isType.
 
   - (* Fix *)
     intros Σ wfΣ Γ wfΓ mfix n decl types hguard hnth _ hty _ _ _ _ _.

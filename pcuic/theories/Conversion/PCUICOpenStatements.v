@@ -1194,7 +1194,11 @@ Definition CoFixSymReindexStatement {cf : checker_flags}
     Typing/PCUICUnivInstanceCongr.v, the second of the two gaps the (O15) note
     lists. *)
 (** [REDUCTION]. Consumed by AlgoConvSym (hProjTy). *)
-(** The [cn_Proj] residue of (O5). *)
+(** The [cn_Proj] residue of (O5).  It also produces the SWAPPED projection
+    type at that sort, because [cn_Proj] carries the typing of its inferred
+    type (section 120 of TO_REVIEW.md) and the swap is at a new scrutinee, a
+    new parameter spine and a new universe instance.  That is not extra debt:
+    it is what validity gives once the substitution is known to be one. *)
 Definition SymProjTyStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ (i : inductive) mdecl idecl cdecl pdecl
@@ -1206,9 +1210,11 @@ Definition SymProjTyStatement {cf : checker_flags}
     Σ ;;; Γ ⊢ c ~W[Conv] c' ▹ T ->
     Σ ;;; Γ ⊢ mkApps (tInd i univ) args
          ≤A[Conv] mkApps (tInd i univ') args' : tSort S ->
-    ∑ s', Σ ;;; Γ ⊢ subst0 (c :: List.rev args) pdecl.(proj_type)@[univ]
+    ∑ s', (Σ ;;; Γ |- subst0 (c' :: List.rev args') pdecl.(proj_type)@[univ']
+                 : tSort s')
+          × (Σ ;;; Γ ⊢ subst0 (c :: List.rev args) pdecl.(proj_type)@[univ]
                ≤A[Conv] subst0 (c' :: List.rev args') pdecl.(proj_type)@[univ']
-               : tSort s'.
+               : tSort s').
 
 (** One inference rule whose swap is parked whole, stated as exactly the motive
     at that head former.  [cn_Const] infers [decl.(cst_type)@[u]] and its swap

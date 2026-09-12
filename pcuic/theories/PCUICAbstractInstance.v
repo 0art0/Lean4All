@@ -454,15 +454,9 @@ Context {cf : checker_flags}.
         rewrite map_app in Hpars.
         eapply app_inj in Hpars as [Hpars hinds]. 2:now len.
         now rewrite hinds /= a0.
-    - rewrite subst_instance_subst /=.
-      rewrite /subst_instance /=.
-      rewrite subst_instance_mkApps in b.
-      eapply mkApps_nApp_inj in b as [Hi Hpars] => //.
-      f_equal.
-      * rewrite a; f_equal.
-        rewrite /subst_instance_list. now rewrite map_rev Hpars.
-      * rewrite [subst_instance_constr _ _]subst_instance_two.
-        noconf Hi. now rewrite [subst_instance _ u]H.
+    (* [type_Proj]'s case is closed by the [intuition eauto] above: the rule
+       carries the typing of its conclusion type, so the induction hypothesis
+       at that premise IS the equation this case used to compute. *)
     - solve_all.
       + destruct a0 as (_ & X & _); tas.
       + destruct b as (X & _); tas.

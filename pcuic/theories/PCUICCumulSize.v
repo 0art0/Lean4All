@@ -250,7 +250,8 @@ Fixpoint typing_size' {cf : checker_flags}
       S (mx (csc_size (@typing_size' cf) side)
          (mx (cbt_size (@typing_size' cf) brty)
          (mx (typing_size' _ _ _ _ hret) (typing_size' _ _ _ _ hc))))
-  | type_Proj _ _ _ _ _ _ _ _ _ _ _ h _ => S (typing_size' _ _ _ _ h)
+  | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ h _ hs =>
+      S (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs))
   | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ =>
       S (mx (mx (All_local_env_size (@typing_size' cf Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf Σ) _ _ p) a0))
@@ -1170,11 +1171,13 @@ Section CombinedInd.
         Ptyping Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
 
     (* T11. type_Proj *)
-    (forall Γ p c u mdecl idecl cdecl pdecl args,
+    (forall Γ p c u mdecl idecl cdecl pdecl args s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
         Ptyping Γ c (mkApps (tInd p.(proj_ind) u) args) ->
         #|args| = ind_npars mdecl ->
+        Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+        Ptyping Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
         Ptyping Γ (tProj p c) (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])) ->
 
     (* T12. type_Fix *)

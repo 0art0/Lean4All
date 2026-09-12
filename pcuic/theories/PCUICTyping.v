@@ -137,10 +137,23 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
                         mdecl idecl ptm brs ->
     Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c])
 
-| type_Proj : forall Σ Γ p c u mdecl idecl cdecl pdecl args,
+| type_Proj : forall Σ Γ p c u mdecl idecl cdecl pdecl args s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
     #|args| = ind_npars mdecl ->
+    (* PARANOID, exactly as [type_App] carries [tProd na A B : tSort s].  The
+       conclusion type is read off the declaration and substituted with the
+       scrutinee and the reversed parameter spine, and no other premise types
+       it.  Carrying it makes VALIDITY a theorem of this branch outright: it
+       was the ONE case of [PCUICValidityFull.validity_global_of] that was not
+       proved, and the fact it was parked behind, [IndParamsStatement] and so
+       [telescope_chain_app_env], was the last assumption every file of
+       Conversion/ carried.  Section 120 of TO_REVIEW.md records the change
+       and what it does and does not buy: the parked fact is admissible, so
+       the relation is unchanged in the metatheory, but on this branch the
+       debt moves from "validity is conditional" to "the rule carries what a
+       checker can compute". *)
+    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     Σ ;;; Γ |- tProj p c : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
 | type_Fix : forall Σ Γ mfix n decl,
@@ -687,11 +700,13 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
         P Σ Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
-         mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args,
+         mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
        Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
        P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
        #|args| = ind_npars mdecl ->
+       Σ ;;; Γ |- subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)) : tSort s ->
+       P Σ Γ (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type))) (tSort s) ->
        P Σ Γ (tProj p c) (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : list (def term)) (n : nat) decl,
@@ -949,6 +964,7 @@ Proof.
     -- eapply X9; eauto. apply Hdecls; simpl.
         pose proof (typing_size_pos H). lia.
         eapply (X14 _ _ _  H). simpl. lia.
+        eapply (X14 _ _ _  H0). simpl. lia.
 
     -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X11 X12.
         eapply X10; eauto; clear X10. simpl in *.
@@ -1132,11 +1148,13 @@ Lemma typing_ind_env `{cf : checker_flags} :
       P Σ Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
-          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args,
+          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
         on_global_env Pj Σ.1 -> PΓ Σ Γ ->
         Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
         P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
         #|args| = ind_npars mdecl ->
+        Σ ;;; Γ |- subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)) : tSort s ->
+        P Σ Γ (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type))) (tSort s) ->
         P Σ Γ (tProj p c) (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : list (def term)) (n : nat) decl,

@@ -139,13 +139,19 @@ Definition ConvSubst0Statement {cf : checker_flags} (Σ : global_env_ext) : Type
     separate field because [c :: List.rev args] is a substitution for the
     projection's context, and exhibiting it as one is the spine machinery
     this branch does not have. *)
+(** It also produces the RIGHT-hand substituted type at the same sort.  That
+    is not extra debt: it is what validity gives once the substitution is
+    known to be one, and it is what [type_Proj] at [c'] now asks for, the rule
+    carrying the typing of its conclusion type (section 120 of
+    TO_REVIEW.md). *)
 Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ind ui args c c' pty s,
   Σ ;;; Γ |- c : mkApps (tInd ind ui) args ->
   cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd ind ui) args) ->
   Σ ;;; Γ |- subst0 (c :: List.rev args) pty : tSort s ->
-  cumulSpec0 typing Σ Γ Conv (subst0 (c :: List.rev args) pty)
-    (subst0 (c' :: List.rev args) pty) (tSort s).
+  (Σ ;;; Γ |- subst0 (c' :: List.rev args) pty : tSort s)
+  × cumulSpec0 typing Σ Γ Conv (subst0 (c :: List.rev args) pty)
+      (subst0 (c' :: List.rev args) pty) (tSort s).
 
 (** (G8) Case 13 ([cumul_Case], right), again with exactly the rule's
     premises.  Retyping [tCase ci p' c' brs'] asks for the whole of

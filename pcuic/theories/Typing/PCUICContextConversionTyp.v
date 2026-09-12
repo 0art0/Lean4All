@@ -524,8 +524,9 @@ Proof using wfΣ.
     + exact (cbt_cc Hbrty h w).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args isdecl hc ihc e Γ' h w.
-    exact (type_Proj Σ Γ' pr c u mdecl idecl cdecl pdecl args isdecl (ihc _ h w) e).
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hs ihs Γ' h w.
+    exact (type_Proj Σ Γ' pr c u mdecl idecl cdecl pdecl args sp isdecl
+             (ihc _ h w) e (ihs _ h w)).
 
   (* T12. type_Fix *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix Γ' h w.

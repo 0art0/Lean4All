@@ -146,10 +146,18 @@ Definition assembled_ind_spine (Σ : global_env_ext) (wfΣ : wf Σ)
     validity, [ind_spine_inversion] and the two telescope facts; the first two
     are supplied above, so what is left of it is exactly [hCtorParams] and
     [hRecordProj]. *)
+(** What is left of validity once [type_Proj] carries the typing of its
+    conclusion type: the sort of a projection's instantiated type, from the
+    scrutinee's typing.  Section 120 of TO_REVIEW.md. *)
+Definition assembled_proj_sort (Σ : global_env_ext) (wfΣ : wf Σ)
+  : @ValidityProjStatement cf Σ :=
+  @validity_proj_of_arity_spine cf Σ wfΣ
+    (@ind_app_arity_spine_from_telescope cf Σ wfΣ (vgp Σ wfΣ)).
+
 Definition assembled_record_eta (Σ : global_env_ext) (wfΣ : wf Σ)
   : record_eta_typing Σ :=
   @PCUICRecordEta.record_eta_typing_of cf Σ wfΣ
-    (assembled_validity_global Σ wfΣ) (assembled_ind_spine Σ wfΣ)
+    (assembled_proj_sort Σ wfΣ) (assembled_ind_spine Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ).
 
 (* ========================================================================== *)

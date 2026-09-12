@@ -1158,7 +1158,8 @@ Proof using wfΣ.
     + exact Hbr.
 
   (* --- cn_Proj -------------------------------------------------------- *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args hdecl hlen hcc IHc Δ f h.
+  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args sp hdecl hlen hsp
+      hcc IHc Δ f h.
     assert (e : rename f (subst0 (c :: List.rev args) (proj_type pdecl)@[u])
               = subst0 (rename f c :: List.rev (map (rename f) args))
                   (proj_type pdecl)@[u]).
@@ -1170,6 +1171,9 @@ Proof using wfΣ.
     rewrite e. cbn [rename]. eapply cn_Proj.
     + exact hdecl.
     + rewrite length_map. exact hlen.
+    + (* the sort premise travels along the same equation as the type *)
+      pose proof (Xs := ty_ren h hsp). cbn [rename] in Xs. rewrite e in Xs.
+      exact Xs.
     + pose proof (X := IHc _ _ h). rewrite rename_mkApps in X.
       cbn [rename] in X. exact X.
 

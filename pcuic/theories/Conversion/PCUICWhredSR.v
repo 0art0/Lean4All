@@ -336,27 +336,29 @@ Proof.
       * exact hbtyps.
 
   (* --- type_Proj: [wh_cofix_proj], [wh_proj], [wh_proj_c] ---------------- *)
-  - intros Σ Γ p c u mdecl idecl cdecl pdecl args hd hc IHc hlen wfΣ g v r.
+  - intros Σ Γ p c u mdecl idecl cdecl pdecl args sp hd hc IHc hlen hsort ihsort
+      wfΣ g v r.
     depelim r.
     + (* wh_cofix_proj *)
       exact (wsr_cofix_proj g Γ p mfix idx args0 narg fn _
-               (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen) e).
+               (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args sp hd hc hlen
+                  hsort) e).
     + (* wh_proj *)
       exact (wsr_proj g Γ p args0 u0 v _
-               (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args hd hc hlen) e).
+               (type_Proj Σ Γ p _ u mdecl idecl cdecl pdecl args sp hd hc hlen
+                  hsort) e).
     + (* wh_proj_c: the step is in the eliminee, which the type index
-         mentions *)
-      destruct (validity_mod (wsr_validity g)
-                  (type_Proj Σ Γ p c u mdecl idecl cdecl pdecl args hd hc hlen))
-        as (_ & s & hsort & _). cbn in hsort.
+         mentions.  The rule carries the sort of the LEFT type; (G5) carries
+         the RIGHT one, which [type_Proj] at [c'] now asks for. *)
+      destruct (wsr_conv_subst_proj g Γ p.(proj_ind) u args c c'
+                  pdecl.(proj_type)@[u] sp hc
+                  (wsr_step_conv g Γ c c' _ hc r) hsort) as [hsort' hsub].
       eapply type_Cumul with (A := subst0 (c' :: List.rev args) pdecl.(proj_type)@[u])
-                             (s := s).
-      * exact (type_Proj Σ Γ p c' u mdecl idecl cdecl pdecl args hd
-                 (IHc wfΣ g c' r) hlen).
+                             (s := sp).
+      * exact (type_Proj Σ Γ p c' u mdecl idecl cdecl pdecl args sp hd
+                 (IHc wfΣ g c' r) hlen hsort').
       * exact hsort.
-      * refine (cumul_Sym typing Σ Γ Cumul _ _ (tSort s) _).
-        exact (wsr_conv_subst_proj g Γ p.(proj_ind) u args c c'
-                 pdecl.(proj_type)@[u] s hc (wsr_step_conv g Γ c c' _ hc r) hsort).
+      * exact (cumul_Sym typing Σ Γ Cumul _ _ (tSort sp) hsub).
 
   (* --- type_Fix: does not step (the redex is a [tApp], see [wh_fix]) ----- *)
   - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ g v r. depelim r.
@@ -419,13 +421,12 @@ Definition whred_sr_gaps_of_gaps
     [cumul_typing_gaps] does.  PCUICIotaTyping.v proves both of them from the
     facts that are genuinely about a CONSTRUCTOR SPINE, and nothing else, so a
     client that has those rather than the gaps record can build the two fields
-    from them.  [wsr_validity] is [iota_rhs_typing]'s other hypothesis; it is
-    the same [validity_global] the record already carries. *)
-Lemma wsr_iota_of_spine (hv : validity_global Σ)
-  (bss : branch_spine_subst_stmt Σ) :
+    from them.  [iota_rhs_typing]'s other hypothesis is validity, which is a
+    theorem of this branch now, so it is not asked for. *)
+Lemma wsr_iota_of_spine (bss : branch_spine_subst_stmt Σ) :
   IotaRhsStatement Σ.
 Proof using wfΣ.
-  exact (iota_rhs_typing (wfΣ := wfΣ) hv bss).
+  exact (iota_rhs_typing (wfΣ := wfΣ) bss).
 Qed.
 
 Lemma wsr_proj_of_spine (pat : proj_arg_typing_stmt Σ) :

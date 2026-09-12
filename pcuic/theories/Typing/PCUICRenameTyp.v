@@ -1047,7 +1047,18 @@ Proof.
     + exact (cbt_rename isdecl wfp Hbrty hf).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args isdecl hc ihc e P Δ f hf.
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hs ihs
+      P Δ f hf.
+    (* the conclusion type commutes with the renaming; the rule's sort premise
+       is transported by the same equation *)
+    assert (e0 : rename f (subst0 (c :: List.rev args) (proj_type pdecl)@[u])
+               = subst0 (rename f c :: List.rev (map (rename f) args))
+                   (proj_type pdecl)@[u]).
+    { rewrite rename_subst0. cbn. rewrite map_rev. f_equal.
+      rewrite rename_subst_instance. f_equal.
+      rewrite rename_closedn. 2: reflexivity.
+      eapply declared_projection_closed_type in isdecl.
+      rewrite List.length_rev. rewrite e. assumption. }
     cbn. eapply meta_conv.
     + econstructor.
       * eassumption.
@@ -1055,11 +1066,8 @@ Proof.
         -- eapply ihc; tea.
         -- rewrite rename_mkApps. reflexivity.
       * rewrite length_map. assumption.
-    + rewrite rename_subst0. cbn. rewrite map_rev. f_equal.
-      rewrite rename_subst_instance. f_equal.
-      rewrite rename_closedn. 2: reflexivity.
-      eapply declared_projection_closed_type in isdecl.
-      rewrite List.length_rev. rewrite e. assumption.
+      * specialize (ihs _ _ _ hf). cbn in ihs. rewrite e0 in ihs. exact ihs.
+    + exact (eq_sym e0).
 
   (* T12. type_Fix *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix P Δ f hf.

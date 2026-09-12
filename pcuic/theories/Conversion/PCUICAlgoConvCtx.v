@@ -414,8 +414,10 @@ Proof using wfΣ.
         split; [exact eqb|exact (IHbod _ (ctx_change_app h a0))].
 
   (* --- cn_Proj -------------------------------------------------------- *)
-  - intros Γ pb p c c' u mdecl idecl cdecl pdecl args hdecl hlen hc IHc Δ h.
-    eapply cn_Proj; tea. exact (IHc _ h).
+  - intros Γ pb p c c' u mdecl idecl cdecl pdecl args sp hdecl hlen hsp hc IHc
+      Δ h.
+    eapply cn_Proj;
+      [exact hdecl|exact hlen|exact (ty_cc h hsp)|exact (IHc _ h)].
 
   (* --- cn_Fix --------------------------------------------------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' ht hb ht' hb' wf wf' hcm IHcm
