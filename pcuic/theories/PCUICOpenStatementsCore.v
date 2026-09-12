@@ -278,6 +278,21 @@ Definition type_hd_view {cf : checker_flags} (Σ : global_env_ext)
 Section Property1.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
+(** REFUTED AS STATED.  DO NOT ASSUME THIS AGAIN IN THIS FORM.
+
+    [ChainTypeConstructorsInj_absurd] below refutes it outright, for every
+    global environment and under no hypothesis: [whnf] has a LAMBDA rule, a
+    lambda is not neutral, and [type_hd_view] has no case for one, so the view
+    is EMPTY at two lambdas while [chain_nil] relates any term to itself.
+    Nothing about conversion enters the counterexample.
+
+    The cause is the port of section 116, which dropped the reference's two
+    premises, [isType T] and [isType T'], on the ground that the consumers
+    have no typing to hand.  Section 126 of TO_REVIEW.md records the
+    refutation, why a purely SYNTACTIC shape premise does not repair it either
+    (the product case asks for [lift_typing typing Σ Γ (j_vass_s na A s1)],
+    which an untypeable product does not have), and what every consumer would
+    have to supply. *)
 (** Property 1, at this system's chains.  Everything the five parked
     no-confusion statements ask for is an instance of it. *)
 Definition ChainTypeConstructorsInj : Type :=
@@ -303,6 +318,40 @@ Arguments ChainTypeConstructorsInj {cf} Σ.
 (*  sections 124 and 125 of TO_REVIEW.md record the trade.  What is left of      *)
 (*  Property 1 is the head view alone, [ChainTypeConstructorsInj] above.        *)
 (* ========================================================================== *)
+
+(* ========================================================================== *)
+(** * Property 1 as ported here is REFUTABLE                                  *)
+(* ========================================================================== *)
+
+(** The port dropped the reference's two [isType] premises, on the ground that
+    the consumers have no typing to hand.  That was a mistake, and this is the
+    counterexample: [whnf] has a LAMBDA rule, a lambda is not neutral, and
+    [type_hd_view] has no case for one, so the view is EMPTY at two lambdas
+    while the empty chain relates any term to itself.  Section 126 of
+    TO_REVIEW.md records it.
+
+    Nothing about conversion is involved: [chain_nil] and [whnf_tLambda] are
+    the only two constructors used. *)
+Lemma no_hd_view_tLambda {cf : checker_flags} {Σ : global_env_ext}
+  {Γ pb na A t} : type_hd_view Σ Γ pb (tLambda na A t) (tLambda na A t) -> False.
+Proof.
+  intros [[[hs | hp] | hi] | [w _]].
+  - destruct hs as (s0 & s0' & e1 & _). discriminate e1.
+  - destruct hp as (na1 & na2 & A1 & A2 & B1 & B2 & s1 & s2 & e1 & _).
+    discriminate e1.
+  - destruct hi as (i & v & v' & args & args' & e1 & _).
+    destruct (mkApps_nisApp (eq_sym e1) eq_refl) as [e' _]. discriminate e'.
+  - exact (whne_tLambda_False w).
+Qed.
+
+Lemma ChainTypeConstructorsInj_absurd {cf : checker_flags}
+  {Σ : global_env_ext} : ChainTypeConstructorsInj Σ -> False.
+Proof.
+  intros h.
+  refine (no_hd_view_tLambda (Γ := []) (pb := Cumul)
+            (na := mkBindAnn nAnon Relevant) (A := tRel 0) (t := tRel 0) _).
+  apply h; [apply whnf_tLambda|apply whnf_tLambda|apply chain_nil].
+Qed.
 
 (** The environment-quantified forms, written as LIFTS.  The first is what
     every consumer of validity in the development takes, since

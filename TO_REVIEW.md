@@ -6207,6 +6207,94 @@ ends up assumed that need not be.
 deleting it moves no count. That is the third time the number has failed to
 track the thing it looks like it tracks.
 
+### 126. Property 1 as ported is REFUTABLE, and sections 119 to 125 are vacuous as they stand
+
+I went to derive `ChainTypeConstructorsInj` and found instead that it is false.
+The refutation is three lines, needs no hypothesis and no global environment,
+and it invalidates every derivation of the last five sections, since all of
+them take it as their one assumption.
+
+    ChainTypeConstructorsInj_absurd
+      : forall cf Σ, ChainTypeConstructorsInj Σ -> False
+
+**The counterexample.** `whnf` has a LAMBDA rule, `whnf_tLambda`. A lambda is
+not neutral, which `whne_tLambda_False` proves outright. And `type_hd_view` has
+four cases, a sort, a product, an applied inductive and a neutral pair, so it
+is EMPTY at two lambdas. But `chain_nil` relates any term to itself. So
+
+    h [] (tLambda anonR (tRel 0) (tRel 0)) (tLambda anonR (tRel 0) (tRel 0))
+      (whnf_tLambda _ _ _ _) (whnf_tLambda _ _ _ _) (chain_nil _ _ _)
+
+inhabits an empty type. Nothing about conversion enters: two constructors,
+`whnf_tLambda` and `chain_nil`, and the view's own case analysis.
+
+**Where it came from.** Section 116 ported Property 1 from the `fscd25` branch
+of CoqHott/logrel-coq, whose class reads
+
+    ty_conv_inj Γ T T' (nfT : isType T) (nfT' : isType T')
+      : [Γ |- T ≅ T'] -> type_hd_view Γ nfT nfT'
+
+and DROPPED the two premises, on the ground, recorded there and repeated in
+sections 118 and 119, that the consumers have no typing to hand. That ground
+was real; the conclusion drawn from it was not. Dropping a premise from an
+assumption does not make the assumption stronger, it makes it false, and the
+weaker statement was then never checked against its own degenerate instance.
+Section 111 caught exactly this at `arity_spine_chain_app`, by running the
+refutation at the empty chain; I did not run it here.
+
+**A syntactic repair is not enough, either.** The obvious fix is to replace
+`whnf Σ Γ T` by the SHAPE premise the reference's `isType` actually is there, a
+normal form whose head is a type constructor: a sort, a product, an applied
+inductive or a neutral. That kills the lambda, and every consumer supplies it
+for free, since all of them apply the view at a sort, a product or an applied
+inductive. It does NOT repair the statement, because the product case of
+`type_hd_view` asks for `lift_typing typing Σ Γ (j_vass_s na A s1)`, which is
+section 119's addition, and an UNTYPEABLE product does not have it: at
+`Γ = []` and `A = tRel 0` the prod case is empty, the other three do not
+apply, and `chain_nil` is available again. I have not formalised that second
+counterexample, so it is an observation and not a theorem, but it is enough to
+say the shape premise alone is not the repair.
+
+**So the repair needs typing, and that is the hard part.** With
+`Σ ;;; Γ |- T : tSort s` and `Σ ;;; Γ |- T' : tSort s'` as premises the lambda
+instance is vacuous and the product case's `j_vass_s` comes out of the
+premise's own inversion. What it costs is at the consumers, and the bill is
+the one sections 118 to 122 kept running into:
+
+- `rigid_concl_no_chain_tProd` is applied with the source an APPLIED
+  INDUCTIVE, and "an applied inductive that has a type has a sort type" is
+  precisely the fact section 122 recorded as not reachable on this branch;
+- `chain_tProd_step`, `no_chain_tProd_ind`, `chain_ind_ind`,
+  `no_chain_tProd_tSort` and `no_chain_ind_tSort` are applied at products,
+  sorts and applied inductives whose typings the callers have only as
+  `∑ Ty, Σ ;;; Γ |- X : Ty`, never at a sort.
+
+So the honest position is that the injectivity group costs Property 1 WITH its
+premises, that the premises are what the port removed, and that restoring them
+re-opens the question sections 119 to 125 appeared to settle. What those
+sections did establish is still worth keeping: the derivations are real
+reductions of one statement to another, and every one of them goes through
+with a premise-carrying head view provided the consumers can produce the
+premises. What is not established is that they can.
+
+**What I have done here, and what I have not.** The refutation is proved and
+committed, next to the statement, with the same DO NOT ASSUME THIS AGAIN
+marker `arity_spine_chain_app` carries. The statement is NOT deleted and the
+derivations are NOT unwound: which repair to take is a specification decision,
+and the two candidates are
+
+1. the reference's, `isType` on both endpoints, which is faithful and leaves
+   the consumers needing "an applied inductive with a type has a sort type";
+2. a shape premise plus a product case that does not ask for `j_vass_s`,
+   which needs the domain comparison's index reconciled with the sort the
+   consumer's own inversion produces, i.e. some form of uniqueness of the
+   sort of a type, which the development already assumes as
+   `RelSortUniqueStatement` for relevance and analyses as `chain_sorts` in
+   Conversion/PCUICSortRelevance.v.
+
+Both are real work and the second may well be the cheaper. Neither should be
+guessed at.
+
 ---
 
 ## Current state of affairs, 2026-09-10
