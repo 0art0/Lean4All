@@ -73,6 +73,7 @@ From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICNormal PCUICAlgoConv
      PCUICContextSubst
      PCUICCasePredicate PCUICIotaTyping PCUICAbstractInstance PCUICSigmaCalculus
      PCUICRenameTyp PCUICWfUniverses PCUICValidityCase PCUICValidityCtor
+     PCUICCongrRight
      PCUICClosed
      PCUICConstructSpine.
 
@@ -2144,6 +2145,63 @@ Proof using All.
   rewrite -it_mkProd_or_LetIn_app -heq.
   exact (cumul_Construct typing Σ Γ Conv ind k u u' mdecl idecl cdecl wfΓ declc
            cu cu' hui).
+Qed.
+
+(** ** The congruence at the shape a TYPING gives
+
+    The outer assembly compares two applications of the case's [ptm], and what
+    is in hand about [ptm] is a TYPING of the whole application, which
+    [PCUICCongrRight.typing_spine_inv] inverts to a [typing_spine].  Unlike
+    [arity_spine] that relation may change the type by a [tsp_cumul] step, so
+    the conversion analogue has to mirror it, which it does with [cumul_Cumul],
+    the rule [tsp_cumul] IS on the conversion side.  The final type is then the
+    one the typing ends at, not one recomputed from a telescope, which is what
+    the consumer needs: [branch_spine_subst_stmt] compares at the sort its
+    caller supplies. *)
+Inductive conv_typing_spine (Γ : context)
+  : term -> list term -> list term -> term -> Type :=
+| cts_nil T : conv_typing_spine Γ T [] [] T
+| cts_cumul T T' s args args' U :
+    Σ ;;; Γ |- T' : tSort s ->
+    @cumulSpec0 cf typing Σ Γ Cumul T T' (tSort s) ->
+    conv_typing_spine Γ T' args args' U ->
+    conv_typing_spine Γ T args args' U
+| cts_cons na A B s hd hd' tl tl' U :
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    @cumulSpec0 cf typing Σ Γ Conv hd hd' A ->
+    conv_typing_spine Γ (B {0 := hd}) tl tl' U ->
+    conv_typing_spine Γ (tProd na A B) (hd :: tl) (hd' :: tl') U.
+
+Lemma cumul_mkApps_conv_typing_spine {Γ pb T L L' U} :
+  conv_typing_spine Γ T L L' U ->
+  forall f f', @cumulSpec0 cf typing Σ Γ pb f f' T ->
+  @cumulSpec0 cf typing Σ Γ pb (mkApps f L) (mkApps f' L') U.
+Proof using Type.
+  induction 1 as [T|T T' sT args args' U hT hc hsp ih
+                 |na A B sT hd hd' tl tl' U hprod hconv hsp ih];
+    intros f f' hf; [exact hf| |].
+  - apply ih. eapply cumul_Cumul; [exact hf|exact hT|exact hc].
+  - cbn. apply ih. eapply cumul_App; [exact hprod|exact hf|exact hconv].
+Qed.
+
+(** A spine whose two lists are EQUAL, from the typing alone. *)
+Lemma conv_typing_spine_refl {Γ T L U} :
+  typing_spine Σ Γ T L U -> conv_typing_spine Γ T L L U.
+Proof using Type.
+  induction 1; [constructor|econstructor; eassumption|].
+  econstructor; [eassumption| |eassumption]. apply cumul_Refl. eassumption.
+Qed.
+
+Lemma conv_typing_spine_app {Γ T L1 L1' T2 L2 L2' U} :
+  conv_typing_spine Γ T L1 L1' T2 ->
+  conv_typing_spine Γ T2 L2 L2' U ->
+  conv_typing_spine Γ T (L1 ++ L2) (L1' ++ L2') U.
+Proof using Type.
+  induction 1 as [T|T T' sT args args' U0 hT hc hsp ih
+                 |na A B sT hd hd' tl tl' U0 hprod hconv hsp ih]; cbn; intro h.
+  - exact h.
+  - exact (cts_cumul Γ T T' sT _ _ U hT hc (ih h)).
+  - exact (cts_cons Γ na A B sT hd hd' _ _ U hprod hconv (ih h)).
 Qed.
 
 End ChainProdInj.

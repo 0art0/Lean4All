@@ -8184,6 +8184,75 @@ there is a new kind of fact.
 
 ---
 
+## 161. The outer assembly: the tool, and why the STATEMENT has to change
+
+The outer assembly is NOT closed. What this section adds is the congruence it
+will be applied through, and an analysis that locates the obstruction precisely
+and turns it into a decision about `branch_spine_subst_stmt` itself.
+
+**The tool.** `conv_typing_spine`, with `cumul_mkApps_conv_typing_spine`,
+`conv_typing_spine_refl` and `conv_typing_spine_app`. `PCUICCongrRight`'s
+`typing_spine` is what an application's TYPING inverts to, and unlike
+`arity_spine` it may change the type by a `tsp_cumul` step; the conversion
+analogue mirrors that step with `cumul_Cumul`, which is the rule `tsp_cumul` is
+on the conversion side. So the congruence's final type is the one the typing ends
+at rather than one recomputed from a telescope.
+
+**The obstruction, stated exactly.** `cumul_App` compares two arguments AT THE
+DOMAIN of the head's product. Only `cumul_Cumul` can move a `cumulSpec0`'s type
+index, and it demands a `Cumul` conversion between the two indices. So every
+argument conversion has to be produced at the type the head's own type
+prescribes, and a conversion produced at any OTHER presentation of that type
+cannot be moved to it: doing so would need the two presentations related, which
+for two types of the same term is uniqueness of types, and this branch does not
+have it and is not getting it.
+
+Three presentations of the index types are in play, and sections 156 to 160
+produce the conversions at the wrong two:
+
+  * the DECLARATION's, `subst0 σ0 (A_j@[u])` with `A_j` from `on_cindices`,
+    which is what `cstr_indices_conv` gives;
+  * the INDUCTIVE's telescope at the CONSTRUCTOR's instance, which is what the
+    index block of `construct_ind_spine_conv`'s `conv_subslet` gives;
+  * the PREDICATE CONTEXT's, which is what `cumul_App` wants, `ptm` being
+    `it_mkLambda_or_LetIn predctx (preturn p)`.
+
+The same rigidity settles the SORT. A conversion proved at the predicate's own
+`ps` cannot be moved to an arbitrary `ss`, since that would need `ps ≤ ss`; and
+`branch_spine_subst_stmt` quantifies over every `ss` at which the case's type
+happens to be typed. As stated it is therefore not provable, and that is not a
+gap in the proof but a defect in the statement.
+
+**The decision.** `branch_spine_subst_stmt` should be restated to receive the
+PREDICATE's data instead of an opaque sorting of the case's type: the sort `ss`
+should come with `Σ ;;; Γ ,,, predctx |- preturn p : tSort ss` and
+`ptm = it_mkLambda_or_LetIn predctx (preturn p)`, or equivalently with the
+`spine_subst Γ (indices ++ [scrutinee]) _ predctx` that
+`PCUICValidityCase.validity_Case` already builds from the case's own premises.
+Nothing is lost: `iota_rhs_typing` has those premises in hand, it reaches its
+`hss` through generic validity only because the statement asks for a bare sort,
+and `validity_Case` shows the sort it would then get is `ps`. Two things are
+gained: the statement becomes provable, and its consumer stops appealing to
+validity for something the case's premises already give.
+
+**What then remains is one fact, in the shape of everything above.** With the
+predicate context in hand as a telescope, the assembly is
+`conv_arity_spine_of_conv_subslet` (section 158) plus
+`arity_spine_it_mkProd_or_LetIn_sort`, and what it consumes is
+
+    conv_subslet Γ (List.rev (indices ++ [scrutinee]))
+                   (List.rev (IDX ++ [constructor application])) predctx
+
+the index conversions AT THE PREDICATE CONTEXT's types. Building it is sections
+152 to 159 replayed for the INDUCTIVE's telescope rather than the constructor's:
+the predicate context is `ind_predicate_context` instantiated at the case's
+parameters and instance, exactly as the branch context is `cstr_branch_context`
+instantiated at them, and the machinery does not care which declared context it
+is given. The scrutinee's entry is `construct_app_conv_pars` of section 160,
+already at the right type once the telescope is the predicate's.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
