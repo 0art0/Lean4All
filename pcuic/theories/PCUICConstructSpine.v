@@ -83,6 +83,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICContextSubst PCUICSubslet PCUICSubstitution PCUICInduction
      PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICClosed
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
+     PCUICCasePredicate
      PCUICSortRelevance PCUICTypeShape
      PCUICNormal PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
      PCUICOpenStatements
@@ -343,6 +344,77 @@ Proof.
 Qed.
 
 (* ========================================================================== *)
+(** * 5b. The spine as a [ctx_inst], with the let-ins still in place          *)
+(*                                                                            *)
+(*  [arity_spine_subslet] of PCUICIndSpine.v reads the spine as a [subslet]   *)
+(*  for the SMASHED telescope, which is what counting needs and what the      *)
+(*  redex obligations of section 7 use.  What the two obligations of          *)
+(*  PCUICIotaTyping.v need instead is the telescope UNsmashed: their          *)
+(*  substitution is [mk_ctx_subst] over a branch context that still has its   *)
+(*  let-ins, and a [subslet] over a smashed context has lost them.            *)
+(*                                                                            *)
+(*  The unsmashed reading is a [ctx_inst] over [List.rev] of the telescope,   *)
+(*  by the same induction, from the outermost binder in: an assumption is a   *)
+(*  [ctx_inst_ass] and carries the argument's typing, a definition is a       *)
+(*  [ctx_inst_def] and carries nothing, which is exactly the asymmetry        *)
+(*  between [arity_spine_ass] and [arity_spine_def].  PCUICCasePredicate.v    *)
+(*  then turns it into the [context_subst] and the [subslet] over the         *)
+(*  telescope itself ([ctx_inst_context_subst], [ctx_inst_subslet]).          *)
+(* ========================================================================== *)
+
+Section CtxInstSpine.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** A telescope with no assumptions is instantiated by the empty spine.  No
+    typing is needed: [ctx_inst_def] carries none. *)
+Lemma ctx_inst_no_assumptions {Γ} Δ :
+  context_assumptions Δ = 0 ->
+  ctx_inst (typing Σ) Γ [] (List.rev Δ).
+Proof using Type.
+  induction Δ using ctx_length_rev_ind; intro hass.
+  - constructor.
+  - rename Γ0 into Δ. rename X into IH.
+    rewrite context_assumptions_app in hass.
+    destruct d as [na [b|] ty]; cbn in hass; [|lia].
+    rewrite List.rev_app_distr. cbn [List.rev List.app].
+    constructor. rewrite subst_telescope_subst_context.
+    refine (IH (subst_context [b] 0 Δ) _ _); [len; lia|].
+    rewrite context_assumptions_subst_context. lia.
+Qed.
+
+(** The spine, read off the telescope with its definitions kept. *)
+Lemma arity_spine_ctx_inst {Γ} Δ {B args B'} :
+  #|args| = context_assumptions Δ ->
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ B) args B' ->
+  ctx_inst (typing Σ) Γ args (List.rev Δ).
+Proof using Type.
+  revert B args B'.
+  induction Δ using ctx_length_rev_ind; intros B args B' hlen sp.
+  - cbn in hlen. destruct args as [|a args]; [constructor|discriminate hlen].
+  - rename Γ0 into Δ. rename X into IH.
+    rewrite it_mkProd_or_LetIn_app in sp.
+    rewrite context_assumptions_app in hlen.
+    rewrite List.rev_app_distr. cbn [List.rev List.app].
+    destruct d as [na [b|] ty]; cbn in sp, hlen |- *.
+    + rewrite Nat.add_0_r in hlen.
+      depelim sp.
+      * constructor. rewrite subst_telescope_subst_context.
+        refine (ctx_inst_no_assumptions (subst_context [b] 0 Δ) _).
+        rewrite context_assumptions_subst_context. cbn in hlen. lia.
+      * constructor. rewrite subst_telescope_subst_context.
+        refine (IH (subst_context [b] 0 Δ) _ _ _ _ _ _); [len; lia|len; lia|].
+        rewrite /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+    + destruct args as [|a args]; [cbn in hlen; lia|].
+      cbn in hlen. depelim sp.
+      constructor; [eassumption|].
+      rewrite subst_telescope_subst_context.
+      refine (IH (subst_context [a] 0 Δ) _ _ _ _ _ _); [len; lia|len; lia|].
+      rewrite /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+Qed.
+
+End CtxInstSpine.
+
+(* ========================================================================== *)
 (** * 6. The constructor spine                                                *)
 (* ========================================================================== *)
 
@@ -387,7 +459,14 @@ Record constructor_spine {cf} (Σ : global_env_ext) (Γ : context)
     nindices = (ind_npars cs_mdecl + #|cstr_indices cs_cdecl|)%nat ;
 
   (** reversed, the spine substitutes for the smashed telescope *)
-  cs_subslet : subslet Σ Γ (List.rev args) (smash_context [] cs_telescope) }.
+  cs_subslet : subslet Σ Γ (List.rev args) (smash_context [] cs_telescope) ;
+
+  (** and, UNsmashed, it instantiates the telescope itself.  This is the
+      reading the two obligations of PCUICIotaTyping.v need, their
+      substitution being [mk_ctx_subst] over a context that still has its
+      let-ins; PCUICCasePredicate.[ctx_inst_context_subst] and
+      [ctx_inst_subslet] read the [context_subst] and the [subslet] off it. *)
+  cs_ctx_inst : ctx_inst (typing Σ) Γ args (List.rev cs_telescope) }.
 Arguments cs_mdecl {cf Σ Γ ind k u args nindices}.
 Arguments cs_idecl {cf Σ Γ ind k u args nindices}.
 Arguments cs_cdecl {cf Σ Γ ind k u args nindices}.
@@ -398,6 +477,7 @@ Arguments cs_consistent {cf Σ Γ ind k u args nindices}.
 Arguments cs_args_length {cf Σ Γ ind k u args nindices}.
 Arguments cs_indices_length {cf Σ Γ ind k u args nindices}.
 Arguments cs_subslet {cf Σ Γ ind k u args nindices}.
+Arguments cs_ctx_inst {cf Σ Γ ind k u args nindices}.
 
 Section ConstructSpine.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -437,6 +517,7 @@ Proof using wfΣ.
   - rewrite hlenargs. exact hass.
   - rewrite -hargs' hl'. exact hlenl.
   - exact (arity_spine_subslet Δ hlenargs sp).
+  - exact (arity_spine_ctx_inst Δ hlenargs sp).
 Qed.
 
 End ConstructSpine.
@@ -632,34 +713,59 @@ End NoBlockObligations.
 (*     [smash_context_subst] and [expand_lets_smash_context];                 *)
 (*   - UNsmashing: the statement's substitution is [mk_ctx_subst] over the    *)
 (*     branch context, so the let-ins the smashing dropped have to be put back.*)
-(*     Upstream that is the [context_subst] half of a [spine_subst], which    *)
-(*     [PCUICSpine.ctx_inst_spine_subst] builds from the [ctx_inst] premise   *)
-(*     rather than from a smashed subslet.                                    *)
+(*     This one is DONE: section 5b reads the spine as a [ctx_inst] over      *)
+(*     [List.rev] of the telescope, [cs_ctx_inst] carries it, and             *)
+(*     PCUICCasePredicate.[ctx_inst_context_subst] and [ctx_inst_subslet]     *)
+(*     turn it into the [context_subst] and the [subslet] the statement asks  *)
+(*     for.                                                                   *)
 (*                                                                            *)
-(*  Of those three, only the IDENTIFICATION is open.  [smash_context_subst]   *)
-(*  is in Syntax/PCUICClosed.v, [expand_lets_smash_context] and               *)
-(*  [smash_context_app] in PCUICProjTypeValid.v, [subslet_app_inv] and        *)
-(*  [subslet_app] in PCUICSubslet.v, and PCUICCasePredicate.v already carries *)
-(*  a port of [ctx_inst_spine_subst] and says how it avoided needing          *)
-(*  [spine_subst_smash_app_inv], whose only copy is in the dead PCUICSpine.v. *)
-(*  So the bookkeeping is mechanical here, not missing; what is genuinely     *)
-(*  absent is one fact.                                                       *)
+(*  Of the other two, only the IDENTIFICATION was open, and                   *)
+(*  [Conversion/PCUICChainProdInj.ind_telescope_chain_ind_entries] gives the  *)
+(*  entries and the universe instances, not merely the lengths (sections 135  *)
+(*  and 136 of TO_REVIEW.md).  [smash_context_subst] is in                    *)
+(*  Syntax/PCUICClosed.v, [expand_lets_smash_context] and [smash_context_app] *)
+(*  in PCUICProjTypeValid.v, and [subslet_app_inv] and [subslet_app] in       *)
+(*  PCUICSubslet.v.                                                           *)
 (*                                                                            *)
-(*  THAT FACT is the strengthening of section 5's hypothesis from the LENGTHS *)
-(*  of the two spines to their ENTRIES.  It cannot be routed around: a well   *)
-(*  typed constructor application reaches its ambient type through            *)
-(*  [type_Cumul] steps, so the conclusion type is only CONVERTIBLE to the one *)
-(*  the declaration computes, and since [cumul_Ind] is stated at a BARE head  *)
-(*  the spine relation has to be recovered by inverting a chain of            *)
-(*  [cumul_App]s.  That is the inversion this branch parks, not a gap in the  *)
-(*  spine machinery.                                                          *)
+(*  WHAT BLOCKS IT NOW, precisely.  The entries arrive as CONVERSIONS,        *)
+(*  necessarily: a well typed constructor application reaches its ambient     *)
+(*  type through [type_Cumul] steps, so its own parameters are only           *)
+(*  CONVERTIBLE to [p.(pparams)] and its instance only comparable to          *)
+(*  [p.(puinst)], never equal.  Section 137 of TO_REVIEW.md called that the   *)
+(*  substitution congruence at many holes, and that congruence is now proved, *)
+(*  [Typing/PCUICSubstCongr.typing_subst_congr], at no open assumption.       *)
 (*                                                                            *)
-(*  Its second component, that the branch's type converts to the case's own   *)
-(*  type, additionally needs the constructor's INDICES to be identified with  *)
-(*  the case's, which section 5's hypothesis does not give: it deliberately   *)
-(*  concludes only that the two spines have the same length, since that is all*)
-(*  section 6 needs.  Identifying the entries as well, and the two universe   *)
-(*  instances, is a strictly stronger injectivity statement.                  *)
+(*  It is not enough, and the reason is the SHAPE of what injectivity gives.  *)
+(*  [ind_telescope_chain_ind_entries] returns [All2 (TChain Γ)] on the        *)
+(*  entries: a CHAIN of conversions per entry, each step at its own type      *)
+(*  index, because [Chain] composes steps that [cumul_Trans] cannot, its      *)
+(*  index being fixed.  [typing_subst_congr] asks for the opposite: its       *)
+(*  [conv_subst] record wants, per variable, ONE conversion at the type the   *)
+(*  telescope prescribes, [((lift0 (S x)) (decl_type decl)).[σ]].  Collapsing  *)
+(*  a chain into one conversion at a prescribed type is uniqueness of types,  *)
+(*  which this branch does not have and which is not in view.                 *)
+(*                                                                            *)
+(*  WHAT WOULD REMOVE IT, and it is not uniqueness of types.  Each SINGLE     *)
+(*  step of the chain gives more than a [TChain] step: [step_ind] obtains a   *)
+(*  [conv_spine], whose entries are compared at the successive domains of     *)
+(*  [idecl.(ind_type)@[u]] under the preceding entries, which is exactly the  *)
+(*  type [conv_subst] prescribes.  So one step already builds a [conv_subst]  *)
+(*  from the declared telescope at that step's instance.  What the chain      *)
+(*  loses is only the COMPOSITION, and the composition can be done at the     *)
+(*  declared telescope instead of at an abstract pair of types: at step [k]   *)
+(*  the comparison happens at [ind_type@[u_k]] under [args_k], and that type  *)
+(*  converts to [ind_type@[u_0]] under [args_0] by                            *)
+(*  [Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr] (the instances *)
+(*  are related, [cmp_universe_instance] at [Conv] being transitive) followed *)
+(*  by [typing_subst_congr] on the induction hypothesis.  One [cumul_Cumul]   *)
+(*  moves the step to the reference type and one [cumul_Trans] composes it.   *)
+(*  No injectivity of [tProd] is needed for this, because the two heads are   *)
+(*  the SAME declared telescope and their products are exposed syntactically. *)
+(*                                                                            *)
+(*  So the next thing to build is a strengthening of [chain_ind_gen] whose    *)
+(*  output is a [conv_subst] over the declared parameter-and-indices          *)
+(*  telescope rather than an [All2 (TChain Γ)], with that record as the       *)
+(*  induction's invariant.  Everything it needs now exists.                   *)
 (*                                                                            *)
 (*  [proj_arg_typing_stmt] is further away still.  Reading the type of one    *)
 (*  entry off the [subslet] of section 6 is [subslet_nth_error]; what that    *)

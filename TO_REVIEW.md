@@ -6069,6 +6069,10 @@ premise records the way `csc_ui` and `cbt_ui` do for the universe congruence.
 Until it is written the file exports nothing the development uses and (G4)
 stays a field of `cumul_typing_gaps`. Nothing in it is blocked.
 
+**Section 137 corrects the retraction below in one respect**: the general
+congruence this section designs is now ASKED FOR, by (G2a), so the induction
+below is work the development needs after all.
+
 **What it would and would not buy.** (G4) would fall. (G5) would NOT: it
 substitutes `c :: List.rev args` against `c' :: List.rev args` into the
 projection's type, and the `well_subst` for that substitution is the
@@ -6142,7 +6146,8 @@ read as the congruence matching `Typing/PCUICInstTyp.v`'s stability, and a
 congruence for an arbitrary substitution does want an induction. (G4) is not
 that statement: it has ONE hole, and one hole is a redex. The general
 congruence is still unproved and still wants the induction; nothing in the
-development asks for it.
+development asked for it when this was written, and section 137 records that
+(G2a) does.
 
 **The statement changed: two typing premises.** `cumul_beta` mirrors
 `type_App` and so asks for its argument to be typed, which (G4) now asks for
@@ -6755,6 +6760,508 @@ instance of the very statement built from a different derivation, with no
 decreasing measure. That is the same wall section 8 of
 `Conversion/PCUICSortRelevance.v` records, and it is why `no_sort_at_sProp`
 stays a hypothesis of every theorem in this file.
+
+### 136. The entries half, and what it takes to compose two spines
+
+Section 135 left the strengthening of `ind_telescope_chain_ind` from the
+LENGTHS of the two spines to their ENTRIES as the next thing to look at, and
+said it was not a consequence of the lengths. It is proved now, in the same
+file, and the reason it needed its own device is worth the entry.
+
+**What a step gives.** `conv_whnf_mkApps_tInd_inv` returns, per step, the
+universe instances compared at `Conv` and a `conv_spine` whose entries are
+compared at the SUCCESSIVE DOMAINS of the inductive's type at THAT STEP's
+instance. So two consecutive steps compare their entries at different types,
+and `cumul_Trans` composes only at a fixed index.
+
+**What composes.** The instances do, by `cmp_universe_instance_trans`, which
+was already there. The entries do not, and the answer is the one `Chain` gives
+for types, one level down: a chain of `Conv` conversions at ARBITRARY indices,
+`TChain`, since the entries are TERMS and their types are not sorts, so the
+sort-indexed `Chain` of section 126 does not apply to them. `conv_spine_All2`
+forgets at which domain each entry was compared, (O3) brings each back to the
+specification, and `All2_trans` with `tchain_app` composes them pointwise.
+
+So `chain_tInd_inj_of` now concludes the head, the instances at `Conv`, and
+`All2 (TChain Γ) args args'`; the length is `All2_length` of the third.
+
+**At the telescope**, `ind_telescope_chain_ind_entries` says the same, with one
+thing exposed that the lengths version could leave implicit: the spine the
+chain relates to `l'` is not `l` but `l` with the telescope's lets substituted
+into it, which is what the zeta reduction produces and what a consumer that has
+replayed the telescope holds. That spine is returned as `l0`, together with the
+reduction that reaches it and `#|l0| = #|l|`.
+
+**What this does and does not settle for (G2a).** Section 103 said the
+genuinely absent fact was that `branch_spine_subst_stmt` "has to identify the
+constructor application's own parameters with `p.(pparams)`, and its universe
+instance with `p.(puinst)`, and neither follows from a count". Both
+identifications are now available: the instance as a `cmp_universe_instance` at
+`Conv`, the parameters as a pointwise `TChain`. What is NOT done is (G2a)
+itself: it still has to build a SUBSLET out of them, and a chain of conversions
+is not a substitution. So this closes the fact section 103 named and leaves the
+assembly, which is a different kind of work.
+
+`TChain` is defined locally in `Conversion/PCUICChainProdInj.v`. If anything
+else comes to need it, it belongs next to `Chain` in
+`Conversion/PCUICSortRelevance.v`, and the two should be introduced together
+there, since they are the same device at the two levels.
+
+### 137. (G2a) is NOT closable, and what blocks it is the congruence of section 125
+
+`branch_spine_subst_stmt` was attempted and is not proved. The fact section 8
+of `PCUICConstructSpine.v` named as the one genuinely absent thing IS supplied
+now, by section 136, so that part of its account is discharged; what blocks the
+assembly is something that account did not anticipate, and it is worth being
+precise because it changes what should be built next.
+
+**The trace.** `construct_ind_ind_eq` produces
+`subslet Σ Γ (List.rev args) (smash_context [] cs_telescope)`, where
+`cs_telescope` is the constructor's own type telescope at the CONSTRUCTOR's
+universe instance `ui`, parameters included.
+`branch_spine_subst_stmt` asks for a subslet over
+`case_branch_context ci.(ci_ind) mdecl p br cdecl`, which unfolds to
+`subst_context (List.rev p.(pparams)) 0` of `cstr_branch_context` at
+`p.(puinst)`, binder names reset. Three steps separate them, and section 8
+listed them: split at the parameters, commute `smash_context` past the split,
+unsmash. Every lemma those need is in the tree.
+
+**But the two contexts are built from DIFFERENT parameters and a DIFFERENT
+instance**, and only convertibly so. A well typed constructor application
+reaches its ambient type through `type_Cumul` steps, so its own parameters are
+CONVERTIBLE to `p.(pparams)` and its instance comparable to `p.(puinst)`, never
+equal; that is not a defect of the injectivity statement, it is what injectivity
+can possibly give. Moving the subslet across therefore means substituting two
+pointwise CONVERTIBLE lists into the same context and relating the results.
+
+That is **the substitution congruence at MANY holes**: the induction section 125
+designed, and section 126 parked with the sentence "The general congruence is
+still unproved and still wants the induction; nothing in the development asks
+for it." **That sentence is now wrong.** (G2a) asks for it. The instance half is
+free, `typing_univ_instance_congr` applied pointwise.
+
+**Why the one-hole congruence does not do.** (G4) substitutes at the LAST
+variable, which is why it is a beta redex and why it is three rules. The
+parameters sit in the middle of a spine, which is (G5)'s situation, and (G5)
+needed the residual typed under the binder, which is the spine machinery. At
+many holes at once neither dodge applies.
+
+**So the order of work has changed.** Before this, the projection cluster and
+the constructor cluster both waited on the inversion, and the inversion is now
+three quarters done (sections 133 to 136). What (G2a) waits on is not the
+inversion at all but the congruence, and the design for it is already written
+down in section 125: a triple motive, two target contexts, stability re-proved
+as the first two components so that no substitution has to be a `usubst`.
+Fourteen cases, five of them one-liners, with `type_Case`, `type_Fix` and
+`type_CoFix` needing the primed side of their own premise records the way
+`csc_ui` and `cbt_ui` do for the universe congruence. That is the next thing to
+build for (G2a), and it is a different kind of work from the last four sections.
+
+---
+
+## 138. The substitution congruence at many holes is proved
+
+`Typing/PCUICSubstCongr.v` now carries `typing_subst_congr`, the fact section
+125 designed and sections 126 and 137 kept deferring:
+
+    Theorem typing_subst_congr {Γ t A} :
+      Σ ;;; Γ |- t : A ->
+      forall Δ Δ' σ σ', conv_subst Γ σ σ' Δ Δ' ->
+        Σ ;;; Δ ⊢ t.[σ] ≤s[Conv] t.[σ'] : A.[σ]
+
+`Print Assumptions` on it reports the guard condition and the primitive integer
+and float axioms, and nothing else. No open statement of this development is
+involved, so the congruence is available to every consumer unconditionally.
+
+**The design that worked is not the one section 125 wrote down.** Section 125
+proposed a triple motive over a single target context, with stability re-proved
+as its first two components so that no substitution had to be a `usubst`. What
+is proved here is simpler: the record
+
+    Record conv_subst (Γ : context) (σ σ' : nat -> term) (Δ Δ' : context) := {
+      cs_wf : wf_local Σ Δ ; cs_wf' : wf_local Σ Δ' ;
+      cs_left : Σ ;;; Δ ⊢ σ : Γ ; cs_right : Σ ;;; Δ' ⊢ σ' : Γ ;
+      cs_cc : cumul_ctx Σ Δ Δ' ;
+      cs_conv : forall x decl, nth_error Γ x = Some decl ->
+                  Σ ;;; Δ ⊢ σ x ≤s[Conv] σ' x : ((lift0 (S x)) (decl_type decl)).[σ] }
+
+gives each substitution its OWN target context, so each is a `well_subst` into
+its own extension and `well_subst_Up'` builds the `vdef` binder case outright.
+That is the clause that refuted every single-target design: `usubst` demands
+that a let-bound variable's body be preserved, and with one target context the
+primed substitution cannot satisfy it. With two targets the obstruction is
+gone, and `cs_cc` is what carries a premise established at `Δ'` back to `Δ`,
+by `context_cumulativity_typing`, whenever a rule states all its premises at a
+single context. The motive is therefore a plain
+
+    sc_pred Γ t A := forall Δ Δ' σ σ', conv_subst Γ σ σ' Δ Δ' ->
+                      Σ ;;; Δ ⊢ t.[σ] ≤s[Conv] t.[σ'] : A.[σ]
+
+and the conversion half of the mutual induction is `unit`: the nested
+conversion derivation of `type_Cumul` moves by `cumulSpec0_inst`, not by an
+induction hypothesis. All 29 conversion cases are one line each.
+
+**What the fourteen typing cases cost.** `type_Rel` is the record's own field.
+`type_Sort`, `type_Const`, `type_Ind` and `type_Construct` are reflexivity at
+the instantiated type, since their subjects are closed. `type_Prod`,
+`type_Lambda`, `type_LetIn` and `type_App` are the corresponding congruence
+rule plus one binder lemma. `type_Proj` is the closedness of the declaration's
+projection type. `type_Case`, `type_Fix` and `type_CoFix` are the long ones,
+and they needed two pieces of scaffolding:
+
+  * `conv_subst_app`, the record under a whole context extension, proved by
+    iterating `conv_subst_Up` and `conv_subst_Up'` over the extension. It is
+    what supplies the induction hypotheses for the predicate context, the
+    branch contexts and the fix context, and it is the lemma section 125 did
+    not anticipate.
+  * `csc_to_inst` and `cbt_to_inst`, which rebuild PCUICInstTyp's conjoined
+    premises from ours. Its `csc_inst` and `cbt_inst` carry `typing` paired
+    with the instantiation predicate, ours carries `typing` paired with
+    `sc_pred`, and `type_inst` turns the first component into the second, so
+    the two `tCase` side-condition records map across field by field.
+
+The primed halves of those three rules are then PCUICInstTyp's own transports
+run at `σ'` into `Δ'`, followed by `csc_cumul_ctx`, `cbt_cumul_ctx`,
+`context_cumulativity_wf_local` and `context_cumulativity_typing` over
+`cs_cc`. That is exactly the move `Typing/PCUICUnivInstanceCongr.v` makes with
+`ctx_conv_ui`, and this section is that file with a term substitution in place
+of a universe one.
+
+**What this unblocks.** `branch_spine_subst_stmt`, and through it (G2a): the
+constructor spine's parameters are only CONVERTIBLE to the predicate's, so
+moving a `subslet` across means substituting two pointwise convertible lists
+into the same context, which is this congruence and nothing else. The sentence
+in section 126 that "nothing in the development asks for it" was already wrong
+by section 137; it is now also moot.
+
+---
+
+## 139. `branch_spine_subst_stmt`: one of its three steps is done, and the
+## remaining blocker is not the one section 137 named
+
+Attempting `branch_spine_subst_stmt` with the congruence of section 138 in hand
+produced one theorem and one correction to the plan.
+
+**Done: the unsmashing.** Section 8 of PCUICConstructSpine.v listed three
+missing steps, the third being that the statement's substitution is
+`mk_ctx_subst` over a branch context that still has its let-ins, while section
+6 produces a `subslet` for `smash_context [] Δ`, which has dropped them. That
+step is now closed. Section 5b of the same file proves
+
+    arity_spine_ctx_inst : #|args| = context_assumptions Δ ->
+      arity_spine Σ Γ (it_mkProd_or_LetIn Δ B) args B' ->
+      ctx_inst (typing Σ) Γ args (List.rev Δ)
+
+by the induction of `arity_spine_subslet`, from the outermost binder in: an
+assumption is a `ctx_inst_ass` and carries the argument's typing, a definition
+is a `ctx_inst_def` and carries none, which is exactly the asymmetry between
+`arity_spine_ass` and `arity_spine_def`. The degenerate case, a spine that
+stops at a let-in, is `ctx_inst_no_assumptions`, proved beside it. The record
+`constructor_spine` now carries the result as a field, `cs_ctx_inst`, next to
+`cs_subslet`, and PCUICCasePredicate's `ctx_inst_context_subst` and
+`ctx_inst_subslet` read the `context_subst` and the `subslet` off it. Nothing
+new is assumed.
+
+**The correction.** Section 137 said that what (G2a) waits on is the
+substitution congruence at many holes. That congruence is now a theorem
+(section 138), and it is still not enough, for a reason of SHAPE rather than of
+strength.
+
+`ind_telescope_chain_ind_entries` returns `All2 (TChain Γ)` on the entries: per
+entry a CHAIN of conversions, each step at its own type index, because `Chain`
+composes what `cumul_Trans` cannot, its index being fixed.
+`typing_subst_congr` wants the opposite: its `conv_subst` record asks, per
+variable, for ONE conversion at the type the telescope prescribes,
+`((lift0 (S x)) (decl_type decl)).[σ]`. Collapsing a chain into a single
+conversion at a prescribed type is uniqueness of types, which this branch does
+not have; `PCUICPrincipality.v` is not in the build and nothing replaces it.
+
+**What removes it, and it is not uniqueness of types.** A SINGLE step of the
+chain already gives more than a `TChain` step. `step_ind` obtains a
+`conv_spine`, whose entries are compared at the successive domains of
+`idecl.(ind_type)@[u]` under the preceding entries, and that is exactly the
+type `conv_subst` prescribes. So one step builds a `conv_subst` outright, from
+the declared telescope at that step's instance. What the chain loses is only
+the COMPOSITION, and the composition can be performed at the DECLARED
+telescope rather than at an abstract pair of types: at step k the comparison
+happens at `ind_type@[u_k]` under `args_k`, and that type converts to
+`ind_type@[u_0]` under `args_0` by `typing_univ_instance_congr` (the instances
+are related, and `cmp_universe_instance` at `Conv` is transitive) followed by
+`typing_subst_congr` on the induction hypothesis. One `cumul_Cumul` then moves
+the step to the reference type and one `cumul_Trans` composes it. No
+injectivity of `tProd` is needed for this, because both heads are the SAME
+declared telescope and their products are exposed syntactically, which is the
+whole reason to phrase the composition over the telescope and not over two
+arbitrary convertible types.
+
+So the next thing to build is a strengthening of `chain_ind_gen` in
+Conversion/PCUICChainProdInj.v whose output is a `conv_subst` over the declared
+parameter-and-indices telescope rather than an `All2 (TChain Γ)`, carrying that
+record as the induction's invariant. That is what section 138 bought, one step
+removed from where section 137 expected to spend it: the congruence is not
+applied to the parameters at the end, it is applied inside the injectivity
+proof, to keep the entries at a single type as the chain is composed.
+
+The first two of section 8's three steps, splitting at the parameters and
+commuting `smash_context` past the split, are untouched and remain pure
+syntax, with `smash_context_subst`, `expand_lets_smash_context`,
+`smash_context_app`, `subslet_app_inv` and `subslet_app` all already in the
+tree.
+
+---
+
+## 140. The congruence in list form, and its transitivity
+
+Strengthening `chain_ind_gen` to produce a `conv_subst` needs the congruence in
+a shape the chain can compose. Two pieces of that are now in
+`Typing/PCUICSubstCongr.v`, both at no open assumption beyond the guard
+condition.
+
+**The list form.** Every consumer has a `subslet`, not a sigma substitution:
+the constructor spine, the case's parameters and the projection's telescope all
+arrive as lists. `conv_subslet` is the pair of related `subslet`s, mirroring
+`PCUICSubslet.subslet` constructor for constructor:
+
+    Inductive conv_subslet (Γ : context) : list term -> list term -> context -> Type :=
+    | conv_subslet_nil : conv_subslet Γ [] [] []
+    | conv_subslet_ass Δ s s' na T a a' :
+        conv_subslet Γ s s' Δ ->
+        Σ ;;; Γ |- a : subst0 s T -> Σ ;;; Γ |- a' : subst0 s' T ->
+        Σ ;;; Γ ⊢ a ≤s[Conv] a' : subst0 s T ->
+        conv_subslet Γ (a :: s) (a' :: s') (Δ ,, vass na T)
+    | conv_subslet_def Δ s s' na T b : …
+
+Each side is a `subslet` (`conv_subslet_left`, `conv_subslet_right`), and the
+pair turns into a `conv_subst` by `subslet_well_subst`, the index arithmetic
+being `conv_subslet_nth`: at a variable below the substitution the clause is
+the constructor's own conversion, above it both substitutions are `ids` and
+`cumul_Refl` closes it. That gives
+
+    typing_subst_congr_list :
+      wf_local Σ Γ -> conv_subslet Γ s s' Δ ->
+      Σ ;;; Γ ,,, Δ |- u : A ->
+      Σ ;;; Γ ⊢ subst0 s u ≤s[Conv] subst0 s' u : subst0 s A
+
+which is the shape `branch_spine_subst_stmt` and the projection telescope want.
+
+**Transitivity.** `conv_subslet_trans` composes two of these at the same
+context. It is the reason the list form was built: a conversion chain relates
+its ends through intermediate spines, each consecutive pair a `conv_subslet`,
+so collapsing the chain is exactly this composition. The content is that the
+two conversions to be composed sit at DIFFERENT types, `subst0 s0 T` and
+`subst0 s1 T`, and what moves the second to the first is
+`typing_subst_congr_list` applied to `T` itself, followed by one `cumul_Cumul`
+and one `cumul_Trans`. So the congruence is spent on the declaration's TYPES,
+not on the entries, which is the shape section 139 predicted.
+
+**What is still missing for the chain.** Two steps, in this order:
+
+  1. `conv_spine` to `conv_subslet`. A single step of the chain gives a
+     `conv_spine` over the inductive's declared type, whose entries are
+     compared at exactly the types a `conv_subslet` prescribes. Turning one
+     into the other is the induction of `arity_spine_ctx_inst` (section 139)
+     with one addition: the spine types the PRIMED entries at the UNPRIMED
+     types, `a' : A.[s]` rather than `A.[s']`, so each has to be retyped by
+     `type_Cumul` along `typing_subst_congr_list` on the declaration's type.
+     That is the same move `conv_subst_Up'` makes under a binder.
+  2. Changing the universe instance. The two consecutive spines are over the
+     same declared telescope at DIFFERENT instances, `Ξ@[u_k]` and
+     `Ξ@[u_(k+1)]`, and `conv_subslet_trans` wants one context. Transporting a
+     `conv_subslet` from one to the other is `typing_univ_instance_congr_decl`
+     per declaration, instantiated by the substitution built so far, so it is
+     again an induction whose invariant is the transported prefix. Stated
+     generally it is transport along a `cumul_ctx` between the two telescopes,
+     which is how it should be proved, since nothing in it is about universes.
+
+With those two, `chain_ind_gen` composes its steps with `conv_subslet_trans`
+and returns a `conv_subslet` over the declared parameter-and-indices telescope
+instead of an `All2 (TChain Γ)`. `Typing/PCUICSubstCongr.v` is now imported by
+`Conversion/PCUICChainProdInj.v`, which the build confirms introduces no cycle,
+so the strengthening can be written where `chain_ind_gen` lives.
+
+---
+
+## 141. A `conv_spine` is a `conv_subslet`, and one spec observation
+
+The first of the two steps section 140 left is done.
+`Conversion/PCUICChainProdInj.v` now proves
+
+    conv_spine_conv_subslet :
+      wf Σ -> cumul_typing_gaps Σ ->
+      wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ) ->
+      #|args| = context_assumptions Ξ ->
+      conv_spine (cumulSpec0 … Conv) (typing Σ) Γ (it_mkProd_or_LetIn Ξ C) args args' T ->
+      ∑ s s', conv_subslet Γ s s' Ξ
+
+and the general form it is proved from, `conv_spine_conv_subslet_gen`, which
+carries the `conv_subslet` built so far as an ACCUMULATOR over the part of the
+telescope already consumed. Only `wf Σ` and the gaps record are needed, and the
+gaps only for `cumulSpec0_typing`; none of the five algorithmic hypotheses of
+that section is used, which the theorem's type now shows.
+
+**Why an accumulator and not a peeled telescope.** A `conv_spine` types its
+PRIMED entries at the UNPRIMED types: its recursion substitutes the LEFT entry,
+so the primed side never receives a type of its own, while `conv_subslet` asks
+for `a' : subst0 s' T`. Each primed entry therefore has to be retyped by
+`type_Cumul` along `typing_subst_congr_list` applied to the DECLARATION's type,
+and that congruence needs the relation already established for the outer part.
+Carrying it as the induction's invariant makes it available exactly when it is
+needed; peeling the telescope from the inside would ask for the relation before
+it exists. The same shape as `conv_subst_Up'`, one level up.
+
+The only syntax the induction needs beyond what was in the tree is
+`subst_app_context_gen`, the context analogue of `subst_app_simpl`; upstream it
+is in `PCUICSpine.v`, which is not on this branch, so it is proved locally.
+
+**The spec observation.** `conv_spine` has NO let-in step: its only cons rule
+requires the head to be a `tProd`. `cd_Ind` walks `idecl.(ind_type)@[u]`, which
+by `ind_arity_eq` is `it_mkProd_or_LetIn (ind_params ,,, ind_indices) (tSort _)`,
+and in PCUIC those telescopes may contain `vdef` entries. So `cd_Ind` can relate
+two applied inductives only when the spine stops before the first let, and in
+particular an inductive whose PARAMETERS begin with a let-in can be compared
+only at the empty spine. Either the rule should zeta-reduce the declared type
+before walking it, or `conv_spine` should gain a let step mirroring
+`arity_spine_def`. The second is the smaller change and matches what
+`arity_spine` already does. Nothing in the present development trips on this,
+since the lemma above handles the let case (the entries are then related by the
+congruence on the let's BODY), but the rule as written is weaker than intended.
+Flagged rather than changed, since it is a change to the specification.
+
+**What is still missing** is only the second step of section 140: the two
+consecutive spines of a chain are over the same declared telescope at DIFFERENT
+universe instances, `Ξ@[u_k]` and `Ξ@[u_(k+1)]`, while `conv_subslet_trans`
+wants one context. Transport is `typing_univ_instance_congr_decl` per
+declaration, instantiated by the substitution built so far, so it is again an
+induction whose invariant is the transported prefix; stated generally it is
+transport of a `conv_subslet` along a `cumul_ctx` between the two telescopes.
+Packaging the result for `step_ind` also wants
+`wf_local Σ (Γ ,,, (ind_params ,,, ind_indices)@[u])`, which the tree does not
+yet have: there is no lemma turning `isType Σ Γ (it_mkProd_or_LetIn Δ T)` into
+`wf_local Σ (Γ ,,, Δ)`, and that is the iterated form of `inversion_Prod_dom`
+and `inversion_LetIn_decl` of PCUICValidity.v.
+
+---
+
+## 142. Transport of a `conv_subslet` along a conversion of its context
+
+The second step of section 140 is the substance of what the chain still needs,
+and it is now proved, in its general form: a `conv_subslet` moves from one
+context to any context its own converts to.
+
+    conv_ctx_rel Γ Ξ0 Ξ1 :=
+      All2_fold (fun Ξ0r _ => All_decls_alpha_pb Conv (conv_typed2 (Γ ,,, Ξ0r))) Ξ0 Ξ1
+
+    conv_subslet_conv_ctx :
+      wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ0) -> assumption_context Ξ0 ->
+      conv_ctx_rel Γ Ξ0 Ξ1 -> conv_subslet Γ s s' Ξ1 -> conv_subslet Γ s s' Ξ0
+
+`conv_typed2` is the per-declaration relation: the conversion plus the typing
+of BOTH sides, where `PCUICContextConversionTyp.cumul_typed` carries only the
+right one. Both are needed because the transport retypes the entries in both
+directions and `type_Cumul` wants the conversion and the typing at one sort.
+The entries themselves move by substituting the declaration's conversion with
+the substitution built so far, which is `conv_subslet_subst_conv`, proved
+beside it from `cumulSpec0_inst` and `subslet_well_subst`.
+
+**Why assumption contexts.** At a `vdef` the substitution's entry IS the let's
+body, so two contexts whose bodies merely CONVERT do not share a substitution
+at all, and no transport at a fixed `s` can exist. The restriction is not
+felt where this is used: `conv_spine` has no let step either (section 141), so
+a spine that exhausts a telescope's assumptions has already stopped at the
+first let.
+
+**How the chain now composes.** Given a chain step 0 with
+`conv_subslet Γ s0 s1 (Ξ@[u0])` and step 1 with `conv_subslet Γ s1 s2 (Ξ@[u1])`,
+`conv_subslet_conv_ctx` moves the second to `Ξ@[u0]` and `conv_subslet_trans`
+(section 140) composes them. Both halves are theorems.
+
+**What is left is producing the hypothesis.** Nothing about universes is in
+the transport; what a caller has to supply for the chain is
+`conv_ctx_rel Γ (Ξ@[u0]) (Ξ@[u1])` for the declared parameter-and-indices
+telescope. Per declaration that is
+`Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr_decl` for the
+conversion and `typing_subst_instance` for the two typings, and it needs three
+things the tree does not have yet:
+
+  1. the telescope's well-formedness at the declaration's own universes, which
+     means inverting `it_mkProd_or_LetIn Ξ (tSort _)` into `wf_local`.  For an
+     ASSUMPTION telescope that is an induction on `inversion_Prod_dom` of
+     PCUICValidity.v plus a codomain twin of it, which is not there and is the
+     same three-line `depind`.  For a telescope with lets it is NOT
+     straightforward: `type_LetIn` types its body at an arbitrary type, so
+     concluding that the body is a type again needs the conversion
+     `tLetIn na b B A ≃ tSort s` inverted, which is injectivity territory.
+     The assumption-context restriction of the transport makes this moot.
+  2. weakening the conversion by `Γ`, which is
+     `Typing/PCUICWeakeningTyp.weakening_cumulSpec0` at `Γ := []` together with
+     the closedness of the declared telescope
+     (`declared_inductive_closed_pars_indices`) to see that the lifts are the
+     identity;
+  3. the right-hand typing at the LEFT context, `Σ ;;; Γ ,,, Ξr@[u0] |- T@[u1] : _`,
+     which `typing_subst_instance` gives at `Ξr@[u1]` and
+     `context_cumulativity_typing` moves across, the context conversion being
+     the prefix of the `conv_ctx_rel` under construction.  So it is one
+     induction, with the relation built so far as its invariant, in the same
+     shape as everything else in this cluster.
+
+---
+
+## 143. The declared telescope at two instances, and the chain's composition
+
+The hypothesis section 142 left to be produced is produced, and with it the
+composition the chain performs is a single theorem.
+`Conversion/PCUICChainProdInj.v` now carries
+
+    conv_ctx_rel_subst_instance :
+      lookup_env Σ.1 c = Some decl ->
+      wf_local (Σ.1, universes_decl_of_decl decl) Ξ ->
+      consistent_instance_ext Σ (universes_decl_of_decl decl) u0 ->
+      consistent_instance_ext Σ (universes_decl_of_decl decl) u1 ->
+      cmp_universe_instance (compare_universe Σ Conv) u0 u1 ->
+      wf_local Σ Γ ->
+      conv_ctx_rel Γ Ξ@[u0] Ξ@[u1]
+
+and, putting it together with sections 140 and 142,
+
+    conv_subslet_trans_ui :
+      … the same declaration hypotheses … ->
+      wf_local Σ (Γ ,,, Ξ@[u0]) -> assumption_context Ξ ->
+      conv_subslet Γ s0 s1 Ξ@[u0] -> conv_subslet Γ s1 s2 Ξ@[u1] ->
+      conv_subslet Γ s0 s2 Ξ@[u0]
+
+which is exactly what a chain does at each of its steps. `Print Assumptions`
+reports the guard condition and nothing else; the gaps record and `wf Σ` are
+explicit arguments.
+
+**What the production needed, and it was only two adjustments.** The
+congruence itself is `Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr_decl`
+applied to each declaration of the telescope, which is available at the
+declaration's own universes through `weaken_lookup_on_global_env'`. It lands in
+the telescope ALONE, so it is weakened by the ambient context
+(`cumulSpec0_weaken_ctx`, proved in `Typing/PCUICSubstCongr.v`: the weakening
+of Typing/PCUICWeakeningTyp.v inserts the new context in the middle and lifts
+what is under it, but everything under it here is closed, so both lifts are the
+identity and the statement is the plain one), and it gives a conversion but no
+typings, which `cumulSpec0_typing` reads off it. That second adjustment is why
+the lemma lives in Conversion/PCUICChainProdInj.v rather than beside the
+congruence: it is the only place in this cluster that spends the gaps record.
+
+The section 142 worry about needing the telescope's `wf_local` by inverting
+`it_mkProd_or_LetIn` did not materialise. The lemma takes that `wf_local` at
+the declaration's universes as a hypothesis, where a caller reads it off
+`on_declared_inductive` rather than off the arity, and the instantiated
+`wf_local Σ Ξ@[u]` it needs internally is `wf_local_subst_instance_decl`.
+
+**So the strengthening of `chain_ind_gen` is now assembly.** Each step gives a
+`conv_spine` (`step_ind`), a `conv_spine` gives a `conv_subslet`
+(`conv_spine_conv_subslet`, section 141), and two consecutive `conv_subslet`s
+compose (`conv_subslet_trans_ui`). What is left is the bookkeeping of the
+induction over the chain: carrying the declaration facts for the inductive, the
+`wf_local` of `Γ ,,, (ind_params ,,, ind_indices)@[u]`, and the
+`assumption_context` restriction that both `conv_spine` and the transport
+impose. That restriction is the one recorded in section 141: `cd_Ind` cannot
+walk past a let in the declared telescope either, so it costs nothing that is
+not already lost.
 
 ---
 
