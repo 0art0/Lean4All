@@ -607,12 +607,37 @@ Proof using All.
                               inst_case_branch_context_subst_instance in hb;
                       eexists; split; [reflexivity|exact hb]))
       as [btys hbtys].
+    (* The FOUR MIRROR premises of [cumul_Case], at [p@[u']].  They are
+       [type_Case]'s own premises instantiated at [u'], which puts them in
+       [Γ@[u']] while the rule states them in [Γ@[u]]; [ctx_conv_ui] relates
+       the two contexts and the three plain transports of
+       Typing/PCUICContextConversionTyp.v move the derivations across, over
+       the common suffix in the predicate case.  The mirrors carry their own
+       sort [ps@[u']], which is why the rule quantifies [ps'] separately.
+       Section 124 of TO_REVIEW.md. *)
+    assert (wfΓctx : All_local_env (lift_typing1 uic_conj) Γ)
+      by exact (fst (All_local_env_app_inv wfpctx)).
+    destruct (ctx_conv_ui cu cu' hcmp wfΓctx) as [wu hctxu].
+    assert (epctx' : predctx@[u'] = case_predicate_context ci.(ci_ind) mdecl idecl p@[u'])
+      by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p u').
+    pose proof (Hside_u' := csc_ui isdecl Hside cu').
+    pose proof (Hbrty_u' := cbt_ui isdecl wfp Hbrty cu').
+    pose proof (Hpret_u' := typing_subst_instance (wfΣ := wfΣ) cu' Hpret).
+    rewrite subst_instance_app_ctx epctx' in Hpret_u'.
+    pose proof (Hside_u'0 := Hside_u').
+    destruct Hside_u'0
+      as [eq_npars_u wfp_u cup_u wfpctx_u conv_pctx_u isallowed_u Her_u
+          ind_inst_u iscof_u].
+    destruct (context_cumulativity_wf_local hctxu wu wfpctx_u) as [wu' hctxu'].
     eapply cumul_Case.
     + exact isdecl.
     + rewrite -epctx -subst_instance_app_ctx.
       exact (typing_subst_instance (wfΣ := wfΣ) cu Hpret).
     + exact (csc_ui isdecl Hside cu).
     + exact (cbt_ui isdecl wfp Hbrty cu).
+    + exact (context_cumulativity_typing hctxu' wu' Hpret_u').
+    + exact (csc_cumul_ctx Hside_u' hctxu wu).
+    + exact (cbt_cumul_ctx Hbrty_u' hctxu wu).
     + (* cumul_predicate *)
       refine (hpty, (_, (_, _))).
       * now eapply subst_equal_inst_inst; [tc|].

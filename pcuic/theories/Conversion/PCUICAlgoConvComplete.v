@@ -2437,15 +2437,24 @@ Qed.
 Lemma complete_Case
   (hCaseNe : CaseNeutralStatement Σ) (hCaseStep : CaseStepStatement Σ)
   (hCaseMix : CaseMixedStatement Σ)
-  {Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl} :
+  {Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+  let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
                        indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
                      ptm brs ->
+  (* the three MIRROR premises the rule now carries; this direction receives
+     them and passes them on.  Section 124 of TO_REVIEW.md. *)
+  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl idecl
+                       indices' predctx' ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl idecl
+                     ptm' brs' ->
   cumul_predicate
     (fun Δ t u A => (Σ ;;; Δ ⊢ t ≤S[Conv] u : A) × (Σ ;;; Δ ⊢ t ≤A[Conv] u : A))
     (compare_universe Σ Conv) Γ p p' pty ps ->
@@ -2459,7 +2468,7 @@ Lemma complete_Case
   Σ ;;; Γ ⊢ tCase ci p c brs ≤A[pb] tCase ci p' c' brs'
        : mkApps ptm (indices ++ [c]).
 Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped.
-  cbn zeta. intros hdecl hret hside hbrty hpred hcS hcA hbrs.
+  cbn zeta. intros hdecl hret hside hbrty hret' hside' hbrty' hpred hcS hcA hbrs.
   assert (hpredS : cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A)
                      (compare_universe Σ Conv) Γ p p' pty ps)
     by exact (cumul_predicate_impl hpred (fun _ _ _ _ h => fst h)).
@@ -2467,8 +2476,9 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped.
                     Γ p brs brs' typs)
     by exact (cumul_branches_impl hbrs (fun _ _ _ _ h => fst h)).
   destruct (hSpecTyped _ _ _ _ _
-              (cumul_Case typing Σ Γ pb ci p p' pty ps c c' brs brs' typs
-                 indices mdecl idecl hdecl hret hside hbrty hpredS hcS hbrsS))
+              (cumul_Case typing Σ Γ pb ci p p' pty ps ps' c c' brs brs' typs
+                 indices indices' mdecl idecl hdecl hret hside hbrty
+                 hret' hside' hbrty' hpredS hcS hbrsS))
     as [htc htc'].
   depelim hcA.
   rewrite (red_typed_at_whnf (hrel := hrel) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.

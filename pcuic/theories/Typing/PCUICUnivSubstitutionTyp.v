@@ -621,14 +621,24 @@ Proof using All.
     + specialize (ic3 _ _ cu). now rewrite subst_instance_cons in ic3.
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm isdecl
-      hret ihret Hside Hbrty hp hcc ihcc hbrs u univs cu.
+  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm' isdecl
+      hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs u univs cu.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
+    pose proof Hside' as Hside0'.
+    destruct Hside0'
+      as [eq_npars2 wfp2 cup2 wfpctx2 conv_pctx2 isallowed2 Her2 ind_inst2 iscof2].
     unfold ptm in *. unfold predctx in *. clear ptm predctx.
+    unfold ptm' in *. unfold predctx' in *. clear ptm' predctx'.
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (epctx : predctx@[u] = case_predicate_context ci.(ci_ind) mdecl idecl p@[u])
       by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p u).
+    (* the same at the MIRROR predicate [p'] *)
+    set (predctx2 := case_predicate_context ci.(ci_ind) mdecl idecl p') in *.
+    assert (epctx2 : predctx2@[u] = case_predicate_context ci.(ci_ind) mdecl idecl p'@[u])
+      by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p' u).
     cbn [subst_instance subst_instance_constr].
     rewrite subst_instance_mkApps map_app.
     rewrite subst_instance_it_mkLambda_or_LetIn epctx.
@@ -637,6 +647,9 @@ Proof using All.
     + rewrite -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
+    + rewrite -epctx2 -subst_instance_app_ctx. exact (ihret' _ _ cu).
+    + exact (csc_su isdecl Hside' cu).
+    + exact (cbt_su isdecl wfp2 Hbrty' cu).
     + (* cumul_predicate *)
       destruct hp as [hpars3 [huniv [hpctxeq hpret]]].
       refine (_, (_, (hpctxeq, _))).

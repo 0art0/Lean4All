@@ -326,17 +326,26 @@ Proof.
         { f_equal. exact (case_branch_context_eq hctx). }
         rewrite <- eqctx. now apply cumul_Refl. }
       destruct hbr as [btyps hbtyps].
-      eapply (wsr_case_index g Γ ci p p pty ps c c' brs brs btyps indices
-                mdecl idecl hd hret hside hbrs).
-      * repeat split.
-        -- exact hpty.
-        -- reflexivity.
-        -- reflexivity.
-        -- assert (eqp : Γ ,,, predctx = Γ ,,, inst_case_predicate_context p).
-           { f_equal. exact (case_predicate_context_eq conv_pctx). }
-           rewrite <- eqp. now apply cumul_Refl.
-      * exact (wsr_step_conv g Γ c c' _ hc r).
-      * exact hbtyps.
+      (* [wh_case] steps the SCRUTINEE, so the three mirror premises at [p']
+         are the unprimed ones verbatim.  (G8) now returns the scrutinee
+         retyped at the (same) spine, the sort, and the congruence; the
+         retyping and one [type_Cumul] are the case.  Section 124 of
+         TO_REVIEW.md. *)
+      destruct (wsr_case_index g Γ ci p p pty ps ps c c' brs brs btyps indices
+                  indices mdecl idecl hd hret hside hbrs hret hside hbrs
+                  ltac:(repeat split;
+                        [exact hpty|reflexivity|reflexivity|
+                         assert (eqp : Γ ,,, predctx
+                                     = Γ ,,, inst_case_predicate_context p)
+                           by (f_equal; exact (case_predicate_context_eq conv_pctx));
+                         rewrite <- eqp; now apply cumul_Refl])
+                  (wsr_step_conv g Γ c c' _ hc r) hbtyps)
+        as (sC & hc2 & hsC & hcong).
+      eapply type_Cumul with (s := sC).
+      * exact (type_Case Σ Γ ci p c' brs indices ps mdecl idecl
+                 hd hret hc2 hside hbrs).
+      * exact hsC.
+      * exact hcong.
 
   (* --- type_Proj: [wh_cofix_proj], [wh_proj], [wh_proj_c] ---------------- *)
   - intros Σ Γ p c u mdecl idecl cdecl pdecl args sp hd hc IHc hlen hsort ihsort

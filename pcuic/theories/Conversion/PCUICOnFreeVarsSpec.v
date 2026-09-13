@@ -455,8 +455,9 @@ Proof.
     + now rewrite ht hty hcodom.
 
   (* --- 13. cumul_Case ------------------------------------------ proved -- *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm
-      hdecl hret hside hbrty hp hcc ihc hbrs hΓ.
+  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm'
+      hdecl hret hside hbrty _ _ _ hp hcc ihc hbrs hΓ.
     destruct (ihc hΓ) as [hco [hco' hind]].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
     { move: hind. rewrite on_free_vars_mkApps /=. trivial. }

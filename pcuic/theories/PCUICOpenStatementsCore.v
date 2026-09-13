@@ -160,25 +160,44 @@ Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : T
     contexts are built by substituting the two parameter lists into the same
     declaration context, so relating them declaration by declaration (which
     is what [context_cumulativity_typing] would then consume) is a
-    substitution/spine lemma; the conclusion type is built from [p], so
-    validity is needed for the final [type_Cumul] as well. *)
+    substitution/spine lemma.
+
+    IT IS SMALLER NOW.  [cumul_Case] carries the four MIRROR premises at [p'],
+    so its right half types [tCase ci p' c' brs'] by [type_Case] at the motive
+    built from [p'].  Two things are left and they are all this statement now
+    asks for: the SCRUTINEE retyped from [p]'s parameter spine to [p']'s, and
+    the passage from the [p'] motive to the type the rule concludes at, which
+    is the type level congruence for [tCase], with its sort.  The transports
+    of [case_side_conditions] and [case_branch_typing] from [p] to [p'] along
+    the predicate conversion are gone from it.  Section 124 of TO_REVIEW.md. *)
 Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+  forall Γ ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+  let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
     typing Σ Γ ci p ps mdecl idecl indices predctx ->
   case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
     typing Σ Γ ci p ps mdecl idecl ptm brs ->
+  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
+  case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
   cumul_predicate (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
     (compare_universe Σ Conv) Γ p p' pty ps ->
   cumulSpec0 typing Σ Γ Conv c c'
     (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
   cumul_branches (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
     Γ p brs brs' typs ->
-  Σ ;;; Γ |- tCase ci p' c' brs' : mkApps ptm (indices ++ [c]).
+  ∑ s, (Σ ;;; Γ |- c'
+          : mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices'))
+       × (Σ ;;; Γ |- mkApps ptm (indices ++ [c]) : tSort s)
+       × cumulSpec0 typing Σ Γ Cumul (mkApps ptm' (indices' ++ [c']))
+           (mkApps ptm (indices ++ [c])) (tSort s).
 (** (G9) Beta, as a RETYPING rather than a conversion.  Under induction on
     typing the redex arrives as [type_App]'s conclusion, so the lambda is
     typed at the application's product and not at one of its own, and closing

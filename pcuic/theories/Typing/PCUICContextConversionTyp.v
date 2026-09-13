@@ -641,16 +641,22 @@ Proof using wfΣ.
     + exact (ic3 _ hext wext).
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm
-      isdecl hret ihret Hside Hbrty hp hcc ihcc hbrs Γ' h w.
+  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm'
+      isdecl hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
+    pose proof Hside' as Hside0'.
+    destruct Hside0'
+      as [eq_npars' wfp' cup' wfpctx' conv_pctx' isallowed' Her' ind_inst' iscof'].
     pose proof Hbrty as Hbrty0.
     destruct Hbrty0 as [wfbrs Hbrs].
     assert (hpeq : case_predicate_context ci.(ci_ind) mdecl idecl p
                  = PCUICCases.inst_case_predicate_context p)
       by exact (case_predicate_context_eq conv_pctx).
     destruct (wfl_cc wfpctx h w) as [wp' hp'].
+    destruct (wfl_cc wfpctx' h w) as [wp2 hp2].
     assert (Allbr : All (fun br =>
               All_local_env (lift_typing1 cc_conj)
                 (Γ ,,, inst_case_branch_context p br)) brs).
@@ -663,6 +669,11 @@ Proof using wfΣ.
     + exact (ihret _ hp' wp').
     + exact (csc_cc Hside h w).
     + exact (cbt_cc Hbrty h w).
+    (* the three [p'] mirrors, transported the same way as their unprimed
+       counterparts, plus the mirror scrutinee comparison *)
+    + exact (ihret' _ hp2 wp2).
+    + exact (csc_cc Hside' h w).
+    + exact (cbt_cc Hbrty' h w).
     + refine (cumul_predicate_cc hp _ h w).
       rewrite -hpeq. exact wfpctx.
     + exact (ihcc _ h w).
@@ -905,6 +916,61 @@ Proof using wfΣ.
     { eapply lift_typing_impl; [exact hj|].
       intros t T ht. exact (context_cumulativity_typing h' w' ht). }
     exact (cc_snoc_all h' w' hj').
+Qed.
+
+(** ** The same transports for a client that has PLAIN derivations
+
+    [ctx_inst_cc], [csc_cc] and [cbt_cc] above take the CONJOINED predicate
+    the induction hands over, so they serve that induction and nothing else.
+    These three are the same transports for a client that has the derivations
+    at [Γ] and the context relation, and nothing more; they go through
+    [context_cumulativity_typing] and [context_cumulativity_wf_local], which
+    are theorems by this point.  Typing/PCUICUnivInstanceCongr.v needs them at
+    [cumul_Case]'s MIRROR premises, which arrive at the [u'] instance of the
+    context while the rule states them at the [u] one.  Section 124 of
+    TO_REVIEW.md. *)
+
+Lemma ctx_inst_cumul_ctx {Γ Γ' args Ξ} :
+  ctx_inst (typing Σ) Γ args Ξ ->
+  cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
+  ctx_inst (typing Σ) Γ' args Ξ.
+Proof using wfΣ.
+  intros X h w.
+  induction X as [|na t i inst Ξ' Hty X ih|na b t inst Ξ' X ih]; constructor.
+  - exact (context_cumulativity_typing h w Hty).
+  - exact ih.
+  - exact ih.
+Qed.
+
+Lemma csc_cumul_ctx {Γ Γ' ci p ps mdecl idecl indices predctx} :
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+    indices predctx ->
+  cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ' ci p ps mdecl idecl
+    indices predctx.
+Proof using wfΣ.
+  intros [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof] h w.
+  econstructor; tea.
+  - exact (fst (context_cumulativity_wf_local h w wfpctx)).
+  - exact (ctx_inst_cumul_ctx ind_inst h w).
+Qed.
+
+Lemma cbt_cumul_ctx {Γ Γ' ci p ps mdecl idecl ptm brs} :
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+    ptm brs ->
+  cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ' ci p ps mdecl idecl
+    ptm brs.
+Proof using wfΣ.
+  intros [wfbrs Hbrs] h w.
+  econstructor; [exact wfbrs|].
+  eapply All2i_impl; [exact Hbrs|].
+  intros i cdecl br (eqbctx & wfbrctx & hbod & hbty).
+  destruct (context_cumulativity_wf_local h w wfbrctx) as [w' h'].
+  split; [exact eqbctx|].
+  split; [exact w'|].
+  split; [exact (context_cumulativity_typing h' w' hbod)
+         |exact (context_cumulativity_typing h' w' hbty)].
 Qed.
 
 End ContextConversion.

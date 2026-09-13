@@ -689,38 +689,36 @@ Proof.
       exact (cumul_LetIn_right hna hj hcvt hcvty ht ht' hty hty' hu' hcod).
 
   (* --- 13. cumul_Case ---------------------------------------------------- *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm
-      hdecl hret hside hbrty hp hcvc [hc hc'] hbrs.
+  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm'
+      hdecl hret hside hbrty hret' hside' hbrty' hp hcvc [hc hc'] hbrs.
     split.
     + (* left: the rule mirrors [type_Case] exactly *)
       exact (type_Case Σ Γ ci p c brs indices ps mdecl idecl
                hdecl hret hc hside hbrty).
-    + (* Context conversion for typing is one of the ingredients this case
-         wants, and far from being the last one.  [type_Case] on [p'], [c'],
-         [brs'] needs the whole of [case_side_conditions] and [case_branch_typing]
-         transported from [p] to [p'] along [hp : cumul_predicate ...] (which
-         only relates the parameters, the universe instance, the context
-         names and the return type) and from [brs] to [brs'] along [hbrs].
-         Context conversion can carry a judgement between two contexts once
-         the two are related declaration by declaration, and here the two
-         contexts are [inst_case_predicate_context p] and
-         [inst_case_predicate_context p'], built by substituting the
-         respective parameter lists into the same declaration context: turning
-         [hp]'s [All3] of parameter conversions into that relation is a
-         substitution/spine lemma, which this branch does not have, and the
-         same holds branch by branch for
-         [case_branch_type].  [c'] must also be retyped from [p]'s parameter
-         spine to [p']'s.  The conclusion type is built from [p], so a final
-         [type_Cumul] against the motive built from [p'] is needed as well,
-         hence also validity.  The whole of it is (G8) of
-         [cumul_typing_gaps], stated with exactly this rule's premises; the
-         two nested premises only have to be stripped of their induction
-         hypotheses. *)
-      exact (gaps_Case_right gaps Γ ci p p' pty ps c c' brs brs' typs indices
-               mdecl idecl hdecl hret hside hbrty
-               (cumul_predicate_impl hp (fun Δ x y z h => fst h))
-               hcvc
-               (cumul_branches_impl hbrs (fun Δ x y z h => fst h))).
+    + (* The rule carries the four MIRROR premises at [p'], so [type_Case]
+         types [tCase ci p' c' brs'] outright, at the motive built from [p']
+         and the [p'] index list.  What is left is the passage from THAT type
+         to the one the rule concludes at, which is the type level congruence
+         for [tCase]; that, and its sort, is all (G8) now asks for.  Section
+         124 of TO_REVIEW.md records what the premises bought: the transports
+         of [case_side_conditions] and [case_branch_typing] from [p] to [p']
+         along [hp] are no longer part of it.  What (G8) still supplies is the
+         scrutinee retyped at the [p'] spine, which the rule does NOT carry
+         because that premise would cost (O2) subject reduction at a case
+         scrutinee. *)
+      destruct (gaps_Case_right gaps Γ ci p p' pty ps ps' c c' brs brs' typs
+                  indices indices' mdecl idecl hdecl hret hside hbrty
+                  hret' hside' hbrty'
+                  (cumul_predicate_impl hp (fun Δ x y z h => fst h))
+                  hcvc
+                  (cumul_branches_impl hbrs (fun Δ x y z h => fst h)))
+        as (s & hc2 & hs & hcong).
+      eapply type_Cumul with (s := s).
+      * exact (type_Case Σ Γ ci p' c' brs' indices' ps' mdecl idecl
+                 hdecl hret' hc2 hside' hbrty').
+      * exact hs.
+      * exact hcong.
 
   (* --- 14. cumul_Proj ---------------------------------------------------- *)
   - intros Γ pb p c c' ui mdecl idecl cdecl pdecl args s hdecl hlen hs hcvc

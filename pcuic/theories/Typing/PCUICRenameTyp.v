@@ -1241,13 +1241,19 @@ Proof.
       constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm isdecl
-      hret ihret Hside Hbrty hp hcc ihcc hbrs P Δ f hf hΓ.
+  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm' isdecl
+      hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs P Δ f hf hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
+    pose proof Hside' as Hside0'.
+    destruct Hside0'
+      as [eq_npars' wfp' cup' wfpctx' conv_pctx' isallowed' Her' ind_inst' iscof'].
     pose proof Hbrty as Hbrty0.
     destruct Hbrty0 as [wfbrs Hbrs].
     unfold ptm in *. unfold predctx in *. clear ptm predctx.
+    unfold ptm' in *. unfold predctx' in *. clear ptm' predctx'.
     assert (epctx : rename_context f (case_predicate_context ci.(ci_ind) mdecl idecl p)
                   = case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
       by exact (rename_case_predicate_context (Σ := Σ) isdecl wfp).
@@ -1285,6 +1291,18 @@ Proof.
       { now rewrite length_app -shiftnP_add. }
       { reflexivity. }
       apply urenaming_context. apply hf. }
+    (* the same three facts at the MIRROR predicate [p'] *)
+    assert (epctx' : rename_context f (case_predicate_context ci.(ci_ind) mdecl idecl p')
+                   = case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p'))
+      by exact (rename_case_predicate_context (Σ := Σ) isdecl wfp').
+    set (predctx2 := case_predicate_context ci.(ci_ind) mdecl idecl p') in *.
+    assert (hrenpctx' : renaming (shiftnP #|Γ ,,, predctx2| P) Σ (Γ ,,, predctx2)
+                          (Δ ,,, rename_context f predctx2) (shiftn #|predctx2| f)).
+    { split; [exact (wfl_ren wfpctx' hf)|].
+      eapply urenaming_ext.
+      { now rewrite length_app -shiftnP_add. }
+      { reflexivity. }
+      apply urenaming_context. apply hf. }
     simpl.
     rewrite rename_mkApps.
     rewrite map_app. simpl.
@@ -1301,6 +1319,13 @@ Proof.
       rewrite /predctx case_predicate_context_length //.
     + exact (csc_rename isdecl Hside hf).
     + exact (cbt_rename isdecl wfp Hbrty hf).
+    + (* the [p'] mirror of the return type judgement *)
+      rewrite -epctx'.
+      cbn. relativize (shiftn #|p'.(pcontext)| f).
+      1: exact (ihret' _ _ _ hrenpctx').
+      rewrite /predctx2 case_predicate_context_length //.
+    + exact (csc_rename isdecl Hside' hf).
+    + exact (cbt_rename isdecl wfp' Hbrty' hf).
     + (* cumul_predicate *)
       destruct hp as [hpars3 [huniv [hpctxeq [hpret ihpret]]]].
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).

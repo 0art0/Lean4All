@@ -546,9 +546,11 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ,, vdef na t ty ⊢ u ≤s[Conv] u' : codom ->
     Σ ;;; Γ ⊢ tLetIn na t ty u ≤s[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom
 
-| cumul_Case : forall ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+| cumul_Case : forall ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+    let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
     (* mirrors type_Case: without these, mdecl/idecl -- hence predctx, ptm and
        the type in the conclusion -- are arbitrary, and brs is never typed. *)
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -557,6 +559,24 @@ Inductive cumulSpec0 {cf : checker_flags}
                          typing Σ Γ ci p ps mdecl idecl indices predctx ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                        typing Σ Γ ci p ps mdecl idecl ptm brs ->
+    (* The FOUR MIRROR premises, at the RIGHT-hand predicate [p'].  They go
+       beyond mirroring [type_Case], and they are exactly the four
+       [cn_Case] of Conversion/PCUICAlgoConv.v already carries, for the
+       reason its design note gives: without them the primed side is never
+       typed, so the right half of case 13 in
+       [PCUICCumulTyping.cumulSpec0_typing] has to transport
+       [case_side_conditions] and [case_branch_typing] from [p] to [p'] along
+       the predicate conversion, which is most of (G8).  With them that half
+       is [type_Case] at [p'] plus the retyping of [c'] at the [p'] spine and
+       one [type_Cumul], and (G8) shrinks to those two.  The SCRUTINEE mirror
+       is deliberately NOT here: it would be subject reduction at the
+       scrutinee for (O2), whose [wh_case] case builds this rule, and that is
+       a fact (O2) does not need today.  Section 124 of TO_REVIEW.md. *)
+    typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
+    case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                         typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
+    case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                       typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
     cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ p brs brs' typs ->
@@ -961,9 +981,11 @@ Section CumulSpec0IndAll.
                (tLetIn na t ty codom)) ->
 
     (* 13. cumul_Case *)
-    (forall Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+    (forall Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions
@@ -972,6 +994,13 @@ Section CumulSpec0IndAll.
         case_branch_typing
           (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
           typing Σ Γ ci p ps mdecl idecl ptm brs ->
+        typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
+        case_side_conditions
+          (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+          typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
+        case_branch_typing
+          (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+          typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
         cumul_predicate (cumulP Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
         cumulS Γ Conv c c'
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -1194,8 +1223,10 @@ Section CumulSpec0IndAll.
       | na na' ty ty' codom s s2 t t' Hna Hj Hty Hcod Ht        (* 10 Lambda  *)
       | na na' a a' b b' s1 s2 Hna Hj Ha Hb                     (* 11 Prod    *)
       | na na' t t' ty ty' codom s s2 u u' Hna Hj Ht Hty Hcod Hu (* 12 LetIn  *)
-      | ci p p' pty ps c c' brs brs' typs indices mdecl idecl
-          predctx ptm Hdecl Hret Hside Hbrty Hp Hc Hbrs         (* 13 Case    *)
+      | ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+          predctx ptm predctx' ptm'
+          Hdecl Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs
+                                                                (* 13 Case    *)
       | pr c c' ui mdecl idecl cdecl pdecl args s
           Hdecl Hnpars Hs Hc                                    (* 14 Proj    *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
@@ -1243,8 +1274,9 @@ Section CumulSpec0IndAll.
     (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom s s2 u u' Hna Hj
                         Ht (aux _ _ _ _ _ Ht) Hty (aux _ _ _ _ _ Hty)
                         Hcod Hu (aux _ _ _ _ _ Hu)).
-    (* 13 *) - refine (Xcase Γ pb ci p p' pty ps c c' brs brs' typs indices
-                         mdecl idecl Hdecl Hret Hside Hbrty
+    (* 13 *) - refine (Xcase Γ pb ci p p' pty ps ps' c c' brs brs' typs indices
+                         indices' mdecl idecl Hdecl Hret Hside Hbrty
+                         Hret' Hside' Hbrty'
                          _ Hc (aux _ _ _ _ _ Hc) _).
                { (* cumul_predicate at the conjoined relation *)
                  clear -Hp aux.
@@ -1455,9 +1487,11 @@ Section ConvSpec0IndAll.
                (tLetIn na t ty codom)) ->
 
     (* 13. cumul_Case *)
-    (forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+    (forall Γ ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions
@@ -1466,6 +1500,13 @@ Section ConvSpec0IndAll.
         case_branch_typing
           (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
           typing Σ Γ ci p ps mdecl idecl ptm brs ->
+        typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
+        case_side_conditions
+          (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+          typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
+        case_branch_typing
+          (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+          typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
         cumul_predicate convP (compare_universe Σ Conv) Γ p p' pty ps ->
         convS Γ c c'
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -1707,10 +1748,13 @@ Section ConvSpec0IndAll.
         subst pb.
         exact (Xletin Γ na na' t t' ty ty' codom s s2 u u' Hna Hj
                  Ht (IHt eq_refl) Hty (IHty eq_refl) Hcod Hu (IHu eq_refl)).
-      - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl
-               predctx ptm Hdecl Hret Hside Hbrty Hp Hc IHc Hbrs e; subst pb.
-        refine (Xcase Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl
-                  Hdecl Hret Hside Hbrty _ Hc (IHc eq_refl) _).
+      - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+               predctx ptm predctx' ptm'
+               Hdecl Hret Hside Hbrty Hret' Hside' Hbrty'
+               Hp Hc IHc Hbrs e; subst pb.
+        refine (Xcase Γ ci p p' pty ps ps' c c' brs brs' typs indices indices'
+                  mdecl idecl Hdecl Hret Hside Hbrty Hret' Hside' Hbrty'
+                  _ Hc (IHc eq_refl) _).
         { refine (cumul_predicate_impl Hp _).
           intros Δ x y B [h ih]. exact (h, ih eq_refl). }
         { refine (cumul_branches_impl Hbrs _).
@@ -1910,9 +1954,11 @@ Section CumulSpec0Rect.
                        u u' Hna Hj Ht Hty Hcod Hu)) ->
 
     (* 13. cumul_Case *)
-    (forall Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+    (forall Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
           (Hret : typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps))
@@ -1922,6 +1968,13 @@ Section CumulSpec0Rect.
           (Hbrty : case_branch_typing
                      (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                      typing Σ Γ ci p ps mdecl idecl ptm brs)
+          (Hret' : typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps'))
+          (Hside' : case_side_conditions
+                      (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                      typing Σ Γ ci p' ps' mdecl idecl indices' predctx')
+          (Hbrty' : case_branch_typing
+                      (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+                      typing Σ Γ ci p' ps' mdecl idecl ptm' brs')
           (Hp : cumul_predicate (fun Δ t u A => cumulS Δ Conv t u A)
                   (compare_universe Σ Conv) Γ p p' pty ps)
           (Hc : cumulS Γ Conv c c'
@@ -1932,9 +1985,10 @@ Section CumulSpec0Rect.
         cumul_predicate_dep Hp PConv (fun _ _ _ => True) ->
         P _ _ _ _ _ Hc ->
         cumul_branches_dep Hbrs PConv ->
-        P _ _ _ _ _ (@cumul_Case cf typing Σ Γ pb ci p p' pty ps c c'
-                       brs brs' typs indices mdecl idecl
-                       Hdecl Hret Hside Hbrty Hp Hc Hbrs)) ->
+        P _ _ _ _ _ (@cumul_Case cf typing Σ Γ pb ci p p' pty ps ps' c c'
+                       brs brs' typs indices indices' mdecl idecl
+                       Hdecl Hret Hside Hbrty Hret' Hside' Hbrty'
+                       Hp Hc Hbrs)) ->
 
     (* 14. cumul_Proj *)
     (forall Γ pb p c c' u mdecl idecl cdecl pdecl args s
@@ -2165,8 +2219,9 @@ Section CumulSpec0Rect.
       | na na' ty ty' codom s s2 t t' Hna Hj Hty Hcod Ht
       | na na' a a' b b' s1 s2 Hna Hj Ha Hb
       | na na' t t' ty ty' codom s s2 u u' Hna Hj Ht Hty Hcod Hu
-      | ci p p' pty ps c c' brs brs' typs indices mdecl idecl
-          predctx ptm Hdecl Hret Hside Hbrty Hp Hc Hbrs
+      | ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+          predctx ptm predctx' ptm'
+          Hdecl Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs
       | pr c c' ui mdecl idecl cdecl pdecl args s Hdecl Hnpars Hs Hc
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix
@@ -2212,8 +2267,9 @@ Section CumulSpec0Rect.
     (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom s s2 u u' Hna Hj
                         Ht Hty Hcod Hu (aux _ _ _ _ _ Ht) (aux _ _ _ _ _ Hty)
                         (aux _ _ _ _ _ Hu)).
-    (* 13 *) - refine (Xcase Γ pb ci p p' pty ps c c' brs brs' typs indices
-                         mdecl idecl Hdecl Hret Hside Hbrty Hp Hc Hbrs
+    (* 13 *) - refine (Xcase Γ pb ci p p' pty ps ps' c c' brs brs' typs indices
+                         indices' mdecl idecl Hdecl Hret Hside Hbrty
+                         Hret' Hside' Hbrty' Hp Hc Hbrs
                          _ (aux _ _ _ _ _ Hc) _).
                { (* cumul_predicate_dep *)
                  clear -Hp aux.

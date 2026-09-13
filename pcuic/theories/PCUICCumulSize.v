@@ -144,14 +144,18 @@ Section CumulSize.
                     (mx (tsize _ _ _ _ hcod)
                     (mx (cumulSpec0_size c1)
                     (mx (cumulSpec0_size c2) (cumulSpec0_size c3)))))
-    (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hret Hside Hbrty Hp Hc Hbrs =>
+    (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                    Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs =>
                  S (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside)
                     (mx (cbt_size tsize Hbrty)
+                    (mx (tsize _ _ _ _ Hret')
+                    (mx (csc_size tsize Hside')
+                    (mx (cbt_size tsize Hbrty')
                     (mx (all3_size _ (fun _ _ _ c => cumulSpec0_size c) Hp.1
                          + cumulSpec0_size ((Hp.2).2).2)
                     (mx (cumulSpec0_size Hc)
-                        (all3_size _ (fun _ _ _ b => cumulSpec0_size b.2) Hbrs))))))
+                        (all3_size _ (fun _ _ _ b => cumulSpec0_size b.2) Hbrs)))))))))
     (* 14 *) | cumul_Proj _ _ _ _ _ _ _ _ _ _ _ _ hs c =>
                  S (mx (tsize _ _ _ _ hs) (cumulSpec0_size c))
     (* 15 *) | cumul_Fix _ _ _ _ _ w _ _ a1 a2 a3 a4 _ _ hm =>
@@ -1315,14 +1319,20 @@ Section CombinedInd.
                     (tLetIn na t ty codom)) ->
 
     (* C13. cumul_Case *)
-    (forall Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
+    (forall Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
+        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
         Ptyping (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl indices predctx ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl ptm brs ->
+        Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+        Ptyping (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
+        case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
+        case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
         cumul_predicate (cumulP Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
         cumulT Γ Conv c c'
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->

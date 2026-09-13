@@ -508,8 +508,15 @@ Proof.
         rewrite <- eqctx. now apply cumul_Refl. }
       destruct hbr as [btyps hbtyps].
       eapply cumul_Case with (mdecl := mdecl) (idecl := idecl) (indices := indices)
-        (pty := pty) (ps := ps) (typs := btyps).
+        (indices' := indices) (pty := pty) (ps := ps) (ps' := ps)
+        (typs := btyps).
       * exact hd.
+      * exact hret.
+      * exact hside.
+      * exact hbrs.
+      (* [wh_case] steps the SCRUTINEE, so the predicate and the branches are
+         unchanged and the three mirror premises at [p'] are the unprimed ones
+         verbatim.  Section 124 of TO_REVIEW.md. *)
       * exact hret.
       * exact hside.
       * exact hbrs.

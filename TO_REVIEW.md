@@ -5944,82 +5944,162 @@ recorded: the census sees `Context` and not record fields, so any new field of
 `cumul_typing_gaps`, `whred_sr_gaps` or the algorithmic bundles has to be
 audited by hand against what the tree proves.
 
-### 124. Premises for the nine gaps: eight are relocations, and (G8) is blocked on a missing context lemma
+### 124. Premises for the nine gaps: eight are relocations, and (G8) is DONE
 
 The question was whether adding premises to `cumulSpec0` could make the nine
-fields of `cumul_typing_gaps` provable, the way sections 116 to 120 did for
-five rules. Each of the nine was checked against the sites that would have to
-supply the new premise. The answer is no for eight of them, and the ninth got
-as far as a parked branch.
+fields of `cumul_typing_gaps` provable, as sections 116 to 120 did for five
+rules. Each of the nine was checked against the sites that would have to
+supply the new premise.
 
 **Why the trick worked five times.** The missing datum was the SORT of a type
-the rule already names, and every construction site could produce it: the
-stability files transport it, and the one hard site,
-`Typing/PCUICUnivInstanceCongr.v`, which rebuilds each congruence out of the
-matching `type_*` rule, got it from validity.
+the rule already names, and every construction site could produce it.
 
 **(G2a), (G2a'), (G2b), (G2c), (G2d), (G2e), the six reduction rules: no.**
 The missing fact is that the right-hand side has the left-hand side's type,
 which is subject reduction of that redex. Each rule has seven construction
 sites: five stability files (transport, free),
 `Conversion/PCUICAlgoConvComplete.v` (free, the completeness direction
-DESTRUCTS the rule, so `complete_fix` and its siblings receive the premise and
-pass it on), and `Conversion/PCUICAlgoConvSound.v`.
-`Typing/PCUICUnivInstanceCongr.v` does not build them at all, producing one
-congruence per typing rule and these not being congruences. The remaining site
-is `whred1_cumulSpec_gen`, which is (O2), and (O2) does NOT need these facts
-today: its hypotheses are `wf`, validity, `beta_obligation` and the two
-relevance facts. Adding the premises would make (O2) need all six. The fact is
-assumed once before and once after, by a different file, while `cumulSpec0`
-grows by six premises and (O2) gets strictly weaker.
+DESTRUCTS the rule) and `Conversion/PCUICAlgoConvSound.v`.
+`Typing/PCUICUnivInstanceCongr.v` does not build them at all. The remaining
+site is `whred1_cumulSpec_gen`, which is (O2), and (O2) does NOT need those
+facts today. Adding the premises would make it need all six, while
+`cumulSpec0` grows by six. Relocation, not removal.
 
 **(G4) and (G5), the two substitution congruences: no, and worse.** The
-premise would be a CONVERSION, `B{0:=u} ≤s[Conv] B{0:=u'} : tSort s` on
-`cumul_App`. The stability files transport it, but
-`Typing/PCUICUnivInstanceCongr.v`'s `type_App` and `type_Proj` cases build
-those rules out of a typing derivation and would have to produce the
-congruence themselves, which is (G4) and (G5) again at the instantiated
-arguments. That moves the fact into a file that needs nothing of the kind
-today.
+premise would be a CONVERSION, and `Typing/PCUICUnivInstanceCongr.v`'s
+`type_App` and `type_Proj` cases would have to build it, which is those same
+gaps at the instantiated arguments.
 
-**(G8), `cumul_Case`'s right half: the one where the pattern still applies,
-and it is PARKED.** `cn_Case` already carries four MIRROR premises at the
-primed predicate that `cumul_Case` does not, and the design note in
-`Conversion/PCUICAlgoConv.v` records why: without them, swapping the sides
-leaves the typing premises stranded on the wrong predicate. All four are
-`type_Case`'s own premises at `p'`: the return type judgement, the scrutinee's
-typing at the `p'` spine (which is what ties `indices'` to `c'`, and which
-`cumul_Sym` of the comparison premise does not give, that one being at the `p`
-spine), `case_side_conditions` and `case_branch_typing`.
+**(G8), `cumul_Case`'s right half: DONE.** `cumul_Case` now carries `indices'`,
+`ps'` and THREE of the four mirror premises `cn_Case` has: the return type
+judgement, `case_side_conditions` and `case_branch_typing`, all at `p'`.
 
-Carrying them would make the right half `type_Case` at `p'` followed by one
-`type_Cumul`, leaving the type-level congruence for `tCase` as the whole of
-(G8); and goal 13 of (O8), currently not closed, would be handed the mirror
-data it needs to build `cn_Case`.
+The fourth, the scrutinee's typing at the `p'` spine, was tried and REMOVED
+again. It is not free: (O2)'s `wh_case` case builds `cumul_Case` with
+`p' = p` after stepping the SCRUTINEE, so that premise is exactly subject
+reduction at a case scrutinee, a fact (O2) does not need. Carrying it would
+have repeated the mistake the six reduction rules make.
 
-The change was made and it compiles through `PCUICCumulativitySpec.v` (rule,
-three induction principles, destructuring patterns, three `Xcase`
-applications), `PCUICCumulSize.v` (measure and combined principle) and all
-five files that transport the rule. It is BLOCKED at
-`Typing/PCUICUnivInstanceCongr.v`'s `type_Case` case, which builds
-`cumul_Case` at `p := p@[u]` and `p' := p@[u']` in context `Γ@[u]`. The
-mirrors then have to be derivations about `p@[u']` in `Γ@[u]`, while
-`typing_subst_instance` at `u'` gives them in `Γ@[u']` and at the sort
-`ps@[u']`. The compiler says it exactly:
+What (G8) asks for now: the scrutinee retyped from `p`'s parameter spine to
+`p'`'s, the sort of the conclusion type, and the type level congruence for
+`tCase`. What it no longer asks for, because the rule carries it: the
+transport of `case_side_conditions` and `case_branch_typing` from `p` to `p'`
+along the predicate conversion, which was most of it. Case 13's right half is
+now `type_Case` at `p'` followed by one `type_Cumul`.
 
-    while it is expected to have type
-     "(Σ.1, univs);;; Γ@[u],,, case_predicate_context ci mdecl idecl p@[u']
-      |- preturn p@[u'] : tSort (subst_instance_sort u ps)"
+**The context lemma the branch was parked on already existed.** The mirrors
+arrive at `Γ@[u']` in `Typing/PCUICUnivInstanceCongr.v` while the rule states
+them at `Γ@[u]`, and moving them needs `cumul_ctx` extended by a common
+suffix. That is `context_cumulativity_wf_local`, in
+`Typing/PCUICContextConversionTyp.v`, two lemmas above the ones I had read.
+What was genuinely missing was smaller: `ctx_inst_cc`, `csc_cc` and `cbt_cc`
+take the CONJOINED predicate the induction hands over, so they serve that
+induction and nothing else. Three plain versions were added next to them,
+`ctx_inst_cumul_ctx`, `csc_cumul_ctx` and `cbt_cumul_ctx`, which go through
+`context_cumulativity_typing` and `context_cumulativity_wf_local`. The sort
+half of the mismatch is handled by the rule quantifying `ps'` separately.
 
-The sort mismatch is removable by giving the mirrors their own sort variable
-`ps'`. The CONTEXT mismatch is not: it needs
-`context_cumulativity_typing` across `cumul_ctx Σ Γ@[u] Γ@[u']` EXTENDED BY A
-COMMON SUFFIX, and the tree has no `All2_fold` app lemma for `cumul_ctx`.
-Proving one means showing the suffix well typed in the new prefix, which is
-the same transport again, so it is a simultaneous induction of its own.
+Touched: `PCUICCumulativitySpec.v` (rule, three induction principles,
+destructuring patterns, three `Xcase` applications), `PCUICCumulSize.v`,
+`PCUICOpenStatementsCore.v` ((G8) restated), `PCUICCumulTyping.v` (case 13),
+the five files that transport the rule, `Typing/PCUICContextConversionTyp.v`
+(three new lemmas), `Typing/PCUICUnivInstanceCongr.v`,
+`Conversion/PCUICAlgoConvSound.v`, `Conversion/PCUICWhredSR.v` and
+`Conversion/PCUICAlgoConvComplete.v` (goal 13 receives the mirrors and passes
+them on, which is also part of what that goal was missing to build `cn_Case`).
 
-The work is parked on the branch `Rocq4Lean-G8-wip`, commit `045482ad`, which
-does not build. Reviving it means writing that lemma first.
+`checkclosure` is unchanged at 2 structural and 50 conditional: (G8) did not
+leave the census, it got smaller.
+
+### 125. (G4) as a substitution congruence: the design settles, on a CONJOINED motive
+
+The observation was that `ConvSubst0Statement` (G4) looks like
+`substitution0`, which is easy, so it should be provable. It is the right
+instinct. `substitution0` and `substitution_cumulSpec0` are STABILITY, one
+substitution pushed through a derivation; (G4) is the CONGRUENCE, two
+substitutions into the same term, built rule by rule, and it is the induction
+`Typing/PCUICUnivInstanceCongr.v` runs for the universe instance congruence
+with a term substitution in its place. The base case is `type_Rel` at the
+hole, where the hypothesis relating the two substitutions is consumed, and
+every rule with a CLOSED subject closes by `cumul_Refl`, which makes this
+induction shorter than the universe one.
+
+**Two designs were tried and refuted before the third worked, and the reason
+is worth recording, because it is a peculiarity of this branch.** Under a
+binder the two sides want different context extensions,
+`Δ ,, vass na A.[σ]` and `Δ ,, vass na A.[σ']`, and a rule states its premises
+in one of them. So the induction wants `σ'` as a `well_subst` into the LEFT
+extension. It cannot have one: `well_subst` contains `usubst`, whose
+let-preservation and type-preservation clauses then demand `b.[σ] = b.[σ']`
+and `B.[σ] = B.[σ']`. The clauses are GUARDED by `decl_body = Some b`, so they
+are vacuous at a `vass` and the design survives `type_Prod` and `type_Lambda`;
+they bite at exactly one binder, `type_LetIn`'s `vdef`. Swapping which
+extension is used fails symmetrically. Two substitutions that disagree on a
+let cannot both be `usubst`s into one extension, in either direction.
+
+**What works.** What `σ'` is needed for is the TYPING of the right-hand side,
+and that is a second conclusion of the same induction rather than a hypothesis
+about `σ'`. The motive is the conjunction
+
+    (Σ ;;; Δ |- t.[σ'] : A.[σ]) × (Σ ;;; Δ ⊢ t.[σ] ≤s[Conv] t.[σ'] : A.[σ])
+
+and then all `σ'` has to satisfy is a POINTWISE typing at the left
+substitution's types, which extends under a binder by `type_Rel` alone: at
+`Δ ,, vass na A.[σ]`, and at a `vdef` too, the variable 0 already has the type
+that condition asks for. No `usubst` for `σ'`, and no context conversion.
+
+**Where it stands.** `Typing/PCUICSubstCongr.v` is in the build and checks. It
+has the relation between the two substitutions, the motive, the two lemmas
+that carry the relation under a `vass` and under a `vdef`, and the pair of
+extended contexts with the relation that moves a judgement between them. The
+`vdef` lemma is the one that refutes the two earlier designs, and it goes
+through, which is what settles the question.
+
+The INDUCTION is not written: fourteen cases, five of them one-liners, with
+`type_Case`, `type_Fix` and `type_CoFix` needing the primed side of their own
+premise records the way `csc_ui` and `cbt_ui` do for the universe congruence.
+Until it is written the file exports nothing the development uses and (G4)
+stays a field of `cumul_typing_gaps`. Nothing in it is blocked.
+
+**What it would and would not buy.** (G4) would fall. (G5) would NOT: it
+substitutes `c :: List.rev args` against `c' :: List.rev args` into the
+projection's type, and the `well_subst` for that substitution is the
+projection context subslet, which is `IndParamsStatement` and so
+`telescope_chain_app`.
+
+**A third design, forced by `type_App`, and the reason the estimates keep
+moving.** Running the induction interactively closes `type_Rel` and
+`type_Sort` at once and then stops at `type_App`. The CONVERSION component is
+fine there: `cumul_App` concludes at `B.[⇑σ]{0:=u.[σ]}`, which is
+`(B{0:=u}).[σ]` on the nose. The TYPING component is not. With the conjoined
+motive above it reads `Σ ;;; Δ |- t.[σ'] : A.[σ]`, so at an application it
+must produce `tApp t.[σ'] u.[σ'] : B.[⇑σ]{0:=u.[σ]}`, while `type_App` gives
+it at `B.[⇑σ]{0:=u.[σ']}`. Closing that gap is (G4) at `B.[⇑σ]` for `u.[σ]`
+against `u.[σ']`, which is the theorem itself at a term that is a subterm of
+no derivation in sight. The case does not close.
+
+The fix is to type the right-hand side at its OWN types,
+`Σ ;;; Δ |- t.[σ'] : A.[σ']`, and then `type_App` lands at
+`(B{0:=u}).[σ']` with nothing to reconcile. But that conclusion lives in the
+`σ'` extension under a binder while the conversion lives in the `σ` one, so
+the induction has to be invoked at both, and then BOTH substitutions have to
+be usable in both extensions, which is where `usubst` came in.
+
+So the motive is a TRIPLE: the left typing `t.[σ] : A.[σ]`, the right typing
+`t.[σ'] : A.[σ']`, and the conversion `t.[σ] ≤s[Conv] t.[σ'] : A.[σ]`. With
+all three, neither substitution has to be a `well_subst` at all: stability is
+re-proved as the first two components instead of imported from
+`type_inst`, so `usubst` is never needed, in either extension, and the
+`vdef` obstruction disappears for good. Every case then produces three
+components and the binder cases invoke the induction hypothesis twice, once
+per extension. No context conversion anywhere.
+
+That is the design to build. The file in the tree still has the conjoined
+version; its `conv_subst`, its two `Up` lemmas and `ext_pair` survive almost
+unchanged, since what changes is which typings the record carries, not how it
+travels under a binder. The honest summary of three attempts: each obstruction
+was real, each was found only by running the cases, and none of them is
+visible from the statement of (G4).
 
 ---
 

@@ -982,16 +982,25 @@ Proof.
     + eapply ic3; [exact wfext|now eapply well_subst_Up'|exact hΓ'].
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps c c' brs brs' typs indices mdecl idecl predctx ptm isdecl
-      hret ihret Hside Hbrty hp hcc ihcc hbrs Δ σ hΔ hσ hΓ.
+  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+      predctx ptm predctx' ptm' isdecl
+      hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs Δ σ hΔ hσ hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
+    pose proof Hside' as Hside0'.
+    destruct Hside0'
+      as [eq_npars' wfp2 cup2 wfpctx2 conv_pctx2 isallowed2 Her2 ind_inst2 iscof2].
     pose proof Hbrty as Hbrty0.
     destruct Hbrty0 as [wfbrs Hbrs].
     unfold ptm in *. unfold predctx in *. clear ptm predctx.
+    unfold ptm' in *. unfold predctx' in *. clear ptm' predctx'.
     assert (epctx : inst_context σ (case_predicate_context ci.(ci_ind) mdecl idecl p)
                   = case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
       by exact (inst_case_predicate_context (Σ := Σ) isdecl wfp).
+    assert (epctx2 : inst_context σ (case_predicate_context ci.(ci_ind) mdecl idecl p')
+                   = case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p'))
+      by exact (inst_case_predicate_context (Σ := Σ) isdecl wfp2).
     assert (hpeq : case_predicate_context ci.(ci_ind) mdecl idecl p
                  = PCUICCases.inst_case_predicate_context p)
       by exact (case_predicate_context_eq conv_pctx).
@@ -1022,6 +1031,13 @@ Proof.
       by exact (wfl_inst wfpctx hΔ hσ).
     assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
       by now apply well_subst_app.
+    (* the same two facts at the MIRROR predicate [p'] *)
+    set (predctx2 := case_predicate_context ci.(ci_ind) mdecl idecl p') in *.
+    assert (wfpctx2' : wf_local Σ (Δ ,,, inst_context σ predctx2))
+      by exact (wfl_inst wfpctx2 hΔ hσ).
+    assert (hsubp2 : Σ ;;; Δ ,,, inst_context σ predctx2 ⊢ ⇑^#|predctx2| σ
+                       : Γ ,,, predctx2)
+      by now apply well_subst_app.
     simpl.
     rewrite inst_mkApps.
     rewrite map_app. simpl.
@@ -1038,6 +1054,13 @@ Proof.
       rewrite /predctx case_predicate_context_length //.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+    + (* the [p'] mirror of the return type judgement *)
+      rewrite -epctx2.
+      cbn. rewrite inst_up_Upn. relativize (⇑^#|p'.(pcontext)| σ).
+      1: exact (ihret' _ _ wfpctx2' hsubp2).
+      rewrite /predctx2 case_predicate_context_length //.
+    + exact (csc_inst isdecl Hside' hΔ hσ).
+    + exact (cbt_inst isdecl wfp2 Hbrty' hΔ hσ).
     + (* cumul_predicate *)
       destruct hp as [hpars3 [huniv [hpctxeq [hpret ihpret]]]].
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
