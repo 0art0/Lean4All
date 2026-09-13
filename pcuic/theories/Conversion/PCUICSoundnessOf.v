@@ -66,14 +66,12 @@ Local Open Scope type_scope.
 Section SoundnessAt.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** What is left of validity on this branch.  Validity itself is a THEOREM
-    ([PCUICValidityFull.validity_global_of], section 120 of TO_REVIEW.md); what
-    is still open is the sort of a PROJECTION's instantiated type, from the
-    scrutinee's typing, because [type_Proj] carries that typing and a file
-    that BUILDS a projection typing has to produce it.  This is strictly
-    weaker than the [telescope_chain_app_env] that used to stand here, and it
-    is proved from it by [PCUICValidityFull.validity_proj_of_arity_spine]. *)
-Context (hProjSort : @ValidityProjStatement cf Σ).
+(** [ValidityProjStatement], the sort of a PROJECTION's instantiated type from
+    the scrutinee's typing, used to stand here as a hypothesis.  It is a
+    THEOREM now, [PCUICRecordEta.validity_proj_of_telescopes], proved from the
+    two telescope facts this file already takes and from validity, and it is
+    exported below as [validity_proj_of] for the one file that still needs it
+    directly.  Section 129 of TO_REVIEW.md. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -109,7 +107,14 @@ Let hIndSpine : ind_spine_inversion Σ :=
     supplied above, so what is left of it is exactly [hCtorParams] and
     [hRecordProj]. *)
 Let hRecordEta : record_eta_typing Σ :=
-  @PCUICRecordEta.record_eta_typing_of cf Σ wfΣ hProjSort hIndSpine
+  @PCUICRecordEta.record_eta_typing_of cf Σ wfΣ hIndSpine
+    hCtorParams hRecordProj.
+
+(** [ValidityProjStatement] itself, from the same two facts.  Exported so that
+    Conversion/PCUICAlgoConvComplete.v, which is the only file left with a
+    DIRECT use of it, does not have to rebuild [hIndSpine]. *)
+Definition validity_proj_of : @ValidityProjStatement cf Σ :=
+  @PCUICRecordEta.validity_proj_of_telescopes cf Σ wfΣ hIndSpine
     hCtorParams hRecordProj.
 
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v: the

@@ -595,7 +595,7 @@ Proof using wfΣ.
       destruct (h Γ Δ' C' na A B s a rc ch hprod ha) as [T1 [sp1 ch1]].
       exists T1. split; [exact (arity_spine_snoc sp sp1)|exact ch1].
     - destruct ih as [T0 [sp ch]]. exists T0. split; [exact sp|].
-      eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
+      eapply chain_snoc; [exact ch|]. exists s. exact hc. }
   destruct inv as [T0 [sp _]]. now exists T0.
 Qed.
 

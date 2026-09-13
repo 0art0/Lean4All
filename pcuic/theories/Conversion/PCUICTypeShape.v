@@ -326,7 +326,7 @@ Proof using wfΣ.
     - exact (ind_arity_upto_intro (ind_arity_type_of_constructor declc)).
     - exact (hprod Γ' na A B a s hprodty ha IH).
     - destruct IH as [Δ [ind [u [l ch]]]].
-      exists Δ, ind, u, l. eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
+      exists Δ, ind, u, l. eapply chain_snoc; [exact ch|]. exists s. exact hc. }
   exact (hns Γ S (hinv Γ (tSort S) h)).
 Qed.
 
@@ -386,7 +386,7 @@ Proof.
     noconf edecl. apply chain_nil.
   - (* type_Cumul *)
     eapply chain_snoc; [exact (IHtyping1 n0 decl0 Ea Hnth)|].
-    exists (tSort s). exact c.
+    exists s. exact c.
 Qed.
 
 (** A typeable [tRel] does point at an entry: same induction again. *)

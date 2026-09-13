@@ -302,7 +302,9 @@ Context (gaps : cumul_typing_gaps Σ).
     that typing leaves open, and it is strictly weaker than the
     [telescope_chain_app_env] that used to stand here.  Section 120 of
     TO_REVIEW.md. *)
-Context (hProjSort : @ValidityProjStatement cf Σ).
+(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+    [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
+    below and validity; section 129 of TO_REVIEW.md. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -328,7 +330,7 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
     first projection of [algo_impl_spec_all].  PROVED here rather than
     assumed. *)
 Let hO3 : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
 Context (hO8 : SpecImpliesAlgoAtStatement Σ).

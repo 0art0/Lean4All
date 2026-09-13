@@ -442,7 +442,7 @@ Proof using wfΣ.
     - exact (hprod Γ' na A B a s hprodty ha IH).
     - destruct IH as [Δ [ind [u [l ch]]]].
       exists Δ, ind, u, l. eapply chain_snoc; [exact ch|].
-      exists (tSort s). exact hc. }
+      exists s. exact hc. }
   exact (hns Γ S (hinv Γ (tSort S) h)).
 Qed.
 

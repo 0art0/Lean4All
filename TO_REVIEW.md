@@ -6013,6 +6013,14 @@ leave the census, it got smaller.
 
 ### 125. (G4) as a substitution congruence: the design settles, on a CONJOINED motive
 
+**Retracted as a plan by section 126, and kept for the record.** (G4) is
+proved, and not by any of the three designs below: at one hole the
+substitution is a beta redex, so the statement follows from `cumul_beta`,
+`cumul_App` and `cumul_Trans` with no induction. What follows is the note as
+written, and it remains the account of what a substitution congruence for an
+ARBITRARY substitution would cost, which is a statement nothing in the
+development asks for.
+
 The observation was that `ConvSubst0Statement` (G4) looks like
 `substitution0`, which is easy, so it should be provable. It is the right
 instinct. `substitution0` and `substitution_cumulSpec0` are STABILITY, one
@@ -6101,6 +6109,293 @@ travels under a binder. The honest summary of three attempts: each obstruction
 was real, each was found only by running the cases, and none of them is
 visible from the statement of (G4).
 
+### 126. (G4) is PROVED, and the induction of section 125 was never needed
+
+Section 125 is retracted as a plan, though not as a record of what was tried.
+`ConvSubst0Statement` (G4) is now a theorem, `conv_subst0_statement` of
+`Typing/PCUICSubstCongr.v`, and the proof is fifteen lines with no induction
+in it at all.
+
+**The observation.** At ONE hole the substitution is a BETA REDEX. If
+`Γ ,, vass na A ⊢ B : tSort s` then `B{0 := u}` is the contractum of
+`tApp (tLambda na A B) u`, and `cumulSpec0` has the rule that says so,
+`cumul_beta`. Its type index is `(tSort s){0 := u}`, which is `tSort s` on the
+nose, a sort having no variable to substitute. So:
+
+- `cumul_beta` at `u` and at `u'` gives
+  `Γ ⊢ tApp (tLambda na A B) a ≤s[Conv] B{0 := a} : tSort s` for `a` either of
+  the two;
+- `cumul_App`, applied to `cumul_Refl` on the COMMON head `tLambda na A B` and
+  to the hypothesis `Γ ⊢ u ≤s[Conv] u' : A`, relates the two redexes at that
+  same `tSort s`, its conclusion type `B0{0 := u}` being `tSort s` again;
+- three `cumul_Trans` steps, through the two redexes, join `B{0 := u}` to
+  `B{0 := u'}`.
+
+The remaining premises are what `type_Lambda`, `type_Prod` and `type_Sort`
+need, and they come from the sort of `B` and from the `wf_local` its typing
+carries. Nothing here is special to the type being a sort; what is special is
+that the hole is the LAST variable, which is what makes the substitution a
+redex.
+
+**Why the three designs of section 125 did not see this.** Because (G4) was
+read as the congruence matching `Typing/PCUICInstTyp.v`'s stability, and a
+congruence for an arbitrary substitution does want an induction. (G4) is not
+that statement: it has ONE hole, and one hole is a redex. The general
+congruence is still unproved and still wants the induction; nothing in the
+development asks for it.
+
+**The statement changed: two typing premises.** `cumul_beta` mirrors
+`type_App` and so asks for its argument to be typed, which (G4) now asks for
+too, once at `u` and once at `u'`. They are free at both call sites, and this
+is not luck: both sites sit inside an induction that has just produced them.
+`PCUICCumulTyping.cumulSpec0_typing` at case 9 (`cumul_App`, right) has them
+as the two halves of the argument's induction hypothesis, and
+`PCUICWhredSR.whred1_sr` at `wh_fix_arg` has the subject's typing and the
+induction hypothesis at the reduct, which it was already using two lines
+above. A reading of (G4) as a pure congruence would not have predicted these
+premises, and their being available is the evidence that the beta reading is
+the right one.
+
+**What fell out.** `gaps_conv_subst0` is gone from `cumul_typing_gaps`, which
+is down to EIGHT fields, and `wsr_conv_subst0` from `whred_sr_gaps`, down to
+ELEVEN. Case 9 of `cumulSpec0_typing` is CLOSED, both halves; `wh_fix_arg` of
+(O1) is closed. `Typing/PCUICSubstCongr.v` no longer holds scaffolding for an
+induction that will not be run: `conv_subst`, the two `Up` lemmas and
+`ext_pair` are deleted, since they served that induction and nothing else.
+The census is unchanged at 2 structural and 50 conditional, gap record fields
+not being counted individually.
+
+**(G5) is NOT a corollary,** and the reason is worth keeping. It substitutes
+`c :: List.rev args` into the projection's type, so the hole is under the
+parameter spine rather than at the end. `subst_app_simpl` does peel the spine
+off and leave (G4) at `subst (List.rev args) 1 pdecl.(proj_type)@[u]`, but
+typing THAT in the extended context is the spine machinery this branch does
+not have, and (G5) also demands the primed substituted type at the same sort.
+So (G5) stays where section 125 left it, behind `IndParamsStatement`.
+
+### 127. (G5) costs no open statement: it is (G4) one substitution later
+
+`ConvSubstProjStatement` (G5) is the same congruence as (G4) in the shape case
+14 (`cumul_Proj`, right) needs it, and section 126 said it was not a corollary
+because its hole is under the parameter spine rather than at the end. That was
+right about the obstruction and wrong about the cost. (G5) is now proved,
+`conv_subst_proj_of_ind_params` of `Typing/PCUICSubstCongr.v`, from
+`IndParamsStatement` and nothing else, which is the parameter subslet that
+validity's projection case already rests on. So (G5) is no longer a statement
+anyone has to attack.
+
+**The two steps.** `subst_app_simpl` peels the scrutinee off the front of the
+list:
+
+    subst0 (a :: List.rev args) pty = (subst (List.rev args) 1 pty){0 := a}
+
+for either scrutinee, which turns (G5) into (G4) at
+`B := subst (List.rev args) 1 pty`, the projection's type with the parameters
+substituted and the record value still to come. What (G4) then wants is `B`
+typed in the context extended by the record binder, and that was already in the
+tree: `proj_type_under_record_binder` of `PCUICValidityProj.v`, which is
+`validity_Proj` stopped one substitution short and was written for the symmetry
+of the record eta rule. It rests on `ProjTypeStatement`, which is PROVED as
+`PCUICProjTypeValid.projection_type_valid` and is applied rather than assumed,
+and on `IndParamsStatement`.
+
+**The statement changed in three ways, all forced and all free at the two call
+sites.** The type is the DECLARATION's `proj_type` rather than an arbitrary
+`pty`, since only the declaration's own type is typed under the record binder.
+The RIGHT scrutinee is typed, which is what (G4) asks for. And the SORT is
+returned rather than taken: `proj_type_under_record_binder` produces its own
+sort, the same for both sides by construction, whereas the old statement took
+the sort of a given typing of the left substituted type, and reconciling the
+two would need uniqueness of types, which this branch does not have. The
+consumers just use the returned sort; the `type_Cumul` step at case 14 and at
+`wh_proj_c` is no longer than it was, and the rule's own sort premise is simply
+not what those halves run on any more.
+
+**What this does and does not close.** The `gaps_conv_subst_proj` field stays
+in `cumul_typing_gaps`, and `wsr_conv_subst_proj` in `whred_sr_gaps`, because
+the record is what `cumulSpec0_typing` takes and a client may want to supply
+the statement by other means. What changed is that no client has to: the bridge
+gives the field from the subslet. This follows the treatment
+`ValidityProjStatement` already gets from
+`PCUICValidityFull.validity_proj_of_ind_params`, and `checkclosure` classifies
+both the same way, as CONDITIONAL. One consequence worth noting:
+`Conversion/PCUICAlgoConvSym.v` takes `hIndParams` AND `gaps`, so in that file
+the (G5) field is now redundant with a hypothesis it already has.
+
+The census is unchanged at 2 structural and 50 conditional, for the same reason
+it did not move in section 126: `checkclosure` counts statements taken by a
+`Context`, and these two are record FIELDS.
+
+**What is left of the projection cluster** is `IndParamsStatement`, and behind
+it `telescope_chain_app`. That single fact now carries validity's projection
+case, the eight Conversion files that take `ValidityProjStatement`, and (G5).
+Proving it would close all three at once, which was not visible before this
+section.
+
+### 128. `IndParamsStatement`: NOT proved, and the route the notes point at is CIRCULAR
+
+This is the honest report of an attempt that did not close. `IndParamsStatement`
+is validity's residue and, through `ind_params_of_telescope_chain`, it is
+`telescope_chain_app`, which is injectivity of `tProd` for the SPECIFICATION
+conversion restricted to a telescope source. Section 8 of
+`PCUICPiInjectivity.v` analyses where the induction breaks and ends by naming
+the resolution: the invariant that could work is "weak-head reduces to a
+`tProd`", carrying it through `cumul_App`, `cumul_Case` and `cumul_Proj` needs
+the same statement for every head former at once, and "that simultaneous
+statement is the branch's (O8)".
+
+**That resolution cannot be used, and this is the finding.** (O8) is proved in
+`Conversion/PCUICAlgoConvComplete.v` from, among others,
+`hProjSort : ValidityProjStatement`, and `ValidityProjStatement` is discharged
+from `IndParamsStatement` by `PCUICValidityFull.validity_proj_of_ind_params`.
+So discharging `telescope_chain_app` from (O8) closes a loop:
+
+    telescope_chain_app  ->  IndParamsStatement  ->  ValidityProjStatement
+                         ->  (O8)  ->  telescope_chain_app
+
+Eight files of `Conversion/` take `hProjSort`, (O8)'s file among them, and so
+do `PCUICAlgoConvTrans.v` and `PCUICAlgoConvSubst.v`, which is where `hO8Ty`
+lives. This is a SECOND latent cycle, of the kind section 4 of the dependency
+appendix exists to catch, and unlike the first one it is not avoided by leaving
+a case open: it is in the shape of the plan.
+
+**The two uses cannot be routed around by reading the sort off the rule.** Both
+sites in `PCUICAlgoConvComplete.v` (`refl_ne_proj` and the `cd_ne_ind` case of
+the completeness goal) need the sort of the projection's instantiated type at
+the instance `NeutralIndTypeStatement` returns for the neutral's inferred type,
+not at the instance the `type_Proj` derivation carries. The file says so itself
+at the second site. Transporting the sort from the one instance to the other
+would need injectivity of applied inductive types for the specification, which
+is the same parked fact.
+
+**What is cycle-free.** `Conversion/PCUICAlgoConvSound.v`, which is (O3), does
+NOT take `hProjSort`; nor does `Conversion/PCUICAlgoConvProps.v`, which has no
+hypotheses at all and where injectivity of `tProd` for the ALGORITHMIC relation
+is proved outright as `conv_check_tProd_inv`. So the soundness direction and
+the algorithmic inversion are both available. What is missing, and what the
+whole thing turns on, is the passage from the specification to the algorithmic
+relation at a sort index, which is `SpecImpliesAlgoTypeStatement` (`hO8Ty`).
+Reducing `telescope_chain_app` to `hO8Ty` plus (O3) plus (O2) plus
+`no_sort_at_sProp` is not circular TODAY, since nothing proves `hO8Ty`; it
+would become circular the moment `hO8Ty` is proved through
+`PCUICAlgoConvComplete.v`. That is the thing to decide before anyone builds
+that bridge, and it is why the bridge was not built here.
+
+**What was landed instead, and it is small.** Two things, both checked.
+
+*`cstep` now carries a SORT index.* It was `∑ T, Σ ;;; Γ ⊢ X ≤s[Cumul] Y : T`
+at an arbitrary index. Every construction site in the tree already supplied a
+sort, because each comes from a `type_Cumul` or a `cumul_Cumul` whose
+conversion premise is stated at `tSort s`, its two sides being types; the
+refutation in section 2 of `PCUICPiInjectivity.v` supplies one too, its
+`cumul_beta` concluding at a substituted sort. `PCUICRecordEta.v` had already
+made the restriction locally, as `sort_cstep`, with the note that "keeping that
+index is free and makes every hypothesis below weaker". So every statement
+phrased over `Chain` is now a statement about conversions BETWEEN TYPES:
+`telescope_chain_app`, `ind_telescope_chain_ind`, `chain_sorts_statement`,
+`arity_chain_app`, `ind_arity_upto` and the three no-confusion statements of
+section 7 of `PCUICPiInjectivity.v`.
+
+*`cumulSpec0_tProd_left_inv_sort`.* The inversion of one step out of a product
+AT A SORT INDEX. Two of the three hypotheses of section 5 disappear:
+`cumul_η_fun` concludes at a `tProd` index and `cumul_η_record` at an applied
+inductive, so at a sort neither can fire, and nothing has to be said about what
+a product may inhabit in order to say so. Only `cumul_PI` survives, and what it
+asks for is `sort_not_irrelevant`, which is already named and already needed.
+
+**Why that does not close anything, stated so it is not mistaken for progress.**
+The gain is confined to the OUTERMOST step. `cumul_Cumul` concludes at a sort
+from a sub-derivation at an arbitrary index, tied to the sort only by a further
+conversion, so one level down the index is merely chain-connected to a sort and
+both eta rules are back. This is exactly why section 7 of
+`PCUICPiInjectivity.v` states its no-confusion facts over CHAINS out of a sort
+rather than over sorts: the tree was already right, and the sort index buys
+nothing there. Section 8 of `Conversion/PCUICSortRelevance.v` said the eta
+rules were not excluded "because their type index is no longer required to be a
+sort"; that reason is now wrong and has been corrected to the real one, which
+is `cumul_Cumul`.
+
+**So the debt is unchanged**, 2 structural and 50 conditional, and
+`IndParamsStatement` is where it was. What is new is that the route to it is
+known to be blocked rather than merely long, and that the block is removable:
+get `ValidityProjStatement` out of `Conversion/`, and the (O8) route becomes
+legitimate. That is a smaller and much more concrete target than the inversion
+itself.
+
+**That target was then hit, in section 129**, so the paragraph above is the
+state of affairs before it: `ValidityProjStatement` is a theorem now, the
+conditional census is 42 rather than 50, and the loop this section reports is
+gone.
+
+### 129. `ValidityProjStatement` is PROVED, and the loop of section 128 is gone
+
+Section 128 ended by naming the target: get `ValidityProjStatement` out of
+`Conversion/`, and the route from (O8) to `IndParamsStatement` stops being
+circular. That is done. `ValidityProjStatement` is a theorem,
+`validity_proj_of_telescopes` of `PCUICRecordEta.v`, assumed by nothing, and
+the conditional census drops from 50 entries to 42, one for each file that used
+to take it.
+
+**The argument, and it is short.** What the statement asks for is the sort of a
+projection's instantiated type, `subst0 (c :: List.rev args) proj_type@[u]`,
+from the scrutinee's typing, because `type_Proj` carries the typing of its
+conclusion type and a file that BUILDS a projection typing has to produce it.
+That sort is already in the record constructor's own type. `record_proj_telescope`,
+which (O10) assumes anyway, says that what is left of the constructor's type
+after the parameters is exactly the telescope of the stored projection types
+instantiated at the record value; so a projection's instantiated type is the
+DOMAIN of a product that telescope presents. Walking the telescope, the head is
+typed at that product, validity sorts it, and the domain's sort is read off by
+`inversion_Prod_dom`, a two-case induction added next to
+`PCUICValidity.inversion_Prod_codom` and proved the same way, out of the
+sort-pinned judgement `type_Prod` carries.
+
+So the walk PRODUCES the sorts it needs as it goes, and `type_Proj` applies with
+nothing assumed. Concretely: `type_mkApps_telescope` now takes its argument
+hypothesis in CONDITIONAL form, each argument typable at its telescope entry
+once that entry is known to be sorted, and returns the sorts along with the
+application. `type_projections` supplies the conditional form by `type_Proj`
+with the sort the walk hands it. `record_eta_walk` is the walk, and the two
+clients read off its two halves: `record_eta_typing_of` takes the application,
+`validity_proj_of_telescopes` takes the sort at the index the projection points
+at.
+
+**What it cost.** Nothing. The proof runs on `ctor_param_telescope` and
+`record_proj_telescope`, which every file that took `hProjSort` already took
+alongside it, on `ind_spine_inversion`, proved from validity, and on validity,
+a theorem. No statement was made bigger to absorb another: the two telescope
+facts are untouched.
+
+**What it bought.** Eight files of `Conversion/` stop assuming it:
+`AlgoConvEta`, `AlgoConvSubst`, `AlgoConvType`, `AlgoConvSym`, `AlgoConvComplete`,
+`AlgoConvSymFix`, `AlgoConvTrans` and `SoundnessOf`, plus `ConvAssembly`, whose
+surface loses an entry from every one of its five lists. Validity now costs
+NOTHING at the assembly: all three of its own cases are theorems, the case
+predicate's spine by `case_predicate_spine_subst`, the projection's stored type
+by `projection_type_valid`, and the projection's instantiated type by this.
+`AlgoConvSym` keeps `hIndParams`, but for `cd_eta_record` alone, which is what
+that hypothesis was for.
+
+`AlgoConvComplete` is the only file with a direct use left, at `refl_ne_proj`
+and at the `cd_ne_ind` case, where the universe instance and the parameter
+spine are the NEW ones `NeutralIndTypeStatement` returns and the sort cannot be
+read off the `type_Proj` derivation. It now derives the statement instead of
+assuming it, as a `Let`.
+
+**And so the loop of section 128 is broken.** (O8) no longer rests on
+`ValidityProjStatement`, hence no longer on `IndParamsStatement`, hence no
+longer on `telescope_chain_app`. Discharging `telescope_chain_app` from (O8) is
+therefore no longer circular, which makes the plan that section 8 of
+`PCUICPiInjectivity.v` names a plan again rather than a loop.
+
+**One honest caveat, so nobody is surprised later.** The loop is gone from the
+DISCHARGE GRAPH as it stands, and that is what matters for using (O8). It could
+return at one remove: `ctor_param_telescope` and `record_proj_telescope` are
+leaves today, and a proof of either that goes through the parameter subslet,
+which is the natural way to prove them, would put `IndParamsStatement` back
+under (O8). The check to run when either is attacked is the one section 6 of the
+dependency appendix prescribes, and this is now the place it bites.
+
 ---
 
 ## Current state of affairs, 2026-09-10
@@ -6111,7 +6406,8 @@ here was checked against the tree rather than carried forward.
 **TLDR.** The specification is finished and sound: 29 rules mirroring their
 typing counterparts, an induction principle for `cumulSpec0`, and
 `cumulSpec0_typing` closing 58 of 58 half-obligations under one record of named
-gaps, now down to TEN fields. Validity is down to ONE open fact. On the
+gaps, now down to EIGHT fields, of which (G5) rests on the parameter subslet
+alone. Validity costs nothing at all: all three of its own cases are theorems. Validity is down to ONE open fact. On the
 algorithmic side ten of the fifteen open statements are proved, transitivity
 needs no confluence, the eta recursion turned out not to need a logical
 relation either, and completeness (O8) stands at 23 of its 29 cases. Every open
@@ -6277,6 +6573,17 @@ the statements, which is the argument for keeping this map at all.
   where they stand: `hCaseTrans` (section 75) and `CaseNeutralStatement`
   (section 83). They are the reason `cumul_Case` is recorded as reduced rather
   than closed and the reason transitivity's account says what it says.
+
+**A SECOND latent cycle, found in section 128 and CLOSED in section 129.**
+Eight files of `Conversion/` took `hProjSort : ValidityProjStatement`, which was
+discharged only from `IndParamsStatement`, which is `telescope_chain_app`, so
+any discharge of `telescope_chain_app` through (O8), (O5), transitivity or the
+algorithmic substitution congruence closed a loop, and section 8 of
+`PCUICPiInjectivity.v` names (O8) as the resolution. `ValidityProjStatement` is
+a theorem now, `PCUICRecordEta.validity_proj_of_telescopes`, so no file assumes
+it and the loop is gone. What to watch: it returns at one remove if
+`ctor_param_telescope` or `record_proj_telescope`, which that theorem runs on
+and which are leaves today, is ever proved through the parameter subslet.
 
 `hRefl` deserves a note. Its statement coincides with (O8)'s goal 3, so by the
 letter of the rule above it looks like a placeholder. It is classified as a

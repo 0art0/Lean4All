@@ -217,7 +217,9 @@ Let hWhnfOf : WhnfOfStatement Σ :=
     that typing leaves open, and it is strictly weaker than the
     [telescope_chain_app_env] that used to stand here.  Section 120 of
     TO_REVIEW.md. *)
-Context (hProjSort : @ValidityProjStatement cf Σ).
+(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+    [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
+    below and validity; section 129 of TO_REVIEW.md. *)
 
 (** Validity's global-head residue, from which [validity_sort] of
     PCUICValidity.v gives a sorting of any type that types something. *)
@@ -327,12 +329,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -348,7 +350,7 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
     @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 

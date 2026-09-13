@@ -278,7 +278,7 @@ Proof.
   - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch).
     eexists _, _, _, _.
     refine (declc, (cu, (sp, _))).
-    eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc.
+    eapply chain_snoc; [exact ch|]. exists s. exact hc.
 Qed.
 
 (* ========================================================================== *)

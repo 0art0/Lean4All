@@ -127,31 +127,57 @@ Definition ProjRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     cannot manufacture; it is the whole of what case 9 ([cumul_App], right)
     is missing, the rest of that half being [type_App], [substitution0] and
     [PCUICValidity.inversion_Prod_codom]. *)
+(** PROVED, in Typing/PCUICSubstCongr.v: [conv_subst0_statement].  The hole
+    is the LAST variable, so the substitution is a beta redex, and the
+    statement follows from [cumul_beta] at [u] and at [u'], [cumul_App] on
+    the common head [tLambda na A B], and [cumul_Trans].  The two TYPING
+    premises are what [cumul_beta] asks for, mirroring [type_App]; both call
+    sites sit inside an induction that has just produced them.  It is kept
+    here, named, because the census reads this file. *)
 Definition ConvSubst0Statement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ na A B s u u',
   Σ ;;; Γ ,, vass na A |- B : tSort s ->
+  Σ ;;; Γ |- u : A ->
+  Σ ;;; Γ |- u' : A ->
   cumulSpec0 typing Σ Γ Conv u u' A ->
   cumulSpec0 typing Σ Γ Conv (B {0 := u}) (B {0 := u'}) (tSort s).
 
 (** (G5) The same congruence in the shape case 14 ([cumul_Proj], right)
     needs it: the projection's type is substituted with the scrutinee and
     the reversed parameter spine, and only the scrutinee moves.  It is a
-    separate field because [c :: List.rev args] is a substitution for the
-    projection's context, and exhibiting it as one is the spine machinery
-    this branch does not have. *)
-(** It also produces the RIGHT-hand substituted type at the same sort.  That
-    is not extra debt: it is what validity gives once the substitution is
-    known to be one, and it is what [type_Proj] at [c'] now asks for, the rule
-    carrying the typing of its conclusion type (section 120 of
-    TO_REVIEW.md). *)
+    separate statement from (G4) because the hole is under the spine rather
+    than at the end. *)
+(** REDUCED, in Typing/PCUICSubstCongr.v, to [IndParamsStatement] alone, by
+    [conv_subst_proj_of_ind_params]: [subst_app_simpl] peels the scrutinee off
+    the front of the list, which leaves (G4) at the projection's type with the
+    parameters in, and typing THAT under the record binder is
+    [PCUICValidityProj.proj_type_under_record_binder].  So (G5) costs no open
+    statement of its own: it rests on the parameter subslet, which is what
+    [PCUICValidityFull.validity_proj_of_ind_params] rests on too.
+
+    Three changes to the shape, all forced by that proof and all free at the
+    two call sites, which are the [cumul_Proj] cases of
+    [PCUICCumulTyping.cumulSpec0_typing] and [PCUICWhredSR.whred1_sr].  The
+    type is the DECLARATION's [proj_type], not an arbitrary [pty], since only
+    the declaration's own type is typed under the record binder.  The RIGHT
+    scrutinee is typed, which is what (G4) asks for.  And the sort is RETURNED
+    rather than taken: it is the one [proj_type_under_record_binder] produces,
+    the same for both sides by construction, where reconciling it with the
+    sort of a given typing of the left substituted type would need uniqueness
+    of types.  The consumer's [type_Cumul] step takes the returned sort and is
+    no longer than it was. *)
 Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ ind ui args c c' pty s,
-  Σ ;;; Γ |- c : mkApps (tInd ind ui) args ->
-  cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd ind ui) args) ->
-  Σ ;;; Γ |- subst0 (c :: List.rev args) pty : tSort s ->
-  (Σ ;;; Γ |- subst0 (c' :: List.rev args) pty : tSort s)
-  × cumulSpec0 typing Σ Γ Conv (subst0 (c :: List.rev args) pty)
-      (subst0 (c' :: List.rev args) pty) (tSort s).
+  forall Γ p mdecl idecl cdecl pdecl u args c c',
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  #|args| = ind_npars mdecl ->
+  Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ |- c' : mkApps (tInd p.(proj_ind) u) args ->
+  cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
+  ∑ s, (Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
+     × (Σ ;;; Γ |- subst0 (c' :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
+     × cumulSpec0 typing Σ Γ Conv
+         (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+         (subst0 (c' :: List.rev args) pdecl.(proj_type)@[u]) (tSort s).
 
 (** (G8) Case 13 ([cumul_Case], right), again with exactly the rule's
     premises.  Retyping [tCase ci p' c' brs'] asks for the whole of

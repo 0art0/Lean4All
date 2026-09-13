@@ -260,37 +260,68 @@ Definition record_proj_telescope : Type :=
             idecl.(ind_projs))
       (mkApps (tInd p.(proj_ind) univ) args).
 
-(** What this section needs is the sort of a PROJECTION's instantiated type
-    from the scrutinee's typing, [PCUICValidity.ValidityProjStatement].  It
-    used to need plain validity, which supplied the "paranoid" sorting premise
-    of [type_App]; validity is a theorem of this branch now
-    ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md), and what
-    is left open is exactly the projection case, because [type_Proj] carries
-    the typing of its conclusion type and this file BUILDS projection typings
-    rather than transporting them. *)
-Context (hProjSort : ValidityProjStatement Σ).
+(** This section used to take [PCUICValidity.ValidityProjStatement], the sort
+    of a PROJECTION's instantiated type from the scrutinee's typing, because
+    [type_Proj] carries the typing of its conclusion type and this file BUILDS
+    projection typings rather than transporting them.  It does not any more,
+    and the reason is that the sort is ALREADY IN THE TELESCOPE: a projection's
+    instantiated type is the DOMAIN of the product the record constructor's
+    type presents at that step, that product is sorted by validity, which is a
+    theorem of this branch, and [PCUICValidity.inversion_Prod_dom] reads the
+    domain's sort off it.  So the walk down the telescope produces the sorts it
+    needs as it goes, and [type_Proj] applies without anything being assumed.
+    Section 129 of TO_REVIEW.md; what it buys is that (G6) leaves the census
+    altogether, since the same walk PROVES [ValidityProjStatement] below. *)
 
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
-(** [type_App] and [type_Cumul] iterated along a [prod_telescope]. *)
+(** [type_App] and [type_Cumul] iterated along a [prod_telescope].
+
+    The argument hypothesis is CONDITIONAL: each argument has to be typable at
+    its entry of the telescope ONCE that entry is known to be sorted.  That is
+    what the walk can offer, and offering it is the point.  At an assumption
+    step the head is typed at [tProd na A B], validity sorts that product, and
+    [inversion_Prod_dom] reads off the sort of [A]; so the walk hands the sort
+    to the caller rather than asking for the typing outright.  A caller whose
+    arguments are typed unconditionally weakens its [All2] and loses nothing.
+
+    The sorts are returned as well.  They are what makes
+    [validity_proj_of_telescopes] below possible: a projection's instantiated
+    type is one of these entries. *)
+Lemma type_mkApps_telescope_all {Γ f T l tys U} :
+  Σ ;;; Γ |- f : T ->
+  prod_telescope Γ T l tys U ->
+  All2 (fun a A => (∑ s, Σ ;;; Γ |- A : tSort s) -> Σ ;;; Γ |- a : A) l tys ->
+  (Σ ;;; Γ |- mkApps f l : U)
+  × All (fun A => ∑ s, Σ ;;; Γ |- A : tSort s) tys.
+Proof using wfΣ.
+  intros hf sp.
+  induction sp as [?|? ? ? ? ? ? ? sp IH|? ? ? ? s ? ? ? hj ht sp IH] in f, hf |- *.
+  - intros _. split; [exact hf|constructor].
+  - intros hall. depelim hall.
+    destruct (validity_mod gv hf) as (_ & s & hs & _). cbn in hs.
+    pose proof (hdom := inversion_Prod_dom hs).
+    pose proof (ha := t hdom).
+    destruct (IH (tApp f a) (type_App Σ Γ f na A B s a hs hf ha) hall)
+      as [happ hsorts].
+    split; [exact happ|constructor; [exact hdom|exact hsorts]].
+  - intros hall. apply IH; [|assumption].
+    eapply type_Cumul; [exact hf| |].
+    + exact (substitution_let (Γ := Γ) ht).
+    + exact (@cumul_zeta cf typing Σ Γ Cumul _ _ _ _ (tSort s) _ hj ht
+               (type_Sort Σ _ s (typing_wf_local ht) (typing_wf_sort wfΣ ht))).
+Qed.
+
+(** The unconditional form, for a caller that has its arguments typed. *)
 Lemma type_mkApps_telescope {Γ f T l tys U} :
   Σ ;;; Γ |- f : T ->
   prod_telescope Γ T l tys U ->
   All2 (fun a A => Σ ;;; Γ |- a : A) l tys ->
   Σ ;;; Γ |- mkApps f l : U.
 Proof using wfΣ.
-  intros hf sp.
-  induction sp as [?|? ? ? ? ? ? ? sp IH|? ? ? ? s ? ? ? hj ht sp IH] in f, hf |- *.
-  - intros _. exact hf.
-  - intros hall. depelim hall.
-    cbn [mkApps]. apply IH; [|assumption].
-    destruct (validity_mod gv hf) as (_ & s & hs & _). cbn in hs.
-    eapply type_App; [exact hs|exact hf|assumption].
-  - intros hall. apply IH; [|assumption].
-    eapply type_Cumul; [exact hf| |].
-    + exact (substitution_let (Γ := Γ) ht).
-    + exact (@cumul_zeta cf typing Σ Γ Cumul _ _ _ _ (tSort s) _ hj ht
-               (type_Sort Σ _ s (typing_wf_local ht) (typing_wf_sort wfΣ ht))).
+  intros hf sp hall.
+  refine (fst (type_mkApps_telescope_all hf sp _)).
+  eapply All2_impl; [exact hall|]. intros ? ? h _. exact h.
 Qed.
 
 (* ========================================================================== *)
@@ -316,13 +347,13 @@ Lemma type_projections {Γ p mdecl idecl cdecl pdecl univ args w} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   #|args| = mdecl.(ind_npars) ->
   Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
-  All2 (fun a A => Σ ;;; Γ |- a : A)
+  All2 (fun a A => (∑ s, Σ ;;; Γ |- A : tSort s) -> Σ ;;; Γ |- a : A)
     (mapi (fun i (_ : projection_body) =>
              tProj (mkProjection p.(proj_ind) mdecl.(ind_npars) i) w)
           idecl.(ind_projs))
     (mapi (fun i pd => subst0 (w :: List.rev args) pd.(proj_type)@[univ])
           idecl.(ind_projs)).
-Proof using wfΣ hProjSort.
+Proof using wfΣ.
   intros hd hlen hw.
   unfold mapi. apply Alli_mapi_rec_All2.
   apply forall_nth_error_Alli. intros i pd hi. cbn [Nat.add].
@@ -333,9 +364,7 @@ Proof using wfΣ hProjSort.
     - exact (proj1 hd).
     - exact hi.
     - reflexivity. }
-  destruct (hProjSort Γ _ w univ mdecl idecl cdecl pd args
-              (typing_wf_local hw) hd' hw (validity_mod gv hw) hlen)
-    as (_ & sp & hsp & _). cbn in hsp.
+  intros [sp hsp].
   exact (type_Proj _ _ _ _ _ mdecl idecl cdecl pd args sp hd' hw hlen hsp).
 Qed.
 
@@ -355,23 +384,76 @@ Context (hIndSpine : PCUICAlgoConvSound.ind_spine_inversion Σ).
 Context (hCtorParamTelescope : ctor_param_telescope)
         (hRecordProjTelescope : record_proj_telescope).
 
-(** (O10)'s second hypothesis, [record_eta_typing] of
-    Conversion/PCUICAlgoConvSound.v, verbatim. *)
-Theorem record_eta_typing_of : record_eta_typing Σ.
-Proof using wfΣ hProjSort hIndSpine hCtorParamTelescope hRecordProjTelescope.
-  intros Γ p mdecl idecl cdecl pdecl univ args w hd hlen hw.
+(** The whole walk, in the form both clients below read off: the eta expansion
+    is typed AND every entry of the telescope is sorted. *)
+Lemma record_eta_walk {Γ p mdecl idecl cdecl pdecl univ args w} :
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  #|args| = mdecl.(ind_npars) ->
+  Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
+  ∑ ptys,
+    (Σ ;;; Γ |- mkApps (tConstruct p.(proj_ind) 0 univ)
+                 (args ++ mapi (fun i (_ : projection_body) =>
+                                  tProj (mkProjection p.(proj_ind)
+                                           mdecl.(ind_npars) i) w)
+                               idecl.(ind_projs))
+       : mkApps (tInd p.(proj_ind) univ) args)
+    × All (fun A => ∑ s, Σ ;;; Γ |- A : tSort s)
+        (ptys ++ mapi (fun i pd => subst0 (w :: List.rev args)
+                                     pd.(proj_type)@[univ])
+                      idecl.(ind_projs)).
+Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
+  intros hd hlen hw.
   destruct (hIndSpine Γ p.(proj_ind) univ args mdecl idecl w
               (proj1 (proj1 hd)) hw) as [hcu _].
   destruct (hCtorParamTelescope Γ p mdecl idecl cdecl pdecl univ args w hd hlen hw)
     as (ptys & T & hpar & hargs).
-  eapply type_mkApps_telescope.
+  exists ptys.
+  eapply type_mkApps_telescope_all.
   - eapply type_Construct;
       [exact (typing_wf_local hw)|exact (proj1 hd)|exact hcu].
   - eapply prod_telescope_app; [exact hpar|].
     exact (hRecordProjTelescope Γ p mdecl idecl cdecl pdecl univ args w ptys T
              hd hlen hw hpar).
-  - apply All2_app; [exact hargs|].
-    exact (type_projections hd hlen hw).
+  - apply All2_app.
+    + eapply All2_impl; [exact hargs|]. intros ? ? h _. exact h.
+    + exact (type_projections hd hlen hw).
+Qed.
+
+(** (O10)'s second hypothesis, [record_eta_typing] of
+    Conversion/PCUICAlgoConvSound.v, verbatim. *)
+Theorem record_eta_typing_of : record_eta_typing Σ.
+Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
+  intros Γ p mdecl idecl cdecl pdecl univ args w hd hlen hw.
+  destruct (record_eta_walk hd hlen hw) as (ptys & hty & _).
+  exact hty.
+Qed.
+
+(** [PCUICValidity.ValidityProjStatement], (G6), PROVED.  It was the last
+    thing eight files of Conversion/ assumed about projections, and it is one
+    entry of the same walk: the projection [p] points at [pdecl] by its own
+    [nth_error], so the type [type_Proj] concludes at is the entry of the
+    projection telescope at that index, and the walk has just sorted every
+    entry.  Nothing here is new debt: it runs on the two telescope facts this
+    file already takes and on validity, which is a theorem.
+
+    This is what breaks the loop recorded in section 128 of TO_REVIEW.md.
+    [ValidityProjStatement] used to be discharged only from
+    [IndParamsStatement], which is [telescope_chain_app], which the notes
+    proposed to discharge from (O8), which assumed [ValidityProjStatement]. *)
+Theorem validity_proj_of_telescopes : ValidityProjStatement Σ.
+Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
+  intros Γ p c u mdecl idecl cdecl pdecl args wfΓ hd hc _ hlen.
+  destruct (record_eta_walk hd hlen hc) as (ptys & _ & hsorts).
+  apply All_app in hsorts as [_ hprojs].
+  assert (hnth : nth_error
+                   (mapi (fun i pd => subst0 (c :: List.rev args)
+                            pd.(proj_type)@[u]) idecl.(ind_projs))
+                   p.(proj_arg)
+                 = Some (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])).
+  { rewrite nth_error_mapi.
+    destruct hd as (_ & hnthp & _). cbn in hnthp. now rewrite hnthp. }
+  destruct (nth_error_all hnth hprojs) as [s hs].
+  exact (has_sort_isType s hs).
 Qed.
 
 End RecordEta.
@@ -386,16 +468,18 @@ End RecordEta.
 Section CtorSpineShape.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** One [Cumul] conversion step BETWEEN TYPES.  [cstep] of
-    Conversion/PCUICSortRelevance.v allows an arbitrary type index; [ct_conv],
-    the only rule of [ctor_spine_type] that converts, always carries a SORT
-    index, since the two sides of it are types.  Keeping that index is free
-    and makes every hypothesis below weaker. *)
+(** One [Cumul] conversion step BETWEEN TYPES.  This file made that
+    restriction locally first, on the observation that [ct_conv], the only rule
+    of [ctor_spine_type] that converts, always carries a SORT index, its two
+    sides being types.  [cstep] of Conversion/PCUICSortRelevance.v now carries
+    the same index for the same reason, so the two coincide and the conversion
+    below is the identity; the name is kept because the statements of this file
+    read better with it. *)
 Definition sort_cstep (Γ : context) (X Y : term) : Type :=
   ∑ s, @cumulSpec0 cf typing Σ Γ Cumul X Y (tSort s).
 
 Lemma sort_cstep_cstep {Γ X Y} : sort_cstep Γ X Y -> cstep Σ Γ X Y.
-Proof using Type. intros [s h]. exists (tSort s). exact h. Qed.
+Proof using Type. intros [s h]. exists s. exact h. Qed.
 
 (** The terms reachable from a telescope over an inductive spine by the two
     moves the typing rules make on a constructor spine: converting at a sort,

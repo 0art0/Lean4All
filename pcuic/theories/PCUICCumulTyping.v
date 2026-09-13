@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICCumulativitySpec 
   PCUICLiftSubst PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosed PCUICClosedTyp
   PCUICUnivInstanceCongr PCUICReduction PCUICValidity
   PCUICAbstractInstance PCUICValidityCtor PCUICValidityDecl
-  PCUICIndSpine PCUICValidityFull PCUICIotaTyping.
+  PCUICIndSpine PCUICValidityFull PCUICIotaTyping PCUICSubstCongr.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -367,10 +367,20 @@ Record cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
   gaps_cofix_proj_rhs : CoFixProjRhsStatement Σ ;
   gaps_proj_arg : proj_arg_typing_stmt Σ ;
 
-  (** (G4) and (G5), the substitution congruence for typed conversion at one
-      hole, in the two shapes case 9 ([cumul_App], right) and case 14
-      ([cumul_Proj], right) need it. *)
-  gaps_conv_subst0 : ConvSubst0Statement Σ ;
+  (** (G5), the substitution congruence for typed conversion under the
+      parameter spine, which is what case 14 ([cumul_Proj], right) needs.
+      It is NOT an independent gap any more:
+      [Typing/PCUICSubstCongr.conv_subst_proj_of_ind_params] proves it from
+      [IndParamsStatement] alone, the parameter subslet that validity's
+      projection case rests on too, so a client that has that subslet has this
+      field for free and no client has to prove (G5) on its own.  The field
+      stays because the record is what [cumulSpec0_typing] takes, and taking
+      the statement lets a client supply it by other means.
+
+      (G4), the same congruence at ONE hole for case 9 ([cumul_App], right),
+      used to sit next to it and is gone: it is a theorem,
+      [conv_subst0_statement] of Typing/PCUICSubstCongr.v, applied directly
+      in case 9 below, and it is also what the (G5) proof runs on. *)
   gaps_conv_subst_proj : ConvSubstProjStatement Σ ;
 
   (** (G8) Case 13 ([cumul_Case], right). *)
@@ -383,7 +393,6 @@ Arguments gaps_fix_rhs {cf Σ} _.
 Arguments gaps_cofix_case_rhs {cf Σ} _.
 Arguments gaps_cofix_proj_rhs {cf Σ} _.
 Arguments gaps_proj_arg {cf Σ} _.
-Arguments gaps_conv_subst0 {cf Σ} _.
 Arguments gaps_conv_subst_proj {cf Σ} _.
 Arguments gaps_Case_right {cf Σ} _.
 
@@ -569,17 +578,19 @@ Proof.
          manufacture, and (ii) substitution for typing to give
          [Σ ;;; Γ |- B{0:=u} : tSort s] for the [type_Cumul] step.  The
          paranoid premise [hProd] that closes the left half helps with
-         neither.  (i) is (G4) of [cumul_typing_gaps] and (ii) is on the
-         branch, so this half is closed modulo (G4) alone:
-         [inversion_Prod_codom] (PCUICValidity.v) sorts [B] in the extended
-         context without any appeal to validity, and [substitution0] brings
-         that sort down to [B{0:=u}]. *)
+         neither.  BOTH are on the branch now, so this half is CLOSED: (i) is
+         [conv_subst0_statement] of Typing/PCUICSubstCongr.v, which reads the
+         substitution as a beta redex and takes the two typings [hu] and
+         [hu'] the argument's induction hypothesis has just produced, and for
+         (ii) [inversion_Prod_codom] (PCUICValidity.v) sorts [B] in the
+         extended context without any appeal to validity while
+         [substitution0] brings that sort down to [B{0:=u}]. *)
       destruct (inversion_Prod_codom hProd) as [s2 hB].
       eapply type_Cumul with (A := B {0 := u'}) (s := s2).
       * exact (type_App Σ Γ t' na A B s u' hProd ht' hu').
       * exact (substitution0 hB hu).
       * exact (cumul_Sym typing Σ Γ Cumul (B {0 := u}) (B {0 := u'}) (tSort s2)
-                 (gaps_conv_subst0 gaps Γ na A B s2 u u' hB hcvu)).
+                 (conv_subst0_statement Σ wfΣ Γ na A B s2 u u' hB hu hu' hcvu)).
 
   (* --- 10. cumul_Lambda --------------------------------------------------- *)
   - intros Γ pb na na' ty ty' codom s s2 t t' hna hj hcvty [hty hty'] hcod _
@@ -723,8 +734,8 @@ Proof.
   (* --- 14. cumul_Proj ---------------------------------------------------- *)
   - intros Γ pb p c c' ui mdecl idecl cdecl pdecl args s hdecl hlen hs hcvc
       [hc hc'].
-    destruct (gaps_conv_subst_proj gaps Γ p.(proj_ind) ui args c c'
-                pdecl.(proj_type)@[ui] s hc hcvc hs) as [hs' hsub].
+    destruct (gaps_conv_subst_proj gaps Γ p mdecl idecl cdecl pdecl ui args c c'
+                hdecl hlen hc hc' hcvc) as (s0 & hs0 & hs0' & hsub).
     split.
     + exact (type_Proj Σ Γ p c ui mdecl idecl cdecl pdecl args s hdecl hc hlen
                hs).
@@ -733,15 +744,15 @@ Proof.
          reaching [subst0 (c :: List.rev args) ...] needs a substitution
          congruence for typed conversion, of which [cumulSpec0] has no rule,
          and the SORT of the conclusion type for the second premise of
-         [type_Cumul].  The former is (G5).  The latter used to be the last
-         direct use of validity in this file; the rule now carries it as [hs],
-         and section 119 of TO_REVIEW.md records the trade.  With both, the
-         half is one [type_Cumul] step. *)
+         [type_Cumul].  Both come from (G5), which produces its own sort
+         together with the two typings at it, so the rule's own [hs] is not
+         what this half runs on; [s0] is.  The half is one [type_Cumul]
+         step. *)
       eapply type_Cumul
-        with (A := subst0 (c' :: List.rev args) pdecl.(proj_type)@[ui]) (s := s).
-      * exact (type_Proj Σ Γ p c' ui mdecl idecl cdecl pdecl args s hdecl hc'
-                 hlen hs').
-      * exact hs.
+        with (A := subst0 (c' :: List.rev args) pdecl.(proj_type)@[ui]) (s := s0).
+      * exact (type_Proj Σ Γ p c' ui mdecl idecl cdecl pdecl args s0 hdecl hc'
+                 hlen hs0').
+      * exact hs0.
       * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hsub).
 
   (* --- 15. cumul_Fix ----------------------------------------------------- *)

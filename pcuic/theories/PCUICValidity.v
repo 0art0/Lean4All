@@ -89,6 +89,22 @@ Proof.
   - exact IHtyping1.
 Qed.
 
+(** The DOMAIN of a well-typed product is sorted.  The same two-case
+    induction as [inversion_Prod_codom], reading the domain's sort off the
+    sort-pinned judgement [type_Prod] carries; it is what a client that has to
+    supply [type_Proj]'s or [type_App]'s sorting premise for a domain needs,
+    and PCUICRecordEta.v uses it to type the projections of a record along the
+    constructor's own telescope. *)
+Lemma inversion_Prod_dom {Σ : global_env_ext} {Γ na A B T} :
+  Σ ;;; Γ |- tProd na A B : T ->
+  ∑ s, Σ ;;; Γ |- A : tSort s.
+Proof.
+  intros H. depind H.
+  - (* type_Prod: the sort is the one the judgement pins *)
+    clear X IHtyping. destruct l as (_ & s & hA & _). cbn in hA. now exists s.
+  - (* type_Cumul *) eauto.
+Qed.
+
 (** A [tLetIn] whose body is a type can be typed at that body's sort: the
     [cumul_zeta] step turns [type_LetIn]'s [tLetIn na b B (tSort s)] into
     [tSort s].  Used both by validity's [type_LetIn] case and by the
@@ -179,7 +195,16 @@ Definition ValidityCaseStatement (Σ : global_env_ext) : Type :=
                        mdecl idecl ptm brs ->
     isType Σ Γ (mkApps ptm (indices ++ [c])).
 
-(** The one case that carries an INDUCTION HYPOTHESIS, the fourth premise:
+(** PROVED, as [PCUICRecordEta.validity_proj_of_telescopes], from the two
+    telescope facts about a record constructor's type that (O10) already
+    assumes and from validity, which is a theorem: a projection's instantiated
+    type is one entry of that telescope, and the walk down it sorts every
+    entry.  Nothing assumes this statement any more, and section 129 of
+    TO_REVIEW.md records what that bought, namely that the loop of section 128
+    through [IndParamsStatement] is gone.  [PCUICValidityFull] keeps a second
+    route to it, [validity_proj_of_ind_params], from the parameter subslet.
+
+    The one case that carries an INDUCTION HYPOTHESIS, the fourth premise:
     [isType] of the scrutinee's type.  [typing_ind_env]'s [tProj] case hands
     exactly that over, at exactly this instance, so an induction whose predicate
     is plain [isType] can supply it and the case needs no appeal to validity at

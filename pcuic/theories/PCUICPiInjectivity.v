@@ -61,7 +61,12 @@
       (section 6) inverts a one-step conversion whose LEFT-hand side is a
       [tProd]: exactly eight of the twenty-nine rules survive, and three of
       the eight ([cumul_PI], [cumul_η_fun], [cumul_η_record]) are refuted by
-      three no-confusion facts about what a product may inhabit (section 5),
+      three no-confusion facts about what a product may inhabit (section 5).
+      [cumulSpec0_tProd_left_inv_sort], next to it, is the same inversion at a
+      SORT index, which is what every [cstep] carries: there the two eta rules
+      are excluded by the index alone and only [cumul_PI] needs a hypothesis,
+      namely [sort_not_irrelevant].  It closes nothing, because [cumul_Cumul]
+      leaves the sort index one level down, and the lemma says so;
       each of which section 7 reduces to a statement about a conversion chain
       out of a SORT, by the [prod_typing_chain] analogue of
       [PCUICSortRelevance.sort_typing_chain]; the third of the three is a
@@ -151,10 +156,13 @@ Qed.
     section 4 of Conversion/PCUICSortRelevance.v with a product in place of the
     sort, and it says that the LEFT-hand side of a one-step conversion into a
     [tProd] need not be a [tProd], nor have any head former in particular. *)
+(** The index of the step is a SORT, which is what [cstep] of
+    Conversion/PCUICSortRelevance.v asks for: [cumul_beta] concludes at
+    [B {0 := a}], and the [B] supplied here is a sort. *)
 Lemma cumul_beta_to_tProd {Γ s} (pb : conv_pb) :
   wf_local Σ Γ -> wf_sort Σ s ->
-  ∑ f b T, @cumulSpec0 cf typing Σ Γ pb (tApp f b)
-             (tProd anonR (tSort s) (tSort s)) T.
+  ∑ f b s', @cumulSpec0 cf typing Σ Γ pb (tApp f b)
+              (tProd anonR (tSort s) (tSort s)) (tSort s').
 Proof using Type.
   intros wfΓ wfs.
   assert (wfs' : wf_sort Σ (Sort.super s)) by now apply wf_sort_super.
@@ -288,7 +296,7 @@ Proof using wfΣ.
       destruct (h Γ Δ0 ps0 na A B s a ch hprod ha) as [Δ1 [ps1 [sp1 ch1]]].
       exists Δ1, ps1. split; [exact (arity_spine_snoc sp sp1)|exact ch1].
     - destruct ih as [Δ0 [ps0 [sp ch]]]. exists Δ0, ps0. split; [exact sp|].
-      eapply chain_snoc; [exact ch|]. exists (tSort s). exact hc. }
+      eapply chain_snoc; [exact ch|]. exists s. exact hc. }
   destruct inv as [Δ0 [ps0 [sp _]]]. now eexists.
 Qed.
 
@@ -625,6 +633,61 @@ Proof using Type.
   - (* eta for records *) subst. exfalso. eapply hRec; eassumption.
 Qed.
 
+
+(** The same inversion at a SORT index, which is what every [cstep] of
+    Conversion/PCUICSortRelevance.v carries and therefore what every step of
+    every [Chain] in this development is.  TWO of the three hypotheses of
+    section 5 disappear, and not by being proved: [cumul_η_fun] concludes at a
+    [tProd] index and [cumul_η_record] at an applied inductive, so at a sort
+    index neither rule can fire at all.  The first clash [depelim] sees by
+    itself; the second takes one syntactic step, since [mkApps] is not a
+    constructor application.  Nothing has to be said about what a product may
+    INHABIT in order to exclude either, which is what [tProd_not_at_prod] and
+    [tProd_not_at_ind] were for.  [cumul_PI] survives, and what it then asks
+    for is [sort_not_irrelevant] at the step's own index, an already named
+    statement (section 2 of Conversion/PCUICSortRelevance.v) rather than a new
+    one about products.
+
+    What this does NOT do is confine an INDUCTION to sort indices, and that is
+    why it does not close anything.  The [cumul_Cumul] case hands back a
+    sub-derivation at an arbitrary index [A0], tied to the sort only by a
+    further conversion, so one level down the index is merely CHAIN-CONNECTED
+    to a sort and both eta rules are back.  That is exactly why section 7
+    states its three no-confusion facts over chains out of a sort rather than
+    over sorts, and why the sort index buys nothing there.  The gain is
+    confined to the outermost step. *)
+Lemma cumulSpec0_tProd_left_inv_sort
+  (hPI : forall Γ s, is_irrelevant typing Σ Γ (tSort s) -> False)
+  {Γ pb t u s} (H : @cumulSpec0 cf typing Σ Γ pb t u (tSort s)) :
+  forall na A B, t = tProd na A B ->
+      (* Refl *) (u = tProd na A B)
+    + ((* Trans *) (∑ v, (@cumulSpec0 cf typing Σ Γ pb (tProd na A B) v (tSort s))
+                       * (@cumulSpec0 cf typing Σ Γ pb v u (tSort s)))
+    + ((* Sym *)   (@cumulSpec0 cf typing Σ Γ Conv u (tProd na A B) (tSort s))
+    + ((* Cumul *) (∑ A0, @cumulSpec0 cf typing Σ Γ pb (tProd na A B) u A0)
+    +  (* Prod *)  (∑ na' A' B' s1 s2,
+                      (u = tProd na' A' B')
+                    * (tSort s = tSort (Sort.sort_of_product s1 s2))
+                    * (@cumulSpec0 cf typing Σ Γ Conv A A' (tSort s1))
+                    * (@cumulSpec0 cf typing Σ (Γ ,, vass na A) pb B B'
+                         (tSort s2)))))).
+Proof using Type.
+  depelim H; intros na0 A0 B0 E; try discriminate; try not_a_prod.
+  - (* Trans *) subst. right; left. exists u0. exact (H, H0).
+  - (* Sym *) subst. right; right; left. exact H.
+  - (* Refl *) left. exact E.
+  - (* Cumul *) subst. right; right; right; left. exists A. exact H.
+  - (* Prod *) noconf E. right; right; right; right.
+    exists na', a', b', s1, s2. repeat split; assumption.
+  - (* PI: the index is a sort, and a sort is not irrelevant *)
+    exfalso. exact (hPI Γ s i).
+  - (* eta for records: its index is an applied inductive, not a sort.
+       [cumul_η_fun] is gone already, [depelim] having seen the clash between
+       [tSort] and [tProd] on its own. *)
+    exfalso. destruct (mkApps_nisApp (eq_sym H0) eq_refl) as [e' _].
+    discriminate e'.
+Qed.
+
 End ProdInversion.
 
 (* ========================================================================== *)
@@ -659,7 +722,7 @@ Proof using Type.
   - (* type_Prod *) eexists. apply chain_nil.
   - (* type_Cumul *)
     destruct (IHtyping1 na0 A0 B0 Ea) as [s0 ch].
-    exists s0. eapply chain_snoc; [exact ch|]. exists (tSort s). exact c.
+    exists s0. eapply chain_snoc; [exact ch|]. exists s. exact c.
 Qed.
 
 Theorem tProd_not_at_prod_of :
@@ -749,7 +812,8 @@ Proof using Type.
   intros H.
   destruct (cumul_beta_to_tProd (Γ := []) (s := Sort.type0) Conv
               localenv_nil (wf_sort_type0 Σ)) as [f [b [T st]]].
-  destruct (H [] (tApp f b) anonR (tSort Sort.type0) (tSort Sort.type0) T st)
+  destruct (H [] (tApp f b) anonR (tSort Sort.type0) (tSort Sort.type0)
+              (tSort T) st)
     as [na' [A' [B' e]]].
   discriminate e.
 Qed.
@@ -759,9 +823,9 @@ Proof using Type.
   intros H.
   destruct (cumul_beta_to_tProd (Γ := []) (s := Sort.type0) Conv
               localenv_nil (wf_sort_type0 Σ)) as [f [b [T st]]].
-  destruct (H [] anonR (tSort Sort.type0) (tSort Sort.type0) (tApp f b) T
+  destruct (H [] anonR (tSort Sort.type0) (tSort Sort.type0) (tApp f b) (tSort T)
               (cumul_Sym typing Σ [] Conv (tApp f b)
-                 (tProd anonR (tSort Sort.type0) (tSort Sort.type0)) T st))
+                 (tProd anonR (tSort Sort.type0) (tSort Sort.type0)) (tSort T) st))
     as [na' [A' [B' e]]].
   discriminate e.
 Qed.

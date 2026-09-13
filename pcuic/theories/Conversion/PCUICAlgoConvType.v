@@ -134,7 +134,9 @@ Let hCoFixTy : CoFixTyStatement Σ :=
     that typing leaves open, and it is strictly weaker than the
     [telescope_chain_app_env] that used to stand here.  Section 120 of
     TO_REVIEW.md. *)
-Context (hProjSort : @ValidityProjStatement cf Σ).
+(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+    [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
+    below and validity; section 129 of TO_REVIEW.md. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
@@ -158,12 +160,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hProjSort hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The re-indexing premise of [cd_Construct] and of [cd_CoFix], composed with
     the type comparison the case is given.  Composing two conversions at a sort
@@ -583,7 +585,6 @@ Theorem algo_type_conversion {cf : checker_flags}
   (hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ)
   (hCoFixReindex : @CoFixReindexEnvStatement cf)
   (hRelUniq : @RelSortUniqueEnvStatement cf)
-  (hProjSort : forall Σ : global_env_ext, wf Σ -> @ValidityProjStatement cf Σ)
   (hBeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hRelIdx : forall Σ : global_env_ext, wf Σ ->
       relevance_indices_independent Σ)
@@ -600,7 +601,7 @@ Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
   exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
            (hRelUniq Σ wfΣ) (hArityReach Σ wfΣ)
-           (hProjSort Σ wfΣ) (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
+           (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
            (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ) hO14
            (hConstructReindex Σ wfΣ) (hCoFixReindex Σ wfΣ)
            (hProjIndices Σ wfΣ)

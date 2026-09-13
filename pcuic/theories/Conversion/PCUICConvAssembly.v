@@ -42,16 +42,12 @@ Context {cf : checker_flags}.
 (*  these and from results that end in [Qed].                                  *)
 (* ========================================================================== *)
 
-(** What is left of validity on this branch.  Validity itself is a THEOREM
-    ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md); what is
-    still open is the sort of a PROJECTION's instantiated type, from the
-    scrutinee's typing, because [type_Proj] and [cn_Proj] carry that typing
-    and the reconstructions below BUILD projection typings.  Written as the
-    LIFT, since the assembled statements quantify over the environment.  It is
-    strictly weaker than the [telescope_chain_app_env] that used to stand
-    here. *)
-Context (hProjSort : forall Σ : global_env_ext, wf Σ ->
-           @ValidityProjStatement cf Σ).
+(** [ValidityProjStatement], the sort of a PROJECTION's instantiated type from
+    the scrutinee's typing, used to stand here.  It is GONE: validity is a
+    theorem, and so is the projection case now,
+    [PCUICRecordEta.validity_proj_of_telescopes], which runs on the two
+    telescope facts [hCtorParams] and [hRecordProj] below and on nothing else.
+    Section 129 of TO_REVIEW.md. *)
 
 (** (O2)'s two gaps other than validity, [beta_obligation] and
     [relevance_indices_independent] of Conversion/PCUICAlgoConvSound.v.  Each
@@ -86,9 +82,8 @@ Context (hCtorSpine : forall Σ : global_env_ext, wf Σ ->
     two sides off a declarative conversion.  Taken as one record because that
     is how [cumulSpec0_typing] and its clients consume it.
 
-    NOT independent of [hProjSort]: its first field is [validity_global], which
-    [assembled_validity_global] below produces from [hProjSort] alone.  Its other
-    fields are genuinely open here, though PCUICIotaTyping.v and
+    Its first field, [validity_global], is a THEOREM and so costs nothing.
+    Its other fields are genuinely open here, though PCUICIotaTyping.v and
     PCUICCongrRight.v reduce several of them further, to statements about a
     constructor spine; wiring those reductions into a builder for this record
     is a separate piece of assembly and is not done here. *)
@@ -157,7 +152,7 @@ Definition assembled_ind_spine (Σ : global_env_ext) (wfΣ : wf Σ)
 Definition assembled_record_eta (Σ : global_env_ext) (wfΣ : wf Σ)
   : record_eta_typing Σ :=
   @PCUICRecordEta.record_eta_typing_of cf Σ wfΣ
-    (hProjSort Σ wfΣ) (assembled_ind_spine Σ wfΣ)
+    (assembled_ind_spine Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ).
 
 (* ========================================================================== *)
@@ -166,7 +161,7 @@ Definition assembled_record_eta (Σ : global_env_ext) (wfΣ : wf Σ)
 
 (** Pairwise record eta implies the declarative [cumul_η_record]. *)
 Theorem assembled_eta_record_pairwise : @EtaRecordPairwiseStatement cf.
-Proof using hProjSort hCtorParams hRecordProj hCtorSpine.
+Proof using hCtorParams hRecordProj hCtorSpine.
   exact (O10_eta_record_pairwise assembled_ind_spine assembled_record_eta
            hCtorSpine).
 Qed.
@@ -177,7 +172,7 @@ Qed.
 
 (** One strategy step is a declarative conversion. *)
 Theorem assembled_whred1_cumulSpec : @Whred1CumulSpecStatement cf.
-Proof using hProjSort hbeta hrelidx hiotaidx.
+Proof using hbeta hrelidx hiotaidx.
   exact (O2_whred1_cumulSpec hbeta hrelidx hiotaidx).
 Qed.
 
@@ -196,7 +191,7 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 (* ========================================================================== *)
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
-Proof using hProjSort hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
+Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
   exact (O3_algo_impl_spec hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
@@ -216,7 +211,7 @@ Qed.
     Conversion/PCUICAlgoConvSubst.v. *)
 Theorem assembled_algo_impl_spec_check (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ.
-Proof using hProjSort hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps
+Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps
       hNeTypeEq.
   intros Γ pb t u A h.
   exact (assembled_algo_impl_spec Σ Γ pb t u A wfΣ (conv_check_wf_local h) h).
@@ -224,7 +219,7 @@ Qed.
 
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
-Proof using hProjSort hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
+Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
   exact (O3_neutral_impl_spec hbeta hrelidx hiotaidx
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
@@ -238,14 +233,14 @@ Qed.
     files use, since this one is out of their reach. *)
 Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ (hProjSort Σ wfΣ)
+  @algo_impl_spec_check_of cf Σ wfΣ
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
 
 Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ (hProjSort Σ wfΣ)
+  @algo_impl_spec_whnf_of cf Σ wfΣ
     (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
@@ -290,12 +285,12 @@ Definition assembled_no_cofix_at_sort
 
 (** Admissibility of type conversion for the algorithmic judgement. *)
 Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
-Proof using hProjSort hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
+Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
             hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
             hConstructReindex hProjIndices hCtorSpine.
   exact (algo_type_conversion hRelExcl gaps hNoSortSProp hArityReach
            hCoFixReindex hRelUniq
-           hProjSort hbeta hrelidx hiotaidx
+           hbeta hrelidx hiotaidx
            hCtorParams hRecordProj hCtorSpine
            assembled_conv_type_independence
            hConstructReindex hProjIndices).
@@ -316,28 +311,29 @@ End Assembly.
 (* ========================================================================== *)
 (** * The true surface                                                        *)
 (*                                                                            *)
-(*  Named hypotheses per assembled statement.  [hProjSort] is a SINGLE fact,         *)
-(*  about the parameters of an applied inductive: the other two fields of      *)
-(*  validity's own cases are proved, the case predicate's spine by                 *)
-(*  [case_predicate_spine_subst] and the projection's stored type by           *)
-(*  [projection_type_valid], the latter under no hypothesis at all.            *)
+(*  Named hypotheses per assembled statement.  Validity costs NOTHING here     *)
+(*  any more: all three of its own cases are theorems, the case predicate's    *)
+(*  spine by [case_predicate_spine_subst], the projection's stored type by     *)
+(*  [projection_type_valid], and the projection's INSTANTIATED type by         *)
+(*  [PCUICRecordEta.validity_proj_of_telescopes], which runs on [hCtorParams]  *)
+(*  and [hRecordProj] below.                                                   *)
 (*                                                                            *)
 (*  assembled_eta_record_pairwise   (O10, EtaRecordPairwiseStatement)          *)
-(*      hProjSort, hCtorParams, hRecordProj, hCtorSpine                              *)
+(*      hCtorParams, hRecordProj, hCtorSpine                                   *)
 (*                                                                            *)
 (*  assembled_whred1_cumulSpec      (O2, Whred1CumulSpecStatement)             *)
-(*      hProjSort, hbeta, hrelidx, hiotaidx                                          *)
+(*      hbeta, hrelidx, hiotaidx                                               *)
 (*                                                                            *)
 (*  assembled_algo_impl_spec        (O3, AlgoImpliesSpecStatement)             *)
 (*  assembled_neutral_impl_spec     (O3, NeutralImpliesSpecStatement)          *)
-(*      hProjSort, hbeta, hrelidx, hiotaidx, hCtorParams, hRecordProj,               *)
+(*      hbeta, hrelidx, hiotaidx, hCtorParams, hRecordProj,                    *)
 (*      hCtorSpine, gaps, hNeTypeEq                                            *)
 (*                                                                            *)
 (*  assembled_whred1_sr             (O1 at whred1)                             *)
 (*      hbeta, hrelidx, hiotaidx, gaps                                         *)
 (*                                                                            *)
 (*  assembled_algo_type_conversion  (O4, AlgoTypeConversionStatement)          *)
-(*      hProjSort, hbeta, hrelidx, hiotaidx, hCtorParams, hRecordProj,               *)
+(*      hbeta, hrelidx, hiotaidx, hCtorParams, hRecordProj,                    *)
 (*      hCtorSpine, gaps, hNeTypeEq, hRelExcl, hNoSortSProp,                   *)
 (*      hArityReach, hRelUniq, hCoFixReindex, hConstructReindex,               *)
 (*      hProjIndices                                                           *)
@@ -347,9 +343,7 @@ End Assembly.
 (*  is assembled from [hArityReach], which the constructor case needs          *)
 (*  anyway.                                                                    *)
 (*                                                                            *)
-(*  These are not independent facts: [gaps] carries a [validity_global]        *)
-(*  field that [hProjSort] already produces, so a builder for                        *)
-(*  [cumul_typing_gaps] would subsume it.  Nothing here is about the           *)
+(*  Nothing here is about the                                                  *)
 (*  algorithmic judgement itself except [hNeTypeEq] and [hProjIndices];        *)
 (*  the rest is validity, retyping, inductive declarations and relevance.      *)
 (*                                                                            *)

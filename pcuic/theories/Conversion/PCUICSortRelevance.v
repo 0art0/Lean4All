@@ -291,7 +291,8 @@ End Conditional.
     it, and there is no rule moving a judgement from one index to an unrelated
     one.  Taking the transitive closure at the meta level removes that
     entirely: a chain is a list of one-step [Cumul] conversions with
-    arbitrary, unrelated type indices, so appending is free.
+    unrelated type indices, so appending is free.  The indices are unrelated
+    but not arbitrary: each is a SORT, see [cstep] below.
 
     With that, the reduction of the goal is a three-line induction on the
     typing derivation, and the whole remaining content of
@@ -302,10 +303,23 @@ End Conditional.
     symmetric closure, since [cumul_Sym] turns a step around. *)
 (* ------------------------------------------------------------------ *)
 
-(** One [Cumul] conversion step, at any type index. *)
+(** One [Cumul] conversion step BETWEEN TYPES: the index is a SORT.
+
+    It used to be [∑ T, ...] at an arbitrary index, and every construction
+    site in the development already supplied a sort: each of them comes from a
+    [type_Cumul] or a [cumul_Cumul], whose conversion premise is stated at
+    [tSort s] because its two sides are TYPES.  Keeping that index is free and
+    makes every statement phrased over [Chain] weaker, which is the trade
+    PCUICRecordEta.v had already made locally with its own [sort_cstep].  What
+    it buys, concretely: at a sort index [cumul_η_fun] and [cumul_η_record]
+    cannot fire at the TOP of a step, their conclusion indices being a [tProd]
+    and an applied inductive.  What it does NOT buy is the same exclusion one
+    level down, since [cumul_Cumul] concludes at a sort from a sub-derivation
+    at an arbitrary index; that is why sections 7 and 8 below still speak of
+    chains rather than of single steps. *)
 Definition cstep {cf : checker_flags} (Σ : global_env_ext)
   (Γ : context) (X Y : term) : Type :=
-  ∑ T, @cumulSpec0 _ typing Σ Γ Cumul X Y T.
+  ∑ s, @cumulSpec0 _ typing Σ Γ Cumul X Y (tSort s).
 
 Inductive Chain {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   : term -> term -> Type :=
@@ -332,7 +346,7 @@ Proof.
   - (* type_Sort *) noconf Ea. apply chain_nil.
   - (* type_Cumul *)
     eapply chain_snoc; [exact (IHtyping1 sa Ea)|].
-    exists (tSort s). exact c.
+    exists s. exact c.
 Qed.
 
 (** So this is all that is left of the goal. *)
@@ -355,20 +369,28 @@ Qed.
 (* ------------------------------------------------------------------ *)
 (** ** 8. Where [chain_sorts_statement] itself stands.
 
-    Analysing one step out of a sort, [Sigma ;;; Gamma |- tSort a <=s X : T]
-    with [T] now unconstrained, the rules that can fire are [cumul_Trans],
-    [cumul_Sym], [cumul_Refl], [cumul_Cumul], [cumul_Sort], [cumul_PI],
-    [cumul_η_fun] and [cumul_η_record].  All congruences and all reduction
-    rules are excluded by the shape of their left-hand side, as in section 3,
-    but the eta rules are no longer excluded, because their type index is no
-    longer required to be a sort: [cumul_η_fun] fires as soon as
-    [Sigma ;;; Gamma |- tSort a : tProd na A B] is derivable.
+    Analysing one step out of a sort, [Sigma ;;; Gamma |- tSort a <=s X : T],
+    the rules that can fire are [cumul_Trans], [cumul_Sym], [cumul_Refl],
+    [cumul_Cumul], [cumul_Sort], [cumul_PI], [cumul_η_fun] and
+    [cumul_η_record].  All congruences and all reduction rules are excluded by
+    the shape of their left-hand side, as in section 3.
+
+    The eta rules are excluded AT THE TOP of a step and only there.  [cstep]
+    pins [T] to be a sort, and their conclusion indices are a [tProd] and an
+    applied inductive, so neither fires; PCUICPiInjectivity.v runs the same
+    argument for a product left-hand side, as
+    [cumulSpec0_tProd_left_inv_sort].  But [cumul_Cumul] concludes at a sort
+    from a sub-derivation at an ARBITRARY index, tied to the sort only by a
+    further conversion, so one level down the index is merely
+    CHAIN-CONNECTED to a sort and both eta rules are back: [cumul_η_fun]
+    fires as soon as [Chain Sigma Gamma (tSort b) (tProd na A B)] is
+    inhabited.
 
     So closing [chain_sorts_statement] needs, besides the confluence-flavoured
     analysis of the reduction rules (a chain can pass through a beta, zeta,
     rel, delta or proj redex that contracts to a sort), the no-confusion facts
-    that a sort is typed neither by a product nor by an inductive.  Those are
-    instances of the same chain statement: by [sort_typing_chain],
+    that a sort chain-converts neither to a product nor to an inductive.  Those
+    are instances of the same chain statement: by [sort_typing_chain],
     [Sigma ;;; Gamma |- tSort a : tProd na A B] gives
     [Chain Sigma Gamma (tSort (Sort.super a)) (tProd na A B)].
 

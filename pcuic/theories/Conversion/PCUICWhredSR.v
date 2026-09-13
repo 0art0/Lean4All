@@ -78,6 +78,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICGlobalEnv PCUICSubstitution PCUICWeakeningTyp PCUICValidity
      PCUICValidityFull
      PCUICIotaTyping PCUICOpenStatementsCore PCUICCumulTyping PCUICRenameTyp
+     PCUICSubstCongr
      PCUICNormal PCUICAlgoConv
      PCUICAlgoConvSound PCUICSN PCUICWhnfProgress.
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
@@ -154,12 +155,15 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
       proves modulo the constructor spine. *)
   wsr_proj : ProjRhsStatement Σ ;
 
-  (** [wh_fix_arg], the congruence at the recursive argument of a fixpoint:
-      [type_App] concludes at [B {0 := a}] and the step is inside [a].
-      (G4). *)
-  wsr_conv_subst0 : ConvSubst0Statement Σ ;
+  (** [wh_fix_arg] used to ask for (G4) here, the congruence at the recursive
+      argument of a fixpoint: [type_App] concludes at [B {0 := a}] and the
+      step is inside [a].  (G4) is a theorem,
+      [conv_subst0_statement] of Typing/PCUICSubstCongr.v, so the field is
+      gone and the case applies it directly. *)
 
-  (** [wh_proj_c], the congruence at the eliminee of a projection.  (G5). *)
+  (** [wh_proj_c], the congruence at the eliminee of a projection.  (G5),
+      which [Typing/PCUICSubstCongr.conv_subst_proj_of_ind_params] proves from
+      [IndParamsStatement] alone. *)
   wsr_conv_subst_proj : ConvSubstProjStatement Σ ;
 
   (** [wh_case], the congruence at the scrutinee: [type_Case] concludes at
@@ -178,7 +182,6 @@ Arguments wsr_iota {cf Σ} _.
 Arguments wsr_iota_irrel {cf Σ} _.
 Arguments wsr_iota_irrel_indices {cf Σ} _.
 Arguments wsr_proj {cf Σ} _.
-Arguments wsr_conv_subst0 {cf Σ} _.
 Arguments wsr_conv_subst_proj {cf Σ} _.
 Arguments wsr_case_index {cf Σ} _.
 
@@ -255,8 +258,8 @@ Proof.
       * exact (type_App Σ Γ _ na A B s a' hprod hf (IHa wfΣ g a' r)).
       * exact (substitution0 (wfΣ := wfΣ) hB ha).
       * refine (cumul_Sym typing Σ Γ Cumul (B {0 := a}) (B {0 := a'}) (tSort s2) _).
-        exact (wsr_conv_subst0 g Γ na A B s2 a a' hB
-                 (wsr_step_conv g Γ a a' A ha r)).
+        exact (conv_subst0_statement Σ wfΣ Γ na A B s2 a a' hB ha
+                 (IHa wfΣ g a' r) (wsr_step_conv g Γ a a' A ha r)).
     + (* wh_app: the step is in the head, and the type index does not move *)
       exact (type_App Σ Γ f' na A B s a hprod (IHf wfΣ g f' r) ha).
 
@@ -362,15 +365,15 @@ Proof.
     + (* wh_proj_c: the step is in the eliminee, which the type index
          mentions.  The rule carries the sort of the LEFT type; (G5) carries
          the RIGHT one, which [type_Proj] at [c'] now asks for. *)
-      destruct (wsr_conv_subst_proj g Γ p.(proj_ind) u args c c'
-                  pdecl.(proj_type)@[u] sp hc
-                  (wsr_step_conv g Γ c c' _ hc r) hsort) as [hsort' hsub].
+      destruct (wsr_conv_subst_proj g Γ p mdecl idecl cdecl pdecl u args c c'
+                  hd hlen hc (IHc wfΣ g c' r)
+                  (wsr_step_conv g Γ c c' _ hc r)) as (s0 & hs0 & hs0' & hsub).
       eapply type_Cumul with (A := subst0 (c' :: List.rev args) pdecl.(proj_type)@[u])
-                             (s := sp).
-      * exact (type_Proj Σ Γ p c' u mdecl idecl cdecl pdecl args sp hd
-                 (IHc wfΣ g c' r) hlen hsort').
-      * exact hsort.
-      * exact (cumul_Sym typing Σ Γ Cumul _ _ (tSort sp) hsub).
+                             (s := s0).
+      * exact (type_Proj Σ Γ p c' u mdecl idecl cdecl pdecl args s0 hd
+                 (IHc wfΣ g c' r) hlen hs0').
+      * exact hs0.
+      * exact (cumul_Sym typing Σ Γ Cumul _ _ (tSort s0) hsub).
 
   (* --- type_Fix: does not step (the redex is a [tApp], see [wh_fix]) ----- *)
   - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ g v r. depelim r.
@@ -423,7 +426,6 @@ Definition whred_sr_gaps_of_gaps
      wsr_iota_irrel := iota_irrel_rhs_typing (gaps_iota_irrel_spine gaps) ;
      wsr_iota_irrel_indices := hirrel ;
      wsr_proj := proj_rhs_typing (gaps_proj_arg gaps) ;
-     wsr_conv_subst0 := gaps_conv_subst0 gaps ;
      wsr_conv_subst_proj := gaps_conv_subst_proj gaps ;
      wsr_case_index := gaps_Case_right gaps |}.
 
