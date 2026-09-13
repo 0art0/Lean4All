@@ -206,7 +206,9 @@ Lemma type_of_constructor_shape {ind k u mdecl idecl cdecl} :
     × (#|l| = (ind_npars mdecl + #|cstr_indices cdecl|)%nat)
     × (forall args s, context_subst Δ args s ->
          firstn (ind_npars mdecl) (map (subst0 s) l)
-         = firstn (ind_npars mdecl) args).
+         = firstn (ind_npars mdecl) args)
+    × (Δ = subst_context (inds (inductive_mind ind) u (ind_bodies mdecl)) 0
+             (subst_instance u (ind_params mdecl ,,, cstr_args cdecl))).
 Proof using wfΣ.
   intros declc.
   assert (hi : inductive_ind ind < #|ind_bodies mdecl|).
@@ -229,7 +231,7 @@ Proof using wfΣ.
   rewrite subst_instance_mkApps subst_mkApps.
   cbn [subst_instance subst_instance_constr].
   rewrite hhead; [len; lia|].
-  eexists _, _. refine (eq_refl, (_, (_, _))).
+  eexists _, _. refine (eq_refl, (_, (_, (_, eq_refl)))).
   - rewrite context_assumptions_subst_context context_assumptions_subst_instance.
     rewrite context_assumptions_app hnpars. lia.
   - rewrite !length_map length_app.

@@ -7785,6 +7785,405 @@ of `case_branch_type`'s second projection to the case's own type.
 
 ---
 
+## 154. The branch context's substitution, proved
+
+Item 2 of section 152, the assembly, is half done: the FIRST component of
+`branch_spine_subst_stmt`, the `subslet` for the branch context, is proved, at
+no open assumption beyond the standing let-free restriction on the declared
+telescope (section 141) and the two injectivity hypotheses
+`Conversion/PCUICChainProdInj.v` already carries. The theorem is
+`branch_ctx_conv_subslet2` of that file, and `branch_ctx_subslet` reads the
+plain `subslet` off it.
+
+**What had to be built to get there.**
+
+  * `it_mkProd_or_LetIn_wf_local`: a telescope over a well typed body is a well
+    formed context. Upstream this is
+    `PCUICArities.isType_it_mkProd_or_LetIn_wf_local`, and neither
+    PCUICArities.v nor PCUICSpine.v is built on this branch. The induction is
+    from the OUTERMOST binder in, and the inversions of `tProd` and `tLetIn`
+    carry exactly the declaration `wf_local` wants. The codomain's TYPE is left
+    open, which is what lets the `tLetIn` case go through: `type_LetIn`
+    concludes at a `tLetIn`, so the body's type is not a sort and a statement
+    demanding one would not recurse. It and `ctor_telescope_wf_local` sit
+    OUTSIDE the file's section and at an arbitrary environment, because the
+    constructor's telescope has to be reached at the declaration's own
+    environment `(Σ.1, ind_universes mdecl)` as well as at `Σ`.
+  * `construct_ind_spine_conv` now also returns the constructor's instance
+    (consistent), the spine's `subslet` for the telescope, and the telescope
+    SPELLED OUT rather than existential. Without the last one the branch
+    context cannot be recognised in it.
+  * `cstr_args_subst_instance`: the constructor's argument telescope at `u`,
+    once the `inds` substitution is performed, IS the declared branch context
+    at `u`. This is the inner half of `cstr_args_branch_context`, before the
+    parameters are substituted. `ctor_telescope_split` then splits the whole
+    telescope at the parameters, the parameters being CLOSED so that the `inds`
+    substitution is the identity on them.
+  * `ctor_telescope_subst_instance`: the telescope at `u` is the telescope at
+    the declaration's own instance, instantiated. Both the `inds` substitution
+    and the context carry the instance and `subst_instance_id_mdecl` composes
+    the two, so `conv_ctx_rel_subst_instance` (section 143) applies to the whole
+    telescope. `branch_ctx_rel_halves` cuts the resulting relation at the
+    parameters.
+  * `conv_ctx_rel_sym` in `Typing/PCUICSubstCongr.v`: the context relation is
+    SYMMETRIC. This was the one genuine gap. `conv_subslet2_of_ctx_rel` wants
+    the `cumul_ctx` with the PRIMED context on the left, and
+    `conv_ctx_rel_to_cumul_ctx` gives only the other direction, the relation's
+    conversions being stated at the unprimed context and, at a let, at the
+    unprimed declaration's TYPE. Reversing moves both: the conversion travels
+    along the relation the induction hypothesis has already built, and the
+    body's conversion changes its type index by `cumul_Cumul`. The induction is
+    not circular, because at each step the context conversion it needs is the
+    one the induction hypothesis produces.
+
+**The assembly itself.** The spine splits at the parameters
+(`context_subst_app`, `subslet_app_inv`); the parameter half of the
+substitution is the reversed parameter spine, the parameters being an
+assumption context; what is left is a `subslet` for the branch context at the
+CONSTRUCTOR's parameters and instance. `conv_subslet2_of_conv_subslet` widens
+the parameter relation to the two-context form, `conv_ctx_rel_subst` (section
+153) substitutes it into the branch-context relation, and
+`conv_subslet2_of_ctx_rel` produces the two substitutions, the second of which
+is `mk_ctx_subst` of the case's branch context by uniqueness
+(`context_subst_fun`, through `mk_ctx_subst_spec`). The degenerate branch of
+`construct_ind_spine_conv`, where the two spines are equal, is closed by
+`conv_subslet_refl` after identifying the case's parameters with the first
+`ind_npars` arguments.
+
+**What is left, and it is now precisely two things.**
+
+  1. The binder NAMES. `case_branch_type ... .1` is
+     `map2 set_binder_name (forget_types br.(bcontext))` of the context proved
+     about here. `context_subst` and `make_context_subst` look only at the
+     bodies, so the substitution is the same one; what is needed is that
+     `context_subst` transports along `eq_context_upto_names`, and then
+     `PCUICSubslet.subslet_eq_context_alpha` moves the `subslet`.
+  2. The SECOND component, the conversion of `case_branch_type`'s second
+     projection to the case's own type. This is `typing_subst_congr_list2` on
+     that projection, plus the computation of `lift0 #|cstr_args| ptm`, of the
+     constructor application `case_branch_type` writes at the CASE's instance
+     against the one the goal writes at the CONSTRUCTOR's, and of the indices.
+     The instance mismatch is the reason the statement is a conversion and not
+     an equation, and it is the part that still has no proof.
+
+---
+
+## 155. The binder names, and the first component verbatim
+
+Item 1 of section 154 is done. `branch_spine_subst_stmt` names the branch
+context as `(case_branch_type ...).1`, which is `case_branch_context`, which is
+the context section 154 proves about with the BRANCH's own binder names put on
+by `map2 set_binder_name`. Names are all that separates the two, and nothing in
+the substitution looks at them.
+
+  * `eq_context_upto_names_sym`, since `eq_decl_upto_names` only carries
+    `eq_binder_annot` and an equality on the types and bodies, both symmetric.
+  * `context_subst_eq_context_alpha`: `context_subst` transports along alpha.
+    The induction is over the `context_subst` and inverts the `All2` at each
+    step: at an assumption nothing but the name differs, and at a definition
+    the BODY is equal, which is the only thing `context_subst_def` reads.
+  * `branch_ctx_subslet_alpha`, which has the type of
+    `branch_spine_subst_stmt`'s first component verbatim, modulo writing
+    `ind_npars mdecl` where the statement writes `ci.(ci_npar)`. The proof is
+    `case_branch_context_eq` (of `Typing/PCUICRenameTyp.v`, which already
+    identifies the two contexts up to alpha), then
+    `PCUICSubslet.subslet_eq_context_alpha` to move the `subslet` and
+    `context_subst_fun` to identify the two `mk_ctx_subst`s, the second
+    identification being why `branch_ctx_conv_subslet2` now also returns the
+    arity equation rather than leaving it inside its own proof.
+
+**What the caller still has to supply**, none of it new: `ci.(ci_npar) =
+ind_npars mdecl` and `#|p.(pparams)| = ind_npars mdecl`, both of which are
+`wf_predicate`, which `type_Case` carries and which `iota_rhs_typing` of
+PCUICIotaTyping.v already has in hand; `#|indices| = #|ind_indices idecl|`,
+which is the same premise read off the predicate's context; and the standing
+let-free restriction on the declared telescope (section 141).
+
+**So the only thing left in `branch_spine_subst_stmt` is its SECOND
+component**, the conversion of `case_branch_type`'s second projection to the
+case's own type, item 2 of section 154.
+
+---
+
+## 156. The branch type: the shape, and the two congruences
+
+Work on the second component of `branch_spine_subst_stmt`, item 2 of section
+154. It is not closed; what is proved is the SHAPE of the goal and the two
+congruences that will discharge it, so that what remains is three named facts
+rather than an open-ended computation.
+
+**The shape.** `case_branch_type_snd_subst` computes the branch type's second
+projection under the branch's own substitution, outright and with no typing
+hypothesis:
+
+    subst0 ss (case_branch_type ind mdecl idecl p br ptm c cdecl).2
+    = mkApps ptm (IDX ++ [mkApps (tConstruct ind c p.(puinst)) (p.(pparams) ++ aa)])
+
+where `aa` is the spine the branch context was instantiated by and `IDX` is the
+declared indices under three substitutions. `ptm` loses its lift and the
+parameters lose theirs by `simpl_subst_k`; the constructor's argument variables
+become `aa` because `to_extended_list` of the branch context is that of
+`cstr_args` (`eq_context_upto_names_to_extended_list_k` for the branch's own
+names, `to_extended_list_k_subst` and `to_extended_list_k_subst_instance` for
+the rest) and `context_subst_subst_to_extended_list_k` reads them off the
+`context_subst`. The `expand_lets_k` over the parameters disappears by the
+standing let-free restriction. `subst_flatten3` then collapses the three
+substitutions into one, exhibiting each entry of `IDX` as the DECLARED index,
+at the case's instance, under a single substitution for the declaration's own
+context `arities_context ,,, ind_params ,,, cstr_args`.
+
+**The two congruences.**
+
+  * `cumul_mkApps_conv_spine`: a `conv_spine` IS an application conversion. The
+    exact inverse of `conv_spine_conv_subslet`, one `cumul_App` per entry, that
+    rule's premises being the inductive's constructor verbatim.
+  * `conv_arity_spine` and `cumul_mkApps_conv_arity_spine`: the same with the
+    LET-INS kept. `conv_spine` has no let step (section 141) and the
+    constructor's ARGUMENTS may have them, the standing restriction being on
+    `ind_params ,,, ind_indices` and not on `cstr_args`. So the walk down a
+    constructor's own telescope needs the conversion analogue of
+    `PCUICValidityCase.arity_spine`, in which a let consumes no argument and
+    only moves the type index. That move is `cumul_zeta` read at the TYPE
+    rather than at the subject: with the body instantiated at a sort it says
+    `tLetIn na a A B` converts to `B{0 := a}` at `tSort s`, and `cumul_Cumul`
+    carries the judgement across.
+
+**What the goal has become.** After the shape lemma, and with `f := ptm` on
+both sides and `cumul_Refl` as the head conversion, the second component is
+`cumul_mkApps_conv_spine` applied to a `conv_spine` over `ptm`'s own type,
+which the standing restriction makes let-free, with two kinds of entry:
+
+  1. each declared index at the CASE's parameters and instance against the
+     corresponding entry of `indices`;
+  2. the constructor application at the case's parameters and instance against
+     the scrutinee.
+
+**The three facts still missing.**
+
+  * For 2: the inverse of `conv_spine_conv_subslet_gen` at the arity-spine
+    level, turning the parameter `conv_subslet` that `construct_ind_spine_conv`
+    returns back into a `conv_arity_spine`, with reflexivity on the argument
+    block. Its sort premises are not new: they are the ones the LEFT
+    application's own `arity_spine` already carries
+    (`construct_app_arity_spine`). The head conversion is `cumul_Construct`,
+    which exists and compares the two instances directly.
+  * For 1, `conv_subslet2_app`: appending two-context substitution relations,
+    the analogue of `PCUICSubslet.subslet_app`. The index needs one relation
+    over the whole of `arities_context ,,, ind_params ,,, cstr_args` at the two
+    instances, and what is in hand is the three blocks separately.
+  * For 1 again: that the `inds` substitution at two RELATED instances is such
+    a relation over `arities_context`. (CORRECTED in section 159: the plain
+    `subslet` for `inds` IS in this branch, `PCUICValidityCtor.subslet_inds`.
+    The claim here that it is absent was a bad grep.)
+
+With those three, item 1 is `typing_univ_instance_congr_decl` (moving the
+declared index from the constructor's instance to the case's) composed with
+`typing_subst_congr_list2` (moving the substitution), and the remaining half of
+item 1, that `indices` is convertible to the constructor's OWN indices, is
+already available: it is the index block of the `conv_subslet` that
+`construct_ind_spine_conv` returns, the block `conv_subslet_skipn` discards when
+it keeps the parameters.
+
+---
+
+## 157. Appending two-context substitution relations
+
+The second of the three facts section 156 named is proved:
+`conv_subslet2_app` of `Typing/PCUICSubstCongr.v`, the analogue of
+`PCUICSubslet.subslet_app`.
+
+    conv_subslet2 Γ s s' (subst_context t 0 Δ0) (subst_context t' 0 Δ1) ->
+    conv_subslet2 Γ t t' Ξ0 Ξ1 ->
+    conv_subslet2 Γ (s ++ t) (s' ++ t') (Ξ0 ,,, Δ0) (Ξ1 ,,, Δ1)
+
+The rewriting is `subslet_app`'s verbatim, `subst_app_simpl'` splitting the
+composed substitution at the inner block's length. What is added is that the
+same split moves the TYPE INDEX of each conversion, and that is why the two
+blocks cannot be glued by a lemma about `subslet` alone. The two contexts do not
+have to be given the same shape by hand: the relation forces it, and the four
+declaration pairings reduce to two because `depelim` closes the mismatched ones.
+
+**Used immediately.** The hypothesis' shape, a relation between two SUBSTITUTED
+contexts, is exactly the shape the branch context has, so
+`branch_ctx_conv_subslet2` now also returns
+
+    conv_subslet2 Γ (ss0 ++ List.rev (firstn (ind_npars mdecl) args))
+                    (mk_ctx_subst Ξ1 (skipn (ind_npars mdecl) args)
+                     ++ List.rev p.(pparams))
+                    (ctor_telescope ind mdecl cdecl u)
+                    (ctor_telescope ind mdecl cdecl u')
+
+one relation over the WHOLE constructor telescope, parameters and arguments
+together, at the constructor's instance against the case's.
+`ctor_telescope_split` is what turns the appended blocks back into the
+telescope. That is what `typing_subst_congr_list2` needs to move a term over the
+constructor's telescope from the constructor's parameters and instance to the
+case's, which is how both entries of section 156's `conv_spine` will be built.
+
+**What is left of the second component** is therefore section 156's first and
+third facts alone: the inverse of `conv_spine_conv_subslet_gen` at the
+arity-spine level, and the `inds` substitution at two related instances as a
+relation over `arities_context`. The second of those is still the piece with
+nothing to build on, the plain `subslet` for `inds` being absent from this
+branch; note though that it is needed only for the INDICES, since the
+constructor application mentions no inductive body and so lives over the
+telescope this section now covers.
+
+---
+
+## 158. The arity-spine inverse
+
+The first of the three facts section 156 named is proved:
+`conv_arity_spine_of_conv_subslet_gen` and its corollary
+`conv_arity_spine_of_conv_subslet` in `Conversion/PCUICChainProdInj.v`, the
+inverse of `conv_spine_conv_subslet_gen` at the arity-spine level.
+
+    assumption_context Ξ ->
+    #|args| = context_assumptions Ξ -> #|args| = #|args'| ->
+    conv_subslet Γ (List.rev args) (List.rev args') Ξ ->
+    arity_spine Γ (it_mkProd_or_LetIn Ξ C) (args ++ aa) T ->
+    conv_arity_spine Γ (it_mkProd_or_LetIn Ξ C) (args ++ aa) (args' ++ aa) T
+
+**The two hypotheses divide the work exactly, and that is the point.** The
+`arity_spine` supplies every sort premise, so nothing about validity or about
+the telescope's well-formedness is assumed here; the `conv_subslet` supplies
+every argument conversion, at the type the telescope prescribes. The
+accumulator is the one `conv_spine_conv_subslet_gen` uses, the already-consumed
+OUTER part of the telescope, and the two lemmas are mirror images: that one
+walks the spine and builds the relation, this one walks the relation and builds
+the spine. At each step the conversion is read off the accumulator by
+`conv_subslet_skipn`, whose cut lands exactly at the outermost binder because
+the telescope is let-free.
+
+**The trailing block `aa` matters.** The consumer is a constructor application
+whose PARAMETERS move and whose ARGUMENTS do not, and there is no lemma in this
+branch that splits an `arity_spine` at a concatenation. Carrying the untouched
+suffix through the induction costs nothing: the base case is
+`conv_arity_spine_refl`, which maps an `arity_spine` to the congruence with both
+argument lists equal, every conversion being `cumul_Refl` of a typing the spine
+already carries. `conv_arity_spine_app` composes two blocks when a consumer does
+have both.
+
+`construct_ind_spine_conv` now also returns the constructor application's own
+`arity_spine`, which is what this lemma's second hypothesis wants and which its
+proof had until now discarded.
+
+**What is left of the second component.** One fact: that the `inds`
+substitution at two RELATED instances is a `conv_subslet2` over
+`arities_context`. It is needed only for the INDICES; the constructor
+application mentions no inductive body, so with this section and section 157 its
+own entry is assemblable from `cumul_Construct` at the head and
+`cumul_mkApps_conv_arity_spine` down the telescope. (The remark here that the
+plain `subslet` for `inds` is absent from this branch is WRONG, and corrected in
+section 159: it is `PCUICValidityCtor.subslet_inds`.)
+
+---
+
+## 159. The [inds] substitution at two instances, and the declaration-level relation
+
+**First, a correction.** Sections 156 and 158 say that the plain `subslet` for
+`inds` is absent from this branch. That is wrong: it is
+`PCUICValidityCtor.subslet_inds`, proved there from `subslet_inds_gen`, and
+`validity_Construct` in the same file already uses it. The claim came from a
+mistaken search, and the two sections are annotated in place.
+
+**What is added.** `conv_subslet2_inds_gen` and `conv_subslet2_inds`: the same
+substitution at two RELATED instances, as a two-context relation over
+`arities_context`. It is the cheapest of the three facts section 156 named,
+because nothing has to be retyped across the two sides: every entry is a `tInd`,
+so the conversion is `cumul_Ind`, which compares the instances positionwise at
+`Conv` and needs nothing but the two consistencies; and every type is a closed
+ARITY, so the accumulated substitution does nothing to it and the left and right
+types stay `(ind_type x)@[u]` and `(ind_type x)@[u']` with no `type_Cumul`
+anywhere. The closedness is read off the arity's typing in the EMPTY context,
+which is where `type_closed` gives `closedn 0`; the judgements themselves are
+taken at `Γ`, straight from `type_Ind`.
+
+**The three facts of section 156 are now all proved**, and the declaration-level
+relation follows: `branch_decl_conv_subslet2` returns
+
+    conv_subslet2 Γ ((ss0 ++ List.rev pars0) ++ inds ... u ...)
+                    ((ss1 ++ List.rev p.(pparams)) ++ inds ... u' ...)
+                    ((arities_context ,,, ind_params ,,, cstr_args)@[u])
+                    ((arities_context ,,, ind_params ,,, cstr_args)@[u'])
+
+one relation over the context the declaration types `cstr_indices` in, at the
+constructor's parameters and instance against the case's.
+`conv_subslet2_app` glues the `inds` block under the telescope relation of
+section 157 and `subst_instance_app_ctx` puts the instance back outside; the
+telescope block is `subst_context (inds ...) 0` of the parameters and arguments
+BY DEFINITION of `ctor_telescope`, which is why the gluing lemma's hypothesis
+shape fits without any massaging. `branch_ctx_conv_subslet2` also returns the
+three universe facts now, since the gluing needs them.
+
+**What is left of the second component.** Only the composition, no new
+infrastructure. For each declared index: `typing_univ_instance_congr_decl` moves
+it from the constructor's instance to the case's, `typing_subst_congr_list2`
+moves the substitution along the relation above, and the resulting entry is
+compared with the case's own `indices` through the index block of the
+`conv_subslet` that `construct_ind_spine_conv` returns. The one piece of
+bookkeeping still to do is reading the individual typings of `cstr_indices` off
+`on_cindices`, which is a `ctx_inst` and so has to be walked. The constructor
+application's entry needs nothing further: `cumul_Construct` at the head and
+`conv_arity_spine_of_conv_subslet` down the telescope, both in place since
+section 158.
+
+---
+
+## 160. The composition, and both entries of the branch type's spine
+
+The composition section 159 left is done, and with it BOTH entries of section
+156's `conv_spine`.
+
+**The composition itself**, `decl_term_conv_subst`: a term the DECLARATION types
+in a context of its own travels to `Γ` in two steps. The universe instance moves
+first, at the declaration's context instantiated (`conv_typed2_ui`, section 143),
+and the substitution moves second, along a relation between the two
+instantiations (`typing_subst_congr_list2`). The first step is then pushed
+through the substitution by `conv_subslet_subst_conv` and `cumul_Trans`
+composes. Both steps keep the type the UNPRIMED side prescribes, which is
+exactly what makes the composition legal at all: `cumul_Trans`'s index is fixed,
+and this is the same obstruction that section 141 met at the chain and answered
+the same way, by never leaving the unprimed type.
+
+Two small facts feed it:
+
+  * `ctor_decl_wf_local`: the context the declaration types `cstr_indices` in,
+    `arities_context ,,, ind_params ,,, cstr_args`, is well formed. This is
+    `it_mkProd_or_LetIn_wf_local` (section 154) at the DECLARATION's own
+    environment, applied to `on_ctype`, which types the constructor's type in
+    `arities_context` alone, and `cstr_eq` exhibits that type as a telescope over
+    the parameters and the arguments. The lemma of section 154 was stated outside
+    the file's section and at an arbitrary environment for precisely this reuse.
+  * `ctx_inst_all_typed`: walking a `ctx_inst` for the typings of its
+    instantiating spine. The telescope's shape is irrelevant, so it is three
+    lines, and it is what turns `on_cindices` into a per-index judgement.
+
+**The index entries**, `cstr_indices_conv`: one `All` over `cstr_indices cdecl`
+saying each declared index, at the constructor's parameters and instance,
+converts to itself at the case's. It is `decl_term_conv_subst` at the typing
+`on_cindices` carries, with the relation of section 159.
+
+**The constructor application's entry**, `construct_app_conv_pars`: the
+scrutinee converts to the constructor application `case_branch_type` writes,
+which is the same constructor at the case's parameters and instance.
+`cumul_Construct` compares the two heads, and
+`conv_arity_spine_of_conv_subslet` (section 158) walks the parameters down the
+constructor's own telescope, the argument block being untouched and so carried by
+that lemma's trailing block. `branch_ctx_conv_subslet2` now also returns the
+parameter `conv_subslet`, which is what the walk consumes.
+
+**What is left of `branch_spine_subst_stmt`.** One step, and it is the OUTER
+one: assembling the two kinds of entry into the `conv_spine` over `ptm`'s own
+type and applying `cumul_mkApps_conv_spine`. That needs `ptm`'s type as a
+telescope, which is the predicate context, let-free by the standing restriction,
+and it needs the case's own `indices` to be matched with the declared ones, which
+is the index block of the `conv_subslet` that `construct_ind_spine_conv` returns
+and which `conv_subslet_skipn` discards when it keeps the parameters. Nothing
+there is a new kind of fact.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

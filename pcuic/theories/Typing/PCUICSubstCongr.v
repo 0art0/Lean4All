@@ -1856,4 +1856,116 @@ Proof using wfΣ.
     exact (type_Cumul Σ Γ a' (subst0 ss0' t) (subst0 ss0' t') s hty1 hTr' hc).
 Qed.
 
+(** Appending two-context substitution relations, the analogue of
+    [PCUICSubslet.subslet_app].  A consumer that has one relation per BLOCK of
+    a declared context and needs one over the whole of it, as the branch type's
+    indices do over [arities_context ,,, ind_params ,,, cstr_args], glues them
+    with this.  The rewriting is [subslet_app]'s verbatim, [subst_app_simpl]
+    splitting the composed substitution at the inner block's length; what is
+    added is that the same split moves the TYPE INDEX of each conversion. *)
+Lemma conv_subslet2_ctx_length {Γ s s' Δ Δ'} :
+  conv_subslet2 Γ s s' Δ Δ' -> #|Δ| = #|Δ'|.
+Proof using Type. induction 1; cbn; [reflexivity|now f_equal|now f_equal]. Qed.
+
+Lemma conv_subslet2_app {Γ} (Δ0 Δ1 Ξ0 Ξ1 : context) {s s' t t'} :
+  conv_subslet2 Γ s s' (subst_context t 0 Δ0) (subst_context t' 0 Δ1) ->
+  conv_subslet2 Γ t t' Ξ0 Ξ1 ->
+  conv_subslet2 Γ (s ++ t) (s' ++ t') (Ξ0 ,,, Δ0) (Ξ1 ,,, Δ1).
+Proof using Type.
+  induction Δ0 as [|d0 Δ0 ih] in Δ1, s, s' |- *; intros h hb;
+    pose proof (elen := conv_subslet2_ctx_length h);
+    rewrite !subst_context_length in elen;
+    destruct Δ1 as [|d1 Δ1]; cbn in elen; try discriminate elen.
+  - cbn in h. depelim h. cbn. exact hb.
+  - rewrite !subst_context_snoc0 in h.
+    destruct d0 as [na0 [b0|] T0]; destruct d1 as [na1 [b1|] T1];
+      cbn [subst_decl map_decl decl_body decl_type] in h; depelim h.
+    + (* two definitions *)
+      cbn [decl_type] in t0, t1, c.
+      assert (el : #|Δ0| = #|s0|).
+      { rewrite -(subst_context_length t 0 Δ0).
+        symmetry. exact (subslet_length (conv_subslet2_left h)). }
+      assert (er : #|Δ1| = #|s'0|).
+      { rewrite -(subst_context_length t' 0 Δ1).
+        symmetry. exact (subslet_length (conv_subslet2_right h)). }
+      assert (eb : forall x, subst0 (s0 ++ t) x = subst0 s0 (subst t #|Δ0| x)).
+      { intro x. rewrite (subst_app_simpl' s0 t 0 x #|Δ0| el). reflexivity. }
+      assert (eb' : forall x, subst0 (s'0 ++ t') x
+                              = subst0 s'0 (subst t' #|Δ1| x)).
+      { intro x. rewrite (subst_app_simpl' s'0 t' 0 x #|Δ1| er). reflexivity. }
+      rewrite -!eb -!eb' in t0, t1, c |- *.
+      cbn [List.app].
+      constructor; [exact (ih _ _ _ h hb)|exact t0|exact t1|exact c].
+    + (* two assumptions *)
+      cbn [decl_type] in t0, t1, c.
+      assert (el : #|Δ0| = #|s0|).
+      { rewrite -(subst_context_length t 0 Δ0).
+        symmetry. exact (subslet_length (conv_subslet2_left h)). }
+      assert (er : #|Δ1| = #|s'0|).
+      { rewrite -(subst_context_length t' 0 Δ1).
+        symmetry. exact (subslet_length (conv_subslet2_right h)). }
+      assert (eb : forall x, subst0 (s0 ++ t) x = subst0 s0 (subst t #|Δ0| x)).
+      { intro x. rewrite (subst_app_simpl' s0 t 0 x #|Δ0| el). reflexivity. }
+      assert (eb' : forall x, subst0 (s'0 ++ t') x
+                              = subst0 s'0 (subst t' #|Δ1| x)).
+      { intro x. rewrite (subst_app_simpl' s'0 t' 0 x #|Δ1| er). reflexivity. }
+      rewrite -!eb -!eb' in t0, t1, c.
+      cbn [List.app].
+      constructor; [exact (ih _ _ _ h hb)|exact t0|exact t1|exact c].
+Qed.
+
+(** The relation is SYMMETRIC.  Its conversions are stated at the UNPRIMED
+    context and, at a let, at the UNPRIMED declaration's type, so reversing it
+    moves both: the conversion travels along the relation the induction
+    hypothesis has already built ([context_cumulativity_cumulSpec0]), and the
+    body's conversion changes its type index by [cumul_Cumul].  This is what a
+    consumer feeding [conv_subslet2_of_ctx_rel] needs, that lemma asking for the
+    [cumul_ctx] in the direction [conv_ctx_rel_to_cumul_ctx] does not give. *)
+Lemma conv_ctx_rel_sym {Γ Ξ0 Ξ1} :
+  wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ1) ->
+  conv_ctx_rel Γ Ξ0 Ξ1 -> conv_ctx_rel Γ Ξ1 Ξ0.
+Proof using wfΣ.
+  intros wfΓ wf1 h.
+  induction h as [|d0 d1 Ξ0 Ξ1 h ih hd] in wf1 |- *; [constructor|].
+  destruct (All_local_env_tip wf1) as [wf1' _].
+  pose proof (ih' := ih wf1').
+  pose proof (hcc := conv_ctx_rel_to_cumul_ctx wfΓ ih').
+  constructor; [exact ih'|].
+  depelim hd.
+  - destruct eqt as [[hconv hTl] hTr].
+    eapply all_decls_alpha_vass; [now symmetry|].
+    split; [split|].
+    + eapply cumul_Sym. exact (context_cumulativity_cumulSpec0 hcc wf1' hconv).
+    + exact (context_cumulativity_typing hcc wf1' hTr).
+    + exact (context_cumulativity_typing hcc wf1' hTl).
+  - destruct eqt as [[hTconv hTl] hTr].
+    destruct eqb as [[hbconv hbl] hbr].
+    pose proof (hTconv1 := context_cumulativity_cumulSpec0 hcc wf1' hTconv).
+    pose proof (hTl1 := context_cumulativity_typing hcc wf1' hTl).
+    pose proof (hTr1 := context_cumulativity_typing hcc wf1' hTr).
+    pose proof (hbconv1 := context_cumulativity_cumulSpec0 hcc wf1' hbconv).
+    pose proof (hbl1 := context_cumulativity_typing hcc wf1' hbl).
+    pose proof (hbr1 := context_cumulativity_typing hcc wf1' hbr).
+    assert (hTcum : @cumulSpec0 cf typing Σ (Γ ,,, Ξ1) Cumul t t' (tSort s))
+      by (eapply cumul_Sym; eapply cumul_Sym; exact hTconv1).
+    eapply all_decls_alpha_vdef; [now symmetry| |].
+    + split; [split|].
+      * eapply cumul_Cumul; [|exact hTr1|exact hTcum].
+        eapply cumul_Sym. exact hbconv1.
+      * exact (type_Cumul Σ (Γ ,,, Ξ1) b' t t' s hbr1 hTr1 hTcum).
+      * exact (type_Cumul Σ (Γ ,,, Ξ1) b t t' s hbl1 hTr1 hTcum).
+    + split; [split|].
+      * eapply cumul_Sym. exact hTconv1.
+      * exact hTr1.
+      * exact hTl1.
+Qed.
+
+Corollary conv_ctx_rel_to_cumul_ctx_rev {Γ Ξ0 Ξ1} :
+  wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ1) ->
+  conv_ctx_rel Γ Ξ0 Ξ1 -> cumul_ctx Σ (Γ ,,, Ξ1) (Γ ,,, Ξ0).
+Proof using wfΣ.
+  intros wfΓ wf1 h.
+  exact (conv_ctx_rel_to_cumul_ctx wfΓ (conv_ctx_rel_sym wfΓ wf1 h)).
+Qed.
+
 End SubstCongrGen.
