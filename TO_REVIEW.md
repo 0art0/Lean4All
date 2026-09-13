@@ -7583,6 +7583,208 @@ repair section 141 proposes. Option 1 costs nothing that is not already lost.
 
 ---
 
+## 150. Option 2 taken: the congruence at two SOURCE contexts
+
+`conv_subst` now carries two source contexts as well as two targets:
+
+    Record conv_subst (Γ Γ' : context) (σ σ' : nat -> term) (Δ Δ' : context) := {
+      cs_wf : wf_local Σ Δ ; cs_wf' : wf_local Σ Δ' ; cs_srcwf : wf_local Σ Γ' ;
+      cs_left : Σ ;;; Δ ⊢ σ : Γ ; cs_right : Σ ;;; Δ' ⊢ σ' : Γ' ;
+      cs_cc : cumul_ctx Σ Δ Δ' ; cs_src : cumul_ctx Σ Γ' Γ ;
+      cs_conv : forall x decl, nth_error Γ x = Some decl ->
+                  Σ ;;; Δ ⊢ σ x ≤s[Conv] σ' x : ((lift0 (S x)) (decl_type decl)).[σ] }
+
+and `typing_subst_congr_all` is reproved with it. `Print Assumptions` still
+reports the guard condition and nothing else.
+
+**The symmetry is exact.** Two TARGETS were needed because under a binder the
+two sides want different extensions and `usubst` cannot be asked of one
+substitution in the other's extension (the design note at the head of the file,
+sections 125 and 126). Two SOURCES are needed for the same reason read the
+other way: a consumer that substitutes into one declared context at two
+different parameter lists or universe instances, which is what the BRANCH
+context of a case is, has two contexts whose let-bound bodies merely CONVERT,
+and `usubst`'s let-preservation clause demands an EQUALITY. So each
+substitution keeps its own source, `cs_src` relates the two exactly as `cs_cc`
+relates the targets, and every premise stated at the unprimed source moves to
+the primed one by `context_cumulativity_typing`.
+
+**What the redo cost.** Almost nothing conceptual. A binder adds the SAME
+declaration to both sources, since the term is the same on both sides, so
+`conv_subst_Up`, `conv_subst_Up'` and `conv_subst_app` just build the extra
+`cs_src` field by one `all_decls_alpha_*` at reflexivity. Of the fourteen
+typing cases only three needed anything: `type_Case`, whose two side-condition
+records and return-type judgement move to the primed source by
+`csc_cumul_ctx`, `cbt_cumul_ctx` and `context_cumulativity_wf_local` before
+being instantiated (which needed `csc_of_plain` and `cbt_of_plain`, the
+transports from a PLAIN record, since a record that has crossed a context
+conversion is plain), and `type_Fix` and `type_CoFix`, whose guard conditions
+move by `guard_context_cumulativity` and whose bodies move by the same context
+cumulativity. Everything else only had to thread the extra index.
+
+**The payoff.** `conv_subslet2`, the list form at two contexts, and
+
+    typing_subst_congr_list2 :
+      wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ') -> cumul_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ) ->
+      conv_subslet2 Γ s s' Δ Δ' -> Σ ;;; Γ ,,, Δ |- u : A ->
+      Σ ;;; Γ ⊢ subst0 s u ≤s[Conv] subst0 s' u : subst0 s A
+
+which is what step 4 of section 145 needs and what the `assumption_context`
+restriction of `conv_subslet_conv_ctx` was standing in for. That restriction
+stays on the single-context transport, where it is correct; step 4 no longer has
+to obey it.
+
+The restriction section 141 records, on `ind_params ,,, ind_indices`, is
+untouched: it lives in `conv_spine` having no let step, not here.
+
+---
+
+## 151. The transport at two contexts, and the one step left in it
+
+With the two-source congruence of section 150 in hand,
+`Typing/PCUICSubstCongr.conv_subslet2_of_ctx_rel` is the transport the branch
+context needs, without the `assumption_context` restriction:
+
+    wf_local Σ Γ -> conv_ctx_rel Γ Ξ0 Ξ1 ->
+    wf_local Σ (Γ ,,, Ξ0) -> wf_local Σ (Γ ,,, Ξ1) ->
+    cumul_ctx Σ (Γ ,,, Ξ1) (Γ ,,, Ξ0) ->
+    context_subst Ξ0 args s0 -> context_subst Ξ1 args s1 ->
+    subslet Σ Γ s0 Ξ0 ->
+    conv_subslet2 Γ s0 s1 Ξ0 Ξ1
+
+Two convertible contexts instantiated by the SAME arguments give two related
+substitution lists. At an assumption the two entries are the same argument,
+retyped at the primed declaration's type by `type_Cumul` along the
+declaration's own conversion substituted (`conv_subslet_subst_conv`) composed
+with the congruence on that type (`typing_subst_congr_list2`). At a LET the two
+entries are the two BODIES substituted, which differ, and that is exactly what
+`conv_subslet2` allows and `conv_subslet` does not: this is where the
+restriction went. Four small inversion lemmas for `context_subst` and `subslet`
+sit beside it, for the same reason `conv_subslet_ass_inv` does, so the proof can
+name what `depelim` would rename.
+
+**What is left for step 4.** The transport takes `conv_ctx_rel Γ Ξ0 Ξ1`, and for
+the branch contexts the two sides are one declared context at two parameter
+lists and two instances: `subst_context (List.rev pars) 0 Ξ@[u]` against
+`subst_context (List.rev pars') 0 Ξ@[u']`. Building the relation between them is
+
+  * `conv_ctx_rel_subst_instance` (section 143) for the instance half, already
+    proved; and
+  * substituting two RELATED substitutions into two RELATED contexts, which
+    wants `conv_subst` extended by two DIFFERENT contexts rather than by one
+    shared one. Concretely `conv_subst_Up`, `conv_subst_Up'`,
+    `conv_subst_Up_gen` and `conv_subst_app` all currently add the SAME
+    declaration to both sources, which is all the induction over a term needs;
+    the two-declaration versions want, at an assumption, the two domains
+    related by a conversion and both typed, and give the same records. At index
+    zero nothing changes: both substitutions send the variable to `tRel 0` and
+    the type is read off the unprimed declaration, so `cumul_Refl` still
+    closes it. It is the last piece of machinery, and after it step 4 is
+    assembly.
+
+## 152. The record under two related context extensions
+
+The machinery section 151 named is in place. `Typing/PCUICSubstCongr.v` now has
+
+  * `conv_subst_Up2` and `conv_subst_Up2'`, the binder lemmas at TWO
+    declarations: the two domains related by a conversion at the unprimed
+    source AND at the unprimed target, the two judgements, and the sorts.
+    Nothing changes at index zero, exactly as predicted: both substitutions
+    send the variable to `tRel 0` and the type is read off the unprimed
+    declaration, so `conv_subst_Up_gen` applies verbatim. What the two-decl
+    versions have to build that the one-decl ones did not is the `cs_src`
+    field, and that is where `context_cumulativity_cumulSpec0` earns its keep:
+    the source conversion is given at the unprimed source and has to be moved
+    to the primed one.
+  * `conv_subst_app2`, the record under two related context extensions, by the
+    induction of `conv_subst_app` over a `conv_ctx_rel` instead of over a
+    `wf_local`. At each step the TARGET-level conversion the binder lemma wants
+    is built on the spot, as `cumulSpec0_inst` of the declaration's own
+    conversion composed with `typing_subst_congr` on the primed type: the
+    congruence is spent inside the lemma that extends the record, which is why
+    this one has to sit after the induction and the one-declaration versions
+    do not.
+  * `conv_ctx_rel_to_cumul_ctx` and `lt_cumul_ctx`, the two small readings the
+    above needs: a `conv_ctx_rel` is a `cumul_ctx` in the direction its
+    conversions are stated (the unprimed context on the left), and a judgement
+    moves along one.
+
+`Print Assumptions` on all of them reports the guard condition and nothing else.
+
+**What is left of step 4, exactly two things.**
+
+  1. `conv_ctx_rel_subst`: substituting two related substitutions into two
+     related contexts. The induction is over the `conv_ctx_rel`, and at each
+     declaration the conversion is `cumulSpec0_inst` of the declaration's own
+     conversion composed with `typing_subst_congr` through `conv_subst_app2` of
+     the base record. The only friction is notational: `conv_subst_app2` speaks
+     of `inst_context (s ⋅n ids)` where the branch contexts speak of
+     `subst_context s 0`, so the two have to be identified, which is
+     `subst_inst` at the level of contexts.
+  2. The assembly of `branch_spine_subst_stmt` itself, which beyond the
+     transport wants three bookkeeping facts: that the substitution
+     `conv_subslet2_of_ctx_rel` produces is `mk_ctx_subst` of the branch
+     context (`context_subst_fun`, uniqueness), that `map2 set_binder_name`
+     changes only names (`PCUICSubslet.subslet_eq_context_alpha`), and the
+     second component, the conversion of `case_branch_type`'s second
+     projection to the case's own type, which is `typing_subst_congr_list2` on
+     that projection followed by the `ptm` and indices computation.
+
+Nothing in either is blocked on anything open.
+
+---
+
+## 153. The context relation instantiates, and the last brick before assembly
+
+Item 1 of section 152 is done, and one more brick with it.
+
+  * `inst_context_subst_context`: `inst_context (ss ⋅n ids) Ξ = subst_context ss 0 Ξ`.
+    Both are the same `fold_context_k` and `subst_inst` identifies the bodies;
+    this is the notational friction section 152 predicted, and it is one line.
+  * `conv_ctx_rel_inst`: a context relation INSTANTIATES.  Given
+    `conv_ctx_rel Γ Θ0 Θ1` and a `conv_subst` out of `Γ`, the two instantiated
+    contexts are related at the target.  The induction is `conv_subst_app2`
+    read as a statement about the extensions rather than about the record: at
+    each declaration the conversion is `cumulSpec0_inst` of the declaration's
+    own composed with `typing_subst_congr` on the primed side, and the two
+    typings are `type_inst` and `cs_prime`.  The one place it is not symmetric
+    is the let's BODY on the primed side, which has to be retyped at the
+    UNPRIMED type by `type_Cumul`, since that is the index
+    `All_decls_alpha_pb` prescribes.
+  * `conv_ctx_rel_subst`, the same with substitution LISTS, which is how the
+    branch contexts are written.
+  * `conv_subslet2_of_conv_subslet`: widening a `conv_subslet` to the
+    two-context form along a context relation.  This is NOT
+    `conv_subslet2_of_ctx_rel`: there the two lists are equal at the
+    assumptions and this one has two genuinely different lists, so what moves
+    is the primed entries' TYPE, from the unprimed declaration's to the primed
+    one's.  At a let the primed entry would have to be the primed BODY
+    substituted while a `conv_subslet` carries the unprimed one, so the
+    assumption context is needed, and it is available where this is used: the
+    PARAMETERS of an inductive, which the standing restriction already assumes
+    let-free.
+
+**With those, the chain to the branch contexts closes.**
+`conv_ctx_rel_subst_instance` (section 143) gives
+`conv_ctx_rel Γ ((Δp ,,, Ξbr)@[u]) ((Δp ,,, Ξbr)@[u'])` for the declared
+parameters and branch context; `All2_fold`'s append inversion cuts it at the
+parameters, leaving `conv_ctx_rel (Γ ,,, Δp@[u]) (Ξbr@[u]) (Ξbr@[u'])`;
+`conv_subslet2_of_conv_subslet` turns the parameter relation
+`construct_ind_spine_conv` returns into the two-context form; and
+`conv_ctx_rel_subst` substitutes it, giving exactly
+
+    conv_ctx_rel Γ (inst_case_context pars u Ξbr) (inst_case_context pars' u' Ξbr)
+
+which is `conv_subslet2_of_ctx_rel`'s hypothesis and hence the branch context's
+subslet.
+
+**What is left is item 2 of section 152 alone**, the assembly: `context_subst_fun`
+for the `mk_ctx_subst` identification, `subslet_eq_context_alpha` for the binder
+names `map2 set_binder_name` puts on, and the second component, the conversion
+of `case_branch_type`'s second projection to the case's own type.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
