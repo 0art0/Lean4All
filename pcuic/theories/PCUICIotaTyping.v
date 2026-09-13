@@ -39,11 +39,13 @@
       whose defining property needs only the arity equation the rule carries.
 
     - the sort at which the conclusion type has to be compared.  It is not
-      assumed: the premises of [gaps_iota_rhs] are exactly those of
-      [type_Case], so the case expression itself is well typed and validity
-      sorts its type.  Validity on this branch is [PCUICValidity.validity_mod]
-      modulo [validity_global], which is the section's first hypothesis and
-      which [cumul_typing_gaps.gaps_validity_at] reads off that record.
+      assumed, and it is no longer reached through validity either: the
+      premises of [gaps_iota_rhs] are exactly those of [type_Case], so the
+      PREDICATE's own sort is in hand, and [branch_spine_subst_stmt] sorts the
+      conclusion type at it as one of its outputs.  Section 161 of TO_REVIEW.md
+      says why nothing weaker can work: the sort a conversion is stated at is
+      rigid, so a conversion built at the predicate's sort cannot be moved to
+      whatever sort validity happens to produce.
 
     - the inversion of [tProj], for (G2e): only [type_Proj] and
       [type_Cumul] can conclude at a [tProj] subject, so the declaration, the
@@ -115,32 +117,47 @@ Set Default Goal Selector "!".
     [tConstruct ci.(ci_ind) c ui], and the two instances are only related up
     to the constructor's universe cumulativity.
 
-    The sort the conversion is compared at is an argument, not an output, so
-    that the caller can supply the one validity gives it. *)
+    The SORT the conversion is compared at used to be an argument, with a bare
+    sorting of the case's type as a premise, so that the caller could supply the
+    one validity gives it.  That made the statement UNPROVABLE, and section 161
+    of TO_REVIEW.md says why: only [cumul_Cumul] moves a [cumulSpec0]'s type
+    index and it demands a conversion between the two indices, so a conversion
+    built at the predicate's own sort cannot be moved to an arbitrary sort at
+    which the case's type happens to be typed, and the statement quantified over
+    every such sort.  The premise is therefore the PREDICATE's, [p.(preturn)]
+    sorted under the predicate context together with the case's side conditions,
+    which is exactly what [type_Case] carries and what the consumer below has in
+    hand; [ptm] is pinned to the predicate's own lambda telescope for the same
+    reason.  The sorting of the case's type becomes an OUTPUT, since a prover
+    that has the predicate context as a telescope has it anyway
+    ([PCUICValidityCase.validity_Case] builds it that way), and the consumer
+    stops appealing to validity for something the case's premises already give.
+ *)
 Definition branch_spine_subst_stmt {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ (ci : case_info) mdecl idecl cdecl c ui args p indices br ptm ss,
+  forall Γ (ci : case_info) mdecl idecl cdecl c ui args p indices br ps,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_constructor Σ (ci.(ci_ind), c) mdecl idecl cdecl ->
     Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
            : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
     eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) mdecl cdecl) ->
-    Σ ;;; Γ |- mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args])
-             : tSort ss ->
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+      typing Σ Γ ci p ps mdecl idecl indices predctx ->
     let brctxty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm c cdecl in
     let s := mk_ctx_subst brctxty.1 (List.skipn ci.(ci_npar) args) in
     subslet Σ Γ s brctxty.1
+    × (Σ ;;; Γ |- mkApps ptm
+                    (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args])
+                : tSort ps)
     × cumulSpec0 typing Σ Γ Cumul (subst0 s brctxty.2)
         (mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]))
-        (tSort ss).
+        (tSort ps).
 
 Section IotaRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-
-(** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
-    since [type_Proj] carries the typing of its conclusion type; section 120 of
-    TO_REVIEW.md.  It used to be a hypothesis here. *)
-Local Definition hvalidity : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 Context (branch_spine_subst : branch_spine_subst_stmt Σ).
 
@@ -155,12 +172,6 @@ Proof using wfΣ branch_spine_subst.
     as [cdecl [hcdecl hbrdata]].
   cbn in hbrdata.
   destruct hbrdata as [halpha [hwfbrctx [hbody _]]].
-  (* the case expression is well typed by exactly the premises at hand, so
-     validity sorts the type the goal asks for *)
-  assert (hcase : Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ci.(ci_ind) c ui) args) brs
-                  : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args])).
-  { eapply type_Case; try eassumption. split; eassumption. }
-  destruct (validity_mod hvalidity hcase) as (_ & ss & hss & _). cbn in hss.
   (* the branch context and the context [iota_red] expands lets in are equal *)
   pose proof (case_branch_context_eq (ci := ci.(ci_ind)) (mdecl := mdecl)
                 (cdecl := cdecl) (p := p) (br := br) halpha) as hctxeq.
@@ -174,10 +185,11 @@ Proof using wfΣ branch_spine_subst.
   { apply mk_ctx_subst_spec.
     rewrite hbrctx /inst_case_branch_context inst_case_context_assumptions.
     rewrite List.length_skipn hargs. lia. }
-  (* the spine hypothesis *)
-  destruct (branch_spine_subst Γ ci mdecl idecl cdecl c ui args p indices br ptm ss
-              (conj isdecl hcdecl) hc hargs halpha hss) as [hsub hconv].
-  cbn zeta in hsub, hconv.
+  (* the spine hypothesis, which now sorts the case's type itself *)
+  destruct (branch_spine_subst Γ ci mdecl idecl cdecl c ui args p indices br ps
+              (conj isdecl hcdecl) hc hargs halpha hret hside)
+    as (hsub & hss & hconv).
+  cbn zeta in hsub, hss, hconv.
   (* [iota_red] is the substitution of [s] into the branch body *)
   assert (hiota : iota_red ci.(ci_npar) p args br = subst0 s (bbody br)).
   { rewrite /iota_red -hbrctx.

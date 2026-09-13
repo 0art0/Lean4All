@@ -1914,6 +1914,69 @@ Proof using Type.
       constructor; [exact (ih _ _ _ h hb)|exact t0|exact t1|exact c].
 Qed.
 
+(** Splitting a one-context relation at a block, the inverse of
+    [conv_subslet2_app] and the analogue of [PCUICSubslet.subslet_app_inv].  The
+    outer block CANNOT come back as a one-context relation: the two sides'
+    entries are typed at the same declaration, but once the inner block is
+    substituted the left uses the left substitution and the right the right, so
+    the two types part company and what is left is a [conv_subslet2].  The
+    conversion stays at the LEFT type, which is exactly the index that relation
+    prescribes. *)
+Lemma conv_subslet_app_inv {Γ} (Δ Δ' : context) {s s'} :
+  conv_subslet Γ s s' (Δ ,,, Δ') ->
+  conv_subslet Γ (skipn #|Δ'| s) (skipn #|Δ'| s') Δ
+  × conv_subslet2 Γ (firstn #|Δ'| s) (firstn #|Δ'| s')
+      (subst_context (skipn #|Δ'| s) 0 Δ') (subst_context (skipn #|Δ'| s') 0 Δ').
+Proof using Type.
+  intro h. split; [exact (conv_subslet_skipn Δ Δ' h)|].
+  induction Δ' as [|d Δ' ih] in s, s', h |- *; cbn.
+  - constructor.
+  - depelim h.
+    + (* an assumption *)
+      pose proof (el := subslet_length (conv_subslet_left h)).
+      pose proof (er := subslet_length (conv_subslet_right h)).
+      rewrite app_context_length in el, er.
+      rewrite !skipn_S !subst_context_snoc0. cbn [firstn].
+      assert (elf : #|firstn #|Δ'| s0| = #|Δ'|) by (rewrite length_firstn; lia).
+      assert (erf : #|firstn #|Δ'| s'0| = #|Δ'|) by (rewrite length_firstn; lia).
+      assert (eb : forall x, subst0 s0 x
+                             = subst0 (firstn #|Δ'| s0)
+                                 (subst (skipn #|Δ'| s0) #|Δ'| x)).
+      { intro x. rewrite -{1}(firstn_skipn #|Δ'| s0).
+        rewrite (subst_app_simpl' _ _ 0 x #|Δ'| (eq_sym elf)). reflexivity. }
+      assert (eb' : forall x, subst0 s'0 x
+                              = subst0 (firstn #|Δ'| s'0)
+                                  (subst (skipn #|Δ'| s'0) #|Δ'| x)).
+      { intro x. rewrite -{1}(firstn_skipn #|Δ'| s'0).
+        rewrite (subst_app_simpl' _ _ 0 x #|Δ'| (eq_sym erf)). reflexivity. }
+      rewrite !eb in t, c. rewrite !eb' in t0.
+      cbn [subst_decl map_decl].
+      exact (conv_subslet2_ass Γ _ _ _ _ _ _ _ _ _ _ (ih _ _ h) t t0 c).
+    + (* a definition: the two BODIES are the same declaration's, so the two
+         entries differ only through the substitution *)
+      pose proof (el := subslet_length (conv_subslet_left h)).
+      pose proof (er := subslet_length (conv_subslet_right h)).
+      rewrite app_context_length in el, er.
+      rewrite !skipn_S !subst_context_snoc0. cbn [firstn].
+      assert (elf : #|firstn #|Δ'| s0| = #|Δ'|) by (rewrite length_firstn; lia).
+      assert (erf : #|firstn #|Δ'| s'0| = #|Δ'|) by (rewrite length_firstn; lia).
+      assert (eb : forall x, subst0 s0 x
+                             = subst0 (firstn #|Δ'| s0)
+                                 (subst (skipn #|Δ'| s0) #|Δ'| x)).
+      { intro x. rewrite -{1}(firstn_skipn #|Δ'| s0).
+        rewrite (subst_app_simpl' _ _ 0 x #|Δ'| (eq_sym elf)). reflexivity. }
+      assert (eb' : forall x, subst0 s'0 x
+                              = subst0 (firstn #|Δ'| s'0)
+                                  (subst (skipn #|Δ'| s'0) #|Δ'| x)).
+      { intro x. rewrite -{1}(firstn_skipn #|Δ'| s'0).
+        rewrite (subst_app_simpl' _ _ 0 x #|Δ'| (eq_sym erf)). reflexivity. }
+      rewrite !eb in t, c. rewrite !eb' in t0.
+      rewrite (eb b) (eb' b).
+      cbn [subst_decl map_decl].
+      rewrite (eb' b) in c.
+      exact (conv_subslet2_def Γ _ _ _ _ _ _ _ _ _ _ (ih _ _ h) t t0 c).
+Qed.
+
 (** The relation is SYMMETRIC.  Its conversions are stated at the UNPRIMED
     context and, at a let, at the UNPRIMED declaration's type, so reversing it
     moves both: the conversion travels along the relation the induction

@@ -73,7 +73,7 @@ From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICNormal PCUICAlgoConv
      PCUICContextSubst
      PCUICCasePredicate PCUICIotaTyping PCUICAbstractInstance PCUICSigmaCalculus
      PCUICRenameTyp PCUICWfUniverses PCUICValidityCase PCUICValidityCtor
-     PCUICCongrRight
+     PCUICCongrRight PCUICProjTypeValid PCUICWeakeningTyp
      PCUICClosed
      PCUICConstructSpine.
 
@@ -2202,6 +2202,283 @@ Proof using Type.
   - exact h.
   - exact (cts_cumul Γ T T' sT _ _ U hT hc (ih h)).
   - exact (cts_cons Γ na A B sT hd hd' _ _ U hprod hconv (ih h)).
+Qed.
+
+(* ========================================================================== *)
+(** * The PREDICATE context                                                    *)
+(*                                                                            *)
+(*  The predicate context is [ind_predicate_context] instantiated at the        *)
+(*  case's parameters and instance, exactly as the branch context is            *)
+(*  [cstr_branch_context] instantiated at them, so sections 152 to 159 replay    *)
+(*  for it.  They replay MORE CHEAPLY: the inductive's telescope is typed in    *)
+(*  the declaration's environment with NO arities context and no [inds]         *)
+(*  substitution, which is precisely what the hypothesis every consumer here    *)
+(*  already carries says, so the split at the parameters is                     *)
+(*  [subst_instance_app_ctx] and needs neither closedness nor                   *)
+(*  [ctor_telescope_split].                                                     *)
+(* ========================================================================== *)
+
+(** The INDEX part of the predicate context, at the constructor's parameters and
+    instance against the case's.  This is section 154's chain for the inductive's
+    telescope instead of the constructor's. *)
+Theorem pred_ctx_indices_rel (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  conv_ctx_rel (Σ := Σ) Γ
+    (inst_case_context (firstn (ind_npars mdecl) args) u (ind_indices idecl))
+    (inst_case_context pars1 u' (ind_indices idecl)).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (cu & cu' & hui & hconvp & _).
+  assert (look : lookup_env Σ.1 (inductive_mind ind)
+                 = Some (InductiveDecl mdecl)).
+  { pose proof (hd := declc.p1.p1).
+    unshelve eapply declared_minductive_to_gen in hd; tea. }
+  (* the whole telescope, at the two instances, cut at the parameters *)
+  pose proof (hrel := conv_ctx_rel_subst_instance
+                        (ind_params mdecl ,,, ind_indices idecl) look wfΞ cu cu'
+                        hui wfΓ).
+  rewrite !PCUICUnivSubstitutionConv.subst_instance_app_ctx in hrel.
+  set (Pu := (ind_params mdecl)@[u]) in *.
+  set (Pu' := (ind_params mdecl)@[u']) in *.
+  set (Iu := (ind_indices idecl)@[u]) in *.
+  set (Iu' := (ind_indices idecl)@[u']) in *.
+  assert (elen : #|Iu| = #|Iu'|) by (subst Iu Iu'; now len).
+  destruct (All2_fold_app_inv Pu Pu' Iu Iu' elen hrel) as [hrelp hrelb0].
+  assert (hrelb : conv_ctx_rel (Σ := Σ) (Γ ,,, Pu) Iu Iu').
+  { eapply All2_fold_impl; [exact hrelb0|].
+    intros Ξ0r Ξ1r d0 d1 hd. rewrite -app_context_assoc. exact hd. }
+  (* well formedness at the two instances *)
+  assert (wfIu : wf_local Σ (Γ ,,, Pu ,,, Iu)).
+  { pose proof (h := wf_local_subst_instance_decl Σ
+                       (ind_params mdecl ,,, ind_indices idecl)
+                       (inductive_mind ind) (InductiveDecl mdecl) u wfΣ look
+                       wfΞ cu).
+    rewrite PCUICUnivSubstitutionConv.subst_instance_app_ctx in h.
+    pose proof (h2 := wf_local_weaken wfΓ h).
+    now rewrite app_context_assoc in h2. }
+  assert (wfIu' : wf_local Σ (Γ ,,, Pu' ,,, Iu')).
+  { pose proof (h := wf_local_subst_instance_decl Σ
+                       (ind_params mdecl ,,, ind_indices idecl)
+                       (inductive_mind ind) (InductiveDecl mdecl) u' wfΣ look
+                       wfΞ cu').
+    rewrite PCUICUnivSubstitutionConv.subst_instance_app_ctx in h.
+    pose proof (h2 := wf_local_weaken wfΓ h).
+    now rewrite app_context_assoc in h2. }
+  assert (wfPu : wf_local Σ (Γ ,,, Pu)).
+  { apply All_local_env_app_inv in wfIu as [w wrel]. exact w. }
+  assert (wfPu' : wf_local Σ (Γ ,,, Pu')).
+  { apply All_local_env_app_inv in wfIu' as [w wrel]. exact w. }
+  (* the parameters, widened to the two-context form *)
+  assert (hassPu : assumption_context Pu)
+    by (subst Pu; exact (assumption_context_subst_instance u _ hassp)).
+  assert (hcs2p : conv_subslet2 (Σ := Σ) Γ
+                    (List.rev (firstn (ind_npars mdecl) args))
+                    (List.rev pars1) Pu Pu')
+    by exact (conv_subslet2_of_conv_subslet Pu Pu' wfΓ wfPu hassPu hrelp hconvp).
+  assert (hccp : cumul_ctx Σ (Γ ,,, Pu') (Γ ,,, Pu))
+    by exact (conv_ctx_rel_to_cumul_ctx_rev wfΓ wfPu' hrelp).
+  assert (hccp' : cumul_ctx Σ (Γ ,,, Pu) (Γ ,,, Pu'))
+    by exact (conv_ctx_rel_to_cumul_ctx wfΓ hrelp).
+  assert (wfmix : wf_local Σ (Γ ,,, Pu ,,, Iu'))
+    by exact (fst (context_cumulativity_wf_local hccp' wfPu wfIu')).
+  exact (conv_ctx_rel_subst Iu Iu' wfΓ wfPu wfPu' wfIu wfmix hccp hcs2p hrelb).
+Qed.
+
+(** ** The [ctx_inst] bridge
+
+    [on_cindices] presents the declared indices as a [ctx_inst] over the
+    REVERSED index telescope, and that walk substitutes the preceding entries one
+    at a time, by [subst_telescope].  What a consumer of an index's TYPE needs is
+    the other presentation: the telescope's own declaration with the whole
+    accumulated substitution applied, which is what [subslet_nth_error] reads off
+    a [subslet].  [PCUICCasePredicate.ctx_inst_context_subst] and
+    [ctx_inst_subslet] are the bridge between the two, and the one thing they ask
+    for that this branch did not have is the [wf_local] of the index telescope
+    LIFTED over the constructor's arguments, which is [weakening_wf_local] of the
+    standing hypothesis past [cstr_args]. *)
+Lemma ind_indices_wf_local_lift {ind k mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local (Σ.1, ind_universes mdecl)
+    (arities_context (ind_bodies mdecl) ,,, ind_params mdecl ,,, cstr_args cdecl
+       ,,, lift_context #|cstr_args cdecl| 0 (ind_indices idecl)).
+Proof using wfΣ.
+  intros declc wfΞ.
+  assert (wfi : wf_local (Σ.1, ind_universes mdecl)
+                  (arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+                     ,,, ind_indices idecl)).
+  { pose proof (h := weaken_wf_local (Σ := (Σ.1, ind_universes mdecl))
+                       (arities_context (ind_bodies mdecl))
+                       (wf_arities_context declc.p1.p1) wfΞ).
+    now rewrite app_context_assoc in h. }
+  exact (weakening_wf_local (Σ := (Σ.1, ind_universes mdecl))
+           (Γ := arities_context (ind_bodies mdecl) ,,, ind_params mdecl)
+           (Γ' := ind_indices idecl) (Γ'' := cstr_args cdecl)
+           wfi (ctor_decl_wf_local declc)).
+Qed.
+
+(** The declared indices, as a substitution for the inductive's index telescope
+    lifted over the constructor's arguments.  Every index's TYPE is then the
+    telescope's own, by [PCUICSubslet.subslet_nth_error], which is the
+    presentation [cumul_App] and the [conv_subslet]s want. *)
+Theorem cstr_indices_spine {ind k mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  ∑ σ,
+    context_subst (lift_context #|cstr_args cdecl| 0 (ind_indices idecl))
+      (cstr_indices cdecl) σ
+    × subslet (Σ.1, ind_universes mdecl)
+        (arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+           ,,, cstr_args cdecl)
+        σ (lift_context #|cstr_args cdecl| 0 (ind_indices idecl)).
+Proof using wfΣ.
+  intros declc wfΞ.
+  destruct (on_declared_constructor declc) as [[oni oib] [cunivs [_ onc]]].
+  assert (ci1 : ctx_inst (typing (Σ.1, ind_universes mdecl))
+                  (arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+                     ,,, cstr_args cdecl)
+                  (cstr_indices cdecl)
+                  (List.rev (lift_context #|cstr_args cdecl| 0
+                               (ind_indices idecl)))).
+  { eapply ctx_inst_impl; [exact onc.(on_cindices)|].
+    intros t T h. exact (unlift_TermTyp h). }
+  exists (ctx_inst_sub ci1).
+  split; [exact (ctx_inst_context_subst ci1)|].
+  exact (ctx_inst_subslet (ind_indices_wf_local_lift declc wfΞ) ci1).
+Qed.
+
+(** A [context_subst] survives a substitution.  This is the half of upstream's
+    [PCUICSpine.spine_subst_subst] that needs no typing: the relation reads only
+    the DEFINITIONS, and at one of them the two sides agree by [distr_subst],
+    the accumulated list having the length of the context. *)
+Lemma context_subst_subst_image (ss : list term) (Δ : context) {args σ} :
+  context_subst Δ args σ ->
+  context_subst (subst_context ss 0 Δ) (map (subst0 ss) args) (map (subst0 ss) σ).
+Proof using Type.
+  induction 1 as [|Δ args σ na t a h ih|Δ args σ na b t h ih].
+  - constructor.
+  - rewrite subst_context_snoc0 map_app. cbn [map].
+    exact (context_subst_ass _ _ _ na (subst ss #|Δ| t) (subst0 ss a) ih).
+  - pose proof (elen := context_subst_length h).
+    rewrite subst_context_snoc0. cbn [map].
+    rewrite (distr_subst ss σ b 0) Nat.add_0_r -elen.
+    exact (context_subst_def _ _ _ na (subst ss #|Δ| b) (subst ss #|Δ| t) ih).
+Qed.
+
+(** ** The arithmetic
+
+    Two cancellations identify the two presentations of the index telescope's
+    types, and they cancel for two different reasons.  The ARGUMENT block of the
+    substitution cancels against the [lift_context #|cstr_args|] that
+    [on_cindices] carries: the lift is exactly what that block jumps over, which
+    is why the invariant lifts at all.  The [inds] block cancels by CLOSEDNESS:
+    [ind_indices] is typed under [ind_params] alone, so it mentions no inductive
+    body and the block sits above every variable it has. *)
+Lemma subst_app_lift_cancel (ss rest : list term) k t :
+  subst (ss ++ rest) k (lift #|ss| k t) = subst rest k t.
+Proof using Type.
+  assert (e : #|ss| = (#|map (lift0 #|rest|) ss| + 0)%nat)
+    by (rewrite length_map; lia).
+  rewrite subst_app_decomp {}e.
+  rewrite (simpl_subst_rec t (map (lift0 #|rest|) ss) 0 k k ltac:(lia) ltac:(lia)).
+  now rewrite lift0_id.
+Qed.
+
+Lemma subst_context_lift_cancel (ss rest : list term) (Ξ : context) :
+  subst_context (ss ++ rest) 0 (lift_context #|ss| 0 Ξ) = subst_context rest 0 Ξ.
+Proof using Type.
+  rewrite /subst_context /lift_context fold_context_k_compose.
+  apply fold_context_k_ext. intros k t. cbn.
+  apply subst_app_lift_cancel.
+Qed.
+
+Lemma subst_app_closed_cancel (l l' : list term) k t :
+  closedn (k + #|l|) t -> subst (l ++ l') k t = subst l k t.
+Proof using Type.
+  intro hcl. rewrite subst_app_simpl. now rewrite (subst_closedn l' _ t hcl).
+Qed.
+
+Lemma subst_context_app_closed (l l' : list term) (Ξ : context) :
+  closedn_ctx #|l| Ξ ->
+  subst_context (l ++ l') 0 Ξ = subst_context l 0 Ξ.
+Proof using Type.
+  induction Ξ as [|d Ξ ih]; [reflexivity|].
+  rewrite closedn_ctx_cons => /andb_and [hΞ hd].
+  rewrite !subst_context_snoc0 (ih hΞ). f_equal.
+  destruct d as [na [b|] T]; cbn in hd |- *; rewrite /subst_decl /map_decl /=.
+  - move: hd => /andb_and [hb hT]. f_equal; [f_equal|].
+    + apply subst_app_closed_cancel. rewrite Nat.add_comm. exact hb.
+    + apply subst_app_closed_cancel. rewrite Nat.add_comm. exact hT.
+  - f_equal. apply subst_app_closed_cancel. rewrite Nat.add_comm. exact hd.
+Qed.
+
+(** An instance commutes with a lift of the context, which is how the consumer
+    meets the telescope: [cstr_indices_spine] lifts in the DECLARATION's
+    environment and the instance is applied afterwards. *)
+Lemma subst_instance_lift_context u n k (Ξ : context) :
+  subst_instance u (lift_context n k Ξ) = lift_context n k (subst_instance u Ξ).
+Proof using Type.
+  rewrite /lift_context !fold_context_k_alt /subst_instance
+          /subst_instance_context /map_context map_mapi mapi_map.
+  apply mapi_ext. intros i d. len.
+  destruct d as [na [b|] T]; rewrite /lift_decl /map_decl /=; f_equal; cbn;
+    now rewrite subst_instance_lift.
+Qed.
+
+(** The two cancellations at once, which is the identity section 164 left. *)
+Corollary subst_context_lift_app_closed (ss pars inds0 : list term) (Ξ : context) :
+  closedn_ctx #|pars| Ξ ->
+  subst_context ((ss ++ pars) ++ inds0) 0 (lift_context #|ss| 0 Ξ)
+  = subst_context pars 0 Ξ.
+Proof using Type.
+  intro hcl.
+  rewrite -app_assoc subst_context_lift_cancel.
+  exact (subst_context_app_closed pars inds0 Ξ hcl).
+Qed.
+
+(** And at the inductive's index telescope, where the closedness is the standing
+    hypothesis read through [closedn_ctx_app]. *)
+Corollary ind_indices_subst_presentations {mdecl idecl} (u : Instance.t)
+    (ss pars inds0 : list term) :
+  closed_ctx (ind_params mdecl ,,, ind_indices idecl) ->
+  #|pars| = #|ind_params mdecl| ->
+  subst_context ((ss ++ pars) ++ inds0) 0
+    (lift_context #|ss| 0 ((ind_indices idecl)@[u]))
+  = subst_context pars 0 ((ind_indices idecl)@[u]).
+Proof using Type.
+  intros hcl hlen.
+  apply subst_context_lift_app_closed.
+  rewrite closedn_subst_instance_context hlen.
+  move: hcl. rewrite closedn_ctx_app => /andb_and [_ h].
+  now rewrite Nat.add_0_l in h.
+Qed.
+
+(** The identity in the shape the consumer meets it: the DECLARATION's
+    presentation of the index telescope, instantiated and substituted, IS the
+    inductive's telescope at the case's parameters.  This is the whole of what
+    section 164 left, and it holds with no hypothesis about conversion and no
+    axiom. *)
+Corollary ind_indices_presentations {mdecl idecl} (u : Instance.t)
+    (ss pars inds0 : list term) :
+  closed_ctx (ind_params mdecl ,,, ind_indices idecl) ->
+  #|pars| = #|ind_params mdecl| ->
+  subst_context ((ss ++ pars) ++ inds0) 0
+    (subst_instance u (lift_context #|ss| 0 (ind_indices idecl)))
+  = subst_context pars 0 ((ind_indices idecl)@[u]).
+Proof using Type.
+  intros hcl hlen.
+  rewrite subst_instance_lift_context.
+  exact (ind_indices_subst_presentations u ss pars inds0 hcl hlen).
 Qed.
 
 End ChainProdInj.

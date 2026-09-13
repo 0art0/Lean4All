@@ -8253,6 +8253,227 @@ already at the right type once the telescope is the predicate's.
 
 ---
 
+## 162. SPEC CHANGE: `branch_spine_subst_stmt` takes the predicate, not a sort
+
+The decision of section 161 is carried out. `branch_spine_subst_stmt` of
+PCUICIotaTyping.v changes as follows.
+
+**Out.** The parameters `ptm` and `ss`, and the premise
+
+    Σ ;;; Γ |- mkApps ptm (indices ++ [scrutinee]) : tSort ss
+
+**In.** A sort `ps`, with `predctx` and `ptm` pinned to the case's own
+
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+
+and the two premises `type_Case` carries about the predicate,
+
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps
+    case_side_conditions ... Σ Γ ci p ps mdecl idecl indices predctx
+
+**And the sorting becomes an OUTPUT**, alongside the two components the
+statement already had:
+
+    Σ ;;; Γ |- mkApps ptm (indices ++ [scrutinee]) : tSort ps
+
+**Why.** Section 161: only `cumul_Cumul` moves a `cumulSpec0`'s type index, and
+it demands a `Cumul` conversion between the two indices. A conversion built at
+the predicate's own sort therefore cannot be moved to an arbitrary sort at which
+the case's type happens to be typed, and the old statement quantified over every
+such sort. It was not provable. With the predicate's premises in hand the
+statement is about one sort, the predicate's, and a prover that has the predicate
+context as a TELESCOPE, which is what the assembly needs anyway, produces the
+sorting for free: `PCUICValidityCase.validity_Case` already builds exactly it,
+from exactly these premises.
+
+**What it costs the consumer: nothing, and it removes an appeal to validity.**
+`iota_rhs_typing` proves (G2a) from the premises of `type_Case`, so it has `ps`,
+the predicate's sorting and the side conditions in hand and passes them straight
+through. It used to build the case expression's own typing and run validity on it
+only to reach a sort; both are gone, and with them the file's use of
+`validity_global_of`. The header's account of what (G2a) assumes is corrected in
+place.
+
+**Everything still builds**, `make pcuic` and `make safechecker`, and nothing
+else moved: `IotaRhsStatement` is unchanged, so `cumul_typing_gaps`'s
+`gaps_branch_spine` field and its two consumers, `PCUICCumulTyping` and
+`Conversion/PCUICWhredSR`, are untouched.
+
+**What is left.** Exactly what section 161 named, and now with nothing in the
+statement's way: the index conversions at the predicate context's types,
+`conv_subslet Γ (List.rev (indices ++ [scrutinee])) (List.rev (IDX ++ [C1]))
+predctx`, which is sections 152 to 159 replayed for the inductive's telescope;
+then `conv_arity_spine_of_conv_subslet` and
+`PCUICValidityCase.arity_spine_it_mkProd_or_LetIn_sort` close the assembly at
+`tSort ps`, which is now the sort the statement asks for.
+
+---
+
+## 163. The predicate context
+
+Sections 152 to 159 replay for the predicate context, and more cheaply than for
+the branch context. The predicate context is `ind_predicate_context`
+instantiated at the case's parameters and instance, exactly as the branch context
+is `cstr_branch_context` instantiated at them, and none of the machinery cares
+which declared context it is handed. What makes it cheaper is that the
+INDUCTIVE's telescope is typed in the declaration's environment with NO arities
+context and no `inds` substitution, which is exactly what the hypothesis every
+consumer already carries says. So there is no `ctor_telescope_split` and no
+closedness of the parameters to establish: the split at the parameters is
+`subst_instance_app_ctx`.
+
+  * `pred_ctx_indices_rel`: the INDEX part of the predicate context, at the
+    constructor's parameters and instance against the case's, is a
+    `conv_ctx_rel`. `conv_ctx_rel_subst_instance` (section 143) gives the whole
+    telescope at the two instances, `All2_fold_app_inv` cuts it at the
+    parameters, `conv_subslet2_of_conv_subslet` widens the parameter relation
+    that `branch_ctx_conv_subslet2` now returns, and `conv_ctx_rel_subst`
+    (section 153) substitutes it.
+  * `conv_subslet_app_inv` in `Typing/PCUICSubstCongr.v`: splitting a
+    ONE-context relation at a block, the inverse of `conv_subslet2_app` and the
+    analogue of `PCUICSubslet.subslet_app_inv`. The outer block CANNOT come back
+    as a one-context relation, and that is the content of the lemma: the two
+    sides' entries are typed at the same declaration, but once the inner block is
+    substituted the left uses the left substitution and the right the right, so
+    the two types part company and what is left is a `conv_subslet2`. The
+    conversion stays at the LEFT type, which is the index that relation
+    prescribes. This is what makes the INDEX block of the relation
+    `construct_ind_spine_conv` returns reachable at all: `conv_subslet_skipn`
+    keeps the parameters and throws that block away.
+
+**The one fact still missing, stated exactly.** Write `I0` for the constructor's
+own indices, `I1` for the branch type's (the same declared indices at the case's
+parameters and instance) and `I2` for the case's `indices`. Section 160 relates
+`I0` to `I1` at the DECLARATION's types, the ones `on_cindices` prescribes;
+`construct_ind_spine_conv` relates `I0` to `I2` at the INDUCTIVE's telescope
+types. Composing them needs the two presentations of the type of `I0` identified,
+and `cumul_App` then needs the result at a THIRD, the predicate context's. All
+three are the inductive's index telescope with the parameters and the preceding
+indices substituted, reached by different routes, so what is needed is a
+SYNTACTIC IDENTITY and not a conversion:
+
+    the type at which [on_cindices] types the j-th declared index, instantiated
+    and substituted, IS the type the inductive's index telescope prescribes for
+    the j-th entry under the accumulated substitution.
+
+It is the `ctx_inst`-versus-`context_subst` bridge, upstream's
+`ctx_inst_spine_subst` and the `cstr_indices` half of `wf_case_branch_type`: one
+side counts with `subst_telescope` and a `lift_context #|cstr_args|`, the other
+with `subst_context` and the accumulated list, and the lift is exactly what the
+argument block of the substitution jumps over. Nothing about conversion or about
+the specification enters, and no new assumption is needed; it is bookkeeping, and
+it is the whole of what is left.
+
+---
+
+## 164. The `ctx_inst` bridge
+
+The bridge of section 163 is crossed.
+
+  * `ind_indices_wf_local_lift`: the inductive's index telescope, LIFTED over the
+    constructor's arguments, is well formed in the declaration's own environment.
+    This is `weakening_wf_local` of the standing hypothesis past `cstr_args`,
+    with `wf_arities_context` and `weaken_wf_local` putting the arities
+    underneath and `ctor_decl_wf_local` (section 160) supplying the other half.
+    It is the one thing the bridge needed and this branch did not have.
+  * `cstr_indices_spine`: the declared indices ARE a substitution for that
+    telescope, both as a `context_subst` and as a `subslet`.
+    `PCUICCasePredicate.ctx_inst_context_subst` and `ctx_inst_subslet` do the
+    work; `ctx_inst_impl` maps `on_cindices`'s bundled predicate to plain typing
+    through `unlift_TermTyp`.
+
+**Why this is the bridge.** `on_cindices` presents the indices as a `ctx_inst`
+over the REVERSED telescope, and that walk substitutes the preceding entries one
+at a time, by `subst_telescope`; so the type it gives the j-th index is a
+`subst_telescope` iterate, which matches nothing else in the development. Read as
+a `subslet`, the SAME data gives each index's type as the telescope's own
+declaration under the whole accumulated substitution, by
+`PCUICSubslet.subslet_nth_error` — `subst0 (skipn (S n) σ) (decl_type decl)`,
+which is the presentation `cumul_App` and every `conv_subslet` in sections 152 to
+163 use. The two presentations are the same data read two ways, and that is all
+the bridge is.
+
+  * `context_subst_subst_image`: and the reading survives a substitution. This is
+    the half of upstream's `PCUICSpine.spine_subst_subst` that needs no typing at
+    all: `context_subst` reads only the DEFINITIONS, and at one of them the two
+    sides agree by `distr_subst`, the accumulated list having the length of the
+    context.
+
+**What is left, and it is arithmetic.** To identify route A's index types (the
+inductive's telescope at the constructor's instance, from
+`construct_ind_spine_conv` split by `conv_subslet_app_inv`) with route B's (the
+declaration's, now the telescope's own by `cstr_indices_spine`), the
+substitution `(ss0 ++ List.rev pars0) ++ inds` has to be pushed through, and its
+two outer blocks cancel for two different reasons:
+
+  * the ARGUMENT block `ss0` cancels against the `lift_context #|cstr_args|`, by
+    `simpl_subst_rec` at the telescope's own level: the lift is exactly what the
+    argument block jumps over, which is why `on_cindices` lifts at all;
+  * the `inds` block acts trivially because `ind_indices` mentions no inductive
+    body, being typed under `ind_params` alone, which is what the standing
+    hypothesis says; so it goes by closedness, as it did for the parameters in
+    `ctor_telescope_split` (section 154).
+
+What then remains of the parameters is `List.rev pars0`, which is route A's
+substitution exactly. Nothing here touches conversion or the specification.
+
+---
+
+## 165. The arithmetic
+
+Section 164's two cancellations are proved, and with them the identity that was
+the whole of what the branch type's index entries were waiting on. Everything
+here is pure syntax: `Print Assumptions` on the last of them reports NO axioms at
+all, not even the guard condition.
+
+  * `subst_app_lift_cancel`: `subst (ss ++ rest) k (lift #|ss| k t) = subst rest k t`.
+    The lift moves every free variable past the first block, so that block is
+    never reached. `subst_app_decomp` peels it off and `simpl_subst_rec` is
+    exactly the statement that a lift of the substitution's own length is undone,
+    leaving `lift 0`.
+  * `subst_context_lift_cancel`: the same at a context, by
+    `fold_context_k_compose` and `fold_context_k_ext`, the two folds being at the
+    same index.
+  * `subst_app_closed_cancel`: `closedn (k + #|l|) t -> subst (l ++ l') k t = subst l k t`.
+    `subst_app_simpl` splits the list and `subst_closedn` kills the outer block.
+  * `subst_context_app_closed`: the same at a context, by induction, the
+    per-declaration closedness being what `closedn_ctx` states at exactly the
+    level `subst_context` substitutes at.
+  * `subst_instance_lift_context`, since the consumer meets the telescope with the
+    lift INSIDE the instance: `cstr_indices_spine` lifts in the declaration's
+    environment and the instance is applied afterwards.
+
+**The identity.** `ind_indices_presentations`:
+
+    closed_ctx (ind_params mdecl ,,, ind_indices idecl) ->
+    #|pars| = #|ind_params mdecl| ->
+    subst_context ((ss ++ pars) ++ inds0) 0
+      (subst_instance u (lift_context #|ss| 0 (ind_indices idecl)))
+    = subst_context pars 0 ((ind_indices idecl)@[u])
+
+The left is the DECLARATION's presentation of the index telescope, the one
+`on_cindices` lifts over the constructor's arguments, instantiated and
+substituted by the whole of `(ss0 ++ List.rev pars0) ++ inds`. The right is the
+INDUCTIVE's telescope at the case's parameters, which is what
+`construct_ind_spine_conv` and the predicate context speak in. The argument block
+goes by the lift, the `inds` block by closedness, and what is left of the
+substitution is the parameters alone.
+
+**What is left is gluing, and no new fact.** The conversions of section 160 have
+to be restated with `cstr_indices_spine`'s typings, which give each index's type
+as the telescope's own declaration rather than as a `subst_telescope` iterate;
+then pushing the substitution through is `distr_subst`, and identifying the
+accumulated prefix with the one `construct_ind_spine_conv` carries is uniqueness
+of `context_subst` (`context_subst_fun`) applied to `context_subst_subst_image`.
+Both sides are then literally the same `conv_subslet` over
+`inst_case_context pars0 u (ind_indices idecl)`, `cumul_Trans` composes at that
+index, and `pred_ctx_indices_rel` (section 163) carries the result to the
+predicate context, where `conv_arity_spine_of_conv_subslet` and
+`arity_spine_it_mkProd_or_LetIn_sort` close the assembly at `tSort ps`.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
