@@ -1117,6 +1117,8 @@ Theorem construct_ind_spine_conv (hsp : telescope_chain_app Σ)
          = it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
       × context_subst Δ args s
       × (#|l| = context_assumptions (ind_params mdecl ,,, ind_indices idecl))
+      × (firstn (ind_npars mdecl) (map (subst0 s) l)
+         = firstn (ind_npars mdecl) args)
       × cmp_universe_instance (compare_universe Σ Conv) u u'
       × (((u' = u) × (args' = map (subst0 s) l))
          + (consistent_instance_ext Σ (ind_universes mdecl) u
@@ -1136,7 +1138,8 @@ Proof using wfΣ gaps hO8Ty hO3 hSort hRelExcl.
   unshelve epose proof (dg0 := declared_constructor_to_gen declc0); eauto.
   destruct (declared_constructor_inj dg dg0) as (emd & eid & ecd).
   subst mdecl0 idecl0 cdecl0.
-  destruct (type_of_constructor_shape (u := u) declc) as (Δ & l & heq & hassΔ & hlenl).
+  destruct (type_of_constructor_shape (u := u) declc)
+    as (Δ & l & heq & hassΔ & hlenl & hpars).
   rewrite heq in sp.
   (* the residual telescope is exhausted of assumptions *)
   pose proof (ch0 := ch).
@@ -1153,6 +1156,7 @@ Proof using wfΣ gaps hO8Ty hO3 hSort hRelExcl.
     rewrite -(onNpars oni) -(cstr_indices_length declc). lia. }
   split; [exact hindeq|].
   exists Δ, l, s. split; [exact heq|]. split; [exact hcs|]. split; [exact hlenl0|].
+  split; [exact (hpars args s hcs)|].
   assert (hlen0 : #|map (subst0 s) l|
                   = context_assumptions (ind_params mdecl ,,, ind_indices idecl))
     by (rewrite length_map; exact hlenl0).

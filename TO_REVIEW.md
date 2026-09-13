@@ -7484,6 +7484,48 @@ Step 4 is then the substantive use of the congruence and is unchanged.
 
 ---
 
+## 148. Step 3 closed: the constructor's conclusion parameters ARE its first
+## arguments
+
+`PCUICConstructSpine.type_of_constructor_shape` now carries a fourth
+component:
+
+    forall args s, context_subst Δ args s ->
+      firstn (ind_npars mdecl) (map (subst0 s) l) = firstn (ind_npars mdecl) args
+
+that is, once the spine's substitution is applied to the declared conclusion,
+its parameter segment is exactly the first `ind_npars` entries of the
+constructor's argument spine. That is the identification upstream's
+`Construct_Ind_ind_eq` performs and the last piece of step 3.
+
+**The computation, in four moves.** The conclusion's parameter spine is
+`to_extended_list_k (ind_params mdecl) #|cstr_args cdecl|`, and the two
+substitutions sitting on it are the identity: the universe instance because its
+entries are `tRel`s (`map_subst_instance_to_extended_list_k`, proved beside it
+by the same `to_extended_list_k_spec` trick as
+`map_subst_to_extended_list_k_lt`), and the `inds` substitution because those
+`tRel`s are all below its threshold (`map_subst_to_extended_list_k_lt`). Then
+`context_subst_app` splits the spine's substitution at the parameters,
+`context_subst_subst_to_extended_list_k` reads the parameter half back as
+`firstn (ind_npars mdecl) args`, and `subst_lift0_skipn` (also new: substituting
+past a lift drops the part of the substitution the lift jumped over) bridges the
+`#|cstr_args cdecl|` that the conclusion sits under. `to_extended_list_k` itself
+survives both the instance and the `inds` substitution, by
+`to_extended_list_k_subst` upstream and `to_extended_list_k_subst_instance`
+proved here.
+
+`construct_ind_spine_conv` exposes the identification, so its conclusion now
+carries, besides the two spines related as substitution lists, the equation
+above.
+
+**What is left for `branch_spine_subst_stmt`** is step 4 alone: transporting the
+branch context's subslet and the branch type from the constructor's parameters
+and instance to the case's, which is `typing_subst_congr_list` and
+`conv_subslet_conv_ctx` applied to the parameter relation this theorem hands
+back. The constructor side is finished.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

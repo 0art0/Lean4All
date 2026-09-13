@@ -156,6 +156,42 @@ Qed.
 (*  [on_constructor] and [onNpars] of [on_inductive] are used.                *)
 (* ========================================================================== *)
 
+(** ** Three syntactic facts the parameter identification needs
+
+    [to_extended_list_k] looks only at which declarations are assumptions and
+    at the length, so it survives an instance; its entries are [tRel]s, so an
+    instance is the identity on them; and substituting past a lift drops the
+    part of the substitution the lift jumped over. *)
+
+Lemma to_extended_list_k_subst_instance u (Γ : context) k :
+  to_extended_list_k (subst_instance u Γ) k = to_extended_list_k Γ k.
+Proof.
+  unfold to_extended_list_k. revert k.
+  generalize (@nil term) at 1 2.
+  induction Γ as [|d Γ ih]; intros acc k; [reflexivity|].
+  destruct d as [na [b|] t]; cbn; now rewrite ih.
+Qed.
+
+Lemma map_subst_instance_to_extended_list_k u (Δ : context) k :
+  map (subst_instance u) (to_extended_list_k Δ k) = to_extended_list_k Δ k.
+Proof.
+  pose proof (to_extended_list_k_spec Δ k) as h.
+  revert h. generalize (to_extended_list_k Δ k) as ls.
+  induction ls as [|x ls ih]; cbn; [reflexivity|].
+  intro h. depelim h. destruct H as [n [-> _]]. cbn. f_equal. now apply ih.
+Qed.
+
+Lemma subst_lift0_skipn (s : list term) n t :
+  n <= #|s| -> subst0 s (lift0 n t) = subst0 (skipn n s) t.
+Proof.
+  intro hn.
+  rewrite -{1}(firstn_skipn n s) subst_app_simpl.
+  rewrite firstn_length_le //.
+  rewrite -(commut_lift_subst_rec t (skipn n s) n 0 0) //.
+  rewrite (simpl_subst_k (firstn n s) _ 0 n) //.
+  now rewrite firstn_length_le.
+Qed.
+
 Section ConstructorType.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -166,7 +202,10 @@ Lemma type_of_constructor_shape {ind k u mdecl idecl cdecl} :
        = it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
     × (context_assumptions Δ
        = (ind_npars mdecl + context_assumptions (cstr_args cdecl))%nat)
-    × (#|l| = (ind_npars mdecl + #|cstr_indices cdecl|)%nat).
+    × (#|l| = (ind_npars mdecl + #|cstr_indices cdecl|)%nat)
+    × (forall args s, context_subst Δ args s ->
+         firstn (ind_npars mdecl) (map (subst0 s) l)
+         = firstn (ind_npars mdecl) args).
 Proof using wfΣ.
   intros declc.
   assert (hi : inductive_ind ind < #|ind_bodies mdecl|).
@@ -189,11 +228,39 @@ Proof using wfΣ.
   rewrite subst_instance_mkApps subst_mkApps.
   cbn [subst_instance subst_instance_constr].
   rewrite hhead; [len; lia|].
-  eexists _, _. refine (eq_refl, (_, _)).
+  eexists _, _. refine (eq_refl, (_, (_, _))).
   - rewrite context_assumptions_subst_context context_assumptions_subst_instance.
     rewrite context_assumptions_app hnpars. lia.
   - rewrite !length_map length_app.
     rewrite (to_extended_list_k_length (ind_params mdecl)) hnpars. reflexivity.
+  - (* the parameter identification: the conclusion's parameter spine is
+       [to_extended_list_k] of the parameters, which the spine's own
+       substitution sends back to the first [ind_npars] arguments *)
+    intros args s hcs.
+    rewrite Nat.add_0_r !map_app map_subst_instance_to_extended_list_k.
+    rewrite map_subst_to_extended_list_k_lt; [len; lia|].
+    assert (elen : #|map (subst0 s)
+                      (to_extended_list_k (ind_params mdecl) #|cstr_args cdecl|)|
+                   = ind_npars mdecl).
+    { rewrite length_map to_extended_list_k_length. exact hnpars. }
+    rewrite firstn_app elen Nat.sub_diag firstn_O app_nil_r.
+    rewrite firstn_all2; [rewrite elen; lia|].
+    rewrite PCUICUnivSubstitutionConv.subst_instance_app_ctx subst_context_app'
+      in hcs.
+    pose proof (hlens := context_subst_length hcs).
+    assert (hle : #|cstr_args cdecl| <= #|s|) by (revert hlens; len; lia).
+    destruct (context_subst_app hcs) as [_ hcsp].
+    pose proof (hte := context_subst_subst_to_extended_list_k hcsp).
+    rewrite to_extended_list_k_subst to_extended_list_k_subst_instance in hte.
+    rewrite context_assumptions_subst_context context_assumptions_subst_instance
+      hnpars in hte.
+    rewrite -hte.
+    rewrite -{1}(Nat.add_0_r #|cstr_args cdecl|) to_extended_list_k_lift.
+    rewrite map_map_compose.
+    rewrite (map_ext (fun t => subst0 s (lift0 #|cstr_args cdecl| t))
+                     (subst0 (skipn #|cstr_args cdecl| s)));
+      [intro; now apply subst_lift0_skipn|].
+    now len.
 Qed.
 
 End ConstructorType.
@@ -635,7 +702,7 @@ Proof using wfΣ.
   destruct (construct_app_arity_spine hsp hcat)
     as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch).
   destruct (type_of_constructor_shape (u := u) declc)
-    as (Δ & l & heq & hass & hlenl).
+    as (Δ & l & heq & hass & hlenl & _).
   rewrite heq in sp.
   destruct (arity_spine_ind_concl Δ sp) as (Δ' & l' & e0 & hl' & hcount).
   rewrite e0 in ch.
