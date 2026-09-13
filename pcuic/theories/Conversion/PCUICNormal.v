@@ -249,6 +249,14 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (* SINGLETON ELIMINATION, as in [cumul_iota_irrel]: the reduct projects the
+       constructor's arguments out of the scrutinee, and [type_Case] can only
+       type those projections when the inductive admits large elimination.
+       Section 132 of TO_REVIEW.md.  It is a fact about the DECLARATION, so it
+       transports for free, and no construction site of this rule has to
+       produce it: the two that exist rebuild the rule from an instance of it
+       and pass it on. *)
+    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     typing Σ Γ (mkApps (tConstruct ind k u) args)
            (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     is_irrelevant typing Σ Γ
@@ -1144,7 +1152,7 @@ Proof using wfΣ.
     destruct (context_cumulativity_wf_local hc hw a) as [w' h'].
     eapply wh_iota_irrel; tea.
     + exact (context_cumulativity_typing hc hw t).
-    + destruct i as (s' & hs & hr). exists s'. split; [|exact hr].
+    + destruct i0 as (s' & hs & hr). exists s'. split; [|exact hr].
       exact (context_cumulativity_typing hc hw hs).
     + (* the [wf_local] premise is [w'], which [tea] has already used *)
       exact (context_cumulativity_cumulSpec0 h' w' c).

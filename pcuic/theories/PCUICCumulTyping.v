@@ -863,7 +863,7 @@ Proof.
 
   (* --- 21. cumul_iota_irrel ---------------------------------------------- *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-      hdecl hty hirr hret hside hbrty hcd hbr cbty hcv [hlift hcbty]
+      hdecl helim hty hirr hret hside hbrty hcd hbr cbty hcv [hlift hcbty]
       ci_br get_proj.
     split.
     + (* the rule carries the full [type_Case] premise set, and here the

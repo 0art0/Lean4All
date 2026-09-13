@@ -698,6 +698,30 @@ Inductive cumulSpec0 {cf : checker_flags}
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (* SINGLETON ELIMINATION, and the rule is UNSOUND without it.  The
+       right-hand side projects the constructor's arguments out of the
+       scrutinee with [make_projections], each projection a [tCase] at
+       [Irrelevant] whose motive is the projected argument's own type, and
+       [type_Case] types such a projection only under
+       [case_side_conditions], which carries
+       [is_allowed_elimination idecl.(ind_kelim)] at that motive's sort.
+       [is_irrelevant] above is about the SCRUTINEE's type, so it pins
+       [idecl]'s own sort and says nothing about its constructor's argument
+       types; an inductive in [sProp] with one constructor taking an argument
+       in [sType] has [ind_kelim = IntoProp], a case on it into an [sProp]
+       motive type checks, and that argument's projection cannot be typed at
+       all.  Section 131 of TO_REVIEW.md records the analysis and section 132
+       this repair.
+
+       Stated as "every sort is allowed" rather than as
+       [ind_kelim = IntoAny] so that it is usable where it is needed, which is
+       at one motive sort at a time.  For an inductive in [sProp] the two are
+       the same condition: [check_ind_sorts] asks
+       [allowed_eliminations_subset ind_kelim (elim_sort_prop_ind ...)], and
+       [elim_sort_prop_ind] is [IntoAny] exactly when the inductive is empty
+       or is a SINGLETON whose constructor's arguments are all propositional.
+       That is also exactly when projecting a proof's fields is sound. *)
+    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     is_irrelevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) -> 
     (* mirrors type_Case, as for cumul_iota_rel *)
@@ -1097,6 +1121,7 @@ Section CumulSpec0IndAll.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
         typing Σ Γ c
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         is_irrelevant typing Σ Γ
@@ -1239,7 +1264,7 @@ Section CumulSpec0IndAll.
       | ci mdecl idecl n ui args p ps brs br indices
           predctx ptm Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen   (* 20 iota_rel*)
       | ci mdecl idecl cdecl indices c p ps brs br s
-          predctx ptm Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
+          predctx ptm Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
           ci_br get_proj                                   (* 21 iota_irr*)
       | mfix idx args narg fn arg Targ T
           Ht Hufix Hctor Hnth Harg Hrel                         (* 22 fix     *)
@@ -1338,7 +1363,7 @@ Section CumulSpec0IndAll.
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl n ui args p ps brs br
                         indices Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
-                        br s Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr
+                        br s Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
                         Hconv (aux _ _ _ _ _ Hconv)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).
@@ -1603,6 +1628,7 @@ Section ConvSpec0IndAll.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
         typing Σ Γ c
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         is_irrelevant typing Σ Γ
@@ -1786,11 +1812,11 @@ Section ConvSpec0IndAll.
         exact (Xiotarel Γ ci mdecl idecl c u args p ps brs br indices
                  Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
       - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-               Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv IHconv
+               Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv IHconv
                ci_br get_proj e.
         subst pb.
         exact (Xiotairrel Γ ci mdecl idecl cdecl indices c p ps brs br s
-                 Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr Hconv
+                 Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr Hconv
                  (IHconv eq_refl)).
       - intros Γ pb mfix idx args narg fn arg Targ T
                Ht Hufix Hctor Hnth Harg Hrel e; subst pb.
@@ -2093,6 +2119,7 @@ Section CumulSpec0Rect.
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
+          (Helim : forall s', is_allowed_elimination idecl.(ind_kelim) s')
           (Ht : typing Σ Γ c
                   (mkApps (tInd ci.(ci_ind) p.(puinst))
                      (p.(pparams) ++ indices)))
@@ -2115,7 +2142,7 @@ Section CumulSpec0Rect.
                      cbty.2 (tSort s)),
         P _ _ _ _ _ Hconv ->
         P _ _ _ _ _ (@cumul_iota_irrel cf typing Σ Γ pb ci mdecl idecl cdecl
-                       indices c p ps brs br s Hdecl Ht Hirr Hret Hside Hbrty
+                       indices c p ps brs br s Hdecl Helim Ht Hirr Hret Hside Hbrty
                        Hcd Hbr Hconv)) ->
 
     (* 22. cumul_fix *)
@@ -2233,7 +2260,7 @@ Section CumulSpec0Rect.
       | ci mdecl idecl n ui args p ps brs br indices
           predctx ptm Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen
       | ci mdecl idecl cdecl indices c p ps brs br s
-          predctx ptm Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
+          predctx ptm Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
           ci_br get_proj
       | mfix idx args narg fn arg Targ T Ht Hufix Hctor Hnth Harg Hrel
       | ip p mfix idx args narg fn brs T Ht Hucofix
@@ -2330,7 +2357,7 @@ Section CumulSpec0Rect.
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl n ui args p ps brs br
                         indices Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
-                        br s Hdecl Ht Hirr Hret Hside Hbrty Hcd Hbr
+                        br s Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
                         Hconv (aux _ _ _ _ _ Hconv)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).

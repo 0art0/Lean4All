@@ -779,6 +779,7 @@ Lemma cumul_iota_irrel_rename :
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
     rename_typing_pred Γ c
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -807,7 +808,7 @@ Lemma cumul_iota_irrel_rename :
     rename_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
       (mkApps ptm (indices ++ [c])).
 Proof.
-  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl
+  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl helim
     ht iht hirr hret ihret Hside Hbrty hnthc hnthbr cbty hconv ihconv ci_br
     get_proj P Δ f hf hΓ.
   pose proof Hside as Hside0.
@@ -906,6 +907,7 @@ Proof.
   rewrite egoal1 egoal2 egoal3.
   eapply cumul_iota_irrel.
   + exact isdecl.
+  + exact helim.
   + specialize (iht _ _ _ hf). rewrite rename_mkApps map_app in iht. exact iht.
   + pose proof (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr
                   (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)) as hirr'.

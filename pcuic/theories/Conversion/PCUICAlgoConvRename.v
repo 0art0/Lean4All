@@ -514,7 +514,7 @@ Proof using wfΣ.
     | cst decl body u hdecl hbody
     | ci cnum u args p brs br iargs hty hrel hnth hlen
     | ci mdecl idecl cdecl indices ind k u args p brs br s predctx ptm
-      hdi hty' hirr hnc hnb cbty hwfl hconv ci_br gproj
+      hdi helim hty' hirr hnc hnb cbty hwfl hconv ci_br gproj
     | ci p mfix idx args narg fn brs hu
     | pr mfix idx args narg fn hu
     | pr args u arg hnth
@@ -590,7 +590,7 @@ Proof using wfΣ.
     assert (hshape : case_shape ci.(ci_ind) mdecl idecl cdecl p br)
       by (repeat split; assumption).
     refine (whred1_rename_iota_irrel_prem Γ Δ f ci mdecl idecl cdecl indices
-              ind k u args p brs br s h.(rch_ren) hshape hbctx hdi hty' hirr
+              ind k u args p brs br s h.(rch_ren) hshape hbctx hdi helim hty' hirr
               hnc hnb hwfl hconv).
 
   (* --- the two cofix unfoldings -------------------------------------- *)

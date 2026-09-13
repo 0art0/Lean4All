@@ -189,7 +189,7 @@ Section CumulSize.
                     (mx (is_relevant_size tsize Hrel)
                     (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside) (cbt_size tsize Hbrty)))))
-    (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hirr Hret Hside Hbrty _ _ _ Hconv _ _ =>
+    (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hirr Hret Hside Hbrty _ _ _ Hconv _ _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (is_irrelevant_size tsize Hirr)
                     (mx (tsize _ _ _ _ Hret)
@@ -1435,6 +1435,7 @@ Section CombinedInd.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
         Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
         Ptyping Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         is_irrelevant TPΣ Σ Γ

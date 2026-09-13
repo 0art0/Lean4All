@@ -778,7 +778,7 @@ Proof using wfΣ.
      sides and no commutation lemma is needed.  The only work is the branch
      context of the 0-th branch, which [case_branch_typing] supplies at index
      0 through [All2i_nth_error]. *)
-  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl
+  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl helim
       hc ihc hirr hret ihret Hside Hbrty hcd hbr cbty hlift ihlift
       ci_br get_proj Γ' h w.
     pose proof Hside as Hside0.
@@ -792,6 +792,7 @@ Proof using wfΣ.
     destruct (wfl_cc wfcb h w) as [wc' hc'].
     eapply cumul_iota_irrel.
     + exact isdecl.
+    + exact helim.
     + exact (ihc _ h w).
     + exact (is_irrelevant_cc hirr h w).
     + exact (ihret _ hp' wp').

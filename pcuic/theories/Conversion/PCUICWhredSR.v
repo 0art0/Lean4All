@@ -297,7 +297,7 @@ Proof.
       unshelve eapply declared_inductive_to_gen in hd', d'; tea.
       destruct (declared_inductive_inj hd' d') as [-> ->].
       destruct (wsr_iota_irrel_indices g Γ ci mdecl idecl cdecl p br _
-                  indices0 indices s t hc i c0) as [ii' [s' cc']].
+                  indices0 indices s t hc i0 c0) as [ii' [s' cc']].
       eapply wsr_iota_irrel; tea.
       exact (type_Case Σ Γ ci p _ brs indices ps mdecl idecl
                hd hret hc hside hbrs).

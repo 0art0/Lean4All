@@ -378,6 +378,7 @@ Lemma whred1_rename_iota_irrel_prem
   case_shape ci.(ci_ind) mdecl idecl cdecl p br ->
   closedn_ctx #|p.(pparams)| br.(bcontext) ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
   Σ ;;; Γ |- mkApps (tConstruct ind k u) args
            : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
   is_irrelevant typing Σ Γ
@@ -392,7 +393,7 @@ Lemma whred1_rename_iota_irrel_prem
          ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
 Proof using wfΣ.
   intros predctx ptm cbty ci_br get_proj hf (hpars & hpctx & hbctx & hbass) hclbctx
-    isdecl ht hirr hnthc hnthbr hwfl hconv.
+    isdecl helim ht hirr hnthc hnthbr hwfl hconv.
   set (c := mkApps (tConstruct ind k u) args) in *.
   (* the constructor declaration is closed, so a renaming leaves it alone *)
   assert (ecdecl : rename_constructor_body mdecl f cdecl = cdecl).
@@ -467,6 +468,8 @@ Proof using wfΣ.
             ind k u (map (rename f) args) (rename_predicate f p)
             (map (rename_branch f) brs) (rename_branch f br) s).
   + exact isdecl.
+  + (* the elimination premise is about the DECLARATION and does not move *)
+    exact helim.
   + pose proof (ht' := typing_rename_P hf ht).
     rewrite ?rename_mkApps ?map_app /= in ht'. cbn. exact ht'.
   + destruct hirr as (s' & hs & hr). exists s'. split; [|exact hr].

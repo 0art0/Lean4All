@@ -55,6 +55,7 @@ theories/PCUICSubslet.v
 theories/Typing/PCUICInstTyp.v
 theories/PCUICSubstitution.v
 theories/Typing/PCUICContextConversionTyp.v
+theories/Typing/PCUICSubstCongr.v
 theories/PCUICValidity.v
 theories/Conversion/PCUICSortRelevance.v
 theories/Conversion/PCUICTypeShape.v

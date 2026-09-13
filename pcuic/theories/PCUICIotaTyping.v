@@ -421,6 +421,7 @@ Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type
                         p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                         cbty.1 cbty.1) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
     is_irrelevant typing Σ Γ
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -439,9 +440,9 @@ Context (iota_irrel_rhs : iota_irrel_rhs_stmt Σ).
 Lemma iota_irrel_rhs_typing : IotaIrrelRhsStatement Σ.
 Proof using wfΣ iota_irrel_rhs.
   intros Γ ci mdecl idecl cdecl indices c p brs br s.
-  intros predctx ptm ci_br cbty get_proj isdecl hcase hirr hcd hbr hconv.
+  intros predctx ptm ci_br cbty get_proj isdecl helim hcase hirr hcd hbr hconv.
   destruct (iota_irrel_rhs Γ ci mdecl idecl cdecl indices c p brs br s
-              isdecl hcase hirr hcd hbr hconv) as (hlifted & hsub).
+              isdecl helim hcase hirr hcd hbr hconv) as (hlifted & hsub).
   cbn zeta in hlifted, hsub.
   (* the branch data, recovered from the typing of the left-hand side *)
   destruct (inversion_Case hcase)
