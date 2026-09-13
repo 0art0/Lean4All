@@ -6462,6 +6462,75 @@ debt**: it is one more recognised conditional route to `IndParamsStatement`,
 the new theorem. Nothing was added to the assumption graph; the three facts are
 explicit arguments of a theorem, not `Context` hypotheses of a file.
 
+### 131. `iota_irrel_rhs_stmt`: one conjunct removed, and a doubt about the rule
+
+The field has three conjuncts and its own note called the first a defect of the
+field rather than of the rule. That one is gone. The second is free at one of
+the two call sites and not at the other, so it stays. The third is the real
+content, and trying to prove it turned up a reason to think it is REFUTABLE as
+`cumul_iota_irrel` stands, which needs settling before anyone attacks it.
+
+**(i) gone.** `declared_inductive Σ ci.(ci_ind) mdecl idecl` used to be a
+CONCLUSION. The field replaces the rule's premises by the single typing of the
+left-hand side, and inverting that typing returns `type_Case`'s premises for the
+`mdecl'` and `idecl'` THAT derivation used, which nothing identified with the
+field's own: the two occur in the field only inside `ptm` and `cbty`, and the
+type index of a typing pins neither, `type_Cumul` being able to change it. It is
+a PREMISE now, of `iota_irrel_rhs_stmt` and of `IotaIrrelRhsStatement` alike,
+and free at both call sites: case 21 of `cumulSpec0_typing` has it as
+`cumul_iota_irrel`'s own premise, and `PCUICWhredSR.whred1_sr` has it as
+`type_Case`'s. Both pass it without any other change.
+
+**(ii) stays, and the reason is worth recording.** The conjunct
+`Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) : tSort s`
+is the LEFT half of `cumulSpec0_typing` applied to the rule's own conversion
+premise, so at case 21 it is literally an induction hypothesis, named `hlift`
+there. It is NOT available at `PCUICWhredSR`'s `wh_iota_irrel`: that site has
+`whred_sr_gaps`, not `cumul_typing_gaps`, and the sort at which the conversion
+is stated comes from `iota_irrel_indices_independent`, which produces the
+conversion and not the typing. Validity does not help: it gives the case's type
+at a sort of its own and `type_Cumul` needs the SAME sort, which is the whole
+difficulty. So the conjunct could only be moved by enlarging
+`iota_irrel_indices_independent`, and enlarging one open statement to retire
+part of another is hiding rather than removing.
+
+**(iii) is the real content, and here is the doubt.** NOT verified in Rocq, so
+it is a doubt and not a refutation, but it is concrete.
+
+A projection `make_projections` generates for an ASSUMPTION `d` of the branch
+context is `tCase ci_br (mk_predicate _ _ _ Tsubst) c [...]` whose motive
+`Tsubst` is `d`'s own type. `type_Case` types it only under
+`case_side_conditions`, which carries
+`is_allowed_elimination Σ idecl.(ind_kelim) ps'` for `ps'` the sort of `Tsubst`.
+`allowed_eliminations` has two values on this branch, `IntoAny` and `IntoProp`,
+and `IntoProp` is `Sort.is_prop`. So unless the inductive admits LARGE
+elimination, every assumption of the branch context must have a type in `sProp`.
+
+Nothing in `cumul_iota_irrel`'s premises says that. `is_irrelevant` is about the
+SCRUTINEE's type: it pins `idecl`'s own sort to `sProp` and says nothing about
+its constructor's argument types. The `is_allowed_elimination` that
+`case_side_conditions` carries for the ORIGINAL case is at the original motive's
+sort `ps`, not at the arguments'. An inductive in `sProp` with one constructor
+taking an argument in `sType` is an ordinary declaration with
+`ind_kelim = IntoProp`; a case on it into an `sProp` motive type checks, so the
+rule fires, and that argument's projection cannot be typed at all.
+
+**And the cost, if it is confirmed, is bigger than (iii).** When the branch body
+USES the argument, `iota_red` substitutes the untypeable projection into it, so
+the rule's RIGHT-HAND SIDE is untypeable and the right half of case 21 is FALSE,
+not merely unproved. The repair is the side condition that makes the encoding
+meaningful at all: `idecl.(ind_kelim) = IntoAny`, which for an irrelevant
+inductive is exactly the subsingleton condition, one constructor with every
+argument irrelevant. That is also the condition under which projecting a proof's
+fields is sound, so it is not an ad hoc patch. It would have to go on
+`PCUICReduction.red_iota_irrel` as well, the two rules being kept in step
+deliberately, and that is a change to the specification rather than to a gap
+field, which is why it is written here for the owner rather than made.
+
+What is NOT in doubt: nothing in the development currently rests on (iii) being
+true, since it is assumed and never proved, and the LEFT half of case 21 and
+(O2)'s `wh_iota_irrel` are unaffected.
+
 ---
 
 ## Current state of affairs, 2026-09-10

@@ -79,6 +79,7 @@ Definition IotaIrrelRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Ty
   let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
                       p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                       cbty.1 cbty.1) in
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
   is_irrelevant typing Σ Γ
     (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
