@@ -81,6 +81,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICContextSubst PCUICSubslet PCUICSubstitution PCUICInduction
+     PCUICSigmaCalculus PCUICUnivSubstitutionConv
      PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICClosed
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
      PCUICCasePredicate
@@ -261,6 +262,35 @@ Proof using wfΣ.
                      (subst0 (skipn #|cstr_args cdecl| s)));
       [intro; now apply subst_lift0_skipn|].
     now len.
+Qed.
+
+
+(** The constructor's ARGUMENT telescope, once its own parameters are
+    substituted, IS the branch context that [case_branch_context] builds, at
+    those parameters and that instance.  Both sides are
+    [cstr_args cdecl] with the [inds] substitution and the instance applied;
+    what separates them is that [cstr_branch_context] expands the parameters'
+    lets first and carries the declaration's ABSTRACT instance, which
+    [subst_instance_id_mdecl] turns back into [u].
+
+    The [assumption_context] on the parameters is the restriction already in
+    force upstream of here (section 141 of TO_REVIEW.md): [conv_spine] cannot
+    walk past a let in the declared telescope either. *)
+Lemma cstr_args_branch_context {ind k u mdecl idecl cdecl} (pars : list term) :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  assumption_context (ind_params mdecl) ->
+  subst_context (List.rev pars) 0
+    (subst_context (inds (inductive_mind ind) u (ind_bodies mdecl))
+       #|ind_params mdecl| (subst_instance u (cstr_args cdecl)))
+  = inst_case_context pars u (cstr_branch_context ind mdecl cdecl).
+Proof using wfΣ.
+  intros declc cu hass.
+  rewrite /inst_case_context /cstr_branch_context.
+  rewrite (expand_lets_ctx_assumption_context _ _ hass).
+  rewrite subst_instance_subst_context subst_instance_inds.
+  rewrite (subst_instance_id_mdecl Σ u mdecl cu).
+  reflexivity.
 Qed.
 
 End ConstructorType.

@@ -7526,6 +7526,63 @@ back. The constructor side is finished.
 
 ---
 
+## 149. Step 4: the branch context is identified, and the transport meets the
+## let-in obstruction again
+
+**Identified.** `PCUICConstructSpine.cstr_args_branch_context`:
+
+    declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+    consistent_instance_ext Σ (ind_universes mdecl) u ->
+    assumption_context (ind_params mdecl) ->
+    subst_context (List.rev pars) 0
+      (subst_context (inds (inductive_mind ind) u (ind_bodies mdecl))
+         #|ind_params mdecl| (cstr_args cdecl)@[u])
+    = inst_case_context pars u (cstr_branch_context ind mdecl cdecl)
+
+The constructor's ARGUMENT telescope, once its own parameters are substituted,
+IS the context `case_branch_context` builds, at those parameters and that
+instance. Both sides are `cstr_args cdecl` with the `inds` substitution and the
+instance applied; what separates them is that `cstr_branch_context` expands the
+parameters' lets first (`expand_lets_ctx_assumption_context` removes that under
+the restriction already in force) and carries the declaration's ABSTRACT
+instance, which `subst_instance_id_mdecl` turns back into `u`.
+
+**The obstruction.** What remains of step 4 is to move that subslet, and the
+branch's type, from the constructor's parameters and instance to the CASE's.
+`conv_subslet_conv_ctx` (section 142) is the tool, and it is restricted to
+assumption contexts. That restriction bites here in a new place: the two branch
+contexts are `inst_case_context pars u Ξ` and
+`inst_case_context p.(pparams) p.(puinst) Ξ` for the same declared `Ξ`, and at a
+LET of `cstr_args cdecl` their bodies are the same `b` at different parameters
+and instances, hence merely CONVERTIBLE. A single substitution then cannot
+serve both contexts, and it is not a matter of the proof: `usubst`'s
+let-preservation clause (Syntax/PCUICInstDef.v) demands an EQUALITY, either
+`σ x` is a `tRel` pointing at a let with the same body, or `σ x` is that body
+expanded. Two convertible-but-unequal bodies satisfy neither.
+
+**So step 4 has two shapes, and the choice is a specification question.**
+
+  1. Restrict to `assumption_context (cstr_args cdecl)`, constructors without
+     let-bound arguments. Everything above then applies unchanged, and the
+     restriction sits beside the one section 141 records for
+     `ind_params ,,, ind_indices`, which is forced by `conv_spine` having no
+     let step. Both are restrictions of the SPECIFICATION rather than of these
+     proofs.
+  2. Generalise `conv_subst` to two SOURCE contexts, `conv_subst2 Γ Γ' σ σ' Δ Δ'`
+     with `Γ` and `Γ'` related by `conv_ctx_rel`, and redo
+     `typing_subst_congr_all` with it. The fourteen cases look mechanical: a
+     binder adds the SAME declaration to both source contexts, since the term
+     is the same on both sides, so the only real changes are `type_Rel`, which
+     reads the new pointwise field, and the primed typings, which move across
+     by `context_cumulativity_typing`. It is a refactor of
+     Typing/PCUICSubstCongr.v, not a new idea.
+
+Option 2 removes the restriction from step 4 but not the one on
+`ind_params ,,, ind_indices`, which lives in `conv_spine` and would want the
+repair section 141 proposes. Option 1 costs nothing that is not already lost.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
