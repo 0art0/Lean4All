@@ -6396,6 +6396,72 @@ which is the natural way to prove them, would put `IndParamsStatement` back
 under (O8). The check to run when either is attacked is the one section 6 of the
 dependency appendix prescribes, and this is now the place it bites.
 
+### 130. `telescope_chain_app` reduced to the conversion relation alone
+
+`telescope_chain_app` is not proved. What is proved is that proving it costs
+exactly three facts about the conversion relation, and that everything else its
+statement asks for is bookkeeping that is now done. `PCUICTelescopeChain.v` is
+the new file; `telescope_chain_app_of` is the theorem, and
+`ind_params_of_conversion_facts` composes it with the reductions the tree
+already had so that the price of validity's residue is visible in one type.
+
+**The three facts.** None mentions a telescope, a spine, an `arity_spine` or a
+declaration.
+
+- `chain_rigid_not_tProd`: a sort, or an applied inductive, does not
+  chain-convert to a product. This is `chain_sort_not_prod` and
+  `chain_sort_not_ind` of section 7 of `PCUICPiInjectivity.v`, read at the two
+  `rigid_concl` shapes at once.
+- `chain_tProd_inj`: injectivity of `tProd` along a conversion chain, on the
+  domain at `Conv` and on the codomain at `Cumul`. This is what section 6 of
+  that file inverts one step of and section 8 says where the induction breaks.
+- `letin_sort_inv`: a `tLetIn` typed at a SORT has its body typed at a sort in
+  the extended context.
+
+**The third one is the surprise, and it is worth stating why it is separate.**
+The `tLetIn` binder of a telescope is the one place where the bookkeeping does
+not go through. `arity_spine_def` and `cumul_zeta` both ask for the binder's
+own judgement and for the body's sort. The JUDGEMENT is invertible:
+`type_LetIn`'s subject is the `tLetIn`, so a two-case induction reads it off,
+and `PCUICValidity.inversion_LetIn_decl` is that induction, added next to
+`inversion_Prod_dom` and `inversion_Prod_codom`. The body's SORT is not, and
+cannot be: `type_LetIn` concludes at `tLetIn na b B A`, so a sorting of the
+`tLetIn` only chain-connects to the body's type. This is the fact
+`PCUICRecordEta.v`'s `pt_letin` carries its premises for, and naming it is what
+lets the statement of `telescope_chain_app` stay as it is rather than acquire a
+`wf_local (Γ ,,, Δ)` premise whose freeness at the two call sites would have
+been its own piece of work.
+
+**What the bookkeeping was.** The telescope is peeled at its OUTERMOST binder,
+so the induction is `ctx_length_rev_ind`, as in
+`PCUICValidityCase.arity_spine_it_mkProd_or_LetIn_sort`. Only one binder is
+peeled per argument, so the ASSUMPTION case does not recurse and the DEFINITION
+case does. The telescope is known to be a type because the chain's first step
+is at a sort and `cumulSpec0_typing` types both sides there, which is the one
+place `gaps` is used. At an assumption the argument arrives typed at the domain
+the PRODUCT of `type_App` used and is wanted at the domain the TELESCOPE
+presents, so the domains have to be related, which is the injectivity; the
+output chain is the codomain relation with the argument substituted into it, by
+`substitution_cumulSpec0_0`. At a definition, `cumul_zeta` read backwards moves
+the chain to the zeta-reduct, which is a telescope again over a codomain that is
+still rigid, and the recursion is on the length.
+
+**Where this leaves the projection cluster.** `IndParamsStatement`,
+`ValidityProjStatement`'s second route, (G5), `cd_eta_record`'s subslet and
+(G2a) all come from `telescope_chain_app`, and it now comes from the three
+facts. The route to those three is the one section 8 of `PCUICPiInjectivity.v`
+names and section 129 unblocked: (O8) at a sort index, which is
+`SpecImpliesAlgoTypeStatement`, plus injectivity of `tProd` for the ALGORITHMIC
+relation, which `Conversion/PCUICAlgoConvProps.v` proves outright under no
+hypothesis at all, plus (O3) to bring the result back to the specification.
+Section 126's narrowing of `cstep` to a SORT index is what makes the first of
+those applicable at all, which is the first use that narrowing has had.
+
+**The census moves from 42 conditional entries to 43, and that is not new
+debt**: it is one more recognised conditional route to `IndParamsStatement`,
+the new theorem. Nothing was added to the assumption graph; the three facts are
+explicit arguments of a theorem, not `Context` hypotheses of a file.
+
 ---
 
 ## Current state of affairs, 2026-09-10

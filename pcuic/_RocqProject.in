@@ -106,6 +106,7 @@ theories/Conversion/PCUICSubstAudit.v
 # milestones files #
 
 theories/PCUICCumulTyping.v
+theories/PCUICTelescopeChain.v
 theories/PCUICCanonicity.v
 theories/PCUICConsistency.v
 theories/PCUICProgram.v

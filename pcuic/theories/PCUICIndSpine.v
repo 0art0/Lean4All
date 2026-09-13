@@ -409,6 +409,16 @@ Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
     ∑ T1, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
           × Chain Σ Γ T1 (B {0 := a}).
 
+(** PCUICTelescopeChain.v reduces this to THREE facts about the conversion
+    relation alone, none of which mentions a telescope, a spine or a
+    declaration: injectivity of [tProd] along a chain, that a rigid codomain
+    does not chain-convert to a product, and that a [tLetIn] typed at a sort
+    has its body sorted.  Everything else the statement asks for, the typings
+    the two [arity_spine] binder constructors carry, the retyping of the
+    argument at the domain the telescope presents, the substitution of the
+    codomain relation and the [tLetIn] step, is discharged there.  Section 130
+    of TO_REVIEW.md. *)
+
 (** The environment-quantified form, written as the LIFT.  It is what validity
     costs once PCUICValidityFull.v runs its induction without threading
     [validity_global], and therefore what every client of validity in the

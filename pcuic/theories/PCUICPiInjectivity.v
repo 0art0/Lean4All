@@ -79,6 +79,15 @@
       both sides of a single step, and the two orientations imply each other
       through [cumul_Sym], so no choice of direction avoids it.
 
+    - PCUICTelescopeChain.v takes the analysis one step further, on the other
+      side: it PROVES [PCUICIndSpine.telescope_chain_app] from three facts
+      about the conversion relation alone, [chain_tProd_inj] (injectivity of
+      [tProd] along a chain, which is what section 6 inverts one step of),
+      [chain_rigid_not_tProd] (sections 5 and 7 at both rigid codomains at
+      once) and [letin_sort_inv].  So the telescope, the [arity_spine] and the
+      declarations are out of validity's residue, and what is left of it is
+      exactly what this file analyses.
+
     Nothing is admitted and this file declares no axiom.  Everything not
     proved is an explicit [Definition] of a statement, used as a hypothesis
     where it is needed. *)

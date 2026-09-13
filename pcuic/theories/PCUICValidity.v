@@ -105,6 +105,23 @@ Proof.
   - (* type_Cumul *) eauto.
 Qed.
 
+(** The DECLARATION of a well-typed [tLetIn], in SUBJECT position.  Same
+    two-case induction again.  Note this is inversion on the SUBJECT: what is
+    not available on this branch is inversion of a typing whose TYPE is a
+    [tLetIn], which is what PCUICRecordEta.v's [pt_letin] carries its premises
+    for.  The BODY's sort is not here either, and cannot be: [type_LetIn]
+    concludes at [tLetIn na b B A], so a sorting of the [tLetIn] is only
+    chain-connected to the body's type, never equal to it.  That fact is named
+    [letin_sort_inv] in PCUICTelescopeChain.v. *)
+Lemma inversion_LetIn_decl {Σ : global_env_ext} {Γ na b B t T} :
+  Σ ;;; Γ |- tLetIn na b B t : T ->
+  lift_typing typing Σ Γ (j_vdef na b B).
+Proof.
+  intros H. depind H.
+  - clear X IHtyping. exact l.
+  - eauto.
+Qed.
+
 (** A [tLetIn] whose body is a type can be typed at that body's sort: the
     [cumul_zeta] step turns [type_LetIn]'s [tLetIn na b B (tSort s)] into
     [tSort s].  Used both by validity's [type_LetIn] case and by the
