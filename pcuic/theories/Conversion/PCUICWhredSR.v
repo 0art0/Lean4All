@@ -13,7 +13,7 @@
     ** What is proved, and what is left
 
     [whred1_sr] is (O1) at [whred1], under one hypothesis: a record
-    [whred_sr_gaps] with thirteen fields, one per fact the proof cannot
+    [whred_sr_gaps] with twelve fields, one per fact the proof cannot
     discharge.  Every field is a statement that already exists on this branch,
     and [whred_sr_gaps_of_gaps] builds the record from four bundles that are
     assumed elsewhere already: [PCUICCumulTyping.cumul_typing_gaps] (nine
@@ -76,6 +76,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICGlobalEnv PCUICSubstitution PCUICWeakeningTyp PCUICValidity
+     PCUICValidityFull
      PCUICIotaTyping PCUICOpenStatementsCore PCUICCumulTyping PCUICRenameTyp
      PCUICNormal PCUICAlgoConv
      PCUICAlgoConvSound PCUICSN PCUICWhnfProgress.
@@ -93,7 +94,7 @@ Implicit Types (cf : checker_flags).
 (** * What subject reduction for the strategy needs                           *)
 (*                                                                            *)
 (*  One field per fact that is not proved on this branch.  Ten of the         *)
-(*  thirteen are statements of PCUICOpenStatementsCore.v and so are the same   *)
+(*  twelve are statements of PCUICOpenStatementsCore.v and so are the same    *)
 (*  assumptions [PCUICCumulTyping.cumul_typing_gaps] bundles, now by NAME      *)
 (*  rather than by a hand copy annotated "verbatim"; the equality is type      *)
 (*  checked in [whred_sr_gaps_of_gaps].  The other three are (O2), the         *)
@@ -102,10 +103,13 @@ Implicit Types (cf : checker_flags).
 
 Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
 
-  (** Validity, modulo its own residue at the five global heads.  Used by
-      [wh_zeta] and by the two congruences that have to sort the type they
-      move away from.  (G1). *)
-  wsr_validity : validity_global Σ ;
+  (* [wsr_validity] IS GONE.  Validity is a theorem of this branch
+     ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md), so the
+     [wh_zeta] case applies it rather than reading it off this record.  It was
+     the last field of any bundle in the development typed at a statement the
+     tree proves outright, and [checkclosure] could not see it: it reads
+     assumptions per statement and does not look inside a record.  Section 123
+     of TO_REVIEW.md. *)
 
   (** (O2) at [whred1]: a strategy step is a typed conversion at the same type
       index.  It is [PCUICAlgoConvSound.whred1_cumulSpec], and it is what the
@@ -165,7 +169,6 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
   wsr_case_index : CaseRightStatement Σ
 }.
 
-Arguments wsr_validity {cf Σ} _.
 Arguments wsr_step_conv {cf Σ} _.
 Arguments wsr_beta {cf Σ} _.
 Arguments wsr_fix {cf Σ} _.
@@ -216,7 +219,7 @@ Proof.
     (* [type_LetIn] concludes at [tLetIn na b B A] and the step lands at
        [A {0 := b}]; validity of the body's type in the extended context is
        what lets [type_Cumul] move between the two. *)
-    destruct (validity_mod (wsr_validity g) hbody) as (_ & s & hA0 & _).
+    destruct (validity_full (wfΣ := wfΣ) hbody) as (_ & s & hA0 & _).
     cbn in hA0.
     eapply type_Cumul with (A := A {0 := b}) (s := s).
     + exact (substitution_let (wfΣ := wfΣ) hbody).
@@ -385,9 +388,8 @@ Qed.
 
 (** Every field of [whred_sr_gaps] is a statement that is already assumed
     elsewhere on this branch, so (O1) at [whred1] adds no debt of its own.
-    Ten fields come from [cumul_typing_gaps], validity through
-    [gaps_validity_at] and the three constructor-facing ones through the
-    bridges just below, which are PCUICIotaTyping.v's proofs; [wsr_step_conv]
+    Nine fields come from [cumul_typing_gaps], the three constructor-facing
+    ones through PCUICIotaTyping.v's proofs; [wsr_step_conv]
     is (O2), which [whred1_cumulSpec_gen] proves from validity,
     [beta_obligation], [relevance_indices_independent] and
     [iota_irrel_indices_independent]; [wsr_iota_irrel_indices] is the last of
@@ -399,8 +401,7 @@ Definition whred_sr_gaps_of_gaps
   (hbeta : beta_obligation Σ)
   (hrel : relevance_indices_independent Σ)
   (hirrel : iota_irrel_indices_independent Σ) : whred_sr_gaps Σ :=
-  {| wsr_validity := gaps_validity_at (wfΣ := wfΣ) gaps ;
-     wsr_step_conv := fun Γ t v A ht r =>
+  {| wsr_step_conv := fun Γ t v A ht r =>
        whred1_cumulSpec_gen Σ Γ t A ht wfΣ (gaps_validity_at (wfΣ := wfΣ) gaps)
          hbeta hrel hirrel v r ;
      wsr_beta := fun Γ na A b a T ht =>

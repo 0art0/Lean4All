@@ -276,7 +276,7 @@ Local Open Scope type_scope.
 (*  file exists only because build order forbids PCUICCumulTyping.v from      *)
 (*  requiring THIS one: it sits in the Conversion/ layer and mentions the     *)
 (*  four judgements, so it is far downstream of the typing files.  The three  *)
-(*  records [cumul_typing_gaps] (nine fields), [whred_sr_gaps] (thirteen) and *)
+(*  records [cumul_typing_gaps] (nine fields), [whred_sr_gaps] (twelve) and  *)
 (*  [IndParamsStatement] (three) are bundles of named statements and state nothing *)
 (*  of their own; there are exactly three such records and a grep for top-    *)
 (*  level [Record] finds them all.  Nor does any theorem state one: every     *)

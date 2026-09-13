@@ -5902,6 +5902,125 @@ gaps hides exactly this kind of duplication, and the other two records,
 The remaining six fields, (G2b), (G2c), (G2d), (G4), (G5) and (G8), were
 checked the same way: nothing in the tree concludes at any of them.
 
+### 123. The same audit on `whred_sr_gaps`, and what the census cannot see
+
+Section 122's finding was that `checkclosure` reads assumptions per statement
+and cannot look inside a record, so a bundle of named gaps can carry a
+statement the tree proves and nobody notices. The obvious next question is
+what else the bundles carry. The audit was run mechanically, over every
+`*Statement` and `*_stmt` in the tree, looking for names that have both a
+proof and either a `Context` or a record field.
+
+**Result for `whred_sr_gaps`: one field, `wsr_validity : validity_global Σ`.**
+It is gone. Validity is a theorem, so the `wh_zeta` case of `whred1_sr_gen`
+applies `validity_full` and the record has TWELVE fields. That was the last
+field of any bundle in the development typed at a statement the tree proves
+outright.
+
+The other eleven were checked and are clean. Three of them,
+`wsr_iota`, `wsr_iota_irrel` and `wsr_proj`, are typed at statements
+PCUICIotaTyping.v proves, but they are not assumed: `whred_sr_gaps_of_gaps`
+computes them from the constructor spine facts, as of section 122, and
+`whred_sr_gaps` itself is assumed NOWHERE, being built only by that function.
+`wsr_step_conv` and `wsr_beta` are the same shape, computed from
+`beta_obligation` and the two relevance facts.
+
+**What the audit turned up elsewhere.** Four other names have both a proof and
+an assumption, and all four are the legitimate pattern rather than a
+duplication:
+
+- `CaseSpineStatement`, proved unconditionally as
+  `PCUICCasePredicate.case_predicate_spine_subst` and taken as a `Context` in
+  `PCUICValidityCase.v`, which is UPSTREAM of the proof. Its consumer,
+  `PCUICValidityFull.validity_global_of`, applies the proof. That is the
+  build-order pattern, not a debt.
+- `ConstSymStatement`, `ValidityProjStatement` and `Whred1CumulSpecStatement`
+  are each proved only MODULO something else, so assuming them elsewhere is a
+  real choice about where to cut, not a redundancy. `checkclosure` reports all
+  three as conditional pairs, which is what it is for.
+
+So the bundles are now clean, and the rule to remember is the one section 122
+recorded: the census sees `Context` and not record fields, so any new field of
+`cumul_typing_gaps`, `whred_sr_gaps` or the algorithmic bundles has to be
+audited by hand against what the tree proves.
+
+### 124. Premises for the nine gaps: eight are relocations, and (G8) is blocked on a missing context lemma
+
+The question was whether adding premises to `cumulSpec0` could make the nine
+fields of `cumul_typing_gaps` provable, the way sections 116 to 120 did for
+five rules. Each of the nine was checked against the sites that would have to
+supply the new premise. The answer is no for eight of them, and the ninth got
+as far as a parked branch.
+
+**Why the trick worked five times.** The missing datum was the SORT of a type
+the rule already names, and every construction site could produce it: the
+stability files transport it, and the one hard site,
+`Typing/PCUICUnivInstanceCongr.v`, which rebuilds each congruence out of the
+matching `type_*` rule, got it from validity.
+
+**(G2a), (G2a'), (G2b), (G2c), (G2d), (G2e), the six reduction rules: no.**
+The missing fact is that the right-hand side has the left-hand side's type,
+which is subject reduction of that redex. Each rule has seven construction
+sites: five stability files (transport, free),
+`Conversion/PCUICAlgoConvComplete.v` (free, the completeness direction
+DESTRUCTS the rule, so `complete_fix` and its siblings receive the premise and
+pass it on), and `Conversion/PCUICAlgoConvSound.v`.
+`Typing/PCUICUnivInstanceCongr.v` does not build them at all, producing one
+congruence per typing rule and these not being congruences. The remaining site
+is `whred1_cumulSpec_gen`, which is (O2), and (O2) does NOT need these facts
+today: its hypotheses are `wf`, validity, `beta_obligation` and the two
+relevance facts. Adding the premises would make (O2) need all six. The fact is
+assumed once before and once after, by a different file, while `cumulSpec0`
+grows by six premises and (O2) gets strictly weaker.
+
+**(G4) and (G5), the two substitution congruences: no, and worse.** The
+premise would be a CONVERSION, `B{0:=u} ≤s[Conv] B{0:=u'} : tSort s` on
+`cumul_App`. The stability files transport it, but
+`Typing/PCUICUnivInstanceCongr.v`'s `type_App` and `type_Proj` cases build
+those rules out of a typing derivation and would have to produce the
+congruence themselves, which is (G4) and (G5) again at the instantiated
+arguments. That moves the fact into a file that needs nothing of the kind
+today.
+
+**(G8), `cumul_Case`'s right half: the one where the pattern still applies,
+and it is PARKED.** `cn_Case` already carries four MIRROR premises at the
+primed predicate that `cumul_Case` does not, and the design note in
+`Conversion/PCUICAlgoConv.v` records why: without them, swapping the sides
+leaves the typing premises stranded on the wrong predicate. All four are
+`type_Case`'s own premises at `p'`: the return type judgement, the scrutinee's
+typing at the `p'` spine (which is what ties `indices'` to `c'`, and which
+`cumul_Sym` of the comparison premise does not give, that one being at the `p`
+spine), `case_side_conditions` and `case_branch_typing`.
+
+Carrying them would make the right half `type_Case` at `p'` followed by one
+`type_Cumul`, leaving the type-level congruence for `tCase` as the whole of
+(G8); and goal 13 of (O8), currently not closed, would be handed the mirror
+data it needs to build `cn_Case`.
+
+The change was made and it compiles through `PCUICCumulativitySpec.v` (rule,
+three induction principles, destructuring patterns, three `Xcase`
+applications), `PCUICCumulSize.v` (measure and combined principle) and all
+five files that transport the rule. It is BLOCKED at
+`Typing/PCUICUnivInstanceCongr.v`'s `type_Case` case, which builds
+`cumul_Case` at `p := p@[u]` and `p' := p@[u']` in context `Γ@[u]`. The
+mirrors then have to be derivations about `p@[u']` in `Γ@[u]`, while
+`typing_subst_instance` at `u'` gives them in `Γ@[u']` and at the sort
+`ps@[u']`. The compiler says it exactly:
+
+    while it is expected to have type
+     "(Σ.1, univs);;; Γ@[u],,, case_predicate_context ci mdecl idecl p@[u']
+      |- preturn p@[u'] : tSort (subst_instance_sort u ps)"
+
+The sort mismatch is removable by giving the mirrors their own sort variable
+`ps'`. The CONTEXT mismatch is not: it needs
+`context_cumulativity_typing` across `cumul_ctx Σ Γ@[u] Γ@[u']` EXTENDED BY A
+COMMON SUFFIX, and the tree has no `All2_fold` app lemma for `cumul_ctx`.
+Proving one means showing the suffix well typed in the new prefix, which is
+the same transport again, so it is a simultaneous induction of its own.
+
+The work is parked on the branch `Rocq4Lean-G8-wip`, commit `045482ad`, which
+does not build. Reviving it means writing that lemma first.
+
 ---
 
 ## Current state of affairs, 2026-09-10
