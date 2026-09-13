@@ -7265,6 +7265,225 @@ not already lost.
 
 ---
 
+## 144. `chain_ind_gen` strengthened: the entries as a `conv_subslet`
+
+The assembly is done. `Conversion/PCUICChainProdInj.v` now carries
+
+    chain_ind_subslet :
+      Chain Σ Γ X Z -> declared_inductive Σ i mdecl idecl ->
+      wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+      assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+      wf_local Σ Γ ->
+      #|args| = context_assumptions (ind_params mdecl ,,, ind_indices idecl) ->
+      whred Γ X (mkApps (tInd i univ) args) ->
+      ∑ univ' args',
+        whred Γ Z (mkApps (tInd i univ') args')
+        × cmp_universe_instance (compare_universe Σ Conv) univ univ'
+        × (((univ' = univ) × (args' = args))
+           + (consistent_instance_ext Σ (ind_universes mdecl) univ
+              × consistent_instance_ext Σ (ind_universes mdecl) univ'
+              × conv_subslet Γ (List.rev args) (List.rev args')
+                  ((ind_params mdecl ,,, ind_indices idecl)@[univ])))
+
+where the old `chain_ind_gen` returned `All2 (TChain Γ) args args'`. `Print
+Assumptions` reports the guard condition and nothing else; the gaps record and
+the four algorithmic hypotheses of the section are explicit arguments, as
+before.
+
+**The pieces, and what each contributed.** `step_ind_spine` is `step_ind` with
+the `conv_spine` KEPT instead of collapsed into a `TChain`, which is the whole
+point: a single step never lost anything, the chain did.
+`conv_spine_conv_subslet` (section 141) turns that spine into the pair of
+related substitutions, and `conv_subslet_trans_ui` (section 143) composes two
+consecutive ones over the telescope at two instances. The induction over the
+chain is then bookkeeping: the declaration is identified across steps by
+`declared_inductive_inj`, the spine lengths propagate by `conv_spine_length`,
+and the `wf_local` of `Γ ,,, (ind_params ,,, ind_indices)@[u]` is
+`wf_local_subst_instance_decl` followed by `wf_local_weaken`, a plain weakening
+by a closed context added to `Typing/PCUICSubstCongr.v` beside
+`cumulSpec0_weaken_ctx`.
+
+**Two statements upstream were strengthened.**
+`Conversion/PCUICAlgoConvProps.conv_whnf_mkApps_tInd_inv` and its checking-layer
+companion `Conversion/PCUICAlgoConvSym.conv_check_mkApps_tInd_inv` now also
+return the two `consistent_instance_ext`s, which `cd_Ind` carries and they were
+dropping. Nothing is assumed for that; the four call sites were adjusted.
+
+**Why the conclusion is a disjunction.** A chain of length zero relates a spine
+to itself, and nothing in the hypotheses types that spine, so the reflexive
+`conv_subslet` is not available at the base case. A caller that has the
+spine's own subslet collapses the disjunction at once; one that does not gets
+the honest statement, which is still enough to see that the two spines agree
+when the chain does not move the weak head normal form.
+
+**The `assumption_context` restriction** is the one section 141 recorded:
+`conv_spine` has no let step, so `cd_Ind` cannot walk past a let in the declared
+telescope either, and the transport of section 142 cannot cross one. It is a
+restriction of the SPECIFICATION, not of these proofs, and the note there says
+what the two possible repairs are.
+
+---
+
+## 145. Injectivity with the entries, and what `branch_spine_subst_stmt` still
+## needs
+
+Two short additions put the chain machinery in the form the constructor spine
+will call it at.
+
+`Conversion/PCUICChainProdInj.chain_tInd_inj_subslet` is `chain_tInd_inj_of`
+with the entries as a `conv_subslet` rather than an `All2 (TChain Γ)`: given a
+chain between two applied inductives, the heads are equal, the instances are
+comparable, and either the chain did not move the weak head normal form or the
+two spines are related as substitution lists over the declared
+parameter-and-indices telescope.
+
+`Typing/PCUICSubstCongr.conv_subslet_skipn` splits off the OUTER half of such a
+relation. The parameters of an inductive sit outside its indices, so this is
+how the relation between two full spines yields the relation between their
+PARAMETER halves, which is the half `branch_spine_subst_stmt` wants. Only this
+direction exists: the inner half's primed entries are typed against the
+unprimed outer substitution, which is not what a `conv_subslet` over the inner
+context alone would say.
+
+**The remaining distance for `branch_spine_subst_stmt`, in four steps.**
+
+  1. A variant of `PCUICConstructSpine.construct_ind_ind_eq` that KEEPS the
+     conversion chain from the constructor's residual conclusion to the ambient
+     type. Its proof already has that chain; it consumes it with the injectivity
+     hypothesis and throws it away. With the chain in hand,
+     `telescope_ind_whred_nil` turns the residual telescope into a weak head
+     normal form and `chain_tInd_inj_subslet` relates the two spines. The one
+     arithmetic fact it needs is
+     `#|l0| = context_assumptions (ind_params ,,, ind_indices)`, which is
+     `cs_concl_length` together with `onNpars` and
+     `#|cstr_indices cdecl| = context_assumptions (ind_indices idecl)`, the
+     latter read off the `ctx_inst` of `on_cindices`.
+  2. `conv_subslet_skipn`, giving the parameter halves.
+  3. Identifying the constructor's own conclusion parameters with
+     `firstn (ind_npars mdecl) args`. This is the part of upstream's
+     `Construct_Ind_ind_eq` that has no counterpart here yet: it reads
+     `type_of_constructor`'s conclusion, whose parameter spine is
+     `to_extended_list (ind_params mdecl)`, through the arity spine that
+     consumed `args`. Nothing about conversion enters, it is the arity spine's
+     own bookkeeping.
+  4. Transporting the branch context's subslet from the constructor's
+     parameters and instance to the case's, which is
+     `typing_subst_congr_list` and `conv_subslet_conv_ctx` on the relation step
+     2 produces, and then the second component, that the branch's type converts
+     to the case's own type, by the same congruence on
+     `case_branch_type`'s second projection.
+
+Steps 1 and 2 are short. Step 3 is the arity bookkeeping and step 4 is the
+substantive use of the congruence; neither is blocked on anything open.
+
+---
+
+## 146. Steps 1 and 2: the constructor's conclusion spine, related to the
+## ambient one
+
+`Conversion/PCUICChainProdInj.construct_ind_spine_conv` does the first two of
+the four steps section 145 listed:
+
+    telescope_chain_app Σ ->
+    declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+    wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+    assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+    wf_local Σ Γ ->
+    Σ ;;; Γ |- mkApps (tConstruct ind k u) args : mkApps (tInd ind' u') args' ->
+    (ind = ind')
+    × ∑ l0, #|l0| = context_assumptions (ind_params mdecl ,,, ind_indices idecl)
+        × cmp_universe_instance (compare_universe Σ Conv) u u'
+        × (((u' = u) × (args' = l0))
+           + (… consistencies …
+              × conv_subslet Γ (List.rev l0) (List.rev args')
+                  ((ind_params mdecl ,,, ind_indices idecl)@[u])
+              × conv_subslet Γ (skipn #|ind_indices idecl| (List.rev l0))
+                               (skipn #|ind_indices idecl| (List.rev args'))
+                               ((ind_params mdecl)@[u])))
+
+The last component is the PARAMETER half, which is what
+`branch_spine_subst_stmt` needs. `Print Assumptions` reports the guard
+condition and nothing else; `telescope_chain_app` and the section's algorithmic
+hypotheses are explicit arguments.
+
+**What it took.** `construct_ind_ind_eq` already builds the conversion chain
+from the constructor's residual conclusion to the type the derivation ends at
+and then discards it; here the same three steps are replayed
+(`construct_app_arity_spine`, `type_of_constructor_shape`,
+`arity_spine_ind_concl`) and the chain is kept. The residual telescope has no
+assumptions, so `telescope_ind_whred_nil` zeta-reduces it to an applied
+inductive, `chain_ind_subslet` (section 144) turns the chain into the relation
+between the two spines, and `conv_subslet_skipn` (section 145) splits off the
+parameters.
+
+The one arithmetic fact, that the constructor's conclusion spine is as long as
+the declared telescope has assumptions, is `cs_concl_length` together with
+`onNpars` and a new `cstr_indices_length`: a constructor has as many indices as
+its inductive, read off the `ctx_inst` of `on_cindices` by a local
+`ctx_inst_length` (upstream's lives in `PCUICSpine.v`, which is not on this
+branch).
+
+**Two hypotheses are worth noting.** The `assumption_context` restriction is the
+specification limitation of section 141 and is not removable here. The
+`wf_local` of the declared telescope at the declaration's own universes is a
+declaration invariant: its parameter half is `onParams`, and its index half
+wants `ind_arity_eq` and `onArity` inverted through `it_mkProd_or_LetIn`, which
+is the lemma section 142 identified as missing and which nothing yet needs
+enough to justify writing.
+
+**What is left for `branch_spine_subst_stmt`** is steps 3 and 4 of section 145:
+identifying the constructor's own conclusion parameters with
+`firstn (ind_npars mdecl) args`, which is arity-spine bookkeeping with no
+conversion in it, and then transporting the branch context's subslet and the
+branch type across the relation above with `typing_subst_congr_list` and
+`conv_subslet_conv_ctx`.
+
+---
+
+## 147. Step 3, the substitution half: the residual conclusion is the declared
+## one substituted
+
+`arity_spine_ind_concl` records only the LENGTH of the residual conclusion
+spine. What the parameters need is its CONTENT, and
+`PCUICConstructSpine.arity_spine_whred_concl` now gives it:
+
+    #|args| = context_assumptions Δ ->
+    arity_spine Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind uu) l)) args T0 ->
+    ∑ s, context_subst Δ args s
+         × whred Γ T0 (mkApps (tInd ind uu) (map (subst0 s) l))
+
+so the type the spine arrives at weak head reduces to the DECLARED conclusion
+with the telescope substituted, and the substitution is the one `context_subst`
+names. It does the two halves at once, the spine's own steps and the zeta of
+the trailing lets that `telescope_ind_whred_nil` did separately, because the
+substitution has to be threaded through both.
+
+The induction consumes the telescope from the OUTSIDE while `context_subst`
+recurses from the inside, so the two `context_subst_snoc_ass` and
+`context_subst_snoc_def` beside it build the relation at the outermost
+declaration. They are where the `subst_app_simpl` bookkeeping lives.
+
+`construct_ind_spine_conv` now uses it, and exposes what it produces: the
+telescope `Δ`, the declared conclusion spine `l`, the substitution `s`, the
+shape equation for `type_of_constructor`, the `context_subst`, and the two
+spines related as `map (subst0 s) l` against `args'`.
+
+**What is left of step 3** is pure syntax on the declaration, with no
+conversion in it. `type_of_constructor_shape` has to expose `Δ` and `l` in
+their SPLIT form, `Δ = Δa ,,, Δp` with `Δp` the parameters and `l`'s parameter
+segment `to_extended_list_k (ind_params mdecl) #|cstr_args cdecl|` (the
+instance and the `inds` substitution act as the identity on it, both being
+substitutions of `tRel`s below their threshold). Then `context_subst_app`
+splits the substitution at the parameters and
+`context_subst_subst_to_extended_list_k` reads
+`map (subst0 (skipn #|Δa| s)) (to_extended_list_k Δp 0) = firstn (ind_npars mdecl) args`,
+which is the identification wanted: the constructor's own conclusion parameters
+ARE the first `ind_npars` entries of its argument spine.
+
+Step 4 is then the substantive use of the congruence and is unchanged.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

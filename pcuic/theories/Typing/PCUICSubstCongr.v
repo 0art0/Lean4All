@@ -1069,6 +1069,17 @@ Proof using wfΣ.
   exact X.
 Qed.
 
+(** Weakening a [wf_local] by a context on the left, the same way. *)
+Lemma wf_local_weaken {Γ Ξ} :
+  wf_local Σ Γ -> wf_local Σ Ξ -> wf_local Σ (Γ ,,, Ξ).
+Proof using wfΣ.
+  intros wfΓ wfΞ.
+  pose proof (X := weakening_wf_local (Σ := Σ) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)).
+  rewrite !app_context_nil_l in X.
+  specialize (X wfΞ wfΓ).
+  rewrite (closed_ctx_lift #|Γ| 0 Ξ (closed_wf_local wfΣ wfΞ)) in X. exact X.
+Qed.
+
 (** The per-declaration relation.  Unlike [PCUICContextConversionTyp.cumul_typed]
     it carries the typing of BOTH sides, because the transport retypes the
     entries in both directions and [type_Cumul] wants the two at one sort. *)
@@ -1156,6 +1167,21 @@ Proof using Type.
              (cumul_Refl typing Σ Γ Conv t (subst0 s0 T) hty)).
   - exact (conv_subslet_def Γ Ξ s0 s0 na T t ih hty hty
              (cumul_Refl typing Σ Γ Conv (subst0 s0 t) (subst0 s0 T) hty)).
+Qed.
+
+(** Splitting off the OUTER half.  The parameters of an inductive sit outside
+    its indices, so this is how the relation between two full spines gives the
+    relation between their parameter halves.  Only this direction is
+    available: the inner half's primed entries are typed against the UNPRIMED
+    outer substitution, which is not what a [conv_subslet] over the inner
+    context alone would say. *)
+Lemma conv_subslet_skipn {Γ ss ss'} (Ξ Ξ' : context) :
+  conv_subslet Γ ss ss' (Ξ ,,, Ξ') ->
+  conv_subslet Γ (skipn #|Ξ'| ss) (skipn #|Ξ'| ss') Ξ.
+Proof using Type.
+  induction Ξ' as [|d Ξ' ih] in ss, ss' |- *; cbn; intro h.
+  - exact h.
+  - depelim h; cbn; now apply ih.
 Qed.
 
 (** Transitivity.  This is the composition the conversion CHAIN needs: a chain

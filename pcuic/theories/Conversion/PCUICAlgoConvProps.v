@@ -633,6 +633,8 @@ Section Inversions.
     + (∑ univ' args' mdecl idecl s,
          (u = mkApps (tInd i univ') args')
          × declared_inductive Σ i mdecl idecl
+         × consistent_instance_ext Σ (ind_universes mdecl) univ
+         × consistent_instance_ext Σ (ind_universes mdecl) univ'
          × cmp_universe_instance (compare_universe Σ Conv) univ univ'
          × conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A) (typing Σ) Γ
              (idecl.(ind_type)@[univ]) args args' (tSort s))

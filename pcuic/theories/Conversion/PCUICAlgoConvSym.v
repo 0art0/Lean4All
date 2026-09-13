@@ -362,6 +362,8 @@ Lemma conv_check_mkApps_tInd_inv {Γ pb i univ args u S} :
            + (∑ univ' args' mdecl idecl s,
                 (u' = mkApps (tInd i univ') args')
                 × declared_inductive Σ i mdecl idecl
+                × consistent_instance_ext Σ (ind_universes mdecl) univ
+                × consistent_instance_ext Σ (ind_universes mdecl) univ'
                 × cmp_universe_instance (compare_universe Σ Conv) univ univ'
                 × conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
                     (typing Σ) Γ (idecl.(ind_type)@[univ]) args args' (tSort s))
@@ -616,7 +618,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     destruct (conv_check_mkApps_tInd_inv hAC) as (C' & rC & wC' & disj).
     assert (eC : C = C') by (eapply red_typed_whnf_refl; [exact wC|exact rC]).
     subst C'.
-    destruct disj as [[eq|(u1 & args1 & mdecl1 & idecl1 & s1 & eq & _ & _ & al)]|hirr].
+    destruct disj as [[eq|(u1 & args1 & mdecl1 & idecl1 & s1 & eq & _ & _ & _ & _ & al)]|hirr].
     + subst C.
       destruct (hProjTy _ _ mdecl idecl cdecl pdecl p u u args args c c' _ _
                   hdecl eq_refl hlen hlen hc hAC)

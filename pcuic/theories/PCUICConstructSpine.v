@@ -412,6 +412,139 @@ Proof using Type.
       rewrite /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
 Qed.
 
+
+(** ** Tracking the substitution the spine builds
+
+    [arity_spine_ind_concl] records only the LENGTH of the residual conclusion
+    spine.  What the constructor's parameters need is its CONTENT: the residual
+    is the declared conclusion with the telescope substituted, and the
+    substitution is the one [context_subst] names.  These two build a
+    [context_subst] at the OUTERMOST declaration, which is the direction the
+    spine is consumed in and the opposite of the one [context_subst] recurses
+    in. *)
+
+Lemma context_subst_snoc_ass {Δ args s} {na : aname} {A a} :
+  #|s| = #|Δ| ->
+  context_subst (subst_context [a] 0 Δ) args s ->
+  context_subst (Δ ++ [vass na A]) (a :: args) (s ++ [a]).
+Proof using Type.
+  induction Δ as [|d Δ ih] in args, s |- *; intros hlen h.
+  - cbn in h |- *. depelim h.
+    exact (context_subst_ass [] [] [] na A a context_subst_nil).
+  - rewrite subst_context_snoc Nat.add_0_r in h.
+    destruct d as [na' [b'|] T']; cbn in h |- *.
+    + depelim h.
+      assert (hs0 : #|s0| = #|Δ|).
+      { pose proof (hcl := context_subst_length h).
+        rewrite subst_context_length in hcl. lia. }
+      assert (eb : subst0 s0 (subst [a] #|Δ| b') = subst0 (s0 ++ [a]) b')
+        by (rewrite subst_app_simpl hs0 //).
+      rewrite eb.
+      exact (context_subst_def _ _ _ na' b' T' (ih _ _ hs0 h)).
+    + depelim h.
+      assert (hs0 : #|s0| = #|Δ|) by (cbn in hlen; lia).
+      exact (context_subst_ass _ _ _ na' T' _ (ih _ _ hs0 h)).
+Qed.
+
+Lemma context_subst_snoc_def {Δ args s} {na : aname} {b A} :
+  #|s| = #|Δ| ->
+  context_subst (subst_context [b] 0 Δ) args s ->
+  context_subst (Δ ++ [vdef na b A]) args (s ++ [b]).
+Proof using Type.
+  induction Δ as [|d Δ ih] in args, s |- *; intros hlen h.
+  - cbn in h |- *. depelim h.
+    relativize [b].
+    1: exact (context_subst_def [] [] [] na b A context_subst_nil).
+    cbn. now rewrite subst_empty.
+  - rewrite subst_context_snoc Nat.add_0_r in h.
+    destruct d as [na' [b'|] T']; cbn in h |- *.
+    + depelim h.
+      assert (hs0 : #|s0| = #|Δ|).
+      { pose proof (hcl := context_subst_length h).
+        rewrite subst_context_length in hcl. lia. }
+      assert (eb : subst0 s0 (subst [b] #|Δ| b') = subst0 (s0 ++ [b]) b')
+        by (rewrite subst_app_simpl hs0 //).
+      rewrite eb.
+      exact (context_subst_def _ _ _ na' b' T' (ih _ _ hs0 h)).
+    + depelim h.
+      assert (hs0 : #|s0| = #|Δ|) by (cbn in hlen; lia).
+      exact (context_subst_ass _ _ _ na' T' _ (ih _ _ hs0 h)).
+Qed.
+
+(** The residual conclusion, with its substitution named.  [telescope_ind_whred_nil]
+    of Conversion/PCUICChainProdInj.v does the zeta half of this without
+    tracking anything; here the two halves are done at once, because the
+    substitution has to be threaded through both. *)
+Lemma arity_spine_whred_concl {Γ} Δ {ind uu l args T0} :
+  #|args| = context_assumptions Δ ->
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind uu) l)) args T0 ->
+  ∑ s, context_subst Δ args s
+       × whred (Σ := Σ) Γ T0 (mkApps (tInd ind uu) (map (subst0 s) l)).
+Proof using Type.
+  induction Δ using ctx_length_rev_ind in l, args, T0 |- *; intros hlen sp.
+  - cbn in sp, hlen.
+    destruct (arity_spine_nonbinder sp
+                (fun na a A B e => mkApps_tInd_not_tLetIn e)
+                (fun na A B e => mkApps_tInd_not_tProd e)) as [-> ->].
+    exists []. split; [constructor|].
+    rewrite (map_ext (subst0 []) id); [intro; apply subst_empty|].
+    rewrite map_id. apply whred_refl.
+  - rename Γ0 into Δ. rename X into IH.
+    rewrite it_mkProd_or_LetIn_app in sp.
+    rewrite context_assumptions_app in hlen.
+    destruct d as [na [b|] A]; cbn in sp, hlen |- *.
+    + (* a definition: the spine either steps past it or stops at it *)
+      rewrite Nat.add_0_r in hlen.
+      assert (ebody : forall t, (it_mkProd_or_LetIn Δ (mkApps (tInd ind uu) l)) {0 := t}
+                = it_mkProd_or_LetIn (subst_context [t] 0 Δ)
+                    (mkApps (tInd ind uu) (map (subst [t] #|Δ|) l))).
+      { intro t. rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /=.
+        now rewrite Nat.add_0_r. }
+      assert (hIH : forall T1,
+                arity_spine (Σ := Σ) Γ
+                  (it_mkProd_or_LetIn (subst_context [b] 0 Δ)
+                     (mkApps (tInd ind uu) (map (subst [b] #|Δ|) l))) args T1 ->
+                ∑ s, context_subst (Δ ++ [vdef na b A]) args s
+                     × whred (Σ := Σ) Γ T1 (mkApps (tInd ind uu) (map (subst0 s) l))).
+      { intros T1 sp1.
+        destruct (IH (subst_context [b] 0 Δ) ltac:(rewrite subst_context_length; lia)
+                    (map (subst [b] #|Δ|) l) args T1
+                    ltac:(rewrite context_assumptions_subst_context; lia) sp1)
+          as (s0 & hcs & hw).
+        assert (hs0 : #|s0| = #|Δ|).
+        { pose proof (hcl := context_subst_length hcs).
+          rewrite subst_context_length in hcl. lia. }
+        exists (s0 ++ [b]). split; [now apply context_subst_snoc_def|].
+        rewrite map_map_compose in hw.
+        rewrite (map_ext (fun x => subst0 s0 (subst [b] #|Δ| x))
+                   (subst0 (s0 ++ [b]))) in hw;
+          [intro; rewrite subst_app_simpl hs0 //|].
+        exact hw. }
+      depelim sp.
+      * (* the spine stops at the let: one zeta step, then the same statement *)
+        destruct (hIH _ (arity_spine_nil _ _)) as (s & hcs & hw).
+        exists s. split; [exact hcs|].
+        eapply whred_step; [apply wh_zeta|]. rewrite ebody. exact hw.
+      * rewrite ebody in sp. exact (hIH _ sp).
+    + (* an assumption *)
+      destruct args as [|a args]; [cbn in hlen; lia|].
+      cbn in hlen. depelim sp.
+      rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= Nat.add_0_r in sp.
+      destruct (IH (subst_context [a] 0 Δ) ltac:(rewrite subst_context_length; lia)
+                  (map (subst [a] #|Δ|) l) args _
+                  ltac:(rewrite context_assumptions_subst_context; lia) sp)
+        as (s0 & hcs & hw).
+      assert (hs0 : #|s0| = #|Δ|).
+      { pose proof (hcl := context_subst_length hcs).
+        rewrite subst_context_length in hcl. lia. }
+      exists (s0 ++ [a]). split; [now apply context_subst_snoc_ass|].
+      rewrite map_map_compose in hw.
+      rewrite (map_ext (fun x => subst0 s0 (subst [a] #|Δ| x))
+                 (subst0 (s0 ++ [a]))) in hw;
+        [intro; rewrite subst_app_simpl hs0 //|].
+      exact hw.
+Qed.
+
 End CtxInstSpine.
 
 (* ========================================================================== *)
