@@ -14,11 +14,19 @@
     - [chain_rigid_not_tProd]: a sort, or an applied inductive, does not
       chain-convert to a product.  This is [chain_sort_not_prod] and
       [chain_sort_not_ind] of section 7 of PCUICPiInjectivity.v read at the
-      two [rigid_concl] shapes at once.
+      two [rigid_concl] shapes at once.  PROVED, in
+      Conversion/PCUICChainProdInj.v, by the same argument as
+      [chain_tProd_inj] and on strictly fewer hypotheses: no relations are
+      accumulated, only the shape, so (O3) is not used.
     - [chain_tProd_inj]: injectivity of [tProd] along a conversion chain, on
       the domain and on the codomain.  This is what section 6 of
       PCUICPiInjectivity.v inverts one step of, and section 8 of that file
-      says where the induction breaks.
+      says where the induction breaks.  PROVED, in
+      Conversion/PCUICChainProdInj.v, by the route the next paragraph
+      describes, and at no new open statement: what it costs beyond the root
+      set is (O8) restricted to two TYPES compared at a sort, which
+      Conversion/PCUICAlgoConvSubst.v and Conversion/PCUICAlgoConvSym.v
+      already assume.
     - [letin_sort_inv]: a [tLetIn] typed at a SORT has its body typed at a
       sort in the extended context.  This is the one fact the [tLetIn] binder
       of a telescope needs and the one PCUICRecordEta.v's [pt_letin] carries
@@ -74,13 +82,17 @@ Definition chain_rigid_not_tProd {cf} (Σ : global_env_ext) : Type :=
   forall Γ C na A B,
     rigid_concl C -> Chain Σ Γ C (tProd na A B) -> False.
 
+(** The two relations are CHAINS and not single conversions, and they have to
+    be: each step of the chain relates its domains at a sort of its own, and
+    [cumul_Trans] composes only at a fixed index, which is the whole reason
+    [Chain] exists.  What the consumer does with them is iterate, and both
+    iterations are below. *)
 Definition chain_tProd_inj {cf} (Σ : global_env_ext) : Type :=
   forall Γ na0 A0 D0 na A B s0 s,
     Σ ;;; Γ |- tProd na0 A0 D0 : tSort s0 ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Chain Σ Γ (tProd na0 A0 D0) (tProd na A B) ->
-    (∑ s1, @cumulSpec0 cf typing Σ Γ Conv A0 A (tSort s1))
-    × (∑ s2, @cumulSpec0 cf typing Σ (Γ ,, vass na0 A0) Cumul D0 B (tSort s2)).
+    Chain Σ Γ A A0 × Chain Σ (Γ ,, vass na0 A0) D0 B.
 
 Definition letin_sort_inv {cf} (Σ : global_env_ext) : Type :=
   forall Γ na b A D s,
@@ -101,6 +113,33 @@ Proof using wfΣ.
   intros hY ch. destruct ch as [X|X Y' Z [s1 st] ch].
   - now exists s.
   - exists s1. exact (fst (cumulSpec0_typing Σ wfΣ gaps Γ Cumul X Y' (tSort s1) st)).
+Qed.
+
+(** Retyping along a chain: each step is a [Cumul] conversion at a sort, and
+    [cumulSpec0_typing] types its right-hand side there, which is the second
+    premise [type_Cumul] wants. *)
+Lemma type_chain (gaps : cumul_typing_gaps Σ) {Γ t A B} :
+  Σ ;;; Γ |- t : A -> Chain Σ Γ A B -> Σ ;;; Γ |- t : B.
+Proof using wfΣ.
+  intros ht ch. induction ch as [A|A A' B [s1 st] ch ih] in t, ht |- *.
+  - exact ht.
+  - apply ih. eapply type_Cumul; [exact ht| |exact st].
+    exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Cumul A A' (tSort s1) st)).
+Qed.
+
+(** Substituting the last variable into a chain, step by step.  A sort is
+    closed, so the index of each step is unchanged and the result is a chain
+    again. *)
+Lemma chain_subst0 {Γ} {na : aname} {A0 a X Y} :
+  Σ ;;; Γ |- a : A0 -> wf_local Σ (Γ ,, vass na A0) ->
+  Chain Σ (Γ ,, vass na A0) X Y ->
+  Chain Σ Γ (X {0 := a}) (Y {0 := a}).
+Proof using wfΣ.
+  intros ha wfext ch. induction ch as [X|X X' Y [s1 st] ch ih].
+  - apply chain_nil.
+  - eapply chain_cons; [|exact ih]. exists s1.
+    exact (substitution_cumulSpec0_0 (Γ' := [vass na A0])
+             (subslet_ass_tip ha) wfext st).
 Qed.
 
 (** [rigid_concl] survives a substitution. *)
@@ -173,20 +212,14 @@ Proof using wfΣ.
          output chain is the codomain relation with the argument substituted
          into it. *)
       destruct (hInj Γ na0 A0 (it_mkProd_or_LetIn Δ0 C) na A B s0 s
-                  hX0 hprod ch) as [[s1 hdom] [s2 hcod]].
-      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv A0 A (tSort s1) hdom)
-        as [hA0 _].
-      assert (haA0 : Σ ;;; Γ |- a : A0).
-      { eapply type_Cumul; [exact ha|exact hA0|].
-        exact (cumul_Sym typing Σ Γ Cumul A0 A (tSort s1) hdom). }
+                  hX0 hprod ch) as [chdom chcod].
+      assert (haA0 : Σ ;;; Γ |- a : A0) by exact (type_chain gaps ha chdom).
       destruct (inversion_Prod_codom hX0) as [s2' hD0].
       assert (wfext : wf_local Σ (Γ ,, vass na0 A0))
         by exact (typing_wf_local hD0).
       exists ((it_mkProd_or_LetIn Δ0 C) {0 := a}). split.
       * eapply arity_spine_ass; [exact hX0|exact haA0|constructor].
-      * eapply chain_cons; [|apply chain_nil]. exists s2.
-        exact (substitution_cumulSpec0_0 (Γ' := [vass na0 A0])
-                 (subslet_ass_tip haA0) wfext hcod).
+      * exact (chain_subst0 haA0 wfext chcod).
 Qed.
 
 (* ========================================================================== *)

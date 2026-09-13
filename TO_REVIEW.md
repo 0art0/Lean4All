@@ -6531,6 +6531,231 @@ What is NOT in doubt: nothing in the development currently rests on (iii) being
 true, since it is assumed and never proved, and the LEFT half of case 21 and
 (O2)'s `wh_iota_irrel` are unaffected.
 
+### 132. `cumul_iota_irrel` carries its elimination premise, and what (iii) then needs
+
+Section 131's doubt is settled by making the rule right rather than by
+constructing the counterexample. `cumul_iota_irrel` now carries
+
+    (forall s', is_allowed_elimination idecl.(ind_kelim) s')
+
+and so does `whred1`'s `wh_iota_irrel`, `IotaIrrelRhsStatement` (G2a') and
+`PCUICIotaTyping.iota_irrel_rhs_stmt`. Both builds pass and the census is
+unchanged at 2 structural and 43 conditional.
+
+**Why that form.** Stated as "every sort is allowed" rather than as
+`ind_kelim = IntoAny`, because that is the form the proof needs, one motive
+sort at a time. For an inductive in `sProp` the two are the same condition:
+`check_ind_sorts` asks
+`allowed_eliminations_subset ind_kelim (elim_sort_prop_ind ind_finite cdecls)`,
+and `elim_sort_prop_ind` is `IntoAny` exactly when the inductive is empty or is
+a SINGLETON whose constructor's arguments are all propositional. That is also
+exactly when projecting a proof's fields is sound, so the premise is the
+singleton-elimination condition made explicit rather than a patch.
+
+**Why `whred1` too, and why not `red1`.** (O3)'s soundness case builds
+`cumul_iota_irrel` out of a `whred1` step, so the premise has to be there to be
+passed on. It is a fact about the DECLARATION, so it transports for free: the
+only two construction sites, the context transport in `PCUICNormal.v` and the
+renaming in `AlgoConvRenameIota.v`, rebuild the rule from an instance of it, and
+nothing in the development builds one from scratch. `red1`'s `red_iota_irrel` is
+left alone: subject reduction is claimed at `whred1` on this branch and not at
+`red1`, and shrinking `whred1` keeps it inside `red1`.
+
+**Then the proof was attempted again, and it does not go through.** What stops
+it is not the elimination condition. `type_Case` on a generated projection asks
+for three things beyond the premises:
+
+- `is_allowed_elimination idecl.(ind_kelim) ps'` at the motive's sort. This is
+  the new premise. Done.
+- `case_branch_typing`'s `All2i ... 0 idecl.(ind_ctors) brs` forces
+  `#|idecl.(ind_ctors)| = 1`, the generated case having exactly one branch. The
+  premises give only `nth_error idecl.(ind_ctors) 0 = Some cdecl`.
+- `case_side_conditions`'s `elim_relevance : isSortRel ps' ci_br.(ci_relevance)`
+  with `ci_br.(ci_relevance) = Irrelevant` forces `ps' = sProp`: the PROJECTED
+  FIELD's type must itself be propositional.
+
+The last two do follow from `ind_kelim = IntoAny`, through the declaration
+invariants above. But that branch of `check_ind_sorts` is guarded by
+`Sort.to_family idecl.(ind_sort) = fProp`, and getting THAT from the rule's
+`is_irrelevant` premise is the obstruction: `is_irrelevant` says the sort of
+`mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)` is irrelevant,
+and reading `idecl.(ind_sort)` off it is inversion of a typing at an applied
+inductive, which is `telescope_chain_app`, the fact sections 128 to 130 are
+about.
+
+So (iii) is now the declaration invariants plus the same inversion the rest of
+the projection cluster waits on. Two things changed, and both are worth having:
+it is no longer a statement one should suspect of being FALSE, which is what
+section 131 said, and it is no longer independent of the branch's other debt.
+
+**One repo fix on the way.** `Typing/PCUICSubstCongr.v` was listed only in the
+GENERATED `_RocqProject` and not in `_RocqProject.in`, so a `configure.sh` run
+dropped it from the build. It is in `_RocqProject.in` now.
+
+### 133. `chain_tProd_inj` is PROVED, at no new open statement
+
+The first of the three facts section 130 reduced `telescope_chain_app` to is
+closed. `Conversion/PCUICChainProdInj.v` is the file, `chain_tProd_inj_of` the
+theorem, and the only assumptions under it are the two guard axioms.
+
+**What it runs on**, and none of it is new debt: `wf`, `cumul_typing_gaps`,
+`no_sort_at_sProp` and `relevance_exclusive`, all in the root set; (O3) at the
+two layers, which is DISCHARGED by `algo_impl_spec_check_of` and
+`algo_impl_spec_whnf_of` of `Conversion/PCUICSoundnessOf.v` and is taken here by
+name only because this file sits beside that one rather than under it; and
+`SpecImpliesAlgoTypeStatement`, which is (O8) restricted to two TYPES compared
+at a sort and which `AlgoConvSubst` and `AlgoConvSym` already assume.
+
+**The route is the one sections 129 and 130 opened.** Every `cstep` carries a
+sort index, which section 126's narrowing established, so `hO8Ty` applies to a
+chain step; the algorithmic relation is syntax-directed, so its own injectivity
+of `tProd` is free, and `Conversion/PCUICAlgoConvProps.v` proves it under no
+hypothesis at all; and (O3) brings the two comparisons back to the
+specification. Until section 129 broke the loop this composition was circular.
+
+**The invariant is "reduces to a product", not "is one", and that is the whole
+trick.** Carrying "the current term IS a `tProd`" does not work: a step relates
+`X` to `Y`, the inversion says Y's weak head NORMAL FORM is a product, and the
+next step starts at `Y`. Moving the chain to the normal form would prepend a
+step and the chain would grow rather than shrink. With "weak head reduces to a
+product" nothing has to move: `cc_red`, the only rule of the checking layer,
+reduces both sides to normal form itself, and `whnf_unique` identifies the left
+one it chose with the one the invariant carries. The chain is traversed exactly
+as it stands.
+
+**Two smaller things the proof turned up.**
+
+- The conclusions had to become CHAINS. Each step relates its domains at a sort
+  of its own and `cumul_Trans` composes only at a fixed index, which is why
+  `Chain` exists at all. `telescope_chain_app_of` was adjusted: it now retypes
+  the argument by iterating `type_Cumul` along the domain chain (`type_chain`,
+  using `gaps` for each step's right-hand typing) and substitutes the codomain
+  chain step by step (`chain_subst0`). Both are three-line inductions.
+- `red_typed` carries the typing of each step's SOURCE, so the typing of the
+  normal form the inversion produces cannot come from the reduction. It comes
+  from the COMPARISON instead, through (O3) at the whnf layer and
+  `cumulSpec0_typing`; that is the only use of `hO3D`, and it is what
+  `inversion_Prod_decl`, a third sibling of `inversion_Prod_dom` and
+  `inversion_LetIn_decl`, then turns into the `wf_local` extension.
+
+**Where validity's residue now stands.** `IndParamsStatement` is
+`telescope_chain_app`, which is `chain_tProd_inj` (done),
+`chain_rigid_not_tProd` and `letin_sort_inv`. So what is left of it is (O8) at a
+sort index, which the algorithmic line needs anyway, plus two no-confusion
+facts: that a sort or an applied inductive does not chain-convert to a product,
+and that a `tLetIn` typed at a sort has its body sorted. The first of those two
+should now be within reach by the same argument as this file, since it is the
+same inversion read at a different head; `letin_sort_inv` is not, and is the
+odd one out.
+
+The census reads 2 structural and 45 conditional, up from 43 for the same
+reason as in section 130: more recognised conditional routes, not more debt.
+
+### 134. `chain_rigid_not_tProd` too, and validity's residue is one fact away
+
+The owner's reading was that this one could not be proved. It can, by the same
+argument as section 133 read at the other two heads, and on strictly FEWER
+hypotheses: no relations are accumulated, only the shape, so (O3) is not used
+at all. `chain_rigid_not_tProd_of` is in the same file and its assumptions are
+the two guard axioms.
+
+**Why it looked harder than it is, which is worth recording.** The ingredient
+for the product case, `conv_whnf_tProd_inv`, quantifies its right-hand side, so
+it TELLS you the other side is a product. The ingredient for the sort case,
+`conv_whnf_tSort_inv`, pins a sort on BOTH sides, so it PRESUPPOSES what the
+propagation needs and is of no use for it. That is an artefact of what its
+client wanted, not of the relation: the same `depelim`, with the right-hand
+side left open, closes every case, and `conv_whnf_tSort_right` is that lemma.
+The applied-inductive case needed no work at all, `conv_whnf_mkApps_tInd_inv`
+already quantifying its right-hand side.
+
+Two smaller things. `wf_local` is not a premise of the statement and does not
+need to be: the chain is either empty, and then the rigid codomain IS the
+product, which `rigid_concl_not_tProd` refutes, or its first step types its own
+left-hand side at a sort. And `rigid_concl` is preserved by a step exactly
+because the two inversions return a sort and an applied inductive
+respectively, which is what makes the invariant the right one.
+
+**Where this leaves validity's residue.** Two of the three facts section 130
+reduced `telescope_chain_app` to are proved, so `ind_params_of_letin` states
+the whole of it in one type:
+
+    wf -> cumul_typing_gaps -> SpecImpliesAlgoTypeStatement
+       -> AlgoImpliesSpecCheckStatement -> AlgoImpliesSpecWhnfStatement
+       -> no_sort_at_sProp -> relevance_exclusive
+       -> letin_sort_inv -> IndParamsStatement
+
+Everything on that list except `letin_sort_inv` is either in the root set or
+discharged: (O3) at the two layers is proved in
+`Conversion/PCUICSoundnessOf.v`, and `SpecImpliesAlgoTypeStatement` is (O8) at
+a sort index, which `AlgoConvSubst` and `AlgoConvSym` already assume. So
+`IndParamsStatement`, and with it (G5), `cd_eta_record`'s parameter subslet and
+(G2a), is ONE open fact plus (O8) away.
+
+**And `letin_sort_inv` is the odd one out**, as section 130 already suspected.
+It is not an inversion of the conversion relation at a head, which is what the
+other two were and what the algorithmic layer answers; it is the statement that
+a `tLetIn` typed at a sort has its body sorted, and `type_LetIn` concludes at
+`tLetIn na b B A`, so a sorting of the `tLetIn` only chain-connects to the
+body's type. The argument of this file does not reach it.
+
+### 135. The same at an applied inductive, and `ind_telescope_chain_ind` falls
+
+Two more theorems in `Conversion/PCUICChainProdInj.v`, both by the argument of
+sections 133 and 134 read at the third head, and both with only the guard
+axioms under them.
+
+**`chain_tInd_inj_of`**: a chain between two applied inductives preserves the
+HEAD and the SPINE LENGTH. It needed no new ingredient at all:
+`conv_whnf_mkApps_tInd_inv` already quantifies its right-hand side, so unlike
+the sort case of section 134 nothing had to be generalised first. What it does
+NOT give is the universe instances or the arguments pointwise, and that is not
+an omission: `cumul_Ind` compares instances positionwise rather than fixing
+them, and the spines relate at the inductive's type AT THAT STEP's instance, so
+they do not compose without moving the type.
+
+**`ind_telescope_chain_ind_of`**: the hypothesis `PCUICConstructSpine.v` takes
+as `hinj`, PROVED, and on the same hypotheses MINUS (O3), which the shape
+propagation does not need. Its three conclusions come out as three different
+things:
+
+- `context_assumptions Δ = 0`, because a telescope with an assumption left
+  reduces to a PRODUCT and no chain carries a product to an applied inductive:
+  that is `chain_prod_shape`, the shape half of section 133's step lemma,
+  against `whnf_unique` at the far end;
+- `ind = ind'` and `#|l| = #|l'|`, because with no assumptions left the
+  telescope reduces to its own codomain, and the chain preserves the head and
+  the length of that.
+
+**The one new piece of work was the weak head reduction of a telescope.**
+`it_mkProd_or_LetIn Δ C` zeta-reduces its OUTER lets and then either hits an
+assumption, and is a `tProd`, or runs out of binders, and is `C` with those
+lets substituted. Which of the two happens is decided by
+`context_assumptions Δ`, which `subst_context` preserves, so the two cases are
+two inductions on the length of `Δ` rather than one case analysis:
+`telescope_ind_whred_nil` and `telescope_ind_whred_prod`. Neither needs any
+hypothesis at all.
+
+**What this closes.** `ind_telescope_chain_ind` was assumed in exactly one
+place, `PCUICConstructSpine.v`, and it is what (G2a) waits on: section 103
+recorded that the genuinely absent fact there was the strengthening of this
+statement from the LENGTHS of the two spines to their ENTRIES, and that (G2a)
+"will close when that does". The lengths half is now closed. The entries half
+is the universe instances and the pointwise arguments, which is exactly what
+the paragraph above says does not compose, so it is the next thing to look at
+rather than a consequence of this.
+
+Three of the branch's four injectivity-of-type-constructor facts are now
+proved, all by the same argument and all resting on (O8) at a sort index:
+`tProd` (section 133), the two no-confusion instances (section 134), and the
+applied inductive here. The fourth, sort injectivity proper
+(`chain_sorts_statement`), is NOT reachable this way: its per-step inversion
+leaves `cd_PI`, guarded by `is_irrelevant (tSort s)`, which unfolds to another
+instance of the very statement built from a different derivation, with no
+decreasing measure. That is the same wall section 8 of
+`Conversion/PCUICSortRelevance.v` records, and it is why `no_sort_at_sProp`
+stays a hypothesis of every theorem in this file.
+
 ---
 
 ## Current state of affairs, 2026-09-10
