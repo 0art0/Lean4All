@@ -720,6 +720,10 @@ Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
     (predctx = Δidx ,, vass na ty)
     × context_subst Δidx indices sind
     × subslet Σ Γ sind Δidx
+    × eq_context_upto_names Δidx
+        (subst_context (List.rev p.(pparams)) 0
+           (subst_instance p.(puinst)
+              (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
     × (subst0 sind ty
        = mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)).
 Proof using wfΣ.
@@ -800,7 +804,7 @@ Proof using wfΣ.
     eapply context_subst_alpha; [exact hidx|exact csind]. }
   refine (na; (_; (Δidx; (sind; _)))).
   split; [reflexivity|]. split; [exact csind|]. split; [exact subind|].
-  exact hty.
+  split; [exact hidx|]. exact hty.
 Qed.
 
 Lemma case_predicate_spine_subst : @CaseSpineStatement cf Σ.
@@ -809,7 +813,7 @@ Proof using wfΣ.
   pose proof (hside0 := hside).
   destruct hside0 as [_ _ _ wfpctx _ _ _ _ _].
   destruct (case_predicate_spine_subst_split wfΓ isdecl hside hc)
-    as (na & ty & Δidx & sind & epred & hcs & hsub & hty).
+    as (na & ty & Δidx & sind & epred & hcs & hsub & _ & hty).
   assert (h : spine_subst (Σ := Σ) Γ (indices ++ [c]) (c :: sind)
                 (Δidx ,, vass na ty)).
   { econstructor.

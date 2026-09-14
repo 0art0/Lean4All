@@ -3486,12 +3486,14 @@ Lemma arity_spine_split {Γ} (Ξ : context) :
     assumption_context Ξ ->
     #|args| = context_assumptions Ξ ->
     arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Ξ C) (args ++ aa) T ->
-    ∑ T2, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Ξ C) args T2
-          × arity_spine (Σ := Σ) Γ T2 aa T.
+    arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Ξ C) args
+      (subst0 (List.rev args) C)
+    × arity_spine (Σ := Σ) Γ (subst0 (List.rev args) C) aa T.
 Proof using Type.
   induction Ξ using ctx_length_rev_ind; intros C args aa T hass hlen sp.
   - cbn in hlen. destruct args as [|a args]; [|discriminate hlen].
-    cbn [List.app] in sp. exists C. split; [constructor|exact sp].
+    cbn [List.app List.rev] in sp |- *. rewrite subst_empty.
+    split; [constructor|exact sp].
   - rename Γ0 into Ξ. rename X into IH.
     rewrite context_assumptions_app in hlen.
     destruct d as [na [b|] A];
@@ -3500,6 +3502,12 @@ Proof using Type.
     destruct args as [|a args0]; [cbn in hlen; lia|].
     assert (hassΞ : assumption_context Ξ)
       by exact (assumption_context_snoc_ass hass).
+    assert (hlen0 : #|args0| = #|Ξ|)
+      by (rewrite -(assumption_context_len hassΞ); cbn in hlen; lia).
+    (* the residual type after a let-free block is the block substituted *)
+    assert (ebody : subst0 (List.rev (a :: args0)) C
+                    = subst0 (List.rev args0) (subst [a] #|Ξ| C)).
+    { cbn [List.rev]. rewrite (subst_app_simpl (List.rev args0) [a] 0 C). len. }
     rewrite it_mkProd_or_LetIn_app in sp |- *. cbn in sp |- *.
     cbn [List.app] in sp.
     depelim sp.
@@ -3507,10 +3515,11 @@ Proof using Type.
     destruct (IH (subst_context [a] 0 Ξ) ltac:(len; lia) _ args0 aa T
                 (assumption_context_subst_ctx _ _ _ hassΞ)
                 ltac:(rewrite context_assumptions_subst_context; cbn in hlen; lia)
-                sp) as (T2 & sp1 & sp2).
-    exists T2. split; [|exact sp2].
+                sp) as (sp1 & sp2).
+    rewrite ebody. rewrite Nat.add_0_r in sp1, sp2.
+    split; [|exact sp2].
     econstructor; [exact t|exact t0|].
-    rewrite /subst1 subst_it_mkProd_or_LetIn. exact sp1.
+    rewrite /subst1 subst_it_mkProd_or_LetIn Nat.add_0_r. exact sp1.
 Qed.
 
 (** ** The branch relation's left list IS the constructor spine's
@@ -3815,6 +3824,197 @@ Proof using All.
     by exact (assumption_context_subst_ctx _ _ _
                 (assumption_context_subst_instance u' _ hassi)).
   exact (conv_subslet2_conv_ctx _ _ wfΓ wfP hassP hrelPA' _ _ _ hcomp).
+Qed.
+
+(** ** The assembly
+
+    Two small facts first: binder names do not decide whether a context is
+    let-free, and the standing well formedness of the inductive's telescope is
+    not an assumption at all but a consequence of [onArity] and [ind_arity_eq],
+    read through [it_mkProd_or_LetIn_wf_local]. *)
+Lemma assumption_context_alpha {Ξ Ξ' : context} :
+  eq_context_upto_names Ξ Ξ' -> assumption_context Ξ -> assumption_context Ξ'.
+Proof using Type.
+  intros e h. induction h in Ξ', e |- *; depelim e;
+    try match goal with H : eq_decl_upto_names _ _ |- _ => depelim H end.
+  - constructor.
+  - constructor. now apply IHh.
+Qed.
+
+Lemma ind_params_indices_wf_local {ind mdecl idecl} :
+  declared_inductive Σ ind mdecl idecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl).
+Proof using wfΣ.
+  intro decli.
+  destruct (on_declared_inductive decli) as [_ oib].
+  destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
+  rewrite oib.(ind_arity_eq) -it_mkProd_or_LetIn_app in hs.
+  pose proof (h := it_mkProd_or_LetIn_wf_local
+                     (Σ := (Σ.1, ind_universes mdecl))
+                     (ind_params mdecl ,,, ind_indices idecl) [] _ _ hs).
+  now rewrite app_context_nil_l in h.
+Qed.
+
+Theorem branch_spine_subst_of (hsp : telescope_chain_app Σ)
+    (hO2 : Whred1CumulSpecAtStatement Σ)
+    (hSR : forall Γ t v A, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t ⇝w v ->
+             Σ ;;; Γ |- v : A)
+    (hletfree : forall ind mdecl idecl,
+       declared_inductive Σ ind mdecl idecl ->
+       assumption_context (ind_params mdecl ,,, ind_indices idecl)) :
+  branch_spine_subst_stmt Σ.
+Proof using All.
+  intros Γ ci mdecl idecl cdecl c ui args p indices br ps predctx ptm.
+  intros declc ht hargs halpha hret hside brctxty s.
+  pose proof (wfΓ := typing_wf_local ht).
+  pose proof (hass := hletfree _ _ _ declc.p1).
+  pose proof (wfΞ := ind_params_indices_wf_local declc.p1).
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (on_declared_inductive declc.p1) as [oni _].
+  pose proof (hnp := onNpars oni).
+  pose proof (hside0 := hside).
+  destruct hside0
+    as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel indinst notcofin].
+  assert (hlenp : #|p.(pparams)| = ind_npars mdecl) by exact (proj1 wfpred).
+  assert (hleni : #|indices| = #|ind_indices idecl|).
+  { pose proof (h := ctx_inst_length indinst).
+    rewrite context_assumptions_rev context_assumptions_subst_instance
+      context_assumptions_app length_app (assumption_context_len hassi) in h.
+    lia. }
+  split.
+  - (* the first component, section 155 *)
+    rewrite /s /brctxty -eqnpars.
+    exact (branch_ctx_subslet_alpha hsp declc wfΞ hass wfΓ ht hlenp hleni halpha).
+  - (* the second, section 175 *)
+    destruct (pred_spine_typed (c := mkApps (tConstruct ci c ui) args)
+                wfΓ declc.p1 hside ht hret) as (hptm & htyped & sP & spP).
+    split; [exact htyped|].
+    (* the predicate context, split at the scrutinee's declaration *)
+    destruct (case_predicate_spine_subst_split wfΓ declc.p1 hside ht)
+      as (na & ty & Δidx & sind & epred & hcsidx & hsubidx & hidxalpha & hty).
+    assert (eexp : expand_lets_ctx (ind_params mdecl) (ind_indices idecl)
+                   = ind_indices idecl)
+      by exact (expand_lets_ctx_assumption_context _ _ hassp).
+    rewrite eexp in hidxalpha.
+    assert (hassP : assumption_context
+                      (inst_case_context p.(pparams) p.(puinst)
+                         (ind_indices idecl)))
+      by exact (assumption_context_subst_ctx _ _ _
+                  (assumption_context_subst_instance _ _ hassi)).
+    assert (hassidx : assumption_context Δidx)
+      by exact (assumption_context_alpha (eq_context_upto_names_sym hidxalpha)
+                  hassP).
+    pose proof (hlenidx := context_subst_assumptions_length hcsidx).
+    assert (hlenidx2 : #|indices| = #|Δidx|)
+      by (rewrite -(assumption_context_len hassidx); lia).
+    pose proof (esind := context_subst_assumption_rev hassidx hcsidx).
+    rewrite esind in hty.
+    (* the predicate's own spine, cut at the index block *)
+    pose proof (spfull := arity_spine_it_mkProd_or_LetIn_sort
+                            (typing_wf_sort wfΣ hret) spP).
+    rewrite epred in spfull.
+    destruct (arity_spine_split Δidx (tProd na ty (tSort ps)) indices
+                [mkApps (tConstruct ci c ui) args] (tSort ps) hassidx
+                ltac:(lia) spfull) as (sp1 & sp2).
+    cbn in sp1, sp2. rewrite hty in sp1, sp2.
+    (* the index block: section 178, read at the predicate context's own
+       binder names and as a one-context relation *)
+    pose proof (hidxrel := pred_ctx_index_conv hsp declc wfΞ hass wfΓ ht
+                             hlenp hleni).
+    pose proof (hconv := conv_subslet_alpha
+                  (conv_subslet_of_conv_subslet2_diag hidxrel eq_refl)
+                  (eq_context_upto_names_sym hidxalpha)).
+    assert (hlenI1 : #|indices|
+                     = #|map (fun t : term => subst0
+                           ((mk_ctx_subst (inst_case_context p.(pparams)
+                                p.(puinst) (cstr_branch_context ci mdecl cdecl))
+                                (skipn (ind_npars mdecl) args)
+                             ++ List.rev p.(pparams))
+                            ++ inds (inductive_mind ci) p.(puinst)
+                                 (ind_bodies mdecl))
+                           (subst_instance p.(puinst) t)) (cstr_indices cdecl)|).
+    { rewrite length_map (cstr_indices_length declc)
+        (assumption_context_len hassi). exact hleni. }
+    assert (hlen1 : #|indices| = context_assumptions Δidx) by lia.
+    assert (sp1' : arity_spine (Σ := Σ) Γ
+                     (it_mkProd_or_LetIn Δidx (tProd na ty (tSort ps)))
+                     (indices ++ [])
+                     (tProd na (mkApps (tInd ci p.(puinst))
+                                  (p.(pparams) ++ indices)) (tSort ps)))
+      by (rewrite app_nil_r; exact sp1).
+    pose proof (hcas1 := conv_arity_spine_of_conv_subslet (aa := []) Δidx
+                           hassidx hlen1 hlenI1 hconv sp1').
+    rewrite !app_nil_r in hcas1.
+    (* the scrutinee's entry: section 174, at the ambient type, which is what
+       the last declaration of the predicate context prescribes *)
+    pose proof (hscr := construct_app_conv_ambient hsp hO2 hSR declc wfΞ hass
+                          wfΓ ht hlenp hleni).
+    depelim sp2.
+    assert (hcas2 : conv_arity_spine Γ
+                      (tProd na (mkApps (tInd ci p.(puinst))
+                                   (p.(pparams) ++ indices)) (tSort ps))
+                      [mkApps (tConstruct ci c ui) args]
+                      [mkApps (tConstruct ci c p.(puinst))
+                         (p.(pparams) ++ skipn (ind_npars mdecl) args)]
+                      (tSort ps)).
+    { econstructor; [exact t|exact hscr|]. cbn. constructor. }
+    pose proof (hcas := conv_arity_spine_app hcas1 hcas2).
+    assert (hptm' : Σ ;;; Γ |- ptm
+                     : it_mkProd_or_LetIn (Δidx ,, vass na ty) (tSort ps)).
+    { rewrite -epred. exact hptm. }
+    pose proof (hfin := cumul_mkApps_conv_arity_spine hcas ptm ptm
+                          (cumul_Refl typing Σ Γ Conv ptm _ hptm')).
+    (* and the branch type's own shape, section 156 *)
+    assert (ealpha : eq_context_upto_names
+                       (inst_case_context p.(pparams) p.(puinst)
+                          (cstr_branch_context ci mdecl cdecl)) brctxty.1).
+    { rewrite /brctxty case_branch_type_fst (case_branch_context_eq halpha).
+      apply eq_context_upto_names_sym.
+      exact (inst_case_context_alpha _ _ _ _ halpha). }
+    assert (harity : context_assumptions brctxty.1 = #|skipn (ci_npar ci) args|).
+    { rewrite -(eq_context_upto_names_context_assumptions _ _ ealpha).
+      rewrite /inst_case_context context_assumptions_subst_context
+              context_assumptions_subst_instance
+              cstr_branch_context_assumptions.
+      rewrite length_skipn hargs.
+      pose proof (e := eq_context_upto_names_context_assumptions _ _ halpha).
+      rewrite cstr_branch_context_assumptions in e. lia. }
+    pose proof (hcs := mk_ctx_subst_spec harity).
+    assert (hlens : #|s| = #|cstr_args cdecl|).
+    { pose proof (h := context_subst_length hcs).
+      rewrite -(All2_length ealpha) inst_case_context_length
+              cstr_branch_context_length in h.
+      rewrite /s -h. reflexivity. }
+    assert (hlenrevp : #|List.rev p.(pparams)| = #|ind_params mdecl|).
+    { len. rewrite hlenp -hnp. now rewrite (assumption_context_len hassp). }
+    assert (harity1 : context_assumptions
+                        (inst_case_context p.(pparams) p.(puinst)
+                           (cstr_branch_context ci mdecl cdecl))
+                      = #|skipn (ci_npar ci) args|)
+      by (rewrite (eq_context_upto_names_context_assumptions _ _ ealpha);
+          exact harity).
+    assert (es : mk_ctx_subst (inst_case_context p.(pparams) p.(puinst)
+                    (cstr_branch_context ci mdecl cdecl))
+                   (skipn (ci_npar ci) args) = s).
+    { symmetry.
+      exact (context_subst_fun hcs
+               (context_subst_eq_context_alpha ealpha
+                  (mk_ctx_subst_spec harity1))). }
+    rewrite eqnpars in hfin. rewrite es in hfin.
+    (* the two presentations of the branch type's index spine: section 176 *)
+    assert (emap : forall x : term,
+              subst0 ((s ++ List.rev p.(pparams))
+                      ++ inds (inductive_mind ci) p.(puinst) (ind_bodies mdecl))
+                (subst_instance p.(puinst) x)
+              = subst0 s (subst (List.rev p.(pparams)) #|cstr_args cdecl|
+                   (subst (inds (inductive_mind ci) p.(puinst)
+                             (ind_bodies mdecl))
+                      (#|ind_params mdecl| + #|cstr_args cdecl|)
+                      (subst_instance p.(puinst) x)))).
+    { intro x. rewrite -app_assoc -subst_flatten3 hlens hlenrevp. reflexivity. }
+    rewrite (map_ext _ _ _ emap) in hfin.
+    rewrite (case_branch_type_snd_subst hassp halpha hcs).
+    exact (cumul_Sym typing Σ Γ Cumul _ _ _ hfin).
 Qed.
 
 End ChainProdInj.

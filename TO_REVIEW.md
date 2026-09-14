@@ -9201,6 +9201,78 @@ putting the branch type back on the left. The one identification still to make i
 
 ---
 
+## 179. The assembly, and the one thing it does NOT yet close
+
+`branch_spine_subst_of` of `Conversion/PCUICChainProdInj.v` proves
+`branch_spine_subst_stmt Σ`, all three components, with no `Admitted` anywhere
+and only the two guard-condition axioms under `Print Assumptions`.
+
+**The assembly**, which is what sections 175 to 178 had reduced it to:
+
+  * the FIRST component is `branch_ctx_subslet_alpha` (section 155) verbatim,
+    modulo `ind_npars mdecl = ci_npar ci`;
+  * the SECOND is `pred_spine_typed` (section 175);
+  * the THIRD splits the predicate's own `arity_spine` at the index block with
+    `arity_spine_split`, whose strengthened form says the residual type after a
+    let-free block is that block substituted, so the type the scrutinee's entry
+    is reached at is `subst0 (List.rev indices) ty`, which
+    `case_predicate_spine_subst_split` identifies with the ambient applied
+    inductive. The index block then goes through
+    `conv_arity_spine_of_conv_subslet` at section 178's relation, read at the
+    predicate context's own binder names (`conv_subslet_alpha`) and as a
+    one-context relation (`conv_subslet_of_conv_subslet2_diag`); the scrutinee's
+    step is one `cas_ass` whose conversion is `construct_app_conv_ambient`
+    (section 174) and whose product sorting is read off the second half of the
+    split; `conv_arity_spine_app` joins them; and
+    `cumul_mkApps_conv_arity_spine` at `ptm`, with `cumul_Refl` of
+    `pred_spine_typed`'s own typing, closes it, `cumul_Sym` putting the branch
+    type on the left. The branch type's own shape is
+    `case_branch_type_snd_subst` (section 156), and the two presentations of its
+    index spine meet by `subst_flatten3` and `app_assoc`, as section 176 said
+    they would.
+
+Two facts that had been assumed all along turn out not to need assuming: the
+standing well formedness of the inductive's telescope is
+`ind_params_indices_wf_local`, read off `onArity` and `ind_arity_eq` through
+`it_mkProd_or_LetIn_wf_local`; and binder names do not decide whether a context
+is let-free (`assumption_context_alpha`).
+
+**What the theorem still assumes, and the one assumption that is VICIOUS.**
+Its hypotheses are the file's standing set (`gaps`, `hO8Ty`, `hO3`, `hO3D`,
+`hSort`, `hRelExcl`), `telescope_chain_app`, (O2)
+`Whred1CumulSpecAtStatement`, subject reduction for `whred1`, and the standing
+let-free restriction of section 141, now stated once as
+
+```coq
+forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl)
+```
+
+All of those are fine EXCEPT `gaps`, and the appendix on circularity says
+exactly why: `cumul_typing_gaps` has `gaps_branch_spine : branch_spine_subst_stmt Σ`
+as a field, so deriving that statement from the record that contains it is
+circularity of DISCHARGE, the one kind Rocq cannot see. The theorem is a
+genuine conditional theorem and it compiles, but it does not yet CLOSE the gap.
+
+**Where the dependence enters, exactly.** Every use of `gaps` in
+`Conversion/PCUICChainProdInj.v`, all fifteen of them, is one use of
+`PCUICCumulTyping.cumulSpec0_typing`: the two sides of a conversion are typed at
+its index. That theorem is proved by induction over every rule of `cumulSpec0`,
+and its `cumul_iota` case is where `gaps_branch_spine` is consumed
+(`PCUICCumulTyping.v:862`, through `iota_rhs_typing`). So the circle is not
+diffuse: it is one lemma, used for one purpose.
+
+**What would break it**, in increasing order of ambition: state
+`cumulSpec0_typing` as its own named statement and take THAT as the hypothesis
+instead of the whole record, which at least makes the remaining question
+precise; or prove the restricted form of it that the conversions built here
+actually need, since none of them is built by `cumul_iota`; or remove
+`branch_spine_subst_stmt` from `cumul_typing_gaps` altogether, which is what
+this development has been working towards and which this theorem is the last
+ingredient of.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
