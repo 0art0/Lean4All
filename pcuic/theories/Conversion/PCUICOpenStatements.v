@@ -75,7 +75,10 @@
     [IndParamsStatement].  A fourth, [sort_chain_leq_of_inj], PROVES
     [sort_chain_leq], and a fifth, [ind_telescope_chain_ind_of_inj], PROVES
     [PCUICConstructSpine.ind_telescope_chain_ind], the third member of the
-    family the first two belong to.
+    family the first two belong to.  Section 13 adds
+    [chain_rigid_not_tProd] and [chain_tProd_inj] of PCUICTelescopeChain.v,
+    which Conversion/PCUICChainProdInj.v proves from (O8), (O3) at both
+    checking layers and [no_sort_at_sProp], and which cost none of those here.
 
     Section 11 of that file adds four more: [no_type_former_at_prod] and
     [no_sort_at_sProp] (the [hSort] of five files) are PROVED,
@@ -291,7 +294,9 @@
 (*                                 [letin_sort_inv].  PROVED in               *)
 (*                                 PCUICInjectivity.v as                      *)
 (*                                 [telescope_chain_app_of_inj], by a route   *)
-(*                                 that uses none of those three              *)
+(*                                 that uses none of those three; and the     *)
+(*                                 first two are themselves PROVED there,     *)
+(*                                 sections 13, without (O8) or (O3)          *)
 (*                                              PCUICValidityFull; validity   *)
 (*                                              itself is a THEOREM now       *)
 (*  CaseRightScrutLeftStatement    REDUCTION    PCUICCongrRight               *)

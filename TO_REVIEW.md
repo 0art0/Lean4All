@@ -9788,6 +9788,44 @@ equation.
 
 ---
 
+## 190. `chain_rigid_not_tProd` and `chain_tProd_inj`, and a correction to section 183
+
+Both are proved, as `chain_rigid_not_tProd_of_inj` and `chain_tProd_inj_of_inj`.
+`Conversion/PCUICChainProdInj.v` proves them from (O8) at a sort index, (O3) at
+both checking layers, `no_sort_at_sProp` and `cumul_typing_gaps`; from Property
+1 they cost none of the first three, and `no_sort_at_sProp` is itself section
+186.
+
+The first is two lines of `chain_shape`: a sort and an applied inductive are
+weak head normal forms whose shapes are not `shProd`.
+
+**The correction.** Section 183 said of `chain_tProd_inj` that accumulating it
+"is context conversion for `cumulSpec0`, a lemma this branch does not have".
+The branch DOES have it:
+`Typing/PCUICContextConversionTyp.context_cumulativity_cumulSpec0`, over `wfΣ`
+alone. What I had actually run into was a different obstruction, and the
+correction is worth stating precisely because the repair follows from it.
+
+The move cannot be made in ONE jump. The conclusion is a chain in the fixed
+`Γ ,, vass na0 A0` while `tca_Prod` delivers each step's codomain relation in
+that step's own `Γ ,, vass nk Ak`, and what relates `A0` to `Ak` is a CHAIN,
+not a single conversion, which is precisely what `cumul_ctx` would need.
+
+But between CONSECUTIVE steps the domains ARE related by a single conversion:
+`tca_Prod`'s own. So the induction carries, as part of its invariant, the
+FUNCTION that moves a judgement from the current extended context back to the
+fixed one, and extends it by one context conversion at each step. A chain of
+contexts is walked one declaration at a time, which is the same move `Chain`
+itself makes on types and for the same reason: nothing composes at unrelated
+indices, but everything composes step by step.
+
+Section 183's route is untouched by this. It still needs no context move at
+all, because `telescope_chain_app`'s conclusion is a chain in `Γ` and the
+accumulation there is done already substituted. `chain_tProd_inj` remains not
+the way in to that theorem; it is now a theorem in its own right.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

@@ -231,8 +231,9 @@
     The route matters.  [chain_tProd_inj], which the existing one goes
     through, concludes a chain in the EXTENDED context [Γ ,, vass na0 A0];
     accumulating it means moving each step's codomain relation out of that
-    step's own [Γ ,, vass nk Ak], which is context conversion for
-    [cumulSpec0], a lemma this branch does not have.
+    step's own [Γ ,, vass nk Ak], and the two domains are related by a CHAIN,
+    so no single context conversion makes the move; section 13 makes it one
+    declaration at a time instead and proves [chain_tProd_inj] too.
     [telescope_chain_app]'s own conclusion is a chain in [Γ], to
     [B {0 := a}], so the accumulation can be done ALREADY SUBSTITUTED: each
     step's codomain relation is substituted in the very context it lives in,
@@ -299,7 +300,28 @@
     and the argument list's LENGTH from [conv_spine_length].  Nothing there
     asks the two universe INSTANCES to agree, and nothing could: [cumul_Ind]
     compares them positionwise at [Conv] and does not make them equal, which
-    is exactly the restriction that statement records. *)
+    is exactly the restriction that statement records.
+
+    ** 10. The last two of the family, section 13
+
+    [chain_rigid_not_tProd] and [chain_tProd_inj] of PCUICTelescopeChain.v are
+    what that file reduces [telescope_chain_app] to, and
+    Conversion/PCUICChainProdInj.v proves them from (O8) at a sort index, (O3)
+    at both checking layers, [no_sort_at_sProp] and [cumul_typing_gaps].
+    Section 13 proves them from Property 1, so like section 9 they cost
+    neither (O8) nor (O3), and [no_sort_at_sProp] is itself section 11c.
+
+    The first is two lines of [chain_shape].  The second is the one section 9
+    named as not reachable from here, and the obstruction it named was real
+    but not final: the move between the extended contexts cannot be made in
+    ONE jump, since the two domains are related by a chain rather than by a
+    single conversion.  Between CONSECUTIVE steps they ARE related by a single
+    conversion, [tca_Prod]'s own, which is exactly what
+    [Typing/PCUICContextConversionTyp.context_cumulativity_cumulSpec0] asks
+    for.  So the induction carries the FUNCTION that moves a judgement back to
+    the fixed context and extends it by one context conversion per step: a
+    chain of contexts walked one declaration at a time, the same move [Chain]
+    makes on types and for the same reason. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -307,7 +329,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
-     PCUICGlobalEnv PCUICClosedTyp PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
+     PCUICGlobalEnv PCUICClosedTyp PCUICContextConversionTyp
+     PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
      PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
      PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
      PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
@@ -1350,8 +1373,11 @@ End IndSpineNotInd.
 (*  [chain_tProd_inj] concludes [Chain Σ (Γ ,, vass na0 A0) D0 B], a chain in  *)
 (*  the EXTENDED context.  Accumulating it along the chain means moving each   *)
 (*  step's codomain relation, which [tca_Prod] delivers in that step's own     *)
-(*  [Γ ,, vass nk Ak], into the fixed [Γ ,, vass na0 A0]; that is context      *)
-(*  conversion for [cumulSpec0], a lemma this branch does not have.            *)
+(*  [Γ ,, vass nk Ak], into the fixed [Γ ,, vass na0 A0]; and the two domains  *)
+(*  are related by a CHAIN, not by a single conversion, so no one context      *)
+(*  conversion makes the move.  Section 13 makes it one declaration at a time  *)
+(*  instead and so proves [chain_tProd_inj] after all; it is still not the way *)
+(*  in here, because the accumulation below needs no context move at all.      *)
 (*                                                                            *)
 (*  [telescope_chain_app] does not need the extended context: its conclusion   *)
 (*  is a chain to [B {0 := a}], in [Γ].  So the accumulation is done ALREADY   *)
@@ -2205,3 +2231,135 @@ Proof using wfΣ hrel hInj hO2 hWhnf gaps.
 Qed.
 
 End IndChainInj.
+
+(* ========================================================================== *)
+(** * 13. [chain_rigid_not_tProd] and [chain_tProd_inj]                       *)
+(*                                                                            *)
+(*  The two facts PCUICTelescopeChain.v reduces [telescope_chain_app] to, and  *)
+(*  which Conversion/PCUICChainProdInj.v proves from (O8) at a sort index,     *)
+(*  (O3) at both checking layers, [no_sort_at_sProp] and [cumul_typing_gaps].  *)
+(*  Here they come from Property 1 instead, so like section 9 they cost        *)
+(*  neither (O8) nor (O3), and [no_sort_at_sProp] is itself section 11c.       *)
+(*                                                                            *)
+(*  The first is two lines of [chain_shape].  The second is the one section 9  *)
+(*  said was not the way in, and the obstruction it named is real: the         *)
+(*  conclusion is a chain in the EXTENDED context [Γ ,, vass na0 A0], while    *)
+(*  [tca_Prod] delivers each step's codomain relation in that step's OWN       *)
+(*  [Γ ,, vass nk Ak], so the relations have to be moved.                      *)
+(*                                                                            *)
+(*  What makes the move possible is that it never has to be made in one jump.  *)
+(*  Between two CONSECUTIVE steps the domains are related by a SINGLE          *)
+(*  conversion, [tca_Prod]'s own, and that is exactly what                     *)
+(*  [Typing/PCUICContextConversionTyp.context_cumulativity_cumulSpec0] asks    *)
+(*  for.  So the induction carries, as part of its invariant, the FUNCTION     *)
+(*  that moves a judgement from the current context back to [Γ ,, vass na0 A0],*)
+(*  and extends it by one context conversion at each step.  A chain of         *)
+(*  contexts is walked one declaration at a time, which is the same move       *)
+(*  [Chain] itself makes on types and for the same reason.                     *)
+(* ========================================================================== *)
+
+Section ChainProdInj.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+Theorem chain_rigid_not_tProd_of_inj : @chain_rigid_not_tProd cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ C na A B hrig ch.
+  destruct hrig as [[ps eC]|[ind [u [l eC]]]]; subst C.
+  - pose proof (e := chain_shape hrel hInj hO2 hWhnf gaps ch _ _
+                       (whred_refl Γ _) (whnf_tSort Σ Γ ps)
+                       (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
+    discriminate e.
+  - pose proof (e := chain_shape hrel hInj hO2 hWhnf gaps ch _ _
+                       (whred_refl Γ _) (whnf_tInd Σ Γ ind u l)
+                       (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
+    rewrite shape_of_mkApps_tInd in e. discriminate e.
+Qed.
+
+(** One declaration of context cumulativity, built from one conversion. *)
+Lemma cumul_ctx_vass {Γ na na' A A' s} :
+  wf_local Σ Γ ->
+  eq_binder_annot na na' ->
+  Σ ;;; Γ ⊢ A ≤S[Cumul] A' : tSort s ->
+  Σ ;;; Γ |- A' : tSort s ->
+  cumul_ctx Σ (Γ ,, vass na A) (Γ ,, vass na' A').
+Proof using Type.
+  intros w e h ht. constructor; [exact (cumul_ctx_pb_refl w)|].
+  exact (all_decls_alpha_vass e (h, ht)).
+Qed.
+
+(** The propagation.  The three components of the invariant are the weak head
+    normal product the subject has arrived at, the chain its DOMAIN has
+    travelled back to [A0], and the chain its CODOMAIN has travelled from [D0];
+    the fourth is the function that moves a judgement from the current
+    extended context back to the fixed one. *)
+Lemma Chain_prod_inj_aux {Γ X T} (ch : Chain Σ Γ X T) :
+  forall na0 A0 D0 nx Ax Bx,
+    whred (Σ := Σ) Γ X (tProd nx Ax Bx) ->
+    Chain Σ Γ Ax A0 ->
+    (forall pb t u U,
+       @cumulSpec0 cf typing Σ (Γ ,, vass nx Ax) pb t u U ->
+       @cumulSpec0 cf typing Σ (Γ ,, vass na0 A0) pb t u U) ->
+    Chain Σ (Γ ,, vass na0 A0) D0 Bx ->
+  ∑ ny Ay By,
+    whred (Σ := Σ) Γ T (tProd ny Ay By)
+    × Chain Σ Γ Ay A0
+    × Chain Σ (Γ ,, vass na0 A0) D0 By.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [X|X Z T st ch IH];
+    intros na0 A0 D0 nx Ax Bx rX chA move chB.
+  - exists nx, Ax, Bx. split; [exact rX|]. split; [exact chA|exact chB].
+  - destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X' [Z' [rX' [wX' [rZ [wZ ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rX' wX' rX (whnf_tProd Σ Γ nx Ax Bx)).
+    subst X'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 _]]]. discriminate e1.
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2
+                    [e1 [e2 [ea [[sd hd] [sc hcod]]]]]]]]]]].
+      noconf e1. subst Z'.
+      (* the two typings the context move needs *)
+      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv Ax a2 (tSort sd) hd)
+        as [_ ha2].
+      pose proof (wfΓ := typing_wf_local ha2).
+      pose proof (wfx := typing_wf_local
+                    (fst (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hcod))).
+      assert (hcum : Σ ;;; Γ ⊢ Ax ≤S[Cumul] a2 : tSort sd)
+        by (apply cumul_Sym; apply cumul_Sym; exact hd).
+      refine (IH na0 A0 D0 n2 a2 b2 rZ _ _ _).
+      * (* the domain has travelled one step further back *)
+        eapply chain_cons; [|exact chA]. exists sd.
+        apply cumul_Sym. exact hd.
+      * (* and the move function one context conversion further *)
+        intros pb t u U h.
+        exact (move pb t u U
+                 (context_cumulativity_cumulSpec0
+                    (cumul_ctx_vass wfΓ ea hcum ha2) wfx h)).
+      * (* the codomain step, moved into the fixed context *)
+        eapply chain_snoc; [exact chB|]. exists sc.
+        exact (move _ _ _ _ hcod).
+    + destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+      exfalso. exact (tProd_not_mkApps_tInd e1).
+    + destruct H as [hne _]. exfalso. exact (whne_tProd_False hne).
+Qed.
+
+Theorem chain_tProd_inj_of_inj : @chain_tProd_inj cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ na0 A0 D0 na A B s0 s h0 h ch.
+  destruct (Chain_prod_inj_aux ch na0 A0 D0 na0 A0 D0
+              (whred_refl Γ _) (chain_nil Σ Γ A0) (fun _ _ _ _ x => x)
+              (chain_nil Σ (Γ ,, vass na0 A0) D0))
+    as [ny [Ay [By [rT [chA chB]]]]].
+  pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                     rT (whnf_tProd Σ Γ ny Ay By)
+                     (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
+  noconf e. exact (chA, chB).
+Qed.
+
+End ChainProdInj.
