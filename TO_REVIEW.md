@@ -9273,6 +9273,88 @@ ingredient of.
 
 ---
 
+## 180. Injectivity of the type constructors, stated
+
+`PCUICInjectivity.v` states, as one named `Definition` of a `Type`
+(`TypeCtorInjStatement`), the analogue of Property 1 of Meven Lennon-Bertrand's
+"What Does It Take to Certify a Conversion Checker?" (FSCD 2025,
+`10.4230/LIPIcs.FSCD.2025.27`, extended version `arXiv:2502.15500`), which that
+paper isolates as the property the whole certification rests on. The file
+compiles, admits nothing and declares no axiom.
+
+**The statement.** Two weak head normal forms, each typed at a sort of its own,
+related by `cumulSpec0` at a sort index, agree on their head in one of four
+ways (`type_ctor_agree`): two sorts related by `compare_sort` at `pb`; two
+products with `eq_binder_annot`, domains at `Conv` and codomains at `pb`; two
+applications of the same inductive; or two neutrals, related at `Conv`.
+
+**Six decisions, each recorded at length in the file's header.**
+
+1. The reference's `Γ ⊢ T ≅ T'` becomes `Σ ;;; Γ ⊢ T ≤S[pb] T' : tSort S`, so
+   the comparison direction is carried through: sorts at `pb`, a product's
+   codomain at `pb` and its domain at `Conv`, which is `cumul_Prod` read
+   backwards.
+2. `isTy` becomes `whnf` plus a sorting. The four shapes those leave are
+   `WhnfTypeShapeStatement`, and section 5 of the file PROVES that statement
+   from the new one (`whnf_type_shape_of_inj`), by reading it at `T' := T` with
+   `cumul_Refl` for the conversion. So the assumption subsumes an existing
+   entry of the table rather than adding to it, and the lambda, constructor
+   spine, cofix spine and primitive shapes do not have to be excluded twice.
+3. **This is where the general inductive types enter.** The reference's
+   `T = N = T'` is a syntactic equality, `N` being the one inductive of that
+   theory, with no parameters, no indices and no universe instance. Here the
+   case is `mkApps (tInd i u) args` against `mkApps (tInd i u') args'`: the
+   inductive NAME is shared, the instances are compared positionwise at `Conv`
+   as in `cumul_Ind` (no inductive cumulativity, so `pb` is inert), and the two
+   spines are walked together by `conv_spine` against the DECLARED ARITY
+   `idecl.(ind_type)@[u]`. Not an `All2` at a free list of types: that is the
+   defect the note at `cd_Ind` already records, and the arity pins every
+   argument's type by construction. The reference's separate `T = U = T'` case
+   disappears into the sort case, PCUIC having a lattice of sorts.
+4. The neutral case concludes at `Conv` even when `pb` is `Cumul`, which is a
+   deliberate strengthening: slack is created by `cumul_Sort` and propagated by
+   `cumul_Prod`'s codomain and `cumul_Cumul`, and a neutral is neither a sort
+   nor a product, so subtyping between neutral types degenerates to conversion.
+   Same shape as `cd_ne_type`, whose premise is at `Conv` and conclusion at
+   `pb`.
+5. The index is a SORT and not an arbitrary type, and that is not a
+   convenience: at an arbitrary index `cumul_PI` refutes the statement outright,
+   relating any two terms of an irrelevant type. At a sort index it cannot fire,
+   and exactly because of `sort_not_irrelevant`.
+6. Both sides carry their OWN sorting. `cumul_Ind` and `cumul_Construct` pin
+   the conclusion type by typing the left side only (section 1), so the right
+   side's sorting is not a consequence of the conversion. Requiring it makes
+   this a weaker assumption, which is the direction to err in.
+
+**Refutation attempted and failed, as it must.** The branch's standing
+refutation is the beta redex: a universally quantified source is reached by
+`cumul_beta` from an arbitrary contractum. It has no purchase here, both sides
+being required `whnf`, and `beta_redex_not_whnf` is the machine-checked reason:
+the head of `tApp (tLambda na A t) a` is the lambda, and a normal form with a
+lambda head IS that lambda.
+
+**What is proved from it**, all in the same file: injectivity at each head
+(`inj_tSort`, `inj_tProd`, `inj_tInd`), no-confusion in one statement
+(`conv_type_same_head`) and as six individual facts, and
+`whnf_type_shape_of_inj`.
+
+**What it does NOT give.** The CHAIN forms, `chain_tProd_inj` and
+`chain_rigid_not_tProd` of `PCUICTelescopeChain.v`, relate the two ends of a
+sequence whose intermediate terms are arbitrary; Property 1 says nothing about
+a step between two terms that are not normal, and closing that gap is weak head
+normalisation of the intermediates plus subject reduction. Both are in any case
+already proved, in `Conversion/PCUICChainProdInj.v`. What the assumption does
+give of them is their one-step instances: `inj_tProd` is the first, and
+`no_conf_sort_ind` with `no_conf_prod_ind` are the second at the two
+`rigid_concl` shapes.
+
+Nothing assumes `TypeCtorInjStatement` yet, so it adds nothing to the open
+surface as it stands. The prose list of
+`Conversion/PCUICOpenStatements.v` names it, with the note that it subsumes
+`WhnfTypeShapeStatement`.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

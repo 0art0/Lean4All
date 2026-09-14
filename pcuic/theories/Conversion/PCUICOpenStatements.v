@@ -50,8 +50,16 @@
     (Conversion/PCUICAlgoConvSound.v), [ctor_param_telescope] and
     [record_proj_telescope] (PCUICRecordEta.v), [telescope_chain_app]
     (PCUICIndSpine.v), [ind_telescope_chain_ind] (PCUICConstructSpine.v), the
-    three [_stmt]s of PCUICIotaTyping.v, and the (O1) to (O15) statements of
+    three [_stmt]s of PCUICIotaTyping.v, [TypeCtorInjStatement]
+    (PCUICInjectivity.v), and the (O1) to (O15) statements of
     Conversion/PCUICAlgoConv.v.
+
+    [TypeCtorInjStatement] is also in the second category below, its text
+    mentioning [type_ctor_agree] of the file that states it; and no file
+    assumes it yet, so it counts for nothing in the open surface as it stands.
+    It is listed because it SUBSUMES one entry of the table:
+    [whnf_type_shape_of_inj] of PCUICInjectivity.v derives
+    [WhnfTypeShapeStatement] from it.
 
     Nine more could not be moved here, because their TEXT mentions a
     definition local to the file that assumes them, so lifting the statement
