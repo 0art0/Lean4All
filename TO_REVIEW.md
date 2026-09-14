@@ -8967,6 +8967,79 @@ entries build.
 
 ---
 
+## 175. The second component closes, and the three steps left in the third
+
+**The second component of `branch_spine_subst_stmt` is proved.** It is
+`pred_spine_typed` of `Conversion/PCUICChainProdInj.v`, and it costs almost
+nothing, because `PCUICCasePredicate.case_predicate_spine_subst` is DISCHARGED
+on this branch and its premises are exactly the `case_side_conditions` and the
+scrutinee's typing that the statement carries. With the spine substitution in
+hand, `type_it_mkLambda_or_LetIn` (a plain induction, `type_Lambda` at an
+assumption and `type_LetIn` at a definition) types the predicate at
+`it_mkProd_or_LetIn predctx (tSort ps)`, and `arity_spine_it_mkProd_or_LetIn_sort`
+walks that down to `tSort ps` along the predicate's own spine.
+
+`case_predicate_spine_subst` is now derived from a strengthened
+`case_predicate_spine_subst_split`, which returns the same proof's other
+products: the SPLIT of the predicate context into its index block and the
+scrutinee's declaration, and, for ANY instantiation of the index block, the
+identity that makes that declaration's type the applied inductive. A consumer
+that has to put a CONVERSION at that entry needs the identity, since the entry's
+type is the index the relation prescribes there; the `spine_subst` alone only
+records that the scrutinee is typed there.
+
+**The shape of the third component**, worked out and recorded here because the
+route is now fixed and only bookkeeping separates it from the end.
+`case_branch_type_snd_subst` (section 156) already says the left-hand side is
+`mkApps ptm (I1 ++ [c1])`, where `I1` is the branch type's index spine and `c1`
+the constructor application it writes, and the goal's right-hand side is
+`mkApps ptm (indices ++ [c])`. So the component is
+`cumul_mkApps_conv_arity_spine` at `ptm`, with `cumul_Refl` of the predicate's
+own typing for the head and a `conv_arity_spine` for the spine, and `cumul_Sym`
+at the end to put the branch type back on the left. The spine splits in two:
+
+  * the SCRUTINEE's step is one `cas_ass`, whose conversion is
+    `construct_app_conv_ambient` (section 174) read through the identity above,
+    and whose product sorting is read off the predicate's own `arity_spine` by
+    `arity_spine_split`. That lemma, proved here, cuts an `arity_spine` at a
+    LET-FREE block: the walk consumes one argument per declaration, so when the
+    first block's arguments run out the telescope is exhausted, which is not so
+    when there are lets. It is what lets the two blocks be treated separately.
+  * the INDEX block is `conv_arity_spine_of_conv_subslet` at the relation
+    sections 166 and 167 compose, transported to the predicate context's binder
+    names by `conv_subslet_alpha` and read as a one-context relation by
+    `conv_subslet_of_conv_subslet2_diag`, both proved here in
+    `Typing/PCUICSubstCongr.v`. Note that the two-context relation cannot be
+    avoided in favour of a one-context one over the whole predicate context: a
+    `conv_subslet` at the scrutinee's entry would ask for the branch type's
+    constructor application to be TYPED at the branch type's own index spine,
+    which nothing in hand gives, whereas `conv_arity_spine` asks only for the
+    conversion.
+
+**What is left is three plumbing steps**, all of them identifications of
+substitutions that two lemmas produce by different routes:
+
+  1. `branch_ctx_conv_subslet2` returns its left substitution `ss0` only as the
+     left-hand side of a relation, so it cannot be identified with the
+     constructor spine's own `firstn #|cstr_args| s` that
+     `construct_ind_spine_conv` produces. It should also return the
+     `context_subst` it builds, and then `context_subst_fun` identifies them.
+  2. Route A, the split of `construct_ind_spine_conv`'s relation by
+     `conv_subslet_app_inv` at the parameter block, needs
+     `List.rev (map (subst0 s) l) = List.rev I0 ++ List.rev P0` and the
+     matching `firstn`/`skipn` computations, `P0` being `firstn (ind_npars mdecl) args`
+     by that theorem's own parameter identification.
+  3. The two presentations of the branch type's index spine, the one
+     `cstr_indices_conv_rel` produces (`subst0 ((ss ++ rev pars) ++ inds)`) and
+     the one `case_branch_type_snd_subst` produces (three nested substitutions),
+     are the same by `subst_app_simpl` twice.
+
+Nothing in those three needs a new fact about conversion or typing, and the
+composition itself (`conv_subslet2_sym`, `conv_subslet2_trans`,
+`conv_subslet2_conv_ctx` at `pred_ctx_indices_rel_ui`) is proved already.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

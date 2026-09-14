@@ -3458,4 +3458,46 @@ Proof using wfΣ.
   exact (arity_spine_it_mkProd_or_LetIn_sort (typing_wf_sort wfΣ hret) spP).
 Qed.
 
+(** ** Splitting a spine at a block
+
+    The predicate's spine is the case's indices followed by the scrutinee, and
+    the two blocks move for different reasons: the indices by the relation over
+    the index telescope, the scrutinee by [construct_app_conv_ambient].  So the
+    [arity_spine] has to be cut in two, and for a LET-FREE block the cut is
+    canonical: the walk consumes one argument per declaration, so when the
+    arguments of the first block run out the telescope is exhausted.  (With lets
+    it would not be: a definition is consumed without an argument, so where the
+    walk stands after a given number of arguments is not determined.) *)
+Lemma arity_spine_split {Γ} (Ξ : context) :
+  forall C args aa T,
+    assumption_context Ξ ->
+    #|args| = context_assumptions Ξ ->
+    arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Ξ C) (args ++ aa) T ->
+    ∑ T2, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Ξ C) args T2
+          × arity_spine (Σ := Σ) Γ T2 aa T.
+Proof using Type.
+  induction Ξ using ctx_length_rev_ind; intros C args aa T hass hlen sp.
+  - cbn in hlen. destruct args as [|a args]; [|discriminate hlen].
+    cbn [List.app] in sp. exists C. split; [constructor|exact sp].
+  - rename Γ0 into Ξ. rename X into IH.
+    rewrite context_assumptions_app in hlen.
+    destruct d as [na [b|] A];
+      [exfalso; exact (assumption_context_snoc_def hass)|].
+    cbn in hlen.
+    destruct args as [|a args0]; [cbn in hlen; lia|].
+    assert (hassΞ : assumption_context Ξ)
+      by exact (assumption_context_snoc_ass hass).
+    rewrite it_mkProd_or_LetIn_app in sp |- *. cbn in sp |- *.
+    cbn [List.app] in sp.
+    depelim sp.
+    rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+    destruct (IH (subst_context [a] 0 Ξ) ltac:(len; lia) _ args0 aa T
+                (assumption_context_subst_ctx _ _ _ hassΞ)
+                ltac:(rewrite context_assumptions_subst_context; cbn in hlen; lia)
+                sp) as (T2 & sp1 & sp2).
+    exists T2. split; [|exact sp2].
+    econstructor; [exact t|exact t0|].
+    rewrite /subst1 subst_it_mkProd_or_LetIn. exact sp1.
+Qed.
+
 End ChainProdInj.

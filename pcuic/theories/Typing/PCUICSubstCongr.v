@@ -2202,4 +2202,37 @@ Proof using wfΣ.
   exact (conv_ctx_rel_to_cumul_ctx wfΓ (conv_ctx_rel_sym wfΓ wf1 h)).
 Qed.
 
+(** ** Two readings of the relation
+
+    Binder names do not enter a substitution relation: [eq_context_upto_names]
+    keeps the bodies and the types and moves only the annotations, and the
+    relation reads only the former.  A consumer that meets the context through
+    an alpha-variant, as anything built from [case_predicate_context] does,
+    transports along this. *)
+Lemma conv_subslet_alpha {Γ ss ss'} {Ξ Ξ' : context} :
+  conv_subslet Γ ss ss' Ξ ->
+  eq_context_upto_names Ξ Ξ' ->
+  conv_subslet Γ ss ss' Ξ'.
+Proof using Type.
+  intro h. induction h in Ξ' |- *; intro e; depelim e;
+    try match goal with H : eq_decl_upto_names _ _ |- _ => depelim H end.
+  - constructor.
+  - constructor; auto.
+  - constructor; auto.
+Qed.
+
+(** And the two-context relation over ONE context is the one-context relation.
+    The converse of [conv_subslet2_of_conv_subslet] on the diagonal, and free:
+    with the two contexts equal the two families of constructors line up
+    entry by entry. *)
+Lemma conv_subslet_of_conv_subslet2_diag {Γ ss ss'} {Δ Δ' : context} :
+  conv_subslet2 Γ ss ss' Δ Δ' -> Δ = Δ' -> conv_subslet Γ ss ss' Δ.
+Proof using Type.
+  induction 1 as [|Δ Δ' s s' na na' T T' a a' h ih h1 h2 hc
+                  |Δ Δ' s s' na na' T T' b b' h ih h1 h2 hc]; intro e.
+  - constructor.
+  - noconf e. constructor; auto.
+  - noconf e. constructor; auto.
+Qed.
+
 End SubstCongrGen.
