@@ -65,7 +65,13 @@
     [WhnfOfStatement], [SpecTypedStatement] and [relevance_exclusive], and
     [arity_reach_not_sort_of_inj] PROVES [arity_reach_not_sort], the other
     residue, from the same inputs with [cumul_typing_gaps] in place of
-    [SpecTypedStatement] and WITHOUT [telescope_chain_app].
+    [SpecTypedStatement] and WITHOUT [telescope_chain_app].  A third,
+    [telescope_chain_app_of_inj], PROVES
+    [PCUICIndSpine.telescope_chain_app] itself, from those inputs plus
+    [letin_sort_inv], and so without (O8) at a sort index, without (O3) at
+    either checking layer and without [no_sort_at_sProp]; through
+    [PCUICValidityFull.ind_params_of_telescope_chain] that also gives
+    [IndParamsStatement].
 
     Nine more could not be moved here, because their TEXT mentions a
     definition local to the file that assumes them, so lifting the statement

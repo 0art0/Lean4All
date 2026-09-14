@@ -211,7 +211,30 @@
     SYNTACTIC telescope through a [Chain] and so needs injectivity of [tProd]
     ALONG a chain to survive [ar_app].  [arity_norm] relates nothing to
     anything syntactic and no chain appears in it, so one-step injectivity,
-    which is Property 1 itself, is enough. *)
+    which is Property 1 itself, is enough.
+
+    ** 6. And validity's residue, in section 9
+
+    Section 9 proves [PCUICIndSpine.telescope_chain_app], which is validity's
+    residue: (G5), (G2a), [IndParamsStatement] and the eight files that used
+    to assume [ValidityProjStatement] all converge on it.  The tree reaches it
+    already, through PCUICTelescopeChain.v and Conversion/PCUICChainProdInj.v,
+    and the point of doing it again is what drops out: (O8) at a sort index,
+    (O3) at both checking layers and [no_sort_at_sProp] are not used.
+    [letin_sort_inv] still is, and only in one place.
+
+    The route matters.  [chain_tProd_inj], which the existing one goes
+    through, concludes a chain in the EXTENDED context [Γ ,, vass na0 A0];
+    accumulating it means moving each step's codomain relation out of that
+    step's own [Γ ,, vass nk Ak], which is context conversion for
+    [cumulSpec0], a lemma this branch does not have.
+    [telescope_chain_app]'s own conclusion is a chain in [Γ], to
+    [B {0 := a}], so the accumulation can be done ALREADY SUBSTITUTED: each
+    step's codomain relation is substituted in the very context it lives in,
+    at the argument retyped along that step's own domain comparison, by the
+    same [cumulSpec0_subst0_sort] section 8 uses.  No context ever moves.
+    That is [chain_prod_inst], and it is the whole of the conversion content;
+    [telescope_walk] beside it mentions no conversion at all. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -221,7 +244,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
      PCUICGlobalEnv PCUICClosedTyp PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
      PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
-     PCUICRecordEta PCUICAlgoConvSubst.
+     PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
+     PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
+     PCUICTelescopeChain.
 
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -1022,3 +1047,214 @@ Proof using wfΣ hrel gaps hInj hO2 hWhnf.
 Qed.
 
 End CtorSpineNotSort.
+
+(* ========================================================================== *)
+(** * 9. Discharging [telescope_chain_app]                                    *)
+(*                                                                            *)
+(*  [PCUICIndSpine.telescope_chain_app] is validity's residue: (G5), (G2a),    *)
+(*  the eight files that used to assume [ValidityProjStatement] and            *)
+(*  [IndParamsStatement] all converge on it.  The tree reaches it two ways     *)
+(*  already, and both go through CHAINS: PCUICTelescopeChain.v reduces it to   *)
+(*  [chain_tProd_inj], [chain_rigid_not_tProd] and [letin_sort_inv], and       *)
+(*  Conversion/PCUICChainProdInj.v proves the first two, from (O8) at a sort   *)
+(*  index, (O3) at both checking layers, [no_sort_at_sProp] and                *)
+(*  [cumul_typing_gaps].                                                       *)
+(*                                                                            *)
+(*  This section reaches it from Property 1 instead, and the point is what     *)
+(*  drops out: (O8), (O3) at both layers and [no_sort_at_sProp] are not used.  *)
+(*                                                                            *)
+(*  ** Why [chain_tProd_inj] is not the way in from here                       *)
+(*                                                                            *)
+(*  [chain_tProd_inj] concludes [Chain Σ (Γ ,, vass na0 A0) D0 B], a chain in  *)
+(*  the EXTENDED context.  Accumulating it along the chain means moving each   *)
+(*  step's codomain relation, which [tca_Prod] delivers in that step's own     *)
+(*  [Γ ,, vass nk Ak], into the fixed [Γ ,, vass na0 A0]; that is context      *)
+(*  conversion for [cumulSpec0], a lemma this branch does not have.            *)
+(*                                                                            *)
+(*  [telescope_chain_app] does not need the extended context: its conclusion   *)
+(*  is a chain to [B {0 := a}], in [Γ].  So the accumulation is done ALREADY   *)
+(*  SUBSTITUTED, and each step's codomain relation is substituted in the very  *)
+(*  context it lives in, by [cumulSpec0_subst0_sort] at the argument [a]       *)
+(*  retyped at that step's own domain.  No context ever has to move.  That is  *)
+(*  [chain_prod_inst] below, and it is the whole of the conversion content.    *)
+(*                                                                            *)
+(*  ** The two halves                                                          *)
+(*                                                                            *)
+(*  [telescope_walk] is the other half and mentions no conversion: it walks    *)
+(*  the telescope's leading [tLetIn] binders by zeta, which is the same        *)
+(*  induction on the LENGTH as [arity_norm_telescope] of section 8, and        *)
+(*  produces the [arity_spine] and the weak head reduction sequence together.  *)
+(*  [whnf_unique] then identifies the product it stops at with the one         *)
+(*  [chain_prod_inst] produces, and the two halves meet.                       *)
+(*                                                                            *)
+(*  [letin_sort_inv] is still needed, and only here: [arity_spine_def] carries *)
+(*  the let's body typed at a sort in the extended context, which is exactly   *)
+(*  what that statement provides and what inversion of [type_LetIn] does not.  *)
+(* ========================================================================== *)
+
+Section TelescopeChain.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+Context (hLet : @letin_sort_inv cf Σ).
+
+(** ** The telescope walk
+
+    Zeta down the leading let binders until a product appears or the rigid
+    codomain does, carrying the [arity_spine] and the reduction together.  The
+    induction is on the LENGTH of the telescope, for the reason given at
+    [arity_norm_telescope_n]: a let binder zeta-reduces into a telescope that
+    is substituted and so is not a sub-list of the original. *)
+Lemma telescope_walk {Γ} (n : nat) :
+  forall Δ C s0, #|Δ| <= n -> rigid_concl C ->
+  Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s0 ->
+  (∑ C', whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) C' × rigid_concl C')
+  + (∑ nb Ab Bb,
+       whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) (tProd nb Ab Bb)
+       × (forall a, Σ ;;; Γ |- a : Ab ->
+            arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] (Bb {0 := a}))).
+Proof using wfΣ hO2 gaps hLet.
+  induction n as [|n IH]; intros Δ C s0 hn hrig hty.
+  - destruct Δ as [|d Δ']; [|cbn in hn; lia].
+    left. exists C. split; [exact (whred_refl Γ C)|exact hrig].
+  - destruct Δ as [|d Δ' _] using rev_ind.
+    + left. exists C. split; [exact (whred_refl Γ C)|exact hrig].
+    + rewrite it_mkProd_or_LetIn_app in hty |- *.
+      rewrite length_app in hn. cbn in hn.
+      destruct d as [dna [db|] dty]; cbn in hty |- *.
+      * (* a let binder: one zeta step into a shorter telescope *)
+        set (B := it_mkProd_or_LetIn Δ' C) in *.
+        pose proof (jd := inversion_LetIn_decl hty).
+        destruct (hLet Γ dna db dty B s0 hty) as [sb hB].
+        pose proof (st := @wh_zeta _ Σ Γ dna db dty B).
+        pose proof (hred := hO2 Γ (tLetIn dna db dty B) (B {0 := db})
+                              (tSort s0) hty st).
+        pose proof (hty' := snd (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hred)).
+        assert (er : B {0 := db}
+                   = it_mkProd_or_LetIn (subst_context [db] 0 Δ')
+                       (subst [db] (#|Δ'| + 0) C)).
+        { rewrite /B /subst1 subst_it_mkProd_or_LetIn. reflexivity. }
+        rewrite er in hty'.
+        destruct (IH (subst_context [db] 0 Δ') (subst [db] (#|Δ'| + 0) C) s0
+                    ltac:(rewrite subst_context_length; lia)
+                    (rigid_concl_subst hrig) hty')
+          as [[C' [rC hC']]|[nb [Ab [Bb [rB hsp]]]]].
+        -- left. exists C'. split; [|exact hC'].
+           econstructor; [exact st|]. rewrite er. exact rC.
+        -- right. exists nb, Ab, Bb. split.
+           ++ econstructor; [exact st|]. rewrite er. exact rB.
+           ++ intros a ha. eapply arity_spine_def; [exact jd|exact hB|].
+              rewrite er. exact (hsp a ha).
+      * (* an assumption: the telescope is already a product *)
+        right. exists dna, dty, (it_mkProd_or_LetIn Δ' C).
+        split; [exact (whred_refl Γ _)|].
+        intros a ha.
+        eapply arity_spine_ass; [exact hty|exact ha|].
+        exact (arity_spine_nil _ _).
+Qed.
+
+(** ** The conversion half
+
+    A chain ending at a product starts at a term whose weak head normal form
+    is a product, and the argument's instantiation of the two codomains is
+    chain-connected.  Everything is carried ALREADY SUBSTITUTED, which is what
+    keeps every relation in the context it was produced in. *)
+Lemma chain_prod_inst {Γ na A B s a}
+  (hprod : Σ ;;; Γ |- tProd na A B : tSort s) (ha : Σ ;;; Γ |- a : A) :
+  forall X (ch : Chain Σ Γ X (tProd na A B)),
+  ∑ nx Ax Bx,
+    whred (Σ := Σ) Γ X (tProd nx Ax Bx)
+    × (Σ ;;; Γ |- a : Ax)
+    × Chain Σ Γ (Bx {0 := a}) (B {0 := a}).
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros X ch.
+  remember (tProd na A B) as Z0 eqn:eZ. revert eZ.
+  induction ch as [X0|X0 Y0 W0 st ch IHch]; intros eZ.
+  - subst X0. exists na, A, B. split; [exact (whred_refl Γ _)|].
+    split; [exact ha|]. exact (chain_nil _ _ _).
+  - subst W0.
+    destruct (IHch hprod eq_refl) as [ny [Ay [By [rY [hay chy]]]]].
+    destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X' [Y' [rX [wX [rY' [wY ag]]]]]].
+    pose proof (eY := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                        rY' wY rY (whnf_tProd Σ Γ ny Ay By)).
+    subst Y'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [_ [e2 _]]]]. discriminate e2.
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2
+                    [e1 [e2 [_ [[sd hd] [sc hcod]]]]]]]]]]].
+      noconf e2. subst X'.
+      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv a1 Ay (tSort sd) hd)
+        as [ha1ty _].
+      assert (haX : Σ ;;; Γ |- a : a1).
+      { eapply type_Cumul; [exact hay|exact ha1ty|]. apply cumul_Sym. exact hd. }
+      exists n1, a1, b1. split; [exact rX|]. split; [exact haX|].
+      eapply chain_cons; [|exact chy]. exists sc.
+      refine (cumulSpec0_subst0_sort gaps hcod _).
+      apply cumul_Refl. exact haX.
+    + destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]].
+      exfalso. exact (tProd_not_mkApps_tInd e2).
+    + destruct H as [_ [hne _]]. exfalso. exact (whne_tProd_False hne).
+Qed.
+
+(** The two halves meet at the product the telescope stops at. *)
+Theorem telescope_chain_app_of_inj : telescope_chain_app Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps hLet.
+  intros Γ Δ C na A B s a hrig ch hprod ha.
+  destruct (chain_left_typed (Σ := Σ) gaps hprod ch) as [s0 hT].
+  destruct (chain_prod_inst hprod ha _ ch) as [nx [Ax [Bx [rX [hax chx]]]]].
+  destruct (telescope_walk #|Δ| Δ C s0 (le_n _) hrig hT)
+    as [[C' [rC hC']]|[nb [Ab [Bb [rB hsp]]]]].
+  - (* the telescope stops at its rigid codomain, which is not a product *)
+    exfalso. destruct hC' as [[ps eC]|[ind [u [l eC]]]]; subst C'.
+    + pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                         rC (whnf_tSort Σ Γ ps) rX (whnf_tProd Σ Γ nx Ax Bx)).
+      discriminate e.
+    + pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                         rC (whnf_tInd Σ Γ ind u l) rX (whnf_tProd Σ Γ nx Ax Bx)).
+      exact (tProd_not_mkApps_tInd (eq_sym e)).
+  - pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rB (whnf_tProd Σ Γ nb Ab Bb)
+                       rX (whnf_tProd Σ Γ nx Ax Bx)).
+    noconf e.
+    exists (Bx {0 := a}). split; [exact (hsp a hax)|exact chx].
+Qed.
+
+End TelescopeChain.
+
+(** ** And validity's residue
+
+    [PCUICValidityFull.ind_params_of_telescope_chain] derives
+    [IndParamsStatement], validity's residue, from the ENVIRONMENT-quantified
+    form of the statement.  Taking the six inputs environment-quantified gives
+    it, and with it (G5), (G2a), the parameter subslet of [cd_eta_record] and
+    the eight files that used to assume [ValidityProjStatement]. *)
+
+Section TelescopeChainEnv.
+Context {cf : checker_flags}.
+Context (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ).
+Context (hInj : forall Σ : global_env_ext, wf Σ -> TypeCtorInjStatement Σ).
+Context (hO2 : forall Σ : global_env_ext, wf Σ -> Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : forall Σ : global_env_ext, wf Σ -> WhnfOfStatement Σ).
+Context (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ).
+Context (hLet : forall Σ : global_env_ext, wf Σ -> @letin_sort_inv cf Σ).
+
+Theorem telescope_chain_app_env_of_inj : @telescope_chain_app_env cf.
+Proof using hrel hInj hO2 hWhnf gaps hLet.
+  intros Σ wfΣ.
+  exact (telescope_chain_app_of_inj (wfΣ := wfΣ) (hrel Σ wfΣ) (hInj Σ wfΣ)
+           (hO2 Σ wfΣ) (hWhnf Σ wfΣ) (gaps Σ wfΣ) (hLet Σ wfΣ)).
+Qed.
+
+Corollary ind_params_of_inj {Σ : global_env_ext} {wfΣ : wf Σ} :
+  @IndParamsStatement cf Σ.
+Proof using hrel hInj hO2 hWhnf gaps hLet.
+  exact (ind_params_of_telescope_chain (wfΣ := wfΣ)
+           telescope_chain_app_env_of_inj).
+Qed.
+
+End TelescopeChainEnv.

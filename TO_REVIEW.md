@@ -9455,6 +9455,56 @@ injectivity, which is Property 1 itself, is enough. The chain machinery of
 
 ---
 
+## 183. `telescope_chain_app`, proved from injectivity, without (O8) or (O3)
+
+Section 9 of `PCUICInjectivity.v` proves `PCUICIndSpine.telescope_chain_app`,
+as `telescope_chain_app_of_inj`, and through
+`PCUICValidityFull.ind_params_of_telescope_chain` also `IndParamsStatement`,
+as `ind_params_of_inj`. That is validity's residue: (G5), (G2a), the parameter
+subslet of `cd_eta_record` and the eight files that used to assume
+`ValidityProjStatement` all converge on it.
+
+**What drops out.** The tree reaches `telescope_chain_app` already:
+`PCUICTelescopeChain.telescope_chain_app_of` reduces it to `chain_tProd_inj`,
+`chain_rigid_not_tProd` and `letin_sort_inv`, and
+`Conversion/PCUICChainProdInj.v` proves the first two from `gaps`, `hO8Ty`
+((O8) at a sort index), `hO3` and `hO3D` ((O3) at both checking layers),
+`hSort` (`no_sort_at_sProp`) and `hRelExcl`. The route here costs `wfΣ`,
+`relevance_exclusive`, `TypeCtorInjStatement`, (O2), `WhnfOfStatement`,
+`cumul_typing_gaps` and `letin_sort_inv`. So **(O8), (O3) at both layers and
+`no_sort_at_sProp` are not used**, and `WhnfOfStatement` is not a gap: it is
+`red_typed_to_whnf_whnf` of `Conversion/PCUICNoBlock.v`.
+
+**Why not go through `chain_tProd_inj`.** Its conclusion is a chain in the
+EXTENDED context `Γ ,, vass na0 A0`. Accumulating it along the chain means
+moving each step's codomain relation, which `tca_Prod` delivers in that step's
+own `Γ ,, vass nk Ak`, into the fixed one. That is context conversion for
+`cumulSpec0`, and this branch does not have it.
+
+**What is done instead.** `telescope_chain_app`'s own conclusion is a chain in
+`Γ`, to `B {0 := a}`. So the accumulation is done ALREADY SUBSTITUTED:
+`chain_prod_inst` carries, along the chain, the weak head normal form of the
+source as a product, the argument retyped at that product's domain, and a
+chain between the two codomains INSTANTIATED at the argument. Each step's
+codomain relation is then substituted in the very context it was produced in,
+by the same `cumulSpec0_subst0_sort` section 182 uses, at the argument retyped
+along that step's own domain comparison. No context ever moves. That is the
+whole of the conversion content of the theorem.
+
+**The other half mentions no conversion.** `telescope_walk` zeta-reduces the
+telescope's leading `tLetIn` binders, by the same induction on the LENGTH as
+`arity_norm_telescope` of section 182, and produces the `arity_spine` and the
+weak head reduction sequence together. `whnf_unique` then identifies the
+product it stops at with the one `chain_prod_inst` produces, and if it stops at
+the rigid codomain instead, that contradicts the product by no-confusion.
+
+**`letin_sort_inv` is still needed, and only here.** `arity_spine_def` carries
+the let's body typed at a sort in the EXTENDED context, which is exactly what
+that statement provides and what inversion of `type_LetIn` does not. Nothing
+else in the section uses it.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
