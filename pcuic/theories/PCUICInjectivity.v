@@ -148,15 +148,41 @@
     [chain_rigid_not_tProd] of PCUICTelescopeChain.v relate the two ends of a
     sequence of conversion steps whose INTERMEDIATE terms are arbitrary, and
     Property 1 says nothing about a step between two terms that are not normal.
-    Getting from one to the other is weak head normalisation of the
-    intermediates plus subject reduction, which is a separate piece of work;
-    both chain statements are in any case already proved, in
-    Conversion/PCUICChainProdInj.v.  What this assumption does give of them is
-    their ONE-STEP instances, and those are proved below: [inj_tProd] of
-    section 4 is [chain_tProd_inj] at one step, and [no_conf_sort_ind] and
-    [no_conf_prod_ind] of section 5 are [chain_rigid_not_tProd] at one step,
-    the two [rigid_concl] shapes being exactly a sort and an applied
-    inductive. *)
+    Both chain statements are in any case already proved, in
+    Conversion/PCUICChainProdInj.v.  What this assumption gives of them
+    directly is their ONE-STEP instances, and those are proved below:
+    [inj_tProd] of section 4 is [chain_tProd_inj] at one step, and
+    [no_conf_sort_ind] and [no_conf_prod_ind] of section 5 are
+    [chain_rigid_not_tProd] at one step, the two [rigid_concl] shapes being
+    exactly a sort and an applied inductive.
+
+    ** 4. Crossing the gap to a chain, once, in section 7
+
+    Section 7 does cross it, for one named statement:
+    [no_prod_chain_to_sort_of_inj] PROVES [no_prod_chain_to_sort] of
+    Conversion/PCUICWhnfTypeShape.v, the LAMBDA residue of
+    [WhnfTypeShapeStatement] and the one thing that file says the shape
+    statement costs beyond what is already assumed.  With it comes
+    [no_lambda_at_sort].
+
+    What the crossing needs is exactly weak head normalisation, and it is
+    isolated in [conv_whnf_agree]: reduce both sides of a conversion to weak
+    head normal form, compose the three conversions (which is [cumul_Trans]
+    alone, all three being at the SAME sort index, so no [Chain] appears), and
+    read Property 1 at the two normal forms.  The inputs beyond Property 1 are
+    [WhnfOfStatement] (not a gap: [red_typed_to_whnf_whnf] of
+    Conversion/PCUICNoBlock.v proves it), (O2)
+    [Whred1CumulSpecAtStatement], [SpecTypedStatement] (which is
+    [cumulSpec0_typing] of PCUICCumulTyping.v) and [relevance_exclusive],
+    which is what makes [whred1] deterministic and the normal form unique.
+
+    The induction is then one invariant, "the weak head normal form of this
+    term is a product", carried across each step of the [lam_type] chain by
+    the NO-CONFUSION half of Property 1 and failing at the endpoint because a
+    sort is already normal and is not a product.  The reason this works where
+    the general chain statements do not is that [lam_type] has a RIGID shape
+    at its base, and the invariant is about normal forms rather than about the
+    chain's terms themselves. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -164,7 +190,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
-     PCUICGlobalEnv PCUICNormal PCUICAlgoConv PCUICOpenStatements.
+     PCUICGlobalEnv PCUICClosedTyp PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
+     PCUICOpenStatements PCUICWhnfTypeShape.
 
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -594,3 +621,131 @@ Proof using Type.
 Qed.
 
 End NotRefutable.
+
+(* ========================================================================== *)
+(** * 7. Discharging [no_prod_chain_to_sort]                                  *)
+(*                                                                            *)
+(*  [no_prod_chain_to_sort] of Conversion/PCUICWhnfTypeShape.v is the LAMBDA   *)
+(*  residue of [WhnfTypeShapeStatement]: a lambda's type is a product up to a  *)
+(*  chain of [Cumul] steps ([lam_type]), and what has to be refuted is that    *)
+(*  such a chain reaches a SORT.  That file calls it the one thing the shape   *)
+(*  statement costs which is not already assumed.                              *)
+(*                                                                            *)
+(*  Property 1 does not give it outright, and the reason is the one the        *)
+(*  header's last paragraph names: the chain's INTERMEDIATE terms are          *)
+(*  arbitrary, while the assumption speaks only of two terms that are already  *)
+(*  weak head normal.  What closes the gap is weak head normalisation and      *)
+(*  (O2), and nothing else:                                                    *)
+(*                                                                            *)
+(*  - [WhnfOfStatement], which is NOT a gap of this development: it is         *)
+(*    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v;                   *)
+(*  - [Whred1CumulSpecAtStatement], (O2), that a strategy step is a            *)
+(*    conversion;                                                             *)
+(*  - [SpecTypedStatement], that the two sides of a conversion are typed at    *)
+(*    its index, which is [cumulSpec0_typing] of PCUICCumulTyping.v;           *)
+(*  - [relevance_exclusive], which is what makes [whred1] deterministic and so *)
+(*    the weak head normal form unique.                                        *)
+(*                                                                            *)
+(*  The argument is then one induction with one invariant: the weak head       *)
+(*  normal form of every term on the chain is a PRODUCT.  Property 1 is what   *)
+(*  carries the invariant across a step, by its no-confusion half, and the     *)
+(*  endpoint fails it because a sort is already normal and is not a product.   *)
+(* ========================================================================== *)
+
+Section ProdNotSort.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (hTyped : SpecTypedStatement Σ).
+
+(** (O2) iterated along a whole [red_typed] sequence.  The same three lines as
+    [red_typed_spec] of Conversion/PCUICAlgoConvSound.v, over (O2) taken as a
+    hypothesis rather than over the four hypotheses that file proves it from. *)
+Lemma red_typed_conv {Γ A t u} :
+  red_typed typing Σ Γ A t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
+Proof using wfΣ hO2.
+  induction 1 as [t ht|t v w ht r _ ih].
+  - now apply cumul_Refl.
+  - eapply cumul_Trans; [exact (typing_closed_context ht)| |exact ih].
+    exact (hO2 Γ t v A ht r).
+Qed.
+
+Lemma red_typed_end {Γ A t u} :
+  red_typed typing Σ Γ A t u -> Σ ;;; Γ |- u : A.
+Proof using Type. induction 1; assumption. Qed.
+
+(** Property 1 for types that are NOT already normal: reduce both sides first
+    and read the assumption at the two normal forms.  The three conversions
+    compose at the SAME index [tSort s], so [cumul_Trans] suffices and no
+    [Chain] is needed; that is what makes this step cheap where the chain
+    statements of PCUICTelescopeChain.v are not. *)
+Lemma conv_whnf_agree {Γ pb X Y s X' Y'} :
+  Σ ;;; Γ |- X : tSort s -> Σ ;;; Γ |- Y : tSort s ->
+  Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s ->
+  red_typed typing Σ Γ (tSort s) X X' -> whnf Σ Γ X' ->
+  red_typed typing Σ Γ (tSort s) Y Y' -> whnf Σ Γ Y' ->
+  type_ctor_agree Σ Γ pb X' Y'.
+Proof using wfΣ hO2 hInj.
+  intros hX hY hc rX wX rY wY.
+  pose proof (cX := red_typed_conv rX).
+  pose proof (cY := red_typed_conv rY).
+  pose proof (cl := typing_closed_context hX).
+  assert (c1 : Σ ;;; Γ ⊢ X' ≤S[pb] X : tSort s)
+    by (eapply cumul_Sym; exact cX).
+  assert (c2 : Σ ;;; Γ ⊢ Y ≤S[pb] Y' : tSort s)
+    by (eapply cumul_Sym; eapply cumul_Sym; exact cY).
+  refine (hInj Γ pb X' Y' s s s wX wY (red_typed_end rX) (red_typed_end rY) _).
+  eapply cumul_Trans; [exact cl|exact c1|].
+  eapply cumul_Trans; [exact cl|exact hc|exact c2].
+Qed.
+
+(** The invariant.  Carried as a [whred] and not as a [red_typed], because the
+    sort at which a [lam_type] step is taken changes from step to step while
+    the reduction sequence does not depend on it at all. *)
+Definition whred_prod (Γ : context) (T : term) : Type :=
+  ∑ na A B, whred (Σ := Σ) Γ T (tProd na A B).
+
+Lemma lam_type_whred_prod {Γ T} : lam_type Σ Γ T -> whred_prod Γ T.
+Proof using wfΣ hrel hInj hO2 hWhnf hTyped.
+  induction 1 as [na A B|A B s h ih hc].
+  - exists na, A, B. exact (whred_refl Γ (tProd na A B)).
+  - destruct ih as [na0 [A0 [B0 rA]]].
+    destruct (hTyped Γ Cumul A B (tSort s) hc) as [hA hB].
+    destruct (hWhnf Γ (tSort s) A hA) as [A' [rA' wA']].
+    destruct (hWhnf Γ (tSort s) B hB) as [B' [rB' wB']].
+    (* the normal form of [A] is the product the induction hypothesis names *)
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       (red_typed_whred rA') wA' rA (whnf_tProd Σ Γ na0 A0 B0)).
+    subst A'.
+    (* and no-confusion moves that shape across the step *)
+    destruct (type_ctor_agree_inv (conv_whnf_agree hA hB hc rA' wA' rB' wB'))
+      as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 _]]]. discriminate e1.
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [_ [e2 _]]]]]]]].
+      subst B'. exists n2, a2, b2. exact (red_typed_whred rB').
+    + destruct H as [i [u [u' [args [args' [e1 _]]]]]].
+      exfalso. exact (tProd_not_mkApps_tInd e1).
+    + destruct H as [hne _]. exfalso. exact (whne_tProd_False hne).
+Qed.
+
+(** So the endpoint cannot be a sort: a sort is already normal, and weak head
+    normal forms are unique. *)
+Theorem no_prod_chain_to_sort_of_inj : no_prod_chain_to_sort (Σ := Σ).
+Proof using wfΣ hrel hInj hO2 hWhnf hTyped.
+  intros Γ S h.
+  destruct (lam_type_whred_prod h) as [na [A [B r]]].
+  pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                     (whred_refl Γ (tSort S)) (whnf_tSort Σ Γ S)
+                     r (whnf_tProd Σ Γ na A B)).
+  discriminate e.
+Qed.
+
+(** And with it the statement it was the residue of. *)
+Corollary no_lambda_at_sort_of_inj : no_lambda_at_sort (Σ := Σ).
+Proof using wfΣ hrel hInj hO2 hWhnf hTyped.
+  exact (no_lambda_at_sort_from no_prod_chain_to_sort_of_inj).
+Qed.
+
+End ProdNotSort.

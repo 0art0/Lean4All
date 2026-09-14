@@ -65,7 +65,6 @@ theories/Conversion/PCUICAlgoConvProps.v
 theories/Conversion/PCUICChainProdInj.v
 theories/Conversion/PCUICAlgoConvCtx.v
 theories/Conversion/PCUICOpenStatements.v
-theories/PCUICInjectivity.v
 theories/Conversion/PCUICAlgoConvType.v
 theories/Conversion/PCUICAlgoConvSubst.v
 theories/Conversion/PCUICAlgoConvRenameIota.v
@@ -80,6 +79,7 @@ theories/Conversion/PCUICWhnfProgress.v
 theories/Conversion/PCUICWhredSR.v
 theories/Conversion/PCUICAlgoConvSym.v
 theories/Conversion/PCUICWhnfTypeShape.v
+theories/PCUICInjectivity.v
 theories/Conversion/PCUICAlgoConvEta.v
 theories/Conversion/PCUICAlgoConvComplete.v
 theories/Conversion/PCUICAlgoConvTrans.v

@@ -9355,6 +9355,51 @@ surface as it stands. The prose list of
 
 ---
 
+## 181. `no_prod_chain_to_sort`, proved from injectivity
+
+Section 7 of `PCUICInjectivity.v` proves `no_prod_chain_to_sort` of
+`Conversion/PCUICWhnfTypeShape.v`, as `no_prod_chain_to_sort_of_inj`, and with
+it `no_lambda_at_sort`. That was the LAMBDA residue: the one thing
+`Conversion/PCUICWhnfTypeShape.v` says `WhnfTypeShapeStatement` costs beyond
+what the development already assumes, the other two residues of that statement
+having been reduced to `arity_reach_not_sort`.
+
+**What it rests on**, beyond `TypeCtorInjStatement` of section 180:
+
+* `WhnfOfStatement`, which is not a gap: it is `red_typed_to_whnf_whnf` of
+  `Conversion/PCUICNoBlock.v`;
+* (O2) `Whred1CumulSpecAtStatement`, that a strategy step is a conversion;
+* `SpecTypedStatement`, which is `cumulSpec0_typing` of `PCUICCumulTyping.v`;
+* `relevance_exclusive`, which is what makes `whred1` deterministic and hence
+  the weak head normal form unique.
+
+**Where the work is.** `conv_whnf_agree` is Property 1 for types that are not
+already normal: reduce both sides, compose the three conversions and read the
+assumption at the two normal forms. The composition is `cumul_Trans` alone, all
+three conversions being at the SAME sort index, so no `Chain` appears and none
+of the machinery of `Conversion/PCUICChainProdInj.v` is needed. This is the
+only place the whnf restriction of Property 1 has to be crossed, and crossing
+it costs exactly weak head normalisation plus (O2).
+
+The rest is one induction over `lam_type` with one invariant, "the weak head
+normal form of this term is a product", carried across each step by the
+NO-CONFUSION half of Property 1 and failing at the endpoint because a sort is
+already normal and is not a product. `whnf_unique` is what identifies the
+normal form the induction hypothesis names with the one `WhnfOfStatement`
+produces.
+
+**Why this works where the general chain statements do not.** `lam_type` has a
+rigid shape at its base and the invariant speaks of NORMAL FORMS rather than of
+the chain's own terms, so nothing has to be said about an intermediate term
+that is not normal. `chain_tProd_inj` and `chain_rigid_not_tProd` accumulate
+relations along the chain instead, which is why they needed the route through
+(O8) that `Conversion/PCUICChainProdInj.v` takes.
+
+The table of `Conversion/PCUICOpenStatements.v` now records the residue as
+proved and names what the proof costs.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

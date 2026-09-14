@@ -59,7 +59,10 @@
     assumes it yet, so it counts for nothing in the open surface as it stands.
     It is listed because it SUBSUMES one entry of the table:
     [whnf_type_shape_of_inj] of PCUICInjectivity.v derives
-    [WhnfTypeShapeStatement] from it.
+    [WhnfTypeShapeStatement] from it, and because
+    [no_prod_chain_to_sort_of_inj] of the same file PROVES
+    [no_prod_chain_to_sort], the lambda residue, from it together with (O2),
+    [WhnfOfStatement], [SpecTypedStatement] and [relevance_exclusive].
 
     Nine more could not be moved here, because their TEXT mentions a
     definition local to the file that assumes them, so lifting the statement
@@ -354,7 +357,12 @@ Local Open Scope type_scope.
 (*                                 once for the spine fact, with the three    *)
 (*                                 proofs reachable from nothing.             *)
 (*  no_prod_chain_to_sort          Conversion/PCUICWhnfTypeShape.v (the one   *)
-(*                                 residue [whnf_type_shape] still rests on)  *)
+(*                                 residue [whnf_type_shape] still rests on); *)
+(*                                 PROVED in PCUICInjectivity.v as            *)
+(*                                 [no_prod_chain_to_sort_of_inj], from       *)
+(*                                 [TypeCtorInjStatement], (O2),              *)
+(*                                 [WhnfOfStatement], [SpecTypedStatement]    *)
+(*                                 and [relevance_exclusive]                  *)
 (*  AlgoReflNeStatement            HELD HERE, assumed by nothing; taken as an *)
 (*                                 explicit parameter by the [cn_App],        *)
 (*                                 [cn_Case] and [cn_Proj] branch lemmas of   *)
