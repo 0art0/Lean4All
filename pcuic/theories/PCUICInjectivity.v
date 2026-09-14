@@ -220,8 +220,9 @@
     to assume [ValidityProjStatement] all converge on it.  The tree reaches it
     already, through PCUICTelescopeChain.v and Conversion/PCUICChainProdInj.v,
     and the point of doing it again is what drops out: (O8) at a sort index,
-    (O3) at both checking layers and [no_sort_at_sProp] are not used.
-    [letin_sort_inv] still is, and only in one place.
+    (O3) at both checking layers, [no_sort_at_sProp] and [letin_sort_inv] are
+    none of them used.  What is left is Property 1, (O2), [WhnfOfStatement]
+    (which is not a gap), [cumul_typing_gaps] and [relevance_exclusive].
 
     The route matters.  [chain_tProd_inj], which the existing one goes
     through, concludes a chain in the EXTENDED context [Γ ,, vass na0 A0];
@@ -246,7 +247,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
      PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
      PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
-     PCUICTelescopeChain.
+     PCUICWfUniverses PCUICTelescopeChain.
 
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -1087,10 +1088,94 @@ End CtorSpineNotSort.
 (*  [whnf_unique] then identifies the product it stops at with the one         *)
 (*  [chain_prod_inst] produces, and the two halves meet.                       *)
 (*                                                                            *)
-(*  [letin_sort_inv] is still needed, and only here: [arity_spine_def] carries *)
-(*  the let's body typed at a sort in the extended context, which is exactly   *)
-(*  what that statement provides and what inversion of [type_LetIn] does not.  *)
+(*  [letin_sort_inv] is NOT needed.  [arity_spine_def] does carry the let's    *)
+(*  body typed at a sort in the extended context, which is what that           *)
+(*  statement provides and what inversion of [type_LetIn] does not; but for a  *)
+(*  TELESCOPE the sort can be read off the body's own SHAPE instead, which is  *)
+(*  [telescope_sorted], and the walk's right branch carries the one hypothesis *)
+(*  that makes it apply.  See the note above [telescope_sorted].                *)
 (* ========================================================================== *)
+
+Section TelescopeSorted.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** ** The fragment of [letin_sort_inv] the walk actually needs
+
+    [arity_spine_def] carries the let's body typed at a SORT in the extended
+    context, and [type_LetIn] only gives it typed at SOMETHING.  Closing that
+    gap for an arbitrary body is [letin_sort_inv], and it is not reachable from
+    Property 1: it asks a conversion that holds in [Γ] after the let has been
+    substituted to hold in [Γ ,, vdef na b A] before, which is a substitution
+    simulation for weak head reduction, a statement about the reduction
+    relation and not about conversion at all.
+
+    For a TELESCOPE the gap does not have to be closed, because the body's
+    sort can be read off its own SHAPE instead of off its type.  A telescope
+    with at least one assumption re-derives its own [type_Prod] at the
+    outermost assumption, and every [tLetIn] above it is re-typed by
+    [type_LetIn] at the sort the induction hands back, plus one [cumul_zeta]
+    step to turn [tLetIn na b A (tSort s)] into [tSort s].  The induction
+    bottoms out at the outermost assumption and so never reaches the
+    codomain, which is why the hypothesis "at least one assumption" is exactly
+    what makes it go through and why the empty telescope, where the codomain
+    could be an applied inductive, is vacuous.
+
+    So [letin_sort_inv] is not a hypothesis of this section.  The walk's right
+    branch, the only one that builds an [arity_spine], carries
+    [context_assumptions Δ <> 0] for this to be applied to, and the left
+    branch, where the telescope stops at its rigid codomain, needs nothing. *)
+
+Lemma typing_tLetIn_body {Γ' t T} (H : Σ ;;; Γ' |- t : T) :
+  forall na b A D, t = tLetIn na b A D ->
+  ∑ A', Σ ;;; Γ' ,, vdef na b A |- D : A'.
+Proof using wfΣ.
+  induction H; intros na0 b0 A0 D0 elet; try discriminate elet.
+  - noconf elet. eexists. eassumption.
+  - exact (IHtyping1 wfΣ na0 b0 A0 D0 elet).
+Qed.
+
+Lemma telescope_sorted (n : nat) :
+  forall Γ' Δ C T, #|Δ| <= n -> context_assumptions Δ <> 0 ->
+  Σ ;;; Γ' |- it_mkProd_or_LetIn Δ C : T ->
+  ∑ s', Σ ;;; Γ' |- it_mkProd_or_LetIn Δ C : tSort s'.
+Proof using wfΣ.
+  induction n as [|n IH]; intros Γ' Δ C T hn hass hty.
+  - destruct Δ as [|d Δ']; [cbn in hass; lia|cbn in hn; lia].
+  - destruct Δ as [|d Δ' _] using rev_ind.
+    + cbn in hass. lia.
+    + rewrite it_mkProd_or_LetIn_app in hty |- *.
+      rewrite length_app in hn. cbn in hn.
+      rewrite context_assumptions_app in hass. cbn in hass.
+      destruct d as [dna [db|] dty]; cbn in hass, hty |- *.
+      * (* a let binder: re-type the body by the induction, then zeta *)
+        destruct (typing_tLetIn_body hty dna db dty
+                    (it_mkProd_or_LetIn Δ' C) eq_refl) as [A'' hbody].
+        assert (hn' : #|Δ'| <= n) by lia.
+        assert (hass' : context_assumptions Δ' <> 0) by lia.
+        destruct (IH (Γ' ,, vdef dna db dty) Δ' C A'' hn' hass' hbody)
+          as [sb hB].
+        pose proof (jd := inversion_LetIn_decl hty).
+        pose proof (wfG := typing_wf_local hty).
+        pose proof (wfGd := typing_wf_local hB).
+        pose proof (wsb := typing_wf_sort wfΣ hB).
+        exists sb.
+        eapply type_Cumul.
+        -- exact (type_LetIn _ _ _ _ _ _ _ jd hB).
+        -- exact (type_Sort _ _ _ wfG wsb).
+        -- exact (cumul_zeta typing Σ Γ' Cumul dna dty (tSort sb) db
+                    (tSort (Sort.super sb)) (Sort.super (Sort.super sb)) jd
+                    (type_Sort _ _ _ wfGd wsb)
+                    (type_Sort _ _ _ wfGd (wf_sort_super wsb))).
+      * (* an assumption: [type_Prod] gives its own premises back *)
+        destruct (prod_type_chain
+                    (typing_prod_type hty dna dty
+                       (it_mkProd_or_LetIn Δ' C) eq_refl))
+          as [s1 [s2 [hjA [hB _]]]].
+        exists (Sort.sort_of_product s1 s2).
+        exact (type_Prod _ _ _ _ _ _ _ hjA hB).
+Qed.
+
+End TelescopeSorted.
 
 Section TelescopeChain.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -1099,7 +1184,6 @@ Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
 Context (gaps : cumul_typing_gaps Σ).
-Context (hLet : @letin_sort_inv cf Σ).
 
 (** ** The telescope walk
 
@@ -1113,10 +1197,11 @@ Lemma telescope_walk {Γ} (n : nat) :
   Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s0 ->
   (∑ C', whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) C' × rigid_concl C')
   + (∑ nb Ab Bb,
-       whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) (tProd nb Ab Bb)
+       (context_assumptions Δ <> 0)
+       × whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) (tProd nb Ab Bb)
        × (forall a, Σ ;;; Γ |- a : Ab ->
             arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] (Bb {0 := a}))).
-Proof using wfΣ hO2 gaps hLet.
+Proof using wfΣ hO2 gaps.
   induction n as [|n IH]; intros Δ C s0 hn hrig hty.
   - destruct Δ as [|d Δ']; [|cbn in hn; lia].
     left. exists C. split; [exact (whred_refl Γ C)|exact hrig].
@@ -1128,7 +1213,6 @@ Proof using wfΣ hO2 gaps hLet.
       * (* a let binder: one zeta step into a shorter telescope *)
         set (B := it_mkProd_or_LetIn Δ' C) in *.
         pose proof (jd := inversion_LetIn_decl hty).
-        destruct (hLet Γ dna db dty B s0 hty) as [sb hB].
         pose proof (st := @wh_zeta _ Σ Γ dna db dty B).
         pose proof (hred := hO2 Γ (tLetIn dna db dty B) (B {0 := db})
                               (tSort s0) hty st).
@@ -1141,19 +1225,27 @@ Proof using wfΣ hO2 gaps hLet.
         destruct (IH (subst_context [db] 0 Δ') (subst [db] (#|Δ'| + 0) C) s0
                     ltac:(rewrite subst_context_length; lia)
                     (rigid_concl_subst hrig) hty')
-          as [[C' [rC hC']]|[nb [Ab [Bb [rB hsp]]]]].
+          as [[C' [rC hC']]|[nb [Ab [Bb [hass [rB hsp]]]]]].
         -- left. exists C'. split; [|exact hC'].
            econstructor; [exact st|]. rewrite er. exact rC.
-        -- right. exists nb, Ab, Bb. split.
-           ++ econstructor; [exact st|]. rewrite er. exact rB.
-           ++ intros a ha. eapply arity_spine_def; [exact jd|exact hB|].
-              rewrite er. exact (hsp a ha).
+        -- rewrite context_assumptions_subst_context in hass.
+           destruct (typing_tLetIn_body hty dna db dty B eq_refl) as [A'' hbody].
+           destruct (telescope_sorted (wfΣ := wfΣ) #|Δ'|
+                       (Γ ,, vdef dna db dty) Δ' C A''
+                       (le_n _) hass hbody) as [sb hB].
+           right. exists nb, Ab, Bb. split.
+           ++ rewrite context_assumptions_app. cbn. lia.
+           ++ split.
+              ** econstructor; [exact st|]. rewrite er. exact rB.
+              ** intros a ha. eapply arity_spine_def; [exact jd|exact hB|].
+                 rewrite er. exact (hsp a ha).
       * (* an assumption: the telescope is already a product *)
-        right. exists dna, dty, (it_mkProd_or_LetIn Δ' C).
-        split; [exact (whred_refl Γ _)|].
-        intros a ha.
-        eapply arity_spine_ass; [exact hty|exact ha|].
-        exact (arity_spine_nil _ _).
+        right. exists dna, dty, (it_mkProd_or_LetIn Δ' C). split.
+        -- rewrite context_assumptions_app. cbn. lia.
+        -- split; [exact (whred_refl Γ _)|].
+           intros a ha.
+           eapply arity_spine_ass; [exact hty|exact ha|].
+           exact (arity_spine_nil _ _).
 Qed.
 
 (** ** The conversion half
@@ -1203,12 +1295,12 @@ Qed.
 
 (** The two halves meet at the product the telescope stops at. *)
 Theorem telescope_chain_app_of_inj : telescope_chain_app Σ.
-Proof using wfΣ hrel hInj hO2 hWhnf gaps hLet.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
   intros Γ Δ C na A B s a hrig ch hprod ha.
   destruct (chain_left_typed (Σ := Σ) gaps hprod ch) as [s0 hT].
   destruct (chain_prod_inst hprod ha _ ch) as [nx [Ax [Bx [rX [hax chx]]]]].
   destruct (telescope_walk #|Δ| Δ C s0 (le_n _) hrig hT)
-    as [[C' [rC hC']]|[nb [Ab [Bb [rB hsp]]]]].
+    as [[C' [rC hC']]|[nb [Ab [Bb [_ [rB hsp]]]]]].
   - (* the telescope stops at its rigid codomain, which is not a product *)
     exfalso. destruct hC' as [[ps eC]|[ind [u [l eC]]]]; subst C'.
     + pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
@@ -1241,18 +1333,17 @@ Context (hInj : forall Σ : global_env_ext, wf Σ -> TypeCtorInjStatement Σ).
 Context (hO2 : forall Σ : global_env_ext, wf Σ -> Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : forall Σ : global_env_ext, wf Σ -> WhnfOfStatement Σ).
 Context (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ).
-Context (hLet : forall Σ : global_env_ext, wf Σ -> @letin_sort_inv cf Σ).
 
 Theorem telescope_chain_app_env_of_inj : @telescope_chain_app_env cf.
-Proof using hrel hInj hO2 hWhnf gaps hLet.
+Proof using hrel hInj hO2 hWhnf gaps.
   intros Σ wfΣ.
   exact (telescope_chain_app_of_inj (wfΣ := wfΣ) (hrel Σ wfΣ) (hInj Σ wfΣ)
-           (hO2 Σ wfΣ) (hWhnf Σ wfΣ) (gaps Σ wfΣ) (hLet Σ wfΣ)).
+           (hO2 Σ wfΣ) (hWhnf Σ wfΣ) (gaps Σ wfΣ)).
 Qed.
 
 Corollary ind_params_of_inj {Σ : global_env_ext} {wfΣ : wf Σ} :
   @IndParamsStatement cf Σ.
-Proof using hrel hInj hO2 hWhnf gaps hLet.
+Proof using hrel hInj hO2 hWhnf gaps.
   exact (ind_params_of_telescope_chain (wfΣ := wfΣ)
            telescope_chain_app_env_of_inj).
 Qed.

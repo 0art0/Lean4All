@@ -9505,6 +9505,56 @@ else in the section uses it.
 
 ---
 
+## 184. `letin_sort_inv` is not needed after all, and `telescope_chain_app` no longer assumes it
+
+`telescope_chain_app_of_inj` of `PCUICInjectivity.v` now takes six hypotheses
+and `letin_sort_inv` is not among them: `wfΣ`, `relevance_exclusive`,
+`TypeCtorInjStatement`, (O2), `WhnfOfStatement` and `cumul_typing_gaps`. With
+section 183 that means validity's residue, and `IndParamsStatement` with it,
+costs none of (O8), (O3) at either checking layer, `no_sort_at_sProp` or
+`letin_sort_inv`.
+
+**The standalone statement is NOT proved, and this is the honest reason.**
+`letin_sort_inv` says that a `tLetIn` typed at a sort has its body typed at a
+sort in the extended context. Inverting the typing gives the body typed at
+some `A'` in `Γ ,, vdef na b A`, and a chain in `Γ` from `tLetIn na b A A'` to
+a sort. Property 1 then says, exactly as in sections 181 and 182, that the
+weak head normal form of `A' {0 := b}` in `Γ` is a sort. What is missing is
+the step from there to `A'` in `Γ ,, vdef na b A`, and that step is not about
+conversion at all: it is a substitution simulation for weak head reduction,
+that a reduction in a let-extended context maps to one in the substituted
+context and back. That is an induction over every rule of `whred1`, several of
+which carry typing premises, and Property 1 contributes nothing to it. Trying
+to route around it through a delta congruence for `cumulSpec0` in a
+let-context runs into the same wall from the other side.
+
+**What replaces it.** The statement is only ever used for the body of a
+TELESCOPE, and there the sort can be read off the body's own SHAPE rather than
+off its type. `telescope_sorted` is that: a telescope with at least one
+ASSUMPTION is typed at a sort in any context where it is typed at all. The
+outermost assumption hands `type_Prod` its own premises back, through
+`typing_prod_type` and `prod_type_chain` of
+`Conversion/PCUICWhnfTypeShape.v`, and every `tLetIn` above it is re-typed by
+`type_LetIn` at the sort the induction returns, plus one `cumul_zeta` step to
+turn `tLetIn na b A (tSort s)` into `tSort s`. No conversion theory beyond
+that one rule, and no reduction at all.
+
+The induction bottoms out at the outermost assumption and so never reaches the
+codomain. That is why "at least one assumption" is exactly the right
+hypothesis: the empty telescope, where the codomain could be an applied
+inductive whose sorting is not readable from its shape, is vacuous. And it is
+the right hypothesis for the client too, because `telescope_walk` builds an
+`arity_spine` only in its right branch, which is reached precisely when the
+telescope has an assumption; the branch now carries
+`context_assumptions Δ <> 0` for `telescope_sorted` to consume, and the left
+branch, where the telescope stops at its rigid codomain, needs nothing.
+
+`letin_sort_inv` has no other consumer in the tree: `PCUICTelescopeChain.v`
+and `Conversion/PCUICChainProdInj.v` use it only for the two packagings of
+`telescope_chain_app` that this route replaces.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

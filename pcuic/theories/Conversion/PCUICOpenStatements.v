@@ -67,10 +67,11 @@
     residue, from the same inputs with [cumul_typing_gaps] in place of
     [SpecTypedStatement] and WITHOUT [telescope_chain_app].  A third,
     [telescope_chain_app_of_inj], PROVES
-    [PCUICIndSpine.telescope_chain_app] itself, from those inputs plus
-    [letin_sort_inv], and so without (O8) at a sort index, without (O3) at
-    either checking layer and without [no_sort_at_sProp]; through
-    [PCUICValidityFull.ind_params_of_telescope_chain] that also gives
+    [PCUICIndSpine.telescope_chain_app] itself, from those inputs alone: so
+    without (O8) at a sort index, without (O3) at either checking layer,
+    without [no_sort_at_sProp] and without [letin_sort_inv], which
+    [telescope_sorted] replaces for the telescopes this statement is about.
+    Through [PCUICValidityFull.ind_params_of_telescope_chain] that also gives
     [IndParamsStatement].
 
     Nine more could not be moved here, because their TEXT mentions a
@@ -261,7 +262,10 @@
 (*                                 about the conversion relation alone:       *)
 (*                                 [chain_tProd_inj],                         *)
 (*                                 [chain_rigid_not_tProd] and                *)
-(*                                 [letin_sort_inv]                           *)
+(*                                 [letin_sort_inv].  PROVED in               *)
+(*                                 PCUICInjectivity.v as                      *)
+(*                                 [telescope_chain_app_of_inj], by a route   *)
+(*                                 that uses none of those three              *)
 (*                                              PCUICValidityFull; validity   *)
 (*                                              itself is a THEOREM now       *)
 (*  CaseRightScrutLeftStatement    REDUCTION    PCUICCongrRight               *)
