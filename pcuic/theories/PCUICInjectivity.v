@@ -264,10 +264,14 @@
 
     Sections 7 to 10 each ran the same argument by hand: propagate a weak head
     normal SHAPE along a chain of [Cumul] steps, using the no-confusion half
-    of Property 1 at each step.  Section 11 does it once, by reading the four
-    shapes off a term's head as a VALUE ([shape_of]) so that agreement
-    composes by transitivity of equality; [chain_shape] is then three lines,
-    and four further statements fall out of it and of section 8:
+    of Property 1 at each step.  The induction itself is now made ONCE, beside
+    [conv_agree_of], as [chain_propagate] and [chain_propagate_back]; five
+    arguments in this file are instances of it, and each supplies only its own
+    closure lemma, "Property 1 moves this invariant across an agreement".
+    Section 11 supplies the payload-free instance, by reading the four shapes
+    off a term's head as a VALUE ([shape_of]) so that agreement composes by
+    transitivity of equality; [chain_shape] is then three lines, and four
+    further statements fall out of it and of section 8:
 
     - [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that
       file's five progress residues;
@@ -294,7 +298,7 @@
     [telescope_chain_app] and [ind_arity_upto_tProd_inv] are at the INDUCTIVE
     codomain, and it is the one of the three that does NOT go through section
     9: it is not about instantiating a product but about reading the two ends
-    of a chain, so it is section 11's propagation refusing to forget its
+    of a chain, so it is [chain_propagate] at an invariant that carries a
     payload.  The assumption count comes from [chain_shape], the inductive's
     NAME from [tca_Ind] which shares it between the two sides by construction,
     and the argument list's LENGTH from [conv_spine_length].  Nothing there
@@ -997,6 +1001,68 @@ Qed.
 
 End ConvAgree.
 
+(** ** Propagating an invariant along a chain
+
+    Five arguments in this file are the same induction: walk a [Chain] of
+    [Cumul] steps, and at each step read Property 1 at the two weak head
+    normal forms and move an invariant across the agreement.  What differs
+    between them is only what the invariant CARRIES, and that is where the
+    content is: the shape alone (section 11), the shape plus a [compare_sort]
+    bound (11c), plus the inductive's name and its spine's length (12), plus a
+    domain chain and a context move (13), plus an instantiated codomain chain
+    (section 9).
+
+    So the induction is made once, in the two directions the clients use.
+    [chain_propagate] carries an invariant that refers to the chain's SOURCE
+    forward to its target; [chain_propagate_back] carries one that refers to
+    its TARGET back to the source.  Each client then proves one closure lemma,
+    "Property 1 moves this invariant across an agreement", and that lemma is
+    the whole of what it has to say. *)
+
+Section ChainPropagate.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+Lemma chain_propagate {Γ} (I : term -> Type)
+  (hI : forall X Y, type_ctor_agree Σ Γ Cumul X Y -> I X -> I Y)
+  {X T} (ch : Chain Σ Γ X T) :
+  forall X', whred (Σ := Σ) Γ X X' -> whnf Σ Γ X' -> I X' ->
+  ∑ T', (whred (Σ := Σ) Γ T T') × whnf Σ Γ T' × I T'.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [X|X Z T st ch IH]; intros X' rX wX iX.
+  - exists X'. split; [exact rX|]. split; [exact wX|exact iX].
+  - destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X'' [Z' [rX'' [wX'' [rZ [wZ ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel) rX'' wX'' rX wX).
+    subst X''.
+    exact (IH Z' rZ wZ (hI X' Z' ag iX)).
+Qed.
+
+Lemma chain_propagate_back {Γ} (I : term -> Type)
+  (hI : forall X Y, type_ctor_agree Σ Γ Cumul X Y -> I Y -> I X)
+  {X T} (ch : Chain Σ Γ X T) :
+  forall T', whred (Σ := Σ) Γ T T' -> whnf Σ Γ T' -> I T' ->
+  ∑ X', (whred (Σ := Σ) Γ X X') × whnf Σ Γ X' × I X'.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [X|X Z T st ch IH]; intros T' rT wT iT.
+  - exists T'. split; [exact rT|]. split; [exact wT|exact iT].
+  - destruct (IH T' rT wT iT) as [Z' [rZ [wZ iZ]]].
+    destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X' [Z'' [rX [wX [rZ' [wZ' ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel) rZ' wZ' rZ wZ).
+    subst Z''.
+    exists X'. split; [exact rX|]. split; [exact wX|].
+    exact (hI X' Z' ag iZ).
+Qed.
+
+End ChainPropagate.
+
 (** ** The two codomains, and the three facts the generic argument needs of
     one: that it is a weak head normal form, that it survives a substitution,
     and that Property 1 carries it from one side of an agreement to the
@@ -1561,6 +1627,43 @@ Qed.
     is a product, and the argument's instantiation of the two codomains is
     chain-connected.  Everything is carried ALREADY SUBSTITUTED, which is what
     keeps every relation in the context it was produced in. *)
+(** The invariant, and the one instance of the propagation that runs BACKWARD:
+    it refers to the chain's TARGET, the product the chain ends at, and is
+    carried back to its source. *)
+Definition prod_inst_inv (Γ : context) (a B W : term) : Type :=
+  ∑ nx Ax Bx,
+    (W = tProd nx Ax Bx)
+    × (Σ ;;; Γ |- a : Ax)
+    × Chain Σ Γ (Bx {0 := a}) (B {0 := a}).
+
+(** The closure lemma, and the whole of what this instance has to say.  The
+    argument is retyped along the step's own DOMAIN comparison, and the step's
+    codomain relation is substituted at it in the very context it was produced
+    in, which is why no context ever moves. *)
+Lemma prod_inst_agree {Γ a B P Q} :
+  type_ctor_agree Σ Γ Cumul P Q ->
+  prod_inst_inv Γ a B Q -> prod_inst_inv Γ a B P.
+Proof using wfΣ gaps.
+  intros ag [ny [Ay [By [eQ [hay chy]]]]].
+  destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+  - destruct H as [s1 [s2 [_ [e2 _]]]]. rewrite e2 in eQ. discriminate eQ.
+  - destruct H as [n1 [n2 [a1 [a2 [b1 [b2
+                  [e1 [e2 [_ [[sd hd] [sc hcod]]]]]]]]]]].
+    rewrite e2 in eQ. noconf eQ.
+    destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv a1 Ay (tSort sd) hd)
+      as [ha1ty _].
+    assert (haX : Σ ;;; Γ |- a : a1).
+    { eapply type_Cumul; [exact hay|exact ha1ty|]. apply cumul_Sym. exact hd. }
+    exists n1, a1, b1. split; [exact e1|]. split; [exact haX|].
+    eapply chain_cons; [|exact chy]. exists sc.
+    refine (cumulSpec0_subst0_sort gaps hcod _).
+    apply cumul_Refl. exact haX.
+  - destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]].
+    exfalso. rewrite e2 in eQ. exact (tProd_not_mkApps_tInd (eq_sym eQ)).
+  - destruct H as [_ [hne _]]. exfalso. rewrite eQ in hne.
+    exact (whne_tProd_False hne).
+Qed.
+
 Lemma chain_prod_inst {Γ na A B s a}
   (hprod : Σ ;;; Γ |- tProd na A B : tSort s) (ha : Σ ;;; Γ |- a : A) :
   forall X (ch : Chain Σ Γ X (tProd na A B)),
@@ -1570,34 +1673,15 @@ Lemma chain_prod_inst {Γ na A B s a}
     × Chain Σ Γ (Bx {0 := a}) (B {0 := a}).
 Proof using wfΣ hrel hInj hO2 hWhnf gaps.
   intros X ch.
-  remember (tProd na A B) as Z0 eqn:eZ. revert eZ.
-  induction ch as [X0|X0 Y0 W0 st ch IHch]; intros eZ.
-  - subst X0. exists na, A, B. split; [exact (whred_refl Γ _)|].
-    split; [exact ha|]. exact (chain_nil _ _ _).
-  - subst W0.
-    destruct (IHch hprod eq_refl) as [ny [Ay [By [rY [hay chy]]]]].
-    destruct st as [ss hc].
-    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
-      as [X' [Y' [rX [wX [rY' [wY ag]]]]]].
-    pose proof (eY := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                        rY' wY rY (whnf_tProd Σ Γ ny Ay By)).
-    subst Y'.
-    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
-    + destruct H as [s1 [s2 [_ [e2 _]]]]. discriminate e2.
-    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2
-                    [e1 [e2 [_ [[sd hd] [sc hcod]]]]]]]]]]].
-      noconf e2. subst X'.
-      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv a1 Ay (tSort sd) hd)
-        as [ha1ty _].
-      assert (haX : Σ ;;; Γ |- a : a1).
-      { eapply type_Cumul; [exact hay|exact ha1ty|]. apply cumul_Sym. exact hd. }
-      exists n1, a1, b1. split; [exact rX|]. split; [exact haX|].
-      eapply chain_cons; [|exact chy]. exists sc.
-      refine (cumulSpec0_subst0_sort gaps hcod _).
-      apply cumul_Refl. exact haX.
-    + destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]].
-      exfalso. exact (tProd_not_mkApps_tInd e2).
-    + destruct H as [_ [hne _]]. exfalso. exact (whne_tProd_False hne).
+  assert (i0 : prod_inst_inv Γ a B (tProd na A B)).
+  { exists na, A, B. split; [reflexivity|]. split; [exact ha|].
+    exact (chain_nil _ _ _). }
+  destruct (chain_propagate_back (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+              (prod_inst_inv Γ a B) (fun P Q ag i => prod_inst_agree ag i) ch
+              (tProd na A B) (whred_refl Γ _) (whnf_tProd Σ Γ na A B) i0)
+    as [X' [rX [wX [nx [Ax [Bx [eX [hax chx]]]]]]]].
+  subst X'. exists nx, Ax, Bx.
+  split; [exact rX|]. split; [exact hax|exact chx].
 Qed.
 
 (** The two halves meet at the product the telescope stops at. *)
@@ -1798,9 +1882,11 @@ End SortChain.
 (* ========================================================================== *)
 (** * 11. A cleanup pass: the shape of a chain, and what it closes            *)
 (*                                                                            *)
-(*  Sections 7 to 10 each ran the same argument by hand: propagate a weak head *)
-(*  normal SHAPE along a chain of [Cumul] steps, using the no-confusion half   *)
-(*  of Property 1 at each step.  This section does it once.                    *)
+(*  The induction that walks a chain is [chain_propagate], made once beside    *)
+(*  [conv_agree_of].  What this section adds is the PAYLOAD-FREE instance of   *)
+(*  it, and the vocabulary that makes the instance trivial: [shape_of] reads   *)
+(*  the four shapes off a term's head as a VALUE, so that agreement composes   *)
+(*  by transitivity of equality rather than by a sixteen case analysis.        *)
 (*                                                                            *)
 (*  [shape_of] reads the four shapes off a term's head as a VALUE, so that     *)
 (*  agreement composes by transitivity of equality instead of by a sixteen     *)
@@ -1858,15 +1944,13 @@ Lemma chain_shape {Γ X Y} (ch : Chain Σ Γ X Y) :
                 whred (Σ := Σ) Γ Y Y' -> whnf Σ Γ Y' ->
   shape_of X' = shape_of Y'.
 Proof using wfΣ hrel hInj hO2 hWhnf gaps.
-  induction ch as [X|X Z Y st ch IH]; intros X' Y' rX wX rY wY.
-  - exact (f_equal shape_of
-             (whnf_unique (wfΣ := wfΣ) (hrel := hrel) rX wX rY wY)).
-  - destruct st as [ss hc].
-    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
-      as [X'' [Z'' [rX'' [wX'' [rZ [wZ ag]]]]]].
-    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel) rX'' wX'' rX wX).
-    rewrite <- e.
-    etransitivity; [exact (agree_shape ag)|exact (IH Z'' Y' rZ wZ rY wY)].
+  intros X' Y' rX wX rY wY.
+  destruct (chain_propagate (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+              (fun W => shape_of X' = shape_of W)
+              (fun A B ag e => eq_trans e (agree_shape ag)) ch X' rX wX eq_refl)
+    as [Y'' [rY'' [wY'' e]]].
+  rewrite (whnf_unique (wfΣ := wfΣ) (hrel := hrel) rY'' wY'' rY wY) in e.
+  exact e.
 Qed.
 
 (** ** 11a. A sort and a product are not functions
@@ -1956,26 +2040,36 @@ Qed.
     [sort_typing_chain] reads off the derivation accumulates a
     [compare_sort Σ Cumul], and [Sort.super s] is a [sType], which is below no
     [sProp]. *)
+(** The closure lemma: a sort stays a sort and the bound composes.  This is
+    all this instance has to say; the walk itself is [chain_propagate]. *)
+Lemma sort_bound_agree {Γ s0 A B} :
+  type_ctor_agree Σ Γ Cumul A B ->
+  (∑ sa, (A = tSort sa) × compare_sort Σ Cumul s0 sa) ->
+  (∑ sb, (B = tSort sb) × compare_sort Σ Cumul s0 sb).
+Proof using Type.
+  intros ag [sa [ea cs]]. subst A.
+  destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+  - destruct H as [s1 [s2 [e1 [e2 cs2]]]]. noconf e1.
+    exists s2. split; [exact e2|]. etransitivity; [exact cs|exact cs2].
+  - destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]]. discriminate e1.
+  - destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+    exfalso. exact (tSort_not_mkApps_tInd e1).
+  - destruct H as [hne _]. exfalso. exact (whne_tSort_False hne).
+Qed.
+
 Lemma Chain_sort_leq {Γ X T} (ch : Chain Σ Γ X T) :
   forall sx, whred (Σ := Σ) Γ X (tSort sx) ->
   ∑ sy, whred (Σ := Σ) Γ T (tSort sy) × compare_sort Σ Cumul sx sy.
 Proof using wfΣ hrel hInj hO2 hWhnf gaps.
-  induction ch as [X|X Z Y st ch IH]; intros sx rX.
-  - exists sx. split; [exact rX|reflexivity].
-  - destruct st as [ss hc].
-    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
-      as [X' [Z' [rX' [wX' [rZ [wZ ag]]]]]].
-    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                       rX' wX' rX (whnf_tSort Σ Γ sx)).
-    subst X'.
-    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
-    + destruct H as [s1 [s2 [e1 [e2 cs]]]]. noconf e1. subst Z'.
-      destruct (IH s2 rZ) as [sy [rY cs']].
-      exists sy. split; [exact rY|]. etransitivity; [exact cs|exact cs'].
-    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]]. discriminate e1.
-    + destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
-      exfalso. exact (tSort_not_mkApps_tInd e1).
-    + destruct H as [hne _]. exfalso. exact (whne_tSort_False hne).
+  intros sx rX.
+  assert (i0 : ∑ sw, (tSort sx = tSort sw) × compare_sort Σ Cumul sx sw).
+  { exists sx. split; [reflexivity|reflexivity]. }
+  destruct (chain_propagate (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+              (fun W => ∑ sw, (W = tSort sw) × compare_sort Σ Cumul sx sw)
+              (fun A B ag i => sort_bound_agree ag i) ch
+              (tSort sx) rX (whnf_tSort Σ Γ sx) i0)
+    as [T' [rT [wT [sy [eT cs]]]]].
+  subst T'. exists sy. split; [exact rT|exact cs].
 Qed.
 
 Theorem no_sort_at_sProp_of_inj : @no_sort_at_sProp cf Σ.
@@ -2116,8 +2210,8 @@ End Cleanup.
 (*                                                                            *)
 (*  Unlike the other two this one does not go through [telescope_chain_app]:   *)
 (*  it is not about instantiating a product but about reading the two ends of  *)
-(*  a chain, so it is section 11's propagation with a PAYLOAD.  The three      *)
-(*  answers come from three different places:                                  *)
+(*  a chain, so it is [chain_propagate] at an invariant that carries one.      *)
+(*  The three answers come from three different places:                        *)
 (*                                                                            *)
 (*  - the assumption count from [chain_shape]: a telescope with an assumption  *)
 (*    has a PRODUCT for a weak head normal form, and the chain's other end is  *)
@@ -2189,31 +2283,43 @@ Proof using Type.
 Qed.
 
 (** The propagation, with the name and the length carried along.  This is
-    [chain_shape] of section 11 refusing to forget its payload. *)
+    [chain_propagate] at an invariant that carries one. *)
+(** The closure lemma: an applied inductive stays one, with the SAME name and
+    the same number of arguments.  The name is [tca_Ind]'s by construction and
+    the length is [conv_spine_length]; this is all this instance has to say. *)
+Lemma ind_spine_agree {Γ i n A B} :
+  type_ctor_agree Σ Γ Cumul A B ->
+  (∑ v ll, (A = mkApps (tInd i v) ll) × (#|ll| = n)) ->
+  (∑ v' ll', (B = mkApps (tInd i v') ll') × (#|ll'| = n)).
+Proof using Type.
+  intros ag [v [ll [ea hn]]]. subst A.
+  destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+  - destruct H as [s1 [s2 [e1 _]]].
+    exfalso. exact (tSort_not_mkApps_tInd (eq_sym e1)).
+  - destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]].
+    exfalso. exact (tProd_not_mkApps_tInd (eq_sym e1)).
+  - destruct H as [j [w [w' [mm [mm' [e1 [e2 [_ [md [id [sa [_ sp]]]]]]]]]]]].
+    destruct (mkApps_eq_inj (eq_sym e1) eq_refl eq_refl) as [ej emm].
+    noconf ej. subst mm.
+    exists w', mm'. split; [exact e2|].
+    rewrite <- (conv_spine_length sp). exact hn.
+  - destruct H as [hne _]. exfalso. exact (whne_tInd_False hne).
+Qed.
+
 Lemma Chain_ind_inj {Γ X T} (ch : Chain Σ Γ X T) :
   forall i v ll, whred (Σ := Σ) Γ X (mkApps (tInd i v) ll) ->
   ∑ v' ll', whred (Σ := Σ) Γ T (mkApps (tInd i v') ll') × (#|ll'| = #|ll|).
 Proof using wfΣ hrel hInj hO2 hWhnf gaps.
-  induction ch as [X|X Z Y st ch IH]; intros i v ll rX.
-  - exists v, ll. split; [exact rX|reflexivity].
-  - destruct st as [ss hc].
-    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
-      as [X' [Z' [rX' [wX' [rZ [wZ ag]]]]]].
-    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                       rX' wX' rX (whnf_tInd Σ Γ i v ll)).
-    subst X'.
-    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
-    + destruct H as [s1 [s2 [e1 _]]].
-      exfalso. exact (tSort_not_mkApps_tInd (eq_sym e1)).
-    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]].
-      exfalso. exact (tProd_not_mkApps_tInd (eq_sym e1)).
-    + destruct H as [j [w [w' [mm [mm' [e1 [e2 [_ [md [id [sa [_ sp]]]]]]]]]]]].
-      destruct (mkApps_eq_inj (eq_sym e1) eq_refl eq_refl) as [ej emm].
-      noconf ej. subst mm. subst Z'.
-      destruct (IH i w' mm' rZ) as [v' [ll' [rY hlen]]].
-      exists v', ll'. split; [exact rY|].
-      rewrite hlen. exact (eq_sym (conv_spine_length sp)).
-    + destruct H as [hne _]. exfalso. exact (whne_tInd_False hne).
+  intros i v ll rX.
+  assert (i0 : ∑ w ww,
+             (mkApps (tInd i v) ll = mkApps (tInd i w) ww) × (#|ww| = #|ll|)).
+  { exists v, ll. split; [reflexivity|reflexivity]. }
+  destruct (chain_propagate (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+              (fun W => ∑ w ww, (W = mkApps (tInd i w) ww) × (#|ww| = #|ll|))
+              (fun A B ag j => ind_spine_agree ag j) ch
+              (mkApps (tInd i v) ll) rX (whnf_tInd Σ Γ i v ll) i0)
+    as [T' [rT [wT [v' [ll' [eT hlen]]]]]].
+  subst T'. exists v', ll'. split; [exact rT|exact hlen].
 Qed.
 
 Theorem ind_telescope_chain_ind_of_inj : @ind_telescope_chain_ind cf Σ.
@@ -2300,70 +2406,71 @@ Proof using Type.
   exact (all_decls_alpha_vass e (h, ht)).
 Qed.
 
-(** The propagation.  The three components of the invariant are the weak head
-    normal product the subject has arrived at, the chain its DOMAIN has
-    travelled back to [A0], and the chain its CODOMAIN has travelled from [D0];
-    the fourth is the function that moves a judgement from the current
-    extended context back to the fixed one. *)
-Lemma Chain_prod_inj_aux {Γ X T} (ch : Chain Σ Γ X T) :
-  forall na0 A0 D0 nx Ax Bx,
-    whred (Σ := Σ) Γ X (tProd nx Ax Bx) ->
-    Chain Σ Γ Ax A0 ->
-    (forall pb t u U,
-       @cumulSpec0 cf typing Σ (Γ ,, vass nx Ax) pb t u U ->
-       @cumulSpec0 cf typing Σ (Γ ,, vass na0 A0) pb t u U) ->
-    Chain Σ (Γ ,, vass na0 A0) D0 Bx ->
-  ∑ ny Ay By,
-    whred (Σ := Σ) Γ T (tProd ny Ay By)
-    × Chain Σ Γ Ay A0
-    × Chain Σ (Γ ,, vass na0 A0) D0 By.
-Proof using wfΣ hrel hInj hO2 hWhnf gaps.
-  induction ch as [X|X Z T st ch IH];
-    intros na0 A0 D0 nx Ax Bx rX chA move chB.
-  - exists nx, Ax, Bx. split; [exact rX|]. split; [exact chA|exact chB].
-  - destruct st as [ss hc].
-    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
-      as [X' [Z' [rX' [wX' [rZ [wZ ag]]]]]].
-    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                       rX' wX' rX (whnf_tProd Σ Γ nx Ax Bx)).
-    subst X'.
-    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
-    + destruct H as [s1 [s2 [e1 _]]]. discriminate e1.
-    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2
-                    [e1 [e2 [ea [[sd hd] [sc hcod]]]]]]]]]]].
-      noconf e1. subst Z'.
-      (* the two typings the context move needs *)
-      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv Ax a2 (tSort sd) hd)
-        as [_ ha2].
-      pose proof (wfΓ := typing_wf_local ha2).
-      pose proof (wfx := typing_wf_local
-                    (fst (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hcod))).
-      assert (hcum : Σ ;;; Γ ⊢ Ax ≤S[Cumul] a2 : tSort sd)
-        by (apply cumul_Sym; apply cumul_Sym; exact hd).
-      refine (IH na0 A0 D0 n2 a2 b2 rZ _ _ _).
-      * (* the domain has travelled one step further back *)
-        eapply chain_cons; [|exact chA]. exists sd.
-        apply cumul_Sym. exact hd.
-      * (* and the move function one context conversion further *)
-        intros pb t u U h.
+(** The invariant.  Its three components are the weak head normal product the
+    subject has arrived at, the chain its DOMAIN has travelled back to [A0] and
+    the chain its CODOMAIN has travelled from [D0]; the fourth is the function
+    that moves a judgement from the current extended context back to the fixed
+    one, and it is the one that makes the whole thing work. *)
+Definition prod_chain_inv (Γ : context) (na0 : aname) (A0 D0 W : term) : Type :=
+  ∑ nx Ax Bx,
+    (W = tProd nx Ax Bx)
+    × Chain Σ Γ Ax A0
+    × (forall pb t u U,
+         @cumulSpec0 cf typing Σ (Γ ,, vass nx Ax) pb t u U ->
+         @cumulSpec0 cf typing Σ (Γ ,, vass na0 A0) pb t u U)
+    × Chain Σ (Γ ,, vass na0 A0) D0 Bx.
+
+(** The closure lemma, and the whole of what this instance has to say.  The
+    domain travels one step further back, the codomain step is moved into the
+    fixed context by the function the invariant carries, and that function is
+    extended by ONE context conversion, which is all [tca_Prod]'s own domain
+    comparison affords. *)
+Lemma prod_chain_agree {Γ na0 A0 D0 A B} :
+  type_ctor_agree Σ Γ Cumul A B ->
+  prod_chain_inv Γ na0 A0 D0 A -> prod_chain_inv Γ na0 A0 D0 B.
+Proof using wfΣ gaps.
+  intros ag [nx [Ax [Bx [eA [chA [move chB]]]]]]. subst A.
+  destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+  - destruct H as [s1 [s2 [e1 _]]]. discriminate e1.
+  - destruct H as [n1 [n2 [a1 [a2 [b1 [b2
+                  [e1 [e2 [ea [[sd hd] [sc hcod]]]]]]]]]]].
+    noconf e1.
+    (* the two typings the context move needs *)
+    destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv Ax a2 (tSort sd) hd)
+      as [_ ha2].
+    pose proof (wfΓ := typing_wf_local ha2).
+    pose proof (wfx := typing_wf_local
+                  (fst (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hcod))).
+    assert (hcum : Σ ;;; Γ ⊢ Ax ≤S[Cumul] a2 : tSort sd)
+      by (apply cumul_Sym; apply cumul_Sym; exact hd).
+    exists n2, a2, b2. split; [exact e2|]. split.
+    + eapply chain_cons; [|exact chA]. exists sd. apply cumul_Sym. exact hd.
+    + split.
+      * intros pb t u U h.
         exact (move pb t u U
                  (context_cumulativity_cumulSpec0
                     (cumul_ctx_vass wfΓ ea hcum ha2) wfx h)).
-      * (* the codomain step, moved into the fixed context *)
-        eapply chain_snoc; [exact chB|]. exists sc.
-        exact (move _ _ _ _ hcod).
-    + destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
-      exfalso. exact (tProd_not_mkApps_tInd e1).
-    + destruct H as [hne _]. exfalso. exact (whne_tProd_False hne).
+      * eapply chain_snoc; [exact chB|]. exists sc. exact (move _ _ _ _ hcod).
+  - destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+    exfalso. exact (tProd_not_mkApps_tInd e1).
+  - destruct H as [hne _]. exfalso. exact (whne_tProd_False hne).
 Qed.
 
 Theorem chain_tProd_inj_of_inj : @chain_tProd_inj cf Σ.
 Proof using wfΣ hrel hInj hO2 hWhnf gaps.
   intros Γ na0 A0 D0 na A B s0 s h0 h ch.
-  destruct (Chain_prod_inj_aux ch na0 A0 D0 na0 A0 D0
-              (whred_refl Γ _) (chain_nil Σ Γ A0) (fun _ _ _ _ x => x)
-              (chain_nil Σ (Γ ,, vass na0 A0) D0))
-    as [ny [Ay [By [rT [chA chB]]]]].
+  assert (i0 : prod_chain_inv Γ na0 A0 D0 (tProd na0 A0 D0)).
+  { exists na0, A0, D0. split; [reflexivity|].
+    split; [exact (chain_nil Σ Γ A0)|].
+    split; [exact (fun _ _ _ _ x => x)
+           |exact (chain_nil Σ (Γ ,, vass na0 A0) D0)]. }
+  destruct (chain_propagate (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+              (prod_chain_inv Γ na0 A0 D0)
+              (fun P Q ag i => prod_chain_agree ag i) ch
+              (tProd na0 A0 D0) (whred_refl Γ _)
+              (whnf_tProd Σ Γ na0 A0 D0) i0)
+    as [T' [rT [wT [ny [Ay [By [eT [chA [_ chB]]]]]]]]].
+  subst T'.
   pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
                      rT (whnf_tProd Σ Γ ny Ay By)
                      (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
