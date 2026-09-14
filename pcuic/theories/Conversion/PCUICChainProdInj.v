@@ -146,7 +146,7 @@ Lemma ctor_telescope_wf_local {Γ ind k u mdecl idecl cdecl} :
 Proof using All.
   intros declc cu wfΓ.
   destruct (type_of_constructor_shape (u := u) declc)
-    as (Δ & l & heq & _ & _ & _ & ->).
+    as (Δ & l & heq & _ & _ & _ & -> & _).
   destruct (validity_full
               (type_Construct Σ Γ ind k u mdecl idecl cdecl wfΓ declc cu))
     as (_ & sT & hsT & _). cbn in hsT.
@@ -1200,6 +1200,10 @@ Theorem construct_ind_spine_conv (hsp : telescope_chain_app Σ)
       × (#|l| = context_assumptions (ind_params mdecl ,,, ind_indices idecl))
       × (firstn (ind_npars mdecl) (map (subst0 s) l)
          = firstn (ind_npars mdecl) args)
+      × (skipn (ind_npars mdecl) (map (subst0 s) l)
+         = map (fun t => subst0 (s ++ inds (inductive_mind ind) u
+                                      (ind_bodies mdecl)) (subst_instance u t))
+               (cstr_indices cdecl))
       × cmp_universe_instance (compare_universe Σ Conv) u u'
       × (((u' = u) × (args' = map (subst0 s) l))
          + (consistent_instance_ext Σ (ind_universes mdecl) u
@@ -1220,7 +1224,7 @@ Proof using All.
   destruct (declared_constructor_inj dg dg0) as (emd & eid & ecd).
   subst mdecl0 idecl0 cdecl0.
   destruct (type_of_constructor_shape (u := u) declc)
-    as (Δ & l & heq & hassΔ & hlenl & hpars & heqΔ).
+    as (Δ & l & heq & hassΔ & hlenl & hpars & heqΔ & hidx).
   rewrite heq in sp.
   (* the residual telescope is exhausted of assumptions *)
   pose proof (ch0 := ch).
@@ -1246,7 +1250,7 @@ Proof using All.
   exists Δ, l, s. split; [exact heq|]. split; [exists T0; exact sp|].
   split; [exact hcs|].
   split; [exact hsub|]. split; [exact heqΔ|]. split; [exact hlenl0|].
-  split; [exact (hpars args s hcs)|].
+  split; [exact (hpars args s hcs)|]. split; [exact (hidx args s hcs)|].
   assert (hlen0 : #|map (subst0 s) l|
                   = context_assumptions (ind_params mdecl ,,, ind_indices idecl))
     by (rewrite length_map; exact hlenl0).
@@ -1448,8 +1452,8 @@ Proof using All.
   assert (hclp : closed_ctx (ind_params mdecl))
     by exact (closed_wf_local (Σ := (Σ.1, ind_universes mdecl)) wfΣ (onParams oni)).
   destruct (construct_ind_spine_conv hsp declc wfΞ hass wfΓ ht)
-    as (_ & cu & Δ & l & ss & heq & _ & hcs & hsub & heqΔ & hlenl & hpars & hui
-        & hres).
+    as (_ & cu & Δ & l & ss & heq & _ & hcs & hsub & heqΔ & hlenl & hpars & hidx
+        & hui & hres).
   (* the telescope, split at the parameters *)
   assert (heqΔ' : Δ = (ind_params mdecl)@[u]
                       ,,, (cstr_branch_context ind mdecl cdecl)@[u]).
@@ -2023,6 +2027,88 @@ Proof using All.
     [exact (wf_local_closed_context wfΓ)|exact hstep1|exact hstep2].
 Qed.
 
+(** One entry of a declared substitution, instantiated and substituted. *)
+Lemma decl_term_typed_subst {Γ mind mdecl v σ} (Θ : context) {t A} :
+  lookup_env Σ.1 mind = Some (InductiveDecl mdecl) ->
+  consistent_instance_ext Σ (ind_universes mdecl) v ->
+  wf_local Σ Γ ->
+  (Σ.1, ind_universes mdecl) ;;; Θ |- t : A ->
+  subslet Σ Γ σ (Θ@[v]) ->
+  Σ ;;; Γ |- subst0 σ (t@[v]) : subst0 σ (A@[v]).
+Proof using wfΣ.
+  intros look cv wfΓ ht hsub.
+  pose proof (h1 := typing_subst_instance_decl Σ Θ t A mind (InductiveDecl mdecl)
+                      v wfΣ look ht cv).
+  exact (substitution (Δ := []) hsub (weaken_ctx Γ wfΓ h1)).
+Qed.
+
+(** A substitution the DECLARATION carries, read at the two instances and
+    substituted on both sides, IS a two-context relation.  This is the shape the
+    branch type's indices need, and the induction is over the [subslet]: at each
+    entry the conversion is [decl_term_conv_subst] and the two typings are
+    [decl_term_typed_subst], the only arithmetic being [distr_subst], which
+    splits the entry's type exactly as the target relation prescribes. *)
+Lemma conv_subslet2_of_subslet_decl {Γ mind mdecl u u' σ0 σ1} (Θ : context) :
+  lookup_env Σ.1 mind = Some (InductiveDecl mdecl) ->
+  wf_local (Σ.1, ind_universes mdecl) Θ ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  wf_local Σ Γ ->
+  conv_subslet2 (Σ := Σ) Γ σ0 σ1 (Θ@[u]) (Θ@[u']) ->
+  forall (Δ : context) s,
+    subslet (Σ.1, ind_universes mdecl) Θ s Δ ->
+    conv_subslet2 (Σ := Σ) Γ
+      (map (subst0 σ0) (subst_instance u s))
+      (map (subst0 σ1) (subst_instance u' s))
+      (subst_context σ0 0 (Δ@[u])) (subst_context σ1 0 (Δ@[u'])).
+Proof using All.
+  intros look wfΘ cu cu' hcmp wfΓ h Δ s hs.
+  assert (hsl : subslet Σ Γ σ0 (Θ@[u])) by exact (conv_subslet2_left h).
+  assert (hsr : subslet Σ Γ σ1 (Θ@[u'])) by exact (conv_subslet2_right h).
+  induction hs as [|Δ s na t T hs ih hty|Δ s na b T hs ih hty].
+  - constructor.
+  - (* an assumption: only the TYPE is split *)
+    pose proof (elen := subslet_length hs).
+    cbn [subst_instance subst_instance_context subst_instance_list map_context
+         map List.map].
+    rewrite !subst_context_snoc0. rewrite !length_map.
+    assert (eb : forall (σ : list term) (v : Instance.t) x,
+                   subst0 σ ((subst0 s x)@[v])
+                   = subst0 (map (subst0 σ) (subst_instance v s))
+                       (subst σ #|Δ| (x@[v]))).
+    { intros σ v x.
+      rewrite subst_instance_subst (distr_subst σ (subst_instance v s)).
+      rewrite Nat.add_0_r. now rewrite length_map elen. }
+    cbn [subst_decl map_decl].
+    refine (conv_subslet2_ass Γ _ _ _ _ na na _ _ _ _ ih _ _ _);
+      [rewrite -(eb σ0 u T); exact (decl_term_typed_subst Θ look cu wfΓ hty hsl)
+      |rewrite -(eb σ1 u' T); exact (decl_term_typed_subst Θ look cu' wfΓ hty hsr)
+      |rewrite -(eb σ0 u T);
+       exact (decl_term_conv_subst Θ look wfΘ hty cu cu' hcmp wfΓ h)].
+  - (* a definition: the ENTRY is the body substituted, so it is split too *)
+    pose proof (elen := subslet_length hs).
+    cbn [subst_instance subst_instance_context map_context map List.map].
+    rewrite !subst_context_snoc0. rewrite !length_map.
+    assert (eb : forall (σ : list term) (v : Instance.t) x,
+                   subst0 σ ((subst0 s x)@[v])
+                   = subst0 (map (subst0 σ) (subst_instance v s))
+                       (subst σ #|Δ| (x@[v]))).
+    { intros σ v x.
+      rewrite subst_instance_subst (distr_subst σ (subst_instance v s)).
+      rewrite Nat.add_0_r. now rewrite length_map elen. }
+    cbn [subst_instance subst_instance_list List.map map].
+    rewrite (eb σ0 u b) (eb σ1 u' b).
+    cbn [subst_decl map_decl].
+    refine (conv_subslet2_def Γ _ _ _ _ na na _ _ _ _ ih _ _ _);
+      [rewrite -(eb σ0 u b) -(eb σ0 u T);
+       exact (decl_term_typed_subst Θ look cu wfΓ hty hsl)
+      |rewrite -(eb σ1 u' b) -(eb σ1 u' T);
+       exact (decl_term_typed_subst Θ look cu' wfΓ hty hsr)
+      |rewrite -(eb σ0 u b) -(eb σ1 u' b) -(eb σ0 u T);
+       exact (decl_term_conv_subst Θ look wfΘ hty cu cu' hcmp wfΓ h)].
+Qed.
+
 (** The context the declaration types [cstr_indices] in is well formed.  This is
     [it_mkProd_or_LetIn_wf_local] at the declaration's own environment, applied
     to the constructor's own type, which [cstr_eq] exhibits as a telescope over
@@ -2218,30 +2304,29 @@ Qed.
 (*  [ctor_telescope_split].                                                     *)
 (* ========================================================================== *)
 
-(** The INDEX part of the predicate context, at the constructor's parameters and
-    instance against the case's.  This is section 154's chain for the inductive's
-    telescope instead of the constructor's. *)
-Theorem pred_ctx_indices_rel (hsp : telescope_chain_app Σ)
-    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
-  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+(** The INDEX part of the predicate context, at two parameter lists and two
+    instances, is a [conv_ctx_rel].  This is section 154's chain for the
+    inductive's telescope instead of the constructor's, and the parameter
+    relation is an argument so that the two instantiations a consumer needs, the
+    one that moves both and the one that moves only the instance, are the same
+    lemma. *)
+Lemma ind_indices_rel_gen {Γ ind mdecl idecl u u'} (pars pars' : list term) :
+  declared_inductive Σ ind mdecl idecl ->
   wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
-  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl) ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
   wf_local Σ Γ ->
-  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
-           : mkApps (tInd ind u') (pars1 ++ indices) ->
-  #|pars1| = ind_npars mdecl ->
-  #|indices| = #|ind_indices idecl| ->
-  conv_ctx_rel (Σ := Σ) Γ
-    (inst_case_context (firstn (ind_npars mdecl) args) u (ind_indices idecl))
-    (inst_case_context pars1 u' (ind_indices idecl)).
+  conv_subslet (Σ := Σ) Γ (List.rev pars) (List.rev pars')
+    ((ind_params mdecl)@[u]) ->
+  conv_ctx_rel (Σ := Σ) Γ (inst_case_context pars u (ind_indices idecl))
+                          (inst_case_context pars' u' (ind_indices idecl)).
 Proof using All.
-  intros declc wfΞ hass wfΓ ht hlenp hleni.
-  destruct (assumption_context_app _ _ hass) as [hassi hassp].
-  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
-    as (cu & cu' & hui & hconvp & _).
+  intros isdecl wfΞ hassp cu cu' hui wfΓ hconvp.
   assert (look : lookup_env Σ.1 (inductive_mind ind)
                  = Some (InductiveDecl mdecl)).
-  { pose proof (hd := declc.p1.p1).
+  { pose proof (hd := isdecl.p1).
     unshelve eapply declared_minductive_to_gen in hd; tea. }
   (* the whole telescope, at the two instances, cut at the parameters *)
   pose proof (hrel := conv_ctx_rel_subst_instance
@@ -2281,9 +2366,8 @@ Proof using All.
   (* the parameters, widened to the two-context form *)
   assert (hassPu : assumption_context Pu)
     by (subst Pu; exact (assumption_context_subst_instance u _ hassp)).
-  assert (hcs2p : conv_subslet2 (Σ := Σ) Γ
-                    (List.rev (firstn (ind_npars mdecl) args))
-                    (List.rev pars1) Pu Pu')
+  assert (hcs2p : conv_subslet2 (Σ := Σ) Γ (List.rev pars) (List.rev pars')
+                    Pu Pu')
     by exact (conv_subslet2_of_conv_subslet Pu Pu' wfΓ wfPu hassPu hrelp hconvp).
   assert (hccp : cumul_ctx Σ (Γ ,,, Pu') (Γ ,,, Pu))
     by exact (conv_ctx_rel_to_cumul_ctx_rev wfΓ wfPu' hrelp).
@@ -2292,6 +2376,53 @@ Proof using All.
   assert (wfmix : wf_local Σ (Γ ,,, Pu ,,, Iu'))
     by exact (fst (context_cumulativity_wf_local hccp' wfPu wfIu')).
   exact (conv_ctx_rel_subst Iu Iu' wfΓ wfPu wfPu' wfIu wfmix hccp hcs2p hrelb).
+Qed.
+
+(** The instantiation the assembly needs first: BOTH the parameters and the
+    instance move, from the constructor's to the case's. *)
+Theorem pred_ctx_indices_rel (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  conv_ctx_rel (Σ := Σ) Γ
+    (inst_case_context (firstn (ind_npars mdecl) args) u (ind_indices idecl))
+    (inst_case_context pars1 u' (ind_indices idecl)).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (cu & cu' & hui & hconvp & _).
+  exact (ind_indices_rel_gen _ _ declc.p1 wfΞ hassp cu cu' hui wfΓ hconvp).
+Qed.
+
+(** And the one it needs second, where only the INSTANCE moves: the case's own
+    parameters on both sides, the relation being reflexivity there. *)
+Corollary pred_ctx_indices_rel_ui (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  conv_ctx_rel (Σ := Σ) Γ
+    (inst_case_context pars1 u (ind_indices idecl))
+    (inst_case_context pars1 u' (ind_indices idecl)).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (cu & cu' & hui & hconvp & _).
+  exact (ind_indices_rel_gen _ _ declc.p1 wfΞ hassp cu cu' hui wfΓ
+           (conv_subslet_refl (conv_subslet_right hconvp))).
 Qed.
 
 (** ** The [ctx_inst] bridge
@@ -2479,6 +2610,86 @@ Proof using Type.
   intros hcl hlen.
   rewrite subst_instance_lift_context.
   exact (ind_indices_subst_presentations u ss pars inds0 hcl hlen).
+Qed.
+
+(** With the lift amount as a separate argument, which is how a consumer that
+    has two substitutions of the same length meets it: rewriting the length in
+    place would clash between the two sides. *)
+Corollary ind_indices_presentations_len {mdecl idecl} (u : Instance.t) n
+    (ss pars inds0 : list term) :
+  closed_ctx (ind_params mdecl ,,, ind_indices idecl) ->
+  #|pars| = #|ind_params mdecl| -> n = #|ss| ->
+  subst_context ((ss ++ pars) ++ inds0) 0
+    (subst_instance u (lift_context n 0 (ind_indices idecl)))
+  = subst_context pars 0 ((ind_indices idecl)@[u]).
+Proof using Type.
+  intros hcl hlen ->.
+  exact (ind_indices_presentations u ss pars inds0 hcl hlen).
+Qed.
+
+
+Lemma assumption_context_lift_context n k (Ξ : context) :
+  assumption_context Ξ -> assumption_context (lift_context n k Ξ).
+Proof using Type.
+  induction 1 as [|na t Ξ0 h ih]; [constructor|].
+  rewrite lift_context_snoc0. now constructor.
+Qed.
+
+(** The branch type's index entries, as a RELATION: the declared indices at the
+    constructor's parameters and instance against the same at the case's.  This
+    is [conv_subslet2_of_subslet_decl] at the substitution [cstr_indices_spine]
+    reads off [on_cindices], with section 165's identity turning the
+    declaration's presentation of the index telescope into the inductive's. *)
+Lemma cstr_indices_conv_rel {Γ ind k mdecl idecl cdecl u u' σ0 σ1}
+    (pars pars' ss ss' : list term) :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  conv_subslet2 (Σ := Σ) Γ σ0 σ1
+    ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+                      ,,, cstr_args cdecl)@[u])
+    ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+                      ,,, cstr_args cdecl)@[u']) ->
+  #|ss| = #|cstr_args cdecl| -> #|ss'| = #|cstr_args cdecl| ->
+  #|pars| = #|ind_params mdecl| -> #|pars'| = #|ind_params mdecl| ->
+  σ0 = (ss ++ List.rev pars) ++ inds (inductive_mind ind) u (ind_bodies mdecl) ->
+  σ1 = (ss' ++ List.rev pars') ++ inds (inductive_mind ind) u' (ind_bodies mdecl) ->
+  conv_subslet2 (Σ := Σ) Γ
+    (List.rev (map (subst0 σ0) (subst_instance u (cstr_indices cdecl))))
+    (List.rev (map (subst0 σ1) (subst_instance u' (cstr_indices cdecl))))
+    (inst_case_context pars u (ind_indices idecl))
+    (inst_case_context pars' u' (ind_indices idecl)).
+Proof using All.
+  intros declc wfΞ hass wfΓ cu cu' hcmp h hl hl' hp hp' e0 e1.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  assert (look : lookup_env Σ.1 (inductive_mind ind)
+                 = Some (InductiveDecl mdecl)).
+  { pose proof (hd := declc.p1.p1).
+    unshelve eapply declared_minductive_to_gen in hd; tea. }
+  assert (hclp : closed_ctx (ind_params mdecl ,,, ind_indices idecl))
+    by exact (closed_wf_local (Σ := (Σ.1, ind_universes mdecl)) wfΣ wfΞ).
+  destruct (cstr_indices_spine declc wfΞ) as (σ & hcs & hsub).
+  pose proof (hrel := conv_subslet2_of_subslet_decl _ look
+                        (ctor_decl_wf_local declc) cu cu' hcmp wfΓ h _ _ hsub).
+  (* the lists: the index telescope is let-free, so the substitution is the
+     reversed spine *)
+  rewrite (context_subst_assumption_rev
+             (assumption_context_lift_context _ _ _ hassi) hcs) in hrel.
+  rewrite /subst_instance /subst_instance_list in hrel.
+  rewrite !map_rev in hrel.
+  (* the contexts: section 165's identity *)
+  rewrite e0 e1 in hrel.
+  rewrite (ind_indices_presentations_len u #|cstr_args cdecl| ss (List.rev pars)
+             (inds (inductive_mind ind) u (ind_bodies mdecl)) hclp
+             ltac:(len; lia) (eq_sym hl)) in hrel.
+  rewrite (ind_indices_presentations_len u' #|cstr_args cdecl| ss' (List.rev pars')
+             (inds (inductive_mind ind) u' (ind_bodies mdecl)) hclp
+             ltac:(len; lia) (eq_sym hl')) in hrel.
+  rewrite e0 e1. exact hrel.
 Qed.
 
 End ChainProdInj.

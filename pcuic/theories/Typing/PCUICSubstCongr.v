@@ -1977,6 +1977,177 @@ Proof using Type.
       exact (conv_subslet2_def Γ _ _ _ _ _ _ _ _ _ _ (ih _ _ h) t t0 c).
 Qed.
 
+(** The two-context relation is SYMMETRIC.  As for [conv_ctx_rel_sym], what has
+    to move is the TYPE: the conversion is stated at the unprimed context's
+    declaration substituted by the unprimed list, and the reverse relation wants
+    it at the primed one's substituted by the primed list.  The two are
+    convertible in two steps, the declaration's own conversion substituted
+    ([conv_subslet_subst_conv]) and then the substitution moved
+    ([typing_subst_congr_list2]), which is the same pair of steps
+    [conv_subslet2_of_ctx_rel] takes. *)
+Lemma conv_subslet2_sym {Γ} (Ξ0 Ξ1 : context) :
+  wf_local Σ Γ ->
+  conv_ctx_rel Γ Ξ0 Ξ1 ->
+  wf_local Σ (Γ ,,, Ξ0) -> wf_local Σ (Γ ,,, Ξ1) ->
+  cumul_ctx Σ (Γ ,,, Ξ1) (Γ ,,, Ξ0) ->
+  forall ss0 ss1, conv_subslet2 Γ ss0 ss1 Ξ0 Ξ1 -> conv_subslet2 Γ ss1 ss0 Ξ1 Ξ0.
+Proof using All.
+  intros wfΓ hrel.
+  assert (hcl : is_closed_context Γ) by exact (wf_local_closed_context wfΓ).
+  induction hrel as [|d0 d1 Ξ0 Ξ1 hrel ih hd];
+    intros wf0 wf1 hcc ss0 ss1 h.
+  - depelim h. constructor.
+  - destruct (All_local_env_tip wf0) as [wf0' _].
+    destruct (All_local_env_tip wf1) as [wf1' _].
+    pose proof (hcc' := hcc). depelim hcc'.
+    depelim hd; depelim h.
+    + (* an assumption *)
+      destruct eqt as [[hTconv hTl] hTr].
+      pose proof (ih' := ih wf0' wf1' hcc' _ _ h).
+      assert (hsl : subslet Σ Γ s0 Ξ0) by exact (conv_subslet2_left h).
+      assert (hsr : subslet Σ Γ s' Ξ1) by exact (conv_subslet2_right h).
+      assert (hc0 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t) (subst0 s0 t')
+                      (tSort s))
+        by exact (conv_subslet_subst_conv wfΓ wf0' hsl hTconv).
+      assert (hc1 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t') (subst0 s' t')
+                      (tSort s))
+        by exact (typing_subst_congr_list2 wfΓ wf1' hcc' h hTr).
+      assert (hc : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s0 t) (subst0 s' t')
+                     (tSort s)).
+      { eapply cumul_Trans; [exact hcl| |].
+        - eapply cumul_Sym. eapply cumul_Sym. exact hc0.
+        - eapply cumul_Sym. eapply cumul_Sym. exact hc1. }
+      assert (hTr1 : Σ ;;; Γ |- subst0 s' t' : tSort s)
+        by exact (substitution (Δ := []) hsr
+                    (context_cumulativity_typing hcc' wf1' hTr)).
+      refine (conv_subslet2_ass Γ Ξ1 Ξ0 s' s0 na' na t' t a' a ih' t1 t0 _).
+      eapply cumul_Cumul; [|exact hTr1|exact hc].
+      eapply cumul_Sym. exact c.
+    + (* a definition *)
+      destruct eqt as [[hTconv hTl] hTr].
+      pose proof (ih' := ih wf0' wf1' hcc' _ _ h).
+      assert (hsl : subslet Σ Γ s0 Ξ0) by exact (conv_subslet2_left h).
+      assert (hsr : subslet Σ Γ s' Ξ1) by exact (conv_subslet2_right h).
+      assert (hc0 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t) (subst0 s0 t')
+                      (tSort s))
+        by exact (conv_subslet_subst_conv wfΓ wf0' hsl hTconv).
+      assert (hc1 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t') (subst0 s' t')
+                      (tSort s))
+        by exact (typing_subst_congr_list2 wfΓ wf1' hcc' h hTr).
+      assert (hc : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s0 t) (subst0 s' t')
+                     (tSort s)).
+      { eapply cumul_Trans; [exact hcl| |].
+        - eapply cumul_Sym. eapply cumul_Sym. exact hc0.
+        - eapply cumul_Sym. eapply cumul_Sym. exact hc1. }
+      assert (hTr1 : Σ ;;; Γ |- subst0 s' t' : tSort s)
+        by exact (substitution (Δ := []) hsr
+                    (context_cumulativity_typing hcc' wf1' hTr)).
+      refine (conv_subslet2_def Γ Ξ1 Ξ0 s' s0 na' na t' t b' b ih' t1 t0 _).
+      eapply cumul_Cumul; [|exact hTr1|exact hc].
+      eapply cumul_Sym. exact c.
+Qed.
+
+(** And TRANSITIVE, at the middle context.  The composition is legal only
+    because the two conversions can be brought to one index: the second is
+    stated at the MIDDLE context's declaration, and the conversion of that type
+    to the first's is the same pair of steps symmetry uses, taken at [Conv] so
+    that [cumul_Sym] flips it. *)
+Lemma conv_subslet2_trans {Γ} (Ξ0 Ξ1 : context) :
+  wf_local Σ Γ ->
+  conv_ctx_rel Γ Ξ0 Ξ1 ->
+  wf_local Σ (Γ ,,, Ξ0) -> wf_local Σ (Γ ,,, Ξ1) ->
+  cumul_ctx Σ (Γ ,,, Ξ1) (Γ ,,, Ξ0) ->
+  forall (Ξ2 : context) s0 s1 s2,
+    conv_subslet2 Γ s0 s1 Ξ0 Ξ1 ->
+    conv_subslet2 Γ s1 s2 Ξ1 Ξ2 ->
+    conv_subslet2 Γ s0 s2 Ξ0 Ξ2.
+Proof using All.
+  intros wfΓ hrel.
+  assert (hcl : is_closed_context Γ) by exact (wf_local_closed_context wfΓ).
+  induction hrel as [|d0 d1 Ξ0 Ξ1 hrel ih hd];
+    intros wf0 wf1 hcc Ξ2 s0 s1 s2 h1 h2.
+  - depelim h1. depelim h2. constructor.
+  - destruct (All_local_env_tip wf0) as [wf0' _].
+    destruct (All_local_env_tip wf1) as [wf1' _].
+    pose proof (hcc' := hcc). depelim hcc'.
+    depelim hd; depelim h1; depelim h2.
+    + (* an assumption *)
+      destruct eqt as [[hTconv hTl] hTr].
+      pose proof (ih' := ih wf0' wf1' hcc' _ _ _ _ h1 h2).
+      assert (hsl : subslet Σ Γ s3 Ξ0) by exact (conv_subslet2_left h1).
+      assert (hc0 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s3 t) (subst0 s3 t')
+                      (tSort s))
+        by exact (conv_subslet_subst_conv wfΓ wf0' hsl hTconv).
+      assert (hc1 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s3 t') (subst0 s' t')
+                      (tSort s))
+        by exact (typing_subst_congr_list2 wfΓ wf1' hcc' h1 hTr).
+      assert (hcConv : @cumulSpec0 cf typing Σ Γ Conv (subst0 s3 t)
+                         (subst0 s' t') (tSort s))
+        by (eapply cumul_Trans; [exact hcl|exact hc0|exact hc1]).
+      assert (hTl1 : Σ ;;; Γ |- subst0 s3 t : tSort s)
+        by exact (substitution (Δ := []) hsl hTl).
+      refine (conv_subslet2_ass Γ Ξ0 Δ' s3 s'0 na na'0 t T' a a'0 ih' t0 t3 _).
+      eapply cumul_Trans; [exact hcl|exact c|].
+      eapply cumul_Cumul; [exact c0|exact hTl1|].
+      eapply cumul_Sym. exact hcConv.
+    + (* a definition *)
+      destruct eqt as [[hTconv hTl] hTr].
+      pose proof (ih' := ih wf0' wf1' hcc' _ _ _ _ h1 h2).
+      assert (hsl : subslet Σ Γ s3 Ξ0) by exact (conv_subslet2_left h1).
+      assert (hc0 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s3 t) (subst0 s3 t')
+                      (tSort s))
+        by exact (conv_subslet_subst_conv wfΓ wf0' hsl hTconv).
+      assert (hc1 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s3 t') (subst0 s' t')
+                      (tSort s))
+        by exact (typing_subst_congr_list2 wfΓ wf1' hcc' h1 hTr).
+      assert (hcConv : @cumulSpec0 cf typing Σ Γ Conv (subst0 s3 t)
+                         (subst0 s' t') (tSort s))
+        by (eapply cumul_Trans; [exact hcl|exact hc0|exact hc1]).
+      assert (hTl1 : Σ ;;; Γ |- subst0 s3 t : tSort s)
+        by exact (substitution (Δ := []) hsl hTl).
+      refine (conv_subslet2_def Γ Ξ0 Δ' s3 s'0 na na'0 t T' b b'0 ih' t0 t3 _).
+      eapply cumul_Trans; [exact hcl|exact c|].
+      eapply cumul_Cumul; [exact c0|exact hTl1|].
+      eapply cumul_Sym. exact hcConv.
+Qed.
+
+(** Narrowing the LEFT context of the two-context relation along a context
+    relation, which is [conv_subslet_conv_ctx] at the two-context form.  It is
+    CHEAPER than that one: the right-hand entries are typed at the RIGHT context,
+    which does not move, so only the left entry's typing and the conversion's
+    index have to travel, and the [assumption_context] is needed for the same
+    reason, a let's entry being the body substituted and so tied to the
+    declaration that moves. *)
+Lemma conv_subslet2_conv_ctx {Γ} (Ξ0 Ξ1 : context) :
+  wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ0) -> assumption_context Ξ0 ->
+  conv_ctx_rel Γ Ξ0 Ξ1 ->
+  forall (Θ : context) ss ss',
+    conv_subslet2 Γ ss ss' Ξ1 Θ -> conv_subslet2 Γ ss ss' Ξ0 Θ.
+Proof using wfΣ.
+  intros wfΓ wfΞ hass hrel. revert wfΞ hass.
+  induction hrel as [|d0 d1 Ξ0 Ξ1 hrel ih hd];
+    intros wfΞ hass Θ ss ss' h.
+  - depelim h. constructor.
+  - depelim hd.
+    2:{ exfalso. depelim hass. }
+    depelim h.
+    destruct eqt as [[hTconv hTl0] hTr0].
+    destruct (All_local_env_tip wfΞ) as [wfΞ0 _].
+    assert (hass0 : assumption_context Ξ0) by (now depelim hass).
+    pose proof (ih' := ih wfΞ0 hass0 _ _ _ h).
+    assert (hsl : subslet Σ Γ s0 Ξ0) by exact (conv_subslet2_left ih').
+    assert (hc : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t) (subst0 s0 t')
+                   (tSort s))
+      by exact (conv_subslet_subst_conv wfΓ wfΞ0 hsl hTconv).
+    assert (hTl : Σ ;;; Γ |- subst0 s0 t : tSort s)
+      by exact (substitution (Δ := []) hsl hTl0).
+    assert (ecl : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s0 t') (subst0 s0 t)
+                    (tSort s)) by (eapply cumul_Sym; exact hc).
+    refine (conv_subslet2_ass Γ Ξ0 Δ' s0 s' na na'0 t T' a a' ih' _ t1 _).
+    + exact (type_Cumul Σ Γ a (subst0 s0 t') (subst0 s0 t) s t0 hTl ecl).
+    + eapply cumul_Cumul; [exact c|exact hTl|exact ecl].
+Qed.
+
 (** The relation is SYMMETRIC.  Its conversions are stated at the UNPRIMED
     context and, at a let, at the UNPRIMED declaration's type, so reversing it
     moves both: the conversion travels along the relation the induction

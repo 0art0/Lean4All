@@ -8474,6 +8474,186 @@ predicate context, where `conv_arity_spine_of_conv_subslet` and
 
 ---
 
+## 166. The gluing: the two-context relation is symmetric and transitive
+
+The gluing of section 165 needs the three lists composed, and the two facts that
+do it are now proved, in `Typing/PCUICSubstCongr.v`.
+
+  * `conv_subslet2_sym`: the two-context relation is SYMMETRIC. As for
+    `conv_ctx_rel_sym` (section 154) what has to move is the TYPE: the
+    conversion is stated at the unprimed context's declaration substituted by the
+    unprimed list, and the reverse relation wants it at the primed one's
+    substituted by the primed list. The two are convertible in the same two
+    steps `conv_subslet2_of_ctx_rel` takes, the declaration's own conversion
+    substituted (`conv_subslet_subst_conv`) and then the substitution moved
+    (`typing_subst_congr_list2`).
+  * `conv_subslet2_trans`: and TRANSITIVE, at the middle context. The composition
+    is legal only because the two conversions can be brought to one index: the
+    second is stated at the MIDDLE context's declaration, and the conversion to
+    the first's is the same pair of steps, taken at `Conv` so that `cumul_Sym`
+    flips it.
+
+Both take the context relation and its `cumul_ctx` as hypotheses, which is what
+distinguishes them from `conv_subslet_trans`: there the two lists live over ONE
+context, so the two indices differ only in the substitution and
+`typing_subst_congr_list` suffices; here the declarations differ too.
+
+**Why these are exactly what the gluing wanted.** Write `I0` for the
+constructor's own indices, `I1` for the branch type's, `I2` for the case's, and
+`Ξ_A`, `Ξ_A'`, `Ξ_P` for the inductive's index telescope at the constructor's
+parameters and instance, at the case's parameters and the constructor's instance,
+and at the case's parameters and instance. Then
+
+  * `construct_ind_spine_conv`, split by `conv_subslet_app_inv` (section 163),
+    gives `conv_subslet2 Γ (rev I0) (rev I2) Ξ_A Ξ_A'`;
+  * section 160, restated through `cstr_indices_spine` and section 165's
+    identity, gives `conv_subslet2 Γ (rev I0) (rev I1) Ξ_A Ξ_P`;
+  * `conv_subslet2_sym` on the first and `conv_subslet2_trans` compose them into
+    `conv_subslet2 Γ (rev I2) (rev I1) Ξ_A' Ξ_P`,
+
+the case's spine on the LEFT, which is the side the predicate's own
+`arity_spine` is for. `cumul_Sym` at the end puts the branch type back on the
+left of the goal, which is where `branch_spine_subst_stmt` wants it.
+
+**What is left.** Two narrowings, both along a context relation between
+ASSUMPTION contexts, which the standing restriction gives for the indices:
+`Ξ_A'` to `Ξ_P` is a pure instance change, and turning the resulting
+`conv_subslet2` into the one-context `conv_subslet` over `Ξ_P` that
+`conv_arity_spine_of_conv_subslet` consumes is `conv_subslet_conv_ctx` at the
+two-context relation, which is the one shape of that lemma the file does not yet
+have. Then the restatement of section 160 through `cstr_indices_spine`, which is
+`distr_subst` and `context_subst_fun` as section 165 says, and the assembly
+closes.
+
+---
+
+## 167. The narrowings
+
+Both narrowings section 166 named are proved.
+
+  * `conv_subslet2_conv_ctx` in `Typing/PCUICSubstCongr.v`: the LEFT context of
+    the two-context relation travels along a context relation. It is
+    `conv_subslet_conv_ctx` at the two-context form and CHEAPER than it, because
+    the right-hand entries are typed at the RIGHT context, which does not move;
+    only the left entry's typing and the conversion's index have to travel. The
+    `assumption_context` is needed for the same reason as there, a let's entry
+    being the body substituted and so tied to the declaration that moves.
+  * `ind_indices_rel_gen` in `Conversion/PCUICChainProdInj.v`: section 163's
+    `pred_ctx_indices_rel` generalised so that the PARAMETER relation is an
+    argument. That was the right move: the assembly needs two instantiations of
+    the same chain, one where both the parameters and the instance travel (from
+    the constructor's to the case's, which is `pred_ctx_indices_rel`) and one
+    where only the INSTANCE does (the case's parameters on both sides, which is
+    `pred_ctx_indices_rel_ui`, the parameter relation there being
+    `conv_subslet_refl` of the subslet the first one already carries). Written out
+    twice it would have been sixty lines twice; as one lemma with the relation as
+    a parameter it is one.
+
+**Why this finishes the shape.** The composed relation of section 166 is
+`conv_subslet2 Γ (rev I2) (rev I1) Ξ_A' Ξ_P`, whose conversions sit at `Ξ_A'`'s
+types, the inductive's index telescope at the case's parameters but the
+CONSTRUCTOR's instance. `pred_ctx_indices_rel_ui` relates `Ξ_P` to `Ξ_A'`, and
+`conv_subslet2_conv_ctx` moves the left context along it, giving
+
+    conv_subslet2 Γ (rev I2) (rev I1) Ξ_P Ξ_P
+
+with the conversions at the PREDICATE context's own types. That is the index
+half of what `conv_arity_spine_of_conv_subslet` consumes, and it needs no
+narrowing to a one-context relation after all: that lemma reads only the
+CONVERSIONS out of the relation it is given, never the right-hand entries'
+typings, so a two-context version of it is the same proof with
+`conv_subslet2`'s inversion in place of `conv_subslet`'s.
+
+**What is left.** Three mechanical steps, no new fact: the two-context reading of
+`conv_arity_spine_of_conv_subslet` just described, with the [conv_subslet2] forms
+of `conv_subslet_skipn` and `conv_subslet_ass_inv` it needs; the restatement of
+section 160's conversions through `cstr_indices_spine` and section 165's
+identity, which is `distr_subst` and `context_subst_fun`; and then the assembly
+itself, `cumul_mkApps_conv_arity_spine` at `ptm` with
+`arity_spine_it_mkProd_or_LetIn_sort` for the spine and
+`construct_app_conv_pars` for the scrutinee's entry.
+
+---
+
+## 168. Finishing the second component: what closed, and the one thing that did not
+
+An attempt to carry `branch_spine_subst_stmt` to the end. The INDEX entries are
+now complete, and the attempt located the last obstruction, which is NOT where
+sections 165 to 167 expected it.
+
+**What closed.**
+
+  * `type_of_constructor_shape` now also identifies what is left of the
+    conclusion's spine after the parameters: the DECLARED indices, with the
+    `inds` substitution merged into the spine's own by `subst_app_simpl`.
+    `construct_ind_spine_conv` passes it on. This is the one place in the
+    development where the conclusion's spine is still concrete, so it is the
+    only place that identification can be made.
+  * `decl_term_typed_subst` and `conv_subslet2_of_subslet_decl`: a substitution
+    the DECLARATION carries, instantiated at two related instances and
+    substituted on both sides, IS a two-context relation. The induction is over
+    the `subslet`; at each entry the conversion is `decl_term_conv_subst` and the
+    two typings are `decl_term_typed_subst`, and the only arithmetic is
+    `distr_subst`, which splits the entry's type exactly as the target relation
+    prescribes. At a definition the entry is itself the body substituted, so it
+    splits the same way. This is what turns section 160's ENTRY-BY-ENTRY
+    conversions into a relation, which is what the assembly consumes.
+  * `cstr_indices_conv_rel`: the branch type's index entries as a
+    `conv_subslet2` over the inductive's index telescope at the constructor's
+    parameters and instance against the case's. `cstr_indices_spine` supplies the
+    substitution, section 165's identity
+    (`ind_indices_presentations_len`, the lift amount taken as a separate
+    argument so that two substitutions of the same length do not clash under
+    rewriting) turns the declaration's presentation of the telescope into the
+    inductive's, and `context_subst_assumption_rev` turns the substitution into
+    the reversed spine, the index telescope being let-free.
+    `assumption_context_lift_context` is the small fact a lift keeps a context
+    let-free.
+
+With those, the index half of the predicate spine is entirely in place: route A
+(`construct_ind_spine_conv` split by `conv_subslet_app_inv`), route B
+(`cstr_indices_conv_rel`), and sections 166 and 167's symmetry, transitivity and
+narrowing compose them into the relation over the predicate context's own types.
+
+**The one thing that did not, and why it is not more plumbing.** The predicate
+context's LAST declaration is the scrutinee's, and its entry asks for
+
+    Σ ;;; Γ ⊢ scrutinee ≤s[Conv] (the branch type's constructor application)
+              : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)
+
+the AMBIENT type, because that is what the predicate context prescribes there.
+`construct_app_conv_pars` (section 160) proves that conversion, but at the type
+the constructor's own arity spine ENDS at, and those two types are related in
+`construct_ind_spine_conv` by a `whred` and a `Chain`, never by a single
+conversion at a sort. Moving the conversion across is therefore the
+chain-collapse that section 141 ruled out, and no amount of further bookkeeping
+reaches it.
+
+**What WOULD reach it, and it is not chain collapse in general.** The chain in
+question is not arbitrary. Its source is a let-only telescope over an applied
+inductive (`arity_spine_ind_concl` leaves no assumptions) and its target is the
+ambient applied inductive, and the two are separated by exactly two things:
+
+  * ZETA. A let-only telescope over a SORTED body converts to its zeta-normal
+    form at that sort: each step is `cumul_zeta` read at the type, with the
+    body's type instantiated at a sort, so every step's index is the same sort
+    and `cumul_Trans` composes them. This is the typing-side content of
+    `arity_spine_whred_concl` and is the one shape of chain that does collapse.
+  * the INDUCTIVE head. The zeta-normal form and the ambient type are two
+    applications of `tInd` at comparable instances whose spines
+    `construct_ind_spine_conv` already relates, so `cumul_Ind` and
+    `conv_arity_spine_of_conv_subslet` compare them exactly as
+    `construct_app_conv_pars` compares the two constructor applications, the
+    inductive's telescope being let-free by the standing restriction. What it
+    needs beyond that is an `arity_spine` for the zeta-normal form over
+    `idecl.(ind_type)@[u]`, which is `PCUICCongrRight.ind_head_spine` at a typing
+    of it.
+
+So the second component is one lemma away, and that lemma is about the SHAPE of
+this particular chain, not about chains.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

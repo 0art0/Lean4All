@@ -208,7 +208,12 @@ Lemma type_of_constructor_shape {ind k u mdecl idecl cdecl} :
          firstn (ind_npars mdecl) (map (subst0 s) l)
          = firstn (ind_npars mdecl) args)
     × (Δ = subst_context (inds (inductive_mind ind) u (ind_bodies mdecl)) 0
-             (subst_instance u (ind_params mdecl ,,, cstr_args cdecl))).
+             (subst_instance u (ind_params mdecl ,,, cstr_args cdecl)))
+    × (forall args s, context_subst Δ args s ->
+         skipn (ind_npars mdecl) (map (subst0 s) l)
+         = map (fun t => subst (s ++ inds (inductive_mind ind) u
+                                     (ind_bodies mdecl)) 0 (subst_instance u t))
+               (cstr_indices cdecl)).
 Proof using wfΣ.
   intros declc.
   assert (hi : inductive_ind ind < #|ind_bodies mdecl|).
@@ -231,7 +236,7 @@ Proof using wfΣ.
   rewrite subst_instance_mkApps subst_mkApps.
   cbn [subst_instance subst_instance_constr].
   rewrite hhead; [len; lia|].
-  eexists _, _. refine (eq_refl, (_, (_, (_, eq_refl)))).
+  eexists _, _. refine (eq_refl, (_, (_, (_, (eq_refl, _))))).
   - rewrite context_assumptions_subst_context context_assumptions_subst_instance.
     rewrite context_assumptions_app hnpars. lia.
   - rewrite !length_map length_app.
@@ -264,6 +269,23 @@ Proof using wfΣ.
                      (subst0 (skipn #|cstr_args cdecl| s)));
       [intro; now apply subst_lift0_skipn|].
     now len.
+  - (* the index identification: what is left of the conclusion's spine after
+       the parameters is the DECLARED indices, the [inds] substitution merged
+       into the spine's own by [subst_app_simpl] *)
+    intros args s hcs.
+    pose proof (hlens := context_subst_length hcs). revert hlens. len.
+    intro hlens.
+    rewrite !map_app !map_map_compose.
+    assert (elen : #|map (fun x : term => subst0 s
+                      (subst (inds (inductive_mind ind) u (ind_bodies mdecl))
+                         (#|cstr_args cdecl| + #|ind_params mdecl|) x@[u]))
+                      (to_extended_list_k (ind_params mdecl) #|cstr_args cdecl|)|
+                   = ind_npars mdecl)
+      by (rewrite length_map to_extended_list_k_length; exact hnpars).
+    rewrite -elen skipn_all_app. apply map_ext. intro t.
+    rewrite (subst_app_simpl s (inds (inductive_mind ind) u (ind_bodies mdecl)) 0
+               (subst_instance u t)).
+    cbn [Nat.add]. f_equal. f_equal. lia.
 Qed.
 
 
