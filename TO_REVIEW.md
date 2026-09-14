@@ -9612,6 +9612,66 @@ development is missing the same three.
 
 ---
 
+## 186. A cleanup pass: the shape of a chain, four more statements, and one that is false
+
+Sections 181 to 185 each ran the same argument by hand: propagate a weak head
+normal SHAPE along a chain of `Cumul` steps, using the no-confusion half of
+Property 1 at each step. Section 11 of `PCUICInjectivity.v` does it once.
+
+`shape_of` reads the four shapes off a term's head as a VALUE (`shSort`,
+`shProd`, `shInd`, `shNe`), so agreement composes by transitivity of equality
+instead of by a sixteen case analysis; `agree_shape` is Property 1's
+no-confusion half as one equation and `chain_shape` is then three lines.
+
+**Three more statements proved.**
+
+* `no_type_former_at_prod` of `Conversion/PCUICNoBlock.v`, one of that file's
+  five progress residues. A sort and a product both have a SORT for a type up
+  to a chain, by `sort_typing_chain` and `prod_type_chain`, and a chain out of
+  a sort does not reach a product.
+* `ind_arity_upto_not_sort` of `Conversion/PCUICTypeShape.v`, at once from
+  section 182: `ind_arity_upto` lands inside `arity_reach` with no hypothesis
+  at all, since each step of its chain is an `ar_step`. (The other half of
+  that pair, `ind_arity_upto_tProd_inv`, does not follow: its conclusion is an
+  `ind_arity_upto` and `arity_reach` is the larger family.)
+* `no_sort_at_sProp` of `Conversion/PCUICSortRelevance.v`, which is
+  `sort_not_irrelevant` and the `hSort` of five files. As in section 185 this
+  is the INJECTIVITY half of Property 1 doing the work, not the no-confusion
+  half: the chain from `tSort (Sort.super s)` that `sort_typing_chain` reads
+  off the derivation accumulates a `compare_sort Σ Cumul`, and `Sort.super s`
+  is a `sType`, which `leq_sort` puts below no `sProp`.
+
+**And a statement that is FALSE as written.** `no_junk_at_ind` of
+`Conversion/PCUICNoBlock.v` is guarded by `ind_junk t`, which reads the HEAD of
+`t`. So it holds of `tApp (tLambda na A b) a`, and a beta redex at an inductive
+type is perfectly well typed in any environment that declares an inductive.
+The statement is refutable by the same redex that refutes
+`PCUICIndSpine.arity_spine_chain_app` in `PCUICPiInjectivity.v`.
+
+The repair is one premise, `whnf Σ Γ t`, and section 6's `beta_redex_not_whnf`
+is exactly why it is the right one. Nothing is lost: `Conversion/PCUICNoBlock.v`
+applies the statement at four shapes only and proves a lemma for each
+(`ind_junk_tSort`, `ind_junk_tProd`, `ind_junk_tLambda` at a BARE lambda,
+`ind_junk_tInd`), and all four are weak head normal forms. Three of the four
+are now proved, as `no_tSort_at_ind`, `no_tProd_at_ind` and
+`no_tLambda_at_ind`. The fourth, an applied inductive at an inductive type, is
+not: its type is the declared arity instantiated, a telescope over a SORT, and
+ruling out an inductive application there is section 182's argument at the
+other codomain, `arity_norm` with `an_ind` replaced by "the normal form is a
+sort". That is a copy of section 182 and is left undone rather than
+duplicated.
+
+**Running total.** What Property 1, with (O2), `WhnfOfStatement`,
+`relevance_exclusive` and `cumul_typing_gaps`, now discharges:
+`WhnfTypeShapeStatement`, `no_prod_chain_to_sort`, `no_lambda_at_sort`,
+`arity_reach_not_sort` (hence `no_ctor_spine_type_at_sort`, (O4)'s `hConstr`
+and `no_cofix_at_sort`), `telescope_chain_app` and `IndParamsStatement`,
+`sort_chain_leq`, `no_type_former_at_prod`, `ind_arity_upto_not_sort` and
+`no_sort_at_sProp`. `letin_sort_inv` is no longer needed by anything on this
+route.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

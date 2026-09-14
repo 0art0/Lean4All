@@ -75,6 +75,15 @@
     [IndParamsStatement].  A fourth, [sort_chain_leq_of_inj], PROVES
     [sort_chain_leq].
 
+    Section 11 of that file adds four more: [no_type_former_at_prod] and
+    [no_sort_at_sProp] (the [hSort] of five files) are PROVED,
+    [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v follows at once
+    from [arity_reach_not_sort], and three of the four instances of
+    [no_junk_at_ind] that Conversion/PCUICNoBlock.v uses are proved.  That
+    last statement as written is FALSE, its guard reading the HEAD of the
+    subject and so holding of a beta redex; section 11d of PCUICInjectivity.v
+    records the refutation and the one-premise repair, [whnf Σ Γ t].
+
     It does NOT give [SpecImpliesAlgoTypeStatement], and the reason is
     recorded at section 10 of that file: Property 1 is the head dispatch of
     the [conv_whnf] step and nothing else, and the three branches it dispatches
@@ -361,8 +370,12 @@ Local Open Scope type_scope.
 (*  NeTypeEqStatement              Conversion/PCUICAlgoConv.v      (= O14)    *)
 (*  ConvTypeIndependenceStatement  Conversion/PCUICAlgoConv.v                 *)
 (*  NeTypeEqAlgoStatement          Conversion/PCUICAlgoConvEta.v              *)
-(*  no_type_former_at_prod         Conversion/PCUICNoBlock.v                  *)
-(*  no_sort_at_sProp               Conversion/PCUICSortRelevance.v            *)
+(*  no_type_former_at_prod         Conversion/PCUICNoBlock.v; PROVED in       *)
+(*                                 PCUICInjectivity.v as                      *)
+(*                                 [no_type_former_at_prod_of_inj]            *)
+(*  no_sort_at_sProp               Conversion/PCUICSortRelevance.v; PROVED in *)
+(*                                 PCUICInjectivity.v as                      *)
+(*                                 [no_sort_at_sProp_of_inj]                  *)
 (*  arity_reach_not_sort           PCUICRecordEta.v; PROVED in                *)
 (*                                 PCUICInjectivity.v as                      *)
 (*                                 [arity_reach_not_sort_of_inj], from        *)

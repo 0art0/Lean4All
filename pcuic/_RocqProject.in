@@ -79,7 +79,6 @@ theories/Conversion/PCUICWhnfProgress.v
 theories/Conversion/PCUICWhredSR.v
 theories/Conversion/PCUICAlgoConvSym.v
 theories/Conversion/PCUICWhnfTypeShape.v
-theories/PCUICInjectivity.v
 theories/Conversion/PCUICAlgoConvEta.v
 theories/Conversion/PCUICAlgoConvComplete.v
 theories/Conversion/PCUICAlgoConvTrans.v
@@ -103,6 +102,7 @@ theories/PCUICValidityFull.v
 theories/PCUICPiInjectivity.v
 theories/Typing/PCUICUnivInstanceCongr.v
 theories/Conversion/PCUICNoBlock.v
+theories/PCUICInjectivity.v
 theories/PCUICConstructSpine.v
 theories/Conversion/PCUICSubstAudit.v
 

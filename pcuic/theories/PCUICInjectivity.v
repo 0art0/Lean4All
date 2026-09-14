@@ -253,7 +253,28 @@
     the position order of upstream's safechecker), (O8) for TERMS at
     [cd_Ind]'s argument spine (so the restriction to types is not
     self-contained), and completeness of neutral comparison at [cd_ne_type]
-    (its Property 7).  The comment at section 10 spells each out. *)
+    (its Property 7).  The comment at section 10 spells each out.
+
+    ** 8. The cleanup pass, section 11
+
+    Sections 7 to 10 each ran the same argument by hand: propagate a weak head
+    normal SHAPE along a chain of [Cumul] steps, using the no-confusion half
+    of Property 1 at each step.  Section 11 does it once, by reading the four
+    shapes off a term's head as a VALUE ([shape_of]) so that agreement
+    composes by transitivity of equality; [chain_shape] is then three lines,
+    and four further statements fall out of it and of section 8:
+
+    - [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that
+      file's five progress residues;
+    - [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v, at once from
+      section 8, [ind_arity_upto] landing inside [arity_reach];
+    - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v, the [hSort] of
+      five files, where again it is the INJECTIVITY half that does the work:
+      the chain accumulates a [compare_sort Σ Cumul] out of [Sort.super s],
+      and no [sType] is below [Sort.sProp];
+    - three of the four instances of [no_junk_at_ind] that
+      Conversion/PCUICNoBlock.v actually uses.  That statement as written is
+      FALSE, and section 11d says why and what the one-premise repair is. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -265,7 +286,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
      PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
      PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
-     PCUICWfUniverses PCUICTelescopeChain.
+     PCUICWfUniverses PCUICNoBlock PCUICTelescopeChain.
 
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -1497,3 +1518,239 @@ Proof using wfΣ hrel hInj hO2 hWhnf gaps.
 Qed.
 
 End SortChain.
+
+(* ========================================================================== *)
+(** * 11. A cleanup pass: the shape of a chain, and what it closes            *)
+(*                                                                            *)
+(*  Sections 7 to 10 each ran the same argument by hand: propagate a weak head *)
+(*  normal SHAPE along a chain of [Cumul] steps, using the no-confusion half   *)
+(*  of Property 1 at each step.  This section does it once.                    *)
+(*                                                                            *)
+(*  [shape_of] reads the four shapes off a term's head as a VALUE, so that     *)
+(*  agreement composes by transitivity of equality instead of by a sixteen     *)
+(*  case analysis, and [chain_shape] is then three lines.  Three statements    *)
+(*  the development parks fall out of it and of section 8.                     *)
+(* ========================================================================== *)
+
+Inductive tyshape := shSort | shProd | shInd | shNe.
+
+Definition shape_of (t : term) : tyshape :=
+  match head t with
+  | tSort _ => shSort
+  | tProd _ _ _ => shProd
+  | tInd _ _ => shInd
+  | _ => shNe
+  end.
+
+Section Cleanup.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+Lemma shape_of_mkApps_tInd i u l : shape_of (mkApps (tInd i u) l) = shInd.
+Proof using Type.
+  unfold shape_of.
+  rewrite (value_head_mkApps (f := tInd i u) (args := l) eq_refl). reflexivity.
+Qed.
+
+Lemma shape_of_whne {Γ t} : whne Σ Γ t -> shape_of t = shNe.
+Proof using Type.
+  intro h. pose proof (e := whne_not_whnf_former h). unfold shape_of.
+  destruct (head t); cbn in e; try discriminate e; reflexivity.
+Qed.
+
+(** Property 1's no-confusion half, as one equation. *)
+Lemma agree_shape {Γ pb X Y} :
+  type_ctor_agree Σ Γ pb X Y -> shape_of X = shape_of Y.
+Proof using Type.
+  destruct 1 as [s s' ? ? ?|na na' a a' b b' s1 s2 ? ? ?
+                |i u u' args args' s md id ? ? ? ? ?|T T' S hne hne' ?].
+  - reflexivity.
+  - reflexivity.
+  - rewrite !shape_of_mkApps_tInd. reflexivity.
+  - rewrite (shape_of_whne hne) (shape_of_whne hne'). reflexivity.
+Qed.
+
+(** And along a whole chain.  This is sections 7, 9 and 10's propagation with
+    the payload forgotten: what those carry besides the shape is what makes
+    each of them a separate argument. *)
+Lemma chain_shape {Γ X Y} (ch : Chain Σ Γ X Y) :
+  forall X' Y', whred (Σ := Σ) Γ X X' -> whnf Σ Γ X' ->
+                whred (Σ := Σ) Γ Y Y' -> whnf Σ Γ Y' ->
+  shape_of X' = shape_of Y'.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [X|X Z Y st ch IH]; intros X' Y' rX wX rY wY.
+  - exact (f_equal shape_of
+             (whnf_unique (wfΣ := wfΣ) (hrel := hrel) rX wX rY wY)).
+  - destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X'' [Z'' [rX'' [wX'' [rZ [wZ ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel) rX'' wX'' rX wX).
+    rewrite <- e.
+    etransitivity; [exact (agree_shape ag)|exact (IH Z'' Y' rZ wZ rY wY)].
+Qed.
+
+(** ** 11a. A sort and a product are not functions
+
+    [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that file's
+    five progress residues.  Both shapes have a SORT for a type up to a chain,
+    [sort_typing_chain] for the first and [prod_type_chain] for the second, and
+    a chain out of a sort does not reach a product. *)
+Lemma sort_chain_Chain {Γ s0 T} : sort_chain Σ Γ s0 T -> Chain Σ Γ (tSort s0) T.
+Proof using Type.
+  induction 1 as [|A B s ch IH hc]; [apply chain_nil|].
+  eapply chain_snoc; [exact IH|]. exists s. exact hc.
+Qed.
+
+Theorem no_type_former_at_prod_of_inj : @no_type_former_at_prod cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ t na A B htf h. destruct t; try discriminate htf.
+  - pose proof (e := chain_shape (sort_typing_chain h _ eq_refl) _ _
+                       (whred_refl Γ _) (whnf_tSort Σ Γ _)
+                       (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
+    discriminate e.
+  - destruct (prod_type_chain (typing_prod_type h _ _ _ eq_refl))
+      as [s1 [s2 [_ [_ sc]]]].
+    pose proof (e := chain_shape (sort_chain_Chain sc) _ _
+                       (whred_refl Γ _) (whnf_tSort Σ Γ _)
+                       (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
+    discriminate e.
+Qed.
+
+(** ** 11b. [ind_arity_upto_not_sort]
+
+    The pair [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] of
+    Conversion/PCUICTypeShape.v is what PCUICRecordEta.v replaced by the single
+    [arity_reach_not_sort].  Section 8 proves the replacement, and the first of
+    the pair follows from it at once: [ind_arity_upto] lands in [arity_reach]
+    with no hypothesis at all, since each step of its chain is an [ar_step].
+    (The second of the pair does not: its conclusion is an [ind_arity_upto] and
+    [arity_reach] is the larger family.) *)
+Lemma arity_reach_chain {Γ X T} :
+  @arity_reach cf Σ Γ X -> Chain Σ Γ X T -> @arity_reach cf Σ Γ T.
+Proof using Type.
+  intros hX ch. induction ch as [X|X Y Z st ch IH] in hX |- *; [exact hX|].
+  apply IH. destruct st as [s hc]. eapply ar_step; [exact hX|]. exists s. exact hc.
+Qed.
+
+Theorem ind_arity_upto_not_sort_of_inj : @ind_arity_upto_not_sort cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ S [Δ [ind [u [l ch]]]].
+  exact (arity_reach_not_sort_of_inj hrel hInj hO2 hWhnf gaps Γ S
+           (arity_reach_chain (ar_arity Γ Δ ind u l) ch)).
+Qed.
+
+(** ** 11c. [no_sort_at_sProp]
+
+    A sort never inhabits [Sort.sProp], which is [sort_not_irrelevant] of
+    Conversion/PCUICSortRelevance.v and the [hSort] of five files.  Here the
+    INJECTIVITY half of Property 1 is what does the work, as in section 10a:
+    the chain from [tSort (Sort.super s)] to [tSort Sort.sProp] that
+    [sort_typing_chain] reads off the derivation accumulates a
+    [compare_sort Σ Cumul], and [Sort.super s] is a [sType], which is below no
+    [sProp]. *)
+Lemma Chain_sort_leq {Γ X T} (ch : Chain Σ Γ X T) :
+  forall sx, whred (Σ := Σ) Γ X (tSort sx) ->
+  ∑ sy, whred (Σ := Σ) Γ T (tSort sy) × compare_sort Σ Cumul sx sy.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [X|X Z Y st ch IH]; intros sx rX.
+  - exists sx. split; [exact rX|reflexivity].
+  - destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X' [Z' [rX' [wX' [rZ [wZ ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rX' wX' rX (whnf_tSort Σ Γ sx)).
+    subst X'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 [e2 cs]]]]. noconf e1. subst Z'.
+      destruct (IH s2 rZ) as [sy [rY cs']].
+      exists sy. split; [exact rY|]. etransitivity; [exact cs|exact cs'].
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]]. discriminate e1.
+    + destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+      exfalso. exact (tSort_not_mkApps_tInd e1).
+    + destruct H as [hne _]. exfalso. exact (whne_tSort_False hne).
+Qed.
+
+Theorem no_sort_at_sProp_of_inj : @no_sort_at_sProp cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ s h.
+  destruct (Chain_sort_leq (sort_typing_chain h s eq_refl)
+              (Sort.super s) (whred_refl Γ _)) as [sy [r cs]].
+  pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                     r (whnf_tSort Σ Γ sy)
+                     (whred_refl Γ (tSort Sort.sProp))
+                     (whnf_tSort Σ Γ Sort.sProp)).
+  noconf e. destruct s; cbn in cs; exact cs.
+Qed.
+
+(** ** 11d. [no_junk_at_ind], and a caution about how it is stated
+
+    [no_junk_at_ind] of Conversion/PCUICNoBlock.v is the other ill typed shape
+    residue, and AS STATED IT IS FALSE.  Its guard is [ind_junk t], which reads
+    the HEAD of [t], so it holds of [tApp (tLambda na A b) a]; and a beta redex
+    at an inductive type is perfectly well typed in any environment that
+    declares an inductive.  The statement is therefore refutable, by the same
+    redex that refutes [PCUICIndSpine.arity_spine_chain_app] in
+    PCUICPiInjectivity.v.
+
+    The REPAIR is one premise, [whnf Σ Γ t], and section 6's
+    [beta_redex_not_whnf] is exactly why it is the right one.  Nothing is lost:
+    Conversion/PCUICNoBlock.v applies the statement at four shapes only, and it
+    proves a lemma for each ([ind_junk_tSort], [ind_junk_tProd],
+    [ind_junk_tLambda] at a BARE lambda, [ind_junk_tInd]); all four are weak
+    head normal forms.
+
+    Three of the four are proved here.  The fourth, an applied INDUCTIVE at an
+    inductive type, is not: its type is the declared arity instantiated, which
+    is a telescope over a SORT, and ruling out an inductive application there
+    is section 8's argument at the other codomain, [arity_norm] with [an_ind]
+    replaced by "the normal form is a sort".  That is a copy of section 8 and
+    is left undone rather than duplicated. *)
+
+Lemma no_tSort_at_ind {Γ s ind u args} :
+  Σ ;;; Γ |- tSort s : mkApps (tInd ind u) args -> False.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intro h.
+  pose proof (e := chain_shape (sort_typing_chain h _ eq_refl) _ _
+                     (whred_refl Γ _) (whnf_tSort Σ Γ _)
+                     (whred_refl Γ _) (whnf_tInd Σ Γ ind u args)).
+  rewrite shape_of_mkApps_tInd in e. discriminate e.
+Qed.
+
+Lemma no_tProd_at_ind {Γ na A B ind u args} :
+  Σ ;;; Γ |- tProd na A B : mkApps (tInd ind u) args -> False.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intro h.
+  destruct (prod_type_chain (typing_prod_type h _ _ _ eq_refl))
+    as [s1 [s2 [_ [_ sc]]]].
+  pose proof (e := chain_shape (sort_chain_Chain sc) _ _
+                     (whred_refl Γ _) (whnf_tSort Σ Γ _)
+                     (whred_refl Γ _) (whnf_tInd Σ Γ ind u args)).
+  rewrite shape_of_mkApps_tInd in e. discriminate e.
+Qed.
+
+Lemma no_tLambda_at_ind {Γ na A b ind u args} :
+  Σ ;;; Γ |- tLambda na A b : mkApps (tInd ind u) args -> False.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intro h.
+  destruct (lam_type_whred_prod hrel hInj hO2 hWhnf
+              (cumulSpec0_typing Σ wfΣ gaps)
+              (typing_lam_type h na A b eq_refl))
+    as [n1 [A1 [B1 r]]].
+  exact (tProd_not_mkApps_tInd
+           (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+              r (whnf_tProd Σ Γ n1 A1 B1)
+              (whred_refl Γ _) (whnf_tInd Σ Γ ind u args))).
+Qed.
+
+(** And the form the five consumers actually take. *)
+Corollary sort_not_irrelevant_of_inj :
+  forall (Γ : context) s, is_irrelevant typing Σ Γ (tSort s) -> False.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  exact (sort_not_irrelevant_of_no_sort_at_sProp no_sort_at_sProp_of_inj).
+Qed.
+
+End Cleanup.
