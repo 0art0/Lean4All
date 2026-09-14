@@ -9147,6 +9147,60 @@ relation `branch_ctx_conv_subslet2` returns.
 
 ---
 
+## 178. The composition
+
+Sections 166 and 167's plan is carried out, as `pred_ctx_index_conv` of
+`Conversion/PCUICChainProdInj.v`:
+
+```coq
+conv_subslet2 Γ (List.rev indices) (List.rev I1)
+  (inst_case_context pars1 u' (ind_indices idecl))
+  (inst_case_context pars1 u' (ind_indices idecl))
+```
+
+with `I1` the branch type's index spine in the form `case_branch_type_snd_subst`
+produces it up to `subst_flatten3`. The case's indices are on the LEFT, which is
+the side the predicate's own `arity_spine` is for, and both contexts are the
+predicate's own, so `conv_subslet_of_conv_subslet2_diag` (section 175) reads it
+as the one-context relation `conv_arity_spine_of_conv_subslet` consumes.
+
+Nothing new was needed. Route B is one application of `cstr_indices_conv_rel`
+(section 168) to the relation over the DECLARED telescope, which is route A's
+telescope relation with the arities' block put back in front of it by
+`conv_subslet2_app` and `conv_subslet2_inds`, exactly as
+`branch_decl_conv_subslet2` (section 160) does; the reason that lemma is not
+simply called is that its `ss0` is a fresh existential, whereas route A's is tied
+to the constructor's own spine substitution by section 176. Then
+`conv_subslet2_sym` on route A and `conv_subslet2_trans` compose the two at the
+constructor's index telescope, and `conv_subslet2_conv_ctx` along
+`pred_ctx_indices_rel_ui` narrows the left context to the predicate's own.
+
+The three telescopes involved are all well formed by `inst_case_indices_wf_local`,
+which is `ind_telescope_wf_local` (section 174) substituted by whichever
+parameter spine is at hand; the case's parameters at the case's INSTANCE get
+their `subslet` from `conv_subslet2_of_conv_subslet` at the parameter halves
+`branch_ctx_rel_halves` relates, which is the only place the instance change
+enters the well formedness. The two context relations the symmetry and the
+narrowing are taken along are the two instantiations of `ind_indices_rel_gen`
+that section 167 predicted: parameters move at a fixed instance for the first,
+the instance moves at fixed parameters for the second.
+
+**The degenerate branch costs nothing**, as section 177 said it would: there the
+two instances and the two spines are equal, so route B IS the goal, and the whole
+case is `destruct hA as [(-> & -> & ->)|hA]; [exact hB|]`.
+
+**What is left of the third component** is the assembly: with the index relation
+and the scrutinee's entry (section 174) in hand, the spine splits by
+`arity_spine_split` (section 175), the index block goes through
+`conv_arity_spine_of_conv_subslet` and the scrutinee's through one `cas_ass`,
+`conv_arity_spine_app` joins them, and `cumul_mkApps_conv_arity_spine` at `ptm`
+with `cumul_Refl` of `pred_spine_typed`'s own typing closes it, `cumul_Sym`
+putting the branch type back on the left. The one identification still to make is
+`case_branch_type_snd_subst`'s three nested substitutions against this section's
+`(ss ++ List.rev pars) ++ inds`, which is `subst_flatten3` and `app_assoc`.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

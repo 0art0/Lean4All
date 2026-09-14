@@ -3663,4 +3663,158 @@ Proof using All.
     exact (conv_subslet_index_split (ind_params mdecl) (ind_indices idecl)
              hlenI0 hleni hrel).
 Qed.
+(** ** The composition
+
+    Sections 166 and 167's plan, carried out.  Write [I0] for the constructor's
+    own index spine, [I1] for the branch type's, and [Ξ_A], [Ξ_A'], [Ξ_P] for
+    the inductive's index telescope at the constructor's parameters and
+    instance, at the case's parameters and the constructor's instance, and at
+    the case's parameters and instance.  Route A relates [I0] to the case's
+    indices over [Ξ_A] and [Ξ_A'], route B relates [I0] to [I1] over [Ξ_A] and
+    [Ξ_P]; symmetry on the first and transitivity compose them into a relation
+    over [Ξ_A'] and [Ξ_P], and the narrowing along [pred_ctx_indices_rel_ui]
+    puts the left context at [Ξ_P] too, which is where the predicate's own
+    [arity_spine] reads it. *)
+Lemma inst_case_indices_wf_local {Γ ind u mdecl idecl pars} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  subslet Σ Γ (List.rev pars) ((ind_params mdecl)@[u]) ->
+  wf_local Σ (Γ ,,, inst_case_context pars u (ind_indices idecl)).
+Proof using wfΣ.
+  intros decli cu wfΞ wfΓ hsub.
+  pose proof (h := ind_telescope_wf_local (Γ := Γ) decli cu wfΞ wfΓ).
+  rewrite subst_instance_app_ctx app_context_assoc in h.
+  exact (substitution_wf_local hsub h).
+Qed.
+
+Theorem pred_ctx_index_conv (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  conv_subslet2 (Σ := Σ) Γ (List.rev indices)
+    (List.rev (map (fun t => subst0 ((mk_ctx_subst
+          (inst_case_context pars1 u' (cstr_branch_context ind mdecl cdecl))
+          (skipn (ind_npars mdecl) args) ++ List.rev pars1)
+         ++ inds (inductive_mind ind) u' (ind_bodies mdecl))
+        (subst_instance u' t)) (cstr_indices cdecl)))
+    (inst_case_context pars1 u' (ind_indices idecl))
+    (inst_case_context pars1 u' (ind_indices idecl)).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (on_declared_inductive declc.p1) as [oni _].
+  pose proof (hnp := onNpars oni).
+  assert (hclp : closed_ctx (ind_params mdecl))
+    by exact (closed_wf_local (Σ := (Σ.1, ind_universes mdecl)) wfΣ
+                (onParams oni)).
+  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (cu & cu' & hui & hconvp & _).
+  destruct (construct_ind_index_rel hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (ss0 & hlenss0 & htel & hA).
+  (* the lengths the restatement of section 160 asks for *)
+  assert (hlenpar : #|ind_params mdecl| = ind_npars mdecl)
+    by (rewrite -hnp; now rewrite (assumption_context_len hassp)).
+  assert (hlen0 : #|firstn (ind_npars mdecl) args| = #|ind_params mdecl|).
+  { pose proof (h := subslet_length (conv_subslet_left hconvp)). len in h.
+    exact h. }
+  assert (hlen1 : #|pars1| = #|ind_params mdecl|) by lia.
+  assert (hlenss1 : #|mk_ctx_subst
+                       (inst_case_context pars1 u'
+                          (cstr_branch_context ind mdecl cdecl))
+                       (skipn (ind_npars mdecl) args)| = #|cstr_args cdecl|).
+  { pose proof (h := subslet_length (conv_subslet2_right htel)).
+    rewrite /ctor_telescope in h. len in h. lia. }
+  (* the relation over the DECLARED telescope, the arities' block put back in
+     front of the branch context's by [conv_subslet2_app] *)
+  assert (hdecl : conv_subslet2 (Σ := Σ) Γ
+                    ((ss0 ++ List.rev (firstn (ind_npars mdecl) args))
+                     ++ inds (inductive_mind ind) u (ind_bodies mdecl))
+                    ((mk_ctx_subst (inst_case_context pars1 u'
+                         (cstr_branch_context ind mdecl cdecl))
+                         (skipn (ind_npars mdecl) args) ++ List.rev pars1)
+                     ++ inds (inductive_mind ind) u' (ind_bodies mdecl))
+                    ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+                                      ,,, cstr_args cdecl)@[u])
+                    ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+                                      ,,, cstr_args cdecl)@[u'])).
+  { pose proof (hinds := conv_subslet2_inds (Γ := Γ) declc.p1 cu cu' hui wfΓ).
+    pose proof (h := conv_subslet2_app
+                       ((ind_params mdecl ,,, cstr_args cdecl)@[u])
+                       ((ind_params mdecl ,,, cstr_args cdecl)@[u'])
+                       ((arities_context (ind_bodies mdecl))@[u])
+                       ((arities_context (ind_bodies mdecl))@[u'])
+                       htel hinds).
+    rewrite !PCUICUnivSubstitutionConv.subst_instance_app_ctx in h.
+    rewrite !PCUICUnivSubstitutionConv.subst_instance_app_ctx
+            -!app_context_assoc.
+    exact h. }
+  (* route B *)
+  pose proof (hB := cstr_indices_conv_rel (firstn (ind_npars mdecl) args) pars1
+                      ss0
+                      (mk_ctx_subst (inst_case_context pars1 u'
+                          (cstr_branch_context ind mdecl cdecl))
+                          (skipn (ind_npars mdecl) args))
+                      declc wfΞ hass wfΓ cu cu' hui hdecl hlenss0 hlenss1
+                      hlen0 hlen1 eq_refl eq_refl).
+  rewrite /subst_instance /subst_instance_list in hB.
+  rewrite !map_map_compose in hB.
+  (* in the degenerate branch of route A there is nothing to compose *)
+  destruct hA as [(-> & -> & ->)|hA]; [exact hB|].
+  (* the three telescopes, all three well formed *)
+  assert (hassPu : assumption_context ((ind_params mdecl)@[u]))
+    by exact (assumption_context_subst_instance u _ hassp).
+  assert (wfPu : wf_local Σ (Γ ,,, (ind_params mdecl)@[u])).
+  { pose proof (h := ind_telescope_wf_local (Γ := Γ) declc.p1 cu wfΞ wfΓ).
+    rewrite subst_instance_app_ctx app_context_assoc in h.
+    now apply All_local_env_app_inv in h as [w _]. }
+  pose proof (hrelp := fst (branch_ctx_rel_halves declc hclp hassp cu cu' hui
+                              wfΓ)).
+  pose proof (hcs2p := conv_subslet2_of_conv_subslet ((ind_params mdecl)@[u])
+                         ((ind_params mdecl)@[u']) wfΓ wfPu hassPu hrelp hconvp).
+  assert (wfA : wf_local Σ (Γ ,,, inst_case_context
+                              (firstn (ind_npars mdecl) args) u
+                              (ind_indices idecl)))
+    by exact (inst_case_indices_wf_local declc.p1 cu wfΞ wfΓ
+                (conv_subslet_left hconvp)).
+  assert (wfA' : wf_local Σ (Γ ,,, inst_case_context pars1 u
+                               (ind_indices idecl)))
+    by exact (inst_case_indices_wf_local declc.p1 cu wfΞ wfΓ
+                (conv_subslet_right hconvp)).
+  assert (wfP : wf_local Σ (Γ ,,, inst_case_context pars1 u'
+                              (ind_indices idecl)))
+    by exact (inst_case_indices_wf_local declc.p1 cu' wfΞ wfΓ
+                (conv_subslet2_right hcs2p)).
+  (* the parameters move, the instance does not: that is the relation the
+     symmetry and the transitivity are taken along *)
+  assert (hrelAA' : conv_ctx_rel (Σ := Σ) Γ
+                      (inst_case_context (firstn (ind_npars mdecl) args) u
+                         (ind_indices idecl))
+                      (inst_case_context pars1 u (ind_indices idecl)))
+    by exact (ind_indices_rel_gen _ _ declc.p1 wfΞ hassp cu cu
+                ltac:(reflexivity) wfΓ hconvp).
+  pose proof (hrelA'A := conv_ctx_rel_sym wfΓ wfA' hrelAA').
+  pose proof (hccA := conv_ctx_rel_to_cumul_ctx_rev wfΓ wfA' hrelAA').
+  pose proof (hccA' := conv_ctx_rel_to_cumul_ctx_rev wfΓ wfA hrelA'A).
+  pose proof (hsymA := conv_subslet2_sym _ _ wfΓ hrelAA' wfA wfA' hccA _ _ hA).
+  pose proof (hcomp := conv_subslet2_trans _ _ wfΓ hrelA'A wfA' wfA hccA'
+                         _ _ _ _ hsymA hB).
+  (* and the instance moves, the parameters do not: that is the narrowing *)
+  pose proof (hrelA'P := pred_ctx_indices_rel_ui hsp declc wfΞ hass wfΓ ht
+                           hlenp hleni).
+  pose proof (hrelPA' := conv_ctx_rel_sym wfΓ wfP hrelA'P).
+  assert (hassP : assumption_context
+                    (inst_case_context pars1 u' (ind_indices idecl)))
+    by exact (assumption_context_subst_ctx _ _ _
+                (assumption_context_subst_instance u' _ hassi)).
+  exact (conv_subslet2_conv_ctx _ _ wfΓ wfP hassP hrelPA' _ _ _ hcomp).
+Qed.
+
 End ChainProdInj.
