@@ -3561,4 +3561,106 @@ Proof using All.
   - split; [exact hcs0|]. rewrite e. exact htel.
 Qed.
 
+(** ** Route A: the constructor's index spine against the case's
+
+    Section 175's second plumbing step.  [construct_ind_spine_conv] relates the
+    two spines over the WHOLE of the inductive's telescope, parameters and
+    indices at once; what the predicate context asks for is the index block
+    alone, at the two telescopes the two parameter spines instantiate.
+    [conv_subslet_app_inv] cuts the relation there, and the cut is exactly the
+    two-context relation, because once the parameters are substituted the left
+    side uses the constructor's and the right the case's.  The rest is the
+    arithmetic of [firstn] and [skipn] against a reversed append. *)
+Lemma conv_subslet_index_split {Γ} (P X : context) {u pars0 I0 pars1 I1} :
+  #|I0| = #|X| -> #|I1| = #|X| ->
+  conv_subslet (Σ := Σ) Γ (List.rev (pars0 ++ I0)) (List.rev (pars1 ++ I1))
+    ((P ,,, X)@[u]) ->
+  conv_subslet2 (Σ := Σ) Γ (List.rev I0) (List.rev I1)
+    (subst_context (List.rev pars0) 0 X@[u])
+    (subst_context (List.rev pars1) 0 X@[u]).
+Proof using Type.
+  intros h0 h1 h.
+  rewrite subst_instance_app_ctx in h.
+  destruct (conv_subslet_app_inv P@[u] X@[u] h) as [_ hidx].
+  rewrite !List.rev_app_distr in hidx.
+  assert (e0 : #|X@[u]| = #|List.rev I0|) by (len; lia).
+  assert (e1 : #|X@[u]| = #|List.rev I1|) by (len; lia).
+  rewrite (firstn_app_left _ _ _ e0) (skipn_all_app_eq _ _ _ e0) in hidx.
+  rewrite (firstn_app_left _ _ _ e1) (skipn_all_app_eq _ _ _ e1) in hidx.
+  exact hidx.
+Qed.
+
+(** And route A, packaged against [construct_ind_spine_conv]: the constructor's
+    own index spine, written in the form route B produces it, against the case's.
+    In the DEGENERATE branch of that theorem's disjunction the two spines and
+    the two instances are equal, so there is nothing to relate and the
+    composition uses route B alone; the branch is returned as the equations it
+    is, and not as a reflexive relation, because reflexivity would ask for a
+    [subslet] of the index spine over the inductive's telescope that nothing in
+    that branch supplies. *)
+Theorem construct_ind_index_rel (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  ∑ ss0,
+    let I0 := map (fun t => subst0 ((ss0 ++ List.rev (firstn (ind_npars mdecl) args))
+                        ++ inds (inductive_mind ind) u (ind_bodies mdecl))
+                     (subst_instance u t)) (cstr_indices cdecl) in
+    (#|ss0| = #|cstr_args cdecl|)
+    × conv_subslet2 (Σ := Σ) Γ
+        (ss0 ++ List.rev (firstn (ind_npars mdecl) args))
+        (mk_ctx_subst (inst_case_context pars1 u'
+             (cstr_branch_context ind mdecl cdecl))
+           (skipn (ind_npars mdecl) args) ++ List.rev pars1)
+        (ctor_telescope ind mdecl cdecl u) (ctor_telescope ind mdecl cdecl u')
+    × (((u' = u) × (pars1 = firstn (ind_npars mdecl) args) × (indices = I0))
+       + conv_subslet2 (Σ := Σ) Γ (List.rev I0) (List.rev indices)
+           (inst_case_context (firstn (ind_npars mdecl) args) u (ind_indices idecl))
+           (inst_case_context pars1 u (ind_indices idecl))).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (on_declared_inductive declc.p1) as [oni _].
+  pose proof (hnp := onNpars oni).
+  destruct (construct_ind_spine_conv hsp declc wfΞ hass wfΓ ht)
+    as (_ & cu & Δ & l & s & heq & _ & hcs & _ & heqΔ & hlenl & hpars & hidx
+        & _ & hres).
+  destruct (branch_subst_is_ctor_spine hsp declc wfΞ hass wfΓ ht hlenp hleni
+              heqΔ hcs)
+    as (ss0 & es & hlenss0 & _ & htel).
+  exists ss0. cbn zeta.
+  split; [exact hlenss0|].
+  (* the two substitutions are one (section 176), so the index spine is the
+     constructor's own, written in the form route B produces it *)
+  rewrite -es. split; [exact htel|]. rewrite -hidx.
+  assert (hlenml : #|map (subst0 s) l|
+                   = (ind_npars mdecl + #|ind_indices idecl|)%nat).
+  { rewrite length_map hlenl context_assumptions_app.
+    rewrite (assumption_context_len hassi). lia. }
+  assert (hlenp0 : #|firstn (ind_npars mdecl) args| = ind_npars mdecl).
+  { rewrite -hpars length_firstn. lia. }
+  assert (esplit : map (subst0 s) l
+                   = firstn (ind_npars mdecl) args
+                     ++ skipn (ind_npars mdecl) (map (subst0 s) l)).
+  { rewrite -{1}(firstn_skipn (ind_npars mdecl) (map (subst0 s) l)).
+    now f_equal. }
+  assert (hlenI0 : #|skipn (ind_npars mdecl) (map (subst0 s) l)|
+                   = #|ind_indices idecl|)
+    by (rewrite length_skipn hlenml; lia).
+  destruct hres as [[-> eargs]|(_ & _ & hrel & _)].
+  - (* the degenerate branch: the two spines and the two instances are equal *)
+    left. rewrite esplit in eargs.
+    destruct (app_inj_length_l _ _ _ _ eargs ltac:(lia)) as [-> ->].
+    split; [reflexivity|]. now split.
+  - (* and the other, where the relation is cut at the parameter block *)
+    right. rewrite esplit in hrel.
+    exact (conv_subslet_index_split (ind_params mdecl) (ind_indices idecl)
+             hlenI0 hleni hrel).
+Qed.
 End ChainProdInj.

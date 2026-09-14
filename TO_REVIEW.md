@@ -9091,6 +9091,62 @@ applied inductive the spine ends at.
 
 ---
 
+## 177. Route A
+
+Section 175's second item is closed, and the gap section 176 anticipated in its
+degenerate branch turned out not to need filling: it needed restating.
+
+`conv_subslet_index_split` is the cut itself, and it is pure arithmetic:
+
+```coq
+#|I0| = #|X| -> #|I1| = #|X| ->
+conv_subslet Γ (List.rev (pars0 ++ I0)) (List.rev (pars1 ++ I1)) ((P ,,, X)@[u]) ->
+conv_subslet2 Γ (List.rev I0) (List.rev I1)
+  (subst_context (List.rev pars0) 0 X@[u]) (subst_context (List.rev pars1) 0 X@[u])
+```
+
+`conv_subslet_app_inv` (section 163) does the work; what is added is that
+reversing an append puts the INDEX block first, so the `firstn` and `skipn` that
+lemma takes are the two blocks, and that the substituted telescope it produces
+is `inst_case_context` at each side's own parameters by definition. The
+statement is over arbitrary `P` and `X` because nothing about the inductive
+enters.
+
+`construct_ind_index_rel` packages it against `construct_ind_spine_conv`, with
+the left list already written in the form route B produces it: the constructor's
+own spine substitution is the branch relation's left list followed by the
+reversed parameters (section 176), so
+`skipn (ind_npars mdecl) (map (subst0 s) l)`, which that theorem identifies with
+`subst0 (s ++ inds)` of the declared indices, is
+`subst0 ((ss0 ++ List.rev pars0) ++ inds)` of them, which is exactly what
+`cstr_indices_conv_rel` has on its left.
+
+**The degenerate branch.** Section 176 recorded that reflexivity there would ask
+for a `subslet` of the constructor's index spine over the inductive's index
+telescope, which nothing supplies, and proposed strengthening
+`construct_ind_spine_conv` to return one. That is not needed. In that branch the
+two instances and the two spines are EQUAL, so the composition has nothing to
+compose: it uses route B alone. So the branch is returned as the three equations
+it is,
+
+    u' = u,  pars1 = firstn (ind_npars mdecl) args,  indices = I0,
+
+read off by `app_inj_length_l` from that theorem's own parameter identification,
+and the composition will case on them rather than on a relation. Returning a
+relation would have been the more uniform interface and the more expensive one.
+
+**What is left of the third component** is the composition itself, and it is
+sections 166 and 167's material with no new fact: `conv_subslet2_sym` on route A
+and `conv_subslet2_trans` with route B compose them at the constructor's index
+telescope, and `conv_subslet2_conv_ctx` at `pred_ctx_indices_rel_ui` narrows the
+left context to the predicate's own. Route B is one application of
+`cstr_indices_conv_rel` to `branch_decl_conv_subslet2`, which section 160 already
+built in exactly the shape it asks for. The context relations the symmetry and
+the transitivity need are `ind_indices_rel_gen` (section 167) at the parameter
+relation `branch_ctx_conv_subslet2` returns.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
