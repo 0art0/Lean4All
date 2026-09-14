@@ -702,9 +702,28 @@ Section CasePredicate.
 Context {cf : checker_flags}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-Lemma case_predicate_spine_subst : @CaseSpineStatement cf Σ.
+(** The strengthened form: besides the substitution, the SPLIT of the predicate
+    context into its index block and the scrutinee's declaration, and the
+    identity that makes that declaration's type, under the index substitution,
+    the type the ambient judgement gives the scrutinee.  A consumer that has to
+    put a CONVERSION at that entry needs the identity, since the entry's type is
+    the index of the conversion the relation prescribes; the [spine_subst] alone
+    only records that the scrutinee is typed there. *)
+Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  wf_local Σ Γ ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                       mdecl idecl indices predctx ->
+  Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  ∑ (na : aname) (ty : term) (Δidx : context) (sind : list term),
+    (predctx = Δidx ,, vass na ty)
+    × context_subst Δidx indices sind
+    × subslet Σ Γ sind Δidx
+    × (subst0 sind ty
+       = mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)).
 Proof using wfΣ.
-  intros Γ ci p c indices ps mdecl idecl predctx.
+  intros predctx.
   intros wfΓ isdecl hside hc.
   destruct hside as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel indinst notcofin].
   pose proof wfpctx as wfpctx0.
@@ -779,12 +798,26 @@ Proof using wfΣ.
     rewrite huid.
     apply case_predicate_head_subst; [exact hnp|].
     eapply context_subst_alpha; [exact hidx|exact csind]. }
-  exists (c :: sind).
-  econstructor.
-  - exact wfΓ.
-  - exact wfpctx0.
-  - now constructor.
-  - constructor; [exact subind|]. now rewrite hty.
+  refine (na; (_; (Δidx; (sind; _)))).
+  split; [reflexivity|]. split; [exact csind|]. split; [exact subind|].
+  exact hty.
+Qed.
+
+Lemma case_predicate_spine_subst : @CaseSpineStatement cf Σ.
+Proof using wfΣ.
+  intros Γ ci p c indices ps mdecl idecl predctx wfΓ isdecl hside hc.
+  pose proof (hside0 := hside).
+  destruct hside0 as [_ _ _ wfpctx _ _ _ _ _].
+  destruct (case_predicate_spine_subst_split wfΓ isdecl hside hc)
+    as (na & ty & Δidx & sind & epred & hcs & hsub & hty).
+  assert (h : spine_subst (Σ := Σ) Γ (indices ++ [c]) (c :: sind)
+                (Δidx ,, vass na ty)).
+  { econstructor.
+    - exact wfΓ.
+    - rewrite -epred. exact wfpctx.
+    - now constructor.
+    - constructor; [exact hsub|]. cbn. now rewrite hty. }
+  exists (c :: sind). rewrite -epred in h. exact h.
 Qed.
 
 End CasePredicate.

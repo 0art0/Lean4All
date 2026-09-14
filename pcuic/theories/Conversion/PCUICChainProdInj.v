@@ -3409,4 +3409,53 @@ Proof using All.
   exact (cumul_Cumul typing Σ Γ Conv _ _ T _ _ hcv hA hTA).
 Qed.
 
+(** ** The predicate spine
+
+    The second component of [branch_spine_subst_stmt].  The predicate's own
+    spine, the case's indices followed by the scrutinee, instantiates the
+    predicate context: that is [PCUICCasePredicate.case_predicate_spine_subst],
+    which is DISCHARGED on this branch, and its premises are exactly the
+    [case_side_conditions] and the scrutinee's typing that the statement
+    carries.  With it the applied predicate is sorted at the predicate's own
+    sort, by the same [arity_spine] that sorts any applied telescope. *)
+Lemma type_it_mkLambda_or_LetIn (Δ : context) :
+  forall Γ t T, Σ ;;; Γ ,,, Δ |- t : T ->
+    Σ ;;; Γ |- it_mkLambda_or_LetIn Δ t : it_mkProd_or_LetIn Δ T.
+Proof using Type.
+  induction Δ using ctx_length_rev_ind; intros Γ0 t T h.
+  - exact h.
+  - rename Γ into Δ. rename X into IH.
+    assert (ectx : Γ0 ,,, (Δ ++ [d]) = (Γ0 ,, d) ,,, Δ)
+      by (rewrite /app_context -app_assoc //).
+    rewrite ectx in h.
+    pose proof (h1 := IH Δ ltac:(len; lia) (Γ0 ,, d) t T h).
+    rewrite it_mkLambda_or_LetIn_app it_mkProd_or_LetIn_app.
+    destruct (All_local_env_tip (typing_wf_local h1)) as [_ hj].
+    destruct d as [na [b|] ty]; cbn in hj |- *.
+    + exact (type_LetIn Σ Γ0 na b ty _ _ hj h1).
+    + exact (type_Lambda Σ Γ0 na ty _ _ hj h1).
+Qed.
+
+Theorem pred_spine_typed {Γ ci p c indices ps mdecl idecl} :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  wf_local Σ Γ ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p ps mdecl idecl indices predctx ->
+  Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  (Σ ;;; Γ |- ptm : it_mkProd_or_LetIn predctx (tSort ps))
+  × (Σ ;;; Γ |- mkApps ptm (indices ++ [c]) : tSort ps)
+  × ∑ sP, spine_subst (Σ := Σ) Γ (indices ++ [c]) sP predctx.
+Proof using wfΣ.
+  intros predctx ptm wfΓ decli hside hc hret.
+  destruct (case_predicate_spine_subst Γ ci p c indices ps mdecl idecl
+              wfΓ decli hside hc) as (sP & spP).
+  pose proof (hptm := type_it_mkLambda_or_LetIn predctx Γ _ _ hret).
+  refine (hptm, (_, (sP; spP))).
+  refine (type_arity_spine hptm _).
+  exact (arity_spine_it_mkProd_or_LetIn_sort (typing_wf_sort wfΣ hret) spP).
+Qed.
+
 End ChainProdInj.
