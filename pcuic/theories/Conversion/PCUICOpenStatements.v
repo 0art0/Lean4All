@@ -77,8 +77,12 @@
 
     Section 11 of that file adds four more: [no_type_former_at_prod] and
     [no_sort_at_sProp] (the [hSort] of five files) are PROVED,
-    [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v follows at once
-    from [arity_reach_not_sort], and three of the four instances of
+    the PAIR [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] of
+    Conversion/PCUICTypeShape.v is proved (the first at once from
+    [arity_reach_not_sort], the second from [telescope_chain_app] through
+    [PCUICRecordEta.ind_arity_upto_tProd_inv_of_telescope]), so the route that
+    file takes to (O4)'s [hConstr] is closed as well as the [arity_reach] one,
+    and three of the four instances of
     [no_junk_at_ind] that Conversion/PCUICNoBlock.v uses are proved, and the
     fourth in section 8b of that file, so the REPAIRED statement
     [no_junk_at_whnf_ind] is proved outright.  [no_junk_at_ind] as written is

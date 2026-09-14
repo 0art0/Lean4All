@@ -270,8 +270,13 @@
 
     - [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that
       file's five progress residues;
-    - [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v, at once from
-      section 8, [ind_arity_upto] landing inside [arity_reach];
+    - the PAIR [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] of
+      Conversion/PCUICTypeShape.v, so the route that file takes to (O4)'s
+      [hConstr] is closed as well as the [arity_reach] one section 8a takes.
+      The first is at once from section 8, [ind_arity_upto] landing inside
+      [arity_reach]; the second does not follow that way and comes from
+      SECTION 9 instead, being [telescope_chain_app] at the inductive
+      codomain;
     - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v, the [hSort] of
       five files, where again it is the INJECTIVITY half that does the work:
       the chain accumulates a [compare_sort Σ Cumul] out of [Sort.super s],
@@ -1850,8 +1855,21 @@ Qed.
     [arity_reach_not_sort].  Section 8 proves the replacement, and the first of
     the pair follows from it at once: [ind_arity_upto] lands in [arity_reach]
     with no hypothesis at all, since each step of its chain is an [ar_step].
-    (The second of the pair does not: its conclusion is an [ind_arity_upto] and
-    [arity_reach] is the larger family.) *)
+
+    The second of the pair does NOT follow that way, and it is worth saying
+    why, because the asymmetry is the whole reason PCUICRecordEta.v made the
+    replacement: [ind_arity_upto] relates its subject to a SYNTACTIC telescope
+    through a chain, while [arity_reach] is the closure of the same telescopes
+    under one more move, so the inclusion runs one way only and a conclusion
+    phrased as an [ind_arity_upto] cannot be read off an [arity_reach].
+
+    It follows from SECTION 9 instead, and at once.  Getting from a chain that
+    ends at a product to a chain that ends at the product instantiated is
+    exactly [telescope_chain_app], read at the inductive [rigid_concl]; and
+    that the type the spine lands at is again a telescope over the SAME
+    inductive is [PCUICIndSpine.arity_spine_ind_concl].  PCUICRecordEta.v
+    already assembles the two, as [ind_arity_upto_tProd_inv_of_telescope], so
+    nothing is left to do but supply section 9's theorem. *)
 Lemma arity_reach_chain {Γ X T} :
   @arity_reach cf Σ Γ X -> Chain Σ Γ X T -> @arity_reach cf Σ Γ T.
 Proof using Type.
@@ -1864,6 +1882,21 @@ Proof using wfΣ hrel hInj hO2 hWhnf gaps.
   intros Γ S [Δ [ind [u [l ch]]]].
   exact (arity_reach_not_sort_of_inj hrel hInj hO2 hWhnf gaps Γ S
            (arity_reach_chain (ar_arity Γ Δ ind u l) ch)).
+Qed.
+
+Theorem ind_arity_upto_tProd_inv_of_inj : @ind_arity_upto_tProd_inv cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  exact (ind_arity_upto_tProd_inv_of_telescope (wfΣ := wfΣ)
+           (telescope_chain_app_of_inj (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps)).
+Qed.
+
+(** With the pair, the route Conversion/PCUICTypeShape.v takes to (O4)'s
+    [hConstr] is closed as well, and not only the [arity_reach] route section
+    8a takes.  The two agree, as they must. *)
+Corollary no_ctor_spine_type_at_sort_of_pair : @no_ctor_spine_type_at_sort cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  exact (no_ctor_spine_type_at_sort_from ind_arity_upto_not_sort_of_inj
+           ind_arity_upto_tProd_inv_of_inj).
 Qed.
 
 (** ** 11c. [no_sort_at_sProp]

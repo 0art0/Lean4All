@@ -9718,6 +9718,38 @@ premise that repairs it.
 
 ---
 
+## 188. `ind_arity_upto_tProd_inv`, and a correction to section 186
+
+Section 186 said of the pair `ind_arity_upto_not_sort` and
+`ind_arity_upto_tProd_inv` that the second "does not follow". That is true of
+the route it was talking about and misleading as it stood. Both are now proved,
+as `ind_arity_upto_not_sort_of_inj` and `ind_arity_upto_tProd_inv_of_inj`, and
+with them `no_ctor_spine_type_at_sort_of_pair`: the route
+`Conversion/PCUICTypeShape.v` takes to (O4)'s `hConstr` is closed as well as
+the `arity_reach` route section 182 takes.
+
+**Why the second does not follow from `arity_reach`.** `ind_arity_upto` relates
+its subject to a SYNTACTIC telescope through a chain; `arity_reach` is the
+closure of the same telescopes under one more move, `ar_app`. So the inclusion
+runs one way only, `ind_arity_upto` into `arity_reach`, and a conclusion
+phrased as an `ind_arity_upto` cannot be read back off an `arity_reach`. That
+asymmetry is precisely why `PCUICRecordEta.v` replaced the pair by the single
+`arity_reach_not_sort` in the first place.
+
+**Where it comes from instead: section 183.** Getting from a chain that ends at
+a product to a chain that ends at the product INSTANTIATED is exactly
+`telescope_chain_app`, read at the inductive `rigid_concl`; and that the type
+the spine lands at is again a telescope over the SAME inductive is
+`PCUICIndSpine.arity_spine_ind_concl`. `PCUICRecordEta.v` already assembles the
+two, as `ind_arity_upto_tProd_inv_of_telescope`, so supplying section 183's
+theorem is all there is to do. Two lines.
+
+The moral is the same one section 183 recorded: `telescope_chain_app` is the
+statement all of these are instances of, at one codomain or another, and once
+it is proved the instances cost nothing.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
