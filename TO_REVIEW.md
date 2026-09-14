@@ -9040,6 +9040,57 @@ composition itself (`conv_subslet2_sym`, `conv_subslet2_trans`,
 
 ---
 
+## 176. The first plumbing step: the two substitutions are one
+
+Section 175's first item is closed. `branch_ctx_conv_subslet2` builds its left
+list by splitting the constructor spine's own substitution at the parameters,
+but it returned that list only as the left-hand side of a relation, where
+nothing tied it to the substitution `construct_ind_spine_conv` hands its own
+caller. It now returns the two `context_subst`s it already has in its proof:
+
+  * `context_subst (inst_case_context (firstn (ind_npars mdecl) args) u (cstr_branch_context ind mdecl cdecl))
+       (skipn (ind_npars mdecl) args) ss0`, the argument block, which is the
+    `context_subst_app` half the proof passes to `conv_subslet2_of_ctx_rel`;
+  * `context_subst (ctor_telescope ind mdecl cdecl u) args (ss0 ++ List.rev (firstn (ind_npars mdecl) args))`,
+    the whole of it, which is the spine's own `context_subst` written with
+    `firstn_skipn` and `context_subst_assumption_rev`, the parameter block being
+    the reversed parameters because the parameter context is let-free.
+
+Neither costs anything: both are two lines at the end of a proof that had
+already built them. With them `PCUICContextSubst.context_subst_fun` closes the
+gap, since a context is instantiated by a given spine in exactly one way, and
+`branch_subst_is_ctor_spine` states the consequence in the form the composition
+wants: given the caller's own `Δ` and `s` from `construct_ind_spine_conv`,
+
+    s = ss0 ++ List.rev (firstn (ind_npars mdecl) args),   #|ss0| = #|cstr_args cdecl|,
+
+and the relation over the declared telescope restated AT that `s`. That is what
+lets route B, whose left list is `subst0 ((ss ++ List.rev pars) ++ inds)` of the
+declared indices, be recognised as route A's, whose left list is
+`skipn (ind_npars mdecl) (map (subst0 s) l)`, which
+`construct_ind_spine_conv` already identifies with
+`subst0 (s ++ inds)` of the same declared indices.
+
+Section 175's THIRD item needs no new code either: `subst_flatten3` (section
+156) is already the identity in question, and what separates the two
+presentations of the branch type's index spine is `app_assoc` and the two length
+equations that `branch_subst_is_ctor_spine` now supplies.
+
+**What is left is the second item alone**: route A, the split of
+`construct_ind_spine_conv`'s relation by `conv_subslet_app_inv` at the parameter
+block. Beside the `firstn`/`skipn` arithmetic it has one genuine gap, and it is
+worth recording now rather than meeting it later: the relation exists only in
+the NON-DEGENERATE branch of that theorem's disjunction. In the degenerate one
+the two instances and the two spines are equal, so the relation wanted is
+reflexivity, and reflexivity of `conv_subslet` needs a `subslet` of the
+constructor's index spine over the inductive's index telescope, which nothing in
+hand supplies there. The natural fix is to make `construct_ind_spine_conv`
+return that `subslet` in both branches, its degenerate one getting it the same
+way `ind_telescope_spine_subst` (section 174) gets one, from the typing of the
+applied inductive the spine ends at.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

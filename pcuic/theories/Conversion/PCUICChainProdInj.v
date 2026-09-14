@@ -1620,7 +1620,13 @@ Theorem branch_ctx_conv_subslet2 (hsp : telescope_chain_app Σ)
       (ss0 ++ List.rev (firstn (ind_npars mdecl) args))
       (mk_ctx_subst (inst_case_context pars1 u' (cstr_branch_context ind mdecl cdecl))
          (skipn (ind_npars mdecl) args) ++ List.rev pars1)
-      (ctor_telescope ind mdecl cdecl u) (ctor_telescope ind mdecl cdecl u').
+      (ctor_telescope ind mdecl cdecl u) (ctor_telescope ind mdecl cdecl u')
+    × context_subst
+        (inst_case_context (firstn (ind_npars mdecl) args) u
+           (cstr_branch_context ind mdecl cdecl))
+        (skipn (ind_npars mdecl) args) ss0
+    × context_subst (ctor_telescope ind mdecl cdecl u) args
+        (ss0 ++ List.rev (firstn (ind_npars mdecl) args)).
 Proof using All.
   intros declc wfΞ hass wfΓ ht hlenp hleni.
   destruct (assumption_context_app _ _ hass) as [hassi hassp].
@@ -1726,10 +1732,17 @@ Proof using All.
                         (skipn (ind_npars mdecl) args) (firstn #|Ξu| ss) _
                         hcsa (mk_ctx_subst_spec harity) hsuba).
   exists (firstn #|Ξu| ss). split; [exact harity|]. split; [exact hfin|].
-  (* the two blocks, glued into one relation over the whole telescope *)
-  rewrite (ctor_telescope_split (cdecl := cdecl) hclp hassp cu)
-          (ctor_telescope_split (cdecl := cdecl) hclp hassp cu').
-  exact (conv_subslet2_app Ξu Ξu' Pu Pu' hfin hcs2p).
+  split.
+  - (* the two blocks, glued into one relation over the whole telescope *)
+    rewrite (ctor_telescope_split (cdecl := cdecl) hclp hassp cu)
+            (ctor_telescope_split (cdecl := cdecl) hclp hassp cu').
+    exact (conv_subslet2_app Ξu Ξu' Pu Pu' hfin hcs2p).
+  - (* and the substitution the spine itself builds, at both blocks: this is
+       what identifies the LEFT list of the relation with the constructor
+       spine's own substitution, by [context_subst_fun] *)
+    split; [exact hcsa|].
+    rewrite (ctor_telescope_split (cdecl := cdecl) hclp hassp cu).
+    rewrite -hrevp firstn_skipn. exact hcs.
 Qed.
 
 (** The [subslet] itself, which is what [branch_spine_subst_stmt] asks for,
@@ -2144,7 +2157,7 @@ Corollary branch_decl_conv_subslet2 (hsp : telescope_chain_app Σ)
 Proof using All.
   intros declc wfΞ hass wfΓ ht hlenp hleni.
   destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
-    as (cu & cu' & hui & _ & ss0 & _ & _ & htel).
+    as (cu & cu' & hui & _ & ss0 & _ & _ & htel & _).
   eexists ss0, _. split; [|reflexivity].
   pose proof (hinds := conv_subslet2_inds (Γ := Γ) declc.p1 cu cu' hui wfΓ).
   pose proof (h := conv_subslet2_app
@@ -3498,6 +3511,54 @@ Proof using Type.
     exists T2. split; [|exact sp2].
     econstructor; [exact t|exact t0|].
     rewrite /subst1 subst_it_mkProd_or_LetIn. exact sp1.
+Qed.
+
+(** ** The branch relation's left list IS the constructor spine's
+
+    Section 175's first plumbing step.  [branch_ctx_conv_subslet2] builds its
+    left list from the SPINE of the constructor application, split at the
+    parameters, but returned it only as the left-hand side of a relation, where
+    nothing ties it to the substitution [construct_ind_spine_conv] hands its own
+    caller.  It now returns the [context_subst] as well, and
+    [PCUICContextSubst.context_subst_fun] closes the gap: a context is
+    instantiated by a given spine in ONE way, so the two substitutions are the
+    same, and the relation over the declared telescope can be restated at the
+    caller's own. *)
+Corollary branch_subst_is_ctor_spine (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u' Δ s} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  Δ = ctor_telescope ind mdecl cdecl u ->
+  context_subst Δ args s ->
+  ∑ ss0,
+    (s = ss0 ++ List.rev (firstn (ind_npars mdecl) args))
+    × (#|ss0| = #|cstr_args cdecl|)
+    × context_subst
+        (inst_case_context (firstn (ind_npars mdecl) args) u
+           (cstr_branch_context ind mdecl cdecl))
+        (skipn (ind_npars mdecl) args) ss0
+    × conv_subslet2 (Σ := Σ) Γ s
+        (mk_ctx_subst (inst_case_context pars1 u'
+             (cstr_branch_context ind mdecl cdecl))
+           (skipn (ind_npars mdecl) args) ++ List.rev pars1)
+        (ctor_telescope ind mdecl cdecl u) (ctor_telescope ind mdecl cdecl u').
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni -> hcs.
+  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (_ & _ & _ & _ & ss0 & _ & _ & htel & hcs0 & hcstel).
+  pose proof (e := context_subst_fun hcs hcstel).
+  exists ss0. split; [exact e|].
+  split.
+  - pose proof (h := context_subst_length hcs0).
+    rewrite inst_case_context_length cstr_branch_context_length in h.
+    now symmetry.
+  - split; [exact hcs0|]. rewrite e. exact htel.
 Qed.
 
 End ChainProdInj.
