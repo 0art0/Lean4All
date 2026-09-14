@@ -102,8 +102,8 @@ theories/PCUICValidityFull.v
 theories/PCUICPiInjectivity.v
 theories/Typing/PCUICUnivInstanceCongr.v
 theories/Conversion/PCUICNoBlock.v
-theories/PCUICInjectivity.v
 theories/PCUICConstructSpine.v
+theories/PCUICInjectivity.v
 theories/Conversion/PCUICSubstAudit.v
 
 # milestones files #

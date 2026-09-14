@@ -73,7 +73,9 @@
     [telescope_sorted] replaces for the telescopes this statement is about.
     Through [PCUICValidityFull.ind_params_of_telescope_chain] that also gives
     [IndParamsStatement].  A fourth, [sort_chain_leq_of_inj], PROVES
-    [sort_chain_leq].
+    [sort_chain_leq], and a fifth, [ind_telescope_chain_ind_of_inj], PROVES
+    [PCUICConstructSpine.ind_telescope_chain_ind], the third member of the
+    family the first two belong to.
 
     Section 11 of that file adds four more: [no_type_former_at_prod] and
     [no_sort_at_sProp] (the [hSort] of five files) are PROVED,
@@ -394,7 +396,12 @@ Local Open Scope type_scope.
 (*  ind_spine_inversion            Conversion/PCUICAlgoConvSound.v            *)
 (*  record_eta_ctor_spine          Conversion/PCUICAlgoConvSound.v            *)
 (*  telescope_chain_app            PCUICIndSpine.v                            *)
-(*  ind_telescope_chain_ind        PCUICConstructSpine.v                      *)
+(*  ind_telescope_chain_ind        PCUICConstructSpine.v; PROVED in           *)
+(*                                 PCUICInjectivity.v as                      *)
+(*                                 [ind_telescope_chain_ind_of_inj], not      *)
+(*                                 through [telescope_chain_app] but as       *)
+(*                                 section 11's shape propagation carrying    *)
+(*                                 the inductive's name and the spine length  *)
 (*  branch_spine_subst_stmt        PCUICIotaTyping.v; fields of               *)
 (*  iota_irrel_rhs_stmt            PCUICIotaTyping.v; [cumul_typing_gaps],    *)
 (*  proj_arg_typing_stmt           PCUICIotaTyping.v; which applies the three *)

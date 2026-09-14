@@ -9750,6 +9750,44 @@ it is proved the instances cost nothing.
 
 ---
 
+## 189. `ind_telescope_chain_ind`, the third member of the family
+
+`PCUICConstructSpine.ind_telescope_chain_ind` is proved, as
+`ind_telescope_chain_ind_of_inj`. With sections 183 and 188 all three members
+of the family are now theorems: `telescope_chain_app`,
+`ind_arity_upto_tProd_inv` and this one.
+
+**It does not go through `telescope_chain_app`,** and that is the interesting
+part. The other two are about INSTANTIATING a product, which is what that
+statement provides. This one is about reading the two ends of a chain, so it is
+section 186's shape propagation refusing to forget its payload. The three
+things it asks for come from three different places:
+
+* the ASSUMPTION COUNT from `chain_shape`: a telescope with an assumption has a
+  PRODUCT for a weak head normal form, and the chain's other end is an
+  inductive application, so the shapes would disagree;
+* the inductive's NAME from `tca_Ind`, which shares it between the two sides by
+  construction, so propagating it along the chain is one `etransitivity`;
+* the argument list's LENGTH from `conv_spine_length`, the spines of `tca_Ind`
+  being walked together against the declared arity.
+
+`ind_telescope_whnf` is the syntactic half and mentions no typing and no
+conversion at all: the weak head normal form of a telescope over an inductive
+spine is that spine substituted when the telescope has no assumption, and a
+product when it has one. It is the same induction on the LENGTH of the
+telescope as `tele_norm_telescope_n` and `telescope_walk`, for the same reason:
+a `tLetIn` binder zeta-reduces into a substituted telescope.
+
+**What it does not give, and could not.** Nothing here asks the two universe
+INSTANCES to agree. `cumul_Ind` compares them positionwise at `Conv` and does
+not make them equal, so no propagation along a chain can produce an equality of
+instances. That is exactly the restriction `ind_telescope_chain_ind` records in
+asking for the name and the length and nothing else, and it is the same reason
+`tca_Ind` of Property 1 carries `cmp_universe_instance` rather than an
+equation.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

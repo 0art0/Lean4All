@@ -285,7 +285,21 @@
       statement as written is FALSE, its guard reading the HEAD of the subject
       and so holding of a beta redex; section 11d says why, and proves the
       repair, [no_junk_at_whnf_ind], from the four shapes, three of them there
-      and the fourth in section 8b. *)
+      and the fourth in section 8b.
+
+    ** 9. The third member of the telescope family, section 12
+
+    [PCUICConstructSpine.ind_telescope_chain_ind] is what
+    [telescope_chain_app] and [ind_arity_upto_tProd_inv] are at the INDUCTIVE
+    codomain, and it is the one of the three that does NOT go through section
+    9: it is not about instantiating a product but about reading the two ends
+    of a chain, so it is section 11's propagation refusing to forget its
+    payload.  The assumption count comes from [chain_shape], the inductive's
+    NAME from [tca_Ind] which shares it between the two sides by construction,
+    and the argument list's LENGTH from [conv_spine_length].  Nothing there
+    asks the two universe INSTANCES to agree, and nothing could: [cumul_Ind]
+    compares them positionwise at [Conv] and does not make them equal, which
+    is exactly the restriction that statement records. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -297,7 +311,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
      PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
      PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
-     PCUICWfUniverses PCUICNoBlock PCUICTelescopeChain.
+     PCUICWfUniverses PCUICNoBlock PCUICConstructSpine PCUICTelescopeChain.
 
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -2055,3 +2069,139 @@ Proof using wfΣ hrel hInj hO2 hWhnf gaps.
 Qed.
 
 End Cleanup.
+
+(* ========================================================================== *)
+(** * 12. [ind_telescope_chain_ind]: injectivity of an applied inductive      *)
+(*                                                                            *)
+(*  [PCUICConstructSpine.ind_telescope_chain_ind] is the third member of the   *)
+(*  family [telescope_chain_app] and [ind_arity_upto_tProd_inv] belong to,     *)
+(*  read at the INDUCTIVE codomain and asking for three things of a chain from *)
+(*  a telescope over an inductive spine to an inductive spine: that the        *)
+(*  telescope is exhausted of assumptions, that the two inductives agree, and  *)
+(*  that the two argument lists have the same length.                          *)
+(*                                                                            *)
+(*  Unlike the other two this one does not go through [telescope_chain_app]:   *)
+(*  it is not about instantiating a product but about reading the two ends of  *)
+(*  a chain, so it is section 11's propagation with a PAYLOAD.  The three      *)
+(*  answers come from three different places:                                  *)
+(*                                                                            *)
+(*  - the assumption count from [chain_shape]: a telescope with an assumption  *)
+(*    has a PRODUCT for a weak head normal form, and the chain's other end is  *)
+(*    an inductive spine, so the shapes would disagree;                        *)
+(*  - the inductive's NAME from [tca_Ind], which shares it between the two     *)
+(*    sides by construction, so propagating it along the chain is one          *)
+(*    [etransitivity];                                                         *)
+(*  - the LENGTH from [conv_spine_length], the spines of [tca_Ind] being       *)
+(*    walked together against the declared arity.                              *)
+(*                                                                            *)
+(*  Nothing here asks for the two universe INSTANCES to agree, and nothing     *)
+(*  could: [cumul_Ind] compares them positionwise at [Conv] and does not make  *)
+(*  them equal.  That is exactly the restriction the statement records.        *)
+(* ========================================================================== *)
+
+Section IndChainInj.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+(** The weak head normal form of a telescope over an inductive spine, with the
+    assumption count deciding which of the two shapes it is.  No typing and no
+    conversion: this is the syntactic half, and it is the same induction on the
+    LENGTH as [tele_norm_telescope_n] and [telescope_walk]. *)
+Lemma ind_telescope_whnf {Γ} (n : nat) :
+  forall Δ ind u l, #|Δ| <= n ->
+  ((context_assumptions Δ = 0)
+   × ∑ l', whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
+                           (mkApps (tInd ind u) l')
+           × (#|l'| = #|l|))
+  + ((context_assumptions Δ <> 0)
+     × ∑ na A B, whred (Σ := Σ) Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))
+                                 (tProd na A B)).
+Proof using Type.
+  induction n as [|n IH]; intros Δ ind u l hn.
+  - destruct Δ as [|d Δ']; [|cbn in hn; lia].
+    left. split; [reflexivity|]. exists l. split; [exact (whred_refl Γ _)|reflexivity].
+  - destruct Δ as [|d Δ' _] using rev_ind.
+    + left. split; [reflexivity|].
+      exists l. split; [exact (whred_refl Γ _)|reflexivity].
+    + rewrite it_mkProd_or_LetIn_app. rewrite length_app in hn. cbn in hn.
+      rewrite context_assumptions_app. cbn.
+      destruct d as [dna [db|] dty]; cbn.
+      * (* a let binder: one zeta step, and the spine is substituted *)
+        assert (er : (it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l)) {0 := db}
+                   = it_mkProd_or_LetIn (subst_context [db] 0 Δ')
+                       (mkApps (tInd ind u)
+                          (map (subst [db] (#|Δ'| + 0)) l))).
+        { rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps. reflexivity. }
+        assert (hn' : #|subst_context [db] 0 Δ'| <= n)
+          by (rewrite subst_context_length; lia).
+        destruct (IH (subst_context [db] 0 Δ') ind u
+                    (map (subst [db] (#|Δ'| + 0)) l) hn')
+          as [[hass [l'' [r hlen]]]|[hass [na [A [B r]]]]].
+        -- left. rewrite context_assumptions_subst_context in hass.
+           split; [lia|]. exists l''. split.
+           ++ econstructor; [apply wh_zeta|]. rewrite er. exact r.
+           ++ rewrite hlen length_map. reflexivity.
+        -- right. rewrite context_assumptions_subst_context in hass.
+           split; [lia|]. exists na, A, B.
+           econstructor; [apply wh_zeta|]. rewrite er. exact r.
+      * (* an assumption: already a product *)
+        right. split; [lia|].
+        exists dna, dty, (it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l)).
+        exact (whred_refl Γ _).
+Qed.
+
+(** The propagation, with the name and the length carried along.  This is
+    [chain_shape] of section 11 refusing to forget its payload. *)
+Lemma Chain_ind_inj {Γ X T} (ch : Chain Σ Γ X T) :
+  forall i v ll, whred (Σ := Σ) Γ X (mkApps (tInd i v) ll) ->
+  ∑ v' ll', whred (Σ := Σ) Γ T (mkApps (tInd i v') ll') × (#|ll'| = #|ll|).
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [X|X Z Y st ch IH]; intros i v ll rX.
+  - exists v, ll. split; [exact rX|reflexivity].
+  - destruct st as [ss hc].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X' [Z' [rX' [wX' [rZ [wZ ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rX' wX' rX (whnf_tInd Σ Γ i v ll)).
+    subst X'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 _]]].
+      exfalso. exact (tSort_not_mkApps_tInd (eq_sym e1)).
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]].
+      exfalso. exact (tProd_not_mkApps_tInd (eq_sym e1)).
+    + destruct H as [j [w [w' [mm [mm' [e1 [e2 [_ [md [id [sa [_ sp]]]]]]]]]]]].
+      destruct (mkApps_eq_inj (eq_sym e1) eq_refl eq_refl) as [ej emm].
+      noconf ej. subst mm. subst Z'.
+      destruct (IH i w' mm' rZ) as [v' [ll' [rY hlen]]].
+      exists v', ll'. split; [exact rY|].
+      rewrite hlen. exact (eq_sym (conv_spine_length sp)).
+    + destruct H as [hne _]. exfalso. exact (whne_tInd_False hne).
+Qed.
+
+Theorem ind_telescope_chain_ind_of_inj : @ind_telescope_chain_ind cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ Δ ind u l ind' u' l' ch.
+  destruct (ind_telescope_whnf (Γ := Γ) #|Δ| Δ ind u l (le_n _))
+    as [[hass [ll [r hlen]]]|[hass [na [A [B r]]]]].
+  - destruct (Chain_ind_inj ch ind u ll r) as [v' [ll' [rT hlen']]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rT (whnf_tInd Σ Γ ind v' ll')
+                       (whred_refl Γ _) (whnf_tInd Σ Γ ind' u' l')).
+    destruct (mkApps_eq_inj e eq_refl eq_refl) as [ej ell].
+    noconf ej. subst ll'.
+    split; [exact hass|]. split; [reflexivity|]. rewrite <- hlen, <- hlen'.
+    reflexivity.
+  - (* a telescope with an assumption is a product, and the chain says it is
+       an inductive application *)
+    exfalso.
+    pose proof (e := chain_shape hrel hInj hO2 hWhnf gaps ch _ _
+                       r (whnf_tProd Σ Γ na A B)
+                       (whred_refl Γ _) (whnf_tInd Σ Γ ind' u' l')).
+    rewrite shape_of_mkApps_tInd in e. discriminate e.
+Qed.
+
+End IndChainInj.
