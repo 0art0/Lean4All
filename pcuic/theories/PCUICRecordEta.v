@@ -131,16 +131,21 @@
       and it is what makes the residue a statement about syntax and
       conversion rather than about typing.
 
-    What is NOT done: [arity_reach_not_sort] is not proved, and this file does
-    not claim it is within reach.  Reading the last step of a derivation of
-    [arity_reach Γ (tSort S)] backwards needs an inversion of [cumulSpec0] at
-    a right-hand side [tSort S], and the rules that can fire there include
-    [cumul_Sym], [cumul_Trans] and every reduction rule whose contractum may
-    be a sort.  That is the confluence and no-confusion layer that section 8
-    of Conversion/PCUICSortRelevance.v already identifies as this branch's
-    missing one, and [arity_reach_not_sort] belongs to it.  What section 4
-    does is make the assumption smaller: one statement instead of two, without
-    the injectivity of [tProd].
+    [arity_reach_not_sort] is PROVED, in PCUICInjectivity.v as
+    [arity_reach_not_sort_of_inj], from the injectivity of the type
+    constructors, Property 1 of Meven Lennon-Bertrand's "What Does It Take
+    to Certify a Conversion Checker?" (FSCD 2025).  It stays a
+    hypothesis here because that file is downstream of this one.
+
+    What that proof needed is what this paragraph used to say was out of
+    reach: an inversion of [cumulSpec0] at a right-hand side [tSort S],
+    against which [cumul_Sym], [cumul_Trans] and every reduction rule whose
+    contractum may be a sort can fire.  The injectivity assumption IS that
+    inversion, restricted to two weak head NORMAL forms, and the restriction
+    is what makes it assumable: a redex is not a normal form, so the rules
+    that used to make the inversion hopeless cannot fire.  What section 4
+    buys is unchanged and is what made the proof short: one statement instead
+    of two, without the injectivity of [tProd].
 
     Nothing here is admitted and this file declares no axiom. *)
 

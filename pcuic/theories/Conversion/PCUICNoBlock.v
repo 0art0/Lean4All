@@ -87,6 +87,16 @@
       shapes only; the second says a sort, a product, a lambda and an
       inductive application are not elements of an inductive type, and is
       used at those four.
+
+      Both are now settled in PCUICInjectivity.v, over the injectivity of the
+      type constructors (Property 1 of Meven Lennon-Bertrand, FSCD 2025).
+      The first is PROVED, as [no_type_former_at_prod_of_inj].  The second is
+      FALSE as stated: [ind_junk] reads the HEAD of its subject, so it holds
+      of [tApp (tLambda na A b) a], and a beta redex is well typed at an
+      inductive type in any environment that declares one.  What is proved
+      there is the REPAIR, [no_junk_at_whnf_ind], which adds the premise
+      [whnf Sigma Gamma t]; nothing is lost, since the four shapes this file
+      applies the statement at are all weak head normal forms.
     - [case_ctor_fires], [proj_ctor_fires], [fix_fires]: the redex leaves.
       These are the canonicity-flavoured residue the header of
       Conversion/PCUICWhnfProgress.v announces.  [case_ctor_fires] and

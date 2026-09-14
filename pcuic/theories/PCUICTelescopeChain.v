@@ -46,14 +46,21 @@
     ** What this does and does not settle
 
     It does not prove [telescope_chain_app]; it says what proving it costs.
-    The route now open is the one section 8 of PCUICPiInjectivity.v names and
-    section 129 of TO_REVIEW.md unblocked: [chain_tProd_inj] and
-    [chain_rigid_not_tProd] are reachable from (O8) at a sort index
-    ([SpecImpliesAlgoTypeStatement], and note that every [cstep] carries a sort
-    index precisely so that it applies), from the injectivity of [tProd] for
-    the ALGORITHMIC relation, which Conversion/PCUICAlgoConvProps.v proves
-    under no hypothesis at all, and from (O3) to bring the result back to the
-    specification.  Until section 129 that route was circular. *)
+
+    [telescope_chain_app] is PROVED, in PCUICInjectivity.v as
+    [telescope_chain_app_of_inj], from the injectivity of the type
+    constructors, Property 1 of Meven Lennon-Bertrand's "What Does It Take
+    to Certify a Conversion Checker?" (FSCD 2025), and by a route that
+    uses NONE of the three facts above: not [chain_tProd_inj], not
+    [chain_rigid_not_tProd], not [letin_sort_inv].  It accumulates the chain
+    ALREADY SUBSTITUTED, so no relation ever has to move between contexts,
+    and the let binders of a telescope are sorted from their own SHAPE rather
+    than from [letin_sort_inv].  The first two of the three are proved there
+    as well, and also without (O8) and without (O3).
+
+    The route this paragraph used to name, through (O8) at a sort index and
+    (O3), is the one Conversion/PCUICChainProdInj.v takes.  It is no longer
+    the only one. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.

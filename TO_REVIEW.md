@@ -9826,6 +9826,62 @@ the way in to that theorem; it is now a theorem in its own right.
 
 ---
 
+## 191. A comment pass: eleven files whose headers had gone stale
+
+Sections 180 to 190 proved a dozen statements that the rest of the tree still
+describes as open, and several of those descriptions had become false rather
+than merely out of date. This pass corrects them in place. No code changed;
+all eleven files were rebuilt.
+
+**Corrected because they were FALSE.**
+
+* `PCUICRecordEta.v`: "What is NOT done: `arity_reach_not_sort` is not proved,
+  and this file does not claim it is within reach." It is proved. The
+  paragraph's analysis of WHY it looked out of reach, that it needs an
+  inversion of `cumulSpec0` at a right-hand side `tSort S` against which
+  `cumul_Sym`, `cumul_Trans` and every reduction rule can fire, is kept,
+  because it is exactly right about what was needed: the injectivity
+  assumption IS that inversion, restricted to two weak head NORMAL forms, and
+  the restriction is what makes it assumable.
+* `PCUICTelescopeChain.v`: "It does not prove `telescope_chain_app`; it says
+  what proving it costs. The route now open is ... (O8) ... (O3)". That route
+  is no longer the only one, and the one now taken uses none of the three
+  facts that file reduces the statement to.
+* `Conversion/PCUICTypeShape.v`, twice: "Neither is proved here" about
+  `hConstr`/`hRelUniq` (the first is now proved) and about the pair
+  `ind_arity_upto_not_sort`/`ind_arity_upto_tProd_inv` (both are).
+* `Conversion/PCUICWhnfTypeShape.v`: "the only residue this file adds is the
+  LAMBDA one", which is now proved along with every other residue that file
+  names.
+* `Conversion/PCUICSortRelevance.v`: "Not proved here", of
+  `sort_not_irrelevant`, which is now proved.
+* `Conversion/PCUICNoBlock.v`: the bullet on the two ill typed shapes, where
+  the first is now proved and the second is FALSE as stated, with the
+  one-premise repair proved instead.
+* `PCUICIndSpine.v`: "the residue of the whole file is
+  `telescope_chain_app`", now proved.
+* `Conversion/PCUICChainProdInj.v`: "the whole of validity's residue now sits
+  behind `letin_sort_inv` and the hypotheses of this section", which it no
+  longer does.
+
+**Annotated, not corrected.** `Conversion/PCUICAlgoConvComplete.v`'s four
+`Context` hypotheses `hArityReach`, `hProdChain`, `hSortChain` and `hSort` are
+all proved now; they stay hypotheses there because `PCUICInjectivity.v` is
+downstream, and each carries a note saying where its proof is.
+`PCUICConstructSpine.v` gains a second proof reference for
+`ind_telescope_chain_ind`.
+
+**And one header rewritten rather than annotated.** `PCUICPiInjectivity.v`'s
+subject is closed by the injectivity assumption, but its analysis is not
+obsolete: it is what says why the assumption has to be shaped the way it is.
+Sections 5 to 8 of that file are the one-step inversion Property 1 packages;
+its section 2 beta redex is exactly what the `whnf` premises exclude; and its
+section 8, that "is syntactically a `tProd`" is false on both sides of a single
+step, is why the assumption speaks of weak head NORMAL forms and not of the
+subjects. The header now says so.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

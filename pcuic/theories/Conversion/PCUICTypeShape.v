@@ -11,7 +11,13 @@
          Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
          isSortRel s Irrelevant -> isSortRel s' Irrelevant]
 
-    Neither is proved here.  What is proved is the part of each that is pure
+    Neither is proved here.  [hConstr] is now PROVED, in PCUICInjectivity.v
+    as [no_constructor_at_sort_of_inj], from the injectivity of the type
+    constructors, which is Property 1 of Meven Lennon-Bertrand's "What Does
+    It Take to Certify a Conversion Checker?" (FSCD 2025).  [hRelUniq] is
+    not.
+
+    What is proved here is the part of each that is pure
     bookkeeping over the typing derivation, so that what is left is a
     statement about [cumulSpec0] alone, in the same vocabulary as sections 7
     and 8 of Conversion/PCUICSortRelevance.v.
@@ -298,7 +304,15 @@ Qed.
     [ind_arity_not_tSort] and [ind_arity_tProd_inv], proved above.  The second
     is a form of injectivity of [tProd], which is where section 8 of
     Conversion/PCUICSortRelevance.v already puts [sort_not_irrelevant].
-    Neither is proved here. *)
+
+    Neither is proved here, and both are PROVED in PCUICInjectivity.v, as
+    [ind_arity_upto_not_sort_of_inj] and [ind_arity_upto_tProd_inv_of_inj]:
+    the first at once from [arity_reach_not_sort], since [ind_arity_upto]
+    lands inside [arity_reach], and the second from [telescope_chain_app],
+    which is the same fact at the inductive codomain.  Both rest on the
+    injectivity of the type constructors, which is Property 1 of Meven
+    Lennon-Bertrand's "What Does It Take to Certify a Conversion Checker?"
+    (FSCD 2025). *)
 Definition ind_arity_upto_not_sort : Type :=
   forall (Γ : context) (S : sort), ind_arity_upto Γ (tSort S) -> False.
 

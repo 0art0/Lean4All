@@ -173,6 +173,8 @@ Defined.
 
 (** A sort is never of type [sProp]; [no_sort_at_sProp] of
     Conversion/PCUICSortRelevance.v. *)
+(** PROVED in PCUICInjectivity.v as [no_sort_at_sProp_of_inj], over the
+    injectivity of the type constructors. *)
 Context (hSort : @no_sort_at_sProp cf Σ).
 
 (** (O4) is PROVED, as [conv_type_conv] of Conversion/PCUICAlgoConvType.v.
@@ -186,7 +188,11 @@ Context (hRelUniq : RelSortUniqueStatement Σ).
 
 (** The ONE residue that both "a constructor spine is not a type" and "a bare
     cofixpoint is not a type" reduce to; [arity_reach_not_sort] of
-    PCUICRecordEta.v, section 4. *)
+    PCUICRecordEta.v, section 4.
+
+    PROVED in PCUICInjectivity.v, as [arity_reach_not_sort_of_inj], over the
+    injectivity of the type constructors (Property 1 of Meven Lennon-Bertrand,
+    FSCD 2025).  It stays a [Context] here because that file is downstream. *)
 Context (hArityReach : @arity_reach_not_sort cf Σ).
 
 (** (O3) at the two checking layers is PROVED, as [algo_impl_spec_check_of]
@@ -263,13 +269,20 @@ Let hO4 : AlgoTypeConversionAtStatement Σ :=
     thing that has to be assumed for them is the LAMBDA residue,
     [no_prod_chain_to_sort]: no chain of [Cumul] steps takes a product to a
     sort.  That is one assumption for one, and [no_prod_chain_to_sort] is
-    genuinely open and genuinely smaller than what it serves. *)
+    genuinely smaller than what it serves.  It is no longer open: PROVED in
+    PCUICInjectivity.v as [no_prod_chain_to_sort_of_inj], over the injectivity
+    of the type constructors. *)
 Context (hProdChain : @no_prod_chain_to_sort cf Σ).
 
 (** [sort_chain_leq] of Conversion/PCUICWhnfTypeShape.v, the ONE thing the
     [cd_Sort] branch of reflexivity still costs.  See the note there for the
     two phrasings of it that are REFUTABLE and why this one is stated at the
-    end of the [Cumul] chain instead of step by step. *)
+    end of the [Cumul] chain instead of step by step.
+
+    PROVED in PCUICInjectivity.v as [sort_chain_leq_of_inj], and it is one of
+    the few places where the INJECTIVITY half of the assumption does the work
+    rather than the no-confusion half: the chain accumulates the
+    [compare_sort] bound as it goes. *)
 Context (hSortChain : @sort_chain_leq cf Σ).
 
 Let hShape : @WhnfTypeShapeStatement cf Σ :=

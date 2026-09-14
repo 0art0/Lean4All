@@ -945,6 +945,14 @@ Qed.
 (*  to are proved above, so the whole of validity's residue now sits behind    *)
 (*  [letin_sort_inv] and the hypotheses of this section.  The two theorems     *)
 (*  below say exactly that, so that the remaining debt is visible in one type. *)
+(*                                                                            *)
+(*  PCUICInjectivity.v now proves [telescope_chain_app] outright, over the     *)
+(*  injectivity of the type constructors (Property 1 of Meven                  *)
+(*  Lennon-Bertrand, FSCD 2025), and its route uses neither of the two facts   *)
+(*  above, nor [letin_sort_inv], nor (O8), nor (O3).  It proves the two facts  *)
+(*  above as well.  So what this section establishes is no longer the only     *)
+(*  route to validity's residue, and the debt the two theorems below make      *)
+(*  visible is no longer the whole of it.                                      *)
 (* ========================================================================== *)
 
 Theorem telescope_chain_app_of_letin (hLet : @letin_sort_inv cf Σ) :

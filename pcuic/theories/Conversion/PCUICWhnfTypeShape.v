@@ -48,7 +48,19 @@
     [no_ctor_spine_type_at_sort_from] line for line and rests on the same two
     hypotheses that file already parks for the constructor,
     [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv].  So the only
-    residue this file adds is the LAMBDA one. *)
+    residue this file adds is the LAMBDA one.
+
+    Every residue named above is now PROVED, in PCUICInjectivity.v, over the
+    injectivity of the type constructors, which is Property 1 of Meven
+    Lennon-Bertrand's "What Does It Take to Certify a Conversion Checker?"
+    (FSCD 2025): the lambda one as [no_prod_chain_to_sort_of_inj], the pair
+    this file shares with Conversion/PCUICTypeShape.v as
+    [ind_arity_upto_not_sort_of_inj] and [ind_arity_upto_tProd_inv_of_inj],
+    [arity_reach_not_sort] as [arity_reach_not_sort_of_inj], and
+    [sort_chain_leq] as [sort_chain_leq_of_inj].  [WhnfTypeShapeStatement]
+    itself is [whnf_type_shape_of_inj] there, the injectivity assumption read
+    at [T' := T].  They stay hypotheses here because that file is
+    downstream. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.

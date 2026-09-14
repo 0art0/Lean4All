@@ -53,6 +53,12 @@
        [tProd] for the typed conversion, the gap section 3 of
        Conversion/PCUICTypeShape.v parks as [ind_arity_upto_tProd_inv].
 
+       That residue is PROVED, in PCUICInjectivity.v as
+       [telescope_chain_app_of_inj], from the injectivity of the TYPE
+       CONSTRUCTORS, which is the same gap read at every head at once rather
+       than at [tProd] alone (Property 1 of Meven Lennon-Bertrand, FSCD
+       2025).  It stays a hypothesis here because that file is downstream.
+
        The looser shape [arity_spine_chain_app] of section 4b, with an
        arbitrary source term, is REFUTABLE, by PCUICPiInjectivity.v: such a
        source may be a beta redex, and [arity_spine] cannot start at a redex.

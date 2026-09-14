@@ -88,6 +88,20 @@
       declarations are out of validity's residue, and what is left of it is
       exactly what this file analyses.
 
+    - PCUICInjectivity.v closes that.  It states the injectivity of the TYPE
+      CONSTRUCTORS, which is Property 1 of Meven Lennon-Bertrand's "What Does
+      It Take to Certify a Conversion Checker?" (FSCD 2025), and proves from
+      it [PCUICIndSpine.telescope_chain_app], [chain_tProd_inj] and
+      [chain_rigid_not_tProd], so validity's residue is closed and this
+      file's subject with it.  The analysis below is what says WHY the
+      assumption has to be shaped the way it is: sections 5 to 8 are the
+      one-step inversion Property 1 packages, and section 2's beta redex is
+      exactly what the [whnf] premises of that statement exclude
+      ([beta_redex_not_whnf] there).  Section 8's observation that the
+      invariant "is syntactically a [tProd]" is false on both sides of a
+      single step is why the assumption is stated over weak head NORMAL forms
+      rather than over the subjects.
+
     Nothing is admitted and this file declares no axiom.  Everything not
     proved is an explicit [Definition] of a statement, used as a hypothesis
     where it is needed. *)
