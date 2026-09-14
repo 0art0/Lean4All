@@ -8389,7 +8389,7 @@ at a time, by `subst_telescope`; so the type it gives the j-th index is a
 `subst_telescope` iterate, which matches nothing else in the development. Read as
 a `subslet`, the SAME data gives each index's type as the telescope's own
 declaration under the whole accumulated substitution, by
-`PCUICSubslet.subslet_nth_error` — `subst0 (skipn (S n) σ) (decl_type decl)`,
+`PCUICSubslet.subslet_nth_error`, as `subst0 (skipn (S n) σ) (decl_type decl)`,
 which is the presentation `cumul_App` and every `conv_subslet` in sections 152 to
 163 use. The two presentations are the same data read two ways, and that is all
 the bridge is.
@@ -8789,6 +8789,82 @@ glued by `subslet_app`; what it then needs is that substituting a context's own
 variables acts as a lift, so that the index telescope comes back as
 `subst_context (List.rev (parameter block of the spine)) 0 ((ind_indices idecl)@[u])`,
 which is the shape `subslet_app` asks for.
+
+---
+
+## 172. The index half, and why the gluing happens at the declaration
+
+Substituting a context by its OWN variables is a lift. That is the identity
+section 171 asked for, and it is now proved, as
+`subst_context_to_extended_list_k_lift` of `Conversion/PCUICChainProdInj.v`:
+
+```coq
+assumption_context Δ -> closedn_ctx #|Δ| Ξ ->
+subst_context (List.rev (to_extended_list_k Δ k)) 0 Ξ = lift_context k 0 Ξ
+```
+
+The route is short once the right base fact is isolated. For a let-free context,
+`List.rev (to_extended_list Δ)` is literally `idsn #|Δ|`, the identity
+substitution of the sigma calculus (`rev_to_extended_list_idsn`, through
+`reln_alt_eq` and `reln_alt_lift`, the shift step being `idsn_cons_lift`). An
+identity substitution is the identity on anything the context closes, at ANY
+depth, because `⇑^n (idsn m ⋅n ids)` agrees with `ids` below `m + n`, which is
+`subst_idsn_consn_lt` below the depth and `subst_consn_ge` above it; that is
+`subst_idsn_id_k`, and `Conversion/PCUICInstConv.inst_ext_closed` turns the
+agreement into the equation on closed terms. The context version follows
+declaration by declaration, and the lift then comes out of
+`distr_lift_subst_context`: lifting the identity substitution IS the substitution
+by the lifted identity, and the telescope itself does not move because it is
+closed (`closed_ctx_lift`).
+
+This branch's `PCUICInstConv.subst_id` is the same statement at depth 0 only, so
+it does not serve; the depth is exactly what a telescope needs, since its j-th
+declaration is closed at `#|Δ| + j` and not at `#|Δ|`.
+
+**Where the gluing happens.** Section 171 proposed to glue at `Γ ,,, Δ`, the
+CASE's environment. That is the wrong place, and the reason is worth recording:
+at `Γ ,,, Δ` the parameter block of the conclusion's spine has already been
+instantiated at `u` and had `inds` substituted through it, so it is no longer
+`to_extended_list_k` and `subslet_to_extended_list_k` does not apply to it
+verbatim. In the DECLARATION's environment it is `to_extended_list_k` on the
+nose, that being what `cstr_concl` is defined to be. So the gluing is done there,
+as `cstr_concl_spine`:
+
+```coq
+declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+assumption_context (ind_params mdecl) ->
+∑ σ,
+  context_subst (ind_params mdecl ,,, ind_indices idecl)
+    (to_extended_list_k (ind_params mdecl) #|cstr_args cdecl| ++ cstr_indices cdecl) σ
+  × subslet (Σ.1, ind_universes mdecl)
+      (arities_context (ind_bodies mdecl) ,,, ind_params mdecl ,,, cstr_args cdecl)
+      σ (ind_params mdecl ,,, ind_indices idecl)
+```
+
+The parameter block is `subslet_to_extended_list_k` at
+`Γ := arities_context (ind_bodies mdecl)`, `Δ := ind_params mdecl` and
+`Ξ := cstr_args cdecl`, which is why that lemma and its two helpers moved out of
+`Section ChainProdInj` and into `Section TelescopeWfLocal`, where the global
+environment is a parameter and can be instantiated at
+`(Σ.1, ind_universes mdecl)`. The index block is `cstr_indices_spine` (section
+164), and the two meet through the identity above, `cstr_indices_spine` being
+stated over the index telescope LIFTED past the constructor's arguments and
+`subslet_app` asking for it SUBSTITUTED by the parameter block.
+`context_subst_assumption`, the converse of `context_subst_assumption_rev`,
+presents the parameter block on the `context_subst` side.
+
+**What is left.** The conclusion's SORT, which is what section 169 needs. With
+`cstr_concl_spine` the declared conclusion is a full spine over the inductive's
+own telescope, so `ind_arity_eq` sorts it at `ind_sort idecl` in the
+declaration's environment; the transport to the case's environment is then on a
+TYPING and not on a spine substitution, which is the standard three steps
+(`typing_subst_instance_decl`, then `substitution` by
+`PCUICValidityCtor.subslet_inds`, then `weaken_ctx`), and a sort is closed so it
+survives all three as `(ind_sort idecl)@[u]`. The context those steps produce is
+`subst_context (inds ...) 0 ((ind_params mdecl ,,, cstr_args cdecl)@[u])`, which
+is `ctor_telescope ind mdecl cdecl u` by definition, so the result lands exactly
+where `arity_spine_ind_concl_sorted` consumes it.
 
 ---
 

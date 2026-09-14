@@ -75,6 +75,7 @@ From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICNormal PCUICAlgoConv
      PCUICRenameTyp PCUICWfUniverses PCUICValidityCase PCUICValidityCtor
      PCUICCongrRight PCUICProjTypeValid PCUICWeakeningTyp
      PCUICClosed
+     PCUICInstConv
      PCUICConstructSpine.
 
 From Stdlib Require Import ssreflect ssrbool.
@@ -152,6 +153,174 @@ Proof using All.
     as (_ & sT & hsT & _). cbn in hsT.
   rewrite heq in hsT.
   exact (it_mkProd_or_LetIn_wf_local _ _ _ _ hsT).
+Qed.
+
+Lemma assumption_context_len {Ξ : context} :
+  assumption_context Ξ -> context_assumptions Ξ = #|Ξ|.
+Proof using Type. induction 1; cbn; [reflexivity|congruence]. Qed.
+
+Lemma context_subst_assumption_rev {Ξ args ss} :
+  assumption_context Ξ -> context_subst Ξ args ss -> ss = List.rev args.
+Proof using Type.
+  intros hass h. induction h.
+  - reflexivity.
+  - rewrite List.rev_app_distr. cbn. f_equal. apply IHh. now depelim hass.
+  - exfalso. now depelim hass.
+Qed.
+
+(** ** A context's own variables instantiate it
+
+    The parameter half of section 170's missing input.  Smashing does nothing to
+    a let-free context, so [PCUICProjTypeValid.spine_subst_smash_inv] already
+    says that such a context is instantiated by its OWN de Bruijn indices, and
+    [context_subst_assumption_rev] identifies the substitution it produces with
+    the reversed extended list.  Weakening underneath and lifting past an
+    extension then put it where a consumer meets it, the lift being the identity
+    on the context itself because the context is closed. *)
+Lemma smash_context_assumption_context (Δ : context) :
+  assumption_context Δ -> forall acc, smash_context acc Δ = acc ++ Δ.
+Proof using Type.
+  induction 1 as [|na t Δ0 h ih]; intro acc; cbn.
+  - now rewrite app_nil_r.
+  - rewrite ih. now rewrite -app_assoc.
+Qed.
+
+Lemma subslet_weaken_ctx {Γ Δ s Ξ} :
+  wf_local Σ Γ -> subslet Σ Δ s Ξ -> subslet Σ (Γ ,,, Δ) s Ξ.
+Proof using wfΣ.
+  intros wfΓ h. induction h; constructor; auto;
+    exact (weaken_ctx Γ wfΓ t0).
+Qed.
+
+Lemma subslet_to_extended_list_k {Γ} (Δ Ξ : context) :
+  assumption_context Δ -> closed_ctx Δ ->
+  wf_local Σ Δ -> wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ ,,, Ξ) ->
+  subslet Σ (Γ ,,, Δ ,,, Ξ) (List.rev (to_extended_list_k Δ #|Ξ|)) Δ.
+Proof using wfΣ.
+  intros hass hcl wfΔ wfΓ wfΞ.
+  pose proof (sp := spine_subst_smash_inv Δ wfΔ).
+  rewrite (smash_context_assumption_context Δ hass []) in sp. cbn in sp.
+  destruct sp as [_ _ hcs0 h0].
+  assert (eext : extended_subst Δ 0 = List.rev (to_extended_list Δ))
+    by exact (context_subst_assumption_rev hass hcs0).
+  rewrite eext in h0.
+  pose proof (h1 := subslet_weaken_ctx wfΓ h0).
+  pose proof (h2 := subslet_lift (Γ ,,, Δ) Ξ _ Δ wfΞ h1).
+  rewrite (closed_ctx_lift #|Ξ| 0 Δ hcl) map_rev in h2.
+  rewrite -(Nat.add_0_r #|Ξ|) to_extended_list_k_lift.
+  exact h2.
+Qed.
+
+(** ** The index half
+
+    [subslet_app] glues a substitution for a telescope's outer block to one for
+    its inner block, and it asks for the inner block SUBSTITUTED by the outer
+    one.  The constructor's conclusion instantiates the parameters by their own
+    de Bruijn indices, so the outer block is [to_extended_list_k], and what the
+    index telescope then meets is a substitution of a context by its own
+    variables.  That is a LIFT: the telescope is closed over the parameters, so
+    every variable it mentions is replaced by itself, displaced by whatever the
+    substitution was lifted past.  With that identity [cstr_indices_spine]
+    (section 164), which is stated over the LIFTED telescope, fits [subslet_app]
+    exactly, and the constructor's conclusion gets its spine substitution. *)
+Lemma idsn_cons_lift n : tRel 0 :: map (lift0 1) (idsn n) = idsn (S n).
+Proof using Type.
+  induction n as [|n ih]; [reflexivity|].
+  cbn [idsn]. rewrite map_app app_comm_cons ih. reflexivity.
+Qed.
+
+Lemma reln_alt_idsn (Δ : context) :
+  assumption_context Δ -> reln_alt 0 Δ = idsn #|Δ|.
+Proof using Type.
+  induction 1 as [|na t Δ0 h ih]; [reflexivity|].
+  cbn [reln_alt length decl_body vass].
+  rewrite -(idsn_cons_lift #|Δ0|) -ih. f_equal.
+  now rewrite -(reln_alt_lift 1 0 Δ0).
+Qed.
+
+Lemma rev_to_extended_list_idsn (Δ : context) :
+  assumption_context Δ -> List.rev (to_extended_list Δ) = idsn #|Δ|.
+Proof using Type.
+  intro hass.
+  rewrite /to_extended_list /to_extended_list_k reln_alt_eq app_nil_r
+    List.rev_involutive.
+  exact (reln_alt_idsn Δ hass).
+Qed.
+
+(** A context's own variables act as the identity on anything the context
+    closes, at any depth: below the depth the substitution is not reached, and
+    above it every index is replaced by itself, shifted back by the depth. *)
+Lemma subst_idsn_id_k m n t : closedn (m + n) t -> subst (idsn m) n t = t.
+Proof using Type.
+  intro hcl.
+  assert (hext : forall x, x < m + n -> (⇑^n (idsn m ⋅n ids)) x = ids x).
+  { intros x hx. rewrite /Upn.
+    destruct (Nat.ltb_spec x n) as [hlt|hge].
+    - exact (subst_idsn_consn_lt hlt).
+    - assert (hle : #|idsn n| <= x) by (len; lia).
+      rewrite (subst_consn_ge hle) idsn_length.
+      rewrite /subst_compose (subst_idsn_consn_lt (i := x - n) (n := m)); [lia|].
+      rewrite /shiftk /ids. cbn. f_equal. lia. }
+  rewrite subst_inst -{2}(subst_ids t).
+  exact (inst_ext_closed _ _ _ _ hext hcl).
+Qed.
+
+Lemma subst_to_extended_list_id (Δ : context) n t :
+  assumption_context Δ -> closedn (#|Δ| + n) t ->
+  subst (List.rev (to_extended_list Δ)) n t = t.
+Proof using Type.
+  intros hass hcl.
+  rewrite (rev_to_extended_list_idsn Δ hass).
+  exact (subst_idsn_id_k #|Δ| n t hcl).
+Qed.
+
+Lemma subst_context_to_extended_list_id (Δ Ξ : context) :
+  assumption_context Δ -> closedn_ctx #|Δ| Ξ ->
+  subst_context (List.rev (to_extended_list Δ)) 0 Ξ = Ξ.
+Proof using Type.
+  intro hass. induction Ξ as [|d Ξ ih]; [reflexivity|].
+  rewrite closedn_ctx_cons => /andb_and [hΞ hd].
+  rewrite subst_context_snoc (ih hΞ) Nat.add_0_r.
+  f_equal. destruct d as [na bo ty].
+  rewrite /subst_decl /map_decl /=. cbn in hd.
+  move: hd => /andb_and [hb hty]. cbn in hb, hty.
+  rewrite (subst_to_extended_list_id Δ #|Ξ| ty hass hty).
+  destruct bo as [b|]; cbn in hb |- *; [|reflexivity].
+  now rewrite (subst_to_extended_list_id Δ #|Ξ| b hass hb).
+Qed.
+
+(** The identity the gluing needs, in the shape [subslet_app] asks for. *)
+Lemma subst_context_to_extended_list_k_lift (Δ Ξ : context) k :
+  assumption_context Δ -> closedn_ctx #|Δ| Ξ ->
+  subst_context (List.rev (to_extended_list_k Δ k)) 0 Ξ = lift_context k 0 Ξ.
+Proof using Type.
+  intros hass hcl.
+  pose proof (h := distr_lift_subst_context k 0 (List.rev (to_extended_list Δ)) Ξ).
+  rewrite (subst_context_to_extended_list_id Δ Ξ hass hcl) in h.
+  assert (hlen : #|List.rev (to_extended_list Δ)| = #|Δ|)
+    by (len; now rewrite assumption_context_len).
+  rewrite hlen Nat.add_0_r (closed_ctx_lift k #|Δ| Ξ hcl) in h.
+  rewrite h. f_equal. rewrite map_rev. f_equal.
+  now rewrite -{1}(Nat.add_0_r k) to_extended_list_k_lift.
+Qed.
+
+(** An assumption context is instantiated by any list of the right length, the
+    substitution being the reversal.  This is the converse of
+    [context_subst_assumption_rev], and it is what presents the parameter block
+    of the constructor's conclusion as a [context_subst]. *)
+Lemma context_subst_assumption {Δ : context} {args} :
+  assumption_context Δ -> #|args| = #|Δ| ->
+  context_subst Δ args (List.rev args).
+Proof using Type.
+  induction Δ as [|d Δ ih] in args |- *; intros hass hlen.
+  - destruct args; cbn in hlen; [constructor|discriminate].
+  - destruct args as [|a args _] using rev_case.
+    + cbn in hlen. discriminate.
+    + destruct d as [na [b|] ty].
+      * exfalso. depelim hass.
+      * rewrite List.rev_app_distr. cbn [List.rev app].
+        constructor. apply ih; [now depelim hass|].
+        rewrite length_app in hlen. cbn in hlen. lia.
 Qed.
 
 End TelescopeWfLocal.
@@ -1396,19 +1565,6 @@ Qed.
 (** Two small readings of [assumption_context]: a context with no definitions
     has as many assumptions as declarations, and a [context_subst] over one is
     just the reversed spine. *)
-Lemma assumption_context_len {Ξ : context} :
-  assumption_context Ξ -> context_assumptions Ξ = #|Ξ|.
-Proof using Type. induction 1; cbn; [reflexivity|congruence]. Qed.
-
-Lemma context_subst_assumption_rev {Ξ args ss} :
-  assumption_context Ξ -> context_subst Ξ args ss -> ss = List.rev args.
-Proof using Type.
-  intros hass h. induction h.
-  - reflexivity.
-  - rewrite List.rev_app_distr. cbn. f_equal. apply IHh. now depelim hass.
-  - exfalso. now depelim hass.
-Qed.
-
 (** The spine of a constructor application substitutes into the branch context
     at the CASE's parameters and instance, and the two substitutions, the
     constructor's and the case's, are related.  This is the first component of
@@ -2807,47 +2963,69 @@ Proof using wfΣ.
     exact (type_LetIn_sort hj h).
 Qed.
 
-(** ** A context's own variables instantiate it
+(** ** The constructor's conclusion over the inductive's telescope
 
-    The parameter half of section 170's missing input.  Smashing does nothing to
-    a let-free context, so [PCUICProjTypeValid.spine_subst_smash_inv] already
-    says that such a context is instantiated by its OWN de Bruijn indices, and
-    [context_subst_assumption_rev] identifies the substitution it produces with
-    the reversed extended list.  Weakening underneath and lifting past an
-    extension then put it where a consumer meets it, the lift being the identity
-    on the context itself because the context is closed. *)
-Lemma smash_context_assumption_context (Δ : context) :
-  assumption_context Δ -> forall acc, smash_context acc Δ = acc ++ Δ.
-Proof using Type.
-  induction 1 as [|na t Δ0 h ih]; intro acc; cbn.
-  - now rewrite app_nil_r.
-  - rewrite ih. now rewrite -app_assoc.
-Qed.
-
-Lemma subslet_weaken_ctx {Γ Δ s Ξ} :
-  wf_local Σ Γ -> subslet Σ Δ s Ξ -> subslet Σ (Γ ,,, Δ) s Ξ.
+    Gluing the two halves.  The conclusion's spine is the parameters' own
+    variables followed by the declared indices, and the inductive's telescope is
+    the parameters followed by the indices, so the substitution [subslet_app]
+    builds is the declared indices' substitution on top of the reversed extended
+    list.  The parameter half is [subslet_to_extended_list_k], the index half is
+    [cstr_indices_spine], and they meet because substituting a context by its own
+    variables is the lift that [cstr_indices_spine] already carries.  This is the
+    input that sorts the conclusion, and through it the scrutinee's entry of the
+    predicate context (sections 169 to 171). *)
+Theorem cstr_concl_spine {ind k mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl) ->
+  ∑ σ,
+    context_subst (ind_params mdecl ,,, ind_indices idecl)
+      (to_extended_list_k (ind_params mdecl) #|cstr_args cdecl|
+         ++ cstr_indices cdecl) σ
+    × subslet (Σ.1, ind_universes mdecl)
+        (arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+           ,,, cstr_args cdecl)
+        σ (ind_params mdecl ,,, ind_indices idecl).
 Proof using wfΣ.
-  intros wfΓ h. induction h; constructor; auto;
-    exact (weaken_ctx Γ wfΓ t0).
+  intros declc wfΞ hassp.
+  (* the two closedness facts, from the standing well formedness *)
+  pose proof (hcl := closed_wf_local (Σ := (Σ.1, ind_universes mdecl)) wfΣ wfΞ).
+  rewrite closedn_ctx_app in hcl.
+  move: hcl => /andb_and [hclp hcli]. rewrite Nat.add_0_l in hcli.
+  (* the parameters alone are well formed *)
+  pose proof (wfp := wfΞ).
+  apply All_local_env_app_inv in wfp as [wfp _].
+  (* the two halves *)
+  pose proof (sp := subslet_to_extended_list_k
+                      (Σ := (Σ.1, ind_universes mdecl))
+                      (Γ := arities_context (ind_bodies mdecl))
+                      (ind_params mdecl) (cstr_args cdecl)
+                      hassp hclp wfp (wf_arities_context declc.p1.p1)
+                      (ctor_decl_wf_local declc)).
+  destruct (cstr_indices_spine declc wfΞ) as (σi & hcsi & hsli).
+  assert (hlensi : #|σi| = #|ind_indices idecl|).
+  { pose proof (h := context_subst_length hcsi). len in h. exact (eq_sym h). }
+  assert (hlenp : #| to_extended_list_k (ind_params mdecl) #|cstr_args cdecl| |
+                  = context_assumptions (ind_params mdecl)).
+  { rewrite /to_extended_list_k. len. }
+  exists (σi ++ List.rev (to_extended_list_k (ind_params mdecl) #|cstr_args cdecl|)).
+  split.
+  - (* the [context_subst], one block at a time *)
+    apply context_subst_app_inv.
+    rewrite (skipn_all_app_eq _ _ _ (eq_sym hlensi))
+      (firstn_app_left _ _ _ (eq_sym hlensi)).
+    rewrite (firstn_app_left _ _ _ (eq_sym hlenp))
+      (skipn_all_app_eq _ _ _ (eq_sym hlenp)).
+    split.
+    + rewrite (subst_context_to_extended_list_k_lift (ind_params mdecl)
+                 (ind_indices idecl) #|cstr_args cdecl| hassp hcli).
+      exact hcsi.
+    + apply (context_subst_assumption hassp).
+      rewrite hlenp. exact (assumption_context_len hassp).
+  - (* and the [subslet], the same way *)
+    apply subslet_app; [|exact sp].
+    rewrite (subst_context_to_extended_list_k_lift (ind_params mdecl)
+               (ind_indices idecl) #|cstr_args cdecl| hassp hcli).
+    exact hsli.
 Qed.
-
-Lemma subslet_to_extended_list_k {Γ} (Δ Ξ : context) :
-  assumption_context Δ -> closed_ctx Δ ->
-  wf_local Σ Δ -> wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ ,,, Ξ) ->
-  subslet Σ (Γ ,,, Δ ,,, Ξ) (List.rev (to_extended_list_k Δ #|Ξ|)) Δ.
-Proof using wfΣ.
-  intros hass hcl wfΔ wfΓ wfΞ.
-  pose proof (sp := spine_subst_smash_inv Δ wfΔ).
-  rewrite (smash_context_assumption_context Δ hass []) in sp. cbn in sp.
-  destruct sp as [_ _ hcs0 h0].
-  assert (eext : extended_subst Δ 0 = List.rev (to_extended_list Δ))
-    by exact (context_subst_assumption_rev hass hcs0).
-  rewrite eext in h0.
-  pose proof (h1 := subslet_weaken_ctx wfΓ h0).
-  pose proof (h2 := subslet_lift (Γ ,,, Δ) Ξ _ Δ wfΞ h1).
-  rewrite (closed_ctx_lift #|Ξ| 0 Δ hcl) map_rev in h2.
-  rewrite -(Nat.add_0_r #|Ξ|) to_extended_list_k_lift.
-  exact h2.
-Qed.
-
 End ChainProdInj.
