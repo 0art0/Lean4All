@@ -8654,6 +8654,144 @@ this particular chain, not about chains.
 
 ---
 
+## 169. The finish line, located exactly
+
+Continuing section 168. The chain that stands between the scrutinee's entry and
+the end is a REDUCTION, and reductions collapse:
+
+  * `cumul_of_whred`: a `whred` between typed terms IS a conversion, at the type
+    the subject has. Each step is (O2), `Whred1CumulSpecAtStatement`, and subject
+    reduction (O1) carries the type to the next, so the index NEVER MOVES and
+    `cumul_Trans` composes. That is exactly why a reduction collapses and a chain
+    does not: a chain's steps carry sorts of their own, a reduction's steps are
+    all at the subject's one type. Both statements are named open statements of
+    this development and both are taken as explicit hypotheses OF THE LEMMA, not
+    of the file's section, so the file's debt is unchanged; (O1) is moreover
+    derived, not assumed, from the hypotheses this file already carries
+    (`whred1_sr_from_named_debt`).
+
+**What the scrutinee's entry now reduces to, and it is one sort.** Write `T0` for
+the type the constructor's arity spine ends at, `T0'` for its weak head normal
+form, which `arity_spine_whred_concl` exhibits as `mkApps (tInd ind u) (map
+(subst0 s) l)`, and `A` for the ambient type `mkApps (tInd ind u') args'`. Then:
+
+  * `T0'` and `A` are two applications of `tInd` at comparable instances whose
+    SPINES `construct_ind_spine_conv` already relates. `cumul_Ind` compares the
+    heads, `conv_arity_spine_of_conv_subslet` (section 158) walks the spines down
+    the inductive's telescope, which the standing restriction makes let-free, and
+    the `arity_spine` it needs is `arity_spine_it_mkProd_or_LetIn_sort` at the
+    `spine_subst` the relation's own `subslet` gives, `ind_type_arity` putting
+    the arity in telescope form. So `T0' ≤ A : tSort sI` is reachable with what is
+    already proved, and `A : tSort sI` comes for free from it by
+    `cumulSpec0_typing`. The sort at which the two are compared does not have to
+    be prescribed: `cumul_Cumul` quantifies over it.
+  * `T0 ≤ T0'` is `cumul_of_whred`, at any type of `T0`.
+
+**The one thing missing is that those two are at the SAME sort**, that is
+`Σ ;;; Γ |- T0 : tSort sI`. Validity gives `T0` some sort, and the congruence
+gives `T0' ≤ A` at the inductive's; the typed conversion has no principality to
+reconcile them, and `T0` reduces TO `T0'`, so subject reduction is the wrong way
+round. What would settle it is a sorting of `T0` at the inductive's own sort,
+which is available in principle where `T0` is built: `T0` is a let-only telescope
+over `mkApps (tInd ind u) l'` (`arity_spine_ind_concl`), and `type_LetIn_sort`
+carries a sort through a let unchanged, so it suffices to sort that applied
+inductive under the telescope. `arity_spine_ind_concl` records only the LENGTH of
+`l'`; strengthening it to carry a `typing_spine` for `l'` over
+`idecl.(ind_type)@[u]` would give the sort, and it is the same strengthening that
+`arity_spine_whred_concl` already performs for the SUBSTITUTION.
+
+So the second component is one strengthening of `PCUICIndSpine.arity_spine_ind_concl`
+away, and everything else for it is proved.
+
+---
+
+## 170. The strengthening of `arity_spine_ind_concl`
+
+Section 169's strengthening is proved, in the form the scrutinee's entry wants.
+
+  * `arity_spine_ind_concl_sorted`: the residual conclusion is sorted at THE SAME
+    SORT the original was. `PCUICIndSpine.arity_spine_ind_concl` records the
+    residual telescope and the LENGTH of the residual spine; the sort costs
+    nothing more, because each step of the walk substitutes the telescope's
+    outermost declaration away and the substitution theorem carries a sorting
+    through unchanged, `tSort s` being closed. The `subslet` each step needs is
+    the singleton the `arity_spine` constructor already carries, `subslet_def_tip`
+    at a let and `subslet_ass_tip` at an assumption.
+  * `it_mkProd_or_LetIn_sort_letonly`: a telescope with NO ASSUMPTIONS is sorted
+    at its body's sort. A product would raise the sort and a let does not, which
+    is `PCUICValidity.type_LetIn_sort`; and the residual telescope has no
+    assumptions exactly when the spine is exhausted, which is what
+    `arity_spine_ind_concl` counts.
+
+Together: given the constructor's conclusion sorted at `s` under its own
+telescope, the type `T0` the spine ends at is sorted at `s`, and section 169's
+two conversions then compose at `s`.
+
+**One input remains, and it is the last one.** The two must meet at the
+INDUCTIVE's sort, because that is where `cumul_Ind` and the spine congruence run,
+so what is needed is
+
+    Σ ;;; Γ ,,, Δ |- mkApps (tInd ind u) l : tSort (ind_sort idecl)@[u]
+
+with `Δ` the constructor's telescope and `l` its conclusion's spine. Inverting
+`on_ctype`'s sorting of `cstr_type` does NOT give it: it gives some sort of its
+own, and it would need `letin_sort_inv` to get past the argument context's lets.
+The right route is the direct one, `type_arity_spine` at `type_Ind` and
+`arity_spine_it_mkProd_or_LetIn_sort`, which asks for a `spine_subst` of `l` over
+the inductive's telescope in `Γ ,,, Δ`. Under the standing restriction that
+telescope is let-free, so the `context_subst` half is `mk_ctx_subst_spec` at the
+length `construct_ind_spine_conv` already carries; the `subslet` half is the
+constructor's conclusion applying its own inductive correctly, whose index block
+is `cstr_indices_spine` (section 164) and whose parameter block is the statement
+that `to_extended_list_k` is a substitution for the context it enumerates,
+upstream's `spine_subst_to_extended_list_k`, which this branch does not have and
+which for an assumption context is `type_Rel` and `nth_error` bookkeeping.
+
+That is the whole of what `branch_spine_subst_stmt` is still waiting on.
+
+---
+
+## 171. A context's own variables instantiate it
+
+The parameter half of section 170's missing input is proved, and cheaply, by
+noticing that this branch already has the fact in a disguised form.
+
+  * `smash_context_assumption_context`: smashing does NOTHING to a let-free
+    context. The accumulator has to be generalised, and then it is six lines.
+  * `subslet_weaken_ctx`: a substitution list survives an ambient context
+    underneath, by `weaken_ctx` at each entry.
+  * `subslet_to_extended_list_k`: a let-free CLOSED context is instantiated by
+    its own de Bruijn indices, at any depth.
+    `PCUICProjTypeValid.spine_subst_smash_inv` already says a context is
+    instantiated by the extended list of its SMASHING, which for a let-free
+    context is itself; `context_subst_assumption_rev` (section 154) identifies
+    the substitution it produces with the reversed extended list, since a
+    `context_subst` over a let-free context is the reversed spine; and
+    `subslet_lift` puts it past an extension, the lift being the identity on the
+    context because the context is closed (`closed_ctx_lift`) and on the list
+    because it is `to_extended_list_k_lift`.
+
+Upstream this is `PCUICSpine.spine_subst_to_extended_list_k`, which this branch
+does not have; going through the smashing avoids the `all_rels` development that
+proof rests on, and avoids proving that the identity substitution is the identity,
+which has no lemma here and would be a term induction over every constructor.
+
+**What is left of the input**, and it is the index half glued to this one. The
+`spine_subst` of the constructor's conclusion over the inductive's telescope
+splits by `subslet_app` into the parameter block, which is the lemma above at
+`Δ := (ind_params mdecl)@[u]` and `Ξ := ` the argument block, and the index
+block, which is `cstr_indices_spine` (section 164) moved from the DECLARATION's
+environment to `Γ ,,, Δ`. That move is the one remaining computation: it
+instantiates at `u` and substitutes by the substitution that is the CONTEXT'S OWN
+VARIABLES on the parameters and arguments and `inds` on the arities, which
+`subslet_to_extended_list_k` and `PCUICValidityCtor.subslet_inds` now both supply,
+glued by `subslet_app`; what it then needs is that substituting a context's own
+variables acts as a lift, so that the index telescope comes back as
+`subst_context (List.rev (parameter block of the spine)) 0 ((ind_indices idecl)@[u])`,
+which is the shape `subslet_app` asks for.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
