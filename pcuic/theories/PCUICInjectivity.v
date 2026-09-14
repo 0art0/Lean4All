@@ -235,7 +235,25 @@
     at the argument retyped along that step's own domain comparison, by the
     same [cumulSpec0_subst0_sort] section 8 uses.  No context ever moves.
     That is [chain_prod_inst], and it is the whole of the conversion content;
-    [telescope_walk] beside it mentions no conversion at all. *)
+    [telescope_walk] beside it mentions no conversion at all.
+
+    ** 7. Where it stops, in section 10
+
+    Section 10 is about (O8) at types, [SpecImpliesAlgoTypeStatement], and it
+    does NOT prove it.  What it proves is that Property 1 is exactly the head
+    DISPATCH of the [conv_whnf] step that statement reduces to, and it closes
+    the one branch that needs nothing else: [sort_chain_leq_of_inj] proves
+    [sort_chain_leq], which Conversion/PCUICWhnfTypeShape.v calls the whole of
+    what [cd_Sort] costs, and [cd_Sort_of_inj] closes that branch outright.
+
+    The other three branches each need one further thing, and they are the
+    three properties the reference lists BESIDE Property 1: a termination
+    measure at [cd_Prod] (deep normalisation, its Property 11, stronger than
+    the [Acc (cored Σ Γ)] of PCUICSN.v and not constructible from it without
+    the position order of upstream's safechecker), (O8) for TERMS at
+    [cd_Ind]'s argument spine (so the restriction to types is not
+    self-contained), and completeness of neutral comparison at [cd_ne_type]
+    (its Property 7).  The comment at section 10 spells each out. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -1349,3 +1367,133 @@ Proof using hrel hInj hO2 hWhnf gaps.
 Qed.
 
 End TelescopeChainEnv.
+
+(* ========================================================================== *)
+(** * 10. Towards (O8) at types: what Property 1 closes, and what it does not *)
+(*                                                                            *)
+(*  [SpecImpliesAlgoTypeStatement] of Conversion/PCUICOpenStatements.v is (O8) *)
+(*  restricted to two TYPES compared at a sort:                                *)
+(*                                                                            *)
+(*    forall Γ pb A B s, wf_local Σ Γ ->                                       *)
+(*      Σ ;;; Γ ⊢ A ≤S[pb] B : tSort s -> Σ ;;; Γ ⊢ A ≤A[pb] B : tSort s       *)
+(*                                                                            *)
+(*  Every algorithmic derivation is a [cc_red], so the proof reduces the type  *)
+(*  and both sides to weak head normal form and then has to produce a          *)
+(*  [conv_whnf] comparison of the two normal forms.  Property 1 is EXACTLY the *)
+(*  head dispatch of that step: it says which of the four rules applies, and   *)
+(*  it rules out the other twenty-odd.  What it does not supply is what each   *)
+(*  of the four branches then needs, and those are three different things,     *)
+(*  each named as its own property in the reference.                           *)
+(*                                                                            *)
+(*  - [tca_Sort], the [cd_Sort] branch, is CLOSED here.  Beyond the shape it   *)
+(*    needs only the re-indexing bound [compare_sort Σ Cumul (Sort.super s') S]*)
+(*    and that is [sort_chain_leq] of Conversion/PCUICWhnfTypeShape.v, which   *)
+(*    that file calls the whole of what [cd_Sort] costs.  Section 10a proves   *)
+(*    it from Property 1, by the same chain propagation as sections 7 and 9,   *)
+(*    and section 10b closes the branch.                                       *)
+(*                                                                            *)
+(*  - [tca_Prod], the [cd_Prod] branch, needs the statement AT THE COMPONENTS: *)
+(*    the domains and the codomain are types compared at sorts, so the         *)
+(*    recursion stays inside the statement, but it is a recursion and it needs *)
+(*    a TERMINATION MEASURE.  The components are subterms of the NORMAL FORMS  *)
+(*    and not of the subjects, so [Acc (cored Σ Γ)] of PCUICSN.v does not      *)
+(*    order them: a reduct is [cored]-smaller and a subterm is not, and the    *)
+(*    two cannot be combined lexicographically because taking a subterm        *)
+(*    changes the term the first component is about.  The measure that does    *)
+(*    work keeps the WHOLE term fixed and descends a POSITION inside it, which *)
+(*    is upstream's [R_aux] of safechecker/PCUICSafeConversion.v over          *)
+(*    PCUICPosition.v, and neither is on this branch.  This is Property 11,    *)
+(*    deep normalisation, of the reference: it is a strictly stronger          *)
+(*    assumption than [NormalizationIn] and the reference lists it separately  *)
+(*    from Property 1 for this reason.                                         *)
+(*                                                                            *)
+(*  - [tca_Ind], the [cd_Ind] branch, needs (O8) for TERMS, so the restriction *)
+(*    to types is NOT self-contained.  [cd_Ind] compares the two argument      *)
+(*    spines by [conv_spine] at the checking layer, against the declared arity *)
+(*    [idecl.(ind_type)@[u]], and the arity's successive domains are arbitrary *)
+(*    types, not sorts.  [tca_Ind] delivers those comparisons at the           *)
+(*    specification, so closing the branch is (O8) at each of them.            *)
+(*                                                                            *)
+(*  - [tca_ne], the [cd_ne_type] branch, needs COMPLETENESS OF NEUTRAL         *)
+(*    COMPARISON: the rule asks for [Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M], and what is  *)
+(*    available is [Σ ;;; Γ ⊢ t ≤S[Conv] u : tSort S].  That is Property 7 of  *)
+(*    the reference (Property 9 at positive types), which that paper proves    *)
+(*    separately from Property 1 and observes is the one its logical relation  *)
+(*    does not give directly at negative types.                                *)
+(*                                                                            *)
+(*  So (O8) at types is not reachable from Property 1 alone, and the three     *)
+(*  things missing are exactly the three the reference names beside it.  What  *)
+(*  Property 1 does contribute is the dispatch and the whole of the sort       *)
+(*  branch, and that is what this section proves.                              *)
+(* ========================================================================== *)
+
+Section SortChain.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+(** ** 10a. [sort_chain_leq]
+
+    A chain out of a sort stays at a sort, and the bound accumulates.  Same
+    propagation as [lam_type_whred_prod] of section 7 and [chain_prod_inst] of
+    section 9: the no-confusion half of Property 1 carries the shape across
+    each step, and here the INJECTIVITY half carries the order relation along
+    with it, which is why the conclusion is a bound and not merely a shape. *)
+Lemma sort_chain_whnf {Γ s0 T} (ch : sort_chain Σ Γ s0 T) :
+  ∑ sx, whred (Σ := Σ) Γ T (tSort sx) × compare_sort Σ Cumul s0 sx.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  induction ch as [|A B s ch IH hc].
+  - exists s0. split; [exact (whred_refl Γ _)|reflexivity].
+  - destruct IH as [sa [rA cs]].
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [A' [B' [rA' [wA [rB [wB ag]]]]]].
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rA' wA rA (whnf_tSort Σ Γ sa)).
+    subst A'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 [e2 cs2]]]]. noconf e1. subst B'.
+      exists s2. split; [exact rB|]. etransitivity; [exact cs|exact cs2].
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]]. discriminate e1.
+    + destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+      exfalso. exact (tSort_not_mkApps_tInd e1).
+    + destruct H as [hne _]. exfalso. exact (whne_tSort_False hne).
+Qed.
+
+Theorem sort_chain_leq_of_inj : @sort_chain_leq cf Σ.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ s0 S ch.
+  destruct (sort_chain_whnf ch) as [sx [r cs]].
+  pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                     r (whnf_tSort Σ Γ sx)
+                     (whred_refl Γ (tSort S)) (whnf_tSort Σ Γ S)).
+  noconf e. exact cs.
+Qed.
+
+(** ** 10b. The [cd_Sort] branch of (O8) at types, closed
+
+    Two weak head normal TYPES that are both sorts are related by the
+    algorithmic rule outright: the comparison of the two sorts is Property 1's
+    injectivity half, and the re-indexing bound the rule carries is
+    [sort_chain_leq_of_inj] read at the sorting of each side, through
+    [typing_sort_type] of Conversion/PCUICWhnfTypeShape.v. *)
+Theorem cd_Sort_of_inj {Γ pb s0 s1 S} :
+  Σ ;;; Γ |- tSort s0 : tSort S ->
+  Σ ;;; Γ |- tSort s1 : tSort S ->
+  Σ ;;; Γ ⊢ tSort s0 ≤S[pb] tSort s1 : tSort S ->
+  Σ ;;; Γ ⊢ tSort s0 ≤D[pb] tSort s1 : tSort S.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros h0 h1 hc.
+  apply cd_Sort.
+  - exact (typing_wf_local h0).
+  - exact (typing_sort_wf h0 s0 eq_refl).
+  - exact (typing_sort_wf h1 s1 eq_refl).
+  - exact (typing_wf_sort wfΣ h0).
+  - exact (inj_tSort hInj h0 h1 hc).
+  - exact (sort_chain_leq_of_inj Γ (Sort.super s1) S
+             (typing_sort_type h1 s1 eq_refl)).
+Qed.
+
+End SortChain.

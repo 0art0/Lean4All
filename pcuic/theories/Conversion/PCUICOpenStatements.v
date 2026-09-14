@@ -72,7 +72,16 @@
     without [no_sort_at_sProp] and without [letin_sort_inv], which
     [telescope_sorted] replaces for the telescopes this statement is about.
     Through [PCUICValidityFull.ind_params_of_telescope_chain] that also gives
-    [IndParamsStatement].
+    [IndParamsStatement].  A fourth, [sort_chain_leq_of_inj], PROVES
+    [sort_chain_leq].
+
+    It does NOT give [SpecImpliesAlgoTypeStatement], and the reason is
+    recorded at section 10 of that file: Property 1 is the head dispatch of
+    the [conv_whnf] step and nothing else, and the three branches it dispatches
+    to need three further things, a termination measure for [cd_Prod], (O8)
+    for TERMS at [cd_Ind]'s argument spine, and completeness of neutral
+    comparison at [cd_ne_type].  The [cd_Sort] branch is closed there, as
+    [cd_Sort_of_inj].
 
     Nine more could not be moved here, because their TEXT mentions a
     definition local to the file that assumes them, so lifting the statement
@@ -389,7 +398,12 @@ Local Open Scope type_scope.
 (*  sort_chain_leq                 Conversion/PCUICWhnfTypeShape.v (the whole *)
 (*                                 cost of reflexivity's [cd_Sort] AND        *)
 (*                                 [cd_Prod] branches, consumed by            *)
-(*                                 AlgoConvComplete as [hSortChain])          *)
+(*                                 AlgoConvComplete as [hSortChain]).         *)
+(*                                 PROVED in PCUICInjectivity.v as            *)
+(*                                 [sort_chain_leq_of_inj], from              *)
+(*                                 [TypeCtorInjStatement], (O2),              *)
+(*                                 [WhnfOfStatement], [relevance_exclusive]   *)
+(*                                 and [cumul_typing_gaps]                    *)
 (*                                                                            *)
 (*  How this list was produced, so it can be reproduced rather than trusted:  *)
 (*  every name bound by a [Context] anywhere in pcuic/theories was collected  *)

@@ -9555,6 +9555,63 @@ and `Conversion/PCUICChainProdInj.v` use it only for the two packagings of
 
 ---
 
+## 185. (O8) at types: what injectivity closes, and the three things it does not
+
+`SpecImpliesAlgoTypeStatement` is **not** proved, and this entry says exactly
+why, with the part that injectivity does close proved in section 10 of
+`PCUICInjectivity.v`.
+
+**What it reduces to.** Every algorithmic derivation is a `cc_red`, so the
+statement reduces the type index and both sides to weak head normal form and
+then has to produce a `conv_whnf` comparison of the two normal forms. Property
+1 IS the head dispatch of that step: it says which of the four rules applies
+and rules out the other twenty-odd. It supplies nothing else, and the four
+branches need three different further things.
+
+**Closed here: the `cd_Sort` branch.** Beyond the shape it needs only the
+re-indexing bound `compare_sort Σ Cumul (Sort.super s') S`, which is
+`sort_chain_leq` of `Conversion/PCUICWhnfTypeShape.v`, the statement that file
+calls the whole of what `cd_Sort` costs (and what `cd_Prod` costs in
+reflexivity, through `sort_of_product`). `sort_chain_leq_of_inj` proves it, by
+the same chain propagation as sections 181 and 183 with one difference worth
+naming: here the INJECTIVITY half of Property 1 does work, not just the
+no-confusion half. No-confusion carries "the weak head normal form is a sort"
+across each step; injectivity carries the `compare_sort` relation, and the
+bound accumulates by transitivity. `cd_Sort_of_inj` then closes the branch
+outright.
+
+**Not closed, one obstruction per branch, and each is a property the reference
+lists separately from Property 1:**
+
+* `cd_Prod` needs the statement AT THE COMPONENTS. The recursion stays inside
+  the statement, since domains and codomains are types compared at sorts, but
+  it needs a TERMINATION MEASURE, and `Acc (cored Σ Γ)` of `PCUICSN.v` is not
+  one. The components are subterms of the NORMAL FORMS, not of the subjects: a
+  reduct is `cored`-smaller and a subterm is not, and the two do not combine
+  lexicographically because taking a subterm changes the term the first
+  component is about. The measure that works keeps the whole term fixed and
+  descends a POSITION inside it, which is upstream's `R_aux` of
+  `safechecker/PCUICSafeConversion.v` over `PCUICPosition.v`; neither file is
+  on this branch. This is the reference's Property 11, deep normalisation,
+  which is strictly stronger than `NormalizationIn`.
+* `cd_Ind` needs (O8) for TERMS, so the restriction to types is not
+  self-contained. The rule compares the two argument spines by `conv_spine` at
+  the checking layer against the declared arity, and the arity's successive
+  domains are arbitrary types, not sorts. `tca_Ind` delivers those comparisons
+  at the specification, so closing the branch is (O8) at each of them.
+* `cd_ne_type` needs COMPLETENESS OF NEUTRAL COMPARISON: the rule asks for
+  `Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M` and what Property 1 gives is
+  `Σ ;;; Γ ⊢ t ≤S[Conv] u : tSort S`. That is the reference's Property 7
+  (Property 9 at positive types), which it proves separately and observes its
+  logical relation does not give directly at negative types.
+
+So the shape of the remaining debt matches the reference exactly: its
+Propositions about conversion checkers assume injectivity of type constructors
+AND deep normalisation AND the neutral completeness properties, and this
+development is missing the same three.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
