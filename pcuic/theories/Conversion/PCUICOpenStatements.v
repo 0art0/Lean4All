@@ -79,10 +79,12 @@
     [no_sort_at_sProp] (the [hSort] of five files) are PROVED,
     [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v follows at once
     from [arity_reach_not_sort], and three of the four instances of
-    [no_junk_at_ind] that Conversion/PCUICNoBlock.v uses are proved.  That
-    last statement as written is FALSE, its guard reading the HEAD of the
-    subject and so holding of a beta redex; section 11d of PCUICInjectivity.v
-    records the refutation and the one-premise repair, [whnf Σ Γ t].
+    [no_junk_at_ind] that Conversion/PCUICNoBlock.v uses are proved, and the
+    fourth in section 8b of that file, so the REPAIRED statement
+    [no_junk_at_whnf_ind] is proved outright.  [no_junk_at_ind] as written is
+    FALSE, its guard reading the HEAD of the subject and so holding of a beta
+    redex; section 11d of PCUICInjectivity.v records the refutation and the
+    one-premise repair, [whnf Σ Γ t].
 
     It does NOT give [SpecImpliesAlgoTypeStatement], and the reason is
     recorded at section 10 of that file: Property 1 is the head dispatch of

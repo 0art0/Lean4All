@@ -9672,6 +9672,52 @@ route.
 
 ---
 
+## 187. The fourth shape of `no_junk_at_ind`, and the invariant parameterised
+
+The last shape `Conversion/PCUICNoBlock.v` applies `no_junk_at_ind` to, an
+applied INDUCTIVE at an inductive type, is now proved as `no_tInd_at_ind`, and
+with it the repaired statement `no_junk_at_whnf_ind` is proved outright.
+
+**Section 8's invariant is parameterised rather than copied.** Section 186
+said the fourth shape was "section 182's argument at a sort codomain, a copy of
+section 182, left undone rather than duplicated". It is not a copy now:
+`arity_norm` becomes `tele_norm P`, the weak head normal form satisfies `P` or
+is a product every instance of whose codomain is again `tele_norm P`. All the
+generic argument asks of `P` is three things, and they are proved once per
+instance:
+
+* `P C` implies `C` is a weak head normal form;
+* `P` survives a substitution (this is what the telescope base case needs, at
+  the zeta step into a substituted telescope);
+* Property 1 carries `P` across an agreement, which is no-confusion read at
+  that shape.
+
+The two instances are the two `rigid_concl` shapes: `ind_concl` (section 8a,
+for `arity_reach_not_sort`) and `sort_concl` (section 8b, for this). The
+generic lemmas `tele_norm_inv`, `tele_norm_step`, `tele_norm_telescope`,
+`tele_norm_whnf` and `tele_norm_conv` are stated once. The telescope base case
+came out cleaner for it: where the old proof pushed the substitution into the
+inductive spine by hand with `subst_mkApps`, the generic one hands it to
+`hPsubst`.
+
+**The fourth shape.** `ind_spine_type` is `ctor_spine_type` of
+`Conversion/PCUICTypeShape.v` at the other head: the closure of the declared
+arities under the two moves `type_App` and `type_Cumul` make. Its inversion,
+`typing_ind_spine_type`, is `typing_ctor_spine_type` line for line, with
+`ind_clash` for `ctor_clash`. `PCUICIndSpine.ind_type_arity` says the declared
+arity instantiated is a telescope over a SORT, so `tele_norm sort_concl` is the
+invariant, and a term whose weak head normal form is a sort or a product is not
+an applied inductive.
+
+**The repair, discharged.** `whnf_ind_junk_shape` says a weak head normal form
+whose head is one of the four IS one of the four: the neutral case is excluded
+because all four heads are `whnf_former`s, and the constructor spine,
+cofixpoint spine and primitive cases by their own heads. With the four lemmas
+that gives `no_junk_at_whnf_ind`, which is `no_junk_at_ind` with the one
+premise that repairs it.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

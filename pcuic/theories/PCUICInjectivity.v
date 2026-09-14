@@ -197,6 +197,10 @@
     codomain is again one", which is classification of normal forms for the
     one class of types this family produces.
 
+    The invariant is parameterised by the codomain, [tele_norm P], because the
+    same argument is needed at a SORT codomain in section 8b, where it gives
+    the last shape of [no_junk_at_ind].
+
     It costs one input beyond section 7's: the substitution congruence for the
     specification conversion at a sort index, [cumulSpec0_subst0_sort] of
     Conversion/PCUICAlgoConvSubst.v, which moves [tca_Prod]'s codomain
@@ -272,9 +276,11 @@
       five files, where again it is the INJECTIVITY half that does the work:
       the chain accumulates a [compare_sort Σ Cumul] out of [Sort.super s],
       and no [sType] is below [Sort.sProp];
-    - three of the four instances of [no_junk_at_ind] that
-      Conversion/PCUICNoBlock.v actually uses.  That statement as written is
-      FALSE, and section 11d says why and what the one-premise repair is. *)
+    - [no_junk_at_ind] of Conversion/PCUICNoBlock.v, once REPAIRED.  That
+      statement as written is FALSE, its guard reading the HEAD of the subject
+      and so holding of a beta redex; section 11d says why, and proves the
+      repair, [no_junk_at_whnf_ind], from the four shapes, three of them there
+      and the fourth in section 8b. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -868,12 +874,18 @@ End ProdNotSort.
 (*                                                                            *)
 (*  ** The invariant                                                           *)
 (*                                                                            *)
-(*  [arity_norm Σ Γ T]: the weak head normal form of [T] is an applied         *)
-(*  inductive, or it is a product every instance of whose codomain is again    *)
-(*  [arity_norm].  This is "types classify normal forms" for the one class of  *)
-(*  types this family produces, stated as an inductive rather than as a        *)
-(*  recursive function because the recursion is on the derivation and not on   *)
-(*  the term.                                                                  *)
+(*  [tele_norm P Σ Γ T]: the weak head normal form of [T] satisfies [P], or it *)
+(*  is a product every instance of whose codomain is again [tele_norm P].      *)
+(*  This is "types classify normal forms" for the classes of types these       *)
+(*  families produce, stated as an inductive rather than as a recursive        *)
+(*  function because the recursion is on the derivation and not on the term.   *)
+(*                                                                            *)
+(*  It is PARAMETERISED by the codomain because two instances are needed, and  *)
+(*  they are the two [rigid_concl] shapes: [ind_concl] here, for               *)
+(*  [arity_reach_not_sort], and [sort_concl] in section 8b, for the last shape *)
+(*  of [no_junk_at_ind].  All the generic argument asks of [P] is three        *)
+(*  things: that it is a weak head normal form, that it survives a             *)
+(*  substitution, and that Property 1 carries it across an agreement.          *)
 (*                                                                            *)
 (*  It is NOT [ind_arity_upto] of Conversion/PCUICTypeShape.v: that one        *)
 (*  relates [T] to a SYNTACTIC telescope through a [Chain], which is why it    *)
@@ -897,92 +909,34 @@ End ProdNotSort.
 (*  through [ind_arity_upto_not_sort]; this one goes through neither.          *)
 (* ========================================================================== *)
 
-(** The weak head normal form of [T] is a telescope-shaped type: an applied
-    inductive, or a product whose codomain is again one at every instance. *)
-Inductive arity_norm {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
-  : term -> Type :=
-| an_ind T i u l :
-    whred (Σ := Σ) Γ T (mkApps (tInd i u) l) -> arity_norm Σ Γ T
-| an_prod T na A B :
-    whred (Σ := Σ) Γ T (tProd na A B) ->
-    (forall a, Σ ;;; Γ |- a : A -> arity_norm Σ Γ (B {0 := a})) ->
-    arity_norm Σ Γ T.
+(** The invariant, parameterised by the CODOMAIN the telescope ends at.  Two
+    instances are used, and they are the two [rigid_concl] shapes: a telescope
+    over an applied INDUCTIVE (section 8a, for [arity_reach_not_sort]) and a
+    telescope over a SORT (section 8b, for the last instance of
+    [no_junk_at_ind]).  Everything between the definition and the two
+    instantiations is the same argument, so it is made once. *)
+Definition ind_concl (C : term) : Type := ∑ i u l, C = mkApps (tInd i u) l.
+Definition sort_concl (C : term) : Type := ∑ s, C = tSort s.
 
-Section CtorSpineNotSort.
+Inductive tele_norm {cf : checker_flags} (P : term -> Type)
+    (Σ : global_env_ext) (Γ : context) : term -> Type :=
+| tn_base T C : whred (Σ := Σ) Γ T C -> P C -> tele_norm P Σ Γ T
+| tn_prod T na A B :
+    whred (Σ := Σ) Γ T (tProd na A B) ->
+    (forall a, Σ ;;; Γ |- a : A -> tele_norm P Σ Γ (B {0 := a})) ->
+    tele_norm P Σ Γ T.
+
+(** Property 1 at the two weak head normal forms of a conversion, packaged so
+    that both sides' reduction sequences come out with it.  Section 7's
+    [conv_whnf_agree] does the work; this only supplies its inputs.  Every
+    section from here on uses it. *)
+Section ConvAgree.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hrel : relevance_exclusive Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
 Context (gaps : cumul_typing_gaps Σ).
 
-(** Inversion with the subject left a variable, as in section 3. *)
-Lemma arity_norm_inv {Γ T} (h : arity_norm Σ Γ T) :
-  (∑ i u l, whred (Σ := Σ) Γ T (mkApps (tInd i u) l))
-  + (∑ na A B, whred (Σ := Σ) Γ T (tProd na A B)
-               × (forall a, Σ ;;; Γ |- a : A -> arity_norm Σ Γ (B {0 := a}))).
-Proof using Type.
-  destruct h as [T0 i u l r|T0 na A B r f].
-  - left. exists i, u, l. exact r.
-  - right. exists na, A, B. split; [exact r|exact f].
-Qed.
-
-(** Prefixing a strategy step: the weak head normal form does not move. *)
-Lemma arity_norm_step {Γ T V} :
-  Σ ;;; Γ |- T ⇝w V -> arity_norm Σ Γ V -> arity_norm Σ Γ T.
-Proof using Type.
-  intros st h. destruct h as [T0 i u l r|T0 na A B r f].
-  - eapply an_ind. econstructor; eassumption.
-  - eapply an_prod; [econstructor; eassumption|exact f].
-Qed.
-
-(** The base: a telescope over an inductive spine.  The induction is on the
-    LENGTH of the telescope, not on the telescope itself, because a [tLetIn]
-    binder zeta-reduces into a telescope that is substituted and so is not a
-    sub-list of the original one. *)
-Lemma arity_norm_telescope_n {Γ} (n : nat) :
-  forall Δ ind u l, #|Δ| <= n ->
-  arity_norm Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)).
-Proof using Type.
-  induction n as [|n IH]; intros Δ ind u l hn.
-  - destruct Δ as [|d Δ']; [|cbn in hn; lia].
-    cbn. eapply an_ind. exact (whred_refl Γ _).
-  - destruct Δ as [|d Δ' _] using rev_ind.
-    + cbn. eapply an_ind. exact (whred_refl Γ _).
-    + rewrite it_mkProd_or_LetIn_app. rewrite length_app in hn. cbn in hn.
-      destruct d as [dna [db|] dty]; cbn.
-      * (* a let binder: one zeta step into a shorter telescope *)
-        eapply arity_norm_step; [apply wh_zeta|].
-        rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps. cbn.
-        apply IH. rewrite subst_context_length. lia.
-      * (* an assumption: already a product, and its codomain is shorter *)
-        eapply an_prod; [exact (whred_refl Γ _)|].
-        intros a ha.
-        rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps. cbn.
-        apply IH. rewrite subst_context_length. lia.
-Qed.
-
-Lemma arity_norm_telescope {Γ Δ ind u l} :
-  arity_norm Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)).
-Proof using Type. exact (arity_norm_telescope_n #|Δ| Δ ind u l (le_n _)). Qed.
-
-(** A sort is already normal and is neither of the two shapes. *)
-Lemma arity_norm_not_sort {Γ S} : arity_norm Σ Γ (tSort S) -> False.
-Proof using wfΣ hrel.
-  intro h. destruct (arity_norm_inv h) as [[i [u [l r]]]|[na [A [B [r _]]]]].
-  - exact (tSort_not_mkApps_tInd
-             (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                (whred_refl Γ (tSort S)) (whnf_tSort Σ Γ S)
-                r (whnf_tInd Σ Γ i u l))).
-  - pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                       (whred_refl Γ (tSort S)) (whnf_tSort Σ Γ S)
-                       r (whnf_tProd Σ Γ na A B)).
-    discriminate e.
-Qed.
-
-(** Property 1 at the two weak head normal forms of a conversion, packaged so
-    that both sides' reduction sequences come out with it.  Section 7's
-    [conv_whnf_agree] does the work; this only supplies its inputs. *)
 Lemma conv_agree_of {Γ pb X Y s} :
   Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s ->
   ∑ X' Y', (whred (Σ := Σ) Γ X X') × whnf Σ Γ X'
@@ -999,26 +953,153 @@ Proof using wfΣ gaps hInj hO2 hWhnf.
   exact (conv_whnf_agree hInj hO2 hX hY hc rX wX rY wY).
 Qed.
 
+End ConvAgree.
+
+(** ** The two codomains, and the three facts the generic argument needs of
+    one: that it is a weak head normal form, that it survives a substitution,
+    and that Property 1 carries it from one side of an agreement to the
+    other. *)
+Section Concl.
+Context {cf : checker_flags} {Σ : global_env_ext}.
+
+Lemma ind_concl_intro i u l : ind_concl (mkApps (tInd i u) l).
+Proof using Type. exists i, u, l. reflexivity. Qed.
+
+Lemma sort_concl_intro s : sort_concl (tSort s).
+Proof using Type. exists s. reflexivity. Qed.
+
+Lemma ind_concl_whnf Γ C : ind_concl C -> whnf Σ Γ C.
+Proof using Type. intros [i [u [l ->]]]. exact (whnf_tInd Σ Γ i u l). Qed.
+
+Lemma sort_concl_whnf Γ C : sort_concl C -> whnf Σ Γ C.
+Proof using Type. intros [s ->]. exact (whnf_tSort Σ Γ s). Qed.
+
+Lemma ind_concl_subst l k C : ind_concl C -> ind_concl (subst l k C).
+Proof using Type.
+  intros [i [u [args ->]]]. exists i, u, (map (subst l k) args).
+  rewrite subst_mkApps. reflexivity.
+Qed.
+
+Lemma sort_concl_subst l k C : sort_concl C -> sort_concl (subst l k C).
+Proof using Type. intros [s ->]. exists s. reflexivity. Qed.
+
+Lemma ind_concl_agree Γ pb X Y :
+  type_ctor_agree Σ Γ pb X Y -> ind_concl X -> ind_concl Y.
+Proof using Type.
+  intros ag [i [u [l e]]]. subst X.
+  destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+  - destruct H as [s1 [s2 [e1 _]]].
+    exfalso. exact (tSort_not_mkApps_tInd (eq_sym e1)).
+  - destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]].
+    exfalso. exact (tProd_not_mkApps_tInd (eq_sym e1)).
+  - destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]]. exists j, v', ll'. exact e2.
+  - destruct H as [hne _]. exfalso. exact (whne_tInd_False hne).
+Qed.
+
+Lemma sort_concl_agree Γ pb X Y :
+  type_ctor_agree Σ Γ pb X Y -> sort_concl X -> sort_concl Y.
+Proof using Type.
+  intros ag [s e]. subst X.
+  destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+  - destruct H as [s1 [s2 [_ [e2 _]]]]. exists s2. exact e2.
+  - destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]]. discriminate e1.
+  - destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+    exfalso. exact (tSort_not_mkApps_tInd e1).
+  - destruct H as [hne _]. exfalso. exact (whne_tSort_False hne).
+Qed.
+
+End Concl.
+
+(** ** The generic argument, once *)
+Section TeleNorm.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+Context {P : term -> Type}.
+Context (hPwhnf : forall Γ C, P C -> whnf Σ Γ C).
+Context (hPsubst : forall l k C, P C -> P (subst l k C)).
+Context (hPagree : forall Γ pb X Y, type_ctor_agree Σ Γ pb X Y -> P X -> P Y).
+
+(** Inversion with the subject left a variable, as in section 3. *)
+Lemma tele_norm_inv {Γ T} (h : tele_norm P Σ Γ T) :
+  (∑ C, whred (Σ := Σ) Γ T C × P C)
+  + (∑ na A B, whred (Σ := Σ) Γ T (tProd na A B)
+               × (forall a, Σ ;;; Γ |- a : A -> tele_norm P Σ Γ (B {0 := a}))).
+Proof using Type.
+  destruct h as [T0 C r hP|T0 na A B r f].
+  - left. exists C. split; [exact r|exact hP].
+  - right. exists na, A, B. split; [exact r|exact f].
+Qed.
+
+(** Prefixing a strategy step: the weak head normal form does not move. *)
+Lemma tele_norm_step {Γ T V} :
+  Σ ;;; Γ |- T ⇝w V -> tele_norm P Σ Γ V -> tele_norm P Σ Γ T.
+Proof using Type.
+  intros st h. destruct h as [T0 C r hP|T0 na A B r f].
+  - eapply tn_base; [econstructor; eassumption|exact hP].
+  - eapply tn_prod; [econstructor; eassumption|exact f].
+Qed.
+
+(** The base: a telescope over such a codomain.  The induction is on the
+    LENGTH of the telescope, not on the telescope itself, because a [tLetIn]
+    binder zeta-reduces into a telescope that is substituted and so is not a
+    sub-list of the original one.  It is also where the codomain has to
+    survive a substitution. *)
+Lemma tele_norm_telescope_n {Γ} (n : nat) :
+  forall Δ C, #|Δ| <= n -> P C -> tele_norm P Σ Γ (it_mkProd_or_LetIn Δ C).
+Proof using hPsubst.
+  induction n as [|n IH]; intros Δ C hn hP.
+  - destruct Δ as [|d Δ']; [|cbn in hn; lia].
+    cbn. eapply tn_base; [exact (whred_refl Γ _)|exact hP].
+  - destruct Δ as [|d Δ' _] using rev_ind.
+    + cbn. eapply tn_base; [exact (whred_refl Γ _)|exact hP].
+    + rewrite it_mkProd_or_LetIn_app. rewrite length_app in hn. cbn in hn.
+      destruct d as [dna [db|] dty]; cbn.
+      * (* a let binder: one zeta step into a shorter telescope *)
+        eapply tele_norm_step; [apply wh_zeta|].
+        rewrite /subst1 subst_it_mkProd_or_LetIn.
+        apply IH; [rewrite subst_context_length; lia|exact (hPsubst _ _ _ hP)].
+      * (* an assumption: already a product, and its codomain is shorter *)
+        eapply tn_prod; [exact (whred_refl Γ _)|].
+        intros a ha.
+        rewrite /subst1 subst_it_mkProd_or_LetIn.
+        apply IH; [rewrite subst_context_length; lia|exact (hPsubst _ _ _ hP)].
+Qed.
+
+Lemma tele_norm_telescope {Γ Δ C} :
+  P C -> tele_norm P Σ Γ (it_mkProd_or_LetIn Δ C).
+Proof using hPsubst.
+  intro hP. exact (tele_norm_telescope_n #|Δ| Δ C (le_n _) hP).
+Qed.
+
+(** A subject that is ALREADY normal is one of the two shapes on the nose. *)
+Lemma tele_norm_whnf {Γ T} :
+  tele_norm P Σ Γ T -> whnf Σ Γ T -> P T + (∑ na A B, T = tProd na A B).
+Proof using wfΣ hrel hPwhnf.
+  intros h w. destruct (tele_norm_inv h) as [[C [r hP]]|[na [A [B [r _]]]]].
+  - left. rewrite (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                     (whred_refl Γ T) w r (hPwhnf Γ C hP)). exact hP.
+  - right. exists na, A, B.
+    exact (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+             (whred_refl Γ T) w r (whnf_tProd Σ Γ na A B)).
+Qed.
+
 (** The invariant is stable under conversion.  This is where Property 1 is
     used, once per shape, and where the substitution congruence moves the
     codomain comparison under the instantiation. *)
-Lemma arity_norm_conv {Γ X} (h : arity_norm Σ Γ X) :
-  forall pb Y s, Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s -> arity_norm Σ Γ Y.
-Proof using wfΣ hrel gaps hInj hO2 hWhnf.
-  induction h as [X i u l r|X na A B r f IHf]; intros pb Y s hc;
-    destruct (conv_agree_of hc) as [X' [Y' [rX [wX [rY [wY ag]]]]]].
-  - (* the normal form of [X] is an applied inductive, so [Y]'s is one too *)
+Lemma tele_norm_conv {Γ X} (h : tele_norm P Σ Γ X) :
+  forall pb Y s, Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s -> tele_norm P Σ Γ Y.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf hPwhnf hPagree.
+  induction h as [X C r hP|X na A B r f IHf]; intros pb Y s hc;
+    destruct (conv_agree_of hInj hO2 hWhnf gaps hc)
+      as [X' [Y' [rX [wX [rY [wY ag]]]]]].
+  - (* the normal form of [X] is the codomain, so [Y]'s is one too *)
     pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
-                       rX wX r (whnf_tInd Σ Γ i u l)).
-    subst X'.
-    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
-    + destruct H as [s1 [s2 [e1 _]]].
-      exfalso. exact (tSort_not_mkApps_tInd (eq_sym e1)).
-    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]].
-      exfalso. exact (tProd_not_mkApps_tInd (eq_sym e1)).
-    + destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]].
-      subst Y'. eapply an_ind. exact rY.
-    + destruct H as [hne _]. exfalso. exact (whne_tInd_False hne).
+                       rX wX r (hPwhnf Γ C hP)).
+    subst X'. eapply tn_base; [exact rY|exact (hPagree Γ pb C Y' ag hP)].
   - (* the normal form of [X] is a product, so [Y]'s is one too, and its
        codomain is the old one substituted *)
     pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
@@ -1029,7 +1110,7 @@ Proof using wfΣ hrel gaps hInj hO2 hWhnf.
     + destruct H as [n1 [n2 [a1 [a2 [b1 [b2
                     [e1 [e2 [_ [[sd hd] [sc hcod]]]]]]]]]]].
       noconf e1. subst Y'.
-      eapply an_prod; [exact rY|].
+      eapply tn_prod; [exact rY|].
       intros a ha.
       destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv A a2 (tSort sd) hd)
         as [hA _].
@@ -1043,15 +1124,39 @@ Proof using wfΣ hrel gaps hInj hO2 hWhnf.
     + destruct H as [hne _]. exfalso. exact (whne_tProd_False hne).
 Qed.
 
+End TeleNorm.
+
+(** ** 8a. The instance at an inductive codomain: [arity_reach_not_sort] *)
+Section CtorSpineNotSort.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+(** A sort is already normal and is neither of the two shapes. *)
+Lemma arity_norm_not_sort {Γ S} : tele_norm ind_concl Σ Γ (tSort S) -> False.
+Proof using wfΣ hrel.
+  intro h.
+  destruct (tele_norm_whnf (wfΣ := wfΣ) hrel ind_concl_whnf h
+              (whnf_tSort Σ Γ S)) as [[i [u [l e]]]|[na [A [B e]]]].
+  - exact (tSort_not_mkApps_tInd e).
+  - discriminate e.
+Qed.
+
 (** The three constructors of [arity_reach], one by one. *)
-Lemma arity_reach_arity_norm {Γ T} :
-  @arity_reach cf Σ Γ T -> arity_norm Σ Γ T.
+Lemma arity_reach_tele_norm {Γ T} :
+  @arity_reach cf Σ Γ T -> tele_norm ind_concl Σ Γ T.
 Proof using wfΣ hrel gaps hInj hO2 hWhnf.
   induction 1 as [Δ ind u l|X Y c IH st|na A B a s hprodty ha c IH].
-  - exact arity_norm_telescope.
-  - destruct st as [ss st]. exact (arity_norm_conv IH Cumul Y ss st).
-  - destruct (arity_norm_inv IH) as [[i [uu [ll r]]]|[n1 [A1 [B1 [r f]]]]].
-    + exfalso.
+  - exact (tele_norm_telescope ind_concl_subst (ind_concl_intro ind u l)).
+  - destruct st as [ss st].
+    exact (tele_norm_conv (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+             ind_concl_whnf ind_concl_agree IH Cumul Y ss st).
+  - destruct (tele_norm_inv IH)
+      as [[C [r [i [uu [ll e]]]]]|[n1 [A1 [B1 [r f]]]]].
+    + exfalso. subst C.
       exact (tProd_not_mkApps_tInd
                (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
                   (whred_refl Γ (tProd na A B)) (whnf_tProd Σ Γ na A B)
@@ -1064,7 +1169,7 @@ Qed.
 
 Theorem arity_reach_not_sort_of_inj : @arity_reach_not_sort cf Σ.
 Proof using wfΣ hrel gaps hInj hO2 hWhnf.
-  intros Γ S c. exact (arity_norm_not_sort (arity_reach_arity_norm c)).
+  intros Γ S c. exact (arity_norm_not_sort (arity_reach_tele_norm c)).
 Qed.
 
 (** The three consumers the tree already derives from it. *)
@@ -1087,6 +1192,124 @@ Proof using wfΣ hrel gaps hInj hO2 hWhnf.
 Qed.
 
 End CtorSpineNotSort.
+
+(** ** 8b. The instance at a SORT codomain
+
+    The same argument at the other [rigid_concl] shape, and what it buys is the
+    fourth and last shape [Conversion/PCUICNoBlock.v] applies [no_junk_at_ind]
+    to: an applied INDUCTIVE does not inhabit an inductive type.  (See section
+    11d for the other three, and for why that statement as written is false.)
+
+    The type of an applied inductive is generated from the declared arity by
+    the two moves [type_App] and [type_Cumul] make, which is
+    [ind_spine_type], the [ctor_spine_type] of Conversion/PCUICTypeShape.v at
+    the other head.  [PCUICIndSpine.ind_type_arity] says the declared arity
+    instantiated is a telescope over a SORT, so [tele_norm sort_concl] is the
+    invariant, and a term whose weak head normal form is a sort or a product
+    is not an applied inductive. *)
+
+Lemma mkApps_tInd_eq_tApp {i u args t a} :
+  mkApps (tInd i u) args = tApp t a ->
+  ∑ args', (args = args' ++ [a]) × (t = mkApps (tInd i u) args').
+Proof.
+  induction args using rev_ind.
+  - cbn. intros e. discriminate e.
+  - intros e. rewrite mkApps_app in e. cbn in e. noconf e.
+    exists args. split; reflexivity.
+Qed.
+
+(** Every rule but [type_Ind], [type_App] and [type_Cumul] falls to this, for
+    the same reason [ctor_clash] of Conversion/PCUICTypeShape.v works: the
+    subject is a former that is neither an application nor a [tInd], and
+    [mkApps_nisApp] forces the spine to be empty. *)
+Ltac ind_clash :=
+  match goal with
+  | e : _ = mkApps (tInd _ _) _ |- _ =>
+      exfalso;
+      let e' := fresh in
+      destruct (mkApps_nisApp (eq_sym e) eq_refl) as [e' _]; discriminate e'
+  end.
+
+Inductive ind_spine_type {cf : checker_flags} (Σ : global_env_ext)
+    (Γ : context) : term -> Type :=
+| ist_decl ind u mdecl idecl :
+    declared_inductive Σ ind mdecl idecl ->
+    ind_spine_type Σ Γ (idecl.(ind_type)@[u])
+| ist_app na A B a s :
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
+    ind_spine_type Σ Γ (tProd na A B) -> ind_spine_type Σ Γ (B {0 := a})
+| ist_conv A B s :
+    ind_spine_type Σ Γ A ->
+    @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
+    ind_spine_type Σ Γ B.
+
+Lemma typing_ind_spine_type {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
+  (H : Σ ;;; Γ |- t : T) :
+  forall i u args, t = mkApps (tInd i u) args -> ind_spine_type Σ Γ T.
+Proof.
+  induction H; intros i0 u0 sp Heq; try ind_clash.
+  - (* type_App: the spine loses its last argument, and [ist_app] puts it back *)
+    destruct (mkApps_tInd_eq_tApp (eq_sym Heq)) as [sp' [_ e]].
+    eapply ist_app; [eassumption|eassumption|].
+    exact (IHtyping2 i0 u0 sp' e).
+  - (* type_Ind: the base case, verbatim *)
+    eapply ist_decl; eassumption.
+  - (* type_Cumul *)
+    eapply ist_conv; [exact (IHtyping1 i0 u0 sp Heq)|eassumption].
+Qed.
+
+Section IndSpineNotInd.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+(** The three constructors of [ind_spine_type], one by one, exactly as
+    [arity_reach_tele_norm] does for [arity_reach]. *)
+Lemma ind_spine_type_tele_norm {Γ T} :
+  ind_spine_type Σ Γ T -> tele_norm sort_concl Σ Γ T.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  induction 1 as [ind u mdecl idecl decli|na A B a s hprodty ha c IH
+                 |A B s c IH hc].
+  - rewrite (ind_type_arity (wfΣ := wfΣ) (u := u) decli).
+    exact (tele_norm_telescope sort_concl_subst (sort_concl_intro _)).
+  - destruct (tele_norm_inv IH) as [[C [r [ss e]]]|[n1 [A1 [B1 [r f]]]]].
+    + exfalso. subst C.
+      pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                         (whred_refl Γ (tProd na A B)) (whnf_tProd Σ Γ na A B)
+                         r (whnf_tSort Σ Γ ss)).
+      discriminate e.
+    + pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                         (whred_refl Γ (tProd na A B)) (whnf_tProd Σ Γ na A B)
+                         r (whnf_tProd Σ Γ n1 A1 B1)).
+      noconf e. exact (f a ha).
+  - exact (tele_norm_conv (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps
+             sort_concl_whnf sort_concl_agree IH Cumul B s hc).
+Qed.
+
+Lemma sort_norm_not_ind {Γ i u args} :
+  tele_norm sort_concl Σ Γ (mkApps (tInd i u) args) -> False.
+Proof using wfΣ hrel.
+  intro h.
+  destruct (tele_norm_whnf (wfΣ := wfΣ) hrel sort_concl_whnf h
+              (whnf_tInd Σ Γ i u args)) as [[ss e]|[na [A [B e]]]].
+  - exact (tSort_not_mkApps_tInd (eq_sym e)).
+  - exact (tProd_not_mkApps_tInd (eq_sym e)).
+Qed.
+
+Theorem no_tInd_at_ind {Γ i u args ind' u' args'} :
+  Σ ;;; Γ |- mkApps (tInd i u) args : mkApps (tInd ind' u') args' -> False.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  intro h.
+  exact (sort_norm_not_ind
+           (ind_spine_type_tele_norm
+              (typing_ind_spine_type h i u args eq_refl))).
+Qed.
+
+End IndSpineNotInd.
 
 (* ========================================================================== *)
 (** * 9. Discharging [telescope_chain_app]                                    *)
@@ -1703,12 +1926,12 @@ Qed.
     [ind_junk_tLambda] at a BARE lambda, [ind_junk_tInd]); all four are weak
     head normal forms.
 
-    Three of the four are proved here.  The fourth, an applied INDUCTIVE at an
-    inductive type, is not: its type is the declared arity instantiated, which
-    is a telescope over a SORT, and ruling out an inductive application there
-    is section 8's argument at the other codomain, [arity_norm] with [an_ind]
-    replaced by "the normal form is a sort".  That is a copy of section 8 and
-    is left undone rather than duplicated. *)
+    All four are proved: the first three here, and the fourth, an applied
+    INDUCTIVE at an inductive type, as [no_tInd_at_ind] of section 8b.  That
+    one is section 8's argument at the other codomain, which is why section 8's
+    invariant is parameterised: [tele_norm sort_concl] rather than a copy.
+    With the four, the repaired statement [no_junk_at_whnf_ind] is proved
+    outright below. *)
 
 Lemma no_tSort_at_ind {Γ s ind u args} :
   Σ ;;; Γ |- tSort s : mkApps (tInd ind u) args -> False.
@@ -1744,6 +1967,51 @@ Proof using wfΣ hrel hInj hO2 hWhnf gaps.
            (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
               r (whnf_tProd Σ Γ n1 A1 B1)
               (whred_refl Γ _) (whnf_tInd Σ Γ ind u args))).
+Qed.
+
+(** The fourth shape is [no_tInd_at_ind] of section 8b, and with it the
+    REPAIRED statement is proved outright.  A weak head normal form whose head
+    is one of the four IS one of the four: the neutral case is excluded because
+    all four heads are [whnf_former]s, and the constructor spine, cofixpoint
+    spine and primitive cases by their own heads. *)
+Lemma whnf_ind_junk_shape {Γ t} :
+  whnf Σ Γ t -> ind_junk t = true ->
+  ((∑ s, t = tSort s) + (∑ na A B, t = tProd na A B))
+  + ((∑ na A b, t = tLambda na A b) + (∑ i u l, t = mkApps (tInd i u) l)).
+Proof using Type.
+  intros w hj. unfold ind_junk in hj.
+  destruct w as [t hn|s|na A B|na A b|i u args|i k u args|mfix idx args|p].
+  - exfalso. pose proof (e := whne_not_whnf_former hn).
+    destruct (head t); cbn in hj, e; solve [discriminate hj|discriminate e].
+  - left. left. exists s. reflexivity.
+  - left. right. exists na, A, B. reflexivity.
+  - right. left. exists na, A, b. reflexivity.
+  - right. right. exists i, u, args. reflexivity.
+  - exfalso.
+    rewrite (value_head_mkApps (f := tConstruct i k u) (args := args) eq_refl)
+      in hj. discriminate hj.
+  - exfalso.
+    rewrite (value_head_mkApps (f := tCoFix mfix idx) (args := args) eq_refl)
+      in hj. discriminate hj.
+  - exfalso. cbn in hj. discriminate hj.
+Qed.
+
+(** [no_junk_at_ind] of Conversion/PCUICNoBlock.v with the one premise that
+    repairs it. *)
+Definition no_junk_at_whnf_ind : Type :=
+  forall Γ t ind u args,
+    whnf Σ Γ t -> ind_junk t = true ->
+    Σ ;;; Γ |- t : mkApps (tInd ind u) args -> False.
+
+Theorem no_junk_at_whnf_ind_of_inj : no_junk_at_whnf_ind.
+Proof using wfΣ hrel hInj hO2 hWhnf gaps.
+  intros Γ t ind u args w hj h.
+  destruct (whnf_ind_junk_shape w hj)
+    as [[[s e]|[na [A [B e]]]]|[[na [A [b e]]]|[i [v [l e]]]]]; subst t.
+  - exact (no_tSort_at_ind h).
+  - exact (no_tProd_at_ind h).
+  - exact (no_tLambda_at_ind h).
+  - exact (no_tInd_at_ind (wfΣ := wfΣ) hrel hInj hO2 hWhnf gaps h).
 Qed.
 
 (** And the form the five consumers actually take. *)
