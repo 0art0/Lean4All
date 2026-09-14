@@ -8916,6 +8916,57 @@ from the index entries (sections 165 to 167) and this one, and
 
 ---
 
+## 174. The scrutinee's entry closes
+
+Section 169's finish line is reached. `construct_app_conv_ambient` of
+`Conversion/PCUICChainProdInj.v` relates the two constructor applications, the
+scrutinee and the one `case_branch_type` writes, at the type the AMBIENT
+judgement gives the scrutinee, which is what the entry of the predicate context
+asks for:
+
+```coq
+Σ ;;; Γ |- mkApps (tConstruct ind k u) args : mkApps (tInd ind u') (pars1 ++ indices) ->
+#|pars1| = ind_npars mdecl -> #|indices| = #|ind_indices idecl| ->
+Σ ;;; Γ ⊢ mkApps (tConstruct ind k u) args
+        ≤s[Conv] mkApps (tConstruct ind k u') (pars1 ++ skipn (ind_npars mdecl) args)
+        : mkApps (tInd ind u') (pars1 ++ indices)
+```
+
+Only `cumul_Cumul` moves the type index, and it asks for the two TYPES to be
+converted at one sort. That sort is the inductive's own, `(ind_sort idecl)@[u]`,
+and all three pieces now live there:
+
+  * `T`, the type at which `construct_app_conv_pars` relates the two
+    applications, is sorted there by `ctor_spine_end_sorted` (section 173).
+    `construct_app_conv_pars` was strengthened to hand that sorting out, along
+    with the weak head normal form of `T` and the instances, since all of them
+    are already in its proof; the lemma moved to the end of the section so that
+    it can use section 172's and 173's material.
+  * `T` converts to its weak head normal form `mkApps (tInd ind u) vals` at that
+    same sort, by `cumul_of_whred`: a reduction's steps are all at the subject's
+    one type, so the index never moves and `cumul_Trans` composes. This is the
+    step for which the file takes (O2) and subject reduction as explicit
+    hypotheses of the lemma rather than of the section.
+  * the normal form converts to the ambient type by `cumul_Ind` on the heads and
+    the spine congruence on the arguments, which `ind_type_arity` presents as a
+    walk down the inductive's telescope ending at `tSort ((ind_sort idecl)@[u])`.
+    The `arity_spine` that walk needs is `arity_spine_it_mkProd_or_LetIn_sort` at
+    the `spine_subst` the relation's own `subslet` gives
+    (`ind_telescope_spine_subst`), the telescope being let-free by the standing
+    restriction so that `context_subst_assumption` supplies the other field.
+
+The typing of the ambient type at that sort, which `cumul_Cumul` also asks for,
+is read off the conversion itself by `PCUICCumulTyping.cumulSpec0_typing`, so no
+appeal to principality or to validity is needed anywhere.
+
+**What is left** is the assembly: the predicate context's entries are now all
+proved, the index ones in sections 165 to 167 and the scrutinee's here, so
+`branch_spine_subst_stmt`'s second and third components follow by
+`typing_subst_congr` over the predicate context and the `conv_subst` those
+entries build.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

@@ -75,6 +75,7 @@ From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICNormal PCUICAlgoConv
      PCUICRenameTyp PCUICWfUniverses PCUICValidityCase PCUICValidityCtor
      PCUICCongrRight PCUICProjTypeValid PCUICWeakeningTyp
      PCUICClosed
+     PCUICValidityDecl
      PCUICInstConv
      PCUICConstructSpine.
 
@@ -2343,71 +2344,6 @@ Proof using All.
   exact (decl_term_conv_subst _ look wfΘ (unlift_TermTyp hA) cu cu' hcmp wfΓ h).
 Qed.
 
-(** ** The constructor application's entry
-
-    Section 156's other entry: the scrutinee against the constructor
-    application [case_branch_type] writes, which is the same constructor at the
-    CASE's parameters and instance.  [cumul_Construct] compares the two heads and
-    [conv_arity_spine_of_conv_subslet] walks the parameters down the
-    constructor's own telescope, the ARGUMENT block being untouched and so
-    carried by the trailing block of that lemma. *)
-Theorem construct_app_conv_pars (hsp : telescope_chain_app Σ)
-    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
-  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
-  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
-  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
-  wf_local Σ Γ ->
-  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
-           : mkApps (tInd ind u') (pars1 ++ indices) ->
-  #|pars1| = ind_npars mdecl ->
-  #|indices| = #|ind_indices idecl| ->
-  ∑ T, @cumulSpec0 cf typing Σ Γ Conv
-         (mkApps (tConstruct ind k u) args)
-         (mkApps (tConstruct ind k u') (pars1 ++ skipn (ind_npars mdecl) args)) T.
-Proof using All.
-  intros declc wfΞ hass wfΓ ht hlenp hleni.
-  destruct (assumption_context_app _ _ hass) as [hassi hassp].
-  destruct (on_declared_inductive declc.p1) as [oni oib].
-  pose proof (hnp := onNpars oni).
-  assert (hclp : closed_ctx (ind_params mdecl))
-    by exact (closed_wf_local (Σ := (Σ.1, ind_universes mdecl)) wfΣ (onParams oni)).
-  destruct (construct_ind_spine_conv hsp declc wfΞ hass wfΓ ht)
-    as (_ & cu & Δ & l & ss & heq & (T0 & sp) & hcs & _ & heqΔ & _).
-  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
-    as (_ & cu' & hui & hconvp & _).
-  (* the telescope, split at the parameters *)
-  assert (heqΔ' : Δ = (ind_params mdecl)@[u]
-                      ,,, (cstr_branch_context ind mdecl cdecl)@[u]).
-  { rewrite heqΔ. exact (ctor_telescope_split hclp hassp cu). }
-  clear heqΔ. subst Δ.
-  set (Pu := (ind_params mdecl)@[u]) in *.
-  set (Ξu := (cstr_branch_context ind mdecl cdecl)@[u]) in *.
-  assert (hassPu : assumption_context Pu)
-    by exact (assumption_context_subst_instance u _ hassp).
-  (* the spine, cut at the parameters *)
-  pose proof (hlenargs := context_subst_assumptions_length hcs).
-  rewrite context_assumptions_app in hlenargs.
-  assert (hcap : context_assumptions Pu = ind_npars mdecl)
-    by (subst Pu; rewrite context_assumptions_subst_instance; lia).
-  set (pars0 := firstn (ind_npars mdecl) args) in *.
-  set (aa := skipn (ind_npars mdecl) args) in *.
-  assert (eargs : args = pars0 ++ aa)
-    by (subst pars0 aa; symmetry; apply firstn_skipn).
-  assert (hlen1 : #|pars0| = context_assumptions Pu).
-  { subst pars0. rewrite hcap length_firstn. lia. }
-  assert (hlen2 : #|pars0| = #|pars1|) by (rewrite hlen1 hcap; lia).
-  rewrite it_mkProd_or_LetIn_app in sp.
-  rewrite eargs in sp.
-  (* the congruence *)
-  pose proof (hspine := conv_arity_spine_of_conv_subslet Pu hassPu hlen1 hlen2
-                          hconvp sp).
-  exists T0.
-  rewrite eargs.
-  refine (cumul_mkApps_conv_arity_spine hspine _ _ _).
-  rewrite -it_mkProd_or_LetIn_app -heq.
-  exact (cumul_Construct typing Σ Γ Conv ind k u u' mdecl idecl cdecl wfΓ declc
-           cu cu' hui).
-Qed.
 
 (** ** The congruence at the shape a TYPING gives
 
@@ -3229,6 +3165,248 @@ Proof using wfΣ.
     as (Δ' & l' & -> & wf' & h' & hcount).
   assert (hass0 : context_assumptions Δ' = 0) by lia.
   exact (it_mkProd_or_LetIn_sort_letonly Δ' hass0 wf' h').
+Qed.
+
+(** ** The inductive applied to a full spine, and its sort
+
+    The other side of the scrutinee's entry: the type the ambient judgement
+    gives the scrutinee is the inductive applied to the case's parameters and
+    indices, and it too is sorted at the inductive's own sort.  The telescope is
+    let-free by the standing restriction, so the [context_subst] any spine of the
+    right length needs is [context_subst_assumption], and the [subslet] is the
+    one the relation already carries. *)
+Lemma ind_telescope_wf_local {Γ ind u mdecl idecl} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  wf_local Σ (Γ ,,, (ind_params mdecl ,,, ind_indices idecl)@[u]).
+Proof using wfΣ.
+  intros decli cu wfΞ wfΓ.
+  refine (weaken_wf_local _ wfΓ _).
+  exact (wf_local_subst_instance_decl Σ _ (inductive_mind ind)
+           (InductiveDecl mdecl) u wfΣ
+           (declared_minductive_lookup_env (wfΣ := wfΣ) decli.p1) wfΞ cu).
+Qed.
+
+Lemma ind_sort_wf {Γ ind u mdecl idecl} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ Γ ->
+  wf_sort Σ ((ind_sort idecl)@[u]).
+Proof using wfΣ.
+  intros decli cu wfΓ.
+  destruct (validity_Ind wfΓ decli cu) as (_ & s0 & hs0 & _). cbn in hs0.
+  rewrite (ind_type_arity decli) in hs0.
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ hs0) as (T' & hT').
+  exact (inversion_Sort_wf hT').
+Qed.
+
+Lemma ind_app_sorted {Γ ind u mdecl idecl ss vals} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ Γ ->
+  spine_subst (Σ := Σ) Γ vals ss
+    ((ind_params mdecl ,,, ind_indices idecl)@[u]) ->
+  Σ ;;; Γ |- mkApps (tInd ind u) vals : tSort ((ind_sort idecl)@[u]).
+Proof using wfΣ.
+  intros decli cu wfΓ sp.
+  refine (type_arity_spine (type_Ind Σ Γ ind u mdecl idecl wfΓ decli cu) _).
+  rewrite (ind_type_arity decli).
+  exact (arity_spine_it_mkProd_or_LetIn_sort (ind_sort_wf decli cu wfΓ) sp).
+Qed.
+
+(** The spine substitution any full spine of the let-free telescope provides. *)
+Lemma ind_telescope_spine_subst {Γ ind u mdecl idecl vals} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  subslet Σ Γ (List.rev vals) ((ind_params mdecl ,,, ind_indices idecl)@[u]) ->
+  #|vals| = context_assumptions (ind_params mdecl ,,, ind_indices idecl) ->
+  spine_subst (Σ := Σ) Γ vals (List.rev vals)
+    ((ind_params mdecl ,,, ind_indices idecl)@[u]).
+Proof using wfΣ.
+  intros decli cu wfΞ hass wfΓ hsub hlen.
+  assert (hassu : assumption_context
+                    ((ind_params mdecl ,,, ind_indices idecl)@[u]))
+    by exact (assumption_context_subst_instance u _ hass).
+  refine {| spine_dom_wf := wfΓ;
+            spine_codom_wf := ind_telescope_wf_local decli cu wfΞ wfΓ;
+            inst_ctx_subst := context_subst_assumption hassu _;
+            inst_subslet := hsub |}.
+  rewrite hlen (assumption_context_len hass). len.
+Qed.
+
+(** ** The constructor application's entry
+
+    Section 156's other entry: the scrutinee against the constructor
+    application [case_branch_type] writes, which is the same constructor at the
+    CASE's parameters and instance.  [cumul_Construct] compares the two heads and
+    [conv_arity_spine_of_conv_subslet] walks the parameters down the
+    constructor's own telescope, the ARGUMENT block being untouched and so
+    carried by the trailing block of that lemma. *)
+Theorem construct_app_conv_pars (hsp : telescope_chain_app Σ)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  ∑ T vals,
+    (@cumulSpec0 cf typing Σ Γ Conv
+       (mkApps (tConstruct ind k u) args)
+       (mkApps (tConstruct ind k u') (pars1 ++ skipn (ind_npars mdecl) args)) T)
+    × (Σ ;;; Γ |- T : tSort ((ind_sort idecl)@[u]))
+    × whred (Σ := Σ) Γ T (mkApps (tInd ind u) vals)
+    × (#|vals| = context_assumptions (ind_params mdecl ,,, ind_indices idecl))
+    × consistent_instance_ext Σ (ind_universes mdecl) u
+    × consistent_instance_ext Σ (ind_universes mdecl) u'
+    × cmp_universe_instance (compare_universe Σ Conv) u u'
+    × (((u' = u) × (vals = pars1 ++ indices))
+       + conv_subslet (Σ := Σ) Γ (List.rev vals) (List.rev (pars1 ++ indices))
+           ((ind_params mdecl ,,, ind_indices idecl)@[u])).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (on_declared_inductive declc.p1) as [oni oib].
+  pose proof (hnp := onNpars oni).
+  assert (hclp : closed_ctx (ind_params mdecl))
+    by exact (closed_wf_local (Σ := (Σ.1, ind_universes mdecl)) wfΣ (onParams oni)).
+  destruct (construct_ind_spine_conv hsp declc wfΞ hass wfΓ ht)
+    as (_ & cu & Δ & l & ss & heq & (T0 & sp) & hcs & _ & heqΔ
+        & hlenl & _ & _ & _ & hdisj).
+  destruct (branch_ctx_conv_subslet2 hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (_ & cu' & hui & hconvp & _).
+  (* the sort at which the spine ends, and the conclusion it reduces to: both
+     read off the telescope BEFORE it is split, since that is the form
+     [ctor_spine_end_sorted] and [arity_spine_whred_concl] meet it in *)
+  pose proof (hlenargs0 := context_subst_assumptions_length hcs).
+  assert (hT0 : Σ ;;; Γ |- T0 : tSort ((ind_sort idecl)@[u])).
+  { refine (ctor_spine_end_sorted (args := args) declc cu wfΓ wfΞ hassp _ _ _).
+    - rewrite /ctor_telescope -heqΔ. exact heq.
+    - rewrite /ctor_telescope -heqΔ. lia.
+    - rewrite /ctor_telescope -heqΔ. exact sp. }
+  destruct (arity_spine_whred_concl Δ (eq_sym hlenargs0) sp)
+    as (s1 & hcs1 & hred0).
+  rewrite (context_subst_fun hcs1 hcs) in hred0.
+  assert (hlenvals : #|map (subst0 ss) l|
+                     = context_assumptions (ind_params mdecl ,,, ind_indices idecl))
+    by (rewrite length_map; exact hlenl).
+  (* the telescope, split at the parameters *)
+  assert (heqΔ' : Δ = (ind_params mdecl)@[u]
+                      ,,, (cstr_branch_context ind mdecl cdecl)@[u]).
+  { rewrite heqΔ. exact (ctor_telescope_split hclp hassp cu). }
+  clear heqΔ. subst Δ.
+  set (Pu := (ind_params mdecl)@[u]) in *.
+  set (Ξu := (cstr_branch_context ind mdecl cdecl)@[u]) in *.
+  assert (hassPu : assumption_context Pu)
+    by exact (assumption_context_subst_instance u _ hassp).
+  (* the spine, cut at the parameters *)
+  pose proof (hlenargs := context_subst_assumptions_length hcs).
+  rewrite context_assumptions_app in hlenargs.
+  assert (hcap : context_assumptions Pu = ind_npars mdecl)
+    by (subst Pu; rewrite context_assumptions_subst_instance; lia).
+  set (pars0 := firstn (ind_npars mdecl) args) in *.
+  set (aa := skipn (ind_npars mdecl) args) in *.
+  assert (eargs : args = pars0 ++ aa)
+    by (subst pars0 aa; symmetry; apply firstn_skipn).
+  assert (hlen1 : #|pars0| = context_assumptions Pu).
+  { subst pars0. rewrite hcap length_firstn. lia. }
+  assert (hlen2 : #|pars0| = #|pars1|) by (rewrite hlen1 hcap; lia).
+  rewrite it_mkProd_or_LetIn_app in sp.
+  rewrite eargs in sp.
+  (* the congruence *)
+  pose proof (hspine := conv_arity_spine_of_conv_subslet Pu hassPu hlen1 hlen2
+                          hconvp sp).
+  exists T0, (map (subst0 ss) l).
+  refine (_, (hT0, (hred0, (hlenvals, (cu, (cu', (hui, _))))))).
+  - rewrite eargs.
+    refine (cumul_mkApps_conv_arity_spine hspine _ _ _).
+    rewrite -it_mkProd_or_LetIn_app -heq.
+    exact (cumul_Construct typing Σ Γ Conv ind k u u' mdecl idecl cdecl wfΓ declc
+             cu cu' hui).
+  - destruct hdisj as [[-> e]|(_ & _ & hcv & _)];
+      [left; split; [reflexivity|now rewrite e]|right; exact hcv].
+Qed.
+
+(** ** The scrutinee's entry, at the AMBIENT type
+
+    Section 169's finish line.  [construct_app_conv_pars] relates the two
+    constructor applications at [T], the type its arity spine ends at, and the
+    entry of the predicate context needs them related at the type the ambient
+    judgement gives the scrutinee.  Only [cumul_Cumul] moves the type index, and
+    it asks for a conversion of the two TYPES at one sort.  That sort is the
+    inductive's own: [T] is sorted there by [ctor_spine_end_sorted],
+    [cumul_of_whred] collapses the reduction from [T] to its weak head normal
+    form at that same sort because a reduction's steps are all at the subject's
+    one type, and the normal form is compared to the ambient type by
+    [cumul_Ind] and the spine congruence, which live at
+    [ind_type idecl @[u]], that is at [tSort ((ind_sort idecl)@[u])] once the
+    telescope is walked down. *)
+Corollary construct_app_conv_ambient (hsp : telescope_chain_app Σ)
+    (hO2 : Whred1CumulSpecAtStatement Σ)
+    (hSR : forall Γ t v A, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t ⇝w v ->
+             Σ ;;; Γ |- v : A)
+    {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Γ ->
+  Σ ;;; Γ |- mkApps (tConstruct ind k u) args
+           : mkApps (tInd ind u') (pars1 ++ indices) ->
+  #|pars1| = ind_npars mdecl ->
+  #|indices| = #|ind_indices idecl| ->
+  @cumulSpec0 cf typing Σ Γ Conv
+    (mkApps (tConstruct ind k u) args)
+    (mkApps (tConstruct ind k u') (pars1 ++ skipn (ind_npars mdecl) args))
+    (mkApps (tInd ind u') (pars1 ++ indices)).
+Proof using All.
+  intros declc wfΞ hass wfΓ ht hlenp hleni.
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  destruct (on_declared_inductive declc.p1) as [oni _].
+  pose proof (hnp := onNpars oni).
+  destruct (construct_app_conv_pars hsp declc wfΞ hass wfΓ ht hlenp hleni)
+    as (T & vals & hcv & hT & hred & hlenvals & cu & cu' & hui & hdisj).
+  (* the reduction collapses, at the sort the conclusion is sorted at *)
+  pose proof (hcw := cumul_of_whred hO2 hSR hT hred).
+  assert (hTT' : @cumulSpec0 cf typing Σ Γ Cumul T
+                   (mkApps (tInd ind u) vals) (tSort ((ind_sort idecl)@[u])))
+    by exact (cumul_Sym typing Σ Γ Cumul _ _ _
+                (cumul_Sym typing Σ Γ Conv _ _ _ hcw)).
+  assert (hTA : @cumulSpec0 cf typing Σ Γ Cumul T
+                  (mkApps (tInd ind u') (pars1 ++ indices))
+                  (tSort ((ind_sort idecl)@[u]))).
+  { destruct hdisj as [[-> ->]|hconv]; [exact hTT'|].
+    assert (hlenΞ : #|vals| = context_assumptions
+                      ((ind_params mdecl ,,, ind_indices idecl)@[u]))
+      by (rewrite hlenvals; now rewrite context_assumptions_subst_instance).
+    assert (hlen2 : #|vals| = #|pars1 ++ indices|).
+    { rewrite hlenvals context_assumptions_app hnp length_app hlenp hleni.
+      rewrite (assumption_context_len hassi). lia. }
+    pose proof (ssp := ind_telescope_spine_subst declc.p1 cu wfΞ hass wfΓ
+                         (conv_subslet_left hconv) hlenvals).
+    pose proof (harsp := arity_spine_it_mkProd_or_LetIn_sort
+                           (ind_sort_wf declc.p1 cu wfΓ) ssp).
+    rewrite -(app_nil_r vals) in harsp.
+    pose proof (hcas := conv_arity_spine_of_conv_subslet _
+                          (assumption_context_subst_instance u _ hass)
+                          hlenΞ hlen2 hconv harsp).
+    rewrite !app_nil_r in hcas.
+    refine (cumul_Trans typing Σ Γ Cumul _ _ _ _
+              (wf_local_closed_context wfΓ) hTT' _).
+    refine (cumul_mkApps_conv_arity_spine hcas _ _ _).
+    rewrite -(ind_type_arity declc.p1).
+    exact (cumul_Ind typing Σ Γ Cumul ind u u' mdecl idecl wfΓ declc.p1
+             cu cu' hui). }
+  assert (hA : Σ ;;; Γ |- mkApps (tInd ind u') (pars1 ++ indices)
+                 : tSort ((ind_sort idecl)@[u]))
+    by exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Cumul _ _ _ hTA)).
+  exact (cumul_Cumul typing Σ Γ Conv _ _ T _ _ hcv hA hTA).
 Qed.
 
 End ChainProdInj.
