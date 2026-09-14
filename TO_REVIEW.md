@@ -9400,6 +9400,61 @@ proved and names what the proof costs.
 
 ---
 
+## 182. `arity_reach_not_sort`, proved from injectivity, and without `telescope_chain_app`
+
+Section 8 of `PCUICInjectivity.v` proves `arity_reach_not_sort` of
+`PCUICRecordEta.v`, as `arity_reach_not_sort_of_inj`, and with it the three
+consumers that file already derives from it:
+`no_ctor_spine_type_at_sort_of_inj`, `no_constructor_at_sort_of_inj` (which is
+(O4)'s `hConstr`) and `no_cofix_at_sort_of_inj`.
+
+That was the other residue of `WhnfTypeShapeStatement`, and the larger one:
+the constructor spine, the bare cofixpoint and the cofixpoint spine all reduce
+to it, and five files assume it. With section 181 both residues are now
+theorems, so `whnf_type_shape` rests on nothing this development has not
+proved.
+
+**Why section 181's invariant does not work here.** `lam_type` has no step
+that looks under a binder; `arity_reach` does. Its `ar_app` moves from
+`tProd na A B` to `B {0 := a}`, and "the weak head normal form is not a sort"
+is FALSE across it, `tProd na A (tSort s)` being a counterexample. The
+invariant has to say something about the codomain, so it has to be recursive.
+
+**The invariant.** `arity_norm Σ Γ T`: the weak head normal form of `T` is an
+applied inductive, or it is a product every instance of whose codomain is
+again `arity_norm`. That is classification of normal forms for the one class
+of types this family produces, written as an inductive rather than as a
+recursive function because the recursion is on the derivation, not on the term.
+Its three uses are one per `arity_reach` constructor:
+
+* `ar_arity`: `arity_norm_telescope`, by induction on the LENGTH of the
+  telescope rather than on the telescope, since a `tLetIn` binder zeta-reduces
+  into a telescope that is substituted and so is not a sub-list of the
+  original one;
+* `ar_step`: `arity_norm_conv`, stability under conversion, which is where
+  Property 1 is used, once per shape;
+* `ar_app`: inversion of `arity_norm` at a `tProd`, which is `whnf_unique` and
+  then the stored function applied to the argument.
+
+**What it costs, and what it does not.** Beyond section 181's inputs, exactly
+one more: the substitution congruence for the specification conversion at a
+sort index, which moves `tca_Prod`'s codomain comparison under the
+instantiation. That is `cumulSpec0_subst0_sort` of
+`Conversion/PCUICAlgoConvSubst.v`, proved there, and it is why section 8 takes
+`cumul_typing_gaps` where section 7 takes the weaker `SpecTypedStatement`: the
+same record discharges both, through `cumulSpec0_typing`.
+
+`telescope_chain_app` is NOT used. The route the tree already had,
+`arity_reach_not_sort_of_telescope`, goes through it and through
+`ind_arity_upto_not_sort`, and it has to: `ind_arity_upto` relates a term to a
+SYNTACTIC telescope through a `Chain`, so surviving `ar_app` needs injectivity
+of `tProd` ALONG a chain, which is `ind_arity_upto_tProd_inv`. `arity_norm`
+relates nothing to anything syntactic and no chain appears in it, so one-step
+injectivity, which is Property 1 itself, is enough. The chain machinery of
+`Conversion/PCUICChainProdInj.v` is simply not on this path.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

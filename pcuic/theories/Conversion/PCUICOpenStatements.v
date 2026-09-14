@@ -62,7 +62,10 @@
     [WhnfTypeShapeStatement] from it, and because
     [no_prod_chain_to_sort_of_inj] of the same file PROVES
     [no_prod_chain_to_sort], the lambda residue, from it together with (O2),
-    [WhnfOfStatement], [SpecTypedStatement] and [relevance_exclusive].
+    [WhnfOfStatement], [SpecTypedStatement] and [relevance_exclusive], and
+    [arity_reach_not_sort_of_inj] PROVES [arity_reach_not_sort], the other
+    residue, from the same inputs with [cumul_typing_gaps] in place of
+    [SpecTypedStatement] and WITHOUT [telescope_chain_app].
 
     Nine more could not be moved here, because their TEXT mentions a
     definition local to the file that assumes them, so lifting the statement
@@ -341,7 +344,13 @@ Local Open Scope type_scope.
 (*  NeTypeEqAlgoStatement          Conversion/PCUICAlgoConvEta.v              *)
 (*  no_type_former_at_prod         Conversion/PCUICNoBlock.v                  *)
 (*  no_sort_at_sProp               Conversion/PCUICSortRelevance.v            *)
-(*  arity_reach_not_sort           PCUICRecordEta.v                           *)
+(*  arity_reach_not_sort           PCUICRecordEta.v; PROVED in                *)
+(*                                 PCUICInjectivity.v as                      *)
+(*                                 [arity_reach_not_sort_of_inj], from        *)
+(*                                 [TypeCtorInjStatement], (O2),              *)
+(*                                 [WhnfOfStatement], [relevance_exclusive]   *)
+(*                                 and [cumul_typing_gaps], and WITHOUT       *)
+(*                                 [telescope_chain_app]                      *)
 (*  ctor_param_telescope           PCUICRecordEta.v                           *)
 (*  beta_obligation                Conversion/PCUICAlgoConvSound.v            *)
 (*  ind_spine_inversion            Conversion/PCUICAlgoConvSound.v            *)

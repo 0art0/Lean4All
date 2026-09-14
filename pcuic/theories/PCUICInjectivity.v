@@ -182,7 +182,36 @@
     sort is already normal and is not a product.  The reason this works where
     the general chain statements do not is that [lam_type] has a RIGID shape
     at its base, and the invariant is about normal forms rather than about the
-    chain's terms themselves. *)
+    chain's terms themselves.
+
+    ** 5. And the other residue, in section 8
+
+    Section 8 does the same for [arity_reach_not_sort] of PCUICRecordEta.v,
+    the residue the CONSTRUCTOR SPINE, the bare cofixpoint and the cofixpoint
+    spine all reduce to, and which five files assume.  There the invariant has
+    to be recursive: [arity_reach] has a step that goes under a binder
+    ([ar_app], instantiating a head product), and "the weak head normal form
+    is not a sort" is simply false across it, [tProd na A (tSort s)] being a
+    counterexample.  [arity_norm] is that invariant, "the weak head normal
+    form is an applied inductive, or a product every instance of whose
+    codomain is again one", which is classification of normal forms for the
+    one class of types this family produces.
+
+    It costs one input beyond section 7's: the substitution congruence for the
+    specification conversion at a sort index, [cumulSpec0_subst0_sort] of
+    Conversion/PCUICAlgoConvSubst.v, which moves [tca_Prod]'s codomain
+    comparison under the instantiation.  That is why section 8 takes
+    [cumul_typing_gaps] where section 7 takes the weaker
+    [SpecTypedStatement]: the same record discharges both, through
+    [cumulSpec0_typing].
+
+    What it does NOT use is [telescope_chain_app].  The route the tree already
+    had, [arity_reach_not_sort_of_telescope], goes through it and through
+    [ind_arity_upto_not_sort], because [ind_arity_upto] relates a term to a
+    SYNTACTIC telescope through a [Chain] and so needs injectivity of [tProd]
+    ALONG a chain to survive [ar_app].  [arity_norm] relates nothing to
+    anything syntactic and no chain appears in it, so one-step injectivity,
+    which is Property 1 itself, is enough. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -191,9 +220,10 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
      PCUICGlobalEnv PCUICClosedTyp PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
-     PCUICOpenStatements PCUICWhnfTypeShape.
+     PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
+     PCUICRecordEta PCUICAlgoConvSubst.
 
-From Stdlib Require Import ssreflect ssrbool.
+From Stdlib Require Import ssreflect ssrbool Lia.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -749,3 +779,246 @@ Proof using wfΣ hrel hInj hO2 hWhnf hTyped.
 Qed.
 
 End ProdNotSort.
+
+(* ========================================================================== *)
+(** * 8. Discharging [arity_reach_not_sort]                                   *)
+(*                                                                            *)
+(*  [arity_reach_not_sort] of PCUICRecordEta.v is the OTHER residue of         *)
+(*  [WhnfTypeShapeStatement], and the larger one: a constructor spine, a bare  *)
+(*  cofixpoint and a cofixpoint spine all reduce to it, so five files assume   *)
+(*  it.  [arity_reach] is the closure of "a telescope over an inductive        *)
+(*  spine" under the two moves the typing rules make, converting at a sort     *)
+(*  ([ar_step]) and instantiating a head product ([ar_app]), and the residue   *)
+(*  says such a term is never a sort.                                          *)
+(*                                                                            *)
+(*  ** Why the invariant of section 7 does not work here                       *)
+(*                                                                            *)
+(*  There the invariant was "the weak head normal form of this term is a       *)
+(*  product", and it survived every step because a [lam_type] chain has no     *)
+(*  step that looks under a binder.  [ar_app] does: from [tProd na A B] it     *)
+(*  moves to [B {0 := a}], and "the weak head normal form is not a sort" is    *)
+(*  simply FALSE across it, [tProd na A (tSort s)] being a counterexample.     *)
+(*  The invariant has to say something about the product's CODOMAIN, and so    *)
+(*  has to be recursive.                                                       *)
+(*                                                                            *)
+(*  ** The invariant                                                           *)
+(*                                                                            *)
+(*  [arity_norm Σ Γ T]: the weak head normal form of [T] is an applied         *)
+(*  inductive, or it is a product every instance of whose codomain is again    *)
+(*  [arity_norm].  This is "types classify normal forms" for the one class of  *)
+(*  types this family produces, stated as an inductive rather than as a        *)
+(*  recursive function because the recursion is on the derivation and not on   *)
+(*  the term.                                                                  *)
+(*                                                                            *)
+(*  It is NOT [ind_arity_upto] of Conversion/PCUICTypeShape.v: that one        *)
+(*  relates [T] to a SYNTACTIC telescope through a [Chain], which is why it    *)
+(*  needs [ind_arity_upto_tProd_inv], injectivity of [tProd] along a chain,    *)
+(*  to survive [ar_app].  Here nothing is related to anything syntactic and    *)
+(*  no chain appears, so no chain injectivity is needed; what replaces it is   *)
+(*  one-step injectivity, which is Property 1 itself.                          *)
+(*                                                                            *)
+(*  ** What it costs                                                           *)
+(*                                                                            *)
+(*  Beyond Property 1, section 7's inputs plus ONE more: the substitution      *)
+(*  congruence for the specification conversion at a sort index, which moves   *)
+(*  the codomain comparison of [tca_Prod] under the instantiation.  That is    *)
+(*  [cumulSpec0_subst0_sort] of Conversion/PCUICAlgoConvSubst.v, PROVED there, *)
+(*  and it is why this section takes [cumul_typing_gaps] where section 7 takes *)
+(*  the weaker [SpecTypedStatement]: the same record discharges both, through  *)
+(*  [cumulSpec0_typing].                                                       *)
+(*                                                                            *)
+(*  In particular [telescope_chain_app] is NOT used.  The route the tree       *)
+(*  already had, [arity_reach_not_sort_of_telescope], goes through it and      *)
+(*  through [ind_arity_upto_not_sort]; this one goes through neither.          *)
+(* ========================================================================== *)
+
+(** The weak head normal form of [T] is a telescope-shaped type: an applied
+    inductive, or a product whose codomain is again one at every instance. *)
+Inductive arity_norm {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
+  : term -> Type :=
+| an_ind T i u l :
+    whred (Σ := Σ) Γ T (mkApps (tInd i u) l) -> arity_norm Σ Γ T
+| an_prod T na A B :
+    whred (Σ := Σ) Γ T (tProd na A B) ->
+    (forall a, Σ ;;; Γ |- a : A -> arity_norm Σ Γ (B {0 := a})) ->
+    arity_norm Σ Γ T.
+
+Section CtorSpineNotSort.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hrel : relevance_exclusive Σ).
+Context (hInj : TypeCtorInjStatement Σ).
+Context (hO2 : Whred1CumulSpecAtStatement Σ).
+Context (hWhnf : WhnfOfStatement Σ).
+Context (gaps : cumul_typing_gaps Σ).
+
+(** Inversion with the subject left a variable, as in section 3. *)
+Lemma arity_norm_inv {Γ T} (h : arity_norm Σ Γ T) :
+  (∑ i u l, whred (Σ := Σ) Γ T (mkApps (tInd i u) l))
+  + (∑ na A B, whred (Σ := Σ) Γ T (tProd na A B)
+               × (forall a, Σ ;;; Γ |- a : A -> arity_norm Σ Γ (B {0 := a}))).
+Proof using Type.
+  destruct h as [T0 i u l r|T0 na A B r f].
+  - left. exists i, u, l. exact r.
+  - right. exists na, A, B. split; [exact r|exact f].
+Qed.
+
+(** Prefixing a strategy step: the weak head normal form does not move. *)
+Lemma arity_norm_step {Γ T V} :
+  Σ ;;; Γ |- T ⇝w V -> arity_norm Σ Γ V -> arity_norm Σ Γ T.
+Proof using Type.
+  intros st h. destruct h as [T0 i u l r|T0 na A B r f].
+  - eapply an_ind. econstructor; eassumption.
+  - eapply an_prod; [econstructor; eassumption|exact f].
+Qed.
+
+(** The base: a telescope over an inductive spine.  The induction is on the
+    LENGTH of the telescope, not on the telescope itself, because a [tLetIn]
+    binder zeta-reduces into a telescope that is substituted and so is not a
+    sub-list of the original one. *)
+Lemma arity_norm_telescope_n {Γ} (n : nat) :
+  forall Δ ind u l, #|Δ| <= n ->
+  arity_norm Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)).
+Proof using Type.
+  induction n as [|n IH]; intros Δ ind u l hn.
+  - destruct Δ as [|d Δ']; [|cbn in hn; lia].
+    cbn. eapply an_ind. exact (whred_refl Γ _).
+  - destruct Δ as [|d Δ' _] using rev_ind.
+    + cbn. eapply an_ind. exact (whred_refl Γ _).
+    + rewrite it_mkProd_or_LetIn_app. rewrite length_app in hn. cbn in hn.
+      destruct d as [dna [db|] dty]; cbn.
+      * (* a let binder: one zeta step into a shorter telescope *)
+        eapply arity_norm_step; [apply wh_zeta|].
+        rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps. cbn.
+        apply IH. rewrite subst_context_length. lia.
+      * (* an assumption: already a product, and its codomain is shorter *)
+        eapply an_prod; [exact (whred_refl Γ _)|].
+        intros a ha.
+        rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps. cbn.
+        apply IH. rewrite subst_context_length. lia.
+Qed.
+
+Lemma arity_norm_telescope {Γ Δ ind u l} :
+  arity_norm Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)).
+Proof using Type. exact (arity_norm_telescope_n #|Δ| Δ ind u l (le_n _)). Qed.
+
+(** A sort is already normal and is neither of the two shapes. *)
+Lemma arity_norm_not_sort {Γ S} : arity_norm Σ Γ (tSort S) -> False.
+Proof using wfΣ hrel.
+  intro h. destruct (arity_norm_inv h) as [[i [u [l r]]]|[na [A [B [r _]]]]].
+  - exact (tSort_not_mkApps_tInd
+             (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                (whred_refl Γ (tSort S)) (whnf_tSort Σ Γ S)
+                r (whnf_tInd Σ Γ i u l))).
+  - pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       (whred_refl Γ (tSort S)) (whnf_tSort Σ Γ S)
+                       r (whnf_tProd Σ Γ na A B)).
+    discriminate e.
+Qed.
+
+(** Property 1 at the two weak head normal forms of a conversion, packaged so
+    that both sides' reduction sequences come out with it.  Section 7's
+    [conv_whnf_agree] does the work; this only supplies its inputs. *)
+Lemma conv_agree_of {Γ pb X Y s} :
+  Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s ->
+  ∑ X' Y', (whred (Σ := Σ) Γ X X') × whnf Σ Γ X'
+         × (whred (Σ := Σ) Γ Y Y') × whnf Σ Γ Y'
+         × type_ctor_agree Σ Γ pb X' Y'.
+Proof using wfΣ gaps hInj hO2 hWhnf.
+  intro hc.
+  destruct (cumulSpec0_typing Σ wfΣ gaps Γ pb X Y (tSort s) hc) as [hX hY].
+  destruct (hWhnf Γ (tSort s) X hX) as [X' [rX wX]].
+  destruct (hWhnf Γ (tSort s) Y hY) as [Y' [rY wY]].
+  exists X', Y'.
+  split; [exact (red_typed_whred rX)|]. split; [exact wX|].
+  split; [exact (red_typed_whred rY)|]. split; [exact wY|].
+  exact (conv_whnf_agree hInj hO2 hX hY hc rX wX rY wY).
+Qed.
+
+(** The invariant is stable under conversion.  This is where Property 1 is
+    used, once per shape, and where the substitution congruence moves the
+    codomain comparison under the instantiation. *)
+Lemma arity_norm_conv {Γ X} (h : arity_norm Σ Γ X) :
+  forall pb Y s, Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s -> arity_norm Σ Γ Y.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  induction h as [X i u l r|X na A B r f IHf]; intros pb Y s hc;
+    destruct (conv_agree_of hc) as [X' [Y' [rX [wX [rY [wY ag]]]]]].
+  - (* the normal form of [X] is an applied inductive, so [Y]'s is one too *)
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rX wX r (whnf_tInd Σ Γ i u l)).
+    subst X'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 _]]].
+      exfalso. exact (tSort_not_mkApps_tInd (eq_sym e1)).
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2 [e1 _]]]]]]].
+      exfalso. exact (tProd_not_mkApps_tInd (eq_sym e1)).
+    + destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]].
+      subst Y'. eapply an_ind. exact rY.
+    + destruct H as [hne _]. exfalso. exact (whne_tInd_False hne).
+  - (* the normal form of [X] is a product, so [Y]'s is one too, and its
+       codomain is the old one substituted *)
+    pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                       rX wX r (whnf_tProd Σ Γ na A B)).
+    subst X'.
+    destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
+    + destruct H as [s1 [s2 [e1 _]]]. discriminate e1.
+    + destruct H as [n1 [n2 [a1 [a2 [b1 [b2
+                    [e1 [e2 [_ [[sd hd] [sc hcod]]]]]]]]]]].
+      noconf e1. subst Y'.
+      eapply an_prod; [exact rY|].
+      intros a ha.
+      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv A a2 (tSort sd) hd)
+        as [hA _].
+      assert (haA : Σ ;;; Γ |- a : A).
+      { eapply type_Cumul; [exact ha|exact hA|]. apply cumul_Sym. exact hd. }
+      refine (IHf a haA _ _ _ _).
+      refine (cumulSpec0_subst0_sort gaps hcod _).
+      apply cumul_Refl. exact haA.
+    + destruct H as [j [v [v' [ll [ll' [e1 _]]]]]].
+      exfalso. exact (tProd_not_mkApps_tInd e1).
+    + destruct H as [hne _]. exfalso. exact (whne_tProd_False hne).
+Qed.
+
+(** The three constructors of [arity_reach], one by one. *)
+Lemma arity_reach_arity_norm {Γ T} :
+  @arity_reach cf Σ Γ T -> arity_norm Σ Γ T.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  induction 1 as [Δ ind u l|X Y c IH st|na A B a s hprodty ha c IH].
+  - exact arity_norm_telescope.
+  - destruct st as [ss st]. exact (arity_norm_conv IH Cumul Y ss st).
+  - destruct (arity_norm_inv IH) as [[i [uu [ll r]]]|[n1 [A1 [B1 [r f]]]]].
+    + exfalso.
+      exact (tProd_not_mkApps_tInd
+               (whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                  (whred_refl Γ (tProd na A B)) (whnf_tProd Σ Γ na A B)
+                  r (whnf_tInd Σ Γ i uu ll))).
+    + pose proof (e := whnf_unique (wfΣ := wfΣ) (hrel := hrel)
+                         (whred_refl Γ (tProd na A B)) (whnf_tProd Σ Γ na A B)
+                         r (whnf_tProd Σ Γ n1 A1 B1)).
+      noconf e. exact (f a ha).
+Qed.
+
+Theorem arity_reach_not_sort_of_inj : @arity_reach_not_sort cf Σ.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  intros Γ S c. exact (arity_norm_not_sort (arity_reach_arity_norm c)).
+Qed.
+
+(** The three consumers the tree already derives from it. *)
+Corollary no_ctor_spine_type_at_sort_of_inj : @no_ctor_spine_type_at_sort cf Σ.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  exact (no_ctor_spine_type_at_sort_from_reach arity_reach_not_sort_of_inj).
+Qed.
+
+Corollary no_constructor_at_sort_of_inj :
+  forall Γ i k u args S,
+    Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  exact (no_constructor_at_sort_from_reach arity_reach_not_sort_of_inj).
+Qed.
+
+Corollary no_cofix_at_sort_of_inj :
+  forall Γ mfix idx S, Σ ;;; Γ |- tCoFix mfix idx : tSort S -> False.
+Proof using wfΣ hrel gaps hInj hO2 hWhnf.
+  exact (no_cofix_at_sort_from_reach arity_reach_not_sort_of_inj).
+Qed.
+
+End CtorSpineNotSort.
