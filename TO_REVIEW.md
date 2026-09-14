@@ -8868,6 +8868,54 @@ where `arity_spine_ind_concl_sorted` consumes it.
 
 ---
 
+## 173. The conclusion's sort, and the end of the constructor's spine
+
+Section 169 needed the type at which the constructor's arity spine ENDS to be
+sorted at `(ind_sort idecl)@[u]`, that being the sort at which the `cumul_Ind`
+congruence of the scrutinee's entry is built. That is now proved, in four
+steps, all of them in `Conversion/PCUICChainProdInj.v`.
+
+  * `cstr_concl_head_typed`: the head of `cstr_concl` is the inductive's own
+    variable of `arities_context`, and `nth_error_arities_context` says its
+    declaration carries `ind_type idecl` unchanged. The lift `type_Rel` applies
+    is the identity because the arity is closed
+    (`PCUICClosedTyp.declared_inductive_closed`).
+  * `cstr_concl_sorted`: the conclusion is the head applied to the FULL spine of
+    the inductive's telescope, which is `cstr_concl_spine` of section 172, so
+    `ind_arity_eq` plus `arity_spine_it_mkProd_or_LetIn_sort` walk the arity down
+    to `tSort (ind_sort idecl)` in the declaration's environment. The sort's own
+    well formedness comes from `onArity` through `it_mkProd_or_LetIn_body`, a
+    companion of `it_mkProd_or_LetIn_wf_local` that reads off the body's typing
+    rather than the context's well formedness.
+  * `ctor_concl_sorted`: the transport to the case's environment, which is the
+    three standard moves (`instantiate_minductive`, then `substitution` by
+    `PCUICValidityCtor.subslet_inds`, then `weaken_ctx`). A sort is closed, so it
+    survives all three as `(ind_sort idecl)@[u]`, and the context the middle move
+    produces is `ctor_telescope` by definition. The statement is phrased against
+    the equation `type_of_constructor ... = it_mkProd_or_LetIn (ctor_telescope ...) C`
+    that `type_of_constructor_shape` hands its callers, so no component has to be
+    added to that tuple: `type_of_constructor_body` redoes the same computation
+    and stops one step earlier, and `it_mkProd_or_LetIn_body_inj` identifies the
+    two bodies.
+  * `ctor_spine_end_sorted`: the spine of a constructor APPLICATION consumes
+    every assumption of the telescope, so what is left of the telescope at the
+    end of the walk is let-only. `arity_spine_ind_concl_sorted` was strengthened
+    to carry the count `context_assumptions Δ' + #|args| = context_assumptions Δ`
+    along with the sorting, exactly as `PCUICIndSpine.arity_spine_ind_concl`
+    does, which turns the length hypothesis into `context_assumptions Δ' = 0`;
+    and `it_mkProd_or_LetIn_sort_letonly` (section 170) then sorts the residue at
+    the same sort.
+
+**What is left** is the scrutinee's entry itself, and then the assembly.
+`construct_app_conv_pars` gives the conversion at `T0`, `cumul_of_whred` (section
+169) collapses `T0` to its weak head normal form, and the two now compose because
+both are at `tSort (ind_sort idecl)@[u]`: the first by the corollary above, the
+second by subject reduction for `whred`. After that the predicate spine assembles
+from the index entries (sections 165 to 167) and this one, and
+`branch_spine_subst_stmt` closes.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything

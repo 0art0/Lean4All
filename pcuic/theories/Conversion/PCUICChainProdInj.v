@@ -130,6 +130,26 @@ Proof using All.
       exact (IH Δ0 ltac:(len; lia) _ _ _ hbody).
 Qed.
 
+(** The same induction, reading off the BODY's typing rather than the context's
+    well formedness.  The body's type is again left open, and that is enough
+    for a body that is a sort: [PCUICValidity.inversion_Sort_wf] then says the
+    sort is well formed, which is what an [arity_spine] into a sort asks for. *)
+Lemma it_mkProd_or_LetIn_body (Δ : context) :
+  forall Γ B T, Σ ;;; Γ |- it_mkProd_or_LetIn Δ B : T ->
+    ∑ T', Σ ;;; Γ ,,, Δ |- B : T'.
+Proof using All.
+  induction Δ using ctx_length_rev_ind; intros Γ0 B T h.
+  - exists T. exact h.
+  - rename Γ into Δ0. rename X into IH.
+    rewrite it_mkProd_or_LetIn_app in h.
+    rewrite /app_context -app_assoc.
+    destruct d as [na [b|] ty]; cbn in h.
+    + destruct (inversion_LetIn_body h) as (A & hbody).
+      exact (IH Δ0 ltac:(len; lia) _ _ _ hbody).
+    + destruct (inversion_Prod_codom h) as (s2 & hbody).
+      exact (IH Δ0 ltac:(len; lia) _ _ _ hbody).
+Qed.
+
 (** The constructor's declared telescope, spelled out.  [type_of_constructor]
     is a telescope over an applied inductive (section 2 of
     PCUICConstructSpine.v) and validity sorts it, so the telescope is a well
@@ -2890,7 +2910,8 @@ Lemma arity_spine_ind_concl_sorted {Γ} (Δ : context) {ind u l args T0 sC} :
   ∑ Δ' l',
     (T0 = it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l'))
     × wf_local Σ (Γ ,,, Δ')
-    × (Σ ;;; Γ ,,, Δ' |- mkApps (tInd ind u) l' : tSort sC).
+    × (Σ ;;; Γ ,,, Δ' |- mkApps (tInd ind u) l' : tSort sC)
+    × (context_assumptions Δ' + #|args| = context_assumptions Δ)%nat.
 Proof using wfΣ.
   revert l args T0.
   induction Δ using ctx_length_rev_ind; intros l args T0 wfΔ hC sp.
@@ -2898,7 +2919,8 @@ Proof using wfΣ.
     destruct (arity_spine_nonbinder sp
                 (fun na a A B e => mkApps_tInd_not_tLetIn e)
                 (fun na A B e => mkApps_tInd_not_tProd e)) as [-> ->].
-    exists [], l. split; [reflexivity|]. split; [exact wfΔ|exact hC].
+    exists [], l. split; [reflexivity|]. split; [exact wfΔ|].
+    split; [exact hC|reflexivity].
   - rename Γ0 into Δ. rename X into IH.
     assert (ectx : Γ ,,, (Δ ++ [d]) = (Γ ,, d) ,,, Δ)
       by (rewrite /app_context -app_assoc //).
@@ -2909,30 +2931,40 @@ Proof using wfΣ.
       depelim sp.
       * exists (Δ ++ [vdef na b ty]), l.
         rewrite it_mkProd_or_LetIn_app /=. split; [reflexivity|].
-        rewrite ectx. split; [exact wfΔ|exact hC].
+        rewrite ectx. split; [exact wfΔ|]. split; [exact hC|].
+        cbn. rewrite context_assumptions_app /=. lia.
       * assert (hsub : subslet Σ Γ [b] [vdef na b ty]).
         { apply subslet_def_tip. now destruct l0 as (hb & _). }
         rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
         rewrite Nat.add_0_r in sp.
-        refine (IH (subst_context [b] 0 Δ) ltac:(len; lia) _ _ _ _ _ sp).
-        -- exact (substitution_wf_local hsub wfΔ).
-        -- pose proof (h := substitution (Γ := Γ) (Γ' := [vdef na b ty])
-                              (Δ := Δ) hsub hC).
-           rewrite subst_mkApps /= in h. exact h.
+        pose proof (h := substitution (Γ := Γ) (Γ' := [vdef na b ty])
+                           (Δ := Δ) hsub hC).
+        rewrite subst_mkApps /= in h.
+        destruct (IH (subst_context [b] 0 Δ) ltac:(len; lia) _ _ _
+                    (substitution_wf_local hsub wfΔ) h sp)
+          as (Δ' & l' & e & wf' & h' & hcount).
+        exists Δ', l'. split; [exact e|]. split; [exact wf'|]. split; [exact h'|].
+        rewrite context_assumptions_app /=.
+        rewrite context_assumptions_subst_context in hcount. lia.
     + (* an assumption *)
       depelim sp.
       * exists (Δ ++ [vass na ty]), l.
         rewrite it_mkProd_or_LetIn_app /=. split; [reflexivity|].
-        rewrite ectx. split; [exact wfΔ|exact hC].
+        rewrite ectx. split; [exact wfΔ|]. split; [exact hC|].
+        cbn. rewrite context_assumptions_app /=. lia.
       * assert (hsub : subslet Σ Γ [hd] [vass na ty])
           by exact (subslet_ass_tip t0).
         rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
         rewrite Nat.add_0_r in sp.
-        refine (IH (subst_context [hd] 0 Δ) ltac:(len; lia) _ _ _ _ _ sp).
-        -- exact (substitution_wf_local hsub wfΔ).
-        -- pose proof (h := substitution (Γ := Γ) (Γ' := [vass na ty])
-                              (Δ := Δ) hsub hC).
-           rewrite subst_mkApps /= in h. exact h.
+        pose proof (h := substitution (Γ := Γ) (Γ' := [vass na ty])
+                           (Δ := Δ) hsub hC).
+        rewrite subst_mkApps /= in h.
+        destruct (IH (subst_context [hd] 0 Δ) ltac:(len; lia) _ _ _
+                    (substitution_wf_local hsub wfΔ) h sp)
+          as (Δ' & l' & e & wf' & h' & hcount).
+        exists Δ', l'. split; [exact e|]. split; [exact wf'|]. split; [exact h'|].
+        cbn. rewrite context_assumptions_app /=.
+        rewrite context_assumptions_subst_context in hcount. lia.
 Qed.
 
 (** A telescope with no assumptions is sorted at its body's sort: a product
@@ -3028,4 +3060,175 @@ Proof using wfΣ.
                (ind_indices idecl) #|cstr_args cdecl| hassp hcli).
     exact hsli.
 Qed.
+(** ** The conclusion's sort
+
+    The head of the constructor's conclusion is the inductive's own variable of
+    [arities_context], and its declaration carries the inductive's arity
+    unchanged, the arity being closed so that the lift [type_Rel] applies is the
+    identity. *)
+Lemma cstr_concl_head_typed {ind k mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  (Σ.1, ind_universes mdecl) ;;;
+    arities_context (ind_bodies mdecl) ,,, ind_params mdecl ,,, cstr_args cdecl
+    |- cstr_concl_head mdecl (inductive_ind ind) cdecl : ind_type idecl.
+Proof using wfΣ.
+  intros declc.
+  pose proof (wfΘ := ctor_decl_wf_local declc).
+  pose proof (hi := nth_error_Some_length declc.p1.p2).
+  assert (hnth : nth_error
+      (arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+         ,,, cstr_args cdecl)
+      (#|ind_bodies mdecl| - S (inductive_ind ind) + #|ind_params mdecl|
+         + #|cstr_args cdecl|)
+    = Some {| decl_name := {| binder_name := nNamed (ind_name idecl);
+                              binder_relevance := rel_of_Type |};
+              decl_body := None; decl_type := ind_type idecl |}).
+  { rewrite /app_context nth_error_app_ge; [len; lia|].
+    rewrite nth_error_app_ge; [len; lia|].
+    replace (#|ind_bodies mdecl| - S (inductive_ind ind) + #|ind_params mdecl|
+               + #|cstr_args cdecl| - #|cstr_args cdecl| - #|ind_params mdecl|)
+      with (#|ind_bodies mdecl| - S (inductive_ind ind)) by (len; lia).
+    apply nth_error_arities_context.
+    rewrite -(nth_error_rev _ _ hi). exact declc.p1.p2. }
+  pose proof (hcl := declared_inductive_closed (wfΣ := wfΣ) declc.p1).
+  move: hcl => /andb_and [/andb_and [/andb_and [hcla _] _] _].
+  pose proof (h := type_Rel (Σ.1, ind_universes mdecl) _ _ _ wfΘ hnth).
+  cbn in h. rewrite (lift_closed _ 0 _ hcla) in h. exact h.
+Qed.
+
+(** And the conclusion itself is sorted at the inductive's own sort: it is the
+    head applied to the FULL spine of the inductive's telescope, by
+    [cstr_concl_spine], and [ind_arity_eq] says the arity ends at
+    [tSort (ind_sort idecl)] after exactly that telescope. *)
+Theorem cstr_concl_sorted {ind k mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl) ->
+  (Σ.1, ind_universes mdecl) ;;;
+    arities_context (ind_bodies mdecl) ,,, ind_params mdecl ,,, cstr_args cdecl
+    |- cstr_concl mdecl (inductive_ind ind) cdecl : tSort (ind_sort idecl).
+Proof using wfΣ.
+  intros declc wfΞ hassp.
+  destruct (on_declared_constructor declc) as [[oni oib] _].
+  destruct (cstr_concl_spine declc wfΞ hassp) as (σ & hcs & hsl).
+  pose proof (wfΘ := ctor_decl_wf_local declc).
+  (* the sort is well formed: the arity is typed, and its body is the sort *)
+  destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
+  rewrite oib.(ind_arity_eq) in hs.
+  destruct (it_mkProd_or_LetIn_body (Σ := (Σ.1, ind_universes mdecl))
+              _ _ _ _ hs) as (T' & hT').
+  destruct (it_mkProd_or_LetIn_body (Σ := (Σ.1, ind_universes mdecl))
+              _ _ _ _ hT') as (T'' & hT'').
+  pose proof (wfsort := inversion_Sort_wf hT'').
+  (* and the spine of the telescope walks the arity down to it *)
+  rewrite /cstr_concl.
+  refine (type_arity_spine (Σ := (Σ.1, ind_universes mdecl))
+            (cstr_concl_head_typed declc) _).
+  rewrite oib.(ind_arity_eq) -it_mkProd_or_LetIn_app.
+  refine (arity_spine_it_mkProd_or_LetIn_sort (s := σ) wfsort _).
+  refine {| spine_dom_wf := wfΘ; spine_codom_wf := _;
+            inst_ctx_subst := hcs; inst_subslet := hsl |}.
+  exact (weaken_wf_local (Σ := (Σ.1, ind_universes mdecl)) _ wfΘ wfΞ).
+Qed.
+(** ** The conclusion's sort, in the case's environment
+
+    Three standard moves take the declaration's judgement to the case's: the
+    instance, the [inds] substitution that replaces the arities' variables by
+    the inductives themselves, and the weakening under the ambient context.  A
+    sort is closed, so it survives all three as [(ind_sort idecl)@[u]], and the
+    context the middle one produces is [ctor_telescope] by definition. *)
+Lemma it_mkProd_or_LetIn_body_inj (Δ : context) {A B} :
+  it_mkProd_or_LetIn Δ A = it_mkProd_or_LetIn Δ B -> A = B.
+Proof using Type.
+  induction Δ as [|d Δ ih] in A, B |- *; cbn; [auto|].
+  intro h. apply ih in h. destruct d as [na [b|] ty]; cbn in h; now noconf h.
+Qed.
+
+(** [type_of_constructor_shape] of PCUICConstructSpine.v records the telescope
+    and the SPINE of the conclusion; what the transport needs is the conclusion
+    itself, before it is read as an application, so the same computation is done
+    here and stopped one step earlier. *)
+Lemma type_of_constructor_body {ind k u mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  type_of_constructor mdecl cdecl (ind, k) u
+  = it_mkProd_or_LetIn (ctor_telescope ind mdecl cdecl u)
+      (subst (inds (inductive_mind ind) u (ind_bodies mdecl))
+         #|ind_params mdecl ,,, cstr_args cdecl|
+         (subst_instance u (cstr_concl mdecl (inductive_ind ind) cdecl))).
+Proof using wfΣ.
+  intros declc.
+  destruct (on_declared_constructor declc) as [[oni oib] [cunivs [_ onc]]].
+  unfold type_of_constructor, ctor_telescope. cbn [fst snd].
+  rewrite onc.(cstr_eq) -it_mkProd_or_LetIn_app.
+  rewrite subst_instance_it_mkProd_or_LetIn subst_it_mkProd_or_LetIn.
+  now rewrite Nat.add_0_r; len.
+Qed.
+
+Theorem ctor_concl_sorted {Γ ind k u mdecl idecl cdecl C} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ Γ ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl) ->
+  type_of_constructor mdecl cdecl (ind, k) u
+    = it_mkProd_or_LetIn (ctor_telescope ind mdecl cdecl u) C ->
+  Σ ;;; Γ ,,, ctor_telescope ind mdecl cdecl u
+    |- C : tSort (ind_sort idecl)@[u].
+Proof using wfΣ.
+  intros declc cu wfΓ wfΞ hassp heq.
+  rewrite (type_of_constructor_body declc) in heq.
+  apply it_mkProd_or_LetIn_body_inj in heq. subst C.
+  pose proof (h0 := cstr_concl_sorted declc wfΞ hassp).
+  rewrite -app_context_assoc in h0.
+  pose proof (h1 := instantiate_minductive
+                      (mind := inductive_mind ind) (mdecl := mdecl)
+                      declc.p1.p1 cu h0).
+  rewrite subst_instance_app_ctx in h1.
+  rewrite -(app_context_nil_l
+              ((arities_context (ind_bodies mdecl))@[u]
+                 ,,, (ind_params mdecl ,,, cstr_args cdecl)@[u])) in h1.
+  rewrite app_context_assoc in h1.
+  pose proof (h2 := substitution
+                      (s := inds (inductive_mind ind) u (ind_bodies mdecl))
+                      (subslet_inds declc.p1 cu) h1).
+  rewrite app_context_nil_l in h2. cbn in h2.
+  rewrite subst_instance_length in h2.
+  rewrite /ctor_telescope. exact (weaken_ctx Γ wfΓ h2).
+Qed.
+
+(** ** Where the constructor's spine ends, and at which sort
+
+    Section 169's missing input, assembled.  The spine of a constructor
+    application consumes every assumption of the constructor's telescope, so
+    what is left of the telescope at the end of the walk is let-only, and a
+    let-only telescope over a sorted body is sorted at the SAME sort
+    ([it_mkProd_or_LetIn_sort_letonly]).  The body is the inductive applied to
+    the residual spine, sorted at [(ind_sort idecl)@[u]] by [ctor_concl_sorted],
+    and the sort does not move along the walk.  So the type the constructor's
+    arity spine ends at is sorted at the inductive's own sort, which is the sort
+    the [cumul_Ind] congruence of the scrutinee's entry is built at. *)
+Corollary ctor_spine_end_sorted {Γ ind k u mdecl idecl cdecl args T0 l} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ Γ ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl) ->
+  type_of_constructor mdecl cdecl (ind, k) u
+    = it_mkProd_or_LetIn (ctor_telescope ind mdecl cdecl u)
+        (mkApps (tInd ind u) l) ->
+  #|args| = context_assumptions (ctor_telescope ind mdecl cdecl u) ->
+  arity_spine (Σ := Σ) Γ
+    (it_mkProd_or_LetIn (ctor_telescope ind mdecl cdecl u)
+       (mkApps (tInd ind u) l)) args T0 ->
+  Σ ;;; Γ |- T0 : tSort (ind_sort idecl)@[u].
+Proof using wfΣ.
+  intros declc cu wfΓ wfΞ hassp heq hlen sp.
+  pose proof (hC := ctor_concl_sorted declc cu wfΓ wfΞ hassp heq).
+  pose proof (wfΔ := ctor_telescope_wf_local declc cu wfΓ).
+  destruct (arity_spine_ind_concl_sorted _ wfΔ hC sp)
+    as (Δ' & l' & -> & wf' & h' & hcount).
+  assert (hass0 : context_assumptions Δ' = 0) by lia.
+  exact (it_mkProd_or_LetIn_sort_letonly Δ' hass0 wf' h').
+Qed.
+
 End ChainProdInj.
