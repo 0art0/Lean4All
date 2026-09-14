@@ -13,7 +13,7 @@
 
     ** How to read the table
 
-    Each statement is classified as exactly one of five kinds.
+    Each statement is classified as exactly one of six kinds.
 
     - [RESTATEMENT]: proved elsewhere in the tree, assumed here only because
       the [Require] graph runs the wrong way, or to avoid inheriting another
@@ -33,6 +33,14 @@
     - [REFUTED]: not assumed by anything that is used; kept because a machine
       checked refutation is attached to it.  There is exactly one,
       [NoBlockStatement].
+    - [INJECTIVITY]: PROVED in PCUICInjectivity.v from [TypeCtorInjStatement],
+      the injectivity and no-confusion of the TYPE CONSTRUCTORS, which is
+      Property 1 of Meven Lennon-Bertrand's "What Does It Take to Certify a
+      Conversion Checker?" (FSCD 2025).  These are not debt of their own any
+      more: they are one debt, named once, and the row for
+      [TypeCtorInjStatement] in the second table below lists them.  They stay
+      [Context]s in their consumers only because PCUICInjectivity.v is
+      downstream of all of them.
 
     ** What is NOT here, and why
 
@@ -262,7 +270,49 @@
 (*  by nothing and count for nothing.  Nine more are stated in the file that  *)
 (*  assumes them and are listed just below.                                   *)
 (*                                                                            *)
-(*  Stated in the file that assumes them, for the reason given above:         *)
+(*  Stated in the file that assumes them, for the reason given above.  The    *)
+(*  first is not assumed by anything in this development; it is the ONE       *)
+(*  assumption the twelve [INJECTIVITY] entries below it rest on, and it is   *)
+(*  listed first because it is where their debt now sits.                     *)
+(*                                                                            *)
+(*  TypeCtorInjStatement           ASSUMPTION   PCUICInjectivity.v.  Property *)
+(*                                              1 of Meven Lennon-Bertrand's  *)
+(*                                              "What Does It Take to Certify *)
+(*                                              a Conversion Checker?" (FSCD  *)
+(*                                              2025), transported to a typed *)
+(*                                              and oriented conversion and   *)
+(*                                              to general inductive types:   *)
+(*                                              two weak head normal TYPES    *)
+(*                                              related at a sort index agree *)
+(*                                              on their head, in one of the  *)
+(*                                              four ways                     *)
+(*                                              [WhnfTypeShapeStatement]      *)
+(*                                              allows.  Assumed by nothing   *)
+(*                                              yet.  PROVED from it there:   *)
+(*                                              [WhnfTypeShapeStatement],     *)
+(*                                              [no_prod_chain_to_sort],      *)
+(*                                              [no_lambda_at_sort],          *)
+(*                                              [arity_reach_not_sort] (hence *)
+(*                                              [no_ctor_spine_type_at_sort], *)
+(*                                              (O4)'s [hConstr],             *)
+(*                                              [no_cofix_at_sort]),          *)
+(*                                              [telescope_chain_app] and     *)
+(*                                              [IndParamsStatement],         *)
+(*                                              [ind_arity_upto_not_sort] and *)
+(*                                              [ind_arity_upto_tProd_inv],   *)
+(*                                              [ind_telescope_chain_ind],    *)
+(*                                              [chain_rigid_not_tProd] and   *)
+(*                                              [chain_tProd_inj],            *)
+(*                                              [sort_chain_leq],             *)
+(*                                              [no_sort_at_sProp],           *)
+(*                                              [no_type_former_at_prod], and *)
+(*                                              the REPAIR of                 *)
+(*                                              [no_junk_at_ind], which is    *)
+(*                                              false as stated.  It does NOT *)
+(*                                              give (O8) at types; section   *)
+(*                                              10 of that file names the     *)
+(*                                              three things that needs       *)
+(*                                              beside it.                    *)
 (*                                                                            *)
 (*  CaseSpineStatement             DISCHARGED   PCUICValidityCase,            *)
 (*                                              PCUICValidityFull; PROVED as  *)

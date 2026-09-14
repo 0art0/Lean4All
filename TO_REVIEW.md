@@ -9882,6 +9882,156 @@ subjects. The header now says so.
 
 ---
 
+## Current state of affairs, 2026-09-14
+
+The entry below, dated 2026-09-10, says that everything is blocked on one
+cluster: "**inversion** (injectivity of the type constructors), **validity**,
+and **uniqueness of types**". Two of those three have moved.
+
+**Inversion is now assumed, once, and named.** `PCUICInjectivity.v` states
+`TypeCtorInjStatement`: two weak head normal TYPES related at a sort index
+agree on their head, in one of the four ways `WhnfTypeShapeStatement` allows.
+That is Property 1 of Meven Lennon-Bertrand's "What Does It Take to Certify a
+Conversion Checker?" (FSCD 2025), transported to a typed and oriented
+conversion and to general inductive types. Sections 180 to 190 record the
+transport and what follows from it.
+
+**Validity's residue is closed.** `telescope_chain_app` is proved, and through
+`PCUICValidityFull.ind_params_of_telescope_chain` so is `IndParamsStatement`,
+which the 2026-09-09 inventory calls "validity's ONE remaining residue"
+(`vgp`, `vg_ind_params`). It costs neither (O8) nor (O3) nor `letin_sort_inv`.
+
+**Uniqueness of types is untouched.** `hRelUniq` / `RelSortUniqueStatement` is
+where it was.
+
+### What rests on the one assumption
+
+Twelve named statements, all in `PCUICInjectivity.v`, over Property 1 together
+with (O2), `WhnfOfStatement` (not a gap: it is `red_typed_to_whnf_whnf` of
+`Conversion/PCUICNoBlock.v`), `relevance_exclusive` and `cumul_typing_gaps`:
+
+`WhnfTypeShapeStatement`; `no_prod_chain_to_sort` and `no_lambda_at_sort`;
+`arity_reach_not_sort`, hence `no_ctor_spine_type_at_sort`, (O4)'s `hConstr`
+and `no_cofix_at_sort`; `telescope_chain_app` and `IndParamsStatement`;
+`ind_arity_upto_not_sort` and `ind_arity_upto_tProd_inv`;
+`ind_telescope_chain_ind`; `chain_rigid_not_tProd` and `chain_tProd_inj`;
+`sort_chain_leq`; `no_sort_at_sProp`; `no_type_former_at_prod`; and the
+REPAIR of `no_junk_at_ind`, which is false as stated.
+
+`letin_sort_inv` is needed by none of this.
+
+### Where the frontier is now
+
+**(O8), and it is not reachable from Property 1.** Section 185 says why, and
+the shape of what is missing matches the reference exactly: Property 1 is the
+head DISPATCH of the `conv_whnf` step, and the three branches it dispatches to
+need three further things, each of which that paper lists separately from
+Property 1.
+
+1. The **recursion** at `cd_Prod`, which is not structural: the components
+   are subterms of the NORMAL FORMS, not of the subjects. **A correction to
+   section 185 here.** That section says the measure for it cannot be built
+   from `Acc (cored Σ Γ)` and that upstream's position order is needed. That
+   is wrong, and this tree already had the right measure written down: the
+   note on `AlgoReflStatement` in `Conversion/PCUICOpenStatements.v` gives it,
+   for the same recursion, as the lexicographic pair
+
+       (the ordinal height of `Acc (cored Σ Γ) t`,  size t)
+
+   which works because normalising takes at least one `whred1` step, hence a
+   `red1` step, hence strictly decreases the first component, while passing to
+   a strict subterm leaves it no larger (`red1` is a congruence, so a
+   reduction out of the subterm lifts to one out of the whole of the same
+   length) and strictly decreases the second. So this branch does not want a
+   measure. It wants the recursion built over that measure, which is the same
+   recursion `AlgoReflStatement` stands for, and which that note says is
+   blocked on INVERSION OF TYPING at a weak head normal form rather than on
+   termination.
+2. **(O8) for TERMS** at `cd_Ind`'s argument spine, so the restriction to
+   types is not self-contained.
+3. **Completeness of neutral comparison** at `cd_ne_type`, the reference's
+   Property 7.
+
+**And the `gaps` circularity of section 179**, which is unchanged: every
+result above takes `cumul_typing_gaps`, and `cumulSpec0_typing` is what all of
+them use it for.
+
+---
+
+## Appendix: inventory of open hypotheses, 2026-09-14
+
+This is the 2026-09-09 inventory below with the deltas of sections 180 to 191
+applied, entry by entry. **Entries not named here are unchanged and were not
+re-audited**; the 2026-09-09 list remains the baseline and should be read
+first.
+
+### Restated but proved, so not debt
+
+Unchanged, and one addition: `hWhnfOf` was already on it, and everything
+`PCUICInjectivity.v` proves belongs on it too, from the point of view of the
+files that still take those statements as a `Context`. They do so only because
+that file is downstream of all of them.
+
+### A. The root set
+
+Seven entries, now six.
+
+- `vgp`, called there "validity's ONE remaining residue": **CLOSED**. It is
+  `IndParamsStatement`, proved as `ind_params_of_inj` through
+  `telescope_chain_app`.
+- `hbeta` and `hCtorParams`, `gaps`, `hNeTypeEq`, `hCoFixReindex`, `hRelExcl`:
+  unchanged. `hRelExcl` is now also an input to everything Property 1 proves,
+  so it is used in more places than before, not fewer.
+
+### B. What (O5) adds
+
+- `hProd` (`no_type_former_at_prod`): **CLOSED**.
+- `hInd` (`no_junk_at_ind`): **FALSE AS STATED**. Its guard reads the HEAD of
+  its subject, so it holds of a beta redex, which is well typed at an
+  inductive type. The repair is one premise, `whnf Σ Γ t`, and the repaired
+  statement is proved. The four shapes `Conversion/PCUICNoBlock.v` applies it
+  at are all weak head normal forms, so nothing downstream is lost, but the
+  statement itself should be amended where it stands.
+- `hSort` (`no_sort_at_sProp`): **CLOSED**.
+- `hCase`, `hProj`, `hFix`: unchanged, and they are the canonicity-flavoured
+  residue, not inversion.
+- `hO8Ty`: unchanged, and it is now the frontier; see the state of affairs
+  above for the three things it needs beside Property 1.
+- `hProjTy`, `hConstSym`, `hCaseTy`, `hCaseCtx`, `hCoFixSymReindex`:
+  unchanged.
+
+### C. What transitivity at the whnf layer adds
+
+Unchanged. The ten alignment statements and `hCaseTrans`, the one hypothesis
+that still assumes what is being proved, are where they were.
+
+### D. What (O8) adds
+
+- `WhnfTypeShapeStatement`: **CLOSED**. It was listed as "discharged down to
+  one residue of its own, the lambda one"; that residue,
+  `no_prod_chain_to_sort`, is proved, and the statement is also proved
+  directly as the reflexive instance of Property 1.
+- `NeutralAtProdStatement`, "blocked on a measure": unchanged, and NOT the
+  same obstruction as the `cd_Prod` recursion above. Its natural measure, per
+  the note beside it, is the number of products in a normal form of the TYPE,
+  which this development cannot speak of; the `cd_Prod` recursion has a
+  measure and wants inversion of typing instead.
+- `ConvWhnfTransStatement`, `ConvCheckSubstLetStatement`,
+  `ConstBodyInstanceStatement`, `EtaRecordConverseStatement`,
+  `NeutralIndTypeStatement`, `ProjIrrelevantStatement`,
+  `ProjTypeRedStatement`, `ProjStepStatement`: unchanged.
+
+### Not in the 2026-09-09 list, and new
+
+`TypeCtorInjStatement` of `PCUICInjectivity.v`, which is where the debt of
+everything marked CLOSED above now sits. It is assumed by nothing in the
+development: the theorems that use it are conditional theorems in that file,
+and their consumers still take the old statements as `Context`s. Moving the
+consumers over to it is the next bookkeeping step, and it is a `Require`
+ordering question, not a mathematical one.
+
+---
+
 ## Current state of affairs, 2026-09-10
 
 This supersedes both summaries below, which are kept for the record. Everything
