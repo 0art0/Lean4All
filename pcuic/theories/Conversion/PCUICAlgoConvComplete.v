@@ -70,7 +70,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp PCUICGlobalEnv
-     PCUICWfUniverses PCUICSN PCUICNormal PCUICCumulTyping PCUICIotaTyping
+     PCUICWfUniverses PCUICSN PCUICNormalLegacy PCUICCumulTyping PCUICIotaTyping
      PCUICNoBlock
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape PCUICWhnfTypeShape PCUICAlgoConvRename
      PCUICSortRelevance PCUICAlgoConvType PCUICRecordEta PCUICAlgoConvEta

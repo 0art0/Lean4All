@@ -60,7 +60,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
      PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICNormal PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
+     PCUICNormalLegacy PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
      PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
      PCUICValidity PCUICValidityFull PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
@@ -211,7 +211,7 @@ Context (gaps : cumul_typing_gaps Σ).
     the development already assumes somewhere else. *)
 
 (** A term is not both relevant and irrelevant;
-    [relevance_exclusive] of Conversion/PCUICNormal.v. *)
+    [relevance_exclusive] of Conversion/PCUICNormalLegacy.v. *)
 Context (hrel : relevance_exclusive Σ).
 
 (** A sort is never itself of an irrelevant sort;

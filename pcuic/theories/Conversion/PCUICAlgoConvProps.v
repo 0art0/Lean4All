@@ -13,7 +13,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSigmaCalculus
+     PCUICWfUniverses PCUICCumulTyping PCUICNormalLegacy PCUICSigmaCalculus
      PCUICAlgoConv.
 
 Set Default Goal Selector "!".
@@ -307,7 +307,7 @@ Section RedAbsorption.
 
     This is what the strategy was for, and it is what [cd_ne] of (O4) needs.
     [red_typed] forgets its typing witnesses onto a [whred] sequence, and
-    [whnf_unique] (Conversion/PCUICNormal.v) then pins the endpoint. *)
+    [whnf_unique] (Conversion/PCUICNormalLegacy.v) then pins the endpoint. *)
 
 Lemma red_typed_whred {Γ A t u} : red_typed typing Σ Γ A t u -> whred (Σ := Σ) Γ t u.
 Proof using Type.
@@ -468,7 +468,7 @@ Section Inversions.
   Context {cf : checker_flags} {Σ : global_env_ext}.
 
   (** Sorts are weak head normal and do not step; [whred1_tSort] is
-      Conversion/PCUICNormal.v's, and replaces the ad hoc [red1] argument that
+      Conversion/PCUICNormalLegacy.v's, and replaces the ad hoc [red1] argument that
       stood here before the strategy existed. *)
   Lemma red_typed_tSort {Γ T s t} : red_typed typing Σ Γ T (tSort s) t -> t = tSort s.
   Proof using Type.

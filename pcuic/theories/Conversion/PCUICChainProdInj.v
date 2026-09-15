@@ -65,7 +65,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICGlobalEnv PCUICCumulativitySpec
      PCUICEquality PCUICValidity PCUICValidityFull PCUICCumulTyping
      PCUICContextConversionTyp PCUICTelescopeChain PCUICSubstCongr.
-From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICNormal PCUICAlgoConv
+From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICNormalLegacy PCUICAlgoConv
      PCUICAlgoConvProps PCUICOpenStatements PCUICIndSpine PCUICValidityProj
      PCUICInduction PCUICSubslet PCUICSubstitution PCUICLiftSubst
      PCUICUnivSubstitutionTyp PCUICUnivInstanceCongr PCUICClosedTyp

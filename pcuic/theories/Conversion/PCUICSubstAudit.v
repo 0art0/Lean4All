@@ -90,7 +90,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulativitySpec PCUICTyping PCUICReduction
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
      PCUICValidity PCUICSubslet PCUICSubstitution
-     PCUICSortRelevance PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
+     PCUICSortRelevance PCUICNormalLegacy PCUICAlgoConv PCUICAlgoConvProps
      PCUICAlgoConvSubst
      PCUICValidityProj.
 

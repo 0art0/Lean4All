@@ -114,7 +114,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICSize PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICGlobalEnv PCUICValidity
-     PCUICWfUniverses PCUICSN PCUICNormal
+     PCUICWfUniverses PCUICSN PCUICNormalLegacy
      PCUICAlgoConv PCUICAlgoConvProps PCUICWhnfProgress PCUICTypeShape
      PCUICWhnfTypeShape PCUICAlgoConvRename PCUICCumulTyping PCUICAlgoConvType
      PCUICRecordEta

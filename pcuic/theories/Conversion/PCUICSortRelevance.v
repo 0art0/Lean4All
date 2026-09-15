@@ -336,12 +336,67 @@ Inductive Chain {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
 | chain_cons X Y Z : cstep Σ Γ X Y -> Chain Σ Γ Y Z -> Chain Σ Γ X Z.
 Arguments chain_cons {cf Σ Γ} [X Y Z].
 
+Lemma chain_trans {cf : checker_flags} {Σ Γ X Y Z} :
+  Chain Σ Γ X Y -> Chain Σ Γ Y Z -> Chain Σ Γ X Z.
+Proof.
+  intros ch. induction ch as [X|X Y W st ch IH]; intro tail.
+  - exact tail.
+  - exact (chain_cons st (IH tail)).
+Defined.
+
 Lemma chain_snoc {cf : checker_flags} {Σ Γ X Y Z} :
   Chain Σ Γ X Y -> cstep Σ Γ Y Z -> Chain Σ Γ X Z.
 Proof.
   intros ch. revert Z. induction ch as [X|X Y Z st ch IH]; intros W st'.
   - exact (chain_cons st' (chain_nil _ _ _)).
   - exact (chain_cons st (IH _ st')).
+Qed.
+
+(** [Chain] already retains each conversion's sort index. The extra data
+    needed to use [type_Cumul] or [cumul_Cumul] is the TARGET's typing at
+    that very sort. Keep this as a decoration of the existing chain, so
+    clients need no second transitive-closure relation. A typing derivation
+    supplies these witnesses directly; recovering them from an arbitrary
+    chain requires the specification's endpoint-typing theorem. *)
+Fixpoint chain_target_sortings {cf : checker_flags} {Σ Γ X Y}
+    (ch : Chain Σ Γ X Y) : Type :=
+  match ch with
+  | @chain_nil _ _ _ _ => unit
+  | @chain_cons _ _ _ _ B _ st tail =>
+      ((Σ ;;; Γ |- B : tSort st.π1) * chain_target_sortings tail)%type
+  end.
+
+Lemma chain_target_sortings_trans {cf : checker_flags} {Σ Γ X Y Z}
+    (ch : Chain Σ Γ X Y) (tail : Chain Σ Γ Y Z) :
+  chain_target_sortings ch -> chain_target_sortings tail ->
+  chain_target_sortings (chain_trans ch tail).
+Proof.
+  induction ch as [X|X Y W [s st] ch IH]; cbn.
+  - intros _ htail. exact htail.
+  - intros [hY hch] htail. exact (hY, IH tail hch htail).
+Qed.
+
+Lemma type_chain_with_sortings {cf : checker_flags} {Σ Γ X Y}
+    (ch : Chain Σ Γ X Y) :
+  chain_target_sortings ch ->
+  forall t, Σ ;;; Γ |- t : X -> Σ ;;; Γ |- t : Y.
+Proof.
+  induction ch as [X|X Y Z [s st] ch IH]; cbn.
+  - intros _ t ht. exact ht.
+  - intros [hY hch] t ht. apply (IH hch t).
+    eapply type_Cumul; eassumption.
+Qed.
+
+Lemma cumul_chain_with_sortings {cf : checker_flags} {Σ Γ X Y}
+    (ch : Chain Σ Γ X Y) :
+  chain_target_sortings ch ->
+  forall pb t u, cumulSpec0 typing Σ Γ pb t u X ->
+    cumulSpec0 typing Σ Γ pb t u Y.
+Proof.
+  induction ch as [X|X Y Z [s st] ch IH]; cbn.
+  - intros _ pb t u htu. exact htu.
+  - intros [hY hch] pb t u htu. apply (IH hch pb t u).
+    eapply cumul_Cumul; eassumption.
 Qed.
 
 (** A sort's type is chain-connected to the sort above it.  Every case but

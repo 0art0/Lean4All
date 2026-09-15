@@ -52,7 +52,7 @@
     progress residues of Conversion/PCUICNoBlock.v, [whred1_subject_reduction]
     (Conversion/PCUICWhnfProgress.v), [no_sort_at_sProp]
     (Conversion/PCUICSortRelevance.v), [relevance_exclusive]
-    (Conversion/PCUICNormal.v), [beta_obligation],
+    (Conversion/PCUICNormalLegacy.v), [beta_obligation],
     [relevance_indices_independent], [iota_irrel_indices_independent],
     [ind_spine_inversion], [record_eta_typing] and [record_eta_ctor_spine]
     (Conversion/PCUICAlgoConvSound.v), [ctor_param_telescope] and
@@ -366,7 +366,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICSubslet PCUICWfUniverses PCUICCumulTyping PCUICValidity
      PCUICValidityProj
-     PCUICNormal PCUICSortRelevance PCUICGlobalEnv
+     PCUICNormalLegacy PCUICSortRelevance PCUICGlobalEnv
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress.
 
 Implicit Types (cf : checker_flags).
@@ -420,7 +420,7 @@ Local Open Scope type_scope.
 (*  IndParamsStatement             PCUICValidityProj.v; the parameter subslet, *)
 (*                                 for [cd_eta_record] alone                  *)
 (*  Whred1CumulSpecAtStatement     Conversion/PCUICAlgoConv.v   (O2 at one Σ) *)
-(*  relevance_exclusive            Conversion/PCUICNormal.v                   *)
+(*  relevance_exclusive            Conversion/PCUICNormalLegacy.v                   *)
 (*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1);    *)
 (*                                 DERIVED, not assumed, in AlgoConvComplete, *)
 (*                                 AlgoConvEta and AlgoConvSym, by            *)
@@ -1999,7 +1999,7 @@ Definition CoFixReindexEnvStatement {cf : checker_flags} : Type :=
 
 (** (O4)'s side conditions other than (O3) and the retyping bundle.
 
-    - [relevance_exclusive] (Conversion/PCUICNormal.v): a term is not both
+    - [relevance_exclusive] (Conversion/PCUICNormalLegacy.v): a term is not both
       relevant and irrelevant;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
       typed at [sProp];

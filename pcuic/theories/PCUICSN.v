@@ -10,6 +10,11 @@ From Stdlib Require Import ssreflect.
 
 (** We assume normalization of the reduction.
     We state is as well-foundedness of the reduction.
+
+    This is the assumption used by the legacy weak-head development.
+    PCUICNormal.DeepNormalizationIn states the assumption for the new mutual
+    reduction/deep-normalization presentation, which erases proof bodies.
+    No implication between the two assumptions has been established.
 *)
 
 Section Cored.

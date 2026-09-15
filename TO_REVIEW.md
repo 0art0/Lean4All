@@ -1,5 +1,36 @@
 # Spec changes awaiting review
 
+**2026-09-14: deep normalization.** The correction for irrelevant matches now
+has a mutual presentation in `Conversion/PCUICNormal.v`; see
+[`deep-normalization.md`](deep-normalization.md). Its local decision is proved
+over deep-normalization witnesses. `PCUICAlgoConvHybrid*` now starts the
+algorithmic-conversion migration: weak-head comparison with deep tests only
+for irrelevant matches, conditional soundness, and initial completeness
+clauses. The previous presentation and its existing consumers
+now explicitly use `PCUICNormalLegacy.v`. The inventory below describes that
+legacy development; its proofs have not been transferred to the new relation.
+
+The normalization interface now separates types from terms, with both a term
+normal form and a type normal form in term judgments, following the artifact.
+The structural boundary lemmas for these judgments are proved. Hybrid
+raw-step soundness is now proved from the explicit beta, case-index and deep
+comparison obligations; its record-eta proof needs only the two declaration
+telescopes and eliminates the separate constructor-spine assumption.
+Deep comparison is proved for sort/variable outputs, opaque constants and
+unapplied inductive heads. Context and expected-type transport also justify
+product and function-eta clauses with head-atomic components and aligned
+sorting levels. Source typing is proved for all deep term and neutral rules,
+after adding the missing parameter-count premise to `dn_neutral_proj`.
+Beta conversion and subject reduction at arbitrary assigned types are now
+proved from typed product-path injectivity. The new soundness assembly has
+that premise and the other five residues; deriving path injectivity from the
+intended weak-head injectivity assumption is still open. Deep normalization
+now supplies certified typed weak-head reducts, with product/sort injectivity
+proved for single comparisons between them without raw-step soundness.
+General deep comparison and hybrid completeness remain open. The linked note
+records the dependency loop that prevents claiming full soundness yet.
+No new global axiom or admission is introduced.
+
 Changes to the specification of this branch made without the type theory
 expert, and the questions still open. Principle throughout: a `cumulSpec0`
 rule carries the premises of the corresponding `type_*` rule of `typing`,

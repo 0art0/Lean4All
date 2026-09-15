@@ -23,7 +23,7 @@
     no well typed iota redex exists, which is what
     [no_block_refutes_iota] (and [no_block_refutes_proj],
     [no_block_refutes_cofix]) exhibits: the refutation needs no counter-model,
-    only the two classification lemmas of Conversion/PCUICNormal.v.
+    only the two classification lemmas of Conversion/PCUICNormalLegacy.v.
 
     What is true, and what a use of that statement actually needs, is that a
     well typed blocked term STEPS, or is a normal form after all.  That is
@@ -45,7 +45,7 @@
     [cd_PI]: [cd_PI] asks the type of the COMPARISON to be
     irrelevant and [cumul_iota_irrel] asks the type of the SCRUTINEE to be,
     and the match itself may well be relevant.  See the header of
-    Conversion/PCUICNormal.v.
+    Conversion/PCUICNormalLegacy.v.
 
     At the [tProj] the question does not arise: [wh_proj] carries no relevance
     premise, so a well typed projection on a constructor spine fires whatever
@@ -118,7 +118,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
      PCUICReduction PCUICGlobalEnv PCUICSN PCUICIotaTyping
-     PCUICNormal PCUICAlgoConv PCUICWhnfProgress
+     PCUICNormalLegacy PCUICAlgoConv PCUICWhnfProgress
      PCUICOpenStatements.
 
 From Equations Require Import Equations.
@@ -213,7 +213,7 @@ End Inversion.
 (* ========================================================================== *)
 
 (** The seven value shapes.  A normal form that is not neutral is one of
-    them, by the same case analysis as [PCUICNormal.whnf_whne]. *)
+    them, by the same case analysis as [PCUICNormalLegacy.whnf_whne]. *)
 Inductive value_shape : term -> Type :=
 | vs_sort s : value_shape (tSort s)
 | vs_prod na A B : value_shape (tProd na A B)
@@ -252,7 +252,7 @@ Qed.
     spine steps whatever the relevance of the scrutinee's type, by [wh_iota]
     or by [wh_iota_irrel], and at a [tProj] the question does not arise,
     [wh_proj] carrying no relevance premise at all.  See the header of
-    Conversion/PCUICNormal.v.
+    Conversion/PCUICNormalLegacy.v.
 
     Closed under the four congruences of [whblocked], so that the theorem can
     be proved by a plain induction on [whblocked]. *)
@@ -290,7 +290,7 @@ Qed.
 (** ** [irrel_block] collapses into [whne]
 
     Every leaf and every congruence of [irrel_block] is now a shape
-    Conversion/PCUICNormal.v classifies, so the third outcome of
+    Conversion/PCUICNormalLegacy.v classifies, so the third outcome of
     [whblocked_typed] below is not a third outcome at all.  The induction is
     strengthened over a SPINE of further arguments, because the [ib_app] case
     hands back a neutral term that may be a fixpoint spine, and

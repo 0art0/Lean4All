@@ -55,7 +55,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICSigmaCalculus PCUICClosed PCUICClosedTyp PCUICOnFreeVarsConv
      PCUICRenameDef PCUICRenameConv PCUICInstDef PCUICWeakeningConv
      PCUICRenameTyp PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICGlobalEnv PCUICNormal PCUICAlgoConvRenameIota PCUICAlgoConv.
+     PCUICGlobalEnv PCUICNormalLegacy PCUICAlgoConvRenameIota PCUICAlgoConv.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -179,7 +179,7 @@ Qed.
 
     [wh_iota_irrel] is the strategy's restriction of
     [PCUICReduction.red_iota_irrel]; see the header of
-    Conversion/PCUICNormal.v for why the strategy has to contain it.  Pushing
+    Conversion/PCUICNormalLegacy.v for why the strategy has to contain it.  Pushing
     a renaming through it means pushing one through the PROJECTION LIST its
     reduct is applied to, and that is done once already, for the conversion
     rule this step shadows, as

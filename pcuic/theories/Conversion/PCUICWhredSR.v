@@ -79,7 +79,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICValidityFull
      PCUICIotaTyping PCUICOpenStatementsCore PCUICCumulTyping PCUICRenameTyp
      PCUICSubstCongr
-     PCUICNormal PCUICAlgoConv
+     PCUICNormalLegacy PCUICAlgoConv
      PCUICAlgoConvSound PCUICSN PCUICWhnfProgress.
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
 
@@ -142,7 +142,7 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
   (** [wh_iota_irrel].  (G2a').  The rule was added to [whred1] because a
       well typed match on a constructor spine of IRRELEVANT scrutinee type
       otherwise neither steps nor is a normal form; see the header of
-      Conversion/PCUICNormal.v. *)
+      Conversion/PCUICNormalLegacy.v. *)
   wsr_iota_irrel : IotaIrrelRhsStatement Σ ;
 
   (** What moves [wh_iota_irrel]'s own two premises onto [type_Case]'s index

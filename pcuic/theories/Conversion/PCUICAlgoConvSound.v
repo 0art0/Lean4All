@@ -98,7 +98,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICNormal PCUICAlgoConv PCUICGlobalEnv PCUICValidity
+     PCUICWfUniverses PCUICNormalLegacy PCUICAlgoConv PCUICGlobalEnv PCUICValidity
      PCUICValidityFull
      PCUICRenameTyp
      PCUICValidityProj
@@ -159,7 +159,7 @@ Definition beta_obligation {cf : checker_flags} (Σ : global_env_ext) : Type :=
     [wh_iota] PINS its two premises to the shape [cumul_iota_rel] asks for,
     the type the scrutinee has in [type_Case], namely
     [mkApps (tInd ci p.(puinst)) (p.(pparams) ++ indices)]; see the comment on
-    the rule in Conversion/PCUICNormal.v.  Carrying
+    the rule in Conversion/PCUICNormalLegacy.v.  Carrying
     [typing Σ Γ (mkApps (tConstruct ..) args) T] and [is_relevant .. T] for a
     type [T] of the rule's own choosing instead would leave two arbitrary
     types of the same term to bridge, which is uniqueness of types and is not
@@ -184,7 +184,7 @@ Definition relevance_indices_independent {cf : checker_flags} (Σ : global_env_e
     [PCUICReduction.red_iota_irrel], added to [whred1] because a well typed
     match on a constructor spine of IRRELEVANT scrutinee type otherwise
     neither steps nor is a normal form; see the header of
-    Conversion/PCUICNormal.v.  Its premises are pinned to the shape the
+    Conversion/PCUICNormalLegacy.v.  Its premises are pinned to the shape the
     predicate determines, exactly as [wh_iota]'s are, so what is left over is
     again the INDEX ARGUMENTS: the rule carries its own list, [type_Case] has
     its own, and the two are index arguments of one inductive application,
@@ -569,7 +569,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     ** Stated at [whred1], not at [red1]
 
     [red_typed] carries the DETERMINISTIC weak head step of
-    Conversion/PCUICNormal.v, not an arbitrary [red1], so this is the
+    Conversion/PCUICNormalLegacy.v, not an arbitrary [red1], so this is the
     statement the two call sites need, and it is strictly easier.  Several
     rules of [red1] have no [whred1] counterpart and so raise no obligation:
 

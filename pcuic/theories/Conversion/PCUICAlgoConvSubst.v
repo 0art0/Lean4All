@@ -108,7 +108,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulativitySpec PCUICTyping PCUICReduction
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
      PCUICValidity PCUICSubslet PCUICSubstitution
-     PCUICNormal PCUICAlgoConv
+     PCUICNormalLegacy PCUICAlgoConv
      PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
      PCUICValidityProj

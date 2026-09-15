@@ -44,7 +44,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICSigmaCalculus PCUICClosed PCUICClosedTyp PCUICOnFreeVarsConv
      PCUICRenameDef PCUICRenameConv PCUICInstDef PCUICWeakeningConv
      PCUICRenameTyp PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICGlobalEnv PCUICNormal.
+     PCUICGlobalEnv PCUICNormalLegacy.
 
 From Equations Require Import Equations.
 

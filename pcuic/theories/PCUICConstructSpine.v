@@ -86,7 +86,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
      PCUICCasePredicate
      PCUICSortRelevance PCUICTypeShape
-     PCUICNormal PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
+     PCUICNormalLegacy PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
      PCUICOpenStatements
      PCUICValidityFull.
 

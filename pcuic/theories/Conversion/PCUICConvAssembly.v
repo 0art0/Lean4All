@@ -24,7 +24,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICIndSpine PCUICRecordEta
      PCUICCumulTyping
      PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
-     PCUICSortRelevance PCUICNormal PCUICAlgoConvType
+     PCUICSortRelevance PCUICNormalLegacy PCUICAlgoConvType
      PCUICWhnfProgress PCUICWhredSR
      PCUICAlgoConvRename PCUICOpenStatements PCUICSoundnessOf.
 
@@ -98,7 +98,7 @@ Context (hNeTypeEq : @NeTypeEqStatement cf).
 
 (** (O4)'s side conditions other than (O3) and the retyping bundle.
 
-    - [relevance_exclusive] (Conversion/PCUICNormal.v): a term is not both
+    - [relevance_exclusive] (Conversion/PCUICNormalLegacy.v): a term is not both
       relevant and irrelevant;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
       typed at [sProp];

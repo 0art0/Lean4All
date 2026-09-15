@@ -125,13 +125,20 @@ Qed.
 (** Retyping along a chain: each step is a [Cumul] conversion at a sort, and
     [cumulSpec0_typing] types its right-hand side there, which is the second
     premise [type_Cumul] wants. *)
+Lemma chain_target_sortings_of (gaps : cumul_typing_gaps Σ) {Γ X Y}
+    (ch : Chain Σ Γ X Y) : chain_target_sortings ch.
+Proof using wfΣ.
+  induction ch as [X|X Y Z [s st] ch IH]; cbn.
+  - exact tt.
+  - split; [|exact IH].
+    exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Cumul X Y (tSort s) st)).
+Qed.
+
 Lemma type_chain (gaps : cumul_typing_gaps Σ) {Γ t A B} :
   Σ ;;; Γ |- t : A -> Chain Σ Γ A B -> Σ ;;; Γ |- t : B.
 Proof using wfΣ.
-  intros ht ch. induction ch as [A|A A' B [s1 st] ch ih] in t, ht |- *.
-  - exact ht.
-  - apply ih. eapply type_Cumul; [exact ht| |exact st].
-    exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Cumul A A' (tSort s1) st)).
+  intros ht ch.
+  exact (type_chain_with_sortings ch (chain_target_sortings_of gaps ch) t ht).
 Qed.
 
 (** Substituting the last variable into a chain, step by step.  A sort is
@@ -147,6 +154,20 @@ Proof using wfΣ.
   - eapply chain_cons; [|exact ih]. exists s1.
     exact (substitution_cumulSpec0_0 (Γ' := [vass na A0])
              (subslet_ass_tip ha) wfext st).
+Defined.
+
+(** Substitution uses the same chain operation above and preserves its
+    decoration without specification endpoint typing. *)
+Lemma chain_target_sortings_subst0 {Γ na A0 a X Y}
+    (ha : Σ ;;; Γ |- a : A0) (wfext : wf_local Σ (Γ ,, vass na A0))
+    (ch : Chain Σ (Γ ,, vass na A0) X Y) :
+  chain_target_sortings ch ->
+  chain_target_sortings (chain_subst0 ha wfext ch).
+Proof using wfΣ.
+  induction ch as [X|X X' Y [s st] ch IH]; cbn.
+  - intros _. exact tt.
+  - intros [hX' hch]. split; [|exact (IH hch)].
+    exact (substitution0 hX' ha).
 Qed.
 
 (** [rigid_concl] survives a substitution. *)

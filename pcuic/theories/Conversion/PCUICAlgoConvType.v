@@ -68,7 +68,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICNormal PCUICSortRelevance
+     PCUICWfUniverses PCUICCumulTyping PCUICNormalLegacy PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICSubstAudit PCUICRecordEta
      PCUICValidity PCUICValidityFull PCUICAlgoConvSound
@@ -567,7 +567,7 @@ End TypeConversion.
 (*                                                                            *)
 (*  The section's hypotheses, taken uniformly in [Σ], which is the whole of   *)
 (*  what [conv_type_conv] costs: relevance exclusivity, already isolated by   *)
-(*  Conversion/PCUICNormal.v; [gaps], the obligations                         *)
+(*  Conversion/PCUICNormalLegacy.v; [gaps], the obligations                         *)
 (*  [PCUICCumulTyping.cumulSpec0_typing] rests on; [hSort]; [hArityReach],    *)
 (*  the ONE residue that both of the facts, a constructor spine is not a type *)
 (*  and a bare cofixpoint is not a type, reduce to; uniqueness of the         *)

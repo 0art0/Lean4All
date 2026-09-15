@@ -78,7 +78,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGlobalEnv
-     PCUICCumulTyping PCUICValidityFull PCUICNormal
+     PCUICCumulTyping PCUICValidityFull PCUICNormalLegacy
      PCUICClosed PCUICClosedTyp PCUICWeakeningTyp PCUICWeakeningEnvTyp
      PCUICUnivSubstitutionTyp
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICAlgoConvRename

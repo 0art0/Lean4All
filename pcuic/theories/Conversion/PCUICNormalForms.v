@@ -1,0 +1,137 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import UniversesDec.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality.
+From Stdlib Require Import ssreflect ssrbool.
+
+(** Deep normal forms are comparison syntax, not object-language terms.
+    In particular, [nfProof A] erases a proof but retains its normalized
+    proposition. Binders retain relevance, not their names. Cases retain the
+    normalized branch types and, for irrelevant singleton elimination, both
+    types inspected by the reduction rule. This follows section 4.1 of
+    Felicissimo et al., "Consolidating Equality in a Proof Irrelevant Universe",
+    https://inria.hal.science/hal-05688985v1/document.
+
+    [nfNil]/[nfCons] encode spines, contexts, and lists of branches/definitions.
+    As in the paper, the normalization judgment carves the normal forms out
+    of this larger syntax. Using one inductive gives structural recursion on
+    every component, including components under lists. *)
+Inductive normal_form : Type :=
+| nfProof (proposition : normal_form)
+| nfRel (index : nat)
+| nfSort (s : sort)
+| nfProd (r : relevance) (domain codomain : normal_form)
+| nfLambda (r : relevance) (domain codomain body : normal_form)
+| nfConst (name : kername) (instance : normal_form)
+| nfInd (name : inductive) (instance arguments : normal_form)
+| nfConstruct (name : inductive) (constructor : nat) (instance arguments : normal_form)
+| nfApp (function domain codomain argument : normal_form)
+| nfCase (ind : inductive) (npars : nat) (r : relevance)
+    (instance parameters predicate_context predicate branches scrutinee tests : normal_form)
+| nfProj (projection : projection) (record_type field_type scrutinee : normal_form)
+| nfFix (index : nat) (definitions arguments : normal_form)
+| nfCoFix (index : nat) (definitions arguments : normal_form)
+| nfMfix (r : relevance) (recursive_argument : nat) (type body : normal_form)
+| nfBranch (context type body : normal_form)
+| nfAssum (r : relevance) (type : normal_form)
+| nfDef (r : relevance) (type body : normal_form)
+| nfUniverse (universe : Universe.t)
+| nfNil
+| nfCons (head tail : normal_form).
+
+Fixpoint normal_instance (u : Instance.t) : normal_form :=
+  match u with
+  | [] => nfNil
+  | l :: u => nfCons (nfUniverse l) (normal_instance u)
+  end.
+
+(** Universe expressions are compared modulo the ambient constraints, not
+    as raw syntax. Otherwise even two equal universe expressions, or two
+    instances identified by a constraint, could spuriously block a match. *)
+Definition normal_universe_eqb (phi : UnivConstraintSet.t) u v : bool :=
+  if eq_universe_dec phi u v then true else false.
+
+Definition normal_sort_eqb (phi : UnivConstraintSet.t) s t : bool :=
+  if @eq_sort_dec phi s t then true else false.
+
+Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool :=
+  match x, y with
+  | nfProof a, nfProof b => normal_form_eqb phi a b
+  | nfRel i, nfRel j => eqb i j
+  | nfSort s, nfSort t => normal_sort_eqb phi s t
+  | nfProd r a b, nfProd r' a' b' =>
+      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfLambda r a b t, nfLambda r' a' b' t' =>
+      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+        && normal_form_eqb phi t t'
+  | nfConst c u, nfConst c' u' => eqb c c' && normal_form_eqb phi u u'
+  | nfInd i u a, nfInd i' u' a' =>
+      eqb i i' && normal_form_eqb phi u u' && normal_form_eqb phi a a'
+  | nfConstruct i k u a, nfConstruct i' k' u' a' =>
+      eqb i i' && eqb k k' && normal_form_eqb phi u u' && normal_form_eqb phi a a'
+  | nfApp f a b t, nfApp f' a' b' t' =>
+      normal_form_eqb phi f f' && normal_form_eqb phi a a'
+        && normal_form_eqb phi b b' && normal_form_eqb phi t t'
+  | nfCase i n r u a ctx p bs c ts, nfCase i' n' r' u' a' ctx' p' bs' c' ts' =>
+      eqb i i' && eqb n n' && eqb r r' && normal_form_eqb phi u u'
+        && normal_form_eqb phi a a' && normal_form_eqb phi ctx ctx'
+        && normal_form_eqb phi p p' && normal_form_eqb phi bs bs'
+        && normal_form_eqb phi c c' && normal_form_eqb phi ts ts'
+  | nfProj p a b c, nfProj p' a' b' c' =>
+      eqb p p' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+        && normal_form_eqb phi c c'
+  | nfFix i ds a, nfFix i' ds' a'
+  | nfCoFix i ds a, nfCoFix i' ds' a' =>
+      eqb i i' && normal_form_eqb phi ds ds' && normal_form_eqb phi a a'
+  | nfMfix r i a b, nfMfix r' i' a' b' =>
+      eqb r r' && eqb i i' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfBranch ctx a t, nfBranch ctx' a' t' =>
+      normal_form_eqb phi ctx ctx' && normal_form_eqb phi a a'
+        && normal_form_eqb phi t t'
+  | nfAssum r a, nfAssum r' a' => eqb r r' && normal_form_eqb phi a a'
+  | nfDef r a t, nfDef r' a' t' =>
+      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi t t'
+  | nfUniverse u, nfUniverse v => normal_universe_eqb phi u v
+  | nfNil, nfNil => true
+  | nfCons a b, nfCons a' b' => normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | _, _ => false
+  end.
+
+Definition normal_form_eq phi x y : Prop := normal_form_eqb phi x y = true.
+
+Definition normal_form_eq_dec phi x y :
+  {normal_form_eq phi x y} + {~ normal_form_eq phi x y}.
+Proof.
+  unfold normal_form_eq. destruct (normal_form_eqb phi x y) eqn:e.
+  - left. reflexivity.
+  - right. discriminate.
+Defined.
+
+Lemma normal_universe_eqb_spec phi u v :
+  normal_universe_eqb phi u v = true <-> eq_universe phi u v.
+Proof.
+  unfold normal_universe_eqb. destruct (eq_universe_dec phi u v) as [h|h]; split.
+  - intros _. exact h.
+  - intros _. reflexivity.
+  - discriminate.
+  - intro e. contradiction.
+Qed.
+
+Lemma normal_sort_eqb_spec phi s t :
+  normal_sort_eqb phi s t = true <-> eq_sort phi s t.
+Proof.
+  unfold normal_sort_eqb. destruct (@eq_sort_dec phi s t) as [h|h]; split.
+  - intros _. exact h.
+  - intros _. reflexivity.
+  - discriminate.
+  - intro e. contradiction.
+Qed.
+
+Lemma normal_form_eqb_refl phi x : normal_form_eqb phi x x = true.
+Proof.
+  induction x; cbn;
+    repeat match goal with h : _ = true |- _ => rewrite h end;
+    rewrite ?eqb_refl; cbn; try reflexivity.
+  - apply normal_sort_eqb_spec. reflexivity.
+  - apply normal_universe_eqb_spec. reflexivity.
+Qed.

@@ -247,15 +247,42 @@
 
 | File               | Description                                             |
 |--------------------|---------------------------------------------------------|
-| [PCUICNormal]      | (Weak-head) neutral and normal forms                    |
+| [PCUICNormal]      | Mutual weak-head reduction and type/term normalization, with normalized-type boundaries and local irrelevant-match decision |
+| [PCUICNormalForms] | Deep comparison syntax and universe-aware equality |
+| [PCUICNormalSound] | Deep source typing, atomic comparison, proof erasure and certified typed weak-head reducts |
+| [PCUICNormalHeadSound] | Global-head comparison in convertible contexts; product and eta clauses with head-atomic components |
+| [PCUICNormalInjectivity] | Product and sort injectivity at certified reducts, without raw-step soundness |
+| [PCUICNormalLegacy] | Previous weak-head presentation used by the existing metatheory |
+| [PCUICAlgoConvHybrid] | Algorithmic conversion using weak-head reduction and deep tests for irrelevant matches |
+| [PCUICAlgoConvHybridSound] | Conditional soundness of all four hybrid conversion judgments |
+| [PCUICAlgoConvHybridRecord] | Declarative telescope congruence, including lets, and record eta from two declaration facts |
+| [PCUICAlgoConvHybridBeta] | Lambda generation using decorated `Chain` witnesses, and beta soundness and subject reduction from product-path injectivity |
+| [PCUICAlgoConvHybridReduction] | Raw-step soundness from explicit residues and assembled hybrid checking soundness |
+| [PCUICAlgoConvHybridCase] | Conditional connection between deep type tests and declarative irrelevant iota |
+| [PCUICAlgoConvHybridComplete] | Initial completeness clauses and closure under expansion |
 | [PCUICSafelemmas] | Lemma-base for the safe checker                         |
 | [PCUICConvCumInversion] | Definition of the relation used as specification by the safe conversion function
 | [PCUICSN]          | Axiom of normalization                                  |
 
-[PCUICNormal]: ./PCUICNormal.v
+[PCUICNormal]: ./Conversion/PCUICNormal.v
+[PCUICNormalForms]: ./Conversion/PCUICNormalForms.v
+[PCUICNormalSound]: ./Conversion/PCUICNormalSound.v
+[PCUICNormalHeadSound]: ./Conversion/PCUICNormalHeadSound.v
+[PCUICNormalInjectivity]: ./Conversion/PCUICNormalInjectivity.v
+[PCUICNormalLegacy]: ./Conversion/PCUICNormalLegacy.v
+[PCUICAlgoConvHybrid]: ./Conversion/PCUICAlgoConvHybrid.v
+[PCUICAlgoConvHybridSound]: ./Conversion/PCUICAlgoConvHybridSound.v
+[PCUICAlgoConvHybridRecord]: ./Conversion/PCUICAlgoConvHybridRecord.v
+[PCUICAlgoConvHybridBeta]: ./Conversion/PCUICAlgoConvHybridBeta.v
+[PCUICAlgoConvHybridReduction]: ./Conversion/PCUICAlgoConvHybridReduction.v
+[PCUICAlgoConvHybridCase]: ./Conversion/PCUICAlgoConvHybridCase.v
+[PCUICAlgoConvHybridComplete]: ./Conversion/PCUICAlgoConvHybridComplete.v
 [PCUICSafelemmas]: ./PCUICSafelemmas.v
 [PCUICSN]: ./PCUICSN.v
 [PCUICConvCumInversion]: ./PCUICConvCumInversion.v
+
+See [deep normalization](../../deep-normalization.md) for the new rules and
+the proved lemmas, their assumptions, and the remaining metatheory.
 
 
 ## Preliminaries for Erasure

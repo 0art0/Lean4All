@@ -1,5 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
 
+(** This algorithmic metatheory still uses PCUICNormalLegacy. The new hybrid
+    judgments using PCUICNormal are in PCUICAlgoConvHybrid, with their first
+    soundness and completeness proofs in separate Hybrid* modules.
+    See deep-normalization.md for their assumptions and migration status. *)
+
 (** * Type-directed algorithmic conversion for PCUIC
 
     ------------------------------------------------------------------------
@@ -164,7 +169,7 @@
     been reduced yet and the system is again nondeterministic.  [cd_eta_fun]
     and [cd_eta_record] below carry [whnf t] and [whnf u].
 
-    [whnf] and [whne] come from Conversion/PCUICNormal.v, where they are the
+    [whnf] and [whne] come from Conversion/PCUICNormalLegacy.v, where they are the
     normal forms of the deterministic weak head reduction [whred1] and are
     indexed by [Σ] and [Γ], since whether a [tRel] or a [tConst] is blocked
     depends on whether it has a body there.  What a decision procedure still
@@ -334,7 +339,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction
-     PCUICContextConversionTyp PCUICNormal.
+     PCUICContextConversionTyp PCUICNormalLegacy.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -351,7 +356,7 @@ Scheme All for Alli.
 (* ========================================================================== *)
 (** * Weak head normal forms                                                  *)
 (*                                                                            *)
-(*  [whne] and [whnf] live in Conversion/PCUICNormal.v, together with the      *)
+(*  [whne] and [whnf] live in Conversion/PCUICNormalLegacy.v, together with the      *)
 (*  deterministic weak head reduction [whred1] they are the normal forms of.   *)
 (*  They are indexed by [Σ] and [Γ], since whether a [tRel] or a [tConst] is   *)
 (*  blocked depends on whether it has a body there.  A term therefore has at   *)
@@ -772,7 +777,7 @@ with conv_whnf {cf : checker_flags}
 
 (* --- cofixpoints, at an arbitrary type ------------------------------------ *)
 (** A bare cofixpoint is a VALUE, not a neutral.  [whnf_tCoFix] of
-    Conversion/PCUICNormal.v makes it a weak head normal form, [whred1_tCoFix]
+    Conversion/PCUICNormalLegacy.v makes it a weak head normal form, [whred1_tCoFix]
     says it never steps, and [whne] has no [tCoFix] rule, deliberately: a
     cofixpoint is unfolded only when a [tCase] or a [tProj] demands it, which
     is [wh_cofix_case] and [wh_cofix_proj] and not a step of the cofixpoint
@@ -1291,7 +1296,7 @@ Section OpenStatements.
       it steps.  It is what makes [cc_red] constructible, so it is needed for
       completeness (O8) but NOT for (O4), which needs only UNIQUENESS of weak
       head normal forms, and that half is available from [whred1_det] and
-      [whnf_whred1] of Conversion/PCUICNormal.v.  Progress is genuinely hard:
+      [whnf_whred1] of Conversion/PCUICNormalLegacy.v.  Progress is genuinely hard:
       the [tCase], [tProj] and [tFix] cases need that a well typed scrutinee of
       inductive type is a constructor application or neutral. *)
   Definition WhnfProgressStatement :=

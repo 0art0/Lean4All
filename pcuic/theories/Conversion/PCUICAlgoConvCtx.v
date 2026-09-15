@@ -23,7 +23,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
-     PCUICRenameTyp PCUICContextConversionTyp PCUICNormal PCUICAlgoConv.
+     PCUICRenameTyp PCUICContextConversionTyp PCUICNormalLegacy PCUICAlgoConv.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -76,7 +76,7 @@ Qed.
 
 (** The per-premise transports.  Typings and judgements go by
     [context_cumulativity_typing]; normal forms and strategy steps by the
-    lemmas of Conversion/PCUICNormal.v. *)
+    lemmas of Conversion/PCUICNormalLegacy.v. *)
 
 Lemma ty_cc {Δ Γ t T} : ctx_change Δ Γ -> Σ ;;; Γ |- t : T -> Σ ;;; Δ |- t : T.
 Proof using wfΣ.

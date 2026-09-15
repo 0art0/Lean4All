@@ -47,7 +47,7 @@
     *** [isTy] becomes [whnf] plus a sorting
 
     There is no [isTy] predicate on this branch.  Its role is played by [whnf]
-    of Conversion/PCUICNormal.v together with a typing at a sort, and the fact
+    of Conversion/PCUICNormalLegacy.v together with a typing at a sort, and the fact
     that those two together leave exactly the four shapes below is
     [WhnfTypeShapeStatement] of Conversion/PCUICOpenStatements.v, proved in
     Conversion/PCUICWhnfTypeShape.v from [arity_reach_not_sort] and
@@ -334,7 +334,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
      PCUICGlobalEnv PCUICClosedTyp PCUICContextConversionTyp
-     PCUICNormal PCUICAlgoConv PCUICAlgoConvProps
+     PCUICNormalLegacy PCUICAlgoConv PCUICAlgoConvProps
      PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
      PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
      PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
