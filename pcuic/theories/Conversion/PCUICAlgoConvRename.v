@@ -55,7 +55,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICSigmaCalculus PCUICClosed PCUICClosedTyp PCUICOnFreeVarsConv
      PCUICRenameDef PCUICRenameConv PCUICInstDef PCUICWeakeningConv
      PCUICRenameTyp PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICGlobalEnv PCUICNormalLegacy PCUICAlgoConvRenameIota PCUICAlgoConv.
+     PCUICGlobalEnv.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
+     PCUICNormalLegacy PCUICAlgoConvRenameIota PCUICAlgoConv.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -171,164 +176,43 @@ Qed.
 (** * What the [wh_iota_irrel] case asks for, on record                       *)
 (* ========================================================================== *)
 
-(** NOTHING BELOW IS ASSUMED.  [whred1_rename] proves the [wh_iota_irrel]
-    case outright, because it carries a TYPING of its subject.  The two
-    definitions and the lemma in this section record, in statements rather
-    than in prose, exactly what a bare closedness premise is short of, and
-    nothing refers to them.
+(** ASSUMED, as one named statement.  [wh_iota_irrel] was rebuilt on
+    [PCUICNormal.irrelevant_case_data] and the deep normal form test, so
+    pushing a renaming through it splits into two halves.
 
-    [wh_iota_irrel] is the strategy's restriction of
-    [PCUICReduction.red_iota_irrel]; see the header of
-    Conversion/PCUICNormalLegacy.v for why the strategy has to contain it.  Pushing
-    a renaming through it means pushing one through the PROJECTION LIST its
-    reduct is applied to, and that is done once already, for the conversion
-    rule this step shadows, as
-    [Typing/PCUICRenameTyp.cumul_iota_irrel_rename].  What stops that proof
-    from being reused verbatim is that it reads its openness facts off
-    [type_Case]'s side conditions, through [case_open_facts_typing], and
-    [wh_iota_irrel] carries [PCUICReduction.red_iota_irrel]'s premises only.
-    So there are two ways to close it: give the rule [case_side_conditions]
-    and [case_branch_typing] as premises, which is the whole of [type_Case] on
-    a reduction rule, or recover them from a typing of the subject.
-    [whred1_rename] does the second, through
-    [PCUICAlgoConvRenameIota.typing_tCase_shape].
+    The FIRST half is the reduct, the projection list [make_projections]
+    builds.  It is PROVED, as
+    [PCUICAlgoConvRenameIota.whred1_rename_iota_irrel_reduct], from the four
+    lengths of [case_shape], which [typing_tCase_shape] reads off the
+    subject's typing.  That is the part this development already had.
 
-    Either way the cost is small, because what [cumul_iota_irrel_rename] reads
-    off the side conditions is used only through FOUR LENGTHS, the parameter
-    count, the predicate context length, the branch context length and the
-    number of assumptions of the branch context; that is why
-    Conversion/PCUICAlgoConvRenameIota.v's commutation lemmas are stated over
-    those alone, as [case_shape].
+    The SECOND half is new with the deep guard, and is what the statement
+    below stands for: the rule's other premises are now FIELDS OF THE DATA,
+    so they move by [typing_rename_P] one by one, and the guard is two
+    [deep_type] derivations, which a renaming has to move as well.  The deep
+    relation has no renaming theorem, and it would need one more thing
+    besides: the comparator compares NORMAL FORMS, an independent syntax with
+    its own de Bruijn indices, so a renaming moves those too and the boolean
+    has to be shown stable under that move.  Both are statements about the
+    deep layer rather than about weak-head reduction, which is why the whole
+    transport travels as one hypothesis here rather than being decomposed
+    further.
 
-    The statement below is exactly the case it stands for, the step itself
-    being a hypothesis, and with the two components of [ren_change] spelled
-    out so that it can be written before that record is.  It is
-    [whred1_rename] with [closedn #|Γ| t] in place of the typing, restricted
-    to this one step, hence neither false nor vacuous. *)
-Definition whred1_rename_iota_irrel {cf : checker_flags}
+    Conversion/PCUICNormalCaseConsistency.v is where the deep-layer facts of
+    this kind are collected as they get proved. *)
+Definition DeepCaseDataRename {cf : checker_flags}
   (Σ : global_env_ext) : Type :=
-  forall Γ Δ f ci mdecl idecl cdecl ind k u args p brs br,
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                        p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                        cbty.1 cbty.1) in
-    renaming (shiftnP #|Γ| xpredT) Σ Γ Δ f -> ren_bodies_eq Γ Δ f ->
-    Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs
-           ⇝w iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br ->
-    closedn #|Γ| (tCase ci p (mkApps (tConstruct ind k u) args) brs) ->
-    Σ ;;; Δ |- rename f (tCase ci p (mkApps (tConstruct ind k u) args) brs)
-           ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
-
-(** ** Why closedness is not enough
-
-    The four shape equations of [PCUICAlgoConvRenameIota.case_shape] are the
-    only thing the case needs beyond the rule's own premises, and
-    [PCUICAlgoConvRenameIota.whred1_rename_iota_irrel_prem] proves it from
-    them.  They do NOT follow from the premises: over an inductive in [SProp]
-    with no parameter, no index and one nullary constructor, a predicate whose
-    [pcontext] is empty satisfies the [declared_inductive], the typing of the
-    constructor spine, the [is_irrelevant], the two [nth_error]s, the
-    [wf_local] and the conversion, while [#|pcontext p| = S #|ind_indices
-    idecl|] fails.  So any statement saying that the shape follows from the
-    premises alone is REFUTABLE, and none is made.  A TYPING of the subject
-    does pin the four equations, which is why [whred1_rename] carries one.
-
-    What a closedness premise leaves open is therefore only the COMPLEMENTARY
-    CASE: [whred1_rename_iota_irrel_illshaped] is
-    [whred1_rename_iota_irrel] with the extra premise that the shape
-    equations do NOT hold.  Being a restriction of the statement it wants, it
-    is neither false nor vacuous, and it is tied to exactly the same data.
-    [whred1_rename_iota_irrel_of_illshaped] below turns it back into
-    [whred1_rename_iota_irrel].  Neither is used. *)
-Definition whred1_rename_iota_irrel_illshaped {cf : checker_flags}
-  (Σ : global_env_ext) : Type :=
-  forall Γ Δ f ci mdecl idecl cdecl ind k u args p brs br,
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                        p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                        cbty.1 cbty.1) in
-    ~ case_shape ci.(ci_ind) mdecl idecl cdecl p br ->
-    renaming (shiftnP #|Γ| xpredT) Σ Γ Δ f -> ren_bodies_eq Γ Δ f ->
-    Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs
-           ⇝w iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br ->
-    closedn #|Γ| (tCase ci p (mkApps (tConstruct ind k u) args) brs) ->
-    Σ ;;; Δ |- rename f (tCase ci p (mkApps (tConstruct ind k u) args) brs)
-           ⇝w rename f (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br).
-
-Lemma whred1_rename_iota_irrel_of_illshaped {cf : checker_flags}
-  {Σ : global_env_ext} {wfΣ : wf Σ} :
-  whred1_rename_iota_irrel_illshaped Σ -> whred1_rename_iota_irrel Σ.
-Proof.
-  intros hill Γ Δ f ci mdecl idecl cdecl ind k u args p brs br
-    predctx ptm cbty ci_br get_proj hren hbod hstep hcl.
-  remember (iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br) as v
-    eqn:hv.
-  clear hv.
-  depelim hstep.
-
-  - (* wh_iota: the same reduct, reached by the RELEVANT rule.  Nothing about
-       the projections is needed, so this is the [wh_iota] case of
-       [whred1_rename] verbatim. *)
-    match goal with H : mkApps _ _ = mkApps _ _ |- _ =>
-      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl] end.
-    noconf hhd. subst args.
-    cbn in hcl. rtoProp.
-    match goal with hn : nth_error _ _ = Some _,
-                    hb : is_true (test_branches_k _ _ _ _) |- _ =>
-      pose proof (hbr := nth_error_forallb hn hb) end.
-    unfold test_branch_k in hbr. move/andP: hbr => [] hbctx _.
-    match goal with hl : #|_| = (_ + _)%nat |- _ =>
-      assert (hskip : #|skipn ci.(ci_npar) args0| = context_assumptions (bcontext br0))
-        by (rewrite length_skipn hl; lia) end.
-    rewrite (rename_iota_red f p ci.(ci_npar) args0 br0 hskip hbctx).
-    cbn [rename]. rewrite rename_mkApps. cbn [rename].
-    eapply wh_iota.
-    + match goal with ht : Σ ;;; Γ |- _ : _ |- _ =>
-        pose proof (ht' := typing_rename_P hren ht) end.
-      rewrite ?rename_mkApps ?map_app /= in ht'. cbn. exact ht'.
-    + match goal with hr : is_relevant _ _ Γ _ |- _ =>
-        destruct hr as (s' & hs & hsr) end.
-      pose proof (hs' := typing_rename_P hren hs).
-      rewrite ?rename_mkApps ?map_app /= in hs'.
-      exists s'. split; [cbn; exact hs'|exact hsr].
-    + match goal with hn : nth_error _ _ = Some _ |- _ =>
-        rewrite nth_error_map hn // end.
-    + cbn. len.
-
-  - (* wh_iota_irrel, the case itself *)
-    match goal with H : mkApps _ _ = mkApps _ _ |- _ =>
-      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl] end.
-    noconf hhd. subst args.
-    pose proof (hcl' := hcl). cbn in hcl'. rtoProp.
-    match goal with hn : nth_error brs 0 = Some _,
-                    hb : is_true (test_branches_k _ _ _ _) |- _ =>
-      pose proof (hbr := nth_error_forallb hn hb) end.
-    unfold test_branch_k in hbr. move/andP: hbr => [] hbctx _.
-    match goal with
-    | d : declared_inductive _ _ ?md ?id, hnc : nth_error (ind_ctors ?id) 0 = Some ?cd,
-      hnb : nth_error brs 0 = Some ?b |- _ =>
-      destruct (case_shape_dec ci.(ci_ind) md id cd p b) as [hshape|hshape]
-    end.
-    + eapply whred1_rename_iota_irrel_prem; tea.
-    + eapply hill; tea.
-      eapply wh_iota_irrel; tea.
-
-  - (* wh_cofix_case: the scrutinee cannot have both head formers *)
-    exfalso.
-    match goal with H : mkApps _ _ = mkApps _ _ |- _ =>
-      pose proof (e' := f_equal head H) end.
-    rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
-    rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
-
-  - (* wh_case: a constructor spine does not step *)
-    exfalso. eapply whred1_tConstruct; eassumption.
-Qed.
+  forall Γ Δ f ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nl nr b,
+    renaming (shiftnP #|Γ| xpredT) Σ Γ Δ f ->
+    deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
+    deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
+    normal_form_eqb Σ nl nr = b ->
+    ∑ (d' : irrelevant_case_data Σ Δ ci (rename_predicate f p) (rename f c)
+              (map (rename_branch f) brs)) nl' nr',
+      deep_type Σ (ic_context d') (ic_left d') nl' d'.(ic_sort)
+      × deep_type Σ (ic_context d') (ic_right d') nr' d'.(ic_sort)
+      × (normal_form_eqb Σ nl' nr' = b)
+      × (ic_reduct d' = rename f (ic_reduct d)).
 
 (* ========================================================================== *)
 (** * Normal forms and the strategy under a renaming                          *)
@@ -336,6 +220,10 @@ Qed.
 
 Section AlgoRename.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** The one thing the [wh_iota_irrel] and [whne_tCase_irrel] cases need and
+    the shape equations do not give; see the statement above. *)
+Context (hDCR : DeepCaseDataRename Σ).
 
 (** The two hypotheses always travel together, and always extend together, so
     they are bundled exactly as [ctx_change] bundles the three hypotheses of
@@ -428,7 +316,7 @@ Lemma whne_whnf_rename {Γ Δ f} :
   ren_change Γ Δ f ->
   (forall t, whne Σ Γ t -> whne Σ Δ (rename f t)) ×
   (forall t, whnf Σ Γ t -> whnf Σ Δ (rename f t)).
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intro h.
   apply (whne_whnf_mutrect Σ Γ
     (fun t _ => whne Σ Δ (rename f t)) (fun t _ => whnf Σ Δ (rename f t))); cbn.
@@ -456,7 +344,18 @@ Proof using wfΣ.
     + rewrite nth_error_map hn //.
     + exact (ty_ren h ht).
     + exact (is_irrel_ren h hirr).
-  - intros ci p c brs _ IH. now apply whne_tCase.
+  - intros ci p c brs hrel _ IH. now eapply whne_tCase.
+  - (* whne_tCase_irrel: the data and the two witnesses are moved by
+       [DeepCaseDataRename], which reports the SAME boolean *)
+    intros ci p c brs d nl nr hl hr hne.
+    destruct (hDCR Γ Δ f ci p c brs d nl nr false h.(rch_ren) hl hr hne)
+      as (d' & nl' & nr' & hl' & hr' & hne' & _).
+    exact (whne_tCase_irrel Σ Δ _ _ _ _ d' nl' nr' hl' hr' hne').
+  - (* whne_tCase_empty: only the scrutinee's typing moves *)
+    intros ci p c mdecl idecl indices hd hc ht hirr.
+    eapply whne_tCase_empty; [exact hd|exact hc| |exact hirr].
+    pose proof (ht' := ty_ren h ht).
+    rewrite ?rename_mkApps ?map_app /= in ht'. cbn. exact ht'.
   - intros p c _ IH. now apply whne_tProj.
   - intros t _ IH. now apply whnf_ne.
   - intros s. apply whnf_tSort.
@@ -470,11 +369,11 @@ Qed.
 
 Lemma whne_rename {Γ Δ f t} :
   ren_change Γ Δ f -> whne Σ Γ t -> whne Σ Δ (rename f t).
-Proof using wfΣ. intro h. exact (fst (whne_whnf_rename h) t). Qed.
+Proof using wfΣ hDCR. intro h. exact (fst (whne_whnf_rename h) t). Qed.
 
 Lemma whnf_rename {Γ Δ f t} :
   ren_change Γ Δ f -> whnf Σ Γ t -> whnf Σ Δ (rename f t).
-Proof using wfΣ. intro h. exact (snd (whne_whnf_rename h) t). Qed.
+Proof using wfΣ hDCR. intro h. exact (snd (whne_whnf_rename h) t). Qed.
 
 
 (** ** The strategy
@@ -487,13 +386,13 @@ Proof using wfΣ. intro h. exact (snd (whne_whnf_rename h) t). Qed.
     environment) and a renaming that had to reach inside it would be wrong.
     That much comes from [subject_closed] and nothing else changes.
 
-    What the typing buys is the [wh_iota_irrel] case.  That rule carries
-    [red_iota_irrel]'s premises only, and they do NOT pin the four numbers
-    Conversion/PCUICAlgoConvRenameIota.v's [case_shape] asks for: the record
-    above has the counterexample, and pinning them in the RULE would put the
-    whole of [type_Case]'s side conditions on a reduction rule.
-    [typing_tCase_shape] reads all four off [type_Case] instead, so the case
-    closes outright and nothing is assumed.
+    What the typing buys is the [wh_iota_irrel] case.  The four numbers
+    Conversion/PCUICAlgoConvRenameIota.v's [case_shape] asks for are not
+    pinned by the rule, and pinning them in the RULE would put the whole of
+    [type_Case]'s side conditions on a reduction rule;
+    [typing_tCase_shape] reads all four off [type_Case] instead.  With the
+    deep guard the case also needs the data and the two normalization
+    witnesses moved, which is [DeepCaseDataRename], a hypothesis.
 
     The typing is carried as [∑ T, Σ ;;; Γ |- t : T] through the induction,
     because the congruence rules step in a SUBTERM whose type is not the
@@ -504,7 +403,7 @@ Lemma whred1_rename {Γ Δ f t v T} :
   Σ ;;; Γ |- t ⇝w v ->
   Σ ;;; Γ |- t : T ->
   Σ ;;; Δ |- rename f t ⇝w rename f v.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros h r hty0.
   assert (hwt : ∑ T', Σ ;;; Γ |- t : T') by (exists T; exact hty0).
   clear hty0. revert hwt.
@@ -512,16 +411,15 @@ Proof using wfΣ.
     [na A b a | na b B t
     | i body e
     | cst decl body u hdecl hbody
-    | ci cnum u args p brs br iargs hty hrel hnth hlen
-    | ci mdecl idecl cdecl indices ind k u args p brs br s predctx ptm
-      hdi helim hty' hirr hnc hnb cbty hwfl hconv ci_br gproj
-    | ci p mfix idx args narg fn brs hu
+    | ci cnum u args p brs br iargs hty hrel hlook hnth hlen
+    | ci p c brs d nl nr hl hr heq
+    | ci p mfix idx args narg fn brs hlook hu
     | pr mfix idx args narg fn hu
     | pr args u arg hnth
     | mfix idx args a narg fn Targ hu hlen hcon hty hrel
     | mfix idx args a a' narg fn hu hlen rstep ih
     | g g' a rstep ih
-    | ci p c c' brs rstep ih
+    | ci p c c' brs hlook rstep ih
     | pr c c' rstep ih ]; intros [T' hT].
 
   (* --- wh_beta ------------------------------------------------------- *)
@@ -570,32 +468,23 @@ Proof using wfΣ.
       rewrite ?rename_mkApps ?map_app /= in hty'. cbn. exact hty'.
     + pose proof (hrel' := is_rel_ren h hrel).
       rewrite ?rename_mkApps ?map_app /= in hrel'. cbn. exact hrel'.
+    + (* the operational selector reads the DECLARATION, which a renaming
+         does not touch *)
+      exact hlook.
     + rewrite nth_error_map hnth //.
     + cbn. rewrite length_map hlen //.
 
-  (* --- wh_iota_irrel: the four shape equations the rule does NOT carry
-         are read off the typing by [typing_tCase_shape], and
-         [whred1_rename_iota_irrel_prem] then closes the case ------------ *)
-  - pose proof (hcl := subject_closed hT). cbn in hcl. rtoProp.
-    match goal with hb : is_true (test_branches_k _ _ _ _) |- _ =>
-      pose proof (hbr := nth_error_forallb hnb hb) end.
-    unfold test_branch_k in hbr. move/andP: hbr => [] hbctx _.
-    destruct (typing_tCase_shape hT _ _ _ _ eq_refl)
-      as (mdecl' & idecl' & hdi' & hpars & hpctx & hbrs).
-    pose proof (hdig := declared_inductive_to_gen (wfΣ := wfΣ) hdi).
-    pose proof (hdig' := declared_inductive_to_gen (wfΣ := wfΣ) hdi').
-    destruct (declared_inductive_inj hdig hdig') as [-> ->].
-    pose proof (hbr0 := All2i_nth_error hbrs hnc hnb).
-    cbn in hbr0. destruct hbr0 as [hblen hbass].
-    assert (hshape : case_shape ci.(ci_ind) mdecl idecl cdecl p br)
-      by (repeat split; assumption).
-    refine (whred1_rename_iota_irrel_prem Γ Δ f ci mdecl idecl cdecl indices
-              ind k u args p brs br s h.(rch_ren) hshape hbctx hdi helim hty' hirr
-              hnc hnb hwfl hconv).
+  (* --- wh_iota_irrel: the data and the two normalization witnesses are
+         moved by [DeepCaseDataRename], which also reports that the reduct is
+         the renamed one --------------------------------------------------- *)
+  - destruct (hDCR Γ Δ f ci p c brs d nl nr true h.(rch_ren) hl hr heq)
+      as (d' & nl' & nr' & hl' & hr' & heq' & ered).
+    cbn [rename]. rewrite -ered.
+    exact (wh_iota_irrel Σ Δ _ _ _ _ d' nl' nr' hl' hr' heq').
 
   (* --- the two cofix unfoldings -------------------------------------- *)
   - cbn. rewrite !rename_mkApps /=.
-    eapply wh_cofix_case. exact (rename_unfold_cofix _ _ _ _ f hu).
+    eapply wh_cofix_case; [exact hlook|exact (rename_unfold_cofix _ _ _ _ f hu)].
   - cbn. rewrite !rename_mkApps /=.
     eapply wh_cofix_proj. exact (rename_unfold_cofix _ _ _ _ f hu).
 
@@ -620,7 +509,7 @@ Proof using wfΣ.
     + rewrite length_map //.
     + apply ih. exact (typing_tApp_inv hT _ _ eq_refl).2.
   - cbn. apply wh_app. apply ih. exact (typing_tApp_inv hT _ _ eq_refl).1.
-  - cbn. apply wh_case. apply ih.
+  - cbn. eapply wh_case; [exact hlook|]. apply ih.
     exact (typing_tCase_scrut hT _ _ _ _ eq_refl).
   - cbn. apply wh_proj_c. apply ih.
     exact (typing_tProj_scrut hT _ _ eq_refl).
@@ -633,7 +522,7 @@ Lemma red_typed_rename {Γ Δ f A t u} :
   ren_change Γ Δ f ->
   red_typed typing Σ Γ A t u ->
   red_typed typing Σ Δ (rename f A) (rename f t) (rename f u).
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intro h. induction 1 as [t ht|t w u ht r _ ih].
   - apply red_typed_refl. exact (ty_ren h ht).
   - eapply red_typed_step; [exact (ty_ren h ht)| |exact ih].
@@ -673,12 +562,19 @@ Lemma conv_spine_all_rename {R Q : context -> term -> term -> term -> Type}
   conv_spine Q (typing Σ) Δ (rename f T)
     (map (rename f) args) (map (rename f) args') (rename f T').
 Proof using Type.
-  intros hall hR hS. induction hall as [T|na A B a a' args args' T s hs _ r pr c _ ih].
+  intros hall hR hS. induction hall as [T|na A B a a' args args' T s hs _ r pr c _ ih|
+    na b B U args args' T s hz pz hs _ c _ ih].
   - cbn. constructor.
   - cbn [map]. cbn [rename].
     refine (cs_cons _ _ _ _ _ _ _ _ _ _ _ _ _ _ _).
     + pose proof (X := hS _ _ hs). cbn [rename] in X. exact X.
     + exact (hR _ _ _ r pr).
+    + rewrite <- rename_subst10. exact ih.
+  - cbn [rename]. eapply cs_let.
+    + pose proof (hR _ _ _ hz pz) as h.
+      cbn [rename] in h. rewrite rename_subst10 in h. exact h.
+    + pose proof (hS _ _ hs) as h.
+      cbn [rename] in h. rewrite rename_subst10 in h. exact h.
     + rewrite <- rename_subst10. exact ih.
 Qed.
 
@@ -768,7 +664,7 @@ Lemma conv_rename_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      forall Δ f, ren_change Γ Δ f ->
        Σ ;;; Δ ⊢ rename f t ~W[pb] rename f u ▹ rename f A).
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall Δ f, ren_change Γ Δ f ->
@@ -1021,7 +917,7 @@ Proof using wfΣ.
   (* --- cn_Case -------------------------------------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hc2 IHc2
+      hdecl hrelci hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hc2 IHc2
       hbrs IHbrs Δ f h.
     unfold ptm, ptm', predctx, predctx' in *.
     clear ptm ptm' predctx predctx'.
@@ -1119,6 +1015,9 @@ Proof using wfΣ.
     rewrite epctx.
     eapply cn_Case.
     + exact hdecl.
+    + (* the operational selector reads the DECLARATION, which a renaming
+         does not touch *)
+      exact hrelci.
     + rewrite -epctx.
       pose proof (X := ty_ren hrenp hret).
       rewrite (case_predicate_context_length (ci := ci) wfp) in X. exact X.
@@ -1327,6 +1226,7 @@ End AlgoRename.
 
 Section Weakening.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hDCR : DeepCaseDataRename Σ).
 
 (** [renaming] carries [wf_local] of its TARGET, so weakening a derivation
     living in [Γ ,,, Δ] needs [wf_local Σ (Γ ,,, Δ)], which the statement does
@@ -1399,7 +1299,7 @@ Lemma weakening_ren_change {Γ Γ' Δ} :
   wf_local Σ (Γ ,,, Γ') ->
   ren_change (Σ := Σ) (Γ ,,, Δ) (Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ)
     (lift_renaming #|Γ'| #|Δ|).
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros w wext. split; [|exact ren_bodies_eq_weakening].
   split.
   - eapply weakening_wf_local; [exact w|exact wext].
@@ -1413,9 +1313,9 @@ Lemma weakening_conv_check {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ≤A[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ≤A[pb] lift #|Γ'| #|Δ| N : lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).1 _ _ _ h _ _
+  exact ((conv_rename_all hDCR _ _).1 _ _ _ h _ _
            (weakening_ren_change (conv_check_wf_local h) wext)).
 Qed.
 
@@ -1424,9 +1324,9 @@ Lemma weakening_conv_whnf {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ≤D[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ≤D[pb] lift #|Γ'| #|Δ| N : lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).2.1 _ _ _ h _ _
+  exact ((conv_rename_all hDCR _ _).2.1 _ _ _ h _ _
            (weakening_ren_change (conv_whnf_wf_local h) wext)).
 Qed.
 
@@ -1435,9 +1335,9 @@ Lemma weakening_conv_ne {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ~N[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ~N[pb] lift #|Γ'| #|Δ| N ▹ lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).2.2.1 _ _ _ h _ _
+  exact ((conv_rename_all hDCR _ _).2.2.1 _ _ _ h _ _
            (weakening_ren_change (conv_ne_wf_local h) wext)).
 Qed.
 
@@ -1446,9 +1346,9 @@ Lemma weakening_conv_ne_whnf {Γ Γ' Δ pb M N A} :
   Σ ;;; Γ ,,, Δ ⊢ M ~W[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ,,, lift_context #|Γ'| 0 Δ
     ⊢ lift #|Γ'| #|Δ| M ~W[pb] lift #|Γ'| #|Δ| N ▹ lift #|Γ'| #|Δ| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. rewrite !lift_rename.
-  exact ((conv_rename_all _ _).2.2.2 _ _ _ h _ _
+  exact ((conv_rename_all hDCR _ _).2.2.2 _ _ _ h _ _
            (weakening_ren_change (conv_ne_whnf_wf_local h) wext)).
 Qed.
 
@@ -1462,7 +1362,7 @@ Corollary weakening_conv_check_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ≤A[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ≤A[pb] lift0 #|Γ'| N : lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. exact (weakening_conv_check (Δ := []) wext h).
 Qed.
 
@@ -1470,7 +1370,7 @@ Corollary weakening_conv_whnf_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ≤D[pb] N : A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ≤D[pb] lift0 #|Γ'| N : lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. exact (weakening_conv_whnf (Δ := []) wext h).
 Qed.
 
@@ -1478,7 +1378,7 @@ Corollary weakening_conv_ne_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ~N[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ~N[pb] lift0 #|Γ'| N ▹ lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. exact (weakening_conv_ne (Δ := []) wext h).
 Qed.
 
@@ -1486,7 +1386,7 @@ Corollary weakening_conv_ne_whnf_0 {Γ Γ' pb M N A} :
   wf_local Σ (Γ ,,, Γ') ->
   Σ ;;; Γ ⊢ M ~W[pb] N ▹ A ->
   Σ ;;; Γ ,,, Γ' ⊢ lift0 #|Γ'| M ~W[pb] lift0 #|Γ'| N ▹ lift0 #|Γ'| A.
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros wext h. exact (weakening_conv_ne_whnf (Δ := []) wext h).
 Qed.
 

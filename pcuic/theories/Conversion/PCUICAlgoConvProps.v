@@ -13,8 +13,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICNormalLegacy PCUICSigmaCalculus
-     PCUICAlgoConv.
+     PCUICWfUniverses PCUICCumulTyping PCUICSigmaCalculus.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICAlgoConv.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -95,8 +98,8 @@ Section ConvImpliesCumul.
       now eapply cd_Ind.
     - (* cd_Construct.  Same. *)
       now eapply cd_Construct.
-    - (* cd_CoFix.  Every premise is at a fixed [pb] ([Conv] on the bodies,
-         [Cumul] on the re-indexing), so there is nothing to weaken. *)
+    - (* cd_CoFix.  Both body comparison and type re-indexing use [Conv],
+         so there is nothing to weaken. *)
       now eapply cd_CoFix.
     - (* cn_Rel *) now eapply cn_Rel.
     - (* cn_Const *) now eapply cn_Const.
@@ -135,7 +138,7 @@ Lemma cd_CoFix_typed {cf} {Σ : global_env_ext} {Γ mfix idx decl A s} :
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
   wf_cofixpoint Σ mfix ->
   Σ ;;; Γ |- A : tSort s ->
-  Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
+  Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] A : tSort s ->
   Σ ;;; Γ |- tCoFix mfix idx : A.
 Proof.
   intros hO3 wfΓ hg hnth ht hb hwf hA hre.
@@ -155,7 +158,7 @@ Proof. intros Σ Γ t u A. apply conv_check_conv_cumul. Qed.
 (*  runs the two term reductions at the index [B], while the prefix to be      *)
 (*  absorbed is indexed at [A].  Re-indexing a [red_typed] from [A] to [B] is  *)
 (*  [type_Cumul] at each of its typing witnesses, whose conversion premise is  *)
-(*  [Σ ;;; Γ ⊢ A ≤s[Cumul] B : tSort s].  That is (O2) iterated along the      *)
+(*  [Σ ;;; Γ ⊢ A ≤s[Conv] B : tSort s].  That is (O2) iterated along the      *)
 (*  type reduction, and nothing else: the typing of [B] at [tSort s] and the   *)
 (*  typing of every intermediate term are already carried by the two           *)
 (*  [red_typed] sequences.  Subject reduction is neither sufficient nor needed *)
@@ -180,7 +183,7 @@ Section RedAbsorption.
       from the typing witness the sequence carries at each step. *)
   Lemma red_typed_cumulSpec0_at (hO2 : Whred1CumulSpecAtStatement Σ) {Γ s A B} :
     red_typed typing Σ Γ (tSort s) A B ->
-    Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s.
+    Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s.
   Proof using wfΣ.
     induction 1 as [t ht|t v u ht r _ ih].
     - now apply cumul_Refl.
@@ -191,7 +194,7 @@ Section RedAbsorption.
 
   Lemma red_typed_cumulSpec0 (hO2 : @Whred1CumulSpecStatement cf) {Γ s A B} :
     red_typed typing Σ Γ (tSort s) A B ->
-    Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s.
+    Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s.
   Proof using wfΣ. exact (red_typed_cumulSpec0_at (hO2 Σ wfΣ)). Qed.
 
   (** The same at [Conv], which is what a retyping run BACKWARDS along the
@@ -260,7 +263,7 @@ Section RedAbsorption.
       | f f' a a' na A B s hprod hhead harg hnef hnef'
       | ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
         predctx ptm predctx' ptm'
-        hdecl hret hside hbrty hret' hside' hbrty' hp hc1 hc2 hbrs
+        hdecl hrel hret hside hbrty hret' hside' hbrty' hp hc1 hc2 hbrs
       | p c c' ui mdecl idecl cdecl pdecl args sp hdecl hlen hsp hc
       | mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwfx hwfx' hcv
       | mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod' hwfx hwfx' hcv ].
@@ -316,30 +319,30 @@ Proof using Type.
 Qed.
 
 Lemma red_typed_whnf_unique {Γ A B t u v} :
-  relevance_exclusive Σ ->
+  relevance_exclusive Σ -> IrrelevantCaseTestConsistent Σ ->
   red_typed typing Σ Γ A t u -> whnf Σ Γ u ->
   red_typed typing Σ Γ B t v -> whnf Σ Γ v ->
   u = v.
 Proof using wfΣ.
-  intros hrel h1 hu h2 hv.
-  exact (whnf_unique (hrel := hrel) (red_typed_whred h1) hu
+  intros hrel hTest h1 hu h2 hv.
+  exact (whnf_unique (hrel := hrel) (hTest := hTest) (red_typed_whred h1) hu
            (red_typed_whred h2) hv).
 Qed.
 
 (** The two forms [cc_red] hands over: the weak head normal form of the TYPE,
     and the weak head normal form of a TERM at it, are each determined. *)
 Lemma conv_check_whnf_type_unique {Γ pb pb' t u t' u' A} :
-  relevance_exclusive Σ ->
+  relevance_exclusive Σ -> IrrelevantCaseTestConsistent Σ ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t' ≤A[pb'] u' : A ->
   ∑ B, (∑ s, red_typed typing Σ Γ (tSort s) A B) × whnf Σ Γ B
        × (forall C, (∑ s, red_typed typing Σ Γ (tSort s) A C) -> whnf Σ Γ C -> C = B).
 Proof using wfΣ.
-  intros hrel h _. destruct h as [t0 u0 A0 B t0' u0' s hA hAB wB _ _ _ _ _].
+  intros hrel hTest h _. destruct h as [t0 u0 A0 B t0' u0' s hA hAB wB _ _ _ _ _].
   exists B. repeat split.
   - now exists s.
   - exact wB.
   - intros C [s' hC] wC.
-    eapply (red_typed_whnf_unique hrel); eassumption.
+    eapply (red_typed_whnf_unique hrel hTest); eassumption.
 Qed.
 
 (** (O13), on the left. *)
@@ -379,11 +382,12 @@ End RedAbsorption.
     it and neither may require the other: Eta proves the [hProdNe] that
     Complete consumes, so the [Require] edge runs from Complete to Eta. *)
 Lemma red_typed_at_whnf {cf : checker_flags} {Σ : global_env_ext}
-  {wfΣ : wf Σ} {hrel : relevance_exclusive Σ} {Γ A t v} :
+  {wfΣ : wf Σ} {hrel : relevance_exclusive Σ}
+  {hTest : IrrelevantCaseTestConsistent Σ} {Γ A t v} :
   whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
 Proof.
   intros wt r. depelim r; [reflexivity|].
-  exfalso. exact (whnf_whred1 (hrel := hrel) wt w).
+  exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) wt w).
 Qed.
 
 (** The syntactic identity eta expansion turns on: applying a term lifted over
@@ -491,7 +495,7 @@ Section Inversions.
       not change. *)
   Lemma conv_whnf_tSort_inv {Γ pb s s' S} :
     Σ ;;; Γ ⊢ tSort s ≤D[pb] tSort s' : tSort S ->
-    ((compare_sort Σ pb s s' × compare_sort Σ Cumul (Sort.super s') S)
+    ((compare_sort Σ Conv s s' × compare_sort Σ Conv (Sort.super s') S)
        + (s = s'))
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
@@ -551,7 +555,7 @@ Section Inversions.
          × eq_binder_annot na na'
          × (Σ ;;; Γ ⊢ A ≤A[Conv] A' : tSort s1)
          × (Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : tSort s2)
-         × compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S)
+         × compare_sort Σ Conv (Sort.sort_of_product s1 s2) S)
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
     intro h; depelim h.
@@ -589,7 +593,7 @@ Section Inversions.
                   × eq_binder_annot na na'
                   × (Σ ;;; Γ ⊢ A ≤A[Conv] A' : tSort s1)
                   × (Σ ;;; Γ ,, vass na A ⊢ B ≤A[pb] B' : tSort s2)
-                  × compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S)
+                  × compare_sort Σ Conv (Sort.sort_of_product s1 s2) S)
              + is_irrelevant typing Σ Γ (tSort S)).
   Proof using Type.
     intro h. depelim h.
@@ -696,12 +700,16 @@ Section Inversions.
     - (* cn_App: recorded on the rule *) assumption.
     - (* cn_Case.  The rule carries TWO scrutinee premises, the forward one and
          its mirror at [p'], so the one to read is picked by the subject the
-         goal asks about rather than by [match goal]'s search order. *)
-      apply whne_tCase.
-      match goal with
-      | hc : @conv_ne_whnf _ _ _ _ _ _ ?y _ |- whne _ _ ?y => depelim hc
+         goal asks about rather than by [match goal]'s search order.  Both
+         sides carry the same [ci], so the rule's relevance selector serves
+         the conclusion and the inversion alike. *)
+      match goal with hr : inductive_relevance _ _ = Some Relevant |- _ =>
+        apply (whne_tCase _ _ _ _ _ _ hr);
+        match goal with
+        | hc : @conv_ne_whnf _ _ _ _ _ _ ?y _ |- whne _ _ ?y => depelim hc
+        end;
+        eapply aux; [eassumption|now eapply (whne_tCase_inv hr)]
       end.
-      eapply aux; [eassumption|now eapply whne_tCase_inv].
     - (* cn_Proj *)
       match goal with
       | hc : @conv_ne_whnf _ _ _ _ _ _ _ _ |- _ => depelim hc
@@ -833,19 +841,20 @@ Section Inversions.
 
   (** The same at the checking layer, which is the form (O4) meets. *)
   Lemma conv_check_neutral_type_inv {Γ pb A C S} :
-    wf Σ -> relevance_exclusive Σ ->
+    wf Σ -> relevance_exclusive Σ -> IrrelevantCaseTestConsistent Σ ->
     whne Σ Γ A ->
     Σ ;;; Γ ⊢ A ≤A[pb] C : tSort S ->
     ∑ C', (red_typed typing Σ Γ (tSort S) C C') × whnf Σ Γ C'
           × ((C' = A) + whne Σ Γ C' + is_irrelevant typing Σ Γ (tSort S)).
   Proof using Type.
-    intros wfΣ hrel hn h. depelim h.
+    intros wfΣ hrel hTest hn h. depelim h.
     apply red_typed_tSort in r as ->.
     assert (e : t' = A).
     { depelim r0; [reflexivity|].
       exfalso.
-      match goal with hw : Σ ;;; _ |- _ ⇝w _ |- _ =>
-        exact (whne_whred1 (wfΣ := wfΣ) (hrel := hrel) hn hw) end. }
+      match goal with hw : PCUICNormalLegacy.whred1 Σ _ _ _ |- _ =>
+        exact (whne_whred1 (wfΣ := wfΣ) (hrel := hrel) (hTest := hTest) hn hw)
+      end. }
     subst t'.
     exists u'. repeat split; [exact r1|exact w1|].
     exact (conv_whnf_neutral_type_inv hn c).
@@ -855,7 +864,7 @@ Section Inversions.
       reduce, so [cc_red] is transparent here. *)
   Lemma conv_check_tSort_inv {Γ pb s s' S} :
     Σ ;;; Γ ⊢ tSort s ≤A[pb] tSort s' : tSort S ->
-    ((compare_sort Σ pb s s' × compare_sort Σ Cumul (Sort.super s') S)
+    ((compare_sort Σ Conv s s' × compare_sort Σ Conv (Sort.super s') S)
        + (s = s'))
     + is_irrelevant typing Σ Γ (tSort S).
   Proof using Type.
@@ -936,7 +945,7 @@ End Inversions.
 (*    - [cd_PI], [cd_Ind], [cd_Construct], [cd_eta_*]: their typing premises   *)
 (*      have to be re-typed at the new type index by [type_Cumul], whose       *)
 (*      conversion premise is DECLARATIVE, so (O3) is needed to turn the       *)
-(*      algorithmic hypothesis [A ≤A[Cumul] B] into a [cumulSpec0] one.        *)
+(*      algorithmic hypothesis [A ≤A[Conv] B] into a [cumulSpec0] one.        *)
 (*                                                                            *)
 (*  The sort case is [conv_whnf_tSort_conv] below, and it is also the          *)
 (*  evidence that [cd_Sort]'s universe bound does what it was put there for:   *)
@@ -954,11 +963,11 @@ Section TypeConversionSortCase.
   Context {cf : checker_flags} {Σ : global_env_ext}.
 
   (** The sort case of (O4), discharged.  Moving the type index of a sort
-      comparison along a [Cumul] comparison of the two type indices is now
+      comparison along a [Conv] comparison of the two type indices is now
       just transitivity of [compare_sort]. *)
   (** Moving a typing from [tSort S] to a larger [tSort S']. *)
   Lemma retype_at_tSort {Γ t S S'} :
-    wf_sort Σ S -> wf_sort Σ S' -> compare_sort Σ Cumul S S' ->
+    wf_sort Σ S -> wf_sort Σ S' -> compare_sort Σ Conv S S' ->
     Σ ;;; Γ |- t : tSort S -> Σ ;;; Γ |- t : tSort S'.
   Proof using Type.
     intros wS wS' hSS' ht.
@@ -977,7 +986,7 @@ Section TypeConversionSortCase.
   Lemma conv_whnf_tSort_conv {Γ pb s s' S S'} :
     wf_sort Σ S -> wf_sort Σ S' ->
     Σ ;;; Γ ⊢ tSort s ≤D[pb] tSort s' : tSort S ->
-    compare_sort Σ Cumul S S' ->
+    compare_sort Σ Conv S S' ->
     (is_irrelevant typing Σ Γ (tSort S) -> is_irrelevant typing Σ Γ (tSort S')) ->
     Σ ;;; Γ ⊢ tSort s ≤D[pb] tSort s' : tSort S'.
   Proof using Type.
@@ -1011,7 +1020,7 @@ End TypeConversionSortCase.
 (*                                                                            *)
 (*  (a) A [cd_Sort] whose type index is syntactically pinned forces the two    *)
 (*      [Sort.super]s to be syntactically equal, so it has no symmetry at all. *)
-(*      With the universe bound [compare_sort Σ Cumul (Sort.super s') S] in    *)
+(*      With the universe bound [compare_sort Σ Conv (Sort.super s') S] in    *)
 (*      its place, symmetry at [Conv] recovers the bound for [s] from the      *)
 (*      bound for [s'] by [leq_sort_super] and transitivity;                   *)
 (*      [conv_whnf_tSort_sym] below is that argument, discharged.              *)
@@ -1060,7 +1069,7 @@ Section SymmetrySortCase.
       + (* [eq_sort s s'] gives [leq_sort (super s) (super s')], and the
            bound for [s'] then transports to [s]. *)
         etransitivity; [|eassumption].
-        apply leq_sort_super. now apply eq_leq_sort.
+        now apply compare_sort_super.
     - (* cd_Ind *)
       exfalso. symmetry in H. now apply mkApps_tSort_inv in H as [_ [=]].
     - (* cd_Construct *)
@@ -1128,7 +1137,7 @@ Proof.
   intros gaps hne Σ Γ t u M A wfΣ wt hconv hA.
   destruct (cumulSpec0_typing Σ wfΣ (gaps Σ wfΣ) Γ Conv t u M hconv) as [htM _].
   destruct (hne Σ Γ t M A wfΣ wt htM hA) as [s hs].
-  destruct (cumulSpec0_typing Σ wfΣ (gaps Σ wfΣ) Γ Cumul M A (tSort s) hs)
+  destruct (cumulSpec0_typing Σ wfΣ (gaps Σ wfΣ) Γ Conv M A (tSort s) hs)
     as [_ hAs].
   eapply cumul_Cumul; eassumption.
 Qed.

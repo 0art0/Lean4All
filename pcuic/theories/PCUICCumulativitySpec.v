@@ -416,10 +416,11 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_Cumul : forall t u A B s,
     Σ ;;; Γ ⊢ t ≤s[pb] u : A ->
     typing Σ Γ B (tSort s) ->
-    Σ ;;; Γ ⊢ A ≤s[Cumul] B : tSort s ->
+    Σ ;;; Γ ⊢ A ≤s[Conv] B : tSort s ->
     Σ ;;; Γ ⊢ t ≤s[pb] u : B
 
-(* Cumulativity rules *)
+(* Conversion rules. The legacy [pb] index is retained for API compatibility;
+   all universe comparisons use equality, including at [Cumul]. *)
 
 | cumul_Ind : forall i u u' mdecl idecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -478,7 +479,7 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_Sort : forall s s',
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     wf_sort Σ s -> wf_sort Σ s' ->
-    compare_sort Σ pb s s' ->
+    compare_sort Σ Conv s s' ->
     Σ ;;; Γ ⊢ tSort s ≤s[pb] tSort s' : tSort (Sort.super s')
 
 | cumul_Const : forall c decl u u',
@@ -836,7 +837,7 @@ Inductive cumulSpec0 {cf : checker_flags}
 where " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A" := (@cumulSpec0 _ _ Σ Γ pb t u A) : type_scope.
 
 Definition convSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.
-Definition cumulSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Cumul.
+Definition cumulSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.
 
 Include PCUICConversion.
 
@@ -928,7 +929,7 @@ Section CumulSpec0IndAll.
     (forall Γ pb t u A B s,
         cumulS Γ pb t u A -> P Γ pb t u A ->
         typing Σ Γ B (tSort s) ->
-        cumulS Γ Cumul A B (tSort s) -> P Γ Cumul A B (tSort s) ->
+        cumulS Γ Conv A B (tSort s) -> P Γ Conv A B (tSort s) ->
         P Γ pb t u B) ->
 
     (* 5. cumul_Ind *)
@@ -953,7 +954,7 @@ Section CumulSpec0IndAll.
     (* 7. cumul_Sort *)
     (forall Γ pb s s',
         wfl Γ -> wf_sort Σ s -> wf_sort Σ s' ->
-        compare_sort Σ pb s s' ->
+        compare_sort Σ Conv s s' ->
         P Γ pb (tSort s) (tSort s') (tSort (Sort.super s'))) ->
 
     (* 8. cumul_Const *)
@@ -1428,14 +1429,12 @@ Section ConvSpec0IndAll.
         P Γ t t A) ->
 
     (* 4. cumul_Cumul *)
-    (* NB. the *type* conversion premise of [cumul_Cumul] is at [Cumul], which
-       the [Conv]-only motive [P] does not cover, so it is handed over as a
-       bare [cumulSpec0 ... Cumul ...] derivation, with no induction
-       hypothesis.  It is not dropped: the caller still gets it. *)
+    (* The type conversion premise is at [Conv]. This compatibility
+       induction principle passes it without an induction hypothesis. *)
     (forall Γ t u A B s,
         convS Γ t u A -> P Γ t u A ->
         typing Σ Γ B (tSort s) ->
-        @cumulSpec0 cf typing Σ Γ Cumul A B (tSort s) ->
+        @cumulSpec0 cf typing Σ Γ Conv A B (tSort s) ->
         P Γ t u B) ->
 
     (* 5. cumul_Ind *)
@@ -1745,8 +1744,7 @@ Section ConvSpec0IndAll.
         exact (Xsym Γ t u A Htu (IHtu eq_refl)).
       - intros Γ pb t A Ht e; subst pb. exact (Xrefl Γ t A Ht).
       - intros Γ pb t u A B s Htu IHtu HB HAB _ e; subst pb.
-        (* [HAB] is at [Cumul]: its induction hypothesis is vacuous here, the
-           derivation itself is what [Xcumul] asks for. *)
+        (* This compatibility principle only asks for the derivation [HAB]. *)
         exact (Xcumul Γ t u A B s Htu (IHtu eq_refl) HB HAB).
       - intros Γ pb i u u' mdecl idecl
                Hwf Hdecl Hcons Hcons' Hui e; subst pb.
@@ -1896,7 +1894,7 @@ Section CumulSpec0Rect.
     (forall Γ pb t u A B s
             (Htu : cumulS Γ pb t u A)
             (HB : typing Σ Γ B (tSort s))
-            (HAB : cumulS Γ Cumul A B (tSort s)),
+            (HAB : cumulS Γ Conv A B (tSort s)),
         P _ _ _ _ _ Htu -> P _ _ _ _ _ HAB ->
         P _ _ _ _ _ (@cumul_Cumul cf typing Σ Γ pb t u A B s Htu HB HAB)) ->
 
@@ -1924,7 +1922,7 @@ Section CumulSpec0Rect.
     (* 7. cumul_Sort *)
     (forall Γ pb s s' (Hwf : wfl Γ)
             (Hws : wf_sort Σ s) (Hws' : wf_sort Σ s')
-            (Hs : compare_sort Σ pb s s'),
+            (Hs : compare_sort Σ Conv s s'),
         P _ _ _ _ _ (@cumul_Sort cf typing Σ Γ pb s s' Hwf Hws Hws' Hs)) ->
 
     (* 8. cumul_Const *)
@@ -2395,3 +2393,21 @@ Definition cumulSpec0_ind {cf : checker_flags} typing Σ
 Register Scheme cumulSpec0_rect as rect_dep for cumulSpec0.
 Register Scheme cumulSpec0_ind  as ind_dep  for cumulSpec0.
 Register Scheme cumulSpec0_rec  as rec_dep  for cumulSpec0.
+
+(** Both legacy problem tags express conversion. Universe comparison and
+    changes of the assigned type require [Conv] in either mode. *)
+Lemma cumulSpec0_change_pb {cf : checker_flags} typing (Σ : global_env_ext) :
+  forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A ->
+  forall pb', cumulSpec0 typing Σ Γ pb' t u A.
+Proof.
+  fix IH 6. intros Γ pb t u A c pb'.
+  destruct c;
+    [ eapply cumul_Trans | eapply cumul_Sym | eapply cumul_Refl | eapply cumul_Cumul
+    | eapply cumul_Ind | eapply cumul_Construct | eapply cumul_Sort | eapply cumul_Const
+    | eapply cumul_App | eapply cumul_Lambda | eapply cumul_Prod | eapply cumul_LetIn
+    | eapply cumul_Case | eapply cumul_Proj | eapply cumul_Fix | eapply cumul_CoFix
+    | eapply cumul_beta | eapply cumul_zeta | eapply cumul_rel | eapply cumul_iota_rel
+    | eapply cumul_iota_irrel | eapply cumul_fix | eapply cumul_cofix_case
+    | eapply cumul_cofix_proj | eapply cumul_delta | eapply cumul_proj | eapply cumul_PI
+    | eapply cumul_η_fun | eapply cumul_η_record ]; eauto.
+Qed.

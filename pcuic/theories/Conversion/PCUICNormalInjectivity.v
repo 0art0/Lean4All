@@ -1,20 +1,126 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
-  PCUICEquality PCUICInjectivity PCUICNormal PCUICNormalSound.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
+  PCUICCumulativitySpec PCUICEquality PCUICAlgoConv PCUICNormal PCUICNormalSound.
+From Equations Require Import Equations.
+From Equations.Prop Require Import DepElim.
+From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-(** Apply the existing type-constructor injectivity assumption to certified
-    reducts from the NEW normalization relation. Products and sorts are
-    normal in both presentations, so these clauses do not need a translation
-    of the new irrelevant-case neutrals to the legacy ones. No raw reduction
-    soundness, comparison soundness, or specification boundary gap is used.
-    These are single-comparison clauses, not injectivity along whole paths. *)
+(** Type-constructor injectivity for the active normalization presentation.
+    This is the same four-way agreement as the legacy interface, with the
+    new weak-head predicates and the let-aware generic spine. It assumes no
+    endpoint-typing theorem, raw-step soundness, or comparison completeness.
+    In particular, component sortings are not added to its conclusion.
+    Legacy consumers retain their own interface in PCUICInjectivity. *)
+Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
+    (Γ : context) (pb : conv_pb) : term -> term -> Type :=
+| dtca_Sort s s' :
+    wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
+    deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
+| dtca_Prod na na' A A' B B' sA sB :
+    eq_binder_annot na na' ->
+    cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
+    cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB) ->
+    deep_type_ctor_agree Σ Γ pb (tProd na A B) (tProd na' A' B')
+| dtca_Ind i u u' args args' s mdecl idecl :
+    declared_inductive Σ i mdecl idecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
+    conv_spine (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (typing Σ) Γ
+      (idecl.(ind_type)@[u]) args args' (tSort s) ->
+    deep_type_ctor_agree Σ Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args')
+| dtca_ne A B s :
+    whne Σ Γ A -> whne Σ Γ B ->
+    cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
+    deep_type_ctor_agree Σ Γ pb A B.
+
+Definition DeepTypeCtorInjStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ pb A B s s' S,
+    whnf Σ Γ A -> whnf Σ Γ B ->
+    typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+    cumulSpec0 typing Σ Γ pb A B (tSort S) -> deep_type_ctor_agree Σ Γ pb A B.
+
+Lemma deep_whne_not_product {cf : checker_flags} Σ Γ na A B :
+  whne Σ Γ (tProd na A B) -> False.
+Proof.
+  unfold whne. intro h. depelim h.
+  all: match goal with H : _ = mkApps _ _ |- _ =>
+    destruct (mkApps_nisApp (eq_sym H) eq_refl) as [ehead _]; discriminate ehead
+  end.
+Qed.
+
+Lemma deep_whne_not_sort {cf : checker_flags} Σ Γ s :
+  whne Σ Γ (tSort s) -> False.
+Proof.
+  unfold whne. intro h. depelim h.
+  all: match goal with H : _ = mkApps _ _ |- _ =>
+    destruct (mkApps_nisApp (eq_sym H) eq_refl) as [ehead _]; discriminate ehead
+  end.
+Qed.
+
+Lemma deep_product_agreement {cf : checker_flags} {Σ Γ pb na na' A A' B B'} :
+  deep_type_ctor_agree Σ Γ pb (tProd na A B) (tProd na' A' B') ->
+  eq_binder_annot na na' *
+    (∑ sA, cumulSpec0 typing Σ Γ Conv A A' (tSort sA)) *
+    (∑ sB, cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB)).
+Proof.
+  intro h. dependent destruction h.
+  - split; [split; [assumption|now eexists]|now eexists].
+  - destruct (mkApps_nisApp (eq_sym H) eq_refl) as [e _]. discriminate e.
+  - exfalso. now eapply deep_whne_not_product.
+Qed.
+
+Lemma deep_sort_agreement {cf : checker_flags} {Σ Γ pb s s'} :
+  deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s') -> compare_sort Σ pb s s'.
+Proof.
+  intro h. dependent destruction h.
+  - assumption.
+  - destruct (mkApps_nisApp (eq_sym H) eq_refl) as [e _]. discriminate e.
+  - exfalso. now eapply deep_whne_not_sort.
+Qed.
+
+Lemma deep_product_agreement_left {cf : checker_flags} {Σ Γ pb na A B Y} :
+  deep_type_ctor_agree Σ Γ pb (tProd na A B) Y ->
+  ∑ na' A' B', (Y = tProd na' A' B') * eq_binder_annot na na' *
+    (∑ sA, cumulSpec0 typing Σ Γ Conv A A' (tSort sA)) *
+    (∑ sB, cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB)).
+Proof.
+  intro h. dependent destruction h.
+  - do 3 eexists. split; [split; [split; [reflexivity|assumption]|now eexists]|now eexists].
+  - destruct (mkApps_nisApp (eq_sym H) eq_refl) as [e _]. discriminate e.
+  - exfalso. now eapply deep_whne_not_product.
+Qed.
+
+Lemma deep_product_red {cf : checker_flags} Σ Γ na A B T :
+  whred Σ Γ (tProd na A B) T -> T = tProd na A B.
+Proof.
+  unfold whred. intro h. depelim h.
+  - reflexivity.
+  - match goal with r : normal_derivation _ (nj_step _ (tProd _ _ _) _) |- _ =>
+      depelim r
+    end.
+Qed.
+
 Section CertifiedInjectivity.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hInj : TypeCtorInjStatement Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ).
+
+Lemma certified_type_agreement Γ pb X Y s
+    (hX : type_whnf_certificate Σ Γ X s) (hY : type_whnf_certificate Σ Γ Y s) :
+  cumulSpec0 typing Σ Γ pb X Y (tSort s) ->
+  deep_type_ctor_agree Σ Γ pb hX.π1 hY.π1.
+Proof.
+  intro hc. apply (hInj Γ pb _ _ s s s).
+  - exact hX.π2.1.1.2.
+  - exact hY.π2.1.1.2.
+  - exact hX.π2.1.2.
+  - exact hY.π2.1.2.
+  - now apply type_whnf_certificate_comparison.
+Qed.
 
 Lemma certified_product_injectivity Γ pb X Y s
     (hX : type_whnf_certificate Σ Γ X s) (hY : type_whnf_certificate Σ Γ Y s)
@@ -25,12 +131,8 @@ Lemma certified_product_injectivity Γ pb X Y s
     (∑ sA, cumulSpec0 typing Σ Γ Conv A A' (tSort sA)) *
     (∑ sB, cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB)).
 Proof.
-  intros eX eY hc.
-  pose proof (type_whnf_certificate_comparison Σ Γ pb X Y s hX hY hc) as hc'.
-  destruct hX as [X' [[[rX wX] tX] cX]], hY as [Y' [[[rY wY] tY] cY]].
-  cbn in *. subst X' Y'.
-  destruct (inj_tProd hInj tX tY hc') as [he [hA hB]].
-  exact ((he, hA), hB).
+  intros eX eY hc. pose proof (certified_type_agreement _ _ _ _ _ hX hY hc) as h.
+  rewrite eX eY in h. now apply deep_product_agreement.
 Qed.
 
 Lemma certified_sort_injectivity Γ pb X Y s
@@ -39,11 +141,8 @@ Lemma certified_sort_injectivity Γ pb X Y s
   hX.π1 = tSort u -> hY.π1 = tSort v ->
   cumulSpec0 typing Σ Γ pb X Y (tSort s) -> compare_sort Σ pb u v.
 Proof.
-  intros eX eY hc.
-  pose proof (type_whnf_certificate_comparison Σ Γ pb X Y s hX hY hc) as hc'.
-  destruct hX as [X' [[[rX wX] tX] cX]], hY as [Y' [[[rY wY] tY] cY]].
-  cbn in *. subst X' Y'.
-  exact (inj_tSort hInj tX tY hc').
+  intros eX eY hc. pose proof (certified_type_agreement _ _ _ _ _ hX hY hc) as h.
+  rewrite eX eY in h. exact (deep_sort_agreement h).
 Qed.
 End CertifiedInjectivity.
 

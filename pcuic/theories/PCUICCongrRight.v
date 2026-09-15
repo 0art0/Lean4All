@@ -105,7 +105,7 @@ Inductive typing_spine {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
 | tsp_nil T : typing_spine Σ Γ T [] T
 | tsp_cumul T T' s args U :
     Σ ;;; Γ |- T' : tSort s ->
-    cumulSpec0 typing Σ Γ Cumul T T' (tSort s) ->
+    cumulSpec0 typing Σ Γ Conv T T' (tSort s) ->
     typing_spine Σ Γ T' args U ->
     typing_spine Σ Γ T args U
 | tsp_cons na A B s hd tl U :
@@ -139,7 +139,7 @@ Lemma typing_spine_cumul_end {cf : checker_flags} {Σ : global_env_ext}
   {Γ S args A B s} :
   typing_spine Σ Γ S args A ->
   Σ ;;; Γ |- B : tSort s ->
-  cumulSpec0 typing Σ Γ Cumul A B (tSort s) ->
+  cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
   typing_spine Σ Γ S args B.
 Proof.
   intros sp. induction sp as [ T
@@ -471,7 +471,7 @@ Definition CaseRightCumulStatement : Type :=
                           (case_predicate_context ci.(ci_ind) mdecl idecl p)
                           p.(preturn))
                        (indices ++ [c]) : tSort s) ->
-    cumulSpec0 typing Σ Γ Cumul
+    cumulSpec0 typing Σ Γ Conv
       (mkApps (it_mkLambda_or_LetIn
                  (case_predicate_context ci.(ci_ind) mdecl idecl p')
                  p'.(preturn))

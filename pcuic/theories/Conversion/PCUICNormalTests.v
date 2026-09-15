@@ -2,7 +2,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst
-  PCUICCumulativitySpec PCUICTyping PCUICNormal.
+  PCUICCumulativitySpec PCUICTyping PCUICNormalInjectivity
+  PCUICNormalFormEquality PCUICNormalReduction PCUICNormal.
 
 (** Regression examples for the new presentation. The match examples are
     parameterized by typed singleton-case data and deep type derivations: they
@@ -76,7 +77,7 @@ Proof. exact (irrelevant_case_different d hl hr eq_refl). Qed.
 (** Ordinary neutral matches keep their rule with an explicit relevance
     premise, so this rule cannot be used just from a neutral proof. *)
 Example relevant_neutral_case c T :
-  typing Σ Γ c T -> is_relevant typing Σ Γ T -> whne Σ Γ c ->
+  typing Σ Γ c T -> inductive_relevance Σ ci.(ci_ind) = Some Relevant -> whne Σ Γ c ->
   whnf Σ Γ (tCase ci p c brs).
 Proof.
   intros hc hT hn. apply dn_whnf_ne.
@@ -174,3 +175,138 @@ Proof.
   - destruct s; reflexivity.
 Qed.
 End NormalizedTypeBoundary.
+
+Section ActiveInjectivityInterface.
+Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}.
+
+(** The neutral agreement includes the new blocked proof matches, even
+    with a reducible proof scrutinee. No legacy neutrality proof is needed. *)
+Example agreement_accepts_blocked_beta_proof ci p brs na A b a s
+    (d : irrelevant_case_data Σ Γ ci p (tApp (tLambda na A b) a) brs)
+    (hl : deep_type Σ (ic_context d) (ic_left d) example_left d.(ic_sort))
+    (hr : deep_type Σ (ic_context d) (ic_right d) example_right d.(ic_sort)) :
+  typing Σ Γ (tCase ci p (tApp (tLambda na A b) a) brs) (tSort s) ->
+  deep_type_ctor_agree Σ Γ Conv
+    (tCase ci p (tApp (tLambda na A b) a) brs)
+    (tCase ci p (tApp (tLambda na A b) a) brs).
+Proof.
+  intro ht. eapply dtca_ne with (s := s).
+  - eapply dn_whne_case_irrel; [exact hl|exact hr|reflexivity].
+  - eapply dn_whne_case_irrel; [exact hl|exact hr|reflexivity].
+  - now apply cumul_Refl.
+Qed.
+
+Example active_agreement_separates_product_and_sort pb na A B s :
+  deep_type_ctor_agree Σ Γ pb (tProd na A B) (tSort s) -> False.
+Proof.
+  intro h. destruct (deep_product_agreement_left h)
+    as [na' [A' [B' [[[e _] _] _]]]]. discriminate e.
+Qed.
+End ActiveInjectivityInterface.
+
+(** A changed universe expression below a binder preserves a negative
+    comparison, provided the constraints identify the two expressions. *)
+Example equivalent_universe_preserves_failed_test phi u v other :
+  eq_universe phi u v ->
+  normal_form_eqb phi (nfProd Relevant (nfUniverse u) (nfRel 0)) other = false ->
+  normal_form_eqb phi (nfProd Relevant (nfUniverse v) (nfRel 0)) other = false.
+Proof.
+  intros huv hf.
+  assert (he : normal_form_eqb phi
+    (nfProd Relevant (nfUniverse u) (nfRel 0))
+    (nfProd Relevant (nfUniverse v) (nfRel 0)) = true).
+  { cbn. now rewrite (proj2 (normal_universe_eqb_spec phi u v) huv). }
+  pose proof (normal_form_eqb_compat phi _ _ other other he
+    (normal_form_eqb_refl phi other)) as e.
+  congruence.
+Qed.
+
+Section ReductionProperties.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ : context}.
+
+(** Different deep witnesses and sorting data can enable the same match.
+    The resulting term is independent of those choices, without assuming
+    that the two pairs of normal forms are equivalent. *)
+Example repeated_successful_match_has_same_reduct ci p c brs
+    (d d' : irrelevant_case_data Σ Γ ci p c brs) n n'
+    (hl : deep_type Σ (ic_context d) (ic_left d) n (ic_sort d))
+    (hr : deep_type Σ (ic_context d) (ic_right d) n (ic_sort d))
+    (hl' : deep_type Σ (ic_context d') (ic_left d') n' (ic_sort d'))
+    (hr' : deep_type Σ (ic_context d') (ic_right d') n' (ic_sort d')) :
+  (whred1 Σ Γ (tCase ci p c brs) (ic_reduct d) *
+   whred1 Σ Γ (tCase ci p c brs) (ic_reduct d') *
+   (ic_reduct d = ic_reduct d'))%type.
+Proof.
+  split; [split|].
+  - exact (irrelevant_case_equal d hl hr).
+  - exact (irrelevant_case_equal d' hl' hr').
+  - exact (irrelevant_case_reduct_unique d d').
+Qed.
+
+(** An irrelevant recursive argument can be a beta redex. The whole fix
+    application is stuck even though its argument steps. No consistency
+    assumption for deep tests is used here. *)
+Example fix_on_beta_proof_cannot_step
+    mfix idx args narg fn na A b a :
+  unfold_fix mfix idx = Some (narg, fn) ->
+  nth_error args narg = Some (tApp (tLambda na A b) a) ->
+  fix_relevance Σ mfix idx = Some Irrelevant ->
+  (whred1 Σ Γ (tApp (tLambda na A b) a) (b {0 := a}) *
+    (forall v, whred1 Σ Γ (mkApps (tFix mfix idx) args) v -> False))%type.
+Proof.
+  intros hu hn hi. split.
+  - apply dn_beta.
+  - intros v r. exact (deep_whred1_tFix_irrel hu hn hi r).
+Qed.
+
+(** The new no-step theorem covers blocked matches whose proof scrutinee
+    reduces. This is precisely a case the legacy theorem cannot justify. *)
+Example blocked_beta_proof_cannot_step
+    (hTest : IrrelevantCaseTestConsistent Σ) ci p brs na A b a
+    (d : irrelevant_case_data Σ Γ ci p (tApp (tLambda na A b) a) brs)
+    (hl : deep_type Σ (ic_context d) (ic_left d) example_left (ic_sort d))
+    (hr : deep_type Σ (ic_context d) (ic_right d) example_right (ic_sort d)) :
+  (whred1 Σ Γ (tApp (tLambda na A b) a) (b {0 := a}) *
+    (forall v, whred1 Σ Γ (tCase ci p (tApp (tLambda na A b) a) brs) v -> False))%type.
+Proof.
+  split; [apply dn_beta|].
+  intros v r. exact (deep_whnf_nostep hTest
+    (irrelevant_case_different d hl hr eq_refl) r).
+Qed.
+End ReductionProperties.
+
+Section DeclarationRelevance.
+(** The recursive argument is the second assumption, after a let-bound
+    type alias. [rarg] counts arguments, not context entries. Its inductive
+    can differ from the first argument's, and the function's own relevance
+    is deliberately arbitrary. *)
+Definition fix_with_type_alias (first recursive : inductive) (r : relevance) : mfixpoint term :=
+  let na := {| binder_name := nAnon; binder_relevance := Relevant |} in
+  [{| dname := {| binder_name := nAnon; binder_relevance := r |};
+      dtype := tProd na (tInd first [])
+        (tLetIn na (tInd recursive []) (tSort sProp)
+          (tProd na (tRel 0) (tSort sProp)));
+      dbody := tRel 0;
+      rarg := 1 |}].
+
+Example recursive_inductive_expands_let_alias first recursive r :
+  fix_recursive_inductive (fix_with_type_alias first recursive r) 0 = Some recursive.
+Proof. reflexivity. Qed.
+
+Example recursive_relevance_uses_argument_declaration Σ first recursive r :
+  fix_relevance Σ (fix_with_type_alias first recursive r) 0 =
+    inductive_relevance Σ recursive.
+Proof. reflexivity. Qed.
+
+Example missing_fixpoint_has_no_relevance Σ first recursive r :
+  fix_relevance Σ (fix_with_type_alias first recursive r) 1 = None.
+Proof. reflexivity. Qed.
+
+(** Both successful irrelevant iota and blocked irrelevant matches use the
+    same lookup, even when their result is relevant. No assumption about
+    relevance uniqueness of scrutinee typings is involved. *)
+Example irrelevant_match_excludes_relevant_guard {cf : checker_flags}
+    Σ Γ ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) :
+  inductive_relevance Σ ci.(ci_ind) <> Some Relevant.
+Proof. rewrite (ic_relevance d). discriminate. Qed.
+End DeclarationRelevance.

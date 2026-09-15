@@ -137,7 +137,7 @@ Inductive ind_app_type {cf} (Σ : global_env_ext) (Γ : context)
 | iat_cumul args A B s :
     ind_app_type Σ Γ ind u args A ->
     Σ ;;; Γ |- B : tSort s ->
-    @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
+    @cumulSpec0 _ typing Σ Γ Conv A B (tSort s) ->
     ind_app_type Σ Γ ind u args B.
 Arguments iat_decl {cf Σ Γ ind u} [mdecl idecl].
 Arguments iat_app {cf Σ Γ ind u} [args na A B s a].

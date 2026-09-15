@@ -2,8 +2,11 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCases PCUICLiftSubst
-  PCUICCumulativitySpec PCUICTyping PCUICEquality PCUICAlgoConvSound
+  PCUICCumulativitySpec PCUICTyping PCUICEquality PCUICValidity PCUICSubstitution
+  PCUICAlgoConv PCUICAlgoConvSound
   PCUICAlgoConvHybrid PCUICAlgoConvHybridSound PCUICAlgoConvHybridCase PCUICNormal.
+From Equations Require Import Equations.
+From Equations.Prop Require Import DepElim.
 
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -53,7 +56,7 @@ Qed.
     cumulativity. The raw steps themselves do not inspect this annotation. *)
 Lemma hybrid_red_change_type Γ A B t u s :
   hybrid_red_typed Σ Γ A t u -> typing Σ Γ B (tSort s) ->
-  cumulSpec0 typing Σ Γ Cumul A B (tSort s) ->
+  cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
   hybrid_red_typed Σ Γ B t u.
 Proof.
   intros r hB hAB. induction r.
@@ -61,7 +64,52 @@ Proof.
   - eapply hred_step; [now eapply type_Cumul|eassumption|assumption].
 Qed.
 
-Context {wfΣ : wf Σ} (hHead : HybridHeadSound Σ).
+(** A sort has no raw step, independently of the deep tests in matches. *)
+Lemma hybrid_red_sort_inv Γ A s T :
+  hybrid_red_typed Σ Γ A (tSort s) T -> T = tSort s.
+Proof.
+  intro h. depelim h.
+  - reflexivity.
+  - match goal with r : whred1 _ _ (tSort _) _ |- _ => unfold whred1 in r; depelim r end.
+Qed.
+
+(** At a literal sort, expansion does not need raw-step soundness: the
+    expected type cannot change during checking. This is enough to discharge
+    the zeta comparison carried by a telescope's let step. *)
+Lemma hybrid_expand_left_at_sort Γ pb t t' u s :
+  hybrid_red_typed Σ Γ (tSort s) t t' ->
+  hybrid_conv_check Σ Γ pb t' u (tSort s) ->
+  hybrid_conv_check Σ Γ pb t u (tSort s).
+Proof.
+  intros r hc. depelim hc.
+  - apply hcc_irrel; [exact (hybrid_red_source _ _ _ _ _ r)|assumption|assumption].
+  - pose proof (hybrid_red_sort_inv _ _ _ _ h) as eB. subst B.
+    match goal with cmp : hybrid_conv_whnf _ _ _ ?v ?w _ |- _ =>
+      eapply hcc_red with (B := tSort s) (t' := v) (u' := w)
+    end; try eassumption.
+    eapply hybrid_red_trans; eassumption.
+Qed.
+
+Context {wfΣ : wf Σ}.
+
+Lemma hybrid_spine_let Γ na b B U s args args' T :
+  lift_typing typing Σ Γ (j_vdef na b B) ->
+  typing Σ (Γ ,, vdef na b B) U (tSort s) ->
+  hybrid_conv_check Σ Γ Conv (U {0 := b}) (U {0 := b}) (tSort s) ->
+  conv_spine (fun Δ t u A => hybrid_conv_check Σ Δ Conv t u A)
+    (typing Σ) Γ (U {0 := b}) args args' T ->
+  conv_spine (fun Δ t u A => hybrid_conv_check Σ Δ Conv t u A)
+    (typing Σ) Γ (tLetIn na b B U) args args' T.
+Proof.
+  intros hj hU hrefl hsp.
+  pose proof (substitution_let hU) as hsub.
+  eapply cs_let; [|exact hsub|exact hsp].
+  eapply hybrid_expand_left_at_sort; [|exact hrefl].
+  eapply hred_step; [exact (type_LetIn_sort hj hU)|apply dn_zeta|].
+  now apply hred_refl.
+Qed.
+
+Context (hHead : HybridHeadSound Σ).
 
 (** Closure under expansion needs soundness only for the reduction of the
     expected type, to re-index the prefixed term reduction at its WHNF. *)

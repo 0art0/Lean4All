@@ -483,7 +483,7 @@ Proof using wfΣ.
   constructor; [exact (cs_cc h)|].
   eapply all_decls_alpha_vass; [reflexivity|].
   split; [|exact (cs_prime h hA)].
-  exact (cumul_Sym typing Σ Δ Cumul A.[σ'] A.[σ] (tSort s)
+  exact (cumul_Sym typing Σ Δ _ A.[σ'] A.[σ] (tSort s)
            (cumul_Sym typing Σ Δ Conv A.[σ] A.[σ'] (tSort s) hconv)).
 Qed.
 
@@ -514,7 +514,7 @@ Proof using wfΣ.
   - constructor; [exact (cs_src h)|].
     eapply all_decls_alpha_vass; [reflexivity|].
     split; [|exact hA'].
-    exact (cumul_Refl typing Σ Γ' Cumul A (tSort s) hA').
+    exact (cumul_Refl typing Σ Γ' _ A (tSort s) hA').
   - exact (conv_subst_Up_gen (d := vass na A) h w1).
 Qed.
 
@@ -547,7 +547,7 @@ Proof using wfΣ.
     by exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hB).
   assert (hb' : Σ ;;; Δ |- b.[σ'] : B.[σ]).
   { eapply type_Cumul; [exact (cs_prime h hb)|exact hBs|].
-    exact (cumul_Sym typing Σ Δ Cumul B.[σ] B.[σ'] (tSort s) hconvB). }
+    exact (cumul_Sym typing Σ Δ _ B.[σ] B.[σ'] (tSort s) hconvB). }
   refine {| cs_wf := w1 ; cs_wf' := w2 ; cs_srcwf := w0 |}.
   - exact (well_subst_Up' (Σ := Σ) w1 (cs_left h)).
   - exact (well_subst_Up' (Σ := Σ) w2 (cs_right h)).
@@ -555,12 +555,12 @@ Proof using wfΣ.
     eapply all_decls_alpha_vdef; [reflexivity| |].
     + split; [|exact hb']. exact hconvb.
     + split; [|exact (cs_prime h hB)].
-      exact (cumul_Sym typing Σ Δ Cumul B.[σ'] B.[σ] (tSort s)
+      exact (cumul_Sym typing Σ Δ _ B.[σ'] B.[σ] (tSort s)
                (cumul_Sym typing Σ Δ Conv B.[σ] B.[σ'] (tSort s) hconvB)).
   - constructor; [exact (cs_src h)|].
     eapply all_decls_alpha_vdef; [reflexivity| |].
     + split; [|exact hb'0]. exact (cumul_Refl typing Σ Γ' Conv b B hb'0).
-    + split; [|exact hB']. exact (cumul_Refl typing Σ Γ' Cumul B (tSort s) hB').
+    + split; [|exact hB']. exact (cumul_Refl typing Σ Γ' _ B (tSort s) hB').
   - exact (conv_subst_Up_gen (d := vdef na b B) h w1).
 Qed.
 
@@ -1158,9 +1158,10 @@ Qed.
 (*  It is restricted to ASSUMPTION contexts, and that is not a defect of the  *)
 (*  proof: at a [vdef] the substitution's entry IS the let's body, so two     *)
 (*  contexts whose bodies merely convert do not share a substitution at all   *)
-(*  and no transport at a fixed [s] can exist.  The restriction costs nothing *)
-(*  where this is used: [conv_spine] has no let step either, so a spine that  *)
-(*  exhausts a telescope's assumptions has already stopped at the first let.  *)
+(*  and no transport at a fixed [s] can exist. Consumers retain an explicit   *)
+(*  assumption-context premise. The generic [conv_spine] now traverses lets; *)
+(*  extending this transport to them requires changing the substitution's   *)
+(*  definition entries as well.                                             *)
 (* ------------------------------------------------------------------------ *)
 
 (** Weakening a conversion by a context on the LEFT.  The one in
@@ -1250,9 +1251,9 @@ Proof using wfΣ.
       by exact (substitution (Δ := []) hsl hTl0).
     assert (hTr : Σ ;;; Γ |- subst0 ss0' t : tSort s)
       by exact (substitution (Δ := []) hsr hTl0).
-    assert (ecl : @cumulSpec0 cf typing Σ Γ Cumul (subst0 ss0 t') (subst0 ss0 t)
+    assert (ecl : @cumulSpec0 cf typing Σ Γ Conv (subst0 ss0 t') (subst0 ss0 t)
                     (tSort s)) by (eapply cumul_Sym; exact hc).
-    assert (ecr : @cumulSpec0 cf typing Σ Γ Cumul (subst0 ss0' t') (subst0 ss0' t)
+    assert (ecr : @cumulSpec0 cf typing Σ Γ Conv (subst0 ss0' t') (subst0 ss0' t)
                     (tSort s)) by (eapply cumul_Sym; exact hc').
     refine (conv_subslet_ass Γ Ξ0 ss0 ss0' na t a a' ih' _ _ _).
     + exact (type_Cumul Σ Γ _ (subst0 ss0 t') (subst0 ss0 t) s hty0 hTl ecl).
@@ -1330,7 +1331,7 @@ Proof using All.
     + exact t0.
     + eapply cumul_Trans; [exact hcl|exact hconv|].
       eapply cumul_Cumul; [exact c|exact hT0|].
-      exact (cumul_Sym typing Σ Γ Cumul (subst0 s0 T) (subst0 s1 T) (tSort sT) hmove).
+      exact (cumul_Sym typing Σ Γ _ (subst0 s0 T) (subst0 s1 T) (tSort sT) hmove).
   - (* a definition *)
     destruct (All_local_env_tip wfΞ) as [wfΞ0 hj].
     destruct hj as (_ & sT & hT & _). cbn in hT.
@@ -1343,7 +1344,7 @@ Proof using All.
     + exact t0.
     + eapply cumul_Trans; [exact hcl|exact hconv|].
       eapply cumul_Cumul; [exact c|exact hT0|].
-      exact (cumul_Sym typing Σ Γ Cumul (subst0 s0 T) (subst0 s1 T) (tSort sT) hmove).
+      exact (cumul_Sym typing Σ Γ _ (subst0 s0 T) (subst0 s1 T) (tSort sT) hmove).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -1526,7 +1527,7 @@ Proof using All.
       assert (hTr1 : Σ ;;; Γ |- subst0 s10 t' : tSort s)
         by exact (substitution (Δ := []) hsub1
                     (context_cumulativity_typing hcc' wf1' hTr)).
-      assert (hc : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s00 t) (subst0 s10 t')
+      assert (hc : @cumulSpec0 cf typing Σ Γ Conv (subst0 s00 t) (subst0 s10 t')
                      (tSort s)).
       { eapply cumul_Trans; [exact hcl| |].
         - eapply cumul_Sym. eapply cumul_Sym. exact hc0.
@@ -1546,7 +1547,7 @@ Proof using All.
         by exact (substitution (Δ := []) hsub1
                     (context_cumulativity_typing hcc' wf1'
                        (type_Cumul Σ (Γ ,,, Ξ0) b' t t' s hbr hTr
-                          (cumul_Sym typing Σ (Γ ,,, Ξ0) Cumul t' t (tSort s)
+                          (cumul_Sym typing Σ (Γ ,,, Ξ0) Conv t' t (tSort s)
                              (cumul_Sym typing Σ (Γ ,,, Ξ0) Conv t t' (tSort s)
                                 hTconv))))).
       assert (hc0 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s00 b) (subst0 s00 b')
@@ -1652,7 +1653,7 @@ Proof using wfΣ.
   (* the source relation, at the PRIMED source *)
   pose proof (hsrcBp := context_cumulativity_cumulSpec0 (cs_src h) (cs_srcwf h) hsrcB).
   pose proof (hsrcbp := context_cumulativity_cumulSpec0 (cs_src h) (cs_srcwf h) hsrcb).
-  assert (hBB' : @cumulSpec0 cf typing Σ Γ' Cumul B B' (tSort s))
+  assert (hBB' : @cumulSpec0 cf typing Σ Γ' Conv B B' (tSort s))
     by (eapply cumul_Sym; eapply cumul_Sym; exact hsrcBp).
   assert (hbB' : Σ ;;; Γ' |- b : B')
     by exact (type_Cumul Σ Γ' b B B' s (cs_src_typing h hj.1) hB'p hBB').
@@ -1848,7 +1849,7 @@ Proof using wfΣ.
     assert (hsr : subslet Σ Γ ss0' Ξ0) by exact (conv_subslet_right hrest).
     assert (hTr' : Σ ;;; Γ |- subst0 ss0' t' : tSort s)
       by exact (substitution (Δ := []) hsr hTr).
-    assert (hc : @cumulSpec0 cf typing Σ Γ Cumul (subst0 ss0' t) (subst0 ss0' t')
+    assert (hc : @cumulSpec0 cf typing Σ Γ Conv (subst0 ss0' t) (subst0 ss0' t')
                    (tSort s)).
     { eapply cumul_Sym. eapply cumul_Sym.
       exact (conv_subslet_subst_conv wfΓ wf0' hsr hTconv). }
@@ -2012,7 +2013,7 @@ Proof using All.
       assert (hc1 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t') (subst0 s' t')
                       (tSort s))
         by exact (typing_subst_congr_list2 wfΓ wf1' hcc' h hTr).
-      assert (hc : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s0 t) (subst0 s' t')
+      assert (hc : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t) (subst0 s' t')
                      (tSort s)).
       { eapply cumul_Trans; [exact hcl| |].
         - eapply cumul_Sym. eapply cumul_Sym. exact hc0.
@@ -2034,7 +2035,7 @@ Proof using All.
       assert (hc1 : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t') (subst0 s' t')
                       (tSort s))
         by exact (typing_subst_congr_list2 wfΓ wf1' hcc' h hTr).
-      assert (hc : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s0 t) (subst0 s' t')
+      assert (hc : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t) (subst0 s' t')
                      (tSort s)).
       { eapply cumul_Trans; [exact hcl| |].
         - eapply cumul_Sym. eapply cumul_Sym. exact hc0.
@@ -2141,7 +2142,7 @@ Proof using wfΣ.
       by exact (conv_subslet_subst_conv wfΓ wfΞ0 hsl hTconv).
     assert (hTl : Σ ;;; Γ |- subst0 s0 t : tSort s)
       by exact (substitution (Δ := []) hsl hTl0).
-    assert (ecl : @cumulSpec0 cf typing Σ Γ Cumul (subst0 s0 t') (subst0 s0 t)
+    assert (ecl : @cumulSpec0 cf typing Σ Γ Conv (subst0 s0 t') (subst0 s0 t)
                     (tSort s)) by (eapply cumul_Sym; exact hc).
     refine (conv_subslet2_ass Γ Ξ0 Δ' s0 s' na na'0 t T' a a' ih' _ t1 _).
     + exact (type_Cumul Σ Γ a (subst0 s0 t') (subst0 s0 t) s t0 hTl ecl).
@@ -2180,7 +2181,7 @@ Proof using wfΣ.
     pose proof (hbconv1 := context_cumulativity_cumulSpec0 hcc wf1' hbconv).
     pose proof (hbl1 := context_cumulativity_typing hcc wf1' hbl).
     pose proof (hbr1 := context_cumulativity_typing hcc wf1' hbr).
-    assert (hTcum : @cumulSpec0 cf typing Σ (Γ ,,, Ξ1) Cumul t t' (tSort s))
+    assert (hTcum : @cumulSpec0 cf typing Σ (Γ ,,, Ξ1) Conv t t' (tSort s))
       by (eapply cumul_Sym; eapply cumul_Sym; exact hTconv1).
     eapply all_decls_alpha_vdef; [now symmetry| |].
     + split; [split|].

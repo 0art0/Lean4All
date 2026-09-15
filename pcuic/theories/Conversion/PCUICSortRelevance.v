@@ -3,13 +3,20 @@
     Target:
       [sort_not_irrelevant : is_irrelevant typing Sigma Gamma (tSort s) -> False]
 
-    Not proved here.  It is PROVED, in PCUICInjectivity.v as
+    Not proved here. The active presentation now proves it directly in
+    [PCUICNormalRelevance.deep_sort_not_irrelevant], from [wf Σ] and
+    [DeepTypeCtorInjStatement Σ] alone. In a context [X : Sort s], an
+    irrelevant [Sort s] would identify the neutral type [X] with [X -> X],
+    contradicting constructor injectivity. This route needs no normalization
+    or relevance-exclusivity hypothesis.
+
+    The earlier legacy proof is in PCUICInjectivity.v as
     [sort_not_irrelevant_of_inj] over [no_sort_at_sProp_of_inj], from the
     injectivity of the type constructors, which is Property 1 of Meven
     Lennon-Bertrand's "What Does It Take to Certify a Conversion Checker?"
     (FSCD 2025): a chain out of a sort stays at a sort and accumulates a
-    [compare_sort Sigma Cumul], and no [Sort.super] is below [Sort.sProp].
-    That is the INJECTIVITY half of the assumption at work, where most of its
+    [compare_sort Sigma Conv], and no [Sort.super] is below [Sort.sProp].
+    That legacy route uses the INJECTIVITY half of the assumption, where most of its
     other consequences use only the no-confusion half.
 
     What is proved here:
@@ -147,7 +154,7 @@ Lemma cumulSpec0_sorts_inv {Γ pb t u T} (H : cS Γ pb t u T) :
     + ((* Trans *) (∑ v, (cS Γ pb (tSort sa) v (tSort ss))
                        * (cS Γ pb v (tSort sb) (tSort ss)))
     + ((* Sym *)   (cS Γ Conv (tSort sb) (tSort sa) (tSort ss))
-    + ((* Cumul *) (∑ A, cS Γ pb (tSort sa) (tSort sb) A)
+    + ((* Conv *) (∑ A, cS Γ pb (tSort sa) (tSort sb) A)
     +  (* PI *)    (Σ ;;; Γ |- tSort ss : tSort Sort.sProp)))).
 Proof.
   destruct H; intros sa sb ss Ea Eb Et;
@@ -157,7 +164,7 @@ Proof.
   - (* Sym *) noconf Ea. noconf Eb. noconf Et.
     right; right; left. exact H.
   - (* Refl *) noconf Ea. noconf Eb. left. reflexivity.
-  - (* Cumul *) subst.
+  - (* Conv *) subst.
     right; right; right; left. exists A. exact H.
   - (* Sort *) noconf Ea. noconf Eb. noconf Et.
     left. eapply compare_sort_relevance; eassumption.
@@ -220,11 +227,11 @@ Proof.
                           : tSort (Sort.super (Sort.super a))).
   { exact (type_App Σ Γ _ na X _ _ e hprod hlam he). }
   (* beta, read backwards *)
-  assert (hbeta : @cumulSpec0 _ typing Σ Γ Cumul
+  assert (hbeta : @cumulSpec0 _ typing Σ Γ Conv
                     (tSort (Sort.super a))
                     (tApp (tLambda na X (tSort (Sort.super a))) e)
                     (tSort (Sort.super (Sort.super a)))).
-  { apply (cumul_Sym typing Σ Γ Cumul).
+  { apply (cumul_Sym typing Σ Γ Conv).
     exact (cumul_beta typing Σ Γ Conv na X (tSort (Sort.super a)) e
              (tSort (Sort.super (Sort.super a))) _ hj hs1 hs2 he). }
   exact (type_Cumul Σ Γ _ _ _ _ (type_Sort Σ Γ a wfΓ wfa) happ hbeta).
@@ -274,7 +281,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}.
 Theorem sort_not_irrelevant_from
   (principal_sort :
      forall (Γ : context) (a : sort) T, Σ ;;; Γ |- tSort a : T ->
-       ∑ s0, @cumulSpec0 _ typing Σ Γ Cumul (tSort (Sort.super a)) T (tSort s0))
+       ∑ s0, @cumulSpec0 _ typing Σ Γ Conv (tSort (Sort.super a)) T (tSort s0))
   (sort_conv_relevance :
      forall (Γ : context) pb (a b : sort) T,
        @cumulSpec0 _ typing Σ Γ pb (tSort a) (tSort b) T ->
@@ -299,7 +306,7 @@ End Conditional.
     judgements at the same index, while [cumul_Cumul] and [type_Cumul] change
     it, and there is no rule moving a judgement from one index to an unrelated
     one.  Taking the transitive closure at the meta level removes that
-    entirely: a chain is a list of one-step [Cumul] conversions with
+    entirely: a chain is a list of one-step [Conv] conversions with
     unrelated type indices, so appending is free.  The indices are unrelated
     but not arbitrary: each is a SORT, see [cstep] below.
 
@@ -307,12 +314,12 @@ End Conditional.
     typing derivation, and the whole remaining content of
     [sort_not_irrelevant] is the single statement [chain_sorts_statement]
     below.  Note the chain built by [sort_typing_chain] is forward and at
-    [Cumul] throughout, so the hypothesis is as weak as it can reasonably be
+    [Conv] throughout, so the hypothesis is as weak as it can reasonably be
     made; a proof of it would presumably still want to induct over the
     symmetric closure, since [cumul_Sym] turns a step around. *)
 (* ------------------------------------------------------------------ *)
 
-(** One [Cumul] conversion step BETWEEN TYPES: the index is a SORT.
+(** One [Conv] conversion step BETWEEN TYPES: the index is a SORT.
 
     It used to be [∑ T, ...] at an arbitrary index, and every construction
     site in the development already supplied a sort: each of them comes from a
@@ -328,7 +335,7 @@ End Conditional.
     chains rather than of single steps. *)
 Definition cstep {cf : checker_flags} (Σ : global_env_ext)
   (Γ : context) (X Y : term) : Type :=
-  ∑ s, @cumulSpec0 _ typing Σ Γ Cumul X Y (tSort s).
+  ∑ s, @cumulSpec0 _ typing Σ Γ Conv X Y (tSort s).
 
 Inductive Chain {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   : term -> term -> Type :=

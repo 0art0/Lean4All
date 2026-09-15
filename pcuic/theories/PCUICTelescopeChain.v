@@ -119,10 +119,10 @@ Lemma chain_left_typed (gaps : cumul_typing_gaps Σ) {Γ X Y s} :
 Proof using wfΣ.
   intros hY ch. destruct ch as [X|X Y' Z [s1 st] ch].
   - now exists s.
-  - exists s1. exact (fst (cumulSpec0_typing Σ wfΣ gaps Γ Cumul X Y' (tSort s1) st)).
+  - exists s1. exact (fst (cumulSpec0_typing Σ wfΣ gaps Γ Conv X Y' (tSort s1) st)).
 Qed.
 
-(** Retyping along a chain: each step is a [Cumul] conversion at a sort, and
+(** Retyping along a chain: each step is a [Conv] conversion at a sort, and
     [cumulSpec0_typing] types its right-hand side there, which is the second
     premise [type_Cumul] wants. *)
 Lemma chain_target_sortings_of (gaps : cumul_typing_gaps Σ) {Γ X Y}
@@ -131,7 +131,7 @@ Proof using wfΣ.
   induction ch as [X|X Y Z [s st] ch IH]; cbn.
   - exact tt.
   - split; [|exact IH].
-    exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Cumul X Y (tSort s) st)).
+    exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Conv X Y (tSort s) st)).
 Qed.
 
 Lemma type_chain (gaps : cumul_typing_gaps Σ) {Γ t A B} :
@@ -222,7 +222,7 @@ Proof using wfΣ.
                           (it_mkProd_or_LetIn Δ0 C) b0 (tSort sB)
                           (Sort.super sB) hj hB hsB).
       cbn in hz.
-      pose proof (hz' := cumul_Sym typing Σ Γ Cumul _ _ (tSort sB) hz).
+      pose proof (hz' := cumul_Sym typing Σ Γ Conv _ _ (tSort sB) hz).
       pose proof (ch' := chain_cons
                            (X := (it_mkProd_or_LetIn Δ0 C) {0 := b0})
                            (sB; hz') ch).

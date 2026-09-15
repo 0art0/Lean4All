@@ -59,8 +59,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
-     PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp
-     PCUICNormalLegacy PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
+     PCUICCumulTyping PCUICWeakeningTyp PCUICContextConversionTyp.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICSortRelevance PCUICAlgoConv PCUICAlgoConvProps
      PCUICAlgoConvCtx PCUICAlgoConvRename PCUICAlgoConvType PCUICRecordEta
      PCUICValidity PCUICValidityFull PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
@@ -214,6 +217,14 @@ Context (gaps : cumul_typing_gaps Σ).
     [relevance_exclusive] of Conversion/PCUICNormalLegacy.v. *)
 Context (hrel : relevance_exclusive Σ).
 
+(** What separates [wh_iota_irrel] from [whne_tCase_irrel], and what moves
+    their guard along a context change. *)
+Context (hTest : IrrelevantCaseTestConsistent Σ).
+
+(** And what moves them along a renaming, which weakening is an instance
+    of. *)
+Context (hDCR : DeepCaseDataRename Σ).
+
 (** A sort is never itself of an irrelevant sort;
     [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v. *)
 Context (hSort : @no_sort_at_sProp cf Σ).
@@ -275,6 +286,10 @@ Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProj : @record_proj_telescope cf Σ)
         (hCtorSpine : record_eta_ctor_spine Σ).
 
+(** [wh_iota_irrel] guards on the deep test and [cumul_iota_irrel] on a
+    declarative conversion; this maps one onto the other. *)
+Context (hDeepSound : DeepTypeComparisonSound Σ).
+
 (** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
     consumes: the type at which a NEUTRAL comparison holds may be replaced by
     any type of its left side.  It is the only thing (O3) needs beyond (O2)
@@ -284,12 +299,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -305,8 +320,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     Conversion/PCUICAlgoConvType.v at this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+    @conv_type_conv cf Σ wfΣ hrel hTest gaps hSort hRelUniq hArityReach
+      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -340,12 +355,12 @@ Lemma conv_check_move_body {Γ mfix mfix' d d' s} :
     : lift0 #|fix_context mfix| d.(dtype) ->
   Σ ;;; Γ ,,, fix_context mfix' ⊢ d'.(dbody) ≤A[Conv] d.(dbody)
     : lift0 #|fix_context mfix'| d'.(dtype).
-Proof using wfΣ gaps hO3A hO4.
+Proof using wfΣ gaps hO3A hO4 hDCR.
   intros wfx' hc elen hty hbod.
   (* (O12): the same comparison, at the same type, in the other context *)
   assert (hbod' : Σ ;;; Γ ,,, fix_context mfix' ⊢ d'.(dbody) ≤A[Conv] d.(dbody)
                     : lift0 #|fix_context mfix| d.(dtype)).
-  { eapply conv_ctx_change;
+  { eapply (conv_ctx_change);
       [exact hc|exact wfx'
       |exact (ctx_bodies_eq_fix_context (Γ := Γ) (eq_sym elen))|exact hbod]. }
   clear hbod hc.
@@ -356,9 +371,9 @@ Proof using wfΣ gaps hO3A hO4.
   - assert (X := weakening Σ Γ (fix_context mfix') d'.(dtype) (tSort s)
                    wfΣ wfx' (conv_check_typed hty).2).
     rewrite fix_context_length in X. exact X.
-  - assert (X := weakening_conv_check_0 (Γ' := fix_context mfix') wfx' hty).
+  - assert (X := weakening_conv_check_0 hDCR (Γ' := fix_context mfix') wfx' hty).
     rewrite fix_context_length in X.
-    exact (conv_check_conv_cumul _ _ _ _ X).
+    exact X.
 Qed.
 
 (* ========================================================================== *)
@@ -393,7 +408,7 @@ Lemma cumul_mfixpoint_swap {Γ mfix mfix'} :
   wf_local Σ (Γ ,,, fix_context mfix') ->
   fix_swap_data Γ mfix mfix' ->
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix' mfix.
-Proof using wfΣ gaps hO3A hO4.
+Proof using wfΣ gaps hO3A hO4 hDCR.
   intros wfΓ wfx' hall.
   assert (elen : #|mfix| = #|mfix'|) by exact (All2_length hall).
   (* the context relation, out of the FORWARD [dtype] comparisons *)
@@ -447,7 +462,7 @@ Lemma cn_Fix_sym {Γ mfix mfix' idx decl} :
   fix_swap_data Γ mfix mfix' ->
   ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4.
+Proof using wfΣ gaps hO3A hO4 hDCR.
   intros hnth wfΓ hg hg' hty hbod hty' hbod' hwf hwf' hdata.
   destruct (All2_nth_error_Some _ _ hdata hnth) as (d' & hnth' & (s & hfw & _)).
   assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix'))
@@ -474,7 +489,7 @@ Lemma cn_CoFix_sym {Γ mfix mfix' idx decl} :
   fix_swap_data Γ mfix mfix' ->
   ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] B : tSort s).
-Proof using wfΣ gaps hO3A hO4.
+Proof using wfΣ gaps hO3A hO4 hDCR.
   intros hnth wfΓ hg hg' hty hbod hty' hbod' hwf hwf' hdata.
   destruct (All2_nth_error_Some _ _ hdata hnth) as (d' & hnth' & (s & hfw & _)).
   assert (wfx' : wf_local Σ (Γ ,,, fix_context mfix'))

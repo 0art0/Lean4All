@@ -90,7 +90,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICCumulativitySpec PCUICTyping PCUICReduction
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
      PCUICValidity PCUICSubslet PCUICSubstitution
-     PCUICSortRelevance PCUICNormalLegacy PCUICAlgoConv PCUICAlgoConvProps
+     PCUICSortRelevance.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
+     PCUICNormalLegacy PCUICAlgoConv PCUICAlgoConvProps
      PCUICAlgoConvSubst
      PCUICValidityProj.
 
@@ -102,7 +105,8 @@ Local Open Scope type_scope.
 
 Section SubstAudit.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
+        {hrel : relevance_exclusive Σ}
+        {hTest : IrrelevantCaseTestConsistent Σ}.
 
 (* ========================================================================== *)
 (** * 0.  What a [conv_check] derivation carries                              *)
@@ -143,9 +147,9 @@ Proof using Type. cbn. intro h. apply Nat.ltb_lt in h. lia. Qed.
     here so that this file does not depend on the file it audits. *)
 Lemma red_typed_whnf_eq {Γ T t u} :
   whnf Σ Γ t -> red_typed typing Σ Γ T t u -> t = u.
-Proof using wfΣ hrel.
+Proof using wfΣ hrel hTest.
   intros w h. depelim h; [reflexivity|].
-  exfalso. eapply (whnf_whred1 (hrel := hrel)); eassumption.
+  exfalso. eapply (whnf_whred1 (hrel := hrel) (hTest := hTest)); eassumption.
 Qed.
 
 (** Two weak head normal forms compared at a weak head normal type are compared
@@ -275,13 +279,13 @@ Lemma alli_proj_types_move {Γ pb t u ind nargs args args' univ univ' projs n} :
   Alli (fun i pd =>
           forall B S,
             Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                 ≤A[Cumul] B : tSort S ->
+                 ≤A[Conv] B : tSort S ->
             Σ ;;; Γ ⊢ tProj (mkProjection ind nargs i) t
                  ≤A[pb] tProj (mkProjection ind nargs i) u : B)
        n projs ->
   Alli (fun i pd =>
           ∑ S, Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                    ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
+                    ≤A[Conv] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
                     : tSort S)
        n projs ->
   Alli (fun i pd =>
@@ -478,7 +482,7 @@ Lemma app_ty_derivable
       Σ ;;; Γ ⊢ A ≤A[pb] B : tSort s)
   (hSort : @no_sort_at_sProp cf Σ) :
   AppTyStatement.
-Proof using wfΣ hrel.
+Proof using wfΣ hrel hTest.
   intros Γ na A B na' A' B' a a' S hP ha.
   destruct (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ (hO3A _ _ _ _ _ ha))
     as [haty _].
@@ -563,7 +567,7 @@ Lemma eta_record_sym_usable
       Σ ;;; Γ ⊢ A ≤A[pb] B : tSort s)
   (hO4 : forall Γ pb t u A B s,
       Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
-      Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B)
+      Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B)
   {Γ ind univ args nargs k pd t u na s} :
   Σ ;;; Γ ,, vass na (mkApps (tInd ind univ) args)
      |- subst (List.rev args) 1 pd.(proj_type)@[univ] : tSort s ->
@@ -589,8 +593,7 @@ Proof using wfΣ.
   eapply hO4.
   - exact hpr.
   - exact (substitution0 (Σ := Σ) hX huty).
-  - apply conv_check_conv_cumul.
-    apply hO8Ty; [exact wfΓ|].
+  - apply hO8Ty; [exact wfΓ|].
     exact (cumulSpec0_subst0_sort gaps (cumul_Refl _ _ _ _ _ _ hX)
              (hO3A _ _ _ _ _ htu)).
 Qed.

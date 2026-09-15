@@ -249,34 +249,46 @@
 |--------------------|---------------------------------------------------------|
 | [PCUICNormal]      | Mutual weak-head reduction and type/term normalization, with normalized-type boundaries and local irrelevant-match decision |
 | [PCUICNormalForms] | Deep comparison syntax and universe-aware equality |
+| [PCUICNormalFormEquality] | Equivalence of finite comparison forms and preservation of both test outcomes under equivalent operands |
+| [PCUICNormalReduction] | Active raw-step determinism; no-step and weak-head uniqueness conditional on local deep-test consistency |
 | [PCUICNormalSound] | Deep source typing, atomic comparison, proof erasure and certified typed weak-head reducts |
 | [PCUICNormalHeadSound] | Global-head comparison in convertible contexts; product and eta clauses with head-atomic components |
-| [PCUICNormalInjectivity] | Product and sort injectivity at certified reducts, without raw-step soundness |
+| [PCUICNormalInjectivity] | Type-constructor injectivity over the active normal forms, and agreement at certified reducts |
+| [PCUICNormalCaseRelevance] | Declared sort and relevance from a typed parameter/index spine; removes relevance-index transport from active soundness |
+| [PCUICNormalRelevance] | Universes cannot be proof-irrelevant, from active constructor injectivity without normalization or relevance exclusivity |
 | [PCUICNormalLegacy] | Previous weak-head presentation used by the existing metatheory |
 | [PCUICAlgoConvHybrid] | Algorithmic conversion using weak-head reduction and deep tests for irrelevant matches |
 | [PCUICAlgoConvHybridSound] | Conditional soundness of all four hybrid conversion judgments |
-| [PCUICAlgoConvHybridRecord] | Declarative telescope congruence, including lets, and record eta from two declaration facts |
+| [PCUICAlgoConvHybridRecord] | Declared telescopes mapped to the shared let-aware spine; record eta from two declaration facts |
 | [PCUICAlgoConvHybridBeta] | Lambda generation using decorated `Chain` witnesses, and beta soundness and subject reduction from product-path injectivity |
 | [PCUICAlgoConvHybridReduction] | Raw-step soundness from explicit residues and assembled hybrid checking soundness |
+| [PCUICAlgoConvHybridInjectivity] | Product-path injectivity from deep certificates; certificate uniqueness from local test consistency; explicit specification-boundary debt |
 | [PCUICAlgoConvHybridCase] | Conditional connection between deep type tests and declarative irrelevant iota |
-| [PCUICAlgoConvHybridComplete] | Initial completeness clauses and closure under expansion |
+| [PCUICAlgoConvHybridComplete] | Initial completeness clauses, expansion and algorithmic let traversal |
+| [PCUICAlgoConvSpineTests] | Leading, intermediate and trailing let regressions, including hybrid traversal |
 | [PCUICSafelemmas] | Lemma-base for the safe checker                         |
 | [PCUICConvCumInversion] | Definition of the relation used as specification by the safe conversion function
 | [PCUICSN]          | Axiom of normalization                                  |
 
 [PCUICNormal]: ./Conversion/PCUICNormal.v
 [PCUICNormalForms]: ./Conversion/PCUICNormalForms.v
+[PCUICNormalFormEquality]: ./Conversion/PCUICNormalFormEquality.v
+[PCUICNormalReduction]: ./Conversion/PCUICNormalReduction.v
 [PCUICNormalSound]: ./Conversion/PCUICNormalSound.v
 [PCUICNormalHeadSound]: ./Conversion/PCUICNormalHeadSound.v
 [PCUICNormalInjectivity]: ./Conversion/PCUICNormalInjectivity.v
+[PCUICNormalCaseRelevance]: ./Conversion/PCUICNormalCaseRelevance.v
+[PCUICNormalRelevance]: ./Conversion/PCUICNormalRelevance.v
 [PCUICNormalLegacy]: ./Conversion/PCUICNormalLegacy.v
 [PCUICAlgoConvHybrid]: ./Conversion/PCUICAlgoConvHybrid.v
 [PCUICAlgoConvHybridSound]: ./Conversion/PCUICAlgoConvHybridSound.v
 [PCUICAlgoConvHybridRecord]: ./Conversion/PCUICAlgoConvHybridRecord.v
 [PCUICAlgoConvHybridBeta]: ./Conversion/PCUICAlgoConvHybridBeta.v
 [PCUICAlgoConvHybridReduction]: ./Conversion/PCUICAlgoConvHybridReduction.v
+[PCUICAlgoConvHybridInjectivity]: ./Conversion/PCUICAlgoConvHybridInjectivity.v
 [PCUICAlgoConvHybridCase]: ./Conversion/PCUICAlgoConvHybridCase.v
 [PCUICAlgoConvHybridComplete]: ./Conversion/PCUICAlgoConvHybridComplete.v
+[PCUICAlgoConvSpineTests]: ./Conversion/PCUICAlgoConvSpineTests.v
 [PCUICSafelemmas]: ./PCUICSafelemmas.v
 [PCUICSN]: ./PCUICSN.v
 [PCUICConvCumInversion]: ./PCUICConvCumInversion.v

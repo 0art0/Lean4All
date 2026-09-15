@@ -91,7 +91,7 @@ Proof.
     + now apply cumul_Sort.
     + apply type_Sort; [assumption|now apply wf_sort_super].
     + apply cumul_Sort; [assumption|now apply wf_sort_super|now apply wf_sort_super|].
-      apply (cmp_sort_super (pb := Conv)). now symmetry.
+      apply (cmp_sort_super). now symmetry.
   - eapply cumul_Cumul; [exact (IHht1 wfΣ _ _ eAtom wAtom eqAtom)|exact ht2|exact c].
 Qed.
 
@@ -148,21 +148,9 @@ Proof.
 Qed.
 End Soundness.
 
-(** Source sorting is a structural property of type normalization. *)
-Definition normalization_type_sorting {cf : checker_flags} Σ j : Type :=
-  match j with
-  | nj_red_type Γ A _ s | nj_type Γ A _ s | nj_type_whnf Γ A _ s =>
-      typing Σ Γ A (tSort s)
-  | _ => unit
-  end.
-
-Lemma normal_derivation_type_sorting {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normalization_type_sorting Σ j.
-Proof. induction h; cbn [normalization_type_sorting] in *; try exact tt; assumption. Qed.
-
-Lemma deep_type_typing {cf : checker_flags} Σ Γ A n s :
-  deep_type Σ Γ A n s -> typing Σ Γ A (tSort s).
-Proof. exact (normal_derivation_type_sorting Σ (nj_type Γ A n s)). Qed.
+(** [normalization_type_sorting], [normal_derivation_type_sorting] and
+    [deep_type_typing] moved to Conversion/PCUICNormal.v: they are structural
+    and the context-change theorem there needs them. *)
 
 (** A type normalization supplies a typed, declaratively justified weak-head
     reduct already. Extracting this certificate uses its [dn_red_type]

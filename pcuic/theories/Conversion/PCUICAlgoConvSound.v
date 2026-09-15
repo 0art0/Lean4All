@@ -98,7 +98,12 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICNormalLegacy PCUICAlgoConv PCUICGlobalEnv PCUICValidity
+     PCUICWfUniverses.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
+     PCUICNormalLegacy PCUICAlgoConv PCUICGlobalEnv PCUICValidity
      PCUICValidityFull
      PCUICRenameTyp
      PCUICValidityProj
@@ -213,6 +218,56 @@ Definition iota_irrel_indices_independent {cf : checker_flags}
        (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ ind2))
      × ∑ s', cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
                (lift0 #|cbty.1| (mkApps ptm (ind2 ++ [c]))) cbty.2 (tSort s'))%type.
+
+(** The [wh_iota_irrel] case of (O2), factored out.  Two things have to
+    happen: the DEEP TEST has to become the declarative conversion
+    [cumul_iota_irrel] asks for, which is [DeepTypeComparisonSound], and the
+    data's own index list has to be moved onto [type_Case]'s, which is
+    [iota_irrel_indices_independent] exactly as before. *)
+Lemma cumul_iota_irrel_of_deep {cf : checker_flags} {Σ : global_env_ext}
+    {wfΣ : wf Σ}
+    (hirrel : iota_irrel_indices_independent Σ)
+    (hDeep : DeepTypeComparisonSound Σ)
+    {Γ ci p c brs indices ps mdecl idecl}
+    (d : irrelevant_case_data Σ Γ ci p c brs) {nl nr} :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
+  case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p ps mdecl idecl indices predctx ->
+  case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    typing Σ Γ ci p ps mdecl idecl ptm brs ->
+  deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
+  deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
+  normal_form_eqb Σ nl nr = true ->
+  Σ ;;; Γ ⊢ tCase ci p c brs ≤S[Conv] ic_reduct d : mkApps ptm (indices ++ [c]).
+Proof.
+  intros predctx ptm hd hc hret hside hbrs hl hr he.
+  pose proof (hd' := hd). pose proof (dd := d.(ic_declared)).
+  unshelve eapply declared_inductive_to_gen in hd', dd; tea.
+  destruct (declared_inductive_inj hd' dd) as [em ei].
+  pose proof (helim := d.(ic_elimination)).
+  pose proof (hone := d.(ic_one_constructor)).
+  pose proof (honeb := f_equal (fun bs => nth_error bs 0) d.(ic_one_branch)).
+  (* the guard [cumul_iota_irrel] asks for, from the deep test *)
+  pose proof (hg := hDeep _ _ _ _ _ _ hl hr he).
+  unfold ic_left, ic_right, ic_context, case_comparison_left, case_branch_result,
+    case_result_type, case_predicate_term in hg.
+  unfold ic_reduct, case_branch_result, case_predicate_term.
+  rewrite em, ei in hg. rewrite em, ei. rewrite ei in helim, hone.
+  (* and the move from the data's index list to [type_Case]'s *)
+  destruct (hirrel Γ ci mdecl idecl (ic_cdecl d) p (ic_branch d) c
+              (ic_indices d) indices (ic_sort d)
+              d.(ic_scrutinee) hc d.(ic_irrelevant) hg) as [ii' [s' cc']].
+  eapply (cumul_iota_irrel typing Σ Γ Conv ci mdecl idecl (ic_cdecl d) indices c p ps
+            brs (ic_branch d) s');
+    [exact hd|exact helim|exact hc|exact ii'|exact hret|exact hside|exact hbrs
+    |rewrite hone; reflexivity
+    |exact honeb
+    |exact cc'].
+Qed.
 
 (** The [wh_zeta] case needs no statement of its own: it is [validity_global]
     of PCUICValidity.v, applied to the body of the [tLetIn] in the extended
@@ -382,33 +437,33 @@ Qed.
 Lemma whred1_cumulSpec_gen {cf : checker_flags} Σ Γ t A :
   Σ ;;; Γ |- t : A ->
   wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_indices_independent Σ ->
-  iota_irrel_indices_independent Σ ->
+  iota_irrel_indices_independent Σ -> DeepTypeComparisonSound Σ ->
   forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A.
 Proof.
   intro ht. revert Σ Γ t A ht.
   refine (typing_rect _ (fun Σ Γ t A _ =>
     wf Σ -> validity_global Σ -> beta_obligation Σ -> relevance_indices_independent Σ ->
-    iota_irrel_indices_independent Σ ->
+    iota_irrel_indices_independent Σ -> DeepTypeComparisonSound Σ ->
     forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A)
     _ _ _ _ _ _ _ _ _ _ _ _ _ _).
 
   (* --- type_Rel: [wh_rel] ------------------------------------------------ *)
-  - intros Σ Γ n decl wfΓ _ hnth wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ n decl wfΓ _ hnth wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
     rewrite hnth in e. cbn in e. noconf e.
     exact (cumul_rel typing Σ Γ Conv n body decl wfΓ hnth H).
 
   (* --- type_Sort: does not step ------------------------------------------ *)
-  - intros Σ Γ s wfΓ _ ws wfΣ gv hbeta hrel hirrel v r. depelim r.
+  - intros Σ Γ s wfΓ _ ws wfΣ gv hbeta hrel hirrel hDeep v r. depelim r.
 
   (* --- type_Prod: does not step ------------------------------------------ *)
-  - intros Σ Γ na A B s1 s2 hj _ hB _ wfΣ gv hbeta hrel hirrel v r. depelim r.
+  - intros Σ Γ na A B s1 s2 hj _ hB _ wfΣ gv hbeta hrel hirrel hDeep v r. depelim r.
 
   (* --- type_Lambda: does not step ---------------------------------------- *)
-  - intros Σ Γ na A b B hj _ hbody _ wfΣ gv hbeta hrel hirrel v r. depelim r.
+  - intros Σ Γ na A b B hj _ hbody _ wfΣ gv hbeta hrel hirrel hDeep v r. depelim r.
 
   (* --- type_LetIn: [wh_zeta], the one case that needs validity ----------- *)
-  - intros Σ Γ na b B t0 A hj _ hbody IHbody wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ na b B t0 A hj _ hbody IHbody wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
     (* [cumul_zeta] concludes at [A {0 := b}] and [type_LetIn] at
        [tLetIn na b B A]; validity of the body's type in the extended context
@@ -417,13 +472,13 @@ Proof.
     eapply cumul_Cumul with (A := A {0 := b}) (s := s).
     + exact (cumul_zeta typing Σ Γ Conv na B t0 b A _ hj hbody hA0).
     + exact (type_LetIn_sort hj hA0).
-    + exact (cumul_Sym typing Σ Γ Cumul (tLetIn na b B A) (A {0 := b}) (tSort s)
+    + exact (cumul_Sym typing Σ Γ _ (tLetIn na b B A) (A {0 := b}) (tSort s)
                (cumul_zeta typing Σ Γ Conv na B A b (tSort s) _ hj hA0
                   (type_Sort Σ (Γ ,, vdef na b B) s (typing_wf_local hA0)
                      (typing_wf_sort wfΣ hA0)))).
 
   (* --- type_App: [wh_beta], [wh_fix], [wh_fix_arg], [wh_app] ------------- *)
-  - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
     + (* wh_beta: parked, see [beta_obligation] *)
       exact (hbeta Γ na0 A0 b a (B {0 := a})
@@ -434,14 +489,14 @@ Proof.
     + (* wh_fix_arg: the step is in the argument *)
       eapply cumul_App; [exact hprod| |].
       * exact (cumul_Refl typing Σ Γ Conv _ _ hf).
-      * exact (IHa wfΣ gv hbeta hrel hirrel _ r).
+      * exact (IHa wfΣ gv hbeta hrel hirrel hDeep _ r).
     + (* wh_app: the step is in the head *)
       eapply cumul_App; [exact hprod| |].
-      * exact (IHf wfΣ gv hbeta hrel hirrel _ r).
+      * exact (IHf wfΣ gv hbeta hrel hirrel hDeep _ r).
       * exact (cumul_Refl typing Σ Γ Conv _ _ ha).
 
   (* --- type_Const: [wh_delta] -------------------------------------------- *)
-  - intros Σ Γ cst u decl wfΓ _ hd hc wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ cst u decl wfΓ _ hd hc wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
     assert (edecl : decl0 = decl).
     { pose proof hd as hd'. pose proof d as d'.
@@ -452,14 +507,14 @@ Proof.
              (type_Const Σ Γ cst u decl wfΓ hd hc) e).
 
   (* --- type_Ind: does not step ------------------------------------------- *)
-  - intros Σ Γ ind u mdecl idecl wfΓ _ hd hc wfΣ gv hbeta hrel hirrel v r. depelim r.
+  - intros Σ Γ ind u mdecl idecl wfΓ _ hd hc wfΣ gv hbeta hrel hirrel hDeep v r. depelim r.
 
   (* --- type_Construct: does not step ------------------------------------- *)
-  - intros Σ Γ ind i u mdecl idecl cdecl wfΓ _ hd hc wfΣ gv hbeta hrel hirrel v r. depelim r.
+  - intros Σ Γ ind i u mdecl idecl cdecl wfΓ _ hd hc wfΣ gv hbeta hrel hirrel hDeep v r. depelim r.
 
   (* --- type_Case: [wh_iota], [wh_cofix_case], [wh_case] ------------------ *)
   - intros Σ Γ ci p c brs indices ps mdecl idecl predctx ptm hd hret _ hc IHc
-      hside _ hbrs wfΣ gv hbeta hrel hirrel v r.
+      hside _ hbrs wfΣ gv hbeta hrel hirrel hDeep v r.
     pose proof hside as hside'. destruct hside' as [eq_npars wf_pred cons wf_pctx
       conv_pctx allowed_elim elim_relevance ind_inst not_cofinite].
     pose proof hbrs as hbrs'. destruct hbrs' as [wf_brs brs_ty].
@@ -468,17 +523,14 @@ Proof.
          is used, see its comment above. *)
       eapply cumul_iota_rel; try eassumption.
       eapply hrel; eassumption.
-    + (* wh_iota_irrel.  [declared_inductive_inj] identifies the rule's
+    + (* wh_iota_irrel.  The rule's guard is now the deep test, so the
+         conversion [cumul_iota_irrel] wants comes from
+         [DeepTypeComparisonSound] rather than from the rule itself.  The rest
+         is as before: [declared_inductive_inj] identifies the data's
          declarations with [type_Case]'s, and
-         [iota_irrel_indices_independent] moves the rule's two remaining
-         premises onto [type_Case]'s index list; everything else
-         [cumul_iota_irrel] asks for is a premise of [type_Case]. *)
-      pose proof (hd' := hd). pose proof (d' := d).
-      unshelve eapply declared_inductive_to_gen in hd', d'; tea.
-      destruct (declared_inductive_inj hd' d') as [-> ->].
-      destruct (hirrel Γ ci mdecl idecl cdecl p br _ indices0 indices s t hc i0 c0)
-        as [ii' [s' cc']].
-      eapply cumul_iota_irrel; tea.
+         [iota_irrel_indices_independent] moves the irrelevance and the
+         conversion onto [type_Case]'s index list. *)
+      exact (cumul_iota_irrel_of_deep hirrel hDeep d hd hc hret hside hbrs d0 d1 e).
     + (* wh_cofix_case *)
       eapply cumul_cofix_case; [|eassumption].
       exact (type_Case Σ Γ ci p _ brs indices ps mdecl idecl hd hret hc hside hbrs).
@@ -528,12 +580,12 @@ Proof.
            assert (eqp : Γ ,,, predctx = Γ ,,, inst_case_predicate_context p).
            { f_equal. exact (case_predicate_context_eq conv_pctx). }
            rewrite <- eqp. now apply cumul_Refl.
-      * exact (IHc wfΣ gv hbeta hrel hirrel _ r).
+      * exact (IHc wfΣ gv hbeta hrel hirrel hDeep _ r).
       * exact hbtyps.
 
   (* --- type_Proj: [wh_cofix_proj], [wh_proj], [wh_proj_c] ---------------- *)
   - intros Σ Γ p c u mdecl idecl cdecl pdecl args sp hd hc IHc hlen hsp ihsp
-      wfΣ gv hbeta hrel hirrel v r.
+      wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
     + (* wh_cofix_proj *)
       eapply cumul_cofix_proj; [|eassumption].
@@ -544,20 +596,20 @@ Proof.
     + (* wh_proj_c.  Both [type_Proj] and [cumul_Proj] carry the sort of the
          projection's instantiated type, so the rule's own premise serves. *)
       eapply cumul_Proj; [exact hd|exact hlen|exact hsp|].
-      exact (IHc wfΣ gv hbeta hrel hirrel _ r).
+      exact (IHc wfΣ gv hbeta hrel hirrel hDeep _ r).
 
   (* --- type_Fix: does not step (the redex is [tApp], see [wh_fix]) ------- *)
-  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
 
   (* --- type_CoFix: does not step ----------------------------------------- *)
-  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hrel hirrel hDeep v r.
     depelim r.
 
   (* --- type_Cumul: the re-indexing the whole induction is for ------------ *)
-  - intros Σ Γ t0 A B s ht IHt hB IHB hcum wfΣ gv hbeta hrel hirrel v r.
+  - intros Σ Γ t0 A B s ht IHt hB IHB hcum wfΣ gv hbeta hrel hirrel hDeep v r.
     exact (cumul_Cumul typing Σ Γ Conv t0 v A B s
-             (IHt wfΣ gv hbeta hrel hirrel v r) hB hcum).
+             (IHt wfΣ gv hbeta hrel hirrel hDeep v r) hB hcum).
 Qed.
 
 Section Easy.
@@ -643,14 +695,17 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     it is not assumed here. *)
 Context (hbeta : beta_obligation Σ)
         (hrel : relevance_indices_independent Σ)
-        (hirrel : iota_irrel_indices_independent Σ).
+        (hirrel : iota_irrel_indices_independent Σ)
+        (** [wh_iota_irrel] guards on the deep test, [cumul_iota_irrel] on a
+            declarative conversion; this is what maps one onto the other. *)
+        (hDeep : DeepTypeComparisonSound Σ).
 
 Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 Lemma whred1_cumulSpec : Whred1CumulSpecAtStatement Σ.
 Proof.
   intros Γ t u A ht r.
-  exact (whred1_cumulSpec_gen Σ Γ t A ht wfΣ gv hbeta hrel hirrel u r).
+  exact (whred1_cumulSpec_gen Σ Γ t A ht wfΣ gv hbeta hrel hirrel hDeep u r).
 Qed.
 
 Lemma spec_conv_pb Γ pb t u A :
@@ -687,10 +742,13 @@ Lemma cumul_spine_App {Γ pb T args args' T'} :
   forall h h', Σ ;;; Γ ⊢ h ≤S[pb] h' : T ->
   Σ ;;; Γ ⊢ mkApps h args ≤S[pb] mkApps h' args' : T'.
 Proof using Type.
-  intro sp. induction sp as [T|na A B a a' args args' T s hs r sp ih];
+  intro sp. induction sp as [T|na A B a a' args args' T s hs r sp ih|
+    na b B U args args' T s hz hs sp ih];
     intros h h' hhd.
   - exact hhd.
   - cbn [mkApps]. apply ih. eapply cumul_App; eassumption.
+  - apply ih. eapply cumul_Cumul; [exact hhd|exact hs|].
+    now apply spec_conv_pb.
 Qed.
 
 Context (hIndSpine : ind_spine_inversion Σ)
@@ -936,7 +994,7 @@ Proof.
 
   (* --- cn_Case -------------------------------------------------------- *)
   1:{ intros Γ' pb' ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
-        predctx ptm predctx' ptm' hd hret hside hbrty hret' hside' hbrty'
+        predctx ptm predctx' ptm' hd hrelci hret hside hbrty hret' hside' hbrty'
         cp IHcp hc IHc hc2 IHc2 cb IHcb.
       (* the scrutinee mirror premise is dropped, as the other three mirrors
          already are: [cumul_Case] does not carry them *)
@@ -1004,11 +1062,12 @@ End Easy.
 Lemma O2_whred1_cumulSpec {cf : checker_flags}
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
-  (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ) :
+  (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
+  (hDeep : forall Σ : global_env_ext, wf Σ -> DeepTypeComparisonSound Σ) :
   @Whred1CumulSpecStatement cf.
 Proof.
   intros Σ wfΣ Γ t u A ht r.
-  now eapply (@whred1_cumulSpec cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ)).
+  now eapply (@whred1_cumulSpec cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hDeep Σ wfΣ)).
 Qed.
 
 (** (O3), verbatim, at the checking layer.  PROVED, modulo (O14): the
@@ -1018,13 +1077,14 @@ Lemma O3_algo_impl_spec {cf : checker_flags}
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
+  (hDeep : forall Σ : global_env_ext, wf Σ -> DeepTypeComparisonSound Σ)
   (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
   (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ)
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @AlgoImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ pb t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hDeep Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ pb).1 t u A d).
 Qed.
 
 (** (O3), verbatim, at the neutral layer.  PROVED, as a projection of the
@@ -1033,13 +1093,14 @@ Lemma O3_neutral_impl_spec {cf : checker_flags}
   (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_indices_independent Σ)
   (hirrel : forall Σ : global_env_ext, wf Σ -> iota_irrel_indices_independent Σ)
+  (hDeep : forall Σ : global_env_ext, wf Σ -> DeepTypeComparisonSound Σ)
   (hIndSpine : forall Σ : global_env_ext, wf Σ -> ind_spine_inversion Σ)
   (hRecordEta : forall Σ : global_env_ext, wf Σ -> record_eta_typing Σ)
   (hCtorSpine : forall Σ : global_env_ext, wf Σ -> record_eta_ctor_spine Σ) :
   @ConvTypeIndependenceStatement cf -> @NeutralImpliesSpecStatement cf.
 Proof.
   intros hO14 Σ Γ t u A wfΣ wfΓ d.
-  exact ((@algo_impl_spec_all cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
+  exact ((@algo_impl_spec_all cf Σ wfΣ (hbeta Σ wfΣ) (hrel Σ wfΣ) (hirrel Σ wfΣ) (hDeep Σ wfΣ) (hIndSpine Σ wfΣ) (hRecordEta Σ wfΣ) (hCtorSpine Σ wfΣ) hO14 Γ Conv).2.2.1 t u A d).
 Qed.
 
 (** (O10), verbatim.  Proved from [record_eta_spine] and [record_eta_ctor_spine],

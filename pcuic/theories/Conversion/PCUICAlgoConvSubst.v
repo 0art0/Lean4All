@@ -107,7 +107,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction
      PCUICClosed PCUICClosedTyp PCUICWfUniverses PCUICCumulTyping
-     PCUICValidity PCUICSubslet PCUICSubstitution
+     PCUICValidity PCUICSubslet PCUICSubstitution.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
      PCUICNormalLegacy PCUICAlgoConv
      PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
      PCUICOpenStatements PCUICSoundnessOf
@@ -317,7 +321,10 @@ Context (hBeta : beta_obligation Σ)
     [record_eta_ctor_spine] of Conversion/PCUICAlgoConvSound.v. *)
 Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProj : @record_proj_telescope cf Σ)
-        (hCtorSpine : record_eta_ctor_spine Σ).
+        (hCtorSpine : record_eta_ctor_spine Σ)
+        (** [wh_iota_irrel] guards on the deep test and [cumul_iota_irrel] on
+            a declarative conversion; this maps one onto the other. *)
+        (hDeepSound : DeepTypeComparisonSound Σ).
 
 (** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
     consumes: the type at which a NEUTRAL comparison holds may be replaced by
@@ -330,7 +337,8 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
     first projection of [algo_impl_spec_all].  PROVED here rather than
     assumed. *)
 Let hO3 : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound
+    hCtorParams hRecordProj hCtorSpine hO14.
 
 Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
 Context (hO8 : SpecImpliesAlgoAtStatement Σ).

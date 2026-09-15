@@ -196,10 +196,11 @@ Qed.
 
 (** [Sort.super] is monotone; a local copy, since [compare_sort_super] lives
     in PCUICCumulTyping.v, downstream of this file. *)
-Lemma cmp_sort_super {pb s s' φ} :
-  compare_sort φ pb s s' -> compare_sort φ Cumul (Sort.super s) (Sort.super s').
+Lemma cmp_sort_super {s s' φ} :
+  compare_sort φ Conv s s' -> compare_sort φ Conv (Sort.super s) (Sort.super s').
 Proof using Type.
-  destruct pb; cbn; intro h; apply leq_sort_super; [now apply eq_leq_sort|exact h].
+  intro h. apply leq_sort_antisym; apply leq_sort_super, eq_leq_sort;
+    [exact h|now symmetry].
 Qed.
 
 (** A sort that types something is well formed after substitution. *)
@@ -343,7 +344,7 @@ Proof using All.
       - apply cumul_Sort; [exact w| | |].
         + exact (wfsort_ui cu' hty.1).
         + exact (wfsort_ui cu hty.1).
-        + cbn. apply eq_leq_sort. symmetry. now apply sort_ui. }
+        + cbn. symmetry. now apply sort_ui. }
     eapply all_decls_alpha_vdef; [reflexivity| |].
     + split; [exact (hb.2 _ _ _ cu cu' hcmp)|].
       eapply type_Cumul with (A := ty@[u']) (s := s@[u]).
@@ -365,7 +366,7 @@ Proof using All.
       * apply cumul_Sort; [exact w| | |].
         { exact (wfsort_ui cu' hty.1). }
         { exact (wfsort_ui cu hty.1). }
-        cbn. apply eq_leq_sort. symmetry. now apply sort_ui.
+        cbn. symmetry. now apply sort_ui.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -472,7 +473,7 @@ Proof using All.
     + apply cumul_Sort; tas. now apply sort_ui.
     + apply type_Sort; [exact wfl|now apply wf_sort_super].
     + apply cumul_Sort; [exact wfl|now apply wf_sort_super|now apply wf_sort_super|].
-      apply (cmp_sort_super (pb := Conv)). symmetry. now apply sort_ui.
+      apply cmp_sort_super. symmetry. now apply sort_ui.
   (* T3. type_Prod.  [cumul_Prod] at [s1@[u]] and [s2@[u]]; the conclusion
      type matches by [product_subst_instance]. *)
   - intros Γ na A B s1 s2 X hB ihB u u' univs cu cu' hcmp.

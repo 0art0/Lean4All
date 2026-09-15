@@ -41,7 +41,11 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICReduction PCUICGlobalEnv
-     PCUICInduction PCUICSN PCUICNormalLegacy PCUICAlgoConv.
+     PCUICInduction PCUICSN.
+(** [PCUICNormal] first and [PCUICNormalLegacy] second: both define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICAlgoConv.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -61,12 +65,20 @@ Context {cf : checker_flags} {no : normalizing_flags}
 (** The strategy, flipped and squashed, so that [Acc] applies to it. *)
 Definition whred1_flip (Γ : context) (v u : term) : Prop := ∥ Σ ;;; Γ |- u ⇝w v ∥.
 
-Lemma whred1_cored {Γ t v} : Σ ;;; Γ |- t ⇝w v -> cored Σ Γ v t.
-Proof using Type. intro h. constructor. now eapply whred1_red1. Qed.
+(** [whred1_red1] is now conditional: [wh_iota_irrel] guards on the deep
+    test where [red_iota_irrel] guards on a declarative conversion, and
+    [DeepTypeComparisonSound] is what maps one onto the other.  Termination
+    inherits the hypothesis, since it is read off [cored], which is built
+    from [red1]. *)
+Lemma whred1_cored {Γ t v} :
+  DeepTypeComparisonSound Σ -> Σ ;;; Γ |- t ⇝w v -> cored Σ Γ v t.
+Proof using Type. intros hs h. constructor. now eapply (whred1_red1 hs). Qed.
 
 (** On a well typed term the strategy has no infinite run. *)
-Lemma whred1_wf {Γ t} : welltyped Σ Γ t -> Acc (whred1_flip Γ) t.
+Lemma whred1_wf {Γ t} :
+  DeepTypeComparisonSound Σ -> welltyped Σ Γ t -> Acc (whred1_flip Γ) t.
 Proof using normΣ.
+  intro hs.
   intro hw. pose proof (normalization_in Γ t hw) as a.
   clear hw. revert a. induction 1 as [t _ ih].
   constructor. intros v [hv]. apply ih. now apply whred1_cored.
@@ -94,7 +106,19 @@ Inductive whblocked (Γ : context) : term -> Type :=
 | whb_app f a :
     app_stuck f = true -> whblocked Γ (tApp f a)
 | whb_case ci p c brs :
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
     whnf Σ Γ c -> (whne Σ Γ c -> False) -> whblocked Γ (tCase ci p c brs)
+
+(** An IRRELEVANT match, which this theorem cannot decide.  Whether it fires
+    turns on the deep comparison of the return type with the branch type, and
+    building those two types needs the case's typing derivation, which
+    progress deliberately does without.  So the untyped machine reports the
+    match as blocked and a typed client decides it; see
+    [PCUICNormal.decide_irrelevant_case], which does exactly that from an
+    [irrelevant_case_data]. *)
+| whb_case_irrel ci p c brs :
+    inductive_relevance Σ ci.(ci_ind) <> Some Relevant ->
+    whblocked Γ (tCase ci p c brs)
 | whb_proj p c :
     whnf Σ Γ c -> (whne Σ Γ c -> False) -> whblocked Γ (tProj p c)
 | whb_fix mfix idx args a narg fn :
@@ -104,7 +128,9 @@ Inductive whblocked (Γ : context) : term -> Type :=
 
 (* the same, one eliminator further out *)
 | whb_app_c f a : whblocked Γ f -> whblocked Γ (tApp f a)
-| whb_case_c ci p c brs : whblocked Γ c -> whblocked Γ (tCase ci p c brs)
+| whb_case_c ci p c brs :
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+    whblocked Γ c -> whblocked Γ (tCase ci p c brs)
 | whb_proj_c p c : whblocked Γ c -> whblocked Γ (tProj p c)
 | whb_fix_arg mfix idx args a narg fn :
     unfold_fix mfix idx = Some (narg, fn) -> #|args| = narg ->
@@ -136,7 +162,7 @@ Proof using Type.
   assert (hd : forall u, mkApps (tFix mfix idx) args = u -> head u = tFix mfix idx).
   { intros u <-. exact (value_head_mkApps (f := tFix mfix idx) eq_refl). }
   depelim h.
-  1-6,12,13: exfalso; specialize (hd _ H); cbn in hd; discriminate hd.
+  1-6,12-15: exfalso; specialize (hd _ H); cbn in hd; discriminate hd.
   - (* whne_tApp: [isFixApp] excludes exactly this *)
     exfalso. specialize (hd _ H). rewrite head_tapp in hd.
     unfold isFixApp in e. rewrite hd in e. discriminate e.
@@ -279,13 +305,17 @@ Proof using wfΣ.
   - (* tInd *) left; left. eapply (whnf_tInd _ _ _ _ []).
   - (* tConstruct *) left; left. eapply (whnf_tConstruct _ _ _ _ _ []).
 
-  - (* tCase *)
+  - (* tCase.  At an irrelevant match none of the congruences apply, and
+       deciding whether [wh_iota_irrel] fires needs the typing derivation. *)
+    match goal with |- context [tCase ?c _ _ _] =>
+      destruct (inductive_relevance Σ c.(ci_ind)) as [[]|] eqn:hr end.
+    2,3: right; apply whb_case_irrel; rewrite hr; discriminate.
     destruct IHt as [[hc|[c' hc]]|hc].
-    2:{ left; right. eexists. now apply wh_case. }
-    2:{ right. now apply whb_case_c. }
+    2:{ left; right. eexists. now eapply wh_case. }
+    2:{ right. now eapply whb_case_c. }
     destruct (whnf_elim_progress Γ t hc) as [hne|[hnot _]].
-    + left; left. apply whnf_ne. now apply whne_tCase.
-    + right. now apply whb_case.
+    + left; left. apply whnf_ne. now eapply whne_tCase.
+    + right. now eapply whb_case.
 
   - (* tProj *)
     destruct IHt as [[hc|[c' hc]]|hc].
@@ -336,10 +366,10 @@ Proof using wfΣ.
 Qed.
 
 Theorem whred_whnf_or_blocked {Γ t} :
-  welltyped Σ Γ t ->
+  DeepTypeComparisonSound Σ -> welltyped Σ Γ t ->
   ∑ u, whred (Σ := Σ) Γ t u × (whnf Σ Γ u + whblocked (Σ := Σ) Γ u).
 Proof using normΣ wfΣ.
-  intro hw. apply whred_normalize. now apply whred1_wf.
+  intros hs hw. apply whred_normalize. now apply (whred1_wf hs).
 Qed.
 
 End Normalize.
@@ -383,12 +413,13 @@ Proof using wfΣ.
   - exists t. split; [now constructor|now right].
 Qed.
 
-Theorem red_typed_to_whnf (hSR : whred1_subject_reduction) {Γ A t} :
+Theorem red_typed_to_whnf (hSR : whred1_subject_reduction)
+    (hs : DeepTypeComparisonSound Σ) {Γ A t} :
   Σ ;;; Γ |- t : A ->
   ∑ u, red_typed typing Σ Γ A t u × (whnf Σ Γ u + whblocked (Σ := Σ) Γ u).
 Proof using wfΣ normΣ.
   intro ht. eapply red_typed_normalize; [exact hSR| |exact ht].
-  apply whred1_wf. econstructor; eassumption.
+  apply (whred1_wf hs). econstructor; eassumption.
 Qed.
 
 End NormalizeTyped.

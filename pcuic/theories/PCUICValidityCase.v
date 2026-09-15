@@ -139,7 +139,7 @@ Proof using wfΣ.
     eapply type_Cumul.
     + exact hf.
     + exact (substitution_let (T := tSort s) t).
-    + exact (cumul_zeta typing Σ Γ Cumul na A B a (tSort s) _ l t
+    + exact (cumul_zeta typing Σ Γ _ na A B a (tSort s) _ l t
                (type_Sort Σ (Γ ,, vdef na a A) s (typing_wf_local t)
                   (typing_wf_sort wfΣ t))).
   - apply IHsp.

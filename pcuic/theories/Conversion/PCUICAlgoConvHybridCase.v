@@ -8,22 +8,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCases PCUICLiftSubst
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-(** The two open bridges between deep type normalization and declarative
-    conversion. They concern only the type comparison used by irrelevant
-    iota, not hybrid algorithmic conversion. Neither is postulated globally.
-    Existence of normalization witnesses alone does not establish them. *)
-Definition DeepTypeComparisonSound {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ A B nA nB s,
-    deep_type Σ Γ A nA s -> deep_type Σ Γ B nB s ->
-    normal_form_eqb Σ nA nB = true ->
-    cumulSpec0 typing Σ Γ Conv A B (tSort s).
-
-Definition DeepTypeComparisonComplete {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ A B nA nB s,
-    deep_type Σ Γ A nA s -> deep_type Σ Γ B nB s ->
-    cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
-    normal_form_eqb Σ nA nB = true.
-
 (** The predicate and branch typing premises of [cumul_iota_irrel]. Keeping
     them explicit avoids assuming an inversion/validity theorem for the
     case typing stored in [d]. This record contains no conversion test. *)

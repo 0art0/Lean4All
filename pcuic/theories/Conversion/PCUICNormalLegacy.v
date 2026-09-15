@@ -87,6 +87,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICCumulativitySpec PCUICTyping
      PCUICReduction PCUICGlobalEnv PCUICContextConversionTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -153,7 +154,32 @@ Inductive whne (Γ : context) : term -> Type :=
     typing Σ Γ a Targ -> is_irrelevant typing Σ Γ Targ ->
     whne Γ (mkApps (tFix mfix idx) args)
 
-| whne_tCase ci p c brs : whne Γ c -> whne Γ (tCase ci p c brs)
+(** A match is blocked on its scrutinee only when it is RELEVANT; the
+    irrelevant ones are covered by the two rules below, which mirror
+    [PCUICNormal.dn_whne_case_irrel] and [dn_whne_case_empty]. *)
+| whne_tCase ci p c brs :
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+    whne Γ c -> whne Γ (tCase ci p c brs)
+
+(** An irrelevant singleton match whose deep test REJECTS: it does not fire,
+    and no congruence applies to it, so it is stuck.  Note that the scrutinee
+    need not be neutral; what blocks the match is the failed comparison of the
+    two types, not the shape of the proof. *)
+| whne_tCase_irrel ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
+    deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
+    deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
+    normal_form_eqb Σ nl nr = false ->
+    whne Γ (tCase ci p c brs)
+
+(** An irrelevant match on an EMPTY inductive: there is no branch to project
+    out of, so [wh_iota_irrel] has no reduct to offer and the match is
+    stuck. *)
+| whne_tCase_empty ci p c mdecl idecl indices :
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    idecl.(ind_ctors) = [] ->
+    typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    inductive_relevance Σ ci.(ci_ind) = Some Irrelevant ->
+    whne Γ (tCase ci p c [])
 | whne_tProj p c : whne Γ c -> whne Γ (tProj p c)
 
 (** A WEAK HEAD NORMAL FORM: a neutral term, or a value, i.e. a term whose head
@@ -232,58 +258,40 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
            (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     is_relevant typing Σ Γ
            (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    (* The OPERATIONAL selector, as in [PCUICNormal.dn_iota].  It reads the
+       relevance off the inductive's declaration, so it is a function of [ci]
+       alone, and it is what keeps this rule disjoint from [wh_iota_irrel]
+       now that the latter no longer constrains the scrutinee's shape.  The
+       [is_relevant] premise above stays as the typing certificate (O2) maps
+       onto [cumul_iota_rel]; the two say the same thing, but only this one
+       says it syntactically. *)
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
     nth_error brs c = Some br ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
     Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs
            ⇝w iota_red ci.(ci_npar) p args br
 
-(** Proof irrelevance at a match, the restricted form of
-    [PCUICReduction.red_iota_irrel] the header explains: it fires only on a
-    CONSTRUCTOR spine, which is the shape that otherwise neither steps nor is
-    a normal form.  Everything else is [red_iota_irrel] verbatim, with the
-    parameters PINNED to [p.(pparams)] exactly as [wh_iota] pins them, so that
-    the typing and irrelevance premises speak of the type the predicate
-    determines.
+(* SINGLETON ELIMINATION at an irrelevant scrutinee, in the shape
+   [PCUICNormal.dn_iota_irrel] gives it: all the side conditions the rule used
+   to carry as separate premises are the fields of [irrelevant_case_data], and
+   the guard is the DEEP NORMAL FORM test rather than a declarative conversion
+   between the return type and the branch type.
 
-    Two premises are here that [red_iota_irrel] does not have.
-    [declared_inductive] makes [mdecl] and [idecl], hence the projections on
-    the right-hand side, a FUNCTION of the subject, which is what determinism
-    needs and what a non-deterministic relation can do without.  The
-    [wf_local] is what [whred1_ctx] needs in order to move the branch-type
-    premise below to another context; every well typed instance of the rule
-    has it, from [case_branch_typing]. *)
-| wh_iota_irrel ci mdecl idecl cdecl indices ind k u args p brs br s :
-    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    (* SINGLETON ELIMINATION, as in [cumul_iota_irrel]: the reduct projects the
-       constructor's arguments out of the scrutinee, and [type_Case] can only
-       type those projections when the inductive admits large elimination.
-       Section 132 of TO_REVIEW.md.  It is a fact about the DECLARATION, so it
-       transports for free, and no construction site of this rule has to
-       produce it: the two that exist rebuild the rule from an instance of it
-       and pass it on. *)
-    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
-    typing Σ Γ (mkApps (tConstruct ind k u) args)
-           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    is_irrelevant typing Σ Γ
-           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
-    nth_error brs 0 = Some br ->
-    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    wf_local Σ (Γ ,,, cbty.1) ->
-    Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1|
-        (mkApps ptm (indices ++ [mkApps (tConstruct ind k u) args]))
-      =s cbty.2 : tSort s ->
-    let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
-                        p.(pcontext)
-                        (cstr_branch_context ci.(ci_ind) mdecl cdecl)
-                        cbty.1 cbty.1) in
-    Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs
-           ⇝w iota_red 0 p (get_proj (mkApps (tConstruct ind k u) args)) br
+   Two things change with it, and both are deliberate.  The scrutinee is no
+   longer required to be a CONSTRUCTOR SPINE: the reduct projects out of [c]
+   whatever [c] is, which is what makes the rule the operational test of the
+   POPL 27 artifact rather than an iota step.  And the guard is decidable,
+   where the conversion premise it replaces was not.  See deep-normalization.md
+   and Conversion/PCUICNormalBridge.v, which measured this as the difference
+   between the two presentations. *)
+| wh_iota_irrel ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
+    deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
+    deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
+    normal_form_eqb Σ nl nr = true ->
+    Σ ;;; Γ |- tCase ci p c brs ⇝w ic_reduct d
 
 | wh_cofix_case ci p mfix idx args narg fn brs :
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
     unfold_cofix mfix idx = Some (narg, fn) ->
     Σ ;;; Γ |- tCase ci p (mkApps (tCoFix mfix idx) args) brs
            ⇝w tCase ci p (mkApps fn args) brs
@@ -326,7 +334,12 @@ Inductive whred1 `{checker_flags} (Σ : global_env_ext) (Γ : context)
 | wh_app f f' a :
     Σ ;;; Γ |- f ⇝w f' -> Σ ;;; Γ |- tApp f a ⇝w tApp f' a
 
+(** The scrutinee congruence is likewise restricted to a RELEVANT match.  At
+    an irrelevant one the match itself either fires by [wh_iota_irrel] or is
+    neutral by [whne_tCase_irrel], whatever the scrutinee does; walking into
+    the scrutinee there would reintroduce the overlap. *)
 | wh_case ci p c c' brs :
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
     Σ ;;; Γ |- c ⇝w c' -> Σ ;;; Γ |- tCase ci p c brs ⇝w tCase ci p c' brs
 
 | wh_proj_c p c c' :
@@ -343,19 +356,34 @@ Derive Signature for whred1.
 Section Sound.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
+(** [wh_iota_irrel] now guards on the DEEP TEST, while [red_iota_irrel] still
+    guards on a declarative conversion between the two types.  Mapping one
+    onto the other is exactly [PCUICNormal.DeepTypeComparisonSound], the
+    soundness half of the equi-normalization bridge; it is an open statement,
+    so it is a hypothesis here.  Every other rule embeds unconditionally, as
+    it did before. *)
+Context (hDeepSound : DeepTypeComparisonSound Σ).
+
 (** [red1]'s congruence for an application reduces the head, so a step inside
     the last argument of a spine has to be rebuilt as [app_red_r]. *)
 Lemma whred1_red1 {Γ t v} : Σ ;;; Γ |- t ⇝w v -> red1 Σ Γ t v.
-Proof using Type.
+Proof using hDeepSound.
   induction 1.
   - (* wh_beta *) apply red_beta.
   - (* wh_zeta *) apply red_zeta.
   - (* wh_rel *) now apply red_rel.
   - (* wh_delta *) now eapply red_delta.
   - (* wh_iota *) now eapply red_iota_rel.
-  - (* wh_iota_irrel: the rule's own premises are [red_iota_irrel]'s, with
-       [params] instantiated to [p.(pparams)] *)
-    now eapply red_iota_irrel.
+  - (* wh_iota_irrel.  The data supplies every premise of [red_iota_irrel]
+       with [params] instantiated to [p.(pparams)]; the conversion premise is
+       what the deep test buys through [hDeepSound]. *)
+    eapply (red_iota_irrel _ _ ci d.(ic_mdecl) d.(ic_idecl) d.(ic_cdecl)
+              p.(pparams) d.(ic_indices) c p brs d.(ic_branch) d.(ic_sort)).
+    + exact d.(ic_scrutinee).
+    + exact d.(ic_irrelevant).
+    + rewrite d.(ic_one_constructor). reflexivity.
+    + exact (f_equal (fun bs => nth_error bs 0) d.(ic_one_branch)).
+    + exact (hDeepSound _ _ _ _ _ _ d0 d1 e).
   - (* wh_cofix_case *) now eapply red_cofix_case.
   - (* wh_cofix_proj *) now eapply red_cofix_proj.
   - (* wh_proj *) now eapply red_proj.
@@ -515,17 +543,20 @@ End NoStep.
 (** [wf Σ] is needed only for [wh_delta]: [declared_constant] is membership in
     the declaration list, so two declarations for the same name coincide only
     because a well formed environment has no duplicate names.
-    [relevance_exclusive] is needed only to separate [wh_iota] from
-    [wh_iota_irrel]: both fire at a constructor spine, and what tells them
-    apart is that one asks the scrutinee's type to be relevant and the other
-    asks it to be irrelevant. *)
+
+    Nothing else is needed.  [relevance_exclusive] used to appear here, to
+    separate [wh_iota] from [wh_iota_irrel] by the relevance of the
+    scrutinee's TYPE; since [wh_iota_irrel] moved to the shape of
+    [PCUICNormal.dn_iota_irrel] the two are separated by the OPERATIONAL
+    selector [inductive_relevance] instead, which is a function of the case
+    info alone and needs no typing argument.  This is the same trade
+    [PCUICNormalReduction.normal_derivation_step_deterministic] makes. *)
 Section Determinism.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma whred1_det {Γ t v v'} :
   Σ ;;; Γ |- t ⇝w v -> Σ ;;; Γ |- t ⇝w v' -> v = v'.
-Proof using wfΣ hrel.
+Proof using wfΣ.
   intro h. revert v'. induction h; intros v' h'.
 
   - (* wh_beta *)
@@ -553,58 +584,30 @@ Proof using wfΣ hrel.
     + (* another iota: the spine, hence the branch, is determined *)
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst args0. congruence.
-    + (* wh_iota_irrel at the same spine: the scrutinee's type would be both
-         relevant and irrelevant *)
-      exfalso.
-      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
-      noconf hhd. subst args0.
-      match goal with
-      | ht : typing Σ Γ ?x _, ht' : typing Σ Γ ?x _,
-        hr : is_relevant _ _ Γ _, hi : is_irrelevant _ _ Γ _ |- _ =>
-          exact (hrel _ _ _ _ ht ht' hr hi)
-      end.
+    + (* wh_iota_irrel on the same match: the two selectors disagree *)
+      exfalso. pose proof (ic_relevance d). congruence.
     + (* cofix in a case: the scrutinee cannot be both *)
       exfalso. pose proof (e' := f_equal head H).
       rewrite !(value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
       rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
     + (* the scrutinee steps *) exfalso. eapply whred1_tConstruct; eassumption.
 
-  - (* wh_iota_irrel *)
+  - (* wh_iota_irrel.  Every competing rule is a RELEVANT match, so the
+       selector settles all three; against another [wh_iota_irrel] the reduct
+       is a function of the case syntax alone, whatever typing data and
+       normalization witnesses the two derivations carry. *)
     depelim h'.
-    + (* wh_iota at the same spine: relevance and irrelevance again *)
-      exfalso.
-      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
-      noconf hhd. subst args0.
-      match goal with
-      | ht : typing Σ Γ ?x _, ht' : typing Σ Γ ?x _,
-        hr : is_relevant _ _ Γ _, hi : is_irrelevant _ _ Γ _ |- _ =>
-          exact (hrel _ _ _ _ ht ht' hr hi)
-      end.
-    + (* another wh_iota_irrel: [declared_inductive] identifies the two
-         declarations, and with them the constructor, the branch and the
-         projections on the right *)
-      unshelve eapply declared_inductive_to_gen in d, d0; tea.
-      destruct (declared_inductive_inj d d0) as [-> ->].
-      rewrite e in e1. noconf e1.
-      rewrite e0 in e2. noconf e2.
-      destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
-      noconf hhd. subst args0.
-      reflexivity.
-    + (* cofix in a case *)
-      exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
-      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
-    + (* the scrutinee steps *) exfalso. eapply whred1_tConstruct; eassumption.
+    + exfalso. pose proof (ic_relevance d). congruence.
+    + apply irrelevant_case_reduct_unique.
+    + exfalso. pose proof (ic_relevance d). congruence.
+    + exfalso. pose proof (ic_relevance d). congruence.
 
   - (* wh_cofix_case *)
     depelim h'.
     + exfalso. pose proof (e' := f_equal head H).
       rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
       rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
-    + (* wh_iota_irrel: the same head clash *)
-      exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
-      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+    + exfalso. pose proof (ic_relevance d). congruence.
     + (* another cofix step at the same spine *)
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst. congruence.
@@ -677,12 +680,10 @@ Proof using wfΣ hrel.
     + exfalso. eapply whred1_tFix_short; [eassumption| |eassumption]. lia.
     + f_equal. now apply IHh.
 
-  - (* wh_case *)
+  - (* wh_case: the match is relevant, so [wh_iota_irrel] cannot fire on it *)
     depelim h'.
     + exfalso. eapply whred1_tConstruct; eassumption.
-    + (* wh_iota_irrel: the scrutinee is a constructor spine, which does not
-         step *)
-      exfalso. eapply whred1_tConstruct; eassumption.
+    + exfalso. pose proof (ic_relevance d). congruence.
     + exfalso. eapply whred1_tCoFix; eassumption.
     + f_equal. now apply IHh.
 
@@ -706,6 +707,15 @@ End Determinism.
 Section NoStepWhnf.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
         {hrel : relevance_exclusive Σ}.
+
+(** [IrrelevantCaseTestConsistent] (PCUICNormal.v) is what separates
+    [whne_tCase_irrel] from [wh_iota_irrel].  The two fire on the SAME match
+    and differ only in the outcome of the deep test, so they are disjoint
+    exactly when repeated tests of one match agree, whatever typing data and
+    normalization witnesses each side happens to carry.  This is the same
+    premise [PCUICNormalReduction.normal_derivation_nostep] takes, for the
+    same reason. *)
+Context {hTest : IrrelevantCaseTestConsistent Σ}.
 
 (** A neutral term has no canonical head former.  Same shape as
     [whred1_not_value_head], and it is what rules out a constructor or a cofix
@@ -841,10 +851,17 @@ Proof using Type.
   all: whne_fix_head_clash.
 Qed.
 
+(** Only a RELEVANT match is blocked on its scrutinee.  The two irrelevant
+    rules say nothing about [c], so the hypothesis is not incidental: without
+    it the statement is false. *)
 Lemma whne_tCase_inv {Γ ci p c brs} :
+  inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
   whne Σ Γ (tCase ci p c brs) -> whne Σ Γ c.
 Proof using Type.
-  intro h. depelim h; try whne_fix_head_clash; assumption.
+  intros hr h. depelim h; try whne_fix_head_clash.
+  - assumption.
+  - exfalso. pose proof (ic_relevance d). congruence.
+  - exfalso. congruence.
 Qed.
 
 Lemma whne_tProj_inv {Γ p c} : whne Σ Γ (tProj p c) -> whne Σ Γ c.
@@ -942,7 +959,7 @@ Qed.
 Lemma whne_whnf_whred1 Γ :
   (forall t, whne Σ Γ t -> forall v, Σ ;;; Γ |- t ⇝w v -> False)
   × (forall t, whnf Σ Γ t -> forall v, Σ ;;; Γ |- t ⇝w v -> False).
-Proof using wfΣ hrel.
+Proof using wfΣ hrel hTest.
   apply (whne_whnf_mutrect Σ Γ
     (fun t _ => forall v, Σ ;;; Γ |- t ⇝w v -> False)
     (fun t _ => forall v, Σ ;;; Γ |- t ⇝w v -> False)); cbn.
@@ -982,14 +999,32 @@ Proof using wfΣ hrel.
     eapply whred1_tFix_stuck; [exact hu|exact IH| |exact hn|exact h].
     intros Targ' ht' hr' _. exact (hrel _ _ _ _ ht' ht hr' hirr).
 
-  - (* whne_tCase *)
-    intros ci p c brs hn IH v h. depelim h.
+  - (* whne_tCase, at a RELEVANT match.  The scrutinee is neutral, so neither
+       iota nor cofix unfolding fires, and [wh_iota_irrel] is excluded by the
+       relevance selector rather than by the shape of the scrutinee. *)
+    intros ci p c brs hr hn IH v h. depelim h.
     + exfalso. now eapply whne_tConstruct_False.
-    + (* wh_iota_irrel: its scrutinee is a constructor spine, which is not
-         neutral *)
-      exfalso. now eapply whne_tConstruct_False.
+    + exfalso. pose proof (ic_relevance d). congruence.
     + exfalso. now eapply whne_tCoFix_False.
     + now eapply IH.
+
+  - (* whne_tCase_irrel: the deep test REJECTED here.  The only rule that
+       applies to an irrelevant match is [wh_iota_irrel], and it needs the
+       test to ACCEPT; consistency of the test is exactly what says the two
+       outcomes cannot both be reached, with whatever data each side carries. *)
+    intros ci p c brs d nl nr hl hr he v h. depelim h.
+    all: exfalso.
+    2: { pose proof (hTest _ _ _ _ _ d d0 nl nr _ _ hl hr d1 d2) as eq.
+         rewrite he e in eq. discriminate eq. }
+    all: pose proof (ic_relevance d); congruence.
+
+  - (* whne_tCase_empty: an irrelevant match on an empty inductive.  Again
+       only [wh_iota_irrel] applies, and its [ic_one_branch] says the branch
+       list is a singleton, which the empty one is not. *)
+    intros ci p c mdecl idecl indices hd hc ht hirr v h. depelim h.
+    all: exfalso.
+    2: { pose proof (ic_one_branch d) as h1. discriminate h1. }
+    all: congruence.
 
   - (* whne_tProj *)
     intros p c hn IH v h. depelim h.
@@ -1009,12 +1044,12 @@ Proof using wfΣ hrel.
 Qed.
 
 Lemma whne_whred1 {Γ t v} : whne Σ Γ t -> Σ ;;; Γ |- t ⇝w v -> False.
-Proof using wfΣ hrel. intro hn. exact (fst (whne_whnf_whred1 Γ) t hn v). Qed.
+Proof using wfΣ hrel hTest. intro hn. exact (fst (whne_whnf_whred1 Γ) t hn v). Qed.
 
 (** The theorem this file is for: a weak head normal form does not step, so with
     [whred1_det] a term has at most one weak head normal form. *)
 Lemma whnf_whred1 {Γ t v} : whnf Σ Γ t -> Σ ;;; Γ |- t ⇝w v -> False.
-Proof using wfΣ hrel. intro hf. exact (snd (whne_whnf_whred1 Γ) t hf v). Qed.
+Proof using wfΣ hrel hTest. intro hf. exact (snd (whne_whnf_whred1 Γ) t hf v). Qed.
 
 End NoStepWhnf.
 
@@ -1027,7 +1062,8 @@ End NoStepWhnf.
 
 Section Unique.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
+        {hrel : relevance_exclusive Σ}
+        {hTest : IrrelevantCaseTestConsistent Σ}.
 
 Inductive whred (Γ : context) : term -> term -> Type :=
 | whred_refl t : whred Γ t t
@@ -1035,15 +1071,15 @@ Inductive whred (Γ : context) : term -> term -> Type :=
 
 Lemma whnf_unique {Γ t u v} :
   whred Γ t u -> whnf Σ Γ u -> whred Γ t v -> whnf Σ Γ v -> u = v.
-Proof using wfΣ hrel.
+Proof using wfΣ hrel hTest.
   intros h. revert v. induction h as [t|t w u r _ ih]; intros v hu h' hv.
   - (* [t] is already normal, so the other sequence is empty too *)
     depelim h'; [reflexivity|].
-    exfalso. exact (whnf_whred1 (hrel := hrel) hu w).
+    exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) hu w).
   - depelim h'.
-    + exfalso. exact (whnf_whred1 (hrel := hrel) hv r).
+    + exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) hv r).
     + (* both sequences take a step, and the step is the same one *)
-      pose proof (e := whred1_det (hrel := hrel) r w0). subst.
+      pose proof (e := whred1_det r w0). subst.
       exact (ih _ hu h' hv).
 Qed.
 
@@ -1059,29 +1095,18 @@ End Unique.
 (*  may move, which is what the conversion clients need.                        *)
 (* ========================================================================== *)
 
-Definition ctx_bodies_eq (Δ Γ : context) : Prop :=
-  forall i, option_map decl_body (nth_error Δ i)
-            = option_map decl_body (nth_error Γ i).
-
-Lemma ctx_bodies_eq_refl {Γ} : ctx_bodies_eq Γ Γ.
-Proof. intro i; reflexivity. Qed.
-
-Lemma ctx_bodies_eq_snoc {Δ Γ d d'} :
-  ctx_bodies_eq Δ Γ -> decl_body d = decl_body d' ->
-  ctx_bodies_eq (Δ ,, d) (Γ ,, d').
-Proof.
-  intros h e [|i]; cbn; [now rewrite e|exact (h i)].
-Qed.
-
-Lemma ctx_bodies_eq_app {Δ Γ Ξ} :
-  ctx_bodies_eq Δ Γ -> ctx_bodies_eq (Δ ,,, Ξ) (Γ ,,, Ξ).
-Proof.
-  intro h. induction Ξ as [|d Ξ ih]; [exact h|].
-  now apply ctx_bodies_eq_snoc.
-Qed.
+(** [ctx_bodies_eq] and its three lemmas live in Conversion/PCUICNormal.v,
+    since the deep relation reads bodies at [dn_rel] and [dn_whne_rel] for
+    exactly the same reason and its own context-change theorem needs them. *)
 
 Section ContextChange.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** [wh_iota_irrel] and [whne_tCase_irrel] guard on two [deep_type]
+    derivations under the branch context, so moving them is exactly what
+    [context_cumulativity_typing] is for the typing premises of the other
+    rules.  [PCUICNormal.deep_type_ctx] is that move, and it is PROVED, so
+    nothing is assumed here. *)
 
 (** The two go together, because the fourth stuck-fixpoint case of [whne]
     carries a [whnf] premise.  They need the decorated relation, because that
@@ -1110,7 +1135,20 @@ Proof using wfΣ.
     + exact (context_cumulativity_typing hc hw ht).
     + destruct hirr as (s & hs & hr). exists s. split; [|exact hr].
       exact (context_cumulativity_typing hc hw hs).
-  - intros ci p c brs _ IH. now apply whne_tCase.
+  - intros ci p c brs hr _ IH. now eapply whne_tCase.
+  - (* whne_tCase_irrel: move the case data, then the two deep witnesses.
+       Every projection the rule reads is unchanged by the move, so the
+       boolean compared is literally the same one, by computation. *)
+    intros ci p c brs d nl nr hl hr he.
+    pose proof (context_cumulativity_wf_local hc hw d.(ic_context_wf)) as W.
+    eapply (whne_tCase_irrel _ _ _ _ _ _ (irrelevant_case_data_ctx hc hw d) nl nr).
+    + exact (deep_type_ctx (snd W) (fst W) (ctx_bodies_eq_app hb) hl).
+    + exact (deep_type_ctx (snd W) (fst W) (ctx_bodies_eq_app hb) hr).
+    + exact he.
+  - (* whne_tCase_empty: only the scrutinee's typing has to move *)
+    intros ci p c mdecl idecl indices hd hce ht hirr.
+    eapply whne_tCase_empty; tea.
+    exact (context_cumulativity_typing hc hw ht).
   - intros p c _ IH. now apply whne_tProj.
   - intros t _ IH. now apply whnf_ne.
   - intros s. apply whnf_tSort.
@@ -1151,18 +1189,14 @@ Proof using wfΣ.
         destruct hi as (s & hs & hr) end.
       exists s. split; [|exact hr].
       exact (context_cumulativity_typing hc hw hs).
-  - (* wh_iota_irrel.  Beyond the typing and the irrelevance, the branch-type
-       premise lives under the branch context, so it moves by
-       [context_cumulativity_cumulSpec0] against the EXTENDED relation, which
-       [context_cumulativity_wf_local] builds out of the rule's own
-       [wf_local] premise. *)
-    destruct (context_cumulativity_wf_local hc hw a) as [w' h'].
-    eapply wh_iota_irrel; tea.
-    + exact (context_cumulativity_typing hc hw t).
-    + destruct i0 as (s' & hs & hr). exists s'. split; [|exact hr].
-      exact (context_cumulativity_typing hc hw hs).
-    + (* the [wf_local] premise is [w'], which [tea] has already used *)
-      exact (context_cumulativity_cumulSpec0 h' w' c).
+  - (* wh_iota_irrel: move the case data, then the two deep witnesses.  The
+       reduct is a function of the declarations and the case syntax alone, so
+       it is unchanged by the move, by computation. *)
+    pose proof (context_cumulativity_wf_local hc hw d.(ic_context_wf)) as W.
+    eapply (wh_iota_irrel _ _ _ _ _ _ (irrelevant_case_data_ctx hc hw d) nl nr).
+    + exact (deep_type_ctx (snd W) (fst W) (ctx_bodies_eq_app hb) d0).
+    + exact (deep_type_ctx (snd W) (fst W) (ctx_bodies_eq_app hb) d1).
+    + eassumption.
   - now eapply wh_cofix_case.
   - now eapply wh_cofix_proj.
   - now eapply wh_proj.
@@ -1175,7 +1209,7 @@ Proof using wfΣ.
       exact (context_cumulativity_typing hc hw hs).
   - now eapply wh_fix_arg.
   - now apply wh_app.
-  - now apply wh_case.
+  - now eapply wh_case.
   - now apply wh_proj_c.
 Qed.
 

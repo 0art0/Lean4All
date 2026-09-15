@@ -152,7 +152,7 @@ Definition branch_spine_subst_stmt {cf : checker_flags} (Σ : global_env_ext) : 
     × (Σ ;;; Γ |- mkApps ptm
                     (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args])
                 : tSort ps)
-    × cumulSpec0 typing Σ Γ Cumul (subst0 s brctxty.2)
+    × cumulSpec0 typing Σ Γ Conv (subst0 s brctxty.2)
         (mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]))
         (tSort ps).
 

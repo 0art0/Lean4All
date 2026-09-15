@@ -3,7 +3,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICTyping
   PCUICCumulativitySpec PCUICClosedTyp PCUICWeakeningTyp
-  PCUICAlgoConvHybridBeta PCUICAlgoConvHybridReduction PCUICAlgoConvHybrid.
+  PCUICAlgoConvHybridBeta PCUICAlgoConvHybridReduction PCUICAlgoConvHybrid
+  PCUICAlgoConvHybridInjectivity PCUICNormalInjectivity PCUICCumulTyping
+  PCUICNormalReduction PCUICNormal.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -20,8 +22,8 @@ Example identity_beta_changes_domain_and_result na A A' C a sA sC :
   lift_typing typing Σ Γ (j_vass na A) ->
   typing Σ Γ A (tSort sA) -> typing Σ Γ C (tSort sC) ->
   typing Σ Γ a A' ->
-  cumulSpec0 typing Σ Γ Cumul A' A (tSort sA) ->
-  cumulSpec0 typing Σ Γ Cumul A C (tSort sC) ->
+  cumulSpec0 typing Σ Γ Conv A' A (tSort sA) ->
+  cumulSpec0 typing Σ Γ Conv A C (tSort sC) ->
   typing Σ Γ a C *
   cumulSpec0 typing Σ Γ Conv (tApp (tLambda na A (tRel 0)) a) a C.
 Proof.
@@ -31,7 +33,7 @@ Proof.
   { exact (type_Rel Σ _ 0 (vass na A) wfext eq_refl). }
   assert (hLC : typing Σ (Γ ,, vass na A) (lift0 1 C) (tSort sC)).
   { exact (weakening Σ Γ [vass na A] C (tSort sC) wfΣ wfext hC). }
-  assert (cLC : cumulSpec0 typing Σ (Γ ,, vass na A) Cumul
+  assert (cLC : cumulSpec0 typing Σ (Γ ,, vass na A) Conv
     (lift0 1 A) (lift0 1 C) (tSort sC)).
   { exact (weakening_cumulSpec0_0 (Γ' := [vass na A]) wfext
       (typing_closed_context hA) cC). }
@@ -48,8 +50,8 @@ Example beta_result_crosses_two_sort_indices na A b B a C D sC sD :
   lift_typing typing Σ Γ (j_vass na A) ->
   typing Σ (Γ ,, vass na A) b B -> typing Σ Γ a A ->
   typing Σ Γ C (tSort sC) -> typing Σ Γ D (tSort sD) ->
-  cumulSpec0 typing Σ Γ Cumul (B {0 := a}) C (tSort sC) ->
-  cumulSpec0 typing Σ Γ Cumul C D (tSort sD) ->
+  cumulSpec0 typing Σ Γ Conv (B {0 := a}) C (tSort sC) ->
+  cumulSpec0 typing Σ Γ Conv C D (tSort sD) ->
   typing Σ Γ (b {0 := a}) D *
   cumulSpec0 typing Σ Γ Conv (tApp (tLambda na A b) a) (b {0 := a}) D.
 Proof.
@@ -76,3 +78,36 @@ Proof.
   - exact (beta_obligation_of_product_paths hPi _ _ _ _ _ _ ht).
 Qed.
 End BetaExamples.
+
+Section CertifiedProductPaths.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ : context}
+  {norm : DeepNormalizationIn Σ}.
+Context (hInj : DeepTypeCtorInjStatement Σ)
+  (hTest : IrrelevantCaseTestConsistent Σ)
+  (gaps : cumul_typing_gaps Σ).
+Let hUnique : TypeWhnfCertificateUnique Σ :=
+  type_whnf_certificate_unique_of_test_consistency hTest.
+
+(** Two changes of the lambda's assigned type, through a type that need not
+    be a syntactic product. Each edge has its own sorting universe. The new
+    certificate proof supplies product injectivity; raw-step soundness and
+    contractum typing are not inputs. Certificate uniqueness is now derived
+    from local test consistency and environment well-formedness. Those
+    premises and the boundary debt remain explicit. *)
+Example beta_through_two_certified_product_edges na0 A0 b B0 na A B Q a sQ sP :
+  typing Σ Γ (tLambda na0 A0 b) (tProd na0 A0 B0) ->
+  typing Σ Γ Q (tSort sQ) -> typing Σ Γ (tProd na A B) (tSort sP) ->
+  cumulSpec0 typing Σ Γ Conv (tProd na0 A0 B0) Q (tSort sQ) ->
+  cumulSpec0 typing Σ Γ Conv Q (tProd na A B) (tSort sP) ->
+  typing Σ Γ a A ->
+  typing Σ Γ (b {0 := a}) (B {0 := a}) *
+  cumulSpec0 typing Σ Γ Conv (tApp (tLambda na0 A0 b) a) (b {0 := a}) (B {0 := a}).
+Proof.
+  intros hf hQ hP cQ cP ha.
+  eapply (beta_at_assigned_product_typed
+    (deep_typed_product_path_injectivity hInj hUnique gaps));
+    [exact hP| |exact ha].
+  eapply type_Cumul; [|exact hP|exact cP].
+  eapply type_Cumul; [exact hf|exact hQ|exact cQ].
+Qed.
+End CertifiedProductPaths.

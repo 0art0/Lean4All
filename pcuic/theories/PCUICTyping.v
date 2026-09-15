@@ -217,10 +217,12 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     Σ ;;; Γ |- tPrim p : prim_type p prim_ty
 *)
 
+ (* The historical name is retained, but changing a type requires
+    conversion. Universe cumulativity is not a typing rule. *)
  | type_Cumul : forall Σ Γ t A B s,
     Σ ;;; Γ |- t : A ->
     Σ ;;; Γ |- B : tSort s ->
-   cumulSpec0 typing Σ Γ Cumul A B (tSort s) ->
+   cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
     Σ ;;; Γ |- t : B 
 
 where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)

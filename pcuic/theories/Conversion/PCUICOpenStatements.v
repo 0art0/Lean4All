@@ -1,4 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
+(** The current statements use conversion-only typing. Historical discussions
+    below of strictly cumulative universe counterexamples describe the former
+    rules; those counterexamples no longer apply to the current [cd_Sort]. *)
 (** * The open statements of the conversion development, in one place.
 
     Every hypothesis the development still parks is named here, once, and the
@@ -543,7 +546,7 @@ Definition AlgoTypeConversionAtStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ pb t u A B s,
     Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- B : tSort s ->
-    Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B.
+    Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s -> Σ ;;; Γ ⊢ t ≤A[pb] u : B.
 
 (** Weak head normalisation, in the form [cc_red] consumes.  NOT a gap: it is
     [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v, proved there from
@@ -1091,7 +1094,7 @@ Definition ProjTypeRedStatement {cf : checker_flags}
     red_typed typing Σ Γ (mkApps (tInd p.(proj_ind) u) args) c cn ->
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     Σ ;;; Γ ⊢ subst0 (cn :: List.rev args) pdecl.(proj_type)@[u]
-         ≤A[Cumul] subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s.
+         ≤A[Conv] subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s.
 
 (** When the two normal forms make both projections REDEXES, the two
     contracta are comparable at the projection's type.  This is the
@@ -1311,8 +1314,8 @@ Definition CoFixSymReindexStatement {cf : checker_flags}
     nth_error mfix' idx = Some d' ->
     wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
     Σ ;;; Γ ⊢ d'.(dtype) ≤A[Conv] decl.(dtype) : tSort sx ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-    Σ ;;; Γ ⊢ d'.(dtype) ≤A[Cumul] A : tSort s.
+    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] A : tSort s ->
+    Σ ;;; Γ ⊢ d'.(dtype) ≤A[Conv] A : tSort s.
 
 (** The residual at [cn_Proj], which infers a [subst0] over the scrutinee and
     the parameters while its swap infers one over the other scrutinee and the
@@ -1509,10 +1512,10 @@ Definition IndSpineSwapStatement {cf : checker_flags}
                         Σ ;;; Δ ⊢ v ≤A[Conv] t : A)
       (typing Σ) (fun _ _ _ _ => unit)
       Γ (idecl.(ind_type)@[u]) args args' (tSort s) sp ->
-    wf_sort Σ s -> wf_sort Σ S -> compare_sort Σ Cumul s S ->
+    wf_sort Σ s -> wf_sort Σ S -> compare_sort Σ Conv s S ->
     ∑ s', (conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
              (typing Σ) Γ (idecl.(ind_type)@[u']) args' args (tSort s'))
-          × wf_sort Σ s' × compare_sort Σ Cumul s' S.
+          × wf_sort Σ s' × compare_sort Σ Conv s' S.
 
 (** [REDUCTION]. Consumed by AlgoConvSym (hCtorSpineSwap). *)
 (** Reading [cd_Construct]'s spine backwards. *)
@@ -1532,11 +1535,11 @@ Definition CtorSpineSwapStatement {cf : checker_flags}
       (typing Σ) (fun _ _ _ _ => unit)
       Γ (type_of_constructor mdecl cdecl (i, k) u) args args' T sp ->
     Σ ;;; Γ |- A : tSort s ->
-    Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ T ≤A[Conv] A : tSort s ->
     ∑ T', (conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤A[Conv] v : A0)
              (typing Σ) Γ (type_of_constructor mdecl cdecl (i, k) u')
              args' args T')
-          × (Σ ;;; Γ ⊢ T' ≤A[Cumul] A : tSort s).
+          × (Σ ;;; Γ ⊢ T' ≤A[Conv] A : tSort s).
 
 (** [cd_Prod] against [cd_Prod].  The two derivations agree on the type index
     [tSort S] and on the middle product, and nothing else: the left one takes
@@ -1861,9 +1864,9 @@ Definition ConstructReindexStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ T A B s S,
     Σ ;;; Γ |- A : tSort s ->
-    Σ ;;; Γ ⊢ T ≤A[Cumul] A : tSort s ->
-    Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-    Σ ;;; Γ ⊢ T ≤A[Cumul] B : tSort S.
+    Σ ;;; Γ ⊢ T ≤A[Conv] A : tSort s ->
+    Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S ->
+    Σ ;;; Γ ⊢ T ≤A[Conv] B : tSort S.
 
 (** The [cd_CoFix] residue of (O4), and it is TRANSITIVITY of the type
     comparison, restricted to the one place the rule needs it.
@@ -1898,9 +1901,9 @@ Definition CoFixReindexStatement {cf : checker_flags}
     nth_error mfix idx = Some decl ->
     wf_cofixpoint Σ mfix ->
     Σ ;;; Γ |- A : tSort s ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] A : tSort s ->
-    Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Cumul] B : tSort S.
+    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] A : tSort s ->
+    Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S ->
+    Σ ;;; Γ ⊢ decl.(dtype) ≤A[Conv] B : tSort S.
 
 (** The [cd_eta_record] residue, and it is a comparison of two TYPE INDICES
     and nothing about projections.
@@ -1947,7 +1950,7 @@ Definition ProjIndicesStatement {cf : checker_flags}
     Σ ;;; Γ |- t : mkApps (tInd i univ) args ->
     Alli (fun _ pd => ∑ S',
             Σ ;;; Γ ⊢ subst0 (t :: List.rev args) pd.(proj_type)@[univ]
-                 ≤A[Cumul] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
+                 ≤A[Conv] subst0 (t :: List.rev args') pd.(proj_type)@[univ']
                  : tSort S')
          0 idecl.(ind_projs).
 

@@ -72,7 +72,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICNormalLegacy PCUICSortRelevance
+     PCUICWfUniverses PCUICCumulTyping.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICAlgoConvComplete
      PCUICValidity PCUICValidityFull PCUICRecordEta PCUICAlgoConvSound
@@ -154,6 +158,10 @@ Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProj : @record_proj_telescope cf Σ)
         (hCtorSpine : record_eta_ctor_spine Σ).
 
+(** The deep-layer hypotheses the irrelevant match brings. *)
+Context (hTest : IrrelevantCaseTestConsistent Σ)
+        (hDeepSound : DeepTypeComparisonSound Σ).
+
 (** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
     consumes: the type at which a NEUTRAL comparison holds may be replaced by
     any type of its left side.  It is the only thing (O3) needs beyond (O2)
@@ -163,7 +171,7 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 
 (* ========================================================================== *)
@@ -223,7 +231,7 @@ Context (hMfixBodyAlign : MfixBodyAlignStatement Σ).
     [conv_whnf_type_typed] of (O4), unrestricted in [pb] and in the index. *)
 Lemma conv_whnf_typed {Γ pb t u A} :
   Σ ;;; Γ ⊢ t ≤D[pb] u : A -> (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
-Proof using wfΣ gaps hO3D.
+Proof using wfΣ gaps hO3D hTest hDeepSound.
   intro h.
   exact (cumulSpec0_typing Σ wfΣ gaps Γ pb t u A (hO3D _ _ _ _ _ h)).
 Qed.
@@ -451,6 +459,7 @@ Lemma conv_trans_all Γ pb :
      forall v pb' B, Σ ;;; Γ ⊢ u ~W[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~W[Conv] v ▹ A).
 Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hTest hDeepSound
       hMfixBodyAlign.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
@@ -468,9 +477,9 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConst
   - intros Γ pb t u A B tn un s hA rA wB rt wt ru wu hd IH v h2.
     destruct (cc_red_data h2)
       as (B2 & un2 & vn & s2 & hA2 & rA2 & wB2 & ru2 & wu2 & rv & wv & hd2).
-    assert (eB : B = B2) by exact (red_typed_whnf_unique hrel rA wB rA2 wB2).
+    assert (eB : B = B2) by exact (red_typed_whnf_unique hrel hTest rA wB rA2 wB2).
     subst B2.
-    assert (eu : un = un2) by exact (red_typed_whnf_unique hrel ru wu ru2 wu2).
+    assert (eu : un = un2) by exact (red_typed_whnf_unique hrel hTest ru wu ru2 wu2).
     subst un2.
     eapply cc_red; [exact hA|exact rA|exact wB|exact rt|exact wt|exact rv|exact wv|].
     exact (IH _ wv hd2).
@@ -696,12 +705,12 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConst
 
   (* --- cn_Case: parked; see [hCaseTrans] ------------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
-      predctx ptm predctx' ptm' hdecl hret hside hbrty hret' hside' hbrty'
+      predctx ptm predctx' ptm' hdecl hrelci hret hside hbrty hret' hside' hbrty'
       hp IHp hc IHc hc2 IHc2 hbrs IHbrs v pb' B h2.
     eapply (hCaseTrans Γ Conv pb'); [|exact h2].
     eapply cn_Case;
-      [exact hdecl|exact hret|exact hside|exact hbrty|exact hret'|exact hside'
-      |exact hbrty'|exact hp|exact hc|exact hc2|exact hbrs].
+      [exact hdecl|exact hrelci|exact hret|exact hside|exact hbrty|exact hret'
+      |exact hside'|exact hbrty'|exact hp|exact hc|exact hc2|exact hbrs].
 
   (* --- cn_Proj: the inferred type is read off the LEFT scrutinee and the
          left declaration, both of which the composite keeps -------------- *)
@@ -754,6 +763,7 @@ Qed.
 Theorem conv_whnf_trans : @ConvWhnfTransStatement cf Σ.
 Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hTest hDeepSound
       hMfixBodyAlign.
   intros Γ pb t u v A wA wt wu wv h1 h2.
   exact ((conv_trans_all Γ pb).2.1 t u A h1 v wv h2).
@@ -767,6 +777,7 @@ Theorem conv_check_trans_direct {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
 Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hTest hDeepSound
       hMfixBodyAlign.
   intros h1 h2. exact ((conv_trans_all Γ pb).1 t u A h1 v h2).
 Qed.
@@ -864,17 +875,18 @@ Theorem conv_check_trans {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
 Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hTest hDeepSound
       hMfixBodyAlign.
   intros h1 h2.
   depelim h1. rename B into B1, t' into tn, u' into un1, s into s1.
   depelim h2. rename B into B2, t' into un2, u' into vn, s into s2.
   (* the two derivations normalise the same type *)
   assert (eB : B1 = B2)
-    by exact (whnf_unique (hrel := hrel) (red_typed_whred r) w (red_typed_whred r2) w2).
+    by exact (whnf_unique (hrel := hrel) (hTest := hTest) (red_typed_whred r) w (red_typed_whred r2) w2).
   subst B2.
   (* and the same middle term *)
   assert (eu : un1 = un2)
-    by exact (whnf_unique (hrel := hrel) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
+    by exact (whnf_unique (hrel := hrel) (hTest := hTest) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
   subst un2.
   eapply cc_red;
     [exact t0|exact r|exact w|exact r0|exact w0|exact r4|exact w4|].
@@ -890,6 +902,7 @@ Lemma complete_Trans {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
 Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
+      hTest hDeepSound
       hMfixBodyAlign. exact conv_check_trans. Qed.
 
 End Transitivity.

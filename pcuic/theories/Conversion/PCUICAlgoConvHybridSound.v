@@ -19,12 +19,16 @@ Definition HybridHeadSound {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ t u A, typing Σ Γ t A -> PCUICNormal.whred1 Σ Γ t u ->
     cumulSpec0 typing Σ Γ Conv t u A.
 
-Section Soundness.
+(** The algorithm consumes typed reduction sequences. This weaker interface
+    suffices for the outer proof and admits a direct proof from normalization
+    certificates, independently of the per-step preservation obligations. *)
+Definition HybridReductionSound {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ A t u, hybrid_red_typed Σ Γ A t u ->
+    cumulSpec0 typing Σ Γ Conv t u A.
+
+Section HeadReduction.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hHead : HybridHeadSound Σ).
-Context (hCtorParams : @ctor_param_telescope cf Σ)
-        (hRecordProjs : @record_proj_telescope cf Σ).
-
 Lemma hybrid_red_spec Γ A t u :
   hybrid_red_typed Σ Γ A t u -> cumulSpec0 typing Σ Γ Conv t u A.
 Proof.
@@ -34,10 +38,18 @@ Proof.
     now apply hHead.
 Qed.
 
+End HeadReduction.
+
+Section Soundness.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hRed : HybridReductionSound Σ).
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProjs : @record_proj_telescope cf Σ).
+
 (** All four algorithmic judgments map to cumulSpec. Apart from raw head
     reduction, only the two record-telescope obligations are used. There
     is no principality hypothesis, nor an assumed algorithm/spec equivalence. *)
-Lemma hybrid_impl_spec_all Γ pb :
+Lemma hybrid_impl_spec_all_of_red_sound Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ≤H↑[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ≤H↓[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~H↑[pb] u ▹ A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
@@ -58,18 +70,18 @@ Proof.
       pose proof (typing_closed_context hA) as h.
       eapply cumul_Cumul with (A := B) (s := s).
       1:{ eapply cumul_Trans;
-            [exact h|now apply spec_conv_pb, hybrid_red_spec, rt|].
+            [exact h|now apply spec_conv_pb, hRed, rt|].
           eapply cumul_Trans; [exact h|exact IH|].
-          now apply spec_sym_pb, hybrid_red_spec, ru. }
+          now apply spec_sym_pb, hRed, ru. }
       1: exact hA.
-      1: now apply spec_sym_pb, hybrid_red_spec, rA. }
+      1: now apply spec_sym_pb, hRed, rA. }
 
   (* --- cnw_red.  The last goal of the combined scheme. ------------------ *)
   19:{ intros Γ' pb' t' u' A' B s c IH hA rA hB.
        eapply cumul_Cumul with (A := A') (s := s).
        1: now apply spec_conv_pb.
        1: (eapply hybrid_red_target; eassumption).
-       1: now apply spec_conv_pb, hybrid_red_spec. }
+       1: now apply spec_conv_pb, hRed. }
 
 
   (* Neutral results are re-indexed by a recursive algorithmic comparison. *)
@@ -219,10 +231,36 @@ Proof.
       exact (existT _ s (IHty, (IHbod, hr))). }
 
 Qed.
+Lemma hybrid_impl_spec_of_red_sound Γ pb t u A :
+  hybrid_conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
+Proof. exact ((hybrid_impl_spec_all_of_red_sound Γ pb).1 t u A). Qed.
+Lemma hybrid_ne_impl_spec_of_red_sound Γ pb t u A :
+  hybrid_conv_ne Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
+Proof. exact ((hybrid_impl_spec_all_of_red_sound Γ pb).2.2.1 t u A). Qed.
+End Soundness.
+
+(** Compatibility with the local, per-step soundness proof. *)
+Section FromHeadSoundness.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hHead : HybridHeadSound Σ).
+Context (hCtorParams : @ctor_param_telescope cf Σ)
+        (hRecordProjs : @record_proj_telescope cf Σ).
+
+Lemma hybrid_impl_spec_all Γ pb :
+  (forall t u A, Σ ;;; Γ ⊢ t ≤H↑[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
+  (forall t u A, Σ ;;; Γ ⊢ t ≤H↓[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
+  (forall t u A, Σ ;;; Γ ⊢ t ~H↑[pb] u ▹ A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
+  (forall t u A, Σ ;;; Γ ⊢ t ~H↓[pb] u ▹ A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
+Proof.
+  exact (hybrid_impl_spec_all_of_red_sound (hybrid_red_spec hHead)
+    hCtorParams hRecordProjs Γ pb).
+Qed.
+
 Lemma hybrid_impl_spec Γ pb t u A :
   hybrid_conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof. exact ((hybrid_impl_spec_all Γ pb).1 t u A). Qed.
+
 Lemma hybrid_ne_impl_spec Γ pb t u A :
   hybrid_conv_ne Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof. exact ((hybrid_impl_spec_all Γ pb).2.2.1 t u A). Qed.
-End Soundness.
+End FromHeadSoundness.

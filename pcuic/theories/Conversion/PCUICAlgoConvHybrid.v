@@ -31,8 +31,7 @@ Inductive blocked_irrelevant_case {cf : checker_flags} (Σ : global_env_ext)
 | blocked_empty mdecl idecl indices :
     declared_inductive Σ ci.(ci_ind) mdecl idecl -> idecl.(ind_ctors) = [] ->
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    is_irrelevant typing Σ Γ
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    inductive_relevance Σ ci.(ci_ind) = Some Irrelevant ->
     blocked_irrelevant_case Σ Γ ci p c [].
 
 Lemma blocked_irrelevant_case_whne {cf : checker_flags} Σ Γ ci p c brs :
@@ -78,7 +77,7 @@ with hybrid_conv_whnf {cf : checker_flags}
     whne Σ Γ A ->
     whne Σ Γ t -> whne Σ Γ u ->
     Σ ;;; Γ ⊢ t ~H↓[Conv] u ▹ M ->
-    Σ ;;; Γ ⊢ M ≤H↑[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ M ≤H↑[Conv] A : tSort s ->
     Σ ;;; Γ ⊢ t ≤H↓[pb] u : A
 | hcd_ne_type : forall t u s M S,
     typing Σ Γ (tSort s) (tSort S) ->
@@ -86,7 +85,7 @@ with hybrid_conv_whnf {cf : checker_flags}
     typing Σ Γ u (tSort s) ->
     whne Σ Γ t -> whne Σ Γ u ->
     Σ ;;; Γ ⊢ t ~H↓[Conv] u ▹ M ->
-    Σ ;;; Γ ⊢ M ≤H↑[Cumul] tSort s : tSort S ->
+    Σ ;;; Γ ⊢ M ≤H↑[Conv] tSort s : tSort S ->
     Σ ;;; Γ ⊢ t ≤H↓[pb] u : tSort s
 | hcd_ne_ind : forall t u i univ args M s,
     typing Σ Γ (mkApps (tInd i univ) args) (tSort s) ->
@@ -94,7 +93,7 @@ with hybrid_conv_whnf {cf : checker_flags}
     typing Σ Γ u (mkApps (tInd i univ) args) ->
     whne Σ Γ t -> whne Σ Γ u ->
     Σ ;;; Γ ⊢ t ~H↓[Conv] u ▹ M ->
-    Σ ;;; Γ ⊢ M ≤H↑[Cumul] mkApps (tInd i univ) args : tSort s ->
+    Σ ;;; Γ ⊢ M ≤H↑[Conv] mkApps (tInd i univ) args : tSort s ->
     Σ ;;; Γ ⊢ t ≤H↓[pb] u : mkApps (tInd i univ) args
 | hcd_PI : forall t u A,
     typing Σ Γ t A ->
@@ -125,15 +124,15 @@ with hybrid_conv_whnf {cf : checker_flags}
 | hcd_Sort : forall s s' S,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     wf_sort Σ s -> wf_sort Σ s' -> wf_sort Σ S ->
-    compare_sort Σ pb s s' ->
-    compare_sort Σ Cumul (Sort.super s') S ->
+    compare_sort Σ Conv s s' ->
+    compare_sort Σ Conv (Sort.super s') S ->
     Σ ;;; Γ ⊢ tSort s ≤H↓[pb] tSort s' : tSort S
 | hcd_Prod : forall na na' a a' b b' s1 s2 S,
     eq_binder_annot na na' ->
     lift_typing typing Σ Γ (j_vass_s na a s1) ->
     lift_typing typing Σ Γ (j_vass_s na' a' s1) ->
     wf_sort Σ (Sort.sort_of_product s1 s2) -> wf_sort Σ S ->
-    compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S ->
+    compare_sort Σ Conv (Sort.sort_of_product s1 s2) S ->
     Σ ;;; Γ ⊢ a ≤H↑[Conv] a' : tSort s1 ->
     Σ ;;; Γ ,, vass na a ⊢ b ≤H↑[pb] b' : tSort s2 ->
     Σ ;;; Γ ⊢ tProd na a b ≤H↓[pb] tProd na' a' b' : tSort S
@@ -146,7 +145,7 @@ with hybrid_conv_whnf {cf : checker_flags}
     conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤H↑[Conv] v : A) (typing Σ) Γ
       (idecl.(ind_type)@[u]) args args' (tSort s) ->
     wf_sort Σ s -> wf_sort Σ S ->
-    compare_sort Σ Cumul s S ->
+    compare_sort Σ Conv s S ->
     typing Σ Γ (mkApps (tInd i u) args) (tSort S) ->
     typing Σ Γ (mkApps (tInd i u') args') (tSort S) ->
     Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤H↓[pb] mkApps (tInd i u') args' : tSort S
@@ -159,7 +158,7 @@ with hybrid_conv_whnf {cf : checker_flags}
     conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤H↑[Conv] v : A0) (typing Σ) Γ
       (type_of_constructor mdecl cdecl (i, k) u) args args' T ->
     typing Σ Γ A (tSort s) ->
-    Σ ;;; Γ ⊢ T ≤H↑[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ T ≤H↑[Conv] A : tSort s ->
     typing Σ Γ (mkApps (tConstruct i k u) args) A ->
     typing Σ Γ (mkApps (tConstruct i k u') args') A ->
     Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤H↓[pb] mkApps (tConstruct i k u') args' : A
@@ -174,7 +173,7 @@ with hybrid_conv_whnf {cf : checker_flags}
     wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤H↑[Conv] u : A) Γ mfix mfix' ->
     typing Σ Γ A (tSort s) ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤H↑[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ decl.(dtype) ≤H↑[Conv] A : tSort s ->
     Σ ;;; Γ ⊢ tCoFix mfix idx ≤H↓[pb] tCoFix mfix' idx : A
 with hybrid_conv_ne {cf : checker_flags}
   (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> term -> Type :=

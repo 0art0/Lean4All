@@ -25,7 +25,7 @@ Definition tcp_refl {cf : checker_flags} {Σ Γ} A : typed_cumul_path Σ Γ A A 
 
 Definition tcp_cons {cf : checker_flags} {Σ Γ A B C s}
     (hB : typing Σ Γ B (tSort s))
-    (hc : cumulSpec0 typing Σ Γ Cumul A B (tSort s))
+    (hc : cumulSpec0 typing Σ Γ Conv A B (tSort s))
     (tail : typed_cumul_path Σ Γ B C) : typed_cumul_path Σ Γ A C :=
   existT _ (chain_cons (existT _ s hc) tail.π1) (hB, tail.π2).
 

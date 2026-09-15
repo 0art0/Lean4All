@@ -31,7 +31,7 @@
     [ctor_spine_type Σ Γ], the smallest family of terms containing every
     [type_of_constructor mdecl cdecl (ind,i) u] of a declared constructor and
     closed under the two moves those two remaining rules make (instantiating a
-    product, and one [Cumul] step at a sort index), and proves
+    product, and one [Conv] step at a sort index), and proves
 
       [typing_ctor_spine_type : Σ ;;; Γ |- mkApps (tConstruct i k u) args : T ->
                                 ctor_spine_type Σ Γ T]
@@ -150,7 +150,7 @@ Inductive ctor_spine_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Ty
     ctor_spine_type Σ Γ (tProd na A B) -> ctor_spine_type Σ Γ (B {0 := a})
 | ct_conv A B s :
     ctor_spine_type Σ Γ A ->
-    @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
+    @cumulSpec0 _ typing Σ Γ Conv A B (tSort s) ->
     ctor_spine_type Σ Γ B.
 Arguments ct_conv {cf Σ Γ} [A B s].
 
@@ -280,7 +280,7 @@ Proof using wfΣ.
 Qed.
 
 (** The invariant that carries up the closure of section 2 cannot be
-    [ind_arity] itself: [ct_conv] takes a type to anything [Cumul]-related to
+    [ind_arity] itself: [ct_conv] takes a type to anything [Conv]-related to
     it, and [cumul_beta] read backwards through [cumul_Sym] puts a beta redex
     there, which is not syntactically a telescope over an inductive spine.
     (This is the same observation as section 4 of
@@ -514,7 +514,7 @@ Inductive cofix_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Type :=
     cofix_type Σ Γ decl.(dtype)
 | cft_conv A B s :
     cofix_type Σ Γ A ->
-    @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
+    @cumulSpec0 _ typing Σ Γ Conv A B (tSort s) ->
     cofix_type Σ Γ B.
 Arguments cft_decl {cf Σ Γ} [mfix idx decl].
 Arguments cft_conv {cf Σ Γ} [A B s].

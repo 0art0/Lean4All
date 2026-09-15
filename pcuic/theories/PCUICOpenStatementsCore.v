@@ -224,7 +224,7 @@ Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type 
   ∑ s, (Σ ;;; Γ |- c'
           : mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices'))
        × (Σ ;;; Γ |- mkApps ptm (indices ++ [c]) : tSort s)
-       × cumulSpec0 typing Σ Γ Cumul (mkApps ptm' (indices' ++ [c']))
+       × cumulSpec0 typing Σ Γ Conv (mkApps ptm' (indices' ++ [c']))
            (mkApps ptm (indices ++ [c])) (tSort s).
 (** (G9) Beta, as a RETYPING rather than a conversion.  Under induction on
     typing the redex arrives as [type_App]'s conclusion, so the lambda is

@@ -17,9 +17,9 @@ From Equations.Prop Require Import DepElim.
 
 Derive Signature for typing.
 
-(** * First milestone: the typed cumulativity relation implies typing.
+(** * First milestone: the typed conversion relation implies typing.
 
-    [cumulSpec0] is the *typed* conversion/cumulativity judgement
+    [cumulSpec0] is the *typed* conversion judgement
     [Σ ;;; Γ ⊢ t ≤s[pb] u : A].  Every one of its 29 rules is supposed to
     mirror the premises of the corresponding [type_*] rule, so that both
     sides of a derivation are typeable at [A].  This file proves as much of
@@ -27,8 +27,7 @@ Derive Signature for typing.
 
     ** Shape of the proof.
 
-    A [Conv]-only or [Cumul]-only induction is impossible: [cumul_Sym] takes
-    a [Conv] derivation to an arbitrary [pb].  So everything is derived from
+    Both legacy problem tags express conversion. Everything is derived from
     a single generalised workhorse [cumulSpec0_typing], quantified over [pb],
     and the two exported corollaries are [Qed] instances of it.
 
@@ -202,11 +201,10 @@ Proof.
   apply eq_universe_leq_universe.
 Qed.
 
-Lemma compare_sort_super {cf : checker_flags} (Σ : global_env_ext) pb s s' :
-  compare_sort Σ pb s s' -> compare_sort Σ Cumul (Sort.super s) (Sort.super s').
+Lemma compare_sort_super {cf : checker_flags} (Σ : global_env_ext) s s' :
+  compare_sort Σ Conv s s' -> compare_sort Σ Conv (Sort.super s) (Sort.super s').
 Proof.
-  intro h. cbn. apply leq_sort_super.
-  now eapply compare_sort_leq_sort with (pb := pb).
+  apply cmp_sort_super.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -514,9 +512,9 @@ Proof.
                              (s := Sort.super (Sort.super s')).
       * exact (type_Sort Σ Γ s wfl ws).
       * exact (type_Sort Σ Γ (Sort.super s') wfl (wf_sort_super Σ s' ws')).
-      * exact (cumul_Sort typing Σ Γ Cumul (Sort.super s) (Sort.super s')
+      * exact (cumul_Sort typing Σ Γ _ (Sort.super s) (Sort.super s')
                  wfl (wf_sort_super Σ s ws) (wf_sort_super Σ s' ws')
-                 (compare_sort_super Σ pb s s' hs)).
+                 (compare_sort_super Σ s s' hs)).
     + exact (type_Sort Σ Γ s' wfl ws').
 
   (* --- 8. cumul_Const ---------------------------------------------------- *)
@@ -589,7 +587,7 @@ Proof.
       eapply type_Cumul with (A := B {0 := u'}) (s := s2).
       * exact (type_App Σ Γ t' na A B s u' hProd ht' hu').
       * exact (substitution0 hB hu).
-      * exact (cumul_Sym typing Σ Γ Cumul (B {0 := u}) (B {0 := u'}) (tSort s2)
+      * exact (cumul_Sym typing Σ Γ _ (B {0 := u}) (B {0 := u'}) (tSort s2)
                  (conv_subst0_statement Σ wfΣ Γ na A B s2 u u' hB hu hu' hcvu)).
 
   (* --- 10. cumul_Lambda --------------------------------------------------- *)
@@ -656,7 +654,7 @@ Proof.
       * constructor.
         -- exact (cumul_ctx_pb_refl (typing_wf_local ha)).
         -- eapply all_decls_alpha_vass; [exact (eq_sym hna)|].
-           split; [exact (cumul_Sym typing Σ Γ Cumul a a' (tSort s1) hcv)|exact ha].
+           split; [exact (cumul_Sym typing Σ Γ _ a a' (tSort s1) hcv)|exact ha].
       * exact (All_local_env_snoc (decl := vass na' a') (typing_wf_local ha)
                  (lift_sorting_forget_univ hj')).
       * exact hb'.
@@ -753,7 +751,7 @@ Proof.
       * exact (type_Proj Σ Γ p c' ui mdecl idecl cdecl pdecl args s0 hdecl hc'
                  hlen hs0').
       * exact hs0.
-      * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hsub).
+      * exact (cumul_Sym typing Σ Γ _ _ _ _ hsub).
 
   (* --- 15. cumul_Fix ----------------------------------------------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfl hg hg' hty hbod hty' hbod' hwf hwf' hmfix.
@@ -770,7 +768,7 @@ Proof.
       eapply type_Cumul with (A := decl'.(dtype)) (s := s).
       * exact (type_Fix Σ Γ mfix' idx decl' wfl hg' hnth' hty' hbod' hwf').
       * exact hdty.
-      * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hcty).
+      * exact (cumul_Sym typing Σ Γ _ _ _ _ hcty).
 
   (* --- 16. cumul_CoFix --------------------------------------------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfl hg hg' hty hbod hty' hbod' hwf hwf' hmfix.
@@ -782,7 +780,7 @@ Proof.
       eapply type_Cumul with (A := decl'.(dtype)) (s := s).
       * exact (type_CoFix Σ Γ mfix' idx decl' wfl hg' hnth' hty' hbod' hwf').
       * exact hdty.
-      * exact (cumul_Sym typing Σ Γ Cumul _ _ _ hcty).
+      * exact (cumul_Sym typing Σ Γ _ _ _ _ hcty).
 
   (* --- 17. cumul_beta ---------------------------------------------------- *)
   - intros Γ pb na A t a B sB hj hbod hB ha.
@@ -815,7 +813,7 @@ Proof.
     + (* NO GAP.  [type_LetIn hj hbod] applies verbatim but concludes at
          [tLetIn na a A B], not at [B{0:=a}], so this closes with
            [type_Cumul _ _ _ (tLetIn na a A B) (B{0:=a}) sB _ _
-              (cumul_zeta typing Σ Γ Cumul na A B a (tSort sB) _ hj hB _)]
+              (cumul_zeta typing Σ Γ _ na A B a (tSort sB) _ hj hB _)]
          -- note [(tSort sB){0:=a}] is [tSort sB] by computation.  The two
          things it needs are [hB], the codomain's sort, which the rule now
          carries and which used to be (G1), and
@@ -823,7 +821,7 @@ Proof.
       eapply type_Cumul with (A := tLetIn na a A B) (s := sB).
       * exact (type_LetIn Σ Γ na a A t B hj hbod).
       * exact (substitution_let hB).
-      * exact (cumul_zeta typing Σ Γ Cumul na A B a (tSort sB) _ hj hB
+      * exact (cumul_zeta typing Σ Γ _ na A B a (tSort sB) _ hj hB
                  (type_Sort Σ (Γ ,, vdef na a A) sB (typing_wf_local hB)
                     (typing_wf_sort wfΣ hB))).
     + (* By the let-in form of substitution for typing. *)
@@ -991,7 +989,7 @@ Lemma Cumulativity_implies_typing `{cf : checker_flags} (Σ : global_env_ext) Γ
   Σ ;;; Γ |- t <=s u : A ->
   (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
 Proof.
-  intros wfΣ gaps h. exact (cumulSpec0_typing Σ wfΣ gaps Γ Cumul t u A h).
+  intros wfΣ gaps h. exact (cumulSpec0_typing Σ wfΣ gaps Γ Conv t u A h).
 Qed.
 
 (* ------------------------------------------------------------------------ *)

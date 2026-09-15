@@ -15,7 +15,7 @@
     for ([ℕ≡A], [U≡A-whnf], [ne≡A], [Π≡A]), and the [η-eq] case additionally
     needs [injectivity] to split [Π F ▹ G ≡ Π F′ ▹ G′].
 
-    Here the hypothesis is the ALGORITHMIC comparison [A ≤A[Cumul] B : tSort S],
+    Here the hypothesis is the ALGORITHMIC comparison [A ≤A[Conv] B : tSort S],
     which is already syntax directed: casing on it hands over the shape of both
     sides AND the comparisons of their components.  So none of
     [Consequences/Equality.agda] is needed, and neither is Pi injectivity: what
@@ -68,7 +68,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
-     PCUICWfUniverses PCUICCumulTyping PCUICNormalLegacy PCUICSortRelevance
+     PCUICWfUniverses PCUICCumulTyping.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICSortRelevance
      PCUICGlobalEnv PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx
      PCUICSubstAudit PCUICRecordEta
      PCUICValidity PCUICValidityFull PCUICAlgoConvSound
@@ -81,7 +85,8 @@ Local Open Scope type_scope.
 
 Section TypeConversion.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
+        {hrel : relevance_exclusive Σ}
+        {hTest : IrrelevantCaseTestConsistent Σ}.
 
 (** The obligations [PCUICCumulTyping.cumulSpec0_typing] rests on: it is what
     turns a [cumulSpec0] derivation into typings of its two sides, which is
@@ -89,7 +94,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
 Context (gaps : cumul_typing_gaps Σ).
 
 (** A sort is never itself of an irrelevant sort, which rules [cd_PI] out as an
-    explanation of [A ≤D[Cumul] B : tSort S]; and the relevance of the sort a
+    explanation of [A ≤D[Conv] B : tSort S]; and the relevance of the sort a
     term inhabits does not depend on the derivation, which is what moves
     [cd_PI]'s own [is_irrelevant] from the old type index to the new one. *)
 Context (hSort : @no_sort_at_sProp cf Σ)
@@ -151,6 +156,10 @@ Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProj : @record_proj_telescope cf Σ)
         (hCtorSpine : record_eta_ctor_spine Σ).
 
+(** [wh_iota_irrel] guards on the deep test and [cumul_iota_irrel] on a
+    declarative conversion; this maps one onto the other. *)
+Context (hDeepSound : DeepTypeComparisonSound Σ).
+
 (** (O14) of Conversion/PCUICAlgoConv.v, in the consequence form [cd_ne]
     consumes: the type at which a NEUTRAL comparison holds may be replaced by
     any type of its left side.  It is the only thing (O3) needs beyond (O2)
@@ -160,12 +169,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The re-indexing premise of [cd_Construct] and of [cd_CoFix], composed with
     the type comparison the case is given.  Composing two conversions at a sort
@@ -187,16 +196,16 @@ Context (hProjIndices : ProjIndicesStatement Σ).
 (* ========================================================================== *)
 
 Lemma conv_whnf_type_typed {Γ A B S} :
-  Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+  Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S ->
   (Σ ;;; Γ |- A : tSort S) × (Σ ;;; Γ |- B : tSort S).
 Proof using wfΣ gaps hO3D.
   intro h.
-  exact (cumulSpec0_typing Σ wfΣ gaps Γ Cumul A B (tSort S) (hO3D _ _ _ _ _ h)).
+  exact (cumulSpec0_typing Σ wfΣ gaps Γ Conv A B (tSort S) (hO3D _ _ _ _ _ h)).
 Qed.
 
 (** The workhorse: a term of the old type is a term of the new one. *)
 Lemma ty_retype {Γ w A B S} :
-  Σ ;;; Γ |- w : A -> Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ |- w : B.
+  Σ ;;; Γ |- w : A -> Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S -> Σ ;;; Γ |- w : B.
 Proof using wfΣ gaps hO3D.
   intros hw h.
   eapply type_Cumul; [exact hw| |exact (hO3D _ _ _ _ _ h)].
@@ -206,7 +215,7 @@ Qed.
 (** And the same for proof irrelevance of the type index. *)
 Lemma irrel_retype {Γ A B S} :
   is_irrelevant typing Σ Γ A ->
-  Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> is_irrelevant typing Σ Γ B.
+  Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S -> is_irrelevant typing Σ Γ B.
 Proof using wfΣ gaps hO3D hRelUniq.
   intros [sA [hA hrA]] h.
   destruct (conv_whnf_type_typed h) as [hAS hBS].
@@ -224,18 +233,18 @@ Qed.
 (* ========================================================================== *)
 
 Lemma conv_whnf_type_shape {Γ A B S} :
-  Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S ->
+  Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S ->
     (B = A)
   + (whne Σ Γ A × whne Σ Γ B)
   + (∑ s s', (A = tSort s) × (B = tSort s')
-       × wf_sort Σ s' × compare_sort Σ Cumul s s')
+       × wf_sort Σ s' × compare_sort Σ Conv s s')
   + (∑ na na' a a' b b' s1 s2,
        (A = tProd na a b) × (B = tProd na' a' b')
        × eq_binder_annot na na'
        × lift_typing typing Σ Γ (j_vass na' a')
        × (Σ ;;; Γ |- a : tSort s1)
        × (Σ ;;; Γ ⊢ a ≤A[Conv] a' : tSort s1)
-       × (Σ ;;; Γ ,, vass na a ⊢ b ≤A[Cumul] b' : tSort s2))
+       × (Σ ;;; Γ ,, vass na a ⊢ b ≤A[Conv] b' : tSort s2))
   + (∑ i u u' args args',
        (A = mkApps (tInd i u) args) × (B = mkApps (tInd i u') args')
        × (#|args| = #|args'|)
@@ -251,7 +260,7 @@ Lemma conv_whnf_type_shape {Γ A B S} :
             × cmp_universe_instance (compare_universe Σ Conv) u u'
             × conv_spine (fun Δ x y C => Σ ;;; Δ ⊢ x ≤A[Conv] y : C) (typing Σ)
                 Γ (idecl.(ind_type)@[u]) args args' (tSort s)
-            × wf_sort Σ s × wf_sort Σ S × compare_sort Σ Cumul s S
+            × wf_sort Σ s × wf_sort Σ S × compare_sort Σ Conv s S
             × (Σ ;;; Γ |- mkApps (tInd i u) args : tSort S)
             × (Σ ;;; Γ |- mkApps (tInd i u') args' : tSort S))).
 Proof using wfΣ hSort hArityReach hO3A.
@@ -299,19 +308,19 @@ Qed.
 
 Lemma conv_type_conv_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
-     forall B S, Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤A[pb] u : B) ×
+     forall B S, Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort S -> Σ ;;; Γ ⊢ t ≤A[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ≤D[pb] u : A ->
-     forall B S, Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
+     forall B S, Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~N[pb] u ▹ A -> unit) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A -> unit).
-Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRelUniq
+Proof using wfΣ gaps hrel hTest hSort hArityReach hCoFixReindex hConstructReindex hRelUniq
             hO3A hO3D hProjIndices.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => forall B S,
-        Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤A[pb] u : B)
+        Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort S -> Σ ;;; Γ ⊢ t ≤A[pb] u : B)
     (fun Γ pb t u A _ => forall B S,
-        Σ ;;; Γ ⊢ A ≤D[Cumul] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B)
+        Σ ;;; Γ ⊢ A ≤D[Conv] B : tSort S -> Σ ;;; Γ ⊢ t ≤D[pb] u : B)
     (fun Γ pb t u A _ => unit)
     (fun Γ pb t u A _ => unit)).
 
@@ -322,7 +331,7 @@ Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRe
       apply red_typed_tSort in r as -> end.
     match goal with
       r2 : red_typed _ _ _ (tSort S) A ?A2, w2 : whnf _ _ ?A2 |- _ =>
-      assert (eA : A1 = A2) by exact (red_typed_whnf_unique hrel rA wA1 r2 w2)
+      assert (eA : A1 = A2) by exact (red_typed_whnf_unique hrel hTest rA wA1 r2 w2)
     end.
     subst A1.
     eapply cc_red.
@@ -401,7 +410,7 @@ Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRe
       * exact (ty_retype hu hT).
       * exact wt.
       * exact wu.
-      * eapply conv_ctx_vass.
+      * eapply (conv_ctx_vass).
         -- exact (typing_wf_local hty).
         -- exact ea.
         -- exact hj'.
@@ -553,9 +562,9 @@ Qed.
 Theorem conv_type_conv {Γ pb t u A B s} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
   Σ ;;; Γ |- B : tSort s ->
-  Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
+  Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : B.
-Proof using wfΣ gaps hrel hSort hArityReach hCoFixReindex hConstructReindex hRelUniq
+Proof using wfΣ gaps hrel hTest hSort hArityReach hCoFixReindex hConstructReindex hRelUniq
             hO3A hO3D hProjIndices.
   intros d _ hT. exact ((conv_type_conv_all Γ pb).1 t u A d B s hT).
 Qed.
@@ -580,6 +589,8 @@ End TypeConversion.
 
 Theorem algo_type_conversion {cf : checker_flags}
   (hrel : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
+  (hTest : forall Σ : global_env_ext, wf Σ -> IrrelevantCaseTestConsistent Σ)
+  (hDeepSound : forall Σ : global_env_ext, wf Σ -> DeepTypeComparisonSound Σ)
   (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ)
   (hSort : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
   (hArityReach : forall Σ : global_env_ext, wf Σ -> @arity_reach_not_sort cf Σ)
@@ -599,10 +610,11 @@ Theorem algo_type_conversion {cf : checker_flags}
   @AlgoTypeConversionStatement cf.
 Proof.
   intros Σ Γ pb t u A B s wfΣ d hB hT.
-  exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
+  exact (@conv_type_conv cf Σ wfΣ (hrel Σ wfΣ) (hTest Σ wfΣ) (gaps Σ wfΣ) (hSort Σ wfΣ)
            (hRelUniq Σ wfΣ) (hArityReach Σ wfΣ)
            (hBeta Σ wfΣ) (hRelIdx Σ wfΣ) (hIotaIdx Σ wfΣ)
-           (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ) hO14
+           (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
+           (hDeepSound Σ wfΣ) hO14
            (hConstructReindex Σ wfΣ) (hCoFixReindex Σ wfΣ)
            (hProjIndices Σ wfΣ)
            Γ pb t u A B s d hB hT).

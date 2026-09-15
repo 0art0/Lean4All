@@ -24,7 +24,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICIndSpine PCUICRecordEta
      PCUICCumulTyping
      PCUICEquality PCUICAlgoConv PCUICAlgoConvSound PCUICAlgoConvProps PCUICTypeShape
-     PCUICSortRelevance PCUICNormalLegacy PCUICAlgoConvType
+     PCUICSortRelevance.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICAlgoConvType
      PCUICWhnfProgress PCUICWhredSR
      PCUICAlgoConvRename PCUICOpenStatements PCUICSoundnessOf.
 
@@ -59,7 +61,12 @@ Context (hbeta : forall Σ : global_env_ext, wf Σ -> beta_obligation Σ)
            [type_Case] has its own, so the irrelevance and branch type premises
            have to move between them.  Same shape as [hrelidx]. *)
         (hiotaidx : forall Σ : global_env_ext, wf Σ ->
-            iota_irrel_indices_independent Σ).
+            iota_irrel_indices_independent Σ)
+        (* [wh_iota_irrel] guards on the DEEP TEST and [cumul_iota_irrel] on a
+           declarative conversion; this maps one onto the other.  It is
+           [PCUICNormal.DeepTypeComparisonSound]. *)
+        (hdeepsound : forall Σ : global_env_ext, wf Σ ->
+            DeepTypeComparisonSound Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
     [record_proj_telescope] of PCUICRecordEta.v.  Both are statements about
@@ -121,6 +128,12 @@ Context (hConstructReindex : @ConstructReindexEnvStatement cf).
 Context (hCoFixReindex : @CoFixReindexEnvStatement cf).
 
 Context (hRelExcl : forall Σ : global_env_ext, wf Σ -> relevance_exclusive Σ)
+        (* Consistency of the deep test the irrelevant match guards on, and
+           its transport along a context change: what separates
+           [wh_iota_irrel] from [whne_tCase_irrel], and what moves their
+           guards.  See Conversion/PCUICNormalLegacy.v. *)
+        (hTestConsistent : forall Σ : global_env_ext, wf Σ ->
+            IrrelevantCaseTestConsistent Σ)
         (hNoSortSProp : forall Σ : global_env_ext, wf Σ -> @no_sort_at_sProp cf Σ)
         (hArityReach : forall Σ : global_env_ext, wf Σ ->
             @arity_reach_not_sort cf Σ)
@@ -172,8 +185,8 @@ Qed.
 
 (** One strategy step is a declarative conversion. *)
 Theorem assembled_whred1_cumulSpec : @Whred1CumulSpecStatement cf.
-Proof using hbeta hrelidx hiotaidx.
-  exact (O2_whred1_cumulSpec hbeta hrelidx hiotaidx).
+Proof using hbeta hrelidx hiotaidx hdeepsound.
+  exact (O2_whred1_cumulSpec hbeta hrelidx hiotaidx hdeepsound).
 Qed.
 
 (* ========================================================================== *)
@@ -191,8 +204,8 @@ Definition assembled_conv_type_independence : @ConvTypeIndependenceStatement cf 
 (* ========================================================================== *)
 
 Theorem assembled_algo_impl_spec : @AlgoImpliesSpecStatement cf.
-Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_algo_impl_spec hbeta hrelidx hiotaidx
+Proof using hbeta hrelidx hiotaidx hdeepsound hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
+  exact (O3_algo_impl_spec hbeta hrelidx hiotaidx hdeepsound
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -211,7 +224,7 @@ Qed.
     Conversion/PCUICAlgoConvSubst.v. *)
 Theorem assembled_algo_impl_spec_check (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ.
-Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps
+Proof using hbeta hrelidx hiotaidx hdeepsound hCtorParams hRecordProj hCtorSpine gaps
       hNeTypeEq.
   intros Γ pb t u A h.
   exact (assembled_algo_impl_spec Σ Γ pb t u A wfΣ (conv_check_wf_local h) h).
@@ -219,8 +232,8 @@ Qed.
 
 
 Theorem assembled_neutral_impl_spec : @NeutralImpliesSpecStatement cf.
-Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
-  exact (O3_neutral_impl_spec hbeta hrelidx hiotaidx
+Proof using hbeta hrelidx hiotaidx hdeepsound hCtorParams hRecordProj hCtorSpine gaps hNeTypeEq.
+  exact (O3_neutral_impl_spec hbeta hrelidx hiotaidx hdeepsound
            assembled_ind_spine assembled_record_eta hCtorSpine
            assembled_conv_type_independence).
 Qed.
@@ -234,14 +247,14 @@ Qed.
 Definition assembled_O3A (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecCheckStatement Σ :=
   @algo_impl_spec_check_of cf Σ wfΣ
-    (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
+    (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (hdeepsound Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
 
 Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
   AlgoImpliesSpecWhnfStatement Σ :=
   @algo_impl_spec_whnf_of cf Σ wfΣ
-    (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)
+    (hbeta Σ wfΣ) (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (hdeepsound Σ wfΣ)
     (hCtorParams Σ wfΣ) (hRecordProj Σ wfΣ) (hCtorSpine Σ wfΣ)
     assembled_conv_type_independence.
 
@@ -255,9 +268,9 @@ Definition assembled_O3D (Σ : global_env_ext) (wfΣ : wf Σ) :
     its own: every field of its [whred_sr_gaps] is one of those. *)
 Theorem assembled_whred1_sr (Σ : global_env_ext) (wfΣ : wf Σ) :
   @whred1_subject_reduction cf Σ.
-Proof using gaps hbeta hrelidx hiotaidx.
+Proof using gaps hbeta hrelidx hiotaidx hdeepsound.
   exact (@whred1_sr_from_named_debt cf Σ wfΣ (gaps Σ wfΣ) (hbeta Σ wfΣ)
-           (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ)).
+           (hrelidx Σ wfΣ) (hiotaidx Σ wfΣ) (hdeepsound Σ wfΣ)).
 Qed.
 
 (* ========================================================================== *)
@@ -285,10 +298,11 @@ Definition assembled_no_cofix_at_sort
 
 (** Admissibility of type conversion for the algorithmic judgement. *)
 Theorem assembled_algo_type_conversion : @AlgoTypeConversionStatement cf.
-Proof using hbeta hrelidx hiotaidx hCtorParams hRecordProj gaps hNeTypeEq
-            hRelExcl hNoSortSProp hArityReach hRelUniq hCoFixReindex
-            hConstructReindex hProjIndices hCtorSpine.
-  exact (algo_type_conversion hRelExcl gaps hNoSortSProp hArityReach
+Proof using hbeta hrelidx hiotaidx hdeepsound hCtorParams hRecordProj gaps hNeTypeEq
+            hRelExcl hTestConsistent hNoSortSProp hArityReach hRelUniq
+            hCoFixReindex hConstructReindex hProjIndices hCtorSpine.
+  exact (algo_type_conversion hRelExcl hTestConsistent hdeepsound
+           gaps hNoSortSProp hArityReach
            hCoFixReindex hRelUniq
            hbeta hrelidx hiotaidx
            hCtorParams hRecordProj hCtorSpine

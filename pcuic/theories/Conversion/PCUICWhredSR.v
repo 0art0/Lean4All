@@ -78,7 +78,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICGlobalEnv PCUICSubstitution PCUICWeakeningTyp PCUICValidity
      PCUICValidityFull
      PCUICIotaTyping PCUICOpenStatementsCore PCUICCumulTyping PCUICRenameTyp
-     PCUICSubstCongr
+     PCUICSubstCongr.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
      PCUICNormalLegacy PCUICAlgoConv
      PCUICAlgoConvSound PCUICSN PCUICWhnfProgress.
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
@@ -151,6 +155,13 @@ Record whred_sr_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
       [relevance_indices_independent] is assumed for [wh_iota]. *)
   wsr_iota_irrel_indices : iota_irrel_indices_independent Σ ;
 
+  (** [wh_iota_irrel] guards on the DEEP TEST, while the right-hand side
+      statement above wants the declarative conversion between the lifted
+      case type and the branch type.  This is what maps one onto the other;
+      it is [PCUICNormal.DeepTypeComparisonSound], the soundness half of the
+      equi-normalization bridge. *)
+  wsr_deep_sound : DeepTypeComparisonSound Σ ;
+
   (** [wh_proj].  (G2e), which is what [PCUICIotaTyping.proj_rhs_typing]
       proves modulo the constructor spine. *)
   wsr_proj : ProjRhsStatement Σ ;
@@ -181,6 +192,7 @@ Arguments wsr_cofix_proj {cf Σ} _.
 Arguments wsr_iota {cf Σ} _.
 Arguments wsr_iota_irrel {cf Σ} _.
 Arguments wsr_iota_irrel_indices {cf Σ} _.
+Arguments wsr_deep_sound {cf Σ} _.
 Arguments wsr_proj {cf Σ} _.
 Arguments wsr_conv_subst_proj {cf Σ} _.
 Arguments wsr_case_index {cf Σ} _.
@@ -227,7 +239,7 @@ Proof.
     eapply type_Cumul with (A := A {0 := b}) (s := s).
     + exact (substitution_let (wfΣ := wfΣ) hbody).
     + exact (type_LetIn_sort (wfΣ := wfΣ) hj hA0).
-    + exact (cumul_Sym typing Σ Γ Cumul (tLetIn na b B A) (A {0 := b}) (tSort s)
+    + exact (cumul_Sym typing Σ Γ _ (tLetIn na b B A) (A {0 := b}) (tSort s)
                (cumul_zeta typing Σ Γ Conv na B A b (tSort s) _ hj hA0
                   (type_Sort Σ (Γ ,, vdef na b B) s (typing_wf_local hA0)
                      (typing_wf_sort wfΣ hA0)))).
@@ -257,7 +269,7 @@ Proof.
       eapply type_Cumul with (A := B {0 := a'}) (s := s2).
       * exact (type_App Σ Γ _ na A B s a' hprod hf (IHa wfΣ g a' r)).
       * exact (substitution0 (wfΣ := wfΣ) hB ha).
-      * refine (cumul_Sym typing Σ Γ Cumul (B {0 := a}) (B {0 := a'}) (tSort s2) _).
+      * refine (cumul_Sym typing Σ Γ _ (B {0 := a}) (B {0 := a'}) (tSort s2) _).
         exact (conv_subst0_statement Σ wfΣ Γ na A B s2 a a' hB ha
                  (IHa wfΣ g a' r) (wsr_step_conv g Γ a a' A ha r)).
     + (* wh_app: the step is in the head, and the type index does not move *)
@@ -288,23 +300,35 @@ Proof.
     + (* wh_iota: the scrutinee's typing is [type_Case]'s own, so the rule's
          typing and relevance premises are not used *)
       exact (wsr_iota g Γ ci mdecl idecl c0 u args p ps brs br indices
-               hd hc hret hside hbrs e e0).
+               hd hc hret hside hbrs e0 e1).
     + (* wh_iota_irrel.  [declared_inductive_inj] identifies the rule's
          declarations with [type_Case]'s, and [wsr_iota_irrel_indices] moves
          the rule's irrelevance and branch-type premises onto [type_Case]'s
          index list; [wsr_iota_irrel] then applies verbatim. *)
-      pose proof (hd' := hd). pose proof (d' := d).
-      unshelve eapply declared_inductive_to_gen in hd', d'; tea.
-      destruct (declared_inductive_inj hd' d') as [-> ->].
-      destruct (wsr_iota_irrel_indices g Γ ci mdecl idecl cdecl p br _
-                  indices0 indices s t hc i0 c0) as [ii' [s' cc']].
-      eapply wsr_iota_irrel; tea.
+      pose proof (hd' := hd). pose proof (dd := d.(ic_declared)).
+      unshelve eapply declared_inductive_to_gen in hd', dd; tea.
+      destruct (declared_inductive_inj hd' dd) as [em ei].
+      pose proof (helim := d.(ic_elimination)).
+      pose proof (hone := d.(ic_one_constructor)).
+      pose proof (honeb := f_equal (fun bs => nth_error bs 0) d.(ic_one_branch)).
+      pose proof (hg := wsr_deep_sound g _ _ _ _ _ _ d0 d1 e).
+      unfold ic_left, ic_right, ic_context, case_comparison_left,
+        case_branch_result, case_result_type, case_predicate_term in hg.
+      unfold ic_reduct, case_branch_result, case_predicate_term.
+      rewrite em, ei in hg. rewrite em, ei. rewrite ei in helim, hone.
+      destruct (wsr_iota_irrel_indices g Γ ci mdecl idecl (ic_cdecl d) p
+                  (ic_branch d) c (ic_indices d) indices (ic_sort d)
+                  d.(ic_scrutinee) hc d.(ic_irrelevant) hg) as [ii' [s' cc']].
+      eapply (wsr_iota_irrel g Γ ci mdecl idecl (ic_cdecl d) indices c p brs
+                (ic_branch d) s');
+        [exact hd|exact helim| |exact ii'
+        |rewrite hone; reflexivity|exact honeb|exact cc'].
       exact (type_Case Σ Γ ci p _ brs indices ps mdecl idecl
                hd hret hc hside hbrs).
     + (* wh_cofix_case *)
       exact (wsr_cofix_case g Γ ci p mfix idx args narg fn brs _
                (type_Case Σ Γ ci p _ brs indices ps mdecl idecl
-                  hd hret hc hside hbrs) e).
+                  hd hret hc hside hbrs) e0).
     + (* wh_case: the step is in the scrutinee, which the type index mentions.
          [wsr_case_index] compares the predicate and the branches too, so both
          have to be built reflexively out of the typing premises. *)
@@ -373,7 +397,7 @@ Proof.
       * exact (type_Proj Σ Γ p c' u mdecl idecl cdecl pdecl args s0 hd
                  (IHc wfΣ g c' r) hlen hs0').
       * exact hs0.
-      * exact (cumul_Sym typing Σ Γ Cumul _ _ (tSort s0) hsub).
+      * exact (cumul_Sym typing Σ Γ _ _ _ (tSort s0) hsub).
 
   (* --- type_Fix: does not step (the redex is a [tApp], see [wh_fix]) ----- *)
   - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ g v r. depelim r.
@@ -412,10 +436,11 @@ Definition whred_sr_gaps_of_gaps
   (gaps : cumul_typing_gaps Σ)
   (hbeta : beta_obligation Σ)
   (hrel : relevance_indices_independent Σ)
-  (hirrel : iota_irrel_indices_independent Σ) : whred_sr_gaps Σ :=
+  (hirrel : iota_irrel_indices_independent Σ)
+  (hDeep : DeepTypeComparisonSound Σ) : whred_sr_gaps Σ :=
   {| wsr_step_conv := fun Γ t v A ht r =>
        whred1_cumulSpec_gen Σ Γ t A ht wfΣ (gaps_validity_at (wfΣ := wfΣ) gaps)
-         hbeta hrel hirrel v r ;
+         hbeta hrel hirrel hDeep v r ;
      wsr_beta := fun Γ na A b a T ht =>
        snd (cumulSpec0_typing Σ wfΣ gaps Γ Conv (tApp (tLambda na A b) a)
               (b {0 := a}) T (hbeta Γ na A b a T ht)) ;
@@ -425,6 +450,7 @@ Definition whred_sr_gaps_of_gaps
      wsr_iota := iota_rhs_typing (gaps_branch_spine gaps) ;
      wsr_iota_irrel := iota_irrel_rhs_typing (gaps_iota_irrel_spine gaps) ;
      wsr_iota_irrel_indices := hirrel ;
+     wsr_deep_sound := hDeep ;
      wsr_proj := proj_rhs_typing (gaps_proj_arg gaps) ;
      wsr_conv_subst_proj := gaps_conv_subst_proj gaps ;
      wsr_case_index := gaps_Case_right gaps |}.
@@ -443,9 +469,10 @@ Corollary whred1_sr_from_named_debt
   (gaps : cumul_typing_gaps Σ)
   (hbeta : beta_obligation Σ)
   (hrel : relevance_indices_independent Σ)
-  (hirrel : iota_irrel_indices_independent Σ) : whred1_subject_reduction (Σ := Σ).
+  (hirrel : iota_irrel_indices_independent Σ)
+  (hDeep : DeepTypeComparisonSound Σ) : whred1_subject_reduction (Σ := Σ).
 Proof using wfΣ.
-  exact (whred1_sr (whred_sr_gaps_of_gaps gaps hbeta hrel hirrel)).
+  exact (whred1_sr (whred_sr_gaps_of_gaps gaps hbeta hrel hirrel hDeep)).
 Qed.
 
 End WhredSR.

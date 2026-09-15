@@ -23,7 +23,9 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGuardCondition
-     PCUICRenameTyp PCUICContextConversionTyp PCUICNormalLegacy PCUICAlgoConv.
+     PCUICRenameTyp PCUICContextConversionTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy PCUICAlgoConv.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -35,6 +37,7 @@ Implicit Types (cf : checker_flags).
 
 Section ContextConversion.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
 
 (** The three hypotheses, bundled: they always travel together and always
     extend together. *)
@@ -109,10 +112,12 @@ Proof using wfΣ.
 Qed.
 
 Lemma whnf_cc {Δ Γ t} : ctx_change Δ Γ -> whnf Σ Γ t -> whnf Σ Δ t.
-Proof using wfΣ. intros [hc hw hb] h. exact (whnf_ctx hc hw hb h). Qed.
+Proof using wfΣ.
+  intros [hc hw hb] h. exact (whnf_ctx hc hw hb h). Qed.
 
 Lemma whne_cc {Δ Γ t} : ctx_change Δ Γ -> whne Σ Γ t -> whne Σ Δ t.
-Proof using wfΣ. intros [hc hw hb] h. exact (whne_ctx hc hw hb h). Qed.
+Proof using wfΣ.
+  intros [hc hw hb] h. exact (whne_ctx hc hw hb h). Qed.
 
 Lemma red_typed_cc {Δ Γ A t u} :
   ctx_change Δ Γ ->
@@ -379,7 +384,7 @@ Proof using wfΣ.
   (* --- cn_Case -------------------------------------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      hdecl hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hc2 IHc2 hbrs IHbrs Δ h.
+      hdecl hrel hret hside hbrty hret' hside' hbrty' hp IHp hc IHc hc2 IHc2 hbrs IHbrs Δ h.
     (* the predicate context, in the form [cumul_predicate] states it *)
     pose proof (csc_wf_inst_predctx hside) as wpred.
     pose proof (cbt_wf_inst_brctx hbrty) as wbrs.
@@ -510,14 +515,15 @@ Corollary conv_ctx_vass {Γ na na' A A' s pb t u B} :
   eq_binder_annot na na' ->
   lift_typing0 (typing Σ Γ) (j_vass na' A') ->
   Σ ;;; Γ |- A : tSort s ->
-  Σ ;;; Γ ⊢ A' ≤S[Cumul] A : tSort s ->
+  Σ ;;; Γ ⊢ A' ≤S[Conv] A : tSort s ->
   Σ ;;; Γ ,, vass na A ⊢ t ≤A[pb] u : B ->
   Σ ;;; Γ ,, vass na' A' ⊢ t ≤A[pb] u : B.
 Proof using wfΣ.
   intros w hna hj hA hcum d.
   eapply conv_ctx_change; [| | |exact d].
   - constructor; [now apply cumul_ctx_pb_refl|].
-    eapply all_decls_alpha_vass; [now symmetry|]. split; [exact hcum|exact hA].
+    eapply all_decls_alpha_vass; [now symmetry|].
+    split; [eapply cumulSpec0_change_pb; exact hcum|exact hA].
   - now apply All_local_env_snoc.
   - apply ctx_bodies_eq_snoc; [apply ctx_bodies_eq_refl|reflexivity].
 Qed.

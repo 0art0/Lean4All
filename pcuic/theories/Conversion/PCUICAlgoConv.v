@@ -36,7 +36,7 @@
         compare_term_typed Σ Γ pb T t u :=
           | irrelevant T      -> anything well typed
           | T = tProd na A B  -> compare the eta-expansions
-          | otherwise         -> compare_term Σ Σ pb t u
+          | otherwise         -> compare_term Σ Σ Conv t u
 
     with [compare_term] the existing untyped [eq_term_upto_univ_napp].  It is
     incomplete, and the counterexample is one node deep.  At a rigid inductive
@@ -231,7 +231,7 @@
     exposes a [tProd] or an inductive head for the eta rules, and closure
     under type conversion,
 
-        t ≤↑[pb] u : A  ->  A ≤↑[Cumul] B : tSort s  ->  t ≤↑[pb] u : B ,
+        t ≤↑[pb] u : A  ->  A ≤↑[Conv] B : tSort s  ->  t ≤↑[pb] u : B ,
 
     is left ADMISSIBLE, (O4).  This mirrors logrel-mltt, where the algorithmic
     system whnfs the type and closure under type conversion comes out of the
@@ -339,7 +339,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction
-     PCUICContextConversionTyp PCUICNormalLegacy.
+     PCUICContextConversionTyp.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -439,7 +443,16 @@ Inductive conv_spine (R : context -> term -> term -> term -> Type)
     S Γ (tProd na A B) (tSort s) ->
     R Γ a a' A ->
     conv_spine R S Γ (B {0 := a}) args args' T ->
-    conv_spine R S Γ (tProd na A B) (a :: args) (a' :: args') T.
+    conv_spine R S Γ (tProd na A B) (a :: args) (a' :: args') T
+(** A let in the telescope consumes no argument. The comparison is at the
+    type's universe, and the target sorting permits re-indexing a head at
+    the unfolded telescope. Both premises participate in the generic
+    induction/mapping machinery; no conversion oracle is introduced. *)
+| cs_let na b B U args args' T s :
+    R Γ (tLetIn na b B U) (U {0 := b}) (tSort s) ->
+    S Γ (U {0 := b}) (tSort s) ->
+    conv_spine R S Γ (U {0 := b}) args args' T ->
+    conv_spine R S Γ (tLetIn na b B U) args args' T.
 Scheme All for conv_spine.
 
 Lemma conv_spine_impl {R R' S Γ T args args' T'} :
@@ -684,20 +697,20 @@ with conv_whnf {cf : checker_flags}
    [cumul_Sort] in the specification is pinned the same way, so deriving the
    conclusion at [tSort S] from
    [typing Σ Γ (tSort s') (tSort S)] would need inversion on typing.  The
-   universe bound is the same content, stated so that (O3) closes by
-   [cumul_Sort] followed by [cumul_Cumul].  At [Conv] symmetry recovers the
-   bound for [s] from the one for [s'] by [leq_sort_super]. *)
+   universe equality is the same content, stated so that (O3) closes by
+   [cumul_Sort] followed by [cumul_Cumul].  Equality is preserved by
+   [Sort.super], so the same equality follows for [s]. *)
 | cd_Sort : forall s s' S,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     wf_sort Σ s -> wf_sort Σ s' -> wf_sort Σ S ->
-    compare_sort Σ pb s s' ->
-    compare_sort Σ Cumul (Sort.super s') S ->
+    compare_sort Σ Conv s s' ->
+    compare_sort Σ Conv (Sort.super s') S ->
     Σ ;;; Γ ⊢ tSort s ≤↓[pb] tSort s' : tSort S
 
 (* The mirror premise [lift_typing ... na' a' s1] is what symmetry needs and
    what [cumul_Prod] does not carry; see design note, section 7.
 
-   The conclusion type is [tSort S] under a universe bound, and NOT the pinned
+   The conclusion type is [tSort S] under a universe equality, and NOT the pinned
    [tSort (Sort.sort_of_product s1 s2)], for the reason spelled out at
    [cd_Sort] just above: a syntactically pinned sort index gives the comparison
    at one index and at no other, which refutes (O4), and (O4)'s case analysis
@@ -710,7 +723,7 @@ with conv_whnf {cf : checker_flags}
     lift_typing typing Σ Γ (j_vass_s na a s1) ->
     lift_typing typing Σ Γ (j_vass_s na' a' s1) ->
     wf_sort Σ (Sort.sort_of_product s1 s2) -> wf_sort Σ S ->
-    compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S ->
+    compare_sort Σ Conv (Sort.sort_of_product s1 s2) S ->
     Σ ;;; Γ ⊢ a ≤↑[Conv] a' : tSort s1 ->
     Σ ;;; Γ ,, vass na a ⊢ b ≤↑[pb] b' : tSort s2 ->
     Σ ;;; Γ ⊢ tProd na a b ≤↓[pb] tProd na' a' b' : tSort S
@@ -731,12 +744,12 @@ with conv_whnf {cf : checker_flags}
    ** Why the conclusion sort is NOT the sort the spine ends at
 
    The spine ends at [tSort s], the arity's own conclusion, and the rule
-   concludes at [tSort S] under [compare_sort Σ Cumul s S].  Pinning [S] to
+   concludes at [tSort S] under [compare_sort Σ Conv s S].  Pinning [S] to
    [s] would make the rule INCOMPLETE, not merely awkward to reason about:
    the type index of the checking layer is a weak head normal form of the
-   subject's type, and [type_Cumul] can have raised that sort, so [list nat]
-   is legitimately compared at [Type@{1}] while its arity ends at [Type@{0}].
-   Carrying the bound is the move [cd_Sort] already makes for exactly this
+   subject's type, and [type_Cumul] can replace that sort by a semantically
+   equal but syntactically different universe expression.
+   Carrying the equality is the move [cd_Sort] already makes for exactly this
    reason, and (O3) closes the gap between the two by [cumul_Cumul] over
    [cumul_Sort], the same way it closes [cd_Sort]. *)
 | cd_Ind : forall i u u' s S args args' mdecl idecl,
@@ -748,7 +761,7 @@ with conv_whnf {cf : checker_flags}
     conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤↑[Conv] v : A) (typing Σ) Γ
       (idecl.(ind_type)@[u]) args args' (tSort s) ->
     wf_sort Σ s -> wf_sort Σ S ->
-    compare_sort Σ Cumul s S ->
+    compare_sort Σ Conv s S ->
     typing Σ Γ (mkApps (tInd i u) args) (tSort S) ->
     typing Σ Γ (mkApps (tInd i u') args') (tSort S) ->
     Σ ;;; Γ ⊢ mkApps (tInd i u) args ≤↓[pb] mkApps (tInd i u') args' : tSort S
@@ -770,7 +783,7 @@ with conv_whnf {cf : checker_flags}
     conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤↑[Conv] v : A0) (typing Σ) Γ
       (type_of_constructor mdecl cdecl (i, k) u) args args' T ->
     typing Σ Γ A (tSort s) ->
-    Σ ;;; Γ ⊢ T ≤↑[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ T ≤↑[Conv] A : tSort s ->
     typing Σ Γ (mkApps (tConstruct i k u) args) A ->
     typing Σ Γ (mkApps (tConstruct i k u') args') A ->
     Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤↓[pb] mkApps (tConstruct i k u') args' : A
@@ -797,7 +810,7 @@ with conv_whnf {cf : checker_flags}
     only two typing premises would NOT map onto it, and (O3) would be left
     needing uniqueness of types.  Instead the rule carries the RE-INDEXING
     itself, algorithmically, exactly the way [cd_Sort] carries
-    [compare_sort Σ Cumul (Sort.super s') S] and concludes at [tSort S] rather
+    [compare_sort Σ Conv (Sort.super s') S] and concludes at [tSort S] rather
     than at the pinned sort; read the design note at [cd_Sort] above, this is
     the same move for the same reason.
 
@@ -817,7 +830,7 @@ with conv_whnf {cf : checker_flags}
     wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ mfix mfix' ->
     typing Σ Γ A (tSort s) ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤↑[Cumul] A : tSort s ->
+    Σ ;;; Γ ⊢ decl.(dtype) ≤↑[Conv] A : tSort s ->
     Σ ;;; Γ ⊢ tCoFix mfix idx ≤↓[pb] tCoFix mfix' idx : A
 
 (** ** conv_ne: the spine walk on neutrals, INFERRING the type.
@@ -910,6 +923,13 @@ with conv_ne {cf : checker_flags}
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
     let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (* A match is BLOCKED ON ITS SCRUTINEE only when the inductive is
+       relevant: at an irrelevant one the weak-head machine either fires
+       [wh_iota_irrel] or stops by [whne_tCase_irrel], neither of which looks
+       at the scrutinee, so such a match never reaches this layer through a
+       neutral scrutinee.  The premise mirrors [PCUICNormal.dn_whne_case] and
+       is what [whne_tCase] asks for. *)
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
     typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
     case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                          typing Σ Γ ci p ps mdecl idecl indices predctx ->
@@ -1187,7 +1207,7 @@ Section OpenStatements.
       wf Σ ->
       Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
       Σ ;;; Γ |- B : tSort s ->
-      Σ ;;; Γ ⊢ A ≤A[Cumul] B : tSort s ->
+      Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s ->
       Σ ;;; Γ ⊢ t ≤A[pb] u : B.
 
   (** (O5) Symmetry at [Conv].  Not a [Symmetric] instance: the relations are
@@ -1230,21 +1250,21 @@ Section OpenStatements.
      progress and (O1) at [whred1], and (O8) has to build [cc_red] derivations
      anyway. *)
 
-  (** (O6) [Conv] is contained in [Cumul].
+  (** (O6) Compatibility between the legacy [Conv] and [Cumul] tags.
 
       PROVED, in Conversion/PCUICAlgoConvProps.v as [conv_implies_cumul],
       under no hypothesis beyond [cf] and [Σ].  The paragraph below says what
       the proof is, not what is outstanding.  Upstream this is
       [eq_term_leq_term], a one-line [eq_term_upto_univ_impl].  Typed it is a
       mutual induction over [conv_mutrect] plus
-      [compare_sort Σ Conv ⊆ compare_sort Σ Cumul].  [cd_Ind] and
+      the common equality test on sorts. [cd_Ind] and
       [cd_Construct] cost nothing, since their universe premise is at [Conv]
       whatever [pb] is. *)
   Definition ConvImpliesCumulStatement :=
     forall (Σ : global_env_ext) Γ t u A,
       Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ t ≤A[Cumul] u : A.
 
-  (** (O7) The typed comparison contains the untyped one, on well-typed terms.
+  (** (O7) The typed comparison contains untyped equality on well-typed terms.
       This is the precise sense in which this development extends
       [compare_term] of PCUICEquality.v.  The converse is FALSE:
       [cd_eta_fun], [cd_eta_record] and [cd_PI] all relate terms with
@@ -1252,7 +1272,7 @@ Section OpenStatements.
   Definition UntypedImpliesTypedStatement :=
     forall (Σ : global_env_ext) Γ pb t u A,
       wf Σ -> Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
-      compare_term Σ Σ pb t u ->
+      compare_term Σ Σ Conv t u ->
       Σ ;;; Γ ⊢ t ≤A[pb] u : A.
 
   (** (O8) The hard direction.  Needs transitivity of the algorithmic
@@ -1385,10 +1405,10 @@ Section OpenStatements.
     forall (Σ : global_env_ext) Γ t A B,
       wf Σ -> whne Σ Γ t ->
       Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B ->
-      ∑ s, Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s.
+      ∑ s, Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s.
 
   (** The consequence, [cd_ne]'s obligation.  The comparison of the two types
-      is asked at [Cumul] because that is the side [cumul_Cumul] consumes; the
+      is asked at [Conv] because that is the side [cumul_Cumul] consumes; the
       statement above is universally quantified in [A] and [B], so instantiating
       it both ways gives the equality when it is wanted. *)
   Definition ConvTypeIndependenceStatement :=

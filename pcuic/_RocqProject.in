@@ -60,10 +60,20 @@ theories/PCUICValidity.v
 theories/Conversion/PCUICSortRelevance.v
 theories/Conversion/PCUICTypeShape.v
 theories/Conversion/PCUICNormalForms.v
+theories/Conversion/PCUICNormalFormEquality.v
 theories/Conversion/PCUICNormal.v
+theories/Conversion/PCUICNormalReduction.v
 theories/Conversion/PCUICNormalSound.v
+theories/Conversion/PCUICNormalReductionSound.v
+theories/Conversion/PCUICNormalSpine.v
 theories/Conversion/PCUICNormalHeadSound.v
 theories/Conversion/PCUICNormalInjectivity.v
+theories/Conversion/PCUICNormalRelevance.v
+theories/Conversion/PCUICNormalCaseRelevance.v
+theories/Conversion/PCUICNormalConversionTests.v
+theories/Conversion/PCUICNormalCaseConversionTests.v
+theories/Conversion/PCUICNormalCaseConsistency.v
+theories/Conversion/PCUICNormalFixTests.v
 theories/Conversion/PCUICNormalTests.v
 theories/Conversion/PCUICNormalLegacy.v
 theories/Conversion/PCUICAlgoConv.v
@@ -79,13 +89,18 @@ theories/Conversion/PCUICAlgoConvSound.v
 theories/Conversion/PCUICAlgoConvHybrid.v
 theories/Conversion/PCUICAlgoConvHybridRecord.v
 theories/Conversion/PCUICAlgoConvHybridSound.v
+theories/Conversion/PCUICAlgoConvHybridNormalization.v
 theories/Conversion/PCUICAlgoConvHybridCase.v
 theories/Conversion/PCUICAlgoConvHybridBeta.v
 theories/Conversion/PCUICAlgoConvHybridReduction.v
+theories/Conversion/PCUICAlgoConvHybridInjectivity.v
 theories/Conversion/PCUICAlgoConvHybridComplete.v
+theories/Conversion/PCUICAlgoConvHybridTrans.v
 theories/Conversion/PCUICAlgoConvHybridTests.v
 theories/Conversion/PCUICAlgoConvHybridSoundTests.v
+theories/Conversion/PCUICAlgoConvHybridNormalizationTests.v
 theories/Conversion/PCUICAlgoConvHybridBetaTests.v
+theories/Conversion/PCUICAlgoConvSpineTests.v
 theories/Conversion/PCUICSoundnessOf.v
 theories/Conversion/PCUICConvAssembly.v
 theories/Conversion/PCUICAlgoConvSymFix.v
@@ -126,6 +141,7 @@ theories/Conversion/PCUICSubstAudit.v
 # milestones files #
 
 theories/PCUICCumulTyping.v
+theories/PCUICTelescopeWf.v
 theories/PCUICTelescopeChain.v
 theories/PCUICCanonicity.v
 theories/PCUICConsistency.v

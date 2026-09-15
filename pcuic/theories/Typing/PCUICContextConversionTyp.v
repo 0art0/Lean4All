@@ -469,7 +469,7 @@ Proof using wfΣ.
     eapply type_Cumul.
     + exact (type_Rel Σ Γ' n decl' w hnth').
     + exact (cc_lift_typing w hlt hty).
-    + exact (cc_lift_cumul w hlt hcum).
+    + eapply cumulSpec0_change_pb. exact (cc_lift_cumul w hlt hcum).
 
   (* T2. type_Sort *)
   - intros Γ s wfΓ hs Γ' h w.
@@ -749,7 +749,7 @@ Proof using wfΣ.
     destruct (cumul_decls_body hd hbody) as [body' [hbody' hcb]].
     eapply cumul_Cumul.
     2: exact (cc_lift_typing w hlt hty).
-    2: exact (cc_lift_cumul w hlt hcum).
+    2: { eapply cumulSpec0_change_pb. exact (cc_lift_cumul w hlt hcum). }
     eapply cumul_Trans.
     + exact (wf_local_closed_context (Σ := Σ) w).
     + exact (cumul_rel typing Σ Γ' pb i body' decl' w hnth' hbody').

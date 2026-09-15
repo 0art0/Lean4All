@@ -117,7 +117,11 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
-     PCUICReduction PCUICGlobalEnv PCUICSN PCUICIotaTyping
+     PCUICReduction PCUICGlobalEnv PCUICSN PCUICIotaTyping.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
      PCUICNormalLegacy PCUICAlgoConv PCUICWhnfProgress
      PCUICOpenStatements.
 
@@ -264,8 +268,23 @@ Inductive irrel_block {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
     irrel_block Σ Γ (tApp (mkApps (tFix mfix idx) args) a)
 
 | ib_app f a : irrel_block Σ Γ f -> irrel_block Σ Γ (tApp f a)
-| ib_case_c ci p c brs : irrel_block Σ Γ c -> irrel_block Σ Γ (tCase ci p c brs)
+(** As in [whb_case_c], the congruence walks into the scrutinee only at a
+    RELEVANT match: at an irrelevant one the match itself is what is stuck,
+    and the scrutinee is not looked at. *)
+| ib_case_c ci p c brs :
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+    irrel_block Σ Γ c -> irrel_block Σ Γ (tCase ci p c brs)
 | ib_proj_c pr c : irrel_block Σ Γ c -> irrel_block Σ Γ (tProj pr c)
+(** An IRRELEVANT match whose deep test rejects.  [whb_case_irrel] reports
+    every irrelevant match as blocked, because progress has no typing to
+    decide it with; with a typing derivation the match either fires or is
+    stuck exactly here, which is [whne_tCase_irrel]. *)
+| ib_case_irrel ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
+    deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
+    deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
+    normal_form_eqb Σ nl nr = false ->
+    irrel_block Σ Γ (tCase ci p c brs)
+
 (** The two premises [whb_fix_arg] carries are kept here as well: without them
     the spine [args ++ [a]] is not known to have its structural argument in
     last position, which is what makes the whole application neutral. *)
@@ -332,16 +351,19 @@ Proof using Type. reflexivity. Qed.
 Lemma irrel_block_whne {Γ t} : irrel_block Σ Γ t -> forall l, whne Σ Γ (mkApps t l).
 Proof using Type.
   induction 1 as [mfix idx args a narg fn T hu hlen hw ht hi
-                 |f a _ ih|ci p c brs _ ih|pr c _ ih
+                 |f a _ ih|ci p c brs hrel _ ih|pr c _ ih
+                 |ci p c brs d nl nr hl hr hne
                  |mfix idx args a narg fn hu hlen _ ih]; intro l.
   - rewrite mkApps_snoc_app.
     eapply whne_tFix_irrel; [exact hu| |exact hw|exact ht|exact hi].
     now apply nth_error_snoc_app.
   - exact (ih (a :: l)).
   - apply whne_mkApps_nonfix; [|apply isFixApp_tCase].
-    apply whne_tCase. exact (ih []).
+    apply (whne_tCase _ _ _ _ _ _ hrel). exact (ih []).
   - apply whne_mkApps_nonfix; [|apply isFixApp_tProj].
     apply whne_tProj. exact (ih []).
+  - apply whne_mkApps_nonfix; [|apply isFixApp_tCase].
+    exact (whne_tCase_irrel _ _ _ _ _ _ d nl nr hl hr hne).
   - rewrite mkApps_snoc_app.
     eapply whne_tFix_stuck; [exact hu| |exact (ih [])].
     now apply nth_error_snoc_app.
@@ -436,6 +458,24 @@ Definition fix_fires {cf} (Σ : global_env_ext) : Type :=
     (∑ v, Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a ⇝w v)
     + (∑ T, (Σ ;;; Γ |- a : T) × is_irrelevant typing Σ Γ T).
 
+(** The irrelevant match.  Missing: that a well typed match on an IRRELEVANT
+    inductive is a singleton elimination, so that its typing derivation
+    assembles into an [irrelevant_case_data]; with that, the deep test decides
+    it, by [PCUICNormal.decide_irrelevant_case].  This is the same kind of
+    residue as [case_ctor_fires]: what an inversion of the [tCase]'s typing
+    plus the singleton condition on an [SProp] inductive supply.  It is stated
+    with the data existential rather than as a [whne], so that the blocked
+    outcome stays the syntactic [irrel_block]. *)
+Definition case_irrel_fires {cf} (Σ : global_env_ext) : Type :=
+  forall Γ ci p c brs A,
+    inductive_relevance Σ ci.(ci_ind) <> Some Relevant ->
+    Σ ;;; Γ |- tCase ci p c brs : A ->
+    (∑ v, Σ ;;; Γ |- tCase ci p c brs ⇝w v)
+    + (∑ (d : irrelevant_case_data Σ Γ ci p c brs) nl nr,
+         deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort)
+         × deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort)
+         × (normal_form_eqb Σ nl nr = false)).
+
 (* ========================================================================== *)
 (** * 5. A well typed blocked term steps                                      *)
 (* ========================================================================== *)
@@ -446,6 +486,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hProd : no_type_former_at_prod Σ)
         (hInd : no_junk_at_ind Σ)
         (hCase : case_ctor_fires Σ)
+        (hCaseIrrel : case_irrel_fires Σ)
         (hProj : proj_ctor_fires Σ)
         (hFix : fix_fires Σ).
 
@@ -508,10 +549,10 @@ Qed.
 Theorem whblocked_typed {Γ t} (hb : whblocked (Σ := Σ) Γ t) :
   forall A, Σ ;;; Γ |- t : A ->
   (∑ v, Σ ;;; Γ |- t ⇝w v) + irrel_block Σ Γ t.
-Proof using wfΣ hProd hInd hCase hProj hFix.
-  induction hb as [f a hs|ci p c brs hw hn|pr c hw hn
+Proof using wfΣ hProd hInd hCase hCaseIrrel hProj hFix.
+  induction hb as [f a hs|ci p c brs hrel hw hn|ci p c brs hirr|pr c hw hn
                   |mfix idx args a narg fn hu hlen hw hn
-                  |f a hb ih|ci p c brs hb ih|pr c hb ih
+                  |f a hb ih|ci p c brs hrel hb ih|pr c hb ih
                   |mfix idx args a narg fn hu hlen hb ih];
     intros A ht.
 
@@ -526,6 +567,12 @@ Proof using wfΣ hProd hInd hCase hProj hFix.
     + destruct (hCase _ _ _ _ _ _ _ _ _ ht) as [v hv].
       left. now exists v.
     + left. eexists. now eapply wh_cofix_case.
+
+  - (* whb_case_irrel: the typed decision progress could not make *)
+    destruct (hCaseIrrel _ _ _ _ _ _ hirr ht)
+      as [[v hv]|(d & nl & nr & hl & hr & hne)].
+    + left. now exists v.
+    + right. now eapply ib_case_irrel.
 
   - (* whb_proj *)
     destruct (inversion_Proj ht)
@@ -551,8 +598,8 @@ Proof using wfΣ hProd hInd hCase hProj hFix.
     destruct (inversion_Case ht)
       as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
     destruct (ih _ hc) as [[v hv]|hi].
-    + left. eexists. now apply wh_case.
-    + right. now apply ib_case_c.
+    + left. eexists. now eapply wh_case.
+    + right. now eapply ib_case_c.
 
   - (* whb_proj_c *)
     destruct (inversion_Proj ht)
@@ -588,23 +635,28 @@ Context {cf : checker_flags} {no : normalizing_flags}
 Context (hProd : no_type_former_at_prod Σ)
         (hInd : no_junk_at_ind Σ)
         (hCase : case_ctor_fires Σ)
+        (hCaseIrrel : case_irrel_fires Σ)
         (hProj : proj_ctor_fires Σ)
         (hFix : fix_fires Σ).
 
 (** (O1) at [whred1], as Conversion/PCUICWhnfProgress.v states it. *)
 Context (hSR : whred1_subject_reduction (Σ := Σ)).
 
+(** Termination reads the strategy through [red1], and [wh_iota_irrel] maps
+    onto [red_iota_irrel] only through the deep comparison bridge. *)
+Context (hDeepSound : DeepTypeComparisonSound Σ).
+
 Lemma red_typed_normalize_whnf {Γ A t} :
   Acc (whred1_flip (Σ := Σ) Γ) t ->
   Σ ;;; Γ |- t : A ->
   ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
-Proof using wfΣ hProd hInd hCase hProj hFix hSR.
+Proof using wfΣ hProd hInd hCase hCaseIrrel hProj hFix hSR.
   intro acc. revert A. induction acc as [t _ ih]. intros A ht.
   destruct (whnf_or_step (wfΣ := wfΣ) Γ t) as [[hw|[v hv]]|hb].
   - exists t. now split; [constructor|].
   - destruct (ih v (sq hv) A (hSR _ _ _ _ ht hv)) as (u & hu & hnu).
     exists u. split; [|exact hnu]. econstructor; eassumption.
-  - destruct (whblocked_typed hProd hInd hCase hProj hFix hb _ ht)
+  - destruct (whblocked_typed hProd hInd hCase hCaseIrrel hProj hFix hb _ ht)
       as [[v hv]|hi].
     + destruct (ih v (sq hv) A (hSR _ _ _ _ ht hv)) as (u & hu & hnu).
       exists u. split; [|exact hnu]. econstructor; eassumption.
@@ -617,9 +669,9 @@ Qed.
 Theorem red_typed_to_whnf_whnf {Γ A t} :
   Σ ;;; Γ |- t : A ->
   ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
-Proof using wfΣ normΣ hProd hInd hCase hProj hFix hSR.
+Proof using wfΣ normΣ hProd hInd hCase hCaseIrrel hProj hFix hSR hDeepSound.
   intro ht. eapply red_typed_normalize_whnf; [|exact ht].
-  apply whred1_wf. econstructor; eassumption.
+  apply (whred1_wf hDeepSound). econstructor; eassumption.
 Qed.
 
 End Normalize.
@@ -653,7 +705,10 @@ Theorem no_block_refutes_iota Γ ci p ind k u args brs A :
   Σ ;;; Γ |- tCase ci p (mkApps (tConstruct ind k u) args) brs : A -> False.
 Proof using wfΣ hNoBlock.
   intro ht. eapply hNoBlock; [exact ht|].
-  apply whb_case; [apply whnf_tConstruct|].
+  destruct (inductive_relevance Σ ci.(ci_ind)) as [r|] eqn:hr.
+  1: destruct r.
+  2,3: apply whb_case_irrel; rewrite hr; discriminate.
+  apply whb_case; [exact hr|apply whnf_tConstruct|].
   now apply (value_not_whne (f := tConstruct ind k u)).
 Qed.
 
@@ -669,7 +724,10 @@ Theorem no_block_refutes_cofix Γ ci p mfix idx args brs A :
   Σ ;;; Γ |- tCase ci p (mkApps (tCoFix mfix idx) args) brs : A -> False.
 Proof using wfΣ hNoBlock.
   intro ht. eapply hNoBlock; [exact ht|].
-  apply whb_case; [apply whnf_tCoFix|].
+  destruct (inductive_relevance Σ ci.(ci_ind)) as [r|] eqn:hr.
+  1: destruct r.
+  2,3: apply whb_case_irrel; rewrite hr; discriminate.
+  apply whb_case; [exact hr|apply whnf_tCoFix|].
   now apply (value_not_whne (f := tCoFix mfix idx)).
 Qed.
 

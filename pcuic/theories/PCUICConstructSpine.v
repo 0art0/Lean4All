@@ -85,7 +85,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICClosed
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
      PCUICCasePredicate
-     PCUICSortRelevance PCUICTypeShape
+     PCUICSortRelevance PCUICTypeShape.
+(** [PCUICNormal] (through [PCUICNormalCaseRelevance]) first: both it and
+    [PCUICNormalLegacy] define [whnf], [whne] and [whred1], and this file is
+    about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalCaseRelevance.
+From MetaRocq.PCUIC Require Import
      PCUICNormalLegacy PCUICAlgoConv PCUICWhnfProgress PCUICNoBlock
      PCUICOpenStatements
      PCUICValidityFull.
@@ -119,7 +124,7 @@ Inductive construct_app_type {cf} (Σ : global_env_ext) (Γ : context)
 | cat_cumul args A B s :
     construct_app_type Σ Γ ind k u args A ->
     Σ ;;; Γ |- B : tSort s ->
-    @cumulSpec0 _ typing Σ Γ Cumul A B (tSort s) ->
+    @cumulSpec0 _ typing Σ Γ Conv A B (tSort s) ->
     construct_app_type Σ Γ ind k u args B.
 Arguments cat_decl {cf Σ Γ ind k u} [mdecl idecl cdecl].
 Arguments cat_app {cf Σ Γ ind k u} [args na A B s a].
@@ -833,8 +838,18 @@ Proof using wfΣ hsp hinj hIrrelFires.
      longer escapes: it steps too.  Building that step needs the rule's own
      conversion premise between the lifted case type and the branch type,
      which [inversion_Case] does not supply, so it is named. *)
-  destruct (relevance_dichotomy hc) as [hrel|hirr];
-    [|eapply hIrrelFires; [exact isdecl|exact hc|exact hirr]].
+  (* The split is now the OPERATIONAL one the rules select on, read off the
+     declaration rather than off a sorting of the scrutinee's type; the
+     semantic relevance each rule also carries comes back from it through
+     [case_inductive_relevance]. *)
+  pose proof (hlook := inductive_relevance_declared (wfΣ := wfΣ) isdecl).
+  destruct (case_inductive_relevance (wfΣ := wfΣ) idecl.(ind_relevance) isdecl
+              (typing_wf_local hc) hside hlook) as (ss & hss & hsr).
+  destruct idecl.(ind_relevance) eqn:eir; try rewrite eir in hlook.
+  2:{ eapply hIrrelFires; [exact isdecl|exact hc|exists ss; exact (hss, hsr)]. }
+  assert (hrel : is_relevant typing Σ Γ
+            (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)))
+    by (exists ss; exact (hss, hsr)).
   (* the spine *)
   destruct (construct_ind_ind_eq hsp hinj hc) as [-> cs].
   (* the declaration the derivation used is the one [type_Case] used *)

@@ -26,7 +26,7 @@
     [cumul_Prod] also uses.  Note that
     [match goal] backtracks over hypotheses, so several premises of the same
     shape in one constructor (e.g. [cumul_Cumul]'s two [cumulSpec0] premises,
-    at [pb] and at [Cumul]) are disambiguated by unification of [apply], not
+    at [pb] and at [Conv]) are disambiguated by unification of [apply], not
     by the order of the [first] alternatives.  A new premise form is the only
     thing that costs a new [*_conj] helper plus a new [conj_step] alternative.
 
@@ -1007,7 +1007,7 @@ End ConjMapHelpers.
         [All3], [cumul_predicate], [cumul_branches], [cumul_mfixpoint]);
       - non-recursive side conditions are passed through verbatim.
     The new content w.r.t. the existing principles is:
-      - [X_Cumul] receives [Pcumul Γ Cumul A B (tSort s)];
+      - [X_Cumul] receives [Pcumul Γ Conv A B (tSort s)];
       - every [cumulSpec0] hypothesis that stores a [typing] derivation also
         receives the corresponding [Ptyping] fact.
     One premise is handed over that no constructor carries: the four fixpoint
@@ -1210,7 +1210,7 @@ Section CombinedInd.
     (forall Γ t A B s,
         Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
         Σ ;;; Γ |- B : tSort s -> Ptyping Γ B (tSort s) ->
-        cumulT Γ Cumul A B (tSort s) -> Pcumul Γ Cumul A B (tSort s) ->
+        cumulT Γ Conv A B (tSort s) -> Pcumul Γ Conv A B (tSort s) ->
         Ptyping Γ t B) ->
 
   (* ---------------------------------------------------------------- *)
@@ -1235,11 +1235,11 @@ Section CombinedInd.
         Pcumul Γ pb t t A) ->
 
     (* C4. cumul_Cumul -- two recursive conversion premises (one at [pb], one
-       at [Cumul]) plus the typing of the new type. *)
+       at [Conv]) plus the typing of the new type. *)
     (forall Γ pb t u A B s,
         cumulT Γ pb t u A -> Pcumul Γ pb t u A ->
         Σ ;;; Γ |- B : tSort s -> Ptyping Γ B (tSort s) ->
-        cumulT Γ Cumul A B (tSort s) -> Pcumul Γ Cumul A B (tSort s) ->
+        cumulT Γ Conv A B (tSort s) -> Pcumul Γ Conv A B (tSort s) ->
         Pcumul Γ pb t u B) ->
 
     (* C5. cumul_Ind *)
@@ -1264,7 +1264,7 @@ Section CombinedInd.
     (* C7. cumul_Sort *)
     (forall Γ pb s s',
         wflP Γ -> wf_sort Σ s -> wf_sort Σ s' ->
-        compare_sort Σ pb s s' ->
+        compare_sort Σ Conv s s' ->
         Pcumul Γ pb (tSort s) (tSort s') (tSort (Sort.super s'))) ->
 
     (* C8. cumul_Const *)

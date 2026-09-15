@@ -56,7 +56,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec
-     PCUICValidity PCUICValidityFull PCUICIndSpine PCUICRecordEta
+     PCUICValidity PCUICValidityFull PCUICIndSpine PCUICRecordEta.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import
      PCUICAlgoConv PCUICAlgoConvSound PCUICOpenStatements
      PCUICValidityProj.
 
@@ -77,7 +79,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
         (hRelIdx : relevance_indices_independent Σ)
-        (hIotaIdx : iota_irrel_indices_independent Σ).
+        (hIotaIdx : iota_irrel_indices_independent Σ)
+        (** [wh_iota_irrel] guards on the deep test and [cumul_iota_irrel] on
+            a declarative conversion; this maps one onto the other. *)
+        (hDeepSound : DeepTypeComparisonSound Σ).
 
 (** (O10)'s two telescope facts, about the shape of a record constructor's
     type; neither mentions the eta-expanded term. *)
@@ -121,7 +126,7 @@ Definition validity_proj_of : @ValidityProjStatement cf Σ :=
     first projection of the mutual induction, verbatim. *)
 Definition algo_impl_spec_check_of : AlgoImpliesSpecCheckStatement Σ :=
   fun Γ pb t u A =>
-    (@algo_impl_spec_all cf Σ wfΣ hBeta hRelIdx hIotaIdx
+    (@algo_impl_spec_all cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound
        hIndSpine hRecordEta hCtorSpine hO14 Γ pb).1 t u A.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v: the
@@ -129,7 +134,7 @@ Definition algo_impl_spec_check_of : AlgoImpliesSpecCheckStatement Σ :=
     which component is read off, which is why they are discharged together. *)
 Definition algo_impl_spec_whnf_of : AlgoImpliesSpecWhnfStatement Σ :=
   fun Γ pb t u A =>
-    (@algo_impl_spec_all cf Σ wfΣ hBeta hRelIdx hIotaIdx
+    (@algo_impl_spec_all cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound
        hIndSpine hRecordEta hCtorSpine hO14 Γ pb).2.1 t u A.
 
 End SoundnessAt.

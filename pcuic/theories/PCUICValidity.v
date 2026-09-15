@@ -138,7 +138,7 @@ Proof.
   eapply type_Cumul.
   - exact (type_LetIn Σ Γ na b b_ty T (tSort s) hj hT).
   - exact (type_Sort Σ Γ s wfΓ wfs).
-  - exact (cumul_zeta typing Σ Γ Cumul na b_ty (tSort s) b (tSort (Sort.super s))
+  - exact (cumul_zeta typing Σ Γ _ na b_ty (tSort s) b (tSort (Sort.super s))
              _ hj (type_Sort Σ (Γ ,, vdef na b b_ty) s wfΓ' wfs)
              (type_Sort Σ (Γ ,, vdef na b b_ty) (Sort.super s) wfΓ'
                 (wf_sort_super wfs))).
@@ -530,16 +530,16 @@ Proof.
   { constructor.
     - exact (cumul_ctx_pb_refl wfΓ).
     - eapply all_decls_alpha_vass; [exact (eq_sym hna)|].
-      split; [exact (cumul_Sym typing Σ Γ Cumul ty ty' (tSort s) hcv)|exact hty]. }
+      split; [exact (cumul_Sym typing Σ Γ _ ty ty' (tSort s) hcv)|exact hty]. }
   pose proof (context_cumulativity_typing hctx wfΓ' ht') as ht''.
   pose proof (context_cumulativity_typing hctx wfΓ' hcod) as hcod'.
   eapply type_Cumul.
   - exact (type_Lambda Σ Γ na' ty' t' codom (lift_sorting_forget_univ hj') ht'').
   - exact (type_Prod Σ Γ na ty codom s s2 hj hcod).
-  - exact (cumul_Prod typing Σ Γ Cumul na' na ty' ty codom codom s s2
+  - exact (cumul_Prod typing Σ Γ _ na' na ty' ty codom codom s s2
              (eq_sym hna) hj'
              (cumul_Sym typing Σ Γ Conv ty ty' (tSort s) hcv)
-             (cumul_Refl typing Σ (Γ ,, vass na' ty') Cumul codom (tSort s2) hcod')).
+             (cumul_Refl typing Σ (Γ ,, vass na' ty') Conv codom (tSort s2) hcod')).
 Qed.
 
 Lemma cumul_LetIn_right {Γ na na' t t' ty ty' codom s s2 u'} :
@@ -558,9 +558,8 @@ Proof.
   intros hna hj hcvt hcvty ht ht' hty hty' hu' hcod.
   pose proof (typing_wf_local hty) as wfΓ.
   pose proof (typing_wf_sort wfΣ hcod) as wfs2.
-  (* [ty ≤s[Cumul] ty'], the [Cumul] reading of the type premise *)
-  pose proof (cumul_Sym typing Σ Γ Cumul ty' ty (tSort s)
-                (cumul_Sym typing Σ Γ Conv ty ty' (tSort s) hcvty)) as hcvty_c.
+  (* The type premise already is a conversion. *)
+  pose proof hcvty as hcvty_c.
   pose proof (type_Cumul Σ Γ t ty ty' s ht hty' hcvty_c) as ht_ty'.
   pose proof (type_Cumul Σ Γ t' ty ty' s ht' hty' hcvty_c) as ht'_ty'.
   (* [t' ≤s[Conv] t] re-indexed from [ty] to [ty'] *)
@@ -580,22 +579,22 @@ Proof.
     - exact (cumul_ctx_pb_refl wfΓ).
     - eapply all_decls_alpha_vdef; [exact (eq_sym hna)| |].
       + split; [exact hcvt'|exact ht_ty'].
-      + split; [exact (cumul_Sym typing Σ Γ Cumul ty ty' (tSort s) hcvty)|exact hty]. }
+      + split; [exact (cumul_Sym typing Σ Γ _ ty ty' (tSort s) hcvty)|exact hty]. }
   pose proof (context_cumulativity_typing hctx wfΓ' hu') as hu''.
   pose proof (context_cumulativity_typing hctx wfΓ' hcod) as hcod'.
   eapply type_Cumul.
   - exact (type_LetIn Σ Γ na' t' ty' u' codom (lift_sorting_forget_univ hj') hu'').
   - exact (type_LetIn_sort (lift_sorting_forget_univ hj) hcod).
-  - eapply (cumul_Cumul typing Σ Γ Cumul _ _ (tLetIn na' t' ty' (tSort s2)) (tSort s2)
+  - eapply (cumul_Cumul typing Σ Γ _ _ _ (tLetIn na' t' ty' (tSort s2)) (tSort s2)
               (Sort.super s2)).
-    + exact (cumul_LetIn typing Σ Γ Cumul na' na t' t ty' ty (tSort s2) s _
+    + exact (cumul_LetIn typing Σ Γ _ na' na t' t ty' ty (tSort s2) s _
                codom codom
                (eq_sym hna) hj' hcvt'
                (cumul_Sym typing Σ Γ Conv ty ty' (tSort s) hcvty)
                (type_Sort Σ (Γ ,, vdef na' t' ty') s2 wfΓ' wfs2)
                (cumul_Refl typing Σ (Γ ,, vdef na' t' ty') Conv codom (tSort s2) hcod')).
     + exact (type_Sort Σ Γ s2 wfΓ wfs2).
-    + exact (cumul_zeta typing Σ Γ Cumul na' ty' (tSort s2) t' (tSort (Sort.super s2))
+    + exact (cumul_zeta typing Σ Γ _ na' ty' (tSort s2) t' (tSort (Sort.super s2))
                _ (lift_sorting_forget_univ hj')
                (type_Sort Σ (Γ ,, vdef na' t' ty') s2 wfΓ' wfs2)
                (type_Sort Σ (Γ ,, vdef na' t' ty') (Sort.super s2) wfΓ'

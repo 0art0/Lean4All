@@ -313,7 +313,7 @@ Proof using wfΣ.
   - intros hall. apply IH; [|assumption].
     eapply type_Cumul; [exact hf| |].
     + exact (substitution_let (Γ := Γ) ht).
-    + exact (@cumul_zeta cf typing Σ Γ Cumul _ _ _ _ (tSort s) _ hj ht
+    + exact (@cumul_zeta cf typing Σ Γ Conv _ _ _ _ (tSort s) _ hj ht
                (type_Sort Σ _ s (typing_wf_local ht) (typing_wf_sort wfΣ ht))).
 Qed.
 
@@ -473,7 +473,7 @@ End RecordEta.
 Section CtorSpineShape.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** One [Cumul] conversion step BETWEEN TYPES.  This file made that
+(** One [Conv] conversion step BETWEEN TYPES.  This file made that
     restriction locally first, on the observation that [ct_conv], the only rule
     of [ctor_spine_type] that converts, always carries a SORT index, its two
     sides being types.  [cstep] of Conversion/PCUICSortRelevance.v now carries
@@ -481,7 +481,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     below is the identity; the name is kept because the statements of this file
     read better with it. *)
 Definition sort_cstep (Γ : context) (X Y : term) : Type :=
-  ∑ s, @cumulSpec0 cf typing Σ Γ Cumul X Y (tSort s).
+  ∑ s, @cumulSpec0 cf typing Σ Γ Conv X Y (tSort s).
 
 Lemma sort_cstep_cstep {Γ X Y} : sort_cstep Γ X Y -> cstep Σ Γ X Y.
 Proof using Type. intros [s h]. exists s. exact h. Qed.

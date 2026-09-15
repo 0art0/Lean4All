@@ -32,7 +32,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICClosedTyp
      PCUICWfUniverses PCUICCumulTyping PCUICValidityProj PCUICValidity PCUICValidityFull
-     PCUICSN PCUICNormalLegacy
+     PCUICSN.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy
      PCUICSortRelevance
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICWhnfProgress
      PCUICNoBlock PCUICAlgoConvRename PCUICAlgoConvSymFix PCUICSubstAudit
@@ -59,11 +63,20 @@ Context (hBeta : beta_obligation Σ)
         (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ).
 
+(** The deep-layer hypotheses the irrelevant match brings: consistency of the
+    test (which separates [wh_iota_irrel] from [whne_tCase_irrel]), its
+    soundness for the declarative conversion, and its transport along a
+    context change and along a renaming.  See
+    Conversion/PCUICNormalLegacy.v. *)
+Context (hTest : IrrelevantCaseTestConsistent Σ)
+        (hDeepSound : DeepTypeComparisonSound Σ)
+        (hDCR : DeepCaseDataRename Σ).
+
 (** (O1) at [whred1], which is what [red_typed_to_whnf] consumes.  It is NOT
     assumed: Conversion/PCUICWhredSR.v proves it from exactly the four
     hypotheses just above, so it is derived. *)
 Let hSR : whred1_subject_reduction (Σ := Σ) :=
-  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx.
+  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx hDeepSound.
 
 (** What a well typed BLOCKED term is.  [whnf_or_step] leaves that third
     outcome open because it is typing free; the blocked shapes are either ill
@@ -79,6 +92,7 @@ Let hSR : whred1_subject_reduction (Σ := Σ) :=
 Context (hProd : no_type_former_at_prod Σ)
         (hInd : no_junk_at_ind Σ)
         (hCase : case_ctor_fires Σ)
+        (hCaseIrrel : case_irrel_fires Σ)
         (hProj : proj_ctor_fires Σ)
         (hFix : fix_fires Σ).
 
@@ -158,12 +172,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -179,8 +193,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     Conversion/PCUICAlgoConvType.v at this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel gaps hSort hRelUniq hArityReach
-      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+    @conv_type_conv cf Σ wfΣ hrel hTest gaps hSort hRelUniq hArityReach
+      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -204,7 +218,7 @@ Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).
     substituted terms, its product premise carrying the codomain comparison,
     which is exactly why it goes through. *)
 Definition hAppTy : @AppTyStatement cf Σ :=
-  @app_ty_derivable cf Σ wfΣ hrel gaps hO3A hO8Ty hSort.
+  @app_ty_derivable cf Σ wfΣ hrel hTest gaps hO3A hO8Ty hSort.
 
 Context (hProjTy : SymProjTyStatement Σ).
 
@@ -266,17 +280,17 @@ Context (hRefl : AlgoReflStatement Σ).
     the reflexive sequence. *)
 Lemma red_typed_whnf_refl {Γ T t u} :
   whnf Σ Γ t -> red_typed typing Σ Γ T t u -> t = u.
-Proof using wfΣ hrel.
+Proof using wfΣ hrel hTest hDeepSound hDCR hCaseIrrel.
   intros w h. depelim h; [reflexivity|].
-  exfalso. eapply (whnf_whred1 (hrel := hrel)); eassumption.
+  exfalso. eapply (whnf_whred1 (hrel := hrel) (hTest := hTest)); eassumption.
 Qed.
 
 (** The weak head normal form of a well typed term, as the [red_typed]
     sequence [cc_red] and [cnw_red] consume. *)
 Lemma whnf_of {Γ A t} :
   Σ ;;; Γ |- t : A -> ∑ u, red_typed typing Σ Γ A t u × whnf Σ Γ u.
-Proof using wfΣ normΣ hSR hProd hInd hCase hProj hFix.
-  exact (red_typed_to_whnf_whnf hProd hInd hCase hProj hFix hSR).
+Proof using wfΣ normΣ hSR hProd hInd hCase hCaseIrrel hProj hFix hDeepSound.
+  exact (red_typed_to_whnf_whnf hProd hInd hCase hCaseIrrel hProj hFix hSR hDeepSound).
 Qed.
 
 (** Reflexivity of the checking layer at a TYPE.  This is what [cn_Rel] and
@@ -288,7 +302,7 @@ Qed.
     type.  The normalisation is inside the recursion [hRefl] stands for. *)
 Lemma algo_refl {Γ A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ ⊢ A ≤A[Conv] A : tSort s.
-Proof using hRefl.
+Proof using hRefl hTest hDeepSound hDCR hCaseIrrel.
   intro h. exact (hRefl _ _ _ h).
 Qed.
 
@@ -301,7 +315,7 @@ Qed.
 Lemma algo_refl_term (hO2 : @Whred1CumulSpecStatement cf) {Γ t A s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- t : A ->
   Σ ;;; Γ ⊢ t ≤A[Conv] t : A.
-Proof using hRefl.
+Proof using hRefl hTest hDeepSound hDCR hCaseIrrel.
   intros hA ht. exact (hRefl _ _ _ ht).
 Qed.
 
@@ -309,7 +323,7 @@ Qed.
 Lemma conv_check_typed {Γ pb A B S} :
   Σ ;;; Γ ⊢ A ≤A[pb] B : tSort S ->
   (Σ ;;; Γ |- A : tSort S) × (Σ ;;; Γ |- B : tSort S).
-Proof using wfΣ gaps hO3A.
+Proof using wfΣ gaps hO3A hTest hDeepSound hDCR hCaseIrrel.
   intro h.
   exact (cumulSpec0_typing Σ wfΣ gaps Γ pb A B (tSort S) (hO3A _ _ _ _ _ h)).
 Qed.
@@ -368,7 +382,7 @@ Lemma conv_check_mkApps_tInd_inv {Γ pb i univ args u S} :
                 × conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤A[Conv] v : A)
                     (typing Σ) Γ (idecl.(ind_type)@[univ]) args args' (tSort s))
            + is_irrelevant typing Σ Γ (tSort S)).
-Proof using wfΣ hrel.
+Proof using wfΣ hrel hTest hDeepSound hDCR hCaseIrrel.
   intro h. apply cc_red_inv in h as (t' & u' & rt & wt & ru & wu & hd).
   assert (e : mkApps (tInd i univ) args = t')
     by (eapply red_typed_whnf_refl; [apply whnf_tInd|exact rt]).
@@ -395,7 +409,8 @@ Lemma conv_sym_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      ∑ B s, (Σ ;;; Γ ⊢ u ~W[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s)).
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap
+      hTest hDeepSound hDCR hCaseIrrel.
   revert Γ pb.
   apply (conv_mutrect cf typing Σ
     (fun Γ pb t u A _ => pb = Conv -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A)
@@ -470,7 +485,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   (* --- cd_Sort: the universe bound recomposes through [compare_sort_super] *)
   - intros Γ pb s s' S wfΓ ws ws' wS cs cS e. subst pb.
     eapply cd_Sort; [exact wfΓ|exact ws'|exact ws|exact wS|now symmetry|].
-    etransitivity; [exact (compare_sort_super Σ Conv s s' cs)|exact cS].
+    etransitivity; [exact (compare_sort_super Σ s s' cs)|exact cS].
 
   (* --- cd_Prod: the mirror premise supplies the swapped domain judgement,
          and (O12) moves the codomain to the other binder ----------------- *)
@@ -479,7 +494,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     eapply cd_Prod;
       [now symmetry|exact hj'|exact hj|exact wP|exact wS|exact cS
       |exact (IHa eq_refl)|].
-    eapply conv_ctx_vass.
+    eapply (conv_ctx_vass).
     + exact (typing_wf_local (unlift_TypUniv hj)).
     + exact hna.
     + exact (lift_sorting_forget_univ hj').
@@ -533,8 +548,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
     eapply cd_CoFix;
       [exact hnth'|exact wfΓ|exact hg'|exact hg|exact hty'|exact hbod'
       |exact hty|exact hbod|exact hwf'|exact hwf| | |].
-    + eapply (cumul_mfixpoint_swap gaps hrel hSort hRelUniq hArityReach
-         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+    + eapply (cumul_mfixpoint_swap gaps hrel hTest hDCR hSort hRelUniq hArityReach
+         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
          hConstructReindex hCoFixReindex hProjIndices);
         [exact wfΓ|exact wfx'|exact hdata].
     + exact hAs.
@@ -575,7 +590,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
       * exact hheadsym.
       * eapply hO4; [exact (IHa eq_refl)| |].
         -- exact (conv_check_typed cA).2.
-        -- now apply conv_check_conv_cumul.
+        -- assumption.
       * exact hne'.
       * exact hne.
     + exfalso. eapply sort_not_irrelevant_of_no_sort_at_sProp; eassumption.
@@ -585,7 +600,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
          half is the rule's own MIRROR premise [hc2]; see the head of
          Conversion/PCUICAlgoConv.v at [cn_Case]. ------------------------- *)
   - intros Γ pb ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
-      predctx ptm predctx' ptm' hdecl hret hside hbrty hret' hside' hbrty'
+      predctx ptm predctx' ptm' hdecl hrelci hret hside hbrty hret' hside' hbrty'
       hp IHp hc IHc hc2 IHc2 hbrs IHbrs.
     (* the derivation itself, for the two residues to be read off *)
     assert (hder : Σ ;;; Γ ⊢ tCase ci p c brs ~N[pb] tCase ci p' c' brs'
@@ -607,7 +622,7 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
         eapply All3_all_impl; [exact IHbrs|].
         intros br br' ty r X. destruct X as [_ _ hbod IHbod].
         exact (IHbod eq_refl). }
-    exact (cn_Case_sym hdecl hret hside hbrty hret' hside' hbrty' hp hbrs hc
+    exact (cn_Case_sym hDCR hdecl hret hside hbrty hret' hside' hbrty' hrelci hp hbrs hc
              hdata (hCaseTy Γ pb ci p p' c c' brs brs' indices indices'
                       mdecl idecl hder)).
 
@@ -639,8 +654,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
          supplies the backward halves of [fix_swap_data] ------------------ *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_Fix_sym gaps hrel hSort hRelUniq hArityReach
-         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+    eapply (cn_Fix_sym gaps hrel hTest hDCR hSort hRelUniq hArityReach
+         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
          hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
@@ -658,8 +673,8 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
   (* --- cn_CoFix: the same, [fix_swap_data] being shared ----------------- *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ hg hg' hty hbod hty' hbod'
       hwf hwf' hcm IHcm.
-    eapply (cn_CoFix_sym gaps hrel hSort hRelUniq hArityReach
-         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+    eapply (cn_CoFix_sym gaps hrel hTest hDCR hSort hRelUniq hArityReach
+         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
          hConstructReindex hCoFixReindex hProjIndices);
       [exact hnth|exact wfΓ|exact hg|exact hg'|exact hty|exact hbod
       |exact hty'|exact hbod'|exact hwf|exact hwf'|].
@@ -683,9 +698,9 @@ Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSo
          so the comparison it already contains is the one wanted *)
       destruct (cc_red_inv hAC) as (A1 & C1 & rA1 & wA1 & rC1 & wC1 & hd).
       assert (eB : B = A1)
-        by exact (red_typed_whnf_unique hrel rA wB rA1 wA1).
+        by exact (red_typed_whnf_unique hrel hTest rA wB rA1 wA1).
       assert (eD : D = C1)
-        by exact (red_typed_whnf_unique hrel rD wD rC1 wC1).
+        by exact (red_typed_whnf_unique hrel hTest rD wD rC1 wC1).
       subst B D.
       eapply cc_red_whnf; [| |exact wA1|exact wC1|exact hd].
       * exact (red_typed_target _ _ _ _ _ _ rA1).
@@ -696,7 +711,8 @@ Qed.
 Theorem conv_check_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ≤A[Conv] u : A -> Σ ;;; Γ ⊢ u ≤A[Conv] t : A.
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap
+      hTest hDeepSound hDCR hCaseIrrel.
   intro h. exact ((conv_sym_all Γ Conv).1 t u A h eq_refl).
 Qed.
 
@@ -704,7 +720,8 @@ Theorem conv_ne_sym {Γ t u A} :
   Σ ;;; Γ ⊢ t ~N[Conv] u ▹ A ->
   ∑ B s, (Σ ;;; Γ ⊢ u ~N[Conv] t ▹ B) × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap
+      hTest hDeepSound hDCR hCaseIrrel.
   exact ((conv_sym_all Γ Conv).2.2.1 t u A).
 Qed.
 
@@ -721,7 +738,8 @@ Lemma fix_swap_data_of_sym {Γ mfix mfix'} :
   cumul_mfixpoint (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ mfix mfix' ->
   fix_swap_data (Σ := Σ) Γ mfix mfix'.
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap
+      hTest hDeepSound hDCR hCaseIrrel.
   intro hcm. eapply All2_impl; [exact hcm|].
   intros d d' (s & hty & hbod & hrarg & hna).
   exists s. split; [exact hty|].
@@ -737,10 +755,11 @@ Theorem hFixSym : forall Γ pb mfix mfix' idx A,
   ∑ B s, (Σ ;;; Γ ⊢ tFix mfix' idx ~N[Conv] tFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap
+      hTest hDeepSound hDCR hCaseIrrel.
   intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply (cn_Fix_sym gaps hrel hSort hRelUniq hArityReach
-         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+  eapply (cn_Fix_sym gaps hrel hTest hDCR hSort hRelUniq hArityReach
+         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
          hConstructReindex hCoFixReindex hProjIndices);
     [exact e|exact a|exact f|exact f0|exact a0|exact a1|exact a2|exact a3
     |exact i|exact i0|exact (fix_swap_data_of_sym c)].
@@ -753,10 +772,11 @@ Theorem hCoFixSym : forall Γ pb mfix mfix' idx A,
   ∑ B s, (Σ ;;; Γ ⊢ tCoFix mfix' idx ~N[Conv] tCoFix mfix idx ▹ B)
          × (Σ ;;; Γ ⊢ A ≤A[Conv] B : tSort s).
 Proof using wfΣ normΣ hrel hRefl hSR hProd hInd hCase hProj hFix gaps hO3A hSort hIndParams hO4 hCoFixSymReindex
-      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap.
+      hO8Ty hProjTy hConstSym hCaseTy hCaseCtx hIndSpineSwap hCtorSpineSwap
+      hTest hDeepSound hDCR hCaseIrrel.
   intros Γ pb mfix mfix' idx A h. depelim h.
-  eapply (cn_CoFix_sym gaps hrel hSort hRelUniq hArityReach
-         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hO14
+  eapply (cn_CoFix_sym gaps hrel hTest hDCR hSort hRelUniq hArityReach
+         hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
          hConstructReindex hCoFixReindex hProjIndices);
     [exact e|exact a|exact c|exact c0|exact a0|exact a1|exact a2|exact a3
     |exact i|exact i0|exact (fix_swap_data_of_sym c1)].
@@ -778,7 +798,7 @@ Definition constants_monomorphic :=
     circularity anywhere in this proof, so [hConstSym] is satisfiable. *)
 Lemma const_univ_congr_of_monomorphic :
   constants_monomorphic -> const_univ_congr (Σ := Σ).
-Proof using wfΣ hRefl.
+Proof using wfΣ hRefl hTest hDeepSound hDCR hCaseIrrel.
   intros hmono Γ c decl u u' wfΓ hd hu hu' _.
   assert (eu : u = []).
   { unfold consistent_instance_ext, consistent_instance in hu.
@@ -794,7 +814,7 @@ Proof using wfΣ hRefl.
 Qed.
 
 Lemma hConstSym_of_monomorphic : constants_monomorphic -> ConstSymStatement Σ.
-Proof using wfΣ hRefl.
+Proof using wfΣ hRefl hTest hDeepSound hDCR hCaseIrrel.
   intro h.
   exact (hConstSym_of_const_univ_congr (const_univ_congr_of_monomorphic h)).
 Qed.

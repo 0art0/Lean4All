@@ -78,7 +78,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars
      PCUICCumulativitySpec PCUICTyping PCUICReduction PCUICGlobalEnv
-     PCUICCumulTyping PCUICValidityFull PCUICNormalLegacy
+     PCUICCumulTyping PCUICValidityFull.
+(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+    [whne] and [whred1], and this file is about the LEGACY ones. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC Require Import PCUICNormalLegacy
      PCUICClosed PCUICClosedTyp PCUICWeakeningTyp PCUICWeakeningEnvTyp
      PCUICUnivSubstitutionTyp
      PCUICAlgoConv PCUICAlgoConvProps PCUICAlgoConvCtx PCUICAlgoConvRename
@@ -181,8 +185,14 @@ Qed.
 
 Context (hCompleteA : CompleteAStatement Σ).
 
+(** Weakening of the algorithmic judgement now also needs the case data and
+    the deep normalization witnesses moved along a renaming; see
+    [PCUICAlgoConvRename.DeepCaseDataRename].  The corresponding move along a
+    CONTEXT change is proved, [PCUICNormal.deep_type_ctx]. *)
+Context (hDCR : DeepCaseDataRename Σ).
+
 Lemma const_univ_congr_of_completeness : const_univ_congr.
-Proof using wfΣ hCompleteA.
+Proof using wfΣ hCompleteA hDCR.
   intros Γ c decl u u' wfΓ hd hu hu' hcmp.
   pose proof (ond := on_declared_constant wfΣ hd).
   destruct ond as (_ & s & hs & _). cbn in hs.
@@ -200,7 +210,7 @@ Proof using wfΣ hCompleteA.
   exists s@[u].
   pose proof (halgo := hCompleteA [] _ _ _ hspec).
   assert (hnil : wf_local Σ ([] ,,, Γ)) by (rewrite app_context_nil_l; exact wfΓ).
-  pose proof (hw := weakening_conv_check_0 (Σ := Σ) (wfΣ := wfΣ)
+  pose proof (hw := weakening_conv_check_0 (Σ := Σ) (wfΣ := wfΣ) hDCR
                 (Γ := []) (Γ' := Γ) hnil halgo).
   rewrite ?app_context_nil_l in hw.
   rewrite (lift_closed _ _ _ hcl), (lift_closed _ _ _ hcl') in hw.
@@ -208,7 +218,7 @@ Proof using wfΣ hCompleteA.
 Qed.
 
 Lemma hConstSym_of_completeness : ConstSymStatement Σ.
-Proof using wfΣ hCompleteA.
+Proof using wfΣ hCompleteA hDCR.
   exact (hConstSym_of_const_univ_congr const_univ_congr_of_completeness).
 Qed.
 
@@ -391,7 +401,7 @@ Proof using wfΣ.
   refine (spars, (_, (_, _))).
   - now symmetry.
   - now symmetry.
-  - eapply conv_ctx_change; [exact scum|exact swf|exact sbod|exact sret].
+  - eapply (conv_ctx_change); [exact scum|exact swf|exact sbod|exact sret].
 Qed.
 
 (** The branches, the other way round.  Same story branch by branch. *)
@@ -408,7 +418,7 @@ Proof using wfΣ.
   destruct hd as ((eqb & hbod) & (sbod & sctx)).
   destruct sctx as [scum swf sbodies].
   constructor; [|exact ih]. split; [now symmetry|].
-  eapply conv_ctx_change; [exact scum|exact swf|exact sbodies|exact sbod].
+  eapply (conv_ctx_change); [exact scum|exact swf|exact sbodies|exact sbod].
 Qed.
 
 (** The [cn_Case] case of (O5), NON-CIRCULARLY: the premises are those of the
@@ -440,6 +450,8 @@ Lemma cn_Case_sym {Γ ci p p' pty ps c c' brs brs' typs indices indices'
     typing Σ Γ ci p' ps mdecl idecl indices' predctx' ->
   case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
     typing Σ Γ ci p' ps mdecl idecl ptm' brs' ->
+  (* the rule's operational selector, which is the same on both sides *)
+  inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
   cumul_predicate (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A)
     (compare_universe Σ Conv) Γ p p' pty ps ->
   cumul_branches (fun Δ t u A => Σ ;;; Δ ⊢ t ≤A[Conv] u : A) Γ p brs brs' typs ->
@@ -452,14 +464,14 @@ Lemma cn_Case_sym {Γ ci p p' pty ps c c' brs brs' typs indices indices'
           ≤A[Conv] mkApps ptm' (indices' ++ [c']) : tSort s) ->
   ∑ B s, (Σ ;;; Γ ⊢ tCase ci p' c' brs' ~N[Conv] tCase ci p c brs ▹ B)
          × (Σ ;;; Γ ⊢ mkApps ptm (indices ++ [c]) ≤A[Conv] B : tSort s).
-Proof using wfΣ.
+Proof using wfΣ hDCR.
   intros predctx ptm predctx' ptm' hdecl hret hside hbrty hret' hside' hbrty'
-    hp hbrs hscr hdata hty.
+    hrelci hp hbrs hscr hdata hty.
   destruct hty as [s hty].
   exists (mkApps ptm' (indices' ++ [c'])), s. split; [|exact hty].
   eapply cn_Case;
-    [exact hdecl|exact hret'|exact hside'|exact hbrty'|exact hret|exact hside
-    |exact hbrty| | | |].
+    [exact hdecl|exact hrelci|exact hret'|exact hside'|exact hbrty'|exact hret
+    |exact hside|exact hbrty| | | |].
   - exact (cumul_predicate_swap hp hdata).
   - exact hdata.2.2.2.2.
   - exact hscr.

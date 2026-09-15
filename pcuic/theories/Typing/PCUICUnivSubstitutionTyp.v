@@ -577,7 +577,7 @@ Proof using All.
     + exact (wfl_su wfΓ cu).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
-    + refine (compare_sort_subst_instance pb _ _ u _ _ _ hcmp).
+    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ hcmp).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
 
   (* C8. cumul_Const *)

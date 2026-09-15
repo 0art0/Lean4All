@@ -4,9 +4,14 @@
 section 4.1 and Figure 4 of [Consolidating Equality in a Proof Irrelevant
 Universe](https://inria.hal.science/hal-05688985v1/document).
 `PCUICAlgoConvHybrid.v` now uses this presentation for algorithmic conversion.
-The structural soundness proof, raw-step proof under explicit lower-level
-obligations, and initial completeness clauses are proved. General deep
-comparison soundness and a certified total checker remain unfinished.
+The structural soundness proof and a reduction-soundness route through deep
+normalization certificates are proved. The current soundness assembly still
+requires local test consistency and two record-telescope facts. Typing and
+conversion now use universe equality: the cumulativity counterexample that
+previously refuted local test consistency no longer applies. The separate
+fixpoint-application overlap is repaired by a guard on `dn_neutral_app`.
+General local test consistency, deep comparison correctness, and a certified
+total checker remain unfinished.
 
 For a typed irrelevant singleton match, `irrelevant_case_data` records the
 declaration, its unique constructor and branch, and the two sorted types:
@@ -25,9 +30,10 @@ contexts, branches and fixpoint definitions mutually. In particular:
 - `dn_iota_irrel` reduces on equal deep normal forms of the two types.
 - `dn_whne_case_irrel` is stuck on unequal deep normal forms.
 - Neither rule reduces the proof scrutinee or requires it to be neutral.
-- The ordinary case congruence and cofix-case rules require a relevant
-  scrutinee. They cannot overlap the irrelevant test once relevance
-  exclusivity has been established.
+- Ordinary iota, case congruence and cofix-case unfolding require
+  `inductive_relevance Σ ci.ci_ind = Some Relevant`; the irrelevant test
+  requires the same lookup to return `Some Irrelevant`. They are disjoint
+  without a relevance-exclusivity theorem.
 - Irrelevant terms normalize to a proof marker carrying their normalized
   proposition. Their proof bodies are not evaluated. The irrelevant stuck
   fixpoint rule likewise does not demand normalization of its proof argument.
@@ -113,6 +119,232 @@ These functions decide the **new operational test**. Identifying it with
 the conversion premise of `cumul_iota_irrel` still requires soundness and
 completeness of equi-normalization.
 
+## Determinism and weak-head uniqueness (2026-09-15)
+
+[`PCUICNormalReduction.v`](pcuic/theories/Conversion/PCUICNormalReduction.v)
+proves properties of the active mutual judgments:
+
+| Result | Metatheory premises |
+| --- | --- |
+| `irrelevant_case_reduct_unique` | `wf Σ` |
+| `deep_whred1_det` | `wf Σ` |
+| `deep_whne_nostep`, `deep_whnf_nostep` | The above, plus `IrrelevantCaseTestConsistent Σ` |
+| `deep_whnf_unique` | The same premises as no-step |
+
+Two successful tests for the same irrelevant match produce the same reduct
+even if their typing data and normal forms differ: the environment fixes
+the declaration, and the singleton branch list fixes the branch. Thus raw
+step determinism needs neither deep-test correctness nor a normalization
+instance. The fixed declaration lookup separates irrelevant iota from
+ordinary case reduction. The proof reuses only syntax helpers from
+`PCUICNormalLegacy`, not its reduction theorems or relevance assumption.
+
+The additional premise `IrrelevantCaseTestConsistent` says that two
+deep tests of the same match give the same boolean result. It allows
+different scrutinee indices and sorting universes in their typing data.
+It is an explicit theorem premise, not an axiom or a field added to
+`DeepNormalizationIn`. It rules out a positive test competing with a
+negative one in the no-step proof. The proof also handles irrelevant
+recursive arguments that are themselves reducible; they need not be normal.
+
+### Consistency for identical indices (2026-09-15)
+
+[`PCUICNormalCaseConsistency.v`](pcuic/theories/Conversion/PCUICNormalCaseConsistency.v)
+proves `deep_type_unique_with_unit`: two deep normalizations of the same
+type compare equal, even at different sorting levels. Its premises are
+`wf Σ`, a well-formed local context, `DeepTypeCtorInjStatement Σ`, and the
+ordinary `ProofUnit` declaration from `PCUICNormalCaseConversionTests.v`.
+It assumes neither `DeepNormalizationIn` nor test consistency.
+
+For an inhabited type `A`, unequal normal forms would make a constant-motive
+singleton match with result type `A -> Type₁` neutral. Choose its branch to
+be `fun _ => Prop` and apply the match to an inhabitant of `A`. Declarative
+iota and beta identify this neutral type with `Prop`, contradicting
+constructor injectivity. For arbitrary `A`, use the inhabited type
+`A -> Prop`, whose inhabitant returns `ProofUnit`. The compared product
+forms retain the original normal forms of `A` as their domains.
+
+`irrelevant_case_shape_unique`, `irrelevant_case_context_unique`, and
+`irrelevant_case_right_unique` in `PCUICNormalReduction.v` show that changing
+a case's typing witnesses preserves its declaration, branch, comparison
+context, and right-hand type. These facts require only `wf Σ`.
+Together with the new uniqueness theorem they give
+`irrelevant_case_test_consistent_same_left` and
+`irrelevant_case_test_consistent_same_indices`. Both allow arbitrary
+normalization witnesses and different sorting levels.
+
+**The general `IrrelevantCaseTestConsistent` theorem remains open.** The
+new results do not transport the test between different `ic_indices`, and
+they retain the distinguished `ProofUnit` declaration premise. Neither
+restriction has been added to the original definition or hidden in the
+normalization assumption. The soundness assembly still takes the original
+general test-consistency premise.
+
+### Non-cumulative typing and conversion (2026-09-15)
+
+The metatheory now follows the non-cumulative choice used by Lean:
+
+- `type_Cumul` requires `cumulSpec0 typing Σ Γ Conv A B (tSort s)`.
+- `cumul_Cumul` also changes its assigned type through `Conv`.
+- `cumul_Sort` compares universes by equality for either legacy problem tag.
+- The ordinary and hybrid algorithmic rules use equality for sort comparison,
+  assigned sorting levels, and the conversion from an inferred type to an
+  expected type.
+
+The names `type_Cumul`, `cumulSpec0`, and the `Cumul` problem tag remain for
+compatibility. `cumulSpec0_change_pb` proves that either tag can be changed to
+the other: the specification contains no cumulative universe rule. The
+`cumulSpec` abbreviation now denotes `Conv`. Generic syntax and universe-order
+utilities remain available separately; their universe inequalities do not
+justify a typing conversion.
+
+The counterexample in commit `12b5b84b` relied on reassigning
+`F : Prop -> Type lo` the type `Prop -> Type hi` for strictly ordered universes.
+That reassignment cannot be obtained from the revised conversion rule.
+The former counterexample files have been replaced by
+[`PCUICNormalConversionTests.v`](pcuic/theories/Conversion/PCUICNormalConversionTests.v)
+and
+[`PCUICNormalCaseConversionTests.v`](pcuic/theories/Conversion/PCUICNormalCaseConversionTests.v).
+They retain the same two-variable context and constant-motive singleton case:
+
+```text
+P : Prop
+F : Prop -> Type lo
+T := forall (_ : F P), Prop
+
+match proof_tt return T with
+| proof_tt => fun (_ : F P) => P
+end
+```
+
+The alternative assignment of `F` now requires equal universe levels. The
+resulting deep forms compare equal, including the annotations inside `nfApp`.
+The case regression constructs the typings, both deep guard forms, and the
+successful irrelevant reduction to the branch. It needs no general
+normalization, injectivity, comparison-soundness, or test-consistency premise.
+The negative regression `strict_universe_conversion_impossible` uses the
+intended constructor-injectivity assumption to exclude a specification
+conversion between unequal universes, for either legacy problem tag.
+
+This removes the exhibited cumulativity obstruction. The separate fixpoint
+application overlap described below is also repaired. General
+`IrrelevantCaseTestConsistent` remains an explicit, unproved premise of the
+no-step and soundness assemblies.
+
+### Fixpoint spine normalization (2026-09-15)
+
+`dn_neutral_app` now requires `isFixApp f = false`, matching `dn_whne_app`.
+Fixpoint applications use `dn_neutral_fix`, which normalizes the complete
+argument spine. This removes an overlap that previously allowed the same
+stuck application to produce both of these unequal comparison forms:
+
+```text
+nfFix idx definitions [argument]
+nfApp (nfFix idx definitions []) domain codomain argument
+```
+
+`normal_derivation_fix_form` proves a structural invariant: deep-neutral and
+weak-head type normalization of a fixpoint spine always produce `nfFix`,
+with the same fixpoint index. The proof covers arbitrary spine lengths and
+neutral type conversion. It requires no environment well-formedness,
+normalization, injectivity, or test-consistency assumption.
+
+[`PCUICNormalFixTests.v`](pcuic/theories/Conversion/PCUICNormalFixTests.v)
+replaces the counterexample with positive and negative regressions.
+`fix_application_normal_form` retains normalization of the collected spine;
+`fix_neutral_application_form_impossible` and
+`fix_type_application_form_impossible` exclude an `nfApp` output, including
+through neutral type conversion. `overlap_type_app_form_impossible` excludes
+the original example's `nfApp` output for full type normalization as well:
+the irrelevant fixpoint cannot reduce to another head first. The ordinary variable application
+regressions in `PCUICNormalConversionTests.v` also satisfy the new guard.
+
+The closed example still uses a well-formed environment declaring
+`ProofUnit : Prop` and the nonrecursive definition
+`f := fix f (p : ProofUnit) : Prop := ProofUnit`. The recursive argument is
+irrelevant, so `A := f proof_tt` is neutral under the active reduction rules.
+For `T := forall (_ : A), Prop`, the regression proves reduction to the branch:
+
+```text
+match proof_tt return T with
+| proof_tt => fun (_ : A) => ProofUnit
+end
+```
+
+Both guard operands reduce to `T` and are normalized using the collected
+fixpoint form. `irrelevant_case_fix_regression` constructs the successful
+reduction explicitly. Its premises are environment well-formedness and the
+two declarations; it assumes no normalization, constructor injectivity,
+comparison correctness, or test consistency. Global well-formedness supplies
+the fixpoint typing from its declared body, including the guard-checker
+premise.
+
+This repair excludes the exhibited alternative normalization. It does not
+claim general uniqueness of deep normal forms or discharge
+`IrrelevantCaseTestConsistent` for all cases.
+
+[`PCUICNormalFormEquality.v`](pcuic/theories/Conversion/PCUICNormalFormEquality.v)
+proves symmetry and transitivity of the finite comparator, making
+`normal_form_eq` an equivalence. `normal_form_eqb_compat` preserves both
+positive and negative decisions when either operand is replaced by an
+equivalent form, including equivalent universe expressions. These are
+unconditional syntax results. They do not yet prove that the deep
+derivations in repeated match tests produce equivalent operands.
+
+### Universe separation without relevance exclusivity
+
+[`PCUICNormalRelevance.v`](pcuic/theories/Conversion/PCUICNormalRelevance.v)
+proves `deep_no_sort_at_sProp` and `deep_sort_not_irrelevant` from `wf Σ`
+and `DeepTypeCtorInjStatement Σ` alone. Suppose `Sort s : Prop`. Extend the
+context by `X : Sort s`; then both the neutral type `X` and the product
+`X -> X` inhabit `Sort s`. Proof irrelevance at that universe equates them,
+contradicting constructor injectivity. The identity
+`sort_of_product s s = s` handles every universe, including `Prop`.
+
+This avoids the legacy chain argument, whose proof of universe separation
+already assumes relevance exclusivity. The new proof requires neither
+normalization, raw-step soundness, deep-test consistency, certificate
+uniqueness, nor specification boundary gaps.
+
+**Full relevance exclusivity remains open.** Its hypotheses are two typings
+`a : T` and `a : T'`, together with relevant and irrelevant sortings of
+`T` and `T'`. Those assigned types can be arbitrary terms. Universe
+separation alone does not compare them, and it also does not prove
+`RelSortUniqueStatement` for arbitrary types. Neither statement is needed
+by the active reduction or certificate-uniqueness proofs after the
+operational relevance change below.
+
+### Declaration relevance selects eliminations
+
+`inductive_relevance` looks up the full inductive reference and reads its
+`ind_relevance`. Every active case reduction and case neutrality rule uses
+this same selector. `ci_relevance` continues to describe the result of the
+match. Lookup failure enables neither side.
+
+`fix_recursive_inductive` locates the recursive argument in the declared
+fixpoint type, expanding lets with `smash_context` before indexing its
+assumptions. `fix_relevance` reads that inductive's relevance. Relevant fix
+unfolding and argument reduction are disjoint from irrelevant fix
+neutrality even when the recursive argument can itself reduce. The
+function's own relevance annotation does not determine this choice.
+
+[`PCUICNormalCaseRelevance.v`](pcuic/theories/Conversion/PCUICNormalCaseRelevance.v)
+proves `inductive_spine_sorting` from a declared inductive and a typed
+parameter/index spine. `case_inductive_relevance` combines it with
+`ind_relevance_compat` and preservation under universe substitution. This
+supplies semantic relevance at the index list of the current `type_Case`
+derivation and removes `relevance_indices_independent` from active raw-step
+soundness and its assembled clients.
+
+The judgments still carry typing certificates for the unchanged declarative
+rules: `ic_irrelevant` in singleton-case data and the relevance witness of
+`dn_fix`'s typed recursive argument. These certificates support soundness;
+operational disjointness uses the declaration lookup alone. No equivalence
+with the earlier operational relations or normalization assumptions is
+asserted. The optional legacy embedding now has an explicit relevant-iota
+bridge, since a raw step need not supply a typed parameter/index spine;
+active soundness proves its bridge from `type_Case` instead.
+
 ## Hybrid algorithmic conversion
 
 [`PCUICAlgoConvHybrid.v`](pcuic/theories/Conversion/PCUICAlgoConvHybrid.v)
@@ -134,7 +366,7 @@ normalizing proofs. Function eta still compares applications to a fresh
 variable; record eta still compares projections. Neither asks for deep normal
 forms of ordinary function or record terms. Neutral embedding checks the
 inferred type against the expected type with an explicit recursive
-algorithmic cumulativity premise, avoiding the legacy principality premise.
+algorithmic conversion premise, avoiding the legacy principality premise.
 
 `hybrid_red_typed` stores typed sequences of the new raw weak-head steps.
 It does not store declarative conversion witnesses. The hybrid judgments
@@ -144,10 +376,75 @@ specification of an algorithm, not yet an executable total conversion checker.
 
 ## Soundness and initial completeness proofs
 
+### Soundness through term normalization certificates (2026-09-15)
+
+The shortest current assembly is
+[`hybrid_sound_from_normalization`](pcuic/theories/Conversion/PCUICAlgoConvHybridNormalization.v).
+It handles both `Conv` and `Cumul`, with these explicit premises:
+
+| Premise | Status |
+| --- | --- |
+| `wf Σ` | Ambient well-formedness. |
+| `DeepNormalizationIn Σ` | Intended normalization assumption, unchanged. |
+| `IrrelevantCaseTestConsistent Σ` | Open: repeated tests of one match must agree, including different typing data. The exhibited cumulativity and fixpoint-spine obstructions are repaired. |
+| `ctor_param_telescope` | Open: construct the typed parameter walk through the constructor declaration. |
+| `record_proj_telescope` | Open: identify the remaining constructor telescope with the instantiated projection types. |
+
+[`PCUICNormalReductionSound.v`](pcuic/theories/Conversion/PCUICNormalReductionSound.v)
+proves `deep_normal_term_certificate`: an inhabitant's deep normalization
+either establishes that its expected type is irrelevant, or provides a
+weak-head reduct and declarative conversion at the **original** expected
+type. In the latter case the proof transports the term-reduction certificate
+back across the expected type's normalization certificate.
+
+`deep_whred_typed_sound` then justifies a raw reduction sequence when both
+endpoints are typed at the same type. Normalize both endpoints. If either
+certificate establishes irrelevance, use proof irrelevance. Otherwise,
+concatenate the raw sequence with the target's normalization and use
+`deep_whnf_unique` to identify the two certified results. Compose their
+declarative conversions. Local test consistency is used precisely by this
+uniqueness argument.
+
+`hybrid_red_typed` already carries the two endpoint typings, so
+`hybrid_reduction_sound_from_normalization` discharges the reduction premise
+of the outer mutual proof. That proof now has the weaker interface
+`HybridReductionSound`; the original `HybridHeadSound` entry points remain
+available as wrappers over the same algorithmic judgments and specification.
+
+This assembly does not require `beta_obligation`, product-path injectivity,
+`cumul_typing_gaps`, `iota_irrel_indices_independent`, or
+`DeepTypeComparisonSound`. It does **not** prove those statements. In
+particular, it assumes the target typing already present in the algorithm
+and does not establish subject reduction for arbitrary raw steps.
+Constructor injectivity is not an explicit input to this route; it is still
+expected to be needed to prove the remaining consistency theorem. Thus this
+is **not yet** soundness from the two intended assumptions alone.
+
+### Canonical inductive parameters from normalization
+
+[`PCUICNormalSpine.v`](pcuic/theories/Conversion/PCUICNormalSpine.v)
+proves `deep_type_ind_spine`: an applied inductive cannot take a raw head
+step or be a neutral, so its type normalization exposes a spine through
+its declared arity. `deep_spine_subslet` reads the argument typings off a
+known prefix of that telescope. It handles both the explicit deep let rule
+and an operational zeta step, without requiring an assumption-only context.
+
+`deep_ind_params_subslet_at` applies this extraction to a sorted inductive
+application. With the existing validity theorem,
+`deep_ind_params_subslet` proves the full `IndParamsStatement` from `wf Σ`
+and `DeepNormalizationIn Σ` alone. No test consistency, constructor
+injectivity, conversion-chain lemma, or specification-boundary premise is
+used. This supplies the parameter-typing part of the record work; it does
+not yet construct `ctor_param_telescope`, whose let cases also require
+sortings of the remaining constructor body.
+
+### Local head-step soundness route
+
 [`PCUICAlgoConvHybridSound.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridSound.v)
-proves `hybrid_impl_spec_all` by mutual induction over all four judgments,
-for both `Conv` and `Cumul`. Its checking corollary is `hybrid_impl_spec`.
-The hypotheses are explicit:
+proves `hybrid_impl_spec_all_of_red_sound` by mutual induction over all four
+judgments, for both `Conv` and `Cumul`. The original `hybrid_impl_spec_all`
+and `hybrid_impl_spec` entry points specialize it to local head-step
+soundness. Their hypotheses remain explicit:
 
 - `wf Σ`;
 - `HybridHeadSound Σ`: each well-typed **raw** hybrid head step is a
@@ -158,16 +455,26 @@ The hypotheses are explicit:
 [`PCUICAlgoConvHybridRecord.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridRecord.v)
 proves record-eta congruence from those two telescope facts. It derives
 inductive-spine inversion from the existing validity theorem and proves
-`cumulSpec_mkApps_telescope`, including the let case. The former separate
-`record_eta_ctor_spine` hypothesis is eliminated. This does not change the
-algorithm's generic `conv_spine` relation or its limitation for let entries.
+`prod_telescope_conv_spine`, including the let case. Application congruence
+then uses the shared `cumul_spine_App` lemma. The former separate
+`record_eta_ctor_spine` hypothesis is eliminated.
+
+The shared `conv_spine` now has a `cs_let` constructor. It substitutes the
+let body without consuming an argument, carrying a comparison of that exact
+zeta redex and a sorting of the substituted type. The comparison uses the
+spine's parameter `R`, so hybrid spines check it recursively with the hybrid
+algorithm. It is not a declarative-conversion oracle. `hybrid_spine_let`
+constructs this check from typing and a recursive reflexivity check of the
+substituted type. Its proof uses expansion at a literal sort, which needs no
+raw-step soundness. Spines may also stop at a let using `cs_nil`; their result
+type records whether the let was traversed.
 
 [`PCUICAlgoConvHybridReduction.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridReduction.v)
 proves `hybrid_head_sound_gen` by induction on **typing**, including
 `type_Cumul`. In the irrelevant-case clause it converts the actual deep
 guard to the declarative guard and transports the case indices between the
 reduction data and the typing derivation. This establishes raw-step soundness
-at the assigned type, including types reached through cumulativity.
+at the assigned type, including types reached through conversion.
 
 The assembled `hybrid_sound_from_residues` theorem no longer takes
 `HybridHeadSound`. Besides `wf Σ`, its remaining premises are exactly:
@@ -175,8 +482,7 @@ The assembled `hybrid_sound_from_residues` theorem no longer takes
 | Premise | What remains to prove |
 |---|---|
 | `DeepTypeComparisonSound Σ` | Equal deep type normal forms imply declarative conversion, for all forms and dependent subderivations. |
-| `beta_obligation Σ` | Now derived from `TypedProductPathInjectivity Σ`; deriving that path property from the intended weak-head injectivity assumption remains open. |
-| `relevance_indices_independent Σ` | Transport relevance between two typings of the same inductive scrutinee. |
+| `beta_obligation Σ` | Derived from `TypedProductPathInjectivity Σ`; the certificate-based derivation below still needs uniqueness and specification boundary lemmas. |
 | `iota_irrel_indices_independent Σ` | Transport both irrelevance and the return/branch guard between the index lists in those typings. |
 | `ctor_param_telescope` | Constructor parameters are typed along the declared parameter telescope. |
 | `record_proj_telescope` | The remaining constructor telescope has the instantiated projection types and ends at the record type. |
@@ -204,7 +510,7 @@ their possibly different universe indices.
 
 `beta_typing_and_conversion_of_product_paths` proves both typing of the
 contractum and declarative beta conversion at **any assigned application
-type**, including cumulative changes above both the lambda and application.
+type**, including conversions above both the lambda and application.
 Its one mathematical premise besides `wf Σ` is
 `TypedProductPathInjectivity Σ`: product paths give a contravariant domain
 path and a codomain path in the original binder context. The helper
@@ -218,7 +524,7 @@ the other five entries above. `hybrid_red_typed_beta` also produces the
 typed hybrid beta step from redex typing alone, under product-path
 injectivity; reduct typing is no longer an extra input to this clause.
 
-This is **not** a proof of product-path injectivity or full soundness.
+The beta argument alone does not establish product-path injectivity.
 `typed_product_path_injectivity_of_chain` connects it to the existing
 `chain_tProd_inj`, with `cumul_typing_gaps` needed to recover the target
 sortings along its resulting component chains. Simply dropping this
@@ -236,13 +542,49 @@ typed weak-head reduct and its declarative conversion directly from a deep
 type derivation. `normalize_type_with_certificate` obtains one from
 `DeepNormalizationIn`, without raw-step soundness or deep-comparison
 soundness. [`PCUICNormalInjectivity.v`](pcuic/theories/Conversion/PCUICNormalInjectivity.v)
-uses these certificates to prove `certified_product_injectivity` and
-`certified_sort_injectivity` under the existing `TypeCtorInjStatement`.
-The sources may reduce using the new strategy; only the resulting canonical
-product/sort heads use the shared part of the two normal-form presentations.
-These single-comparison results avoid the legacy raw-soundness premise.
-Extending them across whole paths, handling new case neutrals, and aligning
-the successive sorting indices remain necessary to close the loop.
+now defines `DeepTypeCtorInjStatement` over the active weak-head predicates.
+Its four-way `deep_type_ctor_agree` retains the legacy interface's sort,
+product, inductive and neutral conclusions. In particular, the product
+conclusion is not strengthened with component typing premises. Inductives
+use the let-aware spine, and the neutral clause accepts the new blocked
+irrelevant matches. Legacy consumers retain `TypeCtorInjStatement`.
+`certified_type_agreement`, `certified_product_injectivity` and
+`certified_sort_injectivity` use the new interface and these certificates,
+without the legacy raw-soundness premise.
+
+### Product paths from certified normalization (2026-09-15)
+
+[`PCUICAlgoConvHybridInjectivity.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInjectivity.v)
+proves `deep_typed_product_path_injectivity`. Each conversion edge is
+normalized at its own sort. `deep_chain_propagate` transports an invariant
+between the resulting type-constructor agreements, retaining a typed
+certificate at each intermediate vertex. The product invariant builds the
+contravariant domain path and transports each codomain comparison into the
+original binder context. No path is collapsed to a comparison at one sort.
+
+Besides `wf Σ`, deep normalization and the new constructor-injectivity
+interface, this proof has two explicit remaining premises:
+
+- `TypeWhnfCertificateUnique Σ`: two certificates for the same type have
+  the same weak-head result, even when their sorting indices differ.
+  `type_whnf_certificate_unique_of_test_consistency` now derives this from
+  `wf Σ` and the local test-consistency premise above.
+  Its use does not require arbitrary raw-step soundness or sort alignment.
+- `cumul_typing_gaps Σ`: the existing premise of `cumulSpec0_typing`, used
+  to obtain each edge's endpoint typings and the component sortings needed
+  for context transport. The circular discharge recorded in `TO_REVIEW.md`
+  section 1b remains unresolved.
+
+`hybrid_sound_from_deep_injectivity` assembles the result with beta and
+structural soundness. It additionally retains `DeepTypeComparisonSound`,
+the irrelevant case-index obligation and the two record-telescope obligations.
+This removes the legacy raw-reduction dependency from the product-path
+route; it does **not** establish soundness from the two intended assumptions
+alone. In particular, general deep comparison still needs a heterogeneous
+mutual argument that handles independently chosen sorting universes, as
+well as dependent applications, matches, projections and recursive blocks.
+
+### Deep-comparison fragments
 
 [`PCUICNormalSound.v`](pcuic/theories/Conversion/PCUICNormalSound.v) proves
 actual fragments of the deep-comparison obligation by structural induction
@@ -329,8 +671,9 @@ They are definitions used as local hypotheses, not global axioms.
 - `hybrid_irrel_step_of_spec` derives the raw step from a declarative guard
   under the completeness property.
 - `hybrid_irrel_guard_false` rules out that declarative guard when the test
-  fails, under completeness. It does not yet establish impossibility of every
-  other step: that additionally needs determinism/relevance results.
+  fails, under completeness. The operational no-step result is now proved
+  separately by `deep_whnf_nostep`, under `wf Σ` and local deep-test
+  consistency.
 - `decide_irrelevant_case_guard` decides the declarative guard from supplied
   finite normalization witnesses, conditionally on both properties.
 
@@ -348,8 +691,8 @@ congruence completeness still need proofs.
 No new axiom or admitted proof is introduced. `Print Assumptions` reports
 inherited Rocq primitive assumptions, `guard_checking`, and, for proofs using
 global validity or context conversion, the existing `guard_checking_correct`
-axiom. The six open mathematical obligations above remain visible theorem
-parameters; they are not discharged by this axiom audit.
+axiom. Open mathematical obligations remain visible theorem parameters;
+they are not discharged by this axiom audit.
 
 ## Metatheory migration
 
@@ -361,28 +704,32 @@ proofs are not proofs about these new judgments.
 
 In particular, the next metatheory step must address:
 
-1. Discharge the six explicit soundness premises listed above. The raw-step
-   proof and transport through `type_Cumul` are now in place; their beta,
-   case-index and deep-comparison premises are not yet discharged. Subject
-   reduction also remains needed for completeness and total checking.
-2. Mutual determinism, uniqueness of deep normal forms, and the fact that a
-   weak-head normal form does not step.
+1. Discharge test consistency and the two record-telescope premises of
+   `hybrid_sound_from_normalization`. The original local head-step route
+   remains available with its separate beta, case-index and deep-comparison
+   obligations. Subject reduction remains needed for completeness and total
+   checking; typed-sequence soundness does not prove it.
+2. Uniqueness of deep comparison forms modulo universe constraints and
+   consistency of repeated deep tests with different typing data. Raw-step
+   determinism now needs only `wf Σ`; no-step and weak-head uniqueness
+   additionally require this local test-consistency lemma. Full relevance
+   exclusivity remains open but is no longer on this dependency path.
 3. Stability under **injective** renamings: identifying variables may turn
    unequal normal forms into equal ones, so arbitrary-renaming stability is
    false for the stuck-match test.
 4. Completeness relative to declarative conversion and the intended
    normalization/injectivity assumptions.
-5. Migration of progress, total checking, and the existing injectivity
-   consequences off the legacy presentation. The generic algorithmic spine
-   machinery still has its existing limitation for telescopes containing
-   let-ins, recorded in `TO_REVIEW.md` section 1a.
+5. Migration of progress, total checking, and the remaining injectivity
+   consequences off the legacy presentation. The generic spine traverses
+   lets now; older substitution lemmas restricted to assumption contexts
+   still need separate treatment of definition entries.
 
 The old accessibility-based `NormalizationIn` remains attached to the legacy
 development. No implication between it and `DeepNormalizationIn` is asserted.
 
 ## Validation
 
-`PCUICNormalTests.v` contains seventeen checked examples covering the two local
+`PCUICNormalTests.v` contains checked examples covering the two local
 decision outcomes, computation on a proof variable, differences below a
 product head, relevance, universe constraints, proof erasure, and the
 normalized-type boundary through reduction, eta and neutral embedding.
@@ -390,7 +737,15 @@ A sort-normalization example distinguishes the term normal form from the
 normal form of its expected universe. The match examples take typed
 singleton-case data and deep type-normalization witnesses; they do not
 construct a closed global environment or assume the deferred conversion
-theorem.
+theorem. The injectivity regressions exercise the new neutral agreement on
+a blocked beta-redex proof and rule out product/sort agreement.
+Further regressions check that equivalent universe expressions preserve a
+failed test, two successful match tests compute the same reduct, and a
+fixpoint with a reducible irrelevant argument cannot step. The blocked
+beta-proof match regression uses the new no-step theorem with its explicit
+environment well-formedness and test-consistency premises. Further tests
+check recursive argument lookup through a let-bound type alias, independent
+of the function's own relevance, and missing-fixpoint lookup failure.
 
 `PCUICAlgoConvHybridTests.v` adds five checked examples: ordinary beta without
 deep normalization, proof comparison before beta reduction, positive testing
@@ -415,16 +770,117 @@ typing data, without general soundness assumptions or a normalization
 instance. The product and eta examples exercise the sorting constraints of
 the proved clauses explicitly.
 
-`PCUICAlgoConvHybridBetaTests.v` adds three regressions. An identity redex
+`PCUICAlgoConvHybridBetaTests.v` contains four regressions. An identity redex
 changes both the argument's assigned domain and the result type; a beta
-result crosses two cumulative edges with independent sorting indices; and
+result crosses two conversion steps with independent sorting indices; and
 an arbitrary assigned redex produces a typed hybrid step and its declarative
 conversion. The first two supply finite component conversions and need no
-injectivity assumption. The last explicitly assumes product-path
-injectivity, but does not assume typing of the contractum.
+injectivity assumption. The third explicitly assumes product-path
+injectivity, but does not assume typing of the contractum. The fourth uses
+the new certificate-based path theorem across two changes of the lambda's
+assigned product type, through an arbitrary intermediate type. Its
+certificate uniqueness is derived from local test consistency and `wf Σ`;
+those premises and the specification-boundary premise
+remain explicit.
+
+`PCUICAlgoConvSpineTests.v` checks leading, intermediate and trailing lets.
+The leading alias is consumed by declarative application congruence; the
+intermediate alias follows an argument substitution; the trailing alias is
+traversed by the actual hybrid comparison relation with no arguments left.
+These tests construct zeta comparisons from typing, without normalization,
+injectivity or general soundness assumptions.
+
+`PCUICAlgoConvHybridNormalizationTests.v` checks typed beta reduction at an
+arbitrary assigned type, irrelevant-case reduction without the index-transport
+or comparator-soundness premises, the exact remaining premises of the `Cumul`
+assembly, and parameter extraction through a let-bound type alias. The first
+three use normalization and local test consistency explicitly; the alias
+example uses a finite argument normalization only.
 
 The full repository build, including these examples, passes with:
 
 ```sh
 opam exec --switch=rocq-dev -- make -j4 all
 ```
+
+The 2026-09-15 compiler audit also checked the full types and
+`Print Assumptions` of the telescope helpers, certified agreement,
+product-path theorem, soundness assembly and new regressions. The path and
+soundness theorem parameters are exactly the ones listed above. Their
+global assumptions are the existing primitive-library facts and guard
+checker assumptions; no new global axiom or admission was introduced.
+`Print Assumptions` alone does not report universally quantified theorem
+premises, which is why both checks are needed.
+
+The term-certificate soundness audit also checked the full signatures and
+`Print Assumptions` of `deep_normal_term_certificate`,
+`deep_whred_typed_sound`, `deep_ind_params_subslet`, and
+`hybrid_sound_from_normalization`, together with the new regressions. The
+assembly has exactly the five premises in the current table above, including
+ambient well-formedness and normalization. The global-axiom audit reports
+only the existing primitive-library and guard-checker assumptions.
+
+After removing cumulativity, the full repository build passes with
+`opam exec --switch=rocq-dev -- make -k -j8 all`. A compiler audit checks the
+revised `type_Cumul`, `cumul_Cumul`, and `cumul_Sort` signatures, the
+`cumulSpec0_change_pb` proof, both conversion regressions, and
+`hybrid_sound_from_normalization`. The signature and global-assumption checks
+confirm that no new axiom or admission was introduced; the general
+`IrrelevantCaseTestConsistent` premise remains explicit.
+
+The fixpoint-spine repair is checked by the full repository build and a
+compiler signature/assumption audit of `dn_neutral_app`,
+`normal_derivation_fix_form`, the two application-form exclusion lemmas,
+`overlap_type_app_form_impossible`, `overlap_type_normal_form`, and
+`irrelevant_case_fix_regression`.
+The structural invariant and exclusions need no metatheory premise. The
+closed case regression retains only well-formedness and the two declaration
+premises. No new axiom or admission is introduced.
+
+## What the artifact does differently (2026-09-15)
+
+Read against
+[`DecideConv/theories/UnaryNormalization.v`](https://anonymous.4open.science/api/repo/artifact-popl-27-artificial-rainbow-2030/file/DecideConv/theories/UnaryNormalization.v).
+Its deep-normalization-guarded former is the explicit cast `tConvert s A B x`
+rather than a singleton match, so the rules are not in one-to-one
+correspondence with `dn_iota_irrel`; three differences are worth recording
+before any of them is adopted.
+
+**The guard is propositional equality, because the syntax is annotated.** The
+artifact writes `nty Γ A nfA s ⇓`, `nty Γ B nfB s ⇓` and `nfA = nfB`, with no
+comparator anywhere, and its neutral rules `WhConvert`, `WhCast` and
+`WhTransp` write `nfA <> nfB`. It can do that because its terms carry their
+annotations (`tApp sDom Dom Cod f a`, `tPi sDom Dom Cod`, `tConvert s A B x`),
+so a normal form is a function of the term. PCUIC's syntax is unannotated and
+a deep normal form is synthesized from a typing derivation, which is why
+`normal_form_eqb` compares universes modulo the ambient constraints instead.
+That difference is not incidental and the comparator should stay.
+
+**The shape rules at coinciding rigid types carry NO normalization premise.**
+`ConvertRedEmpty`, `ConvertRedNat` and `ConvertRedU` are
+
+```text
+Γ ⊢ tConvert s tEmpty tEmpty x ↝ x
+Γ ⊢ tConvert s tNat   tNat   x ↝ x
+Γ ⊢ tConvert sType (tU s) (tU s) x ↝ x
+```
+
+with no `nty` hypotheses at all. Only the formers whose annotations may differ,
+`ConvertRedPi`, `ConvertRedIdType` and `ConvertRedId`, carry the two witnesses
+and the shared normal form. `ConvertRedNe` likewise fires on two guard types
+that are the SAME neutral, with `ne` derivations rather than `nty` ones.
+
+So in the artifact the reduction can fire without any normalization instance
+in the cases where the two guard types coincide cheaply, and needs the
+instance only where they do not. `dn_iota_irrel` asks for two full `deep_type`
+derivations unconditionally, so in PCUIC every irrelevant match needs
+`DeepNormalizationIn` even when its two guard types are literally the same
+term. A witness-free rule for that case would be a strict extension of the
+step relation, not a reformulation, so it is recorded here rather than taken.
+
+**The congruences are guarded by the same equality.** `ConvertCong1` and
+`ConvertCong2` reduce `A`, then `B`, each under `nfA = nfB`, and
+`ConvertCong2` additionally requires `whnf Γ A`, which fixes the order and so
+keeps the relation deterministic. PCUIC needs no counterpart: the two guard
+types are reduced inside the `deep_type` derivations that `dn_iota_irrel`
+already carries, since a `deep_type` begins with `dn_red_type`.

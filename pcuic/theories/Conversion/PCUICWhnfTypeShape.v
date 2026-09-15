@@ -37,7 +37,7 @@
     half and a CONVERSION half.  The typing halves, [typing_lam_type] and
     [typing_cofix_spine_type], are proved.  What is left,
     [no_prod_chain_to_sort] and [no_cofix_chain_to_sort], mentions no
-    typing rule at all: each says that no chain of [Cumul] steps takes the
+    typing rule at all: each says that no chain of [Conv] steps takes the
     head's own type to a sort.
 
     The COFIXPOINT half then costs nothing new.  `wf_cofixpoint_ind_arity` of
@@ -96,7 +96,7 @@ Inductive lam_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   : term -> Type :=
 | lt_prod na A B : lam_type Σ Γ (tProd na A B)
 | lt_conv A B s :
-    lam_type Σ Γ A -> Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s -> lam_type Σ Γ B.
+    lam_type Σ Γ A -> Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s -> lam_type Σ Γ B.
 
 Lemma typing_lam_type {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
   (H : Σ ;;; Γ |- t : T) :
@@ -150,7 +150,7 @@ Inductive cofix_spine_type {cf : checker_flags} (Σ : global_env_ext)
     cofix_spine_type Σ Γ (tProd na A B) -> cofix_spine_type Σ Γ (B {0 := a})
 | cs_conv A B s :
     cofix_spine_type Σ Γ A ->
-    Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s ->
+    Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s ->
     cofix_spine_type Σ Γ B.
 
 Lemma typing_cofix_spine_type {cf : checker_flags} {Σ : global_env_ext}
@@ -175,13 +175,13 @@ Qed.
 
     Reflexivity's [cd_Sort] branch needs, from [Σ ;;; Γ |- tSort s0 : A] with
     [A]'s weak head normal form a sort [tSort S], the bound
-    [compare_sort Σ Cumul (Sort.super s0) S].  The typing half is the same
+    [compare_sort Σ Conv (Sort.super s0) S].  The typing half is the same
     induction as [typing_lam_type]: only [type_Sort] and [type_Cumul] can
     conclude at a sort.
 
     ** Why the obvious conversion half is FALSE, twice
 
-    It is tempting to state the rest as "a [Cumul] comparison with a sort on
+    It is tempting to state the rest as "a [Conv] comparison with a sort on
     one side has a sort on the other", in one direction or both.  **Both are
     refutable, and by the same well typed counterexample.**  Take [cumul_beta]
     with its body [t] instantiated to [tSort s0], so that [t {0 := a}] IS
@@ -206,7 +206,7 @@ Qed.
     since returning to a sort requires a genuine [cumul_Sort] step and that
     step carries the order.  It is the same species as
     [ind_arity_upto_not_sort] of Conversion/PCUICTypeShape.v and as
-    [no_prod_chain_to_sort] above: a no-confusion fact about [Cumul] chains. *)
+    [no_prod_chain_to_sort] above: a no-confusion fact about [Conv] chains. *)
 
 (** The chain from an arbitrary sort, not from [Sort.super s0].  Stated that
     way because TWO branches of reflexivity need it and they start at different
@@ -217,7 +217,7 @@ Inductive sort_chain {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   (s0 : sort) : term -> Type :=
 | sc_base : sort_chain Σ Γ s0 (tSort s0)
 | sc_conv A B s :
-    sort_chain Σ Γ s0 A -> Σ ;;; Γ ⊢ A ≤S[Cumul] B : tSort s ->
+    sort_chain Σ Γ s0 A -> Σ ;;; Γ ⊢ A ≤S[Conv] B : tSort s ->
     sort_chain Σ Γ s0 B.
 
 Lemma typing_sort_type {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
@@ -246,7 +246,7 @@ Qed.
 
     Reflexivity's [cd_Prod] branch needs, from [Σ ;;; Γ |- tProd na A B : tSort S],
     the two sorts of the domain and the codomain WITH their typing premises, and
-    the bound [compare_sort Σ Cumul (Sort.sort_of_product s1 s2) S].  Only
+    the bound [compare_sort Σ Conv (Sort.sort_of_product s1 s2) S].  Only
     [type_Prod] can introduce a product and only [type_Cumul] can re-index it,
     so the same two case induction applies, and the base of the chain carries
     exactly [type_Prod]'s premises, which are exactly [cd_Prod]'s.  That is the
@@ -259,7 +259,7 @@ Inductive prod_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
     Σ ;;; Γ ,, vass na A |- B : tSort s2 ->
     prod_type Σ Γ na A B (tSort (Sort.sort_of_product s1 s2))
 | pt_conv T U s :
-    prod_type Σ Γ na A B T -> Σ ;;; Γ ⊢ T ≤S[Cumul] U : tSort s ->
+    prod_type Σ Γ na A B T -> Σ ;;; Γ ⊢ T ≤S[Conv] U : tSort s ->
     prod_type Σ Γ na A B U.
 
 Lemma typing_prod_type {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
@@ -379,7 +379,7 @@ Qed.
 Lemma no_prim_at_sort_proved : no_prim_at_sort.
 Proof using wfΣ. intros Γ p S h. exact (no_prim_typed h). Qed.
 
-(** So the lambda residue is this, and nothing else: no chain of [Cumul] steps
+(** So the lambda residue is this, and nothing else: no chain of [Conv] steps
     takes a PRODUCT to a SORT.  Stated over [lam_type] rather than over a bare
     conversion, so that the product it starts from is the one the typing
     derivation produced and not an arbitrary one. *)
@@ -494,7 +494,7 @@ Qed.
     residue is the reason it is stated over an arbitrary base sort. *)
 Definition sort_chain_leq : Type :=
   forall Γ s0 S,
-    sort_chain Σ Γ s0 (tSort S) -> compare_sort Σ Cumul s0 S.
+    sort_chain Σ Γ s0 (tSort S) -> compare_sort Σ Conv s0 S.
 
 Theorem whnf_type_shape_of_reach
   (hReach : @arity_reach_not_sort cf Σ)

@@ -218,7 +218,7 @@ Theorem arity_spine_chain_app_false {Γ} (s : sort) :
 Proof using Type.
   intros wfΓ wfs H.
   assert (wf0 : wf_sort Σ (Sort.super s)) by now apply wf_sort_super.
-  destruct (cumul_beta_to_tProd (Γ := Γ) (s := Sort.super s) Cumul wfΓ wf0)
+  destruct (cumul_beta_to_tProd (Γ := Γ) (s := Sort.super s) Conv wfΓ wf0)
     as [f [b [T st]]].
   assert (ch : Chain Σ Γ (tApp f b)
                  (tProd anonR (tSort (Sort.super s)) (tSort (Sort.super s)))).
