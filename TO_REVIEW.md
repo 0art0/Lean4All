@@ -119,7 +119,39 @@ conversion and a `tProd`/`tLetIn` congruence regardless, so it closes nothing
 now while genuinely weakening the relation. **Decided against; revisit if it
 becomes the only remaining gap.**
 
-### 1f. A third observation on `cumul_iota_irrel`, not a defect
+### 1f. The two weak head presentations are not the same relation
+
+`PCUICSN.v` says no implication has been established between
+`NormalizationIn` and `DeepNormalizationIn`.
+`Conversion/PCUICNormalBridge.v` locates why. Of the thirty two rules of the
+new presentation's weak head fragment, **twenty eight map onto their legacy
+counterpart by `econstructor`**; four do not, and all four make the NEW
+relation derive strictly more:
+
+- `dn_iota_irrel` fires when two deep type normal forms are EQUAL, where the
+  legacy `wh_iota_irrel` fires on a constructor spine. Identifying the two is
+  the equi-normalization theorem `deep-normalization.md` defers.
+- `dn_whne_fix_irrel` drops the legacy premise that the recursive argument be
+  a weak head normal form.
+- `dn_whne_case_irrel` makes a case neutral when the same test answers
+  `false`; the legacy rule can only do so when the scrutinee is neutral.
+- `dn_whne_case_empty` has no legacy counterpart at all.
+
+**So a weak head normal form produced by `DeepNormalizationIn` need not be a
+legacy `whnf`**, and migrating the legacy consumers is not a renaming: the
+predicate they are stated over has changed. The converse embedding fails more
+mildly, because the new rules carry typing premises the legacy ones do not.
+
+**What is worth having and is not done.** `dn_red_type` packages the weak head
+reduction, the `whnf` AND the conversion `A ≤S[Conv] A' : tSort s`. So
+`DeepNormalizationIn` delivers in one assumption what the legacy side gets
+from `NormalizationIn`, the five progress residues of
+`Conversion/PCUICNoBlock.v` and (O2) together. Stating `WhnfOfStatement` over
+the NEW `whnf` and proving it from the class is a short step, and it is the
+one that would move the twelve statements of `PCUICInjectivity.v` off the
+legacy presentation.
+
+### 1g. A third observation on `cumul_iota_irrel`, not a defect
 
 `make_projections` pairs `p.(pcontext)`, the PREDICATE context, with a return
 type drawn from `cbty.1`, the BRANCH context. It passes the openness check only

@@ -120,6 +120,7 @@ theories/Typing/PCUICUnivInstanceCongr.v
 theories/Conversion/PCUICNoBlock.v
 theories/PCUICConstructSpine.v
 theories/PCUICInjectivity.v
+theories/Conversion/PCUICNormalBridge.v
 theories/Conversion/PCUICSubstAudit.v
 
 # milestones files #
