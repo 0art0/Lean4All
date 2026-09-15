@@ -1927,7 +1927,6 @@ Module Abstract.
     forall x, LevelExprSet.In x u -> exists k, LevelMap.MapsTo x.1 (Some k) m /\
     valuation_of_value m k + x.2 <= z /\ minp <= k - x.2.
   Proof.
-  (*
     move: u minp.
     apply: NES.elim.
     { intros [l lk]. rewrite interp_nes_singleton min_premise_singleton //= => minp.
@@ -1954,17 +1953,21 @@ Module Abstract.
       destruct (interp_nes _ (NES.add _ _)); cbn in ha => //.
       subst z1. eexists; split; trea.
       split.
-      destruct (Z.max_spec (k + valuation_of_value m (z + k)) z1) as [[hle heq]|[hle heq]].
+      (* [subst z1] above rewrites the interpretation of [u] to
+         [valuation_of_value m maxk + maxx.2], so the split is on that and not
+         on [z1]; and the conclusion is now read off [ha] and [heq] rather than
+         off the substituted equation. *)
+      destruct (Z.max_spec (k + valuation_of_value m (z + k))
+                  (valuation_of_value m maxk + maxx.2)) as [[hle heq]|[hle heq]].
       * do 2 eexists; split => //. eapply LevelExprSet.add_spec. now right.
-        split; tea. now subst z1.
+        split; tea. rewrite ha heq //.
       * do 2 eexists; split => //. eapply LevelExprSet.add_spec. left; trea.
-        split. exact hminv. cbn in *. lia.
+        split. exact hminv. rewrite ha heq. cbn. lia.
       * intros x; rewrite LevelExprSet.add_spec => -[].
-        + intros ->. eexists; split; tea. cbn. lia.
-        + move/H0 => [k' [hm [hle hle']]]. eexists; split; tea. lia. }
+        + intros ->. eexists; split; tea. rewrite ha. cbn. lia.
+        + move/H0 => [k' [hm [hle hle']]]. eexists; split; tea.
+          rewrite ha. cbn. lia. }
   Qed.
-  *)
-  Admitted. 
 
   Lemma model_enabled m : enabled_clauses (model m) (clauses m).
   Proof.

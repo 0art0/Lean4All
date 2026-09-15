@@ -1868,7 +1868,11 @@ End ZUnivConstraint.
     destruct cl as [[l []] r] => //= decl;
     cbn; erewrite !interp_nes_to_atoms; tea;
     try rewrite !(@interp_nes_val V v) /model_val //; try (split; lia); intuition eauto.
-  Admitted. 
+    (* The four residual goals move between [nat] and [Z] through [Z.of_nat];
+       [lia] closes each once the [=] is out from under the semiring notation,
+       as [relations_of_constraints_spec] above already does. *)
+    all: unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
+  Qed.
 
   Lemma interp_univ_cstrs_nat V v cl :
     wf_valuation V v ->
