@@ -148,11 +148,10 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
        was the ONE case of [PCUICValidityFull.validity_global_of] that was not
        proved, and the fact it was parked behind, [IndParamsStatement] and so
        [telescope_chain_app_env], was the last assumption every file of
-       Conversion/ carried.  Section 120 of TO_REVIEW.md records the change
-       and what it does and does not buy: the parked fact is admissible, so
-       the relation is unchanged in the metatheory, but on this branch the
-       debt moves from "validity is conditional" to "the rule carries what a
-       checker can compute". *)
+       Conversion/ carried.  What saturating the rule does and does not buy:
+       the parked fact is admissible, so the relation is unchanged in the
+       metatheory, but on this branch the debt moves from "validity is
+       conditional" to "the rule carries what a checker can compute". *)
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     Σ ;;; Γ |- tProj p c : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 

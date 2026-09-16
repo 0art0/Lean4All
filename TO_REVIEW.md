@@ -167,6 +167,553 @@ deep clothing. Uniqueness of a deep normal form at a fixed type is already
 proved, as `PCUICNormalCaseConsistency.deep_type_unique_with_unit`, so
 `cumul_Cumul` and the differing sort annotations cost nothing.
 
+**2026-09-15: the sort and product cases of deep comparison completeness.**
+`Conversion/PCUICNormalComplete.v` proves two of the four shapes
+`DeepTypeComparisonCompleteWhnf` splits into, and assembles
+`DeepTypeComparisonComplete` from them and two named residues. The induction
+is over `normal_derivation`, with the reduction phase discharged by the
+`dn_red_type` decorations as recorded above, so `dn_iota_irrel` is never
+inspected.
+
+- **Sort.** `DeepTypeCtorInjStatement` hands over `compare_sort Sigma Conv`,
+  which at `Conv` is `eq_sort`, which is what the comparator's sort test
+  decides. One lemma.
+- **Product.** The agreement hands over a conversion of the domains and one
+  of the codomains under the LEFT binder, so the right codomain's
+  normalization derivation has to be moved under that binder. That is
+  `deep_type_ctx`, proved earlier today, and the two contexts are cumulative
+  because the domains are convertible and the binder annotations agree. This
+  is the case that needed the context change, and it is why that came first.
+
+*One new open statement, and it is not about normalization.* `DeepTypeSortAlign`
+says a conversion between two types can be re-indexed to any sort the left
+side inhabits. Three sorting levels meet in the product shape, the two
+domains being normalized at sorts the agreement knows nothing about, which is
+why `DeepTypeCtorInjStatement` itself already sorts its two subjects
+independently. This is uniqueness of the sort a type lives at, read as a
+re-indexing principle; it is a statement about the SPECIFICATION and is worth
+a ruling on whether it should instead be derived from the retyping bundle.
+
+The two residues left are `DeepTypeCompleteInd`, a mutual induction between
+`conv_spine` and `nj_spine` on the argument spine, and `DeepTypeCompleteNe`,
+which needs the neutral inversion principle that is (O8) in deep clothing.
+Nothing is admitted.
+
+**2026-09-15: the applied-inductive case of deep comparison completeness.**
+The third of the four shapes is proved, in three parts. The head is settled
+by the agreement; the universe instance by `normal_instance_eqb_spec`, the
+comparator reading universes modulo the ambient constraints exactly as
+`compare_universe` at `Conv` does; and the argument spine by a new
+`spine_complete`.
+
+The spine is the part worth reading. `conv_spine` walks its own telescope
+with both argument lists, and `nj_spine` walks each side's, stripping lets
+and weak head steps without consuming an argument. The induction is on the
+ARGUMENT LIST and leaves all three telescopes unrelated, so the two inductive
+arities never have to be aligned at their two universe instances, which was
+the thing I expected to cost work and does not. Two inversions do the
+stripping: an empty spine has the empty normal form, and a non-empty one
+consumes its head argument, in both cases whatever lets and steps the
+derivation took first.
+
+What the spine does need is completeness at the TERM layer, since the
+arguments are arbitrary terms and comparing their normal forms is not a
+statement about types at all. That is the new `DeepNormalComplete`, stated
+with both subjects normalized at their own types and the conversion at a
+third, for the same reason the type-level statement leaves its three sorts
+free. `DeepTypeCompleteInd` is now a theorem from it, and the main section
+takes `DeepNormalComplete` in its place.
+
+`DeepTypeComparisonComplete` therefore rests on `cumul_typing_gaps`,
+`DeepTypeCtorInjStatement`, `DeepTypeSortAlign`, `DeepNormalComplete` and
+`DeepTypeCompleteNe`. The last two are the same obstruction seen twice, the
+neutral inversion that is (O8) in deep clothing; everything structural is
+now discharged. Nothing is admitted.
+
+**2026-09-15: the neutral case, and all four shapes of deep comparison
+completeness.** The neutral shape needs no comparison principle of its own.
+A neutral TYPE is a neutral TERM inhabiting a sort, so it reduces to the same
+term-layer statement the argument spine already needs. The two side
+conditions of `dn_normal_neutral`, which exclude function eta and record eta,
+are vacuous there because the type in question is a sort; both reductions are
+reflexive because the subject is already weak head normal and so is the sort
+it inhabits.
+
+That closes the fourth shape, and with it the whole structural part of the
+type layer, leaving completeness at the TERM layer as its only debt.
+`DeepTypeCompleteInd` and `DeepTypeCompleteNe` are no longer hypotheses; both
+are theorems. The entry below replaces that dependency, since the two layers
+turned out to be mutual and are now proved together.
+
+So completeness of the deep TYPE comparison is now exactly completeness at
+the TERM layer, plus injectivity and the sort re-indexing. That is the honest
+statement of where the work stands: the type layer contributes nothing more,
+and the neutral inversion that is (O8) in deep clothing lives entirely inside
+`DeepNormalComplete`, where its eta and proof-irrelevance cases live too.
+
+Two things for the expert. `DeepTypeSortAlign`, flagged above, is still the
+one statement here that is about the specification rather than the deep
+layer. And `deep_whne_not_ind`, the companion of `deep_whne_not_sort` and
+`deep_whne_not_product`, could not be proved their way, since the subject is
+an application; it goes through the head former instead.
+
+**2026-09-16: uniqueness of types is proved.** `case_type_join` is
+`case_type_join_of` in `PCUICTypeJoin.v`, and with it `DeepTypeAgree` is
+`deep_type_agree_closed`: the development's global residues, Property 1, and
+the standing let-free restriction on a declared arity, now stated once as
+`ind_telescope_let_free` (parameters and indices), which is the form
+`PCUICChainProdInj.v` already carries. `relevance_exclusive_closed` and
+`rel_sort_unique_closed` follow on the same footing, so the relevance layer's
+last assumption and `hRelUniq` are gone as independent statements.
+
+The match is the projection's argument one step further. A match reads its
+conclusion type off the scrutinee's type, so two derivations read an INDEX
+spine each; the parameters and the instance are the predicate's own and are
+shared. Property 1 relates the two spines by `tca_Ind`'s `conv_spine` over the
+whole declared arity; `conv_spine_conv_subslet` makes that a `conv_subslet`
+over parameters and indices together, and `conv_subslet_index_split` cuts off
+the index block under the parameter substitution. What remains is carrying an
+index relation under the predicate, which `branch_spine_subst_of` already does
+for the constructor's indices: `case_predicate_spine_subst_split` cuts the
+predicate context at the scrutinee's binder, `conv_arity_spine_of_conv_subslet`
+walks the index block, the scrutinee is related to itself, and
+`cumul_mkApps_conv_arity_spine` applies the predicate to both. So the proof is
+a new FRONT END, the index relation read off Property 1, on an existing back
+end, and the chain again has length one.
+
+`case_type_join` gained two premises for this, the predicate's
+`case_side_conditions` and the typing of its return type, both read off the
+same `type_Case` derivation the induction already inverts.
+
+**2026-09-16: the projection half of uniqueness of types is proved.**
+`proj_type_join` is `proj_type_join_of` in `PCUICTypeJoin.v`, from Property 1,
+`cumul_typing_gaps`, and the standing let-free restriction on a declared
+parameter telescope, which the branch already carries wherever `conv_spine`
+walks one.
+
+A projection reads its conclusion type off the scrutinee's type, so two
+derivations read a universe instance and a parameter spine each. Property 1
+relates both at once: `tca_Ind` carries the instance comparison and a
+`conv_spine` between the two spines, walked against the declared arity. A
+record has no indices, which is `on_projs_noidx`, so that arity IS the
+parameter telescope, and `conv_spine_conv_subslet` turns the spine into a
+`conv_subslet` over it. `conv_subslet2_of_conv_subslet`, over the two
+instances related by `conv_ctx_rel_subst_instance`, makes it a two-context
+relation; the scrutinee completes it for the whole projection context exactly
+as `projection_subslet` completes the plain one; and `decl_term_conv_subst`
+moves the declared projection type along both substitutions and both instances
+in one step. The result is a single conversion at a sort, so the chain the
+statement asks for has length one.
+
+*One `Proof using All` was tightened.* `decl_term_conv_subst` was declared in
+the section of `PCUICChainProdInj.v` that carries `relevance_exclusive`, which
+now rests on uniqueness of types, so reading it here would have been circular.
+Its proof uses only `wf` and `cumul_typing_gaps`, and it is now declared that
+way.
+
+What is left of uniqueness of types is `case_type_join`, the same passage at
+the MATCH, where the spine to be carried is the index spine and it has to
+travel under the predicate's telescope rather than under a substitution.
+
+**2026-09-16: the chain comes out of the two elimination residues.** A chain
+does not collapse into a single conversion in general: its steps are at
+different sorts and re-indexing them is uniqueness of types again. At an
+applied INDUCTIVE it does, and without circularity, which is
+`ind_chain_collapse` in `PCUICTypeJoin.v`.
+
+Two observations make it work. Every node of such a chain weak head reduces to
+an applied inductive of the same declaration, which is Property 1 read at each
+step: the sort, product and neutral agreements are all refuted by the shape.
+And the sorts an applied inductive inhabits are all chain-related to the one
+its declaration announces, which is section 15 of `PCUICInjectivity.v` with the
+chain kept rather than projected; a chain between two sorts is a
+`compare_sort`, and `cumul_Sort` turns that back into a single step, which is
+exactly the re-indexing `cumul_Cumul` wants.
+
+So `case_type_join` and `proj_type_join` are now stated at ONE conversion at a
+sort between the two scrutinee types, which is the form Property 1 consumes,
+and the induction produces it. No chain reasoning is left in either. Reading
+Property 1 there gives `tca_Ind` and with it a `conv_spine` between the two
+argument lists, walked against the declared arity; what remains is to carry
+that spine to the conclusion type.
+`PCUICChainProdInj.cumul_mkApps_conv_arity_spine` does the carrying and costs
+nothing beyond `wf`, and `pred_spine_typed` there supplies the predicate's own
+typing and `arity_spine`. The step between them is the passage from a
+`conv_spine` over the declared arity to a `conv_subslet` over its INDEX half,
+and that is where the declared telescope's standing let-free restriction
+enters.
+
+**2026-09-16: uniqueness of types comes down to the two eliminations.**
+`DeepTypeAgree`, the principality theorem the deep layer assumes and the one
+input `relevance_exclusive` still costs, is reduced in the new
+`PCUICTypeJoin.v` to ONE fact, at `tCase` and `tProj` only.
+
+The reduction has two halves. A conversion already types both its sides at its
+own index, by `cumulSpec0_typing`, so `DeepTypeAgree` is the ONE-TERM
+statement: any two types of one term are related. That is `type_join`, stated
+over `Chain` rather than over a single conversion, because a typing derivation
+produces its type through a SEQUENCE of `type_Cumul` steps, each at a sort of
+its own. Collapsing the chain back into one conversion is `chain_collapse`,
+and what re-indexes the steps is `type_join` itself read at an intermediate
+node, with Property 1 turning the resulting chain between two sorts into a
+`compare_sort`.
+
+`type_join` is then an induction on the TERM, not on the derivation, with one
+inversion per shape in the style of `sort_typing_chain`: every shape but a
+`type_Cumul` chain determines the rule that concluded at it, so the two
+derivations differ only in the premises they chose. Seven shapes leave no
+choice at all, three are refuted outright since no rule concludes at a `tVar`,
+a `tEvar` or a `tPrim`, `tProd` composes two `compare_sort`s through
+`sort_of_product`, `tLambda` and `tLetIn` lift the induction hypothesis through
+`cumul_Prod` and `cumul_LetIn`, and `tApp` cuts the two products with
+`chain_tProd_inj` and substitutes with `cumulSpec0_subst0_sort`.
+
+*The `tLetIn` congruence is the one that is not immediate.* `cumul_LetIn`
+concludes at `tLetIn na b B codom`, which is not a sort, so it is not a chain
+step. What re-indexes it is `cumul_zeta`: a let whose body is a SORT contracts
+to that sort, and one `cumul_Cumul` then puts the congruence back at a sort
+index.
+
+*What is left is one fact about argument spines.* `tCase` and `tProj` read
+their conclusion type off the SCRUTINEE's type, so two derivations may read
+different index or parameter spines off two types of one scrutinee.
+`case_type_join` and `proj_type_join` are exactly the passage from the chain
+between those two applied inductives, which the induction hands them, to a
+relation between the two conclusion types. Both are stated with that chain as
+a premise, so neither is a fresh principality assumption: what is open is the
+entrywise injectivity of an applied inductive along a chain, plus the
+congruence that carries it under the predicate or the projection's
+substitution.
+
+**2026-09-16: `relevance_exclusive` is proved, from uniqueness of types.** A
+term does not have both a relevant and an irrelevant type. It is
+`relevance_exclusive_of_agree` in the new `PCUICRelevanceUnique.v`, from
+`DeepTypeAgree`, the uniqueness of types the deep layer already assumes for
+comparison completeness, together with the injectivity of the type
+constructors. So the last assumption of the relevance layer is not
+independent: it is principality plus Property 1.
+
+The argument is two steps. Uniqueness of types, read at the REFLEXIVE
+conversion of the term with itself, says the two types are convertible at one
+sort `S`, and `cumulSpec0_typing` hands back a sorting of each at `S`. What is
+then needed is that the relevance of the sort a TYPE inhabits does not depend
+on the derivation. That is `RelSortUniqueStatement`, the `hRelUniq` of
+`PCUICAlgoConvType.v`, and it is the same two inputs again: uniqueness of types
+joins the two sortings of one type into a chain between the two sorts, and
+Property 1 reads the relevance off that chain. Both certificates therefore come
+out together, and `hRelUniq` leaves the census as well.
+
+*The chain half needs no uniqueness of types.* `chain_sorts_statement` of
+`PCUICSortRelevance.v`, which section 8 of that file left open and placed "at
+the same level as injectivity of type constructors", is proved from
+`sort_chain_leq_of_inj` alone: a chain out of a sort ends at a sort and
+accumulates a `compare_sort`, and `compare_sort` preserves relevance.
+`chain_sorts_unique` of `PCUICTypeShape.v`, the strengthening with an arbitrary
+source, follows by reversing one chain and composing, `cstep` being symmetric
+through `cumul_Sym`. What uniqueness of types adds is exactly `sort_types_join`
+at a general subject, which that file could prove only at a `tSort` and a
+`tRel`.
+
+`fix_relevance_certificate_of_agree` is section 18 of `PCUICInjectivity.v`'s
+fixpoint certificate with `relevance_exclusive` discharged. Its remaining cost
+is the file's global residues and `DeepTypeAgree`.
+
+**2026-09-16: `fix_arg_ind_type` is proved, and the relevance correction is
+closed.** The recursive argument of a well typed fixpoint application has the
+inductive type the guard condition named. It is `fix_arg_ind_type_of_inj` in
+section 17 of PCUICInjectivity.v, from `telescope_chain_app` and validity, and
+from nothing else.
+
+The point is that the guard condition never looks at the application.
+`check_one_fix` walks the fixpoint's DECLARED type, smashes the telescope, and
+reads the inductive off position `rarg` of that smashed context; what has to
+be shown is that the argument the application supplies sits at the same place.
+
+The walk is the arity walk of the previous two entries, at a `tFix` head
+instead of a `tInd` one, so `fix_app_type` repeats PCUICIndSpine.v's
+`ind_app_type`: only `type_Fix`, `type_App` and `type_Cumul` conclude at a
+subject of that shape. A fixpoint's conclusion is a body type and is not
+rigid, so `telescope_chain_app`'s codomain premise is weakened to a
+DISJUNCTION, a rigid conclusion or a telescope with an assumption left. The
+fixpoint side supplies the second disjunct, since it is still walking, and the
+inductive side is unaffected. *This is a weakening of a residue, so it costs
+its other consumers nothing.*
+
+The spine is then cut where the guard condition cut the telescope. Counting
+says the outer segment holds exactly `rarg + 1` assumptions,
+`arity_spine_subslet` turns the walk over it into a substitution, and
+`smash_context_acc` identifies that substitution's head with the declaration
+at position `rarg` of the smashed whole. The declaration is an assumption, so
+the head of the substitution is the typing of the supplied argument, at the
+very inductive `check_one_fix` named.
+
+Validity, `fix_arg_ind_type` and `telescope_chain_app` are all applied as
+theorems in that file, so `ind_relevance_certificate_of_inj` and
+`fix_relevance_defined_closed` cost the file's global residues, and
+`fix_relevance_certificate_closed` costs `relevance_exclusive` on top. The relevance correction introduces nothing that
+the branch was not already carrying.
+
+**2026-09-16: `fix_relevance_certificate` is proved, from
+`relevance_exclusive`.** It is `fix_relevance_certificate_closed` in
+PCUICInjectivity.v, from `relevance_exclusive` and the file's global residues.
+
+The argument runs through the previous entry. The recursive argument's
+DECLARED type is an applied inductive, which is what `fix_arg_ind_type` says
+and which one; `ind_app_at_declared_sort` sorts it at the sort its declaration
+announces; so an `Irrelevant` declaration would make the argument inhabit an
+irrelevant type as well as the relevant one the rule gave it, and
+`relevance_exclusive` closes the case. Cutting the spine at the recursive
+argument and dropping what comes after it is two small list lemmas.
+
+*The dependence on `relevance_exclusive` is not an artefact.* The rule's
+`Targ` is ANY type the recursive argument was assigned and the selector reads
+the inductive off the fixpoint's declared telescope, so the two agree exactly
+when the relevance of a type does not depend on which type the argument was
+given. That is the statement, so no proof of it can avoid the assumption.
+What can be said is that it costs nothing new: at the certificate's only
+consumer, `PCUICAlgoConvComplete.v`, `relevance_exclusive` is already assumed,
+for `case_relevance_of_is_relevant`, which is the same bridge at the match.
+
+So the relevance correction is now fully accounted for. Of its three
+residues, `ind_relevance_certificate` is proved from Property 1 and validity,
+`fix_relevance_defined` is proved from `fix_arg_ind_type`, and
+`fix_relevance_certificate` is proved from `relevance_exclusive` and
+`fix_arg_ind_type`. Nothing new is open; what remains is
+`relevance_exclusive`, which the branch already carried, and
+`fix_arg_ind_type`, which is `wf_fixpoint` read through the spine and is a
+structural obligation of PCUICConstructSpine.v rather than a new one.
+
+**2026-09-16: `ind_relevance_certificate` is proved.** An applied inductive
+whose declaration announces `Relevant` is a relevant type. It is
+`ind_relevance_certificate_of_inj` in PCUICInjectivity.v, from the injectivity
+of the type constructors and validity, and from nothing else; it was the
+residue the relevance correction left behind, since `red1`'s `red_iota_rel`
+still asks for the semantic certificate that `wh_iota` no longer carries.
+
+The difficulty is that `is_relevant` wants a SORTING, and the sort a
+derivation happens to end at is not syntactically the one the declaration
+announces. What relates the two is a CHAIN that PCUICIndSpine.v's arity walk
+already computed and then discarded: replaying the spine over the declared
+arity lands at a telescope over the DECLARED sort, chain-connected to the type
+the derivation is at. `ind_app_arity_spine_chain_from_telescope` now keeps
+that chain, and `ind_app_arity_spine` is its projection.
+
+The rest is two small walks and one shape argument. A telescope with an
+assumption left weak head reduces to a PRODUCT, and `chain_shape` says a chain
+preserves the head shape, so a telescope chain-connected to a SORT has no
+assumption left. With only lets left it reduces to the declared sort itself, a
+sort being closed and so untouched by the substitutions. Validity supplies the
+one sorting the walk starts from.
+
+So the relevance correction now costs two residues rather than three, and the
+two that remain are of different kinds. `fix_relevance_defined` is PROVED, as
+`fix_relevance_defined_from`, from `fix_arg_ind_type`. What is genuinely open
+is `fix_relevance_certificate`, the converse reading at the fixpoint: the
+rule's `Targ` is any type the recursive argument was assigned and the selector
+reads the telescope's, so the two agree only once the relevance of a type is
+known to be independent of which type the argument was given.
+
+**2026-09-15: the two weak head presentations now COINCIDE.** On the weak
+head fragment PCUICNormalLegacy.v and `Conversion/PCUICNormal.v` are the same
+relation, rule for rule and premise for premise, and both inclusions hold with
+NO hypothesis on either side. `whred1` has fourteen rules on each side, `whne`
+eleven and `whnf` seven, in the same order, so `PCUICNormalBridge.v` proves
+`whred1_iff`, `whne_iff` and `whnf_iff` by inductions whose every case is
+`econstructor; eauto`.
+
+Three corrections were needed, each a place where the legacy presentation said
+something the active one does not. The first, RELEVANCE, is the entry above.
+The other two are these.
+
+*Typing certificates.* `dn_cofix_case`, `dn_fix_arg`, `dn_case` and
+`dn_whne_case` record a typing of the subterm they walk into. `wh_cofix_case`,
+`wh_fix_arg`, `wh_case` and `whne_tCase` now do too. That is exactly what made
+the LEGACY TO ACTIVE direction need a typing hypothesis on the subject before,
+and it is now unconditional.
+
+*The five ill typed shapes.* Legacy `whne` also classified a free variable, a
+`tVar`, a `tEvar` and an undeclared constant, and legacy `whnf` also
+classified a `tPrim`. The active relation has none of them, and none of them
+is well typed, so `whne_tRel_free`, `whne_tVar`, `whne_tEvar`,
+`whne_tConst_free` and `whnf_tPrim` are gone. `value_former` and `whnf_former`
+lose `tPrim` with them.
+
+*What this costs: progress becomes typed.* `PCUICWhnfProgress.whnf_or_step`
+was stated for an arbitrary term, and could be, precisely because `whne` and
+`whnf` classified those five shapes; it now takes a typing derivation, which
+rules them out by inversion and, at the same time, supplies the three
+congruences with the typing certificate they now carry. Six small inversions
+are proved locally for it, in the retyping-function style of
+PCUICIotaTyping.v. The untyped normalizer `whred_normalize` and
+`whred_whnf_or_blocked` are deleted with it: nothing consumed them, and what
+the algorithmic conversion consumes is the TYPED sequence, which threads its
+derivation by subject reduction.
+
+Two further consequences. `PCUICNoBlock.ib_case_c` gains the same typing
+certificate as `whb_case_c`'s neutral counterpart needs. And
+`PCUICAlgoConvProps.conv_ne_neutral` gains (O2): `whne_tCase` now wants the
+RIGHT scrutinee typed, `cn_Case`'s mirrored premise infers a type for it, and
+turning that into a typing is `conv_ne_whnf_subject_typed`. That is the only
+place in the file that needs it.
+
+*What remains semantic.* Inside the two coinciding definitions the only
+semantic relevance left is `wh_fix`'s `is_relevant` certificate, which
+`dn_fix` carries as well, and the `ic_irrelevant` field of the shared
+`irrelevant_case_data`. Everything else that translates between semantic and
+operational relevance now sits at the boundary with the SPECIFICATION rather
+than between the two presentations: `ind_relevance_certificate` is what
+`red1`'s `red_iota_rel` still asks for, and `fix_relevance_certificate` is
+what `cumul_fix` gives and `wh_fix` wants. Neither is a difference between
+legacy and active.
+
+The whole tree builds and nothing is admitted.
+
+**2026-09-15: the legacy rules read relevance the way the active ones do.**
+Wherever PCUICNormalLegacy.v decided relevance SEMANTICALLY, from a sorting of
+some type the rule chose, it now decides it OPERATIONALLY, off the
+declaration, exactly as `Conversion/PCUICNormal.v` does. Four rules change:
+
+- `wh_iota` drops the `is_relevant` certificate and keeps only
+  `inductive_relevance ci_ind = Some Relevant`, which is what `dn_iota` has;
+- `wh_fix` and `wh_fix_arg` gain `fix_relevance mfix idx = Some Relevant`,
+  the relevance of the inductive of the recursive argument in the fixpoint's
+  DECLARED telescope, which is what `dn_fix` and `dn_fix_arg` have;
+- `whne_tFix_irrel` replaces its normal form premise and its two typing
+  premises by `fix_relevance mfix idx = Some Irrelevant`, which is all
+  `dn_whne_fix_irrel` has. It needs no normal form premise because `wh_fix`
+  and `wh_fix_arg` now select on the same selector at `Some Relevant`, so
+  neither fires there whatever the argument does.
+
+*What this buys.* The embedding of the active relation into the legacy one is
+now UNCONDITIONAL: `PCUICNormalBridge.normal_derivation_legacy` had two
+residues, `legacy_iota_rel` and `legacy_whne_fix_irrel`, and both are gone,
+each rule being matched by a legacy constructor. The file also exports the
+three projections `whred1_legacy`, `whne_legacy` and `whnf_legacy`. The
+converse inclusion is still not claimed, and neither is equivalence of the two
+notions of weak head NORMAL FORM: legacy `whne` also admits free variables,
+`tVar`, `tEvar` and undeclared constants, and legacy `whnf` also admits
+`tPrim`.
+
+`relevance_exclusive` leaves determinism, the no step theorem and weak head
+uniqueness, and everything downstream of them, because the rules that could
+overlap are now separated syntactically. It survives in exactly one place,
+completeness, which has to read the selector off the semantic certificate the
+declarative rules carry; that is the direction relevance uniqueness is
+genuinely needed in.
+
+`relevance_indices_independent` leaves (O2) outright. It existed because
+`wh_iota` pinned its certificate to the indices the RULE chose while
+`cumul_iota_rel` wants it at the ones `type_Case` chose. With the certificate
+out of the rule, soundness rebuilds it at `type_Case`'s own indices from its
+typed parameter and index spine, by
+`PCUICNormalCaseRelevance.case_inductive_relevance`. The definition is kept
+where it was, with a note, since it is the record of what the correction
+bought; nothing uses it.
+
+*What it costs, and the cost is the honest one.* Three new named statements,
+all about relevance rather than about reduction:
+
+- `ind_relevance_certificate`: an applied inductive whose declaration
+  announces `Relevant` is a relevant type. Needed in exactly one place,
+  `whred1_red1`, because `red1`'s `red_iota_rel` still asks for the semantic
+  certificate and a raw strategy step has nothing but its own premises to
+  hand. Every other consumer of `wh_iota` is inside a typing derivation and
+  gets it from `type_Case`.
+- `fix_relevance_defined`: the selector is not `None` on a well typed
+  fixpoint application, which is `wf_fixpoint` read through the spine. It
+  refutes `whb_fix_norel`, a new leaf of `whblocked`: progress classifies an
+  arbitrary term, and a fixpoint whose recursive argument's declared type is
+  not an applied inductive is now neither a step nor neutral. It is PROVED,
+  as `fix_relevance_defined_from`, from `fix_arg_ind_type`.
+- `fix_relevance_certificate`: the converse reading at the fixpoint, from the
+  semantic certificate `cumul_fix` carries to the operational selector
+  `wh_fix` now asks for. This is the one that genuinely costs something: the
+  rule's `Targ` is any type the argument was assigned and the selector reads
+  the telescope's, so the two agree only once the relevance of a type is
+  known to be independent of which type the argument was given.
+
+`fix_arg_ind_type` is strengthened to report the DECLARED inductive and its
+declaration, not just some inductive type the argument has; that is what makes
+the selector agree with the argument's type, and it comes from the same
+`wf_fixpoint` the old statement did. `fix_fires`'s irrelevant escape becomes
+the selector rather than an `is_irrelevant` certificate, and `irrel_block`'s
+fixpoint leaf with it.
+
+One syntactic lemma had to be proved rather than parked:
+`rename_fix_recursive_inductive`, that a renaming does not change the
+inductive the selector reads, since it preserves the telescope's shape and
+cannot turn a `tInd` head into anything else. It is
+`PCUICRenameTyp.rename_check_one_fix` read at the inductive rather than at its
+mutual block, and the proof is the same one.
+
+The whole tree builds and nothing is admitted.
+
+**2026-09-15: the two layers of deep comparison completeness are proved
+together.** A normal form determines its subject up to conversion. That
+statement splits in two, `DeepTypeComparisonComplete` for types and
+`DeepNormalComplete` for terms, and the two turned out to be GENUINELY
+MUTUAL: the type layer needs the term layer for the arguments of an applied
+inductive and for a neutral type, and the term layer needs the type layer to
+compare two proofs, whose normal forms record their propositions, and to
+compare two terms at a sort, which are types. So neither can be proved first
+and handed to the other, and neither is now a hypothesis of the other.
+
+`normal_derivation_complete` is one induction over `normal_derivation` that
+proves both. Its motive covers five of the fifteen judgment forms, the two
+type judgments, the two term judgments and `nj_spine`, and says at each that
+the normal form is determined, with the right-hand sorting and the
+conversion's type left free. The dependency is now
+
+```
+DeepTypeComparisonComplete Sigma  and  DeepNormalComplete Sigma
+  <- cumul_typing_gaps Sigma
+     DeepTypeCtorInjStatement Sigma
+     DeepTypeAgree Sigma
+     DeepProofAgree Sigma
+     DeepNeutralComplete Sigma
+     DeepNormalCompleteInd Sigma
+```
+
+*Uniqueness of types replaces the ad-hoc alignment.* `DeepTypeSortAlign` was
+the wrong shape for a residue. What supplies it is `DeepTypeAgree`, two
+convertible terms have convertible types, which is the standard principality
+theorem; `deep_conv_align` derives from it the general re-indexing of a
+conversion to any type its left side inhabits, and the sort version is its
+instance. The term layer needs the same statement in a second place.
+
+*What the induction settles, case by case.* The two REDUCTION phases are
+free: the rules carry the conversion between a subject and its weak head
+reduct as a decoration, so the two reducts are convertible as soon as the two
+subjects are, and no reduction sequence is ever looked at, which is what
+keeps `dn_iota_irrel` out of the way. PROOFS are peeled off by
+`DeepProofAgree`, irrelevance is stable under conversion: whether a term is a
+proof is a property of its type, so the mixed cases are refuted rather than
+compared. A term whose type is a SORT is a normalized type with the same
+normal form, which is `deep_normal_whnf_type`, so the sort, product and
+applied-inductive shapes are proved once and used at both layers. FUNCTION
+ETA is structural: among the eight weak head rules for terms only
+`dn_normal_fun` carries a product type, `dn_normal_neutral` being excluded
+there by its own eta side condition, and the two eta expanded bodies are
+convertible because the two functions are, weakened by one binder and applied
+to `tRel 0`.
+
+*The two residues, and why they are not about normalization.*
+`DeepNeutralComplete` is the inversion principle for a conversion between two
+neutrals, which is (O8) in deep clothing: a neutral has no canonical form to
+read its components off, so nothing in the deep layer manufactures it.
+`DeepNormalCompleteInd` is no-confusion for the canonical forms of an applied
+inductive type, where a constructor application, a record eta expansion, a
+cofixpoint application and a neutral all meet. Both are statements about the
+specification, exactly as `DeepTypeCtorInjStatement` is for the canonical
+forms of a sort.
+
+Two smaller points. A record inductive needs no residue: `dn_normal_record`
+requires a declared projection and the other three rules require
+`ind_projs = []`, so the declaration separates them. And `deep_whne_not_ind`,
+the companion of `deep_whne_not_sort` and `deep_whne_not_product`, could not
+be proved their way, since the subject is an application; it goes through the
+head former instead. Nothing is admitted.
+
 Changes to the specification of this branch made without the type theory
 expert, and the questions still open. Principle throughout: a `cumulSpec0`
 rule carries the premises of the corresponding `type_*` rule of `typing`,
@@ -194,6 +741,31 @@ keeps.
 ---
 
 ## 1. What needs your ruling
+
+### 1-. The legacy algorithmic conversion cannot be complete, 2026-09-16
+
+`PCUICNormalLegacy.whne` counts two kinds of match on an IRRELEVANT inductive
+as neutral, `whne_tCase_irrel` (a singleton match whose deep type test fails)
+and `whne_tCase_empty`, but the legacy neutral comparison `conv_ne` has no rule
+for them: `cn_Case` demands a relevant inductive. So such a match is not
+related to itself at a relevant weak head normal type that is neither a
+product nor an applied inductive, although `cumul_Refl` relates it.
+`Conversion/PCUICAlgoConvLegacyIncomplete.legacy_spec_implies_algo_refuted`
+is the machine checked form: `SpecImpliesAlgoStatement` fails at any well
+typed instance. `False_rect B h : B`, with `h` a variable proof of an empty
+irrelevant inductive and `B` a type variable, is one.
+
+The hybrid relation adds exactly the missing rule, `hcn_Case_irrel`.
+**Completeness is therefore pursued for the hybrid relation, not the legacy
+one**; the legacy (O8) inventory below is kept as history.
+
+The hybrid relation had a gap of its own, now repaired: `hcd_CoFix` related
+only BARE cofixpoints, while an applied cofixpoint `mkApps (tCoFix mfix idx)
+args` is a weak head normal form that `dn_normal_cofix` normalizes with a
+spine. At a non-record coinductive type no other whnf rule reaches it, so
+`F 0` was not related to itself. The rule now carries a `conv_spine` along
+`decl.(dtype)` and the re-indexing of the spine's end type, exactly as
+`hcd_Construct` does, and soundness closes the same way.
 
 ### 1a. Let traversal in `conv_spine`, repaired 2026-09-15 (141)
 
@@ -294,6 +866,33 @@ type drawn from `cbty.1`, the BRANCH context. It passes the openness check only
 because the shift `#|pcontext|` is added, making the predicate weaker, never
 because the two contexts agree. **No decision needed and nothing depends on
 it**, but it concerns the same pairing of contexts as 3a's iota repairs.
+
+### 1h. Free sort variables in `normal_derivation`
+
+Several rules of `Conversion/PCUICNormal.normal_derivation` bind a sort that
+could be computed from the others: `S` in `dn_type_prod` and
+`dn_normal_prod` could be `Sort.sort_of_product s1 s2`, and `S` in
+`dn_normal_sort` or `U` elsewhere could be a `Sort.super`. Each is pinned by a
+typing premise instead. **Kept as is for now**, for three reasons.
+
+- The index is an INPUT. `DeepNormalizationIn` normalizes `A` at whatever
+  sort `Γ ⊢ A : tSort s` names, and `type_Cumul` is at `Conv`, so that sort
+  agrees with the computed one only up to universe equivalence
+  (`max u v` against `max v u`), not syntactically. Computing it would need
+  a conversion rule on the index, or a weaker normalization statement
+  returning some equivalent sort, and a transport at every consumer.
+- Where `S` or `U` is the TYPE itself, as in `dn_normal_sort`, where the
+  type is `tSort S` with normal form `nfSort S`, substituting `Sort.super s`
+  changes which judgement is derived, and an equivalent `tSort S` has no
+  reduction to reach it by.
+- The index is not determined syntactically anyway: `dn_type_neutral`, the
+  `dn_neutral_*` rules and `dn_neutral_conv` take it from a typing premise.
+  What consumers read off it is its relevance, which
+  `PCUICTypeJoin.rel_sort_unique_closed` now makes independent of the
+  derivation.
+
+No such variable is left unconstrained; one bound only in a conclusion would
+be a genuine defect.
 
 ---
 
@@ -487,7 +1086,12 @@ and `no_cofix_at_sort`; `telescope_chain_app` and `IndParamsStatement`;
 `sort_chain_leq`; `no_sort_at_sProp`; `no_type_former_at_prod`; and the
 REPAIR of `no_junk_at_ind`, which is false as stated.
 
-`letin_sort_inv` is needed by none of this.
+`letin_sort_inv` is needed by none of this. It is proved anyway, as
+`PCUICTelescopeChain.letin_sort_inv_of`, from `wf Σ` and `cumul_typing_gaps`
+only: the zeta step moves the sort chain to `A0 {0 := b}`, weakening puts it
+under the let, and `let_unfold_conv` (an instance of `typing_subst_congr` at
+the substitution `lift0 1 b ⋅ ↑`) converts `A0` to its let-expansion. So
+`telescope_chain_app_of` and `ind_params_of_letin` no longer take it.
 
 ### Completeness of the hybrid conversion, 2026-09-15
 

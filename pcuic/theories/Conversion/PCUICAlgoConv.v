@@ -954,7 +954,7 @@ with conv_ne {cf : checker_flags}
        instantiated projection type, so this rule does too: the seven rules of
        [conv_ne] carry exactly the premises of the matching rule of [typing],
        which is what makes [conv_ne_subject_typed] go through with nothing
-       new.  Section 120 of TO_REVIEW.md records the change. *)
+       new. *)
     typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
     Σ ;;; Γ ⊢ c ~↓[Conv] c' ▹ mkApps (tInd p.(proj_ind) u) args ->
     Σ ;;; Γ ⊢ tProj p c ~↑[pb] tProj p c' ▹ subst0 (c :: List.rev args) pdecl.(proj_type)@[u]

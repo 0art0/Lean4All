@@ -229,11 +229,11 @@ Section RedAbsorption.
   (** ** Typing read off the judgements
 
     The left subject of a comparison is typed at the type the comparison
-    carries or infers.  These used to live in Conversion/PCUICAlgoConvEta.v;
-    they are here because Conversion/PCUICAlgoConvSound.v needs them too, at
-    [cn_Proj], and that file is upstream of the eta one.  They are stated at
-    the AT-form of (O2), which is all their proofs use and which a file that
-    has proved (O2) for its own environment can supply. *)
+    carries or infers.  They live here rather than in
+    Conversion/PCUICAlgoConvEta.v because Conversion/PCUICAlgoConvSound.v needs
+    them too, at [cn_Proj], and that file is upstream of the eta one.  They are
+    stated at the AT-form of (O2), which is all their proofs use and which a
+    file that has proved (O2) for its own environment can supply. *)
 
   (** One [cc_red], then the retyping backwards along the type's reduction. *)
   Lemma conv_check_subject_typed (hO2 : Whred1CumulSpecAtStatement Σ)
@@ -319,30 +319,30 @@ Proof using Type.
 Qed.
 
 Lemma red_typed_whnf_unique {Γ A B t u v} :
-  relevance_exclusive Σ -> IrrelevantCaseTestConsistent Σ ->
+  IrrelevantCaseTestConsistent Σ ->
   red_typed typing Σ Γ A t u -> whnf Σ Γ u ->
   red_typed typing Σ Γ B t v -> whnf Σ Γ v ->
   u = v.
 Proof using wfΣ.
-  intros hrel hTest h1 hu h2 hv.
-  exact (whnf_unique (hrel := hrel) (hTest := hTest) (red_typed_whred h1) hu
+  intros hTest h1 hu h2 hv.
+  exact (whnf_unique (hTest := hTest) (red_typed_whred h1) hu
            (red_typed_whred h2) hv).
 Qed.
 
 (** The two forms [cc_red] hands over: the weak head normal form of the TYPE,
     and the weak head normal form of a TERM at it, are each determined. *)
 Lemma conv_check_whnf_type_unique {Γ pb pb' t u t' u' A} :
-  relevance_exclusive Σ -> IrrelevantCaseTestConsistent Σ ->
+  IrrelevantCaseTestConsistent Σ ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t' ≤A[pb'] u' : A ->
   ∑ B, (∑ s, red_typed typing Σ Γ (tSort s) A B) × whnf Σ Γ B
        × (forall C, (∑ s, red_typed typing Σ Γ (tSort s) A C) -> whnf Σ Γ C -> C = B).
 Proof using wfΣ.
-  intros hrel hTest h _. destruct h as [t0 u0 A0 B t0' u0' s hA hAB wB _ _ _ _ _].
+  intros hTest h _. destruct h as [t0 u0 A0 B t0' u0' s hA hAB wB _ _ _ _ _].
   exists B. repeat split.
   - now exists s.
   - exact wB.
   - intros C [s' hC] wC.
-    eapply (red_typed_whnf_unique hrel hTest); eassumption.
+    eapply (red_typed_whnf_unique hTest); eassumption.
 Qed.
 
 (** (O13), on the left. *)
@@ -382,12 +382,12 @@ End RedAbsorption.
     it and neither may require the other: Eta proves the [hProdNe] that
     Complete consumes, so the [Require] edge runs from Complete to Eta. *)
 Lemma red_typed_at_whnf {cf : checker_flags} {Σ : global_env_ext}
-  {wfΣ : wf Σ} {hrel : relevance_exclusive Σ}
+  {wfΣ : wf Σ}
   {hTest : IrrelevantCaseTestConsistent Σ} {Γ A t v} :
   whnf Σ Γ t -> red_typed typing Σ Γ A t v -> v = t.
 Proof.
   intros wt r. depelim r; [reflexivity|].
-  exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) wt w).
+  exfalso. exact (whnf_whred1 (hTest := hTest) wt w).
 Qed.
 
 (** The syntactic identity eta expansion turns on: applying a term lifted over
@@ -689,7 +689,13 @@ Section Inversions.
 
       This is what O4 needs at [cd_ne], and it is what the two [whne] premises
       of [cn_App] were added for. *)
-  Lemma conv_ne_neutral {Γ pb t u T} :
+  (** [whne_tCase] now records a typing of the scrutinee, as
+      [PCUICNormal.dn_whne_case] does, so the RIGHT scrutinee has to be typed
+      here; [cn_Case]'s mirrored premise [c' ~W c] infers a type for it, and
+      turning that into a typing is [conv_ne_whnf_subject_typed], which is
+      where (O2) enters.  Nothing else in this proof needs it. *)
+  Lemma conv_ne_neutral {wfΣ : wf Σ} (hO2 : Whred1CumulSpecAtStatement Σ)
+    {Γ pb t u T} :
     Σ ;;; Γ ⊢ t ~N[pb] u ▹ T -> whne Σ Γ t -> whne Σ Γ u.
   Proof using Type.
     revert Γ pb t u T.
@@ -703,12 +709,16 @@ Section Inversions.
          goal asks about rather than by [match goal]'s search order.  Both
          sides carry the same [ci], so the rule's relevance selector serves
          the conclusion and the inversion alike. *)
-      match goal with hr : inductive_relevance _ _ = Some Relevant |- _ =>
-        apply (whne_tCase _ _ _ _ _ _ hr);
-        match goal with
-        | hc : @conv_ne_whnf _ _ _ _ _ _ ?y _ |- whne _ _ ?y => depelim hc
-        end;
-        eapply aux; [eassumption|now eapply (whne_tCase_inv hr)]
+      match goal with
+      | hr : inductive_relevance _ _ = Some Relevant,
+        hcl : @conv_ne_whnf _ _ _ _ _ ?y _ _,
+        hcr : @conv_ne_whnf _ _ _ _ _ _ ?y _
+        |- whne _ _ (tCase _ _ ?y _) =>
+          eapply whne_tCase;
+          [exact (conv_ne_whnf_subject_typed (wfΣ := wfΣ) hO2 hcl)
+          |exact hr
+          |depelim hcr;
+           eapply aux; [eassumption|now eapply (whne_tCase_inv hr)]]
       end.
     - (* cn_Proj *)
       match goal with
@@ -721,7 +731,8 @@ Section Inversions.
         [reflexivity|reflexivity|exact hn].
   Qed.
 
-  Lemma conv_ne_whnf_neutral {Γ pb t u T} :
+  Lemma conv_ne_whnf_neutral {wfΣ : wf Σ} (hO2 : Whred1CumulSpecAtStatement Σ)
+    {Γ pb t u T} :
     Σ ;;; Γ ⊢ t ~W[pb] u ▹ T -> whne Σ Γ t -> whne Σ Γ u.
   Proof using Type.
     intros h hn. depelim h. eapply conv_ne_neutral; eassumption.
@@ -841,19 +852,19 @@ Section Inversions.
 
   (** The same at the checking layer, which is the form (O4) meets. *)
   Lemma conv_check_neutral_type_inv {Γ pb A C S} :
-    wf Σ -> relevance_exclusive Σ -> IrrelevantCaseTestConsistent Σ ->
+    wf Σ -> IrrelevantCaseTestConsistent Σ ->
     whne Σ Γ A ->
     Σ ;;; Γ ⊢ A ≤A[pb] C : tSort S ->
     ∑ C', (red_typed typing Σ Γ (tSort S) C C') × whnf Σ Γ C'
           × ((C' = A) + whne Σ Γ C' + is_irrelevant typing Σ Γ (tSort S)).
   Proof using Type.
-    intros wfΣ hrel hTest hn h. depelim h.
+    intros wfΣ hTest hn h. depelim h.
     apply red_typed_tSort in r as ->.
     assert (e : t' = A).
     { depelim r0; [reflexivity|].
       exfalso.
       match goal with hw : PCUICNormalLegacy.whred1 Σ _ _ _ |- _ =>
-        exact (whne_whred1 (wfΣ := wfΣ) (hrel := hrel) (hTest := hTest) hn hw)
+        exact (whne_whred1 (wfΣ := wfΣ) (hTest := hTest) hn hw)
       end. }
     subst t'.
     exists u'. repeat split; [exact r1|exact w1|].

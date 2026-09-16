@@ -18,10 +18,9 @@
     [Conversion/PCUICAlgoConvType.v]; nothing is [admit]ted and no [Axiom],
     [Parameter] or [Hypothesis] is declared.  Those three spine hypotheses
     are what [PCUICCumulTyping.cumul_typing_gaps] carries, as
-    [gaps_branch_spine], [gaps_iota_irrel_spine] and [gaps_proj_arg]; the
-    record used to carry the three statements above instead, so the
-    development paid twice and the three proofs here were reachable from
-    nothing.  Section 122 of TO_REVIEW.md.
+    [gaps_branch_spine], [gaps_iota_irrel_spine] and [gaps_proj_arg]: the
+    record carries the SPINE facts, not the three statements above, so the
+    development pays for them once and the three proofs here are reachable.
 
     What IS proved here, and what each lemma therefore contributes:
 
@@ -39,13 +38,13 @@
       whose defining property needs only the arity equation the rule carries.
 
     - the sort at which the conclusion type has to be compared.  It is not
-      assumed, and it is no longer reached through validity either: the
-      premises of [gaps_iota_rhs] are exactly those of [type_Case], so the
-      PREDICATE's own sort is in hand, and [branch_spine_subst_stmt] sorts the
-      conclusion type at it as one of its outputs.  Section 161 of TO_REVIEW.md
-      says why nothing weaker can work: the sort a conversion is stated at is
-      rigid, so a conversion built at the predicate's sort cannot be moved to
-      whatever sort validity happens to produce.
+      assumed, and it is not reached through validity either: the premises of
+      [gaps_iota_rhs] are exactly those of [type_Case], so the PREDICATE's own
+      sort is in hand, and [branch_spine_subst_stmt] sorts the conclusion type
+      at it as one of its outputs.  Nothing weaker can work: the sort a
+      conversion is stated at is rigid, so a conversion built at the
+      predicate's sort cannot be moved to whatever sort validity happens to
+      produce.
 
     - the inversion of [tProj], for (G2e): only [type_Proj] and
       [type_Cumul] can conclude at a [tProj] subject, so the declaration, the
@@ -117,13 +116,14 @@ Set Default Goal Selector "!".
     [tConstruct ci.(ci_ind) c ui], and the two instances are only related up
     to the constructor's universe cumulativity.
 
-    The SORT the conversion is compared at used to be an argument, with a bare
-    sorting of the case's type as a premise, so that the caller could supply the
-    one validity gives it.  That made the statement UNPROVABLE, and section 161
-    of TO_REVIEW.md says why: only [cumul_Cumul] moves a [cumulSpec0]'s type
-    index and it demands a conversion between the two indices, so a conversion
-    built at the predicate's own sort cannot be moved to an arbitrary sort at
-    which the case's type happens to be typed, and the statement quantified over
+    The SORT the conversion is compared at is FIXED by the statement rather
+    than taken as an argument.  Quantifying over it, with a bare sorting of the
+    case's type as a premise so that the caller could supply the one validity
+    gives it, makes the statement UNPROVABLE: only [cumul_Cumul] moves a
+    [cumulSpec0]'s type index and it demands a conversion between the two
+    indices, so a conversion built at the predicate's own sort cannot be moved
+    to an arbitrary sort at which the case's type happens to be typed, and such
+    a statement quantified over
     every such sort.  The premise is therefore the PREDICATE's, [p.(preturn)]
     sorted under the predicate context together with the case's side conditions,
     which is exactly what [type_Case] carries and what the consumer below has in
@@ -233,7 +233,7 @@ Lemma inversion_Proj {Γ} {pr : projection} {c T} :
     × (Σ ;;; Γ |- c : mkApps (tInd pr.(proj_ind) u) args)
     × (#|args| = ind_npars mdecl)
     (* The SORT of the projection's instantiated type, which [type_Proj]
-       carries (section 120 of TO_REVIEW.md) and which inversion can therefore
+       carries and which inversion can therefore
        return.  Before the rule was saturated this was not recoverable here:
        it was the residue [ValidityProjStatement], and so the parameter
        subslet and [telescope_chain_app]. *)
@@ -352,10 +352,10 @@ End CaseInversion.
     Three things, and the first of them is a defect of the FIELD rather than
     of the rule.
 
-    (i) is GONE.  It used to be a CONCLUSION of the field,
-    [declared_inductive Σ ci.(ci_ind) mdecl idecl], and it was a defect of the
-    field rather than of the rule: [cumul_iota_irrel] carries it and the field
-    did not, so the field had to produce it.  Inverting the typing of the
+    (i) is not among them.  As a CONCLUSION of the field,
+    [declared_inductive Σ ci.(ci_ind) mdecl idecl] was a defect of the field
+    rather than of the rule: [cumul_iota_irrel] carries it and the field did
+    not, so the field had to produce it.  Inverting the typing of the
     left-hand side gives [type_Case]'s premises back, but for the [mdecl'] and
     [idecl'] THAT derivation used, and nothing identified those with the
     field's own (the two occur in the field only inside [ptm] and [cbty], and
@@ -384,13 +384,12 @@ End CaseInversion.
 
     ** What (iii) needs, now that the rule carries its elimination premise
 
-    The doubt this note used to record is settled and the repair is made:
     [cumul_iota_irrel] and [whred1]'s [wh_iota_irrel] carry
     [forall s', is_allowed_elimination idecl.(ind_kelim) s'], the singleton
-    elimination condition, and so does this statement.  Section 132 of
-    TO_REVIEW.md.  With it the projections are no longer obviously untypeable,
-    and the proof was attempted again.  It does not go through, and what stops
-    it is worth naming, because it is not the elimination condition.
+    elimination condition, and so does this statement.  With it the projections
+    are not obviously untypeable, but the proof still does not go through, and
+    what stops it is worth naming, because it is not the elimination
+    condition.
 
     [type_Case] on a generated projection
     [tCase ci_br (mk_predicate _ _ pcontext Tsubst) c [mk_branch bctx (tRel _)]]
@@ -419,12 +418,11 @@ End CaseInversion.
     (p.(pparams) ++ indices)] is irrelevant, and reading [idecl.(ind_sort)]
     off that is inversion of a typing at an applied inductive, which is
     [PCUICIndSpine.telescope_chain_app], the fact the whole projection cluster
-    waits on (sections 128 to 130).
+    waits on.
 
-    So (iii) is now: the declaration invariants, plus the same inversion.  It
-    is no longer a statement one should suspect of being false, which is what
-    the previous note said, and it is no longer independent of the rest of the
-    branch's debt either. *)
+    So (iii) is: the declaration invariants, plus the same inversion.  That is
+    not a statement one should suspect of being false, and it is not
+    independent of the rest of the branch's debt either. *)
 Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ (ci : case_info) mdecl idecl cdecl indices c p brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in

@@ -137,15 +137,14 @@
     to Certify a Conversion Checker?" (FSCD 2025).  It stays a
     hypothesis here because that file is downstream of this one.
 
-    What that proof needed is what this paragraph used to say was out of
-    reach: an inversion of [cumulSpec0] at a right-hand side [tSort S],
-    against which [cumul_Sym], [cumul_Trans] and every reduction rule whose
-    contractum may be a sort can fire.  The injectivity assumption IS that
-    inversion, restricted to two weak head NORMAL forms, and the restriction
-    is what makes it assumable: a redex is not a normal form, so the rules
-    that used to make the inversion hopeless cannot fire.  What section 4
-    buys is unchanged and is what made the proof short: one statement instead
-    of two, without the injectivity of [tProd].
+    What that proof needs is an inversion of [cumulSpec0] at a right-hand
+    side [tSort S], against which [cumul_Sym], [cumul_Trans] and every
+    reduction rule whose contractum may be a sort can fire.  The injectivity
+    assumption IS that inversion, restricted to two weak head NORMAL forms,
+    and the restriction is what makes it assumable: a redex is not a normal
+    form, so those rules cannot fire.  What section 4 buys is what makes the
+    proof short: one statement instead of two, without the injectivity of
+    [tProd].
 
     Nothing here is admitted and this file declares no axiom. *)
 
@@ -265,18 +264,18 @@ Definition record_proj_telescope : Type :=
             idecl.(ind_projs))
       (mkApps (tInd p.(proj_ind) univ) args).
 
-(** This section used to take [PCUICValidity.ValidityProjStatement], the sort
-    of a PROJECTION's instantiated type from the scrutinee's typing, because
-    [type_Proj] carries the typing of its conclusion type and this file BUILDS
-    projection typings rather than transporting them.  It does not any more,
-    and the reason is that the sort is ALREADY IN THE TELESCOPE: a projection's
+(** This section does NOT take [PCUICValidity.ValidityProjStatement], the sort
+    of a PROJECTION's instantiated type from the scrutinee's typing, even
+    though [type_Proj] carries the typing of its conclusion type and this file
+    BUILDS projection typings rather than transporting them.  The reason is
+    that the sort is ALREADY IN THE TELESCOPE: a projection's
     instantiated type is the DOMAIN of the product the record constructor's
     type presents at that step, that product is sorted by validity, which is a
     theorem of this branch, and [PCUICValidity.inversion_Prod_dom] reads the
     domain's sort off it.  So the walk down the telescope produces the sorts it
     needs as it goes, and [type_Proj] applies without anything being assumed.
-    Section 129 of TO_REVIEW.md; what it buys is that (G6) leaves the census
-    altogether, since the same walk PROVES [ValidityProjStatement] below. *)
+    So (G6) leaves the census altogether: the same walk PROVES
+    [ValidityProjStatement] below. *)
 
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
@@ -441,10 +440,10 @@ Qed.
     entry.  Nothing here is new debt: it runs on the two telescope facts this
     file already takes and on validity, which is a theorem.
 
-    This is what breaks the loop recorded in section 128 of TO_REVIEW.md.
-    [ValidityProjStatement] used to be discharged only from
-    [IndParamsStatement], which is [telescope_chain_app], which the notes
-    proposed to discharge from (O8), which assumed [ValidityProjStatement]. *)
+    Proving it this way is what avoids a circle: the other route to
+    [ValidityProjStatement] goes through [IndParamsStatement], which is
+    [telescope_chain_app], whose only cheap discharge is (O8), which assumes
+    [ValidityProjStatement]. *)
 Theorem validity_proj_of_telescopes : ValidityProjStatement Σ.
 Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
   intros Γ p c u mdecl idecl cdecl pdecl args wfΓ hd hc _ hlen.
@@ -587,7 +586,7 @@ Theorem ind_arity_upto_tProd_inv_of_telescope (h : telescope_chain_app Σ) :
 Proof using wfΣ.
   intros Γ na A B a s hprodty ha [Δ [ind [u [l ch]]]].
   destruct (h Γ Δ (mkApps (tInd ind u) l) na A B s a
-              (rigid_concl_ind ind u l) ch hprodty ha) as [T1 [sp ch1]].
+              (inl (rigid_concl_ind ind u l)) ch hprodty ha) as [T1 [sp ch1]].
   destruct (arity_spine_ind_concl Δ sp) as [Δ' [l' [-> _]]].
   exists Δ', ind, u, l'. exact ch1.
 Qed.

@@ -69,16 +69,14 @@ Section SoundnessAt.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** [ValidityProjStatement], the sort of a PROJECTION's instantiated type from
-    the scrutinee's typing, used to stand here as a hypothesis.  It is a
-    THEOREM now, [PCUICRecordEta.validity_proj_of_telescopes], proved from the
-    two telescope facts this file already takes and from validity, and it is
-    exported below as [validity_proj_of] for the one file that still needs it
-    directly.  Section 129 of TO_REVIEW.md. *)
+    the scrutinee's typing, is not a hypothesis here: it is a THEOREM,
+    [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
+    this file already takes and from validity.  It is exported below as
+    [validity_proj_of] for the one file that needs it directly. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ)
         (** [wh_iota_irrel] guards on the deep test and [cumul_iota_irrel] on
             a declarative conversion; this maps one onto the other. *)
@@ -126,7 +124,7 @@ Definition validity_proj_of : @ValidityProjStatement cf Σ :=
     first projection of the mutual induction, verbatim. *)
 Definition algo_impl_spec_check_of : AlgoImpliesSpecCheckStatement Σ :=
   fun Γ pb t u A =>
-    (@algo_impl_spec_all cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound
+    (@algo_impl_spec_all cf Σ wfΣ hBeta hIotaIdx hDeepSound
        hIndSpine hRecordEta hCtorSpine hO14 Γ pb).1 t u A.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v: the
@@ -134,7 +132,7 @@ Definition algo_impl_spec_check_of : AlgoImpliesSpecCheckStatement Σ :=
     which component is read off, which is why they are discharged together. *)
 Definition algo_impl_spec_whnf_of : AlgoImpliesSpecWhnfStatement Σ :=
   fun Γ pb t u A =>
-    (@algo_impl_spec_all cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound
+    (@algo_impl_spec_all cf Σ wfΣ hBeta hIotaIdx hDeepSound
        hIndSpine hRecordEta hCtorSpine hO14 Γ pb).2.1 t u A.
 
 End SoundnessAt.

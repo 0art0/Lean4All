@@ -101,7 +101,6 @@ Context (gaps : cumul_typing_gaps Σ).
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** The deep-layer hypotheses the irrelevant match brings: consistency of the
@@ -119,7 +118,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ)
     reduction in its own right, when it rests on [gaps], [hBeta], [hRelIdx]
     and [hIotaIdx] and on nothing else. *)
 Let hSR : whred1_subject_reduction (Σ := Σ) :=
-  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx hDeepSound.
+  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hIotaIdx hDeepSound.
 
 (** (O2), which [retype_along_red] consumes to move a term along the type's
     reduction. *)
@@ -135,39 +134,41 @@ Context (hProd : no_type_former_at_prod Σ)
         (hCase : case_ctor_fires Σ)
         (hCaseIrrel : case_irrel_fires Σ)
         (hProj : proj_ctor_fires Σ)
-        (hFix : fix_fires Σ).
+        (hFix : fix_fires Σ)
+        (hFixRel : fix_relevance_defined Σ).
+
+(** The two directions of the relevance bridge the rules now need: [wh_iota]
+    reads relevance off the declaration, so mapping a strategy step into
+    [red1] rebuilds the semantic certificate; and [wh_fix] carries the
+    operational selector, which completeness has to read off the semantic
+    certificate [cumul_fix] carries. *)
+Context (hIndRel : ind_relevance_certificate Σ)
+        (hFixRelOf : fix_relevance_certificate Σ).
 
 (** [WhnfOfStatement] of Conversion/PCUICOpenStatements.v, PROVED here rather
     than assumed.  Conversion/PCUICAlgoConvSym.v's [whnf_of] is the same one
     line, so the two files derive it from the same theorem. *)
 Let hWhnfOf : WhnfOfStatement Σ :=
   fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
-                 hProd hInd hCase hCaseIrrel hProj hFix hSR hDeepSound Γ A t.
+                 hProd hInd hCase hCaseIrrel hProj hFix hFixRel hSR hDeepSound
+                 hIndRel Γ A t.
 
 (** [SpecTypedStatement] of Conversion/PCUICOpenStatements.v, PROVED here
     rather than assumed. *)
 Let hSpecTyped : SpecTypedStatement Σ :=
   fun Γ pb t u A h => cumulSpec0_typing Σ wfΣ gaps Γ pb t u A h.
 
-(** What VALIDITY costs, and the only validity hypothesis of this section.
-    PCUICValidityFull.v runs the validity induction with [isType] as its
-    predicate, filling all five global head cases, so validity is no longer a
-    source of debt: what is left is [telescope_chain_app], one application step
-    down a telescope over a rigid codomain, which is injectivity of [tProd] for
-    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
-    park the same fact at other codomains.  [validity_global] follows in the
-    line just after. *)
-(** What is left of validity on this branch: the sort of a PROJECTION's
-    instantiated type, from the scrutinee's typing.  Validity itself is a
-    THEOREM ([PCUICValidityFull.validity_full], section 120 of TO_REVIEW.md);
-    this is what [type_Proj] and [cn_Proj] carrying that typing leave open,
-    and it is what a file that BUILDS a projection comparison at a new
-    universe instance and parameter spine, as [refl_ne_proj] and
-    [complete_Proj] do, has to produce.  Strictly weaker than the
-    [telescope_chain_app_env] that used to stand here. *)
-(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
-    [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
-    below and validity; section 129 of TO_REVIEW.md. *)
+(** What VALIDITY costs here.  [PCUICValidityFull.validity_global_of] proves
+    validity by an induction with [isType] as its predicate, filling all five
+    global head cases; the only residue is [telescope_chain_app], one
+    application step down a telescope over a rigid codomain, which is
+    injectivity of [tProd] for the typed conversion.
+    Conversion/PCUICTypeShape.v and PCUICConstructSpine.v park the same fact at
+    other codomains.  The sort of a PROJECTION's instantiated type, which a
+    file that BUILDS a projection comparison at a new universe instance and
+    parameter spine has to produce (here [refl_ne_proj] and [complete_Proj]),
+    is [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope
+    facts below and validity. *)
 
 (** Validity, in the form PCUICValidity.v takes it: the global-head residue
     [validity_global], from which [validity_sort] gives a sorting of any type
@@ -231,9 +232,9 @@ Context (hCtorParams : @ctor_param_telescope cf Σ)
     file is the only one left with a DIRECT use, at [refl_ne_proj] and at the
     [cd_ne_ind] case of the completeness goal, where the universe instance and
     the parameter spine are the NEW ones [NeutralIndTypeStatement] returns and
-    so the sort cannot be read off the [type_Proj] derivation.  Section 129 of
-    TO_REVIEW.md; before it, this was a hypothesis, and it was what made the
-    (O8) route to [IndParamsStatement] circular. *)
+    so the sort cannot be read off the [type_Proj] derivation.  As a
+    hypothesis it was what made the (O8) route to [IndParamsStatement]
+    circular. *)
 Let hProjSort : @ValidityProjStatement cf Σ :=
   @PCUICRecordEta.validity_proj_of_telescopes cf Σ wfΣ
     (@PCUICIndSpine.ind_spine_inversion cf Σ wfΣ gv)
@@ -259,8 +260,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     Conversion/PCUICAlgoConvType.v at this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel hTest gaps hSort hRelUniq hArityReach
-      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
+    @conv_type_conv cf Σ wfΣ hTest gaps hSort hRelUniq hArityReach
+      hBeta hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -283,7 +284,7 @@ Let hO4 : AlgoTypeConversionAtStatement Σ :=
     thing that has to be assumed for them is the LAMBDA residue,
     [no_prod_chain_to_sort]: no chain of [Cumul] steps takes a product to a
     sort.  That is one assumption for one, and [no_prod_chain_to_sort] is
-    genuinely smaller than what it serves.  It is no longer open: PROVED in
+    genuinely smaller than what it serves.  It is not open: PROVED in
     PCUICInjectivity.v as [no_prod_chain_to_sort_of_inj], over the injectivity
     of the type constructors. *)
 Context (hProdChain : @no_prod_chain_to_sort cf Σ).
@@ -312,9 +313,10 @@ Context (hNeTypeEqA : @NeTypeEqAlgoStatement cf Σ).
     Conversion/PCUICAlgoConvEta.v, whose header explains the measure that
     makes the eta recursion terminate. *)
 Let hProdNe : NeutralAtProdStatement Σ :=
-  @neutral_at_prod cf no Σ wfΣ normΣ hrel hO2 gaps hBeta hRelIdx hIotaIdx
-    hTest hDeepSound hDCR
-    hProd hInd hCase hCaseIrrel hProj hFix hSort hNeTypeEqA hRelUniq hArityReach
+  @neutral_at_prod cf no Σ wfΣ normΣ hO2 gaps hBeta hIotaIdx
+    hTest hDeepSound hDCR hIndRel
+    hProd hInd hCase hCaseIrrel hProj hFix hFixRel
+    hSort hNeTypeEqA hRelUniq hArityReach
     hProdChain hCtorParams hRecordProj hCtorSpine hO14
     hConstructReindex hCoFixReindex hProjIndices.
 
@@ -355,9 +357,9 @@ Lemma algo_refl_whnf {Γ t A} :
 Proof using wfΣ hrel hRefl hTest hDeepSound hDCR hCaseIrrel.
   intros wA wt ht.
   pose proof (h := hRefl _ _ _ ht). depelim h.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wA r) in r0, r1, c.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wt r0) in c.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wt r1) in c.
+  rewrite (red_typed_at_whnf (hTest := hTest) wA r) in r0, r1, c.
+  rewrite (red_typed_at_whnf (hTest := hTest) wt r0) in c.
+  rewrite (red_typed_at_whnf (hTest := hTest) wt r1) in c.
   exact c.
 Qed.
 
@@ -479,14 +481,16 @@ Qed.
     [is_constructor narg args], which only says the spine reaches the
     recursive argument.  The extra arguments are put back on with
     [whred1_mkApps]. *)
-Lemma fix_whred1 {Γ mfix idx args narg fn arg Targ} :
+Lemma fix_whred1 {Γ mfix idx args narg fn arg Targ T} :
+  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
   unfold_fix mfix idx = Some (narg, fn) ->
   is_constructor narg args = true ->
   nth_error args narg = Some arg ->
   Σ ;;; Γ |- arg : Targ -> is_relevant typing Σ Γ Targ ->
   Σ ;;; Γ |- mkApps (tFix mfix idx) args ⇝w mkApps fn args.
-Proof using Type.
-  intros hu hc he ha hr.
+Proof using hFixRelOf.
+  intros hT hu hc he ha hr.
+  pose proof (hfr := hFixRelOf Γ mfix idx args narg fn arg Targ T hT hu he ha hr).
   assert (hct : isConstruct_app arg = true)
     by (unfold is_constructor in hc; now rewrite he in hc).
   destruct (nth_error_app_split he) as (l1 & l2 & e & hl1).
@@ -496,7 +500,7 @@ Proof using Type.
   rewrite !(mkApps_app _ (l1 ++ [arg]) l2).
   apply whred1_mkApps.
   rewrite (mkApps_app (tFix mfix idx) l1 [arg]). cbn [mkApps].
-  eapply wh_fix; [exact hu|exact hl1|exact hct|exact ha|exact hr].
+  eapply wh_fix; [exact hu|exact hl1|exact hfr|exact hct|exact ha|exact hr].
 Qed.
 
 (* ========================================================================== *)
@@ -576,8 +580,8 @@ Qed.
 Lemma complete_beta {Γ pb na A t a B sB} :
   lift_typing typing Σ Γ (j_vass na A) ->
   Σ ;;; Γ ,, vass na A |- t : B ->
-  (* the rule's new premise, mirrored here so that the (O8) induction can pass
-     it straight through: section 116 of TO_REVIEW.md *)
+  (* the rule's sort premise, mirrored here so that the (O8) induction can
+     pass it straight through *)
   Σ ;;; Γ ,, vass na A |- B : tSort sB ->
   Σ ;;; Γ |- a : A ->
   Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤A[pb] t {0 := a} : B {0 := a}.
@@ -655,7 +659,7 @@ Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid hTest hDeepSound h
   cbn zeta. intros hdecl hty hirrel hret hside hbr hnth hlen.
   apply complete_step.
   - now eapply cumul_iota_rel.
-  - eapply wh_iota; [exact hty|exact hirrel| |exact hnth|exact hlen].
+  - eapply wh_iota; [exact hty| |exact hnth|exact hlen].
     exact (case_relevance_of_is_relevant hdecl hside hty hirrel).
 Qed.
 
@@ -669,11 +673,12 @@ Lemma complete_fix {Γ pb mfix idx args narg fn arg Targ T} :
   Σ ;;; Γ |- arg : Targ ->
   is_relevant typing Σ Γ Targ ->
   Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤A[pb] mkApps fn args : T.
-Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid hTest hDeepSound hDCR hCaseIrrel.
+Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid hTest hDeepSound
+  hDCR hCaseIrrel hFixRelOf.
   intros hty hu hc he ha hr.
   apply complete_step.
   - now eapply cumul_fix.
-  - exact (fix_whred1 hu hc he ha hr).
+  - exact (fix_whred1 hty hu hc he ha hr).
 Qed.
 
 (** [cumul_cofix_case], goal 23. *)
@@ -687,7 +692,12 @@ Lemma complete_cofix_case {Γ pb ip p mfix idx args narg fn brs T} :
        ≤A[pb] tCase ip p (mkApps fn args) brs : T.
 Proof using hrel hRefl wfΣ hSR hO2 hWhnfOf hSpecTyped hValid hTest hDeepSound hDCR hCaseIrrel.
   intros hlook hty hu.
-  apply complete_step; [now eapply cumul_cofix_case|now eapply wh_cofix_case].
+  (* [wh_cofix_case] now records a typing of the scrutinee, as
+     [PCUICNormal.dn_cofix_case] does; [type_Case] has it. *)
+  destruct (inversion_Case hty)
+    as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
+  apply complete_step;
+    [now eapply cumul_cofix_case|eapply wh_cofix_case; [exact hc|exact hlook|exact hu]].
 Qed.
 
 (** [cumul_cofix_proj], goal 24. *)
@@ -1581,7 +1591,7 @@ Lemma refl_ne_app (hReflNe : AlgoReflNeStatement Σ) {Γ t a T} :
   whne Σ Γ t -> whne Σ Γ (tApp t a) ->
   Σ ;;; Γ |- tApp t a : T ->
   ∑ B, Σ ;;; Γ ⊢ tApp t a ~N[Conv] tApp t a ▹ B.
-Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl hBeta hRelIdx
+Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl hBeta
       hIotaIdx hCtorParams hRecordProj hCtorSpine hO14 gaps
       hTest hDeepSound hDCR hCaseIrrel.
   intros wt wta h.
@@ -1602,7 +1612,7 @@ Proof using wfΣ hO2 hValid hWhnfOf hSort hNeTypeEqA hO4 hRefl hBeta hRelIdx
     + exact wta.
   - (* another product, with the two domains compared *)
     subst C'.
-    pose proof (@algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx
+    pose proof (@algo_impl_spec_check_of cf Σ wfΣ hBeta hIotaIdx
                   hDeepSound hCtorParams hRecordProj hCtorSpine hO14) as hO3A.
     assert (hA' : Σ ;;; Γ |- A' : tSort s1)
       by exact (snd (hSpecTyped Γ Conv A A' (tSort s1)
@@ -1875,11 +1885,11 @@ Proof using wfΣ hrel hTest hDeepSound hDCR hCaseIrrel.
   rename r0 into rt, r1 into ru, w0 into wt, w1 into wu.
   assert (rt1 : red_typed typing Σ Γ B t1 t').
   { depelim rt.
-    - exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) wt st).
+    - exfalso. exact (whnf_whred1 (hTest := hTest) wt st).
     - rewrite (whred1_det st w0). exact rt. }
   assert (ru1 : red_typed typing Σ Γ B u1 u').
   { depelim ru.
-    - exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) wu su).
+    - exfalso. exact (whnf_whred1 (hTest := hTest) wu su).
     - rewrite (whred1_det su w0). exact ru. }
   eapply cc_red; [exact t0|exact r|exact w|exact rt1|exact wt|exact ru1|exact wu|].
   exact c.
@@ -1896,7 +1906,7 @@ Proof using wfΣ hrel hTest hDeepSound hDCR hCaseIrrel.
   rename r0 into rt, r1 into ru, w0 into wt, w1 into wu.
   assert (rt1 : red_typed typing Σ Γ B t1 t').
   { depelim rt.
-    - exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) wt st).
+    - exfalso. exact (whnf_whred1 (hTest := hTest) wt st).
     - rewrite (whred1_det st w0). exact rt. }
   eapply cc_red; [exact t0|exact r|exact w|exact rt1|exact wt|exact ru|exact wu|].
   exact c.
@@ -1910,7 +1920,7 @@ Proof using wfΣ hrel hTest hDeepSound hDCR hCaseIrrel.
   rename r0 into rt, r1 into ru, w0 into wt, w1 into wu.
   assert (ru1 : red_typed typing Σ Γ B u1 u').
   { depelim ru.
-    - exfalso. exact (whnf_whred1 (hrel := hrel) (hTest := hTest) wu su).
+    - exfalso. exact (whnf_whred1 (hTest := hTest) wu su).
     - rewrite (whred1_det su w0). exact ru. }
   eapply cc_red; [exact t0|exact r|exact w|exact rt|exact wt|exact ru1|exact wu|].
   exact c.
@@ -2235,7 +2245,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hValid hO4 hProdNe hShape hTest
               (cumul_Proj typing Σ Γ pb p c c' u mdecl idecl cdecl pdecl args s
                  hd hlen hs hcS)) as [hpc hpc'].
   depelim hcA.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  rewrite (red_typed_at_whnf (hTest := hTest) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.
   rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
          w1 into wcn', c0 into hcd.
@@ -2388,9 +2398,13 @@ Lemma red_typed_case {Γ T ci pr t v brs} :
 Proof using hSR.
   intros hlook ht h. induction h as [t0|t0 w0 v0 s0 _ ih] in T, ht |- *.
   - apply red_typed_refl. exact ht.
-  - eapply red_typed_step;
-      [exact ht|exact (wh_case _ _ _ _ _ _ _ hlook s0)|].
-    exact (ih _ (hSR _ _ _ _ ht (wh_case _ _ _ _ _ _ _ hlook s0))).
+  - (* [wh_case] now records a typing of the scrutinee, which [type_Case]
+       supplies at every term of the sequence *)
+    destruct (inversion_Case ht)
+      as (indices & ps & mdecl & idecl & isdecl & hret & hc & hside & hbrs & _).
+    pose proof (hstep := wh_case Σ Γ ci pr t0 w0 brs _ hc hlook s0).
+    eapply red_typed_step; [exact ht|exact hstep|].
+    exact (ih _ (hSR _ _ _ _ ht hstep)).
 Qed.
 
 (** Two weak head normal forms compared at an applied inductive type that
@@ -2488,7 +2502,9 @@ Proof using wfΣ hrel hO2 hWhnfOf hTest hDeepSound hDCR hCaseIrrel.
     assert (hmix : (whne Σ Γ cn × (whne Σ Γ cn' -> False))
                    + ((whne Σ Γ cn -> False) × whne Σ Γ cn')).
     { left. split; [exact (whnf_tCase_whne hlook wv)|].
-      intro hn. exact (whne_whred1 (hrel := hrel) (hTest := hTest) (whne_tCase _ _ _ _ _ _ hlook hn) w). }
+      intro hn.
+      exact (whne_whred1 (hTest := hTest)
+               (whne_tCase _ _ _ _ _ _ _ hcn' hlook hn) w). }
     exact (hCaseMix Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl
              idecl hdecl hret hside hbrty hpred hbrs wcn wcn' hcn hcn' hcd hmix
              (conv_whnf_ind_mixed hcd hmix) htcn htcn').
@@ -2496,7 +2512,9 @@ Proof using wfΣ hrel hO2 hWhnfOf hTest hDeepSound hDCR hCaseIrrel.
     assert (hmix : (whne Σ Γ cn × (whne Σ Γ cn' -> False))
                    + ((whne Σ Γ cn -> False) × whne Σ Γ cn')).
     { right. split; [|exact (whnf_tCase_whne hlook wv')].
-      intro hn. exact (whne_whred1 (hrel := hrel) (hTest := hTest) (whne_tCase _ _ _ _ _ _ hlook hn) w). }
+      intro hn.
+      exact (whne_whred1 (hTest := hTest)
+               (whne_tCase _ _ _ _ _ _ _ hcn hlook hn) w). }
     exact (hCaseMix Γ pb ci p p' pty ps c cn cn' brs brs' typs indices mdecl
              idecl hdecl hret hside hbrty hpred hbrs wcn wcn' hcn hcn' hcd hmix
              (conv_whnf_ind_mixed hcd hmix) htcn htcn').
@@ -2536,7 +2554,7 @@ Lemma complete_Case
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
                      ptm brs ->
   (* the three MIRROR premises the rule now carries; this direction receives
-     them and passes them on.  Section 124 of TO_REVIEW.md. *)
+     them and passes them on. *)
   Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl idecl
                        indices' predctx' ->
@@ -2568,7 +2586,7 @@ Proof using wfΣ hrel hSR hO2 hWhnfOf hSpecTyped hTest hDeepSound hDCR hCaseIrre
                  hret' hside' hbrty' hpredS hcS hbrsS))
     as [htc htc'].
   depelim hcA.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
+  rewrite (red_typed_at_whnf (hTest := hTest) (whnf_tInd _ _ _ _ _) r) in r0, r1, w, c0.
   clear r.
   rename t' into cn, u' into cn', r0 into rc, r1 into rc', w0 into wcn,
          w1 into wcn', c0 into hcd.

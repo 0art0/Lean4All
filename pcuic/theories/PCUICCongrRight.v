@@ -52,9 +52,8 @@
     [cumul_branches] read as a typing statement; the type-level congruence
     for [tCase]; and the typing of the LEFT-hand scrutinee, which the field
     does not carry but the case of [cumulSpec0_typing] that uses it does.
-    Validity enters through [PCUICValidity.validity_global], which
-    [PCUICCumulTyping.gaps_validity_at] reads off a field of
-    [cumul_typing_gaps], and supplies the sort of the [type_Cumul] step,
+    Validity enters through [PCUICValidityFull.validity_global_of], a theorem,
+    and supplies the sort of the [type_Cumul] step,
     which is why the congruence hypothesis takes that sort as an argument
     instead of producing one.  None of the transports is implied by anything
     on this branch.  The value of the section is that it names them
@@ -402,8 +401,8 @@ Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
     in that respect stated more strongly than its only client needs.  With it
     the LEFT-hand [tCase] can be typed by [type_Case], and then
 
-    [gaps_validity_at] (that is [PCUICValidity.validity_global], read off a
-    field of [cumul_typing_gaps], so no new debt) gives the sort at which the
+    validity, which is a theorem ([PCUICValidityFull.validity_global_of]),
+    gives the sort at which the
     [type_Cumul] step happens.  Validity is confined to that one step, which
     is why [case_right_cumul] is the type-level congruence for [tCase] and
     nothing else.
@@ -424,9 +423,8 @@ Definition case_right_premises Γ ci p p' pty ps c c' brs brs' typs indices
     moves in the scrutinee's type is the instance and the parameters, both of
     which [cumul_predicate] relates. *)
 
-(** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
-    since [type_Proj] carries the typing of its conclusion type; section 120 of
-    TO_REVIEW.md.  It used to be a hypothesis here. *)
+(** Validity is a THEOREM here ([PCUICValidityFull.validity_global_of]), since
+    [type_Proj] carries the typing of its conclusion type. *)
 Local Definition hvalidity : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
 Definition CaseRightScrutLeftStatement : Type :=

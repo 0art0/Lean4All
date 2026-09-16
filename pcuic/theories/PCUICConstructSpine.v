@@ -303,8 +303,8 @@ Qed.
     [subst_instance_id_mdecl] turns back into [u].
 
     The [assumption_context] on the parameters is the restriction already in
-    force upstream of here (section 141 of TO_REVIEW.md): [conv_spine] cannot
-    walk past a let in the declared telescope either. *)
+    force upstream of here: [conv_spine] cannot walk past a let in the declared
+    telescope either. *)
 Lemma cstr_args_branch_context {ind k u mdecl idecl cdecl} (pars : list term) :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
   consistent_instance_ext Σ (ind_universes mdecl) u ->
@@ -399,7 +399,7 @@ Proof.
     destruct (arity_spine_ind_concl Δ sp') as (Δ' & l' & e0 & _ & _).
     subst T0.
     destruct (h Γ Δ' (mkApps (tInd ind u) l') na A B s a
-                (rigid_concl_ind ind u l') ch hprod ha) as [T1 [sp1 ch1]].
+                (inl (rigid_concl_ind ind u l')) ch hprod ha) as [T1 [sp1 ch1]].
     eexists _, _, _, _.
     refine (declc, (cu, (arity_spine_snoc sp sp1, ch1))).
   - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & ch).
@@ -423,7 +423,7 @@ Qed.
 (*  It is stated here as a hypothesis.  It is PROVED, in                      *)
 (*  Conversion/PCUICChainProdInj.v as [ind_telescope_chain_ind_of], by the    *)
 (*  same argument as [chain_tProd_inj] and on the same hypotheses minus (O3),  *)
-(*  which the shape propagation does not need; section 135 of TO_REVIEW.md.   *)
+(*  which the shape propagation does not need.                                 *)
 (*  And again in PCUICInjectivity.v as [ind_telescope_chain_ind_of_inj],      *)
 (*  from the injectivity of the type constructors (Property 1 of Meven        *)
 (*  Lennon-Bertrand, FSCD 2025), where it costs neither (O8) nor (O3): the    *)
@@ -797,11 +797,8 @@ End ConstructSpine.
 Section NoBlockObligations.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** Validity, modulo its own residue at the five global heads; the same
-    hypothesis PCUICIotaTyping.v and PCUICIndSpine.v carry. *)
-(** Validity is a THEOREM of this branch ([PCUICValidityFull.validity_global_of]),
-    since [type_Proj] carries the typing of its conclusion type; section 120 of
-    TO_REVIEW.md.  It used to be a hypothesis here. *)
+(** Validity is a THEOREM here ([PCUICValidityFull.validity_global_of]), since
+    [type_Proj] carries the typing of its conclusion type. *)
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 Context (hsp : telescope_chain_app Σ).
 Context (hinj : ind_telescope_chain_ind Σ).
@@ -919,13 +916,28 @@ Qed.
 
     The first is [wf_fixpoint] read through the spine, and needs injectivity
     of [tProd]; note that it does not mention [whnf], so it says nothing about
-    reduction. *)
+    reduction.  It reports the DECLARED inductive as well, because the rules
+    select relevance operationally: [fix_relevance] reads the inductive of the
+    recursive argument off the fixpoint's telescope, and what makes the
+    selector agree with the argument's type is that the two inductives are the
+    same one.  Both come out of [wf_fixpoint] read through the spine.
+
+    It is a THEOREM, [fix_arg_ind_type_of_inj] in section 17 of
+    PCUICInjectivity.v, from [telescope_chain_app] and validity: the
+    spine is replayed over the declared telescope, cut at the recursive
+    argument's position, and read off as a substitution for the SMASHED outer
+    segment, which is where [check_one_fix] looked.  It stays a hypothesis
+    here because PCUICInjectivity.v depends on this file; section 18 there
+    gives the versions with it discharged. *)
 Definition fix_arg_ind_type : Type :=
   forall Γ mfix idx args a narg fn A,
     unfold_fix mfix idx = Some (narg, fn) ->
     #|args| = narg ->
     Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a : A ->
-    ∑ ind u sp, Σ ;;; Γ |- a : mkApps (tInd ind u) sp.
+    ∑ ind u sp mdecl idecl,
+      declared_inductive Σ ind mdecl idecl
+      × (fix_recursive_inductive mfix idx = Some ind)
+      × (Σ ;;; Γ |- a : mkApps (tInd ind u) sp).
 
 (** The second is [no_junk_at_ind] of Conversion/PCUICNoBlock.v (a sort, a
     product, a lambda and an inductive application do not inhabit an inductive
@@ -939,15 +951,38 @@ Definition no_cofix_at_ind : Type :=
   forall Γ mfix idx sp ind u l,
     Σ ;;; Γ |- mkApps (tCoFix mfix idx) sp : mkApps (tInd ind u) l -> False.
 
+(** The selector is defined on a well typed fixpoint application, which is
+    what refutes the [whb_fix_norel] leaf of progress. *)
+Theorem fix_relevance_defined_from (hfixarg : fix_arg_ind_type) :
+  fix_relevance_defined Σ.
+Proof using wfΣ.
+  intros Γ mfix idx args a narg fn A hu hlen ht.
+  destruct (hfixarg Γ mfix idx args a narg fn A hu hlen ht)
+    as (ind & ui & sp & mdecl & idecl & hdecl & hrec & ha).
+  unfold fix_relevance. rewrite hrec.
+  rewrite (inductive_relevance_declared (wfΣ := wfΣ) hdecl). discriminate.
+Qed.
+
 Theorem fix_fires_from (hfixarg : fix_arg_ind_type)
+    (hIndRel : ind_relevance_certificate Σ)
     (hjunk : no_junk_at_ind Σ) (hcofix : no_cofix_at_ind) : fix_fires Σ.
 Proof using wfΣ.
   intros Γ mfix idx args a narg fn A hu hlen hw hn ht.
-  destruct (hfixarg Γ mfix idx args a narg fn A hu hlen ht) as (ind & ui & sp & ha).
-  (* the escape: an irrelevant structural argument does not step *)
-  destruct (relevance_dichotomy ha) as [hrel|hirr];
-    [|right; exists (mkApps (tInd ind ui) sp); exact (ha, hirr)].
+  destruct (hfixarg Γ mfix idx args a narg fn A hu hlen ht)
+    as (ind & ui & sp & mdecl & idecl & hdecl & hrec & ha).
+  (* the split is the OPERATIONAL one the rules select on *)
+  pose proof (hlook := inductive_relevance_declared (wfΣ := wfΣ) hdecl).
+  assert (hfr : fix_relevance Σ mfix idx = Some idecl.(ind_relevance))
+    by (unfold fix_relevance; now rewrite hrec hlook).
+  destruct idecl.(ind_relevance) eqn:eir.
+  2:{ right. rewrite hfr; congruence. }
   left.
+  assert (hlookR : inductive_relevance Σ ind = Some Relevant)
+    by (rewrite hlook; congruence).
+  assert (hfrR : fix_relevance Σ mfix idx = Some Relevant)
+    by (rewrite hfr; congruence).
+  assert (hrel : is_relevant typing Σ Γ (mkApps (tInd ind ui) sp))
+    by (eapply hIndRel; [exact ha|exact hlookR]).
   (* a value of an inductive type is a constructor application *)
   destruct (whnf_value_shape hw hn) as
     [s|na A' B|na A' b|ind' u' l|ind' c u' l|mf i l|pr].
@@ -995,19 +1030,19 @@ End NoBlockObligations.
 (*                                                                            *)
 (*  Of the other two, only the IDENTIFICATION was open, and                   *)
 (*  [Conversion/PCUICChainProdInj.ind_telescope_chain_ind_entries] gives the  *)
-(*  entries and the universe instances, not merely the lengths (sections 135  *)
-(*  and 136 of TO_REVIEW.md).  [smash_context_subst] is in                    *)
-(*  Syntax/PCUICClosed.v, [expand_lets_smash_context] and [smash_context_app] *)
-(*  in PCUICProjTypeValid.v, and [subslet_app_inv] and [subslet_app] in       *)
+(*  entries and the universe instances, not merely the lengths.               *)
+(*  [smash_context_subst] is in Syntax/PCUICClosed.v,                         *)
+(*  [expand_lets_smash_context] and [smash_context_app] in                    *)
+(*  PCUICProjTypeValid.v, and [subslet_app_inv] and [subslet_app] in          *)
 (*  PCUICSubslet.v.                                                           *)
 (*                                                                            *)
 (*  WHAT BLOCKS IT NOW, precisely.  The entries arrive as CONVERSIONS,        *)
-(*  necessarily: a well typed constructor application reaches its ambient     *)
-(*  type through [type_Cumul] steps, so its own parameters are only           *)
-(*  CONVERTIBLE to [p.(pparams)] and its instance only comparable to          *)
-(*  [p.(puinst)], never equal.  Section 137 of TO_REVIEW.md called that the   *)
-(*  substitution congruence at many holes, and that congruence is now proved, *)
-(*  [Typing/PCUICSubstCongr.typing_subst_congr], at no open assumption.       *)
+(*  necessarily: a well typed constructor application reaches its ambient type*)
+(*  through [type_Cumul] steps, so its own parameters are only CONVERTIBLE to *)
+(*  [p.(pparams)] and its instance only comparable to [p.(puinst)], never     *)
+(*  equal.  That is the substitution congruence at many holes, and that       *)
+(*  congruence is proved, [Typing/PCUICSubstCongr.typing_subst_congr], at no  *)
+(*  open assumption.                                                          *)
 (*                                                                            *)
 (*  It is not enough, and the reason is the SHAPE of what injectivity gives.  *)
 (*  [ind_telescope_chain_ind_entries] returns [All2 (TChain Γ)] on the        *)

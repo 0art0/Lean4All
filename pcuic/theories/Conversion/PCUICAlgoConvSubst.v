@@ -158,8 +158,7 @@ Qed.
 Lemma cumulSpec0_beta_app {Γ na A T sT B c pb} :
   lift_typing typing Σ Γ (j_vass na A) ->
   Σ ;;; Γ ,, vass na A |- B : T ->
-  (* [cumul_beta] now carries the sort of the body's type; section 116 of
-     TO_REVIEW.md. *)
+  (* [cumul_beta] carries the sort of the body's type. *)
   Σ ;;; Γ ,, vass na A |- T : tSort sT ->
   Σ ;;; Γ |- c : A ->
   Σ ;;; Γ ⊢ tApp (tLambda na A B) c ≤S[pb] B {0 := c} : T {0 := c}.
@@ -291,29 +290,21 @@ Context (gaps : cumul_typing_gaps Σ).
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
 
-(** What VALIDITY costs, and the only validity hypothesis of this section.
-    PCUICValidityFull.v runs the validity induction with [isType] as its
-    predicate, filling all five global head cases, so validity is no longer a
-    source of debt: what is left is [telescope_chain_app], one application step
-    down a telescope over a rigid codomain, which is injectivity of [tProd] for
-    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
-    park the same fact at other codomains.  (O10)'s
-    [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
-    neither of those is assumed. *)
-(** What is left of validity: the sort of a PROJECTION's instantiated type,
-    from the scrutinee's typing.  Validity itself is a theorem of this branch
-    ([PCUICValidityFull.validity_global_of]); this is what [type_Proj] carrying
-    that typing leaves open, and it is strictly weaker than the
-    [telescope_chain_app_env] that used to stand here.  Section 120 of
-    TO_REVIEW.md. *)
-(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+(** What VALIDITY costs here.  [PCUICValidityFull.validity_global_of] proves
+    validity by an induction with [isType] as its predicate, filling all five
+    global head cases; the only residue is [telescope_chain_app], one
+    application step down a telescope over a rigid codomain, which is
+    injectivity of [tProd] for the typed conversion.
+    Conversion/PCUICTypeShape.v and PCUICConstructSpine.v park the same fact at
+    other codomains.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed, and the sort of a
+    PROJECTION's instantiated type is
     [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
-    below and validity; section 129 of TO_REVIEW.md. *)
+    below and validity. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
@@ -337,7 +328,7 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
     first projection of [algo_impl_spec_all].  PROVED here rather than
     assumed. *)
 Let hO3 : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hIotaIdx hDeepSound
     hCtorParams hRecordProj hCtorSpine hO14.
 
 Context (hO8Ty : SpecImpliesAlgoTypeStatement Σ).

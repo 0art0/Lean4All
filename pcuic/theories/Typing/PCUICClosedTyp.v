@@ -259,10 +259,9 @@ Proof.
       now rewrite Nat.add_comm.
       rewrite forallb_app. simpl. now rewrite clc clinds.
 
-  (* [type_Proj]'s case is now closed by the [try solve [intuition auto]]
-     above: the rule carries the typing of its conclusion type, so the
-     induction hypothesis at that premise IS the closedness this case used to
-     compute from [closedn_subst0] and [declared_projection_closed_ind]. *)
+  (* [type_Proj]'s case is closed by the [try solve [intuition auto]] above:
+     the rule carries the typing of its conclusion type, so the induction
+     hypothesis at that premise IS the closedness this case needs. *)
 
   - clear H.
     split. solve_all.

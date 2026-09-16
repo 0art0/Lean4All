@@ -215,7 +215,6 @@ Context (gaps : cumul_typing_gaps Σ).
 
 (** A term is not both relevant and irrelevant;
     [relevance_exclusive] of Conversion/PCUICNormalLegacy.v. *)
-Context (hrel : relevance_exclusive Σ).
 
 (** What separates [wh_iota_irrel] from [whne_tCase_irrel], and what moves
     their guard along a context change. *)
@@ -254,29 +253,21 @@ Let hCoFixTy : CoFixTyStatement Σ :=
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
 
-(** What VALIDITY costs, and the only validity hypothesis of this section.
-    PCUICValidityFull.v runs the validity induction with [isType] as its
-    predicate, filling all five global head cases, so validity is no longer a
-    source of debt: what is left is [telescope_chain_app], one application step
-    down a telescope over a rigid codomain, which is injectivity of [tProd] for
-    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
-    park the same fact at other codomains.  (O10)'s
-    [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
-    neither of those is assumed. *)
-(** What is left of validity: the sort of a PROJECTION's instantiated type,
-    from the scrutinee's typing.  Validity itself is a theorem of this branch
-    ([PCUICValidityFull.validity_global_of]); this is what [type_Proj] carrying
-    that typing leaves open, and it is strictly weaker than the
-    [telescope_chain_app_env] that used to stand here.  Section 120 of
-    TO_REVIEW.md. *)
-(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+(** What VALIDITY costs here.  [PCUICValidityFull.validity_global_of] proves
+    validity by an induction with [isType] as its predicate, filling all five
+    global head cases; the only residue is [telescope_chain_app], one
+    application step down a telescope over a rigid codomain, which is
+    injectivity of [tProd] for the typed conversion.
+    Conversion/PCUICTypeShape.v and PCUICConstructSpine.v park the same fact at
+    other codomains.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed, and the sort of a
+    PROJECTION's instantiated type is
     [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
-    below and validity; section 129 of TO_REVIEW.md. *)
+    below and validity. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
@@ -299,12 +290,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -320,8 +311,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     Conversion/PCUICAlgoConvType.v at this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel hTest gaps hSort hRelUniq hArityReach
-      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
+    @conv_type_conv cf Σ wfΣ hTest gaps hSort hRelUniq hArityReach
+      hBeta hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 

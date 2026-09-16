@@ -12,9 +12,9 @@
     its own induction over the typing derivation of the subject, one
     [cumulSpec0] congruence per typing rule, the way
     Typing/PCUICUnivInstanceCongr.v runs the universe instance congruence.
-    That reading is wrong, and expensively so: sections 125 and 126 of
-    TO_REVIEW.md record three designs for that induction, two of them refuted
-    by [type_LetIn] and the third stopped at [type_Case].
+    That reading is wrong, and expensively so: of the three designs for such
+    an induction, two are refuted by [type_LetIn] and the third stops at
+    [type_Case].
 
     At ONE hole the congruence is a consequence of three rules the relation
     already has.  Write the substitution as a beta redex.  [cumul_beta] gives
@@ -191,13 +191,13 @@ Qed.
 (* ========================================================================== *)
 (** * The congruence at MANY holes                                            *)
 (*                                                                            *)
-(*  (G4) above is the congruence at ONE hole, and it is three rules because    *)
-(*  that hole is the last variable and so the substitution is a beta redex.    *)
-(*  At many holes at once neither that dodge nor (G5)'s applies, and what is   *)
-(*  needed is the induction section 125 of TO_REVIEW.md designs.  Section 137  *)
-(*  records who asks for it: (G2a), which has to move a [subslet] from the     *)
-(*  constructor's own parameters and universe instance to the case's, and      *)
-(*  those agree only up to conversion.                                        *)
+(*  (G4) above is the congruence at ONE hole, and it is three rules because   *)
+(*  that hole is the last variable and so the substitution is a beta redex. At*)
+(*  many holes at once neither that dodge nor (G5)'s applies, and what is     *)
+(*  needed is a substitution congruence at many holes.  Who asks for it:      *)
+(*  (G2a), which has to move a [subslet] from the constructor's own parameters*)
+(*  and universe instance to the case's, and those agree only up to           *)
+(*  conversion.                                                               *)
 (*                                                                            *)
 (*  ** The design, and why it is TWO target contexts                           *)
 (*                                                                            *)
@@ -228,13 +228,13 @@ Qed.
 (*  BRANCH context of a case is, has two contexts whose let-bound bodies are  *)
 (*  merely CONVERTIBLE.  No single substitution is then a [usubst] for both:   *)
 (*  [Syntax/PCUICInstDef.usubst]'s let-preservation clause demands an          *)
-(*  EQUALITY, either the substitution sends the variable to a [tRel] at a let  *)
-(*  with the same body or to that body expanded, and two convertible but       *)
-(*  unequal bodies satisfy neither.  So each substitution keeps its own source *)
-(*  and [cs_src] relates the two, exactly as [cs_cc] relates the targets;      *)
-(*  every premise stated at the unprimed source moves to the primed one by     *)
-(*  [context_cumulativity_typing].  Section 149 of TO_REVIEW.md records what   *)
-(*  forced this.                                                             *)
+(*  EQUALITY, either the substitution sends the variable to a [tRel] at a let *)
+(*  with the same body or to that body expanded, and two convertible but      *)
+(*  unequal bodies satisfy neither.  So each substitution keeps its own source*)
+(*  and [cs_src] relates the two, exactly as [cs_cc] relates the targets;     *)
+(*  every premise stated at the unprimed source moves to the primed one by    *)
+(*  [context_cumulativity_typing].                                            *)
+(*                                                                            *)
 (* ========================================================================== *)
 
 Section SubstCongrGen.
@@ -1441,9 +1441,8 @@ Proof using wfΣ.
       rewrite e. apply cumul_Refl. exact (fst hL x decl hnth).
 Qed.
 
-(** The congruence at two contexts.  This is what step 4 of section 145 of
-    TO_REVIEW.md needs: the branch context at the constructor's parameters and
-    instance against the same at the case's. *)
+(** The congruence at two contexts: the branch context at the constructor's
+    parameters and instance against the same at the case's. *)
 Theorem typing_subst_congr_list2 {Γ Δ Δ' s s' u A} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ') ->
   cumul_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ) ->

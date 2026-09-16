@@ -20,34 +20,35 @@ Derive Signature for normal_derivation.
     assume [HybridHeadSound] or any algorithm/spec equivalence. *)
 Lemma hybrid_head_sound_gen {cf : checker_flags} Σ Γ t A :
   Σ ;;; Γ |- t : A ->
-  wf Σ -> validity_global Σ -> beta_obligation Σ ->
+  wf Σ -> beta_obligation Σ ->
   iota_irrel_indices_independent Σ -> DeepTypeComparisonSound Σ ->
   forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A.
 Proof.
   intro ht. revert Σ Γ t A ht.
   refine (typing_rect _ (fun Σ Γ t A _ =>
-    wf Σ -> validity_global Σ -> beta_obligation Σ ->
+    wf Σ -> beta_obligation Σ ->
     iota_irrel_indices_independent Σ -> DeepTypeComparisonSound Σ ->
     forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A)
     _ _ _ _ _ _ _ _ _ _ _ _ _ _).
 
   (* --- type_Rel: [wh_rel] ------------------------------------------------ *)
-  - intros Σ Γ n decl wfΓ _ hnth wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ n decl wfΓ _ hnth wfΣ hbeta hirrel hdeep v r.
     unfold PCUICNormal.whred1 in r; depelim r.
     rewrite hnth in e. cbn in e. noconf e.
     exact (cumul_rel typing Σ Γ Conv n body decl wfΓ hnth H).
 
   (* --- type_Sort: does not step ------------------------------------------ *)
-  - intros Σ Γ s wfΓ _ ws wfΣ gv hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
+  - intros Σ Γ s wfΓ _ ws wfΣ hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_Prod: does not step ------------------------------------------ *)
-  - intros Σ Γ na A B s1 s2 hj _ hB _ wfΣ gv hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
+  - intros Σ Γ na A B s1 s2 hj _ hB _ wfΣ hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_Lambda: does not step ---------------------------------------- *)
-  - intros Σ Γ na A b B hj _ hbody _ wfΣ gv hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
+  - intros Σ Γ na A b B hj _ hbody _ wfΣ hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_LetIn: [wh_zeta], the one case that needs validity ----------- *)
-  - intros Σ Γ na b B t0 A hj _ hbody IHbody wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ na b B t0 A hj _ hbody IHbody wfΣ hbeta hirrel hdeep v r.
+    pose proof (gv := validity_global_of (wfΣ := wfΣ)).
     unfold PCUICNormal.whred1 in r; depelim r.
     (* [cumul_zeta] concludes at [A {0 := b}] and [type_LetIn] at
        [tLetIn na b B A]; validity of the body's type in the extended context
@@ -62,7 +63,7 @@ Proof.
                      (typing_wf_sort wfΣ hA0)))).
 
   (* --- type_App: [wh_beta], [wh_fix], [wh_fix_arg], [wh_app] ------------- *)
-  - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ f na A B s a hprod IHprod hf IHf ha IHa wfΣ hbeta hirrel hdeep v r.
     unfold PCUICNormal.whred1 in r; depelim r.
     + (* wh_beta: requires lambda generation at the assigned function type. *)
       exact (hbeta Γ na0 A0 b a (B {0 := a})
@@ -73,14 +74,14 @@ Proof.
     + (* wh_fix_arg: the step is in the argument *)
       eapply cumul_App; [exact hprod| |].
       * exact (cumul_Refl typing Σ Γ Conv _ _ hf).
-      * exact (IHa wfΣ gv hbeta hirrel hdeep _ r).
+      * exact (IHa wfΣ hbeta hirrel hdeep _ r).
     + (* wh_app: the step is in the head *)
       eapply cumul_App; [exact hprod| |].
-      * exact (IHf wfΣ gv hbeta hirrel hdeep _ r).
+      * exact (IHf wfΣ hbeta hirrel hdeep _ r).
       * exact (cumul_Refl typing Σ Γ Conv _ _ ha).
 
   (* --- type_Const: [wh_delta] -------------------------------------------- *)
-  - intros Σ Γ cst u decl wfΓ _ hd hc wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ cst u decl wfΓ _ hd hc wfΣ hbeta hirrel hdeep v r.
     unfold PCUICNormal.whred1 in r; depelim r.
     assert (edecl : decl0 = decl).
     { pose proof hd as hd'. pose proof d as d'.
@@ -91,14 +92,14 @@ Proof.
              (type_Const Σ Γ cst u decl wfΓ hd hc) e).
 
   (* --- type_Ind: does not step ------------------------------------------- *)
-  - intros Σ Γ ind u mdecl idecl wfΓ _ hd hc wfΣ gv hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
+  - intros Σ Γ ind u mdecl idecl wfΓ _ hd hc wfΣ hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_Construct: does not step ------------------------------------- *)
-  - intros Σ Γ ind i u mdecl idecl cdecl wfΓ _ hd hc wfΣ gv hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
+  - intros Σ Γ ind i u mdecl idecl cdecl wfΓ _ hd hc wfΣ hbeta hirrel hdeep v r. unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_Case: relevant/deep irrelevant iota and congruences ---------- *)
   - intros Σ Γ ci p c brs indices ps mdecl idecl predctx ptm hd hret _ hc IHc
-      hside _ hbrs wfΣ gv hbeta hirrel hdeep v r.
+      hside _ hbrs wfΣ hbeta hirrel hdeep v r.
     pose proof hside as hside'. destruct hside' as [eq_npars wf_pred cons wf_pctx
       conv_pctx allowed_elim elim_relevance ind_inst not_cofinite].
     pose proof hbrs as hbrs'. destruct hbrs' as [wf_brs brs_ty].
@@ -168,7 +169,7 @@ Proof.
       * exact hbrs.
       (* [wh_case] steps the SCRUTINEE, so the predicate and the branches are
          unchanged and the three mirror premises at [p'] are the unprimed ones
-         verbatim.  Section 124 of TO_REVIEW.md. *)
+         verbatim. *)
       * exact hret.
       * exact hside.
       * exact hbrs.
@@ -180,12 +181,12 @@ Proof.
            assert (eqp : Γ ,,, predctx = Γ ,,, inst_case_predicate_context p).
            { f_equal. exact (case_predicate_context_eq conv_pctx). }
            rewrite <- eqp. now apply cumul_Refl.
-      * exact (IHc wfΣ gv hbeta hirrel hdeep _ r).
+      * exact (IHc wfΣ hbeta hirrel hdeep _ r).
       * exact hbtyps.
 
   (* --- type_Proj: [wh_cofix_proj], [wh_proj], [wh_proj_c] ---------------- *)
   - intros Σ Γ p c u mdecl idecl cdecl pdecl args sp hd hc IHc hlen hsp ihsp
-      wfΣ gv hbeta hirrel hdeep v r.
+      wfΣ hbeta hirrel hdeep v r.
     unfold PCUICNormal.whred1 in r; depelim r.
     + (* wh_cofix_proj *)
       eapply cumul_cofix_proj; [|eassumption].
@@ -196,20 +197,20 @@ Proof.
     + (* wh_proj_c.  Both [type_Proj] and [cumul_Proj] carry the sort of the
          projection's instantiated type, so the rule's own premise serves. *)
       eapply cumul_Proj; [exact hd|exact hlen|exact hsp|].
-      exact (IHc wfΣ gv hbeta hirrel hdeep _ r).
+      exact (IHc wfΣ hbeta hirrel hdeep _ r).
 
   (* --- type_Fix: does not step (the redex is [tApp], see [wh_fix]) ------- *)
-  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ hbeta hirrel hdeep v r.
     unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_CoFix: does not step ----------------------------------------- *)
-  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ mfix n decl wfΓ _ hg hnth hty _ hbod _ hwf wfΣ hbeta hirrel hdeep v r.
     unfold PCUICNormal.whred1 in r; depelim r.
 
   (* --- type_Cumul: the re-indexing the whole induction is for ------------ *)
-  - intros Σ Γ t0 A B s ht IHt hB IHB hcum wfΣ gv hbeta hirrel hdeep v r.
+  - intros Σ Γ t0 A B s ht IHt hB IHB hcum wfΣ hbeta hirrel hdeep v r.
     exact (cumul_Cumul typing Σ Γ Conv t0 v A B s
-             (IHt wfΣ gv hbeta hirrel hdeep v r) hB hcum).
+             (IHt wfΣ hbeta hirrel hdeep v r) hB hcum).
 Qed.
 
 (** [HybridHeadSound] is now derived, rather than assumed wholesale. The
@@ -221,8 +222,7 @@ Theorem hybrid_head_sound {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf 
     (hdeep : DeepTypeComparisonSound Σ) : HybridHeadSound Σ.
 Proof.
   intros Γ t u A ht hr.
-  exact (hybrid_head_sound_gen Σ Γ t A ht wfΣ
-    (validity_global_of (wfΣ := wfΣ)) hbeta hirrel hdeep u hr).
+  exact (hybrid_head_sound_gen Σ Γ t A ht wfΣ hbeta hirrel hdeep u hr).
 Qed.
 
 (** Assembled soundness of hybrid checking, with no [HybridHeadSound],

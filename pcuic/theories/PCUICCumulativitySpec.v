@@ -512,15 +512,13 @@ Inductive cumulSpec0 {cf : checker_flags}
     (* The CODOMAIN is sorted.  This goes BEYOND mirroring [type_Lambda],
        which does not sort its codomain, and that is a deliberate departure:
        without it the right half of this case in
-       [PCUICCumulTyping.cumulSpec0_typing] cannot retype
-       [tLambda na' ty' t'] at [tProd na ty codom], the sort of that product
-       being exactly what is missing, and [cumul_Lambda_right] of
-       PCUICValidity.v takes precisely this premise.  The price is paid in
-       Typing/PCUICUnivInstanceCongr.v, which has to rebuild this rule out of
-       [type_Lambda]'s premises and therefore now needs validity; sections 116
-       to 118 of TO_REVIEW.md weigh the trade.  What is bought is a SMALLER
-       specification, hence an easier specification-implies-algorithm
-       direction. *)
+       [PCUICCumulTyping.cumulSpec0_typing] cannot retype [tLambda na' ty' t']
+       at [tProd na ty codom], the sort of that product being exactly what is
+       missing, and [cumul_Lambda_right] of PCUICValidity.v takes precisely
+       this premise.  The price is paid in Typing/PCUICUnivInstanceCongr.v,
+       which has to rebuild this rule out of [type_Lambda]'s premises and
+       therefore needs validity.  What is bought is a SMALLER specification,
+       hence an easier specification-implies-algorithm direction. *)
     typing Σ (Γ ,, vass na ty) codom (tSort s2) ->
     Σ ;;; Γ ,, vass na ty ⊢ t ≤s[Conv] t' : codom ->
     Σ ;;; Γ ⊢ tLambda na ty t ≤s[pb] tLambda na' ty' t' : tProd na ty codom
@@ -572,7 +570,7 @@ Inductive cumulSpec0 {cf : checker_flags}
        one [type_Cumul], and (G8) shrinks to those two.  The SCRUTINEE mirror
        is deliberately NOT here: it would be subject reduction at the
        scrutinee for (O2), whose [wh_case] case builds this rule, and that is
-       a fact (O2) does not need today.  Section 124 of TO_REVIEW.md. *)
+       a fact (O2) does not need today. *)
     typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
     case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                          typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
@@ -592,9 +590,9 @@ Inductive cumulSpec0 {cf : checker_flags}
        and for the same reason: the right half of this case in
        [PCUICCumulTyping.cumulSpec0_typing] retypes [tProj p c'] along a
        substitution congruence, and both [type_Cumul]'s second premise and
-       the congruence (G5) want that sort.  Section 119 of TO_REVIEW.md
-       records the trade; the premise is free at every construction site
-       except the ones that already carry validity, where it is free too. *)
+       the congruence (G5) want that sort.  The premise is free at every
+       construction site except the ones that already carry validity, where it
+       is free too. *)
     typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
     Σ ;;; Γ ⊢ tProj p c ≤s[pb] tProj p c' : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
@@ -648,9 +646,9 @@ Inductive cumulSpec0 {cf : checker_flags}
        only thing the presupposition proof of PCUICCumulTyping.v was using
        validity for on this side.  There is no [type_*] rule that produces a
        redex, so nothing has to rebuild this rule out of a typing derivation
-       and the premise is free at every construction site; section 116 of
-       TO_REVIEW.md states the criterion and why the CONGRUENCES cannot be
-       enriched the same way. *)
+       and the premise is free at every construction site.  The CONGRUENCES
+       cannot be enriched the same way, since a [type_*] rule does have to
+       rebuild them. *)
     typing Σ (Γ ,, vass na A) B (tSort sB) ->
     typing Σ Γ a A ->
     Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤s[pb] t {0 := a} : B {0 := a}
@@ -711,8 +709,7 @@ Inductive cumulSpec0 {cf : checker_flags}
        types; an inductive in [sProp] with one constructor taking an argument
        in [sType] has [ind_kelim = IntoProp], a case on it into an [sProp]
        motive type checks, and that argument's projection cannot be typed at
-       all.  Section 131 of TO_REVIEW.md records the analysis and section 132
-       this repair.
+       all.
 
        Stated as "every sort is allowed" rather than as
        [ind_kelim = IntoAny] so that it is usable where it is needed, which is

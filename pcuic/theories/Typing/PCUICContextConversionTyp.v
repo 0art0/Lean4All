@@ -928,8 +928,7 @@ Qed.
     [context_cumulativity_typing] and [context_cumulativity_wf_local], which
     are theorems by this point.  Typing/PCUICUnivInstanceCongr.v needs them at
     [cumul_Case]'s MIRROR premises, which arrive at the [u'] instance of the
-    context while the rule states them at the [u] one.  Section 124 of
-    TO_REVIEW.md. *)
+    context while the rule states them at the [u] one. *)
 
 Lemma ctx_inst_cumul_ctx {Γ Γ' args Ξ} :
   ctx_inst (typing Σ) Γ args Ξ ->

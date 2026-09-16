@@ -1,7 +1,4 @@
 (* Distributed under the terms of the MIT license. *)
-(** The current statements use conversion-only typing. Historical discussions
-    below of strictly cumulative universe counterexamples describe the former
-    rules; those counterexamples no longer apply to the current [cd_Sort]. *)
 (** * The open statements of the conversion development, in one place.
 
     Every hypothesis the development still parks is named here, once, and the
@@ -90,6 +87,14 @@
     [chain_rigid_not_tProd] and [chain_tProd_inj] of PCUICTelescopeChain.v,
     which Conversion/PCUICChainProdInj.v proves from (O8), (O3) at both
     checking layers and [no_sort_at_sProp], and which cost none of those here.
+    PCUICRelevanceUnique.v adds two more, [chain_sorts_statement] of
+    Conversion/PCUICSortRelevance.v and [chain_sorts_unique] of
+    Conversion/PCUICTypeShape.v, both from [sort_chain_leq_of_inj] and
+    nothing else; with UNIQUENESS OF TYPES on top, which the deep layer
+    already assumes as [PCUICNormalComplete.DeepTypeAgree], the same file
+    PROVES [RelSortUniqueStatement] below and [relevance_exclusive] of
+    Conversion/PCUICNormalLegacy.v, so neither of those is an independent
+    assumption any more.
 
     Section 11 of that file adds four more: [no_type_former_at_prod] and
     [no_sort_at_sProp] (the [hSort] of five files) are PROVED,
@@ -344,7 +349,8 @@
 (*                                 about the conversion relation alone:       *)
 (*                                 [chain_tProd_inj],                         *)
 (*                                 [chain_rigid_not_tProd] and                *)
-(*                                 [letin_sort_inv].  PROVED in               *)
+(*                                 [letin_sort_inv] (the last PROVED there    *)
+(*                                 as [letin_sort_inv_of]).  PROVED in        *)
 (*                                 PCUICInjectivity.v as                      *)
 (*                                 [telescope_chain_app_of_inj], by a route   *)
 (*                                 that uses none of those three; and the     *)
@@ -423,7 +429,12 @@ Local Open Scope type_scope.
 (*  IndParamsStatement             PCUICValidityProj.v; the parameter subslet, *)
 (*                                 for [cd_eta_record] alone                  *)
 (*  Whred1CumulSpecAtStatement     Conversion/PCUICAlgoConv.v   (O2 at one Σ) *)
-(*  relevance_exclusive            Conversion/PCUICNormalLegacy.v                   *)
+(*  relevance_exclusive            Conversion/PCUICNormalLegacy.v; PROVED in  *)
+(*                                 PCUICRelevanceUnique.v as                  *)
+(*                                 [relevance_exclusive_of_agree], from       *)
+(*                                 uniqueness of types                        *)
+(*                                 ([PCUICNormalComplete.DeepTypeAgree])      *)
+(*                                 and [TypeCtorInjStatement]                 *)
 (*  whred1_subject_reduction       Conversion/PCUICWhnfProgress.v  (= O1);    *)
 (*                                 DERIVED, not assumed, in AlgoConvComplete, *)
 (*                                 AlgoConvEta and AlgoConvSym, by            *)
@@ -464,10 +475,8 @@ Local Open Scope type_scope.
 (*  iota_irrel_rhs_stmt            PCUICIotaTyping.v; [cumul_typing_gaps],    *)
 (*  proj_arg_typing_stmt           PCUICIotaTyping.v; which applies the three *)
 (*                                 lemmas that turn them into (G2a), (G2a')   *)
-(*                                 and (G2e).  The development used to pay    *)
-(*                                 twice, once for each Core statement and    *)
-(*                                 once for the spine fact, with the three    *)
-(*                                 proofs reachable from nothing.             *)
+(*                                 and (G2e).  The record carries the SPINE   *)
+(*                                 facts, so each is paid for once.           *)
 (*  no_prod_chain_to_sort          Conversion/PCUICWhnfTypeShape.v (the one   *)
 (*                                 residue [whnf_type_shape] still rests on); *)
 (*                                 PROVED in PCUICInjectivity.v as            *)
@@ -578,8 +587,7 @@ Definition SpecTypedStatement {cf : checker_flags}
 (** Validity.  A THEOREM of this branch. *)
 (** [DISCHARGED]. Assumed by nothing.  Conversion/PCUICAlgoConvComplete.v
     applies [validity_sort_full] of PCUICValidityFull.v itself. *)
-(** Proved as [validity_full] of PCUICValidityFull.v, under no hypothesis;
-    section 120 of TO_REVIEW.md. *)
+(** Proved as [validity_full] of PCUICValidityFull.v, under no hypothesis. *)
 Definition ValidSortStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ t T, Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
@@ -1349,9 +1357,9 @@ Definition CoFixSymReindexStatement {cf : checker_flags}
 (** [REDUCTION]. Consumed by AlgoConvSym (hProjTy). *)
 (** The [cn_Proj] residue of (O5).  It also produces the SWAPPED projection
     type at that sort, because [cn_Proj] carries the typing of its inferred
-    type (section 120 of TO_REVIEW.md) and the swap is at a new scrutinee, a
-    new parameter spine and a new universe instance.  That is not extra debt:
-    it is what validity gives once the substitution is known to be one. *)
+    type and the swap is at a new scrutinee, a new parameter spine and a new
+    universe instance.  That is not extra debt: it is what validity gives once
+    the substitution is known to be one. *)
 Definition SymProjTyStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ (i : inductive) mdecl idecl cdecl pdecl
@@ -1826,7 +1834,9 @@ Definition MfixBodyAlignStatement {cf : checker_flags}
 
 (** [REDUCTION]. Consumed by AlgoConvType (hRelUniq). *)
 (** The relevance of the sort a type inhabits does not depend on the
-    derivation. *)
+    derivation.  PROVED in PCUICRelevanceUnique.v as
+    [rel_sort_unique_of_agree], from uniqueness of types
+    ([PCUICNormalComplete.DeepTypeAgree]) and [TypeCtorInjStatement]. *)
 Definition RelSortUniqueStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ A s s',
@@ -2003,7 +2013,8 @@ Definition CoFixReindexEnvStatement {cf : checker_flags} : Type :=
 (** (O4)'s side conditions other than (O3) and the retyping bundle.
 
     - [relevance_exclusive] (Conversion/PCUICNormalLegacy.v): a term is not both
-      relevant and irrelevant;
+      relevant and irrelevant.  PROVED in PCUICRelevanceUnique.v, from
+      uniqueness of types and injectivity of the type constructors;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
       typed at [sProp];
     - [arity_reach_not_sort] (PCUICRecordEta.v, section 4): the one residue

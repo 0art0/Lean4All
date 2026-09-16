@@ -456,7 +456,7 @@ Context {cf : checker_flags}.
         now rewrite hinds /= a0.
     (* [type_Proj]'s case is closed by the [intuition eauto] above: the rule
        carries the typing of its conclusion type, so the induction hypothesis
-       at that premise IS the equation this case used to compute. *)
+       at that premise IS the equation this case needs. *)
     - solve_all.
       + destruct a0 as (_ & X & _); tas.
       + destruct b as (X & _); tas.

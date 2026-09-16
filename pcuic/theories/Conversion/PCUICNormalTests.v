@@ -39,7 +39,7 @@ Section MatchExamples.
 Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}
   {ci : case_info} {p : predicate term} {brs : list (branch term)}.
 
-(** A proof variable is no longer sufficient to block an irrelevant case. *)
+(** A proof variable is not sufficient to block an irrelevant case. *)
 Example case_on_proof_variable_computes
     (d : irrelevant_case_data Σ Γ ci p (tRel 0) brs) n
     (hl : deep_type Σ (ic_context d) (ic_left d) n d.(ic_sort))
@@ -137,7 +137,7 @@ Proof.
 Qed.
 
 (** A neutral at a type with no eta rule still needs its expected type
-    deeply normalized; weak-head normality alone no longer suffices. *)
+    deeply normalized; weak-head normality alone does not suffice. *)
 Example neutral_has_deep_type_boundary t A n nA s
     (hA : deep_type_whnf Σ Γ A nA s)
     (hprod : match A with tProd _ _ _ => False | _ => True end)

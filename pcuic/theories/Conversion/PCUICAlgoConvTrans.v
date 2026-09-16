@@ -110,8 +110,7 @@ Proof.
 Qed.
 
 Section Transitivity.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-        {hrel : relevance_exclusive Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The obligations [PCUICCumulTyping.cumulSpec0_typing] rests on.  NOT new:
     (O4) takes the same record, and it is what turns a whnf-layer comparison
@@ -126,29 +125,21 @@ Context (gaps : cumul_typing_gaps Σ).
     their conclusions.  Every one of them is a statement the development
     already assumes somewhere else. *)
 
-(** What VALIDITY costs, and the only validity hypothesis of this section.
-    PCUICValidityFull.v runs the validity induction with [isType] as its
-    predicate, filling all five global head cases, so validity is no longer a
-    source of debt: what is left is [telescope_chain_app], one application step
-    down a telescope over a rigid codomain, which is injectivity of [tProd] for
-    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
-    park the same fact at other codomains.  (O10)'s
-    [ind_spine_inversion] and [record_eta_typing] are reconstructed from it, so
-    neither of those is assumed. *)
-(** What is left of validity: the sort of a PROJECTION's instantiated type,
-    from the scrutinee's typing.  Validity itself is a theorem of this branch
-    ([PCUICValidityFull.validity_global_of]); this is what [type_Proj] carrying
-    that typing leaves open, and it is strictly weaker than the
-    [telescope_chain_app_env] that used to stand here.  Section 120 of
-    TO_REVIEW.md. *)
-(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+(** What VALIDITY costs here.  [PCUICValidityFull.validity_global_of] proves
+    validity by an induction with [isType] as its predicate, filling all five
+    global head cases; the only residue is [telescope_chain_app], one
+    application step down a telescope over a rigid codomain, which is
+    injectivity of [tProd] for the typed conversion.
+    Conversion/PCUICTypeShape.v and PCUICConstructSpine.v park the same fact at
+    other codomains.  (O10)'s [ind_spine_inversion] and [record_eta_typing] are
+    reconstructed from it, so neither of those is assumed, and the sort of a
+    PROJECTION's instantiated type is
     [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
-    below and validity; section 129 of TO_REVIEW.md. *)
+    below and validity. *)
 
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** (O10)'s two telescope facts, [ctor_param_telescope] and
@@ -171,7 +162,7 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 
 (* ========================================================================== *)
@@ -457,7 +448,7 @@ Lemma conv_trans_all Γ pb :
      forall v pb' B, Σ ;;; Γ ⊢ u ~N[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~N[Conv] v ▹ A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ~W[pb] u ▹ A ->
      forall v pb' B, Σ ;;; Γ ⊢ u ~W[pb'] v ▹ B -> Σ ;;; Γ ⊢ t ~W[Conv] v ▹ A).
-Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+Proof using wfΣ gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hTest hDeepSound
       hMfixBodyAlign.
@@ -477,9 +468,9 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConst
   - intros Γ pb t u A B tn un s hA rA wB rt wt ru wu hd IH v h2.
     destruct (cc_red_data h2)
       as (B2 & un2 & vn & s2 & hA2 & rA2 & wB2 & ru2 & wu2 & rv & wv & hd2).
-    assert (eB : B = B2) by exact (red_typed_whnf_unique hrel hTest rA wB rA2 wB2).
+    assert (eB : B = B2) by exact (red_typed_whnf_unique hTest rA wB rA2 wB2).
     subst B2.
-    assert (eu : un = un2) by exact (red_typed_whnf_unique hrel hTest ru wu ru2 wu2).
+    assert (eu : un = un2) by exact (red_typed_whnf_unique hTest ru wu ru2 wu2).
     subst un2.
     eapply cc_red; [exact hA|exact rA|exact wB|exact rt|exact wt|exact rv|exact wv|].
     exact (IH _ wv hd2).
@@ -761,7 +752,7 @@ Qed.
     [conv_check_trans] and [complete_Trans] at the end of this file take as
     their input. *)
 Theorem conv_whnf_trans : @ConvWhnfTransStatement cf Σ.
-Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+Proof using wfΣ gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hTest hDeepSound
       hMfixBodyAlign.
@@ -775,7 +766,7 @@ Qed.
 Theorem conv_check_trans_direct {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+Proof using wfΣ gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hTest hDeepSound
       hMfixBodyAlign.
@@ -873,7 +864,7 @@ Theorem conv_check_trans {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
   Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+Proof using wfΣ gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hTest hDeepSound
       hMfixBodyAlign.
@@ -882,11 +873,11 @@ Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConst
   depelim h2. rename B into B2, t' into un2, u' into vn, s into s2.
   (* the two derivations normalise the same type *)
   assert (eB : B1 = B2)
-    by exact (whnf_unique (hrel := hrel) (hTest := hTest) (red_typed_whred r) w (red_typed_whred r2) w2).
+    by exact (whnf_unique (hTest := hTest) (red_typed_whred r) w (red_typed_whred r2) w2).
   subst B2.
   (* and the same middle term *)
   assert (eu : un1 = un2)
-    by exact (whnf_unique (hrel := hrel) (hTest := hTest) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
+    by exact (whnf_unique (hTest := hTest) (red_typed_whred r1) w1 (red_typed_whred r3) w3).
   subst un2.
   eapply cc_red;
     [exact t0|exact r|exact w|exact r0|exact w0|exact r4|exact w4|].
@@ -900,7 +891,7 @@ Lemma complete_Trans {Γ pb t u v A} :
   Σ ;;; Γ ⊢ t ≤A[pb] u : A ->
   Σ ;;; Γ ⊢ u ≤A[pb] v : A ->
   Σ ;;; Γ ⊢ t ≤A[pb] v : A.
-Proof using wfΣ hrel gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
+Proof using wfΣ gaps hO3D hProdTrans hIndSpineTrans hCtorSpineTrans hConstructMid hCoFixMid
       hEtaProjsMove hNeEtaRecord hAppArg hCaseTrans hMfixSortAlign
       hTest hDeepSound
       hMfixBodyAlign. exact conv_check_trans. Qed.

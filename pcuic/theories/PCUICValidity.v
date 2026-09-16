@@ -111,8 +111,8 @@ Qed.
     [tLetIn], which is what PCUICRecordEta.v's [pt_letin] carries its premises
     for.  The BODY's sort is not here either, and cannot be: [type_LetIn]
     concludes at [tLetIn na b B A], so a sorting of the [tLetIn] is only
-    chain-connected to the body's type, never equal to it.  That fact is named
-    [letin_sort_inv] in PCUICTelescopeChain.v. *)
+    chain-connected to the body's type, never equal to it.  That fact is
+    [letin_sort_inv], proved as [letin_sort_inv_of] in PCUICTelescopeChain.v. *)
 Lemma inversion_LetIn_decl {Σ : global_env_ext} {Γ na b B t T} :
   Σ ;;; Γ |- tLetIn na b B t : T ->
   lift_typing typing Σ Γ (j_vdef na b B).
@@ -216,10 +216,10 @@ Definition ValidityCaseStatement (Σ : global_env_ext) : Type :=
     telescope facts about a record constructor's type that (O10) already
     assumes and from validity, which is a theorem: a projection's instantiated
     type is one entry of that telescope, and the walk down it sorts every
-    entry.  Nothing assumes this statement any more, and section 129 of
-    TO_REVIEW.md records what that bought, namely that the loop of section 128
-    through [IndParamsStatement] is gone.  [PCUICValidityFull] keeps a second
-    route to it, [validity_proj_of_ind_params], from the parameter subslet.
+    entry.  Nothing in the development assumes this statement, which is what
+    avoids the circle through [IndParamsStatement].  [PCUICValidityFull] keeps
+    a second route to it, [validity_proj_of_ind_params], from the parameter
+    subslet.
 
     The one case that carries an INDUCTION HYPOTHESIS, the fourth premise:
     [isType] of the scrutinee's type.  [typing_ind_env]'s [tProj] case hands
@@ -315,11 +315,8 @@ Proof.
       exact (heq, (hwfbr, (fst hbody, fst hbrty))).
 
   - (* Proj.  The rule CARRIES the typing of its conclusion type, so this case
-       is [has_sort_isType] and nothing else.  It used to be the one case that
-       needed an induction hypothesis and a named statement of its own,
-       [ValidityProjStatement], discharged in PCUICValidityProj.v modulo
-       [IndParamsStatement]; [validity_env_of] therefore no longer takes an
-       [hProj] argument.  Section 120 of TO_REVIEW.md records the change. *)
+       is [has_sort_isType] and nothing else: no induction hypothesis, and no
+       named statement of its own. *)
     intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args sp _ _ hc ihc
            hlen hs ihs.
     now eapply has_sort_isType.
@@ -415,7 +412,7 @@ Proof.
       exact (heq, (hwfbr, (fst hbody, fst hbrty))).
 
   - (* Proj: the rule carries the typing of its conclusion type, so this case
-       no longer goes through [validity_global] either *)
+       does not go through [validity_global] either *)
     intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args sp _ _ hc _
            hlen hs _ _.
     now eapply has_sort_isType.

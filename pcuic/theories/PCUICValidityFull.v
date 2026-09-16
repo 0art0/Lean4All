@@ -47,12 +47,12 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
     [type_Proj] is reduced in PCUICValidityProj.v to two facts.  One of them,
     [ProjTypeStatement], is PROVED as [PCUICProjTypeValid.projection_type_valid]
-    and is likewise applied.  The other travels on. *)
-(** [hIndParams] is GONE.  [type_Proj] carries the typing of its conclusion
-    type, so its case below is [has_sort_isType] and the induction needs
-    nothing threaded through it.  Section 120 of TO_REVIEW.md records the
-    change; what used to be parked here, [IndParamsStatement] and so
-    [telescope_chain_app_env], is no longer validity's residue. *)
+    and is likewise applied.  The other travels on.
+
+    There is no [hIndParams] hypothesis: [type_Proj] carries the typing of its
+    conclusion type, so its case below is [has_sort_isType] and the induction
+    needs nothing threaded through it.  [IndParamsStatement], and so
+    [telescope_chain_app_env], is not validity's residue. *)
 
 Theorem validity_global_of : validity_global Σ.
 Proof using wfΣ.
@@ -65,7 +65,7 @@ Proof using wfΣ.
       try eassumption.
     eapply typing_wf_local; eassumption.
   - (* type_Proj: the rule carries the typing of its conclusion type, so this
-       case, which used to be the whole of validity's debt, is one step *)
+       case is one step *)
     now eapply has_sort_isType.
   - (* type_Cumul: the conclusion type is typed at a sort by the rule's own
        premise, so there is nothing to recurse on *)
@@ -156,21 +156,14 @@ End EnvProp.
 (*  hypothesis any more.  What a client can still need is the PROJECTION case  *)
 (*  on its own: [type_Proj] carries the typing of its conclusion type, so a    *)
 (*  file that BUILDS a projection typing rather than transporting one has to   *)
-(*  produce that typing.  [ValidityProjStatement] is exactly that.  It used to *)
-(*  be what eight files of Conversion/ assumed; it is PROVED now, as           *)
-(*  [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts *)
-(*  (O10) already assumes, so nothing assumes it any more and section 129 of   *)
-(*  TO_REVIEW.md records the consequence.  The two bridges below are a SECOND  *)
-(*  route to it, through the parameter subslet [IndParamsStatement] and in     *)
-(*  turn the one application step down a telescope over a rigid codomain,      *)
-(*  [telescope_chain_app]; they are kept because they are how the statement    *)
-(*  relates to validity's own residue, not because anyone needs them.          *)
-(*                                                                            *)
-(*  Section 120 of TO_REVIEW.md records the change.  The wrappers that used to *)
-(*  stand here, deriving validity itself from [IndParamsStatement], from       *)
-(*  [ind_app_arity_spine] and from [telescope_chain_app_env], are gone: a      *)
-(*  theorem stated with a hypothesis it does not use reads as a debt that is   *)
-(*  not there.                                                                 *)
+(*  produce that typing.  [ValidityProjStatement] is exactly that, and it is    *)
+(*  PROVED, as [PCUICRecordEta.validity_proj_of_telescopes], from the two       *)
+(*  telescope facts (O10) already assumes, so nothing in the development        *)
+(*  assumes it.  The two bridges below are a SECOND route to it, through the    *)
+(*  parameter subslet [IndParamsStatement] and in turn the one application      *)
+(*  step down a telescope over a rigid codomain, [telescope_chain_app]; they    *)
+(*  are kept because they show how the statement relates to validity's own      *)
+(*  residue, not because anyone needs them.                                     *)
 (* ========================================================================== *)
 
 Section FromAritySpine.

@@ -3,18 +3,18 @@
 
     [PCUICTelescopeChain.chain_tProd_inj] is one of the three facts that
     [telescope_chain_app] reduces to, and through it validity's residue
-    [IndParamsStatement] (sections 128 to 130 of TO_REVIEW.md).  This file
-    proves it, from the algorithmic layer.
+    [IndParamsStatement].  This file proves it, from the algorithmic layer.
 
     ** The route, and why it is available
 
-    Every [cstep] carries a SORT index (section 126), so (O8) restricted to two
-    TYPES compared at a sort, [SpecImpliesAlgoTypeStatement], applies to a chain
-    step; the algorithmic relation is syntax directed, so its own injectivity of
-    [tProd] is free, and Conversion/PCUICAlgoConvProps.v proves it under no
+    Every [cstep] carries a SORT index, so (O8) restricted to two TYPES
+    compared at a sort, [SpecImpliesAlgoTypeStatement], applies to a chain
+    step; the algorithmic relation is syntax directed, so its own injectivity
+    of [tProd] is free, and Conversion/PCUICAlgoConvProps.v proves it under no
     hypothesis at all; and (O3) brings the result back to the specification.
-    Until section 129 that route was circular, (O8) resting on
-    [ValidityProjStatement] and so on [IndParamsStatement].
+    The route is available only because [ValidityProjStatement] is a theorem:
+    while it was a hypothesis, (O8) rested on it and so on
+    [IndParamsStatement], and the route was circular.
 
     ** What it costs
 
@@ -25,10 +25,9 @@
     file sits beside that one rather than under it; and
     [SpecImpliesAlgoTypeStatement] is already assumed by
     Conversion/PCUICAlgoConvSubst.v and Conversion/PCUICAlgoConvSym.v.  So the
-    first of the three facts [telescope_chain_app] reduces to is closed, and
-    the account of validity's residue is now: (O8) at a sort index, plus
-    [chain_rigid_not_tProd] and [letin_sort_inv].  Section 133 of
-    TO_REVIEW.md.
+    first of the three facts [telescope_chain_app] reduces to is closed; the
+    other two, [chain_rigid_not_tProd] below and [letin_sort_inv] in
+    PCUICTelescopeChain.v, are proved as well.
 
     ** The invariant, and why it is "reduces to a product" and not "is one"
 
@@ -141,9 +140,10 @@ Qed.
 
 (** ** A context's own variables instantiate it
 
-    The parameter half of section 170's missing input.  Smashing does nothing to
-    a let-free context, so [PCUICProjTypeValid.spine_subst_smash_inv] already
-    says that such a context is instantiated by its OWN de Bruijn indices, and
+    The parameter half of what [cstr_concl_spine] below is missing.  Smashing
+    does nothing to a let-free context, so
+    [PCUICProjTypeValid.spine_subst_smash_inv] already says that such a context
+    is instantiated by its OWN de Bruijn indices, and
     [context_subst_assumption_rev] identifies the substitution it produces with
     the reversed extended list.  Weakening underneath and lifting past an
     extension then put it where a consumer meets it, the lift being the identity
@@ -192,7 +192,7 @@ Qed.
     variables.  That is a LIFT: the telescope is closed over the parameters, so
     every variable it mentions is replaced by itself, displaced by whatever the
     substitution was lifted past.  With that identity [cstr_indices_spine]
-    (section 164), which is stated over the LIFTED telescope, fits [subslet_app]
+    which is stated over the LIFTED telescope, fits [subslet_app]
     exactly, and the constructor's conclusion gets its spine substitution. *)
 Lemma idsn_cons_lift n : tRel 0 :: map (lift0 1) (idsn n) = idsn (S n).
 Proof using Type.
@@ -898,9 +898,9 @@ Qed.
 (** * What is left                                                            *)
 (*                                                                            *)
 (*  Two of the three facts PCUICTelescopeChain.v reduces [telescope_chain_app] *)
-(*  to are proved above, so the whole of validity's residue now sits behind    *)
-(*  [letin_sort_inv] and the hypotheses of this section.  The two theorems     *)
-(*  below say exactly that, so that the remaining debt is visible in one type. *)
+(*  to are proved above, and the third, [letin_sort_inv], is proved there, so  *)
+(*  the whole of validity's residue sits behind the hypotheses of this         *)
+(*  section.  The two theorems below make that debt visible in one type.       *)
 (*                                                                            *)
 (*  PCUICInjectivity.v now proves [telescope_chain_app] outright, over the     *)
 (*  injectivity of the type constructors (Property 1 of Meven                  *)
@@ -911,23 +911,21 @@ Qed.
 (*  visible is no longer the whole of it.                                      *)
 (* ========================================================================== *)
 
-Theorem telescope_chain_app_of_letin (hLet : @letin_sort_inv cf Σ) :
-  telescope_chain_app Σ.
+Theorem telescope_chain_app_of_letin : telescope_chain_app Σ.
 Proof using All.
   exact (telescope_chain_app_of gaps chain_rigid_not_tProd_of
-           chain_tProd_inj_of hLet).
+           chain_tProd_inj_of).
 Qed.
 
 (** [PCUICValidityProj.IndParamsStatement], validity's residue, from
-    [letin_sort_inv] and this section's hypotheses.  Through
+    this section's hypotheses.  Through
     [PCUICValidityFull.validity_proj_of_ind_params] this is also (G5), through
     Conversion/PCUICAlgoConvSym.v it is [cd_eta_record]'s parameter subslet,
     and through PCUICConstructSpine.v it is (G2a). *)
-Theorem ind_params_of_letin (hLet : @letin_sort_inv cf Σ) :
-  @IndParamsStatement cf Σ.
+Theorem ind_params_of_letin : @IndParamsStatement cf Σ.
 Proof using All.
   exact (ind_params_of_conversion_facts gaps chain_rigid_not_tProd_of
-           chain_tProd_inj_of hLet).
+           chain_tProd_inj_of).
 Qed.
 
 (* ========================================================================== *)
@@ -1435,7 +1433,7 @@ Qed.
 (*  [case_branch_type ... .1], which is the declared branch context at the     *)
 (*  CASE's parameters and instance.  What the constructor's own derivation     *)
 (*  gives is the same context at the CONSTRUCTOR's parameters and instance,    *)
-(*  and the two are related, not equal: section 152 of TO_REVIEW.md.  The      *)
+(*  and the two are related, not equal.  The                                   *)
 (*  lemmas here identify the two contexts and relate them.                     *)
 (* ========================================================================== *)
 
@@ -1555,7 +1553,7 @@ Qed.
     at the CASE's parameters and instance, and the two substitutions, the
     constructor's and the case's, are related.  This is the first component of
     [branch_spine_subst_stmt], with the standing let-free restriction on the
-    declared telescope (section 141 of TO_REVIEW.md) taken as a hypothesis. *)
+    declared telescope taken as a hypothesis. *)
 Theorem branch_ctx_conv_subslet2 (hsp : telescope_chain_app Σ)
     {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
@@ -2140,7 +2138,7 @@ Qed.
 
 (** ** Moving a term of the declaration's own context
 
-    The composition section 156 called for, in one lemma.  A term the
+    The composition [conv_spine] calls for, in one lemma.  A term the
     DECLARATION types in a context of its own travels to [Γ] in two steps: the
     universe instance moves first, at the declaration's own context instantiated
     ([conv_typed2_ui]), and the substitution moves second, along a relation
@@ -2159,7 +2157,7 @@ Lemma decl_term_conv_subst {Γ mind mdecl u u' σ0 σ1} (Θ : context) {t A} :
   conv_subslet2 (Σ := Σ) Γ σ0 σ1 (Θ@[u]) (Θ@[u']) ->
   @cumulSpec0 cf typing Σ Γ Conv (subst0 σ0 (t@[u])) (subst0 σ1 (t@[u']))
     (subst0 σ0 (A@[u])).
-Proof using All.
+Proof using wfΣ gaps.
   intros look wfΘ ht cu cu' hcmp wfΓ h.
   assert (wf0 : wf_local Σ (Θ@[u]))
     by exact (wf_local_subst_instance_decl Σ Θ mind (InductiveDecl mdecl) u wfΣ
@@ -2292,7 +2290,7 @@ Proof using Type.
   constructor; [eexists; eassumption|assumption].
 Qed.
 
-(** The index entries of section 156's [conv_spine], as one [All] over the
+(** The index entries of [conv_spine], as one [All] over the
     DECLARED indices.  Each is [decl_term_conv_subst] at the typing
     [on_cindices] carries. *)
 Corollary cstr_indices_conv {Γ ind k mdecl idecl cdecl u u' σ0 σ1} :
@@ -2387,18 +2385,18 @@ Qed.
 (*                                                                            *)
 (*  The predicate context is [ind_predicate_context] instantiated at the        *)
 (*  case's parameters and instance, exactly as the branch context is            *)
-(*  [cstr_branch_context] instantiated at them, so sections 152 to 159 replay    *)
-(*  for it.  They replay MORE CHEAPLY: the inductive's telescope is typed in    *)
-(*  the declaration's environment with NO arities context and no [inds]         *)
-(*  substitution, which is precisely what the hypothesis every consumer here    *)
-(*  already carries says, so the split at the parameters is                     *)
+(*  [cstr_branch_context] instantiated at them, so the constructor side above   *)
+(*  replays for it.  It replays MORE CHEAPLY: the inductive's telescope is      *)
+(*  typed in the declaration's environment with NO arities context and no       *)
+(*  [inds] substitution, which is precisely what the hypothesis every consumer  *)
+(*  here already carries says, so the split at the parameters is                *)
 (*  [subst_instance_app_ctx] and needs neither closedness nor                   *)
 (*  [ctor_telescope_split].                                                     *)
 (* ========================================================================== *)
 
 (** The INDEX part of the predicate context, at two parameter lists and two
-    instances, is a [conv_ctx_rel].  This is section 154's chain for the
-    inductive's telescope instead of the constructor's, and the parameter
+    instances, is a [conv_ctx_rel].  This is the constructor's chain above, at
+    the INDUCTIVE's telescope instead, and the parameter
     relation is an argument so that the two instantiations a consumer needs, the
     one that moves both and the one that moves only the instance, are the same
     lemma. *)
@@ -2658,7 +2656,8 @@ Proof using Type.
     now rewrite subst_instance_lift.
 Qed.
 
-(** The two cancellations at once, which is the identity section 164 left. *)
+(** The two cancellations at once, which is the identity [cstr_indices_spine]
+    leaves. *)
 Corollary subst_context_lift_app_closed (ss pars inds0 : list term) (Ξ : context) :
   closedn_ctx #|pars| Ξ ->
   subst_context ((ss ++ pars) ++ inds0) 0 (lift_context #|ss| 0 Ξ)
@@ -2689,7 +2688,8 @@ Qed.
 (** The identity in the shape the consumer meets it: the DECLARATION's
     presentation of the index telescope, instantiated and substituted, IS the
     inductive's telescope at the case's parameters.  This is the whole of what
-    section 164 left, and it holds with no hypothesis about conversion and no
+    [cstr_indices_spine] leaves, and it holds with no hypothesis about
+    conversion and no
     axiom. *)
 Corollary ind_indices_presentations {mdecl idecl} (u : Instance.t)
     (ss pars inds0 : list term) :
@@ -2730,7 +2730,7 @@ Qed.
 (** The branch type's index entries, as a RELATION: the declared indices at the
     constructor's parameters and instance against the same at the case's.  This
     is [conv_subslet2_of_subslet_decl] at the substitution [cstr_indices_spine]
-    reads off [on_cindices], with section 165's identity turning the
+    reads off [on_cindices], with [ind_indices_presentations] turning the
     declaration's presentation of the index telescope into the inductive's. *)
 Lemma cstr_indices_conv_rel {Γ ind k mdecl idecl cdecl u u' σ0 σ1}
     (pars pars' ss ss' : list term) :
@@ -2773,7 +2773,7 @@ Proof using All.
              (assumption_context_lift_context _ _ _ hassi) hcs) in hrel.
   rewrite /subst_instance /subst_instance_list in hrel.
   rewrite !map_rev in hrel.
-  (* the contexts: section 165's identity *)
+  (* the contexts: [ind_indices_presentations] *)
   rewrite e0 e1 in hrel.
   rewrite (ind_indices_presentations_len u #|cstr_args cdecl| ss (List.rev pars)
              (inds (inductive_mind ind) u (ind_bodies mdecl)) hclp
@@ -2814,7 +2814,7 @@ Qed.
 
 (** [PCUICIndSpine.arity_spine_ind_concl] records the residual telescope and the
     LENGTH of the residual conclusion's spine.  What the scrutinee's entry needs
-    (section 169) is its SORT, and the sort does not move along the walk: each
+    is its SORT, and the sort does not move along the walk: each
     step substitutes the telescope's outermost declaration away, and the
     substitution theorem carries a sorting through unchanged, [tSort s] being
     closed.  So the conclusion is sorted at the SAME sort it started at, which is
@@ -2887,7 +2887,7 @@ Qed.
     would raise the sort, a let does not, and [PCUICValidity.type_LetIn_sort] is
     exactly that.  With the lemma above this turns a sorting of the
     CONSTRUCTOR's conclusion into a sorting of the type its spine ends at, which
-    is what section 169 needs to compose the two conversions. *)
+    is what the scrutinee's entry needs to compose the two conversions. *)
 Lemma it_mkProd_or_LetIn_sort_letonly {Γ} (Δ : context) {C sC} :
   context_assumptions Δ = 0 ->
   wf_local Σ (Γ ,,, Δ) ->
@@ -2921,7 +2921,7 @@ Qed.
     [cstr_indices_spine], and they meet because substituting a context by its own
     variables is the lift that [cstr_indices_spine] already carries.  This is the
     input that sorts the conclusion, and through it the scrutinee's entry of the
-    predicate context (sections 169 to 171). *)
+    predicate context. *)
 Theorem cstr_concl_spine {ind k mdecl idecl cdecl} :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
   wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
@@ -3612,7 +3612,7 @@ Proof using All.
     as (ss0 & es & hlenss0 & _ & htel).
   exists ss0. cbn zeta.
   split; [exact hlenss0|].
-  (* the two substitutions are one (section 176), so the index spine is the
+  (* the two substitutions are one, so the index spine is the
      constructor's own, written in the form route B produces it *)
   rewrite -es. split; [exact htel|]. rewrite -hidx.
   assert (hlenml : #|map (subst0 s) l|
@@ -3695,7 +3695,7 @@ Proof using All.
     as (cu & cu' & hui & hconvp & _).
   destruct (construct_ind_index_rel hsp declc wfΞ hass wfΓ ht hlenp hleni)
     as (ss0 & hlenss0 & htel & hA).
-  (* the lengths the restatement of section 160 asks for *)
+  (* the lengths [construct_ind_index_rel]'s restatement asks for *)
   assert (hlenpar : #|ind_params mdecl| = ind_npars mdecl)
     by (rewrite -hnp; now rewrite (assumption_context_len hassp)).
   assert (hlen0 : #|firstn (ind_npars mdecl) args| = #|ind_params mdecl|).
@@ -3849,10 +3849,10 @@ Proof using All.
       context_assumptions_app length_app (assumption_context_len hassi) in h.
     lia. }
   split.
-  - (* the first component, section 155 *)
+  - (* the first component: the branch context's subslet *)
     rewrite /s /brctxty -eqnpars.
     exact (branch_ctx_subslet_alpha hsp declc wfΞ hass wfΓ ht hlenp hleni halpha).
-  - (* the second, section 175 *)
+  - (* the second: the predicate applied to the indices and the scrutinee *)
     destruct (pred_spine_typed (c := mkApps (tConstruct ci c ui) args)
                 wfΓ declc.p1 hside ht hret) as (hptm & htyped & sP & spP).
     split; [exact htyped|].
@@ -3884,8 +3884,8 @@ Proof using All.
                 [mkApps (tConstruct ci c ui) args] (tSort ps) hassidx
                 ltac:(lia) spfull) as (sp1 & sp2).
     cbn in sp1, sp2. rewrite hty in sp1, sp2.
-    (* the index block: section 178, read at the predicate context's own
-       binder names and as a one-context relation *)
+    (* the index block, read at the predicate context's own binder names and
+       as a one-context relation *)
     pose proof (hidxrel := pred_ctx_index_conv hsp declc wfΞ hass wfΓ ht
                              hlenp hleni).
     pose proof (hconv := conv_subslet_alpha
@@ -3912,8 +3912,8 @@ Proof using All.
     pose proof (hcas1 := conv_arity_spine_of_conv_subslet (aa := []) Δidx
                            hassidx hlen1 hlenI1 hconv sp1').
     rewrite !app_nil_r in hcas1.
-    (* the scrutinee's entry: section 174, at the ambient type, which is what
-       the last declaration of the predicate context prescribes *)
+    (* the scrutinee's entry, at the ambient type, which is what the last
+       declaration of the predicate context prescribes *)
     pose proof (hscr := construct_app_conv_ambient hsp hO2 hSR declc wfΞ hass
                           wfΓ ht hlenp hleni).
     depelim sp2.
@@ -3931,7 +3931,7 @@ Proof using All.
     { rewrite -epred. exact hptm. }
     pose proof (hfin := cumul_mkApps_conv_arity_spine hcas ptm ptm
                           (cumul_Refl typing Σ Γ Conv ptm _ hptm')).
-    (* and the branch type's own shape, section 156 *)
+    (* and the branch type's own shape *)
     assert (ealpha : eq_context_upto_names
                        (inst_case_context p.(pparams) p.(puinst)
                           (cstr_branch_context ci mdecl cdecl)) brctxty.1).
@@ -3968,7 +3968,7 @@ Proof using All.
                (context_subst_eq_context_alpha ealpha
                   (mk_ctx_subst_spec harity1))). }
     rewrite eqnpars in hfin. rewrite es in hfin.
-    (* the two presentations of the branch type's index spine: section 176 *)
+    (* the two presentations of the branch type's index spine *)
     assert (emap : forall x : term,
               subst0 ((s ++ List.rev p.(pparams))
                       ++ inds (inductive_mind ci) p.(puinst) (ind_bodies mdecl))

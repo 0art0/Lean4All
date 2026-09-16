@@ -321,18 +321,18 @@ End Conditional.
 
 (** One [Conv] conversion step BETWEEN TYPES: the index is a SORT.
 
-    It used to be [∑ T, ...] at an arbitrary index, and every construction
-    site in the development already supplied a sort: each of them comes from a
-    [type_Cumul] or a [cumul_Cumul], whose conversion premise is stated at
-    [tSort s] because its two sides are TYPES.  Keeping that index is free and
-    makes every statement phrased over [Chain] weaker, which is the trade
-    PCUICRecordEta.v had already made locally with its own [sort_cstep].  What
-    it buys, concretely: at a sort index [cumul_η_fun] and [cumul_η_record]
-    cannot fire at the TOP of a step, their conclusion indices being a [tProd]
-    and an applied inductive.  What it does NOT buy is the same exclusion one
-    level down, since [cumul_Cumul] concludes at a sort from a sub-derivation
-    at an arbitrary index; that is why sections 7 and 8 below still speak of
-    chains rather than of single steps. *)
+    Pinning the index to a sort, rather than taking [∑ T, ...] at an arbitrary
+    one, costs nothing: every construction site in the development supplies a
+    sort, each coming from a [type_Cumul] or a [cumul_Cumul] whose conversion
+    premise is stated at [tSort s] because its two sides are TYPES.  It makes
+    every statement phrased over [Chain] weaker, which is the trade
+    PCUICRecordEta.v makes locally with its own [sort_cstep].  What it buys,
+    concretely: at a sort index [cumul_η_fun] and [cumul_η_record] cannot fire
+    at the TOP of a step, their conclusion indices being a [tProd] and an
+    applied inductive.  What it does NOT buy is the same exclusion one level
+    down, since [cumul_Cumul] concludes at a sort from a sub-derivation at an
+    arbitrary index; that is why sections 7 and 8 below still speak of chains
+    rather than of single steps. *)
 Definition cstep {cf : checker_flags} (Σ : global_env_ext)
   (Γ : context) (X Y : term) : Type :=
   ∑ s, @cumulSpec0 _ typing Σ Γ Conv X Y (tSort s).
@@ -466,4 +466,8 @@ Qed.
     [Chain Sigma Gamma (tSort (Sort.super a)) (tProd na A B)].
 
     That places [sort_not_irrelevant] at the same level as injectivity of type
-    constructors rather than below it. *)
+    constructors rather than below it, and that is where it is settled:
+    [chain_sorts_statement] is PROVED in PCUICRelevanceUnique.v as
+    [chain_sorts_of_inj], from [PCUICInjectivity.TypeCtorInjStatement] and
+    nothing else, through [sort_chain_leq_of_inj].  The analysis above says
+    why nothing weaker will do. *)

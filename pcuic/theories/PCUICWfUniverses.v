@@ -1243,10 +1243,9 @@ Section CheckerFlags.
         move/andP:H3 => [Hb Ht] //; split; tas.
         now destruct decl_body.
 
-    (* [type_Proj]'s case is now closed by the [auto] at the head of this
-       proof: the rule carries the typing of its conclusion type, so the
-       induction hypothesis at that premise IS the well-formedness this
-       case used to compute from the declaration. *)
+    (* [type_Proj]'s case is closed by the [auto] at the head of this proof:
+       the rule carries the typing of its conclusion type, so the induction
+       hypothesis at that premise IS the well-formedness this case needs. *)
 
     - clear X X1. unfold on_def_type, on_def_body in *; cbn in *.
       apply/andP; split; auto.

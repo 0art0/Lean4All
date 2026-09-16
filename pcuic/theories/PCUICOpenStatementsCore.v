@@ -166,8 +166,7 @@ Definition ConvSubst0Statement {cf : checker_flags} (Σ : global_env_ext) : Type
     rather than taken: it is the one [proj_type_under_record_binder] produces,
     the same for both sides by construction, where reconciling it with the
     sort of a given typing of the left substituted type would need uniqueness
-    of types.  The consumer's [type_Cumul] step takes the returned sort and is
-    no longer than it was. *)
+    of types.  The consumer's [type_Cumul] step takes the returned sort. *)
 Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ p mdecl idecl cdecl pdecl u args c c',
   declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -190,14 +189,14 @@ Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : T
     is what [context_cumulativity_typing] would then consume) is a
     substitution/spine lemma.
 
-    IT IS SMALLER NOW.  [cumul_Case] carries the four MIRROR premises at [p'],
-    so its right half types [tCase ci p' c' brs'] by [type_Case] at the motive
-    built from [p'].  Two things are left and they are all this statement now
-    asks for: the SCRUTINEE retyped from [p]'s parameter spine to [p']'s, and
-    the passage from the [p'] motive to the type the rule concludes at, which
-    is the type level congruence for [tCase], with its sort.  The transports
-    of [case_side_conditions] and [case_branch_typing] from [p] to [p'] along
-    the predicate conversion are gone from it.  Section 124 of TO_REVIEW.md. *)
+    [cumul_Case] carries the four MIRROR premises at [p'], so its right half
+    types [tCase ci p' c' brs'] by [type_Case] at the motive built from [p'].
+    Two things are left, and they are all this statement asks for: the
+    SCRUTINEE retyped from [p]'s parameter spine to [p']'s, and the passage
+    from the [p'] motive to the type the rule concludes at, which is the type
+    level congruence for [tCase], with its sort.  The transports of
+    [case_side_conditions] and [case_branch_typing] from [p] to [p'] along the
+    predicate conversion are NOT part of it. *)
 Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in

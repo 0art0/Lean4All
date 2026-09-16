@@ -465,7 +465,7 @@ Theorem whnf_type_shape
   WhnfTypeShapeStatement Σ.
 Proof using wfΣ.
   intros Γ A s w hA.
-  destruct w as [t wne|s0|na A0 B0|na A0 t|i univ args|i k u args|mfix idx args|p].
+  destruct w as [t wne|s0|na A0 B0|na A0 t|i univ args|i k u args|mfix idx args].
   - right. right. exact wne.
   - left. left. exists s0. reflexivity.
   - left. right. exists na, A0, B0. reflexivity.
@@ -473,7 +473,6 @@ Proof using wfΣ.
   - right. left. exists i, univ, args. reflexivity.
   - exfalso. exact (no_constructor_at_sort_from hCtor _ i k u args _ hA).
   - exfalso. exact (hCoFix _ _ _ _ _ hA).
-  - exfalso. exact (no_prim_at_sort_proved _ _ _ hA).
 Qed.
 
 

@@ -1,33 +1,36 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The active and legacy weak-head presentations
+(** * The active and legacy weak-head presentations COINCIDE
 
-    This optional diagnostic bridge is not used by the active correctness
-    proofs. The relations differ in their relevance guards and in the
-    treatment of irrelevant matches and recursive arguments.
+    On the weak head fragment the two presentations are now the same relation,
+    rule for rule and premise for premise, and the correspondence holds with
+    NO hypothesis on either side.  [whred1] has fourteen rules on each side,
+    [whne] eleven and [whnf] seven, in the same order, so both inclusions are
+    one induction whose every case is [econstructor; eauto].
 
-    Active case selection reads [ind_relevance] from [ci_ind]; recursive
-    argument selection reads the inductive in the fixpoint's declared
-    telescope. The legacy relevant iota rule instead carries semantic
-    relevance. The raw active rule has no typed parameter/index spine from
-    which to reconstruct that certificate, so its legacy embedding is an
-    explicit additional premise below. The active soundness proof does have
-    the spine, from [type_Case], and proves the bridge in
-    PCUICNormalCaseRelevance without any such premise.
+    Getting there took three corrections to PCUICNormalLegacy.v, each of them
+    a place where the legacy presentation said something the active one does
+    not.
 
-    One further embedding remains explicit: neutral fixpoints with an
-    irrelevant recursive declaration, where the legacy rule asks for a normal
-    form and a typing certificate for the recursive argument and the active
-    rule reads the relevance off the declared telescope alone.
+    - RELEVANCE.  The legacy rules decided it semantically, from a sorting of
+      some type the rule chose; they now decide it operationally, off the
+      declaration.  [wh_iota] dropped its [is_relevant] certificate, [wh_fix]
+      and [wh_fix_arg] gained [fix_relevance _ _ = Some Relevant], and
+      [whne_tFix_irrel] replaced a normal form premise and two typing premises
+      by [fix_relevance _ _ = Some Irrelevant].
+    - TYPING CERTIFICATES.  [dn_cofix_case], [dn_fix_arg], [dn_case] and
+      [dn_whne_case] record a typing of the subterm they walk into;
+      [wh_cofix_case], [wh_fix_arg], [wh_case] and [whne_tCase] now do too.
+      That is what makes the LEGACY TO ACTIVE direction hold with no typing
+      hypothesis on the subject, and it is why progress
+      ([PCUICWhnfProgress.whnf_or_step]) is now stated on a well typed term.
+    - THE FIVE ILL TYPED SHAPES.  Legacy [whne] also classified a free
+      variable, a [tVar], a [tEvar] and an undeclared constant, and legacy
+      [whnf] also classified a [tPrim].  PCUICNormal.v has none of them, and
+      none of them is well typed, so they are gone and progress rules them out
+      by inversion of typing instead.
 
-    The three case embeddings that used to be explicit here, successful
-    deep-test iota at an arbitrary proof scrutinee, failed deep-test matches
-    and empty irrelevant matches, are now matched by legacy constructors:
-    [wh_iota_irrel], [whne_tCase_irrel] and [whne_tCase_empty] were rebuilt
-    on [irrelevant_case_data] and the deep test.
-
-    Consequently neither an embedding of the normalization assumptions nor
-    equivalence of the two notions of weak-head normal form is claimed.
-    [DeepNormalizationIn] supplies active typed normalization certificates;
+    What is NOT claimed is an embedding of the normalization assumptions:
+    [DeepNormalizationIn] supplies active typed normalization certificates and
     the legacy accessibility assumption concerns a different relation.
     Nothing is admitted and this file declares no axiom. *)
 
@@ -54,40 +57,70 @@ Definition legacy_of {cf : checker_flags} (Σ : global_env_ext)
 Section Bridge.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
-(** The two embeddings not supplied by matching constructors. *)
-
-Definition legacy_iota_rel : Type :=
-  forall Γ ci k u args p brs br indices,
-    typing Σ Γ (mkApps (tConstruct ci.(ci_ind) k u) args)
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
-    nth_error brs k = Some br ->
-    #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-    PCUICNormalLegacy.whred1 Σ Γ
-      (tCase ci p (mkApps (tConstruct ci.(ci_ind) k u) args) brs)
-      (iota_red ci.(ci_npar) p args br).
-
-
-Definition legacy_whne_fix_irrel : Type :=
-  forall Γ mfix idx args narg fn a,
-    unfold_fix mfix idx = Some (narg, fn) ->
-    nth_error args narg = Some a ->
-    fix_relevance Σ mfix idx = Some Irrelevant ->
-    PCUICNormalLegacy.whne Σ Γ (mkApps (tFix mfix idx) args).
-
-(** ** The remaining rules embed directly
+(** ** Every rule embeds directly
 
     One induction over the whole of [normal_derivation], with the motive above
     returning [unit] outside the weak head fragment, so the sixty odd rules of
     the deep layers cost one [exact tt] each. *)
-Theorem normal_derivation_legacy
-  (h0 : legacy_iota_rel) (h2 : legacy_whne_fix_irrel) {j} :
+Theorem normal_derivation_legacy {j} :
   normal_derivation Σ j -> legacy_of Σ j.
 Proof using Type.
   induction 1; cbn in *; try exact tt.
-  all: try solve [econstructor; eauto].
-  - eapply h0; eassumption.
-  - eapply h2; eassumption.
+  all: solve [econstructor; eauto].
 Qed.
+
+(** The three projections, read off the motive. *)
+Corollary whred1_legacy {Γ t u} :
+  PCUICNormal.whred1 Σ Γ t u -> PCUICNormalLegacy.whred1 Σ Γ t u.
+Proof using Type. exact (normal_derivation_legacy (j := nj_step Γ t u)). Qed.
+
+Corollary whne_legacy {Γ t} :
+  PCUICNormal.whne Σ Γ t -> PCUICNormalLegacy.whne Σ Γ t.
+Proof using Type. exact (normal_derivation_legacy (j := nj_whne Γ t)). Qed.
+
+Corollary whnf_legacy {Γ t} :
+  PCUICNormal.whnf Σ Γ t -> PCUICNormalLegacy.whnf Σ Γ t.
+Proof using Type. exact (normal_derivation_legacy (j := nj_whnf Γ t)). Qed.
+
+(** ** The converse, and it too is unconditional
+
+    The legacy relations are their own inductives rather than projections of
+    one indexed family, so this is three inductions instead of one; every case
+    is still the matching constructor. *)
+Theorem legacy_whred1 {Γ t u} :
+  PCUICNormalLegacy.whred1 Σ Γ t u -> PCUICNormal.whred1 Σ Γ t u.
+Proof using Type.
+  induction 1; solve [econstructor; eauto].
+Qed.
+
+Theorem legacy_whne_whnf Γ :
+  (forall t, PCUICNormalLegacy.whne Σ Γ t -> PCUICNormal.whne Σ Γ t)
+  × (forall t, PCUICNormalLegacy.whnf Σ Γ t -> PCUICNormal.whnf Σ Γ t).
+Proof using Type.
+  apply (PCUICNormalLegacy.whne_whnf_mutrect Σ Γ
+    (fun t _ => PCUICNormal.whne Σ Γ t) (fun t _ => PCUICNormal.whnf Σ Γ t));
+    cbn; intros; solve [econstructor; eauto].
+Qed.
+
+Corollary legacy_whne {Γ t} :
+  PCUICNormalLegacy.whne Σ Γ t -> PCUICNormal.whne Σ Γ t.
+Proof using Type. exact (fst (legacy_whne_whnf Γ) t). Qed.
+
+Corollary legacy_whnf {Γ t} :
+  PCUICNormalLegacy.whnf Σ Γ t -> PCUICNormal.whnf Σ Γ t.
+Proof using Type. exact (snd (legacy_whne_whnf Γ) t). Qed.
+
+(** ** The three equivalences *)
+Corollary whred1_iff {Γ t u} :
+  PCUICNormal.whred1 Σ Γ t u <~> PCUICNormalLegacy.whred1 Σ Γ t u.
+Proof using Type. split; [exact whred1_legacy|exact legacy_whred1]. Qed.
+
+Corollary whne_iff {Γ t} :
+  PCUICNormal.whne Σ Γ t <~> PCUICNormalLegacy.whne Σ Γ t.
+Proof using Type. split; [exact whne_legacy|exact legacy_whne]. Qed.
+
+Corollary whnf_iff {Γ t} :
+  PCUICNormal.whnf Σ Γ t <~> PCUICNormalLegacy.whnf Σ Γ t.
+Proof using Type. split; [exact whnf_legacy|exact legacy_whnf]. Qed.
 
 End Bridge.

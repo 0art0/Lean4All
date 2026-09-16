@@ -154,19 +154,20 @@ Proof.
       - exact hA.
       - exact IHre. }
 
-  (* --- cd_CoFix.  This is what the rule's last two premises are for:
-         [cumul_CoFix] concludes at [dtype decl] and the re-indexing premise,
-         at the checking layer, is exactly the third argument of
-         [cumul_Cumul].  No appeal to uniqueness of types. ------------------ *)
-  1:{ intros Γ' pb' mfix mfix' idx decl A0 s0 hnth wfΓ g g' t1 b1 t2 b2
-        wf1 wf2 cm IHcm hAs hre IHre.
-      eapply cumul_Cumul with (A := decl.(dtype)) (s := s0).
-      - eapply cumul_CoFix; try eassumption.
-        eapply All2_all_impl; [exact IHcm|].
-        intros d d' r X. destruct X as [s _ H0 X0].
-        destruct X0 as [hty IHty rest IHrest].
-        destruct IHrest as [hbod IHbod hr _].
-        exact (existT _ s (IHty, (IHbod, hr))).
+  (* --- cd_CoFix.  As [cd_Construct]: [cumul_CoFix] at the head, the spine
+         as a chain of [cumul_App]s, and the rule's re-indexing premise as
+         the third argument of [cumul_Cumul]. ------------------------------ *)
+  1:{ intros Γ' pb' mfix mfix' idx decl A0 T s0 args args' hnth wfΓ g g' t1 b1 t2 b2
+        wf1 wf2 cm IHcm sp IHsp hAs hre IHre ht ht'.
+      eapply cumul_Cumul with (A := T) (s := s0).
+      - eapply cumul_spine_App.
+        + refine (conv_spine_all_impl IHsp _). intros ? ? ? ? r H. exact H.
+        + eapply cumul_CoFix; try eassumption.
+          eapply All2_all_impl; [exact IHcm|].
+          intros d d' r X. destruct X as [s _ H0 X0].
+          destruct X0 as [hty IHty rest IHrest].
+          destruct IHrest as [hbod IHbod hr _].
+          exact (existT _ s (IHty, (IHbod, hr))).
       - exact hAs.
       - exact IHre. }
 

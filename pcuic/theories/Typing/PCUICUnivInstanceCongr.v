@@ -103,19 +103,17 @@ Local Existing Instance wfΣ1.
     [cumulSpec0] counterpart is sort-pinned where the typing rule is not.
     [cumul_Lambda] and [cumul_LetIn] carry the sort of the codomain, which
     [type_Lambda] and [type_LetIn] do not, so this file has to supply it and
-    only validity can.  Sections 116 to 118 of TO_REVIEW.md weigh the trade:
-    what it buys is that [PCUICCumulTyping.cumulSpec0_typing] no longer needs
-    validity at those two cases, and what it costs is this hypothesis, which
-    that same proof then needs at [cumul_Const] instead, through this file.
+    only validity can.  The trade is that [PCUICCumulTyping.cumulSpec0_typing]
+    does not need validity at those two cases, and needs it at [cumul_Const]
+    instead, through this file.
 
-    Validity is a THEOREM of this branch, [PCUICValidityFull.validity_global_of],
-    since [type_Proj] carries the typing of its conclusion type (section 120 of
-    TO_REVIEW.md).  So this costs no hypothesis at all.  It used to cost the
-    environment-quantified [telescope_chain_app_env], because
-    [typing_univ_instance_congr_decl] below instantiates this section at a
-    DECLARATION's own universes rather than at the ambient ones, and validity
-    at one universe context says nothing about validity at another; a theorem
-    has no such difficulty. *)
+    It costs no hypothesis: validity is a THEOREM,
+    [PCUICValidityFull.validity_global_of], since [type_Proj] carries the
+    typing of its conclusion type.  That matters here rather than elsewhere
+    because [typing_univ_instance_congr_decl] below instantiates this section
+    at a DECLARATION's own universes rather than at the ambient ones, and an
+    ASSUMED validity at one universe context says nothing about validity at
+    another. *)
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ1).
 
 (** The two motives.  The conversion motive is trivial: this induction only
@@ -614,8 +612,7 @@ Proof using All.
        the two contexts and the three plain transports of
        Typing/PCUICContextConversionTyp.v move the derivations across, over
        the common suffix in the predicate case.  The mirrors carry their own
-       sort [ps@[u']], which is why the rule quantifies [ps'] separately.
-       Section 124 of TO_REVIEW.md. *)
+       sort [ps@[u']], which is why the rule quantifies [ps'] separately. *)
     assert (wfΓctx : All_local_env (lift_typing1 uic_conj) Γ)
       by exact (fst (All_local_env_app_inv wfpctx)).
     destruct (ctx_conv_ui cu cu' hcmp wfΓctx) as [wu hctxu].

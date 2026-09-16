@@ -366,7 +366,7 @@ Qed.
     Typing/PCUICRenameTyp.cumul_iota_irrel_rename step by step.
 
     Since [wh_iota_irrel] was rebuilt on [PCUICNormal.irrelevant_case_data]
-    and the deep test, the rule's other premises no longer appear here: they
+    and the deep test, the rule's other premises do not appear here: they
     are fields of the data, and moving THEM along a renaming is
     [DeepCaseDataRename] (Conversion/PCUICAlgoConvRename.v), which also has to
     move the two deep normalization witnesses and is therefore a statement

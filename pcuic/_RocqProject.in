@@ -68,6 +68,7 @@ theories/Conversion/PCUICNormalReductionSound.v
 theories/Conversion/PCUICNormalSpine.v
 theories/Conversion/PCUICNormalHeadSound.v
 theories/Conversion/PCUICNormalInjectivity.v
+theories/Conversion/PCUICNormalComplete.v
 theories/Conversion/PCUICNormalRelevance.v
 theories/Conversion/PCUICNormalCaseRelevance.v
 theories/Conversion/PCUICNormalConversionTests.v
@@ -113,6 +114,7 @@ theories/Conversion/PCUICWhnfTypeShape.v
 theories/Conversion/PCUICAlgoConvEta.v
 theories/Conversion/PCUICAlgoConvComplete.v
 theories/Conversion/PCUICAlgoConvTrans.v
+theories/Conversion/PCUICAlgoConvLegacyIncomplete.v
 theories/Conversion/PCUICSymAudit.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
@@ -135,6 +137,8 @@ theories/Typing/PCUICUnivInstanceCongr.v
 theories/Conversion/PCUICNoBlock.v
 theories/PCUICConstructSpine.v
 theories/PCUICInjectivity.v
+theories/PCUICRelevanceUnique.v
+theories/PCUICTypeJoin.v
 theories/Conversion/PCUICNormalBridge.v
 theories/Conversion/PCUICSubstAudit.v
 

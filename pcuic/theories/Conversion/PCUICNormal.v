@@ -932,8 +932,7 @@ Proof.
              (IHh6 D hc hw hb) (IHh7 D hc hw hb)).
 Qed.
 
-(** The instance the clients use.  This used to be the open statement
-    [DeepTypeContextChange]; it is a theorem now. *)
+(** The instance the clients use: [DeepTypeContextChange], as a theorem. *)
 Theorem deep_type_ctx {Γ Δ A nA s} :
   cumul_ctx Σ Δ Γ -> wf_local Σ Δ -> ctx_bodies_eq Δ Γ ->
   deep_type Σ Γ A nA s -> deep_type Σ Δ A nA s.

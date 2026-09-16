@@ -13,8 +13,8 @@
 
     ** Why it is cheap, and where the legacy argument has to be adapted
 
-    In the legacy development the argument is section 63 of the old log:
-    [cc_red] is the ONLY rule of the checking layer, so two composable
+    In the legacy development the argument is short: [cc_red] is the ONLY rule
+    of the checking layer, so two composable
     derivations reduce the same type and the same middle term to weak head
     normal form, and uniqueness of weak head normal forms makes those equal.
 

@@ -171,8 +171,7 @@ Qed.
 
 Section EtaNeutral.
 Context {cf : checker_flags} {no : normalizing_flags}
-        {Σ : global_env_ext} {wfΣ : wf Σ} {normΣ : NormalizationIn Σ}
-        {hrel : relevance_exclusive Σ}.
+        {Σ : global_env_ext} {wfΣ : wf Σ} {normΣ : NormalizationIn Σ}.
 
 (** (O2). *)
 Context (hO2 : @Whred1CumulSpecStatement cf).
@@ -184,7 +183,6 @@ Context (gaps : cumul_typing_gaps Σ).
 (** (O2)'s three gaps other than validity, each documented where it is
     defined in Conversion/PCUICAlgoConvSound.v. *)
 Context (hBeta : beta_obligation Σ)
-        (hRelIdx : relevance_indices_independent Σ)
         (hIotaIdx : iota_irrel_indices_independent Σ).
 
 (** The deep-layer hypotheses the irrelevant match brings: the test has to be
@@ -196,10 +194,14 @@ Context (hTest : IrrelevantCaseTestConsistent Σ)
         (hDeepSound : DeepTypeComparisonSound Σ)
         (hDCR : DeepCaseDataRename Σ).
 
+(** [wh_iota] reads relevance off the declaration, so mapping a strategy step
+    into [red1] has to rebuild the certificate [red_iota_rel] asks for. *)
+Context (hIndRel : ind_relevance_certificate Σ).
+
 (** (O1) at [whred1] is NOT assumed: Conversion/PCUICWhredSR.v proves it
     from exactly the four hypotheses just above, so it is derived. *)
 Let hSR : whred1_subject_reduction (Σ := Σ) :=
-  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hRelIdx hIotaIdx hDeepSound.
+  @whred1_sr_from_named_debt cf Σ wfΣ gaps hBeta hIotaIdx hDeepSound.
 
 (** The five progress residues of Conversion/PCUICNoBlock.v, which is what
     weak head normalisation costs.  [WhnfOfStatement] is not assumed: it is
@@ -209,31 +211,25 @@ Context (hProd : no_type_former_at_prod Σ)
         (hCase : case_ctor_fires Σ)
         (hCaseIrrel : case_irrel_fires Σ)
         (hProj : proj_ctor_fires Σ)
-        (hFix : fix_fires Σ).
+        (hFix : fix_fires Σ)
+        (hFixRel : fix_relevance_defined Σ).
 
 (** Weak head normalisation, as [cc_red] consumes it: [WhnfOfStatement] of
     Conversion/PCUICOpenStatements.v, PROVED. *)
 Let hWhnfOf : WhnfOfStatement Σ :=
   fun Γ A t => @red_typed_to_whnf_whnf cf no Σ wfΣ normΣ
-                 hProd hInd hCase hCaseIrrel hProj hFix hSR hDeepSound Γ A t.
+                 hProd hInd hCase hCaseIrrel hProj hFix hFixRel hSR hDeepSound
+                 hIndRel Γ A t.
 
-(** What VALIDITY costs, and the only validity hypothesis of this section.
-    PCUICValidityFull.v runs the validity induction with [isType] as its
-    predicate, filling all five global head cases, so validity is no longer a
-    source of debt: what is left is [telescope_chain_app], one application step
-    down a telescope over a rigid codomain, which is injectivity of [tProd] for
-    the typed conversion.  Conversion/PCUICTypeShape.v and PCUICConstructSpine.v
-    park the same fact at other codomains.  [validity_global] follows in the
-    line just after. *)
-(** What is left of validity: the sort of a PROJECTION's instantiated type,
-    from the scrutinee's typing.  Validity itself is a theorem of this branch
-    ([PCUICValidityFull.validity_global_of]); this is what [type_Proj] carrying
-    that typing leaves open, and it is strictly weaker than the
-    [telescope_chain_app_env] that used to stand here.  Section 120 of
-    TO_REVIEW.md. *)
-(** [ValidityProjStatement] used to stand here.  It is a THEOREM now,
+(** What VALIDITY costs here.  [PCUICValidityFull.validity_global_of] proves
+    validity by an induction with [isType] as its predicate, filling all five
+    global head cases; the only residue is [telescope_chain_app], one
+    application step down a telescope over a rigid codomain, which is
+    injectivity of [tProd] for the typed conversion.
+    Conversion/PCUICTypeShape.v and PCUICConstructSpine.v park the same fact at
+    other codomains, and the sort of a PROJECTION's instantiated type is
     [PCUICRecordEta.validity_proj_of_telescopes], from the two telescope facts
-    below and validity; section 129 of TO_REVIEW.md. *)
+    below and validity. *)
 
 (** Validity's global-head residue, from which [validity_sort] of
     PCUICValidity.v gives a sorting of any type that types something. *)
@@ -344,12 +340,12 @@ Context (hO14 : @ConvTypeIndependenceStatement cf).
 (** [AlgoImpliesSpecCheckStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3A : AlgoImpliesSpecCheckStatement Σ :=
-  @algo_impl_spec_check_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_check_of cf Σ wfΣ hBeta hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** [AlgoImpliesSpecWhnfStatement] of Conversion/PCUICOpenStatements.v,
     PROVED here rather than assumed. *)
 Let hO3D : AlgoImpliesSpecWhnfStatement Σ :=
-  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hRelIdx hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
+  @algo_impl_spec_whnf_of cf Σ wfΣ hBeta hIotaIdx hDeepSound hCtorParams hRecordProj hCtorSpine hO14.
 
 (** The [cd_Construct] re-indexing of (O4). *)
 Context (hConstructReindex : ConstructReindexStatement Σ).
@@ -364,8 +360,8 @@ Context (hProjIndices : ProjIndicesStatement Σ).
     this [Σ]. *)
 Let hO4 : AlgoTypeConversionAtStatement Σ :=
   fun Γ pb t u A B s d hB hT =>
-    @conv_type_conv cf Σ wfΣ hrel hTest gaps hSort hRelUniq hArityReach
-      hBeta hRelIdx hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
+    @conv_type_conv cf Σ wfΣ hTest gaps hSort hRelUniq hArityReach
+      hBeta hIotaIdx hCtorParams hRecordProj hCtorSpine hDeepSound hO14
       hConstructReindex hCoFixReindex hProjIndices
       Γ pb t u A B s d hB hT.
 
@@ -461,12 +457,12 @@ Qed.
 (** A typed reduction sequence either stands still or is a [cored] step. *)
 Lemma red_typed_cored {Γ T t u} :
   red_typed typing Σ Γ T t u -> (u = t) + cored Σ Γ u t.
-Proof using hDeepSound.
+Proof using hDeepSound hIndRel.
   induction 1 as [t ht|t v u ht r _ ih].
   - now left.
   - right. destruct ih as [->|hc].
-    + now constructor; apply (whred1_red1 hDeepSound).
-    + exact (cored_prepend (whred1_red1 hDeepSound r) hc).
+    + now constructor; apply (whred1_red1 hDeepSound hIndRel).
+    + exact (cored_prepend (whred1_red1 hDeepSound hIndRel r) hc).
 Qed.
 
 (** A congruence map transports [cored].  This is the whole of "passing to a
@@ -485,10 +481,10 @@ Qed.
 (* ========================================================================== *)
 
 (** [red_typed_cumulSpec0_conv], [conv_check_subject_typed],
-    [conv_ne_subject_typed] and [conv_ne_whnf_subject_typed] used to be proved
-    here.  They are now in Conversion/PCUICAlgoConvProps.v, stated at the
-    AT-form of (O2), because Conversion/PCUICAlgoConvSound.v needs the last of
-    them at [cn_Proj] and is upstream of this file.  They are applied below as
+    [conv_ne_subject_typed] and [conv_ne_whnf_subject_typed] live in
+    Conversion/PCUICAlgoConvProps.v, stated at the AT-form of (O2), because
+    Conversion/PCUICAlgoConvSound.v needs the last of them at [cn_Proj] and is
+    upstream of this file.  They are applied below as
     [... (hO2 Σ wfΣ) ...]. *)
 
 (** Both sides of a comparison AT A SORT are types at that sort.  Free: the
@@ -522,20 +518,16 @@ Proof using Type.
              tApp (mkApps (tFix mfix idx) args) a
              = mkApps (tFix mfix idx) (args ++ [a])).
   { intros mfix idx args. now rewrite mkApps_app. }
-  destruct hf as [ i e | i e | id | nn l | c ui decl hd hb | c ui hno
+  destruct hf as [ i e | c ui decl hd hb
                  | f' a' hf' e | mfix idx args e | mfix idx args narg fn e1 e2
                  | mfix idx args narg fn a0 e1 e2 hne0
-                 | mfix idx args narg fn a0 Targ e1 e2 hnf0 hty hirr
-                 | ci p c brs hrelci hc
+                 | mfix idx args narg fn a0 e1 e2 hfr0
+                 | ci p c brs Tc htc hrelci hc
                  | ci p c brs d nl nr hl hr hne
                  | ci p c mdecl idecl indices hdi hnoc hty hirrci
                  | p c hc ].
   - apply whne_tApp; [now apply whne_tRel|reflexivity].
-  - apply whne_tApp; [now apply whne_tRel_free|reflexivity].
-  - apply whne_tApp; [apply whne_tVar|reflexivity].
-  - apply whne_tApp; [apply whne_tEvar|reflexivity].
   - apply whne_tApp; [now eapply whne_tConst|reflexivity].
-  - apply whne_tApp; [now eapply whne_tConst_free|reflexivity].
   - apply whne_tApp; [now apply whne_tApp|].
     unfold isFixApp. rewrite head_tapp. exact e.
   - rewrite spine. now eapply whne_tFix_undef.
@@ -550,8 +542,8 @@ Proof using Type.
       [exact e1|now apply nth_error_snoc_lt|exact hne0].
   - rewrite spine.
     eapply whne_tFix_irrel;
-      [exact e1|now apply nth_error_snoc_lt|exact hnf0|exact hty|exact hirr].
-  - apply whne_tApp; [now eapply whne_tCase|reflexivity].
+      [exact e1|now apply nth_error_snoc_lt|exact hfr0].
+  - apply whne_tApp; [|reflexivity]. eapply whne_tCase; eassumption.
   - (* whne_tCase_irrel *)
     apply whne_tApp; [|reflexivity].
     exact (whne_tCase_irrel Σ Γ ci p c brs d nl nr hl hr hne).
@@ -602,7 +594,7 @@ Theorem neutral_conv_check_rec :
       Σ ;;; Ξ |- t : rename ρ A -> Σ ;;; Ξ |- u : rename ρ A ->
       Σ ;;; Ξ ⊢ t ~W[Conv] u ▹ M ->
       Σ ;;; Ξ ⊢ t ≤A[pb] u : rename ρ A.
-Proof using wfΣ hrel hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
+Proof using wfΣ hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
   intros Γ T hacc.
   induction hacc as [T _ IHacc].
   intro n. induction n as [n IHn] using nat_strong_rect.
@@ -705,7 +697,7 @@ Proof using wfΣ hrel hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR h
       assert (wM : whnf Σ Ξ M) by (depelim hne; assumption).
       destruct (hNeTypeEqA _ _ _ _ wt htB htM) as (sBM & hBM).
       destruct (conv_check_tProd_inv hBM) as (M' & rM & wM' & disj).
-      assert (eM : M' = M) by exact (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wM rM).
+      assert (eM : M' = M) by exact (red_typed_at_whnf (hTest := hTest) wM rM).
       subst M'.
       assert (hMprod : ∑ na' A' B',
                  (M = tProd na' A' B')
@@ -803,7 +795,7 @@ Theorem neutral_conv_check_proved {Γ pb t u A M} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   Σ ;;; Γ ⊢ t ~W[Conv] u ▹ M ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A.
-Proof using wfΣ normΣ hrel hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
+Proof using wfΣ normΣ hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
   intros wt wu ht hu hne.
   destruct (hValid _ _ _ ht) as (s & hA).
   assert (hid : ren_change (Σ := Σ) Γ Γ ren_id)
@@ -822,18 +814,18 @@ Qed.
 Lemma conv_check_whnf_layer {Γ pb t u A} :
   whnf Σ Γ A -> whnf Σ Γ t -> whnf Σ Γ u ->
   Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ ⊢ t ≤D[pb] u : A.
-Proof using wfΣ hrel hTest.
+Proof using wfΣ hTest.
   intros wA wt wu h. depelim h.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wA r) in r0, r1, c.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wt r0) in c.
-  rewrite (red_typed_at_whnf (hrel := hrel) (hTest := hTest) wu r1) in c.
+  rewrite (red_typed_at_whnf (hTest := hTest) wA r) in r0, r1, c.
+  rewrite (red_typed_at_whnf (hTest := hTest) wt r0) in c.
+  rewrite (red_typed_at_whnf (hTest := hTest) wu r1) in c.
   exact c.
 Qed.
 
 (** [NeutralAtProdStatement] of Conversion/PCUICOpenStatements.v, PROVED.
     Conversion/PCUICAlgoConvComplete.v takes this theorem as its [hProdNe]. *)
 Theorem neutral_at_prod : @NeutralAtProdStatement cf Σ.
-Proof using wfΣ normΣ hrel hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
+Proof using wfΣ normΣ hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
   intros Γ pb t u na A0 B0 M wt wu ht hu hne.
   apply conv_check_whnf_layer;
     [apply whnf_tProd|now apply whnf_ne|now apply whnf_ne|].
@@ -855,7 +847,7 @@ Corollary refl_at_prod_neutral_proved {Γ t na A0 B0 M} :
   whne Σ Γ t -> Σ ;;; Γ |- t : tProd na A0 B0 ->
   Σ ;;; Γ ⊢ t ~W[Conv] t ▹ M ->
   Σ ;;; Γ ⊢ t ≤D[Conv] t : tProd na A0 B0.
-Proof using wfΣ normΣ hrel hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
+Proof using wfΣ normΣ hO2 hWhnfOf hValid hO3A hO4 hSort hShape hNeTypeEqA hDCR hTest hDeepSound.
   intros w ht h. exact (neutral_at_prod Γ Conv t t na A0 B0 M w w ht ht h).
 Qed.
 

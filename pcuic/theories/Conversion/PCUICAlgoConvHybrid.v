@@ -162,7 +162,11 @@ with hybrid_conv_whnf {cf : checker_flags}
     typing Σ Γ (mkApps (tConstruct i k u) args) A ->
     typing Σ Γ (mkApps (tConstruct i k u') args') A ->
     Σ ;;; Γ ⊢ mkApps (tConstruct i k u) args ≤H↓[pb] mkApps (tConstruct i k u') args' : A
-| hcd_CoFix : forall mfix mfix' idx decl A s,
+(* An APPLIED cofixpoint is a weak head normal form too, and at a non-record
+   coinductive type no other rule reaches it; the spine mirrors
+   [dn_normal_cofix], exactly as [hcd_Construct]'s mirrors
+   [dn_normal_construct]. *)
+| hcd_CoFix : forall mfix mfix' idx decl A T s args args',
     nth_error mfix idx = Some decl ->
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     cofix_guard Σ Γ mfix -> cofix_guard Σ Γ mfix' ->
@@ -172,9 +176,13 @@ with hybrid_conv_whnf {cf : checker_flags}
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
     wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
     cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤H↑[Conv] u : A) Γ mfix mfix' ->
+    conv_spine (fun Δ t v A0 => Σ ;;; Δ ⊢ t ≤H↑[Conv] v : A0) (typing Σ) Γ
+      decl.(dtype) args args' T ->
     typing Σ Γ A (tSort s) ->
-    Σ ;;; Γ ⊢ decl.(dtype) ≤H↑[Conv] A : tSort s ->
-    Σ ;;; Γ ⊢ tCoFix mfix idx ≤H↓[pb] tCoFix mfix' idx : A
+    Σ ;;; Γ ⊢ T ≤H↑[Conv] A : tSort s ->
+    typing Σ Γ (mkApps (tCoFix mfix idx) args) A ->
+    typing Σ Γ (mkApps (tCoFix mfix' idx) args') A ->
+    Σ ;;; Γ ⊢ mkApps (tCoFix mfix idx) args ≤H↓[pb] mkApps (tCoFix mfix' idx) args' : A
 with hybrid_conv_ne {cf : checker_flags}
   (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> term -> Type :=
 | hcn_Rel : forall n A,

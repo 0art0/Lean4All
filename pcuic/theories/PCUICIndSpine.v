@@ -191,6 +191,19 @@ Proof using wfΣ.
   - exact ih.
 Qed.
 
+(** The declaration the family started from, which [ind_app_type_args] needs
+    as an input rather than produces. *)
+Lemma ind_app_type_declared {Γ ind u args T} :
+  ind_app_type Σ Γ ind u args T ->
+  ∑ mdecl idecl, declared_inductive Σ ind mdecl idecl.
+Proof using Type.
+  induction 1 as [mdecl idecl wfΓ decli cu|args na A B s a h ih _ _
+                 |args A B s h ih _ _].
+  - exists mdecl, idecl. exact decli.
+  - exact ih.
+  - exact ih.
+Qed.
+
 (** [ind_spine_inversion] of Conversion/PCUICAlgoConvSound.v, verbatim (the
     definition there is exactly this [forall], so this plugs straight into
     [hIndSpine] as [ind_spine_inversion gv]).
@@ -406,9 +419,15 @@ Definition rigid_concl_ind ind u l : rigid_concl (mkApps (tInd ind u) l) :=
     that the restriction is known not to be a sideways trade, and
     [telescope_source_not_beta_redex] there checks that the refutation of
     [arity_spine_chain_app] does not reach this statement. *)
+(** The codomain premise is a DISJUNCTION, because the fixpoint client of
+    section 16 of PCUICInjectivity.v walks a telescope whose conclusion it
+    knows nothing about: what it knows instead is that the walk stops strictly
+    inside the telescope, the recursive argument being one of its assumptions.
+    Only the base case of the walk, where the telescope is exhausted, looks at
+    the codomain at all, and there the second disjunct is impossible. *)
 Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ C na A B s a,
-    rigid_concl C ->
+    (rigid_concl C + (context_assumptions Δ <> 0)) ->
     Chain Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) ->
     Σ ;;; Γ |- tProd na A B : tSort s ->
     Σ ;;; Γ |- a : A ->
@@ -422,8 +441,7 @@ Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
     has its body sorted.  Everything else the statement asks for, the typings
     the two [arity_spine] binder constructors carry, the retyping of the
     argument at the domain the telescope presents, the substitution of the
-    codomain relation and the [tLetIn] step, is discharged there.  Section 130
-    of TO_REVIEW.md. *)
+    codomain relation and the [tLetIn] step, is discharged there. *)
 
 (** The environment-quantified form, written as the LIFT.  It is what validity
     costs once PCUICValidityFull.v runs its induction without threading
@@ -587,32 +605,48 @@ Qed.
     before, with one step added: at [iat_app] the type the spine has arrived
     at is put back into the shape [telescope_chain_app] asks for, which
     [arity_spine_rigid] does from the spine itself. *)
+(** The walk, with the CHAIN to the actual type kept.  [ind_app_arity_spine]
+    below forgets it, which is all [ind_params_subslet_at] needs; what needs
+    it is the relevance certificate [ind_relevance_certificate] of
+    Conversion/PCUICNormalLegacy.v, which has to tell the sort the derivation
+    ended at from the one the DECLARATION announces, and the chain is the only
+    thing that relates the two. *)
+Theorem ind_app_arity_spine_chain_from_telescope (h : telescope_chain_app Σ) :
+  forall Γ (ind : inductive) u args T mdecl idecl,
+    declared_inductive Σ ind mdecl idecl ->
+    ind_app_type Σ Γ ind u args T ->
+    ∑ T', arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args T'
+          × Chain Σ Γ T' T.
+Proof using wfΣ.
+  intros Γ ind u args T mdecl idecl decli hiat.
+  pose proof (ind_type_arity (u := u) decli) as harity.
+  (* the spine has been replayed over the declared arity, and the type the
+     derivation is at is chain-connected to where it lands *)
+  induction hiat as [mdecl' idecl' wfΓ decli' cu
+                              |args na A B s a hiat ih hprod ha
+                              |args A B s hiat ih hB hc].
+  - pose proof (declared_inductive_to_gen (wfΣ := wfΣ) decli) as decli_.
+    pose proof (declared_inductive_to_gen (wfΣ := wfΣ) decli') as decli'_.
+    destruct (declared_inductive_inj decli_ decli'_) as [_ e]. subst.
+    eexists. split; [constructor|constructor].
+  - destruct ih as [T0 [sp ch]].
+    pose proof sp as sp'. rewrite harity in sp'.
+    destruct (arity_spine_rigid _ (rigid_concl_sort _) sp')
+      as (Δ' & C' & rc & e0).
+    subst T0.
+    destruct (h Γ Δ' C' na A B s a (inl rc) ch hprod ha) as [T1 [sp1 ch1]].
+    exists T1. split; [exact (arity_spine_snoc sp sp1)|exact ch1].
+  - destruct ih as [T0 [sp ch]]. exists T0. split; [exact sp|].
+    eapply chain_snoc; [exact ch|]. exists s. exact hc.
+Qed.
+
 Theorem ind_app_arity_spine_from_telescope :
   telescope_chain_app Σ -> ind_app_arity_spine Σ.
 Proof using wfΣ.
   intros h Γ ind u args T mdecl idecl decli hiat.
-  pose proof (ind_type_arity (u := u) decli) as harity.
-  (* the invariant: the spine has been replayed over the declared arity, and
-     the type the derivation is at is chain-connected to where it lands *)
-  assert (inv : ∑ T0, arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args T0
-                      × Chain Σ Γ T0 T).
-  { induction hiat as [mdecl' idecl' wfΓ decli' cu
-                                |args na A B s a hiat ih hprod ha
-                                |args A B s hiat ih hB hc].
-    - pose proof (declared_inductive_to_gen (wfΣ := wfΣ) decli) as decli_.
-      pose proof (declared_inductive_to_gen (wfΣ := wfΣ) decli') as decli'_.
-      destruct (declared_inductive_inj decli_ decli'_) as [_ e]. subst.
-      eexists. split; [constructor|constructor].
-    - destruct ih as [T0 [sp ch]].
-      pose proof sp as sp'. rewrite harity in sp'.
-      destruct (arity_spine_rigid _ (rigid_concl_sort _) sp')
-        as (Δ' & C' & rc & e0).
-      subst T0.
-      destruct (h Γ Δ' C' na A B s a rc ch hprod ha) as [T1 [sp1 ch1]].
-      exists T1. split; [exact (arity_spine_snoc sp sp1)|exact ch1].
-    - destruct ih as [T0 [sp ch]]. exists T0. split; [exact sp|].
-      eapply chain_snoc; [exact ch|]. exists s. exact hc. }
-  destruct inv as [T0 [sp _]]. now exists T0.
+  destruct (ind_app_arity_spine_chain_from_telescope h Γ ind u args T
+              mdecl idecl decli hiat) as [T0 [sp _]].
+  now exists T0.
 Qed.
 
 Lemma arity_spine_ind_concl {Γ} Δ {ind u l args T0} :

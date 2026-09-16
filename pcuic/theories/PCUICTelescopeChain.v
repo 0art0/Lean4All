@@ -3,9 +3,9 @@
 
     [PCUICIndSpine.telescope_chain_app] is validity's residue:
     [PCUICValidityFull.ind_params_of_telescope_chain] derives
-    [IndParamsStatement] from it, and (G5), the eight files that used to assume
-    [ValidityProjStatement], and (G2a) all converge on it.  Its statement
-    mentions a TELESCOPE, an [arity_spine] and a [rigid_concl], none of which
+    [IndParamsStatement] from it, and (G5) and (G2a) converge on it.  Its
+    statement mentions a TELESCOPE, an [arity_spine] and a [rigid_concl], none
+    of which
     is about conversion; what is actually open inside it is smaller and is
     about nothing else.  This file separates the two.
 
@@ -34,7 +34,11 @@
       concludes at [tLetIn na b B A], so a sorting of the [tLetIn] only
       chain-connects to the body's type.  The DECLARATION's judgement, by
       contrast, IS invertible, and [PCUICValidity.inversion_LetIn_decl]
-      inverts it; only the body's sort is open.
+      inverts it.  PROVED below as [letin_sort_inv_of], from [wf Σ] and
+      [cumul_typing_gaps] alone: the sort chain of the [tLetIn] is moved to
+      the zeta-reduct by [cumul_zeta], weakened under the let binder, and
+      closed by the let-expansion conversion [let_unfold_conv], which is an
+      instance of substitution congruence ([typing_subst_congr]).
 
     None of the three mentions a telescope, a spine, a declaration or an
     [arity_spine].  Everything else [telescope_chain_app] asks for is
@@ -56,11 +60,11 @@
     ALREADY SUBSTITUTED, so no relation ever has to move between contexts,
     and the let binders of a telescope are sorted from their own SHAPE rather
     than from [letin_sort_inv].  The first two of the three are proved there
-    as well, and also without (O8) and without (O3).
+    as well, and also without (O8) and without (O3); the third is proved in
+    this file.
 
-    The route this paragraph used to name, through (O8) at a sort index and
-    (O3), is the one Conversion/PCUICChainProdInj.v takes.  It is no longer
-    the only one. *)
+    The other route, through (O8) at a sort index and (O3), is the one
+    Conversion/PCUICChainProdInj.v takes. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -71,7 +75,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICInduction PCUICSubslet PCUICSubstitution PCUICClosed
      PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosedTyp PCUICSigmaCalculus
      PCUICValidity PCUICValidityCase PCUICValidityProj PCUICValidityFull
-     PCUICIndSpine PCUICCumulTyping PCUICInstTyp PCUICInstDef.
+     PCUICIndSpine PCUICCumulTyping PCUICInstTyp PCUICInstDef
+     PCUICWeakeningTyp PCUICContextConversionTyp PCUICSubstCongr.
 From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICWfUniverses.
 
 From Stdlib Require Import ssreflect ssrbool.
@@ -182,6 +187,137 @@ Qed.
 (** * The reduction                                                           *)
 (* ========================================================================== *)
 
+End TelescopeChain.
+
+(* ========================================================================== *)
+(** * [letin_sort_inv]                                                        *)
+(*                                                                            *)
+(*  A [tLetIn] typed at a sort has its body typed at a sort.  [type_LetIn]     *)
+(*  types the body at SOME [A0], and the let is typed at [tLetIn na b A A0],   *)
+(*  chain-related to the sort.  One [cumul_zeta] step turns that into a chain  *)
+(*  from [A0 {0 := b}] in [Γ]; weakening moves it under the let; and in the   *)
+(*  extended context [A0] is convertible to [lift0 1 (A0 {0 := b})], the let   *)
+(*  variable being convertible to its own body by [cumul_rel].  That last     *)
+(*  conversion is the substitution congruence of Typing/PCUICSubstCongr.v at  *)
+(*  the identity against the substitution that expands the let, which         *)
+(*  [usubst] admits.                                                          *)
+(* ========================================================================== *)
+
+Lemma letin_type_chain {cf} {Σ : global_env_ext} {Γ t T} (H : Σ ;;; Γ |- t : T) :
+  forall na b A D, t = tLetIn na b A D ->
+  ∑ A0, lift_typing typing Σ Γ (j_vdef na b A)
+        × (Σ ;;; Γ ,, vdef na b A |- D : A0)
+        × Chain Σ Γ (tLetIn na b A A0) T.
+Proof.
+  induction H; intros na0 b0 A1 D0 Eq; try discriminate.
+  - noconf Eq. eexists. split; [eassumption|]. split; [eassumption|].
+    apply chain_nil.
+  - destruct (IHtyping1 na0 b0 A1 D0 Eq) as (A2 & hj & hD & ch).
+    exists A2. split; [exact hj|]. split; [exact hD|].
+    eapply chain_snoc; [exact ch|]. eexists. eassumption.
+Qed.
+
+Section LetInSort.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** Weakening a chain by one declaration. *)
+Lemma chain_weaken1 {Γ d X Y} :
+  wf_local Σ (Γ ,, d) -> Chain Σ Γ X Y ->
+  Chain Σ (Γ ,, d) (lift0 1 X) (lift0 1 Y).
+Proof using wfΣ.
+  intros wf ch. induction ch as [X|X Y Z [S st] ch IH].
+  - apply chain_nil.
+  - eapply chain_cons; [|exact IH]. exists S.
+    pose proof (h := weakening_cumulSpec0 (Γ := Γ) (Γ' := []) (Γ'' := [d]) wf
+                       (wf_local_closed_context (All_local_env_tip wf).1) st).
+    cbn in h. exact h.
+Qed.
+
+(** In the context extended by a let, a type is convertible to the same type
+    with the let variable expanded. *)
+Lemma let_unfold_conv {Γ na b A T s} :
+  Σ ;;; Γ ,, vdef na b A |- T : tSort s ->
+  @cumulSpec0 cf typing Σ (Γ ,, vdef na b A) Conv T (lift0 1 (T {0 := b}))
+    (tSort s).
+Proof using wfΣ.
+  intro hT.
+  pose proof (wfΓ' := typing_wf_local hT).
+  destruct ((All_local_env_tip wfΓ').2) as (hbty & _). cbn in hbty.
+  set (Γ' := Γ ,, vdef na b A) in *.
+  (* the identity substitution, on the left *)
+  assert (hid : Σ ;;; Γ' ⊢ ids : Γ').
+  { split.
+    - intros x decl hnth. rewrite subst_ids.
+      exact (type_Rel Σ Γ' x decl wfΓ' hnth).
+    - intros x decl hnth bb hbb. left. exists x, decl.
+      split; [reflexivity|]. split; [exact hnth|]. rewrite hbb. cbn. split.
+      + f_equal. sigma. reflexivity.
+      + sigma. reflexivity. }
+  (* the substitution that expands the let variable, on the right; [usubst]
+     admits it by its second clause *)
+  assert (hexp : Σ ;;; Γ' ⊢ (lift0 1 b ⋅ ↑) : Γ').
+  { split.
+    - intros [|x] decl hnth.
+      + cbn in hnth. noconf hnth. cbn.
+        replace ((lift0 1 A).[lift0 1 b ⋅ ↑]) with (lift0 1 A)
+          by (sigma; reflexivity).
+        exact (weakening Σ Γ [vdef na b A] b A wfΣ wfΓ' hbty).
+      + cbn.
+        replace ((lift0 (S (S x)) (decl_type decl)).[lift0 1 b ⋅ ↑])
+          with (lift0 (S (S x)) (decl_type decl)) by (sigma; reflexivity).
+        exact (type_Rel Σ Γ' (S x) decl wfΓ' hnth).
+    - intros [|x] decl hnth bb hbb.
+      + right. cbn in hnth. noconf hnth. cbn in hbb. noconf hbb. cbn.
+        sigma. reflexivity.
+      + left. exists (S x), decl. split; [reflexivity|].
+        split; [exact hnth|]. rewrite hbb. cbn. split.
+        * f_equal. sigma. reflexivity.
+        * sigma. reflexivity. }
+  (* pointwise, the two agree: the let variable by [cumul_rel], every other
+     variable by reflexivity *)
+  assert (hcs : conv_subst (Σ := Σ) Γ' Γ' ids (lift0 1 b ⋅ ↑) Γ' Γ').
+  { constructor; try exact wfΓ'; try exact hid; try exact hexp;
+      try exact (cumul_ctx_pb_refl wfΓ').
+    intros [|x] decl hnth.
+    - cbn in hnth. noconf hnth. cbn. rewrite subst_ids.
+      exact (cumul_rel typing Σ Γ' Conv 0 b (vdef na b A) wfΓ' eq_refl eq_refl).
+    - cbn. rewrite subst_ids. apply cumul_Refl.
+      exact (type_Rel Σ Γ' (S x) decl wfΓ' hnth). }
+  pose proof (h := typing_subst_congr (wfΣ := wfΣ) hT Γ' Γ' Γ' ids _ hcs).
+  rewrite !subst_ids in h. cbn in h.
+  replace (lift0 1 (T {0 := b})) with (T.[lift0 1 b ⋅ ↑]); [exact h|].
+  rewrite /subst1 subst0_inst. sigma.
+  apply inst_ext. intros [|n]; cbn; [reflexivity|].
+  rewrite /subst_compose /=. sigma. reflexivity.
+Qed.
+
+Theorem letin_sort_inv_of (gaps : cumul_typing_gaps Σ) : letin_sort_inv Σ.
+Proof using wfΣ.
+  intros Γ na b A D s h.
+  destruct (letin_type_chain h na b A D eq_refl) as (A0 & hj & hD & ch).
+  destruct (validity_mod (validity_global_of (wfΣ := wfΣ)) hD)
+    as (_ & s0 & hA0 & _). cbn in hA0.
+  pose proof (wfΓ' := typing_wf_local hA0).
+  pose proof (wfs0 := typing_wf_sort wfΣ hA0).
+  (* the let's type contracts to [A0 {0 := b}], so that is chain-related to
+     the sort in [Γ] *)
+  pose proof (hz := cumul_zeta typing Σ Γ Conv na A A0 b (tSort s0)
+                      (Sort.super s0) hj hA0 (type_Sort Σ _ _ wfΓ' wfs0)).
+  pose proof (ch1 := chain_cons
+                (existT _ s0 (cumul_Sym typing Σ Γ Conv _ _ _ hz)
+                   : cstep Σ Γ (A0 {0 := b}) (tLetIn na b A A0)) ch).
+  (* under the let, and back to [A0] itself by expanding the let variable *)
+  pose proof (ch2 := chain_weaken1 wfΓ' ch1). cbn in ch2.
+  pose proof (ch3 := chain_cons (existT _ s0 (let_unfold_conv hA0)
+                                   : cstep Σ _ _ _) ch2).
+  exists s. exact (type_chain gaps hD ch3).
+Qed.
+
+End LetInSort.
+
+Section TelescopeChainApp.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
 (** The telescope is peeled at its OUTERMOST binder, which is the LAST entry of
     [Δ], so the induction is [ctx_length_rev_ind], exactly as in
     [PCUICValidityCase.arity_spine_it_mkProd_or_LetIn_sort].  Only ONE binder
@@ -190,17 +326,20 @@ Qed.
 Theorem telescope_chain_app_of
   (gaps : cumul_typing_gaps Σ)
   (hRigid : @chain_rigid_not_tProd cf Σ)
-  (hInj : @chain_tProd_inj cf Σ)
-  (hLet : @letin_sort_inv cf Σ) :
+  (hInj : @chain_tProd_inj cf Σ) :
   telescope_chain_app Σ.
 Proof using wfΣ.
+  pose proof (hLet := letin_sort_inv_of (wfΣ := wfΣ) gaps).
   unfold telescope_chain_app.
   intros Γ Δ C na A B s a rc ch hprod ha.
   revert C rc ch.
   induction Δ using PCUICInduction.ctx_length_rev_ind; intros C rc ch.
-  - (* the telescope is the codomain itself, and a rigid codomain does not
-       chain-convert to a product *)
-    cbn in ch. exfalso. exact (hRigid Γ C na A B rc ch).
+  - (* the telescope is the codomain itself, so the second disjunct is
+       impossible, and a rigid codomain does not chain-convert to a product *)
+    cbn in ch. exfalso.
+    destruct rc as [rc|hass].
+    2:{ cbn in hass. exact (hass eq_refl). }
+    exact (hRigid Γ C na A B rc ch).
   - rename Γ0 into Δ0. rename X into IH.
     rewrite it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /= in ch |- *.
     (* the telescope is a type: the chain's first step is at a sort *)
@@ -227,9 +366,15 @@ Proof using wfΣ.
                            (X := (it_mkProd_or_LetIn Δ0 C) {0 := b0})
                            (sB; hz') ch).
       rewrite /subst1 subst_it_mkProd_or_LetIn in ch'.
+      assert (rc' : rigid_concl (subst [b0] (#|Δ0| + 0) C)
+                    + (context_assumptions (subst_context [b0] 0 Δ0) <> 0)).
+      { destruct rc as [rcc|hass];
+          [left; exact (rigid_concl_subst rcc)|right].
+        rewrite context_assumptions_subst_context.
+        rewrite context_assumptions_app in hass. cbn in hass. lia. }
       destruct (IH (subst_context [b0] 0 Δ0)
                   ltac:(now rewrite subst_context_length) _
-                  (rigid_concl_subst rc) ch') as [T1 [sp1 ch1]].
+                  rc' ch') as [T1 [sp1 ch1]].
       exists T1. split; [|exact ch1].
       eapply arity_spine_def; [exact hj|exact hB|].
       rewrite /subst1 subst_it_mkProd_or_LetIn. exact sp1.
@@ -266,13 +411,13 @@ Qed.
 Theorem ind_params_of_conversion_facts
   (gaps : cumul_typing_gaps Σ)
   (hRigid : @chain_rigid_not_tProd cf Σ)
-  (hInj : @chain_tProd_inj cf Σ)
-  (hLet : @letin_sort_inv cf Σ) :
+  (hInj : @chain_tProd_inj cf Σ) :
   @IndParamsStatement cf Σ.
 Proof using wfΣ.
   refine (ind_params_subslet (validity_global_of (wfΣ := wfΣ)) _).
   exact (ind_app_arity_spine_from_telescope
-           (telescope_chain_app_of gaps hRigid hInj hLet)).
+           (telescope_chain_app_of gaps hRigid hInj)).
 Qed.
 
-End TelescopeChain.
+End TelescopeChainApp.
+
