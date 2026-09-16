@@ -112,6 +112,7 @@ Proof.
     - destruct S; reflexivity.
     - reflexivity.
     - constructor.
+    - reflexivity.
     - reflexivity. }
   assert (hbr : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing
     Σ Γ (consistency_unit_case kn S) (consistency_unit_pred kn T) S

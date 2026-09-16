@@ -767,6 +767,29 @@ spine. At a non-record coinductive type no other whnf rule reaches it, so
 `decl.(dtype)` and the re-indexing of the spine's end type, exactly as
 `hcd_Construct` does, and soundness closes the same way.
 
+**Needs your ruling: matches and fixpoints on records with primitive
+projections are ruled out.** Record eta relates a stuck record `x` to the
+constructor applied to its projections, so `match x with mk a => 0` is
+declaratively convertible to `0`, and a fixpoint recursing on a record
+unfolds declaratively whatever `x` is. Weak head reduction does not
+eta expand a stuck scrutinee, so no algorithm of this shape can be complete
+with those terms in the language. Two repairs exist:
+
+- rule the terms out: `case_side_conditions` gains `no_projs :
+  idecl.(ind_projs) = []`, and `wf_fixpoint` gains `check_no_projections` on
+  the recursive block. Nothing becomes inexpressible, since by eta a match on
+  such a record equals its branch instantiated with the projections. **This
+  is what is implemented**; `typing_ind_env`'s case clause carries the new
+  premise last.
+- or reduce them, as Lean's kernel (`toCtorWhenStructure`) and Rocq's
+  (`eta_expand_ind_stack`) both do: a new weak head rule that projects out
+  of a non-constructor scrutinee of record type, with its determinism,
+  soundness and normalization consequences.
+
+The first is much smaller. The second is closer to Lean, and would replace
+the restriction if a translation from Lean should keep `casesOn` on
+structures as a match.
+
 ### 1a. Let traversal in `conv_spine`, repaired 2026-09-15 (141)
 
 `cd_Ind` and `hcd_Ind` walk declared telescopes that may contain `vdef`

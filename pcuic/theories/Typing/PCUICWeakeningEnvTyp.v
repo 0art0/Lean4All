@@ -72,8 +72,12 @@ Proof.
   unfold wf_fixpoint, wf_fixpoint_gen.
   move/andb_and => [] -> /=.
   destruct map_option_out as [[|ind inds]|]; auto.
-  move/andb_and => [->] /=.
-  now apply extends_check_recursivity_kind.
+  move/andb_and => [] /andb_and [-> hk] hp /=.
+  rewrite (extends_check_recursivity_kind _ _ _ _ ext wfΣ' hk) /=.
+  move: hp. rewrite /check_no_projections.
+  destruct lookup_env eqn:Heq => //.
+  eapply extends_lookup in Heq; eauto.
+  now rewrite Heq.
 Qed.
 
 Lemma extends_wf_cofixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix : extends Σ Σ' -> wf Σ' ->

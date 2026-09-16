@@ -79,7 +79,7 @@ Section AuxSizes.
            (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
            typing Σ Γ ci p ps mdecl idecl indices predctx) : size :=
     match c with
-    | case_side_info _ _ _ wf_pctx _ _ _ ind_inst _ =>
+    | case_side_info _ _ _ wf_pctx _ _ _ ind_inst _ _ =>
         Nat.max (All_local_env_size (tsize Σ) _ wf_pctx)
                 (ctx_inst_size _ tsize ind_inst)
     end.

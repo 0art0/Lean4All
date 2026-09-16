@@ -290,6 +290,20 @@ Definition check_recursivity_kind
   | _ => false
   end.
 
+(** No body of the block declares primitive projections.  A match or a
+    fixpoint on such a record is ruled out: record eta makes it convertible
+    to the same computation on the projections, and a weak head machine
+    that does not eta expand a stuck scrutinee could not see that
+    conversion.  See [case_side_conditions]. *)
+Definition check_no_projections
+  (lookup: kername -> option global_decl) ind :=
+  match lookup ind with
+  | Some (InductiveDecl mib) =>
+      forallb (fun idecl => match idecl.(ind_projs) with [] => true | _ => false end)
+        mib.(ind_bodies)
+  | _ => false
+  end.
+
 Definition check_one_fix d :=
   let '{| dname := na;
          dtype := ty;
@@ -315,7 +329,8 @@ Definition wf_fixpoint_gen
     (* Check that mutually recursive fixpoints are all on the same mututal
        inductive block *)
     forallb (eqb ind) inds &&
-    check_recursivity_kind lookup ind Finite
+    check_recursivity_kind lookup ind Finite &&
+    check_no_projections lookup ind
   | _ => false
   end.
 
@@ -361,7 +376,13 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
     (ind_inst : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
                          (List.rev (subst_instance p.(puinst)
                                                    (ind_params mdecl ,,, ind_indices idecl : context))))
-    (not_cofinite : isCoFinite mdecl.(ind_finite) = false).
+    (not_cofinite : isCoFinite mdecl.(ind_finite) = false)
+    (* No match on a record with primitive projections.  Record eta relates
+       [x] to the constructor applied to its projections, so a match on a
+       stuck [x] is convertible to its branch instantiated with those
+       projections, which weak head reduction does not compute.  The branch
+       on the projections is always available instead. *)
+    (no_projs : idecl.(ind_projs) = []).
 
 Variant case_branch_typing `{checker_flags} wf_local_fun typing Σ Γ (ci:case_info) p ps mdecl idecl ptm  brs :=
 | case_branch_info
