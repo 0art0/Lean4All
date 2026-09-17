@@ -1,405 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Injectivity and no-confusion of the TYPE constructors, as an assumption
-
-    This file states, for the typed conversion of this branch, the analogue of
-
-      Meven Lennon-Bertrand, "What Does It Take to Certify a Conversion
-      Checker?", FSCD 2025, LIPIcs vol. 337, article 27,
-      doi:10.4230/LIPIcs.FSCD.2025.27, extended version arXiv:2502.15500,
-
-    Property 1, "Injectivity and no-confusion of type constructors", which that
-    paper singles out as the property that carries the whole certification: it
-    is what preservation, classification of normal forms and progress rest on,
-    and it is not provable by induction, since it implies equational
-    consistency.  Its statement there reads:
-
-      Assume [T] and [T'] are convertible types in weak-head normal form, i.e.
-      we have that [isTy T], [isTy T'], and [Γ ⊢ T ≅ T'].  Then one of the
-      following holds:
-        - [T = N = T'] or [T = U = T'];
-        - [T = Πx:A.B], [T' = Πx:A'.B'], with [Γ ⊢ A' ≅ A] and
-          [Γ, x:A' ⊢ B ≅ B'];
-        - [T], [T'] are both neutral, and [Γ ⊢ T ≅ T' : U].
-      Any other case is thus impossible (no-confusion).
-
-    Nothing here is proved about the assumption itself: [TypeCtorInjStatement]
-    is a [Definition] of a [Type], in the style of every other open statement of
-    this development, and the file declares no axiom and admits nothing.  What
-    IS proved is what the assumption buys and that the branch's standard
-    refutation does not touch it.
-
-    ** 1. What changes in this setting, and why
-
-    Six things differ from the reference, and each of them is forced.
-
-    *** The judgement is typed AND oriented
-
-    [Γ ⊢ T ≅ T'] becomes [Σ ;;; Γ ⊢ T ≤S[pb] T' : tSort S], one instance of
-    [cumulSpec0].  So "convertible types" is "related at a SORT index", and
-    the comparison direction [pb] is carried through the conclusion: sorts are
-    compared by [compare_sort Σ pb], a product's CODOMAIN at [pb] and its
-    DOMAIN at [Conv], exactly as [cumul_Prod] of PCUICCumulativitySpec.v does.
-    The reference has no cumulativity, so it can state the domain half as
-    [Γ ⊢ A' ≅ A]; here the orientation of the domain half is immaterial, [Conv]
-    being symmetric through [cumul_Sym], and it is written left to right to
-    match the rule it inverts.
-
-    *** [isTy] becomes [whnf] plus a sorting
-
-    There is no [isTy] predicate on this branch.  Its role is played by [whnf]
-    of Conversion/PCUICNormalLegacy.v together with a typing at a sort, and the fact
-    that those two together leave exactly the four shapes below is
-    [WhnfTypeShapeStatement] of Conversion/PCUICOpenStatements.v, proved in
-    Conversion/PCUICWhnfTypeShape.v from [arity_reach_not_sort] and
-    [no_prod_chain_to_sort].  Section 5 below shows that this file's
-    assumption SUBSUMES it: [whnf_type_shape_of_inj] derives it, by reading the
-    assumption at [T' := T] with [cumul_Refl] for the conversion.  So the four
-    whnf shapes that are not types (a lambda, a constructor spine, a cofixpoint
-    spine, a primitive) do not have to be excluded here a second time.
-
-    *** [N] and [U] become a SORT and a general APPLIED INDUCTIVE
-
-    This is the generalisation the title of this file's task names, and it is
-    the only case where the reference's statement genuinely loses information
-    when transported.  There [N] is the one inductive type of the theory: it has
-    no parameters, no indices and no universe instance, so the case reads
-    [T = N = T'], a SYNTACTIC equality.  Here an inductive type occurs applied,
-    as [mkApps (tInd i u) args], and the two sides agree on the inductive NAME
-    [i] only.  What relates the rest:
-
-    - the universe instances, positionwise at [Conv] by
-      [cmp_universe_instance (compare_universe Σ Conv)], NOT through the
-      declaration's variance.  Inductive cumulativity is deliberately absent
-      from [cumul_Ind], Lean's type theory (which this development targets)
-      having no cumulative inductives, so [pb] is inert in this case;
-    - the argument spines, by [conv_spine] of Conversion/PCUICAlgoConv.v walked
-      against the DECLARED ARITY [idecl.(ind_type)@[u]].  A bare [All2] at a
-      free list of types would leave each argument's type unconstrained, which
-      is the defect the note at [cd_Ind] records: computed from the arity, the
-      argument types are pinned by construction, and the spine ends at the
-      arity's own sort.
-
-    The universe case [T = U = T'] disappears as a separate case: a sort IS one
-    of PCUIC's type formers, and with a lattice of sorts the two sides may be
-    syntactically different sorts related by [compare_sort Σ pb].
-
-    *** The neutral case is at [Conv], not at [pb]
-
-    The reference's third case concludes [Γ ⊢ T ≅ T' : U].  Here it concludes
-    [Σ ;;; Γ ⊢ T ≤S[Conv] T' : tSort S], at [Conv] even when [pb] is [Cumul].
-    That is a real strengthening and it is the right one: no rule of
-    [cumulSpec0] introduces cumulativity slack between two NEUTRAL types.
-    Slack is created by [cumul_Sort] and propagated by [cumul_Prod]'s codomain
-    and by [cumul_Cumul]; a neutral is neither a sort nor a product, so
-    subtyping between neutral types degenerates to conversion.  This mirrors
-    [cd_ne_type] of Conversion/PCUICAlgoConv.v, whose premise is at [Conv]
-    while its conclusion is at [pb].
-
-    *** Why the index is a SORT, and not an arbitrary type
-
-    At an arbitrary type index the statement would be FALSE, and the rule that
-    refutes it is [cumul_PI]: proof irrelevance relates ANY two terms of an
-    irrelevant type, so a sort and a product would be related at an irrelevant
-    index with no shape agreement whatsoever.  At a SORT index the rule cannot
-    fire, and precisely because of [sort_not_irrelevant] of
-    Conversion/PCUICSortRelevance.v: [is_irrelevant] of [tSort S] asks the sort
-    that [tSort S] itself inhabits to be [Sort.sProp], and no [Sort.super] is
-    [Sort.sProp].  So the sort index is not a convenience, it is what keeps the
-    statement true, and this file's statement is stated at it for the same
-    reason every [cstep] of Conversion/PCUICSortRelevance.v is.
-
-    *** The two sides are typed SEPARATELY
-
-    Both sides carry their own sorting, [Σ ;;; Γ |- T : tSort s] and
-    [Σ ;;; Γ |- T' : tSort s'], at possibly different sorts and both different
-    from the index [S] of the comparison.  This is not redundancy with the
-    conversion premise: [cumul_Ind] and [cumul_Construct] pin the conclusion
-    type by typing the LEFT side only, so the right side's sorting is not a
-    consequence of the conversion, and assuming it is what makes the statement
-    applicable to both sides symmetrically.  Requiring it makes this a WEAKER
-    assumption, which is the direction to err in.
-
-    ** 2. Why the refutation this branch runs against every new hypothesis
-       does not apply
-
-    The standing refutation on this branch (section 2 of PCUICPiInjectivity.v,
-    section 4 of Conversion/PCUICSortRelevance.v) is the BETA REDEX: a
-    hypothesis that quantifies over the source of a conversion universally is
-    refuted by taking that source to be [tApp (tLambda na A t) a], which
-    [cumul_beta] connects to an arbitrary contractum while the hypothesis'
-    conclusion asks the source to have a rigid shape.  It has no purchase here,
-    and [beta_redex_not_whnf] of section 6 below is the machine-checked reason:
-    both sides are required to be [whnf], and a beta redex is not one, its head
-    being a [tLambda] under an application.  This is the same constraint that
-    separates [Conversion/PCUICTypeShape.ind_arity_upto_tProd_inv] from the
-    refuted [PCUICIndSpine.arity_spine_chain_app].
-
-    ** 3. What this file does NOT state
-
-    Only Property 1.  The reference's Corollary 2 (preservation), Corollary 3
-    (types classify normal forms), Property 4 (injectivity and no-confusion at
-    [N], which it observes is DIRECTLY provable from the eliminator's
-    computation rule and so is not an assumption at all) and Properties 5, 7, 9
-    (the neutral injectivities) are not transported here.  Property 11 (deep
-    normalisation) is PCUICSN.v on this branch.
-
-    Neither is the CHAIN form of injectivity: [chain_tProd_inj] and
-    [chain_rigid_not_tProd] of PCUICTelescopeChain.v relate the two ends of a
-    sequence of conversion steps whose INTERMEDIATE terms are arbitrary, and
-    Property 1 says nothing about a step between two terms that are not normal.
-    Both chain statements are in any case already proved, in
-    Conversion/PCUICChainProdInj.v.  What this assumption gives of them
-    directly is their ONE-STEP instances, and those are proved below:
-    [inj_tProd] of section 4 is [chain_tProd_inj] at one step, and
-    [no_conf_sort_ind] and [no_conf_prod_ind] of section 5 are
-    [chain_rigid_not_tProd] at one step, the two [rigid_concl] shapes being
-    exactly a sort and an applied inductive.
-
-    ** 4. Crossing the gap to a chain, once, in section 7
-
-    Section 7 does cross it, for one named statement:
-    [no_prod_chain_to_sort_of_inj] PROVES [no_prod_chain_to_sort] of
-    Conversion/PCUICWhnfTypeShape.v, the LAMBDA residue of
-    [WhnfTypeShapeStatement] and the one thing that file says the shape
-    statement costs beyond what is already assumed.  With it comes
-    [no_lambda_at_sort].
-
-    What the crossing needs is exactly weak head normalisation, and it is
-    isolated in [conv_whnf_agree]: reduce both sides of a conversion to weak
-    head normal form, compose the three conversions (which is [cumul_Trans]
-    alone, all three being at the SAME sort index, so no [Chain] appears), and
-    read Property 1 at the two normal forms.  The inputs beyond Property 1 are
-    [WhnfOfStatement] (not a gap: [red_typed_to_whnf_whnf] of
-    Conversion/PCUICNoBlock.v proves it), (O2)
-    [Whred1CumulSpecAtStatement], [SpecTypedStatement] (which is
-    [cumulSpec0_typing] of PCUICCumulTyping.v) and [relevance_exclusive],
-    which is what makes [whred1] deterministic and the normal form unique.
-
-    The induction is then one invariant, "the weak head normal form of this
-    term is a product", carried across each step of the [lam_type] chain by
-    the NO-CONFUSION half of Property 1 and failing at the endpoint because a
-    sort is already normal and is not a product.  The reason this works where
-    the general chain statements do not is that [lam_type] has a RIGID shape
-    at its base, and the invariant is about normal forms rather than about the
-    chain's terms themselves.
-
-    ** 5. And the other residue, in section 8
-
-    Section 8 does the same for [arity_reach_not_sort] of PCUICRecordEta.v,
-    the residue the CONSTRUCTOR SPINE, the bare cofixpoint and the cofixpoint
-    spine all reduce to, and which five files assume.  There the invariant has
-    to be recursive: [arity_reach] has a step that goes under a binder
-    ([ar_app], instantiating a head product), and "the weak head normal form
-    is not a sort" is simply false across it, [tProd na A (tSort s)] being a
-    counterexample.  [arity_norm] is that invariant, "the weak head normal
-    form is an applied inductive, or a product every instance of whose
-    codomain is again one", which is classification of normal forms for the
-    one class of types this family produces.
-
-    The invariant is parameterised by the codomain, [tele_norm P], because the
-    same argument is needed at a SORT codomain in section 8b, where it gives
-    the last shape of [no_junk_at_ind].
-
-    It costs one input beyond section 7's: the substitution congruence for the
-    specification conversion at a sort index, [cumulSpec0_subst0_sort] of
-    Conversion/PCUICAlgoConvSubst.v, which moves [tca_Prod]'s codomain
-    comparison under the instantiation.  That is why section 8 takes
-    [cumul_typing_gaps] where section 7 takes the weaker
-    [SpecTypedStatement]: the same record discharges both, through
-    [cumulSpec0_typing].
-
-    What it does NOT use is [telescope_chain_app].  The route the tree already
-    had, [arity_reach_not_sort_of_telescope], goes through it and through
-    [ind_arity_upto_not_sort], because [ind_arity_upto] relates a term to a
-    SYNTACTIC telescope through a [Chain] and so needs injectivity of [tProd]
-    ALONG a chain to survive [ar_app].  [arity_norm] relates nothing to
-    anything syntactic and no chain appears in it, so one-step injectivity,
-    which is Property 1 itself, is enough.
-
-    ** 6. And validity's residue, in section 9
-
-    Section 9 proves [PCUICIndSpine.telescope_chain_app], which is validity's
-    residue: (G5), (G2a), [IndParamsStatement] and the eight files that used
-    to assume [ValidityProjStatement] all converge on it.  The tree reaches it
-    already, through PCUICTelescopeChain.v and Conversion/PCUICChainProdInj.v,
-    and the point of doing it again is what drops out: (O8) at a sort index,
-    (O3) at both checking layers, [no_sort_at_sProp] and [letin_sort_inv] are
-    none of them used.  What is left is Property 1, (O2), [WhnfOfStatement]
-    (which is not a gap), [cumul_typing_gaps] and [relevance_exclusive].
-
-    The route matters.  [chain_tProd_inj], which the existing one goes
-    through, concludes a chain in the EXTENDED context [Γ ,, vass na0 A0];
-    accumulating it means moving each step's codomain relation out of that
-    step's own [Γ ,, vass nk Ak], and the two domains are related by a CHAIN,
-    so no single context conversion makes the move; section 13 makes it one
-    declaration at a time instead and proves [chain_tProd_inj] too.
-    [telescope_chain_app]'s own conclusion is a chain in [Γ], to
-    [B {0 := a}], so the accumulation can be done ALREADY SUBSTITUTED: each
-    step's codomain relation is substituted in the very context it lives in,
-    at the argument retyped along that step's own domain comparison, by the
-    same [cumulSpec0_subst0_sort] section 8 uses.  No context ever moves.
-    That is [chain_prod_inst], and it is the whole of the conversion content;
-    [telescope_walk] beside it mentions no conversion at all.
-
-    ** 7. Where it stops, in section 10
-
-    Section 10 is about (O8) at types, [SpecImpliesAlgoTypeStatement], and it
-    does NOT prove it.  What it proves is that Property 1 is exactly the head
-    DISPATCH of the [conv_whnf] step that statement reduces to, and it closes
-    the one branch that needs nothing else: [sort_chain_leq_of_inj] proves
-    [sort_chain_leq], which Conversion/PCUICWhnfTypeShape.v calls the whole of
-    what [cd_Sort] costs, and [cd_Sort_of_inj] closes that branch outright.
-
-    The other three branches each need one further thing, and they are the
-    three properties the reference lists BESIDE Property 1: a termination
-    measure at [cd_Prod] (deep normalisation, its Property 11, stronger than
-    the [Acc (cored Σ Γ)] of PCUICSN.v and not constructible from it without
-    the position order of upstream's safechecker), (O8) for TERMS at
-    [cd_Ind]'s argument spine (so the restriction to types is not
-    self-contained), and completeness of neutral comparison at [cd_ne_type]
-    (its Property 7).  The comment at section 10 spells each out.
-
-    ** 8. The cleanup pass, section 11
-
-    Sections 7 to 10 each ran the same argument by hand: propagate a weak head
-    normal SHAPE along a chain of [Cumul] steps, using the no-confusion half
-    of Property 1 at each step.  The induction itself is now made ONCE, beside
-    [conv_agree_of], as [chain_propagate] and [chain_propagate_back]; five
-    arguments in this file are instances of it, and each supplies only its own
-    closure lemma, "Property 1 moves this invariant across an agreement".
-    Section 11 supplies the payload-free instance, by reading the four shapes
-    off a term's head as a VALUE ([shape_of]) so that agreement composes by
-    transitivity of equality; [chain_shape] is then three lines, and four
-    further statements fall out of it and of section 8:
-
-    - [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that
-      file's five progress residues;
-    - the PAIR [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] of
-      Conversion/PCUICTypeShape.v, so the route that file takes to (O4)'s
-      [hConstr] is closed as well as the [arity_reach] one section 8a takes.
-      The first is at once from section 8, [ind_arity_upto] landing inside
-      [arity_reach]; the second does not follow that way and comes from
-      SECTION 9 instead, being [telescope_chain_app] at the inductive
-      codomain;
-    - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v, the [hSort] of
-      five files, where again it is the INJECTIVITY half that does the work:
-      the chain accumulates a [compare_sort Σ Cumul] out of [Sort.super s],
-      and no [sType] is below [Sort.sProp];
-    - [no_junk_at_ind] of Conversion/PCUICNoBlock.v, once REPAIRED.  That
-      statement as written is FALSE, its guard reading the HEAD of the subject
-      and so holding of a beta redex; section 11d says why, and proves the
-      repair, [no_junk_at_whnf_ind], from the four shapes, three of them there
-      and the fourth in section 8b.
-
-    ** 9. The third member of the telescope family, section 12
-
-    [PCUICConstructSpine.ind_telescope_chain_ind] is what
-    [telescope_chain_app] and [ind_arity_upto_tProd_inv] are at the INDUCTIVE
-    codomain, and it is the one of the three that does NOT go through section
-    9: it is not about instantiating a product but about reading the two ends
-    of a chain, so it is [chain_propagate] at an invariant that carries a
-    payload.  The assumption count comes from [chain_shape], the inductive's
-    NAME from [tca_Ind] which shares it between the two sides by construction,
-    and the argument list's LENGTH from [conv_spine_length].  Nothing there
-    asks the two universe INSTANCES to agree, and nothing could: [cumul_Ind]
-    compares them positionwise at [Conv] and does not make them equal, which
-    is exactly the restriction that statement records.
-
-    ** 10. The last two of the family, section 13
-
-    [chain_rigid_not_tProd] and [chain_tProd_inj] of PCUICTelescopeChain.v are
-    what that file reduces [telescope_chain_app] to, and
-    Conversion/PCUICChainProdInj.v proves them from (O8) at a sort index, (O3)
-    at both checking layers, [no_sort_at_sProp] and [cumul_typing_gaps].
-    Section 13 proves them from Property 1, so like section 9 they cost
-    neither (O8) nor (O3), and [no_sort_at_sProp] is itself section 11c.
-
-    The first is two lines of [chain_shape].  The second is the one section 9
-    named as not reachable from here, and the obstruction it named was real
-    but not final: the move between the extended contexts cannot be made in
-    ONE jump, since the two domains are related by a chain rather than by a
-    single conversion.  Between CONSECUTIVE steps they ARE related by a single
-    conversion, [tca_Prod]'s own, which is exactly what
-    [Typing/PCUICContextConversionTyp.context_cumulativity_cumulSpec0] asks
-    for.  So the induction carries the FUNCTION that moves a judgement back to
-    the fixed context and extends it by one context conversion per step: a
-    chain of contexts walked one declaration at a time, the same move [Chain]
-    makes on types and for the same reason.
-
-    ** 11. The relevance certificate of an applied inductive, section 15
-
-    [ind_relevance_certificate] of Conversion/PCUICNormalLegacy.v: an applied
-    inductive whose DECLARATION announces [Relevant] is a relevant type.  It
-    is what is left over by the weak head rules reading relevance off the
-    declaration, as Conversion/PCUICNormal.v does, while [red1]'s
-    [red_iota_rel] and [cumul_fix] still ask for the semantic certificate.
-
-    [is_relevant] wants a SORTING, and the sort a derivation happens to end at
-    is not syntactically the declared one.  What relates the two is the CHAIN
-    that PCUICIndSpine.v's arity walk computes and
-    [ind_app_arity_spine_chain_from_telescope] keeps:
-    replaying the spine over the declared arity lands at a telescope over the
-    DECLARED sort, chain-connected to the type the derivation is at.  A
-    telescope with an assumption left weak head reduces to a PRODUCT, and
-    [chain_shape] of section 11 says a chain preserves the head shape, so a
-    telescope chain-connected to a SORT has none; with only lets left it
-    reduces to the declared sort itself, a sort being closed and so untouched
-    by the substitutions.  Validity supplies the one sorting the walk starts
-    from, so this is Property 1 plus validity and nothing else.
-
-    ** 12. The relevance certificate of a fixpoint, section 16
-
-    [fix_relevance_certificate] of Conversion/PCUICNormalLegacy.v is the
-    converse reading, from the semantic certificate [cumul_fix] carries to the
-    operational selector [wh_fix] asks for, and it does NOT come out of
-    Property 1 alone.  The rule's [Targ] is any type the recursive argument
-    was assigned, and the selector reads the inductive off the fixpoint's
-    declared telescope, so the two agree only once the relevance of a type is
-    known to be independent of which type the argument was given.  That is
-    [relevance_exclusive], which the development already carries for
-    completeness, and which is the one place this file takes something that is
-    not Property 1.
-
-    What section 15 buys is the other half.  The argument's DECLARED type is
-    an applied inductive, [fix_arg_ind_type] of PCUICConstructSpine.v saying
-    which one, and section 15 sorts it at the sort its declaration announces;
-    so an [Irrelevant] declaration would make the argument inhabit an
-    irrelevant type as well as the relevant one the rule gave it, and
-    [relevance_exclusive] closes the case.  At the certificate's only
-    consumer, Conversion/PCUICAlgoConvComplete.v, [relevance_exclusive] is
-    already assumed, so this costs that layer nothing new.
-
-    ** 13. The recursive argument of a fixpoint, sections 17 and 18
-
-    [fix_arg_ind_type] of PCUICConstructSpine.v, which the previous section
-    took as a hypothesis, is [wf_fixpoint] read through the spine.  The guard
-    condition does not look at the application at all: [check_one_fix] walks
-    the fixpoint's DECLARED type, smashes the telescope it finds, and reads
-    the recursive argument's inductive off position [rarg] of that smashed
-    context.  What has to be shown is that the argument the application
-    actually supplies sits at the same place.
-
-    The walk is the same arity walk as section 11, at a [tFix] head instead of
-    a [tInd] one, so section 17 first repeats PCUICIndSpine.v's [ind_app_type]
-    as [fix_app_type]: only [type_Fix], [type_App] and [type_Cumul] conclude
-    at a subject of that shape.  Its conclusion is a fixpoint's body type,
-    which is not rigid, so [telescope_chain_app] had to be weakened to ask for
-    a rigid conclusion OR a telescope with an assumption left; the fixpoint
-    side supplies the second disjunct, since it is still walking.
-
-    The spine is then cut where the guard condition cut the telescope.
-    Counting says the outer segment holds exactly [rarg + 1] assumptions, so
-    [arity_spine_subslet] turns the walk over it into a substitution, and
-    [smash_context_acc] identifies its head with the declaration at position
-    [rarg] of the smashed whole.  That declaration is an assumption, so the
-    substitution's head is the typing of the supplied argument, at the very
-    inductive [check_one_fix] named.
-
-    Section 18 then restates the two certificates with everything derivable
-    discharged: validity, which PCUICValidityFull.v proves on this branch, and
-    [fix_arg_ind_type] itself, whose [telescope_chain_app] premise is section
-    9's theorem.  What is left in their types is the global residues, and
-    [relevance_exclusive] for the fixpoint certificate alone. *)
+(** Constructor injectivity and no-confusion for weak-head normal types,
+   following Lennon-Bertrand's Property 1. The file states the assumption and
+   derives chain, telescope, and relevance consequences under explicit
+   normalization and typing hypotheses. The active interface is in
+   [PCUICNormalInjectivity]. Longer notes:
+   [proof-commentary.md#pcuicinjectivity]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -472,9 +77,8 @@ Inductive type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
       (idecl.(ind_type)@[u]) args args' (tSort s) ->
     type_ctor_agree Σ Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args')
 
-(** Two neutrals, related at [Conv] whatever [pb] is: see the header on why
-    cumulativity between neutral types degenerates to conversion.  The sort
-    index of that comparison is existential, as it is in [cd_ne_type]. *)
+(** Neutral types are related at [Conv] for either comparison mode. Leave the
+   sort index existential, as in [cd_ne_type]. *)
 | tca_ne : forall T T' S,
     whne Σ Γ T -> whne Σ Γ T' ->
     Σ ;;; Γ ⊢ T ≤S[Conv] T' : tSort S ->
@@ -485,17 +89,9 @@ Arguments tca_Prod {cf Σ Γ pb}.
 Arguments tca_Ind {cf Σ Γ pb}.
 Arguments tca_ne {cf Σ Γ pb}.
 
-(* ========================================================================== *)
-(** * 2. The assumption                                                       *)
-(* ========================================================================== *)
-
-(** Property 1 of the reference, in the vocabulary of this branch.
-
-    Every variable of the conclusion is pinned by a premise, [T] and [T'] by
-    their sortings and by the conversion, [pb] and [S] by the conversion.  The
-    statement is NOT refutable by the beta redex of this branch's standing
-    refutation ([beta_redex_not_whnf], section 6), and it is stated at a SORT
-    index so that [cumul_PI] cannot fire (header, section 1). *)
+(* Constructor injectivity applies to sorted weak-head normal endpoints. This
+   normality requirement excludes the beta-redex counterexample to literal
+   shape preservation. *)
 Definition TypeCtorInjStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
   forall Γ pb T T' s s' S,
@@ -803,8 +399,8 @@ Qed.
 
 (** ** What the assumption subsumes
 
-    [WhnfTypeShapeStatement] of Conversion/PCUICOpenStatements.v, which
-    Conversion/PCUICWhnfTypeShape.v derives from [arity_reach_not_sort] and
+    [WhnfTypeShapeStatement] of Conversion/Legacy/PCUICOpenStatements.v, which
+    Conversion/Legacy/PCUICWhnfTypeShape.v derives from [arity_reach_not_sort] and
     [no_prod_chain_to_sort], is the REFLEXIVE instance of this assumption: read
     it at [T' := T] with [cumul_Refl] supplying the conversion, and the four
     constructors of [type_ctor_agree] give the four shapes directly.
@@ -822,18 +418,8 @@ Qed.
 
 End NoConfusion.
 
-(* ========================================================================== *)
-(** * 6. The standing refutation of this branch does not apply                *)
-(*                                                                            *)
-(*  Every hypothesis added on this branch is run against the beta redex of     *)
-(*  section 2 of PCUICPiInjectivity.v, which refutes any statement whose       *)
-(*  source is universally quantified: [cumul_beta] connects an arbitrary redex *)
-(*  to an arbitrary contractum, so the source cannot be assumed rigid.  Here   *)
-(*  the source is required to be a weak head normal form, and a redex is not   *)
-(*  one.  The head of [tApp (tLambda na A t) a] is the lambda, and a normal    *)
-(*  form whose head is a lambda IS that lambda ([whnf_tLambda_inv]), which an  *)
-(*  application is not.                                                        *)
-(* ========================================================================== *)
+(* A beta redex is not weak-head normal, so it cannot satisfy the endpoint
+   hypotheses of constructor injectivity. *)
 
 Section NotRefutable.
 Context {cf : checker_flags} {Σ : global_env_ext}.
@@ -848,35 +434,9 @@ Qed.
 
 End NotRefutable.
 
-(* ========================================================================== *)
-(** * 7. Discharging [no_prod_chain_to_sort]                                  *)
-(*                                                                            *)
-(*  [no_prod_chain_to_sort] of Conversion/PCUICWhnfTypeShape.v is the LAMBDA   *)
-(*  residue of [WhnfTypeShapeStatement]: a lambda's type is a product up to a  *)
-(*  chain of [Conv] steps ([lam_type]), and what has to be refuted is that    *)
-(*  such a chain reaches a SORT.  That file calls it the one thing the shape   *)
-(*  statement costs which is not already assumed.                              *)
-(*                                                                            *)
-(*  Property 1 does not give it outright, and the reason is the one the        *)
-(*  header's last paragraph names: the chain's INTERMEDIATE terms are          *)
-(*  arbitrary, while the assumption speaks only of two terms that are already  *)
-(*  weak head normal.  What closes the gap is weak head normalisation and      *)
-(*  (O2), and nothing else:                                                    *)
-(*                                                                            *)
-(*  - [WhnfOfStatement], which is NOT a gap of this development: it is         *)
-(*    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v;                   *)
-(*  - [Whred1CumulSpecAtStatement], (O2), that a strategy step is a            *)
-(*    conversion;                                                             *)
-(*  - [SpecTypedStatement], that the two sides of a conversion are typed at    *)
-(*    its index, which is [cumulSpec0_typing] of PCUICCumulTyping.v;           *)
-(*  - [relevance_exclusive], which is what makes [whred1] deterministic and so *)
-(*    the weak head normal form unique.                                        *)
-(*                                                                            *)
-(*  The argument is then one induction with one invariant: the weak head       *)
-(*  normal form of every term on the chain is a PRODUCT.  Property 1 is what   *)
-(*  carries the invariant across a step, by its no-confusion half, and the     *)
-(*  endpoint fails it because a sort is already normal and is not a product.   *)
-(* ========================================================================== *)
+(* Propagate the invariant that the current type normalizes to a product.
+   Normalize each chain step, use reduction soundness to compare its normal
+   forms, then apply constructor no-confusion to exclude a sort endpoint. *)
 
 Section ProdNotSort.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -887,7 +447,7 @@ Context (hWhnf : WhnfOfStatement Σ).
 Context (hTyped : SpecTypedStatement Σ).
 
 (** (O2) iterated along a whole [red_typed] sequence.  The same three lines as
-    [red_typed_spec] of Conversion/PCUICAlgoConvSound.v, over (O2) taken as a
+    [red_typed_spec] of Conversion/Legacy/PCUICAlgoConvSound.v, over (O2) taken as a
     hypothesis rather than over the four hypotheses that file proves it from. *)
 Lemma red_typed_conv {Γ A t u} :
   red_typed typing Σ Γ A t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
@@ -976,70 +536,9 @@ Qed.
 
 End ProdNotSort.
 
-(* ========================================================================== *)
-(** * 8. Discharging [arity_reach_not_sort]                                   *)
-(*                                                                            *)
-(*  [arity_reach_not_sort] of PCUICRecordEta.v is the OTHER residue of         *)
-(*  [WhnfTypeShapeStatement], and the larger one: a constructor spine, a bare  *)
-(*  cofixpoint and a cofixpoint spine all reduce to it, so five files assume   *)
-(*  it.  [arity_reach] is the closure of "a telescope over an inductive        *)
-(*  spine" under the two moves the typing rules make, converting at a sort     *)
-(*  ([ar_step]) and instantiating a head product ([ar_app]), and the residue   *)
-(*  says such a term is never a sort.                                          *)
-(*                                                                            *)
-(*  ** Why the invariant of section 7 does not work here                       *)
-(*                                                                            *)
-(*  There the invariant was "the weak head normal form of this term is a       *)
-(*  product", and it survived every step because a [lam_type] chain has no     *)
-(*  step that looks under a binder.  [ar_app] does: from [tProd na A B] it     *)
-(*  moves to [B {0 := a}], and "the weak head normal form is not a sort" is    *)
-(*  simply FALSE across it, [tProd na A (tSort s)] being a counterexample.     *)
-(*  The invariant has to say something about the product's CODOMAIN, and so    *)
-(*  has to be recursive.                                                       *)
-(*                                                                            *)
-(*  ** The invariant                                                           *)
-(*                                                                            *)
-(*  [tele_norm P Σ Γ T]: the weak head normal form of [T] satisfies [P], or it *)
-(*  is a product every instance of whose codomain is again [tele_norm P].      *)
-(*  This is "types classify normal forms" for the classes of types these       *)
-(*  families produce, stated as an inductive rather than as a recursive        *)
-(*  function because the recursion is on the derivation and not on the term.   *)
-(*                                                                            *)
-(*  It is PARAMETERISED by the codomain because two instances are needed, and  *)
-(*  they are the two [rigid_concl] shapes: [ind_concl] here, for               *)
-(*  [arity_reach_not_sort], and [sort_concl] in section 8b, for the last shape *)
-(*  of [no_junk_at_ind].  All the generic argument asks of [P] is three        *)
-(*  things: that it is a weak head normal form, that it survives a             *)
-(*  substitution, and that Property 1 carries it across an agreement.          *)
-(*                                                                            *)
-(*  It is NOT [ind_arity_upto] of Conversion/PCUICTypeShape.v: that one        *)
-(*  relates [T] to a SYNTACTIC telescope through a [Chain], which is why it    *)
-(*  needs [ind_arity_upto_tProd_inv], injectivity of [tProd] along a chain,    *)
-(*  to survive [ar_app].  Here nothing is related to anything syntactic and    *)
-(*  no chain appears, so no chain injectivity is needed; what replaces it is   *)
-(*  one-step injectivity, which is Property 1 itself.                          *)
-(*                                                                            *)
-(*  ** What it costs                                                           *)
-(*                                                                            *)
-(*  Beyond Property 1, section 7's inputs plus ONE more: the substitution      *)
-(*  congruence for the specification conversion at a sort index, which moves   *)
-(*  the codomain comparison of [tca_Prod] under the instantiation.  That is    *)
-(*  [cumulSpec0_subst0_sort] of Conversion/PCUICAlgoConvSubst.v, PROVED there, *)
-(*  and it is why this section takes [cumul_typing_gaps] where section 7 takes *)
-(*  the weaker [SpecTypedStatement]: the same record discharges both, through  *)
-(*  [cumulSpec0_typing].                                                       *)
-(*                                                                            *)
-(*  In particular [telescope_chain_app] is NOT used.  The route the tree       *)
-(*  already had, [arity_reach_not_sort_of_telescope], goes through it and      *)
-(*  through [ind_arity_upto_not_sort]; this one goes through neither.          *)
-(* ========================================================================== *)
-
-(** The invariant, parameterised by the CODOMAIN the telescope ends at.  Two
-    instances are used, and they are the two [rigid_concl] shapes: a telescope
-    over an applied INDUCTIVE (section 8a, for [arity_reach_not_sort]) and a
-    telescope over a SORT (section 8b, for the last instance of
-    [no_junk_at_ind]).  Everything between the definition and the two
-    instantiations is the same argument, so it is made once. *)
+(* Application steps can expose a codomain, so product shape alone is
+   insufficient. [tele_norm] instead tracks a telescope ending in a rigid
+   codomain; its parameter covers both inductive and sort conclusions. *)
 Definition ind_concl (C : term) : Type := ∑ i u l, C = mkApps (tInd i u) l.
 Definition sort_concl (C : term) : Type := ∑ s, C = tSort s.
 
@@ -1051,16 +550,14 @@ Inductive tele_norm {cf : checker_flags} (P : term -> Type)
     (forall a, Σ ;;; Γ |- a : A -> tele_norm P Σ Γ (B {0 := a})) ->
     tele_norm P Σ Γ T.
 
-(** Property 1 at the two weak head normal forms of a conversion, packaged so
-    that both sides' reduction sequences come out with it.  Section 7's
-    [conv_whnf_agree] does the work; this only supplies its inputs.  Every
-    section from here on uses it. *)
+(** Normalize both sides of a conversion and return their reduction sequences
+   together with constructor agreement. *)
 Section ConvAgree.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 Lemma conv_agree_of {Γ pb X Y s} :
   Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s ->
@@ -1080,23 +577,9 @@ Qed.
 
 End ConvAgree.
 
-(** ** Propagating an invariant along a chain
-
-    Five arguments in this file are the same induction: walk a [Chain] of
-    [Conv] steps, and at each step read Property 1 at the two weak head
-    normal forms and move an invariant across the agreement.  What differs
-    between them is only what the invariant CARRIES, and that is where the
-    content is: the shape alone (section 11), the shape plus a [compare_sort]
-    bound (11c), plus the inductive's name and its spine's length (12), plus a
-    domain chain and a context move (13), plus an instantiated codomain chain
-    (section 9).
-
-    So the induction is made once, in the two directions the clients use.
-    [chain_propagate] carries an invariant that refers to the chain's SOURCE
-    forward to its target; [chain_propagate_back] carries one that refers to
-    its TARGET back to the source.  Each client then proves one closure lemma,
-    "Property 1 moves this invariant across an agreement", and that lemma is
-    the whole of what it has to say. *)
+(** Propagate invariants across conversion chains by applying constructor
+   injectivity to each pair of weak-head normal forms. Forward and backward
+   variants let clients track data tied to either endpoint. *)
 
 Section ChainPropagate.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -1104,7 +587,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 Lemma chain_propagate {Γ} (I : term -> Type)
   (hI : forall X Y, type_ctor_agree Σ Γ Conv X Y -> I X -> I Y)
@@ -1204,13 +687,13 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 Context {P : term -> Type}.
 Context (hPwhnf : forall Γ C, P C -> whnf Σ Γ C).
 Context (hPsubst : forall l k C, P C -> P (subst l k C)).
 Context (hPagree : forall Γ pb X Y, type_ctor_agree Σ Γ pb X Y -> P X -> P Y).
 
-(** Inversion with the subject left a variable, as in section 3. *)
+(** Invert typing while retaining an equation for the subject's shape. *)
 Lemma tele_norm_inv {Γ T} (h : tele_norm P Σ Γ T) :
   (∑ C, whred (Σ := Σ) Γ T C × P C)
   + (∑ na A B, whred (Σ := Σ) Γ T (tProd na A B)
@@ -1320,7 +803,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** A sort is already normal and is neither of the two shapes. *)
 Lemma arity_norm_not_sort {Γ S} : tele_norm ind_concl Σ Γ (tSort S) -> False.
@@ -1380,20 +863,9 @@ Qed.
 
 End CtorSpineNotSort.
 
-(** ** 8b. The instance at a SORT codomain
-
-    The same argument at the other [rigid_concl] shape, and what it buys is the
-    fourth and last shape [Conversion/PCUICNoBlock.v] applies [no_junk_at_ind]
-    to: an applied INDUCTIVE does not inhabit an inductive type.  (See section
-    11d for the other three, and for why that statement as written is false.)
-
-    The type of an applied inductive is generated from the declared arity by
-    the two moves [type_App] and [type_Cumul] make, which is
-    [ind_spine_type], the [ctor_spine_type] of Conversion/PCUICTypeShape.v at
-    the other head.  [PCUICIndSpine.ind_type_arity] says the declared arity
-    instantiated is a telescope over a SORT, so [tele_norm sort_concl] is the
-    invariant, and a term whose weak head normal form is a sort or a product
-    is not an applied inductive. *)
+(** For an inductive application's type, use [tele_norm sort_concl]: its
+   declared arity ends in a sort. Spine application and conversion preserve
+   this invariant, excluding an applied-inductive result type. *)
 
 Lemma mkApps_tInd_eq_tApp {i u args t a} :
   mkApps (tInd i u) args = tApp t a ->
@@ -1452,7 +924,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** The three constructors of [ind_spine_type], one by one, exactly as
     [arity_reach_tele_norm] does for [arity_reach]. *)
@@ -1498,81 +970,16 @@ Qed.
 
 End IndSpineNotInd.
 
-(* ========================================================================== *)
-(** * 9. Discharging [telescope_chain_app]                                    *)
-(*                                                                            *)
-(*  [PCUICIndSpine.telescope_chain_app] is validity's residue: (G5), (G2a)     *)
-(*  and [IndParamsStatement] all converge on it.  The tree reaches it two ways *)
-(*  already, and both go through CHAINS: PCUICTelescopeChain.v reduces it to   *)
-(*  [chain_tProd_inj], [chain_rigid_not_tProd] and [letin_sort_inv], and       *)
-(*  Conversion/PCUICChainProdInj.v proves the first two, from (O8) at a sort   *)
-(*  index, (O3) at both checking layers, [no_sort_at_sProp] and                *)
-(*  [cumul_typing_gaps].                                                       *)
-(*                                                                            *)
-(*  This section reaches it from Property 1 instead, and the point is what     *)
-(*  drops out: (O8), (O3) at both layers and [no_sort_at_sProp] are not used.  *)
-(*                                                                            *)
-(*  ** Why [chain_tProd_inj] is not the way in from here                       *)
-(*                                                                            *)
-(*  [chain_tProd_inj] concludes [Chain Σ (Γ ,, vass na0 A0) D0 B], a chain in  *)
-(*  the EXTENDED context.  Accumulating it along the chain means moving each   *)
-(*  step's codomain relation, which [tca_Prod] delivers in that step's own     *)
-(*  [Γ ,, vass nk Ak], into the fixed [Γ ,, vass na0 A0]; and the two domains  *)
-(*  are related by a CHAIN, not by a single conversion, so no one context      *)
-(*  conversion makes the move.  Section 13 makes it one declaration at a time  *)
-(*  instead and so proves [chain_tProd_inj] after all; it is still not the way *)
-(*  in here, because the accumulation below needs no context move at all.      *)
-(*                                                                            *)
-(*  [telescope_chain_app] does not need the extended context: its conclusion   *)
-(*  is a chain to [B {0 := a}], in [Γ].  So the accumulation is done ALREADY   *)
-(*  SUBSTITUTED, and each step's codomain relation is substituted in the very  *)
-(*  context it lives in, by [cumulSpec0_subst0_sort] at the argument [a]       *)
-(*  retyped at that step's own domain.  No context ever has to move.  That is  *)
-(*  [chain_prod_inst] below, and it is the whole of the conversion content.    *)
-(*                                                                            *)
-(*  ** The two halves                                                          *)
-(*                                                                            *)
-(*  [telescope_walk] is the other half and mentions no conversion: it walks    *)
-(*  the telescope's leading [tLetIn] binders by zeta, which is the same        *)
-(*  induction on the LENGTH as [arity_norm_telescope] of section 8, and        *)
-(*  produces the [arity_spine] and the weak head reduction sequence together.  *)
-(*  [whnf_unique] then identifies the product it stops at with the one         *)
-(*  [chain_prod_inst] produces, and the two halves meet.                       *)
-(*                                                                            *)
-(*  [letin_sort_inv] is NOT needed.  [arity_spine_def] does carry the let's    *)
-(*  body typed at a sort in the extended context, which is what that           *)
-(*  statement provides and what inversion of [type_LetIn] does not; but for a  *)
-(*  TELESCOPE the sort can be read off the body's own SHAPE instead, which is  *)
-(*  [telescope_sorted], and the walk's right branch carries the one hypothesis *)
-(*  that makes it apply.  See the note above [telescope_sorted].                *)
-(* ========================================================================== *)
+(* Derive [telescope_chain_app] directly from constructor injectivity. Track
+   instantiated codomains along the chain, and use the telescope's own shape
+   to recover the sorting needed when traversing lets. *)
 
 Section TelescopeSorted.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** ** The fragment of [letin_sort_inv] the walk actually needs
-
-    [arity_spine_def] carries the let's body typed at a SORT in the extended
-    context, and [type_LetIn] only gives it typed at SOMETHING.  Closing that
-    gap for an arbitrary body is [letin_sort_inv], which
-    PCUICTelescopeChain.v proves as [letin_sort_inv_of] by substitution
-    congruence, a file this one does not import.
-
-    For a TELESCOPE the gap does not have to be closed, because the body's
-    sort can be read off its own SHAPE instead of off its type.  A telescope
-    with at least one assumption re-derives its own [type_Prod] at the
-    outermost assumption, and every [tLetIn] above it is re-typed by
-    [type_LetIn] at the sort the induction hands back, plus one [cumul_zeta]
-    step to turn [tLetIn na b A (tSort s)] into [tSort s].  The induction
-    bottoms out at the outermost assumption and so never reaches the
-    codomain, which is why the hypothesis "at least one assumption" is exactly
-    what makes it go through and why the empty telescope, where the codomain
-    could be an applied inductive, is vacuous.
-
-    So [letin_sort_inv] is not a hypothesis of this section.  The walk's right
-    branch, the only one that builds an [arity_spine], carries
-    [context_assumptions Δ <> 0] for this to be applied to, and the left
-    branch, where the telescope stops at its rigid codomain, needs nothing. *)
+(** A telescope with an assumption can reconstruct its own sort from that
+   product and retype preceding lets. This supplies the body sorting needed
+   by [arity_spine_def] without general let-type inversion. *)
 
 Lemma typing_tLetIn_body {Γ' t T} (H : Σ ;;; Γ' |- t : T) :
   forall na b A D, t = tLetIn na b A D ->
@@ -1632,7 +1039,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** ** The telescope walk
 
@@ -1809,7 +1216,7 @@ Context (hTest : forall Σ : global_env_ext, wf Σ -> IrrelevantCaseTestConsiste
 Context (hInj : forall Σ : global_env_ext, wf Σ -> TypeCtorInjStatement Σ).
 Context (hO2 : forall Σ : global_env_ext, wf Σ -> Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : forall Σ : global_env_ext, wf Σ -> WhnfOfStatement Σ).
-Context (gaps : forall Σ : global_env_ext, wf Σ -> cumul_typing_gaps Σ).
+Context (gaps : forall Σ : global_env_ext, wf Σ -> CumulTypingStatement Σ).
 
 Theorem telescope_chain_app_env_of_inj : @telescope_chain_app_env cf.
 Proof using hTest hInj hO2 hWhnf gaps.
@@ -1827,72 +1234,9 @@ Qed.
 
 End TelescopeChainEnv.
 
-(* ========================================================================== *)
-(** * 10. Towards (O8) at types: what Property 1 closes, and what it does not *)
-(*                                                                            *)
-(*  [SpecImpliesAlgoTypeStatement] of Conversion/PCUICOpenStatements.v is (O8) *)
-(*  restricted to two TYPES compared at a sort:                                *)
-(*                                                                            *)
-(*    forall Γ pb A B s, wf_local Σ Γ ->                                       *)
-(*      Σ ;;; Γ ⊢ A ≤S[pb] B : tSort s -> Σ ;;; Γ ⊢ A ≤A[pb] B : tSort s       *)
-(*                                                                            *)
-(*  Every algorithmic derivation is a [cc_red], so the proof reduces the type  *)
-(*  and both sides to weak head normal form and then has to produce a          *)
-(*  [conv_whnf] comparison of the two normal forms.  Property 1 is EXACTLY the *)
-(*  head dispatch of that step: it says which of the four rules applies, and   *)
-(*  it rules out the other twenty-odd.  What it does not supply is what each   *)
-(*  of the four branches then needs, and those are three different things,     *)
-(*  each named as its own property in the reference.                           *)
-(*                                                                            *)
-(*  - [tca_Sort], the [cd_Sort] branch, is CLOSED here.  Beyond the shape it   *)
-(*    needs only the re-indexing bound [compare_sort Σ Conv (Sort.super s') S]*)
-(*    and that is [sort_chain_leq] of Conversion/PCUICWhnfTypeShape.v, which   *)
-(*    that file calls the whole of what [cd_Sort] costs.  Section 10a proves   *)
-(*    it from Property 1, by the same chain propagation as sections 7 and 9,   *)
-(*    and section 10b closes the branch.                                       *)
-(*                                                                            *)
-(*  - [tca_Prod], the [cd_Prod] branch, needs the statement AT THE COMPONENTS, *)
-(*    and the recursion is not structural: the domains and the codomain are    *)
-(*    subterms of the NORMAL FORMS, not of the subjects.  The MEASURE for it   *)
-(*    is not missing.  The note on [AlgoReflStatement] in                      *)
-(*    Conversion/PCUICOpenStatements.v already gives it, for the same          *)
-(*    recursion: the lexicographic pair                                        *)
-(*                                                                            *)
-(*        (the ordinal height of [Acc (cored Σ Γ) t],  size t)                 *)
-(*                                                                            *)
-(*    which works because normalising takes at least one [whred1] step, hence  *)
-(*    a [red1] step, hence strictly decreases the first component, while       *)
-(*    passing to a strict subterm leaves it no larger ([red1] is a congruence, *)
-(*    so a reduction out of the subterm lifts to one out of the whole of the   *)
-(*    same length) and strictly decreases the second.  So what this branch     *)
-(*    needs is not a measure but the recursion built over it, which is the     *)
-(*    same recursion [AlgoReflStatement] stands for and which that note says   *)
-(*    is blocked on INVERSION OF TYPING at a weak head normal form, not on     *)
-(*    termination.                                                             *)
-(*                                                                            *)
-(*    An earlier draft of this comment said the measure could not be built     *)
-(*    from [Acc (cored Σ Γ)] and that the position order of upstream's         *)
-(*    safechecker was needed.  That was wrong, and the note above is why.      *)
-(*                                                                            *)
-(*  - [tca_Ind], the [cd_Ind] branch, needs (O8) for TERMS, so the restriction *)
-(*    to types is NOT self-contained.  [cd_Ind] compares the two argument      *)
-(*    spines by [conv_spine] at the checking layer, against the declared arity *)
-(*    [idecl.(ind_type)@[u]], and the arity's successive domains are arbitrary *)
-(*    types, not sorts.  [tca_Ind] delivers those comparisons at the           *)
-(*    specification, so closing the branch is (O8) at each of them.            *)
-(*                                                                            *)
-(*  - [tca_ne], the [cd_ne_type] branch, needs COMPLETENESS OF NEUTRAL         *)
-(*    COMPARISON: the rule asks for [Σ ;;; Γ ⊢ t ~↓[Conv] u ▹ M], and what is  *)
-(*    available is [Σ ;;; Γ ⊢ t ≤S[Conv] u : tSort S].  That is Property 7 of  *)
-(*    the reference (Property 9 at positive types), which that paper proves    *)
-(*    separately from Property 1 and observes is the one its logical relation  *)
-(*    does not give directly at negative types.                                *)
-(*                                                                            *)
-(*  So (O8) at types is not reachable from Property 1 alone, and the three     *)
-(*  things missing are exactly the three the reference names beside it.  What  *)
-(*  Property 1 does contribute is the dispatch and the whole of the sort       *)
-(*  branch, and that is what this section proves.                              *)
-(* ========================================================================== *)
+(* Constructor injectivity determines which weak-head comparison rule applies
+   to convertible types. The sort case also recovers its universe bound; the
+   other shapes still need recursive component comparisons and transport. *)
 
 Section SortChain.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -1900,15 +1244,11 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
-(** ** 10a. [sort_chain_leq]
-
-    A chain out of a sort stays at a sort, and the bound accumulates.  Same
-    propagation as [lam_type_whred_prod] of section 7 and [chain_prod_inst] of
-    section 9: the no-confusion half of Property 1 carries the shape across
-    each step, and here the INJECTIVITY half carries the order relation along
-    with it, which is why the conclusion is a bound and not merely a shape. *)
+(** Propagate sort shape and its universe comparison along the normalized
+   chain. No-confusion preserves the shape; injectivity accumulates the
+   comparison. *)
 Lemma sort_chain_whnf {Γ s0 T} (ch : sort_chain Σ Γ s0 T) :
   ∑ sx, whred (Σ := Σ) Γ T (tSort sx) × compare_sort Σ Conv s0 sx.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps.
@@ -1945,7 +1285,7 @@ Qed.
     algorithmic rule outright: the comparison of the two sorts is Property 1's
     injectivity half, and the re-indexing bound the rule carries is
     [sort_chain_leq_of_inj] read at the sorting of each side, through
-    [typing_sort_type] of Conversion/PCUICWhnfTypeShape.v. *)
+    [typing_sort_type] of Conversion/Legacy/PCUICWhnfTypeShape.v. *)
 Theorem cd_Sort_of_inj {Γ pb s0 s1 S} :
   Σ ;;; Γ |- tSort s0 : tSort S ->
   Σ ;;; Γ |- tSort s1 : tSort S ->
@@ -1965,20 +1305,9 @@ Qed.
 
 End SortChain.
 
-(* ========================================================================== *)
-(** * 11. A cleanup pass: the shape of a chain, and what it closes            *)
-(*                                                                            *)
-(*  The induction that walks a chain is [chain_propagate], made once beside    *)
-(*  [conv_agree_of].  What this section adds is the PAYLOAD-FREE instance of   *)
-(*  it, and the vocabulary that makes the instance trivial: [shape_of] reads   *)
-(*  the four shapes off a term's head as a VALUE, so that agreement composes   *)
-(*  by transitivity of equality rather than by a sixteen case analysis.        *)
-(*                                                                            *)
-(*  [shape_of] reads the four shapes off a term's head as a VALUE, so that     *)
-(*  agreement composes by transitivity of equality instead of by a sixteen     *)
-(*  case analysis, and [chain_shape] is then three lines.  Three statements    *)
-(*  the development parks fall out of it and of section 8.                     *)
-(* ========================================================================== *)
+(* [shape_of] records the four normal type heads. Constructor agreement
+   preserves this value, making shape propagation along [Chain] an equality
+   argument. *)
 
 Inductive tyshape := shSort | shProd | shInd | shNe.
 
@@ -1996,7 +1325,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 Lemma shape_of_mkApps_tInd i u l : shape_of (mkApps (tInd i u) l) = shInd.
 Proof using Type.
@@ -2041,7 +1370,7 @@ Qed.
 
 (** ** 11a. A sort and a product are not functions
 
-    [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that file's
+    [no_type_former_at_prod] of Conversion/Legacy/PCUICNoBlock.v, one of that file's
     five progress residues.  Both shapes have a SORT for a type up to a chain,
     [sort_typing_chain] for the first and [prod_type_chain] for the second, and
     a chain out of a sort does not reach a product. *)
@@ -2066,28 +1395,9 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
     discriminate e.
 Qed.
 
-(** ** 11b. [ind_arity_upto_not_sort]
-
-    The pair [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] of
-    Conversion/PCUICTypeShape.v is what PCUICRecordEta.v replaced by the single
-    [arity_reach_not_sort].  Section 8 proves the replacement, and the first of
-    the pair follows from it at once: [ind_arity_upto] lands in [arity_reach]
-    with no hypothesis at all, since each step of its chain is an [ar_step].
-
-    The second of the pair does NOT follow that way, and it is worth saying
-    why, because the asymmetry is the whole reason PCUICRecordEta.v made the
-    replacement: [ind_arity_upto] relates its subject to a SYNTACTIC telescope
-    through a chain, while [arity_reach] is the closure of the same telescopes
-    under one more move, so the inclusion runs one way only and a conclusion
-    phrased as an [ind_arity_upto] cannot be read off an [arity_reach].
-
-    It follows from SECTION 9 instead, and at once.  Getting from a chain that
-    ends at a product to a chain that ends at the product instantiated is
-    exactly [telescope_chain_app], read at the inductive [rigid_concl]; and
-    that the type the spine lands at is again a telescope over the SAME
-    inductive is [PCUICIndSpine.arity_spine_ind_concl].  PCUICRecordEta.v
-    already assembles the two, as [ind_arity_upto_tProd_inv_of_telescope], so
-    nothing is left to do but supply section 9's theorem. *)
+(** Embed [ind_arity_upto] into [arity_reach] to exclude sort endpoints. Its
+   product-decomposition property instead follows from [telescope_chain_app]
+   and preservation of the inductive conclusion by an arity spine. *)
 Lemma arity_reach_chain {Γ X T} :
   @arity_reach cf Σ Γ X -> Chain Σ Γ X T -> @arity_reach cf Σ Γ T.
 Proof using Type.
@@ -2108,24 +1418,17 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
            (telescope_chain_app_of_inj (wfΣ := wfΣ) hTest hInj hO2 hWhnf gaps)).
 Qed.
 
-(** With the pair, the route Conversion/PCUICTypeShape.v takes to (O4)'s
-    [hConstr] is closed as well, and not only the [arity_reach] route section
-    8a takes.  The two agree, as they must. *)
+(** Derive constructor-spine exclusion from the two [ind_arity_upto]
+   properties, providing the alternative interface used by [PCUICTypeShape]. *)
 Corollary no_ctor_spine_type_at_sort_of_pair : @no_ctor_spine_type_at_sort cf Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   exact (no_ctor_spine_type_at_sort_from ind_arity_upto_not_sort_of_inj
            ind_arity_upto_tProd_inv_of_inj).
 Qed.
 
-(** ** 11c. [no_sort_at_sProp]
-
-    A sort never inhabits [Sort.sProp], which is [sort_not_irrelevant] of
-    Conversion/PCUICSortRelevance.v and the [hSort] of five files.  Here the
-    INJECTIVITY half of Property 1 is what does the work, as in section 10a:
-    the chain from [tSort (Sort.super s)] to [tSort Sort.sProp] that
-    [sort_typing_chain] reads off the derivation accumulates a
-    [compare_sort Σ Conv], and [Sort.super s] is a [sType], which is below no
-    [sProp]. *)
+(** A sort-typing chain starts at [Sort.super s]. Sort-chain injectivity
+   preserves the universe comparison, which excludes an endpoint at
+   [Sort.sProp]. *)
 (** The closure lemma: a sort stays a sort and the bound composes.  This is
     all this instance has to say; the walk itself is [chain_propagate]. *)
 Lemma sort_bound_agree {Γ s0 A B} :
@@ -2170,29 +1473,9 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   noconf e. destruct s; cbn in cs; exact cs.
 Qed.
 
-(** ** 11d. [no_junk_at_ind], and a caution about how it is stated
-
-    [no_junk_at_ind] of Conversion/PCUICNoBlock.v is the other ill typed shape
-    residue, and AS STATED IT IS FALSE.  Its guard is [ind_junk t], which reads
-    the HEAD of [t], so it holds of [tApp (tLambda na A b) a]; and a beta redex
-    at an inductive type is perfectly well typed in any environment that
-    declares an inductive.  The statement is therefore refutable, by the same
-    redex that refutes [PCUICIndSpine.arity_spine_chain_app] in
-    PCUICPiInjectivity.v.
-
-    The REPAIR is one premise, [whnf Σ Γ t], and section 6's
-    [beta_redex_not_whnf] is exactly why it is the right one.  Nothing is lost:
-    Conversion/PCUICNoBlock.v applies the statement at four shapes only, and it
-    proves a lemma for each ([ind_junk_tSort], [ind_junk_tProd],
-    [ind_junk_tLambda] at a BARE lambda, [ind_junk_tInd]); all four are weak
-    head normal forms.
-
-    All four are proved: the first three here, and the fourth, an applied
-    INDUCTIVE at an inductive type, as [no_tInd_at_ind] of section 8b.  That
-    one is section 8's argument at the other codomain, which is why section 8's
-    invariant is parameterised: [tele_norm sort_concl] rather than a copy.
-    With the four, the repaired statement [no_junk_at_whnf_ind] is proved
-    outright below. *)
+(** Require weak-head normality when excluding junk at inductive types.
+   Without it, the head-based predicate includes well-typed beta redexes;
+   [no_junk_at_whnf_ind] states the usable version. *)
 
 Lemma no_tSort_at_ind {Γ s ind u args} :
   Σ ;;; Γ |- tSort s : mkApps (tInd ind u) args -> False.
@@ -2230,11 +1513,9 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
               (whred_refl Γ _) (whnf_tInd Σ Γ ind u args))).
 Qed.
 
-(** The fourth shape is [no_tInd_at_ind] of section 8b, and with it the
-    REPAIRED statement is proved outright.  A weak head normal form whose head
-    is one of the four IS one of the four: the neutral case is excluded because
-    all four heads are [whnf_former]s, and the constructor spine, cofixpoint
-    spine and primitive cases by their own heads. *)
+(** Weak-head normality turns the head-based [ind_junk] predicate into four
+   concrete term shapes. The neutral, constructor, and cofixpoint cases are
+   excluded by their heads. *)
 Lemma whnf_ind_junk_shape {Γ t} :
   whnf Σ Γ t -> ind_junk t = true ->
   ((∑ s, t = tSort s) + (∑ na A B, t = tProd na A B))
@@ -2256,7 +1537,7 @@ Proof using Type.
       in hj. discriminate hj.
 Qed.
 
-(** [no_junk_at_ind] of Conversion/PCUICNoBlock.v with the one premise that
+(** [no_junk_at_ind] of Conversion/Legacy/PCUICNoBlock.v with the one premise that
     repairs it. *)
 Definition no_junk_at_whnf_ind : Type :=
   forall Γ t ind u args,
@@ -2283,34 +1564,9 @@ Qed.
 
 End Cleanup.
 
-(* ========================================================================== *)
-(** * 12. [ind_telescope_chain_ind]: injectivity of an applied inductive      *)
-(*                                                                            *)
-(*  [PCUICConstructSpine.ind_telescope_chain_ind] is the third member of the   *)
-(*  family [telescope_chain_app] and [ind_arity_upto_tProd_inv] belong to,     *)
-(*  read at the INDUCTIVE codomain and asking for three things of a chain from *)
-(*  a telescope over an inductive spine to an inductive spine: that the        *)
-(*  telescope is exhausted of assumptions, that the two inductives agree, and  *)
-(*  that the two argument lists have the same length.                          *)
-(*                                                                            *)
-(*  Unlike the other two this one does not go through [telescope_chain_app]:   *)
-(*  it is not about instantiating a product but about reading the two ends of  *)
-(*  a chain, so it is [chain_propagate] at an invariant that carries one.      *)
-(*  The three answers come from three different places:                        *)
-(*                                                                            *)
-(*  - the assumption count from [chain_shape]: a telescope with an assumption  *)
-(*    has a PRODUCT for a weak head normal form, and the chain's other end is  *)
-(*    an inductive spine, so the shapes would disagree;                        *)
-(*  - the inductive's NAME from [tca_Ind], which shares it between the two     *)
-(*    sides by construction, so propagating it along the chain is one          *)
-(*    [etransitivity];                                                         *)
-(*  - the LENGTH from [conv_spine_length], the spines of [tca_Ind] being       *)
-(*    walked together against the declared arity.                              *)
-(*                                                                            *)
-(*  Nothing here asks for the two universe INSTANCES to agree, and nothing     *)
-(*  could: [cumul_Ind] compares them positionwise at [Conv] and does not make  *)
-(*  them equal.  That is exactly the restriction the statement records.        *)
-(* ========================================================================== *)
+(* Propagate an inductive head and spine length along a chain. No-confusion
+   forces the source telescope to have no remaining assumptions; injectivity
+   identifies the inductive and the argument count. *)
 
 Section IndChainInj.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -2318,7 +1574,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** The weak head normal form of a telescope over an inductive spine, with the
     assumption count deciding which of the two shapes it is.  No typing and no
@@ -2431,31 +1687,9 @@ Qed.
 
 End IndChainInj.
 
-(* ========================================================================== *)
-(** * 13. [chain_rigid_not_tProd] and [chain_tProd_inj]                       *)
-(*                                                                            *)
-(*  The two facts PCUICTelescopeChain.v reduces [telescope_chain_app] to, and  *)
-(*  which Conversion/PCUICChainProdInj.v proves from (O8) at a sort index,     *)
-(*  (O3) at both checking layers, [no_sort_at_sProp] and [cumul_typing_gaps].  *)
-(*  Here they come from Property 1 instead, so like section 9 they cost        *)
-(*  neither (O8) nor (O3), and [no_sort_at_sProp] is itself section 11c.       *)
-(*                                                                            *)
-(*  The first is two lines of [chain_shape].  The second is the one section 9  *)
-(*  said was not the way in, and the obstruction it named is real: the         *)
-(*  conclusion is a chain in the EXTENDED context [Γ ,, vass na0 A0], while    *)
-(*  [tca_Prod] delivers each step's codomain relation in that step's OWN       *)
-(*  [Γ ,, vass nk Ak], so the relations have to be moved.                      *)
-(*                                                                            *)
-(*  What makes the move possible is that it never has to be made in one jump.  *)
-(*  Between two CONSECUTIVE steps the domains are related by a SINGLE          *)
-(*  conversion, [tca_Prod]'s own, and that is exactly what                     *)
-(*  [Typing/PCUICContextConversionTyp.context_cumulativity_cumulSpec0] asks    *)
-(*  for.  So the induction carries, as part of its invariant, the FUNCTION     *)
-(*  that moves a judgement from the current context back to [Γ ,, vass na0 A0],*)
-(*  and extends it by one context conversion at each step.  A chain of         *)
-(*  contexts is walked one declaration at a time, which is the same move       *)
-(*  [Chain] itself makes on types and for the same reason.                     *)
-(* ========================================================================== *)
+(* For product-chain injectivity, track a codomain chain together with
+   transport to the current binder context. Each adjacent domain conversion
+   moves the accumulated relation one context at a time. *)
 
 Section ChainProdInj.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -2463,7 +1697,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 Theorem chain_rigid_not_tProd_of_inj : @chain_rigid_not_tProd cf Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps.
@@ -2565,28 +1799,9 @@ Qed.
 
 End ChainProdInj.
 
-(* ========================================================================== *)
-(** * 15. The relevance certificate of an applied inductive                   *)
-(*                                                                            *)
-(*  [ind_relevance_certificate] of Conversion/PCUICNormalLegacy.v: an applied  *)
-(*  inductive whose DECLARATION announces [Relevant] is a relevant type.       *)
-(*                                                                            *)
-(*  The weak-head rules read relevance off the declaration, as                 *)
-(*  Conversion/PCUICNormal.v does, so nothing carries the semantic certificate *)
-(*  any more; [red1]'s [red_iota_rel] and [cumul_fix] still want it, and this  *)
-(*  is what produces it.                                                       *)
-(*                                                                            *)
-(*  The whole difficulty is that [is_relevant] wants a SORTING, and the sort a *)
-(*  derivation happens to end at is not syntactically the one the declaration  *)
-(*  announces.  What relates them is the CHAIN that                            *)
-(*  [PCUICIndSpine.ind_app_arity_spine_chain_from_telescope] carries: replaying *)
-(*  the spine over the declared arity lands at a telescope over the declared   *)
-(*  sort, chain-connected to the type the derivation is at.  A telescope with  *)
-(*  an assumption weak-head reduces to a PRODUCT, and a chain preserves the    *)
-(*  head shape, so a telescope chain-connected to a SORT has no assumptions    *)
-(*  left; with only lets it reduces to the declared sort itself, a sort being  *)
-(*  closed and so untouched by the substitutions.                              *)
-(* ========================================================================== *)
+(* Recover semantic relevance from an inductive declaration. Replay the
+   argument spine over its declared arity; a chain to a sort exhausts the
+   assumptions, and the remaining lets leave the declared sort unchanged. *)
 
 Section IndRelevance.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -2594,7 +1809,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** Validity is a theorem ([PCUICValidityFull.validity_global_of]). *)
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
@@ -2725,26 +1940,9 @@ Qed.
 
 End IndRelevance.
 
-(* ========================================================================== *)
-(** * 16. The relevance certificate of a fixpoint                             *)
-(*                                                                            *)
-(*  [fix_relevance_certificate] of Conversion/PCUICNormalLegacy.v: from the    *)
-(*  SEMANTIC certificate the declarative [cumul_fix] carries to the            *)
-(*  OPERATIONAL selector [wh_fix] asks for.  It is the converse of section 15, *)
-(*  and unlike it, it does not come out of Property 1 alone.                   *)
-(*                                                                            *)
-(*  The rule's [Targ] is ANY type the recursive argument was assigned, while   *)
-(*  the selector reads the inductive off the fixpoint's declared telescope, so *)
-(*  the two agree only once the relevance of a type is known to be independent *)
-(*  of which type the argument was given.  That is [relevance_exclusive], the  *)
-(*  statement the development already carries for completeness.  What section  *)
-(*  15 buys is the other half: the argument's DECLARED type is an applied      *)
-(*  inductive, and it is a type at the sort its declaration announces, so if   *)
-(*  the declaration said [Irrelevant] the argument would inhabit an irrelevant *)
-(*  type as well as a relevant one.  The theorem is proved in section 18,      *)
-(*  after section 17 supplies [fix_arg_ind_type]; this section keeps the two   *)
-(*  lemmas it uses.                                                           *)
-(* ========================================================================== *)
+(* Connect semantic relevance of a recursive argument to the fixpoint's
+   declared selector. Relevance uniqueness excludes an irrelevant declaration
+   once the argument is also known to have a relevant type. *)
 
 Section FixRelevance.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -2752,7 +1950,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** Splitting a list at a position, as [nth_error] reports it. *)
 Lemma nth_error_split_at {A} {l : list A} {n a} :
@@ -2856,10 +2054,9 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
-(** [telescope_chain_app] is section 9's theorem, and validity
-    [PCUICValidityFull]'s. *)
+(** Instantiate the proved telescope application and validity theorems. *)
 Local Definition hsp : telescope_chain_app Σ :=
   telescope_chain_app_of_inj hTest hInj hO2 hWhnf gaps.
 Local Definition gvF : validity_global Σ := validity_global_of (wfΣ := wfΣ).
@@ -3156,17 +2353,9 @@ Qed.
 
 End FixArg.
 
-(* ========================================================================== *)
-(** * 18. The certificates, with their derivable hypotheses discharged        *)
-(*                                                                            *)
-(*  The fixpoint certificate needs [fix_arg_ind_type], which is section 17, so *)
-(*  it is proved here rather than in section 16, which keeps only the two list *)
-(*  lemmas it uses.  Validity, [fix_arg_ind_type] and [telescope_chain_app]    *)
-(*  are all applied as theorems, so the theorems below cost the global         *)
-(*  residues of the enclosing section and, for the fixpoint certificate alone, *)
-(*  [relevance_exclusive], which PCUICTypeJoin.v proves as                     *)
-(*  [relevance_exclusive_closed].                                              *)
-(* ========================================================================== *)
+(* Assemble relevance certificates using the proved telescope and
+   fixpoint-argument facts. The fixpoint direction additionally uses
+   relevance uniqueness. *)
 
 Section RelevanceCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -3174,7 +2363,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 Local Definition gvΣ : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
@@ -3212,7 +2401,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   exact (ind_relevance_compat (on_declared_inductive decli).2).
 Qed.
 
-(** [fix_relevance_defined] of Conversion/PCUICNoBlock.v, the leaf of typed
+(** [fix_relevance_defined] of Conversion/Legacy/PCUICNoBlock.v, the leaf of typed
     progress that says the selector is defined on a well typed fixpoint
     application.  It does not need [relevance_exclusive]. *)
 Theorem fix_relevance_defined_closed : fix_relevance_defined Σ.

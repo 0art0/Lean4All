@@ -1,43 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * The stored type of a projection is a type.
-
-    [PCUICValidityProj.v] reduces validity at [type_Proj] to two facts and
-    proves everything above them.  This file closes the first of the two,
-    [hProjType], which is upstream's [PCUICInductives.declared_projection_type]:
-
-      [isType (Σ.1, ind_universes mdecl)
-              (projection_context_gen p.(proj_ind) mdecl idecl) pdecl.(proj_type)]
-
-    Upstream proves it by [PCUICInductives.declared_projections], a strong
-    induction on the projection index that rebuilds the argument context of the
-    record's single constructor one projection at a time.  That file, and the
-    files it rests on ([PCUICSpine.v], [PCUICArities.v], [PCUICContexts.v]),
-    are not in this branch's build: they belong to the untyped conversion
-    stack this branch replaces.  Everything they contribute that this argument
-    actually needs is reproved here, from the typed system:
-
-    - sections 1 and 2, the syntax of [smash_context] and [extended_subst],
-      and the well formedness of a smashed context;
-    - section 3, the [subslet] for [extended_subst] and the [spine_subst] that
-      exhibits a smashed context as an instance of the context it smashes;
-    - section 4, what the abstract instance of the declaration gives;
-    - section 5, the context the stored type lives in;
-    - sections 6 to 9, the argument context, the syntax of the stored shape,
-      and the induction itself.
-
-    ** What it rests on
-
-    Nothing beyond the branch, in the end.  The argument needs two facts about
-    the ABSTRACT INSTANCE of a declaration, that it is a consistent instance of
-    the declaration's own universe context and that it acts as the identity on
-    anything typed there.  Both are upstream lemmas of the [SubstIdentity]
-    section of [Conversion/PCUICUnivSubstitutionConv.v], which this branch
-    trimmed just short of them; PCUICAbstractInstance.v repeats that section
-    and PROVES both, so [projection_type_valid] below is unconditional.
-
-    Nothing is admitted and this file declares no axiom; through typing it
-    inherits the branch's usual [guard_checking] axioms. *)
+(** Sort stored projection types under the abstract record binder. Induction
+   over projection indices rebuilds the constructor argument context one
+   field at a time; [projection_type_valid] supplies [ProjTypeStatement].
+   Longer notes: [proof-commentary.md#pcuicprojtypevalid]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -667,14 +633,9 @@ Qed.
 
 End AbstractInstance.
 
-(* ========================================================================== *)
-(** * 5. The context a projection type is stored in is well formed            *)
-(*                                                                            *)
-(*  [projection_context_gen] of PCUICValidityProj.v: the smashed parameters,  *)
-(*  extended by a value of the record type at the abstract instance.  Only the*)
-(*  second entry has content, and it is [type_Ind] followed by the spine of   *)
-(*  the parameters, which [spine_subst_smash_inv] of section 3 supplies.      *)
-(* ========================================================================== *)
+(* The projection context consists of smashed parameters and a record binder
+   at the abstract instance. Apply the inductive to the parameter spine to
+   type that binder. *)
 
 Section ProjContext.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -996,9 +957,8 @@ Qed.
 Section DeclaredProjections.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** What the induction proves at one projection index: the stored type is a
-    type, and it comes from a specific smashed constructor argument, in the
-    two interchangeable shapes of section 7. *)
+(** At each projection index, retain both sorting of the stored type and its
+   identification with the corresponding smashed constructor argument. *)
 Definition proj_ok (ind : inductive) (mdecl : mutual_inductive_body)
     (idecl : one_inductive_body) (cdecl : constructor_body)
     (i : nat) (pdecl : projection_body) : Type :=

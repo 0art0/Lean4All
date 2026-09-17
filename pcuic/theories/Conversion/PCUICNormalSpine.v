@@ -31,17 +31,17 @@ Proof.
   intros hd h. unfold deep_type in h. depelim h. depelim h1.
   pose proof (deep_whred_ind h1_1) as e. subst A'.
   depelim h2.
-  - pose proof (f_equal head H) as e. rewrite head_mkApps in e. discriminate e.
-  - pose proof (f_equal head H) as e. rewrite head_mkApps in e. discriminate e.
+  - pose proof (f_equal head H) as ehd. rewrite head_mkApps in ehd. discriminate ehd.
+  - pose proof (f_equal head H) as ehd. rewrite head_mkApps in ehd. discriminate ehd.
   - destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
     pose proof (declared_inductive_to_gen (wfΣ := wfΣ) hd) as hd'.
     pose proof (declared_inductive_to_gen (wfΣ := wfΣ) d) as d'.
     destruct (declared_inductive_inj hd' d') as [em ei]. subst.
     do 2 eexists. eassumption.
   - match goal with hn : normal_derivation _ (nj_whne _ _) |- _ =>
-      pose proof (deep_whne_not_whnf_former hn) as e
+      pose proof (deep_whne_not_whnf_former hn) as ehead
     end.
-    rewrite head_mkApps in e. discriminate e.
+    rewrite head_mkApps in ehead. discriminate ehead.
 Qed.
 End InductiveSpine.
 
@@ -79,7 +79,7 @@ Proof.
         apply (subslet_app Σ Γ (List.rev args) [a] (smash_context [] Δ) [vass na ty]).
         -- rewrite -(smash_context_subst []) subst_context_nil.
            refine (IH (subst_context [a] 0 Δ) _ _ _ _ _ _ _); [len; lia|len; lia|].
-           rewrite /subst1 subst_it_mkProd_or_LetIn in sp2. exact sp2.
+           rewrite /subst1 subst_it_mkProd_or_LetIn in sp3. exact sp3.
         -- apply subslet_ass_tip. exact (deep_normal_typing _ _ _ _ _ _ sp1).2.
       * exfalso. exact (deep_whred1_tProd sp1).
 Qed.

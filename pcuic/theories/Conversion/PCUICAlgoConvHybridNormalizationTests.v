@@ -43,12 +43,16 @@ Proof.
 Qed.
 
 (** This checks the complete parameter list of the new Cumul assembly:
-    normalization, test consistency, and the two record declarations. *)
+    normalization, test consistency, the two record declarations, and the
+    retyping of a match's scrutinee comparison. *)
 Example algorithmic_cumul_sound_from_normalization
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
+    (hRetype : PCUICAlgoConvHybridSound.SpecRetypeStatement Σ)
     Γ t u A :
   hybrid_conv_check Σ Γ Cumul t u A -> cumulSpec0 typing Σ Γ Cumul t u A.
-Proof. exact (hybrid_sound_from_normalization hTest hParams hProjs Γ Cumul t u A). Qed.
+Proof.
+  exact (hybrid_sound_from_normalization hTest hParams hProjs hRetype Γ Cumul t u A).
+Qed.
 End ReductionExamples.
 
 Section TelescopeExamples.
@@ -58,17 +62,18 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     Reading the deep spine recovers its typing after expanding the alias. *)
 Example deep_parameter_spine_through_alias Γ na nb A a n nA s :
   deep_normal Σ Γ a n A nA s ->
+  deep_type Σ (Γ ,, vass nb A) (tSort s) (nfSort s) (Sort.super s) ->
   subslet Σ Γ [a]
     (smash_context [] [vass nb (tRel 0); vdef na A (tSort s)]).
 Proof.
-  intro ha.
+  intros ha hs.
   eapply (deep_spine_subslet [vass nb (tRel 0); vdef na A (tSort s)]
-    (B := tSort s) (args := [a]) (ns := nfCons n nfNil) (B' := tSort s)).
+    (B := tSort s) (args := [a]) (ns := nfCons (nfArg nb.(binder_relevance) nA (nfSort s) n) nfNil) (B' := tSort s)).
   - reflexivity.
   - cbn. apply dn_spine_let.
     change (normal_derivation Σ
-      (nj_spine Γ (tProd nb (lift0 0 A) (tSort s)) [a] (nfCons n nfNil) (tSort s))).
-    rewrite lift0_id. eapply dn_spine_cons; [exact ha|].
+      (nj_spine Γ (tProd nb (lift0 0 A) (tSort s)) [a] (nfCons (nfArg nb.(binder_relevance) nA (nfSort s) n) nfNil) (tSort s))).
+    rewrite lift0_id. eapply dn_spine_cons; [exact ha|exact hs|].
     apply dn_spine_nil.
 Qed.
 End TelescopeExamples.

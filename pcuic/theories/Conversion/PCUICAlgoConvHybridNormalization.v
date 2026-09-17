@@ -35,19 +35,21 @@ Qed.
     about the soundness of the deep comparator. *)
 Theorem hybrid_sound_from_normalization
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
+    (hRetype : SpecRetypeStatement Σ)
     Γ pb t u A :
   hybrid_conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof.
   exact (hybrid_impl_spec_of_red_sound hybrid_reduction_sound_from_normalization
-    hParams hProjs Γ pb t u A).
+    hParams hProjs hRetype Γ pb t u A).
 Qed.
 
 Theorem hybrid_ne_sound_from_normalization
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
+    (hRetype : SpecRetypeStatement Σ)
     Γ pb t u A :
   hybrid_conv_ne Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof.
   exact (hybrid_ne_impl_spec_of_red_sound hybrid_reduction_sound_from_normalization
-    hParams hProjs Γ pb t u A).
+    hParams hProjs hRetype Γ pb t u A).
 Qed.
 End Soundness.

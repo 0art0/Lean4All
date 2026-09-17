@@ -1,68 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Instantiation for typing and for typed conversion, simultaneously.
-
-    Port of upstream [Typing/PCUICInstTyp.v] to the fully typed conversion
-    fork.  It stands to [Conversion/PCUICInstConv.v] exactly as
-    [Typing/PCUICRenameTyp.v] stands to [Conversion/PCUICRenameConv.v], and it
-    is deliberately written in that file's shape: same two motives, same
-    per-extension transport lemmas, same use of [typing_cumulSpec0_ind].  The
-    duplication between the two is a decision, not an oversight; removing it
-    would mean an abstract substitution algebra, which we chose not to build.
-
-    ** What is taken on trust
-
-    Nothing.  All 43 constructor cases are proved and every result in the file
-    is closed by [Qed].  As in [PCUICRenameTyp.v], the [cumul_iota_irrel] case
-    is kept out of line, as [cumul_iota_irrel_inst], because of its length.
-
-    ** Why [well_subst] and not [closed_subst]
-
-    The hypothesis carried through the induction is [Σ ;;; Δ ⊢ σ : Γ]
-    ([well_subst]), not [closed_subst].  A typed conversion rule stores
-    [typing] derivations, so its [cumul_rel] / [cumul_Lambda] / ... cases need
-    [Σ ;;; Δ |- σ x : _], which [closed_subst] does not supply.  Upstream can
-    afford [closed_subst] for [inst_cumulSpec] only because its cumulativity
-    relation is untyped.
-
-    ** Why [is_closed_context Γ] appears on the conversion side
-
-    Same reason as in [PCUICRenameTyp.v]: several rules need
-    [PCUICOnFreeVarsSpec.cumulSpec0_is_open] on their own premises.  Openness
-    is a theorem invoked at each such rule, never a hypothesis threaded through
-    the induction.
-
-    ** One change to a shared definition: [usubst] now preserves types
-
-    [Syntax/PCUICInstDef.usubst] gained a fourth conjunct in the left disjunct
-    of its let-case, [rename (rshiftk (S x')) decl'.(decl_type) =
-    decl.(decl_type).[/^(S x) o_s sigma]], written there in sigma-calculus form.
-    It is forced by [cumul_rel], whose conclusion carries the type index
-    [lift0 (S i) decl.(decl_type)]: when the substitution sends the let-bound
-    variable [i] to a variable [x'] of the target context, the instantiated
-    derivation has to be a [cumul_rel] at [x'], whose type index is
-    [lift0 (S x') decl'.(decl_type)], and nothing else in the judgement can
-    move it to the required one.  [urenaming] already carries exactly this
-    equation, for every variable rather than only for let-bound ones, which is
-    why the renaming development never met the problem.
-
-    The equation cannot be hoisted out of the disjunct: a substitution list may
-    send a let-bound variable to a term that happens to be a [tRel] whose
-    declared type is only *convertible* to the substituted one, and there
-    [subslet_usubst] takes the right disjunct, where the conclusion is closed
-    by [cumul_Refl] instead.  The five places that build a [usubst]
-    ([usubst_ext], [usubst_Up], [usubst_Up'], [subs_usubst], [subslet_usubst])
-    prove the new conjunct by the same script that already proved the
-    [decl_body] one next to it.
-
-    ** The four deferred [well_subst] lemmas
-
-    [Conversion/PCUICInstConv.v] deferred [well_subst_Up], [well_subst_Up'],
-    [well_subst_app] and [well_subst_app_up] because they route through
-    weakening for typing, which on this branch is a *consequence* of renaming
-    and so lives downstream of [PCUICInstConv.v].  They are proved here, at the
-    head of the file, from [Typing/PCUICWeakeningTyp.weakening_rename_typing];
-    the proofs are upstream's verbatim.  [wf_local_app_inst] follows them, and
-    was deferred for the same reason. *)
+(** Simultaneous instantiation of typing and typed conversion. The induction
+   uses [well_subst] to type substituted variables and tracks context
+   closedness for the syntactic lemmas. The irrelevant-iota case is factored
+   into [cumul_iota_irrel_inst]. Longer notes:
+   [proof-commentary.md#pcuicinsttyp]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -399,6 +340,7 @@ Proof using wfΣ.
     intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ hΔ hσ)
                       eq_refl (inst_telescope_cons σ)
                       (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
+  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
 Qed.
 
 Lemma cbt_inst {Γ ci p ps mdecl idecl brs Δ σ} :
@@ -532,23 +474,9 @@ Proof using wfΣ.
   cbn. rewrite -hlenb !inst_up_Upn. exact ihbod.
 Qed.
 
-(** ** The [cumul_iota_irrel] case, split off as its own lemma
-
-    The exact analogue of [PCUICRenameTyp.cumul_iota_irrel_rename], kept out of
-    line for the same reason, its length, and proved by the same route as the
-    [cumul_iota_rel] case just above: [csc_inst] and [cbt_inst] for the [tCase]
-    side conditions, [case_open_facts_typing] for the openness facts the
-    syntactic lemmas ask for, and, for the reduct,
-    [Conversion/PCUICInstConv]'s [inst_make_projections_ctx] followed by
-    [inst_iota_red].
-
-    [inst_make_projections] is the one lemma this case needs that upstream
-    does not have.  It is statable only because the motive of
-    [make_projections] carries a [lift0 #|pcontext|]; with that lift in
-    place it holds exactly as its renaming twin does, since [inst (up k σ)]
-    commutes with [lift0 k] ([inst_lift]), so the projection list, the
-    scrutinee and the parameters are instantiated by the same [σ] at every
-    depth of the recursion. *)
+(** Instantiate the case side conditions, then commute instantiation with
+   [make_projections] and [iota_red]. The lift in projection motives keeps
+   the substitution at the correct binder depth. *)
 Lemma cumul_iota_irrel_inst :
   forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -576,7 +504,7 @@ Lemma cumul_iota_irrel_inst :
     inst_cumul_pred (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
@@ -646,14 +574,14 @@ Proof.
   assert (egoal2 : (iota_red 0 p (get_proj c) br).[σ]
                  = iota_red 0 (inst_predicate σ p)
                      (List.rev (make_projections ci_br c.[σ]
-                        (inst_predicate σ p).(pparams) (inst_predicate σ p).(puinst)
+                        (inst_predicate σ p).(pparams) (inst_predicate σ p).(pindices) (inst_predicate σ p).(puinst)
                         (inst_predicate σ p).(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty'.1 cbty'.1))
                      (inst_branch σ br)).
   { rewrite (inst_iota_red σ p 0 (get_proj c) br hskip hclbctx).
     f_equal.
     rewrite /get_proj map_rev.
-    rewrite (inst_make_projections_ctx σ ci_br c p.(pparams) p.(puinst) p.(pcontext)
+    rewrite (inst_make_projections_ctx σ ci_br c p.(pparams) p.(pindices) p.(puinst) p.(pcontext)
                (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1 hcbctxlen).
     rewrite ecbty //. }
   (* the two substitutions the induction hypotheses are applied at *)

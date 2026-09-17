@@ -1,77 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The constructor spine: upstream's [Construct_Ind_ind_eq].
-
-    When a constructor application is well typed at an applied inductive
-    type, its own inductive IS that inductive, and its spine has exactly as
-    many arguments as the parameters and the constructor arguments of the
-    declaration have assumptions, forming (reversed) a substitution for the
-    smashing of the constructor's telescope.
-
-    Upstream this is [PCUICInductiveInversion.Construct_Ind_ind_eq], resting
-    on [PCUICSpine.v] and [PCUICInductives.v]; none of those files is in
-    [pcuic/_RocqProject.in] on this branch, all being written against the
-    untyped conversion this branch deletes.
-
-    ** The shape of the argument
-
-    The device is the one PCUICIndSpine.v uses for a head [tInd] and
-    Conversion/PCUICTypeShape.v uses for a head [tConstruct] without a spine:
-    only [type_Construct], [type_App] and [type_Cumul] can conclude at a
-    subject of the form [mkApps (tConstruct ind k u) args], so a derivation is
-    read off once and for all into the family [construct_app_type] (section 1).
-
-    Section 2 computes the shape of [type_of_constructor]: it is a telescope of
-    the parameters and the constructor's arguments over the inductive itself
-    applied to the parameters and the constructor's indices.  Only [cstr_eq] of
-    [on_constructor] and [onNpars] of [on_inductive] are used.  This sharpens
-    Conversion/PCUICTypeShape.[ind_arity_type_of_constructor], which records
-    only that the shape is SOME telescope over SOME inductive application.
-
-    Section 3 runs a spine down such a telescope, and says where it lands: at a
-    telescope over the same inductive, with the spines counted.
-
-    Section 4 replays the family of section 1 as an [arity_spine] over the
-    constructor's declared type, exactly as PCUICIndSpine.v does for an
-    inductive, and with the SAME hypothesis it uses,
-    [PCUICIndSpine.telescope_chain_app], which speaks of one application step
-    down a telescope over a RIGID codomain, and is injectivity of [tProd] for
-    the typed conversion.  The codomain here is the applied inductive a
-    constructor's type ends at, not the sort an arity ends at, which is why
-    that hypothesis leaves the codomain open between the two shapes; sections 2
-    and 3 are what put the source of every chain into that shape.  The
-    [type_Cumul] steps are not discarded, they are carried in a conversion
-    chain, because the target type is where the inductive has to be recognised.
-
-    The looser shape [PCUICIndSpine.arity_spine_chain_app], which leaves the
-    source of the chain an arbitrary term, is REFUTABLE
-    ([PCUICPiInjectivity.arity_spine_chain_app_absurd]): an arbitrary term may
-    be a beta redex, and [arity_spine] cannot start at a redex.  A telescope
-    over an applied inductive cannot: with binders it is a [tProd] or a
-    [tLetIn], and without them an application whose head is a [tInd].  That is
-    why [telescope_chain_app] is what is assumed here, and why one hypothesis
-    serves both clients rather than two.
-
-    Section 5 is where the type index of the derivation finally has to be
-    recognised, and it is the one genuinely missing ingredient: [type_Cumul]
-    can change the type, so the derivation lands at
-    [mkApps (tInd ind' u') args'] only CHAIN-connected to the constructor's own
-    conclusion.  Injectivity of applied inductive types for the typed
-    conversion is what identifies the two, and it is stated as the named
-    hypothesis [ind_telescope_chain_ind] with the comment there.  Its
-    empty-chain instance is proved, as [ind_telescope_chain_ind_nil], so that
-    the statement is known not to be malformed.
-
-    Section 6 assembles [construct_ind_ind_eq], the central fact, and section 7
-    discharges from it the three redex obligations of
-    Conversion/PCUICNoBlock.v, each stated VERBATIM as that file states it:
-    [case_ctor_fires], [proj_ctor_fires] and (from two further hypotheses that
-    are not about the spine) [fix_fires].
-
-    Section 8 records what separates the two remaining clients of the fact,
-    [branch_spine_subst_stmt] and [proj_arg_typing_stmt] of PCUICIotaTyping.v,
-    from what is proved here.  Neither is discharged.
-
-    Nothing here is admitted and this file declares no axiom. *)
+(** Inversion of constructor applications at inductive types. Replay typing
+   over the declared constructor telescope, retaining conversion chains, then
+   recover the inductive head, argument count, and substitutions needed by
+   iota and projection. Longer notes:
+   [proof-commentary.md#pcuicconstructspine]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -324,57 +256,9 @@ Qed.
 
 End ConstructorType.
 
-(* ========================================================================== *)
-(** * 3. Running a spine down a telescope over an inductive application       *)
-(*                                                                            *)
-(*  The counting half of the argument, and the only place where the LENGTH of *)
-(*  the spine is produced.  Nothing about constructors enters: [Δ] is an      *)
-(*  arbitrary telescope and the conclusion an arbitrary inductive             *)
-(*  application.  The induction is the one of                                 *)
-(*  [PCUICIndSpine.arity_spine_subslet], from the outermost binder in.        *)
-(* ========================================================================== *)
-
-(** [mkApps_tInd_not_tProd], [mkApps_tInd_not_tLetIn] and
-    [arity_spine_ind_concl] moved to PCUICIndSpine.v, where they sit beside
-    [arity_spine_nonbinder] that they use and are reachable by the files that
-    need them upstream of this one. *)
-
-(* ========================================================================== *)
-(** * 4. Replaying the derivation over the constructor's declared type        *)
-(*                                                                            *)
-(*  Exactly [PCUICIndSpine.ind_app_arity_spine_from_telescope], for a head    *)
-(*  [tConstruct], and with two differences forced by the use made of it here: *)
-(*  the declaration reached by the base case is returned (it is not an input, *)
-(*  since nothing but the derivation knows which constructor is declared), and*)
-(*  the conversion chain to the type the derivation actually ends at is KEPT, *)
-(*  because that type is where the inductive has to be recognised.            *)
-(*                                                                            *)
-(*  The hypothesis is [PCUICIndSpine.telescope_chain_app], the same one       *)
-(*  PCUICIndSpine.v assumes, at the OTHER of its two rigid codomains.  The    *)
-(*  chains here do not start at an arity: [type_of_constructor] is a telescope*)
-(*  over an APPLIED INDUCTIVE (section 2), not over a sort, so the sort-only  *)
-(*  restriction [PCUICPiInjectivity.arity_chain_app] does not serve this file.*)
-(*  It is the same statement at [C := mkApps (tInd ind u) l] that does, and   *)
-(*  that is why the restriction is stated once, with the codomain open between*)
-(*  the two shapes, rather than twice.                                        *)
-(*                                                                            *)
-(*  The shape the hypothesis wants is not carried through the induction as an *)
-(*  invariant: it is recovered at each application step from the spine itself,*)
-(*  by section 2 for the source and section 3 for where the spine has arrived.*)
-(*  That is what makes the source of every chain a telescope over an applied  *)
-(*  inductive, hence never a beta redex, which is what refutes the            *)
-(*  unrestricted [PCUICIndSpine.arity_spine_chain_app].                       *)
-(*                                                                            *)
-(*  That the restriction is not a sideways trade is checked in section 4b of  *)
-(*  PCUICPiInjectivity.v, for the codomain this file supplies as well as for  *)
-(*  the sort: [telescope_chain_app_refl] proves the EMPTY-CHAIN instance, so  *)
-(*  what is assumed concerns chains of length at least one, and the two       *)
-(*  degenerate telescopes show what it still contains here,                   *)
-(*  [telescope_chain_app_ind_not_prod] (an applied inductive does not         *)
-(*  chain-convert to a product) and [telescope_chain_app_ind_tProd_inv]       *)
-(*  (injectivity of [tProd] on domain and codomain, the codomain half landing *)
-(*  at the constructor's own conclusion instead of at a sort).                *)
-(* ========================================================================== *)
+(* Replay the constructor application's typing over its declared telescope.
+   Return the declaration, residual arity spine, and chain to the ambient
+   type; [telescope_chain_app] transports each application step. *)
 
 Theorem construct_app_arity_spine {cf} {Σ : global_env_ext} {wfΣ : wf Σ}
   (h : telescope_chain_app Σ) {Γ ind k u args T} :
@@ -408,40 +292,10 @@ Proof.
     eapply chain_snoc; [exact ch|]. exists s. exact hc.
 Qed.
 
-(* ========================================================================== *)
-(** * 5. The one thing that is missing                                        *)
-(*                                                                            *)
-(*  [type_Cumul] can change the type index, so the derivation of section 1    *)
-(*  reaches the ambient type [mkApps (tInd ind' u') args'] only up to the     *)
-(*  typed conversion.  What sections 3 and 4 produce is the constructor's own *)
-(*  conclusion, [mkApps (tInd ind u) l] under whatever is left of the         *)
-(*  telescope, and the two are related only by a conversion CHAIN (the [Chain]*)
-(*  of Conversion/PCUICSortRelevance.v, which composes at unrelated type      *)
-(*  indices, exactly as [cat_cumul] needs).  Identifying them is injectivity  *)
-(*  of applied inductive types for the typed conversion.                      *)
-(*                                                                            *)
-(*  It is stated here as a hypothesis.  It is PROVED, in                      *)
-(*  Conversion/PCUICChainProdInj.v as [ind_telescope_chain_ind_of], by the    *)
-(*  same argument as [chain_tProd_inj] and on the same hypotheses minus (O3),  *)
-(*  which the shape propagation does not need.                                 *)
-(*  And again in PCUICInjectivity.v as [ind_telescope_chain_ind_of_inj],      *)
-(*  from the injectivity of the type constructors (Property 1 of Meven        *)
-(*  Lennon-Bertrand, FSCD 2025), where it costs neither (O8) nor (O3): the    *)
-(*  name comes from [tca_Ind], which shares it between the two sides by       *)
-(*  construction, and the length from [conv_spine_length].                    *)
-(*  It is the inductive analogue of the injectivity of [tProd] that           *)
-(*  Conversion/PCUICTypeShape.v parks as [ind_arity_upto_tProd_inv] and       *)
-(*  PCUICIndSpine.v parks as [telescope_chain_app].  Upstream both come out of *)
-(*  confluence of the untyped reduction, and none of the files that establish  *)
-(*  it survives on this branch, which is why the route here goes through the   *)
-(*  algorithmic relation instead.                                             *)
-(*                                                                            *)
-(*  Three things are asked of the chain, and none of them is an equality of   *)
-(*  universe instances, which the rule [cumul_Ind] does NOT give: that the    *)
-(*  telescope left over is exhausted of assumptions (its let-ins may zeta     *)
-(*  away), that the two inductives are the same, and that the two spines have *)
-(*  the same length.                                                          *)
-(* ========================================================================== *)
+(* Identify the inductive head and spine length at the endpoint of a chain
+   from a constructor telescope. The remaining telescope must contain no
+   assumptions; [PCUICInjectivity] supplies the constructor-injectivity
+   instance. *)
 
 Definition ind_telescope_chain_ind {cf} (Σ : global_env_ext) : Type :=
   forall (Γ Δ : context) (ind : inductive) (u : Instance.t) (l : list term)
@@ -474,24 +328,10 @@ Proof.
   noconf e'. exact (eq_refl, (eq_refl, eq_refl)).
 Qed.
 
-(* ========================================================================== *)
-(** * 5b. The spine as a [ctx_inst], with the let-ins still in place          *)
-(*                                                                            *)
-(*  [arity_spine_subslet] of PCUICIndSpine.v reads the spine as a [subslet]   *)
-(*  for the SMASHED telescope, which is what counting needs and what the      *)
-(*  redex obligations of section 7 use.  What the two obligations of          *)
-(*  PCUICIotaTyping.v need instead is the telescope UNsmashed: their          *)
-(*  substitution is [mk_ctx_subst] over a branch context that still has its   *)
-(*  let-ins, and a [subslet] over a smashed context has lost them.            *)
-(*                                                                            *)
-(*  The unsmashed reading is a [ctx_inst] over [List.rev] of the telescope,   *)
-(*  by the same induction, from the outermost binder in: an assumption is a   *)
-(*  [ctx_inst_ass] and carries the argument's typing, a definition is a       *)
-(*  [ctx_inst_def] and carries nothing, which is exactly the asymmetry        *)
-(*  between [arity_spine_ass] and [arity_spine_def].  PCUICCasePredicate.v    *)
-(*  then turns it into the [context_subst] and the [subslet] over the         *)
-(*  telescope itself ([ctx_inst_context_subst], [ctx_inst_subslet]).          *)
-(* ========================================================================== *)
+(* Read an arity spine as [ctx_inst] over the unsmashed telescope.
+   Assumptions consume typed arguments, while definitions are retained
+   without consuming one; this preserves the let entries needed by branch
+   substitutions. *)
 
 Section CtxInstSpine.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -746,15 +586,10 @@ Arguments cs_ctx_inst {cf Σ Γ ind k u args nindices}.
 Section ConstructSpine.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** ** The central fact.
-
-    Upstream's [PCUICInductiveInversion.Construct_Ind_ind_eq].  The two
-    hypotheses are the two injectivity statements of the typed conversion,
-    neither of them about constructors: [telescope_chain_app] of
-    PCUICIndSpine.v (one application step down a telescope over a rigid
-    codomain, injectivity of [tProd]) and [ind_telescope_chain_ind] of
-    section 5 (injectivity of applied inductive types).  Nothing else is assumed; in particular validity is not needed,
-    the subject being typed at the inductive application already. *)
+(** Constructor-spine inversion uses application transport through rigid
+   telescopes and injectivity of applied inductive endpoints. The subject
+   already has an inductive application type, so validity is unnecessary
+   here. *)
 Theorem construct_ind_ind_eq
     (hsp : telescope_chain_app Σ) (hinj : ind_telescope_chain_ind Σ)
     {Γ ind k u args ind' u' args'} :
@@ -787,7 +622,7 @@ Qed.
 End ConstructSpine.
 
 (* ========================================================================== *)
-(** * 7. The three redex obligations of Conversion/PCUICNoBlock.v             *)
+(** * 7. The three redex obligations of Conversion/Legacy/PCUICNoBlock.v      *)
 (*                                                                            *)
 (*  [case_ctor_fires], [proj_ctor_fires] and [fix_fires] are stated there as  *)
 (*  [Definition]s; what is proved below has those types VERBATIM, so each     *)
@@ -818,11 +653,8 @@ Proof using wfΣ.
   - right. exists s. exact (hs, e).
 Qed.
 
-(** ** Iota.
-
-    Of the four premises of [wh_iota], the typing of the scrutinee and the
-    branch are read off [inversion_Case]; the constructor's inductive and the
-    arity of its spine are section 6; the relevance is the dichotomy above. *)
+(** Case typing supplies the scrutinee and branch data; constructor-spine
+   inversion identifies the inductive and argument count needed by iota. *)
 Context (hIrrelFires : IrrelFiresStatement Σ).
 
 Theorem case_ctor_fires_from : case_ctor_fires Σ.
@@ -905,30 +737,9 @@ Proof using wfΣ hsp hinj.
   - exfalso. apply nth_error_None in enth. lia.
 Qed.
 
-(** ** The fixpoint.
-
-    This one is NOT the constructor spine fact and is not derived from it: by
-    the time the structural argument is known to be a constructor application,
-    [isConstruct_app] is immediate and nothing about the spine is asked.  What
-    it needs is that the structural argument of a well typed fixpoint spine
-    has an INDUCTIVE type, and that a value of an inductive type which is not
-    neutral is a constructor application.  Both are stated as hypotheses.
-
-    The first is [wf_fixpoint] read through the spine, and needs injectivity
-    of [tProd]; note that it does not mention [whnf], so it says nothing about
-    reduction.  It reports the DECLARED inductive as well, because the rules
-    select relevance operationally: [fix_relevance] reads the inductive of the
-    recursive argument off the fixpoint's telescope, and what makes the
-    selector agree with the argument's type is that the two inductives are the
-    same one.  Both come out of [wf_fixpoint] read through the spine.
-
-    It is a THEOREM, [fix_arg_ind_type_of_inj] in section 17 of
-    PCUICInjectivity.v, from [telescope_chain_app] and validity: the
-    spine is replayed over the declared telescope, cut at the recursive
-    argument's position, and read off as a substitution for the SMASHED outer
-    segment, which is where [check_one_fix] looked.  It stays a hypothesis
-    here because PCUICInjectivity.v depends on this file; section 18 there
-    gives the versions with it discharged. *)
+(** Read the structural argument's declared inductive type through the
+   fixpoint spine. Product injectivity aligns it with the argument typing;
+   [PCUICInjectivity.fix_arg_ind_type_of_inj] supplies the downstream proof. *)
 Definition fix_arg_ind_type : Type :=
   forall Γ mfix idx args a narg fn A,
     unfold_fix mfix idx = Some (narg, fn) ->
@@ -939,7 +750,7 @@ Definition fix_arg_ind_type : Type :=
       × (fix_recursive_inductive mfix idx = Some ind)
       × (Σ ;;; Γ |- a : mkApps (tInd ind u) sp).
 
-(** The second is [no_junk_at_ind] of Conversion/PCUICNoBlock.v (a sort, a
+(** The second is [no_junk_at_ind] of Conversion/Legacy/PCUICNoBlock.v (a sort, a
     product, a lambda and an inductive application do not inhabit an inductive
     type) together with the one shape that file's [elim_scrutinee] leaves
     open here, a COFIXPOINT at an inductive type: [wh_cofix_case] and
@@ -999,94 +810,7 @@ Qed.
 
 End NoBlockObligations.
 
-(* ========================================================================== *)
-(** * 8. What the two obligations of PCUICIotaTyping.v still need             *)
-(*                                                                            *)
-(*  [branch_spine_subst_stmt] and [proj_arg_typing_stmt] are the other two    *)
-(*  clients of this fact, and neither is discharged here.  What separates them*)
-(*  from section 6 is recorded, since it is not the spine.                    *)
-(*                                                                            *)
-(*  [branch_spine_subst_stmt] wants a [subslet] for the BRANCH context, which *)
-(*  is [subst_context (List.rev p.(pparams)) 0] of                            *)
-(*  [expand_lets_ctx (ind_params mdecl) (cstr_args cdecl)] up to the [inds]   *)
-(*  substitution, binder names and the universe instance.  Section 6 produces *)
-(*  a [subslet] for [smash_context [] Δ], with [Δ] the whole telescope,       *)
-(*  parameters included.  Three steps are missing, none of them about which   *)
-(*  constructor is declared:                                                  *)
-(*                                                                            *)
-(*   - splitting the substitution at the parameters, which is upstream's      *)
-(*     [PCUICSpine.spine_subst_smash_app_inv], and identifying the parameter  *)
-(*     half with [p.(pparams)] (section 5's hypothesis gives the LENGTH of the*)
-(*     type's spine, not its entries);                                        *)
-(*   - commuting [smash_context] past that split, upstream's                  *)
-(*     [smash_context_subst] and [expand_lets_smash_context];                 *)
-(*   - UNsmashing: the statement's substitution is [mk_ctx_subst] over the    *)
-(*     branch context, so the let-ins the smashing dropped have to be put back.*)
-(*     This one is DONE: section 5b reads the spine as a [ctx_inst] over      *)
-(*     [List.rev] of the telescope, [cs_ctx_inst] carries it, and             *)
-(*     PCUICCasePredicate.[ctx_inst_context_subst] and [ctx_inst_subslet]     *)
-(*     turn it into the [context_subst] and the [subslet] the statement asks  *)
-(*     for.                                                                   *)
-(*                                                                            *)
-(*  Of the other two, only the IDENTIFICATION was open, and                   *)
-(*  [Conversion/PCUICChainProdInj.ind_telescope_chain_ind_entries] gives the  *)
-(*  entries and the universe instances, not merely the lengths.               *)
-(*  [smash_context_subst] is in Syntax/PCUICClosed.v,                         *)
-(*  [expand_lets_smash_context] and [smash_context_app] in                    *)
-(*  PCUICProjTypeValid.v, and [subslet_app_inv] and [subslet_app] in          *)
-(*  PCUICSubslet.v.                                                           *)
-(*                                                                            *)
-(*  WHAT BLOCKS IT NOW, precisely.  The entries arrive as CONVERSIONS,        *)
-(*  necessarily: a well typed constructor application reaches its ambient type*)
-(*  through [type_Cumul] steps, so its own parameters are only CONVERTIBLE to *)
-(*  [p.(pparams)] and its instance only comparable to [p.(puinst)], never     *)
-(*  equal.  That is the substitution congruence at many holes, and that       *)
-(*  congruence is proved, [Typing/PCUICSubstCongr.typing_subst_congr], at no  *)
-(*  open assumption.                                                          *)
-(*                                                                            *)
-(*  It is not enough, and the reason is the SHAPE of what injectivity gives.  *)
-(*  [ind_telescope_chain_ind_entries] returns [All2 (TChain Γ)] on the        *)
-(*  entries: a CHAIN of conversions per entry, each step at its own type      *)
-(*  index, because [Chain] composes steps that [cumul_Trans] cannot, its      *)
-(*  index being fixed.  [typing_subst_congr] asks for the opposite: its       *)
-(*  [conv_subst] record wants, per variable, ONE conversion at the type the   *)
-(*  telescope prescribes, [((lift0 (S x)) (decl_type decl)).[σ]].  Collapsing  *)
-(*  a chain into one conversion at a prescribed type is uniqueness of types,  *)
-(*  which this branch does not have and which is not in view.                 *)
-(*                                                                            *)
-(*  WHAT WOULD REMOVE IT, and it is not uniqueness of types.  Each SINGLE     *)
-(*  step of the chain gives more than a [TChain] step: [step_ind] obtains a   *)
-(*  [conv_spine], whose entries are compared at the successive domains of     *)
-(*  [idecl.(ind_type)@[u]] under the preceding entries, which is exactly the  *)
-(*  type [conv_subst] prescribes.  So one step already builds a [conv_subst]  *)
-(*  from the declared telescope at that step's instance.  What the chain      *)
-(*  loses is only the COMPOSITION, and the composition can be done at the     *)
-(*  declared telescope instead of at an abstract pair of types: at step [k]   *)
-(*  the comparison happens at [ind_type@[u_k]] under [args_k], and that type  *)
-(*  converts to [ind_type@[u_0]] under [args_0] by                            *)
-(*  [Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr] (the instances *)
-(*  are related, [cmp_universe_instance] at [Conv] being transitive) followed *)
-(*  by [typing_subst_congr] on the induction hypothesis.  One [cumul_Cumul]   *)
-(*  moves the step to the reference type and one [cumul_Trans] composes it.   *)
-(*  No injectivity of [tProd] is needed for this, because the two heads are   *)
-(*  the SAME declared telescope and their products are exposed syntactically. *)
-(*                                                                            *)
-(*  So the next thing to build is a strengthening of [chain_ind_gen] whose    *)
-(*  output is a [conv_subst] over the declared parameter-and-indices          *)
-(*  telescope rather than an [All2 (TChain Γ)], with that record as the       *)
-(*  induction's invariant.  Everything it needs now exists.                   *)
-(*                                                                            *)
-(*  [proj_arg_typing_stmt] is further away still.  Reading the type of one    *)
-(*  entry off the [subslet] of section 6 is [subslet_nth_error]; what that    *)
-(*  gives is the argument's type under the PRECEDING ARGUMENTS, whereas       *)
-(*  [pdecl.(proj_type)] is, by [on_projection], that same type under the      *)
-(*  PRECEDING PROJECTIONS of the scrutinee.  Upstream bridges the two with    *)
-(*  [PCUICInductiveInversion.projection_subslet], which needs the projections *)
-(*  of a constructor application to convert to its arguments, that is exactly *)
-(*  rule [cumul_proj], the rule whose right-hand side [proj_arg_typing_stmt]  *)
-(*  is being asked to retype.  Upstream that is not a circle because the      *)
-(*  conversion there is untyped and subject reduction is proved after it; on  *)
-(*  this branch the two are the same statement, so the bridge has to come from*)
-(*  somewhere else, presumably the eta rule for records that                  *)
-(*  PCUICRecordEta.v already carries.                                         *)
-(* ========================================================================== *)
+(* Constructor-spine inversion supplies the declaration and argument count.
+   Iota and projection typing additionally need parameter substitution,
+   branch-context transport, and identification of instantiated result types;
+   see [PCUICIotaTyping] and [PCUICChainProdInj]. *)

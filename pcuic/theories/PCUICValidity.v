@@ -1,42 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * Validity, as far as this branch reaches.
-
-    Upstream [PCUICValidity.v] proves
-
-      [Theorem validity {Σ} {wfΣ : wf Σ} {Γ t T} : Σ ;;; Γ |- t : T -> isType Σ Γ T]
-
-    by [typing_ind_env].  Five of its sixteen cases rest on files this branch
-    deleted along with the untyped conversion relation ([PCUICArities],
-    [PCUICSpine], [PCUICInductives], and behind them [PCUICConversion],
-    [PCUICConfluence], [Typing/PCUICUnivSubstitutionTyp], ...).  Those five are
-    exactly the cases whose conclusion type is read off a global declaration:
-    [type_Const], [type_Ind], [type_Construct], [type_Case] and [type_Proj].
-
-    This file proves the other ten cases unconditionally, and states the
-    residue as one sub-statement of validity itself,
-
-      [validity_global Σ := forall Γ t T,
-         Σ ;;; Γ |- t : T -> head_global t -> isType Σ Γ T]
-
-    ([head_global] holding exactly of [tConst], [tInd], [tConstruct], [tCase],
-    [tProj], [tPrim]), so that
-
-      [validity_mod : validity_global Σ -> Σ ;;; Γ |- t : T -> isType Σ Γ T]
-
-    is a theorem about one environment, not a family of them.  The hypothesis
-    is not vacuous: it is implied by validity, and it is proved outright here
-    for any environment that declares nothing, which gives the unconditional
-
-      [validity_no_decls : declarations Σ.1 = [] ->
-                           Σ ;;; Γ |- t : T -> isType Σ Γ T].
-
-    Nothing here is admitted and this file declares no axiom; through weakening
-    and substitution it inherits the usual [guard_checking] axioms.
-
-    The two clients named in [PCUICCumulTyping.v], the right halves of
-    [cumul_Lambda] and [cumul_LetIn], are closed at the end of the file from
-    [validity_mod] and nothing else. *)
+(** Validity reduced to the cases whose result types come from global
+   declarations. [validity_mod] combines them with the local typing cases;
+   [PCUICValidityFull] supplies the assembled validity theorem. Longer notes:
+   [proof-commentary.md#pcuicvalidity]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -212,21 +179,9 @@ Definition ValidityCaseStatement (Σ : global_env_ext) : Type :=
                        mdecl idecl ptm brs ->
     isType Σ Γ (mkApps ptm (indices ++ [c])).
 
-(** PROVED, as [PCUICRecordEta.validity_proj_of_telescopes], from the two
-    telescope facts about a record constructor's type that (O10) already
-    assumes and from validity, which is a theorem: a projection's instantiated
-    type is one entry of that telescope, and the walk down it sorts every
-    entry.  Nothing in the development assumes this statement, which is what
-    avoids the circle through [IndParamsStatement].  [PCUICValidityFull] keeps
-    a second route to it, [validity_proj_of_ind_params], from the parameter
-    subslet.
-
-    The one case that carries an INDUCTION HYPOTHESIS, the fourth premise:
-    [isType] of the scrutinee's type.  [typing_ind_env]'s [tProj] case hands
-    exactly that over, at exactly this instance, so an induction whose predicate
-    is plain [isType] can supply it and the case needs no appeal to validity at
-    large.  That is the whole of why this file can stop threading
-    [validity_global] through its own statement. *)
+(** [PCUICRecordEta.validity_proj_of_telescopes] supplies projection-result
+   sorting from the constructor and projection telescope facts, using
+   validity to sort the telescope entries. *)
 Definition ValidityProjStatement (Σ : global_env_ext) : Type :=
   forall Γ p c u mdecl idecl cdecl pdecl args,
     wf_local Σ Γ ->
@@ -287,22 +242,22 @@ Proof.
     eapply has_sort_isType with (s := s2).
     exact (substitution0 hB hu).
 
-  - (* Const, PROVED downstream *)
+  - (* Constant validity; assembled in [PCUICValidityFull]. *)
     intros Σ wfΣ Γ wfΓ cst u decl _ _ hdecl hcu.
     exact (hConst Σ wfΣ Γ cst u decl wfΓ hdecl hcu).
 
-  - (* Ind, PROVED downstream *)
+  - (* Inductive validity; assembled in [PCUICValidityFull]. *)
     intros Σ wfΣ Γ wfΓ ind u mdecl idecl isdecl _ _ hcu.
     exact (hInd Σ wfΣ Γ ind u mdecl idecl wfΓ isdecl hcu).
 
-  - (* Construct, PROVED downstream *)
+  - (* Constructor validity; assembled in [PCUICValidityFull]. *)
     intros Σ wfΣ Γ wfΓ ind i u mdecl idecl cdecl isdecl _ _ hcu.
     exact (hConstruct Σ wfΣ Γ ind i u mdecl idecl cdecl wfΓ isdecl hcu).
 
   - (* Case *)
     intros Σ wfΣ Γ wfΓ ci p c brs indices ps mdecl idecl isdecl.
     intros _ _ hnpars hpctx predctx hwfp hcu hwfpctx pret _ _ helim hrel
-           hctxinst hc _ hcofin ptm hwfbrs hbrs hnoprojs.
+           hctxinst hc _ hcofin ptm hwfbrs hbrs hnoprojs hpinds.
     refine (hCase Σ wfΣ Γ ci p c brs indices ps mdecl idecl wfΓ isdecl pret hc
               _ _).
     + (* case_side_conditions *)
@@ -399,7 +354,7 @@ Proof.
   - (* Case *)
     intros Σ wfΣ Γ wfΓ ci p c brs indices ps mdecl idecl isdecl.
     intros _ _ hnpars hpctx predctx hwfp hcu hwfpctx pret _ _ helim hrel
-           hctxinst hc _ hcofin ptm hwfbrs hbrs hnoprojs gv.
+           hctxinst hc _ hcofin ptm hwfbrs hbrs hnoprojs hpinds gv.
     refine (gv Γ (tCase ci p c brs) _ _ eq_refl).
     eapply type_Case; [ exact isdecl | exact pret | exact hc | | ].
     + (* case_side_conditions *)

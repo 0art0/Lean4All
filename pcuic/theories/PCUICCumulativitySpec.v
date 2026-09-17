@@ -122,55 +122,29 @@ Definition is_irrelevant (typing : forall (Σ:global_env_ext) (Γ : context), te
   (Σ : global_env_ext) Γ A :=
   ∑ s, typing Σ Γ A (tSort s) * isSortRel s Irrelevant.
 
-(** [bctx] is the context stored in the generated branches, and must be the
-    *uninstantiated* constructor branch context: [on_free_vars] and [wf_branch]
-    require every [bcontext] to be closed under the parameters.  [ctx] is the
-    context the de Bruijn indices refer to, which is the instantiated one.  The
-    two have the same length, so the index arithmetic is the same for both.
-
-    [ctx_args] is the suffix of [ctx] that is still to be projected, so the
-    declaration being treated sits at position [#|ctx| - S #|ctx_args|] of
-    [ctx], and that is the index its branch body returns: an index in the
-    *unsmashed* context, which is what a branch of a [tCase] on [ctx] binds.
-
-    A let-declaration gets no projection of its own.  It is not a component of
-    the scrutinee: its value is determined by the assumptions around it, and
-    [expand_lets] has already replaced it in the branch body [iota_red]
-    substitutes into.  So the list holds exactly one entry per assumption, its
-    [i]-th entry projecting the [i]-th entry of [smash_context [] ctx_args],
-    and its length is [context_assumptions ctx_args]
-    ([make_projections_length]).
-
-    That is also why the return predicate substitutes into
-    [expand_lets ctx_args (decl_type d)] and not into [decl_type d] itself: the
-    type of the declaration lives in [ctx_args], [expand_lets] moves it to
-    [smash_context [] ctx_args], and [proj_list] is precisely a substitution
-    for that smashed context.  On a let-free [ctx_args], [expand_lets] is the
-    identity. *)
-Fixpoint make_projections ci c pparams puinst pcontext (bctx ctx ctx_args : context) :=
+(** [bctx] stores the uninstantiated branch context; indices refer to the
+   instantiated [ctx]. Emit one projection per assumption, skipping lets.
+   Expand lets in each field type before substituting the preceding
+   projections. Longer notes: [proof-commentary.md#pcuiccumulativityspec]. *)
+Fixpoint make_projections ci c pparams pindices puinst pcontext (bctx ctx ctx_args : context) :=
   match ctx_args with
   | [] => []
   | d :: ctx_args =>
-    let proj_list := make_projections ci c pparams puinst pcontext bctx ctx ctx_args in
+    let proj_list := make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args in
     match d.(decl_body) with
     | Some _ => proj_list
     | None =>
-      (* The result is a term of the ambient context, but it is placed as
-         [preturn], which map_predicate_shift traverses under #|pcontext|
-         binders, so it must be lifted.  This also makes the motive constant,
-         which is what a projection encoded as a match needs: its result type
-         must not depend on the scrutinee.  Without the lift no commutation
-         lemma for rename or inst is statable at all, since proj_list then
-         occurs at two binder depths. *)
+      (* Lift the ambient result type under [pcontext] to obtain a constant
+         motive at the correct binder depth. *)
       let Tsubst := lift0 #|pcontext|
                       (subst0 proj_list (expand_lets ctx_args d.(decl_type))) in
-      tCase ci (mk_predicate pparams puinst pcontext Tsubst) c
+      tCase ci (mk_predicate pparams pindices puinst pcontext Tsubst) c
         [mk_branch bctx (tRel (#|ctx| - (S #|ctx_args|)))] :: proj_list
     end
   end.
 
-Lemma make_projections_length ci c pparams puinst pcontext bctx ctx ctx_args :
-  #|make_projections ci c pparams puinst pcontext bctx ctx ctx_args| =
+Lemma make_projections_length ci c pparams pindices puinst pcontext bctx ctx ctx_args :
+  #|make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args| =
   context_assumptions ctx_args.
 Proof.
   induction ctx_args as [|[na [b|] ty] ctx_args ih]; cbn; auto.
@@ -181,10 +155,10 @@ Qed.
     Bruijn index of the branch body, so a context of the same length may be put
     in its place.  Both the renaming and the instantiation commutation lemmas
     need this to bring the [ctx] and [ctx_args] arguments back in step. *)
-Lemma make_projections_ctx_length ci c pparams puinst pcontext bctx ctx ctx' ctx_args :
+Lemma make_projections_ctx_length ci c pparams pindices puinst pcontext bctx ctx ctx' ctx_args :
   #|ctx| = #|ctx'| ->
-  make_projections ci c pparams puinst pcontext bctx ctx ctx_args =
-  make_projections ci c pparams puinst pcontext bctx ctx' ctx_args.
+  make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args =
+  make_projections ci c pparams pindices puinst pcontext bctx ctx' ctx_args.
 Proof.
   intros h. induction ctx_args as [|[na [b|] ty] ctx_args ih]; cbn.
   - reflexivity.
@@ -227,7 +201,7 @@ Qed.
 Lemma make_projections_case_branch_length ind mdecl idecl cdecl p br ptm ci_br x :
   eq_context_upto_names br.(bcontext) (cstr_branch_context ind mdecl cdecl) ->
   let cbty := case_branch_type ind mdecl idecl p br ptm 0 cdecl in
-  let get_proj y := List.rev (make_projections ci_br y p.(pparams) p.(puinst)
+  let get_proj y := List.rev (make_projections ci_br y p.(pparams) p.(pindices) p.(puinst)
                        p.(pcontext) (cstr_branch_context ind mdecl cdecl)
                        cbty.1 cbty.1) in
   #|get_proj x| = context_assumptions br.(bcontext).
@@ -382,7 +356,10 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
        stuck [x] is convertible to its branch instantiated with those
        projections, which weak head reduction does not compute.  The branch
        on the projections is always available instead. *)
-    (no_projs : idecl.(ind_projs) = []).
+    (no_projs : idecl.(ind_projs) = [])
+    (* The indices are part of the syntax of the match, as for Lean's
+       recursors, and they are the ones the scrutinee is typed at. *)
+    (indices_eq : p.(pindices) = indices).
 
 Variant case_branch_typing `{checker_flags} wf_local_fun typing Σ Γ (ci:case_info) p ps mdecl idecl ptm  brs :=
 | case_branch_info
@@ -428,12 +405,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     typing Σ Γ t A ->
     Σ ;;; Γ ⊢ t ≤s[pb] t : A
 
-(* type conversion: the judgement must be closed under conversion of the type,
-   exactly as typing is via type_Cumul.  Without it cumulSpec0 is not stable
-   under type_Cumul, and any induction over typing whose motive is a cumulSpec0
-   statement at a fixed type index gets stuck there.  Cf. [conv] of
-   https://github.com/CoqHott/logrel-mltt Definition/Typed.agda:
-     conv : Γ ⊢ t ≡ u ∷ A ^ r -> Γ ⊢ A ≡ B ^ r -> Γ ⊢ t ≡ u ∷ B ^ r *)
+(* Close conversion under a change of type, matching [type_Cumul]. *)
 | cumul_Cumul : forall t u A B s,
     Σ ;;; Γ ⊢ t ≤s[pb] u : A ->
     typing Σ Γ B (tSort s) ->
@@ -447,29 +419,9 @@ Inductive cumulSpec0 {cf : checker_flags}
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    (* Inductive cumulativity is deliberately NOT available: the instances are
-       compared POSITIONWISE at [Conv], exactly as in [cumul_Const], and not
-       through the declaration's variance.  Lean, whose type theory this
-       development targets, has no cumulative inductives, so the feature is
-       out of scope.  Comparing through the variance would also be UNSOUND
-       here: [A] is pinned by typing the left side only, while a
-       variance-related [u'] gives the right side a different type.  [u']
-       still needs its own consistency, for the reason recorded at
-       [cumul_Const]: [cmp_universe_instance] does not syntactically give
-       declaredness of its levels.
-
-       There is NO ARGUMENT SPINE, and the rule mirrors [type_Ind] exactly.  A
-       spine would serve ONLY to carry inductive cumulativity, where the
-       declaration's variance relates [mkApps (tInd i u) args] to
-       [mkApps (tInd i u') args'] directly, at once, so that the rule has to
-       see the whole application.  With the variance ruled out a spine is not
-       merely idle but harmful: the list [typs] is tied to the inductive's
-       telescope by no premise at all, and the type [A] of the conclusion has
-       to be supplied by a typing premise on the left-hand side, which leaves
-       the right-hand side untypeable without inversion onto an inductive
-       spine.  Argument comparisons are spelled by iterated [cumul_App]
-       instead, which threads the domain and codomain of each [tProd] and so
-       pins every intermediate type by construction. *)
+    (* Compare instances pointwise at [Conv]; inductive cumulativity is
+       excluded. Both instances must be consistent. Compare arguments
+       separately with [cumul_App], which tracks their dependent types. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
     Σ ;;; Γ ⊢ tInd i u ≤s[pb] tInd i u' : idecl.(ind_type)@[u]
@@ -478,20 +430,9 @@ Inductive cumulSpec0 {cf : checker_flags}
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    (* As in [cumul_Ind], the instances are compared positionwise at [Conv]
-       rather than through the declaration's variance.  [u'] still needs its
-       own consistency: [cmp_universe_instance] does not syntactically give
-       declaredness of its levels, and [consistent_instance]'s first conjunct
-       is exactly that syntactic check, so without this premise the right-hand
-       side could be untypeable at any type.
-
-       There is NO ARGUMENT SPINE here either, for the same reason as at
-       [cumul_Ind]: one would carry inductive cumulativity and nothing else.
-       The rule mirrors [type_Construct], concluding at
-       [type_of_constructor mdecl cdecl (i, k) u], which is a CLOSED form, so
-       the right-hand side is typed by [type_Construct] at [u'] followed by
-       [type_Cumul] with no inversion anywhere.  Arguments are compared by
-       iterated [cumul_App]. *)
+    (* As for [cumul_Ind], require pointwise instance equality and
+       consistency of both instances. The bare constructor has its declared
+       type; [cumul_App] handles arguments. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
     Σ ;;; Γ ⊢ tConstruct i k u ≤s[pb] tConstruct i k u'
@@ -530,16 +471,8 @@ Inductive cumulSpec0 {cf : checker_flags}
        Sort-pinned at the same [s] as the premise below, as in cumul_Prod. *)
     lift_typing typing Σ Γ (j_vass_s na ty s) ->
     Σ ;;; Γ ⊢ ty ≤s[Conv] ty' : tSort s ->
-    (* The CODOMAIN is sorted.  This goes BEYOND mirroring [type_Lambda],
-       which does not sort its codomain, and that is a deliberate departure:
-       without it the right half of this case in
-       [PCUICCumulTyping.cumulSpec0_typing] cannot retype [tLambda na' ty' t']
-       at [tProd na ty codom], the sort of that product being exactly what is
-       missing, and [cumul_Lambda_right] of PCUICValidity.v takes precisely
-       this premise.  The price is paid in Typing/PCUICUnivInstanceCongr.v,
-       which has to rebuild this rule out of [type_Lambda]'s premises and
-       therefore needs validity.  What is bought is a SMALLER specification,
-       hence an easier specification-implies-algorithm direction. *)
+    (* Sorting the codomain supplies the product sort needed to type the
+       right-hand lambda at the left-hand product type. *)
     typing Σ (Γ ,, vass na ty) codom (tSort s2) ->
     Σ ;;; Γ ,, vass na ty ⊢ t ≤s[Conv] t' : codom ->
     Σ ;;; Γ ⊢ tLambda na ty t ≤s[pb] tLambda na' ty' t' : tProd na ty codom
@@ -579,19 +512,10 @@ Inductive cumulSpec0 {cf : checker_flags}
                          typing Σ Γ ci p ps mdecl idecl indices predctx ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-    (* The FOUR MIRROR premises, at the RIGHT-hand predicate [p'].  They go
-       beyond mirroring [type_Case], and they are exactly the four
-       [cn_Case] of Conversion/PCUICAlgoConv.v already carries, for the
-       reason its design note gives: without them the primed side is never
-       typed, so the right half of case 13 in
-       [PCUICCumulTyping.cumulSpec0_typing] has to transport
-       [case_side_conditions] and [case_branch_typing] from [p] to [p'] along
-       the predicate conversion, which is most of (G8).  With them that half
-       is [type_Case] at [p'] plus the retyping of [c'] at the [p'] spine and
-       one [type_Cumul], and (G8) shrinks to those two.  The SCRUTINEE mirror
-       is deliberately NOT here: it would be subject reduction at the
-       scrutinee for (O2), whose [wh_case] case builds this rule, and that is
-       a fact (O2) does not need today. *)
+    (* The right predicate's side conditions and branch typings let the
+       presupposition proof rebuild [type_Case] on that side. Scrutinee
+       retyping and conversion of the result type remain separate
+       obligations. *)
     typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
     case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                          typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
@@ -605,15 +529,8 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     #|args| = ind_npars mdecl ->
-    (* The CONCLUSION TYPE is sorted.  Like [cumul_Lambda]'s and
-       [cumul_LetIn]'s codomain premises this goes beyond mirroring
-       [type_Proj], which does not sort the projection's instantiated type,
-       and for the same reason: the right half of this case in
-       [PCUICCumulTyping.cumulSpec0_typing] retypes [tProj p c'] along a
-       substitution congruence, and both [type_Cumul]'s second premise and
-       the congruence (G5) want that sort.  The premise is free at every
-       construction site except the ones that already carry validity, where it
-       is free too. *)
+    (* Sorting the instantiated projection type supports substitution
+       congruence and the final [type_Cumul] on the right-hand projection. *)
     typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
     Σ ;;; Γ ⊢ tProj p c ≤s[pb] tProj p c' : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
@@ -662,14 +579,8 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_beta : forall na A t a B sB,
     lift_typing typing Σ Γ (j_vass na A) ->
     typing Σ (Γ ,, vass na A) t B ->
-    (* The CODOMAIN is sorted.  This is what [type_App] needs to retype the
-       redex, in the shape [Σ ;;; Γ |- tProd na A B : tSort _], and it is the
-       only thing the presupposition proof of PCUICCumulTyping.v was using
-       validity for on this side.  There is no [type_*] rule that produces a
-       redex, so nothing has to rebuild this rule out of a typing derivation
-       and the premise is free at every construction site.  The CONGRUENCES
-       cannot be enriched the same way, since a [type_*] rule does have to
-       rebuild them. *)
+    (* Sorting the codomain supplies the product sort required by [type_App]
+       to type the beta redex. *)
     typing Σ (Γ ,, vass na A) B (tSort sB) ->
     typing Σ Γ a A ->
     Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤s[pb] t {0 := a} : B {0 := a}
@@ -718,28 +629,9 @@ Inductive cumulSpec0 {cf : checker_flags}
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    (* SINGLETON ELIMINATION, and the rule is UNSOUND without it.  The
-       right-hand side projects the constructor's arguments out of the
-       scrutinee with [make_projections], each projection a [tCase] at
-       [Irrelevant] whose motive is the projected argument's own type, and
-       [type_Case] types such a projection only under
-       [case_side_conditions], which carries
-       [is_allowed_elimination idecl.(ind_kelim)] at that motive's sort.
-       [is_irrelevant] above is about the SCRUTINEE's type, so it pins
-       [idecl]'s own sort and says nothing about its constructor's argument
-       types; an inductive in [sProp] with one constructor taking an argument
-       in [sType] has [ind_kelim = IntoProp], a case on it into an [sProp]
-       motive type checks, and that argument's projection cannot be typed at
-       all.
-
-       Stated as "every sort is allowed" rather than as
-       [ind_kelim = IntoAny] so that it is usable where it is needed, which is
-       at one motive sort at a time.  For an inductive in [sProp] the two are
-       the same condition: [check_ind_sorts] asks
-       [allowed_eliminations_subset ind_kelim (elim_sort_prop_ind ...)], and
-       [elim_sort_prop_ind] is [IntoAny] exactly when the inductive is empty
-       or is a SINGLETON whose constructor's arguments are all propositional.
-       That is also exactly when projecting a proof's fields is sound. *)
+    (* Require singleton elimination into every sort: [make_projections]
+       matches on the scrutinee at each constructor field's type. Irrelevance
+       of the scrutinee alone does not permit these eliminations. *)
     (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     is_irrelevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) -> 
@@ -750,28 +642,14 @@ Inductive cumulSpec0 {cf : checker_flags}
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    (* At [Conv], not at the [pb] of the conclusion.  This rule is a REDUCTION
-       rule: it says the match reduces to its single branch, and the premise
-       is the side condition that the return type and the branch type agree,
-       not a place where cumulativity is being used.  Carried at [pb] it
-       would not line up with [PCUICReduction.red_iota_irrel], which carries
-       it at [Conv], and closing the right half of this rule's validity would
-       then need that mismatch as a standing assumption. *)
+    (* The reduction guard compares the return and branch types at [Conv],
+       independently of the conclusion's comparison mode. *)
     Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[Conv] cbty.2 : tSort s ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    (* One projection per *assumption* of the branch context, and no let-free
-       restriction: its length is [context_assumptions br.(bcontext)]
-       ([make_projections_case_branch_length]), which is exactly the number of
-       terms [iota_red 0] consumes.
-
-       The [List.rev] is the argument order.  [make_projections] emits the
-       projections in context order, the innermost (most recently bound)
-       assumption first, which is the order the return predicates substitute
-       them in; [iota_red] reverses the list it is given, so what it must be
-       given is the constructor-application order, outermost argument first,
-       exactly as [cumul_iota_rel] hands it [args].  Without the [List.rev] the
-       branch body would receive its arguments backwards. *)
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+    (* Emit one projection per assumption, including in contexts with lets.
+       Reverse the projections from context order to constructor-argument
+       order because [iota_red] reverses its input before substitution. *)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
@@ -781,13 +659,9 @@ Inductive cumulSpec0 {cf : checker_flags}
 
 (** Fix unfolding, with guard *)
 | cumul_fix : forall mfix idx args narg fn arg Targ T,
-    (* Only unfold a fixpoint whose STRUCTURAL ARGUMENT has a relevant type.
-       [T], the type of the fixpoint application itself, is the WRONG type to
-       ask relevance of: what decides whether the recursive call may fire is
-       the argument being matched on, exactly as [cumul_iota_rel] asks it of
-       the scrutinee.  Asking it of [T] would also make the rule undecidable
-       in practice, [T] not being determined by the redex, and it is the
-       premise that would block (O2). *)
+    (* Unfold only when the structural argument's type is relevant; the
+       result type of the fixpoint application does not determine whether
+       recursion may proceed. *)
     typing Σ Γ (mkApps (tFix mfix idx) args) T ->
     unfold_fix mfix idx = Some (narg, fn) ->
     is_constructor narg args = true ->
@@ -871,43 +745,10 @@ Notation " Σ ⊢ Γ =s Δ " := (@cumul_pb_context _ Conv Σ Γ Δ) (at level 50
 Lemma cumul_spec_refl {cf:checker_flags} typing Σ Γ pb t T : typing Σ Γ t T -> cumulSpec0 typing Σ Γ pb t t T.
 Proof. intro; constructor 3; eauto. Qed.
 
-(* ------------------------------------------------------------------------- *)
-(* Induction principles for the *typed* [cumulSpec0].                          *)
-(*                                                                            *)
-(*   [cumulSpec0_ind_all]  (non-dependent motive)        ** RECOMMENDED **     *)
-(*   [convSpec0_ind_all]   (Conv-specialised, derived from the former)         *)
-(*   [cumulSpec0_rect]     (fully dependent motive)                            *)
-(*                                                                            *)
-(* [Local Unset Elimination Schemes.] is in force above, so [cumulSpec0] has   *)
-(* no generated eliminator at all -- [destruct] still works (it builds the     *)
-(* case analysis on the fly), which is all the proofs below need.             *)
-(*                                                                            *)
-(* NB.  [Scheme All for cumulSpec0.] is *not* what is wanted here: it would    *)
-(* demand predicates on [checker_flags], [global_env_ext], [context],          *)
-(* [conv_pb] and a lifting of the [typing] parameter; it is the unary          *)
-(* parametricity translation, not an induction principle.  Same reason         *)
-(* [All3_dep] rather than [All3_all] is used for the nested premises.          *)
-(* ------------------------------------------------------------------------- *)
-
-(* ========================================================================= *)
-(* [cumulSpec0_ind_all] -- NON-DEPENDENT motive.  ** RECOMMENDED **           *)
-(*                                                                            *)
-(*  Motive:  P : context -> conv_pb -> term -> term -> term -> Type            *)
-(*                                                                            *)
-(*  Conventions (the same as [typing_ind_env], PCUICTyping.v):                 *)
-(*   - each *direct* recursive premise is handed over twice: the derivation    *)
-(*     and its induction hypothesis;                                           *)
-(*   - each *nested* recursive premise is handed over once, at the conjoined   *)
-(*     relation [fun Δ t u A => cumulSpec0 .. Δ Conv t u A × P Δ Conv t u A],  *)
-(*     using the very same combinators [All3] / [cumul_predicate] /            *)
-(*     [cumul_branches] / [cumul_mfixpoint].  (This is [Prop_conj typing P Σ]  *)
-(*     from PCUICTyping.v transposed to the 4-ary relation.)  Keeping the      *)
-(*     pair together matters for [cumul_mfixpoint], whose element is a Σ-type: *)
-(*     the sort [s] must be shared by the derivation and the IH.               *)
-(*   - hypotheses are in DECLARATION ORDER, which is the order [destruct]      *)
-(*     produces the goals in.                                                  *)
-(*   - non-recursive side conditions are passed through verbatim.              *)
-(* ========================================================================= *)
+(* [cumulSpec0_ind_all] supplies each direct recursive premise with its
+   induction hypothesis and pairs them under nested relations. Constructor
+   hypotheses follow declaration order. Use [convSpec0_ind_all] for [Conv]
+   and [cumulSpec0_rect] when the motive depends on the derivation. *)
 
 Section CumulSpec0IndAll.
   Context {cf : checker_flags}.
@@ -1160,7 +1001,7 @@ Section CumulSpec0IndAll.
         P (Γ ,,, cbty.1) Conv
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-        let get_proj x := List.rev (make_projections ci_br x p.(pparams)
+        let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices)
                             p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                             cbty.1 cbty.1) in
@@ -1400,20 +1241,8 @@ Section CumulSpec0IndAll.
 
 End CumulSpec0IndAll.
 
-(* ========================================================================= *)
-(* [convSpec0_ind_all] -- the Conv-specialised principle.                     *)
-(*                                                                            *)
-(* Worth having?  Marginally, but it is cheap: every recursive premise of      *)
-(* every constructor is either at [Conv] or at the *same* [pb] as its          *)
-(* conclusion (Trans pb/pb, Sym Conv, Ind/Construct Conv, App pb+Conv, Lambda  *)
-(* Conv, Prod Conv+pb, LetIn Conv, Case Conv, Proj Conv, Fix/CoFix Conv,       *)
-(* iota_irrel pb, eta_fun Conv, eta_record Conv), so a [Conv]-rooted           *)
-(* derivation is at [Conv] throughout.  The gain over just using [cumulSpec0_ind_all]     *)
-(* pb-ignoring motive is that the *side conditions* specialise too:            *)
-(* [compare_sort Σ Conv], [compare_universe Σ Conv], ... instead of the       *)
-(* [pb]-generic ones.  It is derived from the above by instantiating the motive *)
-(*    fun Γ pb t u A => (pb = Conv -> P Γ t u A).                              *)
-(* ========================================================================= *)
+(* Specialize [cumulSpec0_ind_all] to [Conv] throughout, including universe
+   side conditions. *)
 
 Section ConvSpec0IndAll.
   Context {cf : checker_flags}.
@@ -1665,7 +1494,7 @@ Section ConvSpec0IndAll.
         P (Γ ,,, cbty.1)
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-        let get_proj x := List.rev (make_projections ci_br x p.(pparams)
+        let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices)
                             p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                             cbty.1 cbty.1) in
@@ -1859,23 +1688,9 @@ Section ConvSpec0IndAll.
 
 End ConvSpec0IndAll.
 
-(* ========================================================================= *)
-(* [cumulSpec0_rect] -- FULLY DEPENDENT motive.                               *)
-(*                                                                            *)
-(*   P : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Type             *)
-(*                                                                            *)
-(*  Trick that keeps this manageable: the motive is applied to the constructor *)
-(*  application, which determines all five of [Γ pb t u A], so every           *)
-(*  conclusion is written [P _ _ _ _ _ (<ctor> ...)].  No index expression is  *)
-(*  ever repeated, and that repetition is what makes such a principle rot.     *)
-(*                                                                            *)
-(*  RECOMMENDATION: use [cumulSpec0_ind_all] unless you genuinely need to      *)
-(*  compute over the derivation.  It costs you [All3_dep] /                    *)
-(*  [cumul_predicate_dep] / [cumul_branches_dep] / [cumul_mfixpoint_dep] in    *)
-(*  every statement, and projections ([.1], [.π1]) instead of pattern          *)
-(*  matching in the nested premises.  For "cumulSpec0 ... -> X" goals -- what  *)
-(*  this development wants -- the non-dependent motive above is enough.        *)
-(* ========================================================================= *)
+(* The fully dependent eliminator applies its motive to each constructor
+   application. Prefer [cumulSpec0_ind_all] when the result does not depend
+   on the derivation itself. *)
 
 Section CumulSpec0Rect.
   Context {cf : checker_flags}.
@@ -2399,15 +2214,9 @@ Definition cumulSpec0_ind {cf : checker_flags} typing Σ
   (P : forall Γ pb t u A, @cumulSpec0 cf typing Σ Γ pb t u A -> Prop)
   := @cumulSpec0_rect cf typing Σ P.
 
-(* The three principles are registered, so that plain [induction H] on a
-   [cumulSpec0] hypothesis resolves to [cumulSpec0_ind] properly rather than
-   through the by-name eliminator lookup deprecated in Rocq 9.2 (which warns
-   "Found unregistered eliminator ... Use \"Register Scheme\" with it instead"
-   at every call site).  Registration does not disturb [induction] /
-   [destruct]: both produce the same 29 goals with the same hypotheses.
-   Note that [induction H using (cumulSpec0_ind_all typing Σ P)] does NOT work
-   ("Cannot recognize an induction scheme"), exactly as for [typing_ind_env];
-   use [revert ...; apply (cumulSpec0_ind_all typing Σ P)] instead. *)
+(* Register the eliminators for [induction]. To use the non-dependent
+   principle explicitly, [revert] the indices and [apply cumulSpec0_ind_all];
+   [induction ... using] does not recognize its shape. *)
 Register Scheme cumulSpec0_rect as rect_dep for cumulSpec0.
 Register Scheme cumulSpec0_ind  as ind_dep  for cumulSpec0.
 Register Scheme cumulSpec0_rec  as rec_dep  for cumulSpec0.

@@ -1,43 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The [type_Construct] case of validity.
-
-    [PCUICValidity.v] parks five of the sixteen typing rules behind the
-    hypothesis [validity_global], exactly the rules whose conclusion type is
-    read off a global declaration.  This file closes one of them,
-
-      [validity_Construct : wf_local Σ Γ ->
-                            declared_constructor Σ (ind, i) mdecl idecl cdecl ->
-                            consistent_instance_ext Σ (ind_universes mdecl) u ->
-                            isType Σ Γ (type_of_constructor mdecl cdecl (ind, i) u)].
-
-    Upstream this is the [type_Construct] case of [PCUICValidity.validity], and
-    the corollary [PCUICInductiveInversion.declared_constructor_valid_ty].  The
-    argument is the same one, and it needs nothing from the deleted files:
-
-    - [on_declared_constructor] gives [on_constructor], whose [on_ctype] types
-      [cstr_type cdecl] in [arities_context (ind_bodies mdecl)] and in the
-      environment [(Σ.1, ind_universes mdecl)];
-    - [typing_subst_instance_decl] of [Typing/PCUICUnivSubstitutionTyp.v] moves
-      that to [Σ] at the instance [u] (upstream packages this as
-      [PCUICContexts.instantiate_minductive], a file not on this branch, so it
-      is reproved here as [instantiate_minductive]);
-    - [substitution] of [PCUICSubstitution.v] then substitutes the inductive
-      definitions for the arities context, which is exactly what
-      [type_of_constructor] does, along a [subslet] for [inds];
-    - [weaken_ctx] of [Typing/PCUICWeakeningTyp.v] moves the result from the
-      empty context to [Γ].
-
-    The [subslet] for [inds] is upstream's [PCUICArities.subslet_inds], another
-    file not on this branch.  It is reproved here (section 1) in a slightly
-    different way: upstream reads the typing of each [tInd] off
-    [on_declared_minductive], whereas [type_Ind] gives it directly from the
-    declaration, so no inductive-goodness data is needed at all.
-
-    This file has to sit after [Typing/PCUICUnivSubstitutionTyp.v] in the build
-    order, which is well after [PCUICValidity.v]; the parent statement is
-    assembled elsewhere.
-
-    Nothing here is admitted and this file declares no axiom. *)
+(** Validity of constructor types. Instantiate the declared constructor
+   typing, substitute the inductive bodies for the arities context, and
+   weaken into the ambient context. Longer notes:
+   [proof-commentary.md#pcuicvalidityctor]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.

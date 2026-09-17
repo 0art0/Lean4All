@@ -26,9 +26,9 @@ Proof.
   - by rewrite IHt1 IHt2 shiftnP_shiftn.
   - by rewrite IHt1 IHt2 IHt3 shiftnP_shiftn.
   - by rewrite IHt1 IHt2.
-  - destruct X as (IHpar&ctx&IHret).
+  - destruct X as (IHpar&IHind&ctx&IHret).
     f_equal.
-    1: erewrite forallb_map, All_forallb_eq_forallb ; tea ; eauto.
+    1: f_equal; erewrite forallb_map, All_forallb_eq_forallb ; tea ; eauto.
     f_equal.
     1: by rewrite IHret shiftnP_shiftn.
     f_equal.

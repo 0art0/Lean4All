@@ -9,48 +9,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
 Local Open Scope type_scope.
 Import MRMonadNotation.
 
-(* ========================================================================== *)
-(** * The open statements the TYPING layer needs                              *)
-(*                                                                            *)
-(*  This is the upstream half of the census.  Conversion/PCUICOpenStatements.v *)
-(*  holds the statements of the algorithmic layer and requires this file, so   *)
-(*  the two together are the whole inventory and neither restates the other.   *)
-(*                                                                            *)
-(*  The split is forced by build order and nothing else: PCUICCumulTyping.v    *)
-(*  and PCUICWhredSR.v need these statements, and the algorithmic statements   *)
-(*  file sits far downstream of them, since it mentions the four judgements.   *)
-(*  Putting these nine here is what lets every consumer NAME the obligation    *)
-(*  it depends on instead of writing it out again, which is what              *)
-(*  PCUICWhredSR.v and PCUICIotaTyping.v were each doing by hand.              *)
-(*                                                                            *)
-(*  (G1), validity, needs no statement here: it already has a name,            *)
-(*  [validity_global] of PCUICValidity.v, and is itself open modulo its own    *)
-(*  residue at the five global heads.                                         *)
-(*                                                                            *)
-(*  All nine are REDUCTIONS in the sense of the census: each is strictly       *)
-(*  smaller than the theorem it serves, being that one rule's right-hand side  *)
-(*  retyped under exactly that rule's own premises, rather than the theorem    *)
-(*  restricted to a case.                                                     *)
-(* ========================================================================== *)
-
-(** (G2a) to (G2e).  The five right halves whose right-hand side is a reduct
-    of the left-hand side, one field each.
-
-    One field of subject reduction for a step of [red1] would cover all
-    five, and would be far more than any of them needs: [red1] also has
-    beta, zeta, delta, eta and every congruence, and none of those arises
-    here.  Each field below asks only that THIS rule's right-hand side has
-    the type its left-hand side has, under exactly this rule's own premises,
-    so what is missing is visible per rule rather than hidden behind one
-    theorem.
-    Note also that no conversion step is involved in any of them: the type
-    index is literally the same on both sides, so [cumul_Cumul] is of no use
-    and the content is entirely the retyping. *)
-
-(** (G2a) Iota.  The branch body, substituted, has the type the whole case
-    has.  [case_branch_typing] types [br.(bbody)] at [(case_branch_type ...).2]
-    in the branch context, so this is a substitution and spine obligation,
-    not an inversion one. *)
+(* Named retyping obligations shared by the typing and conversion layers. The
+   first asks for typing of the iota reduct, obtained by substituting
+   constructor arguments into the typed branch. Longer notes:
+   [proof-commentary.md#pcuicopenstatementscore]. *)
 Definition IotaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ci mdecl idecl c ui args p ps brs br indices,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -76,7 +38,7 @@ Definition IotaIrrelRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Ty
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
   let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
   let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-  let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+  let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                       p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                       cbty.1 cbty.1) in
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -124,18 +86,9 @@ Definition ProjRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
   Σ ;;; Γ |- arg : T.
 
-(** (G4) Typed conversion is a congruence for substitution, at one hole.
-    This is the rule [cumulSpec0] does not have and that [cumul_Cumul]
-    cannot manufacture; it is the whole of what case 9 ([cumul_App], right)
-    is missing, the rest of that half being [type_App], [substitution0] and
-    [PCUICValidity.inversion_Prod_codom]. *)
-(** PROVED, in Typing/PCUICSubstCongr.v: [conv_subst0_statement].  The hole
-    is the LAST variable, so the substitution is a beta redex, and the
-    statement follows from [cumul_beta] at [u] and at [u'], [cumul_App] on
-    the common head [tLambda na A B], and [cumul_Trans].  The two TYPING
-    premises are what [cumul_beta] asks for, mirroring [type_App]; both call
-    sites sit inside an induction that has just produced them.  It is kept
-    here, named, because the census reads this file. *)
+(** One-hole substitution congruence, proved by
+   [PCUICSubstCongr.conv_subst0_statement] using beta conversion on both
+   sides and application congruence. *)
 Definition ConvSubst0Statement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ na A B s u u',
   Σ ;;; Γ ,, vass na A |- B : tSort s ->
@@ -144,29 +97,9 @@ Definition ConvSubst0Statement {cf : checker_flags} (Σ : global_env_ext) : Type
   cumulSpec0 typing Σ Γ Conv u u' A ->
   cumulSpec0 typing Σ Γ Conv (B {0 := u}) (B {0 := u'}) (tSort s).
 
-(** (G5) The same congruence in the shape case 14 ([cumul_Proj], right)
-    needs it: the projection's type is substituted with the scrutinee and
-    the reversed parameter spine, and only the scrutinee moves.  It is a
-    separate statement from (G4) because the hole is under the spine rather
-    than at the end. *)
-(** REDUCED, in Typing/PCUICSubstCongr.v, to [IndParamsStatement] alone, by
-    [conv_subst_proj_of_ind_params]: [subst_app_simpl] peels the scrutinee off
-    the front of the list, which leaves (G4) at the projection's type with the
-    parameters in, and typing THAT under the record binder is
-    [PCUICValidityProj.proj_type_under_record_binder].  So (G5) costs no open
-    statement of its own: it rests on the parameter subslet, which is what
-    [PCUICValidityFull.validity_proj_of_ind_params] rests on too.
-
-    Three changes to the shape, all forced by that proof and all free at the
-    two call sites, which are the [cumul_Proj] cases of
-    [PCUICCumulTyping.cumulSpec0_typing] and [PCUICWhredSR.whred1_sr].  The
-    type is the DECLARATION's [proj_type], not an arbitrary [pty], since only
-    the declaration's own type is typed under the record binder.  The RIGHT
-    scrutinee is typed, which is what (G4) asks for.  And the sort is RETURNED
-    rather than taken: it is the one [proj_type_under_record_binder] produces,
-    the same for both sides by construction, where reconciling it with the
-    sort of a given typing of the left substituted type would need uniqueness
-    of types.  The consumer's [type_Cumul] step takes the returned sort. *)
+(** Substitution congruence for a projection type when its scrutinee changes.
+   Substitute parameters first, then apply one-hole congruence under the
+   record binder; [IndParamsStatement] supplies the parameter substitution. *)
 Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ p mdecl idecl cdecl pdecl u args c c',
   declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -180,23 +113,9 @@ Definition ConvSubstProjStatement {cf : checker_flags} (Σ : global_env_ext) : T
          (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
          (subst0 (c' :: List.rev args) pdecl.(proj_type)@[u]) (tSort s).
 
-(** (G8) Case 13 ([cumul_Case], right), again with exactly the rule's
-    premises.  Retyping [tCase ci p' c' brs'] asks for the whole of
-    [case_side_conditions] and [case_branch_typing] transported from [p] to
-    [p'] along the predicate conversion, and the two instantiated case
-    contexts are built by substituting the two parameter lists into the same
-    declaration context, so relating them declaration by declaration (which
-    is what [context_cumulativity_typing] would then consume) is a
-    substitution/spine lemma.
-
-    [cumul_Case] carries the four MIRROR premises at [p'], so its right half
-    types [tCase ci p' c' brs'] by [type_Case] at the motive built from [p'].
-    Two things are left, and they are all this statement asks for: the
-    SCRUTINEE retyped from [p]'s parameter spine to [p']'s, and the passage
-    from the [p'] motive to the type the rule concludes at, which is the type
-    level congruence for [tCase], with its sort.  The transports of
-    [case_side_conditions] and [case_branch_typing] from [p] to [p'] along the
-    predicate conversion are NOT part of it. *)
+(** Retype the right case using its mirrored predicate and branch premises.
+   The remaining obligations transport the scrutinee to the right parameter
+   spine and convert the resulting motive type to the left one. *)
 Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -230,7 +149,7 @@ Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type 
     typed at the application's product and not at one of its own, and closing
     the case needs inversion of a [tLambda] typing, injectivity of [tProd] for
     [cumulSpec0] and congruence of substitution.  The note on
-    [beta_obligation] in Conversion/PCUICAlgoConvSound.v says why none of the
+    [beta_obligation] in Conversion/Legacy/PCUICAlgoConvSound.v says why none of the
     three is available; this is that obligation with the conversion replaced
     by the retyping it is used for. *)
 Definition BetaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=

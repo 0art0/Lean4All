@@ -1,75 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * Inversion of a typing at an applied inductive type.
-
-    Two statements assumed elsewhere in the development are proved here:
-
-    - [ind_spine_inversion], assumed as [hIndSpine] in
-      Conversion/PCUICAlgoConvSound.v: the instance of a well typed
-      [mkApps (tInd ind u) args] is consistent and each of its arguments is
-      well typed.  It is PROVED, from validity and nothing else.
-
-    - [ind_params_subslet], assumed as [hIndParams] in PCUICValidityProj.v:
-      when the arguments are exactly the parameters they form, reversed, a
-      substitution for the smashed parameter context.  It is proved from
-      validity and ONE further hypothesis, [ind_app_arity_spine], stated in
-      section 4 and discussed there.
-
-    Both are stated verbatim as their assumption sites state them, so they
-    plug straight in.  Upstream both come out of
-    [PCUICInductives.isType_mkApps_Ind_inv], which rests on [PCUICSpine.v] and
-    [PCUICArities.v]; neither file is in pcuic/_RocqProject.in on this branch.
-
-    ** The four sections
-
-    1. The types an inductive spine can have.  Only [type_Ind], [type_App] and
-       [type_Cumul] can conclude at a subject of the form
-       [mkApps (tInd ind u) args], and [typing_ind_app_type] reads that off a
-       derivation once and for all, into the family [ind_app_type].  This is
-       the device of section 2 of Conversion/PCUICTypeShape.v, for a head
-       [tInd] instead of a head [tConstruct], and keeping the spine.  Nothing
-       is assumed.
-
-    2. [ind_spine_inversion], read off that family.  Validity is what turns
-       the typing of a term into a typing of its type; it is parked behind
-       [validity_global] on this branch, so it is an explicit argument.
-
-    3. [arity_spine_subslet]: applying [args] to a telescope
-       [it_mkProd_or_LetIn Delta B], with as many arguments as [Delta] has
-       assumptions, makes [List.rev args] a substitution for
-       [smash_context [] Delta].  Upstream this is
-       [PCUICSpine.ctx_inst_spine_subst] followed by
-       [PCUICSpine.spine_subst_smash]; here it is one induction on the
-       telescope.  Nothing about inductives enters and nothing is assumed.
-       [arity_spine] is the relation of PCUICValidityCase.v.
-
-    4. [ind_params_subslet], assembled from 1, 3 and the [on_declared_inductive]
-       invariants, plus the single hypothesis [ind_app_arity_spine]: that the
-       [type_Cumul] steps of section 1 can be pushed out of the spine.  That
-       hypothesis is not the residue either: section 4c proves it from
-       [telescope_chain_app], which speaks of ONE application step, by
-       carrying the [type_Cumul] steps in a conversion chain.  So the residue
-       of the whole file is [telescope_chain_app], and it is injectivity of
-       [tProd] for the typed conversion, the gap section 3 of
-       Conversion/PCUICTypeShape.v parks as [ind_arity_upto_tProd_inv].
-
-       That residue is PROVED, in PCUICInjectivity.v as
-       [telescope_chain_app_of_inj], from the injectivity of the TYPE
-       CONSTRUCTORS, which is the same gap read at every head at once rather
-       than at [tProd] alone (Property 1 of Meven Lennon-Bertrand, FSCD
-       2025).  It stays a hypothesis here because that file is downstream.
-
-       The looser shape [arity_spine_chain_app] of section 4b, with an
-       arbitrary source term, is REFUTABLE, by PCUICPiInjectivity.v: such a
-       source may be a beta redex, and [arity_spine] cannot start at a redex.
-       It is kept only as the subject of that refutation and nothing is proved
-       from it.  [telescope_chain_app] avoids the refutation by restricting
-       the source to a telescope over a RIGID codomain, a sort or an applied
-       inductive, which is what the two clients (this file, and
-       PCUICConstructSpine.v for a constructor's type) actually supply.
-
-    Nothing is admitted and this file declares no axiom; through typing it
-    inherits the branch's usual [guard_checking] axioms. *)
+(** Inversion of typing at an applied inductive. Recover instance consistency
+   and typed arguments, then derive parameter substitutions by turning the
+   typing spine into an arity spine. [telescope_chain_app] supplies the
+   required product-chain inversion. Longer notes:
+   [proof-commentary.md#pcuicindspine]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -88,17 +23,9 @@ Local Open Scope type_scope.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
-(* ========================================================================== *)
-(** * 1. The types an inductive spine can have                                *)
-(*                                                                            *)
-(*  The same device as section 2 of Conversion/PCUICTypeShape.v, for a head    *)
-(*  [tInd] instead of a head [tConstruct], and keeping track of the spine.     *)
-(*  Only three typing rules can conclude at a subject of the form              *)
-(*  [mkApps (tInd ind u) args]: [type_Ind] (with [args = []]), [type_App]      *)
-(*  (peeling the last argument off the spine) and [type_Cumul].                *)
-(* ========================================================================== *)
-
-(** The syntax needed to case on such a derivation. *)
+(* Inductive-spine typings arise from [type_Ind], application, and
+   conversion. The following syntax lemmas support inversion on those three
+   cases. *)
 Lemma mkApps_tInd_eq_tApp {ind u args t a} :
   mkApps (tInd ind u) args = tApp t a ->
   ∑ args', (args = args' ++ [a]) × (t = mkApps (tInd ind u) args').
@@ -204,14 +131,9 @@ Proof using Type.
   - exact ih.
 Qed.
 
-(** [ind_spine_inversion] of Conversion/PCUICAlgoConvSound.v, verbatim (the
-    definition there is exactly this [forall], so this plugs straight into
-    [hIndSpine] as [ind_spine_inversion gv]).
-
-    The only thing it needs beyond section 1 is validity, to turn the typing
-    of [w] into a typing of its type; validity is parked behind
-    [validity_global] on this branch, so it is taken as an argument here
-    rather than assumed. *)
+(** Apply validity to the scrutinee type, then invert the resulting typing of
+   the inductive application to recover instance consistency and typed
+   arguments. *)
 Theorem ind_spine_inversion (gv : validity_global Σ) :
   forall Γ (ind : inductive) univ args mdecl idecl w,
     declared_inductive Σ ind mdecl idecl ->
@@ -226,28 +148,9 @@ Qed.
 
 End IndSpine.
 
-(* ========================================================================== *)
-(** * 3. From a spine over a telescope to a substitution for its smashing     *)
-(*                                                                            *)
-(*  Upstream this is [PCUICSpine.ctx_inst_spine_subst] followed by             *)
-(*  [PCUICSpine.spine_subst_smash].  Neither the intermediate [spine_subst]    *)
-(*  nor the [context_subst] it carries is needed for the statement wanted      *)
-(*  here, so the two are collapsed into a single induction on the telescope,   *)
-(*  from the OUTERMOST binder in (the last entry of the context list).  The    *)
-(*  three steps are:                                                          *)
-(*                                                                            *)
-(*    a definition, [smash_context_app_def]: the binder disappears from the    *)
-(*    smashing, and the spine steps over it by [arity_spine_def] (zeta);       *)
-(*                                                                            *)
-(*    an assumption, [smash_context_app_ass]: the binder survives as the       *)
-(*    outermost entry of the smashing, and [arity_spine_ass] supplies exactly  *)
-(*    the typing of the argument that [subslet] wants there;                   *)
-(*                                                                            *)
-(*    the empty telescope, where the length premise forces the spine to be     *)
-(*    exhausted as well.                                                       *)
-(*                                                                            *)
-(*  [arity_spine] is the relation of PCUICValidityCase.v.                      *)
-(* ========================================================================== *)
+(* Build a substitution for a smashed telescope from its arity spine,
+   proceeding from the outermost binder. Definitions disappear by zeta;
+   assumptions contribute the argument typings required by [subslet]. *)
 
 Section Smash.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -300,65 +203,19 @@ Qed.
 
 End Smash.
 
-(* ========================================================================== *)
-(** * 4. [ind_params_subslet]                                                 *)
-(* ========================================================================== *)
-
-(** What is NOT proved here, and the only thing that is not.
-
-    Section 1 turns the typing of an inductive application into the family
-    [ind_app_type]: a base [type_Ind], a [type_App] step per argument, and
-    [type_Cumul] steps interleaved anywhere.  Section 3 consumes an
-    [arity_spine], which is the same data with the [type_Cumul] steps GONE:
-    each argument is typed at the domain the declaration prescribes, and the
-    only conversion left is the zeta step of [arity_spine_def], which is what
-    a let-in of the telescope needs.
-
-    Moving from the first to the second is exactly the inversion of the
-    [type_Cumul] steps, upstream's [typing_spine] inversion
-    ([PCUICSpine.typing_spine_strengthen], and the [ws_cumul_pb_Prod_r_inv]
-    it calls): a conversion out of a telescope over a sort into a [tProd]
-    must expose the same binder, up to conversion on its domain.  That is
-    injectivity of [tProd] for the typed conversion, the same gap section 3
-    of Conversion/PCUICTypeShape.v parks as [ind_arity_upto_tProd_inv];
-    upstream reaches it through confluence of the untyped reduction, and none
-    of the files that establish it survives on this branch.
-
-    It is taken as a hypothesis here, as [ind_app_arity_spine], and section 4b
-    reduces it further, to one application step.  Note that it says nothing
-    about parameters, lengths or smashed contexts: those are section 3 and the
-    assembly below.  It also does not mention the type the spine ends at,
-    since no use of it does. *)
+(* Turn an inductive application's typing spine into the declaration's arity
+   spine. The remaining issue is transporting applications across intervening
+   [type_Cumul] steps; [telescope_chain_app] below supplies that step. *)
 Definition ind_app_arity_spine {cf} (Σ : global_env_ext) : Type :=
   forall Γ (ind : inductive) u args T mdecl idecl,
     declared_inductive Σ ind mdecl idecl ->
     ind_app_type Σ Γ ind u args T ->
     ∑ T', arity_spine (Σ := Σ) Γ (idecl.(ind_type)@[u]) args T'.
 
-(* ========================================================================== *)
-(** * 4b. What that hypothesis reduces to                                     *)
-(*                                                                            *)
-(*  [ind_app_arity_spine] is not left as the residue: all of it except one     *)
-(*  local statement about the conversion relation is proved below.  The        *)
-(*  invariant that carries the [type_Cumul] steps of section 1 is the same     *)
-(*  device as [ind_arity_upto] in Conversion/PCUICTypeShape.v: not a syntactic *)
-(*  shape, which [cumul_beta] read backwards would destroy, but that shape up  *)
-(*  to the conversion chains [Chain] of Conversion/PCUICSortRelevance.v, which *)
-(*  compose at unrelated type indices, exactly as [iat_cumul] needs.           *)
-(* ========================================================================== *)
-
-(** REFUTED.  DO NOT ASSUME THIS AGAIN, AND DO NOT PROVE ANYTHING FROM IT.
-
-    [PCUICPiInjectivity.arity_spine_chain_app_absurd] refutes it outright, for
-    every global environment and with no hypothesis at all: the source [T0] is
-    universally quantified, so it may be a BETA REDEX whose contractum is the
-    product, and [arity_spine] cannot start at a redex, none of its three
-    constructors having an application as its subject, while a one-step
-    conversion chain reaches the product by [cumul_beta].
-
-    It is kept only because that refutation has to name something.  What this
-    file assumes instead is [telescope_chain_app] of section 4c, whose source
-    is a telescope over a RIGID codomain and so is never a redex. *)
+(* Refuted interface, retained for
+   [PCUICPiInjectivity.arity_spine_chain_app_absurd]. An arbitrary source may
+   be a beta redex, which [arity_spine] cannot traverse. Use
+   [telescope_chain_app], whose source is a telescope over a rigid codomain. *)
 Definition arity_spine_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ T0 na A B s a,
     Chain Σ Γ T0 (tProd na A B) ->
@@ -366,28 +223,9 @@ Definition arity_spine_chain_app {cf} (Σ : global_env_ext) : Type :=
     Σ ;;; Γ |- a : A ->
     ∑ T1, arity_spine (Σ := Σ) Γ T0 [a] T1 × Chain Σ Γ T1 (B {0 := a}).
 
-(* ========================================================================== *)
-(** * 4c. The repaired hypothesis: one application step down a telescope      *)
-(*                                                                            *)
-(*  The source of the chain is not an arbitrary term but the type the spine    *)
-(*  has ARRIVED at, and every spine in this development starts at a telescope  *)
-(*  whose codomain is one of exactly two shapes: the sort a declared           *)
-(*  inductive's arity ends at (this file), and the applied inductive a         *)
-(*  constructor's type ends at (PCUICConstructSpine.v).  Both are stable       *)
-(*  under the substitutions the spine performs, so the shape is an invariant   *)
-(*  of the induction rather than an accident of its base case, and neither is  *)
-(*  an application whose head is a [tLambda], which is what the refutation of  *)
-(*  section 4b exploits.                                                       *)
-(*                                                                            *)
-(*  So the two clients share ONE hypothesis, parameterised by that codomain.   *)
-(*  Its conclusion does not have to preserve the shape: [arity_spine_rigid]    *)
-(*  below recovers it from the spine itself, at every step.                    *)
-(* ========================================================================== *)
-
-(** The codomains a telescope may have here: a sort, or an applied inductive.
-    Both are rigid in the sense that matters, namely that a telescope over one
-    of them is a [tProd], a [tLetIn], a [tInd] or an application headed by a
-    [tInd], and never a redex. *)
+(* Rigid codomains are sorts or applied inductives. This shape survives spine
+   substitution and excludes a beta redex at the end of the telescope,
+   allowing the shared application-chain invariant. *)
 Definition rigid_concl (C : term) : Type :=
   (∑ ps, C = tSort ps) + (∑ ind u l, C = mkApps (tInd ind u) l).
 
@@ -397,34 +235,9 @@ Definition rigid_concl_sort ps : rigid_concl (tSort ps) :=
 Definition rigid_concl_ind ind u l : rigid_concl (mkApps (tInd ind u) l) :=
   inr (ind; (u; (l; eq_refl))).
 
-(** The one thing missing, in one application step: a type reached by the
-    spine so far is chain-connected to the product [type_App] used, and the
-    argument has to be applicable to that type directly, landing chain-
-    connected to where [type_App] lands.  For a [tProd] on the nose this is
-    [arity_spine_ass] and an empty chain; for a [tLetIn] it is
-    [arity_spine_def] (zeta) followed by the same; in general it is
-    injectivity of [tProd] for the typed conversion, which is what upstream
-    gets from confluence of the untyped reduction
-    ([PCUICSpine.typing_spine_strengthen] and [ws_cumul_pb_Prod_r_inv]) and
-    what section 3 of Conversion/PCUICTypeShape.v parks as
-    [ind_arity_upto_tProd_inv].  It mentions no constructor, no declaration,
-    and no spine of length more than one; the codomain is the only thing it
-    knows about the inductives at all.
-
-    Its two degenerate instances, [Δ] empty at either codomain, are the two
-    no-confusion facts "a sort does not chain-convert to a product" and "an
-    applied inductive does not chain-convert to a product"; its one-binder
-    instances are injectivity of [tProd] on both components, at either
-    codomain.  Sections 4 and 4b of PCUICPiInjectivity.v check all of that, so
-    that the restriction is known not to be a sideways trade, and
-    [telescope_source_not_beta_redex] there checks that the refutation of
-    [arity_spine_chain_app] does not reach this statement. *)
-(** The codomain premise is a DISJUNCTION, because the fixpoint client of
-    section 16 of PCUICInjectivity.v walks a telescope whose conclusion it
-    knows nothing about: what it knows instead is that the walk stops strictly
-    inside the telescope, the recursive argument being one of its assumptions.
-    Only the base case of the walk, where the telescope is exhausted, looks at
-    the codomain at all, and there the second disjunct is impossible. *)
+(** Apply an argument directly to a rigid telescope that is chain-related to a
+   product, preserving a chain to the application's result. Product
+   injectivity handles assumptions; zeta handles telescope definitions. *)
 Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ C na A B s a,
     (rigid_concl C + (context_assumptions Δ <> 0)) ->
@@ -608,7 +421,7 @@ Qed.
 (** The walk, with the CHAIN to the actual type kept.  [ind_app_arity_spine]
     below forgets it, which is all [ind_params_subslet_at] needs; what needs
     it is the relevance certificate [ind_relevance_certificate] of
-    Conversion/PCUICNormalLegacy.v, which has to tell the sort the derivation
+    Conversion/Legacy/PCUICNormalLegacy.v, which has to tell the sort the derivation
     ended at from the one the DECLARATION announces, and the chain is the only
     thing that relates the two. *)
 Theorem ind_app_arity_spine_chain_from_telescope (h : telescope_chain_app Σ) :
@@ -700,23 +513,9 @@ End ArityChain.
 Section IndParams.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** [hIndParams] of PCUICValidityProj.v, verbatim (so this plugs straight in
-    as [ind_params_subslet gv hsp]).  Upstream calls it
-    [PCUICInductives.isType_mkApps_Ind_inv], phrased there over [isType] of
-    the inductive application rather than over a typing at it.
-
-    Beyond the hypothesis just described, the only thing used is validity,
-    to get from the typing of [c] to a typing of its type; it is parked
-    behind [validity_global] on this branch, so it is an argument here. *)
-(** Everything [validity_global] is used for below, and no more: the type of
-    the subject has a sort.  It is separated out because the packaging matters
-    for circularity.  [validity_global] is what PCUICValidityFull.v is PROVING
-    when it reaches the [type_Proj] case, so a proof of [IndParamsStatement]
-    that asks for validity outright cannot be used there.  This one asks only
-    for the sort of [c]'s type, and [c] is a STRICT SUBTERM of the [tProj]
-    whose case needs it, so an induction proving validity has it from its own
-    induction hypothesis.  The circularity is in the packaging, not in the
-    argument. *)
+(** Isolate the sorting of the scrutinee's type needed by parameter-spine
+   inversion. Passing this local fact lets a validity induction use its own
+   hypothesis without assuming the complete validity theorem. *)
 Definition ind_app_isType : Type :=
   forall Γ (ind : inductive) u args c,
     Σ ;;; Γ |- c : mkApps (tInd ind u) args ->

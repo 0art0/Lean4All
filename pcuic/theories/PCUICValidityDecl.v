@@ -1,29 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * Validity for the two declaration-headed rules whose type is an arity.
-
-    [PCUICValidity.v] proves ten of the sixteen cases of validity and parks
-    five behind the hypothesis [validity_global].  Those five are the rules
-    whose conclusion type is read off a global declaration.  Two of them,
-    [type_Const] and [type_Ind], need nothing beyond universe substitution:
-    the type they conclude is already known to be a type, in the empty
-    context and under the declaration's own universe context, by the
-    well-formedness of the global environment.  All that is missing is to
-    move it along the instance [u] and into the ambient context [Γ].
-
-    That is why this file sits after [Typing/PCUICUnivSubstitutionTyp.v]
-    rather than next to [PCUICValidity.v]: [typing_subst_instance_decl] is
-    the whole content of both proofs, and it is not available where
-    [PCUICValidity.v] is compiled.  The remaining three rules ([type_Construct],
-    [type_Case], [type_Proj]) are not here; their types are built by
-    instantiating a telescope, which needs machinery this branch has not
-    rebuilt.
-
-    Nothing here is admitted and this file assumes nothing of its own: both
-    lemmas are closed outright.  The argument for [validity_Const] is the one
-    already spelled out in [PCUICCumulTyping.declared_constant_type_typing],
-    which this file cannot import (it comes later in the build) but does
-    reproduce. *)
+(** Validity of constant and inductive types. Their declarations provide
+   sorting in the declaration's universe environment; universe substitution
+   and weakening transport it to the ambient context. Longer notes:
+   [proof-commentary.md#pcuicvaliditydecl]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

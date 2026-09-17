@@ -12,19 +12,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICIndu
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
-(** * The substitution-list layer of PCUICSubstitution.
-
-    This is the part of upstream [PCUICSubstitution.v] that does not depend on
-    the typing substitution theorem (nor on [type_inst]), and does not depend on
-    reduction or on the untyped cumulativity relation.  It is self-contained and
-    can be compiled before instantiation for typing lands.
-
-    Also gathered here are the purely substitution-list lemmas that upstream
-    happens to state in [PCUICSpine.v] ([subslet_app], [subslet_skipn],
-    [untyped_subslet_skipn], [untyped_subslet_eq_subst],
-    [subslet_eq_context_alpha]) and in [PCUICArities.v] ([subslet_app_closed],
-    [subslet_app_inv]), since they belong to this layer.
-*)
+(** Typed substitution lists and their context operations. This layer precedes
+   the substitution theorem and supplies its bridge to [well_subst]. Longer
+   notes: [proof-commentary.md#pcuicsubslet]. *)
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 

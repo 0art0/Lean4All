@@ -44,6 +44,7 @@ Arguments OnOne2 {A} P%_type l l'.
 
 Definition set_pcontext (p : predicate term) (pctx' : context) : predicate term :=
   {| pparams := p.(pparams);
+      pindices := p.(pindices);
       puinst := p.(puinst);
       pcontext := pctx';
       preturn := p.(preturn) |}.
@@ -54,6 +55,7 @@ Definition set_pcontext_two {p x} x' :
 
 Definition set_preturn (p : predicate term) (pret' : term) : predicate term :=
   {| pparams := p.(pparams);
+      pindices := p.(pindices);
       puinst := p.(puinst);
       pcontext := p.(pcontext);
       preturn := pret' |}.
@@ -63,6 +65,7 @@ Definition set_preturn_two {p} pret pret' : set_preturn (set_preturn p pret') pr
 
 Definition set_pparams (p : predicate term) (pars' : list term) : predicate term :=
   {| pparams := pars';
+     pindices := p.(pindices);
      puinst := p.(puinst);
      pcontext := p.(pcontext);
      preturn := p.(preturn) |}.

@@ -34,7 +34,7 @@ Definition branch_depth_gen (depth : term -> nat) p (br : branch term) :=
   max (pard + bctxd) (depth br.(bbody)).
 
 Definition predicate_depth_gen (depth : term -> nat) (p : PCUICAst.predicate term) :=
-  let pard := list_depth_gen depth p.(pparams) in
+  let pard := max (list_depth_gen depth p.(pparams)) (list_depth_gen depth p.(pindices)) in
   let pctxd := context_depth_gen depth p.(pcontext) in
     max (pard + pctxd) (depth p.(preturn)).
 
@@ -126,7 +126,7 @@ Proof.
     f_equal. apply aux.
   - f_equal. f_equal.
     rewrite /predicate_depth_gen /=. f_equal.
-    f_equal. exact (map_depth_hom (aux n k)).
+    f_equal. f_equal; exact (map_depth_hom (aux n k)).
     apply aux.
     f_equal. apply aux.
     revert brs.
@@ -168,9 +168,10 @@ Proof.
   - specialize (IHt1 k); specialize (IHt2 (S k)); lia.
   - specialize (IHt1 k); specialize (IHt2 k); specialize (IHt3 (S k)); lia.
   - specialize (IHt1 k); specialize (IHt2 k); lia.
-  - destruct X as [? [? ?]].
+  - destruct X as [? [ai [? ?]]].
     rewrite /predicate_depth_gen /=.
     eapply (All_depth k) in a.
+    eapply (All_depth k) in ai.
     assert ((list_depth (map (subst s k) (pparams p)) +
         context_depth (pcontext p)) <=
       (list_depth (pparams p) + context_depth (pcontext p) + list_depth s)) by lia.
@@ -214,7 +215,7 @@ Proof.
     f_equal. apply aux.
   - f_equal. f_equal.
     rewrite /predicate_depth_gen /=. f_equal.
-    f_equal. exact (map_depth_hom aux).
+    f_equal. f_equal; exact (map_depth_hom aux).
     apply aux.
     f_equal. rewrite /branch_depth_gen /=.
     revert brs.
@@ -274,7 +275,7 @@ Definition onctx_rel (P : context -> term -> Type) (Γ Δ : context) :=
   All_local_env (PCUICInduction.on_local_decl (fun Δ => P (Γ ,,,  Δ))) Δ.
 
 Definition CasePredProp (P : context -> term -> Type) Γ (p : predicate term) :=
-  All (P Γ) p.(pparams) × onctx_rel P Γ (inst_case_context p.(pparams) p.(puinst) p.(pcontext)) ×
+  All (P Γ) p.(pparams) × All (P Γ) p.(pindices) × onctx_rel P Γ (inst_case_context p.(pparams) p.(puinst) p.(pcontext)) ×
   P (Γ ,,, inst_case_context p.(pparams) p.(puinst) p.(pcontext)) p.(preturn).
 
 Definition CaseBrsProp p P Γ (brs : list (branch term)) :=
@@ -408,6 +409,9 @@ Proof.
       + eapply auxl; auto. simpl. unfold predicate_depth_gen, branch_depth_gen.
         now change (fun x => depth x) with depth; lia.
       + split.
+        { eapply auxl; auto. simpl. unfold predicate_depth_gen, branch_depth_gen.
+          now change (fun x => depth x) with depth; lia. }
+        split.
         ++ apply auxΓ. simpl. unfold predicate_depth_gen.
           pose proof (context_depth_inst_case_context p.(pparams) p.(puinst) p.(pcontext)). lia.
         ++ eapply aux; auto. simpl. unfold predicate_depth_gen. lia.
@@ -442,7 +446,7 @@ Proof.
 Defined.
 
 Definition CasePredProp_depth (P : term -> Type) (p : predicate term) :=
-  All P p.(pparams) × onctx P (inst_case_context p.(pparams) p.(puinst) p.(pcontext)) ×
+  All P p.(pparams) × All P p.(pindices) × onctx P (inst_case_context p.(pparams) p.(puinst) p.(pcontext)) ×
   P p.(preturn).
 
 Definition CaseBrsProp_depth p (P : term -> Type) (brs : list (branch term)) :=
@@ -533,6 +537,9 @@ Proof.
       + eapply auxl; auto. simpl. unfold predicate_depth_gen, branch_depth_gen.
         now change (fun x => depth x) with depth; lia.
       + split.
+        { eapply auxl; auto. simpl. unfold predicate_depth_gen, branch_depth_gen.
+          now change (fun x => depth x) with depth; lia. }
+        split.
         ++ apply auxΓ. simpl. unfold predicate_depth_gen.
           pose proof (context_depth_inst_case_context p.(pparams) p.(puinst) p.(pcontext)). lia.
         ++ eapply aux; auto. simpl. unfold predicate_depth_gen. lia.

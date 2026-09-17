@@ -1,47 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Transitivity and symmetry of the hybrid CHECKING layer
-
-    Two of the five things Conversion/PCUICAlgoConvHybridComplete.v lists as
-    still open for completeness, "general reflexivity, symmetry, transitivity,
-    type transport and congruence".  Neither is proved outright here.  What is
-    proved is that both reduce to the WHNF layer, which is where the content
-    is: at the checking layer they need no confluence and no normalisation.
-
-    The two residues are named, [HybridWhnfTrans] and [HybridWhnfSym].  They
-    are the hybrid readings of what the legacy development calls the
-    transitivity alignment statements and (O5).
-
-    ** Why it is cheap, and where the legacy argument has to be adapted
-
-    In the legacy development the argument is short: [cc_red] is the ONLY rule
-    of the checking layer, so two composable
-    derivations reduce the same type and the same middle term to weak head
-    normal form, and uniqueness of weak head normal forms makes those equal.
-
-    The hybrid layer has TWO rules, [hcc_red] and [hcc_irrel], so the argument
-    splits into four cases rather than one.  The three involving [hcc_irrel]
-    are the new work and they are not quite free: [hcc_irrel] concludes at [A]
-    and needs both subjects typed AT [A], while [hcc_red] only exhibits them
-    typed at the weak head normal form [B] of [A].  [hybrid_check_typed] below
-    closes that gap, by retyping along the conversion that
-    [HybridReductionSound] reads off the type's own reduction.  So proof
-    irrelevance costs one use of reduction soundness, and nothing else.
-
-    ** What it rests on
-
-    - [IrrelevantCaseTestConsistent], through [deep_whnf_unique] of
-      Conversion/PCUICNormalReduction.v.  This is the hypothesis the
-      counterexample files are about, and it is used here for exactly one
-      thing: that the type and the middle term have at most one weak head
-      normal form.
-    - [HybridReductionSound], which Conversion/PCUICAlgoConvHybridSound.v
-      proves from [HybridHeadSound].
-    - [HybridWhnfTrans], transitivity at the whnf layer, which is the residue
-      and is not proved here.
-
-    Symmetry costs none of the three: see the note at [hybrid_conv_check_sym].
-
-    Nothing is admitted and this file declares no axiom. *)
+(** Reduce symmetry and transitivity of hybrid checking to their weak-head
+   counterparts. Transitivity aligns the two reductions of the middle term
+   using weak-head uniqueness; the remaining weak-head properties stay
+   explicit hypotheses. Longer notes:
+   [proof-commentary.md#pcuicalgoconvhybridtrans]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.

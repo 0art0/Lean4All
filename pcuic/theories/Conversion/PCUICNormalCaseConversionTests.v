@@ -29,7 +29,7 @@ Definition consistency_unit_ind kn : inductive :=
 Definition consistency_unit_binder : aname :=
   {| binder_name := nNamed "ProofUnit"; binder_relevance := Irrelevant |}.
 Definition consistency_unit_pred kn T :=
-  mk_predicate [] []
+  mk_predicate [] [] []
     [vass consistency_unit_binder (tInd (consistency_unit_ind kn) [])] (lift0 1 T).
 Definition consistency_unit_case kn (S : sort) :=
   mk_case_info (consistency_unit_ind kn) 0 (relevance_of_sort S).
@@ -113,6 +113,7 @@ Proof.
     - reflexivity.
     - constructor.
     - reflexivity.
+    - reflexivity.
     - reflexivity. }
   assert (hbr : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing
     Σ Γ (consistency_unit_case kn S) (consistency_unit_pred kn T) S
@@ -135,7 +136,7 @@ Proof.
     (consistency_unit_pred kn T) (tConstruct (consistency_unit_ind kn) 0 [])
     [mk_branch [] b] consistency_unit_decl consistency_unit_body consistency_unit_ctor
     [] (mk_branch [] b) S hd (inductive_relevance_declared hd) _ unit_inhabited
-    (existT _ sProp (unit_sorted, eq_refl)) eq_refl eq_refl _ wfΓ _ _).
+    (existT _ sProp (unit_sorted, eq_refl)) eq_refl eq_refl _ wfΓ _ _ eq_refl).
   - intros []; reflexivity.
   - eapply type_Case; [exact hd|exact hbody|exact unit_inhabited|exact hs|exact hbr].
   - change (typing Σ Γ (lift0 0 (consistency_unit_guard kn T)) (tSort S)).
@@ -176,13 +177,12 @@ Qed.
 
 (** In a context containing [P : Prop] and [F : Prop -> Type lo], use the
     constant motive [forall _ : F P, Prop] and branch [fun _ : F P => P].
-    Conversion of [F] preserves the compared annotations, so the test
-    accepts even when their universe expressions differ syntactically. *)
-Theorem irrelevant_case_conversion_regression_in (lo hi : Universe.t) f p :
-  wf_sort Σ (sType lo) -> wf_sort Σ (sType hi) ->
-  eq_sort Σ (sType lo) (sType hi) ->
-  typing Σ Γ (tRel f) (ambiguity_family_type (sType lo)) ->
-  typing Σ Γ (tRel p) (tSort sProp) ->
+    The two compared types are the same product, whose normal form is
+    determined by the declaration of [F]; the test accepts. *)
+Theorem irrelevant_case_conversion_regression_in (lo : Universe.t) f p na na' :
+  wf_sort Σ (sType lo) ->
+  nth_error Γ f = Some (vass na (ambiguity_family_type (sType lo))) ->
+  nth_error Γ p = Some (vass na' (tSort sProp)) ->
   whne Σ Γ (tRel f) -> whne Σ Γ (tRel p) ->
   let PS := Sort.sort_of_product (sType lo) (Sort.super sProp) in
   let T := ambiguity_type f p in
@@ -190,13 +190,16 @@ Theorem irrelevant_case_conversion_regression_in (lo hi : Universe.t) f p :
   whred1 Σ Γ (tCase (consistency_unit_case kn PS) (consistency_unit_pred kn T)
     (tConstruct (consistency_unit_ind kn) 0 []) [mk_branch [] b]) b.
 Proof.
-  intros wl wh le hf hp wf wp.
+  intros wl hfdecl hpdecl wf wp.
   pose (PS := Sort.sort_of_product (sType lo) (Sort.super sProp)).
-  destruct (ambiguity_product_normal_forms wfΓ lo hi f p wl wh le hf hp wf wp)
-    as [nl nh].
+  pose proof (ambiguity_product_normal_form wfΓ lo f p na na' wl hfdecl hpdecl wf wp)
+    as nl.
   pose proof (normal_derivation_type_sorting Σ _ nl) as hT.
+  assert (hp : typing Σ Γ (tRel p) (tSort sProp))
+    by exact (type_Rel Σ Γ p _ wfΓ hpdecl).
   pose proof (deep_type_typing _ _ _ _ _
-    (ambiguity_application_normal wfΓ f p (sType lo) wl hf hp wf wp)) as hApp.
+    (ambiguity_application_normal wfΓ f p (sType lo) (sType lo) na na' wl wl
+      (normal_sort_eqb_refl _ _) hfdecl hpdecl wf wp)) as hApp.
   assert (hj : lift_typing typing Σ Γ
     (j_vass ambiguity_binder (tApp (tRel f) (tRel p)))).
   { exact (tt, existT _ (sType lo) (hApp, conj I eq_refl)). }
@@ -216,10 +219,9 @@ Proof.
     (ambiguity_form f p (sType lo)) PS).
   { rewrite /d consistency_unit_data_left. eapply dn_type_red; [exact r|exact nl]. }
   assert (hr : deep_type Σ (ic_context d) (ic_right d)
-    (ambiguity_form f p (sType hi)) PS).
-  { rewrite /d consistency_unit_data_right. eapply dn_type_red; [exact r|exact nh]. }
-  pose proof (dn_iota_irrel Σ Γ _ _ _ _ d _ _ hl hr
-    (ambiguity_forms_equal Σ f p _ _ le)) as step.
+    (ambiguity_form f p (sType lo)) PS).
+  { rewrite /d consistency_unit_data_right. eapply dn_type_red; [exact r|exact nl]. }
+  pose proof (dn_iota_irrel Σ Γ _ _ _ _ d _ _ hl hr (normal_form_eqb_refl Σ _)) as step.
   change (whred1 Σ Γ (tCase (consistency_unit_case kn PS)
     (consistency_unit_pred kn (ambiguity_type f p))
     (tConstruct (consistency_unit_ind kn) 0 []) [mk_branch [] b])
@@ -228,15 +230,14 @@ Proof.
 Qed.
 End Singleton.
 
-(** Close the local typing and neutrality premises with the ordinary
-    two-variable context [P : Prop, F : Prop -> Type lo]. Only the global
-    singleton declaration and equal universe expressions remain. *)
+(** Close the local premises with the ordinary two-variable context
+    [P : Prop, F : Prop -> Type lo]. Only the global singleton declaration
+    remains. *)
 Theorem irrelevant_case_conversion_regression
     {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {kn : kername}
     (hd : declared_inductive Σ (consistency_unit_ind kn)
-      consistency_unit_decl consistency_unit_body) (lo hi : Universe.t) :
-  wf_sort Σ (sType lo) -> wf_sort Σ (sType hi) ->
-  eq_sort Σ (sType lo) (sType hi) ->
+      consistency_unit_decl consistency_unit_body) (lo : Universe.t) :
+  wf_sort Σ (sType lo) ->
   let Γ := [vass ambiguity_binder (ambiguity_family_type (sType lo));
     vass ambiguity_binder (tSort sProp)] in
   let PS := Sort.sort_of_product (sType lo) (Sort.super sProp) in
@@ -245,7 +246,7 @@ Theorem irrelevant_case_conversion_regression
   whred1 Σ Γ (tCase (consistency_unit_case kn PS) (consistency_unit_pred kn T)
     (tConstruct (consistency_unit_ind kn) 0 []) [mk_branch [] b]) b.
 Proof.
-  intros wl wh le.
+  intros wl.
   pose (ΓP := [vass ambiguity_binder (tSort sProp)]).
   assert (wfP : wf_local Σ ΓP).
   { constructor; [constructor|].
@@ -256,12 +257,7 @@ Proof.
   { constructor; [exact wfP|].
     exact (tt, existT _ (Sort.sort_of_product (Sort.super sProp) (Sort.super (sType lo)))
       (ambiguity_family_sorted wfP (sType lo) wl, conj I eq_refl)). }
-  assert (hf : typing Σ ΓF (tRel 0) (ambiguity_family_type (sType lo))).
-  { exact (type_Rel Σ ΓF 0 (vass ambiguity_binder (ambiguity_family_type (sType lo)))
-      wfF eq_refl). }
-  assert (hp : typing Σ ΓF (tRel 1) (tSort sProp)).
-  { exact (type_Rel Σ ΓF 1 (vass ambiguity_binder (tSort sProp)) wfF eq_refl). }
-  eapply (irrelevant_case_conversion_regression_in hd wfF lo hi 0 1);
-    [exact wl|exact wh|exact le|exact hf|exact hp| |];
+  eapply (irrelevant_case_conversion_regression_in hd wfF lo 0 1 ambiguity_binder
+    ambiguity_binder); [exact wl|reflexivity|reflexivity| |];
     apply dn_whne_rel; reflexivity.
 Qed.

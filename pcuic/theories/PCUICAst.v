@@ -36,6 +36,10 @@ Abbreviation length_of t := ltac:(let lemma := constr:(PCUICAst.len t) in exact 
   Parameterized by term types as they are not yet defined. *)
 Record predicate {term} := mk_predicate {
   pparams : list term; (* The parameters *)
+  pindices : list term;
+    (* The indices of the scrutinee's type.  They are part of the syntax, as
+       for Lean's recursors, so that reduction can read them off the term
+       instead of a typing derivation. *)
   puinst : Instance.t; (* The universe instance *)
   pcontext : list (context_decl term);
     (* The predicate context,
@@ -54,12 +58,17 @@ Section map_predicate.
 
   Definition map_predicate (p : predicate term) :=
     {| pparams := map paramf p.(pparams);
+        pindices := map paramf p.(pindices);
         puinst := uf p.(puinst);
         pcontext := pcontextf p.(pcontext);
         preturn := preturnf p.(preturn) |}.
 
   Lemma map_pparams (p : predicate term) :
     map paramf (pparams p) = pparams (map_predicate p).
+  Proof using Type. reflexivity. Qed.
+
+  Lemma map_pindices (p : predicate term) :
+    map paramf (pindices p) = pindices (map_predicate p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_preturn (p : predicate term) :
@@ -85,12 +94,17 @@ Section map_predicate_k.
 
   Definition map_predicate_k k (p : predicate term) :=
     {| pparams := map (f k) p.(pparams);
+        pindices := map (f k) p.(pindices);
         puinst := uf p.(puinst);
         pcontext := p.(pcontext);
         preturn := f (#|p.(pcontext)| + k) p.(preturn) |}.
 
   Lemma map_k_pparams k (p : predicate term) :
     map (f k) (pparams p) = pparams (map_predicate_k k p).
+  Proof using Type. reflexivity. Qed.
+
+  Lemma map_k_pindices k (p : predicate term) :
+    map (f k) (pindices p) = pindices (map_predicate_k k p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_k_preturn k (p : predicate term) :
@@ -107,18 +121,18 @@ Section map_predicate_k.
 
   Definition test_predicate (instp : Instance.t -> bool) (p : term -> bool)
     (pred : predicate term) :=
-    instp pred.(puinst) && forallb p pred.(pparams) &&
+    instp pred.(puinst) && forallb p pred.(pparams) && forallb p pred.(pindices) &&
     test_context p pred.(pcontext) && p pred.(preturn).
 
   Definition test_predicate_k (instp : Instance.t -> bool)
     (p : nat -> term -> bool) k (pred : predicate term) :=
-    instp pred.(puinst) && forallb (p k) pred.(pparams) &&
+    instp pred.(puinst) && forallb (p k) pred.(pparams) && forallb (p k) pred.(pindices) &&
     test_context_k p #|pred.(pparams)| pred.(pcontext) &&
     p (#|pred.(pcontext)| + k) pred.(preturn).
 
   Definition test_predicate_ku (instp : nat -> Instance.t -> bool)
     (p : nat -> term -> bool) k (pred : predicate term) :=
-    instp k pred.(puinst) && forallb (p k) pred.(pparams) &&
+    instp k pred.(puinst) && forallb (p k) pred.(pparams) && forallb (p k) pred.(pindices) &&
     test_context (p #|pred.(puinst)|) pred.(pcontext) &&
     p k pred.(preturn).
 
@@ -563,6 +577,7 @@ Local Ltac fcase c :=
 
 Definition string_of_predicate {term} (f : term -> string) (p : predicate term) :=
   "(" ^ "(" ^ String.concat "," (map f (pparams p)) ^ ")"
+  ^ ",(" ^ String.concat "," (map f (pindices p)) ^ ")"
   ^ "," ^ string_of_universe_instance (puinst p)
   ^ ",(" ^ String.concat "," (map (string_of_name ∘ binder_name ∘ decl_name) (pcontext p)) ^ ")"
   ^ "," ^ f (preturn p) ^ ")".
@@ -571,6 +586,7 @@ Definition eqb_predicate_gen (eqb_univ_instance : Instance.t -> Instance.t -> bo
   (eqdecl : context_decl -> context_decl -> bool)
   (eqterm : term -> term -> bool) (p p' : predicate term) :=
   forallb2 eqterm p.(pparams) p'.(pparams) &&
+  forallb2 eqterm p.(pindices) p'.(pindices) &&
   eqb_univ_instance p.(puinst) p'.(puinst) &&
   forallb2 eqdecl p.(pcontext) p'.(pcontext) &&
   eqterm p.(preturn) p'.(preturn).
@@ -602,14 +618,13 @@ Lemma map_predicate_map_predicate
   map_predicate (finst ∘ finst') (f ∘ f') (g ∘ g') (h ∘ h') p.
 Proof.
   unfold map_predicate. destruct p; cbn.
-  f_equal.
-  apply map_map.
+  f_equal; apply map_map.
 Qed.
 
 Lemma map_predicate_id x : map_predicate (@id _) (@id term) (@id term) (@id _) x = id x.
 Proof.
   unfold map_predicate; destruct x; cbn; unfold id.
-  f_equal. apply map_id.
+  f_equal; apply map_id.
 Qed.
 #[global]
 Hint Rewrite @map_predicate_id : map.
@@ -617,13 +632,14 @@ Hint Rewrite @map_predicate_id : map.
 Definition tCasePredProp_k
             (P : nat -> term -> Type)
             k (p : predicate term) :=
-  All (P k) p.(pparams) × onctx_k P #|p.(pparams)| p.(pcontext) ×
+  All (P k) p.(pparams) × All (P k) p.(pindices) × onctx_k P #|p.(pparams)| p.(pcontext) ×
   P (#|p.(pcontext)| + k) p.(preturn).
 
 Definition tCasePredProp {term}
             (Pparams Preturn : term -> Type)
             (p : predicate term) :=
   All Pparams p.(pparams) ×
+  All Pparams p.(pindices) ×
   onctx Pparams p.(pcontext) ×
   Preturn p.(preturn).
 
@@ -631,6 +647,7 @@ Lemma map_predicate_eq_spec {A B} (finst finst' : Instance.t -> Instance.t)
   (f f' g g' : A -> B) h h' (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
   map f (pparams p) = map g (pparams p) ->
+  map f (pindices p) = map g (pindices p) ->
   h ≐1 h' ->
   f' (preturn p) = g' (preturn p) ->
   map_predicate finst f f' h p = map_predicate finst' g g' h' p.
@@ -643,6 +660,7 @@ Lemma map_predicate_k_eq_spec {A} (finst finst' : Instance.t -> Instance.t)
   (f g : nat -> A -> A) k k' (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
   map (f k) (pparams p) = map (g k') (pparams p) ->
+  map (f k) (pindices p) = map (g k') (pindices p) ->
   shiftf f k #|pcontext p| (preturn p) = shiftf g k' #|pcontext p| (preturn p) ->
   map_predicate_k finst f k p = map_predicate_k finst' g k' p.
 Proof.
@@ -702,23 +720,25 @@ Qed.
 Lemma map_predicate_id_spec {A} finst (f f' : A -> A) h (p : predicate A) :
   finst (puinst p) = puinst p ->
   map f (pparams p) = pparams p ->
+  map f (pindices p) = pindices p ->
   h (pcontext p) = pcontext p ->
   f' (preturn p) = preturn p ->
   map_predicate finst f f' h p = p.
 Proof.
   unfold map_predicate.
-  intros -> -> -> ->; destruct p; auto.
+  intros -> -> -> -> ->; destruct p; auto.
 Qed.
 #[global] Hint Resolve map_predicate_id_spec : all.
 
 Lemma map_predicate_k_id_spec {A} finst (f : nat -> A -> A) k (p : predicate A) :
   finst (puinst p) = puinst p ->
   map (f k) (pparams p) = pparams p ->
+  map (f k) (pindices p) = pindices p ->
   shiftf f k #|p.(pcontext)| (preturn p) = preturn p ->
   map_predicate_k finst f k p = p.
 Proof.
   unfold map_predicate_k, shiftf.
-  intros -> -> ->; destruct p; auto.
+  intros -> -> -> ->; destruct p; auto.
 Qed.
 #[global] Hint Resolve map_predicate_k_id_spec : all.
 
@@ -729,8 +749,7 @@ Proof.
   intros eqf0 eqf1 eqf.
   intros eqf'0 eqf'1 eqf' h h' eqh'.
   intros x y ->.
-  apply map_predicate_eq_spec; auto.
-  now apply map_ext => x.
+  apply map_predicate_eq_spec; auto; now apply map_ext => x.
 Qed.
 
 #[global]
@@ -756,9 +775,7 @@ Lemma map_predicate_k_map_predicate_k
   map_predicate_k (finst ∘ finst') (fun i => f (i + k) ∘ f' (i + k')) 0 p.
 Proof.
   unfold map_predicate, map_predicate_k. destruct p; cbn.
-  f_equal.
-  now rewrite map_map.
-  now len.
+  f_equal; try (now rewrite map_map); now len.
 Qed.
 #[global]
 Hint Rewrite map_predicate_k_map_predicate_k : map.
@@ -771,8 +788,7 @@ Lemma map_predicate_map_predicate_k
   map_predicate_k (finst ∘ finst') (fun k => f ∘ f' k) k p.
 Proof.
   unfold map_predicate, map_predicate_k. destruct p; cbn.
-  f_equal.
-  apply map_map.
+  f_equal; apply map_map.
 Qed.
 #[global]
 Hint Rewrite map_predicate_map_predicate_k : map.
@@ -785,8 +801,7 @@ Lemma map_predicate_k_map_predicate
   map_predicate_k (finst ∘ finst') (fun k => (f k) ∘ f') k p.
 Proof.
   unfold map_predicate, map_predicate_k. destruct p; cbn.
-  f_equal; len; auto.
-  * apply map_map.
+  f_equal; len; auto; apply map_map.
 Qed.
 #[global]
 Hint Rewrite map_predicate_k_map_predicate : map.

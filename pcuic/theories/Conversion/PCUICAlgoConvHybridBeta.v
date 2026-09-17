@@ -112,14 +112,14 @@ Qed.
     about its cost: reconstructing the target sortings uses the repository's
     still-conditional specification boundary theorem. The beta proof itself
     does not need that theorem. *)
-Lemma chain_to_typed_cumul_path {wfΣ : wf Σ} (gaps : cumul_typing_gaps Σ) Γ A B :
+Lemma chain_to_typed_cumul_path {wfΣ : wf Σ} (gaps : CumulTypingStatement Σ) Γ A B :
   Chain Σ Γ A B -> typed_cumul_path Σ Γ A B.
 Proof.
   intro ch. exists ch. exact (chain_target_sortings_of gaps ch).
 Qed.
 
 Lemma typed_product_path_injectivity_of_chain {wfΣ : wf Σ}
-    (gaps : cumul_typing_gaps Σ) (hPi : chain_tProd_inj Σ) :
+    (gaps : CumulTypingStatement Σ) (hPi : chain_tProd_inj Σ) :
   TypedProductPathInjectivity Σ.
 Proof.
   intros Γ na0 A0 B0 na A B s0 s hP0 hP hp.
@@ -131,7 +131,7 @@ Qed.
 (** With specification endpoint typing, the two injectivity interfaces are
     interderivable. Thus a proof for either interface can serve both clients. *)
 Lemma chain_product_injectivity_of_typed_paths {wfΣ : wf Σ}
-    (gaps : cumul_typing_gaps Σ) (hPi : TypedProductPathInjectivity Σ) :
+    (gaps : CumulTypingStatement Σ) (hPi : TypedProductPathInjectivity Σ) :
   chain_tProd_inj Σ.
 Proof.
   intros Γ na0 A0 B0 na A B s0 s hP0 hP ch.
@@ -225,7 +225,7 @@ Proof.
 Qed.
 
 Corollary beta_obligation_of_chain_injectivity {cf : checker_flags}
-    {Σ : global_env_ext} {wfΣ : wf Σ} (gaps : cumul_typing_gaps Σ)
+    {Σ : global_env_ext} {wfΣ : wf Σ} (gaps : CumulTypingStatement Σ)
     (hPi : chain_tProd_inj Σ) : beta_obligation Σ.
 Proof.
   exact (beta_obligation_of_product_paths

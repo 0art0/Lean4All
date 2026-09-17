@@ -1,57 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Typed conversion is a congruence for substitution
-
-    (G4) of [PCUICCumulTyping.cumul_typing_gaps], [ConvSubst0Statement] of
-    PCUICOpenStatementsCore.v: substituting two CONVERTIBLE terms into the
-    same type gives convertible types.
-
-    ** The proof is three rules, not an induction
-
-    The obvious reading of (G4) is that it is the CONGRUENCE matching the
-    STABILITY that Typing/PCUICInstTyp.v proves, and that it therefore wants
-    its own induction over the typing derivation of the subject, one
-    [cumulSpec0] congruence per typing rule, the way
-    Typing/PCUICUnivInstanceCongr.v runs the universe instance congruence.
-    That reading is wrong, and expensively so: of the three designs for such
-    an induction, two are refuted by [type_LetIn] and the third stops at
-    [type_Case].
-
-    At ONE hole the congruence is a consequence of three rules the relation
-    already has.  Write the substitution as a beta redex.  [cumul_beta] gives
-
-        Γ ⊢ tApp (tLambda na A B) a ≤s[Conv] B{0 := a} : (tSort s){0 := a}
-
-    at [a := u] and at [a := u'], the type index being [tSort s] on the nose
-    since a sort has no variables to substitute; and [cumul_App], applied to
-    [cumul_Refl] on the common head [tLambda na A B] and to the hypothesis
-    [Γ ⊢ u ≤s[Conv] u' : A], relates the two redexes at that same [tSort s].
-    Three [cumul_Trans] steps join them.  Nothing here is specific to the type
-    being a sort: what is specific is that the hole is the LAST variable, so
-    that the substitution IS a beta redex.
-
-    ** The two typing premises
-
-    [cumul_beta] mirrors [type_App] and so asks for its argument to be typed,
-    once at [u] and once at [u'].  Hence the two premises [Σ ;;; Γ |- u : A]
-    and [Σ ;;; Γ |- u' : A] that [ConvSubst0Statement] carries and that a
-    reading of (G4) as a pure congruence would not have predicted.  They are
-    free at both call sites, which are both inside an induction that has just
-    produced them: [PCUICCumulTyping.cumulSpec0_typing] at case 9
-    ([cumul_App], right) has them as the two halves of the argument's
-    induction hypothesis, and [PCUICWhredSR.whred1_sr] at [wh_fix_arg] has the
-    subject's typing and the induction hypothesis at the reduct.
-
-    ** (G5) is here too
-
-    [ConvSubstProjStatement] (G5) is the same congruence with the hole under
-    the parameter spine rather than at the end.  It is not a corollary of (G4)
-    as it stands, but it is one substitution later: [subst_app_simpl] peels
-    the scrutinee off the front of the list and leaves (G4) at
-    [subst (List.rev args) 1 pdecl.(proj_type)@[u]].  The second half of this
-    file does that, and takes the one thing (G4) cannot supply itself, the
-    typing of that term under the record binder, from
-    [PCUICValidityProj.proj_type_under_record_binder].  The result rests on
-    [IndParamsStatement] and nothing else. *)
+(** Substitution congruence for typed conversion. At one hole, expose
+   substitution as a beta redex and use [cumul_App]; at many holes, relate
+   the source and target contexts of the two substitutions. Longer notes:
+   [proof-commentary.md#pcuicsubstcongr]. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
@@ -138,37 +89,9 @@ Proof.
   exact (conv_subst0 (wfΣ := wfΣ) hB hu hu' hc).
 Qed.
 
-(* ========================================================================== *)
-(** * (G5), the same congruence under the parameter spine                     *)
-(* ========================================================================== *)
-
-(** [ConvSubstProjStatement] substitutes [c :: List.rev args] against
-    [c' :: List.rev args] into the projection's stored type, so the hole is
-    under the parameter spine rather than at the end and (G4) does not apply
-    to it as it stands.  It applies one step later.  [subst_app_simpl] peels
-    the scrutinee off the front of the list:
-
-      subst0 (a :: List.rev args) pty = (subst (List.rev args) 1 pty){0 := a}
-
-    for either [a], so what is left is (G4) at
-    [B := subst (List.rev args) 1 pty], the projection's type with the
-    parameters in and the record value still to come.  Typing THAT in the
-    context extended by the record binder is the one thing (G4) cannot supply
-    itself, and it is already proved:
-    [PCUICValidityProj.proj_type_under_record_binder], which is
-    [validity_Proj] stopped one substitution short.  It rests on
-    [ProjTypeStatement], PROVED as [PCUICProjTypeValid.projection_type_valid]
-    and applied here, and on [IndParamsStatement], the parameter subslet,
-    which is the hypothesis below and the same residue
-    [PCUICValidityFull.validity_proj_of_ind_params] rests on.  So (G5) costs
-    the development no NEW open statement.
-
-    The statement returns its own sort rather than taking one.  The sort comes
-    from [proj_type_under_record_binder] and is the same for both sides by
-    construction, which is what a consumer's [type_Cumul] step wants; taking
-    the sort of a given typing of the LEFT substituted type instead would ask
-    for uniqueness of types to reconcile the two, which this branch does not
-    have. *)
+(* Substitute the parameters first, leaving the record value as the final
+   hole. Apply one-hole congruence to the projection type under that record
+   binder; [IndParamsStatement] supplies the parameter substitution. *)
 Theorem conv_subst_proj_of_ind_params {cf : checker_flags}
   {Σ : global_env_ext} {wfΣ : wf Σ} (h : @IndParamsStatement cf Σ) :
   ConvSubstProjStatement Σ.
@@ -188,54 +111,9 @@ Proof.
   - exact (conv_subst0 (wfΣ := wfΣ) hB hc hc' hconv).
 Qed.
 
-(* ========================================================================== *)
-(** * The congruence at MANY holes                                            *)
-(*                                                                            *)
-(*  (G4) above is the congruence at ONE hole, and it is three rules because   *)
-(*  that hole is the last variable and so the substitution is a beta redex. At*)
-(*  many holes at once neither that dodge nor (G5)'s applies, and what is     *)
-(*  needed is a substitution congruence at many holes.  Who asks for it:      *)
-(*  (G2a), which has to move a [subslet] from the constructor's own parameters*)
-(*  and universe instance to the case's, and those agree only up to           *)
-(*  conversion.                                                               *)
-(*                                                                            *)
-(*  ** The design, and why it is TWO target contexts                           *)
-(*                                                                            *)
-(*  Under a binder the two sides want different extensions, [Δ ,, vass na      *)
-(*  A.[σ]] and [Δ' ,, vass na A.[σ']], and a rule states its premises in one   *)
-(*  of them.  Threading a single target context forces [σ'] to be a            *)
-(*  [well_subst] into the LEFT extension, and [well_subst] contains [usubst],  *)
-(*  whose let-preservation clause then demands [b.[σ] = b.[σ']] at a [vdef].   *)
-(*  Two substitutions that disagree on a let cannot both be [usubst]s into one *)
-(*  extension, in either direction.  Sections 125 and 126 record the two       *)
-(*  designs that died on that.                                                *)
-(*                                                                            *)
-(*  With TWO target contexts each substitution is a [well_subst] into its own, *)
-(*  which is what [well_subst_Up'] already builds, and the [vdef] obstruction  *)
-(*  is gone.  What is then needed instead is a relation between the two        *)
-(*  targets, and [cumul_ctx] is it: every rule states its premises at the      *)
-(*  UNPRIMED context, so a premise established at [Δ'] by ordinary             *)
-(*  substitution moves to [Δ] by [context_cumulativity_typing].  That is the   *)
-(*  same move Typing/PCUICUnivInstanceCongr.v makes with [ctx_conv_ui], and    *)
-(*  this section is that file with a term substitution in place of a universe  *)
-(*  one.                                                                       *)
-(*                                                                            *)
-(*  ** And why TWO SOURCE contexts                                            *)
-(*                                                                            *)
-(*  The record also carries two SOURCES, related by [cumul_ctx], for the dual  *)
-(*  reason.  A consumer that substitutes into a declared context at two       *)
-(*  different parameter lists or universe instances, which is what the        *)
-(*  BRANCH context of a case is, has two contexts whose let-bound bodies are  *)
-(*  merely CONVERTIBLE.  No single substitution is then a [usubst] for both:   *)
-(*  [Syntax/PCUICInstDef.usubst]'s let-preservation clause demands an          *)
-(*  EQUALITY, either the substitution sends the variable to a [tRel] at a let *)
-(*  with the same body or to that body expanded, and two convertible but      *)
-(*  unequal bodies satisfy neither.  So each substitution keeps its own source*)
-(*  and [cs_src] relates the two, exactly as [cs_cc] relates the targets;     *)
-(*  every premise stated at the unprimed source moves to the primed one by    *)
-(*  [context_cumulativity_typing].                                            *)
-(*                                                                            *)
-(* ========================================================================== *)
+(* Use separate source and target contexts for each substitution, related by
+   typed context conversion. A shared context would require definition bodies
+   to be syntactically equal when they are only convertible. *)
 
 Section SubstCongrGen.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -1147,27 +1025,10 @@ Proof using wfΣ.
   rewrite !subst0_inst. exact hi.
 Qed.
 
-(* ------------------------------------------------------------------------ *)
-(** ** Transport along a conversion of the CONTEXT                            *)
-(*                                                                            *)
-(*  The chain composes steps that walk the SAME declared telescope at         *)
-(*  different universe instances, so the two [conv_subslet]s it wants to      *)
-(*  compose sit over two different, but convertible, contexts.  This moves    *)
-(*  one to the other.                                                         *)
-(*                                                                            *)
-(*  It is restricted to ASSUMPTION contexts, and that is not a defect of the  *)
-(*  proof: at a [vdef] the substitution's entry IS the let's body, so two     *)
-(*  contexts whose bodies merely convert do not share a substitution at all   *)
-(*  and no transport at a fixed [s] can exist. Consumers retain an explicit   *)
-(*  assumption-context premise. The generic [conv_spine] now traverses lets; *)
-(*  extending this transport to them requires changing the substitution's   *)
-(*  definition entries as well.                                             *)
-(* ------------------------------------------------------------------------ *)
-
-(** Weakening a conversion by a context on the LEFT.  The one in
-    Typing/PCUICWeakeningTyp.v inserts the new context in the middle and lifts
-    what is under it; here everything under it is closed, so both lifts are the
-    identity and the statement is the plain one. *)
+(* Transport substitution relations between convertible assumption contexts.
+   For contexts with definitions, the substitution entries must also change.
+   The weakening helper below inserts a closed context on the left, where
+   lifting is the identity. *)
 Lemma cumulSpec0_weaken_ctx {Γ Ξ pb M N A} :
   wf_local Σ Γ -> wf_local Σ Ξ ->
   closedn #|Ξ| M -> closedn #|Ξ| N -> closedn #|Ξ| A ->
@@ -1559,22 +1420,9 @@ Proof using All.
       eapply cumul_Trans; [exact hcl|exact hc0|exact hc1].
 Qed.
 
-(* ------------------------------------------------------------------------ *)
-(** ** Extending the record by TWO different contexts                        *)
-(*                                                                          *)
-(*  [conv_subst_Up] and [conv_subst_app] add the SAME declaration to both    *)
-(*  sources, which is all an induction over a TERM needs: the term is the    *)
-(*  same on both sides, so its binders are.  A consumer that relates two     *)
-(*  instantiations of one declared context has two DIFFERENT declarations at *)
-(*  each step, related by a conversion, and needs these versions.  Nothing   *)
-(*  changes at index zero: both substitutions send the variable to [tRel 0]  *)
-(*  and the type is read off the UNPRIMED declaration, so                    *)
-(*  [conv_subst_Up_gen] applies unchanged.                                  *)
-(* ------------------------------------------------------------------------ *)
-
-(** The two readings of a [conv_ctx_rel] as a [cumul_ctx].  The relation is
-    stated at the unprimed prefix, which is the left one, so one direction is
-    immediate and the other is [context_cumulativity_cumulSpec0]. *)
+(* Extend related substitutions by two convertible contexts. [conv_ctx_rel]
+   supplies context conversion in both directions; the reverse direction
+   first transports conversions to the other prefix. *)
 Lemma conv_ctx_rel_cumul_ctx {Γ Ξ0 Ξ1} :
   conv_ctx_rel Γ Ξ0 Ξ1 -> cumul_ctx Σ (Γ ,,, Ξ0) (Γ ,,, Ξ1) ->
   cumul_ctx Σ (Γ ,,, Ξ0) (Γ ,,, Ξ1).

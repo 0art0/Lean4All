@@ -1,38 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * [relevance_exclusive], from uniqueness of types and Property 1
-
-    [Conversion/PCUICNormalLegacy.relevance_exclusive] says that a term does
-    not have both a relevant and an irrelevant type.  It is the last statement
-    of the relevance layer that the branch assumes outright, and the header of
-    the file that states it calls it half of relevance uniqueness.
-
-    It is not independent.  This file proves it from two things the
-    development already names:
-
-    - UNIQUENESS OF TYPES, [Conversion/PCUICNormalComplete.DeepTypeAgree]: two
-      convertible terms have convertible types.  That file assumes it for deep
-      comparison completeness and calls it the standard principality theorem.
-      Read at [t = u = a] and the reflexive conversion, it says that any two
-      types of one term are convertible AT A SORT.
-
-    - PROPERTY 1, [PCUICInjectivity.TypeCtorInjStatement], through
-      [sort_chain_leq_of_inj]: a conversion chain out of a sort ends at a sort
-      and accumulates a [compare_sort], and [compare_sort] preserves relevance.
-
-    The two meet as follows.  Uniqueness of types turns [a : T] and [a : T']
-    into one sort [S] at which both [T] and [T'] are typed, by
-    [cumulSpec0_typing].  What is then needed is that the relevance of the
-    sort a TYPE inhabits does not depend on the derivation, which is
-    [RelSortUniqueStatement] of Conversion/PCUICOpenStatements.v, and that is
-    the same two inputs again: uniqueness of types joins the two sortings of
-    one type into a chain between the two sorts, and Property 1 reads the
-    relevance off that chain.
-
-    So this file also closes [RelSortUniqueStatement] itself, which
-    Conversion/PCUICAlgoConvType.v assumes as [hRelUniq], and
-    [Conversion/PCUICSortRelevance.chain_sorts_statement] together with
-    [Conversion/PCUICTypeShape.chain_sorts_unique], neither of which needs
-    uniqueness of types: they are Property 1 alone. *)
+(** Derive relevance uniqueness from type agreement and constructor
+   injectivity. Type agreement connects two types of one term; sort-chain
+   injectivity then aligns the relevance of their sorting derivations. Longer
+   notes: [proof-commentary.md#pcuicrelevanceunique]. *)
 
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
@@ -57,7 +27,7 @@ Implicit Types (cf : checker_flags).
 (*  [Chain] is the reflexive transitive closure of [cstep], one [cumulSpec0]  *)
 (*  step at a sort index.  [cumul_Sym] makes each step reversible, so the     *)
 (*  closure is symmetric; and a chain whose source is a sort is the           *)
-(*  [sort_chain] of Conversion/PCUICWhnfTypeShape.v, which is the form        *)
+(*  [sort_chain] of Conversion/Legacy/PCUICWhnfTypeShape.v, which is the form *)
 (*  Property 1 is already stated against.                                     *)
 (* ========================================================================== *)
 
@@ -103,12 +73,10 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
-(** [chain_sorts_statement] of Conversion/PCUICSortRelevance.v, which section 8
-    of that file leaves open: a chain between two sorts preserves relevance.
-    [sort_chain_leq_of_inj] turns the chain into a [compare_sort], and
-    [compare_sort_relevance] reads the relevance off it. *)
+(** Convert a chain between sorts into a universe comparison, then use
+   [compare_sort_relevance] to recover equality of relevance. *)
 Theorem chain_sorts_of_inj : chain_sorts_statement Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   intros Γ a b ch.
@@ -138,7 +106,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 Context (hAg : DeepTypeAgree Σ).
 
 (** [sort_types_join] of Conversion/PCUICTypeShape.v, which that file proves
@@ -166,15 +134,15 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
   exact (chain_sorts_unique_of_inj hTest hInj hO2 hWhnf gaps Γ T0 s s' ch ch').
 Qed.
 
-(** [RelSortUniqueStatement] of Conversion/PCUICOpenStatements.v, which
-    Conversion/PCUICAlgoConvType.v assumes as [hRelUniq]. *)
+(** [RelSortUniqueStatement] of Conversion/Legacy/PCUICOpenStatements.v, which
+    Conversion/Legacy/PCUICAlgoConvType.v assumes as [hRelUniq]. *)
 Theorem rel_sort_unique_of_agree : RelSortUniqueStatement Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
   intros Γ A s s' h h' hr.
   rewrite -(sort_relevance_of_type h h'). exact hr.
 Qed.
 
-(** [relevance_exclusive] of Conversion/PCUICNormalLegacy.v.
+(** [relevance_exclusive] of Conversion/Legacy/PCUICNormalLegacy.v.
 
     Uniqueness of types, read at the reflexive conversion of [a] with itself,
     puts the two types at ONE sort [S]; [cumulSpec0_typing] hands back the two
@@ -194,13 +162,8 @@ Qed.
 
 End FromAgreement.
 
-(* ========================================================================== *)
-(** * 4. The fixpoint relevance certificate, with its last input discharged   *)
-(*                                                                            *)
-(*  Section 18 of PCUICInjectivity.v left [fix_relevance_certificate]         *)
-(*  resting on [relevance_exclusive] alone, beyond the global residues.  That *)
-(*  input is uniqueness of types, which PCUICTypeJoin.v proves.               *)
-(* ========================================================================== *)
+(* Supply the fixpoint relevance certificate's remaining relevance-uniqueness
+   input from type agreement. *)
 
 Section FixRelevance.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -208,7 +171,7 @@ Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : TypeCtorInjStatement Σ).
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 Context (hAg : DeepTypeAgree Σ).
 
 Theorem fix_relevance_certificate_of_agree : fix_relevance_certificate Σ.

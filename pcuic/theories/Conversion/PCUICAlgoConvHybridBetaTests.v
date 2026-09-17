@@ -84,7 +84,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ : context}
   {norm : DeepNormalizationIn Σ}.
 Context (hInj : DeepTypeCtorInjStatement Σ)
   (hTest : IrrelevantCaseTestConsistent Σ)
-  (gaps : cumul_typing_gaps Σ).
+  (gaps : CumulTypingStatement Σ).
 Let hUnique : TypeWhnfCertificateUnique Σ :=
   type_whnf_certificate_unique_of_test_consistency hTest.
 

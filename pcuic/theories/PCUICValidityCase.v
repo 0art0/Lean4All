@@ -1,40 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * Validity for [type_Case].
-
-    [PCUICValidity.v] proves validity for ten of the sixteen typing rules and
-    parks the other five behind [validity_global].  This file closes one of
-    them, [type_Case], as far as this branch reaches.
-
-    Upstream reads the conclusion type [mkApps ptm (indices ++ [c])] off
-    [PCUICSpine.v]: [ptm = it_mkLambda_or_LetIn predctx p.(preturn)] is a
-    telescope, [indices ++ [c]] instantiate it, and a [typing_spine] turns the
-    telescope and its arguments into the type of the application.  That file is
-    present in the tree but not in [pcuic/_RocqProject.in] and does not
-    compile here: it is written against the untyped conversion relation this
-    branch deletes.
-
-    So the spine fragment is restated from scratch below, over the typed
-    conversion, in the only shape [type_Case] needs: the codomain of the
-    telescope is a SORT, [tSort ps], so no cumulativity step is ever needed at
-    the end of the spine and the whole [typing_spine] / [ws_cumul_pb] tower
-    collapses to a four-lemma chain,
-
-      [type_it_mkProd_or_LetIn_sort]   telescopes of a sort are types
-      [type_it_mkLambda_or_LetIn]      lambda-telescopes inhabit them
-      [arity_spine] + [type_arity_spine]  applying a telescope
-      [arity_spine_it_mkProd_or_LetIn_sort]  a [spine_subst] IS such a spine
-
-    all of them proved here, none of them assumed.
-
-    What is NOT proved here is the inductive-specific step, and it is stated as
-    the single hypothesis [case_predicate_spine_subst] at the end: that the
-    [ctx_inst] premise of [type_Case] (parameters and indices instantiate the
-    parameter-and-index context of the declaration) plus the typing of the
-    scrutinee yield a [spine_subst] for the CASE PREDICATE context.  That step
-    is where [expand_lets], [smash_context] and the [on_declared_inductive]
-    invariants live; upstream spends [PCUICSpine.v] and [PCUICInductives.v] on
-    it.  See the comment on the hypothesis for exactly what it says. *)
+(** Validity of case result types. Apply the predicate telescope to its
+   indices and scrutinee; [PCUICCasePredicate] supplies the bridge from
+   declaration-side instantiation to the predicate's [spine_subst]. Longer
+   notes: [proof-commentary.md#pcuicvaliditycase]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst.
@@ -222,51 +191,9 @@ Section ValidityCase.
 Context {cf : checker_flags}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** ** What is missing, stated exactly.
-
-    Everything above is proved.  The one step that is not is the passage from
-    the [ctx_inst] premise of [type_Case] to a [spine_subst] for the case
-    PREDICATE context, and it is assumed here and nowhere else.
-
-    [case_side_conditions] supplies
-
-      [ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
-         (List.rev (subst_instance p.(puinst)
-                      (ind_params mdecl ,,, ind_indices idecl)))]
-
-    that is: the parameters and the indices instantiate the parameter and
-    index context of the DECLARATION.  What the conclusion type of
-    [type_Case] is a telescope over is instead
-
-      [predctx = case_predicate_context ci.(ci_ind) mdecl idecl p]
-              = [inddecl :: inst_case_context p.(pparams) p.(puinst)
-                              (expand_lets_ctx (ind_params mdecl)
-                                               (ind_indices idecl))]
-
-    up to binder names, where [inddecl] is the [as] binder, typed at
-    [mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)] once the
-    index substitution is applied.  Getting from the first to the second means
-    splitting the [ctx_inst] into its parameter and index halves, pushing the
-    parameter substitution through [expand_lets_ctx], and recognising the
-    [to_extended_list] spine in [ind_predicate_context] as exactly
-    [p.(pparams) ++ indices].  That is [ctx_inst_spine_subst],
-    [spine_subst_smash], [spine_subst_smash_app_inv] and
-    [arity_spine_case_predicate] upstream, spread over [PCUICSpine.v] and
-    [PCUICInductives.v], and it rests on the [on_declared_inductive]
-    invariants; none of those files is in [pcuic/_RocqProject.in] on this
-    branch.
-
-    The hypothesis is strictly weaker than the goal it is used for: it says
-    nothing about [p.(preturn)], about the branches, or about the sort [ps],
-    and it produces a substitution, not a typing of the case expression's
-    type.  It is not the [ind_spine_inversion] of
-    [Conversion/PCUICAlgoConvSound.v]: that one goes the other way, inverting
-    a typing at an inductive application, and is not implied by this. *)
-(** [REDUCTION].  The statement, named so that PCUICValidityFull.v can take
-    the same one rather than restate it.  It stays in this file because it
-    is phrased over this file's local [spine_subst], which is why it is not
-    in Conversion/PCUICOpenStatements.v.  Consumed by PCUICValidityCase
-    (case_predicate_spine_subst) and PCUICValidityFull (hCaseSpine). *)
+(** The bridge from declaration-side [ctx_inst] to the case predicate's
+   [spine_subst]. [PCUICCasePredicate.case_predicate_spine_subst] proves this
+   downstream. *)
 Definition CaseSpineStatement : Type :=
   forall Γ (ci : case_info) p c indices ps mdecl idecl
   (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p),

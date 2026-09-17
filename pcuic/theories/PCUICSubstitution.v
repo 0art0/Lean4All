@@ -1,23 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Substitution for typing and for typed conversion.
-
-    The remaining half of upstream [PCUICSubstitution.v]: the part that follows
-    from [type_inst].  Its substitution-list layer already lives in
-    [PCUICSubslet.v], and [subslet_well_subst] there is the bridge, so
-    everything below is a corollary of [Typing/PCUICInstTyp.v].
-
-    Differences from upstream, all of them consequences of this fork's shape:
-
-    - Upstream's [substitution_prop] is an [env_prop], because upstream's
-      [type_inst] is one.  Here [type_inst] is proved for a fixed [Σ] over
-      [typing_cumulSpec0_ind], so [substitution_prop] is a plain lemma and
-      [substitution_wf_local] has to be proved separately rather than read off
-      the [env_prop]'s local-context component; [inst_wf_local] below does that
-      work, from [wf_local_app_inst_P].
-
-    - [substitution_cumulSpec0] is the conversion companion of [substitution].
-      Upstream has [substitution_wt_cumul_pb] instead, which substitutes into
-      the *untyped* cumulativity relation this branch does not have. *)
+(** Substitution for typing and typed conversion, derived from instantiation
+   using [subslet_well_subst]. Local-context substitution is proved
+   separately. Longer notes: [proof-commentary.md#pcuicsubstitution]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICInduction

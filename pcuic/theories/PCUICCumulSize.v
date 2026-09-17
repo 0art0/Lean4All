@@ -1,46 +1,7 @@
-(** * A size measure that descends into [cumulSpec0], and the combined
-      simultaneous induction principle for [typing] / [cumulSpec0].
-
-    This sits alongside [PCUICTyping]'s own [typing_size], which it does not
-    replace: [typing_size] ignores the [cumulSpec0] argument of [type_Cumul],
-    and every result in the repo that depends on its exact values keeps using
-    it.  [typing_size'] below is the variant that does descend, and is only
-    used by the principles proved here.
-
-    ** Maintenance note: adding a [cumulSpec0] constructor.
-
-    The design costs exactly one branch in [cumulSpec0_size] and one
-    hypothesis in [typing_cumulSpec0_ind] per constructor, and no
-    restructuring:
-      - one [match] branch, [S] of the [Nat.max] of the measures of all its
-        recursive premises -- [cumul_Cumul] has three (two [cumulSpec0], one
-        [typing]) and needs nothing beyond nesting one more [mx];
-      - one hypothesis, listing every recursive premise twice (derivation +
-        motive) and every nested premise once at the conjoined relation;
-      - one more [eapply C_n] in the [destruct] branch list.
-    The [conj_step] tactic is driven by the *shape* of the premise, not by its
-    position, so a constructor built only from premise forms that already occur
-    elsewhere ([typing], [cumulSpec0], [lift_typing], [All_local_env], ...)
-    needs no new helper: the [lift_typing] premises of [cumul_Lambda],
-    [cumul_LetIn] and [cumul_η_fun] are absorbed by [lt_conj], which
-    [cumul_Prod] also uses.  Note that
-    [match goal] backtracks over hypotheses, so several premises of the same
-    shape in one constructor (e.g. [cumul_Cumul]'s two [cumulSpec0] premises,
-    at [pb] and at [Conv]) are disambiguated by unification of [apply], not
-    by the order of the [first] alternatives.  A new premise form is the only
-    thing that costs a new [*_conj] helper plus a new [conj_step] alternative.
-
-    ** Writing a motive for [typing_cumulSpec0_ind].
-
-    A motive that swaps the global environment, as environment weakening's
-    [fun Δ t T => forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Δ |- t : T]
-    does, must ascribe the pair the type [global_env_ext] explicitly, either by
-    writing [((Σ', Σ.2) : global_env_ext)] or by declaring the abbreviation that
-    names it at that type.  Without the ascription the pair elaborates as a bare
-    [prod], the [global_ext_constraints] coercion
-    ([global_env_ext >-> UnivConstraintSet.t], [EnvironmentTyping.v:243]) never
-    fires, and the failure surfaces far from its cause: three unrelated-looking
-    type errors, on the universe side conditions rather than on the pair. *)
+(** Simultaneous induction on typing and typed conversion. Unlike
+   [typing_size], [typing_size'] counts the conversion premise of
+   [type_Cumul], allowing the measure to decrease across both relations.
+   Longer notes: [proof-commentary.md#pcuiccumulsize]. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -79,7 +40,7 @@ Section AuxSizes.
            (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
            typing Σ Γ ci p ps mdecl idecl indices predctx) : size :=
     match c with
-    | case_side_info _ _ _ wf_pctx _ _ _ ind_inst _ _ =>
+    | case_side_info _ _ _ wf_pctx _ _ _ ind_inst _ _ _ =>
         Nat.max (All_local_env_size (tsize Σ) _ wf_pctx)
                 (ctx_inst_size _ tsize ind_inst)
     end.
@@ -575,49 +536,9 @@ Section ConjHelpers.
 
 End ConjHelpers.
 
-(* ========================================================================= *)
-(** ** Motive-generic "un-conjoining" helpers.
-
-    Mirror image of the [*_conj] family above, one lemma per [*_conj].
-    [typing_cumulSpec0_ind] hands every nested premise over at the *conjoined*
-    relation, e.g.
-    [All_local_env (lift_typing1 (fun Delta t T => typing Sigma Delta t T x Ptyping Delta t T))],
-    and every client then has to push that premise back down to whatever
-    relation its own goal is stated at.  Written by hand that costs some 200
-    lines per client (see [PCUICWeakeningEnvTyp]'s [*_wk] family, which is
-    exactly the environment-weakening instance of what follows), so the
-    recursion is done once here with the target relation left as a parameter.
-
-    Where the premise is itself indexed by a global environment
-    ([case_side_conditions], [case_branch_typing], [primitive_typing_hyps],
-    [is_relevant], [is_irrelevant]) the *target* environment is a parameter
-    too, since a client such as environment weakening lands in a different
-    one.  The parts of those premises that are not about the two relations
-    ([consistent_instance_ext] in [case_side_conditions], [wf_universe] in
-    [primitive_typing_hyps], the universe instance comparison in
-    [cumul_predicate]) cannot be transported generically, so each is taken as
-    an extra hypothesis rather than being assumed to hold on the nose.
-
-    Argument convention: every helper takes [Σ] and exactly one of the two
-    motives, [Ptyping] for the ten typing-side helpers and [Pcumul] for the
-    five conversion-side ones (this is what the per-lemma [Proof using] buys).
-    Both are then determined by the premise, so [eapply lt_conj_impl] and
-    friends leave no uninferable placeholder behind; the [*_conj] family above
-    takes all of [Σ Ptyping Pcumul n Xt Xc] uniformly instead, because there
-    [conj_step] supplies [Xt] and [Xc] and they pin the motives down.
-
-    [cumul_mfixpoint_conj_impl] goes through [all2_mfix_conj_impl] for the same
-    reason [cumul_mfixpoint_conj] goes through [all2_mfix_conj]: the element
-    predicate mentions [fix_context mfix], the very list the [All2] ranges
-    over, so the induction only goes through once that context has been
-    abstracted into a separate parameter.  Clients should reuse
-    [all2_mfix_conj_impl] rather than rediscover this.
-
-    This family serves clients whose target relation is UNIFORM IN THE CONTEXT
-    (environment weakening).  A client that also moves the context and the
-    terms (renaming, instantiation, substitution) wants [ConjMapHelpers]
-    below instead; the two are independent and a client may use both.        *)
-(* ========================================================================= *)
+(* Eliminate paired derivations and induction hypotheses under nested premise
+   combinators. These helpers keep contexts and terms fixed; [ConjMapHelpers]
+   also transports them. *)
 
 Section ConjImplHelpers.
   Context {cf : checker_flags}.
@@ -812,68 +733,9 @@ Section ConjImplHelpers.
 
 End ConjImplHelpers.
 
-(* ========================================================================= *)
-(** ** Motive-generic "un-conjoining" helpers, second family: the target moves.
-
-    The [*_conj_impl] family above takes an implication
-
-      [forall Delta t T, Sigma ;;; Delta |- t : T -> Ptyping Delta t T -> Q Delta t T]
-
-    quantified over an ARBITRARY [Delta], whose conclusion keeps the premise's
-    own context and terms.  That is right for a client whose target relation is
-    uniform in the context, environment weakening being the example, and it is
-    useless for one whose target relation is not.  Renaming is the counterexample
-    that motivated this second family: its [Q] can be discharged only at the one
-    [Gamma] it holds a [renaming] out of, and its conclusion has to land in a
-    RENAMED context on RENAMED terms.  Instantiating [*_conj_impl] there forces
-    [Q := Ptyping], which makes the helper the identity.
-
-    The implication here is therefore
-
-      [forall t T, Sigma ;;; Gamma |- t : T -> Ptyping Gamma t T -> Q Delta (h t) (h T)]
-
-    with [Gamma] FIXED at the premise's own context, [Delta] the corresponding
-    target context and [h] the term map at that context.  The task's suggested
-    [Q (g Gamma) (h t) (h T)] is this with [g Gamma] named [Delta] outright: no
-    client ever needs [g] as a function, since it always already holds the one
-    target context it is mapping into, and taking it as a function would only
-    force every instance to name a context map that has to be defined anyway.
-    [rename f], [inst sigma] and [subst s k] are all instances of [h], and
-    [Delta] is the client's own target context in each.
-
-    ** What this family covers, and what it deliberately does not
-
-    Covered, i.e. every premise form whose sub-derivations live at the
-    premise's own [Gamma]: [lift_typing1], [All (on_def_type ...)], [ctx_inst]
-    (the context is fixed; it is the TELESCOPE that moves, which is why the
-    three telescope equations below are parameters), [is_relevant],
-    [is_irrelevant], [primitive_typing_hyps], and [All3] of [cumulSpec0].
-    Seven of the fifteen.
-
-    NOT covered, by decision rather than by omission: the eight forms whose
-    sub-derivations live under a context EXTENSION ([All_local_env] on
-    [Gamma ,,, Xi], [All (on_def_body ...)], [case_side_conditions] and
-    [case_branch_typing] as wholes, [cumul_predicate], [cumul_branches],
-    [all2_mfix], [cumul_mfixpoint]).  For those the helper would have to be
-    handed, per extension, the client's transport into the extended target
-    context, plus the client's own commutation lemma identifying the mapped
-    extension ([rename_fix_context], [inst_case_branch_context_rename], ...).
-    Both are client data that no combinator can manufacture, and writing them
-    as hypotheses makes the helper's statement longer than the client code it
-    would replace: [PCUICRenameTyp]'s [cumul_branches_rename] is 41 lines, of
-    which 8 are the [All3] recursion this family could do and 33 are the
-    per-branch [renaming] and the [inst_case_branch_context_rename] rewrite
-    that it could not.  What those eight forms actually want is not a different
-    implication shape but an abstract substitution algebra (a representation
-    type [R], [tm : R -> term -> term], [up : nat -> R -> R], a transport
-    relation and its commutation lemmas), which is a much larger piece of
-    infrastructure than this file.
-
-    Argument convention matches [*_conj_impl]: [Sigma] plus exactly one motive.
-    The [forall s, h (tSort s) = tSort s] side condition is what
-    [lift_typing_map] needs and what keeps a sort index fixed under [h]; every
-    intended instance discharges it with [fun _ => eq_refl].                  *)
-(* ========================================================================= *)
+(* Transport paired derivations and induction hypotheses to a target context
+   and mapped terms. The source context is fixed, and the term map must
+   preserve sorts. *)
 
 Section ConjMapHelpers.
   Context {cf : checker_flags}.
@@ -993,41 +855,10 @@ Section ConjMapHelpers.
 
 End ConjMapHelpers.
 
-(* ========================================================================= *)
-(** ** The combined, constructor-shaped induction principle.
-
-    One hypothesis per [typing] constructor (15) and one per [cumulSpec0]
-    constructor (29).  Conventions, matching [typing_ind_env] and
-    [cumulSpec0_ind_all]:
-      - every *direct* recursive premise is handed over twice (derivation +
-        induction hypothesis);
-      - every *nested* premise is handed over once at the conjoined relation
-        ([TP] for typing, [cumulP pb] for conversion), reusing the very same
-        combinators ([All_local_env], [lift_typing1], [on_def_*], [ctx_inst],
-        [All3], [cumul_predicate], [cumul_branches], [cumul_mfixpoint]);
-      - non-recursive side conditions are passed through verbatim.
-    The new content w.r.t. the existing principles is:
-      - [X_Cumul] receives [Pcumul Γ Conv A B (tSort s)];
-      - every [cumulSpec0] hypothesis that stores a [typing] derivation also
-        receives the corresponding [Ptyping] fact.
-    One premise is handed over that no constructor carries: the four fixpoint
-    cases ([type_Fix], [type_CoFix], [cumul_Fix], [cumul_CoFix]) receive
-    [wflP (Γ ,,, fix_context mfix)], the conjoined-relation analogue of the
-    [PΓ Σ (Γ ,,, types)] that [typing_ind_env] hands over in its two fixpoint
-    cases, and [cumul_Fix] / [cumul_CoFix] receive it for [mfix'] as well.
-    It comes from the same place there and here, [typing_wf_local] of an
-    [on_def_body] derivation; see [fix_wfl_conj].  Without it a client whose
-    target relation is not uniform in the context has to rebuild it by hand,
-    and cannot use upstream's [All_mfix_wf] to do so if weakening is
-    downstream of what it is proving (renaming's case: that reconstruction
-    was 82 lines).                                                            *)
-(* ========================================================================= *)
-
-(** The [let]-bound arguments of [type_Case] / [cumul_Case] / [cumul_iota_*] /
-    [cumul_η_record] make the index arguments of a size differ *syntactically*
-    between the goal (where the [let] has been expanded) and the derivation
-    (where it has not).  [lia] compares atoms syntactically, so the local
-    definitions have to be unfolded first. *)
+(* Simultaneous induction supplies hypotheses across [type_Cumul] and the
+   typing premises of conversion. Nested premises pair derivations with their
+   hypotheses; fixpoint cases also receive well-formedness of the extended
+   context. *)
 Ltac unfold_lets :=
   repeat match goal with x := _ |- _ => progress (unfold x in *) end.
 Ltac sz := first [ solve [cbn; lia] | solve [cbn; unfold_lets; cbn; lia] ].
@@ -1452,7 +1283,7 @@ Section CombinedInd.
         Pcumul (Γ ,,, cbty.1) Conv
           (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-        let get_proj x := List.rev (make_projections ci_br x p.(pparams)
+        let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices)
                             p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                             cbty.1 cbty.1) in

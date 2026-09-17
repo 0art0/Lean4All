@@ -1,28 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Weakening of the local context, for typing and for typed conversion.
-
-    Port of upstream [Typing/PCUICWeakeningTyp.v].  Everything here is a
-    corollary of [Typing/PCUICRenameTyp.v] and of the single syntactic fact
-    [Conversion/PCUICWeakeningConv.weakening_renaming].
-
-    Two things are specific to this fork.
-
-    - [weakening_cumulSpec0] has no upstream analogue: upstream weakens the
-      *untyped* cumulativity relation, which this branch does not have.  It is
-      the exact conversion companion of [weakening_typing] and comes out of
-      [cumulSpec0_rename] the same way.
-
-    - [cumulSpec0_wf_local].  [renaming] carries [wf_local] of the *target*
-      context, so weakening a conversion derivation living in [Γ ,,, Γ']
-      requires [wf_local Σ (Γ ,,, Γ')], which the statement of
-      [weakening_cumulSpec0] does not assume.  It does not have to: the
-      judgement itself supplies it.  Every rule of [cumulSpec0] carries, in the
-      context of its conclusion, either [All_local_env (lift_typing1 (typing
-      Σ)) Γ], or a [typing] / [lift_typing] premise, or a [cumulSpec0] premise
-      whose induction hypothesis gives it.  This is the same observation the
-      header of [PCUICCumulTyping.v] records when it explains why [wf_local Σ
-      Γ] is not among the hypotheses of [cumulSpec0_typing]; here it is turned
-      into a lemma. *)
+(** Context weakening for typing and typed conversion, derived from renaming.
+   [cumulSpec0_wf_local] recovers the source context's well-formedness from
+   the conversion derivation. Longer notes:
+   [proof-commentary.md#pcuicweakeningtyp]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

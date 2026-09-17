@@ -1,25 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(** Purely syntactic part of upstream Conversion/PCUICInstConv.v, ported to the
-    Rocq4Lean-spec-only branch.
-
-    Left out on purpose:
-    - [red1_inst], which needs the reduction theory deleted on this branch;
-    - [inst_conv], [inst_cumul], [inst_conv_decls], [inst_cumul_decls] and the
-      [inv_on_free_vars_decl] tactic that only serves them, which need
-      cumulativity;
-    - [typed_inst], [inst_wf_local], [wf_local_app_inst], which need typing;
-    - [well_subst_Up], [well_subst_Up'], [well_subst_app], [well_subst_app_up]:
-      these go through weakening for typing and are deferred to a later step;
-    - [map_array_model_set_value] / [_set_default] / [_set_type], whose
-      [set_array_*] setters live in PCUICReduction and which are only used by
-      [red1_inst].
-
-    Added here, with no upstream counterpart: [inst_mkProd_or_LetIn],
-    [inst_it_mkProd_or_LetIn], [inst_expand_lets].
-
-    Naming note: upstream calls the context-append lemma [inst_app_context]
-    (not [inst_context_app]) and the singleton-substitution lemma
-    [subst10_inst] (not [inst_subst10]); both names are kept as upstream. *)
+(** Syntactic instantiation lemmas for contexts, telescopes, and expanded
+   lets. Typing and typed conversion are transported in [PCUICInstTyp].
+   Longer notes: [proof-commentary.md#pcuicinstconv]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -206,11 +188,11 @@ Proof.
     f_equal; eauto.
     * unfold test_predicate in *. simpl in *. solve_all.
       eapply map_predicate_shift_eq_spec; solve_all.
-      now eapply b, up_ext_closed.
+      match goal with h : forall s s', _ -> _ = _ |- _ => now eapply h, up_ext_closed end.
     * red in X0.
       eapply All_map_eq. solve_all.
       eapply map_branch_shift_eq_spec; solve_all.
-      now eapply b0, up_ext_closed.
+      match goal with h : forall s s', _ -> _ = _ |- _ => now eapply h, up_ext_closed end.
   - f_equal; eauto. red in X. solve_all.
     eapply b; eauto. len. now apply up_ext_closed.
   - f_equal; eauto. red in X. solve_all.
@@ -1086,26 +1068,14 @@ Proof.
   - rewrite -Upn_Upn Nat.add_comm inst_lift //.
 Qed.
 
-(** ** Instantiation and [make_projections]
-
-    The counterpart of [PCUICRenameConv.rename_make_projections], and it holds
-    for the same reason.  [make_projections] lifts the motive of each generated
-    projection by [lift0 #|pcontext|], and [inst (up k f)] commutes with
-    [lift0 k] ([inst_lift]), so the projection list, the scrutinee and the
-    parameters are all instantiated by the same [f] at every depth of the
-    recursion.  That lift is what makes the statement expressible at all, just
-    as on the renaming side: without it the projection list would occur at two
-    different binder depths, growing by another [#|pcontext|] at each level.
-
-    [ctx_args] is instantiated by [inst_context], which is the pointwise
-    instantiation its entries need: the [i]-th declaration is instantiated by
-    [⇑^(#|ctx_args| - S i) f], the number of declarations of [ctx_args] below
-    it. *)
-Lemma inst_make_projections f ci c pparams puinst pcontext bctx ctx ctx_args :
+(** The lift in each projection's motive commutes with instantiation under
+   [pcontext]. Thus the accumulator, scrutinee, and parameters use the same
+   substitution throughout the recursion. *)
+Lemma inst_make_projections f ci c pparams pindices puinst pcontext bctx ctx ctx_args :
   #|bctx| = #|ctx| ->
   #|ctx_args| <= #|ctx| ->
-  map (inst f) (make_projections ci c pparams puinst pcontext bctx ctx ctx_args) =
-  make_projections ci (inst f c) (map (inst f) pparams) puinst pcontext bctx ctx
+  map (inst f) (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args) =
+  make_projections ci (inst f c) (map (inst f) pparams) (map (inst f) pindices) puinst pcontext bctx ctx
     (inst_context f ctx_args).
 Proof.
   intros hlenb hlen. revert hlen.
@@ -1134,17 +1104,17 @@ Qed.
 
 (** The shape [cumul_iota_irrel] needs, where [ctx_args = ctx]: the projections
     of the instantiated context are the instantiations of the projections. *)
-Corollary inst_make_projections_ctx f ci c pparams puinst pcontext bctx ctx :
+Corollary inst_make_projections_ctx f ci c pparams pindices puinst pcontext bctx ctx :
   #|bctx| = #|ctx| ->
   map (inst f)
-    (make_projections ci c pparams puinst pcontext bctx ctx ctx) =
-  make_projections ci (inst f c) (map (inst f) pparams) puinst pcontext bctx
+    (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx) =
+  make_projections ci (inst f c) (map (inst f) pparams) (map (inst f) pindices) puinst pcontext bctx
     (inst_context f ctx) (inst_context f ctx).
 Proof.
   intros hlenb.
-  rewrite (inst_make_projections f ci c pparams puinst pcontext bctx ctx _
+  rewrite (inst_make_projections f ci c pparams pindices puinst pcontext bctx ctx _
              hlenb (Nat.le_refl _)).
-  now rewrite (make_projections_ctx_length _ _ _ _ _ _ ctx (inst_context f ctx));
+  now rewrite (make_projections_ctx_length _ _ _ _ _ _ _ ctx (inst_context f ctx));
     [len|].
 Qed.
 
@@ -1709,12 +1679,12 @@ Proof using Type.
       all: eauto.
   - simpl. constructor. all: eauto.
   * rewrite /inst_predicate.
-    destruct X; destruct e as [? [? [ectx ?]]].
+    destruct X; destruct e as [? [? [? [ectx ?]]]].
     rewrite (All2_length ectx). red.
     intuition auto; simpl; solve_all.
   * unfold eq_branches, eq_branch in *; solve_all.
-    rewrite (All2_length a1).
-    now eapply b0.
+    rewrite (All2_length a2).
+    now eapply b1.
   - simpl. constructor.
     apply All2_length in e as eq. rewrite <- eq.
     generalize #|m|. intro k. unfold eq_mfixpoint in *.

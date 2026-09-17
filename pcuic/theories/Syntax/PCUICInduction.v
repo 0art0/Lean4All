@@ -60,6 +60,10 @@ Proof.
     fix auxl' 1.
     destruct l; constructor; [|apply auxl']. apply auxt.
     split.
+    { generalize (pindices p).
+      fix auxl' 1.
+      destruct l; constructor; [|apply auxl']. apply auxt. }
+    split.
     + generalize (pcontext p).
       fix auxc 1.
       destruct l; constructor; [|apply auxc].
@@ -322,9 +326,14 @@ Proof.
            inversion E. destruct l; inv H3.
            now rewrite Et1.
   - eapply X10; [|apply auxt; hnf; cbn; lia.. | ].
-    repeat split; [| |apply auxt; hnf; cbn; unfold predicate_size; lia].
+    repeat split; [| | |apply auxt; hnf; cbn; unfold predicate_size; lia].
     * unfold MR in auxt. simpl in auxt. revert auxt. unfold predicate_size.
       generalize (pparams p).
+      fix auxt' 1.
+      destruct l; constructor. apply auxt. hnf; cbn; lia. apply auxt'. intros. apply auxt.
+      hnf in *; cbn in *. lia.
+    * unfold MR in auxt. simpl in auxt. revert auxt. unfold predicate_size.
+      generalize (pindices p).
       fix auxt' 1.
       destruct l; constructor. apply auxt. hnf; cbn; lia. apply auxt'. intros. apply auxt.
       hnf in *; cbn in *. lia.
@@ -436,7 +445,7 @@ Proof.
     2:apply size_lift.
     f_equal; [|apply size_lift].
     f_equal. cbn.
-    apply list_size_map_hom. intros. symmetry; auto.
+    f_equal; apply list_size_map_hom; intros; symmetry; auto.
   - unfold mfixpoint_size.
     f_equal.
     apply list_size_map_hom. intros.
@@ -637,6 +646,10 @@ Proof.
     repeat split.
     + revert aux; simpl; unfold predicate_size.
       induction (pparams hh0); constructor; auto.
+      apply aux. simpl. lia.
+      apply IHl; intros. apply aux; simpl; lia.
+    + revert aux; simpl; unfold predicate_size.
+      induction (pindices hh0); constructor; auto.
       apply aux. simpl. lia.
       apply IHl; intros. apply aux; simpl; lia.
     + revert aux; simpl; unfold predicate_size.

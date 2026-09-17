@@ -1,41 +1,7 @@
-(** * Sorts are never irrelevant: what is provable, and where it stops.
-
-    Target:
-      [sort_not_irrelevant : is_irrelevant typing Sigma Gamma (tSort s) -> False]
-
-    Not proved here. The active presentation now proves it directly in
-    [PCUICNormalRelevance.deep_sort_not_irrelevant], from [wf Σ] and
-    [DeepTypeCtorInjStatement Σ] alone. In a context [X : Sort s], an
-    irrelevant [Sort s] would identify the neutral type [X] with [X -> X],
-    contradicting constructor injectivity. This route needs no normalization
-    or relevance-exclusivity hypothesis.
-
-    The earlier legacy proof is in PCUICInjectivity.v as
-    [sort_not_irrelevant_of_inj] over [no_sort_at_sProp_of_inj], from the
-    injectivity of the type constructors, which is Property 1 of Meven
-    Lennon-Bertrand's "What Does It Take to Certify a Conversion Checker?"
-    (FSCD 2025): a chain out of a sort stays at a sort and accumulates a
-    [compare_sort Sigma Conv], and no [Sort.super] is below [Sort.sProp].
-    That legacy route uses the INJECTIVITY half of the assumption, where most of its
-    other consequences use only the no-confusion half.
-
-    What is proved here:
-
-    - section 2: the goal is exactly
-        [Sigma ;;; Gamma |- tSort s : tSort Sort.sProp -> False];
-    - section 3: [cumulSpec0_sorts_inv], a full inversion of a conversion
-      between two sorts at a sort type index.  Exactly five rules survive,
-      [cumul_Refl] and [cumul_Sort] (which settle the relevance outright),
-      [cumul_Trans], [cumul_Sym], [cumul_Cumul] and [cumul_PI], and the last
-      of these is the goal itself;
-    - section 4: [type_sort_at_beta_redex], which refutes the reading of the
-      goal as a chain of conversions between sorts: the type of a sort in a
-      [type_Cumul] chain need not be a sort at all;
-    - section 5: the eta rules and the case-shaped rules are excluded at a
-      sort type index by the shape of their index alone;
-    - section 7: [sort_typing_chain], which reduces the goal to one statement
-      about the meta-level transitive closure of one-step conversions,
-      [chain_sorts_statement], and [sort_not_irrelevant_from_chain]. *)
+(** Sort relevance and conversion chains between types. [Chain] allows
+   successive [Conv] steps at different sort indices, matching the changes
+   introduced by [type_Cumul]. Longer notes:
+   [proof-commentary.md#pcuicsortrelevance]. *)
 
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
@@ -175,21 +141,9 @@ Qed.
 
 End Inversion.
 
-(* ------------------------------------------------------------------ *)
-(** ** 4. A derivation of [tSort s : T] is NOT a chain of sorts.
-
-    The natural reading of the goal is: a derivation of
-    [Sigma ;;; Gamma |- tSort s : tSort Sort.sProp] is [type_Sort] followed by
-    [type_Cumul] steps, so it suffices to show that no chain of conversions
-    carries [tSort (Sort.super s)] down to [tSort Sort.sProp].
-
-    That reading is wrong.  The intermediate types of a [type_Cumul] chain
-    need not be sorts: [cumul_beta] read backwards puts a beta-redex there,
-    and the redex is well typed at the same sort.  The lemma below builds one.
-    Consequently any induction whose invariant is "the type is a sort" breaks
-    at the first [type_Cumul] step, and the invariant has to be a property of
-    arbitrary terms convertible to a sort. *)
-(* ------------------------------------------------------------------ *)
+(* Typing a sort can pass through non-sort intermediate types via
+   [type_Cumul]. An invariant restricted to syntactic sorts is therefore
+   insufficient. *)
 
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
 
@@ -239,16 +193,9 @@ Qed.
 
 End NotAChainOfSorts.
 
-(* ------------------------------------------------------------------ *)
-(** ** 5. The rules with no untyped counterpart, at a sort type index.
-
-    [cumul_η_fun] concludes at [tProd na A B], [cumul_η_record] at
-    [mkApps (tInd ind univ) args], and [cumul_Case], [cumul_iota_rel],
-    [cumul_iota_irrel] at [mkApps ptm (indices ++ [c])].  None of those is a
-    sort, so all five are excluded by the type index alone, with no
-    metatheory.  [cumul_PI] is the only one left, and by section 3 it fires at
-    a sort index exactly when [sort_not_irrelevant] fails. *)
-(* ------------------------------------------------------------------ *)
+(* At a sort index, the outermost function-eta, record-eta, and case rules
+   are excluded by syntax. Proof irrelevance additionally requires excluding
+   an irrelevant sort. *)
 
 Lemma tProd_not_sort na A B s : tProd na A B <> tSort s.
 Proof. discriminate. Qed.
@@ -256,24 +203,9 @@ Proof. discriminate. Qed.
 Lemma mkApps_tInd_not_sort ind u args s : mkApps (tInd ind u) args <> tSort s.
 Proof. intros h. apply mkApps_eq_sort in h as [_ h]. discriminate. Qed.
 
-(* ------------------------------------------------------------------ *)
-(** ** 6. A first conditional theorem, superseded by section 7.
-
-    Two obligations, stated for sorts only, are enough.  Neither is proved
-    here.
-
-    [principal_sort] is uniqueness of types restricted to sort subjects.  Its
-    [type_Cumul] case has to compose a conversion at type index [tSort s0]
-    with one at [tSort s], and [cumulSpec0] has no rule composing conversions
-    at different type indices.
-
-    [sort_conv_relevance] says that a conversion between two sorts equates
-    their relevance.  Its [cumul_Trans] case has an intermediate term about
-    which nothing is known, and which by section 4 need not be a sort; its
-    [cumul_PI] case is [sort_not_irrelevant] itself at an arbitrary type.
-
-    Section 7 replaces both by one hypothesis, and proves the reduction. *)
-(* ------------------------------------------------------------------ *)
+(* A conditional sort-irrelevance proof using principality and
+   sort-conversion relevance. The chain formulation below combines the
+   required transport into one hypothesis. *)
 
 Section Conditional.
 Context {cf : checker_flags} {Σ : global_env_ext}.
@@ -298,41 +230,9 @@ Qed.
 
 End Conditional.
 
-(* ------------------------------------------------------------------ *)
-(** ** 7. The right reduction: typing to a conversion CHAIN.
-
-    The obstacle to every index-sensitive induction is that [cumulSpec0]
-    composes only at a fixed type index: [cumul_Trans] needs its three
-    judgements at the same index, while [cumul_Cumul] and [type_Cumul] change
-    it, and there is no rule moving a judgement from one index to an unrelated
-    one.  Taking the transitive closure at the meta level removes that
-    entirely: a chain is a list of one-step [Conv] conversions with
-    unrelated type indices, so appending is free.  The indices are unrelated
-    but not arbitrary: each is a SORT, see [cstep] below.
-
-    With that, the reduction of the goal is a three-line induction on the
-    typing derivation, and the whole remaining content of
-    [sort_not_irrelevant] is the single statement [chain_sorts_statement]
-    below.  Note the chain built by [sort_typing_chain] is forward and at
-    [Conv] throughout, so the hypothesis is as weak as it can reasonably be
-    made; a proof of it would presumably still want to induct over the
-    symmetric closure, since [cumul_Sym] turns a step around. *)
-(* ------------------------------------------------------------------ *)
-
-(** One [Conv] conversion step BETWEEN TYPES: the index is a SORT.
-
-    Pinning the index to a sort, rather than taking [∑ T, ...] at an arbitrary
-    one, costs nothing: every construction site in the development supplies a
-    sort, each coming from a [type_Cumul] or a [cumul_Cumul] whose conversion
-    premise is stated at [tSort s] because its two sides are TYPES.  It makes
-    every statement phrased over [Chain] weaker, which is the trade
-    PCUICRecordEta.v makes locally with its own [sort_cstep].  What it buys,
-    concretely: at a sort index [cumul_η_fun] and [cumul_η_record] cannot fire
-    at the TOP of a step, their conclusion indices being a [tProd] and an
-    applied inductive.  What it does NOT buy is the same exclusion one level
-    down, since [cumul_Cumul] concludes at a sort from a sub-derivation at an
-    arbitrary index; that is why sections 7 and 8 below still speak of chains
-    rather than of single steps. *)
+(* [Chain] composes [Conv] steps between types, each at its own sort index.
+   This accommodates [type_Cumul] without forcing adjacent conversions to
+   share an index. *)
 Definition cstep {cf : checker_flags} (Σ : global_env_ext)
   (Γ : context) (X Y : term) : Type :=
   ∑ s, @cumulSpec0 _ typing Σ Γ Conv X Y (tSort s).
@@ -437,37 +337,6 @@ Proof.
   apply relevance_of_sort_Irrelevant. rewrite e. reflexivity.
 Qed.
 
-(* ------------------------------------------------------------------ *)
-(** ** 8. Where [chain_sorts_statement] itself stands.
-
-    Analysing one step out of a sort, [Sigma ;;; Gamma |- tSort a <=s X : T],
-    the rules that can fire are [cumul_Trans], [cumul_Sym], [cumul_Refl],
-    [cumul_Cumul], [cumul_Sort], [cumul_PI], [cumul_η_fun] and
-    [cumul_η_record].  All congruences and all reduction rules are excluded by
-    the shape of their left-hand side, as in section 3.
-
-    The eta rules are excluded AT THE TOP of a step and only there.  [cstep]
-    pins [T] to be a sort, and their conclusion indices are a [tProd] and an
-    applied inductive, so neither fires; PCUICPiInjectivity.v runs the same
-    argument for a product left-hand side, as
-    [cumulSpec0_tProd_left_inv_sort].  But [cumul_Cumul] concludes at a sort
-    from a sub-derivation at an ARBITRARY index, tied to the sort only by a
-    further conversion, so one level down the index is merely
-    CHAIN-CONNECTED to a sort and both eta rules are back: [cumul_η_fun]
-    fires as soon as [Chain Sigma Gamma (tSort b) (tProd na A B)] is
-    inhabited.
-
-    So closing [chain_sorts_statement] needs, besides the confluence-flavoured
-    analysis of the reduction rules (a chain can pass through a beta, zeta,
-    rel, delta or proj redex that contracts to a sort), the no-confusion facts
-    that a sort chain-converts neither to a product nor to an inductive.  Those
-    are instances of the same chain statement: by [sort_typing_chain],
-    [Sigma ;;; Gamma |- tSort a : tProd na A B] gives
-    [Chain Sigma Gamma (tSort (Sort.super a)) (tProd na A B)].
-
-    That places [sort_not_irrelevant] at the same level as injectivity of type
-    constructors rather than below it, and that is where it is settled:
-    [chain_sorts_statement] is PROVED in PCUICRelevanceUnique.v as
-    [chain_sorts_of_inj], from [PCUICInjectivity.TypeCtorInjStatement] and
-    nothing else, through [sort_chain_leq_of_inj].  The analysis above says
-    why nothing weaker will do. *)
+(* A sort index excludes eta rules at the outermost step, but [cumul_Cumul]
+   can expose an arbitrary index underneath. The chain no-confusion result is
+   supplied by [PCUICRelevanceUnique.chain_sorts_of_inj]. *)

@@ -77,7 +77,7 @@ Fixpoint on_free_vars (p : nat -> bool) (t : term) : bool :=
   | tApp u v => on_free_vars p u && on_free_vars p v
   | tLetIn na b t b' => [&& on_free_vars p b, on_free_vars p t & on_free_vars (shiftnP 1 p) b']
   | tCase ind pred c brs =>
-    [&& forallb (on_free_vars p) pred.(pparams),
+    [&& forallb (on_free_vars p) pred.(pparams) && forallb (on_free_vars p) pred.(pindices),
       on_free_vars (shiftnP #|pred.(pcontext)| p) pred.(preturn),
       test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pred.(pparams)| pred.(pcontext),
       on_free_vars p c &
@@ -102,15 +102,15 @@ Proof.
   all: try now rewrite (IHt1 p q) // ?(IHt2 (shiftnP 1 p) (shiftnP 1 q)) // H.
   - now rewrite (IHt1 p q) // ?(IHt2 p q) // (IHt3 (shiftnP 1 p) (shiftnP 1 q)) // H.
   - rewrite (IHt1 p q) // (IHt2 p q) //.
-  - destruct X as [? [? ?]]. red in X0.
+  - destruct X as [hpars [hinds [? hret]]]. red in X0.
     f_equal.
-    * eapply All_forallb_eq_forallb; tea. solve_all.
-    * f_equal; [eapply e; rewrite H //|].
+    * f_equal; eapply All_forallb_eq_forallb; tea; solve_all.
+    * f_equal; [eapply hret; rewrite H //|].
       f_equal.
       f_equal; [eapply IHt; rewrite H //|].
         eapply All_forallb_eq_forallb; tea. intros.
         destruct X.
-        f_equal. eapply e0; rewrite H //.
+        f_equal. eapply e; rewrite H //.
   - simpl; intuition auto. f_equal; eauto 2.
     eapply b; rewrite H //.
   - simpl; intuition auto. f_equal; eauto 2.
@@ -187,10 +187,12 @@ Proof.
   - solve_all.
   - destruct X. rtoProp. rewrite /test_predicate_k /= !andb_assoc.
     rewrite H /=. f_equal. 2:solve_all.
-    * f_equal. rewrite andb_comm andb_assoc. f_equal; solve_all.
+    * destruct p0 as [hi [hc hr]]. f_equal.
+      rewrite -!andb_assoc.
+      f_equal; [solve_all|]. f_equal; [solve_all|].
       rewrite andb_comm. f_equal; solve_all.
     * rewrite /test_branch_k. f_equal; solve_all.
-      rewrite b0.
+      match goal with h : forall n, closedn _ (bbody _) = _ |- _ => rewrite h end.
       now rewrite shiftnP_closedP shiftnP_xpredT.
   - unfold test_def. solve_all.
     rewrite shiftnP_closedP shiftnP_xpredT.
@@ -367,8 +369,8 @@ Proof.
   - rename n0 into i. rewrite /strengthenP.
     repeat nat_compare_specs => //.
     lia_f_equal.
-  - rtoProp; solve_all. len; rewrite !shiftnP_strengthenP e IHt.
-    f_equal; solve_all. f_equal; solve_all. f_equal; solve_all. f_equal.
+  - rtoProp; solve_all. len; rewrite !shiftnP_strengthenP b IHt.
+    f_equal; [f_equal; solve_all|]. f_equal. f_equal. f_equal.
     solve_all.
     f_equal; solve_all.
     len. now rewrite !shiftnP_strengthenP.
@@ -1370,6 +1372,8 @@ Lemma term_on_free_vars_ind :
     (forall p (ci : case_info) (pred : predicate term) discr brs,
       All (on_free_vars p) pred.(pparams) ->
       All (P p) pred.(pparams) ->
+      All (on_free_vars p) pred.(pindices) ->
+      All (P p) pred.(pindices) ->
       on_free_vars_ctx (closedP #|pred.(pparams)| xpredT) pred.(pcontext) ->
       All_fold (fun Γ => ondecl (P (closedP (#|Γ| + #|pred.(pparams)|) xpredT))) pred.(pcontext) ->
       on_free_vars (shiftnP #|pred.(pcontext)| p) pred.(preturn) ->
@@ -1415,7 +1419,11 @@ Proof.
     * now move/andP: clt => [clt cll].
 
   - solve_all.
-  - revert cl1. generalize (pparams p0).
+  - revert a. generalize (pparams p0).
+    fix auxl' 1.
+    case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [apply auxt|apply auxl'] => //.
+  - solve_all.
+  - revert b. generalize (pindices p0).
     fix auxl' 1.
     case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [apply auxt|apply auxl'] => //.
   - rewrite -test_context_k_closed_on_free_vars_ctx in cl3.

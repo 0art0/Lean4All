@@ -1,12 +1,19 @@
 # Development notes
 
-Working notes for whoever continues this branch. Nothing here is needed to
-read or review the Rocq sources: the comments in the files explain what each
-statement says, what it rests on, and why. This file holds only the trail that
-those comments used to carry inline, which is about the history of the
-development rather than about its current state.
+See [PLAN.md](PLAN.md) for the 2026-09-17 assumption audit and the next steps
+toward a certified conversion and type checker.
 
-`TO_REVIEW.md` remains the document for the reviewer. This one is not.
+Working notes for whoever continues this branch. Source comments explain the
+purpose of definitions, important hypotheses, and local proof invariants.
+Longer explanations and development history are collected in two archives:
+
+- [Shared metatheory and active normalization](proof-commentary.md)
+- [Legacy conversion proofs](proof-commentary-legacy.md)
+
+The archives preserve historical wording, including superseded proof-status
+claims. Current definitions and theorem signatures determine the assumptions.
+[`TO_REVIEW.md`](TO_REVIEW.md) records changes for review; this file tracks
+statements that moved and old references to that review log.
 
 ## Statements that moved, and where they went
 
@@ -22,12 +29,12 @@ no reason to look for them where they are not.
 | (G1), validity in `cumul_typing_gaps` | a field of the record | no field: the five rules that would need a sort carry it themselves |
 | (G4), the substitution congruence at one hole | a field of `cumul_typing_gaps` and of `whred_sr_gaps` | a theorem, `Typing/PCUICSubstCongr.conv_subst0_statement` |
 | `wsr_validity` | a field of `whred_sr_gaps` | no field; the `wh_zeta` case applies the theorem |
-| `wsr_iota_of_spine`, `wsr_proj_of_spine` | wrappers in `Conversion/PCUICWhredSR.v` for clients holding the constructor spine facts | removed; `cumul_typing_gaps` carries the spine facts itself |
-| `relevance_indices_independent` | a gap of (O2), for `wh_iota` | not needed; the rule reads relevance off the declaration. The statement is kept in `Conversion/PCUICAlgoConvSound.v` because clients name it |
+| `wsr_iota_of_spine`, `wsr_proj_of_spine` | wrappers in `Conversion/Legacy/PCUICWhredSR.v` for clients holding the constructor spine facts | removed; `cumul_typing_gaps` carries the spine facts itself |
+| `relevance_indices_independent` | a gap of (O2), for `wh_iota` | not needed; the rule reads relevance off the declaration. The statement is kept in `Conversion/Legacy/PCUICAlgoConvSound.v` because clients name it |
 | `branch_spine_subst_stmt` and the other two `_stmt`s of `PCUICIotaTyping.v` | fields of `cumul_typing_gaps` | the record carries the SPINE facts instead, and `PCUICIotaTyping.v` proves the three from them |
-| `red_typed_cumulSpec0_conv` and the three `_subject_typed` lemmas | `Conversion/PCUICAlgoConvEta.v` | `Conversion/PCUICAlgoConvProps.v`, at the AT-form of (O2), because `Conversion/PCUICAlgoConvSound.v` needs the last one and is upstream |
+| `red_typed_cumulSpec0_conv` and the three `_subject_typed` lemmas | `Conversion/Legacy/PCUICAlgoConvEta.v` | `Conversion/Legacy/PCUICAlgoConvProps.v`, at the AT-form of (O2), because `Conversion/Legacy/PCUICAlgoConvSound.v` needs the last one and is upstream |
 | `fix_arg_ind_type` | a hypothesis everywhere | a theorem, `PCUICInjectivity.fix_arg_ind_type_of_inj`; it stays a `Definition` in `PCUICConstructSpine.v` because that file is upstream |
-| `whred_normalize`, `whred_whnf_or_blocked` | untyped normalizers in `Conversion/PCUICWhnfProgress.v` | removed with untyped progress; nothing consumed them |
+| `whred_normalize`, `whred_whnf_or_blocked` | untyped normalizers in `Conversion/Legacy/PCUICWhnfProgress.v` | removed with untyped progress; nothing consumed them |
 | the five ill-typed `whne`/`whnf` shapes | rules of the legacy presentation | removed, so that the two presentations coincide; typed progress rules the shapes out instead |
 
 ## The `TO_REVIEW.md` section numbers the sources used to cite

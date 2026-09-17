@@ -1,19 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Weakening of the local context: the syntactic layer.
-
-    Port of upstream [Conversion/PCUICWeakeningConv.v] to the fully typed
-    conversion fork.  Everything upstream states here about *reduction* and
-    about the *untyped* cumulativity relation ([weakening_red],
-    [weakening_cumul], [weakening_conv]) is gone: this branch has no untyped
-    relation to weaken.  What survives is the part that is pure syntax, and it
-    survives unchanged, because weakening is nothing but a particular renaming:
-
-      [weakening_renaming] : the map [lift_renaming #|Γ''| #|Γ'|] is a valid
-      [urenaming] from [Γ ,,, Γ'] to [Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ'].
-
-    The typed counterparts (weakening for [typing] and for [cumulSpec0]) are in
-    [Typing/PCUICWeakeningTyp.v], since both go through
-    [Typing/PCUICRenameTyp.v]. *)
+(** Syntactic context weakening as a renaming. [PCUICWeakeningTyp] derives
+   weakening of typing and typed conversion from these lemmas. Longer notes:
+   [proof-commentary.md#pcuicweakeningconv]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.

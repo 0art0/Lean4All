@@ -40,15 +40,27 @@ Qed.
 
 End HeadReduction.
 
+(** A conversion moves to any type its left side inhabits.  This is the
+    consequence of uniqueness of types the match rule needs: its scrutinees
+    are compared at their INFERRED types, and [cumul_Case] wants them at the
+    predicate's.  [PCUICNormalComplete.deep_conv_align] proves it from
+    [DeepTypeAgree]. *)
+Definition SpecRetypeStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ t u A C,
+    typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t u C ->
+    cumulSpec0 typing Σ Γ Conv t u A.
+
 Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hRed : HybridReductionSound Σ).
 Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProjs : @record_proj_telescope cf Σ).
+Context (hRetype : SpecRetypeStatement Σ).
 
 (** All four algorithmic judgments map to cumulSpec. Apart from raw head
-    reduction, only the two record-telescope obligations are used. There
-    is no principality hypothesis, nor an assumed algorithm/spec equivalence. *)
+    reduction, the two record-telescope obligations are used, and the
+    retyping of the scrutinee comparison at a match.  There is no assumed
+    algorithm/spec equivalence. *)
 Lemma hybrid_impl_spec_all_of_red_sound Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ≤H↑[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
   (forall t u A, Σ ;;; Γ ⊢ t ≤H↓[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
@@ -182,12 +194,14 @@ Proof.
       eapply cumul_App; [eassumption|now apply spec_conv_pb|eassumption]. }
 
   (* --- cn_Case -------------------------------------------------------- *)
-  1:{ intros Γ' pb' ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
+  1:{ intros Γ' pb' ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl C C'
         predctx ptm predctx' ptm' hd hret hside hbrty hret' hside' hbrty'
-        hrel hrel' cp IHcp hc IHc hc2 IHc2 cb IHcb.
+        hrel hrel' cp IHcp htc htc' hc IHc hc2 IHc2 cb IHcb.
       (* the scrutinee mirror premise is dropped, as the other three mirrors
-         already are: [cumul_Case] does not carry them *)
+         already are: [cumul_Case] does not carry them; the comparison at the
+         inferred type moves to the predicate's *)
       eapply cumul_Case; try eassumption.
+      2:{ exact (hRetype _ _ _ _ _ htc IHc). }
       1:{ destruct IHcp as [par IHpar rest IHrest].
           destruct IHrest as [hu _ rest2 IHrest2].
           destruct IHrest2 as [hctx _ hret2 IHret].
@@ -200,7 +214,7 @@ Proof.
           intros br br' ty r X. destruct X as [h1 _ h2 IH2]. exact (h1, IH2). } }
 
   (* The new blocked irrelevant case uses proof irrelevance for the scrutinee. *)
-  1:{ intros Γ' pb' ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
+  1:{ intros Γ' pb' ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
         predctx ptm predctx' ptm' hd hret hside hbrty hret' hside' hbrty'
         hb hb' hi hc hc' cp IHcp cb IHcb.
       eapply cumul_Case; try eassumption.
@@ -246,6 +260,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hHead : HybridHeadSound Σ).
 Context (hCtorParams : @ctor_param_telescope cf Σ)
         (hRecordProjs : @record_proj_telescope cf Σ).
+Context (hRetype : SpecRetypeStatement Σ).
 
 Lemma hybrid_impl_spec_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ≤H↑[pb] u : A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A) ×
@@ -254,7 +269,7 @@ Lemma hybrid_impl_spec_all Γ pb :
   (forall t u A, Σ ;;; Γ ⊢ t ~H↓[pb] u ▹ A -> Σ ;;; Γ ⊢ t ≤S[pb] u : A).
 Proof.
   exact (hybrid_impl_spec_all_of_red_sound (hybrid_red_spec hHead)
-    hCtorParams hRecordProjs Γ pb).
+    hCtorParams hRecordProjs hRetype Γ pb).
 Qed.
 
 Lemma hybrid_impl_spec Γ pb t u A :

@@ -24,7 +24,7 @@ Equations(noind) wf_cases (t : term) : bool :=
   | Some (mdecl, idecl) =>
     [&& wf_predicateb mdecl idecl p,
         wf_branchesb idecl brs,
-        forallb wf_cases p.(pparams),
+        forallb wf_cases p.(pparams) && forallb wf_cases p.(pindices),
         wf_cases t,
         wf_cases p.(preturn) & forallb (wf_cases ∘ bbody) brs]
   };

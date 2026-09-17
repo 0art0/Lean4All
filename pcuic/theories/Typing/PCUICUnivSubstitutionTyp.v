@@ -1,57 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Universe-instance substitution for typing and for typed conversion.
-
-    Port of upstream [Typing/PCUICUnivSubstitutionTyp.v] to the fully typed
-    conversion fork.  It stands to [Conversion/PCUICUnivSubstitutionConv.v]
-    exactly as [Typing/PCUICInstTyp.v] stands to
-    [Conversion/PCUICInstConv.v], and is written in that file's shape: two
-    motives, a handful of per-premise transport lemmas, one simultaneous
-    induction through [typing_cumulSpec0_ind].
-
-    ** What is taken on trust
-
-    Nothing.  All 44 constructor cases are proved and every result in the file
-    is closed by [Qed].  As in [PCUICRenameTyp.v] and [PCUICInstTyp.v], the
-    [cumul_iota_irrel] case is kept out of line, as
-    [cumul_iota_irrel_subst_instance], because of its length.
-
-    ** The hypothesis is [wf_ext_wk], not [wf]
-
-    The section assumes [wf_ext_wk Σ], i.e. [wf Σ.1] together with
-    [on_udecl_prop Σ.1 Σ.2], exactly as upstream's [typing_subst_instance]
-    does, and unlike the renaming, instantiation and context-conversion
-    developments, which need only [wf Σ].  [on_udecl_prop] is not decoration:
-    [consistent_ext_trans] (the lemma behind the [type_Const], [type_Ind],
-    [type_Construct] and [cumul_Const] cases) and
-    [consistent_instance_valid_constraints] (behind [cumul_Sort]) both need to
-    know that every level of [Σ.2] is either a variable or declared in
-    [Σ.1], which is precisely what [on_udecl_prop] says and what [wf Σ], a
-    statement about [Σ.1] alone, does not.  [wf_ext_wk_wf] recovers [wf Σ]
-    from it, and [PCUICWeakeningEnv.weaken_lookup_on_global_env'] supplies it
-    at a declaration's own universes, which is how the corollaries
-    [typing_subst_instance_decl] and friends are stated.
-
-    ** [ConjMapHelpers] fits only in part
-
-    [PCUICCumulSize]'s [ConjMapHelpers] family is the right one here, as it
-    was for instantiation: this client moves the context and the terms
-    together.  But five of its seven members ([lt_conj_map],
-    [all_on_def_type_conj_map], [is_relevant_conj_map],
-    [is_irrelevant_conj_map], [prim_hyps_conj_map]) carry the side condition
-    [forall s, h (tSort s) = tSort s].  For [is_relevant_conj_map],
-    [is_irrelevant_conj_map] and [prim_hyps_conj_map] it is what keeps fixed a
-    sort the premise actually stores; for [lt_conj_map] and
-    [all_on_def_type_conj_map] it is inherited from
-    [EnvironmentTyping.lift_typing_map], which asks for it whether or not the
-    judgement has a [j_univ].  Either way a universe substitution falsifies it
-    ([h (tSort s) = tSort s@[u]]), so those five cannot be instantiated at all,
-    and the file uses [EnvironmentTyping.lift_typing_mapu] and three short
-    by-hand transports instead.  The two members with no sort side condition,
-    [ctx_inst_conj_map] and [all3_cumul_conj_map], are used as they stand.
-    This is a property of the client, not a defect of the family: a helper
-    that also moved the sort would need a second map [hu : sort -> sort] and
-    the equation [h (tSort s) = tSort (hu s)], which is a different family
-    again. *)
+(** Simultaneous universe substitution for typing and typed conversion.
+   [wf_ext_wk] supplies the environment conditions; unlike term substitution,
+   the transport also maps sort indices. Longer notes:
+   [proof-commentary.md#pcuicunivsubstitutiontyp]. *)
 From Stdlib Require Import ssreflect ssrbool CRelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.
@@ -208,6 +159,7 @@ Proof using All.
     { rewrite -rev_subst_instance. now rewrite subst_instance_two_context. }
     rewrite map_app etel in c.
     exact c.
+  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
 Qed.
 
 Lemma cbt_su {Γ ci p ps mdecl idecl brs u univs} :
@@ -278,7 +230,7 @@ Lemma cumul_iota_irrel_subst_instance :
     su_cumul_pred (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
@@ -317,7 +269,7 @@ Proof using All.
   assert (egoal2 : (iota_red 0 p (get_proj c) br)@[u]
                  = iota_red 0 p@[u]
                      (List.rev (make_projections ci_br c@[u]
-                        (p@[u]).(pparams) (p@[u]).(puinst) (p@[u]).(pcontext)
+                        (p@[u]).(pparams) (p@[u]).(pindices) (p@[u]).(puinst) (p@[u]).(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty'.1 cbty'.1))
                      (map_branch (subst_instance u) id br)).
   { rewrite iota_red_subst_instance. f_equal.

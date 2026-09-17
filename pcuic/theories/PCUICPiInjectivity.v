@@ -1,110 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Injectivity of [tProd] for the typed conversion: a refutation, a repair,
-      and an inversion.
-
-    Two named open facts of this branch,
-    [PCUICIndSpine.arity_spine_chain_app] and
-    [Conversion/PCUICTypeShape.ind_arity_upto_tProd_inv], look like the same
-    statement in two disguises.  They are not: the first of them is false.
-
-    - [PCUICIndSpine.arity_spine_chain_app] is FALSE.  Section 2 refutes it
-      outright, for EVERY global environment and with no hypothesis at all
-      ([arity_spine_chain_app_absurd]).  Its source term [T0] is universally
-      quantified, so it may be a beta redex whose contractum is the product;
-      [arity_spine] cannot start at a redex, since none of its three
-      constructors has an application as its subject, while a one-step
-      conversion chain reaches the product by [cumul_beta].  Section 4 of
-      Conversion/PCUICSortRelevance.v already built exactly this redex, for a
-      sort instead of a product.
-
-    - [Conversion/PCUICTypeShape.ind_arity_upto_tProd_inv] is NOT refutable
-      that way, and the difference is the whole point: there the source of the
-      chain is constrained to be a telescope over an inductive spine, so it is
-      never a redex.  The constraint on the source is the whole difference
-      between the two.
-
-    - Section 3 repairs the first.  [arity_chain_app] is
-      [arity_spine_chain_app] with [T0] restricted to an ARITY,
-      [it_mkProd_or_LetIn Δ (tSort ps)], which is what every use of it in
-      PCUICIndSpine.v actually supplies, and [ind_app_arity_spine_from_arity]
-      proves [PCUICIndSpine.ind_app_arity_spine] from it, by the same
-      three-case induction as PCUICIndSpine.v's with "the spine has arrived at
-      an arity" added to the invariant and discharged at the base by
-      [ind_arity_eq].  So
-      [PCUICIndSpine.ind_params_subslet] rests on a hypothesis that is not
-      refutable by the redex above.
-
-      The hypothesis the two clients share is
-      [PCUICIndSpine.telescope_chain_app], which is this one with the
-      codomain of the telescope left open between the two RIGID shapes that
-      occur, a sort (this file, PCUICIndSpine.v) and an applied inductive
-      (PCUICConstructSpine.v).  [arity_chain_app_from_telescope] derives
-      [arity_chain_app] from it, so everything section 4 establishes about the
-      latter holds of the statement actually assumed.
-
-    - Section 4 shows the repair did not trade the difficulty away.  Its
-      EMPTY-CHAIN instance is proved outright ([arity_chain_app_refl], and
-      [telescope_chain_app_refl] for the shared statement), so what is assumed
-      concerns chains of length at least one; and the hypothesis implies both
-      halves of what it stands for, that a sort does not chain-convert to a
-      product (at an empty telescope) and injectivity of [tProd] on domains
-      and codomains (at a one-binder telescope).  The shared statement has the
-      same two halves at the other codomain, [telescope_chain_app_ind_not_prod]
-      (an applied inductive does not chain-convert to a product either) and
-      [telescope_chain_app_ind_tProd_inv].  And the refutation of section 2 is
-      run against it and does not go through
-      ([telescope_source_not_beta_redex]): a source of the shared statement is
-      never a beta redex, since with binders it is not an application and
-      without them its function part has a [tInd] under it, not a [tLambda].
-
-    - Sections 5 to 8 are the induction analysis.  [cumulSpec0_tProd_left_inv]
-      (section 6) inverts a one-step conversion whose LEFT-hand side is a
-      [tProd]: exactly eight of the twenty-nine rules survive, and three of
-      the eight ([cumul_PI], [cumul_η_fun], [cumul_η_record]) are refuted by
-      three no-confusion facts about what a product may inhabit (section 5).
-      [cumulSpec0_tProd_left_inv_sort], next to it, is the same inversion at a
-      SORT index, which is what every [cstep] carries: there the two eta rules
-      are excluded by the index alone and only [cumul_PI] needs a hypothesis,
-      namely [sort_not_irrelevant].  It closes nothing, because [cumul_Cumul]
-      leaves the sort index one level down, and the lemma says so;
-      each of which section 7 reduces to a statement about a conversion chain
-      out of a SORT, by the [prod_typing_chain] analogue of
-      [PCUICSortRelevance.sort_typing_chain]; the third of the three is a
-      strengthening of [sort_not_irrelevant], not an independent statement.
-      What is left is [cumul_Refl] and [cumul_Prod] (which settle the
-      question), [cumul_Cumul] and [cumul_Trans] (which only reshuffle, the
-      first for free thanks to [Chain] and the second under a size-indexed
-      induction) and [cumul_Sym].  Section 8 shows [cumul_Sym] is not
-      bookkeeping: the invariant "is syntactically a [tProd]" is FALSE on
-      both sides of a single step, and the two orientations imply each other
-      through [cumul_Sym], so no choice of direction avoids it.
-
-    - PCUICTelescopeChain.v takes the analysis one step further, on the other
-      side: it PROVES [PCUICIndSpine.telescope_chain_app] from three facts
-      about the conversion relation alone, [chain_tProd_inj] (injectivity of
-      [tProd] along a chain, which is what section 6 inverts one step of),
-      [chain_rigid_not_tProd] (sections 5 and 7 at both rigid codomains at
-      once) and [letin_sort_inv].  So the telescope, the [arity_spine] and the
-      declarations are out of validity's residue, and what is left of it is
-      exactly what this file analyses.
-
-    - PCUICInjectivity.v closes that.  It states the injectivity of the TYPE
-      CONSTRUCTORS, which is Property 1 of Meven Lennon-Bertrand's "What Does
-      It Take to Certify a Conversion Checker?" (FSCD 2025), and proves from
-      it [PCUICIndSpine.telescope_chain_app], [chain_tProd_inj] and
-      [chain_rigid_not_tProd], so validity's residue is closed and this
-      file's subject with it.  The analysis below is what says WHY the
-      assumption has to be shaped the way it is: sections 5 to 8 are the
-      one-step inversion Property 1 packages, and section 2's beta redex is
-      exactly what the [whnf] premises of that statement exclude
-      ([beta_redex_not_whnf] there).  Section 8's observation that the
-      invariant "is syntactically a [tProd]" is false on both sides of a
-      single step is why the assumption is stated over weak head NORMAL forms
-      rather than over the subjects.
-
-    Nothing is admitted and this file declares no axiom.  Everything not
-    proved is an explicit [Definition] of a statement, used as a hypothesis
-    where it is needed. *)
+(** Product-conversion inversion and the limits of syntactic chain invariants.
+   Refute application transport from arbitrary source terms, restrict it to
+   rigid telescopes, and isolate the product and no-confusion facts needed by
+   clients. Longer notes: [proof-commentary.md#pcuicpiinjectivity]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -173,15 +71,9 @@ Proof using Type.
            (type_Sort Σ _ s wfΓ' wfs)).
 Qed.
 
-(** The device of the whole file: a well typed beta redex whose contractum is
-    a product.  The lambda's body is the closed product above, so it does not
-    mention the bound variable and the substitution does nothing.  This is
-    section 4 of Conversion/PCUICSortRelevance.v with a product in place of the
-    sort, and it says that the LEFT-hand side of a one-step conversion into a
-    [tProd] need not be a [tProd], nor have any head former in particular. *)
-(** The index of the step is a SORT, which is what [cstep] of
-    Conversion/PCUICSortRelevance.v asks for: [cumul_beta] concludes at
-    [B {0 := a}], and the [B] supplied here is a sort. *)
+(** A well-typed beta redex with a closed product body converts to that
+   product at a sort. This witnesses failure of literal product shape at a
+   conversion endpoint. *)
 Lemma cumul_beta_to_tProd {Γ s} (pb : conv_pb) :
   wf_local Σ Γ -> wf_sort Σ s ->
   ∑ f b s', @cumulSpec0 cf typing Σ Γ pb (tApp f b)
@@ -242,24 +134,9 @@ Qed.
 
 End Refutation.
 
-(* ========================================================================== *)
-(** * 3. The repair: the same hypothesis, with the source restricted           *)
-(*                                                                            *)
-(*  Every use of [arity_spine_chain_app] in PCUICIndSpine.v applies it to a    *)
-(*  [T0] that the spine has already arrived at, starting from the ARITY of a   *)
-(*  declared inductive, [it_mkProd_or_LetIn (params ,,, indices) (tSort _)].   *)
-(*  Restricting [T0] to that shape and asking the conclusion to preserve it is *)
-(*  exactly what the induction needs, and it is not refutable by section 2,    *)
-(*  since a telescope over a sort is never an application.                     *)
-(*                                                                            *)
-(*  PCUICIndSpine.v assumes [PCUICIndSpine.telescope_chain_app], the same      *)
-(*  restriction with the codomain of the telescope left open between the two   *)
-(*  RIGID shapes that occur, a sort here and an applied inductive in           *)
-(*  PCUICConstructSpine.v, so that the two clients share one hypothesis.       *)
-(*  [arity_chain_app] below is its sort reading, in the shape-preserving form, *)
-(*  and [arity_chain_app_from_telescope] derives it, which is what carries     *)
-(*  section 4's analysis over to the statement actually assumed.               *)
-(* ========================================================================== *)
+(* Restrict application transport to a telescope over a sort, the shape
+   reached from a declared inductive arity. Derive this instance from the
+   shared rigid-codomain statement [telescope_chain_app]. *)
 
 Definition arity_chain_app {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ ps na A B s a,
@@ -274,11 +151,8 @@ Definition arity_chain_app {cf} (Σ : global_env_ext) : Type :=
 Section Repair.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The shared hypothesis implies this one: instantiate its codomain at the
-    sort, and read the shape of the type the spine lands at back off the spine
-    itself, which is [PCUICIndSpine.arity_spine_sort].  So nothing section 4
-    says about [arity_chain_app] is lost by assuming
-    [PCUICIndSpine.telescope_chain_app] instead. *)
+(** Specialize [telescope_chain_app] to a sort codomain, then recover the
+   result shape from [arity_spine_sort]. *)
 Theorem arity_chain_app_from_telescope : telescope_chain_app Σ -> arity_chain_app Σ.
 Proof using Type.
   intros h Γ Δ ps na A B s a ch hprod ha.
@@ -424,25 +298,9 @@ Qed.
 
 End ResidueContent.
 
-(* ========================================================================== *)
-(** * 4b. The same, for the statement the two clients share                   *)
-(*                                                                            *)
-(*  [PCUICIndSpine.telescope_chain_app] is [arity_chain_app] with the          *)
-(*  codomain of the telescope left open between the two rigid shapes, so       *)
-(*  everything section 4 says of the latter holds of it through               *)
-(*  [arity_chain_app_from_telescope].  Two things have to be checked of the    *)
-(*  shared statement itself: that its empty-chain instance is proved rather    *)
-(*  than assumed (so that what is assumed concerns chains of length at least   *)
-(*  one, at EITHER codomain), and what its new instances contain.  There is    *)
-(*  exactly one new instance, the empty telescope at an applied inductive, and *)
-(*  it is a no-confusion fact of the same weight as the one at a sort: an      *)
-(*  applied inductive does not chain-convert to a product.                     *)
-(*                                                                            *)
-(*  The beta-redex refutation of section 2 does not reach the shared statement *)
-(*  either: its source [it_mkProd_or_LetIn Δ C] is a [tProd] or a [tLetIn]     *)
-(*  when [Δ] is not empty, and otherwise a sort or an application whose HEAD   *)
-(*  is a [tInd], and [cumul_beta] needs a head [tLambda].                      *)
-(* ========================================================================== *)
+(* Analyze the shared telescope statement at both rigid codomains. Empty
+   chains are structural; nonempty chains require no-confusion between an
+   applied inductive and a product. *)
 
 Section SharedResidueContent.
 Context {cf : checker_flags} {Σ : global_env_ext}.
@@ -519,11 +377,9 @@ Proof using Type.
   split; [assumption|reflexivity].
 Qed.
 
-(** The one-binder telescope at an applied inductive: injectivity of [tProd] on
-    both components again, in the form PCUICConstructSpine.v needs it, where
-    what survives instantiation is the constructor's own conclusion rather
-    than a sort.  With [telescope_chain_app_ind_not_prod] this is the whole of
-    what the inductive codomain adds to section 4's analysis. *)
+(** A one-binder telescope at an inductive codomain exposes product
+   injectivity on both components, preserving the constructor's conclusion
+   after substitution. *)
 Theorem telescope_chain_app_ind_tProd_inv :
   telescope_chain_app Σ ->
   forall Γ n A0 ind u l na A B s a,
@@ -541,13 +397,8 @@ Proof using Type.
   split; [exact ha0|]. rewrite e. exact ch'.
 Qed.
 
-(** Section 2's refutation, run against the shared statement, and it does not
-    go through.  The counterexample there feeds the chain a BETA REDEX,
-    [tApp (tLambda na A t) a], which is what [cumul_beta] needs on its left.
-    A source of [telescope_chain_app] that is an application at all has a
-    [tInd] under its function part, never a [tLambda]; and with a non-empty
-    telescope it is not an application in the first place.  So no instance of
-    the shared statement is refutable that way. *)
+(** The beta-redex counterexample cannot instantiate this source: a rigid
+   telescope is a binder or has an inductive or sort head. *)
 Lemma telescope_source_not_beta_redex {Δ C f b} :
   rigid_concl C -> it_mkProd_or_LetIn Δ C = tApp f b ->
   ∑ ind u l, f = mkApps (tInd ind u) l.
@@ -564,16 +415,9 @@ Qed.
 
 End SharedResidueContent.
 
-(* ========================================================================== *)
-(** * 5. What a product may inhabit: three no-confusion statements            *)
-(*                                                                            *)
-(*  These are the three premises that exclude [cumul_PI], [cumul_η_fun] and    *)
-(*  [cumul_η_record] from the inversion of section 6.  All three say the same  *)
-(*  thing in three shapes: the type of a product is a sort.  Section 7         *)
-(*  reduces each of them to a statement about conversion CHAINS out of a sort, *)
-(*  which is the vocabulary of sections 7 and 8 of                            *)
-(*  Conversion/PCUICSortRelevance.v.                                          *)
-(* ========================================================================== *)
+(* No-confusion premises exclude proof irrelevance and the two eta rules when
+   inverting product conversion. The following chain lemmas connect them to
+   the sorting of a product's type. *)
 
 Definition tProd_not_irrelevant {cf} (Σ : global_env_ext) : Type :=
   forall Γ na A B T,
@@ -587,22 +431,9 @@ Definition tProd_not_at_ind {cf} (Σ : global_env_ext) : Type :=
   forall Γ na A B ind u args,
     Σ ;;; Γ |- tProd na A B : mkApps (tInd ind u) args -> False.
 
-(* ========================================================================== *)
-(** * 6. One conversion step OUT OF a product                                 *)
-(*                                                                            *)
-(*  The analogue, for a [tProd] left-hand side, of [cumulSpec0_sorts_inv]      *)
-(*  (section 3 of Conversion/PCUICSortRelevance.v).  Of the twenty-nine rules  *)
-(*  of [cumulSpec0], twenty-one are excluded by the shape of their left-hand   *)
-(*  side alone, with no metatheory: the eleven congruence and universe rules   *)
-(*  other than [cumul_Prod] ([cumul_Ind], [cumul_Construct], [cumul_Sort],     *)
-(*  [cumul_Const], [cumul_App], [cumul_Lambda], [cumul_LetIn], [cumul_Case],   *)
-(*  [cumul_Proj], [cumul_Fix], [cumul_CoFix]) and the ten reduction rules.     *)
-(*  Three more, [cumul_PI], [cumul_η_fun] and [cumul_η_record], have an        *)
-(*  unconstrained left-hand side and are excluded by the three hypotheses of   *)
-(*  section 5.  What survives is [cumul_Refl] and [cumul_Prod] (which settle   *)
-(*  the question), [cumul_Trans] and [cumul_Cumul] (which only reshuffle) and  *)
-(*  [cumul_Sym].                                                               *)
-(* ========================================================================== *)
+(* Invert conversion with a product on the left. Syntax excludes other head
+   constructors; the no-confusion premises remove proof irrelevance and eta,
+   leaving product congruence and the structural conversion rules. *)
 
 Section ProdInversion.
 Context {cf : checker_flags} {Σ : global_env_ext}.
@@ -657,28 +488,9 @@ Proof using Type.
 Qed.
 
 
-(** The same inversion at a SORT index, which is what every [cstep] of
-    Conversion/PCUICSortRelevance.v carries and therefore what every step of
-    every [Chain] in this development is.  TWO of the three hypotheses of
-    section 5 disappear, and not by being proved: [cumul_η_fun] concludes at a
-    [tProd] index and [cumul_η_record] at an applied inductive, so at a sort
-    index neither rule can fire at all.  The first clash [depelim] sees by
-    itself; the second takes one syntactic step, since [mkApps] is not a
-    constructor application.  Nothing has to be said about what a product may
-    INHABIT in order to exclude either, which is what [tProd_not_at_prod] and
-    [tProd_not_at_ind] were for.  [cumul_PI] survives, and what it then asks
-    for is [sort_not_irrelevant] at the step's own index, an already named
-    statement (section 2 of Conversion/PCUICSortRelevance.v) rather than a new
-    one about products.
-
-    What this does NOT do is confine an INDUCTION to sort indices, and that is
-    why it does not close anything.  The [cumul_Cumul] case hands back a
-    sub-derivation at an arbitrary index [A0], tied to the sort only by a
-    further conversion, so one level down the index is merely CHAIN-CONNECTED
-    to a sort and both eta rules are back.  That is exactly why section 7
-    states its three no-confusion facts over chains out of a sort rather than
-    over sorts, and why the sort index buys nothing there.  The gain is
-    confined to the outermost step. *)
+(** At a sort index, outermost function and record eta rules are excluded by
+   their conclusion types. This simplification does not persist through
+   [cumul_Cumul], whose inner conversion can have an arbitrary index. *)
 Lemma cumulSpec0_tProd_left_inv_sort
   (hPI : forall Γ s, is_irrelevant typing Σ Γ (tSort s) -> False)
   {Γ pb t u s} (H : @cumulSpec0 cf typing Σ Γ pb t u (tSort s)) :
@@ -713,18 +525,9 @@ Qed.
 
 End ProdInversion.
 
-(* ========================================================================== *)
-(** * 7. The three no-confusion facts, reduced to chains out of a sort        *)
-(*                                                                            *)
-(*  [prod_typing_chain] is [PCUICSortRelevance.sort_typing_chain] for a        *)
-(*  product subject: the same three-line induction over the typing derivation, *)
-(*  where [type_Prod] is the base case and [type_Cumul] is one [chain_snoc].   *)
-(*  With it, each of the three hypotheses of section 5 becomes a statement     *)
-(*  about a conversion chain whose SOURCE is a sort, which is exactly the      *)
-(*  no-confusion layer section 8 of Conversion/PCUICSortRelevance.v names, and *)
-(*  the third of them is a strengthening of [sort_not_irrelevant] itself, not  *)
-(*  an independent statement: [sort_not_irrelevant_of_chain] derives it.      *)
-(* ========================================================================== *)
+(* Collect a product's typing conversions into a chain starting at its
+   declared sort. This reduces the required typing exclusions to no-confusion
+   for chains from sorts. *)
 
 Definition chain_sort_not_prod {cf} (Σ : global_env_ext) : Type :=
   forall Γ s na A B, Chain Σ Γ (tSort s) (tProd na A B) -> False.
@@ -783,39 +586,10 @@ Qed.
 
 End ProdTypingChain.
 
-(* ========================================================================== *)
-(** * 8. Where the induction breaks                                           *)
-(*                                                                            *)
-(*  Section 6 leaves five rules.  [cumul_Refl] and [cumul_Prod] settle the     *)
-(*  question outright; [cumul_Cumul] only changes the type index, and the      *)
-(*  [Chain] of Conversion/PCUICSortRelevance.v was introduced precisely so     *)
-(*  that this is free; [cumul_Trans] splits into two sub-derivations at the    *)
-(*  same index, both smaller, so a size-indexed induction                      *)
-(*  (PCUICCumulSize.v) handles it as long as the invariant is preserved.       *)
-(*                                                                            *)
-(*  That leaves [cumul_Sym], and the two theorems below say it is not a        *)
-(*  bookkeeping problem: the invariant "is syntactically a [tProd]" is FALSE   *)
-(*  on both sides of a single conversion step.                                 *)
-(*                                                                            *)
-(*  - [step_into_tProd_absurd]: the left-hand side of a step INTO a product    *)
-(*    need not be a product.  The witness is the beta redex of section 2, at   *)
-(*    [Conv].                                                                  *)
-(*  - [step_out_of_tProd_absurd]: nor need the right-hand side of a step OUT   *)
-(*    OF a product be one.  The witness is the same redex, reached backwards   *)
-(*    through [cumul_Sym].                                                     *)
-(*                                                                            *)
-(*  So no orientation of the statement escapes: [cumulSpec0] is symmetric at   *)
-(*  [Conv] by [cumul_Sym], and every reduction rule read backwards through it  *)
-(*  puts a redex where a product was.  The invariant that could work is not    *)
-(*  "is a [tProd]" but "weak-head reduces to a [tProd]", which is stable under *)
-(*  the reduction rules in both directions.  Carrying THAT through             *)
-(*  [cumul_App], [cumul_Case] and [cumul_Proj] needs the same statement for    *)
-(*  every other head former at the same time, since the head of an eliminator  *)
-(*  is decided by its scrutinee: that simultaneous statement is the branch's   *)
-(*  (O8), and it is what upstream obtains from confluence of the untyped       *)
-(*  reduction and logrel-mltt from its logical relation.  This is the same     *)
-(*  conclusion section 8 of Conversion/PCUICSortRelevance.v reaches for sorts. *)
-(* ========================================================================== *)
+(* Syntactic product shape is not preserved along conversion: beta gives a
+   non-product convertible to a product, and symmetry reverses it. A chain
+   proof needs a normalization invariant rather than literal shape at every
+   intermediate term. *)
 
 Definition step_into_tProd {cf} (Σ : global_env_ext) : Type :=
   forall Γ t na A B T,

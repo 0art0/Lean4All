@@ -1,60 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * [chain_tProd_inj]: injectivity of [tProd] along a conversion chain
-
-    [PCUICTelescopeChain.chain_tProd_inj] is one of the three facts that
-    [telescope_chain_app] reduces to, and through it validity's residue
-    [IndParamsStatement].  This file proves it, from the algorithmic layer.
-
-    ** The route, and why it is available
-
-    Every [cstep] carries a SORT index, so (O8) restricted to two TYPES
-    compared at a sort, [SpecImpliesAlgoTypeStatement], applies to a chain
-    step; the algorithmic relation is syntax directed, so its own injectivity
-    of [tProd] is free, and Conversion/PCUICAlgoConvProps.v proves it under no
-    hypothesis at all; and (O3) brings the result back to the specification.
-    The route is available only because [ValidityProjStatement] is a theorem:
-    while it was a hypothesis, (O8) rested on it and so on
-    [IndParamsStatement], and the route was circular.
-
-    ** What it costs
-
-    Nothing new.  [gaps], [no_sort_at_sProp] and [relevance_exclusive] are in
-    the root set; (O3) at the two layers is DISCHARGED, by
-    [algo_impl_spec_check_of] and [algo_impl_spec_whnf_of] of
-    Conversion/PCUICSoundnessOf.v, and is taken here by name only because this
-    file sits beside that one rather than under it; and
-    [SpecImpliesAlgoTypeStatement] is already assumed by
-    Conversion/PCUICAlgoConvSubst.v and Conversion/PCUICAlgoConvSym.v.  So the
-    first of the three facts [telescope_chain_app] reduces to is closed; the
-    other two, [chain_rigid_not_tProd] below and [letin_sort_inv] in
-    PCUICTelescopeChain.v, are proved as well.
-
-    ** The invariant, and why it is "reduces to a product" and not "is one"
-
-    The obvious induction carries "the current term IS a [tProd]" along the
-    chain.  It does not work: one step relates [X] to [Y], and what the
-    inversion gives is that Y's weak head NORMAL FORM is a product, while the
-    next step starts at [Y].  Moving the chain from [Y] to its normal form
-    would need a step prepended, and the chain would grow rather than shrink.
-
-    So the invariant is that the current term WEAK HEAD REDUCES to a product,
-    which is exactly what the inversion produces and what the next step's
-    inversion consumes: [cc_red], the only rule of the checking layer, reduces
-    both sides to weak head normal form itself, and [whnf_unique] identifies
-    the normal form it chose with the one the invariant carries.  The chain is
-    then traversed as it stands.
-
-    ** The two conclusions are CHAINS
-
-    Each step relates its domains at a sort of its own and [cumul_Trans]
-    composes only at a fixed index, so what accumulates is a [Chain] and not a
-    conversion.  The domains are related at [Conv], so the domain chain can be
-    accumulated in EITHER direction; it is built in the direction the consumer
-    wants, from the outer product's domain to the telescope's, since what that
-    consumer does is retype the argument.  The codomains live in the context
-    extended by the CURRENT domain, so composing them moves one context
-    conversion per step, which is what the domain relation at that step is
-    for. *)
+(** Derive product injectivity along [Chain] from algorithmic completeness for
+   types and algorithmic soundness. Each step preserves product shape; domain
+   conversion transports the accumulated codomain relation to the next binder
+   context. Longer notes: [proof-commentary.md#pcuicchainprodinj]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -100,10 +48,8 @@ Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 Section TelescopeWfLocal.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The constructor's declared telescope, spelled out.  [type_of_constructor]
-    is a telescope over an applied inductive (section 2 of
-    PCUICConstructSpine.v) and validity sorts it, so the telescope is a well
-    formed context over any well formed [Γ]. *)
+(** The constructor's declared telescope ends in an applied inductive.
+   Validity supplies sorting, hence well-formedness of the telescope context. *)
 Definition ctor_telescope (ind : inductive) (mdecl : mutual_inductive_body)
     (cdecl : constructor_body) (u : Instance.t) : context :=
   subst_context (inds (inductive_mind ind) u (ind_bodies mdecl)) 0
@@ -300,16 +246,14 @@ Section ChainProdInj.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The specification side. *)
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 
 (** (O8) restricted to two TYPES compared at a sort, which is what a [cstep]
     is.  The unrestricted (O8) is not needed. *)
 Context (hO8Ty : @SpecImpliesAlgoTypeStatement cf Σ).
 
-(** (O3) at the checking layer, PROVED as
-    [Conversion/PCUICSoundnessOf.algo_impl_spec_check_of]; taken by name here
-    because that file is downstream of the (O2) gaps and this one needs only
-    the statement. *)
+(** Checking soundness is taken by its named interface to avoid importing the
+   downstream assembly and its dependencies. *)
 Context (hO3 : @AlgoImpliesSpecCheckStatement cf Σ).
 
 (** (O3) at the whnf layer, the other projection of the same induction.  It is
@@ -328,7 +272,7 @@ Context (hRelExcl : relevance_exclusive Σ).
 (** [whnf_unique] now also needs consistency of the deep test that
     [wh_iota_irrel] and [whne_tCase_irrel] guard on: with the operational
     presentation of the irrelevant match, those two are the pair that has to
-    stay disjoint.  See Conversion/PCUICNormalLegacy.v. *)
+    stay disjoint.  See Conversion/Legacy/PCUICNormalLegacy.v. *)
 Context (hTest : IrrelevantCaseTestConsistent Σ).
 
 (** The binder judgement of a well typed product, in SUBJECT position: the same
@@ -453,25 +397,9 @@ Proof using All.
     + exact (chain_app chD (chain_ctx hcc wfext chD')).
 Qed.
 
-(* ========================================================================== *)
-(** * The second fact: no rigid codomain chain-converts to a product          *)
-(*                                                                            *)
-(*  The same argument as [chain_tProd_inj], read at the other two heads, and   *)
-(*  simpler: no relations are accumulated, only the SHAPE is propagated, so    *)
-(*  (O3) is not used at all.                                                   *)
-(*                                                                            *)
-(*  One ingredient had to be generalised first, and it is why this looked      *)
-(*  harder than it is: [conv_whnf_tSort_inv] of                                *)
-(*  Conversion/PCUICAlgoConvProps.v pins a sort on BOTH sides, so it           *)
-(*  PRESUPPOSES what the propagation needs.  Its right-hand side is left open  *)
-(*  below, by the same [depelim], and then a sort behaves exactly as a product *)
-(*  does.  The applied-inductive case needed nothing:                          *)
-(*  [conv_whnf_mkApps_tInd_inv] already quantifies its right-hand side.        *)
-(* ========================================================================== *)
-
-(** [conv_whnf_tSort_inv] of Conversion/PCUICAlgoConvProps.v pins a sort on
-    BOTH sides, so it presupposes what the propagation below needs.  This is
-    the same case analysis with the right-hand side left open. *)
+(* Propagate rigid head shapes along a chain to exclude conversion to a
+   product. The sort inversion must leave the right-hand subject unrestricted
+   so it can recover its shape. *)
 Lemma conv_whnf_tSort_right {Γ pb s u S} :
   Σ ;;; Γ ⊢ tSort s ≤D[pb] u : tSort S ->
   (∑ s', u = tSort s') + is_irrelevant typing Σ Γ (tSort S).
@@ -575,29 +503,9 @@ Proof using All.
   Unshelve. all: try exact hRelExcl; try exact hTest; try exact wfΣ.
 Qed.
 
-(* ========================================================================== *)
-(** * The same at an applied inductive                                        *)
-(*                                                                            *)
-(*  [conv_whnf_mkApps_tInd_inv] already quantifies its right-hand side, so     *)
-(*  this needs less work than the sort case did.  What accumulates along the   *)
-(*  chain is the HEAD and the LENGTH of the spine, which is exactly what       *)
-(*  [PCUICConstructSpine.ind_telescope_chain_ind] asks for; the universe       *)
-(*  instances are deliberately not asked for there, [cumul_Ind] comparing them *)
-(*  positionwise rather than fixing them, and the spines relate at the         *)
-(*  inductive's type AT THAT STEP's instance, so they do not compose without   *)
-(*  moving the type.                                                          *)
-(* ========================================================================== *)
-
-(* ========================================================================== *)
-(** * The ENTRIES of two related spines                                       *)
-(*                                                                            *)
-(*  What a step gives is a [conv_spine], whose entries are compared at the     *)
-(*  successive domains of the inductive's type AT THAT STEP's instance.  Two   *)
-(*  consecutive steps therefore compare their entries at DIFFERENT types, and  *)
-(*  [cumul_Trans] composes only at a fixed index.  The answer is the one       *)
-(*  [Chain] gives for types: a chain, here at arbitrary indices, since the     *)
-(*  entries are TERMS and their types are not sorts.                          *)
-(* ========================================================================== *)
+(* Inductive chains preserve the head and spine length. [TChain] records
+   comparisons of argument entries at varying type indices; later lemmas
+   align the telescopes to compose typed substitutions. *)
 
 Inductive TChain (Γ : context) : term -> term -> Type :=
 | tchain_nil t : TChain Γ t t
@@ -920,7 +828,7 @@ Qed.
 (** [PCUICValidityProj.IndParamsStatement], validity's residue, from
     this section's hypotheses.  Through
     [PCUICValidityFull.validity_proj_of_ind_params] this is also (G5), through
-    Conversion/PCUICAlgoConvSym.v it is [cd_eta_record]'s parameter subslet,
+    Conversion/Legacy/PCUICAlgoConvSym.v it is [cd_eta_record]'s parameter subslet,
     and through PCUICConstructSpine.v it is (G2a). *)
 Theorem ind_params_of_letin : @IndParamsStatement cf Σ.
 Proof using All.
@@ -928,34 +836,9 @@ Proof using All.
            chain_tProd_inj_of).
 Qed.
 
-(* ========================================================================== *)
-(** * From a [conv_spine] to a [conv_subslet]                                 *)
-(*                                                                            *)
-(*  One step of a chain hands back a [conv_spine] over the inductive's         *)
-(*  declared type, and a [conv_spine]'s entries are compared at exactly the    *)
-(*  types a [conv_subslet] prescribes: the successive domains of the           *)
-(*  telescope, under the entries already consumed.  So the two are the same    *)
-(*  data, and this section converts one into the other.                        *)
-(*                                                                            *)
-(*  There is ONE thing to repair.  A [conv_spine] types its PRIMED entries at  *)
-(*  the UNPRIMED types: its recursion substitutes the LEFT entry, so the       *)
-(*  primed side never gets a type of its own, while [conv_subslet] asks for    *)
-(*  [a' : subst0 s' T].  Each primed entry is therefore retyped by             *)
-(*  [type_Cumul] along [typing_subst_congr_list] on the declaration's type,    *)
-(*  with the [conv_subslet] built so far as the induction's invariant.  That   *)
-(*  is the same move [conv_subst_Up'] makes under a binder, and it is why the  *)
-(*  accumulator is carried rather than the telescope being peeled from the     *)
-(*  inside.                                                                    *)
-(*                                                                            *)
-(*  The theorem below remains restricted to assumption contexts: its result  *)
-(*  substitution consists only of the supplied arguments. The generic spine *)
-(*  now traverses lets, but a generalization of this theorem would also have  *)
-(*  to insert their bodies into both resulting substitutions.                *)
-(* ========================================================================== *)
-
-(** Splitting a substitution of a context, the context analogue of
-    [subst_app_simpl].  Upstream it is [PCUICSpine.subst_app_context_gen],
-    and that file is not on this branch. *)
+(* Convert a spine comparison into related substitutions over an assumption
+   telescope. Retype each right entry at its own substituted declaration type
+   using the relation accumulated for earlier entries. *)
 Lemma subst_app_context_gen s s' k Ξ :
   subst_context (s ++ s') k Ξ = subst_context s k (subst_context s' (k + #|s|) Ξ).
 Proof using Type.
@@ -1158,21 +1041,9 @@ Proof using wfΣ gaps.
     |exact h12].
 Qed.
 
-(* ========================================================================== *)
-(** * [chain_ind_gen], with the entries as a [conv_subslet]                   *)
-(*                                                                            *)
-(*  The assembly.  One step of the chain gives a [conv_spine] over the        *)
-(*  inductive's declared type ([step_ind_spine], which is [step_ind] with the *)
-(*  spine kept instead of collapsed to a [TChain]); a [conv_spine] gives a    *)
-(*  [conv_subslet] ([conv_spine_conv_subslet]); and two consecutive           *)
-(*  [conv_subslet]s over the telescope at two instances compose               *)
-(*  ([conv_subslet_trans_ui]).  The induction over the chain is then only     *)
-(*  bookkeeping, and the degenerate step, where the whnf does not move, is    *)
-(*  the reason the conclusion is a disjunction rather than a bare relation:   *)
-(*  a chain of length zero relates a spine to ITSELF, and nothing in the      *)
-(*  hypotheses types that spine, so the reflexive [conv_subslet] is not       *)
-(*  available.  A caller that has it collapses the disjunction at once.       *)
-(* ========================================================================== *)
+(* Accumulate [conv_subslet] relations along an inductive chain, transporting
+   between universe instances. Keep a reflexive alternative because an empty
+   chain supplies no typing of its argument spine. *)
 
 Lemma step_ind_spine {Γ X Y i univ args s1} :
   wf_local Σ Γ ->
@@ -2089,13 +1960,9 @@ Proof using wfΣ.
            wfΓ hdecl cu cu' hui).
 Qed.
 
-(** The relation over the DECLARATION's own context.  Section 156's index
-    entries are the declared [cstr_indices], which live over
-    [arities_context ,,, ind_params ,,, cstr_args]; [conv_subslet2_app] glues the
-    [inds] block under the telescope relation, and
-    [PCUICUnivSubstitutionConv.subst_instance_app_ctx] puts the instance back
-    outside.  With this, [typing_subst_congr_list2] applies to anything the
-    declaration types in its own context. *)
+(** Extend the telescope relation by the [inds] substitution to cover the
+   declaration's full context. Then [typing_subst_congr_list2] applies to its
+   typed terms, including constructor indices. *)
 Corollary branch_decl_conv_subslet2 (hsp : telescope_chain_app Σ)
     {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
@@ -2380,26 +2247,9 @@ Proof using Type.
   - exact (cts_cons Γ na A B sT hd hd' _ _ U hprod hconv (ih h)).
 Qed.
 
-(* ========================================================================== *)
-(** * The PREDICATE context                                                    *)
-(*                                                                            *)
-(*  The predicate context is [ind_predicate_context] instantiated at the        *)
-(*  case's parameters and instance, exactly as the branch context is            *)
-(*  [cstr_branch_context] instantiated at them, so the constructor side above   *)
-(*  replays for it.  It replays MORE CHEAPLY: the inductive's telescope is      *)
-(*  typed in the declaration's environment with NO arities context and no       *)
-(*  [inds] substitution, which is precisely what the hypothesis every consumer  *)
-(*  here already carries says, so the split at the parameters is                *)
-(*  [subst_instance_app_ctx] and needs neither closedness nor                   *)
-(*  [ctor_telescope_split].                                                     *)
-(* ========================================================================== *)
-
-(** The INDEX part of the predicate context, at two parameter lists and two
-    instances, is a [conv_ctx_rel].  This is the constructor's chain above, at
-    the INDUCTIVE's telescope instead, and the parameter
-    relation is an argument so that the two instantiations a consumer needs, the
-    one that moves both and the one that moves only the instance, are the same
-    lemma. *)
+(* Relate the predicate's index context at two parameter lists and universe
+   instances. The inductive telescope is typed without an arities context, so
+   this transport needs no [inds] substitution. *)
 Lemma ind_indices_rel_gen {Γ ind mdecl idecl u u'} (pars pars' : list term) :
   declared_inductive Σ ind mdecl idecl ->
   wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
@@ -2412,7 +2262,7 @@ Lemma ind_indices_rel_gen {Γ ind mdecl idecl u u'} (pars pars' : list term) :
     ((ind_params mdecl)@[u]) ->
   conv_ctx_rel (Σ := Σ) Γ (inst_case_context pars u (ind_indices idecl))
                           (inst_case_context pars' u' (ind_indices idecl)).
-Proof using All.
+Proof using wfΣ gaps.
   intros isdecl wfΞ hassp cu cu' hui wfΓ hconvp.
   assert (look : lookup_env Σ.1 (inductive_mind ind)
                  = Some (InductiveDecl mdecl)).
@@ -2796,7 +2646,7 @@ Qed.
     taken here as explicit hypotheses of the lemma rather than of the section, so
     that the file's own debt is unchanged; (O1) is moreover DERIVED, not assumed,
     from the hypotheses this file already carries
-    ([Conversion/PCUICWhnfProgress.whred1_sr_from_named_debt]). *)
+    ([Conversion/Legacy/PCUICWhnfProgress.whred1_sr_from_named_debt]). *)
 Lemma cumul_of_whred (hO2 : Whred1CumulSpecAtStatement Σ)
     (hSR : forall Γ t v A, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t ⇝w v ->
              Σ ;;; Γ |- v : A)
@@ -3112,17 +2962,9 @@ Proof using wfΣ.
   rewrite /ctor_telescope. exact (weaken_ctx Γ wfΓ h2).
 Qed.
 
-(** ** Where the constructor's spine ends, and at which sort
-
-    Section 169's missing input, assembled.  The spine of a constructor
-    application consumes every assumption of the constructor's telescope, so
-    what is left of the telescope at the end of the walk is let-only, and a
-    let-only telescope over a sorted body is sorted at the SAME sort
-    ([it_mkProd_or_LetIn_sort_letonly]).  The body is the inductive applied to
-    the residual spine, sorted at [(ind_sort idecl)@[u]] by [ctor_concl_sorted],
-    and the sort does not move along the walk.  So the type the constructor's
-    arity spine ends at is sorted at the inductive's own sort, which is the sort
-    the [cumul_Ind] congruence of the scrutinee's entry is built at. *)
+(** The constructor spine consumes every assumption, leaving a let-only
+   telescope. Its result stays sorted at the inductive's declared sort, as
+   required by the scrutinee congruence. *)
 Corollary ctor_spine_end_sorted {Γ ind k u mdecl idecl cdecl args T0 l} :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
   consistent_instance_ext Σ (ind_universes mdecl) u ->
@@ -3219,14 +3061,9 @@ Proof using wfΣ.
   rewrite hlen (assumption_context_len hass). len.
 Qed.
 
-(** ** The constructor application's entry
-
-    Section 156's other entry: the scrutinee against the constructor
-    application [case_branch_type] writes, which is the same constructor at the
-    CASE's parameters and instance.  [cumul_Construct] compares the two heads and
-    [conv_arity_spine_of_conv_subslet] walks the parameters down the
-    constructor's own telescope, the ARGUMENT block being untouched and so
-    carried by the trailing block of that lemma. *)
+(** Compare the constructor applications at the constructor's and the case's
+   parameters and instance. Walk the changed parameters through the telescope
+   while retaining the argument block. *)
 Theorem construct_app_conv_pars (hsp : telescope_chain_app Σ)
     {Γ ind k u mdecl idecl cdecl args pars1 indices u'} :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
@@ -3314,20 +3151,9 @@ Proof using All.
       [left; split; [reflexivity|now rewrite e]|right; exact hcv].
 Qed.
 
-(** ** The scrutinee's entry, at the AMBIENT type
-
-    Section 169's finish line.  [construct_app_conv_pars] relates the two
-    constructor applications at [T], the type its arity spine ends at, and the
-    entry of the predicate context needs them related at the type the ambient
-    judgement gives the scrutinee.  Only [cumul_Cumul] moves the type index, and
-    it asks for a conversion of the two TYPES at one sort.  That sort is the
-    inductive's own: [T] is sorted there by [ctor_spine_end_sorted],
-    [cumul_of_whred] collapses the reduction from [T] to its weak head normal
-    form at that same sort because a reduction's steps are all at the subject's
-    one type, and the normal form is compared to the ambient type by
-    [cumul_Ind] and the spine congruence, which live at
-    [ind_type idecl @[u]], that is at [tSort ((ind_sort idecl)@[u])] once the
-    telescope is walked down. *)
+(** Reindex the constructor-application comparison at the ambient scrutinee
+   type. Sort both result types at the inductive's declared sort, then use
+   reduction soundness and spine congruence to apply [cumul_Cumul]. *)
 Corollary construct_app_conv_ambient (hsp : telescope_chain_app Σ)
     (hO2 : Whred1CumulSpecAtStatement Σ)
     (hSR : forall Γ t v A, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t ⇝w v ->
@@ -3389,15 +3215,9 @@ Proof using All.
   exact (cumul_Cumul typing Σ Γ Conv _ _ T _ _ hcv hA hTA).
 Qed.
 
-(** ** The predicate spine
-
-    The second component of [branch_spine_subst_stmt].  The predicate's own
-    spine, the case's indices followed by the scrutinee, instantiates the
-    predicate context: that is [PCUICCasePredicate.case_predicate_spine_subst],
-    which is DISCHARGED on this branch, and its premises are exactly the
-    [case_side_conditions] and the scrutinee's typing that the statement
-    carries.  With it the applied predicate is sorted at the predicate's own
-    sort, by the same [arity_spine] that sorts any applied telescope. *)
+(** [case_predicate_spine_subst] instantiates the predicate context with the
+   case indices and scrutinee. Applying the telescope then sorts the case
+   result at the predicate's own sort. *)
 Lemma type_it_mkLambda_or_LetIn (Δ : context) :
   forall Γ t T, Σ ;;; Γ ,,, Δ |- t : T ->
     Σ ;;; Γ |- it_mkLambda_or_LetIn Δ t : it_mkProd_or_LetIn Δ T.
@@ -3489,17 +3309,8 @@ Proof using Type.
     rewrite /subst1 subst_it_mkProd_or_LetIn Nat.add_0_r. exact sp1.
 Qed.
 
-(** ** The branch relation's left list IS the constructor spine's
-
-    Section 175's first plumbing step.  [branch_ctx_conv_subslet2] builds its
-    left list from the SPINE of the constructor application, split at the
-    parameters, but returned it only as the left-hand side of a relation, where
-    nothing ties it to the substitution [construct_ind_spine_conv] hands its own
-    caller.  It now returns the [context_subst] as well, and
-    [PCUICContextSubst.context_subst_fun] closes the gap: a context is
-    instantiated by a given spine in ONE way, so the two substitutions are the
-    same, and the relation over the declared telescope can be restated at the
-    caller's own. *)
+(** Use uniqueness of [context_subst] to identify the substitution returned by
+   branch-context transport with the caller's constructor-spine substitution. *)
 Corollary branch_subst_is_ctor_spine (hsp : telescope_chain_app Σ)
     {Γ ind k u mdecl idecl cdecl args pars1 indices u' Δ s} :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
@@ -3537,16 +3348,9 @@ Proof using All.
   - split; [exact hcs0|]. rewrite e. exact htel.
 Qed.
 
-(** ** Route A: the constructor's index spine against the case's
-
-    Section 175's second plumbing step.  [construct_ind_spine_conv] relates the
-    two spines over the WHOLE of the inductive's telescope, parameters and
-    indices at once; what the predicate context asks for is the index block
-    alone, at the two telescopes the two parameter spines instantiate.
-    [conv_subslet_app_inv] cuts the relation there, and the cut is exactly the
-    two-context relation, because once the parameters are substituted the left
-    side uses the constructor's and the right the case's.  The rest is the
-    arithmetic of [firstn] and [skipn] against a reversed append. *)
+(** Split the relation over the full inductive telescope at the parameters.
+   The remaining index relation uses two contexts, each instantiated by its
+   own parameter list. *)
 Lemma conv_subslet_index_split {Γ} (P X : context) {u pars0 I0 pars1 I1} :
   #|I0| = #|X| -> #|I1| = #|X| ->
   conv_subslet (Σ := Σ) Γ (List.rev (pars0 ++ I0)) (List.rev (pars1 ++ I1))

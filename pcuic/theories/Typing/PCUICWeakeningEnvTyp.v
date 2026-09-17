@@ -1,13 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Environment weakening, on the fully typed conversion fork.
-
-    Stage 0 port of upstream Typing/PCUICWeakeningEnvTyp.v, plus the pieces
-    that had to wait for [PCUICCumulSize]: [weakening_env] itself, together
-    with [weakening_env_cumulSpec0], [weaken_env_prop_typing] and the
-    [on_declared_*] / [weaken_wf_local] family built on them.  The
-    [type_Cumul] case has to transport the stored [cumulSpec0] derivation, so
-    that half of the file runs the simultaneous principle
-    [typing_cumulSpec0_ind] of [PCUICCumulSize] rather than [typing_ind_env]. *)
+(** Environment weakening for typing and typed conversion, proved
+   simultaneously because [type_Cumul] stores a conversion derivation. Longer
+   notes: [proof-commentary.md#pcuicweakeningenvtyp]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils

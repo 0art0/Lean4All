@@ -47,6 +47,7 @@ Fixpoint nameless (t : term) : bool :=
   | tConstruct i n u => true
   | tCase ci p c brs =>
     forallb nameless p.(pparams) &&
+    forallb nameless p.(pindices) &&
     forallb (nameless_decl nameless) p.(pcontext) &&
     nameless p.(preturn) && nameless c &&
     forallb (fun b => forallb (nameless_decl nameless) b.(bcontext) && nameless b.(bbody)) brs
@@ -80,6 +81,7 @@ Definition map_decl_anon (f : term -> term) (d : context_decl) := {|
 
 Definition nl_predicate (nl : term -> term) (p : predicate term) : predicate term :=
   {| pparams := map nl p.(pparams);
+     pindices := map nl p.(pindices);
      puinst := p.(puinst);
      pcontext := map (map_decl_anon nl) p.(pcontext);
      preturn := nl p.(preturn); |}.

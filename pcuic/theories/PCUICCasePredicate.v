@@ -1,71 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * The case predicate spine.
-
-    [PCUICValidityCase.v] proves validity for [type_Case] modulo exactly one
-    named hypothesis, [case_predicate_spine_subst].  This file discharges it:
-    the lemma of section 8 has that type on the nose, so it plugs straight in
-    and nothing is left assumed.
-
-    The hypothesis is the passage from the [ctx_inst] premise of [type_Case],
-
-      [ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
-         (List.rev (subst_instance p.(puinst)
-                      (ind_params mdecl ,,, ind_indices idecl)))]
-
-    which instantiates the parameter-and-index context of the DECLARATION, to
-    a [spine_subst] for the CASE PREDICATE context
-
-      [predctx = case_predicate_context ci.(ci_ind) mdecl idecl p].
-
-    Upstream that is [ctx_inst_spine_subst], [spine_subst_smash],
-    [spine_subst_smash_app_inv] and [arity_spine_case_predicate], spread over
-    [PCUICSpine.v] and [PCUICInductives.v], neither of which is in
-    [pcuic/_RocqProject.in] on this branch.  The route taken here is shorter
-    than upstream's, because [PCUICValidityCase.v] already turns a
-    [spine_subst] on the UNSMASHED predicate context into the arity spine it
-    needs: no [smash_context] detour is required, and the only smashed context
-    that appears is the one [ind_predicate_context] itself mentions.
-
-    The four steps, and where they live:
-
-    1. [predctx] is [inst_case_context] of [ind_predicate_context] up to
-       binder names.  [Typing/PCUICRenameTyp.case_predicate_context_eq] gives
-       the equality with [inst_case_predicate_context p], and the [conv_pctx]
-       field of [case_side_conditions] gives the alpha step from there.
-       Section 5 says that [ctx_inst], [context_subst] and [to_extended_list]
-       ignore binder names, so the alpha difference costs nothing;
-       [subslet] is already covered by [PCUICSubslet.subslet_eq_context_alpha]
-       and the two [wf_local] fields of [spine_subst] are read off the
-       [wf_pctx] field directly, so no [wf_local] alpha transport (which would
-       need [typing_alpha], i.e. a theorem downstream of renaming) is used.
-
-    2. That context is the [as] binder on top of
-       [subst_context (List.rev pparams) 0 (expand_lets_ctx params indices)@[u]]
-       (section 7).
-
-    3. The [ctx_inst] splits into a parameter half and an index half
-       ([ctx_inst_app_split], section 4).  The parameter half is used only for
-       the substitution it produces, never for its typing content, so the
-       [wf_local] of the parameter context is never needed.  Pushing that
-       substitution through [expand_lets_ctx] is
-       [PCUICSigmaCalculus.subst_context_map_subst_expand_lets] composed with
-       [PCUICContextSubst.context_subst_subst_extended_subst].  The index half
-       then yields the [spine_subst] for the index context, by the port of
-       [PCUICSpine.ctx_inst_spine_subst] in section 4.
-
-    4. The [as] binder is an assumption whose type, once the parameter and
-       index substitutions are applied, is exactly the type of the scrutinee
-       (section 6): its [to_extended_list] spine over
-       [smash_context [] params ,,, expand_lets_ctx params indices] becomes
-       [pparams ++ indices].  So the scrutinee extends the index spine to a
-       spine for the whole predicate context.
-
-    Sections 1 to 4 are generic and would belong in [PCUICSpine.v] and
-    [PCUICContexts.v]; they are repeated here because those files are not in
-    the build.  Nothing in this file is admitted, it declares no axiom, and it
-    assumes no [Context] hypothesis: the only axioms it inherits are the
-    branch's usual [guard_checking] ones. *)
+(** Convert the declaration's parameter-and-index [ctx_inst] into a
+   substitution for the case predicate context. Expanding lets and adjoining
+   the scrutinee produce the [spine_subst] used by case validity. Longer
+   notes: [proof-commentary.md#pcuiccasepredicate]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -199,15 +137,8 @@ Proof.
     cbn in hlen. rewrite length_app /= in hlen. lia.
 Qed.
 
-(* ========================================================================== *)
-(** * 3. Telescopes                                                           *)
-(* ========================================================================== *)
-
-(** All of section 3 and 4 is upstream's [PCUICSpine.v], repeated verbatim
-    (only the [Proof using] annotations change): that file is not in
-    [pcuic/_RocqProject.in] on this branch because its later half is written
-    against the untyped conversion, but the [ctx_inst] fragment reproduced here
-    depends on nothing beyond [PCUICSubstitution.v]. *)
+(* Telescope and [ctx_inst] lemmas needed for the predicate-spine
+   construction, using typed substitution. *)
 
 Lemma subst_telescope_length s k Γ : #|subst_telescope s k Γ| = #|Γ|.
 Proof. now rewrite /subst_telescope mapi_length. Qed.

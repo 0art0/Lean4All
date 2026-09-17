@@ -6,19 +6,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICAlgoConv PCUICNormal.
 From Equations Require Import Equations.
 
-(** Hybrid algorithmic conversion. Ordinary checking reduces only to weak
-    head normal form. Deep normalization is used by [PCUICNormal.whred1] and
-    [blocked_irrelevant_case] solely for the type tests of irrelevant matches.
-    A blocked proof match compares predicates and branches; its scrutinees
-    are related by proof irrelevance, never by the neutral comparison.
-
-    The legacy development remains in [PCUICAlgoConv]. Only its generic
-    spine/list machinery is reused here. No legacy reduction or conversion
-    derivation is embedded in these judgments.
-
-    Neutral embedding checks the inferred type against the expected type
-    algorithmically. It does not assume principality or unrestricted
-    independence from the type at which conversion is checked. *)
+(** Hybrid conversion uses ordinary weak-head comparison, with deep
+   normalization for irrelevant-case type tests. Blocked proof matches
+   compare predicates and branches, relating scrutinees by proof irrelevance.
+   Neutral embedding compares the inferred and expected types
+   algorithmically. Longer notes: [proof-commentary.md#pcuicalgoconvhybrid]. *)
 Local Open Scope type_scope.
 
 Inductive blocked_irrelevant_case {cf : checker_flags} (Σ : global_env_ext)
@@ -201,7 +193,12 @@ with hybrid_conv_ne {cf : checker_flags}
     Σ ;;; Γ ⊢ a ≤H↑[Conv] a' : A ->
     whne Σ Γ (tApp t a) -> whne Σ Γ (tApp t' a') ->
     Σ ;;; Γ ⊢ tApp t a ~H↑[pb] tApp t' a' ▹ B {0 := a}
-| hcn_Case_rel : forall ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl,
+(* The scrutinees are compared at whatever types the neutral comparison
+   INFERS for them.  Those need not be the predicate's inductive type
+   syntactically: a scrutinee of type [vec (id nat) n] matched with parameter
+   [nat] infers [vec (id nat) n].  The predicate's type is recorded as a
+   typing premise instead, and soundness moves the comparison to it. *)
+| hcn_Case_rel : forall ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl C C',
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -212,21 +209,23 @@ with hybrid_conv_ne {cf : checker_flags}
                          typing Σ Γ ci p ps mdecl idecl indices predctx ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-    typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps) ->
+    typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
     case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-                         typing Σ Γ ci p' ps mdecl idecl indices' predctx' ->
+                         typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-                       typing Σ Γ ci p' ps mdecl idecl ptm' brs' ->
+                       typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
     is_relevant typing Σ Γ
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     is_relevant typing Σ Γ
       (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
     cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤H↑[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
-    Σ ;;; Γ ⊢ c ~H↓[Conv] c' ▹ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    Σ ;;; Γ ⊢ c' ~H↓[Conv] c ▹ (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
+    typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+    typing Σ Γ c' (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
+    Σ ;;; Γ ⊢ c ~H↓[Conv] c' ▹ C ->
+    Σ ;;; Γ ⊢ c' ~H↓[Conv] c ▹ C' ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤H↑[Conv] u : A) Γ p brs brs' typs ->
     Σ ;;; Γ ⊢ tCase ci p c brs ~H↑[pb] tCase ci p' c' brs' ▹ mkApps ptm (indices ++ [c])
-| hcn_Case_irrel : forall ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl,
+| hcn_Case_irrel : forall ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -237,11 +236,11 @@ with hybrid_conv_ne {cf : checker_flags}
                          typing Σ Γ ci p ps mdecl idecl indices predctx ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                        typing Σ Γ ci p ps mdecl idecl ptm brs ->
-    typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps) ->
+    typing Σ (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
     case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-                         typing Σ Γ ci p' ps mdecl idecl indices' predctx' ->
+                         typing Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
-                       typing Σ Γ ci p' ps mdecl idecl ptm' brs' ->
+                       typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
     blocked_irrelevant_case Σ Γ ci p c brs ->
     blocked_irrelevant_case Σ Γ ci p' c' brs' ->
     is_irrelevant typing Σ Γ

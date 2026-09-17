@@ -141,7 +141,6 @@ Proof.
     unfold test_def, test_predicate_k, test_branch_k, shiftf in *;
     rewrite -> ?length_map, ?Nat.add_assoc in *;
     simpl in *; eauto 2 with all.
-
   - revert H0.
     elim (Nat.leb_spec k n0); intros. simpl in *.
     elim (Nat.ltb_spec); auto. apply Nat.ltb_lt in H1. intros. lia.
@@ -150,12 +149,14 @@ Proof.
   - specialize (IHt2 n (S k) (S k')). eauto with all.
   - specialize (IHt3 n (S k) (S k')). eauto with all.
   - rtoProp. solve_all; unfold shiftf in *.
-    * now len in H6.
-    * eapply (i n (#|pcontext p| + k)). lia.
+    * match goal with h : is_true (closedn _ _) |- _ => now len in h end.
+    * match goal with h : forall n k k', _ -> is_true (closedn _ (lift _ _ (preturn _))) -> _ |- _ =>
+        eapply (h n (#|pcontext p| + k)); [lia|] end.
       now len in H3.
   - rtoProp. solve_all; unfold shiftf in *.
-    * now len in H7.
-    * eapply (b0 n (#|bcontext x| + k)); eauto; try lia.
+    * match goal with h : is_true (closedn _ _) |- _ => now len in h end.
+    * match goal with h : forall n k k', _ -> is_true (closedn _ (lift _ _ (bbody _))) -> _ |- _ =>
+        eapply (h n (#|bcontext x| + k)); eauto; try lia end.
   - rtoProp. solve_all. specialize (b0 n (#|m| + k) (#|m| + k')).
     now len in H1.
   - rtoProp. solve_all. specialize (b0 n (#|m| + k) (#|m| + k')). eauto with all.
@@ -208,12 +209,12 @@ Proof.
     rewrite <- Nat.add_succ_comm in IHt3.
     rewrite IHt1 // IHt2 // IHt3 //.
   - rewrite IHt //.
-    f_equal; [|solve_all;f_equal]. f_equal. f_equal. f_equal.
+    f_equal; [|solve_all;f_equal]. f_equal. f_equal. f_equal. f_equal.
     all:len; solve_all.
-    * specialize (e (#|pcontext p| + k')).
-      now rewrite Nat.add_assoc (Nat.add_comm k) in e.
-    * specialize (b (#|bcontext x| + k')).
+    * specialize (b (#|pcontext p| + k')).
       now rewrite Nat.add_assoc (Nat.add_comm k) in b.
+    * specialize (b0 (#|bcontext x| + k')).
+      now rewrite Nat.add_assoc (Nat.add_comm k) in b0.
   - rewrite a //.
     specialize (b (#|m| + k')).
     rewrite Nat.add_assoc in b.
@@ -255,14 +256,15 @@ Proof.
     rewrite <- Nat.add_succ_comm in IHt3. eauto.
   - move/andb_and: H => [hpar hret].
     rewrite !Nat.add_assoc in hret.
-    specialize (i (#|pcontext p| + k')).
-    rewrite Nat.add_assoc (Nat.add_comm k) in i.
+    specialize (b (#|pcontext p| + k')).
+    rewrite Nat.add_assoc (Nat.add_comm k) in b.
     simpl in *.  unfold test_predicate_k. simpl. solve_all.
-    * now len in H5.
+    all: try match goal with h : is_true (closedn_ctx _ _) |- _ => now len in h end.
+    match goal with h : is_true (closedn _ _) |- _ => now len in h end.
   - unfold test_branch_k in *. rtoProp; solve_all.
     * cbn in H4. now len in H4.
-    * specialize (b0 (#|bcontext x| + k')).
-      rewrite Nat.add_assoc (Nat.add_comm k) in b0.
+    * specialize (b1 (#|bcontext x| + k')).
+      rewrite Nat.add_assoc (Nat.add_comm k) in b1.
       simpl in H2. len in H2. rewrite !Nat.add_assoc in H2. eauto.
   - move/andP: b => [hty hbod]. rewrite a0 //.
     specialize (b0 (#|m| + k')).
@@ -310,7 +312,7 @@ Proof.
     unfold test_predicate_k, test_branch_k in *; solve_all.
 
   - unfold test_predicate_k, map_predicate; simpl.
-    f_equal. f_equal. f_equal. f_equal.
+    f_equal. f_equal. f_equal. f_equal. f_equal.
     all: len; solve_all.
   - unfold test_def, map_def. simpl.
     do 3 (f_equal; intuition eauto).

@@ -1,34 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The typed universe-instance congruence.
-
-    If two universe instances are equal, substituting one or the other into a
-    well typed term gives two convertible terms:
-
-      [(Σ.1, univs) ;;; Γ@[u] ⊢ t@[u] ≤s[Conv] t@[u'] : A@[u]]
-
-    whenever [Σ ;;; Γ |- t : A] and [cmp_universe_instance (eq_universe _) u u'].
-
-    This is what [cumul_Const]'s right half needs in [PCUICCumulTyping.v], and
-    it is the reason [type_Prim] had to go: [cumulSpec0] has no [cumul_Prim],
-    so a primitive array, whose universe [subst_instance] does move, had no
-    congruence to appeal to.  With that rule commented out every typing rule
-    has its counterpart in [cumulSpec0] and this is an ordinary induction.
-
-    ** The one structural difficulty
-
-    A congruence relates [t@[u]] to [t@[u']] IN THE CONTEXT [Γ@[u]].  Several
-    rules of [cumulSpec0] ([cumul_Fix], [cumul_CoFix], and the branch premises
-    of [cumul_Case]) carry typing premises for the RIGHT-hand side, which is
-    [u']-substituted, and those premises must hold in the LEFT context
-    [Γ@[u]].  [typing_subst_instance] gives them in [Γ@[u']] instead.
-
-    The bridge is context conversion: [Γ@[u]] and [Γ@[u']] are convertible
-    contexts, by this very congruence applied to each declaration's type, and
-    [context_cumulativity_typing] then moves a typing from one to the other.
-    That is not circular: the declarations of [Γ] come from the [wf_local]
-    premise, so their congruences are induction hypotheses, available as the
-    [Ptyping] component of [All_local_env (lift_typing1 TP) Γ].
-    [ctx_conv_ui] below is that construction. *)
+(** Equal universe instances give convertible instances of a typed term. The
+   induction also relates instantiated contexts, allowing right-hand typing
+   premises to move into the left instance's context. Longer notes:
+   [proof-commentary.md#pcuicunivinstancecongr]. *)
 From Stdlib Require Import ssreflect ssrbool CRelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.
@@ -99,21 +73,9 @@ Context {Σ : global_env_ext} {wfΣ : wf_ext_wk Σ}.
 Local Definition wfΣ1 : wf Σ := wf_ext_wk_wf _ wfΣ.
 Local Existing Instance wfΣ1.
 
-(** VALIDITY, and the only thing it is used for: the two cases whose
-    [cumulSpec0] counterpart is sort-pinned where the typing rule is not.
-    [cumul_Lambda] and [cumul_LetIn] carry the sort of the codomain, which
-    [type_Lambda] and [type_LetIn] do not, so this file has to supply it and
-    only validity can.  The trade is that [PCUICCumulTyping.cumulSpec0_typing]
-    does not need validity at those two cases, and needs it at [cumul_Const]
-    instead, through this file.
-
-    It costs no hypothesis: validity is a THEOREM,
-    [PCUICValidityFull.validity_global_of], since [type_Proj] carries the
-    typing of its conclusion type.  That matters here rather than elsewhere
-    because [typing_univ_instance_congr_decl] below instantiates this section
-    at a DECLARATION's own universes rather than at the ambient ones, and an
-    ASSUMED validity at one universe context says nothing about validity at
-    another. *)
+(** Validity supplies the codomain sorts carried by [cumul_Lambda] and
+   [cumul_LetIn] but absent from their typing rules. Use [PCUICValidityFull]
+   also when instantiating at a declaration's universe context. *)
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ1).
 
 (** The two motives.  The conversion motive is trivial: this induction only
@@ -264,6 +226,7 @@ Proof using All.
     { rewrite -rev_subst_instance. now rewrite subst_instance_two_context. }
     rewrite map_app etel in cc.
     exact cc.
+  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
 Qed.
 
 Lemma cbt_ui {Γ ci p ps mdecl idecl brs u univs} :
@@ -303,14 +266,9 @@ Proof using All.
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hbty.1).
 Qed.
 
-(* ------------------------------------------------------------------------ *)
-(** ** The two substituted contexts are convertible                          *)
-(*                                                                           *)
-(*  See the header: several rules carry typing premises for the [u']-side in  *)
-(*  the [u]-context, and this is the bridge.  The induction is over the       *)
-(*  [wf_local] premise, so each declaration's congruence is an induction      *)
-(*  hypothesis of the main induction, not a circular appeal to it.            *)
-(* ------------------------------------------------------------------------ *)
+(* Relate the two instantiated contexts declaration by declaration. The main
+   induction's hypotheses for [wf_local] supply each declaration's universe
+   congruence. *)
 
 Lemma ctx_conv_ui {Γ u u' univs}
   (cu : consistent_instance_ext (Σ.1, univs) Σ.2 u)

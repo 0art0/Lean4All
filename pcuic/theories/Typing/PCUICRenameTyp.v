@@ -1,58 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Renaming for typing and for typed conversion, simultaneously.
-
-    Port of upstream [Typing/PCUICRenameTyp.v] to the fully typed conversion
-    fork.  Because [cumulSpec0] here stores [typing] derivations and carries a
-    type index, renaming for typing and renaming for conversion have to be
-    proved at the same time, over [PCUICCumulSize]'s [typing_cumulSpec0_ind].
-    The main result is [typing_cumulSpec0_rename]; the convenient corollaries
-    [typing_rename_P], [cumulSpec0_rename] and [typing_rename] are at the end.
-
-    ** What is taken on trust
-
-    Nothing.  All 43 constructor cases are proved and every result in the file
-    is closed by [Qed].  The [cumul_iota_irrel] case is the one that is long
-    enough to be worth reading on its own, so it is kept as a separate lemma,
-    [cumul_iota_irrel_rename], rather than inlined in the induction.
-
-    ** Why [is_closed_context Γ] appears on the conversion side
-
-    The conversion motive carries [is_closed_context Γ] because several rules
-    need [PCUICOnFreeVarsSpec.cumulSpec0_is_open] on their own premises (for
-    instance [cumul_iota_rel] needs the branch contexts to be closed under the
-    parameters before [rename_iota_red] applies, and [cumul_Lambda] needs the
-    domain open before it can extend the context).  Openness is thus a theorem
-    invoked at each such rule, never a hypothesis threaded through the
-    induction: a sub-derivation's type index is not a function of the
-    conclusion's, so threading is not even statable here.
-
-    ** What had to be ported or newly proved
-
-    The purely syntactic commutation lemmas that this fork's
-    [Conversion/PCUICRenameConv.v] does already have are used as they are.  The
-    first section below ports the ones upstream keeps in *this* file (they need
-    [wf Σ] and a [declared_*] hypothesis: [rename_case_branch_type],
-    [rename_wf_fixpoint], [rename_prim_type], ...) and adds two families that
-    exist nowhere:
-
-    - [case_predicate_context_eq] / [case_branch_context_eq], saying that the
-      contexts [type_Case] speaks of ([case_predicate_context],
-      [case_branch_context]) are *equal*, not merely alpha-equal, to the ones
-      [cumul_predicate] / [cumul_branches] speak of ([inst_case_predicate_context],
-      [inst_case_branch_context]).  Upstream only has the alpha version
-      ([PCUICAlpha.inst_case_predicate_context_eq]) and then transports
-      [wf_local] along alpha, which needs [typing_alpha], a theorem downstream
-      of renaming.  Equality holds outright: both contexts take their binder
-      names from [pcontext]/[bcontext] and their types from the declaration,
-      which [conv_pctx] / the branch alpha-equation say are the same.
-
-    The well-formedness of the renamed fixpoint context, on the other hand,
-    does not have to be rebuilt here.  [typing_cumulSpec0_ind] hands
-    [All_local_env (lift_typing1 ...) (Γ ,,, fix_context mfix)] over in its
-    four fixpoint cases, exactly as [typing_ind_env] hands [PΓ Σ (Γ ,,, types)]
-    over in its two, so [wfl_ren] applies to it directly.  (Upstream's
-    [All_mfix_wf] could not have replaced it: it goes through weakening, which
-    in this development is a consequence of renaming.) *)
+(** Simultaneous renaming of typing and typed conversion via
+   [typing_cumulSpec0_ind]. The conversion motive retains context closedness
+   for the syntactic commutation lemmas. The irrelevant-iota case is factored
+   into [cumul_iota_irrel_rename]. Longer notes:
+   [proof-commentary.md#pcuicrenametyp]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -580,6 +531,7 @@ Proof.
     intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
                       eq_refl (rename_telescope_cons f)
                       (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
 Qed.
 
 Lemma cbt_rename {Γ ci p ps mdecl idecl brs P Δ f} :
@@ -756,24 +708,8 @@ Proof.
   cbn. rewrite -hlenb. exact ihbod.
 Qed.
 
-(** ** The [cumul_iota_irrel] case, split off as its own lemma
-
-    This is the [cumul_iota_irrel] case of the induction below, with the two
-    motives already plugged in.  It is kept out of line only because it is
-    long: the case has to push a renaming through the [tCase] bookkeeping, as
-    [cumul_iota_rel] does, *and* through the projection list the rule's reduct
-    is applied to.
-
-    It follows [cumul_iota_rel] step by step.  The [tCase] side conditions go
-    through [csc_rename] and [cbt_rename], the openness facts the syntactic
-    lemmas ask for come from [case_open_facts_typing], and the reduct is
-    handled by [Conversion/PCUICRenameConv]'s [rename_make_projections_ctx],
-    which commutes [rename] with the generated projections, followed by
-    [rename_iota_red] for the [iota_red 0] around them.  The one extra step
-    over [cumul_iota_rel] is the last premise, a conversion stated in the
-    branch context [cbty.1]: its induction hypothesis is applied at the
-    renaming of that context, which [wfl_ren] and [urenaming_context] supply,
-    exactly as the predicate context is handled in the other [tCase] rules. *)
+(** Rename the case side conditions, commute renaming with [make_projections]
+   and [iota_red], then transport the type comparison in the branch context. *)
 Lemma cumul_iota_irrel_rename :
   forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -801,7 +737,7 @@ Lemma cumul_iota_irrel_rename :
     rename_cumul_pred (Γ ,,, cbty.1) Conv
       (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
@@ -869,14 +805,14 @@ Proof.
   assert (egoal2 : rename f (iota_red 0 p (get_proj c) br)
                  = iota_red 0 (rename_predicate f p)
                      (List.rev (make_projections ci_br (rename f c)
-                        (rename_predicate f p).(pparams) (rename_predicate f p).(puinst)
+                        (rename_predicate f p).(pparams) (rename_predicate f p).(pindices) (rename_predicate f p).(puinst)
                         (rename_predicate f p).(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty'.1 cbty'.1))
                      (rename_branch f br)).
   { rewrite (rename_iota_red f p 0 (get_proj c) br hskip hclbctx).
     f_equal.
     rewrite /get_proj map_rev.
-    rewrite (rename_make_projections_ctx f ci_br c p.(pparams) p.(puinst) p.(pcontext)
+    rewrite (rename_make_projections_ctx f ci_br c p.(pparams) p.(pindices) p.(puinst) p.(pcontext)
                (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1 hcbctxlen).
     rewrite ecbty //. }
   (* the two renamings the induction hypotheses are applied at *)

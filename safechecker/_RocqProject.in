@@ -1,8 +1,12 @@
 -R theories MetaRocq.SafeChecker
 -R ../utils/theories MetaRocq.Utils
 -R ../common/theories MetaRocq.Common
--R ../PCUIC/theories MetaRocq.PCUIC
+-R ../pcuic/theories MetaRocq.PCUIC
 
 theories/PCUICErrors.v
 theories/PCUICWfEnv.v
+theories/PCUICConversionFragment.v
+theories/PCUICConversionDecision.v
+theories/PCUICCheckInferredType.v
+theories/PCUICConversionDecisionTests.v
 theories/PCUICSafeChecker.v

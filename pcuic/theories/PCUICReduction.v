@@ -84,7 +84,7 @@ Inductive red1 `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> t
        per assumption of [cbty.1] and is reversed into the order [iota_red]
        consumes, and the redex is [iota_red 0] because [get_proj c] is the
        branch arguments alone, with no parameters in front to skip. *)
-    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(puinst)
+    let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                         cbty.1 cbty.1) in

@@ -37,8 +37,55 @@ Definition normal_atom_sound {cf : checker_flags} Σ j : Type :=
   | _ => unit
   end.
 
+(** The only atom a neutral normalizes to is itself: a variable. *)
+Definition neutral_atom_prop (j : normalization_judgment) : Type :=
+  match j with
+  | nj_neutral _ t n _ _ => forall a, normal_atom n = Some a -> a = t
+  | _ => unit
+  end.
+
+Lemma normal_derivation_neutral_atom {cf : checker_flags} Σ j
+    (h : normal_derivation Σ j) : neutral_atom_prop j.
+Proof.
+  induction h; cbn [neutral_atom_prop normal_atom] in *; try exact tt;
+    try (intros ? ?; discriminate).
+  - intros a0 ea. now inversion ea.
+  - exact IHh1.
+Qed.
+
 Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** Sorts the comparator identifies are convertible, and a conversion or a
+    typing at one of them holds at the other. These discharge the sort side
+    conditions the rules carry. *)
+Lemma sort_eqb_conv {Γ s s'} :
+  wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' -> normal_sort_eqb Σ s s' = true ->
+  cumulSpec0 typing Σ Γ Conv (tSort s) (tSort s') (tSort (Sort.super s')).
+Proof.
+  intros wfΓ ws ws' e.
+  apply cumul_Sort; [exact wfΓ|exact ws|exact ws'|now apply normal_sort_eqb_spec].
+Qed.
+
+Lemma conv_retype_sort_eqb {Γ pb t u s s'} :
+  wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' -> normal_sort_eqb Σ s s' = true ->
+  cumulSpec0 typing Σ Γ pb t u (tSort s') ->
+  cumulSpec0 typing Σ Γ pb t u (tSort s).
+Proof.
+  intros wfΓ ws ws' e h.
+  eapply cumul_Cumul; [exact h|apply type_Sort; [exact wfΓ|exact ws]|].
+  apply sort_eqb_conv; [exact wfΓ|exact ws'|exact ws|now apply normal_sort_eqb_sym].
+Qed.
+
+Lemma typing_retype_sort_eqb {Γ t s s'} :
+  wf_sort Σ s -> normal_sort_eqb Σ s s' = true ->
+  typing Σ Γ t (tSort s') -> typing Σ Γ t (tSort s).
+Proof.
+  intros ws e h.
+  pose proof (typing_wf_local h) as wfΓ. pose proof (typing_wf_sort wfΣ h) as ws'.
+  eapply type_Cumul; [exact h|apply type_Sort; [exact wfΓ|exact ws]|].
+  apply sort_eqb_conv; [exact wfΓ|exact ws'|exact ws|now apply normal_sort_eqb_sym].
+Qed.
 
 (** A mutual proof about the actual normalization relation. In particular,
     type reductions may contain irrelevant matches: their existing typed
@@ -47,25 +94,37 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Lemma normal_derivation_atom_sound j (h : normal_derivation Σ j) : normal_atom_sound Σ j.
 Proof.
   induction h; cbn [normal_atom_sound normal_atom] in *; try exact tt;
-    try (intros atom eAtom; discriminate eAtom).
-  - split; assumption.
-  - split; assumption.
-  - intros a e.
-    destruct (IHh2 a e) as [ha hc]. split; [exact ha|].
+    try (intros ? ?; discriminate).
+  all: try (split; assumption).
+  all: try (intros atom eAtom; inversion eAtom; subst; split; [assumption|now apply cumul_Refl]).
+  all: try assumption.
+  - (* dn_type_red *)
+    intros a ea. destruct (IHh2 a ea) as [ha hc]. split; [exact ha|].
     eapply cumul_Trans; [exact (typing_closed_context IHh1.1)|exact IHh1.2|exact hc].
-  - intros a e. inversion e; subst. split; [assumption|now apply cumul_Refl].
-  - assumption.
-  - intros atom eAtom. destruct (IHh3 atom eAtom) as [ha hc]. split.
-    + eapply type_Cumul; [exact ha|exact IHh1.1|].
-      now apply spec_sym_pb.
+  - (* dn_type_neutral: the inferred sort is identified with the expected one *)
+    intros a ea. destruct (IHh2 a ea) as [ha hc].
+    pose proof (typing_wf_sort wfΣ t) as ws. pose proof (typing_wf_sort wfΣ ha) as ws'.
+    split.
+    + exact (typing_retype_sort_eqb ws e ha).
+    + exact (conv_retype_sort_eqb (typing_wf_local t) ws ws' e hc).
+  - (* dn_normal_red *)
+    intros atom eAtom. destruct (IHh3 atom eAtom) as [ha hc]. split.
+    + eapply type_Cumul; [exact ha|exact IHh1.1|now apply spec_sym_pb].
     + eapply cumul_Cumul; [|exact IHh1.1|now apply spec_sym_pb].
       eapply cumul_Trans; [exact (typing_closed_context IHh2.1)|exact IHh2.2|exact hc].
-  - intros a e. inversion e; subst. split; [assumption|now apply cumul_Refl].
-  - assumption.
-  - intros a e. inversion e; subst. split; [assumption|now apply cumul_Refl].
-  - intros a e. destruct (IHh a e) as [ha hc]. split.
-    + eapply type_Cumul; [exact ha|eassumption|now apply spec_conv_pb].
-    + eapply cumul_Cumul; [exact hc|eassumption|now apply spec_conv_pb].
+  - (* dn_normal_neutral: the atom is the term itself *)
+    intros a ea.
+    pose proof (normal_derivation_neutral_atom Σ _ h2 a ea) as ->.
+    split; [assumption|now apply cumul_Refl].
+  - (* dn_neutral_rel *)
+    intros a ea. inversion ea; subst.
+    assert (hr : typing Σ Γ (tRel i) (lift0 (S i) (decl_type decl)))
+      by (apply type_Rel; [exact (typing_wf_local t)|assumption]).
+    split; [exact hr|now apply cumul_Refl].
+  - (* dn_neutral_red *)
+    intros a ea. destruct (IHh1 a ea) as [ha hc]. split.
+    + eapply type_Cumul; [exact ha|eassumption|exact IHh2.2].
+    + eapply cumul_Cumul; [exact hc|eassumption|exact IHh2.2].
 Qed.
 
 Lemma deep_type_atom_sound Γ A n s a :
@@ -226,14 +285,15 @@ Lemma normal_derivation_source_typing j (h : normal_derivation Σ j) :
   normalization_source_typing Σ j.
 Proof.
   induction h; cbn [normalization_source_typing] in *; try exact tt; try assumption.
-  - split; assumption.
+  all: try (split; assumption).
   - eapply type_Cumul; [exact IHh2|exact IHh1.1|]. now apply spec_sym_pb.
+  - apply type_Rel; [exact (typing_wf_local t)|assumption].
   - destruct (validity_sort_full IHh2) as [s hPi].
     eapply type_App; [exact hPi|exact IHh2|exact IHh5].
   - eapply type_Proj; [exact d|exact IHh4|eassumption|].
     exact (deep_type_typing _ _ _ _ _ h3).
   - exact (ic_case_typing d).
-  - eapply type_Cumul; [exact IHh|eassumption|now apply spec_conv_pb].
+  - eapply type_Cumul; [exact IHh1|eassumption|exact IHh2.2].
 Qed.
 
 Lemma deep_normal_typing Γ t n A nA s :

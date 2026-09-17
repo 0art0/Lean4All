@@ -1,61 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * Validity at [type_Proj].
-
-    [PCUICValidity.v] parks five of the sixteen typing rules behind
-    [validity_global], the rules whose conclusion type is read off a global
-    declaration.  This file closes one of them, [type_Proj]:
-
-      [isType Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])]
-
-    from the premises of the rule.  Upstream gets it from [PCUICInductives.v]
-    ([declared_projection_type], [isType_mkApps_Ind_inv],
-    [projection_subslet]), a file this branch does not have and whose
-    dependencies ([PCUICArities.v], [PCUICSpine.v]) do not compile here.
-
-    ** What is proved and what is assumed
-
-    The argument has three layers, and only the innermost one needs the
-    machinery this branch lost.
-
-    1. The stored [pdecl.(proj_type)] is a type in the ABSTRACT instance, in
-       the context [projection_context_gen] of the smashed parameters extended
-       by the record value.  This is exactly the content of the [on_projections]
-       / [on_proj_type] invariant of a record declaration, and reaching it from
-       that invariant is the long induction [PCUICInductives.declared_projections],
-       which rests on the spine machinery.  It is assumed here, verbatim in
-       upstream's shape, as [hProjType].
-
-    2. The arguments of the record type are, reversed, a substitution for the
-       smashed parameter context at the instance [u], and [u] is consistent.
-       This is upstream's [isType_mkApps_Ind_inv], the inversion of a typing at
-       an applied inductive type, which goes through the arity spine of the
-       inductive's type.  It is assumed here as [hIndParams], and it mentions
-       no projection: it is a statement about an arbitrary inductive.  Note
-       that upstream's version takes [isType Σ Γ (mkApps (tInd ind u) args)] as
-       a premise, which at the [type_Proj] case of validity is supplied by
-       validity's own induction hypothesis on [c]; since the statement below
-       takes only the typing of [c], the assumption is phrased over that typing
-       instead.
-
-       Upstream's [projection_subslet], which extends that parameter
-       substitution by the scrutinee into a substitution for the whole
-       projection context, is NOT assumed: it is proved here under the same
-       name, from the observation that a smashed context has no let-in, so its
-       [to_extended_list] is the reversed sequence of de Bruijn indices and
-       substituting [List.rev args] into it returns [args].  This is the only
-       place the premise [#|args| = ind_npars mdecl] of [type_Proj] is used.
-
-    3. Everything that turns 1 and 2 into the conclusion: instantiating the
-       universes of the declaration, transporting the context along that
-       instantiation, weakening to [Γ], and substituting.  That layer is
-       PROVED here, from [typing_subst_instance_decl], [weaken_ctx] and
-       [isType_subst].
-
-    So the residue is the two [Context] hypotheses [hProjType] and
-    [hIndParams].  Nothing is admitted and this file declares no axiom; through
-    weakening and substitution it inherits the usual [guard_checking]
-    axioms. *)
+(** Validity of instantiated projection types. Sort the stored type under the
+   abstract record binder, substitute the universe instance, then substitute
+   parameters and the record value. [ProjTypeStatement] and
+   [IndParamsStatement] expose the declaration and spine ingredients. Longer
+   notes: [proof-commentary.md#pcuicvalidityproj]. *)
 
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
@@ -165,27 +114,9 @@ Qed.
 Section ValidityProj.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** ** The two assumed ingredients.
-
-    Both are statements of [PCUICInductives.v], which is not in this build. *)
-
-(** [PCUICInductives.declared_projection_type].  The stored projection type is
-    a type in the abstract instance, in the context of the smashed parameters
-    extended by the record value.  Upstream proves it by
-    [declared_projections], an [Alli] induction over [ind_projs] that rebuilds
-    the argument context of the single constructor one projection at a time;
-    every step there goes through [PCUICSpine.v].
-
-    It is not a gap: PCUICProjTypeValid.v PROVES it, unconditionally, as
-    [projection_type_valid].  It cannot be discharged here, since that file
-    reuses [projection_context_gen] and so has to sit after this one;
-    PCUICValidityFull.v applies [projection_type_valid] directly. *)
-(** [DISCHARGED].  PROVED as [projection_type_valid] of
-    PCUICProjTypeValid.v, which cannot be imported here.  Named so that
-    PCUICValidityFull.v takes the same statement rather than restate it; it
-    stays in this file because it is phrased over [projection_context_gen]
-    just above.  Consumed by PCUICValidityProj (hProjType) and
-    PCUICValidityFull (hProjType). *)
+(** Sorting of a stored projection type under the smashed parameters and
+   record binder. [PCUICProjTypeValid.projection_type_valid] proves it
+   downstream using [projection_context_gen]. *)
 Definition ProjTypeStatement : Type :=
   forall (p : projection) mdecl idecl cdecl pdecl,
   declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -206,22 +137,9 @@ Definition IndParamsStatement : Type :=
 
 Context (hProjType : ProjTypeStatement).
 
-(** [PCUICInductives.isType_mkApps_Ind_inv], the inversion of a typing at an
-    applied inductive type, in the one form this proof uses: the instance is
-    consistent, and when the arguments are exactly the parameters they form,
-    reversed, a substitution for the smashed parameter context.  Upstream
-    reaches it through the arity spine of the inductive's type, hence
-    [PCUICArities.v] and [PCUICSpine.v].  Note that upstream's version takes
-    [isType Σ Γ (mkApps (tInd ind u) args)] as a premise, which at the
-    [type_Proj] case of validity is supplied by validity's own induction
-    hypothesis on the scrutinee; since the statement below takes only the
-    typing of the scrutinee, the assumption is phrased over that typing
-    instead.
-
-    Nothing about projections is assumed here.  The step from this parameter
-    substitution to a substitution for the whole [projection_context], which is
-    where the record value and [#|args| = ind_npars mdecl] come in, is
-    [projection_subslet] below, and it is proved. *)
+(** Inductive-spine inversion supplies instance consistency and a substitution
+   for the smashed parameter context. [projection_subslet] extends it by the
+   record value to instantiate the full projection context. *)
 Context (hIndParams : IndParamsStatement).
 
 (** ** Layer 3, proved. *)
@@ -343,7 +261,7 @@ Qed.
     under the record binder.
 
     This is what symmetry of the record eta rule needs.  [eta_record_sym_usable]
-    of Conversion/PCUICSubstAudit.v has to move a projection comparison from the
+    of Conversion/Legacy/PCUICSubstAudit.v has to move a projection comparison from the
     index [subst0 (t :: List.rev args) pdecl.(proj_type)@[u]] to the same with
     [u] in the head slot, and it does so by exhibiting both as instances of ONE
     term under a binder, which is exactly the term below.  [validity_Proj] is
@@ -394,7 +312,7 @@ End ValidityProj.
 
 (** The environment-quantified form, written as the LIFT so that the two never
     drift apart.  It lives beside the statement it lifts rather than in
-    Conversion/PCUICOpenStatements.v, because PCUICValidityFull.v needs it and
+    Conversion/Legacy/PCUICOpenStatements.v, because PCUICValidityFull.v needs it and
     sits upstream of that file. *)
 Definition IndParamsEnvStatement {cf : checker_flags} : Type :=
   forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ.

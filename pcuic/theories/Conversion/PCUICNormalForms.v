@@ -4,18 +4,10 @@ From MetaRocq.Common Require Import UniversesDec.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality.
 From Stdlib Require Import ssreflect ssrbool.
 
-(** Deep normal forms are comparison syntax, not object-language terms.
-    In particular, [nfProof A] erases a proof but retains its normalized
-    proposition. Binders retain relevance, not their names. Cases retain the
-    normalized branch types and, for irrelevant singleton elimination, both
-    types inspected by the reduction rule. This follows section 4.1 of
-    Felicissimo et al., "Consolidating Equality in a Proof Irrelevant Universe",
-    https://inria.hal.science/hal-05688985v1/document.
-
-    [nfNil]/[nfCons] encode spines, contexts, and lists of branches/definitions.
-    As in the paper, the normalization judgment carves the normal forms out
-    of this larger syntax. Using one inductive gives structural recursion on
-    every component, including components under lists. *)
+(** Deep comparison syntax retains proposition types, binder relevance, and
+   the types tested by irrelevant cases. [normal_derivation] selects valid
+   normal forms from this syntax; [nfNil] and [nfCons] encode nested lists.
+   Longer notes: [proof-commentary.md#pcuicnormalforms]. *)
 Inductive normal_form : Type :=
 | nfProof (proposition : normal_form)
 | nfRel (index : nat)
@@ -36,6 +28,11 @@ Inductive normal_form : Type :=
 | nfAssum (r : relevance) (type : normal_form)
 | nfDef (r : relevance) (type body : normal_form)
 | nfUniverse (universe : Universe.t)
+(** One argument of a spine, with the relevance of the telescope binder it
+    instantiates and the normal forms of its domain and codomain. Recording them is what
+    lets the comparator's soundness relate the two telescopes without an
+    injectivity hypothesis on products. *)
+| nfArg (r : relevance) (domain codomain argument : normal_form)
 | nfNil
 | nfCons (head tail : normal_form).
 
@@ -92,6 +89,9 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
   | nfDef r a t, nfDef r' a' t' =>
       eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi t t'
   | nfUniverse u, nfUniverse v => normal_universe_eqb phi u v
+  | nfArg r a b t, nfArg r' a' b' t' =>
+      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+        && normal_form_eqb phi t t'
   | nfNil, nfNil => true
   | nfCons a b, nfCons a' b' => normal_form_eqb phi a a' && normal_form_eqb phi b b'
   | _, _ => false
@@ -126,6 +126,18 @@ Proof.
   - discriminate.
   - intro e. contradiction.
 Qed.
+
+Lemma normal_sort_eqb_refl phi s : normal_sort_eqb phi s s = true.
+Proof. apply normal_sort_eqb_spec. reflexivity. Qed.
+
+Lemma normal_sort_eqb_sym phi s t :
+  normal_sort_eqb phi s t = true -> normal_sort_eqb phi t s = true.
+Proof. rewrite !normal_sort_eqb_spec. intro e. now symmetry. Qed.
+
+Lemma normal_sort_eqb_trans phi s t v :
+  normal_sort_eqb phi s t = true -> normal_sort_eqb phi t v = true ->
+  normal_sort_eqb phi s v = true.
+Proof. rewrite !normal_sort_eqb_spec. intros e e'. now transitivity t. Qed.
 
 Lemma normal_form_eqb_refl phi x : normal_form_eqb phi x x = true.
 Proof.

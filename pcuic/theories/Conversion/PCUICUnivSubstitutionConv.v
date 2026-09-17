@@ -1,27 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Universe-instance substitution: the syntactic and universe-theoretic half.
-
-    This is the part of upstream [Conversion/PCUICUnivSubstitutionConv.v] that
-    survives on the fully typed conversion fork.  Upstream that file is mostly
-    about [red1], [eq_term], [leq_term] and [cumul], none of which exists here,
-    so what is kept is exactly the material that is independent of any
-    conversion relation:
-
-      - the universe algebra of [subst_instance] on levels, universes, sorts
-        and constraint sets, up to [consistent_ext_trans] and
-        [consistent_instance_valid_constraints];
-      - the [SubstUnivPreserved] instances for [eq_universe], [leq_universe],
-        [eq_sort] and [leq_sort];
-      - the commutation of [subst_instance] with every syntactic operation the
-        typing rules mention (lifting, substitution, [fix_context], the case
-        contexts, [case_branch_type], [iota_red], [make_projections], ...).
-
-    Ten lemmas of upstream's file are not repeated here because
-    [PCUICWfUniverses.v] already carries them verbatim ([subset_levels],
-    [monomorphic_level_notin_AUContext], [monomorphic_level_notin_levels_of_udecl],
-    [not_var_global_levels], [in_var_global_ext], [In_subst_instance],
-    [levels_zero], [subset_singleton], [udecl_prop_in_var_poly] and
-    [LevelIn_subst_instance]); that file is imported instead. *)
+(** Universe substitution for syntax and universe constraints. These lemmas
+   establish consistency transport and commutation with the syntactic
+   operations used by typing. Longer notes:
+   [proof-commentary.md#pcuicunivsubstitutionconv]. *)
 From Stdlib Require Import ssreflect ssrbool ssrfun CRelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.
@@ -1748,10 +1729,10 @@ Qed.
     are substituted by the same [u] at every depth of the recursion.  The
     [pcontext] and [bcontext] slots are untouched because [subst_instance] on
     a [tCase] maps them by [id]. *)
-Lemma subst_instance_make_projections u ci c pparams puinst pcontext bctx ctx ctx_args :
+Lemma subst_instance_make_projections u ci c pparams pindices puinst pcontext bctx ctx ctx_args :
   List.map (subst_instance u)
-    (make_projections ci c pparams puinst pcontext bctx ctx ctx_args) =
-  make_projections ci c@[u] (List.map (subst_instance u) pparams)
+    (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args) =
+  make_projections ci c@[u] (List.map (subst_instance u) pparams) (List.map (subst_instance u) pindices)
     (subst_instance u puinst) pcontext bctx ctx (subst_instance u ctx_args).
 Proof.
   induction ctx_args as [|d ctx_args ih]; [reflexivity|].
@@ -1769,15 +1750,15 @@ Qed.
 
 (** The shape [cumul_iota_irrel] and [cumul_η_record] need, where
     [ctx_args = ctx]. *)
-Corollary subst_instance_make_projections_ctx u ci c pparams puinst pcontext bctx ctx :
+Corollary subst_instance_make_projections_ctx u ci c pparams pindices puinst pcontext bctx ctx :
   List.map (subst_instance u)
-    (make_projections ci c pparams puinst pcontext bctx ctx ctx) =
-  make_projections ci c@[u] (List.map (subst_instance u) pparams)
+    (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx) =
+  make_projections ci c@[u] (List.map (subst_instance u) pparams) (List.map (subst_instance u) pindices)
     (subst_instance u puinst) pcontext bctx
     (subst_instance u ctx) (subst_instance u ctx).
 Proof.
   rewrite subst_instance_make_projections.
-  now rewrite (make_projections_ctx_length _ _ _ _ _ _ ctx (subst_instance u ctx));
+  now rewrite (make_projections_ctx_length _ _ _ _ _ _ _ ctx (subst_instance u ctx));
     [len|].
 Qed.
 

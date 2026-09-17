@@ -91,6 +91,24 @@ Definition normal_head_sound {cf : checker_flags} Σ j : Type :=
   | _ => unit
   end.
 
+(** The head atom of a neutral normal form is the neutral itself. This is
+    what lets the neutral soundness clauses ignore the inferred type. *)
+Definition neutral_head_atom_prop (j : normalization_judgment) : Type :=
+  match j with
+  | nj_neutral _ t n _ _ => forall a, normal_head_atom n = Some a -> a = t
+  | _ => unit
+  end.
+
+Lemma normal_derivation_neutral_head_atom {cf : checker_flags} Σ j
+  (h : normal_derivation Σ j) : neutral_head_atom_prop j.
+Proof.
+  induction h; cbn [neutral_head_atom_prop normal_head_atom normal_atom] in *;
+    try exact tt; try (intros ? ?; discriminate).
+  - intros a0 ea. now inversion ea.
+  - autorewrite with head_readback. intros a0 ea. now inversion ea.
+  - exact IHh1.
+Qed.
+
 Section HeadSoundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -100,32 +118,38 @@ Proof.
     autorewrite with head_readback in *; cbn in *; try exact tt;
     try (intros atom eAtom; discriminate eAtom);
     try (intro eSpine; discriminate eSpine).
-  - split; assumption.
-  - split; assumption.
+  all: try (split; assumption).
+  all: try (intros atom eAtom; inversion eAtom; subst; split; [assumption|now apply cumul_Refl]).
+  all: try assumption.
+  all: try reflexivity.
   - intros atom eAtom. destruct (IHh2 atom eAtom) as [ha hc]. split; [exact ha|].
     eapply cumul_Trans; [exact (typing_closed_context IHh1.1)|exact IHh1.2|exact hc].
-  - intros atom eAtom. inversion eAtom; subst. split; [assumption|now apply cumul_Refl].
   - destruct ns; cbn; try (intros atom eAtom; discriminate eAtom).
     specialize (IHh eq_refl). subst args. cbn in *.
     intros atom eAtom. inversion eAtom; subst. split; [assumption|now apply cumul_Refl].
-  - assumption.
+  - intros atom eAtom. destruct (IHh2 atom eAtom) as [ha hc].
+    pose proof (PCUICWfUniverses.typing_wf_sort wfΣ t) as ws.
+    pose proof (PCUICWfUniverses.typing_wf_sort wfΣ ha) as ws'.
+    split.
+    + exact (typing_retype_sort_eqb ws e ha).
+    + exact (conv_retype_sort_eqb (typing_wf_local t) ws ws' e hc).
   - intros atom eAtom. destruct (IHh3 atom eAtom) as [ha hc]. split.
     + eapply type_Cumul; [exact ha|exact IHh1.1|now apply spec_sym_pb].
     + eapply cumul_Cumul; [|exact IHh1.1|now apply spec_sym_pb].
       eapply cumul_Trans; [exact (typing_closed_context IHh2.1)|exact IHh2.2|exact hc].
-  - intros atom eAtom. inversion eAtom; subst. split; [assumption|now apply cumul_Refl].
   - destruct ns; cbn; try (intros atom eAtom; discriminate eAtom).
-    specialize (IHh eq_refl). subst args. cbn in *.
+    specialize (IHh2 eq_refl). subst args. cbn in *.
     intros atom eAtom. inversion eAtom; subst. split; [assumption|now apply cumul_Refl].
-  - assumption.
-  - reflexivity.
-  - assumption.
-  - assumption.
-  - intros atom eAtom. inversion eAtom; subst. split; [assumption|now apply cumul_Refl].
-  - intros atom eAtom. inversion eAtom; subst. split; [assumption|now apply cumul_Refl].
-  - intros atom eAtom. destruct (IHh atom eAtom) as [ha hc]. split.
-    + eapply type_Cumul; [exact ha|eassumption|now apply spec_conv_pb].
-    + eapply cumul_Cumul; [exact hc|eassumption|now apply spec_conv_pb].
+  - intros atom eAtom.
+    pose proof (normal_derivation_neutral_head_atom Σ _ h2 atom eAtom) as ->.
+    split; [assumption|now apply cumul_Refl].
+  - intros atom eAtom. inversion eAtom; subst.
+    assert (ht : Σ;;; Γ |- tRel i : lift0 (S i) (decl_type decl))
+      by (apply type_Rel; [exact (typing_wf_local t)|assumption]).
+    split; [exact ht|now apply cumul_Refl].
+  - intros atom eAtom. destruct (IHh1 atom eAtom) as [ha hc]. split.
+    + eapply type_Cumul; [exact ha|eassumption|exact IHh2.2].
+    + eapply cumul_Cumul; [exact hc|eassumption|exact IHh2.2].
 Qed.
 
 Lemma deep_type_head_atom_sound Γ A n s a :

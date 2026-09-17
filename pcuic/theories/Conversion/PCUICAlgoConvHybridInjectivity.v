@@ -37,7 +37,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {norm : DeepNormalizationIn Σ}.
 Context (hInj : DeepTypeCtorInjStatement Σ).
 Context (hUnique : TypeWhnfCertificateUnique Σ).
-Context (gaps : cumul_typing_gaps Σ).
+Context (gaps : CumulTypingStatement Σ).
 Let hTyped : SpecTypedStatement Σ := cumulSpec0_typing Σ wfΣ gaps.
 
 (** Every edge is normalized at its own sort, using its endpoint typings.
@@ -114,15 +114,16 @@ End ProductPaths.
 Theorem hybrid_sound_from_deep_injectivity {cf : checker_flags}
     {Σ : global_env_ext} {wfΣ : wf Σ} {norm : DeepNormalizationIn Σ}
     (hInj : DeepTypeCtorInjStatement Σ) (hUnique : TypeWhnfCertificateUnique Σ)
-    (gaps : cumul_typing_gaps Σ)
+    (gaps : CumulTypingStatement Σ)
     (hirrel : iota_irrel_indices_independent Σ)
     (hdeep : DeepTypeComparisonSound Σ)
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
+    (hRetype : PCUICAlgoConvHybridSound.SpecRetypeStatement Σ)
     Γ pb t u A :
   PCUICAlgoConvHybrid.hybrid_conv_check Σ Γ pb t u A ->
   cumulSpec0 typing Σ Γ pb t u A.
 Proof.
   exact (hybrid_sound_from_product_paths
     (deep_typed_product_path_injectivity hInj hUnique gaps)
-    hirrel hdeep hParams hProjs Γ pb t u A).
+    hirrel hdeep hParams hProjs hRetype Γ pb t u A).
 Qed.

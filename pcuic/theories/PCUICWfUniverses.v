@@ -403,7 +403,7 @@ Section CheckerFlags.
       | tCase _ p c brs =>
         [&&
         forallb fu p.(puinst),
-        forallb (on_universes fu fc) p.(pparams) ,
+        forallb (on_universes fu fc) p.(pparams) && forallb (on_universes fu fc) p.(pindices) ,
         test_context (fc #|p.(puinst)|) p.(pcontext) ,
         on_universes fu fc p.(preturn) ,
         on_universes fu fc c &
@@ -461,12 +461,12 @@ Section CheckerFlags.
       induction t in n, k |- * using term_forall_list_ind; simpl ; auto ; try
         rewrite ?IHt1 ?IHt2 ?IHt3; auto.
       - solve_all.
-      - destruct X as [? [? ?]]. solve_all.
+      - destruct X as [? [? [? hret]]]. solve_all.
         rewrite IHt.
         f_equal.
-        f_equal ; [now solve_all|..].
+        f_equal ; [f_equal; now solve_all|..].
         f_equal.
-        f_equal ; [now rewrite /id e|..].
+        f_equal ; [now rewrite /id hret|..].
         f_equal.
         solve_all.
         rewrite /test_branch. rewrite b. f_equal.
@@ -496,12 +496,12 @@ Section CheckerFlags.
         eapply nth_error_all in nth; eauto.
         simpl in nth. intros. now rewrite on_universes_lift.
       - solve_all.
-      - destruct X as [? [? ?]]. solve_all.
+      - destruct X as [? [? [? hret]]]. solve_all.
         rewrite IHt.
         f_equal.
-        f_equal ; [now solve_all|..].
+        f_equal ; [f_equal; now solve_all|..].
         f_equal.
-        f_equal ; [now rewrite /id e|..].
+        f_equal ; [now rewrite /id hret|..].
         f_equal.
         solve_all.
         rewrite /test_branch. rewrite b. f_equal.
@@ -571,7 +571,7 @@ Section CheckerFlags.
 
     - now len.
     - rewrite /test_branch. rtoProp.
-      move/andP: a => [] tctx wfu.
+      move/andP: a0 => [] tctx wfu.
       split; auto. simpl.
       solve_all. now len.
     - to_wfu.
@@ -881,11 +881,11 @@ Section CheckerFlags.
     induction t in k' |- * using term_forall_list_ind; cbn; auto; intros; solve_all.
     - rewrite IHt.
       rewrite /map_predicate_k /= /test_predicate /test_predicate_ku /= /id.
-      f_equal. f_equal. rewrite e. f_equal. f_equal. f_equal.
-      solve_all.
-      solve_all.
+      rewrite b.
+      f_equal. f_equal. f_equal. f_equal. f_equal. f_equal.
+      all: solve_all.
       rewrite /map_branch_k /test_branch /=. f_equal.
-      now rewrite b.
+      now rewrite b0.
     - rewrite /test_def /map_def /=. now rewrite a b.
     - rewrite /test_def /map_def /=. now rewrite a b.
     - rewrite test_primu_mapu; eapply test_primu_primProp; tea; eauto.
@@ -1212,6 +1212,7 @@ Section CheckerFlags.
       }
       eapply wf_ctx_universes_closed in wfp => //.
       eapply wf_ctx_universes_closed in wfindis => //.
+      rewrite heq_pindices wfinds /=.
       rewrite (consistent_instance_length H2).
       erewrite closedu_compare_decls; tea.
       rewrite (closed_ind_predicate_context (Σ := Σ.1)) // /=.

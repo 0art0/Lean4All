@@ -1,11 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
-(* Port of upstream Conversion/PCUICRenameConv.v, restricted to its syntactic
-   half (upstream lines 1 to 925).  Dropped: red1_rename, red_rename,
-   conv_renameP and cumul_renameP, which rest on the reduction theory this
-   branch does not have; the typed conversion analogue is a separate stage.
-   Added at the end: the four lemmas that Conversion/PCUICOnFreeVarsConv.v
-   cannot carry, because they depend on urenaming_context and
-   rename_inst_case_context, and the analysis of make_projections. *)
+(* Syntactic renaming lemmas for contexts, case data, and generated
+   projections. Typing and typed conversion are transported in
+   [PCUICRenameTyp]. Longer notes: [proof-commentary.md#pcuicrenameconv]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -244,12 +240,12 @@ Proof using Type.
       all: eauto.
   - simpl. constructor. all: eauto.
     * rewrite /rename_predicate.
-      destruct X; destruct e as [? [? [ectx ?]]].
+      destruct X; destruct e as [? [? [? [ectx ?]]]].
       rewrite (All2_length ectx). red.
       intuition auto; simpl; solve_all.
     * red in X0. unfold eq_branches, eq_branch in *. solve_all.
-      rewrite -(All2_length a1).
-      now eapply b0.
+      rewrite -(All2_length a2).
+      now eapply b1.
   - simpl. constructor. unfold eq_mfixpoint in *.
     apply All2_length in e as eq. rewrite <- eq.
     generalize #|m|. intro k.
@@ -294,10 +290,13 @@ Proof using Type.
   - eapply map_predicate_shift_id_spec.
     * solve_all.
     * solve_all.
+    * solve_all.
     * setoid_rewrite up_Upn; setoid_rewrite <- Upn_Upn.
       fold (shiftf (fun k => inst (⇑^k σ)) k). simpl; solve_all.
-  - rtoProp. specialize (b0 σ (#|bcontext x| + k) H4).
-    revert b0. now sigma.
+  - rtoProp.
+    match goal with h : forall σ k, _ -> _ = bbody x |- _ =>
+      specialize (h σ (#|bcontext x| + k) ltac:(assumption)); revert h end.
+    now sigma.
   - rtoProp. specialize (b0 σ (#|m| + k) H0).
     revert b0. now sigma.
   - rewrite -Upn_Upn. eauto.
@@ -1012,37 +1011,9 @@ Proof.
 Defined.
 
 
-(** ** Renaming and [make_projections]
-
-    [make_projections] (PCUICCumulativitySpec) builds, for each *assumption* [d]
-    of [ctx_args], a [tCase] whose return predicate is
-    [lift0 #|pcontext| (subst0 proj_list (expand_lets ctx_args (decl_type d)))],
-    with [proj_list] the projections already built for the tail of [ctx_args],
-    and whose single branch is [mk_branch bctx (tRel (#|ctx| - S #|ctx_args|))].
-
-    The [lift0 #|pcontext|] is what makes the commutation lemma below
-    statable at all.  Without it, [proj_list] occurs at two different binder
-    depths, once as the tail of the list being built, in the ambient scope, and
-    once inside [preturn], which [rename] traverses under
-    [shiftn #|p.(pcontext)| f]; the discrepancy grows by another [#|pcontext|]
-    at each level of the recursion, and the same applies to [c], to [pparams]
-    and to the [ctx_args] entries.  No pair of renamings [r0], [r1] can then
-    make the image of [make_projections] under [rename S] equal to the
-    [make_projections] of the renamed arguments, already at
-    [#|ctx_args| = 2].  [on_free_vars] escapes this because a predicate can be
-    re-run at [shiftnP #|pcontext| P] (that is what the [down_closedP]
-    hypothesis of [on_free_vars_make_projections] buys); an equation has no
-    such escape hatch.  With the lift, [rename (shiftn k f)] commutes with
-    [lift0 k] ([rename_shiftnk]), so every occurrence of [proj_list], of [c]
-    and of [pparams], at every depth, is renamed by the
-    same [f].  The lemma holds with no side condition beyond the two
-    length constraints, and [ctx_args] is renamed by [rename_context], which
-    is exactly the pointwise renaming the entries need: [rename_context_alt]
-    renames the [i]-th declaration by [shiftn (#|ctx_args| - S i) f], the
-    number of declarations of [ctx_args] below it. *)
-
-(** Renaming commutes with [expand_lets], which is what the return predicate of
-    each generated projection substitutes into. *)
+(** Renaming commutes with the expanded field types used by
+   [make_projections]. The lift in each motive keeps the accumulator and
+   scrutinee at the same ambient binder depth throughout the recursion. *)
 Lemma rename_expand_lets f Gamma t :
   rename (shiftn (context_assumptions Gamma) f) (expand_lets Gamma t) =
   expand_lets (rename_context f Gamma) (rename (shiftn #|Gamma| f) t).
@@ -1054,11 +1025,11 @@ Proof using Type.
   reflexivity.
 Qed.
 
-Lemma rename_make_projections f ci c pparams puinst pcontext bctx ctx ctx_args :
+Lemma rename_make_projections f ci c pparams pindices puinst pcontext bctx ctx ctx_args :
   #|bctx| = #|ctx| ->
   #|ctx_args| <= #|ctx| ->
-  map (rename f) (make_projections ci c pparams puinst pcontext bctx ctx ctx_args) =
-  make_projections ci (rename f c) (map (rename f) pparams) puinst pcontext bctx ctx
+  map (rename f) (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args) =
+  make_projections ci (rename f c) (map (rename f) pparams) (map (rename f) pindices) puinst pcontext bctx ctx
     (rename_context f ctx_args).
 Proof using Type.
   intros hlenb hlen. revert hlen.
@@ -1086,16 +1057,16 @@ Qed.
 
 (** The shape [cumul_iota_irrel] needs, where [ctx_args = ctx]: the projections
     of the renamed context are the renamings of the projections. *)
-Corollary rename_make_projections_ctx f ci c pparams puinst pcontext bctx ctx :
+Corollary rename_make_projections_ctx f ci c pparams pindices puinst pcontext bctx ctx :
   #|bctx| = #|ctx| ->
   map (rename f)
-    (make_projections ci c pparams puinst pcontext bctx ctx ctx) =
-  make_projections ci (rename f c) (map (rename f) pparams) puinst pcontext bctx
+    (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx) =
+  make_projections ci (rename f c) (map (rename f) pparams) (map (rename f) pindices) puinst pcontext bctx
     (rename_context f ctx) (rename_context f ctx).
 Proof using Type.
   intros hlenb.
-  rewrite (rename_make_projections f ci c pparams puinst pcontext bctx ctx _
+  rewrite (rename_make_projections f ci c pparams pindices puinst pcontext bctx ctx _
              hlenb (Nat.le_refl _)).
-  now rewrite (make_projections_ctx_length _ _ _ _ _ _ ctx (rename_context f ctx));
+  now rewrite (make_projections_ctx_length _ _ _ _ _ _ _ ctx (rename_context f ctx));
     [len|].
 Qed.

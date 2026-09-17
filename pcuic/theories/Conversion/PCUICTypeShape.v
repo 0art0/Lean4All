@@ -1,82 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Two statements about PCUIC TYPING that Conversion/PCUICAlgoConvType.v assumes.
-
-    Both are hypotheses of the section of Conversion/PCUICAlgoConvType.v that
-    proves (O4), and neither mentions the algorithmic conversion relation:
-
-      [hConstr : forall Γ i k u args S,
-         Σ ;;; Γ |- mkApps (tConstruct i k u) args : tSort S -> False]
-
-      [hRelUniq : forall Γ A s s',
-         Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
-         isSortRel s Irrelevant -> isSortRel s' Irrelevant]
-
-    Neither is proved here.  [hConstr] is now PROVED, in PCUICInjectivity.v
-    as [no_constructor_at_sort_of_inj], from the injectivity of the type
-    constructors, which is Property 1 of Meven Lennon-Bertrand's "What Does
-    It Take to Certify a Conversion Checker?" (FSCD 2025).  [hRelUniq] is
-    not.
-
-    What is proved here is the part of each that is pure
-    bookkeeping over the typing derivation, so that what is left is a
-    statement about [cumulSpec0] alone, in the same vocabulary as sections 7
-    and 8 of Conversion/PCUICSortRelevance.v.
-
-    ** 1. A constructor spine is not a type
-
-    Only three typing rules can conclude at a subject of the form
-    [mkApps (tConstruct i k u) args]: [type_Construct] (with [args = []]),
-    [type_App] (peeling the last argument off the spine) and [type_Cumul].
-    Section 2 below reads that off the derivation once and for all: it defines
-    [ctor_spine_type Σ Γ], the smallest family of terms containing every
-    [type_of_constructor mdecl cdecl (ind,i) u] of a declared constructor and
-    closed under the two moves those two remaining rules make (instantiating a
-    product, and one [Conv] step at a sort index), and proves
-
-      [typing_ctor_spine_type : Σ ;;; Γ |- mkApps (tConstruct i k u) args : T ->
-                                ctor_spine_type Σ Γ T]
-
-    unconditionally.  The residue is then the single hypothesis
-
-      [ctor_spine_type Σ Γ (tSort S) -> False],
-
-    which mentions no typing derivation of a constructor spine any more, only
-    constructor declarations and the conversion relation.
-
-    Section 3 goes one step further and identifies what that residue is about.
-    [type_of_constructor] is proved, from [on_declared_constructor] and
-    nothing else, to have the shape [it_mkProd_or_LetIn Δ (mkApps (tInd i u) l)]
-    ([ind_arity]), and that shape is proved to be neither a sort nor damaged by
-    instantiating a head [tProd].  What it is NOT is stable under [cumulSpec0],
-    since [cumul_beta] read backwards puts a beta redex on the other side, so
-    the invariant has to be [ind_arity] up to a conversion chain
-    ([ind_arity_upto], over the [Chain] of Conversion/PCUICSortRelevance.v).
-    The residue then splits into the two statements that the chain changes
-    neither answer, [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv],
-    whose empty-chain instances are the two proved above.  The second is a form
-    of injectivity of [tProd], which is where section 8 of
-    Conversion/PCUICSortRelevance.v already places [sort_not_irrelevant].
-
-    ** 2. Uniqueness of the relevance of the sort a term inhabits
-
-    This one does not reduce as far.  Written out, it says that two typing
-    derivations of the same subject [A] cannot disagree on whether the sort
-    they give it is [Sort.sProp].  Two ingredients are isolated in section 4:
-
-    - [sort_types_join], principality for sort types, up to the meta-level
-      conversion chains of Conversion/PCUICSortRelevance.v: two sorts of the
-      same subject have a common chain ancestor.  This is the part the
-      [type_Cumul] chains alone do not give, and it is proved here only for
-      the subjects whose typing rule determines its own conclusion type,
-      [tSort] and [tRel].
-    - [chain_sorts_unique], which is [chain_sorts_statement] of
-      Conversion/PCUICSortRelevance.v with the source of the chain allowed to
-      be an arbitrary term rather than a sort.  It is a strengthening of an
-      already isolated hypothesis, not a new one:
-      [chain_sorts_unique_statement] below derives [chain_sorts_statement],
-      hence [no_sort_at_sProp], from it.
-
-    Nothing here is admitted and this file declares no axiom. *)
+(** Typing-shape reductions for constructor spines, cofixpoints, and sort
+   relevance. The resulting obligations concern declarative conversion
+   chains; [PCUICInjectivity] and [PCUICRelevanceUnique] provide their
+   metatheoretic instances. Longer notes:
+   [proof-commentary.md#pcuictypeshape]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -279,15 +206,8 @@ Proof using wfΣ.
   apply (subst_inds_head (i := idx)); [exact hi|len; lia].
 Qed.
 
-(** The invariant that carries up the closure of section 2 cannot be
-    [ind_arity] itself: [ct_conv] takes a type to anything [Conv]-related to
-    it, and [cumul_beta] read backwards through [cumul_Sym] puts a beta redex
-    there, which is not syntactically a telescope over an inductive spine.
-    (This is the same observation as section 4 of
-    Conversion/PCUICSortRelevance.v, in a different place.)  So the invariant
-    has to be [ind_arity] up to conversion, and the chains of that file are
-    exactly the right closure: they compose at unrelated type indices, which
-    is what [ct_conv] needs. *)
+(** Track inductive-telescope shape up to [Chain]. Literal shape is not stable
+   under conversion because symmetry can introduce a beta redex. *)
 Definition ind_arity_upto (Γ : context) (T : term) : Type :=
   ∑ (Δ : context) (ind : inductive) (u : Instance.t) (l : list term),
     Chain Σ Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)) T.
@@ -297,22 +217,9 @@ Proof.
   intros [Δ [ind [u [l ->]]]]. exists Δ, ind, u, l. apply chain_nil.
 Qed.
 
-(** With that, the residue of section 2 comes down to two no-confusion facts
-    about the conversion relation.  Both are the statement that a chain out of
-    a telescope over an inductive spine cannot change the answer to a question
-    that is already settled syntactically: their empty-chain instances are
-    [ind_arity_not_tSort] and [ind_arity_tProd_inv], proved above.  The second
-    is a form of injectivity of [tProd], which is where section 8 of
-    Conversion/PCUICSortRelevance.v already puts [sort_not_irrelevant].
-
-    Neither is proved here, and both are PROVED in PCUICInjectivity.v, as
-    [ind_arity_upto_not_sort_of_inj] and [ind_arity_upto_tProd_inv_of_inj]:
-    the first at once from [arity_reach_not_sort], since [ind_arity_upto]
-    lands inside [arity_reach], and the second from [telescope_chain_app],
-    which is the same fact at the inductive codomain.  Both rest on the
-    injectivity of the type constructors, which is Property 1 of Meven
-    Lennon-Bertrand's "What Does It Take to Certify a Conversion Checker?"
-    (FSCD 2025). *)
+(** The remaining shape facts assert that a chain from an inductive telescope
+   cannot reach a sort and preserves product decomposition. Their
+   injectivity-based instances are in [PCUICInjectivity]. *)
 Definition ind_arity_upto_not_sort : Type :=
   forall (Γ : context) (S : sort), ind_arity_upto Γ (tSort S) -> False.
 
@@ -433,20 +340,9 @@ Proof.
   rewrite -(huniq Γ T0 s s' ch ch'). exact hr.
 Qed.
 
-(* ========================================================================== *)
-(** * 4bis. A bare cofixpoint is not a type either                            *)
-(*                                                                            *)
-(*  The cofixpoint counterpart of section 2, and it is strictly easier: a      *)
-(*  bare [tCoFix] is not an application, so [type_App] cannot produce one and  *)
-(*  the only rules left are [type_CoFix] and [type_Cumul].  So there is no     *)
-(*  product instantiation to invert, and the whole of the residue is the       *)
-(*  [ind_arity] shape of the cofixpoint's own type, which [wf_cofixpoint]      *)
-(*  pins syntactically.                                                       *)
-(*                                                                            *)
-(*  This is what discharges [hCoFixTy] of Conversion/PCUICAlgoConvType.v,      *)
-(*  which [cd_CoFix] creates; PCUICRecordEta.v does the last step, since the   *)
-(*  closure the two typing rules generate is its [arity_reach].               *)
-(* ========================================================================== *)
+(* A bare cofixpoint's typing uses only [type_CoFix] and [type_Cumul]. Its
+   declared inductive-telescope shape therefore reduces exclusion of sort
+   types to [arity_reach_not_sort]. *)
 
 Section CoFixShape.
 
@@ -502,11 +398,8 @@ Proof.
   exact (check_one_cofix_ind_arity hind).
 Qed.
 
-(** The closure of the cofixpoint types under the two moves the typing rules
-    make on a bare [tCoFix].  There are only two: [type_CoFix] itself and
-    [type_Cumul].  Compare [ctor_spine_type] of section 2, which needs a third
-    for [type_App]; a bare cofixpoint is not an application, so that rule
-    cannot conclude at one. *)
+(** Types of a bare cofixpoint arise from its declared type followed by
+   conversion steps; there is no application case. *)
 Inductive cofix_type {cf} (Σ : global_env_ext) (Γ : context) : term -> Type :=
 | cft_decl mfix idx decl :
     nth_error mfix idx = Some decl ->
@@ -534,31 +427,6 @@ Qed.
 
 End CoFixShape.
 
-(* ========================================================================== *)
-(** * 5. What is left                                                         *)
-(*                                                                            *)
-(*  [no_constructor_at_sort_from] and [sort_relevance_unique_from] have        *)
-(*  exactly the types of [hConstr] and [hRelUniq] of                          *)
-(*  Conversion/PCUICAlgoConvType.v, so plugging them in replaces those two     *)
-(*  hypotheses by, respectively,                                              *)
-(*                                                                            *)
-(*   - [no_ctor_spine_type_at_sort], or the pair                              *)
-(*     [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] that implies   *)
-(*     it, both no-confusion statements about [cumulSpec0] chains;            *)
-(*   - [sort_types_join] and [chain_sorts_unique], the second of which also    *)
-(*     discharges [hSort], the third hypothesis of that section, through       *)
-(*     [chain_sorts_unique_statement] and                                      *)
-(*     [PCUICSortRelevance.sort_not_irrelevant_from_chain].                    *)
-(*                                                                            *)
-(*  Nothing in the list is a statement about the algorithmic conversion        *)
-(*  relation, and nothing in it is new: each is an instance of the confluence  *)
-(*  and injectivity facts that section 8 of Conversion/PCUICSortRelevance.v    *)
-(*  identifies as this branch's missing layer.                                *)
-(*                                                                            *)
-(*  Both are settled in PCUICRelevanceUnique.v.  [chain_sorts_unique] is       *)
-(*  [chain_sorts_unique_of_inj], from injectivity of the type constructors     *)
-(*  alone: reversing one chain and composing gives a chain between the two     *)
-(*  sorts.  [sort_types_join] is [sort_types_join_of_agree], from uniqueness   *)
-(*  of types, which is what the two lemmas above cannot supply at a general    *)
-(*  subject.  [hRelUniq] follows as [rel_sort_unique_of_agree].               *)
-(* ========================================================================== *)
+(* [no_constructor_at_sort_from] and [sort_relevance_unique_from] expose the
+   shape assumptions used by legacy conversion. [PCUICRelevanceUnique]
+   supplies the sort-chain and type-agreement instances. *)

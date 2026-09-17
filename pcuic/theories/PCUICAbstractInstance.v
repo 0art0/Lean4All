@@ -1,41 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * The abstract instance of a declaration.
-
-    Two facts about the ABSTRACT INSTANCE of a universe declaration, in the
-    environment that declaration's own universes make:
-
-    - it is a CONSISTENT instance of that declaration
-      ([consistent_instance_ext_abstract_instance]);
-    - it acts as the IDENTITY on anything typed there
-      ([typed_subst_abstract_instance], [subst_instance_id]).
-
-    Both are upstream lemmas of the [SubstIdentity] section of
-    [Conversion/PCUICUnivSubstitutionConv.v].  That file exists on this branch
-    but stops just short of them: it keeps [subst_instance_id_mdecl],
-    [declared_inductive_wf_ext_wk] and [declared_inductive_wf_global_ext] and
-    ends there.  The material is repeated here rather than added there: it is
-    upstream's, verbatim, with six local repairs, all of them caused by changes
-    this branch made elsewhere:
-
-    - [AUContext.levels] and [AUContext.repr] are not unfolded by [simpl]
-      here, so three [rewrite (mapi_unfold Level.lvar)] steps need the
-      projections unfolded by hand first (in
-      [consistent_instance_ext_abstract_instance] twice, in [subst_abs_level]
-      once);
-    - [valid_constraints] on this branch does not carry the
-      [if check_univs then ... else True] guard, so the [destruct check_univs]
-      that opens the last step of [consistent_instance_ext_abstract_instance]
-      upstream is not needed; the branch kept is the one upstream proves
-      anyway, so the statement is if anything stronger here;
-    - two [rewrite [subst_instance_universe _ _]...] steps, in
-      [consistent_instance_ext_subst_abs] and
-      [consistent_instance_ext_subst_abs_inds], do not find their pattern and
-      are replaced by [change] plus [f_equal].
-
-    Nothing is admitted and this file declares no axiom; through
-    [subst_abstract_instance_id], which is an induction on the typing
-    judgement, it inherits the branch's usual [guard_checking] axioms. *)
+(** The abstract instance of a declaration is consistent and acts as the
+   identity on syntax typed in the declaration's universe environment. Longer
+   notes: [proof-commentary.md#pcuicabstractinstance]. *)
 
 From Stdlib Require Import ssreflect ssrbool ssrfun CRelationClasses.
 From MetaRocq.Utils Require Import utils.
@@ -439,6 +406,13 @@ Context {cf : checker_flags}.
         eapply app_inj in Hpars as [Hpars hinds]. 2:now len.
         rewrite -{2}(map_id (pparams p)) in Hpars.
         now apply map_eq_inj in Hpars.
+      * rewrite subst_instance_mkApps /= /subst_instance /= in b0.
+        eapply mkApps_nApp_inj in b0 as [Hi Hpars] => //.
+        rewrite map_app in Hpars.
+        eapply app_inj in Hpars as [Hpars hinds]. 2:now len.
+        match goal with h : pindices p = indices |- _ => rewrite h end.
+        rewrite -{2}(map_id indices) in hinds.
+        now apply map_eq_inj in hinds.
 
     - solve_all.
 

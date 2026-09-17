@@ -1,90 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Context conversion for typing and for typed conversion, simultaneously.
-
-    Port of upstream [Typing/PCUICContextConversionTyp.v] to the fully typed
-    conversion fork.  It is deliberately written in the shape of
-    [Typing/PCUICRenameTyp.v] and [Typing/PCUICInstTyp.v]: same two motives,
-    same per-extension transport lemmas, same single pass through
-    [PCUICCumulSize.typing_cumulSpec0_ind].  The duplication between the three
-    is a decision, not an oversight; removing it would mean an abstract
-    framework over renaming, instantiation and context conversion, which has
-    been declined on the grounds that the sigma calculus already serves that
-    purpose.
-
-    ** What is taken on trust
-
-    Nothing.  Unlike its two predecessors this file has no parked rule:
-    [cumul_iota_irrel] is proved here like every other rule.  The reason is
-    that this client keeps the terms fixed and moves only the context, so the
-    [make_projections] encoding in that rule's conclusion is literally the same
-    term on both sides and needs no commutation lemma.  What blocked renaming
-    and instantiation there was [rename_make_projections] / its [inst]
-    counterpart; there is no context-conversion analogue to prove.
-
-    ** One change to the statement: the context relation carries typing
-
-    The hypothesis is not [cumul_pb_context (cumulSpec0 typing) Cumul Σ Γ' Γ]
-    but [cumul_pb_context cumul_typed Cumul Σ Γ' Γ], where
-
-      [cumul_typed Σ Γ pb t u A := (Σ ;;; Γ ⊢ t ≤s[pb] u : A) × (Σ ;;; Γ |- u : A)].
-
-    That is, each declaration of the relation carries, besides the conversion
-    of the two declared types, the typing of the RIGHT-HAND one at the very
-    sort the conversion is indexed by.  The [type_Rel] case forces it and
-    nothing weaker will do.  Spelled out: [type_Rel] at [Γ'] types [tRel n] at
-    [lift0 (S n) decl'.(decl_type)], the goal is at [lift0 (S n)
-    decl.(decl_type)], and the step between them is [type_Cumul], whose second
-    premise is [Σ ;;; Γ' |- lift0 (S n) decl.(decl_type) : tSort s] with [s]
-    the sort of the conversion stored in the context relation.  The well
-    formedness of [Γ] does supply a typing of [decl.(decl_type)], but at the
-    sort [wf_local] happens to record, and re-indexing a typing from one sort
-    to another is uniqueness of sorts, which this branch does not have.
-    Getting that premise out of the conversion alone is exactly
-    [PCUICCumulTyping.Cumulativity_implies_typing], which is what this file
-    exists to help prove; assuming it here would be circular.  The same
-    obstruction reappears in [cumul_rel], and the same decoration answers it.
-
-    The decoration costs the clients nothing.  Every context relation built in
-    this development is built either from a well-formed context, where
-    [wf_local] supplies both components ([cumul_ctx_pb_refl] below), or from a
-    conversion whose typing side is already in hand, which is the situation of
-    all four right halves of [PCUICCumulTyping.v] that name context
-    conversion: their induction hypothesis types both sides of every premise.
-
-    ** One hypothesis dropped: [is_closed_context Γ]
-
-    [PCUICRenameTyp.v] and [PCUICInstTyp.v] carry [is_closed_context Γ] on the
-    conversion motive because several of their rules invoke
-    [PCUICOnFreeVarsSpec.cumulSpec0_is_open] to see that a binder type is open
-    before pushing it onto the context.  Here the target context is given
-    well formed and every extension of it is built from a [typing] derivation,
-    so openness is never needed: [is_closed_context Γ'], where a rule wants it
-    ([cumul_Trans]), comes from [wf_local Σ Γ'] through
-    [wf_local_closed_context].  The hypothesis is therefore not part of the
-    statement.
-
-    ** Which family of [PCUICCumulSize] helpers fits
-
-    [ConjMapHelpers], not [ConjImplHelpers].  [ConjImplHelpers] takes its
-    implication at an ARBITRARY context, [forall Delta t T, ... -> Q Delta t T],
-    and the motive here can only be discharged at the ONE [Gamma] the caller
-    holds a context relation out of, exactly as for renaming.  So the
-    [*_conj_impl] family is unusable, and the [*_conj_map] family, whose
-    implication fixes [Gamma] and lands in a separate target context [Delta],
-    is the one that fits, with the term map [h] taken to be the identity.
-    The two families split on whether the TARGET RELATION is uniform in the
-    context: [ConjImplHelpers] fits a client whose conclusion holds at every
-    context at once (environment weakening), while a client that keeps the
-    terms fixed but moves the context is on the [ConjMapHelpers] side.
-
-    Neither family is used in the end.  At the identity map the
-    [*_conj_map] statements return [map h l], [judgment_map h j],
-    [map_decl h d], none of which is convertible to its argument, so every
-    call site would have to undo the identity map by rewriting first.  Each
-    transport below is therefore written out, which costs two to five lines
-    apiece and reads better.  That is a fact about identity instances of the
-    combinators, not about which family fits: a client that moved the terms
-    as well as the context would want [ConjMapHelpers] here. *)
+(** Simultaneous context conversion for typing and typed conversion. Terms
+   remain fixed; the induction transports their typings and conversions
+   through each context extension. Longer notes:
+   [proof-commentary.md#pcuiccontextconversiontyp]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases
@@ -103,13 +21,8 @@ Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags).
 
-(* ========================================================================= *)
-(** * The context relation                                                   *)
-(* ========================================================================= *)
-
-(** The four-place conversion the context relation is instantiated at: a typed
-    conversion together with the typing of its right-hand side.  See the
-    header for why the typing is there. *)
+(* Decorate context conversion with right-hand typing witnesses so it can
+   transport typing premises declaration by declaration. *)
 Definition cumul_typed `{cf : checker_flags}
   (Σ : global_env_ext) (Γ : context) pb (t u A : term) : Type :=
   ((@cumulSpec0 cf typing Σ Γ pb t u A) × (Σ ;;; Γ |- u : A))%type.
@@ -204,7 +117,8 @@ Section ContextConversion.
 Context {cf : checker_flags}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The two motives.  Neither carries [is_closed_context]; see the header. *)
+(** The typing and conversion motives keep terms fixed, so neither needs a
+   context-closedness invariant. *)
 
 Definition cc_typing_pred (Γ : context) (t A : term) : Type :=
   forall Γ', cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' -> Σ ;;; Γ' |- t : A.
@@ -772,12 +686,8 @@ Proof using wfΣ.
     + exact hnth.
     + exact hlen.
 
-  (* C21. cumul_iota_irrel.  Unlike its renaming and instantiation twins this
-     case is PROVED, not parked: the terms do not move, so the
-     [make_projections] encoding in the conclusion is the same term on both
-     sides and no commutation lemma is needed.  The only work is the branch
-     context of the 0-th branch, which [case_branch_typing] supplies at index
-     0 through [All2i_nth_error]. *)
+  (* The projection terms stay fixed under context conversion. Recover the
+     unique branch's context at index zero using [All2i_nth_error]. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl helim
       hc ihc hirr hret ihret Hside Hbrty hcd hbr cbty hlift ihlift
       ci_br get_proj Γ' h w.

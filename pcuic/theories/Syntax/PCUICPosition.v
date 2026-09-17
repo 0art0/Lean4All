@@ -976,11 +976,13 @@ Definition context_hole := context * context_decl_hole * context.
 Variant predicate_hole :=
 | pred_hole_params
     (params1 params2 : list term)
+    (pindices : list term)
     (puinst : Instance.t)
     (pcontext : context)
     (preturn : term)
 | pred_hole_return
     (pparams : list term)
+    (pindices : list term)
     (puinst : Instance.t)
     (pcontext : context).
 
@@ -1082,13 +1084,15 @@ Definition fill_context_hole '((ctx1, decl, ctx2) : context_hole) (t : term) : c
 
 Definition fill_predicate_hole (p : predicate_hole) (t : term) : predicate term :=
   match p with
-  | pred_hole_params params1 params2 puinst pcontext preturn =>
+  | pred_hole_params params1 params2 pindices puinst pcontext preturn =>
     {| pparams := params1 ++ (t :: params2);
+       pindices := pindices;
        puinst := puinst;
        pcontext := pcontext;
        preturn := preturn |}
-  | pred_hole_return pparams puinst pcontext =>
+  | pred_hole_return pparams pindices puinst pcontext =>
     {| pparams := pparams;
+       pindices := pindices;
        puinst := puinst;
        pcontext := pcontext;
        preturn := t |}
@@ -1291,8 +1295,8 @@ Definition context_hole_context '((ctx1, decl, ctx2) : context_hole) : context :
 
 Definition predicate_hole_context (p : predicate_hole) : context :=
   match p with
-  | pred_hole_params _ _ _ _ _ => []
-  | pred_hole_return pparams puinst pcontext =>
+  | pred_hole_params _ _ _ _ _ _ => []
+  | pred_hole_return pparams _ puinst pcontext =>
     inst_case_context pparams puinst pcontext
   end.
 
@@ -1348,20 +1352,21 @@ Definition closedn_context_hole k '((ctx1, decl, ctx2) : context_hole) : bool :=
 
 Definition closedn_predicate_hole k (p : predicate_hole) : bool :=
   match p with
-  | pred_hole_params params1 params2 puinst pcontext preturn =>
+  | pred_hole_params params1 params2 pindices puinst pcontext preturn =>
     [&& forallb (closedn k) params1,
         forallb (closedn k) params2,
+        forallb (closedn k) pindices,
         closedn_ctx (#|params1| + S #|params2|) pcontext &
         closedn (k + #|pcontext|) preturn]
-  | pred_hole_return pparams puinst pcontext =>
-    forallb (closedn k) pparams && closedn_ctx #|pparams| pcontext
+  | pred_hole_return pparams pindices puinst pcontext =>
+    [&& forallb (closedn k) pparams, forallb (closedn k) pindices & closedn_ctx #|pparams| pcontext]
   end.
 
 Definition predicate_hole_pars (p : predicate_hole) : nat :=
   match p with
-  | pred_hole_params params1 params2 puinst pcontext preturn =>
+  | pred_hole_params params1 params2 _ puinst pcontext preturn =>
     #|params1| + 1 + #|params2|
-  | pred_hole_return pparams puinst pcontext => #|pparams|
+  | pred_hole_return pparams _ puinst pcontext => #|pparams|
   end.
 
 Definition closedn_branches_hole k (pred : predicate term) '((brs1, br, brs2) : branches_hole) : bool :=
@@ -1433,8 +1438,8 @@ Definition stack_entry_choice (se : stack_entry) : choice :=
   | CoFix_app mfix idx args => app_r
   | CoFix (mfix1, def_hole_type _ _ _, _) idx => cofix_mfix_ty #|mfix1|
   | CoFix (mfix1, def_hole_body _ _ _, _) idx => cofix_mfix_bd #|mfix1|
-  | Case_pred ci (pred_hole_params pars1 _ _ _ _) c brs => case_par #|pars1|
-  | Case_pred ci (pred_hole_return _ _ _) c brs => case_preturn
+  | Case_pred ci (pred_hole_params pars1 _ _ _ _ _) c brs => case_par #|pars1|
+  | Case_pred ci (pred_hole_return _ _ _ _) c brs => case_preturn
   | Case_discr ci p brs => case_c
   | Case_branch ci p c (brs1, branch_hole_body _, brs2) => case_brsbody #|brs1|
   | Proj p => proj_c

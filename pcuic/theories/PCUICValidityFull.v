@@ -1,17 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Validity, in full: assembling the five global-head cases.
-
-    PCUICValidity.v proves ten of the sixteen cases of [typing_ind_env]
-    outright and parks the other five, exactly the rules whose conclusion type
-    is read off a global declaration, behind the single statement
-    [validity_global].  This file discharges [validity_global] from the five
-    cases proved separately, and so turns [validity_mod] into validity proper.
-
-    The induction is the one [no_global_head_no_decls] already uses: on the
-    typing derivation, with [head_global t] as a side condition, so that every
-    rule with a non-global head former is refuted by [discriminate] and only
-    the five, plus [type_Cumul], survive.  [type_Cumul] does not recurse: its
-    conclusion type is typed at a sort by its own premise. *)
+(** Assemble validity from the global-head cases and [validity_mod].
+   Constants, inductives, constructors, and cases use declaration lemmas;
+   [type_Proj] and [type_Cumul] carry sorting of their conclusion types.
+   Longer notes: [proof-commentary.md#pcuicvalidityfull]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -31,28 +22,9 @@ Implicit Types (cf : checker_flags).
 Section Assemble.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The five cases, each stated exactly as the corresponding typing rule
-    concludes.  They are proved in PCUICValidityDecl.v, PCUICValidityCtor.v,
-    PCUICValidityProj.v and PCUICValidityCase.v. *)
-
-(* [type_Const] and [type_Ind] are PROVED in PCUICValidityDecl.v, and
-   [type_Construct] in PCUICValidityCtor.v, so none of the three is a
-   hypothesis here. *)
-
-(** [type_Case] is reduced in PCUICValidityCase.v to one fact, the passage
-    from the rule's [ctx_inst] premise to a [spine_subst] for the case
-    predicate context, and that fact is PROVED, as
-    [PCUICCasePredicate.case_predicate_spine_subst].  So it is applied here
-    rather than assumed.
-
-    [type_Proj] is reduced in PCUICValidityProj.v to two facts.  One of them,
-    [ProjTypeStatement], is PROVED as [PCUICProjTypeValid.projection_type_valid]
-    and is likewise applied.  The other travels on.
-
-    There is no [hIndParams] hypothesis: [type_Proj] carries the typing of its
-    conclusion type, so its case below is [has_sort_isType] and the induction
-    needs nothing threaded through it.  [IndParamsStatement], and so
-    [telescope_chain_app_env], is not validity's residue. *)
+(** Use the declaration and case-spine validity lemmas. The projection case
+   reads its sorting directly from [type_Proj], so the assembly needs no
+   parameter-spine hypothesis. *)
 
 Theorem validity_global_of : validity_global Σ.
 Proof using wfΣ.
@@ -60,7 +32,7 @@ Proof using wfΣ.
   - (* type_Const, proved *) eapply validity_Const; eassumption.
   - (* type_Ind, proved *) eapply validity_Ind; eassumption.
   - (* type_Construct, proved *) eapply validity_Construct; eassumption.
-  - (* type_Case, PROVED *)
+  - (* Case validity from the predicate-spine substitution. *)
     eapply (validity_Case (@PCUICCasePredicate.case_predicate_spine_subst cf Σ wfΣ));
       try eassumption.
     eapply typing_wf_local; eassumption.
@@ -149,22 +121,9 @@ Qed.
 
 End EnvProp.
 
-(* ========================================================================== *)
-(** * What is left, and where                                                 *)
-(*                                                                            *)
-(*  Validity is a THEOREM above, so nothing in the development takes it as a   *)
-(*  hypothesis any more.  What a client can still need is the PROJECTION case  *)
-(*  on its own: [type_Proj] carries the typing of its conclusion type, so a    *)
-(*  file that BUILDS a projection typing rather than transporting one has to   *)
-(*  produce that typing.  [ValidityProjStatement] is exactly that, and it is    *)
-(*  PROVED, as [PCUICRecordEta.validity_proj_of_telescopes], from the two       *)
-(*  telescope facts (O10) already assumes, so nothing in the development        *)
-(*  assumes it.  The two bridges below are a SECOND route to it, through the    *)
-(*  parameter subslet [IndParamsStatement] and in turn the one application      *)
-(*  step down a telescope over a rigid codomain, [telescope_chain_app]; they    *)
-(*  are kept because they show how the statement relates to validity's own      *)
-(*  residue, not because anyone needs them.                                     *)
-(* ========================================================================== *)
+(* Constructing a new projection typing still requires sorting its result
+   type. The following bridges derive this from parameter substitutions;
+   [PCUICRecordEta] provides another route through record telescopes. *)
 
 Section FromAritySpine.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
@@ -182,7 +141,7 @@ Qed.
 
 End FromAritySpine.
 
-(** [IndParamsStatement] itself, which is what Conversion/PCUICAlgoConvSym.v
+(** [IndParamsStatement] itself, which is what Conversion/Legacy/PCUICAlgoConvSym.v
     takes, at the fact the development parks. *)
 Theorem ind_params_of_telescope_chain {cf : checker_flags} {Σ : global_env_ext}
   {wfΣ : wf Σ} (h : @telescope_chain_app_env cf) : @IndParamsStatement cf Σ.

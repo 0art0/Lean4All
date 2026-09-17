@@ -233,6 +233,7 @@ Proof.
     eapply All2i_All_mix_left in X5; tea. clear X6.
     intuition auto.
     + unfold test_predicate_k. simpl. rtoProp; intuition eauto.
+      { now rewrite H11. }
       rewrite (closedn_ctx_alpha X1).
       eapply closed_ind_predicate_context in X0; tea.
       rewrite (wf_predicate_length_pars H1).
@@ -762,9 +763,15 @@ Proof.
     apply auxt. simpl in clt. now move/andP: clt  => [clt cll].
     now move/andP: clt => [clt cll].
 
-  - red. move/andP: cl1 => /= [] /andP [] clpars clctx clret.
+  - red. move/andP: cl1 => /= [] /andP [] /andP [] clpars clinds clctx clret.
     repeat split.
     * revert clpars. generalize (pparams p).
+      fix auxl' 1.
+      destruct l; [constructor|]; cbn.
+      move=> /= /andP []. simpl. move=> /= clt cll.
+      constructor; [|apply auxl'].
+      apply auxt => //. now rewrite cll /=.
+    * revert clinds. generalize (pindices p).
       fix auxl' 1.
       destruct l; [constructor|]; cbn.
       move=> /= /andP []. simpl. move=> /= clt cll.
@@ -883,12 +890,16 @@ Proof.
     apply auxt. simpl in clt. now move/andP: clt  => [clt cll].
     now move/andP: clt => [clt cll].
 
-  - move/andP: cl1 => /= []/andP[] clpars clctx clret.
+  - move/andP: cl1 => /= []/andP[]/andP[] clpars clinds clctx clret.
     split.
     * revert clpars. generalize (pparams p).
       fix auxl' 1.
       case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; (constructor; [apply auxt|apply auxl']) => //.
-    * split; [|now apply auxt].
+    * split.
+      { revert clinds. generalize (pindices p).
+        fix auxl' 1.
+        case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; (constructor; [apply auxt|apply auxl']) => //. }
+      split; [|now apply auxt].
       move: clctx.
       clear -auxt.
       unfold onctx_k, ondecl.

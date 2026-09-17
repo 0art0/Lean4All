@@ -370,6 +370,7 @@ Qed.
 
 Definition eq_predicate (eq_term : term -> term -> Type) eq_universe p p' :=
   All2 eq_term p.(pparams) p'.(pparams) ×
+  All2 eq_term p.(pindices) p'.(pindices) ×
   cmp_universe_instance eq_universe p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   eq_term p.(preturn) p'.(preturn).
@@ -678,7 +679,7 @@ Polymorphic Instance eq_predicate_refl Re Ru :
 Proof.
   intros hre hru.
   intros p. unfold eq_predicate; intuition auto; try reflexivity.
-  eapply All2_same; reflexivity.
+  all: eapply All2_same; reflexivity.
 Qed.
 
 #[global]
@@ -717,8 +718,8 @@ Proof.
   all: try reflexivity.
   all: try solve [eapply All_All2 ; eauto].
   - unfold eq_predicate. solve_all.
-    2,3: reflexivity.
-    eapply All_All2; eauto.
+    3,4: reflexivity.
+    all: eapply All_All2; eauto.
   - unfold eq_branches, eq_branch.
     eapply All_All2; eauto.
     intros br [_ ?]; split; eauto. reflexivity.
@@ -773,9 +774,9 @@ Proof.
   ].
   - econstructor.
     apply All2_sym. solve_all.
-  - solve_all. destruct e as (r & ? & eq & ?).
+  - solve_all. destruct e as (r & ri & ? & eq & ?).
     econstructor; rewrite ?e; unfold eq_predicate, eq_branches, eq_branch in *; repeat split; eauto.
-    2,3: now symmetry.
+    3,4: now symmetry.
     all: eapply All2_sym; solve_all.
     apply All2_symP; solve_all. tc.
   - econstructor. unfold eq_mfixpoint in *.
@@ -827,7 +828,7 @@ Polymorphic Instance eq_predicate_trans Re Ru :
 Proof.
   intros hre hru.
   intros p. unfold eq_predicate; intuition auto; try now etransitivity.
-  eapply All2_trans; tea.
+  1-2: eapply All2_trans; tea.
   etransitivity; tea.
 Qed.
 
@@ -859,7 +860,7 @@ Proof.
     unfold eq_predicate, eq_branches, eq_branch in *.
     !!solve_all.
     econstructor; unfold eq_predicate, eq_branches, eq_branch in *; solve_all; eauto.
-    2: now etransitivity.
+    3: now etransitivity.
     all: eapply All2_trans'; tea; intros ??? [[IH]]; repeat split; eauto.
     * etransitivity; eassumption.
     * destruct p0, p1; etransitivity; eassumption.
@@ -1199,7 +1200,7 @@ Proof.
   induction u in n', v, n, k, e, pb |- * using term_forall_list_ind.
   all: dependent destruction e.
   all: try solve [cbn ; constructor ; try lih ; try assumption; solve_all].
-  - cbn. destruct e as (? & ? & e & ?).
+  - cbn. destruct e as (? & ? & ? & e & ?).
     constructor; unfold eq_predicate, eq_branches, eq_branch in *; simpl; !!solve_all.
     * rewrite -?(All2_length e).
       eapply hh; eauto.
@@ -1299,10 +1300,10 @@ Proof.
     + constructor.
   - cbn. constructor. solve_all.
   - cbn.
-    destruct e as (? & ? & e & ?).
+    destruct e as (? & ? & ? & e & ?).
     constructor ; unfold eq_predicate, eq_branches, eq_branch in *; simpl; try sih ; solve_all.
-    * rewrite -(All2_length e). eapply e2; eauto.
-    * rewrite (All2_length a0). now eapply b0.
+    * rewrite -(All2_length e). eapply b; eauto.
+    * rewrite (All2_length a2). now eapply b1.
   - cbn. constructor ; try sih ; eauto.
     pose proof (All2_length e). unfold eq_mfixpoint in *.
     solve_all. now rewrite H.
@@ -1907,6 +1908,7 @@ Proof.
     eapply cmp_global_instance_flip. 3:eauto. all:eauto.
   - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto.
     solve_all.
+    * apply All2_sym; solve_all.
     * apply All2_sym; solve_all.
     * eapply cmp_universe_instance_flip; eauto.
     * symmetry. solve_all.

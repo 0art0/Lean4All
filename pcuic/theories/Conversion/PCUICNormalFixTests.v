@@ -25,20 +25,21 @@ Lemma fix_application_normal_form mfix idx decl na A s sA S a nA narg nds :
   whne Σ Γ (tApp (tFix mfix idx) a) ->
   normal_derivation Σ (nj_mfix Γ (fix_context mfix) mfix nds) ->
   deep_normal Σ Γ a narg A nA sA ->
+  deep_type Σ (Γ ,, vass na A) (tSort s) (nfSort s) (Sort.super s) ->
   deep_type_whnf Σ Γ (tApp (tFix mfix idx) a)
-    (nfFix idx nds (nfCons narg nfNil)) s.
+    (nfFix idx nds (nfCons (nfArg na.(binder_relevance) nA (nfSort s) narg) nfNil)) s.
 Proof.
-  intros wfΓ ws hd ed hf hF wa hm ha.
+  intros wfΓ ws hd ed hf hF wa hm ha hs.
   pose proof (normal_derivation_source_typing _ ha) as harg.
   pose proof (type_App Σ Γ _ na A (tSort s) S a hF hf harg) as ht.
   assert (hSort : typing Σ Γ (tSort s) (tSort (Sort.super s)))
     by now apply type_Sort.
-  apply dn_type_neutral; [exact ht|exact wa|].
+  eapply dn_type_neutral with (S := Sort.super s); [exact ht|exact wa| |apply normal_sort_eqb_refl].
   change (normal_derivation Σ (nj_neutral Γ
-    (mkApps (tFix mfix idx) [a]) (nfFix idx nds (nfCons narg nfNil))
+    (mkApps (tFix mfix idx) [a]) (nfFix idx nds (nfCons (nfArg na.(binder_relevance) nA (nfSort s) narg) nfNil))
     (tSort s) (Sort.super s))).
   eapply dn_neutral_fix; [exact hd|exact ht|exact hSort|exact wa|exact hm|].
-  rewrite ed. eapply dn_spine_cons; [exact ha|apply dn_spine_nil].
+  rewrite ed. eapply dn_spine_cons; [exact ha|exact hs|apply dn_spine_nil].
 Qed.
 End FixSpine.
 
@@ -79,7 +80,8 @@ Definition overlap_application kn :=
   tApp (tFix [overlap_def kn] 0) (tConstruct (consistency_unit_ind kn) 0 []).
 Definition overlap_unit_form kn := nfInd (consistency_unit_ind kn) nfNil nfNil.
 Definition overlap_argument_form kn := nfProof (overlap_unit_form kn).
-Definition overlap_fix_form kn nds := nfFix 0 nds (nfCons (overlap_argument_form kn) nfNil).
+Definition overlap_fix_form kn nds :=
+  nfFix 0 nds (nfCons (nfArg Irrelevant (overlap_unit_form kn) (nfSort sProp) (overlap_argument_form kn)) nfNil).
 Definition overlap_app_form kn nds := nfApp (nfFix 0 nds nfNil)
   (overlap_unit_form kn) (nfSort sProp) (overlap_argument_form kn).
 
@@ -109,7 +111,7 @@ Proof.
     + exact (cumul_Refl typing Σ Γ Conv _ _ overlap_unit_typing).
   - change (deep_type_whnf Σ Γ (mkApps (tInd (consistency_unit_ind kn) []) [])
       (nfInd (consistency_unit_ind kn) (normal_instance []) nfNil) sProp).
-    eapply dn_type_ind; [exact hd|exact overlap_unit_typing|apply dn_spine_nil].
+    eapply dn_type_ind; [exact hd|exact overlap_unit_typing|apply normal_sort_eqb_refl|apply dn_spine_nil].
 Qed.
 
 Local Lemma overlap_unit_context :
@@ -189,7 +191,7 @@ Proof.
   eapply dn_type_red.
   - apply dn_red_type; [now apply type_Sort|apply dn_red_refl|apply dn_whnf_sort|].
     apply cumul_Refl. now apply type_Sort.
-  - apply dn_type_sort. now apply type_Sort.
+  - eapply dn_type_sort; [now apply type_Sort|apply normal_sort_eqb_refl].
 Qed.
 
 Local Lemma overlap_body_typing :
@@ -228,8 +230,10 @@ Proof.
   - change (deep_normal_whnf Σ Γ (mkApps (tInd (consistency_unit_ind kn) []) [])
       (nfInd (consistency_unit_ind kn) (normal_instance []) nfNil)
       (tSort sProp) (nfSort sProp) (Sort.super sProp)).
-    eapply dn_normal_ind; [exact hd|exact (overlap_unit_typing hd wfΓ)|exact hProp|].
-    apply dn_spine_nil.
+    eapply dn_normal_ind; [exact hd|exact (overlap_unit_typing hd wfΓ)| | |].
+    + eapply dn_type_sort; [exact hProp|apply normal_sort_eqb_refl].
+    + apply normal_sort_eqb_refl.
+    + apply dn_spine_nil.
   - reflexivity.
 Qed.
 End FiniteWitnesses.
@@ -257,6 +261,7 @@ Proof.
       (s1 := sProp) (s2 := Sort.super sProp).
     + exact hf.
     + exact hF.
+    + apply normal_sort_eqb_refl.
     + exact (overlap_unit_normal hd wfΓ).
     + exact (overlap_prop_normal wfA).
     + change (deep_normal Σ (Γ ,, vass consistency_unit_binder (overlap_unit kn))
@@ -312,6 +317,8 @@ Proof.
   - apply dn_normal_irrel.
     + exact (overlap_argument_typing hd wfΓ).
     + exact (overlap_unit_normal hd wfΓ).
+  - apply overlap_prop_normal. constructor; [exact wfΓ|].
+    exact (tt, existT _ sProp (overlap_unit_typing hd wfΓ, conj I eq_refl)).
 Qed.
 End NormalizationWitnesses.
 
@@ -355,7 +362,7 @@ Proof.
   { eapply dn_type_red.
     - apply dn_red_type; [exact hProp|apply dn_red_refl|apply dn_whnf_sort|].
       exact (cumul_Refl typing Σ _ Conv _ _ hProp).
-    - exact (dn_type_sort Σ _ _ _ hProp). }
+    - exact (dn_type_sort Σ _ _ _ hProp (normal_sort_eqb_refl _ _)). }
   assert (nfA : deep_type Σ [] (overlap_application kn) (overlap_fix_form kn nds) sProp).
   { eapply dn_type_red; [|exact nf].
     apply dn_red_type; [exact hA|apply dn_red_refl| |].
@@ -364,7 +371,7 @@ Proof.
   pose (nfP := nfProd Irrelevant (overlap_fix_form kn nds) (nfSort sProp)).
   assert (nPf : deep_type_whnf Σ [] (overlap_motive kn) nfP (Sort.super sProp)).
   { exact (dn_type_prod Σ [] consistency_unit_binder _ _ sProp (Sort.super sProp)
-      (Sort.super sProp) _ _ hP nfA nProp). }
+      (Sort.super sProp) _ _ hP (normal_sort_eqb_refl _ _) nfA nProp). }
   pose (d := consistency_unit_data hd wfΓ (overlap_motive kn) (Sort.super sProp)
     (overlap_branch kn) hP hb).
   pose proof (consistency_unit_guard_reduction hd wfΓ _ _ hP

@@ -4,14 +4,16 @@
 section 4.1 and Figure 4 of [Consolidating Equality in a Proof Irrelevant
 Universe](https://inria.hal.science/hal-05688985v1/document).
 `PCUICAlgoConvHybrid.v` now uses this presentation for algorithmic conversion.
-The structural soundness proof and a reduction-soundness route through deep
-normalization certificates are proved. The current soundness assembly still
-requires local test consistency and two record-telescope facts. Typing and
-conversion now use universe equality: the cumulativity counterexample that
-previously refuted local test consistency no longer applies. The separate
-fixpoint-application overlap is repaired by a guard on `dn_neutral_app`.
-General local test consistency, deep comparison correctness, and a certified
-total checker remain unfinished.
+`hybrid_coincidence` proves soundness and completeness under deep normalization,
+the stated telescope restrictions. Both record-telescope facts are proved.
+Test consistency follows from uniqueness of normal forms; deep comparison
+correctness and type-constructor injectivity are also proved under the stated
+assumptions. Typing and conversion use universe equality. A certified executable
+checker remains unfinished; see [PLAN.md](PLAN.md) for the current dependencies.
+The safe-checker directory now contains certified declaration-telescope checks,
+normal-form conversion verdicts, and expected-type checking after inference.
+These components still require normalization witnesses or a computational
+normalizer; the weak-head-first machine and inference are not implemented.
 
 For a typed irrelevant singleton match, `irrelevant_case_data` records the
 declaration, its unique constructor and branch, and the two sorted types:
@@ -105,6 +107,48 @@ as `type_Proj`; its earlier omission prevented reconstructing that rule's
 typing premise. The neutral theorem does not assert that every neutral's
 displayed sorting annotation is the sorting level of its inferred type.
 
+### Type-directed neutrals and uniqueness of normal forms (2026-09-17)
+
+The neutral judgment infers its type. `nj_neutral Γ t n A s` no longer
+takes `A` as an input: the rules read it off the head variable's or
+constant's declaration, the substituted codomain of an application, or the
+computed type of a projection, match or fixpoint application, and
+`dn_neutral_red` weak head reduces it. A neutral term is compared with its
+expected type through the normal forms of the two types
+(`dn_normal_neutral`), and a relevant match does the same for its
+scrutinee (`dn_neutral_case`). Spines record the normal forms of the
+binder's domain and codomain (`nfArg`), and every sort side condition is a
+`normal_sort_eqb` test. So a derivation is determined by its subject:
+[`PCUICNormalDet.normal_derivation_det`](pcuic/theories/Conversion/PCUICNormalDet.v)
+proves, by one induction, that normal forms and sorts are unique up to the
+comparators, that the inferred types of neutrals and the ends of spines are
+joinable by weak head reduction, that weak head normal forms do not step
+and that weak head reducts are unique. Test consistency is a corollary
+with no hypothesis (`irrelevant_case_test_consistent`).
+
+Two consequences are read off it in
+[`PCUICAlgoConvHybridInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v).
+`toConv` no longer needs Property 1: the recorded domain normal forms relate
+the two telescopes of a spine, and re-indexing of sorts is uniqueness. And
+completeness of the deep comparison of types
+(`deep_type_comparison_complete`) follows from the binary field, since a
+normalization of a type as a term at a sort is a normalization of it as a
+type with the same normal form (`deep_normal_sort_type`; for this
+`dn_type_neutral` leaves the sort index of the neutral judgment free).
+
+Normal forms do not move along a conversion of the context on the nose any
+more, since a neutral's type is read off the context. What moves is the
+weak head judgments (`WeakHeadMoveStatement`, proved as `weak_head_move`),
+because the test of an irrelevant match is stable under the move: soundness
+and completeness of the comparison decide it in both contexts
+(`irrel_test_move`, and `IrrelevantTestMoveStatement` for the legacy
+presentation). The completeness proof takes the move as a parameter.
+
+Property 1 itself, `DeepTypeCtorInjStatement`, is then derived
+(`deep_type_ctor_inj`): two convertible weak head normal types normalize to
+comparator equal normal forms, whose shapes agree, and `toConv` relates
+their components. `hybrid_coincidence` no longer takes it.
+
 ## Local match decision
 
 `decide_irrelevant_case` takes two **type** normalization witnesses and
@@ -113,11 +157,62 @@ computes a reducing or stuck outcome, with a derivation of that outcome.
 `DeepNormalizationIn.deep_type_normalization_in`. The class also supplies
 `deep_normalization_in` for a term with its typing and explicit type sorting;
 that operation returns both its normalized type and its normalized term.
-The class asserts existence of finite normalization derivations only; it
-does not assert their uniqueness or characterize declarative conversion.
-These functions decide the **new operational test**. Identifying it with
-the conversion premise of `cumul_iota_irrel` still requires soundness and
-completeness of equi-normalization.
+Its binary field, `deep_conv_normalization_in`, additionally supplies
+comparator-equal normal forms for declaratively convertible terms. This is
+stronger than termination alone; uniqueness is proved separately. Soundness
+and completeness of deep type comparison identify the operational test with
+the conversion premise of `cumul_iota_irrel`, under the assembly's assumptions.
+
+## Typing obligations supplied by normalization (2026-09-17)
+
+[`PCUICNormalCumulTyping.v`](pcuic/theories/Conversion/PCUICNormalCumulTyping.v)
+proves `deep_conv_right_typing`: a conversion from a typed term gives the
+right term the same type. Validity supplies the type's sort, binary
+normalization supplies the right term's normalization, and `deep_normal_typing`
+recovers its typing. This uses only `wf Σ` and `DeepNormalizationIn Σ`.
+
+Applying it to the declarative unfolding rules gives `deep_fix_rhs`,
+`deep_cofix_case_rhs` and `deep_cofix_proj_rhs`. `deep_conv_subst_proj`
+composes the existing parameter-substitution and projection-congruence
+lemmas. None of these proofs uses `cumul_typing_gaps` or coincidence.
+
+`deep_cumulSpec0_sorting` goes further: induction on conversion sorts its
+comparison type, using binary normalization to recover recursive endpoint
+typings when needed. `deep_cumulSpec0_typing` then recovers both endpoint
+typings for every conversion. The active consumers use `CumulTypingStatement`,
+and the final assembly supplies this theorem without a gap hypothesis.
+The stronger spine records and `cumul_typing_gaps_of_deep` remain available
+for legacy consumers.
+
+[`PCUICNormalRecord.v`](pcuic/theories/Conversion/PCUICNormalRecord.v) derives
+`ctor_param_telescope` from the typed parameter substitution and the
+constructor's declared shape. It uses the existing let-free parameter
+restriction. `deep_record_proj_telescope` proves the field walk from
+`on_projections` under the existing let-free constructor restriction. It
+identifies each instantiated stored projection type with the constructor domain
+at the preceding projections, and proves the final record type. Both telescope
+facts are supplied internally to coincidence. `hybrid_sound_closed` exposes
+soundness separately and needs no cofix type-shape hypothesis.
+
+The public proof dependencies can be inspected after building:
+
+```coq
+From MetaRocq.PCUIC.Conversion Require Import
+  PCUICNormalCumulTyping PCUICNormalRecord PCUICNormalDet PCUICAlgoConvHybridInversion.
+Check @deep_fix_rhs.
+Check @deep_cofix_case_rhs.
+Check @deep_cofix_proj_rhs.
+Check @deep_conv_subst_proj.
+Check @deep_cumulSpec0_typing.
+Check @deep_record_proj_telescope.
+Check @hybrid_sound_closed.
+Check @hybrid_coincidence.
+Check @deep_type_ctor_inj.
+Check @normal_derivation_det.
+Print Assumptions hybrid_coincidence.
+Print Assumptions deep_type_ctor_inj.
+Print Assumptions normal_derivation_det.
+```
 
 ## Determinism and weak-head uniqueness (2026-09-15)
 
@@ -173,12 +268,57 @@ Together with the new uniqueness theorem they give
 `irrelevant_case_test_consistent_same_indices`. Both allow arbitrary
 normalization witnesses and different sorting levels.
 
-**The general `IrrelevantCaseTestConsistent` theorem remains open.** The
-new results do not transport the test between different `ic_indices`, and
-they retain the distinguished `ProofUnit` declaration premise. Neither
-restriction has been added to the original definition or hidden in the
-normalization assumption. The soundness assembly still takes the original
-general test-consistency premise.
+The two restrictions of these results, identical `ic_indices` and the
+distinguished `ProofUnit` declaration, are both lifted below (2026-09-17).
+
+### Test consistency proved (2026-09-17)
+
+`IrrelevantCaseTestConsistent` is now a theorem,
+[`PCUICCaseDiscriminator.irrelevant_case_test_consistent_of`](pcuic/theories/Conversion/PCUICCaseDiscriminator.v),
+from the let-free telescopes (`ind_telescope_let_free`,
+`ctor_args_let_free`) and Property 1 (`DeepTypeCtorInjStatement`). It
+assumes neither `DeepNormalizationIn` nor any distinguished declaration, and
+`hybrid_coincidence` no longer takes it as a hypothesis. (Since the neutral
+judgment became type directed, the same statement is a corollary of
+uniqueness of normal forms with no hypothesis at all,
+`PCUICNormalDet.irrelevant_case_test_consistent`; the route below is kept.)
+
+The proof has three parts.
+
+1. *The indices are in the syntax.* Since the predicate carries `pindices`,
+   tied by `type_Case` to the indices of the scrutinee's type, two
+   derivations of one match compare the same two types in the same context
+   (`irrelevant_case_left_unique` with `ic_pindices`). What is left is
+   uniqueness of the deep normal forms of one type, in the branch context.
+2. *Renaming stability*
+   ([`PCUICNormalRename.v`](pcuic/theories/Conversion/PCUICNormalRename.v)).
+   A normalization derivation moves along an injective renaming that keeps
+   assumptions assumptions, and its normal form is renamed accordingly
+   (`normal_derivation_rename`); injective renamings preserve
+   `normal_form_eqb` (`rename_nf_eqb`), so the tests of irrelevant matches
+   keep their outcome. Weakening is the instance used
+   (`deep_type_lift`, `whred_lift`). This needed `dn_iota` to type the whole
+   match, since renaming commutes with `iota_red` only on branch contexts
+   closed over the parameters.
+3. *The discriminator on the match's own scrutinee*
+   ([`PCUICCaseDiscriminator.v`](pcuic/theories/Conversion/PCUICCaseDiscriminator.v)).
+   In any extension `Γ ,,, Ξ` of the match's context, the lifted scrutinee
+   is matched again with the constant motive `T` and the constant branch
+   `lift0 m b` for `b : T`. Both compared types of the new match are lambda
+   telescopes over a constant body applied to a spine: the result type by
+   `case_predicate_spine_subst`, the branch type by the new
+   [`PCUICBranchSpine.branch_type_spine_subst`](pcuic/theories/Conversion/PCUICBranchSpine.v),
+   which is upstream's `wf_case_branch_type` restated over the typed
+   conversion for let-free telescopes (the branch context supplies a
+   substitution for the declaration's own context: its variables, the lifted
+   parameters and the inductive bodies). `beta_telescope` reduces both to the
+   lifted `T`, so with two distinct normal forms of `T` the match is neutral
+   (`disc_whne`), while declarative iota equates it to `b` (`disc_conv`),
+   and the reduct is `b` because the branch context is let-free
+   (`disc_reduct`). The two uniqueness lemmas then follow the `ProofUnit`
+   argument verbatim, with the scrutinee's irrelevant inductive type in
+   place of `ProofUnit` as the inhabitant of `A -> s₀`
+   (`deep_type_unique_disc`).
 
 ### Non-cumulative typing and conversion (2026-09-15)
 
@@ -228,8 +368,8 @@ conversion between unequal universes, for either legacy problem tag.
 
 This removes the exhibited cumulativity obstruction. The separate fixpoint
 application overlap described below is also repaired. General
-`IrrelevantCaseTestConsistent` remains an explicit, unproved premise of the
-no-step and soundness assemblies.
+`IrrelevantCaseTestConsistent` was at that point an explicit premise of the
+no-step and soundness assemblies; it is proved above (2026-09-17).
 
 ### Fixpoint spine normalization (2026-09-15)
 
@@ -279,9 +419,9 @@ comparison correctness, or test consistency. Global well-formedness supplies
 the fixpoint typing from its declared body, including the guard-checker
 premise.
 
-This repair excludes the exhibited alternative normalization. It does not
-claim general uniqueness of deep normal forms or discharge
-`IrrelevantCaseTestConsistent` for all cases.
+This repair excludes the exhibited alternative normalization. It does not by
+itself claim general uniqueness of deep normal forms; that is the theorem of
+the 2026-09-17 section above.
 
 [`PCUICNormalFormEquality.v`](pcuic/theories/Conversion/PCUICNormalFormEquality.v)
 proves symmetry and transitivity of the finite comparator, making
@@ -378,7 +518,7 @@ specification of an algorithm, not yet an executable total conversion checker.
 
 ### Soundness through term normalization certificates (2026-09-15)
 
-The shortest current assembly is
+This earlier assembly is
 [`hybrid_sound_from_normalization`](pcuic/theories/Conversion/PCUICAlgoConvHybridNormalization.v).
 It handles both `Conv` and `Cumul`, with these explicit premises:
 
@@ -386,9 +526,9 @@ It handles both `Conv` and `Cumul`, with these explicit premises:
 | --- | --- |
 | `wf Σ` | Ambient well-formedness. |
 | `DeepNormalizationIn Σ` | Intended normalization assumption, unchanged. |
-| `IrrelevantCaseTestConsistent Σ` | Open: repeated tests of one match must agree, including different typing data. The exhibited cumulativity and fixpoint-spine obstructions are repaired. |
-| `ctor_param_telescope` | Open: construct the typed parameter walk through the constructor declaration. |
-| `record_proj_telescope` | Open: identify the remaining constructor telescope with the instantiated projection types. |
+| `IrrelevantCaseTestConsistent Σ` | Proved (2026-09-17) with no hypothesis, as a corollary of uniqueness of normal forms: `PCUICNormalDet.irrelevant_case_test_consistent`; the earlier route through the discriminator match and Property 1 is `PCUICCaseDiscriminator.irrelevant_case_test_consistent_of`. |
+| `ctor_param_telescope` | Proved by `deep_ctor_param_telescope` under let-free parameters (2026-09-17). |
+| `record_proj_telescope` | Proved by `deep_record_proj_telescope` under the stated let-free restrictions (2026-09-17). |
 
 [`PCUICNormalReductionSound.v`](pcuic/theories/Conversion/PCUICNormalReductionSound.v)
 proves `deep_normal_term_certificate`: an inhabitant's deep normalization
@@ -487,9 +627,16 @@ The assembled `hybrid_sound_from_residues` theorem no longer takes
 | `ctor_param_telescope` | Constructor parameters are typed along the declared parameter telescope. |
 | `record_proj_telescope` | The remaining constructor telescope has the instantiated projection types and ends at the record type. |
 
-Thus **general soundness is still conditional**. These are theorem
-parameters, not newly postulated axioms. They have not been reduced to just
-the intended normalization and type-constructor injectivity assumptions.
+The first three premises are now discharged together in
+[`PCUICAlgoConvHybridInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v)
+as `hybrid_head_sound_closed`: `DeepTypeComparisonSound` is the type part of
+`normal_derivation_to_conv`, beta follows from `chain_tProd_inj_deep`, and the
+irrelevant iota residue, restated as `iota_irrel_indices_case` so that it also
+receives the match's own side conditions, is `iota_irrel_indices_case_deep`
+from uniqueness of types. So head-step soundness rests on normalization,
+the typing gaps and the let-free telescopes (Property 1 and test consistency
+are derived, see "Type-directed neutrals"); the
+two record telescopes remain parameters of general soundness.
 No legacy algorithmic soundness, completeness or type-independence theorem
 is assumed for the new algorithm; declarative typing/conversion helpers are
 reused.
@@ -685,8 +832,33 @@ to the original match when the declarative guard holds. It uses deep comparison
 completeness and the expansion lemma's raw-step soundness hypothesis; typing
 of the reduct remains an explicit premise pending subject reduction. These
 are completeness **clauses**, not a full `cumulSpec0 -> hybrid_conv_check`
-theorem. General reflexivity, symmetry, transitivity, type transport and
-congruence completeness still need proofs.
+theorem.
+
+The full theorem is in
+[`PCUICAlgoConvHybridCompleteness.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridCompleteness.v):
+`hybrid_complete` proves `cumulSpec0 -> hybrid_conv_check` by induction over
+the deep normalization derivation of the left side, following Lennon-Bertrand
+(FSCD 2025). It needs no separate reflexivity, symmetry or transitivity of
+the algorithm. The movement of match contexts along a predicate conversion is
+proved there (`case_contexts_conv`).
+
+[`PCUICAlgoConvHybridInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v)
+proves the inversion properties 4 and 7 of that paper from normalization and
+states `hybrid_coincidence`, which pairs completeness with soundness. For this
+`DeepNormalizationIn` has a binary field, `deep_conv_normalization_in`: the two
+sides of a declarative conversion normalize to normal forms equal under
+`normal_form_eqb` (the artifact's `DeclToDn`). The converse direction, the
+artifact's `toConv`, is proved as `normal_derivation_to_conv`: two derivations
+with equal normal forms have declaratively related subjects, in any context
+the left one is below, without Property 1 or uniqueness of types (see
+"Type-directed neutrals" below). The remaining
+hypotheses of `hybrid_coincidence` are named in `TO_REVIEW.md` (section 1-):
+normalization, the typing gaps, and let-free and record telescopes; Property 1
+is derived (`deep_type_ctor_inj`). Uniqueness of
+types (`DeepTypeAgree`, `DeepProofAgree`) is proved in
+[`PCUICDeepTypeJoin.v`](pcuic/theories/Conversion/PCUICDeepTypeJoin.v), which
+instantiates the chain statements of `PCUICTypeJoin.v` with deep weak head
+normal forms.
 
 No new axiom or admitted proof is introduced. `Print Assumptions` reports
 inherited Rocq primitive assumptions, `guard_checking`, and, for proofs using
@@ -717,8 +889,12 @@ In particular, the next metatheory step must address:
 3. Stability under **injective** renamings: identifying variables may turn
    unequal normal forms into equal ones, so arbitrary-renaming stability is
    false for the stuck-match test.
-4. Completeness relative to declarative conversion and the intended
-   normalization/injectivity assumptions.
+4. Property 1 (`DeepTypeCtorInjStatement`) is derived from the binary
+   field (`deep_type_ctor_inj`): the spines record their domain and
+   codomain type normal forms and `toConv` does not use it. The remaining
+   hypotheses of `hybrid_coincidence` are normalization, the typing gaps
+   and the let-free and record telescopes.
+   `HybridHeadSound` is proved as `hybrid_head_sound_closed`.
 5. Migration of progress, total checking, and the remaining injectivity
    consequences off the legacy presentation. The generic spine traverses
    lets now; older substitution lemmas restricted to assumption contexts
@@ -826,7 +1002,8 @@ revised `type_Cumul`, `cumul_Cumul`, and `cumul_Sort` signatures, the
 `cumulSpec0_change_pb` proof, both conversion regressions, and
 `hybrid_sound_from_normalization`. The signature and global-assumption checks
 confirm that no new axiom or admission was introduced; the general
-`IrrelevantCaseTestConsistent` premise remains explicit.
+`IrrelevantCaseTestConsistent` premise was explicit at that point and is
+proved since 2026-09-17.
 
 The fixpoint-spine repair is checked by the full repository build and a
 compiler signature/assumption audit of `dn_neutral_app`,

@@ -14,6 +14,38 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Derive Signature for normal_derivation.
 
+(** Irrelevant-iota transport at the match's own typing data. This retains the
+   predicate side conditions and return typing needed to derive it from type
+   agreement. Longer notes:
+   [proof-commentary.md#pcuicalgoconvhybridreduction]. *)
+Definition iota_irrel_indices_case {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ ci mdecl idecl cdecl p br c ind1 ind2 ps s,
+    let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+      ind2 predctx ->
+    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ ind1) ->
+    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ ind2) ->
+    is_irrelevant typing Σ Γ
+      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ ind1)) ->
+    cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+      (lift0 #|cbty.1| (mkApps ptm (ind1 ++ [c]))) cbty.2 (tSort s) ->
+    (is_irrelevant typing Σ Γ
+       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ ind2))
+     × ∑ s', cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+               (lift0 #|cbty.1| (mkApps ptm (ind2 ++ [c]))) cbty.2 (tSort s')).
+
+Lemma iota_irrel_indices_case_of_independent {cf : checker_flags} {Σ : global_env_ext} :
+  iota_irrel_indices_independent Σ -> iota_irrel_indices_case Σ.
+Proof.
+  intros h Γ ci mdecl idecl cdecl p br c ind1 ind2 ps s predctx ptm cbty
+    _ _ _ hc1 hc2 hirr hconv.
+  exact (h Γ ci mdecl idecl cdecl p br c ind1 ind2 s hc1 hc2 hirr hconv).
+Qed.
+
 (** Raw-step soundness by induction on typing. Unlike the legacy proof,
     irrelevant iota works at any proof scrutinee and uses the deep type test.
     The remaining premises are stated individually; this theorem does not
@@ -21,13 +53,13 @@ Derive Signature for normal_derivation.
 Lemma hybrid_head_sound_gen {cf : checker_flags} Σ Γ t A :
   Σ ;;; Γ |- t : A ->
   wf Σ -> beta_obligation Σ ->
-  iota_irrel_indices_independent Σ -> DeepTypeComparisonSound Σ ->
+  iota_irrel_indices_case Σ -> DeepTypeComparisonSound Σ ->
   forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A.
 Proof.
   intro ht. revert Σ Γ t A ht.
   refine (typing_rect _ (fun Σ Γ t A _ =>
     wf Σ -> beta_obligation Σ ->
-    iota_irrel_indices_independent Σ -> DeepTypeComparisonSound Σ ->
+    iota_irrel_indices_case Σ -> DeepTypeComparisonSound Σ ->
     forall v, whred1 Σ Γ t v -> Σ ;;; Γ ⊢ t ≤S[Conv] v : A)
     _ _ _ _ _ _ _ _ _ _ _ _ _ _).
 
@@ -128,7 +160,7 @@ Proof.
       rewrite ei in helim, hone.
       rewrite em ei.
       destruct (hirrel Γ ci mdecl idecl (ic_cdecl d) p (ic_branch d) c
-        (ic_indices d) indices (ic_sort d) hscr hc hirr hguard)
+        (ic_indices d) indices ps (ic_sort d) hd hside hret hscr hc hirr hguard)
         as [ii' [s' cc']].
       eapply cumul_iota_irrel; try eassumption.
       rewrite hone. reflexivity.
@@ -222,7 +254,8 @@ Theorem hybrid_head_sound {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf 
     (hdeep : DeepTypeComparisonSound Σ) : HybridHeadSound Σ.
 Proof.
   intros Γ t u A ht hr.
-  exact (hybrid_head_sound_gen Σ Γ t A ht wfΣ hbeta hirrel hdeep u hr).
+  exact (hybrid_head_sound_gen Σ Γ t A ht wfΣ hbeta
+           (iota_irrel_indices_case_of_independent hirrel) hdeep u hr).
 Qed.
 
 (** Assembled soundness of hybrid checking, with no [HybridHeadSound],
@@ -234,11 +267,12 @@ Theorem hybrid_sound_from_residues {cf : checker_flags} {Σ : global_env_ext} {w
     (hirrel : iota_irrel_indices_independent Σ)
     (hdeep : DeepTypeComparisonSound Σ)
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
+    (hRetype : SpecRetypeStatement Σ)
     Γ pb t u A :
   hybrid_conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof.
   exact (hybrid_impl_spec (hybrid_head_sound hbeta hirrel hdeep)
-    hParams hProjs Γ pb t u A).
+    hParams hProjs hRetype Γ pb t u A).
 Qed.
 
 (** Beta is now supplied by product-path injectivity. This assembly states
@@ -260,11 +294,12 @@ Theorem hybrid_sound_from_product_paths {cf : checker_flags}
     (hirrel : iota_irrel_indices_independent Σ)
     (hdeep : DeepTypeComparisonSound Σ)
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
+    (hRetype : SpecRetypeStatement Σ)
     Γ pb t u A :
   hybrid_conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof.
   exact (hybrid_impl_spec (hybrid_head_sound_from_product_paths hPi hirrel hdeep)
-    hParams hProjs Γ pb t u A).
+    hParams hProjs hRetype Γ pb t u A).
 Qed.
 
 (** Unlike a generic raw-step expansion, beta now supplies the reduct's

@@ -216,9 +216,10 @@ Proof.
     { now eapply reflect_prop_list. }
   - destruct (eqb_spec ind indn); t => /=.
     destruct (eqb_spec (puinst p) (puinst p0)); t'.
-    destruct X as [? []]. red in X0.
+    destruct X as [? [ai []]]. red in X0.
     destruct (r (preturn p0)); t'.
     case: (reflect_prop_list (l':= pparams p0) a); t'.
+    case: (reflect_prop_list (l':= pindices p0) ai); t'.
     case: (reflect_prop_list (l:=l) (l' := brs)); t'.
     { eapply All_impl; tea; cbv beta. intros [bctx bbody] [].
       intros [bctx' bbody']; cbn in *.
@@ -266,7 +267,8 @@ Instance EqDec_term : EqDec term := ReflectEq_EqDec _.
 Instance eqb_ctx : ReflectEq context := _.
 
 Definition eqb_predicate (p p' : predicate term) : bool :=
-  eqb (p.(pparams), p.(puinst), p.(pcontext), p.(preturn)) (p'.(pparams), p'.(puinst), p'.(pcontext), p'.(preturn)).
+  eqb (p.(pparams), p.(pindices), p.(puinst), p.(pcontext), p.(preturn))
+    (p'.(pparams), p'.(pindices), p'.(puinst), p'.(pcontext), p'.(preturn)).
 
 #[program,global]
 Instance reflect_eq_predicate : ReflectEq (predicate term) :=

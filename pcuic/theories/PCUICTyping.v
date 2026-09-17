@@ -141,17 +141,9 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
     #|args| = ind_npars mdecl ->
-    (* PARANOID, exactly as [type_App] carries [tProd na A B : tSort s].  The
-       conclusion type is read off the declaration and substituted with the
-       scrutinee and the reversed parameter spine, and no other premise types
-       it.  Carrying it makes VALIDITY a theorem of this branch outright: it
-       was the ONE case of [PCUICValidityFull.validity_global_of] that was not
-       proved, and the fact it was parked behind, [IndParamsStatement] and so
-       [telescope_chain_app_env], was the last assumption every file of
-       Conversion/ carried.  What saturating the rule does and does not buy:
-       the parked fact is admissible, so the relation is unchanged in the
-       metatheory, but on this branch the debt moves from "validity is
-       conditional" to "the rule carries what a checker can compute". *)
+    (* Require a sort for the instantiated projection type. The other
+       premises do not provide one, and validity needs it for this typing
+       rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     Σ ;;; Γ |- tProj p c : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
@@ -585,15 +577,9 @@ Proof.
   - apply IHa. intros. eapply (X _ p0); simpl; lia.
 Qed.
 
-(** *** An induction principle ensuring the Σ declarations enjoy the same properties.
-    Also theads the well-formedness of the local context and the induction principle for it,
-    and gives the right induction hypothesis on typing judgments in application spines,
-    fix and cofix blocks. This general version allows to get the induction hypothesis on
-    any subderivation of the head of applications.
-
-    The specialized version `typing_ind_env` below is the one used in general, with
-    no special case for applications.
- *)
+(** This induction principle supplies hypotheses for global declarations,
+   local contexts, and application spines. Use the specialized
+   [typing_ind_env] below when application heads need no separate treatment. *)
 
 Lemma typing_ind_env_app_size `{cf : checker_flags} :
  forall (P : global_env_ext -> context -> term -> term -> Type)
@@ -699,6 +685,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
           (Prop_conj typing P Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2) ×
           (Prop_conj typing P Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps)))) 0 idecl.(ind_ctors) brs ->
         idecl.(ind_projs) = [] ->
+        p.(pindices) = indices ->
         P Σ Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
@@ -1148,6 +1135,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
           Prop_conj typing P Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2 ×
           Prop_conj typing P Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps))) 0 idecl.(ind_ctors) brs ->
       idecl.(ind_projs) = [] ->
+      p.(pindices) = indices ->
       P Σ Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u

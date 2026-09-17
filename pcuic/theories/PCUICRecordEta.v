@@ -1,152 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Record eta as a TYPING fact, and the shape of a constructor spine.
-
-    Two independent items.  Sections 1 to 3 are about (O10) of
-    Conversion/PCUICAlgoConv.v, section 4 about (O4); they share nothing but
-    this file.
-
-    ** (O10)'s [record_eta_typing]
-
-    [Conversion/PCUICAlgoConvSound.v] proves the open statement (O10),
-    [EtaRecordPairwiseStatement], modulo two hypotheses.  This file closes as
-    much of the second of them,
-
-      [record_eta_typing Σ := forall Γ p mdecl idecl cdecl pdecl univ args w,
-         declared_projection Σ p mdecl idecl cdecl pdecl ->
-         #|args| = mdecl.(ind_npars) ->
-         Σ ;;; Γ |- w : mkApps (tInd p.(proj_ind) univ) args ->
-         Σ ;;; Γ |- mkApps (tConstruct p.(proj_ind) 0 univ)
-               (args ++ mapi (fun i _ => tProj (mkProjection p.(proj_ind)
-                                                  mdecl.(ind_npars) i) w)
-                         idecl.(ind_projs))
-           : mkApps (tInd p.(proj_ind) univ) args],
-
-    as this branch allows, and states the rest as two [Context] hypotheses.
-    The statement is imported verbatim from [Conversion/PCUICAlgoConvSound.v]
-    and discharged as [record_eta_typing_of], so it plugs straight into
-    [record_eta_spine].
-
-    ** What the proof needs, and how it is split
-
-    The term whose typing is asked for is one application spine, so the proof
-    is: type the head, type every argument, and walk down the head's type.
-    Section 1 sets up that walk.  [prod_telescope Γ T l tys U] is the purely
-    structural relation "the type [T], applied to the arguments [l], arrives
-    at [U], and the domain each argument is consumed at is the corresponding
-    entry of [tys]".  It has three constructors, and only [tProd] consumes an
-    argument: a [tLetIn] is zeta-unfolded without consuming one, which is
-    what makes the relation match [it_mkProd_or_LetIn] over a parameter
-    context that has let-ins.  This is upstream's [typing_spine] of
-    PCUICSpine.v with two differences: the argument typings are pulled OUT of
-    the relation into a separate [All2], which is what lets the projection
-    half below be proved here rather than assumed, and the cumulativity step
-    is dropped, which makes [U] a function of [T] and [l] (see the note on
-    [hRecordProjTelescope]).  The zeta-unfolding constructor carries the two
-    typing premises that [cumul_zeta] asks for, since a [tLetIn] type is
-    passed through by [type_Cumul] and there is no inversion for typing on
-    this branch to recover them from.
-
-    [type_mkApps_telescope] is then [type_App] iterated, and it is proved
-    here.  Its one non-structural ingredient is the "paranoid" premise of
-    [type_App], the sorting of the product being eliminated, which comes from
-    validity; validity is conditional on this branch, so [validity_global] is
-    a section hypothesis exactly as it is in (O2) of
-    [Conversion/PCUICAlgoConvSound.v].
-
-    Section 2 proves the projection half of the argument list outright: the
-    [i]th argument after the parameters is [tProj (mkProjection ind npars i) w],
-    the [i]th declared projection of [idecl] is [pd], and [type_Proj] types
-    the former at [subst0 (w :: List.rev args) pd.(proj_type)@[univ]], which
-    is the [i]th entry of the expected telescope.  Nothing is assumed for
-    this: [declared_projection] at index [i] follows from
-    [declared_projection] at [p] and [nth_error idecl.(ind_projs) i], and the
-    premise [#|args| = ind_npars mdecl] is the one [type_Proj] itself wants.
-
-    Section 3 assembles.  The head is typed by [type_Construct], whose
-    [declared_constructor] premise is the first component of
-    [declared_projection] and whose [consistent_instance_ext] premise comes
-    from [ind_spine_inversion], the companion hypothesis of (O10).
-
-    ** What is left
-
-    Two hypotheses, both about the shape of the record constructor's type,
-    and neither mentioning the eta-expanded term:
-
-    - [hCtorParamTelescope]: the parameters [args] walk
-      [type_of_constructor mdecl cdecl (ind, 0) univ] down to some [T], and
-      each of them is typed at the domain it is consumed at.  Upstream this
-      is the parameter half of the constructor's arity spine, reached through
-      [PCUICArities.v] and [PCUICSpine.v]; its typing half is what
-      [PCUICInductives.isType_mkApps_Ind_inv] gives, in the same form
-      [PCUICValidityProj.v] assumes as [hIndParams].
-
-    - [hRecordProjTelescope]: what is left of the constructor's type after
-      the parameters is exactly the telescope of the projection types, and it
-      ends at the record type [mkApps (tInd ind univ) args].  This is the
-      content of the [on_projections] invariant of a record declaration, and
-      upstream it is [PCUICInductives.declared_projections], an [Alli]
-      induction over [ind_projs] rebuilding the single constructor's argument
-      context one projection at a time; every step of it goes through
-      [PCUICSpine.v].  It is also the only place [ind_indices idecl = []] and
-      [#|ind_projs| = context_assumptions (cstr_args cdecl)] would be used.
-
-    [hRecordProjTelescope] quantifies over the [T] the parameters arrive at,
-    rather than taking it from [hCtorParamTelescope]'s existential.  That is
-    not a strengthening: [prod_telescope] has no cumulativity step, so at
-    every step the head of the type decides which constructor applies, and
-    [T] is determined by the constructor type and [args].
-
-    ** (O4)'s [hConstr], separately
-
-    Section 4 has nothing to do with the above; it is the other half of this
-    file.  Conversion/PCUICTypeShape.v reduces [hConstr] of
-    Conversion/PCUICAlgoConvType.v ("a constructor spine is not a type") to
-    [no_ctor_spine_type_at_sort], and that to the PAIR
-    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv].  Section 4
-    replaces the pair by ONE hypothesis, [arity_reach_not_sort], and proves
-    that the pair implies it, so nothing is strengthened.
-
-    The observation is that the second of the two is only needed because
-    [ind_arity_upto] closes a telescope over an inductive spine under
-    conversion CHAINS and nothing else, so the [type_App] move of a
-    constructor spine has to be performed from outside, by taking apart a
-    [tProd] a chain happened to end at: that is an injectivity statement, and
-    it is where the difficulty of [ind_arity_upto_tProd_inv] comes from.
-    Putting that move inside the closure instead removes it.
-    [arity_reach Γ T] is the closure of the telescopes over an inductive spine
-    under exactly the two moves the rules make, conversion and instantiation
-    of a head product, and the three constructors of [ctor_spine_type] map one
-    to one onto its three constructors, so
-    [ctor_spine_type_arity_reach] is a three-line induction.
-
-    Two further points, both of which only weaken the assumption:
-
-    - the conversion step of [arity_reach] keeps the SORT type index that
-      [ct_conv] carries, where [cstep] of Conversion/PCUICSortRelevance.v
-      allows an arbitrary one.  Both sides of a step are therefore types;
-
-    - the base case is the bare SHAPE [it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l)],
-      with no declaration attached, exactly as [ind_arity] has it.  This is
-      the one place where the family is larger than [ctor_spine_type] itself,
-      and it is what makes the residue a statement about syntax and
-      conversion rather than about typing.
-
-    [arity_reach_not_sort] is PROVED, in PCUICInjectivity.v as
-    [arity_reach_not_sort_of_inj], from the injectivity of the type
-    constructors, Property 1 of Meven Lennon-Bertrand's "What Does It Take
-    to Certify a Conversion Checker?" (FSCD 2025).  It stays a
-    hypothesis here because that file is downstream of this one.
-
-    What that proof needs is an inversion of [cumulSpec0] at a right-hand
-    side [tSort S], against which [cumul_Sym], [cumul_Trans] and every
-    reduction rule whose contractum may be a sort can fire.  The injectivity
-    assumption IS that inversion, restricted to two weak head NORMAL forms,
-    and the restriction is what makes it assumable: a redex is not a normal
-    form, so those rules cannot fire.  What section 4 buys is what makes the
-    proof short: one statement instead of two, without the injectivity of
-    [tProd].
-
-    Nothing here is admitted and this file declares no axiom. *)
+(** Typing of record eta expansions from constructor and projection
+   telescopes. The file also tracks constructor-spine types through
+   conversion chains, reducing exclusion of sort types to
+   [arity_reach_not_sort]. Longer notes:
+   [proof-commentary.md#pcuicrecordeta]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -169,20 +26,9 @@ Implicit Types (cf : checker_flags).
 Section RecordEta.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(* ========================================================================== *)
-(** * 1. Walking down the type of an application spine                        *)
-(* ========================================================================== *)
-
-(** [prod_telescope Γ T l tys U]: applying a term of type [T] to the arguments
-    [l] lands at type [U], and [tys] lists, in order, the domain each argument
-    of [l] has to be typed at.  Only [tProd] consumes an argument; a [tLetIn]
-    is unfolded and consumes none, so the relation follows an
-    [it_mkProd_or_LetIn] over a context with let-ins.
-
-    The argument typings are deliberately NOT part of the relation: they are
-    supplied separately, as an [All2] against [tys], by
-    [type_mkApps_telescope].  That is what lets section 2 prove the
-    projection half of the spine while section 3 only assumes its shape. *)
+(* [prod_telescope] records argument domains and the residual type. Products
+   consume arguments; lets unfold without consuming one. Argument typings are
+   supplied separately against the recorded domains. *)
 Inductive prod_telescope (Γ : context) : term -> list term -> list term -> term -> Type :=
 | pt_nil T : prod_telescope Γ T [] [] T
 
@@ -214,21 +60,9 @@ Proof using Type.
   - econstructor; [exact hj|exact ht|]. now apply IH.
 Qed.
 
-(** The two facts about the shape of the record constructor's type that this
-    file does NOT prove, each as a NAMED statement so that a client can refer
-    to it, in the style of [record_eta_typing] of
-    Conversion/PCUICAlgoConvSound.v.  They are taken as section hypotheses
-    below under the names [hCtorParamTelescope] and [hRecordProjTelescope],
-    which is how the header comment refers to them.  They cannot be stated
-    before the section because [prod_telescope] is a section-local inductive
-    and so does not fix its [Σ] once it is discharged.
-
-    [ctor_param_telescope]: the parameters [args] walk the constructor's type
-    down to some [T], each typed at the domain it is consumed at.  Upstream
-    this is the parameter part of the constructor's arity spine
-    (PCUICArities.v, PCUICSpine.v), whose typing half is
-    [PCUICInductives.isType_mkApps_Ind_inv]; PCUICValidityProj.v assumes the
-    latter in its own form, as [hIndParams]. *)
+(** The parameter telescope consumes record parameters at their declared
+   types. The projection telescope then types the fields used by the eta
+   expansion; both are explicit section dependencies. *)
 Definition ctor_param_telescope : Type :=
   forall Γ p mdecl idecl cdecl pdecl univ args w,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -239,16 +73,8 @@ Definition ctor_param_telescope : Type :=
         args ptys T
       × All2 (fun a A => Σ ;;; Γ |- a : A) args ptys.
 
-(** [record_proj_telescope]: what is left of the constructor's type after the
-    parameters is exactly the telescope of the stored projection types,
-    instantiated at the record value [w], and it ends at the record type.
-    This is the [on_projections] invariant of a record declaration; upstream
-    it is [PCUICInductives.declared_projections].
-
-    [T] is quantified rather than taken from [ctor_param_telescope]: since
-    [prod_telescope] has no cumulativity step, the head of the type decides
-    which of its three constructors applies at each step, so [T] is a function
-    of the constructor's type and [args] and the two forms are equivalent. *)
+(** After parameters, constructor domains match the stored projection types.
+   Quantifying the residual [T] lets callers reuse their parameter walk. *)
 Definition record_proj_telescope : Type :=
   forall Γ p mdecl idecl cdecl pdecl univ args w ptys T,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -264,34 +90,15 @@ Definition record_proj_telescope : Type :=
             idecl.(ind_projs))
       (mkApps (tInd p.(proj_ind) univ) args).
 
-(** This section does NOT take [PCUICValidity.ValidityProjStatement], the sort
-    of a PROJECTION's instantiated type from the scrutinee's typing, even
-    though [type_Proj] carries the typing of its conclusion type and this file
-    BUILDS projection typings rather than transporting them.  The reason is
-    that the sort is ALREADY IN THE TELESCOPE: a projection's
-    instantiated type is the DOMAIN of the product the record constructor's
-    type presents at that step, that product is sorted by validity, which is a
-    theorem of this branch, and [PCUICValidity.inversion_Prod_dom] reads the
-    domain's sort off it.  So the walk down the telescope produces the sorts it
-    needs as it goes, and [type_Proj] applies without anything being assumed.
-    So (G6) leaves the census altogether: the same walk PROVES
-    [ValidityProjStatement] below. *)
+(** Recover each projection type's sort from the corresponding
+   constructor-telescope domain using validity and product inversion. The
+   walk supplies the sorting premise needed to build [type_Proj]. *)
 
 Local Definition gv : validity_global Σ := validity_global_of (wfΣ := wfΣ).
 
-(** [type_App] and [type_Cumul] iterated along a [prod_telescope].
-
-    The argument hypothesis is CONDITIONAL: each argument has to be typable at
-    its entry of the telescope ONCE that entry is known to be sorted.  That is
-    what the walk can offer, and offering it is the point.  At an assumption
-    step the head is typed at [tProd na A B], validity sorts that product, and
-    [inversion_Prod_dom] reads off the sort of [A]; so the walk hands the sort
-    to the caller rather than asking for the typing outright.  A caller whose
-    arguments are typed unconditionally weakens its [All2] and loses nothing.
-
-    The sorts are returned as well.  They are what makes
-    [validity_proj_of_telescopes] below possible: a projection's instantiated
-    type is one of these entries. *)
+(** Apply a function along a telescope, supplying each argument's typing once
+   its domain is known to be sorted. Return the entry sorts as well, so
+   projection validity can select the required field. *)
 Lemma type_mkApps_telescope_all {Γ f T l tys U} :
   Σ ;;; Γ |- f : T ->
   prod_telescope Γ T l tys U ->
@@ -334,7 +141,7 @@ Qed.
 
 (** [mapi] over one list on both sides: an [Alli] transposes to an [All2].
     The [All3] counterpart is [Alli_mapi_rec_All3] of
-    Conversion/PCUICAlgoConvSound.v. *)
+    Conversion/Legacy/PCUICAlgoConvSound.v. *)
 Lemma Alli_mapi_rec_All2 {A} {f g : nat -> A -> term} {R : term -> term -> Type}
   {n} {l : list A} :
   Alli (fun i x => R (f i x) (g i x)) n l ->
@@ -372,19 +179,12 @@ Proof using wfΣ.
   exact (type_Proj _ _ _ _ _ mdecl idecl cdecl pd args sp hd' hw hlen hsp).
 Qed.
 
-(* ========================================================================== *)
-(** * 3. Record eta for typing                                                *)
-(* ========================================================================== *)
-
-(** Spine inversion at an inductive application.  This is the OTHER hypothesis
-    (O10) is parked on in Conversion/PCUICAlgoConvSound.v; PCUICIndSpine.v
-    proves it from validity, and Conversion/PCUICConvAssembly.v supplies it
-    here.  Only its [consistent_instance_ext] half is used, for the
-    [type_Construct] premise of the same name. *)
+(* Inductive-spine inversion supplies the universe-instance consistency
+   needed to type the record constructor. [PCUICIndSpine] derives it from
+   validity. *)
 Context (hIndSpine : PCUICAlgoConvSound.ind_spine_inversion Σ).
 
-(** The two named statements above, taken as hypotheses.  The names are the
-    ones the header comment of this file uses. *)
+(** The constructor-parameter and record-projection telescope hypotheses. *)
 Context (hCtorParamTelescope : ctor_param_telescope)
         (hRecordProjTelescope : record_proj_telescope).
 
@@ -424,7 +224,7 @@ Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
 Qed.
 
 (** (O10)'s second hypothesis, [record_eta_typing] of
-    Conversion/PCUICAlgoConvSound.v, verbatim. *)
+    Conversion/Legacy/PCUICAlgoConvSound.v, verbatim. *)
 Theorem record_eta_typing_of : record_eta_typing Σ.
 Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
   intros Γ p mdecl idecl cdecl pdecl univ args w hd hlen hw.
@@ -432,18 +232,9 @@ Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
   exact hty.
 Qed.
 
-(** [PCUICValidity.ValidityProjStatement], (G6), PROVED.  It was the last
-    thing eight files of Conversion/ assumed about projections, and it is one
-    entry of the same walk: the projection [p] points at [pdecl] by its own
-    [nth_error], so the type [type_Proj] concludes at is the entry of the
-    projection telescope at that index, and the walk has just sorted every
-    entry.  Nothing here is new debt: it runs on the two telescope facts this
-    file already takes and on validity, which is a theorem.
-
-    Proving it this way is what avoids a circle: the other route to
-    [ValidityProjStatement] goes through [IndParamsStatement], which is
-    [telescope_chain_app], whose only cheap discharge is (O8), which assumes
-    [ValidityProjStatement]. *)
+(** A projection's instantiated type is the corresponding entry of the
+   record's projection telescope. The telescope walk sorts every entry,
+   yielding projection validity from the two telescope hypotheses. *)
 Theorem validity_proj_of_telescopes : ValidityProjStatement Σ.
 Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
   intros Γ p c u mdecl idecl cdecl pdecl args wfΓ hd hc _ hlen.
@@ -566,21 +357,9 @@ Proof using Type.
   exact (h Γ S (cofix_type_arity_reach (typing_cofix_type H mfix idx eq_refl))).
 Qed.
 
-(** The replacement is not a strengthening: [arity_reach] lands inside
-    [ind_arity_upto] as soon as [ind_arity_upto_tProd_inv] is available, so
-    the pair of hypotheses of Conversion/PCUICTypeShape.v implies the single
-    one above. *)
-(** [ind_arity_upto_tProd_inv] is PCUICIndSpine's [telescope_chain_app] at an
-    inductive codomain, and now that [ct_app], [ar_app] and [cs_app] carry the
-    argument's typing the two really are the same statement: the [a] is no
-    longer arbitrary, which is the only thing that separated them.
-
-    [telescope_chain_app] gives a spine step and a chain to [B {0 := a}];
-    [arity_spine_ind_concl] says that running a spine down a telescope over an
-    inductive application lands at a telescope over the SAME inductive
-    application, which is exactly what [ind_arity_upto] asks for.  So this
-    assumption is not one: it is a consequence of one the development already
-    makes. *)
+(** Specialize [telescope_chain_app] to an inductive codomain. Its spine step
+   preserves the inductive-telescope shape and supplies the chain required by
+   [ind_arity_upto_tProd_inv]. *)
 Theorem ind_arity_upto_tProd_inv_of_telescope (h : telescope_chain_app Σ) :
   @ind_arity_upto_tProd_inv cf Σ.
 Proof using wfΣ.

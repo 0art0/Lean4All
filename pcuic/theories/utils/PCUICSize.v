@@ -20,6 +20,7 @@ Definition branch_size (size : term -> nat) (br : branch term) :=
 
 Definition predicate_size (size : term -> nat) (p : PCUICAst.predicate term) :=
   list_size size p.(pparams) +
+  list_size size p.(pindices) +
   context_size size p.(pcontext) +
   size p.(preturn).
 

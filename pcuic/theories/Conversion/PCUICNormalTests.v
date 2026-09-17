@@ -125,6 +125,7 @@ Qed.
 Example eta_has_product_boundary na f A B s1 s2 S nA nB nf
     (hf : typing Σ Γ f (tProd na A B))
     (hPi : typing Σ Γ (tProd na A B) (tSort S))
+    (hS : normal_sort_eqb Σ S (Sort.sort_of_product s1 s2) = true)
     (hA : deep_type Σ Γ A nA s1)
     (hB : deep_type Σ (Γ ,, vass na A) B nB s2)
     (hbody : deep_normal Σ (Γ ,, vass na A)
@@ -133,21 +134,26 @@ Example eta_has_product_boundary na f A B s1 s2 S nA nB nf
 Proof.
   exact (deep_normal_whnf_boundary Σ Γ f (nfLambda na.(binder_relevance) nA nB nf)
     (tProd na A B) (nfProd na.(binder_relevance) nA nB) S
-    (dn_normal_fun Σ Γ na f A B s1 s2 S nA nB nf hf hPi hA hB hbody)).
+    (dn_normal_fun Σ Γ na f A B s1 s2 S nA nB nf hf hPi hS hA hB hbody)).
 Qed.
 
 (** A neutral at a type with no eta rule still needs its expected type
-    deeply normalized; weak-head normality alone does not suffice. *)
-Example neutral_has_deep_type_boundary t A n nA s
+    deeply normalized; weak-head normality alone does not suffice. The
+    neutral itself carries its inferred type, whose normal form is compared
+    with the expected one. *)
+Example neutral_has_deep_type_boundary t A n nA s A' nA' s'
+    (htyp : typing Σ Γ t A)
     (hA : deep_type_whnf Σ Γ A nA s)
     (hprod : match A with tProd _ _ _ => False | _ => True end)
     (hrecord : forall i u args mdecl idecl, A = mkApps (tInd i u) args ->
       declared_inductive Σ i mdecl idecl -> idecl.(ind_projs) = [])
-    (ht : normal_derivation Σ (nj_neutral Γ t n A s)) :
+    (ht : normal_derivation Σ (nj_neutral Γ t n A' s'))
+    (hA' : deep_type Σ Γ A' nA' s')
+    (he : normal_form_eqb Σ nA nA' = true) :
   deep_type_whnf Σ Γ A nA s.
 Proof.
   exact (deep_normal_whnf_boundary Σ Γ t n A nA s
-    (dn_normal_neutral Σ Γ t A n nA s hA hprod hrecord ht)).
+    (dn_normal_neutral Σ Γ t A n nA s A' nA' s' htyp hA hprod hrecord ht hA' he)).
 Qed.
 
 Example erased_proof_has_proposition_boundary t P nP
@@ -171,7 +177,8 @@ Proof.
     now apply cumul_spec_refl.
   - apply dn_red_term; [exact hS | exact hs | apply dn_red_refl | apply dn_whnf_sort |].
     now apply cumul_spec_refl.
-  - now apply dn_normal_sort.
+  - eapply dn_normal_sort; [exact hs| |apply normal_sort_eqb_refl].
+    eapply dn_type_sort; [exact hS|apply normal_sort_eqb_refl].
   - destruct s; reflexivity.
 Qed.
 End NormalizedTypeBoundary.

@@ -17,10 +17,12 @@ Section with_monad.
 
     Definition monad_map_predicate (p : predicate term) :=
       pparams <- monad_map paramf p.(pparams);;
+      pindices <- monad_map paramf p.(pindices);;
       puinst <- uf p.(puinst);;
       preturn <- preturnf p.(preturn);;
       pcontext <- pcontextf p.(pcontext);;
       ret {| pparams := pparams;
+            pindices := pindices;
             puinst := puinst;
             pcontext := pcontext;
             preturn := preturn |}.
@@ -33,9 +35,11 @@ Section with_monad.
 
     Definition monad_map_predicate_k k (p : predicate term) :=
       pparams <- monad_map (f k) p.(pparams);;
+      pindices <- monad_map (f k) p.(pindices);;
       puinst <- uf p.(puinst);;
       preturn <- f (#|p.(pcontext)| + k) p.(preturn);;
       ret {| pparams := pparams;
+            pindices := pindices;
             puinst := puinst;
             pcontext := p.(pcontext);
             preturn := preturn |}.
