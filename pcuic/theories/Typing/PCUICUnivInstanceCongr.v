@@ -539,12 +539,15 @@ Proof using All.
     cbn [subst_instance subst_instance_constr].
     rw subst_instance_mkApps map_app.
     rw subst_instance_it_mkLambda_or_LetIn epctx.
-    (* The parameters, out of the [ctx_inst]. *)
+    pose proof Hside as [_ _ _ _ _ _ _ _ _ _ eidx].
+    rw -eidx in ind_inst.
+    (* Parameters and indices, out of the [ctx_inst]. *)
     destruct (all3_of_all (f := subst_instance u) (g := subst_instance u')
                 (Q := fun t t' T => @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] Conv t t' T)
-                (All_app (ctx_inst_All ind_inst)).1
+                (ctx_inst_All ind_inst)
                 (fun a Ha => (Ha.π1@[u]; Ha.π2.2 _ _ _ cu cu' hcmp)))
       as [pty hpty].
+    rw !map_app in hpty.
     (* The branches, out of the [All2i].  Both are built BEFORE the rule is
        applied, so that the existentially quantified type lists of
        [cumul_predicate] and [cumul_branches] are known when its premises are

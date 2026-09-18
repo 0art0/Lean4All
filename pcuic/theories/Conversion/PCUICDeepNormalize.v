@@ -5,10 +5,9 @@
    known, a normal form of the term and one of its type. Validity supplies
    the sort, so [deep_normalize] needs a typing derivation and nothing else.
    Uniqueness of normal forms makes the result independent of the derivation,
-   the binary normalization field makes convertible terms normalize to
-   comparator-equal forms, and [normal_derivation_to_conv] turns equal
-   normal forms back into a conversion, so comparing the computed normal
-   forms decides conversion under the two let-free telescope restrictions. *)
+   and [normal_derivation_to_conv] turns equal normal forms back into a
+   conversion, given endpoint typing. Rejection additionally requires the
+   explicit, still-open [DeepTypeComparisonComplete] obligation. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -19,6 +18,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms
   PCUICNormalFormEquality PCUICNormal PCUICNormalSound PCUICNormalDet
   PCUICNormalCumulTyping PCUICNormalRecord PCUICAlgoConv
   PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
+From MetaRocq.PCUIC.Conversion Require Export PCUICNormalComparison.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -99,26 +99,21 @@ Qed.
 (** * Conversion through normal forms                                         *)
 (* ========================================================================== *)
 
-(** Convertible terms have comparator-equal normal forms, by the binary
-    normalization field and uniqueness. *)
-Lemma deep_nf_complete {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
+(** Term completeness follows from the type-comparison obligation. *)
+Lemma deep_nf_complete (hTypeComplete : DeepTypeComparisonComplete Σ)
+    {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
   cumulSpec0 typing Σ Γ pb t u A ->
   normal_form_eqb Σ (deep_nf ht) (deep_nf hu) = true.
-Proof using wfΣ.
+Proof using wfΣ norm.
   intro hc.
-  destruct (deep_normalize_spec ht) as [s dt0].
-  destruct (deep_normalize_spec hu) as [s' du0].
-  pose proof (hA := (deep_normal_typing Γ t _ A _ s dt0).1).
-  pose proof (hc' := cumulSpec0_change_pb _ _ _ _ _ _ _ hc Conv).
-  destruct (deep_conv_normalization_in Γ t u A s hc' hA)
-    as [nT [nt [nu [dt [du he]]]]].
-  exact (normal_form_eqb_trans _ _ _ _ (deep_normal_unique dt0 dt).1
-           (normal_form_eqb_trans _ _ _ _ he (deep_normal_unique du du0).1)).
+  destruct (deep_normalize_spec ht) as [s dt].
+  destruct (deep_normalize_spec hu) as [s' du].
+  exact (normal_comparison_complete_of_types hTypeComplete _ _ _ _ _ _ _ _ _ _ _ dt du hc).
 Qed.
 
 Section Sound.
+Context (boundary : CumulTypingStatement Σ).
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
-Let boundary : CumulTypingStatement Σ := cumulSpec0_typing Σ wfΣ norm.
 Let hParams : @ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).
 Let hProjs : @record_proj_telescope cf Σ :=
@@ -129,7 +124,7 @@ Let hProjs : @record_proj_telescope cf Σ :=
 Lemma deep_nf_sound {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
   normal_form_eqb Σ (deep_nf ht) (deep_nf hu) = true ->
   cumulSpec0 typing Σ Γ pb t u A.
-Proof using wfΣ norm hIndLF hCtorLF.
+Proof using wfΣ norm boundary hIndLF hCtorLF.
   intro he.
   destruct (deep_normalize_spec ht) as [s dt].
   destruct (deep_normalize_spec hu) as [s' du].
@@ -141,21 +136,21 @@ Proof using wfΣ norm hIndLF hCtorLF.
 Qed.
 
 (** Conversion is decided by comparing the computed normal forms. *)
-Definition deep_conv_dec {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
+Definition deep_conv_dec (hTypeComplete : DeepTypeComparisonComplete Σ) {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
   cumulSpec0 typing Σ Γ pb t u A + (cumulSpec0 typing Σ Γ pb t u A -> False).
 Proof.
   destruct (normal_form_eqb Σ (deep_nf ht) (deep_nf hu)) eqn:he.
   - left. exact (deep_nf_sound ht hu he).
-  - right. intro hc. pose proof (deep_nf_complete ht hu hc). congruence.
+  - right. intro hc. pose proof (deep_nf_complete hTypeComplete ht hu hc). congruence.
 Defined.
 
-Lemma deep_conv_dec_answer {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
-  (if deep_conv_dec (pb := pb) ht hu then true else false)
+Lemma deep_conv_dec_answer (hTypeComplete : DeepTypeComparisonComplete Σ) {Γ pb t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
+  (if deep_conv_dec hTypeComplete (pb := pb) ht hu then true else false)
   = normal_form_eqb Σ (deep_nf ht) (deep_nf hu).
 Proof using Type.
   unfold deep_conv_dec.
   generalize (@deep_nf_sound Γ pb t u A ht hu).
-  generalize (@deep_nf_complete Γ pb t u A ht hu).
+  generalize (@deep_nf_complete hTypeComplete Γ pb t u A ht hu).
   destruct (normal_form_eqb Σ (deep_nf ht) (deep_nf hu)); reflexivity.
 Qed.
 

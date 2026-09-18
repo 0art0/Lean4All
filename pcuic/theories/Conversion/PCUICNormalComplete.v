@@ -2,9 +2,8 @@
 (** Structural facts about deep comparison consumed by the reduction and
    inversion files: re-indexing of conversions along type agreement, the
    inversions of argument spines, and the shapes of neutral derivations.
-   Completeness of the comparator itself is no longer proved here: it is
-   read off the binary normalization assumption together with uniqueness of
-   normal forms ([PCUICNormalDet]). Longer notes:
+   Completeness of the comparator remains an explicit open obligation;
+   unary normalization and Property 1 do not discharge it here. Longer notes:
    [proof-commentary.md#pcuicnormalcomplete]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.

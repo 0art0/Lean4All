@@ -607,7 +607,8 @@ Proof using All.
     + (* cumul_predicate *)
       destruct hp as [hpars3 [huniv [hpctxeq hpret]]].
       refine (_, (_, (hpctxeq, _))).
-      * exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
+      * cbn. rw -!map_app.
+        exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
                  (Q := fun Δ' => cumulSpec0 typing (Σ.1, univs) Δ' Conv)
                  hpars3 (fun t v A _ hc => hc _ _ cu)).
       * apply precompose_subst_instance.

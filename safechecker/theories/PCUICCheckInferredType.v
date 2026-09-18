@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecor
   PCUICCumulTyping PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalFormEquality
   PCUICNormal PCUICNormalSound PCUICNormalDet PCUICNormalCumulTyping PCUICNormalRecord
-  PCUICAlgoConvCompleteness PCUICAlgoConvInversion PCUICDeepTypeJoin.
+  PCUICNormalInjectivity PCUICAlgoConvCompleteness PCUICAlgoConvInversion PCUICDeepTypeJoin.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -14,27 +14,26 @@ Local Open Scope type_scope.
 Section TypeChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
+Context (boundary : CumulTypingStatement Σ)
+  (hTypeComplete : DeepTypeComparisonComplete Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma normalized_types_complete {Γ A B nA nB sA sB S} :
   deep_type Σ Γ A nA sA -> deep_type Σ Γ B nB sB ->
   cumulSpec0 typing Σ Γ Conv A B (tSort S) -> normal_form_eqb Σ nA nB = true.
-Proof using wfΣ norm.
+Proof using wfΣ norm boundary hTypeComplete.
   intros hA hB hc.
-  pose proof (hAS := (cumulSpec0_typing Σ wfΣ norm _ _ _ _ _ hc).1).
-  pose proof (hS := type_Sort Σ Γ S (typing_wf_local hAS) (typing_wf_sort wfΣ hAS)).
-  destruct (deep_conv_normalization_in Γ A B _ _ hc hS)
-    as [nS [n [m [hn [hm he]]]]].
-  pose proof (eA := (deep_type_unique hA (deep_normal_sort_type hn)).1).
-  pose proof (eB := (deep_type_unique (deep_normal_sort_type hm) hB).1).
-  exact (normal_form_eqb_trans _ _ _ _ eA (normal_form_eqb_trans _ _ _ _ he eB)).
+  destruct (boundary _ _ _ _ _ hc) as [hAS hBS].
+  destruct (deep_type_normalization_in Γ A S hAS) as [n dnA].
+  destruct (deep_type_normalization_in Γ B S hBS) as [m dnB].
+  pose proof (he := hTypeComplete Γ A B n m S dnA dnB hc).
+  exact (normal_form_eqb_trans _ _ _ _ (deep_type_unique hA dnA).1
+    (normal_form_eqb_trans _ _ _ _ he (deep_type_unique dnB hB).1)).
 Qed.
 
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
-Let boundary : CumulTypingStatement Σ := cumulSpec0_typing Σ wfΣ norm.
 Let hParams : @ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).
 Let hProjs : @record_proj_telescope cf Σ := deep_record_proj_telescope hIndLF hCtorLF.
-Let hInj := deep_type_ctor_inj boundary hIndLF hCtorLF hParams hProjs.
 
 Definition typing_verdict Γ t B : Type :=
   { answer : bool | if answer then ∥ typing Σ Γ t B ∥ else typing Σ Γ t B -> False }.

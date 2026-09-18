@@ -19,7 +19,7 @@ Inductive normal_form : Type :=
 | nfConstruct (name : inductive) (constructor : nat) (instance arguments : normal_form)
 | nfApp (function domain codomain argument : normal_form)
 | nfCase (ind : inductive) (npars : nat) (r : relevance)
-    (instance parameters predicate_context predicate branches scrutinee tests : normal_form)
+    (instance arguments predicate_context predicate branches scrutinee tests : normal_form)
 | nfProj (projection : projection) (record_type field_type scrutinee : normal_form)
 | nfFix (index : nat) (definitions arguments : normal_form)
 | nfCoFix (index : nat) (definitions arguments : normal_form)

@@ -1,12 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** Derive canonical and neutral inversion from binary deep normalization
-   and uniqueness of normal forms: declaratively convertible subjects share
-   a deep form, and [normal_derivation_to_conv] recovers conversion from
-   matching forms, in any context the left derivation's is below. Read
-   completeness of the deep type comparison and the move of the weak head
-   judgments along a context conversion off the same facts, and assemble
-   [coincidence]. Longer notes:
-   [proof-commentary.md#pcuicalgoconvinversion]. *)
+(** Conversion from matching normal forms, and the conditional assembly of
+   soundness and completeness. Unary normalization, Property 1, endpoint
+   typing and type-comparison completeness are kept separate. Term inversion
+   follows from the latter through the fresh-variable comparison theorem.
+   No binary normalization field is assumed here. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -21,7 +18,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICConvCheckSubst
      PCUICNormalSound PCUICNormalReduction PCUICNormalComplete PCUICNormal
      PCUICNormalForms PCUICNormalInjectivity PCUICAlgoConv PCUICAlgoConvCompleteness
      PCUICCaseDiscriminator PCUICNormalDet PCUICNormalFormEquality PCUICNormalCumulTyping
-     PCUICNormalRecord.
+     PCUICNormalRecord PCUICNormalComparison.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalHeadSound.
 From MetaRocq.PCUIC Require PCUICTelescopeChain PCUICIotaTyping PCUICRecordEta PCUICIndSpine.
 From MetaRocq.PCUIC Require Import PCUICSigmaCalculus PCUICCasePredicate.
@@ -590,7 +587,7 @@ Lemma neutral_case_rel_inv {Δ u ind npar r ni np2 nctx2 nret2 nbs2 nc2 B s'} :
     × (ci2.(ci_relevance) = r) × (ni = normal_instance p2.(puinst))
     × declared_inductive Σ ci2.(ci_ind) mdecl2 idecl2
     × typing Σ Δ (tCase ci2 p2 c2 brs2) (case_result_type ci2 mdecl2 idecl2 p2 p2.(pindices) c2)
-    × normal_derivation Σ (nj_spine Δ (idecl2.(ind_type)@[p2.(puinst)]) p2.(pparams) np2 T2)
+    × normal_derivation Σ (nj_spine Δ (idecl2.(ind_type)@[p2.(puinst)]) (p2.(pparams) ++ p2.(pindices)) np2 T2)
     × normal_derivation Σ (nj_context Δ (case_predicate_context ci2.(ci_ind) mdecl2 idecl2 p2) nctx2)
     × normal_derivation Σ (nj_type (Δ ,,, case_predicate_context ci2.(ci_ind) mdecl2 idecl2 p2)
         p2.(preturn) nret2 ps2)
@@ -616,7 +613,7 @@ Lemma neutral_case_empty_inv {Δ u ind npar r ni np2 nctx2 nret2 nbs2 nc2 B s'} 
     × (ci2.(ci_relevance) = r) × (ni = normal_instance p2.(puinst)) × (nbs2 = nfNil)
     × declared_inductive Σ ci2.(ci_ind) mdecl2 idecl2 × (idecl2.(ind_ctors) = [])
     × typing Σ Δ (tCase ci2 p2 c2 []) (case_result_type ci2 mdecl2 idecl2 p2 p2.(pindices) c2)
-    × normal_derivation Σ (nj_spine Δ (idecl2.(ind_type)@[p2.(puinst)]) p2.(pparams) np2 T2)
+    × normal_derivation Σ (nj_spine Δ (idecl2.(ind_type)@[p2.(puinst)]) (p2.(pparams) ++ p2.(pindices)) np2 T2)
     × normal_derivation Σ (nj_context Δ (case_predicate_context ci2.(ci_ind) mdecl2 idecl2 p2) nctx2)
     × normal_derivation Σ (nj_type (Δ ,,, case_predicate_context ci2.(ci_ind) mdecl2 idecl2 p2)
         p2.(preturn) nret2 ps2)
@@ -637,7 +634,7 @@ Lemma neutral_case_irrel_inv {Δ u ind npar r ni np2 nctx2 nret2 nbs2 nc2 nl2 nr
   ∑ ci2 p2 c2 brs2 (d2 : irrelevant_case_data Σ Δ ci2 p2 c2 brs2) ps2 nI2 T2,
     (u = tCase ci2 p2 c2 brs2) × (ci2.(ci_ind) = ind) × (ci2.(ci_npar) = npar)
     × (ci2.(ci_relevance) = r) × (ni = normal_instance p2.(puinst))
-    × normal_derivation Σ (nj_spine Δ (d2.(ic_idecl).(ind_type)@[p2.(puinst)]) p2.(pparams) np2 T2)
+    × normal_derivation Σ (nj_spine Δ (d2.(ic_idecl).(ind_type)@[p2.(puinst)]) (p2.(pparams) ++ p2.(pindices)) np2 T2)
     × normal_derivation Σ (nj_context Δ
         (case_predicate_context ci2.(ci_ind) d2.(ic_mdecl) d2.(ic_idecl) p2) nctx2)
     × normal_derivation Σ (nj_type (Δ ,,, case_predicate_context ci2.(ci_ind) d2.(ic_mdecl) d2.(ic_idecl) p2)
@@ -1391,12 +1388,10 @@ Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
       exact (IHh2.2 _ _ _ _ _ _ hm' hr2 eb cl).
 Qed.
 
-(** ** From binary normalization to the inversion properties
+(** ** Shape lemmas for normalization derivations
 
-    The consumers below read the inversion properties of the declarative
-    conversion off [toConv], the binary normalization assumption and
-    uniqueness of weak head reducts. No injectivity hypothesis on types is
-    used. *)
+    These inspect supplied derivations. They do not assert that convertible
+    subjects have matching normal forms. *)
 
 
 Local Abbreviation rigid_rec T := (forall i v params mdecl idecl, T = mkApps (tInd i v) params ->
@@ -1581,12 +1576,11 @@ Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
   exact (normal_derivation_to_conv _ hA _ _ _ _ (ctx_move_refl w) hB e).
 Qed.
 
-(** ** Completeness of the deep comparison of types
+(** ** Normalizing types as terms
 
-    A normalization of a type as a TERM at a sort is a normalization of it
-    as a TYPE, with the same normal form. So the binary normalization
-    assumption, stated on terms, yields completeness of the comparison of
-    types through uniqueness of normal forms. *)
+    A normalization of a type as a term at a sort is a normalization of it
+    as a type, with the same normal form. These are structural conversions
+    between derivations, independent of comparator completeness. *)
 Lemma deep_normal_whnf_sort_type {Γ t n S nS s'} :
   deep_normal_whnf Σ Γ t n (tSort S) nS s' -> deep_type_whnf Σ Γ t n S.
 Proof using wfΣ.
@@ -1635,17 +1629,27 @@ Proof using wfΣ norm.
     exact (dn_type_red Σ Γ t t' n S (dn_red_type Σ Γ t t' S t3 h2'1 h2'2 c0) hw).
 Qed.
 
-Theorem deep_type_comparison_complete : DeepTypeComparisonComplete Σ.
+(** Stability of irrelevant-case tests still needs completeness of type
+    comparison. This is not supplied by unary normalization or Property 1. *)
+(** The reverse bridge records the precise strength of the remaining
+    obligation. Under unary normalization, type and term comparison
+    completeness imply each other; reducing the latter to the former does
+    not establish either one from Property 1. *)
+Theorem type_comparison_complete_of_normal (hComplete : NormalComparisonComplete Σ) :
+  DeepTypeComparisonComplete Σ.
 Proof using wfΣ norm.
   intros Γ A B nA nB s hA hB hc.
-  pose proof (hAs := deep_type_typing _ _ _ _ _ hA).
-  pose proof (hS := type_Sort Σ Γ s (typing_wf_local hAs) (typing_wf_sort wfΣ hAs)).
-  destruct (deep_conv_normalization_in Γ A B _ _ hc hS) as [nS [n [m [hn [hm e]]]]].
-  pose proof (hA' := deep_normal_sort_type hn). pose proof (hB' := deep_normal_sort_type hm).
-  destruct (deep_type_unique hA hA') as [eA _]. destruct (deep_type_unique hB hB') as [eB _].
-  exact (normal_form_eqb_trans _ _ _ _ eA
-           (normal_form_eqb_trans _ _ _ _ e (normal_form_eqb_sym _ _ _ eB))).
+  pose proof (hAS := deep_type_typing _ _ _ _ _ hA).
+  pose proof (hBS := deep_type_typing _ _ _ _ _ hB).
+  pose proof (hs := type_Sort Σ Γ s (typing_wf_local hAS) (typing_wf_sort wfΣ hAS)).
+  destruct (deep_normalization_in Γ A (tSort s) (Sort.super s) hAS hs) as [nS [n ht]].
+  destruct (deep_normalization_in Γ B (tSort s) (Sort.super s) hBS hs) as [mS [m hu]].
+  pose proof (he := hComplete _ _ _ _ _ _ _ _ _ _ _ ht hu hc).
+  exact (normal_form_eqb_trans _ _ _ _ (deep_type_unique hA (deep_normal_sort_type ht)).1
+    (normal_form_eqb_trans _ _ _ _ he (deep_type_unique (deep_normal_sort_type hu) hB).1)).
 Qed.
+
+Context (hTypeComplete : DeepTypeComparisonComplete Σ).
 
 (** ** The weak head judgments move along a conversion of the context
 
@@ -1697,7 +1701,7 @@ Lemma irrel_test_move {Δ Γ ci p c brs} (hm : mv Δ Γ)
   ∑ nl' nr', deep_type Σ (ic_context d') (ic_left d') nl' d'.(ic_sort)
     × deep_type Σ (ic_context d') (ic_right d') nr' d'.(ic_sort)
     × (normal_form_eqb Σ nl' nr' = normal_form_eqb Σ nl nr).
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros hl hr d'.
   destruct (deep_type_normalization_in _ _ _ d'.(ic_left_typing)) as [nl' hl'].
   destruct (deep_type_normalization_in _ _ _ d'.(ic_right_typing)) as [nr' hr'].
@@ -1710,15 +1714,15 @@ Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
   - pose proof (cΔ := normal_derivation_to_conv _ hl' _ _ _ _
                         (ctx_move_refl d'.(ic_context_wf)) hr' e').
     pose proof (cΓ := mv_spec hmΞ' cΔ).
-    rw (deep_type_comparison_complete _ _ _ _ _ _ hl hr cΓ) in e. discriminate e.
+    rw (hTypeComplete _ _ _ _ _ _ hl hr cΓ) in e. discriminate e.
   - pose proof (cΓ := normal_derivation_to_conv _ hl _ _ _ _
                         (ctx_move_refl d.(ic_context_wf)) hr e).
     pose proof (cΔ := mv_spec hmΞ cΓ).
-    rw (deep_type_comparison_complete _ _ _ _ _ _ hl' hr' cΔ) in e'. discriminate e'.
+    rw (hTypeComplete _ _ _ _ _ _ hl' hr' cΔ) in e'. discriminate e'.
 Qed.
 
 Theorem irrelevant_test_move : IrrelevantTestMoveStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros Γ Δ ci p c brs hc hw hb d nl nr hl hr.
   exact (irrel_test_move (hc, (hw, hb)) d hl hr).
 Qed.
@@ -1732,7 +1736,7 @@ Definition move_prop (j : normalization_judgment) : Type :=
   end.
 
 Lemma normal_derivation_move j (h : normal_derivation Σ j) : move_prop j.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   induction h; cbn [move_prop] in *; try exact tt.
   - intros Δ hm. apply dn_beta.
   - intros Δ hm. apply dn_zeta.
@@ -1773,20 +1777,26 @@ Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
 Qed.
 
 Theorem weak_head_move : WeakHeadMoveStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros Δ Γ hm. split; [|split].
   - intros t h. exact (normal_derivation_move _ h Δ hm).
   - intros t h. exact (normal_derivation_move _ h Δ hm).
   - intros t u h. exact (normal_derivation_move _ h Δ hm).
 Qed.
 
+
+(** Conversion inversion follows from unary normalization and the proved
+    reduction from term comparison to type comparison. *)
 (** Property 7. *)
 Theorem neutral_inversion : NeutralInversionStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros Γ t u T s hT hrig wt wu hc.
   destruct hrig as (wT & hprod & hrec & hirr).
   pose proof (hs := relevant_sort_not_prop hT hirr).
-  destruct (deep_conv_normalization_in Γ t u _ s hc hT) as [nT [n [m [ht [hu e]]]]].
+  destruct (deep_normalization_in Γ t T s (spec_typed gaps hc).1 hT) as [nT [n ht]].
+  destruct (deep_normalization_in Γ u T s (spec_typed gaps hc).2 hT) as [mT [m hu]].
+  pose proof (e := normal_comparison_complete_of_types hTypeComplete
+    _ _ _ _ _ _ _ _ _ _ _ ht hu hc).
   destruct (whnf_normal_neutral (deep_normal_to_whnf ht wT (dn_whnf_ne _ _ _ wt) hs) wt hprod hrec)
     as [A' [s' [nt cA']]].
   destruct (whnf_normal_neutral (deep_normal_to_whnf hu wT (dn_whnf_ne _ _ _ wu) hs) wu hprod hrec)
@@ -1798,11 +1808,14 @@ Qed.
 
 (** Property 4, no-confusion half. *)
 Theorem canonical_neutral : CanonicalNeutralStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros Γ t u i v params s T hT hrig wt wu hc.
   destruct hrig as (wT & hprod & hrec & hirr).
   pose proof (hs := relevant_sort_not_prop hT hirr).
-  destruct (deep_conv_normalization_in Γ t u _ s hc hT) as [nT [n [m [ht [hu e]]]]].
+  destruct (deep_normalization_in Γ t T s (spec_typed gaps hc).1 hT) as [nT [n ht]].
+  destruct (deep_normalization_in Γ u T s (spec_typed gaps hc).2 hT) as [mT [m hu]].
+  pose proof (e := normal_comparison_complete_of_types hTypeComplete
+    _ _ _ _ _ _ _ _ _ _ _ ht hu hc).
   destruct (whnf_normal_neutral (deep_normal_to_whnf ht wT (dn_whnf_ne _ _ _ wt) hs) wt hprod hrec)
     as [A' [s' [nt _]]].
   pose proof (hu' := deep_normal_to_whnf hu wT wu hs).
@@ -1817,11 +1830,14 @@ Qed.
 
 (** Property 4, constructors. *)
 Theorem constructor_inj : ConstructorInjStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros Γ i v params s i' k w args u T hT hrig wu hc.
   destruct hrig as (wT & hprod & hrec & hirr).
   pose proof (hs := relevant_sort_not_prop hT hirr).
-  destruct (deep_conv_normalization_in Γ _ u _ s hc hT) as [nT [n [m [ht [hu e]]]]].
+  destruct (deep_normalization_in Γ _ T s (spec_typed gaps hc).1 hT) as [nT [n ht]].
+  destruct (deep_normalization_in Γ u T s (spec_typed gaps hc).2 hT) as [mT [m hu]].
+  pose proof (e := normal_comparison_complete_of_types hTypeComplete
+    _ _ _ _ _ _ _ _ _ _ _ ht hu hc).
   destruct (whnf_normal_construct_syntax
               (deep_normal_to_whnf ht wT (dn_whnf_construct Σ Γ i' k w args) hs) hprod hrec)
     as [mdecl [idecl [cdecl [ns [T' [-> [dc [t1 [hsp1 cT']]]]]]]]].
@@ -1845,11 +1861,14 @@ Qed.
 
 (** Property 4, cofixpoints. *)
 Theorem cofix_inj : CoFixInjStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete.
   intros Γ i v params s mfix idx args u T hT hrig wu hc.
   destruct hrig as (wT & hprod & hrec & hirr).
   pose proof (hs := relevant_sort_not_prop hT hirr).
-  destruct (deep_conv_normalization_in Γ _ u _ s hc hT) as [nT [n [m [ht [hu e]]]]].
+  destruct (deep_normalization_in Γ _ T s (spec_typed gaps hc).1 hT) as [nT [n ht]].
+  destruct (deep_normalization_in Γ u T s (spec_typed gaps hc).2 hT) as [mT [m hu]].
+  pose proof (e := normal_comparison_complete_of_types hTypeComplete
+    _ _ _ _ _ _ _ _ _ _ _ ht hu hc).
   destruct (whnf_normal_cofix_syntax
               (deep_normal_to_whnf ht wT (dn_whnf_cofix Σ Γ mfix idx args) hs) hprod hrec)
     as [decl [nds [ns [T' [-> [e1 [t1 [hm1 [hsp1 cT']]]]]]]]].
@@ -1873,62 +1892,6 @@ Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
   exact (eq_refl, (e1, (g2, (tys2, (bods2, (wf2, (cm, (cs, cT')))))))).
 Qed.
 
-(** ** Property 1
-
-    Injectivity and no-confusion of the type constructors, read off equal
-    normal forms: two convertible weak head normal types normalize to
-    comparator equal normal forms by the binary field, and [toConv]
-    relates their components. *)
-Lemma deep_type_to_whnf {Γ A n s} :
-  deep_type Σ Γ A n s -> whnf Σ Γ A -> deep_type_whnf Σ Γ A n s.
-Proof using wfΣ.
-  intros h w. unfold deep_type in h. depelim h. depelim h1.
-  pose proof (eA := whnf_red_refl w h1_1). rw eA in h2. exact h2.
-Qed.
-
-Theorem deep_type_ctor_inj : DeepTypeCtorInjStatement Σ.
-Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
-  intros Γ pb A B s s' S wA wB hA hB c.
-  pose proof (c' := cumulSpec0_change_pb _ _ _ _ _ _ _ c Conv).
-  pose proof (hAS := (spec_typed gaps c').1).
-  pose proof (hS := type_Sort Σ Γ S (typing_wf_local hAS) (typing_wf_sort wfΣ hAS)).
-  destruct (deep_conv_normalization_in Γ A B _ _ c' hS) as [nS [n [m [hn [hm en]]]]].
-  pose proof (hA' := deep_type_to_whnf (deep_normal_sort_type hn) wA).
-  pose proof (hB' := deep_type_to_whnf (deep_normal_sort_type hm) wB).
-  pose proof (w := typing_wf_local hA).
-  unfold deep_type_whnf in hA'. depelim hA'.
-  - (* sorts *)
-    unfold deep_type_whnf in hB'. depelim hB'; try nf_discr; try neutral_absurd.
-    cbn in en. apply normal_sort_eqb_spec in en.
-    exact (dtca_Sort Σ Γ pb _ _ (inversion_Sort_wf t) (inversion_Sort_wf t0)
-             (compare_sort_subrel Σ pb _ _ en)).
-  - (* products *)
-    unfold deep_type_whnf in hB'. depelim hB'; try nf_discr; try neutral_absurd.
-    cbn in en. move/andP: en => [/andP [er eA] eB].
-    pose proof (er' := eqb_relevance er).
-    pose proof (cA := normal_derivation_to_conv _ hA'1 _ _ _ _ (ctx_move_refl w) hB'1 eA).
-    destruct (prod_inv t) as [t1 [t2 [hj hB1]]].
-    pose proof (w' := typing_wf_local hB1).
-    pose proof (hm' := ctx_move_vass (ctx_move_refl w) w' er' cA (spec_typed gaps cA).2).
-    pose proof (cB := normal_derivation_to_conv _ hA'2 _ _ _ _ hm' hB'2 eB).
-    exact (dtca_Prod Σ Γ pb _ _ _ _ _ _ _ _ er' cA (cumulSpec0_change_pb _ _ _ _ _ _ _ cB pb)).
-  - (* applied inductives *)
-    unfold deep_type_whnf in hB'. depelim hB'; try nf_discr; try neutral_absurd.
-    cbn in en. move/andP: en => [/andP [ei eu] ens]. apply eqb_eq in ei. subst i0.
-    destruct (declared_inductive_uniq d d0) as [<- <-].
-    apply PCUICNormalHeadSound.normal_instance_eqb_spec in eu.
-    destruct (PCUICCongrRight.typing_spine_inv t) as [S1 [hi1 _]].
-    destruct (PCUICCongrRight.typing_spine_inv t0) as [S2 [hi2 _]].
-    pose proof (cu := PCUICNormalHeadSound.typed_inductive_instance _ _ _ _ _ _ d hi1).
-    pose proof (cu2 := PCUICNormalHeadSound.typed_inductive_instance _ _ _ _ _ _ d hi2).
-    destruct (validity_sort_full (type_Ind Σ Γ i u mdecl idecl w d cu)) as [sI hI].
-    pose proof (sr := normal_derivation_to_conv _ hA' _ _ _ _ _ _ (ctx_move_refl w) hI hB' ens).
-    exact (dtca_Ind Σ Γ pb i u _ args _ _ mdecl idecl d cu cu2 eu
-             (spine_rel_rigid_conv_spine sr (ind_type_rigid (wfΣ := wfΣ) hIndLF d))).
-  - (* neutrals *)
-    unfold deep_type_whnf in hB'. depelim hB'; try neutral_absurd.
-    exact (dtca_ne Σ Γ pb A B S hA'1 hB'1 c').
-Qed.
 
 End ToConv.
 
@@ -1939,23 +1902,21 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {norm : DeepNo
 Context (hIndLF : ind_telescope_let_free Σ).
 Context (hCtorLF : ctor_args_let_free Σ).
 
-Let gaps : CumulTypingStatement Σ := cumulSpec0_typing Σ wfΣ norm.
+Context (gaps : CumulTypingStatement Σ).
 Let hCtorParams : @PCUICRecordEta.ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).
 Let hRecordProjs : @PCUICRecordEta.record_proj_telescope cf Σ :=
   deep_record_proj_telescope hIndLF hCtorLF.
 
-(** Property 1 is derived from the binary normalization assumption
-    ([deep_type_ctor_inj]); the uniqueness of types and the residues of head
-    soundness that [PCUICDeepTypeJoin] proves from it are instantiated here. *)
-Let hInj : DeepTypeCtorInjStatement Σ :=
-  deep_type_ctor_inj gaps hIndLF hCtorLF hCtorParams hRecordProjs.
+(** Property 1 is an explicit metatheory hypothesis. Unary normalization
+    does not assert conversion completeness or constructor injectivity. *)
+Context (hInj : DeepTypeCtorInjStatement Σ).
 
-(** Property 1 in its older form, over the weak-head normal forms of
-    [PCUICWeakHead], is a theorem as well: the two presentations of normal
-    forms coincide ([PCUICInjectivity.type_ctor_inj_of_deep]). *)
+(** Translate the assumed Property 1 to its older presentation. The two
+    presentations coincide ([PCUICInjectivity.type_ctor_inj_of_deep]); this
+    does not establish Property 1 independently. *)
 Theorem type_ctor_inj_closed : PCUICInjectivity.TypeCtorInjStatement Σ.
-Proof using wfΣ norm hIndLF hCtorLF.
+Proof using hInj.
   exact (PCUICInjectivity.type_ctor_inj_of_deep hInj).
 Qed.
 
@@ -1967,7 +1928,7 @@ Let hTest : IrrelevantCaseTestConsistent Σ := irrelevant_case_test_consistent.
     beta by injectivity of products along chains, irrelevant iota by
     uniqueness of types, and the deep type test by [toConv]. *)
 Theorem head_sound_closed : PCUICAlgoConvSound.HeadSound Σ.
-Proof using wfΣ norm hIndLF hCtorLF.
+Proof using wfΣ norm gaps hInj hIndLF hCtorLF.
   pose proof (hdeep := deep_type_comparison_sound gaps hIndLF hCtorLF hCtorParams hRecordProjs).
   pose proof (hbeta := PCUICAlgoConvBeta.beta_obligation_of_product_paths (wfΣ := wfΣ)
                  (PCUICAlgoConvBeta.typed_product_path_injectivity_of_chain (wfΣ := wfΣ) gaps
@@ -1981,33 +1942,38 @@ Qed.
 (** Soundness needs no restriction on cofixpoint type shapes. *)
 Theorem sound_closed Γ pb t u A :
   conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
-Proof using wfΣ norm hIndLF hCtorLF.
+Proof using wfΣ norm gaps hInj hIndLF hCtorLF.
   pose proof (hAg := PCUICDeepTypeJoin.deep_type_agree (wfΣ := wfΣ) hTest hInj gaps hIndLF).
   exact (PCUICAlgoConvSound.impl_spec (wfΣ := wfΣ)
     head_sound_closed hCtorParams hRecordProjs (spec_retype_of_agree gaps hAg)
     Γ pb t u A).
 Qed.
 
-(** Coincidence of the algorithm with the declarative conversion.
-    Uniqueness of types is [PCUICDeepTypeJoin.deep_type_agree], head-step
-    soundness is [head_sound_closed], and the inversion properties
-    are proved above. *)
+(** Only type-comparison completeness remains here. The term inversion
+    properties are theorems above, derived through the fresh-variable probe. *)
+Context (hTypeComplete : DeepTypeComparisonComplete Σ).
+
+(** Completeness relative to the remaining type-comparison obligation.
+    The term inversion properties are supplied by the proved bridges above. *)
+Theorem complete_closed : CompleteStatement Σ.
+Proof.
+  intros Γ pb t u A.
+  pose proof (hHead := head_sound_closed).
+  pose proof (hMove := weak_head_move gaps hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete).
+  pose proof (hAg := PCUICDeepTypeJoin.deep_type_agree (wfΣ := wfΣ) hTest hInj gaps hIndLF).
+  pose proof (hProof := PCUICDeepTypeJoin.deep_proof_agree (wfΣ := wfΣ) hTest hInj gaps hIndLF).
+  pose proof (hNe := neutral_inversion gaps hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete).
+  pose proof (hCN := canonical_neutral gaps hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete).
+  pose proof (hCI := constructor_inj gaps hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete).
+  pose proof (hCoI := cofix_inj gaps hIndLF hCtorLF hCtorParams hRecordProjs hTypeComplete).
+  exact (complete gaps hTest hHead hMove hInj hAg hProof hNe hCN hCI hCoI hIndLF hCtorLF
+    hCtorParams hRecordProjs Γ pb t u A).
+Qed.
+
+(** Coincidence uses the same assumptions as [complete_closed]. *)
 Theorem coincidence Γ pb t u A :
   (cumulSpec0 typing Σ Γ pb t u A -> conv_check Σ Γ pb t u A) ×
   (conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A).
-Proof.
-  pose proof (hHead := head_sound_closed).
-  pose proof (hMove := weak_head_move gaps hIndLF hCtorLF hCtorParams hRecordProjs).
-  pose proof (hAg := PCUICDeepTypeJoin.deep_type_agree (wfΣ := wfΣ) hTest hInj gaps hIndLF).
-  pose proof (hProof := PCUICDeepTypeJoin.deep_proof_agree (wfΣ := wfΣ) hTest hInj gaps hIndLF).
-  pose proof (hNe := neutral_inversion gaps hIndLF hCtorLF hCtorParams hRecordProjs).
-  pose proof (hCN := canonical_neutral gaps hIndLF hCtorLF hCtorParams hRecordProjs).
-  pose proof (hCI := constructor_inj gaps hIndLF hCtorLF hCtorParams hRecordProjs).
-  pose proof (hCoI := cofix_inj gaps hIndLF hCtorLF hCtorParams hRecordProjs).
-  split.
-  - exact (complete gaps hTest hHead hMove hInj hAg hProof hNe hCN hCI hCoI hIndLF hCtorLF
-             hCtorParams hRecordProjs Γ pb t u A).
-  - exact (sound_closed Γ pb t u A).
-Qed.
+Proof. exact (complete_closed Γ pb t u A, sound_closed Γ pb t u A). Qed.
 
 End Coincidence.

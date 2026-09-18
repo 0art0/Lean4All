@@ -3,6 +3,11 @@
 See [PLAN.md](PLAN.md) for the 2026-09-17 assumption audit and the next steps
 toward a certified conversion and type checker.
 
+The binary normalization field was removed on 2026-09-18. Property 1 and
+endpoint typing are explicit hypotheses; completeness has additional open
+comparison and inversion obligations. See the current table at the start of
+`PLAN.md`; the milestone descriptions below predate this change.
+
 Working notes for whoever continues this branch. Source comments explain the
 purpose of definitions, important hypotheses, and local proof invariants.
 Longer explanations and development history are collected in two archives:

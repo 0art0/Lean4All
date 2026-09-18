@@ -171,9 +171,11 @@ Proof.
          predicate and the branches too, so both have to be built reflexively
          out of the typing premises. *)
       assert (hpar : ∑ typs, All3 (fun a a' T => Σ ;;; Γ ⊢ a ≤S[Conv] a' : T)
-                               p.(pparams) p.(pparams) typs).
+                               (p.(pparams) ++ p.(pindices))
+                               (p.(pparams) ++ p.(pindices)) typs).
       { apply All_sigma_All3.
-        eapply All_impl; [exact (fst (All_app (ctx_inst_typed ind_inst)))|].
+        pose proof hside as [_ _ _ _ _ _ _ _ _ _ eidx].
+        rw eidx. eapply All_impl; [exact (ctx_inst_typed ind_inst)|].
         intros a [argTy hArgTy]. exists argTy. now apply cumul_Refl. }
       destruct hpar as [pty hpty].
       assert (hbr : ∑ typs,

@@ -4,17 +4,23 @@
 section 4.1 and Figure 4 of [Consolidating Equality in a Proof Irrelevant
 Universe](https://inria.hal.science/hal-05688985v1/document).
 `PCUICAlgoConv.v` now uses this presentation for algorithmic conversion.
-`coincidence` proves soundness and completeness under deep normalization
-and the stated declaration-telescope restrictions. Both record-telescope facts
-are proved; cofix types may contain lets and require no extra shape assumption.
-Test consistency follows from uniqueness of normal forms; deep comparison
-correctness and type-constructor injectivity are also proved under the stated
-assumptions. Typing and conversion use universe equality. A certified executable
-checker remains unfinished; see [PLAN.md](PLAN.md) for the current dependencies.
-The safe-checker directory now contains certified declaration-telescope checks,
-normal-form conversion verdicts, and expected-type checking after inference.
-These components still require normalization witnesses or a computational
-normalizer; the weak-head-first machine and inference are not implemented.
+`DeepNormalizationIn` supplies unary normalization only. Property 1 is an
+explicit hypothesis. Endpoint typing and type-comparison completeness remain
+separate obligations of the conversion assembly; see the
+[current assumption inventory](PLAN.md#current-assumptions-after-removing-binary-normalization-2026-09-18).
+`coincidence` is conditional on those obligations and the declaration restrictions.
+The term inversion results and `NormalComparisonComplete` now follow from
+`DeepTypeComparisonComplete` via a fresh variable `P : A -> Prop`:
+normalizing `P t` exposes the normal form of `t`. Both the algorithmic
+relation and the normal-form checker use that shared, still-unproved type
+completeness premise. The reverse implication is also proved under unary
+normalization, so this does not establish that Property 1 replaces the former
+binary assumption.
+
+Both record-telescope facts and consistency of the irrelevant-case test remain
+proved. Cofix types may contain lets. The normalizer implementation, the
+weak-head-first machine and inference remain unfinished. The later dated notes
+preserve historical stages and must be read with the current inventory above.
 
 For a typed irrelevant singleton match, `irrelevant_case_data` records the
 declaration, its unique constructor and branch, and the two sorted types:
@@ -44,6 +50,11 @@ contexts, branches and fixpoint definitions mutually. In particular:
 - Function and record normalization use eta expansion. Spines follow their
   declared telescope, including let entries and type reduction when a
   substituted codomain must compute before revealing the next product.
+
+Case congruence compares parameters and stored indices together, with an
+explicit type for each argument. The three case-normalization rules normalize
+that same full argument spine, which `nfCase` retains. This prevents dropping
+an index comparison while constructing a declarative conversion.
 
 The comparison syntax in `PCUICNormalForms.v` retains normalized branch
 types and the two normalized types inspected by a stuck irrelevant match.
@@ -131,11 +142,12 @@ Two consequences are read off it in
 [`PCUICAlgoConvInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvInversion.v).
 `toConv` no longer needs Property 1: the recorded domain normal forms relate
 the two telescopes of a spine, and re-indexing of sorts is uniqueness. And
-completeness of the deep comparison of types
-(`deep_type_comparison_complete`) follows from the binary field, since a
-normalization of a type as a term at a sort is a normalization of it as a
-type with the same normal form (`deep_normal_sort_type`; for this
-`dn_type_neutral` leaves the sort index of the neutral judgment free).
+the reverse bridge `type_comparison_complete_of_normal` proves type
+completeness from term completeness, since a normalization of a type as a
+term at a sort has the same normal form (`deep_normal_sort_type`). Together
+with `normal_comparison_complete_of_types`, this makes the two outstanding
+completeness statements equivalent under unary normalization. Neither bridge
+proves completeness from Property 1.
 
 Normal forms do not move along a conversion of the context on the nose any
 more, since a neutral's type is read off the context. What moves is the
@@ -145,10 +157,10 @@ and completeness of the comparison decide it in both contexts
 (`irrel_test_move`, and `IrrelevantTestMoveStatement` for the legacy
 presentation). The completeness proof takes the move as a parameter.
 
-Property 1 itself, `DeepTypeCtorInjStatement`, is then derived
-(`deep_type_ctor_inj`): two convertible weak head normal types normalize to
-comparator equal normal forms, whose shapes agree, and `toConv` relates
-their components. `coincidence` no longer takes it.
+Property 1, `DeepTypeCtorInjStatement`, is now supplied explicitly to
+`coincidence` and `sound_closed`. The former proof from binary normalization
+has been removed. `type_ctor_inj_closed` translates the assumed property to
+its legacy presentation.
 
 ## Local match decision
 
@@ -158,72 +170,21 @@ computes a reducing or stuck outcome, with a derivation of that outcome.
 `DeepNormalizationIn.deep_type_normalization_in`. The class also supplies
 `deep_normalization_in` for a term with its typing and explicit type sorting;
 that operation returns both its normalized type and its normalized term.
-Its binary field, `deep_conv_normalization_in`, additionally supplies
-comparator-equal normal forms for declaratively convertible terms. This is
-stronger than termination alone; uniqueness is proved separately. Soundness
-and completeness of deep type comparison identify the operational test with
-the conversion premise of `cumul_iota_irrel`, under the assembly's assumptions.
+The class asserts no equality between the normal forms of convertible terms.
+Uniqueness for a fixed term remains proved separately. Soundness and the
+explicit completeness obligation identify the operational test with the
+conversion premise of `cumul_iota_irrel`.
 
-## Typing obligations supplied by normalization (2026-09-17)
+## Conversion endpoint typing
 
-[`PCUICNormalCumulTyping.v`](pcuic/theories/Conversion/PCUICNormalCumulTyping.v)
-proves `deep_conv_right_typing`: a conversion from a typed term gives the
-right term the same type. Validity supplies the type's sort, binary
-normalization supplies the right term's normalization, and `deep_normal_typing`
-recovers its typing. This uses only `wf Σ` and `DeepNormalizationIn Σ`.
-
-Applying it to the declarative unfolding rules gives `deep_fix_rhs`,
-`deep_cofix_case_rhs` and `deep_cofix_proj_rhs`. `deep_conv_subst_proj`
-composes the existing parameter-substitution and projection-congruence
-lemmas. None of these proofs uses `cumul_typing_gaps` or coincidence.
-
-`deep_cumulSpec0_sorting` goes further: induction on conversion sorts its
-comparison type, using binary normalization to recover recursive endpoint
-typings when needed. `deep_cumulSpec0_typing` then recovers both endpoint
-typings for every conversion. The public `cumulSpec0_typing` theorem in
-[`PCUICCumulTyping.v`](pcuic/theories/PCUICCumulTyping.v) now uses this proof
-and takes only `wf Σ` and `DeepNormalizationIn Σ`. Its conversion and
-cumulativity aliases have the same premises.
-
-The obsolete `cumul_typing_gaps` and `deep_cumul_typing_gaps` records and
-their adapters have been removed. Shared helpers and the generic
-`CumulTypingStatement` interface live in `PCUICCumulTypingCore.v` to avoid
-circular imports below normalization. Final assembly and certified checking
-supply the proved endpoint theorem to generic consumers. Removing the old
-route does not establish its stronger spine-transport statements.
-
-[`PCUICNormalRecord.v`](pcuic/theories/Conversion/PCUICNormalRecord.v) derives
-`ctor_param_telescope` from the typed parameter substitution and the
-constructor's declared shape. It uses the existing let-free parameter
-restriction. `deep_record_proj_telescope` proves the field walk from
-`on_projections` under the existing let-free constructor restriction. It
-identifies each instantiated stored projection type with the constructor domain
-at the preceding projections, and proves the final record type. Both telescope
-facts are supplied internally to coincidence. `sound_closed` exposes
-soundness separately and needs no cofix type-shape hypothesis.
-
-The public proof dependencies can be inspected after building:
-
-```coq
-From MetaRocq.PCUIC Require Import PCUICCumulTyping.
-From MetaRocq.PCUIC.Conversion Require Import
-  PCUICNormalCumulTyping PCUICNormalRecord PCUICNormalDet PCUICAlgoConvInversion.
-Check @deep_fix_rhs.
-Check @deep_cofix_case_rhs.
-Check @deep_cofix_proj_rhs.
-Check @deep_conv_subst_proj.
-Check @deep_cumulSpec0_typing.
-Check @cumulSpec0_typing.
-Print Assumptions cumulSpec0_typing.
-Check @deep_record_proj_telescope.
-Check @sound_closed.
-Check @coincidence.
-Check @deep_type_ctor_inj.
-Check @normal_derivation_det.
-Print Assumptions coincidence.
-Print Assumptions deep_type_ctor_inj.
-Print Assumptions normal_derivation_det.
-```
+`PCUICNormalCumulTyping.v` and the public wrappers in `PCUICCumulTyping.v`
+now take `CumulTypingStatement Σ` explicitly. Unary normalization does not
+supply the endpoint derivations formerly obtained from the binary field.
+`deep_conv_right_typing` and `deep_cofix_case_rhs` are conditional on this
+boundary. `deep_fix_rhs` needs only environment well-formedness;
+`deep_cofix_proj_rhs` uses unary normalization and the let-free restrictions.
+`deep_conv_subst_proj` follows from unary normalization and the existing
+substitution and projection-congruence lemmas.
 
 ## Determinism and weak-head uniqueness (2026-09-15)
 
@@ -541,7 +502,7 @@ It handles both `Conv` and `Cumul`, with these explicit premises:
 | Premise | Status |
 | --- | --- |
 | `wf Σ` | Ambient well-formedness. |
-| `DeepNormalizationIn Σ` | Intended normalization assumption, unchanged. |
+| `DeepNormalizationIn Σ` | Unary normalization only; binary normalization was removed on 2026-09-18. |
 | `IrrelevantCaseTestConsistent Σ` | Proved (2026-09-17) with no hypothesis, as a corollary of uniqueness of normal forms: `PCUICNormalDet.irrelevant_case_test_consistent`; the earlier route through the discriminator match and Property 1 is `PCUICCaseDiscriminator.irrelevant_case_test_consistent_of`. |
 | `ctor_param_telescope` | Proved by `deep_ctor_param_telescope` under let-free parameters (2026-09-17). |
 | `record_proj_telescope` | Proved by `deep_record_proj_telescope` under the stated let-free restrictions (2026-09-17). |
@@ -861,7 +822,7 @@ proved there (`case_contexts_conv`).
 [`PCUICAlgoConvInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvInversion.v)
 proves the inversion properties 4 and 7 of that paper from normalization and
 states `coincidence`, which pairs completeness with soundness. For this
-`DeepNormalizationIn` has a binary field, `deep_conv_normalization_in`: the two
+Historically, `DeepNormalizationIn` had a binary field, `deep_conv_normalization_in` (removed on 2026-09-18): the two
 sides of a declarative conversion normalize to normal forms equal under
 `normal_form_eqb` (the artifact's `DeclToDn`). The converse direction, the
 artifact's `toConv`, is proved as `normal_derivation_to_conv`: two derivations
@@ -905,7 +866,7 @@ In particular, the next metatheory step must address:
 3. Stability under **injective** renamings: identifying variables may turn
    unequal normal forms into equal ones, so arbitrary-renaming stability is
    false for the stuck-match test.
-4. Property 1 (`DeepTypeCtorInjStatement`) is derived from the binary
+4. Historical status before 2026-09-18: Property 1 (`DeepTypeCtorInjStatement`) was derived from the binary
    field (`deep_type_ctor_inj`): the spines record their domain and
    codomain type normal forms and `toConv` does not use it. The remaining
    hypotheses of `coincidence` are normalization, the typing gaps

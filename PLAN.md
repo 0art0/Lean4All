@@ -1,5 +1,163 @@
 # Plan toward a certified conversion and type checker
 
+The forward implementation plan is in
+[`COMPLETENESS_PLAN.md`](COMPLETENESS_PLAN.md). It targets an independent
+comparison-completeness proof while retaining unary normalization,
+Property 1, and the explicit endpoint-typing obligation.
+
+## Conversion-completeness bridges (2026-09-18)
+
+[`PCUICNormalComparison.v`](pcuic/theories/Conversion/PCUICNormalComparison.v)
+proves `normal_comparison_complete_of_types`: type-comparison completeness
+implies term-comparison completeness. Extend the context with
+`P : A -> Prop`, compare `P t` and `P u`, extract the normal forms of their
+arguments, and cancel weakening with `rename_nf_eqb`. This proof needs only
+`wf Σ` and `DeepTypeComparisonComplete Σ`; both normalization derivations
+are supplied, so it assumes neither normalization existence nor endpoint
+typing.
+
+`neutral_inversion`, `canonical_neutral`, `constructor_inj` and `cofix_inj`
+are now proved from unary normalization, endpoint typing, the existing
+let-free restrictions and type-comparison completeness. `complete_closed`
+and `coincidence` no longer take those four inversion statements as separate
+hypotheses. The normal-form decision procedures use the same
+`DeepTypeComparisonComplete` premise, instead of an independent
+`NormalComparisonComplete` parameter.
+
+**The requested completeness proof is not finished.** The converse theorem
+`type_comparison_complete_of_normal` proves that, under unary normalization,
+the two completeness statements imply each other. Thus this change removes
+redundant premises and proves useful bridges; it does not discharge the
+central completeness obligation or weaken it semantically.
+
+The open type-normalization case is a conversion between neutral types.
+Property 1 gives neutralness and the original declarative conversion; it
+does not supply comparisons of the neutral heads and eliminator arguments.
+Using the new `neutral_inversion` there would be circular, because it depends
+on type-comparison completeness. The [reference's discussion of neutral
+injectivity](https://drops.dagstuhl.de/storage/00lipics/lipics-vol337-fscd2025/html/LIPIcs.FSCD.2025.27/LIPIcs.FSCD.2025.27.html)
+treats this as a separate metatheoretic property; a proof of it or a
+conversion-preservation proof for normalization is still needed here.
+
+**Validation:** the full Rocq build and safe-checker regressions pass. New
+interface tests check both completeness bridges and the reduced
+`complete_closed` signature. No axiom, admit, binary normalization field or
+additional metatheory premise was introduced. Endpoint typing remains the
+separate obligation described below.
+
+## Case-index correction and unfolding typing (2026-09-18)
+
+`cumul_predicate` now compares the complete argument lists
+`pparams ++ pindices`, with one explicit type per argument. Consequently
+`cumul_Case` no longer permits an unchecked change of stored index. The
+three deep case-normalization rules also normalize this full spine, and
+`nfCase` retains it. The renaming, substitution, universe substitution,
+context transport, soundness and conditional completeness proofs are updated.
+No new hypothesis was added to their public interfaces.
+
+[`PCUICCaseIndexTests.v`](pcuic/theories/Conversion/PCUICCaseIndexTests.v)
+checks an ordinary empty family indexed by a type. The positive regression
+constructs case congruence between indices `Prop` and a beta redex reducing
+to `Prop`; the negative regression uses Property 1 to reject `Prop` versus
+`Prop -> Prop` at the declared index type. The former checked obstruction
+was against the rule before this correction and is replaced by these tests.
+
+[`PCUICFixTyping.v`](pcuic/theories/PCUICFixTyping.v) proves typing of unfolded
+fixpoints and cofixpoints, including their application spines, by substituting
+the recursive definitions into their typed bodies. `fix_rhs_typing` and its
+public alias `deep_fix_rhs` now require only `wf Σ`, beyond the rule's own
+premises. They do not assume normalization, Property 1 or endpoint typing.
+[`PCUICCoFixTyping.v`](pcuic/theories/Conversion/PCUICCoFixTyping.v) also
+proves cofix unfolding under a projection: record eta compares the two
+scrutinees, and substitution congruence transports the field type. Its public
+wrapper `deep_cofix_proj_rhs` uses `wf Σ`, unary normalization and the two
+existing let-free restrictions; it no longer assumes endpoint typing.
+`PCUICDeepTypeJoin.whred_sorted` likewise obtains the reduced type's sorting
+from the unary normalization certificate instead of endpoint typing.
+
+The full metatheory proof remains incomplete: `CumulTypingStatement` and type
+comparison completeness are still explicit hypotheses as listed below. The
+completeness bridges above now derive the separate term inversion and
+`NormalComparisonComplete` statements from type-comparison completeness. Correcting the case rule removes
+the counterexample; it does not establish these separate obligations. In
+particular, the existing dependent transport and type-agreement proofs still
+consume endpoint typing, so they cannot simply be reused to prove it.
+
+**Validation:** the full Rocq build, including safe-checker tests and the new
+case-index regressions, passes. No new axiom, admit or aborted proof was
+introduced. Compiled signature and assumption audits verify that
+`deep_fix_rhs`, `deep_cofix_proj_rhs` and `whred_sorted` no longer take the
+endpoint-typing hypothesis; only the existing guard-checker and Rocq primitive
+axioms appear.
+
+## Current assumptions after removing binary normalization (2026-09-18)
+
+`DeepNormalizationIn` now contains only `deep_type_normalization_in` and
+`deep_normalization_in`. The `deep_conv_normalization_in` field and every
+source use have been removed. Property 1 is the explicit
+`DeepTypeCtorInjStatement Σ` hypothesis `hInj`; the previous
+`deep_type_ctor_inj` proof has been removed. `type_ctor_inj_closed` only
+translates that hypothesis to the equivalent legacy presentation.
+
+This is a partial replacement of the former foundation: **Property 1 alone
+has not recovered every consequence of the deleted binary assumption.**
+No new axiom or admitted proof fills the gaps. The remaining obligations are
+visible parameters of the results that need them:
+
+| Result | Metatheory premises beyond flags and environment |
+| --- | --- |
+| `deep_normalize`, `deep_nf_unique`, `deep_type_nf_unique` | `wf Σ`, unary `DeepNormalizationIn Σ` |
+| `cumulSpec0_typing` and its aliases | `wf Σ`, explicit `CumulTypingStatement Σ` |
+| `type_ctor_inj_closed` | `DeepTypeCtorInjStatement Σ` |
+| `head_sound_closed`, `sound_closed` | `wf Σ`, unary normalization, both let-free restrictions, endpoint typing, Property 1 |
+| `complete_closed`, `coincidence` | All soundness premises, plus `DeepTypeComparisonComplete` |
+| `deep_nf_sound`, `normalized_conversion_sound` | `wf Σ`, unary normalization, endpoint typing, both let-free restrictions |
+| `normal_comparison_complete_of_types`, `normalized_conversion_complete` | `wf Σ`, explicit `DeepTypeComparisonComplete` |
+| `deep_nf_complete` | `wf Σ`, unary normalization, explicit `DeepTypeComparisonComplete` |
+| `deep_conv_dec`, `compare_typed_terms`, `compare_normalization_witnesses` | Normal-form soundness premises plus `DeepTypeComparisonComplete` |
+| `check_inferred_type` and its witness-based variant | `wf Σ`, unary normalization, endpoint typing, Property 1, both let-free restrictions, `DeepTypeComparisonComplete` |
+
+`NormalComparisonComplete` names the equality consequence of the old field:
+supplied normal forms of convertible terms at the same type compare equal.
+It is now derived from `DeepTypeComparisonComplete`, which remains an explicit
+checker premise. The converse is also proved under unary normalization, so
+this is **not** a proof that Property 1 suffices. Both statements supply
+neither normalization witnesses nor endpoint typing, and completeness is
+absent from normalization and soundness. The checked-telescope wrappers
+discharge only the two declaration restrictions.
+
+The first missing proof is endpoint typing. The case-index correction above
+removes the known obstruction, and fixpoint reduct typing and cofix projection
+typing are now proved independently. The former endpoint proof obtained the
+right endpoint's normalization from the binary field and read its typing from
+that derivation. Property 1 only relates already-typed weak-head normal types.
+The earlier independent endpoint-typing proof still assumed several retyping
+obligations. Branch substitution, irrelevant iota, cofix case elimination,
+constructor projection and case transport remain, so restoring that proof
+would not by itself close this gap.
+
+Completeness also requires more proof work: the neutral case of Property 1
+returns neutral conversion, not an inversion into heads and eliminator
+arguments. The pre-binary mutual comparator proof explicitly left neutral
+and inductive-term cases open. The four term inversion obligations are now
+consequences of type-comparison completeness, but using them to prove that
+same completeness statement would be circular. The next work is the
+independent type-comparison proof and the remaining endpoint-typing proofs.
+
+**Validation:** `PATH=/opt/opam/rocq-dev/bin:$PATH make -j4 all` passed
+with Rocq 9.4+alpha, including the checker tests and the explicit Property 1
+and soundness-interface checks. Compiled `Check`/`Print` output confirms the
+two-field class and the hypotheses listed above. `Print Assumptions` on the
+public results reports the existing guard checker assumptions and Rocq
+primitive assumptions; no axiom or admitted proof was added. `git diff --check`
+passes.
+
+## Historical audit before the binary field was removed
+
+The remainder records the earlier development with the stronger normalization
+class. Its claims that endpoint typing, Property 1 and inversion were discharged
+do not describe the current theorem signatures; the table above supersedes them.
+
 Initial audit: 2026-09-17, branch `Rocq4Lean-spec-only`, commit `d62bf0ef`.
 `git pull --ff-only` reported that the branch was already up to date.
 Updated after removing unused legacy source files.

@@ -10,8 +10,23 @@ Set Default Goal Selector "!".
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
+Lemma All3_app_prefix {A B C} {R : A -> B -> C -> Type}
+    (xs : list A) (ys : list B) {xs' ys' zs} :
+  #|xs| = #|ys| -> All3 R (xs ++ xs') (ys ++ ys') zs ->
+  All3 R xs ys (firstn #|xs| zs).
+Proof.
+  induction xs as [|x xs IH] in ys, zs |- *;
+    destruct ys as [|y ys]; cbn; intros hlen h; try discriminate hlen.
+  - constructor.
+  - inversion h; subst. constructor; [assumption|].
+    apply IH; [lia|assumption].
+Qed.
+
 Definition cumul_predicate (cumul : context -> term -> term -> term -> Type) cumul_universe Γ p p' pty ps :=
-  All3 (cumul Γ) p.(pparams) p'.(pparams) pty ×
+  (* Indices are explicit arguments of the eliminator, just like parameters.
+     Comparing only parameters permits changing the scrutinee's family. *)
+  All3 (cumul Γ) (p.(pparams) ++ p.(pindices))
+    (p'.(pparams) ++ p'.(pindices)) pty ×
   cmp_universe_instance cumul_universe p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   cumul (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn) (tSort ps).
@@ -1171,7 +1186,8 @@ Section CumulSpec0IndAll.
                  refine (_ , (Huniv , (Heqctx , (Hret, aux _ _ _ _ _ Hret)))).
                  clear -Hparams aux.
                  revert Hparams.
-                 set (l1 := p.(pparams)). set (l2 := p'.(pparams)).
+                 set (l1 := p.(pparams) ++ p.(pindices)).
+                 set (l2 := p'.(pparams) ++ p'.(pindices)).
                  clearbody l1 l2.
                  revert l1 l2 pty.
                  fix aux' 4. intros ? ? ? Hparams.
@@ -2137,7 +2153,8 @@ Section CumulSpec0Rect.
                  refine (_ , (_ , aux _ _ _ _ _ Hpret)).
                  { clear -Hparams aux.
                    revert Hparams.
-                   set (l1 := p.(pparams)). set (l2 := p'.(pparams)).
+                   set (l1 := p.(pparams) ++ p.(pindices)).
+                   set (l2 := p'.(pparams) ++ p'.(pindices)).
                    clearbody l1 l2.
                    revert l1 l2 pty.
                    fix aux' 4. intros ? ? ? Hparams.

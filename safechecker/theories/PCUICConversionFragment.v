@@ -2,8 +2,8 @@
 (** Decide the declaration restrictions used by conversion. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICTypeJoin.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICAlgoConv
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICTypeJoin PCUICCumulTypingCore.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalInjectivity PCUICAlgoConv
   PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -80,21 +80,24 @@ End Correctness.
 Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
+Context (gaps : CumulTypingStatement Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem sound_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
   conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
-Proof using wfΣ norm.
+Proof using wfΣ norm gaps hInj.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
-  exact (sound_closed (wfΣ := wfΣ) hI hC Γ pb t u A).
+  exact (sound_closed (wfΣ := wfΣ) hI hC gaps hInj Γ pb t u A).
 Qed.
+
+Context (hTypeComplete : DeepTypeComparisonComplete Σ).
 
 Theorem coincidence_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
   (cumulSpec0 typing Σ Γ pb t u A -> conv_check Σ Γ pb t u A) ×
   (conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A).
-Proof using wfΣ norm.
+Proof using wfΣ norm gaps hInj hTypeComplete.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
-  exact (coincidence (wfΣ := wfΣ) hI hC Γ pb t u A).
+  exact (coincidence (wfΣ := wfΣ) hI hC gaps hInj hTypeComplete Γ pb t u A).
 Qed.
 End Soundness.

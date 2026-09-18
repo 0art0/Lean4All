@@ -137,7 +137,7 @@ Proof.
   exact X.
 Qed.
 
-(** Kept separate from its normalization proof to avoid circular imports. *)
+(** Explicit endpoint-typing obligation; unary normalization does not supply it. *)
 Definition CumulTypingStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A ->
     (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).

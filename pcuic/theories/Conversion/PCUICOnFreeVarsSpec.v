@@ -432,7 +432,11 @@ Proof.
     destruct (case_open_facts typing Σ Hty Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
                 hside hbrty hpars) as [hpctx hpreturn hbrsf hptm].
     destruct hp as [hpars3 [huniv [hpctxeq hpret']]].
-    assert (hparlen : #|p.(pparams)| = #|p'.(pparams)|) by exact (All3_length12 hpars3).
+    assert (hparlen : #|p.(pparams)| = #|p'.(pparams)|).
+    { destruct hside as [_ [hl _] _ _ _ _ _ _ _ _ _].
+      destruct hside' as [_ [hr _] _ _ _ _ _ _ _ _ _]. congruence. }
+    pose proof (All3_app_prefix _ _ hparlen hpars3) as hpars3'.
+    clear hpars3. rename hpars3' into hpars3.
     assert (hpctxlen : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
     (* the parameters of [p'] *)
     assert (hpars' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p'.(pparams)).

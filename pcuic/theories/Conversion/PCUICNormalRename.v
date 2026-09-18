@@ -940,7 +940,7 @@ Proof.
       specialize (IHh2 _ _ hr). specialize (IHh3 _ _ hr). specialize (IHh4 _ _ hr4).
       specialize (IHh5 _ _ hr d wfp wfb hcl). specialize (IHh6 _ _ hr).
       specialize (IHh7 _ _ hr). specialize (IHh8 _ _ hr).
-      rw (rename_closed_ind_type _ _ _ _ _ d) in IHh2.
+      rw (rename_closed_ind_type _ _ _ _ _ d) in IHh2. rw map_app in IHh2.
       rw (rename_case_predicate_context d wfp) in IHh3, IHh4.
       rw (case_predicate_context_length (ci := ci) wfp) in IHh4.
       rw rename_mkApps map_app in IHh6. cbn [rename] in IHh6.
@@ -967,7 +967,7 @@ Proof.
       specialize (IHh3 _ _ hr). specialize (IHh4 _ _ hr). specialize (IHh5 _ _ hr5). specialize (IHh7 _ _ hr).
       specialize (IHh6 _ _ hr (ic_declared d) wfp (Forall2_cons _ _ wb (Forall2_nil _))).
       forward IHh6. { intros [|[|i]] cdecl hn; cbn in hn; try discriminate. injection hn as <-. exact hcl. }
-      rw (rename_closed_ind_type _ _ _ _ _ (ic_declared d)) in IHh3.
+      rw (rename_closed_ind_type _ _ _ _ _ (ic_declared d)) in IHh3. rw map_app in IHh3.
       rw (rename_case_predicate_context (ic_declared d) wfp) in IHh4, IHh5.
       rw (case_predicate_context_length (ci := ci) wfp) in IHh5.
       rw rename_mkApps map_app in IHh7. cbn [rename map] in IHh7, IHh6.
@@ -987,7 +987,7 @@ Proof.
       destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) hd') (declared_inductive_to_gen (wfΣ := wfΣ) d)) as [<- <-].
       pose proof (nren_app _ hr (typing_wf_local (normal_derivation_type_sorting Σ _ h3))) as hr3.
       specialize (IHh1 _ _ hr). specialize (IHh2 _ _ hr). specialize (IHh3 _ _ hr3). specialize (IHh4 _ _ hr).
-      rw (rename_closed_ind_type _ _ _ _ _ d) in IHh1.
+      rw (rename_closed_ind_type _ _ _ _ _ d) in IHh1. rw map_app in IHh1.
       rw (rename_case_predicate_context d wfp) in IHh2, IHh3.
       rw (case_predicate_context_length (ci := ci) wfp) in IHh3.
       rw rename_mkApps map_app in IHh4. cbn [rename] in IHh4.

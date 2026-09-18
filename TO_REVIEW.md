@@ -3,6 +3,48 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-18: completeness bridges and conditional term inversion.**
+`normal_comparison_complete_of_types` embeds `t = u : A` into
+`P t = P u : Prop` under a fresh variable, then cancels weakening of the
+argument normal forms. It needs no normalization-existence or endpoint-typing
+hypothesis. The four term inversion results are now proved using this bridge,
+and `complete_closed`/`coincidence` no longer take them independently.
+The checker uses the shared `DeepTypeComparisonComplete` premise. The reverse
+bridge is proved too: this does not weaken or discharge the central
+completeness obligation. Full conversion completeness is still unfinished.
+
+**2026-09-18: case congruence compares stored indices.**
+`cumul_predicate` compares `pparams ++ pindices`, and all three deep case
+normalization rules retain that complete argument spine. The affected
+metatheory proofs and checker interfaces compile with the corrected rule.
+[`PCUICCaseIndexTests.v`](pcuic/theories/Conversion/PCUICCaseIndexTests.v)
+accepts beta-convertible indices and rejects the former `Prop` / `Prop -> Prop`
+example at the family's declared index type using Property 1. The previous
+obstruction no longer applies to the corrected rule.
+
+**2026-09-18: fixpoint unfolding typing proved independently.**
+[`PCUICFixTyping.v`](pcuic/theories/PCUICFixTyping.v) proves typing of unfolded
+fix/cofix bodies and application spines by recursive substitution.
+`deep_fix_rhs` now needs only environment well-formedness.
+[`PCUICCoFixTyping.v`](pcuic/theories/Conversion/PCUICCoFixTyping.v) proves
+cofix projection typing via record eta and field-type substitution.
+`deep_cofix_proj_rhs` now uses unary normalization and the existing let-free
+restrictions, without endpoint typing. `whred_sorted` also drops endpoint
+typing by using the type's normalization certificate. Full endpoint typing
+and conversion completeness remain explicit obligations.
+
+**2026-09-18: binary normalization removed; Property 1 assumed explicitly.**
+`DeepNormalizationIn` now has only its two unary fields. The proof of
+`deep_type_ctor_inj` was removed, and the soundness/coincidence assembly takes
+`hInj : DeepTypeCtorInjStatement Σ`. The legacy translation is retained.
+Endpoint typing is again an explicit `CumulTypingStatement` premise.
+Coincidence additionally exposes type-comparison completeness and the four
+term inversion obligations. Normal-form decision procedures explicitly take
+`NormalComparisonComplete`, the still-unproved equality consequence formerly
+hidden in the binary field. This does not complete a derivation from Property
+1 alone. No axiom or admitted proof was added. The current inventory in
+`PLAN.md` supersedes the proof-status claims in the older entries below.
+
 **2026-09-18: the checker compares through `deep_conv_dec`.**
 `PCUICConversionDecision.compare_typed_terms` now normalizes both terms with
 `deep_normalize` and decides with `deep_conv_dec`; it no longer asks the

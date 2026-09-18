@@ -1268,7 +1268,8 @@ Proof.
       destruct hp as [hpars3 [huniv [hpctxeq [hpret ihpret]]]].
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
       refine (_, (huniv, (hpctxeq, _))).
-      * exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+      * cbn. rw -!map_app.
+        exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
                  hpars3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
       * assert (wficp : All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type))

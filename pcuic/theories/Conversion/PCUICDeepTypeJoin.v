@@ -18,7 +18,7 @@ From MetaRocq.PCUIC Require PCUICTypeJoin PCUICInjectivity PCUICRelevanceUnique
      PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICChainProdInj PCUICAlgoConvReduction.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalReduction
-     PCUICNormalInjectivity PCUICNormalComplete.
+     PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound.
 
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -55,11 +55,11 @@ Qed.
 Lemma whred_sorted {Γ X X' s} :
   typing Σ Γ X (tSort s) -> whred Σ Γ X X' -> whnf Σ Γ X' ->
   typing Σ Γ X' (tSort s) × spec Γ X X' (tSort s).
-Proof using wfΣ norm hTest gaps.
+Proof using wfΣ norm hTest.
   intros h r w.
-  destruct (type_whnf h) as [X'' [r' [w' c]]].
+  destruct (normalize_type_with_certificate Γ X s h) as [X'' [[[r' w'] ht] c]].
   pose proof (e := deep_whnf_unique hTest r' w' r w). subst X''.
-  exact ((cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _ c).2, c).
+  exact (ht, c).
 Qed.
 
 (** One conversion step at a sort, read at the two weak head normal forms. *)

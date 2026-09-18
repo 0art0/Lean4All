@@ -4,31 +4,71 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTypeJoin PCUICCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
-  PCUICInstConv PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
+  PCUICNormalInjectivity PCUICDeepNormalize PCUICInstConv PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
 From MetaRocq.SafeChecker Require Import PCUICConversionFragment PCUICConversionDecision
   PCUICCheckInferredType.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-(** Public endpoint typing needs no extra retyping or telescope hypothesis. *)
+(** Endpoint typing is explicitly supplied, rather than hidden in normalization. *)
 Example conversion_endpoint_interface :
   forall (cf : checker_flags) (Σ : global_env_ext),
-    wf Σ -> DeepNormalizationIn Σ -> forall Γ pb t u A,
+    wf Σ -> CumulTypingStatement Σ -> forall Γ pb t u A,
     cumulSpec0 typing Σ Γ pb t u A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @cumulSpec0_typing. Qed.
 
 Example conversion_typing_interface :
   forall (cf : checker_flags) (Σ : global_env_ext) Γ t u A,
-    wf Σ -> DeepNormalizationIn Σ ->
+    wf Σ -> CumulTypingStatement Σ ->
     Σ ;;; Γ |- t =s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Conversion_implies_typing. Qed.
 
 Example cumulativity_typing_interface :
   forall (cf : checker_flags) (Σ : global_env_ext) Γ t u A,
-    wf Σ -> DeepNormalizationIn Σ ->
+    wf Σ -> CumulTypingStatement Σ ->
     Σ ;;; Γ |- t <=s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Cumulativity_implies_typing. Qed.
+
+(** The legacy Property 1 follows from the explicit deep Property 1 alone. *)
+Example property_one_interface :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    DeepTypeCtorInjStatement Σ -> PCUICInjectivity.TypeCtorInjStatement Σ.
+Proof. exact @type_ctor_inj_closed. Qed.
+
+(** Soundness must not acquire the still-open completeness hypotheses. *)
+Example conversion_soundness_interface :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> DeepNormalizationIn Σ ->
+    ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
+    CumulTypingStatement Σ -> DeepTypeCtorInjStatement Σ ->
+    forall Γ pb t u A,
+      conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
+Proof. exact @sound_closed. Qed.
+
+(** The fresh-variable bridge needs neither endpoint typing nor existence
+    of normalization: it operates on the supplied derivations. *)
+Example term_completeness_from_types_interface :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> DeepTypeComparisonComplete Σ -> NormalComparisonComplete Σ.
+Proof. exact @normal_comparison_complete_of_types. Qed.
+
+(** The other direction documents that the remaining type-comparison
+    premise is a completeness obligation, not a proved consequence of
+    Property 1 or a weaker normalization assumption. *)
+Example type_completeness_from_terms_interface :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> DeepNormalizationIn Σ ->
+    NormalComparisonComplete Σ -> DeepTypeComparisonComplete Σ.
+Proof. exact @type_comparison_complete_of_normal. Qed.
+
+Example conversion_completeness_interface :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> DeepNormalizationIn Σ ->
+    ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
+    CumulTypingStatement Σ -> DeepTypeCtorInjStatement Σ ->
+    DeepTypeComparisonComplete Σ -> CompleteStatement Σ.
+Proof. exact @complete_closed. Qed.
 
 (** The declaration check accepts lets before and after products. *)
 Example checked_cofix_type_allows_nested_lets nl b B na A nr c C i u args :
@@ -46,22 +86,24 @@ Section ComparisonTests.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
+Context (boundary : CumulTypingStatement Σ) (hInj : DeepTypeCtorInjStatement Σ)
+  (hTypeComplete : DeepTypeComparisonComplete Σ).
 
-(** Both directions have the same assumptions, including for applied cofixpoints. *)
+(** Cofix completeness needs only the shared type-comparison obligation. *)
 Example cofix_conversion_coincidence Γ pb mfix idx args u A :
   (cumulSpec0 typing Σ Γ pb (mkApps (tCoFix mfix idx) args) u A ->
     conv_check Σ Γ pb (mkApps (tCoFix mfix idx) args) u A) ×
   (conv_check Σ Γ pb (mkApps (tCoFix mfix idx) args) u A ->
     cumulSpec0 typing Σ Γ pb (mkApps (tCoFix mfix idx) args) u A).
-Proof using wfΣ norm hIndLF hCtorLF.
-  exact (coincidence hIndLF hCtorLF Γ pb _ u A).
+Proof using wfΣ norm hIndLF hCtorLF boundary hInj hTypeComplete.
+  exact (coincidence hIndLF hCtorLF boundary hInj hTypeComplete Γ pb _ u A).
 Qed.
 
 (** Proof bodies may differ or contain redexes; only their proposition matters. *)
 Example comparison_accepts_erased_proofs Γ t u P
   (ht : typing Σ Γ t P) (hu : typing Σ Γ u P)
   (hP : deep_type Σ Γ P (nfRel 0) sProp) :
-  proj1_sig (compare_normalization_witnesses (wfΣ := wfΣ) hIndLF hCtorLF (pb := Conv)
+  proj1_sig (compare_normalization_witnesses (wfΣ := wfΣ) boundary hTypeComplete hIndLF hCtorLF (pb := Conv)
     (dn_normal_irrel Σ Γ t P (nfRel 0) ht hP)
     (dn_normal_irrel Σ Γ u P (nfRel 0) hu hP)) = true.
 Proof. reflexivity. Qed.
@@ -70,7 +112,7 @@ Proof. reflexivity. Qed.
 Example comparison_rejects_distinct_propositions Γ t u
   (ht : deep_normal Σ Γ t (nfRel 0) (tSort sProp) (nfSort sProp) (Sort.super sProp))
   (hu : deep_normal Σ Γ u (nfRel 1) (tSort sProp) (nfSort sProp) (Sort.super sProp)) :
-  proj1_sig (compare_normalization_witnesses (wfΣ := wfΣ) hIndLF hCtorLF (pb := Conv) ht hu) = false.
+  proj1_sig (compare_normalization_witnesses (wfΣ := wfΣ) boundary hTypeComplete hIndLF hCtorLF (pb := Conv) ht hu) = false.
 Proof. reflexivity. Qed.
 
 Example rejection_refutes_declarative_conversion Γ t u
@@ -78,13 +120,13 @@ Example rejection_refutes_declarative_conversion Γ t u
   (hu : deep_normal Σ Γ u (nfRel 1) (tSort sProp) (nfSort sProp) (Sort.super sProp)) :
   cumulSpec0 typing Σ Γ Conv t u (tSort sProp) -> False.
 Proof.
-  exact (proj2_sig (compare_normalization_witnesses (wfΣ := wfΣ) hIndLF hCtorLF ht hu)).
+  exact (proj2_sig (compare_normalization_witnesses (wfΣ := wfΣ) boundary hTypeComplete hIndLF hCtorLF ht hu)).
 Qed.
 
 Example checking_a_different_proposition_rejects Γ t P Q
   (ht : typing Σ Γ t P)
   (hP : deep_type Σ Γ P (nfRel 0) sProp) (hQ : deep_type Σ Γ Q (nfRel 1) sProp) :
-  proj1_sig (check_inferred_type_from_normals (wfΣ := wfΣ) hIndLF hCtorLF ht hP hQ) = false.
+  proj1_sig (check_inferred_type_from_normals (wfΣ := wfΣ) boundary hTypeComplete hInj hIndLF hCtorLF ht hP hQ) = false.
 Proof. reflexivity. Qed.
 
 Example rejected_expected_type_has_no_typing Γ t P Q
@@ -92,12 +134,12 @@ Example rejected_expected_type_has_no_typing Γ t P Q
   (hP : deep_type Σ Γ P (nfRel 0) sProp) (hQ : deep_type Σ Γ Q (nfRel 1) sProp) :
   typing Σ Γ t Q -> False.
 Proof.
-  exact (proj2_sig (check_inferred_type_from_normals (wfΣ := wfΣ) hIndLF hCtorLF ht hP hQ)).
+  exact (proj2_sig (check_inferred_type_from_normals (wfΣ := wfΣ) boundary hTypeComplete hInj hIndLF hCtorLF ht hP hQ)).
 Qed.
 
 Example unsupported_telescopes_have_no_verdict Γ t u A n m nA nB s s'
   (ht : deep_normal Σ Γ t n A nA s) (hu : deep_normal Σ Γ u m A nB s') :
   check_conversion_telescopes Σ.1 = false ->
-  option_map (@proj1_sig _ _) (check_normalized_conversion (wfΣ := wfΣ) (pb := Conv) ht hu) = None.
+  option_map (@proj1_sig _ _) (check_normalized_conversion (wfΣ := wfΣ) boundary hTypeComplete (pb := Conv) ht hu) = None.
 Proof. intro h. now rw check_normalized_conversion_answer h. Qed.
 End ComparisonTests.

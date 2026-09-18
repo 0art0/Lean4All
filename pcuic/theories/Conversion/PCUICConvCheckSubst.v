@@ -40,7 +40,7 @@ Implicit Types (cf : checker_flags).
 Section SpecSubst.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** Generic endpoint typing, supplied from deep normalization in the assembly. *)
+(** Generic endpoint typing, supplied explicitly by the final assembly. *)
 Context (gaps : CumulTypingStatement Σ).
 
 (** Reading the domain's judgement off the well formedness of the extended

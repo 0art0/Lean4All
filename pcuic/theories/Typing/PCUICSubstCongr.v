@@ -646,12 +646,15 @@ Proof using All.
     pose proof (wfpctxR' := cs_wf' hpc).
     destruct (context_cumulativity_wf_local (cs_cc h) (cs_wf h) wfpctxR')
       as [wfpctxR ccP].
-    (* the parameters, out of the [ctx_inst] *)
+    pose proof Hside as [_ _ _ _ _ _ _ _ _ _ eidx].
+    rw -eidx in ind_inst.
+    (* Parameters and indices, out of the [ctx_inst]. *)
     destruct (all3_of_all (f := inst σ) (g := inst σ')
                 (Q := fun t t' T => @cumulSpec0 cf typing Σ Δ Conv t t' T)
-                (All_app (ctx_inst_All ind_inst)).1
+                (ctx_inst_All ind_inst)
                 (fun a Ha => (Ha.π1.[σ]; Ha.π2.2 _ _ _ _ _ h)))
       as [pty hpty].
+    rw !map_app in hpty.
     (* the branches, out of the [All2i] *)
     pose proof (Hbrs2 := All2i_All_mix_right hbrof Hbrs).
     destruct (all3_of_all2i (f := inst_branch σ) (g := inst_branch σ')

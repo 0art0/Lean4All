@@ -2,8 +2,8 @@
 (** Completeness of conversion by recursion following normalization and
    type-directed comparison. Explicit type, canonical-form, and neutral
    inversion hypotheses justify recursive calls;
-   [PCUICAlgoConvInversion] derives the latter interfaces from binary
-   deep normalization and assembles coincidence. Longer notes:
+   [PCUICAlgoConvInversion] assembles coincidence with these interfaces
+   as explicit hypotheses, separate from unary normalization and Property 1. Longer notes:
    [proof-commentary.md#pcuicalgoconvcompleteness]. *)
 
 From Equations Require Import Equations.
@@ -3210,8 +3210,12 @@ Qed.
 Theorem case_contexts_conv : CaseContextsConvStatement Σ.
 Proof using wfΣ gaps hInj hAg hIndLF hCtorLF.
   intros Δ Γ ci p p' pty ps ps' indices indices' mdecl idecl hm hd sx sy cp.
-  destruct cp as [hpars [hui _]].
-  exact (case_contexts_conv_gen hm hd sx sy hpars hui).
+  destruct cp as [hargs [hui _]].
+  assert (hlen : #|p.(pparams)| = #|p'.(pparams)|).
+  { destruct sx as [_ [hl _] _ _ _ _ _ _ _ _ _].
+    destruct sy as [_ [hr _] _ _ _ _ _ _ _ _ _]. congruence. }
+  exact (case_contexts_conv_gen hm hd sx sy
+    (All3_app_prefix _ _ hlen hargs) hui).
 Qed.
 
 Lemma ctx_move_refl {Δ} : wf_local Σ Δ -> ctx_move Σ Δ Δ.
@@ -3222,7 +3226,7 @@ Qed.
 Lemma predicate_complete {Γ Δ ci mdecl idecl pD px py pty1 pty2 psx psD psD' indx indD} :
   ctx_move Σ Δ Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  spine_oracles Σ Γ (idecl.(ind_type)@[pD.(puinst)]) pD.(pparams) ->
+  spine_oracles Σ Γ (idecl.(ind_type)@[pD.(puinst)]) (pD.(pparams) ++ pD.(pindices)) ->
   type_oracle Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl pD) pD.(preturn) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci px psx mdecl idecl
     indx (case_predicate_context ci.(ci_ind) mdecl idecl px) ->
@@ -3383,7 +3387,7 @@ Lemma case_neutral_case {Γ ci p c brs mdecl idecl indices} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   typing Σ Γ (tCase ci p c brs) (case_result_type ci mdecl idecl p indices c) ->
   inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
-  spine_oracles Σ Γ (idecl.(ind_type)@[p.(puinst)]) p.(pparams) ->
+  spine_oracles Σ Γ (idecl.(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) ->
   type_oracle Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn) ->
   All2i (fun k' cdecl br =>
     let cb := case_branch_type ci.(ci_ind) mdecl idecl p br
@@ -3501,7 +3505,7 @@ Lemma case_neutral_irrel_core {Γ ci p c brs mdecl idecl indices} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   typing Σ Γ (tCase ci p c brs) (case_result_type ci mdecl idecl p indices c) ->
   inductive_relevance Σ ci.(ci_ind) = Some Irrelevant ->
-  spine_oracles Σ Γ (idecl.(ind_type)@[p.(puinst)]) p.(pparams) ->
+  spine_oracles Σ Γ (idecl.(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) ->
   type_oracle Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn) ->
   (forall Δ px pty1 psx psD indx indD brsx brsy typs1 typs2,
      ctx_move Σ Δ Γ ->
@@ -3546,7 +3550,7 @@ Proof using wfΣ gaps hAg hProof hInj hIndLF hCtorLF.
 Qed.
 
 Lemma case_neutral_case_irrel {Γ ci p c brs} (d : irrelevant_case_data Σ Γ ci p c brs) :
-  spine_oracles Σ Γ (d.(ic_idecl).(ind_type)@[p.(puinst)]) p.(pparams) ->
+  spine_oracles Σ Γ (d.(ic_idecl).(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) ->
   type_oracle Σ (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) p.(preturn) ->
   All2i (fun k' cdecl br =>
     let cb := case_branch_type ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p br
@@ -3570,7 +3574,7 @@ Lemma case_neutral_case_empty {Γ ci p c mdecl idecl indices} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl -> idecl.(ind_ctors) = [] ->
   typing Σ Γ (tCase ci p c []) (case_result_type ci mdecl idecl p indices c) ->
   inductive_relevance Σ ci.(ci_ind) = Some Irrelevant ->
-  spine_oracles Σ Γ (idecl.(ind_type)@[p.(puinst)]) p.(pparams) ->
+  spine_oracles Σ Γ (idecl.(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) ->
   type_oracle Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn) ->
   neutral_oracle Σ Γ (tCase ci p c []) (case_result_type ci mdecl idecl p indices c).
 Proof using wfΣ gaps hAg hProof hInj hIndLF hCtorLF.

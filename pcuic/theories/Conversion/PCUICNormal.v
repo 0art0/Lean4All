@@ -485,7 +485,8 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_neutral Γ c nc (mkApps (tInd p.(proj_ind) u) args) sr) ->
     normal_derivation (nj_neutral Γ (tProj p c) (nfProj p nr ns nc)
       (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) sf)
-(* The type of a match is computed from its syntax, indices included. The
+(* The argument spine normalizes parameters followed by stored indices.
+   The type of a match is computed from its syntax, indices included. The
    scrutinee is a neutral at its inferred type [Tc], whose normal form is
    compared with that of the type the syntax assigns it, as in
    [dn_normal_neutral]. *)
@@ -494,7 +495,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     typing Σ Γ (tCase ci p c brs) (case_result_type ci mdecl idecl p p.(pindices) c) ->
     inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
     normal_derivation (nj_whne Γ (tCase ci p c brs)) ->
-    normal_derivation (nj_spine Γ (idecl.(ind_type)@[p.(puinst)]) p.(pparams) np T) ->
+    normal_derivation (nj_spine Γ (idecl.(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) np T) ->
     normal_derivation (nj_context Γ (case_predicate_context ci.(ci_ind) mdecl idecl p) nctx) ->
     normal_derivation (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
       p.(preturn) nret ps) ->
@@ -513,7 +514,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     normal_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
     normal_form_eqb Σ nl nr = false ->
-    normal_derivation (nj_spine Γ (d.(ic_idecl).(ind_type)@[p.(puinst)]) p.(pparams) np T) ->
+    normal_derivation (nj_spine Γ (d.(ic_idecl).(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) np T) ->
     normal_derivation (nj_context Γ
       (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) nctx) ->
     normal_derivation (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p)
@@ -530,7 +531,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     declared_inductive Σ ci.(ci_ind) mdecl idecl -> idecl.(ind_ctors) = [] ->
     typing Σ Γ (tCase ci p c []) (case_result_type ci mdecl idecl p p.(pindices) c) ->
     inductive_relevance Σ ci.(ci_ind) = Some Irrelevant ->
-    normal_derivation (nj_spine Γ (idecl.(ind_type)@[p.(puinst)]) p.(pparams) np T) ->
+    normal_derivation (nj_spine Γ (idecl.(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) np T) ->
     normal_derivation (nj_context Γ (case_predicate_context ci.(ci_ind) mdecl idecl p) nctx) ->
     normal_derivation (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
       p.(preturn) nret ps) ->
@@ -650,24 +651,16 @@ Proof. exact (normal_derivation_type_sorting Σ (nj_type Γ A n s)). Qed.
     Types and inhabitants have separate operations, as in the artifact's
     normalization judgments. The term operation returns both normal forms.
     Explicit sortings avoid assuming validity of typing at this stage.
-
-    The last field is the BINARY form, the artifact's [DeclToDn]
-    (DecideConv/theories/Corollaries.v): two convertible terms normalize,
-    at their common type and with one normal form for that type, to normal
-    forms the comparator identifies.  The artifact obtains it from its
-    logical relation; here it is part of the assumption, and it is what the
-    inversion properties of the specification are read off. *)
+    This asserts existence of normal forms only. In particular, it does not
+    assume that declaratively convertible terms have equal normal forms.
+    Type-constructor injectivity (Property 1) is a separate hypothesis,
+    [PCUICNormalInjectivity.DeepTypeCtorInjStatement]. *)
 Class DeepNormalizationIn {cf : checker_flags} (Σ : global_env_ext) := {
   deep_type_normalization_in : forall Γ A s, typing Σ Γ A (tSort s) ->
     { nA : normal_form & deep_type Σ Γ A nA s };
   deep_normalization_in : forall Γ t A s,
     typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
-    { nA : normal_form & { n : normal_form & deep_normal Σ Γ t n A nA s } };
-  deep_conv_normalization_in : forall Γ t u A s,
-    cumulSpec0 typing Σ Γ Conv t u A -> typing Σ Γ A (tSort s) ->
-    { nA : normal_form & { n : normal_form & { m : normal_form &
-      deep_normal Σ Γ t n A nA s × deep_normal Σ Γ u m A nA s ×
-      (normal_form_eqb Σ n m = true) } } }
+    { nA : normal_form & { n : normal_form & deep_normal Σ Γ t n A nA s } }
 }.
 
 Section CaseData.

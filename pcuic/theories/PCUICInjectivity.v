@@ -2,8 +2,7 @@
 (** Constructor injectivity and no-confusion for weak-head normal types,
    following Lennon-Bertrand's Property 1. The file states the property over
    the weak-head normal forms of [PCUICWeakHead], derives it from the
-   [DeepTypeCtorInjStatement] of [PCUICNormalInjectivity], which
-   [PCUICAlgoConvInversion.deep_type_ctor_inj] proves from normalization, and
+   explicit [DeepTypeCtorInjStatement] hypothesis of [PCUICNormalInjectivity], and
    derives chain, telescope, and relevance consequences from it under explicit
    normalization and typing hypotheses. Longer notes:
    [proof-commentary.md#pcuicinjectivity]. *)
@@ -107,8 +106,7 @@ Definition TypeCtorInjStatement {cf : checker_flags}
     [PCUICWeakHead], of [DeepTypeCtorInjStatement] over the active ones.
     The two presentations coincide rule by rule ([whnf_to_deep],
     [deep_to_whne]), and the two agreement predicates differ only in the
-    presentation their neutral case names, so the deep statement, which
-    [PCUICAlgoConvInversion.deep_type_ctor_inj] proves from normalization,
+    presentation their neutral case names, so the assumed deep statement
     gives this one. Every section below takes the deep statement. *)
 Lemma type_ctor_inj_of_deep {cf : checker_flags} {Σ : global_env_ext} :
   DeepTypeCtorInjStatement Σ -> TypeCtorInjStatement Σ.

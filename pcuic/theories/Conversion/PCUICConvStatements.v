@@ -52,7 +52,7 @@ Definition WhnfOfStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
     Σ ;;; Γ |- t : A -> ∑ u, red_typed_check typing Σ Γ A t u × whnf Σ Γ u.
 
 (** Both subjects of declarative conversion are typed at its index.
-   [PCUICCumulTyping.cumulSpec0_typing] proves this from deep normalization. *)
+   This is supplied as an explicit [CumulTypingStatement] hypothesis. *)
 Definition SpecTypedStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
     forall Γ pb t u A,
