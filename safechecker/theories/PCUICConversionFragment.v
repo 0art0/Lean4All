@@ -1,10 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
-(** Decide the declaration restrictions used by hybrid conversion. *)
+(** Decide the declaration restrictions used by conversion. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICTypeJoin.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICAlgoConvHybrid
-  PCUICAlgoConvHybridCompleteness PCUICAlgoConvHybridInversion.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICAlgoConv
+  PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -77,15 +77,24 @@ Proof.
 Qed.
 End Correctness.
 
-Section HybridSoundness.
+Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
 
-Theorem hybrid_sound_checked_telescopes Γ pb t u A :
+Theorem sound_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
-  hybrid_conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
+  conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof using wfΣ norm.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
-  exact (hybrid_sound_closed (wfΣ := wfΣ) hI hC Γ pb t u A).
+  exact (sound_closed (wfΣ := wfΣ) hI hC Γ pb t u A).
 Qed.
-End HybridSoundness.
+
+Theorem coincidence_checked_telescopes Γ pb t u A :
+  check_conversion_telescopes Σ.1 = true ->
+  (cumulSpec0 typing Σ Γ pb t u A -> conv_check Σ Γ pb t u A) ×
+  (conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A).
+Proof using wfΣ norm.
+  intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
+  exact (coincidence (wfΣ := wfΣ) hI hC Γ pb t u A).
+Qed.
+End Soundness.

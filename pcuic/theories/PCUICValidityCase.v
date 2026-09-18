@@ -146,7 +146,7 @@ Proof using wfΣ.
     (* [d] is the OUTERMOST binder of the telescope, so it is well formed in
        [Γ] and the rest of the telescope lives under it *)
     assert (wfΓΔd : wf_local Σ (Γ ,,, [d] ,,, Δ))
-      by (rewrite -app_context_assoc; exact wfΓΔ).
+      by (rw -app_context_assoc; exact wfΓΔ).
     pose proof wfΓΔd as wfΓd0.
     apply All_local_env_app_inv in wfΓd0 as [wfΓd _].
     apply All_local_env_tip in wfΓd as [_ hdecl].
@@ -160,26 +160,26 @@ Proof using wfΣ.
     apply context_subst_app in cs as [cs cs'].
     assert (wfsub : wf_local Σ (Γ ,,, subst_context (skipn #|Δ| sub) 0 Δ))
       by exact (substitution_wf_local subsld wfΓΔd).
-    rewrite it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /= in hall |- *.
+    rw it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /= in hall |- *.
     destruct d as [na [b|] ty]; cbn in hdecl, hbod, hall, cs, cs' |- *.
     + (* a definition: [tLetIn], eliminated by [cumul_zeta] *)
       depelim subsld. depelim subsld.
-      rewrite subst_empty in t0. rewrite subst_empty in H.
+      rw subst_empty in t0. rw subst_empty in H.
       eapply (arity_spine_def _ _ _ _ _ _ _ sbod hdecl hbod).
-      rewrite /subst1 subst_it_mkProd_or_LetIn /=.
-      rewrite -H.
+      rw /subst1 subst_it_mkProd_or_LetIn /=.
+      rw -H.
       refine (IH _ _ _ _ cs subsl' wfsub); now len.
     + (* an assumption: [tProd], eliminated by [type_App] *)
       depelim subsld. depelim subsld.
-      rewrite subst_empty in t0.
+      rw subst_empty in t0.
       destruct args as [|a args].
       * exfalso. depelim cs'. now destruct args.
       * cbn in cs, cs'.
         depelim cs'. depelim cs'.
-        cbn in H. noconf H. rewrite H0 in H1. noconf H1.
+        cbn in H. noconf H. rw H0 in H1. noconf H1.
         eapply (arity_spine_ass _ _ _ _ _ _ _ sall hall t0).
-        rewrite /subst1 subst_it_mkProd_or_LetIn /=.
-        rewrite -H0.
+        rw /subst1 subst_it_mkProd_or_LetIn /=.
+        rw -H0.
         refine (IH _ _ _ _ cs subsl' wfsub); now len.
 Qed.
 

@@ -12,8 +12,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
      PCUICLiftSubst
      PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
-     PCUICGlobalEnv PCUICCumulTyping
-     PCUICAlgoConv PCUICAlgoConvSubst PCUICNormalLegacy PCUICOpenStatements
+     PCUICGlobalEnv PCUICCumulTypingCore
+     PCUICConvCheck PCUICConvCheckSubst PCUICWeakHead PCUICConvStatements
      PCUICSortRelevance
      PCUICTypeShape PCUICWhnfTypeShape PCUICNormalComplete PCUICIndSpine
      PCUICTelescopeChain PCUICWfUniverses PCUICValidity PCUICValidityFull
@@ -107,7 +107,7 @@ Lemma fix_typing_chain {cf} {Σ : global_env_ext} {Γ t T} (H : Σ ;;; Γ |- t :
 Proof.
   induction H; intros mfix0 idx0 decl0 Eq hnth; try discriminate.
   - noconf Eq.
-    assert (edcl : Some decl0 = Some decl) by (rewrite -hnth; eassumption).
+    assert (edcl : Some decl0 = Some decl) by (rw -hnth; eassumption).
     noconf edcl. apply chain_nil.
   - eapply chain_snoc; [exact (IHtyping1 mfix0 idx0 decl0 Eq hnth)|].
     eexists. eassumption.
@@ -120,7 +120,7 @@ Lemma cofix_typing_chain {cf} {Σ : global_env_ext} {Γ t T} (H : Σ ;;; Γ |- t
 Proof.
   induction H; intros mfix0 idx0 decl0 Eq hnth; try discriminate.
   - noconf Eq.
-    assert (edcl : Some decl0 = Some decl) by (rewrite -hnth; eassumption).
+    assert (edcl : Some decl0 = Some decl) by (rw -hnth; eassumption).
     noconf edcl. apply chain_nil.
   - eapply chain_snoc; [exact (IHtyping1 mfix0 idx0 decl0 Eq hnth)|].
     eexists. eassumption.
@@ -396,7 +396,7 @@ Proof using wfΣ hO2 gaps.
   intros hX r. revert s hX. induction r as [X|X X' Y st r ih]; intros s hX.
   - apply chain_nil.
   - pose proof (hc := hO2 Γ X X' (tSort s) hX st).
-    pose proof (hX' := snd (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hc)).
+    pose proof (hX' := snd (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _ hc)).
     eapply chain_cons; [exists s; exact hc|exact (ih s hX')].
 Qed.
 
@@ -406,7 +406,7 @@ Lemma whred_subject {Γ t t' T} :
 Proof using wfΣ hO2 gaps.
   intros ht r. revert T ht. induction r as [t|t v u st r ih]; intros T ht;
     [exact ht|].
-  exact (ih T (snd (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _
+  exact (ih T (snd (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _
                       (hO2 Γ t v T ht st)))).
 Qed.
 
@@ -423,7 +423,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
               (Σ := Σ) (telescope_chain_app_of_inj hTest hInj hO2 hWhnf gaps)
               Γ ind u args (tSort s) mdecl idecl decli hiat) as (T' & sp & ch).
   pose proof (harity := ind_type_arity (Σ := Σ) (u := u) decli).
-  pose proof sp as sp'. rewrite harity in sp'.
+  pose proof sp as sp'. rw harity in sp'.
   destruct (arity_spine_sort (Σ := Σ) _ sp') as [Δ' eT']. subst T'.
   destruct (ind_app_type_args (Σ := Σ) decli hiat) as [cu _].
   pose proof (hX := type_arity_spine (Σ := Σ)
@@ -485,7 +485,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   induction ch as [X|X Z Y [S1 st] ch IH];
     intros sX u args hX rX.
   - exists sX. exact (cumul_Refl typing Σ Γ Conv X (tSort sX) hX).
-  - destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv X Z (tSort S1) st) as [_ hZ1].
+  - destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv X Z (tSort S1) st) as [_ hZ1].
     destruct (conv_agree_of hInj hO2 hWhnf gaps st)
       as (X' & Z' & rX' & wX' & rZ & wZ & ag).
     pose proof (e := whnf_unique (wfΣ := wfΣ) (hTest := hTest) rX' wX'
@@ -493,7 +493,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
     subst X'.
     destruct (agree_ind_right ag) as (u' & args' & ->).
     destruct (IH S1 u' args' hZ1 rZ) as [S2 hZY].
-    destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv Z Y (tSort S2) hZY)
+    destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv Z Y (tSort S2) hZY)
       as [hZ2 _].
     pose proof (hZ'1 := whred_subject hZ1 rZ).
     pose proof (hZ'2 := whred_subject hZ2 rZ).
@@ -591,7 +591,7 @@ Proof.
   induction ch as [X|X Y Z [sA st] ch IH].
   1: apply chain_nil.
   eapply chain_cons; [|exact IH]. exists sA.
-  destruct (cumulSpec0_typing Σ wfΣ gaps _ Conv _ _ _ st) as [hX _].
+  destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ Conv _ _ _ st) as [hX _].
   pose proof (wfΓb := typing_wf_local hX).
   pose proof (wfsA := typing_wf_sort wfΣ hX).
   assert (hs1 : Σ ;;; Γ ,, vdef na b B |- tSort sA : tSort (Sort.super sA))
@@ -656,12 +656,12 @@ Proof.
     destruct (declared_inductive_inj decli0 decli) as [-> ->]. reflexivity. }
   noconf edecl.
   pose proof (harity := ind_type_arity (Σ := Σ) (u := ui) decli).
-  rewrite harity in sp.
+  rw harity in sp.
   (* a record has no indices, so the arity is the parameter telescope *)
   destruct (on_declared_projection declp) as [[_ hctors] [[[_ onps] _] _]].
   pose proof (hidx := on_projs_noidx _ _ _ _ _ _ onps).
   destruct (ind_indices idecl) as [|di dl] eqn:eidx; [|discriminate hidx].
-  rewrite /app_context /= in sp harity.
+  rw /app_context /= in sp harity.
   pose proof (wfΓ := typing_wf_local hc1).
   unshelve epose proof (look := declared_inductive_to_gen (wfΣ := wfΣ) decli); tea.
   destruct look as [look _].
@@ -681,7 +681,7 @@ Proof.
     by exact (assumption_context_subst_instance _ _ hassp).
   pose proof (hnp := onNpars oi).
   assert (hlenP : #|args| = context_assumptions ((ind_params mdecl)@[ui])).
-  { rewrite context_assumptions_subst_instance hnp. exact hlen1. }
+  { rw context_assumptions_subst_instance hnp. exact hlen1. }
   (* the spine becomes a substitution for the parameters, at both instances *)
   pose proof (hcs := conv_spine_conv_subslet gaps ((ind_params mdecl)@[ui])
                        wfΓ wfPu hassPu hlenP sp).
@@ -700,23 +700,23 @@ Proof.
                  = (ind_params mdecl)@[ui'])
     by exact (smash_context_assumption_context _ hassPu' []).
   assert (hlenr : #|List.rev args| = #|(ind_params mdecl)@[ui]|).
-  { rewrite List.length_rev. len. rewrite -(assumption_context_len hassp). len. }
+  { rw List.length_rev. len. rw -(assumption_context_len hassp). len. }
   assert (hlenr' : #|List.rev args'| = #|(ind_params mdecl)@[ui']|).
-  { rewrite List.length_rev. len. rewrite -(assumption_context_len hassp). len. }
+  { rw List.length_rev. len. rw -(assumption_context_len hassp). len. }
   (* the scrutinee completes it for the whole projection context *)
   assert (hfull : conv_subslet2 (Σ := Σ) Γ (c :: List.rev args)
                     (c :: List.rev args')
                     ((projection_context_gen pr.(proj_ind) mdecl idecl)@[ui])
                     ((projection_context_gen pr.(proj_ind) mdecl idecl)@[ui'])).
-  { rewrite (subst_instance_projection_context_gen cu)
+  { rw (subst_instance_projection_context_gen cu)
             (subst_instance_projection_context_gen cu').
-    rewrite /projection_context esm esm'.
+    rw /projection_context esm esm'.
     apply conv_subslet2_ass; [exact hcs2| | |].
-    - rewrite subst_mkApps /= (map_subst_to_extended_list _ _ hassPu hlenr)
+    - rw subst_mkApps /= (map_subst_to_extended_list _ _ hassPu hlenr)
               List.rev_involutive. exact hc1.
-    - rewrite subst_mkApps /= (map_subst_to_extended_list _ _ hassPu' hlenr')
+    - rw subst_mkApps /= (map_subst_to_extended_list _ _ hassPu' hlenr')
               List.rev_involutive. exact hc2.
-    - rewrite subst_mkApps /= (map_subst_to_extended_list _ _ hassPu hlenr)
+    - rw subst_mkApps /= (map_subst_to_extended_list _ _ hassPu hlenr)
               List.rev_involutive.
       exact (cumul_Refl typing Σ Γ Conv c _ hc1). }
   pose proof (hfin := decl_term_conv_subst gaps
@@ -780,14 +780,14 @@ Proof.
     unshelve eapply declared_inductive_to_gen in decli; tea.
     destruct (declared_inductive_inj decli0 decli) as [-> ->]. reflexivity. }
   noconf edecl.
-  rewrite (ind_type_arity (Σ := Σ) decli) in sp.
+  rw (ind_type_arity (Σ := Σ) decli) in sp.
   clear hcmp decli0.
   (* the spine, as a substitution for the whole arity *)
   pose proof hside as hside0.
   destruct hside0 as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel
                       indinst notcofin].
   assert (hnp : context_assumptions (ind_params mdecl) = #|p.(pparams)|).
-  { rewrite (onNpars (on_declared_inductive decli).1). symmetry.
+  { rw (onNpars (on_declared_inductive decli).1). symmetry.
     exact (proj1 wfpred). }
   unshelve epose proof (look := declared_inductive_to_gen (wfΣ := wfΣ) decli);
     tea.
@@ -805,12 +805,12 @@ Proof.
   assert (hlenall : #|p.(pparams) ++ indices|
                     = context_assumptions
                         ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])).
-  { rewrite (ctx_inst_length indinst) context_assumptions_rev. reflexivity. }
+  { rw (ctx_inst_length indinst) context_assumptions_rev. reflexivity. }
   pose proof (hcsall := conv_spine_conv_subslet gaps _ wfΓ wfall hassall
                           hlenall sp).
   pose proof (hl := PCUICSubslet.subslet_length (conv_subslet_left hcsall)).
   pose proof (hl' := PCUICSubslet.subslet_length (conv_subslet_right hcsall)).
-  rewrite (assumption_context_len hassp) in hnp.
+  rw (assumption_context_len hassp) in hnp.
   assert (hli : #|indices| = #|ind_indices idecl|) by (len in hl; lia).
   assert (hli' : #|indices'| = #|ind_indices idecl|) by (len in hl'; lia).
   (* the index block, under the parameter substitution *)
@@ -826,7 +826,7 @@ Proof.
   assert (eexp : expand_lets_ctx (ind_params mdecl) (ind_indices idecl)
                  = ind_indices idecl)
     by exact (expand_lets_ctx_assumption_context _ _ hassp).
-  rewrite eexp in hidxalpha.
+  rw eexp in hidxalpha.
   assert (hassP : assumption_context
                     (inst_case_context p.(pparams) p.(puinst) (ind_indices idecl)))
     by exact (assumption_context_subst_ctx _ _ _
@@ -836,13 +836,13 @@ Proof.
                 hassP).
   pose proof (hlenidx := PCUICContextSubst.context_subst_assumptions_length hcsidx).
   pose proof (esind := context_subst_assumption_rev hassidx hcsidx).
-  rewrite esind in hty.
+  rw esind in hty.
   pose proof (spfull := arity_spine_it_mkProd_or_LetIn_sort
                           (typing_wf_sort wfΣ hret) spP).
-  rewrite epred in spfull.
+  rw epred in spfull.
   destruct (arity_spine_split Δidx (tProd na ty (tSort ps)) indices [c]
               (tSort ps) hassidx ltac:(lia) spfull) as (sp1 & sp2).
-  cbn in sp1, sp2. rewrite hty in sp1, sp2.
+  cbn in sp1, sp2. rw hty in sp1, sp2.
   pose proof (hconv := conv_subslet_alpha hidx
                          (eq_context_upto_names_sym hidxalpha)).
   assert (hlen1 : #|indices| = context_assumptions Δidx) by lia.
@@ -852,10 +852,10 @@ Proof.
                    (indices ++ [])
                    (tProd na (mkApps (tInd ci p.(puinst))
                                 (p.(pparams) ++ indices)) (tSort ps)))
-    by (rewrite app_nil_r; exact sp1).
+    by (rw app_nil_r; exact sp1).
   pose proof (hcas1 := conv_arity_spine_of_conv_subslet (aa := []) Δidx
                          hassidx hlen1 hlenI1 hconv sp1').
-  rewrite !app_nil_r in hcas1.
+  rw !app_nil_r in hcas1.
   (* the scrutinee, related to itself *)
   depelim sp2.
   assert (hcas2 : conv_arity_spine (Σ := Σ) Γ
@@ -867,7 +867,7 @@ Proof.
   pose proof (hcas := conv_arity_spine_app hcas1 hcas2).
   assert (hptm' : Σ ;;; Γ |- ptm
                    : it_mkProd_or_LetIn (Δidx ,, vass na ty) (tSort ps)).
-  { rewrite -epred. exact hptm. }
+  { rw -epred. exact hptm. }
   pose proof (hfin := cumul_mkApps_conv_arity_spine hcas ptm ptm
                         (cumul_Refl typing Σ Γ Conv ptm _ hptm')).
   eapply chain_cons; [exists ps; exact hfin|apply chain_nil].
@@ -1055,10 +1055,10 @@ Lemma chain_collapse {Γ A B s} :
 Proof using wfΣ gaps htel hSort hProd hIndC hIndInj.
   intros hA ch. induction ch as [X|X Y Z [S1 st] ch IH] in s, hA |- *.
   - exists s. exact (cumul_Refl typing Σ Γ Conv X (tSort s) hA).
-  - destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv X Y (tSort S1) st)
+  - destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv X Y (tSort S1) st)
       as [_ hYS1].
     destruct (IH S1 hYS1) as [S2 hYZ].
-    destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv Y Z (tSort S2) hYZ)
+    destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv Y Z (tSort S2) hYZ)
       as [hYS2 _].
     assert (hS2 : Σ ;;; Γ |- tSort S2 : tSort (Sort.super S2)).
     { apply type_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort wfΣ hYS2)]. }
@@ -1075,7 +1075,7 @@ Qed.
 Theorem deep_type_agree_of : DeepTypeAgree Σ.
 Proof using wfΣ gaps htel hSort hProd hIndC hIndInj.
   intros Γ t u A B C ht hu hconv.
-  destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv t u C hconv) as [htC huC].
+  destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv t u C hconv) as [htC huC].
   destruct (validity_mod (validity_global_of (wfΣ := wfΣ)) ht)
     as (_ & sA & hA & _). cbn in hA.
   exact (chain_collapse hA
@@ -1111,14 +1111,15 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps htel.
            (ind_type_inj_of_inj hInj)).
 Qed.
 
-(** [relevance_exclusive] of Conversion/Legacy/PCUICNormalLegacy.v. *)
+(** [relevance_exclusive] of Conversion/PCUICWeakHead.v. *)
 Theorem relevance_exclusive_closed : relevance_exclusive Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps htel.
   exact (relevance_exclusive_of_agree hTest hInj hO2 hWhnf gaps
            deep_type_agree_closed).
 Qed.
 
-(** [RelSortUniqueStatement], the [hRelUniq] of Conversion/Legacy/PCUICAlgoConvType.v. *)
+(** [RelSortUniqueStatement], the [hRelUniq] of the removed legacy
+    type-conversion module. *)
 Theorem rel_sort_unique_closed : RelSortUniqueStatement Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps htel.
   exact (rel_sort_unique_of_agree hTest hInj hO2 hWhnf gaps

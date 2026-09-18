@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
-  PCUICTyping PCUICCumulativitySpec PCUICCumulTyping PCUICWfUniverses
+  PCUICTyping PCUICCumulativitySpec PCUICCumulTypingCore PCUICWfUniverses
   PCUICNormalCaseRelevance PCUICNormalConversionTests PCUICNormalCaseConversionTests PCUICNormalSound
   PCUICNormalReduction PCUICNormal.
 From Stdlib Require Import ssreflect ssrbool.
@@ -39,7 +39,7 @@ Proof.
     (mkApps (tFix mfix idx) [a]) (nfFix idx nds (nfCons (nfArg na.(binder_relevance) nA (nfSort s) narg) nfNil))
     (tSort s) (Sort.super s))).
   eapply dn_neutral_fix; [exact hd|exact ht|exact hSort|exact wa|exact hm|].
-  rewrite ed. eapply dn_spine_cons; [exact ha|exact hs|apply dn_spine_nil].
+  rw ed. eapply dn_spine_cons; [exact ha|exact hs|apply dn_spine_nil].
 Qed.
 End FixSpine.
 
@@ -377,13 +377,13 @@ Proof.
   pose proof (consistency_unit_guard_reduction hd wfΓ _ _ hP
     (dn_whnf_prod Σ [] consistency_unit_binder _ _)) as r.
   assert (hl : deep_type Σ (ic_context d) (ic_left d) nfP (ic_sort d)).
-  { rewrite /d consistency_unit_data_left. eapply dn_type_red; [exact r|exact nPf]. }
+  { rw /d consistency_unit_data_left. eapply dn_type_red; [exact r|exact nPf]. }
   assert (hr : deep_type Σ (ic_context d) (ic_right d) nfP (ic_sort d)).
-  { rewrite /d consistency_unit_data_right. eapply dn_type_red; [exact r|exact nPf]. }
+  { rw /d consistency_unit_data_right. eapply dn_type_red; [exact r|exact nPf]. }
   pose proof (dn_iota_irrel Σ [] _ _ _ _ d _ _ hl hr
     (normal_form_eqb_refl Σ nfP)) as step.
   change (whred1 Σ [] (overlap_case kn)
     (subst0 [] (subst0 [] (overlap_branch kn)))) in step.
-  rewrite !subst_empty in step. exact step.
+  rw !subst_empty in step. exact step.
 Qed.
 End CaseRegression.

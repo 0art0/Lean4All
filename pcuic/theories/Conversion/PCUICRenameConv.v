@@ -31,12 +31,12 @@ Proof.
   change (@nil term) with (map (rename r) []). generalize (@nil term).
   induction t; simpl; auto.
   intros l l0. specialize (IHt1 (t2 :: l) (t2 :: l0)).
-  now rewrite IHt1.
+  now rw IHt1.
 Qed.
 
 Lemma is_constructor_rename x l r : is_constructor x l = is_constructor x (map (rename r) l).
 Proof.
-  rewrite /is_constructor nth_error_map.
+  rw /is_constructor nth_error_map.
   elim: nth_error_spec => //.
   move=> n hnth xl /=.
   now apply isConstruct_app_rename.
@@ -80,17 +80,17 @@ Lemma rename_subst_instance :
     rename f (subst_instance u t) = subst_instance u (rename f t).
 Proof.
   intros u t f.
-  rewrite /subst_instance /=.
+  rw /subst_instance /=.
   induction t in f |- * using term_forall_list_ind.
   all: try solve [
     simpl ;
-    rewrite ?IHt ?IHt1 ?IHt2 ;
+    rw ?IHt ?IHt1 ?IHt2 ;
     easy
   ].
   - simpl. f_equal. induction X.
     + reflexivity.
     + simpl. f_equal ; easy.
-  - simpl. rewrite IHt. f_equal.
+  - simpl. rw IHt. f_equal.
     * unfold map_predicate, rename_predicate; destruct p; simpl; f_equal; solve_all.
     * induction X0.
       + reflexivity.
@@ -98,13 +98,13 @@ Proof.
         destruct x. unfold rename_branch, map_branch. simpl in *.
         f_equal; solve_all.
   - simpl. f_equal.
-    rewrite length_map.
+    rw length_map.
     generalize #|m|. intro k.
     induction X. 1: reflexivity.
     destruct p, x. unfold map_def in *.
     simpl in *. f_equal. all: easy.
   - simpl. f_equal.
-    rewrite length_map.
+    rw length_map.
     generalize #|m|. intro k.
     induction X. 1: reflexivity.
     destruct p, x. unfold map_def in *.
@@ -118,7 +118,7 @@ Lemma rename_context_snoc0 :
     rename_context f Γ ,, rename_decl (shiftn #|Γ| f) d.
 Proof.
   intros f Γ d.
-  unfold rename_context. now rewrite fold_context_k_snoc0.
+  unfold rename_context. now rw fold_context_k_snoc0.
 Qed.
 #[global]
 Hint Rewrite rename_context_snoc0 : sigma.
@@ -140,8 +140,8 @@ Qed.
 
 Lemma rename_context_telescope r Γ : List.rev (rename_context r Γ) = rename_telescope r (List.rev Γ).
 Proof.
-  rewrite !rename_context_alt /rename_telescope.
-  rewrite mapi_rev.
+  rw !rename_context_alt /rename_telescope.
+  rw mapi_rev.
   f_equal. apply mapi_ext => k' d.
   apply map_decl_ext => t. lia_f_equal.
 Qed.
@@ -154,7 +154,7 @@ Proof.
   intros f l t.
   autorewrite with sigma.
   eapply inst_ext.
-  now rewrite -ren_shiftn up_Upn Upn_comp; len.
+  now rw -ren_shiftn up_Upn Upn_comp; len.
 Qed.
 
 Lemma rename_subst10 :
@@ -176,9 +176,9 @@ Proof.
   - destruct i. all: discriminate.
   - destruct i.
     + simpl in h. inversion h. subst. clear h.
-      rewrite rename_context_snoc0. simpl.
+      rw rename_context_snoc0. simpl.
       f_equal. f_equal. f_equal. lia.
-    + simpl in h. rewrite rename_context_snoc0. simpl.
+    + simpl in h. rw rename_context_snoc0. simpl.
       eapply IHΓ. eassumption.
 Qed.
 
@@ -191,7 +191,7 @@ Proof.
   intros f Γ i body h.
   destruct (nth_error Γ i) eqn: e. 2: discriminate.
   simpl in h.
-  eapply rename_context_nth_error with (f := f) in e. rewrite e. simpl.
+  eapply rename_context_nth_error with (f := f) in e. rw e. simpl.
   destruct c as [na bo ty]. simpl in h. inversion h. subst.
   simpl. reflexivity.
 Qed.
@@ -202,9 +202,9 @@ Lemma map_vass_map_def g l r :
   (mapi (fun i d => map_decl (rename (shiftn i r)) d)
         (mapi (fun i (d : def term) => vass (dname d) (lift0 i (dtype d))) l)).
 Proof.
-  rewrite mapi_mapi mapi_map. apply mapi_ext.
+  rw mapi_mapi mapi_map. apply mapi_ext.
   intros. unfold map_decl, vass; simpl; f_equal.
-  sigma. rewrite -Upn_ren. now rewrite shiftn_Upn.
+  sigma. rw -Upn_ren. now rw shiftn_Upn.
 Qed.
 
 Lemma rename_fix_context r :
@@ -213,10 +213,10 @@ Lemma rename_fix_context r :
     rename_context r (fix_context mfix).
 Proof.
   intros mfix. unfold fix_context.
-  rewrite map_vass_map_def rev_mapi.
+  rw map_vass_map_def rev_mapi.
   fold (fix_context mfix).
-  rewrite (rename_context_alt r (fix_context mfix)).
-  unfold map_decl. now rewrite mapi_length fix_context_length.
+  rw (rename_context_alt r (fix_context mfix)).
+  unfold map_decl. now rw mapi_length fix_context_length.
 Qed.
 
 Section Renaming.
@@ -239,12 +239,12 @@ Proof using Type.
     + inversion a. subst. simpl. constructor.
       all: eauto.
   - simpl. constructor. all: eauto.
-    * rewrite /rename_predicate.
+    * rw /rename_predicate.
       destruct X; destruct e as [? [? [? [ectx ?]]]].
-      rewrite (All2_length ectx). red.
+      rw (All2_length ectx). red.
       intuition auto; simpl; solve_all.
     * red in X0. unfold eq_branches, eq_branch in *. solve_all.
-      rewrite -(All2_length a2).
+      rw -(All2_length a2).
       now eapply b1.
   - simpl. constructor. unfold eq_mfixpoint in *.
     apply All2_length in e as eq. rewrite <- eq.
@@ -284,9 +284,9 @@ Proof using Type.
     unfold Upn.
     elim (Nat.ltb_spec n k) => //; intros; simpl in *.
     now apply subst_idsn_consn_lt.
-  - specialize (IHt2 σ (S k) H0). rewrite -{2}IHt2. now sigma.
-  - specialize (IHt2 σ (S k) H0). rewrite -{2}IHt2. now sigma.
-  - specialize (IHt3 σ (S k) H0). rewrite -{2}IHt3. now sigma.
+  - specialize (IHt2 σ (S k) H0). rw -{2}IHt2. now sigma.
+  - specialize (IHt2 σ (S k) H0). rw -{2}IHt2. now sigma.
+  - specialize (IHt3 σ (S k) H0). rw -{2}IHt3. now sigma.
   - eapply map_predicate_shift_id_spec.
     * solve_all.
     * solve_all.
@@ -299,7 +299,7 @@ Proof using Type.
     now sigma.
   - rtoProp. specialize (b0 σ (#|m| + k) H0).
     revert b0. now sigma.
-  - rewrite -Upn_Upn. eauto.
+  - rw -Upn_Upn. eauto.
 Qed.
 
 Lemma rename_closedn :
@@ -312,10 +312,10 @@ Proof using Type.
   erewrite <- inst_closed with (σ := ren f) by eassumption.
   eapply inst_ext. intro i.
   unfold ren, shiftn, Upn, subst_consn, subst_compose, shift, shiftk.
-  rewrite idsn_length.
+  rw idsn_length.
   destruct (Nat.ltb_spec i n).
-  - rewrite nth_error_idsn_Some. all: auto.
-  - rewrite nth_error_idsn_None. 1: lia.
+  - rw nth_error_idsn_Some. all: auto.
+  - rw nth_error_idsn_None. 1: lia.
     simpl. reflexivity.
 Qed.
 
@@ -332,22 +332,22 @@ Qed.
 
 Lemma rename_closed_decl k f d : closed_decl k d -> map_decl (rename (shiftn k f)) d = d.
 Proof using Type.
-  rewrite /map_decl.
+  rw /map_decl.
   destruct d as [? [] ?] => /=.
   - move/andP=> [] clt clty.
-    rewrite !rename_closedn //.
-  - move=> clt. rewrite !rename_closedn //.
+    rw !rename_closedn //.
+  - move=> clt. rw !rename_closedn //.
 Qed.
 
 Lemma rename_closedn_ctx f n Γ :
   closedn_ctx n Γ ->
   rename_context (shiftn n f) Γ = Γ.
 Proof using Type.
-  rewrite test_context_k_eq /rename_context.
+  rw test_context_k_eq /rename_context.
   apply alli_fold_context_k.
-  intros. rewrite shiftn_add.
+  intros. rw shiftn_add.
   intros. apply rename_closed_decl.
-  now rewrite Nat.add_comm.
+  now rw Nat.add_comm.
 Qed.
 
 Lemma rename_closedn_terms f n ts :
@@ -380,17 +380,17 @@ Proof using Type.
   - simpl in e. simpl.
     replace (i - 0) with i by lia.
     eapply h in e as [decl' [? [? [h1 h2]]]].
-    2:{ unfold shiftnP in hP. simpl in hP. now rewrite Nat.sub_0_r in hP. }
+    2:{ unfold shiftnP in hP. simpl in hP. now rw Nat.sub_0_r in hP. }
     eexists. split. 1: eassumption.
     repeat split.
     + tas.
     + setoid_rewrite shiftn_1_S.
-      rewrite -rename_compose h1.
+      rw -rename_compose h1.
       now sigma.
     + move: h2.
       destruct (decl_body decl) => /= //; destruct (decl_body decl') => /= //.
       setoid_rewrite shiftn_1_S => [=] h2.
-      now rewrite -rename_compose h2; sigma.
+      now rw -rename_compose h2; sigma.
 Qed.
 
 
@@ -409,16 +409,16 @@ Proof using Type.
   - simpl in e. simpl.
     replace (i - 0) with i by lia.
     eapply h in e as [decl' [? [? [h1 h2]]]].
-    2:{ rewrite /shiftnP /= Nat.sub_0_r // in hP. }
+    2:{ rw /shiftnP /= Nat.sub_0_r // in hP. }
     eexists. split. 1: eassumption.
     repeat split => //.
     + setoid_rewrite shiftn_1_S.
-      rewrite -rename_compose h1.
+      rw -rename_compose h1.
       now sigma.
     + move: h2.
       destruct (decl_body decl) => /= //; destruct (decl_body decl') => /= //.
       setoid_rewrite shiftn_1_S => [=] h2.
-      now rewrite -rename_compose h2; sigma.
+      now rw -rename_compose h2; sigma.
 Qed.
 
 Lemma urenaming_ext :
@@ -437,7 +437,7 @@ Proof using Type.
   - rewrite <- (hfg i). rewrite <- h2.
     eapply rename_ext. intros j. symmetry. apply hfg.
   - move: h3. destruct (decl_body decl) => /= //.
-    rewrite /rshiftk.
+    rw /rshiftk.
     destruct (decl_body decl') => /= //.
     intros [=]; f_equal.
     now setoid_rewrite <- (hfg _).
@@ -447,7 +447,7 @@ Lemma renaming_extP P P' Σ Γ Δ f :
   P ≐1 P' ->
   renaming P Σ Γ Δ f -> renaming P' Σ Γ Δ f.
 Proof using Type.
-  intros hP; rewrite /renaming.
+  intros hP; rw /renaming.
   intros []; split; eauto.
   eapply urenaming_ext; eauto. reflexivity.
 Qed.
@@ -460,20 +460,20 @@ Proof using Type.
   intros P Γ Δ Ξ f h.
   induction Ξ as [| [na [bo|] ty] Ξ ih] in Γ, Δ, f, h |- *.
   - simpl. eapply urenaming_ext. 3: eassumption.
-    * now rewrite shiftnP0.
+    * now rw shiftnP0.
     * intros []. all: reflexivity.
-  - simpl. rewrite rename_context_snoc.
-    rewrite app_context_cons. simpl. unfold rename_decl. unfold map_decl. simpl.
+  - simpl. rw rename_context_snoc.
+    rw app_context_cons. simpl. unfold rename_decl. unfold map_decl. simpl.
     eapply urenaming_ext.
     3:{ eapply urenaming_vdef; tea. eapply ih; assumption. }
-    * now rewrite shiftnP_add.
-    * now rewrite shiftn_add.
-  - simpl. rewrite rename_context_snoc.
-    rewrite app_context_cons. simpl. unfold rename_decl. unfold map_decl. simpl.
+    * now rw shiftnP_add.
+    * now rw shiftn_add.
+  - simpl. rw rename_context_snoc.
+    rw app_context_cons. simpl. unfold rename_decl. unfold map_decl. simpl.
     eapply urenaming_ext.
     3:{eapply urenaming_vass; tea. eapply ih; assumption. }
-    * now rewrite shiftnP_add.
-    * now rewrite shiftn_add.
+    * now rw shiftnP_add.
+    * now rw shiftn_add.
 Qed.
 
 Definition rename_branch := (map_branch_shift rename shiftn).
@@ -498,21 +498,21 @@ Lemma rename_unfold_fix :
     = Some (narg, rename f fn).
 Proof using Type.
   intros mfix idx narg fn f h.
-  unfold unfold_fix in *. rewrite nth_error_map.
+  unfold unfold_fix in *. rw nth_error_map.
   case_eq (nth_error mfix idx).
-  2: intro neq ; rewrite neq in h ; discriminate.
-  intros d e. rewrite e in h.
+  2: intro neq ; rw neq in h ; discriminate.
+  intros d e. rw e in h.
   inversion h. clear h.
   simpl.
   f_equal. f_equal.
-  rewrite rename_subst0. rewrite fix_subst_length.
+  rw rename_subst0. rw fix_subst_length.
   f_equal.
-  unfold fix_subst. rewrite length_map.
+  unfold fix_subst. rw length_map.
   generalize #|mfix| at 2 3. intro n.
   induction n.
   - reflexivity.
   - simpl.
-    f_equal. rewrite IHn. reflexivity.
+    f_equal. rw IHn. reflexivity.
 Qed.
 
 (* TODO MOVE *)
@@ -523,20 +523,20 @@ Lemma rename_unfold_cofix :
     = Some (narg, rename f fn).
 Proof using Type.
   intros mfix idx narg fn f h.
-  unfold unfold_cofix in *. rewrite nth_error_map.
+  unfold unfold_cofix in *. rw nth_error_map.
   case_eq (nth_error mfix idx).
-  2: intro neq ; rewrite neq in h ; discriminate.
-  intros d e. rewrite e in h.
+  2: intro neq ; rw neq in h ; discriminate.
+  intros d e. rw e in h.
   inversion h.
   simpl. f_equal. f_equal.
-  rewrite rename_subst0. rewrite cofix_subst_length.
+  rw rename_subst0. rw cofix_subst_length.
   f_equal.
-  unfold cofix_subst. rewrite length_map.
+  unfold cofix_subst. rw length_map.
   generalize #|mfix| at 2 3. intro n.
   induction n.
   - reflexivity.
   - simpl.
-    f_equal. rewrite IHn. reflexivity.
+    f_equal. rw IHn. reflexivity.
 Qed.
 
 Definition rename_constructor_body mdecl f c :=
@@ -550,11 +550,11 @@ Lemma map2_set_binder_name_fold bctx f Γ :
   fold_context_k f (map2 set_binder_name bctx Γ).
 Proof using Type.
   intros hl.
-  rewrite !fold_context_k_alt mapi_map2 -{1}(map_id bctx).
-  rewrite -mapi_cst_map map2_mapi.
-  rewrite map2_length; len => //.
+  rw !fold_context_k_alt mapi_map2 -{1}(map_id bctx).
+  rw -mapi_cst_map map2_mapi.
+  rw map2_length; len => //.
   eapply map2i_ext => i x y.
-  rewrite hl.
+  rw hl.
   destruct y; reflexivity.
 Qed.
 
@@ -567,13 +567,13 @@ Proof using Type.
   autorewrite with sigma.
   eapply inst_ext. intro i. unfold Upn.
   unfold ren, subst_consn, shiftn, subst_compose. simpl.
-  rewrite nth_error_map.
+  rw nth_error_map.
   destruct (Nat.ltb_spec i n).
-  - rewrite idsn_lt //. simpl.
+  - rw idsn_lt //. simpl.
     destruct (Nat.ltb_spec i n) => //. lia.
-  - rewrite nth_error_idsn_None //.
+  - rw nth_error_idsn_None //.
     destruct (Nat.ltb_spec (i - n) #|s|).
-    * rewrite nth_error_idsn_None //; try lia.
+    * rw nth_error_idsn_None //; try lia.
       len.
       replace (n + (i - n) - n) with (i - n) by lia.
       destruct nth_error eqn:hnth => /=.
@@ -588,7 +588,7 @@ Proof using Type.
     * len.
       replace (n + (#|s| + f (i - n - #|s|)) - n) with
         (#|s| + f (i - n - #|s|)) by lia.
-      rewrite nth_error_idsn_None; try lia.
+      rw nth_error_idsn_None; try lia.
       destruct nth_error eqn:hnth.
       ** eapply nth_error_Some_length in hnth. lia.
       ** simpl.
@@ -606,14 +606,14 @@ Lemma rename_context_subst f s Γ :
   rename_context f (subst_context s 0 Γ) =
   subst_context (map (rename f) s) 0 (rename_context (shiftn #|s| f) Γ).
 Proof using Type.
-  rewrite !rename_context_alt !subst_context_alt.
-  rewrite !mapi_mapi. apply mapi_ext => i x.
-  rewrite /subst_decl !compose_map_decl.
+  rw !rename_context_alt !subst_context_alt.
+  rw !mapi_mapi. apply mapi_ext => i x.
+  rw /subst_decl !compose_map_decl.
   apply map_decl_ext => t.
   len.
   generalize (Nat.pred #|Γ| - i).
   intros.
-  now rewrite rename_subst.
+  now rw rename_subst.
 Qed.
 
 Lemma rename_shiftnk :
@@ -621,27 +621,27 @@ Lemma rename_shiftnk :
     rename (shiftn (n + k) f) (lift n k t) = lift n k (rename (shiftn k f) t).
 Proof using Type.
   intros f n k t.
-  rewrite !lift_rename.
+  rw !lift_rename.
   autorewrite with sigma.
-  rewrite - !Upn_ren. sigma.
-  rewrite Upn_compose.
-  rewrite -Upn_Upn Nat.add_comm Upn_Upn Upn_compose.
-  now rewrite shiftn_Upn.
+  rw - !Upn_ren. sigma.
+  rw Upn_compose.
+  rw -Upn_Upn Nat.add_comm Upn_Upn Upn_compose.
+  now rw shiftn_Upn.
 Qed.
 
 Lemma rename_context_lift f n k Γ :
   rename_context (shiftn (n + k) f) (lift_context n k Γ) =
   lift_context n k (rename_context (shiftn k f) Γ).
 Proof using Type.
-  rewrite !rename_context_alt !lift_context_alt.
-  rewrite !mapi_mapi. apply mapi_ext => i x.
-  rewrite /lift_decl !compose_map_decl.
+  rw !rename_context_alt !lift_context_alt.
+  rw !mapi_mapi. apply mapi_ext => i x.
+  rw /lift_decl !compose_map_decl.
   apply map_decl_ext => t; len.
   generalize (Nat.pred #|Γ| - i).
   intros.
-  rewrite shiftn_add.
-  rewrite (Nat.add_comm n k) Nat.add_assoc Nat.add_comm.
-  now rewrite rename_shiftnk shiftn_add.
+  rw shiftn_add.
+  rw (Nat.add_comm n k) Nat.add_assoc Nat.add_comm.
+  now rw rename_shiftnk shiftn_add.
 Qed.
 
 Lemma rename_inds f ind pu bodies : map (rename f) (inds ind pu bodies) = inds ind pu bodies.
@@ -658,7 +658,7 @@ End Renaming.
 Proof.
   intros f g Hfg x y ->.
   apply fold_context_k_ext => i t.
-  now rewrite Hfg.
+  now rw Hfg.
 Qed.
 
 
@@ -671,7 +671,7 @@ Lemma rename_context_subst_instance f u Γ :
   rename_context f (subst_instance u Γ) =
   subst_instance u (rename_context f Γ).
 Proof using Type. unfold rename_context.
-  rewrite fold_context_k_map // [subst_instance _ _]map_fold_context_k.
+  rw fold_context_k_map // [subst_instance _ _]map_fold_context_k.
   now setoid_rewrite rename_subst_instance.
 Qed.
 
@@ -679,11 +679,11 @@ Lemma rename_context_subst_k f s k Γ :
   rename_context (shiftn k f) (subst_context s k Γ) =
   subst_context (map (rename f) s) k (rename_context (shiftn (k + #|s|) f) Γ).
 Proof using Type.
-  rewrite /rename_context /subst_context.
-  rewrite !fold_context_k_compose.
+  rw /rename_context /subst_context.
+  rw !fold_context_k_compose.
   apply fold_context_k_ext => i t.
-  rewrite shiftn_add.
-  now rewrite rename_subst !shiftn_add Nat.add_assoc.
+  rw shiftn_add.
+  now rw rename_subst !shiftn_add Nat.add_assoc.
 Qed.
 
 Lemma rename_cstr_args mdecl f cdecl :
@@ -692,7 +692,7 @@ Lemma rename_cstr_args mdecl f cdecl :
 Proof using Type.
   simpl. unfold rename_context.
   apply fold_context_k_ext => i t.
-  now rewrite shiftn_add Nat.add_assoc.
+  now rw shiftn_add Nat.add_assoc.
 Qed.
 
 Lemma rename_reln f ctx n acc :
@@ -701,14 +701,14 @@ Lemma rename_reln f ctx n acc :
   reln acc n ctx.
 Proof using Type.
   induction ctx in n, acc |- *; simpl; auto.
-  - intros clacc. solve_all. now rewrite rename_closedn.
+  - intros clacc. solve_all. now rw rename_closedn.
   - intros clacc.
     destruct a as [? [] ?].
-    * rewrite Nat.add_succ_r.
+    * rw Nat.add_succ_r.
       change (S (n + #|ctx|)) with (S n + #|ctx|).
-      rewrite Nat.add_1_r IHctx // /= -Nat.add_succ_r //.
-    * rewrite Nat.add_succ_r Nat.add_1_r. rewrite (IHctx (S n)) /= // -Nat.add_succ_r //.
-      simpl. rewrite clacc andb_true_r.
+      rw Nat.add_1_r IHctx // /= -Nat.add_succ_r //.
+    * rw Nat.add_succ_r Nat.add_1_r. rw (IHctx (S n)) /= // -Nat.add_succ_r //.
+      simpl. rw clacc andb_true_r.
       eapply Nat.ltb_lt. lia.
 Qed.
 
@@ -723,7 +723,7 @@ Lemma to_extended_list_rename f ctx :
   to_extended_list (rename_context f ctx) = to_extended_list ctx.
 Proof using Type.
   unfold to_extended_list, to_extended_list_k.
-  now rewrite (reln_fold _ _ 0).
+  now rw (reln_fold _ _ 0).
 Qed.
 
 Lemma rename_context_set_binder_name f ctx ctx' :
@@ -732,11 +732,11 @@ Lemma rename_context_set_binder_name f ctx ctx' :
   map2 set_binder_name ctx (rename_context f ctx').
 Proof using Type.
   induction ctx in ctx' |- *; destruct ctx'; simpl; auto.
-  rewrite !rename_context_snoc /= /snoc.
+  rw !rename_context_snoc /= /snoc.
   intros [=]. f_equal; auto.
-  rewrite /set_binder_name /map_decl /=; f_equal.
-  - rewrite map2_length // H0 //.
-  - rewrite map2_length // H0 //.
+  rw /set_binder_name /map_decl /=; f_equal.
+  - rw map2_length // H0 //.
+  - rw map2_length // H0 //.
 Qed.
 
 Lemma rename_inst_case_context f pars puinst ctx :
@@ -744,8 +744,8 @@ Lemma rename_inst_case_context f pars puinst ctx :
   inst_case_context (map (rename f) pars) puinst
     (rename_context (shiftn #|pars| f) ctx).
 Proof using Type.
-  rewrite /inst_case_context.
-  now rewrite rename_context_subst map_rev rename_context_subst_instance; len.
+  rw /inst_case_context.
+  now rw rename_context_subst map_rev rename_context_subst_instance; len.
 Qed.
 
 Lemma rename_inst_case_context_wf f pars puinst ctx :
@@ -753,9 +753,9 @@ Lemma rename_inst_case_context_wf f pars puinst ctx :
   rename_context f (inst_case_context pars puinst ctx) =
     inst_case_context (map (rename f) pars) puinst ctx.
 Proof using Type.
-  rewrite test_context_k_closed_on_free_vars_ctx => H.
-  rewrite rename_inst_case_context. f_equal.
-  now rewrite rename_closedn_ctx // closedn_ctx_on_free_vars.
+  rw test_context_k_closed_on_free_vars_ctx => H.
+  rw rename_inst_case_context. f_equal.
+  now rw rename_closedn_ctx // closedn_ctx_on_free_vars.
 Qed.
 
 Lemma rename_cstr_branch_context f ind mdecl cdecl :
@@ -764,13 +764,13 @@ Lemma rename_cstr_branch_context f ind mdecl cdecl :
   cstr_branch_context ind mdecl (rename_constructor_body mdecl f cdecl).
 Proof using Type.
   intros clctx.
-  rewrite /cstr_branch_context.
-  rewrite /expand_lets_ctx /expand_lets_k_ctx.
-  rewrite rename_context_subst.
-  rewrite rename_closed_extended_subst //. f_equal.
-  rewrite shiftn_add Nat.add_comm. len.
-  rewrite rename_context_lift. f_equal.
-  rewrite rename_context_subst_k rename_inds /=; len.
+  rw /cstr_branch_context.
+  rw /expand_lets_ctx /expand_lets_k_ctx.
+  rw rename_context_subst.
+  rw rename_closed_extended_subst //. f_equal.
+  rw shiftn_add Nat.add_comm. len.
+  rw rename_context_lift. f_equal.
+  rw rename_context_subst_k rename_inds /=; len.
   setoid_rewrite <-Nat.add_assoc.
   now setoid_rewrite <-shiftn_add at 2.
 Qed.
@@ -786,44 +786,44 @@ Proof using Type.
   intros clpars. unfold case_branch_context, case_branch_context_gen, pre_case_branch_context_gen.
   cbn -[fold_context_k].
   intros hlen hlen'.
-  rewrite rename_context_set_binder_name; len => //. f_equal.
-  rewrite rename_inst_case_context; f_equal.
-  rewrite hlen' rename_cstr_branch_context //.
+  rw rename_context_set_binder_name; len => //. f_equal.
+  rw rename_inst_case_context; f_equal.
+  rw hlen' rename_cstr_branch_context //.
 Qed.
 
 Lemma forget_types_mapi_context (f : nat -> term -> term) (ctx : context) :
   forget_types (mapi_context f ctx) = forget_types ctx.
 Proof using Type.
-  now rewrite /forget_types map_mapi_context /= mapi_cst_map.
+  now rw /forget_types map_mapi_context /= mapi_cst_map.
 Qed.
 
 Lemma forget_types_map_context (f : term -> term) (ctx : context) :
   forget_types (map_context f ctx) = forget_types ctx.
 Proof using Type.
-  now rewrite /forget_types map_map_compose.
+  now rw /forget_types map_map_compose.
 Qed.
 
 Lemma rename_closed_constructor_body mdecl cdecl f :
   closed_constructor_body mdecl cdecl ->
   rename_constructor_body mdecl f cdecl = cdecl.
 Proof using Type.
-  rewrite /closed_constructor_body /rename_constructor_body /map_constructor_body.
+  rw /closed_constructor_body /rename_constructor_body /map_constructor_body.
   move/andP=> [] /andP [] clctx clind clty.
   destruct cdecl; cbn -[fold_context_k] in *; f_equal.
-  + move: clctx. rewrite test_context_k_eq.
+  + move: clctx. rw test_context_k_eq.
     apply alli_fold_context_k => i d cldecl.
-    rewrite rename_closed_decl //.
-    red; rewrite -cldecl; lia_f_equal.
-  + solve_all. rewrite rename_closedn //.
-    red; rewrite -H. lia_f_equal.
-  + now rewrite rename_closedn.
+    rw rename_closed_decl //.
+    red; rw -cldecl; lia_f_equal.
+  + solve_all. rw rename_closedn //.
+    red; rw -H. lia_f_equal.
+  + now rw rename_closedn.
 Qed.
 
 Lemma rename_mkLambda_or_LetIn f d t :
   rename f (mkLambda_or_LetIn d t) =
   mkLambda_or_LetIn (rename_decl f d) (rename (shiftn 1 f) t).
 Proof using Type.
-  destruct d as [na [] ty]; rewrite /= /mkLambda_or_LetIn /=; f_equal.
+  destruct d as [na [] ty]; rw /= /mkLambda_or_LetIn /=; f_equal.
 Qed.
 
 Lemma rename_it_mkLambda_or_LetIn f ctx t :
@@ -832,16 +832,16 @@ Lemma rename_it_mkLambda_or_LetIn f ctx t :
 Proof using Type.
   move: t.
   induction ctx; simpl => t.
-  - now rewrite shiftn0.
-  - rewrite /= IHctx rename_context_snoc /snoc /=. f_equal.
-    now rewrite rename_mkLambda_or_LetIn /= shiftn_add; len.
+  - now rw shiftn0.
+  - rw /= IHctx rename_context_snoc /snoc /=. f_equal.
+    now rw rename_mkLambda_or_LetIn /= shiftn_add; len.
 Qed.
 
 Lemma rename_mkProd_or_LetIn f d t :
   rename f (mkProd_or_LetIn d t) =
   mkProd_or_LetIn (rename_decl f d) (rename (shiftn 1 f) t).
 Proof using Type.
-  destruct d as [na [] ty]; rewrite /= /mkProd_or_LetIn /=; f_equal.
+  destruct d as [na [] ty]; rw /= /mkProd_or_LetIn /=; f_equal.
 Qed.
 
 Lemma rename_it_mkProd_or_LetIn f ctx t :
@@ -850,9 +850,9 @@ Lemma rename_it_mkProd_or_LetIn f ctx t :
 Proof using Type.
   move: t.
   induction ctx; simpl => t.
-  - now rewrite shiftn0.
-  - rewrite /= IHctx rename_context_snoc /snoc /=. f_equal.
-    now rewrite rename_mkProd_or_LetIn /= shiftn_add; len.
+  - now rw shiftn0.
+  - rw /= IHctx rename_context_snoc /snoc /=. f_equal.
+    now rw rename_mkProd_or_LetIn /= shiftn_add; len.
 Qed.
 
 Lemma rename_wf_predicate mdecl idecl f p :
@@ -876,7 +876,7 @@ Proof using Type.
 Qed.
 
 Lemma rename_compose f f' x : rename f (rename f' x) = rename (f ∘ f') x.
-Proof using Type. now rewrite (rename_compose _ _ _). Qed.
+Proof using Type. now rw (rename_compose _ _ _). Qed.
 
 Lemma rename_predicate_set_pparams f p params :
   rename_predicate f (set_pparams p params) =
@@ -898,16 +898,16 @@ Proof using Type. reflexivity. Qed.
 Lemma rename_extended_subst f Γ :
   map (rename (shiftn (context_assumptions Γ) f)) (extended_subst Γ 0) = extended_subst (rename_context f Γ) 0.
 Proof using Type.
-  induction Γ as [|[na [b|] ty] Γ]; auto; rewrite rename_context_snoc /=; len.
-  - rewrite rename_subst0.
-    rewrite IHΓ. len. f_equal. f_equal.
-    now rewrite shiftn_add Nat.add_comm rename_shiftnk.
+  induction Γ as [|[na [b|] ty] Γ]; auto; rw rename_context_snoc /=; len.
+  - rw rename_subst0.
+    rw IHΓ. len. f_equal. f_equal.
+    now rw shiftn_add Nat.add_comm rename_shiftnk.
   - f_equal; auto.
-    rewrite !(lift_extended_subst _ 1).
-    rewrite map_map_compose.
+    rw !(lift_extended_subst _ 1).
+    rw map_map_compose.
     setoid_rewrite <- (shiftn_add 1 (context_assumptions Γ)).
     setoid_rewrite rename_shiftn.
-    rewrite -map_map_compose. now f_equal.
+    rw -map_map_compose. now f_equal.
 Qed.
 
 Lemma rename_iota_red :
@@ -919,16 +919,16 @@ Lemma rename_iota_red :
 Proof using Type.
   intros f p pars args br hlen hlen'.
   unfold iota_red.
-  rewrite rename_subst0 map_rev map_skipn. f_equal.
-  rewrite List.length_rev /expand_lets /expand_lets_k.
-  rewrite rename_subst0. len.
-  rewrite shiftn_add -hlen Nat.add_comm rename_shiftnk.
-  rewrite hlen.
+  rw rename_subst0 map_rev map_skipn. f_equal.
+  rw List.length_rev /expand_lets /expand_lets_k.
+  rw rename_subst0. len.
+  rw shiftn_add -hlen Nat.add_comm rename_shiftnk.
+  rw hlen.
   relativize (context_assumptions _); [erewrite rename_extended_subst|now len].
   f_equal. f_equal.
-  rewrite rename_inst_case_context. f_equal. f_equal.
-  rewrite /inst_case_branch_context.
-  now rewrite rename_closedn_ctx.
+  rw rename_inst_case_context. f_equal. f_equal.
+  rw /inst_case_branch_context.
+  now rw rename_closedn_ctx.
 Qed.
 
 
@@ -949,7 +949,7 @@ Lemma urename_on_free_vars_shift P Γ Δ f u (Ξ : context) :
    on_free_vars (shiftnP #|Ξ| (shiftnP #|Δ| xpred0))
                 (rename (shiftn #|Ξ| f) u).
 Proof.
-  intros sP hf HΓ HΔ Hu. rewrite on_free_vars_rename.
+  intros sP hf HΓ HΔ Hu. rw on_free_vars_rename.
   eapply on_free_vars_impl. 2: tea. clear Hu. intros n Hn.
   apply urenaming_context with (Ξ:=Ξ) in hf.
   unfold urenaming in hf.
@@ -960,14 +960,14 @@ Proof.
       + intuition.
       + right. toProp. toProp H. destruct H; intuition auto with *.
     * destruct (hf eq_refl) as [decl' [Hfn _]].
-      clear hf Hn. unfold sP , shiftnP. rewrite orb_false_r.
+      clear hf Hn. unfold sP , shiftnP. rw orb_false_r.
       assert (shiftn #|Ξ| f n < #|Δ,,, rename_context f Ξ|).
       { eapply nth_error_Some'. exists decl'. eauto. }
-      rewrite app_context_length in H.
-      rewrite rename_context_length in H.
+      rw app_context_length in H.
+      rw rename_context_length in H.
       toProp. clear -H.
-      repeat rewrite PeanoNat.Nat.ltb_lt. lia.
-  - rewrite nth_error_None in Hnth. rewrite app_context_length in Hnth.
+      repeat rw PeanoNat.Nat.ltb_lt. lia.
+  - rw nth_error_None in Hnth. rw app_context_length in Hnth.
     unfold shiftnP in *. toProp Hn. toProp. unfold shiftn.
     clear -Hn Hnth. destruct Hn.
     * toProp H. intuition auto with *.
@@ -983,7 +983,7 @@ Proof.
   rewrite <- (shiftnP0 (shiftnP #|Δ| xpred0)).
   rewrite <- (shiftn0 f).
   eapply urename_on_free_vars_shift with (Ξ:=[]); eauto.
-  rewrite shiftnP0; eauto.
+  rw shiftnP0; eauto.
 Defined.
 
 Lemma inst_case_predicate_context_rename f p :
@@ -1018,10 +1018,10 @@ Lemma rename_expand_lets f Gamma t :
   rename (shiftn (context_assumptions Gamma) f) (expand_lets Gamma t) =
   expand_lets (rename_context f Gamma) (rename (shiftn #|Gamma| f) t).
 Proof using Type.
-  rewrite /expand_lets /expand_lets_k.
-  rewrite rename_subst0. len.
-  rewrite rename_extended_subst.
-  rewrite shiftn_add Nat.add_comm rename_shiftnk.
+  rw /expand_lets /expand_lets_k.
+  rw rename_subst0. len.
+  rw rename_extended_subst.
+  rw shiftn_add Nat.add_comm rename_shiftnk.
   reflexivity.
 Qed.
 
@@ -1036,9 +1036,9 @@ Proof using Type.
   induction ctx_args as [|d ctx_args ih]; intros hlen.
   1: reflexivity.
   simpl in hlen. forward ih by lia.
-  rewrite rename_context_snoc.
+  rw rename_context_snoc.
   destruct d as [na [b|] ty]; cbn [make_projections decl_body map_decl] => //=.
-  rewrite -ih.
+  rw -ih.
   cbn [map].
   f_equal.
   cbn [rename].
@@ -1046,12 +1046,12 @@ Proof using Type.
   f_equal.
   - f_equal.
     replace (shiftn #|pcontext| f) with (shiftn (#|pcontext| + 0) f)
-      by now rewrite Nat.add_0_r.
-    rewrite rename_shiftnk (rename_ext _ _ (shiftn0 f)).
-    rewrite rename_subst0 make_projections_length.
-    now rewrite rename_expand_lets.
+      by now rw Nat.add_0_r.
+    rw rename_shiftnk (rename_ext _ _ (shiftn0 f)).
+    rw rename_subst0 make_projections_length.
+    now rw rename_expand_lets.
   - cbn. do 3 f_equal.
-    rewrite /shiftn hlenb. len.
+    rw /shiftn hlenb. len.
     destruct (Nat.ltb_spec (#|ctx| - S #|ctx_args|) #|ctx|); [reflexivity|lia].
 Qed.
 
@@ -1065,8 +1065,8 @@ Corollary rename_make_projections_ctx f ci c pparams pindices puinst pcontext bc
     (rename_context f ctx) (rename_context f ctx).
 Proof using Type.
   intros hlenb.
-  rewrite (rename_make_projections f ci c pparams pindices puinst pcontext bctx ctx _
+  rw (rename_make_projections f ci c pparams pindices puinst pcontext bctx ctx _
              hlenb (Nat.le_refl _)).
-  now rewrite (make_projections_ctx_length _ _ _ _ _ _ _ ctx (rename_context f ctx));
+  now rw (make_projections_ctx_length _ _ _ _ _ _ _ ctx (rename_context f ctx));
     [len|].
 Qed.

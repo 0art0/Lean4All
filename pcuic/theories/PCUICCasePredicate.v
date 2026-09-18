@@ -35,8 +35,8 @@ Lemma reln_acc acc k (Γ : context) : reln acc k Γ = reln [] k Γ ++ acc.
 Proof.
   induction Γ as [|d Γ ih] in acc, k |- *; cbn; [reflexivity|].
   destruct d as [na [b|] ty].
-  - now rewrite ih.
-  - rewrite ih [reln [_] _ _]ih. now rewrite -app_assoc.
+  - now rw ih.
+  - rw ih [reln [_] _ _]ih. now rw -app_assoc.
 Qed.
 
 Lemma reln_alt_app k (Δ Γ : context) :
@@ -44,7 +44,7 @@ Lemma reln_alt_app k (Δ Γ : context) :
 Proof.
   induction Δ as [|d Δ ih] in k |- *; cbn; [reflexivity|].
   destruct d as [na [b|] ty]; cbn;
-    rewrite ih; (replace (#|Δ| + (k + 1)) with (S #|Δ| + k) by lia); reflexivity.
+    rw ih; (replace (#|Δ| + (k + 1)) with (S #|Δ| + k) by lia); reflexivity.
 Qed.
 
 Lemma reln_alt_lift n k (Γ : context) :
@@ -52,23 +52,23 @@ Lemma reln_alt_lift n k (Γ : context) :
 Proof.
   induction Γ as [|d Γ ih] in k |- *; cbn; [reflexivity|].
   destruct d as [na [b|] ty]; cbn.
-  - rewrite -(ih (k + 1)). f_equal. lia.
-  - rewrite -(ih (k + 1)). cbn. f_equal. f_equal. lia.
+  - rw -(ih (k + 1)). f_equal. lia.
+  - rw -(ih (k + 1)). cbn. f_equal. f_equal. lia.
 Qed.
 
 Lemma to_extended_list_k_app_ctx (Γ Δ : context) k :
   to_extended_list_k (Γ ,,, Δ) k =
   to_extended_list_k Γ (#|Δ| + k) ++ to_extended_list_k Δ k.
 Proof.
-  rewrite /app_context /to_extended_list_k !reln_alt_eq !app_nil_r.
-  now rewrite reln_alt_app rev_app_distr.
+  rw /app_context /to_extended_list_k !reln_alt_eq !app_nil_r.
+  now rw reln_alt_app rev_app_distr.
 Qed.
 
 Lemma reln_lift n k (Γ : context) :
   reln [] (n + k) Γ = map (lift0 n) (reln [] k Γ).
 Proof.
-  rewrite !reln_alt_eq !app_nil_r.
-  now rewrite reln_alt_lift map_rev.
+  rw !reln_alt_eq !app_nil_r.
+  now rw reln_alt_lift map_rev.
 Qed.
 
 Lemma to_extended_list_k_lift n k (Γ : context) :
@@ -87,26 +87,26 @@ Lemma context_subst_subst_to_extended_list_k {Δ args s} :
   map (subst0 s) (to_extended_list_k Δ 0) = args.
 Proof.
   intros sub.
-  rewrite /to_extended_list_k.
-  rewrite -(map_lift0 args).
+  rw /to_extended_list_k.
+  rw -(map_lift0 args).
   generalize 0 at 1 2 3.
   induction sub; simpl; auto.
   - intros n.
-    rewrite reln_acc !map_app /=.
-    rewrite Nat.leb_refl Nat.sub_diag /=.
-    f_equal. rewrite -IHsub.
-    rewrite reln_lift (reln_lift 1) -{4}(Nat.add_0_r n) (reln_lift n 0).
-    rewrite !map_map_compose. apply map_ext.
-    intros x. rewrite (subst_app_decomp [a] s). f_equal. simpl.
-    rewrite -(commut_lift_subst_rec _ _ _ 0) //.
-    rewrite simpl_subst_k //.
+    rw reln_acc !map_app /=.
+    rw Nat.leb_refl Nat.sub_diag /=.
+    f_equal. rw -IHsub.
+    rw reln_lift (reln_lift 1) -{4}(Nat.add_0_r n) (reln_lift n 0).
+    rw !map_map_compose. apply map_ext.
+    intros x. rw (subst_app_decomp [a] s). f_equal. simpl.
+    rw -(commut_lift_subst_rec _ _ _ 0) //.
+    rw simpl_subst_k //.
   - intros n.
-    rewrite -IHsub.
-    rewrite reln_lift (reln_lift 1) -{4}(Nat.add_0_r n) (reln_lift n 0).
-    rewrite !map_map_compose. apply map_ext.
-    intros x. rewrite (subst_app_decomp [subst0 s b] s). f_equal. simpl.
-    rewrite -(commut_lift_subst_rec _ _ _ 0) //.
-    rewrite simpl_subst_k //.
+    rw -IHsub.
+    rw reln_lift (reln_lift 1) -{4}(Nat.add_0_r n) (reln_lift n 0).
+    rw !map_map_compose. apply map_ext.
+    intros x. rw (subst_app_decomp [subst0 s b] s). f_equal. simpl.
+    rw -(commut_lift_subst_rec _ _ _ 0) //.
+    rw simpl_subst_k //.
 Qed.
 
 (** An assumption context is instantiated by any list of the right length, and
@@ -131,23 +131,23 @@ Proof.
   - pose proof (assumption_context_hd _ _ ass) as hb.
     pose proof (assumption_context_tl _ _ ass) as ass'.
     destruct args as [|a args] using rev_ind; [cbn in hlen; lia|].
-    rewrite rev_app_distr /=.
+    rw rev_app_distr /=.
     destruct d as [na [b|] ty]; cbn in hb; [discriminate|].
     constructor. apply ih; [assumption|].
-    cbn in hlen. rewrite length_app /= in hlen. lia.
+    cbn in hlen. rw length_app /= in hlen. lia.
 Qed.
 
 (* Telescope and [ctx_inst] lemmas needed for the predicate-spine
    construction, using typed substitution. *)
 
 Lemma subst_telescope_length s k Γ : #|subst_telescope s k Γ| = #|Γ|.
-Proof. now rewrite /subst_telescope mapi_length. Qed.
+Proof. now rw /subst_telescope mapi_length. Qed.
 
 Lemma subst_telescope_empty k Δ : subst_telescope [] k Δ = Δ.
 Proof.
   unfold subst_telescope, mapi. generalize 0. induction Δ; simpl; auto.
   intros.
-  destruct a as [na [b|] ty]; unfold map_decl at 1; simpl; rewrite !subst_empty.
+  destruct a as [na [b|] ty]; unfold map_decl at 1; simpl; rw !subst_empty.
   - f_equal. apply IHΔ.
   - f_equal. apply IHΔ.
 Qed.
@@ -156,15 +156,15 @@ Lemma subst_telescope_app s k Γ Δ :
   subst_telescope s k (Γ ++ Δ) =
   subst_telescope s k Γ ++ subst_telescope s (#|Γ| + k) Δ.
 Proof.
-  rewrite /subst_telescope /mapi.
-  rewrite mapi_rec_app. f_equal. rewrite mapi_rec_add.
+  rw /subst_telescope /mapi.
+  rw mapi_rec_app. f_equal. rw mapi_rec_add.
   apply mapi_rec_ext. intros. destruct x as [na [b|] ty]; simpl; f_equal; f_equal; lia.
 Qed.
 
 Lemma context_assumptions_subst_telescope s k Δ :
   context_assumptions (subst_telescope s k Δ) = context_assumptions Δ.
 Proof.
-  rewrite /subst_telescope /mapi. generalize 0.
+  rw /subst_telescope /mapi. generalize 0.
   induction Δ; simpl; auto.
   destruct a as [na [b|] ty]; simpl; [now intros; apply IHΔ|].
   intros. specialize (IHΔ (S n)). lia.
@@ -173,12 +173,12 @@ Qed.
 Lemma subst_app_telescope s s' k Γ :
   subst_telescope (s ++ s') k Γ = subst_telescope s k (subst_telescope s' (#|s| + k) Γ).
 Proof.
-  rewrite /subst_telescope /mapi.
-  rewrite mapi_rec_compose.
+  rw /subst_telescope /mapi.
+  rw mapi_rec_compose.
   apply mapi_rec_ext. intros. destruct x as [na [b|] ty]; simpl; unfold map_decl; simpl; f_equal.
-  - rewrite subst_app_simpl. f_equal; f_equal. f_equal. lia.
-  - rewrite subst_app_simpl. f_equal; f_equal. lia.
-  - rewrite subst_app_simpl. f_equal; f_equal. lia.
+  - rw subst_app_simpl. f_equal; f_equal. f_equal. lia.
+  - rw subst_app_simpl. f_equal; f_equal. lia.
+  - rw subst_app_simpl. f_equal; f_equal. lia.
 Qed.
 
 Lemma make_context_subst_length Γ args acc sub :
@@ -199,10 +199,10 @@ Proof.
   induction Δ in s, s', sub, inst |- *.
   - simpl. destruct inst; try discriminate.
     intros [= ->]. reflexivity.
-  - rewrite subst_telescope_cons.
+  - rw subst_telescope_cons.
     destruct a as [na [b|] ty]; simpl in *.
     + intros. specialize (IHΔ _ _ _ _ H).
-      now rewrite -subst_app_simpl in IHΔ.
+      now rw -subst_app_simpl in IHΔ.
     + destruct inst; [discriminate|].
       intros. now specialize (IHΔ _ _ _ _ H).
 Qed.
@@ -210,10 +210,10 @@ Qed.
 Lemma subst_telescope_subst_context s k Γ :
   subst_telescope s k (List.rev Γ) = List.rev (subst_context s k Γ).
 Proof.
-  rewrite /subst_telescope subst_context_alt.
-  rewrite rev_mapi. apply mapi_rec_ext.
-  intros n [na [b|] ty] le le'; rewrite /= /subst_decl /map_decl /=;
-  rewrite List.length_rev Nat.add_0_r in le'.
+  rw /subst_telescope subst_context_alt.
+  rw rev_mapi. apply mapi_rec_ext.
+  intros n [na [b|] ty] le le'; rw /= /subst_decl /map_decl /=;
+  rw List.length_rev Nat.add_0_r in le'.
   - f_equal; [f_equal; f_equal; lia|f_equal; lia].
   - f_equal; f_equal; lia.
 Qed.
@@ -240,14 +240,14 @@ Proof using Type.
   induction c; simpl; auto.
   - now apply (make_context_subst_tele [] [i]) in IHc.
   - apply (make_context_subst_tele [] [b]) in IHc.
-    now rewrite subst_empty.
+    now rw subst_empty.
 Qed.
 
 Lemma ctx_inst_subst_length {Γ} {Δ : context} {args} (c : ctx_inst (typing Σ) Γ args Δ) :
   #|ctx_inst_sub c| = #|Δ|.
 Proof using Type.
   induction c; simpl; auto; try lia;
-  rewrite length_app IHc subst_telescope_length /=; lia.
+  rw length_app IHc subst_telescope_length /=; lia.
 Qed.
 
 Lemma ctx_inst_app_inv {Γ} {Δ : context} {Δ' args}
@@ -259,32 +259,32 @@ Proof using Type.
   revert args Δ' c.
   induction Δ using ctx_length_ind; intros.
   - simpl. unshelve eexists; [constructor|].
-    simpl. rewrite ?skipn_0. now rewrite subst_telescope_empty.
+    simpl. rw ?skipn_0. now rw subst_telescope_empty.
   - depelim c; simpl.
-    + specialize (X (subst_telescope [i] 0 Γ0) ltac:(now rewrite /subst_telescope mapi_length)).
-      rewrite subst_telescope_app in c.
+    + specialize (X (subst_telescope [i] 0 Γ0) ltac:(now rw /subst_telescope mapi_length)).
+      rw subst_telescope_app in c.
       specialize (X _ _ c).
-      rewrite context_assumptions_subst_telescope in X.
+      rw context_assumptions_subst_telescope in X.
       destruct X as [dom codom].
       unshelve eexists; [constructor; auto|]. simpl.
       pose proof (ctx_inst_sub_spec dom) as Hsub.
-      simpl in *. rewrite Nat.add_0_r in codom. rewrite ?skipn_S.
-      rewrite subst_app_telescope.
+      simpl in *. rw Nat.add_0_r in codom. rw ?skipn_S.
+      rw subst_app_telescope.
       apply make_context_subst_length in Hsub.
-      rewrite subst_telescope_length Nat.add_0_r in Hsub.
-      now rewrite Hsub Nat.add_0_r.
-    + specialize (X (subst_telescope [b] 0 Γ0) ltac:(now rewrite /subst_telescope mapi_length)).
-      rewrite subst_telescope_app in c.
+      rw subst_telescope_length Nat.add_0_r in Hsub.
+      now rw Hsub Nat.add_0_r.
+    + specialize (X (subst_telescope [b] 0 Γ0) ltac:(now rw /subst_telescope mapi_length)).
+      rw subst_telescope_app in c.
       specialize (X _ _ c).
-      rewrite context_assumptions_subst_telescope in X.
+      rw context_assumptions_subst_telescope in X.
       destruct X as [dom codom].
       unshelve eexists; [constructor; auto|]. simpl.
       pose proof (ctx_inst_sub_spec dom) as Hsub.
-      simpl in *. rewrite Nat.add_0_r in codom.
-      rewrite subst_app_telescope.
+      simpl in *. rw Nat.add_0_r in codom.
+      rw subst_app_telescope.
       apply make_context_subst_length in Hsub.
-      rewrite subst_telescope_length Nat.add_0_r in Hsub.
-      now rewrite Hsub Nat.add_0_r.
+      rw subst_telescope_length Nat.add_0_r in Hsub.
+      now rw Hsub Nat.add_0_r.
 Qed.
 
 (** The form the parameters/indices split of [type_Case] needs: the two halves
@@ -300,14 +300,14 @@ Lemma ctx_inst_app_split {Γ} {Δ Δ' : context} {args args'} :
 Proof using Type.
   intros ha c.
   assert (e1 : firstn (context_assumptions Δ) (args ++ args') = args).
-  { rewrite ha firstn_app firstn_all Nat.sub_diag /=. now rewrite app_nil_r. }
+  { rw ha firstn_app firstn_all Nat.sub_diag /=. now rw app_nil_r. }
   assert (e2 : skipn (context_assumptions Δ) (args ++ args') = args').
-  { now rewrite ha skipn_app skipn_all Nat.sub_diag /=. }
+  { now rw ha skipn_app skipn_all Nat.sub_diag /=. }
   destruct (ctx_inst_app_inv c) as [dom codom].
   pose proof (ctx_inst_sub_spec dom) as hdom.
   exists (ctx_inst_sub dom).
   set (s := ctx_inst_sub dom) in *. clearbody s.
-  rewrite e1 in hdom. rewrite e2 in codom.
+  rw e1 in hdom. rw e2 in codom.
   now split.
 Qed.
 
@@ -317,7 +317,7 @@ Lemma ctx_inst_sub_eq {Γ} {Δ : context} {Δ' args args'}
   (c : ctx_inst (typing Σ) Γ args Δ) (d : ctx_inst (typing Σ) Γ args' Δ') :
   args' = args -> Δ = Δ' -> ctx_inst_sub c = ctx_inst_sub d.
 Proof using Type.
-  intros -> ->. induction c; depelim d; auto; simpl in *; now rewrite (IHc d).
+  intros -> ->. induction c; depelim d; auto; simpl in *; now rw (IHc d).
 Qed.
 
 Lemma ctx_inst_app_sub {Γ} {Δ : context} {Δ' args}
@@ -327,35 +327,35 @@ Lemma ctx_inst_app_sub {Γ} {Δ : context} {Δ' args}
 Proof using Type.
   destruct (ctx_inst_app_inv c).
   induction Δ using ctx_length_ind in Δ', c, x, args, c0 |- *. simpl in *. depelim x. simpl in *.
-  rewrite app_nil_r; apply ctx_inst_sub_eq. now rewrite ?skipn_0.
-  now rewrite subst_telescope_empty.
+  rw app_nil_r; apply ctx_inst_sub_eq. now rw ?skipn_0.
+  now rw subst_telescope_empty.
   simpl in *. destruct d as [na [b|] ty]; simpl in *.
   depelim c; simpl in *.
   depelim x; simpl in *.
   injection H0. discriminate. injection H0. discriminate.
-  specialize (H (subst_telescope [b] 0 Γ0) ltac:(now rewrite /subst_telescope mapi_length)).
-  revert c. rewrite subst_telescope_app.
+  specialize (H (subst_telescope [b] 0 Γ0) ltac:(now rw /subst_telescope mapi_length)).
+  revert c. rw subst_telescope_app.
   intros c.
   specialize (H  _ _ c). simpl in *.
-  revert H. rewrite context_assumptions_subst_telescope.
+  revert H. rw context_assumptions_subst_telescope.
   intros.
   specialize (H x).
-  revert c0. rewrite subst_app_telescope.
-  rewrite (ctx_inst_subst_length x) subst_telescope_length.
+  revert c0. rw subst_app_telescope.
+  rw (ctx_inst_subst_length x) subst_telescope_length.
   intros c1.
-  now rewrite (H c1) app_assoc.
+  now rw (H c1) app_assoc.
 
   depelim c; depelim x; simpl in *.
-  specialize (H (subst_telescope [i] 0 Γ0) ltac:(now rewrite /subst_telescope mapi_length)).
-  revert c. rewrite subst_telescope_app. intros c.
+  specialize (H (subst_telescope [i] 0 Γ0) ltac:(now rw /subst_telescope mapi_length)).
+  revert c. rw subst_telescope_app. intros c.
   specialize (H _ _ c). simpl in *.
-  revert H. rewrite context_assumptions_subst_telescope.
+  revert H. rw context_assumptions_subst_telescope.
   intros.
   specialize (H x).
-  revert c0. rewrite subst_app_telescope.
-  rewrite (ctx_inst_subst_length x) subst_telescope_length.
+  revert c0. rw subst_app_telescope.
+  rw (ctx_inst_subst_length x) subst_telescope_length.
   intros c1.
-  now rewrite (H c1) app_assoc.
+  now rw (H c1) app_assoc.
 Qed.
 
 Lemma ctx_inst_def {Γ args na b t} (c : ctx_inst (typing Σ) Γ args [vdef na b t]) :
@@ -380,7 +380,7 @@ Lemma ctx_inst_context_subst {Γ Δ args} (ci : ctx_inst (typing Σ) Γ args (Li
 Proof using Type.
   pose proof (ctx_inst_sub_spec ci) as msub.
   eapply make_context_subst_spec in msub.
-  now rewrite List.rev_involutive in msub.
+  now rw List.rev_involutive in msub.
 Qed.
 
 Lemma ctx_inst_subslet {Γ Δ args} :
@@ -395,27 +395,27 @@ Proof using wfΣ.
   simpl. intros ci. depelim ci. constructor.
   intros. simpl in ci.
   pose proof (ctx_inst_app_sub ci).
-  destruct (ctx_inst_app_inv ci). rewrite H in msub |- *.
+  destruct (ctx_inst_app_inv ci). rw H in msub |- *.
   clear ci H.
   simpl in c.
   apply (@context_subst_app [a]) in msub.
   simpl in msub.
   destruct a as [na [b|] ty]; simpl in *.
   - pose proof (ctx_inst_def c) as [Hargs Hinst].
-    rewrite Hinst in msub |- *. simpl in *.
+    rw Hinst in msub |- *. simpl in *.
     destruct msub as [subl subr].
-    rewrite ?skipn_S ?skipn_0 in subr.
-    generalize dependent x. rewrite context_assumptions_rev.
+    rw ?skipn_S ?skipn_0 in subr.
+    generalize dependent x. rw context_assumptions_rev.
     intros.
     depelim wfΔ.
     specialize (IHΔ _ wfΔ _ subr). constructor; auto.
     apply unlift_TermTyp in l.
     eapply (substitution (Δ := [])); eauto.
   - pose proof (ctx_inst_ass c) as [i [[Hargs Hty] Hinst]].
-    rewrite Hinst in msub |- *. simpl in *.
+    rw Hinst in msub |- *. simpl in *.
     destruct msub as [subl subr].
-    rewrite ?skipn_S ?skipn_0 in subr subl.
-    generalize dependent x. rewrite context_assumptions_rev.
+    rw ?skipn_S ?skipn_0 in subr subl.
+    generalize dependent x. rw context_assumptions_rev.
     intros.
     depelim wfΔ.
     specialize (IHΔ _ wfΔ _ subr). constructor; auto.
@@ -473,7 +473,7 @@ Lemma eq_context_upto_names_subst_telescope s k {Δ Δ'} :
   eq_context_upto_names (subst_telescope s k Δ) (subst_telescope s k Δ').
 Proof.
   induction 1 as [|d d' Δ0 Δ0' r h ih] in k |- *; [constructor|].
-  rewrite !subst_telescope_cons.
+  rw !subst_telescope_cons.
   constructor; [|apply ih].
   destruct r; cbn; now constructor.
 Qed.
@@ -482,7 +482,7 @@ Lemma eq_context_upto_names_to_extended_list_k {Δ Δ'} k :
   eq_context_upto_names Δ Δ' ->
   to_extended_list_k Δ k = to_extended_list_k Δ' k.
 Proof.
-  intro h. rewrite /to_extended_list_k !reln_alt_eq.
+  intro h. rw /to_extended_list_k !reln_alt_eq.
   f_equal. f_equal.
   induction h as [|d d' Δ0 Δ0' r hr ih] in k |- *; [reflexivity|].
   destruct r; cbn.
@@ -532,7 +532,7 @@ Lemma assumption_context_subst_ctx s k G :
 Proof.
   induction 1 as [|na t G ass ih].
   - constructor.
-  - rewrite subst_context_snoc. cbn. now constructor.
+  - rw subst_context_snoc. cbn. now constructor.
 Qed.
 
 Lemma assumption_context_app_vass G na t :
@@ -560,7 +560,7 @@ Proof.
   revert h. generalize (to_extended_list_k Δ k) as l.
   induction l as [|x l ih]; cbn; [reflexivity|].
   intro h. depelim h. destruct H as [n [-> [h1 h2]]].
-  rewrite subst_rel_lt; [lia|]. f_equal. now apply ih.
+  rw subst_rel_lt; [lia|]. f_equal. now apply ih.
 Qed.
 
 (** The type of the [as] binder of [ind_predicate_context] is the inductive
@@ -579,24 +579,24 @@ Lemma case_predicate_head_subst {ind u pars indices sind} {Δpar Δidx : context
 Proof.
   intros hpars csidx.
   pose proof (context_subst_length csidx) as hlen.
-  rewrite subst_context_length subst_instance_length in hlen.
-  rewrite subst_mkApps /= subst_mkApps /=.
+  rw subst_context_length subst_instance_length in hlen.
+  rw subst_mkApps /= subst_mkApps /=.
   f_equal.
-  rewrite /to_extended_list to_extended_list_k_app_ctx.
-  rewrite to_extended_list_k_lift !map_app. f_equal.
+  rw /to_extended_list to_extended_list_k_app_ctx.
+  rw to_extended_list_k_lift !map_app. f_equal.
   - (* the parameters *)
     transitivity (map (subst0 (List.rev pars)) (to_extended_list_k (smash_context [] Δpar) 0)).
-    + rewrite !map_map_compose. apply map_ext => x.
-      rewrite -(commut_lift_subst_rec _ _ _ 0 0) //=.
+    + rw !map_map_compose. apply map_ext => x.
+      rw -(commut_lift_subst_rec _ _ _ 0 0) //=.
       exact (simpl_subst_k sind _ 0 #|Δidx| hlen).
     + exact (context_subst_subst_to_extended_list_k
                (context_subst_assumption_context (smash_context [] Δpar) pars
                   (assumption_context_smash_nil Δpar)
                   (eq_trans (smash_context_length [] Δpar) hpars))).
   - (* the indices *)
-    rewrite (map_subst_to_extended_list_k_lt _ _ 0 #|Δidx|); [lia|].
-    rewrite -(context_subst_subst_to_extended_list_k csidx).
-    now rewrite to_extended_list_k_subst
+    rw (map_subst_to_extended_list_k_lt _ _ 0 #|Δidx|); [lia|].
+    rw -(context_subst_subst_to_extended_list_k csidx).
+    now rw to_extended_list_k_subst
       PCUICLiftSubst.map_subst_instance_to_extended_list_k.
 Qed.
 
@@ -620,9 +620,9 @@ Lemma inst_case_ind_predicate_context (ind : inductive) mdecl idecl pars u :
   :: subst_context (List.rev pars) 0
        (subst_instance u (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))).
 Proof.
-  rewrite /inst_case_context /ind_predicate_context /=.
-  rewrite subst_context_snoc /snoc /subst_decl /map_decl /=.
-  now rewrite subst_instance_length Nat.add_0_r.
+  rw /inst_case_context /ind_predicate_context /=.
+  rw subst_context_snoc /snoc /subst_decl /map_decl /=.
+  now rw subst_instance_length Nat.add_0_r.
 Qed.
 
 (* ========================================================================== *)
@@ -664,15 +664,15 @@ Proof using wfΣ.
   pose proof wfpctx as wfpctx0.
   (* the declaration has as many parameters as the predicate carries *)
   assert (hnp : context_assumptions (ind_params mdecl) = #|p.(pparams)|).
-  { rewrite (onNpars (on_declared_inductive isdecl).1). symmetry. exact (proj1 wfpred). }
+  { rw (onNpars (on_declared_inductive isdecl).1). symmetry. exact (proj1 wfpred). }
   (* [predctx] is the instantiated [ind_predicate_context] up to binder names *)
   assert (halpha : eq_context_upto_names predctx
     (inst_case_context p.(pparams) p.(puinst)
        (ind_predicate_context ci.(ci_ind) mdecl idecl))).
-  { unfold predctx. rewrite (case_predicate_context_eq convpctx).
+  { unfold predctx. rw (case_predicate_context_eq convpctx).
     unfold inst_case_predicate_context.
     now apply inst_case_context_alpha. }
-  rewrite inst_case_ind_predicate_context in halpha.
+  rw inst_case_ind_predicate_context in halpha.
   clearbody predctx.
   apply eq_context_upto_names_cons_r in halpha as [D [Δidx [-> [hD hidx]]]].
   (* [D] is the [as] binder: an assumption, at the type of the scrutinee *)
@@ -682,26 +682,26 @@ Proof using wfΣ.
   (* the index part of the predicate context is well formed *)
   apply All_local_env_tip in wfpctx as [wfΓΔ _].
   (* split the [ctx_inst] premise into its parameter and index halves *)
-  rewrite subst_instance_app_ctx /app_context rev_app_distr in indinst.
+  rw subst_instance_app_ctx /app_context rev_app_distr in indinst.
   assert (hca : context_assumptions
                   (List.rev (subst_instance p.(puinst) (ind_params mdecl)))
                 = #|p.(pparams)|).
-  { rewrite context_assumptions_rev -hnp. len. }
+  { rw context_assumptions_rev -hnp. len. }
   destruct (ctx_inst_app_split hca indinst) as [sparams [hsub codom]].
-  apply make_context_subst_spec in hsub. rewrite List.rev_involutive in hsub.
-  rewrite subst_telescope_subst_context in codom.
+  apply make_context_subst_spec in hsub. rw List.rev_involutive in hsub.
+  rw subst_telescope_subst_context in codom.
   (* push the parameter substitution through [expand_lets_ctx] *)
   assert (hcapars : context_assumptions (subst_instance p.(puinst) (ind_params mdecl))
                     = #|List.rev p.(pparams)|).
-  { rewrite List.length_rev -hnp. len. }
+  { rw List.length_rev -hnp. len. }
   assert (heq : subst_context sparams 0 (subst_instance p.(puinst) (ind_indices idecl)) =
     subst_context (List.rev p.(pparams)) 0
       (subst_instance p.(puinst)
          (expand_lets_ctx (ind_params mdecl) (ind_indices idecl)))).
-  { rewrite (context_subst_subst_extended_subst _ _ _ hsub).
-    rewrite (subst_context_map_subst_expand_lets _ _ _ hcapars).
-    now rewrite subst_instance_expand_lets_ctx. }
-  rewrite heq in codom.
+  { rw (context_subst_subst_extended_subst _ _ _ hsub).
+    rw (subst_context_map_subst_expand_lets _ _ _ hcapars).
+    now rw subst_instance_expand_lets_ctx. }
+  rw heq in codom.
   (* transport to the binder names of [predctx] and read off the index spine *)
   assert (hidx' : eq_context_upto_names
     (subst_context (List.rev p.(pparams)) 0
@@ -721,7 +721,7 @@ Proof using wfΣ.
                 (smash_context [] (ind_params mdecl)
                  ,,, expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))))
     = mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)).
-  { rewrite subst_instance_mkApps /to_extended_list
+  { rw subst_instance_mkApps /to_extended_list
       PCUICUnivSubst.map_subst_instance_to_extended_list_k.
     cbn [subst_instance subst_instance_constr].
     (* [subst_instance_id_mdecl] is stated with the class projection, which the
@@ -730,7 +730,7 @@ Proof using wfΣ.
               (Instance.of_level_instance (abstract_instance (ind_universes mdecl)))
               = p.(puinst))
       by exact (subst_instance_id_mdecl Σ p.(puinst) mdecl cu).
-    rewrite huid.
+    rw huid.
     apply case_predicate_head_subst; [exact hnp|].
     eapply context_subst_alpha; [exact hidx|exact csind]. }
   refine (na; (_; (Δidx; (sind; _)))).
@@ -749,10 +749,10 @@ Proof using wfΣ.
                 (Δidx ,, vass na ty)).
   { econstructor.
     - exact wfΓ.
-    - rewrite -epred. exact wfpctx.
+    - rw -epred. exact wfpctx.
     - now constructor.
-    - constructor; [exact hsub|]. cbn. now rewrite hty. }
-  exists (c :: sind). rewrite -epred in h. exact h.
+    - constructor; [exact hsub|]. cbn. now rw hty. }
+  exists (c :: sind). rw -epred in h. exact h.
 Qed.
 
 End CasePredicate.

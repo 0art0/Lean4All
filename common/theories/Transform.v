@@ -18,7 +18,7 @@ Definition time : forall {A B}, string -> (A -> B) -> A -> B :=
 Extract Constant time =>
   "(fun c f x -> let s = Caml_bytestring.caml_string_of_bytestring c in Tm_util.time (Pp.str s) f x)".
 
-Module Transform.
+#[warning="-masking-absolute-name"] Module Transform.
   Definition program env term := env * term.
   Section Opt.
      Context {env env' : Type}.

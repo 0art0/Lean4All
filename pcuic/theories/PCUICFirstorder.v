@@ -13,7 +13,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICPrimitive
   PCUICUnivSubstitutionTyp
   PCUICCumulativity PCUICSR PCUICSafeLemmata
   PCUICValidity PCUICPrincipality PCUICElimination
-  PCUICOnFreeVars PCUICWellScopedCumulativity PCUICSN PCUICClassification.
+  PCUICOnFreeVars PCUICWellScopedCumulativity PCUICClassification.
 
 From MetaRocq.PCUIC Require Import PCUICArities PCUICSpine.
 From MetaRocq.PCUIC Require PCUICWcbvEval.

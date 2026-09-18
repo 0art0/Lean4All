@@ -184,7 +184,7 @@ Proof.
     by (apply normal_sort_eqb_spec; reflexivity).
   assert (ed : normal_sort_eqb phi lo hi = true)
     by (now apply normal_sort_eqb_spec).
-  rewrite !eqb_refl es ed. reflexivity.
+  rw !eqb_refl es ed. reflexivity.
 Qed.
 
 (** The legacy [Cumul] tag cannot reintroduce a universe increase through

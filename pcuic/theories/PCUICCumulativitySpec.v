@@ -727,6 +727,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤s[pb] u : (mkApps (tInd ind univ) args)
 
 where " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A" := (@cumulSpec0 _ _ Σ Γ pb t u A) : type_scope.
+Derive Signature for cumulSpec0.
 
 Definition convSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.
 Definition cumulSpec `{checker_flags} typing (Σ : global_env_ext) Γ := cumulSpec0 typing Σ Γ Conv.

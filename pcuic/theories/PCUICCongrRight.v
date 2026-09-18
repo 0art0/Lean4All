@@ -161,7 +161,7 @@ Lemma typing_spine_inv {cf : checker_flags} {Σ : global_env_ext} {Γ f args T} 
 Proof.
   revert T. induction args as [|a args ih] using rev_ind; intros T h.
   - exists T. exact (h, tsp_nil _ _ _).
-  - rewrite mkApps_app in h. cbn in h.
+  - rw mkApps_app in h. cbn in h.
     destruct (inversion_App h _ _ eq_refl)
       as (na & A & B & s & hprod & ht & ha & ch).
     destruct (ih _ ht) as [S [hf sp]].
@@ -355,7 +355,7 @@ Context (case_right_branches : CaseRightBranchesStatement).
     validity: the sort is the one validity has already produced. *)
 Context (case_right_cumul : CaseRightCumulStatement).
 
-(** ** [gaps_Case_right], verbatim. *)
+(** Right-endpoint typing for case congruence. *)
 Lemma cumul_Case_right :
   forall Γ ci p p' pty ps c c' brs brs' typs indices mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in

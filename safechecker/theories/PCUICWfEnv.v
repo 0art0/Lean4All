@@ -3,7 +3,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config uGraph EnvMap.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality PCUICReduction
-     PCUICReflect PCUICTyping PCUICGlobalEnv PCUICWfUniverses PCUICSN.
+     PCUICReflect PCUICTyping PCUICGlobalEnv PCUICWfUniverses.
 
 Definition level_mem : global_env_ext -> Level.t -> bool
   := fun X l => LevelSet.mem l (global_ext_levels X).
@@ -113,21 +113,18 @@ Class abstract_env_prop {cf:checker_flags} (abstract_env_impl abstract_env_ext_i
 Definition abstract_env_impl {cf:checker_flags} := ∑ X Y Z, @abstract_env_prop _ X Y Z.
 
 Global Instance abstract_env_impl_abstract_env_struct {cf:checker_flags} (Σ : abstract_env_impl) : abstract_env_struct Σ.π1 Σ.π2.π1.
+  Proof.
   exact (Σ.π2.π2.π1).
 Defined.
 
 Global Instance abstract_env_impl_abstract_env_prop {cf:checker_flags} (Σ : abstract_env_impl) : abstract_env_prop Σ.π1 Σ.π2.π1.
+  Proof.
   exact (Σ.π2.π2.π2).
-Defined.
-
-Definition abstract_env_cored {cf:checker_flags} (_X : abstract_env_impl) (X : _X.π2.π1) {Σ Σ' Γ u v} : abstract_env_ext_rel X Σ -> abstract_env_ext_rel X Σ'
--> cored Σ Γ u v -> cored Σ' Γ u v.
-Proof.
-  intros HΣ HΣ' Hred. erewrite (abstract_env_ext_irr _ HΣ'); eauto.
 Defined.
 
 Definition abstract_env_ext_sq_wf {cf:checker_flags} (X : abstract_env_impl) (x : X.π2.π1)
   Σ (wfΣ : abstract_env_ext_rel x Σ) : ∥ wf Σ∥.
+  Proof.
   destruct (abstract_env_ext_wf _ wfΣ).
   sq. auto.
 Qed.
@@ -149,7 +146,7 @@ forall Σ Σ', abstract_env_rel X Σ -> abstract_env_ext_rel X' Σ' -> Σ' = (Σ
 Proof.
   unfold abstract_make_wf_env_ext. intros.
   rewrite <- abstract_env_add_udecl_rel in H0. destruct Σ' , H0; cbn in *.
-  now rewrite (abstract_env_irr X H H0).
+  now rw (abstract_env_irr X H H0).
 Defined.
 
 From Stdlib Require Import MSetFacts.
@@ -158,17 +155,17 @@ From Stdlib Require Import Morphisms.
 
 Global Instance consistent_proper : Proper (UCS.Equal ==> iff) consistent.
 Proof.
-  intros c c' eq. rewrite /consistent.
+  intros c c' eq. rw /consistent.
   now setoid_rewrite eq.
 Qed.
 
 Lemma on_udecl_mono {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ} : on_udecl Σ Monomorphic_ctx.
 Proof.
   repeat split; cbn.
-  - intros i; rewrite LevelSetFact.empty_iff //.
-  - intros i; rewrite UnivConstraintSetFact.empty_iff //.
-  - red. rewrite /univs_ext_constraints /=.
-    rewrite CS_union_empty.
+  - intros i; rw LevelSetFact.empty_iff //.
+  - intros i; rw UnivConstraintSetFact.empty_iff //.
+  - red. rw /univs_ext_constraints /=.
+    rw CS_union_empty.
     apply wfΣ.
 Qed.
 

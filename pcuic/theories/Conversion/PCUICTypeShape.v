@@ -13,7 +13,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICCumulativitySpec PCUICTyping
      PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICSortRelevance
-     PCUICOpenStatements.
+     PCUICConvStatements.
 
 Set Default Goal Selector "!".
 
@@ -34,7 +34,7 @@ Lemma mkApps_tConstruct_eq_tApp {i k u args t a} :
 Proof.
   induction args using rev_ind.
   - cbn. intros e. discriminate e.
-  - intros e. rewrite mkApps_app in e. cbn in e. noconf e.
+  - intros e. rw mkApps_app in e. cbn in e. noconf e.
     exists args. split; reflexivity.
 Qed.
 
@@ -131,7 +131,7 @@ Proof.
   intros [Δ [ind [u [l ->]]]]. revert s.
   induction Δ as [|d Δ IH] using rev_ind; intros s.
   - cbn. intros h. apply mkApps_eq_sort in h as [_ h]. discriminate h.
-  - rewrite it_mkProd_or_LetIn_app. destruct d as [nd [bd|] td]; cbn; discriminate.
+  - rw it_mkProd_or_LetIn_app. destruct d as [nd [bd|] td]; cbn; discriminate.
 Qed.
 
 (** [it_mkProd_or_LetIn] folds the OUTERMOST binder last, so a head [tProd]
@@ -145,12 +145,12 @@ Proof.
   destruct Δ as [|d Δ _] using rev_ind.
   - exfalso. cbn in e.
     destruct (mkApps_nisApp (eq_sym e) eq_refl) as [e' _]. discriminate e'.
-  - rewrite it_mkProd_or_LetIn_app in e. destruct d as [nd [bd|] td]; cbn in e.
+  - rw it_mkProd_or_LetIn_app in e. destruct d as [nd [bd|] td]; cbn in e.
     + discriminate e.
     + noconf e.
       exists (subst_context [a] 0 Δ), ind, u, (map (subst [a] #|Δ|) l).
       unfold subst1.
-      rewrite subst_it_mkProd_or_LetIn subst_mkApps Nat.add_0_r. reflexivity.
+      rw subst_it_mkProd_or_LetIn subst_mkApps Nat.add_0_r. reflexivity.
 Qed.
 
 (** The head of a constructor's conclusion, once [type_of_constructor] has
@@ -165,7 +165,7 @@ Proof.
   induction #|bodies| in n |- *.
   - intros h. exfalso. inversion h.
   - intros h. destruct n as [|n]; cbn.
-    + now rewrite ?Nat.sub_0_r.
+    + now rw ?Nat.sub_0_r.
     + apply IHn0. cbn in h. lia.
 Qed.
 
@@ -176,10 +176,10 @@ Proof.
   intros hi ->.
   assert (hnth : nth_error (inds mind ui bodies) (#|bodies| - S i)
                  = Some (tInd (mkInd mind i) ui)).
-  { rewrite (@nth_error_inds mind ui bodies (#|bodies| - S i) ltac:(lia)).
+  { rw (@nth_error_inds mind ui bodies (#|bodies| - S i) ltac:(lia)).
     replace (#|bodies| - S (#|bodies| - S i)) with i by lia. reflexivity. }
   assert (harith : #|bodies| - S i + k = k + (#|bodies| - S i)) by lia.
-  rewrite (subst_rel_eq _ k _ _ _ hnth harith). reflexivity.
+  rw (subst_rel_eq _ k _ _ _ hnth harith). reflexivity.
 Qed.
 
 Section ConstructorShape.
@@ -198,10 +198,10 @@ Proof using wfΣ.
   destruct (on_declared_constructor declc) as [_ [cunivs [_ onc]]].
   destruct ind as [mind idx]. cbn in hi, onc |- *.
   unfold type_of_constructor. cbn.
-  rewrite onc.(cstr_eq) -it_mkProd_or_LetIn_app.
-  rewrite subst_instance_it_mkProd_or_LetIn subst_it_mkProd_or_LetIn.
+  rw onc.(cstr_eq) -it_mkProd_or_LetIn_app.
+  rw subst_instance_it_mkProd_or_LetIn subst_it_mkProd_or_LetIn.
   unfold cstr_concl, cstr_concl_head.
-  rewrite subst_instance_mkApps subst_mkApps.
+  rw subst_instance_mkApps subst_mkApps.
   eapply ind_arity_intro.
   apply (subst_inds_head (i := idx)); [exact hi|len; lia].
 Qed.
@@ -303,7 +303,7 @@ Proof.
   - (* type_Rel: the context entry is the same one, so the chain is empty *)
     noconf Ea.
     assert (edecl : Some decl0 = Some decl).
-    { rewrite -Hnth. eassumption. }
+    { rw -Hnth. eassumption. }
     noconf edecl. apply chain_nil.
   - (* type_Cumul *)
     eapply chain_snoc; [exact (IHtyping1 n0 decl0 Ea Hnth)|].
@@ -337,7 +337,7 @@ Theorem sort_relevance_unique_from {cf} {Σ : global_env_ext} :
 Proof.
   intros hjoin huniq Γ A s s' h h' hr.
   destruct (hjoin Γ A s s' h h') as [T0 [ch ch']].
-  rewrite -(huniq Γ T0 s s' ch ch'). exact hr.
+  rw -(huniq Γ T0 s s' ch ch'). exact hr.
 Qed.
 
 (* A bare cofixpoint's typing uses only [type_CoFix] and [type_Cumul]. Its
@@ -368,8 +368,8 @@ Proof.
   destruct hd; cbn; try discriminate.
   intros _.
   assert (e : ty = it_mkProd_or_LetIn ctx (mkApps (tInd ind0 ui) args)).
-  { rewrite -(decompose_app_inv e2). exact (eq_sym (decompose_prod_assum_spec e1)). }
-  rewrite e. exact (ind_arity_intro eq_refl).
+  { rw -(decompose_app_inv e2). exact (eq_sym (decompose_prod_assum_spec e1)). }
+  rw e. exact (ind_arity_intro eq_refl).
 Qed.
 
 (** Every entry of a well formed cofixpoint passes [check_one_cofix]. *)
@@ -378,7 +378,7 @@ Lemma map_option_out_map_nth {A B} {f : A -> option B} {l l' i x} :
   ∑ y, f x = Some y.
 Proof.
   induction l in l', i |- *; cbn.
-  - intros _ h. rewrite nth_error_nil in h. discriminate h.
+  - intros _ h. rw nth_error_nil in h. discriminate h.
   - destruct (f a) as [b|] eqn:ea; [|discriminate].
     destruct (map_option_out (map f l)) as [l0|] eqn:el; [|discriminate].
     intros _ h. destruct i as [|i]; cbn in h.

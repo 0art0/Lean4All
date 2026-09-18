@@ -31,8 +31,8 @@ Proof.
   intros hd h. unfold deep_type in h. depelim h. depelim h1.
   pose proof (deep_whred_ind h1_1) as e. subst A'.
   depelim h2.
-  - pose proof (f_equal head H) as ehd. rewrite head_mkApps in ehd. discriminate ehd.
-  - pose proof (f_equal head H) as ehd. rewrite head_mkApps in ehd. discriminate ehd.
+  - pose proof (f_equal head H) as ehd. rw head_mkApps in ehd. discriminate ehd.
+  - pose proof (f_equal head H) as ehd. rw head_mkApps in ehd. discriminate ehd.
   - destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
     pose proof (declared_inductive_to_gen (wfΣ := wfΣ) hd) as hd'.
     pose proof (declared_inductive_to_gen (wfΣ := wfΣ) d) as d'.
@@ -41,7 +41,7 @@ Proof.
   - match goal with hn : normal_derivation _ (nj_whne _ _) |- _ =>
       pose proof (deep_whne_not_whnf_former hn) as ehead
     end.
-    rewrite head_mkApps in ehead. discriminate ehead.
+    rw head_mkApps in ehead. discriminate ehead.
 Qed.
 End InductiveSpine.
 
@@ -60,26 +60,26 @@ Proof.
   induction Δ using ctx_length_rev_ind; intros B args ns B' hlen sp.
   - cbn in hlen. destruct args; [constructor|discriminate].
   - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in sp.
-    rewrite context_assumptions_app in hlen.
+    rw it_mkProd_or_LetIn_app in sp.
+    rw context_assumptions_app in hlen.
     destruct d as [na [b|] ty]; cbn in sp, hlen |- *.
-    + rewrite smash_context_app_def. rewrite Nat.add_0_r in hlen.
+    + rw smash_context_app_def. rw Nat.add_0_r in hlen.
       depelim sp.
-      * rewrite (smash_context_no_assumptions (subst_context [b] 0 Δ)); [len; lia|].
+      * rw (smash_context_no_assumptions (subst_context [b] 0 Δ)); [len; lia|].
         constructor.
       * refine (IH (subst_context [b] 0 Δ) _ _ _ _ _ _ _); [len; lia|len; lia|].
-        rewrite /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+        rw /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
       * depelim sp1.
         refine (IH (subst_context [b] 0 Δ) _ _ _ _ _ _ _); [len; lia|len; lia|].
-        rewrite /subst1 subst_it_mkProd_or_LetIn in sp2. exact sp2.
-    + rewrite smash_context_app_ass.
+        rw /subst1 subst_it_mkProd_or_LetIn in sp2. exact sp2.
+    + rw smash_context_app_ass.
       destruct args as [|a args]; [cbn in hlen; lia|].
       cbn in hlen. depelim sp.
       * cbn [List.rev].
         apply (subslet_app Σ Γ (List.rev args) [a] (smash_context [] Δ) [vass na ty]).
-        -- rewrite -(smash_context_subst []) subst_context_nil.
+        -- rw -(smash_context_subst []) subst_context_nil.
            refine (IH (subst_context [a] 0 Δ) _ _ _ _ _ _ _); [len; lia|len; lia|].
-           rewrite /subst1 subst_it_mkProd_or_LetIn in sp3. exact sp3.
+           rw /subst1 subst_it_mkProd_or_LetIn in sp3. exact sp3.
         -- apply subslet_ass_tip. exact (deep_normal_typing _ _ _ _ _ _ sp1).2.
       * exfalso. exact (deep_whred1_tProd sp1).
 Qed.
@@ -105,9 +105,9 @@ Proof.
   - destruct (deep_type_normalization_in Γ _ s hs) as [n hn].
     destruct (deep_type_ind_spine hd hn) as [ns [s' sp]].
     destruct (on_declared_inductive hd) as [onmind oib].
-    rewrite oib.(ind_arity_eq) subst_instance_it_mkProd_or_LetIn in sp.
+    rw oib.(ind_arity_eq) subst_instance_it_mkProd_or_LetIn in sp.
     refine (deep_spine_subslet _ _ sp).
-    rewrite context_assumptions_subst_instance (onNpars onmind). exact hlen.
+    rw context_assumptions_subst_instance (onNpars onmind). exact hlen.
 Qed.
 
 Theorem deep_ind_params_subslet : @IndParamsStatement cf Σ.

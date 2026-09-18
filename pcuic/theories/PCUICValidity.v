@@ -19,8 +19,6 @@ From Stdlib Require Import ssreflect ssrbool.
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
-Derive Signature for typing.
-
 Set Default Goal Selector "!".
 
 Section Validity.
@@ -394,8 +392,7 @@ Proof.
   exact (env_prop_typing validity_env _ wfΣ _ _ _ ht gv).
 Defined.
 
-(** The sort produced by [validity_mod] is well-formed, which is what the
-    [cumul_zeta] re-indexing in [PCUICCumulTyping.v] additionally needs. *)
+(** The sort returned by validity is itself well-formed. *)
 Corollary validity_sort {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} :
   validity_global Σ -> Σ ;;; Γ |- t : T ->
   ∑ s, (Σ ;;; Γ |- T : tSort s) × wf_sort Σ s.
@@ -413,7 +410,7 @@ Proof.
   intros hnil ht.
   assert (hc : forall (kn : kername) (d : global_decl),
              In (kn, d) (declarations Σ.1) -> False).
-  { intros kn d. rewrite hnil. exact (fun h => h). }
+  { intros kn d. rw hnil. exact (fun h => h). }
   induction ht; cbn; try discriminate; intros hg.
   all: try (exfalso;
             match goal with
@@ -441,17 +438,8 @@ Qed.
 
 End Validity.
 
-(* ========================================================================= *)
-(** * The two clients named in [PCUICCumulTyping.v]                          *)
-(* ========================================================================= *)
-
-(** The right halves of cases 10 ([cumul_Lambda]) and 12 ([cumul_LetIn]) of
-    [PCUICCumulTyping.cumulSpec0_typing] are stated here with exactly the
-    premises those cases have, and closed.  Validity enters only through
-    [hcod], the typing of the codomain at a sort, which the rules themselves
-    do not carry: see [cumul_Lambda_right_validity] and
-    [cumul_LetIn_right_validity] below for the versions that obtain [hcod]
-    from [validity_mod]. *)
+(** Right-endpoint typing for lambda and let congruence.
+    Codomain sorting is an explicit premise. *)
 
 Section Clients.
 Context {cf : checker_flags}.
@@ -469,12 +457,12 @@ Lemma cumul_Lambda_right {Γ na na' ty ty' codom s s2 t'} :
 Proof.
   intros hna hj hcv hty hty' ht' hcod.
   pose proof (typing_wf_local hty) as wfΓ.
-  (* the primed binder judgement, as in case 11 of [PCUICCumulTyping.v] *)
+  (* Transport the binder judgment to the primed domain. *)
   assert (hj' : lift_typing typing Σ Γ (j_vass_s na' ty' s)).
   { destruct hj as (_ & s0 & _ & e & er). cbn in e. subst s0.
     split; [exact tt|].
     exists s. split; [exact hty'|].
-    split; [reflexivity|]. cbn in er |- *. now rewrite -hna. }
+    split; [reflexivity|]. cbn in er |- *. now rw -hna. }
   assert (wfΓ' : wf_local Σ (Γ ,, vass na' ty')).
   { exact (All_local_env_snoc (decl := vass na' ty') wfΓ
              (lift_sorting_forget_univ hj')). }
@@ -522,7 +510,7 @@ Proof.
   { destruct hj as (_ & s0 & _ & e & er). cbn in e. subst s0.
     split; [exact ht'_ty'|].
     exists s. split; [exact hty'|].
-    split; [reflexivity|]. cbn in er |- *. now rewrite -hna. }
+    split; [reflexivity|]. cbn in er |- *. now rw -hna. }
   assert (wfΓ' : wf_local Σ (Γ ,, vdef na' t' ty')).
   { exact (All_local_env_snoc (decl := vdef na' t' ty') wfΓ
              (lift_sorting_forget_univ hj')). }

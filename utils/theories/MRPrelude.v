@@ -24,7 +24,7 @@ Notation " ! " := (@False_rect _ _) : metarocq_scope.
 
 (* Use \sum to input ∑ (it is not a sigma Σ). *)
 Notation "'∑' x .. y , p" := (sigT (fun x => .. (sigT (fun y => p%type)) ..))
-  (at level 200, x binder, right associativity,
+  (at level 10, x binder, p at level 200,
    format "'[' '∑'  '/  ' x  ..  y ,  '/  ' p ']'")
   : type_scope.
 
@@ -33,15 +33,15 @@ Notation "( x ; y ; z )" := (x ; ( y ; z)).
 Notation "( x ; y ; z ; t )" := (x ; ( y ; (z ; t))).
 Notation "( x ; y ; z ; t ; u )" := (x ; ( y ; (z ; (t ; u)))).
 Notation "( x ; y ; z ; t ; u ; v )" := (x ; ( y ; (z ; (t ; (u ; v))))).
-Notation "x .π1" := (@projT1 _ _ x) (at level 3, format "x '.π1'").
-Notation "x .π2" := (@projT2 _ _ x) (at level 3, format "x '.π2'").
+Notation "x .π1" := (@projT1 _ _ x) (at level 1, left associativity, format "x '.π1'").
+Notation "x .π2" := (@projT2 _ _ x) (at level 1, left associativity, format "x '.π2'").
 
 (** Shorthand for pointwise equality relation in Proper signatures,
   avoiding conflic with ssrfun's =1
   *)
-#[global] Notation "`≐1`" := (pointwise_relation _ Logic.eq) (at level 80). (* \doteq *)
+#[global] Notation "`≐1`" := (pointwise_relation _ Logic.eq) (at level 0). (* \doteq *)
 #[global] Infix "≐1" := (pointwise_relation _ Logic.eq) (at level 70) : type_scope.
-#[global] Notation "`≐2`" := (pointwise_relation _ (pointwise_relation _ Logic.eq)) (at level 80).
+#[global] Notation "`≐2`" := (pointwise_relation _ (pointwise_relation _ Logic.eq)) (at level 0).
 #[global] Infix "≐2" := (pointwise_relation _ (pointwise_relation _ Logic.eq)) (at level 70) : type_scope.
 
 (** Higher-order lemma to simplify Proper proofs. *)
@@ -49,7 +49,7 @@ Notation "x .π2" := (@projT2 _ _ x) (at level 3, format "x '.π2'").
 Proof.
   intros f f' Hff' g g' Hgg'. split; intros.
   - intros x. now rewrite <- Hff', <- Hgg'.
-  - intros x. now rewrite Hff' Hgg'.
+  - intros x. now rw Hff' Hgg'.
 Qed.
 
 #[global] Instance id_proper_proxy {A} : ProperProxy (`≐1`) (@id A).
@@ -59,12 +59,12 @@ Qed.
 
 #[global] Instance pointwise_subrelation {A B} : subrelation (`≐1`) (@Logic.eq A ==> @Logic.eq B)%signature.
 Proof.
-  intros f g Hfg x y ->. now rewrite Hfg.
+  intros f g Hfg x y ->. now rw Hfg.
 Qed.
 
 #[global] Instance pointwise_subrelation2 {A B C} : subrelation (`≐2`) (@Logic.eq A ==> @Logic.eq B ==> @Logic.eq C)%signature.
 Proof.
-  intros f g Hfg x y -> ? ? ->. now rewrite Hfg.
+  intros f g Hfg x y -> ? ? ->. now rw Hfg.
 Qed.
 
 (** Common abbreviations *)
@@ -80,6 +80,7 @@ Create HintDb terms.
 Ltac len := autorewrite with len; cbn.
 Tactic Notation "len" "in" hyp(cl) := autorewrite with len in cl.
 
+Create Rewrite HintDb len.
 #[global] Hint Rewrite Nat.add_0_r : len.
 
 Ltac arith_congr := repeat (try lia; progress f_equal).
@@ -136,7 +137,7 @@ Record sigP {A : Prop} {B : A -> Prop} := existP { projP1 : A ; projP2 : B projP
 Arguments sigP {A} B.
 Arguments existP {A} B _ _.
 
-Notation fwd := (ltac:(move=> /(_ _)/Wrap[])) (only parsing).
+Abbreviation fwd := (ltac:(move=> /(_ _)/Wrap[])) (only parsing).
 
 Arguments exist {A P}.
 Definition inspect {A} (x : A) : { y : A | x = y } := exist x eq_refl.
@@ -150,10 +151,12 @@ Qed.
 
 Lemma iff_forall {A} B C (H : forall x : A, B x <-> C x)
   : (forall x, B x) <-> (forall x, C x).
+  Proof.
   firstorder.
 Defined.
 
 Lemma iff_ex {A} B C (H : forall x : A, B x <-> C x)
   : (ex B) <-> (ex C).
+  Proof.
   firstorder.
 Defined.

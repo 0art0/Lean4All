@@ -11,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICTyping PCUICEquality PCUICAst PCUICAstUt
   PCUICCumulativity PCUICConfluence
   PCUICInduction PCUICLiftSubst PCUICContexts PCUICSpine
   PCUICConversion PCUICValidity PCUICInductives PCUICConversion
-  PCUICInductiveInversion PCUICNormalLegacy PCUICSafeLemmata
+  PCUICInductiveInversion PCUICWeakHead PCUICSafeLemmata
   PCUICParallelReductionConfluence
   PCUICWcbvEval PCUICClosed PCUICClosedTyp
   PCUICReduction PCUICCSubst PCUICOnFreeVars PCUICViews

@@ -141,8 +141,7 @@ Qed.
 
 End FromAritySpine.
 
-(** [IndParamsStatement] itself, which is what Conversion/Legacy/PCUICAlgoConvSym.v
-    takes, at the fact the development parks. *)
+(** Recover the typed parameter substitution from the telescope-chain property. *)
 Theorem ind_params_of_telescope_chain {cf : checker_flags} {Σ : global_env_ext}
   {wfΣ : wf Σ} (h : @telescope_chain_app_env cf) : @IndParamsStatement cf Σ.
 Proof.

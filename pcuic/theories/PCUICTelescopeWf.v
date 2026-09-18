@@ -48,8 +48,8 @@ Proof using All.
   induction Δ using ctx_length_rev_ind; intros Γ0 B T h.
   - exact (typing_wf_local h).
   - rename Γ into Δ0. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in h.
-    rewrite /app_context -app_assoc.
+    rw it_mkProd_or_LetIn_app in h.
+    rw /app_context -app_assoc.
     destruct d as [na [b|] ty]; cbn in h.
     + destruct (inversion_LetIn_body h) as (A & hbody).
       exact (IH Δ0 ltac:(len; lia) _ _ _ hbody).
@@ -68,8 +68,8 @@ Proof using All.
   induction Δ using ctx_length_rev_ind; intros Γ0 B T h.
   - exists T. exact h.
   - rename Γ into Δ0. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in h.
-    rewrite /app_context -app_assoc.
+    rw it_mkProd_or_LetIn_app in h.
+    rw /app_context -app_assoc.
     destruct d as [na [b|] ty]; cbn in h.
     + destruct (inversion_LetIn_body h) as (A & hbody).
       exact (IH Δ0 ltac:(len; lia) _ _ _ hbody).

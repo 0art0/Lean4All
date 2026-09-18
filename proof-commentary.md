@@ -47,9 +47,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 - [PCUICNormalComplete](#pcuicnormalcomplete)
 - [PCUICNormalCaseConsistency](#pcuicnormalcaseconsistency)
 - [PCUICChainProdInj](#pcuicchainprodinj)
-- [PCUICAlgoConvHybrid](#pcuicalgoconvhybrid)
-- [PCUICAlgoConvHybridReduction](#pcuicalgoconvhybridreduction)
-- [PCUICAlgoConvHybridTrans](#pcuicalgoconvhybridtrans)
+- [PCUICAlgoConv](#pcuicalgoconv)
+- [PCUICAlgoConvReduction](#pcuicalgoconvreduction)
+- [PCUICAlgoConvTrans](#pcuicalgoconvtrans)
 - [PCUICUnivSubstitutionConv](#pcuicunivsubstitutionconv)
 - [PCUICUnivSubstitutionTyp](#pcuicunivsubstitutiontyp)
 - [PCUICAbstractInstance](#pcuicabstractinstance)
@@ -73,9 +73,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 - [PCUICTypeJoin](#pcuictypejoin)
 - [PCUICCumulTyping](#pcuiccumultyping)
 - [PCUICTelescopeChain](#pcuictelescopechain)
-- [PCUICAlgoConvHybridCompleteness](#pcuicalgoconvhybridcompleteness)
+- [PCUICAlgoConvCompleteness](#pcuicalgoconvcompleteness)
 - [PCUICDeepTypeJoin](#pcuicdeeptypejoin)
-- [PCUICAlgoConvHybridInversion](#pcuicalgoconvhybridinversion)
+- [PCUICAlgoConvInversion](#pcuicalgoconvinversion)
 
 ## PCUICCumulativitySpec
 
@@ -220,7 +220,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 ```text
 (* The FOUR MIRROR premises, at the RIGHT-hand predicate [p'].  They go
        beyond mirroring [type_Case], and they are exactly the four
-       [cn_Case] of Conversion/Legacy/PCUICAlgoConv.v already carries, for the
+       [cn_Case] of Conversion/PCUICAlgoConv.v already carries, for the
        reason its design note gives: without them the primed side is never
        typed, so the right half of case 13 in
        [PCUICCumulTyping.cumulSpec0_typing] has to transport
@@ -1906,9 +1906,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 <summary>Original line 2: Typing-shape reductions for constructor spines, cofixpoints, and sort relevance</summary>
 
 ```text
-(** * Two statements about PCUIC TYPING that Conversion/Legacy/PCUICAlgoConvType.v assumes.
+(** * Two statements about PCUIC TYPING that Conversion/PCUICAlgoConvType.v assumes.
 
-    Both are hypotheses of the section of Conversion/Legacy/PCUICAlgoConvType.v that
+    Both are hypotheses of the section of Conversion/PCUICAlgoConvType.v that
     proves (O4), and neither mentions the algorithmic conversion relation:
 
       [hConstr : forall Γ i k u args S,
@@ -2043,7 +2043,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*  [ind_arity] shape of the cofixpoint's own type, which [wf_cofixpoint]      *)
 (*  pins syntactically.                                                       *)
 (*                                                                            *)
-(*  This is what discharges [hCoFixTy] of Conversion/Legacy/PCUICAlgoConvType.v,      *)
+(*  This is what discharges [hCoFixTy] of Conversion/PCUICAlgoConvType.v,      *)
 (*  which [cd_CoFix] creates; PCUICRecordEta.v does the last step, since the   *)
 (*  closure the two typing rules generate is its [arity_reach].               *)
 (* ========================================================================== *)
@@ -2073,7 +2073,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*                                                                            *)
 (*  [no_constructor_at_sort_from] and [sort_relevance_unique_from] have        *)
 (*  exactly the types of [hConstr] and [hRelUniq] of                          *)
-(*  Conversion/Legacy/PCUICAlgoConvType.v, so plugging them in replaces those two     *)
+(*  Conversion/PCUICAlgoConvType.v, so plugging them in replaces those two     *)
 (*  hypotheses by, respectively,                                              *)
 (*                                                                            *)
 (*   - [no_ctor_spine_type_at_sort], or the pair                              *)
@@ -2155,14 +2155,14 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     normalization derivation from any term normalization derivation.
 
     This file supplies the new presentation and local decision machinery.
-    PCUICAlgoConvHybrid uses it for algorithmic conversion; the Hybrid*
+    PCUICAlgoConv uses it for algorithmic conversion; the PCUICAlgoConv*
     modules begin its conditional soundness and completeness proofs. The
     previous metatheory is explicitly over PCUICNormalLegacy.
     PCUICNormalReduction proves active raw-step determinism from environment
     well-formedness, and weak-head uniqueness under local deep-test consistency.
     Uniqueness of deep comparison forms is proved in PCUICNormalDet,
     injective-renaming stability in PCUICNormalRename, and soundness and
-    completeness of the deep comparison in PCUICAlgoConvHybridInversion.
+    completeness of the deep comparison in PCUICAlgoConvInversion.
     Disequality of deep forms is NOT preserved by an arbitrary
     variable-identifying renaming. *)
 ```
@@ -2332,13 +2332,13 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     itself takes four chain statements; [PCUICTypeJoin.deep_type_agree_closed]
     instantiates them from the legacy weak head presentation, and
     [PCUICDeepTypeJoin.deep_type_agree] from deep normalization and
-    [DeepTypeCtorInjStatement], which is the form the hybrid coincidence
+    [DeepTypeCtorInjStatement], which is the form the coincidence
     uses.
 
     It also carries the whole of the RELEVANCE layer's last assumption.
     PCUICRelevanceUnique.v proves [relevance_exclusive] of
-    Conversion/Legacy/PCUICNormalLegacy.v and [RelSortUniqueStatement] of
-    Conversion/Legacy/PCUICOpenStatements.v from this statement together with the
+    Conversion/PCUICNormalLegacy.v and [RelSortUniqueStatement] of
+    Conversion/PCUICOpenStatements.v from this statement together with the
     injectivity of the type constructors, so neither of those is independent
     of it. *)
 ```
@@ -2414,7 +2414,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     Every [cstep] carries a SORT index, so (O8) restricted to two TYPES
     compared at a sort, [SpecImpliesAlgoTypeStatement], applies to a chain
     step; the algorithmic relation is syntax directed, so its own injectivity
-    of [tProd] is free, and Conversion/Legacy/PCUICAlgoConvProps.v proves it under no
+    of [tProd] is free, and Conversion/PCUICAlgoConvProps.v proves it under no
     hypothesis at all; and (O3) brings the result back to the specification.
     The route is available only because [ValidityProjStatement] is a theorem:
     while it was a hypothesis, (O8) rested on it and so on
@@ -2425,10 +2425,10 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     Nothing new.  [gaps], [no_sort_at_sProp] and [relevance_exclusive] are in
     the root set; (O3) at the two layers is DISCHARGED, by
     [algo_impl_spec_check_of] and [algo_impl_spec_whnf_of] of
-    Conversion/Legacy/PCUICSoundnessOf.v, and is taken here by name only because this
+    Conversion/PCUICSoundnessOf.v, and is taken here by name only because this
     file sits beside that one rather than under it; and
     [SpecImpliesAlgoTypeStatement] is already assumed by
-    Conversion/Legacy/PCUICAlgoConvSubst.v and Conversion/Legacy/PCUICAlgoConvSym.v.  So the
+    Conversion/PCUICAlgoConvSubst.v and Conversion/PCUICAlgoConvSym.v.  So the
     first of the three facts [telescope_chain_app] reduces to is closed; the
     other two, [chain_rigid_not_tProd] below and [letin_sort_inv] in
     PCUICTelescopeChain.v, are proved as well.
@@ -2480,7 +2480,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
 ```text
 (** (O3) at the checking layer, PROVED as
-    [Conversion/Legacy/PCUICSoundnessOf.algo_impl_spec_check_of]; taken by name here
+    [Conversion/PCUICSoundnessOf.algo_impl_spec_check_of]; taken by name here
     because that file is downstream of the (O2) gaps and this one needs only
     the statement. *)
 ```
@@ -2500,14 +2500,14 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*                                                                            *)
 (*  One ingredient had to be generalised first, and it is why this looked      *)
 (*  harder than it is: [conv_whnf_tSort_inv] of                                *)
-(*  Conversion/Legacy/PCUICAlgoConvProps.v pins a sort on BOTH sides, so it    *)
+(*  Conversion/PCUICAlgoConvProps.v pins a sort on BOTH sides, so it    *)
 (*  PRESUPPOSES what the propagation needs.  Its right-hand side is left open  *)
 (*  below, by the same [depelim], and then a sort behaves exactly as a product *)
 (*  does.  The applied-inductive case needed nothing:                          *)
 (*  [conv_whnf_mkApps_tInd_inv] already quantifies its right-hand side.        *)
 (* ========================================================================== *)
 
-(** [conv_whnf_tSort_inv] of Conversion/Legacy/PCUICAlgoConvProps.v pins a sort on
+(** [conv_whnf_tSort_inv] of Conversion/PCUICAlgoConvProps.v pins a sort on
     BOTH sides, so it presupposes what the propagation below needs.  This is
     the same case analysis with the right-hand side left open. *)
 ```
@@ -2758,15 +2758,15 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
 </details>
 
-## PCUICAlgoConvHybrid
+## PCUICAlgoConv
 
-[Current source](pcuic/theories/Conversion/PCUICAlgoConvHybrid.v)
+[Current source](pcuic/theories/Conversion/PCUICAlgoConv.v)
 
 <details>
-<summary>Original line 9: Hybrid conversion uses ordinary weak-head comparison, with deep normalization for irrelevant-case type tests</summary>
+<summary>Original line 9: Conversion uses ordinary weak-head comparison, with deep normalization for irrelevant-case type tests</summary>
 
 ```text
-(** Hybrid algorithmic conversion. Ordinary checking reduces only to weak
+(** Algorithmic conversion. Ordinary checking reduces only to weak
     head normal form. Deep normalization is used by [PCUICNormal.whred1] and
     [blocked_irrelevant_case] solely for the type tests of irrelevant matches.
     A blocked proof match compares predicates and branches; its scrutinees
@@ -2783,9 +2783,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
 </details>
 
-## PCUICAlgoConvHybridReduction
+## PCUICAlgoConvReduction
 
-[Current source](pcuic/theories/Conversion/PCUICAlgoConvHybridReduction.v)
+[Current source](pcuic/theories/Conversion/PCUICAlgoConvReduction.v)
 
 <details>
 <summary>Original line 17: Irrelevant-iota transport at the match&#x27;s own typing data</summary>
@@ -2800,24 +2800,24 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
 </details>
 
-## PCUICAlgoConvHybridTrans
+## PCUICAlgoConvTrans
 
-[Current source](pcuic/theories/Conversion/PCUICAlgoConvHybridTrans.v)
+[Current source](pcuic/theories/Conversion/PCUICAlgoConvTrans.v)
 
 <details>
-<summary>Original line 2: Reduce symmetry and transitivity of hybrid checking to their weak-head counterparts</summary>
+<summary>Original line 2: Reduce symmetry and transitivity of checking to their weak-head counterparts</summary>
 
 ```text
-(** * Transitivity and symmetry of the hybrid CHECKING layer
+(** * Transitivity and symmetry of the CHECKING layer
 
-    Two of the five things Conversion/PCUICAlgoConvHybridComplete.v lists as
+    Two of the five things Conversion/PCUICAlgoConvComplete.v lists as
     still open for completeness, "general reflexivity, symmetry, transitivity,
     type transport and congruence".  Neither is proved outright here.  What is
     proved is that both reduce to the WHNF layer, which is where the content
     is: at the checking layer they need no confluence and no normalisation.
 
-    The two residues are named, [HybridWhnfTrans] and [HybridWhnfSym].  They
-    are the hybrid readings of what the legacy development calls the
+    The two residues are named, [WhnfTrans] and [WhnfSym].  They
+    are the readings of what the legacy development calls the
     transitivity alignment statements and (O5).
 
     ** Why it is cheap, and where the legacy argument has to be adapted
@@ -2827,13 +2827,13 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     derivations reduce the same type and the same middle term to weak head
     normal form, and uniqueness of weak head normal forms makes those equal.
 
-    The hybrid layer has TWO rules, [hcc_red] and [hcc_irrel], so the argument
+    The layer has TWO rules, [hcc_red] and [hcc_irrel], so the argument
     splits into four cases rather than one.  The three involving [hcc_irrel]
     are the new work and they are not quite free: [hcc_irrel] concludes at [A]
     and needs both subjects typed AT [A], while [hcc_red] only exhibits them
-    typed at the weak head normal form [B] of [A].  [hybrid_check_typed] below
+    typed at the weak head normal form [B] of [A].  [check_typed] below
     closes that gap, by retyping along the conversion that
-    [HybridReductionSound] reads off the type's own reduction.  So proof
+    [ReductionSound] reads off the type's own reduction.  So proof
     irrelevance costs one use of reduction soundness, and nothing else.
 
     ** What it rests on
@@ -2843,12 +2843,12 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
       counterexample files are about, and it is used here for exactly one
       thing: that the type and the middle term have at most one weak head
       normal form.
-    - [HybridReductionSound], which Conversion/PCUICAlgoConvHybridSound.v
-      proves from [HybridHeadSound].
-    - [HybridWhnfTrans], transitivity at the whnf layer, which is the residue
+    - [ReductionSound], which Conversion/PCUICAlgoConvSound.v
+      proves from [HeadSound].
+    - [WhnfTrans], transitivity at the whnf layer, which is the residue
       and is not proved here.
 
-    Symmetry costs none of the three: see the note at [hybrid_conv_check_sym].
+    Symmetry costs none of the three: see the note at [conv_check_sym].
 
     Nothing is admitted and this file declares no axiom. *)
 ```
@@ -3014,12 +3014,12 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (** * Record eta as a TYPING fact, and the shape of a constructor spine.
 
     Two independent items.  Sections 1 to 3 are about (O10) of
-    Conversion/Legacy/PCUICAlgoConv.v, section 4 about (O4); they share nothing but
+    Conversion/PCUICAlgoConv.v, section 4 about (O4); they share nothing but
     this file.
 
     ** (O10)'s [record_eta_typing]
 
-    [Conversion/Legacy/PCUICAlgoConvSound.v] proves the open statement (O10),
+    [Conversion/PCUICAlgoConvSound.v] proves the open statement (O10),
     [EtaRecordPairwiseStatement], modulo two hypotheses.  This file closes as
     much of the second of them,
 
@@ -3034,7 +3034,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
            : mkApps (tInd p.(proj_ind) univ) args],
 
     as this branch allows, and states the rest as two [Context] hypotheses.
-    The statement is imported verbatim from [Conversion/Legacy/PCUICAlgoConvSound.v]
+    The statement is imported verbatim from [Conversion/PCUICAlgoConvSound.v]
     and discharged as [record_eta_typing_of], so it plugs straight into
     [record_eta_spine].
 
@@ -3063,7 +3063,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     [type_App], the sorting of the product being eliminated, which comes from
     validity; validity is conditional on this branch, so [validity_global] is
     a section hypothesis exactly as it is in (O2) of
-    [Conversion/Legacy/PCUICAlgoConvSound.v].
+    [Conversion/PCUICAlgoConvSound.v].
 
     Section 2 proves the projection half of the argument list outright: the
     [i]th argument after the parameters is [tProj (mkProjection ind npars i) w],
@@ -3112,7 +3112,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     Section 4 has nothing to do with the above; it is the other half of this
     file.  Conversion/PCUICTypeShape.v reduces [hConstr] of
-    Conversion/Legacy/PCUICAlgoConvType.v ("a constructor spine is not a type") to
+    Conversion/PCUICAlgoConvType.v ("a constructor spine is not a type") to
     [no_ctor_spine_type_at_sort], and that to the PAIR
     [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv].  Section 4
     replaces the pair by ONE hypothesis, [arity_reach_not_sort], and proves
@@ -3192,7 +3192,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (** The two facts about the shape of the record constructor's type that this
     file does NOT prove, each as a NAMED statement so that a client can refer
     to it, in the style of [record_eta_typing] of
-    Conversion/Legacy/PCUICAlgoConvSound.v.  They are taken as section hypotheses
+    Conversion/PCUICAlgoConvSound.v.  They are taken as section hypotheses
     below under the names [hCtorParamTelescope] and [hRecordProjTelescope],
     which is how the header comment refers to them.  They cannot be stated
     before the section because [prod_telescope] is a section-local inductive
@@ -3258,8 +3258,8 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (* ========================================================================== *)
 
 (** Spine inversion at an inductive application.  This is the OTHER hypothesis
-    (O10) is parked on in Conversion/Legacy/PCUICAlgoConvSound.v; PCUICIndSpine.v
-    proves it from validity, and Conversion/Legacy/PCUICConvAssembly.v supplies it
+    (O10) is parked on in Conversion/PCUICAlgoConvSound.v; PCUICIndSpine.v
+    proves it from validity, and Conversion/PCUICConvAssembly.v supplies it
     here.  Only its [consistent_instance_ext] half is used, for the
     [type_Construct] premise of the same name. *)
 ```
@@ -3330,7 +3330,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (* ========================================================================== *)
 (** * The open statements the TYPING layer needs                              *)
 (*                                                                            *)
-(*  This is the upstream half of the census.  Conversion/Legacy/PCUICOpenStatements.v *)
+(*  This is the upstream half of the census.  Conversion/PCUICOpenStatements.v *)
 (*  holds the statements of the algorithmic layer and requires this file, so   *)
 (*  the two together are the whole inventory and neither restates the other.   *)
 (*                                                                            *)
@@ -3473,7 +3473,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     [pcuic/_RocqProject.in] on this branch, both being written against the
     untyped conversion this branch deletes.  Each such residue is a [Context]
     hypothesis of the section below, in the style of
-    [Conversion/Legacy/PCUICAlgoConvType.v]; nothing is [admit]ted and no [Axiom],
+    [Conversion/PCUICAlgoConvType.v]; nothing is [admit]ted and no [Axiom],
     [Parameter] or [Hypothesis] is declared.  Those three spine hypotheses
     are what [PCUICCumulTyping.cumul_typing_gaps] carries, as
     [gaps_branch_spine], [gaps_iota_irrel_spine] and [gaps_proj_arg]: the
@@ -4073,12 +4073,12 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     nothing about [p.(preturn)], about the branches, or about the sort [ps],
     and it produces a substitution, not a typing of the case expression's
     type.  It is not the [ind_spine_inversion] of
-    [Conversion/Legacy/PCUICAlgoConvSound.v]: that one goes the other way, inverting
+    [Conversion/PCUICAlgoConvSound.v]: that one goes the other way, inverting
     a typing at an inductive application, and is not implied by this. *)
 (** [REDUCTION].  The statement, named so that PCUICValidityFull.v can take
     the same one rather than restate it.  It stays in this file because it
     is phrased over this file's local [spine_subst], which is why it is not
-    in Conversion/Legacy/PCUICOpenStatements.v.  Consumed by PCUICValidityCase
+    in Conversion/PCUICOpenStatements.v.  Consumed by PCUICValidityCase
     (case_predicate_spine_subst) and PCUICValidityFull (hCaseSpine). *)
 ```
 
@@ -4184,7 +4184,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     Two statements assumed elsewhere in the development are proved here:
 
     - [ind_spine_inversion], assumed as [hIndSpine] in
-      Conversion/Legacy/PCUICAlgoConvSound.v: the instance of a well typed
+      Conversion/PCUICAlgoConvSound.v: the instance of a well typed
       [mkApps (tInd ind u) args] is consistent and each of its arguments is
       well typed.  It is PROVED, from validity and nothing else.
 
@@ -4276,7 +4276,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 <summary>Original line 207: Apply validity to the scrutinee type, then invert the resulting typing of the inductive application to recover i…</summary>
 
 ```text
-(** [ind_spine_inversion] of Conversion/Legacy/PCUICAlgoConvSound.v, verbatim (the
+(** [ind_spine_inversion] of Conversion/PCUICAlgoConvSound.v, verbatim (the
     definition there is exactly this [forall], so this plugs straight into
     [hIndSpine] as [ind_spine_inversion gv]).
 
@@ -5279,7 +5279,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     Section 6 assembles [construct_ind_ind_eq], the central fact, and section 7
     discharges from it the three redex obligations of
-    Conversion/Legacy/PCUICNoBlock.v, each stated VERBATIM as that file states it:
+    Conversion/PCUICNoBlock.v, each stated VERBATIM as that file states it:
     [case_ctor_fires], [proj_ctor_fires] and (from two further hypotheses that
     are not about the spine) [fix_fires].
 
@@ -5636,10 +5636,10 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     *** [isTy] becomes [whnf] plus a sorting
 
     There is no [isTy] predicate on this branch.  Its role is played by [whnf]
-    of Conversion/Legacy/PCUICNormalLegacy.v together with a typing at a sort, and the fact
+    of Conversion/PCUICNormalLegacy.v together with a typing at a sort, and the fact
     that those two together leave exactly the four shapes below is
-    [WhnfTypeShapeStatement] of Conversion/Legacy/PCUICOpenStatements.v, proved in
-    Conversion/Legacy/PCUICWhnfTypeShape.v from [arity_reach_not_sort] and
+    [WhnfTypeShapeStatement] of Conversion/PCUICOpenStatements.v, proved in
+    Conversion/PCUICWhnfTypeShape.v from [arity_reach_not_sort] and
     [no_prod_chain_to_sort].  Section 5 below shows that this file's
     assumption SUBSUMES it: [whnf_type_shape_of_inj] derives it, by reading the
     assumption at [T' := T] with [cumul_Refl] for the conversion.  So the four
@@ -5661,7 +5661,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
       declaration's variance.  Inductive cumulativity is deliberately absent
       from [cumul_Ind], Lean's type theory (which this development targets)
       having no cumulative inductives, so [pb] is inert in this case;
-    - the argument spines, by [conv_spine] of Conversion/Legacy/PCUICAlgoConv.v walked
+    - the argument spines, by [conv_spine] of Conversion/PCUICAlgoConv.v walked
       against the DECLARED ARITY [idecl.(ind_type)@[u]].  A bare [All2] at a
       free list of types would leave each argument's type unconstrained, which
       is the defect the note at [cd_Ind] records: computed from the arity, the
@@ -5681,7 +5681,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     Slack is created by [cumul_Sort] and propagated by [cumul_Prod]'s codomain
     and by [cumul_Cumul]; a neutral is neither a sort nor a product, so
     subtyping between neutral types degenerates to conversion.  This mirrors
-    [cd_ne_type] of Conversion/Legacy/PCUICAlgoConv.v, whose premise is at [Conv]
+    [cd_ne_type] of Conversion/PCUICAlgoConv.v, whose premise is at [Conv]
     while its conclusion is at [pb].
 
     *** Why the index is a SORT, and not an arbitrary type
@@ -5748,7 +5748,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     Section 7 does cross it, for one named statement:
     [no_prod_chain_to_sort_of_inj] PROVES [no_prod_chain_to_sort] of
-    Conversion/Legacy/PCUICWhnfTypeShape.v, the LAMBDA residue of
+    Conversion/PCUICWhnfTypeShape.v, the LAMBDA residue of
     [WhnfTypeShapeStatement] and the one thing that file says the shape
     statement costs beyond what is already assumed.  With it comes
     [no_lambda_at_sort].
@@ -5759,7 +5759,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     alone, all three being at the SAME sort index, so no [Chain] appears), and
     read Property 1 at the two normal forms.  The inputs beyond Property 1 are
     [WhnfOfStatement] (not a gap: [red_typed_to_whnf_whnf] of
-    Conversion/Legacy/PCUICNoBlock.v proves it), (O2)
+    Conversion/PCUICNoBlock.v proves it), (O2)
     [Whred1CumulSpecAtStatement], [SpecTypedStatement] (which is
     [cumulSpec0_typing] of PCUICCumulTyping.v) and [relevance_exclusive],
     which is what makes [whred1] deterministic and the normal form unique.
@@ -5791,7 +5791,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     It costs one input beyond section 7's: the substitution congruence for the
     specification conversion at a sort index, [cumulSpec0_subst0_sort] of
-    Conversion/Legacy/PCUICAlgoConvSubst.v, which moves [tca_Prod]'s codomain
+    Conversion/PCUICAlgoConvSubst.v, which moves [tca_Prod]'s codomain
     comparison under the instantiation.  That is why section 8 takes
     [cumul_typing_gaps] where section 7 takes the weaker
     [SpecTypedStatement]: the same record discharges both, through
@@ -5836,7 +5836,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     does NOT prove it.  What it proves is that Property 1 is exactly the head
     DISPATCH of the [conv_whnf] step that statement reduces to, and it closes
     the one branch that needs nothing else: [sort_chain_leq_of_inj] proves
-    [sort_chain_leq], which Conversion/Legacy/PCUICWhnfTypeShape.v calls the whole of
+    [sort_chain_leq], which Conversion/PCUICWhnfTypeShape.v calls the whole of
     what [cd_Sort] costs, and [cd_Sort_of_inj] closes that branch outright.
 
     The other three branches each need one further thing, and they are the
@@ -5861,7 +5861,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     transitivity of equality; [chain_shape] is then three lines, and four
     further statements fall out of it and of section 8:
 
-    - [no_type_former_at_prod] of Conversion/Legacy/PCUICNoBlock.v, one of that
+    - [no_type_former_at_prod] of Conversion/PCUICNoBlock.v, one of that
       file's five progress residues;
     - the PAIR [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv] of
       Conversion/PCUICTypeShape.v, so the route that file takes to (O4)'s
@@ -5874,7 +5874,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
       five files, where again it is the INJECTIVITY half that does the work:
       the chain accumulates a [compare_sort Σ Cumul] out of [Sort.super s],
       and no [sType] is below [Sort.sProp];
-    - [no_junk_at_ind] of Conversion/Legacy/PCUICNoBlock.v, once REPAIRED.  That
+    - [no_junk_at_ind] of Conversion/PCUICNoBlock.v, once REPAIRED.  That
       statement as written is FALSE, its guard reading the HEAD of the subject
       and so holding of a beta redex; section 11d says why, and proves the
       repair, [no_junk_at_whnf_ind], from the four shapes, three of them there
@@ -5917,7 +5917,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     ** 11. The relevance certificate of an applied inductive, section 15
 
-    [ind_relevance_certificate] of Conversion/Legacy/PCUICNormalLegacy.v: an applied
+    [ind_relevance_certificate] of Conversion/PCUICNormalLegacy.v: an applied
     inductive whose DECLARATION announces [Relevant] is a relevant type.  It
     is what is left over by the weak head rules reading relevance off the
     declaration, as Conversion/PCUICNormal.v does, while [red1]'s
@@ -5938,7 +5938,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     ** 12. The relevance certificate of a fixpoint, section 16
 
-    [fix_relevance_certificate] of Conversion/Legacy/PCUICNormalLegacy.v is the
+    [fix_relevance_certificate] of Conversion/PCUICNormalLegacy.v is the
     converse reading, from the semantic certificate [cumul_fix] carries to the
     operational selector [wh_fix] asks for, and it does NOT come out of
     Property 1 alone.  The rule's [Targ] is any type the recursive argument
@@ -5955,7 +5955,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     so an [Irrelevant] declaration would make the argument inhabit an
     irrelevant type as well as the relevant one the rule gave it, and
     [relevance_exclusive] closes the case.  At the certificate's only
-    consumer, Conversion/Legacy/PCUICAlgoConvComplete.v, [relevance_exclusive] is
+    consumer, Conversion/PCUICAlgoConvComplete.v, [relevance_exclusive] is
     already assumed, so this costs that layer nothing new.
 
     ** 13. The recursive argument of a fixpoint, sections 17 and 18
@@ -6050,7 +6050,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (* ========================================================================== *)
 (** * 7. Discharging [no_prod_chain_to_sort]                                  *)
 (*                                                                            *)
-(*  [no_prod_chain_to_sort] of Conversion/Legacy/PCUICWhnfTypeShape.v is the LAMBDA   *)
+(*  [no_prod_chain_to_sort] of Conversion/PCUICWhnfTypeShape.v is the LAMBDA   *)
 (*  residue of [WhnfTypeShapeStatement]: a lambda's type is a product up to a  *)
 (*  chain of [Conv] steps ([lam_type]), and what has to be refuted is that    *)
 (*  such a chain reaches a SORT.  That file calls it the one thing the shape   *)
@@ -6063,7 +6063,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*  (O2), and nothing else:                                                    *)
 (*                                                                            *)
 (*  - [WhnfOfStatement], which is NOT a gap of this development: it is         *)
-(*    [red_typed_to_whnf_whnf] of Conversion/Legacy/PCUICNoBlock.v;            *)
+(*    [red_typed_to_whnf_whnf] of Conversion/PCUICNoBlock.v;            *)
 (*  - [Whred1CumulSpecAtStatement], (O2), that a strategy step is a            *)
 (*    conversion;                                                             *)
 (*  - [SpecTypedStatement], that the two sides of a conversion are typed at    *)
@@ -6132,7 +6132,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*  Beyond Property 1, section 7's inputs plus ONE more: the substitution      *)
 (*  congruence for the specification conversion at a sort index, which moves   *)
 (*  the codomain comparison of [tca_Prod] under the instantiation.  That is    *)
-(*  [cumulSpec0_subst0_sort] of Conversion/Legacy/PCUICAlgoConvSubst.v, PROVED there, *)
+(*  [cumulSpec0_subst0_sort] of Conversion/PCUICAlgoConvSubst.v, PROVED there, *)
 (*  and it is why this section takes [cumul_typing_gaps] where section 7 takes *)
 (*  the weaker [SpecTypedStatement]: the same record discharges both, through  *)
 (*  [cumulSpec0_typing].                                                       *)
@@ -6205,7 +6205,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (** ** 8b. The instance at a SORT codomain
 
     The same argument at the other [rigid_concl] shape, and what it buys is the
-    fourth and last shape [Conversion/Legacy/PCUICNoBlock.v] applies [no_junk_at_ind]
+    fourth and last shape [Conversion/PCUICNoBlock.v] applies [no_junk_at_ind]
     to: an applied INDUCTIVE does not inhabit an inductive type.  (See section
     11d for the other three, and for why that statement as written is false.)
 
@@ -6314,7 +6314,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (* ========================================================================== *)
 (** * 10. Towards (O8) at types: what Property 1 closes, and what it does not *)
 (*                                                                            *)
-(*  [SpecImpliesAlgoTypeStatement] of Conversion/Legacy/PCUICOpenStatements.v is (O8) *)
+(*  [SpecImpliesAlgoTypeStatement] of Conversion/PCUICOpenStatements.v is (O8) *)
 (*  restricted to two TYPES compared at a sort:                                *)
 (*                                                                            *)
 (*    forall Γ pb A B s, wf_local Σ Γ ->                                       *)
@@ -6330,7 +6330,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*                                                                            *)
 (*  - [tca_Sort], the [cd_Sort] branch, is CLOSED here.  Beyond the shape it   *)
 (*    needs only the re-indexing bound [compare_sort Σ Conv (Sort.super s') S]*)
-(*    and that is [sort_chain_leq] of Conversion/Legacy/PCUICWhnfTypeShape.v, which   *)
+(*    and that is [sort_chain_leq] of Conversion/PCUICWhnfTypeShape.v, which   *)
 (*    that file calls the whole of what [cd_Sort] costs.  Section 10a proves   *)
 (*    it from Property 1, by the same chain propagation as sections 7 and 9,   *)
 (*    and section 10b closes the branch.                                       *)
@@ -6339,7 +6339,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (*    and the recursion is not structural: the domains and the codomain are    *)
 (*    subterms of the NORMAL FORMS, not of the subjects.  The MEASURE for it   *)
 (*    is not missing.  The note on [AlgoReflStatement] in                      *)
-(*    Conversion/Legacy/PCUICOpenStatements.v already gives it, for the same   *)
+(*    Conversion/PCUICOpenStatements.v already gives it, for the same   *)
 (*    recursion: the lexicographic pair                                        *)
 (*                                                                            *)
 (*        (the ordinal height of [Acc (cored Σ Γ) t],  size t)                 *)
@@ -6482,7 +6482,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 ```text
 (** ** 11d. [no_junk_at_ind], and a caution about how it is stated
 
-    [no_junk_at_ind] of Conversion/Legacy/PCUICNoBlock.v is the other ill typed shape
+    [no_junk_at_ind] of Conversion/PCUICNoBlock.v is the other ill typed shape
     residue, and AS STATED IT IS FALSE.  Its guard is [ind_junk t], which reads
     the HEAD of [t], so it holds of [tApp (tLambda na A b) a]; and a beta redex
     at an inductive type is perfectly well typed in any environment that
@@ -6492,7 +6492,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     The REPAIR is one premise, [whnf Σ Γ t], and section 6's
     [beta_redex_not_whnf] is exactly why it is the right one.  Nothing is lost:
-    Conversion/Legacy/PCUICNoBlock.v applies the statement at four shapes only, and it
+    Conversion/PCUICNoBlock.v applies the statement at four shapes only, and it
     proves a lemma for each ([ind_junk_tSort], [ind_junk_tProd],
     [ind_junk_tLambda] at a BARE lambda, [ind_junk_tInd]); all four are weak
     head normal forms.
@@ -6596,7 +6596,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (* ========================================================================== *)
 (** * 15. The relevance certificate of an applied inductive                   *)
 (*                                                                            *)
-(*  [ind_relevance_certificate] of Conversion/Legacy/PCUICNormalLegacy.v: an applied  *)
+(*  [ind_relevance_certificate] of Conversion/PCUICNormalLegacy.v: an applied  *)
 (*  inductive whose DECLARATION announces [Relevant] is a relevant type.       *)
 (*                                                                            *)
 (*  The weak-head rules read relevance off the declaration, as                 *)
@@ -6626,7 +6626,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (* ========================================================================== *)
 (** * 16. The relevance certificate of a fixpoint                             *)
 (*                                                                            *)
-(*  [fix_relevance_certificate] of Conversion/Legacy/PCUICNormalLegacy.v: from the    *)
+(*  [fix_relevance_certificate] of Conversion/PCUICNormalLegacy.v: from the    *)
 (*  SEMANTIC certificate the declarative [cumul_fix] carries to the            *)
 (*  OPERATIONAL selector [wh_fix] asks for.  It is the converse of section 15, *)
 (*  and unlike it, it does not come out of Property 1 alone.                   *)
@@ -6686,7 +6686,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 ```text
 (** * [relevance_exclusive], from uniqueness of types and Property 1
 
-    [Conversion/Legacy/PCUICNormalLegacy.relevance_exclusive] says that a term does
+    [Conversion/PCUICNormalLegacy.relevance_exclusive] says that a term does
     not have both a relevant and an irrelevant type.  It is the last statement
     of the relevance layer that the branch assumes outright, and the header of
     the file that states it calls it half of relevance uniqueness.
@@ -6708,13 +6708,13 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     into one sort [S] at which both [T] and [T'] are typed, by
     [cumulSpec0_typing].  What is then needed is that the relevance of the
     sort a TYPE inhabits does not depend on the derivation, which is
-    [RelSortUniqueStatement] of Conversion/Legacy/PCUICOpenStatements.v, and that is
+    [RelSortUniqueStatement] of Conversion/PCUICOpenStatements.v, and that is
     the same two inputs again: uniqueness of types joins the two sortings of
     one type into a chain between the two sorts, and Property 1 reads the
     relevance off that chain.
 
     So this file also closes [RelSortUniqueStatement] itself, which
-    Conversion/Legacy/PCUICAlgoConvType.v assumes as [hRelUniq], and
+    Conversion/PCUICAlgoConvType.v assumes as [hRelUniq], and
     [Conversion/PCUICSortRelevance.chain_sorts_statement] together with
     [Conversion/PCUICTypeShape.chain_sorts_unique], neither of which needs
     uniqueness of types: they are Property 1 alone. *)
@@ -7026,7 +7026,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
       the typing rule's premises to work from; that file takes validity's
       residue as a hypothesis for exactly those three cases.  [cumul_Proj]
       costs one more thing: the two places that build it from an ALGORITHMIC
-      derivation, both in Conversion/Legacy/PCUICAlgoConvSound.v, have to produce
+      derivation, both in Conversion/PCUICAlgoConvSound.v, have to produce
       the sort, which they do from validity and the scrutinee's typing. *)
 
 (* ------------------------------------------------------------------------ *)
@@ -7397,7 +7397,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
       Conversion/PCUICChainProdInj.v, by the route the next paragraph
       describes, and at no new open statement: what it costs beyond the root
       set is (O8) restricted to two TYPES compared at a sort, which
-      Conversion/Legacy/PCUICAlgoConvSubst.v and Conversion/Legacy/PCUICAlgoConvSym.v
+      Conversion/PCUICAlgoConvSubst.v and Conversion/PCUICAlgoConvSym.v
       already assume.
     - [letin_sort_inv]: a [tLetIn] typed at a SORT has its body typed at a
       sort in the extended context.  This is the one fact the [tLetIn] binder
@@ -7441,19 +7441,19 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
 </details>
 
-## PCUICAlgoConvHybridCompleteness
+## PCUICAlgoConvCompleteness
 
-[Current source](pcuic/theories/Conversion/PCUICAlgoConvHybridCompleteness.v)
+[Current source](pcuic/theories/Conversion/PCUICAlgoConvCompleteness.v)
 
 <details>
-<summary>Original line 2: Completeness of hybrid conversion by recursion following normalization and type-directed comparison</summary>
+<summary>Original line 2: Completeness of conversion by recursion following normalization and type-directed comparison</summary>
 
 ```text
-(** * Completeness of the hybrid algorithmic conversion
+(** * Completeness of the algorithmic conversion
 
-    [HybridCompleteStatement]: a declarative conversion [cumulSpec0] is an
-    algorithmic one, [hybrid_conv_check].  Together with the soundness of
-    PCUICAlgoConvHybridSound.v it is the coincidence of the two relations.
+    [CompleteStatement]: a declarative conversion [cumulSpec0] is an
+    algorithmic one, [conv_check].  Together with the soundness of
+    PCUICAlgoConvSound.v it is the coincidence of the two relations.
 
     ** The route, after Lennon-Bertrand
 
@@ -7502,7 +7502,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     ** Status
 
-    [hybrid_complete] proves [HybridCompleteStatement] with no admitted step.
+    [complete] proves [CompleteStatement] with no admitted step.
     Its hypotheses are the section contexts of [Cases]: the normalization
     assumption, the typing gaps, the three inversion properties and the
     uniqueness of types ([DeepTypeAgree], [DeepProofAgree]) above, the
@@ -7512,9 +7512,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     in section [Cases] as [case_contexts_conv], from the substitution and
     universe instance congruences of Typing/PCUICSubstCongr.v and
     Conversion/PCUICChainProdInj.v.  The inversion properties 4 and 7 are
-    proved from binary deep normalization in PCUICAlgoConvHybridInversion.v,
+    proved from binary deep normalization in PCUICAlgoConvInversion.v,
     uniqueness of types in PCUICDeepTypeJoin.v, and the former states
-    [hybrid_coincidence], both directions, without any of them. *)
+    [coincidence], both directions, without any of them. *)
 ```
 
 </details>
@@ -7543,9 +7543,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
 </details>
 
-## PCUICAlgoConvHybridInversion
+## PCUICAlgoConvInversion
 
-[Current source](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v)
+[Current source](pcuic/theories/Conversion/PCUICAlgoConvInversion.v)
 
 <details>
 <summary>Original line 2: Derive canonical and neutral inversion from binary deep normalization and uniqueness of normal forms</summary>
@@ -7553,7 +7553,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 ```text
 (** * The inversion properties 4 and 7 from binary deep normalization
 
-    [PCUICAlgoConvHybridCompleteness.hybrid_complete] takes the inversion
+    [PCUICAlgoConvCompleteness.complete] takes the inversion
     properties of Lennon-Bertrand (FSCD 2025) as hypotheses: Property 7,
     [NeutralInversionStatement], and Property 4, [CanonicalNeutralStatement],
     [ConstructorInjStatement] and [CoFixInjStatement].  This file proves the
@@ -7561,7 +7561,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     of normal forms ([PCUICNormalDet]), together with soundness and
     completeness of the deep comparison of types and the move of the weak
     head judgments along a conversion of the context, and states the
-    coincidence of the hybrid algorithm with the declarative conversion.
+    coincidence of the algorithm with the declarative conversion.
 
     ** The route, after the POPL artifact
 

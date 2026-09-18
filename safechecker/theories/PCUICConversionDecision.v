@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecordEta PCUICCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalFormEquality
   PCUICNormal PCUICNormalSound PCUICNormalDet PCUICNormalCumulTyping PCUICNormalRecord
-  PCUICAlgoConvHybrid PCUICAlgoConvHybridCompleteness PCUICAlgoConvHybridInversion.
+  PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
 From MetaRocq.SafeChecker Require Import PCUICConversionFragment.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -29,7 +29,7 @@ Proof using wfΣ norm.
 Qed.
 
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
-Let boundary : CumulTypingStatement Σ := deep_cumulSpec0_typing.
+Let boundary : CumulTypingStatement Σ := cumulSpec0_typing Σ wfΣ norm.
 Let hParams : @ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).
 Let hProjs : @record_proj_telescope cf Σ := deep_record_proj_telescope hIndLF hCtorLF.

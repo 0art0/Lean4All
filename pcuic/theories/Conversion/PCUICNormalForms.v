@@ -132,18 +132,18 @@ Proof. apply normal_sort_eqb_spec. reflexivity. Qed.
 
 Lemma normal_sort_eqb_sym phi s t :
   normal_sort_eqb phi s t = true -> normal_sort_eqb phi t s = true.
-Proof. rewrite !normal_sort_eqb_spec. intro e. now symmetry. Qed.
+Proof. rw !normal_sort_eqb_spec. intro e. now symmetry. Qed.
 
 Lemma normal_sort_eqb_trans phi s t v :
   normal_sort_eqb phi s t = true -> normal_sort_eqb phi t v = true ->
   normal_sort_eqb phi s v = true.
-Proof. rewrite !normal_sort_eqb_spec. intros e e'. now transitivity t. Qed.
+Proof. rw !normal_sort_eqb_spec. intros e e'. now transitivity t. Qed.
 
 Lemma normal_form_eqb_refl phi x : normal_form_eqb phi x x = true.
 Proof.
   induction x; cbn;
-    repeat match goal with h : _ = true |- _ => rewrite h end;
-    rewrite ?eqb_refl; cbn; try reflexivity.
+    repeat match goal with h : _ = true |- _ => rw h end;
+    rw ?eqb_refl; cbn; try reflexivity.
   - apply normal_sort_eqb_spec. reflexivity.
   - apply normal_universe_eqb_spec. reflexivity.
 Qed.

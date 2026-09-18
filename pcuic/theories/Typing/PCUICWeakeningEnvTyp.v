@@ -53,10 +53,10 @@ Lemma extends_check_recursivity_kind `{cf : checker_flags} Σ ind k Σ' : extend
   check_recursivity_kind (lookup_env Σ) ind k -> check_recursivity_kind (lookup_env Σ') ind k.
 Proof.
   intros ext wfΣ'.
-  rewrite /check_recursivity_kind.
+  rw /check_recursivity_kind.
   destruct lookup_env eqn:Heq => //.
   eapply extends_lookup in Heq; eauto.
-  now rewrite Heq.
+  now rw Heq.
 Qed.
 
 Lemma extends_wf_fixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix : extends Σ Σ' -> wf Σ' ->
@@ -67,11 +67,11 @@ Proof.
   move/andb_and => [] -> /=.
   destruct map_option_out as [[|ind inds]|]; auto.
   move/andb_and => [] /andb_and [-> hk] hp /=.
-  rewrite (extends_check_recursivity_kind _ _ _ _ ext wfΣ' hk) /=.
-  move: hp. rewrite /check_no_projections.
+  rw (extends_check_recursivity_kind _ _ _ _ ext wfΣ' hk) /=.
+  move: hp. rw /check_no_projections.
   destruct lookup_env eqn:Heq => //.
   eapply extends_lookup in Heq; eauto.
-  now rewrite Heq.
+  now rw Heq.
 Qed.
 
 Lemma extends_wf_cofixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix : extends Σ Σ' -> wf Σ' ->
@@ -95,10 +95,10 @@ Proof.
   unfold primitive_constant.
   case: ext => o [] o' [] o'' o'''.
   destruct p => //.
-  - intros hr. now rewrite hr in o; depelim o.
-  - intros hr. now rewrite hr in o'; depelim o'.
-  - intros hr. now rewrite hr in o''; depelim o''.
-  - intros hr. now rewrite hr in o'''; depelim o'''.
+  - intros hr. now rw hr in o; depelim o.
+  - intros hr. now rw hr in o'; depelim o'.
+  - intros hr. now rw hr in o''; depelim o''.
+  - intros hr. now rw hr in o'''; depelim o'''.
 Qed.
 Local Hint Resolve extends_primitive_constant : extends.
 
@@ -825,5 +825,5 @@ Proof.
   - split => //. destruct Hdecl as [[] ?]. now eapply on_declared_inductive.
   - pose proof (declared_projection_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
     destruct Hdecl. cbn in *. destruct d; cbn in *.
-    now rewrite hctors in X.
+    now rw hctors in X.
 Qed.

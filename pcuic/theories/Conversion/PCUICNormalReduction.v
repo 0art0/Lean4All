@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICUnivSubst PCUICCases PCUICCumulativitySpec PCUICTyping PCUICGlobalEnv
-  PCUICNormalLegacy PCUICNormal.
+  PCUICWeakHead PCUICNormal.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -24,7 +24,7 @@ Lemma normal_derivation_step_head j (h : normal_derivation Σ j) :
   normal_step_property (fun _ t _ => value_head t = false) j.
 Proof.
   induction h; cbn [normal_step_property] in *; try exact tt;
-    unfold value_head in *; rewrite ?head_tapp ?head_mkApps //=.
+    unfold value_head in *; rw ?head_tapp ?head_mkApps //=.
 Qed.
 
 Lemma deep_whred1_not_value_head {Γ t v} : whred1 Σ Γ t v -> value_head t = false.
@@ -34,7 +34,7 @@ Lemma deep_whred1_mkApps_nostep {Γ f args v} :
   ~~ isApp f -> value_former f = true -> whred1 Σ Γ (mkApps f args) v -> False.
 Proof.
   intros hf hv h. pose proof (deep_whred1_not_value_head h) as e.
-  unfold value_head in e. rewrite (value_head_mkApps hf) in e. congruence.
+  unfold value_head in e. rw (value_head_mkApps hf) in e. congruence.
 Qed.
 
 Lemma deep_whred1_tConstruct {Γ i k u args v} :
@@ -75,14 +75,14 @@ Lemma deep_whred1_tFix_short {Γ mfix idx args narg fn v} :
 Proof.
   intros hu. revert v. induction args using rev_ind; intros v hlen h.
   - cbn in h. exact (deep_whred1_tFix_bare h).
-  - rewrite length_app /= in hlen. rewrite mkApps_app /= in h.
+  - rw length_app /= in hlen. rw mkApps_app /= in h.
     destruct (deep_whred1_tApp_inv h)
       as [[(na & A & bd & e)|(mfix2 & idx2 & args2 & narg2 & fn2 & e & hu2 & hlen2)]|(f' & hf')].
     + pose proof (f_equal head e) as e'.
-      rewrite (value_head_mkApps (f := tFix mfix idx) eq_refl) in e'.
+      rw (value_head_mkApps (f := tFix mfix idx) eq_refl) in e'.
       cbn in e'. discriminate e'.
     + destruct (mkApps_eq_inj e eq_refl eq_refl) as [hhd htl].
-      noconf hhd. rewrite hu in hu2. noconf hu2. subst args2. lia.
+      noconf hhd. rw hu in hu2. noconf hu2. subst args2. lia.
     + eapply IHargs; [|exact hf']. lia.
 Qed.
 End Shape.
@@ -105,10 +105,10 @@ Proof.
   induction h; cbn [normal_fix_form_property] in *; try exact tt;
     intros mf ix ar et; try solve [eauto].
   all: pose proof (f_equal head et) as eh;
-    rewrite ?head_mkApps ?head_tapp in eh;
+    rw ?head_mkApps ?head_tapp in eh;
     cbn [head decompose_app decompose_app_rec] in eh; try discriminate eh.
   - match goal with guard : isFixApp _ = false |- _ =>
-      unfold isFixApp in guard; rewrite eh in guard; discriminate guard
+      unfold isFixApp in guard; rw eh in guard; discriminate guard
     end.
   - injection eh as em ei. subst mf ix. now do 2 eexists.
 Qed.
@@ -146,11 +146,11 @@ Proof.
     + reflexivity.
     + (* wh_fix: the head would be both a lambda and a fixpoint spine *)
       exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
       cbn in e'. discriminate e'.
     + (* wh_fix_arg: same clash *)
       exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
       cbn in e'. discriminate e'.
     + exfalso. eapply deep_whred1_tLambda; eassumption.
 
@@ -167,8 +167,8 @@ Proof.
       noconf hhd. subst args0. congruence.
     + exfalso. solve_case_relevance.
     + exfalso. pose proof (f_equal head H) as e'.
-      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
-      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+      rw (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
     + exfalso. eapply deep_whred1_tConstruct; eassumption.
 
   - (* Irrelevant iota: the deep tests determine availability, not the reduct. *)
@@ -181,8 +181,8 @@ Proof.
   - (* Cofix under a relevant match. *)
     depelim h'.
     + exfalso. pose proof (f_equal head H) as e'.
-      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
-      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+      rw (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
     + exfalso. solve_case_relevance.
     + destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst. congruence.
@@ -194,15 +194,15 @@ Proof.
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst. congruence.
     + exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'.
-      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'. discriminate e'.
+      rw (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'. discriminate e'.
     + exfalso. eapply deep_whred1_tCoFix; eassumption.
 
   - (* wh_proj *)
     depelim h'.
     + exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
-      rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
+      rw (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tCoFix _ _) eq_refl) in e'. discriminate e'.
     + (* another projection at the same spine *)
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. subst. congruence.
@@ -212,7 +212,7 @@ Proof.
     depelim h'.
     + (* beta: impossible, see the [wh_beta] case *)
       exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
       cbn in e'. discriminate e'.
     + (* another fix step at the same spine *)
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
@@ -233,7 +233,7 @@ Proof.
   - (* wh_fix_arg *)
     depelim h'.
     + exfalso. pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
       cbn in e'. discriminate e'.
     + exfalso.
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
@@ -283,8 +283,8 @@ Definition normal_neutral_shape j : Type :=
 Lemma normal_derivation_neutral_shape j (h : normal_derivation Σ j) : normal_neutral_shape j.
 Proof.
   induction h; cbn [normal_neutral_shape] in *; try exact tt;
-    try (rewrite ?head_tapp //=).
-  all: rewrite (value_head_mkApps (f := tFix _ _) eq_refl) //.
+    try (rw ?head_tapp //=).
+  all: rw (value_head_mkApps (f := tFix _ _) eq_refl) //.
 Qed.
 
 Lemma deep_whne_not_whnf_former {Γ t} : whne Σ Γ t -> whnf_former (head t) = false.
@@ -297,13 +297,13 @@ Lemma deep_whne_tConstruct_False {Γ i k u args} :
   whne Σ Γ (mkApps (tConstruct i k u) args) -> False.
 Proof.
   intro h. pose proof (deep_whne_not_whnf_former h) as e.
-  rewrite (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e. discriminate e.
+  rw (value_head_mkApps (f := tConstruct _ _ _) eq_refl) in e. discriminate e.
 Qed.
 Lemma deep_whne_tCoFix_False {Γ mfix idx args} :
   whne Σ Γ (mkApps (tCoFix mfix idx) args) -> False.
 Proof.
   intro h. pose proof (deep_whne_not_whnf_former h) as e.
-  rewrite (value_head_mkApps (f := tCoFix _ _) eq_refl) in e. discriminate e.
+  rw (value_head_mkApps (f := tCoFix _ _) eq_refl) in e. discriminate e.
 Qed.
 Lemma deep_whne_not_isConstruct_app {Γ a} : whne Σ Γ a -> isConstruct_app a = false.
 Proof.
@@ -317,9 +317,9 @@ Lemma deep_whred1_tFix_undef {Γ mfix idx args v} :
 Proof.
   intro hu. revert v. induction args using rev_ind; intros v h.
   - cbn in h. exact (deep_whred1_tFix_bare h).
-  - rewrite mkApps_app /= in h. depelim h.
+  - rw mkApps_app /= in h. depelim h.
     + pose proof (e' := f_equal head H).
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
       cbn in e'. discriminate e'.
     + destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
       noconf hhd. congruence.
@@ -343,31 +343,31 @@ Lemma deep_whred1_tFix_stuck {Γ mfix idx narg fn a} :
   whred1 Σ Γ (mkApps (tFix mfix idx) args) v -> False.
 Proof.
   intros hu hns hnc args. induction args using rev_ind; intros v hnth h.
-  - now rewrite nth_error_nil in hnth.
-  - rewrite mkApps_app /= in h.
+  - now rw nth_error_nil in hnth.
+  - rw mkApps_app /= in h.
     (* where the recursive argument sits in [args ++ [x]] *)
     destruct (Nat.lt_total narg #|args|) as [hlt|[heq|hgt]].
     + (* strictly inside [args]: the head is already stuck, by induction *)
-      rewrite nth_error_app1 in hnth; [assumption|].
+      rw nth_error_app1 in hnth; [assumption|].
       depelim h.
       * pose proof (e' := f_equal head H).
-        rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+        rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
         cbn in e'. discriminate e'.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
         noconf hhd. subst args0.
         match goal with hu2 : unfold_fix _ _ = Some _ |- _ =>
-          rewrite hu in hu2; noconf hu2 end. lia.
+          rw hu in hu2; noconf hu2 end. lia.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
         noconf hhd. subst args0.
         match goal with hu2 : unfold_fix _ _ = Some _ |- _ =>
-          rewrite hu in hu2; noconf hu2 end. lia.
+          rw hu in hu2; noconf hu2 end. lia.
       * now eapply IHargs.
     + (* it is the last argument: the fixpoint would fire here *)
-      subst narg. rewrite nth_error_app2 in hnth; [lia|].
-      rewrite Nat.sub_diag /= in hnth. noconf hnth.
+      subst narg. rw nth_error_app2 in hnth; [lia|].
+      rw Nat.sub_diag /= in hnth. noconf hnth.
       depelim h.
       * pose proof (e' := f_equal head H).
-        rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
+        rw (value_head_mkApps (f := tFix _ _) eq_refl) in e'.
         cbn in e'. discriminate e'.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [hhd htl].
         noconf hhd. subst args0.
@@ -379,7 +379,7 @@ Proof.
         noconf hhd. subst args0. eapply hns; eassumption.
       * eapply deep_whred1_tFix_short; [exact hu| |eassumption]. lia.
     + (* beyond the spine: there is no such argument *)
-      exfalso. rewrite nth_error_app2 in hnth; [lia|].
+      exfalso. rw nth_error_app2 in hnth; [lia|].
       destruct (narg - #|args|) as [|k] eqn:ek; [lia|].
       cbn in hnth. destruct k; cbn in hnth; discriminate.
 Qed.
@@ -421,9 +421,9 @@ Proof.
   - depelim step.
     + now eapply deep_whne_tLambda_False.
     + unfold isFixApp in e.
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
     + unfold isFixApp in e.
-      rewrite (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
+      rw (value_head_mkApps (f := tFix _ _) eq_refl) in e. discriminate e.
     + now eapply IHh.
   - now eapply deep_whred1_tFix_undef.
   - eapply deep_whred1_tFix_short; [exact e| |exact step]. now apply nth_error_None.
@@ -443,7 +443,7 @@ Proof.
     + solve_case_relevance.
   - depelim step.
     + match goal with h : nth_error [] _ = Some _ |- _ =>
-        rewrite nth_error_nil in h; discriminate h end.
+        rw nth_error_nil in h; discriminate h end.
     + pose proof (ic_one_branch d0) as ebr. discriminate ebr.
     + congruence.
     + congruence.

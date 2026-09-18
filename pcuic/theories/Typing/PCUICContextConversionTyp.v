@@ -336,9 +336,9 @@ Lemma cc_lift_typing {Γ' n t T} :
   Σ ;;; Γ' |- lift0 n t : lift0 n T.
 Proof using wfΣ.
   intros w hn ht.
-  rewrite -(firstn_skipn n Γ') in w |- *.
+  rw -(firstn_skipn n Γ') in w |- *.
   eapply weakening_length; tea.
-  rewrite length_firstn; lia.
+  rw length_firstn; lia.
 Qed.
 
 Lemma cc_lift_cumul {Γ' n pb M N A} :
@@ -349,9 +349,9 @@ Proof using wfΣ.
   intros w hn hc.
   assert (hcl : is_closed_context (skipn n Γ'))
     by exact (wf_local_closed_context (All_local_env_skipn n w)).
-  assert (e : n = #|firstn n Γ'|) by (rewrite length_firstn; lia).
-  rewrite -(firstn_skipn n Γ') in w |- *.
-  rewrite {3 4 5}e.
+  assert (e : n = #|firstn n Γ'|) by (rw length_firstn; lia).
+  rw -(firstn_skipn n Γ') in w |- *.
+  rw {3 4 5}e.
   exact (weakening_cumulSpec0_0 w hcl hc).
 Qed.
 
@@ -576,7 +576,7 @@ Proof using wfΣ.
                 (Γ ,,, inst_case_branch_context p br)) brs).
     { eapply All2i_All_right; [exact Hbrs|].
       intros i cdecl br (eqbctx & wfbrctx & _ & _).
-      rewrite -(case_branch_context_eq (p := p) eqbctx).
+      rw -(case_branch_context_eq (p := p) eqbctx).
       exact wfbrctx. }
     eapply cumul_Case.
     + exact isdecl.
@@ -589,7 +589,7 @@ Proof using wfΣ.
     + exact (csc_cc Hside' h w).
     + exact (cbt_cc Hbrty' h w).
     + refine (cumul_predicate_cc hp _ h w).
-      rewrite -hpeq. exact wfpctx.
+      rw -hpeq. exact wfpctx.
     + exact (ihcc _ h w).
     + exact (cumul_branches_cc Allbr hbrs h w).
 

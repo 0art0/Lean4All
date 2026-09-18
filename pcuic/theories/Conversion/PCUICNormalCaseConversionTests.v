@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICCumulativitySpec PCUICEquality
-  PCUICWeakeningTyp PCUICWfUniverses PCUICAlgoConvSound
+  PCUICWeakeningTyp PCUICWfUniverses PCUICConvCheckSound
   PCUICNormalCaseRelevance PCUICNormalConversionTests PCUICNormalSound
   PCUICNormalReduction PCUICNormal.
 From Stdlib Require Import ssreflect ssrbool.
@@ -83,7 +83,7 @@ Proof.
   - pose proof (cumul_beta typing Σ Γ Conv consistency_unit_binder
       (tInd (consistency_unit_ind kn) []) (lift0 1 T) (tConstruct (consistency_unit_ind kn) 0 [])
       (tSort S) (Sort.super S) unit_binder hbody hS unit_inhabited) as h.
-    rewrite /subst1 (simpl_subst _ _ 0 0 (Nat.le_refl 0)) lift0_id in h. exact h.
+    rw /subst1 (simpl_subst _ _ 0 0 (Nat.le_refl 0)) lift0_id in h. exact h.
 Qed.
 
 Definition consistency_unit_data T S b
@@ -130,7 +130,7 @@ Proof.
         typing Σ Γ (tApp (lift0 0 (tLambda consistency_unit_binder
           (tInd (consistency_unit_ind kn) []) (lift0 1 T)))
           (tConstruct (consistency_unit_ind kn) 0 [])) (tSort S))).
-      rewrite lift0_id.
+      rw lift0_id.
       exact (wfΓ, (hb', hg)). }
   refine (@Build_irrelevant_case_data cf Σ Γ (consistency_unit_case kn S)
     (consistency_unit_pred kn T) (tConstruct (consistency_unit_ind kn) 0 [])
@@ -140,11 +140,11 @@ Proof.
   - intros []; reflexivity.
   - eapply type_Case; [exact hd|exact hbody|exact unit_inhabited|exact hs|exact hbr].
   - change (typing Σ Γ (lift0 0 (consistency_unit_guard kn T)) (tSort S)).
-    now rewrite lift0_id.
+    now rw lift0_id.
   - change (typing Σ Γ (tApp (lift0 0 (tLambda consistency_unit_binder
       (tInd (consistency_unit_ind kn) []) (lift0 1 T)))
       (tConstruct (consistency_unit_ind kn) 0 [])) (tSort S)).
-    now rewrite lift0_id.
+    now rw lift0_id.
 Defined.
 
 Lemma consistency_unit_guard_reduction T S (hT : typing Σ Γ T (tSort S)) :
@@ -155,7 +155,7 @@ Proof.
   apply dn_red_type; [exact hg| |exact wT|exact cg].
   pose proof (dn_beta Σ Γ consistency_unit_binder (tInd (consistency_unit_ind kn) [])
     (lift0 1 T) (tConstruct (consistency_unit_ind kn) 0 [])) as step.
-  rewrite /subst1 (simpl_subst _ _ 0 0 (Nat.le_refl 0)) lift0_id in step.
+  rw /subst1 (simpl_subst _ _ 0 0 (Nat.le_refl 0)) lift0_id in step.
   eapply dn_red_step; [exact step|apply dn_red_refl].
 Qed.
 
@@ -172,7 +172,7 @@ Proof.
   change (tApp (lift0 0 (tLambda consistency_unit_binder
     (tInd (consistency_unit_ind kn) []) (lift0 1 T)))
     (tConstruct (consistency_unit_ind kn) 0 []) = consistency_unit_guard kn T).
-  now rewrite lift0_id.
+  now rw lift0_id.
 Qed.
 
 (** In a context containing [P : Prop] and [F : Prop -> Type lo], use the
@@ -217,16 +217,16 @@ Proof.
   { apply consistency_unit_guard_reduction; [exact hT|apply dn_whnf_prod]. }
   assert (hl : deep_type Σ (ic_context d) (ic_left d)
     (ambiguity_form f p (sType lo)) PS).
-  { rewrite /d consistency_unit_data_left. eapply dn_type_red; [exact r|exact nl]. }
+  { rw /d consistency_unit_data_left. eapply dn_type_red; [exact r|exact nl]. }
   assert (hr : deep_type Σ (ic_context d) (ic_right d)
     (ambiguity_form f p (sType lo)) PS).
-  { rewrite /d consistency_unit_data_right. eapply dn_type_red; [exact r|exact nl]. }
+  { rw /d consistency_unit_data_right. eapply dn_type_red; [exact r|exact nl]. }
   pose proof (dn_iota_irrel Σ Γ _ _ _ _ d _ _ hl hr (normal_form_eqb_refl Σ _)) as step.
   change (whred1 Σ Γ (tCase (consistency_unit_case kn PS)
     (consistency_unit_pred kn (ambiguity_type f p))
     (tConstruct (consistency_unit_ind kn) 0 []) [mk_branch [] b])
     (subst0 [] (subst0 [] b))) in step.
-  rewrite !subst_empty in step. exact step.
+  rw !subst_empty in step. exact step.
 Qed.
 End Singleton.
 

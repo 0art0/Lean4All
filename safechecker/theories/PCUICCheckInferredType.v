@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecor
   PCUICCumulTyping PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalFormEquality
   PCUICNormal PCUICNormalSound PCUICNormalDet PCUICNormalCumulTyping PCUICNormalRecord
-  PCUICAlgoConvHybridCompleteness PCUICAlgoConvHybridInversion PCUICDeepTypeJoin.
+  PCUICAlgoConvCompleteness PCUICAlgoConvInversion PCUICDeepTypeJoin.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -20,7 +20,7 @@ Lemma normalized_types_complete {Γ A B nA nB sA sB S} :
   cumulSpec0 typing Σ Γ Conv A B (tSort S) -> normal_form_eqb Σ nA nB = true.
 Proof using wfΣ norm.
   intros hA hB hc.
-  pose proof (hAS := (deep_cumulSpec0_typing _ _ _ _ _ hc).1).
+  pose proof (hAS := (cumulSpec0_typing Σ wfΣ norm _ _ _ _ _ hc).1).
   pose proof (hS := type_Sort Σ Γ S (typing_wf_local hAS) (typing_wf_sort wfΣ hAS)).
   destruct (deep_conv_normalization_in Γ A B _ _ hc hS)
     as [nS [n [m [hn [hm he]]]]].
@@ -30,7 +30,7 @@ Proof using wfΣ norm.
 Qed.
 
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
-Let boundary : CumulTypingStatement Σ := deep_cumulSpec0_typing.
+Let boundary : CumulTypingStatement Σ := cumulSpec0_typing Σ wfΣ norm.
 Let hParams : @ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).
 Let hProjs : @record_proj_telescope cf Σ := deep_record_proj_telescope hIndLF hCtorLF.

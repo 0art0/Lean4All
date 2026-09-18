@@ -53,7 +53,7 @@ Proof. reflexivity. Qed.
 #[local] Definition impl_crefl : CRelationClasses.Reflexive impl := impl_reflb.
 #[local] Definition impl_trans : Transitive impl.
 Proof.
-  rewrite /impl => x y z; destruct x, y, z; cbn; eauto.
+  rw /impl => x y z; destruct x, y, z; cbn; eauto.
 Qed.
 #[local] Definition impl_ctrans : CRelationClasses.Transitive impl := impl_trans.
 #[global] Existing Instances

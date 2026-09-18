@@ -3,8 +3,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICUnivSubst
   PCUICCumulativitySpec PCUICTyping PCUICEquality PCUICClosedTyp PCUICGlobalEnv
-  PCUICValidity PCUICValidityFull PCUICCumulTyping PCUICIndSpine PCUICContextConversionTyp
-  PCUICAlgoConvSound PCUICNormal PCUICNormalSound.
+  PCUICValidity PCUICValidityFull PCUICCumulTypingCore PCUICIndSpine PCUICContextConversionTyp
+  PCUICConvCheckSound PCUICNormal PCUICNormalSound.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -21,7 +21,7 @@ Fixpoint read_normal_instance (n : normal_form) : option Instance.t :=
   end.
 
 Lemma read_normal_instance_encode u : read_normal_instance (normal_instance u) = Some u.
-Proof. induction u; cbn; [reflexivity|now rewrite IHu]. Qed.
+Proof. induction u; cbn; [reflexivity|now rw IHu]. Qed.
 
 Create Rewrite HintDb head_readback.
 #[local] Hint Rewrite read_normal_instance_encode : head_readback.
@@ -43,7 +43,7 @@ Proof.
   induction u as [|u us IH] in v |- *; destruct v as [|v vs]; cbn;
     try (split; intro h; [discriminate|inversion h]).
   - split; [intro; constructor|intro; reflexivity].
-  - rewrite andb_true_iff normal_universe_eqb_spec IH.
+  - rw andb_true_iff normal_universe_eqb_spec IH.
     split; [intros [h hs]; now constructor|intro h; inversion h; auto].
 Qed.
 
@@ -231,7 +231,7 @@ Proof.
   - apply andb_true_iff in he as [ec eu]. apply eqb_eq in ec. subst.
     eapply cumulSpec_const_instance_at_type; [exact ha|reflexivity|exact hb|].
     now apply normal_instance_eqb_spec in eu.
-  - rewrite andb_true_r in he.
+  - rw andb_true_r in he.
     apply andb_true_iff in he as [ei eu]. apply eqb_eq in ei. subst.
     eapply cumulSpec_ind_instance_at_type; [exact ha|reflexivity|exact hb|].
     now apply normal_instance_eqb_spec in eu.

@@ -53,7 +53,7 @@ Proof using Type.
       * epose proof (weakening_rename_typing (Γ' := []) (Γ'' := [_]) hΔ h1).
         simpl in X.
         sigma in X. eapply X.
-      * eapply inst_ext. rewrite ren_lift_renaming.
+      * eapply inst_ext. rw ren_lift_renaming.
         now sigma.
   - eapply usubst_Up; eauto; intuition auto with *.
 Qed.
@@ -66,11 +66,11 @@ Proof using Type.
   intros wf h. split.
   - intros [|n] decl e.
     * simpl in *. inversion e. subst. clear e. simpl.
-      rewrite lift_rename. rewrite rename_inst.
+      rw lift_rename. rw rename_inst.
       autorewrite with sigma.
       eapply meta_conv.
       + econstructor; auto; reflexivity.
-      + rewrite lift0_inst /=.
+      + rw lift0_inst /=.
         now autorewrite with sigma.
     * cbn -[rshiftk] in *.
       specialize (h.1 _ _ e).
@@ -79,7 +79,7 @@ Proof using Type.
       + epose proof (weakening_rename_typing (Γ' := []) (Γ'' := [_]) wf X).
         simpl in X0.
         sigma in X0. eapply X0.
-      + eapply inst_ext. rewrite ren_lift_renaming.
+      + eapply inst_ext. rw ren_lift_renaming.
         now sigma.
   - eapply usubst_Up'; eauto; intuition auto with *.
 Qed.
@@ -91,22 +91,22 @@ Lemma well_subst_app {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
 Proof using Type.
   induction Δ' as [|[na [b|] ty] Δ']; simpl => hwf hsub.
   - eapply well_subst_ext; eauto.
-    now rewrite Upn_0.
-  - rewrite inst_context_snoc.
+    now rw Upn_0.
+  - rw inst_context_snoc.
     eapply well_subst_ext.
-    2:now rewrite Upn_S. simpl.
+    2:now rw Upn_S. simpl.
     apply well_subst_Up'.
-    * rewrite inst_context_snoc in hwf.
+    * rw inst_context_snoc in hwf.
       apply hwf.
-    * rewrite inst_context_snoc in hwf.
+    * rw inst_context_snoc in hwf.
       depelim hwf. apply IHΔ' => //.
-  - rewrite inst_context_snoc.
+  - rw inst_context_snoc.
     eapply well_subst_ext.
-    2:now rewrite Upn_S. simpl.
+    2:now rw Upn_S. simpl.
     apply well_subst_Up.
-    * rewrite inst_context_snoc in hwf.
+    * rw inst_context_snoc in hwf.
       apply hwf.
-    * rewrite inst_context_snoc in hwf.
+    * rw inst_context_snoc in hwf.
       depelim hwf. apply IHΔ' => //.
 Qed.
 
@@ -117,7 +117,7 @@ Lemma well_subst_app_up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
 Proof using Type.
   intros wf Hσ.
   eapply well_subst_ext.
-  2:now rewrite up_Upn.
+  2:now rw up_Upn.
   now apply well_subst_app.
 Qed.
 
@@ -137,7 +137,7 @@ Proof using Type.
   intros.
   induction X using All_local_rel_ind1.
   - now simpl.
-  - rewrite inst_context_snoc /=.
+  - rw inst_context_snoc /=.
     apply All_local_env_snoc; auto.
     apply lift_typing_map with (j := j_decl _) => //.
     eapply X; tas.
@@ -167,10 +167,10 @@ Proof using Type.
   unfold on_free_vars_ctx in Hclosed.
   unfold inst_context, fold_context_k.
   induction l; eauto.
-  cbn in *. rewrite alli_app in Hclosed. toProp Hclosed.
+  cbn in *. rw alli_app in Hclosed. toProp Hclosed.
   destruct Hclosed as [H Hclosed].
-  rewrite mapi_rec_app. rewrite List.distr_rev.
-  rewrite IHl; eauto.
+  rw mapi_rec_app. rw List.distr_rev.
+  rw IHl; eauto.
   cbn in *. f_equal.
   toProp Hclosed. replace (#|List.rev l| + 0) with (#|List.rev l|) in * by lia.
   destruct Hclosed as [Hclosed _].
@@ -181,12 +181,12 @@ Proof using Type.
   destruct Hclosed as [Hbody Htype].
   f_equal.
   - destruct decl_body; eauto; cbn in *.
-    f_equal. rewrite closedP_shiftnP in Hbody.
+    f_equal. rw closedP_shiftnP in Hbody.
     rewrite <- Upn_Upn.
-    rewrite shiftnP_add in Hbody.
+    rw shiftnP_add in Hbody.
     apply inst_on_free_vars; eauto.
-  - rewrite closedP_shiftnP in Htype.
-    rewrite shiftnP_add in Htype. rewrite <- Upn_Upn.
+  - rw closedP_shiftnP in Htype.
+    rw shiftnP_add in Htype. rewrite <- Upn_Upn.
     apply inst_on_free_vars; eauto.
 Qed.
 
@@ -269,7 +269,7 @@ Proof using wfΣ.
   intros X Δ σ hΔ hσ.
   induction X using All_local_rel_ind1.
   1: assumption.
-  rewrite inst_context_snoc /=. apply All_local_env_snoc; auto.
+  rw inst_context_snoc /=. apply All_local_env_snoc; auto.
   eapply lift_typing_map with (j := j_decl _) => //.
   eapply lift_typing_impl; [exact X|].
   intros t T HT. eapply HT.
@@ -307,7 +307,7 @@ Qed.
     [type_Case], [cumul_Case], [cumul_iota_rel] and [cumul_iota_irrel] all
     carry the same two records, so the work is done once here. *)
 
-Notation inst_conj :=
+Abbreviation inst_conj :=
   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type) (only parsing).
 
 Lemma csc_inst {Γ ci p ps mdecl idecl indices Δ σ} :
@@ -329,18 +329,18 @@ Proof using wfΣ.
     by exact (inst_case_predicate_context (Σ := Σ) isdecl wfp).
   econstructor; tea.
   - now eapply inst_wf_predicate.
-  - rewrite -epctx. exact (wfl_inst wfpctx hΔ hσ).
+  - rw -epctx. exact (wfl_inst wfpctx hΔ hσ).
   - revert ind_inst.
-    rewrite /= /id -map_app.
-    rewrite -{2}[subst_instance _ _](inst_closedn_ctx σ 0).
+    rw /= /id -map_app.
+    rw -{2}[subst_instance _ _](inst_closedn_ctx σ 0).
     { pose proof (declared_inductive_closed_pars_indices isdecl).
-      now rewrite closedn_subst_instance_context. }
-    rewrite inst_context_telescope.
-    rewrite inst_telescope_upn0.
+      now rw closedn_subst_instance_context. }
+    rw inst_context_telescope.
+    rw inst_telescope_upn0.
     intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ hΔ hσ)
                       eq_refl (inst_telescope_cons σ)
                       (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
-  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
+  - match goal with h : pindices p = indices |- _ => by rw /= h end.
 Qed.
 
 Lemma cbt_inst {Γ ci p ps mdecl idecl brs Δ σ} :
@@ -375,34 +375,34 @@ Proof using wfΣ.
     intros (Hnth & wfbr & eqbctx & IHbctx & (Hbod & IHbod) & Hbty & IHbty).
     assert (declc : declared_constructor Σ (ci.(ci_ind), i) mdecl idecl cdecl)
       by (split; tea).
-    rewrite -(inst_closed_constructor_body mdecl cdecl σ).
+    rw -(inst_closed_constructor_body mdecl cdecl σ).
     { eapply (declared_constructor_closed (c := (ci.(ci_ind), i))); tea. }
     split; auto.
-    { simpl. rewrite -inst_cstr_branch_context //.
+    { simpl. rw -inst_cstr_branch_context //.
       1: eapply (declared_inductive_closed_params isdecl).
-      rewrite (inst_context_ext (up (context_assumptions (ind_params mdecl)) σ) _ up_Upn _ _ eq_refl).
-      rewrite inst_closedn_ctx //.
+      rw (inst_context_ext (up (context_assumptions (ind_params mdecl)) σ) _ up_Upn _ _ eq_refl).
+      rw inst_closedn_ctx //.
       eapply closed_cstr_branch_context. exact declc. }
     cbn -[case_branch_type case_predicate_context it_mkLambda_or_LetIn].
-    rewrite case_branch_type_fst.
-    rewrite -(inst_case_branch_context_gen (Σ := Σ) declc).
-    1:{ len. now rewrite (wf_branch_length wfbr). }
-    1:{ rewrite (wf_predicate_length_pars wfp).
-        now rewrite (declared_minductive_ind_npars isdecl). }
+    rw case_branch_type_fst.
+    rw -(inst_case_branch_context_gen (Σ := Σ) declc).
+    1:{ len. now rw (wf_branch_length wfbr). }
+    1:{ rw (wf_predicate_length_pars wfp).
+        now rw (declared_minductive_ind_npars isdecl). }
     set (brctx' := inst_context σ _).
     assert (wfbrctx : wf_local Σ (Δ ,,, brctx')) by exact (wfl_inst IHbctx hΔ hσ).
     split => //.
-    rewrite (inst_case_branch_type (Σ := Σ) σ ci i mdecl idecl p br cdecl
+    rw (inst_case_branch_type (Σ := Σ) σ ci i mdecl idecl p br cdecl
                declc wfp wfbr).
     split.
     { eapply IHbod; [exact wfbrctx|].
-      rewrite /brctx' case_branch_type_fst.
+      rw /brctx' case_branch_type_fst.
       relativize #|bcontext br|; [eapply well_subst_app_up; tea|].
-      rewrite case_branch_context_length //. }
+      rw case_branch_context_length //. }
     { eapply IHbty; [exact wfbrctx|].
-      rewrite /brctx' case_branch_type_fst.
+      rw /brctx' case_branch_type_fst.
       relativize #|bcontext br|; [eapply well_subst_app_up; tea|].
-      rewrite case_branch_context_length //. }
+      rw case_branch_context_length //. }
   Unshelve. all: exact wfΣ.
 Qed.
 
@@ -468,10 +468,10 @@ Proof using wfΣ.
                     : Γ ,,, inst_case_branch_context p br)
     by now apply well_subst_app.
   specialize (ihbod _ _ hwfb hsubb hclb).
-  rewrite inst_case_branch_context_length in ihbod.
+  rw inst_case_branch_context_length in ihbod.
   split; [exact eqb|].
-  rewrite (inst_case_branch_context_inst σ p br hbrof).
-  cbn. rewrite -hlenb !inst_up_Upn. exact ihbod.
+  rw (inst_case_branch_context_inst σ p br hbrof).
+  cbn. rw -hlenb !inst_up_Upn. exact ihbod.
 Qed.
 
 (** Instantiate the case side conditions, then commute instantiation with
@@ -519,16 +519,16 @@ Proof.
   (* openness of the parameters and indices, read off the type of the scrutinee *)
   assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
   { pose proof (type_is_open_term ht) as h.
-    move: h. rewrite on_free_vars_mkApps /=. trivial. }
-  rewrite forallb_app in hpi. move/andP: hpi => [] hpars hindices.
+    move: h. rw on_free_vars_mkApps /=. trivial. }
+  rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
   destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
               (cbt_strip_inst Hbrty) hpars)
     as [hpctx hpreturn hbrsf hptm].
   pose proof (nth_error_all hnthbr hbrsf) as hbr.
   move/andP: hbr => [] hbctx hbbody.
   assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
-  { rewrite closedn_ctx_on_free_vars.
-    now rewrite test_context_k_closed_on_free_vars_ctx in hbctx. }
+  { rw closedn_ctx_on_free_vars.
+    now rw test_context_k_closed_on_free_vars_ctx in hbctx. }
   (* the data of the 0-th branch *)
   pose proof Hbrty as Hbrty0.
   destruct Hbrty0 as [wf_brs brs_ty].
@@ -539,9 +539,9 @@ Proof.
   assert (declc : declared_constructor Σ (ci.(ci_ind), 0) mdecl idecl cdecl)
     by (split; tea).
   assert (hcbtylen : #|cbty.1| = #|br.(bcontext)|).
-  { rewrite /cbty case_branch_type_fst. exact (case_branch_context_length hwfbr). }
+  { rw /cbty case_branch_type_fst. exact (case_branch_context_length hwfbr). }
   assert (hcbctxlen : #|cstr_branch_context ci.(ci_ind) mdecl cdecl| = #|cbty.1|).
-  { rewrite hcbtylen. symmetry. exact (All2_length halpha). }
+  { rw hcbtylen. symmetry. exact (All2_length halpha). }
   assert (ecdecl : inst_constructor_body mdecl σ cdecl = cdecl).
   { apply inst_closed_constructor_body.
     eapply (declared_constructor_closed (c := (ci.(ci_ind), 0))); tea. }
@@ -552,12 +552,12 @@ Proof.
                  (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p))
                  (inst_predicate σ p).(preturn)).
   assert (eptm : ptm.[σ] = ptm').
-  { rewrite /ptm /ptm' inst_it_mkLambda_or_LetIn epctx -inst_predicate_preturn.
-    rewrite /predctx case_predicate_context_length //. }
+  { rw /ptm /ptm' inst_it_mkLambda_or_LetIn epctx -inst_predicate_preturn.
+    rw /predctx case_predicate_context_length //. }
   set (cbty' := case_branch_type ci.(ci_ind) mdecl idecl (inst_predicate σ p)
                   (inst_branch σ br) ptm' 0 cdecl).
   assert (ecbty : cbty' = map_pair (inst_context σ) (inst (up #|br.(bcontext)| σ)) cbty).
-  { rewrite /cbty' -{1}ecdecl.
+  { rw /cbty' -{1}ecdecl.
     exact (inst_case_branch_type (Σ := Σ) (wfΣ := wfΣ) σ ci 0 mdecl idecl p br cdecl
              declc wfp hwfbr). }
   (* the three components of the goal, each pushed through the substitution *)
@@ -566,9 +566,9 @@ Proof.
     by reflexivity.
   assert (egoal3 : (mkApps ptm (indices ++ [c])).[σ]
                  = mkApps ptm' (map (inst σ) indices ++ [c.[σ]])).
-  { rewrite inst_mkApps map_app /= eptm //. }
+  { rw inst_mkApps map_app /= eptm //. }
   assert (hskip : #|skipn 0 (get_proj c)| = context_assumptions br.(bcontext)).
-  { rewrite skipn_0 /get_proj.
+  { rw skipn_0 /get_proj.
     exact (make_projections_case_branch_length ci.(ci_ind) mdecl idecl cdecl p br ptm
              ci_br c halpha). }
   assert (egoal2 : (iota_red 0 p (get_proj c) br).[σ]
@@ -578,12 +578,12 @@ Proof.
                         (inst_predicate σ p).(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty'.1 cbty'.1))
                      (inst_branch σ br)).
-  { rewrite (inst_iota_red σ p 0 (get_proj c) br hskip hclbctx).
+  { rw (inst_iota_red σ p 0 (get_proj c) br hskip hclbctx).
     f_equal.
-    rewrite /get_proj map_rev.
-    rewrite (inst_make_projections_ctx σ ci_br c p.(pparams) p.(pindices) p.(puinst) p.(pcontext)
+    rw /get_proj map_rev.
+    rw (inst_make_projections_ctx σ ci_br c p.(pparams) p.(pindices) p.(puinst) p.(pcontext)
                (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1 hcbctxlen).
-    rewrite ecbty //. }
+    rw ecbty //. }
   (* the two substitutions the induction hypotheses are applied at *)
   assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
     by exact (wfl_inst wfpctx hΔ hσ).
@@ -598,29 +598,29 @@ Proof.
     exact (wf_local_closed_context hwf). }
   assert (elift : (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))).[⇑^#|cbty.1| σ]
                 = lift0 #|cbty.1| (mkApps ptm' (map (inst σ) indices ++ [c.[σ]]))).
-  { rewrite -egoal3.
-    replace (⇑^#|cbty.1| σ) with (⇑^(#|cbty.1| + 0) σ) by now rewrite Nat.add_0_r.
-    rewrite inst_lift. now rewrite (inst_ext _ _ (Upn_0 σ)). }
-  rewrite egoal1 egoal2 egoal3.
+  { rw -egoal3.
+    replace (⇑^#|cbty.1| σ) with (⇑^(#|cbty.1| + 0) σ) by now rw Nat.add_0_r.
+    rw inst_lift. now rw (inst_ext _ _ (Upn_0 σ)). }
+  rw egoal1 egoal2 egoal3.
   eapply cumul_iota_irrel.
   + exact isdecl.
   + exact helim.
-  + specialize (iht _ _ hΔ hσ). rewrite inst_mkApps map_app in iht. exact iht.
+  + specialize (iht _ _ hΔ hσ). rw inst_mkApps map_app in iht. exact iht.
   + pose proof (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr
                   (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)) as hirr'.
-    rewrite inst_mkApps map_app in hirr'. exact hirr'.
-  + rewrite -epctx.
-    cbn. rewrite inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
+    rw inst_mkApps map_app in hirr'. exact hirr'.
+  + rw -epctx.
+    cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
     1: exact (ihret _ _ wfpctx' hsubp).
-    rewrite /predctx case_predicate_context_length //.
+    rw /predctx case_predicate_context_length //.
   + exact (csc_inst isdecl Hside hΔ hσ).
   + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
   + exact hnthc.
-  + rewrite nth_error_map hnthbr //.
-  + rewrite -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
-    rewrite -hcbtylen.
+  + rw nth_error_map hnthbr //.
+  + rw -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
+    rw -hcbtylen.
     replace #|inst_context σ cbty.1| with #|cbty.1| by (now len).
-    rewrite -elift inst_up_Upn.
+    rw -elift inst_up_Upn.
     exact (ihconv _ _ wfcbty' hsubcbty hclcbty).
   Unshelve. all: exact wfΣ.
 Qed.
@@ -669,34 +669,34 @@ Proof.
 
   (* T6. type_App *)
   - intros Γ t na A B s u hty ihty ht iht hu ihu Δ σ hΔ hσ.
-    cbn. rewrite subst10_inst. eapply type_App.
+    cbn. rw subst10_inst. eapply type_App.
     + specialize (ihty _ _ hΔ hσ). cbn in ihty.
-      eapply meta_conv_term; [exact ihty|]. now rewrite up_Up.
+      eapply meta_conv_term; [exact ihty|]. now rw up_Up.
     + specialize (iht _ _ hΔ hσ). cbn in iht.
-      eapply meta_conv; [exact iht|]. cbn. now rewrite up_Up.
+      eapply meta_conv; [exact iht|]. cbn. now rw up_Up.
     + now eapply ihu.
 
   (* T7. type_Const *)
   - intros Γ cst u decl wfΓ isdecl hcons Δ σ hΔ hσ.
     cbn. eapply meta_conv.
     + constructor; eassumption.
-    + rewrite inst_closed0. 2: reflexivity.
-      rewrite closedn_subst_instance.
+    + rw inst_closed0. 2: reflexivity.
+      rw closedn_subst_instance.
       eapply declared_constant_closed_type; eassumption.
 
   (* T8. type_Ind *)
   - intros Γ ind u mdecl idecl wfΓ isdecl hcons Δ σ hΔ hσ.
     cbn. eapply meta_conv.
     + econstructor; eassumption.
-    + rewrite inst_closed0. 2: reflexivity.
-      rewrite closedn_subst_instance.
+    + rw inst_closed0. 2: reflexivity.
+      rw closedn_subst_instance.
       eapply declared_inductive_closed_type; eassumption.
 
   (* T9. type_Construct *)
   - intros Γ ind i u mdecl idecl cdecl wfΓ isdecl hcons Δ σ hΔ hσ.
     cbn. eapply meta_conv.
     + econstructor; eassumption.
-    + rewrite inst_closed0. 2: reflexivity.
+    + rw inst_closed0. 2: reflexivity.
       eapply declared_constructor_closed_type; eassumption.
 
   (* T10. type_Case *)
@@ -714,20 +714,20 @@ Proof.
     assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
       by now apply well_subst_app.
     simpl.
-    rewrite inst_mkApps.
-    rewrite map_app. simpl.
-    rewrite inst_it_mkLambda_or_LetIn.
+    rw inst_mkApps.
+    rw map_app. simpl.
+    rw inst_it_mkLambda_or_LetIn.
     relativize #|predctx|.
-    2: rewrite /predctx case_predicate_context_length //.
+    2: rw /predctx case_predicate_context_length //.
     erewrite inst_predicate_preturn.
-    rewrite epctx.
+    rw epctx.
     eapply type_Case.
     + exact isdecl.
-    + rewrite -epctx.
-      cbn. rewrite inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
+    + rw -epctx.
+      cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
       1: exact (IHpret _ _ wfpctx' hsubp).
-      rewrite /predctx case_predicate_context_length //.
-    + specialize (IHc _ _ hΔ hσ). rewrite inst_mkApps map_app in IHc. exact IHc.
+      rw /predctx case_predicate_context_length //.
+    + specialize (IHc _ _ hΔ hσ). rw inst_mkApps map_app in IHc. exact IHc.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
 
@@ -739,19 +739,19 @@ Proof.
     assert (e0 : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]
                = subst0 (c.[σ] :: List.rev (map (inst σ) args))
                    (proj_type pdecl)@[u]).
-    { rewrite inst_subst0. cbn. rewrite map_rev. f_equal.
-      rewrite inst_closed. 2: reflexivity.
-      rewrite closedn_subst_instance.
+    { rw inst_subst0. cbn. rw map_rev. f_equal.
+      rw inst_closed. 2: reflexivity.
+      rw closedn_subst_instance.
       eapply declared_projection_closed_type in isdecl.
-      rewrite List.length_rev. rewrite e. assumption. }
+      rw List.length_rev. rw e. assumption. }
     cbn. eapply meta_conv.
     + econstructor.
       * eassumption.
       * eapply meta_conv.
         -- eapply ihc; tea.
-        -- rewrite inst_mkApps. reflexivity.
-      * rewrite length_map. assumption.
-      * specialize (ihs _ _ hΔ hσ). cbn in ihs. rewrite e0 in ihs. exact ihs.
+        -- rw inst_mkApps. reflexivity.
+      * rw length_map. assumption.
+      * specialize (ihs _ _ hΔ hσ). cbn in ihs. rw e0 in ihs. exact ihs.
     + exact (eq_sym e0).
 
   (* T12. type_Fix *)
@@ -760,21 +760,21 @@ Proof.
       by exact (wfl_inst wffixctx hΔ hσ).
     assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
                       ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rewrite -(fix_context_length mfix).
+    { rw -(fix_context_length mfix).
       eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
     cbn. eapply meta_conv.
     + eapply type_Fix.
       * exact hΔ.
       * now eapply fix_guard_inst.
-      * rewrite nth_error_map hdecl //.
+      * rw nth_error_map hdecl //.
       * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                  (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
       * apply All_map. eapply All_impl; [exact hmfixb|].
         intros x Hx. unfold on_def_body in *.
-        rewrite fix_context_length length_map /=. rewrite inst_fix_context_up.
+        rw fix_context_length length_map /=. rw inst_fix_context_up.
         relativize (lift0 _ _).
         1: exact (lt_inst Hx wffc hsubf).
-        len. rewrite lift0_inst. now sigma.
+        len. rw lift0_inst. now sigma.
       * now eapply inst_wf_fixpoint.
     + reflexivity.
 
@@ -784,21 +784,21 @@ Proof.
       by exact (wfl_inst wffixctx hΔ hσ).
     assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
                       ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rewrite -(fix_context_length mfix).
+    { rw -(fix_context_length mfix).
       eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
     cbn. eapply meta_conv.
     + eapply type_CoFix.
       * exact hΔ.
       * now eapply cofix_guard_inst.
-      * rewrite nth_error_map hdecl //.
+      * rw nth_error_map hdecl //.
       * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                  (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
       * apply All_map. eapply All_impl; [exact hmfixb|].
         intros x Hx. unfold on_def_body in *.
-        rewrite fix_context_length length_map /=. rewrite inst_fix_context_up.
+        rw fix_context_length length_map /=. rw inst_fix_context_up.
         relativize (lift0 _ _).
         1: exact (lt_inst Hx wffc hsubf).
-        len. rewrite lift0_inst. now sigma.
+        len. rw lift0_inst. now sigma.
       * now eapply inst_wf_cofixpoint.
     + reflexivity.
 
@@ -836,17 +836,17 @@ Proof.
      leaves it alone, exactly as at [cumul_Const] below. *)
   - intros Γ pb i u u' mdecl idecl wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
     assert (e : (ind_type idecl)@[u].[σ] = (ind_type idecl)@[u]).
-    { rewrite inst_closed0 //. rewrite closedn_subst_instance.
+    { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_inductive_closed_type; eassumption. }
-    cbn. rewrite e. eapply cumul_Ind; tea.
+    cbn. rw e. eapply cumul_Ind; tea.
 
   (* C6. cumul_Construct *)
   - intros Γ pb i k u u' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
     assert (e : (type_of_constructor mdecl cdecl (i, k) u).[σ]
                 = type_of_constructor mdecl cdecl (i, k) u).
-    { rewrite inst_closed0 //.
+    { rw inst_closed0 //.
       eapply declared_constructor_closed_type; eassumption. }
-    cbn. rewrite e. eapply cumul_Construct; tea.
+    cbn. rw e. eapply cumul_Construct; tea.
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp Δ σ hΔ hσ hΓ.
@@ -855,15 +855,15 @@ Proof.
   (* C8. cumul_Const *)
   - intros Γ pb c decl u u' wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
     assert (e : (cst_type decl)@[u].[σ] = (cst_type decl)@[u]).
-    { rewrite inst_closed0 //. rewrite closedn_subst_instance.
+    { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_constant_closed_type; eassumption. }
-    cbn. rewrite e. eapply cumul_Const; tea.
+    cbn. rw e. eapply cumul_Const; tea.
 
   (* C9. cumul_App *)
   - intros Γ pb t t' u u' na A B s hprod ihprod c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
-    specialize (ihprod _ _ hΔ hσ). cbn in ihprod. rewrite inst_up_Up in ihprod.
-    specialize (ic1 _ _ hΔ hσ hΓ). cbn in ic1. rewrite inst_up_Up in ic1.
-    cbn. rewrite subst10_inst. eapply cumul_App; tea.
+    specialize (ihprod _ _ hΔ hσ). cbn in ihprod. rw inst_up_Up in ihprod.
+    specialize (ic1 _ _ hΔ hσ hΓ). cbn in ic1. rw inst_up_Up in ic1.
+    cbn. rw subst10_inst. eapply cumul_App; tea.
     exact (ic2 _ _ hΔ hσ hΓ).
 
   (* C10. cumul_Lambda *)
@@ -876,7 +876,7 @@ Proof.
       by exact (lt_inst (j := j_vass_s na ty s) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na ty.[σ]))
       by (constructor; [exact hΔ|eapply lift_sorting_forget_univ, HA]).
-    cbn. rewrite !inst_up_Up. eapply cumul_Lambda; tea.
+    cbn. rw !inst_up_Up. eapply cumul_Lambda; tea.
     + exact (ic1 _ _ hΔ hσ hΓ).
     + eapply ihcod; [exact wfext|now eapply well_subst_Up].
     + eapply ic2; [exact wfext|now eapply well_subst_Up|exact hΓ'].
@@ -890,7 +890,7 @@ Proof.
       by exact (lt_inst (j := j_vass_s na a s1) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na a.[σ]))
       by (constructor; [exact hΔ|eapply lift_sorting_forget_univ, HA]).
-    cbn. rewrite !inst_up_Up. eapply cumul_Prod; tea.
+    cbn. rw !inst_up_Up. eapply cumul_Prod; tea.
     + exact (ic1 _ _ hΔ hσ hΓ).
     + eapply ic2; [exact wfext|now eapply well_subst_Up|exact hΓ'].
 
@@ -905,7 +905,7 @@ Proof.
       by exact (lt_inst (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vdef na t.[σ] ty.[σ]))
       by (constructor; [exact hΔ|eapply lift_sorting_forget_univ, HA]).
-    cbn. rewrite !inst_up_Up. eapply cumul_LetIn; tea.
+    cbn. rw !inst_up_Up. eapply cumul_LetIn; tea.
     + exact (ic1 _ _ hΔ hσ hΓ).
     + exact (ic2 _ _ hΔ hσ hΓ).
     + eapply ihcod; [exact wfext|now eapply well_subst_Up'].
@@ -936,13 +936,13 @@ Proof.
       by exact (case_predicate_context_eq conv_pctx).
     destruct (cumulSpec0_is_open hΓ hcc) as [hcopen [hc'open hind]].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
-    { move: hind. rewrite on_free_vars_mkApps /=. trivial. }
-    rewrite forallb_app in hpi. move/andP: hpi => [] hpars hindices.
+    { move: hind. rw on_free_vars_mkApps /=. trivial. }
+    rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
                 (cbt_strip_inst Hbrty) hpars)
       as [hpctx hpreturn hbrsf hptm].
     assert (hpctxof : on_free_vars_ctx (closedP #|p.(pparams)| xpredT) p.(pcontext)).
-    { now rewrite test_context_k_closed_on_free_vars_ctx in hpctx. }
+    { now rw test_context_k_closed_on_free_vars_ctx in hpctx. }
     assert (Allbr : All (fun br =>
               ((All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type))
@@ -951,11 +951,11 @@ Proof.
     { eapply All_prod.
       - eapply All2i_All_right; [exact Hbrs|].
         intros i cdecl br (eqbctx & wfbrctx & _ & _).
-        rewrite -(case_branch_context_eq (p := p) eqbctx).
+        rw -(case_branch_context_eq (p := p) eqbctx).
         exact wfbrctx.
       - eapply All_impl; [exact hbrsf|].
         intros br h. move/andP: h => [] h1 _.
-        now rewrite test_context_k_closed_on_free_vars_ctx in h1. }
+        now rw test_context_k_closed_on_free_vars_ctx in h1. }
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
       by exact (wfl_inst wfpctx hΔ hσ).
@@ -969,26 +969,26 @@ Proof.
                        : Γ ,,, predctx2)
       by now apply well_subst_app.
     simpl.
-    rewrite inst_mkApps.
-    rewrite map_app. simpl.
-    rewrite inst_it_mkLambda_or_LetIn.
+    rw inst_mkApps.
+    rw map_app. simpl.
+    rw inst_it_mkLambda_or_LetIn.
     relativize #|predctx|.
-    2: rewrite /predctx case_predicate_context_length //.
+    2: rw /predctx case_predicate_context_length //.
     erewrite inst_predicate_preturn.
-    rewrite epctx.
+    rw epctx.
     eapply cumul_Case.
     + exact isdecl.
-    + rewrite -epctx.
-      cbn. rewrite inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
+    + rw -epctx.
+      cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
       1: exact (ihret _ _ wfpctx' hsubp).
-      rewrite /predctx case_predicate_context_length //.
+      rw /predctx case_predicate_context_length //.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
     + (* the [p'] mirror of the return type judgement *)
-      rewrite -epctx2.
-      cbn. rewrite inst_up_Upn. relativize (⇑^#|p'.(pcontext)| σ).
+      rw -epctx2.
+      cbn. rw inst_up_Upn. relativize (⇑^#|p'.(pcontext)| σ).
       1: exact (ihret' _ _ wfpctx2' hsubp2).
-      rewrite /predctx2 case_predicate_context_length //.
+      rw /predctx2 case_predicate_context_length //.
     + exact (csc_inst isdecl Hside' hΔ hσ).
     + exact (cbt_inst isdecl wfp2 Hbrty' hΔ hσ).
     + (* cumul_predicate *)
@@ -1000,7 +1000,7 @@ Proof.
       * assert (wficp : All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type))
                   (Γ ,,, PCUICCases.inst_case_predicate_context p))
-          by (rewrite -hpeq; exact wfpctx).
+          by (rw -hpeq; exact wfpctx).
         assert (hcl2 : is_closed_context (Γ ,,, PCUICCases.inst_case_predicate_context p))
           by exact (wf_local_closed_context (Σ := Σ)
                       (wfl_conj_impl Σ _ wficp (fun _ _ _ ht _ => ht))).
@@ -1012,10 +1012,10 @@ Proof.
                           : Γ ,,, PCUICCases.inst_case_predicate_context p)
           by now apply well_subst_app.
         specialize (ihpret _ _ wf2 hsub2 hcl2).
-        rewrite inst_case_predicate_context_length in ihpret.
-        rewrite (inst_case_predicate_context_inst σ p hpctxof).
-        cbn. rewrite -hlenp !inst_up_Upn. exact ihpret.
-    + specialize (ihcc _ _ hΔ hσ hΓ). rewrite inst_mkApps map_app in ihcc. exact ihcc.
+        rw inst_case_predicate_context_length in ihpret.
+        rw (inst_case_predicate_context_inst σ p hpctxof).
+        cbn. rw -hlenp !inst_up_Upn. exact ihpret.
+    + specialize (ihcc _ _ hΔ hσ hΓ). rw inst_mkApps map_app in ihcc. exact ihcc.
     + (* cumul_branches *)
       exact (cumul_branches_inst Allbr hbrs hΔ hσ).
 
@@ -1025,17 +1025,17 @@ Proof.
     cbn.
     assert (e : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]
               = subst0 (c.[σ] :: List.rev (map (inst σ) args)) (proj_type pdecl)@[u]).
-    { rewrite inst_subst0. cbn. rewrite map_rev. f_equal.
-      rewrite inst_closed. 2: reflexivity.
-      rewrite closedn_subst_instance.
+    { rw inst_subst0. cbn. rw map_rev. f_equal.
+      rw inst_closed. 2: reflexivity.
+      rw closedn_subst_instance.
       eapply declared_projection_closed_type in isdecl.
-      rewrite List.length_rev. rewrite hlen. assumption. }
-    rewrite e. eapply cumul_Proj; tea.
-    + rewrite length_map. assumption.
+      rw List.length_rev. rw hlen. assumption. }
+    rw e. eapply cumul_Proj; tea.
+    + rw length_map. assumption.
     + (* the conclusion type's sort, transported exactly as the conclusion
          type itself is *)
-      specialize (ihps _ _ hΔ hσ). rewrite e in ihps. exact ihps.
-    + specialize (icc _ _ hΔ hσ hΓ). now rewrite inst_mkApps in icc.
+      specialize (ihps _ _ hΔ hσ). rw e in ihps. exact ihps.
+    + specialize (icc _ _ hΔ hσ hΓ). now rw inst_mkApps in icc.
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -1050,18 +1050,18 @@ Proof.
       by exact (wfl_inst wfc1 hΔ hσ).
     assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
                       ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rewrite -(fix_context_length mfix).
+    { rw -(fix_context_length mfix).
       eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
     assert (wffc' : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix')))
       by exact (wfl_inst wfc2 hΔ hσ).
     assert (hsubf' : Σ ;;; Δ ,,, inst_context σ (fix_context mfix')
                        ⊢ up #|mfix'| σ : Γ ,,, fix_context mfix').
-    { rewrite -(fix_context_length mfix').
+    { rw -(fix_context_length mfix').
       eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
     cbn. change ((dtype decl).[σ])
       with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
     eapply cumul_Fix.
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + exact hΔ.
     + now eapply fix_guard_inst.
     + now eapply fix_guard_inst.
@@ -1069,18 +1069,18 @@ Proof.
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod1|].
       intros x Hx. unfold on_def_body in *.
-      rewrite fix_context_length length_map /=. rewrite inst_fix_context_up.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
       1: exact (lt_inst Hx wffc hsubf).
-      len. rewrite lift0_inst. now sigma.
+      len. rw lift0_inst. now sigma.
     + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod2|].
       intros x Hx. unfold on_def_body in *.
-      rewrite fix_context_length length_map /=. rewrite inst_fix_context_up.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
       1: exact (lt_inst Hx wffc' hsubf').
-      len. rewrite lift0_inst. now sigma.
+      len. rw lift0_inst. now sigma.
     + now eapply inst_wf_fixpoint.
     + now eapply inst_wf_fixpoint.
     + unfold cumul_mfixpoint. apply All2_map.
@@ -1088,14 +1088,14 @@ Proof.
       cbn. intros d d' [s [[cty icty] [[cbod icbod] [hrarg hname]]]].
       exists s. repeat split.
       * exact (icty _ _ hΔ hσ hΓ).
-      * rewrite hlen inst_fix_context_up.
+      * rw hlen inst_fix_context_up.
         assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
                            ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
           by now apply well_subst_app.
         specialize (icbod _ _ wffc hsubf2 hfc).
-        rewrite fix_context_length in icbod.
-        relativize (lift0 _ _); [rewrite !inst_up_Upn; exact icbod|].
-        len. rewrite lift0_inst. now sigma.
+        rw fix_context_length in icbod.
+        relativize (lift0 _ _); [rw !inst_up_Upn; exact icbod|].
+        len. rw lift0_inst. now sigma.
       * exact hrarg.
       * exact hname.
 
@@ -1112,18 +1112,18 @@ Proof.
       by exact (wfl_inst wfc1 hΔ hσ).
     assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
                       ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
-    { rewrite -(fix_context_length mfix).
+    { rw -(fix_context_length mfix).
       eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
     assert (wffc' : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix')))
       by exact (wfl_inst wfc2 hΔ hσ).
     assert (hsubf' : Σ ;;; Δ ,,, inst_context σ (fix_context mfix')
                        ⊢ up #|mfix'| σ : Γ ,,, fix_context mfix').
-    { rewrite -(fix_context_length mfix').
+    { rw -(fix_context_length mfix').
       eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
     cbn. change ((dtype decl).[σ])
       with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
     eapply cumul_CoFix.
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + exact hΔ.
     + now eapply cofix_guard_inst.
     + now eapply cofix_guard_inst.
@@ -1131,18 +1131,18 @@ Proof.
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod1|].
       intros x Hx. unfold on_def_body in *.
-      rewrite fix_context_length length_map /=. rewrite inst_fix_context_up.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
       1: exact (lt_inst Hx wffc hsubf).
-      len. rewrite lift0_inst. now sigma.
+      len. rw lift0_inst. now sigma.
     + exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hty2
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
     + apply All_map. eapply All_impl; [exact hbod2|].
       intros x Hx. unfold on_def_body in *.
-      rewrite fix_context_length length_map /=. rewrite inst_fix_context_up.
+      rw fix_context_length length_map /=. rw inst_fix_context_up.
       relativize (lift0 _ _).
       1: exact (lt_inst Hx wffc' hsubf').
-      len. rewrite lift0_inst. now sigma.
+      len. rw lift0_inst. now sigma.
     + now eapply inst_wf_cofixpoint.
     + now eapply inst_wf_cofixpoint.
     + unfold cumul_mfixpoint. apply All2_map.
@@ -1150,14 +1150,14 @@ Proof.
       cbn. intros d d' [s [[cty icty] [[cbod icbod] [hrarg hname]]]].
       exists s. repeat split.
       * exact (icty _ _ hΔ hσ hΓ).
-      * rewrite hlen inst_fix_context_up.
+      * rw hlen inst_fix_context_up.
         assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
                            ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
           by now apply well_subst_app.
         specialize (icbod _ _ wffc hsubf2 hfc).
-        rewrite fix_context_length in icbod.
-        relativize (lift0 _ _); [rewrite !inst_up_Upn; exact icbod|].
-        len. rewrite lift0_inst. now sigma.
+        rw fix_context_length in icbod.
+        relativize (lift0 _ _); [rw !inst_up_Upn; exact icbod|].
+        len. rw lift0_inst. now sigma.
       * exact hrarg.
       * exact hname.
 
@@ -1167,7 +1167,7 @@ Proof.
       by exact (lt_inst (j := j_vass na A) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na A.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rewrite !subst10_inst !inst_up_Up. eapply cumul_beta; tea.
+    cbn. rw !subst10_inst !inst_up_Up. eapply cumul_beta; tea.
     + eapply iht; [exact wfext|now eapply well_subst_Up].
     + eapply ihB; [exact wfext|now eapply well_subst_Up].
     + exact (iha _ _ hΔ hσ).
@@ -1178,7 +1178,7 @@ Proof.
       by exact (lt_inst (j := j_vdef na a A) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vdef na a.[σ] A.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rewrite !subst10_inst !inst_up_Up. eapply cumul_zeta; tea.
+    cbn. rw !subst10_inst !inst_up_Up. eapply cumul_zeta; tea.
     + eapply iht; [exact wfext|now eapply well_subst_Up'].
     + eapply ihB; [exact wfext|now eapply well_subst_Up'].
 
@@ -1191,15 +1191,15 @@ Proof.
       destruct (decl_body decl') as [body'|] eqn:hdecl => //=.
       cbn in hbo. injection hbo as hb.
       assert (e1 : (lift0 (S i) decl.(decl_type)).[σ] = lift0 (S x') decl'.(decl_type)).
-      { rewrite lift0_inst inst_assoc -htyp. now rewrite rename_inst lift0_inst. }
+      { rw lift0_inst inst_assoc -htyp. now rw rename_inst lift0_inst. }
       assert (e2 : (lift0 (S i) body).[σ] = lift0 (S x') body').
-      { rewrite lift0_inst inst_assoc -hb. now rewrite rename_inst lift0_inst. }
-      cbn. rewrite hrel e1 e2.
+      { rw lift0_inst inst_assoc -hb. now rw rename_inst lift0_inst. }
+      cbn. rw hrel e1 e2.
       eapply cumul_rel; tea.
     + (* the substitution expands the let-binding *)
       assert (e2 : (lift0 (S i) body).[σ] = (tRel i).[σ]).
-      { cbn. rewrite hexp lift0_inst. now rewrite inst_assoc. }
-      rewrite e2. eapply cumul_Refl.
+      { cbn. rw hexp lift0_inst. now rw inst_assoc. }
+      rw e2. eapply cumul_Refl.
       specialize (tyσ _ _ hnth). cbn in tyσ |- *. exact tyσ.
 
   (* C20. cumul_iota_rel *)
@@ -1213,46 +1213,46 @@ Proof.
       by exact (inst_case_predicate_context (Σ := Σ) isdecl wfp).
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
     { pose proof (type_is_open_term ht) as h.
-      move: h. rewrite on_free_vars_mkApps /=. trivial. }
-    rewrite forallb_app in hpi. move/andP: hpi => [] hpars hindices.
+      move: h. rw on_free_vars_mkApps /=. trivial. }
+    rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
                 (cbt_strip_inst Hbrty) hpars)
       as [hpctx hpreturn hbrsf hptm].
     pose proof (nth_error_all hnth hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
     assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
-    { rewrite closedn_ctx_on_free_vars.
-      now rewrite test_context_k_closed_on_free_vars_ctx in hbctx. }
+    { rw closedn_ctx_on_free_vars.
+      now rw test_context_k_closed_on_free_vars_ctx in hbctx. }
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
       by exact (wfl_inst wfpctx hΔ hσ).
     assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
       by now apply well_subst_app.
     simpl.
-    rewrite !inst_mkApps.
-    rewrite map_app. simpl.
-    rewrite inst_it_mkLambda_or_LetIn.
+    rw !inst_mkApps.
+    rw map_app. simpl.
+    rw inst_it_mkLambda_or_LetIn.
     relativize #|predctx|.
-    2: rewrite /predctx case_predicate_context_length //.
+    2: rw /predctx case_predicate_context_length //.
     erewrite inst_predicate_preturn.
-    rewrite epctx.
+    rw epctx.
     assert (hskip : #|skipn ci.(ci_npar) args| = context_assumptions br.(bcontext))
-      by (rewrite length_skipn hlen; lia).
-    rewrite (inst_iota_red σ p ci.(ci_npar) args br hskip hclbctx).
-    rewrite inst_mkApps /=.
+      by (rw length_skipn hlen; lia).
+    rw (inst_iota_red σ p ci.(ci_npar) args br hskip hclbctx).
+    rw inst_mkApps /=.
     eapply cumul_iota_rel.
     + exact isdecl.
-    + specialize (iht _ _ hΔ hσ). rewrite !inst_mkApps map_app in iht. exact iht.
+    + specialize (iht _ _ hΔ hσ). rw !inst_mkApps map_app in iht. exact iht.
     + pose proof (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
                     (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)) as hr'.
-      rewrite inst_mkApps map_app in hr'. exact hr'.
-    + rewrite -epctx.
-      cbn. rewrite inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
+      rw inst_mkApps map_app in hr'. exact hr'.
+    + rw -epctx.
+      cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
       1: exact (ihret _ _ wfpctx' hsubp).
-      rewrite /predctx case_predicate_context_length //.
+      rw /predctx case_predicate_context_length //.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + cbn. len.
 
   (* C21. cumul_iota_irrel: proved above as [cumul_iota_irrel_inst], kept out
@@ -1262,47 +1262,47 @@ Proof.
   (* C22. cumul_fix *)
   - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
       harg iharg hrel Δ σ hΔ hσ hΓ.
-    rewrite !inst_mkApps /=.
+    rw !inst_mkApps /=.
     eapply cumul_fix.
-    + specialize (iht _ _ hΔ hσ). now rewrite inst_mkApps in iht.
+    + specialize (iht _ _ hΔ hσ). now rw inst_mkApps in iht.
     + now eapply inst_unfold_fix.
     + now apply is_constructor_inst.
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + exact (iharg _ _ hΔ hσ).
     + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
 
   (* C23. cumul_cofix_case *)
   - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf Δ σ hΔ hσ hΓ.
-    cbn. rewrite !inst_mkApps /=.
+    cbn. rw !inst_mkApps /=.
     eapply cumul_cofix_case.
-    + specialize (iht _ _ hΔ hσ). cbn in iht. now rewrite inst_mkApps in iht.
+    + specialize (iht _ _ hΔ hσ). cbn in iht. now rw inst_mkApps in iht.
     + now eapply inst_unfold_cofix.
 
   (* C24. cumul_cofix_proj *)
   - intros Γ pb pr mfix idx args narg fn T ht iht hunf Δ σ hΔ hσ hΓ.
-    cbn. rewrite !inst_mkApps /=.
+    cbn. rw !inst_mkApps /=.
     eapply cumul_cofix_proj.
-    + specialize (iht _ _ hΔ hσ). cbn in iht. now rewrite inst_mkApps in iht.
+    + specialize (iht _ _ hΔ hσ). cbn in iht. now rw inst_mkApps in iht.
     + now eapply inst_unfold_cofix.
 
   (* C25. cumul_delta *)
   - intros Γ pb c decl body isdecl u ht iht hbody Δ σ hΔ hσ hΓ.
     assert (ety : (cst_type decl)@[u].[σ] = (cst_type decl)@[u]).
-    { rewrite inst_closed0 //. rewrite closedn_subst_instance.
+    { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_constant_closed_type; eassumption. }
     assert (ebo : body@[u].[σ] = body@[u]).
-    { rewrite inst_closed0 //. rewrite closedn_subst_instance.
+    { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_constant_closed_body; eassumption. }
-    cbn. rewrite ety ebo. eapply cumul_delta; tea.
-    specialize (iht _ _ hΔ hσ). cbn in iht. now rewrite ety in iht.
+    cbn. rw ety ebo. eapply cumul_delta; tea.
+    specialize (iht _ _ hΔ hσ). cbn in iht. now rw ety in iht.
 
   (* C26. cumul_proj *)
   - intros Γ pb pr args u arg T ht iht hnth Δ σ hΔ hσ hΓ.
-    cbn. rewrite !inst_mkApps /=.
+    cbn. rw !inst_mkApps /=.
     eapply cumul_proj.
-    + specialize (iht _ _ hΔ hσ). cbn in iht. now rewrite inst_mkApps in iht.
-    + rewrite nth_error_map hnth //.
+    + specialize (iht _ _ hΔ hσ). cbn in iht. now rw inst_mkApps in iht.
+    + rw nth_error_map hnth //.
 
   (* C27. cumul_PI *)
   - intros Γ pb t u A ht iht hu ihu hirr Δ σ hΔ hσ hΓ.
@@ -1324,21 +1324,21 @@ Proof.
       by now apply on_free_vars_ctx_snoc_ass.
     assert (elift : forall v, (lift0 1 v).[⇑ σ] = lift0 1 v.[σ]).
     { intro v. now sigma. }
-    cbn. rewrite !inst_up_Up. eapply cumul_η_fun; tea.
-    + specialize (iht _ _ hΔ hσ). cbn in iht. rewrite inst_up_Up in iht. exact iht.
-    + specialize (ihu _ _ hΔ hσ). cbn in ihu. rewrite inst_up_Up in ihu. exact ihu.
+    cbn. rw !inst_up_Up. eapply cumul_η_fun; tea.
+    + specialize (iht _ _ hΔ hσ). cbn in iht. rw inst_up_Up in iht. exact iht.
+    + specialize (ihu _ _ hΔ hσ). cbn in ihu. rw inst_up_Up in ihu. exact ihu.
     + specialize (ic _ _ wfext (well_subst_Up wfext hσ) hΓ').
-      cbn in ic. rewrite !elift in ic. exact ic.
+      cbn in ic. rw !elift in ic. exact ic.
 
   (* C29. cumul_η_record *)
   - intros Γ pb t u pr mdecl idecl cdecl pdecl univ args isdecl ind ht iht hu ihu
       nargs build_record get_proj c ic Δ σ hΔ hσ hΓ.
-    rewrite inst_mkApps /=.
+    rw inst_mkApps /=.
     eapply cumul_η_record; tea.
-    + specialize (iht _ _ hΔ hσ). rewrite inst_mkApps /= in iht. exact iht.
-    + specialize (ihu _ _ hΔ hσ). rewrite inst_mkApps /= in ihu. exact ihu.
+    + specialize (iht _ _ hΔ hσ). rw inst_mkApps /= in iht. exact iht.
+    + specialize (ihu _ _ hΔ hσ). rw inst_mkApps /= in ihu. exact ihu.
     + specialize (ic _ _ hΔ hσ hΓ).
-      rewrite !inst_mkApps !map_app !map_mapi /= in ic. exact ic.
+      rw !inst_mkApps !map_app !map_mapi /= in ic. exact ic.
   Unshelve. all: exact wfΣ.
 Qed.
 

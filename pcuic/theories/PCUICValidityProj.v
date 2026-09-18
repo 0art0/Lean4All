@@ -62,7 +62,7 @@ Lemma assumption_context_subst_context s k G :
 Proof.
   induction 1 as [|na t G ass IH].
   - constructor.
-  - rewrite subst_context_snoc. cbn. now constructor.
+  - rw subst_context_snoc. cbn. now constructor.
 Qed.
 
 Lemma assumption_context_app_assum G na t :
@@ -93,12 +93,12 @@ Proof.
     destruct s as [|a s]; [cbn in hs; discriminate|].
     cbn [reln_alt decl_body vass]. cbn [map].
     f_equal.
-    + cbn [subst]. rewrite Nat.sub_0_r nth_error_app_ge; [lia|].
-      rewrite h0 Nat.sub_diag /=. apply lift0_id.
-    + rewrite (app_cons_assoc_loc s0 a s).
+    + cbn [subst]. rw Nat.sub_0_r nth_error_app_ge; [lia|].
+      rw h0 Nat.sub_diag /=. apply lift0_id.
+    + rw (app_cons_assoc_loc s0 a s).
       apply IH.
       * exact ass.
-      * rewrite length_app h0 /=. lia.
+      * rw length_app h0 /=. lia.
       * cbn in hs. lia.
 Qed.
 
@@ -107,7 +107,7 @@ Lemma map_subst_to_extended_list (G : context) (s : list term) :
   map (subst s 0) (to_extended_list G) = List.rev s.
 Proof.
   intros ass hs.
-  rewrite /to_extended_list /to_extended_list_k reln_alt_eq app_nil_r map_rev.
+  rw /to_extended_list /to_extended_list_k reln_alt_eq app_nil_r map_rev.
   f_equal. exact (map_subst_reln_alt G [] s 0 ass eq_refl hs).
 Qed.
 
@@ -153,22 +153,22 @@ Lemma subst_instance_projection_context_gen {ind mdecl idecl u} :
   (projection_context_gen ind mdecl idecl)@[u] = projection_context ind mdecl idecl u.
 Proof.
   intros cu.
-  rewrite /projection_context_gen /projection_context.
-  rewrite subst_instance_snoc_vass.
+  rw /projection_context_gen /projection_context.
+  rw subst_instance_snoc_vass.
   f_equal.
-  - now rewrite (subst_instance_smash u mdecl.(ind_params) []).
+  - now rw (subst_instance_smash u mdecl.(ind_params) []).
   - f_equal.
-    rewrite subst_instance_mkApps.
+    rw subst_instance_mkApps.
     cbn [subst_instance subst_instance_constr].
     (* [subst_instance_id_mdecl] is stated with the class projection, which the
        [cbn] above has already unfolded, so it is folded back by hand. *)
     assert (huid : subst_instance_instance u
               (Instance.of_level_instance (abstract_instance (ind_universes mdecl))) = u)
       by exact (subst_instance_id_mdecl Σ u mdecl cu).
-    rewrite huid.
+    rw huid.
     f_equal.
-    rewrite subst_instance_to_extended_list.
-    now rewrite (subst_instance_smash u mdecl.(ind_params) []).
+    rw subst_instance_to_extended_list.
+    now rw (subst_instance_smash u mdecl.(ind_params) []).
 Qed.
 
 (** The declaration a projection is read off is in the environment, in the form
@@ -200,12 +200,12 @@ Proof.
   assert (hass : assumption_context (smash_context [] mdecl.(ind_params)@[u]))
     by (apply assumption_context_smash; constructor).
   assert (hlens : #|List.rev args| = #|smash_context [] mdecl.(ind_params)@[u]|).
-  { rewrite List.length_rev smash_context_length /= context_assumptions_subst_instance.
-    rewrite npars. exact hlen. }
-  rewrite /projection_context.
+  { rw List.length_rev smash_context_length /= context_assumptions_subst_instance.
+    rw npars. exact hlen. }
+  rw /projection_context.
   constructor; [exact subsp|].
-  rewrite subst_mkApps /=.
-  rewrite (map_subst_to_extended_list _ _ hass hlens) List.rev_involutive.
+  rw subst_mkApps /=.
+  rw (map_subst_to_extended_list _ _ hass hlens) List.rev_involutive.
   exact hc.
 Qed.
 
@@ -234,7 +234,7 @@ Proof using wfΣ hProjType.
   eapply (typing_subst_instance_decl Σ _ _ _ (inductive_mind p.(proj_ind))
             (InductiveDecl mdecl) u) in hs; tea.
   2: exact (declared_projection_lookup isdecl).
-  rewrite (subst_instance_projection_context_gen cu) in hs.
+  rw (subst_instance_projection_context_gen cu) in hs.
   (* 3b: weaken to Γ *)
   eapply (weaken_ctx Γ) in hs; tea.
   (* 3c: substitute the scrutinee and the parameters *)
@@ -260,8 +260,8 @@ Qed.
     the record value does not, so the stored projection type becomes a type
     under the record binder.
 
-    This is what symmetry of the record eta rule needs.  [eta_record_sym_usable]
-    of Conversion/Legacy/PCUICSubstAudit.v has to move a projection comparison from the
+    This is what symmetry of the record eta rule needs.  The removed legacy
+    substitution audit had to move a projection comparison from the
     index [subst0 (t :: List.rev args) pdecl.(proj_type)@[u]] to the same with
     [u] in the head slot, and it does so by exhibiting both as instances of ONE
     term under a binder, which is exactly the term below.  [validity_Proj] is
@@ -286,15 +286,15 @@ Proof.
   assert (hass : assumption_context (smash_context [] mdecl.(ind_params)@[u]))
     by (apply assumption_context_smash; constructor).
   assert (hlens : #|List.rev args| = #|smash_context [] mdecl.(ind_params)@[u]|).
-  { rewrite List.length_rev smash_context_length /= context_assumptions_subst_instance.
-    rewrite npars. exact hlen. }
+  { rw List.length_rev smash_context_length /= context_assumptions_subst_instance.
+    rw npars. exact hlen. }
   (* the stored type, at the abstract instance *)
   destruct (hProjType p mdecl idecl cdecl pdecl isdecl) as (_ & s & hs & _).
   cbn in hs.
   eapply (typing_subst_instance_decl Σ _ _ _ (inductive_mind p.(proj_ind))
             (InductiveDecl mdecl) u) in hs; tea.
   2: exact (declared_projection_lookup isdecl).
-  rewrite (subst_instance_projection_context_gen cu) in hs.
+  rw (subst_instance_projection_context_gen cu) in hs.
   eapply (weaken_ctx Γ) in hs; tea.
   eexists.
   (* [projection_context] is the smashed parameters with ONE declaration on
@@ -302,9 +302,9 @@ Proof.
      standing as the [Δ] of [substitution] *)
   unfold projection_context in hs.
   eapply (substitution (Δ := [_]) subsp) in hs.
-  rewrite subst_context_snoc /subst_decl /map_decl /= in hs.
-  rewrite subst_mkApps /= in hs.
-  rewrite (map_subst_to_extended_list _ _ hass hlens) List.rev_involutive in hs.
+  rw subst_context_snoc /subst_decl /map_decl /= in hs.
+  rw subst_mkApps /= in hs.
+  rw (map_subst_to_extended_list _ _ hass hlens) List.rev_involutive in hs.
   exact hs.
 Qed.
 
@@ -312,7 +312,7 @@ End ValidityProj.
 
 (** The environment-quantified form, written as the LIFT so that the two never
     drift apart.  It lives beside the statement it lifts rather than in
-    Conversion/Legacy/PCUICOpenStatements.v, because PCUICValidityFull.v needs it and
+    Conversion/PCUICConvStatements.v, because PCUICValidityFull.v needs it and
     sits upstream of that file. *)
 Definition IndParamsEnvStatement {cf : checker_flags} : Type :=
   forall Σ : global_env_ext, wf Σ -> @IndParamsStatement cf Σ.

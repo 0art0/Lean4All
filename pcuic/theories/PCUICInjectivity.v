@@ -13,15 +13,15 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICCumulativitySpec PCUICTyping
      PCUICGlobalEnv PCUICClosedTyp PCUICContextConversionTyp.
-(** [PCUICNormal] first: both it and [PCUICNormalLegacy] define [whnf],
+(** [PCUICNormal] first: both it and [PCUICWeakHead] define [whnf],
     [whne] and [whred1], and this file is about the LEGACY ones. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
 From MetaRocq.PCUIC Require Import
-     PCUICNormalLegacy PCUICAlgoConv PCUICAlgoConvProps
-     PCUICOpenStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTyping
-     PCUICRecordEta PCUICAlgoConvSubst PCUICValidity PCUICValidityCase
+     PCUICWeakHead PCUICConvCheck PCUICConvCheckProps
+     PCUICConvStatements PCUICTypeShape PCUICWhnfTypeShape PCUICCumulTypingCore
+     PCUICRecordEta PCUICConvCheckSubst PCUICValidity PCUICValidityCase
      PCUICIndSpine PCUICSortRelevance PCUICValidityProj PCUICValidityFull
-     PCUICWfUniverses PCUICNoBlock PCUICConstructSpine PCUICTelescopeChain
+     PCUICWfUniverses PCUICValueShape PCUICConstructSpine PCUICTelescopeChain
      PCUICWeakeningEnvTyp PCUICSigmaCalculus.
 
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -399,8 +399,8 @@ Qed.
 
 (** ** What the assumption subsumes
 
-    [WhnfTypeShapeStatement] of Conversion/Legacy/PCUICOpenStatements.v, which
-    Conversion/Legacy/PCUICWhnfTypeShape.v derives from [arity_reach_not_sort] and
+    [WhnfTypeShapeStatement] of Conversion/PCUICConvStatements.v, which
+    Conversion/PCUICWhnfTypeShape.v derives from [arity_reach_not_sort] and
     [no_prod_chain_to_sort], is the REFLEXIVE instance of this assumption: read
     it at [T' := T] with [cumul_Refl] supplying the conversion, and the four
     constructors of [type_ctor_agree] give the four shapes directly.
@@ -446,11 +446,11 @@ Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
 Context (hTyped : SpecTypedStatement Σ).
 
-(** (O2) iterated along a whole [red_typed] sequence.  The same three lines as
-    [red_typed_spec] of Conversion/Legacy/PCUICAlgoConvSound.v, over (O2) taken as a
+(** (O2) iterated along a whole [red_typed_check] sequence.  The same three lines as
+    [red_typed_spec] of Conversion/PCUICConvCheckSound.v, over (O2) taken as a
     hypothesis rather than over the four hypotheses that file proves it from. *)
 Lemma red_typed_conv {Γ A t u} :
-  red_typed typing Σ Γ A t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
+  red_typed_check typing Σ Γ A t u -> Σ ;;; Γ ⊢ t ≤S[Conv] u : A.
 Proof using wfΣ hO2.
   induction 1 as [t ht|t v w ht r _ ih].
   - now apply cumul_Refl.
@@ -459,7 +459,7 @@ Proof using wfΣ hO2.
 Qed.
 
 Lemma red_typed_end {Γ A t u} :
-  red_typed typing Σ Γ A t u -> Σ ;;; Γ |- u : A.
+  red_typed_check typing Σ Γ A t u -> Σ ;;; Γ |- u : A.
 Proof using Type. induction 1; assumption. Qed.
 
 (** Property 1 for types that are NOT already normal: reduce both sides first
@@ -470,8 +470,8 @@ Proof using Type. induction 1; assumption. Qed.
 Lemma conv_whnf_agree {Γ pb X Y s X' Y'} :
   Σ ;;; Γ |- X : tSort s -> Σ ;;; Γ |- Y : tSort s ->
   Σ ;;; Γ ⊢ X ≤S[pb] Y : tSort s ->
-  red_typed typing Σ Γ (tSort s) X X' -> whnf Σ Γ X' ->
-  red_typed typing Σ Γ (tSort s) Y Y' -> whnf Σ Γ Y' ->
+  red_typed_check typing Σ Γ (tSort s) X X' -> whnf Σ Γ X' ->
+  red_typed_check typing Σ Γ (tSort s) Y Y' -> whnf Σ Γ Y' ->
   type_ctor_agree Σ Γ pb X' Y'.
 Proof using wfΣ hO2 hInj.
   intros hX hY hc rX wX rY wY.
@@ -487,7 +487,7 @@ Proof using wfΣ hO2 hInj.
   eapply cumul_Trans; [exact cl|exact hc|exact c2].
 Qed.
 
-(** The invariant.  Carried as a [whred] and not as a [red_typed], because the
+(** The invariant.  Carried as a [whred] and not as a [red_typed_check], because the
     sort at which a [lam_type] step is taken changes from step to step while
     the reduction sequence does not depend on it at all. *)
 Definition whred_prod (Γ : context) (T : term) : Type :=
@@ -566,7 +566,7 @@ Lemma conv_agree_of {Γ pb X Y s} :
          × type_ctor_agree Σ Γ pb X' Y'.
 Proof using wfΣ gaps hInj hO2 hWhnf.
   intro hc.
-  destruct (cumulSpec0_typing Σ wfΣ gaps Γ pb X Y (tSort s) hc) as [hX hY].
+  destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ pb X Y (tSort s) hc) as [hX hY].
   destruct (hWhnf Γ (tSort s) X hX) as [X' [rX wX]].
   destruct (hWhnf Γ (tSort s) Y hY) as [Y' [rY wY]].
   exists X', Y'.
@@ -647,7 +647,7 @@ Proof using Type. intros [s ->]. exact (whnf_tSort Σ Γ s). Qed.
 Lemma ind_concl_subst l k C : ind_concl C -> ind_concl (subst l k C).
 Proof using Type.
   intros [i [u [args ->]]]. exists i, u, (map (subst l k) args).
-  rewrite subst_mkApps. reflexivity.
+  rw subst_mkApps. reflexivity.
 Qed.
 
 Lemma sort_concl_subst l k C : sort_concl C -> sort_concl (subst l k C).
@@ -726,17 +726,17 @@ Proof using hPsubst.
     cbn. eapply tn_base; [exact (whred_refl Γ _)|exact hP].
   - destruct Δ as [|d Δ' _] using rev_ind.
     + cbn. eapply tn_base; [exact (whred_refl Γ _)|exact hP].
-    + rewrite it_mkProd_or_LetIn_app. rewrite length_app in hn. cbn in hn.
+    + rw it_mkProd_or_LetIn_app. rw length_app in hn. cbn in hn.
       destruct d as [dna [db|] dty]; cbn.
       * (* a let binder: one zeta step into a shorter telescope *)
         eapply tele_norm_step; [apply wh_zeta|].
-        rewrite /subst1 subst_it_mkProd_or_LetIn.
-        apply IH; [rewrite subst_context_length; lia|exact (hPsubst _ _ _ hP)].
+        rw /subst1 subst_it_mkProd_or_LetIn.
+        apply IH; [rw subst_context_length; lia|exact (hPsubst _ _ _ hP)].
       * (* an assumption: already a product, and its codomain is shorter *)
         eapply tn_prod; [exact (whred_refl Γ _)|].
         intros a ha.
-        rewrite /subst1 subst_it_mkProd_or_LetIn.
-        apply IH; [rewrite subst_context_length; lia|exact (hPsubst _ _ _ hP)].
+        rw /subst1 subst_it_mkProd_or_LetIn.
+        apply IH; [rw subst_context_length; lia|exact (hPsubst _ _ _ hP)].
 Qed.
 
 Lemma tele_norm_telescope {Γ Δ C} :
@@ -750,7 +750,7 @@ Lemma tele_norm_whnf {Γ T} :
   tele_norm P Σ Γ T -> whnf Σ Γ T -> P T + (∑ na A B, T = tProd na A B).
 Proof using wfΣ hTest hPwhnf.
   intros h w. destruct (tele_norm_inv h) as [[C [r hP]]|[na [A [B [r _]]]]].
-  - left. rewrite (whnf_unique (wfΣ := wfΣ) (hTest := hTest)
+  - left. rw (whnf_unique (wfΣ := wfΣ) (hTest := hTest)
                      (whred_refl Γ T) w r (hPwhnf Γ C hP)). exact hP.
   - right. exists na, A, B.
     exact (whnf_unique (wfΣ := wfΣ) (hTest := hTest)
@@ -782,7 +782,7 @@ Proof using wfΣ gaps hInj hO2 hWhnf hPwhnf hPagree hTest.
       noconf e1. subst Y'.
       eapply tn_prod; [exact rY|].
       intros a ha.
-      destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv A a2 (tSort sd) hd)
+      destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv A a2 (tSort sd) hd)
         as [hA _].
       assert (haA : Σ ;;; Γ |- a : A).
       { eapply type_Cumul; [exact ha|exact hA|]. apply cumul_Sym. exact hd. }
@@ -873,7 +873,7 @@ Lemma mkApps_tInd_eq_tApp {i u args t a} :
 Proof.
   induction args using rev_ind.
   - cbn. intros e. discriminate e.
-  - intros e. rewrite mkApps_app in e. cbn in e. noconf e.
+  - intros e. rw mkApps_app in e. cbn in e. noconf e.
     exists args. split; reflexivity.
 Qed.
 
@@ -933,7 +933,7 @@ Lemma ind_spine_type_tele_norm {Γ T} :
 Proof using wfΣ gaps hInj hO2 hWhnf hTest.
   induction 1 as [ind u mdecl idecl decli|na A B a s hprodty ha c IH
                  |A B s c IH hc].
-  - rewrite (ind_type_arity (wfΣ := wfΣ) (u := u) decli).
+  - rw (ind_type_arity (wfΣ := wfΣ) (u := u) decli).
     exact (tele_norm_telescope sort_concl_subst (sort_concl_intro _)).
   - destruct (tele_norm_inv IH) as [[C [r [ss e]]]|[n1 [A1 [B1 [r f]]]]].
     + exfalso. subst C.
@@ -999,9 +999,9 @@ Proof using wfΣ.
   - destruct Δ as [|d Δ']; [cbn in hass; lia|cbn in hn; lia].
   - destruct Δ as [|d Δ' _] using rev_ind.
     + cbn in hass. lia.
-    + rewrite it_mkProd_or_LetIn_app in hty |- *.
-      rewrite length_app in hn. cbn in hn.
-      rewrite context_assumptions_app in hass. cbn in hass.
+    + rw it_mkProd_or_LetIn_app in hty |- *.
+      rw length_app in hn. cbn in hn.
+      rw context_assumptions_app in hass. cbn in hass.
       destruct d as [dna [db|] dty]; cbn in hass, hty |- *.
       * (* a let binder: re-type the body by the induction, then zeta *)
         destruct (typing_tLetIn_body hty dna db dty
@@ -1067,8 +1067,8 @@ Proof using wfΣ hO2 gaps.
     + destruct hrig as [hrig|hass];
         [|cbn in hass; exact (match hass eq_refl with end)].
       left. exists C. split; [exact (whred_refl Γ C)|exact hrig].
-    + rewrite it_mkProd_or_LetIn_app in hty |- *.
-      rewrite length_app in hn. cbn in hn.
+    + rw it_mkProd_or_LetIn_app in hty |- *.
+      rw length_app in hn. cbn in hn.
       destruct d as [dna [db|] dty]; cbn in hty |- *.
       * (* a let binder: one zeta step into a shorter telescope *)
         set (B := it_mkProd_or_LetIn Δ' C) in *.
@@ -1076,38 +1076,38 @@ Proof using wfΣ hO2 gaps.
         pose proof (st := @wh_zeta _ Σ Γ dna db dty B).
         pose proof (hred := hO2 Γ (tLetIn dna db dty B) (B {0 := db})
                               (tSort s0) hty st).
-        pose proof (hty' := snd (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hred)).
+        pose proof (hty' := snd (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _ hred)).
         assert (er : B {0 := db}
                    = it_mkProd_or_LetIn (subst_context [db] 0 Δ')
                        (subst [db] (#|Δ'| + 0) C)).
-        { rewrite /B /subst1 subst_it_mkProd_or_LetIn. reflexivity. }
-        rewrite er in hty'.
+        { rw /B /subst1 subst_it_mkProd_or_LetIn. reflexivity. }
+        rw er in hty'.
         assert (hrig' : rigid_concl (subst [db] (#|Δ'| + 0) C)
                         + (context_assumptions (subst_context [db] 0 Δ') <> 0)).
         { destruct hrig as [hr|hass];
             [left; exact (rigid_concl_subst hr)|right].
-          rewrite context_assumptions_subst_context.
-          rewrite context_assumptions_app in hass. cbn in hass. lia. }
+          rw context_assumptions_subst_context.
+          rw context_assumptions_app in hass. cbn in hass. lia. }
         destruct (IH (subst_context [db] 0 Δ') (subst [db] (#|Δ'| + 0) C) s0
-                    ltac:(rewrite subst_context_length; lia)
+                    ltac:(rw subst_context_length; lia)
                     hrig' hty')
           as [[C' [rC hC']]|[nb [Ab [Bb [hass [rB hsp]]]]]].
         -- left. exists C'. split; [|exact hC'].
-           econstructor; [exact st|]. rewrite er. exact rC.
-        -- rewrite context_assumptions_subst_context in hass.
+           econstructor; [exact st|]. rw er. exact rC.
+        -- rw context_assumptions_subst_context in hass.
            destruct (typing_tLetIn_body hty dna db dty B eq_refl) as [A'' hbody].
            destruct (telescope_sorted (wfΣ := wfΣ) #|Δ'|
                        (Γ ,, vdef dna db dty) Δ' C A''
                        (le_n _) hass hbody) as [sb hB].
            right. exists nb, Ab, Bb. split.
-           ++ rewrite context_assumptions_app. cbn. lia.
+           ++ rw context_assumptions_app. cbn. lia.
            ++ split.
-              ** econstructor; [exact st|]. rewrite er. exact rB.
+              ** econstructor; [exact st|]. rw er. exact rB.
               ** intros a ha. eapply arity_spine_def; [exact jd|exact hB|].
-                 rewrite er. exact (hsp a ha).
+                 rw er. exact (hsp a ha).
       * (* an assumption: the telescope is already a product *)
         right. exists dna, dty, (it_mkProd_or_LetIn Δ' C). split.
-        -- rewrite context_assumptions_app. cbn. lia.
+        -- rw context_assumptions_app. cbn. lia.
         -- split; [exact (whred_refl Γ _)|].
            intros a ha.
            eapply arity_spine_ass; [exact hty|exact ha|].
@@ -1139,11 +1139,11 @@ Lemma prod_inst_agree {Γ a B P Q} :
 Proof using wfΣ gaps.
   intros ag [ny [Ay [By [eQ [hay chy]]]]].
   destruct (type_ctor_agree_inv ag) as [[H|H]|[H|H]].
-  - destruct H as [s1 [s2 [_ [e2 _]]]]. rewrite e2 in eQ. discriminate eQ.
+  - destruct H as [s1 [s2 [_ [e2 _]]]]. rw e2 in eQ. discriminate eQ.
   - destruct H as [n1 [n2 [a1 [a2 [b1 [b2
                   [e1 [e2 [_ [[sd hd] [sc hcod]]]]]]]]]]].
-    rewrite e2 in eQ. noconf eQ.
-    destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv a1 Ay (tSort sd) hd)
+    rw e2 in eQ. noconf eQ.
+    destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv a1 Ay (tSort sd) hd)
       as [ha1ty _].
     assert (haX : Σ ;;; Γ |- a : a1).
     { eapply type_Cumul; [exact hay|exact ha1ty|]. apply cumul_Sym. exact hd. }
@@ -1152,8 +1152,8 @@ Proof using wfΣ gaps.
     refine (cumulSpec0_subst0_sort gaps hcod _).
     apply cumul_Refl. exact haX.
   - destruct H as [j [v [v' [ll [ll' [_ [e2 _]]]]]]].
-    exfalso. rewrite e2 in eQ. exact (tProd_not_mkApps_tInd (eq_sym eQ)).
-  - destruct H as [_ [hne _]]. exfalso. rewrite eQ in hne.
+    exfalso. rw e2 in eQ. exact (tProd_not_mkApps_tInd (eq_sym eQ)).
+  - destruct H as [_ [hne _]]. exfalso. rw eQ in hne.
     exact (whne_tProd_False hne).
 Qed.
 
@@ -1285,7 +1285,7 @@ Qed.
     algorithmic rule outright: the comparison of the two sorts is Property 1's
     injectivity half, and the re-indexing bound the rule carries is
     [sort_chain_leq_of_inj] read at the sorting of each side, through
-    [typing_sort_type] of Conversion/Legacy/PCUICWhnfTypeShape.v. *)
+    [typing_sort_type] of Conversion/PCUICWhnfTypeShape.v. *)
 Theorem cd_Sort_of_inj {Γ pb s0 s1 S} :
   Σ ;;; Γ |- tSort s0 : tSort S ->
   Σ ;;; Γ |- tSort s1 : tSort S ->
@@ -1330,7 +1330,7 @@ Context (gaps : CumulTypingStatement Σ).
 Lemma shape_of_mkApps_tInd i u l : shape_of (mkApps (tInd i u) l) = shInd.
 Proof using Type.
   unfold shape_of.
-  rewrite (value_head_mkApps (f := tInd i u) (args := l) eq_refl). reflexivity.
+  rw (value_head_mkApps (f := tInd i u) (args := l) eq_refl). reflexivity.
 Qed.
 
 Lemma shape_of_whne {Γ t} : whne Σ Γ t -> shape_of t = shNe.
@@ -1347,8 +1347,8 @@ Proof using Type.
                 |i u u' args args' s md id ? ? ? ? ?|T T' S hne hne' ?].
   - reflexivity.
   - reflexivity.
-  - rewrite !shape_of_mkApps_tInd. reflexivity.
-  - rewrite (shape_of_whne hne) (shape_of_whne hne'). reflexivity.
+  - rw !shape_of_mkApps_tInd. reflexivity.
+  - rw (shape_of_whne hne) (shape_of_whne hne'). reflexivity.
 Qed.
 
 (** And along a whole chain.  This is sections 7, 9 and 10's propagation with
@@ -1364,13 +1364,13 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
               (fun W => shape_of X' = shape_of W)
               (fun A B ag e => eq_trans e (agree_shape ag)) ch X' rX wX eq_refl)
     as [Y'' [rY'' [wY'' e]]].
-  rewrite (whnf_unique (wfΣ := wfΣ) (hTest := hTest) rY'' wY'' rY wY) in e.
+  rw (whnf_unique (wfΣ := wfΣ) (hTest := hTest) rY'' wY'' rY wY) in e.
   exact e.
 Qed.
 
 (** ** 11a. A sort and a product are not functions
 
-    [no_type_former_at_prod] of Conversion/Legacy/PCUICNoBlock.v, one of that file's
+    [no_type_former_at_prod] of Conversion/PCUICValueShape.v, one of that file's
     five progress residues.  Both shapes have a SORT for a type up to a chain,
     [sort_typing_chain] for the first and [prod_type_chain] for the second, and
     a chain out of a sort does not reach a product. *)
@@ -1484,7 +1484,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   pose proof (e := chain_shape (sort_typing_chain h _ eq_refl) _ _
                      (whred_refl Γ _) (whnf_tSort Σ Γ _)
                      (whred_refl Γ _) (whnf_tInd Σ Γ ind u args)).
-  rewrite shape_of_mkApps_tInd in e. discriminate e.
+  rw shape_of_mkApps_tInd in e. discriminate e.
 Qed.
 
 Lemma no_tProd_at_ind {Γ na A B ind u args} :
@@ -1496,7 +1496,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   pose proof (e := chain_shape (sort_chain_Chain sc) _ _
                      (whred_refl Γ _) (whnf_tSort Σ Γ _)
                      (whred_refl Γ _) (whnf_tInd Σ Γ ind u args)).
-  rewrite shape_of_mkApps_tInd in e. discriminate e.
+  rw shape_of_mkApps_tInd in e. discriminate e.
 Qed.
 
 Lemma no_tLambda_at_ind {Γ na A b ind u args} :
@@ -1504,7 +1504,7 @@ Lemma no_tLambda_at_ind {Γ na A b ind u args} :
 Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   intro h.
   destruct (lam_type_whred_prod hTest hInj hO2 hWhnf
-              (cumulSpec0_typing Σ wfΣ gaps)
+              (cumulSpec0_typing_of_boundary Σ wfΣ gaps)
               (typing_lam_type h na A b eq_refl))
     as [n1 [A1 [B1 r]]].
   exact (tProd_not_mkApps_tInd
@@ -1530,14 +1530,14 @@ Proof using Type.
   - right. left. exists na, A, b. reflexivity.
   - right. right. exists i, u, args. reflexivity.
   - exfalso.
-    rewrite (value_head_mkApps (f := tConstruct i k u) (args := args) eq_refl)
+    rw (value_head_mkApps (f := tConstruct i k u) (args := args) eq_refl)
       in hj. discriminate hj.
   - exfalso.
-    rewrite (value_head_mkApps (f := tCoFix mfix idx) (args := args) eq_refl)
+    rw (value_head_mkApps (f := tCoFix mfix idx) (args := args) eq_refl)
       in hj. discriminate hj.
 Qed.
 
-(** [no_junk_at_ind] of Conversion/Legacy/PCUICNoBlock.v with the one premise that
+(** [no_junk_at_ind] of Conversion/PCUICValueShape.v with the one premise that
     repairs it. *)
 Definition no_junk_at_whnf_ind : Type :=
   forall Γ t ind u args,
@@ -1596,27 +1596,27 @@ Proof using Type.
   - destruct Δ as [|d Δ' _] using rev_ind.
     + left. split; [reflexivity|].
       exists l. split; [exact (whred_refl Γ _)|reflexivity].
-    + rewrite it_mkProd_or_LetIn_app. rewrite length_app in hn. cbn in hn.
-      rewrite context_assumptions_app. cbn.
+    + rw it_mkProd_or_LetIn_app. rw length_app in hn. cbn in hn.
+      rw context_assumptions_app. cbn.
       destruct d as [dna [db|] dty]; cbn.
       * (* a let binder: one zeta step, and the spine is substituted *)
         assert (er : (it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l)) {0 := db}
                    = it_mkProd_or_LetIn (subst_context [db] 0 Δ')
                        (mkApps (tInd ind u)
                           (map (subst [db] (#|Δ'| + 0)) l))).
-        { rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps. reflexivity. }
+        { rw /subst1 subst_it_mkProd_or_LetIn subst_mkApps. reflexivity. }
         assert (hn' : #|subst_context [db] 0 Δ'| <= n)
-          by (rewrite subst_context_length; lia).
+          by (rw subst_context_length; lia).
         destruct (IH (subst_context [db] 0 Δ') ind u
                     (map (subst [db] (#|Δ'| + 0)) l) hn')
           as [[hass [l'' [r hlen]]]|[hass [na [A [B r]]]]].
-        -- left. rewrite context_assumptions_subst_context in hass.
+        -- left. rw context_assumptions_subst_context in hass.
            split; [lia|]. exists l''. split.
-           ++ econstructor; [apply wh_zeta|]. rewrite er. exact r.
-           ++ rewrite hlen length_map. reflexivity.
-        -- right. rewrite context_assumptions_subst_context in hass.
+           ++ econstructor; [apply wh_zeta|]. rw er. exact r.
+           ++ rw hlen length_map. reflexivity.
+        -- right. rw context_assumptions_subst_context in hass.
            split; [lia|]. exists na, A, B.
-           econstructor; [apply wh_zeta|]. rewrite er. exact r.
+           econstructor; [apply wh_zeta|]. rw er. exact r.
       * (* an assumption: already a product *)
         right. split; [lia|].
         exists dna, dty, (it_mkProd_or_LetIn Δ' (mkApps (tInd ind u) l)).
@@ -1682,7 +1682,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
     pose proof (e := chain_shape hTest hInj hO2 hWhnf gaps ch _ _
                        r (whnf_tProd Σ Γ na A B)
                        (whred_refl Γ _) (whnf_tInd Σ Γ ind' u' l')).
-    rewrite shape_of_mkApps_tInd in e. discriminate e.
+    rw shape_of_mkApps_tInd in e. discriminate e.
 Qed.
 
 End IndChainInj.
@@ -1710,7 +1710,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   - pose proof (e := chain_shape hTest hInj hO2 hWhnf gaps ch _ _
                        (whred_refl Γ _) (whnf_tInd Σ Γ ind u l)
                        (whred_refl Γ _) (whnf_tProd Σ Γ na A B)).
-    rewrite shape_of_mkApps_tInd in e. discriminate e.
+    rw shape_of_mkApps_tInd in e. discriminate e.
 Qed.
 
 (** One declaration of context cumulativity, built from one conversion. *)
@@ -1756,11 +1756,11 @@ Proof using wfΣ gaps.
                   [e1 [e2 [ea [[sd hd] [sc hcod]]]]]]]]]]].
     noconf e1.
     (* the two typings the context move needs *)
-    destruct (cumulSpec0_typing Σ wfΣ gaps Γ Conv Ax a2 (tSort sd) hd)
+    destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv Ax a2 (tSort sd) hd)
       as [_ ha2].
     pose proof (wfΓ := typing_wf_local ha2).
     pose proof (wfx := typing_wf_local
-                  (fst (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hcod))).
+                  (fst (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _ hcod))).
     assert (hcum : Σ ;;; Γ ⊢ Ax ≤S[Conv] a2 : tSort sd)
       by (apply cumul_Sym; apply cumul_Sym; exact hd).
     exists n2, a2, b2. split; [exact e2|]. split.
@@ -1825,17 +1825,17 @@ Proof using Type.
   - destruct Δ as [|d Δ']; [apply whred_refl|cbn in hn; lia].
   - destruct Δ as [|d Δ' _] using rev_ind.
     + apply whred_refl.
-    + rewrite it_mkProd_or_LetIn_app.
-      rewrite length_app in hn. cbn in hn.
-      rewrite context_assumptions_app in hass. cbn in hass.
+    + rw it_mkProd_or_LetIn_app.
+      rw length_app in hn. cbn in hn.
+      rw context_assumptions_app in hass. cbn in hass.
       destruct d as [dna [db|] dty].
       2:{ cbn in hass. lia. }
       cbn.
       eapply whred_step; [apply wh_zeta|].
-      rewrite /subst1 subst_it_mkProd_or_LetIn. cbn.
+      rw /subst1 subst_it_mkProd_or_LetIn. cbn.
       refine (IH (subst_context [db] 0 Δ') ps _ _).
       * len.
-      * rewrite context_assumptions_subst_context. cbn in hass. lia.
+      * rw context_assumptions_subst_context. cbn in hass. lia.
 Qed.
 
 (** With an assumption left, the same walk reaches a PRODUCT instead. *)
@@ -1847,19 +1847,19 @@ Proof using Type.
   - destruct Δ as [|d Δ']; [cbn in hass; lia|cbn in hn; lia].
   - destruct Δ as [|d Δ' _] using rev_ind.
     + cbn in hass. lia.
-    + rewrite it_mkProd_or_LetIn_app.
-      rewrite length_app in hn. cbn in hn.
-      rewrite context_assumptions_app in hass. cbn in hass.
+    + rw it_mkProd_or_LetIn_app.
+      rw length_app in hn. cbn in hn.
+      rw context_assumptions_app in hass. cbn in hass.
       destruct d as [dna [db|] dty]; cbn.
       2:{ exists dna, dty, (it_mkProd_or_LetIn Δ' (tSort ps)).
           apply whred_refl. }
       cbn in hass.
       destruct (IH (subst_context [db] 0 Δ') ps ltac:(len; lia)
-                  ltac:(rewrite context_assumptions_subst_context; lia))
+                  ltac:(rw context_assumptions_subst_context; lia))
         as (nb & Ab & Bb & r).
       exists nb, Ab, Bb.
       eapply whred_step; [apply wh_zeta|].
-      rewrite /subst1 subst_it_mkProd_or_LetIn. cbn. exact r.
+      rw /subst1 subst_it_mkProd_or_LetIn. cbn. exact r.
 Qed.
 
 (** Retyping a term along a weak head reduction of its TYPE, which is (O2) at
@@ -1871,7 +1871,7 @@ Proof using wfΣ hO2 gaps.
   intros hA r. revert s hA. induction r as [A|A A' B st r ih];
     intros s hA hw; [exact hw|].
   pose proof (hc := hO2 Γ A A' (tSort s) hA st).
-  pose proof (hA' := snd (cumulSpec0_typing Σ wfΣ gaps _ _ _ _ _ hc)).
+  pose proof (hA' := snd (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _ hc)).
   refine (ih s hA' _).
   eapply type_Cumul; [exact hw|exact hA'|exact hc].
 Qed.
@@ -1889,7 +1889,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
               (Σ := Σ) (telescope_chain_app_of_inj hTest hInj hO2 hWhnf gaps)
               Γ ind u args (tSort s) mdecl idecl decli hiat) as (T' & sp & ch).
   pose proof (harity := ind_type_arity (Σ := Σ) (u := u) decli).
-  pose proof sp as sp'. rewrite harity in sp'.
+  pose proof sp as sp'. rw harity in sp'.
   destruct (arity_spine_sort (Σ := Σ) _ sp') as [Δ' eT']. subst T'.
   destruct (ind_app_type_args (Σ := Σ) decli hiat) as [cu _].
   pose proof (hX := type_arity_spine (Σ := Σ)
@@ -1920,7 +1920,7 @@ Lemma inductive_relevance_of_declared {ind mdecl idecl} :
   inductive_relevance Σ ind = Some idecl.(ind_relevance).
 Proof using wfΣ.
   intro hd. unfold inductive_relevance.
-  rewrite (declared_inductive_lookup_gen
+  rw (declared_inductive_lookup_gen
              (declared_inductive_to_gen (wfΣ := wfΣ) hd)). reflexivity.
 Qed.
 
@@ -1931,10 +1931,10 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   pose proof (hiat := typing_ind_app_type hs ind u args eq_refl).
   destruct (ind_app_type_declared (Σ := Σ) hiat) as (mdecl & idecl & decli).
   pose proof (hlook' := inductive_relevance_of_declared decli).
-  rewrite hlook in hlook'. noconf hlook'.
+  rw hlook in hlook'. noconf hlook'.
   exists ((ind_sort idecl)@[u]). split.
   - exact (ind_app_at_declared_sort decli hs).
-  - apply relevance_subst. rewrite H.
+  - apply relevance_subst. rw H.
     exact (ind_relevance_compat (on_declared_inductive decli).2).
 Qed.
 
@@ -1999,7 +1999,7 @@ Lemma mkApps_tFix_eq_tApp {mfix idx args t a} :
 Proof.
   induction args using rev_ind.
   - cbn. intros e. discriminate e.
-  - intros e. rewrite mkApps_app in e. cbn in e. noconf e.
+  - intros e. rw mkApps_app in e. cbn in e. noconf e.
     exists args. split; reflexivity.
 Qed.
 
@@ -2072,13 +2072,13 @@ Lemma smash_context_app_ctx G Δ1 Δ2 :
   smash_context G (Δ1 ++ Δ2) = smash_context (smash_context G Δ1) Δ2.
 Proof using Type.
   induction Δ1 as [|d Δ1 ih] in G |- *; cbn; [reflexivity|].
-  destruct d as [na [b|] ty]; cbn; now rewrite ih.
+  destruct d as [na [b|] ty]; cbn; now rw ih.
 Qed.
 
 Lemma smash_context_outer_suffix G Δ :
   ∑ X, smash_context G Δ = X ++ smash_context [] Δ.
 Proof using Type.
-  rewrite (smash_context_acc Δ G). now eexists.
+  rw (smash_context_acc Δ G). now eexists.
 Qed.
 
 (** A telescope splits at any position counted in ASSUMPTIONS from the
@@ -2089,21 +2089,21 @@ Lemma context_split_assumptions (Δ : context) n :
 Proof using Type.
   revert n. induction Δ as [|d Δ ih] using rev_ind; intros n hn.
   - cbn in hn. lia.
-  - rewrite context_assumptions_app in hn. cbn in hn.
+  - rw context_assumptions_app in hn. cbn in hn.
     destruct d as [na [b|] ty]; cbn in hn.
     + (* a let: it holds no assumption, so the position is inside [Δ] *)
-      rewrite Nat.add_0_r in hn.
+      rw Nat.add_0_r in hn.
       destruct (ih n hn) as (Δin & Δout & -> & hass).
       exists Δin, (Δout ++ [vdef na b ty]).
-      rewrite app_assoc. split; [reflexivity|].
-      rewrite context_assumptions_app /=. lia.
+      rw app_assoc. split; [reflexivity|].
+      rw context_assumptions_app /=. lia.
     + destruct n as [|n].
       * exists Δ, [vass na ty]. split; [reflexivity|reflexivity].
       * assert (hn' : n < context_assumptions Δ) by lia.
         destruct (ih n hn') as (Δin & Δout & -> & hass).
         exists Δin, (Δout ++ [vass na ty]).
-        rewrite app_assoc. split; [reflexivity|].
-        rewrite context_assumptions_app /=. lia.
+        rw app_assoc. split; [reflexivity|].
+        rw context_assumptions_app /=. lia.
 Qed.
 
 (** ** b. A spine that stops strictly inside the telescope
@@ -2123,37 +2123,37 @@ Proof using Type.
     intros C args T0 hlt sp.
   - cbn in hlt. lia.
   - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in sp.
-    rewrite context_assumptions_app in hlt.
+    rw it_mkProd_or_LetIn_app in sp.
+    rw context_assumptions_app in hlt.
     destruct d as [na [b|] ty]; cbn in sp, hlt |- *.
     + depelim sp.
       1:{ exists (Δ ++ [vdef na b ty]), C.
-          rewrite it_mkProd_or_LetIn_app /=. split; [reflexivity|].
-          rewrite context_assumptions_app /=. lia. }
-      rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+          rw it_mkProd_or_LetIn_app /=. split; [reflexivity|].
+          rw context_assumptions_app /=. lia. }
+      rw /subst1 subst_it_mkProd_or_LetIn in sp.
       assert (h1 : #|subst_context [b] 0 Δ| <= #|Δ|)
-        by (rewrite subst_context_length; lia).
+        by (rw subst_context_length; lia).
       assert (h2 : #|args| < context_assumptions (subst_context [b] 0 Δ))
-        by (rewrite context_assumptions_subst_context; lia).
+        by (rw context_assumptions_subst_context; lia).
       destruct (IH (subst_context [b] 0 Δ) h1 _ _ _ h2 sp)
         as (Δ' & C' & -> & hass).
       exists Δ', C'. split; [reflexivity|].
-      rewrite context_assumptions_app /=.
-      rewrite context_assumptions_subst_context in hass. lia.
+      rw context_assumptions_app /=.
+      rw context_assumptions_subst_context in hass. lia.
     + depelim sp.
       1:{ exists (Δ ++ [vass na ty]), C.
-          rewrite it_mkProd_or_LetIn_app /=. split; [reflexivity|].
-          rewrite context_assumptions_app /=. lia. }
-      rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+          rw it_mkProd_or_LetIn_app /=. split; [reflexivity|].
+          rw context_assumptions_app /=. lia. }
+      rw /subst1 subst_it_mkProd_or_LetIn in sp.
       assert (h1 : #|subst_context [hd] 0 Δ| <= #|Δ|)
-        by (rewrite subst_context_length; lia).
+        by (rw subst_context_length; lia).
       assert (h2 : #|tl| < context_assumptions (subst_context [hd] 0 Δ))
-        by (rewrite context_assumptions_subst_context; cbn in hlt; lia).
+        by (rw context_assumptions_subst_context; cbn in hlt; lia).
       destruct (IH (subst_context [hd] 0 Δ) h1 _ _ _ h2 sp)
         as (Δ' & C' & -> & hass).
       exists Δ', C'. split; [reflexivity|].
-      rewrite context_assumptions_app /=.
-      rewrite context_assumptions_subst_context in hass. cbn. lia.
+      rw context_assumptions_app /=.
+      rw context_assumptions_subst_context in hass. cbn. lia.
 Qed.
 
 (** ** c. The declared telescope of a fixpoint
@@ -2203,7 +2203,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
                    |args A B s hfx ih hB hc]; intro hlen.
   2:{ (* one more argument: the telescope still has an assumption to consume,
          which is the second form of [telescope_chain_app]'s premise *)
-      rewrite length_app in hlen. cbn in hlen.
+      rw length_app in hlen. cbn in hlen.
       destruct (ih ltac:(lia)) as [T0 [sp ch]].
       pose proof sp as sp'. rewrite <- harity in sp'.
       assert (hlt : #|args| < context_assumptions ctx) by lia.
@@ -2212,7 +2212,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
       assert (hne : context_assumptions Δ' <> 0) by lia.
       destruct (hsp Γ Δ' C' na A B s a (inr hne) ch hprod ha) as [T1 [sp1 ch1]].
       exists T1. split; [exact (arity_spine_snoc sp sp1)|exact ch1]. }
-  1:{ rewrite hnth in hnth'. noconf hnth'.
+  1:{ rw hnth in hnth'. noconf hnth'.
       exists (dtype decl). split; [constructor|constructor]. }
   destruct (ih hlen) as [T0 [sp ch]].
   exists T0. split; [exact sp|].
@@ -2247,7 +2247,7 @@ Proof using cf Σ wfΣ.
   destruct (map_option_out (map check_one_fix mfix)) as [l|] eqn:e;
     [|discriminate hw].
   refine (map_option_out_all e idx (check_one_fix decl) _).
-  rewrite nth_error_map hnth //.
+  rw nth_error_map hnth //.
 Qed.
 
 Lemma fix_recursive_inductive_of_check {mfix idx decl mind} :
@@ -2260,7 +2260,7 @@ Lemma fix_recursive_inductive_of_check {mfix idx decl mind} :
     × (decl_type argd = mkApps (tInd ind u) l).
 Proof using Type.
   intros hnth hchk.
-  unfold fix_recursive_inductive. rewrite hnth.
+  unfold fix_recursive_inductive. rw hnth.
   unfold check_one_fix in hchk.
   destruct decl as [dna ty bo rarg]; cbn in hchk |- *.
   destruct (decompose_prod_assum [] ty) as [ctx concl] eqn:edp; cbn.
@@ -2269,7 +2269,7 @@ Proof using Type.
   destruct (decompose_app (decl_type argd)) as [hd l] eqn:eda.
   destruct hd; cbn in hchk |- *; try discriminate hchk.
   exists ind, ui, l, argd. split; [reflexivity|]. split; [reflexivity|].
-  rewrite (decompose_app_inv eda) //.
+  rw (decompose_app_inv eda) //.
 Qed.
 
 (** ** g. The statement
@@ -2282,13 +2282,13 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   intros Γ mfix idx args a narg fn A hu hlen ht.
   assert (eapp : tApp (mkApps (tFix mfix idx) args) a
                  = mkApps (tFix mfix idx) (args ++ [a]))
-    by (rewrite mkApps_app; reflexivity).
-  rewrite eapp in ht.
+    by (rw mkApps_app; reflexivity).
+  rw eapp in ht.
   pose proof (hfx := typing_fix_app_type ht mfix idx (args ++ [a]) eq_refl).
   destruct (fix_app_type_decl hfx) as (decl & hnth & hwf).
   (* [narg] is the declared recursive argument *)
   assert (enarg : narg = decl.(rarg)).
-  { unfold unfold_fix in hu. rewrite hnth in hu. now noconf hu. }
+  { unfold unfold_fix in hu. rw hnth in hu. now noconf hu. }
   (* the guard condition's inductive, at the binder it looked at *)
   destruct (wf_fixpoint_check_one hwf hnth) as [mind hchk].
   destruct (fix_recursive_inductive_of_check hnth hchk)
@@ -2297,7 +2297,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   assert (hrargcnt : decl.(rarg) < context_assumptions ctx).
   { pose proof (hl := nth_error_Some_length enth). len in hl. cbn in hl. lia. }
   assert (hlen' : #|args ++ [a]| <= context_assumptions ctx)
-    by (rewrite length_app /=; lia).
+    by (rw length_app /=; lia).
   destruct (fix_app_arity_spine hnth hlen' hfx) as [T0 [sp _]].
   (* cut the telescope at that position: the outer segment holds exactly the
      arguments the spine supplies *)
@@ -2307,41 +2307,41 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   rewrite <- harity in sp.
   assert (ectx' : (decompose_prod_assum [] (dtype decl)).1 = Δin ++ Δout)
     by exact ectx.
-  rewrite ectx' it_mkProd_or_LetIn_app in sp.
+  rw ectx' it_mkProd_or_LetIn_app in sp.
   assert (hlenout : #|args ++ [a]| = context_assumptions Δout)
-    by (rewrite length_app /=; lia).
+    by (rw length_app /=; lia).
   pose proof (hsub := arity_spine_subslet Δout hlenout sp).
-  rewrite List.rev_app_distr /= in hsub.
+  rw List.rev_app_distr /= in hsub.
   destruct (smash_context [] Δout) as [|d0 rest] eqn:esm.
   1:{ exfalso. pose proof (hl := smash_context_length [] Δout).
-      rewrite esm in hl. cbn in hl. lia. }
+      rw esm in hl. cbn in hl. lia. }
   assert (hlrest : #|rest| = decl.(rarg)).
-  { pose proof (hl := smash_context_length [] Δout). rewrite esm in hl.
+  { pose proof (hl := smash_context_length [] Δout). rw esm in hl.
     cbn in hl. lia. }
   (* the binder the spine consumed last IS the one the guard condition read *)
   assert (ed0 : d0 = argd).
   { destruct (smash_context_outer_suffix (smash_context [] Δin) Δout) as [Y eY].
-    rewrite esm in eY.
+    rw esm in eY.
     assert (esmctx : smash_context [] ctx = Y ++ (d0 :: rest)).
-    { unfold ctx. rewrite ectx' smash_context_app_ctx. exact eY. }
-    rewrite esmctx List.rev_app_distr in enth.
+    { unfold ctx. rw ectx' smash_context_app_ctx. exact eY. }
+    rw esmctx List.rev_app_distr in enth.
     assert (hlt2 : decl.(rarg) < #|List.rev (d0 :: rest)|)
       by (len; cbn; lia).
-    rewrite (nth_error_app1 _ _ hlt2) in enth.
+    rw (nth_error_app1 _ _ hlt2) in enth.
     assert (e : nth_error (List.rev (d0 :: rest)) decl.(rarg) = Some d0).
-    { cbn. rewrite nth_error_app2; [len; lia|].
+    { cbn. rw nth_error_app2; [len; lia|].
       replace (decl.(rarg) - #|List.rev rest|) with 0 by (len; lia).
       reflexivity. }
-    rewrite enth in e. now noconf e. }
+    rw enth in e. now noconf e. }
   subst d0.
   (* that binder is an assumption, so the substitution's head types [a] *)
   assert (hb : decl_body argd = None).
   { refine (nth_error_smash_context Δout [] _ 0 argd _).
     - intros n d hn. now destruct n.
-    - rewrite esm //. }
+    - rw esm //. }
   depelim hsub.
   2:{ discriminate hb. }
-  cbn in etyp. rewrite etyp in t0. rewrite subst_mkApps /= in t0.
+  cbn in etyp. rw etyp in t0. rw subst_mkApps /= in t0.
   (* the declaration, from the type the argument was found at *)
   destruct (validity_mod gvF t0) as (_ & sI & hI & _). cbn in hI.
   destruct (ind_app_type_declared (Σ := Σ)
@@ -2379,15 +2379,15 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   destruct (nth_error_split_at hnth) as (l1 & l2 & -> & hl1).
   replace (l1 ++ arg :: l2) with ((l1 ++ [arg]) ++ l2) in hT
     by (rewrite <- app_assoc; reflexivity).
-  rewrite (mkApps_app (tFix mfix idx) (l1 ++ [arg]) l2) in hT.
+  rw (mkApps_app (tFix mfix idx) (l1 ++ [arg]) l2) in hT.
   destruct (typing_mkApps_fn hT) as [A hA].
-  rewrite (mkApps_app (tFix mfix idx) l1 [arg]) in hA. cbn in hA.
+  rw (mkApps_app (tFix mfix idx) l1 [arg]) in hA. cbn in hA.
   (* the declared inductive of the recursive argument *)
   destruct (fix_arg_ind_type_of_inj hTest hInj hO2 hWhnf gaps
               Γ mfix idx l1 arg narg fn A hu hl1 hA)
     as (ind & ui & sp & mdecl & idecl & decli & hrec & ha).
-  unfold fix_relevance. rewrite hrec.
-  rewrite (inductive_relevance_of_declared decli).
+  unfold fix_relevance. rw hrec.
+  rw (inductive_relevance_of_declared decli).
   destruct (ind_relevance idecl) eqn:eir; [reflexivity|].
   (* an irrelevant declaration would make the argument inhabit an irrelevant
      type as well as the relevant [Targ] the rule gave it *)
@@ -2401,7 +2401,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   exact (ind_relevance_compat (on_declared_inductive decli).2).
 Qed.
 
-(** [fix_relevance_defined] of Conversion/Legacy/PCUICNoBlock.v, the leaf of typed
+(** [fix_relevance_defined] of Conversion/PCUICValueShape.v, the leaf of typed
     progress that says the selector is defined on a well typed fixpoint
     application.  It does not need [relevance_exclusive]. *)
 Theorem fix_relevance_defined_closed : fix_relevance_defined Σ.

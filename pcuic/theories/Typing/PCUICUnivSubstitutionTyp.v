@@ -45,7 +45,7 @@ Definition su_cumul_pred (Γ : context) pb (t v A : term) : Type :=
   forall u univs, consistent_instance_ext (Σ.1, univs) Σ.2 u ->
     @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
 
-Notation su_conj :=
+Abbreviation su_conj :=
   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × su_typing_pred Γ' t T)%type) (only parsing).
 
 (* ------------------------------------------------------------------------ *)
@@ -79,7 +79,7 @@ Lemma wfl_su {Ξ u univs} :
 Proof using All.
   intros X cu.
   induction X using All_local_env_ind1; [constructor|].
-  rewrite subst_instance_cons. apply All_local_env_snoc; [assumption|].
+  rw subst_instance_cons. apply All_local_env_snoc; [assumption|].
   exact (lt_su X cu).
 Qed.
 
@@ -142,7 +142,7 @@ Proof using All.
   - now eapply subst_instance_wf_predicate.
   - destruct Σ as [Σ0 φ]; cbn in *.
     eapply (consistent_ext_trans Σ0 φ univs); tea.
-  - rewrite -subst_instance_case_predicate_context -subst_instance_app_ctx.
+  - rw -subst_instance_case_predicate_context -subst_instance_app_ctx.
     exact (wfl_su wfpctx cu).
   - now eapply is_allowed_elimination_subst_instance.
   - now apply relevance_subst.
@@ -156,10 +156,10 @@ Proof using All.
                         (ind_params mdecl ,,, ind_indices idecl : context)))
                  = List.rev (subst_instance (subst_instance u p.(puinst))
                         (ind_params mdecl ,,, ind_indices idecl : context))).
-    { rewrite -rev_subst_instance. now rewrite subst_instance_two_context. }
-    rewrite map_app etel in c.
+    { rw -rev_subst_instance. now rw subst_instance_two_context. }
+    rw map_app etel in c.
     exact c.
-  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
+  - match goal with h : pindices p = indices |- _ => by rw /= h end.
 Qed.
 
 Lemma cbt_su {Γ ci p ps mdecl idecl brs u univs} :
@@ -182,17 +182,17 @@ Proof using All.
   destruct Hbrty as [wfbrs Hbrs].
   econstructor.
   - now eapply subst_instance_wf_branches.
-  - rewrite -{1}(map_id idecl.(ind_ctors)).
+  - rw -{1}(map_id idecl.(ind_ctors)).
     eapply All2i_map, (All2i_impl Hbrs).
     cbn -[case_branch_type case_branch_context case_predicate_context
           it_mkLambda_or_LetIn].
     intros i cdecl br (eqbctx & wfbrctx & hbod & hbty).
     split; [exact eqbctx|].
-    rewrite -subst_instance_case_predicate_context.
-    rewrite (subst_instance_case_branch_type (Σ := Σ) u ci mdecl idecl p
+    rw -subst_instance_case_predicate_context.
+    rw (subst_instance_case_branch_type (Σ := Σ) u ci mdecl idecl p
                (case_predicate_context ci.(ci_ind) mdecl idecl p) br i cdecl).
     cbn [map_pair fst snd].
-    rewrite -subst_instance_app_ctx.
+    rw -subst_instance_app_ctx.
     split; [exact (wfl_su wfbrctx cu)|].
     split.
     + exact (hbod.2 _ _ cu).
@@ -253,17 +253,17 @@ Proof using All.
                  (case_predicate_context ci.(ci_ind) mdecl idecl p@[u])
                  (p@[u]).(preturn)).
   assert (eptm : ptm@[u] = ptm').
-  { rewrite /ptm /ptm' subst_instance_it_mkLambda_or_LetIn epctx //. }
+  { rw /ptm /ptm' subst_instance_it_mkLambda_or_LetIn epctx //. }
   set (cbty' := case_branch_type ci.(ci_ind) mdecl idecl p@[u]
                   (map_branch (subst_instance u) id br) ptm' 0 cdecl).
   assert (ecbty : cbty' = map_pair (subst_instance u) (subst_instance u) cbty).
-  { rewrite /cbty' /cbty /ptm' -epctx.
+  { rw /cbty' /cbty /ptm' -epctx.
     exact (subst_instance_case_branch_type (Σ := Σ) u ci mdecl idecl p predctx br 0 cdecl). }
   assert (egoal3 : (mkApps ptm (indices ++ [c]))@[u]
                  = mkApps ptm' (List.map (subst_instance u) indices ++ [c@[u]])).
-  { rewrite subst_instance_mkApps map_app /= eptm //. }
+  { rw subst_instance_mkApps map_app /= eptm //. }
   assert (hskip : #|skipn 0 (get_proj c)| = context_assumptions br.(bcontext)).
-  { rewrite skipn_0 /get_proj.
+  { rw skipn_0 /get_proj.
     exact (make_projections_case_branch_length ci.(ci_ind) mdecl idecl cdecl p br ptm
              ci_br c halpha). }
   assert (egoal2 : (iota_red 0 p (get_proj c) br)@[u]
@@ -272,27 +272,27 @@ Proof using All.
                         (p@[u]).(pparams) (p@[u]).(pindices) (p@[u]).(puinst) (p@[u]).(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty'.1 cbty'.1))
                      (map_branch (subst_instance u) id br)).
-  { rewrite iota_red_subst_instance. f_equal.
-    rewrite /get_proj map_rev.
-    rewrite subst_instance_make_projections_ctx.
-    rewrite ecbty //. }
-  rewrite [(tCase ci p c brs)@[u]]/= egoal2 egoal3.
+  { rw iota_red_subst_instance. f_equal.
+    rw /get_proj map_rev.
+    rw subst_instance_make_projections_ctx.
+    rw ecbty //. }
+  rw [(tCase ci p c brs)@[u]]/= egoal2 egoal3.
   eapply cumul_iota_irrel.
   + exact isdecl.
   + exact helim.
-  + specialize (iht _ _ cu). rewrite subst_instance_mkApps map_app in iht.
+  + specialize (iht _ _ cu). rw subst_instance_mkApps map_app in iht.
     exact iht.
   + pose proof (is_irrelevant_su hirr cu) as hirr'.
-    rewrite subst_instance_mkApps map_app in hirr'. exact hirr'.
-  + rewrite -epctx -subst_instance_app_ctx.
+    rw subst_instance_mkApps map_app in hirr'. exact hirr'.
+  + rw -epctx -subst_instance_app_ctx.
     exact (ihret _ _ cu).
   + exact (csc_su isdecl Hside cu).
   + exact (cbt_su isdecl wfp Hbrty cu).
   + exact hnthc.
-  + rewrite nth_error_map hnthbr //.
-  + rewrite -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
+  + rw nth_error_map hnthbr //.
+  + rw -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
     replace #|cbty.1@[u]| with #|cbty.1| by (now len).
-    rewrite -egoal3 -subst_instance_lift -subst_instance_app_ctx.
+    rw -egoal3 -subst_instance_lift -subst_instance_app_ctx.
     exact (ihconv _ _ cu).
 Qed.
 
@@ -309,47 +309,47 @@ Proof using All.
   (* ---------------------------------------------------------------- *)
   (* T1. type_Rel *)
   - intros Γ n decl wfΓ isdecl u univs cu.
-    rewrite [(tRel n)@[u]]/= subst_instance_lift.
+    rw [(tRel n)@[u]]/= subst_instance_lift.
     change (decl_type decl)@[u] with (decl_type (map_decl (subst_instance u) decl)).
     econstructor.
     + exact (wfl_su wfΓ cu).
-    + rewrite /subst_instance /= /subst_instance_context /map_context nth_error_map isdecl //.
+    + rw /subst_instance /= /subst_instance_context /map_context nth_error_map isdecl //.
 
   (* T2. type_Sort *)
   - intros Γ s wfΓ hs u univs cu.
-    cbn. rewrite subst_instance_univ_super.
+    cbn. rw subst_instance_univ_super.
     econstructor.
     + exact (wfl_su wfΓ cu).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
 
   (* T3. type_Prod *)
   - intros Γ na A B s1 s2 X hB ihB u univs cu.
-    cbn. rewrite product_subst_instance. econstructor.
+    cbn. rw product_subst_instance. econstructor.
     + exact (lt_su (j := j_vass_s na A s1) X cu).
-    + specialize (ihB _ _ cu). now rewrite subst_instance_cons in ihB.
+    + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
 
   (* T4. type_Lambda *)
   - intros Γ na A t B X ht iht u univs cu.
     cbn. econstructor.
     + exact (lt_su (j := j_vass na A) X cu).
-    + specialize (iht _ _ cu). now rewrite subst_instance_cons in iht.
+    + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
 
   (* T5. type_LetIn *)
   - intros Γ na b B t A X ht iht u univs cu.
     cbn. econstructor.
     + exact (lt_su (j := j_vdef na b B) X cu).
-    + specialize (iht _ _ cu). now rewrite subst_instance_cons in iht.
+    + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
 
   (* T6. type_App *)
   - intros Γ t na A B s v hty ihty ht iht hv ihv u univs cu.
-    cbn. rewrite subst_instance_subst. cbn. eapply type_App.
+    cbn. rw subst_instance_subst. cbn. eapply type_App.
     + specialize (ihty _ _ cu). exact ihty.
     + specialize (iht _ _ cu). exact iht.
     + exact (ihv _ _ cu).
 
   (* T7. type_Const *)
   - intros Γ cst ui decl wfΓ isdecl hcons u univs cu.
-    cbn. rewrite subst_instance_two. econstructor.
+    cbn. rw subst_instance_two. econstructor.
     + exact (wfl_su wfΓ cu).
     + exact isdecl.
     + destruct Σ as [Σ0 φ]; cbn in *.
@@ -357,7 +357,7 @@ Proof using All.
 
   (* T8. type_Ind *)
   - intros Γ ind ui mdecl idecl wfΓ isdecl hcons u univs cu.
-    cbn. rewrite subst_instance_two. econstructor.
+    cbn. rw subst_instance_two. econstructor.
     + exact (wfl_su wfΓ cu).
     + exact isdecl.
     + destruct Σ as [Σ0 φ]; cbn in *.
@@ -372,9 +372,9 @@ Proof using All.
       * destruct Σ as [Σ0 φ]; cbn in *.
         eapply (consistent_ext_trans Σ0 φ univs); tea.
     + unfold type_of_constructor; cbn.
-      rewrite subst_instance_subst. f_equal.
+      rw subst_instance_subst. f_equal.
       * unfold inds. generalize #|ind_bodies mdecl|. induction n; [reflexivity|].
-        cbn. now rewrite IHn.
+        cbn. now rw IHn.
       * symmetry. apply subst_instance_two.
 
   (* T10. type_Case *)
@@ -387,13 +387,13 @@ Proof using All.
     assert (epctx : predctx@[u] = case_predicate_context ci.(ci_ind) mdecl idecl p@[u])
       by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p u).
     cbn [subst_instance subst_instance_constr].
-    rewrite subst_instance_mkApps map_app.
-    rewrite subst_instance_it_mkLambda_or_LetIn epctx.
+    rw subst_instance_mkApps map_app.
+    rw subst_instance_it_mkLambda_or_LetIn epctx.
     eapply type_Case.
     + exact isdecl.
-    + rewrite -epctx -subst_instance_app_ctx. exact (IHpret _ _ cu).
+    + rw -epctx -subst_instance_app_ctx. exact (IHpret _ _ cu).
     + specialize (IHc _ _ cu).
-      rewrite subst_instance_mkApps map_app in IHc. exact IHc.
+      rw subst_instance_mkApps map_app in IHc. exact IHc.
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
 
@@ -403,14 +403,14 @@ Proof using All.
     (* the conclusion type moves by the same two rewrites as the rule's sort
        premise, which is that type *)
     specialize (ihs _ _ cu). cbn in ihs.
-    rewrite subst_instance_subst in ihs. cbn in ihs.
-    rewrite subst_instance_rev subst_instance_two in ihs.
-    cbn. rewrite subst_instance_subst. cbn. rewrite subst_instance_rev.
-    rewrite subst_instance_two.
+    rw subst_instance_subst in ihs. cbn in ihs.
+    rw subst_instance_rev subst_instance_two in ihs.
+    cbn. rw subst_instance_subst. cbn. rw subst_instance_rev.
+    rw subst_instance_two.
     econstructor.
     + exact isdecl.
-    + specialize (ihc _ _ cu). rewrite subst_instance_mkApps in ihc. exact ihc.
-    + rewrite length_map. assumption.
+    + specialize (ihc _ _ cu). rw subst_instance_mkApps in ihc. exact ihc.
+    + rw length_map. assumption.
     + exact ihs.
 
   (* T12. type_Fix *)
@@ -419,7 +419,7 @@ Proof using All.
     + eapply type_Fix.
       * exact (wfl_su wfΓ cu).
       * eapply fix_guard_subst_instance; tea.
-      * rewrite nth_error_map hdecl //.
+      * rw nth_error_map hdecl //.
       * apply All_map. eapply All_impl; [exact hmfixt|].
         intros d Hd. unfold on_def_type in *.
         exact (lt_su (j := j_vass d.(dname) d.(dtype)) Hd cu).
@@ -427,13 +427,13 @@ Proof using All.
         intros d Hd. unfold on_def_body in *.
         pose proof (lt_su Hd cu) as h.
         cbn [j_term j_typ j_univ j_rel option_map] in h.
-        rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-        rewrite subst_instance_lift fix_context_length in h.
-        rewrite fix_context_length length_map. exact h.
-      * red. rewrite -wffix. unfold wf_fixpoint, wf_fixpoint_gen.
+        rw subst_instance_app_ctx fix_context_subst_instance in h.
+        rw subst_instance_lift fix_context_length in h.
+        rw fix_context_length length_map. exact h.
+      * red. rw -wffix. unfold wf_fixpoint, wf_fixpoint_gen.
         f_equal.
-        { rewrite forallb_map. solve_all. cbn. destruct (dbody x) => //. }
-        rewrite map_map_compose. now rewrite subst_instance_check_one_fix.
+        { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+        rw map_map_compose. now rw subst_instance_check_one_fix.
     + reflexivity.
 
   (* T13. type_CoFix *)
@@ -442,7 +442,7 @@ Proof using All.
     + eapply type_CoFix.
       * exact (wfl_su wfΓ cu).
       * eapply cofix_guard_subst_instance; tea.
-      * rewrite nth_error_map hdecl //.
+      * rw nth_error_map hdecl //.
       * apply All_map. eapply All_impl; [exact hmfixt|].
         intros d Hd. unfold on_def_type in *.
         exact (lt_su (j := j_vass d.(dname) d.(dtype)) Hd cu).
@@ -450,11 +450,11 @@ Proof using All.
         intros d Hd. unfold on_def_body in *.
         pose proof (lt_su Hd cu) as h.
         cbn [j_term j_typ j_univ j_rel option_map] in h.
-        rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-        rewrite subst_instance_lift fix_context_length in h.
-        rewrite fix_context_length length_map. exact h.
-      * red. rewrite -wfcofix. unfold wf_cofixpoint, wf_cofixpoint_gen.
-        rewrite map_map_compose. now rewrite subst_instance_check_one_cofix.
+        rw subst_instance_app_ctx fix_context_subst_instance in h.
+        rw subst_instance_lift fix_context_length in h.
+        rw fix_context_length length_map. exact h.
+      * red. rw -wfcofix. unfold wf_cofixpoint, wf_cofixpoint_gen.
+        rw map_map_compose. now rw subst_instance_check_one_cofix.
     + reflexivity.
 
   (* T14. type_Cumul *)
@@ -468,7 +468,7 @@ Proof using All.
   (* C1. cumul_Trans *)
   - intros Γ pb t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
     eapply cumul_Trans.
-    + rewrite on_free_vars_ctx_subst_instance. exact hclΓ.
+    + rw on_free_vars_ctx_subst_instance. exact hclΓ.
     + exact (ic1 _ _ cu).
     + exact (ic2 _ _ cu).
 
@@ -491,7 +491,7 @@ Proof using All.
      instantiated, and [subst_instance_two] composes the two instances,
      exactly as at [cumul_Const] below. *)
   - intros Γ pb i ui ui' mdecl idecl wfΓ hdecl cup cup' hcmp u univs cu.
-    cbn. rewrite subst_instance_two. eapply cumul_Ind.
+    cbn. rw subst_instance_two. eapply cumul_Ind.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -509,11 +509,11 @@ Proof using All.
     assert (e : (type_of_constructor mdecl cdecl (i, k) ui)@[u]
                 = type_of_constructor mdecl cdecl (i, k) ui@[u]).
     { unfold type_of_constructor; cbn.
-      rewrite subst_instance_subst. f_equal.
+      rw subst_instance_subst. f_equal.
       - unfold inds. generalize #|ind_bodies mdecl|. induction n; [reflexivity|].
-        cbn. now rewrite IHn.
+        cbn. now rw IHn.
       - apply subst_instance_two. }
-    cbn [subst_instance subst_instance_constr]. rewrite e. eapply cumul_Construct.
+    cbn [subst_instance subst_instance_constr]. rw e. eapply cumul_Construct.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -525,7 +525,7 @@ Proof using All.
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp u univs cu.
-    cbn. rewrite subst_instance_univ_super. eapply cumul_Sort.
+    cbn. rw subst_instance_univ_super. eapply cumul_Sort.
     + exact (wfl_su wfΓ cu).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
@@ -534,7 +534,7 @@ Proof using All.
 
   (* C8. cumul_Const *)
   - intros Γ pb c decl ui ui' wfΓ hdecl cup cup' hcmp u univs cu.
-    cbn. rewrite subst_instance_two. eapply cumul_Const.
+    cbn. rw subst_instance_two. eapply cumul_Const.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -546,7 +546,7 @@ Proof using All.
 
   (* C9. cumul_App *)
   - intros Γ pb t t' v v' na A B s hprod ihprod c1 ic1 c2 ic2 u univs cu.
-    cbn. rewrite subst_instance_subst. cbn. eapply cumul_App.
+    cbn. rw subst_instance_subst. cbn. eapply cumul_App.
     + exact (ihprod _ _ cu).
     + exact (ic1 _ _ cu).
     + exact (ic2 _ _ cu).
@@ -556,14 +556,14 @@ Proof using All.
            u univs cu.
     cbn. eapply cumul_Lambda; [exact eqna| |exact (ic1 _ _ cu)| |].
     + exact (lt_su (j := j_vass_s na ty s) X cu).
-    + specialize (ihcod _ _ cu). now rewrite subst_instance_cons in ihcod.
-    + specialize (ic2 _ _ cu). now rewrite subst_instance_cons in ic2.
+    + specialize (ihcod _ _ cu). now rw subst_instance_cons in ihcod.
+    + specialize (ic2 _ _ cu). now rw subst_instance_cons in ic2.
 
   (* C11. cumul_Prod *)
   - intros Γ pb na na' a a' b b' s1 s2 eqna X c1 ic1 c2 ic2 u univs cu.
-    cbn. rewrite product_subst_instance. eapply cumul_Prod; [exact eqna| |exact (ic1 _ _ cu)|].
+    cbn. rw product_subst_instance. eapply cumul_Prod; [exact eqna| |exact (ic1 _ _ cu)|].
     + exact (lt_su (j := j_vass_s na a s1) X cu).
-    + specialize (ic2 _ _ cu). now rewrite subst_instance_cons in ic2.
+    + specialize (ic2 _ _ cu). now rw subst_instance_cons in ic2.
 
   (* C12. cumul_LetIn *)
   - intros Γ pb na na' t t' ty ty' codom s s2 v v' eqna X c1 ic1 c2 ic2
@@ -571,8 +571,8 @@ Proof using All.
     cbn. eapply cumul_LetIn;
       [exact eqna| |exact (ic1 _ _ cu)|exact (ic2 _ _ cu)| |].
     + exact (lt_su (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X cu).
-    + specialize (ihcod _ _ cu). now rewrite subst_instance_cons in ihcod.
-    + specialize (ic3 _ _ cu). now rewrite subst_instance_cons in ic3.
+    + specialize (ihcod _ _ cu). now rw subst_instance_cons in ihcod.
+    + specialize (ic3 _ _ cu). now rw subst_instance_cons in ic3.
 
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
@@ -594,14 +594,14 @@ Proof using All.
     assert (epctx2 : predctx2@[u] = case_predicate_context ci.(ci_ind) mdecl idecl p'@[u])
       by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p' u).
     cbn [subst_instance subst_instance_constr].
-    rewrite subst_instance_mkApps map_app.
-    rewrite subst_instance_it_mkLambda_or_LetIn epctx.
+    rw subst_instance_mkApps map_app.
+    rw subst_instance_it_mkLambda_or_LetIn epctx.
     eapply cumul_Case.
     + exact isdecl.
-    + rewrite -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
+    + rw -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
-    + rewrite -epctx2 -subst_instance_app_ctx. exact (ihret' _ _ cu).
+    + rw -epctx2 -subst_instance_app_ctx. exact (ihret' _ _ cu).
     + exact (csc_su isdecl Hside' cu).
     + exact (cbt_su isdecl wfp2 Hbrty' cu).
     + (* cumul_predicate *)
@@ -615,10 +615,10 @@ Proof using All.
         apply eq_universe_subst_instance.
         now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
       * specialize (hpret.2 _ _ cu) as h.
-        rewrite subst_instance_app_ctx inst_case_predicate_context_subst_instance in h.
+        rw subst_instance_app_ctx inst_case_predicate_context_subst_instance in h.
         exact h.
     + specialize (ihcc _ _ cu).
-      rewrite subst_instance_mkApps map_app in ihcc. exact ihcc.
+      rw subst_instance_mkApps map_app in ihcc. exact ihcc.
     + (* cumul_branches *)
       unfold cumul_branches, cumul_branch in *.
       apply (All3_map_all _ brs brs' typs (map_branch (subst_instance u) id)
@@ -627,22 +627,22 @@ Proof using All.
       cbn. intros br br' ty [eqb hbod].
       split; [exact eqb|].
       specialize (hbod.2 _ _ cu) as h.
-      rewrite subst_instance_app_ctx inst_case_branch_context_subst_instance in h.
+      rw subst_instance_app_ctx inst_case_branch_context_subst_instance in h.
       exact h.
 
   (* C14. cumul_Proj *)
   - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args sp isdecl hlen hps ihps
       cc icc u univs cu.
     specialize (ihps _ _ cu). cbn in ihps.
-    rewrite subst_instance_subst in ihps. cbn in ihps.
-    rewrite subst_instance_rev subst_instance_two in ihps.
-    cbn. rewrite subst_instance_subst. cbn.
-    rewrite subst_instance_rev subst_instance_two.
+    rw subst_instance_subst in ihps. cbn in ihps.
+    rw subst_instance_rev subst_instance_two in ihps.
+    cbn. rw subst_instance_subst. cbn.
+    rw subst_instance_rev subst_instance_two.
     eapply cumul_Proj; tea.
-    + rewrite length_map. assumption.
+    + rw length_map. assumption.
     + (* the conclusion type's sort is [ihps], which [tea] has already used:
          it was moved by the same two rewrites the conclusion type is *)
-      specialize (icc _ _ cu). now rewrite subst_instance_mkApps in icc.
+      specialize (icc _ _ cu). now rw subst_instance_mkApps in icc.
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -650,7 +650,7 @@ Proof using All.
     cbn. change ((dtype decl)@[u])
       with (dtype (map_def (subst_instance u) (subst_instance u) decl)).
     eapply cumul_Fix.
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + exact (wfl_su wfΓ cu).
     + eapply fix_guard_subst_instance; tea.
     + eapply fix_guard_subst_instance; tea.
@@ -661,9 +661,9 @@ Proof using All.
       intros d Hd. unfold on_def_body in *.
       pose proof (lt_su Hd cu) as h.
       cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-      rewrite subst_instance_lift fix_context_length in h.
-      rewrite fix_context_length length_map. exact h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
     + apply All_map. eapply All_impl; [exact hty2|].
       intros d Hd. unfold on_def_type in *.
       exact (lt_su (j := j_vass d.(dname) d.(dtype)) Hd cu).
@@ -671,26 +671,26 @@ Proof using All.
       intros d Hd. unfold on_def_body in *.
       pose proof (lt_su Hd cu) as h.
       cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-      rewrite subst_instance_lift fix_context_length in h.
-      rewrite fix_context_length length_map. exact h.
-    + red. rewrite -wf1. unfold wf_fixpoint, wf_fixpoint_gen.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
+    + red. rw -wf1. unfold wf_fixpoint, wf_fixpoint_gen.
       f_equal.
-      { rewrite forallb_map. solve_all. cbn. destruct (dbody x) => //. }
-      rewrite map_map_compose. now rewrite subst_instance_check_one_fix.
-    + red. rewrite -wf2. unfold wf_fixpoint, wf_fixpoint_gen.
+      { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+      rw map_map_compose. now rw subst_instance_check_one_fix.
+    + red. rw -wf2. unfold wf_fixpoint, wf_fixpoint_gen.
       f_equal.
-      { rewrite forallb_map. solve_all. cbn. destruct (dbody x) => //. }
-      rewrite map_map_compose. now rewrite subst_instance_check_one_fix.
+      { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+      rw map_map_compose. now rw subst_instance_check_one_fix.
     + unfold cumul_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].
       cbn. intros d d' [s [cty [cbod [hrarg hname]]]].
       exists (subst_instance_sort u s). repeat split.
       * exact (cty.2 _ _ cu).
       * specialize (cbod.2 _ _ cu) as h.
-        rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-        rewrite subst_instance_lift fix_context_length in h.
-        rewrite fix_context_length length_map. exact h.
+        rw subst_instance_app_ctx fix_context_subst_instance in h.
+        rw subst_instance_lift fix_context_length in h.
+        rw fix_context_length length_map. exact h.
       * exact hrarg.
       * exact hname.
 
@@ -700,7 +700,7 @@ Proof using All.
     cbn. change ((dtype decl)@[u])
       with (dtype (map_def (subst_instance u) (subst_instance u) decl)).
     eapply cumul_CoFix.
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + exact (wfl_su wfΓ cu).
     + eapply cofix_guard_subst_instance; tea.
     + eapply cofix_guard_subst_instance; tea.
@@ -711,9 +711,9 @@ Proof using All.
       intros d Hd. unfold on_def_body in *.
       pose proof (lt_su Hd cu) as h.
       cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-      rewrite subst_instance_lift fix_context_length in h.
-      rewrite fix_context_length length_map. exact h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
     + apply All_map. eapply All_impl; [exact hty2|].
       intros d Hd. unfold on_def_type in *.
       exact (lt_su (j := j_vass d.(dname) d.(dtype)) Hd cu).
@@ -721,47 +721,47 @@ Proof using All.
       intros d Hd. unfold on_def_body in *.
       pose proof (lt_su Hd cu) as h.
       cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-      rewrite subst_instance_lift fix_context_length in h.
-      rewrite fix_context_length length_map. exact h.
-    + red. rewrite -wf1. unfold wf_cofixpoint, wf_cofixpoint_gen.
-      rewrite map_map_compose. now rewrite subst_instance_check_one_cofix.
-    + red. rewrite -wf2. unfold wf_cofixpoint, wf_cofixpoint_gen.
-      rewrite map_map_compose. now rewrite subst_instance_check_one_cofix.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
+    + red. rw -wf1. unfold wf_cofixpoint, wf_cofixpoint_gen.
+      rw map_map_compose. now rw subst_instance_check_one_cofix.
+    + red. rw -wf2. unfold wf_cofixpoint, wf_cofixpoint_gen.
+      rw map_map_compose. now rw subst_instance_check_one_cofix.
     + unfold cumul_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].
       cbn. intros d d' [s [cty [cbod [hrarg hname]]]].
       exists (subst_instance_sort u s). repeat split.
       * exact (cty.2 _ _ cu).
       * specialize (cbod.2 _ _ cu) as h.
-        rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-        rewrite subst_instance_lift fix_context_length in h.
-        rewrite fix_context_length length_map. exact h.
+        rw subst_instance_app_ctx fix_context_subst_instance in h.
+        rw subst_instance_lift fix_context_length in h.
+        rw fix_context_length length_map. exact h.
       * exact hrarg.
       * exact hname.
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sB X ht iht hB ihB ha iha u univs cu.
-    cbn. rewrite !subst_instance_subst. cbn. eapply cumul_beta.
+    cbn. rw !subst_instance_subst. cbn. eapply cumul_beta.
     + exact (lt_su (j := j_vass na A) X cu).
-    + specialize (iht _ _ cu). now rewrite subst_instance_cons in iht.
-    + specialize (ihB _ _ cu). now rewrite subst_instance_cons in ihB.
+    + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
+    + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
     + exact (iha _ _ cu).
 
   (* C18. cumul_zeta *)
   - intros Γ pb na A t a B sB X ht iht hB ihB u univs cu.
-    cbn. rewrite !subst_instance_subst. cbn. eapply cumul_zeta.
+    cbn. rw !subst_instance_subst. cbn. eapply cumul_zeta.
     + exact (lt_su (j := j_vdef na a A) X cu).
-    + specialize (iht _ _ cu). now rewrite subst_instance_cons in iht.
-    + specialize (ihB _ _ cu). now rewrite subst_instance_cons in ihB.
+    + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
+    + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
 
   (* C19. cumul_rel *)
   - intros Γ pb i body decl wfΓ hnth hbody u univs cu.
-    cbn. rewrite !subst_instance_lift.
+    cbn. rw !subst_instance_lift.
     eapply (cumul_rel _ _ _ _ i body@[u] (map_decl (subst_instance u) decl)).
     + exact (wfl_su wfΓ cu).
-    + rewrite /subst_instance /= /subst_instance_context /map_context nth_error_map hnth //.
-    + cbn. rewrite hbody //.
+    + rw /subst_instance /= /subst_instance_context /map_context nth_error_map hnth //.
+    + cbn. rw hbody //.
 
   (* C20. cumul_iota_rel *)
   - intros Γ pb ci mdecl idecl cnum ui args p ps brs br indices predctx ptm isdecl
@@ -773,21 +773,21 @@ Proof using All.
     assert (epctx : predctx@[u] = case_predicate_context ci.(ci_ind) mdecl idecl p@[u])
       by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p u).
     cbn [subst_instance subst_instance_constr].
-    rewrite !subst_instance_mkApps map_app.
-    cbn [List.map]. rewrite subst_instance_mkApps.
-    rewrite subst_instance_it_mkLambda_or_LetIn epctx.
-    rewrite iota_red_subst_instance.
+    rw !subst_instance_mkApps map_app.
+    cbn [List.map]. rw subst_instance_mkApps.
+    rw subst_instance_it_mkLambda_or_LetIn epctx.
+    rw iota_red_subst_instance.
     cbn [subst_instance subst_instance_constr].
     eapply cumul_iota_rel.
     + exact isdecl.
     + specialize (iht _ _ cu).
-      rewrite !subst_instance_mkApps map_app in iht. exact iht.
+      rw !subst_instance_mkApps map_app in iht. exact iht.
     + pose proof (is_relevant_su hrel cu) as hr'.
-      rewrite subst_instance_mkApps map_app in hr'. exact hr'.
-    + rewrite -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
+      rw subst_instance_mkApps map_app in hr'. exact hr'.
+    + rw -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
-    + rewrite nth_error_map hnth //.
+    + rw nth_error_map hnth //.
     + cbn. now len.
 
   (* C21. cumul_iota_irrel *)
@@ -800,17 +800,17 @@ Proof using All.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
     cbn [subst_instance subst_instance_constr].
-    rewrite !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
+    rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
     eapply cumul_fix.
-    + specialize (iht _ _ cu). now rewrite subst_instance_mkApps in iht.
-    + unfold unfold_fix. rewrite nth_error_map E.
+    + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
+    + unfold unfold_fix. rw nth_error_map E.
       cbn [option_map map_def rarg dbody].
-      now rewrite subst_instance_subst fix_subst_instance_subst.
+      now rw subst_instance_subst fix_subst_instance_subst.
     + unfold is_constructor in *.
       destruct (nth_error args (rarg d)) eqn:E2; [|discriminate].
-      rewrite nth_error_map E2. cbn [option_map].
-      now rewrite isConstruct_app_subst_instance.
-    + rewrite nth_error_map hnth //.
+      rw nth_error_map E2. cbn [option_map].
+      now rw isConstruct_app_subst_instance.
+    + rw nth_error_map hnth //.
     + exact (iharg _ _ cu).
     + exact (is_relevant_su hrel cu).
 
@@ -820,15 +820,15 @@ Proof using All.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
     cbn [subst_instance subst_instance_constr].
-    rewrite !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
+    rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
     eapply cumul_cofix_case.
     + specialize (iht _ _ cu).
       cbn [subst_instance subst_instance_constr] in iht.
-      rewrite subst_instance_mkApps in iht.
+      rw subst_instance_mkApps in iht.
       cbn [subst_instance subst_instance_constr] in iht. exact iht.
-    + unfold unfold_cofix. rewrite nth_error_map E.
+    + unfold unfold_cofix. rw nth_error_map E.
       cbn [option_map map_def rarg dbody].
-      now rewrite subst_instance_subst cofix_subst_instance_subst.
+      now rw subst_instance_subst cofix_subst_instance_subst.
 
   (* C24. cumul_cofix_proj *)
   - intros Γ pb pr mfix idx args narg fn T ht iht hunf u univs cu.
@@ -836,28 +836,28 @@ Proof using All.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
     cbn [subst_instance subst_instance_constr].
-    rewrite !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
+    rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
     eapply cumul_cofix_proj.
     + specialize (iht _ _ cu).
       cbn [subst_instance subst_instance_constr] in iht.
-      rewrite subst_instance_mkApps in iht.
+      rw subst_instance_mkApps in iht.
       cbn [subst_instance subst_instance_constr] in iht. exact iht.
-    + unfold unfold_cofix. rewrite nth_error_map E.
+    + unfold unfold_cofix. rw nth_error_map E.
       cbn [option_map map_def rarg dbody].
-      now rewrite subst_instance_subst cofix_subst_instance_subst.
+      now rw subst_instance_subst cofix_subst_instance_subst.
 
   (* C25. cumul_delta *)
   - intros Γ pb c decl body isdecl ui ht iht hbody u univs cu.
-    cbn. rewrite !subst_instance_two. eapply cumul_delta; tea.
-    + specialize (iht _ _ cu). cbn in iht. now rewrite subst_instance_two in iht.
+    cbn. rw !subst_instance_two. eapply cumul_delta; tea.
+    + specialize (iht _ _ cu). cbn in iht. now rw subst_instance_two in iht.
 
   (* C26. cumul_proj *)
   - intros Γ pb pr args ui arg T ht iht hnth u univs cu.
-    cbn. rewrite !subst_instance_mkApps /=.
+    cbn. rw !subst_instance_mkApps /=.
     eapply cumul_proj.
     + specialize (iht _ _ cu). cbn in iht.
-      rewrite subst_instance_mkApps in iht. exact iht.
-    + rewrite nth_error_map hnth //.
+      rw subst_instance_mkApps in iht. exact iht.
+    + rw nth_error_map hnth //.
 
   (* C27. cumul_PI *)
   - intros Γ pb t v A ht iht hu ihu hirr u univs cu.
@@ -873,19 +873,19 @@ Proof using All.
     + exact (iht _ _ cu).
     + exact (ihu _ _ cu).
     + specialize (ic _ _ cu).
-      rewrite subst_instance_cons in ic.
+      rw subst_instance_cons in ic.
       cbn [subst_instance subst_instance_constr] in ic.
-      rewrite !subst_instance_lift in ic. exact ic.
+      rw !subst_instance_lift in ic. exact ic.
 
   (* C29. cumul_η_record *)
   - intros Γ pb t v pr mdecl idecl cdecl pdecl univ args isdecl ind ht iht hu ihu
       nargs build_record get_proj c ic u univs cu.
-    rewrite subst_instance_mkApps /=.
+    rw subst_instance_mkApps /=.
     eapply cumul_η_record; tea.
-    + specialize (iht _ _ cu). rewrite subst_instance_mkApps /= in iht. exact iht.
-    + specialize (ihu _ _ cu). rewrite subst_instance_mkApps /= in ihu. exact ihu.
+    + specialize (iht _ _ cu). rw subst_instance_mkApps /= in iht. exact iht.
+    + specialize (ihu _ _ cu). rw subst_instance_mkApps /= in ihu. exact ihu.
     + specialize (ic _ _ cu).
-      rewrite !subst_instance_mkApps !map_app !map_mapi /= in ic. exact ic.
+      rw !subst_instance_mkApps !map_app !map_mapi /= in ic. exact ic.
 Qed.
 
 (** ** The convenient corollaries *)

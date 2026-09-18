@@ -46,7 +46,7 @@ Lemma arities_context_app_one l x :
   arities_context (l ++ [x]) =
   arities_context l ,, vass (mkBindAnn (nNamed x.(ind_name)) rel_of_Type) x.(ind_type).
 Proof.
-  unfold arities_context. rewrite !rev_map_spec map_app rev_app_distr. reflexivity.
+  unfold arities_context. rw !rev_map_spec map_app rev_app_distr. reflexivity.
 Qed.
 
 Section SubsletInds.
@@ -62,7 +62,7 @@ Lemma subslet_inds_gen {mind u} (l : list one_inductive_body) :
 Proof using wfΣ.
   induction l as [|x l IH] using rev_ind; intros hl.
   - constructor.
-  - rewrite length_app Nat.add_1_r inds_gen_S arities_context_app_one.
+  - rw length_app Nat.add_1_r inds_gen_S arities_context_app_one.
     (* [subst_instance] of a context is a map, so it commutes with the cons *)
     cbn [subst_instance subst_instance_context map_context map List.map snoc].
     constructor.
@@ -71,9 +71,9 @@ Proof using wfΣ.
     + (* the head: [tInd] at the last body, whose type is closed, so the
          substitution under it does nothing *)
       assert (hx : nth_error (l ++ [x]) #|l| = Some x).
-      { rewrite nth_error_app_ge // Nat.sub_diag //. }
+      { rw nth_error_app_ge // Nat.sub_diag //. }
       specialize (hl _ _ hx).
-      rewrite subst_closedn //.
+      rw subst_closedn //.
       exact (@type_closed cf Σ wfΣ [] _ _ hl).
 Qed.
 
@@ -85,7 +85,7 @@ Lemma subslet_inds {ind u mdecl idecl} :
     (subst_instance u (arities_context (ind_bodies mdecl))).
 Proof using wfΣ.
   intros isdecl cu.
-  rewrite inds_inds_gen. apply subslet_inds_gen.
+  rw inds_inds_gen. apply subslet_inds_gen.
   intros n x hn.
   eapply (type_Ind _ _ (mkInd (inductive_mind ind) n) u mdecl x).
   - constructor.
@@ -138,5 +138,5 @@ Proof.
   eapply (substitution (Γ := []) (Γ' := (arities_context (ind_bodies mdecl))@[u])
                        (s := inds (inductive_mind ind) u (ind_bodies mdecl)) (Δ := [])).
   - eapply subslet_inds; [apply isdecl|exact cu].
-  - now rewrite app_context_nil_l.
+  - now rw app_context_nil_l.
 Qed.

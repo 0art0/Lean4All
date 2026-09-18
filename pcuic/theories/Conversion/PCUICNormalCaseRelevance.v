@@ -20,7 +20,7 @@ Lemma inductive_relevance_declared {ind mdecl idecl} :
   inductive_relevance Σ ind = Some idecl.(ind_relevance).
 Proof.
   intro hd. unfold inductive_relevance.
-  rewrite (declared_inductive_lookup_gen (declared_inductive_to_gen (wfΣ := wfΣ) hd)). reflexivity.
+  rw (declared_inductive_lookup_gen (declared_inductive_to_gen (wfΣ := wfΣ) hd)). reflexivity.
 Qed.
 
 Lemma inductive_spine_sorting {Γ ind mdecl idecl u args} :
@@ -37,14 +37,14 @@ Proof.
   pose proof (typing_subst_instance_decl Σ [] _ _ _ (InductiveDecl mdecl) u
     wfΣ (proj1 hdg) har cu) as haru. cbn in haru.
   pose proof (weaken_ctx Γ wfΓ haru) as harΓ. cbn in harΓ.
-  rewrite (ind_type_arity hd) in harΓ.
+  rw (ind_type_arity hd) in harΓ.
   pose proof (it_mkProd_or_LetIn_wf_local _ _ _ _ harΓ) as wfΔ.
   destruct (it_mkProd_or_LetIn_body _ _ _ _ harΓ) as [T hs].
   pose proof (inversion_Sort_wf hs) as ws.
   destruct (ctx_inst_spine_subst wfΔ inst) as [sub sp].
   eapply type_arity_spine.
   - exact (type_Ind Σ Γ ind u mdecl idecl wfΓ hd cu).
-  - rewrite (ind_type_arity hd).
+  - rw (ind_type_arity hd).
     exact (arity_spine_it_mkProd_or_LetIn_sort ws sp).
 Qed.
 
@@ -58,7 +58,7 @@ Lemma case_inductive_relevance {Γ ci p ps mdecl idecl indices predctx} (r : rel
     * isSortRel s r.
 Proof.
   intros hd wfΓ hs hr. destruct hs.
-  rewrite (inductive_relevance_declared hd) in hr. inversion hr.
+  rw (inductive_relevance_declared hd) in hr. inversion hr.
   exists (idecl.(ind_sort)@[p.(puinst)]). split.
   - eapply inductive_spine_sorting; eassumption.
   - apply relevance_subst.

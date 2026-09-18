@@ -3,9 +3,10 @@
 `pcuic/theories/Conversion/PCUICNormal.v` is the new presentation, following
 section 4.1 and Figure 4 of [Consolidating Equality in a Proof Irrelevant
 Universe](https://inria.hal.science/hal-05688985v1/document).
-`PCUICAlgoConvHybrid.v` now uses this presentation for algorithmic conversion.
-`hybrid_coincidence` proves soundness and completeness under deep normalization,
-the stated telescope restrictions. Both record-telescope facts are proved.
+`PCUICAlgoConv.v` now uses this presentation for algorithmic conversion.
+`coincidence` proves soundness and completeness under deep normalization
+and the stated declaration-telescope restrictions. Both record-telescope facts
+are proved; cofix types may contain lets and require no extra shape assumption.
 Test consistency follows from uniqueness of normal forms; deep comparison
 correctness and type-constructor injectivity are also proved under the stated
 assumptions. Typing and conversion use universe equality. A certified executable
@@ -127,7 +128,7 @@ and that weak head reducts are unique. Test consistency is a corollary
 with no hypothesis (`irrelevant_case_test_consistent`).
 
 Two consequences are read off it in
-[`PCUICAlgoConvHybridInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v).
+[`PCUICAlgoConvInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvInversion.v).
 `toConv` no longer needs Property 1: the recorded domain normal forms relate
 the two telescopes of a spine, and re-indexing of sorts is uniqueness. And
 completeness of the deep comparison of types
@@ -147,7 +148,7 @@ presentation). The completeness proof takes the move as a parameter.
 Property 1 itself, `DeepTypeCtorInjStatement`, is then derived
 (`deep_type_ctor_inj`): two convertible weak head normal types normalize to
 comparator equal normal forms, whose shapes agree, and `toConv` relates
-their components. `hybrid_coincidence` no longer takes it.
+their components. `coincidence` no longer takes it.
 
 ## Local match decision
 
@@ -179,10 +180,17 @@ lemmas. None of these proofs uses `cumul_typing_gaps` or coincidence.
 `deep_cumulSpec0_sorting` goes further: induction on conversion sorts its
 comparison type, using binary normalization to recover recursive endpoint
 typings when needed. `deep_cumulSpec0_typing` then recovers both endpoint
-typings for every conversion. The active consumers use `CumulTypingStatement`,
-and the final assembly supplies this theorem without a gap hypothesis.
-The stronger spine records and `cumul_typing_gaps_of_deep` remain available
-for legacy consumers.
+typings for every conversion. The public `cumulSpec0_typing` theorem in
+[`PCUICCumulTyping.v`](pcuic/theories/PCUICCumulTyping.v) now uses this proof
+and takes only `wf Σ` and `DeepNormalizationIn Σ`. Its conversion and
+cumulativity aliases have the same premises.
+
+The obsolete `cumul_typing_gaps` and `deep_cumul_typing_gaps` records and
+their adapters have been removed. Shared helpers and the generic
+`CumulTypingStatement` interface live in `PCUICCumulTypingCore.v` to avoid
+circular imports below normalization. Final assembly and certified checking
+supply the proved endpoint theorem to generic consumers. Removing the old
+route does not establish its stronger spine-transport statements.
 
 [`PCUICNormalRecord.v`](pcuic/theories/Conversion/PCUICNormalRecord.v) derives
 `ctor_param_telescope` from the typed parameter substitution and the
@@ -191,25 +199,28 @@ restriction. `deep_record_proj_telescope` proves the field walk from
 `on_projections` under the existing let-free constructor restriction. It
 identifies each instantiated stored projection type with the constructor domain
 at the preceding projections, and proves the final record type. Both telescope
-facts are supplied internally to coincidence. `hybrid_sound_closed` exposes
+facts are supplied internally to coincidence. `sound_closed` exposes
 soundness separately and needs no cofix type-shape hypothesis.
 
 The public proof dependencies can be inspected after building:
 
 ```coq
+From MetaRocq.PCUIC Require Import PCUICCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import
-  PCUICNormalCumulTyping PCUICNormalRecord PCUICNormalDet PCUICAlgoConvHybridInversion.
+  PCUICNormalCumulTyping PCUICNormalRecord PCUICNormalDet PCUICAlgoConvInversion.
 Check @deep_fix_rhs.
 Check @deep_cofix_case_rhs.
 Check @deep_cofix_proj_rhs.
 Check @deep_conv_subst_proj.
 Check @deep_cumulSpec0_typing.
+Check @cumulSpec0_typing.
+Print Assumptions cumulSpec0_typing.
 Check @deep_record_proj_telescope.
-Check @hybrid_sound_closed.
-Check @hybrid_coincidence.
+Check @sound_closed.
+Check @coincidence.
 Check @deep_type_ctor_inj.
 Check @normal_derivation_det.
-Print Assumptions hybrid_coincidence.
+Print Assumptions coincidence.
 Print Assumptions deep_type_ctor_inj.
 Print Assumptions normal_derivation_det.
 ```
@@ -232,7 +243,7 @@ the declaration, and the singleton branch list fixes the branch. Thus raw
 step determinism needs neither deep-test correctness nor a normalization
 instance. The fixed declaration lookup separates irrelevant iota from
 ordinary case reduction. The proof reuses only syntax helpers from
-`PCUICNormalLegacy`, not its reduction theorems or relevance assumption.
+`PCUICWeakHead`, not its reduction theorems or relevance assumption.
 
 The additional premise `IrrelevantCaseTestConsistent` says that two
 deep tests of the same match give the same boolean result. It allows
@@ -278,7 +289,7 @@ distinguished `ProofUnit` declaration, are both lifted below (2026-09-17).
 from the let-free telescopes (`ind_telescope_let_free`,
 `ctor_args_let_free`) and Property 1 (`DeepTypeCtorInjStatement`). It
 assumes neither `DeepNormalizationIn` nor any distinguished declaration, and
-`hybrid_coincidence` no longer takes it as a hypothesis. (Since the neutral
+`coincidence` no longer takes it as a hypothesis. (Since the neutral
 judgment became type directed, the same statement is a corollary of
 uniqueness of normal forms with no hypothesis at all,
 `PCUICNormalDet.irrelevant_case_test_consistent`; the route below is kept.)
@@ -327,7 +338,7 @@ The metatheory now follows the non-cumulative choice used by Lean:
 - `type_Cumul` requires `cumulSpec0 typing Σ Γ Conv A B (tSort s)`.
 - `cumul_Cumul` also changes its assigned type through `Conv`.
 - `cumul_Sort` compares universes by equality for either legacy problem tag.
-- The ordinary and hybrid algorithmic rules use equality for sort comparison,
+- The ordinary and algorithmic rules use equality for sort comparison,
   assigned sorting levels, and the conversion from an inferred type to an
   expected type.
 
@@ -485,9 +496,9 @@ asserted. The optional legacy embedding now has an explicit relevant-iota
 bridge, since a raw step need not supply a typed parameter/index spine;
 active soundness proves its bridge from `type_Case` instead.
 
-## Hybrid algorithmic conversion
+## Algorithmic conversion
 
-[`PCUICAlgoConvHybrid.v`](pcuic/theories/Conversion/PCUICAlgoConvHybrid.v)
+[`PCUICAlgoConv.v`](pcuic/theories/Conversion/PCUICAlgoConv.v)
 defines four judgments: checking (`≤H↑`), comparison at weak-head normal
 forms (`≤H↓`), neutral inference (`~H↑`), and neutral inference with a
 weak-head-normal type (`~H↓`). Its main checking rule reduces the expected
@@ -508,18 +519,23 @@ forms of ordinary function or record terms. Neutral embedding checks the
 inferred type against the expected type with an explicit recursive
 algorithmic conversion premise, avoiding the legacy principality premise.
 
-`hybrid_red_typed` stores typed sequences of the new raw weak-head steps.
-It does not store declarative conversion witnesses. The hybrid judgments
+`red_typed` stores typed sequences of the new raw weak-head steps.
+It does not store declarative conversion witnesses. The judgments
 reuse the legacy module's generic spine/list machinery, but contain no legacy
 reduction or algorithmic conversion derivations. They are a relational
 specification of an algorithm, not yet an executable total conversion checker.
 
 ## Soundness and initial completeness proofs
 
+The progress notes below retain intermediate proof interfaces. The current
+assembled theorems are described in [PLAN.md](PLAN.md): endpoint typing and
+record telescopes are now supplied internally, and the old typing-gap records
+have been removed. References below to those gaps describe the earlier stages.
+
 ### Soundness through term normalization certificates (2026-09-15)
 
 This earlier assembly is
-[`hybrid_sound_from_normalization`](pcuic/theories/Conversion/PCUICAlgoConvHybridNormalization.v).
+[`sound_from_normalization`](pcuic/theories/Conversion/PCUICAlgoConvNormalization.v).
 It handles both `Conv` and `Cumul`, with these explicit premises:
 
 | Premise | Status |
@@ -545,10 +561,10 @@ concatenate the raw sequence with the target's normalization and use
 declarative conversions. Local test consistency is used precisely by this
 uniqueness argument.
 
-`hybrid_red_typed` already carries the two endpoint typings, so
-`hybrid_reduction_sound_from_normalization` discharges the reduction premise
+`red_typed` already carries the two endpoint typings, so
+`reduction_sound_from_normalization` discharges the reduction premise
 of the outer mutual proof. That proof now has the weaker interface
-`HybridReductionSound`; the original `HybridHeadSound` entry points remain
+`ReductionSound`; the original `HeadSound` entry points remain
 available as wrappers over the same algorithmic judgments and specification.
 
 This assembly does not require `beta_obligation`, product-path injectivity,
@@ -580,19 +596,19 @@ sortings of the remaining constructor body.
 
 ### Local head-step soundness route
 
-[`PCUICAlgoConvHybridSound.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridSound.v)
-proves `hybrid_impl_spec_all_of_red_sound` by mutual induction over all four
-judgments, for both `Conv` and `Cumul`. The original `hybrid_impl_spec_all`
-and `hybrid_impl_spec` entry points specialize it to local head-step
+[`PCUICAlgoConvSound.v`](pcuic/theories/Conversion/PCUICAlgoConvSound.v)
+proves `impl_spec_all_of_red_sound` by mutual induction over all four
+judgments, for both `Conv` and `Cumul`. The original `impl_spec_all`
+and `impl_spec` entry points specialize it to local head-step
 soundness. Their hypotheses remain explicit:
 
 - `wf Σ`;
-- `HybridHeadSound Σ`: each well-typed **raw** hybrid head step is a
+- `HeadSound Σ`: each well-typed **raw** head step is a
   declarative conversion at the same type;
 - `ctor_param_telescope` and `record_proj_telescope`, the two declaration
   facts needed to walk the record constructor's parameters and fields.
 
-[`PCUICAlgoConvHybridRecord.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridRecord.v)
+[`PCUICAlgoConvRecord.v`](pcuic/theories/Conversion/PCUICAlgoConvRecord.v)
 proves record-eta congruence from those two telescope facts. It derives
 inductive-spine inversion from the existing validity theorem and proves
 `prod_telescope_conv_spine`, including the let case. Application congruence
@@ -602,22 +618,22 @@ then uses the shared `cumul_spine_App` lemma. The former separate
 The shared `conv_spine` now has a `cs_let` constructor. It substitutes the
 let body without consuming an argument, carrying a comparison of that exact
 zeta redex and a sorting of the substituted type. The comparison uses the
-spine's parameter `R`, so hybrid spines check it recursively with the hybrid
-algorithm. It is not a declarative-conversion oracle. `hybrid_spine_let`
+spine's parameter `R`, so spines check it recursively with the 
+algorithm. It is not a declarative-conversion oracle. `spine_let`
 constructs this check from typing and a recursive reflexivity check of the
 substituted type. Its proof uses expansion at a literal sort, which needs no
 raw-step soundness. Spines may also stop at a let using `cs_nil`; their result
 type records whether the let was traversed.
 
-[`PCUICAlgoConvHybridReduction.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridReduction.v)
-proves `hybrid_head_sound_gen` by induction on **typing**, including
+[`PCUICAlgoConvReduction.v`](pcuic/theories/Conversion/PCUICAlgoConvReduction.v)
+proves `head_sound_gen` by induction on **typing**, including
 `type_Cumul`. In the irrelevant-case clause it converts the actual deep
 guard to the declarative guard and transports the case indices between the
 reduction data and the typing derivation. This establishes raw-step soundness
 at the assigned type, including types reached through conversion.
 
-The assembled `hybrid_sound_from_residues` theorem no longer takes
-`HybridHeadSound`. Besides `wf Σ`, its remaining premises are exactly:
+The assembled `sound_from_residues` theorem no longer takes
+`HeadSound`. Besides `wf Σ`, its remaining premises are exactly:
 
 | Premise | What remains to prove |
 |---|---|
@@ -628,8 +644,8 @@ The assembled `hybrid_sound_from_residues` theorem no longer takes
 | `record_proj_telescope` | The remaining constructor telescope has the instantiated projection types and ends at the record type. |
 
 The first three premises are now discharged together in
-[`PCUICAlgoConvHybridInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v)
-as `hybrid_head_sound_closed`: `DeepTypeComparisonSound` is the type part of
+[`PCUICAlgoConvInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvInversion.v)
+as `head_sound_closed`: `DeepTypeComparisonSound` is the type part of
 `normal_derivation_to_conv`, beta follows from `chain_tProd_inj_deep`, and the
 irrelevant iota residue, restated as `iota_irrel_indices_case` so that it also
 receives the match's own side conditions, is `iota_irrel_indices_case_deep`
@@ -641,7 +657,7 @@ No legacy algorithmic soundness, completeness or type-independence theorem
 is assumed for the new algorithm; declarative typing/conversion helpers are
 reused.
 
-[`PCUICAlgoConvHybridBeta.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridBeta.v)
+[`PCUICAlgoConvBeta.v`](pcuic/theories/Conversion/PCUICAlgoConvBeta.v)
 now proves the beta transport argument in full. `typed_cumul_path` is a
 dependent pair of an existing `PCUICSortRelevance.Chain` and
 `chain_target_sortings`, which supplies each edge's target typing at that
@@ -664,11 +680,11 @@ path and a codomain path in the original binder context. The helper
 `beta_of_component_paths` proves the transport from explicit component
 paths without an injectivity hypothesis.
 
-The new assemblies `hybrid_head_sound_from_product_paths` and
-`hybrid_sound_from_product_paths` use that proof instead of assuming
+The new assemblies `head_sound_from_product_paths` and
+`sound_from_product_paths` use that proof instead of assuming
 `beta_obligation`. Their remaining premises are product-path injectivity and
-the other five entries above. `hybrid_red_typed_beta` also produces the
-typed hybrid beta step from redex typing alone, under product-path
+the other five entries above. `red_typed_beta` also produces the
+typed beta step from redex typing alone, under product-path
 injectivity; reduct typing is no longer an extra input to this clause.
 
 The beta argument alone does not establish product-path injectivity.
@@ -701,7 +717,7 @@ without the legacy raw-soundness premise.
 
 ### Product paths from certified normalization (2026-09-15)
 
-[`PCUICAlgoConvHybridInjectivity.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInjectivity.v)
+[`PCUICAlgoConvInjectivity.v`](pcuic/theories/Conversion/PCUICAlgoConvInjectivity.v)
 proves `deep_typed_product_path_injectivity`. Each conversion edge is
 normalized at its own sort. `deep_chain_propagate` transports an invariant
 between the resulting type-constructor agreements, retaining a typed
@@ -722,7 +738,7 @@ interface, this proof has two explicit remaining premises:
   for context transport. The circular discharge recorded in `TO_REVIEW.md`
   section 1b remains unresolved.
 
-`hybrid_sound_from_deep_injectivity` assembles the result with beta and
+`sound_from_deep_injectivity` assembles the result with beta and
 structural soundness. It additionally retains `DeepTypeComparisonSound`,
 the irrelevant case-index obligation and the two record-telescope obligations.
 This removes the legacy raw-reduction dependency from the product-path
@@ -793,58 +809,58 @@ sorting levels. General dependent spines, nested eta, branches, fixpoints,
 and sorting-level alignment remain open. Equality of the outer `nfLambda`
 constructor alone does not discharge these obligations.
 
-[`PCUICAlgoConvHybridCase.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridCase.v)
+[`PCUICAlgoConvCase.v`](pcuic/theories/Conversion/PCUICAlgoConvCase.v)
 isolates two unproved properties of **deep type** normalization:
 `DeepTypeComparisonSound` (equal forms imply declarative conversion) and
 `DeepTypeComparisonComplete` (declarative conversion implies equal forms).
 They are definitions used as local hypotheses, not global axioms.
 
-- `hybrid_iota_irrel_spec` proves the new irrelevant-iota clause at its
+- `iota_irrel_spec` proves the new irrelevant-iota clause at its
   natural result type under the soundness property. It applies the actual
   declarative rule, including the branch-context lift and projection order.
   The auxiliary `irrelevant_case_spec_data` carries predicate/branch typing
   premises; deriving those from case typing is not silently assumed.
-- `hybrid_iota_irrel_atomic_spec` proves this clause when both guard types
+- `iota_irrel_atomic_spec` proves this clause when both guard types
   normalize to sorts or variables, using the proved atomic comparison
   theorem. It needs no general deep-comparison or head-step soundness
   hypothesis. The raw-step theorem above obtains the predicate/branch typing
   premises from its induction on typing, rather than assuming this auxiliary
   record for every case.
-- `hybrid_iota_irrel_head_spec` extends that local result to opaque constants
+- `iota_irrel_head_spec` extends that local result to opaque constants
   and unapplied inductive heads. `deep_red_type_comparison_sound` also lifts
   a comparison of reduced types back to their sources; the semantic
   regressions use it with the product clause to justify an irrelevant match
   whose guard types reduce to dependent products.
-- `hybrid_irrel_step_of_spec` derives the raw step from a declarative guard
+- `irrel_step_of_spec` derives the raw step from a declarative guard
   under the completeness property.
-- `hybrid_irrel_guard_false` rules out that declarative guard when the test
+- `irrel_guard_false` rules out that declarative guard when the test
   fails, under completeness. The operational no-step result is now proved
   separately by `deep_whnf_nostep`, under `wf Σ` and local deep-test
   consistency.
 - `decide_irrelevant_case_guard` decides the declarative guard from supplied
   finite normalization witnesses, conditionally on both properties.
 
-[`PCUICAlgoConvHybridComplete.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridComplete.v)
+[`PCUICAlgoConvComplete.v`](pcuic/theories/Conversion/PCUICAlgoConvComplete.v)
 starts the other direction with proof irrelevance, function eta at weak-head
 normal forms, re-indexing typed reductions, and expansion on either side.
-`hybrid_complete_iota_irrel` extends an algorithmic comparison of the reduct
+`complete_iota_irrel` extends an algorithmic comparison of the reduct
 to the original match when the declarative guard holds. It uses deep comparison
 completeness and the expansion lemma's raw-step soundness hypothesis; typing
 of the reduct remains an explicit premise pending subject reduction. These
-are completeness **clauses**, not a full `cumulSpec0 -> hybrid_conv_check`
+are completeness **clauses**, not a full `cumulSpec0 -> conv_check`
 theorem.
 
 The full theorem is in
-[`PCUICAlgoConvHybridCompleteness.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridCompleteness.v):
-`hybrid_complete` proves `cumulSpec0 -> hybrid_conv_check` by induction over
+[`PCUICAlgoConvCompleteness.v`](pcuic/theories/Conversion/PCUICAlgoConvCompleteness.v):
+`complete` proves `cumulSpec0 -> conv_check` by induction over
 the deep normalization derivation of the left side, following Lennon-Bertrand
 (FSCD 2025). It needs no separate reflexivity, symmetry or transitivity of
 the algorithm. The movement of match contexts along a predicate conversion is
 proved there (`case_contexts_conv`).
 
-[`PCUICAlgoConvHybridInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvHybridInversion.v)
+[`PCUICAlgoConvInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvInversion.v)
 proves the inversion properties 4 and 7 of that paper from normalization and
-states `hybrid_coincidence`, which pairs completeness with soundness. For this
+states `coincidence`, which pairs completeness with soundness. For this
 `DeepNormalizationIn` has a binary field, `deep_conv_normalization_in`: the two
 sides of a declarative conversion normalize to normal forms equal under
 `normal_form_eqb` (the artifact's `DeclToDn`). The converse direction, the
@@ -852,7 +868,7 @@ artifact's `toConv`, is proved as `normal_derivation_to_conv`: two derivations
 with equal normal forms have declaratively related subjects, in any context
 the left one is below, without Property 1 or uniqueness of types (see
 "Type-directed neutrals" below). The remaining
-hypotheses of `hybrid_coincidence` are named in `TO_REVIEW.md` (section 1-):
+hypotheses of `coincidence` are named in `TO_REVIEW.md` (section 1-):
 normalization, the typing gaps, and let-free and record telescopes; Property 1
 is derived (`deep_type_ctor_inj`). Uniqueness of
 types (`DeepTypeAgree`, `DeepProofAgree`) is proved in
@@ -869,15 +885,15 @@ they are not discharged by this axiom audit.
 ## Metatheory migration
 
 The previous weak-head presentation and its proofs have moved unchanged
-(apart from a status comment) to `PCUICNormalLegacy.v`. Existing algorithmic
+(apart from a status comment) to `PCUICWeakHead.v`. Existing algorithmic
 conversion and injectivity developments import that module explicitly. The
-new `PCUICAlgoConvHybrid*` modules are the active migration path; the old
+new `PCUICAlgoConv*` modules are the active migration path; the old
 proofs are not proofs about these new judgments.
 
 In particular, the next metatheory step must address:
 
 1. Discharge test consistency and the two record-telescope premises of
-   `hybrid_sound_from_normalization`. The original local head-step route
+   `sound_from_normalization`. The original local head-step route
    remains available with its separate beta, case-index and deep-comparison
    obligations. Subject reduction remains needed for completeness and total
    checking; typed-sequence soundness does not prove it.
@@ -892,9 +908,9 @@ In particular, the next metatheory step must address:
 4. Property 1 (`DeepTypeCtorInjStatement`) is derived from the binary
    field (`deep_type_ctor_inj`): the spines record their domain and
    codomain type normal forms and `toConv` does not use it. The remaining
-   hypotheses of `hybrid_coincidence` are normalization, the typing gaps
+   hypotheses of `coincidence` are normalization, the typing gaps
    and the let-free and record telescopes.
-   `HybridHeadSound` is proved as `hybrid_head_sound_closed`.
+   `HeadSound` is proved as `head_sound_closed`.
 5. Migration of progress, total checking, and the remaining injectivity
    consequences off the legacy presentation. The generic spine traverses
    lets now; older substitution lemmas restricted to assumption contexts
@@ -923,18 +939,18 @@ environment well-formedness and test-consistency premises. Further tests
 check recursive argument lookup through a let-bound type alias, independent
 of the function's own relevance, and missing-fixpoint lookup failure.
 
-`PCUICAlgoConvHybridTests.v` adds five checked examples: ordinary beta without
+`PCUICAlgoConvTests.v` adds five checked examples: ordinary beta without
 deep normalization, proof comparison before beta reduction, positive testing
 on a proof variable, a blocked beta-redex proof, and neutral comparison of two
 blocked matches without comparing their proof scrutinees as neutrals. These
 also use explicit typing data and recursive comparison premises.
 
-`PCUICAlgoConvHybridSoundTests.v` adds five semantic regressions: comparison
+`PCUICAlgoConvSoundTests.v` adds five semantic regressions: comparison
 of universe-equal atomic type outputs, function eta from deeply normalized
 variable bodies at a dependent codomain, erasure of a beta-redex proof,
 irrelevant iota on a proof variable with a variable guard normal form, and
 application congruence through a let-containing telescope. None takes
-`HybridHeadSound`, `DeepTypeComparisonSound`, or a record-telescope hypothesis.
+`HeadSound`, `DeepTypeComparisonSound`, or a record-telescope hypothesis.
 The match example supplies the explicit predicate and branch typing data.
 
 Six further semantic regressions cover opaque constants, an inductive guard
@@ -946,10 +962,10 @@ typing data, without general soundness assumptions or a normalization
 instance. The product and eta examples exercise the sorting constraints of
 the proved clauses explicitly.
 
-`PCUICAlgoConvHybridBetaTests.v` contains four regressions. An identity redex
+`PCUICAlgoConvBetaTests.v` contains four regressions. An identity redex
 changes both the argument's assigned domain and the result type; a beta
 result crosses two conversion steps with independent sorting indices; and
-an arbitrary assigned redex produces a typed hybrid step and its declarative
+an arbitrary assigned redex produces a typed step and its declarative
 conversion. The first two supply finite component conversions and need no
 injectivity assumption. The third explicitly assumes product-path
 injectivity, but does not assume typing of the contractum. The fourth uses
@@ -962,11 +978,11 @@ remain explicit.
 `PCUICAlgoConvSpineTests.v` checks leading, intermediate and trailing lets.
 The leading alias is consumed by declarative application congruence; the
 intermediate alias follows an argument substitution; the trailing alias is
-traversed by the actual hybrid comparison relation with no arguments left.
+traversed by the actual comparison relation with no arguments left.
 These tests construct zeta comparisons from typing, without normalization,
 injectivity or general soundness assumptions.
 
-`PCUICAlgoConvHybridNormalizationTests.v` checks typed beta reduction at an
+`PCUICAlgoConvNormalizationTests.v` checks typed beta reduction at an
 arbitrary assigned type, irrelevant-case reduction without the index-transport
 or comparator-soundness premises, the exact remaining premises of the `Cumul`
 assembly, and parameter extraction through a let-bound type alias. The first
@@ -991,7 +1007,7 @@ premises, which is why both checks are needed.
 The term-certificate soundness audit also checked the full signatures and
 `Print Assumptions` of `deep_normal_term_certificate`,
 `deep_whred_typed_sound`, `deep_ind_params_subslet`, and
-`hybrid_sound_from_normalization`, together with the new regressions. The
+`sound_from_normalization`, together with the new regressions. The
 assembly has exactly the five premises in the current table above, including
 ambient well-formedness and normalization. The global-axiom audit reports
 only the existing primitive-library and guard-checker assumptions.
@@ -1000,7 +1016,7 @@ After removing cumulativity, the full repository build passes with
 `opam exec --switch=rocq-dev -- make -k -j8 all`. A compiler audit checks the
 revised `type_Cumul`, `cumul_Cumul`, and `cumul_Sort` signatures, the
 `cumulSpec0_change_pb` proof, both conversion regressions, and
-`hybrid_sound_from_normalization`. The signature and global-assumption checks
+`sound_from_normalization`. The signature and global-assumption checks
 confirm that no new axiom or admission was introduced; the general
 `IrrelevantCaseTestConsistent` premise was explicit at that point and is
 proved since 2026-09-17.

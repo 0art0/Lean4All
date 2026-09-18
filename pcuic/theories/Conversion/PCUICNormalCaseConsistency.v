@@ -4,7 +4,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICLiftSubst PCUICTyping PCUICCumulativitySpec PCUICWeakeningTyp PCUICWfUniverses PCUICClosedTyp
   PCUICNormalCaseConversionTests PCUICNormalInjectivity PCUICNormalSound
-  PCUICNormalReduction PCUICNormal PCUICNormalFormEquality PCUICAlgoConvHybridCase
+  PCUICNormalReduction PCUICNormal PCUICNormalFormEquality PCUICAlgoConvCase
   PCUICNormalDet.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -38,12 +38,12 @@ Proof.
   pose (d := consistency_unit_data hd wfΓ T S b hT hb).
   assert (hg : irrelevant_case_guard d).
   { unfold irrelevant_case_guard.
-    rewrite /d consistency_unit_data_left consistency_unit_data_right.
+    rw /d consistency_unit_data_left consistency_unit_data_right.
     apply cumul_Refl. exact (consistency_unit_guard_typing hd wfΓ T S hT).1. }
-  pose proof (hybrid_iota_irrel_spec_guard d S (consistency_unit_spec_data T S b hT hb) hg) as hc.
+  pose proof (iota_irrel_spec_guard d S (consistency_unit_spec_data T S b hT hb) hg) as hc.
   assert (er : ic_reduct d = b).
-  { unfold d, ic_reduct. cbn. rewrite ?lift0_id ?subst_empty. reflexivity. }
-  rewrite er in hc.
+  { unfold d, ic_reduct. cbn. rw ?lift0_id ?subst_empty. reflexivity. }
+  rw er in hc.
   unfold case_result_type, case_predicate_term in hc.
   cbn in hc.
   eapply cumul_Cumul; [exact hc|exact hT|].
@@ -97,7 +97,7 @@ Proof.
   intros el hl hr hl' hr'.
   pose proof (irrelevant_case_context_unique d d') as ec.
   pose proof (irrelevant_case_right_unique d d') as er.
-  rewrite -ec -el in hl'. rewrite -ec -er in hr'.
+  rw -ec -el in hl'. rw -ec -er in hr'.
   apply normal_form_eqb_compat.
   - exact (deep_type_unique hl hl').1.
   - exact (deep_type_unique hr hr').1.

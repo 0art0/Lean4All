@@ -16,7 +16,9 @@ See [the implementation plan](../../PLAN.md) for the remaining work.
 
 The finite comparison functions compute from the supplied normal forms. Their
 correctness uses well-formedness, `DeepNormalizationIn` and the checked telescope
-restrictions. They do not require `CoFixTypesPiStatement`.
+restrictions. Soundness and completeness now use those same assumptions;
+`coincidence_checked_telescopes` takes the boolean declaration certificate.
+Cofixpoint type shape is derived from `wf_cofixpoint`, including lets.
 
 `compare_typed_terms` and `check_inferred_type` obtain normal forms from the
 computational fields of `DeepNormalizationIn`. They require a supplied normalizer;
@@ -30,7 +32,7 @@ Fix/cofix guards are an explicit supplied dependency. The caller provides
 and rejection; implementing a concrete guard procedure is outside the checker
 plan.
 
-These components do not replace the hybrid strategy: its intended machine uses
+These components do not replace the strategy: its intended machine uses
 ordinary weak-head comparison and deep normalization for the irrelevant-case
 test. That machine, type inference, and a concrete environment implementation
 remain to be implemented. `None` from `check_normalized_conversion` reports

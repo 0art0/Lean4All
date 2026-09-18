@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICCumulativitySpec PCUICEquality PCUICAlgoConv PCUICNormal PCUICNormalSound.
+  PCUICCumulativitySpec PCUICEquality PCUICConvCheck PCUICNormal PCUICNormalSound.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -37,6 +37,7 @@ Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
     whne Σ Γ A -> whne Σ Γ B ->
     cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
     deep_type_ctor_agree Σ Γ pb A B.
+Derive Signature for deep_type_ctor_agree.
 
 Definition DeepTypeCtorInjStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ pb A B s s' S,
@@ -132,7 +133,7 @@ Lemma certified_product_injectivity Γ pb X Y s
     (∑ sB, cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB)).
 Proof.
   intros eX eY hc. pose proof (certified_type_agreement _ _ _ _ _ hX hY hc) as h.
-  rewrite eX eY in h. now apply deep_product_agreement.
+  rw eX eY in h. now apply deep_product_agreement.
 Qed.
 
 Lemma certified_sort_injectivity Γ pb X Y s
@@ -142,7 +143,7 @@ Lemma certified_sort_injectivity Γ pb X Y s
   cumulSpec0 typing Σ Γ pb X Y (tSort s) -> compare_sort Σ pb u v.
 Proof.
   intros eX eY hc. pose proof (certified_type_agreement _ _ _ _ _ hX hY hc) as h.
-  rewrite eX eY in h. exact (deep_sort_agreement h).
+  rw eX eY in h. exact (deep_sort_agreement h).
 Qed.
 End CertifiedInjectivity.
 

@@ -256,19 +256,26 @@
 | [PCUICNormalInjectivity] | Type-constructor injectivity over the active normal forms, and agreement at certified reducts |
 | [PCUICNormalCaseRelevance] | Declared sort and relevance from a typed parameter/index spine; removes relevance-index transport from active soundness |
 | [PCUICNormalRelevance] | Universes cannot be proof-irrelevant, from active constructor injectivity without normalization or relevance exclusivity |
-| [PCUICNormalLegacy] | Previous weak-head presentation used by the existing metatheory |
-| [PCUICAlgoConvHybrid] | Algorithmic conversion using weak-head reduction and deep tests for irrelevant matches |
-| [PCUICAlgoConvHybridSound] | Conditional soundness of all four hybrid conversion judgments |
-| [PCUICAlgoConvHybridRecord] | Declared telescopes mapped to the shared let-aware spine; record eta from two declaration facts |
-| [PCUICAlgoConvHybridBeta] | Lambda generation using decorated `Chain` witnesses, and beta soundness and subject reduction from product-path injectivity |
-| [PCUICAlgoConvHybridReduction] | Raw-step soundness from explicit residues and assembled hybrid checking soundness |
-| [PCUICAlgoConvHybridInjectivity] | Product-path injectivity from deep certificates; certificate uniqueness from local test consistency; explicit specification-boundary debt |
-| [PCUICAlgoConvHybridCase] | Conditional connection between deep type tests and declarative irrelevant iota |
-| [PCUICAlgoConvHybridComplete] | Initial completeness clauses, expansion and algorithmic let traversal |
-| [PCUICAlgoConvSpineTests] | Leading, intermediate and trailing let regressions, including hybrid traversal |
+| [PCUICWeakHead] | Weak-head normal forms and reduction with relevance selectors, used by the construct-spine, injectivity and type-join proofs |
+| [PCUICConvCheck] | Typed reduction, the let-aware spine comparison and the type-directed checking judgments shared with conversion |
+| [PCUICConvCheckProps] | Inversion lemmas on the checking judgments |
+| [PCUICConvCheckSound] | Declarative counterparts of the checking judgments: symmetry, typed zeta, spine application and record eta |
+| [PCUICConvCheckSubst] | Substitution lemmas for the specification and the checking judgments |
+| [PCUICFixContext] | Fixpoint-context lemmas: declaration lookup, assumption count, well-formedness and cumulativity |
+| [PCUICConvStatements] | Named statements the conversion proofs take as hypotheses |
+| [PCUICValueShape] | Typing inversions, value shapes of non-neutral normal forms and elimination side conditions |
+| [PCUICWhnfTypeShape] | Shapes of weak-head normal types: sorts, products, applied inductives or neutrals |
+| [PCUICAlgoConv] | Algorithmic conversion using weak-head reduction and deep tests for irrelevant matches |
+| [PCUICAlgoConvSound] | Conditional soundness of all four conversion judgments |
+| [PCUICAlgoConvRecord] | Declared telescopes mapped to the shared let-aware spine; record eta from two declaration facts |
+| [PCUICAlgoConvBeta] | Lambda generation using decorated `Chain` witnesses, and beta soundness and subject reduction from product-path injectivity |
+| [PCUICAlgoConvReduction] | Raw-step soundness from explicit residues and assembled checking soundness |
+| [PCUICAlgoConvInjectivity] | Product-path injectivity from deep certificates; certificate uniqueness from local test consistency; explicit specification-boundary debt |
+| [PCUICAlgoConvCase] | Conditional connection between deep type tests and declarative irrelevant iota |
+| [PCUICAlgoConvComplete] | Initial completeness clauses, expansion and algorithmic let traversal |
+| [PCUICAlgoConvSpineTests] | Leading, intermediate and trailing let regressions, including traversal |
 | [PCUICSafelemmas] | Lemma-base for the safe checker                         |
 | [PCUICConvCumInversion] | Definition of the relation used as specification by the safe conversion function
-| [PCUICSN]          | Axiom of normalization                                  |
 
 [PCUICNormal]: ./Conversion/PCUICNormal.v
 [PCUICNormalForms]: ./Conversion/PCUICNormalForms.v
@@ -279,18 +286,25 @@
 [PCUICNormalInjectivity]: ./Conversion/PCUICNormalInjectivity.v
 [PCUICNormalCaseRelevance]: ./Conversion/PCUICNormalCaseRelevance.v
 [PCUICNormalRelevance]: ./Conversion/PCUICNormalRelevance.v
-[PCUICNormalLegacy]: ./Conversion/PCUICNormalLegacy.v
-[PCUICAlgoConvHybrid]: ./Conversion/PCUICAlgoConvHybrid.v
-[PCUICAlgoConvHybridSound]: ./Conversion/PCUICAlgoConvHybridSound.v
-[PCUICAlgoConvHybridRecord]: ./Conversion/PCUICAlgoConvHybridRecord.v
-[PCUICAlgoConvHybridBeta]: ./Conversion/PCUICAlgoConvHybridBeta.v
-[PCUICAlgoConvHybridReduction]: ./Conversion/PCUICAlgoConvHybridReduction.v
-[PCUICAlgoConvHybridInjectivity]: ./Conversion/PCUICAlgoConvHybridInjectivity.v
-[PCUICAlgoConvHybridCase]: ./Conversion/PCUICAlgoConvHybridCase.v
-[PCUICAlgoConvHybridComplete]: ./Conversion/PCUICAlgoConvHybridComplete.v
+[PCUICWeakHead]: ./Conversion/PCUICWeakHead.v
+[PCUICConvCheck]: ./Conversion/PCUICConvCheck.v
+[PCUICConvCheckProps]: ./Conversion/PCUICConvCheckProps.v
+[PCUICConvCheckSound]: ./Conversion/PCUICConvCheckSound.v
+[PCUICConvCheckSubst]: ./Conversion/PCUICConvCheckSubst.v
+[PCUICFixContext]: ./Conversion/PCUICFixContext.v
+[PCUICConvStatements]: ./Conversion/PCUICConvStatements.v
+[PCUICValueShape]: ./Conversion/PCUICValueShape.v
+[PCUICWhnfTypeShape]: ./Conversion/PCUICWhnfTypeShape.v
+[PCUICAlgoConv]: ./Conversion/PCUICAlgoConv.v
+[PCUICAlgoConvSound]: ./Conversion/PCUICAlgoConvSound.v
+[PCUICAlgoConvRecord]: ./Conversion/PCUICAlgoConvRecord.v
+[PCUICAlgoConvBeta]: ./Conversion/PCUICAlgoConvBeta.v
+[PCUICAlgoConvReduction]: ./Conversion/PCUICAlgoConvReduction.v
+[PCUICAlgoConvInjectivity]: ./Conversion/PCUICAlgoConvInjectivity.v
+[PCUICAlgoConvCase]: ./Conversion/PCUICAlgoConvCase.v
+[PCUICAlgoConvComplete]: ./Conversion/PCUICAlgoConvComplete.v
 [PCUICAlgoConvSpineTests]: ./Conversion/PCUICAlgoConvSpineTests.v
 [PCUICSafelemmas]: ./PCUICSafelemmas.v
-[PCUICSN]: ./PCUICSN.v
 [PCUICConvCumInversion]: ./PCUICConvCumInversion.v
 
 See [deep normalization](../../deep-normalization.md) for the new rules and
@@ -303,7 +317,6 @@ the proved lemmas, their assumptions, and the remaining metatheory.
 |--------------------|---------------------------------------------------------|
 | [PCUICCSubst]      | Definition of closed (capturing) substitution             |
 | [PCUICWcbvEval]    | Weak-head call-by-value evaluation strategy
-| [PCUICCanonicity]  | Lemmas around reduction and evaluation
 | [PCUICCumulProp]   | Definition and properties of the `cumul_prop` relation, relating two terms convertible up to type levels
 | [PCUICElimination] | Properties of the singleton elimination criterion for propositional inductive types
 | [PCUICExpandLets] | Expansion of let-bindings in constructor arguments
@@ -311,7 +324,6 @@ the proved lemmas, their assumptions, and the remaining metatheory.
 
 [PCUICCSubst]: ./PCUICCSubst.v
 [PCUICWcbvEval]: ./PCUICWcbvEval.v
-[PCUICCanonicity]: ./PCUICCanonicity.v
 [PCUICCumulProp]: ./PCUICCumulProp.v
 [PCUICElimination]: ./PCUICElimination.v
 [PCUICExpandLets]: ./PCUICExpandLets.v

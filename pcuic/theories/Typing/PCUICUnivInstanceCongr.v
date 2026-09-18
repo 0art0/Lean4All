@@ -93,7 +93,7 @@ Definition uic_pred (Γ : context) (t A : term) : Type :=
 
 Definition uic_cumul_pred (Γ : context) (pb : conv_pb) (t v A : term) : Type := unit.
 
-Notation uic_conj :=
+Abbreviation uic_conj :=
   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × uic_pred Γ' t T)%type) (only parsing).
 
 (* ------------------------------------------------------------------------ *)
@@ -155,7 +155,7 @@ Proof using All.
 Qed.
 
 (** [Sort.super] is monotone; a local copy, since [compare_sort_super] lives
-    in PCUICCumulTyping.v, downstream of this file. *)
+    in PCUICCumulTypingCore.v, downstream of this file. *)
 Lemma cmp_sort_super {s s' φ} :
   compare_sort φ Conv s s' -> compare_sort φ Conv (Sort.super s) (Sort.super s').
 Proof using Type.
@@ -209,7 +209,7 @@ Proof using All.
   - now eapply subst_instance_wf_predicate.
   - destruct Σ as [Σ0 φ]; cbn in *.
     eapply (consistent_ext_trans Σ0 φ univs); tea.
-  - rewrite -subst_instance_case_predicate_context -subst_instance_app_ctx.
+  - rw -subst_instance_case_predicate_context -subst_instance_app_ctx.
     exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfpctx)).
   - now eapply is_allowed_elimination_subst_instance.
   - now apply relevance_subst.
@@ -223,10 +223,10 @@ Proof using All.
                         (ind_params mdecl ,,, ind_indices idecl : context)))
                  = List.rev (subst_instance (subst_instance u p.(puinst))
                         (ind_params mdecl ,,, ind_indices idecl : context))).
-    { rewrite -rev_subst_instance. now rewrite subst_instance_two_context. }
-    rewrite map_app etel in cc.
+    { rw -rev_subst_instance. now rw subst_instance_two_context. }
+    rw map_app etel in cc.
     exact cc.
-  - match goal with h : pindices p = indices |- _ => by rewrite /= h end.
+  - match goal with h : pindices p = indices |- _ => by rw /= h end.
 Qed.
 
 Lemma cbt_ui {Γ ci p ps mdecl idecl brs u univs} :
@@ -249,17 +249,17 @@ Proof using All.
   destruct Hbrty as [wfbrs Hbrs].
   econstructor.
   - now eapply subst_instance_wf_branches.
-  - rewrite -{1}(map_id idecl.(ind_ctors)).
+  - rw -{1}(map_id idecl.(ind_ctors)).
     eapply All2i_map, (All2i_impl Hbrs).
     cbn -[case_branch_type case_branch_context case_predicate_context
           it_mkLambda_or_LetIn].
     intros i cdecl br (eqbctx & wfbrctx & hbod & hbty).
     split; [exact eqbctx|].
-    rewrite -subst_instance_case_predicate_context.
-    rewrite (subst_instance_case_branch_type (Σ := Σ) u ci mdecl idecl p
+    rw -subst_instance_case_predicate_context.
+    rw (subst_instance_case_branch_type (Σ := Σ) u ci mdecl idecl p
                (case_predicate_context ci.(ci_ind) mdecl idecl p) br i cdecl).
     cbn [map_pair fst snd].
-    rewrite -subst_instance_app_ctx.
+    rw -subst_instance_app_ctx.
     split; [exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfbrctx))|].
     split.
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hbod.1).
@@ -282,7 +282,7 @@ Proof using All.
   induction X0 using All_local_env_ind1; [split; constructor|].
   destruct IHX0 as [w ih].
   set (Σ' := (Σ.1, univs)) in *.
-  rewrite !subst_instance_cons. split.
+  rw !subst_instance_cons. split.
   { apply All_local_env_snoc; [exact w|]. exact (lt_ui (lt_fst X) cu). }
   constructor; [exact ih|].
   destruct decl as [na [b|] ty]; cbn in X |- *; rename X into hj.
@@ -338,18 +338,18 @@ Qed.
 Lemma wf_fixpoint_ui {Σ0 : global_env} {mfix u} :
   wf_fixpoint Σ0 mfix -> wf_fixpoint Σ0 mfix@[u].
 Proof using Type.
-  intro h. red. rewrite -h. unfold wf_fixpoint, wf_fixpoint_gen.
+  intro h. red. rw -h. unfold wf_fixpoint, wf_fixpoint_gen.
   cbn. f_equal.
-  { rewrite forallb_map. apply forallb_ext.
+  { rw forallb_map. apply forallb_ext.
     intro d. cbn. destruct (dbody d) => //. }
-  rewrite map_map_compose. now rewrite subst_instance_check_one_fix.
+  rw map_map_compose. now rw subst_instance_check_one_fix.
 Qed.
 
 Lemma wf_cofixpoint_ui {Σ0 : global_env} {mfix u} :
   wf_cofixpoint Σ0 mfix -> wf_cofixpoint Σ0 mfix@[u].
 Proof using Type.
-  intro h. red. rewrite -h. unfold wf_cofixpoint, wf_cofixpoint_gen.
-  cbn. rewrite map_map_compose. now rewrite subst_instance_check_one_cofix.
+  intro h. red. rw -h. unfold wf_cofixpoint, wf_cofixpoint_gen.
+  cbn. rw map_map_compose. now rw subst_instance_check_one_cofix.
 Qed.
 
 Section FixPremises.
@@ -383,16 +383,16 @@ Proof using All.
   intros wfx H. destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
   assert (wfl' : wf_local (Σ.1, univs) (Γ@[u'] ,,, fix_context mfix@[u'])).
   { pose proof (h := wf_local_subst_instance (wfΣ := wfΣ) cu' (wfl_fst wfx)).
-    now rewrite subst_instance_app_ctx fix_context_subst_instance in h. }
+    now rw subst_instance_app_ctx fix_context_subst_instance in h. }
   destruct (context_cumulativity_wf_local (Ξ := fix_context mfix@[u'])
               hctx w wfl') as [wx hx].
   apply All_map. eapply All_impl; [exact H|].
   intros d Hd. unfold on_def_body in *.
   pose proof (h := lt_ui (lt_fst Hd) cu').
   cbn [j_term j_typ j_univ j_rel option_map] in h.
-  rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-  rewrite subst_instance_lift fix_context_length in h.
-  rewrite fix_context_length length_map.
+  rw subst_instance_app_ctx fix_context_subst_instance in h.
+  rw subst_instance_lift fix_context_length in h.
+  rw fix_context_length length_map.
   eapply lift_typing_impl; [exact h|].
   intros t T ht. exact (context_cumulativity_typing hx wx ht).
 Qed.
@@ -418,7 +418,7 @@ Proof using All.
      while the goal is at [tSort (Sort.super s@[u])]; the two are equal sorts,
      so [cumul_Cumul] over a second [cumul_Sort] moves the type index. *)
   - intros Γ s wfΓ ws u u' univs cu cu' hcmp.
-    cbn. rewrite subst_instance_univ_super.
+    cbn. rw subst_instance_univ_super.
     pose proof (wfl := wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
     assert (wsu : wf_sort (Σ.1, univs) s@[u])
       by (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1).
@@ -433,13 +433,13 @@ Proof using All.
   (* T3. type_Prod.  [cumul_Prod] at [s1@[u]] and [s2@[u]]; the conclusion
      type matches by [product_subst_instance]. *)
   - intros Γ na A B s1 s2 X hB ihB u u' univs cu cu' hcmp.
-    cbn. rewrite product_subst_instance.
+    cbn. rw product_subst_instance.
     eapply cumul_Prod.
     + reflexivity.
     + exact (lt_ui (j := j_vass_s na A s1) (lt_fst X) cu).
     + exact (lt_univ_pred (s := s1) X _ _ _ cu cu' hcmp).
     + specialize (ihB _ _ _ cu cu' hcmp).
-      now rewrite subst_instance_cons in ihB.
+      now rw subst_instance_cons in ihB.
   (* T4. type_Lambda.  [cumul_Lambda] is sort-pinned where [type_Lambda] is
      not, so the sort is read off the existential the judgement stores. *)
   - intros Γ na A t B X ht iht u u' univs cu cu' hcmp.
@@ -452,9 +452,9 @@ Proof using All.
     + exact (lt_ui (j := j_vass_s na A sA) (lt_fst Xs) cu).
     + exact (lt_univ_pred (s := sA) Xs _ _ _ cu cu' hcmp).
     + pose proof (typing_subst_instance (wfΣ := wfΣ) cu hBs) as hBu.
-      rewrite subst_instance_cons in hBu. exact hBu.
+      rw subst_instance_cons in hBu. exact hBu.
     + specialize (iht _ _ _ cu cu' hcmp).
-      now rewrite subst_instance_cons in iht.
+      now rw subst_instance_cons in iht.
   (* T5. type_LetIn.  Same sort-pinning as T4, plus the body's own congruence. *)
   - intros Γ na b B t A X ht iht u u' univs cu cu' hcmp.
     destruct X as [hb (sB & hB & _ & rB)].
@@ -468,13 +468,13 @@ Proof using All.
     + exact (hb.2 _ _ _ cu cu' hcmp).
     + exact (lt_univ_pred (s := sB) Xs _ _ _ cu cu' hcmp).
     + pose proof (typing_subst_instance (wfΣ := wfΣ) cu hAs) as hAu.
-      rewrite subst_instance_cons in hAu. exact hAu.
+      rw subst_instance_cons in hAu. exact hAu.
     + specialize (iht _ _ _ cu cu' hcmp).
-      now rewrite subst_instance_cons in iht.
+      now rw subst_instance_cons in iht.
   (* T6. type_App.  [cumul_App] carries the same paranoid premise as
      [type_App], and the conclusion type matches by [subst_instance_subst]. *)
   - intros Γ t na A B s v hty ihty ht iht hv ihv u u' univs cu cu' hcmp.
-    cbn. rewrite subst_instance_subst. cbn.
+    cbn. rw subst_instance_subst. cbn.
     eapply cumul_App.
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hty).
     + exact (iht _ _ _ cu cu' hcmp).
@@ -482,7 +482,7 @@ Proof using All.
   (* T7. type_Const.  This is [cumul_Const] itself, at the two composed
      instances; [subst_instance_two] identifies the conclusion types. *)
   - intros Γ cst ui decl wfΓ isdecl hcons u u' univs cu cu' hcmp.
-    cbn. rewrite subst_instance_two.
+    cbn. rw subst_instance_two.
     eapply cumul_Const.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
     + exact isdecl.
@@ -495,7 +495,7 @@ Proof using All.
      its conclusion type is the declaration's [ind_type] at the instance, and
      [subst_instance_two] identifies it with the goal's. *)
   - intros Γ ind ui mdecl idecl wfΓ isdecl hcons u u' univs cu cu' hcmp.
-    cbn. rewrite subst_instance_two.
+    cbn. rw subst_instance_two.
     assert (hc : consistent_instance_ext (Σ.1, univs) mdecl.(ind_universes) ui@[u]).
     { destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea. }
     assert (hc' : consistent_instance_ext (Σ.1, univs) mdecl.(ind_universes) ui@[u']).
@@ -513,9 +513,9 @@ Proof using All.
     assert (e : (type_of_constructor mdecl cdecl (ind, i) ui)@[u]
                 = type_of_constructor mdecl cdecl (ind, i) ui@[u]).
     { unfold type_of_constructor; cbn.
-      now rewrite subst_instance_subst subst_instance_two
+      now rw subst_instance_subst subst_instance_two
         [(inds _ _ _)@[u]]subst_instance_inds. }
-    cbn [subst_instance subst_instance_constr]. rewrite e.
+    cbn [subst_instance subst_instance_constr]. rw e.
     eapply (cumul_Construct _ _ _ _ ind i ui@[u] ui@[u']); tea.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
     + now eapply subst_equal_inst_inst; [tc|].
@@ -537,8 +537,8 @@ Proof using All.
     assert (epctx : predctx@[u] = case_predicate_context ci.(ci_ind) mdecl idecl p@[u])
       by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p u).
     cbn [subst_instance subst_instance_constr].
-    rewrite subst_instance_mkApps map_app.
-    rewrite subst_instance_it_mkLambda_or_LetIn epctx.
+    rw subst_instance_mkApps map_app.
+    rw subst_instance_it_mkLambda_or_LetIn epctx.
     (* The parameters, out of the [ctx_inst]. *)
     destruct (all3_of_all (f := subst_instance u) (g := subst_instance u')
                 (Q := fun t t' T => @cumulSpec0 cf typing (Σ.1, univs) Γ@[u] Conv t t' T)
@@ -558,9 +558,9 @@ Proof using All.
                 Hbrs
                 ltac:(intros i cdecl br (eqbctx & wfbrctx & hbod & hbty);
                       pose proof (hb := hbod.2 _ _ _ cu cu' hcmp);
-                      rewrite case_branch_type_fst in hb;
-                      rewrite (case_branch_context_eq eqbctx) in hb;
-                      rewrite subst_instance_app_ctx
+                      rw case_branch_type_fst in hb;
+                      rw (case_branch_context_eq eqbctx) in hb;
+                      rw subst_instance_app_ctx
                               inst_case_branch_context_subst_instance in hb;
                       eexists; split; [reflexivity|exact hb]))
       as [btys hbtys].
@@ -579,7 +579,7 @@ Proof using All.
     pose proof (Hside_u' := csc_ui isdecl Hside cu').
     pose proof (Hbrty_u' := cbt_ui isdecl wfp Hbrty cu').
     pose proof (Hpret_u' := typing_subst_instance (wfΣ := wfΣ) cu' Hpret).
-    rewrite subst_instance_app_ctx epctx' in Hpret_u'.
+    rw subst_instance_app_ctx epctx' in Hpret_u'.
     pose proof (Hside_u'0 := Hside_u').
     destruct Hside_u'0
       as [eq_npars_u wfp_u cup_u wfpctx_u conv_pctx_u isallowed_u Her_u
@@ -587,7 +587,7 @@ Proof using All.
     destruct (context_cumulativity_wf_local hctxu wu wfpctx_u) as [wu' hctxu'].
     eapply cumul_Case.
     + exact isdecl.
-    + rewrite -epctx -subst_instance_app_ctx.
+    + rw -epctx -subst_instance_app_ctx.
       exact (typing_subst_instance (wfΣ := wfΣ) cu Hpret).
     + exact (csc_ui isdecl Hside cu).
     + exact (cbt_ui isdecl wfp Hbrty cu).
@@ -599,16 +599,16 @@ Proof using All.
       * now eapply subst_equal_inst_inst; [tc|].
       * reflexivity.
       * pose proof (h := IHpret _ _ _ cu cu' hcmp).
-        rewrite subst_instance_app_ctx epctx in h.
+        rw subst_instance_app_ctx epctx in h.
         assert (cp' : eq_context_upto_names (p@[u]).(pcontext)
                         (ind_predicate_context ci.(ci_ind) mdecl idecl))
           by exact conv_pctx.
         assert (e2 : case_predicate_context ci.(ci_ind) mdecl idecl p@[u]
                      = inst_case_predicate_context p@[u])
           by exact (case_predicate_context_eq cp').
-        rewrite e2 in h. exact h.
+        rw e2 in h. exact h.
     + specialize (IHc _ _ _ cu cu' hcmp).
-      rewrite subst_instance_mkApps map_app in IHc. exact IHc.
+      rw subst_instance_mkApps map_app in IHc. exact IHc.
     + exact hbtys.
 
   (* T11. type_Proj.  [cumul_Proj]; the projection type moves by
@@ -620,13 +620,13 @@ Proof using All.
     assert (e : (c :: List.rev args)@[u] = c@[u] :: List.rev (args@[u]))
       by (cbn; f_equal; apply map_rev).
     pose proof (hspu := typing_subst_instance (wfΣ := wfΣ) cu hs).
-    cbn in hspu. rewrite subst_instance_subst subst_instance_two e in hspu.
-    cbn. rewrite subst_instance_subst subst_instance_two.
-    rewrite e.
+    cbn in hspu. rw subst_instance_subst subst_instance_two e in hspu.
+    cbn. rw subst_instance_subst subst_instance_two.
+    rw e.
     eapply cumul_Proj; tea.
-    + rewrite map_length //.
+    + rw length_map //.
     + specialize (ihc _ _ _ cu cu' hcmp).
-      now rewrite subst_instance_mkApps /= in ihc.
+      now rw subst_instance_mkApps /= in ihc.
   (* T12. type_Fix.  [cumul_Fix] types both mfixpoints in [Γ@[u]]; the
      right-hand premises come from [on_def_type_ui] / [on_def_body_ui], and
      the guard for the right-hand mfixpoint from [guard_context_cumulativity]
@@ -638,7 +638,7 @@ Proof using All.
     change ((dtype decl)@[u])
       with (dtype (map_def (subst_instance u) (subst_instance u) decl)).
     eapply cumul_Fix.
-    + rewrite nth_error_map hdecl //.
+    + rw nth_error_map hdecl //.
     + exact w.
     + eapply fix_guard_subst_instance; tea.
     + eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|].
@@ -650,9 +650,9 @@ Proof using All.
       intros d Hd. unfold on_def_body in *.
       pose proof (h := lt_ui (lt_fst Hd) cu).
       cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-      rewrite subst_instance_lift fix_context_length in h.
-      rewrite fix_context_length length_map. exact h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
     + exact (on_def_type_ui cu cu' hcmp wfΓ hmfixt).
     + exact (on_def_body_ui cu cu' hcmp wfΓ wffixctx hmfixb).
     + exact (wf_fixpoint_ui wffix).
@@ -665,9 +665,9 @@ Proof using All.
       { exact (hdt.2 _ _ _ cu cu' hcmp). }
       { pose proof (hb := lt_term_pred Hdb _ _ _ cu cu' hcmp).
         cbn in hb.
-        rewrite subst_instance_app_ctx fix_context_subst_instance in hb.
-        rewrite subst_instance_lift fix_context_length in hb.
-        rewrite fix_context_length length_map. exact hb. }
+        rw subst_instance_app_ctx fix_context_subst_instance in hb.
+        rw subst_instance_lift fix_context_length in hb.
+        rw fix_context_length length_map. exact hb. }
   (* T13. type_CoFix.  [cumul_CoFix] types both mfixpoints in [Γ@[u]]; the
      right-hand premises come from [on_def_type_ui] / [on_def_body_ui], and
      the guard for the right-hand mfixpoint from [guard_context_cumulativity]
@@ -679,7 +679,7 @@ Proof using All.
     change ((dtype decl)@[u])
       with (dtype (map_def (subst_instance u) (subst_instance u) decl)).
     eapply cumul_CoFix.
-    + rewrite nth_error_map hdecl //.
+    + rw nth_error_map hdecl //.
     + exact w.
     + eapply cofix_guard_subst_instance; tea.
     + eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|].
@@ -691,9 +691,9 @@ Proof using All.
       intros d Hd. unfold on_def_body in *.
       pose proof (h := lt_ui (lt_fst Hd) cu).
       cbn [j_term j_typ j_univ j_rel option_map] in h.
-      rewrite subst_instance_app_ctx fix_context_subst_instance in h.
-      rewrite subst_instance_lift fix_context_length in h.
-      rewrite fix_context_length length_map. exact h.
+      rw subst_instance_app_ctx fix_context_subst_instance in h.
+      rw subst_instance_lift fix_context_length in h.
+      rw fix_context_length length_map. exact h.
     + exact (on_def_type_ui cu cu' hcmp wfΓ hmfixt).
     + exact (on_def_body_ui cu cu' hcmp wfΓ wffixctx hmfixb).
     + exact (wf_cofixpoint_ui wffix).
@@ -706,9 +706,9 @@ Proof using All.
       { exact (hdt.2 _ _ _ cu cu' hcmp). }
       { pose proof (hb := lt_term_pred Hdb _ _ _ cu cu' hcmp).
         cbn in hb.
-        rewrite subst_instance_app_ctx fix_context_subst_instance in hb.
-        rewrite subst_instance_lift fix_context_length in hb.
-        rewrite fix_context_length length_map. exact hb. }
+        rw subst_instance_app_ctx fix_context_subst_instance in hb.
+        rw subst_instance_lift fix_context_length in hb.
+        rw fix_context_length length_map. exact hb. }
   (* T14. type_Cumul.  The nested conversion derivation is moved by
      [cumulSpec0_subst_instance], not by an induction hypothesis; this is why
      the conversion motive of this induction can be [unit]. *)

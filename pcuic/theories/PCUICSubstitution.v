@@ -61,7 +61,7 @@ Proof using wfΣ.
   { epose proof (subslet_well_subst (Δ := []) hs) as h.
     cbn in h. specialize (h wfΓ).
     eapply well_subst_ext; [exact h|exact (Upn_0 _)]. }
-  rewrite subst_context0_inst_context.
+  rw subst_context0_inst_context.
   exact (inst_wf_local (Γ := Γ ,,, Γ') (Ξ := Δ) wf wfΓ hσ).
 Qed.
 
@@ -73,7 +73,7 @@ Lemma substitution_prop {Γ Γ' Δ s t T} :
   Σ ;;; Γ ,,, subst_context s 0 Δ |- subst s #|Δ| t : subst s #|Δ| T.
 Proof using wfΣ.
   intros hs wf ht.
-  rewrite !subst_inst.
+  rw !subst_inst.
   eapply type_inst; [exact wf| |exact ht].
   now eapply subslet_well_subst.
 Qed.
@@ -174,7 +174,7 @@ Lemma substitution_cumulSpec0 {Γ Γ' Δ s pb M N A} :
     (subst s #|Δ| M) (subst s #|Δ| N) (subst s #|Δ| A).
 Proof using wfΣ.
   intros hs wf h.
-  rewrite !subst_inst.
+  rw !subst_inst.
   eapply cumulSpec0_inst; [| |exact (wf_local_closed_context wf)|exact h].
   - eapply substitution_wf_local; [exact hs|exact wf].
   - eapply subslet_well_subst; [exact hs|].

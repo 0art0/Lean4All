@@ -52,6 +52,7 @@ Inductive subslet {cf:checker_flags} Σ (Γ : context) : list term -> context ->
     Σ ;;; Γ |- subst0 s t : subst0 s T ->
     subslet Σ Γ (subst0 s t :: s) (Δ ,, vdef na t T).
 
+Derive Signature for subslet.
 #[global] Hint Constructors subslet : pcuic.
 
 Lemma subslet_def {cf} {Σ : global_env_ext} {Γ Δ s na t T t'} :
@@ -68,7 +69,7 @@ Lemma subslet_ass_tip {cf} {Σ : global_env_ext} {Γ na t T} :
   subslet Σ Γ [t] [vass na T].
 Proof.
   intros; repeat constructor.
-  now rewrite !subst_empty.
+  now rw !subst_empty.
 Qed.
 
 Lemma subslet_def_tip {cf} {Σ : global_env_ext} {Γ na t T} :
@@ -76,7 +77,7 @@ Lemma subslet_def_tip {cf} {Σ : global_env_ext} {Γ na t T} :
   subslet Σ Γ [t] [vdef na t T].
 Proof.
   intros; apply subslet_def; try constructor.
-  all:now rewrite !subst_empty.
+  all:now rw !subst_empty.
 Qed.
 
 #[global] Hint Resolve subslet_ass_tip subslet_def_tip : pcuic.
@@ -114,17 +115,17 @@ Qed.
 
 Lemma subst_decl_closed n k d : closed_decl k d -> subst_decl n k d = d.
 Proof.
-  case: d => na [body|] ty; rewrite /subst_decl /map_decl /=.
-  - move/andb_and => [cb cty]. rewrite !subst_closedn //.
-  - move=> cty; now rewrite !subst_closedn //.
+  case: d => na [body|] ty; rw /subst_decl /map_decl /=.
+  - move/andb_and => [cb cty]. rw !subst_closedn //.
+  - move=> cty; now rw !subst_closedn //.
 Qed.
 
 Lemma closed_ctx_subst n k ctx : closed_ctx ctx = true -> subst_context n k ctx = ctx.
 Proof.
   induction ctx in n, k |- *; auto.
-  rewrite closedn_ctx_cons.
+  rw closedn_ctx_cons.
   move/andb_and => /= [Hctx Hd].
-  rewrite subst_context_snoc /snoc /= IHctx // subst_decl_closed //.
+  rw subst_context_snoc /snoc /= IHctx // subst_decl_closed //.
   now apply: closed_decl_upwards.
 Qed.
 
@@ -132,14 +133,14 @@ Lemma closed_tele_subst n k ctx :
   closed_ctx ctx ->
   mapi (fun (k' : nat) (decl : context_decl) => subst_decl n (k' + k) decl) (List.rev ctx) = List.rev ctx.
 Proof.
-  rewrite test_context_k_eq /mapi. simpl. generalize 0.
+  rw test_context_k_eq /mapi. simpl. generalize 0.
   induction ctx using rev_ind; try easy.
   move=> n0.
-  rewrite /closedn_ctx !rev_app_distr /id /=.
+  rw /closedn_ctx !rev_app_distr /id /=.
   move/andb_and => [closedx Hctx].
-  rewrite subst_decl_closed //.
-  - rewrite (closed_decl_upwards n0) //; lia.
-  - f_equal. now rewrite IHctx.
+  rw subst_decl_closed //.
+  - rw (closed_decl_upwards n0) //; lia.
+  - f_equal. now rw IHctx.
 Qed.
 
 Lemma map_vass_map_def_subst g l n k :
@@ -147,9 +148,9 @@ Lemma map_vass_map_def_subst g l n k :
         (map (map_def (subst n k) g) l)) =
   (mapi (fun i d => map_decl (subst n (i + k)) d) (mapi (fun i (d : def term) => vass (dname d) (lift0 i (dtype d))) l)).
 Proof.
-  rewrite mapi_mapi mapi_map. apply mapi_ext.
+  rw mapi_mapi mapi_map. apply mapi_ext.
   intros. unfold map_decl, vass; simpl; f_equal.
-  rewrite commut_lift_subst_rec. 1: lia. f_equal; lia.
+  rw commut_lift_subst_rec. 1: lia. f_equal; lia.
 Qed.
 
 Lemma subst_length {cf:checker_flags} Σ Γ s Γ' : subs Σ Γ s Γ' -> #|s| = #|Γ'|.
@@ -164,8 +165,8 @@ Lemma subs_nth_error_ge {cf:checker_flags} Σ Γ Γ' Γ'' v s :
   nth_error (Γ ,,, subst_context s 0 Γ'') (v - #|Γ'|).
 Proof.
   simpl.
-  intros. rewrite app_context_length in H.
-  rewrite !nth_error_app_ge; autorewrite with wf; f_equal; try lia.
+  intros. rw app_context_length in H.
+  rw !nth_error_app_ge; autorewrite with wf; f_equal; try lia.
 Qed.
 
 Lemma nth_error_subst_context (Γ' : context) s (v : nat) k :
@@ -173,10 +174,10 @@ Lemma nth_error_subst_context (Γ' : context) s (v : nat) k :
     option_map (subst_decl s (#|Γ'| - S v + k)) (nth_error Γ' v).
 Proof.
   induction Γ' in v |- *; intros.
-  - simpl. unfold subst_context, fold_context_k; simpl; rewrite nth_error_nil. easy.
-  - simpl. destruct v; rewrite subst_context_snoc.
+  - simpl. unfold subst_context, fold_context_k; simpl; rw nth_error_nil. easy.
+  - simpl. destruct v; rw subst_context_snoc.
     + simpl. repeat f_equal; try lia.
-    + simpl. rewrite IHΓ'; simpl in *. lia_f_equal.
+    + simpl. rw IHΓ'; simpl in *. lia_f_equal.
 Qed.
 
 Lemma subs_nth_error_lt {cf:checker_flags} Σ Γ Γ' Γ'' v s :
@@ -186,8 +187,8 @@ Lemma subs_nth_error_lt {cf:checker_flags} Σ Γ Γ' Γ'' v s :
   option_map (map_decl (subst s (#|Γ''| - S v))) (nth_error (Γ ,,, Γ' ,,, Γ'') v).
 Proof.
   simpl. intros Hs Hv.
-  rewrite !nth_error_app_lt; autorewrite with wf; f_equal; try lia.
-  erewrite nth_error_subst_context. f_equal. unfold subst_decl. rewrite Nat.add_0_r. reflexivity.
+  rw !nth_error_app_lt; autorewrite with wf; f_equal; try lia.
+  erewrite nth_error_subst_context. f_equal. unfold subst_decl. rw Nat.add_0_r. reflexivity.
 Qed.
 
 Lemma subslet_nth_error_lt {cf:checker_flags} Σ Γ Γ' Γ'' v s :
@@ -197,8 +198,8 @@ Lemma subslet_nth_error_lt {cf:checker_flags} Σ Γ Γ' Γ'' v s :
   option_map (map_decl (subst s (#|Γ''| - S v))) (nth_error (Γ ,,, Γ' ,,, Γ'') v).
 Proof.
   simpl. intros Hs Hv.
-  rewrite !nth_error_app_lt; autorewrite with wf; f_equal; try lia.
-  erewrite nth_error_subst_context. f_equal. unfold subst_decl. rewrite Nat.add_0_r. reflexivity.
+  rw !nth_error_app_lt; autorewrite with wf; f_equal; try lia.
+  erewrite nth_error_subst_context. f_equal. unfold subst_decl. rw Nat.add_0_r. reflexivity.
 Qed.
 
 Lemma expand_lets_subst_comm' Γ s k x :
@@ -207,13 +208,14 @@ Lemma expand_lets_subst_comm' Γ s k x :
 Proof.
   unfold expand_lets, expand_lets_k; simpl; intros clx.
   len.
-  rewrite !subst_extended_subst.
-  rewrite distr_subst. f_equal.
-  len. rewrite subst_closedn //.
-  rewrite Nat.add_assoc; eapply closedn_lift.
-  now rewrite Nat.add_comm.
+  rw !subst_extended_subst.
+  rw distr_subst. f_equal.
+  len. rw subst_closedn //.
+  rw Nat.add_assoc; eapply closedn_lift.
+  now rw Nat.add_comm.
 Qed.
 
+Create HintDb subst.
 #[global]
 Hint Unfold subst1 : subst.
 #[global]
@@ -243,8 +245,8 @@ Proof.
   induction 1 in n |- *; simpl.
   - destruct n; constructor.
   - destruct n.
-    * rewrite skipn_0. constructor; auto.
-    * now rewrite skipn_S.
+    * rw skipn_0. constructor; auto.
+    * now rw skipn_S.
 Qed.
 
 #[global]
@@ -304,68 +306,68 @@ Proof.
   case: (nth_error_app_context (Γ ,,, Γ') Γ'' n) => // x hnth hlt [=] hx; subst x => b hb.
   - left; eexists n, _.
     split; auto.
-    * rewrite Upn_eq /subst_consn idsn_lt //.
-    * rewrite nth_error_app_lt; len => //.
+    * rw Upn_eq /subst_consn idsn_lt //.
+    * rw nth_error_app_lt; len => //.
       change (fun m => S (n + m)) with (lift_renaming (S n) 0).
-      rewrite nth_error_subst_context /= hnth /=. split; [eauto|]. split.
-      + rewrite /= hb /=. f_equal.
-        rewrite subst_inst. rewrite Nat.add_0_r.
-        rewrite rename_inst.
+      rw nth_error_subst_context /= hnth /=. split; [eauto|]. split.
+      + rw /= hb /=. f_equal.
+        rw subst_inst. rw Nat.add_0_r.
+        rw rename_inst.
         replace #|Γ''| with ((#|Γ''| - S n) + S n) at 2 by lia.
         set (k := S n).
         sigma. apply inst_ext.
-        rewrite /rshiftk. rewrite (ren_shiftk (S n)).
-        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+        rw /rshiftk. rw (ren_shiftk (S n)).
+        rw -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
       + cbn.
-        rewrite subst_inst. rewrite Nat.add_0_r.
-        rewrite rename_inst.
+        rw subst_inst. rw Nat.add_0_r.
+        rw rename_inst.
         replace #|Γ''| with ((#|Γ''| - S n) + S n) at 2 by lia.
         set (k := S n).
         sigma. apply inst_ext.
-        rewrite /rshiftk. rewrite (ren_shiftk (S n)).
-        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+        rw /rshiftk. rw (ren_shiftk (S n)).
+        rw -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
   - move: hnth.
     case: (nth_error_app_context Γ Γ' _) => // x' hnth hn' [=] eq; subst x'.
     * exfalso.
       revert subs hnth hb; generalize (n - #|Γ''|); clear.
       intros n subs; induction subs in n |- *; simpl => //.
-      { now rewrite nth_error_nil //. }
+      { now rw nth_error_nil //. }
       { destruct n; simpl.
         * intros [= <-] => //.
         * intros hnth. now specialize (IHsubs _ hnth). }
     * left; exists (n - #|Γ'|), decl.
       repeat split.
-      + rewrite Upn_eq /subst_consn nth_error_idsn_None //; try lia.
+      + rw Upn_eq /subst_consn nth_error_idsn_None //; try lia.
         unfold subst_compose.
         apply subs_length in subs.
-        rewrite (proj2 (nth_error_None _ _)); try (len; lia).
+        rw (proj2 (nth_error_None _ _)); try (len; lia).
         simpl. len. unfold shiftk. lia_f_equal.
-      + rewrite nth_error_app_ge; len; try lia.
-        rewrite -hnth. lia_f_equal.
-      + rewrite -lift_renaming_0_rshift hb /=.
-        f_equal. rewrite rename_inst. rewrite lift_renaming_spec shiftn0 ren_shiftk.
+      + rw nth_error_app_ge; len; try lia.
+        rw -hnth. lia_f_equal.
+      + rw -lift_renaming_0_rshift hb /=.
+        f_equal. rw rename_inst. rw lift_renaming_spec shiftn0 ren_shiftk.
         apply inst_ext.
         apply subs_length in subs.
         replace (S n) with ((S (n - #|Γ''|)) + #|Γ''|) by lia.
-        rewrite -shiftk_compose subst_compose_assoc.
-        rewrite shiftn_Upn -subst_compose_assoc.
+        rw -shiftk_compose subst_compose_assoc.
+        rw shiftn_Upn -subst_compose_assoc.
         replace (S (n - #|Γ''|)) with ((S (n - #|Γ''|) - #|Γ'|) + #|Γ'|) by lia.
-        rewrite -shiftk_compose !subst_compose_assoc.
-        rewrite -(subst_compose_assoc _ _ (↑^#|Γ''|)).
-        rewrite subst_consn_shiftn //.
-        rewrite !shiftk_compose. intros i; lia_f_equal.
-      + rewrite -lift_renaming_0_rshift /=.
-        rewrite rename_inst. rewrite lift_renaming_spec shiftn0 ren_shiftk.
+        rw -shiftk_compose !subst_compose_assoc.
+        rw -(subst_compose_assoc _ _ (↑^#|Γ''|)).
+        rw subst_consn_shiftn //.
+        rw !shiftk_compose. intros i; lia_f_equal.
+      + rw -lift_renaming_0_rshift /=.
+        rw rename_inst. rw lift_renaming_spec shiftn0 ren_shiftk.
         apply inst_ext.
         apply subs_length in subs.
         replace (S n) with ((S (n - #|Γ''|)) + #|Γ''|) by lia.
-        rewrite -shiftk_compose subst_compose_assoc.
-        rewrite shiftn_Upn -subst_compose_assoc.
+        rw -shiftk_compose subst_compose_assoc.
+        rw shiftn_Upn -subst_compose_assoc.
         replace (S (n - #|Γ''|)) with ((S (n - #|Γ''|) - #|Γ'|) + #|Γ'|) by lia.
-        rewrite -shiftk_compose !subst_compose_assoc.
-        rewrite -(subst_compose_assoc _ _ (↑^#|Γ''|)).
-        rewrite subst_consn_shiftn //.
-        rewrite !shiftk_compose. intros i; lia_f_equal.
+        rw -shiftk_compose !subst_compose_assoc.
+        rw -(subst_compose_assoc _ _ (↑^#|Γ''|)).
+        rw subst_consn_shiftn //.
+        rw !shiftk_compose. intros i; lia_f_equal.
 Qed.
 
 (* Let-expanding substitution *)
@@ -377,82 +379,82 @@ Proof.
   case: (nth_error_app_context (Γ ,,, Δ) Γ' n) => // x hnth hlt [=] hx; subst x => b hb.
   - left; eexists n, _.
     split; auto.
-    * rewrite Upn_eq /subst_consn idsn_lt //.
-    * rewrite nth_error_app_lt; len => //.
+    * rw Upn_eq /subst_consn idsn_lt //.
+    * rw nth_error_app_lt; len => //.
       change (rshiftk (S n)) with (lift_renaming (S n) 0).
-      rewrite nth_error_subst_context /= hnth /=. split; [eauto|]. split.
-      + rewrite /= hb /=. f_equal.
-        rewrite subst_inst. rewrite Nat.add_0_r.
-        rewrite rename_inst. rewrite ren_lift_renaming Upn_0.
+      rw nth_error_subst_context /= hnth /=. split; [eauto|]. split.
+      + rw /= hb /=. f_equal.
+        rw subst_inst. rw Nat.add_0_r.
+        rw rename_inst. rw ren_lift_renaming Upn_0.
         replace #|Γ'| with ((#|Γ'| - S n) + S n) at 2 by lia.
         set (k := S n).
         sigma. apply inst_ext.
-        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+        rw -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
       + cbn.
-        rewrite subst_inst. rewrite Nat.add_0_r.
-        rewrite rename_inst. rewrite ren_lift_renaming Upn_0.
+        rw subst_inst. rw Nat.add_0_r.
+        rw rename_inst. rw ren_lift_renaming Upn_0.
         replace #|Γ'| with ((#|Γ'| - S n) + S n) at 2 by lia.
         set (k := S n).
         sigma. apply inst_ext.
-        rewrite -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
+        rw -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
   - move: hnth.
     case: (nth_error_app_context Γ Δ _) => // x' hnth hn' [=] eq; subst x'.
     * right.
       pose proof (untyped_subslet_length subs).
-      rewrite Upn_eq {1}/subst_consn nth_error_idsn_None; try lia.
-      len. rewrite subst_consn_compose subst_consn_lt; len; try lia.
-      rewrite /subst_fn nth_error_map.
+      rw Upn_eq {1}/subst_consn nth_error_idsn_None; try lia.
+      len. rw subst_consn_compose subst_consn_lt; len; try lia.
+      rw /subst_fn nth_error_map.
       case: nth_error_spec; try lia. move=> x hs hns /=.
       epose proof (untyped_subslet_nth_error _ _ _ _ _ _ subs hnth hs).
-      rewrite hb in X; rewrite X; cbn.
-      rewrite subst_inst Upn_0 inst_assoc. apply inst_ext.
-      (rewrite skipn_subst; try by lia); [].
-      rewrite !subst_compose_assoc.
-      rewrite subst_consn_compose. sigma.
-      rewrite -subst_compose_assoc -shiftk_shift -subst_compose_assoc.
-      rewrite -shiftk_shift.
-      (rewrite (shift_subst_consn_ge (S n)); try by len; lia); [].
+      rw hb in X; rw X; cbn.
+      rw subst_inst Upn_0 inst_assoc. apply inst_ext.
+      (rw skipn_subst; try by lia); [].
+      rw !subst_compose_assoc.
+      rw subst_consn_compose. sigma.
+      rw -subst_compose_assoc -shiftk_shift -subst_compose_assoc.
+      rw -shiftk_shift.
+      (rw (shift_subst_consn_ge (S n)); try by len; lia); [].
       now len.
     * left; exists (n - #|s|), decl.
       pose proof (untyped_subslet_length subs).
       repeat split.
-      + rewrite Upn_eq /subst_consn nth_error_idsn_None //; try lia.
+      + rw Upn_eq /subst_consn nth_error_idsn_None //; try lia.
         unfold subst_compose.
-        rewrite (proj2 (nth_error_None _ _)); try (len; lia).
+        rw (proj2 (nth_error_None _ _)); try (len; lia).
         simpl. len. unfold shiftk. lia_f_equal.
-      + rewrite nth_error_app_ge; len; try lia.
-        rewrite -hnth. lia_f_equal.
-      + rewrite -lift_renaming_0_rshift hb /=.
+      + rw nth_error_app_ge; len; try lia.
+        rw -hnth. lia_f_equal.
+      + rw -lift_renaming_0_rshift hb /=.
         f_equal; sigma.
-        apply inst_ext. rewrite -shiftk_shift.
-        rewrite - !subst_compose_assoc -shiftk_shift.
+        apply inst_ext. rw -shiftk_shift.
+        rw - !subst_compose_assoc -shiftk_shift.
         replace (S n) with ((S n - #|Γ'|) + #|Γ'|) by lia.
-        rewrite -shiftk_compose subst_compose_assoc shiftn_Upn.
+        rw -shiftk_compose subst_compose_assoc shiftn_Upn.
         replace (S n - #|Γ'|) with (S (n - #|Γ'| - #|s|) + #|s|) by lia.
-        rewrite -shiftk_compose subst_compose_assoc -(subst_compose_assoc (↑^#|s|)).
-        rewrite subst_consn_shiftn //. sigma.
-        rewrite -shiftk_shift. rewrite -shiftk_shift_l shiftk_compose.
+        rw -shiftk_compose subst_compose_assoc -(subst_compose_assoc (↑^#|s|)).
+        rw subst_consn_shiftn //. sigma.
+        rw -shiftk_shift. rw -shiftk_shift_l shiftk_compose.
         now replace (n - #|Γ'| - #|s| + S #|Γ'|) with (S (n - #|s|)) by lia.
-      + rewrite -lift_renaming_0_rshift /=. sigma.
-        apply inst_ext. rewrite -shiftk_shift.
-        rewrite - !subst_compose_assoc -shiftk_shift.
+      + rw -lift_renaming_0_rshift /=. sigma.
+        apply inst_ext. rw -shiftk_shift.
+        rw - !subst_compose_assoc -shiftk_shift.
         replace (S n) with ((S n - #|Γ'|) + #|Γ'|) by lia.
-        rewrite -shiftk_compose subst_compose_assoc shiftn_Upn.
+        rw -shiftk_compose subst_compose_assoc shiftn_Upn.
         replace (S n - #|Γ'|) with (S (n - #|Γ'| - #|s|) + #|s|) by lia.
-        rewrite -shiftk_compose subst_compose_assoc -(subst_compose_assoc (↑^#|s|)).
-        rewrite subst_consn_shiftn //. sigma.
-        rewrite -shiftk_shift. rewrite -shiftk_shift_l shiftk_compose.
+        rw -shiftk_compose subst_compose_assoc -(subst_compose_assoc (↑^#|s|)).
+        rw subst_consn_shiftn //. sigma.
+        rw -shiftk_shift. rw -shiftk_shift_l shiftk_compose.
         now replace (n - #|Γ'| - #|s| + S #|Γ'|) with (S (n - #|s|)) by lia.
 Qed.
 
 Lemma subst_skipn {n s k t} : n <= #|s| -> subst (skipn n s) k t = subst s k (lift n k t).
 Proof.
   intros Hn.
-  assert (#|firstn n s| = n) by (rewrite firstn_length_le; lia).
+  assert (#|firstn n s| = n) by (rw firstn_length_le; lia).
   rewrite <- (firstn_skipn n s) at 2.
-  rewrite subst_app_simpl. rewrite H.
+  rw subst_app_simpl. rw H.
   rewrite <- commut_lift_subst_rec; auto with arith.
-  rewrite -{3}H. now rewrite simpl_subst_k.
+  rw -{3}H. now rw simpl_subst_k.
 Qed.
 
 (** ** Appending and truncating substitution lists
@@ -478,17 +480,17 @@ Lemma subslet_app {cf:checker_flags} Σ Γ s s' Δ Δ' :
 Proof.
   induction Δ in s, s', Δ' |- *; simpl; auto; move=> sub'.
   - depelim sub'. auto.
-  - rewrite subst_context_snoc in sub' => sub''.
+  - rw subst_context_snoc in sub' => sub''.
     move:(subslet_length sub') => /=.
-    rewrite /snoc /= subst_context_length /= => Hlen.
+    rw /snoc /= subst_context_length /= => Hlen.
     destruct a as [na [b|] ty].
     * depelim sub'; simpl in t0, Hlen.
-      rewrite -subst_app_simpl' /=. 1: lia.
+      rw -subst_app_simpl' /=. 1: lia.
       constructor. 1: eauto.
-      now rewrite - !subst_app_simpl' in t0; try lia.
-    * rewrite /subst_decl /map_decl /snoc /= in sub'.
+      now rw - !subst_app_simpl' in t0; try lia.
+    * rw /subst_decl /map_decl /snoc /= in sub'.
       depelim sub'; simpl in Hlen.
-      rewrite - !subst_app_simpl' in t0; try lia.
+      rw - !subst_app_simpl' in t0; try lia.
       simpl; constructor; eauto.
 Qed.
 
@@ -500,15 +502,15 @@ Lemma subslet_app_closed {cf:checker_flags} {Σ Γ s s' Δ Δ'} :
 Proof.
   induction 1 in s', Δ' |- *; simpl; auto; move=> sub' => /andb_and [clctx clt];
   try constructor; auto.
-  - pose proof (subslet_length X). rewrite Nat.add_0_r in clt.
-    rewrite /= -H in clt.
-    rewrite subst_app_simpl /= (subst_closedn s') //.
-  - pose proof (subslet_length X). rewrite Nat.add_0_r in clt.
-    rewrite /= -H in clt. move/andb_and: clt => [clt clT].
+  - pose proof (subslet_length X). rw Nat.add_0_r in clt.
+    rw /= -H in clt.
+    rw subst_app_simpl /= (subst_closedn s') //.
+  - pose proof (subslet_length X). rw Nat.add_0_r in clt.
+    rw /= -H in clt. move/andb_and: clt => [clt clT].
     replace (subst0 s t) with (subst0 (s ++ s') t).
     + constructor; auto.
-      rewrite !subst_app_simpl /= !(subst_closedn s') //.
-    + rewrite !subst_app_simpl /= !(subst_closedn s') //.
+      rw !subst_app_simpl /= !(subst_closedn s') //.
+    + rw !subst_app_simpl /= !(subst_closedn s') //.
 Qed.
 
 Lemma subslet_app_inv {cf:checker_flags} {Σ Γ Δ Δ' s} :
@@ -518,35 +520,35 @@ Lemma subslet_app_inv {cf:checker_flags} {Σ Γ Δ Δ' s} :
 Proof.
   intros sub. split.
   - induction Δ' in Δ, s, sub |- *; simpl.
-    * rewrite ?skipn_0. assumption.
-    * depelim sub; rewrite skipn_S; auto.
+    * rw ?skipn_0. assumption.
+    * depelim sub; rw skipn_S; auto.
   - induction Δ' in Δ, s, sub |- *; simpl; first by constructor.
     destruct s; depelim sub.
-    * rewrite subst_context_snoc. constructor; eauto.
-      rewrite skipn_S Nat.add_0_r /=.
+    * rw subst_context_snoc. constructor; eauto.
+      rw skipn_S Nat.add_0_r /=.
       assert(#|Δ'| = #|firstn #|Δ'| s|).
       { pose proof (subslet_length sub).
-        rewrite app_context_length in H.
-        rewrite firstn_length_le; lia. }
-      rewrite {3}H.
-      rewrite -subst_app_simpl.
-      now rewrite firstn_skipn.
-    * rewrite subst_context_snoc.
-      rewrite skipn_S Nat.add_0_r /=.
-      rewrite /subst_decl /map_decl /=.
+        rw app_context_length in H.
+        rw firstn_length_le; lia. }
+      rw {3}H.
+      rw -subst_app_simpl.
+      now rw firstn_skipn.
+    * rw subst_context_snoc.
+      rw skipn_S Nat.add_0_r /=.
+      rw /subst_decl /map_decl /=.
       specialize (IHΔ' _ _ sub).
       epose proof (cons_let_def _ _ _ _ _ (subst (skipn #|Δ'| s0) #|Δ'| t0)
       (subst (skipn #|Δ'| s0) #|Δ'| T) IHΔ').
       assert(#|Δ'| = #|firstn #|Δ'| s0|).
       { pose proof (subslet_length sub).
-        rewrite app_context_length in H.
-        rewrite firstn_length_le; lia. }
-      rewrite {3 6}H in X.
-      rewrite - !subst_app_simpl in X.
-      rewrite !firstn_skipn in X.
+        rw app_context_length in H.
+        rw firstn_length_le; lia. }
+      rw {3 6}H in X.
+      rw - !subst_app_simpl in X.
+      rw !firstn_skipn in X.
       specialize (X t1).
-      rewrite {3}H in X.
-      now rewrite - !subst_app_simpl firstn_skipn in X.
+      rw {3}H in X.
+      now rw - !subst_app_simpl firstn_skipn in X.
 Qed.
 
 Lemma subslet_skipn {cf:checker_flags} Σ Γ s Δ n :
@@ -554,11 +556,11 @@ Lemma subslet_skipn {cf:checker_flags} Σ Γ s Δ n :
   subslet Σ Γ (skipn n s) (skipn n Δ).
 Proof.
   induction n in s, Δ |- *.
-  - now rewrite !skipn_0.
+  - now rw !skipn_0.
   - intros H; depelim H.
-    * rewrite !skipn_nil. constructor.
-    * rewrite !skipn_S. auto.
-    * rewrite !skipn_S. auto.
+    * rw !skipn_nil. constructor.
+    * rw !skipn_S. auto.
+    * rw !skipn_S. auto.
 Qed.
 
 Lemma untyped_subslet_skipn Γ s Δ n :
@@ -566,11 +568,11 @@ Lemma untyped_subslet_skipn Γ s Δ n :
   untyped_subslet Γ (skipn n s) (skipn n Δ).
 Proof.
   induction n in s, Δ |- *.
-  - now rewrite !skipn_0.
+  - now rw !skipn_0.
   - intros H; depelim H.
-    * rewrite !skipn_nil. constructor.
-    * rewrite !skipn_S. auto.
-    * rewrite !skipn_S. auto.
+    * rw !skipn_nil. constructor.
+    * rw !skipn_S. auto.
+    * rw !skipn_S. auto.
 Qed.
 
 Lemma untyped_subslet_eq_subst Γ s s' Δ :
@@ -593,41 +595,41 @@ Lemma context_subst_app_inv {ctx ctx' : context} {args s : list term} :
   context_subst (ctx ++ ctx') args s.
 Proof.
   move=> [Hl Hr].
-  rewrite -(firstn_skipn (context_assumptions ctx') args).
+  rw -(firstn_skipn (context_assumptions ctx') args).
   assert (lenctx' : context_assumptions ctx' + context_assumptions ctx = #|args|).
   { assert (lenctx'' : context_assumptions ctx' <= #|args|).
     { move: (context_subst_assumptions_length Hr).
-      rewrite length_firstn; lia. }
+      rw length_firstn; lia. }
     move: (context_subst_assumptions_length Hr).
     move: (context_subst_assumptions_length Hl).
-    rewrite length_firstn length_skipn; try lia.
-    intros H1 H2. rewrite context_assumptions_subst in H1. lia. }
+    rw length_firstn length_skipn; try lia.
+    intros H1 H2. rw context_assumptions_subst in H1. lia. }
   move: args s ctx' lenctx' Hl Hr.
   induction ctx => args s ctx' lenctx' Hl Hr.
-  - simpl in *. depelim Hl. rewrite H app_nil_r. now rewrite ?skipn_0 in Hr.
+  - simpl in *. depelim Hl. rw H app_nil_r. now rw ?skipn_0 in Hr.
   - simpl in *. destruct s as [|u s];
-    simpl in *; rewrite subst_context_snoc0 in Hl; depelim Hl.
+    simpl in *; rw subst_context_snoc0 in Hl; depelim Hl.
     + destruct a as [na [b|] ty]; simpl in *; noconf H.
-      rewrite ?skipn_S in Hl, Hr. destruct args using rev_case.
-      { rewrite ?skipn_nil in H0.
+      rw ?skipn_S in Hl, Hr. destruct args using rev_case.
+      { rw ?skipn_nil in H0.
         apply (f_equal (@length _)) in H0. simpl in H0. autorewrite with len in H0.
         simpl in H0; lia. }
-      rewrite H0.
-      rewrite skipn_app in H0.
-      rewrite length_app /= in lenctx'.
+      rw H0.
+      rw skipn_app in H0.
+      rw length_app /= in lenctx'.
       specialize (IHctx args s ctx'). forward IHctx by lia.
       assert (context_assumptions ctx' - #|args| = 0) by lia.
-      rewrite H skipn_0 in H0. apply app_inj_tail in H0 as [Ha xu]. subst x.
-      rewrite -Ha.
-      rewrite -Ha in Hl. specialize (IHctx Hl).
-      rewrite firstn_app in Hr |- *.
-      rewrite H [firstn _ [u]]firstn_0 // app_nil_r in Hr |- *.
-      specialize (IHctx Hr). rewrite app_assoc.
+      rw H skipn_0 in H0. apply app_inj_tail in H0 as [Ha xu]. subst x.
+      rw -Ha.
+      rw -Ha in Hl. specialize (IHctx Hl).
+      rw firstn_app in Hr |- *.
+      rw H [firstn _ [u]]firstn_0 // app_nil_r in Hr |- *.
+      specialize (IHctx Hr). rw app_assoc.
       now econstructor.
-    + rewrite ?skipn_S in Hl, Hr, H.
+    + rw ?skipn_S in Hl, Hr, H.
       destruct a as [na' [b'|] ty']; simpl in *; noconf H.
-      pose proof (context_subst_length Hl). rewrite subst_context_length in H.
-      rewrite {3}H -subst_app_simpl [firstn #|ctx| _ ++ _]firstn_skipn. constructor.
+      pose proof (context_subst_length Hl). rw subst_context_length in H.
+      rw {3}H -subst_app_simpl [firstn #|ctx| _ ++ _]firstn_skipn. constructor.
       apply IHctx => //.
 Qed.
 
@@ -660,7 +662,7 @@ Lemma subst_wf_local `{checker_flags} Σ Γ n k :
   subst_context n k Γ = Γ.
 Proof.
   intros wfΣ.
-  induction 1; auto; unfold subst_context, snoc; rewrite fold_context_k_snoc0;
+  induction 1; auto; unfold subst_context, snoc; rw fold_context_k_snoc0;
     auto; unfold snoc;
     f_equal; auto; unfold map_decl; simpl.
   - destruct t0 as (_ & s & Ht & _). unfold vass. simpl. f_equal.
@@ -675,7 +677,7 @@ Qed.
 Lemma subst_context_app' s k Γ Δ :
   subst_context s k (Γ ,,, Δ) = subst_context s k Γ ,,, subst_context s (k + #|Γ|) Δ.
 Proof.
-  rewrite subst_context_app. lia_f_equal.
+  rw subst_context_app. lia_f_equal.
 Qed.
 
 Lemma isType_wf_local {cf:checker_flags} {Σ Γ T} : isType Σ Γ T -> wf_local Σ Γ.
@@ -686,7 +688,7 @@ Qed.
 
 Lemma shiftnPF_closedPT (Γ : context) : shiftnP #|Γ| xpred0 ≐1 closedP #|Γ| xpredT.
 Proof.
-  intros i; rewrite /shiftnP /closedP orb_false_r.
+  intros i; rw /shiftnP /closedP orb_false_r.
   now destruct Nat.ltb.
 Qed.
 
@@ -694,7 +696,7 @@ Lemma isType_closedPT {cf:checker_flags} {Σ} {wfΣ : wf Σ} Γ T :
   isType Σ Γ T -> on_free_vars (closedP #|Γ| xpredT) T.
 Proof.
   move/isType_closed/(closedn_on_free_vars (P:=xpred0)).
-  now rewrite shiftnPF_closedPT.
+  now rw shiftnPF_closedPT.
 Qed.
 
 Lemma usubst_well_subst {cf:checker_flags} {Σ} {Γ σ Δ} :
@@ -721,54 +723,54 @@ Proof.
   * intros x decl.
     case: nth_error_app_context => //.
     { intros d hnth hn [= ->].
-      rewrite {1}Upn_eq subst_consn_lt; len => //. rewrite /subst_fn.
-      rewrite idsn_lt //.
+      rw {1}Upn_eq subst_consn_lt; len => //. rw /subst_fn.
+      rw idsn_lt //.
       eapply meta_conv.
       - econstructor; auto.
-        rewrite nth_error_app_lt; len => //.
-        now rewrite nth_error_subst_context hnth.
-      - rewrite /subst_decl. simpl.
-        sigma. rewrite -shiftk_shift -subst_compose_assoc -shiftk_shift.
-        rewrite subst_shift_comm.
-        rewrite -subst_fn_subst_consn. lia_f_equal. }
+        rw nth_error_app_lt; len => //.
+        now rw nth_error_subst_context hnth.
+      - rw /subst_decl. simpl.
+        sigma. rw -shiftk_shift -subst_compose_assoc -shiftk_shift.
+        rw subst_shift_comm.
+        rw -subst_fn_subst_consn. lia_f_equal. }
     { intros n hnth; len; intros hd [= ->].
       pose proof (subslet_length hs).
       move: hnth; case: nth_error_app_context => //.
       * intros n hnth hx [= ->].
-        rewrite {1}Upn_eq subst_consn_ge; len => //; try lia.
-        rewrite subst_consn_compose.
-        rewrite subst_consn_lt; len; try lia.
-        unfold subst_fn. rewrite nth_error_map.
+        rw {1}Upn_eq subst_consn_ge; len => //; try lia.
+        rw subst_consn_compose.
+        rw subst_consn_lt; len; try lia.
+        unfold subst_fn. rw nth_error_map.
         destruct (subslet_nth_error hs hnth) as [t [hnths [hty hb]]].
-        rewrite hnths /=. sigma in hty.
+        rw hnths /=. sigma in hty.
         eapply meta_conv in hty.
-        2:now rewrite skipn_subst ?Upn_0; try lia.
+        2:now rw skipn_subst ?Upn_0; try lia.
         eapply (shift_typing (Δ := subst_context s 0 Δ)) in hty.
         2:tas.
         2:now len.
-        rewrite inst_assoc in hty.
-        rewrite Upn_eq.
+        rw inst_assoc in hty.
+        rw Upn_eq.
         eapply meta_conv; eauto.
         eapply inst_ext.
-        rewrite (shift_subst_consn_ge (S x)); len; try lia.
-        rewrite subst_compose_assoc.
+        rw (shift_subst_consn_ge (S x)); len; try lia.
+        rw subst_compose_assoc.
         now replace (S x - #|Δ|) with (S (x - #|Δ|)) by lia.
       * intros n hnth hn [= ->].
         eapply meta_conv_all.
         2:reflexivity.
-        2:{ rewrite Upn_subst_consn_ge; try lia. rewrite compose_ids_l.
+        2:{ rw Upn_subst_consn_ge; try lia. rw compose_ids_l.
             instantiate (1 := tRel (x - #|s|)).
-            rewrite /shiftk. lia_f_equal. }
+            rw /shiftk. lia_f_equal. }
         2:{ econstructor; eauto. }
         eapply meta_conv.
         { econstructor; tas.
-          rewrite nth_error_app_context_ge; len; try lia.
-          rewrite H. erewrite <- hnth. lia_f_equal. }
-        rewrite lift0_inst.
-        rewrite Upn_eq.
-        rewrite shift_subst_consn_ge; len; try lia.
-        rewrite subst_consn_compose shift_subst_consn_ge; len; try lia.
-        rewrite H. rewrite shiftk_compose. lia_f_equal.
+          rw nth_error_app_context_ge; len; try lia.
+          rw H. erewrite <- hnth. lia_f_equal. }
+        rw lift0_inst.
+        rw Upn_eq.
+        rw shift_subst_consn_ge; len; try lia.
+        rw subst_consn_compose shift_subst_consn_ge; len; try lia.
+        rw H. rw shiftk_compose. lia_f_equal.
     }
 Qed.
 
@@ -796,7 +798,7 @@ Lemma subst_compare_context `{checker_flags} Σ φ pb l l' n k :
   compare_context Σ φ pb l l' ->
   compare_context Σ φ pb (subst_context n k l) (subst_context n k l').
 Proof.
-  induction 1; rewrite ?subst_context_snoc /=; constructor; auto.
+  induction 1; rw ?subst_context_snoc /=; constructor; auto.
   erewrite (All2_fold_length X). simpl.
   apply (subst_compare_decl p).
 Qed.

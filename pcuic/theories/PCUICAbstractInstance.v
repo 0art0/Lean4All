@@ -37,7 +37,7 @@ Context {cf : checker_flags}.
       destruct l; simpl; auto.
       eapply In_unfold_inj in H; [|congruence].
       pose proof (proj1 (nth_error_unfold Level.lvar n n0) H).
-      now rewrite (nth_error_nth _ _ _ H0).
+      now rw (nth_error_nth _ _ _ H0).
     - eapply not_var_global_levels in wfΣ.
       specialize (wfΣ l H). simpl in wfΣ.
       destruct l => //.
@@ -52,9 +52,9 @@ Context {cf : checker_flags}.
   Proof using Type.
     intros wfΣ lin.
     apply equal_exprsets => l'.
-    rewrite /subst_level_instance_universe.
-    rewrite Universe.map_spec.
-    rewrite /subst_level_instance_level_expr.
+    rw /subst_level_instance_universe.
+    rw Universe.map_spec.
+    rw /subst_level_instance_level_expr.
     split.
     - move=> -[e [hin hs]]. subst l'.
       erewrite subst_instance_level_abs; eauto.
@@ -69,8 +69,8 @@ Context {cf : checker_flags}.
     Universe.of_level (subst_level_instance_level i l) = subst_instance_level i l.
   Proof.
     destruct l => //=.
-    rewrite (nth_nth_error n i).
-    rewrite nth_error_map.
+    rw (nth_nth_error n i).
+    rw nth_error_map.
     destruct nth_error => //=.
   Qed.
 
@@ -78,35 +78,35 @@ Context {cf : checker_flags}.
   Proof using Type.
     clear cf.
     apply equal_exprsets => lk.
-    rewrite Universe.map_spec /Universe.make singleton_spec /Universe.of_level.
+    rw Universe.map_spec /Universe.make singleton_spec /Universe.of_level.
     setoid_rewrite singleton_spec. firstorder subst.
-    - now rewrite add_make.
-    - exists (l, 0). split => //; rewrite /LevelExpr.add //= Nat.add_0_r //.
+    - now rw add_make.
+    - exists (l, 0). split => //; rw /LevelExpr.add //= Nat.add_0_r //.
   Qed.
 
   Lemma subst_level_instance_singleton {i le} :
     (singleton le)@@[i] = Universe.singleton (subst_level_instance_level_expr i le).
-  Proof. rewrite /subst_level_instance /subst_instance_level_expr; cbn.
-    rewrite /subst_level_instance_universe map_singleton.
-    rewrite /subst_level_instance_level_expr. destruct le as [l k]; cbn.
+  Proof. rw /subst_level_instance /subst_instance_level_expr; cbn.
+    rw /subst_level_instance_universe map_singleton.
+    rw /subst_level_instance_level_expr. destruct le as [l k]; cbn.
     reflexivity.
   Qed.
 
   Lemma subst_level_instance_singleton_level_expr {i le} :
     (singleton le)@@[i] = subst_instance_level_expr i le.
-  Proof. rewrite /subst_level_instance /subst_instance_level_expr; cbn.
-    rewrite /subst_level_instance_universe map_singleton.
-    rewrite /subst_level_instance_level_expr. destruct le as [l k]; cbn.
-    now rewrite -subst_level_instance_level_instance_level plus_of_level.
+  Proof. rw /subst_level_instance /subst_instance_level_expr; cbn.
+    rw /subst_level_instance_universe map_singleton.
+    rw /subst_level_instance_level_expr. destruct le as [l k]; cbn.
+    now rw -subst_level_instance_level_instance_level plus_of_level.
   Qed.
 
   Lemma subst_level_instance_add {i le u} :
     (add le u)@@[i] = (subst_instance_level_expr i le ∪ u@@[i])%nes.
-  Proof. rewrite /subst_level_instance; cbn.
-    rewrite [subst_level_instance_universe _ _]map_add.
-    rewrite -subst_level_instance_singleton_level_expr.
-    rewrite -Universe.union_add_singleton union_comm.
-    now rewrite subst_level_instance_singleton.
+  Proof. rw /subst_level_instance; cbn.
+    rw [subst_level_instance_universe _ _]map_add.
+    rw -subst_level_instance_singleton_level_expr.
+    rw -Universe.union_add_singleton union_comm.
+    now rw subst_level_instance_singleton.
   Qed.
 
   Lemma subst_level_instance_subst_instance_univ {u : Universe.t} {i} :
@@ -114,9 +114,9 @@ Context {cf : checker_flags}.
   Proof.
     apply equal_exprsets => l.
     move: u; apply elim.
-    - move=> le. now rewrite subst_level_instance_singleton_level_expr.
+    - move=> le. now rw subst_level_instance_singleton_level_expr.
     - move=> le x ih hnin.
-      now rewrite subst_level_instance_add add_subst !LevelExprSet.union_spec ih.
+      now rw subst_level_instance_add add_subst !LevelExprSet.union_spec ih.
   Qed.
 
   Lemma subst_level_instance_subst_instance_instance {u i} :
@@ -131,16 +131,16 @@ Context {cf : checker_flags}.
     subst_level_instance_univ_cstr u cstr = subst_instance_univ_cstr u cstr.
   Proof.
     destruct cstr as [[l d] r]; cbn.
-    rewrite /subst_level_instance_univ_cstr /subst_instance_univ_cstr //=.
-    now rewrite !subst_level_instance_subst_instance_univ.
+    rw /subst_level_instance_univ_cstr /subst_instance_univ_cstr //=.
+    now rw !subst_level_instance_subst_instance_univ.
   Qed.
 
   Lemma subst_level_instance_instance_cstrs {u cstrs} :
     subst_level_instance_cstrs u cstrs =_ucset subst_instance_cstrs u cstrs.
   Proof.
     intros c.
-    rewrite In_subst_instance_cstrs In_subst_level_instance_cstrs.
-    split => -[cstr [-> hin]]; exists cstr; now rewrite subst_level_instance_instance_cstr.
+    rw In_subst_instance_cstrs In_subst_level_instance_cstrs.
+    split => -[cstr [-> hin]]; exists cstr; now rw subst_level_instance_instance_cstr.
   Qed.
 
   Lemma consistent_instance_ext_abstract_instance Σ udecl :
@@ -154,17 +154,17 @@ Context {cf : checker_flags}.
     { simpl. reflexivity. }
     split; [|split].
     - simpl abstract_instance.
-      rewrite forallb_map.
+      rw forallb_map.
       eapply forallb_mapi => //.
       intros i Hi. unfold global_ext_levels.
-      apply LevelSet.subset_spec. rewrite levels_singleton subset_singleton //=.
+      apply LevelSet.subset_spec. rw levels_singleton subset_singleton //=.
       apply LevelSet.union_spec. left.
-      rewrite /levels_of_udecl /AUContext.levels /= mapi_unfold.
+      rw /levels_of_udecl /AUContext.levels /= mapi_unfold.
       eapply (proj2 (LevelSetProp.of_list_1 _ _)).
       apply SetoidList.InA_alt. eexists; split; [reflexivity|].
       eapply In_unfold_var. exists i; split; [exact Hi|reflexivity].
-    - now rewrite length_map mapi_length.
-    - simpl. rewrite (mapi_unfold Level.lvar).
+    - now rw length_map mapi_length.
+    - simpl. rw (mapi_unfold Level.lvar).
       assert(UCS.Equal (subst_level_instance_cstrs (unfold #|univs| Level.lvar) cst) cst).
       { unfold UCS.Equal; intros a.
         unfold subst_level_instance_cstrs.
@@ -172,8 +172,8 @@ Context {cf : checker_flags}.
         destruct wf_glob_ext as [_ wfext].
         unfold on_udecl_prop in wfext.
         simpl constraints_of_udecl in wfext.
-        rewrite /levels_of_udecl /AUContext.levels /= mapi_unfold in wfext.
-        rewrite /LevelSetProp.of_list in wfext.
+        rw /levels_of_udecl /AUContext.levels /= mapi_unfold in wfext.
+        rw /LevelSetProp.of_list in wfext.
         clear indu.
         simpl fst in wfext.
         revert wfext.
@@ -181,7 +181,7 @@ Context {cf : checker_flags}.
         2:reflexivity.
         * intros s s' a' eqs H.
           intros Hf.
-          rewrite <- eqs in Hf. rewrite -eqs; auto.
+          rewrite <- eqs in Hf. rw -eqs; auto.
         * intros x a0 s nin equiv.
           intros cadd.
           eapply CS_For_all_add in cadd as [cadd Ps].
@@ -190,15 +190,15 @@ Context {cf : checker_flags}.
           unfold subst_level_instance_univ_cstr. simpl.
           eapply subst_instance_universe_abs in inl; auto.
           + eapply subst_instance_universe_abs in inr; auto.
-            rewrite inl inr.
-          rewrite !UCS.add_spec.
+            rw inl inr.
+          rw !UCS.add_spec.
           intuition auto. }
       unfold valid_constraints.
       unfold valid_constraints0. simpl.
       unfold satisfies.
       intros v.
-      rewrite subst_level_instance_instance_cstrs in H.
-      rewrite H.
+      rw subst_level_instance_instance_cstrs in H.
+      rw H.
       eapply CS_For_all_union.
   Qed.
 
@@ -219,14 +219,14 @@ Context {cf : checker_flags}.
     destruct u; simpl; auto. cbn -[LevelSet.subset global_ext_levels] in decl'.
     eapply in_var_global_ext in decl'; auto.
     destruct (udecl_prop_in_var_poly onu decl') as [[univs csts] eq].
-    rewrite eq in decl' |- *. simpl in *.
-    rewrite mapi_unfold in decl' |- *.
+    rw eq in decl' |- *. simpl in *.
+    rw mapi_unfold in decl' |- *.
     eapply LevelSet_In_fold_right_add in decl'.
-    rewrite /AUContext.repr /= in decl'.
-    rewrite ?mapi_unfold in decl'.
+    rw /AUContext.repr /= in decl'.
+    rw ?mapi_unfold in decl'.
     eapply In_unfold_inj in decl'; try congruence.
     eapply (nth_error_unfold Level.lvar) in decl'.
-    rewrite nth_error_map decl' //=.
+    rw nth_error_map decl' //=.
   Qed.
 
   Lemma subst_abs_level_expr Σ (u : LevelExpr.t) :
@@ -236,8 +236,8 @@ Context {cf : checker_flags}.
   Proof using Type.
     intros [wfΣ onu] decl'.
     destruct u; simpl; auto. cbn -[LevelSet.subset global_ext_levels] in decl'.
-    rewrite /subst_instance_level_expr subst_abs_level //=.
-    now rewrite plus_of_level.
+    rw /subst_instance_level_expr subst_abs_level //=.
+    now rw plus_of_level.
   Qed.
 
   Lemma subst_abs_universe Σ u :
@@ -247,14 +247,14 @@ Context {cf : checker_flags}.
   Proof using Type.
     intros [wfΣ onu] decl'.
     apply equal_exprsets => l.
-    rewrite In_subst_instance.
+    rw In_subst_instance.
     split.
     + intros [x' [hin hin']].
-      rewrite subst_abs_level_expr in hin' => //.
+      rw subst_abs_level_expr in hin' => //.
       * apply decl', levels_spec. exists x'.2; now destruct x'.
       * apply LevelExprSet.singleton_spec in hin'. now subst.
     + intros hin. exists l. split => //.
-      rewrite subst_abs_level_expr //.
+      rw subst_abs_level_expr //.
       * apply decl', levels_spec. now exists l.2; destruct l.
       * now apply LevelExprSet.singleton_spec.
   Qed.
@@ -286,7 +286,7 @@ Context {cf : checker_flags}.
   Proof using Type.
     intros wf cu.
     destruct u; simpl; auto. f_equal.
-    rewrite subst_abs_universe //. cbn in cu.
+    rw subst_abs_universe //. cbn in cu.
     move=> l /levels_spec -[] k; apply cu.
   Qed.
 
@@ -311,7 +311,7 @@ Context {cf : checker_flags}.
                     | S k' => tInd {| inductive_mind := ind; inductive_ind := k' |} u
                                 :: aux k'
                     end) n))@[abstract_instance Σ.2]).
-    rewrite ihn. f_equal.
+    rw ihn. f_equal.
     change ((tInd {| inductive_mind := ind; inductive_ind := n |} u)
               @[abstract_instance Σ.2])
       with (tInd {| inductive_mind := ind; inductive_ind := n |}
@@ -372,62 +372,62 @@ Context {cf : checker_flags}.
 
     all: try ((subst u || subst u0); split; [f_equal|]; intuition eauto).
 
-    1:{ rewrite subst_instance_lift. f_equal.
-      generalize H. rewrite -H1 /subst_instance /= nth_error_map H /= => [=].
-      intros Hdecl. now rewrite -{2}Hdecl. }
+    1:{ rw subst_instance_lift. f_equal.
+      generalize H. rw -H1 /subst_instance /= nth_error_map H /= => [=].
+      intros Hdecl. now rw -{2}Hdecl. }
 
     all: try match goal with H : lift_wfu_term _ _ _ |- _ => destruct H as (Htm & Hty & Hs); cbn in Htm, Hty, Hs end.
     all:try (solve [f_equal; eauto; try congruence]).
-    all:try (rewrite ?subst_instance_two; f_equal; eapply consistent_instance_ext_subst_abs; eauto).
+    all:try (rw ?subst_instance_two; f_equal; eapply consistent_instance_ext_subst_abs; eauto).
 
-    - now rewrite consistent_instance_ext_subst_abs_univ.
+    - now rw consistent_instance_ext_subst_abs_univ.
 
-    - rewrite consistent_instance_ext_subst_abs_univ //.
+    - rw consistent_instance_ext_subst_abs_univ //.
       now apply wf_sort_super.
 
-    - rewrite product_subst_instance. do 2 f_equal; tas.
+    - rw product_subst_instance. do 2 f_equal; tas.
       now noconf b0.
 
     - intuition auto. noconf a; noconf b; noconf b0.
-      rewrite subst_instance_subst /= /subst1.
+      rw subst_instance_subst /= /subst1.
       repeat (f_equal; simpl; auto).
 
-    - rewrite /type_of_constructor subst_instance_subst subst_instance_two.
+    - rw /type_of_constructor subst_instance_subst subst_instance_two.
       erewrite consistent_instance_ext_subst_abs; eauto. f_equal.
       eapply consistent_instance_ext_subst_abs_inds; eauto.
 
     - solve_all; simpl in *.
-      * rewrite subst_instance_mkApps /= /subst_instance /= in b0.
+      * rw subst_instance_mkApps /= /subst_instance /= in b0.
         eapply mkApps_nApp_inj in b0 as [Hi Hpars] => //.
         now noconf Hi.
-      * rewrite subst_instance_mkApps /= /subst_instance /= in b0.
+      * rw subst_instance_mkApps /= /subst_instance /= in b0.
         eapply mkApps_nApp_inj in b0 as [Hi Hpars] => //.
-        rewrite map_app in Hpars.
+        rw map_app in Hpars.
         eapply app_inj in Hpars as [Hpars hinds]. 2:now len.
-        rewrite -{2}(map_id (pparams p)) in Hpars.
+        rw -{2}(map_id (pparams p)) in Hpars.
         now apply map_eq_inj in Hpars.
-      * rewrite subst_instance_mkApps /= /subst_instance /= in b0.
+      * rw subst_instance_mkApps /= /subst_instance /= in b0.
         eapply mkApps_nApp_inj in b0 as [Hi Hpars] => //.
-        rewrite map_app in Hpars.
+        rw map_app in Hpars.
         eapply app_inj in Hpars as [Hpars hinds]. 2:now len.
-        match goal with h : pindices p = indices |- _ => rewrite h end.
-        rewrite -{2}(map_id indices) in hinds.
+        match goal with h : pindices p = indices |- _ => rw h end.
+        rw -{2}(map_id indices) in hinds.
         now apply map_eq_inj in hinds.
 
     - solve_all.
 
-    - rewrite subst_instance_mkApps. f_equal.
-      * rewrite /ptm.
-        rewrite subst_instance_it_mkLambda_or_LetIn.
-        rewrite subst_instance_app in H.
+    - rw subst_instance_mkApps. f_equal.
+      * rw /ptm.
+        rw subst_instance_it_mkLambda_or_LetIn.
+        rw subst_instance_app in H.
         eapply app_inj in H as []; [|now len].
-        rewrite H. now f_equal.
-      * rewrite map_app.
-        rewrite subst_instance_mkApps /= /subst_instance /= in b0.
+        rw H. now f_equal.
+      * rw map_app.
+        rw subst_instance_mkApps /= /subst_instance /= in b0.
         eapply mkApps_nApp_inj in b0 as [Hi Hpars] => //.
-        rewrite map_app in Hpars.
+        rw map_app in Hpars.
         eapply app_inj in Hpars as [Hpars hinds]. 2:now len.
-        now rewrite hinds /= a0.
+        now rw hinds /= a0.
     (* [type_Proj]'s case is closed by the [intuition eauto] above: the rule
        carries the typing of its conclusion type, so the induction hypothesis
        at that premise IS the equation this case needs. *)

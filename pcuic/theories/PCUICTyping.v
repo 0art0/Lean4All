@@ -218,6 +218,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
 
 where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
 and "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
+Derive Signature for typing.
 
 (* ** Syntactic cumulativity up-to universes *)
 
@@ -347,6 +348,7 @@ Section PrimitiveSize.
   (typing_size : forall {Σ Γ t T}, typing Σ Γ t T -> size).
 
   Definition primitive_typing_hyps_size Σ Γ p (h : primitive_typing_hyps typing Σ Γ p) : size.
+    Proof.
     destruct h.
     - exact 0.
     - exact 0.
@@ -507,6 +509,7 @@ Proof. intros.
 Qed.
 
 Lemma type_Prop `{checker_flags} Σ : Σ ;;; [] |- tSort sProp : tSort Sort.type1.
+  Proof.
   repeat constructor.
 Defined.
 
@@ -785,7 +788,7 @@ Proof.
         forward IH; [constructor 1; simpl; subst Σ' Σg; cbn; lia|].
         apply IH.
       + red in Xg.
-        destruct Xg as [onI onP onNP onV]; constructor; eauto.
+        destruct Xg as [onI onP onNP]; constructor; eauto.
         { unshelve eset (IH' := fun p => IH ((Σ', udecl); wfΣ; p) _).
           constructor. cbn; subst Σ' Σg; lia. clearbody IH'. cbn in IH'.
           clear IH; rename IH' into IH.
@@ -904,9 +907,9 @@ Proof.
 
     -- simpl in pΓ. destruct c0, c1.
        eapply (X8 Σ wfΣ Γ (typing_wf_local H0) ci); eauto.
-        ++ eapply (X14 _ _ _ H); eauto. rewrite /predctx; simpl; lia.
-        ++ eapply (X14 _ _ _ H); eauto. rewrite /predctx; simpl; lia.
-        ++ eapply (Hwf _ wf_pctx). rewrite /predctx; simpl.
+        ++ eapply (X14 _ _ _ H); eauto. rw /predctx; simpl; lia.
+        ++ eapply (X14 _ _ _ H); eauto. rw /predctx; simpl; lia.
+        ++ eapply (Hwf _ wf_pctx). rw /predctx; simpl.
           change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf Σ).
           lia.
         ++ clear -ind_inst X14.
@@ -962,7 +965,7 @@ Proof.
                   S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ Σ) _ _ _ p) a1) ->
                   PΓ Σ Γ0).
           {intros. eapply (Htywf _ _ _ Hty); eauto. lia. }
-          destruct mfix. now rewrite nth_error_nil in e.
+          destruct mfix. now rw nth_error_nil in e.
           depelim a1. destruct o as (t & ?).
           eapply (X _ _ _ t). unfold on_def_body_sorting_size at 1. simpl. lia.
         * assert(forall j Hj,
@@ -1001,7 +1004,7 @@ Proof.
                   S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ Σ) _ _ _ p) a1) ->
                   PΓ Σ Γ0).
           {intros. eapply (Htywf _ _ _ Hty); eauto. lia. }
-          destruct mfix. now rewrite nth_error_nil in e.
+          destruct mfix. now rw nth_error_nil in e.
           depelim a1. destruct o as (t & ?).
           eapply (X _ _ _ t). unfold on_def_body_sorting_size at 1. simpl. lia.
         * assert(forall j Hj,

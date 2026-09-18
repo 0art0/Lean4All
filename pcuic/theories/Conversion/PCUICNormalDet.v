@@ -101,13 +101,13 @@ Lemma whred_joinable_tProd {Γ na A B na' A' B'} :
   whred_joinable Σ Γ (tProd na A B) (tProd na' A' B') ->
   tProd na A B = tProd na' A' B'.
 Proof using Type.
-  intros [C [h1 h2]]. rewrite (whred_tProd h1) in h2. exact (whred_tProd h2).
+  intros [C [h1 h2]]. rw (whred_tProd h1) in h2. exact (whred_tProd h2).
 Qed.
 
 Lemma whred_joinable_tSort {Γ s s'} :
   whred_joinable Σ Γ (tSort s) (tSort s') -> s = s'.
 Proof using Type.
-  intros [C [h1 h2]]. rewrite (whred_tSort h1) in h2.
+  intros [C [h1 h2]]. rw (whred_tSort h1) in h2.
   pose proof (whred_tSort h2) as e. now noconf e.
 Qed.
 
@@ -115,7 +115,7 @@ Lemma whred_joinable_ind {Γ i u args i' u' args'} :
   whred_joinable Σ Γ (mkApps (tInd i u) args) (mkApps (tInd i' u') args') ->
   mkApps (tInd i u) args = mkApps (tInd i' u') args'.
 Proof using Type.
-  intros [C [h1 h2]]. rewrite (deep_whred_ind h1) in h2. exact (deep_whred_ind h2).
+  intros [C [h1 h2]]. rw (deep_whred_ind h1) in h2. exact (deep_whred_ind h2).
 Qed.
 
 (** The end of a spine with no arguments is a reduct of its telescope. *)
@@ -137,7 +137,7 @@ Lemma normal_sort_eqb_sort_of_product {s1 s1' s2 s2'} :
   normal_sort_eqb Σ s1 s1' = true -> normal_sort_eqb Σ s2 s2' = true ->
   normal_sort_eqb Σ (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2') = true.
 Proof using Type.
-  rewrite !normal_sort_eqb_spec. intros e1 e2.
+  rw !normal_sort_eqb_spec. intros e1 e2.
   destruct s2, s2'; cbn in e2; try contradiction.
   - reflexivity.
   - cbn. change (eq_sort Σ (Sort.sup s1 (sType t)) (Sort.sup s1' (sType t0))).
@@ -148,21 +148,21 @@ Lemma normal_sort_eqb_super {s s'} :
   normal_sort_eqb Σ s s' = true ->
   normal_sort_eqb Σ (Sort.super s) (Sort.super s') = true.
 Proof using Type.
-  rewrite !normal_sort_eqb_spec. intro e.
+  rw !normal_sort_eqb_spec. intro e.
   destruct s, s'; cbn in e |- *; try contradiction; try reflexivity.
-  unfold eq_universe in *. unfold_univ_rel. rewrite !val_succ. lia.
+  unfold eq_universe in *. unfold_univ_rel. rw !val_succ. lia.
 Qed.
 
 Lemma normal_sort_eqb_prop_l {s} :
   normal_sort_eqb Σ sProp s = true -> s = sProp.
 Proof using Type.
-  rewrite normal_sort_eqb_spec. intro e. destruct s; cbn in e; [reflexivity|contradiction].
+  rw normal_sort_eqb_spec. intro e. destruct s; cbn in e; [reflexivity|contradiction].
 Qed.
 
 Lemma normal_sort_eqb_prop_r {s} :
   normal_sort_eqb Σ s sProp = true -> s = sProp.
 Proof using Type.
-  rewrite normal_sort_eqb_spec. intro e. destruct s; cbn in e; [reflexivity|contradiction].
+  rw normal_sort_eqb_spec. intro e. destruct s; cbn in e; [reflexivity|contradiction].
 Qed.
 End Sorts.
 
@@ -262,10 +262,10 @@ Local Ltac bad_head :=
   match goal with
   | H : _ = mkApps _ _ |- _ =>
       let eh := fresh "eh" in pose proof (f_equal head H) as eh;
-      rewrite ?head_tapp ?head_mkApps in eh; cbn in eh; discriminate eh
+      rw ?head_tapp ?head_mkApps in eh; cbn in eh; discriminate eh
   | H : mkApps _ _ = _ |- _ =>
       let eh := fresh "eh" in pose proof (f_equal head H) as eh;
-      rewrite ?head_tapp ?head_mkApps in eh; cbn in eh; discriminate eh
+      rw ?head_tapp ?head_mkApps in eh; cbn in eh; discriminate eh
   end.
 
 (** A weak head normal former is not neutral. *)
@@ -273,7 +273,7 @@ Local Ltac whne_absurd :=
   exfalso;
   match goal with w : normal_derivation _ (nj_whne _ _) |- _ =>
     let e := fresh "e" in pose proof (deep_whne_not_whnf_former w) as e;
-    rewrite ?head_mkApps in e; cbn in e; discriminate e
+    rw ?head_mkApps in e; cbn in e; discriminate e
   end.
 
 Local Ltac neutral_absurd :=
@@ -282,7 +282,7 @@ Local Ltac neutral_absurd :=
     let w := fresh "w" in pose proof (normal_derivation_neutral_whne hn) as w;
     cbn in w;
     let e := fresh "e" in pose proof (deep_whne_not_whnf_former w) as e;
-    rewrite ?head_mkApps in e; cbn in e; discriminate e
+    rw ?head_mkApps in e; cbn in e; discriminate e
   end.
 
 (** An application equal to a fixpoint spine is that spine extended by its
@@ -292,7 +292,7 @@ Local Ltac fix_app_eq H :=
   | tApp (mkApps (tFix ?mfix ?idx) ?args) ?a = mkApps _ _ =>
       change (tApp (mkApps (tFix mfix idx) args) a)
         with (mkApps (mkApps (tFix mfix idx) args) [a]) in H;
-      rewrite -mkApps_app in H;
+      rw -mkApps_app in H;
       let eh := fresh "eh" in let ea := fresh "ea" in
       destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]; noconf eh;
       match type of ea with _ = ?x => subst x end
@@ -302,10 +302,10 @@ Local Ltac app_eq H :=
   match type of H with
   | tApp _ _ = mkApps _ ?args =>
       destruct args using rev_ind; [discriminate H|];
-      rewrite mkApps_app in H; cbn in H; noconf H
+      rw mkApps_app in H; cbn in H; noconf H
   | mkApps _ ?args = tApp _ _ =>
       destruct args using rev_ind; [discriminate H|];
-      rewrite mkApps_app in H; cbn in H; noconf H
+      rw mkApps_app in H; cbn in H; noconf H
   end.
 
 Theorem normal_derivation_det j (h : normal_derivation Σ j) : det_prop Σ j.
@@ -330,15 +330,15 @@ Proof.
     intro hw. unfold whnf in hw. depelim hw; try bad_head.
     unfold whne in hw. depelim hw; try bad_head; try solve_case_relevance.
     + exact (deep_whne_tConstruct_False hw).
-    + match goal with h : nth_error [] _ = Some _ |- _ => rewrite nth_error_nil in h; discriminate h end.
+    + match goal with h : nth_error [] _ = Some _ |- _ => rw nth_error_nil in h; discriminate h end.
   - (* dn_iota_irrel: the test is consistent because normal forms are unique *)
     intro hw. unfold whnf in hw. depelim hw; try bad_head.
     unfold whne in hw. depelim hw; try bad_head; try solve_case_relevance.
     + pose proof (irrelevant_case_context_unique d d0) as ec.
       pose proof (irrelevant_case_right_unique d d0) as er.
-      assert (ei : ic_indices d = ic_indices d0) by (rewrite -(ic_pindices d) -(ic_pindices d0); reflexivity).
+      assert (ei : ic_indices d = ic_indices d0) by (rw -(ic_pindices d) -(ic_pindices d0); reflexivity).
       pose proof (irrelevant_case_left_unique d d0 ei) as el.
-      rewrite -ec -el in hw1. rewrite -ec -er in hw2.
+      rw -ec -el in hw1. rw -ec -er in hw2.
       destruct (IHh1 _ _ hw1) as [el' _]. destruct (IHh2 _ _ hw2) as [er' _].
       pose proof (normal_form_eqb_trans _ _ _ _ (normal_form_eqb_sym _ _ _ el') (normal_form_eqb_trans _ _ _ _ e er')) as e'.
       congruence.
@@ -359,23 +359,23 @@ Proof.
   - (* dn_fix *)
     intro hw. unfold whnf in hw. depelim hw; try bad_head.
     unfold whne in hw. depelim hw.
-    + unfold isFixApp in e3. rewrite head_mkApps in e3. cbn in e3. discriminate e3.
+    + unfold isFixApp in e3. rw head_mkApps in e3. cbn in e3. discriminate e3.
     + fix_app_eq H. congruence.
-    + fix_app_eq H. rewrite e in e3. noconf e3.
-      rewrite nth_error_app_ge in e4; [lia|]. rewrite e0 Nat.sub_diag in e4. discriminate e4.
-    + fix_app_eq H. rewrite e in e3. noconf e3.
-      rewrite nth_error_app_ge in e4; [lia|]. rewrite e0 Nat.sub_diag in e4. noconf e4.
+    + fix_app_eq H. rw e in e3. noconf e3.
+      rw nth_error_app_ge in e4; [lia|]. rw e0 Nat.sub_diag in e4. discriminate e4.
+    + fix_app_eq H. rw e in e3. noconf e3.
+      rw nth_error_app_ge in e4; [lia|]. rw e0 Nat.sub_diag in e4. noconf e4.
       pose proof (deep_whne_not_isConstruct_app hw) as hn. congruence.
     + fix_app_eq H. congruence.
   - (* dn_fix_arg *)
     intro hw. unfold whnf in hw. depelim hw; try bad_head.
     unfold whne in hw. depelim hw.
-    + unfold isFixApp in e2. rewrite head_mkApps in e2. cbn in e2. discriminate e2.
+    + unfold isFixApp in e2. rw head_mkApps in e2. cbn in e2. discriminate e2.
     + fix_app_eq H. congruence.
-    + fix_app_eq H. rewrite e in e2. noconf e2.
-      rewrite nth_error_app_ge in e3; [lia|]. rewrite e0 Nat.sub_diag in e3. discriminate e3.
-    + fix_app_eq H. rewrite e in e2. noconf e2.
-      rewrite nth_error_app_ge in e3; [lia|]. rewrite e0 Nat.sub_diag in e3. noconf e3.
+    + fix_app_eq H. rw e in e2. noconf e2.
+      rw nth_error_app_ge in e3; [lia|]. rw e0 Nat.sub_diag in e3. discriminate e3.
+    + fix_app_eq H. rw e in e2. noconf e2.
+      rw nth_error_app_ge in e3; [lia|]. rw e0 Nat.sub_diag in e3. noconf e3.
       exact (IHh (dn_whnf_ne _ _ _ hw)).
     + fix_app_eq H. congruence.
   - (* dn_app: the head is weak head normal, by the rule that made the
@@ -389,12 +389,12 @@ Proof.
     + app_eq H. exact (IHh (dn_whnf_ne _ _ _ (dn_whne_fix_undef _ _ _ _ _ e))).
     + app_eq H.
       assert (en : nth_error args narg = None).
-      { apply nth_error_None. apply nth_error_None in e0. rewrite length_app in e0. cbn in e0. lia. }
+      { apply nth_error_None. apply nth_error_None in e0. rw length_app in e0. cbn in e0. lia. }
       exact (IHh (dn_whnf_ne _ _ _ (dn_whne_fix_short _ _ _ _ _ _ _ e en))).
     + app_eq H.
       destruct (nth_error args narg) as [a1|] eqn:ea1.
       * pose proof (nth_error_Some_length ea1) as hl.
-        rewrite nth_error_app_lt in e0; [exact hl|]. rewrite ea1 in e0. noconf e0.
+        rw nth_error_app_lt in e0; [exact hl|]. rw ea1 in e0. noconf e0.
         exact (IHh (dn_whnf_ne _ _ _ (dn_whne_fix_stuck _ _ _ _ _ _ _ _ e ea1 hw))).
       * exact (IHh (dn_whnf_ne _ _ _ (dn_whne_fix_short _ _ _ _ _ _ _ e ea1))).
     + app_eq H.
@@ -429,8 +429,8 @@ Proof.
   - (* dn_whne_app *)
     intros v step. unfold whred1 in step. depelim step.
     + now eapply deep_whne_tLambda_False.
-    + unfold isFixApp in e. rewrite head_mkApps in e. discriminate e.
-    + unfold isFixApp in e. rewrite head_mkApps in e. discriminate e.
+    + unfold isFixApp in e. rw head_mkApps in e. discriminate e.
+    + unfold isFixApp in e. rw head_mkApps in e. discriminate e.
     + now eapply IHh.
   - (* dn_whne_fix_undef *)
     intros v step. now eapply deep_whred1_tFix_undef.
@@ -453,9 +453,9 @@ Proof.
     + solve_case_relevance.
     + pose proof (irrelevant_case_context_unique d d0) as ec.
       pose proof (irrelevant_case_right_unique d d0) as er.
-      assert (ei : ic_indices d = ic_indices d0) by (rewrite -(ic_pindices d) -(ic_pindices d0); reflexivity).
+      assert (ei : ic_indices d = ic_indices d0) by (rw -(ic_pindices d) -(ic_pindices d0); reflexivity).
       pose proof (irrelevant_case_left_unique d d0 ei) as el.
-      rewrite -ec -el in step1. rewrite -ec -er in step2.
+      rw -ec -el in step1. rw -ec -er in step2.
       destruct (IHh1 _ _ step1) as [el' _]. destruct (IHh2 _ _ step2) as [er' _].
       pose proof (normal_form_eqb_trans _ _ _ _ el' (normal_form_eqb_trans _ _ _ _ e0 (normal_form_eqb_sym _ _ _ er'))) as e'.
       congruence.
@@ -464,7 +464,7 @@ Proof.
   - (* dn_whne_case_empty *)
     intros v step. unfold whred1 in step. depelim step.
     + match goal with h : nth_error [] _ = Some _ |- _ =>
-        rewrite nth_error_nil in h; discriminate h end.
+        rw nth_error_nil in h; discriminate h end.
     + pose proof (ic_one_branch d0) as ebr. discriminate ebr.
     + congruence.
     + congruence.
@@ -497,7 +497,7 @@ Proof.
     intros nA' s' h'. depelim h'; try bad_head; try neutral_absurd.
     destruct (IHh1 _ _ h'1) as [eA sA]. destruct (IHh2 _ _ h'2) as [eB sB].
     split.
-    + cbn. rewrite eqb_refl eA eB. reflexivity.
+    + cbn. rw eqb_refl eA eB. reflexivity.
     + eapply normal_sort_eqb_trans; [exact e|].
       eapply normal_sort_eqb_trans; [|exact (normal_sort_eqb_sym _ _ _ e0)].
       exact (normal_sort_eqb_sort_of_product sA sB).
@@ -508,7 +508,7 @@ Proof.
     destruct (IHh _ _ h') as [ens ej].
     pose proof (whred_joinable_tSort ej) as es. subst s0.
     split.
-    + cbn. rewrite eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
+    + cbn. rw eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
     + exact (normal_sort_eqb_trans _ _ _ _ e (normal_sort_eqb_sym _ _ _ e0)).
   - (* dn_type_neutral: the inferred sort is unique *)
     intros nA' s'0 h'. depelim h'; try whne_absurd.
@@ -550,7 +550,7 @@ Proof.
     + intros n' nA' s' h'. depelim h'; try bad_head; try neutral_absurd.
       destruct (IHh1 _ _ h'1) as [_ es].
       destruct (IHh2 _ _ h'2) as [eA _]. destruct (IHh3 _ _ h'3) as [eB _].
-      split; [|split]; [cbn; rewrite eqb_refl eA eB; reflexivity|apply normal_form_eqb_refl|exact es].
+      split; [|split]; [cbn; rw eqb_refl eA eB; reflexivity|apply normal_form_eqb_refl|exact es].
     + intros nA' s' h'. exact (IHh1 _ _ h').
   - (* dn_normal_fun *)
     split.
@@ -558,15 +558,15 @@ Proof.
       destruct (IHh1 _ _ h'1) as [eA sA]. destruct (IHh2 _ _ h'2) as [eB sB].
       destruct (IHh3.1 _ _ _ h'3) as [ef _].
       split; [|split].
-      * cbn. rewrite eqb_refl eA eB ef. reflexivity.
-      * cbn. rewrite eqb_refl eA eB. reflexivity.
+      * cbn. rw eqb_refl eA eB ef. reflexivity.
+      * cbn. rw eqb_refl eA eB. reflexivity.
       * eapply normal_sort_eqb_trans; [exact e|].
         eapply normal_sort_eqb_trans; [|exact (normal_sort_eqb_sym _ _ _ e0)].
         exact (normal_sort_eqb_sort_of_product sA sB).
     + intros nA' s' h'. depelim h'; try bad_head; try whne_absurd.
       destruct (IHh1 _ _ h'1) as [eA sA]. destruct (IHh2 _ _ h'2) as [eB sB].
       split.
-      * cbn. rewrite eqb_refl eA eB. reflexivity.
+      * cbn. rw eqb_refl eA eB. reflexivity.
       * eapply normal_sort_eqb_trans; [exact e|].
         eapply normal_sort_eqb_trans; [|exact (normal_sort_eqb_sym _ _ _ e0)].
         exact (normal_sort_eqb_sort_of_product sA sB).
@@ -577,7 +577,7 @@ Proof.
       destruct (declared_inductive_uniq d d0) as [em ei]. subst mdecl0 idecl0.
       destruct (IHh1 _ _ h'1) as [_ es]. destruct (IHh2 _ _ h'2) as [ens ej].
       split; [|split].
-      * cbn. rewrite eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
+      * cbn. rw eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
       * apply normal_form_eqb_refl.
       * exact es.
     + intros nA' s' h'. exact (IHh1 _ _ h').
@@ -589,14 +589,14 @@ Proof.
         destruct (declared_constructor_uniq d d0) as [em [ei ec]]. subst mdecl0 idecl0 cdecl0.
         destruct (IHh1 _ _ h'1) as [eI es]. destruct (IHh2 _ _ h'2) as [ens _].
         split; [|split].
-        -- cbn. rewrite !eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
+        -- cbn. rw !eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
         -- exact eI.
         -- exact es.
       * (* a constructor at a record type: the rule excludes records *)
         exfalso. destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
         destruct d0 as [dc [hp _]]. destruct dc as [di0 _]. destruct d as [di _].
         destruct (declared_inductive_uniq di di0) as [em ei]. subst mdecl0 idecl0.
-        cbn in hp. rewrite e in hp. rewrite nth_error_nil in hp. discriminate hp.
+        cbn in hp. rw e in hp. rw nth_error_nil in hp. discriminate hp.
     + intros nA' s' h'. exact (IHh1 _ _ h').
   - (* dn_normal_record *)
     split.
@@ -605,25 +605,25 @@ Proof.
         exfalso. destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst params.
         destruct d as [dc [hp _]]. destruct dc as [di _]. destruct d0 as [di0 _].
         destruct (declared_inductive_uniq di di0) as [em ei]. subst mdecl0 idecl0.
-        cbn in hp. rewrite e in hp. rewrite nth_error_nil in hp. discriminate hp.
+        cbn in hp. rw e in hp. rw nth_error_nil in hp. discriminate hp.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
-        destruct d as [dc _]. destruct d0 as [dc0 _]. rewrite -H0 in dc0.
+        destruct d as [dc _]. destruct d0 as [dc0 _]. rw -H0 in dc0.
         destruct (declared_constructor_uniq dc dc0) as [em [ei ec]]. subst mdecl0 idecl0 cdecl0.
-        rewrite -H0 in h'1, h'2.
+        rw -H0 in h'1, h'2.
         destruct (IHh1 _ _ h'1) as [eI es]. destruct (IHh2 _ _ h'2) as [ens _].
         split; [|split].
-        -- cbn. rewrite -H0 !eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
+        -- cbn. rw -H0 !eqb_refl (normal_form_eqb_refl Σ (normal_instance u)) ens. reflexivity.
         -- exact eI.
         -- exact es.
       * (* a cofixpoint application at a record type *)
         exfalso. destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst params.
         destruct d as [dc [hp _]]. destruct dc as [di _].
         destruct (declared_inductive_uniq di d0) as [em ei]. subst mdecl0 idecl0.
-        cbn in hp. rewrite e0 in hp. rewrite nth_error_nil in hp. discriminate hp.
+        cbn in hp. rw e0 in hp. rw nth_error_nil in hp. discriminate hp.
       * (* the neutral rule excludes record types *)
         exfalso. destruct d as [dc [hp _]]. destruct dc as [di _].
-        pose proof (e _ _ _ _ _ eq_refl di) as ep. cbn in hp. rewrite ep in hp.
-        rewrite nth_error_nil in hp. discriminate hp.
+        pose proof (e _ _ _ _ _ eq_refl di) as ep. cbn in hp. rw ep in hp.
+        rw nth_error_nil in hp. discriminate hp.
     + intros nA' s' h'. exact (IHh1 _ _ h').
   - (* dn_normal_cofix *)
     split.
@@ -631,14 +631,14 @@ Proof.
       * exfalso. destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
         destruct d0 as [dc [hp _]]. destruct dc as [di0 _].
         destruct (declared_inductive_uniq d di0) as [em ei]. subst mdecl0 idecl0.
-        cbn in hp. rewrite e0 in hp. rewrite nth_error_nil in hp. discriminate hp.
+        cbn in hp. rw e0 in hp. rw nth_error_nil in hp. discriminate hp.
       * destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
         destruct (mkApps_eq_inj H0 eq_refl eq_refl) as [eh' ea']. noconf eh'. subst params0.
-        rewrite e in e2. noconf e2.
+        rw e in e2. noconf e2.
         destruct (IHh1 _ _ h'1) as [eI es]. pose proof (IHh2 _ h'2) as ends.
         destruct (IHh3 _ _ h'3) as [ens _].
         split; [|split].
-        -- cbn. rewrite eqb_refl ends ens. reflexivity.
+        -- cbn. rw eqb_refl ends ens. reflexivity.
         -- exact eI.
         -- exact es.
     + intros nA' s' h'. exact (IHh1 _ _ h').
@@ -649,11 +649,11 @@ Proof.
     + intros n' nA'0 s'0 h'. depelim h'.
       1-2: exfalso; cbn in ew; discriminate ew.
       1: exfalso; exact y.
-      1-2: exfalso; rewrite head_mkApps in ew; cbn in ew; discriminate ew.
+      1-2: exfalso; rw head_mkApps in ew; cbn in ew; discriminate ew.
       1:{ exfalso. destruct d as [dc [hp _]]. destruct dc as [di _].
-          pose proof (e _ _ _ _ _ eq_refl di) as ep. cbn in hp. rewrite ep in hp.
-          rewrite nth_error_nil in hp. discriminate hp. }
-      1: exfalso; rewrite head_mkApps in ew; cbn in ew; discriminate ew.
+          pose proof (e _ _ _ _ _ eq_refl di) as ep. cbn in hp. rw ep in hp.
+          rw nth_error_nil in hp. discriminate hp. }
+      1: exfalso; rw head_mkApps in ew; cbn in ew; discriminate ew.
       destruct (IHh1 _ _ h'1) as [eA es]. destruct (IHh2 _ _ _ h'2) as [en _].
       split; [|split]; [exact en|exact eA|exact es].
     + intros nA'0 s'0 h'. exact (IHh1 _ _ h').
@@ -665,7 +665,7 @@ Proof.
     intros ns' T'' h'. depelim h'.
     + destruct (IHh1.1 _ _ _ h'1) as [en [eA _]]. destruct (IHh2 _ _ h'2) as [eB _].
       destruct (IHh3 _ _ h'3) as [ens ej].
-      split; [|exact ej]. cbn. rewrite eqb_refl eA eB en ens. reflexivity.
+      split; [|exact ej]. cbn. rw eqb_refl eA eB en ens. reflexivity.
     + exfalso. exact (deep_whred1_tProd h'1).
   - (* dn_spine_let *)
     intros ns' T'' h'. depelim h'.
@@ -687,7 +687,7 @@ Proof.
   - (* dn_neutral_rel *)
     intros n' A' s' h'. remember (nj_neutral Γ (tRel i) n' A' s') as j' eqn:ej'.
     revert n' A' s' ej'. induction h'; intros m2 B2 sB2 ej'; noconf ej'; try bad_head.
-    + rewrite e in e0. noconf e0. split; [apply normal_form_eqb_refl|apply whred_joinable_refl].
+    + rw e in e0. noconf e0. split; [apply normal_form_eqb_refl|apply whred_joinable_refl].
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
   - (* dn_neutral_const *)
@@ -706,8 +706,8 @@ Proof.
       destruct (IHh3 _ _ h'3) as [eA _]. destruct (IHh4 _ _ h'4) as [eB _].
       destruct (IHh5.1 _ _ _ h'5) as [ea _].
       split; [|apply whred_joinable_refl].
-      cbn. rewrite enf eA eB ea. reflexivity.
-    + app_eq H. unfold isFixApp in e. rewrite head_mkApps in e. discriminate e.
+      cbn. rw enf eA eB ea. reflexivity.
+    + app_eq H. unfold isFixApp in e. rw head_mkApps in e. discriminate e.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
   - (* dn_neutral_proj *)
@@ -719,7 +719,7 @@ Proof.
       destruct (declared_projection_uniq d d0) as [em [ei' [ec ep]]]. subst mdecl0 idecl0 cdecl0 pdecl0.
       destruct (IHh2 _ _ h'2) as [er _]. destruct (IHh3 _ _ h'3) as [es _].
       split; [|apply whred_joinable_refl].
-      cbn. rewrite eqb_refl er es enc. reflexivity.
+      cbn. rw eqb_refl er es enc. reflexivity.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
   - (* dn_neutral_case *)
@@ -730,7 +730,7 @@ Proof.
       destruct (IHh4 _ _ h'4) as [eret _]. pose proof (IHh5 _ h'5) as ebs.
       destruct (IHh7 _ _ _ h'7) as [enc _].
       split; [|apply whred_joinable_refl].
-      cbn. rewrite !eqb_refl (normal_form_eqb_refl Σ (normal_instance (puinst p))) enp ectx eret ebs enc. reflexivity.
+      cbn. rw !eqb_refl (normal_form_eqb_refl Σ (normal_instance (puinst p))) enp ectx eret ebs enc. reflexivity.
     + congruence.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
@@ -740,17 +740,17 @@ Proof.
     + destruct (irrelevant_case_shape_unique d d0) as [[[em ei] ec] eb].
       pose proof (irrelevant_case_context_unique d d0) as ectx.
       pose proof (irrelevant_case_right_unique d d0) as er.
-      assert (eidx : ic_indices d = ic_indices d0) by (rewrite -(ic_pindices d) -(ic_pindices d0); reflexivity).
+      assert (eidx : ic_indices d = ic_indices d0) by (rw -(ic_pindices d) -(ic_pindices d0); reflexivity).
       pose proof (irrelevant_case_left_unique d d0 eidx) as el.
-      rewrite -ectx -el in h'1. rewrite -ectx -er in h'2.
-      rewrite -ei in h'3. rewrite -em -ei in h'4, h'5, h'6. rewrite -ec -eb in h'6. rewrite -eidx in h'7.
+      rw -ectx -el in h'1. rw -ectx -er in h'2.
+      rw -ei in h'3. rw -em -ei in h'4, h'5, h'6. rw -ec -eb in h'6. rw -eidx in h'7.
       destruct (IHh1 _ _ h'1) as [enl _]. destruct (IHh2 _ _ h'2) as [enr _].
       destruct (IHh3 _ _ h'3) as [enp _]. pose proof (IHh4 _ h'4) as ectx'.
       destruct (IHh5 _ _ h'5) as [eret _]. pose proof (IHh6 _ h'6) as ebs.
       destruct (IHh7.1 _ _ _ h'7) as [enc _].
       split.
-      * cbn. rewrite !eqb_refl (normal_form_eqb_refl Σ (normal_instance (puinst p))) enp ectx' eret ebs enc enl enr. reflexivity.
-      * rewrite -em -ei -eidx. apply whred_joinable_refl.
+      * cbn. rw !eqb_refl (normal_form_eqb_refl Σ (normal_instance (puinst p))) enp ectx' eret ebs enc enl enr. reflexivity.
+      * rw -em -ei -eidx. apply whred_joinable_refl.
     + exfalso. pose proof (ic_one_branch d) as ebr. discriminate ebr.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
@@ -762,17 +762,17 @@ Proof.
       destruct (IHh1 _ _ h'1) as [enp _]. pose proof (IHh2 _ h'2) as ectx.
       destruct (IHh3 _ _ h'3) as [eret _]. destruct (IHh4.1 _ _ _ h'4) as [enc _].
       split; [|apply whred_joinable_refl].
-      cbn. rewrite !eqb_refl (normal_form_eqb_refl Σ (normal_instance (puinst p))) enp ectx eret enc. reflexivity.
+      cbn. rw !eqb_refl (normal_form_eqb_refl Σ (normal_instance (puinst p))) enp ectx eret enc. reflexivity.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
   - (* dn_neutral_fix *)
     intros n' A' s' h'. remember (nj_neutral Γ (mkApps (tFix mfix idx) args) n' A' s') as j' eqn:ej'.
     revert n' A' s' ej'. induction h'; intros m2 B2 sB2 ej'; noconf ej'; try bad_head.
-    + app_eq H. unfold isFixApp in e0. rewrite head_mkApps in e0. discriminate e0.
+    + app_eq H. unfold isFixApp in e0. rw head_mkApps in e0. discriminate e0.
     + destruct (mkApps_eq_inj H eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
-      rewrite e in e0. noconf e0.
+      rw e in e0. noconf e0.
       pose proof (IHh2 _ h'2) as ends. destruct (IHh3 _ _ h'3) as [ens ej].
-      split; [|exact ej]. cbn. rewrite eqb_refl ends ens. reflexivity.
+      split; [|exact ej]. cbn. rw eqb_refl ends ens. reflexivity.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
   - (* dn_neutral_red *)
@@ -782,21 +782,21 @@ Proof.
   - intros n' h'. depelim h'. reflexivity.
   - intros n' h'. depelim h'.
     pose proof (IHh1 _ h'1) as eΔ. destruct (IHh2 _ _ h'2) as [eA _].
-    cbn. rewrite eqb_refl eA eΔ. reflexivity.
+    cbn. rw eqb_refl eA eΔ. reflexivity.
   - intros n' h'. depelim h'.
     pose proof (IHh1 _ h'1) as eΔ. destruct (IHh2 _ _ h'2) as [eA _].
     destruct (IHh3.1 _ _ _ h'3) as [eb _].
-    cbn. rewrite eqb_refl eA eb eΔ. reflexivity.
+    cbn. rw eqb_refl eA eb eΔ. reflexivity.
   - intros n' h'. depelim h'. reflexivity.
   - intros n' h'. depelim h'.
     pose proof (IHh1 _ h'1) as ectx. destruct (IHh2 _ _ h'2) as [ety _].
     destruct (IHh3.1 _ _ _ h'3) as [eb _]. pose proof (IHh4 _ h'4) as ebs.
-    cbn. rewrite ectx ety eb ebs. reflexivity.
+    cbn. rw ectx ety eb ebs. reflexivity.
   - intros n' h'. depelim h'. reflexivity.
   - intros n' h'. depelim h'.
     destruct (IHh1 _ _ h'1) as [ety _]. destruct (IHh2.1 _ _ _ h'2) as [eb _].
     pose proof (IHh3 _ h'3) as eds.
-    cbn. rewrite !eqb_refl ety eb eds. reflexivity.
+    cbn. rw !eqb_refl ety eb eds. reflexivity.
 Qed.
 
 (** ** Corollaries *)
@@ -844,9 +844,9 @@ Proof using wfΣ.
   pose proof (irrelevant_case_context_unique d d') as ec.
   pose proof (irrelevant_case_right_unique d d') as er.
   assert (ei : ic_indices d = ic_indices d')
-    by (rewrite -(ic_pindices d) -(ic_pindices d'); reflexivity).
+    by (rw -(ic_pindices d) -(ic_pindices d'); reflexivity).
   pose proof (irrelevant_case_left_unique d d' ei) as el.
-  rewrite -ec -el in hl'. rewrite -ec -er in hr'.
+  rw -ec -el in hl'. rw -ec -er in hr'.
   destruct (deep_type_unique hl hl') as [el' _].
   destruct (deep_type_unique hr hr') as [er' _].
   apply normal_form_eqb_compat; assumption.

@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICInduction PCUICSubslet PCUICSubstitution PCUICClosed
      PCUICOnFreeVars PCUICOnFreeVarsSpec PCUICClosedTyp PCUICSigmaCalculus
      PCUICValidity PCUICValidityCase PCUICValidityProj PCUICValidityFull
-     PCUICIndSpine PCUICCumulTyping PCUICInstTyp PCUICInstDef
+     PCUICIndSpine PCUICCumulTypingCore PCUICInstTyp PCUICInstDef
      PCUICWeakeningTyp PCUICContextConversionTyp PCUICSubstCongr.
 From MetaRocq.PCUIC Require Import PCUICSortRelevance PCUICWfUniverses.
 
@@ -55,7 +55,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The LEFT end of a chain is a type as soon as the right end is: either the
     chain is empty, or its first step is at a sort and
-    [PCUICCumulTyping.cumulSpec0_typing] types both sides there. *)
+    [PCUICCumulTypingCore.cumulSpec0_typing_of_boundary] types both sides there. *)
 Lemma chain_left_typed (gaps : CumulTypingStatement Σ) {Γ X Y s} :
   Σ ;;; Γ |- Y : tSort s ->
   Chain Σ Γ X Y ->
@@ -63,11 +63,11 @@ Lemma chain_left_typed (gaps : CumulTypingStatement Σ) {Γ X Y s} :
 Proof using wfΣ.
   intros hY ch. destruct ch as [X|X Y' Z [s1 st] ch].
   - now exists s.
-  - exists s1. exact (fst (cumulSpec0_typing Σ wfΣ gaps Γ Conv X Y' (tSort s1) st)).
+  - exists s1. exact (fst (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv X Y' (tSort s1) st)).
 Qed.
 
 (** Retyping along a chain: each step is a [Conv] conversion at a sort, and
-    [cumulSpec0_typing] types its right-hand side there, which is the second
+    [cumulSpec0_typing_of_boundary] types its right-hand side there, which is the second
     premise [type_Cumul] wants. *)
 Lemma chain_target_sortings_of (gaps : CumulTypingStatement Σ) {Γ X Y}
     (ch : Chain Σ Γ X Y) : chain_target_sortings ch.
@@ -75,7 +75,7 @@ Proof using wfΣ.
   induction ch as [X|X Y Z [s st] ch IH]; cbn.
   - exact tt.
   - split; [|exact IH].
-    exact (snd (cumulSpec0_typing Σ wfΣ gaps Γ Conv X Y (tSort s) st)).
+    exact (snd (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv X Y (tSort s) st)).
 Qed.
 
 Lemma type_chain (gaps : CumulTypingStatement Σ) {Γ t A B} :
@@ -119,7 +119,7 @@ Lemma rigid_concl_subst {l k C} : rigid_concl C -> rigid_concl (subst l k C).
 Proof using Type.
   intros [[ps ->]|[ind [u [args ->]]]].
   - exact (rigid_concl_sort ps).
-  - rewrite subst_mkApps /=. exact (rigid_concl_ind ind u _).
+  - rw subst_mkApps /=. exact (rigid_concl_ind ind u _).
 Qed.
 
 (* ========================================================================== *)
@@ -186,10 +186,10 @@ Proof using wfΣ.
   (* the identity substitution, on the left *)
   assert (hid : Σ ;;; Γ' ⊢ ids : Γ').
   { split.
-    - intros x decl hnth. rewrite subst_ids.
+    - intros x decl hnth. rw subst_ids.
       exact (type_Rel Σ Γ' x decl wfΓ' hnth).
     - intros x decl hnth bb hbb. left. exists x, decl.
-      split; [reflexivity|]. split; [exact hnth|]. rewrite hbb. cbn. split.
+      split; [reflexivity|]. split; [exact hnth|]. rw hbb. cbn. split.
       + f_equal. sigma. reflexivity.
       + sigma. reflexivity. }
   (* the substitution that expands the let variable, on the right; [usubst]
@@ -209,7 +209,7 @@ Proof using wfΣ.
       + right. cbn in hnth. noconf hnth. cbn in hbb. noconf hbb. cbn.
         sigma. reflexivity.
       + left. exists (S x), decl. split; [reflexivity|].
-        split; [exact hnth|]. rewrite hbb. cbn. split.
+        split; [exact hnth|]. rw hbb. cbn. split.
         * f_equal. sigma. reflexivity.
         * sigma. reflexivity. }
   (* pointwise, the two agree: the let variable by [cumul_rel], every other
@@ -218,16 +218,16 @@ Proof using wfΣ.
   { constructor; try exact wfΓ'; try exact hid; try exact hexp;
       try exact (cumul_ctx_pb_refl wfΓ').
     intros [|x] decl hnth.
-    - cbn in hnth. noconf hnth. cbn. rewrite subst_ids.
+    - cbn in hnth. noconf hnth. cbn. rw subst_ids.
       exact (cumul_rel typing Σ Γ' Conv 0 b (vdef na b A) wfΓ' eq_refl eq_refl).
-    - cbn. rewrite subst_ids. apply cumul_Refl.
+    - cbn. rw subst_ids. apply cumul_Refl.
       exact (type_Rel Σ Γ' (S x) decl wfΓ' hnth). }
   pose proof (h := typing_subst_congr (wfΣ := wfΣ) hT Γ' Γ' Γ' ids _ hcs).
-  rewrite !subst_ids in h. cbn in h.
+  rw !subst_ids in h. cbn in h.
   replace (lift0 1 (T {0 := b})) with (T.[lift0 1 b ⋅ ↑]); [exact h|].
-  rewrite /subst1 subst0_inst. sigma.
+  rw /subst1 subst0_inst. sigma.
   apply inst_ext. intros [|n]; cbn; [reflexivity|].
-  rewrite /subst_compose /=. sigma. reflexivity.
+  rw /subst_compose /=. sigma. reflexivity.
 Qed.
 
 Theorem letin_sort_inv_of (gaps : CumulTypingStatement Σ) : letin_sort_inv Σ.
@@ -280,7 +280,7 @@ Proof using wfΣ.
     2:{ cbn in hass. exact (hass eq_refl). }
     exact (hRigid Γ C na A B rc ch).
   - rename Γ0 into Δ0. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /= in ch |- *.
+    rw it_mkProd_or_LetIn_app /= /mkProd_or_LetIn /= in ch |- *.
     (* the telescope is a type: the chain's first step is at a sort *)
     destruct (chain_left_typed gaps hprod ch) as [s0 hX0].
     destruct d as [na0 [b0|] A0]; cbn in hX0, ch |- *.
@@ -304,19 +304,19 @@ Proof using wfΣ.
       pose proof (ch' := chain_cons
                            (X := (it_mkProd_or_LetIn Δ0 C) {0 := b0})
                            (sB; hz') ch).
-      rewrite /subst1 subst_it_mkProd_or_LetIn in ch'.
+      rw /subst1 subst_it_mkProd_or_LetIn in ch'.
       assert (rc' : rigid_concl (subst [b0] (#|Δ0| + 0) C)
                     + (context_assumptions (subst_context [b0] 0 Δ0) <> 0)).
       { destruct rc as [rcc|hass];
           [left; exact (rigid_concl_subst rcc)|right].
-        rewrite context_assumptions_subst_context.
-        rewrite context_assumptions_app in hass. cbn in hass. lia. }
+        rw context_assumptions_subst_context.
+        rw context_assumptions_app in hass. cbn in hass. lia. }
       destruct (IH (subst_context [b0] 0 Δ0)
-                  ltac:(now rewrite subst_context_length) _
+                  ltac:(now rw subst_context_length) _
                   rc' ch') as [T1 [sp1 ch1]].
       exists T1. split; [|exact ch1].
       eapply arity_spine_def; [exact hj|exact hB|].
-      rewrite /subst1 subst_it_mkProd_or_LetIn. exact sp1.
+      rw /subst1 subst_it_mkProd_or_LetIn. exact sp1.
     + (* an ASSUMPTION.  This is where the argument is consumed, and the only
          place the injectivity is used: the argument is typed at the domain the
          PRODUCT [type_App] used, and the spine needs it at the domain the
@@ -341,12 +341,8 @@ Qed.
 (*  price of validity's residue is visible in ONE type.                        *)
 (* ========================================================================== *)
 
-(** [PCUICValidityProj.IndParamsStatement], validity's residue, from the three
-    facts about the conversion relation and nothing else.  Through
-    [PCUICValidityFull.validity_proj_of_ind_params] this is also (G5) of
-    [PCUICCumulTyping.cumul_typing_gaps], through
-    [Conversion/Legacy/PCUICAlgoConvSym.v] it is [cd_eta_record]'s parameter subslet,
-    and through PCUICConstructSpine.v it is (G2a). *)
+(** Recover the typed parameter substitution used by projection validity,
+    record eta and constructor-spine inversion. *)
 Theorem ind_params_of_conversion_facts
   (gaps : CumulTypingStatement Σ)
   (hRigid : @chain_rigid_not_tProd cf Σ)

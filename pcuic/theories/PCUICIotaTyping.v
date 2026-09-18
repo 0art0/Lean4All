@@ -74,8 +74,8 @@ Proof using wfΣ branch_spine_subst.
   set (s := mk_ctx_subst brctxty.1 (List.skipn ci.(ci_npar) args)).
   assert (hcs : context_subst brctxty.1 (List.skipn ci.(ci_npar) args) s).
   { apply mk_ctx_subst_spec.
-    rewrite hbrctx /inst_case_branch_context inst_case_context_assumptions.
-    rewrite List.length_skipn hargs. lia. }
+    rw hbrctx /inst_case_branch_context inst_case_context_assumptions.
+    rw List.length_skipn hargs. lia. }
   (* the spine hypothesis, which now sorts the case's type itself *)
   destruct (branch_spine_subst Γ ci mdecl idecl cdecl c ui args p indices br ps
               (conj isdecl hcdecl) hc hargs halpha hret hside)
@@ -83,9 +83,9 @@ Proof using wfΣ branch_spine_subst.
   cbn zeta in hsub, hss, hconv.
   (* [iota_red] is the substitution of [s] into the branch body *)
   assert (hiota : iota_red ci.(ci_npar) p args br = subst0 s (bbody br)).
-  { rewrite /iota_red -hbrctx.
+  { rw /iota_red -hbrctx.
     symmetry. exact (context_subst_subst_expand_lets _ _ _ _ 0 hcs). }
-  rewrite hiota.
+  rw hiota.
   eapply type_Cumul; [| exact hss | exact hconv].
   epose proof (substitution (Γ := Γ) (Γ' := brctxty.1) (Δ := []) (s := s)
                  hsub) as X.
@@ -108,7 +108,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
     Only [type_Proj] and [type_Cumul] can conclude at a [tProj] subject, so
     the declaration, the scrutinee's inductive type and the passage from the
     projection's own type to the ambient one are read off the derivation by a
-    plain induction, exactly as [PCUICCumulTyping.inversion_Const_consistent]
+    plain induction, exactly as [PCUICCumulTypingCore.inversion_Const_consistent]
     does for [tConst].
 
     The last component is stated as a RETYPING FUNCTION rather than as a
@@ -267,18 +267,18 @@ Proof using wfΣ iota_irrel_rhs.
   destruct (declared_inductive_inj isdecl'g isdeclg) as [<- <-].
   destruct hbrs as [wfbrs brs_ty].
   destruct (All2i_nth_error_r _ _ _ _ _ _ brs_ty hbr) as [cdecl' [hcd' hbrdata]].
-  rewrite hcd in hcd'. noconf hcd'.
+  rw hcd in hcd'. noconf hcd'.
   cbn in hbrdata. destruct hbrdata as [halpha [hwfbrctx [hbody _]]].
   (* the projection list has exactly the arity [expand_lets] leaves *)
   set (sub := mk_ctx_subst cbty.1 (get_proj c)) in hsub |- *.
   assert (hcs : context_subst cbty.1 (get_proj c) sub).
   { apply mk_ctx_subst_spec.
-    rewrite /get_proj List.length_rev make_projections_length. reflexivity. }
+    rw /get_proj List.length_rev make_projections_length. reflexivity. }
   (* [iota_red] is the substitution of that list into the branch body *)
   assert (hiota : iota_red 0 p (get_proj c) br = subst0 sub (bbody br)).
-  { rewrite /iota_red skipn_0 -(case_branch_context_eq halpha).
+  { rw /iota_red skipn_0 -(case_branch_context_eq halpha).
     symmetry. exact (context_subst_subst_expand_lets _ _ _ _ 0 hcs). }
-  rewrite hiota.
+  rw hiota.
   (* the body, retyped at the lifted conclusion type *)
   assert (hbody' : Σ ;;; Γ ,,, cbty.1 |- bbody br
                    : lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))).
@@ -289,7 +289,7 @@ Proof using wfΣ iota_irrel_rhs.
   epose proof (substitution (Γ := Γ) (Γ' := cbty.1) (Δ := []) (s := sub)
                  hsub) as X.
   cbn in X. specialize (X hbody').
-  now rewrite (simpl_subst_k sub _ 0 #|cbty.1| hl) in X.
+  now rw (simpl_subst_k sub _ 0 #|cbty.1| hl) in X.
 Qed.
 
 End IotaIrrelRhs.

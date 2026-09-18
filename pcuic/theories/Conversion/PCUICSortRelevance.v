@@ -241,6 +241,7 @@ Inductive Chain {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   : term -> term -> Type :=
 | chain_nil X : Chain Σ Γ X X
 | chain_cons X Y Z : cstep Σ Γ X Y -> Chain Σ Γ Y Z -> Chain Σ Γ X Z.
+Derive Signature for Chain.
 Arguments chain_cons {cf Σ Γ} [X Y Z].
 
 Lemma chain_trans {cf : checker_flags} {Σ Γ X Y Z} :

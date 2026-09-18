@@ -17,18 +17,18 @@ Proof. intros h h'. apply eqb_eq in h, h'. subst. apply eqb_refl. Qed.
 
 Lemma normal_universe_eqb_sym phi u v :
   normal_universe_eqb phi u v = true -> normal_universe_eqb phi v u = true.
-Proof. rewrite !normal_universe_eqb_spec. now symmetry. Qed.
+Proof. rw !normal_universe_eqb_spec. now symmetry. Qed.
 Lemma normal_sort_eqb_sym phi s t :
   normal_sort_eqb phi s t = true -> normal_sort_eqb phi t s = true.
-Proof. rewrite !normal_sort_eqb_spec. now symmetry. Qed.
+Proof. rw !normal_sort_eqb_spec. now symmetry. Qed.
 Lemma normal_universe_eqb_trans phi u v w :
   normal_universe_eqb phi u v = true -> normal_universe_eqb phi v w = true ->
   normal_universe_eqb phi u w = true.
-Proof. rewrite !normal_universe_eqb_spec. intros h h'. now transitivity v. Qed.
+Proof. rw !normal_universe_eqb_spec. intros h h'. now transitivity v. Qed.
 Lemma normal_sort_eqb_trans phi s t u :
   normal_sort_eqb phi s t = true -> normal_sort_eqb phi t u = true ->
   normal_sort_eqb phi s u = true.
-Proof. rewrite !normal_sort_eqb_spec. intros h h'. now transitivity t. Qed.
+Proof. rw !normal_sort_eqb_spec. intros h h'. now transitivity t. Qed.
 
 Lemma normal_form_eqb_sym phi x y :
   normal_form_eqb phi x y = true -> normal_form_eqb phi y x = true.

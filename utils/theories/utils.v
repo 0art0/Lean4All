@@ -10,7 +10,9 @@ From Corelib Require Import RelationClasses.
 From MetaRocq.Utils Require Export MRUtils monad_utils.
 
 Global Set Asymmetric Patterns.
-#[warning="-unknown-option"] Global Set Asymmetric Patterns No Implicits.
+(* Deprecated since Rocq 9.3, but patterns across the development still spell
+   out implicit constructor arguments, which this flag keeps accepting. *)
+#[warning="-unknown-option,-deprecated-option-since-9.3"] Global Set Asymmetric Patterns No Implicits.
 
 Global Open Scope bs_scope.
 

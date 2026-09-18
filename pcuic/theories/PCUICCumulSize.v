@@ -792,12 +792,12 @@ Section ConjMapHelpers.
   Proof using Σ Ptyping.
     intros X impl hnil hcons hsub.
     induction X as [|na t i inst Ξ' Hty X ih|na b t inst Ξ' X ih].
-    - rewrite hnil. constructor.
-    - rewrite hcons. cbn. constructor.
+    - rw hnil. constructor.
+    - rw hcons. cbn. constructor.
       + exact (impl _ _ Hty.1 Hty.2).
-      + rewrite -hsub. exact ih.
-    - rewrite hcons. cbn. constructor.
-      rewrite -hsub. exact ih.
+      + rw -hsub. exact ih.
+    - rw hcons. cbn. constructor.
+      rw -hsub. exact ih.
   Qed.
 
   Lemma is_relevant_conj_map {Γ Δ A} {h : term -> term} {Σ' : global_env_ext}
@@ -808,7 +808,7 @@ Section ConjMapHelpers.
     is_relevant Q Σ' Δ (h A).
   Proof using Σ Ptyping.
     intros [s [[Hty HP] Hr]] impl hs. exists s. split; [|exact Hr].
-    rewrite -(hs s). exact (impl _ _ Hty HP).
+    rw -(hs s). exact (impl _ _ Hty HP).
   Qed.
 
   Lemma is_irrelevant_conj_map {Γ Δ A} {h : term -> term} {Σ' : global_env_ext}
@@ -819,7 +819,7 @@ Section ConjMapHelpers.
     is_irrelevant Q Σ' Δ (h A).
   Proof using Σ Ptyping.
     intros [s [[Hty HP] Hr]] impl hs. exists s. split; [|exact Hr].
-    rewrite -(hs s). exact (impl _ _ Hty HP).
+    rw -(hs s). exact (impl _ _ Hty HP).
   Qed.
 
   Lemma prim_hyps_conj_map {Γ Δ p} {h : term -> term} {Σ' : global_env_ext}
@@ -834,7 +834,7 @@ Section ConjMapHelpers.
     1-3: constructor.
     cbn. constructor; cbn.
     - now apply huniv.
-    - rewrite -(hs _). exact (impl _ _ hty HPty).
+    - rw -(hs _). exact (impl _ _ hty HPty).
     - exact (impl _ _ hdef HPdef).
     - apply All_map. eapply All_impl; [exact hvalue|].
       intros x [Hx HPx]. exact (impl _ _ Hx HPx).

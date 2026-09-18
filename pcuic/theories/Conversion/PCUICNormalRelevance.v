@@ -39,7 +39,7 @@ Proof.
   assert (hP : typing Σ (Γ ,, vass nx (tSort s))
       (tProd na (tRel 0) (tRel 1)) (tSort s)).
   { pose proof (type_Prod Σ _ na _ _ s s hj hX') as h.
-    now rewrite sort_of_product_idem in h. }
+    now rw sort_of_product_idem in h. }
   assert (hs' : typing Σ (Γ ,, vass nx (tSort s)) (tSort s) (tSort sProp)).
   { exact (weakening Σ _ [vass nx (tSort s)] _ _ wfΣ wfX hs). }
   assert (hc : cumulSpec0 typing Σ (Γ ,, vass nx (tSort s)) Conv

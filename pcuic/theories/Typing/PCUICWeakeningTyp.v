@@ -34,13 +34,13 @@ Proof.
   intros wfΓ' wfΓ''.
   eapply All_local_env_app_inv in wfΓ' as [_ XΓ'].
   apply All_local_env_app => //.
-  rewrite /lift_context.
+  rw /lift_context.
   apply All_local_env_fold.
   eapply (All_local_env_impl_ind XΓ').
   intros Δ j IH H; simpl.
   eapply lift_typing_f_impl with (1 := H) => //.
   intros t T Ht.
-  rewrite -/(lift_context #|Γ''| 0 Δ) Nat.add_0_r !lift_rename.
+  rw -/(lift_context #|Γ''| 0 Δ) Nat.add_0_r !lift_rename.
   eapply (typing_rename_P (P := xpredT)); [|exact Ht].
   split.
   - apply All_local_env_app; auto. apply All_local_env_fold, IH.
@@ -62,7 +62,7 @@ Lemma weakening_typing {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   Σ ;;; Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ' |- lift #|Γ''| #|Γ'| t : lift #|Γ''| #|Γ'| T.
 Proof.
   intros wfext Ht.
-  rewrite !lift_rename.
+  rw !lift_rename.
   eapply (typing_rename_P (P := xpredT)); [|exact Ht].
   split.
   - eapply weakening_wf_local; [|exact wfext].
@@ -78,7 +78,7 @@ Lemma weakening_rename_typing {cf : checker_flags} {Σ : global_env_ext} {wfΣ :
     rename (lift_renaming #|Γ''| #|Γ'|) T.
 Proof.
   intros wfext Ht.
-  rewrite rename_context_lift_context -!lift_rename.
+  rw rename_context_lift_context -!lift_rename.
   now eapply weakening_typing.
 Qed.
 
@@ -115,9 +115,9 @@ Lemma weaken_wf_local {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} 
 Proof.
   intros wfΓ wfΔ.
   generalize (weakening_wf_local (Σ := Σ) (Γ := []) (Γ'' := Γ) (Γ' := Δ)) => /=.
-  rewrite !app_context_nil_l.
+  rw !app_context_nil_l.
   move/(_ wfΔ wfΓ).
-  rewrite closed_ctx_lift //.
+  rw closed_ctx_lift //.
   now eapply closed_wf_local.
 Qed.
 
@@ -128,12 +128,12 @@ Lemma weaken_ctx {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t
 Proof.
   intros wfΔ ty.
   epose proof (weakening_typing (Σ := Σ) (Γ := []) (Γ' := Γ) (Γ'' := Δ)) as X.
-  rewrite !app_context_nil_l in X.
+  rw !app_context_nil_l in X.
   forward X by assumption.
   specialize (X ty).
   eapply typecheck_closed in ty as [_ [clΓ [clt clT]%andb_and]]; auto.
-  rewrite !lift_closed // in X.
-  now rewrite closed_ctx_lift in X.
+  rw !lift_closed // in X.
+  now rw closed_ctx_lift in X.
 Qed.
 
 (** Convenience lemma when going through instantiation for renaming.
@@ -146,7 +146,7 @@ Lemma shift_typing {cf} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T n Δ} :
   Σ ;;; Γ ,,, Δ |- t.[↑^n] : T.[↑^n].
 Proof.
   intros ht hΔ ->.
-  eapply meta_conv_all. 3-4:now rewrite -rename_inst -lift0_rename.
+  eapply meta_conv_all. 3-4:now rw -rename_inst -lift0_rename.
   2:reflexivity.
   eapply weakening_gen => //.
 Qed.
@@ -183,15 +183,13 @@ Lemma lift_typing_weakening_skipn {cf : checker_flags} {Σ : global_env_ext} {n 
 Proof.
   intros wfΣ wfΓ wfty. rewrite <- (firstn_skipn n Γ) in wfΓ |- *.
   assert (n = #|firstn n Γ|).
-  { rewrite firstn_length_le; auto with arith. }
-  rewrite {3}H.
+  { rw firstn_length_le; auto with arith. }
+  rw {3}H.
   now eapply lift_typing_weakening in wfty.
 Qed.
 
-(** The shape needed to close the right half of [cumul_rel] in
-    [PCUICCumulTyping.v]: the declaration found at index [n] of a well-formed
-    context is well-typed *in that context*, after the [lift0 (S n)] that
-    [nth_error] leaves implicit. *)
+(** A declaration found by [nth_error] is well-typed in the full context
+    after lifting past itself and the preceding declarations. *)
 Lemma All_local_env_nth_error_weaken {cf : checker_flags} {Σ : global_env_ext} {Γ n decl} :
   wf Σ -> wf_local Σ Γ ->
   nth_error Γ n = Some decl ->
@@ -259,7 +257,7 @@ Lemma weakening_cumulSpec0 {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf
     (lift #|Γ''| #|Γ'| M) (lift #|Γ''| #|Γ'| N) (lift #|Γ''| #|Γ'| A).
 Proof.
   intros wfext hcl h.
-  rewrite !lift_rename.
+  rw !lift_rename.
   eapply (cumulSpec0_rename (P := xpredT)); [|exact hcl|exact h].
   split.
   - eapply weakening_wf_local; [|exact wfext].

@@ -11,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv
      PCUICSubslet PCUICSubstitution PCUICValidity PCUICValidityFull
      PCUICSortRelevance
-     PCUICTypeShape PCUICAlgoConvSound
+     PCUICTypeShape PCUICConvCheckSound
      PCUICIndSpine.
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
 
@@ -45,6 +45,7 @@ Inductive prod_telescope (Γ : context) : term -> list term -> list term -> term
     Σ ;;; Γ ,, vdef na a A |- t : tSort s ->
     prod_telescope Γ (t {0 := a}) l tys U ->
     prod_telescope Γ (tLetIn na a A t) l tys U.
+Derive Signature for prod_telescope.
 
 (** Splitting a spine in two, used to put the parameters and the projections
     of the eta expansion end to end. *)
@@ -141,7 +142,7 @@ Qed.
 
 (** [mapi] over one list on both sides: an [Alli] transposes to an [All2].
     The [All3] counterpart is [Alli_mapi_rec_All3] of
-    Conversion/Legacy/PCUICAlgoConvSound.v. *)
+    Conversion/PCUICConvCheckSound.v. *)
 Lemma Alli_mapi_rec_All2 {A} {f g : nat -> A -> term} {R : term -> term -> Type}
   {n} {l : list A} :
   Alli (fun i x => R (f i x) (g i x)) n l ->
@@ -182,7 +183,7 @@ Qed.
 (* Inductive-spine inversion supplies the universe-instance consistency
    needed to type the record constructor. [PCUICIndSpine] derives it from
    validity. *)
-Context (hIndSpine : PCUICAlgoConvSound.ind_spine_inversion Σ).
+Context (hIndSpine : PCUICConvCheckSound.ind_spine_inversion Σ).
 
 (** The constructor-parameter and record-projection telescope hypotheses. *)
 Context (hCtorParamTelescope : ctor_param_telescope)
@@ -224,7 +225,7 @@ Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
 Qed.
 
 (** (O10)'s second hypothesis, [record_eta_typing] of
-    Conversion/Legacy/PCUICAlgoConvSound.v, verbatim. *)
+    Conversion/PCUICConvCheckSound.v, verbatim. *)
 Theorem record_eta_typing_of : record_eta_typing Σ.
 Proof using wfΣ hIndSpine hCtorParamTelescope hRecordProjTelescope.
   intros Γ p mdecl idecl cdecl pdecl univ args w hd hlen hw.

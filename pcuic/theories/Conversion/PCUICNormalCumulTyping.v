@@ -1,27 +1,14 @@
 (* Distributed under the terms of the MIT license. *)
-(** Typing obligations discharged by deep normalization. *)
+(** Endpoint typing and retyping consequences of deep normalization. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
-  PCUICOpenStatementsCore PCUICValidityFull PCUICIotaTyping PCUICCumulTyping
+  PCUICOpenStatementsCore PCUICValidityFull PCUICIotaTyping PCUICCumulTypingCore
   PCUICSubstitution PCUICValidity.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalSound PCUICNormalSpine.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 
 Set Default Goal Selector "!".
-
-(** Optional spine facts for reconstructing the older gap record. *)
-Record deep_cumul_typing_gaps {cf : checker_flags} (Σ : global_env_ext) : Type := {
-  deep_gaps_branch_spine : branch_spine_subst_stmt Σ ;
-  deep_gaps_iota_irrel_spine : iota_irrel_rhs_stmt Σ ;
-  deep_gaps_proj_arg : proj_arg_typing_stmt Σ ;
-  deep_gaps_Case_right : CaseRightStatement Σ
-}.
-
-Arguments deep_gaps_branch_spine {cf Σ} _.
-Arguments deep_gaps_iota_irrel_spine {cf Σ} _.
-Arguments deep_gaps_proj_arg {cf Σ} _.
-Arguments deep_gaps_Case_right {cf Σ} _.
 
 Section DeepTyping.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
@@ -153,17 +140,5 @@ Lemma deep_conv_subst_proj : ConvSubstProjStatement Σ.
 Proof using wfΣ norm.
   exact (conv_subst_proj_of_ind_params (deep_ind_params_subslet (Σ := Σ))).
 Qed.
-
-(** Supply the generic typing boundary from the four remaining obligations. *)
-Definition cumul_typing_gaps_of_deep (gaps : deep_cumul_typing_gaps Σ) :
-    cumul_typing_gaps Σ :=
-  {| gaps_branch_spine := deep_gaps_branch_spine gaps ;
-     gaps_iota_irrel_spine := deep_gaps_iota_irrel_spine gaps ;
-     gaps_fix_rhs := deep_fix_rhs ;
-     gaps_cofix_case_rhs := deep_cofix_case_rhs ;
-     gaps_cofix_proj_rhs := deep_cofix_proj_rhs ;
-     gaps_proj_arg := deep_gaps_proj_arg gaps ;
-     gaps_conv_subst_proj := deep_conv_subst_proj ;
-     gaps_Case_right := deep_gaps_Case_right gaps |}.
 
 End DeepTyping.

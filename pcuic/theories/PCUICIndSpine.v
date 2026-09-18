@@ -32,7 +32,7 @@ Lemma mkApps_tInd_eq_tApp {ind u args t a} :
 Proof.
   induction args using rev_ind.
   - cbn. intros e. discriminate e.
-  - intros e. rewrite mkApps_app in e. cbn in e. noconf e.
+  - intros e. rw mkApps_app in e. cbn in e. noconf e.
     exists args. split; reflexivity.
 Qed.
 
@@ -160,7 +160,7 @@ Lemma smash_context_no_assumptions Δ :
   context_assumptions Δ = 0 -> smash_context [] Δ = [].
 Proof using Type.
   intros h.
-  assert (hl : #|smash_context [] Δ| = 0) by (rewrite smash_context_length /= h //).
+  assert (hl : #|smash_context [] Δ| = 0) by (rw smash_context_length /= h //).
   destruct (smash_context [] Δ); [reflexivity|discriminate hl].
 Qed.
 
@@ -176,28 +176,28 @@ Proof using Type.
   - (* the telescope is exhausted, hence so is the spine *)
     cbn in hlen. destruct args as [|a args]; [constructor|discriminate hlen].
   - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in sp.
-    rewrite context_assumptions_app in hlen.
+    rw it_mkProd_or_LetIn_app in sp.
+    rw context_assumptions_app in hlen.
     destruct d as [na [b|] ty]; cbn in sp, hlen |- *.
     + (* a definition: [cumul_zeta] on the spine, gone from the smashing *)
-      rewrite smash_context_app_def.
-      rewrite Nat.add_0_r in hlen.
+      rw smash_context_app_def.
+      rw Nat.add_0_r in hlen.
       depelim sp.
       * (* the spine stops here; then the whole telescope is definitions *)
-        rewrite (smash_context_no_assumptions (subst_context [b] 0 Δ)); [len; lia|].
+        rw (smash_context_no_assumptions (subst_context [b] 0 Δ)); [len; lia|].
         constructor.
       * refine (IH (subst_context [b] 0 Δ) _ _ _ _ _ _); [len; lia|len; lia|].
-        rewrite /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+        rw /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
     + (* an assumption: it is the outermost entry of the smashing *)
-      rewrite smash_context_app_ass.
+      rw smash_context_app_ass.
       destruct args as [|a args]; [cbn in hlen; lia|].
       cbn in hlen.
       depelim sp.
       cbn [List.rev].
       apply (subslet_app Σ Γ (List.rev args) [a] (smash_context [] Δ) [vass na ty]).
-      * rewrite -(smash_context_subst []) subst_context_nil.
+      * rw -(smash_context_subst []) subst_context_nil.
         refine (IH (subst_context [a] 0 Δ) _ _ _ _ _ _); [len; lia|len; lia|].
-        rewrite /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+        rw /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
       * now apply subslet_ass_tip.
 Qed.
 
@@ -322,7 +322,7 @@ Lemma rigid_concl_subst {C} : rigid_concl C -> forall s k, rigid_concl (subst s 
 Proof using Type.
   intros [[ps ->]|[ind [u [l ->]]]] s k; cbn.
   - exact (rigid_concl_sort ps).
-  - rewrite subst_mkApps. cbn. exact (rigid_concl_ind ind u _).
+  - rw subst_mkApps. cbn. exact (rigid_concl_ind ind u _).
 Qed.
 
 (** Where a spine down a telescope lands, for any codomain that is neither a
@@ -349,20 +349,20 @@ Proof using Type.
                 (fun na A B e => hPprod C pc na A B e)) as [_ ->].
     exists [], C. split; [exact pc|reflexivity].
   - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in sp.
+    rw it_mkProd_or_LetIn_app in sp.
     destruct d as [na [b|] ty]; cbn in sp |- *.
     + (* a definition *)
       depelim sp.
       * exists (Δ ++ [vdef na b ty]), C.
-        rewrite it_mkProd_or_LetIn_app /=. split; [exact pc|reflexivity].
-      * rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+        rw it_mkProd_or_LetIn_app /=. split; [exact pc|reflexivity].
+      * rw /subst1 subst_it_mkProd_or_LetIn in sp.
         exact (IH (subst_context [b] 0 Δ) ltac:(len; lia) _ _ _
                  (hPsubst C pc _ _) sp).
     + (* an assumption *)
       depelim sp.
       * exists (Δ ++ [vass na ty]), C.
-        rewrite it_mkProd_or_LetIn_app /=. split; [exact pc|reflexivity].
-      * rewrite /subst1 subst_it_mkProd_or_LetIn in sp.
+        rw it_mkProd_or_LetIn_app /=. split; [exact pc|reflexivity].
+      * rw /subst1 subst_it_mkProd_or_LetIn in sp.
         exact (IH (subst_context [hd] 0 Δ) ltac:(len; lia) _ _ _
                  (hPsubst C pc _ _) sp).
 Qed.
@@ -409,9 +409,9 @@ Lemma ind_type_arity {ind mdecl idecl u} :
 Proof using wfΣ.
   intros decli.
   destruct (on_declared_inductive decli) as [_ oib].
-  rewrite oib.(ind_arity_eq).
+  rw oib.(ind_arity_eq).
   rewrite <- it_mkProd_or_LetIn_app.
-  rewrite subst_instance_it_mkProd_or_LetIn. reflexivity.
+  rw subst_instance_it_mkProd_or_LetIn. reflexivity.
 Qed.
 
 (** With it, the hypothesis of section 4a is the same three-case induction as
@@ -421,7 +421,7 @@ Qed.
 (** The walk, with the CHAIN to the actual type kept.  [ind_app_arity_spine]
     below forgets it, which is all [ind_params_subslet_at] needs; what needs
     it is the relevance certificate [ind_relevance_certificate] of
-    Conversion/Legacy/PCUICNormalLegacy.v, which has to tell the sort the derivation
+    Conversion/PCUICWeakHead.v, which has to tell the sort the derivation
     ended at from the one the DECLARATION announces, and the chain is the only
     thing that relates the two. *)
 Theorem ind_app_arity_spine_chain_from_telescope (h : telescope_chain_app Σ) :
@@ -443,7 +443,7 @@ Proof using wfΣ.
     destruct (declared_inductive_inj decli_ decli'_) as [_ e]. subst.
     eexists. split; [constructor|constructor].
   - destruct ih as [T0 [sp ch]].
-    pose proof sp as sp'. rewrite harity in sp'.
+    pose proof sp as sp'. rw harity in sp'.
     destruct (arity_spine_rigid _ (rigid_concl_sort _) sp')
       as (Δ' & C' & rc & e0).
     subst T0.
@@ -478,33 +478,33 @@ Proof using Type.
                 (fun na A B e => mkApps_tInd_not_tProd e)) as [-> ->].
     exists [], l. cbn. refine (eq_refl, (eq_refl, eq_refl)).
   - rename Γ0 into Δ. rename X into IH.
-    rewrite it_mkProd_or_LetIn_app in sp.
+    rw it_mkProd_or_LetIn_app in sp.
     destruct d as [na [b|] ty]; cbn in sp |- *.
     + (* a definition *)
       depelim sp.
       * (* the spine stops here *)
         exists (Δ ++ [vdef na b ty]), l.
-        rewrite it_mkProd_or_LetIn_app /=.
-        refine (eq_refl, (eq_refl, _)). now rewrite Nat.add_0_r.
-      * rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
+        rw it_mkProd_or_LetIn_app /=.
+        refine (eq_refl, (eq_refl, _)). now rw Nat.add_0_r.
+      * rw /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
         destruct (IH (subst_context [b] 0 Δ) ltac:(len; lia) _ _ _ sp)
           as (Δ' & l' & -> & hlen & hass).
         exists Δ', l'. refine (eq_refl, (_, _)).
-        -- rewrite hlen. now rewrite length_map.
-        -- rewrite context_assumptions_app /=.
-           rewrite context_assumptions_subst_context in hass. lia.
+        -- rw hlen. now rw length_map.
+        -- rw context_assumptions_app /=.
+           rw context_assumptions_subst_context in hass. lia.
     + (* an assumption *)
       depelim sp.
       * exists (Δ ++ [vass na ty]), l.
-        rewrite it_mkProd_or_LetIn_app /=.
-        refine (eq_refl, (eq_refl, _)). now rewrite Nat.add_0_r.
-      * rewrite /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
+        rw it_mkProd_or_LetIn_app /=.
+        refine (eq_refl, (eq_refl, _)). now rw Nat.add_0_r.
+      * rw /subst1 subst_it_mkProd_or_LetIn subst_mkApps /= in sp.
         destruct (IH (subst_context [hd] 0 Δ) ltac:(len; lia) _ _ _ sp)
           as (Δ' & l' & -> & hlen & hass).
         exists Δ', l'. refine (eq_refl, (_, _)).
-        -- rewrite hlen. now rewrite length_map.
-        -- rewrite context_assumptions_app /=.
-           rewrite context_assumptions_subst_context in hass. cbn. lia.
+        -- rw hlen. now rw length_map.
+        -- rw context_assumptions_app /=.
+           rw context_assumptions_subst_context in hass. cbn. lia.
 Qed.
 
 
@@ -548,10 +548,10 @@ Proof using wfΣ.
   (* the arity of a declared inductive is a telescope of parameters over a
      telescope of indices over a sort *)
   pose proof (on_declared_inductive decli) as [onmind oib].
-  rewrite oib.(ind_arity_eq) subst_instance_it_mkProd_or_LetIn in sp.
+  rw oib.(ind_arity_eq) subst_instance_it_mkProd_or_LetIn in sp.
   refine (arity_spine_subslet _ _ sp).
   (* the parameters are exactly as many as the arguments *)
-  rewrite context_assumptions_subst_instance (onNpars onmind). exact hlen.
+  rw context_assumptions_subst_instance (onNpars onmind). exact hlen.
 Qed.
 
 (** Its universal closure, under the sorting fact at every instance. *)

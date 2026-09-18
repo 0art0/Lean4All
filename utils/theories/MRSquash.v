@@ -1,6 +1,9 @@
 
 Record squash (A : Type) : Prop := sq { _ : A }.
 
+(* Level 0 would make [∥ A ∥ -> ∥ B ∥] parse as an application, since the same
+   symbol opens and closes the notation. *)
+#[warning="-closed-notation-not-level-0"]
 Notation "∥ T ∥" := (squash T) (at level 10).
 Arguments sq {_} _.
 

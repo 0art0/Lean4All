@@ -149,7 +149,7 @@ Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type 
     typed at the application's product and not at one of its own, and closing
     the case needs inversion of a [tLambda] typing, injectivity of [tProd] for
     [cumulSpec0] and congruence of substitution.  The note on
-    [beta_obligation] in Conversion/Legacy/PCUICAlgoConvSound.v says why none of the
+    [beta_obligation] in Conversion/PCUICConvCheckSound.v says why none of the
     three is available; this is that obligation with the conversion replaced
     by the retyping it is used for. *)
 Definition BetaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
