@@ -3,6 +3,15 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-18: unbuilt sources removed.** Twenty-one `.v` files sat in the
+source tree without an entry in any build manifest and did not compile on
+this branch: sixteen under `pcuic/theories` (the upstream spine, inversion,
+principality, classification, evaluation and related modules that this
+development replaced), two loop-checking valuation files under
+`common/theories`, and three under `utils/theories`. Built files only
+mention them in comments about upstream. They are deleted, and the PCUIC
+README no longer lists them.
+
 **2026-09-18: the well-foundedness normalization axiom is gone.** `PCUICSN.v`
 stated normalization as well-foundedness of reduction (`NormalizationIn`
 over `cored`), the assumption of the former weak-head development; the

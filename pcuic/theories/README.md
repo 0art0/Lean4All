@@ -9,7 +9,6 @@
 | [PCUICPrimitive]    | Definitions and lemmas for primitives datatypes
 | [PCUICTactics]      | Tactics used throughout the library
 | [Extraction]        | Setup to extract the development
-| [PCUICLoader]       | For plugins
 
 
 
@@ -18,7 +17,6 @@
 [PCUICPrimitive]: ./utils/PCUICPrimitive.v
 [PCUICTactics]: ./Syntax/PCUICTactics.v
 [Extraction]: Extraction.v
-[PCUICLoader]: PCUICLoader.v
 
 ## AST
 
@@ -149,11 +147,9 @@
 | [PCUICTyping]       | Definition of typing
 | [PCUICGeneration]   | Derived typing rules for e.g. iterated application
 | [PCUICClosedTyp]    | Well-typed terms are closed, and various consequences
-| [PCUICInversion]    | Inversion lemmas on typing
 
 [PCUICTyping]: ./PCUICTyping.v
 [PCUICGeneration]: ./PCUICGeneration.v
-[PCUICInversion]: ./PCUICInversion.v
 [PCUICClosedTyp]: ./Typing/PCUICClosedTyp.v
 
 
@@ -207,23 +203,19 @@
 |-------------------|----------------------------------------------------
 | [PCUICContexts]     | Various properties on contexts
 | [PCUICArities]    | Properties on lists of terms
-| [PCUICSpine]      | Properties on spines (lists of terms) relating to typing, substitutions, and so on
 | [PCUICInductives] | Technical typing and conversion lemmas related to inductive definitions
 | [PCUICValidity] | Every term `A` such that `Γ ⊢ t : A` is a type
 | [PCUICInductiveInversion] | Typing properties and inversions for inductive types, constructors and projections
 | [PCUICAlpha] | Typing does not depend on names
 | [PCUICSR]    | Subject reduction: typing is preserved by reduction
-| [PCUICPrincipality] | Existence of a least type for any typable term
 
 [PCUICContexts]: ./PCUICContexts.v
 [PCUICArities]: ./PCUICArities.v
-[PCUICSpine]: ./PCUICSpine.v
 [PCUICInductives]: ./PCUICInductives.v
 [PCUICValidity]: ./PCUICValidity.v
 [PCUICInductiveInversion]: ./PCUICInductiveInversion.v
 [PCUICAlpha]: ./PCUICAlpha.v
 [PCUICSR]: ./PCUICSR.v
-[PCUICPrincipality]: ./PCUICPrincipality.v
 
 
 ## Bidirectional Typing
@@ -315,17 +307,9 @@ the proved lemmas, their assumptions, and the remaining metatheory.
 
 | File               | Description                                             |
 |--------------------|---------------------------------------------------------|
-| [PCUICCSubst]      | Definition of closed (capturing) substitution             |
-| [PCUICWcbvEval]    | Weak-head call-by-value evaluation strategy
-| [PCUICCumulProp]   | Definition and properties of the `cumul_prop` relation, relating two terms convertible up to type levels
-| [PCUICElimination] | Properties of the singleton elimination criterion for propositional inductive types
 | [PCUICExpandLets] | Expansion of let-bindings in constructor arguments
 | [PCUICExpandLetsCorrectness] | Expansion of let-bindings preserves typing
 
-[PCUICCSubst]: ./PCUICCSubst.v
-[PCUICWcbvEval]: ./PCUICWcbvEval.v
-[PCUICCumulProp]: ./PCUICCumulProp.v
-[PCUICElimination]: ./PCUICElimination.v
 [PCUICExpandLets]: ./PCUICExpandLets.v
 [PCUICExpandLetsCorrectness]: ./PCUICExpandLetsCorrectness.v
 
