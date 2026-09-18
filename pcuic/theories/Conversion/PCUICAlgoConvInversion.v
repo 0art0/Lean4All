@@ -1951,6 +1951,14 @@ Let hRecordProjs : @PCUICRecordEta.record_proj_telescope cf Σ :=
 Let hInj : DeepTypeCtorInjStatement Σ :=
   deep_type_ctor_inj gaps hIndLF hCtorLF hCtorParams hRecordProjs.
 
+(** Property 1 in its older form, over the weak-head normal forms of
+    [PCUICWeakHead], is a theorem as well: the two presentations of normal
+    forms coincide ([PCUICInjectivity.type_ctor_inj_of_deep]). *)
+Theorem type_ctor_inj_closed : PCUICInjectivity.TypeCtorInjStatement Σ.
+Proof using wfΣ norm hIndLF hCtorLF.
+  exact (PCUICInjectivity.type_ctor_inj_of_deep hInj).
+Qed.
+
 (** Consistency of the deep test is a consequence of uniqueness of normal
     forms ([PCUICNormalDet.irrelevant_case_test_consistent]). *)
 Let hTest : IrrelevantCaseTestConsistent Σ := irrelevant_case_test_consistent.

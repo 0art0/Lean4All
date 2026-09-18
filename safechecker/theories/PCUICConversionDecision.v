@@ -5,7 +5,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecordEta PCUICCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalFormEquality
   PCUICNormal PCUICNormalSound PCUICNormalDet PCUICNormalCumulTyping PCUICNormalRecord
-  PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
+  PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion
+  PCUICDeepNormalize.
 From MetaRocq.SafeChecker Require Import PCUICConversionFragment.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -65,15 +66,26 @@ Lemma compare_normalization_witnesses_answer {Γ pb t u A n m nA nB s s'}
   proj1_sig (compare_normalization_witnesses (pb := pb) ht hu) = normal_form_eqb Σ n m.
 Proof. reflexivity. Qed.
 
-(** This wrapper requires the computational fields of [DeepNormalizationIn]. *)
-Definition compare_typed_terms Γ pb t u A s
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) (hA : typing Σ Γ A (tSort s)) :
-  conversion_verdict Γ pb t u A.
+(** Comparison of two typed terms: normalize both with [deep_normalize] and
+    decide with [deep_conv_dec]. The sort of the common type comes from
+    validity, so no sorting is asked of the caller. *)
+Definition compare_typed_terms Γ pb t u A
+  (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) : conversion_verdict Γ pb t u A.
 Proof.
-  destruct (deep_normalization_in Γ t A s ht hA) as [nA [n hn]].
-  destruct (deep_normalization_in Γ u A s hu hA) as [nB [m hm]].
-  exact (compare_normalization_witnesses hn hm).
+  destruct (deep_conv_dec (wfΣ := wfΣ) hIndLF hCtorLF (pb := pb) ht hu) as [hc|hn].
+  - exact (exist true (sq hc)).
+  - exact (exist false hn).
 Defined.
+
+Lemma compare_typed_terms_answer Γ pb t u A
+  (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
+  proj1_sig (compare_typed_terms Γ pb t u A ht hu)
+  = normal_form_eqb Σ (deep_nf ht) (deep_nf hu).
+Proof.
+  unfold compare_typed_terms.
+  rewrite <- (deep_conv_dec_answer (wfΣ := wfΣ) hIndLF hCtorLF (pb := pb) ht hu).
+  destruct (deep_conv_dec _ _ ht hu); reflexivity.
+Qed.
 End Comparison.
 
 Section CheckedEnvironment.

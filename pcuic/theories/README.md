@@ -266,6 +266,7 @@
 | [PCUICAlgoConvCase] | Conditional connection between deep type tests and declarative irrelevant iota |
 | [PCUICAlgoConvComplete] | Initial completeness clauses, expansion and algorithmic let traversal |
 | [PCUICAlgoConvSpineTests] | Leading, intermediate and trailing let regressions, including traversal |
+| [PCUICDeepNormalize] | Deep normal forms as a function on well typed terms; comparing computed normal forms decides conversion |
 | [PCUICSafelemmas] | Lemma-base for the safe checker                         |
 | [PCUICConvCumInversion] | Definition of the relation used as specification by the safe conversion function
 
@@ -296,6 +297,7 @@
 [PCUICAlgoConvCase]: ./Conversion/PCUICAlgoConvCase.v
 [PCUICAlgoConvComplete]: ./Conversion/PCUICAlgoConvComplete.v
 [PCUICAlgoConvSpineTests]: ./Conversion/PCUICAlgoConvSpineTests.v
+[PCUICDeepNormalize]: ./Conversion/PCUICDeepNormalize.v
 [PCUICSafelemmas]: ./PCUICSafelemmas.v
 [PCUICConvCumInversion]: ./PCUICConvCumInversion.v
 

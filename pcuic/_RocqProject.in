@@ -140,4 +140,5 @@ theories/PCUICTelescopeChain.v
 theories/Conversion/PCUICAlgoConvCompleteness.v
 theories/Conversion/PCUICDeepTypeJoin.v
 theories/Conversion/PCUICAlgoConvInversion.v
+theories/Conversion/PCUICDeepNormalize.v
 theories/PCUICProgram.v

@@ -3,6 +3,52 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-18: the checker compares through `deep_conv_dec`.**
+`PCUICConversionDecision.compare_typed_terms` now normalizes both terms with
+`deep_normalize` and decides with `deep_conv_dec`; it no longer asks the
+caller for a sorting of the common type, and `compare_typed_terms_answer`
+says its boolean is the comparison of the two computed normal forms.
+
+**2026-09-18: deep normalization as a function.** `Conversion/PCUICDeepNormalize.v`
+defines `deep_normalize`, which sends a typing derivation `Σ ;;; Γ |- t : A`
+to the normal form of `t` and the normal form of `A` (`deep_nf`,
+`deep_nf_type`), and `deep_type_nf` for a type from its sorting. The sort of
+`A` comes from `validity_sort_full`, so no sorting is asked of the caller.
+The specification lemmas are `deep_normalize_spec` (the pair is a
+`deep_normal` derivation), `deep_nf_unique` and `deep_type_nf_unique`
+(comparator equality across derivations, from `deep_normal_unique` and
+`deep_type_unique`), `deep_nf_complete` (convertible terms have equal normal
+forms, from the binary normalization field) and, under the two let-free
+telescope restrictions, `deep_nf_sound` (equal normal forms are convertible,
+from `normal_derivation_to_conv`). `deep_conv_dec` decides `cumulSpec0` at
+either `pb` by comparing the two computed normal forms, and
+`deep_conv_dec_answer` says its boolean is that comparison. The computation
+is the `DeepNormalizationIn` instance's; the file adds no assumption.
+
+**2026-09-18: legacy instances removed from `PCUICTypeJoin`.** The
+`LegacyInstances` section instantiated three chain statements from the
+older Property 1, and the `Closed` section used them to close
+`DeepTypeAgree`, `relevance_exclusive` and `RelSortUniqueStatement` over the
+residues of the older presentation. Nothing used either: the active
+development takes these from `PCUICDeepTypeJoin`, which proves them from
+the deep statement directly. Both sections are deleted.
+
+**2026-09-18: Property 1 is no longer assumed anywhere.** `TypeCtorInjStatement`
+in `PCUICInjectivity.v`, Property 1 over the weak-head normal forms of
+`PCUICWeakHead`, was a section hypothesis of `PCUICInjectivity`,
+`PCUICTypeJoin` and `PCUICRelevanceUnique` while its counterpart over the
+active normal forms, `DeepTypeCtorInjStatement`, is proved from
+normalization in `PCUICAlgoConvInversion`. The two presentations of
+weak-head neutrals and normal forms are rule-for-rule identical, and
+`PCUICWeakHead.v` now proves them interderivable (`whnf_to_deep`,
+`deep_to_whne` and their converses). From that,
+`PCUICInjectivity.type_ctor_inj_of_deep` derives the older statement from
+the deep one, every section that assumed `hInj : TypeCtorInjStatement Σ` now
+takes `hDeep : DeepTypeCtorInjStatement Σ` and defines `hInj` from it, and
+`PCUICAlgoConvInversion.type_ctor_inj_closed` states the older form as a
+theorem under `wf Σ`, `DeepNormalizationIn Σ` and the two let-free telescope
+restrictions.
+
 **2026-09-18: unbuilt sources removed.** Twenty-one `.v` files sat in the
 source tree without an entry in any build manifest and did not compile on
 this branch: sixteen under `pcuic/theories` (the upstream spine, inversion,

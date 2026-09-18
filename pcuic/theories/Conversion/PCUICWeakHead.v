@@ -119,6 +119,69 @@ Combined Scheme whne_whnf_mutrect from whne_rect', whnf_rect'.
 
 End Normal.
 
+(* ========================================================================== *)
+(** * The two presentations of weak-head normal forms coincide               *)
+(*                                                                            *)
+(*  Every rule above mirrors the [dn_whne_*] or [dn_whnf_*] rule of the same   *)
+(*  name in [PCUICNormal.normal_derivation], and [deep_type] is the [nj_type]  *)
+(*  judgment, so the two notions are interderivable rule by rule.             *)
+(* ========================================================================== *)
+
+Section Bridge.
+Context {cf : checker_flags} {Σ : global_env_ext}.
+
+Lemma whne_whnf_to_deep Γ :
+  (forall t, whne Σ Γ t -> PCUICNormal.whne Σ Γ t)
+  × (forall t, whnf Σ Γ t -> PCUICNormal.whnf Σ Γ t).
+Proof.
+  apply (whne_whnf_mutrect Σ Γ (fun t _ => PCUICNormal.whne Σ Γ t)
+           (fun t _ => PCUICNormal.whnf Σ Γ t));
+    unfold PCUICNormal.whne, PCUICNormal.whnf; intros.
+  all: try solve
+    [ eapply dn_whne_rel; eassumption | eapply dn_whne_const; eassumption
+    | eapply dn_whne_app; eassumption | eapply dn_whne_fix_undef; eassumption
+    | eapply dn_whne_fix_short; eassumption | eapply dn_whne_fix_stuck; eassumption
+    | eapply dn_whne_fix_irrel; eassumption | eapply dn_whne_case; eassumption
+    | eapply dn_whne_case_irrel; eassumption | eapply dn_whne_case_empty; eassumption
+    | eapply dn_whne_proj; eassumption | eapply dn_whnf_ne; eassumption
+    | eapply dn_whnf_sort | eapply dn_whnf_prod | eapply dn_whnf_lambda
+    | eapply dn_whnf_ind | eapply dn_whnf_construct | eapply dn_whnf_cofix ].
+Qed.
+
+Lemma deep_to_whne_whnf j :
+  normal_derivation Σ j ->
+  match j return Type with
+  | nj_whne Γ t => whne Σ Γ t
+  | nj_whnf Γ t => whnf Σ Γ t
+  | _ => unit
+  end.
+Proof.
+  intro h. induction h; cbn; try exact tt.
+  all: try solve
+    [ eapply whne_tRel; eassumption | eapply whne_tConst; eassumption
+    | eapply whne_tApp; eassumption | eapply whne_tFix_undef; eassumption
+    | eapply whne_tFix_short; eassumption | eapply whne_tFix_stuck; eassumption
+    | eapply whne_tFix_irrel; eassumption | eapply whne_tCase; eassumption
+    | eapply whne_tCase_irrel; eassumption | eapply whne_tCase_empty; eassumption
+    | eapply whne_tProj; eassumption | eapply whnf_ne; eassumption
+    | eapply whnf_tSort | eapply whnf_tProd | eapply whnf_tLambda
+    | eapply whnf_tInd | eapply whnf_tConstruct | eapply whnf_tCoFix ].
+Qed.
+
+Lemma whne_to_deep {Γ t} : whne Σ Γ t -> PCUICNormal.whne Σ Γ t.
+Proof. exact ((whne_whnf_to_deep Γ).1 t). Qed.
+
+Lemma whnf_to_deep {Γ t} : whnf Σ Γ t -> PCUICNormal.whnf Σ Γ t.
+Proof. exact ((whne_whnf_to_deep Γ).2 t). Qed.
+
+Lemma deep_to_whne {Γ t} : PCUICNormal.whne Σ Γ t -> whne Σ Γ t.
+Proof. exact (deep_to_whne_whnf (nj_whne Γ t)). Qed.
+
+Lemma deep_to_whnf {Γ t} : PCUICNormal.whnf Σ Γ t -> whnf Σ Γ t.
+Proof. exact (deep_to_whne_whnf (nj_whnf Γ t)). Qed.
+
+End Bridge.
+
 (** Relevance uniqueness connects semantic typing certificates to operational
    selectors. [PCUICRelevanceUnique] derives it from type agreement and
    constructor injectivity; determinism of the selectors themselves does not

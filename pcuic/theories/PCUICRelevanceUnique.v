@@ -7,7 +7,7 @@
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormal.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalInjectivity.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICCumulativitySpec PCUICTyping PCUICCumulTypingCore
      PCUICConvCheck PCUICWeakHead PCUICConvStatements PCUICSortRelevance
@@ -70,7 +70,8 @@ End Chains.
 Section FromProperty1.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hTest : IrrelevantCaseTestConsistent Σ).
-Context (hInj : TypeCtorInjStatement Σ).
+Context (hDeep : DeepTypeCtorInjStatement Σ).
+Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
 Context (gaps : CumulTypingStatement Σ).
@@ -81,7 +82,7 @@ Theorem chain_sorts_of_inj : chain_sorts_statement Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   intros Γ a b ch.
   exact (compare_sort_relevance Σ Conv a b
-           (sort_chain_leq_of_inj hTest hInj hO2 hWhnf gaps Γ a b
+           (sort_chain_leq_of_inj hTest hDeep hO2 hWhnf gaps Γ a b
               (chain_sort_chain ch))).
 Qed.
 
@@ -103,7 +104,8 @@ End FromProperty1.
 Section FromAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hTest : IrrelevantCaseTestConsistent Σ).
-Context (hInj : TypeCtorInjStatement Σ).
+Context (hDeep : DeepTypeCtorInjStatement Σ).
+Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
 Context (gaps : CumulTypingStatement Σ).
@@ -131,7 +133,7 @@ Theorem sort_relevance_of_type {Γ A s s'} :
 Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
   intros h h'.
   destruct (sort_types_join_of_agree Γ A s s' h h') as [T0 [ch ch']].
-  exact (chain_sorts_unique_of_inj hTest hInj hO2 hWhnf gaps Γ T0 s s' ch ch').
+  exact (chain_sorts_unique_of_inj hTest hDeep hO2 hWhnf gaps Γ T0 s s' ch ch').
 Qed.
 
 (** [RelSortUniqueStatement] of Conversion/PCUICConvStatements.v, which
@@ -168,7 +170,8 @@ End FromAgreement.
 Section FixRelevance.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (hTest : IrrelevantCaseTestConsistent Σ).
-Context (hInj : TypeCtorInjStatement Σ).
+Context (hDeep : DeepTypeCtorInjStatement Σ).
+Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
 Context (hWhnf : WhnfOfStatement Σ).
 Context (gaps : CumulTypingStatement Σ).
@@ -176,8 +179,8 @@ Context (hAg : DeepTypeAgree Σ).
 
 Theorem fix_relevance_certificate_of_agree : fix_relevance_certificate Σ.
 Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
-  exact (fix_relevance_certificate_closed hTest hInj hO2 hWhnf gaps
-           (relevance_exclusive_of_agree hTest hInj hO2 hWhnf gaps hAg)).
+  exact (fix_relevance_certificate_closed hTest hDeep hO2 hWhnf gaps
+           (relevance_exclusive_of_agree hTest hDeep hO2 hWhnf gaps hAg)).
 Qed.
 
 End FixRelevance.
