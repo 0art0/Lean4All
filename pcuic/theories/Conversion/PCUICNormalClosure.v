@@ -36,10 +36,11 @@ Context {cf : checker_flags} (Σ : global_env_ext).
 
 (** Two open terms, each in its own context, with deep normal forms that the
     comparator identifies: as relevant terms at types whose normal forms it
-    also identifies, as types, or as neutrals (the function of a neutral
-    application is normalized as a neutral, not as an eta-long term). Proofs
-    are not sources: their normal form only records their proposition, and
-    they are related by a separate clause (milestone D). *)
+    also identifies, or as types. Proofs are not sources: their normal form
+    only records their proposition, and they are related by a separate
+    clause. A neutral is not a source on its own either: the function of a
+    neutral application is only met inside a term or a type, where the
+    application node records the normal forms of its domain and codomain. *)
 Variant nf_related (Ξ Ξ' : context) (g g' : term) : Type :=
 | nfr_term A A' n n' nA nA' s s' :
     Sort.is_prop s = false -> Sort.is_prop s' = false ->
@@ -48,11 +49,6 @@ Variant nf_related (Ξ Ξ' : context) (g g' : term) : Type :=
     nf_related Ξ Ξ' g g'
 | nfr_type n n' s s' :
     deep_type Σ Ξ g n s -> deep_type Σ Ξ' g' n' s' ->
-    normal_form_eqb Σ n n' = true ->
-    nf_related Ξ Ξ' g g'
-| nfr_neutral n n' A A' s s' :
-    normal_derivation Σ (nj_neutral Ξ g n A s) ->
-    normal_derivation Σ (nj_neutral Ξ' g' n' A' s') ->
     normal_form_eqb Σ n n' = true ->
     nf_related Ξ Ξ' g g'.
 
@@ -74,6 +70,7 @@ Inductive clos_rel (Δ Δ' : context) : term -> term -> Type :=
     clos_rel Δ Δ' g.[σ] g'.[σ']
 | cr_app f f' a a' :
     clos_rel Δ Δ' f f' -> clos_rel Δ Δ' a a' -> clos_rel Δ Δ' (tApp f a) (tApp f' a')
+| cr_proj pr c c' : clos_rel Δ Δ' c c' -> clos_rel Δ Δ' (tProj pr c) (tProj pr c')
 | cr_proof p p' : proof_at Δ p -> proof_at Δ' p' -> clos_rel Δ Δ' p p'.
 
 (** Pointwise related substitutions. Entries beyond the source contexts are
@@ -84,19 +81,20 @@ Definition clos_sub (Δ Δ' : context) (σ σ' : nat -> term) : Type :=
 
 Lemma nf_related_sym {Ξ Ξ' g g'} : nf_related Ξ Ξ' g g' -> nf_related Ξ' Ξ g' g.
 Proof using Type.
-  intros [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e|n n' A A' s s' h h' e].
+  intros [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e].
   - eapply nfr_term; [exact p'|exact p|exact h'|exact h| |]; now rw normal_form_eqb_sym.
   - eapply nfr_type; [exact h'|exact h|]; now rw normal_form_eqb_sym.
-  - eapply nfr_neutral; [exact h'|exact h|]; now rw normal_form_eqb_sym.
 Qed.
 
 Lemma clos_rel_sym {Δ Δ' t t'} : clos_rel Δ Δ' t t' -> clos_rel Δ' Δ t' t.
 Proof using Type.
-  induction 1 as [i|Ξ Ξ' g g' σ σ' el hn hσ hσ' hs IH|f f' a a' hf IHf ha IHa|p p' hp hp'].
+  induction 1 as [i|Ξ Ξ' g g' σ σ' el hn hσ hσ' hs IH|f f' a a' hf IHf ha IHa|pr c c' hc IHc
+                 |p p' hp hp'].
   - apply cr_rel.
   - apply (cr_clos Δ' Δ Ξ' Ξ g' g σ' σ (eq_sym el) (nf_related_sym hn) hσ' hσ).
     intro x. apply IH.
   - now apply cr_app.
+  - now apply cr_proj.
   - now apply cr_proof.
 Qed.
 
@@ -116,12 +114,14 @@ Lemma clos_rel_inst {Δ2 Δ2' Δ Δ' ρ ρ' t t'} :
   clos_rel Σ Δ2 Δ2' t t' -> clos_rel Σ Δ Δ' t.[ρ] t'.[ρ'].
 Proof using wfΣ.
   intros w w' hρ hρ' hs h.
-  induction h as [i|Ξ Ξ' g g' σ σ' el hn hσ hσ' he IH|f f' a a' hf IHf ha IHa|p p' hp hp'].
+  induction h as [i|Ξ Ξ' g g' σ σ' el hn hσ hσ' he IH|f f' a a' hf IHf ha IHa|pr c c' hc IHc
+                 |p p' hp hp'].
   - exact (hs i).
   - rw !inst_assoc.
     exact (cr_clos Σ Δ Δ' Ξ Ξ' g g' _ _ el hn
       (well_subst_compose w hσ hρ) (well_subst_compose w' hσ' hρ') IH).
   - cbn. now apply cr_app.
+  - cbn. now apply cr_proj.
   - apply cr_proof.
     + destruct hp as (P & h & hP). exists P.[ρ].
       split; [exact (type_inst w hρ h)|exact (type_inst w hρ hP)].

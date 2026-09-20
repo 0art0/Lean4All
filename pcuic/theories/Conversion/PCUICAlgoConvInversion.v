@@ -33,7 +33,7 @@ Local Open Scope type_scope.
 Definition neutral_nf (n : normal_form) : bool :=
   match n with
   | nfRel _ | nfConst _ _ | nfApp _ _ _ _ | nfCase _ _ _ _ _ _ _ _ _ _
-  | nfProj _ _ _ _ | nfFix _ _ _ => true
+  | nfProj _ _ _ | nfFix _ _ _ => true
   | _ => false
   end.
 
@@ -555,12 +555,12 @@ Proof using Type.
   repeat (split; [eassumption|]). eassumption.
 Qed.
 
-Lemma neutral_proj_inv {Δ u p2 nr2 ns2 nc2 B s'} :
-  normal_derivation Σ (nj_neutral Δ u (nfProj p2 nr2 ns2 nc2) B s') ->
+Lemma neutral_proj_inv {Δ u p2 nr2 nc2 B s'} :
+  normal_derivation Σ (nj_neutral Δ u (nfProj p2 nr2 nc2) B s') ->
   ∑ c2 T2 S2, (u = tProj p2 c2) × normal_derivation Σ (nj_neutral Δ c2 nc2 T2 S2).
 Proof using Type.
   intro h. dependent induction h; eauto; try congruence.
-  injection H as -> -> -> ->.
+  injection H as -> -> ->.
   do 3 eexists. split; [reflexivity|eassumption].
 Qed.
 
@@ -1089,7 +1089,7 @@ Proof using wfΣ gaps norm hIndLF hCtorLF hCtorParams hRecordProjs.
     intros Δ u2 m B0 s' hm hu en. cbn [to_conv_prop] in IHh4.
     destruct m; try nf_discr.
     destruct (neutral_proj_inv hu) as [c2 [T2 [S2 [-> hc2]]]].
-    cbn in en. move/andP: en => [/andP [/andP [ep _] _] enc].
+    cbn in en. move/andP: en => [/andP [ep _] enc].
     apply eqb_eq in ep. subst projection.
     destruct (IHh4 _ _ _ _ _ hm hc2 enc) as [cc dnc].
     pose proof (hT := deep_type_typing _ _ _ _ _ h3).

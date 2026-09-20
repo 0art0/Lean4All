@@ -1228,6 +1228,16 @@ Each was acted on; the log number is where the reasoning is.
 
 ---
 
+- **`nfProj` no longer records the field type** (2026-09-19, decided with
+  you). The normal form of a neutral projection is `nfProj p nr nc`: the
+  record type and the projected neutral. The field type is determined by the
+  two, and its normal form at one side's universe instance is not the one at
+  the other's, so comparing it would have needed normalization to respect
+  equivalent universe instances. `dn_neutral_proj` keeps its premise
+  normalizing the field type, which supplies the sort; only the normal form
+  it builds changed, so `DeepNormalizationIn` is as strong as before.
+  Soundness only used the record type and the neutral (`cumul_Proj`).
+
 ## 3. The changes themselves
 
 ### 3a. `cumulSpec0`
@@ -1409,6 +1419,24 @@ Reflexivity is not reduced this way, and the reason is worth recording: the
 `hcc_red` it would have to build needs a typed reduction to a weak head normal
 form, so it needs subject reduction, which the note beside
 `complete_iota_irrel` already flags as the pending premise there.
+
+### Completeness of the deep comparator, 2026-09-18
+
+No specification change. `DeepTypeComparisonComplete` is being proved from
+the allowed assumptions only, without a logical relation: the finite
+derivations that `DeepNormalizationIn` provides are the induction measure.
+`Conversion/PCUICNormalDeep.v` proves the closure lemma for the function
+fragment (sorts, products, abstractions, variables, applications, with eta
+and proofs): instances of sources with equal normal forms under related
+substitutions have equal normal forms (`closure_type`, `closure_term`). It
+uses uniqueness of types and Property 1, and nothing else from the open
+list. No hypothesis of these theorems is false in a real environment: the
+rules not yet proved (data, neutrals whose head is not a variable, terms at
+a record type, instances of accepted irrelevant-match steps) are stated as
+explicit obligations, each an instance of the lemma itself. An earlier
+version assumed an environment without records or inductive data, which was
+wrong and has been removed. The plan and its state are in
+`COMPLETENESS_PLAN.md`, section 3.2.
 
 ### Where the frontier is now
 

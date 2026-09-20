@@ -41,27 +41,23 @@ Qed.
 Lemma nf_related_step {Ξ Ξ' g g1 g'} :
   whred1 Σ Ξ g g1 -> nf_related Σ Ξ Ξ' g g' -> nf_related Σ Ξ Ξ' g1 g'.
 Proof using wfΣ norm boundary hHead.
-  intros st [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e|n n' A A' s s' h h' e].
+  intros st [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e].
   - eapply nfr_term; [exact p|exact p'| |exact h'|exact e|exact eA].
     pose proof (deep_normal_typing _ _ _ _ _ _ h).2 as ht.
     exact (deep_normal_reduct boundary (whred1_typing ht st) (whred1_whred st) h).
   - eapply nfr_type; [|exact h'|exact e].
     pose proof (deep_type_typing _ _ _ _ _ h) as ht.
     exact (deep_type_reduct boundary (whred1_typing ht st) (whred1_whred st) h).
-  - exfalso. pose proof (normal_derivation_neutral_whne h) as hw. cbn in hw.
-    exact (deep_whne_nostep_det hw st).
 Qed.
 
 (** The weak-head normal form of a source. *)
 Lemma nf_related_whnf {Ξ Ξ' g g'} :
   nf_related Σ Ξ Ξ' g g' -> ∑ w, whred Σ Ξ g w × whnf Σ Ξ w.
 Proof using wfΣ.
-  intros [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e|n n' A A' s s' h h' e].
+  intros [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e].
   - unfold deep_normal in h. depelim h; [discriminate p|].
     depelim h2. exists t'. now split.
   - unfold deep_type in h. depelim h. depelim h1. exists A'. now split.
-  - exists g. split; [apply dn_red_refl|].
-    apply dn_whnf_ne. exact (normal_derivation_neutral_whne h).
 Qed.
 
 End Sources.

@@ -20,7 +20,7 @@ Inductive normal_form : Type :=
 | nfApp (function domain codomain argument : normal_form)
 | nfCase (ind : inductive) (npars : nat) (r : relevance)
     (instance arguments predicate_context predicate branches scrutinee tests : normal_form)
-| nfProj (projection : projection) (record_type field_type scrutinee : normal_form)
+| nfProj (projection : projection) (record_type scrutinee : normal_form)
 | nfFix (index : nat) (definitions arguments : normal_form)
 | nfCoFix (index : nat) (definitions arguments : normal_form)
 | nfMfix (r : relevance) (recursive_argument : nat) (type body : normal_form)
@@ -74,9 +74,8 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
         && normal_form_eqb phi a a' && normal_form_eqb phi ctx ctx'
         && normal_form_eqb phi p p' && normal_form_eqb phi bs bs'
         && normal_form_eqb phi c c' && normal_form_eqb phi ts ts'
-  | nfProj p a b c, nfProj p' a' b' c' =>
-      eqb p p' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
-        && normal_form_eqb phi c c'
+  | nfProj p a c, nfProj p' a' c' =>
+      eqb p p' && normal_form_eqb phi a a' && normal_form_eqb phi c c'
   | nfFix i ds a, nfFix i' ds' a'
   | nfCoFix i ds a, nfCoFix i' ds' a' =>
       eqb i i' && normal_form_eqb phi ds ds' && normal_form_eqb phi a a'

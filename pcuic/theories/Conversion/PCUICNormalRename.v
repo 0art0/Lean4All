@@ -61,7 +61,7 @@ Fixpoint rename_nf (f : nat -> nat) (n : normal_form) {struct n} : normal_form :
         (rename_nf (shiftn (nf_len ctx) f) p)
         (rename_nf f bs) (rename_nf f c)
         (rename_nf (shiftn (nf_tests_depth bs) f) ts)
-  | nfProj p a b c => nfProj p (rename_nf f a) (rename_nf f b) (rename_nf f c)
+  | nfProj p a c => nfProj p (rename_nf f a) (rename_nf f c)
   | nfFix i ds a =>
       nfFix i
         ((fix rmfix (l : normal_form) : normal_form :=
@@ -168,7 +168,7 @@ Fixpoint nf_size (n : normal_form) : nat :=
   | nfApp g a b t => S (nf_size g + nf_size a + nf_size b + nf_size t)
   | nfCase _ _ _ u a ctx p bs c ts =>
       S (nf_size u + nf_size a + nf_size ctx + nf_size p + nf_size bs + nf_size c + nf_size ts)
-  | nfProj _ a b c => S (nf_size a + nf_size b + nf_size c)
+  | nfProj _ a c => S (nf_size a + nf_size c)
   | nfFix _ ds a | nfCoFix _ ds a => S (nf_size ds + nf_size a)
   | nfMfix _ _ t b => S (nf_size t + nf_size b)
   | nfBranch ctx t b => S (nf_size ctx + nf_size t + nf_size b)

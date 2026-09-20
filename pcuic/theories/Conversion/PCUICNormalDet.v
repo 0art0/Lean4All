@@ -717,9 +717,9 @@ Proof.
       pose proof (whred_joinable_ind ej) as ei.
       destruct (mkApps_eq_inj ei eq_refl eq_refl) as [eh ea]. noconf eh. subst args0.
       destruct (declared_projection_uniq d d0) as [em [ei' [ec ep]]]. subst mdecl0 idecl0 cdecl0 pdecl0.
-      destruct (IHh2 _ _ h'2) as [er _]. destruct (IHh3 _ _ h'3) as [es _].
+      destruct (IHh2 _ _ h'2) as [er _].
       split; [|apply whred_joinable_refl].
-      cbn. rw eqb_refl er es enc. reflexivity.
+      cbn. rw eqb_refl er enc. reflexivity.
     + destruct (IHh'1 _ _ _ eq_refl) as [en ej]. split; [exact en|].
       depelim h'2. exact (whred_joinable_red_r h'2_1 ej).
   - (* dn_neutral_case *)

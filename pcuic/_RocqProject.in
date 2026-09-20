@@ -78,6 +78,11 @@ theories/Conversion/PCUICNormalSource.v
 theories/Conversion/PCUICNormalEta.v
 theories/Conversion/PCUICNormalSim.v
 theories/Conversion/PCUICNormalSimTyping.v
+theories/Conversion/PCUICNormalSimTerm.v
+theories/Conversion/PCUICNormalHeadRel.v
+theories/Conversion/PCUICNormalDeep.v
+theories/Conversion/PCUICNormalCompleteness.v
+theories/Conversion/PCUICNormalUnivDet.v
 theories/Conversion/PCUICNormalSpine.v
 theories/Conversion/PCUICCoFixTyping.v
 theories/Conversion/PCUICNormalCumulTyping.v
@@ -135,6 +140,7 @@ theories/PCUICValidityDecl.v
 theories/PCUICIndSpine.v
 theories/PCUICValidityProj.v
 theories/PCUICProjTypeValid.v
+theories/PCUICProjFieldSort.v
 theories/PCUICValidityFull.v
 theories/PCUICPiInjectivity.v
 theories/Typing/PCUICUnivInstanceCongr.v

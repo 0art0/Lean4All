@@ -255,6 +255,302 @@ bound on the lifted reduction, because the simulation measures nothing. The
 first model (spines) is the right template for this part; the checked model
 in the tree uses the congruence and is accurate only without eta.
 
+*Shape of the induction (checked, 2026-09-18).* The simulation is
+`sim_at H F F'`: for every pair of related spines, a weak-head step of
+`mkApps F l` is matched by a reduction of `mkApps F' l'`, where `H` is what
+is known of the two terms (the left one is relevant, at a type with no
+product weak-head normal form; the right one is typed). It is proved by
+induction on the closure of the HEAD `F`, and head lookups do not change the
+left term, so `H` is carried along unchanged:
+
+- an instance of a neutral source with a variable at its head hands over to
+  the entry of that variable, the arguments of the source joining the spine
+  as related sources or as proofs (`sim_neutral`, by induction on the neutral
+  derivation of the source);
+- a weak-head neutral source at a product type absorbs the first argument of
+  the spine and the induction is on the spine (`sim_whne_term`). The head
+  variable of `tApp (lift0 1 s) (tRel 0)` is the shifted head variable of
+  `s`, never an absorbed one, so only the entries of the original
+  substitution have to simulate: no hypothesis on the spine elements is
+  needed, which is what keeps the induction structural;
+- an exhausted spine at a product type contradicts `H` by uniqueness of
+  types and Property 1 (`rigid_not_product`); a propositional codomain
+  contradicts relevance (`proof_mkApps`, `rigid_not_proof`); the typing of
+  an absorbed argument at the source domain is `app_arg_typing`.
+
+Two hypotheses of these lemmas are temporary: `hirr` (instances of accepted
+irrelevant-match steps, milestone C) and `no_records` (record eta makes the
+same demand as function eta, with projections on the spine, milestone D).
+
+*State (2026-09-18): the rules of (K) for the function fragment are proved.*
+[PCUICNormalDeep.v](pcuic/theories/Conversion/PCUICNormalDeep.v) proves
+`deep_closure : normal_derivation Σ j -> K_prop j`, by induction on the left
+derivation with one lemma per rule. It rests on the closure analysis
+`analysis` of [PCUICNormalSimTerm.v](pcuic/theories/Conversion/PCUICNormalSimTerm.v)
+and its two instances, the one-step simulation `sim` (with `sim_red` along a
+reduction) and the presentation `present` of a weak-head normal left term
+([PCUICNormalHeadRel.v](pcuic/theories/Conversion/PCUICNormalHeadRel.v)).
+The motive `K_prop`, per judgment:
+
+- *types*: for a closure `T ~ T'` with `T` reducing to the subject and typed
+  at its sort, and a right derivation of `T'`: equal normal forms and equal
+  sorts. The sort is what makes a term a proof on both sides or on neither.
+- *weak-head normal types*: the same, from `head_rel`.
+- *terms*: as for types, with related types `A ~ A'`, giving equal normal
+  forms and equal type normal forms. The subject is a REDUCT of the left
+  term of the closure: at a product type the body derivation is about
+  `tApp (lift0 1 W) (tRel 0)`, a reduct of the closure
+  `tApp (lift0 1 T) (tRel 0)`, and the simulation only runs once the type
+  is not a product, along the concatenated reduction (`whnf_prelude`).
+- *neutrals*: from `neutral_rel`, giving equal normal forms and a
+  `type_link` between the inferred types: the right one is only known up to
+  weak-head reduction, since `dn_neutral_red` may have reduced it.
+  `link_prod` and `link_sort` read a product or a sort off a link.
+
+The contexts are related by `ctx_rel`: the same length, local definitions
+at the same positions with related bodies, related types of variables; it
+is stable under extension by related domains. The rules for subjects
+outside the fragment are vacuous, because such a subject has no
+presentation.
+
+No hypothesis of these theorems is false in a real environment. An earlier
+version assumed that the environment had no records, no inductive data and
+no neutral other than an applied variable; those assumptions are gone
+(2026-09-18). What is not proved yet is stated as explicit obligations, each
+a true instance of what remains to be shown:
+
+- `hirr`: instances of accepted irrelevant-match steps (milestone C);
+- `SimStuckObligation`, `PresentStuckObligation`: the simulation and the
+  presentation for an instance of a stuck source whose head is neither a
+  variable nor a constant (a match, projection or fixpoint stuck on a
+  variable steps inside its principal argument or fires once the entry is a
+  constructor);
+- `KOpenObligation`: the rules of the deep lemma whose subject is a
+  neutral whose head is neither a variable nor a constant. It carries the
+  left derivation, so it is an instance of the lemma itself;
+
+Proved beyond the function fragment (2026-09-19): the spine rules
+(`K_spine_*`, over `tele_rel`, a relation between two telescopes along
+related arguments) and the constructor rule `K_normal_construct`. The
+telescopes of two instances are related by `tele_rel_of_sources`, read off
+the two source spines component by component, so constructors need no
+comparison of universe instances of a declared type. The inductive-type
+rules `K_type_ind` and `K_normal_ind` are proved the same way, through
+`ind_presentation`. The conclusion for types says that the two sorts are
+propositions together (`same_prop`), not that they are equal: this is what
+its consumers use, and for an inductive type it follows from the declared
+sort (`ind_sort_prop`), whereas equality would compare the instances of a
+declared sort.
+
+Constants (2026-09-19). A neutral whose head is a constant without a body
+is treated like an applied variable: `sim_neutral` and the absorption lemma
+work for an atom head (`nf_atom`, `atom_head`), with a leaf `Qconst` in
+place of the lookup. The two instances of the declared type of a constant
+are related closures (`const_type_clos`, 2026-09-19): both are closed and
+typed in the empty context, and equal up to universes, so their normal forms
+are equal by determinism up to universes. The application of a constant
+carries that closure (`nr_capp`), and the deep lemma reads the related domain
+and codomain off it with the presentation; after that node the inferred
+types are linked as for variables. This replaced `PresentBareConstObligation`.
+
+The term that steps is at a type that is neither a product nor a record
+type (`rigid_at`), which is the side condition of `dn_normal_neutral`: both
+have an eta rule, so the head of a term at such a type is not determined by
+its normal form. A sort, a product and an abstraction cannot inhabit an
+inductive type, which refutes the record rule for them from typing. The
+specification already rules out matches and fixpoints on records, so the
+principal argument of a stuck match or fixpoint is at a rigid type; a
+projection is not, and projections have to join the spine as arguments do.
+`HeadSound` is taken as a hypothesis to avoid an import cycle with
+`PCUICAlgoConvInversion.head_sound_closed`.
+
+*Evaluation stacks (2026-09-19).* The spine of related arguments is now a
+stack of related frames (`frame`, `zip`, `frame_rel` in
+[PCUICNormalSim.v](pcuic/theories/Conversion/PCUICNormalSim.v)): an
+application frame `fApp a` or a projection frame `fProj p`. The clause
+`cr_proj` relates two projections of related terms, `nr_proj` two
+projections of related neutrals, and an atom head (a variable or a constant
+without a body) may sit under projections. At a product type an application
+frame is absorbed by the source (function eta). At a record type a
+projection frame is absorbed the same way (record eta, 2026-09-19): the
+normal form of a relevant term at a record type is the `nfConstruct` of
+the spine of its parameters and projections (`dn_normal_record`), so two
+related sources have projections with equal normal forms
+(`record_fields`, read off the spines with `spine_nth`), and `tProj p t` is
+a source again, with no lifting. A neutral source then continues on the
+shorter stack; the projection of data takes its step (`data_proj_step`),
+which instantiation preserves, to a source related to the projection of
+the right one. A field that is a proof is refuted, since the term that
+steps is relevant. Match and fixpoint frames are still to come; they need
+frames with components (the predicate and branches, the other arguments).
+
+*Universe instances.* The rule `dn_neutral_proj` types a projection at
+`subst0 (c :: rev args) ptype@[u]`, where `u` and `args` come from the
+inferred type of `c`, not from the node. Its K rule therefore compares two
+instances of the declared field type, which needs a lemma that normalization
+respects equal universe instances. The same lemma discharges
+`PresentBareConstObligation`. Matches and fixpoints do not meet it: their
+nodes carry their own parameters and instance.
+
+Where only the sort of a constant matters, typing suffices (2026-09-19):
+`const_sort_prop` types the two instances in the context that extends one by
+the other (`weaken_ctx`), where `cumul_Const` makes them convertible, and
+Property 1 makes their sorts agree; this replaced `ConstSortObligation`. The
+same argument cannot give `prod_rel` or a field type, since those ask for
+related closures of the domains, that is, equal normal forms of two
+instances of a declared term. The lemma needed there is a determinism
+theorem up to universes: universe-equivalent terms (`eq_term_upto_univ` with
+`eq_universe` on both sides) in universe-equivalent contexts have normal
+forms that are equal as normal forms. It follows the proof of
+`normal_derivation_det`, with the two derivations about related rather than
+identical terms; its cost is in the congruence of the step functions
+(substitution, `iota_red`, unfolding, case contexts, instantiation of
+constant bodies) and in the relevance tests, which must agree on
+universe-equivalent types. Its first piece is proved in
+[PCUICNormalUnivDet.v](pcuic/theories/Conversion/PCUICNormalUnivDet.v):
+`ueq_subst_instance`, two instances of a term at pointwise equivalent
+universe instances are equal up to universes (universe equality is
+semantic, so this goes through the valuations).
+
+*Determinism up to universes, proved (2026-09-19).* `normal_derivation_udet`
+in `PCUICNormalUnivDet.v`, with the corollaries `deep_type_ueq` and
+`deep_normal_ueq`: types (or terms at types) equal up to universes, in
+contexts equal up to universes, have normal forms that are equal as normal
+forms. Its only assumptions are `wf Σ` and the existing guard-checker
+parameters. The design notes below describe how it avoids mirroring steps.
+
+*Determinism up to universes, design.* Proved in
+`PCUICNormalUnivDet.v`: the congruences of every step function for `ueq`
+(instances at equivalent universe instances, let-expansion, the predicate and
+branch contexts, branch types, `iota_red`, fixpoint and cofixpoint unfolding,
+`make_projections`, the irrelevant-case data) and `udet_step`, determinism of
+single steps up to universes. What remains is the analogue of
+`normal_derivation_det`. Its statement cannot copy `det_prop`, because a step
+of one side cannot be mirrored on the other: the steps carry typing premises,
+and typing does not transfer along `ueq`. Two changes follow.
+- Types are related by a zigzag, not by joinability: `A ~ A'` when `A`
+  reduces to some `X`, `X` is `ueq` to a typed `X'`, and `A'` and `X'` are
+  related by reduction in either direction. It is stable under reduction of
+  either side (a left reduction is a subderivation, and the right term is
+  normalized by the assumption), and on weak-head normal forms it is `ueq`.
+- The clause for `nj_red` quantifies over every term on the reduction path:
+  from any `x` reached by the left reduction, and any `x'` that is `ueq` to it
+  and reduces to a weak-head normal form, that form is `ueq` to the left one.
+  This is what lets a left reduction be compared with an arbitrary right one
+  without mirroring steps.
+The single-step facts (a term that steps has no `ueq` weak-head normal form,
+and conversely) stay inside the mutual induction, because their only
+non-syntactic case, the irrelevant-match test, compares normal forms of the
+two sides' test types.
+
+That theorem does not suffice on its own. In the projection rule the left
+field type `F` is related by a closure to `F''`, the field type at the left
+instance `u` with the right record and parameters, while the right
+derivation types the projection at `F'`, the field type at `u'`. `F''` and
+`F'` have equal normal forms (by determinism up to universes) but are not
+joinable, so they cannot form a `type_link`, which asks for a closure
+followed by a joinable pair. The type links, and the relations of types that
+the term rules take, would have to allow their right end to be related by
+equal normal forms in the right context: a closure followed by a pair with
+equal normal forms. Their consumers (`link_prod`, `link_sort` and the rules
+that read domains off a link) would then compose the two, which is a
+refactoring of the deep lemma's motive.
+
+This is what was done (2026-09-19). A type link is now a closure followed by
+weak-head agreement up to universes in the right context (`wagree`: all
+weak-head normal forms of the two types are `ueq`), which `wagree_of_ueq`
+derives from determinism up to universes. Where a term must be moved from
+one type to a `ueq` one, `retype_ueq` converts it: typed `ueq` types have
+equal normal forms (`deep_type_ueq`), and the comparison of normal forms is
+sound. The projection rule `K_neutral_proj` is then proved: the linked
+record types present the same inductive at an equal instance with related
+parameters (`ind_presentation`), and the two field types are instances of
+the declared field type at the two instances, in the two projection
+contexts, whose normal forms are equal by `deep_type_ueq`. The substitutions
+are typed by `deep_ind_params_subslet` and `projection_subslet`, and the
+scrutinees are related closures because related neutrals are
+(`neutral_rel_clos`). This removed `oj_proj` from the open obligation.
+
+Cofixpoints (2026-09-19). The deep lemma has a motive for mutual fixpoints
+(`mfix_rel`: related types, and related bodies in the two extended
+contexts), with rules `K_mfix_nil` and `K_mfix_cons`. The cofixpoint rule
+`K_normal_cofix` follows the constructor rule: both sides present instances
+of cofixpoint sources with equal normal forms, and `mfix_rel_of_sources`
+relates the two instantiated fixpoints as `tele_rel_of_sources` relates the
+spines. The types of the bodies are lifted types, whose normal forms are
+renamings of those of the declared types (`deep_type_lift`,
+`rename_nf_eqb`). The fixpoint contexts are related by `ctx_rel_fix_context`.
+This removed `os_cofix` from the open obligation.
+
+Records (2026-09-19). The fields of the eta-expansion are projections of
+the weak-head normal form of each side, and only the unreduced terms are
+related: the simulation does not apply at a record type. So an argument of
+`tele_rel` may be a reduct of a related closure typed at the domain
+(`arg_rel`), and the tail is asked only under the hypothesis that the
+arguments are related closures, which `K_spine_cons` discharges from their
+equal normal forms (`clos_rel_of_normal`). The record rule `K_normal_record`
+then relates the two constructor telescopes by `tele_rel_walk`: the two
+constructor types are equal up to universes, the parameters are related by
+the presentation of the record types (`ind_presentation` now also returns
+them as closures), and each field is related through the projections of the
+two unreduced terms. Such a projection is typed at the field type of the
+reduct by `proj_retype`, from `HeadSound` and `conv_subst0`. This removed
+`oj_record` from the open obligation.
+
+Completeness from the closure lemma has begun (2026-09-19), in
+`PCUICNormalCompleteness.v`: reflexivity (`complete_refl`) and the
+computation rules (`complete_whred`, since a term and its weak-head reduct
+have the same normal form) and the product congruence (`complete_prod`,
+read off the normal forms of the domain and the codomain). The application
+congruence is `complete_app` of PCUICNormalDeep.v. The binder congruence is
+`complete_eta`: at a product type the normal form is determined by the
+normal forms of the domain, of the codomain and of the eta-long body, which
+`deep_normal_fun_inv` reads off the derivation, and the eta-long body of an
+abstraction reduces to its body (`eta_body_beta`, `complete_lambda`). The
+projection congruence (`complete_proj`) and the constant congruence
+(`complete_const`, through `const_clos`) go through related closures like
+the application one, sorts are immediate (`complete_sort`), and proof
+irrelevance is the normal form of the proposition (`complete_proof`).
+
+The spine of data goes through the telescope relation of the closure
+lemma rather than a congruence of closures: the closure lemma now exposes
+its spine case (`closure_spine`), a spine along a rigid telescope is a
+product telescope (`spine_prod_telescope`, since neither a let nor a step
+can occur along one), and `tele_rel_walk` relates the two telescopes.
+`complete_ind` does this for an applied inductive type: the two telescopes
+are instances of the declared arity at universe instances the comparator
+accepts. `complete_ctor_spine` does the same for a constructor spine, which the
+constructor congruence and the record eta rule share. The closure lemma also exposes its mutual-fixpoint case
+(`closure_mfix`), which `complete_mfix` uses to compare two blocks from
+their declared types and their bodies, and `complete_cofix` compares two
+cofixpoints that are not applied. `complete_fix` does the same for a fixpoint that is not applied, whose
+derivation is a neutral one (`neutral_fix_right`, `deep_normal_fix_inv`).
+Matches are what remains of 3.3, with the induction itself. Their normal
+form carries the predicate context, the return type, the branches and the
+scrutinee, so the closure lemma needs a motive for each of those: the one
+for contexts is proved (`ctxs_rel`, `closure_context`), where only contexts
+of assumptions are related, which is what the let-free telescopes give. The
+one for branches is proved too (`branches_rel`, `closure_branches`): the
+two predicates may differ, so the branch contexts and the branch types the
+rule computes from them are related rather than equal. What is left for the
+match congruence is to assemble these with the spine of the parameters and
+indices, the return type and the scrutinee.
+
+Projections of proofs (2026-09-19). `ProofProjObligation` is proved
+(`proof_proj`). A record with projections eliminates into any sort
+(`on_projs_elim`), which for a propositional inductive requires its single
+constructor to have propositional arguments (`prop_record_ctor_sorts`). The
+stored projection type is then sorted in `Prop` in the projection context
+(`projection_type_prop`, in the new file `PCUICProjFieldSort.v`, which
+follows `declared_projections` while keeping the sort), and its instance is
+the type of the projection. The record type of a proof is a proposition by
+type agreement (`deep_proof_agree`, `ind_sort_prop`).
+
+*Next.* Derive completeness of the comparator from `deep_closure` for the
+congruences of the fragment (3.3): the two sides of a congruence are
+instances `g.[t⃗] ~ g.[u⃗]` of one source under related substitutions, the
+entries being related by the induction hypotheses through `clos_rel_of_nf`.
+
 *Proofs.* A proof has normal form `nfProof` of its proposition, so it is not
 a source. The derivation never reduces a proof (proofs are erased before
 head reduction, an irrelevant match is decided by its test, a fixpoint on
@@ -348,9 +644,11 @@ Extraction: prove `NormalComparisonComplete` and use
 
 ### Milestone B: the function fragment of (K)
 
-- [ ] Prove (K) for sorts, products, abstractions at product types,
-  variables, applications and the beta and zeta steps, including step 4
-  above with its lexicographic measure.
+- [x] Prove (K) for sorts, products, abstractions at product types,
+  variables, applications and the beta and zeta steps (`deep_closure`, with
+  the other rules as the explicit obligations listed in 3.2). No lexicographic measure is
+  needed: the simulation is by induction on the closure of the head, and the
+  deep lemma by induction on the left derivation.
 - [ ] Derive application, abstraction and product congruence of completeness
   from it, as in 3.3.
 
@@ -368,6 +666,52 @@ neutral-inversion hypothesis. This is the first feasibility checkpoint.
 **Exit criterion:** both proved without `irrel_test_move`,
 `weak_head_move` or `irrelevant_case_test_consistent` beyond its use for two
 witnesses of the same test. This is the second feasibility checkpoint.
+
+### The stuck neutrals, and what the source-size induction needs
+
+The three open obligations about a neutral whose head is neither a variable
+nor a constant (`SimStuckObligation`, `PresentStuckObligation` and the
+`os_stuck` case of `KOpenObligation`) are about a match stuck on its
+scrutinee or a fixpoint stuck on its recursive argument, under a stack of
+applications and projections. Proving them needs three things, in this
+order (design of 2026-09-20).
+
+1. **Congruences for matches and fixpoints in `clos_rel`.** A weak-head step
+   of a stuck match happens inside its scrutinee, so the left term becomes
+   `tCase ci p c1 brs` where `c1` is a reduct of the scrutinee. Nothing
+   relates that to the right side today: `clos_rel` has congruences for
+   applications and projections only, and the stepped term is no longer an
+   instance of the source the closure carried. The constructors to add
+   relate: the parameters pointwise, the universe instances through the
+   comparator, the relevances of the predicate and branch binder names, the
+   return type in the two predicate contexts, the scrutinee, and the branch
+   bodies in the two branch contexts; and for a fixpoint, the declared types
+   and the bodies in the two fixpoint contexts. The contexts are the
+   syntactic ones (`inst_case_predicate_context`, `inst_case_branch_context`,
+   `fix_context`), which avoids carrying declarations, and the constructors
+   carry the closedness conditions under the parameters that
+   `inst_inst_case_context_wf` asks for, so that instantiation still
+   commutes.
+
+   These congruences mention LISTS of related terms, so `clos_rel` has to
+   become mutual with a relation for lists, one for branches and one for
+   fixpoint blocks. A nested `All2` would give no induction hypotheses at
+   those positions, and `clos_rel_sym` and `clos_rel_inst` need them.
+
+2. **The same congruences in `neutral_rel`**, so that the deep lemma can
+   compare two stuck matches or two stuck fixpoints, with the rules that
+   read their normal forms off the components. The motives for contexts and
+   branches that the closure lemma now has (`ctxs_rel`, `branches_rel`) are
+   what those rules consume.
+
+3. **The simulation and the presentation by well-founded induction on the
+   size of the left term.** The structural induction on the closure
+   derivation gives the hypothesis for the scrutinee of a match, but not for
+   an argument in the stack, which is where a stuck fixpoint takes its step.
+   Both are strict subterms of the left term, so a measure on it works. The
+   two proofs also need each other at that point: simulating the firing of a
+   match needs the presentation of its scrutinee, which is why they become
+   one induction.
 
 ### Milestone D: the remaining formers
 

@@ -475,6 +475,9 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type (Γ ,, vass na A) B nB s2) ->
     normal_derivation (nj_normal Γ a na' A nA s1) ->
     normal_derivation (nj_neutral Γ (tApp f a) (nfApp nf nA nB na') (B {0 := a}) s2)
+(* The normal form records the record type and the projected neutral, not
+   the field type: that type is determined by the other two, and its normal
+   form at the universe instance of one side is not the one at the other's. *)
 | dn_neutral_proj Γ p c u args mdecl idecl cdecl pdecl sr sf nr ns nc :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     (* The same parameter-count check as [type_Proj]. *)
@@ -483,7 +486,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ (mkApps (tInd p.(proj_ind) u) args) nr sr) ->
     normal_derivation (nj_type Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) ns sf) ->
     normal_derivation (nj_neutral Γ c nc (mkApps (tInd p.(proj_ind) u) args) sr) ->
-    normal_derivation (nj_neutral Γ (tProj p c) (nfProj p nr ns nc)
+    normal_derivation (nj_neutral Γ (tProj p c) (nfProj p nr nc)
       (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) sf)
 (* The argument spine normalizes parameters followed by stored indices.
    The type of a match is computed from its syntax, indices included. The

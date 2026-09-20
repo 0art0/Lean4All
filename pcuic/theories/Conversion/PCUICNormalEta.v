@@ -200,8 +200,8 @@ Qed.
     sources again, in the contexts extended by the two domains, unless the
     codomain is a proposition: then both bodies are proofs of propositions
     with equal normal forms. The domains are related as types. *)
-Variant eta_related (Ξ Ξ' : context) (g g' : term) (na : aname) (D C : term) : Type :=
-| eta_rel na' D' C' A' nD nD' s1 s1' :
+Variant eta_related (Ξ Ξ' : context) (g g' A' : term) (na : aname) (D C : term) : Type :=
+| eta_rel na' D' C' nD nD' s1 s1' :
     whred Σ Ξ' A' (tProd na' D' C') ->
     deep_type Σ Ξ D nD s1 -> deep_type Σ Ξ' D' nD' s1' ->
     normal_form_eqb Σ nD nD' = true ->
@@ -214,14 +214,14 @@ Variant eta_related (Ξ Ξ' : context) (g g' : term) (na : aname) (D C : term) :
       deep_normal Σ (Ξ ,, vass na D) (tApp (lift0 1 g) (tRel 0)) (nfProof nC) C nC sProp ×
       deep_normal Σ (Ξ' ,, vass na' D') (tApp (lift0 1 g') (tRel 0)) (nfProof nC') C' nC' sProp ×
       (normal_form_eqb Σ nC nC' = true)) ->
-    eta_related Ξ Ξ' g g' na D C.
+    eta_related Ξ Ξ' g g' A' na D C.
 
 Lemma nf_related_eta {Ξ Ξ' g g' A A' n n' nA nA' s s' na D C} :
   Sort.is_prop s = false -> Sort.is_prop s' = false ->
   deep_normal Σ Ξ g n A nA s -> deep_normal Σ Ξ' g' n' A' nA' s' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nA nA' = true ->
   whred Σ Ξ A (tProd na D C) ->
-  eta_related Ξ Ξ' g g' na D C.
+  eta_related Ξ Ξ' g g' A' na D C.
 Proof using wfΣ norm boundary.
   intros p p' h h' e eA rA.
   destruct (eta_body h p rA) as (nD & nC & nb & s1 & s2 & -> & -> & hD & hC & hb).
@@ -229,7 +229,7 @@ Proof using wfΣ norm boundary.
   destruct (eta_body_nf h' p') as (na' & D' & C' & nb' & s1' & s2' & rA' & -> & -> & hD' & hC' & hb').
   cbn [normal_form_eqb] in e, eA.
   move/andP: eA => [/andP [er eD] eC]. move/andP: e => [_ eb].
-  eapply eta_rel with (na' := na') (D' := D') (C' := C') (A' := A');
+  eapply eta_rel with (na' := na') (D' := D') (C' := C');
     [exact rA'|exact hD|exact hD'|exact eD|].
   destruct (Sort.is_prop s2) eqn:p2.
   - right. destruct s2; try discriminate p2.
