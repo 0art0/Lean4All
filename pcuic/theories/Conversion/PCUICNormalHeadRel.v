@@ -524,6 +524,29 @@ Definition PresentStuckObligation : Type :=
   sim_hyp (Σ := Σ) (Δ := Δ) (Δ' := Δ') (zip v.[σ] l) (zip g'.[σ'] l') ->
   present_stmt (zip v.[σ] l) (zip g'.[σ'] l').
 
+(** The presentation of a match and of a fixpoint that are congruences of
+    the relation. True and not yet proved (milestone D): a stuck match is
+    presented by the presentation of its scrutinee, through the rule for a
+    stuck match of [neutral_rel]. *)
+Definition PresentCaseObligation : Type :=
+  forall ci p p' c c' brs brs' l l',
+    clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+    spine_prop (Σ := Σ)
+      (fun T T' => sim_hyp (Σ := Σ) (Δ := Δ) (Δ' := Δ') T T' -> present_stmt T T') Δ Δ' c c' ->
+    All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+    sim_hyp (Σ := Σ) (Δ := Δ) (Δ' := Δ')
+      (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l') ->
+    present_stmt (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l').
+
+Definition PresentFixObligation : Type :=
+  forall mfix mfix' idx l l',
+    clos_rel Σ Δ Δ' (tFix mfix idx) (tFix mfix' idx) ->
+    All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+    sim_hyp (Σ := Σ) (Δ := Δ) (Δ' := Δ') (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l') ->
+    present_stmt (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l').
+
+Context (hpcase : PresentCaseObligation).
+Context (hpfix : PresentFixObligation).
 Context (hpstuck : PresentStuckObligation).
 
 (** The conclusion of the presentation. *)
@@ -532,7 +555,7 @@ Definition present_concl (T T' : term) : Type := present_stmt T T'.
 Theorem present {F F'} : clos_rel Σ Δ Δ' F F' ->
   spine_prop (Σ := Σ)
     (fun T T' => sim_hyp (Σ := Σ) (Δ := Δ) (Δ' := Δ') T T' -> present_concl T T') Δ Δ' F F'.
-Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hpstuck.
+Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hpcase hpfix hpstuck.
   apply (analysis hInj gaps htel hHead hirr hpp w w' present_concl).
   - intros T T' T1' r q hw. destruct (q hw) as (W' & r1 & hh).
     exists W'. exact (whred_trans r r1, hh).
@@ -618,6 +641,8 @@ Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hpstuck.
       exact (const_type_clos w w' hd cu cu' eu). }
     cbn. apply (neutral_rel_zip (nr_capp c u u' decl a a' hd hb eu pr ha));
       [intros; discriminate|exact hl].
+  - exact hpcase.
+  - exact hpfix.
   - exact hpstuck.
 Qed.
 
