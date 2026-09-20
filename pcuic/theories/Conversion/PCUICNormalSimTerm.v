@@ -537,6 +537,18 @@ Hypothesis Qconst : forall c u u' decl l l', declared_constant Σ c decl ->
   decl.(cst_body) = None ->
   normal_form_eqb Σ (normal_instance u) (normal_instance u') = true ->
   All2 (frame_rel (Σ := Σ) Δ Δ') l l' -> P (zip (tConst c u) l) (zip (tConst c u') l').
+(* A match and a fixpoint are congruences of the relation: the left term is
+   not an instance of a source, and a step of a stuck match happens inside
+   its scrutinee, whose simulation the induction provides. *)
+Hypothesis Qcase : forall ci p p' c c' brs brs' l l',
+  clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+  spine_prop (Σ := Σ) P Δ Δ' c c' ->
+  All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+  P (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l').
+Hypothesis Qfix : forall mfix mfix' idx l l',
+  clos_rel Σ Δ Δ' (tFix mfix idx) (tFix mfix' idx) ->
+  All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+  P (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l').
 Hypothesis Qstuck : forall Ξ Ξ' v g' σ σ' l l', whne Σ Ξ v -> atom_head v = false ->
   nf_related Σ Ξ Ξ' v g' -> #|Ξ| = #|Ξ'| ->
   Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' -> clos_sub Σ Δ Δ' σ σ' ->
@@ -850,28 +862,63 @@ Proof.
   - exact (Qdata_type _ _ _ _ _ _ _ _ _ _ _ _ (ds_cofix mfix idx args) h h' e el hs hs' hr hl hyp).
 Qed.
 
-(** By induction on the closure of the head. *)
+(** By induction on the closure of the head. The two contexts of the
+    relation are those of the section, which the motive records: the
+    congruences for a match and for a fixpoint relate terms under binders,
+    and nothing is asked of the relation there. *)
 Theorem analysis {F F'} : clos_rel Σ Δ Δ' F F' -> spine_prop (Σ := Σ) P Δ Δ' F F'.
 Proof.
-  induction 1 as [i|Ξ Ξ' g g' σ σ' el hn hs hs' hr IH|f f' a a' hf IHf ha IHa|pr c c' hc IHc
-                 |p p' hp hp'].
-  - exact (Qrel i).
-  - (* an instance of a source *)
-    destruct hn as [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e].
-    + destruct (term_whnf_red p h) as (v & r & hv).
-      exact (analysis_term_red r _ _ _ eq_refl hv _ _ _ _ _ _ _ _ _ _ _ _
-        p p' h h' e eA el hs hs' hr IH).
-    + destruct (type_whnf_red h) as (v & r & hv).
-      exact (analysis_type_red r _ _ _ eq_refl hv _ _ _ _ _ _ _ _
-        h h' e el hs hs' hr IH).
-  - (* an application: the argument joins the spine *)
-    intros l l' hl. exact (IHf (fApp a :: l) (fApp a' :: l') (All2_cons (fr_app _ _ _ _ ha) hl)).
-  - (* a projection joins the stack too *)
-    intros l l' hl. exact (IHc (fProj pr :: l) (fProj pr :: l') (All2_cons (fr_proj _ _ _) hl)).
-  - (* a proof is not the head of a relevant term *)
-    intros l l' hl [hrig _]. exfalso.
-    destruct (rigid_typing hrig) as [AT hT].
-    exact (rigid_not_proof hInj gaps htel hrig (proof_zip hInj gaps htel hpp hp hT)).
+  intro h0.
+  assert (gen : forall Δ0 Δ0' F0 F0', clos_rel Σ Δ0 Δ0' F0 F0' ->
+    Δ0 = Δ -> Δ0' = Δ' -> spine_prop (Σ := Σ) P Δ Δ' F0 F0').
+  { refine (clos_rel_mut Σ
+      (fun Δ0 Δ0' F0 F0' (_ : clos_rel Σ Δ0 Δ0' F0 F0') =>
+        Δ0 = Δ -> Δ0' = Δ' -> spine_prop (Σ := Σ) P Δ Δ' F0 F0')
+      (fun _ _ _ _ (_ : clos_list _ _ _ _ _) => unit)
+      (fun _ _ _ _ _ _ (_ : clos_brs _ _ _ _ _ _ _) => unit)
+      (fun _ _ _ _ _ _ (_ : clos_mfix _ _ _ _ _ _ _) => unit)
+      _ _ _ _ _ _ _ _ _ _ _ _ _).
+    - intros Δ0 Δ0' i -> ->. exact (Qrel i).
+    - (* an instance of a source *)
+      intros Δ0 Δ0' Ξ Ξ' g g' σ σ' el hn hs hs' hr IH0 -> ->.
+      pose proof (IH := fun x => IH0 x eq_refl eq_refl).
+      destruct hn as [A A' n n' nA nA' s s' p p' h h' e eA|n n' s s' h h' e].
+      + destruct (term_whnf_red p h) as (v & r & hv).
+        exact (analysis_term_red r _ _ _ eq_refl hv _ _ _ _ _ _ _ _ _ _ _ _
+          p p' h h' e eA el hs hs' hr IH).
+      + destruct (type_whnf_red h) as (v & r & hv).
+        exact (analysis_type_red r _ _ _ eq_refl hv _ _ _ _ _ _ _ _
+          h h' e el hs hs' hr IH).
+    - (* an application: the argument joins the spine *)
+      intros Δ0 Δ0' f f' a a' hf IHf ha IHa -> ->.
+      intros l l' hl.
+      exact (IHf eq_refl eq_refl (fApp a :: l) (fApp a' :: l')
+        (All2_cons (fr_app _ _ _ _ ha) hl)).
+    - (* a projection joins the stack too *)
+      intros Δ0 Δ0' pr c c' hc IHc -> ->. intros l l' hl.
+      exact (IHc eq_refl eq_refl (fProj pr :: l) (fProj pr :: l')
+        (All2_cons (fr_proj _ _ _) hl)).
+    - (* a proof is not the head of a relevant term *)
+      intros Δ0 Δ0' q q' hq hq' -> ->. intros l l' hl [hrig _]. exfalso.
+      destruct (rigid_typing hrig) as [AT hT].
+      exact (rigid_not_proof hInj gaps htel hrig (proof_zip hInj gaps htel hpp hq hT)).
+    - (* a match *)
+      intros Δ0 Δ0' ci p p' c c' brs brs' ht ht' hpars _ eu ernames wp wp' hret _
+        hscr IHscr hbrs _ -> ->.
+      intros l l' hl.
+      exact (Qcase ci p p' c c' brs brs' l l'
+        (cr_case Σ Δ Δ' ci p p' c c' brs brs' ht ht' hpars eu ernames wp wp' hret hscr hbrs)
+        (IHscr eq_refl eq_refl) hl).
+    - (* a fixpoint *)
+      intros Δ0 Δ0' mfix mfix' idx hm _ -> ->. intros l l' hl.
+      exact (Qfix mfix mfix' idx l l' (cr_fix Σ Δ Δ' mfix mfix' idx hm) hl).
+    - intros; exact tt.
+    - intros; exact tt.
+    - intros; exact tt.
+    - intros; exact tt.
+    - intros; exact tt.
+    - intros; exact tt. }
+  exact (gen _ _ _ _ h0 eq_refl eq_refl).
 Qed.
 
 End Analysis.
@@ -926,6 +973,28 @@ Definition SimStuckObligation : Type :=
   All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
   sim_hyp (zip v.[σ] l) (zip g'.[σ'] l') -> sim_concl (zip v.[σ] l) (zip g'.[σ'] l').
 
+(** The simulation for a match and for a fixpoint that are congruences of
+    the relation. They are true and not yet proved: a stuck match steps
+    inside its scrutinee, which the simulation of the scrutinee follows, or
+    fires once the scrutinee is a constructor, which needs the presentation
+    of the scrutinee (milestone D). *)
+Definition SimCaseObligation : Type :=
+  forall ci p p' c c' brs brs' l l',
+    clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+    spine_prop (Σ := Σ) (fun T T' => sim_hyp T T' -> sim_concl T T') Δ Δ' c c' ->
+    All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+    sim_hyp (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l') ->
+    sim_concl (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l').
+
+Definition SimFixObligation : Type :=
+  forall mfix mfix' idx l l',
+    clos_rel Σ Δ Δ' (tFix mfix idx) (tFix mfix' idx) ->
+    All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+    sim_hyp (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l') ->
+    sim_concl (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l').
+
+Context (hcase : SimCaseObligation).
+Context (hfix : SimFixObligation).
 Context (hstuck : SimStuckObligation).
 
 (** Local definitions of the two contexts are related. *)
@@ -935,7 +1004,7 @@ Context (hctx : forall i b, option_map decl_body (nth_error Δ i) = Some (Some b
 
 Theorem sim {F F'} : clos_rel Σ Δ Δ' F F' ->
   spine_prop (Σ := Σ) (fun T T' => sim_hyp T T' -> sim_concl T T') Δ Δ' F F'.
-Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hstuck hctx.
+Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase hfix hstuck hctx.
   apply (analysis sim_concl).
   - intros T T' T1' r q T1 hw. destruct (q T1 hw) as (X & r1 & c).
     exists X. exact (whred_trans r r1, c).
@@ -1004,6 +1073,8 @@ Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hstuck hctx.
   - (* a neutral constant under a stack does not step *)
     intros c u u' decl l l' hd hb _ _ _ T1 hw. exfalso.
     exact (deep_whne_nostep_det (whne_atom_zip l (dn_whne_const Σ Δ c u decl hd hb) eq_refl) hw).
+  - exact hcase.
+  - exact hfix.
   - exact hstuck.
 Qed.
 
@@ -1020,7 +1091,7 @@ Qed.
 Lemma sim_red {j} (r : normal_derivation Σ j) :
   forall T W, j = nj_red Δ T W -> forall T', clos_rel Σ Δ Δ' T T' -> sim_hyp T T' ->
   ∑ T1', whred Σ Δ' T' T1' × clos_rel Σ Δ Δ' W T1' × sim_hyp W T1'.
-Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hstuck hctx.
+Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase hfix hstuck hctx.
   induction r; intros T0 W0 ej; try discriminate ej; noconf ej; intros T' hc hyp.
   - exists T'. exact (whred_refl, (hc, hyp)).
   - destruct (sim hc [] [] All2_nil hyp _ r1) as (T1' & rr & hc1).

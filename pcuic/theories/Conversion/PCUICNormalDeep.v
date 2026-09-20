@@ -76,7 +76,11 @@ Definition not_record {cf : checker_flags} (Σ : global_env_ext) (A0 : term) : T
     pairs of contexts. They are true statements, not yet proved: see
     [SimStuckObligation] and [PresentStuckObligation]. *)
 Record ClosureObligations {cf : checker_flags} (Σ : global_env_ext) : Type := {
+  ob_sim_case : forall Δ Δ', @SimCaseObligation cf Σ Δ Δ';
+  ob_sim_fix : forall Δ Δ', @SimFixObligation cf Σ Δ Δ';
   ob_sim_stuck : forall Δ Δ', @SimStuckObligation cf Σ Δ Δ';
+  ob_present_case : forall Δ Δ', @PresentCaseObligation cf Σ Δ Δ';
+  ob_present_fix : forall Δ Δ', @PresentFixObligation cf Σ Δ Δ';
   ob_present_stuck : forall Δ Δ', @PresentStuckObligation cf Σ Δ Δ' }.
 
 (** * Weak-head agreement up to universes *)
@@ -173,9 +177,9 @@ Lemma present_red {T T' W} :
 Proof using wfΣ norm hInj gaps htel hHead hirr hob hCtorLF w w' hctx.
   intros hc hyp r hw.
   destruct (sim_red hInj gaps htel hHead hirr (proof_proj hInj gaps htel hCtorLF) w w'
-    (ob_sim_stuck _ hob Δ Δ') hctx.2.1 r _ _ eq_refl
+    (ob_sim_case _ hob Δ Δ') (ob_sim_fix _ hob Δ Δ') (ob_sim_stuck _ hob Δ Δ') hctx.2.1 r _ _ eq_refl
     T' hc hyp) as (T1' & r1 & hc1 & hyp1).
-  destruct (present hInj gaps htel hHead hirr (proof_proj hInj gaps htel hCtorLF) w w' (ob_present_stuck _ hob Δ Δ')
+  destruct (present hInj gaps htel hHead hirr (proof_proj hInj gaps htel hCtorLF) w w' (ob_present_case _ hob Δ Δ') (ob_present_fix _ hob Δ Δ') (ob_present_stuck _ hob Δ Δ')
     hc1 [] [] All2_nil hyp1 hw) as (W' & r2 & hh).
   exists W'. exact (whred_trans r1 r2, hh).
 Qed.
@@ -543,7 +547,7 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   split; [exact en|]. inversion hr; subst.
   match goal with r : normal_derivation _ (nj_red _ A A1), hA : typing _ _ A (tSort s) |- _ =>
     destruct (sim_red hInj gaps htel hHead hirr (proof_proj hInj gaps htel hCtorLF) w w'
-    (ob_sim_stuck _ hob Γ Δ') hctx.2.1 r _ _ eq_refl
+    (ob_sim_case _ hob Γ Δ') (ob_sim_fix _ hob Γ Δ') (ob_sim_stuck _ hob Γ Δ') hctx.2.1 r _ _ eq_refl
       A'' hc (type_sim_hyp hA ht)) as (Y & r' & hc1 & _) end.
   exists Y, U. split; [exact hc1|]. split; [exact (wagree_red_l r' hj)|].
   exact (whred_typing gaps hHead ht r').
