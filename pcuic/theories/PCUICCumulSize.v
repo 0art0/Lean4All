@@ -145,12 +145,12 @@ Section CumulSize.
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ h) (tsize _ _ _ _ hB)))
     (* 19 *) | cumul_rel _ _ _ w _ _ => S (All_local_env_size (tsize Σ) _ w)
-    (* 20 *) | cumul_iota_rel _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hrel Hret Hside Hbrty _ _ =>
+    (* 20 *) | cumul_iota_rel _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hrel Hret Hside Hbrty _ _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (is_relevant_size tsize Hrel)
                     (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside) (cbt_size tsize Hbrty)))))
-    (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hirr Hret Hside Hbrty _ _ _ Hconv _ _ =>
+    (* 21 *) | cumul_iota_irrel _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hirr Hret Hside Hbrty _ _ _ Hconv _ _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (is_irrelevant_size tsize Hirr)
                     (mx (tsize _ _ _ _ Hret)
@@ -1244,6 +1244,7 @@ Section CombinedInd.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Relevant ->
         Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c u) args
                 : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
         Ptyping Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
@@ -1266,6 +1267,7 @@ Section CombinedInd.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
         Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
         Ptyping Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->

@@ -667,6 +667,8 @@ Proof.
   - eapply cumul_beta; eauto with wk.
   - eapply cumul_zeta; eauto with wk.
   - eapply cumul_rel; eauto with wk.
+  (* the declared relevance is an equation on [idecl], carried across
+     unchanged *)
   - eapply cumul_iota_rel; eauto with wk.
   - eapply cumul_iota_irrel; eauto with wk.
   - eapply cumul_fix; eauto with wk.

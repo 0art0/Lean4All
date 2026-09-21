@@ -137,6 +137,11 @@ Proof.
     pose proof hbrs as hbrs'. destruct hbrs' as [wf_brs brs_ty].
     unfold PCUICNormal.whred1 in r; depelim r.
     + (* Read the declared relevance at this typing's own index spine. *)
+      (* [wh_iota] carries the declared relevance; the rule now asks for it
+         as an equation on [idecl]. *)
+      assert (hindrel : idecl.(ind_relevance) = Relevant).
+      { match goal with H : inductive_relevance _ _ = Some Relevant |- _ =>
+          rw (inductive_relevance_declared (wfΣ := wfΣ) hd) in H; now noconf H end. }
       eapply cumul_iota_rel; try eassumption.
       eapply (case_inductive_relevance (wfΣ := wfΣ) Relevant hd
         (typing_wf_local hc) hside); eassumption.
@@ -162,6 +167,9 @@ Proof.
       destruct (hirrel Γ ci mdecl idecl (ic_cdecl d) p (ic_branch d) c
         (ic_indices d) indices ps (ic_sort d) hd hside hret hscr hc hirr hguard)
         as [ii' [s' cc']].
+      assert (hindrel' : idecl.(ind_relevance) = Irrelevant).
+      { pose proof (edecl := inductive_relevance_declared (wfΣ := wfΣ) hd).
+        pose proof (hr0 := ic_relevance d). rw edecl in hr0. now noconf hr0. }
       eapply cumul_iota_irrel; try eassumption.
       rw hone. reflexivity.
     + (* wh_cofix_case *)

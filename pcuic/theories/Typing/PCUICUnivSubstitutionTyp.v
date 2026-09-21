@@ -208,6 +208,7 @@ Lemma cumul_iota_irrel_subst_instance :
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    idecl.(ind_relevance) = Irrelevant ->
     (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
     su_typing_pred Γ c
@@ -237,7 +238,7 @@ Lemma cumul_iota_irrel_subst_instance :
     su_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
       (mkApps ptm (indices ++ [c])).
 Proof using All.
-  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl helim
+  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
     ht iht hirr hret ihret Hside Hbrty hnthc hnthbr cbty hconv ihconv ci_br
     get_proj u univs cu.
   pose proof Hside as Hside0.
@@ -279,6 +280,7 @@ Proof using All.
   rw [(tCase ci p c brs)@[u]]/= egoal2 egoal3.
   eapply cumul_iota_irrel.
   + exact isdecl.
+  + exact hindrel.
   + exact helim.
   + specialize (iht _ _ cu). rw subst_instance_mkApps map_app in iht.
     exact iht.
@@ -765,7 +767,7 @@ Proof using All.
     + cbn. rw hbody //.
 
   (* C20. cumul_iota_rel *)
-  - intros Γ pb ci mdecl idecl cnum ui args p ps brs br indices predctx ptm isdecl
+  - intros Γ pb ci mdecl idecl cnum ui args p ps brs br indices predctx ptm isdecl hindrel
       ht iht hrel hret ihret Hside Hbrty hnth hlen u univs cu.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -781,6 +783,7 @@ Proof using All.
     cbn [subst_instance subst_instance_constr].
     eapply cumul_iota_rel.
     + exact isdecl.
+    + exact hindrel.
     + specialize (iht _ _ cu).
       rw !subst_instance_mkApps map_app in iht. exact iht.
     + pose proof (is_relevant_su hrel cu) as hr'.

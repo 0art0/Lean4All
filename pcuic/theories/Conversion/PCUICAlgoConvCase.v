@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCases PCUICLiftSubst
   PCUICCumulativitySpec PCUICTyping PCUICNormal PCUICNormalSound PCUICNormalHeadSound
-  PCUICAlgoConv.
+  PCUICNormalCaseRelevance PCUICAlgoConv.
 
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -37,7 +37,7 @@ Definition irrelevant_case_guard : Type :=
 
 (** The projection-based reduct and result type agree with the declarative
     rule, including the branch-context lift. *)
-Lemma iota_irrel_spec_guard ps
+Lemma iota_irrel_spec_guard {wfΣ : wf Σ} ps
     (hcase : irrelevant_case_spec_data d ps) :
   irrelevant_case_guard ->
   cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (ic_reduct d)
@@ -46,6 +46,11 @@ Proof.
   intro hg. destruct hcase as [hp hs hb].
   eapply cumul_iota_irrel with (ps := ps) (s := d.(ic_sort)).
   - exact d.(ic_declared).
+  - (* the rule now asks for the declared relevance as an equation on
+       [idecl]; [irrelevant_case_data] already carries it as a lookup *)
+    pose proof (e := inductive_relevance_declared
+                       (wfΣ := wfΣ) d.(ic_declared)).
+    pose proof (hr := d.(ic_relevance)). rewrite e in hr. now injection hr.
   - exact d.(ic_elimination).
   - exact d.(ic_scrutinee).
   - exact d.(ic_irrelevant).
@@ -58,7 +63,7 @@ Proof.
 Qed.
 
 (** General positive local soundness, conditional on deep comparison. *)
-Lemma iota_irrel_spec
+Lemma iota_irrel_spec {wfΣ : wf Σ}
     (hDeep : DeepTypeComparisonSound Σ) ps
     (hcase : irrelevant_case_spec_data d ps) nl nr :
   deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->

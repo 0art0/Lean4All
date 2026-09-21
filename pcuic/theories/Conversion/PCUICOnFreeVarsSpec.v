@@ -595,7 +595,7 @@ Proof.
 
   (* --- 20. cumul_iota_rel -------------------------------------- proved -- *)
   - intros Γ pb ci mdecl idecl c u args p ps brs br indices predctx ptm
-      hdecl ht hrel hret hside hbrty hnth hlen hΓ.
+      hdecl hindrel ht hrel hret hside hbrty hnth hlen hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hctor hind].
     assert (hargs : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args).
     { move: hctor. rw on_free_vars_mkApps /=. trivial. }
@@ -622,7 +622,7 @@ Proof.
      the number of terms [iota_red 0] consumes
      ([make_projections_case_branch_length]), with no let-free restriction. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-      hdecl helim ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv ci_br
+      hdecl hindrel helim ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv ci_br
       get_proj hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hc hind].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).

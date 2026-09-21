@@ -671,13 +671,14 @@ Proof using wfΣ.
       exact (cc_lift_cumul w hlt hcb).
 
   (* C20. cumul_iota_rel *)
-  - intros Γ pb ci mdecl idecl cnum u args p ps brs br indices predctx ptm isdecl
+  - intros Γ pb ci mdecl idecl cnum u args p ps brs br indices predctx ptm isdecl hindrel
       ht iht hrel hret ihret Hside Hbrty hnth hlen Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     destruct (wfl_cc wfpctx h w) as [wp' hp'].
     eapply cumul_iota_rel.
     + exact isdecl.
+    + exact hindrel.
     + exact (iht _ h w).
     + exact (is_relevant_cc hrel h w).
     + exact (ihret _ hp' wp').
@@ -688,7 +689,7 @@ Proof using wfΣ.
 
   (* The projection terms stay fixed under context conversion. Recover the
      unique branch's context at index zero using [All2i_nth_error]. *)
-  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl helim
+  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
       hc ihc hirr hret ihret Hside Hbrty hcd hbr cbty hlift ihlift
       ci_br get_proj Γ' h w.
     pose proof Hside as Hside0.
@@ -702,6 +703,7 @@ Proof using wfΣ.
     destruct (wfl_cc wfcb h w) as [wc' hc'].
     eapply cumul_iota_irrel.
     + exact isdecl.
+    + exact hindrel.
     + exact helim.
     + exact (ihc _ h w).
     + exact (is_irrelevant_cc hirr h w).

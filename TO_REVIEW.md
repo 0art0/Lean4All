@@ -1177,6 +1177,27 @@ Each was acted on; the log number is where the reasoning is.
   `cumulSpec0` as rules; whether it follows from confluence is left open.
   Since 180 it is stated once, as `PCUICInjectivity.TypeCtorInjStatement`; see
   section 4 below.
+- **Both iota rules now carry the DECLARED relevance.** `cumul_iota_rel`
+  gained `idecl.(ind_relevance) = Relevant` and `cumul_iota_irrel` gained
+  `idecl.(ind_relevance) = Irrelevant`, each beside the `is_relevant` or
+  `is_irrelevant` premise on the scrutinee's type that was already there.
+  The reason is that `cumul_iota_irrel`'s own right-hand side could not be
+  typed without it. `make_projections` tags every match it emits
+  `Irrelevant`, so `case_side_conditions.elim_relevance` demands that each
+  field of the record be a proposition. That is true of the intended
+  inductives, by `elim_sort_prop_ind`, but the argument needs
+  `idecl.(ind_sort) = sProp`, and the existing `is_irrelevant` premise only
+  gives a sort the scrutinee's type inhabits. Recovering the declaration's
+  own sort from that runs through the arity spine and the chain machinery,
+  which rest on endpoint typing, which is what the reduct typing is a
+  residue of; `ind_relevance_compat` turns the new premise into
+  `ind_sort = sProp` in one step instead. The relevant rule takes the
+  mirror-image premise, which costs nothing and makes the two rules
+  syntactically exclusive rather than exclusive only through relevance
+  uniqueness. Neither reduction machine has to work harder for this:
+  `irrelevant_case_data` already carries `ic_relevance`, and the relevant
+  case of `head_sound_gen` already derives its relevance premise from the
+  declared relevance through `case_inductive_relevance`.
 - **`cumul_iota_irrel` IS a reduction** (54, 59), your correction, reversing a
   repair of mine that went the other way. A `tCase` on a constructor spine of
   IRRELEVANT type that is itself RELEVANT must step, so `wh_iota_irrel` was

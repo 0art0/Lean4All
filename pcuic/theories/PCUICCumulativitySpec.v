@@ -623,6 +623,13 @@ Inductive cumulSpec0 {cf : checker_flags}
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (* The DECLARED relevance, beside the relevance of the scrutinee's type
+       below.  [is_relevant] gives a sort the type inhabits; recovering the
+       declaration's own sort from it needs the arity spine, which is not
+       available this early.  Both reduction machines carry the declared
+       relevance already, and having it here also makes this rule and
+       [cumul_iota_irrel] syntactically exclusive. *)
+    idecl.(ind_relevance) = Relevant ->
     typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args) (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     is_relevant typing Σ Γ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams)++indices)) ->
     (* mirrors type_Case: the branches were otherwise never typed *)
@@ -644,6 +651,13 @@ Inductive cumulSpec0 {cf : checker_flags}
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (* The DECLARED relevance.  With [ind_relevance_compat] it pins
+       [idecl.(ind_sort)] to [sProp], which is what
+       [PCUICProjFieldSort.prop_record_ctor_sorts_gen] needs to know that
+       every field of the record is a proposition.  Without it the matches
+       [make_projections] emits cannot be typed, since each is tagged
+       [Irrelevant] while its motive is a field's type. *)
+    idecl.(ind_relevance) = Irrelevant ->
     (* Require singleton elimination into every sort: [make_projections]
        matches on the scrutinee at each constructor field's type. Irrelevance
        of the scrutinee alone does not permit these eliminations. *)
@@ -974,6 +988,7 @@ Section CumulSpec0IndAll.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Relevant ->
         typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         is_relevant typing Σ Γ
@@ -997,6 +1012,7 @@ Section CumulSpec0IndAll.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
         typing Σ Γ c
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -1138,9 +1154,11 @@ Section CumulSpec0IndAll.
       | na A t a B sB Hj Hbod HB                                (* 18 zeta    *)
       | n body d Hwf Hnth Hbody                                 (* 19 rel     *)
       | ci mdecl idecl n ui args p ps brs br indices
-          predctx ptm Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen   (* 20 iota_rel*)
+          predctx ptm Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen
+                                                                (* 20 iota_rel*)
       | ci mdecl idecl cdecl indices c p ps brs br s
-          predctx ptm Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
+          predctx ptm Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+          cbty Hconv
           ci_br get_proj                                   (* 21 iota_irr*)
       | mfix idx args narg fn arg Targ T
           Ht Hufix Hctor Hnth Harg Hrel                         (* 22 fix     *)
@@ -1238,9 +1256,9 @@ Section CumulSpec0IndAll.
     (* 18 *) - exact (Xzeta Γ pb na A t a B sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl n ui args p ps brs br
-                        indices Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
+                        indices Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
-                        br s Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+                        br s Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
                         Hconv (aux _ _ _ _ _ Hconv)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).
@@ -1468,6 +1486,7 @@ Section ConvSpec0IndAll.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Relevant ->
         typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         is_relevant typing Σ Γ
@@ -1491,6 +1510,7 @@ Section ConvSpec0IndAll.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
         typing Σ Γ c
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -1670,15 +1690,15 @@ Section ConvSpec0IndAll.
       - intros Γ pb i body decl Hwf Hnth Hbody e; subst pb.
         exact (Xrel Γ i body decl Hwf Hnth Hbody).
       - intros Γ pb ci mdecl idecl c u args p ps brs br indices predctx ptm
-               Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen e; subst pb.
+               Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen e; subst pb.
         exact (Xiotarel Γ ci mdecl idecl c u args p ps brs br indices
-                 Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
+                 Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen).
       - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-               Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv IHconv
-               ci_br get_proj e.
+               Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
+               IHconv ci_br get_proj e.
         subst pb.
         exact (Xiotairrel Γ ci mdecl idecl cdecl indices c p ps brs br s
-                 Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr Hconv
+                 Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr Hconv
                  (IHconv eq_refl)).
       - intros Γ pb mfix idx args narg fn arg Targ T
                Ht Hufix Hctor Hnth Harg Hrel e; subst pb.
@@ -1941,6 +1961,7 @@ Section CumulSpec0Rect.
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
+          (Hindrel : idecl.(ind_relevance) = Relevant)
           (Ht : typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
                   (mkApps (tInd ci.(ci_ind) p.(puinst))
                      (p.(pparams) ++ indices)))
@@ -1958,8 +1979,8 @@ Section CumulSpec0Rect.
           (Hlen : #|args| =
                     (ci.(ci_npar) + context_assumptions br.(bcontext))%nat),
         P _ _ _ _ _ (@cumul_iota_rel cf typing Σ Γ pb ci mdecl idecl c u args
-                       p ps brs br indices Hdecl Ht Hrel Hret Hside Hbrty
-                       Hbr Hlen)) ->
+                       p ps brs br indices Hdecl Hindrel Ht Hrel Hret Hside
+                       Hbrty Hbr Hlen)) ->
 
     (* 21. cumul_iota_irrel *)
     (forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
@@ -1967,6 +1988,7 @@ Section CumulSpec0Rect.
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
+          (Hindrel : idecl.(ind_relevance) = Irrelevant)
           (Helim : forall s', is_allowed_elimination idecl.(ind_kelim) s')
           (Ht : typing Σ Γ c
                   (mkApps (tInd ci.(ci_ind) p.(puinst))
@@ -1990,8 +2012,8 @@ Section CumulSpec0Rect.
                      cbty.2 (tSort s)),
         P _ _ _ _ _ Hconv ->
         P _ _ _ _ _ (@cumul_iota_irrel cf typing Σ Γ pb ci mdecl idecl cdecl
-                       indices c p ps brs br s Hdecl Helim Ht Hirr Hret Hside Hbrty
-                       Hcd Hbr Hconv)) ->
+                       indices c p ps brs br s Hdecl Hindrel Helim Ht Hirr Hret
+                       Hside Hbrty Hcd Hbr Hconv)) ->
 
     (* 22. cumul_fix *)
     (forall Γ pb mfix idx args narg fn arg Targ T
@@ -2106,9 +2128,10 @@ Section CumulSpec0Rect.
       | na A t a B sB Hj Hbod HB
       | n body d Hwf Hnth Hbody
       | ci mdecl idecl n ui args p ps brs br indices
-          predctx ptm Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen
+          predctx ptm Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen
       | ci mdecl idecl cdecl indices c p ps brs br s
-          predctx ptm Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr cbty Hconv
+          predctx ptm Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+          cbty Hconv
           ci_br get_proj
       | mfix idx args narg fn arg Targ T Ht Hufix Hctor Hnth Harg Hrel
       | ip p mfix idx args narg fn brs T Ht Hucofix
@@ -2204,9 +2227,9 @@ Section CumulSpec0Rect.
     (* 18 *) - exact (Xzeta Γ pb na A t a B sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl n ui args p ps brs br
-                        indices Hdecl Ht Hrel Hret Hside Hbrty Hbr Hlen).
+                        indices Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen).
     (* 21 *) - exact (Xiotairrel Γ pb ci mdecl idecl cdecl indices c p ps brs
-                        br s Hdecl Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
+                        br s Hdecl Hindrel Helim Ht Hirr Hret Hside Hbrty Hcd Hbr
                         Hconv (aux _ _ _ _ _ Hconv)).
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).

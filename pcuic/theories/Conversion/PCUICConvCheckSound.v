@@ -114,13 +114,20 @@ Proof.
     case_result_type, case_predicate_term in hg.
   unfold ic_reduct, case_branch_result, case_predicate_term.
   rewrite em, ei in hg. rewrite em, ei. rewrite ei in helim, hone.
+  (* the declared relevance the rule now asks for, from the data's lookup *)
+  assert (hindrel : idecl.(ind_relevance) = Irrelevant).
+  { pose proof (e := PCUICNormalCaseRelevance.inductive_relevance_declared
+                       (wfΣ := wfΣ) hd).
+    pose proof (hrel0 := d.(ic_relevance)).
+    rewrite e in hrel0. now noconf hrel0. }
   (* and the move from the data's index list to [type_Case]'s *)
   destruct (hirrel Γ ci mdecl idecl (ic_cdecl d) p (ic_branch d) c
               (ic_indices d) indices (ic_sort d)
               d.(ic_scrutinee) hc d.(ic_irrelevant) hg) as [ii' [s' cc']].
   eapply (cumul_iota_irrel typing Σ Γ Conv ci mdecl idecl (ic_cdecl d) indices c p ps
             brs (ic_branch d) s');
-    [exact hd|exact helim|exact hc|exact ii'|exact hret|exact hside|exact hbrs
+    [exact hd|exact hindrel|exact helim|exact hc|exact ii'|exact hret|exact hside
+    |exact hbrs
     |rewrite hone; reflexivity
     |exact honeb
     |exact cc'].
@@ -329,6 +336,12 @@ Proof.
          indices from its typed parameter and index spine.  That is what used
          to need [relevance_indices_independent]: carrying the certificate in
          the rule pinned it to the indices the RULE chose. *)
+      (* [wh_iota] carries the declared relevance; the rule now asks for it
+         as an equation on [idecl]. *)
+      assert (hindrel : idecl.(ind_relevance) = Relevant).
+      { match goal with H : inductive_relevance _ _ = Some Relevant |- _ =>
+          rewrite (PCUICNormalCaseRelevance.inductive_relevance_declared
+                     (wfΣ := wfΣ) hd) in H; now noconf H end. }
       eapply cumul_iota_rel; try eassumption.
       destruct (case_inductive_relevance (wfΣ := wfΣ) Relevant hd
                   (typing_wf_local hc) hside ltac:(eassumption))
