@@ -353,7 +353,7 @@ Proof.
   pose proof (wfcb := disc_wfcb).
   destruct (branch_type_spine_subst (ci := ci') (ptm := case_predicate_term ci' mdecl idecl q)
               hass hargs disc_declc disc_side wb halpha wfcb)
-    as (args & s & e & sp).
+    as (s & e & sp).
   assert (hB : typing Σ ((Δ ,,, cb'.1) ,,, lift_context m 0 predctx')
                  (lift m (#|predctx'| + 0) (lift0 n T)) (tSort S)).
   { rw Nat.add_0_r.

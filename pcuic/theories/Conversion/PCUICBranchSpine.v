@@ -162,6 +162,23 @@ Proof.
     rw hl. rw Nat.add_0_r in IH. exact IH.
 Qed.
 
+(** The spine a branch type applies the predicate to: the constructor's
+    declared indices, instantiated by the parameters and by the
+    constructor's own arguments, and the constructor applied to both.
+    Naming them is what lets a caller compare the spines of two branches,
+    which the existential form of [branch_type_spine_subst] hid. *)
+Definition branch_index_subst ind mdecl cdecl (p : predicate term) : list term :=
+  (idsn #|cstr_args cdecl| ++ List.rev (map (lift0 #|cstr_args cdecl|) p.(pparams)))
+    ++ inds (inductive_mind ind) p.(puinst) (ind_bodies mdecl).
+
+Definition branch_indices ind mdecl cdecl (p : predicate term) : list term :=
+  map (fun t => subst0 (branch_index_subst ind mdecl cdecl p) t@[p.(puinst)])
+    (cstr_indices cdecl).
+
+Definition branch_ctor ind k cdecl (p : predicate term) : term :=
+  mkApps (tConstruct ind k p.(puinst))
+    (map (lift0 #|cstr_args cdecl|) p.(pparams) ++ to_extended_list (cstr_args cdecl)).
+
 Section OneBranch.
 Context {Γ : context} {ci : case_info} {mdecl : mutual_inductive_body}
   {idecl : one_inductive_body} {cdecl : constructor_body} {p : predicate term}
@@ -413,12 +430,15 @@ Theorem branch_type_spine_subst {Γ ci mdecl idecl cdecl p ps indices k br ptm} 
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl) ->
   let cb := case_branch_type ci.(ci_ind) mdecl idecl p br ptm k cdecl in
   wf_local Σ (Γ ,,, cb.1) ->
-  ∑ args s, (cb.2 = mkApps (lift0 #|cstr_args cdecl| ptm) args)
+  let args := branch_indices ci.(ci_ind) mdecl cdecl p
+                ++ [branch_ctor ci.(ci_ind) k cdecl p] in
+  ∑ s, (cb.2 = mkApps (lift0 #|cstr_args cdecl| ptm) args)
     × spine_subst (Σ := Σ) (Γ ,,, cb.1) args s
         (lift_context #|cstr_args cdecl| 0
            (case_predicate_context ci.(ci_ind) mdecl idecl p)).
 Proof.
-  intros hass hargs declc hside wb halpha cb wfΓ'.
+  intros hass hargs declc hside wb halpha cb wfΓ' args.
+  rw /args /branch_indices /branch_index_subst /branch_ctor.
   pose proof (hside0 := hside).
   destruct hside0 as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel indinst
                       notcofin noprojs indeq].
@@ -463,7 +483,7 @@ Proof.
     - reflexivity. }
   destruct (case_predicate_spine_subst (Γ ,,, cb.1) ci p' ctor idx ps mdecl idecl
               wfΓ' declc.p1 hside' hct) as [s hs].
-  exists (idx ++ [ctor]), s. split.
+  exists s. split.
   - rw /cb /case_branch_type /case_branch_type_gen /=.
     rw (branch_indices_eq hass declc hside). reflexivity.
   - rw -epred. exact hs.

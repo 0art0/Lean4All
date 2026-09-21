@@ -14,7 +14,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICSigmaCalculus PCUICInstDef PCUICTyping PCUICCumulativitySpec
-  PCUICInstTyp PCUICConvStatements PCUICCumulTypingCore PCUICTypeJoin.
+  PCUICInstTyp PCUICConvStatements PCUICCumulTypingCore PCUICTypeJoin PCUICOnFreeVars PCUICCases.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
   PCUICNormalFormEquality PCUICNormalReduction PCUICNormalDet PCUICNormalSound
   PCUICNormalRename PCUICNormalInjectivity PCUICNormalComplete PCUICAlgoConvSound
@@ -238,6 +238,51 @@ Qed.
 
 End Present.
 
+(** A fixpoint application is a fixpoint application, which is how the
+    inversions discard the fixpoint rule at another shape. *)
+Lemma isFixApp_mkApps_fix mfix idx args : isFixApp (mkApps (tFix mfix idx) args) = true.
+Proof using Type.
+  rw /isFixApp PCUICAstUtils.head_mkApps. reflexivity.
+Qed.
+
+(** [inversion] cannot see that a fixpoint application is not a match or a
+    sort, because [mkApps] is a function; the head predicate settles it. *)
+Lemma fix_app_not {mfix idx args t} :
+  fix_headed t = false -> mkApps (tFix mfix idx) args = t -> False.
+Proof using Type.
+  intros hf e. pose proof (h := fix_headed_mkApps (tFix mfix idx) args).
+  rw e in h. cbn in h. rw hf in h. discriminate h.
+Qed.
+
+Lemma fix_app_not_isfix {mfix idx args t} :
+  isFixApp t = false -> mkApps (tFix mfix idx) args = t -> False.
+Proof using Type.
+  intros hf e. pose proof (hx := isFixApp_mkApps_fix mfix idx args).
+  rw e hf in hx. discriminate hx.
+Qed.
+
+Ltac discard_fix_isfix :=
+  exfalso; solve
+    [ match goal with e : mkApps (tFix _ _) _ = _ |- _ =>
+        eapply fix_app_not_isfix; [|exact e]; reflexivity end
+    | match goal with e : _ = mkApps (tFix _ _) _ |- _ =>
+        eapply fix_app_not_isfix; [|exact (eq_sym e)]; reflexivity end ].
+
+Lemma fix_app_not_app {mfix idx args f a} :
+  isFixApp f = false -> mkApps (tFix mfix idx) args = tApp f a -> False.
+Proof using Type.
+  intros hf e. pose proof (hx := isFixApp_mkApps_fix mfix idx args).
+  rw e in hx. unfold isFixApp in hx, hf. rw PCUICAstUtils.head_tapp in hx.
+  rw hf in hx. discriminate hx.
+Qed.
+
+Ltac discard_fix_shape :=
+  exfalso; solve
+    [ match goal with e : mkApps (tFix _ _) _ = _ |- _ =>
+        eapply fix_app_not; [|exact e]; reflexivity end
+    | match goal with e : _ = mkApps (tFix _ _) _ |- _ =>
+        eapply fix_app_not; [|exact (eq_sym e)]; reflexivity end ].
+
 Section Presentation.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {norm : DeepNormalizationIn Σ}.
@@ -272,11 +317,129 @@ Inductive neutral_rel : term -> term -> Type :=
     clos_rel Σ Δ Δ' (decl.(cst_type)@[u]) (decl.(cst_type)@[u']) ->
     clos_rel Σ Δ Δ' a a' -> neutral_rel (tApp (tConst c u) a) (tApp (tConst c u') a')
 | nr_app f f' a a' : neutral_rel f f' -> (forall c u, f <> tConst c u) ->
+    isFixApp f = false ->
     clos_rel Σ Δ Δ' a a' -> neutral_rel (tApp f a) (tApp f' a')
-| nr_proj pr c c' : neutral_rel c c' -> neutral_rel (tProj pr c) (tProj pr c').
+| nr_proj pr c c' : neutral_rel c c' -> neutral_rel (tProj pr c) (tProj pr c')
+(* A match stuck on a neutral scrutinee. The components are those of the
+   congruence of the relation, and the two scrutinees are neutral. *)
+| nr_case ci p p' c c' brs brs' :
+    test_context_k (fun k => on_free_vars (closedP k xpredT)) #|p.(pparams)| p.(pcontext) ->
+    test_context_k (fun k => on_free_vars (closedP k xpredT)) #|p'.(pparams)| p'.(pcontext) ->
+    clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ->
+    clos_list Σ Δ Δ' p.(pindices) p'.(pindices) ->
+    normal_form_eqb Σ (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true ->
+    All2 (fun d d' => (decl_name d).(binder_relevance) = (decl_name d').(binder_relevance))
+      p.(pcontext) p'.(pcontext) ->
+    wf_local Σ (Δ ,,, inst_case_predicate_context p) ->
+    wf_local Σ (Δ' ,,, inst_case_predicate_context p') ->
+    clos_rel Σ (Δ ,,, inst_case_predicate_context p) (Δ' ,,, inst_case_predicate_context p')
+      p.(preturn) p'.(preturn) ->
+    clos_brs Σ Δ Δ' p p' brs brs' ->
+    inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+    (∑ T, typing Σ Δ c T) -> (∑ T', typing Σ Δ' c' T') ->
+    neutral_rel c c' -> neutral_rel (tCase ci p c brs) (tCase ci p' c' brs')
+(* A fixpoint stuck on its recursive argument, with its complete application
+   spine, which is the shape [dn_neutral_fix] takes; [nr_app] is guarded by
+   the same [isFixApp] condition [dn_neutral_app] carries, so the two rules
+   never produce the same term, and projections stay with [nr_proj]. The two
+   [whne] witnesses are what [neutral_rel_whne] needs: the relation between
+   the spines says nothing about the recursive argument. *)
+| nr_fix mfix mfix' idx args args' :
+    clos_mfix Σ Δ Δ' (fix_context mfix) (fix_context mfix') mfix mfix' ->
+    clos_list Σ Δ Δ' args args' ->
+    wf_local Σ (Δ ,,, fix_context mfix) -> wf_local Σ (Δ' ,,, fix_context mfix') ->
+    whne Σ Δ (mkApps (tFix mfix idx) args) ->
+    whne Σ Δ' (mkApps (tFix mfix' idx) args') ->
+    (∑ T, typing Σ Δ (mkApps (tFix mfix idx) args) T) ->
+    (∑ T', typing Σ Δ' (mkApps (tFix mfix' idx) args') T') ->
+    neutral_rel (mkApps (tFix mfix idx) args) (mkApps (tFix mfix' idx) args').
 
-Lemma neutral_rel_atom {N N'} : neutral_rel N N' -> (atom_head N = true) × (atom_head N' = true).
-Proof using Type. induction 1; cbn; try (split; reflexivity); exact IHX. Qed.
+(** The full inversion of the rule for a stuck fixpoint. [nr_app] cannot
+    have produced the term either, since its function would be a fixpoint
+    application and the guard forbids exactly that. *)
+Lemma neutral_rel_fix_full {mfix idx args N'} :
+  neutral_rel (mkApps (tFix mfix idx) args) N' ->
+  ∑ mfix' args', (N' = mkApps (tFix mfix' idx) args') ×
+    clos_mfix Σ Δ Δ' (fix_context mfix) (fix_context mfix') mfix mfix' ×
+    clos_list Σ Δ Δ' args args' ×
+    wf_local Σ (Δ ,,, fix_context mfix) × wf_local Σ (Δ' ,,, fix_context mfix') ×
+    whne Σ Δ (mkApps (tFix mfix idx) args) ×
+    whne Σ Δ' (mkApps (tFix mfix' idx) args') ×
+    (∑ T, typing Σ Δ (mkApps (tFix mfix idx) args) T) ×
+    (∑ T', typing Σ Δ' (mkApps (tFix mfix' idx) args') T').
+Proof using Type.
+  intro h. inversion h; subst.
+  all: try solve [exfalso; solve_discr].
+  - (* an application: its function would be a fixpoint application *)
+    exfalso. destruct args using rev_ind; [discriminate H|].
+    rw mkApps_app in H. cbn in H. injection H as e1 e2.
+    rw e1 isFixApp_mkApps_fix in H1. discriminate H1.
+  - (* the fixpoint rule itself *)
+    match goal with e : mkApps (tFix _ _) _ = mkApps (tFix _ _) _ |- _ =>
+      destruct (mkApps_eq_inj e eq_refl eq_refl) as [e1 e2]; noconf e1; noconf e2 end.
+    eexists _, _. split; [reflexivity|].
+    split; [eassumption|]. split; [eassumption|]. split; [eassumption|].
+    split; [eassumption|]. split; [eassumption|]. split; [eassumption|].
+    split; eassumption.
+Qed.
+
+(** The head of a related neutral is a variable, a constant, a match, or a
+    stuck fixpoint. *)
+Lemma neutral_rel_head {N N'} : neutral_rel N N' ->
+  ((atom_head N = true) × (atom_head N' = true)) +
+  (((case_headed N = true) × (case_headed N' = true)) +
+   ((fix_headed N = true) × (fix_headed N' = true))).
+Proof using Type.
+  induction 1; cbn; try (left; split; reflexivity).
+  - exact IHX.
+  - exact IHX.
+  - right; left; split; reflexivity.
+  - right; right. rw !fix_headed_mkApps. split; reflexivity.
+Qed.
+
+
+(** Related neutrals are fixpoint applications together. This is what the
+    application rule needs: its guard gives the condition on the left, and
+    the right side inherits it. *)
+Lemma neutral_rel_isFixApp {N N'} : neutral_rel N N' -> isFixApp N = isFixApp N'.
+Proof using Type.
+  induction 1; try reflexivity.
+  - rw /isFixApp !PCUICAstUtils.head_tapp. exact IHX.
+  - rw !isFixApp_mkApps_fix. reflexivity.
+Qed.
+
+
+(** The relation between two neutral matches: the scrutinees are related. *)
+Lemma neutral_rel_case_inv {ci p c brs N'} :
+  neutral_rel (tCase ci p c brs) N' ->
+  ∑ p' c' brs', (N' = tCase ci p' c' brs') × neutral_rel c c' ×
+    (forall c1 Y, clos_rel Σ Δ Δ' c1 Y ->
+      clos_rel Σ Δ Δ' (tCase ci p c1 brs) (tCase ci p' Y brs')).
+Proof using Type.
+  intro h. inversion h; subst; [|discard_fix_shape].
+  eexists _, _, _. split; [reflexivity|]. split; [eassumption|].
+  intros c1 Y hy. now apply cr_case.
+Qed.
+
+(** The full inversion of the rule for a stuck match: all the components
+    the congruence carries, which the deep lemma compares one by one. *)
+Lemma neutral_rel_case_full {ci p c brs N'} :
+  neutral_rel (tCase ci p c brs) N' ->
+  ∑ p' c' brs', (N' = tCase ci p' c' brs') ×
+    clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ×
+    clos_list Σ Δ Δ' p.(pindices) p'.(pindices) ×
+    (normal_form_eqb Σ (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true) ×
+    clos_rel Σ (Δ ,,, inst_case_predicate_context p)
+      (Δ' ,,, inst_case_predicate_context p') p.(preturn) p'.(preturn) ×
+    clos_brs Σ Δ Δ' p p' brs brs' ×
+    (inductive_relevance Σ ci.(ci_ind) = Some Relevant) ×
+    neutral_rel c c'.
+Proof using Type.
+  intro h. inversion h; subst; [|discard_fix_shape].
+  eexists _, _, _. split; [reflexivity|].
+  split; [eassumption|]. split; [eassumption|]. split; [eassumption|].
+  split; [eassumption|]. split; [eassumption|]. split; eassumption.
+Qed.
 
 (** The same head, with related components. *)
 Inductive head_rel : term -> term -> Type :=
@@ -318,7 +481,7 @@ Proof using Type.
   intro hh. remember (tSort s) as W eqn:eW. destruct hh as [sa sb es| |N N' hN|Ξ Ξ' v v' σ σ' hv];
     try discriminate eW.
   - noconf eW. now exists sb.
-  - subst. inversion hN.
+  - subst. inversion hN; discard_fix_shape.
   - exfalso. exact ((rigid_src_inst σ hv).2.1 _ eW).
 Qed.
 
@@ -330,7 +493,7 @@ Proof using Type.
   intro hh. remember (tProd na A B) as W eqn:eW.
   destruct hh as [|na0 na' A0 A' B0 B' er hcA hcB|N N' hN|Ξ Ξ' v v' σ σ' hv]; try discriminate eW.
   - noconf eW. exists na', A', B'. exact (eq_refl, (er, (hcA, hcB))).
-  - subst. inversion hN.
+  - subst. inversion hN; discard_fix_shape.
   - exfalso. exact ((rigid_src_inst σ hv).2.2 _ _ _ eW).
 Qed.
 
@@ -340,7 +503,7 @@ Proof using Type.
   intro hh. remember (tProd na D C) as W' eqn:eW.
   destruct hh as [| |N N' hN|Ξ Ξ' v v' σ σ' hv hv']; try discriminate eW.
   - now eexists _, _, _.
-  - subst. inversion hN.
+  - subst. inversion hN; discard_fix_shape.
   - exfalso. exact ((rigid_src_inst σ' hv').2.2 _ _ _ eW).
 Qed.
 
@@ -352,14 +515,16 @@ Qed.
 
 Lemma neutral_rel_zip {N N' l l'} :
   neutral_rel N N' -> (forall c u a l0, N = tConst c u -> l <> fApp a :: l0) ->
+  isFixApp N = false ->
   All2 (frame_rel (Σ := Σ) Δ Δ') l l' -> neutral_rel (zip N l) (zip N' l').
 Proof using Type.
-  intros hN hc hl. revert N N' hN hc.
-  induction hl as [|f f' l l' hf hl IH]; intros N N' hN hc; [exact hN|].
+  intros hN hc hf0 hl. revert N N' hN hc hf0.
+  induction hl as [|f f' l l' hf hl IH]; intros N N' hN hc hf0; [exact hN|].
   destruct hf as [a a' ha|pr]; cbn.
-  - apply IH; [|intros ? ? ? ? e; discriminate e].
-    apply nr_app; [exact hN| |exact ha]. intros c u ->. exact (hc c u a l eq_refl eq_refl).
-  - apply IH; [|intros ? ? ? ? e; discriminate e]. now apply nr_proj.
+  - apply IH; [|intros ? ? ? ? e; discriminate e|rw /isFixApp PCUICAstUtils.head_tapp; exact hf0].
+    apply nr_app; [exact hN| |exact hf0|exact ha].
+    intros c u ->. exact (hc c u a l eq_refl eq_refl).
+  - apply IH; [|intros ? ? ? ? e; discriminate e|reflexivity]. now apply nr_proj.
 Qed.
 
 Definition present_stmt (T T' : term) : Type :=
@@ -531,6 +696,8 @@ Definition PresentStuckObligation : Type :=
 Definition PresentCaseObligation : Type :=
   forall ci p p' c c' brs brs' l l',
     clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+    (forall c1 X, clos_rel Σ Δ Δ' c1 X ->
+      clos_rel Σ Δ Δ' (tCase ci p c1 brs) (tCase ci p' X brs')) ->
     spine_prop (Σ := Σ)
       (fun T T' => sim_hyp (Σ := Σ) (Δ := Δ) (Δ' := Δ') T T' -> present_stmt T T') Δ Δ' c c' ->
     All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
@@ -622,14 +789,14 @@ Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hpcase hpfix hpstuck.
     exact (present_data_type hd h h' e el hs hs' hr hl hyp).
   - (* a variable of the context heads a neutral spine *)
     intros i l l' hl _ _. exists (zip (tRel i) l'). split; [apply whred_refl|].
-    apply hr_ne. apply (neutral_rel_zip (nr_rel i)); [intros; discriminate|exact hl].
+    apply hr_ne. apply (neutral_rel_zip (nr_rel i)); [intros; discriminate|reflexivity|exact hl].
   - (* a constant without a body heads a neutral spine *)
     intros c u u' decl l l' hd hb eu hl hyp _.
     exists (zip (tConst c u') l'). split; [apply whred_refl|]. apply hr_ne.
     destruct hl as [|f f' l l' hf hl]; [exact (nr_const c u u' decl hd hb eu)|].
     destruct hf as [a a' ha|pr].
     2:{ cbn. apply (neutral_rel_zip (nr_proj pr _ _ (nr_const c u u' decl hd hb eu)));
-          [intros; discriminate|exact hl]. }
+          [intros; discriminate|reflexivity|exact hl]. }
     assert (pr : clos_rel Σ Δ Δ' (decl.(cst_type)@[u]) (decl.(cst_type)@[u'])).
     { destruct hyp as [hrig [AT' hT']]. destruct (rigid_typing hrig) as [AT hT]. cbn in hT, hT'.
       destruct (typing_zip_head hT) as [A1 hA1]. destruct (typing_zip_head hT') as [A1' hA1'].
@@ -640,7 +807,7 @@ Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hpcase hpfix hpstuck.
       pose proof (declared_constant_uniq hd hd1) as <-. pose proof (declared_constant_uniq hd hd2) as <-.
       exact (const_type_clos w w' hd cu cu' eu). }
     cbn. apply (neutral_rel_zip (nr_capp c u u' decl a a' hd hb eu pr ha));
-      [intros; discriminate|exact hl].
+      [intros; discriminate|reflexivity|exact hl].
   - exact hpcase.
   - exact hpfix.
   - exact hpstuck.

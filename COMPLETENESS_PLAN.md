@@ -731,16 +731,382 @@ order (design of 2026-09-20).
    Discharging the two leaves for a match splits in three. A step of a
    match under a stack is a step of the match itself, and a step of a match
    is either a congruence in the scrutinee, an iota, a cofix unfolding or
-   the irrelevant-match step. The congruence case is the one the leaf's
-   hypothesis is for: it follows the scrutinee's simulation and rebuilds the
-   relation with the match congruence. It needs the scrutinee's `sim_hyp`,
-   hence `rigid_at` of the scrutinee, which typing provides: the field
-   `no_projs` of `case_side_conditions` rules out a match on a record type,
-   so the scrutinee is at an inductive type with no eta rule. The presentation's leaf is only ever asked
+   the irrelevant-match step. The congruence case is proved
+   (`sim_case_of_fire`, 2026-09-21): a step of a match under a stack is a
+   step of the match (`whred1_zip_case_inv`), a step of a match is a step of
+   its scrutinee or the match fires (`whred1_tCase_inv`, `case_fires`), and
+   a step of the scrutinee is followed by the scrutinee's own simulation and
+   rebuilt by the congruence, for which the leaf now carries the rebuilding
+   function. The scrutinee's `sim_hyp` needs `rigid_at` of the scrutinee,
+   which typing provides (`scrutinee_rigid`): the field `no_projs` of
+   `case_side_conditions` rules out a match on a record type, and the
+   relevance of the inductive rules out a propositional sort. What is left
+   of that leaf is `SimCaseFireObligation`, the three ways a match fires,
+   which need the scrutinee's presentation. The presentation's leaf is only ever asked
    about a match that is already weak-head normal, so it is exactly the
-   stuck case, and it needs a rule for a stuck match in `neutral_rel`, whose
-   `neutral_rel_atom` would then have to become a disjunction, or a new
-   constructor of `head_rel` instead.
+   stuck case. `neutral_rel` now has a rule for a stuck match (`nr_case`,
+   2026-09-21), carrying the components of the congruence, the relevance of
+   the inductive and the typings of the two scrutinees, and
+   `neutral_rel_atom` has become the disjunction `neutral_rel_head`: the
+   head of a related neutral is a variable, a constant or a match. The
+   places that used the old lemma to discriminate shapes now take both
+   alternatives, and `neutral_app_right` asks that the function not be a
+   fixpoint application rather than that it be atom-headed. What the rule
+   opens in turn is the deep lemma at a neutral match (`oj_case`), which
+   compares the two normal forms component by component through
+   `closure_spine`, `closure_context` and `closure_branches`. The normal
+   form of a match records one spine over the parameters and the indices
+   together, so since 2026-09-21 the congruences relate the indices as
+   well. Three of its pieces are now proved. `neutral_case_right` inverts
+   the right derivation of a stuck match at a relevant inductive, peeling
+   the reductions of the inferred type and ruling out the two irrelevant
+   match rules by the relevance of the inductive, which is a property of
+   the environment and so is shared by the two sides.
+   `ctxs_rel_of_sources` relates two instances of one let-free source
+   context: given substitutions related by `clos_sub` and sources whose
+   normal forms agree, the two instantiated contexts are related
+   declaration by declaration, as `mfix_rel_of_sources` does for a mutual
+   block. Its two inputs come from `deep_context_normalization`, which
+   normalizes a well-formed context of assumptions, and from
+   `deep_context_ueq`, the corollary of universe determinism at a context.
+   Since `assumption_context` lives in `Prop`, its inversions have to be
+   done in a `Prop` goal, under `exfalso` or an `assert`.
+
+   The instantiation of `ctxs_rel_of_sources` at the predicate context is
+   under way. The predicate context of a match is one context instantiated
+   twice: `case_predicate_context ci mdecl idecl p` equals
+   `inst_case_context p.(pparams) p.(puinst) p.(pcontext)`, by
+   `case_predicate_context_eq` and the side condition `conv_pctx`, and
+   `subst_context0_inst_context` turns that substitution into an
+   instantiation, so the source is `p.(pcontext)@[p.(puinst)]` over the
+   parameters `(ind_params mdecl)@[p.(puinst)]`. Two of the inputs are
+   proved: `ind_params_indices_wf` says the parameters and indices of a
+   declared inductive are a well formed context at every consistent
+   instance, read off `ind_type_arity` and `it_mkProd_or_LetIn_wf_local`;
+   and `uctx_of_alpha` compares two contexts that differ only in binder
+   names, at instances the comparator accepts, which is what
+   `deep_context_ueq` asks of the two sources, since `eq_context_upto_names`
+   equates the types and the relevances and leaves only the names free.
+
+   What is left there is the well-formedness of the source,
+   `wf_local Σ ((ind_params mdecl)@[u] ,,, p.(pcontext)@[u])`, which
+   `deep_context_normalization` consumes. Binder names are no longer an
+   obstacle: `p.(pcontext)` carries the match's own names rather than the
+   declaration's, and this branch has no `typing_alpha`, but `nren_alpha`
+   and `wf_local_alpha` now close that gap. The identity is an `nren`
+   between two contexts that differ only in their names, since `nren` asks
+   for a typing renaming that is injective and keeps assumptions
+   assumptions, and all three hold when the declarations have the same
+   types, bodies and relevances; `wf_local_alpha` then walks the context
+   and transports each declaration's typing with `nren_typing`, taking the
+   target's prefix from its own induction hypothesis, so nothing is
+   circular. The same two lemmas will serve wherever a context alpha
+   variant has to be typed, for instance at the branch contexts.
+
+   The declaration's own side is proved too.
+   `wf_ind_predicate_context_gen` says that the predicate context of a
+   declared inductive is well formed over the smashed parameters, in the
+   environment of the declaration's own universes, and
+   `wf_ind_predicate_context` takes it to any consistent instance through
+   `wf_local_subst_instance_decl`. The ambient context is the smashed
+   parameters rather than the parameters, which is the right one: the
+   substitution that instantiates the predicate context has the length of
+   the smashed parameters, exactly as the projection substitution does.
+   The proof follows `wf_projection_context_gen`: the parameters and the
+   indices are a well formed context by `ind_params_indices_wf`, smashing
+   the pair splits as the smashed parameters and the expanded indices, and
+   the `as` binder is the inductive applied to the extended list of both,
+   typed by `type_Ind` at the abstract instance followed by
+   `arity_spine_it_mkProd_or_LetIn_sort` over `spine_subst_smash_inv`. The
+   one place `ind_telescope_let_free` is needed is that smashing the
+   indices changes nothing, which lines the expanded index context of the
+   declaration up with the one the predicate context names.
+
+   What is left for the predicate context is the assembly, for which
+   `eq_context_upto_names_subst_instance`, `assumption_context_alpha` and
+   `assumption_context_subst_instance` carry the three commutations it
+   needs between binder names, universe instances and contexts of
+   assumptions. It has to put together: `assumption_context` of
+   `p.(pcontext)` (from the same let-freeness, through the alpha), the
+   well-formedness of the source at the match's own binder names
+   (`wf_local_alpha` applied to `wf_ind_predicate_context`), and the
+   substitution
+   `Σ ;;; Δ ⊢ (List.rev p.(pparams) ⋅n ids) : smash_context []
+   (ind_params mdecl)@[p.(puinst)]`, which the case side condition
+   `ind_inst` gives through `ctx_inst_spine_subst` and
+   `subslet_well_subst`, as `proj_subst_typed` does for a projection; that
+   substitution is the one hypothesis `case_pred_ctxs_rel` asks its caller
+   for, so the predicate context itself is now done. With
+   `PCUICRenameTyp.case_predicate_context_eq` at both predicates and
+   `PCUICInstConv.subst_context0_inst_context`, the goal becomes exactly
+   the conclusion of `ctxs_rel_of_sources`, namely `ctxs_rel Δ Δ'
+   (inst_context (List.rev p.(pparams) ⋅n ids) p.(pcontext)@[p.(puinst)])
+   (inst_context (List.rev p'.(pparams) ⋅n ids) p'.(pcontext)@[p'.(puinst)])`,
+   with the well-formedness hypotheses rewritten to match. The predicate
+   context of the declaration is an assumption context: its `as` binder is
+   one and its tail is, since `expand_lets_ctx` is a fold of substitutions
+   and lifts over the let-free indices, which
+   `PCUICCasePredicate.assumption_context_subst_ctx` and
+   `assumption_context_fold` settle after unfolding `expand_lets_ctx` and
+   `expand_lets_k_ctx`. The two source derivations come from
+   `deep_context_normalization` applied to `wf_ind_predicate_context`
+   moved to the match's binder names by `wf_local_alpha`, and their normal
+   forms agree by `deep_context_ueq`, with `uctx_subst_instance` on the
+   smashed parameters and `uctx_of_alpha` on the two `pcontext`s, which
+   are alpha-equal to each other through the declaration.
+
+   The branch contexts followed the same argument and are proved
+   (`case_branch_ctxs_rel`, 2026-09-21). A branch context is the declared
+   constructor's `cstr_branch_context` at the match's own binder names,
+   instantiated by the same parameter substitution the predicate context
+   uses, so the lemma takes the very hypotheses `case_pred_ctxs_rel` takes,
+   with `PCUICRenameTyp.case_branch_context_eq` in place of
+   `case_predicate_context_eq`. Its one new input is the well-formedness of
+   the source, `wf_cstr_branch_context`: the constructor's arguments with
+   the arities substituted away are well formed over the parameters
+   (`PCUICProjTypeValid.declared_constructor_wf_pars_args`), smashing the
+   pair splits as the smashed parameters and the expanded arguments
+   (`smash_context_app_expand`), and smashing the arguments changes
+   nothing, since `ctor_args_let_free` makes them an assumption context.
+   That is the branch analogue of `wf_ind_predicate_context`, and it is
+   shorter, because a branch context has no `as` binder to type. The
+   let-freeness of `cstr_branch_context` comes from the same assumption,
+   through the same two commutations as on the predicate side.
+
+   The branch bodies are immediate (`case_branch_body_rel`, 2026-09-21):
+   the relation carries them in the syntactic
+   `inst_case_branch_context`, which `case_branch_context_eq` identifies
+   with the context the branch rule computes, so the two differ by a
+   rewrite.
+
+   The branch TYPES need a detour, and the reason is worth recording,
+   because the obvious route is closed. A branch type is
+   `mkApps (lift0 #|cstr_args cdecl| ptm) (indices ++ [cstrapp])` with
+   `ptm = case_predicate_term`, an `it_mkLambda_or_LetIn` over the
+   predicate context. `clos_rel` has congruences for applications,
+   projections, matches and fixpoints, but none for a binder, and none can
+   be added cheaply: a new constructor would have to be carried through
+   symmetry, renaming and instantiation in
+   [PCUICNormalClosure.v](pcuic/theories/Conversion/PCUICNormalClosure.v)
+   and through the analysis of
+   [PCUICNormalSimTerm.v](pcuic/theories/Conversion/PCUICNormalSimTerm.v)
+   and the presentation. Nor can the two lambda telescopes be presented as
+   instances of one source: `preturn` sits under the binders of the
+   predicate context, so it cannot be an entry of a substitution whose
+   entries live in the ambient context.
+
+   The detour is `clos_rel_of_nf`: a closure follows from EQUAL NORMAL
+   FORMS, so the type component of `branches_rel` need not be built
+   compositionally. A branch type beta-reduces to the return type under
+   the indices and the constructor application, and a term and its
+   weak-head reduct have the same normal form (`deep_type_reduct`), so the
+   two branch types have equal normal forms as soon as the two reducts do,
+   and the two reducts are instances of `preturn` and `preturn'` under
+   related substitutions, which is the shape the closure lemma already
+   handles. The reduction is proved (`lifted_telescope_whred`,
+   2026-09-21): a lambda telescope over a let-free context, lifted and
+   applied to a spine of itself, weak-head reduces to the substituted
+   body, by `lift_it_mkLambda_or_LetIn` and
+   `PCUICCaseDiscriminator.beta_telescope`. Its spine comes from
+   `PCUICBranchSpine.branch_type_spine_subst`, which reads a branch type
+   as such an application.
+
+   The spine is now named (2026-09-21). `branch_type_spine_subst` used to
+   hide it behind an existential, which was enough to type a single branch
+   but not to compare two, since relating the two sides needs the spine's
+   shape. `PCUICBranchSpine.v` now defines `branch_indices` and
+   `branch_ctor`, the two halves its proof already named internally, and
+   the theorem quantifies only over the substitution, stating the spine as
+   `branch_indices ci.(ci_ind) mdecl cdecl p ++ [branch_ctor ci.(ci_ind) k
+   cdecl p]`. Both are functions of the predicate alone over declared data,
+   so two branches of two related matches give the same source at the two
+   parameter lists and universe instances, which is the shape
+   `ctxs_rel_of_sources` handles.
+
+   The closure between the two reducts is under way (2026-09-21). Its
+   general tool is `clos_rel_of_closed_ueq`: two closed terms that are
+   equal up to universes, typed in the empty context at types equal up to
+   universes, are related closures in any two contexts. That is the
+   argument of `const_clos` with the constant replaced by an arbitrary
+   closed head, and it serves at `tInd` and at `tConstruct`. It lives in
+   PCUICNormalDeep.v rather than beside `const_clos` in
+   PCUICNormalSimTyping.v, to keep the rebuild small; move it if a second
+   consumer appears.
+
+   On top of it: `inds_clos` relates the two inductive substitutions of a
+   declared block at instances the comparator accepts, entry by entry;
+   `branch_index_subst_clos` relates the substitution that instantiates a
+   constructor's declared indices in a branch context, which splits as the
+   branch's own variables (`clos_list_idsn`), the lifted parameters of the
+   two matches (`clos_rel_lift_ctx` over `clos_list` of the parameters)
+   and that inductive substitution; and `branch_ctor_clos` relates the two
+   constructor applications, through `clos_rel_mkApps`, with the head
+   given by `clos_rel_of_closed_ueq` and the argument list splitting as
+   the lifted parameters and the branch's own variables
+   (`clos_list_of_rels`). `clos_list_of_All2` and `All2_of_clos_list`
+   move between the two presentations of a related list; note that
+   inducting on `clos_list` directly generalizes the two contexts, since
+   the relation is mutual, so proofs go through `All2`.
+
+   The index half is proved too (2026-09-21). Its general tool is
+   `clos_rel_of_ueq_sources`, the TERM form of the recipe
+   `ctxs_rel_of_sources` uses at a context: two sources equal up to
+   universes, in contexts that are, under two related typed
+   substitutions, are related closures, since their normal forms agree by
+   `deep_normal_ueq` and `clos_rel_of_normal` transports them. On top of
+   it, `cstr_indices_clos` relates the declared indices of a constructor
+   at two instances the comparator accepts under two related
+   substitutions of the constructor's own context; each index is typed
+   there by the `on_cindices` field of `on_constructor`, reached through
+   `PCUICChainProdInj.ctx_inst_all_typed` and moved to an instance by
+   `typing_subst_instance_decl`. It is the closure form of
+   `PCUICChainProdInj.cstr_indices_conv`, which does the same for
+   declarative conversion, and `branch_indices_clos` is its instance at
+   the branch substitution, whose typing is
+   `PCUICBranchSpine.branch_decl_subslet` and whose relation is
+   `branch_index_subst_clos`. The substitution is turned from a `subslet`
+   into a function by `subslet_well_subst` at the empty extension
+   followed by `well_subst_app_inv`, as `proj_subst_typed` does.
+
+   The assembly is proved in its two general steps (2026-09-21).
+   `clos_rel_lift_subst` takes the two return types to the two reducts: a
+   body related in a context extended by the predicate context, lifted
+   past the branch context and instantiated by two related substitutions
+   of the lifted predicate context, stays related. The renaming that
+   inserts the branch context between the ambient context and the
+   predicate context is the same on both sides, which is what
+   `clos_rel_rename` asks for, and it is `nren_app` of `nren_weaken`;
+   `subslet_well_subst` at the empty extension then turns the spine
+   substitution into a function for `clos_rel_inst`. `clos_rel_of_reducts`
+   closes the gap the missing binder congruence leaves: two types whose
+   weak-head reducts are related closures are themselves related, given
+   the deep lemma at the left reduct, since `deep_type_reduct` keeps the
+   normal form and `clos_rel_of_nf` rebuilds a closure from equal normal
+   forms. It takes the `K_prop` instance as a hypothesis, because at the
+   neutral match rule that comes from the induction.
+
+   The branch types of two related matches are now related
+   (`case_branch_type_rel`, 2026-09-21), which is the third and last
+   component of `branches_rel` to be proved: the context component is
+   `case_branch_ctxs_rel`, the body component `case_branch_body_rel`.
+   It reads both branch types through `branch_type_spine_subst`, relates
+   the two spines by `branch_indices_clos` and `branch_ctor_clos`, lifts
+   the return type over the branch context by `weakening_typing`, and
+   hands everything to `clos_rel_of_telescope_app`. Its one non-obvious
+   side condition is that the two predicate contexts have equal length,
+   which goes through `case_predicate_context_eq` at both predicates and
+   then the alpha to the declaration. It takes the deep lemma as a
+   hypothesis quantified over the reduct, `forall R, whred ... R ->
+   K_prop (nj_type ... R nT sT)`, because the reduct only appears once
+   `branch_type_spine_subst` has produced the spine.
+
+   The builder `case_branches_rel` assembles them (2026-09-21): an
+   induction over the constructor list in lockstep with the two `All2i`
+   of `case_branch_typing` and the `clos_brs` the relation carries,
+   carrying `declared_constructor` through the index shift as a lookup
+   hypothesis over `nth_error`. It takes the deep lemma as the hypothesis
+   `forall j, normal_derivation Σ j -> K_prop j`, which is exactly the
+   type of `deep_closure`, so the caller passes that theorem; the
+   per-branch instance at a reduct is then `deep_type_reduct` followed by
+   it. Two small things it has to work around: `wf_branch` lives in
+   `Prop`, so the head and tail of `Forall2 wf_branch` are extracted
+   inside `assert`s whose goals are propositions, as the inversions of
+   `assumption_context` are; and `+` is `sum` under `type_scope`, so the
+   index arithmetic in its statement is written `(k + i)%nat`.
+
+   What the builder still asks its caller for is the parameter
+   substitution that `case_branch_ctxs_rel` needs, which the `ind_inst`
+   side condition gives through `ctx_inst_spine_subst` and
+   `subslet_well_subst`, and the two return-type typings.
+
+   The rule itself, `oj_case`, is mapped but not written (2026-09-21).
+   Both inversions work: `neutral_rel_case_full` returns every component
+   the congruence carries, including the relevance of the inductive that
+   `neutral_case_right` needs to rule out the two irrelevant match rules,
+   and `PCUICIotaTyping.inversion_Case` turns each side's typing into its
+   `case_side_conditions` and `case_branch_typing`, which is what
+   `case_branches_rel` and `case_result_type_rel` consume.
+   `spine_prod_telescope` moved from PCUICNormalCompleteness.v into this
+   file so that the spine relation can be built here.
+
+   The parameter substitution is proved (`case_params_subst_typed`,
+   2026-09-21): `ctx_inst_spine_subst` turns the `ind_inst` side
+   condition into a spine over the parameters AND the indices, whose
+   substitution is the reversed spine because the declared telescope is
+   let-free, so `subslet_app_inv` splits off the parameter prefix once
+   the index count is known, which comes from `ctx_inst_length` and
+   `onNpars`. The smash is then the identity, again by let-freeness, and
+   `subslet_well_subst` at the empty extension followed by
+   `well_subst_app_inv` turns the subslet into the substitution the two
+   context relations ask for. It has to sit below `well_subst_app_inv` in
+   the file, which is why it is not next to `case_pred_ctxs_rel`.
+
+   The type link is proved too (`type_link_of_reduct`, 2026-09-21), and
+   it is general rather than specific to matches. It cannot be read off
+   `case_result_type_rel` directly, because the inferred type a
+   derivation ends at is a REDUCT of the type it computes, and `clos_rel`
+   is not stable under reduction; so the lemma takes the two unreduced
+   types, uses the deep lemma at them to see that their normal forms
+   agree, `deep_type_reduct` to see that the left reduct keeps the left
+   normal form, and `clos_rel_of_nf` to rebuild a closure from the reduct
+   to the right unreduced type. The right end of the link is weak-head
+   agreement, which the right reduction supplies through
+   `wagree_of_red`. Composed with `case_result_type_rel` it gives the
+   link the match rule needs, and the sorts come from `beta_telescope`,
+   whose first component types the result type at the predicate's sort.
+
+   The rule is proved (`K_neutral_case`, 2026-09-21). It inverts both
+   sides with `neutral_rel_case_full` and `neutral_case_right`, turns
+   each side's typing into its side conditions with
+   `PCUICIotaTyping.inversion_Case`, builds the six component relations
+   and reads the `nfCase` off them, with the inferred types linked by
+   `case_result_type_rel` and `type_link_of_reduct`. Like the builders it
+   feeds on, it takes the deep lemma as the hypothesis `forall j,
+   normal_derivation Σ j -> K_prop j`, so it does not yet DISCHARGE the
+   `oj_case` obligation: `deep_closure` still uses `hopen` for the match
+   cases, and closing that loop is the well-founded restructuring of item
+   3 below, where this lemma becomes one case of the single induction.
+
+   The other two components of the neutral match rule are proved too
+   (2026-09-21). The spine is `ind_arity_tele_rel`: the parameters and
+   indices of two related matches instantiate one declared arity at two
+   universe instances the comparator accepts, so `tele_rel_walk` relates
+   the two telescopes. It is the middle of `complete_ind` for two
+   contexts rather than one, and it takes the two `prod_telescope`s as
+   hypotheses rather than calling `spine_prod_telescope`, which lives
+   downstream in PCUICNormalCompleteness.v; the caller supplies them.
+   The inferred types are `case_result_type_rel`, through
+   `clos_rel_of_telescope_app0`, the unlifted form of
+   `clos_rel_of_telescope_app`: a match's result type is the predicate
+   term applied to the indices and the scrutinee, with no lift, so the
+   reduct closure is a plain instantiation and the renaming step of
+   `clos_rel_lift_subst` is not needed. Its spine comes from
+   `PCUICCasePredicate.case_predicate_spine_subst`. A `type_link` is then
+   that closure, `wagree_of_red whred_refl` on the right, and the typing
+   of the right result type.
+
+   Those two are combined in `clos_rel_of_telescope_app`: two lifted
+   lambda telescopes applied to related spines of themselves are related
+   closures. That is the branch type in the shape
+   `branch_type_spine_subst` gives it, so what is left for the branch
+   types is only to feed it the match's data at the neutral match rule.
+   Its spine hypothesis is an `All2` over the arguments, which
+   `branch_indices_clos` and `branch_ctor_clos` supply; the substitution
+   of a let-free telescope is the reversed spine
+   (`context_subst_assumption_rev`), which is how the argument relation
+   becomes the substitution relation `clos_rel_lift_subst` needs. What
+   remains needs the match's `case_side_conditions` and the induction
+   hypothesis, and so belongs to the `oj_case` assembly. It reads the spine
+   substitution of `branch_type_spine_subst` as `List.rev` of the spine,
+   turns it into a `clos_sub` over the predicate context extended by the
+   shift past the branch context, and transports the closure of the two
+   return types along it with `clos_rel_inst`; `lifted_telescope_whred`,
+   `deep_type_reduct` and `clos_rel_of_nf` then give the branch-type
+   component of `branches_rel`. After that, the neutral match rule still needs the
+   `tele_rel` for the spine over `idecl.(ind_type)` through
+   `tele_rel_walk`, as `complete_ind` does, and the `type_link` between
+   the two `case_result_type`s, which is the same lambda telescope again
+   and so takes the same detour.
 
    The simulation and the presentation take those leaves as obligations
    (`SimCaseObligation`, `SimFixObligation`, `PresentCaseObligation`,
@@ -758,7 +1124,285 @@ order (design of 2026-09-20).
    what those rules consume.
 
 3. **The simulation and the presentation by well-founded induction on the
-   size of the left term.** The structural induction on the closure
+   size of the left term.** Re-audited 2026-09-21, after the match and
+   fixpoint rules. The first blocker below is gone; two remain, and a
+   third has come into view that changes what the restructuring has to
+   be.
+
+   `deep_closure` is a STRUCTURAL induction on the left derivation
+   (`induction h`), so a case may use the lemma only at sub-derivations.
+   `K_neutral_case` and `K_neutral_fix` do not respect that. Most of
+   their uses are at sub-derivations the inversions return, but each also
+   uses it at a derivation obtained from `deep_type_normalization_in`:
+   the match's result type, the fixpoint's spine result type, and the
+   intermediate types inside `tele_rel_of_clos`, `clos_rel_red2` and
+   `clos_rel_ueq_r`. Those derivations are neither sub-derivations of the
+   left one nor about subterms of the left term, so no measure on either
+   justifies them, and merging the three proofs into one induction will
+   not by itself.
+
+   This is not an accident of how the rules were written: it is what the
+   technique costs. Recovering a closure from equal normal forms
+   (`clos_rel_of_nf`) means invoking the deep lemma at whatever types are
+   in hand, and that is what made the branch types, the type links and
+   the spine walk possible at all.
+
+   Stratifying by judgment kind does NOT rescue it. The proposal was to
+   prove the lemma first for all TYPE judgments, by an induction that
+   never leaves them, and then use it freely elsewhere; every problematic
+   use is at a type. But the type fragment is not closed under
+   sub-derivations, and the rules say so directly. `dn_type_neutral`
+   premises `nj_neutral Γ A nA (tSort s') S`, so a type that is a neutral
+   descends into a NEUTRAL judgment; `dn_type_ind` premises `nj_spine`,
+   so an applied inductive descends into a SPINE judgment. Both of those
+   descend in turn into TERM judgments: `dn_neutral_app` premises
+   `nj_normal Γ a na' A nA s1` for its argument, and `dn_spine_cons`
+   premises `nj_normal Γ a n A nA s`. So an induction over type
+   judgments reaches term judgments in two steps, and there is no
+   independent type-level lemma to prove first (checked 2026-09-21).
+
+   What is left, then, is one of three. Either the rules are rewritten so
+   that no use falls outside the sub-derivations, which for
+   `K_neutral_case` means building the type link from `DE` and `DTc`,
+   the only sub-derivations about types it has, and those describe the
+   SCRUTINEE's type rather than the result type. Or a measure is found
+   that dominates both the derivation and the types normalised along the
+   way; note that a match's result type is built from the match's own
+   parameters, indices, return type and scrutinee together with data
+   from the FIXED environment, so a measure combining term size with an
+   environment constant is not obviously hopeless. Or the deep lemma is
+   proved by a different global argument altogether, not by induction on
+   the derivation. Choosing between these is the next decision, and it
+   is a design decision, not a repair.
+
+   The head predicate a fixpoint congruence needs is in place
+   (`fix_headed` in PCUICNormalSimTerm.v, 2026-09-21), alongside
+   `atom_head` and `case_headed`: it traverses the same spines of
+   applications and projections, and the six pairwise exclusion lemmas
+   let a three-way head analysis replace the present two-way one. The
+   congruence itself is still to come, and one wrinkle is worth knowing
+   before it is written. `dn_neutral_fix` concludes about
+   `mkApps (tFix mfix idx) args`, the whole application, as
+   `dn_neutral_case` does about a match; so the faithful congruence
+   concludes about `mkApps` too. That is not a constructor application,
+   so `inversion` will not invert it the way `neutral_rel_case_full`
+   inverts `nr_case`, and the inversion lemma has to be written by
+   induction with a `noconf` on the shape, as the derivation-level
+   inversions are. The alternative, relating the bare `tFix` and letting
+   `nr_app` build the spine, does not work: a bare fixpoint is not
+   neutral, so `neutral_rel_whne` could not prove `whne` of it, and
+   `nr_app` has to be GUARDED against fixpoint heads anyway, because
+   `neutral_app_right` needs the function of a related application not to
+   be a fixpoint application, which today comes from `neutral_rel_head`
+   and would stop being true.
+
+   The congruence is proved (`nr_fix`, 2026-09-21). It relates two
+   fixpoints at the complete application spine, as `dn_neutral_fix` takes
+   them, carrying the two blocks, the two spines and the two `whne`
+   witnesses; the witnesses are needed because the relation between the
+   spines says nothing about the recursive argument, so
+   `neutral_rel_whne` could not otherwise reproduce stuckness on the
+   right.
+
+   The guard that keeps the shapes apart is `isFixApp`, not
+   `fix_headed`. `dn_neutral_app` already carries `isFixApp f = false`,
+   so mirroring it exactly keeps `nr_app` and `nr_fix` disjoint: a
+   fixpoint spine is then application frames only, projections over a
+   stuck fixpoint stay with `nr_proj`, and `neutral_rel (tApp f a) N'`
+   can come from `nr_fix` only when `isFixApp f = true`. So
+   `neutral_rel_app_inv` keeps its two alternatives and merely takes
+   `isFixApp f = false` as a hypothesis, which every caller has from its
+   derivation; `K_neutral_app` takes it too and passes it on.
+   `neutral_rel_isFixApp` is what carries the guard to the right-hand
+   side: related neutrals are fixpoint applications together, which the
+   head analysis alone cannot give. An earlier attempt guarded with
+   `fix_headed` and failed here, because that predicate also traverses
+   projections.
+
+   Two supporting pieces. `neutral_rel_head` is now three-way, with
+   `fix_headed` as the third alternative, and its nine consumers take
+   it. And `inversion` cannot see that a fixpoint application is not a
+   match, a sort or a projection, because `mkApps` is a function, so
+   `fix_app_not`, `fix_app_not_isfix` and `fix_app_not_app` refute those
+   shapes from the head predicates; they sit outside the section, since
+   an `Ltac` declared inside one does not escape it.
+
+   What the congruence does not yet come with is its deep-lemma rule.
+   That is the explicit obligation `oj_fix`, exactly where `oj_case` was
+   before `K_neutral_case`: the fixpoint analogue reads the normal form
+   off the block, through `closure_mfix`, and off the spine over the
+   declared type, through `closure_spine`. The block half is ready
+   (`mfix_rel_of_clos_mfix`, 2026-09-21: the congruence of the closure
+   relation for a mutual block and the motive the deep lemma takes carry
+   the same data). Two things are not, and they are why the fixpoint rule
+   is harder than the match rule rather than parallel to it.
+
+   Where the result types are carried is settled, and not the obvious way
+   (2026-09-21). Carrying them INSIDE `tele_rel`, by giving `tr_nil` a
+   `clos_rel Σ Δ Δ' T T'` field, does not work: `tele_rel_expand_l`
+   prepends a reduction to the left type, and for the EMPTY spine the
+   start is the endpoint, so it would have to turn
+   `clos_rel T1 T'` into `clos_rel T T'` for `whred Σ Δ T T1`, that is,
+   close the relation under left expansion, which needs the deep lemma
+   and would be circular inside its own proof. Two shapes work instead:
+   give `tele_rel_expand_l` the side condition `l = [] -> clos_rel Σ Δ Δ'
+   T T'`, which its two callers in `tele_rel_of_sources` can supply from
+   the source machinery; or leave `tele_rel` alone and have the BUILDER
+   return the endpoint relation in its conclusion, `tele_rel Δ Δ' T T'
+   args args' × clos_rel Σ Δ Δ' U U'`, walking the two spine derivations
+   in lockstep so that `U` and `U'` are the result types those
+   derivations name. The second is the smaller change and does not touch
+   any existing consumer.
+
+   The two compositions the walk needs are proved (2026-09-21).
+   `type_link_of_clos` turns a closure between two types into a link, so
+   `link_prod` can be applied to it; and `clos_rel_ueq_r` composes a
+   closure with universe equality on the right, which is needed because
+   `link_prod` returns the right product's domain and codomain only up to
+   `ueq`. Its proof is the expected one: the normal forms agree by the
+   deep lemma on the left and by `deep_type_ueq` on the right, and
+   `clos_rel_of_nf` rebuilds the closure.
+
+   The spine walk is proved (`tele_rel_of_clos`, 2026-09-21): two
+   related types, applied to related spines, give a related telescope AND
+   related result types, which is what a stuck fixpoint needs at both
+   ends, for its normal form and for its inferred type. It takes the deep
+   lemma as a hypothesis, as the other builders do.
+
+   The walk is an induction on the argument list. At the empty spine,
+   `spine_nil_red` reduces each type to its result type and
+   `clos_rel_red2` carries the closure across both reductions. At a
+   cons, `spine_cons_right` inverts both sides to products, absorbing
+   lets and steps into one reduction each; `clos_rel_red2` follows the
+   left reduction; `link_prod_red` splits the right one, returning the
+   reduction that found it, so weak-head determinism identifies its
+   product with the one the right derivation reduced to and the `ueq`
+   slack disappears. `tr_cons` then takes the components directly, and
+   the tail recurses on the two codomains instantiated by the argument,
+   through `clos_rel_inst` along `a ⋅ ids` typed by `well_subst_cons`,
+   with the codomains retyped by `type_inst`.
+
+   The spine has no source to walk. For an inductive, both telescopes are
+   instances of ONE declared arity at two universe instances, which is
+   what `ind_arity_tele_rel` exploits through `tele_rel_walk`; for a
+   constructor, likewise. For a fixpoint the two telescopes are the
+   declared types of the two BLOCKS, which are different terms related
+   only as closures, so `tele_rel_walk` does not apply and nothing else
+   in the tree builds a `tele_rel` from a closure between the two types.
+   That builder has to be written: an induction on the spine that, at
+   each step, presents both types as products with related domain and
+   codomain (the `head_rel_prod_inv` and `link_prod` machinery), takes
+   the argument from the related spine, and recurses on the two
+   instantiated codomains. It needs the deep lemma at the types, which
+   at this rule is the induction hypothesis.
+
+   The type link has no result type to point at either. `closure_spine`
+   returns the equality of the two spine normal forms and nothing about
+   where the two spines END, whereas the inferred type of the neutral IS
+   that endpoint. So either the spine walk has to return its result
+   types related, or the link has to be recovered another way; the
+   match rule sidestepped this because a match's result type is computed
+   from its own syntax.
+
+   The right derivation is inverted by `neutral_fix_app_right`
+   (2026-09-21), which moved up into PCUICNormalDeep.v as
+   `spine_prod_telescope` did and was generalised there to the APPLIED
+   fixpoint, `mkApps (tFix ds idx) args`, keeping the spine;
+   `neutral_fix_right` remains as its instance at the empty spine, which
+   is what `complete_fix` uses, and `deep_normal_fix_inv` stayed behind
+   since only completeness needs it. The generalisation costs one case
+   the unapplied version did not have: an applied fixpoint IS an
+   application, so `dn_neutral_app` has to be ruled out, and it is ruled
+   out by its own premise, since the function of such an application
+   would be a fixpoint application and the rule requires `isFixApp f =
+   false`. The two fixpoint spines are then identified by
+   `mkApps_eq_inj`, whose side conditions are `isApp (tFix _ _) = false`
+   on both sides.
+
+   The relation is inverted by `neutral_rel_fix_full` (2026-09-21), the
+   fixpoint counterpart of `neutral_rel_case_full`, returning every
+   component `nr_fix` carries. It discards `nr_app` the same way the
+   derivation-level inversion does, by that rule's own `isFixApp` guard,
+   and identifies the two spines with `mkApps_eq_inj`. The two
+   inversions are now symmetric, one for each side.
+
+   `neutral_fix_app_right` also returns `whred Σ Γ A0 A`, the reduction
+   from the spine's result type to the type the neutral is finally at,
+   as `neutral_case_right` does; `type_link_of_reduct` needs it, since
+   the walk relates the spines' RESULT types while the derivation may
+   have reduced past them. The unapplied corollary drops that component,
+   so `complete_fix` is unaffected.
+
+   A standing rule for this development: a lemma must not ask for a
+   hypothesis that something in the tree already proves; it takes the
+   inputs of the proving lemma and calls it, so that a signature shows
+   what is really open. Two places were tidied on 2026-09-21.
+   `ind_arity_tele_rel` took the two `prod_telescope`s; it now takes the
+   two spine derivations and calls `spine_prod_telescope`, which became
+   possible when that lemma moved up out of PCUICNormalCompleteness.v.
+   `case_branches_rel` took the two parameter substitutions and their
+   `clos_sub`; it now takes `declared_inductive` and derives all three,
+   the substitutions by `case_params_subst_typed` from the side
+   conditions it already had, the relation from the parameters'
+   `clos_list` it also already had.
+
+   Two hypotheses that look similar are NOT of this kind and must stay.
+   The deep lemma, `forall j, normal_derivation Σ j -> K_prop j`, is
+   proved only relative to `hopen`, which `K_neutral_case` and
+   `K_neutral_fix` are themselves discharging, so wiring `deep_closure`
+   into them would be circular. And `case_pred_ctxs_rel` and
+   `case_branch_ctxs_rel` keep their substitution hypotheses: they are
+   the low-level lemmas, called where those are already in hand.
+
+   The rule is proved (`K_neutral_fix`, 2026-09-21). It takes both sides
+   apart with `neutral_rel_fix_full` and `neutral_fix_app_right`,
+   compares the blocks through `mfix_rel_of_clos_mfix`,
+   `ctx_rel_fix_context` and the deep lemma at `nj_mfix`, walks the
+   spines with `tele_rel_of_clos` and compares them with the deep lemma
+   at `nj_spine`, and links the inferred types with
+   `type_link_of_reduct` from the walk's result types. The declared type
+   the walk starts from does NOT have to be dug out of the typing of the
+   application: the block's own derivation carries it, one
+   `nj_type Γ d.(dtype) _ _` per entry, which `mfix_nth_type` reads off
+   at the index. Like `K_neutral_case` it takes the deep lemma as a
+   hypothesis, so it does not yet DISCHARGE `oj_fix`; that is the
+   well-founded restructuring, where both rules become cases of the
+   single induction.
+
+   (Superseded 2026-09-21: fixpoints are now in the relation, with their
+   congruence and their rule. What follows records why they had to be.)
+
+   First, fixpoints are not in the neutral relation at all. `clos_rel`
+   has `cr_fix`, but `neutral_rel` stops at `nr_case`, and
+   `neutral_rel_head` accordingly says the head of a related neutral is a
+   variable, a constant or a match. So the deep lemma cannot yet even
+   STATE the comparison of two stuck fixpoints. The fixpoint half of
+   item 1 has to be done, and then its deep-lemma rule, which is the
+   fixpoint analogue of everything the match needed: a congruence
+   carrying the declared types and the bodies in the two fixpoint
+   contexts, its full inversion, and a rule assembling the normal form
+   from `closure_mfix`.
+
+   Second, all six fields of `ClosureObligations` are still assumed:
+   `SimCaseFireObligation` (the three ways a match fires),
+   `SimFixObligation`, `SimStuckObligation`, and the three presentation
+   counterparts. Nothing in the tree discharges any of them; four files
+   take the record as a `Context`.
+
+   Third, `K_neutral_case` closes the `oj_case` case only. The `oj_type`
+   and `oj_term` cases of `KOpenObligation`, a stuck neutral in type or
+   term position, are untouched.
+
+   A caveat on `K_neutral_case` itself, which the restructuring will have
+   to answer. It uses its deep-lemma hypothesis at the match's RESULT
+   TYPE, whose derivation comes from normalization and is therefore
+   neither a sub-derivation of the left derivation nor a subterm of the
+   left term. Every other use is at a sub-derivation that
+   `neutral_case_right` returns. So either the eventual measure has to
+   justify that use, or the type link has to be rebuilt from the
+   sub-derivations the rule already has (`DE` and `DTc`, which describe
+   the scrutinee's type rather than the result type, so this is not a
+   rewrite of a line or two). The structural induction on the closure
    derivation gives the hypothesis for the scrutinee of a match, but not for
    an argument in the stack, which is where a stuck fixpoint takes its step.
    Both are strict subterms of the left term, so a measure on it works. The

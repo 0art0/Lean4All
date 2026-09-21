@@ -14,7 +14,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICSigmaCalculus PCUICInstDef PCUICTyping PCUICCumulativitySpec
-  PCUICInstTyp PCUICConvStatements PCUICCumulTypingCore PCUICTypeJoin.
+  PCUICInstTyp PCUICConvStatements PCUICCumulTypingCore PCUICTypeJoin PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
   PCUICNormalFormEquality PCUICNormalReduction PCUICNormalDet PCUICNormalSound
   PCUICNormalRename PCUICNormalInjectivity PCUICNormalComplete PCUICAlgoConvSound
@@ -542,6 +542,8 @@ Hypothesis Qconst : forall c u u' decl l l', declared_constant Σ c decl ->
    its scrutinee, whose simulation the induction provides. *)
 Hypothesis Qcase : forall ci p p' c c' brs brs' l l',
   clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+  (forall c1 X, clos_rel Σ Δ Δ' c1 X ->
+    clos_rel Σ Δ Δ' (tCase ci p c1 brs) (tCase ci p' X brs')) ->
   spine_prop (Σ := Σ) P Δ Δ' c c' ->
   All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
   P (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l').
@@ -903,11 +905,13 @@ Proof.
       destruct (rigid_typing hrig) as [AT hT].
       exact (rigid_not_proof hInj gaps htel hrig (proof_zip hInj gaps htel hpp hq hT)).
     - (* a match *)
-      intros Δ0 Δ0' ci p p' c c' brs brs' ht ht' hpars _ eu ernames wp wp' hret _
+      intros Δ0 Δ0' ci p p' c c' brs brs' ht ht' hpars _ hinds _ eu ernames wp wp' hret _
         hscr IHscr hbrs _ -> ->.
       intros l l' hl.
       exact (Qcase ci p p' c c' brs brs' l l'
-        (cr_case Σ Δ Δ' ci p p' c c' brs brs' ht ht' hpars eu ernames wp wp' hret hscr hbrs)
+        (cr_case Σ Δ Δ' ci p p' c c' brs brs' ht ht' hpars hinds eu ernames wp wp' hret hscr hbrs)
+        (fun c1 X h =>
+          cr_case Σ Δ Δ' ci p p' c1 X brs brs' ht ht' hpars hinds eu ernames wp wp' hret h hbrs)
         (IHscr eq_refl eq_refl) hl).
     - (* a fixpoint *)
       intros Δ0 Δ0' mfix mfix' idx hm _ -> ->. intros l l' hl.
@@ -961,6 +965,149 @@ Proof using Type.
       eapply IH. eassumption.
 Qed.
 
+(** The head of a stack is a match. *)
+Fixpoint case_headed (t : term) : bool :=
+  match t with
+  | tCase _ _ _ _ => true
+  | tApp f _ => case_headed f
+  | tProj _ c => case_headed c
+  | _ => false
+  end.
+
+Lemma atom_head_not_case {t} : atom_head t = true -> case_headed t = false.
+Proof using Type. induction t; cbn; try discriminate; try reflexivity; auto. Qed.
+
+Lemma mkApps_fix_not_app {mfix idx args f a} :
+  isFixApp f = false -> mkApps (tFix mfix idx) args = tApp f a -> False.
+Proof using Type.
+  intros e0 e. apply (f_equal isFixApp) in e.
+  unfold isFixApp in e, e0. rw head_mkApps in e. cbn in e. rw head_tapp in e. congruence.
+Qed.
+
+Lemma case_headed_not_fix {t} : case_headed t = true -> isFixApp t = false.
+Proof using Type.
+  unfold isFixApp. induction t; cbn; try discriminate; try reflexivity.
+  intro e. rw head_tapp. exact (IHt1 e).
+Qed.
+
+(** A neutral may also be headed by a stuck fixpoint, which is neither an
+    atom nor a match. The three predicates traverse the same spines of
+    applications and projections and are pairwise exclusive. *)
+Fixpoint fix_headed (t : term) : bool :=
+  match t with
+  | tFix _ _ => true
+  | tApp f _ => fix_headed f
+  | tProj _ c => fix_headed c
+  | _ => false
+  end.
+
+Lemma fix_headed_mkApps t l : fix_headed (mkApps t l) = fix_headed t.
+Proof using Type.
+  revert t. induction l as [|a l IH]; intro t; [reflexivity|]. cbn. now rw IH.
+Qed.
+
+Lemma atom_head_not_fix_headed {t} : atom_head t = true -> fix_headed t = false.
+Proof using Type. induction t; cbn; try discriminate; try reflexivity; auto. Qed.
+
+Lemma case_headed_not_fix_headed {t} : case_headed t = true -> fix_headed t = false.
+Proof using Type. induction t; cbn; try discriminate; try reflexivity; auto. Qed.
+
+Lemma fix_headed_not_atom {t} : fix_headed t = true -> atom_head t = false.
+Proof using Type. induction t; cbn; try discriminate; try reflexivity; auto. Qed.
+
+Lemma fix_headed_not_case {t} : fix_headed t = true -> case_headed t = false.
+Proof using Type. induction t; cbn; try discriminate; try reflexivity; auto. Qed.
+
+Lemma case_headed_mkApps t l : case_headed (mkApps t l) = case_headed t.
+Proof using Type.
+  revert t. induction l as [|a l IH]; intro t; [reflexivity|]. cbn. now rw IH.
+Qed.
+
+Lemma case_headed_zip t π : case_headed (zip t π) = case_headed t.
+Proof using Type.
+  revert t. induction π as [|fr π IH]; intro t; [reflexivity|].
+  cbn. rw IH. now destruct fr.
+Qed.
+
+(** A step of an application or of a projection whose head is a match is a
+    step of that head. *)
+Lemma whred1_tApp_case_cong {Γ f a v} :
+  whred1 Σ Γ (tApp f a) v -> case_headed f = true -> ∑ f', whred1 Σ Γ f f' × (v = tApp f' a).
+Proof using Type.
+  unfold whred1. intros h hc. inversion h; subst.
+  all: first
+    [ solve [exfalso; rw case_headed_mkApps in hc; cbn in hc; discriminate hc]
+    | solve [exfalso; cbn in hc; discriminate hc]
+    | solve [eexists; split; [eassumption|reflexivity]] ].
+Qed.
+
+Lemma whred1_tProj_case_cong {Γ pr c v} :
+  whred1 Σ Γ (tProj pr c) v -> case_headed c = true -> ∑ c', whred1 Σ Γ c c' × (v = tProj pr c').
+Proof using Type.
+  unfold whred1. intros h hc. inversion h; subst.
+  all: first
+    [ solve [exfalso; rw case_headed_mkApps in hc; cbn in hc; discriminate hc]
+    | solve [exfalso; cbn in hc; discriminate hc]
+    | solve [eexists; split; [eassumption|reflexivity]] ].
+Qed.
+
+(** A step of a match under a stack is a step of the match. *)
+Lemma whred1_zip_case_inv {Γ ci p c brs π T} :
+  whred1 Σ Γ (zip (tCase ci p c brs) π) T ->
+  ∑ T0, whred1 Σ Γ (tCase ci p c brs) T0 × (T = zip T0 π).
+Proof using Type.
+  revert T. induction π as [|fr π IH] using rev_ind; intros T h.
+  - cbn in h. exists T. split; [exact h|reflexivity].
+  - rw zip_snoc in h. destruct fr as [a|pr]; cbn in h.
+    + destruct (whred1_tApp_case_cong h ltac:(rw case_headed_zip; reflexivity))
+        as (f' & h' & ->).
+      destruct (IH _ h') as (T0 & h0 & ->). exists T0. split; [exact h0|].
+      rw zip_snoc. reflexivity.
+    + destruct (whred1_tProj_case_cong h ltac:(rw case_headed_zip; reflexivity))
+        as (c'' & h' & ->).
+      destruct (IH _ h') as (T0 & h0 & ->). exists T0. split; [exact h0|].
+      rw zip_snoc. reflexivity.
+Qed.
+
+(** The three ways a match fires: an iota, the unfolding of a cofixpoint,
+    or the irrelevant-match step. *)
+Definition case_fires (Γ : context) ci (p : predicate term) (c : term)
+    (brs : list (branch term)) (T : term) : Type :=
+    (∑ k u args br indices Tm, (c = mkApps (tConstruct ci.(ci_ind) k u) args) ×
+     (nth_error brs k = Some br) ×
+     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ×
+     typing Σ Γ (tCase ci p c brs) Tm ×
+     (inductive_relevance Σ ci.(ci_ind) = Some Relevant) ×
+     (#|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat) ×
+     (T = iota_red ci.(ci_npar) p args br))
+  + (∑ mfix idx args narg fn Tm, (c = mkApps (tCoFix mfix idx) args) ×
+     typing Σ Γ c Tm × (inductive_relevance Σ ci.(ci_ind) = Some Relevant) ×
+     (unfold_cofix mfix idx = Some (narg, fn)) ×
+     (T = tCase ci p (mkApps fn args) brs))
+  + (∑ d : irrelevant_case_data Σ Γ ci p c brs, ∑ nl nr,
+     normal_derivation Σ (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ×
+     normal_derivation Σ (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ×
+     (normal_form_eqb Σ nl nr = true) × (T = ic_reduct d)).
+
+(** A step of a match is a step of its scrutinee, or the match fires. *)
+Lemma whred1_tCase_inv {Γ ci p c brs T} :
+  whred1 Σ Γ (tCase ci p c brs) T ->
+  (∑ c1 Tc, typing Σ Γ c Tc × (inductive_relevance Σ ci.(ci_ind) = Some Relevant) ×
+     whred1 Σ Γ c c1 × (T = tCase ci p c1 brs))
+  + case_fires Γ ci p c brs T.
+Proof using Type.
+  unfold whred1. intro h. inversion h; subst.
+  - right; left; left. eexists _, _, _, _, _, _.
+    split; [reflexivity|]. split; [eassumption|]. split; [eassumption|].
+    split; [eassumption|]. split; [eassumption|]. split; [eassumption|reflexivity].
+  - right; right. eexists _, _, _. split; [eassumption|]. split; [eassumption|].
+    split; [eassumption|reflexivity].
+  - right; left; right. eexists _, _, _, _, _, _. split; [reflexivity|].
+    split; [eassumption|]. split; [eassumption|]. split; [eassumption|reflexivity].
+  - left. eexists _, _. split; [eassumption|]. split; [eassumption|].
+    split; [eassumption|reflexivity].
+Qed.
+
 (** The simulation for an instance of a stuck source whose head is neither a
     variable nor a constant. It is true and not yet proved: a match or a
     fixpoint stuck on a variable steps inside its principal argument or fires
@@ -978,13 +1125,96 @@ Definition SimStuckObligation : Type :=
     inside its scrutinee, which the simulation of the scrutinee follows, or
     fires once the scrutinee is a constructor, which needs the presentation
     of the scrutinee (milestone D). *)
+(** The scrutinee of a relevant match is at a rigid type: an inductive type
+    that is not a record, since typing forbids a match on a record
+    ([case_side_conditions] carries [no_projs]), and whose sort is not a
+    proposition, since the inductive is relevant. *)
+Lemma scrutinee_rigid {Γ ci p c brs A} :
+  typing Σ Γ (tCase ci p c brs) A -> inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+  rigid_at (Σ := Σ) Γ c.
+Proof using wfΣ norm hInj gaps htel.
+  intros ht hrel.
+  destruct (PCUICIotaTyping.inversion_Case ht)
+    as (indices & ps & mdecl & idecl & hdi & hret & hc & hside & hbrs & _).
+  destruct hside.
+  destruct (PCUICValidityFull.validity_sort_full hc) as [s0 hA0].
+  assert (herel : idecl.(ind_relevance) = Relevant).
+  { rw /inductive_relevance
+      (PCUICAst.declared_inductive_lookup_gen (declared_inductive_to_gen (wfΣ := wfΣ) hdi)) in hrel.
+    cbn in hrel. now injection hrel as <-. }
+  exists (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)), s0.
+  split; [exact hc|]. split; [exact hA0|]. split.
+  - rw (ind_sort_prop hInj gaps hdi hA0).
+    destruct (on_declared_inductive hdi) as [_ oib].
+    pose proof (hcompat := ind_relevance_compat oib). rw herel in hcompat.
+    destruct (ind_sort idecl); cbn in hcompat |- *; try reflexivity. discriminate hcompat.
+  - split.
+    + intros na D C r.
+      pose proof (deep_whnf_unique_det (whred_refl (Σ := Σ)) (dn_whnf_ind Σ Γ _ _ _) r
+        (dn_whnf_prod Σ Γ na D C)) as e. solve_discr.
+    + intros i u args md id r hd.
+      pose proof (deep_whnf_unique_det (whred_refl (Σ := Σ)) (dn_whnf_ind Σ Γ _ _ _) r
+        (dn_whnf_ind Σ Γ i u args)) as e.
+      apply (f_equal head) in e. rw !head_mkApps in e. cbn in e. injection e as <- _.
+      destruct (declared_inductive_uniq hdi hd) as [_ <-]. assumption.
+Qed.
+
+(** Reduction in the scrutinee of a relevant match. *)
+Lemma whred_case_c {Γ ci p brs c c1 T} :
+  typing Σ Γ c T -> inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+  whred Σ Γ c c1 -> whred Σ Γ (tCase ci p c brs) (tCase ci p c1 brs).
+Proof using wfΣ gaps hHead.
+  intros ht hrel r. unfold whred in r. remember (nj_red Γ c c1) as j eqn:ej.
+  revert c c1 ej ht. induction r; intros c0 c1 ej ht; noconf ej; [apply dn_red_refl|].
+  match goal with st : normal_derivation _ (nj_step _ _ _),
+    IH : forall c c1, nj_red _ _ _ = nj_red _ c c1 -> _ |- _ =>
+    eapply dn_red_step; [exact (dn_case Σ Γ ci p _ _ brs _ ht hrel st)|
+      exact (IH _ _ eq_refl (whred1_typing gaps hHead ht st))] end.
+Qed.
+
+(** What is left of the simulation of a match once the step inside the
+    scrutinee is accounted for: an iota, the unfolding of a cofixpoint, or
+    the irrelevant-match step. All three fire, so they need the scrutinee's
+    weak-head normal form on the right, which is the presentation. *)
+Definition SimCaseFireObligation : Type :=
+  forall ci p p' c c' brs brs' l l',
+    clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+    All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
+    sim_hyp (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l') ->
+    forall T0, case_fires Δ ci p c brs T0 ->
+    ∑ X, whred Σ Δ' (zip (tCase ci p' c' brs') l') X × clos_rel Σ Δ Δ' (zip T0 l) X.
+
 Definition SimCaseObligation : Type :=
   forall ci p p' c c' brs brs' l l',
     clos_rel Σ Δ Δ' (tCase ci p c brs) (tCase ci p' c' brs') ->
+    (forall c1 X, clos_rel Σ Δ Δ' c1 X ->
+      clos_rel Σ Δ Δ' (tCase ci p c1 brs) (tCase ci p' X brs')) ->
     spine_prop (Σ := Σ) (fun T T' => sim_hyp T T' -> sim_concl T T') Δ Δ' c c' ->
     All2 (frame_rel (Σ := Σ) Δ Δ') l l' ->
     sim_hyp (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l') ->
     sim_concl (zip (tCase ci p c brs) l) (zip (tCase ci p' c' brs') l').
+
+(** The simulation of a match: a step inside the scrutinee is followed by
+    the scrutinee's own simulation, and the relation is rebuilt by the
+    congruence; the rest is the firing obligation. *)
+Theorem sim_case_of_fire (hfire : SimCaseFireObligation) : SimCaseObligation.
+Proof using wfΣ norm hInj gaps htel hHead.
+  intros ci p p' c c' brs brs' l l' hc hrebuild hIH hl hyp T1 st.
+  destruct (whred1_zip_case_inv st) as (T0 & st0 & ->).
+  destruct (whred1_tCase_inv st0) as [(c1 & Tc & htc & hrel & stc & ->)|hfires].
+  2: exact (hfire ci p p' c c' brs brs' l l' hc hl hyp T0 hfires).
+  destruct hyp as [hrig [AT' hT']].
+  destruct (rigid_typing hrig) as [AT hT].
+  destruct (typing_zip_head hT) as [A1 hA1].
+  destruct (typing_zip_head hT') as [A1' hA1'].
+  destruct (PCUICIotaTyping.inversion_Case hA1')
+    as (indices' & ps' & md' & id' & _ & _ & hc'ty & _ & _ & _).
+  destruct (hIH [] [] All2_nil (scrutinee_rigid hA1 hrel, (_; hc'ty)) c1 stc)
+    as (X & rX & hcX).
+  exists (zip (tCase ci p' X brs') l'). split.
+  - apply whred_zip. exact (whred_case_c hc'ty hrel rX).
+  - exact (clos_rel_zip (hrebuild c1 X hcX) hl).
+Qed.
 
 Definition SimFixObligation : Type :=
   forall mfix mfix' idx l l',
@@ -993,7 +1223,7 @@ Definition SimFixObligation : Type :=
     sim_hyp (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l') ->
     sim_concl (zip (tFix mfix idx) l) (zip (tFix mfix' idx) l').
 
-Context (hcase : SimCaseObligation).
+Context (hcase_fire : SimCaseFireObligation).
 Context (hfix : SimFixObligation).
 Context (hstuck : SimStuckObligation).
 
@@ -1004,7 +1234,7 @@ Context (hctx : forall i b, option_map decl_body (nth_error Δ i) = Some (Some b
 
 Theorem sim {F F'} : clos_rel Σ Δ Δ' F F' ->
   spine_prop (Σ := Σ) (fun T T' => sim_hyp T T' -> sim_concl T T') Δ Δ' F F'.
-Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase hfix hstuck hctx.
+Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase_fire hfix hstuck hctx.
   apply (analysis sim_concl).
   - intros T T' T1' r q T1 hw. destruct (q T1 hw) as (X & r1 & c).
     exists X. exact (whred_trans r r1, c).
@@ -1073,7 +1303,7 @@ Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase hfix hstuck hctx.
   - (* a neutral constant under a stack does not step *)
     intros c u u' decl l l' hd hb _ _ _ T1 hw. exfalso.
     exact (deep_whne_nostep_det (whne_atom_zip l (dn_whne_const Σ Δ c u decl hd hb) eq_refl) hw).
-  - exact hcase.
+  - exact (sim_case_of_fire hcase_fire).
   - exact hfix.
   - exact hstuck.
 Qed.
@@ -1091,7 +1321,7 @@ Qed.
 Lemma sim_red {j} (r : normal_derivation Σ j) :
   forall T W, j = nj_red Δ T W -> forall T', clos_rel Σ Δ Δ' T T' -> sim_hyp T T' ->
   ∑ T1', whred Σ Δ' T' T1' × clos_rel Σ Δ Δ' W T1' × sim_hyp W T1'.
-Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase hfix hstuck hctx.
+Proof using wfΣ norm hInj gaps htel hHead hirr hpp w w' hcase_fire hfix hstuck hctx.
   induction r; intros T0 W0 ej; try discriminate ej; noconf ej; intros T' hc hyp.
   - exists T'. exact (whred_refl, (hc, hyp)).
   - destruct (sim hc [] [] All2_nil hyp _ r1) as (T1' & rr & hc1).

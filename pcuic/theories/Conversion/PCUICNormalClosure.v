@@ -82,6 +82,7 @@ Inductive clos_rel (Δ Δ' : context) : term -> term -> Type :=
     test_context_k (fun k => on_free_vars (closedP k xpredT)) #|p.(pparams)| p.(pcontext) ->
     test_context_k (fun k => on_free_vars (closedP k xpredT)) #|p'.(pparams)| p'.(pcontext) ->
     clos_list Δ Δ' p.(pparams) p'.(pparams) ->
+    clos_list Δ Δ' p.(pindices) p'.(pindices) ->
     normal_form_eqb Σ (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true ->
     All2 (fun d d' => (decl_name d).(binder_relevance) = (decl_name d').(binder_relevance))
       p.(pcontext) p'.(pcontext) ->
@@ -295,7 +296,7 @@ Proof using wfΣ.
     + destruct hq' as (P & ht & hP). exists (rename f P).
       split; [exact (nren_typing hf' ht)|exact (nren_typing hf' hP)].
   - (* a match *)
-    intros Γ Γ' ci p p' c c' brs brs' ht ht' hpars IHpars eu ernames wp wp' hret IHret
+    intros Γ Γ' ci p p' c c' brs brs' ht ht' hpars IHpars hinds IHinds eu ernames wp wp' hret IHret
       hscr IHscr hbrs IHbrs Δ Δ' f wΓ wΓ' hf hf'.
     pose proof (hfp := nren_app (inst_case_predicate_context p) hf wp).
     pose proof (hfp' := nren_app (inst_case_predicate_context p') hf' wp').
@@ -305,6 +306,7 @@ Proof using wfΣ.
     + cbn. rw length_map. exact ht.
     + cbn. rw length_map. exact ht'.
     + exact (IHpars _ _ f wΓ wΓ' hf hf').
+    + exact (IHinds _ _ f wΓ wΓ' hf hf').
     + exact eu.
     + exact ernames.
     + rw (rename_case_pred_ctx f p ht). exact (fst (fst hfp)).
@@ -427,7 +429,7 @@ Proof using wfΣ.
     + destruct hq' as (P & ht & hP). exists P.[ρ'].
       split; [exact (type_inst w' hρ' ht)|exact (type_inst w' hρ' hP)].
   - (* a match *)
-    intros Γ Γ' ci p p' c c' brs brs' ht ht' hpars IHpars eu ernames wp wp' hret IHret
+    intros Γ Γ' ci p p' c c' brs brs' ht ht' hpars IHpars hinds IHinds eu ernames wp wp' hret IHret
       hscr IHscr hbrs IHbrs Δ Δ' ρ ρ' w w' hρ hρ' hs.
     pose proof (elen := All2_length ernames).
     pose proof (wq := wf_local_inst_ctx (inst_case_predicate_context p) w hρ wp).
@@ -436,6 +438,7 @@ Proof using wfΣ.
     + cbn. rw length_map. exact ht.
     + cbn. rw length_map. exact ht'.
     + exact (IHpars _ _ _ _ w w' hρ hρ' hs).
+    + exact (IHinds _ _ _ _ w w' hρ hρ' hs).
     + exact eu.
     + exact ernames.
     + rw (inst_case_pred_ctx ρ p ht). exact wq.

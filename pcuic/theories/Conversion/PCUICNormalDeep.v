@@ -14,13 +14,14 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICSigmaCalculus PCUICInstDef PCUICTyping PCUICCumulativitySpec
   PCUICInstTyp PCUICConvStatements PCUICCumulTypingCore PCUICTypeJoin PCUICWfUniverses
   PCUICSubstitution PCUICSubslet PCUICWeakeningTyp PCUICUnivSubstitutionTyp
-  PCUICValidityProj PCUICProjTypeValid PCUICEquality.
+  PCUICValidityProj PCUICProjTypeValid PCUICEquality PCUICValidityCase.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
   PCUICNormalFormEquality PCUICNormalReduction PCUICNormalDet PCUICNormalSound
   PCUICNormalRename PCUICNormalInjectivity PCUICNormalComplete PCUICAlgoConvSound
   PCUICNormalTransport PCUICNormalInst PCUICNormalClosure PCUICNormalSource
   PCUICNormalEta PCUICNormalUnivDet PCUICNormalRecord PCUICAlgoConvCompleteness PCUICAlgoConvInversion PCUICNormalSim
-  PCUICNormalSimTyping PCUICNormalSimTerm PCUICNormalHeadRel PCUICNormalSpine.
+  PCUICNormalSimTyping PCUICNormalSimTerm PCUICNormalHeadRel PCUICNormalSpine
+  PCUICBranchSpine PCUICCaseDiscriminator.
 From MetaRocq.PCUIC.Conversion Require PCUICFixContext.
 
 Set Default Goal Selector "!".
@@ -76,7 +77,7 @@ Definition not_record {cf : checker_flags} (Σ : global_env_ext) (A0 : term) : T
     pairs of contexts. They are true statements, not yet proved: see
     [SimStuckObligation] and [PresentStuckObligation]. *)
 Record ClosureObligations {cf : checker_flags} (Σ : global_env_ext) : Type := {
-  ob_sim_case : forall Δ Δ', @SimCaseObligation cf Σ Δ Δ';
+  ob_sim_case : forall Δ Δ', @SimCaseFireObligation cf Σ Δ Δ';
   ob_sim_fix : forall Δ Δ', @SimFixObligation cf Σ Δ Δ';
   ob_sim_stuck : forall Δ Δ', @SimStuckObligation cf Σ Δ Δ';
   ob_present_case : forall Δ Δ', @PresentCaseObligation cf Σ Δ Δ';
@@ -345,6 +346,15 @@ Definition mfix_rel (Δ Δ' Ξ Ξ' : context) (ds ds' : mfixpoint term) : Type :
     (d.(rarg) = d'.(rarg)) × clos_rel Σ Δ Δ' d.(dtype) d'.(dtype) ×
     clos_rel Σ (Δ ,,, Ξ) (Δ' ,,, Ξ') d.(dbody) d'.(dbody)) ds ds'.
 
+(** The congruence of the closure relation for a mutual block is the motive
+    the deep lemma takes: the two carry the same data. This is what the rule
+    at a stuck fixpoint reads its block off, through [closure_mfix]. *)
+Lemma mfix_rel_of_clos_mfix {Δ Δ' Ξ Ξ' ds ds'} :
+  clos_mfix Σ Δ Δ' Ξ Ξ' ds ds' -> mfix_rel Δ Δ' Ξ Ξ' ds ds'.
+Proof using Type.
+  induction 1; constructor; [|assumption]. repeat split; assumption.
+Qed.
+
 (** The motive of the deep lemma. The subject of a type or term derivation
     is a reduct of the left term of the closure. *)
 Definition K_prop (j : normalization_judgment) : Type :=
@@ -397,7 +407,16 @@ Variant open_subject (Γ : context) : term -> Type :=
 
 Variant open_judgment : normalization_judgment -> Type :=
 | oj_type Γ W n s : open_subject Γ W -> open_judgment (nj_type_whnf Γ W n s)
-| oj_term Γ W n A0 nA s : open_subject Γ W -> open_judgment (nj_normal_whnf Γ W n A0 nA s).
+| oj_term Γ W n A0 nA s : open_subject Γ W -> open_judgment (nj_normal_whnf Γ W n A0 nA s)
+(* A match stuck on a neutral scrutinee: the relation has a rule for it
+   ([nr_case]), and the normal forms are compared component by component,
+   through the closure lemma at a spine, at a context and at branches. *)
+| oj_case Γ ci p c brs n T s : open_judgment (nj_neutral Γ (tCase ci p c brs) n T s)
+(* A fixpoint stuck on its recursive argument: [nr_fix] relates two of them,
+   and the rule that reads their normal forms off the block and the spine is
+   the fixpoint analogue of [K_neutral_case]. *)
+| oj_fix Γ mfix idx args n T s :
+    open_judgment (nj_neutral Γ (mkApps (tFix mfix idx) args) n T s).
 
 Definition KOpenObligation : Type :=
   forall j, normal_derivation Σ j -> open_judgment j -> K_prop j.
@@ -481,8 +500,11 @@ Lemma neutral_rel_whne {Δ Δ' N N'} :
   ctx_rel (Σ := Σ) Δ Δ' -> nrel Δ Δ' N N' -> whne Σ Δ N -> whne Σ Δ' N'.
 Proof using Type.
   intros (el & hb & hb' & ht).
-  induction 1 as [i|c u u' decl hd hbody eu|c u u' decl a a' hd hbody eu pr ha|f f' a a' hf IH hnc ha
-                 |p c c' hc IH];
+  induction 1 as [i|c u u' decl hd hbody eu|c u u' decl a a' hd hbody eu pr ha|f f' a a' hf IH hnc hnfa ha
+                 |p c c' hc IH
+                 |ci p p' c c' brs brs' htc0 htc1 hpars hinds eu ernames wp wp' hret hbrs hrelv
+                  [Tc htc] [Tc' htc'] hsc IH
+                 |mfix mfix' idx fargs fargs' hm hfargs wfx wfx' hwne hwne' [Tf htf] [Tf' htf']];
     intro hne.
   - unfold whne in hne. inversion hne; subst; try solve [solve_discr].
     apply dn_whne_rel.
@@ -495,19 +517,38 @@ Proof using Type.
     rw ed in eb. cbn in eb, e0. congruence.
   - exact (dn_whne_const Σ Δ' c u' decl hd hbody).
   - apply dn_whne_app; [exact (dn_whne_const Σ Δ' c u' decl hd hbody)|reflexivity].
-  - destruct (neutral_rel_atom hf) as [ei ei'].
+  - assert (hnfx : (isFixApp f = false) × (isFixApp f' = false)).
+    { destruct (neutral_rel_head hf) as [[e e']|[[e e']|[e e']]];
+        [exact (atom_head_not_fix e, atom_head_not_fix e')
+        |exact (case_headed_not_fix e, case_headed_not_fix e')
+        |exact (hnfa, eq_trans (eq_sym (neutral_rel_isFixApp hf)) hnfa)]. }
+    destruct hnfx as [enf enf'].
     unfold whne in hne. inversion hne; subst.
-    + apply dn_whne_app; [now apply IH|exact (atom_head_not_fix ei')].
+    + apply dn_whne_app; [now apply IH|exact enf'].
     + exfalso. match goal with e : mkApps _ _ = tApp _ _ |- _ =>
-        apply (f_equal atom_head) in e; rw atom_head_mkApps in e; cbn in e; congruence end.
+        exact (mkApps_fix_not_app enf e) end.
     + exfalso. match goal with e : mkApps _ _ = tApp _ _ |- _ =>
-        apply (f_equal atom_head) in e; rw atom_head_mkApps in e; cbn in e; congruence end.
+        exact (mkApps_fix_not_app enf e) end.
     + exfalso. match goal with e : mkApps _ _ = tApp _ _ |- _ =>
-        apply (f_equal atom_head) in e; rw atom_head_mkApps in e; cbn in e; congruence end.
+        exact (mkApps_fix_not_app enf e) end.
     + exfalso. match goal with e : mkApps _ _ = tApp _ _ |- _ =>
-        apply (f_equal atom_head) in e; rw atom_head_mkApps in e; cbn in e; congruence end.
+        exact (mkApps_fix_not_app enf e) end.
   - unfold whne in hne. inversion hne; subst; try solve [solve_discr].
     apply dn_whne_proj. apply IH. assumption.
+  - (* a stuck match: the scrutinee is neutral, and the match is relevant *)
+    unfold whne in hne. inversion hne; subst.
+    all: first
+      [ solve [exfalso; match goal with e : mkApps _ _ = tCase _ _ _ _ |- _ =>
+          apply (f_equal case_headed) in e; rw case_headed_mkApps in e; cbn in e;
+          discriminate e end]
+      | solve [match goal with hw : normal_derivation _ (nj_whne _ _) |- _ =>
+          exact (dn_whne_case Σ Δ' ci p' c' brs' Tc' htc' hrelv (IH hw)) end]
+      | solve [exfalso; match goal with d : irrelevant_case_data _ _ _ _ _ _ |- _ =>
+          pose proof (ic_relevance d) as e0; rw hrelv in e0; discriminate e0 end]
+      | solve [exfalso; match goal with e : inductive_relevance _ _ = Some Irrelevant |- _ =>
+          rw hrelv in e; discriminate e end] ].
+  - (* a stuck fixpoint: the relation carries the right witness *)
+    exact hwne'.
 Qed.
 
 (** The right derivation of a variable. *)
@@ -531,7 +572,7 @@ Lemma K_neutral_rel {Γ i decl s} :
   nth_error Γ i = Some decl ->
   K_prop (nj_neutral Γ (tRel i) (nfRel i) (lift0 (S i) decl.(decl_type)) s).
 Proof using wfΣ.
-  intros e Δ' N' n' A' s' w w' hctx hN D'. inversion hN; subst.
+  intros e Δ' N' n' A' s' w w' hctx hN D'. inversion hN; subst; [|discard_fix_isfix].
   destruct (neutral_var_right D' _ _ _ _ _ eq_refl) as [-> (decl' & U & e' & r & ht)].
   split; [cbn; apply eqb_refl|].
   exists (lift0 (S i) decl'.(decl_type)), U. split; [exact (hctx.2.2.2 i decl decl' e e')|].
@@ -571,7 +612,7 @@ Qed.
 
 (** The right derivation of an application whose head is a variable. *)
 Lemma neutral_app_right {j} (h : normal_derivation Σ j) :
-  forall Γ f a n T s, j = nj_neutral Γ (tApp f a) n T s -> atom_head f = true ->
+  forall Γ f a n T s, j = nj_neutral Γ (tApp f a) n T s -> isFixApp f = false ->
   ∑ na A B U nf nA nB na_ s1 s2,
     (n = nfApp nf nA nB na_) ×
     normal_derivation Σ (nj_neutral Γ f nf (tProd na A B) U) ×
@@ -584,10 +625,10 @@ Proof using Type.
   - eexists _, _, _, _, _, _, _, _, _, _. split; [reflexivity|].
     split; [eassumption|]. split; [eassumption|]. split; [eassumption|]. split; [eassumption|].
     split; [apply whred_refl|]. eapply dn_neutral_app; eassumption.
-  - exfalso. match goal with e : mkApps _ _ = tApp _ _, ei : atom_head _ = true |- _ =>
-      apply (f_equal atom_head) in e; rw atom_head_mkApps in e; cbn in e; congruence end.
+  - exfalso. match goal with e : mkApps _ _ = tApp _ _, ei : isFixApp _ = false |- _ =>
+      exact (mkApps_fix_not_app ei e) end.
   - match goal with IH : forall Γ f a n T s, nj_neutral _ _ _ _ _ = _ -> _,
-      ei : atom_head _ = true |- _ =>
+      ei : isFixApp _ = false |- _ =>
       destruct (IH _ _ _ _ _ _ eq_refl ei)
         as (na0 & A0 & B0 & U & nf0 & nA0 & nB0 & na_0 & s10 & s20 & -> & hf & hA & hB & ha & r & hd) end.
     exists na0, A0, B0, U, nf0, nA0, nB0, na_0, s10, s20.
@@ -618,6 +659,34 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   exact (whred_typing gaps hHead ht r').
 Qed.
 
+(** The same, keeping the reduction that found the right product. The spine
+    walk needs it: [tr_cons] asks for the binder the right derivation
+    reduced to, while the components come back at the binder this lemma
+    found, and weak-head determinism identifies the two only once both
+    reductions are in hand. The link is taken apart, so that the caller
+    names the witness the reduction starts from. *)
+Lemma link_prod_red {Δ Δ' na A B na' A' B' P'' S sP} :
+  wf_local Σ Δ -> wf_local Σ Δ' -> ctx_rel (Σ := Σ) Δ Δ' ->
+  typing Σ Δ (tProd na A B) (tSort sP) ->
+  clos_rel Σ Δ Δ' (tProd na A B) P'' ->
+  wagree (Σ := Σ) Δ' P'' (tProd na' A' B') ->
+  typing Σ Δ' P'' (tSort S) ->
+  ∑ na0 A0 B0, whred Σ Δ' P'' (tProd na0 A0 B0) ×
+    (na.(binder_relevance) = na0.(binder_relevance)) × clos_rel Σ Δ Δ' A A0 ×
+    clos_rel Σ (Δ ,, vass na A) (Δ' ,, vass na0 A0) B B0 ×
+    ueq (global_ext_constraints Σ) A0 A' × ueq (global_ext_constraints Σ) B0 B' ×
+    eq_binder_annot na0 na' × typing Σ Δ' (tProd na0 A0 B0) (tSort S).
+Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
+  intros w w' hctx hP hc hag ht.
+  destruct (present_red hInj gaps htel hHead hirr hob hCtorLF w w' hctx hc
+    (type_sim_hyp hP ht) whred_refl (dn_whnf_prod Σ Δ na A B)) as (W' & r' & hh).
+  destruct (head_rel_prod_inv hh) as (na0 & A0 & B0 & -> & er & hcA & hcB).
+  pose proof (hag _ _ r' (dn_whnf_prod Σ Δ' _ _ _) whred_refl (dn_whnf_prod Σ Δ' _ _ _)) as e.
+  unfold ueq in e. depelim e.
+  exists na0, A0, B0. split; [exact r'|]. repeat (split; [eassumption|]).
+  exact (whred_typing gaps hHead ht r').
+Qed.
+
 (** The type of a neutral constant is a reduct of the declared one. *)
 Lemma neutral_const_type {j} (h : normal_derivation Σ j) :
   forall Γ c u n T s, j = nj_neutral Γ (tConst c u) n T s ->
@@ -636,7 +705,7 @@ Proof using Type.
 Qed.
 
 Lemma neutral_rel_app_inv {Δ Δ' f a N'} :
-  nrel Δ Δ' (tApp f a) N' ->
+  isFixApp f = false -> nrel Δ Δ' (tApp f a) N' ->
   ∑ f' a', (N' = tApp f' a') × clos_rel Σ Δ Δ' a a' ×
     ((nrel Δ Δ' f f' × (forall c u, f <> tConst c u)) +
      (∑ c u u' decl, (f = tConst c u) × (f' = tConst c u') × declared_constant Σ c decl ×
@@ -644,17 +713,19 @@ Lemma neutral_rel_app_inv {Δ Δ' f a N'} :
         (normal_form_eqb Σ (normal_instance u) (normal_instance u') = true) ×
         clos_rel Σ Δ Δ' (decl.(cst_type)@[u]) (decl.(cst_type)@[u']))).
 Proof using Type.
-  intro h. inversion h; subst.
+  intros hnf h. inversion h; subst.
   - eexists _, _. split; [reflexivity|]. split; [eassumption|]. right.
     eexists _, _, _, _. repeat split; try reflexivity; eassumption.
   - eexists _, _. split; [reflexivity|]. split; [eassumption|]. left. split; assumption.
+  - exfalso. match goal with e : mkApps (tFix _ _) _ = tApp _ _ |- _ =>
+      exact (fix_app_not_app hnf e) end.
 Qed.
 
 Lemma K_neutral_const {Γ c u decl s} :
   declared_constant Σ c decl -> typing Σ Γ (tConst c u) decl.(cst_type)@[u] ->
   K_prop (nj_neutral Γ (tConst c u) (nfConst c (normal_instance u)) decl.(cst_type)@[u] s).
 Proof using wfΣ norm.
-  intros hd ht Δ' N' n' A' s' w w' hctx hN D'. inversion hN; subst.
+  intros hd ht Δ' N' n' A' s' w w' hctx hN D'. inversion hN; subst; [|discard_fix_isfix].
   destruct (neutral_const_type D' _ _ _ _ _ _ eq_refl) as (decl' & hd' & -> & r').
   pose proof (declared_constant_uniq hd hd') as <-.
   match goal with eu : normal_form_eqb _ (normal_instance u) (normal_instance ?u1) = true |- _ =>
@@ -668,7 +739,63 @@ Proof using wfΣ norm.
   split; [exact (wagree_of_red r')|exact hT].
 Qed.
 
+(** A closure whose right end is only known up to universes. [link_prod]
+    returns the domain and codomain of the right product that way, so the
+    spine walk has to compose the two: the normal forms agree by the deep
+    lemma on the left and by universe determinism on the right. *)
+Lemma clos_rel_ueq_r {Δ Δ' A A0 A' nA s s0 s'} :
+  (forall j, normal_derivation Σ j -> K_prop j) ->
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
+  deep_type Σ Δ A nA s -> clos_rel Σ Δ Δ' A A0 ->
+  typing Σ Δ' A0 (tSort s0) -> typing Σ Δ' A' (tSort s') ->
+  ueq (global_ext_constraints Σ) A0 A' ->
+  clos_rel Σ Δ Δ' A A'.
+Proof using wfΣ norm.
+  intros hK w w' el hctx DA hc hA0 hA' hu.
+  destruct (deep_type_normalization_in _ _ _ hA0) as [nA0 DA0].
+  destruct (deep_type_normalization_in _ _ _ hA') as [nA' DA'].
+  pose proof (e1 := (hK _ DA Δ' A A0 nA0 s0 w w' hctx hc whred_refl
+    (deep_type_typing _ _ _ _ _ DA) DA0).1).
+  pose proof (e2 := (deep_type_ueq (uctx_refl _ Δ') hu DA0 DA').1).
+  exact (clos_rel_of_nf el
+    (nfr_type Σ _ _ _ _ _ _ _ _ DA DA' (normal_form_eqb_trans _ _ _ _ e1 e2))
+    (well_subst_ids w) (well_subst_ids w')).
+Qed.
+
+(** A closure survives a weak-head reduction on either side, since a type
+    and its reduct have the same normal form. The spine walk needs it at
+    both ends: on the left to expose the product the derivation reduced to,
+    on the right to reach the result type the derivation stops at. *)
+Lemma clos_rel_red2 {Δ Δ' A A' U U' nA s s'} :
+  (forall j, normal_derivation Σ j -> K_prop j) ->
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
+  deep_type Σ Δ A nA s -> clos_rel Σ Δ Δ' A A' ->
+  typing Σ Δ' A' (tSort s') ->
+  whred Σ Δ A U -> whred Σ Δ' A' U' ->
+  clos_rel Σ Δ Δ' U U'.
+Proof using wfΣ norm gaps hHead.
+  intros hK w w' el hctx DA hc hA' rU rU'.
+  destruct (deep_type_normalization_in _ _ _ hA') as [nA' DA'].
+  pose proof (e := (hK _ DA Δ' A A' nA' s' w w' hctx hc whred_refl
+    (deep_type_typing _ _ _ _ _ DA) DA').1).
+  pose proof (DU := deep_type_reduct gaps
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DA) rU) rU DA).
+  pose proof (DU' := deep_type_reduct gaps
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DA') rU') rU' DA').
+  exact (clos_rel_of_nf el (nfr_type Σ _ _ _ _ _ _ _ _ DU DU' e)
+    (well_subst_ids w) (well_subst_ids w')).
+Qed.
+
+(** A closure between two types is a link when the right one is a type. *)
+Lemma type_link_of_clos {Δ Δ' A A' S} :
+  clos_rel Σ Δ Δ' A A' -> typing Σ Δ' A' (tSort S) -> type_link Δ Δ' A A'.
+Proof using wfΣ.
+  intros h ht. exists A', S. split; [exact h|].
+  split; [exact (wagree_of_red whred_refl)|exact ht].
+Qed.
+
 Lemma K_neutral_app {Γ f a na A B s1 s2 U nf nA nB na_} :
+  isFixApp f = false ->
   normal_derivation Σ (nj_neutral Γ f nf (tProd na A B) U) ->
   deep_type Σ Γ A nA s1 -> deep_type Σ (Γ ,, vass na A) B nB s2 ->
   deep_normal Σ Γ a na_ A nA s1 ->
@@ -676,11 +803,11 @@ Lemma K_neutral_app {Γ f a na A B s1 s2 U nf nA nB na_} :
   K_prop (nj_type (Γ ,, vass na A) B nB s2) -> K_prop (nj_normal Γ a na_ A nA s1) ->
   K_prop (nj_neutral Γ (tApp f a) (nfApp nf nA nB na_) (B {0 := a}) s2).
 Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
-  intros hf hA hB ha IHf IHA IHB IHa Δ' N' n' T' s' w w' hctx hN D'.
-  destruct (neutral_rel_app_inv hN) as (f' & a' & -> & hca & hcase).
-  assert (ei' : atom_head f' = true).
-  { destruct hcase as [[hrf _]|(c & u & u' & decl & _ & -> & _)];
-      [exact (neutral_rel_atom hrf).2|reflexivity]. }
+  intros hnfa hf hA hB ha IHf IHA IHB IHa Δ' N' n' T' s' w w' hctx hN D'.
+  destruct (neutral_rel_app_inv hnfa hN) as (f' & a' & -> & hca & hcase).
+  assert (ei' : isFixApp f' = false).
+  { destruct hcase as [[hrf _]|(c & u & u' & decl & _ & -> & _)]; [|reflexivity].
+    rw -(neutral_rel_isFixApp hrf). exact hnfa. }
   destruct (neutral_app_right D' _ _ _ _ _ _ eq_refl ei')
     as (na' & A' & B' & U' & nf' & nA' & nB' & na_' & s1' & s2' & -> & hf' & hA' & hB' & ha' & r & hd).
   (* the functions have equal normal forms, and related domains and codomains, up to universes
@@ -782,7 +909,10 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob hopen.
   intros Δ' W' n' s' w w' hctx hh D'.
   pose proof (head_rel_atom_inv hh ei0) as hN.
   - pose proof (neutral_rel_whne hctx hN hne) as hne'.
-    destruct (neutral_rel_atom hN) as [ei ei'].
+    assert (ei' : atom_head W' = true).
+    { destruct (neutral_rel_head hN) as [[_ e']|[[e _]|[e _]]]; [exact e'| |].
+      - rw (atom_head_not_case ei0) in e. discriminate e.
+      - rw (atom_head_not_fix_headed ei0) in e. discriminate e. }
     unfold deep_type in D'. inversion D'; subst.
     match goal with H : normal_derivation _ (nj_red_type _ _ _ _) |- _ => inversion H; subst end.
     match goal with r : normal_derivation _ (nj_red _ W' ?t), v : normal_derivation _ (nj_whnf _ ?t) |- _ =>
@@ -843,10 +973,12 @@ Proof using Type.
   4: exact hwv.
   - apply dn_whnf_sort.
   - apply dn_whnf_prod.
-  - destruct (neutral_rel_atom hN) as [ei ei'].
-    apply dn_whnf_ne. apply (neutral_rel_whne hctx hN).
-    unfold whnf in hw. inversion hw; subst; try assumption.
-    all: exfalso; first [discriminate ei|rw atom_head_mkApps in ei; discriminate ei].
+  - apply dn_whnf_ne. apply (neutral_rel_whne hctx hN).
+    destruct (neutral_rel_head hN) as [[ei _]|[[ei _]|[ei _]]];
+      unfold whnf in hw; inversion hw; subst; try assumption;
+      exfalso; first [discriminate ei|rw atom_head_mkApps in ei; discriminate ei
+                     |rw case_headed_mkApps in ei; discriminate ei
+                     |rw fix_headed_mkApps in ei; discriminate ei].
 Qed.
 
 (** At a type that is not a product: the weak-head normal forms of the two
@@ -1004,7 +1136,10 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob hopen.
   destruct (IH Δ' A0' nA' s' w w' hctx hhA DA) as [eA es].
   pose proof (is_prop_eqb es p) as p'.
   pose proof (head_rel_atom_inv hh ei0) as hN.
-  destruct (neutral_rel_atom hN) as [ei ei'].
+  assert (ei' : atom_head W' = true).
+  { destruct (neutral_rel_head hN) as [[_ e']|[[e _]|[e _]]]; [exact e'| |].
+    - rw (atom_head_not_case ei0) in e. discriminate e.
+    - rw (atom_head_not_fix_headed ei0) in e. discriminate e. }
   assert (hnp' : forall na D C, A0' <> tProd na D C).
   { intros na D C e. subst. destruct (head_rel_right_prod hhA) as (na0 & A0 & B0 & ->). exact hnp. }
   destruct (deep_normal_neutral_inv DW p' (neutral_rel_whne hctx hN hne) ei' rA' vA0' hnp')
@@ -1079,6 +1214,20 @@ Proof using Type.
   all: eauto.
 Qed.
 
+(** The empty spine reduces its type to the result type: lets and steps are
+    all that can occur along it. *)
+Lemma spine_nil_red {j} (h : normal_derivation Σ j) :
+  forall Γ T ns Tres, j = nj_spine Γ T [] ns Tres -> whred Σ Γ T Tres.
+Proof using Type.
+  induction h; intros; try discriminate.
+  all: match goal with e : _ = nj_spine _ _ _ _ _ |- _ => noconf e end.
+  - apply whred_refl.
+  - match goal with IH : forall Γ T ns Tres, nj_spine _ _ _ _ _ = _ -> _ |- _ =>
+      eapply whred_trans; [exact (whred1_whred (dn_zeta Σ _ _ _ _ _))|exact (IH _ _ _ _ eq_refl)] end.
+  - match goal with IH : forall Γ T ns Tres, nj_spine _ _ _ _ _ = _ -> _ |- _ =>
+      eapply whred_trans; [eapply whred1_whred; eassumption|exact (IH _ _ _ _ eq_refl)] end.
+Qed.
+
 Lemma spine_cons_right {j} (h : normal_derivation Σ j) :
   forall Γ T a args ns Tres, j = nj_spine Γ T (a :: args) ns Tres ->
   ∑ na A B n nA nB s s2 ns0,
@@ -1099,6 +1248,63 @@ Proof using Type.
       destruct (IH _ _ _ _ _ _ eq_refl) as (na0 & A0 & B0 & n0 & nA0 & nB0 & s0 & s20 & ns0 & r & e & rest) end.
     exists na0, A0, B0, n0, nA0, nB0, s0, s20, ns0. split; [|exact (e, rest)].
     eapply whred_trans; [eapply whred1_whred; eassumption|exact r].
+Qed.
+
+(** The spine walk: two related types, applied to related spines, give a
+    related telescope and related result types. The two ends of the walk are
+    where a stuck fixpoint reads its normal form and its inferred type. *)
+Lemma tele_rel_of_clos (hK : forall j, normal_derivation Σ j -> K_prop j)
+  {Δ Δ'} (w : wf_local Σ Δ) (w' : wf_local Σ Δ') (el : #|Δ| = #|Δ'|)
+  (hctx : ctx_rel (Σ := Σ) Δ Δ') :
+  forall args args' T T' ns ns' U U' nT sT sT',
+  clos_rel Σ Δ Δ' T T' -> All2 (clos_rel Σ Δ Δ') args args' ->
+  deep_type Σ Δ T nT sT -> typing Σ Δ' T' (tSort sT') ->
+  normal_derivation Σ (nj_spine Δ T args ns U) ->
+  normal_derivation Σ (nj_spine Δ' T' args' ns' U') ->
+  tele_rel Δ Δ' T T' args args' × clos_rel Σ Δ Δ' U U'.
+Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
+  intro args. induction args as [|a args IH];
+    intros args' T T' ns ns' U U' nT sT sT' hc hall DT hT' D D'.
+  - depelim hall. split; [constructor|].
+    exact (clos_rel_red2 hK w w' el hctx DT hc hT'
+      (spine_nil_red D _ _ _ _ eq_refl) (spine_nil_red D' _ _ _ _ eq_refl)).
+  - depelim hall.
+    destruct (spine_cons_right D _ _ _ _ _ _ eq_refl)
+      as (na & A & B & n0 & nA & nB & sa & sb & nt & rT & -> & Da & DB & Dt).
+    destruct (spine_cons_right D' _ _ _ _ _ _ eq_refl)
+      as (na' & A' & B' & n1 & nA' & nB' & sa' & sb' & nt' & rT' & -> & Da' & DB' & Dt').
+    (* the left type reduces to a product, and the closure follows *)
+    pose proof (hPty := whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DT) rT).
+    pose proof (hcP := clos_rel_red2 hK w w' el hctx DT hc hT' rT whred_refl).
+    destruct (link_prod_red w w' hctx hPty hcP (wagree_of_red rT') hT')
+      as (na0 & A0 & B0 & r0 & er & hcA & hcB & huA & huB & hna0 & hT0).
+    (* both are weak-head normal reducts of the same type, hence equal *)
+    pose proof (ep := deep_whnf_unique_det r0 (dn_whnf_prod Σ Δ' na0 A0 B0)
+      rT' (dn_whnf_prod Σ Δ' na' A' B')).
+    noconf ep.
+    (* the argument is typed on both sides, so it extends the substitutions *)
+    pose proof (hat := (deep_normal_typing _ _ _ _ _ _ Da).2).
+    pose proof (hat' := (deep_normal_typing _ _ _ _ _ _ Da').2).
+    assert (hs : Σ ;;; Δ ⊢ (a ⋅ ids) : (Δ ,, vass na A)).
+    { apply well_subst_cons; [exact (well_subst_ids w)|now rw subst_ids]. }
+    assert (hs' : Σ ;;; Δ' ⊢ (y ⋅ ids) : (Δ' ,, vass na' A')).
+    { apply well_subst_cons; [exact (well_subst_ids w')|now rw subst_ids]. }
+    assert (hsub : clos_sub Σ Δ Δ' (a ⋅ ids) (y ⋅ ids))
+      by (apply clos_sub_cons; [assumption|apply clos_sub_ids]).
+    assert (eB : forall X z : term, X.[z ⋅ ids] = X {0 := z}).
+    { intros X z. unfold subst10. sigma. reflexivity. }
+    pose proof (hcB2 := clos_rel_inst w w' hs hs' hsub hcB).
+    rw !eB in hcB2.
+    (* the two codomains are types after the instantiation *)
+    pose proof (hB := type_inst w hs (deep_type_typing _ _ _ _ _ DB)).
+    pose proof (hB' := type_inst w' hs' (deep_type_typing _ _ _ _ _ DB')).
+    cbn in hB, hB'. rw !eB in hB, hB'.
+    destruct (deep_type_normalization_in _ _ _ hB) as [nB2 DB2].
+    destruct (IH _ _ _ _ _ _ _ _ _ _ hcB2 hall DB2 hB' Dt Dt') as [IHt IHu].
+    split; [|exact IHu].
+    eapply tr_cons; try eassumption.
+    + apply ar_clos; eassumption.
+    + intros _. exact IHt.
 Qed.
 
 Lemma K_spine_nil {Γ T} : K_prop (nj_spine Γ T [] nfNil T).
@@ -1524,8 +1730,10 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   destruct hh as [sa sb esab|naa naa' Aa Aa' Ba Ba' era hcAa hcBa|N N' hN
                  |Ξ Ξ' v0 v0' σ σ' hv hv' hn el hs hs' hr hwv].
   1-2: exfalso; solve_discr.
-  1:{ exfalso. destruct (neutral_rel_atom hN) as [ei _].
-      rw eW atom_head_mkApps in ei. discriminate ei. }
+  1:{ exfalso. destruct (neutral_rel_head hN) as [[ei _]|[[ei _]|[ei _]]].
+      - rw eW atom_head_mkApps in ei. discriminate ei.
+      - rw eW case_headed_mkApps in ei. discriminate ei.
+      - rw eW fix_headed_mkApps in ei. discriminate ei. }
   (* the left source is the constructor applied *)
   assert (ev0 : ∑ args0, (v0 = mkApps (tConstruct i k u) args0) × (args = map (inst σ) args0)).
   { destruct hv as [hd|hne ev].
@@ -1697,6 +1905,643 @@ Proof using wfΣ.
   exact (typing_wf_local (deep_normal_typing _ _ _ _ _ _ Db).2).
 Qed.
 
+(** The identity is a renaming between two contexts that differ only in
+    binder names: the declarations at each index have the same type, the
+    same body and the same relevance. *)
+Lemma nren_alpha {Γ Γ'} : wf_local Σ Γ' -> eq_context_upto_names Γ Γ' ->
+  nren (Σ := Σ) Γ Γ' ren_id.
+Proof using Type.
+  intros w h. split; [split; [exact w|]|split].
+  - intros i decl _ e.
+    destruct (All2_nth_error_Some _ _ h e) as (decl' & e' & r).
+    exists decl'. split; [exact e'|].
+    destruct r; cbn; (split; [assumption|]); split; reflexivity.
+  - intros i j e. exact e.
+  - intros i e.
+    destruct (nth_error Γ i) as [decl|] eqn:en; [|discriminate e].
+    destruct (All2_nth_error_Some _ _ h en) as (decl' & e' & r).
+    unfold ren_id. rw e'. destruct r; cbn in e |- *; [reflexivity|discriminate e].
+Qed.
+
+(** Well-formedness does not see binder names: a context that differs from a
+    well formed one only in its names is well formed. Upstream this is a
+    corollary of [typing_alpha], which this branch does not have; here it is
+    the identity renaming, applied declaration by declaration. *)
+Lemma wf_local_alpha {Γ Γ'} : eq_context_upto_names Γ Γ' -> wf_local Σ Γ -> wf_local Σ Γ'.
+Proof using wfΣ.
+  induction 1 as [|d d' Γ0 Γ0' r h IH]; intro w; [exact w|].
+  destruct (All_local_env_tip w) as [w0 hj].
+  pose proof (w0' := IH w0).
+  assert (tr : forall t T, typing Σ Γ0 t T -> typing Σ Γ0' t T).
+  { intros t T HT. pose proof (ht := nren_typing (nren_alpha w0' h) HT).
+    rw !(rename_ren_id _) in ht. exact ht. }
+  apply All_local_env_snoc; [exact w0'|].
+  destruct r; cbn in hj |- *;
+    match goal with H : eq_binder_annot ?x ?y |- _ =>
+      assert (hr : x.(binder_relevance) = y.(binder_relevance)) by exact H end;
+    rw -hr; eapply lift_typing_impl; try exact hj; exact tr.
+Qed.
+
+(** Binder names, universe instances and contexts of assumptions commute in
+    the ways the predicate context needs. *)
+Lemma eq_context_upto_names_subst_instance {Ξ Ξ'} u :
+  eq_context_upto_names Ξ Ξ' -> eq_context_upto_names Ξ@[u] Ξ'@[u].
+Proof using Type.
+  intro h. apply All2_map. eapply All2_impl; [exact h|].
+  intros d d' r. destruct r; constructor; assumption.
+Qed.
+
+Lemma assumption_context_alpha {Ξ Ξ'} :
+  eq_context_upto_names Ξ Ξ' -> assumption_context Ξ -> assumption_context Ξ'.
+Proof using Type.
+  induction 1 as [|d d' Ξ0 Ξ0' r h IH]; intro w; [exact w|].
+  destruct r; [|exfalso; depelim w].
+  constructor. apply IH. depelim w. assumption.
+Qed.
+
+Lemma assumption_context_subst_instance {Ξ} u :
+  assumption_context Ξ -> assumption_context Ξ@[u].
+Proof using Type. induction 1; cbn; constructor; assumption. Qed.
+
+(** The predicate context of a declared inductive is a well formed context
+    over the smashed parameters: its tail is the expanded index context, and
+    its [as] binder is the inductive applied to the variables of both, just
+    as the record binder of [projection_context] is. *)
+Lemma wf_ind_predicate_context_gen {ind mdecl idecl} :
+  declared_inductive Σ ind mdecl idecl ->
+  wf_local (Σ.1, ind_universes mdecl)
+    (smash_context [] (ind_params mdecl) ,,, ind_predicate_context ind mdecl idecl).
+Proof using wfΣ htel.
+  intros decli.
+  destruct (PCUICWeakeningEnvTyp.on_declared_inductive decli) as [onmib oib].
+  assert (wfpi : wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl)).
+  { pose proof (onArity oib) as ar. rw oib.(ind_arity_eq) in ar.
+    destruct ar as (_ & s & ar & _). cbn in ar.
+    rewrite <- it_mkProd_or_LetIn_app in ar.
+    pose proof (PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local _ [] _ _ ar) as H.
+    rw app_context_nil_l in H. exact H. }
+  assert (wfsm : wf_local (Σ.1, ind_universes mdecl)
+    (smash_context [] (ind_params mdecl ,,, ind_indices idecl)))
+    by now apply wf_local_smash_context.
+  rw smash_context_app_expand in wfsm.
+  (* the indices are let-free, so smashing them changes nothing *)
+  assert (hlf : assumption_context (ind_indices idecl))
+    by exact (fst (assumption_context_app _ _ (htel _ _ _ decli))).
+  rw (PCUICProjFieldSort.smash_assumption_context_id _ hlf []) in wfsm. cbn in wfsm.
+  assert (hind : (Σ.1, ind_universes mdecl) ;;;
+      smash_context [] (ind_params mdecl)
+        ,,, expand_lets_ctx (ind_params mdecl) (ind_indices idecl)
+      |- mkApps (tInd ind (abstract_instance (ind_universes mdecl)))
+           (to_extended_list (smash_context [] (ind_params mdecl)
+             ,,, expand_lets_ctx (ind_params mdecl) (ind_indices idecl)))
+         : tSort (ind_sort idecl)).
+  { eapply PCUICValidityCase.type_arity_spine.
+    - eapply (type_Ind _ _ ind _ mdecl idecl); tea.
+      exact (PCUICAbstractInstance.abstract_instance_consistent _ _ (proj1 decli)).
+    - rw (subst_instance_ind_type_id decli) oib.(ind_arity_eq).
+      rewrite <- it_mkProd_or_LetIn_app.
+      assert (esm : smash_context [] (ind_params mdecl ,,, ind_indices idecl)
+        = smash_context [] (ind_params mdecl)
+            ,,, expand_lets_ctx (ind_params mdecl) (ind_indices idecl))
+        by (rw smash_context_app_expand
+              (PCUICProjFieldSort.smash_assumption_context_id _ hlf []); reflexivity).
+      rw -esm.
+      eapply PCUICValidityCase.arity_spine_it_mkProd_or_LetIn_sort.
+      + exact (on_inductive_sort decli).
+      + exact (spine_subst_smash_inv _ wfpi). }
+  rw /ind_predicate_context /=.
+  apply All_local_env_snoc; [exact wfsm|].
+  eapply has_sort_isTypeRel; [|exact hind].
+  exact (ind_relevance_compat oib).
+Qed.
+
+(** The same at every consistent instance, which is the form the source of a
+    match's predicate context takes. *)
+Lemma wf_ind_predicate_context {ind mdecl idecl u} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ ((smash_context [] (ind_params mdecl)
+    ,,, ind_predicate_context ind mdecl idecl)@[u]).
+Proof using wfΣ htel.
+  intros decli cu.
+  eapply (wf_local_subst_instance_decl Σ _ (inductive_mind ind) (InductiveDecl mdecl) u);
+    [exact wfΣ| |exact (wf_ind_predicate_context_gen decli)|exact cu].
+  unshelve eapply declared_inductive_to_gen in decli; tea.
+  exact (proj1 decli).
+Qed.
+
+(** The branch context of a declared constructor is a well formed context
+    over the smashed parameters, as the predicate context is: the arguments
+    of the constructor, with the arities substituted away and the parameters'
+    lets expanded. *)
+Lemma wf_cstr_branch_context_gen {ind k mdecl idecl cdecl} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  wf_local (Σ.1, ind_universes mdecl)
+    (smash_context [] (ind_params mdecl) ,,, cstr_branch_context ind mdecl cdecl).
+Proof using wfΣ hCtorLF.
+  intros declc.
+  pose proof (wfpa := PCUICProjTypeValid.declared_constructor_wf_pars_args declc).
+  assert (hlf : assumption_context cdecl.(cstr_args)) by exact (hCtorLF _ _ _ _ _ declc).
+  (* the arguments with the arities substituted away, still let-free *)
+  set (A := subst_context (inds (inductive_mind ind) (PCUICAbstractInstance.uabs mdecl)
+    (ind_bodies mdecl)) #|ind_params mdecl| (cstr_args cdecl)) in wfpa.
+  assert (hA : assumption_context A)
+    by (apply PCUICCasePredicate.assumption_context_subst_ctx; exact hlf).
+  assert (wfsm : wf_local (Σ.1, ind_universes mdecl)
+    (smash_context [] (ind_params mdecl ,,, A))) by now apply wf_local_smash_context.
+  (* smashing the pair splits as the smashed parameters and the expanded
+     arguments, and smashing the arguments changes nothing *)
+  rw smash_context_app_expand in wfsm.
+  rw (PCUICProjFieldSort.smash_assumption_context_id _ hA []) in wfsm.
+  rw /cstr_branch_context /A. exact wfsm.
+Qed.
+
+(** The same at every consistent instance, which is the form the source of a
+    match's branch context takes. *)
+Lemma wf_cstr_branch_context {ind k mdecl idecl cdecl u} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ ((smash_context [] (ind_params mdecl)
+    ,,, cstr_branch_context ind mdecl cdecl)@[u]).
+Proof using wfΣ hCtorLF.
+  intros declc cu.
+  eapply (wf_local_subst_instance_decl Σ _ (inductive_mind ind) (InductiveDecl mdecl) u);
+    [exact wfΣ| |exact (wf_cstr_branch_context_gen declc)|exact cu].
+  pose proof (decli := declc.p1).
+  unshelve eapply declared_inductive_to_gen in decli; tea.
+  exact (proj1 decli).
+Qed.
+
+(** The parameters and indices of a declared inductive form a well formed
+    context at every consistent instance: the declared type is the telescope
+    over them of the inductive's sort. *)
+Lemma ind_params_indices_wf {ind mdecl idecl u} :
+  declared_inductive Σ ind mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  wf_local Σ ((ind_params mdecl ,,, ind_indices idecl)@[u]).
+Proof using wfΣ.
+  intros hd cu.
+  destruct (PCUICValidityDecl.validity_Ind (Γ := []) localenv_nil hd cu) as (_ & s & hs & _).
+  rw (PCUICIndSpine.ind_type_arity hd) in hs.
+  pose proof (PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local _ [] _ _ hs) as H.
+  rw app_context_nil_l in H. exact H.
+Qed.
+
+(** Two contexts that differ only in binder names, taken at universe
+    instances the comparator accepts, are compared by the universe
+    determinism of normal forms. *)
+Lemma uctx_of_alpha {Ξ Ξ' u u'} :
+  eq_context_upto_names Ξ Ξ' ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ)) u u' ->
+  uctx (global_ext_constraints Σ) Ξ@[u] Ξ'@[u'].
+Proof using Type.
+  intros h hu. induction h as [|d d' Ξ0 Ξ0' r h IH]; [constructor|].
+  constructor; [|exact IH]. destruct r; cbn.
+  - split; [assumption|]. split; [exact tt|]. now apply ueq_subst_instance.
+  - split; [assumption|]. split; cbn; now apply ueq_subst_instance.
+Qed.
+
+(** The normal form of a context is determined up to universes, as those of
+    types and terms are ([deep_type_ueq]). *)
+Corollary deep_context_ueq {Γ Γ' Ξ Ξ' n n'} :
+  uctx (global_ext_constraints Σ) Γ Γ' -> uctx (global_ext_constraints Σ) Ξ Ξ' ->
+  normal_derivation Σ (nj_context Γ Ξ n) -> normal_derivation Σ (nj_context Γ' Ξ' n') ->
+  normal_form_eqb Σ n n' = true.
+Proof using wfΣ.
+  intros hΓ hΞ h h'. exact (normal_derivation_udet _ h _ _ _ hΓ hΞ h').
+Qed.
+
+(** A well-formed context of assumptions normalizes: each type does, by
+    normalization, and the rule for a context reads the normal forms off the
+    declarations one by one. *)
+Lemma deep_context_normalization {Γ} Ξ : assumption_context Ξ -> wf_local Σ (Γ ,,, Ξ) ->
+  ∑ n, normal_derivation Σ (nj_context Γ Ξ n).
+Proof using wfΣ norm.
+  induction Ξ as [|d Ξ IH]; intros ha w.
+  - exists nfNil. constructor.
+  - destruct d as [na [b|] A]; [exfalso; depelim ha|].
+    assert (hat : assumption_context Ξ) by (depelim ha; assumption).
+    pose proof (wp := wf_local_app_l Σ (Γ ,,, Ξ) [_] w).
+    destruct (IH hat wp) as [nΞ DΞ].
+    destruct (All_local_env_tip w) as [_ hj].
+    destruct hj as [_ [s hs] _]. cbn in hs.
+    destruct (deep_type_normalization_in _ _ _ hs.1) as [nA DA].
+    exists (nfCons (nfAssum na.(binder_relevance) nA) nΞ).
+    exact (dn_context_assum Σ Γ Ξ na A s nΞ nA DΞ DA).
+Qed.
+
+Lemma ctxs_rel_length {Δ Δ' Ξ Ξ'} : ctxs_rel Δ Δ' Ξ Ξ' -> #|Ξ| = #|Ξ'|.
+Proof using Type. induction 1; cbn; [reflexivity|f_equal; assumption]. Qed.
+
+(** Instances of one let-free source context whose normal forms agree are
+    related declaration by declaration: each type is an instance of related
+    sources, under the substitutions lifted over the declarations already
+    walked through. *)
+Lemma ctxs_rel_of_sources {Δ Δ' Ξ Ξ' σ σ'} (w : wf_local Σ Δ) (w' : wf_local Σ Δ')
+  (el : #|Ξ| = #|Ξ'|) (hs : Σ ;;; Δ ⊢ σ : Ξ) (hs' : Σ ;;; Δ' ⊢ σ' : Ξ')
+  (hr : clos_sub Σ Δ Δ' σ σ') :
+  forall Θ Θ' nΘ nΘ', assumption_context Θ -> assumption_context Θ' ->
+  wf_local Σ (Δ ,,, inst_context σ Θ) -> wf_local Σ (Δ' ,,, inst_context σ' Θ') ->
+  normal_derivation Σ (nj_context Ξ Θ nΘ) ->
+  normal_derivation Σ (nj_context Ξ' Θ' nΘ') ->
+  normal_form_eqb Σ nΘ nΘ' = true ->
+  ctxs_rel Δ Δ' (inst_context σ Θ) (inst_context σ' Θ').
+Proof using wfΣ.
+  (* [assumption_context] is in [Prop], so its inversions happen in [Prop] *)
+  intro Θ. induction Θ as [|d Θ IH]; intros Θ' nΘ nΘ' hΘ hΘ' wx wx' D D' e.
+  - rw (context_nil_right D eq_refl) in e.
+    destruct Θ' as [|d' Θ0']; [constructor|].
+    destruct d' as [na' [b'|] A']; [exfalso; depelim hΘ'|].
+    destruct (context_assum_right D') as (? & ? & ? & -> & _). discriminate e.
+  - destruct d as [na [b|] A]; [exfalso; depelim hΘ|].
+    assert (hΘt : assumption_context Θ) by (depelim hΘ; assumption).
+    destruct (context_assum_right D) as (nA & nΘ0 & s & -> & DΘ & DA).
+    destruct Θ' as [|d' Θ0']; [rw (context_nil_right D' eq_refl) in e; discriminate e|].
+    destruct d' as [na' [b'|] A']; [exfalso; depelim hΘ'|].
+    assert (hΘt' : assumption_context Θ0') by (depelim hΘ'; assumption).
+    destruct (context_assum_right D') as (nA' & nΘ0' & s' & -> & DΘ' & DA').
+    cbn [normal_form_eqb] in e. move/andP: e => [/andP [er eA] eΘ]. apply eqb_eq in er.
+    rw !PCUICInstConv.inst_context_snoc in wx, wx' |- *.
+    pose proof (wp := wf_local_app_l Σ _ [_] wx).
+    pose proof (wp' := wf_local_app_l Σ _ [_] wx').
+    pose proof (hIH := IH _ _ _ hΘt hΘt' wp wp' DΘ DΘ' eΘ).
+    pose proof (eΘl := eq_trans (eq_sym (PCUICInstConv.inst_context_length _ _))
+      (eq_trans (ctxs_rel_length hIH) (PCUICInstConv.inst_context_length _ _))).
+    cbn. constructor; [exact hIH|exact er|].
+    assert (elx : #|Ξ ,,, Θ| = #|Ξ' ,,, Θ0'|) by (rw !app_context_length; lia).
+    refine (cr_clos Σ _ _ (Ξ ,,, Θ) (Ξ' ,,, Θ0') _ _ (⇑^#|Θ| σ) (⇑^#|Θ0'| σ') elx
+      (nfr_type Σ _ _ _ _ _ _ _ _ DA DA' eA)
+      (PCUICInstConv.well_subst_ext Σ _ _ _ _ (well_subst_app_up wp hs) up_Upn)
+      (PCUICInstConv.well_subst_ext Σ _ _ _ _ (well_subst_app_up wp' hs') up_Upn) _).
+    intro x. rw -(@up_Upn #|Θ| σ x) -(@up_Upn #|Θ0'| σ' x).
+    exact (eq_rect _ (fun k => clos_rel Σ _ _ (up #|Θ| σ x) (up k σ' x))
+      (clos_sub_up_ctx (PCUICInstConv.inst_context_length _ _)
+        (eq_trans (PCUICInstConv.inst_context_length _ _) (eq_sym eΘl)) wp wp' hr x) _ eΘl).
+Qed.
+
+(** The predicate contexts of two related matches are related: each is the
+    declared predicate context, at a universe instance the comparator
+    accepts and at its own parameters, so the two are instances of sources
+    whose normal forms agree. *)
+
+
+Lemma case_pred_ctxs_rel {Δ Δ' ci mdecl idecl p p'}
+  (w : wf_local Σ Δ) (w' : wf_local Σ Δ')
+  (hd : declared_inductive Σ ci.(ci_ind) mdecl idecl)
+  (cu : consistent_instance_ext Σ (ind_universes mdecl) p.(puinst))
+  (cu' : consistent_instance_ext Σ (ind_universes mdecl) p'.(puinst))
+  (hcmp : cmp_universe_instance (eq_universe (global_ext_constraints Σ))
+            p.(puinst) p'.(puinst))
+  (ha : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl))
+  (ha' : eq_context_upto_names p'.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl))
+  (hs : Σ ;;; Δ ⊢ (List.rev p.(pparams) ⋅n ids)
+          : (smash_context [] (ind_params mdecl))@[p.(puinst)])
+  (hs' : Σ ;;; Δ' ⊢ (List.rev p'.(pparams) ⋅n ids)
+          : (smash_context [] (ind_params mdecl))@[p'.(puinst)])
+  (hr : clos_sub Σ Δ Δ' (List.rev p.(pparams) ⋅n ids) (List.rev p'.(pparams) ⋅n ids))
+  (wp : wf_local Σ (Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p))
+  (wp' : wf_local Σ (Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p')) :
+  ctxs_rel Δ Δ' (case_predicate_context ci.(ci_ind) mdecl idecl p)
+                (case_predicate_context ci.(ci_ind) mdecl idecl p').
+Proof using wfΣ norm htel.
+  (* each side is its own [pcontext], instantiated by its own parameters *)
+  rw (PCUICRenameTyp.case_predicate_context_eq ha) (PCUICRenameTyp.case_predicate_context_eq ha')
+    in wp, wp' |- *.
+  rw /inst_case_predicate_context /inst_case_context !PCUICInstConv.subst_context0_inst_context
+    in wp, wp' |- *.
+  assert (hsym : forall Ξ Ξ' : context, eq_context_upto_names Ξ Ξ' -> eq_context_upto_names Ξ' Ξ).
+  { intros Ξ Ξ' hx. apply All2_sym. eapply All2_impl; [exact hx|].
+    intros d d' rr. destruct rr; constructor; now symmetry. }
+  assert (hrefl : forall Ξ : context, eq_context_upto_names Ξ Ξ).
+  { intro Ξ. induction Ξ as [|d Ξ0 IH]; [constructor|].
+    constructor; [destruct d as [na [b|] A]; constructor; reflexivity|exact IH]. }
+  (* the declared predicate context is let-free, hence so is each [pcontext] *)
+  assert (hlf : assumption_context (ind_indices idecl))
+    by exact (fst (assumption_context_app _ _ (htel _ _ _ hd))).
+  assert (hipc : assumption_context (ind_predicate_context ci mdecl idecl)).
+  { rw /ind_predicate_context /=. constructor. rw /expand_lets_ctx /expand_lets_k_ctx.
+    repeat (apply assumption_context_fold
+            || apply PCUICCasePredicate.assumption_context_subst_ctx); exact hlf. }
+  (* the source is well formed at the match's own binder names *)
+  assert (hwfs : forall q, eq_context_upto_names q.(pcontext) (ind_predicate_context ci mdecl idecl) ->
+    consistent_instance_ext Σ (ind_universes mdecl) q.(puinst) ->
+    wf_local Σ ((smash_context [] (ind_params mdecl))@[q.(puinst)] ,,, q.(pcontext)@[q.(puinst)])).
+  { intros q hq cq. pose proof (hw := wf_ind_predicate_context hd cq).
+    rw PCUICUnivSubstitutionConv.subst_instance_app_ctx in hw.
+    eapply wf_local_alpha; [|exact hw].
+    apply All2_app; [apply eq_context_upto_names_subst_instance; exact (hsym _ _ hq)|apply hrefl]. }
+  destruct (deep_context_normalization _
+    (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha) hipc))
+    (hwfs p ha cu)) as [n1 D1].
+  destruct (deep_context_normalization _
+    (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha') hipc))
+    (hwfs p' ha' cu')) as [n2 D2].
+  refine (ctxs_rel_of_sources w w' _ hs hs' hr _ _ _ _ _ _ wp wp' D1 D2 _).
+  - len.
+  - exact (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha) hipc)).
+  - exact (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha') hipc)).
+  (* the two sources differ only in names and in the universe instance *)
+  - refine (deep_context_ueq (uctx_subst_instance _ _ hcmp) _ D1 D2).
+    apply uctx_of_alpha; [|exact hcmp].
+    eapply All2_trans; [|exact ha|exact (hsym _ _ ha')].
+    intros x y z r1 r2. destruct r1; depelim r2; constructor; etransitivity; eassumption.
+Qed.
+
+(** The branch contexts of two related matches are related, by the argument
+    that relates their predicate contexts: each is the declared constructor's
+    branch context, at a universe instance the comparator accepts and at its
+    own parameters, so the two are instances of sources whose normal forms
+    agree. *)
+Lemma case_branch_ctxs_rel {Δ Δ' ind k mdecl idecl cdecl p p' br br'}
+  (w : wf_local Σ Δ) (w' : wf_local Σ Δ')
+  (hd : declared_constructor Σ (ind, k) mdecl idecl cdecl)
+  (cu : consistent_instance_ext Σ (ind_universes mdecl) p.(puinst))
+  (cu' : consistent_instance_ext Σ (ind_universes mdecl) p'.(puinst))
+  (hcmp : cmp_universe_instance (eq_universe (global_ext_constraints Σ))
+            p.(puinst) p'.(puinst))
+  (ha : eq_context_upto_names br.(bcontext) (cstr_branch_context ind mdecl cdecl))
+  (ha' : eq_context_upto_names br'.(bcontext) (cstr_branch_context ind mdecl cdecl))
+  (hs : Σ ;;; Δ ⊢ (List.rev p.(pparams) ⋅n ids)
+          : (smash_context [] (ind_params mdecl))@[p.(puinst)])
+  (hs' : Σ ;;; Δ' ⊢ (List.rev p'.(pparams) ⋅n ids)
+          : (smash_context [] (ind_params mdecl))@[p'.(puinst)])
+  (hr : clos_sub Σ Δ Δ' (List.rev p.(pparams) ⋅n ids) (List.rev p'.(pparams) ⋅n ids))
+  (wb : wf_local Σ (Δ ,,, case_branch_context ind mdecl p (forget_types br.(bcontext)) cdecl))
+  (wb' : wf_local Σ (Δ' ,,, case_branch_context ind mdecl p' (forget_types br'.(bcontext)) cdecl)) :
+  ctxs_rel Δ Δ' (case_branch_context ind mdecl p (forget_types br.(bcontext)) cdecl)
+                (case_branch_context ind mdecl p' (forget_types br'.(bcontext)) cdecl).
+Proof using wfΣ norm hCtorLF.
+  (* each side is its own [bcontext], instantiated by its own parameters *)
+  rw (PCUICRenameTyp.case_branch_context_eq (p := p) ha)
+     (PCUICRenameTyp.case_branch_context_eq (p := p') ha') in wb, wb' |- *.
+  rw /inst_case_branch_context /inst_case_context !PCUICInstConv.subst_context0_inst_context
+    in wb, wb' |- *.
+  assert (hsym : forall Ξ Ξ' : context, eq_context_upto_names Ξ Ξ' -> eq_context_upto_names Ξ' Ξ).
+  { intros Ξ Ξ' hx. apply All2_sym. eapply All2_impl; [exact hx|].
+    intros d d' rr. destruct rr; constructor; now symmetry. }
+  assert (hrefl : forall Ξ : context, eq_context_upto_names Ξ Ξ).
+  { intro Ξ. induction Ξ as [|d Ξ0 IH]; [constructor|].
+    constructor; [destruct d as [na [b|] A]; constructor; reflexivity|exact IH]. }
+  (* the constructor arguments are let-free, hence so is each [bcontext] *)
+  assert (hlf : assumption_context cdecl.(cstr_args)) by exact (hCtorLF _ _ _ _ _ hd).
+  assert (hcbc : assumption_context (cstr_branch_context ind mdecl cdecl)).
+  { rw /cstr_branch_context /expand_lets_ctx /expand_lets_k_ctx.
+    repeat (apply assumption_context_fold
+            || apply PCUICCasePredicate.assumption_context_subst_ctx); exact hlf. }
+  (* the source is well formed at the match's own binder names *)
+  assert (hwfs : forall (c : context) (u : Instance.t),
+    eq_context_upto_names c (cstr_branch_context ind mdecl cdecl) ->
+    consistent_instance_ext Σ (ind_universes mdecl) u ->
+    wf_local Σ ((smash_context [] (ind_params mdecl))@[u] ,,, c@[u])).
+  { intros c u hq cq. pose proof (hw := wf_cstr_branch_context hd cq).
+    rw PCUICUnivSubstitutionConv.subst_instance_app_ctx in hw.
+    eapply wf_local_alpha; [|exact hw].
+    apply All2_app; [apply eq_context_upto_names_subst_instance; exact (hsym _ _ hq)|apply hrefl]. }
+  destruct (deep_context_normalization _
+    (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha) hcbc))
+    (hwfs _ _ ha cu)) as [n1 D1].
+  destruct (deep_context_normalization _
+    (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha') hcbc))
+    (hwfs _ _ ha' cu')) as [n2 D2].
+  refine (ctxs_rel_of_sources w w' _ hs hs' hr _ _ _ _ _ _ wb wb' D1 D2 _).
+  - len.
+  - exact (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha) hcbc)).
+  - exact (assumption_context_subst_instance _ (assumption_context_alpha (hsym _ _ ha') hcbc)).
+  (* the two sources differ only in names and in the universe instance *)
+  - refine (deep_context_ueq (uctx_subst_instance _ _ hcmp) _ D1 D2).
+    apply uctx_of_alpha; [|exact hcmp].
+    eapply All2_trans; [|exact ha|exact (hsym _ _ ha')].
+    intros x y z r1 r2. destruct r1; depelim r2; constructor; etransitivity; eassumption.
+Qed.
+
+(** Two closed terms that are equal up to universes, typed in the empty
+    context at types that are equal up to universes, are related closures in
+    any two contexts: their normal forms agree by universe determinism, and
+    the identity substitution out of the empty context is related to itself.
+    This is the argument of [const_clos], for an arbitrary closed head; the
+    spine of a branch needs it at [tInd] and at [tConstruct]. *)
+Lemma clos_rel_of_closed_ueq {Δ Δ' g g' A A' sg sg'} :
+  wf_local Σ Δ -> wf_local Σ Δ' ->
+  typing Σ [] g A -> typing Σ [] A (tSort sg) ->
+  typing Σ [] g' A' -> typing Σ [] A' (tSort sg') ->
+  ueq (global_ext_constraints Σ) g g' ->
+  ueq (global_ext_constraints Σ) A A' ->
+  clos_rel Σ Δ Δ' g g'.
+Proof using wfΣ norm.
+  intros w w' hg hA hg' hA' eg eA.
+  destruct (deep_normalization_in [] _ _ _ hg hA) as (nA & n & D).
+  destruct (deep_normalization_in [] _ _ _ hg' hA') as (nA' & n' & D').
+  destruct (deep_normal_ueq (uctx_refl _ []) eg eA D D') as (en & eAn & es).
+  destruct (Sort.is_prop sg) eqn:pp.
+  - apply cr_proof.
+    + destruct sg; try discriminate pp.
+      exists A. split; [exact (weaken_ctx Δ w hg)|exact (weaken_ctx Δ w hA)].
+    + destruct sg; try discriminate pp. pose proof (normal_sort_eqb_prop_l es) as ->.
+      exists A'. split; [exact (weaken_ctx Δ' w' hg')|exact (weaken_ctx Δ' w' hA')].
+  - assert (pp' : Sort.is_prop sg' = false).
+    { destruct (Sort.is_prop sg') eqn:q; [|reflexivity]. destruct sg'; try discriminate q.
+      pose proof (normal_sort_eqb_prop_r es) as ->. discriminate pp. }
+    pose proof (cr_clos Σ Δ Δ' [] [] _ _ ids ids eq_refl
+      (nfr_term Σ _ _ _ _ _ _ _ _ _ _ _ _ pp pp' D D' en eAn)
+      (well_subst_nil w) (well_subst_nil w') (clos_sub_ids Σ Δ Δ')) as h.
+    now rw !subst_ids in h.
+Qed.
+
+Lemma clos_list_of_All2 {Δ Δ' l l'} :
+  All2 (clos_rel Σ Δ Δ') l l' -> clos_list Σ Δ Δ' l l'.
+Proof using Type.
+  induction 1; constructor; assumption.
+Qed.
+
+(** The two inductive substitutions of a declared block, at universe
+    instances the comparator accepts, are related pointwise: each entry is
+    the same [tInd] at the two instances, closed and typed in the empty
+    context. *)
+Lemma inds_clos {Δ Δ' mind mdecl u u'} :
+  wf_local Σ Δ -> wf_local Σ Δ' ->
+  declared_minductive Σ mind mdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ)) u u' ->
+  clos_list Σ Δ Δ' (inds mind u (ind_bodies mdecl)) (inds mind u' (ind_bodies mdecl)).
+Proof using wfΣ norm.
+  intros w w' hd cu cu' hcmp.
+  apply clos_list_of_All2.
+  apply All2_from_nth_error; [rw !inds_length; reflexivity|].
+  intros n x y hn e e'.
+  rw inds_length in hn.
+  rw (PCUICTypeShape.nth_error_inds (mind := mind) (u := u)
+        (bodies := ind_bodies mdecl) (n := n) hn) in e.
+  rw (PCUICTypeShape.nth_error_inds (mind := mind) (u := u')
+        (bodies := ind_bodies mdecl) (n := n) hn) in e'.
+  injection e as <-. injection e' as <-.
+  set (j := #|ind_bodies mdecl| - S n).
+  destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:ej.
+  2:{ exfalso. apply nth_error_None in ej. rw /j in ej. lia. }
+  assert (di : declared_inductive Σ (mkInd mind j) mdecl idecl) by (split; [exact hd|exact ej]).
+  destruct (PCUICValidityDecl.validity_Ind (Γ := []) localenv_nil di cu) as (_ & sg & hsg & _).
+  destruct (PCUICValidityDecl.validity_Ind (Γ := []) localenv_nil di cu') as (_ & sg' & hsg' & _).
+  refine (clos_rel_of_closed_ueq w w'
+    (type_Ind Σ [] (mkInd mind j) u mdecl idecl localenv_nil di cu) hsg
+    (type_Ind Σ [] (mkInd mind j) u' mdecl idecl localenv_nil di cu') hsg' _ _).
+  - constructor. exact hcmp.
+  - now apply ueq_subst_instance.
+Qed.
+
+Lemma All2_of_clos_list {Δ Δ' l l'} :
+  clos_list Σ Δ Δ' l l' -> All2 (clos_rel Σ Δ Δ') l l'.
+Proof using Type.
+  induction 1; constructor; assumption.
+Qed.
+
+(** The identity part of a substitution is related to itself. *)
+Lemma clos_list_idsn {Δ Δ' n} : clos_list Σ Δ Δ' (idsn n) (idsn n).
+Proof using Type.
+  apply clos_list_of_All2, All2_from_nth_error; [reflexivity|].
+  intros j x y hj e e'. rw idsn_length in hj.
+  rw (nth_error_idsn_Some _ _ hj) in e, e'.
+  injection e as <-. injection e' as <-. apply cr_rel.
+Qed.
+
+(** The substitution that instantiates a constructor's declared indices in a
+    branch context: the branch's own variables, the lifted parameters of the
+    two matches, and the inductive substitution at the two instances. *)
+Lemma branch_index_subst_clos {Δ Δ' Ξ Ξ' ind mdecl cdecl p p'} :
+  wf_local Σ (Δ ,,, Ξ) -> wf_local Σ (Δ' ,,, Ξ') ->
+  #|Ξ| = #|cstr_args cdecl| -> #|Ξ'| = #|cstr_args cdecl| ->
+  declared_minductive Σ (inductive_mind ind) mdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) p.(puinst) ->
+  consistent_instance_ext Σ (ind_universes mdecl) p'.(puinst) ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ))
+    p.(puinst) p'.(puinst) ->
+  clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ->
+  clos_list Σ (Δ ,,, Ξ) (Δ' ,,, Ξ')
+    (branch_index_subst ind mdecl cdecl p) (branch_index_subst ind mdecl cdecl p').
+Proof using wfΣ norm.
+  intros wΞ wΞ' eΞ eΞ' hd cu cu' hcmp hpars.
+  assert (el : #|Ξ| = #|Ξ'|) by (rw eΞ eΞ'; reflexivity).
+  rw /branch_index_subst.
+  apply clos_list_of_All2, All2_app; [apply All2_app|].
+  - exact (All2_of_clos_list clos_list_idsn).
+  - apply All2_rev, All2_map.
+    eapply All2_impl; [exact (All2_of_clos_list hpars)|].
+    intros a a' h.
+    pose proof (hl := clos_rel_lift_ctx Ξ Ξ' el wΞ wΞ' h).
+    rw -el in hl. rw -eΞ. exact hl.
+  - exact (All2_of_clos_list (inds_clos wΞ wΞ' hd cu cu' hcmp)).
+Qed.
+
+Lemma clos_rel_mkApps {Δ Δ' f f' l l'} :
+  clos_rel Σ Δ Δ' f f' -> clos_list Σ Δ Δ' l l' ->
+  clos_rel Σ Δ Δ' (mkApps f l) (mkApps f' l').
+Proof using Type.
+  intros hf hl. pose proof (h := All2_of_clos_list hl). clear hl.
+  revert f f' hf.
+  induction h as [|a a' l l' ha h IH]; intros f f' hf; [exact hf|].
+  cbn. apply IH. apply cr_app; assumption.
+Qed.
+
+(** A list of variables is related to itself. *)
+Lemma clos_list_of_rels {Δ Δ' l} :
+  (forall t, In t l -> exists n, t = tRel n) -> clos_list Σ Δ Δ' l l.
+Proof using Type.
+  induction l as [|t l IH]; intro h; [constructor|].
+  constructor.
+  - destruct t;
+      try (exfalso; destruct (h _ (or_introl eq_refl)) as [nx hx]; discriminate hx).
+    apply cr_rel.
+  - apply IH. intros x hx. exact (h x (or_intror hx)).
+Qed.
+
+(** The constructor application a branch type ends in: the constructor at
+    the two universe instances, applied to the lifted parameters of the two
+    matches and to the branch's own variables. *)
+Lemma branch_ctor_clos {Δ Δ' Ξ Ξ' ind k mdecl idecl cdecl p p'} :
+  wf_local Σ (Δ ,,, Ξ) -> wf_local Σ (Δ' ,,, Ξ') ->
+  #|Ξ| = #|cstr_args cdecl| -> #|Ξ'| = #|cstr_args cdecl| ->
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) p.(puinst) ->
+  consistent_instance_ext Σ (ind_universes mdecl) p'.(puinst) ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ))
+    p.(puinst) p'.(puinst) ->
+  clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ->
+  clos_rel Σ (Δ ,,, Ξ) (Δ' ,,, Ξ')
+    (branch_ctor ind k cdecl p) (branch_ctor ind k cdecl p').
+Proof using wfΣ norm.
+  intros wΞ wΞ' eΞ eΞ' declc cu cu' hcmp hpars.
+  assert (el : #|Ξ| = #|Ξ'|) by (rw eΞ eΞ'; reflexivity).
+  (* the two declared constructor types are equal up to universes *)
+  assert (eind : All2 (ueq (global_ext_constraints Σ))
+    (inds (inductive_mind ind) p.(puinst) (ind_bodies mdecl))
+    (inds (inductive_mind ind) p'.(puinst) (ind_bodies mdecl))).
+  { apply All2_from_nth_error; [rw !inds_length; reflexivity|].
+    intros n x y hn e e'. rw inds_length in hn.
+    rw (PCUICTypeShape.nth_error_inds (mind := inductive_mind ind) (u := p.(puinst))
+          (bodies := ind_bodies mdecl) (n := n) hn) in e.
+    rw (PCUICTypeShape.nth_error_inds (mind := inductive_mind ind) (u := p'.(puinst))
+          (bodies := ind_bodies mdecl) (n := n) hn) in e'.
+    injection e as <-. injection e' as <-. constructor. exact hcmp. }
+  assert (ect : ueq (global_ext_constraints Σ)
+    (type_of_constructor mdecl cdecl (ind, k) p.(puinst))
+    (type_of_constructor mdecl cdecl (ind, k) p'.(puinst))).
+  { rw /type_of_constructor. apply ueq_subst; [exact eind|].
+    now apply ueq_subst_instance. }
+  destruct (PCUICValidityCtor.validity_Construct (Γ := []) localenv_nil declc cu)
+    as (_ & sg & hsg & _).
+  destruct (PCUICValidityCtor.validity_Construct (Γ := []) localenv_nil declc cu')
+    as (_ & sg' & hsg' & _).
+  rw /branch_ctor. apply clos_rel_mkApps.
+  - refine (clos_rel_of_closed_ueq wΞ wΞ'
+      (type_Construct Σ [] ind k p.(puinst) mdecl idecl cdecl localenv_nil declc cu) hsg
+      (type_Construct Σ [] ind k p'.(puinst) mdecl idecl cdecl localenv_nil declc cu') hsg'
+      _ ect).
+    constructor. exact hcmp.
+  - apply clos_list_of_All2, All2_app.
+    + apply All2_map. eapply All2_impl; [exact (All2_of_clos_list hpars)|].
+      intros a a' h.
+      pose proof (hl := clos_rel_lift_ctx Ξ Ξ' el wΞ wΞ' h).
+      rw -el in hl. rw -eΞ. exact hl.
+    + apply All2_of_clos_list, clos_list_of_rels.
+      intros t ht.
+      pose proof (hs := to_extended_list_lift_above (cstr_args cdecl)).
+      rw Forall_forall in hs. destruct (hs t ht) as [n [hn _]]. exists n. exact hn.
+Qed.
+
+(** The bodies of two related branches, in the contexts the branch rule
+    computes. The relation carries them in the syntactic contexts
+    [inst_case_branch_context], which the alpha conditions identify with the
+    computed ones. *)
+Lemma case_branch_body_rel {Δ Δ' ind mdecl cdecl p p' br br'}
+  (ha : eq_context_upto_names br.(bcontext) (cstr_branch_context ind mdecl cdecl))
+  (ha' : eq_context_upto_names br'.(bcontext) (cstr_branch_context ind mdecl cdecl))
+  (hb : clos_rel Σ (Δ ,,, inst_case_branch_context p br)
+          (Δ' ,,, inst_case_branch_context p' br') br.(bbody) br'.(bbody)) :
+  clos_rel Σ (Δ ,,, case_branch_context ind mdecl p (forget_types br.(bcontext)) cdecl)
+             (Δ' ,,, case_branch_context ind mdecl p' (forget_types br'.(bcontext)) cdecl)
+             br.(bbody) br'.(bbody).
+Proof using Type.
+  rw (PCUICRenameTyp.case_branch_context_eq (p := p) ha)
+     (PCUICRenameTyp.case_branch_context_eq (p := p') ha').
+  exact hb.
+Qed.
+
+(** A lifted lambda telescope over a let-free context, applied to a spine of
+    it, weak-head reduces to the substituted body. This is the shape of a
+    branch type: the predicate term lifted over the branch context, applied
+    to the indices and the constructor application. *)
+Lemma lifted_telescope_whred {Γ Ξ B Sr m args σ} :
+  assumption_context Ξ ->
+  spine_subst (Σ := Σ) Γ args σ (lift_context m 0 Ξ) ->
+  Σ ;;; Γ ,,, lift_context m 0 Ξ |- lift m #|Ξ| B : tSort Sr ->
+  whred Σ Γ (mkApps (lift0 m (it_mkLambda_or_LetIn Ξ B)) args)
+    (subst0 σ (lift m #|Ξ| B)).
+Proof using wfΣ.
+  intros ha sp hB.
+  rw lift_it_mkLambda_or_LetIn Nat.add_0_r.
+  refine ((beta_telescope sp _ hB).2).2.
+  apply assumption_context_fold; exact ha.
+Qed.
+
 (** Instances of mutual fixpoints whose sources have equal normal forms are
     related: the types are instances of related sources, and so are the
     bodies, under the lifted substitutions. *)
@@ -1834,8 +2679,10 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   destruct hh as [sa sb esab|naa naa' Aa Aa' Ba Ba' era hcAa hcBa|N N' hN
                  |Ξ Ξ' v0 v0' σ σ' hv hv' hn el hs hs' hr hwv].
   1-2: exfalso; solve_discr.
-  1:{ exfalso. destruct (neutral_rel_atom hN) as [ei _].
-      rw eW atom_head_mkApps in ei. discriminate ei. }
+  1:{ exfalso. destruct (neutral_rel_head hN) as [[ei _]|[[ei _]|[ei _]]].
+      - rw eW atom_head_mkApps in ei. discriminate ei.
+      - rw eW case_headed_mkApps in ei. discriminate ei.
+      - rw eW fix_headed_mkApps in ei. discriminate ei. }
   (* the left source is a cofixpoint applied *)
   assert (ev0 : ∑ mfix0 args0, (v0 = mkApps (tCoFix mfix0 idx) args0) ×
     (mfix = map (map_def (inst σ) (inst (up #|mfix0| σ))) mfix0) × (args = map (inst σ) args0)).
@@ -2012,8 +2859,10 @@ Proof using wfΣ norm hInj gaps htel hHead hirr.
   destruct hh as [sa sb esab|naa naa' Aa Aa' Ba Ba' era hcAa hcBa|N N' hN
                  |Ξ Ξ' v0 v0' σ σ' hv hv' hn el hs hs' hr hwv].
   1-2: exfalso; solve_discr.
-  1:{ exfalso. destruct (neutral_rel_atom hN) as [ei _].
-      rw eW atom_head_mkApps in ei. discriminate ei. }
+  1:{ exfalso. destruct (neutral_rel_head hN) as [[ei _]|[[ei _]|[ei _]]].
+      - rw eW atom_head_mkApps in ei. discriminate ei.
+      - rw eW case_headed_mkApps in ei. discriminate ei.
+      - rw eW fix_headed_mkApps in ei. discriminate ei. }
   assert (ev0 : ∑ args0, (v0 = mkApps (tInd i u) args0) × (args = map (inst σ) args0)).
   { destruct hv as [hd|hne ev].
     - destruct hd as [i0 u0 a0|i0 k0 u0 a0|mf0 id0 a0]; rw inst_mkApps in eW; cbn in eW;
@@ -2129,8 +2978,11 @@ Lemma neutral_rel_clos {Δ Δ' N N' T T'} :
   typing Σ Δ N T -> typing Σ Δ' N' T' -> clos_rel Σ Δ Δ' N N'.
 Proof using wfΣ norm.
   intros w w' h. revert T T'.
-  induction h as [i|c u u' decl hd hbody eu|c u u' decl a a' hd hbody eu pr ha|f f' a a' hf IH hnc ha
-                 |p c c' hc IH]; intros T T' ht ht'.
+  induction h as [i|c u u' decl hd hbody eu|c u u' decl a a' hd hbody eu pr ha|f f' a a' hf IH hnc hnfa ha
+                 |p c c' hc IH
+                 |ci p p' c c' brs brs' htc0 htc1 hpars hinds eu ernames wp wp' hret hbrs hrelv
+                  [Tc htc] [Tc' htc'] hsc IH
+                 |mfix mfix' idx fargs fargs' hm hfargs wfx wfx' hwne hwne' [Tf htf] [Tf' htf']]; intros T T' ht ht'.
   - apply cr_rel.
   - destruct (inversion_Const_consistent ht) as (d1 & hd1 & cu).
     destruct (inversion_Const_consistent ht') as (d2 & hd2 & cu').
@@ -2148,6 +3000,10 @@ Proof using wfΣ norm.
   - destruct (PCUICIotaTyping.inversion_Proj ht) as (u & md & id & cd & pd & args & _ & hc0 & _).
     destruct (PCUICIotaTyping.inversion_Proj ht') as (u' & md' & id' & cd' & pd' & args' & _ & hc0' & _).
     exact (cr_proj _ _ _ _ _ _ (IH _ _ hc0 hc0')).
+  - exact (cr_case Σ Δ Δ' ci p p' c c' brs brs' htc0 htc1 hpars hinds eu ernames wp wp' hret
+      (IH _ _ htc htc') hbrs).
+  - (* a stuck fixpoint: the block and the spine are both related *)
+    exact (clos_rel_mkApps (cr_fix Σ Δ Δ' mfix mfix' idx hm) hfargs).
 Qed.
 
 
@@ -2168,6 +3024,53 @@ Proof using Type.
   - intros x decl e. apply hu. unfold app_context. rw nth_error_app_lt; [exact (nth_error_Some_length e)|exact e].
 Qed.
 
+(** The parameters of a match, as a typed substitution for the declared
+    parameter context. This is the one hypothesis [case_pred_ctxs_rel] and
+    [case_branch_ctxs_rel] ask their caller for; the [ind_inst] side
+    condition gives a spine over the parameters and the indices together,
+    whose parameter prefix this splits off. *)
+Lemma case_params_subst_typed {Γ ci mdecl idecl p ps indices} :
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  wf_local Σ Γ ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl indices
+    (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+  Σ ;;; Γ ⊢ (List.rev p.(pparams) ⋅n ids)
+    : (smash_context [] (ind_params mdecl))@[p.(puinst)].
+Proof using wfΣ norm.
+  intros hass hd w hside.
+  pose proof (hs0 := hside). destruct hs0 as [_ wfpred cu _ _ _ _ indinst _ _ _].
+  destruct (assumption_context_app _ _ hass) as [hassi hassp].
+  pose proof (wfΞ := ind_params_indices_wf hd cu).
+  assert (hass' : assumption_context ((ind_params mdecl ,,, ind_indices idecl)@[puinst p]))
+    by (apply assumption_context_subst_instance; exact hass).
+  assert (wfΓΞ : wf_local Σ (Γ ,,, (ind_params mdecl ,,, ind_indices idecl)@[puinst p]))
+    by (apply weaken_wf_local; assumption).
+  destruct (PCUICCasePredicate.ctx_inst_spine_subst wfΓΞ indinst) as [s sp].
+  destruct sp as [_ _ hcs hsub].
+  pose proof (es := PCUICChainProdInj.context_subst_assumption_rev hass' hcs).
+  rw PCUICUnivSubstitutionConv.subst_instance_app_ctx in hsub.
+  destruct (subslet_app_inv hsub) as [hpar _].
+  (* the spine runs over the parameters and the indices; keep the prefix *)
+  assert (eli : #|indices| = #|ind_indices idecl|).
+  { pose proof (hl := PCUICChainProdInj.ctx_inst_length indinst).
+    len in hl.
+    pose proof (hnp := onNpars (PCUICWeakeningEnvTyp.on_declared_inductive hd).1).
+    pose proof (e1 := PCUICChainProdInj.assumption_context_len hassp).
+    pose proof (e2 := PCUICChainProdInj.assumption_context_len hassi).
+    rw (proj1 wfpred) in hl.
+    rw context_assumptions_rev context_assumptions_subst_instance
+       !context_assumptions_app in hl. lia. }
+  assert (eskip : skipn #|(ind_indices idecl)@[puinst p]| s = List.rev (pparams p)).
+  { rw es List.rev_app_distr subst_instance_length -eli -(List.length_rev indices).
+    apply skipn_all_app. }
+  rw eskip in hpar.
+  (* the parameters are let-free, so smashing them changes nothing *)
+  rw (PCUICProjFieldSort.smash_assumption_context_id _ hassp []).
+  pose proof (hw := subslet_well_subst (Δ := []) hpar w).
+  exact (well_subst_app_inv (Γ := Γ) (PCUICInstConv.well_subst_ext _ _ _ _ _ hw (Upn_0 _))).
+Qed.
+
 (** The instances of the projection context, and of the field type in it. *)
 Lemma proj_field_typing {p mdecl idecl cdecl pdecl u} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -2186,6 +3089,542 @@ Qed.
 
 (** The substitution of the projection context by a scrutinee and its
     parameters is typed. *)
+(** Two instances of one source under related substitutions are related
+    closures: the sources are equal up to universes in contexts that are, so
+    their normal forms agree by universe determinism, and
+    [clos_rel_of_normal] transports them along the two substitutions. This
+    is the term form of the recipe [ctxs_rel_of_sources] uses at a context. *)
+Lemma clos_rel_of_ueq_sources {Δ Δ' Ξ Ξ' σ σ' a a' A A'} :
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Ξ| = #|Ξ'| ->
+  Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' -> clos_sub Σ Δ Δ' σ σ' ->
+  uctx (global_ext_constraints Σ) Ξ Ξ' ->
+  typing Σ Ξ a A -> typing Σ Ξ' a' A' ->
+  ueq (global_ext_constraints Σ) a a' ->
+  ueq (global_ext_constraints Σ) A A' ->
+  clos_rel Σ Δ Δ' a.[σ] a'.[σ'].
+Proof using wfΣ norm.
+  intros w w' el hs hs' hr hΞ ha ha' ea eA.
+  destruct (PCUICValidityFull.validity_sort_full ha) as [sA hA].
+  destruct (PCUICValidityFull.validity_sort_full ha') as [sA' hA'].
+  destruct (deep_normalization_in Ξ _ _ _ ha hA) as (nA & n & D).
+  destruct (deep_normalization_in Ξ' _ _ _ ha' hA') as (nA' & n' & D').
+  destruct (deep_normal_ueq hΞ ea eA D D') as (en & eAn & _).
+  exact (clos_rel_of_normal w w' el hs hs' hr D D' en eAn).
+Qed.
+
+(** The declared indices of a constructor, at two universe instances the
+    comparator accepts and under two related substitutions of the
+    constructor's own context, are related pointwise. Each index is typed in
+    that context by the [on_cindices] field of [on_constructor]; this is the
+    closure form of [PCUICChainProdInj.cstr_indices_conv]. *)
+Lemma cstr_indices_clos {Δ Δ' ind k mdecl idecl cdecl u u' s0 s1} :
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ)) u u' ->
+  wf_local Σ Δ -> wf_local Σ Δ' ->
+  subslet Σ Δ s0 ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+    ,,, cstr_args cdecl)@[u]) ->
+  subslet Σ Δ' s1 ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+    ,,, cstr_args cdecl)@[u']) ->
+  clos_list Σ Δ Δ' s0 s1 ->
+  clos_list Σ Δ Δ'
+    (map (fun t => subst0 s0 (t@[u])) (cstr_indices cdecl))
+    (map (fun t => subst0 s1 (t@[u'])) (cstr_indices cdecl)).
+Proof using wfΣ norm.
+  intros declc cu cu' hcmp w w' hsub hsub' hr.
+  assert (look : lookup_env Σ.1 (inductive_mind ind) = Some (InductiveDecl mdecl)).
+  { pose proof (hd := declc.p1.p1). unshelve eapply declared_minductive_to_gen in hd; tea. }
+  destruct (PCUICWeakeningEnvTyp.on_declared_constructor declc)
+    as [[oni oib] [cunivs [_ onc]]].
+  pose proof (hall := PCUICChainProdInj.ctx_inst_all_typed onc.(on_cindices)).
+  assert (hs0 : Σ ;;; Δ ⊢ (s0 ⋅n ids)
+    : (arities_context (ind_bodies mdecl) ,,, ind_params mdecl ,,, cstr_args cdecl)@[u]).
+  { pose proof (hw := subslet_well_subst (Δ := []) hsub w).
+    exact (well_subst_app_inv (Γ := Δ) (PCUICInstConv.well_subst_ext _ _ _ _ _ hw (Upn_0 _))). }
+  assert (hs1 : Σ ;;; Δ' ⊢ (s1 ⋅n ids)
+    : (arities_context (ind_bodies mdecl) ,,, ind_params mdecl ,,, cstr_args cdecl)@[u']).
+  { pose proof (hw := subslet_well_subst (Δ := []) hsub' w').
+    exact (well_subst_app_inv (Γ := Δ') (PCUICInstConv.well_subst_ext _ _ _ _ _ hw (Upn_0 _))). }
+  apply clos_list_of_All2, All2_map.
+  eapply All_All2; [exact hall|].
+  intros t (A & hA). cbn in hA.
+  rw !subst0_inst.
+  refine (clos_rel_of_ueq_sources w w' _ hs0 hs1
+    (clos_sub_consn (All2_of_clos_list hr) (clos_sub_ids Σ Δ Δ'))
+    (uctx_subst_instance _ _ hcmp) _ _ _ _).
+  - len.
+  - exact (typing_subst_instance_decl Σ _ _ _ (inductive_mind ind) (InductiveDecl mdecl) u
+             wfΣ look (unlift_TermTyp hA) cu).
+  - exact (typing_subst_instance_decl Σ _ _ _ (inductive_mind ind) (InductiveDecl mdecl) u'
+             wfΣ look (unlift_TermTyp hA) cu').
+  - now apply ueq_subst_instance.
+  - now apply ueq_subst_instance.
+Qed.
+
+(** A body related in a context extended by [Ξ], lifted past an extension
+    [Θ] and instantiated by two related substitutions of the lifted [Ξ],
+    stays related. This is the step that takes the two return types of two
+    related matches to the two reducts of their branch types: [Ξ] is the
+    predicate context, [Θ] the branch context, and the substitution the one
+    [branch_type_spine_subst] supplies. The renaming that inserts [Θ]
+    between [Δ] and [Ξ] is the same on both sides, which is what
+    [clos_rel_rename] asks for. *)
+Lemma clos_rel_lift_subst {Δ Δ' Ξ Ξ' Θ Θ' b b' s s'} :
+  wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Δ' ,,, Θ') ->
+  wf_local Σ (Δ ,,, Ξ) -> wf_local Σ (Δ' ,,, Ξ') ->
+  #|Ξ| = #|Ξ'| -> #|Θ| = #|Θ'| ->
+  subslet Σ (Δ ,,, Θ) s (lift_context #|Θ| 0 Ξ) ->
+  subslet Σ (Δ' ,,, Θ') s' (lift_context #|Θ'| 0 Ξ') ->
+  All2 (clos_rel Σ (Δ ,,, Θ) (Δ' ,,, Θ')) s s' ->
+  clos_rel Σ (Δ ,,, Ξ) (Δ' ,,, Ξ') b b' ->
+  clos_rel Σ (Δ ,,, Θ) (Δ' ,,, Θ')
+    (subst0 s (lift #|Θ| #|Ξ| b)) (subst0 s' (lift #|Θ'| #|Ξ'| b')).
+Proof using wfΣ.
+  intros wΘ wΘ' wΞ wΞ' eΞ eΘ hsub hsub' hs hb.
+  (* insert Θ between Δ and Ξ, by the same renaming on both sides *)
+  assert (r : nren (Σ := Σ) (Δ ,,, Ξ) ((Δ ,,, Θ) ,,, lift_context #|Θ| 0 Ξ)
+    (shiftn #|Ξ| (lift_renaming #|Θ| 0))).
+  { rw -PCUICWeakeningConv.rename_context_lift_context. exact (nren_app Ξ (nren_weaken wΘ) wΞ). }
+  assert (r' : nren (Σ := Σ) (Δ' ,,, Ξ') ((Δ' ,,, Θ') ,,, lift_context #|Θ'| 0 Ξ')
+    (shiftn #|Ξ| (lift_renaming #|Θ| 0))).
+  { rw eΞ eΘ -PCUICWeakeningConv.rename_context_lift_context. exact (nren_app Ξ' (nren_weaken wΘ') wΞ'). }
+  pose proof (h2 := clos_rel_rename hb _ _ _ wΞ wΞ' r r').
+  (* then instantiate the lifted predicate context away *)
+  assert (hw : Σ ;;; (Δ ,,, Θ) ⊢ (s ⋅n ids) : ((Δ ,,, Θ) ,,, lift_context #|Θ| 0 Ξ)).
+  { pose proof (h := subslet_well_subst (Δ := []) hsub wΘ).
+    exact (PCUICInstConv.well_subst_ext _ _ _ _ _ h (Upn_0 _)). }
+  assert (hw' : Σ ;;; (Δ' ,,, Θ') ⊢ (s' ⋅n ids) : ((Δ' ,,, Θ') ,,, lift_context #|Θ'| 0 Ξ')).
+  { pose proof (h := subslet_well_subst (Δ := []) hsub' wΘ').
+    exact (PCUICInstConv.well_subst_ext _ _ _ _ _ h (Upn_0 _)). }
+  pose proof (h3 := clos_rel_inst wΘ wΘ' hw hw'
+    (clos_sub_consn hs (clos_sub_ids Σ _ _)) h2).
+  assert (er : forall n j t, rename (shiftn j (lift_renaming n 0)) t = lift n j t).
+  { intros n j t. rw lift_rename. apply rename_ext.
+    intro i. rw shiftn_lift_renaming Nat.add_0_r. reflexivity. }
+  rw !er in h3. rw !subst0_inst. rw -eΞ -eΘ. exact h3.
+Qed.
+
+(** Two types whose weak-head reducts are related closures are themselves
+    related closures, given the deep lemma at the left reduct. A branch type
+    is not the instance of any source, since its head is a lambda telescope
+    and [clos_rel] has no binder congruence; but its reduct is, and a term
+    and its weak-head reduct have the same normal form, so the closure is
+    recovered from equal normal forms through [clos_rel_of_nf]. *)
+Lemma clos_rel_of_reducts {Γ Γ' T T' R R' nT nT' sT sT'} :
+  wf_local Σ Γ -> wf_local Σ Γ' -> #|Γ| = #|Γ'| -> ctx_rel (Σ := Σ) Γ Γ' ->
+  deep_type Σ Γ T nT sT -> deep_type Σ Γ' T' nT' sT' ->
+  whred Σ Γ T R -> whred Σ Γ' T' R' ->
+  typing Σ Γ R (tSort sT) -> typing Σ Γ' R' (tSort sT') ->
+  clos_rel Σ Γ Γ' R R' ->
+  K_prop (nj_type Γ R nT sT) ->
+  clos_rel Σ Γ Γ' T T'.
+Proof using wfΣ norm gaps.
+  intros w w' el hctx DT DT' rT rT' hR hR' hc IH.
+  pose proof (DR := deep_type_reduct gaps hR rT DT).
+  pose proof (DR' := deep_type_reduct gaps hR' rT' DT').
+  pose proof (e := (IH Γ' R R' nT' sT' w w' hctx hc whred_refl hR DR').1).
+  exact (clos_rel_of_nf el (nfr_type Σ _ _ _ _ _ _ _ _ DT DT' e)
+    (well_subst_ids w) (well_subst_ids w')).
+Qed.
+
+(** The link between the inferred types of two related neutrals whose types
+    are reducts of related ones. A derivation may end at a REDUCT of the
+    type it computes, and [clos_rel] is not stable under reduction; but a
+    term and its weak-head reduct have the same normal form, so the deep
+    lemma at the two unreduced types gives the equality that
+    [clos_rel_of_nf] turns back into a closure from the left reduct. The
+    right end of the link is weak-head agreement, which its own reduction
+    supplies. *)
+Lemma type_link_of_reduct {Δ Δ' RT RT' T A' nT nT' sT sT'} :
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
+  deep_type Σ Δ RT nT sT -> deep_type Σ Δ' RT' nT' sT' ->
+  whred Σ Δ RT T -> whred Σ Δ' RT' A' ->
+  clos_rel Σ Δ Δ' RT RT' ->
+  K_prop (nj_type Δ RT nT sT) ->
+  type_link Δ Δ' T A'.
+Proof using wfΣ norm gaps hHead.
+  intros w w' el hctx DRT DRT' rT rA' hclos IH.
+  pose proof (e := (IH Δ' RT RT' nT' sT' w w' hctx hclos whred_refl
+    (deep_type_typing _ _ _ _ _ DRT) DRT').1).
+  pose proof (DT := deep_type_reduct gaps
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DRT) rT) rT DRT).
+  exists RT', sT'. split.
+  - exact (clos_rel_of_nf el (nfr_type Σ _ _ _ _ _ _ _ _ DT DRT' e)
+      (well_subst_ids w) (well_subst_ids w')).
+  - split; [exact (wagree_of_red rA')|exact (deep_type_typing _ _ _ _ _ DRT')].
+Qed.
+
+(** Two lifted lambda telescopes applied to related spines of themselves are
+    related closures. This is the branch type of two related matches: the
+    predicate term lifted over the branch context, applied to the indices and
+    the constructor application. Both sides reduce to the return type under
+    the spine ([lifted_telescope_whred]), the two reducts are related
+    ([clos_rel_lift_subst]), and [clos_rel_of_reducts] takes that back to the
+    unreduced types, with the deep lemma at the left reduct. *)
+Lemma clos_rel_of_telescope_app
+  {Δ Δ' Θ Θ' Ξ Ξ' b b' args args' s s' nT nT' sT sT' sb sb'} :
+  wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Δ' ,,, Θ') ->
+  wf_local Σ (Δ ,,, Ξ) -> wf_local Σ (Δ' ,,, Ξ') ->
+  #|Δ ,,, Θ| = #|Δ' ,,, Θ'| -> #|Θ| = #|Θ'| -> #|Ξ| = #|Ξ'| ->
+  ctx_rel (Σ := Σ) (Δ ,,, Θ) (Δ' ,,, Θ') ->
+  assumption_context Ξ -> assumption_context Ξ' ->
+  spine_subst (Σ := Σ) (Δ ,,, Θ) args s (lift_context #|Θ| 0 Ξ) ->
+  spine_subst (Σ := Σ) (Δ' ,,, Θ') args' s' (lift_context #|Θ'| 0 Ξ') ->
+  All2 (clos_rel Σ (Δ ,,, Θ) (Δ' ,,, Θ')) args args' ->
+  clos_rel Σ (Δ ,,, Ξ) (Δ' ,,, Ξ') b b' ->
+  Σ ;;; (Δ ,,, Θ) ,,, lift_context #|Θ| 0 Ξ |- lift #|Θ| #|Ξ| b : tSort sb ->
+  Σ ;;; (Δ' ,,, Θ') ,,, lift_context #|Θ'| 0 Ξ' |- lift #|Θ'| #|Ξ'| b' : tSort sb' ->
+  deep_type Σ (Δ ,,, Θ) (mkApps (lift0 #|Θ| (it_mkLambda_or_LetIn Ξ b)) args) nT sT ->
+  deep_type Σ (Δ' ,,, Θ') (mkApps (lift0 #|Θ'| (it_mkLambda_or_LetIn Ξ' b')) args') nT' sT' ->
+  K_prop (nj_type (Δ ,,, Θ) (subst0 s (lift #|Θ| #|Ξ| b)) nT sT) ->
+  clos_rel Σ (Δ ,,, Θ) (Δ' ,,, Θ')
+    (mkApps (lift0 #|Θ| (it_mkLambda_or_LetIn Ξ b)) args)
+    (mkApps (lift0 #|Θ'| (it_mkLambda_or_LetIn Ξ' b')) args').
+Proof using wfΣ norm gaps hHead.
+  intros wΘ wΘ' wΞ wΞ' el eΘ eΞ hctx haΞ haΞ' sp sp' hargs hb hbT hbT' DT DT' IH.
+  pose proof (rT := lifted_telescope_whred haΞ sp hbT).
+  pose proof (rT' := lifted_telescope_whred haΞ' sp' hbT').
+  (* the spine substitution of a let-free telescope is the reversed spine *)
+  destruct sp as [_ _ hcs hsub]. destruct sp' as [_ _ hcs' hsub'].
+  assert (haL : assumption_context (lift_context #|Θ| 0 Ξ))
+    by (apply assumption_context_fold; exact haΞ).
+  assert (haL' : assumption_context (lift_context #|Θ'| 0 Ξ'))
+    by (apply assumption_context_fold; exact haΞ').
+  pose proof (es := PCUICChainProdInj.context_subst_assumption_rev haL hcs).
+  pose proof (es' := PCUICChainProdInj.context_subst_assumption_rev haL' hcs').
+  assert (hs : All2 (clos_rel Σ (Δ ,,, Θ) (Δ' ,,, Θ')) s s')
+    by (rw es es'; now apply All2_rev).
+  pose proof (hR := clos_rel_lift_subst wΘ wΘ' wΞ wΞ' eΞ eΘ hsub hsub' hs hb).
+  exact (clos_rel_of_reducts wΘ wΘ' el hctx DT DT' rT rT'
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DT) rT)
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DT') rT')
+    hR IH).
+Qed.
+
+(** The same with no lifting, which is the shape of a match's result type:
+    the predicate term applied to the indices and the scrutinee. Without a
+    lift the renaming step of [clos_rel_lift_subst] is not needed, so the
+    reduct closure is a plain instantiation. *)
+Lemma clos_rel_of_telescope_app0
+  {Δ Δ' Ξ Ξ' b b' args args' s s' nT nT' sT sT' sb sb'} :
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
+  assumption_context Ξ -> assumption_context Ξ' ->
+  spine_subst (Σ := Σ) Δ args s Ξ -> spine_subst (Σ := Σ) Δ' args' s' Ξ' ->
+  All2 (clos_rel Σ Δ Δ') args args' ->
+  clos_rel Σ (Δ ,,, Ξ) (Δ' ,,, Ξ') b b' ->
+  Σ ;;; Δ ,,, Ξ |- b : tSort sb -> Σ ;;; Δ' ,,, Ξ' |- b' : tSort sb' ->
+  deep_type Σ Δ (mkApps (it_mkLambda_or_LetIn Ξ b) args) nT sT ->
+  deep_type Σ Δ' (mkApps (it_mkLambda_or_LetIn Ξ' b') args') nT' sT' ->
+  K_prop (nj_type Δ (subst0 s b) nT sT) ->
+  clos_rel Σ Δ Δ' (mkApps (it_mkLambda_or_LetIn Ξ b) args)
+                  (mkApps (it_mkLambda_or_LetIn Ξ' b') args').
+Proof using wfΣ norm gaps hHead.
+  intros w w' el hctx haΞ haΞ' sp sp' hargs hb hbT hbT' DT DT' IH.
+  pose proof (rT := ((beta_telescope sp haΞ hbT).2).2).
+  pose proof (rT' := ((beta_telescope sp' haΞ' hbT').2).2).
+  destruct sp as [_ _ hcs hsub]. destruct sp' as [_ _ hcs' hsub'].
+  pose proof (es := PCUICChainProdInj.context_subst_assumption_rev haΞ hcs).
+  pose proof (es' := PCUICChainProdInj.context_subst_assumption_rev haΞ' hcs').
+  assert (hs : All2 (clos_rel Σ Δ Δ') s s') by (rw es es'; now apply All2_rev).
+  assert (hw : Σ ;;; Δ ⊢ (s ⋅n ids) : (Δ ,,, Ξ)).
+  { pose proof (h := subslet_well_subst (Δ := []) hsub w).
+    exact (PCUICInstConv.well_subst_ext _ _ _ _ _ h (Upn_0 _)). }
+  assert (hw' : Σ ;;; Δ' ⊢ (s' ⋅n ids) : (Δ' ,,, Ξ')).
+  { pose proof (h := subslet_well_subst (Δ := []) hsub' w').
+    exact (PCUICInstConv.well_subst_ext _ _ _ _ _ h (Upn_0 _)). }
+  pose proof (hR := clos_rel_inst w w' hw hw'
+    (clos_sub_consn hs (clos_sub_ids Σ Δ Δ')) hb).
+  rw -!subst0_inst in hR.
+  exact (clos_rel_of_reducts w w' el hctx DT DT' rT rT'
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DT) rT)
+    (whred_typing gaps hHead (deep_type_typing _ _ _ _ _ DT') rT')
+    hR IH).
+Qed.
+
+
+(** The index half of a branch spine: the two lists are the declared indices
+    at the two predicates' parameters and instances. *)
+Lemma branch_indices_clos {Δ Δ' Ξ Ξ' ind k mdecl idecl cdecl p p'} :
+  wf_local Σ (Δ ,,, Ξ) -> wf_local Σ (Δ' ,,, Ξ') ->
+  #|Ξ| = #|cstr_args cdecl| -> #|Ξ'| = #|cstr_args cdecl| ->
+  declared_constructor Σ (ind, k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) p.(puinst) ->
+  consistent_instance_ext Σ (ind_universes mdecl) p'.(puinst) ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ))
+    p.(puinst) p'.(puinst) ->
+  clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ->
+  subslet Σ (Δ ,,, Ξ) (branch_index_subst ind mdecl cdecl p)
+    ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+      ,,, cstr_args cdecl)@[p.(puinst)]) ->
+  subslet Σ (Δ' ,,, Ξ') (branch_index_subst ind mdecl cdecl p')
+    ((arities_context (ind_bodies mdecl) ,,, ind_params mdecl
+      ,,, cstr_args cdecl)@[p'.(puinst)]) ->
+  clos_list Σ (Δ ,,, Ξ) (Δ' ,,, Ξ')
+    (branch_indices ind mdecl cdecl p) (branch_indices ind mdecl cdecl p').
+Proof using wfΣ norm.
+  intros wΞ wΞ' eΞ eΞ' declc cu cu' hcmp hpars hsub hsub'.
+  exact (cstr_indices_clos declc cu cu' hcmp wΞ wΞ' hsub hsub'
+    (branch_index_subst_clos wΞ wΞ' eΞ eΞ' declc.p1.p1 cu cu' hcmp hpars)).
+Qed.
+
+(** The predicate context of a match is let-free: it is the declaration's
+    own predicate context, at the match's binder names and parameters. *)
+Lemma assumption_context_case_predicate_context {ci mdecl idecl p} :
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
+  assumption_context (case_predicate_context ci.(ci_ind) mdecl idecl p).
+Proof using wfΣ htel.
+  intros hd ha.
+  assert (hlf : assumption_context (ind_indices idecl))
+    by exact (fst (assumption_context_app _ _ (htel _ _ _ hd))).
+  assert (hipc : assumption_context (ind_predicate_context ci.(ci_ind) mdecl idecl)).
+  { rw /ind_predicate_context /=. constructor. rw /expand_lets_ctx /expand_lets_k_ctx.
+    repeat (apply assumption_context_fold
+            || apply PCUICCasePredicate.assumption_context_subst_ctx); exact hlf. }
+  rw (PCUICRenameTyp.case_predicate_context_eq ha).
+  rw /inst_case_predicate_context /inst_case_context.
+  apply PCUICCasePredicate.assumption_context_subst_ctx.
+  apply assumption_context_subst_instance.
+  eapply assumption_context_alpha; [|exact hipc].
+  apply All2_sym. eapply All2_impl; [exact ha|].
+  intros d d' rr. destruct rr; constructor; now symmetry.
+Qed.
+
+(** The branch types of two related matches are related closures. Both are
+    the predicate term lifted over the branch context and applied to the
+    branch spine, which [branch_type_spine_subst] exhibits, so
+    [clos_rel_of_telescope_app] applies once the two spines are related by
+    [branch_indices_clos] and [branch_ctor_clos]. *)
+Lemma case_branch_type_rel
+  {Δ Δ' ci mdecl idecl cdecl k p p' br br' ps ps' indices indices' nT nT' sT sT'} :
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (cstr_args cdecl) ->
+  declared_constructor Σ (ci.(ci_ind), k) mdecl idecl cdecl ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps mdecl idecl indices
+    (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ' ci p' ps' mdecl idecl indices'
+    (case_predicate_context ci.(ci_ind) mdecl idecl p') ->
+  wf_branch cdecl br -> wf_branch cdecl br' ->
+  eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl) ->
+  eq_context_upto_names br'.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl) ->
+  Σ ;;; Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p |- p.(preturn) : tSort ps ->
+  Σ ;;; Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p' |- p'.(preturn) : tSort ps' ->
+  forall (wfcb : wf_local Σ (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+                   (case_predicate_term ci mdecl idecl p) k cdecl).1))
+         (wfcb' : wf_local Σ (Δ' ,,, (case_branch_type ci.(ci_ind) mdecl idecl p' br'
+                   (case_predicate_term ci mdecl idecl p') k cdecl).1)),
+  #|Δ| = #|Δ'| ->
+  ctx_rel (Σ := Σ)
+    (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+              (case_predicate_term ci mdecl idecl p) k cdecl).1)
+    (Δ' ,,, (case_branch_type ci.(ci_ind) mdecl idecl p' br'
+              (case_predicate_term ci mdecl idecl p') k cdecl).1) ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ)) p.(puinst) p'.(puinst) ->
+  clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ->
+  clos_rel Σ (Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
+             (Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p')
+             p.(preturn) p'.(preturn) ->
+  deep_type Σ (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+    (case_predicate_term ci mdecl idecl p) k cdecl).1)
+    (case_branch_type ci.(ci_ind) mdecl idecl p br
+      (case_predicate_term ci mdecl idecl p) k cdecl).2 nT sT ->
+  deep_type Σ (Δ' ,,, (case_branch_type ci.(ci_ind) mdecl idecl p' br'
+    (case_predicate_term ci mdecl idecl p') k cdecl).1)
+    (case_branch_type ci.(ci_ind) mdecl idecl p' br'
+      (case_predicate_term ci mdecl idecl p') k cdecl).2 nT' sT' ->
+  (forall R, whred Σ (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+                (case_predicate_term ci mdecl idecl p) k cdecl).1)
+        (case_branch_type ci.(ci_ind) mdecl idecl p br
+           (case_predicate_term ci mdecl idecl p) k cdecl).2 R ->
+     K_prop (nj_type (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+                (case_predicate_term ci mdecl idecl p) k cdecl).1) R nT sT)) ->
+  clos_rel Σ
+    (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+              (case_predicate_term ci mdecl idecl p) k cdecl).1)
+    (Δ' ,,, (case_branch_type ci.(ci_ind) mdecl idecl p' br'
+              (case_predicate_term ci mdecl idecl p') k cdecl).1)
+    (case_branch_type ci.(ci_ind) mdecl idecl p br
+       (case_predicate_term ci mdecl idecl p) k cdecl).2
+    (case_branch_type ci.(ci_ind) mdecl idecl p' br'
+       (case_predicate_term ci mdecl idecl p') k cdecl).2.
+Proof using wfΣ norm gaps htel hHead.
+  intros hass hargs declc hside hside' wb wb' halpha halpha' hret hret' wfcb wfcb'
+    elΔ hctxb hcmp hpars hb DT DT' IH.
+  destruct (branch_type_spine_subst (ci := ci) (ptm := case_predicate_term ci mdecl idecl p)
+    hass hargs declc hside wb halpha wfcb) as (s & e & sp).
+  destruct (branch_type_spine_subst (ci := ci) (ptm := case_predicate_term ci mdecl idecl p')
+    hass hargs declc hside' wb' halpha' wfcb') as (s' & e' & sp').
+  pose proof (lb := branch_ctx_length (p := p) wb halpha).
+  pose proof (lb' := branch_ctx_length (p := p') wb' halpha').
+  pose proof (hsub := branch_decl_subslet hass hargs declc hside wb halpha wfcb).
+  pose proof (hsub' := branch_decl_subslet hass hargs declc hside' wb' halpha' wfcb').
+  pose proof (hc0 := hside). destruct hc0 as [_ _ cu wfpctx convpctx _ _ _ _ _ _].
+  pose proof (hc0' := hside'). destruct hc0' as [_ _ cu' wfpctx' convpctx' _ _ _ _ _ _].
+  pose proof (haΞ := assumption_context_case_predicate_context (ci := ci) declc.p1 convpctx).
+  pose proof (haΞ' := assumption_context_case_predicate_context (ci := ci) declc.p1 convpctx').
+  (* the two branch spines are related, index by index and at the constructor *)
+  assert (hargsrel : All2 (clos_rel Σ
+      (Δ ,,, (case_branch_type ci mdecl idecl p br
+                (case_predicate_term ci mdecl idecl p) k cdecl).1)
+      (Δ' ,,, (case_branch_type ci mdecl idecl p' br'
+                (case_predicate_term ci mdecl idecl p') k cdecl).1))
+    (branch_indices ci mdecl cdecl p ++ [branch_ctor ci k cdecl p])
+    (branch_indices ci mdecl cdecl p' ++ [branch_ctor ci k cdecl p'])).
+  { apply All2_app.
+    - apply All2_of_clos_list.
+      exact (branch_indices_clos wfcb wfcb' lb lb' declc cu cu' hcmp hpars hsub hsub').
+    - constructor; [|constructor].
+      exact (branch_ctor_clos wfcb wfcb' lb lb' declc cu cu' hcmp hpars). }
+  (* the return type, lifted over the branch context *)
+  pose proof (hbT := weakening_typing
+    (Γ := Δ) (Γ' := case_predicate_context ci mdecl idecl p)
+    (Γ'' := (case_branch_type ci mdecl idecl p br
+               (case_predicate_term ci mdecl idecl p) k cdecl).1) wfcb hret).
+  pose proof (hbT' := weakening_typing
+    (Γ := Δ') (Γ' := case_predicate_context ci mdecl idecl p')
+    (Γ'' := (case_branch_type ci mdecl idecl p' br'
+               (case_predicate_term ci mdecl idecl p') k cdecl).1) wfcb' hret').
+  cbn [lift] in hbT, hbT'.
+  rw -lb in sp, e. rw -lb' in sp', e'.
+  rw e in DT, IH. rw e' in DT'. rw e e'.
+  refine (clos_rel_of_telescope_app wfcb wfcb' wfpctx wfpctx' _ _ _ hctxb haΞ haΞ'
+    sp sp' hargsrel hb hbT hbT' DT DT' _).
+  - rw !app_context_length lb lb' elΔ. reflexivity.
+  - rw lb lb'. reflexivity.
+  - len.
+    rw (PCUICRenameTyp.case_predicate_context_eq convpctx)
+       (PCUICRenameTyp.case_predicate_context_eq convpctx').
+    rw /inst_case_predicate_context /inst_case_context. len.
+    rw (All2_length convpctx) (All2_length convpctx'). reflexivity.
+  - exact (IH _ (lifted_telescope_whred haΞ sp hbT)).
+Qed.
+
+(** The branches of two related matches are related. The three components
+    of each branch are [case_branch_ctxs_rel], [case_branch_type_rel] and
+    [case_branch_body_rel]; the induction walks the constructors, carrying
+    the declaration of each through the index shift. The deep lemma is a
+    hypothesis, since at the neutral match rule it is the induction. *)
+Lemma case_branches_rel {Δ Δ' ci mdecl idecl p p' ps ps' indices indices'} :
+  (forall j, normal_derivation Σ j -> K_prop j) ->
+  assumption_context (ind_params mdecl ,,, ind_indices idecl) ->
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps mdecl idecl indices
+    (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ' ci p' ps' mdecl idecl indices'
+    (case_predicate_context ci.(ci_ind) mdecl idecl p') ->
+  Σ ;;; Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p |- p.(preturn) : tSort ps ->
+  Σ ;;; Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p' |- p'.(preturn) : tSort ps' ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ)) p.(puinst) p'.(puinst) ->
+  clos_list Σ Δ Δ' p.(pparams) p'.(pparams) ->
+  clos_rel Σ (Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
+             (Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p')
+             p.(preturn) p'.(preturn) ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  forall (k : nat) (ctors : list constructor_body) (brs brs' : list (branch term)),
+  (forall i cdecl, nth_error ctors i = Some cdecl ->
+     declared_constructor Σ (ci.(ci_ind), (k + i)%nat) mdecl idecl cdecl) ->
+  Forall2 wf_branch ctors brs -> Forall2 wf_branch ctors brs' ->
+  All2i (fun i cdecl br =>
+    eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl) ×
+    (wf_local Σ (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+       (case_predicate_term ci mdecl idecl p) i cdecl).1) ×
+     typing Σ (Δ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br
+       (case_predicate_term ci mdecl idecl p) i cdecl).1)
+       (case_branch_type ci.(ci_ind) mdecl idecl p br
+         (case_predicate_term ci mdecl idecl p) i cdecl).2 (tSort ps)))
+    k ctors brs ->
+  All2i (fun i cdecl br =>
+    eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl) ×
+    (wf_local Σ (Δ' ,,, (case_branch_type ci.(ci_ind) mdecl idecl p' br
+       (case_predicate_term ci mdecl idecl p') i cdecl).1) ×
+     typing Σ (Δ' ,,, (case_branch_type ci.(ci_ind) mdecl idecl p' br
+       (case_predicate_term ci mdecl idecl p') i cdecl).1)
+       (case_branch_type ci.(ci_ind) mdecl idecl p' br
+         (case_predicate_term ci mdecl idecl p') i cdecl).2 (tSort ps')))
+    k ctors brs' ->
+  clos_brs Σ Δ Δ' p p' brs brs' ->
+  branches_rel Δ Δ' ci mdecl idecl p p' k ctors brs brs'.
+Proof using wfΣ norm gaps htel hHead hCtorLF.
+  intros hK hass w w' elΔ hctx hside hside' hret hret' hcmp hpars hb hd k ctors.
+  (* the parameter substitutions and their relation are proved, not assumed *)
+  pose proof (hs := case_params_subst_typed hass hd w hside).
+  pose proof (hs' := case_params_subst_typed hass hd w' hside').
+  assert (hr : clos_sub Σ Δ Δ' (List.rev (pparams p) ⋅n ids) (List.rev (pparams p') ⋅n ids))
+    by (apply clos_sub_consn; [apply All2_rev; apply All2_of_clos_list; exact hpars
+                              |apply clos_sub_ids]).
+  revert k.
+  induction ctors as [|cdecl ctors IH]; intros k brs brs' hdc hwb hwb' hA hA' hcb.
+  - depelim hA. depelim hA'. depelim hcb. constructor.
+  - depelim hA. depelim hA'. depelim hcb.
+    destruct p0 as (halpha & wfcb & htyT).
+    destruct p1 as (halpha' & wfcb' & htyT').
+    assert (declc : declared_constructor Σ (ci.(ci_ind), k) mdecl idecl cdecl).
+    { pose proof (h := hdc 0 cdecl eq_refl). rw Nat.add_0_r in h. exact h. }
+    assert (wb : wf_branch cdecl y) by (inversion hwb; assumption).
+    assert (wb' : wf_branch cdecl y0) by (inversion hwb'; assumption).
+    pose proof (hargs := hCtorLF _ _ _ _ _ declc).
+    pose proof (hc0 := hside). destruct hc0 as [_ _ cu _ _ _ _ _ _ _ _].
+    pose proof (hc0' := hside'). destruct hc0' as [_ _ cu' _ _ _ _ _ _ _ _].
+    pose proof (hcs := case_branch_ctxs_rel w w' declc cu cu' hcmp halpha halpha'
+      hs hs' hr wfcb wfcb').
+    pose proof (hctxb := ctx_rel_of_ctxs hctx wfcb wfcb' hcs).
+    destruct (deep_type_normalization_in _ _ _ htyT) as [nT DT].
+    destruct (deep_type_normalization_in _ _ _ htyT') as [nT' DT'].
+    pose proof (hty := case_branch_type_rel hass hargs declc hside hside' wb wb'
+      halpha halpha' hret hret' wfcb wfcb' elΔ hctxb hcmp hpars hb DT DT'
+      (fun R rr => hK _ (deep_type_reduct gaps (whred_typing gaps hHead htyT rr) rr DT))).
+    pose proof (hbody := case_branch_body_rel halpha halpha' c).
+    constructor; [exact hcs|exact hty|exact hbody|].
+    refine (IH (S k) r r0 _ _ _ hA hA' hcb).
+    + intros i1 cdecl0 hnth.
+      pose proof (h := hdc (S i1) cdecl0 hnth).
+      assert (ee : (k + S i1 = S k + i1)%nat) by lia.
+      rw -ee. exact h.
+    + inversion hwb; assumption.
+    + inversion hwb'; assumption.
+Qed.
+
+(** The inferred types of two related neutral matches are related closures:
+    each is the predicate term applied to the indices and the scrutinee, so
+    the argument is that of the branch types, without the lift. *)
+Lemma case_result_type_rel
+  {Δ Δ' ci mdecl idecl p p' c c' ps ps' indices indices' nT nT' sT sT'} :
+  wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps mdecl idecl indices
+    (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ' ci p' ps' mdecl idecl indices'
+    (case_predicate_context ci.(ci_ind) mdecl idecl p') ->
+  Σ ;;; Δ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+  Σ ;;; Δ' |- c' : mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices') ->
+  Σ ;;; Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p |- p.(preturn) : tSort ps ->
+  Σ ;;; Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p' |- p'.(preturn) : tSort ps' ->
+  clos_rel Σ (Δ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
+             (Δ' ,,, case_predicate_context ci.(ci_ind) mdecl idecl p')
+             p.(preturn) p'.(preturn) ->
+  All2 (clos_rel Σ Δ Δ') (indices ++ [c]) (indices' ++ [c']) ->
+  deep_type Σ Δ (case_result_type ci mdecl idecl p indices c) nT sT ->
+  deep_type Σ Δ' (case_result_type ci mdecl idecl p' indices' c') nT' sT' ->
+  (forall R, whred Σ Δ (case_result_type ci mdecl idecl p indices c) R ->
+     K_prop (nj_type Δ R nT sT)) ->
+  clos_rel Σ Δ Δ' (case_result_type ci mdecl idecl p indices c)
+                  (case_result_type ci mdecl idecl p' indices' c').
+Proof using wfΣ norm gaps htel hHead.
+  intros w w' el hctx hd hside hside' hc hc' hret hret' hb hargs DT DT' IH.
+  destruct (PCUICCasePredicate.case_predicate_spine_subst Δ ci p c indices ps mdecl idecl w hd hside hc)
+    as [s sp].
+  destruct (PCUICCasePredicate.case_predicate_spine_subst Δ' ci p' c' indices' ps' mdecl idecl w' hd hside' hc')
+    as [s' sp'].
+  pose proof (hc0 := hside). destruct hc0 as [_ _ _ _ convpctx _ _ _ _ _ _].
+  pose proof (hc0' := hside'). destruct hc0' as [_ _ _ _ convpctx' _ _ _ _ _ _].
+  pose proof (haΞ := assumption_context_case_predicate_context (ci := ci) hd convpctx).
+  pose proof (haΞ' := assumption_context_case_predicate_context (ci := ci) hd convpctx').
+  exact (clos_rel_of_telescope_app0 w w' el hctx haΞ haΞ' sp sp' hargs hb
+    hret hret' DT DT' (IH _ (((beta_telescope sp haΞ hret).2).2))).
+Qed.
+
+
 Lemma proj_subst_typed {Γ p mdecl idecl cdecl pdecl u c args} :
   wf_local Σ Γ -> declared_projection Σ p mdecl idecl cdecl pdecl ->
   typing Σ Γ c (mkApps (tInd p.(proj_ind) u) args) -> #|args| = mdecl.(ind_npars) ->
@@ -2252,7 +3691,8 @@ Lemma K_neutral_proj {Γ p c u args mdecl idecl cdecl pdecl sr sf nr nc} :
 Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   intros hd hlen hR hc IHR IHc Δ' N' n' A' s' w w' hctx hN D'.
   assert (hN0 : ∑ c', (N' = tProj p c') × nrel Γ Δ' c c')
-    by (inversion hN; subst; eexists; split; [reflexivity|eassumption]).
+    by (inversion hN; subst; [|discard_fix_isfix];
+        eexists; split; [reflexivity|eassumption]).
   destruct hN0 as (c' & -> & hrc).
   destruct (neutral_proj_right D' _ _ _ _ _ _ eq_refl)
     as (u' & args' & md' & id' & cd' & pd' & nr' & nc' & sr' & hd' & hlen' & -> & hR' & hc' & rT').
@@ -2432,6 +3872,62 @@ Proof using wfΣ norm.
         (clos_sub_cons hca hr) pt ht pt' ht' (fun k => harg (S k))).
 Qed.
 
+(** The types a spine walks through, read off its derivation. *)
+Lemma spine_prod_telescope {j} (h : normal_derivation Σ j) :
+  forall Γ T args ns U, j = nj_spine Γ T args ns U -> rigid_pi_telescope T = true ->
+  ∑ tys, PCUICRecordEta.prod_telescope (Σ := Σ) Γ T args tys U ×
+    All2 (fun a A => (∑ sA, typing Σ Γ A (tSort sA)) -> typing Σ Γ a A) args tys.
+Proof using wfΣ.
+  induction h; intros Γ0 T0 args0 ns0 U0 ej hr; try discriminate ej; noconf ej.
+  - exists []. split; constructor.
+  - cbn in hr.
+    destruct (IHh3 _ _ _ _ _ eq_refl (rigid_pi_subst _ _ _ hr)) as (tys & pt & ht).
+    eexists (_ :: tys). split; [now constructor|].
+    constructor; [|exact ht]. intros _. exact (deep_normal_typing _ _ _ _ _ _ h1).2.
+  - exfalso. exact (rigid_not_let hr).
+  - exfalso. match goal with st : normal_derivation _ (nj_step _ _ _) |- _ =>
+      exact (rigid_no_step hr st) end.
+Qed.
+
+(** The spine of a match: the parameters and indices of two related matches
+    instantiate one declared arity at two universe instances the comparator
+    accepts, so the two telescopes are related. This is the middle of
+    [complete_ind], for two contexts rather than one. *)
+Lemma ind_arity_tele_rel {Δ Δ' i mdecl idecl u u' args args' np np' U U'} :
+  wf_local Σ Δ -> wf_local Σ Δ' ->
+  declared_inductive Σ i mdecl idecl ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (eq_universe (global_ext_constraints Σ)) u u' ->
+  All2 (clos_rel Σ Δ Δ') args args' ->
+  normal_derivation Σ (nj_spine Δ (idecl.(ind_type)@[u]) args np U) ->
+  normal_derivation Σ (nj_spine Δ' (idecl.(ind_type)@[u']) args' np' U') ->
+  tele_rel Δ Δ' (idecl.(ind_type)@[u]) (idecl.(ind_type)@[u']) args args'.
+Proof using wfΣ norm htel.
+  intros w w' hd cu cu' hcmp hargs Dsp Dsp'.
+  destruct (spine_prod_telescope Dsp _ _ _ _ _ eq_refl (ind_type_rigid htel hd))
+    as (tys & pt & ht).
+  destruct (spine_prod_telescope Dsp' _ _ _ _ _ eq_refl (ind_type_rigid htel hd))
+    as (tys' & pt' & ht').
+  destruct (PCUICWeakeningEnvTyp.on_declared_inductive hd) as [_ oib].
+  destruct (onArity oib) as (_ & sA & hA & _). cbn in hA.
+  pose proof (hAu := hA). pose proof (hAu' := hA).
+  eapply (typing_subst_instance_decl Σ _ _ _ (inductive_mind i) (InductiveDecl mdecl) u)
+    in hAu; tea.
+  2: exact (PCUICValidityDecl.declared_minductive_lookup_env (wfΣ := wfΣ) (proj1 hd)).
+  eapply (typing_subst_instance_decl Σ _ _ _ (inductive_mind i) (InductiveDecl mdecl) u')
+    in hAu'; tea.
+  2: exact (PCUICValidityDecl.declared_minductive_lookup_env (wfΣ := wfΣ) (proj1 hd)).
+  cbn in hAu, hAu'.
+  refine (tele_rel_walk w w' _ _ _ _ [] [] _ _ _ _ ids ids _ _ _ _
+    (subst_ids _) (subst_ids _) (All2_length hargs) (ind_type_rigid htel hd)
+    (uctx_refl _ []) (ueq_subst_instance _ _ hcmp) hAu hAu'
+    (well_subst_nil w) (well_subst_nil w') (clos_sub_ids Σ Δ Δ') pt ht pt' ht' _).
+  intros n a a' A A' ea ea' _ _.
+  exact (ar_clos _ _ _ _ _ _ (All2_nth_error _ _ _ hargs ea ea')).
+Qed.
+
+
 (** The right derivation of a term at a record type is the record rule. *)
 Lemma deep_normal_record_right {Γ T n A nA s p mdecl idecl cdecl pdecl u args} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -2588,6 +4084,118 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   cbn [normal_form_eqb]. rw !eqb_refl eu ens. reflexivity.
 Qed.
 
+(** ** Stuck matches *)
+
+(** The right derivation of a stuck match at a relevant inductive is the
+    match rule, up to the reductions of the inferred type. The two
+    irrelevant match rules are ruled out by the relevance of the inductive,
+    which is a property of the environment and so is shared by the two
+    sides. *)
+(** The declared type of one entry of a normalized mutual block has its own
+    derivation, which is where the spine walk starts. *)
+Lemma mfix_nth_type {j} (h : normal_derivation Σ j) :
+  forall zG zX zds znds zk zd,
+  j = nj_mfix zG zX zds znds -> nth_error zds zk = Some zd ->
+  ∑ nty sd, normal_derivation Σ (nj_type zG zd.(dtype) nty sd).
+Proof using Type.
+  induction h; intros zG zX zds znds zk zd ej hk; try discriminate ej; noconf ej.
+  - destruct zk; discriminate hk.
+  - destruct zk as [|zk]; cbn in hk.
+    + noconf hk. eexists _, _. eassumption.
+    + match goal with IH : forall zG zX zds znds zk zd, nj_mfix _ _ _ _ = _ -> _ |- _ =>
+        exact (IH _ _ _ _ _ _ eq_refl hk) end.
+Qed.
+
+(** The right derivation of a fixpoint applied to its spine: the block and
+    the spine over its declared type. [dn_neutral_app] cannot have produced
+    the term, since its function would be a fixpoint application and the
+    rule forbids exactly that. *)
+Lemma neutral_fix_app_right {j} (h : normal_derivation Σ j) :
+  forall Γ ds idx args n A s, j = nj_neutral Γ (mkApps (tFix ds idx) args) n A s ->
+  ∑ decl nds ns A0, (nth_error ds idx = Some decl) × (n = nfFix idx nds ns) ×
+    normal_derivation Σ (nj_mfix Γ (fix_context ds) ds nds) ×
+    normal_derivation Σ (nj_spine Γ decl.(dtype) args ns A0) ×
+    whred Σ Γ A0 A × typing Σ Γ A0 (tSort s).
+Proof using Type.
+  induction h; intros; try discriminate.
+  all: match goal with e : _ = nj_neutral _ _ _ _ _ |- _ => noconf e end.
+  all: try solve [exfalso; solve_discr].
+  - (* an application: its function would be a fixpoint application *)
+    exfalso. destruct args using rev_ind; [discriminate H|].
+    rw mkApps_app in H. cbn in H. injection H as e1 e2.
+    rw e1 isFixApp_mkApps_fix in e. discriminate e.
+  - (* the fixpoint rule itself *)
+    match goal with e : mkApps (tFix _ _) _ = mkApps (tFix _ _) _ |- _ =>
+      destruct (mkApps_eq_inj e eq_refl eq_refl) as [e1 e2]; noconf e1; noconf e2 end.
+    eexists _, _, _, _; split; [eassumption|]; split; [reflexivity|].
+    split; [eassumption|]. split; [eassumption|].
+    split; [apply whred_refl|eassumption].
+  - (* a reduction of the inferred type *)
+    match goal with IH : forall Γ ds idx args n A s, nj_neutral _ _ _ _ _ = _ -> _ |- _ =>
+      destruct (IH _ _ _ _ _ _ _ eq_refl)
+        as (decl & nds & ns & A0 & hnth & -> & Dm & Ds & rA & hA0) end.
+    eexists _, _, _, _; split; [eassumption|]; split; [reflexivity|].
+    split; [eassumption|]. split; [eassumption|]. split; [|exact hA0].
+    match goal with H : normal_derivation _ (nj_red_type _ _ _ _) |- _ => inversion H; subst end.
+    eapply whred_trans; [exact rA|eassumption].
+Qed.
+
+(** The unapplied case, which is what completeness uses. *)
+Lemma neutral_fix_right {j} (h : normal_derivation Σ j) :
+  forall Γ ds idx n A s, j = nj_neutral Γ (tFix ds idx) n A s ->
+  ∑ decl nds ns A0, (nth_error ds idx = Some decl) × (n = nfFix idx nds ns) ×
+    normal_derivation Σ (nj_mfix Γ (fix_context ds) ds nds) ×
+    normal_derivation Σ (nj_spine Γ decl.(dtype) [] ns A0).
+Proof using Type.
+  intros Γ ds idx n A s e.
+  destruct (neutral_fix_app_right h Γ ds idx [] n A s e)
+    as (decl & nds & ns & A0 & hnth & en & Dm & Ds & _ & _).
+  exact (decl; (nds; (ns; (A0; (hnth, (en, (Dm, Ds))))))).
+Qed.
+
+Lemma neutral_case_right {j} (h : normal_derivation Σ j) :
+  forall Γ ci p c brs n T s, j = nj_neutral Γ (tCase ci p c brs) n T s ->
+  inductive_relevance Σ ci.(ci_ind) = Some Relevant ->
+  ∑ mdecl idecl si sE np nctx nret nbs nc nE Tc nTc Tsp,
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ×
+    typing Σ Γ (tCase ci p c brs) (case_result_type ci mdecl idecl p p.(pindices) c) ×
+    (n = nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) (normal_instance p.(puinst))
+      np nctx nret nbs nc nfNil) ×
+    normal_derivation Σ (nj_spine Γ (idecl.(ind_type)@[p.(puinst)])
+      (p.(pparams) ++ p.(pindices)) np Tsp) ×
+    normal_derivation Σ (nj_context Γ (case_predicate_context ci.(ci_ind) mdecl idecl p) nctx) ×
+    normal_derivation Σ (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
+      p.(preturn) nret s) ×
+    normal_derivation Σ (nj_branches Γ ci mdecl idecl p 0 idecl.(ind_ctors) brs nbs) ×
+    normal_derivation Σ (nj_type_whnf Γ
+      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ p.(pindices))) nE sE) ×
+    normal_derivation Σ (nj_neutral Γ c nc Tc si) ×
+    normal_derivation Σ (nj_type Γ Tc nTc si) ×
+    (normal_form_eqb Σ nE nTc = true) ×
+    whred Σ Γ (case_result_type ci mdecl idecl p p.(pindices) c) T.
+Proof using Type.
+  induction h; intros; try discriminate.
+  all: match goal with e : _ = nj_neutral _ _ _ _ _ |- _ => noconf e end.
+  all: try solve [solve_discr].
+  - exists mdecl, idecl, si, sE, np, nctx, nret, nbs, nc, nE, Tc, nTc, T.
+    split; [exact d|]. split; [exact t|]. split; [reflexivity|]. split; [exact h2|].
+    split; [exact h3|]. split; [exact h4|]. split; [exact h5|]. split; [exact h6|].
+    split; [exact h7|]. split; [exact h8|]. split; [exact e0|]. apply whred_refl.
+  (* the two irrelevant match rules ask that the inductive be irrelevant *)
+  - exfalso. destruct d; congruence.
+  - exfalso. congruence.
+  - match goal with IH : forall Γ ci p c brs n T s, nj_neutral _ _ _ _ _ = _ -> _ |- _ =>
+      destruct (IH _ _ _ _ _ _ _ _ eq_refl ltac:(assumption))
+        as (md & id & si0 & sE0 & np0 & nctx0 & nret0 & nbs0 & nc0 & nE0 & Tc0 & nTc0 & Tsp
+            & hd & ht & -> & hsp & hct & hret & hbr & hE & hc & hTc & eE & r) end.
+    exists md, id, si0, sE0, np0, nctx0, nret0, nbs0, nc0, nE0, Tc0, nTc0, Tsp.
+    split; [exact hd|]. split; [exact ht|]. split; [reflexivity|]. split; [exact hsp|].
+    split; [exact hct|]. split; [exact hret|]. split; [exact hbr|]. split; [exact hE|].
+    split; [exact hc|]. split; [exact hTc|]. split; [exact eE|].
+    match goal with H : normal_derivation _ (nj_red_type _ _ _ _) |- _ => inversion H; subst end.
+    eapply whred_trans; eassumption.
+Qed.
+
 (** * The deep closure lemma
 
     By induction on the left derivation. The rules for sorts, products,
@@ -2600,8 +4208,11 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob hopen.
   induction h; try exact tt.
   Local Ltac no_neutral_head :=
     intros zΔ zN' zn zA zs zw zw' zctx zhN zD; exfalso;
-    destruct (neutral_rel_atom zhN) as [zei _];
-    first [discriminate zei|rw atom_head_mkApps in zei; discriminate zei].
+    destruct (neutral_rel_head zhN) as [[zei _]|[[zei _]|[zei _]]];
+    first [discriminate zei|rw atom_head_mkApps in zei; discriminate zei
+          |rw case_headed_mkApps in zei; discriminate zei
+          |rw fix_headed_mkApps in zei; discriminate zei
+          |cbn in zei; discriminate zei].
   - exact (K_type_red h1 IHh2).
   - eapply K_type_sort; eassumption.
   - eapply K_type_prod; eassumption.
@@ -2625,10 +4236,10 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob hopen.
   - eapply K_neutral_const; eassumption.
   - eapply K_neutral_app; eassumption.
   - eapply K_neutral_proj; eassumption.
-  - no_neutral_head.
-  - no_neutral_head.
-  - no_neutral_head.
-  - no_neutral_head.
+  - eapply hopen; [eapply dn_neutral_case; eassumption|apply oj_case].
+  - eapply hopen; [eapply dn_neutral_case_irrel; eassumption|apply oj_case].
+  - eapply hopen; [eapply dn_neutral_case_empty; eassumption|apply oj_case].
+  - eapply hopen; [eapply dn_neutral_fix; eassumption|apply oj_fix].
   - eapply K_neutral_red; eassumption.
   - apply K_context_nil.
   - eapply K_context_assum; eassumption.
@@ -2637,6 +4248,135 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob hopen.
   - eapply K_branches_cons; eassumption.
   - apply K_mfix_nil.
   - eapply K_mfix_cons; eassumption.
+Qed.
+
+
+
+
+(** The deep lemma at a match stuck on its scrutinee: each component of the
+    normal form is compared by the relation proved for it, and the inferred
+    types are linked through their reducts. The deep lemma itself is a
+    hypothesis, since at this rule it is the induction. *)
+Lemma K_neutral_case {Γ ci p c brs n T s} :
+  (forall j, normal_derivation Σ j -> K_prop j) ->
+  normal_derivation Σ (nj_neutral Γ (tCase ci p c brs) n T s) ->
+  K_prop (nj_neutral Γ (tCase ci p c brs) n T s).
+Proof using wfΣ norm gaps htel hHead hCtorLF.
+  intros hK D Δ' N' n' A' s' w w' hctx hN D'.
+  destruct (neutral_rel_case_full hN)
+    as (p' & c' & brs' & -> & hpars & hidx & hu & hpret0 & hbrs & hrelv & hcrel).
+  destruct (neutral_case_right D Γ ci p c brs n T s eq_refl hrelv)
+    as (mdecl & idecl & si & sE & np & nctx & nret & nbs & nc & nE & Tc & nTc & Tsp
+        & hd & hty & -> & Dsp & Dctx & Dret & Dbrs & DE & Dc & DTc & eE & rT).
+  destruct (neutral_case_right D' Δ' ci p' c' brs' n' A' s' eq_refl hrelv)
+    as (mdecl' & idecl' & si' & sE' & np' & nctx' & nret' & nbs' & nc' & nE' & Tc' & nTc' & Tsp'
+        & hd' & hty' & -> & Dsp' & Dctx' & Dret' & Dbrs' & DE' & Dc' & DTc' & eE' & rT').
+  destruct (declared_inductive_uniq hd hd') as [<- <-].
+  destruct (PCUICIotaTyping.inversion_Case hty)
+    as (indices & ps & md & id & hdi & hret & hc & hside & hbrty & _).
+  destruct (PCUICIotaTyping.inversion_Case hty')
+    as (indices' & ps' & md' & id' & hdi' & hret' & hc' & hside' & hbrty' & _).
+  destruct (declared_inductive_uniq hd hdi) as [<- <-].
+  destruct (declared_inductive_uniq hd hdi') as [<- <-].
+  pose proof (elΓ := hctx.1).
+  pose proof (hass := htel _ _ _ hd).
+  pose proof (hcmp := normal_instance_cmp hu).
+  pose proof (hq := hside). destruct hq as [_ wfpred cu wfpctx convpctx _ _ indinst _ _ indeq].
+  pose proof (hq' := hside'). destruct hq' as [_ wfpred' cu' wfpctx' convpctx' _ _ indinst' _ _ indeq'].
+  (* the spine over the declared arity *)
+  assert (hargs : All2 (clos_rel Σ Γ Δ') (pparams p ++ pindices p) (pparams p' ++ pindices p')).
+  { apply All2_app; apply All2_of_clos_list; assumption. }
+  pose proof (tele := ind_arity_tele_rel w w' hd cu cu' hcmp hargs Dsp Dsp').
+  pose proof (ens := hK _ Dsp Δ' _ _ _ _ _ w w' hctx tele whred_refl Dsp').
+  (* the predicate context and the return type *)
+  pose proof (hs := case_params_subst_typed hass hd w hside).
+  pose proof (hs' := case_params_subst_typed hass hd w' hside').
+  assert (hr : clos_sub Σ Γ Δ' (List.rev (pparams p) ⋅n ids) (List.rev (pparams p') ⋅n ids)).
+  { apply clos_sub_consn; [apply All2_rev; apply All2_of_clos_list; exact hpars|apply clos_sub_ids]. }
+  pose proof (hcs := case_pred_ctxs_rel w w' hd cu cu' hcmp convpctx convpctx' hs hs' hr wfpctx wfpctx').
+  pose proof (ectx := hK _ Dctx Δ' _ _ w w' hctx wfpctx wfpctx' hcs Dctx').
+  pose proof (hctxp := ctx_rel_of_ctxs hctx wfpctx wfpctx' hcs).
+  assert (hpret : clos_rel Σ (Γ ,,, case_predicate_context ci mdecl idecl p)
+    (Δ' ,,, case_predicate_context ci mdecl idecl p') (preturn p) (preturn p')).
+  { rw (PCUICRenameTyp.case_predicate_context_eq convpctx)
+       (PCUICRenameTyp.case_predicate_context_eq convpctx'). exact hpret0. }
+  pose proof (eret := (hK _ Dret (Δ' ,,, case_predicate_context ci mdecl idecl p')
+    _ _ _ _ wfpctx wfpctx' hctxp hpret whred_refl
+    (deep_type_typing _ _ _ _ _ Dret) Dret').1).
+  (* the branches *)
+  destruct hbrty as [hwb hA]. destruct hbrty' as [hwb' hA'].
+  assert (hdc : forall i cdecl, nth_error (ind_ctors idecl) i = Some cdecl ->
+    declared_constructor Σ (ci.(ci_ind), (0 + i)%nat) mdecl idecl cdecl).
+  { intros i cdecl e. split; [exact hd|exact e]. }
+  pose proof (hbrsrel := case_branches_rel hK hass w w' elΓ hctx hside hside' hret hret'
+    hcmp hpars hpret hd 0 (ind_ctors idecl) brs brs' hdc hwb hwb'
+    (All2i_impl hA (fun i x y h => (h.1, (h.2.1, h.2.2.2))))
+    (All2i_impl hA' (fun i x y h => (h.1, (h.2.1, h.2.2.2)))) hbrs).
+  pose proof (ebrs := hK _ Dbrs Δ' p' brs' nbs' w w' hctx hbrsrel Dbrs').
+  (* the scrutinee *)
+  pose proof (ec := (hK _ Dc Δ' c' nc' Tc' si' w w' hctx hcrel Dc').1).
+  (* the inferred types *)
+  destruct (PCUICCasePredicate.case_predicate_spine_subst Γ ci p c indices ps mdecl idecl
+    w hd hside hc) as [sp0 spp].
+  destruct (PCUICCasePredicate.case_predicate_spine_subst Δ' ci p' c' indices' ps' mdecl idecl
+    w' hd hside' hc') as [sp0' spp'].
+  pose proof (haΞ := assumption_context_case_predicate_context (ci := ci) hd convpctx).
+  pose proof (haΞ' := assumption_context_case_predicate_context (ci := ci) hd convpctx').
+  pose proof (hRT := (beta_telescope spp haΞ hret).1).
+  pose proof (hRT' := (beta_telescope spp' haΞ' hret').1).
+  destruct (deep_type_normalization_in _ _ _ hRT) as [nRT DRT].
+  destruct (deep_type_normalization_in _ _ _ hRT') as [nRT' DRT'].
+  pose proof (hcc := neutral_rel_clos w w' hcrel hc hc').
+  assert (hargs2 : All2 (clos_rel Σ Γ Δ') (indices ++ [c]) (indices' ++ [c'])).
+  { rw -indeq -indeq'. apply All2_app;
+      [apply All2_of_clos_list; exact hidx|constructor; [exact hcc|constructor]]. }
+  pose proof (hclos := case_result_type_rel w w' elΓ hctx hd hside hside' hc hc' hret hret'
+    hpret hargs2 DRT DRT'
+    (fun R rr => hK _ (deep_type_reduct gaps (whred_typing gaps hHead hRT rr) rr DRT))).
+  rw indeq in rT. rw indeq' in rT'.
+  pose proof (link := type_link_of_reduct w w' elΓ hctx DRT DRT' rT rT' hclos (hK _ DRT)).
+  split; [|exact link].
+  cbn [normal_form_eqb]. rw !eqb_refl hu ens ectx eret ebrs ec. reflexivity.
+Qed.
+
+(** The deep lemma at a fixpoint stuck on its recursive argument: the block
+    and the spine are compared by the relations proved for them, and the
+    inferred types are linked through the result types of the spine walk. *)
+Lemma K_neutral_fix {Γ mfix idx args n A s} :
+  (forall j, normal_derivation Σ j -> K_prop j) ->
+  normal_derivation Σ (nj_neutral Γ (mkApps (tFix mfix idx) args) n A s) ->
+  K_prop (nj_neutral Γ (mkApps (tFix mfix idx) args) n A s).
+Proof using wfΣ norm gaps htel hHead hCtorLF hInj hirr hob.
+  intros hK D Δ' N' n' A' s' w w' hctx hN D'.
+  destruct (neutral_rel_fix_full hN)
+    as (mfix' & args' & -> & hm & hargs & wfx & wfx' & hwne & hwne' & [T1 hT1] & [T2 hT2]).
+  destruct (neutral_fix_app_right D Γ mfix idx args n A s eq_refl)
+    as (decl & nds & ns & A0 & hnth & -> & Dm & Ds & rA & hA0).
+  destruct (neutral_fix_app_right D' Δ' mfix' idx args' n' A' s' eq_refl)
+    as (decl' & nds' & ns' & A0' & hnth' & -> & Dm' & Ds' & rA' & hA0').
+  (* the two blocks *)
+  pose proof (hmr := mfix_rel_of_clos_mfix hm).
+  pose proof (hctxf := ctx_rel_fix_context hctx wfx wfx' hmr).
+  pose proof (endm := hK _ Dm Δ' (fix_context mfix') mfix' nds'
+    w w' hctx wfx wfx' hctxf hmr Dm').
+  (* the two declared types *)
+  destruct (All2_nth_error _ _ _ hmr hnth hnth') as (_ & _ & hcdt & _).
+  destruct (mfix_nth_type Dm Γ (fix_context mfix) mfix nds idx decl eq_refl hnth)
+    as (nty & sd & Ddt).
+  destruct (mfix_nth_type Dm' Δ' (fix_context mfix') mfix' nds' idx decl' eq_refl hnth')
+    as (nty' & sd' & Ddt').
+  (* the spine, and with it the two result types *)
+  destruct (tele_rel_of_clos hK w w' hctx.1 hctx args args' decl.(dtype) decl'.(dtype)
+    ns ns' A0 A0' nty sd sd' hcdt (All2_of_clos_list hargs) Ddt
+    (deep_type_typing _ _ _ _ _ Ddt') Ds Ds') as [htele hcres].
+  pose proof (ends := hK _ Ds Δ' decl.(dtype) decl'.(dtype) args' ns' A0'
+    w w' hctx htele whred_refl Ds').
+  (* the inferred types, which the derivations may have reduced past *)
+  destruct (deep_type_normalization_in _ _ _ hA0) as [nA0 DA0].
+  destruct (deep_type_normalization_in _ _ _ hA0') as [nA0' DA0'].
+  pose proof (link := type_link_of_reduct w w' hctx.1 hctx DA0 DA0' rA rA' hcres (hK _ DA0)).
+  split; [|exact link].
+  cbn [normal_form_eqb]. rw eqb_refl endm ends. reflexivity.
 Qed.
 
 End Deep.
