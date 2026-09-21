@@ -11,14 +11,14 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICUnivSubst PCUICCases PCUICEquality PCUICCumulativitySpec PCUICTyping
-     PCUICGlobalEnv PCUICCumulTyping PCUICTypeJoin.
+     PCUICGlobalEnv PCUICCumulTyping PCUICTypeJoin PCUICOpenStatementsCore.
 From MetaRocq.PCUIC Require Import PCUICClosedTyp PCUICContextConversionTyp
      PCUICWeakeningTyp PCUICValidity PCUICValidityFull PCUICWfUniverses PCUICRenameTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICConvCheckSubst
      PCUICNormalSound PCUICNormalReduction PCUICNormalComplete PCUICNormal
      PCUICNormalForms PCUICNormalInjectivity PCUICAlgoConv PCUICAlgoConvCompleteness
      PCUICCaseDiscriminator PCUICNormalDet PCUICNormalFormEquality PCUICNormalCumulTyping
-     PCUICNormalRecord PCUICNormalComparison.
+     PCUICNormalRecord PCUICNormalComparison PCUICCumulTypingAssembly.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalHeadSound.
 From MetaRocq.PCUIC Require PCUICTelescopeChain PCUICIotaTyping PCUICRecordEta PCUICIndSpine.
 From MetaRocq.PCUIC Require Import PCUICSigmaCalculus PCUICCasePredicate.
@@ -1902,7 +1902,22 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {norm : DeepNo
 Context (hIndLF : ind_telescope_let_free Σ).
 Context (hCtorLF : ctor_args_let_free Σ).
 
-Context (gaps : CumulTypingStatement Σ).
+(** Endpoint typing is no longer assumed wholesale. [cumul_typing_deep] of
+    PCUICCumulTypingAssembly.v proves it by induction on [cumulSpec0] from
+    these five, which are the reduct typings of the two iota rules, of a
+    projection and of a cofixpoint under a match, together with the match
+    congruence's right endpoint. The unary normalization and telescope
+    hypotheses it also needs are the ones already declared above, so this
+    section acquires nothing beyond the five. *)
+Context (hCase : CaseRightStatement Σ)
+        (hIota : IotaRhsStatement Σ)
+        (hIotaIrrel : IotaIrrelRhsStatement Σ)
+        (hCoFixCase : CoFixCaseRhsStatement Σ)
+        (hProjRed : ProjRhsStatement Σ).
+
+Let gaps : CumulTypingStatement Σ :=
+  cumul_typing_deep hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase hProjRed.
+
 Let hCtorParams : @PCUICRecordEta.ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).
 Let hRecordProjs : @PCUICRecordEta.record_proj_telescope cf Σ :=

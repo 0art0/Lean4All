@@ -2,7 +2,7 @@
 (** Decide the declaration restrictions used by conversion. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICTypeJoin PCUICCumulTypingCore.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICTypeJoin PCUICCumulTypingCore PCUICOpenStatementsCore.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalInjectivity PCUICAlgoConv
   PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
 From Stdlib Require Import ssreflect ssrbool.
@@ -80,14 +80,22 @@ End Correctness.
 Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
-Context (gaps : CumulTypingStatement Σ) (hInj : DeepTypeCtorInjStatement Σ).
+(** Endpoint typing is no longer a hypothesis: [sound_closed] now derives it
+    from the five reduct-typing obligations through [cumul_typing_deep]. *)
+Context (hCase : CaseRightStatement Σ)
+        (hIota : IotaRhsStatement Σ)
+        (hIotaIrrel : IotaIrrelRhsStatement Σ)
+        (hCoFixCase : CoFixCaseRhsStatement Σ)
+        (hProjRed : ProjRhsStatement Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem sound_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
   conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
-Proof using wfΣ norm gaps hInj.
+Proof using wfΣ norm hCase hIota hIotaIrrel hCoFixCase hProjRed hInj.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
-  exact (sound_closed (wfΣ := wfΣ) hI hC gaps hInj Γ pb t u A).
+  exact (sound_closed (wfΣ := wfΣ) hI hC
+           hCase hIota hIotaIrrel hCoFixCase hProjRed hInj Γ pb t u A).
 Qed.
 
 Context (hTypeComplete : DeepTypeComparisonComplete Σ).
@@ -96,8 +104,11 @@ Theorem coincidence_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
   (cumulSpec0 typing Σ Γ pb t u A -> conv_check Σ Γ pb t u A) ×
   (conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A).
-Proof using wfΣ norm gaps hInj hTypeComplete.
+Proof using wfΣ norm hCase hIota hIotaIrrel hCoFixCase hProjRed hInj
+  hTypeComplete.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
-  exact (coincidence (wfΣ := wfΣ) hI hC gaps hInj hTypeComplete Γ pb t u A).
+  exact (coincidence (wfΣ := wfΣ) hI hC
+           hCase hIota hIotaIrrel hCoFixCase hProjRed hInj hTypeComplete
+           Γ pb t u A).
 Qed.
 End Soundness.

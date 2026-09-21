@@ -2,9 +2,10 @@
 (** Acceptance and rejection through the certified comparison interface. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTypeJoin PCUICCumulTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTypeJoin PCUICCumulTyping PCUICOpenStatementsCore.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
-  PCUICNormalInjectivity PCUICDeepNormalize PCUICInstConv PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion.
+  PCUICNormalInjectivity PCUICDeepNormalize PCUICInstConv PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion
+  PCUICCumulTypingAssembly.
 From MetaRocq.SafeChecker Require Import PCUICConversionFragment PCUICConversionDecision
   PCUICCheckInferredType.
 From Stdlib Require Import ssreflect ssrbool.
@@ -41,7 +42,10 @@ Example conversion_soundness_interface :
   forall (cf : checker_flags) (Σ : global_env_ext),
     wf Σ -> DeepNormalizationIn Σ ->
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
-    CumulTypingStatement Σ -> DeepTypeCtorInjStatement Σ ->
+    CaseRightStatement Σ -> IotaRhsStatement Σ ->
+    IotaIrrelRhsStatement Σ -> CoFixCaseRhsStatement Σ ->
+    ProjRhsStatement Σ ->
+    DeepTypeCtorInjStatement Σ ->
     forall Γ pb t u A,
       conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
 Proof. exact @sound_closed. Qed.
@@ -66,7 +70,10 @@ Example conversion_completeness_interface :
   forall (cf : checker_flags) (Σ : global_env_ext),
     wf Σ -> DeepNormalizationIn Σ ->
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
-    CumulTypingStatement Σ -> DeepTypeCtorInjStatement Σ ->
+    CaseRightStatement Σ -> IotaRhsStatement Σ ->
+    IotaIrrelRhsStatement Σ -> CoFixCaseRhsStatement Σ ->
+    ProjRhsStatement Σ ->
+    DeepTypeCtorInjStatement Σ ->
     DeepTypeComparisonComplete Σ -> CompleteStatement Σ.
 Proof. exact @complete_closed. Qed.
 
@@ -86,8 +93,16 @@ Section ComparisonTests.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
-Context (boundary : CumulTypingStatement Σ) (hInj : DeepTypeCtorInjStatement Σ)
+Context (hCase : CaseRightStatement Σ) (hIota : IotaRhsStatement Σ)
+  (hIotaIrrel : IotaIrrelRhsStatement Σ) (hCoFixCase : CoFixCaseRhsStatement Σ)
+  (hProjRed : ProjRhsStatement Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ)
   (hTypeComplete : DeepTypeComparisonComplete Σ).
+
+(** The examples below still take endpoint typing as an argument; it is no
+    longer assumed, but derived from the five reduct-typing obligations. *)
+Let boundary : CumulTypingStatement Σ :=
+  cumul_typing_deep hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase hProjRed.
 
 (** Cofix completeness needs only the shared type-comparison obligation. *)
 Example cofix_conversion_coincidence Γ pb mfix idx args u A :
@@ -95,8 +110,10 @@ Example cofix_conversion_coincidence Γ pb mfix idx args u A :
     conv_check Σ Γ pb (mkApps (tCoFix mfix idx) args) u A) ×
   (conv_check Σ Γ pb (mkApps (tCoFix mfix idx) args) u A ->
     cumulSpec0 typing Σ Γ pb (mkApps (tCoFix mfix idx) args) u A).
-Proof using wfΣ norm hIndLF hCtorLF boundary hInj hTypeComplete.
-  exact (coincidence hIndLF hCtorLF boundary hInj hTypeComplete Γ pb _ u A).
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase
+  hProjRed hInj hTypeComplete.
+  exact (coincidence hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase hProjRed
+           hInj hTypeComplete Γ pb _ u A).
 Qed.
 
 (** Proof bodies may differ or contain redexes; only their proposition matters. *)
