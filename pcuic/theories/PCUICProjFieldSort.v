@@ -59,7 +59,45 @@ Proof.
 Qed.
 
 (** Singleton elimination: the single constructor of a propositional record
-    has propositional arguments. *)
+    has propositional arguments.
+
+    Stated on the declaration data directly, rather than on a projection
+    declaration. A rule that MATCHES on the inductive forces
+    [case_side_conditions.no_projs], that is [ind_projs = []], so it can
+    never produce a [declared_projection] for it; and the projection
+    declaration was only ever used here to read off [ind_kelim = IntoAny]
+    and the single constructor, which such a rule has of its own. *)
+Lemma prop_record_ctor_sorts_gen {ind mdecl idecl cdecl} :
+  declared_inductive Σ ind mdecl idecl ->
+  idecl.(ind_ctors) = [cdecl] ->
+  idecl.(ind_kelim) = IntoAny ->
+  idecl.(ind_sort) = sProp ->
+  ∑ cs, sorts_local_ctx (lift_typing typing) (Σ.1, ind_universes mdecl)
+    (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs ×
+    (forallb Sort.is_prop cs = true).
+Proof using wfΣ.
+  intros decli hctors hkelim hsort.
+  assert (declc : declared_constructor Σ (ind, 0) mdecl idecl cdecl)
+    by (split; [exact decli|rw hctors; reflexivity]).
+  destruct (on_declared_constructor declc) as [[_ _] [cs [ecs onc]]].
+  exists cs. split; [exact (on_cargs onc)|].
+  cbn zeta in ecs.
+  match type of ecs with context [ind_cunivs ?o] =>
+    pose proof (hs := ind_sorts o); pose proof (hc := onConstructors o);
+    revert ecs hs hc; generalize (ind_cunivs o) end.
+  intros cunivs ecs hs hc.
+  rw hsort in hs. cbn in hs.
+  rw hkelim in hs.
+  unfold on_constructors in hc. rw hctors in hc.
+  destruct cunivs as [|c0 [|c1 rest]]; cbn in ecs; try discriminate ecs.
+  2:{ exfalso. inversion hc as [|? ? ? ? _ hc']. inversion hc'. }
+  injection ecs as ->. cbn in hs.
+  destruct (forallb Sort.is_prop cs); [reflexivity|discriminate hs].
+Qed.
+
+(** The original form, for the projection clients: a projection declaration
+    supplies the single constructor and [IntoAny] that the general form asks
+    for outright. *)
 Lemma prop_record_ctor_sorts {p mdecl idecl cdecl pdecl} :
   declared_projection Σ p mdecl idecl cdecl pdecl -> idecl.(ind_sort) = sProp ->
   ∑ cs, sorts_local_ctx (lift_typing typing) (Σ.1, ind_universes mdecl)
@@ -68,20 +106,8 @@ Lemma prop_record_ctor_sorts {p mdecl idecl cdecl pdecl} :
 Proof using wfΣ.
   intros hd hsort.
   destruct (on_declared_projection hd) as [[_ hctors] [[[_ onps] _] _]].
-  destruct (on_declared_constructor (proj1 hd)) as [[_ _] [cs [ecs onc]]].
-  exists cs. split; [exact (on_cargs onc)|].
-  cbn zeta in ecs.
-  match type of ecs with context [ind_cunivs ?o] =>
-    pose proof (hs := ind_sorts o); pose proof (hc := onConstructors o);
-    revert ecs hs hc; generalize (ind_cunivs o) end.
-  intros cunivs ecs hs hc.
-  rw hsort in hs. cbn in hs.
-  rw (on_projs_elim _ _ _ _ _ _ onps) in hs.
-  unfold on_constructors in hc. rw hctors in hc.
-  destruct cunivs as [|c0 [|c1 rest]]; cbn in ecs; try discriminate ecs.
-  2:{ exfalso. inversion hc as [|? ? ? ? _ hc']. inversion hc'. }
-  injection ecs as ->. cbn in hs.
-  destruct (forallb Sort.is_prop cs); [reflexivity|discriminate hs].
+  exact (prop_record_ctor_sorts_gen (proj1 (proj1 hd)) hctors
+           (on_projs_elim _ _ _ _ _ _ onps) hsort).
 Qed.
 
 (** The stored type of a projection of a propositional record is a
