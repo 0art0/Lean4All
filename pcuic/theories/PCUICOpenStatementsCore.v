@@ -31,7 +31,13 @@ Definition IotaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
          : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]).
 
 (** (G2a') Iota at an IRRELEVANT type.  Same shape as (G2a), for the rule
-    that projects the single branch instead of selecting one. *)
+    that projects the single branch instead of selecting one.
+
+    The sorting of the case's result type under the branch context is a
+    PREMISE, not part of the obligation.  It is an instance of endpoint
+    typing, so no proof of this statement could supply it; and no consumer
+    needs it supplied, since in an induction over [cumulSpec0] it is the
+    induction hypothesis on the rule's own conversion premise. *)
 Definition IotaIrrelRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ci mdecl idecl cdecl indices c p brs br s,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -50,6 +56,8 @@ Definition IotaIrrelRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Ty
   nth_error brs 0 = Some br ->
   cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
     (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+  (Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))
+     : tSort s) ->
   Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]).
 
 (** (G2b) Fix unfolding.  All of the rule's guard premises are kept, so the

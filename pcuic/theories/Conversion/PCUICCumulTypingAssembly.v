@@ -44,7 +44,8 @@ Context (hCase : CaseRightStatement Σ)
         (hProjRed : ProjRhsStatement Σ).
 
 Theorem cumul_typing_deep : CumulTypingStatement Σ.
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase
+  hProjRed.
   exact (cumul_typing
            (deep_conv_subst_proj (Σ := Σ))
            hCase hIota hIotaIrrel hCoFixCase

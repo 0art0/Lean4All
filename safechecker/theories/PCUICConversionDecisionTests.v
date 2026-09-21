@@ -94,7 +94,8 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
 Context (hCase : CaseRightStatement Σ) (hIota : IotaRhsStatement Σ)
-  (hIotaIrrel : IotaIrrelRhsStatement Σ) (hCoFixCase : CoFixCaseRhsStatement Σ)
+  (hIotaIrrel : IotaIrrelRhsStatement Σ)
+  (hCoFixCase : CoFixCaseRhsStatement Σ)
   (hProjRed : ProjRhsStatement Σ).
 Context (hInj : DeepTypeCtorInjStatement Σ)
   (hTypeComplete : DeepTypeComparisonComplete Σ).

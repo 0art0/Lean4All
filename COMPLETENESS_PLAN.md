@@ -1453,6 +1453,80 @@ completeness, neutral inversion or a context-movement theorem.
   [deep-normalization.md](deep-normalization.md) with the compiled
   signatures. Endpoint typing stays listed as assumed.
 
+## 3a. `iota_irrel_rhs_stmt` was stated too strongly, checked 2026-09-21
+
+Its two conclusions are a SORTING of the case's result type under the branch
+context and a SUBSLET built from the eliminations of the scrutinee. The
+sorting is an instance of endpoint typing, so it cannot be proved where that
+statement stands. It does not need to be proved there: in the induction of
+`cumul_typing` it is the induction hypothesis on the rule's own conversion
+premise, which is a sub-derivation.
+
+So the sorting became a PREMISE of `IotaIrrelRhsStatement` in
+[PCUICOpenStatementsCore.v](pcuic/theories/PCUICOpenStatementsCore.v), and
+was dropped from `iota_irrel_rhs_stmt` in
+[PCUICIotaTyping.v](pcuic/theories/PCUICIotaTyping.v), whose conclusion is
+now the subslet alone. `cumul_typing` supplies the premise from the
+induction hypothesis. No statement was added: both names already existed and
+both got weaker.
+
+### What blocks the remaining subslet, checked 2026-09-21
+
+Applying `type_Case` to one generated projection leaves five obligations.
+Four are inherited verbatim from the outer match's own side conditions:
+`eq_npars`, `wf_pred`, `cons`, `wf_pctx`, `conv_pctx`, `ind_inst`,
+`not_cofinite`, `no_projs` and `indices_eq` all read off the premise
+`Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c])`, and
+`allowed_elim` is the rule's own elimination premise.
+
+The one that is not inherited is `elim_relevance : isSortRel ps
+ci.(ci_relevance)`. `make_projections` builds each match with
+`mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant`, and the motive is the
+FIELD's type, so this obligation says every field of the record sits at a
+sort of relevance `Irrelevant`, that is in `sProp`.
+
+That is true for the inductives the rule is meant to apply to, and
+`elim_sort_prop_ind` is why: on an inductive whose sort is in the `fProp`
+family, `ind_kelim = IntoAny` holds only in the one-constructor case with
+`forallb Sort.is_prop` on the constructor's argument sorts. It also yields
+`#|ind_ctors idecl| = 1`, which the singleton branch list needs for
+`wf_branches`. So the hardcoded `Irrelevant` is not itself the defect.
+
+The defect is that the rule does not carry what that argument needs, and
+the tree's one lemma of the family cannot be reached.
+`PCUICProjFieldSort.prop_record_ctor_sorts` proves exactly "the single
+constructor of a propositional record has propositional arguments", but it
+is gated on `declared_projection Σ p mdecl idecl cdecl pdecl`, which
+requires `nth_error idecl.(ind_projs) p.(proj_arg) = Some pdecl`. Any match
+on the inductive, including the rule's own left-hand side, forces
+`no_projs : idecl.(ind_projs) = []`. The two are incompatible, so that lemma
+can never apply to an inductive this rule operates on, although its proof
+uses the projection declaration only to extract `ind_kelim = IntoAny`, which
+the rule supplies directly.
+
+Two things are therefore needed, and neither is `make_projections`:
+
+- generalise `prop_record_ctor_sorts` to take `ind_kelim = IntoAny` and
+  `ind_sort idecl = sProp` in place of `declared_projection`;
+- supply `ind_sort idecl = sProp`. The rule gives `is_irrelevant` of the
+  scrutinee's type, which is `∑ s, typing Σ Γ A (tSort s) × isSortRel s
+  Irrelevant`. Turning that into a statement about `ind_sort` means knowing
+  the type of `mkApps (tInd i u) args` is `tSort (ind_sort idecl)@[u]`, and
+  the route to that goes through the arity spine and the chain machinery,
+  which is where the endpoint-typing circularity of section 3b lives. Adding
+  `ind_sort idecl = sProp` as a premise of `cumul_iota_irrel` avoids that and
+  is the smaller change; it is implied by the premises the rule already has,
+  so it does not widen the rule.
+
+That subslet is not blocked the way `proj_arg_typing_stmt` is.
+`make_projections` eliminates the scrutinee by MATCHING, not by projecting:
+each entry is a `tCase` on `c` whose single branch returns a variable. So
+there is no constructor application to invert and no appeal to `cumul_proj`.
+Typing the entries is `type_Case` at each one, which is why the rule carries
+`forall s', is_allowed_elimination idecl.(ind_kelim) s'`. Building it is an
+induction over the argument telescope with the substitution growing as it
+goes, and it looks self-contained.
+
 ## 3b. Why `proj_arg_typing_stmt` is blocked, checked 2026-09-21
 
 `ProjRhsStatement`, one of the five endpoint-typing residues, reduces by

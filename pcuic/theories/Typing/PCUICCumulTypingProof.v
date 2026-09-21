@@ -17,6 +17,13 @@
     [cumul_fix] is the one reduction that needs no hypothesis, since
     PCUICFixTyping.v proves its reduct typing outright.
 
+    [IotaIrrelRhsStatement] takes the sorting of the case's result type as a
+    premise rather than proving it, and the [cumul_iota_irrel] case below
+    supplies it from the induction hypothesis on the rule's own conversion
+    premise. What is left of that obligation, in [iota_irrel_rhs_stmt] of
+    PCUICIotaTyping.v, is the substitution built from the eliminations of
+    the scrutinee.
+
     [ConvSubstProjStatement] is assumed rather than applied although
     PCUICSubstCongr.conv_subst_proj_of_ind_params derives it: that proof
     wants [IndParamsStatement], whose own proofs ([ind_params_of_letin],
@@ -39,6 +46,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICValidityFull PCUICInstTyp PCUICContextConversionTyp PCUICWeakeningTyp
   PCUICUnivInstanceCongr PCUICSubstCongr PCUICUnivSubstitutionTyp
   PCUICUnivSubstitutionConv PCUICAbstractInstance PCUICValidityCtor
+  PCUICRenameTyp
   PCUICCongrRight PCUICIotaTyping PCUICFixTyping.
 
 From Equations Require Import Equations.
@@ -709,7 +717,11 @@ Proof using wfΣ hSub hCase hIota hIotaIrrel hCoFixCase hCoFixProj hProjRed.
 
   (* --- cumul_iota_irrel.  [IotaIrrelRhsStatement] asks for the typing of
          the case expression itself, which is the left endpoint. --- *)
-  1:{ intros. split; [now eapply type_Case|].
+  1:{ intros.
+      (* the sorting [IotaIrrelRhsStatement] asks for is the induction
+         hypothesis on the rule's own conversion premise *)
+      match goal with H : _ × _ |- _ => destruct H as [hlift _] end.
+      split; [now eapply type_Case|].
       eapply hIotaIrrel; try eassumption. now eapply type_Case. }
 
   (* --- cumul_fix.  The only reduction whose reduct typing is a theorem. --- *)

@@ -226,7 +226,7 @@ End CaseInversion.
    instantiate the branch context, and the substituted branch type must agree
    with the case result type. Declaration data is supplied as premises. *)
 Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ (ci : case_info) mdecl idecl cdecl indices c p brs br s,
+  forall Γ (ci : case_info) mdecl idecl cdecl indices c p brs br,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
@@ -241,10 +241,7 @@ Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     nth_error idecl.(ind_ctors) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
-    cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
-      (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
-    (Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) : tSort s)
-    × subslet Σ Γ (mk_ctx_subst cbty.1 (get_proj c)) cbty.1.
+    subslet Σ Γ (mk_ctx_subst cbty.1 (get_proj c)) cbty.1.
 
 Section IotaIrrelRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -254,10 +251,11 @@ Context (iota_irrel_rhs : iota_irrel_rhs_stmt Σ).
 Lemma iota_irrel_rhs_typing : IotaIrrelRhsStatement Σ.
 Proof using wfΣ iota_irrel_rhs.
   intros Γ ci mdecl idecl cdecl indices c p brs br s.
-  intros predctx ptm ci_br cbty get_proj isdecl helim hcase hirr hcd hbr hconv.
-  destruct (iota_irrel_rhs Γ ci mdecl idecl cdecl indices c p brs br s
-              isdecl helim hcase hirr hcd hbr hconv) as (hlifted & hsub).
-  cbn zeta in hlifted, hsub.
+  intros predctx ptm ci_br cbty get_proj isdecl helim hcase hirr hcd hbr hconv
+         hlifted.
+  pose proof (hsub := iota_irrel_rhs Γ ci mdecl idecl cdecl indices c p brs br
+                        isdecl helim hcase hirr hcd hbr).
+  cbn zeta in hsub.
   (* the branch data, recovered from the typing of the left-hand side *)
   destruct (inversion_Case hcase)
     as (indices' & ps & mdecl' & idecl' & isdecl' & _ & _ & _ & hbrs & _).
