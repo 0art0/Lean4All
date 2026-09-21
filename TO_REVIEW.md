@@ -3,6 +3,21 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-21: the scrutinee of a match is at a rigid type already.**
+The simulation of a stuck match has to follow a step inside its scrutinee,
+and for that the scrutinee must be at a type with no eta rule: not a
+product and not a record type, since with record eta one side of the
+relation can be an eta-expanded constructor while the other is a neutral,
+and a step inside the neutral one cannot be matched on the other, where the
+match has already fired.
+
+Typing already gives this. `case_side_conditions` carries `no_projs :
+idecl.(ind_projs) = []`, so a well-typed match is never on a record type;
+the comment on that field gives the same reason, that the branch applied to
+the projections is available instead. No rule of the weak-head machine has
+to change: the proof inverts the typing of the match and reads `no_projs`
+off it.
+
 **2026-09-18: completeness bridges and conditional term inversion.**
 `normal_comparison_complete_of_types` embeds `t = u : A` into
 `P t = P u : Prop` under a fresh variable, then cancels weakening of the

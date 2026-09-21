@@ -719,12 +719,37 @@ order (design of 2026-09-20).
    fact that a typing renaming is a typed substitution
    (`nren_well_subst`). All of this compiles on `closure-mutual-wip`.
 
-   The next obstacle is `analysis` of PCUICNormalSimTerm.v, which is stated
-   for two FIXED contexts. The new congruences relate terms under binders,
-   so the induction has to be generalized over the two contexts, and with it
-   the abstract conclusion `Q` and the leaves, hence `sim` and `present`.
-   That generalization is also what the stuck obligations need, since
-   simulating the branches of a match happens in the branch contexts.
+   `analysis` of PCUICNormalSimTerm.v is stated for two FIXED contexts,
+   while the new congruences relate terms under binders. Rather than
+   generalizing the whole file, the induction now runs with a motive that
+   RECORDS the two contexts (`Δ0 = Δ -> Δ0' = Δ' -> ...`), so nothing is
+   asked of the relation at the extended contexts, and the analysis gains a
+   leaf for a match and one for a fixpoint. Each leaf receives the closure
+   of the two terms and, for a match, the simulation of the scrutinee, which
+   is the induction hypothesis a step inside the scrutinee needs.
+
+   Discharging the two leaves for a match splits in three. A step of a
+   match under a stack is a step of the match itself, and a step of a match
+   is either a congruence in the scrutinee, an iota, a cofix unfolding or
+   the irrelevant-match step. The congruence case is the one the leaf's
+   hypothesis is for: it follows the scrutinee's simulation and rebuilds the
+   relation with the match congruence. It needs the scrutinee's `sim_hyp`,
+   hence `rigid_at` of the scrutinee, which typing provides: the field
+   `no_projs` of `case_side_conditions` rules out a match on a record type,
+   so the scrutinee is at an inductive type with no eta rule. The presentation's leaf is only ever asked
+   about a match that is already weak-head normal, so it is exactly the
+   stuck case, and it needs a rule for a stuck match in `neutral_rel`, whose
+   `neutral_rel_atom` would then have to become a disjunction, or a new
+   constructor of `head_rel` instead.
+
+   The simulation and the presentation take those leaves as obligations
+   (`SimCaseObligation`, `SimFixObligation`, `PresentCaseObligation`,
+   `PresentFixObligation`), which the closure obligations carry. Discharging
+   them is the next step: a stuck match steps inside its scrutinee, which
+   the scrutinee's simulation follows, or fires once the scrutinee is a
+   constructor, which needs the scrutinee's presentation; and a stuck
+   fixpoint steps inside the argument in its stack, which is where the
+   induction on the size of the left term comes in.
 
 2. **The same congruences in `neutral_rel`**, so that the deep lemma can
    compare two stuck matches or two stuck fixpoints, with the rules that
