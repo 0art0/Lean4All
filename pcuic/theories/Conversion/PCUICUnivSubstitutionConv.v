@@ -1770,3 +1770,47 @@ Lemma subst_instance_rev {A} {ua : UnivSubst A} u (l : list A) :
 Proof.
   rw /subst_instance /= /subst_instance_list /=. now rw map_rev.
 Qed.
+
+(* ========================================================================== *)
+(** * Two instances that agree                                                *)
+(*                                                                            *)
+(*  Pointwise equivalent universe instances give equivalent instantiations.    *)
+(*  These are facts about valuations and nothing else, and they are here       *)
+(*  rather than beside their first client because a SECOND client needs them   *)
+(*  much lower: Conversion/PCUICChainProdInj.v has to move a typing from one   *)
+(*  instance of a declared sort to the other, which is a [compare_sort]        *)
+(*  between the two instantiations.                                           *)
+(* ========================================================================== *)
+
+Section InstancesAgree.
+Context {cf : checker_flags} {φ : UnivConstraintSet.t}.
+
+(** Pointwise equivalent instances give equivalent instances of a
+    universe. *)
+Lemma val_instances_agree {u u' v} l :
+  cmp_universe_instance (eq_universe φ) u u' -> satisfies v φ ->
+  val v (subst_instance_universe u l) = val v (subst_instance_universe u' l).
+Proof.
+  intros hu hv.
+  rw (subst_instance_universe_val u l v (subst_instance_valuation u' v));
+    [reflexivity| |].
+  2: now rw subst_instance_universe_val'.
+  intro n. cbn. revert n.
+  induction hu as [|a a' u u' ha hu IH]; intros [|n]; cbn; try reflexivity.
+  - exact (ha v hv).
+  - exact (IH n).
+Qed.
+
+Lemma eq_universe_instances_agree {u u'} l :
+  cmp_universe_instance (eq_universe φ) u u' ->
+  eq_universe φ (subst_instance_universe u l) (subst_instance_universe u' l).
+Proof. intros hu v hv. exact (val_instances_agree l hu hv). Qed.
+
+Lemma compare_sort_instances_agree {u u'} s :
+  cmp_universe_instance (eq_universe φ) u u' ->
+  compare_sort φ Conv (subst_instance_sort u s) (subst_instance_sort u' s).
+Proof.
+  intro hu. destruct s; cbn; try exact I. exact (eq_universe_instances_agree _ hu).
+Qed.
+
+End InstancesAgree.

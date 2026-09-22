@@ -43,8 +43,9 @@ End HeadReduction.
 (** A conversion moves to any type its left side inhabits.  This is the
     consequence of uniqueness of types the match rule needs: its scrutinees
     are compared at their INFERRED types, and [cumul_Case] wants them at the
-    predicate's.  [PCUICNormalComplete.deep_conv_align] proves it from
-    [DeepTypeAgree]. *)
+    predicate's. [PCUICTypeJoin.conversion_retype_of_join] proves it by
+    transporting along a type path. A single conversion between the types,
+    as supplied by [DeepTypeAgree], also suffices but is not required. *)
 Definition SpecRetypeStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ t u A C,
     typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t u C ->

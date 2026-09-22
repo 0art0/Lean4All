@@ -85,6 +85,7 @@ theories/Conversion/PCUICNormalCompleteness.v
 theories/Conversion/PCUICNormalUnivDet.v
 theories/Conversion/PCUICNormalSpine.v
 theories/Conversion/PCUICCoFixTyping.v
+theories/Conversion/PCUICCoFixCaseTyping.v
 theories/Conversion/PCUICNormalCumulTyping.v
 theories/Conversion/PCUICIotaIrrelSubslet.v
 theories/Conversion/PCUICCumulTyping.v

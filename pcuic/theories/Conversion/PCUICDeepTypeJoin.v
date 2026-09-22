@@ -1,9 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** Derive type agreement using active deep normalization. Normalize chain
-   nodes, use weak-head uniqueness to identify their forms, and propagate
-   constructor injectivity across each step. Sort injectivity then yields
-   proof-type agreement. Longer notes:
-   [proof-commentary.md#pcuicdeeptypejoin]. *)
+(** Compatibility assembly from active deep normalization. Product-chain
+   injectivity and type agreement use the direct sort-coherence proofs in
+   [PCUICTypeJoin]; their coherence producer still assumes normalization.
+   The older weak-head propagation helpers remain for shape and iota
+   consumers. Longer notes: [proof-commentary.md#pcuicdeeptypejoin]. *)
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -18,7 +18,7 @@ From MetaRocq.PCUIC Require PCUICTypeJoin PCUICInjectivity PCUICRelevanceUnique
      PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICChainProdInj PCUICAlgoConvReduction.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalReduction
-     PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound.
+     PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound PCUICNormalDet.
 
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -34,6 +34,18 @@ Context (gaps : CumulTypingStatement Σ).
 Context (htel : PCUICTypeJoin.ind_telescope_let_free Σ).
 
 Local Abbreviation spec Γ t u A := (cumulSpec0 typing Σ Γ Conv t u A).
+
+(** Compatibility producer for the explicit sort-coherence obligation.
+    The direct chain and type-agreement proofs in [PCUICTypeJoin] do not
+    normalize chain nodes. This producer still assumes normalization and
+    must be replaced to close soundness without it. *)
+Lemma sort_coherence_deep : PCUICTypeJoin.SortCoherence Σ.
+Proof using wfΣ norm.
+  intros Γ A s s' h h'.
+  destruct (deep_type_normalization_in Γ A s h) as [n hn].
+  destruct (deep_type_normalization_in Γ A s' h') as [n' hn'].
+  apply normal_sort_eqb_spec. exact (deep_type_unique hn hn').2.
+Qed.
 
 (** ** Weak head normal forms of types *)
 
@@ -147,19 +159,9 @@ Proof using wfΣ gaps.
 Qed.
 
 Theorem chain_tProd_inj_deep : chain_tProd_inj Σ.
-Proof using wfΣ norm hTest hInj gaps.
-  intros Γ na0 A0 D0 na A B s0 s h0 h ch.
-  assert (i0 : PCUICInjectivity.prod_chain_inv (Σ := Σ) Γ na0 A0 D0 (tProd na0 A0 D0)).
-  { exists na0, A0, D0. split; [reflexivity|].
-    split; [exact (chain_nil Σ Γ A0)|].
-    split; [exact (fun _ _ _ _ x => x)|exact (chain_nil Σ (Γ ,, vass na0 A0) D0)]. }
-  destruct (chain_propagate_deep (PCUICInjectivity.prod_chain_inv (Σ := Σ) Γ na0 A0 D0)
-              (fun P Q ag i => prod_chain_agree_deep ag i) ch
-              (tProd na0 A0 D0) (dn_red_refl Σ Γ _) (dn_whnf_prod Σ Γ na0 A0 D0) i0)
-    as [T' [rT [wT [ny [Ay [By [eT [chA [_ chB]]]]]]]]].
-  subst T'.
-  pose proof (e := whnf_red_self (dn_whnf_prod Σ Γ na A B) rT). noconf e.
-  exact (chA, chB).
+Proof using wfΣ norm hInj gaps.
+  exact (PCUICTypeJoin.chain_tProd_inj_of_sort_coherence gaps sort_coherence_deep
+    (PCUICInjectivity.type_ctor_inj_of_deep hInj)).
 Qed.
 
 (** A sort or an applied inductive does not chain-convert to a product. *)
@@ -222,7 +224,7 @@ Lemma telescope_sort_chain {Γ} (n : nat) :
   × ((context_assumptions Δ <> 0) ->
      ∑ nb Ab Bb, Chain Σ Γ (it_mkProd_or_LetIn Δ (tSort ps)) (tProd nb Ab Bb)).
 Proof using wfΣ gaps.
-  pose proof (hLet := letin_sort_inv_of (wfΣ := wfΣ) gaps).
+  pose proof (hLet := letin_sort_inv_of (wfΣ := wfΣ)).
   induction n as [|n IH]; intros Δ ps s hn hX.
   - destruct Δ as [|d Δ']; [|cbn in hn; lia].
     split; [intros _; apply chain_nil|cbn; intro h; lia].
@@ -331,10 +333,20 @@ Qed.
 
 (** ** Uniqueness of types *)
 
+Theorem typing_join_deep : PCUICTypeJoin.type_join Σ.
+Proof using wfΣ norm hInj gaps htel.
+  pose proof (hP1 := PCUICInjectivity.type_ctor_inj_of_deep hInj).
+  exact (PCUICTypeJoin.typing_join gaps htel
+    (PCUICTypeJoin.chain_sort_compare_of_sort_coherence gaps sort_coherence_deep hP1)
+    (PCUICTypeJoin.chain_tProd_inj_of_sort_coherence gaps sort_coherence_deep hP1)
+    (PCUICTypeJoin.ind_chain_collapse_of_sort_coherence gaps sort_coherence_deep)
+    (PCUICTypeJoin.ind_type_inj_of_property_one hP1)).
+Qed.
+
 Theorem deep_type_agree : DeepTypeAgree Σ.
-Proof using wfΣ norm hTest hInj gaps htel.
-  exact (PCUICTypeJoin.deep_type_agree_of gaps htel chain_sort_compare_deep
-           chain_tProd_inj_deep ind_chain_collapse_deep ind_type_inj_deep).
+Proof using wfΣ norm hInj gaps htel.
+  exact (PCUICTypeJoin.type_agreement_of_sort_coherence gaps sort_coherence_deep
+    (PCUICInjectivity.type_ctor_inj_of_deep hInj) htel).
 Qed.
 
 (** Proofs: a type convertible to a proposition lives only in [sProp]. *)

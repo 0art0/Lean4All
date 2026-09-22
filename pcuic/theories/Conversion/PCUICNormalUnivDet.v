@@ -30,24 +30,14 @@ Context {cf : checker_flags} (φ : UnivConstraintSet.t).
 Definition ueq (t u : term) : Type :=
   eq_term_upto_univ empty_global_env (compare_universe φ) (compare_sort φ) Conv t u.
 
-(** Pointwise equivalent instances give equivalent instances of a
-    universe. *)
-Lemma val_subst_instance_eq {u u' v} l :
-  cmp_universe_instance (eq_universe φ) u u' -> satisfies v φ ->
-  val v (subst_instance_universe u l) = val v (subst_instance_universe u' l).
-Proof.
-  intros hu hv.
-  rw (subst_instance_universe_val u l v (subst_instance_valuation u' v)); [reflexivity| |].
-  2: now rw subst_instance_universe_val'.
-  intro n. cbn. revert n. induction hu as [|a a' u u' ha hu IH]; intros [|n]; cbn; try reflexivity.
-  - exact (ha v hv).
-  - exact (IH n).
-Qed.
 
-Lemma eq_universe_subst_instance {u u'} l :
-  cmp_universe_instance (eq_universe φ) u u' ->
-  eq_universe φ (subst_instance_universe u l) (subst_instance_universe u' l).
-Proof. intros hu v hv. exact (val_subst_instance_eq l hu hv). Qed.
+
+(** The three universe facts this file used to prove for itself are now in
+    PCUICUnivSubstitutionConv.v, as [val_instances_agree],
+    [eq_universe_instances_agree] and [compare_sort_instances_agree]: they are
+    facts about valuations with no normalization content, and a second client
+    needs the last of them far below this file, in
+    Conversion/PCUICChainProdInj.v. *)
 
 Lemma cmp_instance_subst_instance {u u'} i :
   cmp_universe_instance (eq_universe φ) u u' ->
@@ -55,15 +45,9 @@ Lemma cmp_instance_subst_instance {u u'} i :
 Proof.
   intro hu. unfold cmp_universe_instance, subst_instance. cbn. unfold subst_instance_instance.
   induction i as [|a i IH]; cbn; constructor; [|exact IH].
-  exact (eq_universe_subst_instance a hu).
+  exact (eq_universe_instances_agree a hu).
 Qed.
 
-Lemma compare_sort_subst_instance {u u'} s :
-  cmp_universe_instance (eq_universe φ) u u' ->
-  compare_sort φ Conv (subst_instance_sort u s) (subst_instance_sort u' s).
-Proof.
-  intro hu. destruct s; cbn; try exact I. exact (eq_universe_subst_instance t hu).
-Qed.
 
 (** Two instances of a term at pointwise equivalent universe instances. *)
 Lemma ueq_subst_instance {u u'} t :
@@ -72,7 +56,7 @@ Proof.
   intro hu. unfold ueq. generalize 0 as napp.
   induction t using term_forall_list_ind; intro napp; cbn; try solve [constructor].
   - constructor. induction X; cbn; constructor; auto.
-  - constructor. exact (compare_sort_subst_instance s hu).
+  - constructor. exact (compare_sort_instances_agree s hu).
   - constructor; auto; reflexivity.
   - constructor; auto; reflexivity.
   - constructor; auto; reflexivity.
@@ -95,7 +79,7 @@ Proof.
   - constructor. unfold eq_mfixpoint. induction X as [|d m [hty hbd] _ IH]; cbn; constructor; auto.
   - destruct p as [? [] ]; cbn in X |- *; constructor; try constructor; cbn in *; auto.
     all: destruct X as (Xt & Xd & Xv).
-    + exact (eq_universe_subst_instance _ hu).
+    + exact (eq_universe_instances_agree _ hu).
     + exact (Xd 0).
     + exact (Xt 0).
     + clear -Xv. induction Xv; cbn; constructor; auto.

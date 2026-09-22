@@ -2,7 +2,8 @@
 (** Certified comparison of supplied normal forms; normalization remains an input. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecordEta PCUICCumulTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecordEta
+  PCUICCumulTypingCore PCUICCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalFormEquality
   PCUICNormal PCUICNormalSound PCUICNormalDet PCUICNormalCumulTyping PCUICNormalRecord
   PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion

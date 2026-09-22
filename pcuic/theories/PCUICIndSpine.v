@@ -256,6 +256,38 @@ Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
     argument at the domain the telescope presents, the substitution of the
     codomain relation and the [tLetIn] step, is discharged there. *)
 
+(** The DECORATED form, and the one to prefer.  The two occurrences of [Chain]
+    become [typed_cumul_path], so the sorting of every step's target travels
+    with the relation instead of being recovered from it, which is what made
+    the undecorated form consume the specification's endpoint-typing theorem.
+    The decoration covers TARGETS only, so the telescope's own sorting is an
+    extra premise; every caller has it, the telescope being the declared type
+    the arguments are applied to.
+
+    [PCUICTelescopeChain.telescope_chain_app_sorted_of] proves this with no
+    endpoint typing and no normalization, from rigid-head no-confusion and the
+    decorated product injectivity [TypedProductPathInjectivity].
+
+    The RESULT is sorted too, which the undecorated form has no reason to say.
+    A client that applies several arguments in a row feeds this statement its
+    own previous result as the next telescope, so without that the next source
+    sorting would have to be recovered from the path, and recovering anything
+    about a path's SOURCE is exactly what endpoint typing is for. With it the
+    statement propagates, and
+    [PCUICConstructSpine.construct_app_arity_spine_sorted] walks a whole
+    constructor application on it. *)
+Definition telescope_chain_app_sorted {cf} (Σ : global_env_ext) : Type :=
+  forall Γ Δ C na A B s0 s a,
+    (rigid_concl C + (context_assumptions Δ <> 0)) ->
+    Σ ;;; Γ |- it_mkProd_or_LetIn Δ C : tSort s0 ->
+    typed_cumul_path Σ Γ (it_mkProd_or_LetIn Δ C) (tProd na A B) ->
+    Σ ;;; Γ |- tProd na A B : tSort s ->
+    Σ ;;; Γ |- a : A ->
+    ∑ T1 s1,
+      arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
+      × typed_cumul_path Σ Γ T1 (B {0 := a})
+      × (Σ ;;; Γ |- T1 : tSort s1).
+
 (** The environment-quantified form, written as the LIFT.  It is what validity
     costs once PCUICValidityFull.v runs its induction without threading
     [validity_global], and therefore what every client of validity in the

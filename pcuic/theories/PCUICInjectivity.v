@@ -107,7 +107,9 @@ Definition TypeCtorInjStatement {cf : checker_flags}
     The two presentations coincide rule by rule ([whnf_to_deep],
     [deep_to_whne]), and the two agreement predicates differ only in the
     presentation their neutral case names, so the assumed deep statement
-    gives this one. Every section below takes the deep statement. *)
+    gives this one. Direct injectivity and no-confusion below take only
+    [TypeCtorInjStatement]; later chain consumers retain their explicit
+    additional hypotheses. *)
 Lemma type_ctor_inj_of_deep {cf : checker_flags} {Σ : global_env_ext} :
   DeepTypeCtorInjStatement Σ -> TypeCtorInjStatement Σ.
 Proof.
@@ -204,8 +206,7 @@ End Inversion.
 
 Section Injectivity.
 Context {cf : checker_flags} {Σ : global_env_ext}.
-Context (hDeep : DeepTypeCtorInjStatement Σ).
-Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
+Context (hInj : TypeCtorInjStatement Σ).
 
 (** Injectivity of [tProd], on the domain and on the codomain.  This is the
     reference's second case, and the ONE-STEP instance of [chain_tProd_inj] of
@@ -291,8 +292,7 @@ End Injectivity.
 
 Section NoConfusion.
 Context {cf : checker_flags} {Σ : global_env_ext}.
-Context (hDeep : DeepTypeCtorInjStatement Σ).
-Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
+Context (hInj : TypeCtorInjStatement Σ).
 
 (** The no-confusion half in one statement: two convertible weak head normal
     types have the SAME shape, among the four that a type may have.  Every
@@ -1330,7 +1330,7 @@ Proof using wfΣ hTest hInj hO2 hWhnf gaps.
   - exact (typing_sort_wf h0 s0 eq_refl).
   - exact (typing_sort_wf h1 s1 eq_refl).
   - exact (typing_wf_sort wfΣ h0).
-  - apply (inj_tSort hDeep h0 h1 (S := S)). eapply cumulSpec0_change_pb. exact hc.
+  - apply (inj_tSort hInj h0 h1 (S := S)). eapply cumulSpec0_change_pb. exact hc.
   - exact (sort_chain_leq_of_inj Γ (Sort.super s1) S
              (typing_sort_type h1 s1 eq_refl)).
 Qed.

@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICEquality PCUICContextConversionTyp PCUICConvStatements PCUICSortRelevance PCUICCumulTypingCore
-  PCUICAlgoConvBeta PCUICAlgoConvReduction PCUICAlgoConvCase
+  PCUICTelescopeChain PCUICAlgoConvBeta PCUICAlgoConvReduction PCUICAlgoConvCase
   PCUICConvCheckSound PCUICRecordEta PCUICNormalInjectivity PCUICNormalSound
   PCUICNormalReduction PCUICNormal.
 From Equations Require Import Equations.

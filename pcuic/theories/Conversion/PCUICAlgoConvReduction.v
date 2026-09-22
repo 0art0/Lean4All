@@ -6,7 +6,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICGlobalEnv PCUICValidity PCUICValidityFull PCUICWfUniverses PCUICClosedTyp
   PCUICRenameTyp
   PCUICConvCheck PCUICConvCheckSound PCUICRecordEta PCUICAlgoConv
-  PCUICNormalCaseRelevance PCUICAlgoConvSound PCUICAlgoConvCase PCUICAlgoConvBeta PCUICNormal.
+  PCUICNormalCaseRelevance PCUICAlgoConvSound PCUICAlgoConvCase PCUICAlgoConvBeta
+  PCUICTelescopeChain PCUICNormal.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.

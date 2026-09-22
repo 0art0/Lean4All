@@ -88,18 +88,7 @@ Qed.
 (** The right derivation of a sort. *)
 Lemma deep_type_sort_inv {Γ s n S} :
   deep_type Σ Γ (tSort s) n S -> (n = nfSort s) × (normal_sort_eqb Σ S (Sort.super s) = true).
-Proof using wfΣ.
-  intro h. unfold deep_type in h. inversion h; subst.
-  match goal with H : normal_derivation _ (nj_red_type _ _ _ _) |- _ => inversion H; subst end.
-  match goal with r : normal_derivation _ (nj_red _ (tSort s) ?t) |- _ =>
-    pose proof (whred_tSort r) as ee; subst t end.
-  match goal with H : normal_derivation _ (nj_type_whnf _ _ _ _) |- _ => inversion H; subst end.
-  all: try solve [exfalso; solve_discr].
-  - split; [reflexivity|assumption].
-  - exfalso.
-    match goal with H : normal_derivation _ (nj_neutral _ (tSort _) _ _ _) |- _ =>
-      exact (deep_whne_not_sort _ _ _ (normal_derivation_neutral_whne H)) end.
-Qed.
+Proof using wfΣ. exact PCUICNormalDet.deep_type_sort_inv. Qed.
 
 (** A sort is not a function. *)
 Lemma sort_not_function {Γ s na A B} : typing Σ Γ (tSort s) (tProd na A B) -> False.

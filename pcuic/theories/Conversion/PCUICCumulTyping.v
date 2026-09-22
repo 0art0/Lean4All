@@ -11,17 +11,17 @@
     simply applied.
 
     [cumul_typing] closes every case of [cumulSpec0]. What it still takes is
-    the four genuinely open reduct typings, [CaseRightStatement],
-    [IotaRhsStatement], [CoFixCaseRhsStatement] and [ProjRhsStatement],
+    the three remaining obligations, [CaseRightStatement],
+    [IotaRhsStatement] and [ProjRhsStatement],
     together with unary normalization and the two declaration-telescope
-    restrictions the conversion development already carries. Nothing it
-    takes is provable in the tree.
+    restrictions the conversion development already carries.
 
     Everything else is applied rather than assumed. [cumul_fix] uses
     PCUICFixTyping.fix_rhs_typing; the irrelevant iota reduct comes from
     Conversion/PCUICIotaIrrelSubslet.iota_irrel_rhs through
     PCUICIotaTyping.iota_irrel_rhs_typing; the cofixpoint under a projection
-    from Conversion/PCUICCoFixTyping.cofix_proj_rhs_typing; and the
+    from Conversion/PCUICCoFixTyping.cofix_proj_rhs_typing; the cofixpoint
+    under a match from PCUICCoFixCaseTyping.cofix_case_rhs_typing; and the
     projection type's substitution congruence from
     Typing/PCUICSubstCongr.conv_subst_proj_of_ind_params, fed by
     [deep_ind_params_subslet].
@@ -633,11 +633,9 @@ Context (hIndLF : ind_telescope_let_free Σ)
         (hCtorLF : ctor_args_let_free Σ).
 
 (** What is still open: the match congruence's right endpoint and the reduct
-    typings of the relevant iota rule, of a cofixpoint under a match and of a
-    projection. *)
+    typings of the relevant iota rule and of a projection. *)
 Context (hCase : CaseRightStatement Σ)
         (hIota : IotaRhsStatement Σ)
-        (hCoFixCase : CoFixCaseRhsStatement Σ)
         (hProjRed : ProjRhsStatement Σ).
 
 (** The obligations that are theorems, applied once here. *)
@@ -648,7 +646,7 @@ Let hIotaIrrel := iota_irrel_rhs_typing (iota_irrel_rhs hIndLF hCtorLF).
 Let hCoFixProj := deep_cofix_proj_rhs (Σ := Σ) hIndLF hCtorLF.
 
 Theorem cumul_typing : CumulTypingStatement Σ.
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
   intros Γ pb t u A.
   revert Γ pb t u A.
   apply (cumulSpec0_ind_all typing Σ
@@ -750,7 +748,7 @@ Proof using wfΣ norm hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
 
   (* --- cumul_cofix_case --- *)
   1:{ intros Γ' pb' ip p mfix idx args narg fn brs T ht hun.
-      split; [exact ht|]. now eapply hCoFixCase. }
+      split; [exact ht|]. eapply (deep_cofix_case_rhs hIndLF); eassumption. }
 
   (* --- cumul_cofix_proj --- *)
   1:{ intros Γ' pb' p mfix idx args narg fn T ht hun.
@@ -771,19 +769,19 @@ Qed.
 
 Theorem cumulSpec0_typing Γ pb t u A :
   cumulSpec0 typing Σ Γ pb t u A -> (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
   exact (cumul_typing Γ pb t u A).
 Qed.
 
 Lemma Conversion_implies_typing Γ t u A :
   Σ ;;; Γ |- t =s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
 Lemma Cumulativity_implies_typing Γ t u A :
   Σ ;;; Γ |- t <=s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 

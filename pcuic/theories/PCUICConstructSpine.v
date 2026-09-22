@@ -17,7 +17,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICGlobalEnv PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICClosed
      PCUICValidity PCUICValidityCase PCUICIndSpine PCUICIotaTyping
      PCUICCasePredicate
-     PCUICSortRelevance PCUICTypeShape.
+     PCUICSortRelevance PCUICTypeShape PCUICValidityCtor.
 (** [PCUICNormal] (through [PCUICNormalCaseRelevance]) first: both it and
     [PCUICWeakHead] define [whnf], [whne] and [whred1], and this file is
     about the LEGACY ones. *)
@@ -290,6 +290,72 @@ Proof.
     eexists _, _, _, _.
     refine (declc, (cu, (sp, _))).
     eapply chain_snoc; [exact ch|]. exists s. exact hc.
+Qed.
+
+(* The same walk on the DECORATED statement, and the reason that statement
+   returns a sorting: this induction has to hand its own previous endpoint back
+   to [telescope_chain_app_sorted] as the next telescope, so it carries that
+   endpoint's sorting as part of its invariant. Nothing else is needed. The
+   path is decorated by the relation's own premises, [cat_cumul] carrying the
+   typing of the new type at the step's sort, which is exactly what a
+   [type_Cumul] supplies; and the first endpoint, the constructor's declared
+   type, is sorted by [PCUICValidityCtor.validity_Construct]. So no endpoint
+   typing is used here either. *)
+
+Theorem construct_app_arity_spine_sorted {cf} {Σ : global_env_ext} {wfΣ : wf Σ}
+  (h : telescope_chain_app_sorted Σ) {Γ ind k u args T} :
+  construct_app_type Σ Γ ind k u args T ->
+  ∑ mdecl idecl cdecl T0,
+    declared_constructor Σ (ind, k) mdecl idecl cdecl
+    × consistent_instance_ext Σ (ind_universes mdecl) u
+    × arity_spine (Σ := Σ) Γ (type_of_constructor mdecl cdecl (ind, k) u) args T0
+    × typed_cumul_path Σ Γ T0 T
+    × ∑ sT0, Σ ;;; Γ |- T0 : tSort sT0.
+Proof.
+  induction 1 as [mdecl idecl cdecl wfΓ declc cu
+                 |args na A B s a hcat ih hprod ha
+                 |args A B s hcat ih hB hc].
+  - eexists _, _, _, _.
+    destruct (validity_Construct (wfΣ := wfΣ) wfΓ declc cu) as (_ & sT & hT & _).
+    cbn in hT.
+    refine (declc, (cu, (arity_spine_nil _ _, (tcp_refl _, _)))).
+    exists sT. exact hT.
+  - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & hp & sT0 & hT0).
+    destruct (type_of_constructor_shape (u := u) declc) as (Δ & l & heq & _ & _).
+    pose proof sp as sp'. rw heq in sp'.
+    destruct (arity_spine_ind_concl Δ sp') as (Δ' & l' & e0 & _ & _).
+    subst T0.
+    destruct (h Γ Δ' (mkApps (tInd ind u) l') na A B sT0 s a
+                (inl (rigid_concl_ind ind u l')) hT0 hp hprod ha)
+      as (T1 & sT1 & sp1 & hp1 & hT1).
+    eexists _, _, _, _.
+    refine (declc, (cu, (arity_spine_snoc sp sp1, (hp1, _)))).
+    exists sT1. exact hT1.
+  - destruct ih as (mdecl & idecl & cdecl & T0 & declc & cu & sp & hp & sT0 & hT0).
+    eexists _, _, _, _.
+    refine (declc, (cu, (sp, (_, _)))).
+    + (* the new step's target is typed at the step's own sort by the
+         relation's own premise *)
+      exact (typed_cumul_path_trans _ _ _ _ hp (tcp_cons hB hc (tcp_refl _))).
+    + exists sT0. exact hT0.
+Qed.
+
+(** The undecorated conclusion, for the clients that only pass the hypothesis
+    along and consume a bare chain. *)
+Corollary construct_app_arity_spine_of_sorted {cf} {Σ : global_env_ext}
+  {wfΣ : wf Σ} (h : telescope_chain_app_sorted Σ) {Γ ind k u args T} :
+  construct_app_type Σ Γ ind k u args T ->
+  ∑ mdecl idecl cdecl T0,
+    declared_constructor Σ (ind, k) mdecl idecl cdecl
+    × consistent_instance_ext Σ (ind_universes mdecl) u
+    × arity_spine (Σ := Σ) Γ (type_of_constructor mdecl cdecl (ind, k) u) args T0
+    × Chain Σ Γ T0 T.
+Proof.
+  intro hcat.
+  destruct (construct_app_arity_spine_sorted h hcat)
+    as (mdecl & idecl & cdecl & T0 & declc & cu & sp & hp & _).
+  exact (mdecl; (idecl; (cdecl; (T0; (declc, (cu, (sp,
+           typed_cumul_path_to_chain _ _ _ hp))))))).
 Qed.
 
 (* Identify the inductive head and spine length at the endpoint of a chain

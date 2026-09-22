@@ -1,11 +1,14 @@
 (* Distributed under the terms of the MIT license. *)
-(** Record telescopes from declaration invariants and deep normalization. *)
+(** Record telescopes from declaration invariants. Parameter typing is
+    obtained separately; the projection telescope is purely structural. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICUnivSubst PCUICTyping PCUICGlobalEnv PCUICSubslet PCUICRecordEta
   PCUICConstructSpine PCUICClosed PCUICClosedTyp PCUICTypeJoin
-  PCUICWeakeningEnvTyp PCUICAbstractInstance PCUICCasePredicate.
+  PCUICWeakeningEnvTyp PCUICAbstractInstance PCUICCasePredicate PCUICValidityFull
+  PCUICInjectivity PCUICInduction PCUICContextSubst PCUICCumulTypingCore
+  PCUICConvStatements PCUICIndSpine PCUICConvCheck PCUICValidityProj.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalSpine PCUICChainProdInj
   PCUICAlgoConvCompleteness PCUICUnivSubstitutionConv.
 From Equations Require Import Equations.
@@ -38,14 +41,69 @@ Proof using Type.
   - exfalso. now inversion hass.
 Qed.
 
-Context {norm : DeepNormalizationIn Σ}.
+(** A specification spine already contains the declared domains. Reading its
+    left endpoints needs endpoint typing, but no normalization or conversion
+    algorithm. Definitions consume no arguments and disappear on smashing. *)
+Lemma spec_spine_subslet (boundary : CumulTypingStatement Σ) {Γ} Δ {B args args' T} :
+  #|args| = context_assumptions Δ ->
+  conv_spine (fun Ξ t u A => cumulSpec0 typing Σ Ξ Conv t u A) (typing Σ) Γ
+    (it_mkProd_or_LetIn Δ B) args args' T ->
+  subslet Σ Γ (List.rev args) (smash_context [] Δ).
+Proof using Type.
+  revert B args args' T.
+  induction Δ using ctx_length_rev_ind; intros B args args' T hlen sp.
+  - cbn in hlen. destruct args; [constructor|discriminate].
+  - rename Γ0 into Δ. rename X into IH.
+    rw it_mkProd_or_LetIn_app in sp.
+    rw context_assumptions_app in hlen.
+    destruct d as [na [b|] ty]; cbn in sp, hlen |- *.
+    + rw smash_context_app_def. rw Nat.add_0_r in hlen.
+      depelim sp.
+      * rw (smash_context_no_assumptions (subst_context [b] 0 Δ)); [len; lia|].
+        constructor.
+      * refine (IH (subst_context [b] 0 Δ) _ _ _ _ _ _ _); [len; lia|len; lia|].
+        rw /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+    + rw smash_context_app_ass.
+      destruct args as [|a args]; [cbn in hlen; lia|].
+      cbn in hlen. depelim sp. cbn [List.rev].
+      apply (subslet_app Σ Γ (List.rev args) [a] (smash_context [] Δ) [vass na ty]).
+      * rw -(smash_context_subst []) subst_context_nil.
+        refine (IH (subst_context [a] 0 Δ) _ _ _ _ _ _ _); [len; lia|len; lia|].
+        rw /subst1 subst_it_mkProd_or_LetIn in sp. exact sp.
+      * apply subslet_ass_tip.
+        match goal with h : cumulSpec0 _ _ _ _ _ _ _ |- _ =>
+          exact (boundary _ _ _ _ _ h).1 end.
+Qed.
 
-Theorem deep_ctor_param_telescope (hParams : ind_params_let_free Σ) :
+(** Reflexive constructor injectivity supplies the declared spine directly.
+    Property 1 is unchanged; the separate boundary hypothesis supplies only
+    the endpoint typings absent from its conclusion. *)
+Theorem ind_params_subslet_of_property_one
+    (hInj : TypeCtorInjStatement Σ) (boundary : CumulTypingStatement Σ) :
+  @IndParamsStatement cf Σ.
+Proof using wfΣ.
+  intros Γ ind mdecl idecl u c args hd hc hlen.
+  destruct (validity_sort_full hc) as [s hs].
+  split.
+  - exact (ind_app_type_args hd (typing_ind_app_type hs ind u args eq_refl)).1.
+  - destruct (inj_tInd hInj hs hs (cumul_Refl typing Σ Γ Conv _ _ hs))
+      as [_ [_ [mdecl' [idecl' [s' [hd' sp]]]]]].
+    destruct (declared_inductive_inj
+      (declared_inductive_to_gen (wfΣ := wfΣ) hd)
+      (declared_inductive_to_gen (wfΣ := wfΣ) hd')) as [em ei]. subst mdecl' idecl'.
+    destruct (on_declared_inductive hd) as [onmind oib].
+    rw oib.(ind_arity_eq) subst_instance_it_mkProd_or_LetIn in sp.
+    refine (spec_spine_subslet boundary _ _ sp).
+    rw context_assumptions_subst_instance (onNpars onmind). exact hlen.
+Qed.
+
+Theorem ctor_param_telescope_of_parameters
+    (hIndParams : @IndParamsStatement cf Σ) (hParams : ind_params_let_free Σ) :
   @ctor_param_telescope cf Σ.
-Proof using wfΣ norm.
+Proof using wfΣ.
   intros Γ p mdecl idecl cdecl pdecl u args w hd hlen hw.
   pose proof (hass := hParams _ _ _ (proj1 (proj1 hd))).
-  destruct (deep_ind_params_subslet Γ p.(proj_ind) mdecl idecl u w args
+  destruct (hIndParams Γ p.(proj_ind) mdecl idecl u w args
     (proj1 (proj1 hd)) hw hlen) as [hu hs].
   pose proof (hassu := assumption_context_subst_instance u _ hass).
   rw (smash_context_assumption_context _ hassu []) in hs. cbn in hs.
@@ -62,6 +120,21 @@ Proof using wfΣ norm.
       (mkApps (tInd p.(proj_ind) u) l))) as [tys [hp ht]].
   rw List.rev_involutive in hp, ht.
   exists tys. eexists. rw heq. exact (hp, ht).
+Qed.
+
+Theorem ctor_param_telescope_of_property_one
+    (hInj : TypeCtorInjStatement Σ) (boundary : CumulTypingStatement Σ)
+    (hParams : ind_params_let_free Σ) : @ctor_param_telescope cf Σ.
+Proof using wfΣ.
+  exact (ctor_param_telescope_of_parameters
+    (ind_params_subslet_of_property_one hInj boundary) hParams).
+Qed.
+
+(** Compatibility for consumers that have normalization but no Property 1. *)
+Theorem deep_ctor_param_telescope {norm : DeepNormalizationIn Σ}
+    (hParams : ind_params_let_free Σ) : @ctor_param_telescope cf Σ.
+Proof using wfΣ.
+  exact (ctor_param_telescope_of_parameters deep_ind_params_subslet hParams).
 Qed.
 
 End Parameters.
@@ -191,14 +264,37 @@ Qed.
 End ProjectionDomain.
 
 Section RecordTelescope.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
- {norm : PCUICNormal.DeepNormalizationIn Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** Building the shape of a telescope does not require typing its arguments.
+    This is sufficient to identify the residual type of a supplied parameter
+    telescope, without normalizing the record's applied inductive type. *)
+Lemma assumption_context_prod_telescope {Γ Δ} :
+  assumption_context Δ -> forall ss B, #|ss| = #|Δ| ->
+  ∑ tys, prod_telescope (Σ := Σ) Γ (it_mkProd_or_LetIn Δ B)
+    (List.rev ss) tys (subst0 ss B).
+Proof using Type.
+  induction Δ as [|[na [b|] A] Δ IH]; intros hass ss B hlen.
+  - destruct ss; [|discriminate hlen]. exists []. cbn. rw subst_empty. constructor.
+  - exfalso. inversion hass.
+  - assert (hass' : assumption_context Δ) by now inversion hass.
+    destruct ss as [|a ss]; [discriminate hlen|].
+    destruct (IH hass' ss (tProd na A B) ltac:(cbn in hlen; lia))
+      as [tys hp].
+    exists (tys ++ [subst0 ss A]). cbn [List.rev it_mkProd_or_LetIn mkProd_or_LetIn].
+    eapply prod_telescope_app; [exact hp|].
+    cbn [subst0 subst].
+    change (prod_telescope (Σ := Σ) Γ
+      (tProd na (subst0 ss A) (subst ss 1 B)) [a] [subst0 ss A]
+      (subst0 ([a] ++ ss) B)).
+    rw subst_app_simpl. apply pt_prod, pt_nil.
+Qed.
 
 (** The field walk follows the declaration's projection order. *)
 Theorem deep_record_proj_telescope
  (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ) :
  @record_proj_telescope cf Σ.
-Proof using wfΣ norm.
+Proof using wfΣ.
  intros Γ p mdecl idecl cdecl pdecl u args w ptys T hd hlen hw hpar.
  pose proof (hp := ind_params_let_free_of_telescope hIndLF _ _ _ (proj1 (proj1 hd))).
  pose proof (hc := hCtorLF _ _ _ _ _ (proj1 hd)).
@@ -211,10 +307,10 @@ Proof using wfΣ norm.
  assert (hci : #|cstr_indices cdecl| = 0).
  { rw (cstr_indices_length (proj1 hd)).
    destruct (ind_indices idecl); cbn in *; congruence. }
- destruct (PCUICNormalSpine.deep_ind_params_subslet Γ p.(proj_ind) mdecl idecl u w args
-   (proj1 (proj1 hd)) hw hlen) as [hu hs].
+ pose proof (hu := (PCUICIndSpine.ind_spine_inversion
+   (validity_global_of (wfΣ := wfΣ)) Γ p.(proj_ind) u args mdecl idecl w
+   (proj1 (proj1 hd)) hw).1).
  pose proof (hpu := assumption_context_subst_instance u _ hp).
- rw (smash_context_assumption_context _ hpu []) in hs. cbn in hs.
  destruct (type_of_constructor_shape (u := u) (proj1 hd))
    as (Δ & l & heq & hcount & hl & hpars & hΔ & hidx).
  set (isub := inds (inductive_mind p.(proj_ind)) u mdecl.(ind_bodies)).
@@ -226,8 +322,9 @@ Proof using wfΣ norm.
    rw closedn_subst_instance_context.
    exact (declared_inductive_closed_params (proj1 (proj1 hd))). }
  rw hshape it_mkProd_or_LetIn_app in heq.
- destruct (subslet_prod_telescope hs hpu
-   (it_mkProd_or_LetIn Cu (mkApps (tInd p.(proj_ind) u) l))) as [tys [hp0 _]].
+ destruct (assumption_context_prod_telescope (Γ := Γ) hpu (List.rev args)
+   (it_mkProd_or_LetIn Cu (mkApps (tInd p.(proj_ind) u) l))
+   ltac:(rw List.length_rev length_map hlen hplen; reflexivity)) as [tys hp0].
  rw List.rev_involutive -heq in hp0.
  assert (hr : rigid_pi_telescope (type_of_constructor mdecl cdecl (p.(proj_ind), 0) u) = true).
  { exact (ctor_type_rigid (wfΣ := wfΣ) hIndLF hCtorLF (proj1 hd)). }

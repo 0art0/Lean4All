@@ -38,7 +38,10 @@ Definition IotaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
 (* (G2b) fix unfolding is a THEOREM, PCUICFixTyping.fix_rhs_typing, which
    states it itself; it is not an open obligation and so is not named here. *)
 
-(** (G2c) CoFix unfolding, under a case. *)
+(** (G2c) CoFix unfolding under a case. This interface is discharged by
+    [PCUICCoFixCaseTyping.cofix_case_rhs_typing], using unary normalization
+    and the existing let-free inductive-telescope premise, without conversion
+    endpoint typing. It is no longer an argument of [cumul_typing]. *)
 Definition CoFixCaseRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ip p mfix idx args narg fn brs T,
   Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->

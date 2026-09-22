@@ -3966,7 +3966,7 @@ Proof using wfΣ norm hInj gaps htel hCtorLF hHead hirr hob.
   (* the telescopes of the constructor *)
   pose proof (hParams := deep_ctor_param_telescope (wfΣ := wfΣ) (norm := norm)
     (ind_params_let_free_of_telescope htel)).
-  pose proof (hProjs := deep_record_proj_telescope (wfΣ := wfΣ) (norm := norm) htel hCtorLF).
+  pose proof (hProjs := deep_record_proj_telescope (wfΣ := wfΣ) htel hCtorLF).
   destruct (hParams Γ p mdecl idecl cdecl pdecl u args t hd hlen htR) as (ptys & T1 & hpar & hpty).
   pose proof (hfl := hProjs Γ p mdecl idecl cdecl pdecl u args t ptys T1 hd hlen htR hpar).
   destruct (hParams Δ' p mdecl idecl cdecl pdecl u' args' W' hd hlen' hWR') as (ptys' & T1' & hpar' & hpty').

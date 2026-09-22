@@ -2,7 +2,8 @@
 (** Acceptance and rejection through the certified comparison interface. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTypeJoin PCUICCumulTyping PCUICOpenStatementsCore.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTypeJoin
+  PCUICCumulTypingCore PCUICCumulTyping PCUICOpenStatementsCore.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
   PCUICNormalInjectivity PCUICDeepNormalize PCUICInstConv PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion
   PCUICCumulTyping.
@@ -21,7 +22,7 @@ Example conversion_endpoint_interface :
     cumulSpec0 typing Σ Γ pb t u A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @cumulSpec0_typing_of_boundary. Qed.
 
-(** And it can be PROVED, from the four reduct typings that are still open
+(** And it can be PROVED, from the three endpoint-typing obligations that are still open
     together with normalization and the two telescope restrictions. Nothing
     in this list is provable in the tree; everything else [cumul_typing]
     once assumed is now applied. *)
@@ -30,7 +31,7 @@ Example conversion_typing_interface :
          (norm : DeepNormalizationIn Σ),
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     CaseRightStatement Σ -> IotaRhsStatement Σ ->
-    CoFixCaseRhsStatement Σ -> ProjRhsStatement Σ ->
+    ProjRhsStatement Σ ->
     forall Γ t u A,
     Σ ;;; Γ |- t =s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Conversion_implies_typing. Qed.
@@ -40,7 +41,7 @@ Example cumulativity_typing_interface :
          (norm : DeepNormalizationIn Σ),
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     CaseRightStatement Σ -> IotaRhsStatement Σ ->
-    CoFixCaseRhsStatement Σ -> ProjRhsStatement Σ ->
+    ProjRhsStatement Σ ->
     forall Γ t u A,
     Σ ;;; Γ |- t <=s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Cumulativity_implies_typing. Qed.
@@ -57,7 +58,6 @@ Example conversion_soundness_interface :
     wf Σ -> DeepNormalizationIn Σ ->
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     CaseRightStatement Σ -> IotaRhsStatement Σ ->
-    CoFixCaseRhsStatement Σ ->
     ProjRhsStatement Σ ->
     DeepTypeCtorInjStatement Σ ->
     forall Γ pb t u A,
@@ -85,7 +85,6 @@ Example conversion_completeness_interface :
     wf Σ -> DeepNormalizationIn Σ ->
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     CaseRightStatement Σ -> IotaRhsStatement Σ ->
-    CoFixCaseRhsStatement Σ ->
     ProjRhsStatement Σ ->
     DeepTypeCtorInjStatement Σ ->
     DeepTypeComparisonComplete Σ -> CompleteStatement Σ.
@@ -108,15 +107,15 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
 Context (hCase : CaseRightStatement Σ) (hIota : IotaRhsStatement Σ)
-  (hCoFixCase : CoFixCaseRhsStatement Σ)
   (hProjRed : ProjRhsStatement Σ).
 Context (hInj : DeepTypeCtorInjStatement Σ)
   (hTypeComplete : DeepTypeComparisonComplete Σ).
 
 (** The examples below still take endpoint typing as an argument; it is no
-    longer assumed, but derived from the five reduct-typing obligations. *)
+    longer assumed, but derived from the three remaining endpoint-typing
+    obligations. *)
 Let boundary : CumulTypingStatement Σ :=
-  cumul_typing hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
+  cumul_typing hIndLF hCtorLF hCase hIota hProjRed.
 
 (** Cofix completeness needs only the shared type-comparison obligation. *)
 Example cofix_conversion_coincidence Γ pb mfix idx args u A :
@@ -124,9 +123,9 @@ Example cofix_conversion_coincidence Γ pb mfix idx args u A :
     conv_check Σ Γ pb (mkApps (tCoFix mfix idx) args) u A) ×
   (conv_check Σ Γ pb (mkApps (tCoFix mfix idx) args) u A ->
     cumulSpec0 typing Σ Γ pb (mkApps (tCoFix mfix idx) args) u A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hCoFixCase
+Proof using wfΣ norm hIndLF hCtorLF hCase hIota
   hProjRed hInj hTypeComplete.
-  exact (coincidence hIndLF hCtorLF hCase hIota hCoFixCase hProjRed
+  exact (coincidence hIndLF hCtorLF hCase hIota hProjRed
            hInj hTypeComplete Γ pb _ u A).
 Qed.
 

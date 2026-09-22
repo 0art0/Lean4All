@@ -285,6 +285,24 @@ Local Ltac neutral_absurd :=
     rw ?head_mkApps in e; cbn in e; discriminate e
   end.
 
+(** Literal sorts retain their sort and its successor in a supplied
+    derivation. This is structural inversion, not normalization existence. *)
+Lemma deep_type_sort_inv {Γ s n S} :
+  deep_type Σ Γ (tSort s) n S -> (n = nfSort s) × (normal_sort_eqb Σ S (Sort.super s) = true).
+Proof using wfΣ.
+  intro h. unfold deep_type in h. inversion h; subst.
+  match goal with H : normal_derivation _ (nj_red_type _ _ _ _) |- _ => inversion H; subst end.
+  match goal with r : normal_derivation _ (nj_red _ (tSort s) ?t) |- _ =>
+    pose proof (whred_tSort r) as ee; subst t end.
+  match goal with H : normal_derivation _ (nj_type_whnf _ _ _ _) |- _ => inversion H; subst end.
+  all: try solve [exfalso; solve_discr].
+  - split; [reflexivity|assumption].
+  - exfalso.
+    match goal with H : normal_derivation _ (nj_neutral _ (tSort _) _ _ _) |- _ =>
+      pose proof (deep_whne_not_whnf_former (normal_derivation_neutral_whne H)) as ee;
+      discriminate ee end.
+Qed.
+
 (** An application equal to a fixpoint spine is that spine extended by its
     argument; an application equal to a spine is a spine. *)
 Local Ltac fix_app_eq H :=

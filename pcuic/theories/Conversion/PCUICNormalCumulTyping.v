@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICOpenStatementsCore PCUICValidityFull PCUICIotaTyping PCUICCumulTypingCore
   PCUICSubstitution PCUICValidity PCUICFixTyping PCUICTypeJoin.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalSound PCUICNormalSpine
-  PCUICNormalRecord PCUICCoFixTyping.
+  PCUICNormalRecord PCUICCoFixTyping PCUICCoFixCaseTyping.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 
 Set Default Goal Selector "!".
@@ -43,11 +43,12 @@ Proof using boundary. intros _ hc. exact (boundary _ _ _ _ _ hc).2. Qed.
    the name of an open obligation.  Fix unfolding is a theorem and nothing
    assumed it, so the wrapper is gone and clients use the theorem. *)
 
-Lemma deep_cofix_case_rhs : CoFixCaseRhsStatement Σ.
-Proof using boundary.
-  intros Γ ip p mfix idx args narg fn brs T ht hu.
-  eapply deep_conv_right_typing; [exact ht|].
-  eapply cumul_cofix_case; eassumption.
+(** Unlike the former wrapper through [boundary], this theorem can be
+    used to construct endpoint typing itself. *)
+Lemma deep_cofix_case_rhs (hIndLF : ind_telescope_let_free Σ) :
+  CoFixCaseRhsStatement Σ.
+Proof using wfΣ norm.
+  exact (cofix_case_rhs_typing hIndLF).
 Qed.
 
 Lemma deep_cofix_proj_rhs

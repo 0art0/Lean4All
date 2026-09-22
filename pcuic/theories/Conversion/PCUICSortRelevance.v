@@ -307,6 +307,64 @@ Proof.
     eapply cumul_Cumul; eassumption.
 Qed.
 
+(** A chain paired with its decoration. This is the form clients should take
+    and return: the decoration is exactly what [type_Cumul] hands out when a
+    chain is read off a typing derivation, and carrying it means no consumer
+    has to recover the target sortings from the chain alone, which is what
+    would need the specification's endpoint-typing theorem.
+
+    The definition and its structural lemmas live here, beside [Chain] and
+    [chain_target_sortings] they wrap. The two operations that need
+    substitution, and the injectivity statement phrased on these paths, are in
+    PCUICTelescopeChain.v, where the corresponding chain lemmas live. *)
+Definition typed_cumul_path {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
+    (A B : term) : Type :=
+  ∑ ch : Chain Σ Γ A B, chain_target_sortings ch.
+
+Definition tcp_refl {cf : checker_flags} {Σ Γ} A : typed_cumul_path Σ Γ A A :=
+  existT _ (chain_nil Σ Γ A) tt.
+
+Definition tcp_cons {cf : checker_flags} {Σ Γ A B C s}
+    (hB : typing Σ Γ B (tSort s))
+    (hc : cumulSpec0 typing Σ Γ Conv A B (tSort s))
+    (tail : typed_cumul_path Σ Γ B C) : typed_cumul_path Σ Γ A C :=
+  existT _ (chain_cons (existT _ s hc) tail.π1) (hB, tail.π2).
+
+Arguments tcp_refl {cf Σ Γ} A.
+Arguments tcp_cons {cf Σ Γ A B C s} _ _ _.
+
+Section Paths.
+Context {cf : checker_flags} {Σ : global_env_ext}.
+
+Lemma typed_cumul_path_trans Γ A B C :
+  typed_cumul_path Σ Γ A B -> typed_cumul_path Σ Γ B C ->
+  typed_cumul_path Σ Γ A C.
+Proof.
+  intros [ch hch] [tail htail]. exists (chain_trans ch tail).
+  exact (chain_target_sortings_trans ch tail hch htail).
+Qed.
+
+Lemma typing_along_cumul_path Γ t A B :
+  typed_cumul_path Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.
+Proof.
+  intros [ch hch] ht. exact (type_chain_with_sortings ch hch t ht).
+Qed.
+
+Lemma conversion_along_cumul_path Γ pb t u A B :
+  typed_cumul_path Σ Γ A B ->
+  cumulSpec0 typing Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u B.
+Proof.
+  intros [ch hch] htu. exact (cumul_chain_with_sortings ch hch pb t u htu).
+Qed.
+
+Lemma typed_cumul_path_to_chain Γ A B :
+  typed_cumul_path Σ Γ A B -> Chain Σ Γ A B.
+Proof.
+  exact (fun hp => hp.π1).
+Qed.
+
+End Paths.
+
 (** A sort's type is chain-connected to the sort above it.  Every case but
     [type_Sort] and [type_Cumul] is vacuous, and [type_Cumul] is one
     [chain_snoc]: this is exactly where the type index would otherwise get in

@@ -2884,7 +2884,7 @@ Proof using wfΣ gaps hIndLF.
   set (Ξu' := (cstr_branch_context ind mdecl cdecl)@[u']) in *.
   assert (hassPu : assumption_context Pu)
     by exact (PCUICChainProdInj.assumption_context_subst_instance u _ hassp).
-  destruct (PCUICChainProdInj.branch_ctx_rel_halves gaps declc hclp hassp cu cu' hui wfΓ)
+  destruct (PCUICChainProdInj.branch_ctx_rel_halves declc hclp hassp cu cu' hui wfΓ)
     as [hrelp hrelb].
   assert (wfΔu : wf_local Σ (Γ ,,, Pu ,,, Ξu)).
   { pose proof (h := PCUICChainProdInj.ctor_telescope_wf_local declc cu wfΓ).
@@ -3086,7 +3086,7 @@ Proof using wfΣ gaps hInj hAg hIndLF.
   rw (inst_pred_ctx_shape cu hassp (hca pars hlen))
           (inst_pred_ctx_shape cu' hassp (hca pars' ltac:(lia))).
   constructor.
-  - exact (PCUICChainProdInj.ind_indices_rel_gen gaps _ _ hd
+  - exact (PCUICChainProdInj.ind_indices_rel_gen _ _ hd
              (PCUICChainProdInj.ind_params_indices_wf_local hd) hassp cu cu' hui wfΔ hconvp).
   - assert (hlenI : #|ind_indices idecl| = #|inst_case_context pars u (ind_indices idecl)|)
       by (rw /inst_case_context; now len).

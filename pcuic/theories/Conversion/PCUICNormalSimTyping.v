@@ -67,7 +67,7 @@ Context (htel : ind_telescope_let_free Σ).
 Local Abbreviation spec Γ t u A := (cumulSpec0 typing Σ Γ Conv t u A).
 
 Let hTest := @irrelevant_case_test_consistent cf Σ wfΣ.
-Let hAgree : DeepTypeAgree Σ := deep_type_agree hTest hInj gaps htel.
+Let hAgree : DeepTypeAgree Σ := deep_type_agree hInj gaps htel.
 
 (** The head of a typed spine is typed. *)
 Lemma typing_mkApps_head {Γ l} : forall {h T}, typing Σ Γ (mkApps h l) T -> ∑ A, typing Σ Γ h A.

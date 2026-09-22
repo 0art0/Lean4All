@@ -11,61 +11,11 @@ From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-(** A [Chain] from [PCUICSortRelevance], decorated with the target sortings
-    supplied by [type_Cumul]. This is not a second closure relation: the
-    underlying chain, its composition, substitution and transport lemmas are
-    shared with the existing metatheory. Keeping the decoration avoids
+(** [typed_cumul_path], the [Chain] of PCUICSortRelevance.v decorated with the
+    target sortings [type_Cumul] supplies, is defined there with its
+    structural lemmas; [typed_cumul_path_subst0] and the injectivity statement
+    below are in PCUICTelescopeChain.v. Keeping the decoration is what avoids
     assuming specification endpoint typing in the beta proof. *)
-Definition typed_cumul_path {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
-    (A B : term) : Type :=
-  ∑ ch : Chain Σ Γ A B, chain_target_sortings ch.
-
-Definition tcp_refl {cf : checker_flags} {Σ Γ} A : typed_cumul_path Σ Γ A A :=
-  existT _ (chain_nil Σ Γ A) tt.
-
-Definition tcp_cons {cf : checker_flags} {Σ Γ A B C s}
-    (hB : typing Σ Γ B (tSort s))
-    (hc : cumulSpec0 typing Σ Γ Conv A B (tSort s))
-    (tail : typed_cumul_path Σ Γ B C) : typed_cumul_path Σ Γ A C :=
-  existT _ (chain_cons (existT _ s hc) tail.π1) (hB, tail.π2).
-
-Arguments tcp_refl {cf Σ Γ} A.
-Arguments tcp_cons {cf Σ Γ A B C s} _ _ _.
-
-Section Paths.
-Context {cf : checker_flags} {Σ : global_env_ext}.
-
-Lemma typed_cumul_path_trans Γ A B C :
-  typed_cumul_path Σ Γ A B -> typed_cumul_path Σ Γ B C ->
-  typed_cumul_path Σ Γ A C.
-Proof.
-  intros [ch hch] [tail htail]. exists (chain_trans ch tail).
-  exact (chain_target_sortings_trans ch tail hch htail).
-Qed.
-
-Lemma typing_along_cumul_path Γ t A B :
-  typed_cumul_path Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.
-Proof.
-  intros [ch hch] ht. exact (type_chain_with_sortings ch hch t ht).
-Qed.
-
-Lemma conversion_along_cumul_path Γ pb t u A B :
-  typed_cumul_path Σ Γ A B ->
-  cumulSpec0 typing Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u B.
-Proof.
-  intros [ch hch] htu. exact (cumul_chain_with_sortings ch hch pb t u htu).
-Qed.
-
-Lemma typed_cumul_path_subst0 {wfΣ : wf Σ} Γ na A a B C :
-  typing Σ Γ a A -> wf_local Σ (Γ ,, vass na A) ->
-  typed_cumul_path Σ (Γ ,, vass na A) B C ->
-  typed_cumul_path Σ Γ (B {0 := a}) (C {0 := a}).
-Proof.
-  intros ha wfΓ [ch hch]. exists (chain_subst0 ha wfΓ ch).
-  exact (chain_target_sortings_subst0 ha wfΓ ch hch).
-Qed.
-
-End Paths.
 
 (** Lambda generation loses no [type_Cumul] steps. In particular, its
     conclusion does not falsely assert a single conversion at one sort. *)
@@ -84,62 +34,12 @@ Proof.
     exact (tcp_cons ht2 c (tcp_refl _)).
 Qed.
 
-(** The product-injectivity fact needed by beta: domains move
-    contravariantly, and codomains move in the original lambda context.
+(** The product-injectivity fact needed by beta is
+    [TypedProductPathInjectivity] of PCUICTelescopeChain.v, where it is stated
+    beside the undecorated [chain_tProd_inj] and the two bridges between them.
     It concerns only TYPES and their cumulative paths, not reduction or
-    algorithmic conversion. It is deliberately a named hypothesis, not an
-    instance or axiom. Deriving it from weak-head type-constructor
-    injectivity remains separate from the beta proof below. *)
-Definition TypedProductPathInjectivity {cf : checker_flags}
-    (Σ : global_env_ext) : Type :=
-  forall Γ na0 A0 B0 na A B s0 s,
-    typing Σ Γ (tProd na0 A0 B0) (tSort s0) ->
-    typing Σ Γ (tProd na A B) (tSort s) ->
-    typed_cumul_path Σ Γ (tProd na0 A0 B0) (tProd na A B) ->
-    typed_cumul_path Σ Γ A A0 *
-    typed_cumul_path Σ (Γ ,, vass na0 A0) B0 B.
-
-Section ExistingChains.
-Context {cf : checker_flags} {Σ : global_env_ext}.
-
-Lemma typed_cumul_path_to_chain Γ A B :
-  typed_cumul_path Σ Γ A B -> Chain Σ Γ A B.
-Proof.
-  exact (fun hp => hp.π1).
-Qed.
-
-(** The bridge to the pre-existing, undecorated chain notion is explicit
-    about its cost: reconstructing the target sortings uses the repository's
-    still-conditional specification boundary theorem. The beta proof itself
-    does not need that theorem. *)
-Lemma chain_to_typed_cumul_path {wfΣ : wf Σ} (gaps : CumulTypingStatement Σ) Γ A B :
-  Chain Σ Γ A B -> typed_cumul_path Σ Γ A B.
-Proof.
-  intro ch. exists ch. exact (chain_target_sortings_of gaps ch).
-Qed.
-
-Lemma typed_product_path_injectivity_of_chain {wfΣ : wf Σ}
-    (gaps : CumulTypingStatement Σ) (hPi : chain_tProd_inj Σ) :
-  TypedProductPathInjectivity Σ.
-Proof.
-  intros Γ na0 A0 B0 na A B s0 s hP0 hP hp.
-  destruct (hPi _ _ _ _ _ _ _ _ _ hP0 hP (typed_cumul_path_to_chain _ _ _ hp))
-    as [hA hB].
-  split; now apply (chain_to_typed_cumul_path gaps).
-Qed.
-
-(** With specification endpoint typing, the two injectivity interfaces are
-    interderivable. Thus a proof for either interface can serve both clients. *)
-Lemma chain_product_injectivity_of_typed_paths {wfΣ : wf Σ}
-    (gaps : CumulTypingStatement Σ) (hPi : TypedProductPathInjectivity Σ) :
-  chain_tProd_inj Σ.
-Proof.
-  intros Γ na0 A0 B0 na A B s0 s hP0 hP ch.
-  destruct (hPi _ _ _ _ _ _ _ _ _ hP0 hP
-    (chain_to_typed_cumul_path gaps _ _ _ ch)) as [hA hB].
-  exact (hA.π1, hB.π1).
-Qed.
-End ExistingChains.
+    algorithmic conversion, and it is a named hypothesis rather than an
+    instance or axiom. *)
 
 Section Beta.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.

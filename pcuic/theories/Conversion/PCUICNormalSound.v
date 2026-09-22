@@ -137,6 +137,24 @@ Lemma deep_normal_atom_sound Γ t n A nA s a :
   typing Σ Γ a A * cumulSpec0 typing Σ Γ Conv t a A.
 Proof. intros h. exact (normal_derivation_atom_sound _ h a). Qed.
 
+(** Zeta conversion follows the complete typing derivation, retaining any
+    changes of the assigned type. No uniqueness of sorts is needed. *)
+Lemma cumulSpec_zeta_at_type Γ t T (ht : typing Σ Γ t T) :
+  forall na b A body, t = tLetIn na b A body ->
+    cumulSpec0 typing Σ Γ Conv t (body {0 := b}) T.
+Proof.
+  induction ht; intros name value dom body he; try discriminate he.
+  - inversion he; subst.
+    destruct (validity_sort_full ht) as [s hA].
+    eapply cumul_Cumul with (A := A {0 := value}) (s := s).
+    + exact (cumul_zeta typing Σ Γ Conv name dom body value A s l ht hA).
+    + exact (type_LetIn_sort l hA).
+    + apply cumul_Sym.
+      exact (cumul_zeta typing Σ Γ Conv name dom A value (tSort s) (Sort.super s) l hA
+        (type_Sort Σ _ s (typing_wf_local hA) (typing_wf_sort wfΣ hA))).
+  - eapply cumul_Cumul; [exact (IHht1 wfΣ _ _ _ _ he)|exact ht2|exact c].
+Qed.
+
 (** Equal sorts can be compared at any type already assigned to the left
     sort, including a type reached by an arbitrary chain of [type_Cumul]. *)
 Lemma cumulSpec_sort_eq_at_type Γ t T (ht : typing Σ Γ t T) :

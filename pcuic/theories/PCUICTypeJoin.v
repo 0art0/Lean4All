@@ -34,6 +34,21 @@ Definition type_join {cf} (Σ : global_env_ext) : Type :=
   forall Γ t A B,
     typing Σ Γ t A -> typing Σ Γ t B -> Chain Σ Γ A B.
 
+(** Retyping a term comparison needs only a path between its types. Each
+    edge is used at its own sort; there is no need to collapse the path or
+    establish a comparison between the sorts of adjacent edges. *)
+Lemma conversion_retype_of_join {cf : checker_flags} {Σ : global_env_ext}
+    {wfΣ : wf Σ} (gaps : CumulTypingStatement Σ) (hJoin : type_join Σ)
+    Γ pb t u A C :
+  typing Σ Γ t A -> cumulSpec0 typing Σ Γ pb t u C ->
+  cumulSpec0 typing Σ Γ pb t u A.
+Proof.
+  intros ht hc.
+  pose proof (htC := (gaps _ _ _ _ _ hc).1).
+  exact (conversion_along_cumul_path _ _ _ _ _ _
+    (chain_to_typed_cumul_path gaps _ _ _ (hJoin Γ t C A htC ht)) hc).
+Qed.
+
 (* ========================================================================== *)
 (** * 1. The types one SHAPE can receive                                      *)
 (*                                                                            *)
@@ -645,7 +660,7 @@ Proof.
   (* the spine becomes a substitution for the parameters, at both instances *)
   pose proof (hcs := conv_spine_conv_subslet gaps ((ind_params mdecl)@[ui])
                        wfΓ wfPu hassPu hlenP sp).
-  pose proof (hrel := conv_ctx_rel_subst_instance gaps (ind_params mdecl)
+  pose proof (hrel := conv_ctx_rel_subst_instance (ind_params mdecl)
                         look wfpars cu cu' hcmp wfΓ).
   pose proof (hcs2 := conv_subslet2_of_conv_subslet ((ind_params mdecl)@[ui])
                         ((ind_params mdecl)@[ui']) wfΓ wfPu hassPu hrel hcs).
@@ -679,7 +694,7 @@ Proof.
     - rw subst_mkApps /= (map_subst_to_extended_list _ _ hassPu hlenr)
               List.rev_involutive.
       exact (cumul_Refl typing Σ Γ Conv c _ hc1). }
-  pose proof (hfin := decl_term_conv_subst gaps
+  pose proof (hfin := decl_term_conv_subst
                 (projection_context_gen pr.(proj_ind) mdecl idecl)
                 look (typing_wf_local hT) hT cu cu' hcmp wfΓ hfull).
   cbn in hfin.
@@ -1043,3 +1058,112 @@ Proof using wfΣ gaps htel hSort hProd hIndC hIndInj.
 Qed.
 
 End Collapse.
+
+(** Sort coherence is the remaining premise for composing heterogeneous
+    chains directly. It concerns two typings of one type, not normalization
+    or algorithmic conversion. It is kept explicit: the following results
+    do not establish it from Property 1. *)
+Definition SortCoherence {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  forall Γ A s s', typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') ->
+    compare_sort Σ Conv s s'.
+
+Section CoherentChains.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (boundary : CumulTypingStatement Σ) (hSorts : SortCoherence Σ).
+
+Lemma conversion_reindex_sort {Γ X Y s s'} :
+  cumulSpec0 typing Σ Γ Conv X Y (tSort s) ->
+  typing Σ Γ X (tSort s') ->
+  cumulSpec0 typing Σ Γ Conv X Y (tSort s').
+Proof using wfΣ boundary hSorts.
+  intros hc hX.
+  pose proof (hXs := (boundary _ _ _ _ _ hc).1).
+  eapply cumul_Cumul; [exact hc| |].
+  - exact (type_Sort Σ Γ s' (typing_wf_local hX) (typing_wf_sort wfΣ hX)).
+  - exact (cumul_Sort typing Σ Γ Conv s s' (typing_wf_local hX)
+      (typing_wf_sort wfΣ hXs) (typing_wf_sort wfΣ hX)
+      (hSorts Γ X s s' hXs hX)).
+Qed.
+
+(** Intermediate nodes need not be normal, and each input edge retains its
+    own sort. Reindex the edge before recursively composing its suffix. *)
+Theorem chain_collapse_at_sort {Γ X Y} (ch : Chain Σ Γ X Y) :
+  forall s, typing Σ Γ X (tSort s) ->
+    cumulSpec0 typing Σ Γ Conv X Y (tSort s).
+Proof using wfΣ boundary hSorts.
+  induction ch as [X|X Y Z [S hc] ch IH]; intros s hX.
+  - exact (cumul_Refl typing Σ Γ Conv _ _ hX).
+  - pose proof (hXY := conversion_reindex_sort hc hX).
+    exact (cumul_Trans typing Σ Γ Conv X Y Z (tSort s)
+      (typing_closed_context hX) hXY (IH s (boundary _ _ _ _ _ hXY).2)).
+Qed.
+
+Context (hInj : TypeCtorInjStatement Σ).
+
+Theorem chain_tProd_inj_of_sort_coherence : chain_tProd_inj Σ.
+Proof using wfΣ boundary hSorts hInj.
+  intros Γ na0 A0 B0 na A B s0 s hP0 hP ch.
+  destruct (inj_tProd hInj hP0 hP (chain_collapse_at_sort ch s0 hP0))
+    as [_ [[sA cA] [sB cB]]].
+  split.
+  - exact (chain_cons (sA; cumul_Sym typing Σ Γ Conv _ _ _ cA) (chain_nil Σ Γ A0)).
+  - exact (chain_cons (sB; cB) (chain_nil Σ (Γ ,, vass na0 A0) B)).
+Qed.
+
+Theorem typed_product_paths_of_sort_coherence : TypedProductPathInjectivity Σ.
+Proof using wfΣ boundary hSorts hInj.
+  exact (typed_product_path_injectivity_of_chain boundary chain_tProd_inj_of_sort_coherence).
+Qed.
+
+Lemma chain_sort_compare_of_sort_coherence : chain_sort_compare Σ.
+Proof using wfΣ boundary hSorts hInj.
+  intros Γ s s' ch.
+  remember (tSort s) as X eqn:eX. remember (tSort s') as Y eqn:eY.
+  destruct ch as [X|X Y Z [S hc] ch]; noconf eX; noconf eY.
+  - reflexivity.
+  - pose proof (hX := (boundary _ _ _ _ _ hc).1).
+    pose proof (cc := chain_collapse_at_sort (chain_cons (S; hc) ch) S hX).
+    exact (inj_tSort hInj hX (boundary _ _ _ _ _ cc).2 cc).
+Qed.
+
+Lemma ind_chain_collapse_of_sort_coherence : ind_chain_collapse_stmt Σ.
+Proof using wfΣ boundary hSorts.
+  intros Γ ind mdecl idecl u args Y s hd hX ch.
+  exists s. exact (chain_collapse_at_sort ch s hX).
+Qed.
+
+Lemma ind_type_inj_of_property_one : ind_type_inj Σ.
+Proof using hInj.
+  intros Γ i u u' args args' s s' S hX hY hc.
+  destruct (inj_tInd hInj hX hY hc) as [_ [hu [md [id [sA [hd sp]]]]]].
+  exists md, id, sA. exact (hd, (hu, sp)).
+Qed.
+
+Theorem type_agreement_of_sort_coherence (htel : ind_telescope_let_free Σ) :
+  DeepTypeAgree Σ.
+Proof using wfΣ boundary hSorts hInj.
+  intros Γ t u A B C ht hu hc.
+  pose proof (join := typing_join boundary htel chain_sort_compare_of_sort_coherence
+    chain_tProd_inj_of_sort_coherence ind_chain_collapse_of_sort_coherence
+    ind_type_inj_of_property_one).
+  destruct (boundary _ _ _ _ _ hc) as [htC huC].
+  destruct (validity_sort_full ht) as [s hA].
+  exists s. exact (chain_collapse_at_sort
+    (chain_trans (join Γ t A C ht htC) (join Γ u C B huC hu)) s hA).
+Qed.
+End CoherentChains.
+
+(** The obligation above is not claimed to be weaker than type agreement:
+    Property 1 recovers it from type agreement on reflexive term conversion.
+    This direction makes the remaining logical dependency explicit. *)
+Theorem sort_coherence_of_type_agreement {cf : checker_flags}
+    {Σ : global_env_ext} {wfΣ : wf Σ} (hInj : TypeCtorInjStatement Σ)
+    (hAgree : DeepTypeAgree Σ) : SortCoherence Σ.
+Proof.
+  intros Γ A s s' h h'.
+  destruct (hAgree Γ A A (tSort s) (tSort s') (tSort s) h h'
+    (cumul_Refl typing Σ Γ Conv _ _ h)) as [S hc].
+  exact (inj_tSort hInj
+    (type_Sort Σ Γ s (typing_wf_local h) (typing_wf_sort wfΣ h))
+    (type_Sort Σ Γ s' (typing_wf_local h') (typing_wf_sort wfΣ h')) hc).
+Qed.
