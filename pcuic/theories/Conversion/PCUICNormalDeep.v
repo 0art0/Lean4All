@@ -1905,42 +1905,11 @@ Proof using wfΣ.
   exact (typing_wf_local (deep_normal_typing _ _ _ _ _ _ Db).2).
 Qed.
 
-(** The identity is a renaming between two contexts that differ only in
-    binder names: the declarations at each index have the same type, the
-    same body and the same relevance. *)
-Lemma nren_alpha {Γ Γ'} : wf_local Σ Γ' -> eq_context_upto_names Γ Γ' ->
-  nren (Σ := Σ) Γ Γ' ren_id.
-Proof using Type.
-  intros w h. split; [split; [exact w|]|split].
-  - intros i decl _ e.
-    destruct (All2_nth_error_Some _ _ h e) as (decl' & e' & r).
-    exists decl'. split; [exact e'|].
-    destruct r; cbn; (split; [assumption|]); split; reflexivity.
-  - intros i j e. exact e.
-  - intros i e.
-    destruct (nth_error Γ i) as [decl|] eqn:en; [|discriminate e].
-    destruct (All2_nth_error_Some _ _ h en) as (decl' & e' & r).
-    unfold ren_id. rw e'. destruct r; cbn in e |- *; [reflexivity|discriminate e].
-Qed.
-
-(** Well-formedness does not see binder names: a context that differs from a
-    well formed one only in its names is well formed. Upstream this is a
-    corollary of [typing_alpha], which this branch does not have; here it is
-    the identity renaming, applied declaration by declaration. *)
-Lemma wf_local_alpha {Γ Γ'} : eq_context_upto_names Γ Γ' -> wf_local Σ Γ -> wf_local Σ Γ'.
-Proof using wfΣ.
-  induction 1 as [|d d' Γ0 Γ0' r h IH]; intro w; [exact w|].
-  destruct (All_local_env_tip w) as [w0 hj].
-  pose proof (w0' := IH w0).
-  assert (tr : forall t T, typing Σ Γ0 t T -> typing Σ Γ0' t T).
-  { intros t T HT. pose proof (ht := nren_typing (nren_alpha w0' h) HT).
-    rw !(rename_ren_id _) in ht. exact ht. }
-  apply All_local_env_snoc; [exact w0'|].
-  destruct r; cbn in hj |- *;
-    match goal with H : eq_binder_annot ?x ?y |- _ =>
-      assert (hr : x.(binder_relevance) = y.(binder_relevance)) by exact H end;
-    rw -hr; eapply lift_typing_impl; try exact hj; exact tr.
-Qed.
+(* [nren_alpha] and [wf_local_alpha] have moved to PCUICNormalRename.v,
+   which is where the renaming hypothesis they are built from lives, and
+   which stands BELOW the endpoint-typing assembly.  That is what lets
+   Conversion/PCUICIotaIrrelSubslet.v reach them without depending on the
+   assembly, and so lets the assembly apply its result. *)
 
 (** Binder names, universe instances and contexts of assumptions commute in
     the ways the predicate context needs. *)
@@ -3370,26 +3339,9 @@ Qed.
 
 (** The predicate context of a match is let-free: it is the declaration's
     own predicate context, at the match's binder names and parameters. *)
-Lemma assumption_context_case_predicate_context {ci mdecl idecl p} :
-  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
-  assumption_context (case_predicate_context ci.(ci_ind) mdecl idecl p).
-Proof using wfΣ htel.
-  intros hd ha.
-  assert (hlf : assumption_context (ind_indices idecl))
-    by exact (fst (assumption_context_app _ _ (htel _ _ _ hd))).
-  assert (hipc : assumption_context (ind_predicate_context ci.(ci_ind) mdecl idecl)).
-  { rw /ind_predicate_context /=. constructor. rw /expand_lets_ctx /expand_lets_k_ctx.
-    repeat (apply assumption_context_fold
-            || apply PCUICCasePredicate.assumption_context_subst_ctx); exact hlf. }
-  rw (PCUICRenameTyp.case_predicate_context_eq ha).
-  rw /inst_case_predicate_context /inst_case_context.
-  apply PCUICCasePredicate.assumption_context_subst_ctx.
-  apply assumption_context_subst_instance.
-  eapply assumption_context_alpha; [|exact hipc].
-  apply All2_sym. eapply All2_impl; [exact ha|].
-  intros d d' rr. destruct rr; constructor; now symmetry.
-Qed.
+(* [assumption_context_case_predicate_context] now lives in
+   Conversion/PCUICChainProdInj.v, which stands below both this file and
+   Conversion/PCUICIotaIrrelSubslet.v. *)
 
 (** The branch types of two related matches are related closures. Both are
     the predicate term lifted over the branch context and applied to the
@@ -3461,8 +3413,10 @@ Proof using wfΣ norm gaps htel hHead.
   pose proof (hsub' := branch_decl_subslet hass hargs declc hside' wb' halpha' wfcb').
   pose proof (hc0 := hside). destruct hc0 as [_ _ cu wfpctx convpctx _ _ _ _ _ _].
   pose proof (hc0' := hside'). destruct hc0' as [_ _ cu' wfpctx' convpctx' _ _ _ _ _ _].
-  pose proof (haΞ := assumption_context_case_predicate_context (ci := ci) declc.p1 convpctx).
-  pose proof (haΞ' := assumption_context_case_predicate_context (ci := ci) declc.p1 convpctx').
+  pose proof (haΞ := PCUICChainProdInj.assumption_context_case_predicate_context (ci := ci)
+                            (htel _ _ _ declc.p1) convpctx).
+  pose proof (haΞ' := PCUICChainProdInj.assumption_context_case_predicate_context (ci := ci)
+                            (htel _ _ _ declc.p1) convpctx').
   (* the two branch spines are related, index by index and at the constructor *)
   assert (hargsrel : All2 (clos_rel Σ
       (Δ ,,, (case_branch_type ci mdecl idecl p br
@@ -3618,8 +3572,10 @@ Proof using wfΣ norm gaps htel hHead.
     as [s' sp'].
   pose proof (hc0 := hside). destruct hc0 as [_ _ _ _ convpctx _ _ _ _ _ _].
   pose proof (hc0' := hside'). destruct hc0' as [_ _ _ _ convpctx' _ _ _ _ _ _].
-  pose proof (haΞ := assumption_context_case_predicate_context (ci := ci) hd convpctx).
-  pose proof (haΞ' := assumption_context_case_predicate_context (ci := ci) hd convpctx').
+  pose proof (haΞ := PCUICChainProdInj.assumption_context_case_predicate_context
+                       (ci := ci) (htel _ _ _ hd) convpctx).
+  pose proof (haΞ' := PCUICChainProdInj.assumption_context_case_predicate_context
+                        (ci := ci) (htel _ _ _ hd) convpctx').
   exact (clos_rel_of_telescope_app0 w w' el hctx haΞ haΞ' sp sp' hargs hb
     hret hret' DT DT' (IH _ (((beta_telescope sp haΞ hret).2).2))).
 Qed.
@@ -4320,8 +4276,10 @@ Proof using wfΣ norm gaps htel hHead hCtorLF.
     w hd hside hc) as [sp0 spp].
   destruct (PCUICCasePredicate.case_predicate_spine_subst Δ' ci p' c' indices' ps' mdecl idecl
     w' hd hside' hc') as [sp0' spp'].
-  pose proof (haΞ := assumption_context_case_predicate_context (ci := ci) hd convpctx).
-  pose proof (haΞ' := assumption_context_case_predicate_context (ci := ci) hd convpctx').
+  pose proof (haΞ := PCUICChainProdInj.assumption_context_case_predicate_context
+                       (ci := ci) (htel _ _ _ hd) convpctx).
+  pose proof (haΞ' := PCUICChainProdInj.assumption_context_case_predicate_context
+                        (ci := ci) (htel _ _ _ hd) convpctx').
   pose proof (hRT := (beta_telescope spp haΞ hret).1).
   pose proof (hRT' := (beta_telescope spp' haΞ' hret').1).
   destruct (deep_type_normalization_in _ _ _ hRT) as [nRT DRT].

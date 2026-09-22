@@ -7,7 +7,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICOpenStatementsCore
-  PCUICFixTyping PCUICRecordEta PCUICAlgoConvRecord.
+  PCUICFixTyping PCUICRecordEta PCUICAlgoConvRecord PCUICValidityProj.
+From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -17,7 +18,7 @@ Lemma unfold_cofix_record_conv {cf : checker_flags} {Σ : global_env_ext}
     {wfΣ : wf Σ}
     (hParams : @ctor_param_telescope cf Σ)
     (hProjs : @record_proj_telescope cf Σ)
-    (hSub : ConvSubstProjStatement Σ)
+    (hIndParams : @IndParamsStatement cf Σ)
     Γ p md id cd pd u params mfix idx args narg fn :
   declared_projection Σ p md id cd pd ->
   #|params| = md.(ind_npars) ->
@@ -37,7 +38,7 @@ Proof.
     assert (hr : cumulSpec0 typing Σ Γ Conv (mkApps (tCoFix mfix idx) args)
                    (mkApps (tCoFix mfix idx) args) (mkApps (tInd p.(proj_ind) u) params))
       by now apply cumul_Refl.
-    destruct (hSub Γ _ md id cd pd' u params _ _ hd' hlen hc hc hr)
+    destruct (conv_subst_proj_of_ind_params hIndParams Γ _ md id cd pd' u params _ _ hd' hlen hc hc hr)
       as [s [hs _]].
     eapply cumul_cofix_proj; [|exact hu].
     eapply type_Proj; [exact hd'|exact hc|exact hlen|exact hs].
@@ -47,19 +48,19 @@ Lemma unfold_cofix_proj_typing {cf : checker_flags} {Σ : global_env_ext}
     {wfΣ : wf Σ}
     (hParams : @ctor_param_telescope cf Σ)
     (hProjs : @record_proj_telescope cf Σ)
-    (hSub : ConvSubstProjStatement Σ) {Γ t T} (ht : typing Σ Γ t T) :
+    (hIndParams : @IndParamsStatement cf Σ) {Γ t T} (ht : typing Σ Γ t T) :
   forall p mfix idx args narg fn, t = tProj p (mkApps (tCoFix mfix idx) args) ->
     unfold_cofix mfix idx = Some (narg, fn) ->
     typing Σ Γ (tProj p (mkApps fn args)) T.
 Proof.
-  revert wfΣ hParams hProjs hSub.
-  induction ht; intros wfΣ hParams hProjs hSub p0 mfix0 idx0 args0 narg fn et eu;
+  revert wfΣ hParams hProjs hIndParams.
+  induction ht; intros wfΣ hParams hProjs hIndParams p0 mfix0 idx0 args0 narg fn et eu;
     try discriminate et.
   - noconf et.
     pose proof (hc' := unfold_cofix_apps_typing ht1 eu).
-    pose proof (hconv := unfold_cofix_record_conv hParams hProjs hSub
+    pose proof (hconv := unfold_cofix_record_conv hParams hProjs hIndParams
       _ _ _ _ _ _ _ _ _ _ _ _ _ d e ht1 eu).
-    destruct (hSub _ _ _ _ _ _ _ _ _ _ d e ht1 hc' hconv) as [sp [hs [hs' heq]]].
+    destruct (conv_subst_proj_of_ind_params hIndParams _ _ _ _ _ _ _ _ _ _ d e ht1 hc' hconv) as [sp [hs [hs' heq]]].
     eapply type_Cumul; [|exact hs|].
     + eapply type_Proj; [exact d|exact hc'|exact e|exact hs'].
     + now apply cumul_Sym.
@@ -70,8 +71,12 @@ Theorem cofix_proj_rhs_typing {cf : checker_flags} {Σ : global_env_ext}
     {wfΣ : wf Σ}
     (hParams : @ctor_param_telescope cf Σ)
     (hProjs : @record_proj_telescope cf Σ)
-    (hSub : ConvSubstProjStatement Σ) : CoFixProjRhsStatement Σ.
+    (hIndParams : @IndParamsStatement cf Σ) :
+  forall Γ p mfix idx args narg fn T,
+  Σ ;;; Γ |- tProj p (mkApps (tCoFix mfix idx) args) : T ->
+  unfold_cofix mfix idx = Some (narg, fn) ->
+  Σ ;;; Γ |- tProj p (mkApps fn args) : T.
 Proof.
   intros Γ p mfix idx args narg fn T ht eu.
-  exact (unfold_cofix_proj_typing hParams hProjs hSub ht _ _ _ _ _ _ eq_refl eu).
+  exact (unfold_cofix_proj_typing hParams hProjs hIndParams ht _ _ _ _ _ _ eq_refl eu).
 Qed.

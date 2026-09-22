@@ -3779,3 +3779,36 @@ Proof using All.
 Qed.
 
 End ChainProdInj.
+
+(** The predicate context is let-free when the declared telescope is.
+
+    Stated on the telescope FACT at the one declaration rather than on the
+    standing restriction, so that it needs neither [declared_inductive] nor
+    [ind_telescope_let_free], and so that it can sit here, below both of the
+    files that want it: Conversion/PCUICNormalDeep.v, which proves the deep
+    normalization results, and Conversion/PCUICIotaIrrelSubslet.v, which
+    must stay below the endpoint-typing assembly. *)
+Lemma assumption_context_case_predicate_context {ci : case_info} {mdecl idecl p} :
+  assumption_context (mdecl.(ind_params) ,,, idecl.(ind_indices)) ->
+  eq_context_upto_names p.(pcontext)
+    (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
+  assumption_context (case_predicate_context ci.(ci_ind) mdecl idecl p).
+Proof.
+  intros hpi ha.
+  assert (hlf : assumption_context (ind_indices idecl))
+    by exact (fst (PCUICSigmaCalculus.assumption_context_app _ _ hpi)).
+  assert (hipc : assumption_context
+                   (ind_predicate_context ci.(ci_ind) mdecl idecl)).
+  { rw /ind_predicate_context /=. constructor.
+    rw /expand_lets_ctx /expand_lets_k_ctx.
+    repeat (apply assumption_context_fold
+            || apply PCUICCasePredicate.assumption_context_subst_ctx);
+      exact hlf. }
+  rw (PCUICRenameTyp.case_predicate_context_eq ha).
+  rw /inst_case_predicate_context /inst_case_context.
+  apply PCUICCasePredicate.assumption_context_subst_ctx.
+  apply assumption_context_subst_instance.
+  eapply assumption_context_alpha; [|exact hipc].
+  apply All2_sym. eapply All2_impl; [exact ha|].
+  intros d d' rr. destruct rr; constructor; now symmetry.
+Qed.

@@ -39,8 +39,9 @@ Lemma deep_conv_right_typing {Γ t u A} :
   typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t u A -> typing Σ Γ u A.
 Proof using boundary. intros _ hc. exact (boundary _ _ _ _ _ hc).2. Qed.
 
-Lemma deep_fix_rhs : FixRhsStatement Σ.
-Proof using wfΣ. exact fix_rhs_typing. Qed.
+(* [deep_fix_rhs] was a re-export of [PCUICFixTyping.fix_rhs_typing] under
+   the name of an open obligation.  Fix unfolding is a theorem and nothing
+   assumed it, so the wrapper is gone and clients use the theorem. *)
 
 Lemma deep_cofix_case_rhs : CoFixCaseRhsStatement Σ.
 Proof using boundary.
@@ -51,17 +52,19 @@ Qed.
 
 Lemma deep_cofix_proj_rhs
     (hIndLF : ind_telescope_let_free Σ) (hCtorLF : PCUICAlgoConvCompleteness.ctor_args_let_free Σ) :
-  CoFixProjRhsStatement Σ.
+  forall Γ p mfix idx args narg fn T,
+  Σ ;;; Γ |- tProj p (mkApps (tCoFix mfix idx) args) : T ->
+  unfold_cofix mfix idx = Some (narg, fn) ->
+  Σ ;;; Γ |- tProj p (mkApps fn args) : T.
 Proof using wfΣ norm.
   exact (cofix_proj_rhs_typing
     (deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF))
     (deep_record_proj_telescope hIndLF hCtorLF)
-    (conv_subst_proj_of_ind_params (deep_ind_params_subslet (Σ := Σ)))).
+    (deep_ind_params_subslet (Σ := Σ))).
 Qed.
 
-Lemma deep_conv_subst_proj : ConvSubstProjStatement Σ.
-Proof using wfΣ norm.
-  exact (conv_subst_proj_of_ind_params (deep_ind_params_subslet (Σ := Σ))).
-Qed.
+(* [deep_conv_subst_proj] was this same application under the name of an
+   open obligation.  Its clients now take [IndParamsStatement] and apply
+   [conv_subst_proj_of_ind_params] themselves, so the wrapper is gone. *)
 
 End DeepTyping.

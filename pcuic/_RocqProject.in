@@ -56,7 +56,6 @@ theories/Typing/PCUICInstTyp.v
 theories/PCUICSubstitution.v
 theories/Typing/PCUICContextConversionTyp.v
 theories/Typing/PCUICSubstCongr.v
-theories/Typing/PCUICCumulTypingProof.v
 theories/PCUICValidity.v
 theories/Conversion/PCUICSortRelevance.v
 theories/Conversion/PCUICTypeShape.v
@@ -87,7 +86,8 @@ theories/Conversion/PCUICNormalUnivDet.v
 theories/Conversion/PCUICNormalSpine.v
 theories/Conversion/PCUICCoFixTyping.v
 theories/Conversion/PCUICNormalCumulTyping.v
-theories/Conversion/PCUICCumulTypingAssembly.v
+theories/Conversion/PCUICIotaIrrelSubslet.v
+theories/Conversion/PCUICCumulTyping.v
 theories/Conversion/PCUICNormalRecord.v
 theories/Conversion/PCUICNormalHeadSound.v
 theories/Conversion/PCUICNormalInjectivity.v
@@ -155,7 +155,6 @@ theories/PCUICTypeJoin.v
 # milestones files #
 
 theories/PCUICCumulTypingCore.v
-theories/PCUICCumulTyping.v
 theories/PCUICTelescopeWf.v
 theories/PCUICTelescopeChain.v
 theories/Conversion/PCUICAlgoConvCompleteness.v

@@ -235,6 +235,10 @@ Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type
                         p.(pcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                         cbty.1 cbty.1) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    (* The declared relevance, as in [iota_irrel_rhs_typing]: it pins
+       [ind_sort idecl] to [sProp], without which the emitted matches, each
+       tagged [Irrelevant] at a field's type, cannot be typed. *)
+    idecl.(ind_relevance) = Irrelevant ->
     (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
     Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
     is_irrelevant typing Σ Γ
@@ -247,14 +251,40 @@ Section IotaIrrelRhs.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context (iota_irrel_rhs : iota_irrel_rhs_stmt Σ).
 
-(** (G2a') of PCUICOpenStatementsCore.v, verbatim. *)
-Lemma iota_irrel_rhs_typing : IotaIrrelRhsStatement Σ.
+(** (G2a') Iota at an IRRELEVANT type.  The sorting of the case's result
+    type under the branch context is a PREMISE, not part of the obligation:
+    in an induction over [cumulSpec0] it is the induction hypothesis on the
+    rule's own conversion premise.  Stated here rather than among the open
+    obligations, because [iota_irrel_rhs_stmt] is a theorem. *)
+Lemma iota_irrel_rhs_typing :
+  forall Γ (ci : case_info) mdecl idecl cdecl indices c p brs br s,
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+  let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
+  let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
+  let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices)
+                      p.(puinst) p.(pcontext)
+                      (cstr_branch_context ci.(ci_ind) mdecl cdecl)
+                      cbty.1 cbty.1) in
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  idecl.(ind_relevance) = Irrelevant ->
+  (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+  Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
+  is_irrelevant typing Σ Γ
+    (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+  nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+  nth_error brs 0 = Some br ->
+  cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+    (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+  (Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))
+     : tSort s) ->
+  Σ ;;; Γ |- iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c]).
 Proof using wfΣ iota_irrel_rhs.
   intros Γ ci mdecl idecl cdecl indices c p brs br s.
-  intros predctx ptm ci_br cbty get_proj isdecl helim hcase hirr hcd hbr hconv
-         hlifted.
+  intros predctx ptm ci_br cbty get_proj isdecl hindrel helim hcase hirr hcd hbr
+         hconv hlifted.
   pose proof (hsub := iota_irrel_rhs Γ ci mdecl idecl cdecl indices c p brs br
-                        isdecl helim hcase hirr hcd hbr).
+                        isdecl hindrel helim hcase hirr hcd hbr).
   cbn zeta in hsub.
   (* the branch data, recovered from the typing of the left-hand side *)
   destruct (inversion_Case hcase)

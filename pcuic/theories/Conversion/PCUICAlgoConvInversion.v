@@ -18,7 +18,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICConvCheckSubst
      PCUICNormalSound PCUICNormalReduction PCUICNormalComplete PCUICNormal
      PCUICNormalForms PCUICNormalInjectivity PCUICAlgoConv PCUICAlgoConvCompleteness
      PCUICCaseDiscriminator PCUICNormalDet PCUICNormalFormEquality PCUICNormalCumulTyping
-     PCUICNormalRecord PCUICNormalComparison PCUICCumulTypingAssembly.
+     PCUICNormalRecord PCUICNormalComparison PCUICCumulTyping.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalHeadSound.
 From MetaRocq.PCUIC Require PCUICTelescopeChain PCUICIotaTyping PCUICRecordEta PCUICIndSpine.
 From MetaRocq.PCUIC Require Import PCUICSigmaCalculus PCUICCasePredicate.
@@ -1902,21 +1902,21 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {norm : DeepNo
 Context (hIndLF : ind_telescope_let_free Σ).
 Context (hCtorLF : ctor_args_let_free Σ).
 
-(** Endpoint typing is no longer assumed wholesale. [cumul_typing_deep] of
-    PCUICCumulTypingAssembly.v proves it by induction on [cumulSpec0] from
-    these five, which are the reduct typings of the two iota rules, of a
+(** Endpoint typing is no longer assumed wholesale. [cumul_typing] of
+    Conversion/PCUICCumulTyping.v proves it by induction on [cumulSpec0] from
+    these four, which are the reduct typings of the RELEVANT iota rule, of a
     projection and of a cofixpoint under a match, together with the match
-    congruence's right endpoint. The unary normalization and telescope
-    hypotheses it also needs are the ones already declared above, so this
-    section acquires nothing beyond the five. *)
+    congruence's right endpoint. The irrelevant iota reduct is a theorem and
+    is no longer assumed. The unary normalization and telescope hypotheses
+    it also needs are the ones already declared above, so this section
+    acquires nothing beyond the four. *)
 Context (hCase : CaseRightStatement Σ)
         (hIota : IotaRhsStatement Σ)
-        (hIotaIrrel : IotaIrrelRhsStatement Σ)
         (hCoFixCase : CoFixCaseRhsStatement Σ)
         (hProjRed : ProjRhsStatement Σ).
 
 Let gaps : CumulTypingStatement Σ :=
-  cumul_typing_deep hIndLF hCtorLF hCase hIota hIotaIrrel hCoFixCase hProjRed.
+  cumul_typing hIndLF hCtorLF hCase hIota hCoFixCase hProjRed.
 
 Let hCtorParams : @PCUICRecordEta.ctor_param_telescope cf Σ :=
   deep_ctor_param_telescope (ind_params_let_free_of_telescope hIndLF).

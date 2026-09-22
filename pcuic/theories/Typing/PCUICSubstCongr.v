@@ -80,21 +80,26 @@ Qed.
 
 End SubstCongr.
 
-(** (G4), discharged: the named statement is a theorem, so no consumer has to
-    assume it. *)
-Lemma conv_subst0_statement {cf : checker_flags} (Σ : global_env_ext) :
-  wf Σ -> ConvSubst0Statement Σ.
-Proof.
-  intros wfΣ Γ na A B s u u' hB hu hu' hc.
-  exact (conv_subst0 (wfΣ := wfΣ) hB hu hu' hc).
-Qed.
+(* (G4) is [conv_subst0] above.  It used to be restated as a named open
+   statement and then discharged; since nothing assumes it, the theorem
+   stands on its own. *)
 
 (* Substitute the parameters first, leaving the record value as the final
    hole. Apply one-hole congruence to the projection type under that record
    binder; [IndParamsStatement] supplies the parameter substitution. *)
 Theorem conv_subst_proj_of_ind_params {cf : checker_flags}
   {Σ : global_env_ext} {wfΣ : wf Σ} (h : @IndParamsStatement cf Σ) :
-  ConvSubstProjStatement Σ.
+  forall Γ p mdecl idecl cdecl pdecl u args c c',
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  #|args| = ind_npars mdecl ->
+  Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ |- c' : mkApps (tInd p.(proj_ind) u) args ->
+  cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
+  ∑ s, (Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
+     × (Σ ;;; Γ |- subst0 (c' :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
+     × cumulSpec0 typing Σ Γ Conv
+         (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+         (subst0 (c' :: List.rev args) pdecl.(proj_type)@[u]) (tSort s).
 Proof.
   intros Γ p mdecl idecl cdecl pdecl u args c c' isdecl hlen hc hc' hconv.
   destruct (@proj_type_under_record_binder cf Σ wfΣ

@@ -1470,7 +1470,37 @@ now the subslet alone. `cumul_typing` supplies the premise from the
 induction hypothesis. No statement was added: both names already existed and
 both got weaker.
 
-### What blocks the remaining subslet, checked 2026-09-21
+### The remaining subslet is now a theorem, checked 2026-09-21
+
+`Conversion/PCUICIotaIrrelSubslet.iota_irrel_rhs` proves
+`iota_irrel_rhs_stmt` outright, under `ind_telescope_let_free` and
+`ctor_args_let_free`, the two declaration-telescope restrictions
+[PCUICCumulTypingAssembly.v](pcuic/theories/Conversion/PCUICCumulTypingAssembly.v)
+already carries. The analysis below is what the proof had to answer; it is
+kept because it records why the rule carries the premises it does.
+
+One thing was missing and has been added: the declared relevance. The rule
+already had `idecl.(ind_relevance) = Irrelevant`, but neither
+`IotaIrrelRhsStatement` nor `iota_irrel_rhs_stmt` carried it, so it was lost
+on the way from the rule to the obligation. Both now carry it and
+`cumul_typing` passes it. Through `ind_relevance_compat` it pins
+`ind_sort idecl` to `sProp`, and `prop_record_ctor_sorts_gen` then puts every
+constructor field in `sProp`; `ind_ctors_singleton` reads the single
+constructor off `ind_sorts` rather than assuming it.
+
+Two things the earlier analysis did not foresee turned out to carry the
+proof. The first is that the emitted matches and the branch-context
+VARIABLES they stand for are interchangeable inside a field's type: both
+inhabit the same proposition, so `cumul_PI` relates them one entry at a
+time, and `typing_subst_congr_list` carries the comparison through the
+field's type (`projs_conv_subslet`). That is what types the branch body of
+each emitted match, which was the real content. The second is that the
+emitted match carries the CONSTRUCTOR's binders where the rule's own branch
+carries the branch's, so the comparison is stated over any context
+alpha-equivalent to the branch context; alpha-equality leaves every
+declaration's type alone, so nothing in the argument sees the difference.
+
+### What blocked the remaining subslet, checked 2026-09-21
 
 Applying `type_Case` to one generated projection leaves five obligations.
 Four are inherited verbatim from the outer match's own side conditions:
@@ -1571,6 +1601,148 @@ prove endpoint typing and the reduct typings together over
 `PCUICCumulSize.typing_cumulSpec0_size_ind`, so the spine inversion may use
 endpoint typing at strictly smaller derivations. That is a restructuring of
 the whole layer, not a lemma, and it should be planned before it is started.
+
+## 3c. `IotaRhsStatement` and the size induction, checked 2026-09-22
+
+`PCUICIotaTyping.iota_rhs_typing` reduces it to `branch_spine_subst_stmt`,
+whose only prover is `Conversion/PCUICChainProdInj.branch_spine_subst_of`.
+That takes `telescope_chain_app Σ`, and both provers of that name
+`gaps : CumulTypingStatement Σ`:
+`PCUICInjectivity.telescope_chain_app_of_inj` lists it explicitly, and
+`PCUICChainProdInj.telescope_chain_app_of_letin` passes it by hand. Since
+`IotaRhsStatement` is one of the four hypotheses
+`Conversion/PCUICCumulTyping.cumul_typing` needs in order to produce
+`CumulTypingStatement`, discharging it with an UNRESTRICTED `gaps` closes a
+loop that type-checks and proves nothing. `ProjRhsStatement` is blocked on
+the same constructor spine, so the two are one problem, not two.
+
+### The bound is what is missing, not the spine
+
+An unrestricted `gaps` is circular; a `gaps` restricted to strictly smaller
+derivations is not, and it is enough. In the `cumul_iota_rel` case the
+constructor's typing `ht` is a PREMISE of the conversion derivation, so
+`typing_size' ht < cumul_size c`, and every conversion nested inside `ht` is
+smaller still. The chain the telescope machinery walks is built from `ht`,
+so every endpoint typing it needs sits strictly below the derivation being
+analysed.
+
+`PCUICCumulSize.v` already has the induction, and the size measure already
+counts the right premise: `cumul_size` of a `cumul_iota_rel` derivation is
+`S (max (typing_size' Ht) ...)` with `Ht` the constructor application's
+typing, so `typing_size' Ht < cumul_size c` holds by computation.
+
+Two principles live there and the difference matters.
+`typing_cumulSpec0_ind` is the per-constructor mutual one, with premises
+already conjoined to the motive; seven files use it, and it does NOT expose
+the bound, so it cannot reach conversions nested inside a typing premise.
+`typing_cumulSpec0_size_ind` is the raw well-founded one, and its cases do
+hand back both motives at EVERY strictly smaller derivation of either kind,
+which is exactly the bounded `gaps` wanted. It has no users anywhere in the
+tree. `cumul_typing` currently uses the plain `cumulSpec0_ind_all`, which is
+why the fact is unavailable to it.
+
+Note that the plain induction alone does not do it: `cumul_iota_rel` carries
+no `cumulSpec0` premise at all, so that case has no induction hypothesis to
+appeal to. The trick that works for `cumul_iota_irrel`, where the sorting
+comes from the IH on the rule's own conversion guard, has nothing to bite on
+here. The size measure is what supplies it.
+
+### What the work actually is
+
+Not a new constructor-spine theory built on deep normalization, which was
+the first guess. It is:
+
+- restate `telescope_chain_app`, and the chain lemmas it rests on, so that
+  the endpoint typing they consume is bounded by the derivation they are
+  given rather than being a bare `CumulTypingStatement`;
+- give `PCUICCumulSize.v` a per-constructor principle that also passes the
+  bound down to each case, which is `typing_cumulSpec0_ind` with the `Xt`
+  and `Xc` of its `ConjHelpers` section exposed rather than consumed, and
+  reprove `cumul_typing` by it instead of by `cumulSpec0_ind_all`, so that
+  the bounded form is available in each case without inverting the rules by
+  hand;
+- then `branch_spine_subst_stmt`, and with it `IotaRhsStatement`, and by the
+  same spine `proj_arg_typing_stmt` and `ProjRhsStatement`.
+
+### Where the bound breaks, checked 2026-09-22
+
+That risk was checked and it MATERIALISES, at one specific place. Every use
+of `gaps` in PCUICTelescopeChain.v is `cumulSpec0_typing_of_boundary`
+applied to a STEP of a chain: `chain_left_typed` at line 66,
+`chain_target_sortings_of` at 78, `type_chain` through the latter, and
+`letin_sort_inv_of` through `type_chain`. For the chain the caller supplies,
+and for the `tLetIn` branch of `telescope_chain_app_of`, those steps are
+sub-derivations and the bound threads.
+
+The assumption branch is the exception, and it is the branch that consumes
+the argument. It calls `hInj : chain_tProd_inj Σ`, whose statement is
+
+    Chain Σ Γ (tProd na0 A0 D0) (tProd na A B) ->
+    Chain Σ Γ A A0 × Chain Σ (Γ ,, vass na0 A0) D0 B
+
+and then uses `gaps` on the OUTPUT chain, at
+`type_chain gaps ha chdom`. Those output chains are not sub-derivations of
+the input: both provers build them by propagating through weak-head
+reduction, `chain_tProd_inj_of` through `chain_prod_gen` and
+`chain_tProd_inj_deep` through `chain_propagate_deep`, and neither states
+any size relation to the input chain. `chain_tProd_inj_deep` additionally
+consumes `gaps` itself, and `chain_tProd_inj_of_inj` lists it too.
+
+So the bounded `gaps` is enough for the chain-walking layer and not enough
+for injectivity. Closing this route therefore needs, beyond the two steps
+above, a size-tracking form of `chain_tProd_inj`: injectivity would have to
+return chains whose steps are bounded by the input's, and be reproved that
+way, without itself consuming an unrestricted `gaps`. That is the piece to
+size up before committing to this route, and it is not obviously smaller
+than the constructor-spine-from-normalization alternative it was meant to
+replace.
+
+Collapsing the chain to a single conversion to avoid the retyping does not
+help: the steps sit at different sorts, and composing them needs sort
+uniqueness, which needs endpoint typing again.
+
+### The route that does work: decorate the chain, checked 2026-09-22
+
+Bounding `gaps` is the wrong repair. `gaps` enters PCUICTelescopeChain.v in
+exactly one way, to discover that the TARGET of each chain step is a type,
+which is what `type_Cumul` wants when a term is transported along the step.
+A chain that CARRIES those sortings needs no endpoint typing at all, and the
+transport in that form already exists:
+`PCUICSortRelevance.type_chain_with_sortings` takes
+`chain_target_sortings ch` and is `gaps`-free. The decoration is already in
+the tree as `Conversion/PCUICAlgoConvBeta.typed_cumul_path`, introduced for
+this very reason; its comment says keeping it avoids assuming specification
+endpoint typing.
+
+This is the route to take, because soundness must not rest on a
+normalization argument, which is what the constructor-spine alternative
+would have cost. The shape is:
+
+- `chain_tProd_inj_sorted`: injectivity taking and returning chains with
+  their sortings. This replaces the size-tracking that was shown above not
+  to thread, and it is a property of injectivity rather than a bound
+  relating two derivations, so it does not inherit the reduction-propagation
+  problem.
+- `telescope_chain_app_sorted`: the telescope application taking a sorted
+  chain, plus the SOURCE's sorting separately, since
+  `chain_target_sortings` covers targets only. Every caller has the source
+  sorting: it is the declared type the telescope belongs to.
+- then `branch_spine_subst_stmt` and `IotaRhsStatement` with no `gaps` and
+  no normalization, and `ProjRhsStatement` off the same spine.
+
+One wrinkle found while drafting the proof, which is where to start. In the
+`tLetIn` branch of `telescope_chain_app_of` the proof conses a fresh zeta
+step onto the chain, built by `cumul_zeta` at the body's sort `sB`. For the
+decorated chain that new step's target is the OLD source, the `tLetIn`
+itself, so it must be typed at `sB`, whereas what is in hand is the source
+typed at `s0` from the caller. The two sorts need not be syntactically
+equal, and `type_LetIn` gives the letin at `tLetIn na b A (tSort sB)` rather
+than at `tSort sB`. So that branch needs either the zeta step built at `s0`
+instead, or a small letin-sorting lemma in the missing direction, the
+converse of `letin_sort_inv`. Settle that first: it is local, and it decides
+the shape of the decorated statements.
+
+
 
 ## 4. File and import organization
 
