@@ -53,6 +53,31 @@ Definition letin_sort_inv {cf} (Σ : global_env_ext) : Type :=
 Section TelescopeChain.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
+(** The converse of [letin_sort_inv], which the decorated chain needs: a
+    [tLetIn] whose body is a type is a type, at the SAME sort. [type_LetIn]
+    gives it at [tLetIn na b A (tSort s)], and that zeta-converts to
+    [tSort s], so one [type_Cumul] finishes. No endpoint typing is used. *)
+Lemma letin_sort_intro {Γ} {na : aname} {b A D s} :
+  lift_typing typing Σ Γ (j_vdef na b A) ->
+  Σ ;;; Γ ,, vdef na b A |- D : tSort s ->
+  Σ ;;; Γ |- tLetIn na b A D : tSort s.
+Proof using wfΣ.
+  intros hj hD.
+  pose proof (wfext := typing_wf_local hD).
+  assert (hws : wf_sort Σ s) by (eapply typing_wf_sort; [exact wfΣ|exact hD]).
+  assert (hsort : Σ ;;; Γ ,, vdef na b A |- tSort s : tSort (Sort.super s))
+    by (apply type_Sort; [exact wfext|exact hws]).
+  assert (hsup : Σ ;;; Γ ,, vdef na b A
+                 |- tSort (Sort.super s) : tSort (Sort.super (Sort.super s)))
+    by (apply type_Sort; [exact wfext|now apply wf_sort_super]).
+  pose proof (hz := cumul_zeta typing Σ Γ Conv na A (tSort s) b
+                      (tSort (Sort.super s)) (Sort.super (Sort.super s))
+                      hj hsort hsup).
+  cbn in hz.
+  eapply type_Cumul; [eapply type_LetIn; [exact hj|exact hD]| |exact hz].
+  apply type_Sort; [exact (typing_wf_local (unlift_TermTyp hj))|exact hws].
+Qed.
+
 (** The LEFT end of a chain is a type as soon as the right end is: either the
     chain is empty, or its first step is at a sort and
     [PCUICCumulTypingCore.cumulSpec0_typing_of_boundary] types both sides there. *)

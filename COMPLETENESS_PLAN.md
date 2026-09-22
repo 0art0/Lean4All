@@ -1730,7 +1730,21 @@ would have cost. The shape is:
 - then `branch_spine_subst_stmt` and `IotaRhsStatement` with no `gaps` and
   no normalization, and `ProjRhsStatement` off the same spine.
 
-One wrinkle found while drafting the proof, which is where to start. In the
+What is already in place, checked 2026-09-22. `letin_sort_intro` of
+PCUICTelescopeChain.v now sorts a `tLetIn` from its body, which is the
+converse of `letin_sort_inv` and what the `tLetIn` branch needs once the
+chain is decorated. `chain_target_sortings_subst0`, in the same file, already
+carries the decoration through `chain_subst0`, which is what the assumption
+branch needs after it substitutes the argument into the codomain chain; its
+own comment records that it does so without specification endpoint typing.
+So both branches of `telescope_chain_app_of` have their decorated
+ingredient, and what remains for that theorem is the plumbing: the source
+sorting has to be threaded through the induction, and in the `tLetIn` branch
+the new source `(it_mkProd_or_LetIn Δ0 C){0 := b0}` must be sorted by
+substituting the body's judgement along the one-entry `vdef` subslet built
+from the declaration judgement.
+
+The wrinkle that motivated `letin_sort_intro`, for the record. In the
 `tLetIn` branch of `telescope_chain_app_of` the proof conses a fresh zeta
 step onto the chain, built by `cumul_zeta` at the body's sort `sB`. For the
 decorated chain that new step's target is the OLD source, the `tLetIn`
