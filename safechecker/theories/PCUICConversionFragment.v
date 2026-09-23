@@ -81,19 +81,21 @@ Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
 (** Endpoint typing is no longer a hypothesis: [sound_closed] now derives it
-    from the three remaining endpoint-typing obligations through [cumul_typing]. *)
+    from the two remaining endpoint-typing obligations through [cumul_typing].
+    The relevant iota one is no longer among them: PCUICBoundedIota types that
+    reduct at a bound, which is what the size induction behind [cumul_typing]
+    hands its [cumul_iota_rel] case. *)
 Context (hCase : CaseRightStatement Σ)
-        (hIota : IotaRhsStatement Σ)
         (hProjRed : ProjRhsStatement Σ).
 Context (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem sound_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
   conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
-Proof using wfΣ norm hCase hIota hProjRed hInj.
+Proof using wfΣ norm hCase hProjRed hInj.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
   exact (sound_closed (wfΣ := wfΣ) hI hC
-           hCase hIota hProjRed hInj Γ pb t u A).
+           hCase hProjRed hInj Γ pb t u A).
 Qed.
 
 Context (hTypeComplete : DeepTypeComparisonComplete Σ).
@@ -102,11 +104,11 @@ Theorem coincidence_checked_telescopes Γ pb t u A :
   check_conversion_telescopes Σ.1 = true ->
   (cumulSpec0 typing Σ Γ pb t u A -> conv_check Σ Γ pb t u A) ×
   (conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A).
-Proof using wfΣ norm hCase hIota hProjRed hInj
+Proof using wfΣ norm hCase hProjRed hInj
   hTypeComplete.
   intro h. destruct (check_conversion_telescopes_sound h) as [hI hC].
   exact (coincidence (wfΣ := wfΣ) hI hC
-           hCase hIota hProjRed hInj hTypeComplete
+           hCase hProjRed hInj hTypeComplete
            Γ pb t u A).
 Qed.
 End Soundness.
