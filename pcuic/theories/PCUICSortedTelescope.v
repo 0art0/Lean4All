@@ -44,6 +44,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICSortRelevance PCUICTypeJoin PCUICIndSpine PCUICInduction
   PCUICInjectivity PCUICBoundedEndpoint PCUICSortedInjectivity
   PCUICTelescopeChain.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

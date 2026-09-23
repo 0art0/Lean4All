@@ -142,17 +142,22 @@ Proof using wfΣ gaps.
   destruct ag as [s1 s2 _ _ _|n1 n2 a1 a2 b1 b2 sd sc ea hd hcod|i u u' args args' sI md id _ _ _ _ _|A B sN hne _ _].
   - discriminate eA.
   - noconf eA.
-    destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv a1 a2 (tSort sd) hd) as [_ ha2].
+    (* the agreement's components come sorted, so their typings are read off
+       the relation itself rather than from endpoint typing *)
+    pose proof (ha2 := sconv_right hd).
     pose proof (wfΓ := typing_wf_local ha2).
-    pose proof (wfx := typing_wf_local (fst (cumulSpec0_typing_of_boundary Σ wfΣ gaps _ _ _ _ _ hcod))).
+    pose proof (wfx := typing_wf_local (sconv_left hcod)).
     exists n2, a2, b2. split; [reflexivity|]. split.
-    + eapply chain_cons; [|exact chA]. exists sd. apply cumul_Sym. exact hd.
+    + eapply chain_cons; [|exact chA]. exists sd.
+      apply cumul_Sym. exact (sconv_conv hd).
     + split.
       * intros pb t u U h.
         exact (move pb t u U
                  (context_cumulativity_cumulSpec0
-                    (PCUICInjectivity.cumul_ctx_vass wfΓ ea hd ha2) wfx h)).
-      * eapply chain_snoc; [exact chB|]. exists sc. exact (move _ _ _ _ hcod).
+                    (PCUICInjectivity.cumul_ctx_vass wfΓ ea (sconv_conv hd) ha2)
+                    wfx h)).
+      * eapply chain_snoc; [exact chB|]. exists sc.
+        exact (move _ _ _ _ (sconv_conv hcod)).
   - exfalso. destruct args using rev_ind; [discriminate eA|].
     rw mkApps_app in eA. discriminate eA.
   - exfalso. subst A. exact (deep_whne_not_product _ _ _ _ _ hne).

@@ -40,6 +40,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICSortedTelescope PCUICConstructSpine PCUICBoundedConstructSpine.
 From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICWeakHead
   PCUICChainProdInj PCUICAlgoConvCompleteness.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 

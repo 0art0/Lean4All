@@ -47,7 +47,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICEquality PCUICCumulSize
   PCUICValidity PCUICWfUniverses PCUICClosedTyp PCUICSortRelevance
   PCUICTypeJoin PCUICInjectivity PCUICBoundedEndpoint.
-From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICWeakHead.
+From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICWeakHead
+  PCUICNormalInjectivity.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 
@@ -130,6 +131,25 @@ Lemma type_ctor_inj_of_sorted {cf} {Σ : global_env_ext} :
 Proof.
   intros h Γ pb T T' s s' S wT wT' hT hT' c.
   exact (type_ctor_agree_of_sorted (h Γ pb T T' s s' S wT wT' hT hT' c)).
+Qed.
+
+(** The development's single injectivity hypothesis is
+    [DeepTypeCtorInjStatement], whose product and neutral cases are now
+    sorted. This translates it to the weak-head presentation, exactly as
+    [type_ctor_inj_of_deep] translates it to the legacy statement by also
+    forgetting the decorations: the two presentations of weak-head normality
+    and neutrality translate, and the sorted payloads carry over untouched. *)
+Lemma sorted_type_ctor_inj_of_deep {cf} {Σ : global_env_ext} :
+  DeepTypeCtorInjStatement Σ -> SortedTypeCtorInjStatement Σ.
+Proof.
+  intros h Γ pb T T' s s' S wT wT' hT hT' c.
+  destruct (h Γ pb T T' s s' S (whnf_to_deep wT) (whnf_to_deep wT') hT hT' c)
+    as [s0 s0' ws ws' cs|na na' A A' B B' sA sB er cA cB
+       |i u u' args args' s0 mdecl idecl d cu cu' eu sp|A B s0 wA wB c'].
+  - now constructor.
+  - econstructor; [exact er|exact cA|exact cB].
+  - econstructor; eassumption.
+  - eapply stca_ne; [exact (deep_to_whne wA)|exact (deep_to_whne wB)|exact c'].
 Qed.
 
 (* ========================================================================== *)

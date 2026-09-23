@@ -37,6 +37,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICCumulSize PCUICOpenStatementsCore
   PCUICCumulTypingCore PCUICValidity PCUICValidityFull PCUICWfUniverses
   PCUICClosedTyp PCUICSortRelevance PCUICTypeJoin.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -125,23 +126,10 @@ End Bounded.
 (*  typing, which is legitimate inside the proof of the unbounded one.        *)
 (* ========================================================================== *)
 
-Definition sconv_pb {cf} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
-    (A B : term) (s : sort) : Type :=
-  (Σ ;;; Γ |- A : tSort s) × (Σ ;;; Γ |- B : tSort s)
-  × cumulSpec0 typing Σ Γ pb A B (tSort s).
-
-(** At [Conv], which is where the type-level reasoning lives; the comparison
-    direction is kept only for the codomain of a product, where injectivity
-    returns it at the ambient direction. *)
-Definition sconv {cf} (Σ : global_env_ext) (Γ : context) (A B : term) (s : sort)
-    : Type := sconv_pb Σ Γ Conv A B s.
-
-Definition sconv_left {cf} {Σ : global_env_ext} {Γ A B s}
-  (h : sconv Σ Γ A B s) : Σ ;;; Γ |- A : tSort s := h.1.
-Definition sconv_right {cf} {Σ : global_env_ext} {Γ A B s}
-  (h : sconv Σ Γ A B s) : Σ ;;; Γ |- B : tSort s := h.2.1.
-Definition sconv_conv {cf} {Σ : global_env_ext} {Γ A B s}
-  (h : sconv Σ Γ A B s) : cumulSpec0 typing Σ Γ Conv A B (tSort s) := h.2.2.
+(** [sconv] and [sconv_pb] are defined in Conversion/PCUICNormalInjectivity.v,
+    beside the injectivity assumption stated with them, since every layer of
+    the development is downstream of that file. What is here is their
+    algebra. *)
 
 Section Sorted.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.

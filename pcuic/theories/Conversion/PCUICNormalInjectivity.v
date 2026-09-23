@@ -15,15 +15,43 @@ Set Default Goal Selector "!".
     endpoint-typing theorem, raw-step soundness, or comparison completeness.
     In particular, component sortings are not added to its conclusion.
     Legacy consumers retain their own interface in PCUICInjectivity. *)
+(** A conversion between types together with BOTH endpoints' typings at the
+    sort it is indexed by. The agreement below is stated with it, and every
+    layer of the development is downstream of this file, so it lives here
+    rather than with the bounded endpoint typing that consumes its algebra. *)
+Definition sconv_pb {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
+    (pb : conv_pb) (A B : term) (s : sort) : Type :=
+  (Σ ;;; Γ |- A : tSort s) × (Σ ;;; Γ |- B : tSort s)
+  × cumulSpec0 typing Σ Γ pb A B (tSort s).
+
+Definition sconv {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
+    (A B : term) (s : sort) : Type := sconv_pb Σ Γ Conv A B s.
+
+Definition sconv_left {cf : checker_flags} {Σ : global_env_ext} {Γ pb A B s}
+  (h : sconv_pb Σ Γ pb A B s) : Σ ;;; Γ |- A : tSort s := h.1.
+Definition sconv_right {cf : checker_flags} {Σ : global_env_ext} {Γ pb A B s}
+  (h : sconv_pb Σ Γ pb A B s) : Σ ;;; Γ |- B : tSort s := h.2.1.
+Definition sconv_conv {cf : checker_flags} {Σ : global_env_ext} {Γ pb A B s}
+  (h : sconv_pb Σ Γ pb A B s) : cumulSpec0 typing Σ Γ pb A B (tSort s) := h.2.2.
+
 Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
     (Γ : context) (pb : conv_pb) : term -> term -> Type :=
 | dtca_Sort s s' :
     wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
     deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
+(* The product's components come SORTED: each conversion carries its two
+   endpoints, typed at the sort it is indexed by. Without that the
+   conclusion is unusable by a proof that runs inside endpoint typing,
+   since [type_Cumul], [cumul_Cumul] and reindexing all want the target
+   typed at the conversion's own sort, and inverting the two products
+   types the components at THEIRS. This is a strengthening of the
+   assumption, recorded in TO_REVIEW.md; it is the form the semantics
+   gives, the components of a logical relation at a product coming
+   typed. *)
 | dtca_Prod na na' A A' B B' sA sB :
     eq_binder_annot na na' ->
-    cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
-    cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB) ->
+    sconv Σ Γ A A' sA ->
+    sconv_pb Σ (Γ ,, vass na A) pb B B' sB ->
     deep_type_ctor_agree Σ Γ pb (tProd na A B) (tProd na' A' B')
 | dtca_Ind i u u' args args' s mdecl idecl :
     declared_inductive Σ i mdecl idecl ->
@@ -33,9 +61,9 @@ Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
     conv_spine (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (typing Σ) Γ
       (idecl.(ind_type)@[u]) args args' (tSort s) ->
     deep_type_ctor_agree Σ Γ pb (mkApps (tInd i u) args) (mkApps (tInd i u') args')
+(* And so does the neutral case, for the same reason. *)
 | dtca_ne A B s :
-    whne Σ Γ A -> whne Σ Γ B ->
-    cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
+    whne Σ Γ A -> whne Σ Γ B -> sconv Σ Γ A B s ->
     deep_type_ctor_agree Σ Γ pb A B.
 Derive Signature for deep_type_ctor_agree.
 
@@ -70,7 +98,8 @@ Lemma deep_product_agreement {cf : checker_flags} {Σ Γ pb na na' A A' B B'} :
     (∑ sB, cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB)).
 Proof.
   intro h. dependent destruction h.
-  - split; [split; [assumption|now eexists]|now eexists].
+  - split; [split; [assumption|eexists; exact (sconv_conv s)]
+           |eexists; exact (sconv_conv s0)].
   - destruct (mkApps_nisApp (eq_sym H) eq_refl) as [e _]. discriminate e.
   - exfalso. now eapply deep_whne_not_product.
 Qed.
@@ -91,7 +120,10 @@ Lemma deep_product_agreement_left {cf : checker_flags} {Σ Γ pb na A B Y} :
     (∑ sB, cumulSpec0 typing Σ (Γ ,, vass na A) pb B B' (tSort sB)).
 Proof.
   intro h. dependent destruction h.
-  - do 3 eexists. split; [split; [split; [reflexivity|assumption]|now eexists]|now eexists].
+  - do 3 eexists.
+    split; [split; [split; [reflexivity|assumption]
+                   |eexists; exact (sconv_conv s)]
+           |eexists; exact (sconv_conv s0)].
   - destruct (mkApps_nisApp (eq_sym H) eq_refl) as [e _]. discriminate e.
   - exfalso. now eapply deep_whne_not_product.
 Qed.

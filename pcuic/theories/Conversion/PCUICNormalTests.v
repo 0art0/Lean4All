@@ -200,7 +200,9 @@ Proof.
   intro ht. eapply dtca_ne with (s := s).
   - eapply dn_whne_case_irrel; [exact hl|exact hr|reflexivity].
   - eapply dn_whne_case_irrel; [exact hl|exact hr|reflexivity].
-  - now apply cumul_Refl.
+  - (* the agreement's neutral case is sorted, and the two sides are the same
+       term, typed by the hypothesis *)
+    exact (ht, (ht, cumul_Refl typing Σ Γ Conv _ _ ht)).
 Qed.
 
 Example active_agreement_separates_product_and_sort pb na A B s :

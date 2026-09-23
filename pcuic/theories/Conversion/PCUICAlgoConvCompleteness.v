@@ -1051,7 +1051,10 @@ Lemma agree_prod_right {Γ X na A B} :
     (∑ sB, spec (Γ ,, vass nax Ax) Bx B (tSort sB)).
 Proof using Type.
   intro h. dependent destruction h.
-  - exists na0, A0, B0. repeat split; try assumption; eexists; eassumption.
+  - (* the agreement's product case is sorted; this interface wants the bare
+       conversions, so they are projected out *)
+    exists na0, A0, B0. repeat split; try assumption;
+      [eexists; exact (sconv_conv s)|eexists; exact (sconv_conv s0)].
   - bad_mkApps.
   - exfalso. now eapply deep_whne_not_product.
 Qed.
@@ -1063,7 +1066,8 @@ Lemma agree_prod_left {Γ Y na A B} :
     (∑ sB, spec (Γ ,, vass na A) B By (tSort sB)).
 Proof using Type.
   intro h. dependent destruction h.
-  - exists na', A', B'. repeat split; try assumption; eexists; eassumption.
+  - exists na', A', B'. repeat split; try assumption;
+      [eexists; exact (sconv_conv s)|eexists; exact (sconv_conv s0)].
   - bad_mkApps.
   - exfalso. now eapply deep_whne_not_product.
 Qed.

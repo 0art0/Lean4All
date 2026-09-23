@@ -118,9 +118,11 @@ Proof.
     as [s0 s0' ws ws' cs|na na' A A' B B' sA sB er cA cB
        |i u u' args args' s0 mdecl idecl d cu cu' eu sp|A B s0 wA wB c'].
   - exact (tca_Sort _ _ ws ws' cs).
-  - exact (tca_Prod _ _ _ _ _ _ _ _ er cA cB).
+  - (* the deep agreement's components come sorted; the legacy statement
+       carries bare conversions, so the decorations are dropped here *)
+    exact (tca_Prod _ _ _ _ _ _ _ _ er (sconv_conv cA) (sconv_conv cB)).
   - exact (tca_Ind _ _ _ _ _ _ _ _ d cu cu' eu sp).
-  - exact (tca_ne _ _ _ (deep_to_whne wA) (deep_to_whne wB) c').
+  - exact (tca_ne _ _ _ (deep_to_whne wA) (deep_to_whne wB) (sconv_conv c')).
 Qed.
 
 (* ========================================================================== *)

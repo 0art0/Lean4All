@@ -34,6 +34,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICInjectivity PCUICBoundedEndpoint PCUICSortedInjectivity
   PCUICSortedTelescope PCUICConstructSpine.
 From MetaRocq.PCUIC.Conversion Require Import PCUICTypeShape.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 
