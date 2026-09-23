@@ -156,8 +156,12 @@ theories/PCUICTypeJoin.v
 # milestones files #
 
 theories/PCUICCumulTypingCore.v
+theories/PCUICBoundedEndpoint.v
+theories/PCUICSortedInjectivity.v
 theories/PCUICTelescopeWf.v
 theories/PCUICTelescopeChain.v
+theories/PCUICSortedTelescope.v
+theories/PCUICBoundedConstructSpine.v
 theories/Conversion/PCUICAlgoConvCompleteness.v
 theories/Conversion/PCUICDeepTypeJoin.v
 theories/Conversion/PCUICCaseIndexTests.v

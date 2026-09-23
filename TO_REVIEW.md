@@ -3,6 +3,36 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-23: Property 1 is assumed in its SORTED form. Needs a ruling.**
+[`PCUICSortedInjectivity.v`](pcuic/theories/PCUICSortedInjectivity.v) states
+`SortedTypeCtorInjStatement`. Its premises are those of
+`TypeCtorInjStatement` verbatim, and two of the four cases of its conclusion
+are strengthened: the product case, whose domain and codomain comparisons now
+come with their two endpoints typed at the sort the comparison is indexed by,
+and the neutral case, whose two sides are now typed at the conversion's own
+sort rather than at sorts of their own. The inductive case is unchanged,
+`conv_spine` already carrying each product's sorting, and so is the sort case.
+
+The reason is that the old form is unusable inside the proof of endpoint
+typing. It returns conversions at existential sorts `s1` and `s2` and nothing
+typing the components there, while `type_Cumul`, `cumul_Cumul`, reindexing and
+composition all want the target typed at the conversion's own sort. Inverting
+the two products types the components at their own sorts, which are not `s1`
+and `s2`. Bridging the two is endpoint typing applied to a conversion that
+injectivity produced, and such a conversion is not a sub-derivation of
+anything, so the size-bounded endpoint typing that a case of `cumul_typing`
+may legitimately use does not reach it.
+
+This IS a strengthening, and it must not be counted as weaker or as
+independently established: under endpoint typing the two forms are
+equivalent, in the same way `sort_coherence_of_type_agreement` makes sort
+coherence and type agreement equivalent. What argues for it is that the
+semantics gives the sorted form, the components of a logical relation at a
+product being typed; it is the passage through a bare `cumulSpec0` conclusion
+that forgets them. Only one injectivity assumption is added, not two:
+`type_ctor_inj_of_sorted` recovers `TypeCtorInjStatement` by forgetting the
+decorations, so existing consumers are fed from it.
+
 **2026-09-21: the scrutinee of a match is at a rigid type already.**
 The simulation of a stuck match has to follow a step inside its scrutinee,
 and for that the scrutinee must be at a type with no eta rule: not a
