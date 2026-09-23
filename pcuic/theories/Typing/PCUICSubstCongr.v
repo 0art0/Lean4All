@@ -1846,6 +1846,84 @@ Proof using Type.
       exact (conv_subslet2_def Γ _ _ _ _ _ _ _ _ _ _ (ih _ _ h) t t0 c).
 Qed.
 
+(** The same split for a relation that is ALREADY in the two-context form,
+    which is what one over a declared context at two instances is: the inner
+    block comes back at the two substituted blocks, each by its own side's
+    substitution, exactly as above.  The outer block is
+    [Conversion/PCUICChainProdInj.conv_subslet2_skipn]; this is the inner one,
+    and the two contexts are only ever peeled alongside each other, so nothing
+    relates them but their length. *)
+Lemma conv_subslet2_firstn {Γ} (Δ Δ' Ξ Ξ' : context) {s s'} :
+  #|Ξ| = #|Ξ'| ->
+  conv_subslet2 Γ s s' (Δ ,,, Ξ) (Δ' ,,, Ξ') ->
+  conv_subslet2 Γ (firstn #|Ξ| s) (firstn #|Ξ'| s')
+    (subst_context (skipn #|Ξ| s) 0 Ξ) (subst_context (skipn #|Ξ'| s') 0 Ξ').
+Proof using Type.
+  induction Ξ as [|d Ξ ih] in Ξ', s, s' |- *; intros elen h; cbn.
+  - destruct Ξ' as [|d' Ξ']; [cbn; constructor|discriminate elen].
+  - destruct Ξ' as [|d' Ξ']; [discriminate elen|].
+    cbn in elen. injection elen as elen.
+    depelim h.
+    + (* two assumptions *)
+      pose proof (el := subslet_length (conv_subslet2_left h)).
+      pose proof (er := subslet_length (conv_subslet2_right h)).
+      rw app_context_length in el. rw app_context_length in er.
+      rw !skipn_S !subst_context_snoc0. cbn [firstn List.length].
+      assert (elf : #|firstn #|Ξ| s0| = #|Ξ|) by (rw length_firstn; lia).
+      assert (erf : #|firstn #|Ξ'| s'0| = #|Ξ'|) by (rw length_firstn; lia).
+      assert (eb : forall x, subst0 s0 x
+                             = subst0 (firstn #|Ξ| s0)
+                                 (subst (skipn #|Ξ| s0) #|Ξ| x)).
+      { intro x. rw -{1}(firstn_skipn #|Ξ| s0).
+        rw (subst_app_simpl' _ _ 0 x #|Ξ| (eq_sym elf)). reflexivity. }
+      assert (eb' : forall x, subst0 s'0 x
+                              = subst0 (firstn #|Ξ'| s'0)
+                                  (subst (skipn #|Ξ'| s'0) #|Ξ'| x)).
+      { intro x. rw -{1}(firstn_skipn #|Ξ'| s'0).
+        rw (subst_app_simpl' _ _ 0 x #|Ξ'| (eq_sym erf)). reflexivity. }
+      rw !eb in t, c. rw !eb' in t0.
+      cbn [subst_decl map_decl].
+      exact (conv_subslet2_ass Γ _ _ _ _ _ _ _ _ _ _ (ih _ _ _ elen h) t t0 c).
+    + (* two definitions *)
+      pose proof (el := subslet_length (conv_subslet2_left h)).
+      pose proof (er := subslet_length (conv_subslet2_right h)).
+      rw app_context_length in el. rw app_context_length in er.
+      rw !skipn_S !subst_context_snoc0. cbn [firstn List.length].
+      assert (elf : #|firstn #|Ξ| s0| = #|Ξ|) by (rw length_firstn; lia).
+      assert (erf : #|firstn #|Ξ'| s'0| = #|Ξ'|) by (rw length_firstn; lia).
+      assert (eb : forall x, subst0 s0 x
+                             = subst0 (firstn #|Ξ| s0)
+                                 (subst (skipn #|Ξ| s0) #|Ξ| x)).
+      { intro x. rw -{1}(firstn_skipn #|Ξ| s0).
+        rw (subst_app_simpl' _ _ 0 x #|Ξ| (eq_sym elf)). reflexivity. }
+      assert (eb' : forall x, subst0 s'0 x
+                              = subst0 (firstn #|Ξ'| s'0)
+                                  (subst (skipn #|Ξ'| s'0) #|Ξ'| x)).
+      { intro x. rw -{1}(firstn_skipn #|Ξ'| s'0).
+        rw (subst_app_simpl' _ _ 0 x #|Ξ'| (eq_sym erf)). reflexivity. }
+      rw !eb in t, c. rw !eb' in t0.
+      rw (eb b) (eb' b').
+      cbn [subst_decl map_decl].
+      rw (eb' b') in c.
+      exact (conv_subslet2_def Γ _ _ _ _ _ _ _ _ _ _ (ih _ _ _ elen h) t t0 c).
+Qed.
+
+(** Binder names play no part: alpha equality of the two contexts leaves every
+    declaration's TYPE and BODY alone, so the relation's own data is unchanged.
+    The one-context form is [conv_subslet_alpha] below. *)
+Lemma conv_subslet2_alpha {Γ ss ss'} {Δ Δ' Ξ Ξ' : context} :
+  conv_subslet2 Γ ss ss' Δ Δ' ->
+  eq_context_upto_names Δ Ξ -> eq_context_upto_names Δ' Ξ' ->
+  conv_subslet2 Γ ss ss' Ξ Ξ'.
+Proof using Type.
+  intro h. induction h in Ξ, Ξ' |- *; intros e e'; depelim e; depelim e';
+    try match goal with H : eq_decl_upto_names _ _ |- _ => depelim H end;
+    try match goal with H : eq_decl_upto_names _ _ |- _ => depelim H end.
+  - constructor.
+  - constructor; auto.
+  - constructor; auto.
+Qed.
+
 (** The two-context relation is SYMMETRIC.  As for [conv_ctx_rel_sym], what has
     to move is the TYPE: the conversion is stated at the unprimed context's
     declaration substituted by the unprimed list, and the reverse relation wants
