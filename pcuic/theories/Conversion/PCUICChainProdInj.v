@@ -2632,55 +2632,103 @@ Proof using Type.
   induction 1; cbn; intro h; [exact h|econstructor; eauto|econstructor; eauto].
 Qed.
 
-(** The inverse of [conv_spine_conv_subslet_gen]: a [conv_subslet] over a
-    let-free telescope, plus the LEFT side's own [arity_spine], is the
+(** Three readings of [conv_subslet2] that it has no need of elsewhere: the
+    diagonal of a one-context relation, the tail past a block, and the head
+    entry.  The last two mirror [conv_subslet_skipn] and
+    [conv_subslet_ass_inv], and the block's two halves are related by nothing
+    but their length. *)
+Lemma conv_subslet2_diag {Γ ss ss'} {Δ : context} :
+  conv_subslet (Σ := Σ) Γ ss ss' Δ -> conv_subslet2 (Σ := Σ) Γ ss ss' Δ Δ.
+Proof using Type. induction 1; constructor; assumption. Qed.
+
+Lemma conv_subslet2_skipn {Γ ss ss'} (Ξ Ξ' Δ Δ' : context) :
+  #|Δ| = #|Δ'| ->
+  conv_subslet2 (Σ := Σ) Γ ss ss' (Ξ ,,, Δ) (Ξ' ,,, Δ') ->
+  conv_subslet2 (Σ := Σ) Γ (skipn #|Δ| ss) (skipn #|Δ'| ss') Ξ Ξ'.
+Proof using Type.
+  induction Δ as [|d Δ ih] in ss, ss', Δ' |- *; intros elen h.
+  - destruct Δ' as [|d' Δ']; [cbn; exact h|cbn in elen; discriminate elen].
+  - destruct Δ' as [|d' Δ']; [cbn in elen; discriminate elen|].
+    cbn in elen. depelim h; cbn; (apply ih; [lia|assumption]).
+Qed.
+
+Lemma conv_subslet2_ass_inv {Γ ss ss'} {Ξ Ξ' : context} {na na' : aname} {T T'} :
+  conv_subslet2 (Σ := Σ) Γ ss ss' (Ξ ,, vass na T) (Ξ' ,, vass na' T') ->
+  ∑ a a' s0 s0', (ss = a :: s0) × (ss' = a' :: s0')
+    × conv_subslet2 (Σ := Σ) Γ s0 s0' Ξ Ξ'
+    × (Σ ;;; Γ |- a : subst0 s0 T) × (Σ ;;; Γ |- a' : subst0 s0' T')
+    × (@cumulSpec0 cf typing Σ Γ Conv a a' (subst0 s0 T)).
+Proof using Type.
+  intro h. depelim h. eexists _, _, _, _.
+  split; [reflexivity|]. split; [reflexivity|].
+  split; [eassumption|]. split; [eassumption|]. split; eassumption.
+Qed.
+
+(** The inverse of [conv_spine_conv_subslet2_gen]: a [conv_subslet2] over two
+    let-free telescopes, plus the LEFT side's own [arity_spine], is the
     congruence.  The two hypotheses divide the work exactly: the [arity_spine]
     supplies every sort premise, so nothing about validity is needed here, and
-    the [conv_subslet] supplies every argument conversion, at the type the
+    the relation supplies every argument conversion, at the type the LEFT
     telescope prescribes.  The accumulator is the one that lemma uses, the
-    already-consumed OUTER part of the telescope. *)
-Lemma conv_arity_spine_of_conv_subslet_gen {Γ} (Ξ : context) :
-  forall Δ0 s2 s2' C args args' aa T,
-    assumption_context Ξ ->
+    already-consumed OUTER part of the telescope.
+
+    The walk is done in the TWO-context form because that is the one a prover
+    at two instances has, and because it costs nothing: the right-hand
+    arguments' typings are never looked at, so the right telescope is only
+    ever peeled alongside the left.  The one-context form is the corollary,
+    through [conv_subslet2_diag]. *)
+Lemma conv_arity_spine_of_conv_subslet2_gen {Γ} (Ξ : context) :
+  forall Ξ1 Δ0 Δ1 s2 s2' C args args' aa T,
+    assumption_context Ξ -> assumption_context Ξ1 -> #|Ξ| = #|Ξ1| ->
     #|args| = context_assumptions Ξ ->
     #|args| = #|args'| ->
-    conv_subslet (Σ := Σ) Γ (List.rev args ++ s2) (List.rev args' ++ s2')
-      (Δ0 ,,, Ξ) ->
+    conv_subslet2 (Σ := Σ) Γ (List.rev args ++ s2) (List.rev args' ++ s2')
+      (Δ0 ,,, Ξ) (Δ1 ,,, Ξ1) ->
     arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn (subst_context s2 0 Ξ) C)
       (args ++ aa) T ->
     conv_arity_spine Γ (it_mkProd_or_LetIn (subst_context s2 0 Ξ) C)
       (args ++ aa) (args' ++ aa) T.
 Proof using Type.
   induction Ξ using ctx_length_rev_ind;
-    intros Δ0 s2 s2' C args args' aa T hass hlen hlen' hcs sp.
+    intros Ξ1 Δ0 Δ1 s2 s2' C args args' aa T hass hass1 elen hlen hlen' hcs sp.
   - cbn in hlen. destruct args as [|a args]; [|discriminate hlen].
     destruct args' as [|a' args']; [|discriminate hlen'].
     cbn [List.app] in sp |- *. exact (conv_arity_spine_refl sp).
   - rename Γ0 into Ξ. rename X into IH.
+    destruct Ξ1 as [|d1 Ξ1 _] using rev_ind.
+    { exfalso. rw length_app in elen. cbn in elen. lia. }
     assert (ectx : Δ0 ,,, (Ξ ++ [d]) = (Δ0 ,, d) ,,, Ξ)
       by (rw /app_context -app_assoc //).
-    rw ectx in hcs.
+    assert (ectx1 : Δ1 ,,, (Ξ1 ++ [d1]) = (Δ1 ,, d1) ,,, Ξ1)
+      by (rw /app_context -app_assoc //).
+    rw ectx ectx1 in hcs.
     rw context_assumptions_app in hlen.
     destruct d as [na [b|] A];
       [exfalso; exact (assumption_context_snoc_def hass)|].
+    destruct d1 as [na1 [b1|] A1];
+      [exfalso; exact (assumption_context_snoc_def hass1)|].
     cbn in hlen.
     destruct args as [|a args0]; [cbn in hlen; lia|].
     destruct args' as [|a' args0']; [discriminate hlen'|].
     assert (hassΞ : assumption_context Ξ)
       by exact (assumption_context_snoc_ass hass).
+    assert (hassΞ1 : assumption_context Ξ1)
+      by exact (assumption_context_snoc_ass hass1).
+    rw !length_app in elen. cbn in elen.
     assert (elenΞ : #|Ξ| = #|args0|)
       by (rw -(assumption_context_len hassΞ); cbn in hlen; lia).
     (* the conversion at this step, read off the accumulator *)
     cbn [List.rev] in hcs. rw -!app_assoc in hcs. cbn [List.app] in hcs.
-    assert (hhead : conv_subslet (Σ := Σ) Γ (a :: s2) (a' :: s2')
-                      (Δ0 ,, vass na A)).
-    { pose proof (h := conv_subslet_skipn (Δ0 ,, vass na A) Ξ hcs).
+    assert (hhead : conv_subslet2 (Σ := Σ) Γ (a :: s2) (a' :: s2')
+                      (Δ0 ,, vass na A) (Δ1 ,, vass na1 A1)).
+    { pose proof (h := conv_subslet2_skipn (Δ0 ,, vass na A)
+                         (Δ1 ,, vass na1 A1) Ξ Ξ1 ltac:(lia) hcs).
       assert (e2 : skipn #|Ξ| (List.rev args0 ++ (a :: s2)) = a :: s2).
       { relativize #|Ξ|; [apply skipn_all_app|]. len. }
-      assert (e3 : skipn #|Ξ| (List.rev args0' ++ (a' :: s2')) = a' :: s2').
-      { relativize #|Ξ|; [apply skipn_all_app|]. len. cbn in hlen'. lia. }
+      assert (e3 : skipn #|Ξ1| (List.rev args0' ++ (a' :: s2')) = a' :: s2').
+      { relativize #|Ξ1|; [apply skipn_all_app|]. len. cbn in hlen'. lia. }
       rw e2 e3 in h. exact h. }
-    destruct (conv_subslet_ass_inv hhead)
+    destruct (conv_subslet2_ass_inv hhead)
       as (a0 & a0' & s00 & s00' & e0 & e1 & _ & _ & _ & hconv).
     noconf e0. noconf e1.
     (* the spine, peeled at the outermost binder, which supplies the sort *)
@@ -2696,9 +2744,26 @@ Proof using Type.
     rw /subst1 subst_it_mkProd_or_LetIn in sp |- *.
     rw -(subst_app_context_gen [a] s2 0 Ξ) in sp |- *.
     cbn [List.app] in sp |- *.
-    exact (IH Ξ ltac:(len; lia) (Δ0 ,, vass na A) (a :: s2) (a' :: s2') _
-             args0 args0' aa T hassΞ ltac:(cbn in hlen; lia)
-             ltac:(cbn in hlen'; lia) hcs sp).
+    exact (IH Ξ ltac:(len; lia) Ξ1 (Δ0 ,, vass na A) (Δ1 ,, vass na1 A1)
+             (a :: s2) (a' :: s2') _ args0 args0' aa T hassΞ hassΞ1
+             ltac:(lia) ltac:(cbn in hlen; lia) ltac:(cbn in hlen'; lia) hcs sp).
+Qed.
+
+Corollary conv_arity_spine_of_conv_subslet2 {Γ} (Ξ0 Ξ1 : context)
+    {C args args' aa T} :
+  assumption_context Ξ0 -> assumption_context Ξ1 -> #|Ξ0| = #|Ξ1| ->
+  #|args| = context_assumptions Ξ0 ->
+  #|args| = #|args'| ->
+  conv_subslet2 (Σ := Σ) Γ (List.rev args) (List.rev args') Ξ0 Ξ1 ->
+  arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Ξ0 C) (args ++ aa) T ->
+  conv_arity_spine Γ (it_mkProd_or_LetIn Ξ0 C) (args ++ aa) (args' ++ aa) T.
+Proof using Type.
+  intros hass0 hass1 elen hlen hlen' hcs sp.
+  pose proof (h := conv_arity_spine_of_conv_subslet2_gen Ξ0 Ξ1 [] [] [] [] C
+                     args args' aa T hass0 hass1 elen hlen hlen'
+                     ltac:(rw !app_nil_r /app_context !app_nil_r; exact hcs)
+                     ltac:(now rw subst0_context)).
+  rw subst0_context in h. exact h.
 Qed.
 
 Corollary conv_arity_spine_of_conv_subslet {Γ} (Ξ : context) {C args args' aa T} :
@@ -2710,11 +2775,8 @@ Corollary conv_arity_spine_of_conv_subslet {Γ} (Ξ : context) {C args args' aa 
   conv_arity_spine Γ (it_mkProd_or_LetIn Ξ C) (args ++ aa) (args' ++ aa) T.
 Proof using Type.
   intros hass hlen hlen' hcs sp.
-  pose proof (h := conv_arity_spine_of_conv_subslet_gen Ξ [] [] [] C args args'
-                     aa T hass hlen hlen'
-                     ltac:(rw !app_nil_r /app_context app_nil_r; exact hcs)
-                     ltac:(now rw subst0_context)).
-  rw subst0_context in h. exact h.
+  exact (conv_arity_spine_of_conv_subslet2 Ξ Ξ hass hass eq_refl hlen hlen'
+           (conv_subslet2_diag hcs) sp).
 Qed.
 
 (** ** The [inds] substitution at two related instances
@@ -3083,23 +3145,25 @@ Proof using Type.
   - exact (cts_cons Γ na A B sT hd hd' _ _ U hprod hconv (ih h)).
 Qed.
 
-(* Relate the predicate's index context at two parameter lists and universe
-   instances. The inductive telescope is typed without an arities context, so
-   this transport needs no [inds] substitution. *)
-Lemma ind_indices_rel_gen {Γ ind mdecl idecl u u'} (pars pars' : list term) :
+(** The inductive's declared telescope at two universe instances, cut at the
+    parameters: the arity's mirror of [branch_ctx_rel_halves], which cuts the
+    constructor's telescope at the same place.  Both halves are wanted, and so
+    is the well formedness of the whole at each instance, since the transport
+    below consumes all four. *)
+Lemma ind_telescope_rel_halves {Γ ind mdecl idecl u u'} :
   declared_inductive Σ ind mdecl idecl ->
   wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
-  assumption_context (ind_params mdecl) ->
   consistent_instance_ext Σ (ind_universes mdecl) u ->
   consistent_instance_ext Σ (ind_universes mdecl) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   wf_local Σ Γ ->
-  conv_subslet (Σ := Σ) Γ (List.rev pars) (List.rev pars')
-    ((ind_params mdecl)@[u]) ->
-  conv_ctx_rel (Σ := Σ) Γ (inst_case_context pars u (ind_indices idecl))
-                          (inst_case_context pars' u' (ind_indices idecl)).
+  conv_ctx_rel (Σ := Σ) Γ ((ind_params mdecl)@[u]) ((ind_params mdecl)@[u'])
+  × conv_ctx_rel (Σ := Σ) (Γ ,,, (ind_params mdecl)@[u])
+      ((ind_indices idecl)@[u]) ((ind_indices idecl)@[u'])
+  × wf_local Σ (Γ ,,, (ind_params mdecl)@[u] ,,, (ind_indices idecl)@[u])
+  × wf_local Σ (Γ ,,, (ind_params mdecl)@[u'] ,,, (ind_indices idecl)@[u']).
 Proof using wfΣ.
-  intros isdecl wfΞ hassp cu cu' hui wfΓ hconvp.
+  intros isdecl wfΞ cu cu' hui wfΓ.
   assert (look : lookup_env Σ.1 (inductive_mind ind)
                  = Some (InductiveDecl mdecl)).
   { pose proof (hd := isdecl.p1).
@@ -3115,36 +3179,60 @@ Proof using wfΣ.
   set (Iu' := (ind_indices idecl)@[u']) in *.
   assert (elen : #|Iu| = #|Iu'|) by (subst Iu Iu'; now len).
   destruct (All2_fold_app_inv Pu Pu' Iu Iu' elen hrel) as [hrelp hrelb0].
-  assert (hrelb : conv_ctx_rel (Σ := Σ) (Γ ,,, Pu) Iu Iu').
+  split; [exact hrelp|].
+  split.
   { eapply All2_fold_impl; [exact hrelb0|].
     intros Ξ0r Ξ1r d0 d1 hd. rw -app_context_assoc. exact hd. }
   (* well formedness at the two instances *)
-  assert (wfIu : wf_local Σ (Γ ,,, Pu ,,, Iu)).
-  { pose proof (h := wf_local_subst_instance_decl Σ
+  split.
+  - pose proof (h := wf_local_subst_instance_decl Σ
                        (ind_params mdecl ,,, ind_indices idecl)
                        (inductive_mind ind) (InductiveDecl mdecl) u wfΣ look
                        wfΞ cu).
     rw PCUICUnivSubstitutionConv.subst_instance_app_ctx in h.
     pose proof (h2 := wf_local_weaken wfΓ h).
-    now rw app_context_assoc in h2. }
-  assert (wfIu' : wf_local Σ (Γ ,,, Pu' ,,, Iu')).
-  { pose proof (h := wf_local_subst_instance_decl Σ
+    now rw app_context_assoc in h2.
+  - pose proof (h := wf_local_subst_instance_decl Σ
                        (ind_params mdecl ,,, ind_indices idecl)
                        (inductive_mind ind) (InductiveDecl mdecl) u' wfΣ look
                        wfΞ cu').
     rw PCUICUnivSubstitutionConv.subst_instance_app_ctx in h.
     pose proof (h2 := wf_local_weaken wfΓ h).
-    now rw app_context_assoc in h2. }
+    now rw app_context_assoc in h2.
+Qed.
+
+(* Relate the predicate's index context at two parameter lists and universe
+   instances. The inductive telescope is typed without an arities context, so
+   this transport needs no [inds] substitution.
+
+   The parameters are asked for in the TWO-context form, which is what
+   [conv_ctx_rel_subst] consumes and what a prover working at two instances
+   has: its two parameter lists are typed one per instance, and moving either
+   to the other's telescope is the step the two-context form exists to avoid.
+   The one-context form is the corollary below, not the other way round. *)
+Lemma ind_indices_rel_gen2 {Γ ind mdecl idecl u u'} (pars pars' : list term) :
+  declared_inductive Σ ind mdecl idecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  wf_local Σ Γ ->
+  conv_subslet2 (Σ := Σ) Γ (List.rev pars) (List.rev pars')
+    ((ind_params mdecl)@[u]) ((ind_params mdecl)@[u']) ->
+  conv_ctx_rel (Σ := Σ) Γ (inst_case_context pars u (ind_indices idecl))
+                          (inst_case_context pars' u' (ind_indices idecl)).
+Proof using wfΣ.
+  intros isdecl wfΞ cu cu' hui wfΓ hcs2p.
+  destruct (ind_telescope_rel_halves isdecl wfΞ cu cu' hui wfΓ)
+    as (hrelp & hrelb & wfIu & wfIu').
+  set (Pu := (ind_params mdecl)@[u]) in *.
+  set (Pu' := (ind_params mdecl)@[u']) in *.
+  set (Iu := (ind_indices idecl)@[u]) in *.
+  set (Iu' := (ind_indices idecl)@[u']) in *.
   assert (wfPu : wf_local Σ (Γ ,,, Pu)).
   { apply All_local_env_app_inv in wfIu as [w wrel]. exact w. }
   assert (wfPu' : wf_local Σ (Γ ,,, Pu')).
   { apply All_local_env_app_inv in wfIu' as [w wrel]. exact w. }
-  (* the parameters, widened to the two-context form *)
-  assert (hassPu : assumption_context Pu)
-    by (subst Pu; exact (assumption_context_subst_instance u _ hassp)).
-  assert (hcs2p : conv_subslet2 (Σ := Σ) Γ (List.rev pars) (List.rev pars')
-                    Pu Pu')
-    by exact (conv_subslet2_of_conv_subslet Pu Pu' wfΓ wfPu hassPu hrelp hconvp).
   assert (hccp : cumul_ctx Σ (Γ ,,, Pu') (Γ ,,, Pu))
     by exact (conv_ctx_rel_to_cumul_ctx_rev wfΓ wfPu' hrelp).
   assert (hccp' : cumul_ctx Σ (Γ ,,, Pu) (Γ ,,, Pu'))
@@ -3152,6 +3240,35 @@ Proof using wfΣ.
   assert (wfmix : wf_local Σ (Γ ,,, Pu ,,, Iu'))
     by exact (fst (context_cumulativity_wf_local hccp' wfPu wfIu')).
   exact (conv_ctx_rel_subst Iu Iu' wfΓ wfPu wfPu' wfIu wfmix hccp hcs2p hrelb).
+Qed.
+
+(** The same, for a caller whose two parameter lists are both typed at the
+    constructor's telescope: widening that to the two-context form is
+    [conv_subslet2_of_conv_subslet] along the parameter halves. *)
+Corollary ind_indices_rel_gen {Γ ind mdecl idecl u u'} (pars pars' : list term) :
+  declared_inductive Σ ind mdecl idecl ->
+  wf_local (Σ.1, ind_universes mdecl) (ind_params mdecl ,,, ind_indices idecl) ->
+  assumption_context (ind_params mdecl) ->
+  consistent_instance_ext Σ (ind_universes mdecl) u ->
+  consistent_instance_ext Σ (ind_universes mdecl) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  wf_local Σ Γ ->
+  conv_subslet (Σ := Σ) Γ (List.rev pars) (List.rev pars')
+    ((ind_params mdecl)@[u]) ->
+  conv_ctx_rel (Σ := Σ) Γ (inst_case_context pars u (ind_indices idecl))
+                          (inst_case_context pars' u' (ind_indices idecl)).
+Proof using wfΣ.
+  intros isdecl wfΞ hassp cu cu' hui wfΓ hconvp.
+  destruct (ind_telescope_rel_halves isdecl wfΞ cu cu' hui wfΓ)
+    as (hrelp & _ & wfIu & _).
+  set (Pu := (ind_params mdecl)@[u]) in *.
+  set (Pu' := (ind_params mdecl)@[u']) in *.
+  assert (wfPu : wf_local Σ (Γ ,,, Pu)).
+  { apply All_local_env_app_inv in wfIu as [w wrel]. exact w. }
+  assert (hassPu : assumption_context Pu)
+    by (subst Pu; exact (assumption_context_subst_instance u _ hassp)).
+  exact (ind_indices_rel_gen2 pars pars' isdecl wfΞ cu cu' hui wfΓ
+           (conv_subslet2_of_conv_subslet Pu Pu' wfΓ wfPu hassPu hrelp hconvp)).
 Qed.
 
 (** The instantiation the assembly needs first: BOTH the parameters and the
