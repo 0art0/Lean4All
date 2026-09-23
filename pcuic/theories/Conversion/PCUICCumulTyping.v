@@ -583,7 +583,7 @@ Proof using wfΣ.
 Qed.
 
 Lemma ept_Case (hCase : CaseRightStatement Σ)
-    {Γ ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl} :
+    {Γ ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
   let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -600,7 +600,8 @@ Lemma ept_Case (hCase : CaseRightStatement Σ)
   case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
     typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
   cumul_predicate (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
-    (compare_universe Σ Conv) Γ p p' pty ps ->
+    (compare_universe Σ Conv) Γ p p'
+    (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
   cumulSpec0 typing Σ Γ Conv c c'
     (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
   (Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices))
@@ -614,7 +615,7 @@ Proof using Type.
   intros predctx ptm predctx' ptm'.
   intros isdecl hret hside hbrs hret' hside' hbrs' hpred hcv [hc _] hbr.
   split; [now eapply type_Case|].
-  destruct (hCase Γ ci p p' pty ps ps' c c' brs brs' typs indices indices'
+  destruct (hCase Γ ci p p' ps ps' c c' brs brs' typs indices indices'
               mdecl idecl isdecl hret hside hbrs hret' hside' hbrs'
               hpred hcv hbr) as [s [hc' [hsort hconv]]].
   eapply type_Cumul with (A := mkApps ptm' (indices' ++ [c'])) (s := s).

@@ -2039,49 +2039,49 @@ and the sorted telescope chain, which
 [PCUICAlgoConvSpineTests.v](pcuic/theories/Conversion/PCUICAlgoConvSpineTests.v)
 records the two routes to `IotaRhsStatement` side by side.
 
-### What the case congruence still needs
+### What the case congruence needs
 
-`CaseRightStatement` does not yield to the same treatment, and the reason is
-not the size bound. Every piece of it, in the decomposition of
-[PCUICCongrRight.v](pcuic/theories/PCUICCongrRight.v) as much as in the
+`CaseRightStatement` does not yield to the same treatment as relevant iota,
+and the reason is not the size bound. Every piece of it, in the decomposition
+of [PCUICCongrRight.v](pcuic/theories/PCUICCongrRight.v) as much as in the
 statement itself, needs the rule's parameter and index comparisons AT THE
 INDUCTIVE'S DECLARED TELESCOPE: the scrutinee's retyping is a congruence
 along the arity, the primed side conditions and predicate context need the
 two predicate contexts related, and the result-type conversion needs the two
 spines related over the predicate context.
 
-What `cumul_Case` gives instead is `cumul_predicate`'s
-`All3 (cumul Γ) (pparams ++ pindices) (pparams' ++ pindices') pty`, at a list
-of types `pty` that the rule leaves unconstrained, while the two
-`case_side_conditions` type the same two argument lists along the telescope
-through `ctx_inst`. Each argument therefore has two types, and moving the
-comparison from one to the other is type agreement,
-`Conversion/PCUICNormalComplete.DeepTypeAgree`.
+`cumul_Case` used to give instead an `All3 (cumul Γ) (pparams ++ pindices)
+(pparams' ++ pindices') pty` at a list of types `pty` the rule left
+unconstrained, while the two `case_side_conditions` typed the same two
+argument lists along the telescope through `ctx_inst`. Each argument then had
+two types, and moving the comparison from one to the other is type agreement,
+`Conversion/PCUICNormalComplete.DeepTypeAgree`, which is itself proved from
+endpoint typing (`PCUICTypeJoin.type_agreement_of_sort_coherence` takes
+`boundary`, and `Conversion/PCUICDeepTypeJoin` threads `CumulTypingStatement`
+through the whole type-join layer). Using it in a case of `cumul_typing`
+would have closed the loop the bounded machinery exists to avoid.
 
-Agreement is itself proved from endpoint typing
-(`PCUICTypeJoin.type_agreement_of_sort_coherence` takes `boundary`, and
-`Conversion/PCUICDeepTypeJoin` threads `CumulTypingStatement` through the
-whole type-join layer), so using it in a case of `cumul_typing` would close
-the loop the bounded machinery exists to avoid. Discharging
-`CaseRightStatement` therefore needs, in this order:
+The rule now pins the comparison to the declaration instead: `cumul_Case`
+walks `pparams ++ pindices` against `pparams' ++ pindices'` down
+`List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])` with
+`cumul_ctx_inst`, which is the telescope the side conditions' `ctx_inst`
+walks and what an algorithmic comparison produces anyway. The obligation
+mirrors the rule, so there is no agreement step left and no bounded type
+agreement to prove. What is left is:
 
-1. a BOUNDED type agreement, that is `typing_join` and the chain collapses of
-   [PCUICTypeJoin.v](pcuic/theories/PCUICTypeJoin.v) restated over
-   `GapsBelow` at the size of the derivation being analysed, exactly as
-   `PCUICBoundedConstructSpine.v` does for the constructor spine;
-2. the bridge from it: the `All3` at `pty` and the two `ctx_inst`s turned into
-   a `conv_subslet2` over the declared telescope at the two instances, which
-   is where the existing two-instance machinery
-   (`conv_arity_spine_of_conv_subslet2`, `ind_indices_rel_gen2`) takes over;
-3. the six statements of `PCUICCongrRight.cumul_Case_right`, of which
-   `CaseRightScrutLeftStatement` is already endpoint typing on the rule's own
-   scrutinee premise.
-
-The alternative is a specification change: pinning `pty` in `cumul_Case` to
-the declared telescope, which is what an algorithmic comparison produces
-anyway, would remove the need for agreement here. That is a change to the
-conversion relation and to what the completeness proofs must produce, so it
-is recorded as an option rather than taken.
+1. the two readings of the walk, in
+   [PCUICCaseWalk.v](pcuic/theories/PCUICCaseWalk.v): as a
+   `conv_arity_spine`, which is the walk seen as a spine, and as a
+   `conv_subslet2` over the declared context at the two instances, which
+   additionally consumes the two `ctx_inst`s, since `conv_subslet2` carries
+   a typing on each side and the walk carries none. Both are unconditional
+   inductions on the telescope;
+2. the two-instance machinery that takes over from there,
+   `conv_arity_spine_of_conv_subslet2` and `ind_indices_rel_gen2`;
+3. the statements of `PCUICCongrRight.cumul_Case_right`, of which the primed
+   predicate's sorting, side conditions and branch typings are now premises
+   of the rule itself, and the left scrutinee's typing is endpoint typing on
+   the rule's own scrutinee premise.
 
 ### Independent cofix-case endpoint typing
 

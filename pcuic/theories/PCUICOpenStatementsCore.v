@@ -68,9 +68,17 @@ Definition ProjRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
 
 (** Retype the right case using its mirrored predicate and branch premises.
    The remaining obligations transport the scrutinee to the right parameter
-   spine and convert the resulting motive type to the left one. *)
+   spine and convert the resulting motive type to the left one.
+
+   The predicate's arguments are compared along the INDUCTIVE'S DECLARED
+   telescope, at the left predicate's instance, which is the telescope
+   [cumul_Case] pins its own comparison to and the one the two
+   [case_side_conditions] walk with their [ctx_inst]. A free list of types
+   here would leave each argument with two unrelated types, and moving the
+   comparison from one to the other is type agreement, which is itself
+   proved from endpoint typing. *)
 Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  forall Γ ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
+  forall Γ ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
   let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -87,7 +95,8 @@ Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type 
   case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
     typing Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
   cumul_predicate (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
-    (compare_universe Σ Conv) Γ p p' pty ps ->
+    (compare_universe Σ Conv) Γ p p'
+    (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
   cumulSpec0 typing Σ Γ Conv c c'
     (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
   cumul_branches (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
