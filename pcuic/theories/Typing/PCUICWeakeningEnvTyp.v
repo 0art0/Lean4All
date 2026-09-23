@@ -487,14 +487,23 @@ Section Helpers.
     induction 1; constructor; auto. now destruct r as [_ IH].
   Qed.
 
-  Lemma cumpred_wk Γ p p' pty ps :
-    cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
+  Lemma cumul_ctx_inst_wk Γ inst inst' Δ :
+    cumul_ctx_inst (CPw Σ Conv) Γ inst inst' Δ ->
+    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+      Γ inst inst' Δ.
+  Proof using Σ0 φ Σ' wfΣ' ext.
+    intro h. refine (cumul_ctx_inst_impl h _).
+    intros t u A [_ ih]. exact (ih Σ' wfΣ' ext).
+  Qed.
+
+  Lemma cumpred_wk Γ p p' ptel ps :
+    cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
     cumul_predicate (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
-      (compare_universe Σx Conv) Γ p p' pty ps.
+      (compare_universe Σx Conv) Γ p p' ptel ps.
   Proof using Σ0 φ Σ' wfΣ' ext.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
-    - now apply all3_wk.
+    - now apply cumul_ctx_inst_wk.
     - eapply cmp_universe_instance_impl; tea.
       now eapply subrel_extends_cmp_universe.
     - now apply Hret.

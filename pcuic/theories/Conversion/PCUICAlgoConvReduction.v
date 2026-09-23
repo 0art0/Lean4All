@@ -179,14 +179,19 @@ Proof.
     + (* wh_case: the step is in the scrutinee.  [cumul_Case] compares the
          predicate and the branches too, so both have to be built reflexively
          out of the typing premises. *)
-      assert (hpar : ∑ typs, All3 (fun a a' T => Σ ;;; Γ ⊢ a ≤S[Conv] a' : T)
-                               (p.(pparams) ++ p.(pindices))
-                               (p.(pparams) ++ p.(pindices)) typs).
-      { apply All_sigma_All3.
-        pose proof hside as [_ _ _ _ _ _ _ _ _ _ eidx].
-        rw eidx. eapply All_impl; [exact (ctx_inst_typed ind_inst)|].
-        intros a [argTy hArgTy]. exists argTy. now apply cumul_Refl. }
-      destruct hpar as [pty hpty].
+      (* the reflexive walk along the declared telescope, out of the same
+         [ctx_inst] the side conditions carry *)
+      pose proof hside as [_ _ _ _ _ _ _ _ _ _ eidx].
+      pose proof (hpty := cumul_ctx_inst_of_ctx_inst
+                    (f := id) (g := id)
+                    (H := fun Ξ => Ξ) (H1 := fun Ξ => Ξ)
+                    (Q := fun Δ t u A => Σ ;;; Δ ⊢ t ≤S[Conv] u : A)
+                    ind_inst
+                    (fun t T hT => cumul_Refl typing Σ Γ Conv t T hT)
+                    eq_refl
+                    (fun d Ξ => f_equal (fun x => x :: Ξ) (eq_sym (map_decl_id d)))
+                    (fun a Ξ => eq_refl)).
+      rw !map_id -eidx in hpty.
       assert (hbr : ∑ typs,
                  cumul_branches (fun Δ x y B => Σ ;;; Δ ⊢ x ≤S[Conv] y : B) Γ p brs brs typs).
       { apply All_sigma_All3.
@@ -204,7 +209,7 @@ Proof.
         rewrite <- eqctx. now apply cumul_Refl. }
       destruct hbr as [btyps hbtyps].
       eapply cumul_Case with (mdecl := mdecl) (idecl := idecl) (indices := indices)
-        (indices' := indices) (pty := pty) (ps := ps) (ps' := ps)
+        (indices' := indices) (ps := ps) (ps' := ps)
         (typs := btyps).
       * exact hd.
       * exact hret.

@@ -1181,7 +1181,7 @@ Proof.
       constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl
       hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs P Δ f hf hΓ.
@@ -1271,8 +1271,16 @@ Proof.
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
       refine (_, (huniv, (hpctxeq, _))).
       * cbn. rw -!map_app.
-        exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
-                 hpars3 (fun t u A _ hc => hc _ _ _ hf hΓ)).
+        rw -[subst_instance _ _](rename_closedn_ctx f 0).
+        { pose proof (declared_inductive_closed_pars_indices isdecl).
+          now rw closedn_subst_instance_context. }
+        rw rename_context_telescope.
+        rw rename_telescope_shiftn0.
+        exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
+                 (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+                 hpars3 (fun t u A _ hc => hc _ _ _ hf hΓ)
+                 eq_refl (rename_telescope_cons f)
+                 (fun a Ξ => rename_subst_telescope f [a] Ξ)).
       * assert (wficp : All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type))
                   (Γ ,,, inst_case_predicate_context p))

@@ -199,7 +199,7 @@ with conv_ne {cf : checker_flags}
    syntactically: a scrutinee of type [vec (id nat) n] matched with parameter
    [nat] infers [vec (id nat) n].  The predicate's type is recorded as a
    typing premise instead, and soundness moves the comparison to it. *)
-| hcn_Case_rel : forall ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl C C',
+| hcn_Case_rel : forall ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl C C',
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -219,14 +219,16 @@ with conv_ne {cf : checker_flags}
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     is_relevant typing Σ Γ
       (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
-    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A)
+      (compare_universe Σ Conv) Γ p p'
+      (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     typing Σ Γ c' (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
     Σ ;;; Γ ⊢ c ~↓[Conv] c' ▹ C ->
     Σ ;;; Γ ⊢ c' ~↓[Conv] c ▹ C' ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ p brs brs' typs ->
     Σ ;;; Γ ⊢ tCase ci p c brs ~↑[pb] tCase ci p' c' brs' ▹ mkApps ptm (indices ++ [c])
-| hcn_Case_irrel : forall ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
+| hcn_Case_irrel : forall ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -248,7 +250,9 @@ with conv_ne {cf : checker_flags}
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     typing Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     typing Σ Γ c' (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
-    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A)
+      (compare_universe Σ Conv) Γ p p'
+      (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤↑[Conv] u : A) Γ p brs brs' typs ->
     Σ ;;; Γ ⊢ tCase ci p c brs ~↑[pb] tCase ci p' c' brs' ▹ mkApps ptm (indices ++ [c])
 | hcn_Proj : forall p c c' u mdecl idecl cdecl pdecl args s,

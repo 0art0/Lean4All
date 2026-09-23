@@ -146,6 +146,16 @@ Proof.
   rw (hpq _ _ _ r hq) /=. now apply IHX.
 Qed.
 
+Lemma All2_All_forallb {A B} {R : A -> B -> Type}
+  (q : A -> bool) (p : B -> bool) {l1 l2} :
+  All2 R l1 l2 ->
+  (forall x y, R x y -> q x -> p y) ->
+  forallb q l1 -> forallb p l2.
+Proof.
+  induction 1 => //= hpq /andP [] hq hqs.
+  rw (hpq _ _ r hq) /=. now apply IHX.
+Qed.
+
 (** ** small helpers on [is_open_term] / [is_closed_context] *)
 
 Lemma open_snoc (Γ : context) d t :
@@ -420,7 +430,7 @@ Proof.
     + now rw ht hty hcodom.
 
   (* --- 13. cumul_Case ------------------------------------------ proved -- *)
-  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
       hdecl hret hside hbrty _ hside' _ hp hcc ihc hbrs hΓ.
     destruct (ihc hΓ) as [hco [hco' hind]].
@@ -435,13 +445,21 @@ Proof.
     assert (hparlen : #|p.(pparams)| = #|p'.(pparams)|).
     { destruct hside as [_ [hl _] _ _ _ _ _ _ _ _ _].
       destruct hside' as [_ [hr _] _ _ _ _ _ _ _ _ _]. congruence. }
-    pose proof (All3_app_prefix _ _ hparlen hpars3) as hpars3'.
-    clear hpars3. rename hpars3' into hpars3.
+    pose proof (hpars2 := cumul_ctx_inst_All2 hpars3).
+    destruct (All2_app_inv_l _ _ _ _ _ _ hpars2) as (r1 & r2 & er & hpars3' & _).
+    assert (er1 : r1 = p'.(pparams)).
+    { pose proof (h := All2_length hpars3'). revert er.
+      rw -{1}(firstn_skipn #|p'.(pparams)| (p'.(pparams) ++ p'.(pindices))).
+      rw firstn_app Nat.sub_diag firstn_O app_nil_r firstn_all2; [lia|].
+      intro e.
+      exact (proj1 (app_inj_length_l _ _ _ _ (eq_sym e) ltac:(lia))). }
+    rw er1 in hpars3'.
+    clear hpars3 hpars2. rename hpars3' into hpars3.
     assert (hpctxlen : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
     (* the parameters of [p'] *)
     assert (hpars' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p'.(pparams)).
-    { refine (All3_All_forallb _ _ hpars3 _ hpars).
-      intros x y z [_ ih] _. exact (fst (snd (ih hΓ))). }
+    { refine (All2_All_forallb _ _ hpars3 _ hpars).
+      intros x y [A [_ ih]] _. exact (fst (snd (ih hΓ))). }
     (* the return predicate of [p'] *)
     assert (hΓip : is_closed_context (Γ ,,, inst_case_predicate_context p)).
     { exact (on_free_vars_ctx_inst_case_context_weak xpred0 Γ p.(pparams)

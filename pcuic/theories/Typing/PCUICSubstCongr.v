@@ -653,13 +653,24 @@ Proof using All.
       as [wfpctxR ccP].
     pose proof Hside as [_ _ _ _ _ _ _ _ _ _ eidx].
     rw -eidx in ind_inst.
-    (* Parameters and indices, out of the [ctx_inst]. *)
-    destruct (all3_of_all (f := inst σ) (g := inst σ')
-                (Q := fun t t' T => @cumulSpec0 cf typing Σ Δ Conv t t' T)
-                (ctx_inst_All ind_inst)
-                (fun a Ha => (Ha.π1.[σ]; Ha.π2.2 _ _ _ _ _ h)))
-      as [pty hpty].
-    rw !map_app in hpty.
+    (* Parameters and indices, out of the [ctx_inst], as the two-sided walk
+       along the declared telescope the rule now asks for. *)
+    pose proof (hpty := cumul_ctx_inst_of_ctx_inst
+                  (f := inst σ) (g := inst σ')
+                  (Q := fun Ξ => @cumulSpec0 cf typing Σ Ξ Conv)
+                  ind_inst
+                  (fun t T Ht => Ht.2 _ _ _ _ _ h)
+                  eq_refl (inst_telescope_cons σ)
+                  (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
+    rw -inst_context_telescope in hpty.
+    assert (etel : inst_context σ
+                     ((ind_params mdecl ,,, ind_indices idecl : context)@[p.(puinst)])
+                 = (ind_params mdecl ,,, ind_indices idecl : context)@[p.(puinst)]).
+    { rw -(inst_context_ext _ _ (Upn_0 σ) _ _ eq_refl).
+      apply inst_closedn_ctx.
+      pose proof (declared_inductive_closed_pars_indices isdecl).
+      now rw closedn_subst_instance_context. }
+    rw etel !map_app in hpty.
     (* the branches, out of the [All2i] *)
     pose proof (Hbrs2 := All2i_All_mix_right hbrof Hbrs).
     destruct (all3_of_all2i (f := inst_branch σ) (g := inst_branch σ')

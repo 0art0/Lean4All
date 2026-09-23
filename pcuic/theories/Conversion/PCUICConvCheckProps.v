@@ -271,7 +271,7 @@ Section RedAbsorption.
       [ n A ht
       | c decl ui ui' wfΓ hd hci hci' hcmp
       | f f' a a' na A B s hprod hhead harg hnef hnef'
-      | ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl
+      | ci p p' ps c c' brs brs' typs indices indices' mdecl idecl
         predctx ptm predctx' ptm'
         hdecl hrel hret hside hbrty hret' hside' hbrty' hp hc1 hc2 hbrs
       | p c c' ui mdecl idecl cdecl pdecl args sp hdecl hlen hsp hc

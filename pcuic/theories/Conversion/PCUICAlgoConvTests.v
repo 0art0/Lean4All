@@ -58,7 +58,7 @@ Proof. eapply blocked_singleton; [exact hl|exact hr|reflexivity]. Qed.
     and branches are compared recursively, never the two scrutinees. The
     data and recursive comparisons are supplied, as in the other open-context
     examples; this is not a construction of a closed global environment. *)
-Example blocked_cases_compare_non_neutral_proofs ci p brs na A b a c' ps pty typs pb
+Example blocked_cases_compare_non_neutral_proofs ci p brs na A b a c' ps typs pb
     (d : irrelevant_case_data Σ Γ ci p (tApp (tLambda na A b) a) brs)
     (hcase : irrelevant_case_spec_data d ps)
     (hl : deep_type Σ (ic_context d) (ic_left d) example_left d.(ic_sort))
@@ -67,7 +67,8 @@ Example blocked_cases_compare_non_neutral_proofs ci p brs na A b a c' ps pty typ
     (hc' : typing Σ Γ c'
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ d.(ic_indices))))
     (hp : cumul_predicate (fun Γ t u A => conv_check Σ Γ Conv t u A)
-      (compare_universe Σ Conv) Γ p p pty ps)
+      (compare_universe Σ Conv) Γ p p
+      (List.rev ((ind_params d.(ic_mdecl) ,,, ind_indices d.(ic_idecl))@[p.(puinst)])) ps)
     (hb : cumul_branches (fun Γ t u A => conv_check Σ Γ Conv t u A)
       Γ p brs brs typs) :
   conv_ne Σ Γ pb (tCase ci p (tApp (tLambda na A b) a) brs)

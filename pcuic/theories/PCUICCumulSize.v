@@ -22,6 +22,19 @@ Section All3Size.
     end.
 End All3Size.
 
+(** The same for the two-sided telescope walk of [cumul_predicate]. *)
+Section CumulCtxInstSize.
+  Context {cumul : context -> term -> term -> term -> Type}
+          (fn : forall Γ t u A, cumul Γ t u A -> size).
+  Fixpoint cumul_ctx_inst_size {Γ inst inst' Δ}
+      (c : cumul_ctx_inst cumul Γ inst inst' Δ) : size :=
+    match c with
+    | cumul_ctx_inst_nil => 0
+    | cumul_ctx_inst_ass _ _ _ _ _ _ _ r c => fn _ _ _ _ r + cumul_ctx_inst_size c
+    | cumul_ctx_inst_def _ _ _ _ _ _ c => cumul_ctx_inst_size c
+    end.
+End CumulCtxInstSize.
+
 (** ** Sizes of the auxiliary judgement forms, parameterised by an abstract
        [typing] and a size function on it. *)
 Section AuxSizes.
@@ -105,7 +118,7 @@ Section CumulSize.
                     (mx (tsize _ _ _ _ hcod)
                     (mx (cumulSpec0_size c1)
                     (mx (cumulSpec0_size c2) (cumulSpec0_size c3)))))
-    (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
                     Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs =>
                  S (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside)
@@ -113,7 +126,8 @@ Section CumulSize.
                     (mx (tsize _ _ _ _ Hret')
                     (mx (csc_size tsize Hside')
                     (mx (cbt_size tsize Hbrty')
-                    (mx (all3_size _ (fun _ _ _ c => cumulSpec0_size c) Hp.1
+                    (mx (cumul_ctx_inst_size (fun _ _ _ _ c => cumulSpec0_size c)
+                           Hp.1
                          + cumulSpec0_size ((Hp.2).2).2)
                     (mx (cumulSpec0_size Hc)
                         (all3_size _ (fun _ _ _ b => cumulSpec0_size b.2) Hbrs)))))))))
@@ -481,15 +495,29 @@ Section ConjHelpers.
     - apply IH. szle Hle.
   Defined.
 
-  Lemma cumul_predicate_conj {Γ p p' pty ps}
+  Lemma cumul_ctx_inst_conj {Γ inst inst' Δ}
+    (a : cumul_ctx_inst (fun Δ0 t u A => cumulSpec0 typing Σ Δ0 Conv t u A)
+           Γ inst inst' Δ) :
+    cumul_ctx_inst_size (fun _ _ _ _ c => cumul_size c) a < n ->
+    cumul_ctx_inst (CP Conv) Γ inst inst' Δ.
+  Proof using Σ Ptyping Pcumul n Xt Xc.
+    induction a as [|na t i i' inst inst' Δ r c ih|na b t inst inst' Δ c ih];
+      intro Hle; econstructor.
+    - split; [exact r|apply (Xc _ _ _ _ _ r); szle Hle].
+    - apply ih. szle Hle.
+    - apply ih. szle Hle.
+  Defined.
+
+  Lemma cumul_predicate_conj {Γ p p' ptel ps}
     (h : cumul_predicate (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-           (compare_universe Σ Conv) Γ p p' pty ps) :
-    all3_size _ (fun _ _ _ c => cumul_size c) h.1 + cumul_size ((h.2).2).2 < n ->
-    cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' pty ps.
+           (compare_universe Σ Conv) Γ p p' ptel ps) :
+    cumul_ctx_inst_size (fun _ _ _ _ c => cumul_size c) h.1
+      + cumul_size ((h.2).2).2 < n ->
+    cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' ptel ps.
   Proof using Σ Ptyping Pcumul n Xt Xc.
     intro Hle. destruct h as [Hpars [Huniv [Hctx Hret]]].
     refine (_ , (Huniv , (Hctx , _))).
-    - apply all3_cumul_conj with (a := Hpars). szle Hle.
+    - apply cumul_ctx_inst_conj with (a := Hpars). szle Hle.
     - split; [exact Hret|apply (Xc _ _ _ _ _ Hret); szle Hle].
   Defined.
 
@@ -678,17 +706,30 @@ Section ConjImplHelpers.
     destruct r as [Hr HPr]. exact (h _ _ _ _ Hr HPr).
   Qed.
 
-  Lemma cumul_predicate_conj_impl {Γ p p' pty ps}
+  Lemma cumul_ctx_inst_conj_impl {Γ inst inst' Δ}
+    {Q : context -> term -> term -> term -> Type} :
+    cumul_ctx_inst (CP Conv) Γ inst inst' Δ ->
+    (forall Δ0 t u A, @cumulSpec0 cf typing Σ Δ0 Conv t u A ->
+       Pcumul Δ0 Conv t u A -> Q Δ0 t u A) ->
+    cumul_ctx_inst Q Γ inst inst' Δ.
+  Proof using Σ Pcumul.
+    intros H h.
+    induction H as [|na t i i' inst inst' Δ r c ih|na b t inst inst' Δ c ih];
+      econstructor; try exact ih.
+    destruct r as [Hr HPr]. exact (h _ _ _ _ Hr HPr).
+  Qed.
+
+  Lemma cumul_predicate_conj_impl {Γ p p' ptel ps}
     {cu' : Universe.t -> Universe.t -> Prop}
     {Q : context -> term -> term -> term -> Type} :
-    cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_predicate (CP Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
     (forall x y, compare_universe Σ Conv x y -> cu' x y) ->
     (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
-    cumul_predicate Q cu' Γ p p' pty ps.
+    cumul_predicate Q cu' Γ p p' ptel ps.
   Proof using Σ Pcumul.
     intros [Hpars [Huniv [Hctx [Hret HPret]]]] hu h.
     refine (_ , (_ , (Hctx , h _ _ _ _ Hret HPret))).
-    - exact (all3_cumul_conj_impl Hpars h).
+    - exact (cumul_ctx_inst_conj_impl Hpars h).
     - eapply cmp_universe_instance_impl'; [exact hu|exact Huniv].
   Qed.
 
@@ -851,6 +892,30 @@ Section ConjMapHelpers.
   Proof using Σ Pcumul.
     intros X impl. induction X as [|x y z l l' l'' r rs ih]; [constructor|].
     cbn. constructor; [|exact ih]. exact (impl _ _ _ r.1 r.2).
+  Qed.
+
+  (** The same for the two-sided telescope walk: the telescope is transported
+      alongside the terms, by the same three equations [ctx_inst_conj_map]
+      takes. *)
+  Lemma cumul_ctx_inst_conj_map {Γ Δ inst inst' Ξ} {h : term -> term}
+    {H H1 : context -> context}
+    {Q : context -> term -> term -> term -> Type} :
+    cumul_ctx_inst (CP Conv) Γ inst inst' Ξ ->
+    (forall t u A, @cumulSpec0 cf typing Σ Γ Conv t u A -> Pcumul Γ Conv t u A ->
+                   Q Δ (h t) (h u) (h A)) ->
+    H [] = [] ->
+    (forall d Ξ', H (d :: Ξ') = map_decl h d :: H1 Ξ') ->
+    (forall a Ξ', H (subst_telescope [a] 0 Ξ') = subst_telescope [h a] 0 (H1 Ξ')) ->
+    cumul_ctx_inst Q Δ (map h inst) (map h inst') (H Ξ).
+  Proof using Σ Pcumul.
+    intros X impl hnil hcons hsub.
+    induction X as [|na t i i' inst inst' Ξ' r c ih|na b t inst inst' Ξ' c ih].
+    - rw hnil. constructor.
+    - rw hcons. cbn. constructor.
+      + exact (impl _ _ _ r.1 r.2).
+      + rw -hsub. exact ih.
+    - rw hcons. cbn. constructor.
+      rw -hsub. exact ih.
   Qed.
 
 End ConjMapHelpers.
@@ -1150,7 +1215,7 @@ Section CombinedInd.
                     (tLetIn na t ty codom)) ->
 
     (* C13. cumul_Case *)
-    (forall Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl,
+    (forall Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
         let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -1164,7 +1229,8 @@ Section CombinedInd.
         Ptyping (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
-        cumul_predicate (cumulP Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
+        cumul_predicate (cumulP Conv) (compare_universe Σ Conv) Γ p p'
+          (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
         cumulT Γ Conv c c'
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         Pcumul Γ Conv c c'

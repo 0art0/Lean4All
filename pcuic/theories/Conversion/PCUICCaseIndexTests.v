@@ -130,7 +130,7 @@ Lemma case_indices_congruence Γ (hw : wf_local Σ Γ) X Y c
       (tSort sProp)) [X; c]).
 Proof.
   refine (@cumul_Case cf typing Σ Γ Conv (idx_case kn) (idx_pred kn X)
-    (idx_pred kn Y) [tSort idx_sort] idx_sort idx_sort c c [] [] []
+    (idx_pred kn Y) idx_sort idx_sort c c [] [] []
     [X] [Y] idx_family_decl idx_family_body _ _ _ _ _ _ _ _ _ _).
   - exact hd.
   - apply type_Sort; [exact (idx_pred_context Γ hw X)|exact I].
@@ -139,7 +139,13 @@ Proof.
   - apply type_Sort; [exact (idx_pred_context Γ hw Y)|exact I].
   - exact (idx_side Γ hw Y hY).
   - constructor; constructor.
-  - split; [constructor; [exact hXY|constructor]|].
+  - split.
+    { (* the walk down the declared telescope: one index, at its declared
+         type, and nothing left over *)
+      cbv [idx_family_decl idx_family_body idx_pred].
+      cbn. cbv [map_decl]. cbn.
+      rw (Universes.closedu_subst_instance_level_expr [] LevelExpr.type1 eq_refl).
+      apply cumul_ctx_inst_ass; [exact hXY|constructor]. }
     split; [constructor|]. split; [reflexivity|].
     apply cumul_Refl. apply type_Sort; [|exact I].
     rw idx_inst_context. exact (idx_pred_context Γ hw X).
@@ -221,9 +227,14 @@ Qed.
 Lemma case_predicate_checks_indices Γ (hw : wf_local Σ Γ) :
   cumul_predicate (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
     (compare_universe Σ Conv) Γ (idx_pred kn (tSort sProp))
-    (idx_pred kn idx_other) [tSort idx_sort] idx_sort -> False.
+    (idx_pred kn idx_other)
+    (List.rev ((ind_params idx_family_decl ,,, ind_indices idx_family_body)@[[]]))
+    idx_sort -> False.
 Proof.
-  intros [hargs _]. cbn [idx_pred pparams pindices] in hargs.
+  intros [hargs _].
+  cbv [idx_family_decl idx_family_body idx_pred] in hargs.
+  cbn in hargs. cbv [map_decl] in hargs. cbn in hargs.
+  rw (Universes.closedu_subst_instance_level_expr [] LevelExpr.type1 eq_refl) in hargs.
   depelim hargs. eapply incompatible_indices; eassumption.
 Qed.
 

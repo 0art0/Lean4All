@@ -278,16 +278,26 @@ Qed.
 
 (** ** The [cumul_predicate], [cumul_branches] and [cumul_mfixpoint] premises *)
 
-Lemma cumul_predicate_cc {Γ Γ' p p' pty ps} :
-  cumul_predicate (fun Δ => cc_cconj Δ Conv) (compare_universe Σ Conv) Γ p p' pty ps ->
+Lemma cumul_ctx_inst_cc {Γ Γ' inst inst' Δ} :
+  cumul_ctx_inst (fun Δ0 => cc_cconj Δ0 Conv) Γ inst inst' Δ ->
+  cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
+  cumul_ctx_inst (fun Δ0 t u A => @cumulSpec0 cf typing Σ Δ0 Conv t u A)
+    Γ' inst inst' Δ.
+Proof using Type.
+  intros X h w. refine (cumul_ctx_inst_impl X _).
+  intros t u A r. exact (r.2 _ h w).
+Qed.
+
+Lemma cumul_predicate_cc {Γ Γ' p p' ptel ps} :
+  cumul_predicate (fun Δ => cc_cconj Δ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
   All_local_env (lift_typing1 cc_conj) (Γ ,,, PCUICCases.inst_case_predicate_context p) ->
   cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
   cumul_predicate (fun Δ t u A => @cumulSpec0 cf typing Σ Δ Conv t u A)
-    (compare_universe Σ Conv) Γ' p p' pty ps.
+    (compare_universe Σ Conv) Γ' p p' ptel ps.
 Proof using Type.
   intros [hpars [huniv [hctx [hret ihret]]]] wfp h w.
   destruct (wfl_cc wfp h w) as [w' h'].
-  exact (all3_cc hpars h w, (huniv, (hctx, ihret _ h' w'))).
+  exact (cumul_ctx_inst_cc hpars h w, (huniv, (hctx, ihret _ h' w'))).
 Qed.
 
 Lemma cumul_branches_cc {Γ Γ' p brs brs' typs} :
@@ -555,7 +565,7 @@ Proof using wfΣ.
     + exact (ic3 _ hext wext).
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
       isdecl hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs Γ' h w.

@@ -195,7 +195,7 @@ Proof.
       eapply cumul_App; [eassumption|now apply spec_conv_pb|eassumption]. }
 
   (* --- cn_Case -------------------------------------------------------- *)
-  1:{ intros Γ' pb' ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl C C'
+  1:{ intros Γ' pb' ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl C C'
         predctx ptm predctx' ptm' hd hret hside hbrty hret' hside' hbrty'
         hrel hrel' cp IHcp htc htc' hc IHc hc2 IHc2 cb IHcb.
       (* the scrutinee mirror premise is dropped, as the other three mirrors
@@ -207,7 +207,7 @@ Proof.
           destruct IHrest as [hu _ rest2 IHrest2].
           destruct IHrest2 as [hctx _ hret2 IHret].
           repeat split.
-          1: (eapply All3_all_impl; [exact IHpar|]; intros x y z r H; exact H).
+          1: (eapply cumul_ctx_inst_all_impl; [exact IHpar|]; intros x y z r H; exact H).
           1: exact hu.
           1: exact hctx.
           1: exact IHret. }
@@ -215,7 +215,7 @@ Proof.
           intros br br' ty r X. destruct X as [h1 _ h2 IH2]. exact (h1, IH2). } }
 
   (* The new blocked irrelevant case uses proof irrelevance for the scrutinee. *)
-  1:{ intros Γ' pb' ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  1:{ intros Γ' pb' ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
         predctx ptm predctx' ptm' hd hret hside hbrty hret' hside' hbrty'
         hb hb' hi hc hc' cp IHcp cb IHcb.
       eapply cumul_Case; try eassumption.
@@ -223,7 +223,7 @@ Proof.
         destruct IHrest as [hu _ rest2 IHrest2].
         destruct IHrest2 as [hctx _ hret2 IHret].
         repeat split.
-        + eapply All3_all_impl; [exact IHpar|]. intros x y z r H. exact H.
+        + eapply cumul_ctx_inst_all_impl; [exact IHpar|]. intros x y z r H. exact H.
         + exact hu.
         + exact hctx.
         + exact IHret.

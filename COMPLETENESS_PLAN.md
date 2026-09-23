@@ -34,12 +34,13 @@ Keep these scope decisions explicit:
 - Property 1 remains the unchanged `DeepTypeCtorInjStatement` assumption.
 - Endpoint typing is no longer assumed wholesale. `cumul_typing` in
   [PCUICCumulTyping.v](pcuic/theories/Conversion/PCUICCumulTyping.v) proves
-  `CumulTypingStatement` from three remaining obligations:
-  `CaseRightStatement`, `IotaRhsStatement`, and `ProjRhsStatement`.
-  `CoFixCaseRhsStatement` is now proved independently in
-  [PCUICCoFixCaseTyping.v](pcuic/theories/Conversion/PCUICCoFixCaseTyping.v).
-  `sound_closed`, `complete_closed`, and `coincidence` take the three
-  remaining obligations in place of `boundary`. The historical investigation
+  `CumulTypingStatement` from two remaining obligations, `CaseRightStatement`
+  and `ProjRhsStatement`, together with sorted Property 1 and the sort
+  coherence it is read with. `CoFixCaseRhsStatement` is proved independently
+  in
+  [PCUICCoFixCaseTyping.v](pcuic/theories/Conversion/PCUICCoFixCaseTyping.v),
+  and `IotaRhsStatement` is now discharged as well, as described under
+  "Relevant iota inside endpoint typing" below. The historical investigation
   notes below record earlier assumption boundaries.
 - The existing inductive and constructor telescope restrictions remain.
   A proof for a smaller language is an intermediate result only.
@@ -2005,9 +2006,82 @@ problem of typing the argument comparisons returned in its spine.
 
 At that stage, `PCUICCumulTyping.v` still took `CaseRightStatement`,
 `IotaRhsStatement`, `CoFixCaseRhsStatement`, and `ProjRhsStatement`. The
-change closed the two local relevant-iota sorting gaps. The cofix-case
-obligation has since been discharged as described below; the other three
-remain open.
+change closed the two local relevant-iota sorting gaps. The cofix-case and
+relevant-iota obligations have since been discharged as described below; the
+other two remain open.
+
+### Relevant iota inside endpoint typing
+
+`cumul_typing` no longer takes `IotaRhsStatement`. Its recursion is now on
+`PCUICCumulSize.cumul_size` rather than on the derivation: `cumul_typing_step`
+proves `GapsBelow` at a bound from `GapsBelow` at every smaller one, and
+`cumul_typing` is that step under strong induction. Only the
+`cumul_iota_rel` case uses the bound. The rule carries the scrutinee's typing
+as a premise, whose `typing_size'` is under the node's `cumul_size`, so
+`PCUICBoundedIota.iota_rhs_typing_below` types the reduct there.
+
+The chain behind that lemma runs through
+[PCUICBoundedIota.v](pcuic/theories/PCUICBoundedIota.v): the constructor
+application is inverted at its assigned type inside endpoint typing
+(`construct_at_ind_below`), which yields the parameter and index relations at
+the two universe instances (`construct_params_conv_subslet2_below`,
+`construct_indices_conv_subslet2_below` and
+`branch_indices_conv_subslet2_below`), their composition
+(`pred_ctx_index_conv_below`), the scrutinee's reindexing at the ambient type
+(`construct_app_conv_ambient_below`), and finally `branch_spine_subst_stmt`
+(`branch_spine_subst_below`). What it costs is sorted Property 1 with its
+sort coherence and the two let-freeness restrictions; (O2), subject reduction
+and the sorted telescope chain, which
+`PCUICChainProdInj.branch_spine_subst_of` takes, are not used.
+
+`branch_spine_subst_of_endpoint` states the same result unconditionally from
+`CumulTypingStatement`, and
+[PCUICAlgoConvSpineTests.v](pcuic/theories/Conversion/PCUICAlgoConvSpineTests.v)
+records the two routes to `IotaRhsStatement` side by side.
+
+### What the case congruence still needs
+
+`CaseRightStatement` does not yield to the same treatment, and the reason is
+not the size bound. Every piece of it, in the decomposition of
+[PCUICCongrRight.v](pcuic/theories/PCUICCongrRight.v) as much as in the
+statement itself, needs the rule's parameter and index comparisons AT THE
+INDUCTIVE'S DECLARED TELESCOPE: the scrutinee's retyping is a congruence
+along the arity, the primed side conditions and predicate context need the
+two predicate contexts related, and the result-type conversion needs the two
+spines related over the predicate context.
+
+What `cumul_Case` gives instead is `cumul_predicate`'s
+`All3 (cumul Γ) (pparams ++ pindices) (pparams' ++ pindices') pty`, at a list
+of types `pty` that the rule leaves unconstrained, while the two
+`case_side_conditions` type the same two argument lists along the telescope
+through `ctx_inst`. Each argument therefore has two types, and moving the
+comparison from one to the other is type agreement,
+`Conversion/PCUICNormalComplete.DeepTypeAgree`.
+
+Agreement is itself proved from endpoint typing
+(`PCUICTypeJoin.type_agreement_of_sort_coherence` takes `boundary`, and
+`Conversion/PCUICDeepTypeJoin` threads `CumulTypingStatement` through the
+whole type-join layer), so using it in a case of `cumul_typing` would close
+the loop the bounded machinery exists to avoid. Discharging
+`CaseRightStatement` therefore needs, in this order:
+
+1. a BOUNDED type agreement, that is `typing_join` and the chain collapses of
+   [PCUICTypeJoin.v](pcuic/theories/PCUICTypeJoin.v) restated over
+   `GapsBelow` at the size of the derivation being analysed, exactly as
+   `PCUICBoundedConstructSpine.v` does for the constructor spine;
+2. the bridge from it: the `All3` at `pty` and the two `ctx_inst`s turned into
+   a `conv_subslet2` over the declared telescope at the two instances, which
+   is where the existing two-instance machinery
+   (`conv_arity_spine_of_conv_subslet2`, `ind_indices_rel_gen2`) takes over;
+3. the six statements of `PCUICCongrRight.cumul_Case_right`, of which
+   `CaseRightScrutLeftStatement` is already endpoint typing on the rule's own
+   scrutinee premise.
+
+The alternative is a specification change: pinning `pty` in `cumul_Case` to
+the declared telescope, which is what an algorithmic comparison produces
+anyway, would remove the need for agreement here. That is a change to the
+conversion relation and to what the completeness proofs must produce, so it
+is recorded as an option rather than taken.
 
 ### Independent cofix-case endpoint typing
 

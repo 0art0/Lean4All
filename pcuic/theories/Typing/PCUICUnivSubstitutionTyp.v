@@ -577,7 +577,7 @@ Proof using All.
     + specialize (ic3 _ _ cu). now rw subst_instance_cons in ic3.
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl
       hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs u univs cu.
@@ -610,9 +610,20 @@ Proof using All.
       destruct hp as [hpars3 [huniv [hpctxeq hpret]]].
       refine (_, (_, (hpctxeq, _))).
       * cbn. rw -!map_app.
-        exact (all3_cumul_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
+        pose proof (cpars := cumul_ctx_inst_conj_map Σ _ (Δ := Γ@[u])
+                 (h := subst_instance u)
+                 (H := subst_instance u) (H1 := subst_instance u)
                  (Q := fun Δ' => cumulSpec0 typing (Σ.1, univs) Δ' Conv)
-                 hpars3 (fun t v A _ hc => hc _ _ cu)).
+                 hpars3 (fun t v A _ hc => hc _ _ cu)
+                 eq_refl (fun d Ξ' => eq_refl)
+                 (fun a Ξ' => subst_instance_subst_telescope u [a] 0 Ξ')).
+        assert (etel : subst_instance u
+                         (List.rev (subst_instance p.(puinst)
+                            (ind_params mdecl ,,, ind_indices idecl : context)))
+                     = List.rev (subst_instance (subst_instance u p.(puinst))
+                            (ind_params mdecl ,,, ind_indices idecl : context))).
+        { rw -rev_subst_instance. now rw subst_instance_two_context. }
+        rw etel in cpars. exact cpars.
       * apply precompose_subst_instance.
         eapply cmp_universe_instance_impl; [|exact huniv].
         apply eq_universe_subst_instance.

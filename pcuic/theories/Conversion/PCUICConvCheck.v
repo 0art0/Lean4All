@@ -354,7 +354,7 @@ with check_ne {cf : checker_flags}
 (* Mirror the right predicate's typing, side conditions, branches, and
    scrutinee data so the rule can be rebuilt after swapping sides. The
    scrutinee premise ties the right indices to the right scrutinee. *)
-| cn_Case : forall ci p p' pty ps c c' brs brs' typs indices indices' mdecl idecl,
+| cn_Case : forall ci p p' ps c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
@@ -377,7 +377,9 @@ with check_ne {cf : checker_flags}
                          typing Σ Γ ci p' ps mdecl idecl indices' predctx' ->
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
                        typing Σ Γ ci p' ps mdecl idecl ptm' brs' ->
-    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤A↑[Conv] u : A) (compare_universe Σ Conv) Γ p p' pty ps ->
+    cumul_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t ≤A↑[Conv] u : A)
+      (compare_universe Σ Conv) Γ p p'
+      (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
     Σ ;;; Γ ⊢ c ~A↓[Conv] c' ▹ (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     Σ ;;; Γ ⊢ c' ~A↓[Conv] c ▹ (mkApps (tInd ci.(ci_ind) p'.(puinst)) (p'.(pparams) ++ indices')) ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤A↑[Conv] u : A) Γ p brs brs' typs ->

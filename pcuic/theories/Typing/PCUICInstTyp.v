@@ -914,7 +914,7 @@ Proof.
     + eapply ic3; [exact wfext|now eapply well_subst_Up'|exact hΓ'].
 
   (* C13. cumul_Case *)
-  - intros Γ pb ci p p' pty ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl
       hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs Δ σ hΔ hσ hΓ.
@@ -998,8 +998,16 @@ Proof.
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
       refine (_, (huniv, (hpctxeq, _))).
       * cbn. rw -!map_app.
-        exact (all3_cumul_conj_map Σ _ (Δ := Δ) (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
-                 hpars3 (fun t u A _ hc => hc _ _ hΔ hσ hΓ)).
+        rw -[subst_instance _ _](inst_closedn_ctx σ 0).
+        { pose proof (declared_inductive_closed_pars_indices isdecl).
+          now rw closedn_subst_instance_context. }
+        rw inst_context_telescope.
+        rw inst_telescope_upn0.
+        exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
+                 (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+                 hpars3 (fun t u A _ hc => hc _ _ hΔ hσ hΓ)
+                 eq_refl (inst_telescope_cons σ)
+                 (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
       * assert (wficp : All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type))
                   (Γ ,,, PCUICCases.inst_case_predicate_context p))

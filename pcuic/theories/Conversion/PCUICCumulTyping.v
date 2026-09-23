@@ -11,10 +11,19 @@
     simply applied.
 
     [cumul_typing] closes every case of [cumulSpec0]. What it still takes is
-    the three remaining obligations, [CaseRightStatement],
-    [IotaRhsStatement] and [ProjRhsStatement],
-    together with unary normalization and the two declaration-telescope
-    restrictions the conversion development already carries.
+    two remaining obligations, [CaseRightStatement] and [ProjRhsStatement],
+    together with unary normalization, sorted Property 1 with the coherence
+    it is read with, and the two declaration-telescope restrictions the
+    conversion development already carries.
+
+    [IotaRhsStatement] is no longer among them. The recursion is now on
+    [PCUICCumulSize.cumul_size] rather than on the derivation, so the
+    [cumul_iota_rel] case may use endpoint typing at the derivations strictly
+    below the one it analyses, which is [PCUICBoundedEndpoint.GapsBelow], and
+    [PCUICBoundedIota.iota_rhs_typing_below] types the reduct from it. That
+    is the whole reason for the change of induction: no other case needs the
+    bound, and each of them takes its premises' endpoint typings just as an
+    ordinary induction would have handed them over.
 
     Everything else is applied rather than assumed. [cumul_fix] uses
     PCUICFixTyping.fix_rhs_typing; the irrelevant iota reduct comes from
@@ -52,6 +61,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalSpine
   PCUICAlgoConvCompleteness PCUICNormalCumulTyping PCUICCoFixTyping
   PCUICIotaIrrelSubslet.
+From MetaRocq.PCUIC Require Import PCUICSortedInjectivity PCUICBoundedEndpoint
+  PCUICBoundedIota.
 
 From Equations Require Import Equations.
 
@@ -633,10 +644,22 @@ Context (hIndLF : ind_telescope_let_free Σ)
         (hCtorLF : ctor_args_let_free Σ).
 
 (** What is still open: the match congruence's right endpoint and the reduct
-    typings of the relevant iota rule and of a projection. *)
+    typing of a projection. The relevant iota rule's reduct is no longer
+    among them: PCUICBoundedIota.iota_rhs_typing_below types it from sorted
+    Property 1 and endpoint typing at derivations strictly smaller than the
+    one being analysed, which is what the size induction below hands its
+    [cumul_iota_rel] case. *)
 Context (hCase : CaseRightStatement Σ)
-        (hIota : IotaRhsStatement Σ)
         (hProjRed : ProjRhsStatement Σ).
+
+(** Sorted Property 1 and the sort coherence it is read with, which is what
+    the iota case's route through PCUICBoundedIota.v costs. Coherence is not
+    a new assumption of the development, being
+    Conversion/PCUICDeepTypeJoin.sort_coherence_deep from normalization; it
+    is taken here so that a caller with another proof of it may use this
+    file. *)
+Context (hSorts : SortCoherence Σ)
+        (hInj : SortedTypeCtorInjStatement Σ).
 
 (** The obligations that are theorems, applied once here. *)
 Let hIndParams : @IndParamsStatement cf Σ := deep_ind_params_subslet (Σ := Σ).
@@ -645,121 +668,120 @@ Let hIotaIrrel := iota_irrel_rhs_typing (iota_irrel_rhs hIndLF hCtorLF).
 
 Let hCoFixProj := deep_cofix_proj_rhs (Σ := Σ) hIndLF hCtorLF.
 
-Theorem cumul_typing : CumulTypingStatement Σ.
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
-  intros Γ pb t u A.
-  revert Γ pb t u A.
-  apply (cumulSpec0_ind_all typing Σ
-    (fun Γ pb t u A => (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A))).
+(** The step of the induction: endpoint typing at a bound, given it at every
+    smaller bound.
 
-  (* transitivity, symmetry, reflexivity, proof irrelevance and the two
-     eta rules all carry both endpoints already *)
-  all: try solve [intros;
-    repeat match goal with H : _ × _ |- _ => destruct H end;
-    split; assumption].
+    The recursion is on [PCUICCumulSize.cumul_size] rather than on the
+    derivation, so that each case may use endpoint typing at the derivations
+    STRICTLY BELOW the one it analyses, which is [GapsBelow]. Only
+    [cumul_iota_rel] needs it; every other case takes its premises' endpoint
+    typings, which is what an ordinary induction would have given it, and the
+    size obligations are all [S] of a maximum over the premises. *)
+Lemma cumul_typing_step {n} (IHn : forall m, m < n -> GapsBelow Σ m) :
+  GapsBelow Σ n.
+Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+  intros Γ pb t u A c hlt.
+  (* endpoint typing at every derivation strictly smaller than this one: the
+     induction hypothesis, read at this node's own size *)
+  pose proof (gaps := IHn (cumul_size c) hlt).
+  clear hlt IHn.
+  revert gaps.
+  destruct c; intro gaps.
+
+  (* reflexivity, proof irrelevance and the two eta rules carry both
+     endpoints already *)
+  all: try solve [split; assumption].
+
+  (* --- cumul_Trans, cumul_Sym: the two ends of the composite --- *)
+  1:{ exact (fst (gaps _ _ _ _ _ c1 ltac:(sz)),
+             snd (gaps _ _ _ _ _ c2 ltac:(sz))). }
+  1:{ exact (snd (gaps _ _ _ _ _ c ltac:(sz)),
+             fst (gaps _ _ _ _ _ c ltac:(sz))). }
 
   (* --- cumul_Cumul --- *)
-  1:{ intros Γ' pb' t' u' A' B s _ IH hB hAB _. exact (ept_Cumul IH hB hAB). }
+  1:{ exact (ept_Cumul (gaps _ _ _ _ _ c1 ltac:(sz)) t0 c2). }
 
-  (* --- cumul_Ind --- *)
-  1:{ intros Γ' pb' i u0 u' mdecl idecl wfΓ hd cu cu' hcmp.
-      exact (ept_Ind wfΓ hd cu cu' hcmp). }
-
-  (* --- cumul_Construct --- *)
-  1:{ intros Γ' pb' i k u0 u' mdecl idecl cdecl wfΓ hd cu cu' hcmp.
-      exact (ept_Construct wfΓ hd cu cu' hcmp). }
-
-  (* --- cumul_Sort --- *)
-  1:{ intros Γ' pb' s s' wfΓ ws ws' cs. exact (ept_Sort wfΓ ws ws' cs). }
-
-  (* --- cumul_Const --- *)
-  1:{ intros Γ' pb' c decl u0 u' wfΓ hd cu cu' hcmp.
-      exact (ept_Const wfΓ hd cu cu' hcmp). }
+  (* --- the congruences with no recursive premise --- *)
+  1:{ eapply ept_Ind; eassumption. }
+  1:{ eapply ept_Construct; eassumption. }
+  1:{ eapply ept_Sort; eassumption. }
+  1:{ eapply ept_Const; eassumption. }
 
   (* --- cumul_App --- *)
-  1:{ intros Γ' pb' t' t'' u0 u' na A' B s hP _ IHt hc IHu.
-      exact (ept_App hP IHt hc IHu). }
+  1:{ eapply ept_App; try eassumption;
+      match goal with H : cumulSpec0 _ _ _ _ _ _ _ |- _ =>
+        exact (gaps _ _ _ _ _ H ltac:(sz)) end. }
 
-  (* --- cumul_Lambda --- *)
-  1:{ intros Γ' pb' na na' ty ty' codom s s2 t' t'' hna hj hcv IHty hcod _ IHt.
-      exact (ept_Lambda hna hj hcv IHty hcod IHt). }
+  (* --- cumul_Lambda, cumul_Prod, cumul_LetIn --- *)
+  1:{ exact (ept_Lambda e l c1 (gaps _ _ _ _ _ c1 ltac:(sz)) t0
+               (gaps _ _ _ _ _ c2 ltac:(sz))). }
+  1:{ exact (ept_Prod e l c1 (gaps _ _ _ _ _ c1 ltac:(sz))
+               (gaps _ _ _ _ _ c2 ltac:(sz))). }
+  1:{ exact (ept_LetIn e l c1 (gaps _ _ _ _ _ c1 ltac:(sz)) c2
+               (gaps _ _ _ _ _ c2 ltac:(sz)) t0
+               (gaps _ _ _ _ _ c3 ltac:(sz))). }
 
-  (* --- cumul_Prod --- *)
-  1:{ intros Γ' pb' na na' a a' b b' s1 s2 hna hj hcv IHa _ IHb.
-      exact (ept_Prod hna hj hcv IHa IHb). }
-
-  (* --- cumul_LetIn --- *)
-  1:{ intros Γ' pb' na na' t' t'' ty ty' codom s s2 u0 u' hna hj
-        hcvt IHt hcvty IHty hcod _ IHu.
-      exact (ept_LetIn hna hj hcvt IHt hcvty IHty hcod IHu). }
-
-  (* --- cumul_Case --- *)
-  1:{ intros Γ' pb' ci p p' pty ps ps' c c' brs brs' typs indices indices'
-        mdecl idecl predctx ptm predctx' ptm'
-        hd hret hside hbrs hret' hside' hbrs' hpred hcv IHc hbr.
-      pose proof (hpred' := cumul_predicate_impl hpred
-                              (fun Δ x y z X => fst X)).
-      pose proof (hbr' := cumul_branches_impl hbr
-                            (fun Δ x y z X => fst X)).
-      exact (ept_Case hCase hd hret hside hbrs hret' hside' hbrs'
-               hpred' hcv IHc hbr'). }
+  (* --- cumul_Case.  The predicate's and the branches' own relations are
+         passed as they stand; only the scrutinee's needs its endpoints. --- *)
+  1:{ exact (ept_Case hCase d t c0 c1 t0 c2 c3 c4 c5
+               (gaps _ _ _ _ _ c5 ltac:(sz)) c6). }
 
   (* --- cumul_Proj --- *)
-  1:{ intros Γ' pb' p c c' u0 mdecl idecl cdecl pdecl args s hd hlen hsort
-        hcv IHc.
-      exact (ept_Proj hIndParams hd hlen hsort hcv IHc). }
+  1:{ eapply ept_Proj; try eassumption;
+      match goal with H : cumulSpec0 _ _ _ _ _ _ _ |- _ =>
+        exact (gaps _ _ _ _ _ H ltac:(sz)) end. }
 
-  (* --- cumul_Fix --- *)
-  1:{ intros Γ' pb' mfix mfix' idx decl hnth wfΓ hg hg' ht hb ht' hb'
-        hwf hwf' hcm.
-      exact (ept_Fix hnth wfΓ hg hg' ht hb ht' hb' hwf hwf' hcm). }
+  (* --- cumul_Fix, cumul_CoFix.  The mutual block's relation carries one
+         conversion per definition, and [cumul_mfixpoint_conj] attaches their
+         endpoints, the size of each being under the block's own. --- *)
+  1:{ exact (ept_Fix e a f f0 a0 a1 a2 a3 i i0
+               (cumul_mfixpoint_conj Σ (fun _ _ _ => unit)
+                  (fun Γ pb t u A =>
+                     ((Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A))%type)
+                  _ (fun _ _ _ _ _ => tt) gaps c ltac:(sz))). }
+  1:{ exact (ept_CoFix e a c c0 a0 a1 a2 a3 i i0
+               (cumul_mfixpoint_conj Σ (fun _ _ _ => unit)
+                  (fun Γ pb t u A =>
+                     ((Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A))%type)
+                  _ (fun _ _ _ _ _ => tt) gaps c1 ltac:(sz))). }
 
-  (* --- cumul_CoFix --- *)
-  1:{ intros Γ' pb' mfix mfix' idx decl hnth wfΓ hg hg' ht hb ht' hb'
-        hwf hwf' hcm.
-      exact (ept_CoFix hnth wfΓ hg hg' ht hb ht' hb' hwf hwf' hcm). }
+  (* --- cumul_beta, cumul_zeta, cumul_rel --- *)
+  1:{ eapply ept_beta; eassumption. }
+  1:{ eapply ept_zeta; eassumption. }
+  1:{ eapply ept_rel; eassumption. }
 
-  (* --- cumul_beta --- *)
-  1:{ intros Γ' pb' na A' t' a B sB hj ht hB ha. exact (ept_beta hj ht hB ha). }
+  (* --- cumul_iota_rel.  This is the case the size is for: the rule's own
+         typing premise for the scrutinee is a sub-derivation, so the reduct
+         is typed by PCUICBoundedIota.iota_rhs_typing_below at this node's
+         bound. --- *)
+  1:{ split; [now eapply type_Case|].
+      exact (iota_rhs_typing_below hSorts hInj hIndLF hCtorLF gaps t
+               ltac:(sz) d t0 c0 c1 e0 e1). }
 
-  (* --- cumul_zeta --- *)
-  1:{ intros Γ' pb' na A' t' a B sB hj ht hB. exact (ept_zeta hj ht hB). }
-
-  (* --- cumul_rel --- *)
-  1:{ intros Γ' pb' i body decl wfΓ hnth hbody. exact (ept_rel wfΓ hnth hbody). }
-
-  (* --- cumul_iota_rel --- *)
-  1:{ intros. split; [now eapply type_Case|]. now eapply hIota. }
-
-  (* --- cumul_iota_irrel.  The obligation asks for the typing of
-         the case expression itself, which is the left endpoint. --- *)
-  1:{ intros.
-      (* the sorting the obligation asks for is the induction
-         hypothesis on the rule's own conversion premise *)
-      match goal with H : _ × _ |- _ => destruct H as [hlift _] end.
+  (* --- cumul_iota_irrel.  The obligation asks for the typing of the lifted
+         case type, which is the left end of the rule's own conversion
+         premise. --- *)
+  1:{ pose proof (hlift := fst (gaps _ _ _ _ _ c2 ltac:(sz))).
       split; [now eapply type_Case|].
       eapply hIotaIrrel; try eassumption. now eapply type_Case. }
 
-  (* --- cumul_fix.  The only reduction whose reduct typing is a theorem. --- *)
-  1:{ intros Γ' pb' mfix idx args narg fn arg Targ T ht hun hctor hnth
-        harg hrel.
-      split; [exact ht|].
-      exact (unfold_fix_apps_typing (wfΣ := wfΣ) ht hun). }
+  (* --- the remaining reductions --- *)
+  1:{ split; [assumption|]. eapply unfold_fix_apps_typing; eassumption. }
+  1:{ split; [assumption|].
+      eapply (deep_cofix_case_rhs hIndLF); eassumption. }
+  1:{ split; [assumption|]. now eapply hCoFixProj. }
+  1:{ eapply ept_delta; eassumption. }
+  1:{ split; [assumption|]. now eapply hProjRed. }
+Qed.
 
-  (* --- cumul_cofix_case --- *)
-  1:{ intros Γ' pb' ip p mfix idx args narg fn brs T ht hun.
-      split; [exact ht|]. eapply (deep_cofix_case_rhs hIndLF); eassumption. }
-
-  (* --- cumul_cofix_proj --- *)
-  1:{ intros Γ' pb' p mfix idx args narg fn T ht hun.
-      split; [exact ht|]. now eapply hCoFixProj. }
-
-  (* --- cumul_delta --- *)
-  1:{ intros Γ' pb' c decl body hd u0 ht hbody. exact (ept_delta hd ht hbody). }
-
-  (* --- cumul_proj --- *)
-  1:{ intros Γ' pb' p args u0 arg T ht hnth.
-      split; [exact ht|]. now eapply hProjRed. }
+(** And the induction itself: [GapsBelow] at every bound, hence at a bound
+    above any given derivation. *)
+Theorem cumul_typing : CumulTypingStatement Σ.
+Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+  assert (h : forall n, GapsBelow Σ n).
+  { intro m. induction m using Wf_nat.lt_wf_rect. exact (cumul_typing_step X). }
+  intros Γ pb t u A c.
+  exact (h (S (cumul_size c)) Γ pb t u A c (le_n _)).
 Qed.
 
 
@@ -769,19 +791,19 @@ Qed.
 
 Theorem cumulSpec0_typing Γ pb t u A :
   cumulSpec0 typing Σ Γ pb t u A -> (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
   exact (cumul_typing Γ pb t u A).
 Qed.
 
 Lemma Conversion_implies_typing Γ t u A :
   Σ ;;; Γ |- t =s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
 Lemma Cumulativity_implies_typing Γ t u A :
   Σ ;;; Γ |- t <=s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hIota hProjRed.
+Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
