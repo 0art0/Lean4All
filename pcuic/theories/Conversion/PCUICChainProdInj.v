@@ -1193,6 +1193,150 @@ Proof using wfΣ gaps.
 Qed.
 
 (* ========================================================================== *)
+(** * The same walk, at the telescope's TWO universe instances                *)
+(*                                                                            *)
+(*  The two forms above read BOTH of an entry's typings off the spine, so      *)
+(*  they type the right-hand argument at the LEFT entry's type, and they get   *)
+(*  those typings either from an algorithmic comparison or from the boundary   *)
+(*  theorem.  A prover working inside endpoint typing has neither: its spine   *)
+(*  carries the bare conversion, and its right-hand arguments arrive typed at  *)
+(*  the RIGHT instance, from the case's own [ctx_inst].  What follows takes    *)
+(*  that shape.  The conversions come from the spine and the two typings from  *)
+(*  two subslets, one per instance, so nothing has to move between instances   *)
+(*  and the conclusion is the two-context [conv_subslet2] that the branch      *)
+(*  context's transport consumes.                                             *)
+(* ========================================================================== *)
+
+(** Stopping the walk at a BLOCK of the telescope.  An inductive's parameters
+    are the outermost binders of its arity, so a consumer that wants the
+    parameter relation alone splits the spine here and never looks at the
+    indices.  Lets consume no argument and so stay with the first block. *)
+Lemma conv_spine_firstn {R S Γ} n {T args args' T'} :
+  conv_spine R S Γ T args args' T' ->
+  ∑ T1, conv_spine R S Γ T (firstn n args) (firstn n args') T1
+        × conv_spine R S Γ T1 (skipn n args) (skipn n args') T'.
+Proof using Type.
+  intro h. revert n.
+  induction h as [T|na A B a a' args args' T s hS hR h ih
+                 |na b B U args args' T s hS hU h ih];
+    intro n.
+  - exists T. rw !firstn_nil !skipn_nil. split; constructor.
+  - destruct n as [|n].
+    + exists (tProd na A B). rw !firstn_O !skipn_0. cbn.
+      split; [constructor|exact (cs_cons _ _ _ na A B a a' args args' T s hS hR h)].
+    + destruct (ih n) as (T1 & sp1 & sp2).
+      exists T1. rw !firstn_cons !skipn_S. cbn.
+      split; [exact (cs_cons _ _ _ na A B a a' _ _ T1 s hS hR sp1)|exact sp2].
+  - destruct (ih n) as (T1 & sp1 & sp2).
+    exists T1. split; [exact (cs_let _ _ _ na b B U _ _ T1 s hS hU sp1)|exact sp2].
+Qed.
+
+(** One entry's typing, read off a subslet in the MIDDLE of its list.  The
+    walk below peels the telescope's outermost declaration while the two
+    subslets are given over the whole of it, so each step takes its two
+    typings from here. *)
+Lemma subslet_middle_ass {Γ} (Ξ Δ : context) {ss s} {na : aname} {A a} :
+  #|ss| = #|Ξ| ->
+  subslet Σ Γ (ss ++ a :: s) (Ξ ++ (vass na A :: Δ)) ->
+  Σ ;;; Γ |- a : subst0 s A.
+Proof using Type.
+  intros e h.
+  pose proof (h' := subslet_skipn Σ Γ _ _ #|Ξ| h).
+  rw (@skipn_all_app_eq _ #|Ξ| ss (a :: s) (eq_sym e)) in h'.
+  rw skipn_all_app in h'.
+  depelim h'. exact t0.
+Qed.
+
+(** The walk itself, the two-context mirror of [conv_spine_conv_subslet_gen].
+    The two telescopes are related by nothing but their length: what an entry
+    needs is its left type from the left telescope, its right type from the
+    right one, and a conversion between the two arguments at the left type,
+    which is what the spine gives. *)
+Lemma conv_spine_conv_subslet2_gen {Γ} (Ξ0 : context) :
+  wf_local Σ Γ ->
+  forall (Ξ1 Δ0 Δ1 : context) s2 s2',
+    conv_subslet2 (Σ := Σ) Γ s2 s2' Δ0 Δ1 ->
+    assumption_context Ξ0 -> assumption_context Ξ1 -> #|Ξ0| = #|Ξ1| ->
+  forall C args args' T,
+    #|args| = context_assumptions Ξ0 ->
+    conv_spine (fun Δ t v A => @cumulSpec0 cf typing Σ Δ Conv t v A) (typing Σ) Γ
+      (it_mkProd_or_LetIn (subst_context s2 0 Ξ0) C) args args' T ->
+    subslet Σ Γ (List.rev args ++ s2) (Δ0 ,,, Ξ0) ->
+    subslet Σ Γ (List.rev args' ++ s2') (Δ1 ,,, Ξ1) ->
+    conv_subslet2 (Σ := Σ) Γ (List.rev args ++ s2) (List.rev args' ++ s2')
+      (Δ0 ,,, Ξ0) (Δ1 ,,, Ξ1).
+Proof using Type.
+  induction Ξ0 using ctx_length_rev_ind;
+    intros wfΓ Ξ1 Δ0 Δ1 s2 s2' acc hass0 hass1 elen C args args' T hlen sp
+      hsl hsr.
+  - cbn in hlen. destruct args as [|a args]; [|discriminate hlen].
+    pose proof (e := conv_spine_length sp).
+    destruct args' as [|a' args']; [|discriminate e].
+    destruct Ξ1 as [|d1 Ξ1]; [|cbn in elen; lia].
+    cbn. exact acc.
+  - rename Γ0 into Ξ. rename X into IH.
+    destruct Ξ1 as [|d1 Ξ1 _] using rev_ind.
+    + exfalso. rw length_app in elen. cbn in elen. lia.
+    + assert (ectx0 : Δ0 ,,, (Ξ ++ [d]) = (Δ0 ,, d) ,,, Ξ)
+        by (rw /app_context -app_assoc //).
+      assert (ectx1 : Δ1 ,,, (Ξ1 ++ [d1]) = (Δ1 ,, d1) ,,, Ξ1)
+        by (rw /app_context -app_assoc //).
+      rw ectx0 ectx1. rw ectx0 in hsl. rw ectx1 in hsr.
+      rw (subst_context_app' s2 0 [d] Ξ) in sp.
+      rw it_mkProd_or_LetIn_app in sp.
+      rw context_assumptions_app in hlen.
+      destruct d as [na [b|] A]; cbn in sp, hlen |- *.
+      { exfalso. exact (assumption_context_snoc_def hass0). }
+      destruct d1 as [na1 [b1|] A1].
+      { exfalso. exact (assumption_context_snoc_def hass1). }
+      destruct args as [|a args]; [cbn in hlen; lia|].
+      cbn in hlen. depelim sp.
+      cbn [List.rev] in hsl, hsr |- *.
+      rw -!app_assoc in hsl, hsr |- *. cbn [List.app] in hsl, hsr |- *.
+      assert (hassΞ : assumption_context Ξ)
+        by exact (assumption_context_snoc_ass hass0).
+      assert (hassΞ1 : assumption_context Ξ1)
+        by exact (assumption_context_snoc_ass hass1).
+      pose proof (elsp := conv_spine_length sp).
+      rw !length_app in elen. cbn in elen.
+      pose proof (elass := assumption_context_len hassΞ).
+      cbn in c, t.
+      assert (ell : #|List.rev args| = #|Ξ|) by (len; lia).
+      assert (elr : #|List.rev args'0| = #|Ξ1|) by (len; lia).
+      pose proof (hal := subslet_middle_ass Ξ Δ0 ell hsl).
+      pose proof (har := subslet_middle_ass Ξ1 Δ1 elr hsr).
+      pose proof (acc' := conv_subslet2_ass Γ Δ0 Δ1 s2 s2' na na1 A A1 a a'
+                            acc hal har c).
+      rw /subst1 subst_it_mkProd_or_LetIn in sp.
+      rw -(subst_app_context_gen [a] s2 0 Ξ) in sp.
+      cbn [List.app] in sp.
+      exact (IH Ξ ltac:(len; lia) wfΓ Ξ1 (Δ0 ,, vass na A) (Δ1 ,, vass na1 A1)
+               _ _ acc' hassΞ hassΞ1 ltac:(lia) _ args args'0 _
+               ltac:(cbn; lia) sp hsl hsr).
+Qed.
+
+(** The form a consumer uses: a spine walked against the two closed
+    telescopes. *)
+Corollary conv_spine_conv_subslet2 {Γ} (Ξ0 Ξ1 : context) {C args args' T} :
+  wf_local Σ Γ ->
+  assumption_context Ξ0 -> assumption_context Ξ1 -> #|Ξ0| = #|Ξ1| ->
+  #|args| = context_assumptions Ξ0 ->
+  conv_spine (fun Δ t v A => @cumulSpec0 cf typing Σ Δ Conv t v A) (typing Σ) Γ
+    (it_mkProd_or_LetIn Ξ0 C) args args' T ->
+  subslet Σ Γ (List.rev args) Ξ0 ->
+  subslet Σ Γ (List.rev args') Ξ1 ->
+  conv_subslet2 (Σ := Σ) Γ (List.rev args) (List.rev args') Ξ0 Ξ1.
+Proof using Type.
+  intros wfΓ hass0 hass1 elen hlen sp hsl hsr.
+  pose proof (h := conv_spine_conv_subslet2_gen Ξ0 wfΓ Ξ1 [] [] [] []
+                     (conv_subslet2_nil Γ) hass0 hass1 elen C args args' T hlen
+                     ltac:(now rw subst0_context)
+                     ltac:(rw app_nil_r /app_context app_nil_r; exact hsl)
+                     ltac:(rw app_nil_r /app_context app_nil_r; exact hsr)).
+  rw !app_nil_r in h. rw /app_context !app_nil_r in h. exact h.
+Qed.
+
+(* ========================================================================== *)
 (** * The declared telescope at two universe instances                        *)
 (*                                                                            *)
 (*  What [Typing/PCUICSubstCongr.conv_subslet_conv_ctx] takes is a            *)
