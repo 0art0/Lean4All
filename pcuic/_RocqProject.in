@@ -163,6 +163,7 @@ theories/PCUICTelescopeChain.v
 theories/PCUICSortedTelescope.v
 theories/PCUICBoundedConstructSpine.v
 theories/PCUICBoundedIota.v
+theories/PCUICCaseWalk.v
 theories/Conversion/PCUICAlgoConvCompleteness.v
 theories/Conversion/PCUICDeepTypeJoin.v
 theories/Conversion/PCUICCaseIndexTests.v
