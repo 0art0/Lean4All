@@ -1231,6 +1231,63 @@ Proof using Type.
     exists T1. split; [exact (cs_let _ _ _ na b B U _ _ T1 s hS hU sp1)|exact sp2].
 Qed.
 
+(** The same cut, with the type the first half LANDS at named.  Route A of
+    the index composition needs that type: the block it walks is the
+    inductive's parameters, and what is left after them is the index
+    telescope at the arguments the parameters were given, which is where the
+    index relation is stated.  This is [PCUICIndSpine.arity_spine_ass_concl]
+    for [conv_spine], with both halves kept. *)
+Lemma conv_spine_ass_block {R S Γ} (Ξ : context) {C args args' T} :
+  assumption_context Ξ ->
+  context_assumptions Ξ <= #|args| ->
+  conv_spine R S Γ (it_mkProd_or_LetIn Ξ C) args args' T ->
+  conv_spine R S Γ (it_mkProd_or_LetIn Ξ C)
+    (firstn (context_assumptions Ξ) args) (firstn (context_assumptions Ξ) args')
+    (subst0 (List.rev (firstn (context_assumptions Ξ) args)) C)
+  × conv_spine R S Γ
+      (subst0 (List.rev (firstn (context_assumptions Ξ) args)) C)
+      (skipn (context_assumptions Ξ) args) (skipn (context_assumptions Ξ) args')
+      T.
+Proof using Type.
+  revert C args args' T.
+  induction Ξ using ctx_length_rev_ind; intros C args args' T hass hlen sp.
+  - cbn. cbn in sp. rw subst_empty. split; [constructor|exact sp].
+  - rename Γ0 into Δ. rename X into IH.
+    rw it_mkProd_or_LetIn_app in sp |- *.
+    rw context_assumptions_app.
+    destruct (PCUICSigmaCalculus.assumption_context_app _ _ hass)
+      as [hassΔ hassd].
+    destruct d as [na [b|] ty]; cbn in sp, hlen |- *.
+    + exfalso. inversion hassd.
+    + rw context_assumptions_app in hlen. cbn in hlen.
+      destruct args as [|a args]; [cbn in hlen; lia|].
+      pose proof (elsp := conv_spine_length sp).
+      destruct args' as [|a' args']; [discriminate elsp|].
+      depelim sp.
+      rw /subst1 subst_it_mkProd_or_LetIn Nat.add_0_r in sp.
+      destruct (IH (subst_context [a] 0 Δ) ltac:(now rw subst_context_length)
+                  (subst [a] #|Δ| C) args args' T
+                  (PCUICCasePredicate.assumption_context_subst_ctx _ _ _ hassΔ)
+                  ltac:(rw context_assumptions_subst_context; cbn in hlen; lia)
+                  sp)
+        as [sp1 sp2].
+      rw context_assumptions_subst_context in sp1, sp2.
+      assert (em : context_assumptions Δ = #|Δ|)
+        by exact (assumption_context_len hassΔ).
+      assert (elf : #|List.rev (firstn (context_assumptions Δ) args)| = #|Δ|).
+      { cbn in hlen. rw List.length_rev length_firstn. lia. }
+      assert (esub : subst0 (List.rev (firstn (context_assumptions Δ) args)
+                               ++ [a]) C
+                     = subst0 (List.rev (firstn (context_assumptions Δ) args))
+                         (subst [a] #|Δ| C)).
+      { rw (subst_app_simpl' _ _ 0 C #|Δ| (eq_sym elf)). reflexivity. }
+      rw Nat.add_1_r !firstn_cons !skipn_S.
+      cbn [List.rev]. rw esub.
+      split; [|exact sp2].
+      apply (cs_cons _ _ _ na ty (it_mkProd_or_LetIn Δ C) a a' _ _ _ s s0 r).
+      rw /subst1 subst_it_mkProd_or_LetIn Nat.add_0_r. exact sp1.
+Qed.
+
 (** One entry's typing, read off a subslet in the MIDDLE of its list.  The
     walk below peels the telescope's outermost declaration while the two
     subslets are given over the whole of it, so each step takes its two
