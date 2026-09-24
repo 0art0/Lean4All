@@ -30,20 +30,25 @@ Lemma term_forall_list_ind :
     (forall i : ident, P (tVar i)) ->
     (forall (n : nat) (l : list term), All P l -> P (tEvar n l)) ->
     (forall s, P (tSort s)) ->
-    (forall (n : aname) (t : term), P t -> forall t0 : term, P t0 -> P (tProd n t t0)) ->
-    (forall (n : aname) (t : term), P t -> forall t0 : term, P t0 -> P (tLambda n t t0)) ->
-    (forall (n : aname) (t : term),
-        P t -> forall t0 : term, P t0 -> forall t1 : term, P t1 -> P (tLetIn n t t0 t1)) ->
-    (forall t u : term, P t -> P u -> P (tApp t u)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        P (tProd n sA sB A B)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        forall t : term, P t -> P (tLambda n sA sB A B t)) ->
+    (forall (n : aname) (sB : sort) (b : term),
+        P b -> forall B : term, P B -> forall t : term, P t ->
+        forall T : term, P T -> P (tLetIn n sB b B t T)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        forall f a : term, P f -> P a -> P (tApp n sA sB A B f a)) ->
     (forall s (u : Instance.t), P (tConst s u)) ->
     (forall (i : inductive) (u : Instance.t), P (tInd i u)) ->
     (forall (i : inductive) (n : nat) (u : Instance.t), P (tConstruct i n u)) ->
     (forall (ind : case_info) (p : predicate term),
         tCasePredProp P P p -> forall c : term, P c -> forall l : list (branch term),
         tCaseBrsProp P l -> P (tCase ind p c l)) ->
-    (forall (s : projection) (t : term), P t -> P (tProj s t)) ->
-    (forall (m : mfixpoint term) (n : nat), tFixProp P P m -> P (tFix m n)) ->
-    (forall (m : mfixpoint term) (n : nat), tFixProp P P m -> P (tCoFix m n)) ->
+    (forall (s : projection) (u : Instance.t) (pars : list app_annot) (sp : sort)
+        (t : term), All (on_annot P) pars -> P t -> P (tProj s u pars sp t)) ->
+    (forall (m : mfixpoint) (n : nat), tFixProp P P m -> P (tFix m n)) ->
+    (forall (m : mfixpoint) (n : nat), tFixProp P P m -> P (tCoFix m n)) ->
     (forall p, tPrimProp P p -> P (tPrim p)) ->
     forall t : term, P t.
 Proof.
@@ -60,11 +65,14 @@ Proof.
   * split.
     generalize (pparams p).
     fix auxl' 1.
-    destruct l; constructor; [|apply auxl']. apply auxt.
+    destruct l; constructor; [|apply auxl'].
+    (* An annotation holds three subterms: the domain, the codomain and the
+       argument. *)
+    repeat split; apply auxt.
     split.
     { generalize (pindices p).
       fix auxl' 1.
-      destruct l; constructor; [|apply auxl']. apply auxt. }
+      destruct l; constructor; [|apply auxl']. repeat split; apply auxt. }
     split.
     + generalize (pcontext p).
       fix auxc 1.
@@ -84,6 +92,11 @@ Proof.
       simpl. destruct decl_body; simpl. apply auxt. constructor.
     + apply auxt.
 
+  * revert params.
+    fix auxl' 1.
+    destruct params; constructor; [|apply auxl'].
+    repeat split; apply auxt.
+
   * revert mfix.
     fix auxm 1.
     destruct mfix; constructor; [|apply auxm].
@@ -100,15 +113,18 @@ Proof.
     apply auxt.
 Defined.
 
-Lemma size_decompose_app_rec t L :
-  list_size size L + size t = size (decompose_app_rec t L).1 + list_size size (decompose_app_rec t L).2.
+(** A spine is measured by [annot_size], since each node carries a domain, a
+    codomain and an argument. *)
+Lemma size_decompose_app_rec t (L : list app_annot) :
+  list_size (annot_size size) L + size t
+  = size (decompose_app_rec t L).1 + list_size (annot_size size) (decompose_app_rec t L).2.
 Proof.
   induction t in L |- *; cbn; try lia.
-  rewrite <- IHt1. cbn. lia.
+  rewrite <- IHt3. cbn. lia.
 Qed.
 
 Lemma size_decompose_app t :
-  size t = size (decompose_app t).1 + list_size size (decompose_app t).2.
+  size t = size (decompose_app t).1 + list_size (annot_size size) (decompose_app t).2.
 Proof.
   unfold decompose_app.
   eapply (size_decompose_app_rec t []).
@@ -119,37 +135,37 @@ Lemma decompose_app_rec_length_mono t L1 L2 :
   length (decompose_app_rec t L1).2 <= length (decompose_app_rec t L2).2.
 Proof.
   intros. induction t in L1, L2, H |- *; cbn; try lia.
-  eapply IHt1. cbn. lia.
+  eapply IHt3. cbn. lia.
 Qed.
 
 Lemma decompose_app_rec_length t L :
   length (decompose_app_rec t L).2 >= length L.
 Proof.
   induction t in L |- * ; cbn; try lia.
-  unfold ge. etransitivity. eapply IHt1.
+  unfold ge. etransitivity. eapply IHt3.
   eapply decompose_app_rec_length_mono. cbn. lia.
 Qed.
 
-Lemma decompose_app_size_tApp1 t1 t2 :
-  size (decompose_app (tApp t1 t2)).1 < size (tApp t1 t2).
+Lemma decompose_app_size_tApp1 a t :
+  size (decompose_app (mkApp a t)).1 < size (mkApp a t).
 Proof.
-  rewrite -> size_decompose_app with (t := tApp t1 t2). cbn.
-  pose proof (decompose_app_rec_length t1 [t2]). cbn in H.
-  pose proof (list_size_length size (decompose_app_rec t1 [t2]).2).
-  lia.
+  rewrite -> size_decompose_app with (t := mkApp a t). cbn.
+  pose proof (decompose_app_rec_length t [a]). cbn in H.
+  pose proof (list_size_length (annot_size size) (decompose_app_rec t [a]).2).
+  rw /mkApp /=. destruct a; cbn in *. lia.
 Qed.
 
-Lemma decompose_app_size_tApp2 t1 t2 :
-  Forall (fun t => size t < size (tApp t1 t2)) (decompose_app (tApp t1 t2)).2.
+Lemma decompose_app_size_tApp2 a t :
+  Forall (fun x => annot_size size x < size (mkApp a t)) (decompose_app (mkApp a t)).2.
 Proof.
   destruct decompose_app eqn:da.
   eapply decompose_app_inv in da. rw da. simpl. clear da.
   induction l using rev_ind; try constructor.
   eapply app_Forall; [|constructor].
-  eapply Forall_impl; eauto; simpl; intros.
-  rw mkApps_app; simpl. lia.
-  rw mkApps_app; simpl. lia.
-  constructor.
+  - eapply Forall_impl; eauto; simpl; intros.
+    rw size_mkApps in H. rw size_mkApps list_size_app /=. lia.
+  - rw size_mkApps list_size_app /=. lia.
+  - constructor.
 Qed.
 
 Definition mkApps_decompose_app_rec t l :
@@ -157,8 +173,7 @@ Definition mkApps_decompose_app_rec t l :
 Proof.
   revert l; induction t; try reflexivity.
   intro l; cbn in *.
-  transitivity (mkApps t1 ((t2 ::l))). reflexivity.
-  now rw IHt1.
+  exact (IHt3 (mk_app_annot na sA sB t1 t2 t4 :: l)).
 Defined.
 
 Definition mkApps_decompose_app t :
@@ -257,11 +272,15 @@ Lemma term_forall_mkApps_ind :
     (forall i : ident, P (tVar i)) ->
     (forall (n : nat) (l : list term), All P l -> P (tEvar n l)) ->
     (forall s, P (tSort s)) ->
-    (forall (n : aname) (t : term), P t -> forall t0 : term, P t0 -> P (tProd n t t0)) ->
-    (forall (n : aname) (t : term), P t -> forall t0 : term, P t0 -> P (tLambda n t t0)) ->
-    (forall (n : aname) (t : term),
-        P t -> forall t0 : term, P t0 -> forall t1 : term, P t1 -> P (tLetIn n t t0 t1)) ->
-    (forall t : term, forall v, ~ isApp t -> P t -> v <> [] -> All P v -> P (mkApps t v)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        P (tProd n sA sB A B)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        forall t : term, P t -> P (tLambda n sA sB A B t)) ->
+    (forall (n : aname) (sB : sort) (b : term),
+        P b -> forall B : term, P B -> forall t : term, P t ->
+        forall T : term, P T -> P (tLetIn n sB b B t T)) ->
+    (forall t : term, forall v, ~ isApp t -> P t -> v <> [] ->
+        All (on_annot P) v -> P (mkApps t v)) ->
     (forall (s : kername) (u : Instance.t), P (tConst s u)) ->
     (forall (i : inductive) (u : Instance.t), P (tInd i u)) ->
     (forall (i : inductive) (n : nat) (u : Instance.t), P (tConstruct i n u)) ->
@@ -269,9 +288,10 @@ Lemma term_forall_mkApps_ind :
         tCasePredProp P P p ->
         forall c : term, P c -> forall l : list (branch term),
             tCaseBrsProp P l -> P (tCase ind p c l)) ->
-    (forall (s : projection) (t : term), P t -> P (tProj s t)) ->
-    (forall (m : mfixpoint term) (n : nat), tFixProp P P m -> P (tFix m n)) ->
-    (forall (m : mfixpoint term) (n : nat), tFixProp P P m -> P (tCoFix m n)) ->
+    (forall (s : projection) (u : Instance.t) (pars : list app_annot) (sp : sort)
+        (t : term), All (on_annot P) pars -> P t -> P (tProj s u pars sp t)) ->
+    (forall (m : mfixpoint) (n : nat), tFixProp P P m -> P (tFix m n)) ->
+    (forall (m : mfixpoint) (n : nat), tFixProp P P m -> P (tCoFix m n)) ->
     (forall p, tPrimProp P p -> P (tPrim p)) ->
     forall t : term, P t.
 Proof.
@@ -289,56 +309,39 @@ Proof.
     destruct l; constructor. apply auxt. hnf; cbn; lia. apply auxt'. intros. apply auxt.
     hnf in *; cbn in *. lia.
 
-  - rewrite -> mkApps_decompose_app.
+  - rewrite -> (mkApps_decompose_app (tApp na sA sB t1 t2 t3 t4)).
     destruct decompose_app eqn:E. cbn.
     eapply X6.
     + eapply decompose_app_notApp in E. eauto.
-    + eapply auxt. cbn. hnf. pose proof (decompose_app_size_tApp1 t1 t2).
+    + eapply auxt. cbn. hnf.
+      pose proof (decompose_app_size_tApp1 (mk_app_annot na sA sB t1 t2 t4) t3).
       rw E in H. hnf in *; cbn in *. lia.
     + intros ->.
       rw /decompose_app /= in E.
       pose proof (decompose_app_rec_notApp _ _ _ _ E).
       eapply decompose_app_rec_inv in E. simpl in *. subst t => //.
-    + induction l using rev_rec in E, auxt, t1, t2, t |- *.
-      * constructor.
-      * eapply All_app_inv.
-        2:{
-        econstructor. eapply auxt. hnf; cbn.
-        pose proof (decompose_app_size_tApp2 t1 t2). rw E in H. cbn in H. clear E.
-        eapply Forall_All, All_app in H as [H H1]. inv H1. lia. econstructor. }
-        destruct (isApp t1) eqn:Et1.
-        -- destruct t1; try now inv Et1.
-           pose proof E as E'.
-           eapply IHl.
-           2:{
-           eapply decompose_app_inv in E. rw mkApps_app in E.
-           cbn in E. noconf E. rewrite -> H.
-           rewrite -> decompose_app_mkApps. reflexivity.
-           eapply decompose_app_notApp in E'.
-           now rw E'. }
-           eapply decompose_app_inv in E. rw mkApps_app in E.
-           cbn in E. noconf E.
-           intros. eapply auxt.
-           red. red in H0. cbn in *. lia.
-        -- destruct l.
-           econstructor.
-           exfalso.
-           pose proof (decompose_app_mkApps t1 [t2]). cbn in H.
-           cbn in E. rewrite -> H in E.
-           inversion E. destruct l; inv H3.
-           now rw Et1.
+    + (* Each node of the spine is SMALLER than the application, and its three
+         subterms are each smaller than the node, so the walk down the spine
+         that the unannotated proof performed is no longer needed. *)
+      pose proof (decompose_app_size_tApp2 (mk_app_annot na sA sB t1 t2 t4) t3) as hs.
+      rw /mkApp /= in hs. rw E in hs. cbn in hs.
+      apply Forall_All in hs. eapply All_impl; tea.
+      intros x hx. rw /annot_size in hx.
+      repeat split; apply auxt; red; cbn; lia.
   - eapply X10; [|apply auxt; hnf; cbn; lia.. | ].
     repeat split; [| | |apply auxt; hnf; cbn; unfold predicate_size; lia].
     * unfold MR in auxt. simpl in auxt. revert auxt. unfold predicate_size.
       generalize (pparams p).
       fix auxt' 1.
-      destruct l; constructor. apply auxt. hnf; cbn; lia. apply auxt'. intros. apply auxt.
-      hnf in *; cbn in *. lia.
+      destruct l; constructor.
+      repeat split; apply auxt; hnf; cbn; unfold annot_size; lia.
+      apply auxt'. intros. apply auxt. hnf in *; cbn in *. lia.
     * unfold MR in auxt. simpl in auxt. revert auxt. unfold predicate_size.
       generalize (pindices p).
       fix auxt' 1.
-      destruct l; constructor. apply auxt. hnf; cbn; lia. apply auxt'. intros. apply auxt.
-      hnf in *; cbn in *. lia.
+      destruct l; constructor.
+      repeat split; apply auxt; hnf; cbn; unfold annot_size; lia.
+      apply auxt'. intros. apply auxt. hnf in *; cbn in *. lia.
     * eapply liftP_ctx_ind. intros. apply auxt. red. simpl. unfold predicate_size. lia.
     * rename brs into l.
       revert l auxt. unfold MR; cbn. unfold branch_size. fix auxt' 1.
@@ -346,6 +349,13 @@ Proof.
       + apply liftP_ctx_ind; intros. apply auxt; red; simpl; lia.
       + apply auxt'. intros. apply auxt.
       hnf in *; cbn in *. lia.
+  - eapply X11; [|apply auxt; hnf; cbn; lia].
+    unfold MR in auxt. simpl in auxt. revert auxt.
+    generalize params as pl.
+    fix auxt' 1.
+    destruct pl; constructor.
+    repeat split; apply auxt; hnf; cbn; unfold annot_size; lia.
+    apply auxt'. intros. apply auxt. hnf in *; cbn in *. lia.
   - eapply X12; [apply auxt; hnf; cbn; lia.. | ]. rename mfix into l.
     revert l auxt. unfold MR; cbn. fix auxt' 1.
     destruct l; constructor. split.
@@ -374,7 +384,7 @@ Defined.
 
 Lemma liftP_ctx (P : term -> Type) :
   (forall t, P t) ->
-  (forall ctx, All (ondecl P) ctx).
+  (forall ctx : context, All (ondecl P) ctx).
 Proof.
   induction ctx; simpl; constructor; auto.
   split.
@@ -446,8 +456,11 @@ Proof.
     unfold predicate_size; cbn.
     2:apply size_lift.
     f_equal; [|apply size_lift].
-    f_equal. cbn.
-    f_equal; apply list_size_map_hom; intros; symmetry; auto.
+    f_equal.
+    (* The two spines of the predicate are measured node by node. *)
+    f_equal; apply list_size_map_hom; intros; destruct x;
+      rw /annot_size /map_annot_k /=; rw !size_lift //.
+  - destruct x; rw /annot_size /map_annot_k /=; rw !size_lift //.
   - unfold mfixpoint_size.
     f_equal.
     apply list_size_map_hom. intros.
@@ -475,12 +488,20 @@ Qed.
 Definition onctx_rel (P : context -> term -> Type) (Γ Δ : context) :=
   All_local_env (on_local_decl (fun Δ => P (Γ ,,,  Δ))) Δ.
 
+(** An application node's codomain lives under the node's own binder, so a
+    context-indexed property reaches it in an extended context. *)
+Definition on_annot_ctx (P : context -> term -> Type) Γ (a : app_annot) :=
+  P Γ a.(aa_dom) ×
+  P (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) a.(aa_cod) ×
+  P Γ a.(aa_arg).
+
 Definition CasePredProp (P : context -> term -> Type) Γ (p : predicate term) :=
-  All (P Γ) p.(pparams) × onctx_rel P Γ (pcontext p) ×
-  P (Γ ,,, inst_case_context p.(pparams) p.(puinst) p.(pcontext)) p.(preturn).
+  All (on_annot_ctx P Γ) p.(pparams) × onctx_rel P Γ (pcontext p) ×
+  P (Γ ,,, inst_case_context (map aa_arg p.(pparams)) p.(puinst) p.(pcontext)) p.(preturn).
 
 Definition CaseBrsProp p P Γ (brs : list (branch term)) :=
-  All (fun x : branch term => onctx_rel P Γ (bcontext x) * P (Γ ,,, inst_case_context p.(pparams) p.(puinst)
+  All (fun x : branch term => onctx_rel P Γ (bcontext x) *
+    P (Γ ,,, inst_case_context (map aa_arg p.(pparams)) p.(puinst)
     x.(bcontext)) (bbody x)) brs.
 
 Lemma term_forall_ctx_list_ind :
@@ -489,11 +510,17 @@ Lemma term_forall_ctx_list_ind :
     (forall Γ (i : ident), P Γ (tVar i)) ->
     (forall Γ (n : nat) (l : list term), All (P Γ) l -> P Γ (tEvar n l)) ->
     (forall Γ s, P Γ (tSort s)) ->
-    (forall Γ (n : aname) (t : term), P Γ t -> forall t0 : term, P (vass n t :: Γ) t0 -> P Γ (tProd n t t0)) ->
-    (forall Γ (n : aname) (t : term), P Γ t -> forall t0 : term, P (vass n t :: Γ) t0 -> P Γ (tLambda n t t0)) ->
-    (forall Γ (n : aname) (t : term),
-        P Γ t -> forall t0 : term, P Γ t0 -> forall t1 : term, P (vdef n t t0 :: Γ) t1 -> P Γ (tLetIn n t t0 t1)) ->
-    (forall Γ (t u : term), P Γ t -> P Γ u -> P Γ (tApp t u)) ->
+    (forall Γ (n : aname) (sA sB : sort) (A : term), P Γ A -> forall B : term,
+        P (vass n sA A :: Γ) B -> P Γ (tProd n sA sB A B)) ->
+    (forall Γ (n : aname) (sA sB : sort) (A : term), P Γ A -> forall B : term,
+        P (vass n sA A :: Γ) B -> forall t : term, P (vass n sA A :: Γ) t ->
+        P Γ (tLambda n sA sB A B t)) ->
+    (forall Γ (n : aname) (sB : sort) (b : term),
+        P Γ b -> forall B : term, P Γ B -> forall t : term, P (vdef n sB b B :: Γ) t ->
+        forall T : term, P (vdef n sB b B :: Γ) T -> P Γ (tLetIn n sB b B t T)) ->
+    (forall Γ (n : aname) (sA sB : sort) (A : term), P Γ A -> forall B : term,
+        P (vass n sA A :: Γ) B -> forall f a : term, P Γ f -> P Γ a ->
+        P Γ (tApp n sA sB A B f a)) ->
     (forall Γ s (u : Instance.t), P Γ (tConst s u)) ->
     (forall Γ (i : inductive) (u : Instance.t), P Γ (tInd i u)) ->
     (forall Γ (i : inductive) (n : nat) (u : Instance.t), P Γ (tConstruct i n u)) ->
@@ -502,11 +529,12 @@ Lemma term_forall_ctx_list_ind :
         P Γ t ->
         CaseBrsProp p P Γ brs ->
         P Γ (tCase ci p t brs)) ->
-    (forall Γ (s : projection) (t : term), P Γ t -> P Γ (tProj s t)) ->
-    (forall Γ (m : mfixpoint term) (n : nat),
+    (forall Γ (s : projection) (u : Instance.t) (pars : list app_annot) (sp : sort)
+        (t : term), All (on_annot_ctx P Γ) pars -> P Γ t -> P Γ (tProj s u pars sp t)) ->
+    (forall Γ (m : mfixpoint) (n : nat),
         All_local_env (on_local_decl (fun Γ' t => P (Γ ,,, Γ') t)) (fix_context m) ->
         tFixProp (P Γ) (P (Γ ,,, fix_context m)) m -> P Γ (tFix m n)) ->
-    (forall Γ (m : mfixpoint term) (n : nat),
+    (forall Γ (m : mfixpoint) (n : nat),
         All_local_env (on_local_decl (fun Γ' t => P (Γ ,,, Γ') t)) (fix_context m) ->
         tFixProp (P Γ) (P (Γ ,,, fix_context m)) m -> P Γ (tCoFix m n)) ->
     (forall Γ p, tPrimProp (P Γ) p -> P Γ (tPrim p)) ->
@@ -529,7 +557,8 @@ Proof.
     rw list_size_rev /=. cbn.
     rw size_lift. unfold context_size in IHmfix.
     epose (list_size_mapi_rec_le (def_size size) (decl_size size) mfix
-                                 (fun (i : nat) (d : def term) => vass (dname d) ((lift0 i) (dtype d))) 1).
+                                 (fun (i : nat) (d : def sort term) =>
+                                    vass (dname d) (dsort d) ((lift0 i) (dtype d))) 1).
     forward l. intros. destruct x; cbn; rw size_lift. lia.
     unfold def_size, mfixpoint_size. lia. }
   assert (auxΓ : forall Γ Δ,
@@ -538,7 +567,7 @@ Proof.
   { move=> Γ Δ.
     induction Δ; cbn.
     - constructor.
-    - case: a => [na [b|] ty] /=;
+    - case: a => [na [b|] ty s] /=;
       rw {1}/decl_size /context_size /= => Hlt; constructor; auto.
       + eapply IHΔ => //. unfold context_size. lia.
       + split.
@@ -546,9 +575,9 @@ Proof.
         * apply aux => //. cbn. lia.
       + apply IHΔ => //; unfold context_size; lia.
       + split => //. apply aux => //. cbn. lia. }
-  assert (forall m, list_size (fun x : def term => size (dtype x)) m < S (mfixpoint_size size m)).
+  assert (forall m : mfixpoint, list_size (fun x => size (dtype x)) m < S (mfixpoint_size size m)).
   { clear. unfold mfixpoint_size, def_size. induction m. simpl. auto. simpl. lia. }
-  assert (forall m, list_size (fun x : def term => size (dbody x)) m < S (mfixpoint_size size m)).
+  assert (forall m : mfixpoint, list_size (fun x => size (dbody x)) m < S (mfixpoint_size size m)).
   { clear. unfold mfixpoint_size, def_size. induction m. simpl. auto. simpl. lia. }
 
   move aux at top. move auxl at top. move auxΓ at top.
@@ -562,8 +591,13 @@ Proof.
 
   - eapply X10; eauto.
     * red. split.
-      + eapply auxl; auto. simpl. unfold predicate_size, branch_size.
-        now change (fun x => size x) with size; lia.
+      (* The predicate's parameters are a spine, so each node contributes
+         three subterms and the codomain is reached one binder in. *)
+      + revert aux. simpl. unfold predicate_size.
+        generalize (pparams p).
+        fix auxa 1. destruct l; constructor.
+        repeat split; apply aux; cbn; unfold annot_size; lia.
+        apply auxa. intros. apply aux. cbn in *. lia.
       + split.
         ++ apply auxΓ. simpl. unfold predicate_size. lia.
         ++ eapply aux; auto. simpl. unfold predicate_size. lia.
@@ -579,6 +613,13 @@ Proof.
         eapply auxbr. unfold branch_size. lia.
       + eapply IHbrs. intros. apply auxΓ. simpl in *. lia.
         intros. apply auxbr. simpl. lia.
+  - eapply X11; [|eapply aux; simpl; lia].
+    revert aux. simpl.
+    generalize params as pl.
+    fix auxa 1. destruct pl; constructor.
+    repeat split; apply aux; cbn; unfold annot_size; lia.
+    apply auxa. intros. apply aux. cbn in *. lia.
+
   - eapply X12; try (apply aux; red; simpl; lia).
     apply auxΓ => //. simpl. specialize (H mfix). lia.
     red. apply All_pair. split; apply auxl; simpl; auto.
@@ -603,24 +644,27 @@ Lemma term_ind_size_app :
     (forall (i : ident), P (tVar i)) ->
     (forall (n : nat) (l : list term), All (P) l -> P (tEvar n l)) ->
     (forall s, P (tSort s)) ->
-    (forall (n : aname) (t : term), P t -> forall t0 : term, P t0 -> P (tProd n t t0)) ->
-    (forall (n : aname) (t : term), P t -> forall t0 : term, P t0 -> P (tLambda n t t0)) ->
-    (forall (n : aname) (t : term),
-        P t -> forall t0 : term, P t0 -> forall t1 : term, P t1 ->
-                                                   P (tLetIn n t t0 t1)) ->
-    (forall (t u : term),
-        (forall t', size t' < size (tApp t u) -> P t') ->
-        P t -> P u -> P (tApp t u)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        P (tProd n sA sB A B)) ->
+    (forall (n : aname) (sA sB : sort) (A : term), P A -> forall B : term, P B ->
+        forall t : term, P t -> P (tLambda n sA sB A B t)) ->
+    (forall (n : aname) (sB : sort) (b : term),
+        P b -> forall B : term, P B -> forall t : term, P t ->
+        forall T : term, P T -> P (tLetIn n sB b B t T)) ->
+    (forall (n : aname) (sA sB : sort) (A B f a : term),
+        (forall t', size t' < size (tApp n sA sB A B f a) -> P t') ->
+        P A -> P B -> P f -> P a -> P (tApp n sA sB A B f a)) ->
     (forall s (u : Instance.t), P (tConst s u)) ->
     (forall (i : inductive) (u : Instance.t), P (tInd i u)) ->
     (forall (i : inductive) (n : nat) (u : Instance.t), P (tConstruct i n u)) ->
     (forall (ci : case_info) (p : PCUICAst.predicate term) (c : term) (brs : list (branch term)),
         tCasePredProp P P p -> P c ->
         tCaseBrsProp P brs -> P (tCase ci p c brs)) ->
-    (forall (s : projection) (t : term), P t -> P (tProj s t)) ->
-    (forall (m : mfixpoint term) (n : nat),
+    (forall (s : projection) (u : Instance.t) (pars : list app_annot) (sp : sort)
+        (t : term), All (on_annot P) pars -> P t -> P (tProj s u pars sp t)) ->
+    (forall (m : mfixpoint) (n : nat),
         tFixProp P P m -> P (tFix m n)) ->
-    (forall (m : mfixpoint term) (n : nat),
+    (forall (m : mfixpoint) (n : nat),
         tFixProp (P) P m -> P (tCoFix m n)) ->
     (forall p, tPrimProp P p -> P (tPrim p)) ->
     forall (t : term), P t.
@@ -631,9 +675,9 @@ Proof.
   assert (auxl : forall {A} (l : list A) (f : A -> term), list_size (fun x => size (f x)) l < size pr1 ->
                                                             All (fun x => P (f x)) l).
   { induction l; constructor. eapply aux. red. simpl in H. lia. apply IHl. simpl in H. lia. }
-  assert (forall m, list_size (fun x : def term => size (dtype x)) m < S (mfixpoint_size size m)).
+  assert (forall m : mfixpoint, list_size (fun x => size (dtype x)) m < S (mfixpoint_size size m)).
   { clear. unfold mfixpoint_size, def_size. induction m. simpl. auto. simpl. lia. }
-  assert (forall m, list_size (fun x : def term => size (dbody x)) m < S (mfixpoint_size size m)).
+  assert (forall m : mfixpoint, list_size (fun x => size (dbody x)) m < S (mfixpoint_size size m)).
   { clear. unfold mfixpoint_size, def_size. induction m. simpl. auto. simpl. lia. }
 
   move aux at top. move auxl at top.
@@ -648,15 +692,15 @@ Proof.
     repeat split.
     + revert aux; simpl; unfold predicate_size.
       induction (pparams hh0); constructor; auto.
-      apply aux. simpl. lia.
+      repeat split; apply aux; simpl; unfold annot_size; lia.
       apply IHl; intros. apply aux; simpl; lia.
     + revert aux; simpl; unfold predicate_size.
       induction (pindices hh0); constructor; auto.
-      apply aux. simpl. lia.
+      repeat split; apply aux; simpl; unfold annot_size; lia.
       apply IHl; intros. apply aux; simpl; lia.
     + revert aux; simpl; unfold predicate_size.
       induction (pcontext hh0); constructor; auto.
-      destruct a as [na [b|] ty]; constructor; simpl;
+      destruct a as [na [b|] ty s]; constructor; simpl;
       try (apply aux; cbn; lia). exact tt.
       apply IHl; intros. apply aux; simpl; lia.
     + apply aux; simpl. unfold predicate_size. lia.
@@ -667,11 +711,18 @@ Proof.
       revert aux. unfold branch_size.
       induction (bcontext a); split; try constructor; auto.
       apply aux. lia.
-      destruct a0 as [na [b|] ty]; constructor; simpl;
+      destruct a0 as [na [b|] ty s]; constructor; simpl;
       try (apply aux; cbn; lia). exact tt.
       apply IHl; intros. apply aux; simpl; lia.
       apply aux. lia.
       apply IHhh1. intros. apply aux. lia.
+
+  * eapply X11; [|apply aux; simpl; lia].
+    clear auxl. revert aux; simpl.
+    generalize hh1 as pl.
+    fix auxa 1. destruct pl; constructor.
+    repeat split; apply aux; simpl; unfold annot_size; lia.
+    apply auxa. intros. apply aux. simpl in *. lia.
 
   * eapply X12; try (apply aux; red; simpl; lia).
     red. apply All_pair. split; apply auxl; simpl; auto.

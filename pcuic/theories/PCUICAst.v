@@ -37,6 +37,7 @@ Abbreviation length_of t := ltac:(let lemma := constr:(PCUICAst.len t) in exact 
 (** The annotation of ONE application node.  It is parameterised by [term] so
     that it can be used INSIDE [term], in the predicate's two spines, and it is
     instantiated as [app_annot] below. *)
+#[local] Set Primitive Projections.
 Record app_annot_ {term} := mk_app_annot {
   aa_name : aname ;
   aa_sdom : sort ;
@@ -44,6 +45,7 @@ Record app_annot_ {term} := mk_app_annot {
   aa_dom : term ;
   aa_cod : term ;
   aa_arg : term }.
+#[local] Unset Primitive Projections.
 Derive NoConfusion for app_annot_.
 Arguments app_annot_ : clear implicits.
 Arguments mk_app_annot {_}.
@@ -306,12 +308,15 @@ Abbreviation tString s := (tPrim (_; primStringModel s)) (only parsing).
     the shape change the annotation forces on every spine lemma. *)
 Abbreviation app_annot := (app_annot_ term).
 
+(** One application node, built from its annotation.  Every spine lemma in the
+    tree speaks through this rather than through the seven-field constructor. *)
+Definition mkApp (u : app_annot) (t : term) : term :=
+  tApp u.(aa_name) u.(aa_sdom) u.(aa_scod) u.(aa_dom) u.(aa_cod) t u.(aa_arg).
+
 Fixpoint mkApps t us :=
   match us with
   | nil => t
-  | u :: us =>
-      mkApps (tApp u.(aa_name) u.(aa_sdom) u.(aa_scod) u.(aa_dom) u.(aa_cod)
-                t u.(aa_arg)) us
+  | u :: us => mkApps (mkApp u t) us
   end.
 
 Definition isApp t :=
@@ -596,6 +601,7 @@ Module PCUICTerm <: Term.
 
   Definition term := term.
   Definition app_annot := app_annot.
+  Definition mk_app_annot := @mk_app_annot term.
   Definition aa_arg := @aa_arg term.
   Definition map_annot_k := @map_annot_k term term.
   Definition test_annot_k := @test_annot_k term.

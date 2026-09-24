@@ -1433,27 +1433,28 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (* Constructor conclusion shape: the inductives type applied to variables for
        the (non-let) parameters
        followed by the indices *)
-    (* The parameter half of the spine is STORED on the constructor, because
-       each of its nodes is annotated with a product of the inductive's arity,
-       which [to_extended_list_k] does not see.  [cstr_param_spine_args] below
-       is what pins its arguments to that list. *)
-    Definition cstr_concl mdecl i cdecl :=
+    (* The spine's annotations are COMPUTED from the inductive's own
+       telescope: [to_extended_list_k] and [cstr_indices] are plain terms, and
+       [app_spine] reads each node's product off [ind_params ,,, ind_indices],
+       which [ind_arity_eq] says is the telescope of [ind_type].  The
+       telescope needs no lifting into the constructor's context because an
+       arity is typed in the empty context. *)
+    Definition cstr_concl mdecl i idecl cdecl :=
       (mkApps (cstr_concl_head mdecl i cdecl)
-        (cstr_param_spine cdecl ++ cstr_indices cdecl)).
+        (app_spine (mdecl.(ind_params) ,,, idecl.(ind_indices))
+           (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort))
+           (to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|
+            ++ cstr_indices cdecl))).
 
     Record on_constructor Σ mdecl i idecl ind_indices cdecl cunivs := {
       (* cdecl.1 fresh ?? *)
       cstr_args_length : context_assumptions (cstr_args cdecl) = cstr_arity cdecl;
 
-      cstr_param_spine_args :
-        map aa_arg (cstr_param_spine cdecl)
-        = to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|;
-
       cstr_eq : cstr_type cdecl =
        it_mkProd_or_LetIn mdecl.(ind_params)
          (it_sort_of_prod (cstr_args cdecl) idecl.(ind_sort))
         (it_mkProd_or_LetIn (cstr_args cdecl) idecl.(ind_sort)
-          (cstr_concl mdecl i cdecl));
+          (cstr_concl mdecl i idecl cdecl));
       (* The type of the constructor canonically has this shape: parameters, real
         arguments ending with a reference to the inductive applied to the
         (non-lets) parameters and arguments *)
@@ -1464,7 +1465,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                       cdecl.(cstr_args) cunivs;
       on_cindices :
         ctx_inst (fun Γ t T => P Σ Γ (TermTyp t T)) (arities_context mdecl.(ind_bodies) ,,, mdecl.(ind_params) ,,, cdecl.(cstr_args))
-                      (map aa_arg cdecl.(cstr_indices))
+                      cdecl.(cstr_indices)
                       (List.rev (lift_context #|cdecl.(cstr_args)| 0 ind_indices));
 
       on_ctype_positive : (* The constructor type is positive *)
@@ -1495,10 +1496,14 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           (* [proj_type] lives in [record value, ind_params], so the record
              value is [tRel 0] and the parameters are [tRel 1 .. tRel npars].
              An annotated [tProj] records the instance and the parameters of
-             the scrutinee's type, which are exactly those. *)
+             the scrutinee's type, which are exactly those; the annotations of
+             that spine are read off the inductive's own telescope. *)
+          let params := app_spine (mdecl.(ind_params) ,,, idecl.(ind_indices))
+                          (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort))
+                          (to_extended_list_k mdecl.(ind_params) 1) in
           p.(proj_type) = subst (inds mind (Instance.of_level_instance u) mdecl.(ind_bodies)) (S (ind_npars mdecl))
             (subst (projs ind mdecl.(ind_npars) (Instance.of_level_instance u)
-                      idecl.(ind_param_spine) (map proj_sort idecl.(ind_projs)) k) 0
+                      params (map proj_sort idecl.(ind_projs)) k) 0
               (lift 1 k (decl_type decl)));
         on_proj_relevance : p.(proj_relevance) = decl.(decl_name).(binder_relevance) }.
 
@@ -1521,10 +1526,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
         on_projs_all : #|idecl.(ind_projs)| = context_assumptions (cstr_args cdecl);
         (** There are as many projections as (non-let) constructor arguments *)
-
-        (* The stored spine is the one [to_extended_list_k] would produce. *)
-        on_projs_param_spine :
-          map aa_arg idecl.(ind_param_spine) = to_extended_list_k mdecl.(ind_params) 1;
 
         on_projs : Alli (on_projection mdecl idecl mind i cdecl) 0 idecl.(ind_projs) }.
 

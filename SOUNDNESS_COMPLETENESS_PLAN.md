@@ -273,20 +273,33 @@ and an `app_annot` parameter, so `mkApps : term -> list app_annot -> term`.
 thread it, with `sort_of_prod_or_LetIn` and `it_sort_of_prod` computing the
 result's sort, and `it_mkProd_or_LetIn_app` is restated in terms of both.
 `it_mkLambda_or_LetIn` threads the body's type as well as its sort.
-`All_decls` and `All_decls_alpha` take a relation on sorts. The seven spec
+`All_decls` and `All_decls_alpha` take a relation on sorts. The spec
 consequences are recorded in [`TO_REVIEW.md`](TO_REVIEW.md).
 
 `EnvironmentTyping.v`, `EnvironmentReflect.v` and `EnvMap.v` are ported, and
 all 25 files of `common` compile. `cstr_eq` and `ind_arity_eq` carry the sorts
 the folds now take, `ind_type_sort_eq` ties `ind_type_sort` to them,
-`ctx_inst` reads the arguments of the stored spine through `aa_arg`, and
-`on_proj` hands `projs` the instance and `to_extended_list_k ind_params 1`,
-which are the scrutinee's instance and parameters as `proj_type` sees them.
+`ctx_inst` reads `cstr_indices` directly, and `on_proj` hands `projs` the
+instance and the spine `app_spine` builds over `to_extended_list_k ind_params
+1`, which are the scrutinee's instance and parameters as `proj_type` sees
+them.
 
 `PCUICAst.v` carries the spike's syntax change, with `destArity`, the
 annotation operations and the `PCUICTerm` instantiation ported on top of it.
-The rest of `pcuic`, 160 files, is not started, and `mkApps` is where its size
-is: 1657 occurrences in 100 files, against 426 of `tApp` in 72.
+
+The first eleven files of `pcuic` compile: `PCUICAst.v`, `PCUICMonadAst.v`,
+the six files of `utils`, and `Syntax/PCUICCases.v`, `Syntax/PCUICInduction.v`
+and `Syntax/PCUICDepth.v`. The rest, about 150 files, is not started, and
+`mkApps` is where its size is: 1657 occurrences in 100 files, against 426 of
+`tApp` in 72.
+
+Two shapes recur in what is done so far and are worth expecting. Where a proof
+recursed on the function of an application it now recurses on the SIXTH
+argument of `tApp`, so the induction hypothesis to use moves from the first
+term argument to the third. And where `noconf` or `inversion` takes an
+application node apart, the two annotations come back field by field and have
+to be put together again, which goes through because `app_annot_` is a
+primitive record.
 
 ### A third structural blocker, found 2026-09-24
 
@@ -307,13 +320,15 @@ which is a `list term` field of `constructor_body`, carries an annotation.
 fields the generic functor cannot even project, since the `Term` signature
 declares `app_annot` abstractly.
 
-There are two ways out and they should not be mixed.
+There were two ways out, and the choice was made twice. Storing the
+annotations in the declarations was tried first and has been REVERSED; the
+spines are computed. The record of both is worth keeping, because the reason
+the first answer was wrong is a distinction that recurs.
 
-*Compute the annotations.* Add `mkApps_ty T f args`, applying `f`, whose type
-is `T`, to `args`, reading each node's annotation off `T`'s product chain, and
-expose it in the `Term` signature. The obstacle is that the chain contains
-`tLetIn` for let-parameters, which the walk has to zeta-reduce, so the
-recursion is not structural in `T` and needs fuel or a well-founded measure.
+*Compute the annotations.* The first attempt at computing read each node's
+annotation off the head's TYPE, walking its product chain. That does not work:
+the chain contains `tLetIn` for let-parameters, so the walk has to
+zeta-reduce and the recursion is not structural in the type.
 
 *Store the annotations.* Make `cstr_indices` a `list app_annot` and let the
 declaration carry the annotated spine, with `cstr_eq` relating it to
@@ -322,17 +337,35 @@ functor only needs `aa_arg : app_annot -> term` in the `Term` signature to
 state closedness of the arguments. The cost is that every producer of a
 `constructor_body` now produces annotations.
 
-The second was chosen, and it is done. `cstr_indices` is a `list app_annot`,
-and `constructor_body` gains `cstr_param_spine`, also a `list app_annot`, for
-the parameter half of the conclusion: `to_extended_list_k` produces `tRel`s,
-and the annotation of each of those nodes is a product of the inductive's
-arity, which the constructor does not otherwise see. `cstr_param_spine_args`
-pins its arguments to `to_extended_list_k mdecl.(ind_params) #|cstr_args|`.
-The `Term` signature gains `aa_arg`, `map_annot_k`, `test_annot_k` and
-`subst_instance_annot`, which is all the generic functor needs: it never
-builds an annotation, it projects, moves and tests one. `map_annot_k` and
-`test_annot_k` take a de Bruijn depth because the codomain of an application
-node lives under one binder while its domain and argument do not.
+Storing was chosen first, and then abandoned, because it cannot cover every
+spine: `case_branch_type_gen` applies the predicate `ptm` to the indices and
+the constructor application, and `ptm` is a parameter of that definition
+rather than a field of anything in the global environment. A builder was
+needed anyway, so the stored spines went.
+
+What computes is `app_spine \Gamma s T args`, in `Environment.v`: it
+annotates the application of a head of type `it_mkProd_or_LetIn \Gamma s T` to
+`args` by walking the TELESCOPE, outermost declaration first, carrying the
+arguments taken so far. A let declaration consumes no argument and puts its
+body into that substitution, which is the zeta step, and the recursion stays
+structural in the telescope. Walking a context is not walking a type, and that
+is the whole difference: the context is given, so the zeta steps are
+substitutions rather than a descent through an unknown term.
+
+`cstr_indices` is a `list term` again, `cstr_param_spine` and
+`ind_param_spine` are gone, and `cstr_concl` reads its annotations off
+`ind_params ,,, ind_indices`, which `ind_arity_eq` says is the telescope of
+`ind_type`; no lifting is needed there because an arity is typed in the empty
+context. The `Term` signature carries `mk_app_annot` beside `aa_arg`,
+`map_annot_k`, `test_annot_k` and `subst_instance_annot`, since the functor
+now builds annotations as well as projecting, moving and testing them.
+`map_annot_k` and `test_annot_k` take a de Bruijn depth because the codomain
+of an application node lives under one binder while its domain and argument do
+not.
+
+The rule to apply when a new spine appears: if the telescope is available as a
+context, compute it; store only what a typing rule's node must carry, which is
+what the criterion below fixes.
 
 ### The criterion that fixes the shape, settled 2026-09-24
 

@@ -21,15 +21,16 @@ End lookups.
 Section fresh.
   Context (Σ : global_env_ext).
 
-  Fixpoint decompose_lam (t : term) (n : nat) : (list aname) * (list term) * term :=
+  (** As for [decompose_prod], the binders of a lambda chain form a CONTEXT:
+      a [tLambda] carries the sort of its domain. *)
+  Fixpoint decompose_lam (t : term) (n : nat) : context * term :=
     match n with
-    | 0 => ([], [], t)
+    | 0 => ([], t)
     | S n =>
       match t with
-      | tLambda na A B => let (nAs, B) := decompose_lam B n in
-                          let (ns, As) := nAs in
-                          (na :: ns, A :: As, B)
-      | _ => ([], [], t)
+      | tLambda na sA _ A _ B => let (ctx, B) := decompose_lam B n in
+                                 (vass na sA A :: ctx, B)
+      | _ => ([], t)
       end
     end.
 
@@ -40,10 +41,10 @@ Section fresh.
     match t with
     | tRel _ | tVar _ | tEvar _ _ => "H"
     | tSort s => "X"
-    | tProd na b t => "f"
-    | tLambda na b t => "f"
-    | tLetIn na b _ t' => name_from_term t'
-    | tApp f _ => name_from_term f
+    | tProd na _ _ b t => "f"
+    | tLambda na _ _ b c t => "f"
+    | tLetIn na _ b _ t' _ => name_from_term t'
+    | tApp _ _ _ _ _ f _ => name_from_term f
     | tConst c u => "x"
     | tInd (mkInd i k) u =>
       match lookup_ind_decl Σ i k with
@@ -80,7 +81,8 @@ Section fresh.
   Definition rename_decl (na : aname) (decl : context_decl) : context_decl :=
     {| decl_name := na;
         decl_type := decl_type decl;
-        decl_body := decl_body decl |}.
+        decl_body := decl_body decl;
+        decl_sort := decl_sort decl |}.
 
   (* Definition build_return_context
               (ind : inductive)
@@ -128,11 +130,11 @@ Module PrintTermTree.
     Section Aux.
       Context (print_term : list ident -> bool -> bool -> term -> t).
 
-      Definition print_def {A} (f : A -> t) (g : A -> t) (def : def A) :=
+      Definition print_def {S A} (f : A -> t) (g : A -> t) (def : def S A) :=
         string_of_name (binder_name (dname def)) ^ " { struct " ^ show (rarg def) ^ " }" ^
                     " : " ^ f (dtype def) ^ " := " ^ nl ^ g (dbody def).
 
-      Definition print_defs Γ (defs : mfixpoint term) :=
+      Definition print_defs Γ (defs : mfixpoint) :=
         let ctx' := fix_context defs in
         print_list (print_def (print_term Γ true false) (print_term (fresh_names Σ Γ ctx') true false))
               (nl ^ " with ") defs.
@@ -160,7 +162,7 @@ Module PrintTermTree.
           end
         end.
 
-      Fixpoint print_context_names Γ Δ :=
+      Fixpoint print_context_names Γ (Δ : context) :=
         match Δ with
         | [] => (Γ, "" : t)
         | d :: decls =>
@@ -186,21 +188,23 @@ Module PrintTermTree.
     | tVar n => "Var(" ^ n ^ ")"
     | tEvar ev args => "Evar(" ^ string_of_nat ev ^ "[]" (* TODO *)  ^ ")"
     | tSort s => string_of_sort s
-    | tProd na dom codom =>
+    | tProd na _ _ dom codom =>
       let na' := fresh_name Σ Γ na.(binder_name) (Some dom) in
       parens top
             ("∀ " ^ na' ^ " : " ^
                       print_term Γ true false dom ^ ", " ^ print_term (na':: Γ) true false codom)
-    | tLambda na dom body =>
+    | tLambda na _ _ dom _ body =>
       let na' := fresh_name Σ Γ na.(binder_name) (Some dom) in
         parens top ("fun " ^ na' ^ " : " ^ print_term Γ true false dom
                   ^ " => " ^ print_term (na':: Γ) true false body)
-    | tLetIn na def dom body =>
+    | tLetIn na _ def dom body _ =>
       let na' := fresh_name Σ Γ na.(binder_name) (Some dom) in
       parens top ("let" ^ na' ^ " : " ^ print_term Γ true false dom ^
                         " := " ^ print_term Γ true false def ^ " in " ^ nl ^
                         print_term (na' :: Γ) true false body)
-    | tApp f l =>
+    (* The annotation of an application node is not printed: it is determined
+       up to conversion by the function's type and would only add noise. *)
+    | tApp _ _ _ _ _ f l =>
       parens (top || inapp) (print_term Γ false true f ^ " " ^ print_term Γ false false l)
     | tConst c u => string_of_kername c ^ print_universe_instance u
     | tInd (mkInd i k) u =>
@@ -252,7 +256,7 @@ Module PrintTermTree.
               ^ string_of_predicate string_of_term p ^ "," ^
               string_of_list (pretty_string_of_branch string_of_term) brs ^ ")"
       end
-    | tProj p c =>
+    | tProj p _ _ _ c =>
       match lookup_projection Σ p with
       | Some (mdecl, idecl, cdecl, pdecl) =>
         print_term Γ false false c ^ ".(" ^ pdecl.(proj_name) ^ ")"

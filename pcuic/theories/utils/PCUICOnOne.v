@@ -45,6 +45,7 @@ Arguments OnOne2 {A} P%_type l l'.
 Definition set_pcontext (p : predicate term) (pctx' : context) : predicate term :=
   {| pparams := p.(pparams);
       pindices := p.(pindices);
+      psort := p.(psort);
       puinst := p.(puinst);
       pcontext := pctx';
       preturn := p.(preturn) |}.
@@ -56,6 +57,7 @@ Definition set_pcontext_two {p x} x' :
 Definition set_preturn (p : predicate term) (pret' : term) : predicate term :=
   {| pparams := p.(pparams);
       pindices := p.(pindices);
+      psort := p.(psort);
       puinst := p.(puinst);
       pcontext := p.(pcontext);
       preturn := pret' |}.
@@ -63,9 +65,10 @@ Definition set_preturn (p : predicate term) (pret' : term) : predicate term :=
 Definition set_preturn_two {p} pret pret' : set_preturn (set_preturn p pret') pret = set_preturn p pret :=
   eq_refl.
 
-Definition set_pparams (p : predicate term) (pars' : list term) : predicate term :=
+Definition set_pparams (p : predicate term) (pars' : list app_annot) : predicate term :=
   {| pparams := pars';
      pindices := p.(pindices);
+     psort := p.(psort);
      puinst := p.(puinst);
      pcontext := p.(pcontext);
      preturn := p.(preturn) |}.
@@ -73,22 +76,26 @@ Definition set_pparams (p : predicate term) (pars' : list term) : predicate term
 Definition set_pparams_two {p pars} pars' : set_pparams (set_pparams p pars') pars = set_pparams p pars :=
   eq_refl.
 
-Definition map_decl_na (f : aname -> aname) (g : term -> term) d :=
+Definition map_decl_na (f : aname -> aname) (g : term -> term) (d : context_decl) :=
   {| decl_name := f (decl_name d);
      decl_body := option_map g (decl_body d);
-     decl_type := g (decl_type d) |}.
+     decl_type := g (decl_type d);
+     decl_sort := decl_sort d |}.
 
 (** We do not allow alpha-conversion and P applies to only one of the
   fields in the context declaration. Used to define one-step context reduction. *)
+(** A declaration's SORT is unchanged: reducing the declared type does not
+    change the sort it was declared at, and the relation is used to define
+    one-step context reduction. *)
 Definition on_one_decl (P : term -> term -> Type)
   (d : context_decl) (d' : context_decl) : Type :=
   match d, d' with
-  | {| decl_name := na; decl_body := None; decl_type := ty |},
-    {| decl_name := na'; decl_body := None; decl_type := ty' |} =>
-      na = na' × P ty ty'
-  | {| decl_name := na; decl_body := Some b; decl_type := ty |},
-    {| decl_name := na'; decl_body := Some b'; decl_type := ty' |} =>
-      na = na' ×
+  | {| decl_name := na; decl_body := None; decl_type := ty; decl_sort := s |},
+    {| decl_name := na'; decl_body := None; decl_type := ty'; decl_sort := s' |} =>
+      na = na' × s = s' × P ty ty'
+  | {| decl_name := na; decl_body := Some b; decl_type := ty; decl_sort := s |},
+    {| decl_name := na'; decl_body := Some b'; decl_type := ty'; decl_sort := s' |} =>
+      na = na' × s = s' ×
       ((P ty ty' × b = b') +
         (P b b' × ty = ty'))
   | _, _ => False
@@ -101,7 +108,7 @@ Lemma on_one_decl_impl (P Q : term -> term -> Type) :
   inclusion (on_one_decl P) (on_one_decl Q).
 Proof.
   intros HP x y.
-  destruct x as [na [b|] ty], y as [na' [b'|] ty']; simpl; firstorder auto.
+  destruct x as [na [b|] ty s], y as [na' [b'|] ty' s']; simpl; firstorder auto.
 Qed.
 
 Lemma on_one_decl_map_na (P : context -> term -> term -> Type) f g :
@@ -110,7 +117,7 @@ Lemma on_one_decl_map_na (P : context -> term -> term -> Type) f g :
     (on_Trel (on_one_decl (P (map (map_decl_na f g) Γ))) (map_decl_na f g)).
 Proof.
   intros Γ x y.
-  destruct x as [na [b|] ty], y as [na' [b'|] ty']; simpl in *; firstorder auto; subst; simpl;
+  destruct x as [na [b|] ty s], y as [na' [b'|] ty' s']; simpl in *; firstorder auto; subst; simpl;
     auto.
 Qed.
 
@@ -120,7 +127,7 @@ Lemma on_one_decl_map (P : context -> term -> term -> Type) f :
     (on_Trel (on_one_decl (P (map (map_decl f) Γ))) (map_decl f)).
 Proof.
   intros Γ x y.
-  destruct x as [na [b|] ty], y as [na' [b'|] ty']; simpl in *; firstorder auto; subst; simpl;
+  destruct x as [na [b|] ty s], y as [na' [b'|] ty' s']; simpl in *; firstorder auto; subst; simpl;
     auto.
 Qed.
 
@@ -130,7 +137,7 @@ Lemma on_one_decl_mapi_context (P : context -> term -> term -> Type) f :
     (on_Trel (on_one_decl (P (mapi_context f Γ))) (map_decl (f #|Γ|))).
 Proof.
   intros Γ x y.
-  destruct x as [na [b|] ty], y as [na' [b'|] ty']; simpl in *; firstorder auto; subst; simpl;
+  destruct x as [na [b|] ty s], y as [na' [b'|] ty' s']; simpl in *; firstorder auto; subst; simpl;
     auto.
 Qed.
 
@@ -141,19 +148,19 @@ Lemma on_one_decl_test_impl (P Q : term -> term -> Type) (p : term -> bool) :
     (forall x y, p x -> P x y -> Q x y) ->
     on_one_decl Q d d'.
 Proof.
-  intros [na [b|] ty] [na' [b'|] ty'] ond []%andb_and; simpl; firstorder auto.
+  intros [na [b|] ty s] [na' [b'|] ty' s'] ond []%andb_and; simpl; firstorder auto.
 Qed.
 
 Section OnOne_local_2.
   Context (P : forall (Γ : context), context_decl -> context_decl -> Type).
 
   Inductive OnOne2_local_env : context -> context -> Type :=
-  | onone2_localenv_cons_abs Γ na na' t t' :
-      P Γ (vass na t) (vass na' t') ->
-      OnOne2_local_env (Γ ,, vass na t) (Γ ,, vass na' t')
-  | onone2_localenv_def Γ na na' b b' t t' :
-      P Γ (vdef na b t) (vdef na' b' t') ->
-      OnOne2_local_env (Γ ,, vdef na b t) (Γ ,, vdef na' b' t')
+  | onone2_localenv_cons_abs Γ na na' s s' t t' :
+      P Γ (vass na s t) (vass na' s' t') ->
+      OnOne2_local_env (Γ ,, vass na s t) (Γ ,, vass na' s' t')
+  | onone2_localenv_def Γ na na' s s' b b' t t' :
+      P Γ (vdef na s b t) (vdef na' s' b' t') ->
+      OnOne2_local_env (Γ ,, vdef na s b t) (Γ ,, vdef na' s' b' t')
   | onone2_localenv_cons_tl Γ Γ' d :
       OnOne2_local_env Γ Γ' ->
       OnOne2_local_env (Γ ,, d) (Γ' ,, d).
@@ -204,13 +211,13 @@ Proof.
   rw -(length_of X). now constructor.
 Qed.
 
-Lemma test_context_k_impl {p q : nat -> term -> bool} {k k'} {ctx} :
+Lemma test_context_k_impl {p q : nat -> term -> bool} {k k'} {ctx : context} :
   (forall n t, p n t -> q n t) ->
   k = k' ->
   test_context_k p k ctx -> test_context_k q k' ctx.
 Proof.
   intros Hfg <-.
-  induction ctx as [|[na [b|] ty] ctx]; simpl; auto;
+  induction ctx as [|[na [b|] ty s] ctx]; simpl; auto;
   move/andb_and=> [testp testd]; rw (IHctx testp);
   eapply test_decl_impl; tea; eauto.
 Qed.
@@ -251,7 +258,7 @@ Lemma on_one_decl_test_decl (P : term -> term -> Type)
 Proof.
   intros Hp.
   unfold test_decl.
-  destruct d as [na [b|] ty], d' as [na' [b'|] ty']; simpl in * => //;
+  destruct d as [na [b|] ty s], d' as [na' [b'|] ty' s']; simpl in * => //;
    intuition auto; rtoProp;
     subst; simpl; intuition eauto.
 Qed.

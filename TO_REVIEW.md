@@ -3,7 +3,7 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
-**2026-09-24: the annotated syntax forces seven changes to the spec.**
+**2026-09-24: the annotated syntax forces eight changes to the spec.**
 Branch `annotated-syntax-port` carries out the full annotation of section 1b
 of [`SOUNDNESS_COMPLETENESS_PLAN.md`](SOUNDNESS_COMPLETENESS_PLAN.md). Each
 item below is forced by the annotation rather than chosen, and each is listed
@@ -46,13 +46,6 @@ type's sort, since an annotated `tLambda` records its codomain.
 instance and the parameter list of the scrutinee's type, because an annotated
 `tProj` records both.
 
-*Constructors store their conclusion spine.* `cstr_indices` is a
-`list app_annot`, and `constructor_body` gains `cstr_param_spine` for the
-parameter half of the conclusion, with `cstr_param_spine_args` pinning its
-arguments to `to_extended_list_k mdecl.(ind_params) #|cstr_args|`. Storing was
-chosen over computing the annotations from the arity: a walk down that arity
-has to zeta-reduce the let-parameters, so it is not structural and would need
-fuel, and storing is what `tProj` and `tCase` already do.
 
 *The application rule loses its paranoid premise.* `type_App` stops asking for
 `Σ ;;; Γ |- tProd na A B : tSort s` and asks instead for the two premises that
@@ -71,6 +64,39 @@ type their scrutinees at `mkApps (tInd ...) args`, the projection's parameter
 list and the predicate's `pparams` and `pindices` are all `list app_annot`, and
 `app_annot` moves ahead of `term`, parameterised by it, so that the predicate's
 spines can live inside `term`.
+
+*Spines are COMPUTED from the context they walk, and no declaration stores
+one.* `app_spine \Gamma s T args` in `Environment.v` annotates the application
+of a head of type `it_mkProd_or_LetIn \Gamma s T` to `args`. It recurses on
+the telescope, outermost declaration first, carrying the arguments taken so
+far; a let declaration consumes no argument and puts its body into that
+substitution, which is the zeta step. The recursion is structural, so it needs
+no fuel. This REVERSES the earlier decision to store `cstr_param_spine`,
+`ind_param_spine` and the annotation of `cstr_indices`, and the reason is that
+storage cannot cover every case: `case_branch_type_gen` applies the predicate
+`ptm` to the indices and the constructor application, and `ptm` is a parameter
+of that definition rather than a field of anything in the global environment.
+Keeping storage would have meant putting those spines on the `tCase` node,
+which the criterion below does not ask for, since a node carries what its
+typing RULE speaks about and a branch type is a definition, not a rule.
+
+The rule to apply when a new spine appears is therefore: if the telescope is
+available as a context, compute; store only what a typing rule's node must
+carry. The earlier argument that computing needs fuel is about walking a TYPE
+past a `tLetIn`, and does not apply to walking a CONTEXT.
+
+`cstr_concl` now reads its annotations off `ind_params ,,, ind_indices`, which
+`ind_arity_eq` says is the telescope of `ind_type`, and needs no lifting into
+the constructor's context because an arity is typed in the empty context.
+`case_branch_type_gen` gains the predicate's sort and its binder names, since
+`ptm`'s type is `it_mkProd_or_LetIn pctx (Sort.super psort) (tSort psort)` and
+the annotations have to name the same binders `ptm` abstracts over.
+
+A related choice, forced rather than open: `on_one_decl`, the one-step
+context reduction of `PCUICOnOne.v`, requires the two declarations to carry
+the SAME sort. Reducing a declared type does not change the sort it was
+declared at, and leaving the sorts unrelated would let a context step change
+data that no reduction produces.
 
 The open question in all of this is `ind_type_sort`: it duplicates data that
 `ind_arity_eq` already determines, and the alternative is to pass the mutual

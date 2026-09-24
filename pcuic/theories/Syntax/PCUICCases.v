@@ -33,15 +33,23 @@ Proof.
   - now rw length_app /= Nat.add_1_r IHl mapi_rec_app /= rev_app_distr /= Nat.add_0_r.
 Qed.
 
+(** [to_extended_list] produces bare [tRel]s, so the spine's annotations are
+    computed by [app_spine] from the inductive's OWN telescope, which
+    [ind_arity_eq] says is the telescope of [ind_type].  The arguments come
+    from the smashed telescope instead, which is why walking [ind_type] would
+    not do: [app_spine] zeta-reduces the let-parameters as it goes. *)
 Definition ind_predicate_context ind mdecl idecl : context :=
   let ictx := (expand_lets_ctx mdecl.(ind_params) idecl.(ind_indices)) in
   let indty := mkApps (tInd ind (abstract_instance mdecl.(ind_universes)))
-    (to_extended_list (smash_context [] mdecl.(ind_params) ,,, ictx)) in
+    (app_spine (mdecl.(ind_params) ,,, idecl.(ind_indices))
+       (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort))
+       (to_extended_list (smash_context [] mdecl.(ind_params) ,,, ictx))) in
   let inddecl :=
     {| decl_name :=
       {| binder_name := nNamed (ind_name idecl); binder_relevance := idecl.(ind_relevance) |};
        decl_body := None;
-       decl_type := indty |}
+       decl_type := indty;
+       decl_sort := idecl.(ind_sort) |}
   in (inddecl :: ictx).
 
 Lemma ind_predicate_context_length ind mdecl idecl :
@@ -66,15 +74,17 @@ Proof. rw /inst_case_context. now len. Qed.
 #[global]
 Hint Rewrite inst_case_context_assumptions : len.
 
+(** The predicate's parameters are a SPINE, so the substitution they build is
+    read off through [aa_arg]. *)
 Definition inst_case_predicate_context (p : predicate term) :=
-  inst_case_context p.(pparams) p.(puinst) p.(pcontext).
+  inst_case_context (map aa_arg p.(pparams)) p.(puinst) p.(pcontext).
 
 Lemma inst_case_predicate_context_length p :
   #|inst_case_predicate_context p| = #|p.(pcontext)|.
 Proof. rw /inst_case_predicate_context. now len. Qed.
 
 Definition inst_case_branch_context (p : predicate term) (br : branch term) :=
-  inst_case_context p.(pparams) p.(puinst) br.(bcontext).
+  inst_case_context (map aa_arg p.(pparams)) p.(puinst) br.(bcontext).
 
 Lemma inst_case_branch_context_length p br :
   #|inst_case_branch_context p br| = #|br.(bcontext)|.
@@ -91,7 +101,8 @@ Definition case_predicate_context_gen ind mdecl idecl params puinst pctx :=
   map2 set_binder_name pctx (pre_case_predicate_context_gen ind mdecl idecl params puinst).
 
 Definition case_predicate_context ind mdecl idecl p : context :=
-  case_predicate_context_gen ind mdecl idecl p.(pparams) p.(puinst) (forget_types p.(pcontext)).
+  case_predicate_context_gen ind mdecl idecl (map aa_arg p.(pparams)) p.(puinst)
+    (forget_types p.(pcontext)).
 Arguments case_predicate_context _ _ _ !_.
 
 Definition cstr_branch_context ind mdecl cdecl : context :=
@@ -121,7 +132,7 @@ Definition case_branch_context_gen ind mdecl params puinst pctx cdecl :=
   map2 set_binder_name pctx (pre_case_branch_context_gen ind mdecl cdecl params puinst).
 
 Definition case_branch_context ind mdecl p bctx cdecl : context :=
-  case_branch_context_gen ind mdecl p.(pparams) p.(puinst) bctx cdecl.
+  case_branch_context_gen ind mdecl (map aa_arg p.(pparams)) p.(puinst) bctx cdecl.
 Arguments case_branch_context _ _ _ !_.
 (*
 Definition case_branch_context_gen ind mdecl params puinst bctx cdecl : context :=
@@ -141,25 +152,54 @@ Definition case_branches_contexts_gen ind mdecl idecl params puinst brs : list c
   map2 (case_branch_context_gen ind mdecl params puinst) brs idecl.(ind_ctors).
 
 Definition case_branches_contexts ind mdecl idecl p brs : list context :=
-  map2 (case_branch_context_gen ind mdecl p.(pparams) p.(puinst)) brs idecl.(ind_ctors).
+  map2 (case_branch_context_gen ind mdecl (map aa_arg p.(pparams)) p.(puinst))
+    brs idecl.(ind_ctors).
 
-Definition case_branch_type_gen ind mdecl (idecl : one_inductive_body) params puinst bctx ptm i cdecl : context * term :=
+(** Both applications here are spines with no declaration to store them in:
+    [cstrapp] applies the constructor to the case's actual parameters, and
+    [ty] applies the predicate [ptm], which is built at the use site.  So both
+    read their annotations off the telescope they walk.  [ptm] is the return
+    type abstracted over the predicate context, so its type is
+    [it_mkProd_or_LetIn pctx (Sort.super psort) (tSort psort)], which is why
+    the predicate's sort is an argument here. *)
+Definition case_branch_type_gen ind mdecl (idecl : one_inductive_body)
+    params puinst psort pctx bctx ptm i cdecl : context * term :=
+  let nargs := #|cdecl.(cstr_args)| in
+  let indsubst := inds (inductive_mind ind) puinst mdecl.(ind_bodies) in
+  let upars := subst_instance puinst mdecl.(ind_params) in
+  let usort := subst_instance puinst idecl.(ind_sort) in
   let cstr := tConstruct ind i puinst in
   let args := to_extended_list cdecl.(cstr_args) in
-  let cstrapp := mkApps cstr (map (lift0 #|cdecl.(cstr_args)|) params ++ args) in
+  (* The constructor's own telescope at [puinst], with the block's inductives
+     substituted away, and the conclusion it ends at. *)
+  let ctel := upars ,,, subst_context indsubst #|mdecl.(ind_params)|
+                          (subst_instance puinst cdecl.(cstr_args)) in
+  let cconcl :=
+    mkApps (tInd ind puinst)
+      (app_spine (subst_instance puinst (mdecl.(ind_params) ,,, idecl.(ind_indices)))
+         (Sort.super usort) (tSort usort)
+         (to_extended_list_k mdecl.(ind_params) nargs
+          ++ map (fun t => subst indsubst (#|mdecl.(ind_params)| + nargs)
+                             (subst_instance puinst t)) cdecl.(cstr_indices))) in
+  let cstrapp := mkApps cstr
+    (app_spine ctel usort cconcl (map (lift0 nargs) params ++ args)) in
   let brctx := case_branch_context_gen ind mdecl params puinst bctx cdecl in
-  let upars := subst_instance puinst mdecl.(ind_params) in
   let indices :=
-    (map (subst (List.rev params) #|cdecl.(cstr_args)|)
-      (map (expand_lets_k upars #|cdecl.(cstr_args)|)
-        (map (subst (inds (inductive_mind ind) puinst mdecl.(ind_bodies))
-                    (#|mdecl.(ind_params)| + #|cdecl.(cstr_args)|))
+    (map (subst (List.rev params) nargs)
+      (map (expand_lets_k upars nargs)
+        (map (subst indsubst (#|mdecl.(ind_params)| + nargs))
           (map (subst_instance puinst) cdecl.(cstr_indices))))) in
-  let ty := mkApps (lift0 #|cdecl.(cstr_args)| ptm) (indices ++ [cstrapp]) in
+  (* [ptm] abstracts over the predicate context with ITS binder names, so the
+     annotations are read off that context and not off [pre_case_predicate_context_gen]. *)
+  let ptel := lift_context nargs 0
+    (case_predicate_context_gen ind mdecl idecl params puinst pctx) in
+  let ty := mkApps (lift0 nargs ptm)
+    (app_spine ptel (Sort.super psort) (tSort psort) (indices ++ [cstrapp])) in
   (brctx, ty).
 
 Definition case_branch_type ind mdecl idecl p (b : branch term) ptm i cdecl : context * term :=
-  case_branch_type_gen ind mdecl idecl p.(pparams) p.(puinst) (forget_types b.(bcontext)) ptm i cdecl.
+  case_branch_type_gen ind mdecl idecl (map aa_arg p.(pparams)) p.(puinst) p.(psort)
+    (forget_types p.(pcontext)) (forget_types b.(bcontext)) ptm i cdecl.
 Arguments case_branch_type _ _ _ _ _ _ _ !_.
 
 Lemma case_branch_type_fst ci mdecl idecl p br ptm c cdecl :
@@ -193,7 +233,8 @@ Definition idecl_binder idecl :=
     {| binder_name := nNamed idecl.(ind_name);
         binder_relevance := idecl.(ind_relevance) |};
      decl_body := None;
-     decl_type := idecl.(ind_type) |}.
+     decl_type := idecl.(ind_type);
+     decl_sort := idecl.(ind_type_sort) |}.
 
 Definition wf_predicate_gen mdecl idecl (pparams : list term) (pcontext : list aname) : Prop :=
   let decl := idecl_binder idecl in
@@ -202,7 +243,7 @@ Definition wf_predicate_gen mdecl idecl (pparams : list term) (pcontext : list a
     pcontext (decl :: idecl.(ind_indices))).
 
 Definition wf_predicate mdecl idecl (p : predicate term) : Prop :=
-  wf_predicate_gen mdecl idecl p.(pparams) (forget_types p.(pcontext)).
+  wf_predicate_gen mdecl idecl (map aa_arg p.(pparams)) (forget_types p.(pcontext)).
 
 Definition wf_predicateb mdecl idecl (p : predicate term) : bool :=
   let decl := idecl_binder idecl in
@@ -212,7 +253,8 @@ Definition wf_predicateb mdecl idecl (p : predicate term) : bool :=
 
 Lemma wf_predicateP mdecl idecl p : reflectProp (wf_predicate mdecl idecl p) (wf_predicateb mdecl idecl p).
 Proof.
-  rw /wf_predicate /wf_predicate_gen /wf_predicateb.
+  (* [wf_predicate] counts the SPINE's arguments, [wf_predicateb] the spine. *)
+  rw /wf_predicate /wf_predicate_gen /wf_predicateb length_map.
   case: ReflectEq.eqb_spec => eqpars /= //.
   * case: (forallb2P _ _ (forget_types (pcontext p)) (idecl_binder idecl :: ind_indices idecl)
       (fun na decl => eqb_annot_reflect na decl.(decl_name))); constructor => //.
@@ -284,7 +326,7 @@ Lemma wf_predicate_length_pars {mdecl idecl p} :
   wf_predicate mdecl idecl p ->
   #|p.(pparams)| = ind_npars mdecl.
 Proof.
-  now intros [].
+  intros []. now len in H.
 Qed.
 
 Lemma wf_predicate_length_pcontext {mdecl idecl p} :
@@ -367,7 +409,7 @@ Qed.
 
 (** *** Helper functions for reduction/conversion *)
 
-Definition fix_subst (l : mfixpoint term) :=
+Definition fix_subst (l : mfixpoint) :=
   let fix aux n :=
       match n with
       | 0 => []
@@ -375,13 +417,13 @@ Definition fix_subst (l : mfixpoint term) :=
       end
   in aux (List.length l).
 
-Definition unfold_fix (mfix : mfixpoint term) (idx : nat) :=
+Definition unfold_fix (mfix : mfixpoint) (idx : nat) :=
   match List.nth_error mfix idx with
   | Some d => Some (d.(rarg), subst0 (fix_subst mfix) d.(dbody))
   | None => None
   end.
 
-Definition cofix_subst (l : mfixpoint term) :=
+Definition cofix_subst (l : mfixpoint) :=
   let fix aux n :=
       match n with
       | 0 => []
@@ -389,7 +431,7 @@ Definition cofix_subst (l : mfixpoint term) :=
       end
   in aux (List.length l).
 
-Definition unfold_cofix (mfix : mfixpoint term) (idx : nat) :=
+Definition unfold_cofix (mfix : mfixpoint) (idx : nat) :=
   match List.nth_error mfix idx with
   | Some d => Some (d.(rarg), subst0 (cofix_subst mfix) d.(dbody))
   | None => None

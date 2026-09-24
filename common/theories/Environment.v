@@ -12,13 +12,14 @@ Module Type Term.
 
   (** The annotation of ONE application node.  With [tApp] annotated, an
       application spine is a list of annotated arguments rather than a list of
-      terms, so [mkApps] takes a [list app_annot].  Declarations STORE their
-      annotated spines rather than recompute them, so the operations below are
-      all this functor needs: it never builds an annotation, it only projects
-      the argument out of one, moves one and tests one.  The node's codomain
-      lives under one binder, which is why the two indexed operations take a
-      de Bruijn depth rather than a plain function. *)
+      terms, so [mkApps] takes a [list app_annot].  A spine is COMPUTED from
+      the context it walks, by [app_spine] below, so the functor builds
+      annotations as well as projecting, moving and testing them.  The node's
+      codomain lives under one binder, which is why the two indexed operations
+      take a de Bruijn depth rather than a plain function. *)
   Parameter Inline app_annot : Type.
+  Parameter Inline mk_app_annot :
+    aname -> Sort.t -> Sort.t -> term -> term -> term -> app_annot.
   Parameter Inline aa_arg : app_annot -> term.
   Parameter Inline map_annot_k : (nat -> term -> term) -> nat -> app_annot -> app_annot.
   Parameter Inline test_annot_k : (nat -> term -> bool) -> nat -> app_annot -> bool.
@@ -350,17 +351,12 @@ Export (hints) Retroknowledge.
     (** Arguments of the constructor, which can depend on the inductives in the same block
         and the parameters of the inductive : `ind_bodies ,,, ind_params |- cstr_args`. *)
     cstr_args : context;
-    (** The annotated spine that applies the block's inductive to the
-        parameters, in the constructor's conclusion.  Its arguments are
-        `to_extended_list_k ind_params #|cstr_args|`; it is stored rather than
-        computed because each node's annotation is a product of the
-        inductive's arity, which the constructor does not otherwise see. *)
-    cstr_param_spine : list app_annot;
     (** Indices of the constructor, which can depend on the inductives in the same block,
         the parameters of the inductive and the constructor arguments :
-        `ind_bodies ,,, ind_params ,,, cstr_args |- cstr_indices`.  Annotated,
-        since they are the tail of the conclusion's application spine. *)
-    cstr_indices : list app_annot;
+        `ind_bodies ,,, ind_params ,,, cstr_indices`.  They are plain terms:
+        the annotations of the conclusion's spine are computed by [app_spine]
+        from the inductive's own telescope. *)
+    cstr_indices : list term;
     (** Full type of the constructor, which can depend on the inductives in the same block :
         `ind_bodies |- cstr_type`. This should be equal to
         `forall ind_params cstr_args, I ind_params cstr_indices` *)
@@ -387,8 +383,7 @@ Export (hints) Retroknowledge.
   Definition map_constructor_body npars arities f c :=
     {| cstr_name := c.(cstr_name);
        cstr_args := fold_context_k (fun x => f (x + npars + arities)) c.(cstr_args);
-       cstr_param_spine := map (map_annot_k f (npars + arities + #|c.(cstr_args)|)) c.(cstr_param_spine);
-       cstr_indices := map (map_annot_k f (npars + arities + #|c.(cstr_args)|)) c.(cstr_indices);
+       cstr_indices := map (f (npars + arities + #|c.(cstr_args)|)) c.(cstr_indices);
         (* Note only after positivity checking we can ensure that the indices do not mention the
            inductive type.. beware of lets! *)
        cstr_type := f arities c.(cstr_type);
@@ -418,13 +413,6 @@ Export (hints) Retroknowledge.
         indices over [Sort.super ind_sort], but [arities_context] builds a
         [vass] from [ind_type] alone, so the record carries it. *)
     ind_type_sort : Sort.t;
-    (** The annotated spine that applies the inductive to its parameters, one
-        binder below them, which is the type of a record value under its own
-        projection.  Its arguments are [to_extended_list_k ind_params 1].  It
-        is stored for the same reason [cstr_param_spine] is: each node's
-        annotation is a product of the arity, which [to_extended_list_k] does
-        not see. *)
-    ind_param_spine : list app_annot;
     (** Allowed eliminations for the inductive. *)
     ind_kelim : allowed_eliminations;
     (** Constructors of the inductive. Order is important. *)
@@ -437,11 +425,10 @@ Export (hints) Retroknowledge.
   Definition map_one_inductive_body npars arities f m :=
     match m with
     | Build_one_inductive_body ind_name ind_indices ind_sort
-        ind_type ind_type_sort ind_param_spine ind_kelim ind_ctors ind_projs ind_relevance =>
+        ind_type ind_type_sort ind_kelim ind_ctors ind_projs ind_relevance =>
       Build_one_inductive_body
          ind_name (fold_context_k (fun x => f (npars + x)) ind_indices) ind_sort
                   (f 0 ind_type) ind_type_sort
-                  (map (map_annot_k f 1) ind_param_spine)
                   ind_kelim (map (map_constructor_body npars arities f) ind_ctors)
                   (map (map_projection_body npars f) ind_projs) ind_relevance
     end.
@@ -1028,6 +1015,48 @@ Export (hints) Retroknowledge.
   Proof.
     rw /it_mkProd_or_LetIn fold_left_app it_mkProd_or_LetIn_fold //.
   Qed.
+
+  (** ** Application spines
+
+    Applying a head whose type is [it_mkProd_or_LetIn Δ s T] to [args]
+    produces one annotated node per argument, and each annotation is the
+    product the head's type presents at that step.  [app_spine_tel] walks the
+    TELESCOPE [Δt], outermost declaration first, carrying [σ], the arguments
+    taken so far, most recent first.
+
+    A let declaration consumes no argument: the residual type is a [tLetIn],
+    and the node that follows needs its zeta reduct, which is what putting the
+    let's body into [σ] computes.  The recursion is structural in the
+    telescope, so no fuel and no well-founded measure are needed.  That is the
+    difference between walking a CONTEXT, which is given, and walking a TYPE,
+    where the same zeta steps would break the recursion. *)
+  Fixpoint app_spine_tel (Δt : list context_decl) (s : Sort.t) (T : term)
+      (σ : list term) (args : list term) {struct Δt} : list app_annot :=
+    match Δt with
+    | [] => []
+    | d :: Δt' =>
+      match d.(decl_body) with
+      | Some b => app_spine_tel Δt' s T (subst σ 0 b :: σ) args
+      | None =>
+        match args with
+        | [] => []
+        | a :: args' =>
+          mk_app_annot d.(decl_name) d.(decl_sort)
+            (it_sort_of_prod (List.rev Δt') s)
+            (subst σ 0 d.(decl_type))
+            (* The codomain lives under this node's binder, so the arguments
+               taken so far are substituted one level in. *)
+            (subst σ 1 (it_mkProd_or_LetIn (List.rev Δt') s T))
+            a
+          :: app_spine_tel Δt' s T (a :: σ) args'
+        end
+      end
+    end.
+
+  (** [app_spine Δ s T args] annotates the application of a head of type
+      [it_mkProd_or_LetIn Δ s T] to [args]. *)
+  Definition app_spine (Δ : context) (s : Sort.t) (T : term) (args : list term) :=
+    app_spine_tel (List.rev Δ) s T [] args.
 
   Fixpoint reln (l : list term) (p : nat) (Γ0 : list context_decl) {struct Γ0} : list term :=
     match Γ0 with

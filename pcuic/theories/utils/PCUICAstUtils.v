@@ -22,13 +22,15 @@ Fixpoint string_of_term (t : term) :=
   | tVar n => "Var(" ^ n ^ ")"
   | tEvar ev args => "Evar(" ^ string_of_nat ev ^ "," ^ string_of_list string_of_term args ^ ")"
   | tSort s => "Sort(" ^ string_of_sort s ^ ")"
-  | tProd na b t => "Prod(" ^ string_of_aname na ^ "," ^
+  | tProd na _ _ b t => "Prod(" ^ string_of_aname na ^ "," ^
                             string_of_term b ^ "," ^ string_of_term t ^ ")"
-  | tLambda na b t => "Lambda(" ^ string_of_aname na ^ "," ^ string_of_term b
-                                ^ "," ^ string_of_term t ^ ")"
-  | tLetIn na b t' t => "LetIn(" ^ string_of_aname na ^ "," ^ string_of_term b
-                                 ^ "," ^ string_of_term t' ^ "," ^ string_of_term t ^ ")"
-  | tApp f l => "App(" ^ string_of_term f ^ "," ^ string_of_term l ^ ")"
+  | tLambda na _ _ b c t => "Lambda(" ^ string_of_aname na ^ "," ^ string_of_term b
+                                ^ "," ^ string_of_term c ^ "," ^ string_of_term t ^ ")"
+  | tLetIn na _ b t' t T => "LetIn(" ^ string_of_aname na ^ "," ^ string_of_term b
+                                 ^ "," ^ string_of_term t' ^ "," ^ string_of_term t
+                                 ^ "," ^ string_of_term T ^ ")"
+  | tApp _ _ _ A B f l => "App(" ^ string_of_term A ^ "," ^ string_of_term B ^ ","
+                                 ^ string_of_term f ^ "," ^ string_of_term l ^ ")"
   | tConst c u => "Const(" ^ string_of_kername c ^ "," ^ string_of_universe_instance u ^ ")"
   | tInd i u => "Ind(" ^ string_of_inductive i ^ "," ^ string_of_universe_instance u ^ ")"
   | tConstruct i n u => "Construct(" ^ string_of_inductive i ^ "," ^ string_of_nat n ^ ","
@@ -36,8 +38,9 @@ Fixpoint string_of_term (t : term) :=
   | tCase ci p t brs =>
     "Case(" ^ string_of_case_info ci ^ "," ^ string_of_term t ^ ","
             ^ string_of_predicate string_of_term p ^ "," ^ string_of_list (string_of_branch string_of_term) brs ^ ")"
-  | tProj p c =>
+  | tProj p _ pars _ c =>
     "Proj(" ^ string_of_inductive p.(proj_ind) ^ "," ^ string_of_nat p.(proj_npars) ^ "," ^ string_of_nat p.(proj_arg) ^ ","
+            ^ string_of_list (string_of_term ∘ aa_arg) pars ^ ","
             ^ string_of_term c ^ ")"
   | tFix l n => "Fix(" ^ (string_of_list (string_of_def string_of_term) l) ^ "," ^ string_of_nat n ^ ")"
   | tCoFix l n => "CoFix(" ^ (string_of_list (string_of_def string_of_term) l) ^ "," ^ string_of_nat n ^ ")"
@@ -140,27 +143,37 @@ Proof.
   elim: H. intros -> => //. auto.
 Qed.
 
-Fixpoint decompose_app_rec (t : term) l :=
+(** A spine is a list of ANNOTATED arguments, so decomposition rebuilds each
+    node's annotation out of the [tApp] it takes apart. *)
+Fixpoint decompose_app_rec (t : term) (l : list app_annot) :=
   match t with
-  | tApp f a => decompose_app_rec f (a :: l)
+  | tApp na sA sB A B f a =>
+      decompose_app_rec f (mk_app_annot na sA sB A B a :: l)
   | _ => (t, l)
   end.
 
 Definition decompose_app t := decompose_app_rec t [].
 
-Lemma mkApps_tApp f a l : mkApps (tApp f a) l = mkApps f (a :: l).
+Lemma mkApps_tApp a f l : mkApps (mkApp a f) l = mkApps f (a :: l).
 Proof. reflexivity. Qed.
 
-Lemma tApp_mkApps f a : tApp f a = mkApps f [a].
+Lemma tApp_mkApps a f : mkApp a f = mkApps f [a].
 Proof. reflexivity. Qed.
 
-Definition mkApps_decompose_app_rec t l :
+Lemma mkApps_decompose_app_rec t l :
   mkApps t l = mkApps (fst (decompose_app_rec t l)) (snd (decompose_app_rec t l)).
 Proof.
   revert l; induction t; try reflexivity.
-  intro l; cbn in *.
-  transitivity (mkApps t1 ((t2 ::l))). reflexivity.
-  now rw IHt1.
+  intro l; simpl.
+  (* The function sits in the SIXTH argument of [tApp], and the spine grows by
+     this node's own annotation, so the case IS the induction hypothesis for
+     the function.  The hypothesis has to be applied to that spine explicitly:
+     leaving it to unification instantiates the list from the goal's head,
+     which is the shorter one, before the conversion is tried. *)
+  match goal with
+  | H : forall l, mkApps ?f l = _ |- mkApps (tApp ?na ?sA ?sB ?A ?B ?f ?a) ?l0 = _ =>
+      exact (H (mk_app_annot na sA sB A B a :: l0))
+  end.
 Qed.
 
 Definition mkApps_decompose_app t :
@@ -170,6 +183,9 @@ Definition mkApps_decompose_app t :
 Lemma decompose_app_rec_mkApps f l l' : decompose_app_rec (mkApps f l) l' =
                                     decompose_app_rec f (l ++ l').
 Proof.
+  (* [app_annot_] is a PRIMITIVE record, so the annotation that
+     [decompose_app_rec] rebuilds field by field is convertible to the one
+     that went in, and the round trip closes by reflexivity. *)
   induction l in f, l' |- *; simpl; auto; rw IHl ?app_nil_r; auto.
 Qed.
 
@@ -189,16 +205,19 @@ Proof.
 Qed.
 
 
-Lemma mkApps_tApp_inj fn args t u :
+Lemma mkApps_tApp_inj fn args a f :
   ~~ isApp fn ->
-  mkApps fn args = tApp t u ->
-  t = mkApps fn (removelast args) /\ u = last args t.
+  mkApps fn args = mkApp a f ->
+  f = mkApps fn (removelast args) /\ a = last args a.
 Proof.
   intros napp eqapp.
   destruct args using rev_case => //.
   simpl in eqapp. subst fn => //.
-  rw mkApps_app in eqapp. noconf eqapp.
-  now rw removelast_app // last_app // /= app_nil_r.
+  rw mkApps_app /mkApp /= in eqapp. noconf eqapp.
+  rw removelast_app // last_app // /= app_nil_r.
+  (* [noconf] splits the node into its seven fields, so the two annotations
+     are equal field by field and have to be put back together. *)
+  split => //. destruct x, a; cbn in *; now subst.
 Qed.
 
 Lemma removelast_length {A} (args : list A) : #|removelast args| = Nat.pred #|args|.
@@ -226,19 +245,21 @@ Proof.
   rw mkApps_app in H0. destruct t => //.
 Qed.
 
-Fixpoint decompose_prod (t : term) : (list aname) * (list term) * term :=
+(** The binders of a product chain.  A [tProd] node carries the sort of its
+    domain, so the chain is a CONTEXT rather than a list of names beside a list
+    of types: the sort would otherwise have to be carried in a third list. *)
+Fixpoint decompose_prod (t : term) : context * term :=
   match t with
-  | tProd n A B => let (nAs, B) := decompose_prod B in
-                  let (ns, As) := nAs in
-                  (n :: ns, A :: As, B)
-  | _ => ([], [], t)
+  | tProd n sA _ A B => let (ctx, B) := decompose_prod B in
+                        (vass n sA A :: ctx, B)
+  | _ => ([], t)
   end.
 
 Fixpoint remove_arity (n : nat) (t : term) : term :=
   match n with
   | O => t
   | S n => match t with
-          | tProd _ _ B => remove_arity n B
+          | tProd _ _ _ _ B => remove_arity n B
           | _ => t (* TODO *)
           end
   end.
@@ -264,10 +285,8 @@ Proof.
             | None => nil (* assert false: at least one inductive in a mutual block *)
             end).
     pose (typ := decompose_prod i0.(ind_type)).
-    destruct typ as [[names types] _].
-    apply (List.firstn decl.(ind_npars)) in names.
-    apply (List.firstn decl.(ind_npars)) in types.
-    refine (map (fun '(x, ty) => vass x ty) (combine names types)).
+    destruct typ as [params _].
+    refine (List.firstn decl.(ind_npars) params).
   - refine (List.map _ decl.(ind_bodies)).
     intros [].
     refine {| mind_entry_typename := ind_name0;
@@ -283,8 +302,8 @@ Defined.
 
 Fixpoint decompose_prod_assum (Γ : context) (t : term) : context * term :=
   match t with
-  | tProd n A B => decompose_prod_assum (Γ ,, vass n A) B
-  | tLetIn na b bty b' => decompose_prod_assum (Γ ,, vdef na b bty) b'
+  | tProd n sA _ A B => decompose_prod_assum (Γ ,, vass n sA A) B
+  | tLetIn na sB b bty b' _ => decompose_prod_assum (Γ ,, vdef na sB b bty) b'
   | _ => (Γ, t)
   end.
 
@@ -294,11 +313,11 @@ Lemma decompose_prod_assum_ctx ctx t : decompose_prod_assum ctx t =
 Proof.
   induction t in ctx |- *; simpl; auto.
   - simpl. rw IHt2.
-    rw (IHt2 ([] ,, vass _ _)).
+    rw (IHt2 ([] ,, vass _ _ _)).
     destruct (decompose_prod_assum [] t2). simpl.
     unfold snoc. now rw app_context_assoc.
   - simpl. rw IHt3.
-    rw (IHt3 ([] ,, vdef _ _ _)).
+    rw (IHt3 ([] ,, vdef _ _ _ _)).
     destruct (decompose_prod_assum [] t3). simpl.
     unfold snoc. now rw app_context_assoc.
 Qed.
@@ -308,23 +327,44 @@ Fixpoint decompose_prod_n_assum (Γ : context) n (t : term) : option (context * 
   | 0 => Some (Γ, t)
   | S n =>
     match t with
-    | tProd na A B => decompose_prod_n_assum (Γ ,, vass na A) n B
-    | tLetIn na b bty b' => decompose_prod_n_assum (Γ ,, vdef na b bty) n b'
+    | tProd na sA _ A B => decompose_prod_n_assum (Γ ,, vass na sA A) n B
+    | tLetIn na sB b bty b' _ => decompose_prod_n_assum (Γ ,, vdef na sB b bty) n b'
     | _ => None
     end
   end.
 
 (* TODO move *)
-Lemma it_mkLambda_or_LetIn_app l l' t :
-  it_mkLambda_or_LetIn (l ++ l') t = it_mkLambda_or_LetIn l' (it_mkLambda_or_LetIn l t).
-Proof. induction l in l', t |- *; simpl; auto. Qed.
-
-Lemma decompose_prod_n_assum_it_mkProd ctx ctx' ty :
-  decompose_prod_n_assum ctx #|ctx'| (it_mkProd_or_LetIn ctx' ty) = Some (ctx' ++ ctx, ty).
+(** [it_mkLambda_or_LetIn] threads the body's TYPE and that type's sort along
+    with the body, because an annotated [tLambda] records its codomain.  So the
+    fold over an append restarts from the type the first half produced. *)
+Lemma it_mkLambda_or_LetIn_fold l Ts t :
+  List.fold_left
+    (fun acc d => (mkLambda_or_LetIn d (snd acc).1 (snd acc).2 (fst acc),
+                   type_of_lambda_or_LetIn d (snd acc))) l (t, Ts)
+  = (it_mkLambda_or_LetIn l Ts.1 Ts.2 t, it_type_of_lambda_or_LetIn l Ts).
 Proof.
-  revert ctx ty. induction ctx' using rev_ind; move=> // ctx ty.
+  induction l in Ts, t |- *; destruct Ts; simpl; auto.
+  (* The accumulated pair has to be NAMED: the statement projects it, so
+     leaving it as an application blocks the induction hypothesis. *)
+  destruct (type_of_lambda_or_LetIn a (t0, t1)) eqn:e.
+  rw IHl /it_mkLambda_or_LetIn /= e IHl //.
+Qed.
+
+Lemma it_mkLambda_or_LetIn_app l l' T s t :
+  it_mkLambda_or_LetIn (l ++ l') T s t =
+  it_mkLambda_or_LetIn l' (it_type_of_lambda_or_LetIn l (T, s)).1
+    (it_type_of_lambda_or_LetIn l (T, s)).2 (it_mkLambda_or_LetIn l T s t).
+Proof.
+  destruct (it_type_of_lambda_or_LetIn l (T, s)) eqn:e.
+  rw /it_mkLambda_or_LetIn fold_left_app it_mkLambda_or_LetIn_fold /= e //.
+Qed.
+
+Lemma decompose_prod_n_assum_it_mkProd ctx ctx' s ty :
+  decompose_prod_n_assum ctx #|ctx'| (it_mkProd_or_LetIn ctx' s ty) = Some (ctx' ++ ctx, ty).
+Proof.
+  revert ctx s ty. induction ctx' using rev_ind; move=> // ctx s ty.
   rw length_app /= it_mkProd_or_LetIn_app /=.
-  destruct x as [na [body|] ty'] => /=;
+  destruct x as [na [body|] ty' sx] => /=;
   now rw !Nat.add_1_r /= IHctx' -app_assoc.
 Qed.
 
@@ -341,14 +381,14 @@ Proof.
   unfold decompose_app. rw decompose_app_rec_mkApps. now simpl; trivial.
 Qed.
 
-Lemma decompose_prod_assum_it_mkProd ctx ctx' ty :
+Lemma decompose_prod_assum_it_mkProd ctx ctx' s ty :
   is_ind_app_head ty ->
-  decompose_prod_assum ctx (it_mkProd_or_LetIn ctx' ty) = (ctx' ++ ctx, ty).
+  decompose_prod_assum ctx (it_mkProd_or_LetIn ctx' s ty) = (ctx' ++ ctx, ty).
 Proof.
-  revert ctx ty. induction ctx' using rev_ind; move=> // ctx ty /=.
+  revert ctx s ty. induction ctx' using rev_ind; move=> // ctx s ty /=.
   destruct ty; unfold is_ind_app_head; simpl; try (congruence || reflexivity).
   move=> Hty. rw it_mkProd_or_LetIn_app /=.
-  case: x => [na [body|] ty'] /=; by rw IHctx' // /snoc -app_assoc.
+  case: x => [na [body|] ty' sx] /=; by rw IHctx' // /snoc -app_assoc.
 Qed.
 
 Lemma reln_length Γ Γ' n : #|reln Γ n Γ'| = #|Γ| + context_assumptions Γ'.
@@ -480,7 +520,9 @@ Proof.
   intros t l u l' e.
   induction t in l, u, l', e |- *.
   all: try (cbn in e ; inversion e ; reflexivity).
-  cbn in e. eapply IHt1. eassumption.
+  (* The function of an application node is its SIXTH argument, so the
+     hypothesis to use is the one for [t3], not for the domain [t1]. *)
+  cbn in e. eapply IHt3. eassumption.
 Qed.
 
 Lemma decompose_app_notApp :
@@ -497,7 +539,7 @@ Lemma decompose_app_rec_inv {t l' f l} :
   mkApps t l' = mkApps f l.
 Proof.
   induction t in f, l', l |- *; try intros [= <- <-]; try reflexivity.
-  simpl. apply/IHt1.
+  simpl. apply/IHt3.
 Qed.
 
 Lemma decompose_app_inv {t f l} :
@@ -521,7 +563,7 @@ Qed.
 
 Fixpoint nApp t :=
   match t with
-  | tApp u _ => S (nApp u)
+  | tApp _ _ _ _ _ u _ => S (nApp u)
   | _ => 0
   end.
 
@@ -577,6 +619,9 @@ Proof.
     + cbn in e. apply IHl in e.
       * destruct e as [e1 e2].
         inversion e1. subst. auto.
+        (* [inversion] splits the two annotations field by field, so they have
+           to be put together again. *)
+        split => //. destruct a, a0; cbn in *; now subst.
       * cbn. f_equal. auto.
 Qed.
 
@@ -608,15 +653,16 @@ Qed.
 
 Lemma fst_decompose_app_rec t l : fst (decompose_app_rec t l) = fst (decompose_app t).
 Proof.
-  induction t in l |- *; simpl; auto. rw IHt1.
-  unfold decompose_app. simpl. now rw (IHt1 [t2]).
+  induction t in l |- *; simpl; auto. rw IHt3.
+  unfold decompose_app. simpl.
+  now rw (IHt3 [mk_app_annot na sA sB t1 t2 t4]).
 Qed.
 
 Lemma decompose_app_rec_head t l f : fst (decompose_app_rec t l) = f ->
   negb (isApp f).
 Proof.
   induction t; unfold isApp; simpl; try intros [= <-]; auto.
-  intros. apply IHt1. now rw !fst_decompose_app_rec.
+  intros. apply IHt3. now rw !fst_decompose_app_rec.
 Qed.
 
 Lemma head_nApp x : negb (isApp (head x)).
@@ -625,8 +671,8 @@ Proof.
   eapply decompose_app_rec_head. reflexivity.
 Qed.
 
-Lemma head_tapp t1 t2 : head (tApp t1 t2) = head t1.
-Proof. rw /head /decompose_app /= fst_decompose_app_rec //. Qed.
+Lemma head_tapp a t : head (mkApp a t) = head t.
+Proof. rw /head /decompose_app /mkApp /= fst_decompose_app_rec //. Qed.
 
 Lemma head_mkApps t args : head (mkApps t args) = head t.
 Proof.
@@ -649,7 +695,7 @@ Proof.
   rw /decompose_app decompose_app_rec_mkApps //.
   rw app_nil_r.
   induction f in args |- * => //=.
-  rw IHf1. now rw (IHf1 [f2]) -app_assoc.
+  rw IHf3. now rw (IHf3 [mk_app_annot na sA sB f1 f2 f4]) -app_assoc.
 Qed.
 
 Lemma mkApps_Fix_spec mfix idx args t : mkApps (tFix mfix idx) args = t ->
@@ -670,7 +716,7 @@ Proof.
   unfold decompose_app.
   revert l args.
   induction t; intros args l' H; noconf H. simpl in H.
-  now specialize (IHt1 _ _ H).
+  now specialize (IHt3 _ _ H).
   reflexivity.
 Qed.
 
@@ -703,7 +749,7 @@ Qed.
 Lemma decompose_app_eq_right t l l' : decompose_app_rec t l = decompose_app_rec t l' -> l = l'.
 Proof.
   induction t in l, l' |- *; simpl; intros [=]; auto.
-  specialize (IHt1 _ _ H0). now noconf IHt1.
+  specialize (IHt3 _ _ H0). now noconf IHt3.
 Qed.
 
 Lemma mkApps_eq_right t l l' : mkApps t l = mkApps t l' -> l = l'.
@@ -784,7 +830,7 @@ Ltac prepare_discr :=
          end.
 
 
-Inductive mkApps_spec : term -> list term -> term -> list term -> term -> Type :=
+Inductive mkApps_spec : term -> list app_annot -> term -> list app_annot -> term -> Type :=
 | mkApps_intro f l n :
     ~~ isApp f ->
     mkApps_spec f l (mkApps f (firstn n l)) (skipn n l) (mkApps f l).
@@ -804,16 +850,18 @@ Proof.
   revert l args hd.
   induction f; try discriminate. intros.
   simpl in H.
-  destruct (isApp f1) eqn:Hf1.
+  destruct (isApp f3) eqn:Hf3.
   2:{ rw decompose_app_rec_eq in H => //. now apply negbT.
-      revert Hf1.
+      revert Hf3.
       inv H. exists 1. simpl. intuition auto. now eapply negbT. }
-  destruct (IHf1 eq_refl _ _ _ H).
-  clear IHf1.
+  destruct (IHf3 eq_refl _ _ _ H).
+  clear IHf3.
   exists (S x); intuition auto. eapply (f_equal (skipn 1)) in H2.
   rw [l]H2. now rw skipn_skipn Nat.add_1_r.
   rw -Nat.add_1_r firstn_add H3 -H2.
-  now rw -[tApp _ _](mkApps_app hd _ [f2]).
+  (* The node taken off the spine IS this node's annotation, so putting the
+     last argument back is [mkApps_app] followed by unfolding [mkApp]. *)
+  rw mkApps_app /mkApp //.
   rw decompose_app_rec_eq; auto. now apply negbT.
   move=> [] H ->. subst f. exists 0. intuition auto.
   now apply negbT.
@@ -853,12 +901,13 @@ Proof.
   intros. destruct (IHl _ H). auto. subst. simpl in H0. discriminate.
 Qed.
 
-Lemma tApp_mkApps_inj f a f' l :
-  tApp f a = mkApps f' l -> l <> [] ->
+Lemma tApp_mkApps_inj a f f' l :
+  mkApp a f = mkApps f' l -> l <> [] ->
   f = mkApps f' (removelast l) /\ (a = last l a).
 Proof.
   induction l in f' |- *; simpl; intros H. noconf H. intros Hf. congruence.
-  intros . destruct l; simpl in *. now noconf H.
+  intros . destruct l; simpl in *.
+  noconf H. split => //. destruct a, a0; cbn in *; now subst.
   specialize (IHl _ H). forward IHl by congruence.
   apply IHl.
 Qed.
@@ -869,7 +918,7 @@ Definition application_atom t :=
   | tSort _
   | tInd _ _
   | tConstruct _ _ _
-  | tLambda _ _ _ => true
+  | tLambda _ _ _ _ _ _ => true
   | _ => false
   end.
 
@@ -922,49 +971,21 @@ Proof.
   discriminate H.
 Qed.
 
-Lemma destArity_it_mkProd_or_LetIn ctx ctx' t :
-  destArity ctx (it_mkProd_or_LetIn ctx' t) =
+Lemma destArity_it_mkProd_or_LetIn ctx ctx' s t :
+  destArity ctx (it_mkProd_or_LetIn ctx' s t) =
   destArity (ctx ,,, ctx') t.
 Proof.
-  induction ctx' in ctx, t |- *; simpl; auto.
-  rw IHctx'. destruct a as [na [b|] ty]; reflexivity.
+  induction ctx' in ctx, s, t |- *; simpl; auto.
+  rw IHctx'. destruct a as [na [b|] ty sa]; reflexivity.
 Qed.
 
-Lemma mkApps_nonempty f l :
-  l <> [] -> mkApps f l = tApp (mkApps f (removelast l)) (last l f).
+(** The last node of a non-empty spine, with its annotation.  The annotation
+    serves as its own default, as it does in [mkApps_tApp_inj]. *)
+Lemma mkApps_nonempty f l a :
+  l <> [] -> mkApps f l = mkApp (last l a) (mkApps f (removelast l)).
 Proof.
   destruct l using rev_ind. intros; congruence.
-  intros. rw mkApps_app. simpl. f_equal.
-  rw removelast_app. congruence. simpl. now rw app_nil_r.
-  rw last_app. congruence.
-  reflexivity.
-Qed.
-
-Lemma destArity_tFix {mfix idx args} :
-  destArity [] (mkApps (tFix mfix idx) args) = None.
-Proof.
-  induction args. reflexivity.
-  rw mkApps_nonempty.
-  intros e; discriminate e.
-  reflexivity.
-Qed.
-
-Lemma destArity_tApp {t u l} :
-  destArity [] (mkApps (tApp t u) l) = None.
-Proof.
-  induction l. reflexivity.
-  rw mkApps_nonempty.
-  intros e; discriminate e.
-  reflexivity.
-Qed.
-
-Lemma destArity_tInd {t u l} :
-  destArity [] (mkApps (tInd t u) l) = None.
-Proof.
-  induction l. reflexivity.
-  rw mkApps_nonempty.
-  intros e; discriminate e.
-  reflexivity.
+  intros. rw mkApps_app /= removelast_app // last_app //= !app_nil_r //.
 Qed.
 
 Lemma destArity_mkApps_None ctx t l :
@@ -973,6 +994,18 @@ Proof.
   induction l in t |- *. trivial.
   intros H. cbn. apply IHl. reflexivity.
 Qed.
+
+Lemma destArity_tFix {mfix idx args} :
+  destArity [] (mkApps (tFix mfix idx) args) = None.
+Proof. now apply destArity_mkApps_None. Qed.
+
+Lemma destArity_tApp {a t l} :
+  destArity [] (mkApps (mkApp a t) l) = None.
+Proof. now apply destArity_mkApps_None. Qed.
+
+Lemma destArity_tInd {t u l} :
+  destArity [] (mkApps (tInd t u) l) = None.
+Proof. now apply destArity_mkApps_None. Qed.
 
 Lemma destArity_mkApps_Ind ctx ind u l :
   destArity ctx (mkApps (tInd ind u) l) = None.
@@ -1038,16 +1071,16 @@ Equations view_sortc (t : term) : view_sort t :=
 
 Definition isProd t :=
   match t with
-  | tProd na A B => true
+  | tProd na sA sB A B => true
   | _ => false
   end.
 
 Inductive view_prod : term -> Type :=
-| view_prod_prod na A b : view_prod (tProd na A b)
+| view_prod_prod na sA sB A b : view_prod (tProd na sA sB A b)
 | view_prod_other t : ~ isProd t -> view_prod t.
 
 Equations view_prodc (t : term) : view_prod t :=
-  view_prodc (tProd na A b) := view_prod_prod na A b;
+  view_prodc (tProd na sA sB A b) := view_prod_prod na sA sB A b;
   view_prodc t := view_prod_other t _.
 
 Definition isInd (t : term) : bool :=
@@ -1065,7 +1098,7 @@ Equations view_indc (t : term) : view_ind t :=
   view_indc t => view_ind_other t _.
 
 Inductive view_prod_sort : term -> Type :=
-| view_prod_sort_prod na A B : view_prod_sort (tProd na A B)
+| view_prod_sort_prod na sA sB A B : view_prod_sort (tProd na sA sB A B)
 | view_prod_sort_sort u : view_prod_sort (tSort u)
 | view_prod_sort_other t :
     ~isProd t ->
@@ -1073,7 +1106,7 @@ Inductive view_prod_sort : term -> Type :=
     view_prod_sort t.
 
 Equations view_prod_sortc (t : term) : view_prod_sort t := {
-  | tProd na A B => view_prod_sort_prod na A B;
+  | tProd na sA sB A B => view_prod_sort_prod na sA sB A B;
   | tSort u => view_prod_sort_sort u;
   | t => view_prod_sort_other t _ _
   }.
