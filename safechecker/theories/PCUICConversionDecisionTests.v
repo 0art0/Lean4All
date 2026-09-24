@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICTypeJoin
-  PCUICCumulTypingCore PCUICCumulTyping PCUICOpenStatementsCore.
+  PCUICCumulTypingCore PCUICCumulTyping PCUICOpenStatementsCore PCUICValidityProj.
 From MetaRocq.PCUIC Require PCUICSortedInjectivity.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormal
   PCUICNormalInjectivity PCUICDeepNormalize PCUICInstConv PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion
@@ -24,28 +24,32 @@ Example conversion_endpoint_interface :
     cumulSpec0 typing Σ Γ pb t u A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @cumulSpec0_typing_of_boundary. Qed.
 
-(** And it can be PROVED, from normalization, the two telescope restrictions
-    and the sorted Property 1 that the relevant iota, projection and match
-    congruence cases read. Neither an endpoint-typing obligation nor the sort
-    coherence those cases are read with is left in that list: everything
-    [cumul_typing] once assumed is now applied. *)
+(** Endpoint typing exposes its three remaining premises. *)
 Example conversion_typing_interface :
-  forall (cf : checker_flags) (Σ : global_env_ext) (wfΣ : wf Σ)
-         (norm : DeepNormalizationIn Σ),
+  forall (cf : checker_flags) (Σ : global_env_ext) (wfΣ : wf Σ),
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     PCUICSortedInjectivity.SortedTypeCtorInjStatement Σ ->
+    SortCoherence Σ -> @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
     forall Γ t u A,
     Σ ;;; Γ |- t =s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Conversion_implies_typing. Qed.
 
 Example cumulativity_typing_interface :
-  forall (cf : checker_flags) (Σ : global_env_ext) (wfΣ : wf Σ)
-         (norm : DeepNormalizationIn Σ),
+  forall (cf : checker_flags) (Σ : global_env_ext) (wfΣ : wf Σ),
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     PCUICSortedInjectivity.SortedTypeCtorInjStatement Σ ->
+    SortCoherence Σ -> @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
     forall Γ t u A,
     Σ ;;; Γ |- t <=s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Cumulativity_implies_typing. Qed.
+
+Example endpoint_typing_from_normalization_interface :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> DeepNormalizationIn Σ ->
+    ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
+    PCUICSortedInjectivity.SortedTypeCtorInjStatement Σ ->
+    CumulTypingStatement Σ.
+Proof. exact @cumul_typing_of_normalization. Qed.
 
 (** The legacy Property 1 follows from the explicit deep Property 1 alone. *)
 Example property_one_interface :
@@ -106,11 +110,9 @@ Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
 Context (hInj : DeepTypeCtorInjStatement Σ)
   (hTypeComplete : DeepTypeComparisonComplete Σ).
 
-(** The examples below still take endpoint typing as an argument; it is no
-    longer assumed, but derived from the two telescope restrictions and the
-    assumed Property 1 in its sorted presentation. *)
+(** The normalized wrapper supplies endpoint typing for these examples. *)
 Let boundary : CumulTypingStatement Σ :=
-  cumul_typing hIndLF hCtorLF
+  cumul_typing_of_normalization hIndLF hCtorLF
     (PCUICSortedInjectivity.sorted_type_ctor_inj_of_deep hInj).
 
 (** Cofix completeness needs only the shared type-comparison obligation. *)

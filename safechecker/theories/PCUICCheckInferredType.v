@@ -45,7 +45,8 @@ Definition check_inferred_type_from_normals {Γ t A B nA nB sA sB}
 Proof.
   refine (@exist bool _ (normal_form_eqb Σ nA nB) _).
   destruct (normal_form_eqb Σ nA nB) eqn:he.
-  - pose proof (hc := normal_derivation_to_conv boundary hIndLF hCtorLF hParams hProjs _ hA
+  - pose proof (hc := normal_derivation_to_conv boundary
+      (sort_coherence_deep (wfΣ := wfΣ)) hIndLF hCtorLF hParams hProjs _ hA
       _ _ _ _ (ctx_move_refl (typing_wf_local ht)) hB he).
     constructor. eapply type_Cumul; [exact ht| |exact hc].
     exact (boundary _ _ _ _ _ hc).2.

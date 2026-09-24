@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTypeJoin PCUICRecor
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalFormEquality
   PCUICNormal PCUICNormalSound PCUICNormalDet PCUICNormalCumulTyping PCUICNormalRecord
   PCUICAlgoConv PCUICAlgoConvCompleteness PCUICAlgoConvInversion
-  PCUICDeepNormalize.
+  PCUICDeepNormalize PCUICDeepTypeJoin.
 From MetaRocq.SafeChecker Require Import PCUICConversionFragment.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -36,7 +36,8 @@ Lemma normalized_conversion_sound {Γ pb t u A n m nA nB s s'} :
 Proof using wfΣ norm boundary hIndLF hCtorLF.
   intros ht hu he.
   destruct (deep_normal_typing Γ t n A nA s ht) as [hAs htA].
-  pose proof (hc := (normal_derivation_to_conv boundary hIndLF hCtorLF hParams hProjs _ ht).2
+  pose proof (hc := (normal_derivation_to_conv boundary
+    (sort_coherence_deep (wfΣ := wfΣ)) hIndLF hCtorLF hParams hProjs _ ht).2
     _ _ _ _ _ _ (ctx_move_refl (typing_wf_local htA)) hu he
     (cumul_Refl typing Σ Γ Conv A (tSort s) hAs)).
   exact (cumulSpec0_change_pb _ _ _ _ _ _ _ hc pb).

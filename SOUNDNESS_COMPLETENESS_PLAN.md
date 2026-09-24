@@ -16,6 +16,35 @@ means the unchanged `DeepTypeCtorInjStatement`; neither theorem may assume
 comparison completeness, and soundness must not obtain normalization through
 another helper.
 
+## Current checkpoint (2026-09-24)
+
+`PCUICCumulTyping.cumul_typing` and
+`PCUICAlgoConvInversion.sound_closed_of_residues` are kernel-checked without
+`DeepNormalizationIn`. The latter derives product-path injectivity, irrelevant
+iota transport, deep-comparison soundness and conversion retyping from Property
+1 and `SortCoherence`. Interface examples in `PCUICAlgoConvSpineTests.v` check
+their exact extra premises. The older `sound_closed` still uses normalization to
+supply those premises; the intended Property-1-only soundness theorem is not
+yet proved.
+
+Three inputs still prevent that signature: `SortCoherence`,
+`IndParamsStatement`, and `CoFixCaseRhsStatement`. The current coherence
+producer normalizes the type twice, and `sort_coherence_of_type_agreement`
+shows that assuming coherence is not a proof of type agreement from Property
+1. `ind_params_subslet_of_property_one` needs complete endpoint typing to
+type the left sides of the spine comparisons, so using it inside
+`cumul_typing` is circular. `cofix_case_rhs_typing` normalizes a relevant
+cofixpoint to rule out a case on an inductive family. These are the precise
+proofs needed to finish section 1; the current conditional theorem does not
+discharge them.
+
+For section 2, `PCUICNormalDeep` still takes all six fields of
+`ClosureObligations` and `KOpenObligation`. `PCUICNormalCompleteness` consumes
+them rather than constructing them. In particular, a stuck fixpoint lacks a
+neutral-relation rule, and the open type/term neutral cases have no closure
+proof. Consequently `DeepTypeComparisonComplete` remains an explicit premise
+of `complete_closed`.
+
 ## 1. Finish normalization-free soundness
 
 The mutual induction in
@@ -55,6 +84,163 @@ signature with Property 1 and the standing declaration restrictions, but no
 normalization or completeness premise. If the first checkpoint fails, record
 the precise missing lemma rather than exporting `SortCoherence` as an
 unexplained hypothesis.
+
+## 1b. Removing the four inputs of `cumul_typing`, planned 2026-09-24
+
+`cumul_typing` takes `wf`, the two declaration restrictions, and four facts:
+`SortedTypeCtorInjStatement`, `SortCoherence`, `IndParamsStatement` and
+`CoFixCaseRhsStatement`. They are consumed in exactly three places in
+`cumul_typing_step`, and nowhere else:
+
+| case | consumes |
+|---|---|
+| `cumul_iota_rel`, through `PCUICBoundedIota.iota_rhs_typing_below` | Property 1, `SortCoherence` |
+| `cumul_proj`, through `PCUICBoundedProj.proj_rhs_typing_below` | Property 1, `SortCoherence`, `IndParamsStatement` |
+| `cumul_cofix_case` | `CoFixCaseRhsStatement` |
+
+All three cases want the same thing, and all four facts exist to supply it:
+**the inversion of an APPLICATION SPINE against a DECLARED type.** Typed
+conversion cannot perform that inversion, which is why each route buys it
+somewhere.
+
+- Property 1 enters twice. `PCUICSortedTelescope.telescope_app_sconv_of` uses
+  `sinj_tProd` and the two no-confusion lemmas to walk a constructor
+  application against the constructor's declared telescope: `type_App` records
+  a product that is only CONVERTIBLE to the declared residue, so the walk has
+  to invert that conversion. `PCUICBoundedIota.construct_at_ind_below` uses
+  `sinj_tInd` to relate the constructor's own instance and parameters to the
+  ones the assigned inductive type carries.
+- `SortCoherence` exists only to serve that walk. `sconv` composition
+  (`sconv_reindex`, `sconv_trans`, `cumul_step_collapse`) reindexes the
+  `type_Cumul` steps of a typing derivation at one sort, and nothing else in
+  `cumul_typing` composes sorted conversions.
+- `IndParamsStatement` is the same inversion one layer down: from
+  `c : mkApps (tInd ind u) args` recover the parameter subslet against the
+  declared parameter context.
+- `CoFixCaseRhsStatement` is the same inversion for a cofixpoint scrutinee.
+
+### What annotating the syntax buys
+
+Annotating `tProj` with its universe instance, and with the parameter list,
+is the right half of the fix but not the load-bearing half.
+
+`tProj p c` becomes `tProj p u params c`. `type_Proj` then stops guessing: it
+currently quantifies `u` and `args` existentially, so
+`PCUICIotaTyping.inversion_Proj` returns an instance and a parameter list that
+are whatever the derivation happened to use. With the annotation both are
+syntactic, `cumul_proj` can require the scrutinee to be
+`mkApps (tConstruct p.(proj_ind) 0 u) (params ++ fields)` at the SAME `u` and
+`params`, and the `sinj_tInd` use in `PCUICBoundedProj` disappears, together
+with the two-instance walk `proj_args_conv_subslet2_below`, which collapses to
+a one-instance `conv_subslet`. The congruence `cumul_Proj` already quantifies
+the same `u` and `args`, so it becomes a comparison of the annotations and
+nothing is lost: a scrutinee whose instance differs is converted first and
+reduced afterwards.
+
+`tCase` needs no syntax change. Its predicate already carries `puinst` and
+`pparams`, so `cumul_iota_rel` can be pinned the same way, to
+`mkApps (tConstruct ci.(ci_ind) k p.(puinst)) (p.(pparams) ++ fields)`.
+
+What this does NOT remove is `sinj_tProd`. The field that the rule reduces to
+still has to be TYPED, and its type is only available by walking the
+constructor application against the declared telescope. So annotation alone
+leaves Property 1 in place.
+
+### What actually removes all four: carry the spine, do not invert it
+
+The three rules should carry the spine data they need, exactly as `type_Case`
+already carries `ctx_inst` for `pparams ++ indices` in
+`case_side_conditions`, and as `cumul_beta`, `cumul_zeta`, `cumul_delta` and
+`cumul_iota_irrel` already carry their typing premises.
+
+1. `cumul_iota_rel` and `cumul_proj` replace the bare
+   `typing Σ Γ (mkApps (tConstruct ...) args) T` premise by a `ctx_inst` or
+   `spine_subst` over the constructor's declared telescope at the pinned
+   instance and parameters. The reduct's typing is then a projection of that
+   premise. `construct_spine_of_typing`, `telescope_app_sconv_of`, the whole
+   `sconv` algebra and `SortCoherence` drop out of this layer, and with them
+   Property 1.
+2. `type_Proj` carries the parameter subslet, which is `IndParamsStatement`
+   at that one instance, in the way it already carries the sort of the
+   instantiated projection type. `IndParamsStatement` is then supplied by the
+   derivation rather than assumed by `cumul_typing`.
+3. `cumul_cofix_case` carries the unfolding's typing, or the cofix
+   application's spine, which is `CoFixCaseRhsStatement` at that one
+   instance.
+
+With those three, `cumul_typing` should reduce to `wf` and the two
+declaration restrictions.
+
+### The cost, stated plainly
+
+None of this deletes an obligation; it moves it. Every premise added to a
+`cumulSpec0` rule is a premise that whoever BUILDS a derivation must supply,
+which is the algorithmic-completeness direction in
+`PCUICAlgoConvComplete.v`. That side works from typing derivations, so it can
+produce the spine data, but the transfer has to be carried out, not assumed.
+Two further consequences:
+
+- `cumulSpec0` gets strictly smaller. `cumul_Sym` and `cumul_Trans` closure,
+  and every existing proof that CONSTRUCTS one of the three rules, must be
+  rechecked against the new premises.
+- The reduction rules stop firing on a scrutinee whose instance or parameters
+  merely convert. That is recovered by converting the scrutinee first, which
+  the congruences already allow, but the completeness proof has to perform
+  that step explicitly.
+
+### Full annotation: what a spike found, 2026-09-24
+
+The stronger design is to annotate every node with the data its type
+mentions, so that the type of a term is a FUNCTION of the term and uniqueness
+of typing is immediate: `tProd` and `tLambda` carry both sorts and `tLambda`
+the codomain, `tApp` carries the binder name, both sorts, the domain and the
+codomain, `tLetIn` carries its result type and sort, `tProj` carries the
+instance and the parameters. Duplicated data is then compared up to conversion
+and up to `compare_sort` by the congruences.
+
+This removes the four inputs for the reason section 1b gives: they all buy the
+inversion of an application spine against a declared type, and with the type
+computable from the term there is nothing left to invert. The branch
+`annotated-syntax` carries a spike of the syntax change in `PCUICAst.v`, with
+`lift`, `subst`, `closedn`, `nlict`, `noccur_between`, `subst_instance_constr`
+and `closedu` ported. It does not compile, deliberately: it exists so the two
+structural blockers it found are reproducible.
+
+**`mkApps` cannot keep its type.** With `tApp` annotated, each node needs its
+own annotation, so a spine is a list of ANNOTATED arguments, not a list of
+terms. The spike defines an `app_annot` record and `mkApps` over
+`list app_annot`. This is a shape change, not an arity change, and it reaches
+every spine lemma: `mkApps` has 1651 occurrences in 100 files, against 426
+occurrences of `tApp` in 72, out of 238 files in the tree.
+
+**Contexts have to carry sorts.** Compilation stops at the
+`PCUICTerm <: Term` signature. `common/theories/Environment.v` fixes `tProd`,
+`tLambda`, `tLetIn`, `tProj` and `mkApps` at their unannotated arities, and
+the generic `Environment` functor builds terms FROM CONTEXTS:
+`mkProd_or_LetIn` turns a declaration into a `tProd` or a `tLetIn` and
+`it_mkProd_or_LetIn` folds it over a context. Neither can be written for
+annotated syntax, because `context_decl` carries a name, an optional body and
+a type, but no sort. So `context_decl` gains a sort field, the `Term` module
+type changes, and every context-building operation in the development changes
+with them. That is the real size of the port, and it is why the rule
+decoration above is worth doing first: it removes the same four inputs without
+touching `term` or `context_decl`.
+
+### Order of work, and why it is atomic
+
+The rule decoration (points 1 to 3) does not touch `term`, and it alone
+removes all four inputs. It changes `PCUICCumulativitySpec.v`, the size
+measure in `PCUICCumulSize.v`, the several full induction principles over
+`cumulSpec0`, and every site that constructs those three rules. That is
+bounded and should be done first.
+
+The `tProj` annotation is a separate, larger, and strictly atomic change: 225
+occurrences of `tProj` across 53 files, and changing a term constructor's
+arity breaks every `match`, so the tree has no compiling intermediate state
+and every attempt costs a full rebuild from `PCUICAst.v`. It is worth doing
+for the reason above, that it makes `type_Proj` syntax-directed and deletes
+the existential instance and parameter list from every projection inversion,
+but it should follow the rule decoration rather than precede it.
 
 ## 2. Prove completeness using unary normalization
 

@@ -9,7 +9,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICTyping
   PCUICIotaTyping PCUICOpenStatementsCore PCUICInjectivity PCUICNormalRecord
   PCUICCumulTypingCore PCUICValidityProj PCUICNormalSound PCUICTypeJoin PCUICNormalComplete
   PCUICCoFixCaseTyping PCUICBoundedIota PCUICSortedInjectivity
-  PCUICAlgoConvCompleteness.
+  PCUICAlgoConvCompleteness PCUICCumulTyping PCUICAlgoConvInversion
+  PCUICNormalInjectivity.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -21,6 +22,24 @@ Example cofix_case_rhs_without_endpoint_typing :
     wf Σ -> DeepNormalizationIn Σ -> ind_telescope_let_free Σ ->
     CoFixCaseRhsStatement Σ.
 Proof. exact @cofix_case_rhs_typing. Qed.
+
+(** The public endpoint and soundness proofs expose the remaining premises. *)
+Example endpoint_typing_without_normalization :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
+    SortedTypeCtorInjStatement Σ -> SortCoherence Σ ->
+    @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
+    CumulTypingStatement Σ.
+Proof. exact @cumul_typing. Qed.
+
+Example soundness_without_normalization :
+  forall (cf : checker_flags) (Σ : global_env_ext),
+    wf Σ -> DeepTypeCtorInjStatement Σ ->
+    ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
+    SortCoherence Σ -> @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
+    forall Γ pb t u A, conv_check Σ Γ pb t u A ->
+      cumulSpec0 typing Σ Γ pb t u A.
+Proof. exact @sound_closed_of_residues. Qed.
 
 Section LetSpines.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ : context}.
