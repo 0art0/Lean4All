@@ -173,7 +173,8 @@ Section CumulSize.
     (* 22 *) | cumul_fix _ _ _ _ _ _ _ _ Ht _ _ _ Harg Hrel =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Harg) (is_relevant_size tsize Hrel)))
-    (* 23 *) | cumul_cofix_case _ _ _ _ _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
+    (* 23 *) | cumul_cofix_case _ _ _ _ _ _ _ _ _ Ht Hr _ =>
+                 S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hr))
     (* 24 *) | cumul_cofix_proj _ _ _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
     (* 25 *) | cumul_delta _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
     (* 26 *) | cumul_proj _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
@@ -1354,6 +1355,8 @@ Section CombinedInd.
     (forall Γ pb ip p mfix idx args narg fn brs T,
         Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
         Ptyping Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
+        Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ->
+        Ptyping Γ (tCase ip p (mkApps fn args) brs) T ->
         unfold_cofix mfix idx = Some (narg, fn) ->
         Pcumul Γ pb (tCase ip p (mkApps (tCoFix mfix idx) args) brs)
                     (tCase ip p (mkApps fn args) brs) T) ->

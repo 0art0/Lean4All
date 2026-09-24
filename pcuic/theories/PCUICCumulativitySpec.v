@@ -823,6 +823,10 @@ Inductive cumulSpec0 {cf : checker_flags}
 (** CoFix-case unfolding *)
 | cumul_cofix_case : forall ip p mfix idx args narg fn brs T,
     typing Σ Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
+    (* The reduct's typing is a PREMISE.  Recovering it instead means ruling
+       out a relevant cofixpoint scrutinee, which needs normalization; the
+       rule carries it, as [cumul_beta] and [cumul_delta] carry theirs. *)
+    typing Σ Γ (tCase ip p (mkApps fn args) brs) T ->
     unfold_cofix mfix idx = Some (narg, fn) ->
     Σ ;;; Γ ⊢ tCase ip p (mkApps (tCoFix mfix idx) args) brs ≤s[pb] tCase ip p (mkApps fn args) brs : T
 
@@ -1175,6 +1179,7 @@ Section CumulSpec0IndAll.
     (* 23. cumul_cofix_case *)
     (forall Γ pb ip p mfix idx args narg fn brs T,
         typing Σ Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
+        typing Σ Γ (tCase ip p (mkApps fn args) brs) T ->
         unfold_cofix mfix idx = Some (narg, fn) ->
         P Γ pb (tCase ip p (mkApps (tCoFix mfix idx) args) brs)
                (tCase ip p (mkApps fn args) brs) T) ->
@@ -1391,7 +1396,7 @@ Section CumulSpec0IndAll.
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
-                        Ht Hucofix).
+                        Ht Hucofix e).
     (* 24 *) - exact (Xcofixproj Γ pb pr mfix idx args narg fn T Ht Hucofix).
     (* 25 *) - exact (Xdelta Γ pb kn d body isdecl ui Ht Hbody).
     (* 26 *) - exact (Xprojc Γ pb pr args ui arg T Ht Hnth).
@@ -1680,6 +1685,7 @@ Section ConvSpec0IndAll.
     (* 23. cumul_cofix_case *)
     (forall Γ ip p mfix idx args narg fn brs T,
         typing Σ Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
+        typing Σ Γ (tCase ip p (mkApps fn args) brs) T ->
         unfold_cofix mfix idx = Some (narg, fn) ->
         P Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs)
                (tCase ip p (mkApps fn args) brs) T) ->
@@ -1833,8 +1839,9 @@ Section ConvSpec0IndAll.
                Ht Hufix Hctor Hnth Harg Hrel e; subst pb.
         exact (Xunfoldfix Γ mfix idx args narg fn arg Targ T
                  Ht Hufix Hctor Hnth Harg Hrel).
-      - intros Γ pb ip p mfix idx args narg fn brs T Ht Hucofix e; subst pb.
-        exact (Xcofixcase Γ ip p mfix idx args narg fn brs T Ht Hucofix).
+      - intros Γ pb ip p mfix idx args narg fn brs T Ht Hred Hucofix e;
+          subst pb.
+        exact (Xcofixcase Γ ip p mfix idx args narg fn brs T Ht Hred Hucofix).
       - intros Γ pb p mfix idx args narg fn T Ht Hucofix e; subst pb.
         exact (Xcofixproj Γ p mfix idx args narg fn T Ht Hucofix).
       - intros Γ pb c decl body isdecl u Ht Hbody e; subst pb.
@@ -2161,9 +2168,10 @@ Section CumulSpec0Rect.
     (forall Γ pb ip p mfix idx args narg fn brs T
             (Ht : typing Σ Γ
                     (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T)
+            (Hred : typing Σ Γ (tCase ip p (mkApps fn args) brs) T)
             (Hucofix : unfold_cofix mfix idx = Some (narg, fn)),
         P _ _ _ _ _ (@cumul_cofix_case cf typing Σ Γ pb ip p mfix idx args
-                       narg fn brs T Ht Hucofix)) ->
+                       narg fn brs T Ht Hred Hucofix)) ->
 
     (* 24. cumul_cofix_proj *)
     (forall Γ pb p mfix idx args narg fn T
@@ -2370,7 +2378,7 @@ Section CumulSpec0Rect.
     (* 22 *) - exact (Xunfoldfix Γ pb mfix idx args narg fn arg Targ T
                         Ht Hufix Hctor Hnth Harg Hrel).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
-                        Ht Hucofix).
+                        Ht Hucofix e).
     (* 24 *) - exact (Xcofixproj Γ pb pr mfix idx args narg fn T Ht Hucofix).
     (* 25 *) - exact (Xdelta Γ pb kn d body isdecl ui Ht Hbody).
     (* 26 *) - exact (Xprojc Γ pb pr args ui arg T Ht Hnth).
