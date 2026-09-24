@@ -3,6 +3,80 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-24: the annotated syntax forces seven changes to the spec.**
+Branch `annotated-syntax-port` carries out the full annotation of section 1b
+of [`SOUNDNESS_COMPLETENESS_PLAN.md`](SOUNDNESS_COMPLETENESS_PLAN.md). Each
+item below is forced by the annotation rather than chosen, and each is listed
+with what forces it.
+
+*A let is typed by its zeta reduct.* `tLetIn na sB b B t T` records `T`, the
+type of `t`, and the node's type is `T {0 := b}`. `type_LetIn` therefore stops
+concluding at `tLetIn na b B A`. That conclusion cannot be kept: the type of a
+let-type is again a let, so writing it down needs the sort of `T` in a field
+the node does not have. Instantiating is also what Lean's kernel does for
+`letE`, so this moves the spec towards the target rather than away from it.
+
+*Declarations carry the sort of their type.* `context_decl` gains
+`decl_sort`. `mkProd_or_LetIn` turns a declaration into a `tProd` or a
+`tLetIn`, and both record the sort of the bound variable's type, which the
+name, the body and the type do not determine.
+
+*Fixpoint definitions carry the sort of their type.* `def` gains `dsort`,
+because `fix_context` turns each definition of a mutual block into a `vass`.
+
+*Inductive bodies carry the sort of their arity.* `one_inductive_body` gains
+`ind_type_sort`. It is `it_sort_of_prod` of the parameters and the indices
+over `Sort.super ind_sort`, but `arities_context` builds a `vass` out of
+`ind_type` alone and never sees the parameters, so the record carries it. The
+well-formedness condition that ties it to `ind_arity_eq` is still to be added.
+
+*Context relations compare sorts.* `All_decls` and `All_decls_alpha` take a
+relation on sorts beside the relation on terms. Requiring the two sorts to be
+EQUAL was the alternative and is wrong: the universe instance congruence
+relates `t@[u]` and `t@[u']` at equal universes, not at identical ones, so a
+context relation that demanded identical declaration sorts would not be closed
+under it.
+
+*The context builders thread a sort.* `it_mkProd_or_LetIn \Gamma s t` takes
+the sort of the type `t`, and `it_sort_of_prod` computes the sort of the
+result. `it_mkLambda_or_LetIn \Gamma T s t` takes the type of `t` and that
+type's sort, since an annotated `tLambda` records its codomain.
+
+*Projections carry their instance and parameters.* `projs` takes the universe
+instance and the parameter list of the scrutinee's type, because an annotated
+`tProj` records both.
+
+*Constructors store their conclusion spine.* `cstr_indices` is a
+`list app_annot`, and `constructor_body` gains `cstr_param_spine` for the
+parameter half of the conclusion, with `cstr_param_spine_args` pinning its
+arguments to `to_extended_list_k mdecl.(ind_params) #|cstr_args|`. Storing was
+chosen over computing the annotations from the arity: a walk down that arity
+has to zeta-reduce the let-parameters, so it is not structural and would need
+fuel, and storing is what `tProj` and `tCase` already do.
+
+*The application rule loses its paranoid premise.* `type_App` stops asking for
+`Σ ;;; Γ |- tProd na A B : tSort s` and asks instead for the two premises that
+one is built from, `Σ ;;; Γ |- A : tSort sA` and
+`Σ ;;; Γ ,, vass na sA A |- B : tSort sB`. The more primitive pair is what
+supplies `sA` and `sB` to the node. It is also what makes the criterion for
+the annotation come out right: the annotation carries exactly the variables
+that the rule's premises and conclusion speak about, so inverting a typing
+derivation returns the node's own data instead of whatever the derivation
+happened to use. The two consequences are carried: `tProj` records the sort of
+the instantiated projection type, and `projection_body` gains `proj_sort` so
+that `projs` can supply one per projection; the predicate gains `psort`, pinned
+by a new `sort_eq` field of `case_side_conditions` exactly as `indices_eq`
+already pinned the indices, which were on the node already. Since the rules
+type their scrutinees at `mkApps (tInd ...) args`, the projection's parameter
+list and the predicate's `pparams` and `pindices` are all `list app_annot`, and
+`app_annot` moves ahead of `term`, parameterised by it, so that the predicate's
+spines can live inside `term`.
+
+The open question in all of this is `ind_type_sort`: it duplicates data that
+`ind_arity_eq` already determines, and the alternative is to pass the mutual
+body to `arities_context` and compute the sort there. The field was chosen
+because `arities_context` has 105 uses that would otherwise all change.
+
 **2026-09-23: Property 1 is assumed in its SORTED form. Needs a ruling.**
 [`PCUICSortedInjectivity.v`](pcuic/theories/PCUICSortedInjectivity.v) states
 `SortedTypeCtorInjStatement`. Its premises are those of

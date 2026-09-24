@@ -320,10 +320,10 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
   Abbreviation on_local_decl P Γ d :=
     (P Γ (j_decl d)) (only parsing).
 
-  Definition on_def_type (P : context -> judgment -> Type) Γ d :=
+  Definition on_def_type (P : context -> judgment -> Type) Γ (d : def Sort.t term) :=
     P Γ (TypRel d.(dtype) d.(dname).(binder_relevance)).
 
-  Definition on_def_body (P : context -> judgment -> Type) types Γ d :=
+  Definition on_def_body (P : context -> judgment -> Type) types Γ (d : def Sort.t term) :=
     P (Γ ,,, types) (TermTypRel d.(dbody) (lift0 #|types| d.(dtype)) d.(dname).(binder_relevance)).
 
   (* Various kinds of lifts *)
@@ -664,29 +664,29 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     | localenv_nil :
         All_local_env []
 
-    | localenv_cons_abs Γ na t :
+    | localenv_cons_abs Γ na s t :
         All_local_env Γ ->
         typing Γ (j_vass na t) ->
-        All_local_env (Γ ,, vass na t)
+        All_local_env (Γ ,, vass na s t)
 
-    | localenv_cons_def Γ na b t :
+    | localenv_cons_def Γ na s b t :
         All_local_env Γ ->
         typing Γ (j_vdef na b t) ->
-        All_local_env (Γ ,, vdef na b t).
+        All_local_env (Γ ,, vdef na s b t).
 
   Derive Signature NoConfusion for All_local_env.
   End TypeLocal.
   (* Scheme All for All_local_env. *)
   Arguments localenv_nil {_}.
-  Arguments localenv_cons_def {_ _ _ _ _} _ _.
-  Arguments localenv_cons_abs {_ _ _ _} _ _.
+  Arguments localenv_cons_def {_ _ _ _ _ _} _ _.
+  Arguments localenv_cons_abs {_ _ _ _ _} _ _.
 
-  Definition localenv_cons {typing Γ na bo t} :
-    All_local_env typing Γ -> typing Γ (TermoptTypRel bo t na.(binder_relevance)) -> All_local_env typing (Γ ,, mkdecl na bo t)
+  Definition localenv_cons {typing Γ na bo t s} :
+    All_local_env typing Γ -> typing Γ (TermoptTypRel bo t na.(binder_relevance)) -> All_local_env typing (Γ ,, mkdecl na bo t s)
     := match bo with None => localenv_cons_abs | Some b => localenv_cons_def end.
 
   Definition All_local_env_snoc {P Γ decl} : All_local_env P Γ -> on_local_decl P Γ decl -> All_local_env P (Γ ,, decl) :=
-    match decl with mkdecl na bo t => localenv_cons end.
+    match decl with mkdecl na bo t s => localenv_cons end.
 
   Lemma All_local_env_tip {typing Γ decl} : All_local_env typing (Γ ,, decl) -> All_local_env typing Γ × on_local_decl typing Γ decl.
   Proof.
@@ -734,7 +734,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   Lemma All_local_env_impl_gen (P Q : context -> judgment -> Type) l :
     All_local_env P l ->
-    (forall Γ decl, P Γ (j_decl decl) -> Q Γ (j_decl decl)) ->
+    (forall Γ (decl : context_decl), P Γ (j_decl decl) -> Q Γ (j_decl decl)) ->
     All_local_env Q l.
   Proof.
     intros H X.
@@ -807,15 +807,15 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
       All_local_rel P Γ (Γ' ,, decl)
       := All_local_env_snoc.
 
-    Definition All_local_rel_abs {P Γ Γ' A na} :
+    Definition All_local_rel_abs {P Γ Γ' A na s} :
       All_local_rel P Γ Γ' -> P (Γ ,,, Γ') (j_vass na A)
-      -> All_local_rel P Γ (Γ',, vass na A)
+      -> All_local_rel P Γ (Γ',, vass na s A)
       := localenv_cons.
 
-    Definition All_local_rel_def {P Γ Γ' t A na} :
+    Definition All_local_rel_def {P Γ Γ' t A na s} :
       All_local_rel P Γ Γ' ->
       P (Γ ,,, Γ') (j_vdef na t A) ->
-      All_local_rel P Γ (Γ',, vdef na t A)
+      All_local_rel P Γ (Γ',, vdef na s t A)
       := localenv_cons.
 
     Definition All_local_rel_tip {P Γ Γ' decl} :
@@ -923,22 +923,22 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     | localenv_over_nil :
         All_local_env_over_sorting [] localenv_nil
 
-    | localenv_over_cons_abs Γ na t
+    | localenv_over_cons_abs Γ na s t
         (all : All_local_env (lift_sorting1 checking sorting) Γ) :
         All_local_env_over_sorting Γ all ->
         forall (tu : lift_sorting1 checking sorting Γ (j_vass na t))
           (Hs: sproperty Γ all _ _ tu.2.π2.1),
-          All_local_env_over_sorting (Γ ,, vass na t)
-                              (localenv_cons_abs all tu)
+          All_local_env_over_sorting (Γ ,, vass na s t)
+                              (localenv_cons_abs (s := s) all tu)
 
-    | localenv_over_cons_def Γ na b t
+    | localenv_over_cons_def Γ na s b t
         (all : All_local_env (lift_sorting1 checking sorting) Γ) :
         All_local_env_over_sorting Γ all ->
         forall (tu : lift_sorting1 checking sorting Γ (j_vdef na b t))
           (Hc: cproperty Γ all _ _ tu.1)
           (Hs: sproperty Γ all _ _ tu.2.π2.1),
-          All_local_env_over_sorting (Γ ,, vdef na b t)
-                              (localenv_cons_def all tu).
+          All_local_env_over_sorting (Γ ,, vdef na s b t)
+                              (localenv_cons_def (s := s) all tu).
 
   End TypeLocalOver.
   (* Scheme All for All_local_env_over_sorting. *)
@@ -960,7 +960,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   Definition on_wf_local_decl {typing Γ}
     (P : forall Γ (wfΓ : All_local_env (lift_typing1 typing) Γ) t T, typing Γ t T -> Type)
-    (wfΓ : All_local_env (lift_typing1 typing) Γ) {d}
+    (wfΓ : All_local_env (lift_typing1 typing) Γ) {d : context_decl}
     (H : on_local_decl (lift_typing1 typing) Γ d) :=
   match d return (on_local_decl (lift_typing1 typing) Γ d) -> Type with
   | {| decl_name := na; decl_body := Some b; decl_type := ty |}
@@ -1004,13 +1004,13 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     (* Γ |- s : Δ, where Δ is a telescope (reverse context) *)
     Inductive ctx_inst (Γ : context) : list term -> context -> Type :=
     | ctx_inst_nil : ctx_inst Γ [] []
-    | ctx_inst_ass na t i inst Δ :
+    | ctx_inst_ass na s t i inst Δ :
         typing Γ i t ->
         ctx_inst Γ inst (subst_telescope [i] 0 Δ) ->
-        ctx_inst Γ (i :: inst) (vass na t :: Δ)
-    | ctx_inst_def na b t inst Δ :
+        ctx_inst Γ (i :: inst) (vass na s t :: Δ)
+    | ctx_inst_def na s b t inst Δ :
         ctx_inst Γ inst (subst_telescope [b] 0 Δ) ->
-        ctx_inst Γ inst (vdef na b t :: Δ).
+        ctx_inst Γ inst (vdef na s b t :: Δ).
     Derive Signature NoConfusion for ctx_inst.
   End TypeCtxInst.
   (* Scheme All for ctx_inst. *)
@@ -1121,8 +1121,8 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     Fixpoint All_local_env_size_gen base Γ (w : All_local_env (lift_sorting1 checking sorting) Γ) : size :=
       match w with
       | localenv_nil => base
-      | localenv_cons_abs Γ' na t w' p => ssize _ _ _ p.2.π2.1 + All_local_env_size_gen base _ w'
-      | localenv_cons_def Γ' na b t w' p => csize _ _ _ p.1 + ssize _ _ _ p.2.π2.1 + All_local_env_size_gen base _ w'
+      | localenv_cons_abs Γ' na s t w' p => ssize _ _ _ p.2.π2.1 + All_local_env_size_gen base _ w'
+      | localenv_cons_def Γ' na s b t w' p => csize _ _ _ p.1 + ssize _ _ _ p.2.π2.1 + All_local_env_size_gen base _ w'
       end.
 
     Lemma All_local_env_size_pos base Γ w : base <= All_local_env_size_gen base Γ w.
@@ -1186,17 +1186,20 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
 
   Inductive All_decls_alpha_pb {pb} {P : conv_pb -> term -> term -> term -> Type} :
     context_decl -> context_decl -> Type :=
+  (* The two types are compared AT one sort, and that sort is the sort each of
+     the two declarations records: an annotated binder node built from either
+     declaration is then built at the sort the comparison is indexed by. *)
   | all_decls_alpha_vass {na na' : binder_annot name} {t t' : term} {s}
     (eqna : eq_binder_annot na na')
     (eqt : P pb t t' (tSort s)) :
-    All_decls_alpha_pb (vass na t) (vass na' t')
+    All_decls_alpha_pb (vass na s t) (vass na' s t')
 
   | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term} {s}
     (eqna : eq_binder_annot na na')
     (eqb : P Conv b b' t) (* Note that definitions must be convertible, otherwise this notion
     of cumulativity is useless *)
     (eqt : P pb t t' (tSort s)) :
-    All_decls_alpha_pb (vdef na b t) (vdef na' b' t').
+    All_decls_alpha_pb (vdef na s b t) (vdef na' s b' t').
   (* Scheme All for All_decls_alpha_pb. *)
   Derive Signature NoConfusion for All_decls_alpha_pb.
 
@@ -1348,18 +1351,18 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     | pos_arg_concl l k i :
       (** Mutual inductive references in the conclusion are ok *)
-      #|l| = ind_realargs i -> All (closedn #|Γ|) l ->
+      #|l| = ind_realargs i -> All (test_annot_k closedn #|Γ|) l ->
       mdecl_at_i mdecl i Γ k ->
       mdecl ;;; Γ |arg+> mkApps (tRel k) l
 
-    | pos_arg_let na b ty ty' :
+    | pos_arg_let na s b ty ty' T :
       mdecl ;;; Γ |arg+> ty' {0 := b} ->
-      mdecl ;;; Γ |arg+> tLetIn na b ty ty'
+      mdecl ;;; Γ |arg+> tLetIn na s b ty ty' T
 
-    | pos_arg_ass na ty ty' :
+    | pos_arg_ass na sA sB ty ty' :
       closedn #|Γ| ty ->
-      mdecl ;;; (vass na ty :: Γ) |arg+> ty' ->
-      mdecl ;;; Γ |arg+> tProd na ty ty'
+      mdecl ;;; (vass na sA ty :: Γ) |arg+> ty' ->
+      mdecl ;;; Γ |arg+> tProd na sA sB ty ty'
 
   where " mdecl ;;; Γ |arg+> t " := (positive_cstr_arg mdecl Γ t) : type_scope.
 
@@ -1376,17 +1379,17 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     Inductive positive_cstr mdecl i Γ : term -> Type :=
     | pos_concl l (headrel := (#|mdecl.(ind_bodies)| - S i + #|Γ|)%nat) :
-      All (closedn #|Γ|) l ->
+      All (test_annot_k closedn #|Γ|) l ->
       mdecl @ i ;;; Γ |+> mkApps (tRel headrel) l
 
-    | pos_let na b ty ty' :
+    | pos_let na s b ty ty' T :
       mdecl @ i ;;; Γ |+> ty' {0 := b} ->
-      mdecl @ i ;;; Γ |+> tLetIn na b ty ty'
+      mdecl @ i ;;; Γ |+> tLetIn na s b ty ty' T
 
-    | pos_ass na ty ty' :
+    | pos_ass na sA sB ty ty' :
       mdecl ;;; Γ |arg+> ty ->
-      mdecl @ i ;;; (vass na ty :: Γ) |+> ty' ->
-      mdecl @ i ;;; Γ |+> tProd na ty ty'
+      mdecl @ i ;;; (vass na sA ty :: Γ) |+> ty' ->
+      mdecl @ i ;;; Γ |+> tProd na sA sB ty ty'
 
     where " mdecl @ i ;;; Γ |+> t " := (positive_cstr mdecl i Γ t) : type_scope.
 
@@ -1430,18 +1433,26 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (* Constructor conclusion shape: the inductives type applied to variables for
        the (non-let) parameters
        followed by the indices *)
+    (* The parameter half of the spine is STORED on the constructor, because
+       each of its nodes is annotated with a product of the inductive's arity,
+       which [to_extended_list_k] does not see.  [cstr_param_spine_args] below
+       is what pins its arguments to that list. *)
     Definition cstr_concl mdecl i cdecl :=
       (mkApps (cstr_concl_head mdecl i cdecl)
-        (to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|
-          ++ cstr_indices cdecl)).
+        (cstr_param_spine cdecl ++ cstr_indices cdecl)).
 
     Record on_constructor Σ mdecl i idecl ind_indices cdecl cunivs := {
       (* cdecl.1 fresh ?? *)
       cstr_args_length : context_assumptions (cstr_args cdecl) = cstr_arity cdecl;
 
+      cstr_param_spine_args :
+        map aa_arg (cstr_param_spine cdecl)
+        = to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|;
+
       cstr_eq : cstr_type cdecl =
        it_mkProd_or_LetIn mdecl.(ind_params)
-        (it_mkProd_or_LetIn (cstr_args cdecl)
+         (it_sort_of_prod (cstr_args cdecl) idecl.(ind_sort))
+        (it_mkProd_or_LetIn (cstr_args cdecl) idecl.(ind_sort)
           (cstr_concl mdecl i cdecl));
       (* The type of the constructor canonically has this shape: parameters, real
         arguments ending with a reference to the inductive applied to the
@@ -1453,7 +1464,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                       cdecl.(cstr_args) cunivs;
       on_cindices :
         ctx_inst (fun Γ t T => P Σ Γ (TermTyp t T)) (arities_context mdecl.(ind_bodies) ,,, mdecl.(ind_params) ,,, cdecl.(cstr_args))
-                      cdecl.(cstr_indices)
+                      (map aa_arg cdecl.(cstr_indices))
                       (List.rev (lift_context #|cdecl.(cstr_args)| 0 ind_indices));
 
       on_ctype_positive : (* The constructor type is positive *)
@@ -1473,7 +1484,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     (** Projection types correspond to non-let constructor arguments. *)
 
-    Record on_proj mdecl mind i k (p : projection_body) decl :=
+    Record on_proj mdecl idecl mind i k (p : projection_body) (decl : context_decl) :=
       { on_proj_name : (* All projections are be named after a constructor argument. *)
           binder_name (decl_name decl) = nNamed p.(proj_name);
         on_proj_type :
@@ -1481,16 +1492,21 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               type substituted along with the previous arguments replaced by projections. *)
           let u := abstract_instance mdecl.(ind_universes) in
           let ind := {| inductive_mind := mind; inductive_ind := i |} in
+          (* [proj_type] lives in [record value, ind_params], so the record
+             value is [tRel 0] and the parameters are [tRel 1 .. tRel npars].
+             An annotated [tProj] records the instance and the parameters of
+             the scrutinee's type, which are exactly those. *)
           p.(proj_type) = subst (inds mind (Instance.of_level_instance u) mdecl.(ind_bodies)) (S (ind_npars mdecl))
-            (subst (projs ind mdecl.(ind_npars) k) 0
+            (subst (projs ind mdecl.(ind_npars) (Instance.of_level_instance u)
+                      idecl.(ind_param_spine) (map proj_sort idecl.(ind_projs)) k) 0
               (lift 1 k (decl_type decl)));
         on_proj_relevance : p.(proj_relevance) = decl.(decl_name).(binder_relevance) }.
 
-    Definition on_projection mdecl mind i cdecl (k : nat) (p : projection_body) :=
+    Definition on_projection mdecl idecl mind i cdecl (k : nat) (p : projection_body) :=
       let Γ := smash_context [] (cdecl.(cstr_args) ++ mdecl.(ind_params)) in
       match nth_error Γ (context_assumptions cdecl.(cstr_args) - S k) with
       | None => False
-      | Some decl => on_proj mdecl mind i k p decl
+      | Some decl => on_proj mdecl idecl mind i k p decl
       end.
 
     Record on_projections mdecl mind i idecl (ind_indices : context) cdecl :=
@@ -1506,7 +1522,11 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         on_projs_all : #|idecl.(ind_projs)| = context_assumptions (cstr_args cdecl);
         (** There are as many projections as (non-let) constructor arguments *)
 
-        on_projs : Alli (on_projection mdecl mind i cdecl) 0 idecl.(ind_projs) }.
+        (* The stored spine is the one [to_extended_list_k] would produce. *)
+        on_projs_param_spine :
+          map aa_arg idecl.(ind_param_spine) = to_extended_list_k mdecl.(ind_params) 1;
+
+        on_projs : Alli (on_projection mdecl idecl mind i cdecl) 0 idecl.(ind_projs) }.
 
     Definition check_constructors_smaller φ cunivss ind_sort :=
       Forall (fun cunivs =>
@@ -1552,7 +1572,14 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             as the rest of the block, and maybe having a context of indices. *)
         ind_arity_eq : idecl.(ind_type)
                       = it_mkProd_or_LetIn mdecl.(ind_params)
-                                (it_mkProd_or_LetIn idecl.(ind_indices) (tSort idecl.(ind_sort)));
+                                (it_sort_of_prod idecl.(ind_indices) (Sort.super idecl.(ind_sort)))
+                                (it_mkProd_or_LetIn idecl.(ind_indices)
+                                   (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort)));
+      (* The sort recorded for the arity is the one the two folds above
+         compute, which is what [arities_context] reads. *)
+      ind_type_sort_eq : idecl.(ind_type_sort)
+                      = it_sort_of_prod mdecl.(ind_params)
+                          (it_sort_of_prod idecl.(ind_indices) (Sort.super idecl.(ind_sort)));
 
         (** It must be well-typed in the empty context. *)
         onArity : on_type_rel Σ [] idecl.(ind_type) rel_of_Type;
@@ -1693,6 +1720,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Arguments on_ctype_positive {P Σ mdecl i idecl ind_indices cdecl cunivs}.
 
   Arguments ind_arity_eq {P Σ mind mdecl i idecl}.
+  Arguments ind_type_sort_eq {P Σ mind mdecl i idecl}.
   Arguments ind_cunivs {P Σ mind mdecl i idecl}.
   Arguments onArity {P Σ mind mdecl i idecl}.
   Arguments onConstructors {P Σ mind mdecl i idecl}.
@@ -1793,6 +1821,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
       eapply Alli_impl; tea. intros.
       refine {| ind_arity_eq := X.(ind_arity_eq);
+                ind_type_sort_eq := X.(ind_type_sort_eq);
                 ind_cunivs := X.(ind_cunivs) |}.
       + eapply XP => //. now apply onArity in X.
       + pose proof X.(onConstructors) as X1.
@@ -1933,7 +1962,7 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
 
   (** *** Typing of local environments *)
 
-  Definition type_local_decl `{checker_flags} Σ Γ d :=
+  Definition type_local_decl `{checker_flags} Σ Γ (d : context_decl) :=
     match d.(decl_body) with
     | None => isType Σ Γ d.(decl_type)
     | Some body => Σ ;;; Γ |- body : d.(decl_type)

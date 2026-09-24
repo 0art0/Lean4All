@@ -10,14 +10,34 @@ Module Type Term.
 
   Parameter Inline term : Type.
 
+  (** The annotation of ONE application node.  With [tApp] annotated, an
+      application spine is a list of annotated arguments rather than a list of
+      terms, so [mkApps] takes a [list app_annot].  Declarations STORE their
+      annotated spines rather than recompute them, so the operations below are
+      all this functor needs: it never builds an annotation, it only projects
+      the argument out of one, moves one and tests one.  The node's codomain
+      lives under one binder, which is why the two indexed operations take a
+      de Bruijn depth rather than a plain function. *)
+  Parameter Inline app_annot : Type.
+  Parameter Inline aa_arg : app_annot -> term.
+  Parameter Inline map_annot_k : (nat -> term -> term) -> nat -> app_annot -> app_annot.
+  Parameter Inline test_annot_k : (nat -> term -> bool) -> nat -> app_annot -> bool.
+  Parameter Inline subst_instance_annot : UnivSubst app_annot.
+
+  (** Fully annotated syntax: every node carries the data its type mentions.
+      [tProd na sA sB A B] has type [tSort (sort_of_product sA sB)],
+      [tLambda na sA sB A B t] has type [tProd na sA sB A B],
+      [tLetIn na sA b A t T] has type [T {0 := b}],
+      [tProj p u params c] projects out of a scrutinee whose type is
+      [mkApps (tInd p.(proj_ind) u) (params ++ indices)]. *)
   Parameter Inline tRel : nat -> term.
   Parameter Inline tSort : Sort.t -> term.
-  Parameter Inline tProd : aname -> term -> term -> term.
-  Parameter Inline tLambda : aname -> term -> term -> term.
-  Parameter Inline tLetIn : aname -> term -> term -> term -> term.
+  Parameter Inline tProd : aname -> Sort.t -> Sort.t -> term -> term -> term.
+  Parameter Inline tLambda : aname -> Sort.t -> Sort.t -> term -> term -> term -> term.
+  Parameter Inline tLetIn : aname -> Sort.t -> term -> term -> term -> term -> term.
   Parameter Inline tInd : inductive -> Instance.t -> term.
-  Parameter Inline tProj : projection -> term -> term.
-  Parameter Inline mkApps : term -> list term -> term.
+  Parameter Inline tProj : projection -> Instance.t -> list app_annot -> Sort.t -> term -> term.
+  Parameter Inline mkApps : term -> list app_annot -> term.
 
   Parameter Inline lift : nat -> nat -> term -> term.
   Parameter Inline subst : list term -> nat -> term -> term.
@@ -140,17 +160,20 @@ Export (hints) Retroknowledge.
   Definition judgment := judgment_ Sort.t term.
 
   (** ** Declarations *)
-  Abbreviation context_decl := (context_decl term).
+  Abbreviation context_decl := (context_decl Sort.t term).
+  Abbreviation mfixpoint := (mfixpoint Sort.t term).
 
   (** Local (de Bruijn) variable binding *)
 
-  Definition vass x A : context_decl :=
-    {| decl_name := x ; decl_body := None ; decl_type := A |}.
+  (** [s] is the sort of the declared type [A].  Annotated binder nodes record
+      it, so a declaration has to carry it. *)
+  Definition vass x s A : context_decl :=
+    {| decl_name := x ; decl_body := None ; decl_type := A ; decl_sort := s |}.
 
   (** Local (de Bruijn) let-binding *)
 
-  Definition vdef x t A : context_decl :=
-    {| decl_name := x ; decl_body := Some t ; decl_type := A |}.
+  Definition vdef x s t A : context_decl :=
+    {| decl_name := x ; decl_body := Some t ; decl_type := A ; decl_sort := s |}.
 
   (** Local (de Bruijn) context *)
 
@@ -160,7 +183,7 @@ Export (hints) Retroknowledge.
 
   (** Last declaration first *)
 
-  Definition lift_decl n k d := (map_decl (lift n k) d).
+  Definition lift_decl n k (d : context_decl) := (map_decl (lift n k) d).
 
   Definition lift_context n k (Γ : context) : context :=
     fold_context_k (fun k' => lift n (k' + k)) Γ.
@@ -204,11 +227,13 @@ Export (hints) Retroknowledge.
   Definition subst_telescope s k (Γ : context) : context :=
     mapi (fun k' decl => map_decl (subst s (k' + k)) decl) Γ.
 
+  (** A declaration's sort moves under a universe instance too, so this is
+      [map_decl_su] and not [map_decl]. *)
   Global Instance subst_instance_decl : UnivSubst context_decl
-    := map_decl ∘ subst_instance.
+    := fun u => map_decl_su (subst_instance u) (subst_instance u).
 
   Global Instance subst_instance_context : UnivSubst context
-    := map_context ∘ subst_instance.
+    := fun u => map_context_su (subst_instance u) (subst_instance u).
 
   Lemma subst_instance_length u (ctx : context)
     : #|subst_instance u ctx| = #|ctx|.
@@ -218,7 +243,8 @@ Export (hints) Retroknowledge.
   Definition set_binder_name (na : aname) (x : context_decl) : context_decl :=
     {| decl_name := na;
        decl_body := decl_body x;
-       decl_type := decl_type x |}.
+       decl_type := decl_type x;
+       decl_sort := decl_sort x |}.
 
   (** Count the number of assumptions in a context (i.e. declarations that do not
       contain a body). *)
@@ -253,7 +279,7 @@ Export (hints) Retroknowledge.
 
   Lemma smash_context_length Γ Γ' : #|smash_context Γ Γ'| = #|Γ| + context_assumptions Γ'.
   Proof.
-    induction Γ' as [|[na [body|] ty] tl] in Γ |- *; cbn; eauto.
+    induction Γ' as [|[na [body|] ty ?] tl] in Γ |- *; cbn; eauto.
     - now rw IHtl subst_context_length.
     - rw IHtl length_app. simpl. lia.
   Qed.
@@ -290,7 +316,7 @@ Export (hints) Retroknowledge.
   Lemma extended_subst_length Γ n : #|extended_subst Γ n| = #|Γ|.
   Proof.
     induction Γ in n |- *; simpl; auto.
-    now destruct a as [? [?|] ?] => /=; simpl; rw IHΓ.
+    now destruct a as [? [?|] ? ?] => /=; simpl; rw IHΓ.
   Qed.
   #[global] Hint Rewrite extended_subst_length : len.
 
@@ -312,8 +338,8 @@ Export (hints) Retroknowledge.
   Proof. now rw /expand_lets_ctx; len. Qed.
   #[global] Hint Rewrite expand_lets_ctx_length : len.
 
-  Definition fix_context (m : mfixpoint term) : context :=
-    List.rev (mapi (fun i d => vass d.(dname) (lift i 0 d.(dtype))) m).
+  Definition fix_context (m : mfixpoint) : context :=
+    List.rev (mapi (fun i d => vass d.(dname) d.(dsort) (lift i 0 d.(dtype))) m).
 
   (** *** Environments *)
 
@@ -324,10 +350,17 @@ Export (hints) Retroknowledge.
     (** Arguments of the constructor, which can depend on the inductives in the same block
         and the parameters of the inductive : `ind_bodies ,,, ind_params |- cstr_args`. *)
     cstr_args : context;
+    (** The annotated spine that applies the block's inductive to the
+        parameters, in the constructor's conclusion.  Its arguments are
+        `to_extended_list_k ind_params #|cstr_args|`; it is stored rather than
+        computed because each node's annotation is a product of the
+        inductive's arity, which the constructor does not otherwise see. *)
+    cstr_param_spine : list app_annot;
     (** Indices of the constructor, which can depend on the inductives in the same block,
         the parameters of the inductive and the constructor arguments :
-        `ind_bodies ,,, ind_params ,,, cstr_args |- cstr_indices`. *)
-    cstr_indices : list term;
+        `ind_bodies ,,, ind_params ,,, cstr_args |- cstr_indices`.  Annotated,
+        since they are the tail of the conclusion's application spine. *)
+    cstr_indices : list app_annot;
     (** Full type of the constructor, which can depend on the inductives in the same block :
         `ind_bodies |- cstr_type`. This should be equal to
         `forall ind_params cstr_args, I ind_params cstr_indices` *)
@@ -346,12 +379,16 @@ Export (hints) Retroknowledge.
     (** Type of the projection, wich can depend on the parameters of the inductive
         and on the object we are projecting from : `ind_params ,,, x |- proj_type`. *)
     proj_type : term;
+    (** Sort of [proj_type].  An annotated [tProj] records it, and [type_Proj]
+        speaks about it. *)
+    proj_sort : Sort.t;
   }.
 
   Definition map_constructor_body npars arities f c :=
     {| cstr_name := c.(cstr_name);
        cstr_args := fold_context_k (fun x => f (x + npars + arities)) c.(cstr_args);
-       cstr_indices := map (f (npars + arities + #|c.(cstr_args)|)) c.(cstr_indices);
+       cstr_param_spine := map (map_annot_k f (npars + arities + #|c.(cstr_args)|)) c.(cstr_param_spine);
+       cstr_indices := map (map_annot_k f (npars + arities + #|c.(cstr_args)|)) c.(cstr_indices);
         (* Note only after positivity checking we can ensure that the indices do not mention the
            inductive type.. beware of lets! *)
        cstr_type := f arities c.(cstr_type);
@@ -361,7 +398,8 @@ Export (hints) Retroknowledge.
   Definition map_projection_body npars f c :=
     {| proj_name := c.(proj_name);
        proj_relevance := c.(proj_relevance);
-       proj_type := f (S npars) c.(proj_type)
+       proj_type := f (S npars) c.(proj_type);
+       proj_sort := c.(proj_sort)
     |}.
 
   (** Data associated to a single inductive in a mutual inductive block. *)
@@ -376,6 +414,17 @@ Export (hints) Retroknowledge.
     (** Full type of the inductive. This should be equal to
         `forall ind_params ind_indices, tSort ind_sort` *)
     ind_type : term;
+    (** Sort of [ind_type].  It is [it_sort_of_prod] of the parameters and the
+        indices over [Sort.super ind_sort], but [arities_context] builds a
+        [vass] from [ind_type] alone, so the record carries it. *)
+    ind_type_sort : Sort.t;
+    (** The annotated spine that applies the inductive to its parameters, one
+        binder below them, which is the type of a record value under its own
+        projection.  Its arguments are [to_extended_list_k ind_params 1].  It
+        is stored for the same reason [cstr_param_spine] is: each node's
+        annotation is a product of the arity, which [to_extended_list_k] does
+        not see. *)
+    ind_param_spine : list app_annot;
     (** Allowed eliminations for the inductive. *)
     ind_kelim : allowed_eliminations;
     (** Constructors of the inductive. Order is important. *)
@@ -388,10 +437,12 @@ Export (hints) Retroknowledge.
   Definition map_one_inductive_body npars arities f m :=
     match m with
     | Build_one_inductive_body ind_name ind_indices ind_sort
-        ind_type ind_kelim ind_ctors ind_projs ind_relevance =>
+        ind_type ind_type_sort ind_param_spine ind_kelim ind_ctors ind_projs ind_relevance =>
       Build_one_inductive_body
          ind_name (fold_context_k (fun x => f (npars + x)) ind_indices) ind_sort
-                  (f 0 ind_type) ind_kelim (map (map_constructor_body npars arities f) ind_ctors)
+                  (f 0 ind_type) ind_type_sort
+                  (map (map_annot_k f 1) ind_param_spine)
+                  ind_kelim (map (map_constructor_body npars arities f) ind_ctors)
                   (map (map_projection_body npars f) ind_projs) ind_relevance
     end.
 
@@ -867,9 +918,9 @@ Export (hints) Retroknowledge.
     | primArray => Σ.(retroknowledge).(Retroknowledge.retro_array)
     end.
 
-  Definition tImpl (dom codom : term) : term :=
+  Definition tImpl (sdom scodom : Sort.t) (dom codom : term) : term :=
     tProd {| binder_name := nAnon; binder_relevance := rel_of_Type |}
-      dom (lift 1 0 codom).
+      sdom scodom dom (lift 1 0 codom).
 
   Definition array_uctx := ([nAnon], UnivConstraintSet.empty).
 
@@ -880,7 +931,7 @@ Export (hints) Retroknowledge.
           cdecl.(cst_universes) = Monomorphic_ctx]
     | primArray =>
       let s := sType (Universe.of_level (Level.lvar 0)) in
-      [/\ cdecl.(cst_type) = tImpl (tSort s) (tSort s), cdecl.(cst_body) = None &
+      [/\ cdecl.(cst_type) = tImpl (Sort.super s) (Sort.super s) (tSort s) (tSort s), cdecl.(cst_body) = None &
         cdecl.(cst_universes) = Polymorphic_ctx array_uctx]
     end.
 
@@ -904,29 +955,79 @@ Export (hints) Retroknowledge.
 
   (** Make a lambda/let-in string of abstractions from a context [Γ], ending with term [t]. *)
 
-  Definition mkLambda_or_LetIn d t :=
+  (** [mkLambda_or_LetIn d T s t] abstracts [d] over the term [t], whose type
+      is [T] and whose type's sort is [s].  An annotated [tLambda] records the
+      codomain, so the type has to be threaded along with the term. *)
+  Definition mkLambda_or_LetIn (d : context_decl) (T : term) (s : Sort.t) (t : term) : term :=
     match d.(decl_body) with
-    | None => tLambda d.(decl_name) d.(decl_type) t
-    | Some b => tLetIn d.(decl_name) b d.(decl_type) t
+    | None => tLambda d.(decl_name) d.(decl_sort) s d.(decl_type) T t
+    | Some b => tLetIn d.(decl_name) d.(decl_sort) b d.(decl_type) t T
     end.
 
-  Definition it_mkLambda_or_LetIn (l : context) (t : term) :=
-    List.fold_left (fun acc d => mkLambda_or_LetIn d acc) l t.
+  (** The type of [mkLambda_or_LetIn d T s t], with its own sort.  A let
+      abstraction is typed by its zeta reduct, which is what an annotated
+      [tLetIn] records. *)
+  Definition type_of_lambda_or_LetIn (d : context_decl) (Ts : term × Sort.t) : term × Sort.t :=
+    match d.(decl_body) with
+    | None => (tProd d.(decl_name) d.(decl_sort) Ts.2 d.(decl_type) Ts.1,
+               Sort.sort_of_product d.(decl_sort) Ts.2)
+    | Some b => (subst [b] 0 Ts.1, Ts.2)
+    end.
+
+  Definition it_type_of_lambda_or_LetIn (l : context) (Ts : term × Sort.t) : term × Sort.t :=
+    List.fold_left (fun acc d => type_of_lambda_or_LetIn d acc) l Ts.
+
+  Definition it_mkLambda_or_LetIn (l : context) (T : term) (s : Sort.t) (t : term) : term :=
+    fst (List.fold_left
+           (fun acc d => (mkLambda_or_LetIn d (snd acc).1 (snd acc).2 (fst acc),
+                          type_of_lambda_or_LetIn d (snd acc)))
+           l (t, (T, s))).
 
   (** Make a prod/let-in string of abstractions from a context [Γ], ending with term [t]. *)
 
-  Definition mkProd_or_LetIn d t :=
+  (** [mkProd_or_LetIn d s t] binds [d] over the TYPE [t], whose sort is [s]. *)
+  Definition mkProd_or_LetIn (d : context_decl) (s : Sort.t) (t : term) : term :=
     match d.(decl_body) with
-    | None => tProd d.(decl_name) d.(decl_type) t
-    | Some b => tLetIn d.(decl_name) b d.(decl_type) t
+    | None => tProd d.(decl_name) d.(decl_sort) s d.(decl_type) t
+    | Some b => tLetIn d.(decl_name) d.(decl_sort) b d.(decl_type) t (tSort s)
     end.
 
-  Definition it_mkProd_or_LetIn (l : context) (t : term) :=
-    List.fold_left (fun acc d => mkProd_or_LetIn d acc) l t.
+  (** The sort of [mkProd_or_LetIn d s t].  A let binding keeps the sort of its
+      body, since the type of [tLetIn ... (tSort s)] is [tSort s]. *)
+  Definition sort_of_prod_or_LetIn (d : context_decl) (s : Sort.t) : Sort.t :=
+    match d.(decl_body) with
+    | None => Sort.sort_of_product d.(decl_sort) s
+    | Some _ => s
+    end.
 
-  Lemma it_mkProd_or_LetIn_app l l' t :
-    it_mkProd_or_LetIn (l ++ l') t = it_mkProd_or_LetIn l' (it_mkProd_or_LetIn l t).
-  Proof. induction l in l', t |- *; simpl; auto. Qed.
+  Definition it_sort_of_prod (l : context) (s : Sort.t) : Sort.t :=
+    List.fold_left (fun acc d => sort_of_prod_or_LetIn d acc) l s.
+
+  Definition it_mkProd_or_LetIn (l : context) (s : Sort.t) (t : term) : term :=
+    fst (List.fold_left
+           (fun acc d => (mkProd_or_LetIn d (snd acc) (fst acc),
+                          sort_of_prod_or_LetIn d (snd acc)))
+           l (t, s)).
+
+  Lemma it_sort_of_prod_app l l' s :
+    it_sort_of_prod (l ++ l') s = it_sort_of_prod l' (it_sort_of_prod l s).
+  Proof. induction l in l', s |- *; simpl; auto. Qed.
+
+  Lemma it_mkProd_or_LetIn_fold l s t :
+    List.fold_left
+      (fun acc d => (mkProd_or_LetIn d (snd acc) (fst acc),
+                     sort_of_prod_or_LetIn d (snd acc))) l (t, s)
+    = (it_mkProd_or_LetIn l s t, it_sort_of_prod l s).
+  Proof.
+    induction l in s, t |- *; simpl; auto.
+  Qed.
+
+  Lemma it_mkProd_or_LetIn_app l l' s t :
+    it_mkProd_or_LetIn (l ++ l') s t
+    = it_mkProd_or_LetIn l' (it_sort_of_prod l s) (it_mkProd_or_LetIn l s t).
+  Proof.
+    rw /it_mkProd_or_LetIn fold_left_app it_mkProd_or_LetIn_fold //.
+  Qed.
 
   Fixpoint reln (l : list term) (p : nat) (Γ0 : list context_decl) {struct Γ0} : list term :=
     match Γ0 with
@@ -1016,7 +1117,7 @@ Export (hints) Retroknowledge.
 
   Definition arities_context (l : list one_inductive_body) :=
     rev_map (fun ind => vass (mkBindAnn (nNamed ind.(ind_name))
-                            rel_of_Type) ind.(ind_type)) l.
+                            rel_of_Type) ind.(ind_type_sort) ind.(ind_type)) l.
 
   Lemma arities_context_length l : #|arities_context l| = #|l|.
   Proof. unfold arities_context. now rw length_rev_map. Qed.
@@ -1027,7 +1128,8 @@ Export (hints) Retroknowledge.
     nth_error (arities_context idecls) i =
       Some {| decl_name := {| binder_name := nNamed idecl.(ind_name); binder_relevance := rel_of_Type |};
               decl_body := None;
-              decl_type := idecl.(ind_type) |}.
+              decl_type := idecl.(ind_type);
+              decl_sort := idecl.(ind_type_sort) |}.
   Proof using Type.
     intros hnth.
     epose proof (nth_error_Some_length hnth). autorewrite with len in H.
@@ -1069,20 +1171,30 @@ Export (hints) Retroknowledge.
     map (map_projection_body npars_ass f) (ind_projs oib).
   Proof. destruct oib; simpl. reflexivity. Qed.
 
-  Fixpoint projs ind npars k :=
+  (** The projections of a record, applied to [tRel 0].  An annotated [tProj]
+      records the instance and the parameters of the scrutinee's type, so they
+      are arguments here. *)
+  (** [sorts] gives the sort of each projection's instantiated type, in the
+      order of [ind_projs]; an annotated [tProj] records it.  The default is
+      unreachable for a well-formed record, where [on_projs_all] makes the
+      list long enough. *)
+  Fixpoint projs ind npars u (params : list app_annot) (sorts : list Sort.t) k :=
     match k with
     | 0 => []
-    | S k' => (tProj (mkProjection ind npars k') (tRel 0)) :: projs ind npars k'
+    | S k' =>
+      let s := match nth_error sorts k' with Some s => s | None => Sort.type0 end in
+      (tProj (mkProjection ind npars k') u params s (tRel 0))
+        :: projs ind npars u params sorts k'
     end.
 
-  Lemma projs_length ind npars k : #|projs ind npars k| = k.
+  Lemma projs_length ind npars u params sorts k : #|projs ind npars u params sorts k| = k.
   Proof. induction k; simpl; auto. Qed.
 
   Lemma context_assumptions_fold Γ f : context_assumptions (fold_context_k f Γ) = context_assumptions Γ.
   Proof.
     rw fold_context_k_alt.
     unfold mapi. generalize 0 (Nat.pred #|Γ|).
-    induction Γ as [|[na [body|] ty] tl]; cbn; intros; eauto.
+    induction Γ as [|[na [body|] ty ?] tl]; cbn; intros; eauto.
   Qed.
   #[global] Hint Rewrite context_assumptions_fold : len.
 
@@ -1111,7 +1223,7 @@ Export (hints) Retroknowledge.
       + simpl. apply IHΓ'; simpl in *; (lia || congruence).
   Qed.
 
-  Lemma nth_error_ge {Γ Γ' v Γ''} (f : nat -> term -> term) :
+  Lemma nth_error_ge {Γ Γ' Γ'' : context} {v} (f : nat -> term -> term) :
     length Γ' <= v ->
     nth_error (Γ' ++ Γ) v =
     nth_error (fold_context_k f Γ' ++ Γ'' ++ Γ) (length Γ'' + v).
@@ -1122,7 +1234,7 @@ Export (hints) Retroknowledge.
     rw fold_context_k_length. lia. auto.
   Qed.
 
-  Lemma nth_error_lt {Γ Γ' Γ'' v} (f : nat -> term -> term) :
+  Lemma nth_error_lt {Γ Γ' Γ'' : context} {v} (f : nat -> term -> term) :
     v < length Γ' ->
     nth_error (fold_context_k f Γ' ++ Γ'' ++ Γ) v =
     option_map (map_decl (f (length Γ' - S v))) (nth_error (Γ' ++ Γ) v).
@@ -1167,10 +1279,14 @@ Export (hints) Retroknowledge.
 
   #[global] Hint Rewrite context_assumptions_map context_assumptions_mapi context_assumptions_app : len.
 
+  Lemma context_assumptions_map_su fs f Γ :
+    context_assumptions (map_context_su fs f Γ) = context_assumptions Γ.
+  Proof. induction Γ as [|[? [] ? ?] ?]; simpl; auto. Qed.
+
   Lemma context_assumptions_subst_instance u Γ :
     context_assumptions (subst_instance u Γ) =
     context_assumptions Γ.
-  Proof. apply context_assumptions_map. Qed.
+  Proof. apply context_assumptions_map_su. Qed.
 
   Lemma context_assumptions_subst_context s k Γ :
     context_assumptions (subst_context s k Γ) =
@@ -1186,52 +1302,63 @@ Export (hints) Retroknowledge.
      context_assumptions_subst_context context_assumptions_lift_context : len.
 
   (** Lifting a relation to declarations, without alpha renaming. *)
-  Inductive All_decls (P : term -> term -> Type) : context_decl -> context_decl -> Type :=
-  | on_vass na t t' :
+  (** [Ps] relates the declarations' sorts.  Annotated binder nodes carry the
+      sort of the type they bind, so a relation on declarations that only
+      related their types would not lift to the terms built from them. *)
+  Inductive All_decls (P : term -> term -> Type) (Ps : Sort.t -> Sort.t -> Type)
+    : context_decl -> context_decl -> Type :=
+  | on_vass na s s' t t' :
+    Ps s s' ->
     P t t' ->
-    All_decls P (vass na t) (vass na t')
+    All_decls P Ps (vass na s t) (vass na s' t')
 
-  | on_vdef na b t b' t' :
+  | on_vdef na s s' b t b' t' :
+    Ps s s' ->
     P b b' ->
     P t t' ->
-    All_decls P (vdef na b t) (vdef na b' t').
+    All_decls P Ps (vdef na s b t) (vdef na s' b' t').
   (* Scheme All for All_decls. *)
   Derive Signature NoConfusion for All_decls.
 
   (** Allow alpha-renaming of binders *)
-  Inductive All_decls_alpha (P : term -> term -> Type) : context_decl -> context_decl -> Type :=
-  | on_vass_alpha na na' t t' :
+  Inductive All_decls_alpha (P : term -> term -> Type) (Ps : Sort.t -> Sort.t -> Type)
+    : context_decl -> context_decl -> Type :=
+  | on_vass_alpha na na' s s' t t' :
     eq_binder_annot na na' ->
+    Ps s s' ->
     P t t' ->
-    All_decls_alpha P (vass na t) (vass na' t')
+    All_decls_alpha P Ps (vass na s t) (vass na' s' t')
 
-  | on_vdef_alpha na na' b t b' t' :
+  | on_vdef_alpha na na' s s' b t b' t' :
     eq_binder_annot na na' ->
+    Ps s s' ->
     P b b' ->
     P t t' ->
-    All_decls_alpha P (vdef na b t) (vdef na' b' t').
+    All_decls_alpha P Ps (vdef na s b t) (vdef na' s' b' t').
   (* Scheme All for All_decls_alpha. *)
   Derive Signature NoConfusion for All_decls_alpha.
 
-  Lemma All_decls_impl (P Q : term -> term -> Type) d d' :
-    All_decls P d d' ->
+  Lemma All_decls_impl (P Q : term -> term -> Type) (Ps Qs : Sort.t -> Sort.t -> Type) d d' :
+    All_decls P Ps d d' ->
     (forall t t', P t t' -> Q t t') ->
-    All_decls Q d d'.
+    (forall s s', Ps s s' -> Qs s s') ->
+    All_decls Q Qs d d'.
   Proof.
-    intros ond H; destruct ond; constructor; auto.
+    intros ond H Hs; destruct ond; constructor; auto.
   Qed.
 
-  Lemma All_decls_alpha_impl (P Q : term -> term -> Type) d d' :
-    All_decls_alpha P d d' ->
+  Lemma All_decls_alpha_impl (P Q : term -> term -> Type) (Ps Qs : Sort.t -> Sort.t -> Type) d d' :
+    All_decls_alpha P Ps d d' ->
     (forall t t', P t t' -> Q t t') ->
-    All_decls_alpha Q d d'.
+    (forall s s', Ps s s' -> Qs s s') ->
+    All_decls_alpha Q Qs d d'.
   Proof.
-    intros ond H; destruct ond; constructor; auto.
+    intros ond H Hs; destruct ond; constructor; auto.
   Qed.
 
-  Lemma All_decls_to_alpha (P : term -> term -> Type) d d' :
-    All_decls P d d' ->
-    All_decls_alpha P d d'.
+  Lemma All_decls_to_alpha (P : term -> term -> Type) (Ps : Sort.t -> Sort.t -> Type) d d' :
+    All_decls P Ps d d' ->
+    All_decls_alpha P Ps d d'.
   Proof.
     intros []; constructor; auto; reflexivity.
   Qed.
@@ -1239,9 +1366,9 @@ Export (hints) Retroknowledge.
   Definition All2_fold_over (P : context -> context -> context_decl -> context_decl -> Type) Γ Γ' :=
     All2_fold (All_over P Γ Γ').
 
-  Abbreviation on_decls P := (fun Γ Γ' => All_decls (P Γ Γ')).
-  Abbreviation on_contexts P := (All2_fold (on_decls P)).
-  Abbreviation on_contexts_over P Γ Γ' := (All2_fold (All_over (on_decls P) Γ Γ')).
+  Abbreviation on_decls P Ps := (fun Γ Γ' => All_decls (P Γ Γ') Ps).
+  Abbreviation on_contexts P Ps := (All2_fold (on_decls P Ps)).
+  Abbreviation on_contexts_over P Ps Γ Γ' := (All2_fold (All_over (on_decls P Ps) Γ Γ')).
 
 End Environment.
 

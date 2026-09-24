@@ -478,7 +478,7 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
     (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl))
     (allowed_elim : is_allowed_elimination idecl.(ind_kelim) ps)
     (elim_relevance : isSortRel ps ci.(ci_relevance))
-    (ind_inst : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
+    (ind_inst : ctx_inst (typing Σ) Γ (map aa_arg (p.(pparams) ++ indices))
                          (List.rev (subst_instance p.(puinst)
                                                    (ind_params mdecl ,,, ind_indices idecl : context))))
     (not_cofinite : isCoFinite mdecl.(ind_finite) = false)
@@ -490,7 +490,10 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
     (no_projs : idecl.(ind_projs) = [])
     (* The indices are part of the syntax of the match, as for Lean's
        recursors, and they are the ones the scrutinee is typed at. *)
-    (indices_eq : p.(pindices) = indices).
+    (indices_eq : p.(pindices) = indices)
+    (* The predicate's sort is likewise on the node, so [type_Case] quantifies
+       nothing it speaks about. *)
+    (sort_eq : p.(psort) = ps).
 
 Variant case_branch_typing `{checker_flags} wf_local_fun typing Σ Γ (ci:case_info) p ps mdecl idecl ptm  brs :=
 | case_branch_info

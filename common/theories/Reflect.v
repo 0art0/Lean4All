@@ -82,23 +82,24 @@ Next Obligation.
   constructor; destruct x, y; simpl in *; cong.
 Qed.
 
-Definition eq_def {A} `{ReflectEq A} (d1 d2 : def A) : bool :=
+Definition eq_def {S A} `{ReflectEq S} `{ReflectEq A} (d1 d2 : def S A) : bool :=
   match d1, d2 with
-  | mkdef n1 t1 b1 a1, mkdef n2 t2 b2 a2 =>
-    eqb n1 n2 && eqb t1 t2 && eqb b1 b2 && eqb a1 a2
+  | mkdef n1 t1 b1 a1 s1, mkdef n2 t2 b2 a2 s2 =>
+    eqb n1 n2 && eqb t1 t2 && eqb b1 b2 && eqb a1 a2 && eqb s1 s2
   end.
 
-#[global, program] Instance reflect_def : forall {A} `{ReflectEq A}, ReflectEq (def A) := {
+#[global, program] Instance reflect_def : forall {S A} `{ReflectEq S} `{ReflectEq A}, ReflectEq (def S A) := {
   eqb := eq_def
 }.
 Next Obligation.
-  intros A RA.
-  intros x y. destruct x as [n1 t1 b1 a1], y as [n2 t2 b2 a2].
+  intros S A RS RA.
+  intros x y. destruct x as [n1 t1 b1 a1 s1], y as [n2 t2 b2 a2 s2].
   unfold eq_def.
   destruct (eqb_spec n1 n2) ; nodec.
   destruct (eqb_spec t1 t2) ; nodec.
   destruct (eqb_spec b1 b2) ; nodec.
   destruct (eqb_spec a1 a2) ; nodec.
+  destruct (eqb_spec s1 s2) ; nodec.
   cbn. constructor. subst. reflexivity.
 Qed.
 
@@ -137,20 +138,23 @@ Qed.
 Derive NoConfusion NoConfusionHom for sig.
 Derive NoConfusion NoConfusionHom for prod.
 
-Definition eqb_context_decl {term : Type} (eqterm : term -> term -> bool)
-  (x y : BasicAst.context_decl term) :=
-  let (na, b, ty) := x in
-  let (na', b', ty') := y in
-  eqb na na' && eq_option eqterm b b' && eqterm ty ty'.
+Definition eqb_context_decl {sort term : Type} (eqsort : sort -> sort -> bool)
+  (eqterm : term -> term -> bool)
+  (x y : BasicAst.context_decl sort term) :=
+  let (na, b, ty, s) := x in
+  let (na', b', ty', s') := y in
+  eqb na na' && eq_option eqterm b b' && eqterm ty ty' && eqsort s s'.
 
-#[global, program] Instance eq_decl_reflect {term} {Ht : ReflectEq term} : ReflectEq (BasicAst.context_decl term) :=
-  {| eqb := eqb_context_decl eqb |}.
+#[global, program] Instance eq_decl_reflect {sort term} {Hs : ReflectEq sort} {Ht : ReflectEq term}
+  : ReflectEq (BasicAst.context_decl sort term) :=
+  {| eqb := eqb_context_decl eqb eqb |}.
 Next Obligation.
-  intros. destruct x as [na b ty], y as [na' b' ty']. cbn -[eqb].
+  intros. destruct x as [na b ty s], y as [na' b' ty' s']. cbn -[eqb].
   change (eq_option eqb b b') with (eqb b b').
   destruct (eqb_spec na na'); subst;
     destruct (eqb_spec b b'); subst;
-      destruct (eqb_spec ty ty'); subst; constructor; congruence.
+      destruct (eqb_spec ty ty'); subst;
+        destruct (eqb_spec s s'); subst; constructor; congruence.
 Qed.
 
 Definition eqb_recursivity_kind r r' :=

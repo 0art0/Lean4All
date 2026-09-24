@@ -332,6 +332,10 @@ Qed.*)
 Definition map_context {sort term term'} (f : term -> term') (c : list (context_decl sort term)) :=
   List.map (map_decl f) c.
 
+Definition map_context_su {sort sort' term term'} (fs : sort -> sort') (f : term -> term')
+    (c : list (context_decl sort term)) : list (context_decl sort' term') :=
+  List.map (map_decl_su fs f) c.
+
 #[global] Instance map_context_proper {sort term term'} : Proper (`≐1` ==> Logic.eq ==> Logic.eq) (@map_context sort term term').
 Proof.
   intros f g Hfg x y ->.

@@ -84,28 +84,39 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     wf_sort Σ s ->
     Σ ;;; Γ |- tSort s : tSort (Sort.super s)
 
+(* The annotation of a node carries every variable that its rule's premises
+   and conclusion speak about, so inverting a derivation returns the node's
+   own data rather than whatever the derivation happened to use. *)
+
 | type_Prod : forall Σ Γ na A B s1 s2,
     lift_typing typing Σ Γ (j_vass_s na A s1) ->
-    Σ ;;; Γ ,, vass na A |- B : tSort s2 ->
-    Σ ;;; Γ |- tProd na A B : tSort (Sort.sort_of_product s1 s2)
+    Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+    Σ ;;; Γ |- tProd na s1 s2 A B : tSort (Sort.sort_of_product s1 s2)
 
-| type_Lambda : forall Σ Γ na A t B,
-    lift_typing typing Σ Γ (j_vass na A) ->
-    Σ ;;; Γ ,, vass na A |- t : B ->
-    Σ ;;; Γ |- tLambda na A t : tProd na A B
+| type_Lambda : forall Σ Γ na A t B s1 s2,
+    lift_typing typing Σ Γ (j_vass_s na A s1) ->
+    Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+    Σ ;;; Γ ,, vass na s1 A |- t : B ->
+    Σ ;;; Γ |- tLambda na s1 s2 A B t : tProd na s1 s2 A B
 
-| type_LetIn : forall Σ Γ na b B t A,
-    lift_typing typing Σ Γ (j_vdef na b B) ->
-    Σ ;;; Γ ,, vdef na b B |- t : A ->
-    Σ ;;; Γ |- tLetIn na b B t : tLetIn na b B A
+(* A let is typed by its zeta reduct.  The let-type [tLetIn na b B A] cannot
+   be kept: it is itself a let node, so writing it down needs the sort of [A],
+   which no field of the node carries.  Instantiating is also what Lean's
+   kernel does for [letE]. *)
+| type_LetIn : forall Σ Γ na b B t A s,
+    lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
+    Σ ;;; Γ ,, vdef na s b B |- t : A ->
+    Σ ;;; Γ |- tLetIn na s b B t A : A{0 := b}
 
-| type_App : forall Σ Γ t na A B s u,
-    (* Paranoid assumption, allows to show equivalence with template-rocq,
-       but eventually unnecessary thanks to validity. *)
-    Σ ;;; Γ |- tProd na A B : tSort s ->
-    Σ ;;; Γ |- t : tProd na A B ->
+(* The paranoid premise [Σ ;;; Γ |- tProd na A B : tSort s] is replaced by the
+   two premises it is built from.  They are more primitive, and they are what
+   supplies [sA] and [sB] to the node. *)
+| type_App : forall Σ Γ t na A B sA sB u,
+    Σ ;;; Γ |- A : tSort sA ->
+    Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+    Σ ;;; Γ |- t : tProd na sA sB A B ->
     Σ ;;; Γ |- u : A ->
-    Σ ;;; Γ |- tApp t u : B{0 := u}
+    Σ ;;; Γ |- tApp na sA sB A B t u : B{0 := u}
 
 | type_Const : forall Σ Γ cst u decl,
     wf_local Σ Γ ->
@@ -137,6 +148,9 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
                         mdecl idecl ptm brs ->
     Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c])
 
+(* [u], [args] and [s] are all read off the node, so nothing this rule speaks
+   about is existentially quantified.  [args] is an application spine, since
+   that is what the scrutinee's typing premise applies. *)
 | type_Proj : forall Σ Γ p c u mdecl idecl cdecl pdecl args s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
@@ -144,8 +158,9 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     (* Require a sort for the instantiated projection type. The other
        premises do not provide one, and validity needs it for this typing
        rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
-    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
-    Σ ;;; Γ |- tProj p c : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
+    Σ ;;; Γ |- subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u] : tSort s ->
+    Σ ;;; Γ |- tProj p u args s c
+        : subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u]
 
 | type_Fix : forall Σ Γ mfix n decl,
     wf_local Σ Γ ->
