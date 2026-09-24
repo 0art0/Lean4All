@@ -729,8 +729,9 @@ Proof using wfΣ.
     + exact (is_relevant_cc hrel h w).
 
   (* C23. cumul_cofix_case *)
-  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf Γ' h w.
-    eapply cumul_cofix_case; [exact (iht _ h w)|exact hunf].
+  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hred ihred hunf Γ' h w.
+    eapply cumul_cofix_case;
+      [exact (iht _ h w)|exact (ihred _ h w)|exact hunf].
 
   (* C24. cumul_cofix_proj *)
   - intros Γ pb pr mfix idx args narg fn T ht iht hunf Γ' h w.

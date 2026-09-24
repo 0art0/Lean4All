@@ -702,7 +702,7 @@ Proof.
     now eapply on_free_vars_unfold_fix.
 
   (* --- 23. cumul_cofix_case ------------------------------------ proved -- *)
-  - intros Γ pb ip p mfix idx args narg fn brs T hty hunf hΓ.
+  - intros Γ pb ip p mfix idx args narg fn brs T hty hred hunf hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     repeat split => //.
     move: hl => /= /and5P [] h1 h2 h3 h4 h5.

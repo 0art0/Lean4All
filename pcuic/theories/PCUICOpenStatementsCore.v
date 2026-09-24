@@ -39,7 +39,9 @@ Definition IotaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
    states it itself; it is not an open obligation and so is not named here. *)
 
 (** (G2c) CoFix unfolding under a case. The current producer uses unary
-    normalization; [cumul_typing] takes this premise explicitly. *)
+    normalization. [cumul_cofix_case] carries the reduct's typing, so this is
+    asked of whoever BUILDS that rule, in Conversion/PCUICConvCheckSound.v and
+    Conversion/PCUICAlgoConvReduction.v, and not of [cumul_typing]. *)
 Definition CoFixCaseRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ip p mfix idx args narg fn brs T,
   Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->

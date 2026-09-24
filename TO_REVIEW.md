@@ -1365,6 +1365,17 @@ Each was acted on; the log number is where the reasoning is.
   (117, 118, 119): `cumul_beta`, `cumul_zeta`, `cumul_Lambda`, `cumul_LetIn`,
   `cumul_Proj`. After these, no case of `cumulSpec0_typing` reads validity
   directly.
+- **`cumul_cofix_case` carries its reduct's typing.** The rule typed only its
+  redex, so endpoint typing had to prove that a cofixpoint scrutinee's
+  unfolding keeps the match's type, which is `CoFixCaseRhsStatement`, and the
+  only proof of it rules out a relevant cofixpoint scrutinee by normalizing.
+  The rule now carries the reduct's typing beside the redex's, exactly as
+  `cumul_beta` and `cumul_delta` already carry theirs. This makes `cumulSpec0`
+  strictly smaller, and it makes `cumul_typing` normalization-free in one more
+  input: the obligation is now owed by whoever builds the rule, which is the
+  soundness-of-checking direction, where normalization is available. The rule
+  also stops firing on a scrutinee that merely converts to a cofixpoint
+  application; the congruences recover that by converting the scrutinee first.
 - **Positionwise instance comparison** in `cumul_Ind` and `cumul_Construct`
   (53), per decision 2.
 - **A real gap: two cofixpoints were related by nothing** (65), repaired at the

@@ -620,7 +620,10 @@ Context (hIndLF : ind_telescope_let_free Σ)
 Context (hInj : SortedTypeCtorInjStatement Σ).
 Context (hSorts : SortCoherence Σ).
 Context (hIndParams : @IndParamsStatement cf Σ).
-Context (hCoFixCase : CoFixCaseRhsStatement Σ).
+(* [CoFixCaseRhsStatement] used to sit here.  [cumul_cofix_case] now carries
+   the reduct's typing, so the obligation moved to whoever CONSTRUCTS that
+   rule, in Conversion/PCUICConvCheckSound.v and
+   Conversion/PCUICAlgoConvReduction.v. *)
 
 (** These three premises remain explicit in endpoint typing. *)
 
@@ -634,7 +637,7 @@ Let hCoFixProj := cofix_proj_rhs_typing
 (** Prove endpoint typing by induction on conversion size. *)
 Lemma cumul_typing_step {n} (IHn : forall m, m < n -> GapsBelow Σ m) :
   GapsBelow Σ n.
-Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams.
   intros Γ pb t u A c hlt.
   (* endpoint typing at every derivation strictly smaller than this one: the
      induction hypothesis, read at this node's own size *)
@@ -723,8 +726,9 @@ Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
 
   (* --- the remaining reductions --- *)
   1:{ split; [assumption|]. eapply unfold_fix_apps_typing; eassumption. }
-  1:{ split; [assumption|].
-      eapply hCoFixCase; eassumption. }
+  (* cofix under a case carries both endpoints in the rule, so the catch-all
+     [split; assumption] above already discharged it; that is what removes
+     [CoFixCaseRhsStatement] from this section. *)
   1:{ split; [assumption|]. now eapply hCoFixProj. }
   1:{ eapply ept_delta; eassumption. }
   (* --- cumul_proj.  As for relevant iota: the rule's typing premise is a
@@ -741,7 +745,7 @@ Qed.
 (** And the induction itself: [GapsBelow] at every bound, hence at a bound
     above any given derivation. *)
 Theorem cumul_typing : CumulTypingStatement Σ.
-Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams.
   assert (h : forall n, GapsBelow Σ n).
   { intro m. induction m using Wf_nat.lt_wf_rect. exact (cumul_typing_step X). }
   intros Γ pb t u A c.
@@ -750,19 +754,19 @@ Qed.
 
 Theorem cumulSpec0_typing Γ pb t u A :
   cumulSpec0 typing Σ Γ pb t u A -> (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
-Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams.
   exact (cumul_typing Γ pb t u A).
 Qed.
 
 Lemma Conversion_implies_typing Γ t u A :
   Σ ;;; Γ |- t =s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
 Lemma Cumulativity_implies_typing Γ t u A :
   Σ ;;; Γ |- t <=s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
@@ -779,8 +783,7 @@ Theorem cumul_typing_of_normalization : CumulTypingStatement Σ.
 Proof using wfΣ norm hIndLF hCtorLF hInj.
   exact (cumul_typing hIndLF hCtorLF hInj
     PCUICDeepTypeJoin.sort_coherence_deep
-    (deep_ind_params_subslet (Σ := Σ))
-    (deep_cofix_case_rhs hIndLF)).
+    (deep_ind_params_subslet (Σ := Σ))).
 Qed.
 
 End NormalizedAssembly.

@@ -24,12 +24,13 @@ Example conversion_endpoint_interface :
     cumulSpec0 typing Σ Γ pb t u A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @cumulSpec0_typing_of_boundary. Qed.
 
-(** Endpoint typing exposes its three remaining premises. *)
+(** Endpoint typing exposes its remaining premises.  The cofix-under-case
+    reduct's typing is no longer among them: [cumul_cofix_case] carries it. *)
 Example conversion_typing_interface :
   forall (cf : checker_flags) (Σ : global_env_ext) (wfΣ : wf Σ),
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     PCUICSortedInjectivity.SortedTypeCtorInjStatement Σ ->
-    SortCoherence Σ -> @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
+    SortCoherence Σ -> @IndParamsStatement cf Σ ->
     forall Γ t u A,
     Σ ;;; Γ |- t =s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Conversion_implies_typing. Qed.
@@ -38,7 +39,7 @@ Example cumulativity_typing_interface :
   forall (cf : checker_flags) (Σ : global_env_ext) (wfΣ : wf Σ),
     ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     PCUICSortedInjectivity.SortedTypeCtorInjStatement Σ ->
-    SortCoherence Σ -> @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
+    SortCoherence Σ -> @IndParamsStatement cf Σ ->
     forall Γ t u A,
     Σ ;;; Γ |- t <=s u : A -> typing Σ Γ t A × typing Σ Γ u A.
 Proof. exact @Cumulativity_implies_typing. Qed.

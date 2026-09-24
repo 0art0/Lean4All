@@ -27,16 +27,20 @@ their exact extra premises. The older `sound_closed` still uses normalization to
 supply those premises; the intended Property-1-only soundness theorem is not
 yet proved.
 
-Three inputs still prevent that signature: `SortCoherence`,
-`IndParamsStatement`, and `CoFixCaseRhsStatement`. The current coherence
-producer normalizes the type twice, and `sort_coherence_of_type_agreement`
-shows that assuming coherence is not a proof of type agreement from Property
-1. `ind_params_subslet_of_property_one` needs complete endpoint typing to
-type the left sides of the spine comparisons, so using it inside
-`cumul_typing` is circular. `cofix_case_rhs_typing` normalizes a relevant
-cofixpoint to rule out a case on an inductive family. These are the precise
-proofs needed to finish section 1; the current conditional theorem does not
-discharge them.
+Two inputs still prevent that signature: `SortCoherence` and
+`IndParamsStatement`. The current coherence producer normalizes the type
+twice, and `sort_coherence_of_type_agreement` shows that assuming coherence is
+not a proof of type agreement from Property 1.
+`ind_params_subslet_of_property_one` needs complete endpoint typing to type the
+left sides of the spine comparisons, so using it inside `cumul_typing` is
+circular. These are the precise proofs needed to finish section 1; the current
+conditional theorem does not discharge them.
+
+`CoFixCaseRhsStatement` was the third, and it is gone from `cumul_typing` as of
+2026-09-24 by the rule decoration of section 1b: `cumul_cofix_case` now carries
+its reduct's typing, so endpoint typing reads it off the rule instead of
+proving it. The obligation did not disappear, it moved to the two sites that
+BUILD the rule, and those are recorded in section 1b below.
 
 For section 2, `PCUICNormalDeep` still takes all six fields of
 `ClosureObligations` and `KOpenObligation`. `PCUICNormalCompleteness` consumes
@@ -241,6 +245,55 @@ and every attempt costs a full rebuild from `PCUICAst.v`. It is worth doing
 for the reason above, that it makes `type_Proj` syntax-directed and deletes
 the existential instance and parameter list from every projection inversion,
 but it should follow the rule decoration rather than precede it.
+
+### Decoration 3 is done, 2026-09-24
+
+The third of the three decorations, `cumul_cofix_case`, is carried out on
+branch `rule-decoration`, and `make pcuic safechecker` passes on it. The rule
+takes the reduct's typing beside the redex's, as `cumul_beta` and `cumul_delta`
+already did. `PCUICCumulSize.v` measures the maximum of the two typing sizes,
+so the measure still dominates both premises, and the three full induction
+principles carry the premise.
+
+The cascade came out the size the plan predicted, and in the two halves it
+predicted. The transport proofs, `PCUICRenameTyp.v`, `PCUICInstTyp.v`,
+`PCUICUnivSubstitutionTyp.v`, `PCUICWeakeningEnvTyp.v` and
+`PCUICContextConversionTyp.v`, transport the new premise exactly as they
+transport the old one, three of them by repeating one bullet and two of them
+with no change at all. `PCUICOnFreeVarsSpec.v` needed only a binder.
+
+The payoff is in `Conversion/PCUICCumulTyping.v`. The cofix-under-case goal is
+now closed by the `split; assumption` catch-all that already closed
+reflexivity and the eta rules, so its case disappears from `cumul_typing_step`
+and `CoFixCaseRhsStatement` leaves the section entirely.
+`cumul_typing_of_normalization` no longer feeds it `deep_cofix_case_rhs`.
+
+The obligation moved to the two sites that BUILD the rule, which is the
+completeness direction, as the cost section says.
+`Conversion/PCUICConvCheckSound.whred1_cumulSpec_gen` and
+`Conversion/PCUICAlgoConvReduction.head_sound_gen` take
+`CoFixCaseRhsStatement Σ` as an explicit premise and apply it at the one
+instance the rule needs. From there it is threaded up through
+`whred1_cumulSpec`, `O2_whred1_cumulSpec`, the two `O3_` interfaces,
+`head_sound`, `sound_from_residues`, `head_sound_from_product_paths`,
+`sound_from_product_paths`, `sound_from_deep_injectivity` and the
+`CoherentSoundness` section of `Conversion/PCUICAlgoConvInversion.v`. It is
+discharged at the closed end, where normalization is available: both
+`head_sound_closed` and `sound_closed` supply `deep_cofix_case_rhs hIndLF`.
+`sound_closed_of_residues` keeps its old signature, since it now routes
+`hCoFixCase` to soundness rather than to endpoint typing.
+
+`checkclosure.py` does not flag the new hypothesis, because the two assuming
+files are upstream of `Conversion/PCUICCoFixCaseTyping.v`, where the statement
+is proved. That is the honest position: the premise cannot be discharged at
+the layer that now carries it, and it is discharged one layer out.
+
+Decorations 1 and 2, `cumul_iota_rel` and `cumul_proj` carrying a `ctx_inst`
+over the constructor's telescope and `type_Proj` carrying the parameter
+subslet, are not started. They are the ones that remove `SortCoherence`,
+Property 1 in its sorted form, and `IndParamsStatement`, and they are larger
+than this one, because their premises are spine data rather than a single
+typing derivation.
 
 ## 2. Prove completeness using unary normalization
 

@@ -5,7 +5,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICEquality PCUICContextConversionTyp PCUICConvStatements PCUICSortRelevance PCUICCumulTypingCore
   PCUICTelescopeChain PCUICAlgoConvBeta PCUICAlgoConvReduction PCUICAlgoConvCase
   PCUICConvCheckSound PCUICRecordEta PCUICNormalInjectivity PCUICNormalSound
-  PCUICNormalReduction PCUICNormal PCUICNormalDet.
+  PCUICNormalReduction PCUICNormal PCUICNormalDet PCUICOpenStatementsCore.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -119,6 +119,9 @@ Theorem sound_from_deep_injectivity {cf : checker_flags}
     (gaps : CumulTypingStatement Σ)
     (hirrel : iota_irrel_indices_independent Σ)
     (hdeep : DeepTypeComparisonSound Σ)
+    (** [cumul_cofix_case] carries its reduct's typing, so building one asks
+        for this; it is no longer an input of endpoint typing. *)
+    (hcofix : CoFixCaseRhsStatement Σ)
     (hParams : @ctor_param_telescope cf Σ) (hProjs : @record_proj_telescope cf Σ)
     (hRetype : PCUICAlgoConvSound.SpecRetypeStatement Σ)
     Γ pb t u A :
@@ -127,5 +130,5 @@ Theorem sound_from_deep_injectivity {cf : checker_flags}
 Proof.
   exact (sound_from_product_paths
     (deep_typed_product_path_injectivity hInj gaps)
-    hirrel hdeep hParams hProjs hRetype Γ pb t u A).
+    hirrel hdeep hcofix hParams hProjs hRetype Γ pb t u A).
 Qed.

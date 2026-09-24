@@ -1984,7 +1984,10 @@ Context (gaps : CumulTypingStatement Σ) (hSorts : SortCoherence Σ)
   (hInj : DeepTypeCtorInjStatement Σ)
   (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ)
   (hCtorParams : @PCUICRecordEta.ctor_param_telescope cf Σ)
-  (hRecordProjs : @PCUICRecordEta.record_proj_telescope cf Σ).
+  (hRecordProjs : @PCUICRecordEta.record_proj_telescope cf Σ)
+  (** [cumul_cofix_case] carries the reduct's typing, so raw-step soundness
+      is what asks for it now; [cumul_typing] no longer does. *)
+  (hCoFixCase : CoFixCaseRhsStatement Σ).
 
 Let hP1 := PCUICInjectivity.type_ctor_inj_of_deep hInj.
 Let hAg := PCUICTypeJoin.type_agreement_of_sort_coherence gaps hSorts hP1 hIndLF.
@@ -2030,19 +2033,20 @@ Proof using wfΣ gaps hSorts hInj hIndLF.
 Qed.
 
 Theorem head_sound_of_sort_coherence : PCUICAlgoConvSound.HeadSound Σ.
-Proof using wfΣ gaps hSorts hInj hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps hSorts hInj hIndLF hCtorLF hCtorParams hRecordProjs hCoFixCase.
   pose proof (hPi := PCUICTypeJoin.typed_product_paths_of_sort_coherence gaps hSorts hP1).
   intros Γ t u A ht hr.
   exact (PCUICAlgoConvReduction.head_sound_gen Σ Γ t A ht wfΣ
     (PCUICAlgoConvBeta.beta_obligation_of_product_paths hPi)
     iota_irrel_indices_case_of_sort_coherence
     (deep_type_comparison_sound gaps hSorts hIndLF hCtorLF hCtorParams hRecordProjs)
+    hCoFixCase
     u hr).
 Qed.
 
 Theorem sound_of_sort_coherence Γ pb t u A :
   conv_check Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u A.
-Proof using wfΣ gaps hSorts hInj hIndLF hCtorLF hCtorParams hRecordProjs.
+Proof using wfΣ gaps hSorts hInj hIndLF hCtorLF hCtorParams hRecordProjs hCoFixCase.
   pose proof (hJoin := PCUICTypeJoin.typing_join gaps hIndLF
     hSortChain hProdChain hIndChain hIndInj).
   exact (PCUICAlgoConvSound.impl_spec head_sound_of_sort_coherence hCtorParams hRecordProjs
@@ -2062,12 +2066,12 @@ Theorem sound_closed_of_residues {cf : checker_flags} {Σ : global_env_ext}
 Proof.
   pose proof (gaps := cumul_typing hIndLF hCtorLF
     (PCUICSortedInjectivity.sorted_type_ctor_inj_of_deep hInj)
-    hSorts hIndParams hCoFixCase).
+    hSorts hIndParams).
   pose proof (hParams := ctor_param_telescope_of_parameters hIndParams
     (ind_params_let_free_of_telescope hIndLF)).
   pose proof (hProjs := deep_record_proj_telescope hIndLF hCtorLF).
   exact (sound_of_sort_coherence gaps hSorts hInj hIndLF hCtorLF
-    hParams hProjs Γ pb t u A).
+    hParams hProjs hCoFixCase Γ pb t u A).
 Qed.
 
 (** ** Coincidence *)
@@ -2109,7 +2113,7 @@ Qed.
 Theorem head_sound_closed : PCUICAlgoConvSound.HeadSound Σ.
 Proof using wfΣ norm gaps hInj hIndLF hCtorLF.
   exact (head_sound_of_sort_coherence gaps hSorts hInj hIndLF hCtorLF
-    hCtorParams hRecordProjs).
+    hCtorParams hRecordProjs (deep_cofix_case_rhs hIndLF)).
 Qed.
 
 (** Soundness needs no restriction on cofixpoint type shapes. *)

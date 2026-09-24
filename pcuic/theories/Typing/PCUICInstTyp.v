@@ -1285,10 +1285,12 @@ Proof.
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
 
   (* C23. cumul_cofix_case *)
-  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf Δ σ hΔ hσ hΓ.
+  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hred ihred hunf
+      Δ σ hΔ hσ hΓ.
     cbn. rw !inst_mkApps /=.
     eapply cumul_cofix_case.
     + specialize (iht _ _ hΔ hσ). cbn in iht. now rw inst_mkApps in iht.
+    + specialize (ihred _ _ hΔ hσ). cbn in ihred. now rw inst_mkApps in ihred.
     + now eapply inst_unfold_cofix.
 
   (* C24. cumul_cofix_proj *)

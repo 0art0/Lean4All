@@ -24,11 +24,14 @@ Example cofix_case_rhs_without_endpoint_typing :
 Proof. exact @cofix_case_rhs_typing. Qed.
 
 (** The public endpoint and soundness proofs expose the remaining premises. *)
+(** Endpoint typing no longer asks for the cofix-under-case reduct's typing:
+    [cumul_cofix_case] carries it, so the obligation sits at the sites that
+    BUILD the rule, and this statement records that it is gone from here. *)
 Example endpoint_typing_without_normalization :
   forall (cf : checker_flags) (Σ : global_env_ext),
     wf Σ -> ind_telescope_let_free Σ -> ctor_args_let_free Σ ->
     SortedTypeCtorInjStatement Σ -> SortCoherence Σ ->
-    @IndParamsStatement cf Σ -> CoFixCaseRhsStatement Σ ->
+    @IndParamsStatement cf Σ ->
     CumulTypingStatement Σ.
 Proof. exact @cumul_typing. Qed.
 

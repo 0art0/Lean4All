@@ -830,7 +830,8 @@ Proof using All.
     + exact (is_relevant_su hrel cu).
 
   (* C23. cumul_cofix_case *)
-  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hunf u univs cu.
+  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hred ihred hunf
+      u univs cu.
     unfold unfold_cofix in hunf.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
@@ -841,6 +842,10 @@ Proof using All.
       cbn [subst_instance subst_instance_constr] in iht.
       rw subst_instance_mkApps in iht.
       cbn [subst_instance subst_instance_constr] in iht. exact iht.
+    + specialize (ihred _ _ cu).
+      cbn [subst_instance subst_instance_constr] in ihred.
+      rw subst_instance_mkApps in ihred.
+      cbn [subst_instance subst_instance_constr] in ihred. exact ihred.
     + unfold unfold_cofix. rw nth_error_map E.
       cbn [option_map map_def rarg dbody].
       now rw subst_instance_subst cofix_subst_instance_subst.
