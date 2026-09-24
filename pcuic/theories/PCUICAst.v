@@ -733,19 +733,23 @@ Hint Rewrite @forallb_map : map.
 Lemma map_predicate_map_predicate
       {term term' term''}
       (finst finst' : Instance.t -> Instance.t)
-      (f g : term' -> term'')
-      (f' g' : term -> term')
+      (fs fs' : sort -> sort)
+      (fa : app_annot_ term' -> app_annot_ term'')
+      (fa' : app_annot_ term -> app_annot_ term')
+      (g : term' -> term'')
+      (g' : term -> term')
       (h : list (BasicAst.context_decl sort term') -> list (BasicAst.context_decl sort term''))
       (h' : list (BasicAst.context_decl sort term) -> list (BasicAst.context_decl sort term'))
       (p : predicate term) :
-  map_predicate finst f g h (map_predicate finst' f' g' h' p) =
-  map_predicate (finst ∘ finst') (f ∘ f') (g ∘ g') (h ∘ h') p.
+  map_predicate finst fs fa g h (map_predicate finst' fs' fa' g' h' p) =
+  map_predicate (finst ∘ finst') (fs ∘ fs') (fa ∘ fa') (g ∘ g') (h ∘ h') p.
 Proof.
   unfold map_predicate. destruct p; cbn.
   f_equal; apply map_map.
 Qed.
 
-Lemma map_predicate_id x : map_predicate (@id _) (@id term) (@id term) (@id _) x = id x.
+Lemma map_predicate_id x :
+  map_predicate (@id _) (@id sort) (@id (app_annot_ term)) (@id term) (@id _) x = id x.
 Proof.
   unfold map_predicate; destruct x; cbn; unfold id.
   f_equal; apply map_id.
@@ -753,28 +757,39 @@ Qed.
 #[global]
 Hint Rewrite @map_predicate_id : map.
 
+(** A property of the three terms an annotation carries.  The codomain lives
+    under one binder, as in [test_annot_k]. *)
+Definition on_annot {term} (P : term -> Type) (a : app_annot_ term) :=
+  P a.(aa_dom) × P a.(aa_cod) × P a.(aa_arg).
+
+Definition on_annot_k {term} (P : nat -> term -> Type) k (a : app_annot_ term) :=
+  P k a.(aa_dom) × P (S k) a.(aa_cod) × P k a.(aa_arg).
+
 Definition tCasePredProp_k
             (P : nat -> term -> Type)
             k (p : predicate term) :=
-  All (P k) p.(pparams) × All (P k) p.(pindices) × onctx_k P #|p.(pparams)| p.(pcontext) ×
+  All (on_annot_k P k) p.(pparams) × All (on_annot_k P k) p.(pindices) ×
+  onctx_k P #|p.(pparams)| p.(pcontext) ×
   P (#|p.(pcontext)| + k) p.(preturn).
 
 Definition tCasePredProp {term}
             (Pparams Preturn : term -> Type)
             (p : predicate term) :=
-  All Pparams p.(pparams) ×
-  All Pparams p.(pindices) ×
+  All (on_annot Pparams) p.(pparams) ×
+  All (on_annot Pparams) p.(pindices) ×
   onctx Pparams p.(pcontext) ×
   Preturn p.(preturn).
 
 Lemma map_predicate_eq_spec {A B} (finst finst' : Instance.t -> Instance.t)
-  (f f' g g' : A -> B) h h' (p : predicate A) :
+  (fs gs : sort -> sort) (fa ga : app_annot_ A -> app_annot_ B)
+  (f' g' : A -> B) h h' (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
-  map f (pparams p) = map g (pparams p) ->
-  map f (pindices p) = map g (pindices p) ->
+  fs (psort p) = gs (psort p) ->
+  map fa (pparams p) = map ga (pparams p) ->
+  map fa (pindices p) = map ga (pindices p) ->
   h ≐1 h' ->
   f' (preturn p) = g' (preturn p) ->
-  map_predicate finst f f' h p = map_predicate finst' g g' h' p.
+  map_predicate finst fs fa f' h p = map_predicate finst' gs ga g' h' p.
 Proof.
   intros. unfold map_predicate; f_equal; auto.
 Qed.
@@ -783,8 +798,8 @@ Qed.
 Lemma map_predicate_k_eq_spec {A} (finst finst' : Instance.t -> Instance.t)
   (f g : nat -> A -> A) k k' (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
-  map (f k) (pparams p) = map (g k') (pparams p) ->
-  map (f k) (pindices p) = map (g k') (pindices p) ->
+  map (map_annot_k f k) (pparams p) = map (map_annot_k g k') (pparams p) ->
+  map (map_annot_k f k) (pindices p) = map (map_annot_k g k') (pindices p) ->
   shiftf f k #|pcontext p| (preturn p) = shiftf g k' #|pcontext p| (preturn p) ->
   map_predicate_k finst f k p = map_predicate_k finst' g k' p.
 Proof.
@@ -792,7 +807,7 @@ Proof.
 Qed.
 #[global] Hint Resolve map_predicate_k_eq_spec : all.
 
-Lemma map_decl_id_spec P f d :
+Lemma map_decl_id_spec P f (d : context_decl) :
   ondecl P d ->
   (forall x : term, P x -> f x = x) ->
   map_decl f d = d.
@@ -804,7 +819,7 @@ Proof.
   eauto.
 Qed.
 
-Lemma map_decl_id_spec_cond P p f d :
+Lemma map_decl_id_spec_cond P p f (d : context_decl) :
   ondecl P d ->
   test_decl p d ->
   (forall x : term, P x -> p x -> f x = x) ->
@@ -819,7 +834,7 @@ Proof.
   eauto.
 Qed.
 
-Lemma map_context_id_spec P f ctx :
+Lemma map_context_id_spec P f (ctx : context) :
   onctx P ctx ->
   (forall x : term, P x -> f x = x) ->
   map_context f ctx = ctx.
@@ -829,7 +844,7 @@ Proof.
 Qed.
 #[global] Hint Resolve map_context_id_spec : all.
 
-Lemma map_context_id_spec_cond P p f ctx :
+Lemma map_context_id_spec_cond P p f (ctx : context) :
   onctx P ctx ->
   test_context p ctx ->
   (forall x : term, P x -> p x -> f x = x) ->
@@ -841,23 +856,25 @@ Proof.
 Qed.
 #[global] Hint Resolve map_context_id_spec_cond : all.
 
-Lemma map_predicate_id_spec {A} finst (f f' : A -> A) h (p : predicate A) :
+Lemma map_predicate_id_spec {A} finst fs (fa : app_annot_ A -> app_annot_ A)
+  (f' : A -> A) h (p : predicate A) :
   finst (puinst p) = puinst p ->
-  map f (pparams p) = pparams p ->
-  map f (pindices p) = pindices p ->
+  fs (psort p) = psort p ->
+  map fa (pparams p) = pparams p ->
+  map fa (pindices p) = pindices p ->
   h (pcontext p) = pcontext p ->
   f' (preturn p) = preturn p ->
-  map_predicate finst f f' h p = p.
+  map_predicate finst fs fa f' h p = p.
 Proof.
   unfold map_predicate.
-  intros -> -> -> -> ->; destruct p; auto.
+  intros -> -> -> -> -> ->; destruct p; auto.
 Qed.
 #[global] Hint Resolve map_predicate_id_spec : all.
 
 Lemma map_predicate_k_id_spec {A} finst (f : nat -> A -> A) k (p : predicate A) :
   finst (puinst p) = puinst p ->
-  map (f k) (pparams p) = pparams p ->
-  map (f k) (pindices p) = pindices p ->
+  map (map_annot_k f k) (pparams p) = pparams p ->
+  map (map_annot_k f k) (pindices p) = pindices p ->
   shiftf f k #|p.(pcontext)| (preturn p) = preturn p ->
   map_predicate_k finst f k p = p.
 Proof.
@@ -868,7 +885,8 @@ Qed.
 
 #[global]
 Instance map_predicate_proper {term} :
-  Proper (`≐1` ==> `≐1` ==> `≐1` ==> Logic.eq ==> Logic.eq)%signature (@map_predicate term term id).
+  Proper (`≐1` ==> `≐1` ==> `≐1` ==> Logic.eq ==> Logic.eq)%signature
+    (@map_predicate term term id id).
 Proof.
   intros eqf0 eqf1 eqf.
   intros eqf'0 eqf'1 eqf' h h' eqh'.
@@ -878,7 +896,7 @@ Qed.
 
 #[global]
 Instance map_predicate_proper' {term} f : Proper (`≐1` ==> `≐1` ==> Logic.eq ==> Logic.eq)
-  (@map_predicate term term id f).
+  (@map_predicate term term id id f).
 Proof.
   intros eqf0 eqf1 eqf h h' eqh'.
   intros x y ->.
@@ -908,11 +926,12 @@ Lemma map_predicate_map_predicate_k
   (finst finst' : Instance.t -> Instance.t)
   (f : term -> term) (f' : nat -> term -> term)
   k (p : predicate term) :
-  map_predicate finst f f id (map_predicate_k finst' f' k p) =
+  map_predicate finst id (map_annot_k (fun _ => f) 0) f id
+    (map_predicate_k finst' f' k p) =
   map_predicate_k (finst ∘ finst') (fun k => f ∘ f' k) k p.
 Proof.
-  unfold map_predicate, map_predicate_k. destruct p; cbn.
-  f_equal; apply map_map.
+  unfold map_predicate, map_predicate_k, map_annot_k. destruct p; cbn.
+  f_equal; rw map_map; apply map_ext => a; destruct a; reflexivity.
 Qed.
 #[global]
 Hint Rewrite map_predicate_map_predicate_k : map.
@@ -921,11 +940,12 @@ Lemma map_predicate_k_map_predicate
   (finst finst' : Instance.t -> Instance.t)
   (f' : term -> term) (f : nat -> term -> term)
   k (p : predicate term) :
-  map_predicate_k finst f k (map_predicate finst' f' f' id p) =
+  map_predicate_k finst f k
+    (map_predicate finst' id (map_annot_k (fun _ => f') 0) f' id p) =
   map_predicate_k (finst ∘ finst') (fun k => (f k) ∘ f') k p.
 Proof.
-  unfold map_predicate, map_predicate_k. destruct p; cbn.
-  f_equal; len; auto; apply map_map.
+  unfold map_predicate, map_predicate_k, map_annot_k. destruct p; cbn.
+  f_equal; len; auto; rw map_map; apply map_ext => a; destruct a; reflexivity.
 Qed.
 #[global]
 Hint Rewrite map_predicate_k_map_predicate : map.
@@ -1000,7 +1020,7 @@ Qed.
 #[global]
 Hint Rewrite @map_branch_id : map.
 
-Lemma map_decl_eq_spec {A B} {P : A -> Type} {d} {f g : A -> B} :
+Lemma map_decl_eq_spec {S A B} {P : A -> Type} {d : BasicAst.context_decl S A} {f g : A -> B} :
   ondecl P d ->
   (forall x, P x -> f x = g x) ->
   map_decl f d = map_decl g d.
@@ -1012,7 +1032,7 @@ Proof.
   * eauto.
 Qed.
 
-Lemma map_context_eq_spec {A B} P (f g : A -> B) ctx :
+Lemma map_context_eq_spec {S A B} P (f g : A -> B) (ctx : list (BasicAst.context_decl S A)) :
   onctx P ctx ->
   (forall x, P x -> f x = g x) ->
   map_context f ctx = map_context g ctx.
@@ -1253,7 +1273,7 @@ Proof.
 Qed.
 
 Lemma case_brs_map_spec {A B} {P : A -> Type} {l} {f g : A -> B}
-  {h h' : list (BasicAst.context_decl A) -> list (BasicAst.context_decl B)} :
+  {h h' : list (BasicAst.context_decl sort A) -> list (BasicAst.context_decl sort B)} :
   tCaseBrsProp P l -> (forall x, P x -> f x = g x) -> h ≐1 h' ->
   map_branches f h l = map_branches g h' l.
 Proof.
@@ -1263,8 +1283,8 @@ Proof.
   apply map_branch_eq_spec; eauto.
 Qed.
 
-Lemma map_decl_eqP_spec {A B} {P : A -> Type} {p : A -> bool}
-   {d} {f g : A -> B} :
+Lemma map_decl_eqP_spec {S A B} {P : A -> Type} {p : A -> bool}
+   {d : BasicAst.context_decl S A} {f g : A -> B} :
   ondecl P d ->
   test_decl p d ->
   (forall x, P x -> p x -> f x = g x) ->
@@ -1277,8 +1297,8 @@ Proof.
   * eauto.
 Qed.
 
-Lemma map_context_eqP_spec {A B} {P : A -> Type} {p : A -> bool}
-   {ctx} {f g : A -> B} :
+Lemma map_context_eqP_spec {S A B} {P : A -> Type} {p : A -> bool}
+   {ctx : list (BasicAst.context_decl S A)} {f g : A -> B} :
   All (ondecl P) ctx ->
   test_context p ctx ->
   (forall x, P x -> p x -> f x = g x) ->
@@ -1290,7 +1310,7 @@ Proof.
   eapply map_decl_eqP_spec; eauto.
 Qed.
 
-Lemma mapi_context_eqP_spec {A B} {P : A -> Type} {ctx} {f g : nat -> A -> B} :
+Lemma mapi_context_eqP_spec {S A B} {P : A -> Type} {ctx : list (BasicAst.context_decl S A)} {f g : nat -> A -> B} :
   All (ondecl P) ctx ->
   (forall k x, P x -> f k x = g k x) ->
   mapi_context f ctx = mapi_context g ctx.
@@ -1304,7 +1324,7 @@ Proof.
   * eauto.
 Qed.
 
-Lemma mapi_context_eqP_id_spec {A} {P : A -> Type} {ctx} {f : nat -> A -> A} :
+Lemma mapi_context_eqP_id_spec {S A} {P : A -> Type} {ctx : list (BasicAst.context_decl S A)} {f : nat -> A -> A} :
   All (ondecl P) ctx ->
   (forall k x, P x -> f k x = x) ->
   mapi_context f ctx = ctx.
@@ -1318,8 +1338,8 @@ Proof.
   * eauto.
 Qed.
 
-Lemma mapi_context_eqP_test_id_spec {A} {P : A -> Type} (p : nat -> A -> bool)
-  k {ctx} {f : nat -> A -> A} :
+Lemma mapi_context_eqP_test_id_spec {S A} {P : A -> Type} (p : nat -> A -> bool)
+  k {ctx : list (BasicAst.context_decl S A)} {f : nat -> A -> A} :
   All (ondecl P) ctx ->
   test_context_k p k ctx ->
   (forall k (x : A), P x -> p k x -> f k x = x) ->
@@ -1335,7 +1355,7 @@ Proof.
   f_equal. unfold shiftf. eapply Hfg; auto.
 Qed.
 
-Lemma test_context_k_eqP_id_spec {A} {P : A -> Type} (p q : nat -> A -> bool) k k' {ctx} :
+Lemma test_context_k_eqP_id_spec {S A} {P : A -> Type} (p q : nat -> A -> bool) k k' {ctx : list (BasicAst.context_decl S A)} :
   All (ondecl P) ctx ->
   test_context_k p k ctx ->
   (forall i (x : A), P x -> p (i + k) x -> q (i + k') x) ->
@@ -1351,7 +1371,7 @@ Proof.
   rw !Hfg; auto.
 Qed.
 
-Lemma test_context_k_eqP_eq_spec {A} {P : A -> Type} (p q : nat -> A -> bool) k k' {ctx} :
+Lemma test_context_k_eqP_eq_spec {S A} {P : A -> Type} (p q : nat -> A -> bool) k k' {ctx : list (BasicAst.context_decl S A)} :
   All (ondecl P) ctx ->
   (forall i (x : A), P x -> p (i + k) x = q (i + k') x) ->
   test_context_k p k ctx = test_context_k q k' ctx.
@@ -1365,16 +1385,16 @@ Proof.
   rw !Hfg; auto.
 Qed.
 
-Lemma test_context_k_eq_spec (p q : nat -> term -> bool) k k' {ctx} :
+Lemma test_context_k_eq_spec (p q : nat -> term -> bool) k k' {ctx : context} :
   (p ≐2 q) ->
   k = k' ->
   test_context_k p k ctx = test_context_k q k' ctx.
 Proof.
   intros Hfg <-.
-  induction ctx as [|[na [b|] ty] ctx]; simpl; auto; now rw IHctx Hfg.
+  induction ctx as [|[na [b|] ty ?] ctx]; simpl; auto; now rw IHctx Hfg.
 Qed.
 
-Lemma test_context_k_eq (p : nat -> term -> bool) n ctx :
+Lemma test_context_k_eq (p : nat -> term -> bool) n (ctx : context) :
   test_context_k p n ctx = alli (fun k d => test_decl (p (n + k)) d) 0 (List.rev ctx).
 Proof.
   induction ctx; simpl; auto.
@@ -1383,7 +1403,7 @@ Proof.
 Qed.
 
 #[global]
-Instance test_context_k_Proper : Proper (`≐2` ==> Logic.eq ==> `≐1`) (@test_context_k term).
+Instance test_context_k_Proper : Proper (`≐2` ==> Logic.eq ==> `≐1`) (@test_context_k sort term).
 Proof.
   intros f g Hfg k k' <- ctx.
   now apply test_context_k_eq_spec.
@@ -1393,16 +1413,17 @@ Qed.
 Instance test_predicate_k_Proper : Proper (`≐1` ==> `≐2` ==> Logic.eq ==> `≐1`) (@test_predicate_k term).
 Proof.
   intros hi hi' eqhi f g Hfg k k' <- ctx.
-  unfold test_predicate_k. rw eqhi.
+  unfold test_predicate_k, test_annot_k. rw eqhi.
   now setoid_rewrite Hfg.
 Qed.
 
 #[global]
-Instance test_predicate_ku_Proper : Proper (`≐2` ==> `≐2` ==> Logic.eq ==> `≐1`) (@test_predicate_ku term).
+Instance test_predicate_ku_Proper :
+  Proper (`≐2` ==> `≐2` ==> `≐2` ==> Logic.eq ==> `≐1`) (@test_predicate_ku term).
 Proof.
-  intros hi hi' eqhi f g Hfg k k' <- ctx.
-  unfold test_predicate_ku. rw eqhi.
-  now setoid_rewrite Hfg.
+  intros hi hi' eqhi hs hs' eqhs f g Hfg k k' <- ctx.
+  unfold test_predicate_ku, test_annot_ku. rw eqhi.
+  setoid_rewrite eqhs. now setoid_rewrite Hfg.
 Qed.
 
 #[global]
@@ -1470,7 +1491,7 @@ Qed.
 #[global]
 Hint Rewrite test_context_map : map.
 
-Lemma test_context_app (p : term -> bool) Γ Δ :
+Lemma test_context_app (p : term -> bool) (Γ Δ : context) :
   test_context p (Γ ,,, Δ) = test_context p Γ && test_context p Δ.
 Proof using Type.
   induction Δ; simpl; auto.
@@ -1478,7 +1499,7 @@ Proof using Type.
   - now rw IHΔ andb_assoc.
 Qed.
 
-Lemma onctx_test P (p q : term -> bool) ctx :
+Lemma onctx_test P (p q : term -> bool) (ctx : context) :
   onctx P ctx ->
   test_context p ctx ->
   (forall t, P t -> p t -> q t) ->
@@ -1495,7 +1516,7 @@ Proof.
 Qed.
 
 (** Useful for inductions *)
-Lemma onctx_k_rev {P : nat -> term -> Type} {k} {ctx} :
+Lemma onctx_k_rev {P : nat -> term -> Type} {k} {ctx : context} :
   onctx_k P k ctx <~>
   Alli (fun i => ondecl (P (i + k))) 0 (List.rev ctx).
 Proof.
@@ -1519,7 +1540,7 @@ Proof.
     lia.
 Qed.
 
-Lemma onctx_k_shift {P : nat -> term -> Type} {k} {ctx} :
+Lemma onctx_k_shift {P : nat -> term -> Type} {k} {ctx : context} :
   onctx_k P k ctx ->
   onctx_k (fun k' => P (k' + k)) 0 ctx.
 Proof.
