@@ -712,11 +712,23 @@ Definition string_of_predicate {term} (f : term -> string) (p : predicate term) 
   ^ ",(" ^ String.concat "," (map (string_of_name ∘ binder_name ∘ decl_name) (pcontext p)) ^ ")"
   ^ "," ^ f (preturn p) ^ ")".
 
+(** An annotation is compared field by field.  Comparing only [aa_arg] would
+    not be an equality test: two spines can agree on their arguments and
+    disagree on the products they walk through. *)
+Definition eqb_app_annot_gen {term} (eqsort : sort -> sort -> bool)
+  (eqterm : term -> term -> bool) (a a' : app_annot_ term) :=
+  eqb a.(aa_name) a'.(aa_name) &&
+  eqsort a.(aa_sdom) a'.(aa_sdom) && eqsort a.(aa_scod) a'.(aa_scod) &&
+  eqterm a.(aa_dom) a'.(aa_dom) && eqterm a.(aa_cod) a'.(aa_cod) &&
+  eqterm a.(aa_arg) a'.(aa_arg).
+
 Definition eqb_predicate_gen (eqb_univ_instance : Instance.t -> Instance.t -> bool)
+  (eqsort : sort -> sort -> bool)
   (eqdecl : context_decl -> context_decl -> bool)
   (eqterm : term -> term -> bool) (p p' : predicate term) :=
-  forallb2 (fun a a' => eqterm a.(aa_arg) a'.(aa_arg)) p.(pparams) p'.(pparams) &&
-  forallb2 (fun a a' => eqterm a.(aa_arg) a'.(aa_arg)) p.(pindices) p'.(pindices) &&
+  forallb2 (eqb_app_annot_gen eqsort eqterm) p.(pparams) p'.(pparams) &&
+  forallb2 (eqb_app_annot_gen eqsort eqterm) p.(pindices) p'.(pindices) &&
+  eqsort p.(psort) p'.(psort) &&
   eqb_univ_instance p.(puinst) p'.(puinst) &&
   forallb2 eqdecl p.(pcontext) p'.(pcontext) &&
   eqterm p.(preturn) p'.(preturn).
@@ -724,7 +736,7 @@ Definition eqb_predicate_gen (eqb_univ_instance : Instance.t -> Instance.t -> bo
 (** Syntactic ws_cumul_pb *)
 
 Definition eqb_predicate (eqterm : term -> term -> bool) (p p' : predicate term) :=
-  eqb_predicate_gen eqb (eqb_context_decl eqb eqterm) eqterm p p'.
+  eqb_predicate_gen eqb eqb (eqb_context_decl eqb eqterm) eqterm p p'.
 
 (** Theory of [map] variants on branches and predicates. *)
 

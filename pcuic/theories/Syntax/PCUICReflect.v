@@ -62,7 +62,9 @@ Fixpoint eqb_term (u v : term) : bool :=
   | tSort u, tSort u' =>
     eqb u u'
 
-  | tApp u v, tApp u' v' => eqb_term u u' && eqb_term v v'
+  | tApp na sA sB A B u v, tApp na' sA' sB' A' B' u' v' =>
+    eqb na na' && eqb sA sA' && eqb sB sB' &&
+    eqb_term A A' && eqb_term B B' && eqb_term u u' && eqb_term v v'
 
   | tConst c u, tConst c' u' =>
     eqb c c' && eqb u u'
@@ -75,29 +77,34 @@ Fixpoint eqb_term (u v : term) : bool :=
     eqb k k' &&
     eqb u u'
 
-  | tLambda na A t, tLambda na' A' t' =>
-    eqb na na' && eqb_term A A' && eqb_term t t'
+  | tLambda na sA sB A B t, tLambda na' sA' sB' A' B' t' =>
+    eqb na na' && eqb sA sA' && eqb sB sB' &&
+    eqb_term A A' && eqb_term B B' && eqb_term t t'
 
-  | tProd na A B, tProd na' A' B' =>
-    eqb na na' && eqb_term A A' && eqb_term B B'
+  | tProd na sA sB A B, tProd na' sA' sB' A' B' =>
+    eqb na na' && eqb sA sA' && eqb sB sB' && eqb_term A A' && eqb_term B B'
 
-  | tLetIn na B b u, tLetIn na' B' b' u' =>
-    eqb na na' && eqb_term B B' && eqb_term b b' && eqb_term u u'
+  | tLetIn na sB b B t T, tLetIn na' sB' b' B' t' T' =>
+    eqb na na' && eqb sB sB' &&
+    eqb_term b b' && eqb_term B B' && eqb_term t t' && eqb_term T T'
 
   | tCase indp p c brs, tCase indp' p' c' brs' =>
     eqb indp indp' &&
     eqb_predicate_gen
-      (fun u u' => eqb u u')
-      (eqb_context_decl eqb_term)
+      eqb
+      eqb
+      (eqb_context_decl eqb eqb_term)
       (eqb_term) p p' &&
     eqb_term c c' &&
     forallb2 (fun x y =>
-      forallb2 (eqb_context_decl eqb_term) x.(bcontext) y.(bcontext) &&
+      forallb2 (eqb_context_decl eqb eqb_term) x.(bcontext) y.(bcontext) &&
       eqb_term (bbody x) (bbody y)
     ) brs brs'
 
-  | tProj p c, tProj p' c' =>
-    eqb p p' && eqb_term c c'
+  | tProj p u params s c, tProj p' u' params' s' c' =>
+    eqb p p' && eqb u u' &&
+    forallb2 (eqb_app_annot_gen eqb eqb_term) params params' &&
+    eqb s s' && eqb_term c c'
 
   | tFix mfix idx, tFix mfix' idx' =>
     eqb idx idx' &&
@@ -105,7 +112,8 @@ Fixpoint eqb_term (u v : term) : bool :=
       eqb_term x.(dtype) y.(dtype) &&
       eqb_term x.(dbody) y.(dbody) &&
       eqb x.(rarg) y.(rarg) &&
-      eqb x.(dname) y.(dname)) mfix mfix'
+      eqb x.(dname) y.(dname) &&
+      eqb x.(dsort) y.(dsort)) mfix mfix'
 
   | tCoFix mfix idx, tCoFix mfix' idx' =>
     eqb idx idx' &&
@@ -113,7 +121,8 @@ Fixpoint eqb_term (u v : term) : bool :=
       eqb_term x.(dtype) y.(dtype) &&
       eqb_term x.(dbody) y.(dbody) &&
       eqb x.(rarg) y.(rarg) &&
-      eqb x.(dname) y.(dname)) mfix mfix'
+      eqb x.(dname) y.(dname) &&
+      eqb x.(dsort) y.(dsort)) mfix mfix'
 
   | tPrim p, tPrim p' => @eqb_prim_val _ eqb eqb_term p p'
   | _, _ => false
@@ -157,6 +166,20 @@ Proof.
   destruct (eqb_spec y y'); try constructor; try congruence.
 Qed.
 
+(** The annotated nodes hold up to seven fields, so the pairwise combinator is
+    what the proofs use: [NoConfusion] nests the fields to the RIGHT while
+    [&&] associates to the LEFT, and re-associating the boolean with [andbA]
+    lets one peel a field at a time whatever the arity. *)
+Lemma reflectEq_sig2 {A B} {p : A -> A -> bool} {q : B -> B -> bool} {x x' : A} {y y' : B} :
+  reflectProp (x = x') (p x x') ->
+  reflectProp (y = y') (q y y') ->
+  reflectProp ({| pr1 := x; pr2 := y |} = {| pr1 := x'; pr2 := y' |}) (p x x' && q y y').
+Proof.
+  intros hx hy.
+  destruct hx; try constructor; try congruence.
+  destruct hy; constructor; congruence.
+Qed.
+
 Lemma reflectProp_noConfusion {A} {noconf : NoConfusionPackage A} (x y : A) b : reflectProp (x = y) b <-> reflectProp (NoConfusion x y) b.
 Proof.
   eapply reflectProp_equiv.
@@ -184,91 +207,164 @@ Qed.
 Local Ltac t := try constructor; intuition auto; try congruence.
 Local Ltac t' := rw /= ?andb_false_r ?andb_true_r /=; t.
 
-Lemma reflect_prop_context_decl d d' :
+Lemma reflect_prop_context_decl (d d' : context_decl) :
   ondecl (fun x : term => forall y : term, reflectProp (x = y) (eqb_term x y)) d ->
-  reflectProp (d = d') (eqb_context_decl eqb_term d d').
+  reflectProp (d = d') (eqb_context_decl eqb eqb_term d d').
 Proof.
   intros []; cbn in *.
-  destruct d as [na [b|] ty]; cbn in *; t';
-  destruct d' as [na' [b'|] ty']; cbn in *; t';
-  destruct (eqb_spec na na'); t'; destruct (r ty'); t'; destruct (o b'); t'.
+  destruct d as [na [b|] ty s]; cbn in *; t';
+  destruct d' as [na' [b'|] ty' s']; cbn in *; t';
+  destruct (eqb_spec na na'); t'; destruct (r ty'); t';
+  destruct (eqb_spec s s'); t'; destruct (o b'); t'.
+Qed.
+
+(** The three terms of an annotation are compared by the same induction
+    hypothesis that [term_forall_list_ind] hands out through [on_annot]. *)
+Lemma reflect_prop_app_annot (a a' : app_annot) :
+  on_annot (fun x : term => forall y : term, reflectProp (x = y) (eqb_term x y)) a ->
+  reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a').
+Proof.
+  intros [hdom [hcod harg]].
+  destruct a as [na sdom scod dom cod arg], a' as [na' sdom' scod' dom' cod' arg'];
+    cbn in *; unfold eqb_app_annot_gen; cbn.
+  destruct (eqb_spec na na'); t'.
+  destruct (eqb_spec sdom sdom'); t'.
+  destruct (eqb_spec scod scod'); t'.
+  destruct (hdom dom'); t'.
+  destruct (hcod cod'); t'.
+  destruct (harg arg'); t'.
 Qed.
 
 Transparent eqb_prim_model eqb_prim_val.
 
-#[program,global] Instance eqb_term_reflect : ReflectEq term :=
-  {| eqb := eqb_term |}.
-Next Obligation.
+(** Stated as a lemma rather than as the instance's obligation, so that it can
+    be worked on by name. *)
+Lemma eqb_term_spec (x y : term) : reflectProp (x = y) (eqb_term x y).
 Proof.
   induction x using term_forall_list_ind in y |- *; destruct y; try constructor; cbn; try congruence.
-  all:apply reflectProp_noConfusion; cbn.
-  all:try match goal with
-    |- reflectProp _ _ => apply eqb_spec || apply reflectEq_andb || apply reflectEq_andb_3
-  end.
-  all:unfold eqb_predicate_gen.
-  all:repeat match goal with
-    [ H : forall foo, reflectProp (?x = _) _ |- context [eqb_term ?x ?y] ] => destruct (H y); t'
-  end.
-  all:try match goal with
-    |- reflectProp _ (?x == ?y) => destruct (eqb_spec x y); t
-  end.
-  - apply reflectEq_andb_left.
-    { now eapply reflect_prop_list. }
-  - destruct (eqb_spec ind indn); t => /=.
-    destruct (eqb_spec (puinst p) (puinst p0)); t'.
-    destruct X as [? [ai []]]. red in X0.
-    destruct (r (preturn p0)); t'.
-    case: (reflect_prop_list (l':= pparams p0) a); t'.
-    case: (reflect_prop_list (l':= pindices p0) ai); t'.
-    case: (reflect_prop_list (l:=l) (l' := brs)); t'.
-    { eapply All_impl; tea; cbv beta. intros [bctx bbody] [].
-      intros [bctx' bbody']; cbn in *.
-      case: (reflect_prop_list (l' := bctx')); t'.
-      eapply All_impl; tea; cbv beta; intros.
-      now eapply reflect_prop_context_decl.
-      destruct (r0 bbody'); t'. }
-    case: (reflect_prop_list (l := pcontext p) (l' := pcontext p0)); t'.
-    { eapply All_impl; tea; cbv beta. intros; now eapply reflect_prop_context_decl. }
-    subst. destruct p, p0; cbn in *; congruence.
-  - destruct (eqb_spec n idx); t'.
-    case: (reflect_prop_list (l := m) (l' := mfix)); t'.
-    red in X.
-    { eapply All_impl; tea; cbv beta. intros []; cbn; intros [] []; cbn.
-      destruct (r dtype0); t'.
-      destruct (r0 dbody0); t'.
-      destruct (eqb_spec rarg rarg0); t'.
-      destruct (eqb_spec dname dname0); t'. }
-  - destruct (eqb_spec n idx); t'.
-    case: (reflect_prop_list (l := m) (l' := mfix)); t'.
-    red in X.
-    { eapply All_impl; tea; cbv beta. intros []; cbn; intros [] []; cbn.
-      destruct (r dtype0); t'.
-      destruct (r0 dbody0); t'.
-      destruct (eqb_spec rarg rarg0); t'.
-      destruct (eqb_spec dname dname0); t'. }
-  - destruct p, p; cbn in *; destruct prim, p; cbn; nodec.
-    case: eqb_spec; intros; subst; nodec. constructor; auto.
-    case: eqb_spec; intros; subst; nodec. constructor; auto.
-    case: eqb_spec; intros; subst; nodec. constructor; auto.
-    destruct X as [eqty [eqd eqv]]. unfold eqb_array.
-    destruct (eqty (array_type a0)); t'.
-    destruct (eqd (array_default a0)); t'. 2:noconf H1; auto.
-    2:{ noconf H0; auto. }
-    case: eqb_spec; intros; subst; nodec; cbn.
-    case: (reflect_prop_list eqv) => //. constructor; auto. f_equal. f_equal.
-    destruct a, a0; cbn in *; congruence. nodec.
+  (* [tRel], [tVar], [tEvar], [tSort] *)
+  1: destruct (eqb_spec n n0); t.
+  1: destruct (eqb_spec i i0); t.
+  1: (destruct (eqb_spec n n0); t'; destruct (reflect_prop_list (l' := l0) X); t').
+  1: destruct (eqb_spec s u); t.
+  (* The annotated binders and the application node: every field of the node is
+     compared, the sorts included, so each case destructs one reflection per
+     field. *)
+  1: (destruct (eqb_spec n na); t'; destruct (eqb_spec sA sA0); t';
+      destruct (eqb_spec sB sB0); t'; destruct (IHx1 y1); t'; destruct (IHx2 y2); t').
+  1: (destruct (eqb_spec n na); t'; destruct (eqb_spec sA sA0); t';
+      destruct (eqb_spec sB sB0); t'; destruct (IHx1 y1); t'; destruct (IHx2 y2); t';
+      destruct (IHx3 y3); t').
+  1: (destruct (eqb_spec n na); t'; destruct (eqb_spec sB sB0); t';
+      destruct (IHx1 y1); t'; destruct (IHx2 y2); t'; destruct (IHx3 y3); t';
+      destruct (IHx4 y4); t').
+  1: (destruct (eqb_spec n na); t'; destruct (eqb_spec sA sA0); t';
+      destruct (eqb_spec sB sB0); t'; destruct (IHx1 y1); t'; destruct (IHx2 y2); t';
+      destruct (IHx3 y3); t'; destruct (IHx4 y4); t').
+  (* [tConst], [tInd], [tConstruct] *)
+  1: (destruct (eqb_spec s k); t'; destruct (eqb_spec u ui); t').
+  1: (destruct (eqb_spec i ind); t'; destruct (eqb_spec u ui); t').
+  1: (destruct (eqb_spec i ind); t'; destruct (eqb_spec n n0); t';
+      destruct (eqb_spec u ui); t').
+  (* [tCase].  The predicate's two spines are lists of ANNOTATIONS, so the
+     induction hypotheses arrive through [on_annot] and are turned into
+     reflections of annotation equality before [reflect_prop_list] can use
+     them. *)
+  1: unfold eqb_predicate_gen.
+  1: destruct X as [ap [ai [ac rr]]].
+  1: (assert (ap' : All (fun a : app_annot => forall a',
+        reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a')) (pparams p))
+      by (eapply All_impl; [exact ap|]; cbv beta; intros ? h ?;
+          now eapply reflect_prop_app_annot)).
+  1: (assert (ai' : All (fun a : app_annot => forall a',
+        reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a')) (pindices p))
+      by (eapply All_impl; [exact ai|]; cbv beta; intros ? h ?;
+          now eapply reflect_prop_app_annot)).
+  1: (assert (ac' : All (fun d : context_decl => forall d',
+        reflectProp (d = d') (eqb_context_decl eqb eqb_term d d')) (pcontext p))
+      by (eapply All_impl; [exact ac|]; cbv beta; intros ? h ?;
+          now eapply reflect_prop_context_decl)).
+  1: (destruct (eqb_spec ind indn); t';
+      destruct (reflect_prop_list (l' := pparams p0) ap'); t';
+      destruct (reflect_prop_list (l' := pindices p0) ai'); t';
+      destruct (eqb_spec (psort p) (psort p0)); t';
+      destruct (eqb_spec (puinst p) (puinst p0)); t';
+      destruct (reflect_prop_list (l' := pcontext p0) ac'); t';
+      destruct (rr (preturn p0)); t'; destruct (IHx y); t').
+  1: (assert (br' : All (fun b : branch term => forall b',
+        reflectProp (b = b')
+          (forallb2 (eqb_context_decl eqb eqb_term) (bcontext b) (bcontext b') &&
+           eqb_term (bbody b) (bbody b'))) l)).
+  2: (destruct (reflect_prop_list (l' := brs) br'); t'; subst;
+      destruct p, p0; cbn in *; congruence).
+  1: (eapply All_impl; [exact X0|]; cbv beta; intros [bctx bbod] [hc hb] [bctx' bbod'];
+      cbn in *;
+      assert (hc' : All (fun d : context_decl => forall d',
+        reflectProp (d = d') (eqb_context_decl eqb eqb_term d d')) bctx)
+        by (eapply All_impl; [exact hc|]; cbv beta; intros ? ? ?;
+            now eapply reflect_prop_context_decl);
+      destruct (reflect_prop_list (l' := bctx') hc'); t'; destruct (hb bbod'); t').
+  (* [tProj] carries the scrutinee's parameter spine and the sort of the
+     instantiated projection type. *)
+  1: (assert (pa : All (fun a : app_annot => forall a',
+        reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a')) pars)
+        by (eapply All_impl; [exact X|]; cbv beta; intros ? h ?;
+            now eapply reflect_prop_app_annot);
+      destruct (eqb_spec s p); t'; destruct (eqb_spec u ui); t';
+      destruct (reflect_prop_list (l' := params) pa); t';
+      destruct (eqb_spec sp s0); t'; destruct (IHx y); t').
+  (* [tFix] and [tCoFix]: a definition also carries the sort of its type. *)
+  1: (destruct (eqb_spec n idx); t'; case: (reflect_prop_list (l := m) (l' := mfix)); t').
+  1: (eapply All_impl; [exact X|]; cbv beta; intros []; cbn; intros [r r0] []; cbn;
+      destruct (r dtype0); t'; destruct (r0 dbody0); t';
+      destruct (eqb_spec rarg rarg0); t'; destruct (eqb_spec dname dname0); t';
+      destruct (eqb_spec dsort dsort0); t').
+  1: (destruct (eqb_spec n idx); t'; case: (reflect_prop_list (l := m) (l' := mfix)); t').
+  1: (eapply All_impl; [exact X|]; cbv beta; intros []; cbn; intros [r r0] []; cbn;
+      destruct (r dtype0); t'; destruct (r0 dbody0); t';
+      destruct (eqb_spec rarg rarg0); t'; destruct (eqb_spec dname dname0); t';
+      destruct (eqb_spec dsort dsort0); t').
+  (* [tPrim] is untouched by the annotation. *)
+  apply reflectProp_noConfusion; cbn.
+  destruct p, p; cbn in *; destruct prim, p; cbn; nodec.
+  1: (case: eqb_spec; intros; subst; nodec; constructor; auto).
+  1: (case: eqb_spec; intros; subst; nodec; constructor; auto).
+  1: (case: eqb_spec; intros; subst; nodec; constructor; auto).
+  destruct X as [eqty [eqd eqv]]. unfold eqb_array.
+  destruct (eqty (array_type a0)); t'.
+  2: (noconf H0; auto).
+  destruct (eqd (array_default a0)); t'.
+  2: (noconf H1; auto).
+  case: eqb_spec; intros; subst; nodec; cbn.
+  case: (reflect_prop_list (l' := array_value a0) eqv); t'.
+  1: (f_equal; f_equal; destruct a, a0; cbn in *; congruence).
+  1: (noconf H1; auto).
 Qed.
+
+#[global] Instance eqb_term_reflect : ReflectEq term :=
+  {| eqb := eqb_term ; eqb_spec := eqb_term_spec |}.
 
 #[global]
 Instance EqDec_term : EqDec term := ReflectEq_EqDec _.
+
+(** Spines are lists of annotations, so they need their own instance before any
+    record holding one can get theirs. *)
+#[program, global]
+Instance reflect_app_annot : ReflectEq app_annot :=
+  {| eqb := eqb_app_annot_gen eqb eqb |}.
+Next Obligation.
+Proof.
+  destruct x as [na sdom scod dom cod arg], y as [na' sdom' scod' dom' cod' arg'];
+    unfold eqb_app_annot_gen; cbn -[eqb]. finish_reflect.
+Qed.
 
 (** This is defined using reflect_list, so no issue of computing with proofs here. *)
 #[global]
 Instance eqb_ctx : ReflectEq context := _.
 
 Definition eqb_predicate (p p' : predicate term) : bool :=
-  eqb (p.(pparams), p.(pindices), p.(puinst), p.(pcontext), p.(preturn))
-    (p'.(pparams), p'.(pindices), p'.(puinst), p'.(pcontext), p'.(preturn)).
+  eqb (p.(pparams), p.(pindices), p.(psort), p.(puinst), p.(pcontext), p.(preturn))
+    (p'.(pparams), p'.(pindices), p'.(psort), p'.(puinst), p'.(pcontext), p'.(preturn)).
 
 #[program,global]
 Instance reflect_eq_predicate : ReflectEq (predicate term) :=
@@ -285,8 +381,8 @@ Next Obligation.
 Proof. destruct x, y; cbn; case: eqb_spec; t. Qed.
 
 Definition eqb_context_decl (x y : context_decl) :=
-  eqb (x.(decl_name), x.(decl_body), x.(decl_type))
-    (y.(decl_name), y.(decl_body), y.(decl_type)).
+  eqb (x.(decl_name), x.(decl_body), x.(decl_type), x.(decl_sort))
+    (y.(decl_name), y.(decl_body), y.(decl_type), y.(decl_sort)).
 
 #[program, global]
 Instance eq_ctx : ReflectEq context_decl :=
@@ -329,8 +425,8 @@ Proof.
 Qed.
 
 Definition eqb_projection_body (x y : projection_body) :=
-  (x.(proj_name), x.(proj_type), x.(proj_relevance)) ==
-  (y.(proj_name), y.(proj_type), y.(proj_relevance)).
+  (x.(proj_name), x.(proj_type), x.(proj_sort), x.(proj_relevance)) ==
+  (y.(proj_name), y.(proj_type), y.(proj_sort), y.(proj_relevance)).
 
 #[program, global]
 Instance reflect_projection_body : ReflectEq projection_body :=
@@ -348,6 +444,7 @@ Definition eqb_one_inductive_body (x y : one_inductive_body) :=
   x.(ind_indices) ==? y.(ind_indices) &&
   x.(ind_sort) ==? y.(ind_sort) &&
   x.(ind_type) ==? y.(ind_type) &&
+  x.(ind_type_sort) ==? y.(ind_type_sort) &&
   x.(ind_kelim) ==? y.(ind_kelim) &&
   x.(ind_ctors) ==? y.(ind_ctors) &&
   x.(ind_projs) ==? y.(ind_projs) &&
