@@ -182,7 +182,6 @@ Example relevant_iota_from_conversion_facts_interface
     (hO3 : AlgoImpliesSpecCheckStatement Σ)
     (hSort : @no_sort_at_sProp cf Σ)
     (hRelExcl : PCUICWeakHead.relevance_exclusive Σ)
-    (hTest : IrrelevantCaseTestConsistent Σ)
     (hO2 : Whred1CumulSpecAtStatement Σ)
     (hSR : forall Γ t v A, typing Σ Γ t A ->
       PCUICWeakHead.whred1 Σ Γ t v -> typing Σ Γ v A)
@@ -192,22 +191,16 @@ Example relevant_iota_from_conversion_facts_interface
     IotaRhsStatement Σ.
 Proof.
   exact (@iota_rhs_typing cf Σ wfΣ
-    (@branch_spine_subst_of cf Σ wfΣ hO8Ty hO3 hSort hRelExcl hTest
+    (@branch_spine_subst_of cf Σ wfΣ hO8Ty hO3 hSort hRelExcl
       (@telescope_chain_app_sorted_of_letin cf Σ wfΣ
-        hO8Ty hO3 hSort hRelExcl hTest) hO2 hSR hIndLF)).
+        hO8Ty hO3 hSort hRelExcl) hO2 hSR hIndLF)).
 Qed.
 
-(** The same obligation through ENDPOINT TYPING instead, which is what
-    PCUICBoundedIota.v's route buys: the interface above takes the algorithmic
-    layer ((O8) at a sort, (O3)), the weak-head premises ((O2) and subject
-    reduction) and the sorted telescope chain; this one takes endpoint typing,
-    sorted Property 1 with its sort coherence, and the two let-freeness
-    restrictions on the declared telescope. Neither list contains the other,
-    and both are recorded here so that a change on either side is visible. *)
+(** State the index obligation through endpoint typing. *)
 Example relevant_iota_from_endpoint_typing_interface
     {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-    (hgaps : CumulTypingStatement Σ)
     (hSorts : SortCoherence Σ)
+    (hgaps : CumulTypingStatement Σ)
     (hInjS : SortedTypeCtorInjStatement Σ)
     (hIndLF : ind_telescope_let_free Σ)
     (hCtorLF : ctor_args_let_free Σ) :

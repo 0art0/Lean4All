@@ -51,8 +51,7 @@ Definition CoFixCaseRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Ty
 (* (G2d) cofix unfolding under a projection is a THEOREM,
    Conversion/PCUICCoFixTyping.cofix_proj_rhs_typing. *)
 
-(** (G2e) Projection.  This one IS an inversion: the argument's type has to
-    be read off the constructor spine. *)
+(** Projection endpoint typing follows by constructor-spine inversion. *)
 Definition ProjRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ p args u arg T,
   Σ ;;; Γ |- tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) : T ->
@@ -66,17 +65,7 @@ Definition ProjRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
    is a THEOREM, Typing/PCUICSubstCongr.conv_subst_proj_of_ind_params, given
    [IndParamsStatement].  Its clients take that statement instead. *)
 
-(** Retype the right case using its mirrored predicate and branch premises.
-   The remaining obligations transport the scrutinee to the right parameter
-   spine and convert the resulting motive type to the left one.
-
-   The predicate's arguments are compared along the INDUCTIVE'S DECLARED
-   telescope, at the left predicate's instance, which is the telescope
-   [cumul_Case] pins its own comparison to and the one the two
-   [case_side_conditions] walk with their [ctx_inst]. A free list of types
-   here would leave each argument with two unrelated types, and moving the
-   comparison from one to the other is type agreement, which is itself
-   proved from endpoint typing. *)
+(** Retype the right case from mirrored predicate and branch premises. *)
 Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
@@ -106,14 +95,7 @@ Definition CaseRightStatement {cf : checker_flags} (Σ : global_env_ext) : Type 
        × (Σ ;;; Γ |- mkApps ptm (indices ++ [c]) : tSort s)
        × cumulSpec0 typing Σ Γ Conv (mkApps ptm' (indices' ++ [c']))
            (mkApps ptm (indices ++ [c])) (tSort s).
-(** (G9) Beta, as a RETYPING rather than a conversion.  Under induction on
-    typing the redex arrives as [type_App]'s conclusion, so the lambda is
-    typed at the application's product and not at one of its own, and closing
-    the case needs inversion of a [tLambda] typing, injectivity of [tProd] for
-    [cumulSpec0] and congruence of substitution.  The note on
-    [beta_obligation] in Conversion/PCUICConvCheckSound.v says why none of the
-    three is available; this is that obligation with the conversion replaced
-    by the retyping it is used for. *)
+(** Retype beta reducts at the application type. *)
 Definition BetaRhsStatement {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ na A b a T,
   Σ ;;; Γ |- tApp (tLambda na A b) a : T ->

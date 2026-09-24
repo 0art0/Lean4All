@@ -1,13 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Deep normalization as a function on well typed terms.
-
-   [DeepNormalizationIn] supplies, for a term typed at a type whose sort is
-   known, a normal form of the term and one of its type. Validity supplies
-   the sort, so [deep_normalize] needs a typing derivation and nothing else.
-   Uniqueness of normal forms makes the result independent of the derivation,
-   and [normal_derivation_to_conv] turns equal normal forms back into a
-   conversion, given endpoint typing. Rejection additionally requires the
-   explicit, still-open [DeepTypeComparisonComplete] obligation. *)
+(** Normalize well-typed terms with deep derivations. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -129,7 +121,7 @@ Proof using wfΣ norm boundary hIndLF hCtorLF.
   destruct (deep_normalize_spec ht) as [s dt].
   destruct (deep_normalize_spec hu) as [s' du].
   destruct (deep_normal_typing Γ t _ A _ s dt) as [hAs htA].
-  pose proof (hc := (normal_derivation_to_conv boundary hIndLF hCtorLF hParams hProjs _ dt).2
+  pose proof (hc := (normal_derivation_to_conv boundary (PCUICDeepTypeJoin.sort_coherence_deep (wfΣ := wfΣ)) hIndLF hCtorLF hParams hProjs _ dt).2
     _ _ _ _ _ _ (ctx_move_refl (typing_wf_local htA)) du he
     (cumul_Refl typing Σ Γ Conv A (tSort s) hAs)).
   exact (cumulSpec0_change_pb _ _ _ _ _ _ _ hc pb).

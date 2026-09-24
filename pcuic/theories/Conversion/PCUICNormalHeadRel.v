@@ -1,12 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Presentation of a weak-head normal closure.
-
-   If the left term of a related pair is weak-head normal, at a rigid type,
-   the right term reduces to a weak-head normal form with the same head: an
-   equal sort, a product with related domain and codomain, or a neutral
-   spine with related arguments ([COMPLETENESS_PLAN.md], section 3.2). This
-   is the second instance of the closure analysis of
-   [PCUICNormalSimTerm.v]; the deep lemma consumes it rule by rule. *)
+(** Present weak-head normal closures of related terms. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.

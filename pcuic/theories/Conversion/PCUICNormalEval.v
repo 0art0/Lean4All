@@ -1,12 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Reductions inside evaluation positions.
-
-   When a term is stuck on an eliminator, the steps the machine takes inside
-   the principal position are collected into a reduction of that position,
-   whose size is bounded by the size of the whole reduction. The closure
-   lemma ([COMPLETENESS_PLAN.md], section 3.2) applies its induction
-   hypothesis to the collected reduction. This file treats the function
-   position of an application. *)
+(** Reduce inside weak-head evaluation positions. *)
 
 From Stdlib Require Import ssreflect ssrbool Lia.
 From Equations.Prop Require Import DepElim.

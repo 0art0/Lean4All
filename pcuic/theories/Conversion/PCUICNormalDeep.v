@@ -142,7 +142,7 @@ Proof using wfΣ norm gaps htel hCtorLF.
   destruct (deep_type_normalization_in Γ Y s hY') as [nY' DY'].
   destruct (deep_type_ueq (uctx_refl φ Γ) h DX DY') as [en _].
   split; [exact hY'|].
-  exact (deep_type_comparison_sound gaps htel hCtorLF
+  exact (deep_type_comparison_sound gaps (PCUICDeepTypeJoin.sort_coherence_deep (wfΣ := wfΣ)) htel hCtorLF
     (deep_ctor_param_telescope (ind_params_let_free_of_telescope htel))
     (deep_record_proj_telescope htel hCtorLF) Γ X Y nX nY' s DX DY' en).
 Qed.
@@ -284,14 +284,7 @@ Variant arg_rel (Δ Δ' : context) (A A' a a' : term) : Type :=
 | ar_red a0 a0' : whred Σ Δ a0 a -> whred Σ Δ' a0' a' -> clos_rel Σ Δ Δ' a0 a0' ->
     typing Σ Δ a0 A -> typing Σ Δ' a0' A' -> arg_rel Δ Δ' A A' a a'.
 
-(** Related telescopes along related arguments: at each argument the two
-    types reduce to products with related domains and codomains, and the
-    tails are the codomains instantiated with the arguments. The tails are
-    only asked to be related once the arguments are known to be related
-    closures, which the deep lemma establishes from their normal forms. For
-    the spine of data this is read off the two source derivations, component
-    by component, so that no comparison of universe instances of a declared
-    type is needed. *)
+(** Relate telescope applications argument by argument. *)
 Inductive tele_rel (Δ Δ' : context) : term -> term -> list term -> list term -> Type :=
 | tr_nil T T' : tele_rel Δ Δ' T T' [] []
 | tr_cons T T' na na' A A' B B' a a' l l' :
@@ -3131,14 +3124,7 @@ Proof using wfΣ norm.
   - now apply ueq_subst_instance.
 Qed.
 
-(** A body related in a context extended by [Ξ], lifted past an extension
-    [Θ] and instantiated by two related substitutions of the lifted [Ξ],
-    stays related. This is the step that takes the two return types of two
-    related matches to the two reducts of their branch types: [Ξ] is the
-    predicate context, [Θ] the branch context, and the substitution the one
-    [branch_type_spine_subst] supplies. The renaming that inserts [Θ]
-    between [Δ] and [Ξ] is the same on both sides, which is what
-    [clos_rel_rename] asks for. *)
+(** Instantiate a related body under lifted substitutions. *)
 Lemma clos_rel_lift_subst {Δ Δ' Ξ Ξ' Θ Θ' b b' s s'} :
   wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Δ' ,,, Θ') ->
   wf_local Σ (Δ ,,, Ξ) -> wf_local Σ (Δ' ,,, Ξ') ->
@@ -3197,14 +3183,7 @@ Proof using wfΣ norm gaps.
     (well_subst_ids w) (well_subst_ids w')).
 Qed.
 
-(** The link between the inferred types of two related neutrals whose types
-    are reducts of related ones. A derivation may end at a REDUCT of the
-    type it computes, and [clos_rel] is not stable under reduction; but a
-    term and its weak-head reduct have the same normal form, so the deep
-    lemma at the two unreduced types gives the equality that
-    [clos_rel_of_nf] turns back into a closure from the left reduct. The
-    right end of the link is weak-head agreement, which its own reduction
-    supplies. *)
+(** Relate inferred types of related neutral terms. *)
 Lemma type_link_of_reduct {Δ Δ' RT RT' T A' nT nT' sT sT'} :
   wf_local Σ Δ -> wf_local Σ Δ' -> #|Δ| = #|Δ'| -> ctx_rel (Σ := Σ) Δ Δ' ->
   deep_type Σ Δ RT nT sT -> deep_type Σ Δ' RT' nT' sT' ->

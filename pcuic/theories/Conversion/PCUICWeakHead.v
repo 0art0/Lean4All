@@ -44,14 +44,7 @@ Inductive whne (Γ : context) : term -> Type :=
 | whne_tApp f a :
     whne Γ f -> isFixApp f = false -> whne Γ (tApp f a)
 
-(** A stuck fixpoint, in the four ways it can be stuck: no unfolding, too few
-    arguments, a recursive argument that is itself neutral, or an IRRELEVANT
-    recursive declaration.  The fourth reads its relevance where
-    [PCUICNormal.dn_whne_fix_irrel] reads it, off the inductive of the
-    recursive argument in the fixpoint's declared telescope, so it is a
-    function of [mfix] and [idx] alone.  It needs no normal form premise on
-    the argument: [wh_fix] and [wh_fix_arg] both select on the SAME selector
-    at [Some Relevant], so neither fires here whatever the argument does. *)
+(** Classify the ways a fixpoint can remain stuck. *)
 | whne_tFix_undef mfix idx args :
     unfold_fix mfix idx = None -> whne Γ (mkApps (tFix mfix idx) args)
 | whne_tFix_short mfix idx args narg fn :
@@ -525,16 +518,7 @@ End NoStep.
 (*  weak head normal form of a term unique.                                    *)
 (* ========================================================================== *)
 
-(** [wf Σ] is needed only for [wh_delta]: [declared_constant] is membership in
-    the declaration list, so two declarations for the same name coincide only
-    because a well formed environment has no duplicate names.
-
-    Nothing else is needed, and in particular not [relevance_exclusive]:
-    [wh_iota] and [wh_iota_irrel] are separated by the OPERATIONAL selector
-    [inductive_relevance], a function of the case info alone that needs no
-    typing argument, rather than by the relevance of the scrutinee's TYPE.
-    This is the same trade
-    [PCUICNormalReduction.normal_derivation_step_deterministic] makes. *)
+(** Global well-formedness makes constant lookup unique. *)
 Section Determinism.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 

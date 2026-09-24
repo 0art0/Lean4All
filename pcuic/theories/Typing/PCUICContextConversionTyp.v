@@ -331,14 +331,7 @@ Proof using Type.
   exact (icty _ h w, (icbod _ h' w', (hrarg, hname))).
 Qed.
 
-(** ** [type_Rel] and [cumul_rel]: the declaration found at index [n]
-
-    Both rules read a declaration out of the source context, so both have to
-    move to the corresponding declaration of the target one and pay for the
-    difference with the conversion the context relation stores.  That
-    conversion lives in the tail [skipn (S n) Γ'] and has to be weakened back
-    into [Γ'], which is why this file is downstream of
-    [Typing/PCUICWeakeningTyp.v]. *)
+(** Transport a referenced declaration through context conversion. *)
 
 Lemma cc_lift_typing {Γ' n t T} :
   wf_local Σ Γ' -> n <= #|Γ'| ->
@@ -841,16 +834,7 @@ Proof using wfΣ.
     exact (cc_snoc_all h' w' hj').
 Qed.
 
-(** ** The same transports for a client that has PLAIN derivations
-
-    [ctx_inst_cc], [csc_cc] and [cbt_cc] above take the CONJOINED predicate
-    the induction hands over, so they serve that induction and nothing else.
-    These three are the same transports for a client that has the derivations
-    at [Γ] and the context relation, and nothing more; they go through
-    [context_cumulativity_typing] and [context_cumulativity_wf_local], which
-    are theorems by this point.  Typing/PCUICUnivInstanceCongr.v needs them at
-    [cumul_Case]'s MIRROR premises, which arrive at the [u'] instance of the
-    context while the rule states them at the [u] one. *)
+(** Lift context-instance transports to conjoined derivations. *)
 
 Lemma ctx_inst_cumul_ctx {Γ Γ' args Ξ} :
   ctx_inst (typing Σ) Γ args Ξ ->

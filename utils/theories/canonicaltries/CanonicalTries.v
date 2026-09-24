@@ -308,19 +308,7 @@ Module PTree.
 
    (** ** Custom case analysis principles and induction principles *)
 
-   (** We can view canonical tries as being of one of two (non-exclusive)
-       cases: either [Empty] for an empty trie, or [Node l o r] for a
-       possibly nonempty trie, with [l] and [r] the left and right subtrees
-       and [o] an optional value.  These are exactly the two cases of
-       the original implementation of tries (module [Original]).
-
-       The [Empty] constructor and the [Node] smart function defined above
-       provide one half of the view: the one that lets us construct values
-       of type [tree A].
-
-       We now define the other half of the view: the one that lets us
-       inspect and recurse over values of type [tree A].  This is achieved
-       by defining appropriate principles for case analysis and induction. *)
+   (** Case analysis views a trie as empty or as a node. *)
 
    Definition not_trivially_empty {A} (l: tree A) (o: option A) (r: tree A) :=
      match l, o, r with

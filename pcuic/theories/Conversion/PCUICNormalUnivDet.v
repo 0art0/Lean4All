@@ -1,13 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Determinism of normalization up to universes
-
-    Two terms that are equal up to equivalent universes have normal forms
-    that are equal as normal forms. The proof follows the determinism of
-    normalization ([normal_derivation_det]), with the two derivations about
-    related terms rather than identical ones. This is what relates two
-    instances of a declared term at universe instances with equal normal
-    forms, which the closure lemma needs for the types of constants and the
-    types of projections. *)
+(** Normalization is deterministic up to universe equivalence. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
@@ -646,14 +638,7 @@ Qed.
 
 End Steps.
 
-(** * Reductions along certified paths
-
-    A step of one side cannot be mirrored on the other: steps carry typing
-    premises, and typing does not transfer along [ueq]. Reductions are
-    therefore compared along paths whose steps are certified: the term that
-    steps has no weak-head normal form equal to it up to universes. The
-    certificates come from the derivations, and determinism of the reduct
-    then follows from [udet_step] alone. *)
+(** Compare reductions along certified paths. *)
 
 Section Paths.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.

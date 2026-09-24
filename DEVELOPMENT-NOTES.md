@@ -2,6 +2,8 @@
 
 See [PLAN.md](PLAN.md) for the 2026-09-17 assumption audit and the next steps
 toward a certified conversion and type checker.
+The current dependency order for conversion soundness and completeness is in
+[SOUNDNESS_COMPLETENESS_PLAN.md](SOUNDNESS_COMPLETENESS_PLAN.md).
 
 The binary normalization field was removed on 2026-09-18. Property 1 and
 endpoint typing are explicit hypotheses; completeness has additional open
@@ -10,10 +12,11 @@ comparison and inversion obligations. See the current table at the start of
 
 Working notes for whoever continues this branch. Source comments explain the
 purpose of definitions, important hypotheses, and local proof invariants.
-Longer explanations and development history are collected in two archives:
+Longer explanations and development history are collected in these notes:
 
 - [Shared metatheory and active normalization](proof-commentary.md)
 - [Legacy conversion proofs](proof-commentary-legacy.md)
+- [Extended code commentary](EXTENDED-CODE-COMMENTARY.md)
 
 The archives preserve historical wording, including superseded proof-status
 claims. Current definitions and theorem signatures determine the assumptions.

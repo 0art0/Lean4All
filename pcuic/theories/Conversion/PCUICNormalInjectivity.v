@@ -39,15 +39,7 @@ Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
 | dtca_Sort s s' :
     wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
     deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
-(* The product's components come SORTED: each conversion carries its two
-   endpoints, typed at the sort it is indexed by. Without that the
-   conclusion is unusable by a proof that runs inside endpoint typing,
-   since [type_Cumul], [cumul_Cumul] and reindexing all want the target
-   typed at the conversion's own sort, and inverting the two products
-   types the components at THEIRS. This is a strengthening of the
-   assumption, recorded in TO_REVIEW.md; it is the form the semantics
-   gives, the components of a logical relation at a product coming
-   typed. *)
+(** Sort both component conversions of a product. *)
 | dtca_Prod na na' A A' B B' sA sB :
     eq_binder_annot na na' ->
     sconv Σ Γ A A' sA ->

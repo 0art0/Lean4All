@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICRecordEta PCUICNormalReduction PCUICNormalReductionSound
-  PCUICAlgoConv PCUICAlgoConvSound PCUICNormal.
+  PCUICAlgoConv PCUICAlgoConvSound PCUICNormal PCUICNormalDet.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -18,12 +18,11 @@ Qed.
 Section Soundness.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   {norm : DeepNormalizationIn Σ}.
-Context (hTest : IrrelevantCaseTestConsistent Σ).
 
 Theorem reduction_sound_from_normalization : ReductionSound Σ.
 Proof.
   intros Γ A t u h.
-  exact (deep_whred_typed_sound hTest Γ t u A
+  exact (deep_whred_typed_sound Γ t u A
     (red_source _ _ _ _ _ h) (red_target _ _ _ _ _ h)
     (red_whred h)).
 Qed.

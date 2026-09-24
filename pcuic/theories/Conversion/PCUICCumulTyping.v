@@ -1,44 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Conversion endpoint typing: every [cumulSpec0] derivation types both of
-    its endpoints.
-
-    This file merges what used to be three. Typing/PCUICCumulTypingProof.v
-    carried the induction, PCUICCumulTyping.v the public wrappers that
-    ASSUMED its conclusion, and Conversion/PCUICCumulTypingAssembly.v the
-    application of the obligations that had become theorems. Keeping them
-    apart forced the proved obligations to travel as hypotheses across the
-    file boundary; merged here, below every one of their proofs, they are
-    simply applied.
-
-    [cumul_typing] closes every case of [cumulSpec0]. What it still takes is
-    two remaining obligations, [CaseRightStatement] and [ProjRhsStatement],
-    together with unary normalization, sorted Property 1 with the coherence
-    it is read with, and the two declaration-telescope restrictions the
-    conversion development already carries.
-
-    [IotaRhsStatement] is no longer among them. The recursion is now on
-    [PCUICCumulSize.cumul_size] rather than on the derivation, so the
-    [cumul_iota_rel] case may use endpoint typing at the derivations strictly
-    below the one it analyses, which is [PCUICBoundedEndpoint.GapsBelow], and
-    [PCUICBoundedIota.iota_rhs_typing_below] types the reduct from it. That
-    is the whole reason for the change of induction: no other case needs the
-    bound, and each of them takes its premises' endpoint typings just as an
-    ordinary induction would have handed them over.
-
-    Everything else is applied rather than assumed. [cumul_fix] uses
-    PCUICFixTyping.fix_rhs_typing; the irrelevant iota reduct comes from
-    Conversion/PCUICIotaIrrelSubslet.iota_irrel_rhs through
-    PCUICIotaTyping.iota_irrel_rhs_typing; the cofixpoint under a projection
-    from Conversion/PCUICCoFixTyping.cofix_proj_rhs_typing; the cofixpoint
-    under a match from PCUICCoFixCaseTyping.cofix_case_rhs_typing; and the
-    projection type's substitution congruence from
-    Typing/PCUICSubstCongr.conv_subst_proj_of_ind_params, fed by
-    [deep_ind_params_subslet].
-
-    The irrelevant iota obligation takes the sorting of the case's result
-    type as a premise rather than proving it, and the [cumul_iota_irrel]
-    case below supplies it from the induction hypothesis on the rule's own
-    conversion premise. *)
+(** Endpoint typing for every conversion derivation, by size induction. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
@@ -57,12 +18,13 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICUnivInstanceCongr PCUICSubstCongr PCUICUnivSubstitutionTyp
   PCUICUnivSubstitutionConv PCUICAbstractInstance PCUICValidityCtor
   PCUICRenameTyp
-  PCUICCongrRight PCUICIotaTyping PCUICFixTyping PCUICTypeJoin.
+  PCUICCongrRight PCUICIotaTyping PCUICFixTyping PCUICTypeJoin
+  PCUICCaseRight.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalSpine
   PCUICAlgoConvCompleteness PCUICNormalCumulTyping PCUICCoFixTyping
-  PCUICIotaIrrelSubslet.
+  PCUICIotaIrrelSubslet PCUICDeepTypeJoin PCUICNormalRecord.
 From MetaRocq.PCUIC Require Import PCUICSortedInjectivity PCUICBoundedEndpoint
-  PCUICBoundedIota.
+  PCUICBoundedIota PCUICBoundedProj.
 
 From Equations Require Import Equations.
 
@@ -582,7 +544,14 @@ Proof using wfΣ.
   - exact (cumul_Sym typing Σ Γ Conv _ _ (tSort s0) hconv).
 Qed.
 
-Lemma ept_Case (hCase : CaseRightStatement Σ)
+(** The case congruence's right endpoint. The obligation is gone: what the
+    rule's own premises leave open is discharged by
+    PCUICCaseRight.case_right_of_endpoints, which asks for two judgements about
+    those premises rather than for the obligation. The scrutinee premise's two
+    ends are the pair this lemma already takes; the right return type's sorting
+    at the LEFT sort is the right end of the predicate's return-type
+    comparison, whose [cumulSpec0_size] is also under the node's. *)
+Lemma ept_Case (hIndLF : ind_telescope_let_free Σ)
     {Γ ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
@@ -609,15 +578,15 @@ Lemma ept_Case (hCase : CaseRightStatement Σ)
          : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
   cumul_branches (fun Δ x y z => cumulSpec0 typing Σ Δ Conv x y z)
     Γ p brs brs' typs ->
+  (Σ ;;; Γ ,,, inst_case_predicate_context p |- p'.(preturn) : tSort ps) ->
   (Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]))
   × (Σ ;;; Γ |- tCase ci p' c' brs' : mkApps ptm (indices ++ [c])).
-Proof using Type.
+Proof using wfΣ.
   intros predctx ptm predctx' ptm'.
-  intros isdecl hret hside hbrs hret' hside' hbrs' hpred hcv [hc _] hbr.
+  intros isdecl hret hside hbrs hret' hside' hbrs' hpred hcv [hc hc'0] hbr hret0.
   split; [now eapply type_Case|].
-  destruct (hCase Γ ci p p' ps ps' c c' brs brs' typs indices indices'
-              mdecl idecl isdecl hret hside hbrs hret' hside' hbrs'
-              hpred hcv hbr) as [s [hc' [hsort hconv]]].
+  destruct (case_right_of_endpoints hIndLF isdecl hret hside hbrs hret' hside'
+              hbrs' hpred hcv hbr hc hc'0 hret0) as [s [hc' [hsort hconv]]].
   eapply type_Cumul with (A := mkApps ptm' (indices' ++ [c'])) (s := s).
   - now eapply type_Case.
   - exact hsort.
@@ -636,51 +605,36 @@ End CumulTypingCases.
 (* ========================================================================= *)
 
 Section Assembly.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-  {norm : DeepNormalizationIn Σ}.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The two declaration-telescope restrictions the conversion development
     carries; they are what the applied theorems below need. *)
 Context (hIndLF : ind_telescope_let_free Σ)
         (hCtorLF : ctor_args_let_free Σ).
 
-(** What is still open: the match congruence's right endpoint and the reduct
-    typing of a projection. The relevant iota rule's reduct is no longer
-    among them: PCUICBoundedIota.iota_rhs_typing_below types it from sorted
-    Property 1 and endpoint typing at derivations strictly smaller than the
-    one being analysed, which is what the size induction below hands its
-    [cumul_iota_rel] case. *)
-Context (hCase : CaseRightStatement Σ)
-        (hProjRed : ProjRhsStatement Σ).
+(** Iota, case, and projection use the current size bound. *)
 
-(** Sorted Property 1 and the sort coherence it is read with, which is what
-    the iota case's route through PCUICBoundedIota.v costs. Coherence is not
-    a new assumption of the development, being
-    Conversion/PCUICDeepTypeJoin.sort_coherence_deep from normalization; it
-    is taken here so that a caller with another proof of it may use this
-    file. *)
-Context (hSorts : SortCoherence Σ)
-        (hInj : SortedTypeCtorInjStatement Σ).
+(** Sorted Property 1, which the iota and projection routes through
+    PCUICBoundedIota.v and PCUICBoundedProj.v read. It is Property 1 in its
+    sorted presentation and stays an assumption of the development. *)
+Context (hInj : SortedTypeCtorInjStatement Σ).
+Context (hSorts : SortCoherence Σ).
+Context (hIndParams : @IndParamsStatement cf Σ).
+Context (hCoFixCase : CoFixCaseRhsStatement Σ).
+
+(** These three premises remain explicit in endpoint typing. *)
 
 (** The obligations that are theorems, applied once here. *)
-Let hIndParams : @IndParamsStatement cf Σ := deep_ind_params_subslet (Σ := Σ).
-
 Let hIotaIrrel := iota_irrel_rhs_typing (iota_irrel_rhs hIndLF hCtorLF).
+Let hCoFixProj := cofix_proj_rhs_typing
+  (ctor_param_telescope_of_parameters hIndParams
+    (ind_params_let_free_of_telescope hIndLF))
+  (deep_record_proj_telescope hIndLF hCtorLF) hIndParams.
 
-Let hCoFixProj := deep_cofix_proj_rhs (Σ := Σ) hIndLF hCtorLF.
-
-(** The step of the induction: endpoint typing at a bound, given it at every
-    smaller bound.
-
-    The recursion is on [PCUICCumulSize.cumul_size] rather than on the
-    derivation, so that each case may use endpoint typing at the derivations
-    STRICTLY BELOW the one it analyses, which is [GapsBelow]. Only
-    [cumul_iota_rel] needs it; every other case takes its premises' endpoint
-    typings, which is what an ordinary induction would have given it, and the
-    size obligations are all [S] of a maximum over the premises. *)
+(** Prove endpoint typing by induction on conversion size. *)
 Lemma cumul_typing_step {n} (IHn : forall m, m < n -> GapsBelow Σ m) :
   GapsBelow Σ n.
-Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
   intros Γ pb t u A c hlt.
   (* endpoint typing at every derivation strictly smaller than this one: the
      induction hypothesis, read at this node's own size *)
@@ -724,8 +678,9 @@ Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
 
   (* --- cumul_Case.  The predicate's and the branches' own relations are
          passed as they stand; only the scrutinee's needs its endpoints. --- *)
-  1:{ exact (ept_Case hCase d t c0 c1 t0 c2 c3 c4 c5
-               (gaps _ _ _ _ _ c5 ltac:(sz)) c6). }
+  1:{ exact (ept_Case hIndLF d t c0 c1 t0 c2 c3 c4 c5
+               (gaps _ _ _ _ _ c5 ltac:(sz)) c6
+               (snd (gaps _ _ _ _ _ (c4.2.2).2 ltac:(sz)))). }
 
   (* --- cumul_Proj --- *)
   1:{ eapply ept_Proj; try eassumption;
@@ -769,43 +724,63 @@ Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
   (* --- the remaining reductions --- *)
   1:{ split; [assumption|]. eapply unfold_fix_apps_typing; eassumption. }
   1:{ split; [assumption|].
-      eapply (deep_cofix_case_rhs hIndLF); eassumption. }
+      eapply hCoFixCase; eassumption. }
   1:{ split; [assumption|]. now eapply hCoFixProj. }
   1:{ eapply ept_delta; eassumption. }
-  1:{ split; [assumption|]. now eapply hProjRed. }
+  (* --- cumul_proj.  As for relevant iota: the rule's typing premise is a
+         sub-derivation, so the projected argument is typed at this node's
+         bound. --- *)
+  1:{ split; [assumption|].
+      match goal with
+      | [ hp : Σ ;;; _ |- tProj _ (mkApps (tConstruct _ 0 _) _) : _ |- _ ] =>
+          exact (proj_rhs_typing_below hSorts hInj hIndLF hCtorLF hIndParams
+                   gaps hp ltac:(sz) ltac:(eassumption))
+      end. }
 Qed.
 
 (** And the induction itself: [GapsBelow] at every bound, hence at a bound
     above any given derivation. *)
 Theorem cumul_typing : CumulTypingStatement Σ.
-Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
   assert (h : forall n, GapsBelow Σ n).
   { intro m. induction m using Wf_nat.lt_wf_rect. exact (cumul_typing_step X). }
   intros Γ pb t u A c.
   exact (h (S (cumul_size c)) Γ pb t u A c (le_n _)).
 Qed.
 
-
-(* ========================================================================= *)
-(** * Public access                                                          *)
-(* ========================================================================= *)
-
 Theorem cumulSpec0_typing Γ pb t u A :
   cumulSpec0 typing Σ Γ pb t u A -> (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
   exact (cumul_typing Γ pb t u A).
 Qed.
 
 Lemma Conversion_implies_typing Γ t u A :
   Σ ;;; Γ |- t =s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
 Lemma Cumulativity_implies_typing Γ t u A :
   Σ ;;; Γ |- t <=s u : A -> (Σ ;;; Γ |- t : A) * (Σ ;;; Γ |- u : A).
-Proof using wfΣ norm hIndLF hCtorLF hCase hProjRed hSorts hInj.
+Proof using wfΣ hIndLF hCtorLF hInj hSorts hIndParams hCoFixCase.
   intro h. exact (cumulSpec0_typing Γ _ t u A h).
 Qed.
 
 End Assembly.
+
+Section NormalizedAssembly.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
+  {norm : DeepNormalizationIn Σ}.
+Context (hIndLF : ind_telescope_let_free Σ)
+        (hCtorLF : ctor_args_let_free Σ)
+        (hInj : SortedTypeCtorInjStatement Σ).
+
+Theorem cumul_typing_of_normalization : CumulTypingStatement Σ.
+Proof using wfΣ norm hIndLF hCtorLF hInj.
+  exact (cumul_typing hIndLF hCtorLF hInj
+    PCUICDeepTypeJoin.sort_coherence_deep
+    (deep_ind_params_subslet (Σ := Σ))
+    (deep_cofix_case_rhs hIndLF)).
+Qed.
+
+End NormalizedAssembly.

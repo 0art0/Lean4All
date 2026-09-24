@@ -86,21 +86,7 @@ Proof. intros [=e]. exact (super_not_sProp s e). Qed.
 End Goal.
 
 (* ------------------------------------------------------------------ *)
-(** ** 3. Inversion of a conversion between two sorts at a sort index.
-
-    Exactly five rules survive: [cumul_Refl] and [cumul_Sort] (which settle
-    the relevance outright), [cumul_Trans], [cumul_Sym], [cumul_Cumul], and
-    [cumul_PI].  Everything else is excluded syntactically: the congruences
-    and the reduction rules by the shape of their left-hand side, the eta
-    rules and the case-shaped rules by the shape of their type index.
-
-    Note what the two surviving structural rules cost:
-      - [cumul_Trans] introduces an intermediate term [v] about which nothing
-        is known: it need not be a sort;
-      - [cumul_Cumul] moves the judgement to a type index [A] that need not be
-        a sort either.
-    Those two are the whole difficulty.  The [cumul_PI] disjunct is literally
-    the statement being proved. *)
+(** Invert sort conversion to recover relevance constraints. *)
 (* ------------------------------------------------------------------ *)
 
 Section Inversion.
@@ -307,16 +293,7 @@ Proof.
     eapply cumul_Cumul; eassumption.
 Qed.
 
-(** A chain paired with its decoration. This is the form clients should take
-    and return: the decoration is exactly what [type_Cumul] hands out when a
-    chain is read off a typing derivation, and carrying it means no consumer
-    has to recover the target sortings from the chain alone, which is what
-    would need the specification's endpoint-typing theorem.
-
-    The definition and its structural lemmas live here, beside [Chain] and
-    [chain_target_sortings] they wrap. The two operations that need
-    substitution, and the injectivity statement phrased on these paths, are in
-    PCUICTelescopeChain.v, where the corresponding chain lemmas live. *)
+(** Pair each conversion chain with its sorting decoration. *)
 Definition typed_cumul_path {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
     (A B : term) : Type :=
   ∑ ch : Chain Σ Γ A B, chain_target_sortings ch.

@@ -59,14 +59,7 @@ Proof.
            (declared_constant_lookup_env (wfΣ := wfΣ) isdecl) hs cu).
 Qed.
 
-(** ** [type_Ind]
-
-    The same chain one level down.  The arity of an inductive is required to
-    be well-typed in the empty context by [onArity], a field of the
-    [on_ind_body] record that [on_declared_inductive] produces, and the
-    universe context it is typed under is the block's [ind_universes], which
-    is also the one [type_Ind] checks [u] against.  So the instantiation and
-    the two weakenings apply verbatim. *)
+(** Read inductive arity validity from its declaration. *)
 Lemma validity_Ind {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ ind u mdecl idecl} :
   wf_local Σ Γ ->
   declared_inductive Σ ind mdecl idecl ->

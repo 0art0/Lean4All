@@ -430,26 +430,7 @@ Proof using wfΣ.
       * exact (chain_subst0 haA0 wfext chcod).
 Qed.
 
-(** The same walk on DECORATED paths, and with no [gaps].  Three differences
-    from [telescope_chain_app_of], and they are the whole point:
-
-    - the telescope's sorting is a PREMISE rather than something recovered
-      from the path by [chain_left_typed], which is where endpoint typing
-      entered; the induction threads it, the [tLetIn] branch replacing it by
-      the zeta-reduct's sorting and the assumption branch not needing it
-      again;
-    - the [tLetIn] branch's fresh zeta step has the OLD source as its target,
-      so that target must be sorted at the body's sort [sB], which is
-      [type_LetIn_sort]; and the new source is sorted by [substitution_let]
-      applied to the body's own judgement;
-    - the argument's retyping at the telescope's domain is
-      [typing_along_cumul_path] on the decorated domain path, not [type_chain].
-
-    [letin_sort_inv_of] is now a theorem rather than a [gaps] consumer, so the
-    definition branch costs nothing either, and the rigid-head fact is taken in
-    its [wf_local] form, which its prover discharges without endpoint typing.
-    Both premises are supplied, with no [gaps] and no normalization, by
-    Conversion/PCUICChainProdInj.v. *)
+(** Walk a telescope along decorated conversion paths. *)
 Theorem telescope_chain_app_sorted_of
   (hRigid : @chain_rigid_not_tProd_wf cf Σ)
   (hInj : @TypedProductPathInjectivity cf Σ) :

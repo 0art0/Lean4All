@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICClosedTyp PCUICValidityFull PCUICConvCheckSound
-  PCUICNormalSound PCUICNormalReduction PCUICNormal.
+  PCUICNormalSound PCUICNormalReduction PCUICNormal PCUICNormalDet.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -62,8 +62,7 @@ Proof. exact (fun h => normal_derivation_red_trans _ _ h v). Qed.
     uniqueness then justify the whole raw sequence, without subject
     reduction or soundness of each individual raw step. *)
 Theorem deep_whred_typed_sound {cf : checker_flags} {Σ : global_env_ext}
-    {wfΣ : wf Σ} {norm : DeepNormalizationIn Σ}
-    (hTest : IrrelevantCaseTestConsistent Σ) Γ t u A :
+    {wfΣ : wf Σ} {norm : DeepNormalizationIn Σ} Γ t u A :
   typing Σ Γ t A -> typing Σ Γ u A -> whred Σ Γ t u ->
   cumulSpec0 typing Σ Γ Conv t u A.
 Proof.
@@ -72,7 +71,7 @@ Proof.
   - now apply cumul_PI.
   - destruct (normalize_term_with_certificate Γ u A hu) as [hi|[w [[rw ww] cw]]].
     + now apply cumul_PI.
-    + pose proof (deep_whnf_unique hTest rv wv (deep_whred_trans hr rw) ww) as e.
+    + pose proof (deep_whnf_unique irrelevant_case_test_consistent rv wv (deep_whred_trans hr rw) ww) as e.
       subst w. eapply cumul_Trans; [exact (typing_closed_context ht)|exact cv|].
       now apply cumul_Sym.
 Qed.

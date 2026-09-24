@@ -24,15 +24,7 @@ Section Spine.
 Context {cf : checker_flags}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** ** Telescopes of a sort are types.
-
-    [it_mkProd_or_LetIn Δ (tSort s)] is a type in [Γ] as soon as [Γ ,,, Δ] is
-    well formed and [s] is a well formed sort.  Both binders are handled by a
-    single typing rule: [type_Prod] for an assumption, and
-    [PCUICValidity.type_LetIn_sort] (a [type_LetIn] followed by [cumul_zeta])
-    for a definition.  Upstream this is [type_it_mkProd_or_LetIn_sorts], which
-    threads a [sorts_local_ctx]; the sorts are already in the [wf_local], so
-    threading them is unnecessary and the existential suffices. *)
+(** A well-formed telescope ending in a sort forms a type. *)
 Lemma type_it_mkProd_or_LetIn_sort {Γ Δ T s} :
   Σ ;;; Γ ,,, Δ |- T : tSort s ->
   ∑ s', Σ ;;; Γ |- it_mkProd_or_LetIn Δ T : tSort s'.
@@ -69,16 +61,7 @@ Proof using Type.
 Qed.
 
 
-(** ** Applying a telescope.
-
-    [arity_spine Γ T args T'] says: [T] is a product-or-let telescope which,
-    applied to [args], lands in [T'].  This is upstream's [arity_spine] minus
-    its [arity_spine_conv] constructor (the codomain here is reached on the
-    nose, never up to cumulativity, because [type_Case]'s codomain is a sort)
-    and plus, in each binder case, the typing witness that this branch's
-    [type_App] and [type_Cumul] demand.  Upstream recovers those from validity,
-    which is exactly what is being proved; here they are carried in the
-    relation and produced by its introduction lemma below. *)
+(** Typing an argument spine preserves the telescope result. *)
 Inductive arity_spine (Γ : context) : term -> list term -> term -> Type :=
 | arity_spine_nil T : arity_spine Γ T [] T
 | arity_spine_def na a A B B' tl s :

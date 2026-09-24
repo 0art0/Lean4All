@@ -1,32 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Inverting a constructor application AT AN ASSIGNED INDUCTIVE TYPE, inside
-    the proof of endpoint typing.
-
-    PCUICBoundedConstructSpine.v walks the typing derivation and returns the
-    arguments as an [arity_spine] along the declared constructor type,
-    together with a sorted conversion from the type that spine lands at to
-    the assigned one. Two things are still missing before relevant iota can
-    use it, and this file supplies them, and then carries the result through
-    [branch_spine_subst_stmt] of PCUICIotaTyping.v to the iota case itself:
-    [iota_rhs_typing_below] types the relevant iota reduct at a bound, which
-    is the form the case of [cumul_typing] may use.
-
-    The spine has consumed every argument. The rule's own length premise says
-    so, and with the constructor telescope let-free, which is the standing
-    [ctor_args_let_free] and [ind_telescope_let_free] restriction, the spine
-    therefore lands exactly at the telescope's conclusion, substituted. That
-    is [arity_spine_ass_concl]; without let-freeness the residue could be a
-    block of definitions, the conclusion would be a [tLetIn], and injectivity
-    would not apply to it, a [tLetIn] not being in weak-head normal form.
-
-    The parameters and the indices agree with the assigned type's. That is
-    sorted Property 1 at the inductive shape, which applies because both
-    sides are now applications of the inductive, both are typed (the sorted
-    conversion carries their sortings) and both are in weak-head normal form.
-    What comes back is the universe instance comparison and the argument
-    comparisons along the declared arity, which is what the case's branch
-    context needs in order to be reached from the constructor's own
-    parameters. *)
+(** Constructor-spine inversion at an assigned inductive type for bounded iota. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -46,7 +19,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICIotaTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICConvCheck PCUICWeakHead
   PCUICChainProdInj PCUICAlgoConvCompleteness.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity
+  PCUICNormal PCUICDeepTypeJoin.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 
@@ -102,7 +76,9 @@ End SpineConcl.
 
 Section BoundedIota.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hSorts : SortCoherence Σ) (hInj : SortedTypeCtorInjStatement Σ).
+Context (hSorts : SortCoherence Σ).
+Context (hInj : SortedTypeCtorInjStatement Σ).
+
 Context (hIndLF : ind_telescope_let_free Σ) (hCtorLF : ctor_args_let_free Σ).
 
 (** The constructor telescope is let-free, which is what the two standing
@@ -153,7 +129,7 @@ Theorem construct_at_ind_below {n} (gaps : GapsBelow Σ n)
              (cstr_indices cdecl))
     × (∑ sT0, sconv Σ Γ (mkApps (tInd ind u) (map (subst0 sub) l))
                 (mkApps (tInd ind puinst) iargs) sT0).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs.
   destruct (construct_spine_of_typing hSorts hInj gaps d hn)
     as (mdecl' & idecl' & cdecl' & T0 & sT0 & declc' & cu & sp & hsc).
@@ -191,23 +167,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
   exists sT0. exact hsc.
 Qed.
 
-(** The PARAMETER relation, at the two instances, inside endpoint typing.
-
-    This is the field of [PCUICChainProdInj.construct_ind_spine_data2] that no
-    other route reaches from here: the package's other fields are read off the
-    inversion above, while this one relates the constructor's parameters to
-    the ones the assigned type carries, at the two instances they are written
-    at.
-
-    Everything it needs is already in the inversion's output. The spine
-    [construct_at_ind_below] returns walks the inductive's declared arity, so
-    [conv_spine_firstn] cuts it at the parameter block, which is that arity's
-    outermost binders; the LEFT typings come from the constructor's own
-    argument subslet, whose outer half IS the parameters at [u] once the
-    telescope is split at the branch context ([ctor_telescope_split]); and the
-    RIGHT typings are the caller's, since the case's side conditions type its
-    parameters at [puinst] and asking for them at [u] instead is the instance
-    move the two-instance form exists to avoid. *)
+(** Relate constructor parameters at their two universe instances. *)
 Theorem construct_params_conv_subslet2_below {n} (gaps : GapsBelow Σ n)
     {Γ ind k u puinst args iargs mdecl idecl cdecl}
     (d : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
@@ -221,7 +181,7 @@ Theorem construct_params_conv_subslet2_below {n} (gaps : GapsBelow Σ n)
     (List.rev (firstn (ind_npars mdecl) args))
     (List.rev (firstn (ind_npars mdecl) iargs))
     ((ind_params mdecl)@[u]) ((ind_params mdecl)@[puinst]).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs hsr.
   pose proof (wfΓ := typing_wf_local d).
   destruct (construct_at_ind_below gaps d hn declc hargs)
@@ -259,15 +219,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
     |rw hpars length_firstn context_assumptions_subst_instance enp; lia].
 Qed.
 
-(** The package itself, from inside endpoint typing.
-
-    [PCUICChainProdInj.construct_ind_spine_conv] produces the same package
-    from the algorithmic layer, on hypotheses that carry no size bound. This
-    is the second producer, and it rests only on sorted Property 1, the two
-    let-freeness restrictions and the caller's own side conditions: the
-    instance's consistency and the arguments of the assigned type, which the
-    case rule's [ctx_inst] supplies at [puinst]. Every consumer takes the
-    package, so neither prover's hypotheses travel with it. *)
+(** Build the constructor-spine package from bounded endpoint typing. *)
 Theorem construct_spine_data2_below {n} (gaps : GapsBelow Σ n)
     {Γ ind k u puinst args iargs mdecl idecl cdecl}
     (d : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
@@ -280,7 +232,7 @@ Theorem construct_spine_data2_below {n} (gaps : GapsBelow Σ n)
     ((ind_params mdecl ,,, ind_indices idecl)@[puinst]) ->
   construct_ind_spine_data2 (Σ := Σ) Γ ind k u args ind puinst iargs
     mdecl idecl cdecl.
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs cu' hsr.
   pose proof (wfΓ := typing_wf_local d).
   destruct (construct_at_ind_below gaps d hn declc hargs)
@@ -337,101 +289,9 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
   rw e1 e2 hpars. exact hrel.
 Qed.
 
-(** ** How [branch_spine_subst_stmt] is reached from here
+(** Assemble the branch substitution from parameter and index relations. *)
 
-    Of the statement's three components, the first is
-    [PCUICChainProdInj.branch_ctx_subslet_alpha_of_spine] applied to
-    [construct_spine_data2_below], and it asks for nothing else. The second,
-    the predicate applied to the indices and the scrutinee, is
-    [PCUICChainProdInj.pred_spine_typed], which rests on [wfΣ] alone.
-
-    The third is the branch type's conversion, and it is the one piece the
-    package does not carry. [PCUICChainProdInj.branch_spine_subst_of] gets it
-    from [pred_ctx_index_conv], which composes two relations between index
-    spines: route A relates the constructor's own index spine to the case's,
-    and route B relates it to the branch type's. Route B already takes the
-    package ([branch_ctx_conv_subslet2_of_spine]), so it is bounded as it
-    stands. Route A was not: it was cut out of the ONE-context relation over
-    the whole declared telescope at the constructor's instance, which is the
-    instance move the two-instance form exists to avoid, and the narrowing
-    along [pred_ctx_indices_rel_ui] that follows it wanted the case's
-    parameters typed at the constructor's instance for the same reason.
-
-    In the two-instance form that composition is SHORTER, not longer, and
-    nothing narrows: route A relates the constructor's index spine to the
-    case's indices over the index telescope at the constructor's parameters
-    and instance on the left and at the case's on the right, which is where
-    route B already puts its two sides, so symmetry and transitivity compose
-    them directly into the relation over the case's index telescope on both
-    sides that [pred_ctx_index_conv] states.
-
-    Route A is the index block of the spine, walked as the parameters were,
-    and it is [construct_indices_conv_subslet2_below] below. Its three inputs
-    are in hand, and each is where the parameter block's was:
-
-    - the block itself, with the type it lands at named:
-      [PCUICChainProdInj.conv_spine_ass_block] cuts the spine at the
-      parameters and says that what is left is the index telescope at the
-      arguments the parameters were given, which is where the relation is
-      stated. [conv_spine_firstn] performs the same cut but leaves that type
-      abstract, which route A cannot use.
-
-    - the RIGHT subslet of the block: the case's indices at [puinst], which
-      is the second half of the [ctx_inst] this file's package already asks
-      its caller for, split off as [construct_spine_data2_below] splits off
-      the parameters.
-
-    - the LEFT subslet: the constructor's own index spine over that
-      telescope. This costs nothing new. Route B's own conclusion,
-      [PCUICChainProdInj.cstr_indices_conv_rel], relates that spine to the
-      branch type's over the very same context, so its LEFT PROJECTION
-      through [conv_subslet2_left] is the subslet, and the
-      [cstr_concl_spine] composition that produces it has already been paid
-      for inside that theorem. Route B's own input is package-based too: it
-      is the telescope relation that [branch_ctx_conv_subslet2_of_spine]
-      reads off the package, extended by [conv_subslet2_inds], which asks
-      only for the two instances' consistency and their comparison.
-
-    [conv_spine_conv_subslet2] on those two subslets gives route A, and
-    [pred_ctx_index_conv_below] composes the two routes. They are stated over
-    the same pair of contexts, so symmetry on route A and transitivity with
-    route B land at the case's index telescope on both sides, which is what
-    [pred_ctx_index_conv] states, and nothing narrows afterwards. Both steps
-    are taken along the conversion between those two contexts, which
-    [PCUICChainProdInj.ind_indices_rel_gen2] builds from the parameter
-    relation proved here; that lemma is the two-context form of
-    [ind_indices_rel_gen], which asks for its parameters as a ONE-context
-    [conv_subslet] at the constructor's instance and so could not be used
-    from here.
-
-    The other half of the predicate's spine is the scrutinee's entry:
-    [construct_app_conv_ambient_below] below is the bounded form of the
-    reindexing [PCUICChainProdInj.branch_spine_subst_of] closes that spine
-    with, and it is SHORTER than the unbounded one, because the walk's own
-    sorted conversion is already the evidence [cumul_Cumul] asks for, so the
-    weak-head collapse that costs (O2) and subject reduction there is not
-    needed here.
-
-    [branch_spine_subst_below] is then that theorem redone against these
-    results, with nothing else changed: the predicate's own spine, the split
-    of the predicate context at the scrutinee's declaration and the branch
-    type's shape all rest on [wfΣ] alone. [branch_spine_subst_of_endpoint]
-    reads it at the caller's own derivation, so the statement itself follows
-    from endpoint typing. *)
-
-(** Route B inside endpoint typing: the constructor's own index spine against
-    the BRANCH TYPE's, over the inductive's index telescope at the two
-    parameter spines and the two instances.
-
-    [PCUICChainProdInj.cstr_indices_conv_rel] proves this from a relation
-    between the two substitutions over the declaration's full context, and the
-    package carries that relation: [branch_ctx_conv_subslet2_of_spine] reads
-    the constructor telescope's half off it, and [conv_subslet2_inds] supplies
-    the arities' block, asking only for the two instances' consistency and
-    their comparison.
-
-    Both index spines are written at the canonical branch substitution, which
-    is the package's by [context_subst_fun]. *)
+(** Relate the constructor indices to the branch type indices. *)
 Theorem branch_indices_conv_subslet2_below {n} (gaps : GapsBelow Σ n)
     {Γ ind k u puinst args iargs mdecl idecl cdecl}
     (d : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
@@ -462,7 +322,7 @@ Theorem branch_indices_conv_subslet2_below {n} (gaps : GapsBelow Σ n)
     (inst_case_context (firstn (ind_npars mdecl) args) u (ind_indices idecl))
     (inst_case_context (firstn (ind_npars mdecl) iargs) puinst
        (ind_indices idecl)).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs cu' hsr.
   pose proof (wfΓ := typing_wf_local d).
   destruct (on_declared_inductive (proj1 declc)) as [oni _].
@@ -548,27 +408,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
   exact hB.
 Qed.
 
-(** The INDEX relation, at the two instances, inside endpoint typing: route A.
-
-    The parameter block's counterpart, one block further in. The spine
-    [construct_at_ind_below] returns walks the inductive's declared arity, so
-    cutting it at the parameters with [conv_spine_ass_block] leaves a walk of
-    the index telescope AT THE PARAMETERS THE CONSTRUCTOR GAVE, which is the
-    context the relation is stated over on the left; the right context is the
-    same telescope at the case's parameters and instance, where the caller's
-    own [ctx_inst] puts the assigned type's indices.
-
-    The two subslets the walk needs come from the two sides it relates. The
-    right one is the second half of that [ctx_inst], split off as
-    [construct_spine_data2_below] splits off the first. The left one is the
-    left projection of route B above, which relates the constructor's index
-    spine to the branch type's over exactly this context, so it costs nothing
-    that has not been paid for already.
-
-    The left list is the constructor's own index spine, written at the
-    canonical substitution the branch context's arguments form: the
-    inversion's own substitution is that one, [context_subst] being
-    functional. *)
+(** Relate constructor indices to case indices at two instances. *)
 Theorem construct_indices_conv_subslet2_below {n} (gaps : GapsBelow Σ n)
     {Γ ind k u puinst args iargs mdecl idecl cdecl}
     (d : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
@@ -592,7 +432,7 @@ Theorem construct_indices_conv_subslet2_below {n} (gaps : GapsBelow Σ n)
     (inst_case_context (firstn (ind_npars mdecl) args) u (ind_indices idecl))
     (inst_case_context (firstn (ind_npars mdecl) iargs) puinst
        (ind_indices idecl)).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs cu' hsr.
   pose proof (wfΓ := typing_wf_local d).
   destruct (on_declared_inductive (proj1 declc)) as [oni _].
@@ -685,21 +525,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
        (assumption_context_len hassi). reflexivity. }
 Qed.
 
-(** The composition, and with it the index relation [branch_spine_subst_stmt]
-    waits on: the assigned type's own indices against the branch type's index
-    spine, over the case's index telescope on both sides.
-
-    This is [PCUICChainProdInj.pred_ctx_index_conv], reached inside endpoint
-    typing and without the instance move. Route A and route B are stated over
-    the SAME pair of contexts, the index telescope at the constructor's
-    parameters and instance on the left and at the case's on the right, so
-    symmetry on the first and transitivity with the second land directly at
-    the case's telescope on both sides, and nothing narrows afterwards.
-
-    Both steps are taken along the conversion between those two contexts,
-    which [PCUICChainProdInj.ind_indices_rel_gen2] produces from the parameter
-    relation [construct_params_conv_subslet2_below] proves, moving the
-    parameters and the instance at once. *)
+(** Compose the two index routes for the branch substitution. *)
 Theorem pred_ctx_index_conv_below {n} (gaps : GapsBelow Σ n)
     {Γ ind k u puinst args iargs mdecl idecl cdecl}
     (d : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
@@ -724,7 +550,7 @@ Theorem pred_ctx_index_conv_below {n} (gaps : GapsBelow Σ n)
        (ind_indices idecl))
     (inst_case_context (firstn (ind_npars mdecl) iargs) puinst
        (ind_indices idecl)).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs cu' hsr.
   pose proof (wfΓ := typing_wf_local d).
   destruct (on_declared_inductive (proj1 declc)) as [oni _].
@@ -773,23 +599,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
   exact (conv_subslet2_trans _ _ wfΓ hrelPA wfP wfA hccP _ _ _ _ hsymA hB).
 Qed.
 
-(** The scrutinee's own entry: the constructor application against the one the
-    case's parameters and instance give it, at the AMBIENT type.
-
-    [PCUICChainProdInj.construct_app_conv_ambient] reaches this by sorting both
-    result types at the inductive's declared sort and collapsing a weak-head
-    reduction, which costs it (O2) and subject reduction. Inside endpoint
-    typing none of that is needed: the walk's own output already carries the
-    sorted conversion from the type the constructor spine lands at to the
-    assigned one, with both sides typed at one sort, and that IS what
-    [cumul_Cumul] asks for. So only the congruence at the spine's own type has
-    to be built here.
-
-    That congruence is the parameter block moved and the rest left alone:
-    [conv_arity_spine_of_conv_subslet2] walks the constructor's telescope, cut
-    at the parameters, taking its argument conversions from the parameter
-    relation in the two-context form this file proves it in, and the head is
-    [cumul_Construct] at the declared constructor type. *)
+(** Compare the constructor application with the case scrutinee. *)
 Theorem construct_app_conv_ambient_below {n} (gaps : GapsBelow Σ n)
     {Γ ind k u puinst args iargs mdecl idecl cdecl}
     (d : Σ ;;; Γ |- mkApps (tConstruct ind k u) args
@@ -805,7 +615,7 @@ Theorem construct_app_conv_ambient_below {n} (gaps : GapsBelow Σ n)
     (mkApps (tConstruct ind k puinst)
        (firstn (ind_npars mdecl) iargs ++ skipn (ind_npars mdecl) args))
     (mkApps (tInd ind puinst) iargs).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn declc hargs cu' hsr.
   pose proof (wfΓ := typing_wf_local d).
   destruct (on_declared_inductive (proj1 declc)) as [oni _].
@@ -878,21 +688,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
            (sconv_conv hsc)).
 Qed.
 
-(** ** The assembly
-
-    [branch_spine_subst_stmt] of PCUICIotaTyping.v, proved inside endpoint
-    typing. This is [PCUICChainProdInj.branch_spine_subst_of] with its three
-    calls into the algorithmic layer replaced by this file's results, and
-    nothing else changed: the predicate's own spine, the split of the
-    predicate context at the scrutinee's declaration and the branch type's
-    shape are all unconditional, resting on [wfΣ] alone.
-
-    What the three replacements cost is the two premises this file's results
-    ask their caller for, and the case rule supplies both: the assigned
-    instance's consistency is the [cons] field of [case_side_conditions], and
-    the arguments of the assigned type are its [ind_inst], which is a
-    [ctx_inst] over the declared telescope and therefore the [subslet] the
-    package wants, the telescope being let-free. *)
+(** Assemble the bounded branch-spine substitution. *)
 Theorem branch_spine_subst_below {n} (gaps : GapsBelow Σ n)
     {Γ} {ci : case_info} {mdecl idecl cdecl c ui args p indices br ps}
     (d : Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
@@ -916,7 +712,7 @@ Theorem branch_spine_subst_below {n} (gaps : GapsBelow Σ n)
   × cumulSpec0 typing Σ Γ Conv (subst0 s brctxty.2)
       (mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]))
       (tSort ps).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn predctx ptm declc hargs halpha hret hside brctxty s.
   pose proof (wfΓ := typing_wf_local d).
   pose proof (hass := hIndLF _ _ _ declc.p1).
@@ -1099,19 +895,11 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
     exact (cumul_Sym typing Σ Γ Conv _ _ _ hfin).
 Qed.
 
-(** And the statement itself, from endpoint typing. [GapsBelow] holds at every
-    bound once endpoint typing does, so the assembly applies to the caller's
-    own derivation at its own size, and the bound never has to be tracked.
-
-    What this file's route costs is visible in the hypotheses that are left:
-    sorted Property 1 with its sort coherence, and the two let-freeness
-    restrictions on the declared telescope. (O2), subject reduction and the
-    sorted telescope chain, which [PCUICChainProdInj.branch_spine_subst_of]
-    takes, are gone. *)
+(** Discharge the branch-spine statement using endpoint typing. *)
 Corollary branch_spine_subst_of_endpoint
     (hgaps : PCUICCumulTypingCore.CumulTypingStatement Σ) :
   branch_spine_subst_stmt Σ.
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros Γ ci mdecl idecl cdecl c ui args p indices br ps predctx ptm.
   intros declc ht hargs halpha hret hside.
   exact (branch_spine_subst_below
@@ -1119,20 +907,7 @@ Proof using wfΣ hSorts hInj hIndLF hCtorLF.
            (le_n _) declc hargs halpha hret hside).
 Qed.
 
-(** ** The iota case of endpoint typing
-
-    [IotaRhsStatement] for ONE instance, at a bound. This is what a case of
-    [Conversion/PCUICCumulTyping.cumul_typing] may use: [cumul_iota_rel]
-    carries the scrutinee's typing as a premise, and
-    [PCUICCumulSize.cumul_size] of the node is [S] of a maximum that includes
-    that premise's [typing_size'], so the bound the assembly asks for is the
-    size of the very derivation being analysed, and [GapsBelow] at it is what
-    [PCUICCumulSize.typing_cumulSpec0_size_ind] hands the case.
-
-    The proof is [PCUICIotaTyping.iota_rhs_typing] with its one use of
-    [branch_spine_subst_stmt] replaced by [branch_spine_subst_below]; the
-    rest, reading the branch's data off the [case_branch_typing] premise and
-    recognising [iota_red] as the substitution, is unconditional. *)
+(** Type the relevant iota reduct from bounded endpoint typing. *)
 Theorem iota_rhs_typing_below {n} (gaps : GapsBelow Σ n)
     {Γ} {ci : case_info} {mdecl idecl c ui args p ps brs br indices}
     (hc : Σ ;;; Γ |- mkApps (tConstruct ci.(ci_ind) c ui) args
@@ -1150,7 +925,7 @@ Theorem iota_rhs_typing_below {n} (gaps : GapsBelow Σ n)
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
   Σ ;;; Γ |- iota_red ci.(ci_npar) p args br
          : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c ui) args]).
-Proof using wfΣ hSorts hInj hIndLF hCtorLF.
+Proof using wfΣ hSorts hInj hIndLF hCtorLF hSorts.
   intros hn predctx ptm isdecl hret hside hbrs hnth hargs.
   (* the branch's own data, at index [c] of [ind_ctors] *)
   destruct hbrs as [wfbrs brs_ty].

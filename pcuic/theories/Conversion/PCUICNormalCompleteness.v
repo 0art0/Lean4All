@@ -1,13 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** Completeness of the comparison of normal forms, from the closure lemma
-    (section 3.3 of [COMPLETENESS_PLAN.md]). The cases are proved one by one
-    here, and assembled by induction on the declarative derivation once they
-    are all available. The computation rules are weak-head steps, which
-    normalization is deterministic under; the congruences of the formers go
-    through related closures ([complete_app] of PCUICNormalDeep.v); the
-    congruences of binders compare the two bodies in the two extended
-    contexts, which the closure lemma relates. *)
+(** Prove normal-form comparison complete from the closure lemma. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.

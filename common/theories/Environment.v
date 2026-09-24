@@ -493,36 +493,7 @@ Export (hints) Retroknowledge.
 
   Definition lookup_envs (Σ : global_env) (kn : kername) := lookup_globals Σ.(declarations) kn.
 
-  (** We define four notions of environment extension.  The two
-      configurable bits are: is universe and retroknowledge extension
-      strict ([Logic.eq]) or loose ([⊂_cs] / [Retroknowledge.extends]);
-      and is declaration extension strict (fully order-preserving,
-      i.e., new declarations are added only at the front) or lax
-      (declarations may be reordered and added freely, as long as all
-      new declarations with existing names come before the old ones
-      with the same names, and the relative order of declarations with
-      identical names is preserved).
-
-      In most cases, we are actually interested only in duplicate-free
-      environments, where the lax construction is equivalent to merely
-      requiring that the lookup function agrees on all existing
-      delcarations.  However, we formulate the property in a way that
-      makes sense for duplicative environments so that strict
-      declaration extension will always imply lax declaration
-      extension.  (The lookup function prefers earlier / newer
-      declarations over older ones.)
-
-      We thus have the following implication structure:
-<<<
-┌-----------------------------┬------------------------┬---------------------------┐
-|    univ/retro extension is: |        strict          |  lax                      |
-├ declaration exension is ----┼------------------------┼---------------------------┤
-|    lax                      |     extends_decls      →         extends           |
-|                             |            ↑           ↗            ↑              |
-|   strict                    | strictly_extends_decls → extends_strictly_on_decls |
-└-----------------------------┴------------------------┴---------------------------┘
->>>
-   *)
+  (** Environment extension varies in declaration order and universe strictness. *)
   Abbreviation extends_decls_part_globals Σ Σ'
     := (forall c, ∑ decls, lookup_globals Σ' c = decls ++ lookup_globals Σ c)
          (only parsing).

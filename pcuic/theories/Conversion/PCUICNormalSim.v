@@ -1,14 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** One-step simulation between related closures.
-
-   If the left closure, applied to a spine of related arguments, takes a
-   weak-head step, the right one reduces to a closure related to the reduct
-   ([COMPLETENESS_PLAN.md], section 3.2). The statement measures nothing. It
-   is proved by induction on the closure of the HEAD: when the head is an
-   instance of a neutral source, the variable at the head of the source is
-   looked up in the substitution and the arguments of the source join the
-   spine, so the left term does not change and the entry closure, a
-   sub-derivation, takes over. *)
+(** Simulate a weak-head step between related closures. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.

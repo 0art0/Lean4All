@@ -1,21 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Reading the two-sided walk down a declared telescope.
-
-    [cumul_ctx_inst] compares two argument lists along ONE telescope, each
-    pair at the type that telescope prescribes once the left-hand arguments
-    so far have been substituted into it. It is what [cumul_Case] pins its
-    predicate's parameter and index comparisons to, and what the two
-    [case_side_conditions] walk with their [ctx_inst].
-
-    Two readings of that walk are needed, and both are unconditional: as a
-    [conv_arity_spine], which is the walk seen as a spine and is what a
-    congruence at an application of the inductive consumes, and as a
-    [conv_subslet2] over the declared context at the two instances, which is
-    what the transports between the two predicate contexts consume. Each
-    reading is the telescope's induction with one constructor per step; the
-    substitution reading additionally takes the two [ctx_inst]s, since
-    [conv_subslet2] carries a typing on each side and the walk carries
-    none. *)
+(** Read paired arguments along the declared inductive telescope. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -235,15 +219,7 @@ Proof using wfΣ hIndLF.
   exact (cumul_Ind typing Σ Γ Conv ind u u' mdecl idecl wfΓ decli cu cu' hui).
 Qed.
 
-(** The predicate context is well formed in the DECLARATION's own environment,
-    parameters included. This is [PCUICProjTypeValid.wf_projection_context_gen]
-    with the indices kept: the [as] binder's type is the inductive applied to
-    the whole telescope's own variables, which is typed by the telescope's
-    spine against its own [to_extended_list]
-    ([PCUICProjTypeValid.spine_subst_smash_inv]) at the abstract instance. The
-    let-freeness of the telescope is what makes the smashing and the
-    let-expansion in [ind_predicate_context] disappear, so that the context is
-    the telescope with one declaration on top. *)
+(** Form the predicate context in the declaration's environment. *)
 Lemma wf_ind_predicate_context_gen {ind mdecl idecl} :
   declared_inductive Σ ind mdecl idecl ->
   wf_local (Σ.1, ind_universes mdecl)

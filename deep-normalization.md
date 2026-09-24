@@ -691,8 +691,9 @@ interface, this proof has two explicit remaining premises:
 
 - `TypeWhnfCertificateUnique Σ`: two certificates for the same type have
   the same weak-head result, even when their sorting indices differ.
-  `type_whnf_certificate_unique_of_test_consistency` now derives this from
-  `wf Σ` and the local test-consistency premise above.
+  `type_whnf_certificate_unique_closed` now derives this from `wf Σ` alone:
+  the local test consistency it used to take is itself a theorem,
+  `Conversion/PCUICNormalDet.irrelevant_case_test_consistent`.
   Its use does not require arbitrary raw-step soundness or sort alignment.
 - `cumul_typing_gaps Σ`: the existing premise of `cumulSpec0_typing`, used
   to obtain each edge's endpoint typings and the component sortings needed

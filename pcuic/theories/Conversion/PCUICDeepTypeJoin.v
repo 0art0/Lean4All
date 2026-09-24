@@ -28,7 +28,6 @@ Local Open Scope type_scope.
 Section DeepTypeJoin.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {norm : DeepNormalizationIn Σ}.
-Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hInj : DeepTypeCtorInjStatement Σ).
 Context (gaps : CumulTypingStatement Σ).
 Context (htel : PCUICTypeJoin.ind_telescope_let_free Σ).
@@ -59,18 +58,18 @@ Proof using norm.
 Qed.
 
 Lemma whnf_red_self {Γ X X'} : whnf Σ Γ X -> whred Σ Γ X X' -> X' = X.
-Proof using wfΣ hTest.
+Proof using wfΣ.
   intros w r. unfold whred in r. depelim r; [reflexivity|].
-  exfalso. exact (deep_whnf_nostep hTest w r1).
+  exfalso. exact (deep_whnf_nostep irrelevant_case_test_consistent w r1).
 Qed.
 
 Lemma whred_sorted {Γ X X' s} :
   typing Σ Γ X (tSort s) -> whred Σ Γ X X' -> whnf Σ Γ X' ->
   typing Σ Γ X' (tSort s) × spec Γ X X' (tSort s).
-Proof using wfΣ norm hTest.
+Proof using wfΣ norm.
   intros h r w.
   destruct (normalize_type_with_certificate Γ X s h) as [X'' [[[r' w'] ht] c]].
-  pose proof (e := deep_whnf_unique hTest r' w' r w). subst X''.
+  pose proof (e := deep_whnf_unique irrelevant_case_test_consistent r' w' r w). subst X''.
   exact (ht, c).
 Qed.
 
@@ -100,19 +99,19 @@ Lemma chain_propagate_deep {Γ} (I : term -> Type)
   {X T} (ch : Chain Σ Γ X T) :
   forall X', whred Σ Γ X X' -> whnf Σ Γ X' -> I X' ->
   ∑ T', whred Σ Γ T T' × whnf Σ Γ T' × I T'.
-Proof using wfΣ norm hTest hInj gaps.
+Proof using wfΣ norm hInj gaps.
   induction ch as [X|X Z T st ch IH]; intros X' rX wX iX.
   - exists X'. exact (rX, (wX, iX)).
   - destruct st as [ss hc].
     destruct (conv_agree_deep hc) as [X'' [Z' [rX'' [wX'' [rZ [wZ ag]]]]]].
-    pose proof (e := deep_whnf_unique hTest rX'' wX'' rX wX). subst X''.
+    pose proof (e := deep_whnf_unique irrelevant_case_test_consistent rX'' wX'' rX wX). subst X''.
     exact (IH Z' rZ wZ (hI X' Z' ag iX)).
 Qed.
 
 (** ** Sorts *)
 
 Theorem chain_sort_compare_deep : PCUICTypeJoin.chain_sort_compare Σ.
-Proof using wfΣ norm hTest hInj gaps.
+Proof using wfΣ norm hInj gaps.
   intros Γ a b ch.
   set (I := fun X => ∑ sx, (X = tSort sx) × compare_sort Σ Conv a sx).
   assert (hI : forall X Y, deep_type_ctor_agree Σ Γ Conv X Y -> I X -> I Y).
@@ -171,7 +170,7 @@ Qed.
 
 (** A sort or an applied inductive does not chain-convert to a product. *)
 Theorem chain_rigid_not_tProd_deep : chain_rigid_not_tProd Σ.
-Proof using wfΣ norm hTest hInj gaps.
+Proof using wfΣ norm hInj gaps.
   intros Γ C na A B hrig ch.
   set (I := fun X : term => (∑ ps, X = tSort ps) + (∑ i u l, X = mkApps (tInd i u) l)).
   assert (hI : forall X Y, deep_type_ctor_agree Σ Γ Conv X Y -> I X -> I Y).
@@ -265,7 +264,7 @@ Lemma ind_app_sort_chain_deep {Γ ind u args mdecl idecl s} :
   declared_inductive Σ ind mdecl idecl ->
   typing Σ Γ (mkApps (tInd ind u) args) (tSort s) ->
   Chain Σ Γ (tSort (idecl.(ind_sort)@[u])) (tSort s).
-Proof using wfΣ norm hTest hInj gaps.
+Proof using wfΣ norm hInj gaps.
   intros decli hs.
   pose proof (hiat := typing_ind_app_type hs ind u args eq_refl).
   destruct (ind_app_arity_spine_chain_from_telescope (wfΣ := wfΣ) telescope_chain_app_deep
@@ -292,12 +291,12 @@ Lemma ind_chain_collapse_gen {Γ ind mdecl idecl}
     typing Σ Γ X (tSort sX) ->
     whred Σ Γ X (mkApps (tInd ind u) args) ->
     ∑ S, spec Γ X Y (tSort S).
-Proof using wfΣ norm hTest hInj gaps.
+Proof using wfΣ norm hInj gaps.
   induction ch as [X|X Z Y [S1 st] ch IH]; intros sX u args hX rX.
   - exists sX. exact (cumul_Refl typing Σ Γ Conv X (tSort sX) hX).
   - destruct (cumulSpec0_typing_of_boundary Σ wfΣ gaps Γ Conv X Z (tSort S1) st) as [_ hZ1].
     destruct (conv_agree_deep st) as (X' & Z' & rX' & wX' & rZ & wZ & ag).
-    pose proof (e := deep_whnf_unique hTest rX' wX' rX (dn_whnf_ind Σ Γ ind u args)).
+    pose proof (e := deep_whnf_unique irrelevant_case_test_consistent rX' wX' rX (dn_whnf_ind Σ Γ ind u args)).
     subst X'.
     assert (eZ : ∑ u' args', Z' = mkApps (tInd ind u') args').
     { remember (mkApps (tInd ind u) args) as W eqn:eW.
@@ -331,7 +330,7 @@ Proof using wfΣ norm hTest hInj gaps.
 Qed.
 
 Theorem ind_chain_collapse_deep : PCUICTypeJoin.ind_chain_collapse_stmt Σ.
-Proof using wfΣ norm hTest hInj gaps.
+Proof using wfΣ norm hInj gaps.
   intros Γ ind mdecl idecl u args Y s decli h ch.
   exact (ind_chain_collapse_gen decli ch s u args h (dn_red_refl Σ Γ _)).
 Qed.
@@ -356,7 +355,7 @@ Qed.
 
 (** Proofs: a type convertible to a proposition lives only in [sProp]. *)
 Theorem deep_proof_agree : DeepProofAgree Σ.
-Proof using wfΣ norm hTest hInj gaps htel.
+Proof using wfΣ norm hInj gaps htel.
   intros Γ A B S c hA s' hB.
   destruct (deep_type_agree Γ A B _ _ _ hA hB c) as [S' cs].
   pose proof (e := chain_sort_compare_deep Γ _ _
@@ -368,7 +367,7 @@ Qed.
 
 Theorem iota_irrel_indices_case_deep :
   PCUICAlgoConvReduction.iota_irrel_indices_case Σ.
-Proof using wfΣ norm hTest hInj gaps htel.
+Proof using wfΣ norm hInj gaps htel.
   intros Γ ci mdecl idecl cdecl p br c ind1 ind2 ps s predctx ptm cbty
     hd hside hret hc1 hc2 hirr hconv.
   pose proof (wfΓ := typing_wf_local hc1).

@@ -70,14 +70,7 @@ Proof.
   - (* type_Cumul *) eauto.
 Qed.
 
-(** The DECLARATION of a well-typed [tLetIn], in SUBJECT position.  Same
-    two-case induction again.  Note this is inversion on the SUBJECT: what is
-    not available on this branch is inversion of a typing whose TYPE is a
-    [tLetIn], which is what PCUICRecordEta.v's [pt_letin] carries its premises
-    for.  The BODY's sort is not here either, and cannot be: [type_LetIn]
-    concludes at [tLetIn na b B A], so a sorting of the [tLetIn] is only
-    chain-connected to the body's type, never equal to it.  That fact is
-    [letin_sort_inv], proved as [letin_sort_inv_of] in PCUICTelescopeChain.v. *)
+(** Invert a well-typed let-in declaration in subject position. *)
 Lemma inversion_LetIn_decl {Σ : global_env_ext} {Γ na b B t T} :
   Σ ;;; Γ |- tLetIn na b B t : T ->
   lift_typing typing Σ Γ (j_vdef na b B).
@@ -109,15 +102,7 @@ Proof.
                 (wf_sort_super wfs))).
 Qed.
 
-(** ** The obligation this branch cannot discharge.
-
-    Every case of [typing_ind_env] whose conclusion type is read off a global
-    declaration stays open: [type_Const], [type_Ind] and [type_Construct] need
-    universe-instance substitution for typing (was
-    [Typing/PCUICUnivSubstitutionTyp.v]), [type_Case] and [type_Proj] need the
-    spine machinery (was [PCUICArities.v], [PCUICSpine.v], [PCUICInductives.v]).
-    They are exactly the terms with the following head formers, so the whole
-    residue is one statement: validity at those five heads. *)
+(** Global-declaration rules require a separate validity argument. *)
 
 Definition head_global (t : term) : bool :=
   match t with
@@ -132,18 +117,7 @@ Definition head_global (t : term) : bool :=
 Definition validity_global (Σ : global_env_ext) : Type :=
   forall Γ t T, Σ ;;; Γ |- t : T -> head_global t -> isType Σ Γ T.
 
-(** ** The five cases, named
-
-    [validity_global] parks the five rules whose conclusion type is read off a
-    global declaration.  Naming them one by one instead lets the induction take
-    them as arguments, which matters for ONE of them: [type_Proj] can be closed
-    from the induction hypothesis at the scrutinee, and a bundle stated over
-    arbitrary well typed terms cannot express that.  See [ValidityProjStatement]
-    below.
-
-    All five are proved downstream, in PCUICValidityDecl.v, PCUICValidityCtor.v,
-    PCUICValidityCase.v and PCUICValidityProj.v; they are stated here so that
-    those files conclude at the name rather than at a copy of it. *)
+(** Validity of types read from global declarations is handled separately. *)
 
 Definition ValidityConstStatement (Σ : global_env_ext) : Type :=
   forall Γ cst u decl,

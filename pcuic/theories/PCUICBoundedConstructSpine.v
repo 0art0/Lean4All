@@ -1,27 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Constructor-spine inversion inside the proof of endpoint typing.
-
-    Given a TYPING derivation of a constructor application, this recovers the
-    declaration, the instance's consistency, the arguments as an
-    [arity_spine] along the constructor's declared type, and a SORTED
-    conversion from the type that spine lands at to the assigned type.
-
-    PCUICConstructSpine.construct_app_arity_spine_sorted already does this and
-    returns a [typed_cumul_path] instead of a sorted conversion. That
-    difference is the whole point. A path has to be collapsed before Property
-    1 can be applied to its two ends, collapsing it needs each node typed at
-    the next edge's sort, and that is endpoint typing, which a case of
-    [cumul_typing] may not assume. Here the walk never holds a path: every
-    [type_Cumul] step of the derivation is turned into a sorted conversion
-    straight away by BOUNDED endpoint typing, legitimate because such a step
-    is a sub-derivation of the derivation being analysed, and consecutive
-    steps are composed by [sconv_trans].
-
-    So the recursion is on the SIZE of the typing derivation, [typing_size']
-    of PCUICCumulSize.v, which is the measure the simultaneous recursion
-    [typing_cumulSpec0_size_ind] decreases. The three cases that survive
-    [ctor_clash] are the three of [construct_app_type]: an application, the
-    constructor itself, and a type change. *)
+(** Recover a constructor argument spine from bounded endpoint typing. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -34,7 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICInjectivity PCUICBoundedEndpoint PCUICSortedInjectivity
   PCUICSortedTelescope PCUICConstructSpine.
 From MetaRocq.PCUIC.Conversion Require Import PCUICTypeShape.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity
+  PCUICNormal PCUICDeepTypeJoin.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 
@@ -45,7 +24,8 @@ Implicit Types (cf : checker_flags).
 
 Section BoundedConstructSpine.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hSorts : SortCoherence Σ) (hInj : SortedTypeCtorInjStatement Σ).
+Context (hSorts : SortCoherence Σ).
+Context (hInj : SortedTypeCtorInjStatement Σ).
 
 (** What the walk returns at each stage: the spine so far, and the sorted
     conversion from the type it landed at to the assigned one. The result's

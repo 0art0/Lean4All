@@ -1,20 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** The substitution that irrelevant iota reduces with.
-
-    [cumul_iota_irrel] instantiates its branch with [make_projections], one
-    entry per assumption of the branch context. Each entry is a MATCH on the
-    scrutinee, not a projection, so there is no constructor application to
-    invert and no appeal to [cumul_proj]: every entry is typed by
-    [type_Case] outright. That is what separates this obligation from
-    [proj_arg_typing_stmt], which is blocked (COMPLETENESS_PLAN.md section
-    3b).
-
-    The rule's new [ind_relevance] premise is what makes the entries
-    typeable. [case_side_conditions.elim_relevance] asks that the motive of
-    each generated match, which is a FIELD's type, live at a sort of
-    relevance [Irrelevant]; [ind_relevance_compat] turns the premise into
-    [ind_sort = sProp] and [prop_record_ctor_sorts_gen] then puts every field
-    in [sProp]. *)
+(** Build the substitution used by irrelevant iota. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -296,15 +281,7 @@ Proof using wfΣ isdecl hindrel hctors helim halpha.
   rewrite er. exact (cbctx_binder_irrelevant n _ e eq_refl).
 Qed.
 
-(** ** The substitution
-
-    [subslet] and [make_projections] peel the same end of the context, the
-    most recent declaration, so the substitution is built by a plain
-    induction and no telescope reversal is needed. Each step needs the entry
-    typed at the field's type under the entries already built; by
-    [context_subst_subst_expand_lets] that is exactly the type
-    [make_projections] gives the entry, so the only thing not settled by the
-    bookkeeping is the typing of one generated match. *)
+(** Build the projection substitution from newest declarations first. *)
 
 Section Subst.
 Context (Γ : context) (c : term).
@@ -359,21 +336,7 @@ Proof using All.
   exact (substitution (Γ := Γ) (Γ' := rest) (Δ := []) (s := s) hsub hbt).
 Qed.
 
-(** ** The matches and the variables they stand for
-
-    A field's type mentions the EARLIER fields.  Under the branch context
-    those are variables; under the substitution the rule reduces with they
-    are the emitted matches.  The two substitutions are compared entry by
-    entry: each pair proves the same field, and the field is a proposition,
-    so [cumul_PI] relates them.  [typing_subst_congr_list] then carries the
-    comparison through any type over the telescope, which is what retypes
-    the next entry and, in the end, the branch's body.
-
-    The ambient context is not [Γ ,,, cbctx] but any context alpha-equivalent
-    to it, because the match the rule emits carries the CONSTRUCTOR's binders
-    where the rule's own branch carries its own. Alpha-equality leaves every
-    declaration's type alone, so nothing in the argument sees the
-    difference. *)
+(** Match each earlier field variable with its emitted projection. *)
 Lemma projs_conv_subslet (Ξ : context) :
   eq_context_upto_names Ξ cbctx -> wf_local Σ (Γ ,,, Ξ) ->
   forall (ctx_args : context) pre s, cbctx = pre ++ ctx_args ->
@@ -487,15 +450,7 @@ Proof using All.
     exact (hentry pre rest _ s e eq_refl hsub hcs).
 Qed.
 
-(** ** One entry, typed
-
-    [type_Case] gives the emitted match its type at the motive APPLIED to
-    the index spine; the substitution wants the motive's body. The two are
-    related by [beta_telescope], whose spine comes from
-    [case_predicate_spine_subst] and whose let-freeness is the standing
-    telescope restriction. The predicate context is unchanged, since it
-    depends only on the parameters, the instance and the binder names, all
-    of which the emitted predicate shares with the rule's own. *)
+(** Type an emitted match at the motive body. *)
 
 Section Entry.
 Context (indices : list term) (ps : sort).
@@ -542,14 +497,7 @@ Proof using All.
   constructor; try assumption. exact (helim sX).
 Qed.
 
-(** ** The branch context of an emitted match
-
-    [make_projections] builds each match with [cstr_branch_context] as its
-    branch context, where the rule's own branch carries the branch's
-    binders. The two are alpha-equivalent: both are [inst_case_context] of
-    alpha-equivalent contexts, by [case_branch_context_eq] on each side.
-    Neither well-formedness nor a declaration's TYPE sees binder names, so
-    the comparison of section [Subst] can be read in either. *)
+(** Identify the emitted match's branch context. *)
 Lemma forget_types_fold_context_k (f : nat -> term -> term) (Delta : context) :
   forget_types (fold_context_k f Delta) = forget_types Delta.
 Proof using Type.
@@ -794,15 +742,7 @@ Proof using All.
     split; [exact wfbr|]. split; [exact hbody|exact hsort].
 Qed.
 
-(** The emitted match, typed at the field's type.
-
-    [type_Case] gives it the motive APPLIED to the index spine; the
-    substitution wants the motive's body. The two are related by
-    [beta_telescope], whose spine comes from [case_predicate_spine_subst]
-    and whose let-freeness is the standing telescope restriction. The
-    predicate context is unchanged, since it depends only on the
-    parameters, the instance and the binder names, all of which the emitted
-    predicate shares with the rule's own. *)
+(** Convert an emitted match to its field type. *)
 Lemma entry_typing pre rest d s sX (hdata : EntryData pre rest d s sX) :
   Σ ;;; Γ |- tCase ci_br (entry_predicate (entry_motive d s)) c
                [mk_branch bctx (tRel #|pre|)] : entry_motive d s.

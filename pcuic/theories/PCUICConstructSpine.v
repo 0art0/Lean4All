@@ -226,17 +226,7 @@ Proof using wfΣ.
 Qed.
 
 
-(** The constructor's ARGUMENT telescope, once its own parameters are
-    substituted, IS the branch context that [case_branch_context] builds, at
-    those parameters and that instance.  Both sides are
-    [cstr_args cdecl] with the [inds] substitution and the instance applied;
-    what separates them is that [cstr_branch_context] expands the parameters'
-    lets first and carries the declaration's ABSTRACT instance, which
-    [subst_instance_id_mdecl] turns back into [u].
-
-    The [assumption_context] on the parameters is the restriction already in
-    force upstream of here: [conv_spine] cannot walk past a let in the declared
-    telescope either. *)
+(** The substituted constructor argument telescope is the branch context. *)
 Lemma cstr_args_branch_context {ind k u mdecl idecl cdecl} (pars : list term) :
   declared_constructor Σ (ind, k) mdecl idecl cdecl ->
   consistent_instance_ext Σ (ind_universes mdecl) u ->
@@ -292,15 +282,7 @@ Proof.
     eapply chain_snoc; [exact ch|]. exists s. exact hc.
 Qed.
 
-(* The same walk on the DECORATED statement, and the reason that statement
-   returns a sorting: this induction has to hand its own previous endpoint back
-   to [telescope_chain_app_sorted] as the next telescope, so it carries that
-   endpoint's sorting as part of its invariant. Nothing else is needed. The
-   path is decorated by the relation's own premises, [cat_cumul] carrying the
-   typing of the new type at the step's sort, which is exactly what a
-   [type_Cumul] supplies; and the first endpoint, the constructor's declared
-   type, is sorted by [PCUICValidityCtor.validity_Construct]. So no endpoint
-   typing is used here either. *)
+(** The decorated spine walk carries each endpoint's sorting. *)
 
 Theorem construct_app_arity_spine_sorted {cf} {Σ : global_env_ext} {wfΣ : wf Σ}
   (h : telescope_chain_app_sorted Σ) {Γ ind k u args T} :
@@ -450,15 +432,7 @@ Proof using Type.
 Qed.
 
 
-(** ** Tracking the substitution the spine builds
-
-    [arity_spine_ind_concl] records only the LENGTH of the residual conclusion
-    spine.  What the constructor's parameters need is its CONTENT: the residual
-    is the declared conclusion with the telescope substituted, and the
-    substitution is the one [context_subst] names.  These two build a
-    [context_subst] at the OUTERMOST declaration, which is the direction the
-    spine is consumed in and the opposite of the one [context_subst] recurses
-    in. *)
+(** Track the substitution built by the constructor spine. *)
 
 Lemma context_subst_snoc_ass {Δ args s} {na : aname} {A a} :
   #|s| = #|Δ| ->
@@ -588,15 +562,7 @@ End CtxInstSpine.
 (** * 6. The constructor spine                                                *)
 (* ========================================================================== *)
 
-(** Everything upstream's [Construct_Ind_ind_eq] reads off the typing of a
-    constructor application at an applied inductive type, except the
-    identification of the INDICES, which needs the [ctx_inst] premise of
-    whatever consumes it and is not part of this statement.
-
-    [nindices] is the length of the spine of the TYPE; [args] is the spine of
-    the TERM.  The two are counted separately because they count different
-    things: the type carries the parameters and the constructor's indices, the
-    term carries the parameters and the constructor's arguments. *)
+(** Read constructor indices from the case's context instance. *)
 Record constructor_spine {cf} (Σ : global_env_ext) (Γ : context)
     (ind : inductive) (k : nat) (u : Instance.t) (args : list term)
     (nindices : nat) : Type := {
@@ -767,15 +733,7 @@ Proof using wfΣ hsp hinj hIrrelFires.
   eexists. eapply wh_iota; eassumption.
 Qed.
 
-(** ** Projection.
-
-    Here the spine fact is used twice: to know that the constructor is one of
-    the record's, hence (the record having a single constructor) the zeroth,
-    and to know that its spine is long enough for the projected argument to be
-    there.  [on_declared_projection] supplies both record invariants,
-    [ind_ctors idecl = [cdecl]] and [proj_arg < context_assumptions
-    (cstr_args cdecl)].  [wh_proj] has no relevance premise, so the escape of
-    the statement is not used. *)
+(** Use the constructor spine to type the projected field. *)
 Theorem proj_ctor_fires_from : proj_ctor_fires Σ.
 Proof using wfΣ hsp hinj.
   intros Γ pr ind k u args A ht.
@@ -816,14 +774,7 @@ Definition fix_arg_ind_type : Type :=
       × (fix_recursive_inductive mfix idx = Some ind)
       × (Σ ;;; Γ |- a : mkApps (tInd ind u) sp).
 
-(** The second is [no_junk_at_ind] of Conversion/PCUICValueShape.v (a sort, a
-    product, a lambda and an inductive application do not inhabit an inductive
-    type) together with the one shape that file's [elim_scrutinee] leaves
-    open here, a COFIXPOINT at an inductive type: [wh_cofix_case] and
-    [wh_cofix_proj] consume it at a [tCase] and a [tProj], but the fixpoint
-    rule has no such escape, so it has to be excluded outright.  Upstream that
-    is [PCUICClassification]'s "a cofixpoint's type is coinductive" plus
-    [not_isCoFinite]; neither file is on this branch. *)
+(** Exclude impossible heads at an inductive type. *)
 Definition no_cofix_at_ind : Type :=
   forall Γ mfix idx sp ind u l,
     Σ ;;; Γ |- mkApps (tCoFix mfix idx) sp : mkApps (tInd ind u) l -> False.

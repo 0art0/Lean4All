@@ -61,14 +61,7 @@ Definition case_comparison_left ci mdecl idecl p br cdecl indices c :=
   lift0 #|(case_branch_result ci mdecl idecl p br cdecl).1|
     (case_result_type ci mdecl idecl p indices c).
 
-(** The well-typed singleton-elimination situation, before deciding the
-    conversion side condition. In particular, this record contains neither
-    a conversion proof between the two types nor its negation. Both lists
-    are explicitly singletons; merely finding their zeroth element does not
-    express uniqueness. The sortings are the preconditions for normalization.
-    [case_comparison_left] lives under the BRANCH context, as in cumul_iota_irrel.
-    [ic_relevance] is the operational selector; [ic_irrelevant] remains a
-    typing certificate for the unchanged declarative iota rule. *)
+(** Record the typed singleton-elimination situation. *)
 Record irrelevant_case_data {cf : checker_flags} (Σ : global_env_ext)
     (Γ : context) (ci : case_info) (p : predicate term) (c : term)
     (brs : list (branch term)) : Type := {
@@ -648,16 +641,7 @@ Lemma deep_type_typing {cf : checker_flags} Σ Γ A n s :
   deep_type Σ Γ A n s -> typing Σ Γ A (tSort s).
 Proof. exact (normal_derivation_type_sorting Σ (nj_type Γ A n s)). Qed.
 
-(** This is the new normalization assumption, stated independently of
-    accessibility of the old reduction. It gives finite deep derivations,
-    including the recursive normalization calls needed by irrelevant iota.
-    Types and inhabitants have separate operations, as in the artifact's
-    normalization judgments. The term operation returns both normal forms.
-    Explicit sortings avoid assuming validity of typing at this stage.
-    This asserts existence of normal forms only. In particular, it does not
-    assume that declaratively convertible terms have equal normal forms.
-    Type-constructor injectivity (Property 1) is a separate hypothesis,
-    [PCUICNormalInjectivity.DeepTypeCtorInjStatement]. *)
+(** Assume finite deep normalizations for well-typed terms. *)
 Class DeepNormalizationIn {cf : checker_flags} (Σ : global_env_ext) := {
   deep_type_normalization_in : forall Γ A s, typing Σ Γ A (tSort s) ->
     { nA : normal_form & deep_type Σ Γ A nA s };
@@ -886,15 +870,7 @@ Definition DeepTypeComparisonComplete {cf : checker_flags} (Σ : global_env_ext)
     cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
     normal_form_eqb Σ nA nB = true.
 
-(** [DeepTypeComparisonComplete] restricted to WEAK HEAD NORMAL types.  The
-    reduction phase of [deep_type] is free for this direction: [dn_red_type]
-    carries the conversion between a type and its weak head reduct as a
-    decoration, so the two reducts are convertible whenever the two sources
-    are, and neither reduction sequence has to be inspected.  In particular
-    the irrelevant iota steps inside those sequences are never looked at,
-    which is what would otherwise make the statement circular: firing
-    [dn_iota_irrel] needs the deep test to ACCEPT, while [cumul_iota_irrel]
-    only supplies the declarative guard. *)
+(** Complete deep type comparison at weak-head normal types. *)
 Definition DeepTypeComparisonCompleteWhnf {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
   forall Γ A B nA nB s,
@@ -920,16 +896,7 @@ Proof.
   - eapply cumul_Trans; [exact (typing_closed_context t)|exact hconv|exact c0].
 Qed.
 
-(** The local obligation at an irrelevant singleton match: changing its
-    typing data and normalization witnesses must not change the boolean
-    decision. In particular the sorting universes and scrutinee indices may
-    differ. This is an explicit premise, not an axiom or normalization field.
-    The former cumulativity counterexample is excluded by conversion-only
-    typing and universe equality. [PCUICNormalCaseConversionTests] checks the
-    corresponding successful case. The fixpoint/application overlap is also
-    excluded: [dn_neutral_app] rejects fixpoint heads, and
-    [PCUICNormalFixTests] checks the retained spine normalization and case
-    reduction. General consistency remains to be proved. *)
+(** Keep the irrelevant-match decision stable under new witnesses. *)
 Definition IrrelevantCaseTestConsistent {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ ci p c brs (d d' : irrelevant_case_data Σ Γ ci p c brs) nl nr nl' nr',
     deep_type Σ (ic_context d) (ic_left d) nl (ic_sort d) ->

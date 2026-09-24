@@ -7,7 +7,8 @@
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormal PCUICNormalInjectivity
+     PCUICNormalDet.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICCumulativitySpec PCUICTyping PCUICCumulTypingCore
      PCUICConvCheck PCUICWeakHead PCUICConvStatements PCUICSortRelevance
@@ -69,7 +70,6 @@ End Chains.
 
 Section FromProperty1.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hDeep : DeepTypeCtorInjStatement Σ).
 Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
@@ -79,10 +79,10 @@ Context (gaps : CumulTypingStatement Σ).
 (** Convert a chain between sorts into a universe comparison, then use
    [compare_sort_relevance] to recover equality of relevance. *)
 Theorem chain_sorts_of_inj : chain_sorts_statement Σ.
-Proof using wfΣ hTest hInj hO2 hWhnf gaps.
+Proof using wfΣ hInj hO2 hWhnf gaps.
   intros Γ a b ch.
   exact (compare_sort_relevance Σ Conv a b
-           (sort_chain_leq_of_inj hTest hDeep hO2 hWhnf gaps Γ a b
+           (sort_chain_leq_of_inj hDeep hO2 hWhnf gaps Γ a b
               (chain_sort_chain ch))).
 Qed.
 
@@ -90,7 +90,7 @@ Qed.
     with an arbitrary source: reversing the first chain and composing gives a
     chain between the two sorts. *)
 Theorem chain_sorts_unique_of_inj : chain_sorts_unique Σ.
-Proof using wfΣ hTest hInj hO2 hWhnf gaps.
+Proof using wfΣ hInj hO2 hWhnf gaps.
   intros Γ X s s' ch ch'.
   exact (chain_sorts_of_inj Γ s s' (chain_trans (chain_sym ch) ch')).
 Qed.
@@ -103,7 +103,6 @@ End FromProperty1.
 
 Section FromAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hDeep : DeepTypeCtorInjStatement Σ).
 Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
@@ -130,16 +129,16 @@ Qed.
 Theorem sort_relevance_of_type {Γ A s s'} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- A : tSort s' ->
   relevance_of_sort s = relevance_of_sort s'.
-Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
+Proof using wfΣ hInj hO2 hWhnf gaps hAg.
   intros h h'.
   destruct (sort_types_join_of_agree Γ A s s' h h') as [T0 [ch ch']].
-  exact (chain_sorts_unique_of_inj hTest hDeep hO2 hWhnf gaps Γ T0 s s' ch ch').
+  exact (chain_sorts_unique_of_inj hDeep hO2 hWhnf gaps Γ T0 s s' ch ch').
 Qed.
 
 (** [RelSortUniqueStatement] of Conversion/PCUICConvStatements.v, which
     the removed legacy type-conversion module assumed as [hRelUniq]. *)
 Theorem rel_sort_unique_of_agree : RelSortUniqueStatement Σ.
-Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
+Proof using wfΣ hInj hO2 hWhnf gaps hAg.
   intros Γ A s s' h h' hr.
   rw -(sort_relevance_of_type h h'). exact hr.
 Qed.
@@ -151,7 +150,7 @@ Qed.
     sortings at it; and the relevance of each of the given sorts is then the
     relevance of [S]. *)
 Theorem relevance_exclusive_of_agree : relevance_exclusive Σ.
-Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
+Proof using wfΣ hInj hO2 hWhnf gaps hAg.
   intros Γ a T T' ha ha' [s [hT hrel]] [s' [hT' hirrel]].
   destruct (hAg Γ a a T T' T ha ha'
               (cumul_Refl typing Σ Γ Conv a T ha)) as [S hc].
@@ -169,7 +168,6 @@ End FromAgreement.
 
 Section FixRelevance.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hTest : IrrelevantCaseTestConsistent Σ).
 Context (hDeep : DeepTypeCtorInjStatement Σ).
 Let hInj : TypeCtorInjStatement Σ := type_ctor_inj_of_deep hDeep.
 Context (hO2 : Whred1CumulSpecAtStatement Σ).
@@ -178,9 +176,9 @@ Context (gaps : CumulTypingStatement Σ).
 Context (hAg : DeepTypeAgree Σ).
 
 Theorem fix_relevance_certificate_of_agree : fix_relevance_certificate Σ.
-Proof using wfΣ hTest hInj hO2 hWhnf gaps hAg.
-  exact (fix_relevance_certificate_closed hTest hDeep hO2 hWhnf gaps
-           (relevance_exclusive_of_agree hTest hDeep hO2 hWhnf gaps hAg)).
+Proof using wfΣ hInj hO2 hWhnf gaps hAg.
+  exact (fix_relevance_certificate_closed hDeep hO2 hWhnf gaps
+           (relevance_exclusive_of_agree hDeep hO2 hWhnf gaps hAg)).
 Qed.
 
 End FixRelevance.

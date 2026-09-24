@@ -317,18 +317,7 @@ with check_ne {cf : checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext) (Γ : context) (pb : conv_pb) : term -> term -> term -> Type :=
 
-(* logrel-mltt's [var-refl], verbatim:
-
-     var-refl : Γ ⊢ var x ∷ A -> x ≡ y -> Γ ⊢ var x ~ var y ↑ A
-
-   The type comes from a TYPING premise and not from [nth_error Γ n].  That is
-   the reference's own choice and it is kept deliberately; see the discussion
-   at (O14), which records why reading the type off the context is the wrong
-   repair for the non-principality it causes.  Two things it buys here.  The
-   inferred type does not move under context conversion, so (O12) can be
-   stated with the inferred type fixed, and the [cn_Rel] case of (O12) closes
-   by [context_cumulativity_typing] alone, a typing premise being closed under
-   conversion of its type by [type_Cumul]. *)
+(** The neutral variable rule infers its type from a typing premise. *)
 | cn_Rel : forall n A,
     typing Σ Γ (tRel n) A ->
     Σ ;;; Γ ⊢ tRel n ~A↑[pb] tRel n ▹ A
@@ -531,14 +520,7 @@ Lemma Alli_all_impl {A} {P : nat -> A -> Type}
   Alli Q n l.
 Proof. intros h H. induction h; constructor; eauto. Qed.
 
-(** Reflexivity is a THEOREM of this system and not a rule, and no statement
-    parametric in [typing] can give it: every rule of [check_whnf] constrains
-    the SHAPE of the type or of the subject, so reflexivity has to case on a
-    weak head normal form, and producing one needs normalisation of the
-    concrete [typing].
-
-    It is [AlgoReflStatement] of Conversion/PCUICConvStatements.v, at the
-    concrete [typing] and under [NormalizationIn Σ]. *)
+(** Derive reflexivity of the shape-directed comparator. *)
 
 (** Both endpoints of a typed reduction sequence are typed, with no appeal to
     subject reduction: the witnesses are carried by the sequence itself. *)
@@ -576,17 +558,7 @@ Section OpenStatements.
     forall (Σ : global_env_ext) Γ t u A,
       wf Σ -> Σ ;;; Γ |- t : A -> red1 Σ Γ t u -> Σ ;;; Γ |- u : A.
 
-  (** (O2) One STRATEGY step is a conversion in the declarative system: the
-      workhorse of the easy direction.  Not free: every [whred1] rule has a
-      matching [cumulSpec0] rule, but the [cumulSpec0] one carries typing
-      premises that [whred1] does not, and concludes at the natural type of the
-      redex rather than at an arbitrary [A].
-
-      Stated at [whred1] rather than at [red1], which is what [red_typed_check] now
-      carries.  That is strictly easier: [whred1] has no congruence under a
-      binder and none inside a fixpoint's definitions, so the four cases
-      ([fix_red_ty], [fix_red_body], [cofix_red_ty], [cofix_red_body]) that
-      needed subject reduction simply do not arise. *)
+  (** Turn one weak-head strategy step into declarative conversion. *)
   Definition Whred1CumulSpecAtStatement (Σ : global_env_ext) : Type :=
     forall Γ t u A,
       Σ ;;; Γ |- t : A -> whred1 Σ Γ t u ->

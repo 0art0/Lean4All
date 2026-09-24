@@ -519,15 +519,7 @@ Proof using All.
     eapply (cumul_Construct _ _ _ _ ind i ui@[u] ui@[u']); tea.
     + exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfΓ)).
     + now eapply subst_equal_inst_inst; [tc|].
-  (* T10. type_Case.  The one case where the contexts of [typing] and of
-     [cumulSpec0] differ: [type_Case] states them as [case_predicate_context]
-     and [case_branch_context], built from the global declaration, while
-     [cumul_predicate] and [cumul_branches] state them as
-     [inst_case_predicate_context] and [inst_case_branch_context], built from
-     the predicate's own [pcontext].  [case_predicate_context_eq] and
-     [case_branch_context_eq] (Typing/PCUICRenameTyp.v) say the two are equal,
-     given exactly the [conv_pctx] field of [case_side_conditions] and the
-     per-branch [eq_context_upto_names] of [case_branch_typing]. *)
+  (** Align the two presentations of case predicate contexts. *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret Hc IHc
       Hside Hbrty u u' univs cu cu' hcmp.
     pose proof Hside as Hside0.

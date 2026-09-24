@@ -597,15 +597,7 @@ Proof using All.
              (type_Construct Σ Γ ind i u mdecl idecl cdecl
                 (wfl_fst wfΓ) isdecl hcons)).
 
-  (* T10. type_Case.  The one case where the contexts of [typing] and of
-     [cumulSpec0] differ: [type_Case] states them as [case_predicate_context]
-     and [case_branch_context], built from the global declaration, while
-     [cumul_predicate] and [cumul_branches] state them as
-     [inst_case_predicate_context] and [inst_case_branch_context], built from
-     the predicate's own [pcontext].  [case_predicate_context_eq] and
-     [case_branch_context_eq] say the two are equal, given exactly the
-     [conv_pctx] field of [case_side_conditions] and the per-branch
-     [eq_context_upto_names] of [case_branch_typing]. *)
+  (** Align the two presentations of case predicate contexts. *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret
       Hc IHc Hside Hbrty Γ' Δ Δ' σ σ' h.
     pose proof Hside as Hside0.
@@ -1783,14 +1775,7 @@ Proof using Type.
       constructor; [exact (ih _ _ _ h hb)|exact t0|exact t1|exact c].
 Qed.
 
-(** Splitting a one-context relation at a block, the inverse of
-    [conv_subslet2_app] and the analogue of [PCUICSubslet.subslet_app_inv].  The
-    outer block CANNOT come back as a one-context relation: the two sides'
-    entries are typed at the same declaration, but once the inner block is
-    substituted the left uses the left substitution and the right the right, so
-    the two types part company and what is left is a [conv_subslet2].  The
-    conversion stays at the LEFT type, which is exactly the index that relation
-    prescribes. *)
+(** Split a one-context relation at a telescope block. *)
 Lemma conv_subslet_app_inv {Γ} (Δ Δ' : context) {s s'} :
   conv_subslet Γ s s' (Δ ,,, Δ') ->
   conv_subslet Γ (skipn #|Δ'| s) (skipn #|Δ'| s') Δ
@@ -1924,14 +1909,7 @@ Proof using Type.
   - constructor; auto.
 Qed.
 
-(** The two-context relation is SYMMETRIC.  As for [conv_ctx_rel_sym], what has
-    to move is the TYPE: the conversion is stated at the unprimed context's
-    declaration substituted by the unprimed list, and the reverse relation wants
-    it at the primed one's substituted by the primed list.  The two are
-    convertible in two steps, the declaration's own conversion substituted
-    ([conv_subslet_subst_conv]) and then the substitution moved
-    ([typing_subst_congr_list2]), which is the same pair of steps
-    [conv_subslet2_of_ctx_rel] takes. *)
+(** Symmetry transports the declaration type across contexts. *)
 Lemma conv_subslet2_sym {Γ} (Ξ0 Ξ1 : context) :
   wf_local Σ Γ ->
   conv_ctx_rel Γ Ξ0 Ξ1 ->

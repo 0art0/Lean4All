@@ -218,15 +218,7 @@ Proof.
   now apply down_closedP_shiftnP.
 Qed.
 
-(** ** openness of the pieces of a [tCase] node
-
-    Shared by cases 13 ([cumul_Case]), 20 ([cumul_iota_rel]) and 21
-    ([cumul_iota_irrel]), which all carry the full [type_Case] premise set.
-    The two [test_context_k] conjuncts of [on_free_vars] on [tCase] are facts
-    about the global environment ([ind_predicate_context] /
-    [cstr_branch_context] are closed w.r.t. the number of parameters),
-    transported along the [eq_context_upto_names]es of [conv_pctx] / [brs_ty]
-    by [closedn_ctx_alpha]. *)
+(** Track free variables in each part of a case term. *)
 
 Lemma case_open_facts {cf : checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)

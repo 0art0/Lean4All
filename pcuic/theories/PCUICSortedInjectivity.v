@@ -1,44 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Property 1 with its component conversions SORTED.
-
-    [PCUICInjectivity.TypeCtorInjStatement] returns, for two products, an
-    [eq_binder_annot], a domain conversion at some sort [s1] and a codomain
-    conversion at some sort [s2], and nothing that types the components at
-    those sorts. Every consumer needs that typing: [type_Cumul],
-    [cumul_Cumul], reindexing a conversion at another sort and composing two
-    conversions all take the target's typing at the conversion's own sort.
-    Inverting the two products types the components at THEIR own sorts, which
-    are not [s1] and [s2], and relating the two needs endpoint typing applied
-    to a conversion injectivity produced, which is not a sub-derivation of
-    anything and so is out of reach of the bounded endpoint typing of
-    PCUICBoundedEndpoint.v. That is the whole reason this file exists.
-
-    So the sorted form is assumed instead, as [SortedTypeCtorInjStatement].
-    Three things about its status.
-
-    It is a genuine strengthening of the assumption, and it is recorded in
-    TO_REVIEW.md for review: under endpoint typing the two forms are
-    equivalent, exactly as [PCUICTypeJoin.sort_coherence_of_type_agreement]
-    makes sort coherence and type agreement equivalent, so it must not be
-    counted as a weaker or independently established hypothesis.
-
-    It is the form the semantics gives. The components of a logical relation
-    at a product come with their typings; it is the passage through a bare
-    [cumulSpec0] conclusion that forgets them.
-
-    It is not assumed on top of the old form: [type_ctor_inj_of_sorted]
-    recovers [TypeCtorInjStatement] from it by forgetting the decorations, so
-    consumers of the old statement keep working and the development has ONE
-    injectivity assumption, not two.
-
-    Two of the four cases are repeated verbatim, and two are strengthened.
-    The inductive case needs nothing: [conv_spine] already carries each
-    product's sorting along the declared arity, so the parameter and index
-    comparisons it returns are usable as they stand. Neither does the sort
-    case, whose conclusion is a [compare_sort] and carries no conversion at
-    all. The product case is the one this file is for, and the NEUTRAL case
-    is strengthened in the same way, asking the two sides to be typed at the
-    conversion's own sort rather than at sorts of their own. *)
+(** Derive sorted constructor injectivity from Property 1. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.

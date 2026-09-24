@@ -497,17 +497,7 @@ Proof.
     eapply whred1_cumulSpec; eassumption.
 Qed.
 
-(** The chain of [cumul_App] steps that a [conv_spine] over the
-    SPECIFICATION's conversion unfolds to.
-
-    [cd_Ind] and [cd_Construct] cannot map one-to-one onto the
-    specification's rules, which carry no spine: the head is compared bare and
-    every argument is one [cumul_App] step.  [cs_cons] carries exactly what
-    that rule asks for, the
-    sorting of the product (which is [cumul_App]'s own paranoid premise,
-    kept for the same reason [type_App] keeps it) and the argument comparison
-    at its domain, and it recurses at the substituted codomain, which is
-    [cumul_App]'s conclusion type. *)
+(** Expand spine conversion into application congruence steps. *)
 Lemma cumul_spine_App {Γ pb T args args' T'} :
   conv_spine (fun Δ t v A => Σ ;;; Δ ⊢ t ≤S[Conv] v : A) (typing Σ) Γ
     T args args' T' ->

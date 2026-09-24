@@ -1,13 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Sources of related closures.
-
-   A source may be replaced by a weak-head reduct of itself: the reduct has
-   the same deep normal form ([PCUICNormalTransport]), and it is typed because
-   a step of the machine is a declarative conversion ([HeadSound], a theorem
-   of the final assembly, taken here as a hypothesis to avoid an import
-   cycle) whose endpoints are typed ([CumulTypingStatement]). A neutral
-   source does not step. Every source has a weak-head normal form, recorded
-   in its derivation. *)
+(** Replace related sources by their weak-head reducts. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.

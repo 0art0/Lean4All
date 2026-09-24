@@ -277,16 +277,7 @@ Definition sort_cstep (Γ : context) (X Y : term) : Type :=
 Lemma sort_cstep_cstep {Γ X Y} : sort_cstep Γ X Y -> cstep Σ Γ X Y.
 Proof using Type. intros [s h]. exists s. exact h. Qed.
 
-(** The terms reachable from a telescope over an inductive spine by the two
-    moves the typing rules make on a constructor spine: converting at a sort,
-    and instantiating a head product.
-
-    This is [ind_arity_upto] of Conversion/PCUICTypeShape.v with the product
-    instantiation moved INSIDE the closure instead of being demanded of it
-    from outside.  That is the whole point: [ind_arity_upto] has to reach into
-    a chain that ended at a [tProd] and take that product apart, which is what
-    [ind_arity_upto_tProd_inv] assumes; here the instantiation is one more
-    constructor and there is nothing to invert. *)
+(** Track terms reachable from an inductive telescope. *)
 Inductive arity_reach (Γ : context) : term -> Type :=
 | ar_arity Δ ind u l :
     arity_reach Γ (it_mkProd_or_LetIn Δ (mkApps (tInd ind u) l))

@@ -193,20 +193,7 @@ End CumulSize.
 
 Abbreviation mx := Nat.max.
 
-(** ** A size on [typing] that *does* descend into the [cumulSpec0] argument of
-       [type_Cumul].
-
-    [typing_size'] and [cumulSpec0_size] are morally mutually recursive, but
-    they cannot be declared with [Fixpoint ... with ...]: [typing] and
-    [cumulSpec0] are not a mutual inductive block -- [cumulSpec0] is a
-    *separate* inductive that takes [typing] as a parameter, and [typing]
-    mentions [cumulSpec0 typing] in [type_Cumul], i.e. [typing] is a NESTED
-    inductive.  The knot is therefore broken by parameterisation:
-    [cumulSpec0_size] takes the size on [typing] as an argument, and
-    [typing_size'] instantiates it with itself.  Rocq's guard checker accepts
-    this because it unfolds [cumulSpec0_size] and tracks nested subterms --
-    the same mechanism that already makes [ctx_inst_size] / [branches_size]
-    work inside the repo's [typing_size]. *)
+(** Measure typing derivations through nested conversion premises. *)
 Fixpoint typing_size' {cf : checker_flags}
   (Σ : global_env_ext) (Γ : context) (t T : term) (d : Σ ;;; Γ |- t : T)
   {struct d} : size :=
@@ -388,14 +375,7 @@ Section ConjHelpers.
     - apply IHa. szle Hle.
   Defined.
 
-  (** [typing_ind_env] hands [PΓ Σ (Γ ,,, fix_context mfix)] over in its two
-      fixpoint cases; this is that premise at the conjoined relation.  It comes
-      from exactly the same place: [typing_wf_local] of the first [on_def_body]
-      derivation, whose size is below the [all_size] of the whole [All].  The
-      empty [mfix] has no such derivation, and is covered instead by the
-      [wf_local] of [Γ] itself, since [fix_context [] = []]; that case is what
-      the [mfix = [] -> types = []] premise is for (the caller discharges it by
-      computation, [types] being [fix_context mfix] at all four call sites). *)
+  (** Use the fixpoint context induction premise at the conjoined relation. *)
   Lemma fix_wfl_conj {Γ types mfix}
     (w : All_local_env (lift_typing1 (typing Σ)) Γ)
     (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :

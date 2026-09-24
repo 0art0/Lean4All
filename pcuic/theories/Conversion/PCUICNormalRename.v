@@ -407,14 +407,7 @@ Proof.
     intro i. rw shiftn_add. reflexivity.
 Qed.
 
-(** ** Binder names
-
-    A context that differs from a well formed one only in its binder names is
-    itself well formed. Upstream this is a corollary of [typing_alpha], which
-    this branch does not have; here it is the IDENTITY renaming, applied
-    declaration by declaration, which is why it belongs with the renaming
-    hypothesis rather than with the deep normalization results that first
-    needed it. *)
+(** Preserve context well-formedness under binder renaming. *)
 Lemma nren_alpha {Γ Γ'} : wf_local Σ Γ' -> eq_context_upto_names Γ Γ' ->
   nren Γ Γ' ren_id.
 Proof.

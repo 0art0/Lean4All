@@ -9,7 +9,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
      PCUICLiftSubst PCUICUnivSubst PCUICCumulativitySpec PCUICTyping
-     PCUICClosedTyp PCUICNormal PCUICNormalReduction
+     PCUICClosedTyp PCUICNormal PCUICNormalReduction PCUICNormalDet
      PCUICAlgoConv PCUICAlgoConvSound.
 
 Local Open Scope type_scope.
@@ -52,13 +52,16 @@ Definition WhnfTrans : Type :=
     Σ ;;; Γ ⊢ t ≤↓[pb] v : A -> Σ ;;; Γ ⊢ v ≤↓[pb] u : A ->
     Σ ;;; Γ ⊢ t ≤↓[pb] u : A.
 
-Context (hTest : IrrelevantCaseTestConsistent Σ).
+(** The irrelevant-match test is consistent; that is a THEOREM,
+    PCUICNormalDet.irrelevant_case_test_consistent, on [wf] alone. *)
+Let hTest : IrrelevantCaseTestConsistent Σ := irrelevant_case_test_consistent.
+
 Context (hW : WhnfTrans).
 
 Theorem conv_check_trans {Γ pb t v u A} :
   Σ ;;; Γ ⊢ t ≤↑[pb] v : A -> Σ ;;; Γ ⊢ v ≤↑[pb] u : A ->
   Σ ;;; Γ ⊢ t ≤↑[pb] u : A.
-Proof using wfΣ hRed hTest hW.
+Proof using wfΣ hRed hW.
   intros h1 h2.
   destruct h1 as [t v A ht hv hirr|t v A B1 t' v1 s1 hA1 rA1 wB1 rt wt' rv1 wv1 hc1].
   - (* the left half is proof irrelevance: so is the whole *)

@@ -1,12 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** The size of a normalization derivation.
-
-   The closure lemma ([COMPLETENESS_PLAN.md], section 3.2) is proved by
-   induction on the size of the derivation of the left instance, then on the
-   closure of the head, then on the source derivation. The size counts the
-   rules of the derivation. It is defined by tactic, one successor plus the
-   sizes of the premises that are derivations, so that it follows the rules of
-   [normal_derivation] without listing them. *)
+(** Measure normalization derivations for the closure proof. *)
 
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.

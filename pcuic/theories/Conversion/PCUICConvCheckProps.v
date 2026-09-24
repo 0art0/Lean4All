@@ -238,14 +238,7 @@ Section RedAbsorption.
     - apply cumul_Sym. exact (red_typed_cumulSpec0_conv hO2 r).
   Qed.
 
-  (** The RIGHT subject, at the same price.  [cc_red] reduces both subjects
-      from the same reduced type and carries a typing for each, so the mirror
-      of the proof above reads the right one off [r1] where that one reads the
-      left off [r0].  This is what a client needs when it takes an algorithmic
-      spine back to the specification and wants the entries' typings without
-      the boundary theorem: the entries are compared at the declared
-      telescope's types, which are not sorts, so [conv_check_at_sort_typed]
-      does not apply and (O2) is the price. *)
+  (** Type the right subject of a comparison after reduction. *)
   Lemma conv_check_subject_typed_right (hO2 : Whred1CumulSpecAtStatement Σ)
     {Γ pb t u A} :
     Σ ;;; Γ ⊢ t ≤A[pb] u : A -> Σ ;;; Γ |- u : A.
@@ -459,18 +452,7 @@ Section Inversions.
     exfalso. eapply whred1_tSort; eassumption.
   Qed.
 
-  (** BOTH subjects of a comparison AT A SORT are typed at that very sort, and
-      this costs nothing at all: no (O2), unlike [conv_check_subject_typed]
-      above, and no endpoint typing.  The reason is the one the previous lemma
-      states.  [cc_red] reduces the type before it reduces the subjects, and
-      carries the typing of each subject at the REDUCED type; when the type is
-      a sort that reduction is the identity, so the carried witnesses are
-      already at the sort the comparison names, and no retyping backwards along
-      the type's reduction is needed.
-
-      This is what lets a client decorate the paths it BUILDS out of an
-      algorithmic comparison, rather than recovering the decoration afterwards
-      from the specification's boundary theorem. *)
+  (** Both subjects of a sorted comparison have the indexed sort. *)
   Lemma conv_check_at_sort_typed {Γ pb t u s} :
     Σ ;;; Γ ⊢ t ≤A[pb] u : tSort s ->
     (Σ ;;; Γ |- t : tSort s) × (Σ ;;; Γ |- u : tSort s).
@@ -748,14 +730,7 @@ Section Inversions.
       exfalso. cbn in hv. discriminate hv.
   Qed.
 
-  (** At a SORT type, a comparison of two neutral terms can only come from
-      [cd_ne_type] or from proof irrelevance: nothing else at a sort type takes
-      two neutral subjects.  [cd_ne_type] leaves its inferred type existential,
-      which is the [M] below, so this is the case analysis (O4) performs at a
-      sort.  Pinning that inferred type to the conclusion type instead BLOCKS
-      (O4) here: moving the conclusion from [tSort s] to a strictly larger
-      [tSort s'] means reapplying the rule, which then wants the comparison to
-      be at [tSort s'] already. *)
+  (** Classify neutral comparisons at a sort. *)
   Lemma conv_whnf_neutral_at_sort_inv {Γ pb t u S} :
     whne Σ Γ t -> whne Σ Γ u ->
     Σ ;;; Γ ⊢ t ≤D[pb] u : tSort S ->

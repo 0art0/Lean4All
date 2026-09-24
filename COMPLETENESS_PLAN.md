@@ -32,15 +32,19 @@ Keep these scope decisions explicit:
 - `DeepNormalizationIn` retains its two unary fields. Proving normalization
   existence is outside this task.
 - Property 1 remains the unchanged `DeepTypeCtorInjStatement` assumption.
-- Endpoint typing is no longer assumed wholesale. `cumul_typing` in
+- Endpoint typing is no longer assumed at all. `cumul_typing` in
   [PCUICCumulTyping.v](pcuic/theories/Conversion/PCUICCumulTyping.v) proves
-  `CumulTypingStatement` from two remaining obligations, `CaseRightStatement`
-  and `ProjRhsStatement`, together with sorted Property 1 and the sort
-  coherence it is read with. `CoFixCaseRhsStatement` is proved independently
-  in
+  `CumulTypingStatement` from NO reduction obligation, on sorted Property 1,
+  unary normalization and the two declaration-telescope restrictions. The sort
+  coherence the iota and projection routes are read with is not among them:
+  PCUICBoundedIota.v and PCUICBoundedProj.v apply
+  `Conversion/PCUICDeepTypeJoin.sort_coherence_deep` to that normalization. `CoFixCaseRhsStatement` is proved
+  independently in
   [PCUICCoFixCaseTyping.v](pcuic/theories/Conversion/PCUICCoFixCaseTyping.v),
-  and `IotaRhsStatement` is now discharged as well, as described under
-  "Relevant iota inside endpoint typing" below. The historical investigation
+  and `IotaRhsStatement`, `CaseRightStatement` and `ProjRhsStatement` are
+  discharged inside the size induction, as described under "Relevant iota
+  inside endpoint typing", "The case congruence inside endpoint typing" and
+  "The projection inside endpoint typing" below. The historical investigation
   notes below record earlier assumption boundaries.
 - The existing inductive and constructor telescope restrictions remain.
   A proof for a smaller language is an intermediate result only.
@@ -1601,6 +1605,62 @@ prove endpoint typing and the reduct typings together over
 endpoint typing at strictly smaller derivations. That is a restructuring of
 the whole layer, not a lemma, and it should be planned before it is started.
 
+### The first obstacle is gone, 2026-09-23
+
+That restructuring is the one section 3c describes, and it has since landed
+for relevant iota. Once it had, the constructor spine stopped being an
+obstacle for projections too, and
+[PCUICBoundedProj.v](pcuic/theories/PCUICBoundedProj.v) collects what the
+projection case now has. Nothing in it uses `CumulTypingStatement`; every
+use of endpoint typing is `GapsBelow` at the projection's own typing
+premise, which is under the node's `PCUICCumulSize.cumul_size`.
+
+`inversion_Proj_bounded` is `PCUICIotaTyping.inversion_Proj` with the size
+bookkeeping the latter does not carry. Only `type_Proj` and `type_Cumul`
+conclude at a `tProj` subject and in both the scrutinee's typing is a
+sub-derivation, so the scrutinee is typed at an applied inductive strictly
+below the bound. This costs nothing at all, not even sort coherence.
+
+`construct_args_length_below` supplies the length premise the iota rule
+carries and `cumul_proj` does not. A constructor application typed at an
+applied inductive has consumed its whole telescope: `arity_spine_ass_split`
+says a spine over a let-free telescope with a rigid conclusion either
+exhausted it or stopped at a product, and a product does not convert to an
+applied inductive (`PCUICSortedInjectivity.sno_conf_ind_prod` on the sorted
+conversion the bounded spine returns).
+
+`proj_field_typing_below` is then the projected argument typed at the
+constructor's DECLARED field type, under the preceding arguments, read off
+`PCUICBoundedIota.construct_at_ind_below`'s argument subslet. The
+declaration it is typed at is the `j`-th entry of `cstr_args` counted from
+the inside, which is the entry `on_projection` stores the `j`-th
+projection's type from; under `ctor_args_let_free` and
+`ind_telescope_let_free` the smashing that invariant applies is the
+identity, so the two lookups agree on the nose and what is left is a
+difference of SUBSTITUTIONS into one declaration type.
+
+### The second obstacle is an induction, not a circle, 2026-09-23
+
+The note above says that identifying the two substitutions is rule
+`cumul_proj`, whose right endpoint is what is being typed. That reading is
+too strong. The substitution at index `j` mentions the projections at
+indices strictly BELOW `j`, never the one being typed, so what it asks for
+is the statement at every smaller index: an induction on the projection
+index, which is the same induction
+`PCUICProjTypeValid.declared_projections` already runs to type the stored
+projection types themselves.
+
+The step of that induction is `proj_step_conv` of the same file, and it is
+free. Rule `cumul_proj`'s only premise is the projection's own typing, and
+`proj_typed` supplies it from the scrutinee's by `type_Proj`, the sorting
+coming from `PCUICValidityProj.validity_Proj`; so the conversion
+`tProj p_j c ≡ a_j` exists at the canonical type at every index. Its right
+endpoint is typed by the induction hypothesis rather than by endpoint
+typing, which is what makes this not a circle.
+
+The de Bruijn work between them is done and the obligation is discharged;
+"The projection inside endpoint typing" below says how.
+
 ## 3c. `IotaRhsStatement` and the size induction, checked 2026-09-22
 
 `PCUICIotaTyping.iota_rhs_typing` reduces it to `branch_spine_subst_stmt`,
@@ -2029,17 +2089,18 @@ the two universe instances (`construct_params_conv_subslet2_below`,
 `branch_indices_conv_subslet2_below`), their composition
 (`pred_ctx_index_conv_below`), the scrutinee's reindexing at the ambient type
 (`construct_app_conv_ambient_below`), and finally `branch_spine_subst_stmt`
-(`branch_spine_subst_below`). What it costs is sorted Property 1 with its
-sort coherence and the two let-freeness restrictions; (O2), subject reduction
-and the sorted telescope chain, which
-`PCUICChainProdInj.branch_spine_subst_of` takes, are not used.
+(`branch_spine_subst_below`). What it costs is sorted Property 1, unary
+normalization (which is where the sort coherence it is read with comes from)
+and the two let-freeness restrictions; (O2), subject reduction and the sorted
+telescope chain, which `PCUICChainProdInj.branch_spine_subst_of` takes, are
+not used.
 
 `branch_spine_subst_of_endpoint` states the same result unconditionally from
 `CumulTypingStatement`, and
 [PCUICAlgoConvSpineTests.v](pcuic/theories/Conversion/PCUICAlgoConvSpineTests.v)
 records the two routes to `IotaRhsStatement` side by side.
 
-### What the case congruence needs
+### The case congruence inside endpoint typing
 
 `CaseRightStatement` does not yield to the same treatment as relevant iota,
 and the reason is not the size bound. Every piece of it, in the decomposition
@@ -2067,21 +2128,96 @@ walks `pparams ++ pindices` against `pparams' ++ pindices'` down
 `cumul_ctx_inst`, which is the telescope the side conditions' `ctx_inst`
 walks and what an algorithmic comparison produces anyway. The obligation
 mirrors the rule, so there is no agreement step left and no bounded type
-agreement to prove. What is left is:
+agreement to prove, and the obligation is discharged.
+
+`cumul_typing` no longer takes `CaseRightStatement`. Its `cumul_Case` case
+applies `PCUICCaseRight.case_right_of_endpoints`, which takes two judgements
+about the rule's own premises rather than the obligation: the scrutinee
+premise's two ends, and the right return type's sorting at the LEFT sort,
+which is the right end of the predicate's return-type comparison. Both
+premises' sizes are under the node's `PCUICCumulSize.cumul_size`, so the size
+induction hands the case both.
+
+The chain behind that theorem is:
 
 1. the two readings of the walk, in
    [PCUICCaseWalk.v](pcuic/theories/PCUICCaseWalk.v): as a
-   `conv_arity_spine`, which is the walk seen as a spine, and as a
-   `conv_subslet2` over the declared context at the two instances, which
-   additionally consumes the two `ctx_inst`s, since `conv_subslet2` carries
-   a typing on each side and the walk carries none. Both are unconditional
-   inductions on the telescope;
-2. the two-instance machinery that takes over from there,
-   `conv_arity_spine_of_conv_subslet2` and `ind_indices_rel_gen2`;
-3. the statements of `PCUICCongrRight.cumul_Case_right`, of which the primed
-   predicate's sorting, side conditions and branch typings are now premises
-   of the rule itself, and the left scrutinee's typing is endpoint typing on
-   the rule's own scrutinee premise.
+   `conv_arity_spine`, which is the walk seen as a spine and is what the
+   congruence `ind_app_conv_of_walk` between the two scrutinee types
+   consumes, and as a `conv_subslet2` over the declared context at the two
+   instances, which additionally consumes the two `ctx_inst`s, since
+   `conv_subslet2` carries a typing on each side and the walk carries none.
+   Both are unconditional inductions on the telescope;
+2. the two predicate contexts, related without endpoint typing:
+   `wf_ind_predicate_context_gen` is
+   `PCUICProjTypeValid.wf_projection_context_gen` with the indices kept, and
+   `pred_ctx_rel_halves` and `pred_ctx_rel_gen2` mirror
+   `ind_telescope_rel_halves` and `ind_indices_rel_gen2` with the predicate
+   context in place of the indices. At the declaration's own instances the
+   parameters are still variables, so the "as" binder's two types differ only
+   through the instance and no parameter comparison enters; the parameters
+   move afterwards by the walk's own relation;
+3. the assembly in [PCUICCaseRight.v](pcuic/theories/PCUICCaseRight.v): the
+   right scrutinee is retyped at the right spine, the left case type is
+   sorted by `PCUICChainProdInj.pred_spine_typed`, and the two case types are
+   related by reducing each to its own substituted return type
+   (`PCUICCaseDiscriminator.beta_telescope`) and composing the return types'
+   own comparison substituted with the move of the substitution.
+
+What this costs is `wfΣ` and `ind_telescope_let_free` and nothing else; in
+particular no type agreement, no Property 1 and no normalization.
+`case_right_of_endpoint_typing` states `CaseRightStatement` itself from
+unbounded endpoint typing, so the two routes stand side by side as they do
+for relevant iota.
+
+### The projection inside endpoint typing
+
+`cumul_typing` no longer takes `ProjRhsStatement`, and it now takes no
+reduction obligation at all. Its `cumul_proj` case applies
+`PCUICBoundedProj.proj_rhs_typing_below`, whose bound is the rule's own
+typing premise, under the node's `PCUICCumulSize.cumul_size` by computation.
+
+The route through [PCUICBoundedProj.v](pcuic/theories/PCUICBoundedProj.v) is
+the one section 3b describes, with the two obstacles it recorded removed:
+
+1. the projection's typing is inverted at a bound
+   (`inversion_Proj_bounded`), which gives the scrutinee typed at an applied
+   inductive strictly below it, and the constructor application is inverted
+   there by `PCUICBoundedConstructSpine.construct_spine_of_typing`, as for
+   relevant iota. `construct_args_length_below` supplies the length premise
+   the iota rule carries as its own and `cumul_proj` does not;
+2. `proj_field_typing_below` types the projected argument at the entry of
+   `cstr_args` that `on_projection` stores the projection's type from. Under
+   the two let-freeness restrictions that invariant's smashing is the
+   identity, so the two lookups agree and only the SUBSTITUTIONS differ;
+3. `proj_args_conv_subslet2_below` relates those two substitutions, by
+   induction on the projection index. It is a `conv_subslet2` over the
+   declared context `arities ,,, ind_params ,,, skipn _ cstr_args` at the
+   constructor's instance on the left and the assigned type's on the right.
+   The base case is the parameter relation
+   `PCUICBoundedIota.construct_params_conv_subslet2_below` composed with
+   `PCUICChainProdInj.conv_subslet2_inds`; the step adds one field on the
+   left and one projection on the right, and its conversion is rule
+   `cumul_proj` itself at the smaller index, whose right endpoint is typed by
+   the induction hypothesis rather than by endpoint typing. That is why the
+   circularity section 3b recorded is not one;
+4. `proj_arg_typing_below` reads the result off the walk. The two sides are
+   sorted at the two INSTANCES of one declared sort, which
+   `compare_sort_instances_agree` reconciles, and
+   `Conversion/PCUICNormalRecord.declared_projection_domain` identifies the
+   stored `proj_type`, instantiated by the scrutinee and the parameters, with
+   the field type under the projections. That last identity is the de Bruijn
+   rearrangement upstream's `PCUICSR.v` performs inline; it was already in
+   the tree, written for record eta, and nothing new was needed for it.
+
+What this costs is `wfΣ`, sorted Property 1, unary normalization (which is
+where the sort coherence it is read with comes from), the two let-freeness
+restrictions and `IndParamsStatement`. The last is the parameter
+substitution of PCUICValidityProj.v, which `cumul_typing` already applies as
+`deep_ind_params_subslet`; it is taken as a hypothesis in PCUICBoundedProj.v
+for the same reason PCUICValidityProj.v takes it. `proj_rhs_of_endpoint`
+states `ProjRhsStatement` itself from unbounded endpoint typing, so the two
+routes stand side by side as they do for the other two.
 
 ### Independent cofix-case endpoint typing
 
@@ -2110,16 +2246,89 @@ that this closure does not silently recover the removed obligation through
 a Section parameter. This uses the unary normalization assumption already
 present in endpoint typing; it does not finish normalization-free soundness.
 
-The other three obligations are still open. Relevant iota and projection
-need an independently typed constructor spine at an assigned inductive
-type, followed by transport from its declared parameters/indices to the
-assigned ones. `CaseRightStatement` additionally changes the predicate's
-parameters, indices, and universe instance: the fixed-predicate result above
-does not establish that transport. The predicate's argument comparisons are
-at arbitrary `pty` entries, so replaying them at the declared telescope needs
-an independently justified conversion-retyping step. Supplying unrestricted
-endpoint typing or the current type-agreement producer here would retain
-the dependency cycle. No new obligation replaces these three.
+That was written when three obligations were still open. Two of them have
+since been discharged, by the two routes described above: relevant iota
+through the constructor spine typed at a bound, and the match congruence
+through the walk down the declared telescope, which the rule now pins its
+predicate's comparisons to. Only `ProjRhsStatement` is left, and it needs
+what relevant iota needed, an independently typed constructor spine at an
+assigned inductive type followed by the transport from its declared
+parameters and indices to the assigned ones; the bounded construct spine of
+[PCUICBoundedConstructSpine.v](pcuic/theories/PCUICBoundedConstructSpine.v)
+is where that starts. No new obligation replaced the two that were closed.
+
+[PCUICBoundedProj.v](pcuic/theories/PCUICBoundedProj.v) carries that out,
+and `ProjRhsStatement` is discharged. See "The projection inside endpoint
+typing" below; section 3b records how the two obstacles it was said to be
+blocked on were removed.
+
+### The assumed-but-proved audit, 2026-09-23 and 2026-09-24
+
+`checkclosure.py` reports every pair (statement, file) where the tree proves a
+named statement and some file still takes it as a hypothesis. Its ACTIONABLE
+list had 27 entries. Sixteen were removed, and the eleven that remain are
+explained here so the list is not read again from scratch.
+
+The first removal was `SortCoherence` in
+[PCUICCumulTyping.v](pcuic/theories/Conversion/PCUICCumulTyping.v).
+`Conversion/PCUICDeepTypeJoin.sort_coherence_deep` proves it from `wf` and
+unary normalization, and that section already has both, so parameterising over
+it bought a caller nothing: no caller can use `cumul_typing` without `norm`
+anyway. It is now a `Let` bound to that theorem, and `cumul_typing`'s type is
+down to `wf`, `DeepNormalizationIn`, the two telescope restrictions and sorted
+Property 1. The two call sites that passed the proof no longer do.
+
+The other entries fall into four kinds, none of them a defect.
+
+- The reported prover is not a proof. `Whred1CumulSpecStatement` of
+  Conversion/PCUICConvCheck.v is the environment-quantified LIFT of
+  `Whred1CumulSpecAtStatement`, so the three pairs at that name compare a
+  statement with a statement. `rename_case_data` and `rename_case_data_nren`
+  of Conversion/PCUICNormalRename.v take an `irrelevant_case_data` and rename
+  it, so the four pairs at `irrelevant_case_data` and `nren` compare a
+  construction with its own input.
+- The reported prover is conditional in a way the script cannot see, because
+  it reads only a `Proof using` list and not the section context in force.
+  `chain_tProd_inj_of` is `Proof using All` inside a section that takes
+  `gaps : CumulTypingStatement Σ`, so wiring it into PCUICTypeJoin.v would
+  close exactly the loop the bounded machinery exists to avoid, and
+  `deep_no_sort_at_sProp` takes Property 1.
+- Wiring the proof in trades a hypothesis for a NORMALIZATION dependency in a
+  file that has none. `SortCoherence` was in this class and has since been
+  wired in anyway, at the owner's instruction: PCUICBoundedEndpoint.v,
+  PCUICSortedTelescope.v, PCUICBoundedConstructSpine.v, PCUICBoundedIota.v and
+  PCUICBoundedProj.v now take `DeepNormalizationIn` and apply
+  `sort_coherence_deep` to it, so the five entries are gone and the premise is
+  no longer threaded through them. What is left in this class is the
+  `IndParamsStatement` entry in PCUICBoundedProj.v and the `ReductionSound`
+  entry in Conversion/PCUICAlgoConvTrans.v, whose provers
+  `deep_ind_params_subslet` and `reduction_sound_from_normalization` need the
+  same thing.
+- `IrrelevantCaseTestConsistent` is proved on `wf` alone by
+  Conversion/PCUICNormalDet.irrelevant_case_test_consistent. The ten entries
+  at that name are gone: every one of those files now applies the theorem, and
+  the ones that never imported PCUICNormalDet.v now do. Only three files still
+  take it as a premise, Conversion/PCUICWeakHead.v,
+  Conversion/PCUICConvCheckProps.v and Conversion/PCUICNormalReduction.v, and
+  those are what the proof itself is built on: requiring the file that proves
+  it would be a cycle. The comment at the statement in
+  Conversion/PCUICNormal.v said general consistency remained to be proved,
+  which had not been true for a while; it now says what the theorem is and
+  which three files cannot use it.
+
+  Two further statements went the same way while that was being done.
+  `TypeWhnfCertificateUnique` of Conversion/PCUICAlgoConvInjectivity.v used to
+  be derived from the irrelevant-match test, so it became unconditional with
+  it: `type_whnf_certificate_unique_closed` proves it on `wf` alone, and the
+  section below it and `sound_from_deep_injectivity` now apply it instead of
+  taking it. And `deep_whred_typed_sound` of
+  Conversion/PCUICNormalReductionSound.v no longer advertises the test in its
+  type.
+
+`Check` on `sound_closed` and `complete_closed` shows neither an
+endpoint-typing obligation, nor sort coherence, nor the irrelevant-match test:
+what is left in their types is `wf`, `DeepNormalizationIn`, the two telescope
+restrictions, Property 1, and for completeness the type-comparison obligation.
 
 ### Algorithmic soundness without normalization
 

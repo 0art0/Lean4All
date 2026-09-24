@@ -58,15 +58,7 @@ Proof.
     exact ht.
 Qed.
 
-(** Singleton elimination: the single constructor of a propositional record
-    has propositional arguments.
-
-    Stated on the declaration data directly, rather than on a projection
-    declaration. A rule that MATCHES on the inductive forces
-    [case_side_conditions.no_projs], that is [ind_projs = []], so it can
-    never produce a [declared_projection] for it; and the projection
-    declaration was only ever used here to read off [ind_kelim = IntoAny]
-    and the single constructor, which such a rule has of its own. *)
+(** Propositional records have propositional constructor arguments. *)
 Lemma prop_record_ctor_sorts_gen {ind mdecl idecl cdecl} :
   declared_inductive Σ ind mdecl idecl ->
   idecl.(ind_ctors) = [cdecl] ->

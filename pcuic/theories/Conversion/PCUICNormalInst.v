@@ -1,13 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Instantiation of the weak-head machine.
-
-   A weak-head step of the deep machine is preserved by a well-typed
-   substitution, except that unfolding a local definition may be absorbed by
-   the substitution ([usubst] lets it send a let-bound variable to the
-   instance of its body), in which case the two instances are equal. The
-   irrelevant-match step depends on a comparison of normal forms; its
-   instance is a hypothesis here, discharged by the closure lemma
-   ([COMPLETENESS_PLAN.md], section 3.2, step 2). *)
+(** Instantiate weak-head reductions under a typed substitution. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.

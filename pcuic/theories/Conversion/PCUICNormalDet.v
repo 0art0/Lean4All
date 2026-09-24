@@ -1,20 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Uniqueness of normal forms, by induction on derivations.
-
-    Two normalization derivations of the same judgment produce normal forms
-    the comparator identifies, and the sorts they compute are equal modulo
-    the ambient constraints. The proof is a single induction on one
-    derivation, the other being inverted, and it is mutual with the absence
-    of weak head steps from weak head normal forms: an irrelevant match is
-    stuck exactly when the test on its two compared types fails, and the
-    test is consistent across derivations because the normal forms of those
-    types are unique. The type of a neutral is inferred, so two derivations
-    agree on it up to weak head reduction; the same holds of the end of a
-    spine.
-
-    This is the artifact's [Det] (DecideConv/theories/Normal.v). It replaces
-    the derivation of the test's consistency from constructor injectivity,
-    and it is what the comparator's soundness and completeness rest on. *)
+(** Normal forms are unique up to comparator equality. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst

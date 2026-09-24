@@ -2712,16 +2712,7 @@ Qed.
 Definition consistent_clauses cls :=
   exists val : Level.t -> Z, positive_valuation val /\ clauses_sem val cls.
 
-(* The valution here is in 𝐙 + ∞:
-  - clauses max (∞, ...) >= x are trivially valid.
-  - clauses max ... >= ∞ are invalid.
-
-  This corresponds  the fact that validity checking does compute
-  all the "downward" consequences of its premises (say [x, y]),
-  but will not consider unrelated max(v, x) expressions if [v] is
-  not entailed by [x] or [y].
-  I.e. such expressions can live arbitrarily high.
- *)
+(** Interpret valuations in the integers extended with infinity. *)
 Definition valid_clause_Zinf cls cl :=
   forall v : Level.t -> option Z,
   positive_opt_valuation v ->

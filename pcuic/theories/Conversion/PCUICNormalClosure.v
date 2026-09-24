@@ -1,22 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Related closures.
-
-   The completeness of the deep comparator is proved without a logical
-   relation: the finite normalization derivations that [DeepNormalizationIn]
-   provides are the well-founded structure. This file defines the syntactic
-   relation the closure lemma of [COMPLETENESS_PLAN.md] (section 3) is about.
-
-   Two terms are RELATED CLOSURES when they are instances [g.[σ]] and
-   [g'.[σ']] of two open terms whose deep normal forms are equal for the
-   comparator, under two substitutions that are pointwise related closures.
-   Applications of related closures are related, which avoids merging the
-   source contexts of a neutral head and of its arguments. The relation is
-   finite data. It contains equality of normal forms (take the identity
-   substitutions), it is symmetric, and it is closed under further
-   instantiation by construction; none of this inverts a declarative
-   conversion. The two sides live in their own contexts, since going under a
-   binder produces [Δ ,, vass na A.[σ]] on one side and
-   [Δ' ,, vass na' A'.[σ']] on the other. *)
+(** Relate closures to prove deep-comparison completeness. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.

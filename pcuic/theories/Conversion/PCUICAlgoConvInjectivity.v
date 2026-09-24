@@ -5,7 +5,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICEquality PCUICContextConversionTyp PCUICConvStatements PCUICSortRelevance PCUICCumulTypingCore
   PCUICTelescopeChain PCUICAlgoConvBeta PCUICAlgoConvReduction PCUICAlgoConvCase
   PCUICConvCheckSound PCUICRecordEta PCUICNormalInjectivity PCUICNormalSound
-  PCUICNormalReduction PCUICNormal.
+  PCUICNormalReduction PCUICNormal PCUICNormalDet.
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -23,20 +23,21 @@ Definition TypeWhnfCertificateUnique {cf : checker_flags} (Σ : global_env_ext) 
 
 (** Raw weak-head uniqueness is independent of the sort annotations and
     declarative conversion decorations of these certificates. *)
-Theorem type_whnf_certificate_unique_of_test_consistency {cf : checker_flags}
-    {Σ : global_env_ext} {wfΣ : wf Σ}
-    (hTest : IrrelevantCaseTestConsistent Σ) : TypeWhnfCertificateUnique Σ.
+Theorem type_whnf_certificate_unique_closed {cf : checker_flags}
+    {Σ : global_env_ext} {wfΣ : wf Σ} : TypeWhnfCertificateUnique Σ.
 Proof.
   intros Γ A s s' c c'.
-  exact (deep_whnf_unique hTest c.π2.1.1.1 c.π2.1.1.2
-    c'.π2.1.1.1 c'.π2.1.1.2).
+  exact (deep_whnf_unique irrelevant_case_test_consistent
+    c.π2.1.1.1 c.π2.1.1.2 c'.π2.1.1.1 c'.π2.1.1.2).
 Qed.
 
 Section ProductPaths.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {norm : DeepNormalizationIn Σ}.
 Context (hInj : DeepTypeCtorInjStatement Σ).
-Context (hUnique : TypeWhnfCertificateUnique Σ).
+(** Certificate uniqueness is not assumed: it is the theorem just above, on
+    [wf] alone. *)
+Let hUnique : TypeWhnfCertificateUnique Σ := type_whnf_certificate_unique_closed.
 Context (gaps : CumulTypingStatement Σ).
 Let hTyped : SpecTypedStatement Σ := cumulSpec0_typing_of_boundary Σ wfΣ gaps.
 
@@ -109,11 +110,12 @@ Qed.
 End ProductPaths.
 
 (** This assembly replaces the beta/product-path premise by the new
-    injectivity and normalization interfaces. Endpoint typing and uniqueness
-    remain visible, alongside the unrelated case and record obligations. *)
+    injectivity and normalization interfaces. Endpoint typing remains
+    visible, alongside the unrelated case and record obligations; certificate
+    uniqueness does not, being a theorem here. *)
 Theorem sound_from_deep_injectivity {cf : checker_flags}
     {Σ : global_env_ext} {wfΣ : wf Σ} {norm : DeepNormalizationIn Σ}
-    (hInj : DeepTypeCtorInjStatement Σ) (hUnique : TypeWhnfCertificateUnique Σ)
+    (hInj : DeepTypeCtorInjStatement Σ)
     (gaps : CumulTypingStatement Σ)
     (hirrel : iota_irrel_indices_independent Σ)
     (hdeep : DeepTypeComparisonSound Σ)
@@ -124,6 +126,6 @@ Theorem sound_from_deep_injectivity {cf : checker_flags}
   cumulSpec0 typing Σ Γ pb t u A.
 Proof.
   exact (sound_from_product_paths
-    (deep_typed_product_path_injectivity hInj hUnique gaps)
+    (deep_typed_product_path_injectivity hInj gaps)
     hirrel hdeep hParams hProjs hRetype Γ pb t u A).
 Qed.

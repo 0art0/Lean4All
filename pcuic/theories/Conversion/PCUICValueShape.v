@@ -209,14 +209,7 @@ Definition fix_relevance_defined {cf} (Σ : global_env_ext) : Type :=
     Σ ;;; Γ |- tApp (mkApps (tFix mfix idx) args) a : A ->
     fix_relevance Σ mfix idx <> None.
 
-(** The irrelevant match.  Missing: that a well typed match on an IRRELEVANT
-    inductive is a singleton elimination, so that its typing derivation
-    assembles into an [irrelevant_case_data]; with that, the deep test decides
-    it, by [PCUICNormal.decide_irrelevant_case].  This is the same kind of
-    residue as [case_ctor_fires]: what an inversion of the [tCase]'s typing
-    plus the singleton condition on an [SProp] inductive supply.  It is stated
-    with the data existential rather than as a [whne], so that the blocked
-    outcome stays the syntactic [irrel_block]. *)
+(** The irrelevant-match case requires singleton elimination. *)
 Definition case_irrel_fires {cf} (Σ : global_env_ext) : Type :=
   forall Γ ci p c brs A,
     inductive_relevance Σ ci.(ci_ind) <> Some Relevant ->

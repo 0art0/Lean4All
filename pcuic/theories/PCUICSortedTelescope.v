@@ -1,37 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Applying one argument to a rigid telescope that is convertible to a
-    product, with every conversion SORTED.
-
-    This is PCUICIndSpine.telescope_chain_app_sorted rephrased on
-    PCUICBoundedEndpoint.sconv instead of on [typed_cumul_path], and proved
-    from the sorted Property 1 of PCUICSortedInjectivity.v rather than from
-    the decorated product injectivity that the algorithmic layer supplies.
-
-    Why the change of vehicle. A [typed_cumul_path] decorates TARGETS only, so
-    composing two of its edges at different sorts needs a sorting of the
-    shared node at the second edge's sort, and that is endpoint typing. The
-    walk over a constructor application composes such steps at every
-    argument, which is why the path form of this statement could only be
-    proved from the legacy algorithmic premises, and why the endpoint-typing
-    residues that rest on it stayed open. A sorted conversion carries both of
-    its endpoints, so composition costs only [SortCoherence] and injectivity's
-    output is immediately usable.
-
-    Two places would otherwise still want endpoint typing, and neither does
-    here:
-
-    - moving the argument from the application's domain to the TELESCOPE's
-      domain, which is [typing_along_sconv] on the domain comparison that
-      sorted injectivity returns;
-    - sorting the result, which is the codomain comparison's own endpoint
-      typings with the argument substituted, rather than a sorting recovered
-      from a path afterwards.
-
-    The definition branch is unchanged in substance: a let in the telescope is
-    a zeta step, whose two ends are the [tLetIn] itself, typed by
-    [type_LetIn_sort], and its reduct, typed by [substitution_let]. Both at
-    the BODY's sort, not at the caller's, which is why the sort is generalized
-    along with the telescope. *)
+(** Applying an argument to a rigid telescope through sorted conversion. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -44,7 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICSortRelevance PCUICTypeJoin PCUICIndSpine PCUICInduction
   PCUICInjectivity PCUICBoundedEndpoint PCUICSortedInjectivity
   PCUICTelescopeChain.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity
+  PCUICNormal PCUICDeepTypeJoin.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -69,7 +38,8 @@ Definition telescope_app_sconv {cf} (Σ : global_env_ext) : Type :=
 
 Section SortedTelescope.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context (hSorts : SortCoherence Σ) (hInj : SortedTypeCtorInjStatement Σ).
+Context (hSorts : SortCoherence Σ).
+Context (hInj : SortedTypeCtorInjStatement Σ).
 
 (** A rigid conclusion is not convertible to a product. Both shapes of
     [rigid_concl] are a no-confusion case of sorted Property 1, and the two
@@ -85,7 +55,7 @@ Proof using hInj.
 Qed.
 
 Theorem telescope_app_sconv_of : telescope_app_sconv Σ.
-Proof using wfΣ hSorts hInj.
+Proof using wfΣ hInj hSorts.
   intros Γ Δ C na A B s0 s a rc hX0 hsc hprod ha.
   (* the sort is generalized with the telescope: the definition branch hands
      the induction hypothesis the zeta reduct at the BODY's sort *)
@@ -165,7 +135,7 @@ Corollary telescope_chain_app_sorted_of_sconv :
       arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
       × typed_cumul_path Σ Γ T1 (B {0 := a})
       × (Σ ;;; Γ |- T1 : tSort s1).
-Proof using wfΣ hSorts hInj.
+Proof using wfΣ hInj hSorts.
   intros Γ Δ C na A B s0 s a rc hX0 hsc hprod ha.
   destruct (telescope_app_sconv_of Γ Δ C na A B s0 s a rc hX0 hsc hprod ha)
     as [T1 [s1 [sp hsc1]]].

@@ -10,33 +10,7 @@ Definition compare_ident := string_compare.
 
 (** ** Reification of names ** *)
 
-(** [Comment taken from Rocq's code]
-    - Id.t is the type of identifiers, that is morally a subset of strings which
-      only contains Unicode characters of the Letter kind (and a few more).
-      => [ident]
-    - Name.t is an ad-hoc variant of Id.t option allowing to handle optionally
-      named objects.
-      => [name]
-    - DirPath.t represents generic paths as sequences of identifiers.
-      => [dirpath]
-    - Label.t is an equivalent of Id.t made distinct for semantical purposes.
-      => [ident]
-    - ModPath.t are module paths.
-      => [modpath]
-    - KerName.t are absolute names of objects in Rocq.
-      => [kername]
-
-    And also :
-    - Constant.t => [kername]
-    - variable => [ident]
-    - MutInd.t => [kername]
-    - inductive => [inductive]
-    - constructor => [inductive * nat]
-    - Projection.t => [projection]
-    - GlobRef.t => global_reference
-
-    Finally, we define the models of primitive types (uint63 and floats64).
-*)
+(** Identifiers and qualified names follow Rocq kernel conventions. *)
 
 Definition ident   := string. (* e.g. nat *)
 Definition qualid  := string. (* e.g. Datatypes.nat *)

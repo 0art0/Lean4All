@@ -1,13 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Reduction of term-comparison completeness to type-comparison completeness.
-    A fresh variable [P : A -> Prop] turns a conversion [t = u : A] into
-    [P t = P u : Prop]. The normal forms of these neutral types retain the
-    normal forms of their arguments. Injectivity of weakening then recovers
-    the original comparison. No normalization-existence or endpoint-typing
-    assumption is used in this bridge: the caller supplies both derivations.
-
-    This does not prove type-comparison completeness from Property 1. That
-    remaining obligation is stated explicitly in the theorem's signature. *)
+(** Reduce term comparison to type comparison. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst

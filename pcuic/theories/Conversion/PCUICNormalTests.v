@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst
   PCUICCumulativitySpec PCUICTyping PCUICNormalInjectivity
-  PCUICNormalFormEquality PCUICNormalReduction PCUICNormal.
+  PCUICNormalFormEquality PCUICNormalReduction PCUICNormal PCUICNormalDet.
 
 (** Regression examples for the new presentation. The match examples are
     parameterized by typed singleton-case data and deep type derivations: they
@@ -270,8 +270,7 @@ Qed.
 
 (** The new no-step theorem covers blocked matches whose proof scrutinee
     reduces. This is precisely a case the legacy theorem cannot justify. *)
-Example blocked_beta_proof_cannot_step
-    (hTest : IrrelevantCaseTestConsistent Σ) ci p brs na A b a
+Example blocked_beta_proof_cannot_step ci p brs na A b a
     (d : irrelevant_case_data Σ Γ ci p (tApp (tLambda na A b) a) brs)
     (hl : deep_type Σ (ic_context d) (ic_left d) example_left (ic_sort d))
     (hr : deep_type Σ (ic_context d) (ic_right d) example_right (ic_sort d)) :
@@ -279,7 +278,7 @@ Example blocked_beta_proof_cannot_step
     (forall v, whred1 Σ Γ (tCase ci p (tApp (tLambda na A b) a) brs) v -> False))%type.
 Proof.
   split; [apply dn_beta|].
-  intros v r. exact (deep_whnf_nostep hTest
+  intros v r. exact (deep_whnf_nostep irrelevant_case_test_consistent
     (irrelevant_case_different d hl hr eq_refl) r).
 Qed.
 End ReductionProperties.

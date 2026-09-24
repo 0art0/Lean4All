@@ -256,18 +256,7 @@ Proof using wfΣ hProjType hIndParams.
               (proj1 (proj1 isdecl)) hc hlen)).
 Qed.
 
-(** The same construction stopped ONE substitution short: the parameters go in,
-    the record value does not, so the stored projection type becomes a type
-    under the record binder.
-
-    This is what symmetry of the record eta rule needs.  The removed legacy
-    substitution audit had to move a projection comparison from the
-    index [subst0 (t :: List.rev args) pdecl.(proj_type)@[u]] to the same with
-    [u] in the head slot, and it does so by exhibiting both as instances of ONE
-    term under a binder, which is exactly the term below.  [validity_Proj] is
-    this lemma followed by [substitution0] at the scrutinee, and nothing here is
-    new: the ingredients are the same [hProjType], [hIndParams] and
-    [subst_instance_projection_context_gen]. *)
+(** Instantiate projection parameters while retaining the record binder. *)
 Lemma proj_type_under_record_binder {Γ p c u mdecl idecl cdecl pdecl args} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
   Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->

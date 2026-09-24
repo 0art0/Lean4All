@@ -88,15 +88,7 @@ Inductive All3 {A B C : Type} (R : A -> B -> C -> Type) : list A -> list B -> li
 Arguments All3_nil {_ _ _ _}.
 Arguments All3_cons {_ _ _ _ _ _ _ _ _ _}.
 Scheme All for All3.
-(** NOTE. [Scheme All for All3.] above gives [All3_all], the unary
-    *parametricity* translation:
-      All3_all A PA B PB C PC R PR
-        : forall l, list_all A PA l -> forall l', list_all B PB l' ->
-          forall l'', list_all C PC l'' -> All3 R l l' l'' -> Type
-    Using it forces manufacturing [list_all _ (fun _ => unit) _] witnesses for
-    all three carriers.  The [All2_dep]-style lifting below (indexed over the
-    proof, carriers untouched) is the right fit -- which is exactly why
-    [All2_dep] is hand-written above even though [All2_all] exists. *)
+(** The generated All3 principle is a unary parametricity translation. *)
 
 Inductive All3_dep {A B C : Type} {R : A -> B -> C -> Type}
   (R' : forall a b c, R a b c -> Type)

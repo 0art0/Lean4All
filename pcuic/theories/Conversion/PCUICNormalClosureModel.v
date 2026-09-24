@@ -1,41 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** A checked model of the closure lemma.
-
-   [COMPLETENESS_PLAN.md] (section 3) proves completeness of the deep
-   comparator from normalization derivations alone, through a closure lemma:
-   equality of normal forms is stable under related closures. This file
-   proves that lemma for a small model, to fix the architecture before the
-   development for the full calculus: the lambda fragment of the PCUIC
-   syntax, an untyped weak-head step ([wh1]: beta and its congruence), and a
-   deep normalization derivation ([nfd], [nfne]) that reduces to weak-head
-   normal form and then normalizes under the binder or along the spine.
-
-   [clos] relates a variable to itself, two instances [g.[σ]] and [g'.[σ']]
-   of sources with the same normal form under pointwise related
-   substitutions, and two applications of related closures. The proof has
-   the shape planned for the real judgments.
-
-   - [sim], the one-step simulation, by induction on the closure alone: a
-     weak-head step of the left closure is matched by a reduction of the right
-     one to a related closure, and an abstraction on the left applied to a
-     related argument is matched likewise. No derivation is measured. A
-     variable of the source is replaced by its closure without any step being
-     taken, and an argument met along a neutral source becomes a closure.
-   - [closure_red], the reduction case, from [sim] along the reduction and
-     [whn_lrel]: a closure whose left side is a weak-head normal form is
-     LEFT-STRUCTURED ([lrel]), the right side being reduced only as far as
-     its head: a variable; an abstraction that is an instance of a source,
-     against the unreduced right closure; or a neutral application, against an
-     application of the right side.
-   - [closure_nf], the normal forms, by induction on the size of the left
-     derivation, from the reduction case: the right derivation, which is never
-     measured, is transported along the reduction the reduction case returns,
-     and a neutral on the left forces a neutral on the right ([lrel_wne],
-     [lrel_nfne]).
-
-   Arguments are never normalized before they are used; they stay closures.
-   No conversion is inverted. The model has no typing, no eta, no irrelevant
-   test and no neutral type inference. *)
+(** Model the closure lemma for completeness of deep comparison. *)
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst.

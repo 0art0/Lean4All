@@ -11,7 +11,7 @@ Set Default Goal Selector "!".
 
 Section ReductionExamples.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
-  {norm : DeepNormalizationIn Σ} (hTest : IrrelevantCaseTestConsistent Σ).
+  {norm : DeepNormalizationIn Σ}.
 
 (** In contrast to subject reduction, this route uses the contractum typing
     that the algorithm already carries. No beta or product-path premise is
@@ -21,7 +21,7 @@ Example normalized_typed_beta_is_sound Γ na A b a T :
   typing Σ Γ (b {0 := a}) T ->
   cumulSpec0 typing Σ Γ Conv (tApp (tLambda na A b) a) (b {0 := a}) T.
 Proof.
-  intros ht hu. eapply deep_whred_typed_sound; [exact hTest|exact ht|exact hu|].
+  intros ht hu. eapply deep_whred_typed_sound; [exact ht|exact hu|].
   eapply dn_red_step; [apply dn_beta|apply dn_red_refl].
 Qed.
 
@@ -37,7 +37,7 @@ Example normalized_typed_irrelevant_case_is_sound Γ ci p c brs
   cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (ic_reduct d) T.
 Proof.
   intros ht hu hl hr he.
-  eapply deep_whred_typed_sound; [exact hTest|exact ht|exact hu|].
+  eapply deep_whred_typed_sound; [exact ht|exact hu|].
   eapply dn_red_step; [exact (dn_iota_irrel Σ Γ ci p c brs d nl nr hl hr he)|].
   apply dn_red_refl.
 Qed.
@@ -51,7 +51,7 @@ Example algorithmic_cumul_sound_from_normalization
     Γ t u A :
   conv_check Σ Γ Cumul t u A -> cumulSpec0 typing Σ Γ Cumul t u A.
 Proof.
-  exact (sound_from_normalization hTest hParams hProjs hRetype Γ Cumul t u A).
+  exact (sound_from_normalization hParams hProjs hRetype Γ Cumul t u A).
 Qed.
 End ReductionExamples.
 

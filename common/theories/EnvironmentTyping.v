@@ -217,14 +217,7 @@ Module Lookup (T : Term) (E : EnvironmentSig T).
     apply LevelSet.mem_spec, global_levels_InSet.
   Qed.
 
-  (** One can compute the constraints associated to a global environment or its
-      extension by folding over its constituent definitions.
-
-      We make *only* the second of these computations an implicit coercion
-      for more readability. Note that [fst_ctx] is also a coercion which goes
-      from a [global_env_ext] to a [global_env]: coercion coherence would *not*
-      be ensured if we added [global_constraints] as well as a coercion, as it
-      would forget the extension's constraints. *)
+  (** Fold over declarations to compute environment constraints. *)
 
   Definition global_constraints (Σ : global_env) : UnivConstraintSet.t :=
     snd Σ.(universes).
@@ -1331,18 +1324,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       (List.rev (smash_context [] args))
     *)
 
-    (** A constructor argument type [t] is positive w.r.t. an inductive block [mdecl]
-        when it's zeta-normal form is of the shape Π Δ. concl and:
-        - [t] does not refer to any inductive in the block.
-          In that case [t] must be a closed type under the context of parameters and
-          previous arguments.
-        - None of the variable assumptions in Δ refer to any inductive in the block,
-          but the conclusion [concl] is of the form [mkApps (tRel k) args] for k
-          refering to an inductive in the block, and none of the arguments [args]
-          refer to the inductive. #|args| must be the length of the full inductive application.
-
-      Let-in assumptions in Δ are systematically unfolded, i.e. we really consider:
-      the zeta-reduction of [t]. *)
+    (** A positive constructor argument has a zeta-normalized inductive conclusion. *)
 
     Definition ind_realargs (o : one_inductive_body) :=
       match destArity [] o.(ind_type) with
@@ -1489,19 +1471,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition on_constructors Σ mdecl i idecl ind_indices :=
       All2 (on_constructor Σ mdecl i idecl ind_indices).
 
-    (** Each projection type corresponds to a non-let argument of the
-        corresponding constructor. It is parameterized over the
-        parameters of the inductive type and all the preceding arguments
-        of the constructor. When computing the type of a projection for argument
-        [n] at a given instance of the parameters and a given term [t] in the inductive
-        type, we instantiate the argument context by corresponsping projections
-        [t.π1 ... t.πn-1]. This is essential for subject reduction to hold: each
-        projections type can only refer to the record object through projections.
-
-      Projection types have their parameter and argument contexts smashed to avoid
-      costly computations during type-checking and reduction: we can just substitute
-      the instances of parameters and the inductive value without considering the
-      presence of let bindings. *)
+    (** Projection types correspond to non-let constructor arguments. *)
 
     Record on_proj mdecl mind i k (p : projection_body) decl :=
       { on_proj_name : (* All projections are be named after a constructor argument. *)

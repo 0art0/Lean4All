@@ -66,7 +66,6 @@ Context (htel : ind_telescope_let_free Σ).
 
 Local Abbreviation spec Γ t u A := (cumulSpec0 typing Σ Γ Conv t u A).
 
-Let hTest := @irrelevant_case_test_consistent cf Σ wfΣ.
 Let hAgree : DeepTypeAgree Σ := deep_type_agree hInj gaps htel.
 
 (** The head of a typed spine is typed. *)
@@ -100,7 +99,7 @@ Proof using wfΣ norm hInj gaps htel.
   intros hA hB wA wB.
   destruct (hAgree Γ t t A B A hA hB (cumul_Refl typing Σ Γ Conv t A hA)) as [S c].
   destruct (conv_agree_deep hInj gaps c) as (X' & Y' & rX & wX & rY & wY & ag).
-  pose proof (whnf_red_self hTest wA rX) as e. pose proof (whnf_red_self hTest wB rY) as e'.
+  pose proof (whnf_red_self wA rX) as e. pose proof (whnf_red_self wB rY) as e'.
   now subst.
 Qed.
 
@@ -185,10 +184,10 @@ Proof using wfΣ norm hInj gaps htel.
   destruct (inversion_App hT) as (na & D & C & hf & ha & _).
   destruct (validity_sort_full hf) as [s0 hΠ].
   destruct (hAgree Γ p p P _ P hp hf (cumul_Refl typing Σ Γ Conv p P hp)) as [S c].
-  pose proof (deep_proof_agree hTest hInj gaps htel Γ _ _ S c hP s0 hΠ) as e0.
+  pose proof (deep_proof_agree hInj gaps htel Γ _ _ S c hP s0 hΠ) as e0.
   destruct s0; try discriminate e0.
   destruct (inversion_Prod_principal hΠ) as (s1 & s2 & hD & hC & hΠ').
-  pose proof (deep_proof_agree hTest hInj gaps htel Γ _ _ _
+  pose proof (deep_proof_agree hInj gaps htel Γ _ _ _
     (cumul_Refl typing Σ Γ Conv _ _ hΠ) hΠ _ hΠ') as e2.
   assert (s2 = sProp) as -> by (destruct s2, s1; try discriminate e2; reflexivity).
   exists (C {0 := a}). split.
@@ -245,8 +244,8 @@ Lemma ind_sort_prop {Γ i u args mdecl idecl S} :
   Sort.is_prop S = Sort.is_prop idecl.(ind_sort).
 Proof using wfΣ norm hInj gaps.
   intros hd ht.
-  pose proof (PCUICDeepTypeJoin.chain_sort_compare_deep hTest hInj gaps Γ _ _
-    (PCUICDeepTypeJoin.ind_app_sort_chain_deep hTest hInj gaps hd ht)) as e.
+  pose proof (PCUICDeepTypeJoin.chain_sort_compare_deep hInj gaps Γ _ _
+    (PCUICDeepTypeJoin.ind_app_sort_chain_deep hInj gaps hd ht)) as e.
   cbn in e. apply (normal_sort_eqb_spec Σ) in e.
   change (normal_sort_eqb Σ (subst_instance_sort u (ind_sort idecl)) S = true) in e.
   transitivity (Sort.is_prop (subst_instance_sort u (ind_sort idecl)));
@@ -267,7 +266,7 @@ Proof using wfΣ norm hInj gaps htel.
   (* the record type is a proposition *)
   destruct (validity_sort_full hcR) as [s0 hR].
   destruct (hAgree Γ c c P _ P hc hcR (cumul_Refl typing Σ Γ Conv c P hc)) as [S cPR].
-  pose proof (deep_proof_agree hTest hInj gaps htel Γ _ _ S cPR hP s0 hR) as e0.
+  pose proof (deep_proof_agree hInj gaps htel Γ _ _ S cPR hP s0 hR) as e0.
   pose proof (ind_sort_prop (proj1 (proj1 hd)) hR) as e1.
   assert (hsort : idecl.(ind_sort) = sProp).
   { destruct s0; try discriminate e0. cbn in e1.
@@ -338,7 +337,7 @@ Lemma rigid_not_proof {Γ T} : rigid_at Γ T -> proof_at Σ Γ T -> False.
 Proof using wfΣ norm hInj gaps htel.
   intros (A & s & hA & hs & p & _ & _) (P & hp & hP).
   destruct (hAgree Γ T T P A P hp hA (cumul_Refl typing Σ Γ Conv T P hp)) as [S c].
-  pose proof (deep_proof_agree hTest hInj gaps htel Γ _ _ S c hP s hs) as e.
+  pose proof (deep_proof_agree hInj gaps htel Γ _ _ S c hP s hs) as e.
   rw p in e. discriminate e.
 Qed.
 

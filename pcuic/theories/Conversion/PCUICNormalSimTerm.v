@@ -1,12 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Simulation for an instance of a term source.
-
-   A weak-head neutral source at a product type absorbs the arguments of the
-   spine one by one ([PCUICNormalEta.v]) until its type is not a product;
-   there its normal form is a neutral one, the right source reduces to a
-   neutral with the same head variable, and [sim_neutral] applies. The
-   variable at the head of the source is never an absorbed one, so only the
-   entries of the original substitution have to simulate. *)
+(** Simulate a related term source and its argument spine. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.
@@ -493,15 +486,7 @@ Variant canon (l : list frame) : term -> Type :=
 | can_prod na A B : canon l (tProd na A B)
 | can_lam na A b : l = [] -> canon l (tLambda na A b).
 
-(** * Analysis of a closure at a rigid type
-
-    The induction on the closure of the head, with the lookup of head
-    variables, the absorption of arguments at product types and the reduction
-    of sources, for an abstract conclusion [Q] about the two terms. The
-    leaves are hypotheses: the left term steps to a related one, the right
-    term may be reduced, the head is a variable of the context, or the head
-    is an instance of a canonical source. The one-step simulation and the
-    presentation of weak-head normal forms are instances. *)
+(** Analyze a closure at a rigid type. *)
 Section Analysis.
 Variable Q : term -> term -> Type.
 Let P (T T' : term) : Type := sim_hyp T T' -> Q T T'.

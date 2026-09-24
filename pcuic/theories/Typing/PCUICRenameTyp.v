@@ -346,18 +346,7 @@ Proof.
   destruct p as [? []]; cbn; simp prim_type => //.
 Qed.
 
-(** ** [case_predicate_context] versus [inst_case_predicate_context]
-
-    [type_Case] and the [case_*] records state the predicate/branch contexts as
-    [case_predicate_context] / [case_branch_context], built from the global
-    declaration, whereas [cumul_predicate] and [cumul_branches] state them as
-    [inst_case_predicate_context] / [inst_case_branch_context], built from the
-    predicate's own [pcontext].  Upstream only relates the two up to
-    [eq_context_upto_names] ([PCUICAlpha.inst_case_predicate_context_eq]) and
-    then transports [wf_local] along alpha, which needs [typing_alpha], i.e. a
-    theorem downstream of renaming.  In fact the two contexts are *equal*: both
-    take their binder names from [pcontext] and their types from the (equal, by
-    [conv_pctx]) declaration types, so no alpha transport is needed. *)
+(** Relate declared and instantiated case predicate contexts. *)
 
 Lemma map2_set_binder_name_alpha (Γ Δ : context) :
   eq_context_upto_names Γ Δ ->

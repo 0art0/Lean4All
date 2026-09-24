@@ -132,16 +132,7 @@ Proof.
   - exact (IHtyping1 ssub esort).
 Qed.
 
-(** ** The typing half at a PRODUCT
-
-    Reflexivity's [cd_Prod] branch needs, from [Σ ;;; Γ |- tProd na A B : tSort S],
-    the two sorts of the domain and the codomain WITH their typing premises, and
-    the bound [compare_sort Σ Conv (Sort.sort_of_product s1 s2) S].  Only
-    [type_Prod] can introduce a product and only [type_Cumul] can re-index it,
-    so the same two case induction applies, and the base of the chain carries
-    exactly [type_Prod]'s premises, which are exactly [cd_Prod]'s.  That is the
-    mirroring between the two systems paying off: nothing has to be
-    reconstructed, only carried. *)
+(** Recover product component sorts from a product typing. *)
 Inductive prod_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context)
   (na : aname) (A B : term) : term -> Type :=
 | pt_prod s1 s2 :
@@ -179,17 +170,7 @@ Proof.
     eapply sc_conv; [exact ch|exact hc].
 Qed.
 
-(** ** The three heads whose rule concludes at the DECLARATION's own type
-
-    [cn_Const], [cn_Fix] and [cn_CoFix] conclude at [cst_type@[u]] and at
-    [decl.(dtype)], which is exactly where [type_Const], [type_Fix] and
-    [type_CoFix] conclude.  So reflexivity at these heads needs the BASE of the
-    chain and nothing about its endpoint: no residue, unlike [cd_Sort] and
-    [cd_Prod], whose rules conclude at an arbitrary [tSort S] under a bound.
-
-    Each is the same two case induction as [typing_prod_type]: only the
-    head's own rule can introduce it and only [type_Cumul] can re-index it,
-    and here the [type_Cumul] case simply passes the base through. *)
+(** Handle heads typed at their declared types. *)
 
 Lemma typing_const_base {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
   (H : Σ ;;; Γ |- t : T) :
@@ -278,16 +259,7 @@ Qed.
 Definition no_cofix_chain_to_sort : Type :=
   forall Γ S, cofix_spine_type Σ Γ (tSort S) -> False.
 
-(** ** The cofixpoint residue costs nothing new either
-
-    The three constructors of [cofix_spine_type] map one to one onto the three
-    of [arity_reach] of PCUICRecordEta.v, exactly as [ctor_spine_type]'s do,
-    and the base case goes through [wf_cofixpoint_ind_arity] of
-    Conversion/PCUICTypeShape.v where the constructor case goes through
-    [ind_arity_type_of_constructor].  So the cofixpoint half of
-    [whnf_type_shape] reduces to [arity_reach_not_sort], the SAME single
-    residue the constructor half already reduces to, rather than to the pair
-    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv]. *)
+(** Map cofixpoint spine shapes to arity reachability. *)
 Lemma cofix_spine_type_arity_reach {Γ T} :
   cofix_spine_type Σ Γ T -> @arity_reach cf Σ Γ T.
 Proof using wfΣ.
@@ -314,15 +286,7 @@ Proof using Type.
   exact (h Γ S (typing_cofix_spine_type hty mfix idx args eq_refl)).
 Qed.
 
-(** And that residue is discharged from the SAME two hypotheses the
-    constructor case already uses.  [wf_cofixpoint_ind_arity] of
-    Conversion/PCUICTypeShape.v reads the [ind_arity] shape of a cofixpoint's
-    declared type off [check_one_cofix], which is the exact analogue of
-    [ind_arity_type_of_constructor] at the other head, and the rest of the
-    argument is [no_ctor_spine_type_at_sort_from] line for line.  So the
-    cofixpoint half of [whnf_type_shape] costs NOTHING new: it rests on
-    [ind_arity_upto_not_sort] and [ind_arity_upto_tProd_inv], which
-    Conversion/PCUICTypeShape.v already parks for the constructor half. *)
+(** Discharge the cofixpoint residue using its arity and typing. *)
 Theorem no_cofix_chain_to_sort_from :
   @ind_arity_upto_not_sort cf Σ -> @ind_arity_upto_tProd_inv cf Σ ->
   no_cofix_chain_to_sort.

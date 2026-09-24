@@ -1,13 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** The eta-body of a source at a product type.
-
-   A relevant term at a product type has an eta-long normal form whose body
-   is the normal form of the term applied to the bound variable. So such a
-   source absorbs an argument: [tApp g.[σ] a] is the instance
-   [(tApp (lift0 1 g) (tRel 0)).[a ⋅ σ]] of a source whose normal form is
-   that body ([COMPLETENESS_PLAN.md], section 3.2, granularity forced by
-   eta). The derivation stores the body for the weak-head normal form of the
-   term; it is expanded along the lifted reduction. *)
+(** Build the eta body of a source at a product type. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.

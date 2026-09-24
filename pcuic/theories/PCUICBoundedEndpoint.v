@@ -1,33 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Endpoint typing bounded by a derivation size, and the collapse of the
-    [type_Cumul] steps of a typing derivation into a single conversion.
-
-    Conversion/PCUICCumulTyping.cumul_typing proves [CumulTypingStatement] by
-    induction on [cumulSpec0]. Three of its cases ([cumul_iota_rel],
-    [cumul_proj] and [cumul_Case]) have to invert a TYPING premise of the
-    rule, and every inversion of that kind ends up needing endpoint typing:
-    the assigned type and the type the head's declaration gives are related
-    by the derivation's [type_Cumul] steps, and using such a step to move a
-    term or a conversion needs its two ends typed. Assuming an unrestricted
-    [CumulTypingStatement] there closes a loop that type-checks and proves
-    nothing. What those cases may assume is [GapsBelow] of
-    PCUICOpenStatementsCore.v: endpoint typing at derivations strictly
-    smaller than the one being analysed, which is what
-    [PCUICCumulSize.typing_cumulSpec0_size_ind] hands out.
-
-    [cumul_step_collapse] is the workhorse. The [type_Cumul] steps of a
-    typing derivation are SUB-DERIVATIONS, so bounded endpoint typing types
-    both ends of each one, and sort coherence reindexes it at the sort the
-    caller works at. Collapsing the path step by step, as the derivation is
-    walked, is what avoids handing an undecorated [Chain] to a later stage:
-    recovering the sortings of such a chain after the fact is exactly what
-    needed unrestricted endpoint typing before.
-
-    Sort coherence is [PCUICTypeJoin.SortCoherence], which
-    Conversion/PCUICDeepTypeJoin.sort_coherence_deep proves from unary
-    normalization alone. It is a premise here rather than a use of
-    normalization, so that a caller with another proof of it may use these
-    results. *)
+(** Endpoint typing and cumulative conversion bounded by derivation size. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
@@ -37,23 +9,15 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICCumulSize PCUICOpenStatementsCore
   PCUICCumulTypingCore PCUICValidity PCUICValidityFull PCUICWfUniverses
   PCUICClosedTyp PCUICSortRelevance PCUICTypeJoin.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity
+  PCUICNormal PCUICDeepTypeJoin.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Implicit Types (cf : checker_flags).
 
-(** Endpoint typing, restricted to conversion derivations STRICTLY SMALLER
-    than a bound. It is stated here rather than in PCUICOpenStatementsCore.v,
-    the file that collects the development's open obligations, because it is
-    not one: it is the form in which a case of [cumul_typing] may legitimately
-    use the very theorem being proved. Consumers import it from here, so it is
-    still written once.
-
-    The bound is on [cumul_size], the measure of PCUICCumulSize.v that counts
-    the conversion premise of [type_Cumul] and so decreases across both
-    judgments. *)
+(** Use smaller conversion derivations as endpoint-typing induction hypotheses. *)
 Definition GapsBelow {cf} (Σ : global_env_ext) (n : nat) : Type :=
   forall Γ pb t u A (c : cumulSpec0 typing Σ Γ pb t u A),
     cumul_size c < n -> (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
@@ -75,7 +39,8 @@ Qed.
 
 Section Bounded.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-Context {n : nat} (gaps : GapsBelow Σ n) (hSorts : SortCoherence Σ).
+Context (hSorts : SortCoherence Σ).
+Context {n : nat} (gaps : GapsBelow Σ n).
 
 (** Two sorts of one type give a conversion between the sorts themselves,
     at the successor of the second. This is [cumul_Sort] with the two
@@ -133,6 +98,7 @@ End Bounded.
 
 Section Sorted.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context (hSorts : SortCoherence Σ).
 
 Lemma sconv_refl {Γ A s} : Σ ;;; Γ |- A : tSort s -> sconv Σ Γ A A s.
 Proof using Type.
@@ -147,9 +113,9 @@ Qed.
 
 (** Reindexing is where the two sortings pay off: the shared node carries one
     at each sort, so sort coherence compares them with no endpoint typing. *)
-Lemma sconv_reindex (hSorts : SortCoherence Σ) {Γ A B s s'} :
+Lemma sconv_reindex {Γ A B s s'} :
   sconv Σ Γ A B s -> Σ ;;; Γ |- A : tSort s' -> sconv Σ Γ A B s'.
-Proof using wfΣ.
+Proof using wfΣ hSorts.
   intros (hA & hB & c) hA'.
   pose proof (hsort := type_Sort Σ Γ s' (typing_wf_local hA')
                          (typing_wf_sort wfΣ hA')).
@@ -162,11 +128,11 @@ Proof using wfΣ.
              (Sort.super s') c hsort cs).
 Qed.
 
-Lemma sconv_trans (hSorts : SortCoherence Σ) {Γ A B C s s'} :
+Lemma sconv_trans {Γ A B C s s'} :
   sconv Σ Γ A B s -> sconv Σ Γ B C s' -> sconv Σ Γ A C s.
-Proof using wfΣ.
+Proof using wfΣ hSorts.
   intros h1 h2.
-  destruct (sconv_reindex hSorts h2 (sconv_right h1)) as (hB & hC & cBC).
+  destruct (sconv_reindex h2 (sconv_right h1)) as (hB & hC & cBC).
   refine (sconv_left h1, (hC, _)).
   exact (cumul_Trans typing Σ Γ Conv A B C (tSort s)
            (typing_closed_context (sconv_left h1)) (sconv_conv h1) cBC).

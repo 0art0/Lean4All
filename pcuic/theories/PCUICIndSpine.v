@@ -247,35 +247,9 @@ Definition telescope_chain_app {cf} (Σ : global_env_ext) : Type :=
     ∑ T1, arity_spine (Σ := Σ) Γ (it_mkProd_or_LetIn Δ C) [a] T1
           × Chain Σ Γ T1 (B {0 := a}).
 
-(** PCUICTelescopeChain.v reduces this to THREE facts about the conversion
-    relation alone, none of which mentions a telescope, a spine or a
-    declaration: injectivity of [tProd] along a chain, that a rigid codomain
-    does not chain-convert to a product, and that a [tLetIn] typed at a sort
-    has its body sorted.  Everything else the statement asks for, the typings
-    the two [arity_spine] binder constructors carry, the retyping of the
-    argument at the domain the telescope presents, the substitution of the
-    codomain relation and the [tLetIn] step, is discharged there. *)
+(** Reduce the telescope walk to conversion properties. *)
 
-(** The DECORATED form, and the one to prefer.  The two occurrences of [Chain]
-    become [typed_cumul_path], so the sorting of every step's target travels
-    with the relation instead of being recovered from it, which is what made
-    the undecorated form consume the specification's endpoint-typing theorem.
-    The decoration covers TARGETS only, so the telescope's own sorting is an
-    extra premise; every caller has it, the telescope being the declared type
-    the arguments are applied to.
-
-    [PCUICTelescopeChain.telescope_chain_app_sorted_of] proves this with no
-    endpoint typing and no normalization, from rigid-head no-confusion and the
-    decorated product injectivity [TypedProductPathInjectivity].
-
-    The RESULT is sorted too, which the undecorated form has no reason to say.
-    A client that applies several arguments in a row feeds this statement its
-    own previous result as the next telescope, so without that the next source
-    sorting would have to be recovered from the path, and recovering anything
-    about a path's SOURCE is exactly what endpoint typing is for. With it the
-    statement propagates, and
-    [PCUICConstructSpine.construct_app_arity_spine_sorted] walks a whole
-    constructor application on it. *)
+(** Use decorated paths to retain sorting at every conversion step. *)
 Definition telescope_chain_app_sorted {cf} (Σ : global_env_ext) : Type :=
   forall Γ Δ C na A B s0 s a,
     (rigid_concl C + (context_assumptions Δ <> 0)) ->
@@ -553,16 +527,7 @@ Definition ind_app_isType : Type :=
     Σ ;;; Γ |- c : mkApps (tInd ind u) args ->
     ∑ s, Σ ;;; Γ |- mkApps (tInd ind u) args : tSort s.
 
-(** The primitive form, at ONE instance.  Not a restatement of
-    [IndParamsStatement]: it carries a premise that statement does not, the
-    sort of [c]'s type, and it is stated at an instance because that is how the
-    [type_Proj] case of [typing_ind_env] can supply it.  That case hands over
-
-      [P Σ Γ c (mkApps (tInd p.(proj_ind) u) args)]
-
-    for the very [Γ], [u], [c] and [args] of its conclusion, so with [P] taken
-    to be [isType] the induction hypothesis IS this premise, at exactly this
-    instance and no other. *)
+(** The one-instance parameter lemma includes a sorting premise. *)
 Theorem ind_params_subslet_at (hsp : ind_app_arity_spine Σ)
   {Γ} {ind : inductive} {mdecl idecl u c args} :
   declared_inductive Σ ind mdecl idecl ->

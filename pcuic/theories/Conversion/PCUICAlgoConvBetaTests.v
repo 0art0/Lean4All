@@ -5,7 +5,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICTyping
   PCUICCumulativitySpec PCUICClosedTyp PCUICWeakeningTyp
   PCUICSortRelevance PCUICTelescopeChain PCUICAlgoConvBeta PCUICAlgoConvReduction PCUICAlgoConv
   PCUICAlgoConvInjectivity PCUICNormalInjectivity PCUICCumulTypingCore
-  PCUICNormalReduction PCUICNormal.
+  PCUICNormalReduction PCUICNormal PCUICNormalDet.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -83,17 +83,14 @@ Section CertifiedProductPaths.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ : context}
   {norm : DeepNormalizationIn Σ}.
 Context (hInj : DeepTypeCtorInjStatement Σ)
-  (hTest : IrrelevantCaseTestConsistent Σ)
   (gaps : CumulTypingStatement Σ).
-Let hUnique : TypeWhnfCertificateUnique Σ :=
-  type_whnf_certificate_unique_of_test_consistency hTest.
 
 (** Two changes of the lambda's assigned type, through a type that need not
     be a syntactic product. Each edge has its own sorting universe. The new
     certificate proof supplies product injectivity; raw-step soundness and
     contractum typing are not inputs. Certificate uniqueness is now derived
-    from local test consistency and environment well-formedness. Those
-    premises and the boundary debt remain explicit. *)
+    from environment well-formedness alone, so it is no longer a premise.
+    The boundary debt remains explicit. *)
 Example beta_through_two_certified_product_edges na0 A0 b B0 na A B Q a sQ sP :
   typing Σ Γ (tLambda na0 A0 b) (tProd na0 A0 B0) ->
   typing Σ Γ Q (tSort sQ) -> typing Σ Γ (tProd na A B) (tSort sP) ->
@@ -105,7 +102,7 @@ Example beta_through_two_certified_product_edges na0 A0 b B0 na A B Q a sQ sP :
 Proof.
   intros hf hQ hP cQ cP ha.
   eapply (beta_at_assigned_product_typed
-    (deep_typed_product_path_injectivity hInj hUnique gaps));
+    (deep_typed_product_path_injectivity hInj gaps));
     [exact hP| |exact ha].
   eapply type_Cumul; [|exact hP|exact cP].
   eapply type_Cumul; [exact hf|exact hQ|exact cQ].
