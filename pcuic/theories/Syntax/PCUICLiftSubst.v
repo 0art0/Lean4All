@@ -14,7 +14,7 @@ Derive Signature for Peano.le.
 
 Inductive assumption_context : context -> Prop :=
 | assumption_context_nil : assumption_context []
-| assumption_context_vass na t Γ : assumption_context Γ -> assumption_context (vass na t :: Γ).
+| assumption_context_vass na s t Γ : assumption_context Γ -> assumption_context (vass na s t :: Γ).
 
 Derive Signature for assumption_context.
 
@@ -113,14 +113,40 @@ Ltac nth_leb_simpl :=
   | _ => lia || congruence || solve [repeat (f_equal; try lia)]
   end.
 
+(** Two annotations are equal when their three terms are: the name and the two
+    sorts an annotation carries are moved by no term operation, so every
+    spine lemma comes down to this. *)
+Lemma app_annot_eq (a a' : app_annot) :
+  aa_name a = aa_name a' -> aa_sdom a = aa_sdom a' -> aa_scod a = aa_scod a' ->
+  aa_dom a = aa_dom a' -> aa_cod a = aa_cod a' -> aa_arg a = aa_arg a' -> a = a'.
+Proof.
+  destruct a, a'; cbn; intros -> -> -> -> -> ->; reflexivity.
+Qed.
+
+(** The three terms of an annotation sit at two different depths, the codomain
+    one binder deeper than the domain and the argument, so [cbn] is what turns
+    an equation between annotations into the three equations the induction
+    hypotheses of [on_annot] settle. *)
+Ltac annot_eq := apply app_annot_eq; cbn; try reflexivity.
+
+(** The codomain sits one binder deeper, so its goal speaks of [S (k + j)]
+    where the induction hypothesis speaks of [S k + j]; [Nat.add_succ_l] is
+    what lines the two up. *)
+Ltac annot_all X :=
+  destruct X as [hd [hc ha]]; annot_eq;
+  try solve [first [apply hd | apply hc | apply ha]; lia];
+  try solve [rw -!Nat.add_succ_l; first [apply hd | apply hc | apply ha]; lia];
+  try solve [auto].
+
 Lemma lift0_id : forall M k, lift 0 k M = M.
 Proof.
   intros M.
   elim M using term_forall_list_ind; simpl in |- *; intros; try easy ;
     try (try rw H; try rw H0 ; try rw H1 ; easy);
     try solve [(f_equal; auto; solve_all)].
-
-  now elim (leb k n).
+  1: now elim (leb k n).
+  all: f_equal; auto; solve_all.
+  all: annot_all X.
 Qed.
 
 Lemma map_lift0 l : map (lift0 0) l = l.
@@ -138,10 +164,9 @@ Proof.
   elim M using term_forall_list_ind;
     intros; simpl; autorewrite with map;
       try (rewrite -> H, ?H0, ?H1; auto); try (f_equal; auto; solve_all).
-
-  - elim (leb_spec k n); intros.
-  + elim (leb_spec i (n0 + n)); intros; lia.
-  + elim (leb_spec i n); intros; lia.
+  1: (elim (leb_spec k n); intros;
+      [elim (leb_spec i (n0 + n)); intros; lia | elim (leb_spec i n); intros; lia]).
+  all: annot_all X.
 Qed.
 
 Lemma simpl_lift0 : forall M n, lift0 (S n) M = lift0 1 (lift0 n M).
@@ -164,6 +189,13 @@ Proof.
   elim M using term_forall_list_ind;
     intros; simpl;
       f_equal; try solve [solve_all]; repeat nth_leb_simpl.
+  (* A projection's spine and a predicate's two spines: an annotation moves by
+     moving its three terms, at the two depths [map_annot_k] puts them. *)
+  2: (rw !map_map_compose; solve_all).
+  2: annot_all X.
+  destruct X as [ap [ai [ac rr]]].
+  rw /map_predicate_k /=; f_equal; rw ?map_map_compose; solve_all.
+  all: annot_all X.
 Qed.
 
 Lemma permute_lift0 :
@@ -192,6 +224,13 @@ Proof.
   intros M. induction M using term_forall_list_ind;
     intros; simpl; autorewrite with map;
       try solve [f_equal; auto; solve_all]; repeat nth_leb_simpl.
+  2: (f_equal; auto; solve_all; annot_all X).
+  destruct X as [ap [ai [ac rr]]].
+  f_equal; auto.
+  2: solve_all.
+  rw /map_predicate_k /=; f_equal.
+  3: (rw !Nat.add_0_r; apply rr; lia).
+  all: (solve_all; annot_all X).
 Qed.
 
 Lemma simpl_subst :
@@ -201,11 +240,14 @@ Proof.
   now rw Nat.add_0_r. lia.
 Qed.
 
+(** A spine is a list of ANNOTATIONS, so lifting it moves each annotation with
+    [map_annot_k]: the codomain of an application node lives under one binder
+    while its domain and its argument do not. *)
 Lemma lift_mkApps n k t l :
-  lift n k (mkApps t l) = mkApps (lift n k t) (map (lift n k) l).
+  lift n k (mkApps t l) = mkApps (lift n k t) (map (map_annot_k (lift n) k) l).
 Proof.
   revert n k t; induction l; intros n k t. auto.
-  simpl. rw (IHl n k (tApp t a)). reflexivity.
+  simpl. rw (IHl n k (mkApp a t)). reflexivity.
 Qed.
 
 Lemma commut_lift_subst_rec M N n p k :
@@ -213,9 +255,8 @@ Lemma commut_lift_subst_rec M N n p k :
 Proof.
   revert N n p k; elim M using term_forall_list_ind; intros; cbnr;
     f_equal; auto; solve_all; rw ?Nat.add_succ_r -?Nat.add_assoc; eauto with all.
-
-  - repeat nth_leb_simpl.
-    rewrite -> simpl_lift by easy. f_equal; lia.
+  2-4: annot_all X.
+  1: (repeat nth_leb_simpl; rewrite -> simpl_lift by easy; f_equal; lia).
 Qed.
 
 Lemma commut_lift_subst M N k :
@@ -230,10 +271,10 @@ Lemma distr_lift_subst_rec M N n p k :
 Proof.
   revert N n p k; elim M using term_forall_list_ind; intros; cbnr;
     f_equal; auto; solve_all.
-
-  - repeat nth_leb_simpl.
-    rw nth_error_map in e0. rw e in e0.
-    invs e0. now rw (permute_lift x n0 k p 0).
+  2-4: annot_all X.
+  repeat nth_leb_simpl.
+  rw nth_error_map in e0. rw e in e0.
+  invs e0. now rw (permute_lift x n0 k p 0).
 Qed.
 
 Lemma distr_lift_subst M N n k :
@@ -254,7 +295,7 @@ Proof.
 Qed.
 
 Lemma subst_mkApps u k t l :
-  subst u k (mkApps t l) = mkApps (subst u k t) (map (subst u k) l).
+  subst u k (mkApps t l) = mkApps (subst u k t) (map (map_annot_k (subst u) k) l).
 Proof.
   revert u k t; induction l; intros u k t; auto.
   intros. simpl mkApps at 1. simpl subst at 1 2.
@@ -262,7 +303,7 @@ Proof.
 Qed.
 
 Lemma subst1_mkApps u k t l :
-  subst1 u k (mkApps t l) = mkApps (subst1 u k t) (map (subst1 u k) l).
+  subst1 u k (mkApps t l) = mkApps (subst1 u k t) (map (map_annot_k (subst1 u) k) l).
 Proof.
   apply subst_mkApps.
 Qed.
@@ -279,6 +320,16 @@ Proof.
       rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def,
       ?length_map, ?Nat.add_assoc, ?map_predicate_map_predicate;
       try solve [f_equal; auto; solve_all].
+  3: (f_equal; auto; solve_all; annot_all X).
+  (* [f_equal] would descend into the branch maps and ask for the two mapped
+     FUNCTIONS to be equal, which they are not; [f_equal4] stops at the four
+     arguments of [tCase]. *)
+  2: (destruct X as [ap [ai [ac rr]]]; apply (f_equal4 tCase); auto;
+      [rw /map_predicate_k /=; f_equal | solve_all]).
+  4: (replace (#|pcontext p| + (p0 + n)) with (#|pcontext p| + p0 + n) by lia;
+      replace (#|pcontext p| + (p0 + #|N| + n)) with (#|pcontext p| + p0 + #|N| + n) by lia;
+      apply rr).
+  2-3: (rw !map_map_compose; solve_all; annot_all X).
 
   - unfold subst at 2.
     elim (leb_spec p n); intros.
@@ -318,8 +369,13 @@ Proof.
     simpl closed in *;
     unfold test_predicate_k, test_def, test_branch_k in *;
     try solve [simpl lift; simpl closed; f_equal; auto; rtoProp; solve_all]; try easy.
-  - rw lift_rel_lt; auto.
-    revert H. elim (Nat.ltb_spec n0 k); intros; try easy.
+  1: (rw lift_rel_lt; auto; revert H; elim (Nat.ltb_spec n0 k); intros; try easy).
+  (* A spine's closedness is [test_annot_k], which holds the codomain at [S k]. *)
+  2: (cbn in *; rtoProp; f_equal; auto; solve_all;
+      unfold test_annot_k in *; rtoProp; annot_all a).
+  cbn in *; rtoProp; destruct X as [ap [ai [ac rr]]]; apply (f_equal4 tCase); auto;
+    [rw /map_predicate_k /=; destruct p; cbn in *; f_equal; auto | solve_all];
+    solve_all; unfold test_annot_k in *; rtoProp; annot_all a.
 Qed.
 
 Lemma closed_upwards {k t} k' : closedn k t -> k' >= k -> closedn k' t.
@@ -329,15 +385,25 @@ Proof.
     autorewrite with map;
     simpl closed in *; unfold test_snd, test_def, test_predicate_k, test_branch_k in *;
       try solve [(try f_equal; simpl; repeat (rtoProp; solve_all); eauto)].
-
-  - elim (ltb_spec n k'); auto. intros.
-    apply ltb_lt in H. lia.
+  1: (elim (ltb_spec n k'); auto; intros; apply ltb_lt in H; lia).
+  2: (cbn in *; rtoProp; split;
+      [ solve_all; unfold test_annot_k in *; rtoProp; repeat split | eauto ]).
+  2-4: (destruct a as [hd [hc ha]]; first [eapply hd | eapply hc | eapply ha]; eauto; lia).
+  destruct X as [ap [ai [ac rr]]]; cbn in *; rtoProp; repeat split; auto;
+    try (eapply rr; eauto; lia);
+    solve_all; unfold test_annot_k in *; rtoProp; repeat split;
+    try (destruct a as [hd [hc ha]]; first [eapply hd | eapply hc | eapply ha]; eauto; lia);
+    try (eapply b; eauto; lia).
 Qed.
 
 Lemma subst_empty k a : subst [] k a = a.
 Proof.
   induction a in k |- * using term_forall_list_ind; simpl; try congruence;
     try solve [f_equal; eauto; solve_all].
+  3: (f_equal; auto; solve_all; annot_all X).
+  2: (destruct X as [ap [ai [ac rr]]]; apply (f_equal4 tCase); auto;
+      [rw /map_predicate_k /=; destruct p; cbn in *; f_equal; auto | solve_all];
+      solve_all; annot_all X).
 
   - elim (Nat.compare_spec k n); destruct (Nat.leb_spec k n); intros; try easy.
     subst. rw Nat.sub_diag. simpl. rw Nat.sub_0_r. reflexivity.
@@ -374,13 +440,13 @@ Proof.
     rw ?subst_mkApps; try change_Sk;
     try (f_equal; rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def,
                   ?length_map, ?map_predicate_map_predicate; eauto; solve_all).
-
-  - repeat nth_leb_simpl.
-    rw nth_error_map in e0. rw e in e0.
-    injection e0; intros <-.
-    rewrite -> permute_lift by auto.
-    rewrite <- (Nat.add_0_r #|l'|).
-    rewrite -> simpl_subst_rec, lift0_id; auto with wf; try lia.
+  2-4: annot_all X.
+  repeat nth_leb_simpl.
+  rw nth_error_map in e0. rw e in e0.
+  injection e0; intros <-.
+  rewrite -> permute_lift by auto.
+  rewrite <- (Nat.add_0_r #|l'|).
+  rewrite -> simpl_subst_rec, lift0_id; auto with wf; try lia.
 Qed.
 
 Lemma subst_app_simpl l l' k t :
@@ -390,9 +456,9 @@ Proof.
     rw ?subst_mkApps; try change_Sk;
     try (f_equal; rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def,
                   ?length_map, ?Nat.add_assoc, ?map_predicate_map_predicate; solve_all).
-
-  - repeat nth_leb_simpl.
-    rewrite -> Nat.add_comm, simpl_subst; eauto.
+  2-4: annot_all X.
+  repeat nth_leb_simpl.
+  rewrite -> Nat.add_comm, simpl_subst; eauto.
 Qed.
 
 Lemma subst_app_simpl' (l l' : list term) (k : nat) (t : term) n :
@@ -407,10 +473,10 @@ Proof.
 Qed.
 
 Lemma map_vass_map_def g l n k :
-  mapi (fun i d => vass (dname d) (lift0 i (dtype d)))
+  mapi (fun i d => vass (dname d) (dsort d) (lift0 i (dtype d)))
        (map (map_def (lift n k) g) l)
   = mapi (fun i d => map_decl (lift n (i + k)) d)
-         (mapi (fun i (d : def term) => vass (dname d) (lift0 i (dtype d))) l).
+         (mapi (fun i (d : def sort term) => vass (dname d) (dsort d) (lift0 i (dtype d))) l).
 Proof.
   rw mapi_mapi mapi_map. apply mapi_ext.
   intros. unfold map_decl, vass; simpl; f_equal.
@@ -418,9 +484,10 @@ Proof.
 Qed.
 
 Definition fix_context_gen k mfix :=
-  List.rev (mapi_rec (fun (i : nat) (d : def term) => vass (dname d) (lift0 i (dtype d))) mfix k).
+  List.rev (mapi_rec (fun (i : nat) (d : def sort term) =>
+    vass (dname d) (dsort d) (lift0 i (dtype d))) mfix k).
 
-Lemma lift_decl0 k d : map_decl (lift 0 k) d = d.
+Lemma lift_decl0 k (d : context_decl) : map_decl (lift 0 k) d = d.
 Proof.
   destruct d; destruct decl_body; unfold map_decl; simpl;
   f_equal; now rw ?lift0_id.
@@ -468,26 +535,39 @@ Proof.
   apply mapi_ext. intros. f_equal. rw List.length_rev. f_equal. lia.
 Qed.
 
-Lemma lift_it_mkProd_or_LetIn n k ctx t :
-  lift n k (it_mkProd_or_LetIn ctx t) =
-  it_mkProd_or_LetIn (lift_context n k ctx) (lift n (length ctx + k) t).
+(** Lifting leaves the sorts a context builder threads alone: they are sorts,
+    not terms, and no de Bruijn index reaches them. *)
+Lemma lift_it_mkProd_or_LetIn n k ctx s t :
+  lift n k (it_mkProd_or_LetIn ctx s t) =
+  it_mkProd_or_LetIn (lift_context n k ctx) s (lift n (length ctx + k) t).
 Proof.
-  induction ctx in n, k, t |- *; simpl; try congruence.
-  pose (lift_context_snoc n k ctx a). unfold snoc in e. rewrite -> e. clear e.
-  simpl. rewrite -> IHctx.
-  pose (lift_context_snoc n k ctx a).
-  now destruct a as [na [b|] ty].
+  induction ctx in n, k, s, t |- *; simpl; try congruence.
+  1: (rw /lift_context /fold_context_k /=; reflexivity).
+  rw lift_context_snoc0 /=; rw IHctx; now destruct a as [na [b|] ty sa].
 Qed.
 
-Lemma lift_it_mkLambda_or_LetIn n k ctx t :
-  lift n k (it_mkLambda_or_LetIn ctx t) =
-  it_mkLambda_or_LetIn (lift_context n k ctx) (lift n (length ctx + k) t).
+(** The fold carries the body's TYPE and that type's sort, so the induction
+    step goes through [it_mkLambda_or_LetIn_app] on a one-declaration prefix
+    rather than through [simpl]: a let declaration substitutes its body into
+    the type, and that step is [distr_lift_subst]. *)
+Lemma lift_it_mkLambda_or_LetIn n k ctx T s t :
+  lift n k (it_mkLambda_or_LetIn ctx T s t) =
+  it_mkLambda_or_LetIn (lift_context n k ctx) (lift n (length ctx + k) T) s
+    (lift n (length ctx + k) t).
 Proof.
-  induction ctx in n, k, t |- *; simpl; try congruence.
-  pose (lift_context_snoc n k ctx a). unfold snoc in e. rewrite -> e. clear e.
-  simpl. rewrite -> IHctx.
-  pose (lift_context_snoc n k ctx a).
-  now destruct a as [na [b|] ty].
+  induction ctx in n, k, T, s, t |- *; simpl; try congruence.
+  1: (rw /lift_context /fold_context_k /=; reflexivity).
+  rw lift_context_snoc0.
+  change (a :: ctx) with ([a] ++ ctx).
+  rw !it_mkLambda_or_LetIn_app.
+  rw IHctx.
+  unfold snoc.
+  change (lift_decl n (#|ctx| + k) a :: lift_context n k ctx)
+    with ([lift_decl n (#|ctx| + k) a] ++ lift_context n k ctx).
+  rw it_mkLambda_or_LetIn_app.
+  destruct a as [na [b|] ty sa]; cbn.
+  2: reflexivity.
+  f_equal. rw distr_lift_subst /= //.
 Qed.
 
 Lemma map_lift_lift n k l : map (fun x => lift0 n (lift0 k x)) l = map (lift0 (n + k)) l.
@@ -566,7 +646,7 @@ Hint Rewrite subst_context_length : subst wf.
 #[global]
 Hint Rewrite subst_context_snoc : subst.
 
-Lemma subst_decl0 k d : map_decl (subst [] k) d = d.
+Lemma subst_decl0 k (d : context_decl) : map_decl (subst [] k) d = d.
 Proof.
   destruct d; destruct decl_body;
     unfold subst_decl, map_decl; simpl in *;
@@ -792,14 +872,13 @@ Proof.
   now rw Nat.add_comm.
 Qed.
 
-Lemma subst_it_mkProd_or_LetIn n k ctx t :
-  subst n k (it_mkProd_or_LetIn ctx t) =
-  it_mkProd_or_LetIn (subst_context n k ctx) (subst n (length ctx + k) t).
+Lemma subst_it_mkProd_or_LetIn n k ctx s t :
+  subst n k (it_mkProd_or_LetIn ctx s t) =
+  it_mkProd_or_LetIn (subst_context n k ctx) s (subst n (length ctx + k) t).
 Proof.
-  induction ctx in n, k, t |- *; simpl; try congruence.
-  pose (subst_context_snoc n k ctx a). unfold snoc in e. rw e. clear e.
-  simpl. rewrite -> IHctx.
-  pose (subst_context_snoc n k ctx a). simpl. now destruct a as [na [b|] ty].
+  induction ctx in n, k, s, t |- *; simpl; try congruence.
+  1: (rw /subst_context /fold_context_k /=; reflexivity).
+  rw subst_context_snoc /=; rw IHctx; now destruct a as [na [b|] ty sa].
 Qed.
 
 Lemma map_subst_instance_to_extended_list_k u ctx k :
@@ -826,8 +905,8 @@ Proof.
   - simpl. apply IHc.
 Qed.
 
-Lemma it_mkProd_or_LetIn_inj ctx s ctx' s' :
-  it_mkProd_or_LetIn ctx (tSort s) = it_mkProd_or_LetIn ctx' (tSort s') ->
+Lemma it_mkProd_or_LetIn_inj ctx u s ctx' u' s' :
+  it_mkProd_or_LetIn ctx u (tSort s) = it_mkProd_or_LetIn ctx' u' (tSort s') ->
   ctx = ctx' /\ s = s'.
 Proof.
   move/(f_equal (destArity [])).
@@ -835,22 +914,41 @@ Proof.
   now rw !app_context_nil_l => [= -> ->].
 Qed.
 
-Lemma destArity_spec ctx T :
+(** [destArity] walks a chain of products and lets and keeps the DOMAIN sort
+    of each binder, in the declaration it builds.  It forgets the sort each
+    node records for its CODOMAIN, and [it_mkProd_or_LetIn] recomputes those
+    by folding [sort_of_prod_or_LetIn], so rebuilding the term needs them
+    back.  [sorted_arity t u] says exactly that they agree, with [u] the sort
+    of [t]; a well-typed arity satisfies it, since the sort a product records
+    for its codomain is the sort the codomain is typed at. *)
+Inductive sorted_arity : term -> sort -> Prop :=
+| sorted_arity_sort s : sorted_arity (tSort s) (Sort.super s)
+| sorted_arity_prod na sA sB A B :
+    sorted_arity B sB -> sorted_arity (tProd na sA sB A B) (Sort.sort_of_product sA sB)
+| sorted_arity_letin na sB b B t u :
+    sorted_arity t u -> sorted_arity (tLetIn na sB b B t (tSort u)) u.
+
+Derive Signature for sorted_arity.
+
+Lemma destArity_spec ctx T u :
+  sorted_arity T u ->
   match destArity ctx T with
-  | Some (ctx', s) => it_mkProd_or_LetIn ctx T = it_mkProd_or_LetIn ctx' (tSort s)
+  | Some (ctx', s) => it_mkProd_or_LetIn ctx u T = it_mkProd_or_LetIn ctx' (Sort.super s) (tSort s)
   | None => True
   end.
 Proof.
-  induction T in ctx |- *; simpl; try easy.
-  - specialize (IHT2 (ctx,, vass na T1)). now destruct destArity.
-  - specialize (IHT3 (ctx,, vdef na T1 T2)). now destruct destArity.
+  induction 1 in ctx |- *; simpl; try easy.
+  - specialize (IHsorted_arity (ctx,, vass na sA A)). now destruct destArity.
+  - specialize (IHsorted_arity (ctx,, vdef na sB b B)). now destruct destArity.
 Qed.
 
-Lemma destArity_spec_Some ctx T ctx' s :
+Lemma destArity_spec_Some ctx T u ctx' s :
+  sorted_arity T u ->
   destArity ctx T = Some (ctx', s)
-  -> it_mkProd_or_LetIn ctx T = it_mkProd_or_LetIn ctx' (tSort s).
+  -> it_mkProd_or_LetIn ctx u T = it_mkProd_or_LetIn ctx' (Sort.super s) (tSort s).
 Proof.
-  pose proof (destArity_spec ctx T) as H.
+  intros sa.
+  pose proof (destArity_spec ctx T u sa) as H.
   intro e; now rw e in H.
 Qed.
 

@@ -103,6 +103,25 @@ The open question in all of this is `ind_type_sort`: it duplicates data that
 body to `arities_context` and compute the sort there. The field was chosen
 because `arities_context` has 105 uses that would otherwise all change.
 
+*Inverting `destArity` needs the codomain sorts back.* `destArity` walks a
+chain of products and lets and keeps each binder's DOMAIN sort, in the
+declaration it builds; it forgets the sort each node records for its
+CODOMAIN. `it_mkProd_or_LetIn` recomputes those sorts by folding
+`sort_of_prod_or_LetIn`, so `destArity_spec`, which rebuilt a term out of what
+`destArity` returned, is not true as it stood: a `tProd` whose recorded
+codomain sort is not the computed one refutes it.
+[`PCUICLiftSubst.v`](pcuic/theories/Syntax/PCUICLiftSubst.v) therefore states
+it under `sorted_arity T u`, an inductive predicate saying that the sorts a
+chain records are the ones the fold puts back, with `u` the sort of `T`; the
+rebuilt term is then `it_mkProd_or_LetIn ctx' (Sort.super s) (tSort s)`. A
+well-typed arity satisfies the predicate, since the sort a product records for
+its codomain is the sort its codomain is typed at, and that proof belongs with
+typing rather than here. What is open is whether every consumer of
+`destArity_spec` can supply `sorted_arity` at the point of use. The
+alternative is to make `destArity` check the recorded sorts as it walks and
+fail when they disagree, which turns a purely syntactic function into one that
+tests sorts for equality.
+
 **2026-09-23: Property 1 is assumed in its SORTED form. Needs a ruling.**
 [`PCUICSortedInjectivity.v`](pcuic/theories/PCUICSortedInjectivity.v) states
 `SortedTypeCtorInjStatement`. Its premises are those of
