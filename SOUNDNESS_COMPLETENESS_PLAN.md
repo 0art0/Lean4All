@@ -287,16 +287,18 @@ them.
 `PCUICAst.v` carries the spike's syntax change, with `destArity`, the
 annotation operations and the `PCUICTerm` instantiation ported on top of it.
 
-The first twenty files of `pcuic` compile: `PCUICAst.v`, `PCUICMonadAst.v`,
-the six files of `utils`, `Syntax/PCUICCases.v`, `Syntax/PCUICInduction.v`,
-`Syntax/PCUICDepth.v`, `Syntax/PCUICReflect.v`, `Syntax/PCUICLiftSubst.v`,
-`PCUICEquality.v`, `Syntax/PCUICPosition.v`, `Syntax/PCUICUnivSubst.v`,
-`Syntax/PCUICViews.v`, `PCUICSigmaCalculus.v`, `Syntax/PCUICTactics.v` (that
-one needed no change at all) and `Syntax/PCUICClosed.v`. The rest, about 140
-files, is not started, and `mkApps` is where its size is: 1657 occurrences in
-100 files, against 426 of `tApp` in 72. `Syntax/PCUICOnFreeVars.v`,
-`Syntax/PCUICRenameDef.v`, `Syntax/PCUICInstDef.v`,
-`Syntax/PCUICNamelessDef.v` and the tail of `PCUICContextSubst.v` are next.
+The first twenty-two files of `pcuic` compile: `PCUICAst.v`,
+`PCUICMonadAst.v`, the six files of `utils`, `Syntax/PCUICCases.v`,
+`Syntax/PCUICInduction.v`, `Syntax/PCUICDepth.v`, `Syntax/PCUICReflect.v`,
+`Syntax/PCUICLiftSubst.v`, `PCUICEquality.v`, `Syntax/PCUICPosition.v`,
+`Syntax/PCUICUnivSubst.v`, `Syntax/PCUICViews.v`, `PCUICSigmaCalculus.v`,
+`Syntax/PCUICTactics.v` (that one needed no change at all),
+`Syntax/PCUICClosed.v`, `PCUICContextSubst.v` and
+`Syntax/PCUICOnFreeVars.v`. The rest, about 138 files, is not started, and
+`mkApps` is where its size is: 1657 occurrences in 100 files, against 426 of
+`tApp` in 72. `Syntax/PCUICRenameDef.v`, `Syntax/PCUICInstDef.v` and
+`Syntax/PCUICNamelessDef.v` all import `PCUICTyping.v`, so the Syntax layer
+now waits on the typing rules rather than on the syntax.
 
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not
@@ -412,6 +414,16 @@ and the argument. The same `S k` appears six times over in each induction on
 terms, once for each field an annotated node puts under a binder: a product's
 codomain, a lambda's codomain and body, a let's body and its type, and an
 application's codomain.
+
+`Syntax/PCUICOnFreeVars.v` is the free-variable predicate, and it shows the
+same shape as the closedness one at a different index: `on_free_vars` tests an
+annotation's codomain at `shiftnP 1` and its domain and argument at the ambient
+predicate, exactly as `test_annot_k` tests the codomain one binder down. The
+named form `on_free_vars_annot` is definitionally what the fixpoint inlines, so
+lemmas may be stated with either. `term_on_free_vars_ind`, the hand-written
+induction principle that mirrors the fixpoint, gains an `on_annot_pred` case
+for each spine, which is the induction hypothesis for the three terms of one
+annotation with the codomain one binder in.
 
 Two shapes recur in what is done so far and are worth expecting. Where a proof
 recursed on the function of an application it now recurses on the SIXTH

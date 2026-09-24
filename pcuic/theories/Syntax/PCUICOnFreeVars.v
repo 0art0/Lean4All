@@ -69,27 +69,56 @@ Proof.
   repeat nat_compare_specs => //.
 Qed.
 
+(** An annotated node puts exactly one of its terms under a binder: an
+    application's and a lambda's CODOMAIN, a let's body and the type of that
+    body.  An annotation, being an application node's worth of data, therefore
+    tests its codomain at [shiftnP 1] and its domain and argument at [p]. *)
 Fixpoint on_free_vars (p : nat -> bool) (t : term) : bool :=
   match t with
   | tRel i => p i
   | tEvar ev args => List.forallb (on_free_vars p) args
-  | tLambda _ T M | tProd _ T M => on_free_vars p T && on_free_vars (shiftnP 1 p) M
-  | tApp u v => on_free_vars p u && on_free_vars p v
-  | tLetIn na b t b' => [&& on_free_vars p b, on_free_vars p t & on_free_vars (shiftnP 1 p) b']
+  | tProd _ _ _ T M => on_free_vars p T && on_free_vars (shiftnP 1 p) M
+  | tLambda _ _ _ T C M =>
+    [&& on_free_vars p T, on_free_vars (shiftnP 1 p) C & on_free_vars (shiftnP 1 p) M]
+  | tApp _ _ _ A B u v =>
+    [&& on_free_vars p A, on_free_vars (shiftnP 1 p) B, on_free_vars p u
+      & on_free_vars p v]
+  | tLetIn na _ b t b' T =>
+    [&& on_free_vars p b, on_free_vars p t, on_free_vars (shiftnP 1 p) b'
+      & on_free_vars (shiftnP 1 p) T]
   | tCase ind pred c brs =>
-    [&& forallb (on_free_vars p) pred.(pparams) && forallb (on_free_vars p) pred.(pindices),
+    [&& forallb (fun a => [&& on_free_vars p a.(aa_dom),
+                              on_free_vars (shiftnP 1 p) a.(aa_cod)
+                            & on_free_vars p a.(aa_arg)]) pred.(pparams) &&
+        forallb (fun a => [&& on_free_vars p a.(aa_dom),
+                              on_free_vars (shiftnP 1 p) a.(aa_cod)
+                            & on_free_vars p a.(aa_arg)]) pred.(pindices),
       on_free_vars (shiftnP #|pred.(pcontext)| p) pred.(preturn),
       test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pred.(pparams)| pred.(pcontext),
       on_free_vars p c &
       forallb (fun br =>
         test_context_k (fun k => on_free_vars (closedP k xpredT)) #|pred.(pparams)| br.(bcontext) &&
         on_free_vars (shiftnP #|br.(bcontext)| p) br.(bbody)) brs]
-  | tProj _ c => on_free_vars p c
+  | tProj _ _ pars _ c =>
+    forallb (fun a => [&& on_free_vars p a.(aa_dom),
+                          on_free_vars (shiftnP 1 p) a.(aa_cod)
+                        & on_free_vars p a.(aa_arg)]) pars && on_free_vars p c
   | tFix mfix idx | tCoFix mfix idx =>
     List.forallb (test_def (on_free_vars p) (on_free_vars (shiftnP #|mfix| p))) mfix
   | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ => true
   | tPrim pr => test_prim (on_free_vars p) pr
   end.
+
+(** The same test, named, for the spines that occur outside a node. *)
+Definition on_free_vars_annot (p : nat -> bool) (a : app_annot) : bool :=
+  [&& on_free_vars p a.(aa_dom), on_free_vars (shiftnP 1 p) a.(aa_cod)
+    & on_free_vars p a.(aa_arg)].
+
+Lemma on_free_vars_annot_spec p a :
+  on_free_vars_annot p a =
+  [&& on_free_vars p a.(aa_dom), on_free_vars (shiftnP 1 p) a.(aa_cod)
+    & on_free_vars p a.(aa_arg)].
+Proof. reflexivity. Qed.
 
 Lemma on_free_vars_ext (p q : nat -> bool) t :
   p ≐1 q ->
@@ -99,18 +128,26 @@ Proof.
   induction t using PCUICInduction.term_forall_list_ind; simpl => //; intros;
     unfold test_def;
     rw ?forallb_map; try eapply All_forallb_eq_forallb; tea; eauto 2.
-  all: try now rw (IHt1 p q) // ?(IHt2 (shiftnP 1 p) (shiftnP 1 q)) // H.
-  - now rw (IHt1 p q) // ?(IHt2 p q) // (IHt3 (shiftnP 1 p) (shiftnP 1 q)) // H.
-  - rw (IHt1 p q) // (IHt2 p q) //.
+  (* Each binder node has exactly one field under its binder, and the
+     predicate there is [shiftnP 1]. *)
+  1-4: (repeat (match goal with
+        | ih : forall p q, p ≐1 q -> on_free_vars p ?u = on_free_vars q ?u
+          |- on_free_vars _ ?u = on_free_vars _ ?u => apply ih; (assumption || now rw H)
+        | |- _ && _ = _ && _ => f_equal
+        end)).
   - destruct X as [hpars [hinds [? hret]]]. red in X0.
     f_equal.
-    * f_equal; eapply All_forallb_eq_forallb; tea; solve_all.
+    * f_equal; (eapply All_forallb_eq_forallb; tea; intros x [hd [hc ha]];
+        f_equal; [now apply hd|f_equal; [apply hc; now rw H|now apply ha]]).
     * f_equal; [eapply hret; rw H //|].
       f_equal.
       f_equal; [eapply IHt; rw H //|].
         eapply All_forallb_eq_forallb; tea. intros.
         destruct X.
         f_equal. eapply e; rw H //.
+  - f_equal; [|now apply IHt].
+    eapply All_forallb_eq_forallb; tea; intros x [hd [hc ha]];
+      f_equal; [now apply hd|f_equal; [apply hc; now rw H|now apply ha]].
   - simpl; intuition auto. f_equal; eauto 2.
     eapply b; rw H //.
   - simpl; intuition auto. f_equal; eauto 2.
@@ -174,7 +211,10 @@ Proof.
   intros Himpl onf. revert onf Himpl.
   revert t p q.
   induction t using PCUICInduction.term_forall_list_ind; simpl => //; solve_all.
-  all:unfold test_def in *; rtoProp; now (eauto using shiftnP_impl with all).
+  all: try (unfold test_def in *; rtoProp; now (eauto using shiftnP_impl with all)).
+  (* What is left is an annotation's three terms, the codomain one binder in. *)
+  all: (destruct a as [hd [hc ha]];
+        first [ now eapply hd | now eapply hc; eauto using shiftnP_impl | now eapply ha ]).
 Qed.
 
 Lemma closedP_on_free_vars {n t} : closedn n t = on_free_vars (closedP n xpredT) t.
@@ -185,15 +225,27 @@ Proof.
   all:try (rtoProp; now rw ?H ?H0 ?H1 ?andb_assoc).
   - rw /closedP /=. now nat_compare_specs.
   - solve_all.
-  - destruct X. rtoProp. rw /test_predicate_k /= !andb_assoc.
+  - rtoProp. rw ?H ?H0 ?H1 ?H2 ?andb_assoc //.
+  - rtoProp. rw ?H ?H0 ?H1 ?H2 ?andb_assoc //.
+  - destruct X as (hpar & hind & hctx & hret). rtoProp.
+    rw /test_predicate_k /= !andb_assoc.
     rw H /=. f_equal. 2:solve_all.
-    * destruct p0 as [hi [hc hr]]. f_equal.
+    * f_equal.
       rw -!andb_assoc.
-      f_equal; [solve_all|]. f_equal; [solve_all|].
-      rw andb_comm. f_equal; solve_all.
+      f_equal.
+      + solve_all. destruct X as [hd [hc ha]]. unfold test_annot_k.
+        rw hd ha /=. rw hc shiftnP_closedP shiftnP_xpredT //. now rw -andb_assoc.
+      + f_equal.
+        ++ solve_all. destruct X as [hd [hc ha]]. unfold test_annot_k.
+           rw hd ha /=. rw hc shiftnP_closedP shiftnP_xpredT //. now rw -andb_assoc.
+        ++ rw andb_comm. f_equal; solve_all.
+           rw hret shiftnP_closedP shiftnP_xpredT Nat.add_comm //.
     * rw /test_branch_k. f_equal; solve_all.
       match goal with h : forall n, closedn _ (bbody _) = _ |- _ => rw h end.
       now rw shiftnP_closedP shiftnP_xpredT.
+  - f_equal; [|now apply H].
+    solve_all. destruct X0 as [hd [hc ha]]. unfold test_annot_k.
+    rw hd ha /=. rw hc shiftnP_closedP shiftnP_xpredT. now rw -andb_assoc.
   - unfold test_def. solve_all.
     rw shiftnP_closedP shiftnP_xpredT.
     now len in b.
@@ -229,13 +281,21 @@ Proof.
   apply: term_forall_list_ind; simpl => //; intros.
   all:try (rtoProp; now rw -?IHt1 -?IHt2 -?IHt3).
   - rw forallb_map. eapply All_forallb_eq_forallb; eauto.
-  - repeat (solve_all; f_equal).
+  - rw !forallb_map /=; len.
+    destruct X as (hpar & hind & hctx & hret).
+    f_equal; [f_equal|].
+    1-2: (eapply All_forallb_eq_forallb; tea; intros x [hd [hc ha]]; now rw hd hc ha).
+    rw hret H. f_equal. f_equal.
+    f_equal. red in X0.
+    eapply All_forallb_eq_forallb; tea; intros x [hx hb]. now rw hb.
+  - rw forallb_map. f_equal; [|now apply H].
+    eapply All_forallb_eq_forallb; tea; intros x [hd [hc ha]]; now rw hd hc ha.
   - unfold test_def. solve_all.
   - unfold test_def; solve_all.
   - solve_all.
 Qed.
 
-Definition on_free_vars_decl P d :=
+Definition on_free_vars_decl P (d : context_decl) :=
   test_decl (on_free_vars P) d.
 
 #[global]
@@ -246,7 +306,7 @@ Proof. rw /on_free_vars_decl => f g Hfg x y <-. now rw Hfg. Qed.
 Instance on_free_vars_decl_proper_pointwise : Proper (`≐1` ==> `≐1`) on_free_vars_decl.
 Proof. rw /on_free_vars_decl => f g Hfg x. now rw Hfg. Qed.
 
-Definition on_free_vars_ctx P ctx :=
+Definition on_free_vars_ctx P (ctx : context) :=
   alli (fun k => (on_free_vars_decl (shiftnP k P))) 0 (List.rev ctx).
 
 #[global]
@@ -369,11 +429,17 @@ Proof.
   - rename n0 into i. rw /strengthenP.
     repeat nat_compare_specs => //.
     lia_f_equal.
-  - rtoProp; solve_all. len; rw !shiftnP_strengthenP b IHt.
-    f_equal; [f_equal; solve_all|]. f_equal. f_equal. f_equal.
-    solve_all.
-    f_equal; solve_all.
-    len. now rw !shiftnP_strengthenP.
+  - now rw ?shiftnP_strengthenP ?IHt1 ?IHt2 ?IHt3 ?IHt4.
+  - rtoProp; solve_all. len.
+    f_equal; [f_equal|].
+    1-2: (eapply All_forallb_eq_forallb; tea; intros x [hd [hc ha]];
+          rw shiftnP_strengthenP hd hc ha //).
+    rw shiftnP_strengthenP b IHt. f_equal. f_equal. f_equal.
+    eapply All_forallb_eq_forallb; tea; intros x [hx hb].
+    len. rw shiftnP_strengthenP hb //.
+  - f_equal; [|now apply IHt].
+    eapply All_forallb_eq_forallb; tea; intros x [hd [hc ha]];
+      rw shiftnP_strengthenP hd hc ha //.
   - unfold test_def in *. simpl; intros ? [].
     len; rw shiftnP_strengthenP. f_equal; eauto.
   - unfold test_def in *. simpl; intros ? [].
@@ -409,7 +475,7 @@ Proof.
   revert t p k.
   induction t using PCUICInduction.term_forall_list_ind; simpl => //; intros;
     simpl.
-  all:try (rtoProp; rw ?shiftnP_substP; now rw ?IHt1 ?IHt2 ?IHt3);
+  all:try (rtoProp; rw ?shiftnP_substP; now rw ?IHt1 ?IHt2 ?IHt3 ?IHt4);
   try solve [solve_all].
   - intros. destruct (Nat.leb_spec k n).
     * destruct nth_error eqn:eq.
@@ -429,9 +495,14 @@ Proof.
         now rw H0.
     * simpl. rw /substP /strengthenP /=.
       rw H0. now nat_compare_specs.
-  - rtoProp. destruct X. solve_all.
-    * len. rw shiftnP_substP. solve_all.
-    * len. rw shiftnP_substP; solve_all.
+  - rtoProp. destruct X as (hpar & hind & hctx & hret). solve_all.
+    1-6: (destruct a as [hd [hc ha]];
+          first [ now apply hd | rw shiftnP_substP; now apply hc | now apply ha ]).
+    * len. rw shiftnP_substP. now apply hret.
+    * len. rw shiftnP_substP. now apply b0.
+  - rtoProp. solve_all.
+    all: (destruct a as [hd [hc ha]];
+          first [ now apply hd | rw shiftnP_substP; now apply hc | now apply ha ]).
   - unfold test_def in *; red in X; solve_all.
     rtoProp. rw shiftnP_substP; len. solve_all.
   - unfold test_def in *; solve_all. rtoProp.
@@ -574,11 +645,12 @@ Proof.
 Qed.
 
 Lemma on_free_vars_mkApps p f args :
-  on_free_vars p (mkApps f args) = on_free_vars p f && forallb (on_free_vars p) args.
+  on_free_vars p (mkApps f args) =
+  on_free_vars p f && forallb (on_free_vars_annot p) args.
 Proof.
   induction args in f |- * => /=.
   - now rw andb_true_r.
-  - now rw IHargs /= andb_assoc.
+  - rw IHargs /= /on_free_vars_annot /=. ring.
 Qed.
 
 Lemma extended_subst_shiftn p ctx n k :
@@ -621,23 +693,23 @@ Qed.
 Definition occ_betweenP k n :=
   fun i => (k <=? i) && (i <? k + n).
 
-Lemma on_free_vars_decl_all_term P d s :
-  on_free_vars_decl P d = on_free_vars P (mkProd_or_LetIn d (tSort s)).
+Lemma on_free_vars_decl_all_term P (d : context_decl) s :
+  on_free_vars_decl P d = on_free_vars P (mkProd_or_LetIn d s (tSort s)).
 Proof.
   rw /on_free_vars_decl /= /test_decl.
-  destruct d as [na [b|] ty] => /= //; now rw andb_true_r.
+  destruct d as [na [b|] ty ds] => /= //; now rw ?andb_true_r.
 Qed.
 
-Lemma on_free_vars_mkProd_or_LetIn P d t :
-  on_free_vars P (mkProd_or_LetIn d t) =
+Lemma on_free_vars_mkProd_or_LetIn P (d : context_decl) s t :
+  on_free_vars P (mkProd_or_LetIn d s t) =
   on_free_vars_decl P d && on_free_vars (shiftnP 1 P) t.
 Proof.
-  destruct d as [na [b|] ty]; rw /mkProd_or_LetIn /on_free_vars_decl /test_decl /=
+  destruct d as [na [b|] ty ds]; rw /mkProd_or_LetIn /on_free_vars_decl /test_decl /=
     ?andb_assoc /foroptb /=; try bool_congr.
 Qed.
 
-Lemma on_free_vars_ctx_all_term P ctx s :
-  on_free_vars_ctx P ctx = on_free_vars P (it_mkProd_or_LetIn ctx (tSort s)).
+Lemma on_free_vars_ctx_all_term P (ctx : context) s :
+  on_free_vars_ctx P ctx = on_free_vars P (it_mkProd_or_LetIn ctx s (tSort s)).
 Proof.
   rw /on_free_vars_ctx.
   rw -{2}[P](shiftnP0 P).
@@ -648,7 +720,7 @@ Proof.
   now rw shiftnP_add.
 Qed.
 
-Definition on_free_vars_ctx_k P n ctx :=
+Definition on_free_vars_ctx_k P n (ctx : context) :=
   alli (fun k => (on_free_vars_decl (shiftnP k P))) n (List.rev ctx).
 
 Definition predA {A} (p q : pred A) : simpl_pred A :=
@@ -971,8 +1043,8 @@ Proof.
   rw /closedP /xpredT. auto.
 Qed.
 
-Lemma on_free_vars_ctx_on_ctx_free_vars {P Γ} :
-  on_ctx_free_vars (PCUICOnFreeVars.shiftnP #|Γ| P) Γ =
+Lemma on_free_vars_ctx_on_ctx_free_vars {P} {Γ : context} :
+  on_ctx_free_vars (shiftnP #|Γ| P) Γ =
   on_free_vars_ctx P Γ.
 Proof.
   induction Γ => /= //.
@@ -1003,7 +1075,7 @@ Proof.
 Qed.
 
 Lemma on_free_vars_fix_context P mfix :
-  All (fun x : def term =>
+  All (fun x : def Sort.t term =>
       test_def (on_free_vars P) (on_free_vars (shiftnP #|mfix| P)) x)
       mfix ->
   on_free_vars_ctx P (fix_context mfix).
@@ -1052,7 +1124,7 @@ Lemma on_free_vars_case_predicate_context {cf} {Σ} {wfΣ : wf Σ} {P ci mdecl i
    apply andb_true_iff. split.
    - rewrite -/(on_free_vars_ctx P _).
      rewrite (on_free_vars_ctx_all_term _ _ Sort.type0).
-     rewrite -(subst_it_mkProd_or_LetIn _ _ _ (tSort _)).
+     rewrite -(subst_it_mkProd_or_LetIn _ _ _ _ (tSort _)).
      apply on_free_vars_subst.
      { rewrite forallb_rev => //. }
      rewrite -on_free_vars_ctx_all_term.
@@ -1093,7 +1165,7 @@ Lemma on_free_vars_case_predicate_context {cf} {Σ} {wfΣ : wf Σ} {P ci mdecl i
    intros brctx decli wfp wfb havp.
    rewrite /brctx /case_branch_context /case_branch_context_gen.
    rewrite (on_free_vars_ctx_all_term _ _ Sort.type0).
-   rewrite -(subst_it_mkProd_or_LetIn _ _ _ (tSort _)).
+   rewrite -(subst_it_mkProd_or_LetIn _ _ _ _ (tSort _)).
    apply on_free_vars_subst => //.
    { rewrite forallb_rev //. }
    rewrite -(expand_lets_it_mkProd_or_LetIn _ _ 0 (tSort _)).
@@ -1103,7 +1175,7 @@ Lemma on_free_vars_case_predicate_context {cf} {Σ} {wfΣ : wf Σ} {P ci mdecl i
    * eapply closed_ctx_on_free_vars.
      rewrite closedn_subst_instance_context.
      apply (declared_inductive_closed_params decli).
-   * rewrite -(subst_it_mkProd_or_LetIn _ _ _ (tSort _)).
+   * rewrite -(subst_it_mkProd_or_LetIn _ _ _ _ (tSort _)).
      eapply on_free_vars_impl; cycle 1.
      + eapply (on_free_vars_subst_gen _ P).
        { eapply on_free_vars_terms_inds. }
@@ -1130,7 +1202,7 @@ Proof.
   rw /inst_case_context.
   rw test_context_k_eq.
   rw (on_free_vars_ctx_all_term _ _ Sort.type0).
-  rw -(subst_it_mkProd_or_LetIn _ _ _ (tSort _)).
+  rw -(subst_it_mkProd_or_LetIn _ _ _ _ (tSort _)).
   intros a.
   apply on_free_vars_subst => //.
   { rw forallb_rev //. }
@@ -1203,16 +1275,16 @@ Ltac inv_on_free_vars ::= inv_on_free_vars_orig.
 
 Abbreviation byfvs := (ltac:(cbn; eauto with fvs)) (only parsing).
 
-Lemma on_free_vars_vass {P na t} :
+Lemma on_free_vars_vass {P na s t} :
   on_free_vars P t ->
-  on_free_vars_decl P (vass na t).
+  on_free_vars_decl P (vass na s t).
 Proof.
   rw /on_free_vars_decl /= /test_decl /=. rtoProp; tauto.
 Qed.
 
-Lemma on_free_vars_vdef {P na b t} :
+Lemma on_free_vars_vdef {P na s b t} :
   on_free_vars P b -> on_free_vars P t ->
-  on_free_vars_decl P (vdef na b t).
+  on_free_vars_decl P (vdef na s b t).
 Proof.
   rw /on_free_vars_decl /= /test_decl /=. rtoProp; tauto.
 Qed.
@@ -1244,7 +1316,7 @@ Lemma on_free_vars_ctx_subst_context P s k ctx :
 Proof.
   intros onctx ons.
   rw (on_free_vars_ctx_all_term _ _ Sort.type0).
-  rw -(subst_it_mkProd_or_LetIn _ _ _ (tSort _)).
+  rw -(subst_it_mkProd_or_LetIn _ _ _ _ (tSort _)).
   eapply on_free_vars_impl; revgoals.
   - eapply on_free_vars_subst_gen => //; tea.
     rw -on_free_vars_ctx_all_term //. exact onctx.
@@ -1265,7 +1337,7 @@ Lemma on_free_vars_ctx_lift_context p k n ctx :
   on_free_vars_ctx (strengthenP k n p) (lift_context n k ctx).
 Proof.
   rw !(on_free_vars_ctx_all_term _ _ Sort.type0).
-  rw -(lift_it_mkProd_or_LetIn _ _ _ (tSort _)).
+  rw -(lift_it_mkProd_or_LetIn _ _ _ _ (tSort _)).
   rw on_free_vars_lift => //.
 Qed.
 
@@ -1340,6 +1412,13 @@ Proof.
 Qed.
 
 
+(** The induction principle below walks an annotation exactly as
+    [on_free_vars] tests one: the codomain under one binder, the domain and the
+    argument at the ambient predicate. *)
+Definition on_annot_pred (P : (nat -> bool) -> term -> Type) (p : nat -> bool)
+    (a : app_annot) :=
+  P p a.(aa_dom) × P (shiftnP 1 p) a.(aa_cod) × P p a.(aa_arg).
+
 Lemma term_on_free_vars_ind :
   forall (P : (nat -> bool) -> term -> Type),
     (forall (p : nat -> bool) (i : nat), p i -> P p (tRel i)) ->
@@ -1349,32 +1428,36 @@ Lemma term_on_free_vars_ind :
       All (P p) l ->
       P p (tEvar id l)) ->
     (forall p s, P p (tSort s)) ->
-    (forall p (na : aname) (t : term) dom codom,
+    (forall p (na : aname) sA sB dom codom,
       on_free_vars p dom ->
       P p dom ->
       on_free_vars (shiftnP 1 p) codom ->
       P (shiftnP 1 p) codom ->
-      P p (tProd na dom codom)) ->
-    (forall p (na : aname) (ty : term) (body : term),
+      P p (tProd na sA sB dom codom)) ->
+    (forall p (na : aname) sA sB (ty : term) (cod : term) (body : term),
       on_free_vars p ty -> P p ty ->
+      on_free_vars (shiftnP 1 p) cod -> P (shiftnP 1 p) cod ->
       on_free_vars (shiftnP 1 p) body -> P (shiftnP 1 p) body ->
-      P p (tLambda na ty body)) ->
-    (forall p (na : aname) (def : term) (ty : term) body,
+      P p (tLambda na sA sB ty cod body)) ->
+    (forall p (na : aname) sB (def : term) (ty : term) body T,
       on_free_vars p def -> P p def ->
       on_free_vars p ty -> P p ty ->
       on_free_vars (shiftnP 1 p) body -> P (shiftnP 1 p) body ->
-      P p (tLetIn na def ty body)) ->
-    (forall p (t u : term),
+      on_free_vars (shiftnP 1 p) T -> P (shiftnP 1 p) T ->
+      P p (tLetIn na sB def ty body T)) ->
+    (forall p (na : aname) sA sB (A B t u : term),
+      on_free_vars p A -> P p A ->
+      on_free_vars (shiftnP 1 p) B -> P (shiftnP 1 p) B ->
       on_free_vars p t -> P p t ->
-      on_free_vars p u -> P p u -> P p (tApp t u)) ->
+      on_free_vars p u -> P p u -> P p (tApp na sA sB A B t u)) ->
     (forall p s (u : Instance.t), P p (tConst s u)) ->
     (forall p (i : inductive) (u : Instance.t), P p (tInd i u)) ->
     (forall p (i : inductive) (c : nat) (u : Instance.t), P p (tConstruct i c u)) ->
     (forall p (ci : case_info) (pred : predicate term) discr brs,
-      All (on_free_vars p) pred.(pparams) ->
-      All (P p) pred.(pparams) ->
-      All (on_free_vars p) pred.(pindices) ->
-      All (P p) pred.(pindices) ->
+      All (on_free_vars_annot p) pred.(pparams) ->
+      All (on_annot_pred P p) pred.(pparams) ->
+      All (on_free_vars_annot p) pred.(pindices) ->
+      All (on_annot_pred P p) pred.(pindices) ->
       on_free_vars_ctx (closedP #|pred.(pparams)| xpredT) pred.(pcontext) ->
       All_fold (fun Γ => ondecl (P (closedP (#|Γ| + #|pred.(pparams)|) xpredT))) pred.(pcontext) ->
       on_free_vars (shiftnP #|pred.(pcontext)| p) pred.(preturn) ->
@@ -1387,12 +1470,14 @@ Lemma term_on_free_vars_ind :
           on_free_vars (shiftnP #|br.(bcontext)| p) br.(bbody) &
           P (shiftnP #|br.(bcontext)| p) br.(bbody)]) brs ->
       P p (tCase ci pred discr brs)) ->
-    (forall p (s : projection) (t : term),
-      on_free_vars p t -> P p t -> P p (tProj s t)) ->
-    (forall p (m : mfixpoint term) (i : nat),
+    (forall p (s : projection) ui pars sp (t : term),
+      All (on_free_vars_annot p) pars ->
+      All (on_annot_pred P p) pars ->
+      on_free_vars p t -> P p t -> P p (tProj s ui pars sp t)) ->
+    (forall p (m : mfixpoint) (i : nat),
       tFixProp (on_free_vars p) (on_free_vars (shiftnP #|fix_context m| p)) m ->
       tFixProp (P p) (P (shiftnP #|fix_context m| p)) m -> P p (tFix m i)) ->
-    (forall p (m : mfixpoint term) (i : nat),
+    (forall p (m : mfixpoint) (i : nat),
       tFixProp (on_free_vars p) (on_free_vars (shiftnP #|fix_context m| p)) m ->
       tFixProp (P p) (P (shiftnP #|fix_context m| p)) m -> P p (tCoFix m i)) ->
     (forall p pr, tPrimProp (on_free_vars p) pr -> tPrimProp (P p) pr -> P p (tPrim pr)) ->
@@ -1420,13 +1505,19 @@ Proof.
     * now move/andP: clt => [clt cll].
 
   - solve_all.
+  (* A spine's induction hypothesis is [on_annot_pred], the three terms of an
+     annotation with the codomain one binder in. *)
   - revert a. generalize (pparams p0).
     fix auxl' 1.
-    (case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [apply auxt|apply auxl']) => //.
+    (case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [|apply auxl']) => //.
+    move/andP: Ht' => [] hd /andP[] hc ha.
+    split; [|split]; now apply auxt.
   - solve_all.
   - revert b. generalize (pindices p0).
     fix auxl' 1.
-    (case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [apply auxt|apply auxl']) => //.
+    (case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [|apply auxl']) => //.
+    move/andP: Ht' => [] hd /andP[] hc ha.
+    split; [|split]; now apply auxt.
   - rw -test_context_k_closed_on_free_vars_ctx in cl3.
     revert cl3. clear -auxt.
     generalize (pcontext p0).
@@ -1436,7 +1527,7 @@ Proof.
     * cbn. move/andP => [] cll clc.
       constructor.
       + now apply auxl.
-      + destruct c as [na [b|] ty]; cbn in *; constructor; cbn; apply auxt || exact tt.
+      + destruct c as [na [b|] ty ds]; cbn in *; constructor; cbn; apply auxt || exact tt.
         { now move/andP: clc => []. }
         { now move/andP: clc => []. }
         apply clc.
@@ -1456,12 +1547,19 @@ Proof.
         * cbn. move/andP => [] cll clc.
           constructor.
           + now apply auxl.
-          + destruct c as [na [b'|] ty]; cbn in *; constructor; cbn; apply auxt || exact tt.
+          + destruct c as [na [b'|] ty ds]; cbn in *; constructor; cbn; apply auxt || exact tt.
             { now move/andP: clc => []. }
             { now move/andP: clc => []. }
             apply clc. }
       + now apply auxt.
     * now apply auxl'.
+
+  - solve_all.
+  - revert cl1. generalize params.
+    fix auxl' 1.
+    (case => [|t' ts] /= //; cbn => /andP[] Ht' Hts; constructor; [|apply auxl']) => //.
+    move/andP: Ht' => [] hd /andP[] hc ha.
+    split; [|split]; now apply auxt.
 
   - red. len; solve_all;
      now move/andP: H=> [].
@@ -1514,7 +1612,7 @@ Proof.
   rw !alli_app /= !andb_true_r.
   move/andP => [] IH hx.
   specialize (IHX IH).
-  unfold PCUICOnFreeVars.on_free_vars_ctx in IHX.
+  unfold on_free_vars_ctx in IHX.
   rw IHX /=.
   len in hx. len. rw -(All2_length X).
   destruct r; cbn in *; subst; auto.
@@ -1554,27 +1652,27 @@ Qed.
 #[global] Hint Extern 4 (is_true (on_free_vars_ctx _ (_ ,,, _))) =>
   rw on_free_vars_ctx_app : fvs.
 
-Lemma on_ctx_free_vars_snoc_ass P Γ na ty :
+Lemma on_ctx_free_vars_snoc_ass P Γ na s ty :
   on_ctx_free_vars P Γ ->
   on_free_vars P ty ->
-  on_ctx_free_vars (PCUICOnFreeVars.shiftnP 1 P) (Γ ,, vass na ty).
+  on_ctx_free_vars (shiftnP 1 P) (Γ ,, vass na s ty).
 Proof.
   now rw on_ctx_free_vars_snoc => -> /=; rw /on_free_vars_decl /test_decl /=.
 Qed.
 
-Lemma on_ctx_free_vars_snoc_def P Γ na def ty :
+Lemma on_ctx_free_vars_snoc_def P Γ na s def ty :
   on_ctx_free_vars P Γ ->
   on_free_vars P ty ->
   on_free_vars P def ->
-  on_ctx_free_vars (PCUICOnFreeVars.shiftnP 1 P) (Γ ,, vdef na def ty).
+  on_ctx_free_vars (shiftnP 1 P) (Γ ,, vdef na s def ty).
 Proof.
   now rw on_ctx_free_vars_snoc => -> /=; rw /on_free_vars_decl /test_decl /= => -> ->.
 Qed.
 #[global] Hint Resolve on_ctx_free_vars_snoc_def on_ctx_free_vars_snoc_ass : pcuic.
 
-Lemma on_ctx_free_vars_snocS P Γ d :
-  on_ctx_free_vars (PCUICOnFreeVars.shiftnP (S #|Γ|) P) (d :: Γ) =
-  on_ctx_free_vars (PCUICOnFreeVars.shiftnP #|Γ| P) Γ && on_free_vars_decl (PCUICOnFreeVars.shiftnP #|Γ| P) d.
+Lemma on_ctx_free_vars_snocS P (Γ : context) (d : context_decl) :
+  on_ctx_free_vars (shiftnP (S #|Γ|) P) (d :: Γ) =
+  on_ctx_free_vars (shiftnP #|Γ| P) Γ && on_free_vars_decl (shiftnP #|Γ| P) d.
 Proof.
   rw -(shiftnP_add 1).
   now rw on_ctx_free_vars_snoc.
@@ -1607,7 +1705,7 @@ Qed.
 #[global] Hint Resolve on_free_vars_ctx_inst_case_context : fvs.
 
 Lemma on_ctx_free_vars_fix_context P Γ mfix :
-  All (fun x : def term => test_def (on_free_vars P) (on_free_vars (shiftnP #|mfix| P)) x) mfix ->
+  All (fun x : def Sort.t term => test_def (on_free_vars P) (on_free_vars (shiftnP #|mfix| P)) x) mfix ->
   on_ctx_free_vars P Γ ->
   on_ctx_free_vars (shiftnP #|mfix| P) (Γ ,,, fix_context mfix).
 Proof.
@@ -1620,7 +1718,7 @@ Proof.
 Qed.
 
 Lemma on_free_vars_ctx_fix_context_weak P Γ mfix :
-  All (fun x : def term => test_def (on_free_vars (shiftnP #|Γ| P)) (on_free_vars (shiftnP #|mfix| (shiftnP #|Γ| P))) x) mfix ->
+  All (fun x : def Sort.t term => test_def (on_free_vars (shiftnP #|Γ| P)) (on_free_vars (shiftnP #|mfix| (shiftnP #|Γ| P))) x) mfix ->
   on_free_vars_ctx P Γ ->
   on_free_vars_ctx P (Γ ,,, fix_context mfix).
 Proof.
@@ -1639,20 +1737,20 @@ Qed.
 #[global] Hint Extern 4 (is_true (on_ctx_free_vars (shiftnP _ xpred0) _)) =>
   rw on_free_vars_ctx_on_ctx_free_vars : fvs.
 
-Lemma on_free_vars_ctx_snoc_ass P Γ na t :
+Lemma on_free_vars_ctx_snoc_ass P Γ na s t :
   on_free_vars_ctx P Γ ->
   on_free_vars (shiftnP #|Γ| P) t ->
-  on_free_vars_ctx P (Γ ,, vass na t).
+  on_free_vars_ctx P (Γ ,, vass na s t).
 Proof.
   intros onΓ ont.
   rw on_free_vars_ctx_snoc onΓ /=; eauto with fvs.
 Qed.
 
-Lemma on_free_vars_ctx_snoc_def P Γ na b t :
+Lemma on_free_vars_ctx_snoc_def P Γ na s b t :
   on_free_vars_ctx P Γ ->
   on_free_vars (shiftnP #|Γ| P) b ->
   on_free_vars (shiftnP #|Γ| P) t ->
-  on_free_vars_ctx P (Γ ,, vdef na b t).
+  on_free_vars_ctx P (Γ ,, vdef na s b t).
 Proof.
   intros onΓ ont.
   rw on_free_vars_ctx_snoc onΓ /=; eauto with fvs.
