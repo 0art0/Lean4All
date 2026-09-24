@@ -24,18 +24,18 @@ Generalizable Variables Σ Γ t T.
 
 Inductive context_subst : context -> list term -> list term -> Type :=
 | context_subst_nil : context_subst [] [] []
-| context_subst_ass Γ args s na t a :
+| context_subst_ass Γ args s na sT t a :
     context_subst Γ args s ->
-    context_subst (vass na t :: Γ) (args ++ [a]) (a :: s)
-| context_subst_def Γ args s na b t :
+    context_subst (vass na sT t :: Γ) (args ++ [a]) (a :: s)
+| context_subst_def Γ args s na sT b t :
     context_subst Γ args s ->
-    context_subst (vdef na b t :: Γ) args (subst s 0 b :: s).
+    context_subst (vdef na sT b t :: Γ) args (subst s 0 b :: s).
 Derive Signature for context_subst.
 
 (** Promoting a substitution for the non-let declarations of ctx into a
     substitution for the whole context *)
 
-Fixpoint make_context_subst ctx args s :=
+Fixpoint make_context_subst (ctx : context) args s :=
   match ctx with
   | [] => match args with
           | [] => Some s
@@ -94,13 +94,13 @@ Proof.
     + move => [= <-].
       now rw app_nil_r.
     + move=> a l //.
-  - move=> Hc /=. case: a => [na [body|] ty] /=.
-    -- specialize (IHtele (vdef na body ty :: ctx) args (subst0 s body :: s) args' s').
+  - move=> Hc /=. case: a => [na [body|] ty ds] /=.
+    -- specialize (IHtele (vdef na ds body ty :: ctx) args (subst0 s body :: s) args' s').
        move=> /=. rewrite <- app_assoc.
        move/(IHtele _). move=> H /=. apply H.
        constructor. auto.
     -- case: args' => [|a args']; try congruence.
-       specialize (IHtele (vass na ty :: ctx) (args ++ [a]) (a :: s) args' s').
+       specialize (IHtele (vass na ds ty :: ctx) (args ++ [a]) (a :: s) args' s').
        move=> /=. rewrite <- app_assoc.
        move/(IHtele _). move=> H /=. simpl in H. rewrite <- app_assoc in H. apply H.
        constructor. auto.
@@ -173,7 +173,7 @@ Qed.
 
 Lemma context_subst_fun' {ctx args args' s s'} : context_subst ctx args s -> context_subst ctx args' s' -> #|args| = #|args'|.
 Proof.
-  induction 1 as [ | ? ? ? ? ? ? ? IHX | ? ? ? ? ? ? ? IHX ] in args', s' |- *; intros H'; depelim H'; auto.
+  induction 1 as [ | ? ? ? ? ? ? ? ? IHX | ? ? ? ? ? ? ? ? IHX ] in args', s' |- *; intros H'; depelim H'; auto.
   - now rw !length_app; specialize (IHX _ _ H').
   - now specialize (IHX _ _ H').
 Qed.
@@ -234,8 +234,8 @@ Proof.
     * intros. split; try discriminate.
       intros H2. pose proof (context_subst_fun' Hc H2).
       rw length_app /= in H. now lia.
-  - move=> Hc /=. case: a => [na [body|] ty] /=.
-    * specialize (IHtele (vdef na body ty :: ctx) args (subst0 s body :: s) args' s').
+  - move=> Hc /=. case: a => [na [body|] ty ds] /=.
+    * specialize (IHtele (vdef na ds body ty :: ctx) args (subst0 s body :: s) args' s').
       move=> /=. rewrite <- app_assoc.
       now forward IHtele by (constructor; auto).
     * destruct args' as [|a args'].
@@ -244,7 +244,7 @@ Proof.
         rw !context_assumptions_app ?length_app ?List.length_rev /= Nat.add_0_r in H.
         pose proof (context_subst_length2 Hc). lia.
 
-      + specialize (IHtele (vass na ty :: ctx) (args ++ [a]) (a :: s) args' s').
+      + specialize (IHtele (vass na ds ty :: ctx) (args ++ [a]) (a :: s) args' s').
         forward IHtele. { econstructor. auto. }
         rw -app_assoc. rw -app_comm_cons /=.
         rw -app_assoc in IHtele. apply IHtele.
@@ -306,7 +306,7 @@ Lemma make_context_subst_context_assumptions Δ args s :
   context_assumptions Δ = #|args| ->
   ∑ s', make_context_subst Δ args s = Some s'.
 Proof.
-  elim: Δ args s=> [|[?[?|]?] Δ ih].
+  elim: Δ args s=> [|[?[?|]? ?] Δ ih].
   + move=> []//=;eexists; reflexivity.
   + move=> /= ??; apply:ih.
   + move=> /= [//|hd tl /=] s [=]. apply: ih.
