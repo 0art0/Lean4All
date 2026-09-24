@@ -205,11 +205,13 @@ Proof.
   now apply cmp_universe_variance_impl.
 Qed.
 
+(** Alpha equality leaves everything but the binder's name alone, the sort a
+    declaration records included. *)
 Inductive eq_decl_upto_names : context_decl -> context_decl -> Type :=
-  | compare_vass {na na' T} :
-    eq_binder_annot na na' -> eq_decl_upto_names (vass na T) (vass na' T)
-  | compare_vdef {na na' b T} :
-    eq_binder_annot na na' -> eq_decl_upto_names (vdef na b T) (vdef na' b T).
+  | compare_vass {na na' s T} :
+    eq_binder_annot na na' -> eq_decl_upto_names (vass na s T) (vass na' s T)
+  | compare_vdef {na na' s b T} :
+    eq_binder_annot na na' -> eq_decl_upto_names (vdef na s b T) (vdef na' s b T).
 Derive Signature NoConfusion for eq_decl_upto_names.
 #[global] Hint Constructors eq_decl_upto_names : pcuic.
 
@@ -368,9 +370,53 @@ Proof.
   now transitivity y0.
 Qed.
 
-Definition eq_predicate (eq_term : term -> term -> Type) eq_universe p p' :=
-  All2 eq_term p.(pparams) p'.(pparams) ×
-  All2 eq_term p.(pindices) p'.(pindices) ×
+(** The annotation of an application node is DUPLICATED data: it repeats the
+    product the head's type presents at that step.  Two nodes are compared by
+    comparing their annotations field by field, at the same relations, because
+    the annotation is determined by that type only up to conversion. *)
+Definition eq_annot (eq_term : term -> term -> Type) (eq_sort : sort -> sort -> Prop)
+    (a a' : app_annot) :=
+  eq_binder_annot a.(aa_name) a'.(aa_name) ×
+  eq_sort a.(aa_sdom) a'.(aa_sdom) ×
+  eq_sort a.(aa_scod) a'.(aa_scod) ×
+  eq_term a.(aa_dom) a'.(aa_dom) ×
+  eq_term a.(aa_cod) a'.(aa_cod) ×
+  eq_term a.(aa_arg) a'.(aa_arg).
+
+Definition eq_spine eq_term eq_sort := All2 (eq_annot eq_term eq_sort).
+
+(** Symmetry and transitivity of a spine come from the induction hypotheses
+    that [on_annot] hands out for its three terms; every congruence proof in
+    this file goes through these two. *)
+Lemma eq_spine_sym_on R S l l' :
+  All (on_annot (fun t => forall v, R t v -> R v t)) l ->
+  RelationClasses.Symmetric S ->
+  eq_spine R S l l' -> eq_spine R S l' l.
+Proof.
+  intros hl hS h.
+  eapply All2_sym. eapply (All2_All_mix_left hl) in h.
+  eapply All2_impl; [exact h|].
+  intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+  repeat split; eauto; now symmetry.
+Qed.
+
+Lemma eq_spine_trans_on R S l l' l'' :
+  All (on_annot (fun t => forall v w, R t v -> R v w -> R t w)) l ->
+  RelationClasses.Transitive S ->
+  eq_spine R S l l' -> eq_spine R S l' l'' -> eq_spine R S l l''.
+Proof.
+  intros hl hS h h'.
+  eapply (All2_All_mix_left hl) in h.
+  eapply All2_trans'; [|exact h|exact h'].
+  intros x y z [[[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)]
+                (hn' & s1' & s2' & d1' & d2' & d3')].
+  repeat split; eauto; now etransitivity.
+Qed.
+
+Definition eq_predicate (eq_term : term -> term -> Type) eq_universe eq_sort p p' :=
+  eq_spine eq_term eq_sort p.(pparams) p'.(pparams) ×
+  eq_spine eq_term eq_sort p.(pindices) p'.(pindices) ×
+  eq_sort p.(psort) p'.(psort) ×
   cmp_universe_instance eq_universe p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   eq_term p.(preturn) p'.(preturn).
@@ -381,12 +427,14 @@ Definition eq_branch (eq_term : term -> term -> Type) br br' :=
 
 Definition eq_branches eq_term brs brs' := All2 (eq_branch eq_term) brs brs'.
 
-Definition eq_mfixpoint (eq_term : term -> term -> Type) mfix mfix' :=
+Definition eq_mfixpoint (eq_term : term -> term -> Type)
+    (eq_sort : sort -> sort -> Prop) mfix mfix' :=
   All2 (fun d d' =>
     eq_term d.(dtype) d'.(dtype) ×
     eq_term d.(dbody) d'.(dbody) ×
     d.(rarg) = d'.(rarg) ×
-    eq_binder_annot d.(dname) d'.(dname)
+    eq_binder_annot d.(dname) d'.(dname) ×
+    eq_sort d.(dsort) d'.(dsort)
   ) mfix mfix'.
 
 
@@ -418,10 +466,18 @@ Inductive eq_term_upto_univ_napp Σ
     cmp_sort pb s s' ->
     Σ ⊢ tSort s  <==[ pb , napp ] tSort s'
 
-| eq_App : forall t t' u u',
+(** [tApp] carries the product its head's type presents, and that product is
+    duplicated data: it is compared at [Conv], like the argument, while the
+    head keeps the comparison's own [pb]. *)
+| eq_App : forall na na' sA sA' sB sB' A A' B B' t t' u u',
+    eq_binder_annot na na' ->
+    cmp_sort Conv sA sA' ->
+    cmp_sort Conv sB sB' ->
+    Σ ⊢ A <==[ Conv , 0 ] A' ->
+    Σ ⊢ B <==[ Conv , 0 ] B' ->
     Σ ⊢ t <==[ pb , S napp ] t' ->
     Σ ⊢ u <==[ Conv , 0 ] u' ->
-    Σ ⊢ tApp t u <==[ pb , napp ] tApp t' u'
+    Σ ⊢ tApp na sA sB A B t u <==[ pb , napp ] tApp na' sA' sB' A' B' t' u'
 
 | eq_Const : forall c u u',
     cmp_universe_instance (cmp_universe Conv) u u' ->
@@ -435,41 +491,59 @@ Inductive eq_term_upto_univ_napp Σ
     cmp_global_instance Σ cmp_universe pb (ConstructRef i k) napp u u' ->
     Σ ⊢ tConstruct i k u <==[ pb , napp ] tConstruct i k u'
 
-| eq_Lambda : forall na na' ty ty' t t',
+(** A lambda records its codomain and the sorts of its domain and codomain;
+    everything under it is compared at [Conv], as its body already was. *)
+| eq_Lambda : forall na na' sA sA' sB sB' ty ty' cod cod' t t',
     eq_binder_annot na na' ->
+    cmp_sort Conv sA sA' ->
+    cmp_sort Conv sB sB' ->
     Σ ⊢ ty <==[ Conv , 0 ] ty' ->
+    Σ ⊢ cod <==[ Conv , 0 ] cod' ->
     Σ ⊢ t <==[ Conv , 0 ] t' ->
-    Σ ⊢ tLambda na ty t <==[ pb , napp ] tLambda na' ty' t'
+    Σ ⊢ tLambda na sA sB ty cod t <==[ pb , napp ] tLambda na' sA' sB' ty' cod' t'
 
-| eq_Prod : forall na na' a a' b b',
+(** The codomain's sort follows the codomain, which is where [pb] acts: under
+    cumulativity a larger codomain is typed at a larger sort. *)
+| eq_Prod : forall na na' sA sA' sB sB' a a' b b',
     eq_binder_annot na na' ->
+    cmp_sort Conv sA sA' ->
+    cmp_sort pb sB sB' ->
     Σ ⊢ a <==[ Conv , 0 ] a' ->
     Σ ⊢ b <==[ pb , 0 ] b' ->
-    Σ ⊢ tProd na a b <==[ pb , napp ] tProd na' a' b'
+    Σ ⊢ tProd na sA sB a b <==[ pb , napp ] tProd na' sA' sB' a' b'
 
-| eq_LetIn : forall na na' t t' ty ty' u u',
+(** A let records the type of its body, which is duplicated data. *)
+| eq_LetIn : forall na na' sB sB' t t' ty ty' u u' T T',
     eq_binder_annot na na' ->
+    cmp_sort Conv sB sB' ->
     Σ ⊢ t <==[ Conv , 0 ] t' ->
     Σ ⊢ ty <==[ Conv , 0 ] ty' ->
     Σ ⊢ u <==[ Conv , 0 ] u' ->
-    Σ ⊢ tLetIn na t ty u <==[ pb , napp ] tLetIn na' t' ty' u'
+    Σ ⊢ T <==[ Conv , 0 ] T' ->
+    Σ ⊢ tLetIn na sB t ty u T <==[ pb , napp ] tLetIn na' sB' t' ty' u' T'
 
 | eq_Case : forall indn p p' c c' brs brs',
-    eq_predicate (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_universe Conv) p p' ->
+    eq_predicate (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_universe Conv)
+      (cmp_sort Conv) p p' ->
     Σ ⊢ c <==[ Conv , 0 ] c' ->
     eq_branches (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') brs brs' ->
     Σ ⊢ tCase indn p c brs <==[ pb , napp ] tCase indn p' c' brs'
 
-| eq_Proj : forall p c c',
+(** A projection records the scrutinee's instance and parameter spine, and the
+    sort of the instantiated projection type. *)
+| eq_Proj : forall p u u' pars pars' s s' c c',
+    cmp_universe_instance (cmp_universe Conv) u u' ->
+    eq_spine (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_sort Conv) pars pars' ->
+    cmp_sort Conv s s' ->
     Σ ⊢ c <==[ Conv , 0 ] c' ->
-    Σ ⊢ tProj p c <==[ pb , napp ] tProj p c'
+    Σ ⊢ tProj p u pars s c <==[ pb , napp ] tProj p u' pars' s' c'
 
 | eq_Fix : forall mfix mfix' idx,
-    eq_mfixpoint (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') mfix mfix' ->
+    eq_mfixpoint (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_sort Conv) mfix mfix' ->
     Σ ⊢ tFix mfix idx <==[ pb , napp ] tFix mfix' idx
 
 | eq_CoFix : forall mfix mfix' idx,
-    eq_mfixpoint (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') mfix mfix' ->
+    eq_mfixpoint (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_sort Conv) mfix mfix' ->
     Σ ⊢ tCoFix mfix idx <==[ pb , napp ] tCoFix mfix' idx
 
 | eq_Prim i i' :
@@ -663,8 +737,8 @@ Proof.
   induction onc.
   - constructor; auto.
   - constructor; auto; simpl.
-    destruct x as [na [b|] ty]; destruct p; simpl in *;
-    constructor; auto. all: exact sProp. 
+    destruct x as [na [b|] ty s]; destruct p; simpl in *;
+    constructor; auto.
 Qed.
 
 #[global]
@@ -672,12 +746,31 @@ Polymorphic Instance creflexive_eq A : CRelationClasses.Reflexive (@eq A).
 Proof. intro x. constructor. Qed.
 
 #[global]
-Polymorphic Instance eq_predicate_refl Re Ru :
+Polymorphic Instance eq_annot_refl Re Rs :
+  CRelationClasses.Reflexive Re ->
+  RelationClasses.Reflexive Rs ->
+  CRelationClasses.Reflexive (eq_annot Re Rs).
+Proof.
+  intros hre hrs a. unfold eq_annot; intuition auto; reflexivity.
+Qed.
+
+#[global]
+Polymorphic Instance eq_spine_refl Re Rs :
+  CRelationClasses.Reflexive Re ->
+  RelationClasses.Reflexive Rs ->
+  CRelationClasses.Reflexive (eq_spine Re Rs).
+Proof.
+  intros hre hrs l. apply All2_same; reflexivity.
+Qed.
+
+#[global]
+Polymorphic Instance eq_predicate_refl Re Ru Rs :
   CRelationClasses.Reflexive Re ->
   RelationClasses.Reflexive Ru ->
-  CRelationClasses.Reflexive (eq_predicate Re Ru).
+  RelationClasses.Reflexive Rs ->
+  CRelationClasses.Reflexive (eq_predicate Re Ru Rs).
 Proof.
-  intros hre hru.
+  intros hre hru hrs.
   intros p. unfold eq_predicate; intuition auto; try reflexivity.
   all: eapply All2_same; reflexivity.
 Qed.
@@ -693,11 +786,12 @@ Proof.
 Qed.
 
 #[global]
-Polymorphic Instance eq_mfixpoint_refl Re :
+Polymorphic Instance eq_mfixpoint_refl Re Rs :
   CRelationClasses.Reflexive Re ->
-  CRelationClasses.Reflexive (eq_mfixpoint Re).
+  RelationClasses.Reflexive Rs ->
+  CRelationClasses.Reflexive (eq_mfixpoint Re Rs).
 Proof.
-  intros hre.
+  intros hre hrs.
   intros mfix.
   apply All2_same. intuition auto; try reflexivity.
 Qed.
@@ -717,16 +811,17 @@ Proof.
   all: try constructor. all: eauto.
   all: try reflexivity.
   all: try solve [eapply All_All2 ; eauto].
-  - unfold eq_predicate. solve_all.
-    3,4: reflexivity.
-    all: eapply All_All2; eauto.
-  - unfold eq_branches, eq_branch.
-    eapply All_All2; eauto.
-    intros br [_ ?]; split; eauto. reflexivity.
-  - eapply All_All2; eauto; simpl; intuition eauto.
-  - eapply All_All2; eauto; simpl; intuition eauto.
-  - destruct p as [? []]; constructor; cbn in X; intuition eauto.
-    eapply All_All2; eauto.
+  (* A spine is a list of annotations, and an annotation is reflexively
+     related field by field. *)
+  1: (unfold eq_predicate, eq_spine, eq_annot; destruct X as [ap [ai [ac rr]]];
+      repeat split; eauto; try reflexivity;
+      eapply All_All2; eauto; intros a [hd [hc ha]]; repeat split; eauto; reflexivity).
+  1: (unfold eq_branches, eq_branch; eapply All_All2; eauto;
+      intros br [_ ?]; split; eauto; reflexivity).
+  1: (unfold eq_spine, eq_annot; eapply All_All2; eauto;
+      intros a [hd [hc ha]]; repeat split; eauto; reflexivity).
+  1-2: (unfold eq_mfixpoint; eapply All_All2; eauto; simpl; intuition eauto; reflexivity).
+  1: (destruct p as [? []]; constructor; cbn in X; intuition eauto; eapply All_All2; eauto).
 Qed.
 
 #[global]
@@ -772,30 +867,61 @@ Proof.
     econstructor ; eauto ;
     try eapply Forall2_symP ; eauto ; easy
   ].
-  - econstructor.
-    apply All2_sym. solve_all.
-  - solve_all. destruct e as (r & ri & ? & eq & ?).
-    econstructor; rw ?e; unfold eq_predicate, eq_branches, eq_branch in *; repeat split; eauto.
-    3,4: now symmetry.
-    all: eapply All2_sym; solve_all.
-    apply All2_symP; solve_all. tc.
-  - econstructor. unfold eq_mfixpoint in *.
-    apply All2_sym. solve_all.
-  - econstructor. unfold eq_mfixpoint in *.
-    apply All2_sym. solve_all.
-  - econstructor.
-    depelim o; cbn in X; constructor; intuition eauto.
-    eapply All2_All_mix_left in a0 as h; eauto. cbn in h.
-    eapply All2_sym; solve_all.
+  1: (econstructor; apply All2_sym; solve_all).
+  (* The predicate's two spines and the projection's spine are lists of
+     annotations: their symmetry comes from the induction hypotheses
+     [on_annot] hands out, field by field. *)
+  1: (solve_all; destruct e as (r & ri & rs & ? & eq & ?);
+      econstructor; unfold eq_predicate, eq_spine, eq_annot, eq_branches, eq_branch in *;
+      repeat split; eauto; try now symmetry;
+      try (eapply All2_sym; solve_all; repeat split; eauto; now symmetry);
+      try (apply All2_symP; solve_all; tc)).
+  1: (eapply All2_sym; eapply (All2_All_mix_left a) in r; eapply All2_impl; [exact r|];
+      intros ? ? [[hd [hc ha]] (n1 & s1 & s2 & d1 & d2 & d3)];
+      repeat split; eauto; now symmetry).
+  1: (eapply All2_sym; eapply (All2_All_mix_left a0) in ri; eapply All2_impl; [exact ri|];
+      intros ? ? [[hd [hc ha]] (n1 & s1 & s2 & d1 & d2 & d3)];
+      repeat split; eauto; now symmetry).
+  1: now symmetry.
+  1: (eapply All2_sym; eapply (All2_All_mix_left X0) in e1; eapply All2_impl; [exact e1|];
+      intros ? ? [[hc hb] [? ?]]; split; [now symmetry|eauto]).
+  1: (eapply eq_Proj; [now symmetry | | now symmetry | eauto];
+      unfold eq_spine in *; eapply All2_sym; eapply (All2_All_mix_left X) in e;
+      eapply All2_impl; [exact e|];
+      intros ? ? [[hd [hc ha]] (n1 & s1 & s2 & d1 & d2 & d3)];
+      repeat split; eauto; now symmetry).
+  1: (eapply eq_Fix; unfold eq_mfixpoint in *; apply All2_sym; solve_all; now symmetry).
+  1: (eapply eq_CoFix; unfold eq_mfixpoint in *; apply All2_sym; solve_all; now symmetry).
+  1: (econstructor; depelim o; cbn in X; constructor; intuition eauto;
+      eapply All2_All_mix_left in a0 as h; eauto; cbn in h; eapply All2_sym; solve_all).
 Qed.
 
 #[global]
-Polymorphic Instance eq_predicate_sym Re Ru :
+Polymorphic Instance eq_annot_sym Re Rs :
+  CRelationClasses.Symmetric Re ->
+  RelationClasses.Symmetric Rs ->
+  CRelationClasses.Symmetric (eq_annot Re Rs).
+Proof.
+  intros hre hrs a a'. unfold eq_annot; intuition auto; now symmetry.
+Qed.
+
+#[global]
+Polymorphic Instance eq_spine_sym Re Rs :
+  CRelationClasses.Symmetric Re ->
+  RelationClasses.Symmetric Rs ->
+  CRelationClasses.Symmetric (eq_spine Re Rs).
+Proof.
+  intros hre hrs l l' h. eapply All2_sym, All2_impl; tea. intros; now symmetry.
+Qed.
+
+#[global]
+Polymorphic Instance eq_predicate_sym Re Ru Rs :
   CRelationClasses.Symmetric Re ->
   RelationClasses.Symmetric Ru ->
-  CRelationClasses.Symmetric (eq_predicate Re Ru).
+  RelationClasses.Symmetric Rs ->
+  CRelationClasses.Symmetric (eq_predicate Re Ru Rs).
 Proof.
-  intros hre hru.
+  intros hre hru hrs.
   intros p. unfold eq_predicate; intuition auto; try now symmetry.
 Qed.
 
@@ -816,20 +942,39 @@ Proof.
   intros onc HP  HP' H1; revert ctx''.
   induction H1; depelim onc; intros ctx'' H; depelim H; constructor; intuition auto; simpl in *.
   depelim o. depelim p0.
-  - depelim c; constructor; [exact sProp | now etransitivity|eauto].
-  - depelim c; constructor; [exact sProp | now etransitivity|eauto ..].
+  - depelim c; constructor; [now etransitivity|eauto].
+  - depelim c; constructor; [now etransitivity|eauto ..].
 Qed.
 
 #[global]
-Polymorphic Instance eq_predicate_trans Re Ru :
+Polymorphic Instance eq_annot_trans Re Rs :
+  CRelationClasses.Transitive Re ->
+  RelationClasses.Transitive Rs ->
+  CRelationClasses.Transitive (eq_annot Re Rs).
+Proof.
+  intros hre hrs a a' a''. unfold eq_annot; intuition auto; now etransitivity.
+Qed.
+
+#[global]
+Polymorphic Instance eq_spine_trans Re Rs :
+  CRelationClasses.Transitive Re ->
+  RelationClasses.Transitive Rs ->
+  CRelationClasses.Transitive (eq_spine Re Rs).
+Proof.
+  intros hre hrs l l' l'' h h'. eapply All2_trans; tea. tc.
+Qed.
+
+#[global]
+Polymorphic Instance eq_predicate_trans Re Ru Rs :
   CRelationClasses.Transitive Re ->
   RelationClasses.Transitive Ru ->
-  CRelationClasses.Transitive (eq_predicate Re Ru).
+  RelationClasses.Transitive Rs ->
+  CRelationClasses.Transitive (eq_predicate Re Ru Rs).
 Proof.
-  intros hre hru.
+  intros hre hru hrs.
   intros p. unfold eq_predicate; intuition auto; try now etransitivity.
-  1-2: eapply All2_trans; tea.
-  etransitivity; tea.
+  all: try (eapply All2_trans; [tc|tea|tea]).
+  all: try (etransitivity; tea).
 Qed.
 
 #[global]
@@ -857,24 +1002,49 @@ Proof.
     eapply All2_trans'; tea.
     intros u v w [[IH]]. now eapply IH.
   - dependent destruction e2.
-    unfold eq_predicate, eq_branches, eq_branch in *.
-    !!solve_all.
-    econstructor; unfold eq_predicate, eq_branches, eq_branch in *; solve_all; eauto.
-    3: now etransitivity.
-    all: eapply All2_trans'; tea; intros ??? [[IH]]; repeat split; eauto.
-    * etransitivity; eassumption.
-    * destruct p0, p1; etransitivity; eassumption.
-    * destruct IH, p0, p1; eauto.
+    destruct X as [ap [ai [ac rr]]].
+    (* The induction hypotheses a spine hands out are quantified over [pb] and
+       [napp]; [eq_spine_trans_on] wants them at [Conv] and [0]. *)
+    assert (ap' : All (on_annot (fun t => forall v w,
+        Σ ⊢ t <==[Conv,0] v -> Σ ⊢ v <==[Conv,0] w -> Σ ⊢ t <==[Conv,0] w)) (pparams p))
+      by (eapply All_impl; [exact ap|]; intros x [hd [hc ha]]; repeat split; intros; eauto).
+    assert (ai' : All (on_annot (fun t => forall v w,
+        Σ ⊢ t <==[Conv,0] v -> Σ ⊢ v <==[Conv,0] w -> Σ ⊢ t <==[Conv,0] w)) (pindices p))
+      by (eapply All_impl; [exact ai|]; intros x [hd [hc ha]]; repeat split; intros; eauto).
+    destruct e as (r & ri & rs & ru & eqc & er).
+    destruct e2 as (r' & ri' & rs' & ru' & eqc' & er').
+    econstructor; unfold eq_predicate, eq_branches, eq_branch in *.
+    + repeat split.
+      * eapply eq_spine_trans_on; [exact ap'|tc|exact r|exact r'].
+      * eapply eq_spine_trans_on; [exact ai'|tc|exact ri|exact ri'].
+      * now etransitivity.
+      * now etransitivity.
+      * eapply alpha_eq_trans; eassumption.
+      * eapply rr; tea.
+    + eauto.
+    + eapply All2_All_mix_left in X0 as h; eauto.
+      eapply All2_trans'; [|exact h|exact e4].
+      intros x y z [[[hc hb] [eb1 eb2]] [eb1' eb2']].
+      split; [eapply alpha_eq_trans; eassumption|eauto].
+  - dependent destruction e2.
+    assert (X' : All (on_annot (fun t => forall v w,
+        Σ ⊢ t <==[Conv,0] v -> Σ ⊢ v <==[Conv,0] w -> Σ ⊢ t <==[Conv,0] w)) pars)
+      by (eapply All_impl; [exact X|]; intros x [hd [hc ha]]; repeat split; intros; eauto).
+    eapply eq_Proj; eauto.
+    * now etransitivity.
+    * eapply eq_spine_trans_on; [exact X'|tc|eassumption|eassumption].
   - dependent destruction e2.
     econstructor. unfold eq_mfixpoint in *.
     eapply All2_All_mix_left in X as h; eauto.
     eapply All2_trans'; tea.
-    intros u v w [[[IHt IHb] (?&?&?&?)] (?&?&?&?)]. repeat split; eauto. now etransitivity.
+    intros u v w [[[IHt IHb] (?&?&?&?&?)] (?&?&?&?&?)]. repeat split; eauto.
+    all: now etransitivity.
   - dependent destruction e2.
     econstructor. unfold eq_mfixpoint in *.
     eapply All2_All_mix_left in X as h; eauto.
     eapply All2_trans'; tea.
-    intros u v w [[[IHt IHb] (?&?&?&?)] (?&?&?&?)]. repeat split; eauto. now etransitivity.
+    intros u v w [[[IHt IHb] (?&?&?&?&?)] (?&?&?&?&?)]. repeat split; eauto.
+    all: now etransitivity.
   - dependent destruction e2; constructor.
     depelim o; tas. depelim o0. constructor; destruct X as (hty & hdef & harr); eauto.
     eapply All2_All_mix_left in harr as h; eauto.
@@ -1088,6 +1258,15 @@ Proof.
   destruct o; depelim p; constructor; eauto.
 Qed.
 
+(** Carrying a spine across a change of relations: [ih] is the induction
+    hypothesis [on_annot] hands out for the spine's three subterms, [h] the
+    comparison to be transported. *)
+Local Ltac spine_impl ih h :=
+  eapply (All2_All_mix_left ih) in h;
+  eapply All2_impl; [exact h|];
+  intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)];
+  repeat split; eauto.
+
 #[global]
 Instance eq_term_upto_univ_impl Σ cmp_universe cmp_universe' cmp_sort cmp_sort' pb pb' napp napp' :
   RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
@@ -1104,22 +1283,45 @@ Proof.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
+  (** An application's annotation is compared at [Conv] throughout, so only
+      the head travels at [pb], under one more application. *)
   - inversion 1; subst; constructor.
-    eapply IHt1. 4:eauto. all:auto with arith. eauto.
+    1: assumption.
+    1-2: now apply sort_sub_conv.
+    1: eapply (IHt1 Conv Conv 0 0); eauto.
+    1: eapply (IHt2 Conv Conv 0 0); eauto.
+    1: eapply (IHt3 pb pb' (S napp) (S napp'));
+         [assumption|assumption|now apply le_n_S|assumption].
+    1: eapply (IHt4 Conv Conv 0 0); eauto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_impl. 4:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_impl. 4:eauto. all:eauto.
-  - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto; solve_all.
-    * eapply cmp_universe_instance_impl'; eauto.
+  - inversion 1; subst; constructor.
+    destruct X as (Xpar & Xind & Xctx & Xret).
+    destruct X2 as (epar & eind & esort & euinst & ectx & eret).
+    unfold eq_predicate, eq_spine, eq_annot in *.
+    repeat split; eauto.
+    1: spine_impl Xpar epar.
+    1: spine_impl Xind eind.
+    1: eapply cmp_universe_instance_impl'; eauto.
+    1: eauto.
+    1: unfold eq_branches, eq_branch in *; solve_all.
+  - inversion 1; subst; constructor.
+    1: eapply cmp_universe_instance_impl'; eauto.
+    3: eauto.
+    1: match goal with
+       | h : eq_spine _ _ _ _ |- _ => spine_impl X h
+       end.
+    1: eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
   - intros h; depelim h. depelim o; constructor; cbn in X; constructor; intuition eauto.
     solve_all.
 Qed.
@@ -1143,16 +1345,31 @@ Proof.
     eapply cmp_global_instance_empty_impl. 2:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_empty_impl. 2:eauto. all:eauto.
-  - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto; solve_all.
-    * eapply cmp_universe_instance_impl'; eauto.
+  - inversion 1; subst; constructor.
+    destruct X as (Xpar & Xind & Xctx & Xret).
+    destruct X2 as (epar & eind & esort & euinst & ectx & eret).
+    unfold eq_predicate, eq_spine, eq_annot in *.
+    repeat split; eauto.
+    1: spine_impl Xpar epar.
+    1: spine_impl Xind eind.
+    1: eapply cmp_universe_instance_impl'; eauto.
+    1: eauto.
+    1: unfold eq_branches, eq_branch in *; solve_all.
+  - inversion 1; subst; constructor.
+    1: eapply cmp_universe_instance_impl'; eauto.
+    3: eauto.
+    1: match goal with
+       | h : eq_spine _ _ _ _ |- _ => spine_impl X h
+       end.
+    1: eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
   - inversion 1; subst; constructor. depelim X1; cbn in X; constructor; intuition eauto.
     solve_all.
 Qed.
@@ -1200,11 +1417,37 @@ Proof.
   induction u in n', v, n, k, e, pb |- * using term_forall_list_ind.
   all: dependent destruction e.
   all: try solve [cbn ; constructor ; try lih ; try assumption; solve_all].
-  - cbn. destruct e as (? & ? & ? & e & ?).
-    constructor; unfold eq_predicate, eq_branches, eq_branch in *; simpl; !!solve_all.
-    * rw -?(All2_length e).
-      eapply hh; eauto.
-    * rw (All2_length hh3). now eapply hh2.
+  (** [map_annot_k] reaches an annotation's codomain under one binder and its
+      domain and argument at the current depth, so the induction hypotheses
+      [on_annot] hands out are applied at two different depths. *)
+  - cbn. destruct e as (epar & eind & esort & euinst & ectx & eret).
+    constructor; unfold eq_predicate, eq_spine, eq_annot, eq_branches, eq_branch in *; simpl.
+    destruct X as (Xpar & Xind & Xctx & Xret).
+    repeat split; eauto.
+    1: { eapply All2_map. eapply (All2_All_mix_left Xpar) in epar.
+         eapply All2_impl; [exact epar|].
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split; cbn; eauto. }
+    1: { eapply All2_map. eapply (All2_All_mix_left Xind) in eind.
+         eapply All2_impl; [exact eind|].
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split; cbn; eauto. }
+    1: { rw -(All2_length ectx). now eapply Xret. }
+    1: now eapply IHu.
+    1: { unfold map_branches_k. eapply All2_map.
+         eapply (All2_All_mix_left X0) in e1.
+         eapply All2_impl; [exact e1|].
+         intros x y [[hctx hb] [hc hbody]].
+         split; cbn; auto.
+         rw -(All2_length hc). now eapply hb. }
+  - cbn. constructor; eauto.
+    eapply All2_map.
+    match goal with
+    | h : eq_spine _ _ _ _ |- _ =>
+      eapply (All2_All_mix_left X) in h; eapply All2_impl; [exact h|]
+    end.
+    intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+    repeat split; cbn; eauto.
   - cbn. constructor.
     pose proof (All2_length e). unfold eq_mfixpoint in *.
     solve_all. rw H. eauto.
@@ -1295,15 +1538,39 @@ Proof.
         eapply eq_term_upto_univ_leq. 4:eauto. all:auto with arith.
       * intros h. eapply All2_nth_error_None in h as hh ; eauto.
         rw hh.
-        apply All2_length in hl as e. rewrite <- e.
+        apply All2_length in hl as e. rw -e.
         constructor.
     + constructor.
   - cbn. constructor. solve_all.
   - cbn.
-    destruct e as (? & ? & ? & e & ?).
-    constructor ; unfold eq_predicate, eq_branches, eq_branch in *; simpl; try sih ; solve_all.
-    * rw -(All2_length e). eapply b; eauto.
-    * rw (All2_length a2). now eapply b1.
+    destruct e as (epar & eind & esort & euinst & ectx & eret).
+    constructor; unfold eq_predicate, eq_spine, eq_annot, eq_branches, eq_branch in *; simpl.
+    destruct X as (Xpar & Xind & Xctx & Xret).
+    repeat split; eauto.
+    1: { eapply All2_map. eapply (All2_All_mix_left Xpar) in epar.
+         eapply All2_impl; [exact epar|].
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split; cbn; eauto. }
+    1: { eapply All2_map. eapply (All2_All_mix_left Xind) in eind.
+         eapply All2_impl; [exact eind|].
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split; cbn; eauto. }
+    1: { rw -(All2_length ectx). now eapply Xret. }
+    1: now eapply IHu.
+    1: { unfold map_branches_k. eapply All2_map.
+         eapply (All2_All_mix_left X0) in e0.
+         eapply All2_impl; [exact e0|].
+         intros x y [[hctx hb] [hc hbody]].
+         split; cbn; auto.
+         rw -(All2_length hc). now eapply hb. }
+  - cbn. constructor; eauto.
+    eapply All2_map.
+    match goal with
+    | h : eq_spine _ _ _ _ |- _ =>
+      eapply (All2_All_mix_left X) in h; eapply All2_impl; [exact h|]
+    end.
+    intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+    repeat split; cbn; eauto.
   - cbn. constructor ; try sih ; eauto.
     pose proof (All2_length e). unfold eq_mfixpoint in *.
     solve_all. now rw H.
@@ -1362,16 +1629,20 @@ Proof.
   5:auto with arith. all:try typeclasses eauto.
 Qed.
 
+(** A spine is a list of ANNOTATIONS, so the side condition these lemmas carry
+    about the arguments is [eq_spine], which compares each annotation field by
+    field, and no longer an [All2] on plain terms. *)
 Lemma eq_term_upto_univ_napp_mkApps Σ cmp_universe cmp_sort pb u1 l1 u2 l2 napp :
     eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb (#|l1| + napp) u1 u2 ->
-    All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l1 l2 ->
+    eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l1 l2 ->
     eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp (mkApps u1 l1) (mkApps u2 l2).
 Proof.
   intros hu hl. induction l1 in napp, u1, u2, l2, hu, hl |- *.
   - inversion hl. subst. assumption.
   - inversion hl. subst. simpl.
     eapply IHl1.
-    + constructor. all: assumption.
+    + destruct X as (hn & hs1 & hs2 & hd & hc & ha).
+      constructor. all: assumption.
     + assumption.
 Qed.
 
@@ -1379,43 +1650,45 @@ Lemma eq_term_upto_univ_napp_mkApps_l_inv Σ cmp_universe cmp_sort pb napp u l t
     eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp (mkApps u l) t ->
     ∑ u' l',
       eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb (#|l| + napp) u u' *
-      All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l l' *
+      eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l l' *
       (t = mkApps u' l').
 Proof.
   intros h. induction l in napp, u, t, h, pb |- *.
-  - cbn in h. exists t, []. split ; auto.
+  - cbn in h. exists t, []. cbn. split; [split|]; auto. constructor.
+  (** The annotation the inversion hands back is read off the application node
+      the comparison exposes, so the equation is solved FIRST and fixes it. *)
   - cbn in h. apply IHl in h as [u' [l' [[h1 h2] h3]]].
     dependent destruction h1. subst.
-    eexists. eexists. split; [ split | ].
+    eexists. eexists (mk_app_annot _ _ _ _ _ _ :: _). split; [ split | ].
+    3: cbn; reflexivity.
+    1: eassumption.
+    1: constructor.
+    + unfold eq_annot; cbn; repeat split; eassumption.
     + eassumption.
-    + constructor.
-      * eassumption.
-      * eassumption.
-    + cbn. reflexivity.
 Qed.
 
 Lemma eq_term_upto_univ_napp_mkApps_r_inv Σ cmp_universe cmp_sort pb napp u l t :
     eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp t (mkApps u l) ->
     ∑ u' l',
       eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb (#|l| + napp) u' u *
-      All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l' l *
+      eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l' l *
       (t = mkApps u' l').
 Proof.
   intros h. induction l in napp, u, t, h, pb |- *.
-  - cbn in h. exists t, []. split ; auto.
+  - cbn in h. exists t, []. cbn. split; [split|]; auto. constructor.
   - cbn in h. apply IHl in h as [u' [l' [[h1 h2] h3]]].
     dependent destruction h1. subst.
-    eexists. eexists. split; [ split | ].
+    eexists. eexists (mk_app_annot _ _ _ _ _ _ :: _). split; [ split | ].
+    3: cbn; reflexivity.
+    1: eassumption.
+    1: constructor.
+    + unfold eq_annot; cbn; repeat split; eassumption.
     + eassumption.
-    + constructor.
-      * eassumption.
-      * eassumption.
-    + cbn. reflexivity.
 Qed.
 
 Lemma eq_term_upto_univ_mkApps Σ cmp_universe cmp_sort pb u1 l1 u2 l2 :
     eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb #|l1| u1 u2 ->
-    All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l1 l2 ->
+    eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l1 l2 ->
     eq_term_upto_univ Σ cmp_universe cmp_sort pb (mkApps u1 l1) (mkApps u2 l2).
 Proof.
   intros; apply eq_term_upto_univ_napp_mkApps; rw ?Nat.add_0_r; auto.
@@ -1425,7 +1698,7 @@ Lemma eq_term_upto_univ_mkApps_l_inv Σ cmp_universe cmp_sort pb u l t :
     eq_term_upto_univ Σ cmp_universe cmp_sort pb (mkApps u l) t ->
     ∑ u' l',
       eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb #|l| u u' *
-      All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l l' *
+      eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l l' *
       (t = mkApps u' l').
 Proof.
   intros H; apply eq_term_upto_univ_napp_mkApps_l_inv in H; rw ?Nat.add_0_r in H; auto.
@@ -1435,7 +1708,7 @@ Lemma eq_term_upto_univ_mkApps_r_inv Σ cmp_universe cmp_sort pb u l t :
     eq_term_upto_univ Σ cmp_universe cmp_sort pb t (mkApps u l) ->
     ∑ u' l',
       eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb #|l| u' u *
-      All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l' l *
+      eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l' l *
       (t = mkApps u' l').
 Proof.
   intros H; apply eq_term_upto_univ_napp_mkApps_r_inv in H;
@@ -1547,12 +1820,16 @@ Inductive rel_option {A B} (R : A -> B -> Type) : option A -> option B -> Type :
 
 Derive Signature NoConfusion for rel_option.
 
-Definition eq_decl_upto_gen Σ cmp_universe cmp_sort pb d d' : Type :=
+(** A declaration records the SORT of its type, and [All_decls_alpha_pb]
+    compares two declarations at one sort, the one both record.  So the sorts
+    have to agree on the nose here, as they do in [eq_decl_upto_names]. *)
+Definition eq_decl_upto_gen Σ cmp_universe cmp_sort pb (d d' : context_decl) : Type :=
   eq_binder_annot d.(decl_name) d'.(decl_name) *
+  (d.(decl_sort) = d'.(decl_sort)) *
   rel_option (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) d.(decl_body) d'.(decl_body) *
   eq_term_upto_univ Σ cmp_universe cmp_sort pb d.(decl_type) d'.(decl_type).
 
-  
+
 (* TODO perhaps should be def *)
 Lemma All2_eq_context_upto Σ cmp_universe cmp_sort pb :
   subrelation (All2 (eq_decl_upto_gen Σ cmp_universe cmp_sort pb)) (eq_context_upto Σ cmp_universe cmp_sort pb).
@@ -1560,12 +1837,12 @@ Proof.
   intros Γ Δ h.
   induction h.
   - constructor.
-  - destruct r as [[h1 h2] h3].
-    destruct x as [na bo ty], y as [na' bo' ty'].
-    simpl in h1, h2.
+  - destruct r as [[[h1 hs] h2] h3].
+    destruct x as [na bo ty s], y as [na' bo' ty' s'].
+    simpl in h1, hs, h2, h3. subst s'.
     destruct h2.
-    + constructor ; eauto. constructor; auto. exact sProp. 
-    + constructor ; eauto. constructor; auto. exact sProp.
+    + constructor ; eauto. constructor; auto.
+    + constructor ; eauto. constructor; auto.
 Qed.
 
 
@@ -1673,7 +1950,7 @@ Proof.
   induction 1 in n |- *.
   - rw nth_error_nil. constructor.
   - destruct n; simpl; auto.
-    constructor. depelim p; constructor; intuition auto;
+    constructor. depelim p; repeat split; cbn; intuition auto;
     now constructor.
 Qed.
 
@@ -1693,37 +1970,57 @@ Proof.
     all:eapply eq_term_upto_univ_impl; [ .. | eassumption]; eauto.
 Qed.
 
+(** The two builders now THREAD a type and a sort: [it_mkLambda_or_LetIn Γ T s t]
+    abstracts [Γ] over [t], whose type is [T] at sort [s], since an annotated
+    binder records that type.  A declaration's own sort is shared by two
+    compared declarations, so the sort the fold threads stays the same on both
+    sides; the type does not, and is compared. *)
 Lemma eq_term_upto_univ_it_mkLambda_or_LetIn Σ cmp_universe cmp_sort pb :
   RelationClasses.subrelation (cmp_universe Conv) (cmp_universe pb) ->
   RelationClasses.subrelation (cmp_sort Conv) (cmp_sort pb) ->
-  Proper (eq_context_upto Σ cmp_universe cmp_sort Conv ==> eq_term_upto_univ Σ cmp_universe cmp_sort Conv ==> eq_term_upto_univ Σ cmp_universe cmp_sort pb) it_mkLambda_or_LetIn.
+  RelationClasses.Reflexive (cmp_universe Conv) ->
+  RelationClasses.Reflexive (cmp_sort Conv) ->
+  forall Γ Δ,
+    eq_context_upto Σ cmp_universe cmp_sort Conv Γ Δ ->
+    forall T T' s u v,
+      eq_term_upto_univ Σ cmp_universe cmp_sort Conv T T' ->
+      eq_term_upto_univ Σ cmp_universe cmp_sort Conv u v ->
+      eq_term_upto_univ Σ cmp_universe cmp_sort pb
+        (it_mkLambda_or_LetIn Γ T s u) (it_mkLambda_or_LetIn Δ T' s v).
 Proof.
-  intros ?? Γ Δ eq u v h.
-  induction eq in u, v, h |- *.
+  intros ???? Γ Δ eq.
+  induction eq; intros T T' s u v hT h.
   - cbn.
     eapply eq_term_upto_univ_leq; trea.
-  - simpl. cbn. apply IHeq => //.
-    destruct p; cbn; constructor ; tas; try reflexivity.
+  - simpl. cbn. depelim p; cbn.
+    + apply IHeq => //.
+      * constructor; tas; try reflexivity.
+      * constructor; tas; try reflexivity.
+    + apply IHeq => //.
+      * eapply eq_term_upto_univ_substs; tea; try reflexivity.
+        now constructor.
+      * constructor; tas; try reflexivity.
 Qed.
 
 Lemma eq_term_upto_univ_it_mkLambda_or_LetIn_r Σ cmp_universe cmp_sort Γ :
   RelationClasses.Reflexive (cmp_universe Conv) ->
   RelationClasses.Reflexive (cmp_sort Conv) ->
+  forall T s,
   respectful (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (eq_term_upto_univ Σ cmp_universe cmp_sort Conv)
-             (it_mkLambda_or_LetIn Γ) (it_mkLambda_or_LetIn Γ).
+             (it_mkLambda_or_LetIn Γ T s) (it_mkLambda_or_LetIn Γ T s).
 Proof.
-  intros univ_refl sort_refl u v h.
-  induction Γ as [| [na [b|] A] Γ ih ] in u, v, h |- *.
+  intros univ_refl sort_refl T s u v h.
+  induction Γ as [| [na [b|] A ds] Γ ih ] in T, s, u, v, h |- *.
   - assumption.
   - simpl. cbn. apply ih. constructor ; try apply eq_term_upto_univ_refl.
-    all: auto.
+    all: auto; reflexivity.
   - simpl. cbn. apply ih. constructor ; try apply eq_term_upto_univ_refl.
-    all: auto.
+    all: auto; reflexivity.
 Qed.
 
-Lemma eq_term_it_mkLambda_or_LetIn {cf:checker_flags} Σ φ Γ :
+Lemma eq_term_it_mkLambda_or_LetIn {cf:checker_flags} Σ φ Γ T s :
   respectful (eq_term Σ φ) (eq_term Σ φ)
-             (it_mkLambda_or_LetIn Γ) (it_mkLambda_or_LetIn Γ).
+             (it_mkLambda_or_LetIn Γ T s) (it_mkLambda_or_LetIn Γ T s).
 Proof.
   apply eq_term_upto_univ_it_mkLambda_or_LetIn_r; exact _.
 Qed.
@@ -1731,30 +2028,31 @@ Qed.
 Lemma eq_term_upto_univ_it_mkProd_or_LetIn Σ cmp_universe cmp_sort Γ :
   RelationClasses.Reflexive (cmp_universe Conv) ->
   RelationClasses.Reflexive (cmp_sort Conv) ->
+  forall s,
   respectful (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (eq_term_upto_univ Σ cmp_universe cmp_sort Conv)
-             (it_mkProd_or_LetIn Γ) (it_mkProd_or_LetIn Γ).
+             (it_mkProd_or_LetIn Γ s) (it_mkProd_or_LetIn Γ s).
 Proof.
-  intros univ_refl sort_refl u v h.
-  induction Γ as [| [na [b|] A] Γ ih ] in u, v, h |- *.
+  intros univ_refl sort_refl s u v h.
+  induction Γ as [| [na [b|] A ds] Γ ih ] in s, u, v, h |- *.
   - assumption.
   - simpl. cbn. apply ih. constructor ; try apply eq_term_upto_univ_refl.
-    all: auto.
+    all: auto; reflexivity.
   - simpl. cbn. apply ih. constructor ; try apply eq_term_upto_univ_refl.
-    all: auto.
+    all: auto; reflexivity.
 Qed.
 
-Lemma eq_term_it_mkProd_or_LetIn {cf:checker_flags} Σ φ Γ:
+Lemma eq_term_it_mkProd_or_LetIn {cf:checker_flags} Σ φ Γ s :
   respectful (eq_term Σ φ) (eq_term Σ φ)
-             (it_mkProd_or_LetIn Γ) (it_mkProd_or_LetIn Γ).
+             (it_mkProd_or_LetIn Γ s) (it_mkProd_or_LetIn Γ s).
 Proof.
   eapply eq_term_upto_univ_it_mkProd_or_LetIn ; exact _.
 Qed.
 
-Lemma eq_term_it_mkLambda_or_LetIn_inv {cf:checker_flags} Σ φ Γ u v :
-    eq_term Σ φ (it_mkLambda_or_LetIn Γ u) (it_mkLambda_or_LetIn Γ v) ->
+Lemma eq_term_it_mkLambda_or_LetIn_inv {cf:checker_flags} Σ φ Γ T s u v :
+    eq_term Σ φ (it_mkLambda_or_LetIn Γ T s u) (it_mkLambda_or_LetIn Γ T s v) ->
     eq_term Σ  φ u v.
 Proof.
-  revert u v. induction Γ as [| [na [b|] A] Γ ih ] ; intros u v h.
+  induction Γ as [| [na [b|] A ds] Γ ih ] in T, s, u, v |- * ; intros h.
   - assumption.
   - simpl in h. cbn in h. apply ih in h. inversion h. subst.
     assumption.
@@ -1766,7 +2064,8 @@ Lemma eq_term_upto_univ_mkApps_inv Σ cmp_universe cmp_sort pb u l u' l' :
   isApp u = false ->
   isApp u' = false ->
   eq_term_upto_univ Σ cmp_universe cmp_sort pb (mkApps u l) (mkApps u' l') ->
-  eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb #|l| u u' * All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) l l'.
+  eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb #|l| u u' *
+  eq_spine (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (cmp_sort Conv) l l'.
 Proof.
   intros hu hu' h.
   apply eq_term_upto_univ_mkApps_l_inv in h as hh.
@@ -1902,25 +2201,88 @@ Proof.
     eapply All2_sym, All2_impl'; tea.
     eapply All_impl; eauto.
   - inversion 1; subst; constructor. now eapply sort_sub_pb.
+  (** A binder's sorts flip at the relation the node compares them at: a
+      product's codomain sort at [pb], everything else at [Conv]. *)
+  - inversion 1; subst; constructor.
+    1: now symmetry.
+    1: now apply sort_sub_conv.
+    1: now apply sort_sub_pb.
+    1: eapply (IHu1 Conv Conv); eauto.
+    1: eapply (IHu2 pb pb'); eauto.
+  - inversion 1; subst; constructor.
+    1: now symmetry.
+    1-2: now apply sort_sub_conv.
+    1: eapply (IHu1 Conv Conv); eauto.
+    1: eapply (IHu2 Conv Conv); eauto.
+    1: eapply (IHu3 Conv Conv); eauto.
+  - inversion 1; subst; constructor.
+    1: now symmetry.
+    1: now apply sort_sub_conv.
+    1: eapply (IHu1 Conv Conv); eauto.
+    1: eapply (IHu2 Conv Conv); eauto.
+    1: eapply (IHu3 Conv Conv); eauto.
+    1: eapply (IHu4 Conv Conv); eauto.
+  - inversion 1; subst; constructor.
+    1: now symmetry.
+    1-2: now apply sort_sub_conv.
+    1: eapply (IHu1 Conv Conv); eauto.
+    1: eapply (IHu2 Conv Conv); eauto.
+    1: eapply (IHu3 pb pb'); eauto.
+    1: eapply (IHu4 Conv Conv); eauto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_flip. 3:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_flip. 3:eauto. all:eauto.
-  - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto.
-    solve_all.
-    * apply All2_sym; solve_all.
-    * apply All2_sym; solve_all.
-    * eapply cmp_universe_instance_flip; eauto.
-    * symmetry. solve_all.
-    * apply All2_sym. solve_all. symmetry. solve_all.
+  - inversion 1; subst; constructor.
+    3: { unfold eq_branches, eq_branch in *; eapply All2_sym.
+         eapply (All2_All_mix_left X0) in X4.
+         eapply All2_impl; [exact X4|].
+         intros x y [[hctx hb] [hc hbody]].
+         split; [now symmetry|eauto]. }
+    2: eauto.
+    destruct X as (Xpar & Xind & Xctx & Xret).
+    destruct X2 as (epar & eind & esort & euinst & ectx & eret).
+    unfold eq_predicate, eq_spine, eq_annot in *.
+    repeat split.
+    1: { eapply All2_sym. eapply (All2_All_mix_left Xpar) in epar.
+         eapply All2_impl; [exact epar|].
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split;
+           [now symmetry|now apply sort_sub_conv|now apply sort_sub_conv
+           |eauto|eauto|eauto]. }
+    1: { eapply All2_sym. eapply (All2_All_mix_left Xind) in eind.
+         eapply All2_impl; [exact eind|].
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split;
+           [now symmetry|now apply sort_sub_conv|now apply sort_sub_conv
+           |eauto|eauto|eauto]. }
+    1: now apply sort_sub_conv.
+    1: eapply cmp_universe_instance_flip; eauto.
+    1: now symmetry.
+    1: eauto.
+  - inversion 1; subst; constructor.
+    1: eapply cmp_universe_instance_flip; eauto.
+    3: eauto.
+    2: now apply sort_sub_conv.
+    1: { unfold eq_spine, eq_annot in *. eapply All2_sym.
+         match goal with
+         | h : All2 _ pars _ |- _ =>
+           eapply (All2_All_mix_left X) in h; eapply All2_impl; [exact h|]
+         end.
+         intros x y [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+         repeat split;
+           [now symmetry|now apply sort_sub_conv|now apply sort_sub_conv
+           |eauto|eauto|eauto]. }
   - inversion 1; subst; constructor.
     eapply All2_sym, All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto. now symmetry.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    1: now symmetry. now apply sort_sub_conv.
   - inversion 1; subst; constructor.
     eapply All2_sym, All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto. now symmetry.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    1: now symmetry. now apply sort_sub_conv.
   - inversion 1; subst; constructor. depelim X1; tas; try now constructor.
     destruct X as (hty & hdef & harr).
     constructor; eauto.

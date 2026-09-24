@@ -25,25 +25,51 @@ Definition context_choice := nat * context_decl_choice.
 (* A choice is a local position.
    We define positions in a non dependent way to make it more practical.
  *)
+(** An annotation carries three terms, so a position into a SPINE picks an
+    index in the spine and then one of the three. *)
+Inductive annot_choice :=
+| annot_dom
+| annot_cod
+| annot_arg.
+
+Derive NoConfusion NoConfusionHom EqDec for annot_choice.
+
+Definition annot_term (c : annot_choice) (a : app_annot) : term :=
+  match c with
+  | annot_dom => a.(aa_dom)
+  | annot_cod => a.(aa_cod)
+  | annot_arg => a.(aa_arg)
+  end.
+
+(** Every term an annotated node carries gets a choice of its own: an
+    application's domain and codomain beside its head and its argument, a
+    lambda's codomain beside its domain and its body, a let's type beside its
+    three other terms, and the three terms of each annotation of a spine. *)
 Inductive choice :=
+| app_dom
+| app_cod
 | app_l
 | app_r
-| case_par (n : nat)
+| case_par (n : nat) (c : annot_choice)
+| case_pind (n : nat) (c : annot_choice)
 | case_preturn
 | case_c
 | case_brsbody (n : nat)
+| proj_par (n : nat) (c : annot_choice)
 | proj_c
 | fix_mfix_ty (n : nat)
 | fix_mfix_bd (n : nat)
 | cofix_mfix_ty (n : nat)
 | cofix_mfix_bd (n : nat)
 | lam_ty
+| lam_cod
 | lam_tm
 | prod_l
 | prod_r
 | let_bd
 | let_ty
 | let_in
+| let_ret
 | array_def
 | array_ty
 | array_val (n : nat).
@@ -72,11 +98,18 @@ Fixpoint validpos t (p : position) {struct p} :=
   | [] => true
   | c :: p =>
     match c, t with
-    | app_l, tApp u v => validpos u p
-    | app_r, tApp u v => validpos v p
-    | case_par par, tCase ci pr c brs =>
+    | app_dom, tApp na sA sB A B u v => validpos A p
+    | app_cod, tApp na sA sB A B u v => validpos B p
+    | app_l, tApp na sA sB A B u v => validpos u p
+    | app_r, tApp na sA sB A B u v => validpos v p
+    | case_par par a, tCase ci pr c brs =>
       match nth_error pr.(pparams) par with
-      | Some par =>  validpos par p
+      | Some par =>  validpos (annot_term a par) p
+      | None => false
+      end
+    | case_pind ind a, tCase ci pr c brs =>
+      match nth_error pr.(pindices) ind with
+      | Some ind =>  validpos (annot_term a ind) p
       | None => false
       end
     | case_preturn, tCase ci pr c brs => validpos pr.(preturn) p
@@ -86,7 +119,12 @@ Fixpoint validpos t (p : position) {struct p} :=
         | Some br => validpos br.(bbody) p
         | None => false
         end
-    | proj_c, tProj pr c => validpos c p
+    | proj_par n a, tProj pr ui pars s c =>
+        match nth_error pars n with
+        | Some par => validpos (annot_term a par) p
+        | None => false
+        end
+    | proj_c, tProj pr ui pars s c => validpos c p
     | fix_mfix_ty n, tFix mfix idx =>
         match nth_error mfix n with
         | Some d => validpos d.(dtype) p
@@ -107,13 +145,15 @@ Fixpoint validpos t (p : position) {struct p} :=
         | Some d => validpos d.(dbody) p
         | None => false
         end
-    | lam_ty, tLambda na A t => validpos A p
-    | lam_tm, tLambda na A t => validpos t p
-    | prod_l, tProd na A B => validpos A p
-    | prod_r, tProd na A B => validpos B p
-    | let_bd, tLetIn na b B t => validpos b p
-    | let_ty, tLetIn na b B t => validpos B p
-    | let_in, tLetIn na b B t => validpos t p
+    | lam_ty, tLambda na sA sB A B t => validpos A p
+    | lam_cod, tLambda na sA sB A B t => validpos B p
+    | lam_tm, tLambda na sA sB A B t => validpos t p
+    | prod_l, tProd na sA sB A B => validpos A p
+    | prod_r, tProd na sA sB A B => validpos B p
+    | let_bd, tLetIn na sB b B t T => validpos b p
+    | let_ty, tLetIn na sB b B t T => validpos B p
+    | let_in, tLetIn na sB b B t T => validpos t p
+    | let_ret, tLetIn na sB b B t T => validpos T p
     | array_def, tPrim (primArray; primArrayModel a) => validpos (array_default a) p
     | array_ty, tPrim (primArray; primArrayModel a) => validpos (array_type a) p
     | array_val n, tPrim (primArray; primArrayModel a) =>
@@ -129,10 +169,16 @@ Definition pos (t : term) := { p : position | validpos t p = true }.
 
 Arguments exist {_ _} _ _.
 
-Definition dapp_l u v (p : pos u) : pos (tApp u v) :=
+Definition dapp_dom na sA sB A B u v (p : pos A) : pos (tApp na sA sB A B u v) :=
+  exist (app_dom :: proj1_sig p) (proj2_sig p).
+
+Definition dapp_cod na sA sB A B u v (p : pos B) : pos (tApp na sA sB A B u v) :=
+  exist (app_cod :: proj1_sig p) (proj2_sig p).
+
+Definition dapp_l na sA sB A B u v (p : pos u) : pos (tApp na sA sB A B u v) :=
   exist (app_l :: proj1_sig p) (proj2_sig p).
 
-Definition dapp_r u v (p : pos v) : pos (tApp u v) :=
+Definition dapp_r na sA sB A B u v (p : pos v) : pos (tApp na sA sB A B u v) :=
   exist (app_r :: proj1_sig p) (proj2_sig p).
 
 Definition dcase_preturn ci pr c brs (p : pos pr.(preturn)) : pos (tCase ci pr c brs) :=
@@ -152,29 +198,35 @@ Next Obligation.
 Qed.
 Transparent dcase_brs. *)
 
-Definition dproj_c pr c (p : pos c) : pos (tProj pr c) :=
+Definition dproj_c pr ui pars s c (p : pos c) : pos (tProj pr ui pars s c) :=
   exist (proj_c :: proj1_sig p) (proj2_sig p).
 
-Definition dlam_ty na A t (p : pos A) : pos (tLambda na A t) :=
+Definition dlam_ty na sA sB A B t (p : pos A) : pos (tLambda na sA sB A B t) :=
   exist (lam_ty :: proj1_sig p) (proj2_sig p).
 
-Definition dlam_tm na A t (p : pos t) : pos (tLambda na A t) :=
+Definition dlam_cod na sA sB A B t (p : pos B) : pos (tLambda na sA sB A B t) :=
+  exist (lam_cod :: proj1_sig p) (proj2_sig p).
+
+Definition dlam_tm na sA sB A B t (p : pos t) : pos (tLambda na sA sB A B t) :=
   exist (lam_tm :: proj1_sig p) (proj2_sig p).
 
-Definition dprod_l na A B (p : pos A) : pos (tProd na A B) :=
+Definition dprod_l na sA sB A B (p : pos A) : pos (tProd na sA sB A B) :=
   exist (prod_l :: proj1_sig p) (proj2_sig p).
 
-Definition dprod_r na A B (p : pos B) : pos (tProd na A B) :=
+Definition dprod_r na sA sB A B (p : pos B) : pos (tProd na sA sB A B) :=
   exist (prod_r :: proj1_sig p) (proj2_sig p).
 
-Definition dlet_bd na b B t (p : pos b) : pos (tLetIn na b B t) :=
+Definition dlet_bd na sB b B t T (p : pos b) : pos (tLetIn na sB b B t T) :=
   exist (let_bd :: proj1_sig p) (proj2_sig p).
 
-Definition dlet_ty na b B t (p : pos B) : pos (tLetIn na b B t) :=
+Definition dlet_ty na sB b B t T (p : pos B) : pos (tLetIn na sB b B t T) :=
   exist (let_ty :: proj1_sig p) (proj2_sig p).
 
-Definition dlet_in na b B t (p : pos t) : pos (tLetIn na b B t) :=
+Definition dlet_in na sB b B t T (p : pos t) : pos (tLetIn na sB b B t T) :=
   exist (let_in :: proj1_sig p) (proj2_sig p).
+
+Definition dlet_ret na sB b B t T (p : pos T) : pos (tLetIn na sB b B t T) :=
+  exist (let_ret :: proj1_sig p) (proj2_sig p).
 
 Lemma eq_context_upto_context_choice_term Σ cmp_universe cmp_sort pb Γ Γ' c :
   eq_context_upto Σ cmp_universe cmp_sort pb Γ Γ' ->
@@ -190,7 +242,7 @@ Proof.
   eapply eq_context_upto_nth_error with (ctx := Γ) (ctx' := Γ') (n := n) in eq.
   depelim eq; cbn in *.
   - rewrite H, H0.
-    destruct e as ((?&?)&?); cbn in *.
+    destruct e as (((?&?)&?)&?); cbn in *.
     destruct a, b; cbn in *.
     destruct c; auto.
     constructor; auto.
@@ -212,14 +264,21 @@ Proof.
       dependent destruction e ; simpl ;
       eapply ih ; eauto
     ].
+    (* A position into a spine picks an annotation and then one of its three
+       terms, so the comparison of that annotation is what the induction
+       hypothesis is fed. *)
     + dependent destruction e. simpl in *.
       destruct (nth_error (pparams p0) n) as [par|] eqn:enth. 2: discriminate.
-      destruct e.
-      induction a in n, par, enth, ih, vp |- *. 1: rewrite enth. 1: assumption.
-      destruct n.
-      * simpl in *. apply some_inj in enth. subst.
-        intuition eauto.
-      * simpl in *. eapply IHa. all: eauto.
+      destruct e as (epar & eind & esort & euinst & ectx & eret).
+      eapply All2_nth_error_Some in epar as [par' [-> hpar]]; tea.
+      destruct hpar as (hn & s1 & s2 & hd & hc & ha).
+      destruct c; cbn in *; eapply ih; eauto.
+    + dependent destruction e. simpl in *.
+      destruct (nth_error (pindices p0) n) as [ind|] eqn:enth. 2: discriminate.
+      destruct e as (epar & eind & esort & euinst & ectx & eret).
+      eapply All2_nth_error_Some in eind as [ind' [-> hind]]; tea.
+      destruct hind as (hn & s1 & s2 & hd & hc & ha).
+      destruct c; cbn in *; eapply ih; eauto.
     + dependent destruction e. simpl in *.
       eapply ih; eauto. apply e.
     + dependent destruction e. simpl in *.
@@ -227,6 +286,11 @@ Proof.
       eapply All2_nth_error_Some in e1; eauto.
       destruct e1 as (?&->&_&eq).
       eauto.
+    + dependent destruction e. simpl in *.
+      destruct nth_error as [par|] eqn:enth. 2: discriminate.
+      eapply All2_nth_error_Some in e as [par' [-> hpar]]; tea.
+      destruct hpar as (hn & s1 & s2 & hd & hc & ha).
+      destruct c; cbn in *; eapply ih; eauto.
     + dependent destruction e. simpl in *.
       destruct (nth_error mfix n) as [[na ty bo ra]|] eqn:e1. 2: discriminate.
       eapply All2_nth_error_Some in e; eauto.
@@ -274,493 +338,182 @@ Derive Signature for positionR.
 Definition posR {t} (p q : pos t) : Prop :=
   positionR (proj1_sig p) (proj1_sig q).
 
+(** Only [app_l] has another choice below it, namely [app_r]; below every
+    other choice a position can only go DEEPER. *)
+Lemma positionR_cons_inv c q1 q2 :
+  c <> app_l ->
+  positionR q1 (c :: q2) ->
+  exists q1', q1 = c :: q1' /\ positionR q1' q2.
+Proof.
+  intros hc h. dependent destruction h.
+  - exfalso. apply hc. reflexivity.
+  - eexists. split; [reflexivity | assumption].
+Qed.
+
+(** Accessibility travels down ONE choice, and the same argument serves every
+    choice a node offers: a position under [c] is reached only through [c],
+    and being valid under [c] is the same question as being valid in the
+    subterm [c] selects.  This is what saves writing the argument once per
+    field of the annotated syntax. *)
+Lemma Acc_posR_cons c t u :
+  c <> app_l ->
+  (forall q, validpos t (c :: q) = validpos u q) ->
+  (forall p : pos u, Acc (@posR u) p) ->
+  forall (q : position) (h : validpos t (c :: q) = true),
+    Acc (@posR t) (exist (c :: q) h).
+Proof.
+  intros hc hv hacc.
+  assert (forall (p : pos u) (h : validpos t (c :: proj1_sig p) = true),
+            Acc (@posR t) (exist (c :: proj1_sig p) h)) as key.
+  { intros p hp. specialize (hacc p).
+    induction hacc as [p ih1 ih2] in hp |- *.
+    constructor. intros [q hq] hlt.
+    unfold posR in hlt. cbn in hlt.
+    eapply positionR_cons_inv in hlt as [q' [eq hlt]]; tea. subst q.
+    unshelve eapply (ih2 (exist q' _)); cbn.
+    - rewrite <- hv. exact hq.
+    - assumption. }
+  intros q h. exact (key (exist q (eq_trans (eq_sym (hv q)) h)) h).
+Qed.
+
+(** The head of an application is the one place where a position can move
+    SIDEWAYS, to the argument, so its accessibility needs the argument's. *)
+Lemma Acc_posR_app_l na sA sB A B u v :
+  (forall p : pos u, Acc (@posR u) p) ->
+  (forall p : pos v, Acc (@posR v) p) ->
+  forall (q : position) (h : validpos (tApp na sA sB A B u v) (app_l :: q) = true),
+    Acc (@posR (tApp na sA sB A B u v)) (exist (app_l :: q) h).
+Proof.
+  intros hu hv.
+  assert (forall (p : pos u)
+            (h : validpos (tApp na sA sB A B u v) (app_l :: proj1_sig p) = true),
+            Acc (@posR (tApp na sA sB A B u v)) (exist (app_l :: proj1_sig p) h)) as key.
+  { intros p hp. specialize (hu p).
+    induction hu as [p ih1 ih2] in hp |- *.
+    constructor. intros [q hq] hlt.
+    unfold posR in hlt. cbn in hlt.
+    dependent destruction hlt.
+    - now eapply (Acc_posR_cons app_r _ v).
+    - unshelve eapply (ih2 (exist p0 _)); cbn; [exact hq | assumption]. }
+  intros q h. exact (key (exist q h) h).
+Qed.
+
+(** A position is either the root or goes through one choice, and the root is
+    the maximum, so accessibility follows from accessibility under a choice. *)
+Lemma posR_Acc_cons t :
+  (forall c q (e : validpos t (c :: q) = true), Acc (@posR t) (exist (c :: q) e)) ->
+  forall p, Acc (@posR t) p.
+Proof.
+  intros h [q e]. destruct q as [| c q].
+  - constructor. intros [p' e'] hlt.
+    unfold posR in hlt. cbn in hlt.
+    dependent destruction hlt. apply h.
+  - apply h.
+Qed.
+
 Lemma posR_Acc :
   forall t p, Acc (@posR t) p.
 Proof.
-  assert (forall pr c p, Acc posR p -> Acc posR (dproj_c pr c p))
-    as Acc_proj_c.
-  { intros pr c p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na b B t p, Acc posR p -> Acc posR (dlet_bd na b B t p))
-    as Acc_let_bd.
-  { intros na b B t p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na b B t p, Acc posR p -> Acc posR (dlet_ty na b B t p))
-    as Acc_let_ty.
-  { intros na b B t p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na b B t p, Acc posR p -> Acc posR (dlet_in na b B t p))
-    as Acc_let_in.
-  { intros na b B t p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na A B p, Acc posR p -> Acc posR (dprod_l na A B p))
-    as Acc_prod_l.
-  { intros na A B p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na A B p, Acc posR p -> Acc posR (dprod_r na A B p))
-    as Acc_prod_r.
-  { intros na A B p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na A t p, Acc posR p -> Acc posR (dlam_ty na A t p))
-    as Acc_lam_ty.
-  { intros na A t p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall na A t p, Acc posR p -> Acc posR (dlam_tm na A t p))
-    as Acc_lam_tm.
-  { intros na A t p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (forall u v p, Acc posR p -> Acc posR (dapp_r u v p))
-    as Acc_app_r.
-  { intros u v p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h. cbn in e.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (
-    forall u v p,
-      Acc posR p ->
-      (forall q : pos v, Acc posR q) ->
-      Acc posR (dapp_l u v p)
-  ) as Acc_app_l.
-  { intros u v p h ih.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h.
-    - eapply Acc_app_r with (p := exist p0 e). eapply ih.
-    - eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (
-    forall n ci pr c brs par (p : pos par)
-      (e : nth_error pr.(pparams) n = Some par)
-      (e1 : validpos (tCase ci pr c brs) (case_par n :: proj1_sig p) = true),
-      Acc posR p ->
-      Acc posR (exist (case_par n :: proj1_sig p) e1)
-  ) as Acc_case_pars.
-  { intros n ci pr c brs par p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos par in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall ci pr c brs p,
-      Acc posR p ->
-      Acc posR (dcase_preturn ci pr c brs p)
-  ) as Acc_case_p.
-  { intros ci pr c brs p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (
-    forall ci pr c brs p,
-      Acc posR p ->
-      Acc posR (dcase_c ci pr c brs p)
-  ) as Acc_case_c.
-  { intros ci pr c brs p h.
-    induction h as [p ih1 ih2].
-    constructor. intros [q e] h.
-    dependent destruction h.
-    eapply (ih2 (exist p0 e)). assumption.
-  }
-  assert (
-    forall n ci pr c brs br (p : pos br.(bbody))
-      (e : nth_error brs n = Some br)
-      (e1 : validpos (tCase ci pr c brs) (case_brsbody n :: proj1_sig p) = true),
-      Acc posR p ->
-      Acc posR (exist (case_brsbody n :: proj1_sig p) e1)
-  ) as Acc_case_brs.
-  { intros n ci pr c brs br p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos br.(bbody) in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall n mfix idx d (p : pos d.(dtype))
-      (e : nth_error mfix n = Some d)
-      (e1 : validpos (tFix mfix idx) (fix_mfix_ty n :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (fix_mfix_ty n :: proj1_sig p) e1)
-  ) as Acc_fix_mfix_ty.
-  { intros n mfix idx d p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos d.(dtype) in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall n mfix idx d (p : pos d.(dbody))
-      (e : nth_error mfix n = Some d)
-      (e1 : validpos (tFix mfix idx) (fix_mfix_bd n :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (fix_mfix_bd n :: proj1_sig p) e1)
-  ) as Acc_fix_mfix_bd.
-  { intros n mfix idx d p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos d.(dbody) in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall n mfix idx d (p : pos d.(dtype))
-      (e : nth_error mfix n = Some d)
-      (e1 : validpos (tCoFix mfix idx) (cofix_mfix_ty n :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (cofix_mfix_ty n :: proj1_sig p) e1)
-  ) as Acc_cofix_mfix_ty.
-  { intros n mfix idx d p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos d.(dtype) in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall n mfix idx d (p : pos d.(dbody))
-      (e : nth_error mfix n = Some d)
-      (e1 : validpos (tCoFix mfix idx) (cofix_mfix_bd n :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (cofix_mfix_bd n :: proj1_sig p) e1)
-  ) as Acc_cofix_mfix_bd.
-  { intros n mfix idx d p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos d.(dbody) in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall a (p : pos a.(array_default))
-      (e : validpos (tPrim (primArray; primArrayModel a)) (array_def :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (array_def :: proj1_sig p) e)
-  ) as Acc_array_def.
-  { intros a p e h.
-    induction h as [p ih1 ih2] in e |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos a.(array_default) in _).
-    - simpl. cbn in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall a (p : pos a.(array_type))
-      (e : validpos (tPrim (primArray; primArrayModel a)) (array_ty :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (array_ty :: proj1_sig p) e)
-  ) as Acc_array_ty.
-  { intros a p e h.
-    induction h as [p ih1 ih2] in e |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos a.(array_type) in _).
-    - simpl. cbn in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  assert (
-    forall a n v (p : pos v)
-      (e : nth_error a.(array_value) n = Some v)
-      (e1 : validpos (tPrim (primArray; primArrayModel a)) (array_val n :: proj1_sig p)),
-      Acc posR p ->
-      Acc posR (exist (array_val n :: proj1_sig p) e1)
-  ) as Acc_array_val.
-  { intros a n v p e e1 h.
-    induction h as [p ih1 ih2] in e, e1 |- *.
-    constructor. intros [q e2] h.
-    dependent destruction h.
-    simple refine (let q := exist p0 _ : pos v in _).
-    - simpl. cbn in e2. rewrite e in e2. assumption.
-    - specialize (ih2 q). eapply ih2. all: assumption.
-  }
-  intro t. induction t using term_forall_list_ind ; intros q.
-  all: try solve [
-             destruct q as [q e] ; destruct q as [| c q] ; [
-               constructor ; intros [p' e'] h ;
-               unfold posR in h ; cbn in h ;
-               dependent destruction h ;
-               destruct c ; cbn in e' ; discriminate
-             | destruct c ; cbn in e ; discriminate
-             ]
-           ].
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c ; noconf e'.
-      * eapply Acc_prod_l with (p := exist p0 e').
-        eapply IHt1.
-      * eapply Acc_prod_r with (p := exist p0 e').
-        eapply IHt2.
-    + destruct c ; noconf e.
-      * eapply Acc_prod_l with (p := exist q e).
-        eapply IHt1.
-      * eapply Acc_prod_r with (p := exist q e).
-        eapply IHt2.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c ; noconf e'.
-      * eapply Acc_lam_ty with (p := exist p0 e').
-        eapply IHt1.
-      * eapply Acc_lam_tm with (p := exist p0 e').
-        eapply IHt2.
-    + destruct c ; noconf e.
-      * eapply Acc_lam_ty with (p := exist q e).
-        eapply IHt1.
-      * eapply Acc_lam_tm with (p := exist q e).
-        eapply IHt2.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c ; noconf e'.
-      * eapply Acc_let_bd with (p := exist p0 e').
-        eapply IHt1.
-      * eapply Acc_let_ty with (p := exist p0 e').
-        eapply IHt2.
-      * eapply Acc_let_in with (p := exist p0 e').
-        eapply IHt3.
-    + destruct c ; noconf e.
-      * eapply Acc_let_bd with (p := exist q e).
-        eapply IHt1.
-      * eapply Acc_let_ty with (p := exist q e).
-        eapply IHt2.
-      * eapply Acc_let_in with (p := exist q e).
-        eapply IHt3.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c ; noconf e'.
-      * eapply Acc_app_l with (p := exist p0 e').
-        -- eapply IHt1.
-        -- assumption.
-      * eapply Acc_app_r with (p := exist p0 e').
-        eapply IHt2.
-    + destruct c ; noconf e.
-      * eapply Acc_app_l with (p := exist q e).
-        -- eapply IHt1.
-        -- assumption.
-      * eapply Acc_app_r with (p := exist q e).
-        eapply IHt2.
-  - destruct X as [IHXpars IHXpred].
-    destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p' e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c ; noconf e'.
-      * simpl in e'.
-        case_eq (nth_error (pparams p) n).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros par e1.
-        eapply All_nth_error in IHXpars as ihpar. 2: exact e1.
-        unshelve eapply Acc_case_pars with (1 := e1) (p := exist p0 _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihpar.
-      * eapply Acc_case_p with (p := exist p0 e').
-        eapply IHXpred.
-      * eapply Acc_case_c with (p := exist p0 e').
-        eapply IHt.
-      * simpl in e'.
-        case_eq (nth_error l n).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros br e1.
-        eapply All_nth_error in X0 as ihbr. 2: exact e1.
-        simpl in ihbr.
-        unshelve eapply Acc_case_brs with (1 := e1) (p := exist p0 _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihbr.
-    + destruct c ; noconf e.
-      * simpl in e.
-        case_eq (nth_error (pparams p) n).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros par e1.
-        eapply All_nth_error in IHXpars as ihpar. 2: exact e1.
-        unshelve eapply Acc_case_pars with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihpar.
-      * eapply Acc_case_p with (p := exist q e).
-        eapply IHXpred.
-      * eapply Acc_case_c with (p := exist q e).
-        eapply IHt.
-      * simpl in e.
-        case_eq (nth_error l n).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros br e1.
-        eapply All_nth_error in X0 as ihbr. 2: exact e1.
-        simpl in ihbr.
-        unshelve eapply Acc_case_brs with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihbr.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p' e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c ; noconf e'.
-      eapply Acc_proj_c with (p := exist p e').
-      eapply IHt.
-    + destruct c ; noconf e.
-      eapply Acc_proj_c with (p := exist q e).
-      eapply IHt.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p' e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c. all: noconf e'.
-      * simpl in e'.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_fix_mfix_ty with (1 := e1) (p := exist p _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihm.
-      * simpl in e'.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_fix_mfix_bd with (1 := e1) (p := exist p _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihm.
-    + destruct c. all: noconf e.
-      * simpl in e.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_fix_mfix_ty with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihm.
-      * simpl in e.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_fix_mfix_bd with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihm.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p' e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct c. all: noconf e'.
-      * simpl in e'.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_cofix_mfix_ty with (1 := e1) (p := exist p _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihm.
-      * simpl in e'.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_cofix_mfix_bd with (1 := e1) (p := exist p _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihm.
-    + destruct c. all: noconf e.
-      * simpl in e.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_cofix_mfix_ty with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihm.
-      * simpl in e.
-        case_eq (nth_error m n0).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros [na ty bo ra] e1.
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_cofix_mfix_bd with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihm.
-  - destruct q as [q e]. destruct q as [| c q].
-    + constructor. intros [p' e'] h.
-      unfold posR in h. cbn in h.
-      dependent destruction h.
-      destruct p as [? []];
-      destruct c. all: noconf e'.
-      * eapply Acc_array_def with (p := exist p0 e'), X.
-      * eapply Acc_array_ty with (p := exist p0 e'), X.
-      * simpl in e'.
-        case_eq (nth_error (array_value a) n).
-        2:{ intro h. pose proof e' as hh. rewrite h in hh. discriminate. }
-        intros v e1. destruct X as [_ [_ X]].
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_array_val with (1 := e1) (p := exist p0 _).
-        -- simpl. rewrite e1 in e'. assumption.
-        -- eapply ihm.
-    + destruct p as [? []]; destruct c; noconf e.
-      * eapply Acc_array_def with (p := exist q e), X.
-      * eapply Acc_array_ty with (p := exist q e), X.
-      * simpl in e.
-        case_eq (nth_error (array_value a) n).
-        2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
-        intros v e1. destruct X as [_ [_ X]].
-        eapply All_nth_error in X as ihm. 2: exact e1.
-        simpl in ihm.
-        unshelve eapply Acc_array_val with (1 := e1) (p := exist q _).
-        -- simpl. rewrite e1 in e. assumption.
-        -- eapply ihm.
+  intro t. induction t using term_forall_list_ind.
+  all: apply posR_Acc_cons; intros c q e.
+  all: destruct c; cbn in e; try discriminate.
+  (* Every choice but [app_l] goes straight down, at a product, a lambda, a
+     let and an application alike. *)
+  1-11, 13: now (eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption]).
+  1: now eapply Acc_posR_app_l.
+  (* A spine's choice selects an annotation and then one of its three terms,
+     and [on_annot] hands out an induction hypothesis for each. *)
+  - destruct X as [IHpars [IHinds [IHctx IHpred]]].
+    case_eq (nth_error (pparams p) n).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros par enth.
+    eapply All_nth_error in IHpars as ihpar. 2: exact enth.
+    destruct ihpar as [hd [hc ha]].
+    eapply (Acc_posR_cons _ _ (annot_term c par)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    destruct c; assumption.
+  - destruct X as [IHpars [IHinds [IHctx IHpred]]].
+    case_eq (nth_error (pindices p) n).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros idx enth.
+    eapply All_nth_error in IHinds as ihind. 2: exact enth.
+    destruct ihind as [hd [hc ha]].
+    eapply (Acc_posR_cons _ _ (annot_term c idx)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    destruct c; assumption.
+  - destruct X as [IHpars [IHinds [IHctx IHpred]]].
+    now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
+  - now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
+  - case_eq (nth_error l n).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros br enth.
+    eapply All_nth_error in X0 as ihbr. 2: exact enth.
+    eapply (Acc_posR_cons _ _ br.(bbody)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    apply ihbr.
+  - case_eq (nth_error pars n).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros par enth.
+    eapply All_nth_error in X as ihpar. 2: exact enth.
+    destruct ihpar as [hd [hc ha]].
+    eapply (Acc_posR_cons _ _ (annot_term c par)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    destruct c; assumption.
+  - now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
+  - case_eq (nth_error m n0).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros d enth.
+    eapply All_nth_error in X as ihd. 2: exact enth.
+    destruct ihd as [hty hbd].
+    eapply (Acc_posR_cons _ _ d.(dtype)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
+  - case_eq (nth_error m n0).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros d enth.
+    eapply All_nth_error in X as ihd. 2: exact enth.
+    destruct ihd as [hty hbd].
+    eapply (Acc_posR_cons _ _ d.(dbody)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
+  - case_eq (nth_error m n0).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros d enth.
+    eapply All_nth_error in X as ihd. 2: exact enth.
+    destruct ihd as [hty hbd].
+    eapply (Acc_posR_cons _ _ d.(dtype)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
+  - case_eq (nth_error m n0).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros d enth.
+    eapply All_nth_error in X as ihd. 2: exact enth.
+    destruct ihd as [hty hbd].
+    eapply (Acc_posR_cons _ _ d.(dbody)).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
+  - destruct p as [? []]; cbn in e; try discriminate.
+    cbn in X. eapply Acc_posR_cons; [discriminate | intro; reflexivity | apply X].
+  - destruct p as [? []]; cbn in e; try discriminate.
+    cbn in X. eapply Acc_posR_cons; [discriminate | intro; reflexivity | apply X].
+  - destruct p as [? []]; cbn in e; try discriminate.
+    cbn in X. destruct X as [_ [_ X]].
+    case_eq (nth_error (array_value a) n).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros w enth.
+    eapply All_nth_error in X as ihw. 2: exact enth.
+    eapply (Acc_posR_cons _ _ w).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
 Qed.
 
 Fixpoint atpos t (p : position) {struct p} : term :=
@@ -768,11 +521,18 @@ Fixpoint atpos t (p : position) {struct p} : term :=
   | [] => t
   | c :: p =>
     match c, t with
-    | app_l, tApp u v => atpos u p
-    | app_r, tApp u v => atpos v p
-    | case_par n, tCase ci pr c brs =>
+    | app_dom, tApp na sA sB A B u v => atpos A p
+    | app_cod, tApp na sA sB A B u v => atpos B p
+    | app_l, tApp na sA sB A B u v => atpos u p
+    | app_r, tApp na sA sB A B u v => atpos v p
+    | case_par n a, tCase ci pr c brs =>
       match nth_error pr.(pparams) n with
-      | Some par => atpos par p
+      | Some par => atpos (annot_term a par) p
+      | None => tRel 0
+      end
+    | case_pind n a, tCase ci pr c brs =>
+      match nth_error pr.(pindices) n with
+      | Some ind => atpos (annot_term a ind) p
       | None => tRel 0
       end
     | case_preturn, tCase ci pr c brs => atpos pr.(preturn) p
@@ -782,7 +542,12 @@ Fixpoint atpos t (p : position) {struct p} : term :=
         | Some br => atpos br.(bbody) p
         | None => tRel 0
         end
-    | proj_c, tProj pr c => atpos c p
+    | proj_par n a, tProj pr ui pars s c =>
+        match nth_error pars n with
+        | Some par => atpos (annot_term a par) p
+        | None => tRel 0
+        end
+    | proj_c, tProj pr ui pars s c => atpos c p
     | fix_mfix_ty n, tFix mfix idx =>
         match nth_error mfix n with
         | Some d => atpos d.(dtype) p
@@ -803,13 +568,15 @@ Fixpoint atpos t (p : position) {struct p} : term :=
         | Some d => atpos d.(dbody) p
         | None => tRel 0
         end
-    | lam_ty, tLambda na A t => atpos A p
-    | lam_tm, tLambda na A t => atpos t p
-    | prod_l, tProd na A B => atpos A p
-    | prod_r, tProd na A B => atpos B p
-    | let_bd, tLetIn na b B t => atpos b p
-    | let_ty, tLetIn na b B t => atpos B p
-    | let_in, tLetIn na b B t => atpos t p
+    | lam_ty, tLambda na sA sB A B t => atpos A p
+    | lam_cod, tLambda na sA sB A B t => atpos B p
+    | lam_tm, tLambda na sA sB A B t => atpos t p
+    | prod_l, tProd na sA sB A B => atpos A p
+    | prod_r, tProd na sA sB A B => atpos B p
+    | let_bd, tLetIn na sB b B t T => atpos b p
+    | let_ty, tLetIn na sB b B t T => atpos B p
+    | let_in, tLetIn na sB b B t T => atpos t p
+    | let_ret, tLetIn na sB b B t T => atpos T p
     | array_def, tPrim (primArray; primArrayModel a) => atpos a.(array_default) p
     | array_ty, tPrim (primArray; primArrayModel a) => atpos a.(array_type) p
     | array_val n, tPrim (primArray; primArrayModel a) =>
@@ -835,32 +602,14 @@ Proof.
   - destruct t ; destruct a.
     all: try solve [ rewrite hh ; reflexivity ].
     all: try apply IHp.
-    + simpl. destruct nth_error as [?|] eqn:e.
-      * apply IHp.
-      * rewrite hh. reflexivity.
-    + simpl. destruct nth_error.
-      * apply IHp.
-      * rewrite hh. reflexivity.
-    + simpl. destruct nth_error as [[na ty bo ra]|] eqn:e.
-      * apply IHp.
-      * rewrite hh. reflexivity.
-    + simpl. destruct nth_error as [[na ty bo ra]|] eqn:e.
-      * apply IHp.
-      * rewrite hh. reflexivity.
-    + simpl. destruct nth_error as [[na ty bo ra]|] eqn:e.
-      * apply IHp.
-      * rewrite hh. reflexivity.
-    + simpl. destruct nth_error as [[na ty bo ra]|] eqn:e.
-      * apply IHp.
-      * rewrite hh. reflexivity.
-    + destruct prim as [? []]; simpl. 1-3:now rewrite hh.
-      now rewrite IHp.
-    + destruct prim as [? []]; simpl. 1-3:now rewrite hh.
-      now rewrite IHp.
-    + destruct prim as [? []]; simpl. 1-3:now rewrite hh.
-      destruct nth_error eqn:e.
-      * now rewrite IHp.
-      * now rewrite hh.
+    (* The two spines of a predicate, a projection's spine, the two fields of
+       a definition and an array's values all go through [nth_error]. *)
+    1-8: (simpl; destruct nth_error; [apply IHp | rewrite hh; reflexivity]).
+    all: destruct prim as [? []]; simpl; try solve [now rewrite hh].
+    1-2: now rewrite IHp.
+    destruct nth_error eqn:e.
+    * now rewrite IHp.
+    * now rewrite hh.
 Qed.
 
 Lemma poscat_valid :
@@ -960,29 +709,64 @@ Qed.
 
 (* Hole in fixpoint definition *)
 Variant def_hole :=
-| def_hole_type (dname : aname) (dbody : term) (rarg : nat)
-| def_hole_body (dname : aname) (dtype : term) (rarg : nat).
+| def_hole_type (dname : aname) (dbody : term) (rarg : nat) (dsort : sort)
+| def_hole_body (dname : aname) (dtype : term) (rarg : nat) (dsort : sort).
 
-Definition mfix_hole := mfixpoint term * def_hole * mfixpoint term.
+Definition mfix_hole := mfixpoint * def_hole * mfixpoint.
 
 (* Represents a context_decl with a hole in it *)
 Variant context_decl_hole : Type :=
-| decl_hole_type (na : aname) (body : option term)
-| decl_hole_body (na : aname) (type : term).
+| decl_hole_type (na : aname) (body : option term) (s : sort)
+| decl_hole_body (na : aname) (type : term) (s : sort).
 
 (* Represents a context with a hole in it *)
 Definition context_hole := context * context_decl_hole * context.
 
+(** An annotation with a hole in one of its three terms.  A spine is a list of
+    annotations, so a hole in a spine is a hole in one annotation of it. *)
+Variant annot_hole :=
+| annot_hole_dom (na : aname) (sA sB : sort) (cod arg : term)
+| annot_hole_cod (na : aname) (sA sB : sort) (dom arg : term)
+| annot_hole_arg (na : aname) (sA sB : sort) (dom cod : term).
+
+Definition spine_hole := list app_annot * annot_hole * list app_annot.
+
+Definition fill_annot_hole (a : annot_hole) (t : term) : app_annot :=
+  match a with
+  | annot_hole_dom na sA sB cod arg => mk_app_annot na sA sB t cod arg
+  | annot_hole_cod na sA sB dom arg => mk_app_annot na sA sB dom t arg
+  | annot_hole_arg na sA sB dom cod => mk_app_annot na sA sB dom cod t
+  end.
+
+Definition fill_spine_hole '((l1, a, l2) : spine_hole) (t : term) : list app_annot :=
+  l1 ++ (fill_annot_hole a t :: l2).
+
+Definition annot_hole_choice (a : annot_hole) : annot_choice :=
+  match a with
+  | annot_hole_dom _ _ _ _ _ => annot_dom
+  | annot_hole_cod _ _ _ _ _ => annot_cod
+  | annot_hole_arg _ _ _ _ _ => annot_arg
+  end.
+
 Variant predicate_hole :=
 | pred_hole_params
-    (params1 params2 : list term)
-    (pindices : list term)
+    (params : spine_hole)
+    (pindices : list app_annot)
+    (psort : sort)
+    (puinst : Instance.t)
+    (pcontext : context)
+    (preturn : term)
+| pred_hole_indices
+    (pparams : list app_annot)
+    (indices : spine_hole)
+    (psort : sort)
     (puinst : Instance.t)
     (pcontext : context)
     (preturn : term)
 | pred_hole_return
-    (pparams : list term)
-    (pindices : list term)
+    (pparams : list app_annot)
+    (pindices : list app_annot)
+    (psort : sort)
     (puinst : Instance.t)
     (pcontext : context).
 
@@ -993,13 +777,18 @@ Definition branches_hole := list (branch term) * branch_hole * list (branch term
 
 (* Represents a non-nested term with a hole in it *)
 Variant stack_entry : Type :=
-| App_l (v : term) (* Hole in head *)
-| App_r (u : term) (* Hole in arg *)
+(** The hole is in the HEAD, and what surrounds it is exactly one annotation. *)
+| App_l (a : app_annot)
+| App_r (na : aname) (sA sB : sort) (A B u : term) (* Hole in arg *)
+| App_dom (na : aname) (sA sB : sort) (B u v : term) (* Hole in the domain *)
+| App_cod (na : aname) (sA sB : sort) (A u v : term) (* Hole in the codomain *)
 | Fix_app (* Hole in last arg *)
-    (mfix : mfixpoint term) (idx : nat) (args : list term)
+    (mfix : mfixpoint) (idx : nat) (args : list app_annot)
+    (na : aname) (sA sB : sort) (A B : term)
 | Fix (mfix : mfix_hole) (idx : nat)
 | CoFix_app (* Hole in last arg *)
-    (mfix : mfixpoint term) (idx : nat) (args : list term)
+    (mfix : mfixpoint) (idx : nat) (args : list app_annot)
+    (na : aname) (sA sB : sort) (A B : term)
 | CoFix (mfix : mfix_hole) (idx : nat)
 | Case_pred (* Hole in predicate *)
     (ci : case_info)
@@ -1016,14 +805,18 @@ Variant stack_entry : Type :=
     (c : term)
     (brs : branches_hole)
 | Proj (* Hole in projectee *)
-    (p : projection)
-| Prod_l (na : aname) (B : term)
-| Prod_r (na : aname) (A : term)
-| Lambda_ty (na : aname) (b : term)
-| Lambda_bd (na : aname) (A : term)
-| LetIn_bd (na : aname) (B t : term)
-| LetIn_ty (na : aname) (b t : term)
-| LetIn_in (na : aname) (b B : term)
+    (p : projection) (ui : Instance.t) (pars : list app_annot) (s : sort)
+| Proj_par (* Hole in one of the parameters *)
+    (p : projection) (ui : Instance.t) (pars : spine_hole) (s : sort) (c : term)
+| Prod_l (na : aname) (sA sB : sort) (B : term)
+| Prod_r (na : aname) (sA sB : sort) (A : term)
+| Lambda_ty (na : aname) (sA sB : sort) (B b : term)
+| Lambda_cod (na : aname) (sA sB : sort) (A b : term)
+| Lambda_bd (na : aname) (sA sB : sort) (A B : term)
+| LetIn_bd (na : aname) (sB : sort) (B t T : term)
+| LetIn_ty (na : aname) (sB : sort) (b t T : term)
+| LetIn_in (na : aname) (sB : sort) (b B T : term)
+| LetIn_ret (na : aname) (sB : sort) (b B t : term)
 | PrimArray_ty (l : Universe.t) (l : list term) (def : term)
 | PrimArray_def (l : Universe.t) (l : list term) (ty : term)
 (* Hole in one of the values *)
@@ -1031,7 +824,8 @@ Variant stack_entry : Type :=
 
 Definition stack := list stack_entry.
 
-Derive NoConfusion for def_hole context_decl_hole predicate_hole branch_hole stack_entry.
+Derive NoConfusion for def_hole context_decl_hole annot_hole predicate_hole
+  branch_hole stack_entry.
 
 #[global]
 Instance EqDec_def_hole : EqDec def_hole.
@@ -1039,6 +833,10 @@ Proof. intros ? ?; decide equality; apply eq_dec. Defined.
 
 #[global]
 Instance EqDec_context_decl_hole : EqDec context_decl_hole.
+Proof. intros ? ?; decide equality; apply eq_dec. Defined.
+
+#[global]
+Instance EqDec_annot_hole : EqDec annot_hole.
 Proof. intros ? ?; decide equality; apply eq_dec. Defined.
 
 #[global]
@@ -1057,42 +855,54 @@ Proof. intros ? ?; decide equality; apply eq_dec. Defined.
 Instance reflect_stack : ReflectEq stack :=
   let h := EqDec_ReflectEq stack in _.
 
-Definition fill_mfix_hole '((mfix1, m, mfix2) : mfix_hole) (t : term) : mfixpoint term :=
+Definition fill_mfix_hole '((mfix1, m, mfix2) : mfix_hole) (t : term) : mfixpoint :=
   let def :=
       match m with
-      | def_hole_type dname dbody rarg =>
+      | def_hole_type dname dbody rarg dsort =>
         {| dname := dname;
            dtype := t;
            dbody := dbody;
-           rarg := rarg |}
-      | def_hole_body dname dtype rarg =>
+           rarg := rarg;
+           dsort := dsort |}
+      | def_hole_body dname dtype rarg dsort =>
         {| dname := dname;
            dtype := dtype;
            dbody := t;
-           rarg := rarg |}
+           rarg := rarg;
+           dsort := dsort |}
       end in
   mfix1 ++ (def :: mfix2).
 
 Definition fill_context_hole '((ctx1, decl, ctx2) : context_hole) (t : term) : context :=
   let decl :=
       match decl with
-      | decl_hole_type na body =>
-        {| decl_name := na; decl_body := body; decl_type := t |}
-      | decl_hole_body na type => {| decl_name := na; decl_body := Some t; decl_type := type |}
+      | decl_hole_type na body s =>
+        {| decl_name := na; decl_body := body; decl_type := t; decl_sort := s |}
+      | decl_hole_body na type s =>
+        {| decl_name := na; decl_body := Some t; decl_type := type; decl_sort := s |}
       end in
   ctx1 ,,, [decl] ,,, ctx2.
 
 Definition fill_predicate_hole (p : predicate_hole) (t : term) : predicate term :=
   match p with
-  | pred_hole_params params1 params2 pindices puinst pcontext preturn =>
-    {| pparams := params1 ++ (t :: params2);
+  | pred_hole_params params pindices psort puinst pcontext preturn =>
+    {| pparams := fill_spine_hole params t;
        pindices := pindices;
+       psort := psort;
        puinst := puinst;
        pcontext := pcontext;
        preturn := preturn |}
-  | pred_hole_return pparams pindices puinst pcontext =>
+  | pred_hole_indices pparams indices psort puinst pcontext preturn =>
+    {| pparams := pparams;
+       pindices := fill_spine_hole indices t;
+       psort := psort;
+       puinst := puinst;
+       pcontext := pcontext;
+       preturn := preturn |}
+  | pred_hole_return pparams pindices psort puinst pcontext =>
     {| pparams := pparams;
        pindices := pindices;
+       psort := psort;
        puinst := puinst;
        pcontext := pcontext;
        preturn := t |}
@@ -1108,23 +918,30 @@ Definition fill_branches_hole '((brs1, br, brs2) : branches_hole) (t : term) : l
 
 Definition fill_hole (t : term) (se : stack_entry) : term :=
   match se with
-  | App_l v => tApp t v
-  | App_r u => tApp u t
-  | Fix_app mfix idx args => tApp (mkApps (tFix mfix idx) args) t
+  | App_l a => mkApp a t
+  | App_r na sA sB A B u => tApp na sA sB A B u t
+  | App_dom na sA sB B u v => tApp na sA sB t B u v
+  | App_cod na sA sB A u v => tApp na sA sB A t u v
+  | Fix_app mfix idx args na sA sB A B =>
+    tApp na sA sB A B (mkApps (tFix mfix idx) args) t
   | Fix mfix idx => tFix (fill_mfix_hole mfix t) idx
-  | CoFix_app mfix idx args => tApp (mkApps (tCoFix mfix idx) args) t
+  | CoFix_app mfix idx args na sA sB A B =>
+    tApp na sA sB A B (mkApps (tCoFix mfix idx) args) t
   | CoFix mfix idx => tCoFix (fill_mfix_hole mfix t) idx
   | Case_pred ci p c brs => tCase ci (fill_predicate_hole p t) c brs
   | Case_discr ci p brs => tCase ci p t brs
   | Case_branch ci p c brs => tCase ci p c (fill_branches_hole brs t)
-  | Proj p => tProj p t
-  | Prod_l na B => tProd na t B
-  | Prod_r na A => tProd na A t
-  | Lambda_ty na b => tLambda na t b
-  | Lambda_bd na A => tLambda na A t
-  | LetIn_bd na B u => tLetIn na t B u
-  | LetIn_ty na b u => tLetIn na b t u
-  | LetIn_in na b B => tLetIn na b B t
+  | Proj p ui pars s => tProj p ui pars s t
+  | Proj_par p ui pars s c => tProj p ui (fill_spine_hole pars t) s c
+  | Prod_l na sA sB B => tProd na sA sB t B
+  | Prod_r na sA sB A => tProd na sA sB A t
+  | Lambda_ty na sA sB B b => tLambda na sA sB t B b
+  | Lambda_cod na sA sB A b => tLambda na sA sB A t b
+  | Lambda_bd na sA sB A B => tLambda na sA sB A B t
+  | LetIn_bd na sB B u T => tLetIn na sB t B u T
+  | LetIn_ty na sB b u T => tLetIn na sB b t u T
+  | LetIn_in na sB b B T => tLetIn na sB b B t T
+  | LetIn_ret na sB b B u => tLetIn na sB b B u t
   | PrimArray_def l v ty => tPrim (primArray; primArrayModel {| array_universe := l; array_value := v; array_default := t; array_type := ty |})
   | PrimArray_ty l v def => tPrim (primArray; primArrayModel {| array_universe := l; array_value := v; array_default := def; array_type := t |})
   | PrimArray_val l bef after def ty => tPrim (primArray; primArrayModel {| array_universe := l; array_value := bef ++ (t :: after); array_default := def; array_type := ty |})
@@ -1155,14 +972,14 @@ Tactic Notation "zip" "fold" :=
 
 (* TODO Tail-rec version *)
 (* Get the arguments out of a stack *)
-Fixpoint decompose_stack (π : stack) : list term × stack :=
+Fixpoint decompose_stack (π : stack) : list app_annot × stack :=
   match π with
   | App_l u :: π => let '(l,π) := decompose_stack π in (u :: l, π)
   | _ => ([], π)
   end.
 
 (* TODO Tail-rec *)
-Definition appstack (l : list term) (π : stack) : stack :=
+Definition appstack (l : list app_annot) (π : stack) : stack :=
   map App_l l ++ π.
 
 Lemma decompose_stack_eq :
@@ -1212,7 +1029,7 @@ Proof.
   - cbn. rewrite IHl. reflexivity.
 Qed.
 
-Fixpoint decompose_stack_at π n : option (list term * term * stack) :=
+Fixpoint decompose_stack_at π n : option (list app_annot * app_annot * stack) :=
   match π with
   | App_l u :: π =>
     match n with
@@ -1267,11 +1084,13 @@ Qed.
 
 (* TODO Find a better place for this. *)
 (* The current fix_context asks for too much information. *)
-Definition fix_context_alt (l : list (aname × term)) : context :=
-  List.rev (mapi (fun i d => vass d.1 (lift0 i d.2)) l).
+Definition fix_context_alt (l : list ((aname × sort) × term)) : context :=
+  List.rev (mapi (fun i d => vass d.1.1 d.1.2 (lift0 i d.2)) l).
 
-Definition def_sig (d : def term) : aname × term :=
-  (d.(dname), d.(dtype)).
+(** A definition's signature now carries the SORT of its type, since
+    [fix_context] builds a [vass] out of it. *)
+Definition def_sig (d : def Sort.t term) : (aname × sort) × term :=
+  (d.(dname), d.(dsort), d.(dtype)).
 
 Lemma fix_context_fix_context_alt :
   forall m,
@@ -1280,29 +1099,39 @@ Proof.
   intros m.
   unfold fix_context_alt, fix_context.
   f_equal. rewrite mapi_map. eapply mapi_ext.
-  intros i [na ty bo ra]. simpl. reflexivity.
+  intros i [na ty bo ra s]. simpl. reflexivity.
 Qed.
 
 Definition mfix_hole_context '((mfix1, def, mfix2) : mfix_hole) : context :=
   match def with
-  | def_hole_type _ _ _ => []
-  | def_hole_body na ty _ =>
-    fix_context_alt (map def_sig mfix1 ++ (na, ty) :: map def_sig mfix2)
+  | def_hole_type _ _ _ _ => []
+  | def_hole_body na ty _ s =>
+    fix_context_alt (map def_sig mfix1 ++ (na, s, ty) :: map def_sig mfix2)
   end.
 
 Definition context_hole_context '((ctx1, decl, ctx2) : context_hole) : context :=
   ctx1.
 
+(** An annotation's CODOMAIN lives under the annotation's own binder; its
+    domain and its argument do not. *)
+Definition annot_hole_context (a : annot_hole) : context :=
+  match a with
+  | annot_hole_cod na sA sB dom arg => [vass na sA dom]
+  | _ => []
+  end.
+
 Definition predicate_hole_context (p : predicate_hole) : context :=
   match p with
-  | pred_hole_params _ _ _ _ _ _ => []
-  | pred_hole_return pparams _ puinst pcontext =>
-    inst_case_context pparams puinst pcontext
+  | pred_hole_params (_, a, _) _ _ _ _ _ => annot_hole_context a
+  | pred_hole_indices _ (_, a, _) _ _ _ _ => annot_hole_context a
+  | pred_hole_return pparams _ _ puinst pcontext =>
+    inst_case_context (map aa_arg pparams) puinst pcontext
   end.
 
 Definition branches_hole_context p '((brs1, br, brs2) : branches_hole) : context :=
   match br with
-  | branch_hole_body bcontext => inst_case_context p.(pparams) p.(puinst) bcontext
+  | branch_hole_body bcontext =>
+    inst_case_context (map aa_arg p.(pparams)) p.(puinst) bcontext
   end.
 
 Definition stack_entry_context (se : stack_entry) : context :=
@@ -1311,9 +1140,13 @@ Definition stack_entry_context (se : stack_entry) : context :=
   | CoFix mfix idx => mfix_hole_context mfix
   | Case_pred ci p c brs => predicate_hole_context p
   | Case_branch ci p c brs => branches_hole_context p brs
-  | Prod_r na A => [vass na A]
-  | Lambda_bd na A => [vass na A]
-  | LetIn_in na b B => [vdef na b B]
+  | Proj_par p ui (_, a, _) s c => annot_hole_context a
+  | App_cod na sA sB A u v => [vass na sA A]
+  | Prod_r na sA sB A => [vass na sA A]
+  | Lambda_cod na sA sB A b => [vass na sA A]
+  | Lambda_bd na sA sB A B => [vass na sA A]
+  | LetIn_in na sB b B T => [vdef na sB b B]
+  | LetIn_ret na sB b B t => [vdef na sB b B]
   | _ => []
   end.
 
@@ -1334,9 +1167,9 @@ Definition closedn_mfix_hole k '((mfix1, m, mfix2) : mfix_hole) : bool :=
   let k' := (k + #|mfix1| + 1 + #|mfix2|) in
   let def :=
       match m with
-      | def_hole_type dname dbody rarg =>
+      | def_hole_type dname dbody rarg dsort =>
         closedn k' dbody
-      | def_hole_body dname dtype rarg =>
+      | def_hole_body dname dtype rarg dsort =>
         closedn k dtype
       end in
   [&& forallb (test_def (closedn k) (closedn k')) mfix1,
@@ -1345,28 +1178,49 @@ Definition closedn_mfix_hole k '((mfix1, m, mfix2) : mfix_hole) : bool :=
 Definition closedn_context_hole k '((ctx1, decl, ctx2) : context_hole) : bool :=
   let decl :=
       match decl with
-      | decl_hole_type na body => option_default (closedn (k + #|ctx1|)) body true
-      | decl_hole_body na type => closedn (k + #|ctx1|) type
+      | decl_hole_type na body s => option_default (closedn (k + #|ctx1|)) body true
+      | decl_hole_body na type s => closedn (k + #|ctx1|) type
       end in
   [&& closedn_ctx k ctx1, decl & closedn_ctx (k + S #|ctx1|) ctx2].
 
+(** The two terms of an annotation the hole does not sit in.  The codomain is
+    the one that lives under the annotation's binder. *)
+Definition closedn_annot_hole k (a : annot_hole) : bool :=
+  match a with
+  | annot_hole_dom na sA sB cod arg => closedn (S k) cod && closedn k arg
+  | annot_hole_cod na sA sB dom arg => closedn k dom && closedn k arg
+  | annot_hole_arg na sA sB dom cod => closedn k dom && closedn (S k) cod
+  end.
+
+Definition closedn_spine_hole k '((l1, a, l2) : spine_hole) : bool :=
+  [&& forallb (test_annot_k closedn k) l1, closedn_annot_hole k a &
+      forallb (test_annot_k closedn k) l2].
+
+Definition spine_hole_length '((l1, a, l2) : spine_hole) : nat :=
+  #|l1| + 1 + #|l2|.
+
 Definition closedn_predicate_hole k (p : predicate_hole) : bool :=
   match p with
-  | pred_hole_params params1 params2 pindices puinst pcontext preturn =>
-    [&& forallb (closedn k) params1,
-        forallb (closedn k) params2,
-        forallb (closedn k) pindices,
-        closedn_ctx (#|params1| + S #|params2|) pcontext &
+  | pred_hole_params params pindices psort puinst pcontext preturn =>
+    [&& closedn_spine_hole k params,
+        forallb (test_annot_k closedn k) pindices,
+        closedn_ctx (spine_hole_length params) pcontext &
         closedn (k + #|pcontext|) preturn]
-  | pred_hole_return pparams pindices puinst pcontext =>
-    [&& forallb (closedn k) pparams, forallb (closedn k) pindices & closedn_ctx #|pparams| pcontext]
+  | pred_hole_indices pparams indices psort puinst pcontext preturn =>
+    [&& forallb (test_annot_k closedn k) pparams,
+        closedn_spine_hole k indices,
+        closedn_ctx #|pparams| pcontext &
+        closedn (k + #|pcontext|) preturn]
+  | pred_hole_return pparams pindices psort puinst pcontext =>
+    [&& forallb (test_annot_k closedn k) pparams,
+        forallb (test_annot_k closedn k) pindices & closedn_ctx #|pparams| pcontext]
   end.
 
 Definition predicate_hole_pars (p : predicate_hole) : nat :=
   match p with
-  | pred_hole_params params1 params2 _ puinst pcontext preturn =>
-    #|params1| + 1 + #|params2|
-  | pred_hole_return pparams _ puinst pcontext => #|pparams|
+  | pred_hole_params params _ _ _ _ _ => spine_hole_length params
+  | pred_hole_indices pparams _ _ _ _ _ => #|pparams|
+  | pred_hole_return pparams _ _ _ _ => #|pparams|
   end.
 
 Definition closedn_branches_hole k (pred : predicate term) '((brs1, br, brs2) : branches_hole) : bool :=
@@ -1385,11 +1239,15 @@ Abbreviation test_branches_k_pars p test k brs :=
 
 Definition closedn_stack_entry k se :=
   match se with
-  | App_l v => closedn k v
-  | App_r u => closedn k u
-  | Fix_app mfix idx args => closedn k (mkApps (tFix mfix idx) args)
+  | App_l a => closedn k a.(aa_dom) && closedn (S k) a.(aa_cod) && closedn k a.(aa_arg)
+  | App_r na sA sB A B u => closedn k A && closedn (S k) B && closedn k u
+  | App_dom na sA sB B u v => closedn (S k) B && closedn k u && closedn k v
+  | App_cod na sA sB A u v => closedn k A && closedn k u && closedn k v
+  | Fix_app mfix idx args na sA sB A B =>
+    closedn k A && closedn (S k) B && closedn k (mkApps (tFix mfix idx) args)
   | Fix mfix idx => closedn_mfix_hole k mfix
-  | CoFix_app mfix idx args => closedn k (mkApps (tCoFix mfix idx) args)
+  | CoFix_app mfix idx args na sA sB A B =>
+    closedn k A && closedn (S k) B && closedn k (mkApps (tCoFix mfix idx) args)
   | CoFix mfix idx => closedn_mfix_hole k mfix
   | Case_pred ci p c brs =>
     [&& closedn_predicate_hole k p, closedn k c &
@@ -1399,14 +1257,17 @@ Definition closedn_stack_entry k se :=
   | Case_branch ci p c brs =>
     [&& test_predicate_k xpredT closedn k p, closedn k c &
         closedn_branches_hole k p brs]
-  | Proj p => true
-  | Prod_l na B => closedn (S k) B
-  | Prod_r na A => closedn k A
-  | Lambda_ty na b => closedn (S k) b
-  | Lambda_bd na A => closedn k A
-  | LetIn_bd na B u => closedn k B && closedn (S k) u
-  | LetIn_ty na b u => closedn k b && closedn (S k) u
-  | LetIn_in na b B => closedn k b && closedn k B
+  | Proj p ui pars s => forallb (test_annot_k closedn k) pars
+  | Proj_par p ui pars s c => closedn_spine_hole k pars && closedn k c
+  | Prod_l na sA sB B => closedn (S k) B
+  | Prod_r na sA sB A => closedn k A
+  | Lambda_ty na sA sB B b => closedn (S k) B && closedn (S k) b
+  | Lambda_cod na sA sB A b => closedn k A && closedn (S k) b
+  | Lambda_bd na sA sB A B => closedn k A && closedn (S k) B
+  | LetIn_bd na sB B u T => closedn k B && closedn (S k) u && closedn (S k) T
+  | LetIn_ty na sB b u T => closedn k b && closedn (S k) u && closedn (S k) T
+  | LetIn_in na sB b B T => closedn k b && closedn k B && closedn (S k) T
+  | LetIn_ret na sB b B u => closedn k b && closedn k B && closedn (S k) u
   | PrimArray_def l v ty => forallb (closedn k) v && closedn k ty
   | PrimArray_ty l v def => forallb (closedn k) v && closedn k def
   | PrimArray_val l bef after def ty => forallb (closedn k) bef && forallb (closedn k) after && closedn k def && closedn k ty
@@ -1423,33 +1284,41 @@ Fixpoint closedn_stack k π :=
 Definition context_hole_choice '((ctx1, decl, ctx2) : context_hole) : context_choice :=
   let decl :=
       match decl with
-      | decl_hole_type _ _ => choose_decl_type
-      | decl_hole_body _ _ => choose_decl_body
+      | decl_hole_type _ _ _ => choose_decl_type
+      | decl_hole_body _ _ _ => choose_decl_body
       end in
   (#|ctx2|, decl).
 
 Definition stack_entry_choice (se : stack_entry) : choice :=
   match se with
-  | App_l v => app_l
-  | App_r u => app_r
-  | Fix_app mfix idx args => app_r
-  | Fix (mfix1, def_hole_type _ _ _, _) idx => fix_mfix_ty #|mfix1|
-  | Fix (mfix1, def_hole_body _ _ _, _) idx => fix_mfix_bd #|mfix1|
-  | CoFix_app mfix idx args => app_r
-  | CoFix (mfix1, def_hole_type _ _ _, _) idx => cofix_mfix_ty #|mfix1|
-  | CoFix (mfix1, def_hole_body _ _ _, _) idx => cofix_mfix_bd #|mfix1|
-  | Case_pred ci (pred_hole_params pars1 _ _ _ _ _) c brs => case_par #|pars1|
-  | Case_pred ci (pred_hole_return _ _ _ _) c brs => case_preturn
+  | App_l a => app_l
+  | App_r na sA sB A B u => app_r
+  | App_dom na sA sB B u v => app_dom
+  | App_cod na sA sB A u v => app_cod
+  | Fix_app mfix idx args na sA sB A B => app_r
+  | Fix (mfix1, def_hole_type _ _ _ _, _) idx => fix_mfix_ty #|mfix1|
+  | Fix (mfix1, def_hole_body _ _ _ _, _) idx => fix_mfix_bd #|mfix1|
+  | CoFix_app mfix idx args na sA sB A B => app_r
+  | CoFix (mfix1, def_hole_type _ _ _ _, _) idx => cofix_mfix_ty #|mfix1|
+  | CoFix (mfix1, def_hole_body _ _ _ _, _) idx => cofix_mfix_bd #|mfix1|
+  | Case_pred ci (pred_hole_params (pars1, a, _) _ _ _ _ _) c brs =>
+    case_par #|pars1| (annot_hole_choice a)
+  | Case_pred ci (pred_hole_indices _ (inds1, a, _) _ _ _ _) c brs =>
+    case_pind #|inds1| (annot_hole_choice a)
+  | Case_pred ci (pred_hole_return _ _ _ _ _) c brs => case_preturn
   | Case_discr ci p brs => case_c
   | Case_branch ci p c (brs1, branch_hole_body _, brs2) => case_brsbody #|brs1|
-  | Proj p => proj_c
-  | Prod_l na B => prod_l
-  | Prod_r na A => prod_r
-  | Lambda_ty na b => lam_ty
-  | Lambda_bd na A => lam_tm
-  | LetIn_bd na B t => let_bd
-  | LetIn_ty na b t => let_ty
-  | LetIn_in na b B => let_in
+  | Proj p ui pars s => proj_c
+  | Proj_par p ui (pars1, a, _) s c => proj_par #|pars1| (annot_hole_choice a)
+  | Prod_l na sA sB B => prod_l
+  | Prod_r na sA sB A => prod_r
+  | Lambda_ty na sA sB B b => lam_ty
+  | Lambda_cod na sA sB A b => lam_cod
+  | Lambda_bd na sA sB A B => lam_tm
+  | LetIn_bd na sB B t T => let_bd
+  | LetIn_ty na sB b t T => let_ty
+  | LetIn_in na sB b B T => let_in
+  | LetIn_ret na sB b B t => let_ret
   | PrimArray_def u v ty => array_def
   | PrimArray_ty u v def => array_ty
   | PrimArray_val l bef aft def ty => array_val #|bef|
@@ -1475,16 +1344,16 @@ Proof.
   rewrite poscat_atpos.
   rewrite IHπ.
   destruct a; cbn; auto.
-  - destruct mfix as ((?&?)&?).
-    destruct d; cbn.
+  - destruct mfix as ((?&?)&?). destruct d; cbn.
     all: rewrite nth_error_snoc; auto.
-  - destruct mfix as ((?&?)&?).
-    destruct d; cbn.
+  - destruct mfix as ((?&?)&?). destruct d; cbn.
     all: rewrite nth_error_snoc; auto.
-  - destruct p; cbn; auto.
-    + rewrite nth_error_snoc; auto.
+  - destruct p as [[[? ?] ?] | ? [[? ?] ?] | ]; cbn; auto.
+    all: destruct a; cbn; rewrite nth_error_snoc; auto.
   - destruct brs as ((?&[])&?); cbn.
     all: rewrite nth_error_snoc; auto.
+  - destruct pars as ((?&?)&?); cbn.
+    destruct a; cbn; rewrite nth_error_snoc; auto.
   - rewrite nth_error_snoc; auto.
 Qed.
 
@@ -1501,10 +1370,12 @@ Proof.
     all: rewrite nth_error_snoc; auto.
   - destruct mfix as ((?&?)&?), d.
     all: rewrite nth_error_snoc; auto.
-  - destruct p; cbn; auto.
-    + rewrite nth_error_snoc; auto.
+  - destruct p as [[[? ?] ?] | ? [[? ?] ?] | ]; cbn; auto.
+    all: destruct a; cbn; rewrite nth_error_snoc; auto.
   - destruct brs as ((?&[])&?); cbn.
     all: rewrite nth_error_snoc; auto.
+  - destruct pars as ((?&?)&?); cbn.
+    destruct a; cbn; rewrite nth_error_snoc; auto.
   - rewrite nth_error_snoc; auto.
 Qed.
 
@@ -1550,6 +1421,18 @@ Proof.
   rewrite map_const, rev_repeat; auto.
 Qed.
 
+(** Peeling one declaration off [it_mkLambda_or_LetIn]: the type and the sort
+    it threads are updated by the declaration, which is why the lemmas below
+    generalise over both. *)
+Lemma it_mkLambda_or_LetIn_cons d Γ T s t :
+  it_mkLambda_or_LetIn (d :: Γ) T s t =
+  it_mkLambda_or_LetIn Γ (type_of_lambda_or_LetIn d (T, s)).1
+    (type_of_lambda_or_LetIn d (T, s)).2 (mkLambda_or_LetIn d T s t).
+Proof.
+  unfold it_mkLambda_or_LetIn. cbn.
+  now destruct (type_of_lambda_or_LetIn d (T, s)).
+Qed.
+
 Section Stacks.
   Context (Σ : global_env_ext).
   Context `{checker_flags}.
@@ -1561,6 +1444,18 @@ Section Stacks.
     intros eq.
     destruct c as ((?&[])&?); cbn in *.
     all: apply app_inj_length_l in eq as (_&eq); noconf eq; auto.
+  Qed.
+
+  (** A hole in a SPINE sits in one field of one annotation, and an annotation
+      is a record, so filling it is injective there too. *)
+  Lemma fill_spine_hole_inj a t t' :
+    fill_spine_hole a t = fill_spine_hole a t' ->
+    t = t'.
+  Proof using Type.
+    intros eq.
+    destruct a as ((l1&h)&l2). unfold fill_spine_hole in eq.
+    apply app_inj_length_l in eq as (_&eq); auto.
+    noconf eq. destruct h; cbn in *; noconf H0; auto.
   Qed.
 
   Lemma zipc_inj :
@@ -1578,11 +1473,11 @@ Section Stacks.
       all: apply app_inj_length_l in H0 as (_&H0); auto.
       all: noconf H0; auto.
     - destruct p; cbn in *; noconf H0; auto.
-      + apply app_inj_length_l in H0 as (_&H0); auto.
-        noconf H0; auto.
+      all: now eapply fill_spine_hole_inj.
     - destruct brs as ((?&[])&?); cbn in *.
       + apply app_inj_length_l in H0 as (_&H0); auto; noconf H0.
         reflexivity.
+    - now eapply fill_spine_hole_inj.
     - eapply app_inj_length_l in H0 as (_&H0); auto.
       now noconf H0.
   Qed.
@@ -1603,9 +1498,11 @@ Section Stacks.
 
   (* Before we were zipping terms and stacks.
      Now, we even add the context into the mix.
-   *)
-  Definition zipx (Γ : context) (t : term) (π : stack) : term :=
-    it_mkLambda_or_LetIn Γ (zipc t π).
+     [it_mkLambda_or_LetIn] threads the type of the term it abstracts over and
+     that type's sort, since an annotated binder records its codomain, so a
+     zipper with a context carries them too. *)
+  Definition zipx (Γ : context) (T : term) (s : sort) (t : term) (π : stack) : term :=
+    it_mkLambda_or_LetIn Γ T s (zipc t π).
 
   Fixpoint context_position (Γ : context) : position :=
     match Γ with
@@ -1617,24 +1514,24 @@ Section Stacks.
     end.
 
   Lemma context_position_atpos :
-    forall Γ t, atpos (it_mkLambda_or_LetIn Γ t) (context_position Γ) = t.
+    forall Γ T s t, atpos (it_mkLambda_or_LetIn Γ T s t) (context_position Γ) = t.
   Proof using Type.
-    intros Γ t. revert t. induction Γ as [| d Γ ih ] ; intro t.
+    intros Γ. induction Γ as [| d Γ ih ] ; intros T s t.
     - reflexivity.
-    - destruct d as [na [b|] A].
+    - destruct d as [na [b|] A ds].
       + simpl. rewrite poscat_atpos. rewrite ih. reflexivity.
       + simpl. rewrite poscat_atpos. rewrite ih. reflexivity.
   Qed.
 
   Lemma context_position_valid :
-    forall Γ t, validpos (it_mkLambda_or_LetIn Γ t) (context_position Γ).
+    forall Γ T s t, validpos (it_mkLambda_or_LetIn Γ T s t) (context_position Γ).
   Proof using Type.
-    intros Γ t. revert t. induction Γ as [| [na [b|] A] Γ ih ] ; intro t.
+    intros Γ. induction Γ as [| [na [b|] A ds] Γ ih ] ; intros T s t.
     - reflexivity.
-    - simpl. eapply poscat_valid.
+    - simpl. rewrite it_mkLambda_or_LetIn_cons. eapply poscat_valid.
       + eapply ih.
       + rewrite context_position_atpos. reflexivity.
-    - simpl. eapply poscat_valid.
+    - simpl. rewrite it_mkLambda_or_LetIn_cons. eapply poscat_valid.
       + eapply ih.
       + rewrite context_position_atpos. reflexivity.
   Qed.
@@ -1646,7 +1543,7 @@ Section Stacks.
   Proof using Type.
     intros Γ p q h.
     revert p q h.
-    induction Γ as [| [na [b|] A] Γ ih ] ; intros p q h.
+    induction Γ as [| [na [b|] A ds] Γ ih ] ; intros p q h.
     - assumption.
     - cbn in h. rewrite <- 2!app_assoc in h. apply ih in h.
       cbn in h. dependent destruction h.
@@ -1660,18 +1557,18 @@ Section Stacks.
     context_position Γ ++ stack_position π.
 
   Lemma xposition_atpos :
-    forall Γ t π, atpos (zipx Γ t π) (xposition Γ π) = t.
+    forall Γ T s t π, atpos (zipx Γ T s t π) (xposition Γ π) = t.
   Proof using Type.
-    intros Γ t π. unfold xposition.
+    intros Γ T s t π. unfold xposition.
     rewrite poscat_atpos.
     rewrite context_position_atpos.
     apply stack_position_atpos.
   Qed.
 
   Lemma xposition_valid :
-    forall Γ t π, validpos (zipx Γ t π) (xposition Γ π).
+    forall Γ T s t π, validpos (zipx Γ T s t π) (xposition Γ π).
   Proof using Type.
-    intros Γ t π. unfold xposition.
+    intros Γ T s t π. unfold xposition.
     eapply poscat_valid.
     - apply context_position_valid.
     - rewrite context_position_atpos.
@@ -1688,8 +1585,9 @@ Section Stacks.
     eassumption.
   Qed.
 
-  Definition xpos (Γ : context) (t : term) (π : stack) : pos (zipx Γ t π) :=
-    exist (xposition Γ π) (xposition_valid Γ t π).
+  Definition xpos (Γ : context) (T : term) (s : sort) (t : term) (π : stack)
+    : pos (zipx Γ T s t π) :=
+    exist (xposition Γ π) (xposition_valid Γ T s t π).
 
   Lemma positionR_stack_pos_xpos :
     forall Γ π1 π2,
@@ -1760,9 +1658,9 @@ Section Stacks.
     rewrite map_app, concat_app; auto.
   Qed.
 
-  Definition zippx (t : term) (π : stack) : term :=
+  Definition zippx (T : term) (s : sort) (t : term) (π : stack) : term :=
     let '(args, ρ) := decompose_stack π in
-    it_mkLambda_or_LetIn (stack_context ρ) (mkApps t args).
+    it_mkLambda_or_LetIn (stack_context ρ) T s (mkApps t args).
 
   (* Alternatively, we could go for the following definition. *)
   (* Definition zippx t π := *)
@@ -1808,19 +1706,31 @@ Proof.
     * rw -app_tip_assoc !forallb_app.
       replace (k + #|mfix1| + 1 + #|mfix2|) with (#|mfix1| + S #|mfix2| + k) by lia.
       rw !andb_assoc andb_true_r /= length_map. ring.
-  - destruct p; cbn.
-    * unfold test_predicate_k; cbn.
-      rw !forallb_app /=. len. ring_simplify.
-      replace (k + #|pcontext|) with (#|pcontext| + k) by lia.
-      rw - !andb_assoc. repeat bool_congr.
-      apply forallb_ext. intros []; cbn.
-      unfold test_branch_k, test_branch_k_pars; cbn; len.
-      now rw -Nat.add_assoc /=.
-    * unfold test_predicate_k; cbn; len.
+  (* A hole in one of the predicate's two SPINES, and a hole in its return
+     type; only the first changes the number of parameters the branches see. *)
+  - destruct p as [[[l1 a] l2] pind psort pu pctx pret
+                  | pparams [[l1 a] l2] psort pu pctx pret
+                  | pparams pind psort pu pctx]; cbn.
+    + destruct a; unfold test_predicate_k; cbn.
+      all: rw !forallb_app /=; len; ring_simplify.
+      all: replace (k + #|pctx|) with (#|pctx| + k) by lia.
+      all: rw - !andb_assoc; repeat bool_congr.
+      all: unfold test_branches_k, test_branch_k, test_branch_k_pars; cbn; len.
+      all: replace (#|l1| + S #|l2|) with (#|l1| + 1 + #|l2|) by lia.
+      all: ring.
+    + destruct a; unfold test_predicate_k; cbn.
+      all: rw !forallb_app /=; len; ring_simplify.
+      all: unfold test_branches_k, test_branch_k, test_branch_k_pars; cbn; len.
+      all: replace (k + #|pctx|) with (#|pctx| + k) by lia.
+      all: unfold test_annot_k; cbn; ring.
+    + unfold test_predicate_k; cbn; len.
       rw - !andb_assoc. repeat bool_congr.
   - destruct brs as [[brs []] brs']; cbn.
     rw -app_tip_assoc !forallb_app; cbn.
     len; ring_simplify; rw - !andb_assoc; repeat bool_congr.
+  - destruct pars as ((l1&h)&l2); cbn.
+    rw -app_tip_assoc !forallb_app; cbn.
+    destruct h; cbn; unfold test_annot_k; cbn; len; ring.
   - cbn. bool_congr.
   - cbn; rw -!andb_assoc; bool_congr.
   - cbn. rw !forallb_app -!andb_assoc; repeat bool_congr.

@@ -361,17 +361,10 @@ Proof.
       apply LevelExprSet.singleton_spec. reflexivity.
 Qed.
 
-Lemma subst_instance_universe_sup i (u u' : Universe.t) :
-  (u ∪ u')@[i]%nes = (u@[i] ∪ u'@[i])%nes.
-Proof.
-  apply equal_exprsets => l.
-  rw Universe.fold_union_spec.
-  cbn. rw LevelExprSet.union_spec.
-  rw !Universe.fold_union_spec.
-  setoid_rewrite Universe.map_spec.
-  setoid_rewrite LevelExprSet.union_spec.
-  firstorder.
-Qed.
+(* [subst_instance_universe_sup], [sup_subst_instance_univ0],
+   [sup_subst_instance_univ] and [product_subst_instance] moved to
+   [PCUICUnivSubst.v]: the annotated syntax makes [it_mkProd_or_LetIn] thread a
+   sort, so the syntax layer needs them. *)
 
 Lemma subst_instance_univ0_two u1 u2 (exprs : Universe.t) :
   exprs@[u2]@[u1] = exprs@[u2@[u1]].
@@ -553,21 +546,6 @@ Lemma is_prop_subst_instance u x0 :
   Sort.is_prop x0 -> Sort.is_prop (subst_instance_sort u x0).
 Proof.
   now rw is_prop_subst_instance_univ.
-Qed.
-
-Lemma sup_subst_instance_univ0 ui u1 u2 :
-  subst_instance ui (Universe.sup u1 u2)
-  = Universe.sup (subst_instance ui u1) (subst_instance ui u2).
-Proof.
-  apply subst_instance_universe_sup.
-Qed.
-
-Lemma sup_subst_instance_univ u s1 s2 :
-  subst_instance_sort u (Sort.sup s1 s2)
-  = Sort.sup (subst_instance_sort u s1) (subst_instance_sort u s2).
-Proof.
-  destruct s1, s2; cbnr. f_equal.
-  apply sup_subst_instance_univ0.
 Qed.
 
 Lemma consistent_instance_declared {cf: checker_flags} lvs φ uctx (u : Instance.t) :
@@ -1044,16 +1022,6 @@ Proof.
   - now rw [_@[u]](subst_instance_universe_plus _ 1).
 Qed.
 
-
-Lemma product_subst_instance u s1 s2
- : subst_instance_sort u (Sort.sort_of_product s1 s2)
-   = Sort.sort_of_product (subst_instance_sort u s1) (subst_instance_sort u s2).
-Proof.
-  destruct s2; cbn; try reflexivity.
-  destruct s1; cbn; try reflexivity.
-  f_equal.
-  apply sup_subst_instance_univ0.
-Qed.
 
 Lemma subst_instance_extended_subst u Γ :
   subst_instance u (extended_subst Γ 0) =

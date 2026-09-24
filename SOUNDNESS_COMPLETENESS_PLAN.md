@@ -287,11 +287,131 @@ them.
 `PCUICAst.v` carries the spike's syntax change, with `destArity`, the
 annotation operations and the `PCUICTerm` instantiation ported on top of it.
 
-The first eleven files of `pcuic` compile: `PCUICAst.v`, `PCUICMonadAst.v`,
-the six files of `utils`, and `Syntax/PCUICCases.v`, `Syntax/PCUICInduction.v`
-and `Syntax/PCUICDepth.v`. The rest, about 150 files, is not started, and
-`mkApps` is where its size is: 1657 occurrences in 100 files, against 426 of
-`tApp` in 72.
+The first twenty files of `pcuic` compile: `PCUICAst.v`, `PCUICMonadAst.v`,
+the six files of `utils`, `Syntax/PCUICCases.v`, `Syntax/PCUICInduction.v`,
+`Syntax/PCUICDepth.v`, `Syntax/PCUICReflect.v`, `Syntax/PCUICLiftSubst.v`,
+`PCUICEquality.v`, `Syntax/PCUICPosition.v`, `Syntax/PCUICUnivSubst.v`,
+`Syntax/PCUICViews.v`, `PCUICSigmaCalculus.v`, `Syntax/PCUICTactics.v` (that
+one needed no change at all) and `Syntax/PCUICClosed.v`. The rest, about 140
+files, is not started, and `mkApps` is where its size is: 1657 occurrences in
+100 files, against 426 of `tApp` in 72. `Syntax/PCUICOnFreeVars.v`,
+`Syntax/PCUICRenameDef.v`, `Syntax/PCUICInstDef.v`,
+`Syntax/PCUICNamelessDef.v` and the tail of `PCUICContextSubst.v` are next.
+
+`closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
+shape to expect for the rest of the port. An application's annotations are not
+given but computed by `app_spine` from the telescope the head's type presents,
+so a node built that way is closed exactly when that telescope, the type it
+ends at and the arguments are. The proof is an induction on `app_spine_tel`,
+which walks the telescope outermost declaration first carrying the arguments
+taken so far, one per consumed declaration; it substitutes those at depth 0
+into a declaration's type and at depth 1 into the residual
+`it_mkProd_or_LetIn`, because the residual lives under the node's own binder,
+and those are exactly the two depths `test_annot_k` asks about. The invariant
+that makes it go through therefore mentions the LENGTH of that substitution
+and no other offset. It lives in `Syntax/PCUICClosed.v`, not beside
+`app_spine` in `Environment.v`, because it is the first file where both
+`app_spine` and `closedn_it_mkProd_or_LetIn` are in scope.
+
+`PCUICEquality.v` is the file where the annotation's own rule is written
+down, and it is written as follows. An annotation is DUPLICATED data, so
+`eq_annot` compares two annotations field by field, at the same relations, and
+`eq_spine` lifts that to a spine; `eq_predicate` gains the predicate's sort and
+compares its two spines that way, and `eq_mfixpoint` compares the sort a
+definition records. In the congruences, a duplicated field is compared at
+`Conv` and a genuine subterm keeps the comparison's own `pb`. The one place
+where a SORT follows `pb` is a product's codomain sort: under cumulativity a
+larger codomain is typed at a larger sort, so demanding `Conv` there would
+rule out `tProd na sA Type2 A Type1 <= tProd na sA Type3 A Type2`.
+`eq_spine_sym_on` and `eq_spine_trans_on` carry symmetry and transitivity of a
+spine from the induction hypotheses `on_annot` hands out, and every congruence
+proof in the file goes through them.
+
+The rest of the file follows the same shape. The `_impl`, `_empty_impl` and
+flip families carry a spine field by field, at the relation the node compares
+that field at, which the local tactic `spine_impl` does once for all three
+places a spine occurs: a predicate's parameters, a predicate's indices and a
+projection's parameters. The lifting and substitution lemmas go through
+`map_annot_k`, which reaches an annotation's codomain under ONE binder and its
+domain and argument at the current depth, so the induction hypotheses
+`on_annot` hands out are used at two depths. The `mkApps` lemmas take
+`eq_spine` where they took an `All2` on plain terms, and the two inversions
+build the annotation they hand back out of the application node the comparison
+exposes, which is why they solve the equation `t = mkApps u' l'` FIRST: that
+equation is what determines the annotation. The `it_mkProd_or_LetIn` and
+`it_mkLambda_or_LetIn` lemmas take the sort, and the type, that those builders
+now thread; since two compared declarations record the SAME sort, the sort the
+fold threads stays equal on both sides, while the type does not and is
+compared. `eq_decl_upto_gen` compares that shared sort by equality for the
+same reason.
+
+`Syntax/PCUICPosition.v` is where the annotation shows up as DATA rather than
+as a relation, and the port is the same list of terms three times over. A
+`choice` gains one constructor per term an annotated node carries: `app_dom`
+and `app_cod` beside `app_l` and `app_r`, `lam_cod` beside `lam_ty` and
+`lam_tm`, `let_ret` beside the let's three other terms. A spine is a list of
+annotations, so a choice into one takes an index AND an `annot_choice` saying
+which of the annotation's three terms is meant; `case_par`, the new
+`case_pind` and the new `proj_par` all have that shape. Stack entries follow:
+`App_l` carries exactly one `app_annot`, which is why `decompose_stack` returns
+a spine and `zipc_appstack` still reads `zipc t (appstack args ρ) = zipc
+(mkApps t args) ρ`, and a hole in a spine is an `annot_hole`, one annotation
+with one of its three terms missing. `zipx` and `zippx` take the type and the
+sort that `it_mkLambda_or_LetIn` threads.
+
+Two things in that file were rewritten rather than extended. `posR_Acc` used to
+carry one `assert`ed accessibility lemma per choice, which the annotation would
+have turned into twenty-five; it now goes through `Acc_posR_cons`, which says
+that accessibility travels down any choice OTHER than `app_l`, and
+`Acc_posR_app_l`, which is the one case where a position can move sideways, to
+the argument. And `positionR` is unchanged: `app_r` is still the only choice
+ordered above `app_l`, and the annotation's own terms are left unordered
+against everything, since the machine that uses this order descends into a
+head and then into arguments and never into the product an annotation
+duplicates.
+
+`Syntax/PCUICUnivSubst.v` is small, and the one thing it forces is a MOVE. A
+universe substitution now has to reach the sort a binder node records, so
+`it_mkProd_or_LetIn`, which threads a sort, only commutes with it once
+`subst_instance` is known to commute with `Sort.sort_of_product`, and that is a
+fact about universes that used to be needed only in
+`Conversion/PCUICUnivSubstitutionConv.v`. `subst_instance_universe_sup` and the
+three lemmas built on it therefore move to `PCUICUnivSubst.v`, the first file
+in build order that needs them, and are deleted from the conversion file, which
+imports it. The two `it_mk..._or_LetIn` lemmas gain the sort, and the lambda
+one gains the type as well and moves after `subst_instance_subst`, since a let
+declaration substitutes its body into the type the fold threads.
+
+`Syntax/PCUICViews.v` is the views on an application, and the annotation makes
+one shape change: the thing an application applies is no longer a term but a
+whole [app_annot], so `fix_lambda_app_view` is indexed by `term -> app_annot`
+and every `tApp t a` in it becomes `mkApp a t`. The recursion that walks a
+spine goes down the SIXTH argument of `tApp` and extends the spine with the
+node's own annotation.
+
+`PCUICSigmaCalculus.v` is the σ-calculus, and the annotation touches it in one
+place and one place only: `map_annot_shift`, the analogue of `map_annot_k` for
+a shift-indexed map, which reaches an annotation's codomain under ONE binder
+and its domain and argument at the current depth. `rename` and `inst` gain it
+for a projection's spine, `map_predicate_shift` gains it for the predicate's
+two spines and carries the predicate's sort, and every composition lemma then
+has to compose at TWO shift levels instead of one, which is the single shape
+that recurs through the file. Three lemmas that mix a shift-map with a plain
+`map_predicate` had to take the annotation map and the sort map explicitly,
+since a plain `map_predicate` now takes five functions; they have no consumer
+anywhere in the tree, and restating them was preferred to deleting them.
+`it_sort_of_prod_fold_context_k` is new: the sort `it_mkProd_or_LetIn` threads
+reads only a declaration's own sort and whether it has a body, and
+`fold_context_k` changes neither, which is what makes
+`expand_lets_it_mkProd_or_LetIn` go through with one sort on both sides.
+
+`Syntax/PCUICClosed.v` repeats one shape throughout: a spine is tested with
+`test_annot_k`, which reaches the annotation's codomain ONE binder down, so
+every induction feeds its hypothesis at `S k` there and at `k` for the domain
+and the argument. The same `S k` appears six times over in each induction on
+terms, once for each field an annotated node puts under a binder: a product's
+codomain, a lambda's codomain and body, a let's body and its type, and an
+application's codomain.
 
 Two shapes recur in what is done so far and are worth expecting. Where a proof
 recursed on the function of an application it now recurses on the SIXTH
