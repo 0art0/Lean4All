@@ -120,9 +120,14 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
 
 (* The paranoid premise [Σ ;;; Γ |- tProd na A B : tSort s] is replaced by the
    two premises it is built from.  They are more primitive, and they are what
-   supplies [sA] and [sB] to the node. *)
+   supplies [sA] and [sB] to the node.  The domain's premise is the BINDER's
+   judgement, as in [type_Prod] and [type_Lambda] and as [cumul_App] carries it:
+   the codomain is typed in [Γ ,, vass na sA A], so anything that rebuilds that
+   context (renaming, substitution, weakening) has to know that [sA] is the
+   sort this binder records, and [wf_local] stores a declaration's sort
+   existentially. *)
 | type_App : forall Σ Γ t na A B sA sB u,
-    Σ ;;; Γ |- A : tSort sA ->
+    lift_typing typing Σ Γ (j_vass_s na A sA) ->
     Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
     Σ ;;; Γ |- t : tProd na sA sB A B ->
     Σ ;;; Γ |- u : A ->
@@ -439,8 +444,9 @@ Proof.
   - exact (S (Nat.max (Nat.max d1 d2)
                 (lift_typing_size (typing_size _ _) _ l))).
   - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
-  (* type_App: the domain, the codomain, the head and the argument *)
-  - exact (S (Nat.max d1 (Nat.max d2 (Nat.max d3 d4)))).
+  (* type_App: the binder's judgement, the codomain, the head and the argument *)
+  - exact (S (Nat.max (lift_typing_size (typing_size _ _) _ l)
+                (Nat.max d1 (Nat.max d2 d3)))).
   (* type_Const *)
   - exact (S (S (All_local_env_size (typing_size _) _ a))).
   (* type_Ind and type_Construct: the arguments fill the declaration's
@@ -868,11 +874,13 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
 
    (* [type_App] replaced the product's typing by the two premises it is built
       from, so the stronger induction hypothesis is bounded by the head's size
-      and by those two. *)
+      and by those two.  The domain's premise is the binder's judgement, so its
+      size is the judgement's. *)
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t : term)
            na A B sA sB u,
        PΓ Σ Γ ->
-       forall (HA : Σ ;;; Γ |- A : tSort sA), P Σ Γ A (tSort sA) ->
+       forall (HA : lift_typing typing Σ Γ (j_vass_s na A sA)),
+         Pj Σ Γ (j_vass_s na A sA) ->
        forall (HB : Σ ;;; Γ ,, vass na sA A |- B : tSort sB),
          P Σ (Γ ,, vass na sA A) B (tSort sB) ->
        forall (Ht : Σ ;;; Γ |- t : tProd na sA sB A B),
@@ -881,7 +889,8 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        (* Give a stronger induction hypothesis allowing to crawl under applications *)
        (forall t' T' (Ht' : Σ ;;; Γ |- t' : T'),
           typing_size Ht' <=
-            max (typing_size Ht) (max (typing_size HA) (typing_size HB)) ->
+            max (typing_size Ht)
+              (max (lift_typing_size (@typing_size _ _ _) _ HA) (typing_size HB)) ->
           P Σ Γ t' T') ->
 
        Σ ;;; Γ |- u : A -> P Σ Γ u A ->
@@ -1185,8 +1194,8 @@ Proof.
        place of the product's, so the strengthened induction hypothesis, which
        lets the caller crawl under an application, is bounded by the sizes of
        all three. *)
-    -- eapply X4 with (HA := H) (HB := H0) (Ht := H1); eauto;
-         [ unshelve eapply X14; simpl; auto with arith; try lia
+    -- eapply X4 with (HA := l) (HB := H) (Ht := H0); eauto;
+         [ unshelve eapply Hjudg; simpl; auto with arith; try lia
          | unshelve eapply X14; simpl; auto with arith; try lia
          | unshelve eapply X14; simpl; auto with arith; try lia
          | intros t' T' Ht' Hle;
@@ -1393,7 +1402,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t : term)
             na A B sA sB u,
         PΓ Σ Γ ->
-        Σ ;;; Γ |- A : tSort sA -> P Σ Γ A (tSort sA) ->
+        lift_typing typing Σ Γ (j_vass_s na A sA) -> Pj Σ Γ (j_vass_s na A sA) ->
         Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
         P Σ (Γ ,, vass na sA A) B (tSort sB) ->
         Σ ;;; Γ |- t : tProd na sA sB A B -> P Σ Γ t (tProd na sA sB A B) ->

@@ -157,7 +157,7 @@ Lemma typing_beta_redex {Γ na A t a B sA sB} :
   Σ ;;; Γ |- tApp na sA sB A B (tLambda na sA sB A B t) a : B {0 := a}.
 Proof using Type.
   intros hj hB ht ha.
-  eapply type_App; [exact (unlift_TypUniv hj)|exact hB| |exact ha].
+  eapply type_App; [exact hj|exact hB| |exact ha].
   now eapply type_Lambda.
 Qed.
 
@@ -226,12 +226,12 @@ Section AppCongruence.
               cumulSpec0 typing Σ Δ Conv (B {0 := a}) (B' {0 := a'}) (tSort sB)).
 
   (** [hj] is the binder's judgement, which [cumul_App] carries as its two
-      sibling congruences [cumul_Prod] and [cumul_Lambda] do.  [type_App] does
-      not need the binder's relevance, which is why the typing rule has no such
-      premise, but sorting the RIGHT node's product by [type_Prod] does need it,
-      and [wf_local] stores a declaration's sort existentially, so it cannot be
-      read back off the context.  The alternative would have been to sort the
-      left product by validity and invert it. *)
+      sibling congruences [cumul_Prod] and [cumul_Lambda] do, and which
+      [type_App] carries for the same reason: sorting the RIGHT node's product
+      by [type_Prod] needs the binder's relevance, and [wf_local] stores a
+      declaration's sort existentially, so it cannot be read back off the
+      context.  The alternative would have been to sort the left product by
+      validity and invert it. *)
   Lemma ept_App {Γ na t t' u u' A A' B B' sA sB} :
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
     cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
@@ -263,7 +263,7 @@ Section AppCongruence.
       - eapply type_Prod; [exact hj'|exact hB''].
       - eapply cumul_Prod; [reflexivity|exact hj|exact cA|exact cB]. }
     eapply type_Cumul.
-    - eapply type_App; [exact hA'|exact hB''|exact ht''|exact hu''].
+    - eapply type_App; [exact hj'|exact hB''|exact ht''|exact hu''].
     - exact (hsubst _ _ _ _ _ _ _ hB hu).
     - eapply cumul_Sym. exact (hscong _ _ _ _ _ _ _ _ _ cB cu).
   Qed.

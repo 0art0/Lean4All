@@ -801,6 +801,46 @@ dependency graph of Property 1, which is a large part of what the port would
 otherwise have to carry, and `cumul_typing` should move out of the normalization
 block of `Conversion/` to just after `PCUICValidity.v`.
 
+### Renaming is ported, and `type_App` gained a premise, 2026-09-25
+
+`Typing/PCUICRenameTyp.v` compiles, which carries the simultaneous renaming of
+typing and typed conversion through all forty of their rules. Six files of the
+block remain: `Typing/PCUICWeakeningTyp.v`, `PCUICSubslet.v`,
+`Typing/PCUICInstTyp.v`, `PCUICSubstitution.v`,
+`Typing/PCUICContextConversionTyp.v` and `Typing/PCUICSubstCongr.v`.
+
+One premise had to be added on the way, and it is the typing counterpart of the
+finding that `cumul_App` already paid for. `type_App` took
+`Σ ;;; Γ |- A : tSort sA`, and its codomain premise lives in
+`Γ ,, vass na sA A`; transporting that premise along a renaming means rebuilding
+that declaration in the target context, which needs the binder's RELEVANCE, and
+`wf_local` stores a declaration's sort existentially, so the sort it hands back
+is not the `sA` the node records. Identifying the two is unicity of typing, a
+theorem about the annotated syntax rather than something available in the middle
+of the substitution layer. So the premise is now
+`lift_typing typing Σ Γ (j_vass_s na A sA)`, as in `type_Prod`, `type_Lambda` and
+`cumul_App`. It cost one field in each of the two induction principles, the two
+size measures and `typing_cumulSpec0_ind`, and nothing else in the ported prefix:
+`PCUICEndpointTyping.v` had the judgement at hand at both of its uses. The same
+premise is what substitution and weakening will need, so the four remaining
+binder-crossing files get it for free. It is recorded in
+[`TO_REVIEW.md`](TO_REVIEW.md).
+
+Three lemmas were factored out of the renaming proof, and each is the shape the
+rest of the block should expect for a saturated node. `rename_cstr_node_type`
+says that a constructor node's declared type commutes with a renaming, because
+the declared indices are closed under the telescope the node's arguments fill, so
+only the arguments move; the length hypothesis it needs is read off the walk with
+`ctx_inst_length` or, for a congruence, with the `cumul_ctx_inst_length` that had
+to be added beside it. `rename_case_motive` and `rename_case_type` do the same
+for a match, whose type applies the motive to a spine COMPUTED by `app_spine`, so
+renaming it renames the motive, the telescope the spine walks and the arguments.
+`rename_app_spine`, the renaming version of `inst_app_spine`, lives in
+`Conversion/PCUICInstConv.v` because the bridge from renamings to substitutions
+does, which is why `Typing/PCUICRenameTyp.v` now imports that file and writes
+`PCUICCases.inst_case_predicate_context` for the definition its lemma of the same
+name shadows.
+
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not
 given but computed by `app_spine` from the telescope the head's type presents,

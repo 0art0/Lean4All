@@ -970,6 +970,29 @@ Proof using Type.
   apply mapi_ext => i x. apply map_decl_ext => t. now rw up_Upn.
 Qed.
 
+(* The RENAMING version of the same fact, through [rename f ≐1 inst (ren f)];
+   [PCUICRenameConv.v] cannot state it, since the bridge to substitutions lives
+   here. *)
+Lemma map_annot_shift_rename_inst f a :
+  map_annot_shift rename shiftn f a = map_annot_shift inst up (ren f) a.
+Proof using Type.
+  rw /map_annot_shift /=. f_equal.
+  - apply rename_inst.
+  - rw rename_inst. apply inst_ext. symmetry. apply ren_shiftn.
+  - apply rename_inst.
+Qed.
+
+Lemma rename_app_spine f Δ s T args :
+  map (map_annot_shift rename shiftn f) (app_spine Δ s T args) =
+  app_spine (rename_context f Δ) s (rename (shiftn #|Δ| f) T)
+    (map (rename f) args).
+Proof using Type.
+  rw (map_ext _ _ _ (map_annot_shift_rename_inst f)) inst_app_spine.
+  rw -rename_context_inst_context. f_equal.
+  - rw rename_inst. apply inst_ext. intros i. rw -ren_shiftn up_Upn //.
+  - apply map_ext => x. symmetry. apply rename_inst.
+Qed.
+
 Lemma inst_case_branch_type {cf} {Σ : global_env_ext} {wfΣ : wf Σ} f (ci : case_info) i mdecl idecl p br cdecl :
   declared_constructor Σ (ci.(ci_ind), i) mdecl idecl cdecl ->
   wf_predicate mdecl idecl p ->

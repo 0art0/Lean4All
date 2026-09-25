@@ -9,11 +9,18 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases PCUICInduction
   PCUICLiftSubst PCUICUnivSubst
-  PCUICTyping PCUICReduction PCUICGlobalEnv PCUICClosed PCUICEquality PCUICRenameDef
+  (* [PCUICReduction] is NOT imported: the untyped reduction theory is not part
+     of this branch, and nothing here needs it. *)
+  PCUICTyping PCUICGlobalEnv PCUICClosed PCUICEquality PCUICRenameDef
   PCUICSigmaCalculus PCUICOnFreeVars PCUICOnFreeVarsConv PCUICGuardCondition
   PCUICCumulativitySpec PCUICCumulSize
   PCUICWeakeningEnvConv PCUICWeakeningEnvTyp PCUICClosedConv PCUICClosedTyp
-  PCUICRenameConv PCUICOnFreeVarsSpec.
+  (* [PCUICInstConv] for [rename_app_spine]: the renaming of a computed spine
+     goes through substitutions, and the bridge between the two lives there.
+     Its lemma [inst_case_predicate_context] shadows the DEFINITION of the same
+     name, which is therefore written [PCUICCases.inst_case_predicate_context]
+     below, as [PCUICInstConv] itself already does. *)
+  PCUICRenameConv PCUICInstConv PCUICOnFreeVarsSpec.
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -33,24 +40,27 @@ Context `{cf : checker_flags}.
 
 (** ** Renamings on extended contexts *)
 
+(* A declaration records the sort of its type, which a renaming leaves alone. *)
 Lemma renaming_vass :
-  forall P Σ Γ Δ na A f,
-    wf_local Σ (Δ ,, vass na (rename f A)) ->
+  forall P Σ Γ Δ na s A f,
+    wf_local Σ (Δ ,, vass na s (rename f A)) ->
     renaming P Σ Γ Δ f ->
-    renaming (shiftnP 1 P) Σ (Γ ,, vass na A) (Δ ,, vass na (rename f A)) (shiftn 1 f).
+    renaming (shiftnP 1 P) Σ (Γ ,, vass na s A) (Δ ,, vass na s (rename f A))
+      (shiftn 1 f).
 Proof.
-  intros P Σ Γ Δ na A f hΓ [? h].
+  intros P Σ Γ Δ na s A f hΓ [? h].
   split. 1: auto.
   eapply urenaming_vass; assumption.
 Qed.
 
 Lemma renaming_vdef :
-  forall P Σ Γ Δ na b B f,
-    wf_local Σ (Δ ,, vdef na (rename f b) (rename f B)) ->
+  forall P Σ Γ Δ na s b B f,
+    wf_local Σ (Δ ,, vdef na s (rename f b) (rename f B)) ->
     renaming P Σ Γ Δ f ->
-    renaming (shiftnP 1 P) Σ (Γ ,, vdef na b B) (Δ ,, vdef na (rename f b) (rename f B)) (shiftn 1 f).
+    renaming (shiftnP 1 P) Σ (Γ ,, vdef na s b B)
+      (Δ ,, vdef na s (rename f b) (rename f B)) (shiftn 1 f).
 Proof.
-  intros P Σ Γ Δ na b B f hΓ [? h].
+  intros P Σ Γ Δ na s b B f hΓ [? h].
   split. 1: auto.
   eapply urenaming_vdef; assumption.
 Qed.
@@ -69,7 +79,9 @@ Proof.
   rw /expand_lets_ctx /expand_lets_k_ctx.
   rw !rename_context_snoc /= /map_decl /= /snoc. f_equal.
   - f_equal. len.
-    rw rename_mkApps /=. f_equal.
+    (* the declaration's type is the saturated [tInd] NODE of the block, so
+       renaming it maps its ARGUMENTS *)
+    f_equal.
     rw shiftn_add.
     relativize (#|_| + _).
     1:now erewrite -> rename_to_extended_list.
@@ -99,67 +111,85 @@ Proof.
     now rw (rename_ind_predicate_context decli).
 Qed.
 
-Lemma rename_case_branch_type {Σ : global_env_ext} {wfΣ : wf Σ} f (ci : case_info) mdecl idecl p br i cdecl :
-  declared_inductive Σ ci mdecl idecl ->
+Lemma rename_case_branch_type {Σ : global_env_ext} {wfΣ : wf Σ} f (ci : case_info) i mdecl idecl p br cdecl :
+  declared_constructor Σ (ci.(ci_ind), i) mdecl idecl cdecl ->
   wf_predicate mdecl idecl p ->
   wf_branch cdecl br ->
-  let ptm := it_mkLambda_or_LetIn (case_predicate_context ci mdecl idecl p) (preturn p) in
+  let pctx := case_predicate_context ci mdecl idecl p in
+  (* the motive abstracts the return type over the predicate context, and
+     records the predicate's own sort *)
+  let ptm := case_motive pctx p in
   let p' := rename_predicate f p in
-  let ptm' := it_mkLambda_or_LetIn (case_predicate_context ci mdecl idecl p') (preturn p') in
+  let pctx' := case_predicate_context ci mdecl idecl p' in
+  let ptm' := case_motive pctx' p' in
   case_branch_type ci mdecl idecl
      (rename_predicate f p)
-     (map_branch_shift rename shiftn f br)
+     (rename_branch f br)
      ptm' i (rename_constructor_body mdecl f cdecl) =
   map_pair (rename_context f) (rename (shiftn #|bcontext br| f))
   (case_branch_type ci mdecl idecl p br ptm i cdecl).
 Proof.
-  intros decli wfp wfb ptm p' ptm'.
+  (* five [let]s now: the two predicate contexts, the two motives and the
+     renamed predicate *)
+  intros decli wfp wfb pctx ptm p' pctx' ptm'.
   rw /case_branch_type /case_branch_type_gen /map_pair /=.
   rw rename_case_branch_context_gen //.
   { eapply (declared_inductive_closed_params decli). }
   { len; now apply wf_branch_length. }
   { rw -(declared_minductive_ind_npars decli).
     apply (wf_predicate_length_pars wfp). }
-  f_equal.
-  rw rename_mkApps map_app map_map_compose.
-  rw (wf_branch_length wfb).
-  f_equal.
-  * rw /ptm' /ptm !lift_it_mkLambda_or_LetIn !rename_it_mkLambda_or_LetIn.
-    rw !lift_rename. f_equal.
-    ++ rw /p'. len.
-      epose proof (rename_context_lift f #|cstr_args cdecl| 0).
-        rw Nat.add_0_r in H.
-        rw H. len.
-        rw shiftn0 //. f_equal.
-        rw (rename_case_predicate_context (Σ := Σ) decli wfp) //.
-    ++ rw /p'. rw Nat.add_0_r. simpl. len.
-      rw map2_length //. 1:{ len. now rw (wf_predicate_length_pcontext wfp). }
-      rw - !lift_rename; len. rw case_predicate_context_length // shiftn_add.
-      now rw -rename_shiftnk Nat.add_comm.
-  * rw /= rename_mkApps /=. f_equal.
-    ++ rw !map_map_compose /id. apply map_ext => t.
-      rw /expand_lets /expand_lets_k.
-      rw -rename_subst_instance. len.
-      rw -shiftn_add -shiftn_add.
-      rw rename_subst map_rev. f_equal.
-      rw List.length_rev rename_subst.
-      rw (wf_predicate_length_pars wfp).
-      rw (declared_minductive_ind_npars decli).
-      rw -{2}(context_assumptions_subst_instance (puinst p) (ind_params mdecl)).
-      rw rename_closed_extended_subst.
-      { rw closedn_subst_instance_context.
-        apply (declared_inductive_closed_params decli). }
-      f_equal. len. rw !shiftn_add.
-      rw (Nat.add_comm _ (context_assumptions _)) rename_shiftnk.
-      f_equal. rw Nat.add_comm rename_subst.
-      rw rename_inds. f_equal.
-      rw shiftn_add. now len.
-    ++ unfold id. f_equal. f_equal.
-       rw map_app map_map_compose.
-       rw map_map_compose.
-       setoid_rewrite rename_shiftn. len. f_equal.
-       rw rename_to_extended_list.
-       now rw /to_extended_list /to_extended_list_k reln_fold.
+  (* The branch's type is an application of a COMPUTED spine, so renaming it
+     renames the motive, the telescope the spine walks and the arguments. *)
+  rw (wf_branch_length wfb) rename_mkApps rename_app_spine /=.
+  (* the first [f_equal] splits the PAIR, whose context component the rewrite
+     above has already settled; the second splits the application into its head
+     and its spine *)
+  f_equal. f_equal.
+  (* the motive, lifted over the constructor's arguments *)
+  * rw /ptm' /ptm /case_motive lift_it_mkLambda_or_LetIn.
+    rw lift_it_mkLambda_or_LetIn rename_it_mkLambda_or_LetIn. len.
+    rw /pctx' /p' -(rename_case_predicate_context (Σ := Σ) decli) //.
+    rw /pctx /=.
+    epose proof (rename_context_lift f #|cstr_args cdecl| 0) as H.
+    rw Nat.add_0_r in H. setoid_rewrite (shiftn0 f) in H. rw -H.
+    (* what is left is the return type, under the predicate context *)
+    f_equal. len.
+    rw case_predicate_context_length //.
+    cbn. rw -rename_shiftnk //.
+    rw (Nat.add_comm #|cstr_args cdecl| #|pcontext p|) shiftn_add //.
+  * f_equal.
+    (* the telescope: the predicate context, lifted *)
+    + len.
+      rw -/(case_predicate_context ci mdecl idecl (rename_predicate f p))
+        -(rename_case_predicate_context (Σ := Σ) decli) //.
+      epose proof (rename_context_lift f #|cstr_args cdecl| 0) as H.
+      rw Nat.add_0_r in H. setoid_rewrite (shiftn0 f) in H. now rw -H.
+    + rw map_app /=. len. f_equal.
+      (* the indices: each declared index is CLOSED under the parameters and
+         the constructor's arguments, so the renaming passes through it on both
+         sides.  Nothing substitutes the block's inductives away. *)
+      ++ rw !map_map_compose /id.
+        generalize (declared_constructor_closed_indices decli).
+        apply forallb_map_spec => t clt.
+        rw rename_closedn //.
+        rw rename_subst map_rev List.length_rev. f_equal.
+        symmetry. rw shiftn_add. apply rename_closedn.
+        rw (wf_predicate_length_pars wfp).
+        epose proof (closedn_expand_lets_eq 0 (ind_params mdecl)@[puinst p]
+                       #|cstr_args cdecl| t@[puinst p]) as He.
+        forward He.
+        { rw closedn_subst_instance_context.
+          apply (declared_inductive_closed_params decli). }
+        rw Nat.add_0_l in He. len in He.
+        rw (declared_minductive_ind_npars decli) He closedn_subst_instance.
+        rw Nat.add_comm //.
+      (* the scrutinee: a saturated constructor NODE, whose arguments are the
+         lifted parameters and the arguments' own variables *)
+      ++ unfold id. f_equal. f_equal.
+        rw map_app !map_map_compose. len. f_equal.
+        { setoid_rewrite rename_shiftn. reflexivity. }
+        rw rename_to_extended_list.
+        now rw /to_extended_list /to_extended_list_k reln_fold.
 Qed.
 
 (** ** Assorted commutation lemmas for [rename]
@@ -192,15 +222,25 @@ Lemma rename_predicate_preturn f p :
   preturn (rename_predicate f p).
 Proof. reflexivity. Qed.
 
+(* The arguments of a spine are ANNOTATIONS, and a renaming maps each field of
+   one; what the guard condition looks at is the argument field. *)
+Lemma map_aa_arg_rename f (args : list app_annot) :
+  map aa_arg (map (map_annot_shift rename shiftn f) args)
+  = map (rename f) (map aa_arg args).
+Proof.
+  rw !map_map_compose. now apply map_ext.
+Qed.
+
 Lemma rename_decompose_prod_assum f Γ t :
     decompose_prod_assum (rename_context f Γ) (rename (shiftn #|Γ| f) t)
     = let '(Γ, t) := decompose_prod_assum Γ t in (rename_context f Γ, rename (shiftn #|Γ| f) t).
 Proof.
   induction t in Γ |- *. all: try reflexivity.
-  - specialize (IHt2 (Γ ,, vass na t1)).
+  (* a declaration records the sort of its type *)
+  - specialize (IHt2 (Γ ,, vass na sA t1)).
     rw rename_context_snoc /= in IHt2.
     simpl. now rw shiftn_add IHt2.
-  - specialize (IHt3 (Γ ,, vdef na t1 t2)).
+  - specialize (IHt3 (Γ ,, vdef na sB t1 t2)).
     rw rename_context_snoc /= in IHt3.
     simpl. now rw shiftn_add IHt3.
 Qed.
@@ -240,7 +280,7 @@ Proof.
       rw e. reflexivity.
 Qed.
 
-Lemma rename_check_one_fix f (mfix : mfixpoint term) d x :
+Lemma rename_check_one_fix f (mfix : mfixpoint) d x :
   check_one_fix d = Some x ->
   check_one_fix (map_def (rename f) (rename (shiftn #|mfix| f)) d) = Some x.
 Proof.
@@ -260,13 +300,12 @@ Proof.
   len in hnth'. simpl in hnth'.
   rw nth_error_rename_context /= hnth /= in hnth'. noconf hnth'.
   simpl.
-  destruct decompose_app eqn:da. len.
-  destruct t0 => /= //.
-  eapply decompose_app_inv in da. rw da.
-  rw rename_mkApps. simpl. rw decompose_app_mkApps //.
+  (* [check_one_fix] MATCHES the argument's type, since an inductive type is a
+     fully applied node, and a renaming leaves that head alone. *)
+  destruct (decl_type c0) => //=.
 Qed.
 
-Lemma rename_check_one_cofix f (mfix : mfixpoint term) d x :
+Lemma rename_check_one_cofix f (mfix : mfixpoint) d x :
   check_one_cofix d = Some x ->
   check_one_cofix (map_def (rename f) (rename (shiftn #|mfix| f)) d) = Some x.
 Proof.
@@ -274,10 +313,9 @@ Proof.
   move: (rename_decompose_prod_assum f [] dtype).
   rw shiftn0. intros ->.
   destruct decompose_prod_assum.
-  destruct decompose_app eqn:da.
-  destruct t0 => /= //.
-  eapply decompose_app_inv in da. rw da /=.
-  rw rename_mkApps. simpl. rw decompose_app_mkApps //.
+  (* As in [check_one_fix]: the conclusion is MATCHED, and a renaming leaves a
+     node's head inductive alone. *)
+  destruct t => /= //.
 Qed.
 
 Lemma rename_wf_fixpoint (Σ : global_env) f mfix :
@@ -370,16 +408,21 @@ Lemma inst_case_context_alpha params puinst Γ Δ :
 Proof.
   intro h. rw /inst_case_context /subst_context.
   apply eq_context_upto_names_fold.
-  now apply trans_eq_context_upto_names.
+  (* A declaration records the sort of its type, so a universe substitution
+     moves that sort as well and is no longer a [map_decl] of one function;
+     [trans_eq_context_upto_names] therefore does not apply and the [All2] is
+     built directly. *)
+  apply All2_map. eapply All2_impl; [exact h|].
+  intros d d' r. destruct r; constructor; assumption.
 Qed.
 
 Lemma case_predicate_context_eq {ci mdecl idecl p} :
   eq_context_upto_names p.(pcontext) (ind_predicate_context ci mdecl idecl) ->
-  case_predicate_context ci mdecl idecl p = inst_case_predicate_context p.
+  case_predicate_context ci mdecl idecl p = PCUICCases.inst_case_predicate_context p.
 Proof.
   intro h.
   rw /case_predicate_context /case_predicate_context_gen /pre_case_predicate_context_gen
-    /inst_case_predicate_context.
+    /PCUICCases.inst_case_predicate_context.
   rw -{1}(forget_types_inst_case_context p.(pparams) p.(puinst) p.(pcontext)).
   apply map2_set_binder_name_alpha.
   now apply inst_case_context_alpha.
@@ -482,6 +525,87 @@ Proof.
   refine (wfl_conj_impl Σ _ X _). intros ? ? ? _ h; exact h.
 Qed.
 
+(** The eta expansion of a record is a constructor NODE whose arguments are the
+    parameters and the projections of the value, so a renaming reaches exactly
+    those. *)
+Lemma rename_record_eta f ind mdecl idecl cdecl u args x :
+  rename f (record_eta ind mdecl idecl cdecl u args x)
+  = record_eta ind mdecl idecl cdecl u (map (rename f) args) (rename f x).
+Proof.
+  rw /record_eta /record_projections /= map_app map_mapi //.
+Qed.
+
+(** [ctx_inst_length] for the two-sided walk: comparing two argument lists
+    against one telescope fixes the length of the left one, which is what the
+    node-type commutation below asks for. *)
+Lemma cumul_ctx_inst_length {cumul Γ inst inst' Ξ} :
+  cumul_ctx_inst cumul Γ inst inst' Ξ -> #|inst| = context_assumptions Ξ.
+Proof.
+  induction 1; cbn; auto.
+  - rw IHX /subst_telescope. now len.
+  - rw IHX /subst_telescope. now len.
+Qed.
+
+(** A constructor node's type is a FUNCTION of the node's arguments, so a
+    renaming commutes with it: the declared indices are closed under the
+    telescope those arguments fill, so the renaming reaches the arguments
+    alone. *)
+Lemma rename_cstr_node_type {ind i mdecl idecl cdecl u args} f :
+  declared_constructor Σ (ind, i) mdecl idecl cdecl ->
+  #|args| = context_assumptions (cstr_telescope ind mdecl cdecl u) ->
+  rename f (cstr_node_type ind mdecl cdecl u args)
+  = cstr_node_type ind mdecl cdecl u (map (rename f) args).
+Proof.
+  intros declc hlen.
+  assert (cltel : closed_ctx (cstr_telescope ind mdecl cdecl u)).
+  { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
+    - rw closedn_subst_instance_context.
+      exact (declared_inductive_closed_params declc).
+    - rw closedn_subst_instance_context. len.
+      exact (declared_constructor_closed_args declc). }
+  rw /cstr_node_type /=. f_equal.
+  rw map_app. f_equal.
+  - now rw firstn_map.
+  - rw /cstr_node_indices !map_map_compose.
+    generalize (declared_constructor_closed_indices declc).
+    apply forallb_map_spec => t clt.
+    rw rename_subst0 map_rev. f_equal.
+    rw List.length_rev hlen.
+    apply rename_closedn.
+    rw -(Nat.add_0_l (context_assumptions (cstr_telescope ind mdecl cdecl u))).
+    rw -(Nat.add_0_l 0) (closedn_expand_lets_eq 0 _ 0) //.
+    rw /cstr_telescope. len. rw closedn_subst_instance Nat.add_comm //.
+Qed.
+
+(** The motive of a match and the type of a match.  The latter applies the
+    former to a COMPUTED spine, so renaming it renames the motive, the
+    telescope the spine walks and the arguments. *)
+Lemma rename_case_motive {ci mdecl idecl p} f :
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  wf_predicate mdecl idecl p ->
+  rename f (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p)
+  = case_motive (case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
+      (rename_predicate f p).
+Proof.
+  intros decli wfp.
+  rw /case_motive rename_it_mkLambda_or_LetIn.
+  rw (rename_case_predicate_context (Σ := Σ) decli wfp).
+  rw (case_predicate_context_length (ci := ci) wfp) //.
+Qed.
+
+Lemma rename_case_type {ci mdecl idecl p indices c} f :
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  wf_predicate mdecl idecl p ->
+  rename f (case_type (case_predicate_context ci.(ci_ind) mdecl idecl p) p indices c)
+  = case_type (case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
+      (rename_predicate f p) (map (rename f) indices) (rename f c).
+Proof.
+  intros decli wfp.
+  rw /case_type rename_mkApps rename_app_spine /=.
+  rw (rename_case_motive (ci := ci) f decli wfp).
+  rw (rename_case_predicate_context (Σ := Σ) decli wfp) map_app //.
+Qed.
+
 (** ** Renaming the two [tCase] side-condition records
 
     [type_Case], [cumul_Case], [cumul_iota_rel] and [cumul_iota_irrel] all
@@ -512,6 +636,9 @@ Proof.
   - rw -epctx. exact (wfl_ren wfpctx hf).
   - revert ind_inst.
     rw /= /id -map_app.
+    (* the walk is against the DECLARED telescope of the node, which a renaming
+       leaves alone because it is closed *)
+    rw /ind_telescope.
     rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
     { pose proof (declared_inductive_closed_pars_indices isdecl).
       now rw closedn_subst_instance_context. }
@@ -530,14 +657,14 @@ Lemma cbt_rename {Γ ci p ps mdecl idecl brs P Δ f} :
     (fun _ Δ' => All_local_env (lift_typing1 ren_conj) Δ')
     (fun (_ : global_env_ext) Δ' t T => ren_conj Δ' t T)
     Σ Γ ci p ps mdecl idecl
-    (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn))
+    (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p)
     brs ->
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (rename_predicate f p) ps mdecl idecl
-    (it_mkLambda_or_LetIn
+    (case_motive
        (case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
-       (rename_predicate f p).(preturn))
+       (rename_predicate f p))
     (map (rename_branch f) brs).
 Proof.
   intros isdecl wfp Hbrty hf.
@@ -572,8 +699,11 @@ Proof.
     set (brctx' := rename_context f _).
     assert (wfbrctx : wf_local Σ (Δ ,,, brctx')) by exact (wfl_ren IHbctx hf).
     split => //.
-    rw (rename_case_branch_type (Σ := Σ) f ci mdecl idecl p br i cdecl
-               isdecl wfp wfbr).
+    (* the branch's type is stated at the CONSTRUCTOR's declaration *)
+    assert (declc : declared_constructor Σ (ci.(ci_ind), i) mdecl idecl cdecl)
+      by (split; tea).
+    rw (rename_case_branch_type (Σ := Σ) (wfΣ := wfΣ) f ci i mdecl idecl p br cdecl
+               declc wfp wfbr).
     split.
     { eapply IHbod. split; [exact wfbrctx|].
       eapply urenaming_ext.
@@ -628,7 +758,7 @@ Lemma case_open_facts_typing {Γ ci p ps mdecl idecl indices brs} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl indices
     (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
-    (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn)) brs ->
+    (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p) brs ->
   forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pparams) ->
   [× test_context_k (fun k => on_free_vars (closedP k xpredT))
        #|p.(pparams)| p.(pcontext),
@@ -636,9 +766,12 @@ Lemma case_open_facts_typing {Γ ci p ps mdecl idecl indices brs} :
      All (fun br => test_context_k (fun k => on_free_vars (closedP k xpredT))
                       #|p.(pparams)| br.(bcontext) &&
                     on_free_vars (shiftnP #|br.(bcontext)| (shiftnP #|Γ| xpred0))
-                      br.(bbody)) brs &
-     is_open_term Γ (it_mkLambda_or_LetIn
-                       (case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn))].
+                      br.(bbody)) brs,
+     (* the match's type is an application of a COMPUTED spine, so what its
+        openness needs is the predicate context's, and its length *)
+     on_free_vars_ctx (shiftnP #|Γ| xpred0)
+       (case_predicate_context ci.(ci_ind) mdecl idecl p) &
+     #|case_predicate_context ci.(ci_ind) mdecl idecl p| = #|p.(pcontext)|].
 Proof.
   unshelve eapply (case_open_facts typing Σ _ _ _ _).
   - intros Δ' v B _ hv. exact (subject_is_open_term hv, type_is_open_term hv).
@@ -702,15 +835,16 @@ Qed.
 Lemma cumul_iota_irrel_rename :
   forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     idecl.(ind_relevance) = Irrelevant ->
     (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
-    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    (* the scrutinee's type is a fully applied NODE, not a spine *)
+    Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     rename_typing_pred Γ c
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     is_irrelevant (fun (_ : global_env_ext) Δ' t T => ren_conj Δ' t T) Σ Γ
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
     rename_typing_pred (Γ ,,, predctx) p.(preturn) (tSort ps) ->
     case_side_conditions (fun _ Δ' => All_local_env (lift_typing1 ren_conj) Δ')
@@ -723,29 +857,30 @@ Lemma cumul_iota_irrel_rename :
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
     @cumulSpec0 cf typing Σ (Γ ,,, cbty.1) Conv
-      (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+      (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     rename_cumul_pred (Γ ,,, cbty.1) Conv
-      (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+      (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
     rename_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
-      (mkApps ptm (indices ++ [c])).
+      (case_type predctx p indices c).
 Proof.
   intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
     ht iht hirr hret ihret Hside Hbrty hnthc hnthbr cbty hconv ihconv ci_br
     get_proj P Δ f hf hΓ.
   pose proof Hside as Hside0.
   destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
-  (* openness of the parameters and indices, read off the type of the scrutinee *)
+  (* openness of the parameters and indices, read off the type of the scrutinee,
+     which is a fully applied NODE and not a spine *)
   assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
   { pose proof (type_is_open_term ht) as h.
-    move: h. rw on_free_vars_mkApps /=. trivial. }
+    move: h. cbn. trivial. }
   rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
   destruct (case_open_facts_typing hΓ isdecl hret (csc_strip Hside) (cbt_strip Hbrty) hpars)
-    as [hpctx hpreturn hbrsf hptm].
+    as [hpctx hpreturn hbrsf hpctxof hpctxlen].
   pose proof (nth_error_all hnthbr hbrsf) as hbr.
   move/andP: hbr => [] hbctx hbbody.
   assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
@@ -762,32 +897,36 @@ Proof.
   { rw /cbty case_branch_type_fst. exact (case_branch_context_length hwfbr). }
   assert (hcbctxlen : #|cstr_branch_context ci.(ci_ind) mdecl cdecl| = #|cbty.1|).
   { rw hcbtylen. symmetry. exact (All2_length halpha). }
+  assert (declc : declared_constructor Σ (ci.(ci_ind), 0) mdecl idecl cdecl)
+    by (split; tea).
   assert (ecdecl : rename_constructor_body mdecl f cdecl = cdecl).
   { apply rename_closed_constructor_body.
-    eapply (declared_constructor_closed (c := (ci.(ci_ind), 0))); tea.
-    split; tea. }
+    eapply (declared_constructor_closed (c := (ci.(ci_ind), 0))); tea. }
   assert (epctx : rename_context f predctx
                 = case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
     by exact (rename_case_predicate_context (Σ := Σ) isdecl wfp).
-  set (ptm' := it_mkLambda_or_LetIn
+  set (ptm' := case_motive
                  (case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
-                 (rename_predicate f p).(preturn)).
+                 (rename_predicate f p)).
   assert (eptm : rename f ptm = ptm').
-  { rw /ptm /ptm' rename_it_mkLambda_or_LetIn epctx.
+  { rw /ptm /ptm' /case_motive rename_it_mkLambda_or_LetIn epctx.
     rw /predctx case_predicate_context_length //. }
   set (cbty' := case_branch_type ci.(ci_ind) mdecl idecl (rename_predicate f p)
                   (rename_branch f br) ptm' 0 cdecl).
   assert (ecbty : cbty' = map_pair (rename_context f) (rename (shiftn #|br.(bcontext)| f)) cbty).
   { rw /cbty' -{1}ecdecl.
-    exact (rename_case_branch_type (Σ := Σ) (wfΣ := wfΣ) f ci mdecl idecl p br 0 cdecl
-             isdecl wfp hwfbr). }
+    exact (rename_case_branch_type (Σ := Σ) (wfΣ := wfΣ) f ci 0 mdecl idecl p br cdecl
+             declc wfp hwfbr). }
   (* the three components of the goal, each pushed through the renaming *)
   assert (egoal1 : rename f (tCase ci p c brs)
                  = tCase ci (rename_predicate f p) (rename f c) (map (rename_branch f) brs))
     by reflexivity.
-  assert (egoal3 : rename f (mkApps ptm (indices ++ [c]))
-                 = mkApps ptm' (map (rename f) indices ++ [rename f c])).
-  { rw rename_mkApps map_app /= eptm //. }
+  (* the type of a match applies the motive to a COMPUTED spine *)
+  assert (egoal3 : rename f (case_type predctx p indices c)
+                 = case_type (case_predicate_context ci.(ci_ind) mdecl idecl
+                                (rename_predicate f p))
+                     (rename_predicate f p) (map (rename f) indices) (rename f c)).
+  { rw /case_type rename_mkApps rename_app_spine /= eptm epctx map_app //. }
   assert (hskip : #|skipn 0 (get_proj c)| = context_assumptions br.(bcontext)).
   { rw skipn_0 /get_proj.
     exact (make_projections_case_branch_length ci.(ci_ind) mdecl idecl cdecl p br ptm
@@ -824,8 +963,11 @@ Proof.
   { pose proof (wfl_conj_impl Σ _ hwfbrctx (fun _ _ _ ht _ => ht)) as hwf.
     exact (wf_local_closed_context hwf). }
   assert (elift : rename (shiftn #|cbty.1| f)
-                    (lift0 #|cbty.1| (mkApps ptm (indices ++ [c])))
-                = lift0 #|cbty.1| (mkApps ptm' (map (rename f) indices ++ [rename f c]))).
+                    (lift0 #|cbty.1| (case_type predctx p indices c))
+                = lift0 #|cbty.1| (case_type (case_predicate_context ci.(ci_ind) mdecl idecl
+                                                (rename_predicate f p))
+                                     (rename_predicate f p) (map (rename f) indices)
+                                     (rename f c))).
   { rw -egoal3.
     replace (shiftn #|cbty.1| f) with (shiftn (#|cbty.1| + 0) f)
       by now rw Nat.add_0_r.
@@ -835,10 +977,10 @@ Proof.
   + exact isdecl.
   + exact hindrel.
   + exact helim.
-  + specialize (iht _ _ _ hf). rw rename_mkApps map_app in iht. exact iht.
+  + specialize (iht _ _ _ hf). rw /= map_app in iht. exact iht.
   + pose proof (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr
                   (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)) as hirr'.
-    rw rename_mkApps map_app in hirr'. exact hirr'.
+    rw /= map_app in hirr'. exact hirr'.
   + rw -epctx.
     cbn. relativize (shiftn #|p.(pcontext)| f).
     1: exact (ihret _ _ _ hrenpctx).
@@ -886,31 +1028,49 @@ Proof.
     + apply hf.
     + eapply lift_sorting_forget_univ, HA.
 
-  (* T4. type_Lambda *)
-  - intros Γ na A t B X ht iht P Δ f hf.
-    assert (HA : lift_typing0 (typing Σ Δ) (j_vass na (rename f A)))
-      by exact (lt_rename (j := j_vass na A) X hf).
+  (* T4. type_Lambda: the node records the sorts of its domain and codomain,
+     and the codomain is typed as well as the body *)
+  - intros Γ na A t B s1 s2 X hB ihB ht iht P Δ f hf.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) s1))
+      by exact (lt_rename (j := j_vass_s na A s1) X hf).
+    assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na s1 A)
+                     (Δ ,, vass na s1 (rename f A)) (shiftn 1 f)).
+    { eapply renaming_vass. 2: eassumption.
+      constructor.
+      + apply hf.
+      + eapply lift_sorting_forget_univ, HA. }
     cbn. econstructor; tea.
-    eapply iht.
-    eapply renaming_extP. { now rw -(shiftnP_add 1). }
-    eapply renaming_vass. 2: eassumption.
-    constructor; [apply hf|assumption].
+    + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
+    + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
 
-  (* T5. type_LetIn *)
-  - intros Γ na b B t A X ht iht P Δ f hf.
-    assert (HA : lift_typing0 (typing Σ Δ) (j_vdef na (rename f b) (rename f B)))
-      by exact (lt_rename (j := j_vdef na b B) X hf).
-    cbn. econstructor; tea.
-    eapply iht.
-    eapply renaming_extP. { now rw -(shiftnP_add 1). }
-    eapply renaming_vdef. 2: eassumption.
-    constructor; [apply hf|assumption].
+  (* T5. type_LetIn.  The let is typed by its zeta reduct, so the conclusion
+     type is a substitution, and the declaration records the sort. *)
+  - intros Γ na b B t A s X ht iht P Δ f hf.
+    assert (HA : lift_typing0 (typing Σ Δ)
+                   (Judge (Some (rename f b)) (rename f B) (Some s)
+                      (Some na.(binder_relevance))))
+      by exact (lt_rename (j := Judge (Some b) B (Some s) (Some na.(binder_relevance))) X hf).
+    cbn. eapply meta_conv.
+    + econstructor; tea.
+      eapply iht.
+      eapply renaming_extP. { now rw -(shiftnP_add 1). }
+      eapply renaming_vdef. 2: eassumption.
+      constructor; [apply hf|].
+      eapply lift_sorting_forget_univ, HA.
+    + now rw rename_subst10.
 
-  (* T6. type_App *)
-  - intros Γ t na A B s u hty ihty ht iht hu ihu P Δ f hf.
+  (* T6. type_App.  The domain's premise is the BINDER's judgement, which is
+     what rebuilds the context the codomain is typed in. *)
+  - intros Γ t na A B sA sB u X hB ihB ht iht hu ihu P Δ f hf.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
+      by exact (lt_rename (j := j_vass_s na A sA) X hf).
     cbn. eapply meta_conv.
     + eapply type_App.
-      * eapply ihty; eassumption.
+      * exact HA.
+      * eapply ihB.
+        eapply renaming_extP. { now rw -(shiftnP_add 1). }
+        eapply renaming_vass. 2: eassumption.
+        constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
       * eapply iht; eassumption.
       * eapply ihu; eassumption.
     + now rw rename_subst10.
@@ -923,20 +1083,38 @@ Proof.
       rw rename_closed. 2: reflexivity.
       eapply declared_constant_closed_type; eassumption.
 
-  (* T8. type_Ind *)
-  - intros Γ ind u mdecl idecl wfΓ isdecl hcons P Δ f [hΔ hf].
-    cbn. eapply meta_conv.
-    + econstructor; eassumption.
-    + rw rename_subst_instance. f_equal.
-      rw rename_closed. 2: reflexivity.
-      eapply declared_inductive_closed_type; eassumption.
+  (* T8. type_Ind.  A saturated node: its type is the declared SORT, which a
+     renaming leaves alone, and the rule walks the node's arguments along the
+     declaration's telescope, which is closed for the same reason. *)
+  - intros Γ ind u args mdecl idecl wfΓ isdecl hcons ind_inst P Δ f hf.
+    cbn. econstructor; [apply hf|exact isdecl|exact hcons|].
+    revert ind_inst. rw /ind_telescope.
+    rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
+    { pose proof (declared_inductive_closed_pars_indices isdecl).
+      now rw closedn_subst_instance_context. }
+    rw rename_context_telescope rename_telescope_shiftn0.
+    intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
+                      eq_refl (rename_telescope_cons f)
+                      (fun a Ξ => rename_subst_telescope f [a] Ξ)).
 
-  (* T9. type_Construct *)
-  - intros Γ ind i u mdecl idecl cdecl wfΓ isdecl hcons P Δ f [hΔ hf].
-    cbn. eapply meta_conv.
-    + econstructor; eassumption.
-    + rw rename_closed. 2: reflexivity.
-      eapply declared_constructor_closed_type; eassumption.
+  (* T9. type_Construct.  The node's type is a function of its arguments, and
+     the walk that fills the constructor's telescope is a premise. *)
+  - intros Γ ind i u args mdecl idecl cdecl wfΓ isdecl hcons ctxi P Δ f hf.
+    assert (hlen : #|args| = context_assumptions (cstr_telescope ind mdecl cdecl u)).
+    { rw (ctx_inst_length ctxi). now rw context_assumptions_rev. }
+    rw (rename_cstr_node_type f isdecl hlen). cbn.
+    econstructor; [apply hf|exact isdecl|exact hcons|].
+    revert ctxi.
+    rw -{2}[cstr_telescope _ _ _ _](rename_closedn_ctx f 0).
+    { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
+      - rw closedn_subst_instance_context.
+        exact (declared_inductive_closed_params isdecl).
+      - rw closedn_subst_instance_context. len.
+        exact (declared_constructor_closed_args isdecl). }
+    rw rename_context_telescope rename_telescope_shiftn0.
+    intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
+                      eq_refl (rename_telescope_cons f)
+                      (fun a Ξ => rename_subst_telescope f [a] Ξ)).
 
   (* T10. type_Case *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret Hc IHc
@@ -958,20 +1136,16 @@ Proof.
       { reflexivity. }
       apply urenaming_context. apply hf. }
     simpl.
-    rw rename_mkApps.
-    rw map_app. simpl.
-    rw rename_it_mkLambda_or_LetIn.
-    relativize #|predctx|.
-    2: rw /predctx case_predicate_context_length //.
-    erewrite rename_predicate_preturn.
-    rw epctx.
+    (* the type of a match applies the motive to a COMPUTED spine *)
+    rw /predctx (rename_case_type (ci := ci) f isdecl wfp).
+    rw -/predctx.
     eapply type_Case.
     + exact isdecl.
     + rw -epctx.
       cbn. relativize (shiftn #|p.(pcontext)| f).
       1: exact (IHpret _ _ _ hrenpctx).
       rw /predctx case_predicate_context_length //.
-    + specialize (IHc _ _ _ hf). rw rename_mkApps map_app in IHc. exact IHc.
+    + specialize (IHc _ _ _ hf). rw /= map_app in IHc. exact IHc.
     + exact (csc_rename isdecl Hside hf).
     + exact (cbt_rename isdecl wfp Hbrty hf).
 
@@ -991,9 +1165,8 @@ Proof.
     cbn. eapply meta_conv.
     + econstructor.
       * eassumption.
-      * eapply meta_conv.
-        -- eapply ihc; tea.
-        -- rw rename_mkApps. reflexivity.
+      * (* the scrutinee's type is a fully applied NODE *)
+        exact (ihc _ _ _ hf).
       * rw length_map. assumption.
       * specialize (ihs _ _ _ hf). cbn in ihs. rw e0 in ihs. exact ihs.
     + exact (eq_sym e0).
@@ -1080,22 +1253,46 @@ Proof.
     + exact (ihB _ _ _ hf).
     + exact (ic2 _ _ _ hf hΓ).
 
-  (* C5. cumul_Ind.  Bare rule: the conclusion type is the declaration's
-     [ind_type] at [u], which is closed, so renaming leaves it alone.  The
-     same move as [cumul_Const] just below. *)
-  - intros Γ pb i u u' mdecl idecl wfΓ hdecl cu cu' hcmp P Δ f hf hΓ.
-    assert (e : rename f (ind_type idecl)@[u] = (ind_type idecl)@[u]).
-    { rw rename_subst_instance. f_equal. apply rename_closed.
-      eapply declared_inductive_closed_type; eassumption. }
-    cbn. rw e. eapply cumul_Ind; tea. apply hf.
+  (* C5. cumul_Ind.  A saturated node: its type is the declared SORT, which the
+     renaming leaves alone, and the rule compares the two argument lists along
+     the declaration's telescope, which is closed. *)
+  - intros Γ pb i u u' args args' mdecl idecl wfΓ hdecl cu cu' hcmp hargs
+      P Δ f hf hΓ.
+    cbn. eapply cumul_Ind; tea.
+    + apply hf.
+    + revert hargs. rw /ind_telescope.
+      rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
+      { pose proof (declared_inductive_closed_pars_indices hdecl).
+        now rw closedn_subst_instance_context. }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c. exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
+                        (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+                        c (fun t u0 A _ hc => hc _ _ _ hf hΓ)
+                        eq_refl (rename_telescope_cons f)
+                        (fun a Ξ => rename_subst_telescope f [a] Ξ)).
 
-  (* C6. cumul_Construct.  Same, with [type_of_constructor] closed. *)
-  - intros Γ pb i k u u' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp P Δ f hf hΓ.
-    assert (e : rename f (type_of_constructor mdecl cdecl (i, k) u)
-                = type_of_constructor mdecl cdecl (i, k) u).
-    { apply rename_closed.
-      eapply declared_constructor_closed_type; eassumption. }
-    cbn. rw e. eapply cumul_Construct; tea. apply hf.
+  (* C6. cumul_Construct.  Same, with the node's type a function of the LEFT
+     argument list. *)
+  - intros Γ pb i k u u' args args' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp hargs
+      P Δ f hf hΓ.
+    assert (hlen : #|args| = context_assumptions (cstr_telescope i mdecl cdecl u)).
+    { rw (cumul_ctx_inst_length hargs). now rw context_assumptions_rev. }
+    rw (rename_cstr_node_type f hdecl hlen). cbn.
+    eapply cumul_Construct; tea.
+    + apply hf.
+    + revert hargs.
+      rw -{2}[cstr_telescope _ _ _ _](rename_closedn_ctx f 0).
+      { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
+        - rw closedn_subst_instance_context.
+          exact (declared_inductive_closed_params hdecl).
+        - rw closedn_subst_instance_context. len.
+          exact (declared_constructor_closed_args hdecl). }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c. exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
+                        (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+                        c (fun t u0 A _ hc => hc _ _ _ hf hΓ)
+                        eq_refl (rename_telescope_cons f)
+                        (fun a Ξ => rename_subst_telescope f [a] Ξ)).
 
   (* C7. cumul_Sort *)
   - intros Γ pb s s' wfΓ hs hs' hcmp P Δ f hf hΓ.
@@ -1108,36 +1305,48 @@ Proof.
       eapply declared_constant_closed_type; eassumption. }
     cbn. rw e. eapply cumul_Const; tea. apply hf.
 
-  (* C9. cumul_App *)
-  - intros Γ pb t t' u u' na A B s hprod ihprod c1 ic1 c2 ic2 P Δ f hf hΓ.
-    cbn. rw rename_subst10. eapply cumul_App.
-    + exact (ihprod _ _ _ hf).
-    + exact (ic1 _ _ _ hf hΓ).
-    + exact (ic2 _ _ _ hf hΓ).
+  (* C9. cumul_App.  Each field the node duplicates is compared, and the
+     binder's judgement is what rebuilds the context the codomains live in. *)
+  - intros Γ pb na t t' u u' A A' B B' sA sB X cA icA cB icB ct ict cu icu
+      P Δ f hf hΓ.
+    destruct (cumulSpec0_is_open hΓ cA) as [hA [hA' _]].
+    assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
+      by now apply on_free_vars_ctx_snoc_ass.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
+      by exact (lt_rename (j := j_vass_s na A sA) X hf).
+    cbn. rw rename_subst10. eapply cumul_App; tea.
+    + exact (icA _ _ _ hf hΓ).
+    + eapply icB; [|exact hΓ'].
+      eapply renaming_extP. { now rw -(shiftnP_add 1). }
+      eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+    + exact (ict _ _ _ hf hΓ).
+    + exact (icu _ _ _ hf hΓ).
 
-  (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom s s2 t t' eqna X c1 ic1 hcod ihcod c2 ic2
-           P Δ f hf hΓ.
-    destruct (cumulSpec0_is_open hΓ c1) as [hty [hty' _]].
-    assert (hΓ' : is_closed_context (Γ ,, vass na ty))
+  (* C10. cumul_Lambda: an annotated lambda records its codomain, so the
+     codomains are compared as well as the bodies. *)
+  - intros Γ pb na na' ty ty' codom codom' s s2 t t' eqna X cty icty ccod iccod
+           ct ict P Δ f hf hΓ.
+    destruct (cumulSpec0_is_open hΓ cty) as [hty [hty' _]].
+    assert (hΓ' : is_closed_context (Γ ,, vass na s ty))
       by now apply on_free_vars_ctx_snoc_ass.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f ty) s))
       by exact (lt_rename (j := j_vass_s na ty s) X hf).
+    assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na s ty)
+                     (Δ ,, vass na s (rename f ty)) (shiftn 1 f)).
+    { eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
     cbn. eapply cumul_Lambda; tea.
-    + exact (ic1 _ _ _ hf hΓ).
-    + eapply ihcod.
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
-    + eapply ic2; [|exact hΓ'].
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+    + exact (icty _ _ _ hf hΓ).
+    + eapply iccod; [|exact hΓ'].
+      eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
+    + eapply ict; [|exact hΓ'].
+      eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
 
   (* C11. cumul_Prod *)
   - intros Γ pb na na' a a' b b' s1 s2 eqna X c1 ic1 c2 ic2 P Δ f hf hΓ.
     destruct (cumulSpec0_is_open hΓ c1) as [ha [ha' _]].
-    assert (hΓ' : is_closed_context (Γ ,, vass na a))
+    assert (hΓ' : is_closed_context (Γ ,, vass na s1 a))
       by now apply on_free_vars_ctx_snoc_ass.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f a) s1))
       by exact (lt_rename (j := j_vass_s na a s1) X hf).
@@ -1149,18 +1358,20 @@ Proof.
       constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom s s2 u u' eqna X c1 ic1 c2 ic2
+  - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' eqna X c1 ic1 c2 ic2
            hcod ihcod c3 ic3 P Δ f hf hΓ.
     destruct (cumulSpec0_is_open hΓ c1) as [ht [ht' hty]].
-    assert (hΓ' : is_closed_context (Γ ,, vdef na t ty))
+    assert (hΓ' : is_closed_context (Γ ,, vdef na s t ty))
       by now apply on_free_vars_ctx_snoc_def.
     assert (HA : lift_typing0 (typing Σ Δ)
                    (Judge (Some (rename f t)) (rename f ty) (Some s) (Some na.(binder_relevance))))
       by exact (lt_rename (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X hf).
-    cbn. eapply cumul_LetIn; tea.
+    cbn. rw rename_subst10. eapply cumul_LetIn; tea.
     + exact (ic1 _ _ _ hf hΓ).
     + exact (ic2 _ _ _ hf hΓ).
-    + eapply ihcod.
+    + (* the let's own type is COMPARED as well, so this premise is a
+         conversion under the binder *)
+      eapply ihcod; [|exact hΓ'].
       eapply renaming_extP. { now rw -(shiftnP_add 1). }
       eapply renaming_vdef. 2: exact hf.
       constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
@@ -1187,15 +1398,15 @@ Proof.
                   = case_predicate_context ci.(ci_ind) mdecl idecl (rename_predicate f p))
       by exact (rename_case_predicate_context (Σ := Σ) isdecl wfp).
     assert (hpeq : case_predicate_context ci.(ci_ind) mdecl idecl p
-                 = inst_case_predicate_context p)
+                 = PCUICCases.inst_case_predicate_context p)
       by exact (case_predicate_context_eq conv_pctx).
     (* openness of the pieces of the [tCase] node *)
     destruct (cumulSpec0_is_open hΓ hcc) as [hcopen [hc'open hind]].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
-    { move: hind. rw on_free_vars_mkApps /=. trivial. }
+    { move: hind. cbn. trivial. }
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip Hside) (cbt_strip Hbrty) hpars)
-      as [hpctx hpreturn hbrsf hptm].
+      as [hpctx hpreturn hbrsf hpctxof' hpctxlen].
     assert (hpctxof : on_free_vars_ctx (closedP #|p.(pparams)| xpredT) p.(pcontext)).
     { now rw test_context_k_closed_on_free_vars_ctx in hpctx. }
     (* the per-branch facts, transported from the [case_branch_typing] record *)
@@ -1233,13 +1444,9 @@ Proof.
       { reflexivity. }
       apply urenaming_context. apply hf. }
     simpl.
-    rw rename_mkApps.
-    rw map_app. simpl.
-    rw rename_it_mkLambda_or_LetIn.
-    relativize #|predctx|.
-    2: rw /predctx case_predicate_context_length //.
-    erewrite rename_predicate_preturn.
-    rw epctx.
+    (* the type of a match applies the motive to a COMPUTED spine *)
+    rw /predctx (rename_case_type (ci := ci) f isdecl wfp).
+    rw -/predctx.
     eapply cumul_Case.
     + exact isdecl.
     + rw -epctx.
@@ -1260,6 +1467,7 @@ Proof.
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
       refine (_, (huniv, (hpctxeq, _))).
       * cbn. rw -!map_app.
+        rw /ind_telescope.
         rw -[subst_instance _ _](rename_closedn_ctx f 0).
         { pose proof (declared_inductive_closed_pars_indices isdecl).
           now rw closedn_subst_instance_context. }
@@ -1272,15 +1480,15 @@ Proof.
                  (fun a Ξ => rename_subst_telescope f [a] Ξ)).
       * assert (wficp : All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type))
-                  (Γ ,,, inst_case_predicate_context p))
+                  (Γ ,,, PCUICCases.inst_case_predicate_context p))
           by (rw -hpeq; exact wfpctx).
-        assert (hcl2 : is_closed_context (Γ ,,, inst_case_predicate_context p))
+        assert (hcl2 : is_closed_context (Γ ,,, PCUICCases.inst_case_predicate_context p))
           by exact (wf_local_closed_context (Σ := Σ)
                       (wfl_conj_impl Σ _ wficp (fun _ _ _ ht _ => ht))).
-        assert (hren2 : renaming (shiftnP #|Γ ,,, inst_case_predicate_context p| P) Σ
-                          (Γ ,,, inst_case_predicate_context p)
-                          (Δ ,,, rename_context f (inst_case_predicate_context p))
-                          (shiftn #|inst_case_predicate_context p| f)).
+        assert (hren2 : renaming (shiftnP #|Γ ,,, PCUICCases.inst_case_predicate_context p| P) Σ
+                          (Γ ,,, PCUICCases.inst_case_predicate_context p)
+                          (Δ ,,, rename_context f (PCUICCases.inst_case_predicate_context p))
+                          (shiftn #|PCUICCases.inst_case_predicate_context p| f)).
         { split; [exact (wfl_ren wficp hf)|].
           eapply urenaming_ext.
           { now rw length_app -shiftnP_add. }
@@ -1290,13 +1498,14 @@ Proof.
         rw inst_case_predicate_context_length in ihpret.
         rw (inst_case_predicate_context_rename f p hpctxof).
         cbn. rw -hlenp. exact ihpret.
-    + specialize (ihcc _ _ _ hf hΓ). rw rename_mkApps map_app in ihcc. exact ihcc.
+    + specialize (ihcc _ _ _ hf hΓ). rw /= map_app in ihcc. exact ihcc.
     + (* cumul_branches *)
       exact (cumul_branches_rename Allbr hbrs hf).
 
-  (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args sp isdecl hlen hps ihps
-      cc icc P Δ f hf hΓ.
+  (* C14. cumul_Proj.  The node's parameters are duplicated data, so the rule
+     walks the two lists along the declared parameters, which are closed. *)
+  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
+      hargs cc icc P Δ f hf hΓ.
     cbn.
     assert (e : rename f (subst0 (c :: List.rev args) (proj_type pdecl)@[u])
               = subst0 (rename f c :: List.rev (map (rename f) args)) (proj_type pdecl)@[u]).
@@ -1310,7 +1519,17 @@ Proof.
     + (* the conclusion type's sort, transported by the typing induction
          hypothesis the same way the conclusion type itself is *)
       specialize (ihps _ _ _ hf). rw e in ihps. exact ihps.
-    + specialize (icc _ _ _ hf hΓ). now rw rename_mkApps in icc.
+    + revert hargs.
+      rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
+      { rw closedn_subst_instance_context.
+        exact (declared_inductive_closed_params isdecl). }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c0. exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
+                         (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+                         c0 (fun t u0 A _ hc => hc _ _ _ hf hΓ)
+                         eq_refl (rename_telescope_cons f)
+                         (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+    + exact (icc _ _ _ hf hΓ).
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -1368,8 +1587,10 @@ Proof.
     + now eapply rename_wf_fixpoint.
     + unfold cumul_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].
-      cbn. intros d d' [s [[cty icty] [[cbod icbod] [hrarg hname]]]].
-      exists s. repeat split.
+      (* a definition records the sort of its type, so the comparison shares
+         that sort instead of quantifying one *)
+      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
+      repeat split.
       * exact (icty _ _ _ hf hΓ).
       * rw hlen rename_fix_context.
         specialize (icbod _ _ _ hren hfc).
@@ -1378,6 +1599,7 @@ Proof.
         f_equal. apply (rename_ext _ _ (shiftn0 f)).
       * exact hrarg.
       * exact hname.
+      * exact hsort.
 
   (* C16. cumul_CoFix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -1435,8 +1657,10 @@ Proof.
     + now eapply rename_wf_cofixpoint.
     + unfold cumul_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].
-      cbn. intros d d' [s [[cty icty] [[cbod icbod] [hrarg hname]]]].
-      exists s. repeat split.
+      (* a definition records the sort of its type, so the comparison shares
+         that sort instead of quantifying one *)
+      cbn. intros d d' [[cty icty] [[cbod icbod] [hrarg [hname hsort]]]].
+      repeat split.
       * exact (icty _ _ _ hf hΓ).
       * rw hlen rename_fix_context.
         specialize (icbod _ _ _ hren hfc).
@@ -1445,35 +1669,34 @@ Proof.
         f_equal. apply (rename_ext _ _ (shiftn0 f)).
       * exact hrarg.
       * exact hname.
+      * exact hsort.
 
   (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sB X ht iht hB ihB ha iha P Δ f hf hΓ.
-    assert (HA : lift_typing0 (typing Σ Δ) (j_vass na (rename f A)))
-      by exact (lt_rename (j := j_vass na A) X hf).
+  - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha P Δ f hf hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
+      by exact (lt_rename (j := j_vass_s na A sA) X hf).
+    assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na sA A)
+                     (Δ ,, vass na sA (rename f A)) (shiftn 1 f)).
+    { eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
     cbn. rw !rename_subst10. eapply cumul_beta; tea.
-    + eapply iht.
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|assumption].
-    + eapply ihB.
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|assumption].
+    + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
+    + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + exact (iha _ _ _ hf).
 
   (* C18. cumul_zeta *)
-  - intros Γ pb na A t a B sB X ht iht hB ihB P Δ f hf hΓ.
-    assert (HA : lift_typing0 (typing Σ Δ) (j_vdef na (rename f a) (rename f A)))
-      by exact (lt_rename (j := j_vdef na a A) X hf).
+  - intros Γ pb na A t a B sA sB X ht iht hB ihB P Δ f hf hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ)
+                   (Judge (Some (rename f a)) (rename f A) (Some sA)
+                      (Some na.(binder_relevance))))
+      by exact (lt_rename (j := Judge (Some a) A (Some sA) (Some na.(binder_relevance))) X hf).
+    assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vdef na sA a A)
+                     (Δ ,, vdef na sA (rename f a) (rename f A)) (shiftn 1 f)).
+    { eapply renaming_vdef. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
     cbn. rw !rename_subst10. eapply cumul_zeta; tea.
-    + eapply iht.
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vdef. 2: exact hf.
-      constructor; [apply hf|assumption].
-    + eapply ihB.
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vdef. 2: exact hf.
-      constructor; [apply hf|assumption].
+    + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
+    + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
 
   (* C19. cumul_rel *)
   - intros Γ pb i body decl wfΓ hnth hbody P Δ f hf hΓ.
@@ -1492,9 +1715,14 @@ Proof.
     cbn. rw e1 e2.
     eapply cumul_rel; tea.
 
-  (* C20. cumul_iota_rel *)
-  - intros Γ pb ci mdecl idecl cnum u args p ps brs br indices predctx ptm isdecl hindrel
-      ht iht hrel hret ihret Hside Hbrty hnth hlen P Δ f hf hΓ.
+  (* C20. cumul_iota_rel.  The scrutinee is a constructor NODE: its arguments
+     are read off the term, the rule walks them along the constructor's
+     telescope at the predicate's instance, and the equation that the node's
+     declared type is the scrutinee's type travels through the renaming with
+     [rename_cstr_node_type]. *)
+  - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
+      isdecl hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
+      P Δ f hf hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     unfold ptm in *. unfold predctx in *. clear ptm predctx.
@@ -1504,10 +1732,10 @@ Proof.
     (* openness of the branch contexts, via [case_open_facts] *)
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
     { pose proof (type_is_open_term ht) as h.
-      move: h. rw on_free_vars_mkApps /=. trivial. }
+      move: h. cbn. trivial. }
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip Hside) (cbt_strip Hbrty) hpars)
-      as [hpctx hpreturn hbrsf hptm].
+      as [hpctx hpreturn hbrsf hpctxof hpctxlen].
     pose proof (nth_error_all hnth hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
     assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
@@ -1521,25 +1749,40 @@ Proof.
       { now rw length_app -shiftnP_add. }
       { reflexivity. }
       apply urenaming_context. apply hf. }
+    assert (hlentel : #|args| = context_assumptions
+                                  (cstr_telescope ci.(ci_ind) mdecl cdecl p.(puinst))).
+    { rw (ctx_inst_length ctxi). now rw context_assumptions_rev. }
+    assert (declc : declared_constructor Σ (ci.(ci_ind), cnum) mdecl idecl cdecl)
+      by (split; tea).
     simpl.
-    rw !rename_mkApps.
-    rw map_app. simpl.
-    rw rename_it_mkLambda_or_LetIn.
-    relativize #|predctx|.
-    2: rw /predctx case_predicate_context_length //.
-    erewrite rename_predicate_preturn.
-    rw epctx.
+    rw /predctx (rename_case_type (ci := ci) f isdecl wfp).
+    rw -/predctx.
     assert (hskip : #|skipn ci.(ci_npar) args| = context_assumptions br.(bcontext))
       by (rw length_skipn hlen; lia).
     rw (rename_iota_red f p ci.(ci_npar) args br hskip hclbctx).
-    rw rename_mkApps /=.
     eapply cumul_iota_rel.
     + exact isdecl.
     + exact hindrel.
-    + specialize (iht _ _ _ hf). rw !rename_mkApps map_app in iht. exact iht.
+    + specialize (iht _ _ _ hf). rw /= map_app in iht. exact iht.
     + pose proof (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
                     (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)) as hr'.
-      rw rename_mkApps map_app in hr'. exact hr'.
+      rw /= map_app in hr'. exact hr'.
+    + exact hnthc.
+    + (* the walk over the node's arguments, along a closed telescope *)
+      revert ctxi.
+      rw -{2}[cstr_telescope _ _ _ _](rename_closedn_ctx f 0).
+      { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
+        - rw closedn_subst_instance_context.
+          exact (declared_inductive_closed_params isdecl).
+        - rw closedn_subst_instance_context. len.
+          exact (declared_constructor_closed_args declc). }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c0. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c0 (fun t T _ ht => ht _ _ _ hf)
+                         eq_refl (rename_telescope_cons f)
+                         (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+    + (* the node's declared type IS the scrutinee's type, on both sides of the
+         renaming *)
+      rw -(rename_cstr_node_type f declc hlentel) enode /= map_app //.
     + rw -epctx.
       cbn. relativize (shiftn #|p.(pcontext)| f).
       1: exact (ihret _ _ _ hrenpctx).
@@ -1560,7 +1803,7 @@ Proof.
     eapply cumul_fix.
     + specialize (iht _ _ _ hf). now rw rename_mkApps in iht.
     + now eapply rename_unfold_fix.
-    + now rw -is_constructor_rename.
+    + rw map_aa_arg_rename. now rw -is_constructor_rename.
     + rw nth_error_map hnth //.
     + exact (iharg _ _ _ hf).
     + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel (fun t T _ ht => ht _ _ _ hf)
@@ -1569,16 +1812,17 @@ Proof.
   (* C23. cumul_cofix_case *)
   - intros Γ pb ip p mfix idx args narg fn brs T ht iht hred ihred hunf
       P Δ f hf hΓ.
-    cbn. rw !rename_mkApps /=.
+    rw /= !rename_mkApps /=.
     eapply cumul_cofix_case.
     + specialize (iht _ _ _ hf). cbn in iht. now rw rename_mkApps in iht.
     + specialize (ihred _ _ _ hf). cbn in ihred.
       now rw rename_mkApps in ihred.
     + now eapply rename_unfold_cofix.
 
-  (* C24. cumul_cofix_proj *)
-  - intros Γ pb pr mfix idx args narg fn T ht iht hunf P Δ f hf hΓ.
-    cbn. rw !rename_mkApps /=.
+  (* C24. cumul_cofix_proj.  A projection node records its instance, its
+     parameters and the sort of the projected type. *)
+  - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hunf P Δ f hf hΓ.
+    rw /= !rename_mkApps /=.
     eapply cumul_cofix_proj.
     + specialize (iht _ _ _ hf). cbn in iht. now rw rename_mkApps in iht.
     + now eapply rename_unfold_cofix.
@@ -1594,12 +1838,30 @@ Proof.
     cbn. rw ety ebo. eapply cumul_delta; tea.
     specialize (iht _ _ _ hf). cbn in iht. now rw ety in iht.
 
-  (* C26. cumul_proj *)
-  - intros Γ pb pr args u arg T ht iht hnth P Δ f hf hΓ.
-    cbn. rw !rename_mkApps /=.
-    eapply cumul_proj.
-    + specialize (iht _ _ _ hf). cbn in iht. now rw rename_mkApps in iht.
+  (* C26. cumul_proj.  As at [cumul_iota_rel]: the scrutinee is a constructor
+     NODE, the walk over its arguments is a premise, and so is the equation that
+     the node's declared type is the type the projection reads. *)
+  - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht hnth
+      declp ctxi enode P Δ f hf hΓ.
+    assert (hlentel : #|args| = context_assumptions
+                                  (cstr_telescope pr.(proj_ind) mdecl cdecl u)).
+    { rw (ctx_inst_length ctxi). now rw context_assumptions_rev. }
+    cbn. eapply cumul_proj.
+    + specialize (iht _ _ _ hf). cbn in iht. exact iht.
     + rw nth_error_map hnth //.
+    + exact declp.
+    + revert ctxi.
+      rw -{2}[cstr_telescope _ _ _ _](rename_closedn_ctx f 0).
+      { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
+        - rw closedn_subst_instance_context.
+          exact (declared_inductive_closed_params declp).
+        - rw closedn_subst_instance_context. len.
+          exact (declared_constructor_closed_args declp). }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c0. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c0 (fun t T _ ht' => ht' _ _ _ hf)
+                         eq_refl (rename_telescope_cons f)
+                         (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+    + rw -(rename_cstr_node_type f declp hlentel) enode //.
 
   (* C27. cumul_PI *)
   - intros Γ pb t u A ht iht hu ihu hirr P Δ f hf hΓ.
@@ -1609,37 +1871,42 @@ Proof.
     + exact (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr (fun t T _ ht => ht _ _ _ hf)
                (fun _ => eq_refl)).
 
-  (* C28. cumul_η_fun *)
-  - intros Γ pb na t u A B X ht iht hu ihu c ic P Δ f hf hΓ.
-    assert (HA : lift_typing0 (typing Σ Δ) (j_vass na (rename f A)))
-      by exact (lt_rename (j := j_vass na A) X hf).
-    assert (hAB : is_open_term Γ (tProd na A B)) by exact (type_is_open_term ht).
-    cbn in hAB. move/andP: hAB => [] hA hB.
-    assert (hΓ' : is_closed_context (Γ ,, vass na A))
-      by now apply on_free_vars_ctx_snoc_ass.
+  (* C28. cumul_η_fun.  The eta expansion is an application NODE, so the
+     annotation it carries is lifted along with the two sides. *)
+  - intros Γ pb na t u A B sA sB X hB ihB ht iht hu ihu c ic P Δ f hf hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
+      by exact (lt_rename (j := j_vass_s na A sA) X hf).
+    assert (hΓ' : is_closed_context (Γ ,, vass na sA A)).
+    { pose proof (type_is_open_term ht) as hAB. cbn in hAB.
+      move/andP: hAB => [] hAo hBo.
+      now apply on_free_vars_ctx_snoc_ass. }
+    assert (hren : renaming (shiftnP #|Γ ,, vass na sA A| P) Σ
+                     (Γ ,, vass na sA A) (Δ ,, vass na sA (rename f A)) (shiftn 1 f)).
+    { eapply renaming_extP. { now rw -(shiftnP_add 1). }
+      eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
     cbn. eapply cumul_η_fun; tea.
+    + exact (ihB _ _ _ hren).
     + exact (iht _ _ _ hf).
     + exact (ihu _ _ _ hf).
-    + assert (hren : renaming (shiftnP #|Γ ,, vass na A| P) Σ
-                       (Γ ,, vass na A) (Δ ,, vass na (rename f A)) (shiftn 1 f)).
-      { eapply renaming_extP. { now rw -(shiftnP_add 1). }
-        eapply renaming_vass. 2: exact hf.
-        constructor; [apply hf|assumption]. }
-      specialize (ic _ _ _ hren hΓ'). cbn in ic.
+    + specialize (ic _ _ _ hren hΓ'). cbn in ic.
       assert (elift : forall v, rename (shiftn 1 f) (lift0 1 v) = lift0 1 (rename f v)).
       { intro v. rw -{1}(Nat.add_0_r 1) rename_shiftnk.
         f_equal. apply (rename_ext _ _ (shiftn0 f)). }
-      now rw !elift in ic.
+      assert (ecod : rename (shiftn 1 (shiftn 1 f)) (lift 1 1 B)
+                   = lift 1 1 (rename (shiftn 1 f) B))
+        by now rw shiftn_add rename_shiftnk.
+      now rw !elift ecod in ic.
 
-  (* C29. cumul_η_record *)
+  (* C29. cumul_η_record.  The expansion is a constructor NODE: the parameters
+     and the projections of the two sides are its arguments. *)
   - intros Γ pb t u pr mdecl idecl cdecl pdecl univ args isdecl ind ht iht hu ihu
-      nargs build_record get_proj c ic P Δ f hf hΓ.
-    rw rename_mkApps /=.
-    eapply cumul_η_record; tea.
-    + specialize (iht _ _ _ hf). rw rename_mkApps /= in iht. exact iht.
-    + specialize (ihu _ _ _ hf). rw rename_mkApps /= in ihu. exact ihu.
+      c ic P Δ f hf hΓ.
+    cbn. eapply cumul_η_record; tea.
+    + exact (iht _ _ _ hf).
+    + exact (ihu _ _ _ hf).
     + specialize (ic _ _ _ hf hΓ).
-      rw !rename_mkApps !map_app !map_mapi /= in ic. exact ic.
+      rw !rename_record_eta in ic. exact ic.
   Unshelve. all: exact wfΣ.
 Qed.
 

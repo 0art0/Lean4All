@@ -3,6 +3,32 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-25: `type_App` carries the binder's judgement.** Its first premise was
+`Σ ;;; Γ |- A : tSort sA`; it is now
+`lift_typing typing Σ Γ (j_vass_s na A sA)`, which is that typing together with
+`isSortRel sA na.(binder_relevance)`. `type_Prod` and `type_Lambda` already take
+their domain premise in this form, and `cumul_App` gained it earlier for its own
+reason, so the four rules that put `vass na sA A` in a context now agree.
+
+What forces it is renaming, and after it substitution and weakening. The
+codomain is typed in `Γ ,, vass na sA A`, so transporting that premise means
+rebuilding the declaration in the target context, and `wf_local` types a
+declaration at an EXISTENTIALLY quantified sort: from
+`wf_local Σ (Γ ,, vass na sA A)` one gets some `s` with `Γ |- A : tSort s` and
+`isSortRel s na.(binder_relevance)`, and identifying that `s` with the `sA` the
+node records is unicity of typing, which is a theorem about the annotated syntax
+and not available this early. The premise is what every other binder rule
+carries for exactly the same reason, and it rules nothing out: a relevance
+mismatch between a binder and its domain's sort is already impossible in a
+well-formed term.
+
+The cost is one field in the two induction principles of `PCUICTyping.v`, in
+`typing_size` and in `typing_size'` and `typing_cumulSpec0_ind` of
+`PCUICCumulSize.v`, where the premise's size becomes the judgement's. Nothing
+downstream had to change: `PCUICEndpointTyping.v` had the judgement at hand in
+both places where it builds a `type_App`, and the rest of the ported prefix
+rebuilt unchanged.
+
 **2026-09-25: the type of a saturated node is computed from the telescope its
 arguments instantiate.** The two rules `type_Ind` and `type_Construct` have to
 give a fully applied node a type, and that type has to be a FUNCTION of the

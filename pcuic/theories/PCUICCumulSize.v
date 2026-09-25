@@ -236,9 +236,10 @@ Fixpoint typing_size' {cf : checker_flags}
              (lift_typing_size (@typing_size' cf Σ Γ) _ lt)))
   | type_LetIn Σ Γ _ _ _ _ _ _ lt h =>
       S (mx (typing_size' _ _ _ _ h) (lift_typing_size (@typing_size' cf Σ Γ) _ lt))
-  (* [type_App] sorts the domain and the codomain in place of the product. *)
-  | type_App _ _ _ _ _ _ _ _ _ hA hB h1 h2 =>
-      S (mx (typing_size' _ _ _ _ hA)
+  (* [type_App] sorts the domain and the codomain in place of the product, and
+     the domain's premise is the binder's judgement. *)
+  | type_App Σ Γ _ _ _ _ _ _ _ lt hB h1 h2 =>
+      S (mx (lift_typing_size (@typing_size' cf Σ Γ) _ lt)
          (mx (typing_size' _ _ _ _ hB)
          (mx (typing_size' _ _ _ _ h1) (typing_size' _ _ _ _ h2))))
   | type_Const Σ Γ _ _ _ w _ _ => S (S (All_local_env_size (@typing_size' cf Σ) _ w))
@@ -1101,9 +1102,9 @@ Section CombinedInd.
         Ptyping (Γ ,, vdef na s b B) t A ->
         Ptyping Γ (tLetIn na s b B t A) (A {0 := b})) ->
 
-    (* T6. type_App *)
+    (* T6. type_App: the binder's judgement, as in T3 and T4 *)
     (forall Γ t na A B sA sB u,
-        Σ ;;; Γ |- A : tSort sA -> Ptyping Γ A (tSort sA) ->
+        lift_typing1 TP Γ (j_vass_s na A sA) ->
         Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
         Σ ;;; Γ |- t : tProd na sA sB A B -> Ptyping Γ t (tProd na sA sB A B) ->
