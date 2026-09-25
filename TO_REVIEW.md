@@ -110,6 +110,86 @@ revisit, together with `Acc_posR_cons`, which is stated for every choice
 except `app_l` precisely because `app_l` is the only one with a choice below
 it.
 
+*A congruence compares an annotation at the types its typing rule gives it,
+and that is what kills the paranoid premises.* `type_App` no longer asks for
+`Σ ;;; Γ |- tProd na A B : tSort s` but for the two premises it is built from,
+and `cumul_App` mirrors it by turning those two into CONVERSIONS,
+`Σ ;;; Γ ⊢ A ≤s[Conv] A' : tSort sA` and
+`Σ ;;; Γ ,, vass na sA A ⊢ B ≤s[Conv] B' : tSort sB`. One premise then does two
+jobs: it compares the duplicated field, and, since a conversion at `tSort s`
+types both of its sides at `s`, it supplies the typing the paranoid premise used
+to assume. `cumul_Lambda` and `cumul_LetIn` gain the same treatment for the
+codomain and for the let's body type, and `cumul_LetIn` concludes at the ZETA
+REDUCT, as `type_LetIn` does. The sorts are SHARED between the two sides rather
+than compared, because a typed conversion is indexed by one type; the untyped
+`eq_term_upto_univ` compares them instead, and that asymmetry is the same one
+recorded just below for declarations.
+
+*A SPINE is compared annotation by annotation, not argument by argument.*
+`cumul_predicate` compares `pparams ++ pindices` against the declared
+telescope, and a projection node's parameters are compared the same way. Both
+blocks are spines, so the comparison walks them with a new `cumul_spine_inst`,
+the spine analogue of `cumul_App`: per assumption declaration of the telescope
+it compares the annotation's domain at the sort the declaration records, its
+codomain under that declaration's binder at the sort the annotation records,
+and its argument at the type the telescope gives, and then recurses on the
+telescope substituted by that argument; a let declaration consumes no
+annotation, as in `app_spine_tel`. The shortcut of comparing only `map aa_arg`
+and letting the annotations follow does not work, even though a spine is
+computed from the telescope it walks: `app_spine_tel` builds an annotation's
+domain as `subst σ 0 d.(decl_type)` out of the arguments taken SO FAR, and the
+two sides of a conversion have different argument lists, convertible but not
+equal, so their annotations hold genuinely different terms. The name and the
+domain sort come from the declaration and are shared by the two annotations,
+as every sort of a typed conversion is.
+
+**2026-09-25: the typed conversion and the typing relation, annotated.**
+`PCUICCumulativitySpec.v` and `PCUICTyping.v` now compile against the
+annotated syntax. Beyond the congruences recorded above, the following were
+decided while porting the remaining rules; each is a reading of the same
+criterion, that a node carries what its rule speaks about and that duplicated
+data is compared at the types the typing rule gives it.
+
+*The type of a match is the motive applied to a COMPUTED spine.* `case_motive`
+and `case_type` are defined once in `PCUICCumulativitySpec.v`, which precedes
+`PCUICTyping.v`, and every rule that types or reduces a `tCase` uses them:
+`type_Case`, `cumul_Case`, `cumul_iota_rel` and `cumul_iota_irrel`. The motive
+is `it_mkLambda_or_LetIn predctx (tSort p.(psort)) (Sort.super p.(psort))
+p.(preturn)`, so the predicate's own sort is what the motive is built from, and
+the application of the motive to the indices and the scrutinee reads its
+annotations off `predctx`, exactly as `case_branch_type_gen` does for the same
+application under a branch's binders.
+
+*A mutual definition is compared at the sort it records.* `cumul_mfixpoint`
+compares the two types at `tSort d.(dsort)` rather than at an existentially
+quantified sort, and requires `d.(dsort) = d'.(dsort)`, which is the list-level
+form of the sharing the single-node congruences use.
+
+*Record eta applies the constructor to a computed spine.* `cumul_η_record`
+relates the two eta expansions through `record_eta`, which applies the record's
+constructor to the parameters of the scrutinee's type and to the projections of
+each side, with the annotations computed from the constructor's telescope at the
+instance the scrutinee's type carries. Each projection node records that
+instance, those parameters and `pdecl.(proj_sort)@[u]`, the sort of its
+instantiated type. The telescope and the conclusion are recomputed here rather
+than shared with `case_branch_type_gen`, which performs the same computation
+under a branch's binders; factoring the two is worth doing when a third use
+appears.
+
+*A projection's reduction may cross a change of instance.* `cumul_proj` keeps
+the projection node's instance and the constructor's instance apart, since the
+scrutinee is typed at the node's instance through a conversion and the two need
+not be syntactically equal. `cumul_cofix_proj` leaves the node's annotations
+untouched, because a cofixpoint and its unfolding have the same type.
+
+*The induction principles expose the new premises.* `typing_ind_env` and
+`typing_ind_env_app_size` give the lambda's codomain sorting and, for an
+application, the domain's and the codomain's; the strengthened hypothesis that
+lets a caller crawl under an application is bounded by the sizes of the head
+and of those two, in place of the head and the product's typing. The `tCase`
+hypothesis also hands out `p.(psort) = ps`, which `case_side_conditions`
+carries, beside `p.(pindices) = indices`.
+
 *A TYPED comparison of declarations shares one sort, an untyped one relates
 two.* `All_decls_alpha` in `Environment.v` takes a relation on sorts beside
 the relation on terms, and lets the two declarations record different sorts.

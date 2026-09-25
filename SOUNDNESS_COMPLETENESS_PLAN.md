@@ -287,18 +287,22 @@ them.
 `PCUICAst.v` carries the spike's syntax change, with `destArity`, the
 annotation operations and the `PCUICTerm` instantiation ported on top of it.
 
-The first twenty-two files of `pcuic` compile: `PCUICAst.v`,
+The first twenty-four files of `pcuic` compile: `PCUICAst.v`,
 `PCUICMonadAst.v`, the six files of `utils`, `Syntax/PCUICCases.v`,
 `Syntax/PCUICInduction.v`, `Syntax/PCUICDepth.v`, `Syntax/PCUICReflect.v`,
 `Syntax/PCUICLiftSubst.v`, `PCUICEquality.v`, `Syntax/PCUICPosition.v`,
 `Syntax/PCUICUnivSubst.v`, `Syntax/PCUICViews.v`, `PCUICSigmaCalculus.v`,
 `Syntax/PCUICTactics.v` (that one needed no change at all),
-`Syntax/PCUICClosed.v`, `PCUICContextSubst.v` and
-`Syntax/PCUICOnFreeVars.v`. The rest, about 138 files, is not started, and
-`mkApps` is where its size is: 1657 occurrences in 100 files, against 426 of
-`tApp` in 72. `Syntax/PCUICRenameDef.v`, `Syntax/PCUICInstDef.v` and
-`Syntax/PCUICNamelessDef.v` all import `PCUICTyping.v`, so the Syntax layer
-now waits on the typing rules rather than on the syntax.
+`Syntax/PCUICClosed.v`, `PCUICContextSubst.v`, `Syntax/PCUICOnFreeVars.v`,
+`PCUICCumulativitySpec.v` and `PCUICTyping.v`. The typed conversion and the
+typing relation are therefore annotated, together with their induction
+principles (`cumulSpec0_ind_all`, `convSpec0_ind_all`, `cumulSpec0_rect`,
+`typing_ind_env` and `typing_ind_env_app_size`). The rest, about 136 files, is
+not started, and `mkApps` is where its size is: 1657 occurrences in 100 files,
+against 426 of `tApp` in 72. `Syntax/PCUICRenameDef.v`,
+`Syntax/PCUICInstDef.v` and `Syntax/PCUICNamelessDef.v` all import
+`PCUICTyping.v`, so the Syntax layer is unblocked and is the natural place to
+continue.
 
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not

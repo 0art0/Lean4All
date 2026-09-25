@@ -17,13 +17,13 @@ Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 Inductive cumul_ctx_inst (cumul : context -> term -> term -> term -> Type)
     (Γ : context) : list term -> list term -> context -> Type :=
 | cumul_ctx_inst_nil : cumul_ctx_inst cumul Γ [] [] []
-| cumul_ctx_inst_ass na t i i' inst inst' Δ :
+| cumul_ctx_inst_ass na s t i i' inst inst' Δ :
     cumul Γ i i' t ->
     cumul_ctx_inst cumul Γ inst inst' (subst_telescope [i] 0 Δ) ->
-    cumul_ctx_inst cumul Γ (i :: inst) (i' :: inst') (vass na t :: Δ)
-| cumul_ctx_inst_def na b t inst inst' Δ :
+    cumul_ctx_inst cumul Γ (i :: inst) (i' :: inst') (vass na s t :: Δ)
+| cumul_ctx_inst_def na s b t inst inst' Δ :
     cumul_ctx_inst cumul Γ inst inst' (subst_telescope [b] 0 Δ) ->
-    cumul_ctx_inst cumul Γ inst inst' (vdef na b t :: Δ).
+    cumul_ctx_inst cumul Γ inst inst' (vdef na s b t :: Δ).
 Derive Signature NoConfusion for cumul_ctx_inst.
 Scheme All for cumul_ctx_inst.
 
@@ -32,15 +32,15 @@ Inductive cumul_ctx_inst_dep {cumul : context -> term -> term -> term -> Type}
   : forall inst inst' Δ, cumul_ctx_inst cumul Γ inst inst' Δ -> Type :=
 | cumul_ctx_inst_dep_nil :
     cumul_ctx_inst_dep cumul' [] [] [] (cumul_ctx_inst_nil cumul Γ)
-| cumul_ctx_inst_dep_ass na t i i' inst inst' Δ r c :
+| cumul_ctx_inst_dep_ass na s t i i' inst inst' Δ r c :
     cumul' Γ i i' t r ->
     cumul_ctx_inst_dep cumul' inst inst' (subst_telescope [i] 0 Δ) c ->
-    cumul_ctx_inst_dep cumul' (i :: inst) (i' :: inst') (vass na t :: Δ)
-      (cumul_ctx_inst_ass cumul Γ na t i i' inst inst' Δ r c)
-| cumul_ctx_inst_dep_def na b t inst inst' Δ c :
+    cumul_ctx_inst_dep cumul' (i :: inst) (i' :: inst') (vass na s t :: Δ)
+      (cumul_ctx_inst_ass cumul Γ na s t i i' inst inst' Δ r c)
+| cumul_ctx_inst_dep_def na s b t inst inst' Δ c :
     cumul_ctx_inst_dep cumul' inst inst' (subst_telescope [b] 0 Δ) c ->
-    cumul_ctx_inst_dep cumul' inst inst' (vdef na b t :: Δ)
-      (cumul_ctx_inst_def cumul Γ na b t inst inst' Δ c).
+    cumul_ctx_inst_dep cumul' inst inst' (vdef na s b t :: Δ)
+      (cumul_ctx_inst_def cumul Γ na s b t inst inst' Δ c).
 
 (** The ambient context is fixed along the walk, so it may be changed at the
     same time as the relation. *)
@@ -49,7 +49,7 @@ Lemma cumul_ctx_inst_impl {cumul cumul' Γ Γ' inst inst' Δ} :
   (forall t u A, cumul Γ t u A -> cumul' Γ' t u A) ->
   cumul_ctx_inst cumul' Γ' inst inst' Δ.
 Proof.
-  induction 1 as [|na t i i' inst inst' Δ r c ih|na b t inst inst' Δ c ih];
+  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
     intro h; econstructor; eauto.
 Defined.
 
@@ -59,7 +59,7 @@ Defined.
 Lemma cumul_ctx_inst_nil_inv {cumul Γ inst inst' Δ} :
   cumul_ctx_inst cumul Γ inst inst' Δ -> inst = [] -> inst' = [].
 Proof.
-  induction 1 as [|na t i i' inst inst' Δ r c ih|na b t inst inst' Δ c ih];
+  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
     intro e; [reflexivity|discriminate e|exact (ih e)].
 Qed.
 
@@ -69,7 +69,7 @@ Lemma cumul_ctx_inst_cons_inv {cumul Γ inst inst' Δ} :
   ∑ j' inst'0 T Ξ, (inst' = j' :: inst'0) × cumul Γ j j' T ×
     cumul_ctx_inst cumul Γ jnst inst'0 Ξ.
 Proof.
-  induction 1 as [|na t i i' inst inst' Δ r c ih|na b t inst inst' Δ c ih];
+  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
     intros j jnst e; [discriminate e| |exact (ih _ _ e)].
   injection e as <- <-.
   exact (i'; (inst'; (t; (subst_telescope [i] 0 Δ; (eq_refl, (r, c)))))).
@@ -81,7 +81,7 @@ Lemma cumul_ctx_inst_All2 {cumul Γ inst inst' Δ} :
   cumul_ctx_inst cumul Γ inst inst' Δ ->
   All2 (fun t u => ∑ A, cumul Γ t u A) inst inst'.
 Proof.
-  induction 1 as [|na t i i' inst inst' Δ r c ih|na b t inst inst' Δ c ih];
+  induction 1 as [|na s t i i' inst inst' Δ r c ih|na s b t inst inst' Δ c ih];
     [constructor|constructor; [exists t; exact r|exact ih]|exact ih].
 Qed.
 
@@ -110,6 +110,103 @@ Lemma cumul_ctx_inst_all_impl {cumul Γ inst inst' Δ}
   cumul_ctx_inst Q Γ inst inst' Δ.
 Proof. intros h H. induction h; constructor; eauto. Qed.
 
+(** ** Comparing an application SPINE against a declared telescope
+
+  A spine is a list of ANNOTATIONS, and an annotation is one application node's
+  worth of duplicated data. Comparing only the arguments would not do: an
+  annotation's domain is the declared type instantiated by the arguments taken
+  so far, and its codomain the residual product, so the two sides of a
+  conversion hold genuinely different terms there, convertible but not equal.
+  The walk therefore compares each annotation field by field, exactly as the
+  single-node congruence [cumul_App] does, and the declared telescope fixes the
+  name, the domain sort and the type the argument is compared at. A let
+  declaration consumes no annotation, as in [app_spine_tel]. *)
+Inductive cumul_spine_inst (cumul : context -> term -> term -> term -> Type)
+    (Γ : context) : list app_annot -> list app_annot -> context -> Type :=
+| cumul_spine_inst_nil : cumul_spine_inst cumul Γ [] [] []
+| cumul_spine_inst_ass na sd scod ty dom dom' cod cod' arg arg' sp sp' Δ :
+    cumul Γ dom dom' (tSort sd) ->
+    cumul (Γ ,, vass na sd dom) cod cod' (tSort scod) ->
+    cumul Γ arg arg' ty ->
+    cumul_spine_inst cumul Γ sp sp' (subst_telescope [arg] 0 Δ) ->
+    cumul_spine_inst cumul Γ
+      (mk_app_annot na sd scod dom cod arg :: sp)
+      (mk_app_annot na sd scod dom' cod' arg' :: sp')
+      (vass na sd ty :: Δ)
+| cumul_spine_inst_def na sd b ty sp sp' Δ :
+    cumul_spine_inst cumul Γ sp sp' (subst_telescope [b] 0 Δ) ->
+    cumul_spine_inst cumul Γ sp sp' (vdef na sd b ty :: Δ).
+(* [NoConfusion] is not derived: the assumption constructor has thirteen
+   arguments and deriving it is very slow, and nothing here needs it. *)
+Derive Signature for cumul_spine_inst.
+Scheme All for cumul_spine_inst.
+
+Inductive cumul_spine_inst_dep {cumul : context -> term -> term -> term -> Type}
+    {Γ : context} (cumul' : forall Γ t u A, cumul Γ t u A -> Type)
+  : forall sp sp' Δ, cumul_spine_inst cumul Γ sp sp' Δ -> Type :=
+| cumul_spine_inst_dep_nil :
+    cumul_spine_inst_dep cumul' [] [] [] (cumul_spine_inst_nil cumul Γ)
+| cumul_spine_inst_dep_ass na sd scod ty dom dom' cod cod' arg arg' sp sp' Δ
+    rd rc ra c :
+    cumul' Γ dom dom' (tSort sd) rd ->
+    cumul' (Γ ,, vass na sd dom) cod cod' (tSort scod) rc ->
+    cumul' Γ arg arg' ty ra ->
+    cumul_spine_inst_dep cumul' sp sp' (subst_telescope [arg] 0 Δ) c ->
+    cumul_spine_inst_dep cumul'
+      (mk_app_annot na sd scod dom cod arg :: sp)
+      (mk_app_annot na sd scod dom' cod' arg' :: sp')
+      (vass na sd ty :: Δ)
+      (cumul_spine_inst_ass cumul Γ na sd scod ty dom dom' cod cod' arg arg'
+         sp sp' Δ rd rc ra c)
+| cumul_spine_inst_dep_def na sd b ty sp sp' Δ c :
+    cumul_spine_inst_dep cumul' sp sp' (subst_telescope [b] 0 Δ) c ->
+    cumul_spine_inst_dep cumul' sp sp' (vdef na sd b ty :: Δ)
+      (cumul_spine_inst_def cumul Γ na sd b ty sp sp' Δ c).
+
+Lemma cumul_spine_inst_impl {cumul cumul' Γ sp sp' Δ} :
+  cumul_spine_inst cumul Γ sp sp' Δ ->
+  (forall Ξ t u A, cumul Ξ t u A -> cumul' Ξ t u A) ->
+  cumul_spine_inst cumul' Γ sp sp' Δ.
+Proof.
+  induction 1; intro h; econstructor; eauto.
+Defined.
+
+(** Forgetting the telescope: the two spines related annotation by annotation,
+    which is what a consumer that does not need the declaration reads off. *)
+Lemma cumul_spine_inst_All2 {cumul Γ sp sp' Δ} :
+  cumul_spine_inst cumul Γ sp sp' Δ ->
+  All2 (fun a a' =>
+          (a.(aa_name) = a'.(aa_name)) ×
+          (a.(aa_sdom) = a'.(aa_sdom)) ×
+          (a.(aa_scod) = a'.(aa_scod)) ×
+          cumul Γ a.(aa_dom) a'.(aa_dom) (tSort a.(aa_sdom)) ×
+          (∑ A, cumul Γ a.(aa_arg) a'.(aa_arg) A)) sp sp'.
+Proof.
+  induction 1; [constructor| |assumption].
+  constructor; [|assumption].
+  cbn. repeat split; eauto.
+Qed.
+
+Lemma cumul_spine_inst_dep_impl {cumul Γ sp sp' Δ}
+  {cumul' : forall Γ t u A, cumul Γ t u A -> Type}
+  {Q : context -> term -> term -> term -> Type}
+  {H : cumul_spine_inst cumul Γ sp sp' Δ} :
+  cumul_spine_inst_dep cumul' sp sp' Δ H ->
+  (forall Ξ t u A r, cumul' Ξ t u A r -> Q Ξ t u A) ->
+  cumul_spine_inst Q Γ sp sp' Δ.
+Proof.
+  intros h hq. induction h; econstructor; eauto.
+Defined.
+
+Lemma cumul_spine_inst_all_impl {cumul Γ sp sp' Δ}
+  {PR : forall Γ t u A, cumul Γ t u A -> Type}
+  {Q : context -> term -> term -> term -> Type}
+  {a : cumul_spine_inst cumul Γ sp sp' Δ} :
+  cumul_spine_inst_all _ PR _ _ _ _ a ->
+  (forall Ξ t u A r, PR Ξ t u A r -> Q Ξ t u A) ->
+  cumul_spine_inst Q Γ sp sp' Δ.
+Proof. intros h H. induction h; econstructor; eauto. Qed.
+
 Definition cumul_predicate (cumul : context -> term -> term -> term -> Type) cumul_universe Γ p p' ptel ps :=
   (* Indices are explicit arguments of the eliminator, just like parameters.
      Comparing only parameters permits changing the scrutinee's family.  Both
@@ -118,7 +215,7 @@ Definition cumul_predicate (cumul : context -> term -> term -> term -> Type) cum
      predicate's own instance: comparing them at a free list of types would
      leave the comparison unrelated to the declaration, and relating the two
      afterwards would need uniqueness of types. *)
-  cumul_ctx_inst cumul Γ (p.(pparams) ++ p.(pindices))
+  cumul_spine_inst cumul Γ (p.(pparams) ++ p.(pindices))
     (p'.(pparams) ++ p'.(pindices)) ptel ×
   cmp_universe_instance cumul_universe p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
@@ -132,7 +229,7 @@ Definition cumul_predicate_dep
   (cumul' : forall Γ t u A, cumul Γ t u A -> Type)
   (cumul_universe' : forall x y, cumul_universe x y -> Prop)
   : Type :=
-  cumul_ctx_inst_dep cumul' _ _ _ H.1
+  cumul_spine_inst_dep cumul' _ _ _ H.1
   × (cmp_universe_instance_dep cumul_universe cumul_universe' H.2.1
      × (cumul' _ _ _ _ H.2.2.2)).
 (* Projections rather than [let '(...) := H in ...] so that the definition
@@ -145,8 +242,7 @@ Lemma cumul_predicate_impl {cumul cumul' cumul_universe Γ p p' ptel ps} :
 Proof.
   unfold cumul_predicate.
   intros [Hpars [Huniv [Hctx Hret]]] h.
-  exact (cumul_ctx_inst_impl Hpars (fun t u A r => h _ _ _ _ r) ,
-         (Huniv , (Hctx , h _ _ _ _ Hret))).
+  exact (cumul_spine_inst_impl Hpars h , (Huniv , (Hctx , h _ _ _ _ Hret))).
 Defined.
 
 Definition cumul_branch (cumul_term : context -> term -> term -> term -> Type) Γ p br br' ty :=
@@ -155,13 +251,19 @@ Definition cumul_branch (cumul_term : context -> term -> term -> term -> Type) �
 
 Definition cumul_branches cumul_term Γ p brs brs' typs := All3 (cumul_branch cumul_term Γ p) brs brs' typs.
 
-Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type) Γ mfix mfix' :=
+(** A [def] of the annotated syntax records the sort of its type, so the two
+    types are compared at the sort the definition itself carries rather than at
+    an existentially quantified one, and that sort is shared by the two sides,
+    as every sort of a typed comparison is. *)
+Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type)
+    Γ (mfix mfix' : mfixpoint) :=
   All2 (fun d d' =>
-    ∑ s, cumul_term Γ d.(dtype) d'.(dtype) (tSort s) ×
+    cumul_term Γ d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
     cumul_term (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody)
       (lift0 #|fix_context mfix| d.(dtype)) ×
     d.(rarg) = d'.(rarg) ×
-    eq_binder_annot d.(dname) d'.(dname)
+    eq_binder_annot d.(dname) d'.(dname) ×
+    d.(dsort) = d'.(dsort)
   ) mfix mfix'.
 
 (* Dependent liftings and non-dependent [impl] lemmas for the combinators
@@ -188,9 +290,9 @@ Definition cumul_mfixpoint_dep
   (cumul_term' : forall Γ t u A, cumul_term Γ t u A -> Type)
   : Type :=
   All2_dep (fun d d' Hd =>
-      (cumul_term' Γ d.(dtype) d'.(dtype) (tSort Hd.π1) (Hd.π2).1)
+      (cumul_term' Γ d.(dtype) d'.(dtype) (tSort d.(dsort)) Hd.1)
     × (cumul_term' (Γ ,,, fix_context mfix) d.(dbody) d'.(dbody)
-         (lift0 #|fix_context mfix| d.(dtype)) ((Hd.π2).2).1)) H.
+         (lift0 #|fix_context mfix| d.(dtype)) (Hd.2).1)) H.
 
 Lemma cumul_branches_impl {cumul cumul' Γ p brs brs' typs} :
   cumul_branches cumul Γ p brs brs' typs ->
@@ -209,8 +311,8 @@ Lemma cumul_mfixpoint_impl {cumul cumul' Γ mfix mfix'} :
 Proof.
   unfold cumul_mfixpoint.
   intros H h. refine (All2_impl H _).
-  intros x y [s [hty [hbod [hrarg hname]]]].
-  exact (existT _ s (h _ _ _ _ hty , (h _ _ _ _ hbod , (hrarg , hname)))).
+  intros x y [hty [hbod [hrarg [hname hsort]]]].
+  exact (h _ _ _ _ hty , (h _ _ _ _ hbod , (hrarg , (hname , hsort)))).
 Defined.
 
 Reserved Notation " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A " (at level 50, Γ, t, u at next level,
@@ -234,7 +336,8 @@ Definition is_irrelevant (typing : forall (Σ:global_env_ext) (Γ : context), te
    instantiated [ctx]. Emit one projection per assumption, skipping lets.
    Expand lets in each field type before substituting the preceding
    projections. Longer notes: [proof-commentary.md#pcuiccumulativityspec]. *)
-Fixpoint make_projections ci c pparams pindices puinst pcontext (bctx ctx ctx_args : context) :=
+Fixpoint make_projections ci (c : term) (pparams pindices : list app_annot) puinst
+    (pcontext : context) (bctx ctx ctx_args : context) :=
   match ctx_args with
   | [] => []
   | d :: ctx_args =>
@@ -246,7 +349,11 @@ Fixpoint make_projections ci c pparams pindices puinst pcontext (bctx ctx ctx_ar
          motive at the correct binder depth. *)
       let Tsubst := lift0 #|pcontext|
                       (subst0 proj_list (expand_lets ctx_args d.(decl_type))) in
-      tCase ci (mk_predicate pparams pindices puinst pcontext Tsubst) c
+      (* The predicate of a projection returns the field's type, so the sort the
+         node records is the one the field's declaration records: neither
+         expanding the lets of the field's context nor substituting the earlier
+         projections nor lifting changes the sort of a type. *)
+      tCase ci (mk_predicate pparams pindices d.(decl_sort) puinst pcontext Tsubst) c
         [mk_branch bctx (tRel (#|ctx| - (S #|ctx_args|)))] :: proj_list
     end
   end.
@@ -255,7 +362,7 @@ Lemma make_projections_length ci c pparams pindices puinst pcontext bctx ctx ctx
   #|make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args| =
   context_assumptions ctx_args.
 Proof.
-  induction ctx_args as [|[na [b|] ty] ctx_args ih]; cbn; auto.
+  induction ctx_args as [|[na [b|] ty ds] ctx_args ih]; cbn; auto.
   all: now rewrite ih.
 Qed.
 
@@ -268,7 +375,7 @@ Lemma make_projections_ctx_length ci c pparams pindices puinst pcontext bctx ctx
   make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args =
   make_projections ci c pparams pindices puinst pcontext bctx ctx' ctx_args.
 Proof.
-  intros h. induction ctx_args as [|[na [b|] ty] ctx_args ih]; cbn.
+  intros h. induction ctx_args as [|[na [b|] ty ds] ctx_args ih]; cbn.
   - reflexivity.
   - exact ih.
   - rewrite ih. now rewrite h.
@@ -339,7 +446,7 @@ Lemma cumul_ctx_inst_of_ctx_inst {P : context -> term -> term -> Type}
   cumul_ctx_inst Q Γ' (map f args) (map g args) (H Ξ).
 Proof.
   intros X impl hnil hcons hsub.
-  induction X as [|na t i inst Ξ' Hty X ih|na b t inst Ξ' X ih].
+  induction X as [|na s t i inst Ξ' Hty X ih|na s b t inst Ξ' X ih].
   - rewrite hnil. constructor.
   - rewrite hcons. cbn. constructor; [exact (impl _ _ Hty)|].
     rewrite <- hsub. exact ih.
@@ -360,7 +467,7 @@ Inductive FixCoFix : Type := Fix | CoFix.
 
 Class GuardChecker :=
 { (* guard check for both fixpoints (Fix) and cofixpoints (CoFix)  *)
-  guard : FixCoFix -> global_env_ext -> context -> mfixpoint term -> Prop ;
+  guard : FixCoFix -> global_env_ext -> context -> mfixpoint -> Prop ;
 }.
 
 Axiom guard_checking : GuardChecker.
@@ -409,7 +516,7 @@ Definition check_no_projections
   | _ => false
   end.
 
-Definition check_one_fix d :=
+Definition check_one_fix (d : def sort term) :=
   let '{| dname := na;
          dtype := ty;
          dbody := b;
@@ -441,7 +548,7 @@ Definition wf_fixpoint_gen
 
 Definition wf_fixpoint (Σ : global_env) := wf_fixpoint_gen (lookup_env Σ).
 
-Definition check_one_cofix d :=
+Definition check_one_cofix (d : def sort term) :=
   let '{| dname := na;
          dtype := ty;
          dbody := b;
@@ -509,7 +616,67 @@ Variant case_branch_typing `{checker_flags} wf_local_fun typing Σ Γ (ci:case_i
                 (typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps)))))
              0 idecl.(ind_ctors) brs).
 
-Scheme All for case_side_conditions. 
+Scheme All for case_side_conditions.
+
+(** ** The type of a match, and the eta expansion of a record
+
+    Both are applications with no declaration to store them in, so their
+    annotations are COMPUTED by [app_spine] from the telescope they walk. *)
+
+(** The motive of a match abstracts the return type over the predicate context,
+    so its type is [it_mkProd_or_LetIn predctx (Sort.super p.(psort)) (tSort
+    p.(psort))]: the predicate's own sort is on the node, which is why nothing
+    here is quantified. *)
+Definition case_motive (predctx : context) (p : predicate term) : term :=
+  it_mkLambda_or_LetIn predctx (tSort p.(psort)) (Sort.super p.(psort)) p.(preturn).
+
+(** The type of [tCase ci p c brs]: the motive applied to the indices and the
+    scrutinee.  [case_branch_type_gen] computes the same spine for the same
+    application under a branch's binders. *)
+Definition case_type (predctx : context) (p : predicate term)
+    (indices : list app_annot) (c : term) : term :=
+  mkApps (case_motive predctx p)
+    (app_spine predctx (Sort.super p.(psort)) (tSort p.(psort))
+       (map aa_arg indices ++ [c])).
+
+(** The telescope of a constructor's type at instance [u], parameters included,
+    and the conclusion that telescope ends at.  A constructor applied to actual
+    parameters and arguments walks exactly this telescope, and [app_spine]
+    instantiates the parameter declarations as it goes. *)
+Definition cstr_telescope ind mdecl (cdecl : constructor_body) u : context :=
+  subst_instance u mdecl.(ind_params) ,,,
+    subst_context (inds (inductive_mind ind) u mdecl.(ind_bodies))
+      #|mdecl.(ind_params)| (subst_instance u cdecl.(cstr_args)).
+
+Definition cstr_conclusion ind mdecl (idecl : one_inductive_body)
+    (cdecl : constructor_body) u : term :=
+  let nargs := #|cdecl.(cstr_args)| in
+  let usort := subst_instance u idecl.(ind_sort) in
+  mkApps (tInd ind u)
+    (app_spine (subst_instance u (mdecl.(ind_params) ,,, idecl.(ind_indices) : context))
+       (Sort.super usort) (tSort usort)
+       (to_extended_list_k mdecl.(ind_params) nargs
+        ++ map (fun t => subst (inds (inductive_mind ind) u mdecl.(ind_bodies))
+                           (#|mdecl.(ind_params)| + nargs) (subst_instance u t))
+             cdecl.(cstr_indices))).
+
+(** The eta expansion of a record value [x] whose type is [mkApps (tInd ind u)
+    params]: the record's constructor applied to those parameters and to the
+    projections of [x].  Each projection node records the instance, the
+    parameters and the sort of its instantiated type, and substituting the
+    instance is what turns a declared [proj_sort] into that sort. *)
+Definition record_projections ind mdecl (idecl : one_inductive_body) u
+    (params : list app_annot) (x : term) : list term :=
+  mapi (fun i pdecl =>
+          tProj (mkProjection ind mdecl.(ind_npars) i) u params
+            (subst_instance u pdecl.(proj_sort)) x)
+       idecl.(ind_projs).
+
+Definition record_eta ind mdecl idecl cdecl u (params : list app_annot) (x : term) : term :=
+  mkApps (tConstruct ind 0 u)
+    (app_spine (cstr_telescope ind mdecl cdecl u) (subst_instance u idecl.(ind_sort))
+       (cstr_conclusion ind mdecl idecl cdecl u)
+       (map aa_arg params ++ record_projections ind mdecl idecl u params x)).
 
 (** * Definition of cumulativity and conversion relations *)
 Local Unset Elimination Schemes.
@@ -591,53 +758,65 @@ Inductive cumulSpec0 {cf : checker_flags}
 
 (* congruence rules *)
 
-| cumul_App : forall t t' u u' na A B s,
-    (* type_App's "paranoid" premise, which it keeps for the same reason: it is
-       what validity would otherwise have to supply. *)
-    typing Σ Γ (tProd na A B) (tSort s) ->
-    Σ ;;; Γ ⊢ t ≤s[pb] t' : tProd na A B  ->
+(* An annotated node's extra fields are DUPLICATED data, so each congruence
+   compares them, and it compares them at the very types [type_*] gives them.
+   That kills the paranoid premises: a conversion at [tSort s] types both its
+   sides at [s], so the conversion that compares a duplicated field is also the
+   premise that used to have to be assumed. The sorts are SHARED rather than
+   compared, because a typed conversion is indexed by one type, and
+   [All_decls_alpha_pb] shares a declaration's sort for the same reason. *)
+| cumul_App : forall na t t' u u' A A' B B' sA sB,
+    (* Mirrors type_App, which replaced [Σ ;;; Γ |- tProd na A B : tSort s] by
+       the two premises it is built from. Here those two become conversions. *)
+    Σ ;;; Γ ⊢ A ≤s[Conv] A' : tSort sA ->
+    Σ ;;; Γ ,, vass na sA A ⊢ B ≤s[Conv] B' : tSort sB ->
+    Σ ;;; Γ ⊢ t ≤s[pb] t' : tProd na sA sB A B ->
     Σ ;;; Γ ⊢ u ≤s[Conv] u' : A ->
-    Σ ;;; Γ ⊢ tApp t u ≤s[pb] tApp t' u' : B{0 := u}
+    Σ ;;; Γ ⊢ tApp na sA sB A B t u ≤s[pb] tApp na sA sB A' B' t' u' : B{0 := u}
 
-| cumul_Lambda : forall na na' ty ty' codom s s2 t t',
+| cumul_Lambda : forall na na' ty ty' codom codom' s s2 t t',
     eq_binder_annot na na' ->
-    (* mirrors type_Lambda; needed to build wf_local for Γ ,, vass na ty.
+    (* mirrors type_Lambda; needed to build wf_local for Γ ,, vass na s ty.
        Sort-pinned at the same [s] as the premise below, as in cumul_Prod. *)
     lift_typing typing Σ Γ (j_vass_s na ty s) ->
     Σ ;;; Γ ⊢ ty ≤s[Conv] ty' : tSort s ->
-    (* Sorting the codomain supplies the product sort needed to type the
-       right-hand lambda at the left-hand product type. *)
-    typing Σ (Γ ,, vass na ty) codom (tSort s2) ->
-    Σ ;;; Γ ,, vass na ty ⊢ t ≤s[Conv] t' : codom ->
-    Σ ;;; Γ ⊢ tLambda na ty t ≤s[pb] tLambda na' ty' t' : tProd na ty codom
+    (* The codomain is now ON the node, so sorting it is a conversion: that
+       both compares the duplicated field and supplies the product sort needed
+       to type the right-hand lambda at the left-hand product type. *)
+    Σ ;;; Γ ,, vass na s ty ⊢ codom ≤s[Conv] codom' : tSort s2 ->
+    Σ ;;; Γ ,, vass na s ty ⊢ t ≤s[Conv] t' : codom ->
+    Σ ;;; Γ ⊢ tLambda na s s2 ty codom t ≤s[pb] tLambda na' s s2 ty' codom' t'
+        : tProd na s s2 ty codom
 
 | cumul_Prod : forall na na' a a' b b' s1 s2,
     eq_binder_annot na na' ->
     (* mirrors type_Prod: pins isSortRel s1 na.(binder_relevance) *)
     lift_typing typing Σ Γ (j_vass_s na a s1) ->
     Σ ;;; Γ ⊢ a ≤s[Conv] a' : tSort s1 ->
-    Σ ;;; Γ ,, vass na a ⊢ b ≤s[pb] b' : tSort s2 ->
-    Σ ;;; Γ ⊢ tProd na a b ≤s[pb] tProd na' a' b' : tSort (Sort.sort_of_product s1 s2)
+    Σ ;;; Γ ,, vass na s1 a ⊢ b ≤s[pb] b' : tSort s2 ->
+    Σ ;;; Γ ⊢ tProd na s1 s2 a b ≤s[pb] tProd na' s1 s2 a' b'
+        : tSort (Sort.sort_of_product s1 s2)
 
-| cumul_LetIn : forall na na' t t' ty ty' codom s s2 u u',
+| cumul_LetIn : forall na na' t t' ty ty' codom codom' s s2 u u',
     eq_binder_annot na na' ->
-    (* mirrors type_LetIn; needed to build wf_local for Γ ,, vdef na t ty.
+    (* mirrors type_LetIn; needed to build wf_local for Γ ,, vdef na s t ty.
        Sort-pinned at the same [s] as the premise below (there is no j_vdef_s,
        hence the explicit Judge). *)
     lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
     Σ ;;; Γ ⊢ t ≤s[Conv] t' : ty ->
     Σ ;;; Γ ⊢ ty ≤s[Conv] ty' : tSort s ->
-    (* As at [cumul_Lambda], and for the same half of the same proof:
-       [cumul_LetIn_right] takes it. *)
-    typing Σ (Γ ,, vdef na t ty) codom (tSort s2) ->
-    Σ ;;; Γ ,, vdef na t ty ⊢ u ≤s[Conv] u' : codom ->
-    Σ ;;; Γ ⊢ tLetIn na t ty u ≤s[pb] tLetIn na' t' ty' u' : tLetIn na t ty codom
+    (* As at [cumul_Lambda]: the type of the let's body is on the node. *)
+    Σ ;;; Γ ,, vdef na s t ty ⊢ codom ≤s[Conv] codom' : tSort s2 ->
+    Σ ;;; Γ ,, vdef na s t ty ⊢ u ≤s[Conv] u' : codom ->
+    (* type_LetIn types a let by its ZETA REDUCT, so this conclusion does too. *)
+    Σ ;;; Γ ⊢ tLetIn na s t ty u codom ≤s[pb] tLetIn na' s t' ty' u' codom'
+        : codom{0 := t}
 
 | cumul_Case : forall ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let ptm := case_motive predctx p in
     let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
-    let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
+    let ptm' := case_motive predctx' p' in
     (* mirrors type_Case: without these, mdecl/idecl -- hence predctx, ptm and
        the type in the conclusion -- are arbitrary, and brs is never typed. *)
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -663,16 +842,22 @@ Inductive cumulSpec0 {cf : checker_flags}
       (List.rev ((ind_params mdecl ,,, ind_indices idecl)@[p.(puinst)])) ps ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
     cumul_branches (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ p brs brs' typs ->
-    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] tCase ci p' c' brs' : mkApps ptm (indices ++ [c])
+    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] tCase ci p' c' brs' : case_type predctx p indices c
 
-| cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args s,
+| cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args args' s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     #|args| = ind_npars mdecl ->
     (* Sorting the instantiated projection type supports substitution
        congruence and the final [type_Cumul] on the right-hand projection. *)
-    typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
+    typing Σ Γ (subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u]) (tSort s) ->
+    (* The parameters are ON the node, so they are duplicated data: the two
+       spines are walked annotation by annotation along the inductive's declared
+       parameters, at the instance the node records. *)
+    cumul_spine_inst (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ args args'
+      (List.rev (subst_instance u (ind_params mdecl : context))) ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : mkApps (tInd p.(proj_ind) u) args ->
-    Σ ;;; Γ ⊢ tProj p c ≤s[pb] tProj p c' : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
+    Σ ;;; Γ ⊢ tProj p u args s c ≤s[pb] tProj p u args' s c'
+        : subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u]
 
 | cumul_Fix : forall mfix mfix' idx decl,
     nth_error mfix idx = Some decl ->
@@ -715,26 +900,30 @@ Inductive cumulSpec0 {cf : checker_flags}
 (** Reductions *)
 
 (** Beta red *)
-| cumul_beta : forall na A t a B sB,
-    lift_typing typing Σ Γ (j_vass na A) ->
-    typing Σ (Γ ,, vass na A) t B ->
-    (* Sorting the codomain supplies the product sort required by [type_App]
-       to type the beta redex. *)
-    typing Σ (Γ ,, vass na A) B (tSort sB) ->
+| cumul_beta : forall na A t a B sA sB,
+    (* Mirrors type_Lambda and type_App on the redex: both the lambda and the
+       application node record the domain, its sort, the codomain and its sort,
+       and all four premises below are premises of those two rules. *)
+    lift_typing typing Σ Γ (j_vass_s na A sA) ->
+    typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+    typing Σ (Γ ,, vass na sA A) t B ->
     typing Σ Γ a A ->
-    Σ ;;; Γ ⊢ tApp (tLambda na A t) a ≤s[pb] t {0 := a} : B {0 := a}
+    Σ ;;; Γ ⊢ tApp na sA sB A B (tLambda na sA sB A B t) a ≤s[pb] t {0 := a}
+        : B {0 := a}
 
 (** Let *)
-| cumul_zeta : forall na A t a B sB,
+| cumul_zeta : forall na A t a B sA sB,
     (* mirrors type_LetIn: the definition [a] must be in scope in the body's
        context, so this is j_vdef/vdef, not j_vass/vass (which was a verbatim
-       copy of cumul_beta's premises). *)
-    lift_typing typing Σ Γ (j_vdef na a A) ->
-    typing Σ (Γ ,, vdef na a A) t B ->
+       copy of cumul_beta's premises).  [sA] is the sort of the let's TYPE,
+       which the node records; the sort of the body's type is not on the node,
+       so it stays quantified. *)
+    lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
+    typing Σ (Γ ,, vdef na sA a A) t B ->
     (* As at [cumul_beta]: the sort of the body's type, which is what
        [type_LetIn] plus one [type_Cumul] needs to retype the redex. *)
-    typing Σ (Γ ,, vdef na a A) B (tSort sB) ->
-    Σ ;;; Γ ⊢ tLetIn na a A t ≤s[pb] t {0 := a} : B {0 := a}
+    typing Σ (Γ ,, vdef na sA a A) B (tSort sB) ->
+    Σ ;;; Γ ⊢ tLetIn na sA a A t B ≤s[pb] t {0 := a} : B {0 := a}
 
 | cumul_rel i body decl :
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -745,7 +934,7 @@ Inductive cumulSpec0 {cf : checker_flags}
 (** iota red for relevant types *)
 | cumul_iota_rel : forall ci mdecl idecl c u args p ps brs br indices,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     (* The DECLARED relevance, beside the relevance of the scrutinee's type
        below.  [is_relevant] gives a sort the type inhabits; recovering the
@@ -762,18 +951,20 @@ Inductive cumulSpec0 {cf : checker_flags}
     case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ) typing Σ Γ ci p ps mdecl idecl ptm brs ->
     nth_error brs c = Some br ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-    (* the scrutinee is the WHOLE application, so the type is
-       mkApps ptm (indices ++ [mkApps (tConstruct ..) args]); dropping [args]
-       here would leave this rule's left-hand side unprovable outright. *)
-    Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs  ≤s[pb] iota_red ci.(ci_npar) p args br 
-      : mkApps ptm (indices ++ [mkApps (tConstruct ci.(ci_ind) c u) args])
+    (* the scrutinee is the WHOLE application, so the type applies the motive to
+       [mkApps (tConstruct ..) args]; dropping [args] here would leave this
+       rule's left-hand side unprovable outright.  [iota_red] substitutes the
+       constructor's arguments, so it takes the spine's terms. *)
+    Σ ;;; Γ ⊢ tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs
+        ≤s[pb] iota_red ci.(ci_npar) p (map aa_arg args) br
+      : case_type predctx p indices (mkApps (tConstruct ci.(ci_ind) c u) args)
 
 (** iota red for irrelevant types *)
 (** following the paper https://nantes-universite.hal.science/hal-05688985/ *)
 (** we just check that the return type of the match and the type of the (unique) branch coincide *)
 | cumul_iota_irrel : forall ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     (* The DECLARED relevance.  With [ind_relevance_compat] it pins
        [idecl.(ind_sort)] to [sProp], which is what
@@ -797,7 +988,8 @@ Inductive cumulSpec0 {cf : checker_flags}
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
     (* The reduction guard compares the return and branch types at [Conv],
        independently of the conclusion's comparison mode. *)
-    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (mkApps ptm (indices ++ [c])) ≤s[Conv] cbty.2 : tSort s ->
+    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (case_type predctx p indices c)
+        ≤s[Conv] cbty.2 : tSort s ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     (* Emit one projection per assumption, including in contexts with lets.
        Reverse the projections from context order to constructor-argument
@@ -808,7 +1000,8 @@ Inductive cumulSpec0 {cf : checker_flags}
                         cbty.1) in
     (* 0, not ci_npar: [get_proj c] is the branch's arguments alone, with no
        parameters in front to skip, unlike cumul_iota_rel's [args]. *)
-    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] iota_red 0 p (get_proj c) br : mkApps ptm (indices ++ [c])
+    Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] iota_red 0 p (get_proj c) br
+      : case_type predctx p indices c
 
 (** Fix unfolding, with guard *)
 | cumul_fix : forall mfix idx args narg fn arg Targ T,
@@ -817,9 +1010,9 @@ Inductive cumulSpec0 {cf : checker_flags}
        recursion may proceed. *)
     typing Σ Γ (mkApps (tFix mfix idx) args) T ->
     unfold_fix mfix idx = Some (narg, fn) ->
-    is_constructor narg args = true ->
+    is_constructor narg (map aa_arg args) = true ->
     nth_error args narg = Some arg ->
-    typing Σ Γ arg Targ ->
+    typing Σ Γ arg.(aa_arg) Targ ->
     is_relevant typing Σ Γ Targ ->
     Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
 
@@ -834,10 +1027,14 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ tCase ip p (mkApps (tCoFix mfix idx) args) brs ≤s[pb] tCase ip p (mkApps fn args) brs : T
 
 (** CoFix-proj unfolding *)
-| cumul_cofix_proj : forall p mfix idx args narg fn T,
-    typing Σ Γ (tProj p (mkApps (tCoFix mfix idx) args)) T ->
+(* The projection node's own annotations are untouched by the unfolding: the
+   cofixpoint and its unfolding have the same type, so the scrutinee's
+   parameters and the sort of the projected type are the same on both sides. *)
+| cumul_cofix_proj : forall p u pars s mfix idx args narg fn T,
+    typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
     unfold_cofix mfix idx = Some (narg, fn) ->
-    Σ ;;; Γ ⊢ tProj p (mkApps (tCoFix mfix idx) args) ≤s[pb] tProj p (mkApps fn args) : T
+    Σ ;;; Γ ⊢ tProj p u pars s (mkApps (tCoFix mfix idx) args)
+        ≤s[pb] tProj p u pars s (mkApps fn args) : T
 
 (** Constant unfolding *)
 | cumul_delta : forall c decl body (isdecl : declared_constant Σ c decl) u,
@@ -846,10 +1043,14 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ tConst c u ≤s[pb] body@[u] : decl.(cst_type)@[u]
 
 (** Proj *)
-| cumul_proj : forall p args u arg T,
-    typing Σ Γ (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) T ->
+(* [u] is the instance the projection node records and [u'] the one the
+   constructor carries; the scrutinee is typed at the former through a
+   conversion, so the two need not be syntactically equal. *)
+| cumul_proj : forall p u pars s args u' arg T,
+    typing Σ Γ (tProj p u pars s (mkApps (tConstruct p.(proj_ind) 0 u') args)) T ->
     nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-    Σ ;;; Γ ⊢ tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args) ≤s[pb] arg : T
+    Σ ;;; Γ ⊢ tProj p u pars s (mkApps (tConstruct p.(proj_ind) 0 u') args)
+        ≤s[pb] arg.(aa_arg) : T
 
 (** Proof Irrelveance *)
 | cumul_PI : forall t u A,
@@ -859,14 +1060,21 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤s[pb] u : A
 
 (** η for functions *)
-| cumul_η_fun : forall na t u A B,
+| cumul_η_fun : forall na t u A B sA sB,
     (* logrel-mltt's η-eq carries the domain judgement `Γ ⊢ F`; recovering it
-       from the tProd typing below would need inversion. *)
-    lift_typing typing Σ Γ (j_vass na A) ->
-    typing Σ Γ t (tProd na A B) ->
-    typing Σ Γ u (tProd na A B) ->
-    Σ ;;; Γ ,, vass na A ⊢ tApp (lift0 1 t) (tRel 0) ≤s[Conv] tApp (lift0 1 u) (tRel 0) : B ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u : tProd na A B
+       from the tProd typing below would need inversion.  The codomain's sort is
+       on the product node, so sorting the codomain is a premise here too. *)
+    lift_typing typing Σ Γ (j_vass_s na A sA) ->
+    typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+    typing Σ Γ t (tProd na sA sB A B) ->
+    typing Σ Γ u (tProd na sA sB A B) ->
+    (* Under the binder the product's domain and codomain are lifted, and the
+       application node records them: [(lift 1 1 B){0 := tRel 0}] is [B], which
+       is the type the two applications are compared at. *)
+    Σ ;;; Γ ,, vass na sA A
+      ⊢ tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)
+      ≤s[Conv] tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) : B ->
+    Σ ;;; Γ ⊢ t ≤s[pb] u : tProd na sA sB A B
 
 (** η for records *)
 | cumul_η_record : forall t u p mdecl idecl cdecl pdecl univ args,
@@ -874,13 +1082,12 @@ Inductive cumulSpec0 {cf : checker_flags}
     let ind := p.(proj_ind) in
     typing Σ Γ t (mkApps (tInd ind univ) args) ->
     typing Σ Γ u (mkApps (tInd ind univ) args) ->
-    let nargs := mdecl.(ind_npars) in
-    let build_record := tConstruct ind 0 univ in
-    let get_proj x i _ := tProj (mkProjection ind nargs i) x in
-    Σ ;;; Γ ⊢ mkApps build_record
-                (args ++ mapi (get_proj t) (idecl.(ind_projs))) 
-         ≤s[Conv] mkApps build_record
-                (args ++ mapi (get_proj u) (idecl.(ind_projs))) : (mkApps (tInd ind univ) args) ->
+    (* The two eta expansions apply the record's constructor to the parameters
+       of the scrutinee's type and to the projections of each side, so they walk
+       the constructor's telescope and their annotations are computed from it. *)
+    Σ ;;; Γ ⊢ record_eta ind mdecl idecl cdecl univ args t
+         ≤s[Conv] record_eta ind mdecl idecl cdecl univ args u
+         : (mkApps (tInd ind univ) args) ->
     Σ ;;; Γ ⊢ t ≤s[pb] u : (mkApps (tInd ind univ) args)
 
 where " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A" := (@cumulSpec0 _ _ Σ Γ pb t u A) : type_scope.
@@ -984,50 +1191,56 @@ Section CumulSpec0IndAll.
         P Γ pb (tConst c u) (tConst c u') (decl.(cst_type)@[u])) ->
 
     (* 9. cumul_App *)
-    (forall Γ pb t t' u u' na A B s,
-        typing Σ Γ (tProd na A B) (tSort s) ->
-        cumulS Γ pb t t' (tProd na A B) -> P Γ pb t t' (tProd na A B) ->
+    (forall Γ pb na t t' u u' A A' B B' sA sB,
+        cumulS Γ Conv A A' (tSort sA) -> P Γ Conv A A' (tSort sA) ->
+        cumulS (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
+        P (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
+        cumulS Γ pb t t' (tProd na sA sB A B) ->
+        P Γ pb t t' (tProd na sA sB A B) ->
         cumulS Γ Conv u u' A -> P Γ Conv u u' A ->
-        P Γ pb (tApp t u) (tApp t' u') (B {0 := u})) ->
+        P Γ pb (tApp na sA sB A B t u) (tApp na sA sB A' B' t' u') (B {0 := u})) ->
 
     (* 10. cumul_Lambda *)
-    (forall Γ pb na na' ty ty' codom s s2 t t',
+    (forall Γ pb na na' ty ty' codom codom' s s2 t t',
         eq_binder_annot na na' ->
         lift_typing typing Σ Γ (j_vass_s na ty s) ->
         cumulS Γ Conv ty ty' (tSort s) -> P Γ Conv ty ty' (tSort s) ->
-        typing Σ (Γ ,, vass na ty) codom (tSort s2) ->
-        cumulS (Γ ,, vass na ty) Conv t t' codom ->
-        P (Γ ,, vass na ty) Conv t t' codom ->
-        P Γ pb (tLambda na ty t) (tLambda na' ty' t') (tProd na ty codom)) ->
+        cumulS (Γ ,, vass na s ty) Conv codom codom' (tSort s2) ->
+        P (Γ ,, vass na s ty) Conv codom codom' (tSort s2) ->
+        cumulS (Γ ,, vass na s ty) Conv t t' codom ->
+        P (Γ ,, vass na s ty) Conv t t' codom ->
+        P Γ pb (tLambda na s s2 ty codom t) (tLambda na' s s2 ty' codom' t')
+               (tProd na s s2 ty codom)) ->
 
     (* 11. cumul_Prod *)
     (forall Γ pb na na' a a' b b' s1 s2,
         eq_binder_annot na na' ->
         lift_typing typing Σ Γ (j_vass_s na a s1) ->
         cumulS Γ Conv a a' (tSort s1) -> P Γ Conv a a' (tSort s1) ->
-        cumulS (Γ ,, vass na a) pb b b' (tSort s2) ->
-        P (Γ ,, vass na a) pb b b' (tSort s2) ->
-        P Γ pb (tProd na a b) (tProd na' a' b')
+        cumulS (Γ ,, vass na s1 a) pb b b' (tSort s2) ->
+        P (Γ ,, vass na s1 a) pb b b' (tSort s2) ->
+        P Γ pb (tProd na s1 s2 a b) (tProd na' s1 s2 a' b')
                (tSort (Sort.sort_of_product s1 s2))) ->
 
     (* 12. cumul_LetIn *)
-    (forall Γ pb na na' t t' ty ty' codom s s2 u u',
+    (forall Γ pb na na' t t' ty ty' codom codom' s s2 u u',
         eq_binder_annot na na' ->
         lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
         cumulS Γ Conv t t' ty -> P Γ Conv t t' ty ->
         cumulS Γ Conv ty ty' (tSort s) -> P Γ Conv ty ty' (tSort s) ->
-        typing Σ (Γ ,, vdef na t ty) codom (tSort s2) ->
-        cumulS (Γ ,, vdef na t ty) Conv u u' codom ->
-        P (Γ ,, vdef na t ty) Conv u u' codom ->
-        P Γ pb (tLetIn na t ty u) (tLetIn na' t' ty' u')
-               (tLetIn na t ty codom)) ->
+        cumulS (Γ ,, vdef na s t ty) Conv codom codom' (tSort s2) ->
+        P (Γ ,, vdef na s t ty) Conv codom codom' (tSort s2) ->
+        cumulS (Γ ,, vdef na s t ty) Conv u u' codom ->
+        P (Γ ,, vdef na s t ty) Conv u u' codom ->
+        P Γ pb (tLetIn na s t ty u codom) (tLetIn na' s t' ty' u' codom')
+               (codom {0 := t})) ->
 
     (* 13. cumul_Case *)
     (forall Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
-        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
+        let ptm' := case_motive predctx' p' in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions
@@ -1051,18 +1264,20 @@ Section CumulSpec0IndAll.
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         cumul_branches (cumulP Conv) Γ p brs brs' typs ->
         P Γ pb (tCase ci p c brs) (tCase ci p' c' brs')
-               (mkApps ptm (indices ++ [c]))) ->
+               (case_type predctx p indices c)) ->
 
     (* 14. cumul_Proj *)
-    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args s,
+    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         #|args| = ind_npars mdecl ->
-        typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+        typing Σ Γ (subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u])
           (tSort s) ->
+        cumul_spine_inst (cumulP Conv) Γ args args'
+          (List.rev (subst_instance u (ind_params mdecl : context))) ->
         cumulS Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
         P Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
-        P Γ pb (tProj p c) (tProj p c')
-               (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])) ->
+        P Γ pb (tProj p u args s c) (tProj p u args' s c')
+               (subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u])) ->
 
     (* 15. cumul_Fix *)
     (forall Γ pb mfix mfix' idx decl,
@@ -1091,19 +1306,20 @@ Section CumulSpec0IndAll.
         P Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
     (* 17. cumul_beta *)
-    (forall Γ pb na A t a B sB,
-        lift_typing typing Σ Γ (j_vass na A) ->
-        typing Σ (Γ ,, vass na A) t B ->
-        typing Σ (Γ ,, vass na A) B (tSort sB) ->
+    (forall Γ pb na A t a B sA sB,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
+        typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+        typing Σ (Γ ,, vass na sA A) t B ->
         typing Σ Γ a A ->
-        P Γ pb (tApp (tLambda na A t) a) (t {0 := a}) (B {0 := a})) ->
+        P Γ pb (tApp na sA sB A B (tLambda na sA sB A B t) a)
+               (t {0 := a}) (B {0 := a})) ->
 
     (* 18. cumul_zeta *)
-    (forall Γ pb na A t a B sB,
-        lift_typing typing Σ Γ (j_vdef na a A) ->
-        typing Σ (Γ ,, vdef na a A) t B ->
-        typing Σ (Γ ,, vdef na a A) B (tSort sB) ->
-        P Γ pb (tLetIn na a A t) (t {0 := a}) (B {0 := a})) ->
+    (forall Γ pb na A t a B sA sB,
+        lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
+        typing Σ (Γ ,, vdef na sA a A) t B ->
+        typing Σ (Γ ,, vdef na sA a A) B (tSort sB) ->
+        P Γ pb (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a})) ->
 
     (* 19. cumul_rel *)
     (forall Γ pb i body decl,
@@ -1115,7 +1331,7 @@ Section CumulSpec0IndAll.
     (* 20. cumul_iota_rel *)
     (forall Γ pb ci mdecl idecl c u args p ps brs br indices,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Relevant ->
         typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
@@ -1132,14 +1348,14 @@ Section CumulSpec0IndAll.
         nth_error brs c = Some br ->
         #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
         P Γ pb (tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs)
-               (iota_red ci.(ci_npar) p args br)
-               (mkApps ptm
-                  (indices ++ [mkApps (tConstruct ci.(ci_ind) c u) args]))) ->
+               (iota_red ci.(ci_npar) p (map aa_arg args) br)
+               (case_type predctx p indices
+                  (mkApps (tConstruct ci.(ci_ind) c u) args))) ->
 
     (* 21. cumul_iota_irrel *)
     (forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
@@ -1158,24 +1374,24 @@ Section CumulSpec0IndAll.
         nth_error brs 0 = Some br ->
         let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
         cumulS (Γ ,,, cbty.1) Conv
-          (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+          (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
         P (Γ ,,, cbty.1) Conv
-          (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+          (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
         let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices)
                             p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                             cbty.1 cbty.1) in
         P Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
-               (mkApps ptm (indices ++ [c]))) ->
+               (case_type predctx p indices c)) ->
 
     (* 22. cumul_fix *)
     (forall Γ pb mfix idx args narg fn arg Targ T,
         typing Σ Γ (mkApps (tFix mfix idx) args) T ->
         unfold_fix mfix idx = Some (narg, fn) ->
-        is_constructor narg args = true ->
+        is_constructor narg (map aa_arg args) = true ->
         nth_error args narg = Some arg ->
-        typing Σ Γ arg Targ ->
+        typing Σ Γ arg.(aa_arg) Targ ->
         is_relevant typing Σ Γ Targ ->
         P Γ pb (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
@@ -1188,11 +1404,11 @@ Section CumulSpec0IndAll.
                (tCase ip p (mkApps fn args) brs) T) ->
 
     (* 24. cumul_cofix_proj *)
-    (forall Γ pb p mfix idx args narg fn T,
-        typing Σ Γ (tProj p (mkApps (tCoFix mfix idx) args)) T ->
+    (forall Γ pb p u pars s mfix idx args narg fn T,
+        typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
         unfold_cofix mfix idx = Some (narg, fn) ->
-        P Γ pb (tProj p (mkApps (tCoFix mfix idx) args))
-               (tProj p (mkApps fn args)) T) ->
+        P Γ pb (tProj p u pars s (mkApps (tCoFix mfix idx) args))
+               (tProj p u pars s (mkApps fn args)) T) ->
 
     (* 25. cumul_delta *)
     (forall Γ pb c decl body (isdecl : declared_constant Σ c decl) u,
@@ -1201,10 +1417,12 @@ Section CumulSpec0IndAll.
         P Γ pb (tConst c u) (body@[u]) (decl.(cst_type)@[u])) ->
 
     (* 26. cumul_proj *)
-    (forall Γ pb p args u arg T,
-        typing Σ Γ (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) T ->
+    (forall Γ pb p u pars s args u' arg T,
+        typing Σ Γ (tProj p u pars s
+                      (mkApps (tConstruct p.(proj_ind) 0 u') args)) T ->
         nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-        P Γ pb (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) arg T) ->
+        P Γ pb (tProj p u pars s (mkApps (tConstruct p.(proj_ind) 0 u') args))
+               arg.(aa_arg) T) ->
 
     (* 27. cumul_PI *)
     (forall Γ pb t u A,
@@ -1214,15 +1432,18 @@ Section CumulSpec0IndAll.
         P Γ pb t u A) ->
 
     (* 28. cumul_η_fun *)
-    (forall Γ pb na t u A B,
-        lift_typing typing Σ Γ (j_vass na A) ->
-        typing Σ Γ t (tProd na A B) ->
-        typing Σ Γ u (tProd na A B) ->
-        cumulS (Γ ,, vass na A) Conv
-          (tApp (lift0 1 t) (tRel 0)) (tApp (lift0 1 u) (tRel 0)) B ->
-        P (Γ ,, vass na A) Conv
-          (tApp (lift0 1 t) (tRel 0)) (tApp (lift0 1 u) (tRel 0)) B ->
-        P Γ pb t u (tProd na A B)) ->
+    (forall Γ pb na t u A B sA sB,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
+        typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+        typing Σ Γ t (tProd na sA sB A B) ->
+        typing Σ Γ u (tProd na sA sB A B) ->
+        cumulS (Γ ,, vass na sA A) Conv
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
+        P (Γ ,, vass na sA A) Conv
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
+        P Γ pb t u (tProd na sA sB A B)) ->
 
     (* 29. cumul_η_record *)
     (forall Γ pb t u p mdecl idecl cdecl pdecl univ args,
@@ -1230,17 +1451,12 @@ Section CumulSpec0IndAll.
         let ind := p.(proj_ind) in
         typing Σ Γ t (mkApps (tInd ind univ) args) ->
         typing Σ Γ u (mkApps (tInd ind univ) args) ->
-        let nargs := mdecl.(ind_npars) in
-        let build_record := tConstruct ind 0 univ in
-        let get_proj x i _ := tProj (mkProjection ind nargs i) x in
-        cumulS Γ Conv
-          (mkApps build_record (args ++ mapi (get_proj t) (idecl.(ind_projs))))
-          (mkApps build_record (args ++ mapi (get_proj u) (idecl.(ind_projs))))
-          (mkApps (tInd ind univ) args) ->
-        P Γ Conv
-          (mkApps build_record (args ++ mapi (get_proj t) (idecl.(ind_projs))))
-          (mkApps build_record (args ++ mapi (get_proj u) (idecl.(ind_projs))))
-          (mkApps (tInd ind univ) args) ->
+        cumulS Γ Conv (record_eta ind mdecl idecl cdecl univ args t)
+                      (record_eta ind mdecl idecl cdecl univ args u)
+                      (mkApps (tInd ind univ) args) ->
+        P Γ Conv (record_eta ind mdecl idecl cdecl univ args t)
+                 (record_eta ind mdecl idecl cdecl univ args u)
+                 (mkApps (tInd ind univ) args) ->
         P Γ pb t u (mkApps (tInd ind univ) args)) ->
 
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A.
@@ -1266,22 +1482,24 @@ Section CumulSpec0IndAll.
           Hwf Hdecl Hcons Hcons' Hui                            (*  6 Constr  *)
       | s s' Hwf Hws Hws' Hs                                    (*  7 Sort    *)
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui              (*  8 Const   *)
-      | t t' u u' na A B s HProd Ht Hu                          (*  9 App     *)
-      | na na' ty ty' codom s s2 t t' Hna Hj Hty Hcod Ht        (* 10 Lambda  *)
+      | na t t' u u' A A' B B' sA sB HA HB Ht Hu                (*  9 App     *)
+      | na na' ty ty' codom codom' s s2 t t'
+          Hna Hj Hty Hcod Ht                                    (* 10 Lambda  *)
       | na na' a a' b b' s1 s2 Hna Hj Ha Hb                     (* 11 Prod    *)
-      | na na' t t' ty ty' codom s s2 u u' Hna Hj Ht Hty Hcod Hu (* 12 LetIn  *)
+      | na na' t t' ty ty' codom codom' s s2 u u'
+          Hna Hj Ht Hty Hcod Hu                                 (* 12 LetIn   *)
       | ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
           predctx ptm predctx' ptm'
           Hdecl Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs
                                                                 (* 13 Case    *)
-      | pr c c' ui mdecl idecl cdecl pdecl args s
-          Hdecl Hnpars Hs Hc                                    (* 14 Proj    *)
+      | pr c c' ui mdecl idecl cdecl pdecl args args' s
+          Hdecl Hnpars Hs Hargs Hc                              (* 14 Proj    *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix                                      (* 15 Fix     *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix                                      (* 16 CoFix   *)
-      | na A t a B sB Hj Hbod HB Ha                             (* 17 beta    *)
-      | na A t a B sB Hj Hbod HB                                (* 18 zeta    *)
+      | na A t a B sA sB Hj HB Hbod Ha                          (* 17 beta    *)
+      | na A t a B sA sB Hj Hbod HB                             (* 18 zeta    *)
       | n body d Hwf Hnth Hbody                                 (* 19 rel     *)
       | ci mdecl idecl n ui args p ps brs br indices
           predctx ptm Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen
@@ -1293,13 +1511,13 @@ Section CumulSpec0IndAll.
       | mfix idx args narg fn arg Targ T
           Ht Hufix Hctor Hnth Harg Hrel                         (* 22 fix     *)
       | ip p mfix idx args narg fn brs T Ht Hucofix             (* 23 cof_case*)
-      | pr mfix idx args narg fn T Ht Hucofix                   (* 24 cof_proj*)
+      | pr ui pars sp mfix idx args narg fn T Ht Hucofix        (* 24 cof_proj*)
       | kn d body isdecl ui Ht Hbody                            (* 25 delta   *)
-      | pr args ui arg T Ht Hnth                                (* 26 proj    *)
+      | pr ui pars sp args ui' arg T Ht Hnth                    (* 26 proj    *)
       | t u A Ht Hu Hirr                                        (* 27 PI      *)
-      | na t u A B Hj Ht Hu Hrec                                (* 28 eta_fun *)
+      | na t u A B sA sB Hj HB Ht Hu Hrec                       (* 28 eta_fun *)
       | t u pr mdecl idecl cdecl pdecl univ args Hdecl
-          ind Ht Hu nargs build_record get_proj Hrec            (* 29 eta_rec *)
+          ind Ht Hu Hrec                                        (* 29 eta_rec *)
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx
@@ -1314,15 +1532,17 @@ Section CumulSpec0IndAll.
                         Hwf Hdecl Hcons Hcons' Hui).
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
-    (*  9 *) - exact (Xapp Γ pb t t' u u' na A B s HProd
+    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB
+                        HA (aux _ _ _ _ _ HA) HB (aux _ _ _ _ _ HB)
                         Ht (aux _ _ _ _ _ Ht) Hu (aux _ _ _ _ _ Hu)).
-    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom s s2 t t' Hna Hj
-                        Hty (aux _ _ _ _ _ Hty) Hcod Ht (aux _ _ _ _ _ Ht)).
+    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s2 t t' Hna Hj
+                        Hty (aux _ _ _ _ _ Hty) Hcod (aux _ _ _ _ _ Hcod)
+                        Ht (aux _ _ _ _ _ Ht)).
     (* 11 *) - exact (Xprod Γ pb na na' a a' b b' s1 s2 Hna Hj
                         Ha (aux _ _ _ _ _ Ha) Hb (aux _ _ _ _ _ Hb)).
-    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom s s2 u u' Hna Hj
-                        Ht (aux _ _ _ _ _ Ht) Hty (aux _ _ _ _ _ Hty)
-                        Hcod Hu (aux _ _ _ _ _ Hu)).
+    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom codom' s s2 u u'
+                        Hna Hj Ht (aux _ _ _ _ _ Ht) Hty (aux _ _ _ _ _ Hty)
+                        Hcod (aux _ _ _ _ _ Hcod) Hu (aux _ _ _ _ _ Hu)).
     (* 13 *) - refine (Xcase Γ pb ci p p' ps ps' c c' brs brs' typs indices
                          indices' mdecl idecl Hdecl Hret Hside Hbrty
                          Hret' Hside' Hbrty'
@@ -1341,13 +1561,16 @@ Section CumulSpec0IndAll.
                  clearbody l1 l2 tel.
                  revert l1 l2 tel.
                  fix aux' 4. intros ? ? ? Hparams.
-                 destruct Hparams as [|na t i i' inst inst' Δ r c
-                                      |na b t inst inst' Δ c].
-                 { exact (cumul_ctx_inst_nil _ _). }
-                 { exact (cumul_ctx_inst_ass _ _ na t i i' _ _ _
-                            (r, aux _ _ _ _ _ r) (aux' _ _ _ c)). }
-                 { exact (cumul_ctx_inst_def _ _ na b t _ _ _
-                            (aux' _ _ _ c)). } }
+                 destruct Hparams as [|na sd scod ty dom dom' cod cod' a a'
+                                       sp sp' Δ rd rc ra cc
+                                      |na sd b ty sp sp' Δ cc].
+                 { exact (cumul_spine_inst_nil _ _). }
+                 { exact (cumul_spine_inst_ass _ _ na sd scod ty dom dom'
+                            cod cod' a a' _ _ _
+                            (rd, aux _ _ _ _ _ rd) (rc, aux _ _ _ _ _ rc)
+                            (ra, aux _ _ _ _ _ ra) (aux' _ _ _ cc)). }
+                 { exact (cumul_spine_inst_def _ _ na sd b ty _ _ _
+                            (aux' _ _ _ cc)). } }
                { (* cumul_branches at the conjoined relation *)
                  clear -Hbrs aux.
                  unfold cumul_branches in *.
@@ -1358,8 +1581,25 @@ Section CumulSpec0IndAll.
                  { refine (All3_cons _ (aux' _ _ _ rs)).
                    destruct r as [Heqctx Hbody].
                    exact (Heqctx , (Hbody , aux _ _ _ _ _ Hbody)). } }
-    (* 14 *) - exact (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args s
-                        Hdecl Hnpars Hs Hc (aux _ _ _ _ _ Hc)).
+    (* 14 *) - refine (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' s
+                         Hdecl Hnpars Hs _ Hc (aux _ _ _ _ _ Hc)).
+               { (* the parameter spine at the conjoined relation *)
+                 clear -Hargs aux.
+                 revert Hargs.
+                 set (tel := List.rev (subst_instance ui
+                               (ind_params mdecl : context))).
+                 clearbody tel. revert args args' tel.
+                 fix aux' 4. intros ? ? ? Hargs.
+                 destruct Hargs as [|na sd scod ty dom dom' cod cod' a a'
+                                     sp sp' Δ rd rc ra cc
+                                    |na sd b ty sp sp' Δ cc].
+                 { exact (cumul_spine_inst_nil _ _). }
+                 { exact (cumul_spine_inst_ass _ _ na sd scod ty dom dom'
+                            cod cod' a a' _ _ _
+                            (rd, aux _ _ _ _ _ rd) (rc, aux _ _ _ _ _ rc)
+                            (ra, aux _ _ _ _ _ ra) (aux' _ _ _ cc)). }
+                 { exact (cumul_spine_inst_def _ _ na sd b ty _ _ _
+                            (aux' _ _ _ cc)). } }
     (* 15 *) - refine (Xfix Γ pb mfix mfix' idx d Hnth Hwf Hg Hg'
                          Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' _).
                clear -Hmfix aux.
@@ -1370,10 +1610,10 @@ Section CumulSpec0IndAll.
                destruct Hmfix as [|x y l l' r rs].
                { exact All2_nil. }
                { refine (All2_cons _ (aux' _ _ rs)).
-                 destruct r as [s [Hty [Hbody [Hrarg Hname]]]].
-                 exact (existT _ s ((Hty , aux _ _ _ _ _ Hty) ,
-                                    ((Hbody , aux _ _ _ _ _ Hbody) ,
-                                     (Hrarg , Hname)))). }
+                 destruct r as [Hty [Hbody [Hrarg [Hname Hsort]]]].
+                 exact ((Hty , aux _ _ _ _ _ Hty) ,
+                        ((Hbody , aux _ _ _ _ _ Hbody) ,
+                         (Hrarg , (Hname , Hsort)))). }
     (* 16 *) - refine (Xcofix Γ pb mfix mfix' idx d Hnth Hwf Hg Hg'
                          Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' _).
                clear -Hmfix aux.
@@ -1384,12 +1624,12 @@ Section CumulSpec0IndAll.
                destruct Hmfix as [|x y l l' r rs].
                { exact All2_nil. }
                { refine (All2_cons _ (aux' _ _ rs)).
-                 destruct r as [s [Hty [Hbody [Hrarg Hname]]]].
-                 exact (existT _ s ((Hty , aux _ _ _ _ _ Hty) ,
-                                    ((Hbody , aux _ _ _ _ _ Hbody) ,
-                                     (Hrarg , Hname)))). }
-    (* 17 *) - exact (Xbeta Γ pb na A t a B sB Hj Hbod HB Ha).
-    (* 18 *) - exact (Xzeta Γ pb na A t a B sB Hj Hbod HB).
+                 destruct r as [Hty [Hbody [Hrarg [Hname Hsort]]]].
+                 exact ((Hty , aux _ _ _ _ _ Hty) ,
+                        ((Hbody , aux _ _ _ _ _ Hbody) ,
+                         (Hrarg , (Hname , Hsort)))). }
+    (* 17 *) - exact (Xbeta Γ pb na A t a B sA sB Hj HB Hbod Ha).
+    (* 18 *) - exact (Xzeta Γ pb na A t a B sA sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl n ui args p ps brs br
                         indices Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen).
@@ -1400,11 +1640,12 @@ Section CumulSpec0IndAll.
                         Ht Hufix Hctor Hnth Harg Hrel).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
                         Ht Hucofix e).
-    (* 24 *) - exact (Xcofixproj Γ pb pr mfix idx args narg fn T Ht Hucofix).
+    (* 24 *) - exact (Xcofixproj Γ pb pr ui pars sp mfix idx args narg fn T
+                        Ht Hucofix).
     (* 25 *) - exact (Xdelta Γ pb kn d body isdecl ui Ht Hbody).
-    (* 26 *) - exact (Xprojc Γ pb pr args ui arg T Ht Hnth).
+    (* 26 *) - exact (Xprojc Γ pb pr ui pars sp args ui' arg T Ht Hnth).
     (* 27 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
-    (* 28 *) - exact (Xetafun Γ pb na t u A B Hj Ht Hu Hrec
+    (* 28 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
                         (aux _ _ _ _ _ Hrec)).
     (* 29 *) - exact (Xetarecord Γ pb t u pr mdecl idecl cdecl pdecl univ args
                         Hdecl Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
@@ -1490,50 +1731,55 @@ Section ConvSpec0IndAll.
         P Γ (tConst c u) (tConst c u') (decl.(cst_type)@[u])) ->
 
     (* 9. cumul_App *)
-    (forall Γ t t' u u' na A B s,
-        typing Σ Γ (tProd na A B) (tSort s) ->
-        convS Γ t t' (tProd na A B) -> P Γ t t' (tProd na A B) ->
+    (forall Γ na t t' u u' A A' B B' sA sB,
+        convS Γ A A' (tSort sA) -> P Γ A A' (tSort sA) ->
+        convS (Γ ,, vass na sA A) B B' (tSort sB) ->
+        P (Γ ,, vass na sA A) B B' (tSort sB) ->
+        convS Γ t t' (tProd na sA sB A B) -> P Γ t t' (tProd na sA sB A B) ->
         convS Γ u u' A -> P Γ u u' A ->
-        P Γ (tApp t u) (tApp t' u') (B {0 := u})) ->
+        P Γ (tApp na sA sB A B t u) (tApp na sA sB A' B' t' u') (B {0 := u})) ->
 
     (* 10. cumul_Lambda *)
-    (forall Γ na na' ty ty' codom s s2 t t',
+    (forall Γ na na' ty ty' codom codom' s s2 t t',
         eq_binder_annot na na' ->
         lift_typing typing Σ Γ (j_vass_s na ty s) ->
         convS Γ ty ty' (tSort s) -> P Γ ty ty' (tSort s) ->
-        typing Σ (Γ ,, vass na ty) codom (tSort s2) ->
-        convS (Γ ,, vass na ty) t t' codom ->
-        P (Γ ,, vass na ty) t t' codom ->
-        P Γ (tLambda na ty t) (tLambda na' ty' t') (tProd na ty codom)) ->
+        convS (Γ ,, vass na s ty) codom codom' (tSort s2) ->
+        P (Γ ,, vass na s ty) codom codom' (tSort s2) ->
+        convS (Γ ,, vass na s ty) t t' codom ->
+        P (Γ ,, vass na s ty) t t' codom ->
+        P Γ (tLambda na s s2 ty codom t) (tLambda na' s s2 ty' codom' t')
+            (tProd na s s2 ty codom)) ->
 
     (* 11. cumul_Prod *)
     (forall Γ na na' a a' b b' s1 s2,
         eq_binder_annot na na' ->
         lift_typing typing Σ Γ (j_vass_s na a s1) ->
         convS Γ a a' (tSort s1) -> P Γ a a' (tSort s1) ->
-        convS (Γ ,, vass na a) b b' (tSort s2) ->
-        P (Γ ,, vass na a) b b' (tSort s2) ->
-        P Γ (tProd na a b) (tProd na' a' b')
+        convS (Γ ,, vass na s1 a) b b' (tSort s2) ->
+        P (Γ ,, vass na s1 a) b b' (tSort s2) ->
+        P Γ (tProd na s1 s2 a b) (tProd na' s1 s2 a' b')
                (tSort (Sort.sort_of_product s1 s2))) ->
 
     (* 12. cumul_LetIn *)
-    (forall Γ na na' t t' ty ty' codom s s2 u u',
+    (forall Γ na na' t t' ty ty' codom codom' s s2 u u',
         eq_binder_annot na na' ->
         lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
         convS Γ t t' ty -> P Γ t t' ty ->
         convS Γ ty ty' (tSort s) -> P Γ ty ty' (tSort s) ->
-        typing Σ (Γ ,, vdef na t ty) codom (tSort s2) ->
-        convS (Γ ,, vdef na t ty) u u' codom ->
-        P (Γ ,, vdef na t ty) u u' codom ->
-        P Γ (tLetIn na t ty u) (tLetIn na' t' ty' u')
-               (tLetIn na t ty codom)) ->
+        convS (Γ ,, vdef na s t ty) codom codom' (tSort s2) ->
+        P (Γ ,, vdef na s t ty) codom codom' (tSort s2) ->
+        convS (Γ ,, vdef na s t ty) u u' codom ->
+        P (Γ ,, vdef na s t ty) u u' codom ->
+        P Γ (tLetIn na s t ty u codom) (tLetIn na' s t' ty' u' codom')
+               (codom {0 := t})) ->
 
     (* 13. cumul_Case *)
     (forall Γ ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
-        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
+        let ptm' := case_motive predctx' p' in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions
@@ -1557,18 +1803,20 @@ Section ConvSpec0IndAll.
           (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         cumul_branches convP Γ p brs brs' typs ->
         P Γ (tCase ci p c brs) (tCase ci p' c' brs')
-               (mkApps ptm (indices ++ [c]))) ->
+               (case_type predctx p indices c)) ->
 
     (* 14. cumul_Proj *)
-    (forall Γ p c c' u mdecl idecl cdecl pdecl args s,
+    (forall Γ p c c' u mdecl idecl cdecl pdecl args args' s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         #|args| = ind_npars mdecl ->
-        typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+        typing Σ Γ (subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u])
           (tSort s) ->
+        cumul_spine_inst convP Γ args args'
+          (List.rev (subst_instance u (ind_params mdecl : context))) ->
         convS Γ c c' (mkApps (tInd p.(proj_ind) u) args) ->
         P Γ c c' (mkApps (tInd p.(proj_ind) u) args) ->
-        P Γ (tProj p c) (tProj p c')
-               (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])) ->
+        P Γ (tProj p u args s c) (tProj p u args' s c')
+               (subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u])) ->
 
     (* 15. cumul_Fix *)
     (forall Γ mfix mfix' idx decl,
@@ -1597,19 +1845,20 @@ Section ConvSpec0IndAll.
         P Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
     (* 17. cumul_beta *)
-    (forall Γ na A t a B sB,
-        lift_typing typing Σ Γ (j_vass na A) ->
-        typing Σ (Γ ,, vass na A) t B ->
-        typing Σ (Γ ,, vass na A) B (tSort sB) ->
+    (forall Γ na A t a B sA sB,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
+        typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+        typing Σ (Γ ,, vass na sA A) t B ->
         typing Σ Γ a A ->
-        P Γ (tApp (tLambda na A t) a) (t {0 := a}) (B {0 := a})) ->
+        P Γ (tApp na sA sB A B (tLambda na sA sB A B t) a)
+            (t {0 := a}) (B {0 := a})) ->
 
     (* 18. cumul_zeta *)
-    (forall Γ na A t a B sB,
-        lift_typing typing Σ Γ (j_vdef na a A) ->
-        typing Σ (Γ ,, vdef na a A) t B ->
-        typing Σ (Γ ,, vdef na a A) B (tSort sB) ->
-        P Γ (tLetIn na a A t) (t {0 := a}) (B {0 := a})) ->
+    (forall Γ na A t a B sA sB,
+        lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
+        typing Σ (Γ ,, vdef na sA a A) t B ->
+        typing Σ (Γ ,, vdef na sA a A) B (tSort sB) ->
+        P Γ (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a})) ->
 
     (* 19. cumul_rel *)
     (forall Γ i body decl,
@@ -1621,7 +1870,7 @@ Section ConvSpec0IndAll.
     (* 20. cumul_iota_rel *)
     (forall Γ ci mdecl idecl c u args p ps brs br indices,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Relevant ->
         typing Σ Γ (mkApps (tConstruct ci.(ci_ind) c u) args)
@@ -1638,14 +1887,14 @@ Section ConvSpec0IndAll.
         nth_error brs c = Some br ->
         #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
         P Γ (tCase ci p (mkApps (tConstruct ci.(ci_ind) c u) args) brs)
-               (iota_red ci.(ci_npar) p args br)
-               (mkApps ptm
-                  (indices ++ [mkApps (tConstruct ci.(ci_ind) c u) args]))) ->
+               (iota_red ci.(ci_npar) p (map aa_arg args) br)
+               (case_type predctx p indices
+                  (mkApps (tConstruct ci.(ci_ind) c u) args))) ->
 
     (* 21. cumul_iota_irrel *)
     (forall Γ ci mdecl idecl cdecl indices c p ps brs br s,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
@@ -1664,24 +1913,24 @@ Section ConvSpec0IndAll.
         nth_error brs 0 = Some br ->
         let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
         convS (Γ ,,, cbty.1)
-          (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+          (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
         P (Γ ,,, cbty.1)
-          (lift0 #|cbty.1| (mkApps ptm (indices ++ [c]))) cbty.2 (tSort s) ->
+          (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
         let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
         let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices)
                             p.(puinst) p.(pcontext)
                             (cstr_branch_context ci.(ci_ind) mdecl cdecl)
                             cbty.1 cbty.1) in
         P Γ (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
-               (mkApps ptm (indices ++ [c]))) ->
+               (case_type predctx p indices c)) ->
 
     (* 22. cumul_fix *)
     (forall Γ mfix idx args narg fn arg Targ T,
         typing Σ Γ (mkApps (tFix mfix idx) args) T ->
         unfold_fix mfix idx = Some (narg, fn) ->
-        is_constructor narg args = true ->
+        is_constructor narg (map aa_arg args) = true ->
         nth_error args narg = Some arg ->
-        typing Σ Γ arg Targ ->
+        typing Σ Γ arg.(aa_arg) Targ ->
         is_relevant typing Σ Γ Targ ->
         P Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
@@ -1694,11 +1943,11 @@ Section ConvSpec0IndAll.
                (tCase ip p (mkApps fn args) brs) T) ->
 
     (* 24. cumul_cofix_proj *)
-    (forall Γ p mfix idx args narg fn T,
-        typing Σ Γ (tProj p (mkApps (tCoFix mfix idx) args)) T ->
+    (forall Γ p u pars s mfix idx args narg fn T,
+        typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
         unfold_cofix mfix idx = Some (narg, fn) ->
-        P Γ (tProj p (mkApps (tCoFix mfix idx) args))
-               (tProj p (mkApps fn args)) T) ->
+        P Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args))
+               (tProj p u pars s (mkApps fn args)) T) ->
 
     (* 25. cumul_delta *)
     (forall Γ c decl body (isdecl : declared_constant Σ c decl) u,
@@ -1707,10 +1956,11 @@ Section ConvSpec0IndAll.
         P Γ (tConst c u) (body@[u]) (decl.(cst_type)@[u])) ->
 
     (* 26. cumul_proj *)
-    (forall Γ p args u arg T,
-        typing Σ Γ (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) T ->
+    (forall Γ p u pars s args u' arg T,
+        typing Σ Γ (tProj p u pars s (mkApps (tConstruct p.(proj_ind) 0 u') args)) T ->
         nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
-        P Γ (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) arg T) ->
+        P Γ (tProj p u pars s (mkApps (tConstruct p.(proj_ind) 0 u') args))
+            arg.(aa_arg) T) ->
 
     (* 27. cumul_PI *)
     (forall Γ t u A,
@@ -1720,15 +1970,18 @@ Section ConvSpec0IndAll.
         P Γ t u A) ->
 
     (* 28. cumul_η_fun *)
-    (forall Γ na t u A B,
-        lift_typing typing Σ Γ (j_vass na A) ->
-        typing Σ Γ t (tProd na A B) ->
-        typing Σ Γ u (tProd na A B) ->
-        convS (Γ ,, vass na A)
-          (tApp (lift0 1 t) (tRel 0)) (tApp (lift0 1 u) (tRel 0)) B ->
-        P (Γ ,, vass na A)
-          (tApp (lift0 1 t) (tRel 0)) (tApp (lift0 1 u) (tRel 0)) B ->
-        P Γ t u (tProd na A B)) ->
+    (forall Γ na t u A B sA sB,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
+        typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+        typing Σ Γ t (tProd na sA sB A B) ->
+        typing Σ Γ u (tProd na sA sB A B) ->
+        convS (Γ ,, vass na sA A)
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
+        P (Γ ,, vass na sA A)
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
+          (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
+        P Γ t u (tProd na sA sB A B)) ->
 
     (* 29. cumul_η_record *)
     (forall Γ t u p mdecl idecl cdecl pdecl univ args,
@@ -1736,17 +1989,12 @@ Section ConvSpec0IndAll.
         let ind := p.(proj_ind) in
         typing Σ Γ t (mkApps (tInd ind univ) args) ->
         typing Σ Γ u (mkApps (tInd ind univ) args) ->
-        let nargs := mdecl.(ind_npars) in
-        let build_record := tConstruct ind 0 univ in
-        let get_proj x i _ := tProj (mkProjection ind nargs i) x in
-        convS Γ
-          (mkApps build_record (args ++ mapi (get_proj t) (idecl.(ind_projs))))
-          (mkApps build_record (args ++ mapi (get_proj u) (idecl.(ind_projs))))
-          (mkApps (tInd ind univ) args) ->
-        P Γ
-          (mkApps build_record (args ++ mapi (get_proj t) (idecl.(ind_projs))))
-          (mkApps build_record (args ++ mapi (get_proj u) (idecl.(ind_projs))))
-          (mkApps (tInd ind univ) args) ->
+        convS Γ (record_eta ind mdecl idecl cdecl univ args t)
+                (record_eta ind mdecl idecl cdecl univ args u)
+                (mkApps (tInd ind univ) args) ->
+        P Γ (record_eta ind mdecl idecl cdecl univ args t)
+            (record_eta ind mdecl idecl cdecl univ args u)
+            (mkApps (tInd ind univ) args) ->
         P Γ t u (mkApps (tInd ind univ) args)) ->
 
 
@@ -1779,21 +2027,25 @@ Section ConvSpec0IndAll.
         exact (Xsort Γ s s' Hwf Hws Hws' Hs).
       - intros Γ pb c decl u u' Hwf Hdecl Hcons Hcons' Hui e; subst pb.
         exact (Xconst Γ c decl u u' Hwf Hdecl Hcons Hcons' Hui).
-      - intros Γ pb t t' u u' na A B s HProd Ht IHt Hu IHu e; subst pb.
-        exact (Xapp Γ t t' u u' na A B s HProd
-                 Ht (IHt eq_refl) Hu (IHu eq_refl)).
-      - intros Γ pb na na' ty ty' codom s s2 t t' Hna Hj Hty IHty Hcod Ht IHt e;
+      - intros Γ pb na t t' u u' A A' B B' sA sB HA IHA HB IHB Ht IHt Hu IHu e;
           subst pb.
-        exact (Xlambda Γ na na' ty ty' codom s s2 t t' Hna Hj
-                 Hty (IHty eq_refl) Hcod Ht (IHt eq_refl)).
+        exact (Xapp Γ na t t' u u' A A' B B' sA sB
+                 HA (IHA eq_refl) HB (IHB eq_refl)
+                 Ht (IHt eq_refl) Hu (IHu eq_refl)).
+      - intros Γ pb na na' ty ty' codom codom' s s2 t t' Hna Hj
+               Hty IHty Hcod IHcod Ht IHt e.
+        subst pb.
+        exact (Xlambda Γ na na' ty ty' codom codom' s s2 t t' Hna Hj
+                 Hty (IHty eq_refl) Hcod (IHcod eq_refl) Ht (IHt eq_refl)).
       - intros Γ pb na na' a a' b b' s1 s2 Hna Hj Ha IHa Hb IHb e; subst pb.
         exact (Xprod Γ na na' a a' b b' s1 s2 Hna Hj
                  Ha (IHa eq_refl) Hb (IHb eq_refl)).
-      - intros Γ pb na na' t t' ty ty' codom s s2 u u' Hna Hj
-               Ht IHt Hty IHty Hcod Hu IHu e.
+      - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' Hna Hj
+               Ht IHt Hty IHty Hcod IHcod Hu IHu e.
         subst pb.
-        exact (Xletin Γ na na' t t' ty ty' codom s s2 u u' Hna Hj
-                 Ht (IHt eq_refl) Hty (IHty eq_refl) Hcod Hu (IHu eq_refl)).
+        exact (Xletin Γ na na' t t' ty ty' codom codom' s s2 u u' Hna Hj
+                 Ht (IHt eq_refl) Hty (IHty eq_refl) Hcod (IHcod eq_refl)
+                 Hu (IHu eq_refl)).
       - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
                predctx ptm predctx' ptm'
                Hdecl Hret Hside Hbrty Hret' Hside' Hbrty'
@@ -1805,10 +2057,12 @@ Section ConvSpec0IndAll.
           intros Δ x y B [h ih]. exact (h, ih eq_refl). }
         { refine (cumul_branches_impl Hbrs _).
           intros Δ x y B [h ih]. exact (h, ih eq_refl). }
-      - intros Γ pb p c c' u mdecl idecl cdecl pdecl args s
-               Hdecl Hnpars Hs Hc IHc e; subst pb.
-        exact (Xproj Γ p c c' u mdecl idecl cdecl pdecl args s
-                 Hdecl Hnpars Hs Hc (IHc eq_refl)).
+      - intros Γ pb p c c' u mdecl idecl cdecl pdecl args args' s
+               Hdecl Hnpars Hs Hargs Hc IHc e; subst pb.
+        refine (Xproj Γ p c c' u mdecl idecl cdecl pdecl args args' s
+                  Hdecl Hnpars Hs _ Hc (IHc eq_refl)).
+        refine (cumul_spine_inst_impl Hargs _).
+        intros Δ x y B [h ih]. exact (h, ih eq_refl).
       - intros Γ pb mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
                Hwff Hwff' Hmfix e; subst pb.
         refine (Xfix Γ mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
@@ -1821,10 +2075,10 @@ Section ConvSpec0IndAll.
                   Hbod2 Hwff Hwff' _).
         refine (cumul_mfixpoint_impl Hmfix _).
         intros Δ x y B [h ih]. exact (h, ih eq_refl).
-      - intros Γ pb na A t a B sB Hj Hbod HB Ha e; subst pb.
-        exact (Xbeta Γ na A t a B sB Hj Hbod HB Ha).
-      - intros Γ pb na A t a B sB Hj Hbod HB e; subst pb.
-        exact (Xzeta Γ na A t a B sB Hj Hbod HB).
+      - intros Γ pb na A t a B sA sB Hj HB Hbod Ha e; subst pb.
+        exact (Xbeta Γ na A t a B sA sB Hj HB Hbod Ha).
+      - intros Γ pb na A t a B sA sB Hj Hbod HB e; subst pb.
+        exact (Xzeta Γ na A t a B sA sB Hj Hbod HB).
       - intros Γ pb i body decl Hwf Hnth Hbody e; subst pb.
         exact (Xrel Γ i body decl Hwf Hnth Hbody).
       - intros Γ pb ci mdecl idecl c u args p ps brs br indices predctx ptm
@@ -1845,18 +2099,18 @@ Section ConvSpec0IndAll.
       - intros Γ pb ip p mfix idx args narg fn brs T Ht Hred Hucofix e;
           subst pb.
         exact (Xcofixcase Γ ip p mfix idx args narg fn brs T Ht Hred Hucofix).
-      - intros Γ pb p mfix idx args narg fn T Ht Hucofix e; subst pb.
-        exact (Xcofixproj Γ p mfix idx args narg fn T Ht Hucofix).
+      - intros Γ pb p u pars s mfix idx args narg fn T Ht Hucofix e; subst pb.
+        exact (Xcofixproj Γ p u pars s mfix idx args narg fn T Ht Hucofix).
       - intros Γ pb c decl body isdecl u Ht Hbody e; subst pb.
         exact (Xdelta Γ c decl body isdecl u Ht Hbody).
-      - intros Γ pb p args u arg T Ht Hnth e; subst pb.
-        exact (Xprojc Γ p args u arg T Ht Hnth).
+      - intros Γ pb p u pars s args u' arg T Ht Hnth e; subst pb.
+        exact (Xprojc Γ p u pars s args u' arg T Ht Hnth).
       - intros Γ pb t u A Ht Hu Hirr e; subst pb.
         exact (XPI Γ t u A Ht Hu Hirr).
-      - intros Γ pb na t u A B Hj Ht Hu Hrec IHrec e; subst pb.
-        exact (Xetafun Γ na t u A B Hj Ht Hu Hrec (IHrec eq_refl)).
+      - intros Γ pb na t u A B sA sB Hj HB Ht Hu Hrec IHrec e; subst pb.
+        exact (Xetafun Γ na t u A B sA sB Hj HB Ht Hu Hrec (IHrec eq_refl)).
       - intros Γ pb t u p mdecl idecl cdecl pdecl univ args Hdecl ind Ht Hu
-               nargs build_record get_proj Hrec IHrec e; subst pb.
+               Hrec IHrec e; subst pb.
         exact (Xetarecord Γ t u p mdecl idecl cdecl pdecl univ args Hdecl Ht Hu
                  Hrec (IHrec eq_refl)). }
     intros Γ t u A H. exact (aux Γ Conv t u A H eq_refl).
@@ -1944,54 +2198,57 @@ Section CumulSpec0Rect.
                        Hwf Hdecl Hcons Hcons' Hui)) ->
 
     (* 9. cumul_App *)
-    (forall Γ pb t t' u u' na A B s
-            (HProd : typing Σ Γ (tProd na A B) (tSort s))
-            (Ht : cumulS Γ pb t t' (tProd na A B))
+    (forall Γ pb na t t' u u' A A' B B' sA sB
+            (HA : cumulS Γ Conv A A' (tSort sA))
+            (HB : cumulS (Γ ,, vass na sA A) Conv B B' (tSort sB))
+            (Ht : cumulS Γ pb t t' (tProd na sA sB A B))
             (Hu : cumulS Γ Conv u u' A),
+        P _ _ _ _ _ HA -> P _ _ _ _ _ HB ->
         P _ _ _ _ _ Ht -> P _ _ _ _ _ Hu ->
-        P _ _ _ _ _ (@cumul_App cf typing Σ Γ pb t t' u u' na A B s
-                       HProd Ht Hu)) ->
+        P _ _ _ _ _ (@cumul_App cf typing Σ Γ pb na t t' u u' A A' B B' sA sB
+                       HA HB Ht Hu)) ->
 
     (* 10. cumul_Lambda *)
-    (forall Γ pb na na' ty ty' codom s s2 t t'
+    (forall Γ pb na na' ty ty' codom codom' s s2 t t'
             (Hna : eq_binder_annot na na')
             (Hj : lift_typing typing Σ Γ (j_vass_s na ty s))
             (Hty : cumulS Γ Conv ty ty' (tSort s))
-            (Hcod : typing Σ (Γ ,, vass na ty) codom (tSort s2))
-            (Ht : cumulS (Γ ,, vass na ty) Conv t t' codom),
-        P _ _ _ _ _ Hty -> P _ _ _ _ _ Ht ->
-        P _ _ _ _ _ (@cumul_Lambda cf typing Σ Γ pb na na' ty ty' codom s s2 t t'
-                       Hna Hj Hty Hcod Ht)) ->
+            (Hcod : cumulS (Γ ,, vass na s ty) Conv codom codom' (tSort s2))
+            (Ht : cumulS (Γ ,, vass na s ty) Conv t t' codom),
+        P _ _ _ _ _ Hty -> P _ _ _ _ _ Hcod -> P _ _ _ _ _ Ht ->
+        P _ _ _ _ _ (@cumul_Lambda cf typing Σ Γ pb na na' ty ty' codom codom'
+                       s s2 t t' Hna Hj Hty Hcod Ht)) ->
 
     (* 11. cumul_Prod *)
     (forall Γ pb na na' a a' b b' s1 s2
             (Hna : eq_binder_annot na na')
             (Hj : lift_typing typing Σ Γ (j_vass_s na a s1))
             (Ha : cumulS Γ Conv a a' (tSort s1))
-            (Hb : cumulS (Γ ,, vass na a) pb b b' (tSort s2)),
+            (Hb : cumulS (Γ ,, vass na s1 a) pb b b' (tSort s2)),
         P _ _ _ _ _ Ha -> P _ _ _ _ _ Hb ->
         P _ _ _ _ _ (@cumul_Prod cf typing Σ Γ pb na na' a a' b b' s1 s2
                        Hna Hj Ha Hb)) ->
 
     (* 12. cumul_LetIn *)
-    (forall Γ pb na na' t t' ty ty' codom s s2 u u'
+    (forall Γ pb na na' t t' ty ty' codom codom' s s2 u u'
             (Hna : eq_binder_annot na na')
             (Hj : lift_typing typing Σ Γ
                     (Judge (Some t) ty (Some s) (Some na.(binder_relevance))))
             (Ht : cumulS Γ Conv t t' ty)
             (Hty : cumulS Γ Conv ty ty' (tSort s))
-            (Hcod : typing Σ (Γ ,, vdef na t ty) codom (tSort s2))
-            (Hu : cumulS (Γ ,, vdef na t ty) Conv u u' codom),
-        P _ _ _ _ _ Ht -> P _ _ _ _ _ Hty -> P _ _ _ _ _ Hu ->
-        P _ _ _ _ _ (@cumul_LetIn cf typing Σ Γ pb na na' t t' ty ty' codom s s2
-                       u u' Hna Hj Ht Hty Hcod Hu)) ->
+            (Hcod : cumulS (Γ ,, vdef na s t ty) Conv codom codom' (tSort s2))
+            (Hu : cumulS (Γ ,, vdef na s t ty) Conv u u' codom),
+        P _ _ _ _ _ Ht -> P _ _ _ _ _ Hty -> P _ _ _ _ _ Hcod ->
+        P _ _ _ _ _ Hu ->
+        P _ _ _ _ _ (@cumul_LetIn cf typing Σ Γ pb na na' t t' ty ty' codom
+                       codom' s s2 u u' Hna Hj Ht Hty Hcod Hu)) ->
 
     (* 13. cumul_Case *)
     (forall Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
-        let ptm' := it_mkLambda_or_LetIn predctx' p'.(preturn) in
+        let ptm' := case_motive predctx' p' in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
           (Hret : typing Σ (Γ ,,, predctx) p.(preturn) (tSort ps))
@@ -2026,15 +2283,19 @@ Section CumulSpec0Rect.
                        Hp Hc Hbrs)) ->
 
     (* 14. cumul_Proj *)
-    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args s
+    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s
             (Hdecl : declared_projection Σ p mdecl idecl cdecl pdecl)
             (Hnpars : #|args| = ind_npars mdecl)
-            (Hs : typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+            (Hs : typing Σ Γ (subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u])
                     (tSort s))
+            (Hargs : cumul_spine_inst (fun Δ t u A => cumulS Δ Conv t u A)
+                       Γ args args'
+                       (List.rev (subst_instance u (ind_params mdecl : context))))
             (Hc : cumulS Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args)),
+        cumul_spine_inst_dep PConv _ _ _ Hargs ->
         P _ _ _ _ _ Hc ->
         P _ _ _ _ _ (@cumul_Proj cf typing Σ Γ pb p c c' u mdecl idecl cdecl
-                       pdecl args s Hdecl Hnpars Hs Hc)) ->
+                       pdecl args args' s Hdecl Hnpars Hs Hargs Hc)) ->
 
     (* 15. cumul_Fix *)
     (forall Γ pb mfix mfix' idx decl
@@ -2075,19 +2336,22 @@ Section CumulSpec0Rect.
                        Hmfix)) ->
 
     (* 17. cumul_beta *)
-    (forall Γ pb na A t a B sB
-            (Hj : lift_typing typing Σ Γ (j_vass na A))
-            (Hbod : typing Σ (Γ ,, vass na A) t B)
-            (HB : typing Σ (Γ ,, vass na A) B (tSort sB))
+    (forall Γ pb na A t a B sA sB
+            (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
+            (HB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
+            (Hbod : typing Σ (Γ ,, vass na sA A) t B)
             (Ha : typing Σ Γ a A),
-        P _ _ _ _ _ (@cumul_beta cf typing Σ Γ pb na A t a B sB Hj Hbod HB Ha)) ->
+        P _ _ _ _ _ (@cumul_beta cf typing Σ Γ pb na A t a B sA sB
+                       Hj HB Hbod Ha)) ->
 
     (* 18. cumul_zeta *)
-    (forall Γ pb na A t a B sB
-            (Hj : lift_typing typing Σ Γ (j_vdef na a A))
-            (Hbod : typing Σ (Γ ,, vdef na a A) t B)
-            (HB : typing Σ (Γ ,, vdef na a A) B (tSort sB)),
-        P _ _ _ _ _ (@cumul_zeta cf typing Σ Γ pb na A t a B sB Hj Hbod HB)) ->
+    (forall Γ pb na A t a B sA sB
+            (Hj : lift_typing typing Σ Γ
+                    (Judge (Some a) A (Some sA) (Some na.(binder_relevance))))
+            (Hbod : typing Σ (Γ ,, vdef na sA a A) t B)
+            (HB : typing Σ (Γ ,, vdef na sA a A) B (tSort sB)),
+        P _ _ _ _ _ (@cumul_zeta cf typing Σ Γ pb na A t a B sA sB
+                       Hj Hbod HB)) ->
 
     (* 19. cumul_rel *)
     (forall Γ pb i body decl (Hwf : wfl Γ)
@@ -2099,7 +2363,7 @@ Section CumulSpec0Rect.
     (* 20. cumul_iota_rel *)
     (forall Γ pb ci mdecl idecl c u args p ps brs br indices,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
           (Hindrel : idecl.(ind_relevance) = Relevant)
@@ -2126,7 +2390,7 @@ Section CumulSpec0Rect.
     (* 21. cumul_iota_irrel *)
     (forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
           (Hindrel : idecl.(ind_relevance) = Irrelevant)
@@ -2149,7 +2413,7 @@ Section CumulSpec0Rect.
         let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
         forall
           (Hconv : cumulS (Γ ,,, cbty.1) Conv
-                     (lift0 #|cbty.1| (mkApps ptm (indices ++ [c])))
+                     (lift0 #|cbty.1| (case_type predctx p indices c))
                      cbty.2 (tSort s)),
         P _ _ _ _ _ Hconv ->
         P _ _ _ _ _ (@cumul_iota_irrel cf typing Σ Γ pb ci mdecl idecl cdecl
@@ -2160,9 +2424,9 @@ Section CumulSpec0Rect.
     (forall Γ pb mfix idx args narg fn arg Targ T
             (Ht : typing Σ Γ (mkApps (tFix mfix idx) args) T)
             (Hufix : unfold_fix mfix idx = Some (narg, fn))
-            (Hctor : is_constructor narg args = true)
+            (Hctor : is_constructor narg (map aa_arg args) = true)
             (Hnth : nth_error args narg = Some arg)
-            (Harg : typing Σ Γ arg Targ)
+            (Harg : typing Σ Γ arg.(aa_arg) Targ)
             (Hrel : is_relevant typing Σ Γ Targ),
         P _ _ _ _ _ (@cumul_fix cf typing Σ Γ pb mfix idx args narg fn arg Targ T
                        Ht Hufix Hctor Hnth Harg Hrel)) ->
@@ -2177,10 +2441,11 @@ Section CumulSpec0Rect.
                        narg fn brs T Ht Hred Hucofix)) ->
 
     (* 24. cumul_cofix_proj *)
-    (forall Γ pb p mfix idx args narg fn T
-            (Ht : typing Σ Γ (tProj p (mkApps (tCoFix mfix idx) args)) T)
+    (forall Γ pb p u pars s mfix idx args narg fn T
+            (Ht : typing Σ Γ
+                    (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T)
             (Hucofix : unfold_cofix mfix idx = Some (narg, fn)),
-        P _ _ _ _ _ (@cumul_cofix_proj cf typing Σ Γ pb p mfix idx args
+        P _ _ _ _ _ (@cumul_cofix_proj cf typing Σ Γ pb p u pars s mfix idx args
                        narg fn T Ht Hucofix)) ->
 
     (* 25. cumul_delta *)
@@ -2191,11 +2456,13 @@ Section CumulSpec0Rect.
                        Ht Hbody)) ->
 
     (* 26. cumul_proj *)
-    (forall Γ pb p args u arg T
+    (forall Γ pb p u pars s args u' arg T
             (Ht : typing Σ Γ
-                    (tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)) T)
+                    (tProj p u pars s
+                       (mkApps (tConstruct p.(proj_ind) 0 u') args)) T)
             (Hnth : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg),
-        P _ _ _ _ _ (@cumul_proj cf typing Σ Γ pb p args u arg T Ht Hnth)) ->
+        P _ _ _ _ _ (@cumul_proj cf typing Σ Γ pb p u pars s args u' arg T
+                       Ht Hnth)) ->
 
     (* 27. cumul_PI *)
     (forall Γ pb t u A (Ht : typing Σ Γ t A) (Hu : typing Σ Γ u A)
@@ -2203,33 +2470,29 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ (@cumul_PI cf typing Σ Γ pb t u A Ht Hu Hirr)) ->
 
     (* 28. cumul_η_fun *)
-    (forall Γ pb na t u A B
-            (Hj : lift_typing typing Σ Γ (j_vass na A))
-            (Ht : typing Σ Γ t (tProd na A B))
-            (Hu : typing Σ Γ u (tProd na A B))
-            (Hrec : cumulS (Γ ,, vass na A) Conv
-                      (tApp (lift0 1 t) (tRel 0))
-                      (tApp (lift0 1 u) (tRel 0)) B),
+    (forall Γ pb na t u A B sA sB
+            (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
+            (HB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
+            (Ht : typing Σ Γ t (tProd na sA sB A B))
+            (Hu : typing Σ Γ u (tProd na sA sB A B))
+            (Hrec : cumulS (Γ ,, vass na sA A) Conv
+                      (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
+                      (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0))
+                      B),
         P _ _ _ _ _ Hrec ->
-        P _ _ _ _ _ (@cumul_η_fun cf typing Σ Γ pb na t u A B
-                       Hj Ht Hu Hrec)) ->
+        P _ _ _ _ _ (@cumul_η_fun cf typing Σ Γ pb na t u A B sA sB
+                       Hj HB Ht Hu Hrec)) ->
 
     (* 29. cumul_η_record *)
     (forall Γ pb t u p mdecl idecl cdecl pdecl univ args
             (Hdecl : declared_projection Σ p mdecl idecl cdecl pdecl),
         let ind := p.(proj_ind) in
         forall (Ht : typing Σ Γ t (mkApps (tInd ind univ) args))
-               (Hu : typing Σ Γ u (mkApps (tInd ind univ) args)),
-        let nargs := mdecl.(ind_npars) in
-        let build_record := tConstruct ind 0 univ in
-        let get_proj x i _ := tProj (mkProjection ind nargs i) x in
-        forall
-          (Hrec : cumulS Γ Conv
-                    (mkApps build_record
-                       (args ++ mapi (get_proj t) (idecl.(ind_projs))))
-                    (mkApps build_record
-                       (args ++ mapi (get_proj u) (idecl.(ind_projs))))
-                    (mkApps (tInd ind univ) args)),
+               (Hu : typing Σ Γ u (mkApps (tInd ind univ) args))
+               (Hrec : cumulS Γ Conv
+                         (record_eta ind mdecl idecl cdecl univ args t)
+                         (record_eta ind mdecl idecl cdecl univ args u)
+                         (mkApps (tInd ind univ) args)),
         P _ _ _ _ _ Hrec ->
         P _ _ _ _ _ (@cumul_η_record cf typing Σ Γ pb t u p mdecl idecl cdecl
                        pdecl univ args Hdecl Ht Hu Hrec)) ->
@@ -2254,20 +2517,21 @@ Section CumulSpec0Rect.
           Hwf Hdecl Hcons Hcons' Hui
       | s s' Hwf Hws Hws' Hs
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui
-      | t t' u u' na A B s HProd Ht Hu
-      | na na' ty ty' codom s s2 t t' Hna Hj Hty Hcod Ht
+      | na t t' u u' A A' B B' sA sB HA HB Ht Hu
+      | na na' ty ty' codom codom' s s2 t t' Hna Hj Hty Hcod Ht
       | na na' a a' b b' s1 s2 Hna Hj Ha Hb
-      | na na' t t' ty ty' codom s s2 u u' Hna Hj Ht Hty Hcod Hu
+      | na na' t t' ty ty' codom codom' s s2 u u' Hna Hj Ht Hty Hcod Hu
       | ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
           predctx ptm predctx' ptm'
           Hdecl Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs
-      | pr c c' ui mdecl idecl cdecl pdecl args s Hdecl Hnpars Hs Hc
+      | pr c c' ui mdecl idecl cdecl pdecl args args' s
+          Hdecl Hnpars Hs Hargs Hc
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix
-      | na A t a B sB Hj Hbod HB Ha
-      | na A t a B sB Hj Hbod HB
+      | na A t a B sA sB Hj HB Hbod Ha
+      | na A t a B sA sB Hj Hbod HB
       | n body d Hwf Hnth Hbody
       | ci mdecl idecl n ui args p ps brs br indices
           predctx ptm Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen
@@ -2277,13 +2541,13 @@ Section CumulSpec0Rect.
           ci_br get_proj
       | mfix idx args narg fn arg Targ T Ht Hufix Hctor Hnth Harg Hrel
       | ip p mfix idx args narg fn brs T Ht Hucofix
-      | pr mfix idx args narg fn T Ht Hucofix
+      | pr ui pars sp mfix idx args narg fn T Ht Hucofix
       | kn d body isdecl ui Ht Hbody
-      | pr args ui arg T Ht Hnth
+      | pr ui pars sp args ui' arg T Ht Hnth
       | t u A Ht Hu Hirr
-      | na t u A B Hj Ht Hu Hrec
+      | na t u A B sA sB Hj HB Ht Hu Hrec
       | t u pr mdecl idecl cdecl pdecl univ args Hdecl
-          ind Ht Hu nargs build_record get_proj Hrec
+          ind Ht Hu Hrec
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx Htu Huv
@@ -2298,14 +2562,17 @@ Section CumulSpec0Rect.
                         Hwf Hdecl Hcons Hcons' Hui).
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
-    (*  9 *) - exact (Xapp Γ pb t t' u u' na A B s HProd Ht Hu
+    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB HA HB Ht Hu
+                        (aux _ _ _ _ _ HA) (aux _ _ _ _ _ HB)
                         (aux _ _ _ _ _ Ht) (aux _ _ _ _ _ Hu)).
-    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom s s2 t t' Hna Hj Hty
-                        Hcod Ht (aux _ _ _ _ _ Hty) (aux _ _ _ _ _ Ht)).
+    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s2 t t'
+                        Hna Hj Hty Hcod Ht (aux _ _ _ _ _ Hty)
+                        (aux _ _ _ _ _ Hcod) (aux _ _ _ _ _ Ht)).
     (* 11 *) - exact (Xprod Γ pb na na' a a' b b' s1 s2 Hna Hj Ha Hb
                         (aux _ _ _ _ _ Ha) (aux _ _ _ _ _ Hb)).
-    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom s s2 u u' Hna Hj
-                        Ht Hty Hcod Hu (aux _ _ _ _ _ Ht) (aux _ _ _ _ _ Hty)
+    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom codom' s s2 u u'
+                        Hna Hj Ht Hty Hcod Hu (aux _ _ _ _ _ Ht)
+                        (aux _ _ _ _ _ Hty) (aux _ _ _ _ _ Hcod)
                         (aux _ _ _ _ _ Hu)).
     (* 13 *) - refine (Xcase Γ pb ci p p' ps ps' c c' brs brs' typs indices
                          indices' mdecl idecl Hdecl Hret Hside Hbrty
@@ -2325,13 +2592,16 @@ Section CumulSpec0Rect.
                    clearbody l1 l2 tel.
                    revert l1 l2 tel.
                    fix aux' 4. intros ? ? ? Hparams.
-                   destruct Hparams as [|na t i i' inst inst' Δ r c
-                                        |na b t inst inst' Δ c].
-                   { exact (cumul_ctx_inst_dep_nil _). }
-                   { exact (cumul_ctx_inst_dep_ass _ na t i i' _ _ _ r c
-                              (aux _ _ _ _ _ r) (aux' _ _ _ c)). }
-                   { exact (cumul_ctx_inst_dep_def _ na b t _ _ _ c
-                              (aux' _ _ _ c)). } }
+                   destruct Hparams as [|na sd scod ty dom dom' cod cod' a a'
+                                         sp sp' Δ rd rc ra cc
+                                        |na sd b ty sp sp' Δ cc].
+                   { exact (cumul_spine_inst_dep_nil _). }
+                   { exact (cumul_spine_inst_dep_ass _ na sd scod ty dom dom'
+                              cod cod' a a' _ _ _ rd rc ra cc
+                              (aux _ _ _ _ _ rd) (aux _ _ _ _ _ rc)
+                              (aux _ _ _ _ _ ra) (aux' _ _ _ cc)). }
+                   { exact (cumul_spine_inst_dep_def _ na sd b ty _ _ _ cc
+                              (aux' _ _ _ cc)). } }
                  { apply Forall2_dep_from_nth_error. intros. exact I. } }
                { (* cumul_branches_dep *)
                  clear -Hbrs aux.
@@ -2344,8 +2614,25 @@ Section CumulSpec0Rect.
                    unfold cumul_branch_dep.
                    destruct r as [Heqctx Hbody]. cbn.
                    exact (aux _ _ _ _ _ Hbody). } }
-    (* 14 *) - exact (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args s
-                        Hdecl Hnpars Hs Hc (aux _ _ _ _ _ Hc)).
+    (* 14 *) - refine (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args args'
+                         s Hdecl Hnpars Hs Hargs Hc _ (aux _ _ _ _ _ Hc)).
+               { (* the parameter spine, dependently *)
+                 clear -Hargs aux.
+                 revert Hargs.
+                 set (tel := List.rev (subst_instance ui
+                               (ind_params mdecl : context))).
+                 clearbody tel. revert args args' tel.
+                 fix aux' 4. intros ? ? ? Hargs.
+                 destruct Hargs as [|na sd scod ty dom dom' cod cod' a a'
+                                     sp sp' Δ rd rc ra cc
+                                    |na sd b ty sp sp' Δ cc].
+                 { exact (cumul_spine_inst_dep_nil _). }
+                 { exact (cumul_spine_inst_dep_ass _ na sd scod ty dom dom'
+                            cod cod' a a' _ _ _ rd rc ra cc
+                            (aux _ _ _ _ _ rd) (aux _ _ _ _ _ rc)
+                            (aux _ _ _ _ _ ra) (aux' _ _ _ cc)). }
+                 { exact (cumul_spine_inst_dep_def _ na sd b ty _ _ _ cc
+                            (aux' _ _ _ cc)). } }
     (* 15 *) - refine (Xfix Γ pb mfix mfix' idx d Hnth Hwf Hg Hg'
                          Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' Hmfix _).
                clear -Hmfix aux.
@@ -2356,7 +2643,7 @@ Section CumulSpec0Rect.
                destruct Hmfix as [|x y l l' r rs].
                { exact All2_dep_nil. }
                { refine (All2_dep_cons _ (aux' _ _ rs)).
-                 destruct r as [s [Hty [Hbody [Hrarg Hname]]]]. cbn.
+                 destruct r as [Hty [Hbody [Hrarg [Hname Hsort]]]]. cbn.
                  exact (aux _ _ _ _ _ Hty , aux _ _ _ _ _ Hbody). }
     (* 16 *) - refine (Xcofix Γ pb mfix mfix' idx d Hnth Hwf Hg Hg'
                          Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff' Hmfix _).
@@ -2368,10 +2655,10 @@ Section CumulSpec0Rect.
                destruct Hmfix as [|x y l l' r rs].
                { exact All2_dep_nil. }
                { refine (All2_dep_cons _ (aux' _ _ rs)).
-                 destruct r as [s [Hty [Hbody [Hrarg Hname]]]]. cbn.
+                 destruct r as [Hty [Hbody [Hrarg [Hname Hsort]]]]. cbn.
                  exact (aux _ _ _ _ _ Hty , aux _ _ _ _ _ Hbody). }
-    (* 17 *) - exact (Xbeta Γ pb na A t a B sB Hj Hbod HB Ha).
-    (* 18 *) - exact (Xzeta Γ pb na A t a B sB Hj Hbod HB).
+    (* 17 *) - exact (Xbeta Γ pb na A t a B sA sB Hj HB Hbod Ha).
+    (* 18 *) - exact (Xzeta Γ pb na A t a B sA sB Hj Hbod HB).
     (* 19 *) - exact (Xrel Γ pb n body d Hwf Hnth Hbody).
     (* 20 *) - exact (Xiotarel Γ pb ci mdecl idecl n ui args p ps brs br
                         indices Hdecl Hindrel Ht Hrel Hret Hside Hbrty Hbr Hlen).
@@ -2382,11 +2669,12 @@ Section CumulSpec0Rect.
                         Ht Hufix Hctor Hnth Harg Hrel).
     (* 23 *) - exact (Xcofixcase Γ pb ip p mfix idx args narg fn brs T
                         Ht Hucofix e).
-    (* 24 *) - exact (Xcofixproj Γ pb pr mfix idx args narg fn T Ht Hucofix).
+    (* 24 *) - exact (Xcofixproj Γ pb pr ui pars sp mfix idx args narg fn T
+                        Ht Hucofix).
     (* 25 *) - exact (Xdelta Γ pb kn d body isdecl ui Ht Hbody).
-    (* 26 *) - exact (Xprojc Γ pb pr args ui arg T Ht Hnth).
+    (* 26 *) - exact (Xprojc Γ pb pr ui pars sp args ui' arg T Ht Hnth).
     (* 27 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
-    (* 28 *) - exact (Xetafun Γ pb na t u A B Hj Ht Hu Hrec
+    (* 28 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
                         (aux _ _ _ _ _ Hrec)).
     (* 29 *) - exact (Xetarecord Γ pb t u pr mdecl idecl cdecl pdecl univ args
                         Hdecl Ht Hu Hrec (aux _ _ _ _ _ Hrec)).

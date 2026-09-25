@@ -29,8 +29,10 @@ Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 Fixpoint isArity T :=
   match T with
   | tSort u => true
-  | tProd _ _ codom => isArity codom
-  | tLetIn _ _ _ codom => isArity codom
+  (* A let used as a TYPE has the type expression as its body, the fifth field;
+     the sixth is that body's own type, which an annotated [tLetIn] records. *)
+  | tProd _ _ _ _ codom => isArity codom
+  | tLetIn _ _ _ _ body _ => isArity body
   | _ => false
   end.
 
@@ -65,7 +67,15 @@ Equations prim_type (p : prim_val term) (cst : kername) : term :=
 prim_type (primInt; _) cst := tConst cst [];
 prim_type (primFloat; _) cst := tConst cst [];
 prim_type (primString; _) cst := tConst cst [];
-prim_type (primArray; primArrayModel a) cst := tApp (tConst cst [a.(array_universe)]) a.(array_type).
+(* [primitive_invariants] fixes the array constant's type to
+   [tImpl (Sort.super s) (Sort.super s) (tSort s) (tSort s)] at [s := sType u],
+   so the application node records that product's domain and codomain, which do
+   not depend on the bound variable. *)
+prim_type (primArray; primArrayModel a) cst :=
+  let s := sType a.(array_universe) in
+  tApp {| binder_name := nAnon; binder_relevance := rel_of_Type |}
+    (Sort.super s) (Sort.super s) (tSort s) (tSort s)
+    (tConst cst [a.(array_universe)]) a.(array_type).
 Transparent prim_type.
 
 
@@ -138,7 +148,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
 
 | type_Case : forall Σ Γ ci p c brs indices ps mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
-    let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+    let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
     Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
@@ -146,7 +156,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
                          mdecl idecl indices predctx  -> 
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                         mdecl idecl ptm brs ->
-    Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c])
+    Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c
 
 (* [u], [args] and [s] are all read off the node, so nothing this rule speaks
    about is existentially quantified.  [args] is an application spine, since
@@ -353,8 +363,8 @@ Section CtxInstSize.
   Fixpoint ctx_inst_size {Σ Γ args Δ} (c : ctx_inst (typing Σ) Γ args Δ) : size :=
   match c with
   | ctx_inst_nil => 0
-  | ctx_inst_ass na t i inst Δ ty ctxi => (typing_size _ _ _ _ ty) + (ctx_inst_size ctxi)
-  | ctx_inst_def na b t inst Δ ctxi => S (ctx_inst_size ctxi)
+  | ctx_inst_ass na s t i inst Δ ty ctxi => (typing_size _ _ _ _ ty) + (ctx_inst_size ctxi)
+  | ctx_inst_def na s b t inst Δ ctxi => S (ctx_inst_size ctxi)
   end.
 End CtxInstSize.
 
@@ -379,37 +389,43 @@ Proof.
   fix typing_size 5.
   destruct 1.
   10: destruct c0, c1.
+  (* Every typing premise becomes its size; each goal is then built from those
+     sizes, from the size of the local context and from the sizes of the nested
+     relations.  The sizes are named one goal at a time rather than matched,
+     because an annotated rule has several typing premises where the
+     unannotated one had a single premise to pick out. *)
   all: repeat match goal with
            | H : typing _ _ _ _ |- _ => apply typing_size in H
-    end;
-    match goal with
-    | H : All2i _ _ _ _ |- _ => idtac
-    | H : All_local_env _ _ |- _ => idtac
-    | H : All _ _ |- _ => idtac
-    | H : _ + _ |- _ => idtac
-    | H : lift_typing0 _ _ |- _ => idtac
-    | H1 : size, H2 : size, H3 : size |- _ => exact (S (Nat.max H1 (Nat.max H2 H3)))
-    | H1 : size, H2 : size |- _ => exact (S (Nat.max H1 H2))
-    | H1 : size |- _  => exact (S H1)
-    | _ => exact 1
     end.
+  (* type_Rel, type_Sort *)
   - exact (S (All_local_env_size (typing_size _) _ a)).
   - exact (S (All_local_env_size (typing_size _) _ a)).
+  (* type_Prod, type_Lambda (which sorts its codomain), type_LetIn *)
   - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
+  - exact (S (Nat.max (Nat.max d1 d2)
+                (lift_typing_size (typing_size _ _) _ l))).
   - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
-  - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
+  (* type_App: the domain, the codomain, the head and the argument *)
+  - exact (S (Nat.max d1 (Nat.max d2 (Nat.max d3 d4)))).
+  (* type_Const, type_Ind, type_Construct *)
   - exact (S (S (All_local_env_size (typing_size _) _ a))).
   - exact (S (S (All_local_env_size (typing_size _) _ a))).
   - exact (S (S (All_local_env_size (typing_size _) _ a))).
+  (* type_Case *)
   - exact (S (Nat.max (All_local_env_size (typing_size _) _ wf_pctx)
       (Nat.max (ctx_inst_size _ typing_size ind_inst)
         (Nat.max d2 (Nat.max d3 (branches_size typing_size brs_ty)))))).
+  (* type_Proj: the scrutinee and the sort of the projected type *)
+  - exact (S (Nat.max d2 d3)).
+  (* type_Fix, type_CoFix *)
   - exact (S (Nat.max
       (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
       (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
   - exact (S (Nat.max
       (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
       (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
+  (* type_Cumul *)
+  - exact (S (Nat.max d1 d2)).
 Defined.
 
 Lemma typing_size_pos `{checker_flags} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
@@ -625,32 +641,54 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        PΓ Σ Γ ->
        lift_typing typing Σ Γ (j_vass_s na t s1) ->
        Pj Σ Γ (j_vass_s na t s1) ->
-       Σ ;;; Γ,, vass na t |- b : tSort s2 ->
-       P Σ (Γ,, vass na t) b (tSort s2) -> P Σ Γ (tProd na t b) (tSort (Sort.sort_of_product s1 s2))) ->
+       Σ ;;; Γ,, vass na s1 t |- b : tSort s2 ->
+       P Σ (Γ,, vass na s1 t) b (tSort s2) ->
+       P Σ Γ (tProd na s1 s2 t b) (tSort (Sort.sort_of_product s1 s2))) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname) (t b bty : term),
+   (* An annotated lambda records its codomain, so sorting that codomain is a
+      premise of [type_Lambda] and hence a hypothesis here. *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname)
+           (t b bty : term) (s1 s2 : sort),
        PΓ Σ Γ ->
-       lift_typing typing Σ Γ (j_vass na t) ->
-       Pj Σ Γ (j_vass na t) ->
-       Σ ;;; Γ,, vass na t |- b : bty -> P Σ (Γ,, vass na t) b bty -> P Σ Γ (tLambda na t b) (tProd na t bty)) ->
+       lift_typing typing Σ Γ (j_vass_s na t s1) ->
+       Pj Σ Γ (j_vass_s na t s1) ->
+       Σ ;;; Γ,, vass na s1 t |- bty : tSort s2 ->
+       P Σ (Γ,, vass na s1 t) bty (tSort s2) ->
+       Σ ;;; Γ,, vass na s1 t |- b : bty ->
+       P Σ (Γ,, vass na s1 t) b bty ->
+       P Σ Γ (tLambda na s1 s2 t bty b) (tProd na s1 s2 t bty)) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname) (b b_ty b' b'_ty : term),
+   (* A let is typed by its zeta reduct, as [type_LetIn] says. *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname)
+           (b b_ty b' b'_ty : term) (s : sort),
        PΓ Σ Γ ->
-       lift_typing typing Σ Γ (j_vdef na b b_ty) ->
-       Pj Σ Γ (j_vdef na b b_ty) ->
-       Σ ;;; Γ,, vdef na b b_ty |- b' : b'_ty ->
-       P Σ (Γ,, vdef na b b_ty) b' b'_ty -> P Σ Γ (tLetIn na b b_ty b') (tLetIn na b b_ty b'_ty)) ->
+       lift_typing typing Σ Γ
+         (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
+       Pj Σ Γ (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
+       Σ ;;; Γ,, vdef na s b b_ty |- b' : b'_ty ->
+       P Σ (Γ,, vdef na s b b_ty) b' b'_ty ->
+       P Σ Γ (tLetIn na s b b_ty b' b'_ty) (b'_ty {0 := b})) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t : term) na A B u s,
+   (* [type_App] replaced the product's typing by the two premises it is built
+      from, so the stronger induction hypothesis is bounded by the head's size
+      and by those two. *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t : term)
+           na A B sA sB u,
        PΓ Σ Γ ->
-       forall (Hp : Σ ;;; Γ |- tProd na A B : tSort s), P Σ Γ (tProd na A B) (tSort s) ->
-       forall (Ht : Σ ;;; Γ |- t : tProd na A B), P Σ Γ t (tProd na A B) ->
+       forall (HA : Σ ;;; Γ |- A : tSort sA), P Σ Γ A (tSort sA) ->
+       forall (HB : Σ ;;; Γ ,, vass na sA A |- B : tSort sB),
+         P Σ (Γ ,, vass na sA A) B (tSort sB) ->
+       forall (Ht : Σ ;;; Γ |- t : tProd na sA sB A B),
+         P Σ Γ t (tProd na sA sB A B) ->
 
        (* Give a stronger induction hypothesis allowing to crawl under applications *)
-       (forall t' T' (Ht' : Σ ;;; Γ |- t' : T'), typing_size Ht' <= max (typing_size Ht) (typing_size Hp) -> P Σ Γ t' T') ->
+       (forall t' T' (Ht' : Σ ;;; Γ |- t' : T'),
+          typing_size Ht' <=
+            max (typing_size Ht) (max (typing_size HA) (typing_size HB)) ->
+          P Σ Γ t' T') ->
 
        Σ ;;; Γ |- u : A -> P Σ Γ u A ->
-       P Σ Γ (tApp t u) (B{0 := u})) ->
+       P Σ Γ (tApp na sA sB A B t u) (B{0 := u})) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) cst u (decl : constant_body),
        on_global_env Pj Σ.1 ->
@@ -689,12 +727,12 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
         PΓ Σ (Γ ,,, predctx) ->
         is_allowed_elimination idecl.(ind_kelim) ps ->
         isSortRel ps ci.(ci_relevance) ->
-        ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
+        ctx_inst (Prop_conj typing P Σ) Γ (map aa_arg (p.(pparams) ++ indices))
           (List.rev (subst_instance p.(puinst) (mdecl.(ind_params) ,,, idecl.(ind_indices) : context))) ->
         Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
         P Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
         isCoFinite mdecl.(ind_finite) = false ->
-        let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+        let ptm := case_motive predctx p in
         wf_branches idecl brs ->
         All2i (fun i cdecl br =>
           (eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl)) ×
@@ -704,7 +742,8 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
           (Prop_conj typing P Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps)))) 0 idecl.(ind_ctors) brs ->
         idecl.(ind_projs) = [] ->
         p.(pindices) = indices ->
-        P Σ Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
+        p.(psort) = ps ->
+        P Σ Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
@@ -712,11 +751,15 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
        P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
        #|args| = ind_npars mdecl ->
-       Σ ;;; Γ |- subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)) : tSort s ->
-       P Σ Γ (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type))) (tSort s) ->
-       P Σ Γ (tProj p c) (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)))) ->
+       Σ ;;; Γ |- subst0 (c :: List.rev (map aa_arg args))
+                    (subst_instance u pdecl.(proj_type)) : tSort s ->
+       P Σ Γ (subst0 (c :: List.rev (map aa_arg args))
+                (subst_instance u pdecl.(proj_type))) (tSort s) ->
+       P Σ Γ (tProj p u args s c)
+             (subst0 (c :: List.rev (map aa_arg args))
+                (subst_instance u pdecl.(proj_type)))) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : list (def term)) (n : nat) decl,
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
        let types := fix_context mfix in
        fix_guard Σ Γ mfix ->
        nth_error mfix n = Some decl ->
@@ -728,7 +771,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        wf_fixpoint Σ mfix ->
        P Σ Γ (tFix mfix n) decl.(dtype)) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : list (def term)) (n : nat) decl,
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
        let types := fix_context mfix in
        cofix_guard Σ Γ mfix ->
        nth_error mfix n = Some decl ->
@@ -808,7 +851,10 @@ Proof.
           constructor. cbn; subst Σ' Σg; lia. clearbody IH'. cbn in IH'.
           clear IH; rename IH' into IH.
           eapply Alli_impl; eauto. cbn in IH. clear onI onP onNP. intros n x Xg.
+          (* [ind_type_sort_eq] is the annotated block's extra field: the sort
+             an arity records is the one the two folds compute. *)
           refine {| ind_arity_eq := Xg.(ind_arity_eq);
+                    ind_type_sort_eq := Xg.(ind_type_sort_eq);
                     ind_cunivs := Xg.(ind_cunivs) |}.
           - apply onArity in Xg. apply Xj; tas.
             apply lift_typing_impl with (1 := Xg); intros ?? HT. split; tas.
@@ -901,14 +947,24 @@ Proof.
     all: try solve [ match reverse goal with H : _ |- _ => eapply H end;
       eauto; [ unshelve eapply Hjudg | unshelve eapply X14 ]; simpl; auto with arith ].
 
-    -- match reverse goal with
-          H : _ |- _ => eapply H
-          end; eauto. all:try unshelve eapply X14; simpl; auto; try lia.
-        exact H. 2:exact H0. 1-2:lia.
-        simpl. instantiate (1:= H). instantiate (1:=H0).
-        intros.
-        eapply X14. instantiate (1 := Ht').
-        simpl. lia.
+    (* [type_Lambda] has two typing premises, the codomain's sorting and the
+       body's, so the two-branch solver above does not fit it. *)
+    -- eapply X2; eauto;
+         [ unshelve eapply Hjudg; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia ].
+
+    (* [type_App] takes the domain's and the codomain's sortings as premises in
+       place of the product's, so the strengthened induction hypothesis, which
+       lets the caller crawl under an application, is bounded by the sizes of
+       all three. *)
+    -- eapply X4 with (HA := H) (HB := H0) (Ht := H1); eauto;
+         [ unshelve eapply X14; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia
+         | intros t' T' Ht' Hle;
+           unshelve eapply X14; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia ].
 
     -- match reverse goal with
         H : _ |- _ => eapply H
@@ -1079,28 +1135,40 @@ Lemma typing_ind_env `{cf : checker_flags} :
         PΓ Σ Γ ->
         lift_typing typing Σ Γ (j_vass_s na t s1) ->
         Pj Σ Γ (j_vass_s na t s1) ->
-        Σ ;;; Γ,, vass na t |- b : tSort s2 ->
-        P Σ (Γ,, vass na t) b (tSort s2) -> P Σ Γ (tProd na t b) (tSort (Sort.sort_of_product s1 s2))) ->
+        Σ ;;; Γ,, vass na s1 t |- b : tSort s2 ->
+        P Σ (Γ,, vass na s1 t) b (tSort s2) ->
+        P Σ Γ (tProd na s1 s2 t b) (tSort (Sort.sort_of_product s1 s2))) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname) (t b bty : term),
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname)
+            (t b bty : term) (s1 s2 : sort),
         PΓ Σ Γ ->
-        lift_typing typing Σ Γ (j_vass na t) ->
-        Pj Σ Γ (j_vass na t) ->
-        Σ ;;; Γ,, vass na t |- b : bty -> P Σ (Γ,, vass na t) b bty -> P Σ Γ (tLambda na t b) (tProd na t bty)) ->
+        lift_typing typing Σ Γ (j_vass_s na t s1) ->
+        Pj Σ Γ (j_vass_s na t s1) ->
+        Σ ;;; Γ,, vass na s1 t |- bty : tSort s2 ->
+        P Σ (Γ,, vass na s1 t) bty (tSort s2) ->
+        Σ ;;; Γ,, vass na s1 t |- b : bty ->
+        P Σ (Γ,, vass na s1 t) b bty ->
+        P Σ Γ (tLambda na s1 s2 t bty b) (tProd na s1 s2 t bty)) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname) (b b_ty b' b'_ty : term),
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname)
+            (b b_ty b' b'_ty : term) (s : sort),
         PΓ Σ Γ ->
-        lift_typing typing Σ Γ (j_vdef na b b_ty) ->
-        Pj Σ Γ (j_vdef na b b_ty) ->
-        Σ ;;; Γ,, vdef na b b_ty |- b' : b'_ty ->
-        P Σ (Γ,, vdef na b b_ty) b' b'_ty -> P Σ Γ (tLetIn na b b_ty b') (tLetIn na b b_ty b'_ty)) ->
+        lift_typing typing Σ Γ
+          (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
+        Pj Σ Γ (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
+        Σ ;;; Γ,, vdef na s b b_ty |- b' : b'_ty ->
+        P Σ (Γ,, vdef na s b b_ty) b' b'_ty ->
+        P Σ Γ (tLetIn na s b b_ty b' b'_ty) (b'_ty {0 := b})) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t : term) na A B u s,
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t : term)
+            na A B sA sB u,
         PΓ Σ Γ ->
-        Σ ;;; Γ |- tProd na A B : tSort s -> P Σ Γ (tProd na A B) (tSort s) ->
-        Σ ;;; Γ |- t : tProd na A B -> P Σ Γ t (tProd na A B) ->
+        Σ ;;; Γ |- A : tSort sA -> P Σ Γ A (tSort sA) ->
+        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        P Σ (Γ ,, vass na sA A) B (tSort sB) ->
+        Σ ;;; Γ |- t : tProd na sA sB A B -> P Σ Γ t (tProd na sA sB A B) ->
         Σ ;;; Γ |- u : A -> P Σ Γ u A ->
-        P Σ Γ (tApp t u) (B{0 := u})) ->
+        P Σ Γ (tApp na sA sB A B t u) (B{0 := u})) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) cst u (decl : constant_body),
         on_global_env Pj Σ.1 ->
@@ -1139,12 +1207,12 @@ Lemma typing_ind_env `{cf : checker_flags} :
       PΓ Σ (Γ ,,, predctx) ->
       is_allowed_elimination idecl.(ind_kelim) ps ->
       isSortRel ps ci.(ci_relevance) ->
-      ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
+      ctx_inst (Prop_conj typing P Σ) Γ (map aa_arg (p.(pparams) ++ indices))
         (List.rev (subst_instance p.(puinst) (mdecl.(ind_params) ,,, idecl.(ind_indices) : context))) ->
       Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
       P Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
       isCoFinite mdecl.(ind_finite) = false ->
-      let ptm := it_mkLambda_or_LetIn predctx p.(preturn) in
+      let ptm := case_motive predctx p in
       wf_branches idecl brs ->
       All2i (fun i cdecl br =>
         (eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl)) ×
@@ -1154,7 +1222,8 @@ Lemma typing_ind_env `{cf : checker_flags} :
           Prop_conj typing P Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps))) 0 idecl.(ind_ctors) brs ->
       idecl.(ind_projs) = [] ->
       p.(pindices) = indices ->
-      P Σ Γ (tCase ci p c brs) (mkApps ptm (indices ++ [c]))) ->
+      p.(psort) = ps ->
+      P Σ Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
           mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
@@ -1162,11 +1231,15 @@ Lemma typing_ind_env `{cf : checker_flags} :
         Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
         P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
         #|args| = ind_npars mdecl ->
-        Σ ;;; Γ |- subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)) : tSort s ->
-        P Σ Γ (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type))) (tSort s) ->
-        P Σ Γ (tProj p c) (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type)))) ->
+        Σ ;;; Γ |- subst0 (c :: List.rev (map aa_arg args))
+                     (subst_instance u pdecl.(proj_type)) : tSort s ->
+        P Σ Γ (subst0 (c :: List.rev (map aa_arg args))
+                 (subst_instance u pdecl.(proj_type))) (tSort s) ->
+        P Σ Γ (tProj p u args s c)
+              (subst0 (c :: List.rev (map aa_arg args))
+                 (subst_instance u pdecl.(proj_type)))) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : list (def term)) (n : nat) decl,
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
         let types := fix_context mfix in
         fix_guard Σ Γ mfix ->
         nth_error mfix n = Some decl ->
@@ -1178,7 +1251,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
         wf_fixpoint Σ mfix ->
         P Σ Γ (tFix mfix n) decl.(dtype)) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : list (def term)) (n : nat) decl,
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
         let types := fix_context mfix in
         cofix_guard Σ Γ mfix ->
         nth_error mfix n = Some decl ->
