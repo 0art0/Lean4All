@@ -726,11 +726,23 @@ Lemma term_closedn_list_ind :
     (forall k (i : ident), P k (tVar i)) ->
     (forall k (n : nat) (l : list term), All (P k) l -> P k (tEvar n l)) ->
     (forall k s, P k (tSort s)) ->
-    (forall k (n : aname) (t : term), P k t -> forall t0 : term, P (S k) t0 -> P k (tProd n t t0)) ->
-    (forall k (n : aname) (t : term), P k t -> forall t0 : term, P (S k)  t0 -> P k (tLambda n t t0)) ->
-    (forall k (n : aname) (t : term),
-        P k t -> forall t0 : term, P k t0 -> forall t1 : term, P (S k) t1 -> P k (tLetIn n t t0 t1)) ->
-    (forall k (t u : term), P k t -> P k u -> P k (tApp t u)) ->
+    (* Every annotated node puts exactly one field under its binder, so the
+       depth [S k] reaches the codomain of a product, the codomain and the body
+       of a lambda, the body and the body's type of a let, and the codomain an
+       application records. *)
+    (forall k (na : aname) (sA sB : sort) (A : term), P k A ->
+        forall B : term, P (S k) B -> P k (tProd na sA sB A B)) ->
+    (forall k (na : aname) (sA sB : sort) (A : term), P k A ->
+        forall B : term, P (S k) B ->
+        forall t : term, P (S k) t -> P k (tLambda na sA sB A B t)) ->
+    (forall k (na : aname) (sB : sort) (b : term), P k b ->
+        forall B : term, P k B ->
+        forall t : term, P (S k) t ->
+        forall T : term, P (S k) T -> P k (tLetIn na sB b B t T)) ->
+    (forall k (na : aname) (sA sB : sort) (A : term), P k A ->
+        forall B : term, P (S k) B ->
+        forall t : term, P k t ->
+        forall u : term, P k u -> P k (tApp na sA sB A B t u)) ->
     (forall k s (u : Instance.t), P  k (tConst s u)) ->
     (forall k (i : inductive) (u : Instance.t), P k (tInd i u)) ->
     (forall k (i : inductive) (n : nat) (u : Instance.t), P k (tConstruct i n u)) ->
@@ -738,9 +750,11 @@ Lemma term_closedn_list_ind :
         tCasePredProp_k P k p ->
         forall t0 : term, P k t0 -> forall l : list (branch term),
         tCaseBrsProp_k P p k l -> P k (tCase ci p t0 l)) ->
-    (forall k (s : projection) (t : term), P k t -> P k (tProj s t)) ->
-    (forall k (m : mfixpoint term) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tFix m n)) ->
-    (forall k (m : mfixpoint term) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tCoFix m n)) ->
+    (forall k (s : projection) (u : Instance.t) (pars : list app_annot)
+        (sp : sort) (t : term),
+        All (on_annot_k P k) pars -> P k t -> P k (tProj s u pars sp t)) ->
+    (forall k (m : mfixpoint) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tFix m n)) ->
+    (forall k (m : mfixpoint) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tCoFix m n)) ->
     (forall k p, tPrimProp (P k) p -> P k (tPrim p)) ->
     forall k (t : term), closedn k t -> P k t.
 Proof.

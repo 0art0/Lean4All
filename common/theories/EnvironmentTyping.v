@@ -1335,63 +1335,75 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | _ => 0
       end.
 
-    Definition mdecl_at_i mdecl i (Γ:context) k : Prop :=
-      #|Γ| <= k /\ k < #|Γ| + #|mdecl.(ind_bodies)| /\
-       nth_error (List.rev mdecl.(ind_bodies)) (k - #|Γ|) = Some i.
+    (** The universe instance a declaration stores its own terms at.  A use of
+        the block instantiates it with [subst_instance]. *)
+    Definition abstract_ind_instance mdecl :=
+      Instance.of_level_instance (abstract_instance mdecl.(ind_universes)).
 
-    Reserved Notation " mdecl ;;; Γ |arg+> t " (at level 50, Γ, t at next level).
+    (** An occurrence of the block being declared, as a fully applied [tInd]
+        node.  It names the block, so positivity matches on the name and the
+        body index where it used to match on a de Bruijn index into a context of
+        arities.  The universe instance is the block's own: a recursive
+        occurrence is the SAME inductive, not another instance of it. *)
+    Definition mdecl_at_i kn mdecl idecl (ind : inductive) : Prop :=
+      ind.(inductive_mind) = kn /\
+      nth_error mdecl.(ind_bodies) ind.(inductive_ind) = Some idecl.
+
+    (** A term of the constructor's telescope in which the block does not occur
+        at all: closed in [Γ], and free of any [tInd] or [tConstruct] of [kn].
+        The two halves used to be one, since a reference to the block was a
+        variable above [#|Γ|]. *)
+    Definition no_block_occ kn (Γ : context) t := closedn #|Γ| t && no_ind_occ kn t.
+
+    (** The two relations below used to be written with a notation each.  The
+        notations are gone because the block's name is an argument now, and a
+        notation that takes it reads either a comma or a bar next to a term,
+        which the parser already uses for pairs and for other notations. *)
     Abbreviation subst0 t := (subst t 0).
     Set Warnings "-postfix-notation-not-level-1".
     Notation "M { j := N }" := (subst [N] j M) (at level 10, right associativity).
 
-    Inductive positive_cstr_arg mdecl Γ : term -> Type :=
+    Inductive positive_cstr_arg kn mdecl Γ : term -> Type :=
     | pos_arg_closed ty :
-      closedn #|Γ| ty ->
-      mdecl ;;; Γ |arg+> ty
+      no_block_occ kn Γ ty ->
+      positive_cstr_arg kn mdecl Γ ty
 
-    | pos_arg_concl l k i :
+    | pos_arg_concl l ind idecl :
       (** Mutual inductive references in the conclusion are ok *)
-      #|l| = ind_realargs i -> All (test_annot_k closedn #|Γ|) l ->
-      mdecl_at_i mdecl i Γ k ->
-      mdecl ;;; Γ |arg+> mkApps (tRel k) l
+      #|l| = ind_realargs idecl -> All (no_block_occ kn Γ) l ->
+      mdecl_at_i kn mdecl idecl ind ->
+      positive_cstr_arg kn mdecl Γ (tInd ind (abstract_ind_instance mdecl) l)
 
     | pos_arg_let na s b ty ty' T :
-      mdecl ;;; Γ |arg+> ty' {0 := b} ->
-      mdecl ;;; Γ |arg+> tLetIn na s b ty ty' T
+      positive_cstr_arg kn mdecl Γ (ty' {0 := b}) ->
+      positive_cstr_arg kn mdecl Γ (tLetIn na s b ty ty' T)
 
     | pos_arg_ass na sA sB ty ty' :
-      closedn #|Γ| ty ->
-      mdecl ;;; (vass na sA ty :: Γ) |arg+> ty' ->
-      mdecl ;;; Γ |arg+> tProd na sA sB ty ty'
+      no_block_occ kn Γ ty ->
+      positive_cstr_arg kn mdecl (vass na sA ty :: Γ) ty' ->
+      positive_cstr_arg kn mdecl Γ (tProd na sA sB ty ty').
 
-  where " mdecl ;;; Γ |arg+> t " := (positive_cstr_arg mdecl Γ t) : type_scope.
-
-    (** A constructor type [t] is positive w.r.t. an inductive block [mdecl]
-      and inductive [i] when it's zeta normal-form is of the shape Π Δ. concl and:
+    (** A constructor type [t] is positive w.r.t. an inductive block [kn],
+      [mdecl] and inductive [i] when it's zeta normal-form is of the shape
+      Π Δ. concl and:
         - All of the arguments in Δ are positive.
-        - The conclusion is of the shape [mkApps (tRel k) indices]
-          where [k] refers to the current inductive [i] and [indices] does not mention
-          any of the inductive types in the block. I.e. [indices] are closed terms
-          in [params ,,, args]. *)
+        - The conclusion is the [i]-th inductive of [kn], fully applied to
+          [indices] which do not mention any of the inductive types in the
+          block. I.e. [indices] are closed terms in [params ,,, args]. *)
 
-    Reserved Notation " mdecl @ i ;;; Γ |+> t " (at level 50, i, Γ, t at next level).
-
-
-    Inductive positive_cstr mdecl i Γ : term -> Type :=
-    | pos_concl l (headrel := (#|mdecl.(ind_bodies)| - S i + #|Γ|)%nat) :
-      All (test_annot_k closedn #|Γ|) l ->
-      mdecl @ i ;;; Γ |+> mkApps (tRel headrel) l
+    Inductive positive_cstr kn mdecl i Γ : term -> Type :=
+    | pos_concl l :
+      All (no_block_occ kn Γ) l ->
+      positive_cstr kn mdecl i Γ (tInd (mkInd kn i) (abstract_ind_instance mdecl) l)
 
     | pos_let na s b ty ty' T :
-      mdecl @ i ;;; Γ |+> ty' {0 := b} ->
-      mdecl @ i ;;; Γ |+> tLetIn na s b ty ty' T
+      positive_cstr kn mdecl i Γ (ty' {0 := b}) ->
+      positive_cstr kn mdecl i Γ (tLetIn na s b ty ty' T)
 
     | pos_ass na sA sB ty ty' :
-      mdecl ;;; Γ |arg+> ty ->
-      mdecl @ i ;;; (vass na sA ty :: Γ) |+> ty' ->
-      mdecl @ i ;;; Γ |+> tProd na sA sB ty ty'
-
-    where " mdecl @ i ;;; Γ |+> t " := (positive_cstr mdecl i Γ t) : type_scope.
+      positive_cstr_arg kn mdecl Γ ty ->
+      positive_cstr kn mdecl i (vass na sA ty :: Γ) ty' ->
+      positive_cstr kn mdecl i Γ (tProd na sA sB ty ty').
 
     Definition lift_level n l :=
       match l with
@@ -1424,29 +1436,23 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         of arguments and conversion of the lists of indices instanciated with [u] and
         [u'] where [u `v` u']. *)
 
-    Definition ind_arities mdecl := arities_context (ind_bodies mdecl).
+    (* Constructor conclusion shape: the inductive of the block this
+       constructor belongs to, FULLY APPLIED to variables for the (non-let)
+       parameters followed by the indices.
 
-    (* Conclusion head: reference to the current inductive in the block *)
-    Definition cstr_concl_head mdecl i cdecl :=
-      tRel (#|mdecl.(ind_bodies)| - S i + #|mdecl.(ind_params)| + #|cstr_args cdecl|).
+       The inductive is NAMED rather than taken as a variable of a context of
+       arities: a fully applied [tInd] carries its arguments, so it cannot be
+       obtained by substituting a head into an application spine, which is what
+       [inds] used to do.  The arguments are plain terms for the same reason the
+       node's are: the declaration supplies the telescope they run along.  The
+       instance is the block's abstract one, so that [subst_instance] turns the
+       stored type into the type a use of the constructor has. *)
+    Definition cstr_concl kn mdecl i cdecl :=
+      tInd (mkInd kn i) (abstract_ind_instance mdecl)
+        (to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|
+         ++ cstr_indices cdecl).
 
-    (* Constructor conclusion shape: the inductives type applied to variables for
-       the (non-let) parameters
-       followed by the indices *)
-    (* The spine's annotations are COMPUTED from the inductive's own
-       telescope: [to_extended_list_k] and [cstr_indices] are plain terms, and
-       [app_spine] reads each node's product off [ind_params ,,, ind_indices],
-       which [ind_arity_eq] says is the telescope of [ind_type].  The
-       telescope needs no lifting into the constructor's context because an
-       arity is typed in the empty context. *)
-    Definition cstr_concl mdecl i idecl cdecl :=
-      (mkApps (cstr_concl_head mdecl i cdecl)
-        (app_spine (mdecl.(ind_params) ,,, idecl.(ind_indices))
-           (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort))
-           (to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|
-            ++ cstr_indices cdecl))).
-
-    Record on_constructor Σ mdecl i idecl ind_indices cdecl cunivs := {
+    Record on_constructor Σ kn mdecl i idecl ind_indices cdecl cunivs := {
       (* cdecl.1 fresh ?? *)
       cstr_args_length : context_assumptions (cstr_args cdecl) = cstr_arity cdecl;
 
@@ -1454,34 +1460,42 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
        it_mkProd_or_LetIn mdecl.(ind_params)
          (it_sort_of_prod (cstr_args cdecl) idecl.(ind_sort))
         (it_mkProd_or_LetIn (cstr_args cdecl) idecl.(ind_sort)
-          (cstr_concl mdecl i idecl cdecl));
+          (cstr_concl kn mdecl i cdecl));
       (* The type of the constructor canonically has this shape: parameters, real
         arguments ending with a reference to the inductive applied to the
         (non-lets) parameters and arguments *)
 
-      on_ctype : on_type_rel Σ (arities_context mdecl.(ind_bodies)) (cstr_type cdecl) idecl.(ind_relevance);
+      (* The constructor's type, its arguments and its indices are typed in the
+         environment extended with the block's ARITIES, and in a context that
+         holds the parameters alone.  A reference to the block is a [tInd] node
+         naming it, so there is nothing for a context of arities to bind; the
+         extension is what makes the lookup of that node succeed, and dropping
+         the constructors from it is what keeps a constructor's type from
+         speaking about a constructor of the same block. *)
+      on_ctype : on_type_rel (arities_env Σ kn mdecl) [] (cstr_type cdecl) idecl.(ind_relevance);
       on_cargs :
-        sorts_local_ctx Σ (arities_context mdecl.(ind_bodies) ,,, mdecl.(ind_params))
+        sorts_local_ctx (arities_env Σ kn mdecl) mdecl.(ind_params)
                       cdecl.(cstr_args) cunivs;
       on_cindices :
-        ctx_inst (fun Γ t T => P Σ Γ (TermTyp t T)) (arities_context mdecl.(ind_bodies) ,,, mdecl.(ind_params) ,,, cdecl.(cstr_args))
+        ctx_inst (fun Γ t T => P (arities_env Σ kn mdecl) Γ (TermTyp t T))
+                      (mdecl.(ind_params) ,,, cdecl.(cstr_args))
                       cdecl.(cstr_indices)
                       (List.rev (lift_context #|cdecl.(cstr_args)| 0 ind_indices));
 
       on_ctype_positive : (* The constructor type is positive *)
-        positive_cstr mdecl i [] (cstr_type cdecl);
+        positive_cstr kn mdecl i [] (cstr_type cdecl);
 
       on_lets_in_type : True
     }.
 
-    Arguments on_ctype {Σ mdecl i idecl ind_indices cdecl cunivs}.
-    Arguments on_cargs {Σ mdecl i idecl ind_indices cdecl cunivs}.
-    Arguments on_cindices {Σ mdecl i idecl ind_indices cdecl cunivs}.
-    Arguments cstr_args_length {Σ mdecl i idecl ind_indices cdecl cunivs}.
-    Arguments cstr_eq {Σ mdecl i idecl ind_indices cdecl cunivs}.
+    Arguments on_ctype {Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+    Arguments on_cargs {Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+    Arguments on_cindices {Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+    Arguments cstr_args_length {Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+    Arguments cstr_eq {Σ kn mdecl i idecl ind_indices cdecl cunivs}.
 
-    Definition on_constructors Σ mdecl i idecl ind_indices :=
-      All2 (on_constructor Σ mdecl i idecl ind_indices).
+    Definition on_constructors Σ kn mdecl i idecl ind_indices :=
+      All2 (on_constructor Σ kn mdecl i idecl ind_indices).
 
     (** Projection types correspond to non-let constructor arguments. *)
 
@@ -1489,22 +1503,23 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       { on_proj_name : (* All projections are be named after a constructor argument. *)
           binder_name (decl_name decl) = nNamed p.(proj_name);
         on_proj_type :
-          (** The stored projection type already has the references to the inductive
-              type substituted along with the previous arguments replaced by projections. *)
-          let u := abstract_instance mdecl.(ind_universes) in
+          (** The stored projection type already has the previous arguments
+              replaced by projections.  Nothing substitutes the block's
+              inductives away any more: a constructor argument names them, and
+              a record's own type cannot occur in the type of one of its fields,
+              so the names left are of other blocks. *)
+          let u := abstract_ind_instance mdecl in
           let ind := {| inductive_mind := mind; inductive_ind := i |} in
           (* [proj_type] lives in [record value, ind_params], so the record
              value is [tRel 0] and the parameters are [tRel 1 .. tRel npars].
              An annotated [tProj] records the instance and the parameters of
-             the scrutinee's type, which are exactly those; the annotations of
-             that spine are read off the inductive's own telescope. *)
-          let params := app_spine (mdecl.(ind_params) ,,, idecl.(ind_indices))
-                          (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort))
-                          (to_extended_list_k mdecl.(ind_params) 1) in
-          p.(proj_type) = subst (inds mind (Instance.of_level_instance u) mdecl.(ind_bodies)) (S (ind_npars mdecl))
-            (subst (projs ind mdecl.(ind_npars) (Instance.of_level_instance u)
+             the scrutinee's type, which are exactly those; they are the
+             arguments of the fully applied [tInd] that type is. *)
+          let params := to_extended_list_k mdecl.(ind_params) 1 in
+          p.(proj_type) =
+            subst (projs ind mdecl.(ind_npars) u
                       params (map proj_sort idecl.(ind_projs)) k) 0
-              (lift 1 k (decl_type decl)));
+              (lift 1 k (decl_type decl));
         on_proj_relevance : p.(proj_relevance) = decl.(decl_name).(binder_relevance) }.
 
     Definition on_projection mdecl idecl mind i cdecl (k : nat) (p : projection_body) :=
@@ -1577,7 +1592,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                                 (it_mkProd_or_LetIn idecl.(ind_indices)
                                    (Sort.super idecl.(ind_sort)) (tSort idecl.(ind_sort)));
       (* The sort recorded for the arity is the one the two folds above
-         compute, which is what [arities_context] reads. *)
+         compute. *)
       ind_type_sort_eq : idecl.(ind_type_sort)
                       = it_sort_of_prod mdecl.(ind_params)
                           (it_sort_of_prod idecl.(ind_indices) (Sort.super idecl.(ind_sort)));
@@ -1590,7 +1605,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
         (** Constructors are well-typed *)
         onConstructors :
-          on_constructors Σ mdecl i idecl idecl.(ind_indices) idecl.(ind_ctors) ind_cunivs;
+          on_constructors Σ mind mdecl i idecl idecl.(ind_indices) idecl.(ind_ctors) ind_cunivs;
 
         (** Projections, if any, are well-typed *)
         onProjections :
@@ -1713,12 +1728,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   End GlobalMaps.
 
-  Arguments cstr_args_length {P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments cstr_eq {P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype {P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cargs {P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cindices {P Σ mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_positive {P Σ mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_args_length {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_eq {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cargs {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cindices {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype_positive {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
 
   Arguments ind_arity_eq {P Σ mind mdecl i idecl}.
   Arguments ind_type_sort_eq {P Σ mind mdecl i idecl}.
@@ -1805,15 +1820,22 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Qed.
 
 
+  (** A constructor's type, arguments and indices are typed in the environment
+      extended with its block's arities, so an implication between predicates
+      has to be available there as well.  The extension is the same on both
+      sides: [arities_env] only prepends one declaration, and it is the
+      declaration the two environments are being compared at. *)
   Lemma on_global_decl_impl_full P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
+    (forall mdecl Γ j, d = InductiveDecl mdecl ->
+      P1 (arities_env Σ kn mdecl) Γ j -> P2 (arities_env Σ' kn mdecl) Γ j) ->
     (forall u, wf_sort Σ u -> wf_sort Σ' u) ->
     (forall l s, @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
     @on_global_decl P1 Σ kn d -> @on_global_decl P2 Σ' kn d.
   Proof.
-    intros XP Xu Xc Xv.
+    intros XP XPar Xu Xc Xv.
     destruct d; simpl.
     - apply XP => //.
     - revert Xv.  intros [onI onP onNP].
@@ -1828,11 +1850,11 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + pose proof X.(onConstructors) as X1.
         apply All2_impl with (1 := X1).
         intros ? ? [? ? ? ?]; unshelve econstructor; eauto.
-        * apply XP; eauto.
+        * apply XPar; eauto.
         * eapply sorts_local_ctx_impl with (1 := on_cargs0).
-          intros; apply XP => //.
+          intros; apply XPar => //.
         * eapply ctx_inst_impl with (1 := on_cindices0).
-          intros; apply XP => //.
+          intros; apply XPar => //.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct Sort.to_family; auto.
@@ -1843,23 +1865,59 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (forall Γ j,
       @on_global_env P Σ.1 ->
       P Σ Γ j -> Q Σ Γ j) ->
+    (forall mdecl Γ j, d = InductiveDecl mdecl ->
+      @on_global_env P Σ.1 ->
+      P (arities_env Σ kn mdecl) Γ j -> Q (arities_env Σ kn mdecl) Γ j) ->
     @on_global_env P Σ.1 ->
     @on_global_decl P Σ kn d -> @on_global_decl Q Σ kn d.
   Proof.
     destruct Σ as [Σ u]. cbn.
-    intros ?? H. 
-    eapply on_global_decl_impl_full => //. 4: eauto. all: eauto. 
+    intros ??? H.
+    eapply on_global_decl_impl_full => //. 5: eauto. all: eauto.
   Qed.
 
   Lemma on_global_decl_impl_simple P Q Σ kn d :
     (forall Γ j, on_global_env P Σ.1 -> P Σ Γ j -> Q Σ Γ j) ->
+    (forall mdecl Γ j, d = InductiveDecl mdecl -> on_global_env P Σ.1 ->
+      P (arities_env Σ kn mdecl) Γ j -> Q (arities_env Σ kn mdecl) Γ j) ->
     on_global_env P Σ.1 ->
     on_global_decl P Σ kn d -> on_global_decl Q Σ kn d.
   Proof.
-    intro X.
+    intros X Xar.
     apply on_global_decl_impl_only_config; tas.
   Qed.
 
+
+  Local Lemma Alli_map_gen {A B} {R : nat -> B -> Type} (f : A -> B) k l :
+    Alli (fun n a => R n (f a)) k l -> Alli R k (map f l).
+  Proof. induction 1; constructor; auto. Qed.
+
+  (** Stripping a block down to its arities preserves well-formedness, and
+      transports it to another predicate at the same time, because the fields a
+      stripped block has left speak about the arities alone: they are typed in
+      the environment the block is declared in, and not in the extension of it
+      the block's constructors are typed in.  That is what makes the
+      environment a constructor is typed in well-formed, and so what keeps the
+      well-formedness of a global environment from depending on itself. *)
+  Lemma on_global_decl_arities_decl P Q Σ kn mdecl :
+    (forall Γ j, P Σ Γ j -> Q Σ Γ j) ->
+    @on_global_decl P Σ kn (InductiveDecl mdecl) ->
+    @on_global_decl Q Σ kn (InductiveDecl (arities_decl mdecl)).
+  Proof.
+    intros XP [onI onP onNP]. constructor; cbn.
+    - apply Alli_map_gen. eapply Alli_impl; tea => n idecl X.
+      refine {| ind_cunivs := [] |}.
+      + exact X.(ind_arity_eq).
+      + exact X.(ind_type_sort_eq).
+      + apply XP. exact X.(onArity).
+      + constructor.
+      + exact I.
+      + rw /check_ind_sorts /=.
+        destruct Sort.to_family => /=; [destruct ind_kelim => //|constructor].
+      + apply (ind_relevance_compat X).
+    - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
+    - exact onNP.
+  Qed.
 
   Lemma on_global_env_impl_config P Q :
     (forall Σ Γ j,
@@ -1873,9 +1931,21 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     induction g; intros; auto. constructor; auto.
     depelim IH. specialize (IHg cu IH). constructor; auto.
     destruct o. constructor; auto.
-    eapply @on_global_decl_impl_only_config with (3 := on_global_decl_d0).
+    eapply @on_global_decl_impl_only_config with (4 := on_global_decl_d0).
     { intros. eapply X; [tea| split; tea |tea]. }
-    split; eauto.
+    2: split; eauto.
+    (* The constructors of the block are typed in the environment extended with
+       its arities, which is well-formed for both predicates: the arities are
+       typed in the environment the block is declared in, so the stripped
+       declaration transports from [P] to [Q] on its own. *)
+    intros mdecl Γ j -> wfP hP.
+    eapply X; [..|exact hP].
+    all: rw /arities_env /on_global_env /=; split; auto.
+    all: constructor; auto.
+    all: constructor; cbn; auto.
+    - eapply on_global_decl_arities_decl; [|exact on_global_decl_d0]. auto.
+    - eapply on_global_decl_arities_decl; [|exact on_global_decl_d0].
+      intros Γ' j' h. eapply X; [split; tea|split; tea|exact h].
   Qed.
 
   Lemma on_global_env_impl P Q :
@@ -1993,8 +2063,22 @@ Module DeclarationTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E)
     specialize (IHg cu IH wfΣ).
     constructor; auto.
     destruct o. constructor; auto.
-    eapply @on_global_decl_impl_only_config with (3 := on_global_decl_d0) => //.
+    eapply @on_global_decl_impl_only_config with (4 := on_global_decl_d0) => //.
     { intros. eapply X; cycle -1; tea; split; tea. }
+    (* The environment a constructor is typed in is the one extended with the
+       block's arities, and it is well-formed for the three predicates: the
+       arities themselves are typed in the environment the block is declared
+       in. *)
+    intros mdecl Γ j -> wfP hP.
+    pose proof (ond := on_global_decl_d _ _ _ _ _ _ o0).
+    eapply X; [..|exact hP].
+    all: rw /arities_env /on_global_env /=; split; auto.
+    all: constructor; auto.
+    all: constructor; cbn; auto.
+    - eapply on_global_decl_arities_decl; [|exact ond]. auto.
+    - eapply on_global_decl_arities_decl; [|exact on_global_decl_d0]. auto.
+    - eapply on_global_decl_arities_decl; [|exact on_global_decl_d0].
+      intros Γ' j' h. eapply X; [split; tea|split; tea|split; tea|exact h].
   Qed.
 
   Lemma on_wf_global_env_impl `{checker_flags} {Σ : global_env} {wfΣ : on_global_env (lift_typing typing) Σ} P Q :

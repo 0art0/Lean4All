@@ -322,6 +322,86 @@ repairs, among them `declared_inductive_closed_type`, which now meets the
 using it and no longer do, and `PCUICGuardCondition.v` dropped the one axiom
 that mentions `red1`.
 
+### Fully applied inductive types and constructors, 2026-09-25
+
+A second syntax change lands on top of the annotation, and it interrupts the
+file-by-file port above rather than following it: `tInd ind u args` and
+`tConstruct ind n u args` carry their arguments. An inductive type carries its
+parameters and its indices, a constructor carries the parameters and its own
+arguments, and the typing rules require the argument list to fill the telescope
+the declaration gives, so nothing applies either node any further.
+
+The arguments are PLAIN terms. The annotation of a `tApp` exists because the
+product that node walks through is not a function of the head and the argument;
+the telescope a saturated node walks is a function of the node, since the
+declaration supplies it, so uniqueness of typing holds with no annotation on
+these arguments. That removes the annotation from the predicate's `pparams` and
+`pindices` and from the parameters of `tProj` as well, since the scrutinee's type
+is a `tInd` node rather than a `mkApps` of a spine.
+
+What this costs is the representation of a block inside its own constructor
+types. `inds` built a substitution of `tInd` nodes for the variables of
+`arities_context`, and no substitution can build a saturated node, so a
+constructor type NAMES its block at the block's abstract instance, `cstr_type`
+is closed, `type_of_constructor` is a universe substitution alone, and
+`arities_context` and `inds` are deleted. A constructor is then typed in
+`arities_env Σ kn mdecl`, the environment extended with the block's arities and
+with its constructors and projections removed, which is what Lean's kernel does
+and what keeps the well-formedness of a global environment from depending on
+itself. Positivity is restated over named occurrences with a new signature
+test, `no_ind_occ`. All of this is recorded, with what forces each piece, in
+[`TO_REVIEW.md`](TO_REVIEW.md), together with the one obligation it leaves: a
+weakening from the arities-extended environment to the full one, which the
+weakening layer has to gain before `PCUICValidityCtor.v` can use `on_ctype`.
+
+The state of this second pass: all 25 files of `common` compile, and so does
+`PCUICAst.v`, whose traversals now descend into the arguments of the two nodes
+and which defines `no_ind_occ`. Everything downstream of it is to be re-ported,
+starting where the first pass started, with `PCUICAstUtils.v` and
+`Syntax/PCUICCases.v`; the files the first pass had already finished need a
+second visit, and the rules that read the two nodes, `type_Ind`,
+`type_Construct`, `cumul_Ind`, `cumul_Construct`, iota and the `compare_term`
+cases, are where the substance of it is.
+
+### Endpoint typing by a direct induction
+
+Once the port reaches it, `Conversion/PCUICCumulTyping.v` should be rewritten.
+Today `cumul_typing` is proved by a well-founded induction on
+`cumul_size`, through `GapsBelow`, and it consumes four inputs that come from
+normalization: type constructor injectivity (`hInj`), let-freeness of the
+inductive and constructor telescopes, sort coherence and the parameter
+subslet. With the annotated syntax most of that is no longer needed, because
+every congruence now carries the premises of the corresponding `type_*` rule,
+so each case of a plain induction on `cumulSpec0` builds the two endpoint
+typings out of the premises it already has: `cumul_App` carries the sortings
+of the domain and of the codomain, `cumul_Lambda` and `cumul_LetIn` carry the
+sorting of the codomain and of the let's body type, `cumul_beta` and
+`cumul_zeta` carry all four premises of the redex's typing, and the eta rules
+and `cumul_PI` carry both endpoints outright. `typing_cumulSpec0_ind` of
+`PCUICCumulSize.v` is the principle to run it on, since `type_Cumul` and the
+typing premises of conversion are what make the two relations mutual.
+
+What the annotation does NOT give for free is the typing of an iota or a
+projection REDUCT. There the rule hands over the typing of the scrutinee
+`mkApps (tConstruct ci c u) args`, and the reduct needs a substitution along
+the constructor's declared telescope. Inverting the scrutinee's typing now
+returns the annotations of its own spine, one `A_i` and `B_i` per node,
+without an existential; but relating those to the declared telescope still
+means splitting a conversion between two products, which is injectivity. The
+annotated way out is to SATURATE the two rules: give `cumul_iota_rel` and
+`cumul_proj` a premise that walks the constructor's argument spine along the
+constructor's telescope, exactly as `case_side_conditions` already carries a
+`ctx_inst` for the parameters and the indices of the predicate. That premise
+is what `type_Case` would need anyway to state the same fact about a
+scrutinee, and it is the one place where the criterion for the annotation (a
+node carries what its rule speaks about) has not yet been applied to a
+reduction rule.
+
+If that works, `PCUICBoundedEndpoint.v`, `PCUICBoundedIota.v`,
+`PCUICBoundedProj.v` and the injectivity input of `cumul_typing` all leave the
+dependency graph of Property 1, which is a large part of what the port would
+otherwise have to carry.
+
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not
 given but computed by `app_spine` from the telescope the head's type presents,

@@ -75,13 +75,14 @@ Definition test_annot_ku {term} (fs : nat -> sort -> bool) (f : nat -> term -> b
   && f k a.(aa_dom) && f k a.(aa_cod) && f k a.(aa_arg).
 
 Record predicate {term} := mk_predicate {
-  pparams : list (app_annot_ term); (* The parameters, as a spine *)
-  pindices : list (app_annot_ term);
+  pparams : list term; (* The parameters of the scrutinee's type *)
+  pindices : list term;
     (* The indices of the scrutinee's type.  They are part of the syntax, as
        for Lean's recursors, so that reduction can read them off the term
-       instead of a typing derivation.  Both spines are annotated because the
-       scrutinee is typed at [mkApps (tInd ci.(ci_ind) puinst) (pparams ++
-       pindices)], and [mkApps] takes annotated arguments. *)
+       instead of a typing derivation.  Both lists are plain terms: the
+       scrutinee is typed at [tInd ci.(ci_ind) puinst (pparams ++ pindices)],
+       a FULLY APPLIED inductive type, whose arguments carry no annotation
+       because the declaration supplies the telescope they run along. *)
   psort : sort;
     (* The sort of [preturn].  [type_Case] speaks about it, so the node
        carries it. *)
@@ -99,24 +100,24 @@ Section map_predicate.
   Context {term term' : Type}.
   Context (uf : Instance.t -> Instance.t).
   Context (sortf : sort -> sort).
-  Context (annotf : app_annot_ term -> app_annot_ term').
+  Context (paramf : term -> term').
   Context (preturnf : term -> term').
   Context (pcontextf : list (context_decl sort term) -> list (context_decl sort term')).
 
   Definition map_predicate (p : predicate term) :=
-    {| pparams := map annotf p.(pparams);
-        pindices := map annotf p.(pindices);
+    {| pparams := map paramf p.(pparams);
+        pindices := map paramf p.(pindices);
         psort := sortf p.(psort);
         puinst := uf p.(puinst);
         pcontext := pcontextf p.(pcontext);
         preturn := preturnf p.(preturn) |}.
 
   Lemma map_pparams (p : predicate term) :
-    map annotf (pparams p) = pparams (map_predicate p).
+    map paramf (pparams p) = pparams (map_predicate p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_pindices (p : predicate term) :
-    map annotf (pindices p) = pindices (map_predicate p).
+    map paramf (pindices p) = pindices (map_predicate p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_preturn (p : predicate term) :
@@ -141,19 +142,19 @@ Section map_predicate_k.
   Context (f : nat -> term -> term).
 
   Definition map_predicate_k k (p : predicate term) :=
-    {| pparams := map (map_annot_k f k) p.(pparams);
-        pindices := map (map_annot_k f k) p.(pindices);
+    {| pparams := map (f k) p.(pparams);
+        pindices := map (f k) p.(pindices);
         psort := p.(psort);
         puinst := uf p.(puinst);
         pcontext := p.(pcontext);
         preturn := f (#|p.(pcontext)| + k) p.(preturn) |}.
 
   Lemma map_k_pparams k (p : predicate term) :
-    map (map_annot_k f k) (pparams p) = pparams (map_predicate_k k p).
+    map (f k) (pparams p) = pparams (map_predicate_k k p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_k_pindices k (p : predicate term) :
-    map (map_annot_k f k) (pindices p) = pindices (map_predicate_k k p).
+    map (f k) (pindices p) = pindices (map_predicate_k k p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_k_preturn k (p : predicate term) :
@@ -171,15 +172,15 @@ Section map_predicate_k.
   Definition test_predicate (instp : Instance.t -> bool) (p : term -> bool)
     (pred : predicate term) :=
     instp pred.(puinst)
-    && forallb (test_annot_k (fun _ => p) 0) pred.(pparams)
-    && forallb (test_annot_k (fun _ => p) 0) pred.(pindices) &&
+    && forallb p pred.(pparams)
+    && forallb p pred.(pindices) &&
     test_context p pred.(pcontext) && p pred.(preturn).
 
   Definition test_predicate_k (instp : Instance.t -> bool)
     (p : nat -> term -> bool) k (pred : predicate term) :=
     instp pred.(puinst)
-    && forallb (test_annot_k p k) pred.(pparams)
-    && forallb (test_annot_k p k) pred.(pindices) &&
+    && forallb (p k) pred.(pparams)
+    && forallb (p k) pred.(pindices) &&
     test_context_k p #|pred.(pparams)| pred.(pcontext) &&
     p (#|pred.(pcontext)| + k) pred.(preturn).
 
@@ -187,8 +188,8 @@ Section map_predicate_k.
     (sortp : nat -> sort -> bool)
     (p : nat -> term -> bool) k (pred : predicate term) :=
     instp k pred.(puinst) && sortp k pred.(psort)
-    && forallb (test_annot_ku sortp p k) pred.(pparams)
-    && forallb (test_annot_ku sortp p k) pred.(pindices) &&
+    && forallb (p k) pred.(pparams)
+    && forallb (p k) pred.(pindices) &&
     test_context (p #|pred.(puinst)|) pred.(pcontext) &&
     p k pred.(preturn).
 
@@ -284,10 +285,20 @@ Abbreviation test_branches_k p test k brs :=
 | tApp (na : aname) (sA sB : sort) (A B : term) (u v : term)
   (* [tApp na sA sB A B f a] has type [B {0 := a}] *)
 | tConst (k : kername) (ui : Instance.t)
-| tInd (ind : inductive) (ui : Instance.t)
-| tConstruct (ind : inductive) (n : nat) (ui : Instance.t)
+(** Fully applied inductive types and constructors.  [tInd ind ui args] carries
+    the parameters and the indices of the type it denotes, so its type is
+    [tSort (ind_sort@[ui])]; [tConstruct ind n ui args] carries the parameters
+    and the constructor's own arguments, so its type is a [tInd] node.  The
+    arguments are PLAIN terms and not a spine of annotated application nodes:
+    the declaration supplies the telescope they run along, so the node's type
+    is a function of the node without an annotation.  Nothing applies such a
+    node any further, which is what makes the representation unique, and it is
+    also what lets iota read a constructor's arguments off the term instead of
+    decomposing a spine. *)
+| tInd (ind : inductive) (ui : Instance.t) (args : list term)
+| tConstruct (ind : inductive) (n : nat) (ui : Instance.t) (args : list term)
 | tCase (indn : case_info) (p : predicate term) (c : term) (brs : list (branch term))
-| tProj (p : projection) (ui : Instance.t) (params : list (app_annot_ term))
+| tProj (p : projection) (ui : Instance.t) (params : list term)
     (s : sort) (c : term)
   (* [s] is the sort of the instantiated projection type, which [type_Proj]
      speaks about. *)
@@ -352,7 +363,9 @@ Fixpoint lift n k t : term :=
     let p' := map_predicate_k id (lift n) k p in
     let brs' := map_branches_k (lift n) id k brs in
     tCase ind p' (lift n k c) brs'
-  | tProj p ui pars s c => tProj p ui (List.map (map_annot_k (lift n) k) pars) s (lift n k c)
+  | tInd ind ui args => tInd ind ui (List.map (lift n k) args)
+  | tConstruct ind c ui args => tConstruct ind c ui (List.map (lift n k) args)
+  | tProj p ui pars s c => tProj p ui (List.map (lift n k) pars) s (lift n k c)
   | tFix mfix idx =>
     let k' := List.length mfix + k in
     let mfix' := List.map (map_def (lift n k) (lift n k')) mfix in
@@ -392,7 +405,9 @@ Fixpoint subst s k u :=
     let p' := map_predicate_k id (subst s) k p in
     let brs' := map_branches_k (subst s) id k brs in
     tCase ind p' (subst s k c) brs'
-  | tProj p ui pars sp c => tProj p ui (List.map (map_annot_k (subst s) k) pars) sp (subst s k c)
+  | tInd ind ui args => tInd ind ui (List.map (subst s k) args)
+  | tConstruct ind c ui args => tConstruct ind c ui (List.map (subst s k) args)
+  | tProj p ui pars sp c => tProj p ui (List.map (subst s k) pars) sp (subst s k c)
   | tFix mfix idx =>
     let k' := List.length mfix + k in
     let mfix' := List.map (map_def (subst s k) (subst s k')) mfix in
@@ -426,7 +441,9 @@ Fixpoint closedn k (t : term) : bool :=
     let p' := test_predicate_k (fun _ => true) closedn k p in
     let brs' := test_branches_k p closedn k brs in
     p' && closedn k c && brs'
-  | tProj p _ pars _ c => forallb (test_annot_k closedn k) pars && closedn k c
+  | tInd _ _ args => forallb (closedn k) args
+  | tConstruct _ _ _ args => forallb (closedn k) args
+  | tProj p _ pars _ c => forallb (closedn k) pars && closedn k c
   | tFix mfix idx =>
     let k' := List.length mfix + k in
     List.forallb (test_def (closedn k) (closedn k')) mfix
@@ -467,7 +484,9 @@ Fixpoint nlict (t : term) : bool :=
     let p' := test_predicate_k (fun _ => true) (fun _ => nlict) 0 p in
     let brs' := test_branches_nlict nlict brs in
     p' && nlict c && brs'
-  | tProj p _ pars _ c => forallb (test_annot_k (fun _ => nlict) 0) pars && nlict c
+  | tInd _ _ args => forallb nlict args
+  | tConstruct _ _ _ args => forallb nlict args
+  | tProj p _ pars _ c => forallb nlict pars && nlict c
   | tFix mfix idx =>
     List.forallb (test_def nlict nlict) mfix
   | tCoFix mfix idx =>
@@ -498,7 +517,9 @@ Fixpoint noccur_between k n (t : term) : bool :=
     let p' := test_predicate_k (fun _ => true) (fun k' => noccur_between k' n) k p in
     let brs' := test_branches_k p (fun k => noccur_between k n) k brs in
     p' && noccur_between k n c && brs'
-  | tProj p _ pars _ c => forallb (test_annot_k (fun k => noccur_between k n) k) pars && noccur_between k n c
+  | tInd _ _ args => forallb (noccur_between k n) args
+  | tConstruct _ _ _ args => forallb (noccur_between k n) args
+  | tProj p _ pars _ c => forallb (noccur_between k n) pars && noccur_between k n c
   | tFix mfix idx =>
     let k' := List.length mfix + k in
     List.forallb (test_def (noccur_between k n) (noccur_between k' n)) mfix
@@ -522,8 +543,11 @@ Instance subst_instance_constr : UnivSubst term :=
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
   | tSort s => tSort (subst_instance_sort u s)
   | tConst c u' => tConst c (subst_instance_instance u u')
-  | tInd i u' => tInd i (subst_instance_instance u u')
-  | tConstruct ind k u' => tConstruct ind k (subst_instance_instance u u')
+  | tInd i u' args =>
+      tInd i (subst_instance_instance u u') (List.map (subst_instance_constr u) args)
+  | tConstruct ind k u' args =>
+      tConstruct ind k (subst_instance_instance u u')
+        (List.map (subst_instance_constr u) args)
   | tLambda na sA sB T C M =>
       tLambda na (subst_instance_sort u sA) (subst_instance_sort u sB)
         (subst_instance_constr u T) (subst_instance_constr u C)
@@ -541,13 +565,12 @@ Instance subst_instance_constr : UnivSubst term :=
         (subst_instance_constr u b') (subst_instance_constr u T)
   | tCase ind p c brs =>
     let p' := map_predicate (subst_instance_instance u) (subst_instance_sort u)
-                (map_annot_su (subst_instance_sort u) (subst_instance_constr u))
-                (subst_instance_constr u) id p in
+                (subst_instance_constr u) (subst_instance_constr u) id p in
     let brs' := List.map (map_branch (subst_instance_constr u) id) brs in
     tCase ind p' (subst_instance_constr u c) brs'
   | tProj p ui pars s c =>
       tProj p (subst_instance_instance u ui)
-        (List.map (map_annot_su (subst_instance_sort u) (subst_instance_constr u)) pars)
+        (List.map (subst_instance_constr u) pars)
         (subst_instance_sort u s) (subst_instance_constr u c)
   | tFix mfix idx =>
     let mfix' := List.map (map_def (subst_instance_constr u) (subst_instance_constr u)) mfix in
@@ -566,8 +589,8 @@ Instance subst_instance_annot : UnivSubst app_annot :=
 Fixpoint closedu (k : nat) (t : term) : bool :=
   match t with
   | tSort s => closedu_sort k s
-  | tInd _ u => closedu_instance k u
-  | tConstruct _ _ u => closedu_instance k u
+  | tInd _ u args => closedu_instance k u && forallb (closedu k) args
+  | tConstruct _ _ u args => closedu_instance k u && forallb (closedu k) args
   | tConst _ u => closedu_instance k u
   | tRel i => true
   | tEvar ev args => forallb (closedu k) args
@@ -588,13 +611,45 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
     p' && closedu k c && brs'
   | tProj p ui pars s c =>
       closedu_instance k ui && closedu_sort k s
-      && forallb (test_annot_ku closedu_sort closedu k) pars && closedu k c
+      && forallb (closedu k) pars && closedu k c
   | tFix mfix idx =>
     forallb (test_def (closedu k) (closedu k)) mfix
   | tCoFix mfix idx =>
     forallb (test_def (closedu k) (closedu k)) mfix
   | tPrim p => test_primu (closedu_universe k) (closedu k) p
   | _ => true
+  end.
+
+(** Tests that no inductive type, constructor, case or projection of the block
+    named [kn] occurs in the term.  A fully applied [tInd] cannot be built by
+    substituting a head into an application spine, so a constructor's type names
+    its own block instead of binding it in a context of arities, and
+    [no_ind_occ] is what states the absence of such a reference where
+    [noccur_between] used to. *)
+Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
+  match t with
+  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tEvar ev args => forallb (no_ind_occ kn) args
+  | tProd _ _ _ A B => no_ind_occ kn A && no_ind_occ kn B
+  | tLambda _ _ _ A B t => no_ind_occ kn A && no_ind_occ kn B && no_ind_occ kn t
+  | tLetIn _ _ b B t T =>
+      no_ind_occ kn b && no_ind_occ kn B && no_ind_occ kn t && no_ind_occ kn T
+  | tApp _ _ _ A B u v =>
+      no_ind_occ kn A && no_ind_occ kn B && no_ind_occ kn u && no_ind_occ kn v
+  | tInd ind _ args =>
+      negb (kn == ind.(inductive_mind)) && forallb (no_ind_occ kn) args
+  | tConstruct ind _ _ args =>
+      negb (kn == ind.(inductive_mind)) && forallb (no_ind_occ kn) args
+  | tCase ci p c brs =>
+      negb (kn == ci.(ci_ind).(inductive_mind))
+      && test_predicate (fun _ => true) (no_ind_occ kn) p && no_ind_occ kn c
+      && forallb (test_branch (no_ind_occ kn) (no_ind_occ kn)) brs
+  | tProj p _ pars _ c =>
+      negb (kn == p.(proj_ind).(inductive_mind))
+      && forallb (no_ind_occ kn) pars && no_ind_occ kn c
+  | tFix mfix _ => forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) mfix
+  | tCoFix mfix _ => forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) mfix
+  | tPrim p => test_prim (no_ind_occ kn) p
   end.
 
 Module PCUICTerm <: Term.
@@ -620,6 +675,7 @@ Module PCUICTerm <: Term.
   Definition subst := subst.
   Definition closedn := closedn.
   Definition noccur_between := noccur_between.
+  Definition no_ind_occ := no_ind_occ.
   Definition subst_instance_constr : UnivSubst term := subst_instance.
 End PCUICTerm.
 
@@ -641,28 +697,26 @@ Fixpoint destArity Γ (t : term) :=
   | _ => None
   end.
 
-(** Inductive substitution, to produce a constructors' type *)
-Definition inds ind u (l : list one_inductive_body) :=
-  let fix aux n :=
-      match n with
-      | 0 => []
-      | S n => tInd (mkInd ind n) u :: aux n
-      end
-  in aux (List.length l).
+(** The type of a constructor, with the universe instance applied.  There is no
+    inductive substitution any more: a stored constructor type NAMES the
+    inductives of its block, at the block's abstract instance, since a fully
+    applied [tInd] carries its arguments and so cannot be produced by
+    substituting a head into an application spine.  [subst_instance] alone
+    turns the stored type into the type a use of the constructor has.
 
-(** The type of a constructor, with the inductive substitution and the
-    universe instance applied.  This lives here rather than in
-    PCUICTyping.v because PCUICCumulativitySpec.v is UPSTREAM of
-    PCUICTyping.v and [cumul_Construct] states its conclusion type with
-    it. *)
-Definition type_of_constructor mdecl (cdecl : constructor_body) (c : inductive * nat) (u : Instance.t) :=
-  let mind := inductive_mind (fst c) in
-  subst0 (inds mind u mdecl.(ind_bodies)) (subst_instance u (cstr_type cdecl)).
+    This lives here rather than in PCUICTyping.v because
+    PCUICCumulativitySpec.v is UPSTREAM of PCUICTyping.v and [cumul_Construct]
+    states its conclusion type with it.  The block and the constructor's
+    position stay in the interface, although the body no longer reads them,
+    because every rule and lemma that speaks of a constructor's type has them
+    at hand. *)
+Definition type_of_constructor (mdecl : mutual_inductive_body)
+    (cdecl : constructor_body) (c : inductive * nat) (u : Instance.t) :=
+  subst_instance u (cstr_type cdecl).
 
 Module PCUICTermUtils <: TermUtils PCUICTerm PCUICEnvironment.
 
 Definition destArity := destArity.
-Definition inds := inds.
 
 End PCUICTermUtils.
 
@@ -674,7 +728,7 @@ Ltac unf_term := unfold PCUICTerm.term in *; unfold PCUICTerm.tRel in *;
                  unfold PCUICTerm.lift in *; unfold PCUICTerm.subst in *;
                  unfold PCUICTerm.closedn in *; unfold PCUICTerm.noccur_between in *;
                  unfold PCUICTerm.subst_instance_constr in *;
-                 unfold PCUICTermUtils.destArity in *; unfold PCUICTermUtils.inds in *.
+                 unfold PCUICTermUtils.destArity in *.
 
 
 Lemma context_assumptions_mapi_context f (ctx : context) :
@@ -706,8 +760,8 @@ Local Ltac fcase c :=
   case c ; intro e ; [ subst ; try (left ; reflexivity) | finish ].
 
 Definition string_of_predicate {term} (f : term -> string) (p : predicate term) :=
-  "(" ^ "(" ^ String.concat "," (map (f ∘ aa_arg) (pparams p)) ^ ")"
-  ^ ",(" ^ String.concat "," (map (f ∘ aa_arg) (pindices p)) ^ ")"
+  "(" ^ "(" ^ String.concat "," (map f (pparams p)) ^ ")"
+  ^ ",(" ^ String.concat "," (map f (pindices p)) ^ ")"
   ^ "," ^ string_of_universe_instance (puinst p)
   ^ ",(" ^ String.concat "," (map (string_of_name ∘ binder_name ∘ decl_name) (pcontext p)) ^ ")"
   ^ "," ^ f (preturn p) ^ ")".
@@ -726,8 +780,8 @@ Definition eqb_predicate_gen (eqb_univ_instance : Instance.t -> Instance.t -> bo
   (eqsort : sort -> sort -> bool)
   (eqdecl : context_decl -> context_decl -> bool)
   (eqterm : term -> term -> bool) (p p' : predicate term) :=
-  forallb2 (eqb_app_annot_gen eqsort eqterm) p.(pparams) p'.(pparams) &&
-  forallb2 (eqb_app_annot_gen eqsort eqterm) p.(pindices) p'.(pindices) &&
+  forallb2 eqterm p.(pparams) p'.(pparams) &&
+  forallb2 eqterm p.(pindices) p'.(pindices) &&
   eqsort p.(psort) p'.(psort) &&
   eqb_univ_instance p.(puinst) p'.(puinst) &&
   forallb2 eqdecl p.(pcontext) p'.(pcontext) &&
@@ -752,8 +806,8 @@ Lemma map_predicate_map_predicate
       {term term' term''}
       (finst finst' : Instance.t -> Instance.t)
       (fs fs' : sort -> sort)
-      (fa : app_annot_ term' -> app_annot_ term'')
-      (fa' : app_annot_ term -> app_annot_ term')
+      (fa : term' -> term'')
+      (fa' : term -> term')
       (g : term' -> term'')
       (g' : term -> term')
       (h : list (BasicAst.context_decl sort term') -> list (BasicAst.context_decl sort term''))
@@ -767,7 +821,7 @@ Proof.
 Qed.
 
 Lemma map_predicate_id x :
-  map_predicate (@id _) (@id sort) (@id (app_annot_ term)) (@id term) (@id _) x = id x.
+  map_predicate (@id _) (@id sort) (@id term) (@id term) (@id _) x = id x.
 Proof.
   unfold map_predicate; destruct x; cbn; unfold id.
   f_equal; apply map_id.
@@ -786,20 +840,20 @@ Definition on_annot_k {term} (P : nat -> term -> Type) k (a : app_annot_ term) :
 Definition tCasePredProp_k
             (P : nat -> term -> Type)
             k (p : predicate term) :=
-  All (on_annot_k P k) p.(pparams) × All (on_annot_k P k) p.(pindices) ×
+  All (P k) p.(pparams) × All (P k) p.(pindices) ×
   onctx_k P #|p.(pparams)| p.(pcontext) ×
   P (#|p.(pcontext)| + k) p.(preturn).
 
 Definition tCasePredProp {term}
             (Pparams Preturn : term -> Type)
             (p : predicate term) :=
-  All (on_annot Pparams) p.(pparams) ×
-  All (on_annot Pparams) p.(pindices) ×
+  All Pparams p.(pparams) ×
+  All Pparams p.(pindices) ×
   onctx Pparams p.(pcontext) ×
   Preturn p.(preturn).
 
 Lemma map_predicate_eq_spec {A B} (finst finst' : Instance.t -> Instance.t)
-  (fs gs : sort -> sort) (fa ga : app_annot_ A -> app_annot_ B)
+  (fs gs : sort -> sort) (fa ga : A -> B)
   (f' g' : A -> B) h h' (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
   fs (psort p) = gs (psort p) ->
@@ -816,8 +870,8 @@ Qed.
 Lemma map_predicate_k_eq_spec {A} (finst finst' : Instance.t -> Instance.t)
   (f g : nat -> A -> A) k k' (p : predicate A) :
   finst (puinst p) = finst' (puinst p) ->
-  map (map_annot_k f k) (pparams p) = map (map_annot_k g k') (pparams p) ->
-  map (map_annot_k f k) (pindices p) = map (map_annot_k g k') (pindices p) ->
+  map (f k) (pparams p) = map (g k') (pparams p) ->
+  map (f k) (pindices p) = map (g k') (pindices p) ->
   shiftf f k #|pcontext p| (preturn p) = shiftf g k' #|pcontext p| (preturn p) ->
   map_predicate_k finst f k p = map_predicate_k finst' g k' p.
 Proof.
@@ -874,7 +928,7 @@ Proof.
 Qed.
 #[global] Hint Resolve map_context_id_spec_cond : all.
 
-Lemma map_predicate_id_spec {A} finst fs (fa : app_annot_ A -> app_annot_ A)
+Lemma map_predicate_id_spec {A} finst fs (fa : A -> A)
   (f' : A -> A) h (p : predicate A) :
   finst (puinst p) = puinst p ->
   fs (psort p) = psort p ->
@@ -891,8 +945,8 @@ Qed.
 
 Lemma map_predicate_k_id_spec {A} finst (f : nat -> A -> A) k (p : predicate A) :
   finst (puinst p) = puinst p ->
-  map (map_annot_k f k) (pparams p) = pparams p ->
-  map (map_annot_k f k) (pindices p) = pindices p ->
+  map (f k) (pparams p) = pparams p ->
+  map (f k) (pindices p) = pindices p ->
   shiftf f k #|p.(pcontext)| (preturn p) = preturn p ->
   map_predicate_k finst f k p = p.
 Proof.
@@ -944,12 +998,12 @@ Lemma map_predicate_map_predicate_k
   (finst finst' : Instance.t -> Instance.t)
   (f : term -> term) (f' : nat -> term -> term)
   k (p : predicate term) :
-  map_predicate finst id (map_annot_k (fun _ => f) 0) f id
+  map_predicate finst id f f id
     (map_predicate_k finst' f' k p) =
   map_predicate_k (finst ∘ finst') (fun k => f ∘ f' k) k p.
 Proof.
-  unfold map_predicate, map_predicate_k, map_annot_k. destruct p; cbn.
-  f_equal; rw map_map; apply map_ext => a; destruct a; reflexivity.
+  unfold map_predicate, map_predicate_k. destruct p; cbn.
+  f_equal; now rw map_map.
 Qed.
 #[global]
 Hint Rewrite map_predicate_map_predicate_k : map.
@@ -959,11 +1013,11 @@ Lemma map_predicate_k_map_predicate
   (f' : term -> term) (f : nat -> term -> term)
   k (p : predicate term) :
   map_predicate_k finst f k
-    (map_predicate finst' id (map_annot_k (fun _ => f') 0) f' id p) =
+    (map_predicate finst' id f' f' id p) =
   map_predicate_k (finst ∘ finst') (fun k => (f k) ∘ f') k p.
 Proof.
-  unfold map_predicate, map_predicate_k, map_annot_k. destruct p; cbn.
-  f_equal; len; auto; rw map_map; apply map_ext => a; destruct a; reflexivity.
+  unfold map_predicate, map_predicate_k. destruct p; cbn.
+  f_equal; len; auto; now rw map_map.
 Qed.
 #[global]
 Hint Rewrite map_predicate_k_map_predicate : map.
@@ -1431,7 +1485,7 @@ Qed.
 Instance test_predicate_k_Proper : Proper (`≐1` ==> `≐2` ==> Logic.eq ==> `≐1`) (@test_predicate_k term).
 Proof.
   intros hi hi' eqhi f g Hfg k k' <- ctx.
-  unfold test_predicate_k, test_annot_k. rw eqhi.
+  unfold test_predicate_k. rw eqhi.
   now setoid_rewrite Hfg.
 Qed.
 
@@ -1440,7 +1494,7 @@ Instance test_predicate_ku_Proper :
   Proper (`≐2` ==> `≐2` ==> `≐2` ==> Logic.eq ==> `≐1`) (@test_predicate_ku term).
 Proof.
   intros hi hi' eqhi hs hs' eqhs f g Hfg k k' <- ctx.
-  unfold test_predicate_ku, test_annot_ku. rw eqhi.
+  unfold test_predicate_ku. rw eqhi.
   setoid_rewrite eqhs. now setoid_rewrite Hfg.
 Qed.
 

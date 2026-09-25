@@ -3,6 +3,108 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-25: fully applied inductive types and constructors.** `tInd` and
+`tConstruct` carry their arguments: `tInd ind u args` is an inductive type
+applied to its parameters and its indices, and `tConstruct ind n u args` is a
+constructor applied to the parameters and to its own arguments. The syntax
+change is carried out in `common` and in `PCUICAst.v`; the rules that read it,
+from `PCUICTyping.v` on, are the rest of the port. The items below are the
+consequences, each with what forces it.
+
+*The arguments of a fully applied node carry NO annotation.* They are a
+`list term` and not a spine of `app_annot`. The annotation of an application
+node exists because the product a `tApp` walks through is not a function of the
+head and the argument; the telescope a fully applied node walks IS a function of
+the node, since the declaration supplies `ind_params ,,, ind_indices` for a
+`tInd` and `ind_params ,,, cstr_args` for a `tConstruct`. Uniqueness of typing,
+which is what the annotation is for, therefore holds without one: the type of
+`tInd ind u args` is `tSort (ind_sort@[u])` and the type of a constructor node
+is a `tInd` node.
+
+*Full application is what makes the representation unique, and the typing rules
+are what require it.* Nothing may apply such a node any further: if a partly
+applied `tInd` were typable, then `tApp .. (tInd ind u args) a` and
+`tInd ind u (args ++ [a])` would be two terms for one type, and conversion would
+need a rule identifying them. So `type_Ind` asks for the whole of
+`ind_params ,,, ind_indices` and `type_Construct` for the whole of
+`ind_params ,,, cstr_args`, and the type of a saturated node is never a product.
+The gain beside uniqueness is that iota reads a constructor's arguments off the
+node instead of decomposing a spine.
+
+*The predicate's two spines and a projection's parameters lose their
+annotations.* `pparams`, `pindices` and the `params` field of `tProj` are
+`list term` again, because the scrutinee's type is now the node
+`tInd ci.(ci_ind) puinst (pparams ++ pindices)` rather than a `mkApps` of an
+annotated spine. This REVERSES the part of the 2026-09-24 entry that made
+`app_annot` precede `term`: nothing inside `term` needs it any more. It is left
+parameterised by `term` all the same, since `mkApps` still takes a spine of real
+application nodes and the record costs nothing where it stands.
+
+*A constructor type NAMES its own block, and `inds` is gone.* `inds` built the
+substitution that replaced a block's inductives, seen as variables of
+`arities_context`, by `tInd` nodes. A fully applied `tInd` carries its
+arguments, so no substitution can produce one: substituting a head into
+`mkApps (tRel k) args` gives `mkApps (tInd ind u []) args`, which is not the
+node. So `cstr_concl` is `tInd (mkInd kn i) (abstract_ind_instance mdecl) args`,
+`cstr_type` is a CLOSED term, `type_of_constructor` is `subst_instance u
+(cstr_type cdecl)` alone, and `arities_context` and the `inds` field of the
+`TermUtils` signature are deleted. The instance a declaration stores its terms
+at is the block's abstract one, exactly as `on_proj_type` already stored
+`proj_type`. `map_constructor_body` and `map_one_inductive_body` lose the
+arities depth for the same reason, and `on_proj_type` loses its `inds` layer,
+which is index-neutral because the variables it removed no longer occur.
+
+*A constructor is typed in the environment extended with its block's ARITIES.*
+There is nothing left for a context of arities to bind, and a named reference
+needs a declaration to look up, so `on_ctype`, `on_cargs` and `on_cindices` are
+stated at `arities_env Σ kn mdecl`, which is `Σ` with the block declared under
+`kn` and every constructor and projection removed. That is what Lean's kernel
+does: it adds the inductive types, then checks the constructor types against
+them. Stripping the constructors is not a detail. It keeps a constructor's type
+from speaking about a constructor of the same block, and it is also what keeps
+the well-formedness of a global environment from depending on itself:
+`on_global_decl_arities_decl` transports the stripped declaration from one
+predicate to another using only the fields that speak about the arities, and the
+impl lemmas (`on_global_decl_impl_full`, `on_global_decl_impl_only_config`,
+`on_global_decl_impl_simple`, `on_global_env_impl_config`,
+`on_wf_global_env_impl_config`) build the extended environment out of it. They
+each gained one hypothesis, an implication between the predicates at the
+arities-extended environment, restricted to the block of the declaration at
+hand.
+
+*The obligation this creates is a weakening, and it is not written yet.*
+Anything that uses `on_ctype` in the environment where the block is FULLY
+declared, `PCUICValidityCtor.v` first of all, needs to transport a derivation
+from `arities_env Σ kn mdecl` to `Σ`. That is not the usual weakening by
+extension, since the arities declaration is refined rather than extended: the
+two environments agree except that one declaration gains its constructors and
+projections. The lemma is provable, because the data a typing rule reads off an
+inductive declaration (its parameters, indices and sort) is the same in both,
+and a derivation in the stripped environment cannot mention a constructor, a
+projection or a case of the block, which is exactly what positivity forbids as
+well. It belongs to the weakening layer, and the port has to add it there.
+
+*Positivity is stated with a new test, `no_ind_occ`.* Positivity used to say
+"the block does not occur here" with `closedn` and `noccur_between`, which
+worked because an occurrence was a variable above the constructor's telescope.
+An occurrence is now a name, so the `Term` signature gains
+`no_ind_occ : kername -> term -> bool`, which rejects every `tInd`,
+`tConstruct`, `tCase` and `tProj` of the block, and `no_block_occ kn Γ t` is the
+conjunction of it with `closedn #|Γ| t`. `mdecl_at_i` identifies the block by
+name and body index instead of by a de Bruijn index, and a recursive occurrence
+is required to be at the block's own abstract instance, since a recursive
+occurrence is the same inductive and not another instance of it. The two
+notations for the positivity relations are gone: their new argument would put a
+comma or a bar next to a term, which the parser already reads as a pair.
+
+*`ind_type_sort` survives its own justification.* The 2026-09-24 entry
+introduced it because `arities_context` built a `vass` out of `ind_type` alone.
+That context is gone, and the field is now read only by `idecl_binder`, which
+builds a declaration whose binder NAME is all that `wf_predicate` looks at. It
+is kept for now, because the arity's sort is real data that
+`ind_type_sort_eq` pins, but it is the next candidate for removal if nothing
+comes to need it.
+
 **2026-09-24: the annotated syntax forces eight changes to the spec.**
 Branch `annotated-syntax-port` carries out the full annotation of section 1b
 of [`SOUNDNESS_COMPLETENESS_PLAN.md`](SOUNDNESS_COMPLETENESS_PLAN.md). Each

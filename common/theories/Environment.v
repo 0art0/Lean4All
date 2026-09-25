@@ -30,20 +30,36 @@ Module Type Term.
       [tLambda na sA sB A B t] has type [tProd na sA sB A B],
       [tLetIn na sA b A t T] has type [T {0 := b}],
       [tProj p u params c] projects out of a scrutinee whose type is
-      [mkApps (tInd p.(proj_ind) u) (params ++ indices)]. *)
+      [tInd p.(proj_ind) u (params ++ indices)].
+
+      Inductive types and constructors are FULLY APPLIED: [tInd ind u args]
+      carries the parameters and the indices of the type it denotes, so its
+      type is the sort of the inductive, and a constructor node carries the
+      parameters and its own arguments, so its type is a [tInd] node.  Those
+      arguments are PLAIN terms and carry no annotation: the declaration
+      supplies the telescope they run along, so the node's type is a function
+      of the node without one.  Nothing applies such a node any further, which
+      is what makes the representation of an inductive type unique. *)
   Parameter Inline tRel : nat -> term.
   Parameter Inline tSort : Sort.t -> term.
   Parameter Inline tProd : aname -> Sort.t -> Sort.t -> term -> term -> term.
   Parameter Inline tLambda : aname -> Sort.t -> Sort.t -> term -> term -> term -> term.
   Parameter Inline tLetIn : aname -> Sort.t -> term -> term -> term -> term -> term.
-  Parameter Inline tInd : inductive -> Instance.t -> term.
-  Parameter Inline tProj : projection -> Instance.t -> list app_annot -> Sort.t -> term -> term.
+  Parameter Inline tInd : inductive -> Instance.t -> list term -> term.
+  Parameter Inline tProj : projection -> Instance.t -> list term -> Sort.t -> term -> term.
   Parameter Inline mkApps : term -> list app_annot -> term.
 
   Parameter Inline lift : nat -> nat -> term -> term.
   Parameter Inline subst : list term -> nat -> term -> term.
   Parameter Inline closedn : nat -> term -> bool.
   Parameter Inline noccur_between : nat -> nat -> term -> bool.
+  (** [no_ind_occ kn t] tests that no inductive type and no constructor of the
+      block named [kn] occurs in [t].  A fully applied [tInd] cannot be built
+      by substituting a head into an application spine, so a constructor type
+      refers to the block it belongs to by NAME and not by a de Bruijn index
+      into a context of arities; positivity is stated with this test where it
+      used to be stated with [noccur_between]. *)
+  Parameter Inline no_ind_occ : kername -> term -> bool.
   Parameter Inline subst_instance_constr : UnivSubst term.
 
   Abbreviation lift0 n := (lift n 0).
@@ -348,18 +364,21 @@ Export (hints) Retroknowledge.
   Record constructor_body := {
     (** Constructor name, without the module path. *)
     cstr_name : ident;
-    (** Arguments of the constructor, which can depend on the inductives in the same block
-        and the parameters of the inductive : `ind_bodies ,,, ind_params |- cstr_args`. *)
+    (** Arguments of the constructor, which can depend on the parameters of the
+        inductive : `ind_params |- cstr_args`.  An occurrence of one of the
+        inductives of the same block is a [tInd] node naming it, not a variable
+        of a context of arities, because a fully applied [tInd] carries its own
+        arguments. *)
     cstr_args : context;
-    (** Indices of the constructor, which can depend on the inductives in the same block,
-        the parameters of the inductive and the constructor arguments :
-        `ind_bodies ,,, ind_params ,,, cstr_indices`.  They are plain terms:
-        the annotations of the conclusion's spine are computed by [app_spine]
-        from the inductive's own telescope. *)
+    (** Indices of the constructor, which can depend on the parameters of the
+        inductive and the constructor arguments :
+        `ind_params ,,, cstr_args |- cstr_indices`.  They are the arguments of
+        the [tInd] node the constructor's type concludes at, and so plain
+        terms. *)
     cstr_indices : list term;
-    (** Full type of the constructor, which can depend on the inductives in the same block :
-        `ind_bodies |- cstr_type`. This should be equal to
-        `forall ind_params cstr_args, I ind_params cstr_indices` *)
+    (** Full type of the constructor, a CLOSED term.  This should be equal to
+        `forall ind_params cstr_args, I ind_params cstr_indices`, where `I` is
+        the [tInd] node of the inductive this constructor belongs to. *)
     cstr_type : term;
     (** Number of arguments of the constructor, _without_ let-in arguments and _without_ parameters.
         This should be equal to `context_assumptions cstr_args`. *)
@@ -380,13 +399,14 @@ Export (hints) Retroknowledge.
     proj_sort : Sort.t;
   }.
 
-  Definition map_constructor_body npars arities f c :=
+  (** A constructor's data lives under the parameters alone: the inductives of
+      its own block are named rather than bound, so there is no context of
+      arities to skip over. *)
+  Definition map_constructor_body npars f c :=
     {| cstr_name := c.(cstr_name);
-       cstr_args := fold_context_k (fun x => f (x + npars + arities)) c.(cstr_args);
-       cstr_indices := map (f (npars + arities + #|c.(cstr_args)|)) c.(cstr_indices);
-        (* Note only after positivity checking we can ensure that the indices do not mention the
-           inductive type.. beware of lets! *)
-       cstr_type := f arities c.(cstr_type);
+       cstr_args := fold_context_k (fun x => f (x + npars)) c.(cstr_args);
+       cstr_indices := map (f (npars + #|c.(cstr_args)|)) c.(cstr_indices);
+       cstr_type := f 0 c.(cstr_type);
        cstr_arity := c.(cstr_arity) |}.
 
   (** Here npars should be the `context_assumptions` of the parameters context. *)
@@ -410,8 +430,8 @@ Export (hints) Retroknowledge.
         `forall ind_params ind_indices, tSort ind_sort` *)
     ind_type : term;
     (** Sort of [ind_type].  It is [it_sort_of_prod] of the parameters and the
-        indices over [Sort.super ind_sort], but [arities_context] builds a
-        [vass] from [ind_type] alone, so the record carries it. *)
+        indices over [Sort.super ind_sort], which a declaration built out of
+        [ind_type] alone cannot recover, so the record carries it. *)
     ind_type_sort : Sort.t;
     (** Allowed eliminations for the inductive. *)
     ind_kelim : allowed_eliminations;
@@ -422,14 +442,14 @@ Export (hints) Retroknowledge.
     (** Relevance of the inductive. *)
     ind_relevance : relevance }.
 
-  Definition map_one_inductive_body npars arities f m :=
+  Definition map_one_inductive_body npars f m :=
     match m with
     | Build_one_inductive_body ind_name ind_indices ind_sort
         ind_type ind_type_sort ind_kelim ind_ctors ind_projs ind_relevance =>
       Build_one_inductive_body
          ind_name (fold_context_k (fun x => f (npars + x)) ind_indices) ind_sort
                   (f 0 ind_type) ind_type_sort
-                  ind_kelim (map (map_constructor_body npars arities f) ind_ctors)
+                  ind_kelim (map (map_constructor_body npars f) ind_ctors)
                   (map (map_projection_body npars f) ind_projs) ind_relevance
     end.
 
@@ -1144,50 +1164,67 @@ Export (hints) Retroknowledge.
   Qed.
 
 
-  Definition arities_context (l : list one_inductive_body) :=
-    rev_map (fun ind => vass (mkBindAnn (nNamed ind.(ind_name))
-                            rel_of_Type) ind.(ind_type_sort) ind.(ind_type)) l.
+  (** The block's inductive TYPES on their own: the same declaration with every
+      constructor and every projection removed.
 
-  Lemma arities_context_length l : #|arities_context l| = #|l|.
-  Proof. unfold arities_context. now rw length_rev_map. Qed.
-  #[global] Hint Rewrite arities_context_length : len.
+      A constructor's type names the inductives of its own block, since a fully
+      applied [tInd] carries its arguments and so cannot be obtained by
+      substituting a head into an application spine.  There is therefore no
+      context of arities to type a constructor type in, and no substitution of
+      the block's inductives for its variables: a constructor is typed in the
+      environment extended with this declaration, which is what Lean's kernel
+      does when it adds the inductive types before checking the constructors.
+      Dropping the constructors and the projections is what keeps the extension
+      from making a constructor type speak about a constructor of the same
+      block. *)
+  Definition arities_body (idecl : one_inductive_body) :=
+    {| ind_name := idecl.(ind_name);
+       ind_indices := idecl.(ind_indices);
+       ind_sort := idecl.(ind_sort);
+       ind_type := idecl.(ind_type);
+       ind_type_sort := idecl.(ind_type_sort);
+       ind_kelim := idecl.(ind_kelim);
+       ind_ctors := [];
+       ind_projs := [];
+       ind_relevance := idecl.(ind_relevance) |}.
 
-  Lemma nth_error_arities_context idecls i idecl :
-    nth_error (List.rev idecls) i = Some idecl ->
-    nth_error (arities_context idecls) i =
-      Some {| decl_name := {| binder_name := nNamed idecl.(ind_name); binder_relevance := rel_of_Type |};
-              decl_body := None;
-              decl_type := idecl.(ind_type);
-              decl_sort := idecl.(ind_type_sort) |}.
-  Proof using Type.
-    intros hnth.
-    epose proof (nth_error_Some_length hnth). autorewrite with len in H.
-    rw nth_error_rev in hnth. now autorewrite with len.
-    rw List.rev_involutive in hnth. autorewrite with len in hnth.
-    unfold arities_context.
-    rw rev_map_spec.
-    rw nth_error_rev; autorewrite with len; auto.
-    rw List.rev_involutive nth_error_map.
-    rw hnth. simpl. reflexivity.
-  Qed.
+  Definition arities_decl (mdecl : mutual_inductive_body) :=
+    {| ind_finite := mdecl.(ind_finite);
+       ind_npars := mdecl.(ind_npars);
+       ind_params := mdecl.(ind_params);
+       ind_bodies := map arities_body mdecl.(ind_bodies);
+       ind_universes := mdecl.(ind_universes);
+       ind_variance := mdecl.(ind_variance) |}.
+
+  Lemma arities_decl_bodies_length mdecl :
+    #|(arities_decl mdecl).(ind_bodies)| = #|mdecl.(ind_bodies)|.
+  Proof. rw /arities_decl /=. now len. Qed.
+  #[global] Hint Rewrite arities_decl_bodies_length : len.
+
+  (** The environment a constructor of the block [kn] is typed in: [Σ] with the
+      block's arities declared under that name, and the same universe
+      declaration, since the constructor's type is stored at the block's
+      abstract instance. *)
+  Definition arities_env (Σ : global_env_ext) (kn : kername)
+      (mdecl : mutual_inductive_body) : global_env_ext :=
+    (add_global_decl Σ.1 (kn, InductiveDecl (arities_decl mdecl)), Σ.2).
 
   Definition map_mutual_inductive_body f m :=
     match m with
     | Build_mutual_inductive_body finite ind_npars ind_pars ind_bodies ind_universes ind_variance =>
-      let arities := arities_context ind_bodies in
       let pars := fold_context_k f ind_pars in
       Build_mutual_inductive_body finite ind_npars pars
-                                  (map (map_one_inductive_body (context_assumptions pars) (length arities) f) ind_bodies)
+                                  (map (map_one_inductive_body (context_assumptions pars) f) ind_bodies)
                                   ind_universes ind_variance
     end.
 
-  Lemma ind_type_map f npars_ass arities oib :
-    ind_type (map_one_inductive_body npars_ass arities f oib) = f 0 (ind_type oib).
+  Lemma ind_type_map f npars_ass oib :
+    ind_type (map_one_inductive_body npars_ass f oib) = f 0 (ind_type oib).
   Proof. destruct oib. reflexivity. Qed.
 
-  Lemma ind_ctors_map f npars_ass arities oib :
-    ind_ctors (map_one_inductive_body npars_ass arities f oib) =
-    map (map_constructor_body npars_ass arities f) (ind_ctors oib).
+  Lemma ind_ctors_map f npars_ass oib :
+    ind_ctors (map_one_inductive_body npars_ass f oib) =
+    map (map_constructor_body npars_ass f) (ind_ctors oib).
   Proof. destruct oib; simpl; reflexivity. Qed.
 
   Lemma ind_pars_map f m :
@@ -1195,19 +1232,20 @@ Export (hints) Retroknowledge.
     fold_context_k f (ind_params m).
   Proof. destruct m; simpl; reflexivity. Qed.
 
-  Lemma ind_projs_map f npars_ass arities oib :
-    ind_projs (map_one_inductive_body npars_ass arities f oib) =
+  Lemma ind_projs_map f npars_ass oib :
+    ind_projs (map_one_inductive_body npars_ass f oib) =
     map (map_projection_body npars_ass f) (ind_projs oib).
   Proof. destruct oib; simpl. reflexivity. Qed.
 
   (** The projections of a record, applied to [tRel 0].  An annotated [tProj]
       records the instance and the parameters of the scrutinee's type, so they
-      are arguments here. *)
+      are arguments here.  They are plain terms: the scrutinee's type is the
+      fully applied [tInd] node they are the arguments of. *)
   (** [sorts] gives the sort of each projection's instantiated type, in the
       order of [ind_projs]; an annotated [tProj] records it.  The default is
       unreachable for a well-formed record, where [on_projs_all] makes the
       list long enough. *)
-  Fixpoint projs ind npars u (params : list app_annot) (sorts : list Sort.t) k :=
+  Fixpoint projs ind npars u (params : list term) (sorts : list Sort.t) k :=
     match k with
     | 0 => []
     | S k' =>
@@ -1435,7 +1473,11 @@ End EnvironmentDecideReflectInstances.
 Module Type TermUtils (T: Term) (E: EnvironmentSig T).
   Import T E.
 
+  (** There is no [inds] any more: it built the substitution that replaced a
+      block's inductives, seen as variables of a context of arities, by [tInd]
+      nodes.  A fully applied [tInd] carries its arguments, so such a
+      substitution cannot produce one, and a constructor type names its block
+      instead of abstracting over it. *)
   Parameter Inline destArity : context -> term -> option (context × Sort.t).
-  Parameter Inline inds : kername -> Instance.t -> list one_inductive_body -> list term.
 
 End TermUtils.
