@@ -117,21 +117,41 @@ Proof using P cf.
     eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
-  - inversion 1; subst; destruct X as [? [? ?]]; constructor; eauto.
-    * destruct X2 as [? [? ?]].
-      constructor; intuition auto; solve_all.
-      + eauto using cmp_universe_instance_impl'.
+  (* The predicate's two blocks are SPINES, so each annotation is carried over
+     field by field, with the induction hypotheses [tCasePredProp] hands out
+     for its three terms. *)
+  - inversion 1; subst; destruct X as [Xpar [Xind [Xctx Xret]]].
+    destruct X2 as [Hpar [Hind [Hs [Hu [Hctx Hret]]]]].
+    apply eq_Case.
+    * repeat split; eauto using cmp_universe_instance_impl'.
+      + eapply (All2_All_mix_left Xpar) in Hpar.
+        eapply All2_impl; [exact Hpar|].
+        intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+        repeat split; eauto.
+      + eapply (All2_All_mix_left Xind) in Hind.
+        eapply All2_impl; [exact Hind|].
+        intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
+        repeat split; eauto.
+    * eauto.
     * eapply All2_impl'; tea.
       eapply All_impl; eauto.
       cbn. intros x [? ?] y [? ?]. split; eauto.
+  (* A projection carries the parameter spine of the scrutinee's type. *)
+  - inversion 1; subst; apply eq_Proj; eauto using cmp_universe_instance_impl'.
+    match goal with H : eq_spine _ _ pars _ |- _ =>
+      eapply (All2_All_mix_left X) in H;
+      eapply All2_impl; [exact H|];
+      intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)];
+      repeat split; eauto end.
+  (* A definition of a mutual block records the sort of its type. *)
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
   - inversion 1; subst; constructor.
     depelim X1; constructor; cbn in X; intuition eauto. solve_all.
 Qed.

@@ -190,6 +190,23 @@ and of those two, in place of the head and the product's typing. The `tCase`
 hypothesis also hands out `p.(psort) = ps`, which `case_side_conditions`
 carries, beside `p.(pindices) = indices`.
 
+*The legacy reduction file is pruned rather than ported.* `PCUICReduction.v` is
+out of the branch, and three files that imported it never used it, so the
+import is gone from `Conversion/PCUICClosedConv.v`, `Typing/PCUICClosedTyp.v`
+and `Conversion/PCUICOnFreeVarsConv.v`. `PCUICGuardCondition.v` did use it, for
+the axiom `guard_red1`, which says that a one-step reduction of a mutual block
+preserves the guard; that axiom is dropped, as `PCUICWeakeningEnvConv.v`
+already drops `weakening_env_red1`. Nothing in the build uses either, and both
+come back with the reduction theory.
+
+*A renaming does not relate the sorts of two declarations.* `urenaming` relates
+a declaration of one context with a declaration of the other through their
+names, types and bodies, and nothing was added for `decl_sort`: a renaming acts
+on terms alone, `map_decl` keeps the sort a declaration records, and no typing
+rule reads a declaration's sort except through its type. If a consumer of
+`urenaming` ever has to rebuild a `vass` at a given sort, that is the premise
+to add.
+
 *A TYPED comparison of declarations shares one sort, an untyped one relates
 two.* `All_decls_alpha` in `Environment.v` takes a relation on sorts beside
 the relation on terms, and lets the two declarations record different sorts.

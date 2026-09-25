@@ -2,28 +2,27 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
-     PCUICEquality PCUICTyping PCUICReduction PCUICSigmaCalculus
+     PCUICEquality PCUICTyping PCUICSigmaCalculus
      PCUICNamelessDef PCUICRenameDef PCUICInstDef.
 
 (* AXIOM postulate correctness of the guard condition checker *)
 
 Definition tFixCoFix (b:FixCoFix) := match b with Fix => tFix | CoFix => tCoFix end.
 
-Definition nl_mfix mfix := map (map_def_anon nl nl) mfix.
+Definition nl_mfix (mfix : mfixpoint) := map (map_def_anon nl nl) mfix.
 
-Definition subst_instance_mfix (mfix : list (def term)) u := map (map_def (subst_instance u) (subst_instance u)) mfix.
+Definition subst_instance_mfix (mfix : mfixpoint) u := map (map_def (subst_instance u) (subst_instance u)) mfix.
 
-Definition inst_mfix mfix σ := map (map_def (inst σ) (inst (up (List.length mfix) σ))) mfix.
+Definition inst_mfix (mfix : mfixpoint) σ := map (map_def (inst σ) (inst (up (List.length mfix) σ))) mfix.
 
-Definition rename_mfix mfix f := map (map_def (rename f) (rename (shiftn (List.length mfix) f))) mfix.
+Definition rename_mfix (mfix : mfixpoint) f := map (map_def (rename f) (rename (shiftn (List.length mfix) f))) mfix.
 
+(* [guard_red1] is DROPPED while the reduction theory is out of this branch:
+   it is stated with [red1], which lives in the legacy [PCUICReduction.v].
+   Nothing in the build uses it, and [PCUICWeakeningEnvConv.v] already drops
+   [weakening_env_red1] for the same reason. *)
 Class GuardCheckerCorrect `{checker_flags} :=
 {
-  guard_red1 b (Σ:global_env_ext) Γ mfix mfix' idx :
-    Σ ;;; Γ |- tFixCoFix b mfix idx ⇝ tFixCoFix b mfix' idx ->
-    guard b Σ Γ mfix ->
-    guard b Σ Γ mfix' ;
-
   guard_eq_term b Σ Γ mfix mfix' idx :
     upto_names (tFixCoFix b mfix idx) (tFixCoFix b mfix' idx) ->
     guard b Σ Γ mfix ->
@@ -59,7 +58,6 @@ Class GuardCheckerCorrect `{checker_flags} :=
 Axiom guard_checking_correct : forall `{checker_flags}, GuardCheckerCorrect.
 #[global] Existing Instance guard_checking_correct.
 
-Definition fix_guard_red1 `{checker_flags} := guard_red1 Fix.
 Definition fix_guard_eq_term `{checker_flags} := guard_eq_term Fix.
 Definition fix_guard_subst_instance `{checker_flags} := guard_subst_instance Fix.
 Definition fix_guard_extends `{checker_flags} := guard_extends Fix.
@@ -67,7 +65,6 @@ Definition fix_guard_context_cumulativity `{checker_flags} := guard_context_cumu
 Definition fix_guard_inst `{checker_flags} := guard_inst Fix.
 Definition fix_guard_rename `{checker_flags} := guard_rename Fix.
 
-Definition cofix_guard_red1 `{checker_flags} := guard_red1 CoFix.
 Definition cofix_guard_eq_term `{checker_flags} := guard_eq_term CoFix.
 Definition cofix_guard_subst_instance `{checker_flags} := guard_subst_instance CoFix.
 Definition cofix_guard_extends `{checker_flags} := guard_extends CoFix.

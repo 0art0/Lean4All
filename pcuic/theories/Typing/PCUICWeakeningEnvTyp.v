@@ -338,7 +338,7 @@ Lemma declared_projection_inv `{checker_flags} {Σ P mdecl idecl cdecl ref pdecl
     end) *
     on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) c *
     (ref.(proj_arg) < context_assumptions c.(cstr_args)) *
-    on_projection mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) c ref.(proj_arg) pdecl
+    on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) c ref.(proj_arg) pdecl
   | _ => False
   end.
 Proof.
@@ -496,6 +496,19 @@ Section Helpers.
     intros t u A [_ ih]. exact (ih Σ' wfΣ' ext).
   Qed.
 
+  (** The two-sided walk over a SPINE, which [cumul_predicate] and
+      [cumul_Proj] use. *)
+  Lemma cumul_spine_inst_wk Γ sp sp' Δ :
+    cumul_spine_inst (CPw Σ Conv) Γ sp sp' Δ ->
+    cumul_spine_inst (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
+      Γ sp sp' Δ.
+  Proof using Σ0 φ Σ' wfΣ' ext.
+    intro h. refine (cumul_spine_inst_impl h _).
+    (* the walk goes under the annotation's binder, so the implication is
+       quantified over the context as well *)
+    intros Ξ t u A [_ ih]. exact (ih Σ' wfΣ' ext).
+  Qed.
+
   Lemma cumpred_wk Γ p p' ptel ps :
     cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
     cumul_predicate (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
@@ -503,7 +516,7 @@ Section Helpers.
   Proof using Σ0 φ Σ' wfΣ' ext.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
-    - now apply cumul_ctx_inst_wk.
+    - now apply cumul_spine_inst_wk.
     - eapply cmp_universe_instance_impl; tea.
       now eapply subrel_extends_cmp_universe.
     - now apply Hret.
@@ -522,25 +535,27 @@ Section Helpers.
   (** As in [PCUICCumulSize.all2_mfix_conj]: the element predicate mentions
       [fix_context mfix], the very list the [All2] ranges over, so the
       induction has to be run with that context as a separate parameter. *)
-  Lemma all2_mfix_wk Γ Δ mfix mfix' :
-    All2 (fun d d' => ∑ s,
-      (CPw Σ Conv Γ d.(dtype) d'.(dtype) (tSort s)) ×
+  Lemma all2_mfix_wk Γ Δ (mfix mfix' : mfixpoint) :
+    All2 (fun d d' =>
+      (CPw Σ Conv Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
       (CPw Σ Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
-      d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)) mfix mfix' ->
-    All2 (fun d d' => ∑ s,
-      (@cumulSpec0 cf typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort s)) ×
+      d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
+      × d.(dsort) = d'.(dsort)) mfix mfix' ->
+    All2 (fun d d' =>
+      (@cumulSpec0 cf typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
       (@cumulSpec0 cf typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
-      d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)) mfix mfix'.
+      d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
+      × d.(dsort) = d'.(dsort)) mfix mfix'.
   Proof using Σ0 φ Σ' wfΣ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
-    - destruct r as [s [[_ Hty] [[_ Hbod] [Hrarg Hname]]]].
-      exists s. refine (_ , (_ , (Hrarg , Hname))).
+    - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
+      refine (_ , (_ , (Hrarg , (Hname , Hsort)))).
       + now apply Hty.
       + now apply Hbod.
     - exact IH.
   Qed.
 
-  Lemma cummfix_wk Γ mfix mfix' :
+  Lemma cummfix_wk Γ (mfix mfix' : mfixpoint) :
     cumul_mfixpoint (CPw Σ Conv) Γ mfix mfix' ->
     cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
       Γ mfix mfix'.
@@ -620,7 +635,8 @@ End Helpers.
 
 Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
-  prim_wk isrel_wk isirrel_wk all3_wk cumpred_wk cumbrs_wk cummfix_wk
+  prim_wk isrel_wk isirrel_wk all3_wk cumul_spine_inst_wk
+  cumpred_wk cumbrs_wk cummfix_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk cui_wk cindu_wk cctru_wk
   wffix_wk wfcofix_wk fixg_wk cofixg_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
@@ -825,7 +841,7 @@ Lemma on_declared_projection {cf : checker_flags} {Σ ref mdecl idecl cdecl pdec
   end) *
   on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) cdecl *
   (ref.(proj_arg) < context_assumptions cdecl.(cstr_args)) *
-  on_projection mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) cdecl ref.(proj_arg) pdecl.
+  on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) cdecl ref.(proj_arg) pdecl.
 Proof.
   have hctors : idecl.(ind_ctors) = [cdecl].
   { pose proof (declared_projection_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).

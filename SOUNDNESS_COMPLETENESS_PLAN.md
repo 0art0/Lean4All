@@ -287,7 +287,7 @@ them.
 `PCUICAst.v` carries the spike's syntax change, with `destArity`, the
 annotation operations and the `PCUICTerm` instantiation ported on top of it.
 
-The first twenty-nine files of `pcuic` compile: `PCUICAst.v`,
+The first thirty-four files of `pcuic` compile: `PCUICAst.v`,
 `PCUICMonadAst.v`, the six files of `utils`, `Syntax/PCUICCases.v`,
 `Syntax/PCUICInduction.v`, `Syntax/PCUICDepth.v`, `Syntax/PCUICReflect.v`,
 `Syntax/PCUICLiftSubst.v`, `PCUICEquality.v`, `Syntax/PCUICPosition.v`,
@@ -301,10 +301,26 @@ typing relation are therefore annotated, together with all five induction
 principles over them (`cumulSpec0_ind_all`, `convSpec0_ind_all`,
 `cumulSpec0_rect`, `typing_ind_env`, `typing_ind_env_app_size`) and the
 simultaneous one of `PCUICCumulSize.v` (`typing_cumulSpec0_ind`). The rest,
-about 131 files, is not started, and `mkApps` is where its size is: 1657
-occurrences in 100 files, against 426 of `tApp` in 72. The next files in
-dependency order are the conversion and typing layers of weakening,
-`Conversion/PCUICWeakeningEnvConv.v` and `Typing/PCUICWeakeningEnvTyp.v`.
+`Conversion/PCUICWeakeningEnvConv.v`, `PCUICGlobalEnv.v`,
+`Conversion/PCUICClosedConv.v`, `PCUICGuardCondition.v` and
+`Typing/PCUICWeakeningEnvTyp.v`. The rest, about 126 files, is not started, and
+`mkApps` is where its size is: 1657 occurrences in 100 files, against 426 of
+`tApp` in 72.
+
+The next file is `Typing/PCUICClosedTyp.v`, and it is the first one whose
+remaining work is not mechanical. Seven of its blocks fail, and the two that
+set the shape are `term_closedn_list_ind` and `term_noccur_between_list_ind`,
+the two custom induction principles over a closed term: each annotated node
+hands out more subterms at more depths than the unannotated one (a lambda
+sorts its codomain, an application carries a product, a projection carries a
+parameter spine), so both the statements and the `move/andP` chains of their
+proofs have to be rebuilt. The five other failures are ordinary proof
+repairs, among them `declared_inductive_closed_type`, which now meets the
+`ind_type_sort_eq` field of `on_ind_body` where it used to meet a conjunction.
+
+`PCUICReduction.v` stays out of the build: three files imported it without
+using it and no longer do, and `PCUICGuardCondition.v` dropped the one axiom
+that mentions `red1`.
 
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not

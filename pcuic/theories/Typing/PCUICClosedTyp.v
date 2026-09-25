@@ -8,7 +8,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICInduction
      PCUICLiftSubst PCUICUnivSubst PCUICSigmaCalculus PCUICClosed
-     PCUICOnFreeVars PCUICTyping PCUICReduction PCUICGlobalEnv PCUICWeakeningEnvConv PCUICClosedConv
+     PCUICOnFreeVars PCUICTyping PCUICGlobalEnv PCUICWeakeningEnvConv PCUICClosedConv
      PCUICWeakeningEnv PCUICWeakeningEnvTyp.
 
 From Stdlib Require Import ssreflect ssrbool.
