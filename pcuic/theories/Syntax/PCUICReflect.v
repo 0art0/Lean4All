@@ -69,13 +69,13 @@ Fixpoint eqb_term (u v : term) : bool :=
   | tConst c u, tConst c' u' =>
     eqb c c' && eqb u u'
 
-  | tInd i u, tInd i' u' =>
-    eqb i i' && eqb u u'
+  | tInd i u args, tInd i' u' args' =>
+    eqb i i' && eqb u u' && forallb2 eqb_term args args'
 
-  | tConstruct i k u, tConstruct i' k' u' =>
+  | tConstruct i k u args, tConstruct i' k' u' args' =>
     eqb i i' &&
     eqb k k' &&
-    eqb u u'
+    eqb u u' && forallb2 eqb_term args args'
 
   | tLambda na sA sB A B t, tLambda na' sA' sB' A' B' t' =>
     eqb na na' && eqb sA sA' && eqb sB sB' &&
@@ -103,7 +103,7 @@ Fixpoint eqb_term (u v : term) : bool :=
 
   | tProj p u params s c, tProj p' u' params' s' c' =>
     eqb p p' && eqb u u' &&
-    forallb2 (eqb_app_annot_gen eqb eqb_term) params params' &&
+    forallb2 eqb_term params params' &&
     eqb s s' && eqb_term c c'
 
   | tFix mfix idx, tFix mfix' idx' =>
@@ -261,32 +261,23 @@ Proof.
   1: (destruct (eqb_spec n na); t'; destruct (eqb_spec sA sA0); t';
       destruct (eqb_spec sB sB0); t'; destruct (IHx1 y1); t'; destruct (IHx2 y2); t';
       destruct (IHx3 y3); t'; destruct (IHx4 y4); t').
-  (* [tConst], [tInd], [tConstruct] *)
+  (* [tConst], then the two FULLY APPLIED nodes, whose arguments are compared
+     by the same list lemma as an evar's. *)
   1: (destruct (eqb_spec s k); t'; destruct (eqb_spec u ui); t').
-  1: (destruct (eqb_spec i ind); t'; destruct (eqb_spec u ui); t').
+  1: (destruct (eqb_spec i ind); t'; destruct (eqb_spec u ui); t';
+      destruct (reflect_prop_list (l' := args0) X); t').
   1: (destruct (eqb_spec i ind); t'; destruct (eqb_spec n n0); t';
-      destruct (eqb_spec u ui); t').
-  (* [tCase].  The predicate's two spines are lists of ANNOTATIONS, so the
-     induction hypotheses arrive through [on_annot] and are turned into
-     reflections of annotation equality before [reflect_prop_list] can use
-     them. *)
+      destruct (eqb_spec u ui); t'; destruct (reflect_prop_list (l' := args0) X); t').
+  (* [tCase]. *)
   1: unfold eqb_predicate_gen.
   1: destruct X as [ap [ai [ac rr]]].
-  1: (assert (ap' : All (fun a : app_annot => forall a',
-        reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a')) (pparams p))
-      by (eapply All_impl; [exact ap|]; cbv beta; intros ? h ?;
-          now eapply reflect_prop_app_annot)).
-  1: (assert (ai' : All (fun a : app_annot => forall a',
-        reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a')) (pindices p))
-      by (eapply All_impl; [exact ai|]; cbv beta; intros ? h ?;
-          now eapply reflect_prop_app_annot)).
   1: (assert (ac' : All (fun d : context_decl => forall d',
         reflectProp (d = d') (eqb_context_decl eqb eqb_term d d')) (pcontext p))
       by (eapply All_impl; [exact ac|]; cbv beta; intros ? h ?;
           now eapply reflect_prop_context_decl)).
   1: (destruct (eqb_spec ind indn); t';
-      destruct (reflect_prop_list (l' := pparams p0) ap'); t';
-      destruct (reflect_prop_list (l' := pindices p0) ai'); t';
+      destruct (reflect_prop_list (l' := pparams p0) ap); t';
+      destruct (reflect_prop_list (l' := pindices p0) ai); t';
       destruct (eqb_spec (psort p) (psort p0)); t';
       destruct (eqb_spec (puinst p) (puinst p0)); t';
       destruct (reflect_prop_list (l' := pcontext p0) ac'); t';
@@ -304,14 +295,10 @@ Proof.
         by (eapply All_impl; [exact hc|]; cbv beta; intros ? ? ?;
             now eapply reflect_prop_context_decl);
       destruct (reflect_prop_list (l' := bctx') hc'); t'; destruct (hb bbod'); t').
-  (* [tProj] carries the scrutinee's parameter spine and the sort of the
+  (* [tProj] carries the scrutinee's parameters and the sort of the
      instantiated projection type. *)
-  1: (assert (pa : All (fun a : app_annot => forall a',
-        reflectProp (a = a') (eqb_app_annot_gen eqb eqb_term a a')) pars)
-        by (eapply All_impl; [exact X|]; cbv beta; intros ? h ?;
-            now eapply reflect_prop_app_annot);
-      destruct (eqb_spec s p); t'; destruct (eqb_spec u ui); t';
-      destruct (reflect_prop_list (l' := params) pa); t';
+  1: (destruct (eqb_spec s p); t'; destruct (eqb_spec u ui); t';
+      destruct (reflect_prop_list (l' := params) X); t';
       destruct (eqb_spec sp s0); t'; destruct (IHx y); t').
   (* [tFix] and [tCoFix]: a definition also carries the sort of its type. *)
   1: (destruct (eqb_spec n idx); t'; case: (reflect_prop_list (l := m) (l' := mfix)); t').

@@ -67,19 +67,19 @@ Section map_predicate_shift.
   Context (f : nat -> T).
 
   Definition map_predicate_shift (p : predicate term) :=
-    {| pparams := map (map_annot_shift fn shift f) p.(pparams);
-        pindices := map (map_annot_shift fn shift f) p.(pindices);
+    {| pparams := map (fn f) p.(pparams);
+        pindices := map (fn f) p.(pindices);
         psort := p.(psort);
         puinst := finst p.(puinst);
         pcontext := p.(pcontext);
         preturn := fn (shift #|p.(pcontext)| f) p.(preturn) |}.
 
   Lemma map_shift_pparams (p : predicate term) :
-    map (map_annot_shift fn shift f) (pparams p) = pparams (map_predicate_shift p).
+    map (fn f) (pparams p) = pparams (map_predicate_shift p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_shift_pindices (p : predicate term) :
-    map (map_annot_shift fn shift f) (pindices p) = pindices (map_predicate_shift p).
+    map (fn f) (pindices p) = pindices (map_predicate_shift p).
   Proof using Type. reflexivity. Qed.
 
   Lemma map_shift_psort (p : predicate term) :
@@ -139,8 +139,10 @@ Fixpoint rename (f : renamingT) t : term :=
     let p' := map_predicate_shift rename shiftn id f p in
     let brs' := map_branches_shift rename f brs in
     tCase ind p' (rename f c) brs'
+  | tInd ind ui args => tInd ind ui (List.map (rename f) args)
+  | tConstruct ind k ui args => tConstruct ind k ui (List.map (rename f) args)
   | tProj p ui pars sp c =>
-      tProj p ui (List.map (map_annot_shift rename shiftn f) pars) sp (rename f c)
+      tProj p ui (List.map (rename f) pars) sp (rename f c)
   | tFix mfix idx =>
     let mfix' := List.map (map_def (rename f) (rename (shiftn (List.length mfix) f))) mfix in
     tFix mfix' idx
@@ -181,10 +183,10 @@ Lemma map_predicate_shift_eq_spec {T T'} (fn : (nat -> T) -> term -> term)
   (fn' : (nat -> T') -> term -> term) shift shift'
   finst finst' (f : nat -> T) (f' : nat -> T') (p : predicate term) :
   finst (puinst p) = finst' (puinst p) ->
-  map (map_annot_shift fn shift f) (pparams p) =
-    map (map_annot_shift fn' shift' f') (pparams p) ->
-  map (map_annot_shift fn shift f) (pindices p) =
-    map (map_annot_shift fn' shift' f') (pindices p) ->
+  map (fn f) (pparams p) =
+    map (fn' f') (pparams p) ->
+  map (fn f) (pindices p) =
+    map (fn' f') (pindices p) ->
   fn (shift #|pcontext p| f) (preturn p) = fn' (shift' #|pcontext p| f') (preturn p) ->
   map_predicate_shift fn shift finst f p = map_predicate_shift fn' shift' finst' f' p.
 Proof.
@@ -205,8 +207,8 @@ Qed.
 Lemma map_predicate_shift_id_spec {T} {fn : (nat -> T) -> term -> term} {shift}
   {finst} {f : nat -> T} (p : predicate term) :
   finst (puinst p) = puinst p ->
-  map (map_annot_shift fn shift f) (pparams p) = (pparams p) ->
-  map (map_annot_shift fn shift f) (pindices p) = (pindices p) ->
+  map (fn f) (pparams p) = (pparams p) ->
+  map (fn f) (pindices p) = (pindices p) ->
   fn (shift #|pcontext p| f) (preturn p) = (preturn p) ->
   map_predicate_shift fn shift finst f p = p.
 Proof.
@@ -231,12 +233,7 @@ Proof.
     try solve [f_equal; solve_all; eauto using shiftn_ext].
   - f_equal; solve_all.
     + eapply map_predicate_shift_eq_spec; solve_all; eauto using shiftn_ext.
-      1-2: (destruct X as [hd [hc ha]]; unfold map_annot_shift; f_equal;
-            eauto using shiftn_ext).
     + apply map_branch_shift_eq_spec; solve_all; eauto using shiftn_ext.
-  - f_equal; solve_all.
-    destruct X as [hd [hc ha]]; unfold map_annot_shift; f_equal;
-      eauto using shiftn_ext.
 Qed.
 
 Abbreviation rename_branch := (map_branch_shift rename shiftn).
@@ -257,10 +254,8 @@ Proof.
   intros Hfn Hshift finst finst' Hfinst f g Hfg p.
   apply map_predicate_shift_eq_spec.
   * apply Hfinst.
-  * apply map_ext => a; unfold map_annot_shift; f_equal;
-      [now apply Hfn | apply Hfn; now apply Hshift | now apply Hfn].
-  * apply map_ext => a; unfold map_annot_shift; f_equal;
-      [now apply Hfn | apply Hfn; now apply Hshift | now apply Hfn].
+  * apply map_ext => a; now apply Hfn.
+  * apply map_ext => a; now apply Hfn.
   * now setoid_rewrite Hfg.
 Qed.
 
@@ -371,17 +366,10 @@ Proof.
   - f_equal; auto.
     * solve_all.
       unfold map_predicate_k, rename_predicate; f_equal; eauto; solve_all.
-      + unfold map_annot_k, map_annot_shift; destruct X as [hd [hc ha]];
-          f_equal; eauto; rw hc; now rw shiftn_lift_renaming.
-      + unfold map_annot_k, map_annot_shift; destruct X as [hd [hc ha]];
-          f_equal; eauto; rw hc; now rw shiftn_lift_renaming.
       + unfold shiftf. now rw shiftn_lift_renaming.
     * solve_all.
       unfold map_branch_k, map_branch_shift; f_equal; eauto; solve_all.
       + unfold shiftf. now rw shiftn_lift_renaming.
-  - f_equal; auto.
-    solve_all. unfold map_annot_k, map_annot_shift; destruct X as [hd [hc ha]];
-      f_equal; eauto; rw hc; now rw shiftn_lift_renaming.
   - f_equal; auto.
     red in X. solve_all.
     rw b. now rw shiftn_lift_renaming.
@@ -444,15 +432,12 @@ Proof.
       now rw H shiftn_compose
     end.
 
-  - rw /map_predicate_shift /= map_map.
-    solve_all; len. f_equal.
-    1-2: (solve_all; unfold map_annot_shift; cbn; destruct X as [hd [hc ha]];
-          f_equal; auto; rw hc; now rw shiftn_compose).
-    rw b; apply rename_ext, shiftn_compose.
+  - rw /map_predicate_shift /= !map_map.
+    f_equal.
+    1-2: (solve_all).
+    len. rw b; apply rename_ext, shiftn_compose.
   - rw /map_branch_shift /=. f_equal; solve_all.
     * len. rw b0. apply rename_ext, shiftn_compose.
-  - unfold map_annot_shift; cbn; destruct X as [hd [hc ha]];
-      f_equal; auto; rw hc; now rw shiftn_compose.
 Qed.
 
 Lemma map_predicate_shift_map_predicate_shift
@@ -471,14 +456,8 @@ Proof.
   intros shift0 Hfn Hff'.
   unfold map_predicate_shift; destruct p; cbn.
   f_equal.
-  (* A spine's annotations compose at two shift levels: the domain and the
-     argument at 0, the codomain at 1. *)
-  1-2: (rw map_map; apply map_ext => x; unfold map_annot_shift; cbn; f_equal;
-        [ pose proof (Hff' 0 (aa_dom x)) as e; cbn in e;
-          now setoid_rewrite shift0 in e
-        | apply (Hff' 1)
-        | pose proof (Hff' 0 (aa_arg x)) as e; cbn in e;
-          now setoid_rewrite shift0 in e ]).
+  1-2: (rw map_map; apply map_ext => x;
+        pose proof (Hff' 0 x) as e; cbn in e; now setoid_rewrite shift0 in e).
   len. apply Hff'.
 Qed.
 
@@ -495,10 +474,10 @@ Lemma map_predicate_shift_map_predicate
       :
   Proper (`≐1` ==> `≐1`) fn ->
   sortf p.(psort) = p.(psort) ->
-  (map (map_annot_shift fn shift f ∘ annotf) p.(pparams) =
-     map (map_annot_shift fn shift (compose f f')) p.(pparams)) ->
-  (map (map_annot_shift fn shift f ∘ annotf) p.(pindices) =
-     map (map_annot_shift fn shift (compose f f')) p.(pindices)) ->
+  (map (fn f ∘ annotf) p.(pparams) =
+     map (fn (compose f f')) p.(pparams)) ->
+  (map (fn f ∘ annotf) p.(pindices) =
+     map (fn (compose f f')) p.(pindices)) ->
   mapi_context (fun (k : nat) (x : term) => fn (shift k f) (f' x)) p.(pcontext) =
   mapi_context (fun k : nat => fn (shift k (compose f f'))) p.(pcontext) ->
   fn (shift #|p.(pcontext)| f) (f' p.(preturn)) = fn (shift #|p.(pcontext)| (compose f f')) p.(preturn) ->
@@ -525,10 +504,10 @@ Lemma map_predicate_shift_map_predicate_gen
       :
   Proper (`≐1` ==> `≐1`) fn ->
   sortf p.(psort) = p.(psort) ->
-  (map (map_annot_shift fn shift f ∘ annotf) p.(pparams) =
-     map (map_annot_shift fn' shift' (compose f f')) p.(pparams)) ->
-  (map (map_annot_shift fn shift f ∘ annotf) p.(pindices) =
-     map (map_annot_shift fn' shift' (compose f f')) p.(pindices)) ->
+  (map (fn f ∘ annotf) p.(pparams) =
+     map (fn' (compose f f')) p.(pparams)) ->
+  (map (fn f ∘ annotf) p.(pindices) =
+     map (fn' (compose f f')) p.(pindices)) ->
   mapi_context (fun (k : nat) (x : term) => fn (shift k f) (f' x)) p.(pcontext) =
   mapi_context (fun k : nat => fn' (shift' k (compose f f'))) p.(pcontext) ->
   fn (shift #|p.(pcontext)| f) (f' p.(preturn)) = fn' (shift' #|p.(pcontext)| (compose f f')) p.(preturn) ->
@@ -555,17 +534,13 @@ Lemma map_predicate_map_predicate_shift
   sortf p.(psort) = p.(psort) ->
   (forall f, f' ∘ fn f ≐1 fn (compose f' f)) ->
   (forall k, compose f' (shift k f) ≐1 shift k (compose f' f)) ->
-  map_predicate finst' sortf (map_annot_su id f') f' id
+  map_predicate finst' sortf f' f' id
     (map_predicate_shift fn shift finst f p) =
   map_predicate_shift fn shift (finst' ∘ finst) (compose f' f) p.
 Proof.
   intros Hfn Hs Hf Hcom. unfold map_predicate_shift, map_predicate; destruct p; cbn in *.
   f_equal.
-  1-2: (rw map_map; apply map_ext => x;
-        unfold map_annot_su, map_annot_shift; cbn; f_equal;
-        [ apply (Hf f (aa_dom x))
-        | rw (Hf _ (aa_cod x)); now setoid_rewrite Hcom
-        | apply (Hf f (aa_arg x)) ]).
+  1-2: (rw map_map; apply map_ext => x; apply (Hf f x)).
   * assumption.
   * len. rw (Hf _ _). now setoid_rewrite Hcom.
 Qed.
@@ -654,8 +629,10 @@ Fixpoint inst s u :=
     let p' := map_predicate_shift inst up id s p in
     let brs' := map (map_branch_shift inst up s) brs in
     tCase ind p' (inst s c) brs'
+  | tInd ind ui args => tInd ind ui (List.map (inst s) args)
+  | tConstruct ind k ui args => tConstruct ind k ui (List.map (inst s) args)
   | tProj p ui pars sp c =>
-      tProj p ui (List.map (map_annot_shift inst up s) pars) sp (inst s c)
+      tProj p ui (List.map (inst s) pars) sp (inst s c)
   | tFix mfix idx =>
     let mfix' := map (map_def (inst s) (inst (up (List.length mfix) s))) mfix in
     tFix mfix' idx
@@ -704,12 +681,7 @@ Proof.
     try solve [f_equal; solve_all; eauto using up_ext].
   - f_equal; solve_all.
     + eapply map_predicate_shift_eq_spec; solve_all; eauto using up_ext.
-      1-2: (destruct X as [hd [hc ha]]; unfold map_annot_shift; f_equal;
-            eauto using up_ext).
     + apply map_branch_shift_eq_spec; solve_all; eauto using up_ext.
-  - f_equal; solve_all.
-    destruct X as [hd [hc ha]]; unfold map_annot_shift; f_equal;
-      eauto using up_ext.
 Qed.
 
 #[global]
@@ -766,14 +738,9 @@ Proof.
   1-4: (f_equal; eauto; rw ?H ?H0 ?H1 ?H2; now rw -ren_shiftn).
   - f_equal; eauto; solve_all.
     + eapply map_predicate_shift_eq_spec; solve_all.
-      1-2: (destruct X as [hd [hc ha]]; unfold map_annot_shift; f_equal;
-            eauto; rw hc; now rw ren_shiftn).
       now rw b ren_shiftn.
     + apply map_branch_shift_eq_spec; solve_all.
       now rw b0 -ren_shiftn.
-  - f_equal; eauto. solve_all.
-    destruct X as [hd [hc ha]]; unfold map_annot_shift; f_equal;
-      eauto; rw hc; now rw ren_shiftn.
   - f_equal; eauto. solve_all.
     now rw b ren_shiftn.
   - f_equal; eauto. solve_all.
@@ -865,12 +832,7 @@ Proof.
   1-4: (f_equal; auto; now rw shiftn_id).
   - f_equal; solve_all.
     + eapply map_predicate_shift_id_spec; solve_all; try now rw shiftn_id.
-      1-2: (destruct X as [hd [hc ha]]; unfold map_annot_shift; destruct x;
-            cbn in *; f_equal; auto; rw shiftn_id; auto).
     + now rw shiftn_id.
-  - f_equal; auto. solve_all.
-    destruct X as [hd [hc ha]]; unfold map_annot_shift; destruct x; cbn in *;
-      f_equal; auto; rw shiftn_id; auto.
   - f_equal; auto. solve_all.
     now rw shiftn_id.
   - f_equal; auto. solve_all.
@@ -1338,15 +1300,10 @@ Proof.
         apply inst_ext; intros i; destruct i; auto).
   - f_equal; auto; solve_all; sigma.
     * unfold map_predicate_shift; simpl; f_equal; solve_all.
-      1-2: (unfold map_annot_shift; cbn; destruct X as [hd [hc ha]]; f_equal; eauto;
-            rw !up_Upn Upn_ren hc -Upn_ren; now rw Upn_ren_l).
       rw !up_Upn Upn_ren b -Upn_ren. len.
       now rw Upn_ren_l.
     * unfold map_branch_shift; simpl; f_equal; solve_all.
       + len. now rw !up_Upn Upn_ren b0 -Upn_ren Upn_ren_l.
-  - f_equal; auto; solve_all; sigma.
-    unfold map_annot_shift; cbn; destruct X as [hd [hc ha]]; f_equal; eauto;
-      rw !up_Upn Upn_ren hc -Upn_ren; now rw Upn_ren_l.
   - f_equal; auto.
     red in X. rw map_map_compose. solve_all.
     sigma.
@@ -1434,15 +1391,10 @@ Proof.
         unfold subst_compose; simpl; now rw !rename_inst_assoc !compose_ren).
   - f_equal; auto; solve_all; sigma.
     * unfold map_predicate_shift; cbn; f_equal; solve_all.
-      1-2: (unfold map_annot_shift; cbn; destruct X as [hd [hc ha]]; f_equal; eauto;
-            now rw !up_Upn Upn_ren hc -Upn_ren Upn_ren_r).
       now rw !up_Upn Upn_ren b; len; rw -Upn_ren Upn_ren_r.
     * sigma.
       unfold map_branch_shift; cbn; f_equal; solve_all.
       + now rw !up_Upn Upn_ren b0; len; rw -Upn_ren Upn_ren_r.
-  - f_equal; auto; solve_all; sigma.
-    unfold map_annot_shift; cbn; destruct X as [hd [hc ha]]; f_equal; eauto;
-      now rw !up_Upn Upn_ren hc -Upn_ren Upn_ren_r.
   - f_equal; auto.
     red in X. rw map_map_compose. solve_all.
     sigma. now rw Upn_ren b -Upn_ren Upn_ren_r.
@@ -1513,16 +1465,10 @@ Proof.
   1-4: (f_equal; auto; sigma; rw ?H ?H0 ?H1 ?H2; now rw Up_Up_assoc).
   - f_equal; auto.
     * unfold map_predicate_shift; cbn; f_equal; solve_all.
-      1-2: (unfold map_annot_shift; cbn; destruct X as [hd [hc ha]]; f_equal; eauto;
-            now rw hc up_up_assoc).
       len. now rw b up_up_assoc.
     * rw map_map_compose; solve_all.
       unfold map_branch_shift; cbn; f_equal; solve_all.
       + len. now rw b0 up_up_assoc.
-  - f_equal; auto. sigma.
-    rw map_map_compose; solve_all.
-    unfold map_annot_shift; cbn; destruct X as [hd [hc ha]]; f_equal; eauto;
-      now rw hc up_up_assoc.
   - f_equal; auto. sigma.
     rw map_map_compose; solve_all.
     now rw b up_up_assoc.
@@ -1606,17 +1552,10 @@ Proof.
       apply inst_ext; intros t'; now rw (up_up 1 k).
   - f_equal; eauto.
     * unfold map_predicate_k, map_predicate_shift; destruct p; cbn in *; f_equal; solve_all.
-      1-2: (unfold map_annot_k, map_annot_shift; cbn;
-            destruct X as [hd [hc ha]]; f_equal; eauto;
-            rw hc; apply inst_ext; intros t'; now rw (up_up 1 k)).
       now rw /shiftf up_up.
     * solve_all.
       unfold map_branch_k, map_branch_shift; destruct x; cbn in *; f_equal; solve_all.
       + now rw /shiftf up_up.
-  - f_equal; eauto. solve_all.
-    unfold map_annot_k, map_annot_shift; cbn;
-      destruct X as [hd [hc ha]]; f_equal; eauto;
-      rw hc; apply inst_ext; intros t'; now rw (up_up 1 k).
   - f_equal; eauto; solve_all; auto.
     rw b. apply inst_ext. intros t'; now rw (up_up #|m| k).
   - f_equal; eauto.
@@ -1792,22 +1731,14 @@ Proof.
     * destruct X as (Xpar & Xind & Xctx & Xret). solve_all.
       unfold map_predicate_shift, map_predicate.
       destruct p; cbn in *; simpl; f_equal.
-      + solve_all. unfold map_annot_shift, map_annot_su; cbn.
-        destruct X as [hd [hc ha]]. f_equal; auto.
-        specialize (hc (S k)). setoid_rewrite Upn_S in hc. now rw up_Up.
-      + solve_all. unfold map_annot_shift, map_annot_su; cbn.
-        destruct X as [hd [hc ha]]. f_equal; auto.
-        specialize (hc (S k)). setoid_rewrite Upn_S in hc. now rw up_Up.
+      + solve_all.
+      + solve_all.
       + solve_all. now rw up_Upn -Upn_Upn.
     * apply IHt.
     * solve_all.
       unfold map_branch_shift, map_branch.
       destruct x; cbn in *; simpl; f_equal.
       + solve_all. now rw up_Upn -Upn_Upn.
-  - f_equal; auto. solve_all.
-    unfold map_annot_shift, map_annot_su; cbn.
-    destruct X as [hd [hc ha]]. f_equal; auto.
-    specialize (hc (S k)). setoid_rewrite Upn_S in hc. now rw up_Up.
   - f_equal.
     red in X.
     eapply All_map_eq. eapply (All_impl X).

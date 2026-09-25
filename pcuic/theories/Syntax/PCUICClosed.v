@@ -128,20 +128,6 @@ Proof.
     elim (Nat.ltb_spec); auto. apply Nat.ltb_lt in H. lia.
     simpl. elim (Nat.ltb_spec); auto. intros.
     apply Nat.ltb_lt in H. lia.
-  (* A spine is tested with [test_annot_k], which reaches the codomain one
-     binder down, so the induction hypothesis is used at [S k']. *)
-  - cbn. rtoProp; len; repeat split.
-    1-2: solve_all.
-    1-2: (unfold test_annot_k, map_annot_k in *; cbn in *; rtoProp;
-          destruct a as [hd [hc ha]]; repeat split; auto;
-          try (now apply hd); try (rw -Nat.add_succ_l; now apply hc);
-          try (now apply ha)).
-    * auto.
-    * rw Nat.add_assoc. now apply b.
-  - unfold test_annot_k, map_annot_k in *; cbn in *; rtoProp;
-      destruct a as [hd [hc ha]]; repeat split; auto;
-      try (now apply hd); try (rw -Nat.add_succ_l; now apply hc);
-      try (now apply ha).
 Qed.
 
 Lemma closedn_lift_inv n k k' t : k <= k' ->
@@ -168,22 +154,12 @@ Proof.
   - specialize (IHt4 n (S k) (S k')). eauto with all.
   - specialize (IHt2 n (S k) (S k')). eauto with all.
   - rtoProp. len. repeat split.
-    1-2: (solve_all; unfold test_annot_k, map_annot_k in *; cbn in *; rtoProp;
-          repeat split; eauto).
-    1-6: (destruct a as [hd [hc ha]];
-          first [ eapply (hd n k k'); [lia|assumption]
-                | eapply (hc n (S k) (S k')); [lia|now rw Nat.add_succ_l]
-                | eapply (ha n k k'); [lia|assumption] ]).
+    1-2: (solve_all; eauto).
     * now len in H4.
     * eapply (b n (#|pcontext p| + k)); [lia|]. now len in H3.
   - rtoProp. solve_all; unfold shiftf in *.
     * now len in H8.
     * eapply (b1 n (#|bcontext x| + k)); [lia|]. now len in H3.
-  - unfold test_annot_k in *; cbn in *; rtoProp; destruct a as [hd [hc ha]];
-      repeat split.
-    * eapply (hd n k k'); [lia|assumption].
-    * eapply (hc n (S k) (S k')); [lia|now rw Nat.add_succ_l].
-    * eapply (ha n k k'); [lia|assumption].
   - rtoProp. solve_all. specialize (b0 n (#|m| + k) (#|m| + k')).
     now len in H1.
   - rtoProp. solve_all. specialize (b0 n (#|m| + k) (#|m| + k')).
@@ -244,17 +220,11 @@ Proof.
   - rw IHt //.
     f_equal; [|solve_all;f_equal]. f_equal. f_equal. f_equal. f_equal.
     all:len; solve_all.
-    1-2: (unfold test_annot_k, map_annot_k; cbn;
-          destruct X as [hd [hc ha]]; rw (hd k') // (ha k') //;
-          specialize (hc (S k')); rewrite <- Nat.add_succ_comm in hc; rw hc //).
     * specialize (b (#|pcontext p| + k')).
       now rw Nat.add_assoc (Nat.add_comm k) in b.
     * specialize (b0 (#|bcontext x| + k')).
       now rw Nat.add_assoc (Nat.add_comm k) in b0.
-  - f_equal; [|now rw IHt].
-    solve_all. unfold test_annot_k, map_annot_k; cbn.
-    destruct X0 as [hd [hc ha]]; rw (hd k') // (ha k') //;
-      specialize (hc (S k')); rewrite <- Nat.add_succ_comm in hc; rw hc //.
+  - f_equal; [|now rw IHt]. solve_all.
   - rw a //.
     specialize (b (#|m| + k')).
     rw Nat.add_assoc in b.
@@ -295,12 +265,6 @@ Proof.
   - specialize (IHt4 (S k')). rewrite <- Nat.add_succ_comm in IHt4. eauto.
   - specialize (IHt2 (S k')). rewrite <- Nat.add_succ_comm in IHt2. eauto.
   - unfold test_predicate_k in *; cbn in *; rtoProp; repeat split; len; solve_all.
-    1-2: (unfold test_annot_k, map_annot_k in *; cbn in *; rtoProp;
-          destruct a as [hd [hc ha]]; repeat split; eauto;
-          try (now apply hd);
-          try (specialize (hc (S k')); rewrite <- Nat.add_succ_comm in hc;
-               now apply hc);
-          try (now apply ha)).
     * now len in H6.
     * specialize (b (#|pcontext p| + k')).
       replace (#|pcontext p| + k + k' + #|s|) with (k + (#|pcontext p| + k') + #|s|) by lia.
@@ -310,11 +274,6 @@ Proof.
     * specialize (b1 (#|bcontext x| + k')).
       rw Nat.add_assoc (Nat.add_comm k) in b1.
       simpl in H2. len in H2. rw !Nat.add_assoc in H2. eauto.
-  - unfold test_annot_k, map_annot_k in *; cbn in *; rtoProp;
-      destruct a as [hd [hc ha]]; repeat split; eauto;
-      try (now apply hd);
-      try (specialize (hc (S k')); rewrite <- Nat.add_succ_comm in hc; now apply hc);
-      try (now apply ha).
   - move/andP: b => [hty hbod]. rw a0 //.
     specialize (b0 (#|m| + k')).
     rw Nat.add_assoc (Nat.add_comm k #|m|) in b0.
@@ -363,11 +322,7 @@ Proof.
   - unfold test_predicate_k, map_predicate; simpl.
     f_equal. f_equal. f_equal. f_equal. f_equal.
     all: len; solve_all.
-    1-2: (unfold test_annot_k, map_annot_su; cbn;
-          destruct X as [hd [hc ha]]; rw hd hc ha //).
-  - f_equal; [|now rw IHt].
-    solve_all. unfold test_annot_k, map_annot_su; cbn.
-    destruct X0 as [hd [hc ha]]; rw hd hc ha //.
+  - f_equal; [|now rw IHt]. solve_all.
   - unfold test_def, map_def. simpl.
     do 3 (f_equal; intuition eauto).
   - unfold test_def, map_def. simpl.
@@ -944,28 +899,14 @@ Proof.
   rw /ind_predicate_context /=.
   apply/andP. split.
   - now eapply (closedn_ctx_expand_lets 0).
+  (* The scrutinee's type is a fully applied [tInd] node, so its closedness is
+     the closedness of its arguments. *)
   - rw /test_decl /=; len.
-    rw closedn_mkApps /= //.
-    eapply closedn_app_spine.
-    * rw closedn_ctx_app. apply/andP; split.
-      + eapply closedn_ctx_upwards; tea. lia.
-      + eapply closedn_ctx_upwards; tea. lia.
-    * reflexivity.
-    * set foo := (X in forallb X _).
-      relativize foo.
-      eapply closedn_to_extended_list.
-      now rw /foo; len.
+    set foo := (X in forallb X _).
+    relativize foo.
+    eapply closedn_to_extended_list.
+    now rw /foo; len.
 Qed.
-
-Lemma closed_inds {ind mdecl u} :
-  forallb (closedn 0) (inds (inductive_mind ind) u (ind_bodies mdecl)).
-Proof.
-  rw inds_spec. rw forallb_rev.
-  unfold mapi.
-  generalize 0 at 2.
-  induction (ind_bodies mdecl); simpl; auto.
-Qed.
-
 
 Lemma closed_ind_closed_cstrs {Σ ind mdecl idecl} :
   closed_inductive_decl mdecl ->

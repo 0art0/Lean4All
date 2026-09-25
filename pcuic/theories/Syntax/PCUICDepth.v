@@ -33,13 +33,13 @@ Definition context_depth_gen (depth : term -> nat) (l : context) :=
   list_depth_gen (decl_depth_gen depth) l.
 
 Definition branch_depth_gen (depth : term -> nat) p (br : branch term) :=
-  let pard := list_depth_gen (annot_depth_gen depth) p.(pparams) in
+  let pard := list_depth_gen depth p.(pparams) in
   let bctxd := context_depth_gen depth br.(bcontext) in
   max (pard + bctxd) (depth br.(bbody)).
 
 Definition predicate_depth_gen (depth : term -> nat) (p : PCUICAst.predicate term) :=
-  let pard := max (list_depth_gen (annot_depth_gen depth) p.(pparams))
-                  (list_depth_gen (annot_depth_gen depth) p.(pindices)) in
+  let pard := max (list_depth_gen depth p.(pparams))
+                  (list_depth_gen depth p.(pindices)) in
   let pctxd := context_depth_gen depth p.(pcontext) in
     max (pard + pctxd) (depth p.(preturn)).
 
@@ -62,7 +62,9 @@ Fixpoint depth t : nat :=
     S (max (max (depth b) (depth t)) (max (depth b') (depth T)))
   | tCase ind p c brs => S (max (predicate_depth_gen depth p)
     (max (depth c) (list_depth_gen (branch_depth_gen depth p) brs)))
-  | tProj p _ pars _ c => S (max (list_depth_gen (annot_depth_gen depth) pars) (depth c))
+  | tInd _ _ args => S (list_depth_gen depth args)
+  | tConstruct _ _ _ args => S (list_depth_gen depth args)
+  | tProj p _ pars _ c => S (max (list_depth_gen depth pars) (depth c))
   | tFix mfix idx => S (mfixpoint_depth_gen depth mfix)
   | tCoFix mfix idx => S (mfixpoint_depth_gen depth mfix)
   | tPrim p => S (prim_depth_gen depth p)
@@ -136,9 +138,7 @@ Proof.
   - f_equal. f_equal.
     rw /predicate_depth_gen /=. f_equal.
     f_equal.
-    (* The predicate's two spines are measured node by node. *)
-    f_equal; apply map_depth_hom; intros x;
-      destruct x; rw /annot_depth_gen /map_annot_k /=; rw !aux //.
+    f_equal; apply map_depth_hom; intros x; apply aux.
     apply aux.
     f_equal.
     revert brs.
@@ -146,9 +146,7 @@ Proof.
     f_equal. 2:apply aux'.
     rw /branch_depth_gen /=.
     f_equal. f_equal.
-    apply map_depth_hom; intros x;
-      destruct x; rw /annot_depth_gen /map_annot_k /=; rw !aux //.
-  - destruct x; rw /annot_depth_gen /map_annot_k /=; rw !aux //.
+    apply map_depth_hom; intros x; apply aux.
   - unfold mfixpoint_depth_gen.
     f_equal.
     apply map_depth_hom. intros.
@@ -202,10 +200,13 @@ Proof.
     specialize (IHt4 (S k)); lia.
   - specialize (IHt1 k); specialize (IHt2 (S k)); specialize (IHt3 k);
     specialize (IHt4 k); lia.
+  (* The arguments of a fully applied inductive type, then of a constructor. *)
+  - eapply (All_depth k) in X. lia.
+  - eapply (All_depth k) in X. lia.
   - destruct X as [? [ai [? ?]]].
     rw /predicate_depth_gen /=.
-    eapply (All_annot_depth k) in a.
-    eapply (All_annot_depth k) in ai.
+    eapply (All_depth k) in a.
+    eapply (All_depth k) in ai.
     specialize (IHt k).
     assert (list_depth_gen (branch_depth_gen depth (map_predicate_k id (subst s) k p)) (map_branches_k (subst s) id k l) <=
         (list_depth_gen (branch_depth_gen depth p) l) + list_depth s).
@@ -214,7 +215,7 @@ Proof.
       rw {1 3}/branch_depth_gen /= /id. rw /id in IHX0. lia. }
     specialize (l0 (#|pcontext p| + k)).
     lia.
-  - eapply (All_annot_depth k) in X. specialize (IHt k). lia.
+  - eapply (All_depth k) in X. specialize (IHt k). lia.
   - rw /mfixpoint_depth_gen. generalize #|m|.
     induction X in k |- *; simpl; auto; try lia.
     destruct p. intros n'.
@@ -244,15 +245,12 @@ Proof.
     f_equal. apply aux.
   - f_equal. f_equal.
     rw /predicate_depth_gen /=. f_equal.
-    f_equal. f_equal; apply map_depth_hom; intros x;
-      destruct x; rw /annot_depth_gen /subst_instance /= /map_annot_su /=; rw !aux //.
+    f_equal. f_equal; apply map_depth_hom; intros x; apply aux.
     apply aux.
     f_equal. rw /branch_depth_gen /=.
     revert brs.
     fix aux' 1. destruct brs; simpl; auto.
-    f_equal; auto. f_equal. f_equal. apply map_depth_hom; intros x;
-      destruct x; rw /annot_depth_gen /subst_instance /= /map_annot_su /=; rw !aux //.
-  - intros x; destruct x; rw /annot_depth_gen /map_annot_su /=; rw !aux //.
+    f_equal; auto. f_equal. f_equal. apply map_depth_hom; intros x; apply aux.
   - unfold mfixpoint_depth_gen.
     f_equal.
     apply map_depth_hom. intros.
@@ -307,15 +305,15 @@ Definition onctx_rel (P : context -> term -> Type) (Γ Δ : context) :=
   All_local_env (PCUICInduction.on_local_decl (fun Δ => P (Γ ,,,  Δ))) Δ.
 
 Definition CasePredProp (P : context -> term -> Type) Γ (p : predicate term) :=
-  All (PCUICInduction.on_annot_ctx P Γ) p.(pparams) ×
-  All (PCUICInduction.on_annot_ctx P Γ) p.(pindices) ×
-  onctx_rel P Γ (inst_case_context (map aa_arg p.(pparams)) p.(puinst) p.(pcontext)) ×
-  P (Γ ,,, inst_case_context (map aa_arg p.(pparams)) p.(puinst) p.(pcontext)) p.(preturn).
+  All (P Γ) p.(pparams) ×
+  All (P Γ) p.(pindices) ×
+  onctx_rel P Γ (inst_case_context p.(pparams) p.(puinst) p.(pcontext)) ×
+  P (Γ ,,, inst_case_context p.(pparams) p.(puinst) p.(pcontext)) p.(preturn).
 
 Definition CaseBrsProp p P Γ (brs : list (branch term)) :=
   All (fun x : branch term =>
-     onctx_rel P Γ (inst_case_context (map aa_arg p.(pparams)) p.(puinst) x.(bcontext))
-     * P (Γ ,,, inst_case_context (map aa_arg p.(pparams)) p.(puinst) x.(bcontext)) (bbody x)) brs.
+     onctx_rel P Γ (inst_case_context p.(pparams) p.(puinst) x.(bcontext))
+     * P (Γ ,,, inst_case_context p.(pparams) p.(puinst) x.(bcontext)) (bbody x)) brs.
 
 Lemma list_depth_app {A} (depth : A -> nat) (l l' : list A) :
   list_depth_gen depth (l ++ l') = max (list_depth_gen depth l) (list_depth_gen depth l').
@@ -359,22 +357,6 @@ Proof.
   now rw depth_subst_instance_context.
 Qed.
 
-(** An annotated spine is at least as deep as its arguments alone. *)
-Lemma list_depth_map_aa_arg (l : list app_annot) :
-  list_depth (map aa_arg l) <= list_depth_gen annot_depth l.
-Proof.
-  induction l; simpl; auto.
-  assert (depth (aa_arg a) <= annot_depth a) by (rw /annot_depth_gen; lia). lia.
-Qed.
-
-Lemma context_depth_inst_case_context_annot (pars : list app_annot) puinst pctx :
-  context_depth (inst_case_context (map aa_arg pars) puinst pctx)
-  <= context_depth pctx + list_depth_gen annot_depth pars.
-Proof.
-  etransitivity; [apply context_depth_inst_case_context|].
-  pose proof (list_depth_map_aa_arg pars). lia.
-Qed.
-
 Lemma term_forall_ctx_list_ind :
   forall (P : context -> term -> Type),
     (forall Γ (n : nat), P Γ (tRel n)) ->
@@ -394,15 +376,17 @@ Lemma term_forall_ctx_list_ind :
       P Γ A -> P (vass n sA A :: Γ) B -> P Γ f -> P Γ a ->
       P Γ (tApp n sA sB A B f a)) ->
     (forall Γ s (u : Instance.t), P Γ (tConst s u)) ->
-    (forall Γ (i : inductive) (u : Instance.t), P Γ (tInd i u)) ->
-    (forall Γ (i : inductive) (n : nat) (u : Instance.t), P Γ (tConstruct i n u)) ->
+    (forall Γ (i : inductive) (u : Instance.t) (args : list term),
+        All (P Γ) args -> P Γ (tInd i u args)) ->
+    (forall Γ (i : inductive) (n : nat) (u : Instance.t) (args : list term),
+        All (P Γ) args -> P Γ (tConstruct i n u args)) ->
     (forall Γ (ci : case_info) (p : predicate term) (t : term) (brs : list (branch term)),
         CasePredProp P Γ p ->
         P Γ t ->
         CaseBrsProp p P Γ brs ->
         P Γ (tCase ci p t brs)) ->
-    (forall Γ (s : projection) (u : Instance.t) (pars : list app_annot) (sp : sort)
-        (t : term), All (PCUICInduction.on_annot_ctx P Γ) pars -> P Γ t ->
+    (forall Γ (s : projection) (u : Instance.t) (pars : list term) (sp : sort)
+        (t : term), All (P Γ) pars -> P Γ t ->
         P Γ (tProj s u pars sp t)) ->
     (forall Γ (m : mfixpoint) (n : nat),
         All_local_env (PCUICInduction.on_local_decl (fun Γ' t => P (Γ ,,, Γ') t)) (fix_context m) ->
@@ -480,7 +464,7 @@ Proof.
           apply auxa. intros. apply aux. cbn in *. lia. }
         split.
         ++ apply auxΓ. simpl. unfold predicate_depth_gen.
-          pose proof (context_depth_inst_case_context_annot p.(pparams) p.(puinst) p.(pcontext)). lia.
+          pose proof (context_depth_inst_case_context p.(pparams) p.(puinst) p.(pcontext)). lia.
         ++ eapply aux; auto. simpl. unfold predicate_depth_gen. lia.
     * eapply aux => //. simpl; lia.
     * red. simpl in aux.
@@ -492,7 +476,7 @@ Proof.
       constructor. simpl in auxbr.
       + split. eapply auxΓ. simpl.
         unfold branch_depth_gen at 1. rw /predicate_depth_gen /=.
-        pose proof (context_depth_inst_case_context_annot p.(pparams) p.(puinst) a.(bcontext)).
+        pose proof (context_depth_inst_case_context p.(pparams) p.(puinst) a.(bcontext)).
         lia.
         eapply auxbr. unfold branch_depth_gen. lia.
       + eapply IHbrs. intros. apply auxΓ. simpl in *. lia.
@@ -519,13 +503,13 @@ Proof.
 Defined.
 
 Definition CasePredProp_depth (P : term -> Type) (p : predicate term) :=
-  All (on_annot P) p.(pparams) × All (on_annot P) p.(pindices) ×
-  onctx P (inst_case_context (map aa_arg p.(pparams)) p.(puinst) p.(pcontext)) ×
+  All P p.(pparams) × All P p.(pindices) ×
+  onctx P (inst_case_context p.(pparams) p.(puinst) p.(pcontext)) ×
   P p.(preturn).
 
 Definition CaseBrsProp_depth p (P : term -> Type) (brs : list (branch term)) :=
   All (fun x : branch term =>
-     onctx P (inst_case_context (map aa_arg p.(pparams)) p.(puinst) x.(bcontext))
+     onctx P (inst_case_context p.(pparams) p.(puinst) x.(bcontext))
      * P (bbody x)) brs.
 
 Lemma term_ind_depth_app :
@@ -545,15 +529,17 @@ Lemma term_ind_depth_app :
       (forall t', depth t' < depth (tApp n sA sB A B f a) -> P t') ->
       P A -> P B -> P f -> P a -> P (tApp n sA sB A B f a)) ->
     (forall s (u : Instance.t), P (tConst s u)) ->
-    (forall (i : inductive) (u : Instance.t), P (tInd i u)) ->
-    (forall (i : inductive) (n : nat) (u : Instance.t), P (tConstruct i n u)) ->
+    (forall (i : inductive) (u : Instance.t) (args : list term),
+        All P args -> P (tInd i u args)) ->
+    (forall (i : inductive) (n : nat) (u : Instance.t) (args : list term),
+        All P args -> P (tConstruct i n u args)) ->
     (forall (ci : case_info) (p : predicate term) (t : term) (brs : list (branch term)),
         CasePredProp_depth P p ->
         P t ->
         CaseBrsProp_depth p P brs ->
         P (tCase ci p t brs)) ->
-    (forall (s : projection) (u : Instance.t) (pars : list app_annot) (sp : sort)
-        (t : term), All (on_annot P) pars -> P t -> P (tProj s u pars sp t)) ->
+    (forall (s : projection) (u : Instance.t) (pars : list term) (sp : sort)
+        (t : term), All P pars -> P t -> P (tProj s u pars sp t)) ->
     (forall (m : mfixpoint) (n : nat),
         onctx P (fix_context m) ->
         tFixProp P P m -> P (tFix m n)) ->
@@ -629,7 +615,7 @@ Proof.
           apply auxa. intros. apply aux. cbn in *. lia. }
         split.
         ++ apply auxΓ. simpl. unfold predicate_depth_gen.
-          pose proof (context_depth_inst_case_context_annot p.(pparams) p.(puinst) p.(pcontext)). lia.
+          pose proof (context_depth_inst_case_context p.(pparams) p.(puinst) p.(pcontext)). lia.
         ++ eapply aux; auto. simpl. unfold predicate_depth_gen. lia.
     * eapply aux => //. simpl; lia.
     * red. simpl in aux.
@@ -641,7 +627,7 @@ Proof.
       constructor. simpl in auxbr.
       + split. eapply auxΓ. simpl.
         unfold branch_depth_gen at 1. rw /predicate_depth_gen /=.
-        pose proof (context_depth_inst_case_context_annot p.(pparams) p.(puinst) a.(bcontext)).
+        pose proof (context_depth_inst_case_context p.(pparams) p.(puinst) a.(bcontext)).
         lia.
         eapply auxbr. unfold branch_depth_gen. lia.
       + eapply IHbrs. intros. apply auxΓ. simpl in *. lia.

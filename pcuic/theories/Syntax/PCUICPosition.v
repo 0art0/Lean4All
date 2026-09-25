@@ -27,35 +27,24 @@ Definition context_choice := nat * context_decl_choice.
  *)
 (** An annotation carries three terms, so a position into a SPINE picks an
     index in the spine and then one of the three. *)
-Inductive annot_choice :=
-| annot_dom
-| annot_cod
-| annot_arg.
-
-Derive NoConfusion NoConfusionHom EqDec for annot_choice.
-
-Definition annot_term (c : annot_choice) (a : app_annot) : term :=
-  match c with
-  | annot_dom => a.(aa_dom)
-  | annot_cod => a.(aa_cod)
-  | annot_arg => a.(aa_arg)
-  end.
-
 (** Every term an annotated node carries gets a choice of its own: an
     application's domain and codomain beside its head and its argument, a
-    lambda's codomain beside its domain and its body, a let's type beside its
-    three other terms, and the three terms of each annotation of a spine. *)
+    lambda's codomain beside its domain and its body, and a let's type beside
+    its three other terms.  The arguments of a fully applied inductive type or
+    constructor are plain terms, so one number picks one of them. *)
 Inductive choice :=
 | app_dom
 | app_cod
 | app_l
 | app_r
-| case_par (n : nat) (c : annot_choice)
-| case_pind (n : nat) (c : annot_choice)
+| case_par (n : nat)
+| case_pind (n : nat)
 | case_preturn
 | case_c
 | case_brsbody (n : nat)
-| proj_par (n : nat) (c : annot_choice)
+| proj_par (n : nat)
+| ind_arg (n : nat)
+| construct_arg (n : nat)
 | proj_c
 | fix_mfix_ty (n : nat)
 | fix_mfix_bd (n : nat)
@@ -102,14 +91,14 @@ Fixpoint validpos t (p : position) {struct p} :=
     | app_cod, tApp na sA sB A B u v => validpos B p
     | app_l, tApp na sA sB A B u v => validpos u p
     | app_r, tApp na sA sB A B u v => validpos v p
-    | case_par par a, tCase ci pr c brs =>
+    | case_par par, tCase ci pr c brs =>
       match nth_error pr.(pparams) par with
-      | Some par =>  validpos (annot_term a par) p
+      | Some par =>  validpos par p
       | None => false
       end
-    | case_pind ind a, tCase ci pr c brs =>
+    | case_pind ind, tCase ci pr c brs =>
       match nth_error pr.(pindices) ind with
-      | Some ind =>  validpos (annot_term a ind) p
+      | Some ind =>  validpos ind p
       | None => false
       end
     | case_preturn, tCase ci pr c brs => validpos pr.(preturn) p
@@ -119,12 +108,22 @@ Fixpoint validpos t (p : position) {struct p} :=
         | Some br => validpos br.(bbody) p
         | None => false
         end
-    | proj_par n a, tProj pr ui pars s c =>
+    | proj_par n, tProj pr ui pars s c =>
         match nth_error pars n with
-        | Some par => validpos (annot_term a par) p
+        | Some par => validpos par p
         | None => false
         end
     | proj_c, tProj pr ui pars s c => validpos c p
+    | ind_arg n, tInd ind ui args =>
+        match nth_error args n with
+        | Some a => validpos a p
+        | None => false
+        end
+    | construct_arg n, tConstruct ind k ui args =>
+        match nth_error args n with
+        | Some a => validpos a p
+        | None => false
+        end
     | fix_mfix_ty n, tFix mfix idx =>
         match nth_error mfix n with
         | Some d => validpos d.(dtype) p
@@ -264,21 +263,17 @@ Proof.
       dependent destruction e ; simpl ;
       eapply ih ; eauto
     ].
-    (* A position into a spine picks an annotation and then one of its three
-       terms, so the comparison of that annotation is what the induction
-       hypothesis is fed. *)
+    (* A position into one of the lists of plain terms picks one term of it. *)
     + dependent destruction e. simpl in *.
       destruct (nth_error (pparams p0) n) as [par|] eqn:enth. 2: discriminate.
       destruct e as (epar & eind & esort & euinst & ectx & eret).
       eapply All2_nth_error_Some in epar as [par' [-> hpar]]; tea.
-      destruct hpar as (hn & s1 & s2 & hd & hc & ha).
-      destruct c; cbn in *; eapply ih; eauto.
+      eapply ih; eauto.
     + dependent destruction e. simpl in *.
       destruct (nth_error (pindices p0) n) as [ind|] eqn:enth. 2: discriminate.
       destruct e as (epar & eind & esort & euinst & ectx & eret).
       eapply All2_nth_error_Some in eind as [ind' [-> hind]]; tea.
-      destruct hind as (hn & s1 & s2 & hd & hc & ha).
-      destruct c; cbn in *; eapply ih; eauto.
+      eapply ih; eauto.
     + dependent destruction e. simpl in *.
       eapply ih; eauto. apply e.
     + dependent destruction e. simpl in *.
@@ -288,9 +283,17 @@ Proof.
       eauto.
     + dependent destruction e. simpl in *.
       destruct nth_error as [par|] eqn:enth. 2: discriminate.
-      eapply All2_nth_error_Some in e as [par' [-> hpar]]; tea.
-      destruct hpar as (hn & s1 & s2 & hd & hc & ha).
-      destruct c; cbn in *; eapply ih; eauto.
+      eapply All2_nth_error_Some in a as [par' [-> hpar]]; tea.
+      eapply ih; eauto.
+    (* The arguments of a fully applied inductive type or constructor. *)
+    + dependent destruction e. simpl in *.
+      destruct nth_error as [arg|] eqn:enth. 2: discriminate.
+      eapply All2_nth_error_Some in a as [arg' [-> harg]]; tea.
+      eapply ih; eauto.
+    + dependent destruction e. simpl in *.
+      destruct nth_error as [arg|] eqn:enth. 2: discriminate.
+      eapply All2_nth_error_Some in a as [arg' [-> harg]]; tea.
+      eapply ih; eauto.
     + dependent destruction e. simpl in *.
       destruct (nth_error mfix n) as [[na ty bo ra]|] eqn:e1. 2: discriminate.
       eapply All2_nth_error_Some in e; eauto.
@@ -421,28 +424,41 @@ Proof.
      let and an application alike. *)
   1-11, 13: now (eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption]).
   1: now eapply Acc_posR_app_l.
-  (* A spine's choice selects an annotation and then one of its three terms,
-     and [on_annot] hands out an induction hypothesis for each. *)
+  (* The arguments of a fully applied inductive type, then of a constructor. *)
+  - case_eq (nth_error args n).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros arg enth.
+    eapply All_nth_error in X as iharg. 2: exact enth.
+    eapply (Acc_posR_cons _ _ arg).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
+  - case_eq (nth_error args n0).
+    2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
+    intros arg enth.
+    eapply All_nth_error in X as iharg. 2: exact enth.
+    eapply (Acc_posR_cons _ _ arg).
+    1: discriminate.
+    1: intro; cbn; now rewrite enth.
+    assumption.
   - destruct X as [IHpars [IHinds [IHctx IHpred]]].
     case_eq (nth_error (pparams p) n).
     2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
     intros par enth.
     eapply All_nth_error in IHpars as ihpar. 2: exact enth.
-    destruct ihpar as [hd [hc ha]].
-    eapply (Acc_posR_cons _ _ (annot_term c par)).
+    eapply (Acc_posR_cons _ _ par).
     1: discriminate.
     1: intro; cbn; now rewrite enth.
-    destruct c; assumption.
+    assumption.
   - destruct X as [IHpars [IHinds [IHctx IHpred]]].
     case_eq (nth_error (pindices p) n).
     2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
     intros idx enth.
     eapply All_nth_error in IHinds as ihind. 2: exact enth.
-    destruct ihind as [hd [hc ha]].
-    eapply (Acc_posR_cons _ _ (annot_term c idx)).
+    eapply (Acc_posR_cons _ _ idx).
     1: discriminate.
     1: intro; cbn; now rewrite enth.
-    destruct c; assumption.
+    assumption.
   - destruct X as [IHpars [IHinds [IHctx IHpred]]].
     now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
   - now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
@@ -458,11 +474,10 @@ Proof.
     2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
     intros par enth.
     eapply All_nth_error in X as ihpar. 2: exact enth.
-    destruct ihpar as [hd [hc ha]].
-    eapply (Acc_posR_cons _ _ (annot_term c par)).
+    eapply (Acc_posR_cons _ _ par).
     1: discriminate.
     1: intro; cbn; now rewrite enth.
-    destruct c; assumption.
+    assumption.
   - now eapply Acc_posR_cons; [discriminate | intro; reflexivity | assumption].
   - case_eq (nth_error m n0).
     2:{ intro h. pose proof e as hh. rewrite h in hh. discriminate. }
@@ -525,14 +540,14 @@ Fixpoint atpos t (p : position) {struct p} : term :=
     | app_cod, tApp na sA sB A B u v => atpos B p
     | app_l, tApp na sA sB A B u v => atpos u p
     | app_r, tApp na sA sB A B u v => atpos v p
-    | case_par n a, tCase ci pr c brs =>
+    | case_par n, tCase ci pr c brs =>
       match nth_error pr.(pparams) n with
-      | Some par => atpos (annot_term a par) p
+      | Some par => atpos par p
       | None => tRel 0
       end
-    | case_pind n a, tCase ci pr c brs =>
+    | case_pind n, tCase ci pr c brs =>
       match nth_error pr.(pindices) n with
-      | Some ind => atpos (annot_term a ind) p
+      | Some ind => atpos ind p
       | None => tRel 0
       end
     | case_preturn, tCase ci pr c brs => atpos pr.(preturn) p
@@ -542,12 +557,22 @@ Fixpoint atpos t (p : position) {struct p} : term :=
         | Some br => atpos br.(bbody) p
         | None => tRel 0
         end
-    | proj_par n a, tProj pr ui pars s c =>
+    | proj_par n, tProj pr ui pars s c =>
         match nth_error pars n with
-        | Some par => atpos (annot_term a par) p
+        | Some par => atpos par p
         | None => tRel 0
         end
     | proj_c, tProj pr ui pars s c => atpos c p
+    | ind_arg n, tInd ind ui args =>
+        match nth_error args n with
+        | Some a => atpos a p
+        | None => tRel 0
+        end
+    | construct_arg n, tConstruct ind k ui args =>
+        match nth_error args n with
+        | Some a => atpos a p
+        | None => tRel 0
+        end
     | fix_mfix_ty n, tFix mfix idx =>
         match nth_error mfix n with
         | Some d => atpos d.(dtype) p
@@ -602,9 +627,10 @@ Proof.
   - destruct t ; destruct a.
     all: try solve [ rewrite hh ; reflexivity ].
     all: try apply IHp.
-    (* The two spines of a predicate, a projection's spine, the two fields of
-       a definition and an array's values all go through [nth_error]. *)
-    1-8: (simpl; destruct nth_error; [apply IHp | rewrite hh; reflexivity]).
+    (* The arguments of the two fully applied nodes, the two lists of a
+       predicate, a projection's parameters, the two fields of a definition and
+       an array's values all go through [nth_error]. *)
+    1-10: (simpl; destruct nth_error; [apply IHp | rewrite hh; reflexivity]).
     all: destruct prim as [? []]; simpl; try solve [now rewrite hh].
     1-2: now rewrite IHp.
     destruct nth_error eqn:e.
@@ -722,50 +748,32 @@ Variant context_decl_hole : Type :=
 (* Represents a context with a hole in it *)
 Definition context_hole := context * context_decl_hole * context.
 
-(** An annotation with a hole in one of its three terms.  A spine is a list of
-    annotations, so a hole in a spine is a hole in one annotation of it. *)
-Variant annot_hole :=
-| annot_hole_dom (na : aname) (sA sB : sort) (cod arg : term)
-| annot_hole_cod (na : aname) (sA sB : sort) (dom arg : term)
-| annot_hole_arg (na : aname) (sA sB : sort) (dom cod : term).
+(** A hole in a LIST of plain terms: the predicate's parameters and indices
+    and a projection's parameters are such lists, since the type they are the
+    arguments of is a fully applied [tInd] node. *)
+Definition spine_hole := list term * list term.
 
-Definition spine_hole := list app_annot * annot_hole * list app_annot.
-
-Definition fill_annot_hole (a : annot_hole) (t : term) : app_annot :=
-  match a with
-  | annot_hole_dom na sA sB cod arg => mk_app_annot na sA sB t cod arg
-  | annot_hole_cod na sA sB dom arg => mk_app_annot na sA sB dom t arg
-  | annot_hole_arg na sA sB dom cod => mk_app_annot na sA sB dom cod t
-  end.
-
-Definition fill_spine_hole '((l1, a, l2) : spine_hole) (t : term) : list app_annot :=
-  l1 ++ (fill_annot_hole a t :: l2).
-
-Definition annot_hole_choice (a : annot_hole) : annot_choice :=
-  match a with
-  | annot_hole_dom _ _ _ _ _ => annot_dom
-  | annot_hole_cod _ _ _ _ _ => annot_cod
-  | annot_hole_arg _ _ _ _ _ => annot_arg
-  end.
+Definition fill_spine_hole '((l1, l2) : spine_hole) (t : term) : list term :=
+  l1 ++ (t :: l2).
 
 Variant predicate_hole :=
 | pred_hole_params
     (params : spine_hole)
-    (pindices : list app_annot)
+    (pindices : list term)
     (psort : sort)
     (puinst : Instance.t)
     (pcontext : context)
     (preturn : term)
 | pred_hole_indices
-    (pparams : list app_annot)
+    (pparams : list term)
     (indices : spine_hole)
     (psort : sort)
     (puinst : Instance.t)
     (pcontext : context)
     (preturn : term)
 | pred_hole_return
-    (pparams : list app_annot)
-    (pindices : list app_annot)
+    (pparams : list term)
+    (pindices : list term)
     (psort : sort)
     (puinst : Instance.t)
     (pcontext : context).
@@ -805,7 +813,7 @@ Variant stack_entry : Type :=
     (c : term)
     (brs : branches_hole)
 | Proj (* Hole in projectee *)
-    (p : projection) (ui : Instance.t) (pars : list app_annot) (s : sort)
+    (p : projection) (ui : Instance.t) (pars : list term) (s : sort)
 | Proj_par (* Hole in one of the parameters *)
     (p : projection) (ui : Instance.t) (pars : spine_hole) (s : sort) (c : term)
 | Prod_l (na : aname) (sA sB : sort) (B : term)
@@ -824,7 +832,7 @@ Variant stack_entry : Type :=
 
 Definition stack := list stack_entry.
 
-Derive NoConfusion for def_hole context_decl_hole annot_hole predicate_hole
+Derive NoConfusion for def_hole context_decl_hole predicate_hole
   branch_hole stack_entry.
 
 #[global]
@@ -833,10 +841,6 @@ Proof. intros ? ?; decide equality; apply eq_dec. Defined.
 
 #[global]
 Instance EqDec_context_decl_hole : EqDec context_decl_hole.
-Proof. intros ? ?; decide equality; apply eq_dec. Defined.
-
-#[global]
-Instance EqDec_annot_hole : EqDec annot_hole.
 Proof. intros ? ?; decide equality; apply eq_dec. Defined.
 
 #[global]
@@ -1112,26 +1116,18 @@ Definition mfix_hole_context '((mfix1, def, mfix2) : mfix_hole) : context :=
 Definition context_hole_context '((ctx1, decl, ctx2) : context_hole) : context :=
   ctx1.
 
-(** An annotation's CODOMAIN lives under the annotation's own binder; its
-    domain and its argument do not. *)
-Definition annot_hole_context (a : annot_hole) : context :=
-  match a with
-  | annot_hole_cod na sA sB dom arg => [vass na sA dom]
-  | _ => []
-  end.
-
 Definition predicate_hole_context (p : predicate_hole) : context :=
   match p with
-  | pred_hole_params (_, a, _) _ _ _ _ _ => annot_hole_context a
-  | pred_hole_indices _ (_, a, _) _ _ _ _ => annot_hole_context a
+  | pred_hole_params _ _ _ _ _ _ => []
+  | pred_hole_indices _ _ _ _ _ _ => []
   | pred_hole_return pparams _ _ puinst pcontext =>
-    inst_case_context (map aa_arg pparams) puinst pcontext
+    inst_case_context pparams puinst pcontext
   end.
 
 Definition branches_hole_context p '((brs1, br, brs2) : branches_hole) : context :=
   match br with
   | branch_hole_body bcontext =>
-    inst_case_context (map aa_arg p.(pparams)) p.(puinst) bcontext
+    inst_case_context p.(pparams) p.(puinst) bcontext
   end.
 
 Definition stack_entry_context (se : stack_entry) : context :=
@@ -1140,7 +1136,6 @@ Definition stack_entry_context (se : stack_entry) : context :=
   | CoFix mfix idx => mfix_hole_context mfix
   | Case_pred ci p c brs => predicate_hole_context p
   | Case_branch ci p c brs => branches_hole_context p brs
-  | Proj_par p ui (_, a, _) s c => annot_hole_context a
   | App_cod na sA sB A u v => [vass na sA A]
   | Prod_r na sA sB A => [vass na sA A]
   | Lambda_cod na sA sB A b => [vass na sA A]
@@ -1185,35 +1180,27 @@ Definition closedn_context_hole k '((ctx1, decl, ctx2) : context_hole) : bool :=
 
 (** The two terms of an annotation the hole does not sit in.  The codomain is
     the one that lives under the annotation's binder. *)
-Definition closedn_annot_hole k (a : annot_hole) : bool :=
-  match a with
-  | annot_hole_dom na sA sB cod arg => closedn (S k) cod && closedn k arg
-  | annot_hole_cod na sA sB dom arg => closedn k dom && closedn k arg
-  | annot_hole_arg na sA sB dom cod => closedn k dom && closedn (S k) cod
-  end.
+Definition closedn_spine_hole k '((l1, l2) : spine_hole) : bool :=
+  forallb (closedn k) l1 && forallb (closedn k) l2.
 
-Definition closedn_spine_hole k '((l1, a, l2) : spine_hole) : bool :=
-  [&& forallb (test_annot_k closedn k) l1, closedn_annot_hole k a &
-      forallb (test_annot_k closedn k) l2].
-
-Definition spine_hole_length '((l1, a, l2) : spine_hole) : nat :=
+Definition spine_hole_length '((l1, l2) : spine_hole) : nat :=
   #|l1| + 1 + #|l2|.
 
 Definition closedn_predicate_hole k (p : predicate_hole) : bool :=
   match p with
   | pred_hole_params params pindices psort puinst pcontext preturn =>
     [&& closedn_spine_hole k params,
-        forallb (test_annot_k closedn k) pindices,
+        forallb (closedn k) pindices,
         closedn_ctx (spine_hole_length params) pcontext &
         closedn (k + #|pcontext|) preturn]
   | pred_hole_indices pparams indices psort puinst pcontext preturn =>
-    [&& forallb (test_annot_k closedn k) pparams,
+    [&& forallb (closedn k) pparams,
         closedn_spine_hole k indices,
         closedn_ctx #|pparams| pcontext &
         closedn (k + #|pcontext|) preturn]
   | pred_hole_return pparams pindices psort puinst pcontext =>
-    [&& forallb (test_annot_k closedn k) pparams,
-        forallb (test_annot_k closedn k) pindices & closedn_ctx #|pparams| pcontext]
+    [&& forallb (closedn k) pparams,
+        forallb (closedn k) pindices & closedn_ctx #|pparams| pcontext]
   end.
 
 Definition predicate_hole_pars (p : predicate_hole) : nat :=
@@ -1257,7 +1244,7 @@ Definition closedn_stack_entry k se :=
   | Case_branch ci p c brs =>
     [&& test_predicate_k xpredT closedn k p, closedn k c &
         closedn_branches_hole k p brs]
-  | Proj p ui pars s => forallb (test_annot_k closedn k) pars
+  | Proj p ui pars s => forallb (closedn k) pars
   | Proj_par p ui pars s c => closedn_spine_hole k pars && closedn k c
   | Prod_l na sA sB B => closedn (S k) B
   | Prod_r na sA sB A => closedn k A
@@ -1301,15 +1288,15 @@ Definition stack_entry_choice (se : stack_entry) : choice :=
   | CoFix_app mfix idx args na sA sB A B => app_r
   | CoFix (mfix1, def_hole_type _ _ _ _, _) idx => cofix_mfix_ty #|mfix1|
   | CoFix (mfix1, def_hole_body _ _ _ _, _) idx => cofix_mfix_bd #|mfix1|
-  | Case_pred ci (pred_hole_params (pars1, a, _) _ _ _ _ _) c brs =>
-    case_par #|pars1| (annot_hole_choice a)
-  | Case_pred ci (pred_hole_indices _ (inds1, a, _) _ _ _ _) c brs =>
-    case_pind #|inds1| (annot_hole_choice a)
+  | Case_pred ci (pred_hole_params (pars1, _) _ _ _ _ _) c brs =>
+    case_par #|pars1|
+  | Case_pred ci (pred_hole_indices _ (inds1, _) _ _ _ _) c brs =>
+    case_pind #|inds1|
   | Case_pred ci (pred_hole_return _ _ _ _ _) c brs => case_preturn
   | Case_discr ci p brs => case_c
   | Case_branch ci p c (brs1, branch_hole_body _, brs2) => case_brsbody #|brs1|
   | Proj p ui pars s => proj_c
-  | Proj_par p ui (pars1, a, _) s c => proj_par #|pars1| (annot_hole_choice a)
+  | Proj_par p ui (pars1, _) s c => proj_par #|pars1|
   | Prod_l na sA sB B => prod_l
   | Prod_r na sA sB A => prod_r
   | Lambda_ty na sA sB B b => lam_ty
@@ -1348,12 +1335,12 @@ Proof.
     all: rewrite nth_error_snoc; auto.
   - destruct mfix as ((?&?)&?). destruct d; cbn.
     all: rewrite nth_error_snoc; auto.
-  - destruct p as [[[? ?] ?] | ? [[? ?] ?] | ]; cbn; auto.
-    all: destruct a; cbn; rewrite nth_error_snoc; auto.
+  - destruct p as [[? ?] | ? [? ?] | ]; cbn; auto.
+    all: rewrite nth_error_snoc; auto.
   - destruct brs as ((?&[])&?); cbn.
     all: rewrite nth_error_snoc; auto.
-  - destruct pars as ((?&?)&?); cbn.
-    destruct a; cbn; rewrite nth_error_snoc; auto.
+  - destruct pars as (?&?); cbn.
+    rewrite nth_error_snoc; auto.
   - rewrite nth_error_snoc; auto.
 Qed.
 
@@ -1370,12 +1357,12 @@ Proof.
     all: rewrite nth_error_snoc; auto.
   - destruct mfix as ((?&?)&?), d.
     all: rewrite nth_error_snoc; auto.
-  - destruct p as [[[? ?] ?] | ? [[? ?] ?] | ]; cbn; auto.
-    all: destruct a; cbn; rewrite nth_error_snoc; auto.
+  - destruct p as [[? ?] | ? [? ?] | ]; cbn; auto.
+    all: rewrite nth_error_snoc; auto.
   - destruct brs as ((?&[])&?); cbn.
     all: rewrite nth_error_snoc; auto.
-  - destruct pars as ((?&?)&?); cbn.
-    destruct a; cbn; rewrite nth_error_snoc; auto.
+  - destruct pars as (?&?); cbn.
+    rewrite nth_error_snoc; auto.
   - rewrite nth_error_snoc; auto.
 Qed.
 
@@ -1446,16 +1433,16 @@ Section Stacks.
     all: apply app_inj_length_l in eq as (_&eq); noconf eq; auto.
   Qed.
 
-  (** A hole in a SPINE sits in one field of one annotation, and an annotation
-      is a record, so filling it is injective there too. *)
+  (** A hole in a list of plain terms is filled by one term, so filling it is
+      injective. *)
   Lemma fill_spine_hole_inj a t t' :
     fill_spine_hole a t = fill_spine_hole a t' ->
     t = t'.
   Proof using Type.
     intros eq.
-    destruct a as ((l1&h)&l2). unfold fill_spine_hole in eq.
+    destruct a as (l1&l2). unfold fill_spine_hole in eq.
     apply app_inj_length_l in eq as (_&eq); auto.
-    noconf eq. destruct h; cbn in *; noconf H0; auto.
+    now noconf eq.
   Qed.
 
   Lemma zipc_inj :
@@ -1706,31 +1693,31 @@ Proof.
     * rw -app_tip_assoc !forallb_app.
       replace (k + #|mfix1| + 1 + #|mfix2|) with (#|mfix1| + S #|mfix2| + k) by lia.
       rw !andb_assoc andb_true_r /= length_map. ring.
-  (* A hole in one of the predicate's two SPINES, and a hole in its return
-     type; only the first changes the number of parameters the branches see. *)
-  - destruct p as [[[l1 a] l2] pind psort pu pctx pret
-                  | pparams [[l1 a] l2] psort pu pctx pret
+  (* A hole in one of the predicate's two lists of arguments, and a hole in its
+     return type; only the first changes the number of parameters the branches
+     see. *)
+  - destruct p as [[l1 l2] pind psort pu pctx pret
+                  | pparams [l1 l2] psort pu pctx pret
                   | pparams pind psort pu pctx]; cbn.
-    + destruct a; unfold test_predicate_k; cbn.
-      all: rw !forallb_app /=; len; ring_simplify.
-      all: replace (k + #|pctx|) with (#|pctx| + k) by lia.
-      all: rw - !andb_assoc; repeat bool_congr.
-      all: unfold test_branches_k, test_branch_k, test_branch_k_pars; cbn; len.
-      all: replace (#|l1| + S #|l2|) with (#|l1| + 1 + #|l2|) by lia.
-      all: ring.
-    + destruct a; unfold test_predicate_k; cbn.
-      all: rw !forallb_app /=; len; ring_simplify.
-      all: unfold test_branches_k, test_branch_k, test_branch_k_pars; cbn; len.
-      all: replace (k + #|pctx|) with (#|pctx| + k) by lia.
-      all: unfold test_annot_k; cbn; ring.
+    + unfold test_predicate_k; cbn.
+      rw !forallb_app /=; len; ring_simplify.
+      rw - !andb_assoc; repeat bool_congr.
+      unfold test_branches_k, test_branch_k, test_branch_k_pars; cbn; len.
+      replace (k + #|pctx|) with (#|pctx| + k) by lia.
+      replace (#|l1| + S #|l2|) with (#|l1| + 1 + #|l2|) by lia.
+      ring.
+    + unfold test_predicate_k; cbn.
+      rw !forallb_app /=; len; ring_simplify.
+      unfold test_branches_k, test_branch_k, test_branch_k_pars; cbn; len.
+      replace (k + #|pctx|) with (#|pctx| + k) by lia.
+      ring.
     + unfold test_predicate_k; cbn; len.
       rw - !andb_assoc. repeat bool_congr.
   - destruct brs as [[brs []] brs']; cbn.
     rw -app_tip_assoc !forallb_app; cbn.
     len; ring_simplify; rw - !andb_assoc; repeat bool_congr.
-  - destruct pars as ((l1&h)&l2); cbn.
-    rw -app_tip_assoc !forallb_app; cbn.
-    destruct h; cbn; unfold test_annot_k; cbn; len; ring.
+  - destruct pars as (l1&l2); cbn.
+    rw !forallb_app; cbn. ring.
   - cbn. bool_congr.
   - cbn; rw -!andb_assoc; bool_congr.
   - cbn. rw !forallb_app -!andb_assoc; repeat bool_congr.

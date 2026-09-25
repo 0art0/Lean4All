@@ -189,13 +189,6 @@ Proof.
   elim M using term_forall_list_ind;
     intros; simpl;
       f_equal; try solve [solve_all]; repeat nth_leb_simpl.
-  (* A projection's spine and a predicate's two spines: an annotation moves by
-     moving its three terms, at the two depths [map_annot_k] puts them. *)
-  2: (rw !map_map_compose; solve_all).
-  2: annot_all X.
-  destruct X as [ap [ai [ac rr]]].
-  rw /map_predicate_k /=; f_equal; rw ?map_map_compose; solve_all.
-  all: annot_all X.
 Qed.
 
 Lemma permute_lift0 :
@@ -224,13 +217,6 @@ Proof.
   intros M. induction M using term_forall_list_ind;
     intros; simpl; autorewrite with map;
       try solve [f_equal; auto; solve_all]; repeat nth_leb_simpl.
-  2: (f_equal; auto; solve_all; annot_all X).
-  destruct X as [ap [ai [ac rr]]].
-  f_equal; auto.
-  2: solve_all.
-  rw /map_predicate_k /=; f_equal.
-  3: (rw !Nat.add_0_r; apply rr; lia).
-  all: (solve_all; annot_all X).
 Qed.
 
 Lemma simpl_subst :
@@ -255,7 +241,6 @@ Lemma commut_lift_subst_rec M N n p k :
 Proof.
   revert N n p k; elim M using term_forall_list_ind; intros; cbnr;
     f_equal; auto; solve_all; rw ?Nat.add_succ_r -?Nat.add_assoc; eauto with all.
-  2-4: annot_all X.
   1: (repeat nth_leb_simpl; rewrite -> simpl_lift by easy; f_equal; lia).
 Qed.
 
@@ -271,7 +256,6 @@ Lemma distr_lift_subst_rec M N n p k :
 Proof.
   revert N n p k; elim M using term_forall_list_ind; intros; cbnr;
     f_equal; auto; solve_all.
-  2-4: annot_all X.
   repeat nth_leb_simpl.
   rw nth_error_map in e0. rw e in e0.
   invs e0. now rw (permute_lift x n0 k p 0).
@@ -320,16 +304,6 @@ Proof.
       rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def,
       ?length_map, ?Nat.add_assoc, ?map_predicate_map_predicate;
       try solve [f_equal; auto; solve_all].
-  3: (f_equal; auto; solve_all; annot_all X).
-  (* [f_equal] would descend into the branch maps and ask for the two mapped
-     FUNCTIONS to be equal, which they are not; [f_equal4] stops at the four
-     arguments of [tCase]. *)
-  2: (destruct X as [ap [ai [ac rr]]]; apply (f_equal4 tCase); auto;
-      [rw /map_predicate_k /=; f_equal | solve_all]).
-  4: (replace (#|pcontext p| + (p0 + n)) with (#|pcontext p| + p0 + n) by lia;
-      replace (#|pcontext p| + (p0 + #|N| + n)) with (#|pcontext p| + p0 + #|N| + n) by lia;
-      apply rr).
-  2-3: (rw !map_map_compose; solve_all; annot_all X).
 
   - unfold subst at 2.
     elim (leb_spec p n); intros.
@@ -370,12 +344,6 @@ Proof.
     unfold test_predicate_k, test_def, test_branch_k in *;
     try solve [simpl lift; simpl closed; f_equal; auto; rtoProp; solve_all]; try easy.
   1: (rw lift_rel_lt; auto; revert H; elim (Nat.ltb_spec n0 k); intros; try easy).
-  (* A spine's closedness is [test_annot_k], which holds the codomain at [S k]. *)
-  2: (cbn in *; rtoProp; f_equal; auto; solve_all;
-      unfold test_annot_k in *; rtoProp; annot_all a).
-  cbn in *; rtoProp; destruct X as [ap [ai [ac rr]]]; apply (f_equal4 tCase); auto;
-    [rw /map_predicate_k /=; destruct p; cbn in *; f_equal; auto | solve_all];
-    solve_all; unfold test_annot_k in *; rtoProp; annot_all a.
 Qed.
 
 Lemma closed_upwards {k t} k' : closedn k t -> k' >= k -> closedn k' t.
@@ -386,24 +354,13 @@ Proof.
     simpl closed in *; unfold test_snd, test_def, test_predicate_k, test_branch_k in *;
       try solve [(try f_equal; simpl; repeat (rtoProp; solve_all); eauto)].
   1: (elim (ltb_spec n k'); auto; intros; apply ltb_lt in H; lia).
-  2: (cbn in *; rtoProp; split;
-      [ solve_all; unfold test_annot_k in *; rtoProp; repeat split | eauto ]).
-  2-4: (destruct a as [hd [hc ha]]; first [eapply hd | eapply hc | eapply ha]; eauto; lia).
-  destruct X as [ap [ai [ac rr]]]; cbn in *; rtoProp; repeat split; auto;
-    try (eapply rr; eauto; lia);
-    solve_all; unfold test_annot_k in *; rtoProp; repeat split;
-    try (destruct a as [hd [hc ha]]; first [eapply hd | eapply hc | eapply ha]; eauto; lia);
-    try (eapply b; eauto; lia).
+  all: cbn in *; rtoProp; repeat split; solve_all; eauto; try lia.
 Qed.
 
 Lemma subst_empty k a : subst [] k a = a.
 Proof.
   induction a in k |- * using term_forall_list_ind; simpl; try congruence;
     try solve [f_equal; eauto; solve_all].
-  3: (f_equal; auto; solve_all; annot_all X).
-  2: (destruct X as [ap [ai [ac rr]]]; apply (f_equal4 tCase); auto;
-      [rw /map_predicate_k /=; destruct p; cbn in *; f_equal; auto | solve_all];
-      solve_all; annot_all X).
 
   - elim (Nat.compare_spec k n); destruct (Nat.leb_spec k n); intros; try easy.
     subst. rw Nat.sub_diag. simpl. rw Nat.sub_0_r. reflexivity.
@@ -440,7 +397,6 @@ Proof.
     rw ?subst_mkApps; try change_Sk;
     try (f_equal; rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def,
                   ?length_map, ?map_predicate_map_predicate; eauto; solve_all).
-  2-4: annot_all X.
   repeat nth_leb_simpl.
   rw nth_error_map in e0. rw e in e0.
   injection e0; intros <-.
@@ -456,7 +412,6 @@ Proof.
     rw ?subst_mkApps; try change_Sk;
     try (f_equal; rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def,
                   ?length_map, ?Nat.add_assoc, ?map_predicate_map_predicate; solve_all).
-  2-4: annot_all X.
   repeat nth_leb_simpl.
   rewrite -> Nat.add_comm, simpl_subst; eauto.
 Qed.

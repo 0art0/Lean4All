@@ -92,18 +92,10 @@ Proof.
   induction c in k |- * using term_forall_list_ind; simpl; auto;
     autorewrite with map;
     try solve [f_equal; eauto; solve_all; eauto].
-  (* A universe substitution reaches an annotation's two sorts and its three
-     terms, and a lift reaches the three terms at two depths; the two commute
-     field by field. *)
   - f_equal; auto.
-    unfold map_predicate, map_predicate_k, map_annot_su, map_annot_k; cbn.
+    unfold map_predicate, map_predicate_k; cbn.
     destruct X as (Xpar & Xind & Xctx & Xret).
-    f_equal; solve_all.
-    1-2: (destruct X as [hd [hc ha]]; f_equal; auto).
-    solve_all.
-  - f_equal; auto.
-    unfold map_annot_su, map_annot_k; cbn.
-    solve_all. destruct X as [hd [hc ha]]. f_equal; auto.
+    f_equal; solve_all. solve_all.
 Qed.
 
 Lemma subst_instance_mkApps u f a :
@@ -163,14 +155,9 @@ Proof.
     now rw [subst_instance_constr _ _]subst_instance_lift.
     reflexivity.
   - f_equal; auto.
-    unfold map_predicate, map_predicate_k, map_annot_su, map_annot_k; cbn.
+    unfold map_predicate, map_predicate_k; cbn.
     destruct X as (Xpar & Xind & Xctx & Xret).
-    f_equal; solve_all.
-    1-2: (destruct X as [hd [hc ha]]; f_equal; auto).
-    solve_all.
-  - f_equal; auto.
-    unfold map_annot_su, map_annot_k; cbn.
-    solve_all. destruct X as [hd [hc ha]]. f_equal; auto.
+    f_equal; solve_all. solve_all.
 Qed.
 
 (** [it_mkLambda_or_LetIn] threads the TYPE of the term it abstracts over as
@@ -208,15 +195,6 @@ Proof.
     autorewrite with map;
     try f_equal; eauto with substu; unfold test_predicate_ku, test_branch, test_def in *;
       try solve [f_equal; eauto; repeat (rtoProp; solve_all); eauto with substu].
-  (* An annotation is a record, so leaving it alone is proved field by field,
-     the two sorts included. *)
-  - destruct X as (Xpar & Xind & Xctx & Xret).
-    rtoProp. destruct p; unfold map_predicate; cbn in *.
-    f_equal; eauto with substu.
-    all: solve_all; unfold map_annot_su, test_annot_ku in *; cbn in *; rtoProp.
-    all: destruct a as [hd [hc ha]]; destruct x; cbn in *; f_equal; eauto with substu.
-  - rtoProp. solve_all. unfold map_annot_su, test_annot_ku in *; cbn in *; rtoProp.
-    destruct a as [hd [hc ha]]; destruct x; cbn in *; f_equal; eauto with substu.
 Qed.
 
 Lemma subst_instance_closedu (u : Instance.t) (Hcl : closedu_instance 0 u) t :
@@ -228,13 +206,7 @@ Proof.
       unfold test_def, test_predicate_ku, test_branch in *; simpl;
       try solve [f_equal; eauto; repeat (rtoProp; solve_all); intuition auto with substu].
   - rw [#|subst_instance_instance _ _|]subst_instance_instance_length. solve_all.
-    eauto with substu.
-    1: eauto with substu.
-    all: unfold test_annot_ku, map_annot_su in *; cbn in *; rtoProp.
-    all: destruct a0 as [hd [hc ha]]; repeat split; intuition auto with substu.
-  - rtoProp. repeat split; eauto with substu.
-    solve_all. unfold test_annot_ku, map_annot_su in *; cbn in *; rtoProp.
-    destruct a as [hd [hc ha]]; repeat split; intuition auto with substu.
+    all: eauto with substu.
 Qed.
 
 Lemma rev_subst_instance {u Γ} :

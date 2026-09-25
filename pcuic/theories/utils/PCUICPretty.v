@@ -46,7 +46,7 @@ Section fresh.
     | tLetIn na _ b _ t' _ => name_from_term t'
     | tApp _ _ _ _ _ f _ => name_from_term f
     | tConst c u => "x"
-    | tInd (mkInd i k) u =>
+    | tInd (mkInd i k) u args =>
       match lookup_ind_decl Σ i k with
       | Some (_, body) => String.substring 0 1 (body.(ind_name))
       | None => "X"
@@ -207,24 +207,40 @@ Module PrintTermTree.
     | tApp _ _ _ _ _ f l =>
       parens (top || inapp) (print_term Γ false true f ^ " " ^ print_term Γ false false l)
     | tConst c u => string_of_kername c ^ print_universe_instance u
-    | tInd (mkInd i k) u =>
-      match lookup_ind_decl Σ i k with
-      | Some (_, oib) => oib.(ind_name) ^ print_universe_instance u
-      | None =>
-        "UnboundInd(" ^ string_of_inductive (mkInd i k) ^ "," ^ string_of_universe_instance u ^ ")"
+    (* An inductive type and a constructor are FULLY APPLIED, so their
+       arguments are printed as an application of the name. *)
+    | tInd (mkInd i k) u args =>
+      let hd :=
+        match lookup_ind_decl Σ i k with
+        | Some (_, oib) => oib.(ind_name) ^ print_universe_instance u
+        | None =>
+          "UnboundInd(" ^ string_of_inductive (mkInd i k) ^ "," ^ string_of_universe_instance u ^ ")"
+        end in
+      match args with
+      | [] => hd
+      | _ =>
+        parens (top || inapp)
+          (hd ^ concat "" (map (fun a => " " ^ print_term Γ false true a) args))
       end
-    | tConstruct (mkInd i k as ind) l u =>
-      match lookup_ind_decl Σ i k with
-      | Some (_, oib) =>
-        match nth_error oib.(ind_ctors) l with
-        | Some cdecl => cdecl.(cstr_name) ^ print_universe_instance u
+    | tConstruct (mkInd i k as ind) l u args =>
+      let hd :=
+        match lookup_ind_decl Σ i k with
+        | Some (_, oib) =>
+          match nth_error oib.(ind_ctors) l with
+          | Some cdecl => cdecl.(cstr_name) ^ print_universe_instance u
+          | None =>
+            "UnboundConstruct(" ^ string_of_inductive ind ^ "," ^ string_of_nat l ^ ","
+                                ^ string_of_universe_instance u ^ ")"
+          end
         | None =>
           "UnboundConstruct(" ^ string_of_inductive ind ^ "," ^ string_of_nat l ^ ","
                               ^ string_of_universe_instance u ^ ")"
-        end
-      | None =>
-        "UnboundConstruct(" ^ string_of_inductive ind ^ "," ^ string_of_nat l ^ ","
-                            ^ string_of_universe_instance u ^ ")"
+        end in
+      match args with
+      | [] => hd
+      | _ =>
+        parens (top || inapp)
+          (hd ^ concat "" (map (fun a => " " ^ print_term Γ false true a) args))
       end
     | tCase {| ci_ind := mkInd mind i as ind; ci_npar := pars |} p t brs =>
       match lookup_ind_decl Σ mind i with
@@ -311,7 +327,10 @@ Module PrintTermTree.
       | [] => acc
       | (kn, InductiveDecl mib) :: decls =>
         let Σ' := (set_declarations Σ decls, mib.(ind_universes)) in
-        let names := fresh_names Σ' [] (arities_context mib.(ind_bodies)) in
+        (* A constructor's type NAMES the inductives of its block, so there is
+           no context of arities to invent names for: the printing context of a
+           constructor starts empty. *)
+        let names := [] in
         print_env_aux short n Σ'.1
           (print_recursivity_kind mib.(ind_finite) ^ " " ^
           print_list (print_one_ind Σ' short names mib) (nl ^ "with ") mib.(ind_bodies) ^ "." ^

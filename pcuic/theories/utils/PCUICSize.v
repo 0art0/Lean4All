@@ -22,8 +22,8 @@ Definition annot_size (size : term -> nat) (a : app_annot) :=
   size a.(aa_dom) + size a.(aa_cod) + size a.(aa_arg).
 
 Definition predicate_size (size : term -> nat) (p : PCUICAst.predicate term) :=
-  list_size (annot_size size) p.(pparams) +
-  list_size (annot_size size) p.(pindices) +
+  list_size size p.(pparams) +
+  list_size size p.(pindices) +
   context_size size p.(pcontext) +
   size p.(preturn).
 
@@ -45,7 +45,9 @@ Fixpoint size t : nat :=
   | tLetIn na _ b t b' T => S (size b + size t + size b' + size T)
   | tCase ind p c brs => S (predicate_size size p +
     size c + list_size (branch_size size) brs)
-  | tProj p _ pars _ c => S (list_size (annot_size size) pars + size c)
+  | tInd _ _ args => S (list_size size args)
+  | tConstruct _ _ _ args => S (list_size size args)
+  | tProj p _ pars _ c => S (list_size size pars + size c)
   | tFix mfix idx => S (mfixpoint_size size mfix)
   | tCoFix mfix idx => S (mfixpoint_size size mfix)
   | tPrim p => S (prim_size size p)

@@ -32,15 +32,17 @@ Fixpoint string_of_term (t : term) :=
   | tApp _ _ _ A B f l => "App(" ^ string_of_term A ^ "," ^ string_of_term B ^ ","
                                  ^ string_of_term f ^ "," ^ string_of_term l ^ ")"
   | tConst c u => "Const(" ^ string_of_kername c ^ "," ^ string_of_universe_instance u ^ ")"
-  | tInd i u => "Ind(" ^ string_of_inductive i ^ "," ^ string_of_universe_instance u ^ ")"
-  | tConstruct i n u => "Construct(" ^ string_of_inductive i ^ "," ^ string_of_nat n ^ ","
-                                    ^ string_of_universe_instance u ^ ")"
+  | tInd i u args => "Ind(" ^ string_of_inductive i ^ "," ^ string_of_universe_instance u
+                            ^ "," ^ string_of_list string_of_term args ^ ")"
+  | tConstruct i n u args => "Construct(" ^ string_of_inductive i ^ "," ^ string_of_nat n ^ ","
+                                    ^ string_of_universe_instance u
+                                    ^ "," ^ string_of_list string_of_term args ^ ")"
   | tCase ci p t brs =>
     "Case(" ^ string_of_case_info ci ^ "," ^ string_of_term t ^ ","
             ^ string_of_predicate string_of_term p ^ "," ^ string_of_list (string_of_branch string_of_term) brs ^ ")"
   | tProj p _ pars _ c =>
     "Proj(" ^ string_of_inductive p.(proj_ind) ^ "," ^ string_of_nat p.(proj_npars) ^ "," ^ string_of_nat p.(proj_arg) ^ ","
-            ^ string_of_list (string_of_term ∘ aa_arg) pars ^ ","
+            ^ string_of_list string_of_term pars ^ ","
             ^ string_of_term c ^ ")"
   | tFix l n => "Fix(" ^ (string_of_list (string_of_def string_of_term) l) ^ "," ^ string_of_nat n ^ ")"
   | tCoFix l n => "CoFix(" ^ (string_of_list (string_of_def string_of_term) l) ^ "," ^ string_of_nat n ^ ")"
@@ -264,9 +266,11 @@ Fixpoint remove_arity (n : nat) (t : term) : term :=
           end
   end.
 
+(** A constructor is FULLY APPLIED, so a constructor application is a
+    [tConstruct] node and there is no spine to decompose. *)
 Definition isConstruct_app t :=
-  match fst (decompose_app t) with
-  | tConstruct _ _ _ => true
+  match t with
+  | tConstruct _ _ _ _ => true
   | _ => false
   end.
 
@@ -368,18 +372,16 @@ Proof.
   now rw !Nat.add_1_r /= IHctx' -app_assoc.
 Qed.
 
+(** An inductive type is FULLY APPLIED, so its node is the head of nothing and
+    the test is a match. *)
 Definition is_ind_app_head t :=
-  let (f, l) := decompose_app t in
-  match f with
-  | tInd _ _ => true
+  match t with
+  | tInd _ _ _ => true
   | _ => false
   end.
 
-Lemma is_ind_app_head_mkApps ind u l : is_ind_app_head (mkApps (tInd ind u) l).
-Proof.
-  unfold is_ind_app_head.
-  unfold decompose_app. rw decompose_app_rec_mkApps. now simpl; trivial.
-Qed.
+Lemma is_ind_app_head_tInd ind u l : is_ind_app_head (tInd ind u l).
+Proof. reflexivity. Qed.
 
 Lemma decompose_prod_assum_it_mkProd ctx ctx' s ty :
   is_ind_app_head ty ->
@@ -715,7 +717,7 @@ Lemma decompose_app_rec_tFix mfix idx args t l :
 Proof.
   unfold decompose_app.
   revert l args.
-  induction t; intros args l' H; noconf H. simpl in H.
+  induction t; intros args0 l' H; noconf H. simpl in H.
   now specialize (IHt3 _ _ H).
   reflexivity.
 Qed.
@@ -916,8 +918,8 @@ Definition application_atom t :=
   match t with
   | tVar _
   | tSort _
-  | tInd _ _
-  | tConstruct _ _ _
+  | tInd _ _ _
+  | tConstruct _ _ _ _
   | tLambda _ _ _ _ _ _ => true
   | _ => false
   end.
@@ -1003,12 +1005,12 @@ Lemma destArity_tApp {a t l} :
   destArity [] (mkApps (mkApp a t) l) = None.
 Proof. now apply destArity_mkApps_None. Qed.
 
-Lemma destArity_tInd {t u l} :
-  destArity [] (mkApps (tInd t u) l) = None.
+Lemma destArity_tInd {t u args l} :
+  destArity [] (mkApps (tInd t u args) l) = None.
 Proof. now apply destArity_mkApps_None. Qed.
 
-Lemma destArity_mkApps_Ind ctx ind u l :
-  destArity ctx (mkApps (tInd ind u) l) = None.
+Lemma destArity_mkApps_Ind ctx ind u args l :
+  destArity ctx (mkApps (tInd ind u args) l) = None.
 Proof.
   apply destArity_mkApps_None. reflexivity.
 Qed.
@@ -1085,16 +1087,16 @@ Equations view_prodc (t : term) : view_prod t :=
 
 Definition isInd (t : term) : bool :=
   match t with
-  | tInd _ _ => true
+  | tInd _ _ _ => true
   | _ => false
   end.
 
 Inductive view_ind : term -> Type :=
-| view_ind_tInd ind u : view_ind (tInd ind u)
+| view_ind_tInd ind u args : view_ind (tInd ind u args)
 | view_ind_other t : negb (isInd t) -> view_ind t.
 
 Equations view_indc (t : term) : view_ind t :=
-  view_indc (tInd ind u) => view_ind_tInd ind u;
+  view_indc (tInd ind u args) => view_ind_tInd ind u args;
   view_indc t => view_ind_other t _.
 
 Inductive view_prod_sort : term -> Type :=

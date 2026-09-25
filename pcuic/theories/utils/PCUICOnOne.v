@@ -65,7 +65,7 @@ Definition set_preturn (p : predicate term) (pret' : term) : predicate term :=
 Definition set_preturn_two {p} pret pret' : set_preturn (set_preturn p pret') pret = set_preturn p pret :=
   eq_refl.
 
-Definition set_pparams (p : predicate term) (pars' : list app_annot) : predicate term :=
+Definition set_pparams (p : predicate term) (pars' : list term) : predicate term :=
   {| pparams := pars';
      pindices := p.(pindices);
      psort := p.(psort);
