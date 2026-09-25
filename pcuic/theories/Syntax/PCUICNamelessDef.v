@@ -32,26 +32,35 @@ Definition banon (na : binder_annot name) : bool := anon na.(binder_name).
 Definition nameless_decl nameless (d : context_decl) :=
   banon (decl_name d) && option_default nameless d.(decl_body) true && nameless d.(decl_type).
 
+(** An annotation carries a binder name of its own, the one of the product the
+    application node duplicates, so it is anonymous exactly when that name is
+    and its three terms are. *)
+Definition nameless_annot nameless (a : app_annot) :=
+  banon a.(aa_name) && nameless a.(aa_dom) && nameless a.(aa_cod)
+  && nameless a.(aa_arg).
+
 Fixpoint nameless (t : term) : bool :=
   match t with
   | tRel n => true
   | tVar n => true
   | tEvar n l => forallb nameless l
   | tSort s => true
-  | tProd na A B => banon na && nameless A && nameless B
-  | tLambda na A b => banon na && nameless A && nameless b
-  | tLetIn na b B t => banon na && nameless b && nameless B && nameless t
-  | tApp u v => nameless u && nameless v
+  | tProd na _ _ A B => banon na && nameless A && nameless B
+  | tLambda na _ _ A B b => banon na && nameless A && nameless B && nameless b
+  | tLetIn na _ b B t T =>
+    banon na && nameless b && nameless B && nameless t && nameless T
+  | tApp na _ _ A B u v =>
+    banon na && nameless A && nameless B && nameless u && nameless v
   | tConst c u => true
   | tInd i u => true
   | tConstruct i n u => true
   | tCase ci p c brs =>
-    forallb nameless p.(pparams) &&
-    forallb nameless p.(pindices) &&
+    forallb (nameless_annot nameless) p.(pparams) &&
+    forallb (nameless_annot nameless) p.(pindices) &&
     forallb (nameless_decl nameless) p.(pcontext) &&
     nameless p.(preturn) && nameless c &&
     forallb (fun b => forallb (nameless_decl nameless) b.(bcontext) && nameless b.(bbody)) brs
-  | tProj p c => nameless c
+  | tProj p _ pars _ c => forallb (nameless_annot nameless) pars && nameless c
   | tFix mfix idx =>
     forallb (fun d => banon d.(dname)) mfix &&
     forallb (test_def nameless nameless) mfix
@@ -66,22 +75,35 @@ Abbreviation nameless_ctx := (forallb (nameless_decl nameless)).
 Definition anonymize (b : binder_annot name) : binder_annot name :=
   map_binder_annot (fun _ => nAnon) b.
 
-Definition map_def_anon {A B} (tyf bodyf : A -> B) (d : def A) := {|
+(** Anonymizing keeps every SORT the syntax records: a sort has no name, and
+    the translation must land on a term with the same type. *)
+Definition map_def_anon {S A B} (tyf bodyf : A -> B) (d : def S A) := {|
   dname := anonymize d.(dname) ;
   dtype := tyf d.(dtype) ;
   dbody := bodyf d.(dbody) ;
-  rarg  := d.(rarg)
+  rarg  := d.(rarg) ;
+  dsort := d.(dsort)
 |}.
 
 Definition map_decl_anon (f : term -> term) (d : context_decl) := {|
   decl_name := anonymize d.(decl_name) ;
   decl_body := option_map f d.(decl_body) ;
-  decl_type := f d.(decl_type)
+  decl_type := f d.(decl_type) ;
+  decl_sort := d.(decl_sort)
 |}.
 
+Definition map_annot_anon (f : term -> term) (a : app_annot) : app_annot :=
+  {| aa_name := anonymize a.(aa_name) ;
+     aa_sdom := a.(aa_sdom) ;
+     aa_scod := a.(aa_scod) ;
+     aa_dom := f a.(aa_dom) ;
+     aa_cod := f a.(aa_cod) ;
+     aa_arg := f a.(aa_arg) |}.
+
 Definition nl_predicate (nl : term -> term) (p : predicate term) : predicate term :=
-  {| pparams := map nl p.(pparams);
-     pindices := map nl p.(pindices);
+  {| pparams := map (map_annot_anon nl) p.(pparams);
+     pindices := map (map_annot_anon nl) p.(pindices);
+     psort := p.(psort);
      puinst := p.(puinst);
      pcontext := map (map_decl_anon nl) p.(pcontext);
      preturn := nl p.(preturn); |}.
@@ -96,15 +118,18 @@ Fixpoint nl (t : term) : term :=
   | tVar n => tVar n
   | tEvar n l => tEvar n (map nl l)
   | tSort s => tSort s
-  | tProd na A B => tProd (anonymize na) (nl A) (nl B)
-  | tLambda na A b => tLambda (anonymize na) (nl A) (nl b)
-  | tLetIn na b B t => tLetIn (anonymize na) (nl b) (nl B) (nl t)
-  | tApp u v => tApp (nl u) (nl v)
+  | tProd na sA sB A B => tProd (anonymize na) sA sB (nl A) (nl B)
+  | tLambda na sA sB A B b => tLambda (anonymize na) sA sB (nl A) (nl B) (nl b)
+  | tLetIn na sB b B t T =>
+    tLetIn (anonymize na) sB (nl b) (nl B) (nl t) (nl T)
+  | tApp na sA sB A B u v =>
+    tApp (anonymize na) sA sB (nl A) (nl B) (nl u) (nl v)
   | tConst c u => tConst c u
   | tInd i u => tInd i u
   | tConstruct i n u => tConstruct i n u
   | tCase ci p c brs => tCase ci (nl_predicate nl p) (nl c) (map (nl_branch nl) brs)
-  | tProj p c => tProj p (nl c)
+  | tProj p ui pars s c =>
+    tProj p ui (map (map_annot_anon nl) pars) s (nl c)
   | tFix mfix idx => tFix (map (map_def_anon nl nl) mfix) idx
   | tCoFix mfix idx => tCoFix (map (map_def_anon nl nl) mfix) idx
   | tPrim p => tPrim (map_prim nl p)
@@ -128,7 +153,8 @@ Definition nl_constructor_body c :=
 Definition nl_projection_body p :=
   {| proj_name := p.(proj_name) ;
      proj_type := nl p.(proj_type);
-     proj_relevance := p.(proj_relevance) |}.
+     proj_relevance := p.(proj_relevance) ;
+     proj_sort := p.(proj_sort) |}.
 
 Definition nl_one_inductive_body o :=
   Build_one_inductive_body
@@ -136,6 +162,7 @@ Definition nl_one_inductive_body o :=
     (nlctx o.(ind_indices))
     o.(ind_sort)
     (nl o.(ind_type))
+    o.(ind_type_sort)
     o.(ind_kelim)
     (map nl_constructor_body o.(ind_ctors))
     (map nl_projection_body o.(ind_projs))

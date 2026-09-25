@@ -287,22 +287,24 @@ them.
 `PCUICAst.v` carries the spike's syntax change, with `destArity`, the
 annotation operations and the `PCUICTerm` instantiation ported on top of it.
 
-The first twenty-four files of `pcuic` compile: `PCUICAst.v`,
+The first twenty-nine files of `pcuic` compile: `PCUICAst.v`,
 `PCUICMonadAst.v`, the six files of `utils`, `Syntax/PCUICCases.v`,
 `Syntax/PCUICInduction.v`, `Syntax/PCUICDepth.v`, `Syntax/PCUICReflect.v`,
 `Syntax/PCUICLiftSubst.v`, `PCUICEquality.v`, `Syntax/PCUICPosition.v`,
 `Syntax/PCUICUnivSubst.v`, `Syntax/PCUICViews.v`, `PCUICSigmaCalculus.v`,
 `Syntax/PCUICTactics.v` (that one needed no change at all),
 `Syntax/PCUICClosed.v`, `PCUICContextSubst.v`, `Syntax/PCUICOnFreeVars.v`,
-`PCUICCumulativitySpec.v` and `PCUICTyping.v`. The typed conversion and the
-typing relation are therefore annotated, together with their induction
-principles (`cumulSpec0_ind_all`, `convSpec0_ind_all`, `cumulSpec0_rect`,
-`typing_ind_env` and `typing_ind_env_app_size`). The rest, about 136 files, is
-not started, and `mkApps` is where its size is: 1657 occurrences in 100 files,
-against 426 of `tApp` in 72. `Syntax/PCUICRenameDef.v`,
-`Syntax/PCUICInstDef.v` and `Syntax/PCUICNamelessDef.v` all import
-`PCUICTyping.v`, so the Syntax layer is unblocked and is the natural place to
-continue.
+`PCUICCumulativitySpec.v`, `PCUICTyping.v`, `Syntax/PCUICNamelessDef.v`,
+`Syntax/PCUICRenameDef.v`, `Syntax/PCUICInstDef.v`, `PCUICWeakeningEnv.v` (that
+one needed no change) and `PCUICCumulSize.v`. The typed conversion and the
+typing relation are therefore annotated, together with all five induction
+principles over them (`cumulSpec0_ind_all`, `convSpec0_ind_all`,
+`cumulSpec0_rect`, `typing_ind_env`, `typing_ind_env_app_size`) and the
+simultaneous one of `PCUICCumulSize.v` (`typing_cumulSpec0_ind`). The rest,
+about 131 files, is not started, and `mkApps` is where its size is: 1657
+occurrences in 100 files, against 426 of `tApp` in 72. The next files in
+dependency order are the conversion and typing layers of weakening,
+`Conversion/PCUICWeakeningEnvConv.v` and `Typing/PCUICWeakeningEnvTyp.v`.
 
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not

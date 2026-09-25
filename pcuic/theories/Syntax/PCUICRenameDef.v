@@ -30,7 +30,10 @@ Context `{cf : checker_flags}.
   the same time *)
 (** Remark: renaming allows instantiating an assumption with a well-typed body *)
 
-Definition urenaming (P : nat -> bool) Γ Δ f :=
+(* The two contexts are annotated ones; nothing below mentions a declaration's
+   sort, since a renaming acts on terms alone and [map_decl] keeps the sort a
+   declaration records. *)
+Definition urenaming (P : nat -> bool) (Γ Δ : context) f :=
   forall i decl, P i ->
     nth_error Γ i = Some decl ->
     ∑ decl', (nth_error Δ (f i) = Some decl') ×

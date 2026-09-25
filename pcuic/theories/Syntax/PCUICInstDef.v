@@ -29,7 +29,7 @@ Proof.
   now rw Hfg.
 Qed.
 
-Definition inst_decl σ d := map_decl (inst σ) d.
+Definition inst_decl σ (d : context_decl) := map_decl (inst σ) d.
 
 Definition inst_context_snoc0 s Γ d :
   inst_context s (d :: Γ) =
