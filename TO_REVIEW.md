@@ -61,6 +61,36 @@ term of that type any more, since a constructor node is saturated. It stays as
 the declaration's stored type, which `on_ctype` is about, and `type_Construct`
 and `cumul_Construct` conclude at `cstr_node_type` instead.
 
+**2026-09-25: the guard condition is stable along LOOKUP AGREEMENT, and so is
+the weakening of typing.** The `guard_extends` field of `GuardCheckerCorrect`
+asked for `extends Σ Σ'`; it now asks for `lookup_agree Σ.1 Σ'.1`, which is
+weaker, so the axiom is stronger. A guard condition reads the environment only to
+look declarations up, so it is stable under any environment that answers those
+lookups the same way and declares at least as much, and every concrete checker
+satisfies that; but it IS a widening of an axiom and that is why it is recorded
+here.
+
+`lookup_agree Σ Σ'` asks for four things: the universes grow, the retroknowledge
+grows, a declaration the source LOOKS UP is looked up unchanged by the target, and
+a declaration the source CONTAINS is contained in the target. Those four are
+everything the weakening of typing over the global environment uses about an
+extension, and `weakening_env_all` is now proved along them, with NOTHING asked of
+the target's well-formedness. `weakening_env_typing` and its relatives keep their
+`extends` interface, derived through `extends_lookup_agree`, which is where the
+target's well-formedness is still used.
+
+What forces the change is the ARITIES environment. A constructor's type, its
+arguments and its indices are typed in `arities_env Σ kn mdecl`, so transporting
+an `on_global_decl` along an extension has to move them from
+`arities_env Σ kn mdecl` to `arities_env Σ' kn mdecl`, where `Σ` is the prefix at
+which the block was checked and `Σ'` the whole environment. That target is not
+well formed, since `kn` occurs twice, and `extends` does not hold between the two,
+since it compares whole `lookup_globals` lists and the target's list at `kn` gains
+an entry. Lookup agreement does hold, because the arities declaration shadows the
+block's own. So `weaken_arities_prop_typing` is now a THEOREM, and the
+`on_declared_*` family no longer carries it as a hypothesis. This closes the
+weakening obligation that the fully applied nodes were known to leave.
+
 **2026-09-25: `cumul_App` carries the binder's judgement.** It gains
 `lift_typing typing Σ Γ (j_vass_s na A sA)`, which its two sibling congruences
 `cumul_Prod` and `cumul_Lambda` already had.

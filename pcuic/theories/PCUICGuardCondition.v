@@ -3,7 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICEquality PCUICTyping PCUICSigmaCalculus
-     PCUICNamelessDef PCUICRenameDef PCUICInstDef.
+     PCUICNamelessDef PCUICRenameDef PCUICInstDef PCUICWeakeningEnv.
 
 (* AXIOM postulate correctness of the guard condition checker *)
 
@@ -28,8 +28,18 @@ Class GuardCheckerCorrect `{checker_flags} :=
     guard b Σ Γ mfix ->
     guard b Σ Γ mfix' ;
 
+  (* Stability along LOOKUP AGREEMENT rather than along [extends].  A guard
+     condition reads the environment only to look declarations up, so it is
+     stable under any environment that answers those lookups the same way and
+     declares at least as much; every concrete checker satisfies that.  The
+     weaker relation is what the ARITIES environments satisfy, and a constructor's
+     type, its arguments and its indices are typed there, so weakening an
+     [on_global_decl] needs the axiom at this shape.  [extends] does not do: its
+     declaration component compares whole [lookup_globals] lists, and putting the
+     same declaration in front of both sides makes the target's list at that name
+     gain an entry. *)
   guard_extends b (Σ Σ':global_env_ext) Γ mfix :
-    extends Σ Σ' ->
+    lookup_agree Σ.1 Σ'.1 ->
     guard b Σ Γ mfix ->
     guard b Σ' Γ mfix ;
 

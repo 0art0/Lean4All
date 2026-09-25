@@ -78,6 +78,53 @@ Proof using P cf.
 Qed.
 
 (** The definition of [cmp_global_instance] is defined so that it is weakenable. *)
+(** The same two facts along LOOKUP AGREEMENT.  Both read the environment only
+    through [lookup_env], so the agreement component is all they need, and they
+    ask nothing of the target's well-formedness; that is what lets the ARITIES
+    environments be the target. *)
+Lemma global_variance_sigma_mon_lookup {Σ Σ'} gr napp :
+  lookup_agree Σ Σ' ->
+  match global_variance Σ gr napp with
+  | Variance v => global_variance Σ' gr napp = Variance v
+  | AllEqual => True
+  | AllIrrelevant => global_variance Σ' gr napp = AllIrrelevant
+  end.
+Proof.
+  intros [_ hl _ _].
+  rw /global_variance_gen /lookup_constructor /lookup_constructor_gen
+    /lookup_inductive /lookup_inductive_gen /lookup_minductive /lookup_minductive_gen.
+  destruct gr as [|ind|[ind i]|] => //=.
+  - destruct (lookup_env Σ ind) eqn:look => //.
+    specialize (hl _ _ look). rw hl //.
+    destruct g => //=; destruct nth_error => //=.
+    destruct destArity as [[ctx s]|] => //=.
+    destruct Nat.leb => //=.
+    destruct ind_variance => //=.
+  - destruct (lookup_env Σ (inductive_mind i)) eqn:look => //.
+    specialize (hl _ _ look). rw hl //.
+    destruct g => //=; destruct nth_error => //=; destruct nth_error => //=.
+    destruct Nat.leb => //=.
+Qed.
+
+Lemma cmp_global_instance_weaken_env_lookup Σ Σ' cmp_universe cmp_universe' pb pb' gr napp :
+  lookup_agree Σ Σ' ->
+  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
+  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
+  subrelation (cmp_global_instance Σ cmp_universe pb gr napp)
+    (cmp_global_instance Σ' cmp_universe' pb' gr napp).
+Proof.
+  intros agr sub_conv sub_pb t t'.
+  unfold cmp_global_instance_gen.
+  move: (global_variance_sigma_mon_lookup gr napp agr).
+  destruct global_variance_gen as [| |v] => //.
+  all: [> intros _ | intros ->; cbn ..]; auto.
+  1: intro H; apply: cmp_instance_opt_variance; move: H => /=.
+  - now apply cmp_universe_instance_impl.
+  - intros [H | H]; [left | right].
+    1: eapply cmp_universe_instance_impl; tea.
+    eapply cmp_universe_instance_variance_impl; eassumption.
+Qed.
+
 Lemma cmp_global_instance_weaken_env Σ Σ' cmp_universe cmp_universe' pb pb' gr napp :
   wf Σ' -> extends Σ Σ' ->
   RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->

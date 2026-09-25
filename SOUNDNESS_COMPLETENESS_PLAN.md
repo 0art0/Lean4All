@@ -608,16 +608,15 @@ of them until it is proved. `weaken_arities_prop_gen_mono` makes one hypothesis 
 over the parameters alone, and the predicate's walk is `cumul_ctx_inst_wk` like
 the two saturated congruences'.
 
-The obligation is not provable as it stands, and that is the decision left open.
-The transport runs from `arities_env Σ kn mdecl`, where `Σ` is the prefix at which
-the block was checked and `kn` is fresh, to `arities_env Σ' kn mdecl`, where `Σ'`
-already declares the block. The target is not well formed, since `kn` occurs
-twice, and `extends` does not hold between the two, since it tracks the whole
-`lookup_globals` list and the target's list at `kn` gains an entry. The transport
-is nevertheless TRUE: the arities declaration shadows the block's own, so every
-lookup the source can make agrees. Proving it needs a weakening of typing along
-LOOKUP AGREEMENT rather than along `extends`, which the tree does not have; the
-alternative is to change what `arities_env` does when `kn` is already declared.
+The obligation is PROVED, by weakening along lookup agreement. `lookup_agree`
+asks for the four things the weakening of typing actually uses about an extension,
+`weakening_env_all` runs on it with nothing asked of the target, and
+`weakening_env_typing` keeps its `extends` interface through
+`extends_lookup_agree`. `guard_extends` moved to the same relation, which widens
+that axiom and is recorded in [`TO_REVIEW.md`](TO_REVIEW.md) with the rest.
+`weaken_arities_prop_typing` is a theorem and the `on_declared_*` family no longer
+carries it. `Print Assumptions` on it shows only the two guard axioms and the Rocq
+primitive types.
 
 Once it is proved, `PCUICBoundedEndpoint.v`, `PCUICBoundedIota.v`,
 `PCUICBoundedProj.v` and the injectivity input of `cumul_typing` all leave the

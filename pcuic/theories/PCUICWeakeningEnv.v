@@ -275,25 +275,6 @@ Proof.
   apply lookup_global_Some_fresh.
 Qed.
 
-Section ExtendsWf.
-  Context {cf : checker_flags}.
-  Context {P: global_env_ext -> context -> judgment -> Type}.
-
-  Let wf := on_global_env P.
-
-  Lemma extends_lookup Σ Σ' c decl :
-  wf Σ' ->
-  extends Σ Σ' ->
-  lookup_env Σ c = Some decl ->
-  lookup_env Σ' c = Some decl.
-Proof using P cf.
-  cbv [wf on_global_env].
-  intros; eapply lookup_env_extends_NoDup; tea.
-  repeat match goal with H : _ × _ |- _ => destruct H end.
-  eapply NoDup_on_global_decls; tea.
-Qed.
-Hint Resolve extends_lookup : extends.
-
 (** ** Extension along LOOKUP AGREEMENT
 
   Weakening a typing derivation over the global environment uses only four
@@ -317,6 +298,166 @@ Definition lookup_agree (Σ Σ' : global_env) :=
      (forall x, In x Σ.(declarations) -> In x Σ'.(declarations)) &
      Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)].
 
+(** Putting the same declaration in front of both sides. *)
+Lemma lookup_agree_add Σ Σ' d :
+  lookup_agree Σ Σ' -> lookup_agree (add_global_decl Σ d) (add_global_decl Σ' d).
+Proof.
+  intros [hu hl hin hr]. split; cbn; [exact hu| | |exact hr].
+  - intros c decl. cbn. case: eqb_spec => _ //. apply hl.
+  - intros x [->|hx]; [now left|right]. now apply hin.
+Qed.
+
+(** What the three fields of [on_constructor] are stated at. *)
+Lemma lookup_agree_arities (Σ Σ' : global_env_ext) kn mdecl :
+  lookup_agree Σ.1 Σ'.1 ->
+  lookup_agree (arities_env Σ kn mdecl).1 (arities_env Σ' kn mdecl).1.
+Proof. intro h. now apply lookup_agree_add. Qed.
+
+(** ** The same transports along [lookup_agree]
+
+  Each one is a component of the relation applied directly, so none of them asks
+  for the target to be well formed.  That is the whole point: the arities
+  environment of the target is not well formed. *)
+
+Lemma lookup_agree_universes {Σ Σ'} :
+  lookup_agree Σ Σ' -> Σ.(universes) ⊂_cs Σ'.(universes).
+Proof. now intros [h _ _ _]. Qed.
+
+Lemma lookup_agree_global_ext_level {Σ Σ'} φ l : lookup_agree Σ Σ' ->
+  LevelSet.In l (global_ext_levels (Σ, φ)) ->
+  LevelSet.In l (global_ext_levels (Σ', φ)).
+Proof.
+  intros h. unfold global_ext_levels; simpl.
+  intros Hl. apply LevelSet.union_spec in Hl.
+  apply LevelSet.union_spec.
+  destruct Hl as [Hl|Hl]; [now left|right].
+  destruct (lookup_agree_universes h) as [lsub csub].
+  apply LevelSet.union_spec in Hl.
+  apply LevelSet.union_spec; intuition auto.
+Qed.
+
+Lemma lookup_agree_global_ext_levels {Σ Σ'} φ ls : lookup_agree Σ Σ' ->
+  LevelSet.Subset ls (global_ext_levels (Σ, φ)) ->
+  LevelSet.Subset ls (global_ext_levels (Σ', φ)).
+Proof.
+  move=> h hs l /hs. now apply (lookup_agree_global_ext_level φ).
+Qed.
+
+Lemma lookup_agree_global_ext_constraints {Σ Σ'} φ : lookup_agree Σ Σ' ->
+  UnivConstraintSet.Subset (global_ext_constraints (Σ, φ))
+                           (global_ext_constraints (Σ', φ)).
+Proof.
+  intro h. apply global_ext_constraints_app, (lookup_agree_universes h).
+Qed.
+
+Lemma lookup_agree_global_ext_levels_subset {cf} {Σ Σ'} φ l : lookup_agree Σ Σ' ->
+  LevelSet.subset l (global_ext_levels (Σ, φ)) ->
+  LevelSet.subset l (global_ext_levels (Σ', φ)).
+Proof.
+  intro h. rw ![is_true _]LevelSet.subset_spec.
+  now apply lookup_agree_global_ext_levels.
+Qed.
+
+Lemma lookup_agree_consistent_instance {cf} {Σ Σ'} φ ctrs u : lookup_agree Σ Σ' ->
+  consistent_instance_ext (Σ, φ) ctrs u -> consistent_instance_ext (Σ', φ) ctrs u.
+Proof.
+  intro h. unfold consistent_instance_ext, consistent_instance.
+  intros X. destruct ctrs; tas.
+  destruct X as (H0 & H1 & H2); repeat split; tas.
+  - eapply forallb_Forall in H0; eapply forallb_Forall, Forall_impl; tea.
+    intros x ?; now eapply lookup_agree_global_ext_levels_subset.
+  - eapply valid_subset; tea. now eapply lookup_agree_global_ext_constraints.
+Qed.
+
+Lemma lookup_agree_wf_universe {cf} {Σ : global_env_ext} Σ' u : lookup_agree Σ.1 Σ' ->
+  wf_universe Σ u -> wf_universe (Σ', Σ.2) u.
+Proof.
+  destruct Σ as [Σ univ]; cbn. intros h Hl l hin.
+  now eapply (lookup_agree_global_ext_level univ), Hl.
+Qed.
+
+Lemma lookup_agree_wf_sort {cf} {Σ : global_env_ext} Σ' s : lookup_agree Σ.1 Σ' ->
+  wf_sort Σ s -> wf_sort (Σ', Σ.2) s.
+Proof.
+  intro h. destruct s => //=. now apply lookup_agree_wf_universe.
+Qed.
+
+Lemma lookup_agree_declared_constant {Σ Σ' cst decl} : lookup_agree Σ Σ' ->
+  declared_constant Σ cst decl -> declared_constant Σ' cst decl.
+Proof. intros [_ _ hin _]. apply hin. Qed.
+
+Lemma lookup_agree_declared_minductive {Σ Σ' ind decl} : lookup_agree Σ Σ' ->
+  declared_minductive Σ ind decl -> declared_minductive Σ' ind decl.
+Proof. intros [_ _ hin _]. apply hin. Qed.
+
+Lemma lookup_agree_declared_inductive {Σ Σ' ind mdecl decl} : lookup_agree Σ Σ' ->
+  declared_inductive Σ ind mdecl decl -> declared_inductive Σ' ind mdecl decl.
+Proof.
+  intros h [hm hi]. split; [now eapply lookup_agree_declared_minductive|exact hi].
+Qed.
+
+Lemma lookup_agree_declared_constructor {Σ Σ' ref mdecl idecl cdecl} :
+  lookup_agree Σ Σ' ->
+  declared_constructor Σ ref mdecl idecl cdecl ->
+  declared_constructor Σ' ref mdecl idecl cdecl.
+Proof.
+  intros h [hi hc]. split; [now eapply lookup_agree_declared_inductive|exact hc].
+Qed.
+
+Lemma lookup_agree_declared_projection {Σ Σ' ref mdecl idecl cdecl pdecl} :
+  lookup_agree Σ Σ' ->
+  declared_projection Σ ref mdecl idecl cdecl pdecl ->
+  declared_projection Σ' ref mdecl idecl cdecl pdecl.
+Proof.
+  intros h [hc hp]. split; [now eapply lookup_agree_declared_constructor|exact hp].
+Qed.
+
+
+#[global] Instance subrel_lookup_agree_cmp_universe {cf} pb (Σ Σ' : global_env)
+  (ϕ : universes_decl) :
+  lookup_agree Σ Σ' ->
+  RelationClasses.subrelation (compare_universe (global_ext_constraints (Σ, ϕ)) pb)
+    (compare_universe (global_ext_constraints (Σ', ϕ)) pb).
+Proof.
+  intros h u u'. apply cmp_universe_subset.
+  now apply (lookup_agree_global_ext_constraints ϕ).
+Qed.
+
+#[global] Instance subrel_lookup_agree_cmp {cf} pb (Σ Σ' : global_env)
+  (ϕ : universes_decl) :
+  lookup_agree Σ Σ' ->
+  RelationClasses.subrelation (compare_sort (global_ext_constraints (Σ, ϕ)) pb)
+    (compare_sort (global_ext_constraints (Σ', ϕ)) pb).
+Proof.
+  intros h u u'. apply cmp_sort_subset.
+  now apply (lookup_agree_global_ext_constraints ϕ).
+Qed.
+
+Lemma subrelations_compare_lookup_agree {cf} Σ Σ' pb φ :
+  lookup_agree Σ Σ' ->
+  RelationClasses.subrelation (compare_sort (global_ext_constraints (Σ, φ)) pb)
+    (compare_sort (global_ext_constraints (Σ', φ)) pb).
+Proof. destruct pb; typeclasses eauto. Qed.
+
+Section ExtendsWf.
+  Context {cf : checker_flags}.
+  Context {P: global_env_ext -> context -> judgment -> Type}.
+
+  Let wf := on_global_env P.
+
+  Lemma extends_lookup Σ Σ' c decl :
+  wf Σ' ->
+  extends Σ Σ' ->
+  lookup_env Σ c = Some decl ->
+  lookup_env Σ' c = Some decl.
+Proof using P cf.
+  cbv [wf on_global_env].
+  intros; eapply lookup_env_extends_NoDup; tea.
+  repeat match goal with H : _ × _ |- _ => destruct H end.
+  eapply NoDup_on_global_decls; tea.
+Qed.
+Hint Resolve extends_lookup : extends.
+
 Lemma extends_lookup_agree Σ Σ' : wf Σ' -> extends Σ Σ' -> lookup_agree Σ Σ'.
 Proof using P cf.
   intros wfΣ' ext. pose proof ext as [hu hd hr]. split; [exact hu| |  |exact hr].
@@ -327,21 +468,6 @@ Proof using P cf.
     unfold lookup_envs in e. rw e. apply in_or_app. right.
     now eapply lookup_globals_In.
 Qed.
-
-(** Putting the same declaration in front of both sides. *)
-Lemma lookup_agree_add Σ Σ' d :
-  lookup_agree Σ Σ' -> lookup_agree (add_global_decl Σ d) (add_global_decl Σ' d).
-Proof using P cf.
-  intros [hu hl hin hr]. split; cbn; [exact hu| | |exact hr].
-  - intros c decl. cbn. case: eqb_spec => _ //. apply hl.
-  - intros x [->|hx]; [now left|right]. now apply hin.
-Qed.
-
-(** What the three fields of [on_constructor] are stated at. *)
-Lemma lookup_agree_arities (Σ Σ' : global_env_ext) kn mdecl :
-  lookup_agree Σ.1 Σ'.1 ->
-  lookup_agree (arities_env Σ kn mdecl).1 (arities_env Σ' kn mdecl).1.
-Proof using P cf. intro h. now apply lookup_agree_add. Qed.
 
 Lemma weakening_env_declared_constant :
   forall (Σ : global_env) cst (decl : constant_body),
@@ -408,105 +534,6 @@ Proof using P cf.
   split; eauto with extends.
 Qed.
 Hint Extern 0 => eapply weakening_env_declared_projection : extends.
-
-(** ** The same transports along [lookup_agree]
-
-  Each one is a component of the relation applied directly, so none of them asks
-  for the target to be well formed.  That is the whole point: the arities
-  environment of the target is not well formed. *)
-
-Lemma lookup_agree_universes {Σ Σ'} :
-  lookup_agree Σ Σ' -> Σ.(universes) ⊂_cs Σ'.(universes).
-Proof using P cf. now intros [h _ _ _]. Qed.
-
-Lemma lookup_agree_global_ext_level {Σ Σ'} φ l : lookup_agree Σ Σ' ->
-  LevelSet.In l (global_ext_levels (Σ, φ)) ->
-  LevelSet.In l (global_ext_levels (Σ', φ)).
-Proof using P cf.
-  intros h. unfold global_ext_levels; simpl.
-  intros Hl. apply LevelSet.union_spec in Hl.
-  apply LevelSet.union_spec.
-  destruct Hl as [Hl|Hl]; [now left|right].
-  destruct (lookup_agree_universes h) as [lsub csub].
-  apply LevelSet.union_spec in Hl.
-  apply LevelSet.union_spec; intuition auto.
-Qed.
-
-Lemma lookup_agree_global_ext_levels {Σ Σ'} φ ls : lookup_agree Σ Σ' ->
-  LevelSet.Subset ls (global_ext_levels (Σ, φ)) ->
-  LevelSet.Subset ls (global_ext_levels (Σ', φ)).
-Proof using P cf.
-  move=> h hs l /hs. now apply (lookup_agree_global_ext_level φ).
-Qed.
-
-Lemma lookup_agree_global_ext_constraints {Σ Σ'} φ : lookup_agree Σ Σ' ->
-  UnivConstraintSet.Subset (global_ext_constraints (Σ, φ))
-                           (global_ext_constraints (Σ', φ)).
-Proof using P cf.
-  intro h. apply global_ext_constraints_app, (lookup_agree_universes h).
-Qed.
-
-Lemma lookup_agree_global_ext_levels_subset {Σ Σ'} φ l : lookup_agree Σ Σ' ->
-  LevelSet.subset l (global_ext_levels (Σ, φ)) ->
-  LevelSet.subset l (global_ext_levels (Σ', φ)).
-Proof using P cf.
-  intro h. rw ![is_true _]LevelSet.subset_spec.
-  now apply lookup_agree_global_ext_levels.
-Qed.
-
-Lemma lookup_agree_consistent_instance {Σ Σ'} φ ctrs u : lookup_agree Σ Σ' ->
-  consistent_instance_ext (Σ, φ) ctrs u -> consistent_instance_ext (Σ', φ) ctrs u.
-Proof using P cf.
-  intro h. unfold consistent_instance_ext, consistent_instance.
-  intros X. destruct ctrs; tas.
-  destruct X as (H0 & H1 & H2); repeat split; tas.
-  - eapply forallb_Forall in H0; eapply forallb_Forall, Forall_impl; tea.
-    intros x ?; now eapply lookup_agree_global_ext_levels_subset.
-  - eapply valid_subset; tea. now eapply lookup_agree_global_ext_constraints.
-Qed.
-
-Lemma lookup_agree_wf_universe {Σ : global_env_ext} Σ' u : lookup_agree Σ.1 Σ' ->
-  wf_universe Σ u -> wf_universe (Σ', Σ.2) u.
-Proof using P cf.
-  destruct Σ as [Σ univ]; cbn. intros h Hl l hin.
-  now eapply (lookup_agree_global_ext_level univ), Hl.
-Qed.
-
-Lemma lookup_agree_wf_sort {Σ : global_env_ext} Σ' s : lookup_agree Σ.1 Σ' ->
-  wf_sort Σ s -> wf_sort (Σ', Σ.2) s.
-Proof using P cf.
-  intro h. destruct s => //=. now apply lookup_agree_wf_universe.
-Qed.
-
-Lemma lookup_agree_declared_constant {Σ Σ' cst decl} : lookup_agree Σ Σ' ->
-  declared_constant Σ cst decl -> declared_constant Σ' cst decl.
-Proof using P cf. intros [_ _ hin _]. apply hin. Qed.
-
-Lemma lookup_agree_declared_minductive {Σ Σ' ind decl} : lookup_agree Σ Σ' ->
-  declared_minductive Σ ind decl -> declared_minductive Σ' ind decl.
-Proof using P cf. intros [_ _ hin _]. apply hin. Qed.
-
-Lemma lookup_agree_declared_inductive {Σ Σ' ind mdecl decl} : lookup_agree Σ Σ' ->
-  declared_inductive Σ ind mdecl decl -> declared_inductive Σ' ind mdecl decl.
-Proof using P cf.
-  intros h [hm hi]. split; [now eapply lookup_agree_declared_minductive|exact hi].
-Qed.
-
-Lemma lookup_agree_declared_constructor {Σ Σ' ref mdecl idecl cdecl} :
-  lookup_agree Σ Σ' ->
-  declared_constructor Σ ref mdecl idecl cdecl ->
-  declared_constructor Σ' ref mdecl idecl cdecl.
-Proof using P cf.
-  intros h [hi hc]. split; [now eapply lookup_agree_declared_inductive|exact hc].
-Qed.
-
-Lemma lookup_agree_declared_projection {Σ Σ' ref mdecl idecl cdecl pdecl} :
-  lookup_agree Σ Σ' ->
-  declared_projection Σ ref mdecl idecl cdecl pdecl ->
-  declared_projection Σ' ref mdecl idecl cdecl pdecl.
-Proof using P cf.
-  intros h [hc hp]. split; [now eapply lookup_agree_declared_constructor|exact hp].
-Qed.
 
 (* Lemma wf_extends {Σ Σ'} : wf Σ' -> extends Σ Σ' -> wf Σ.
 Proof.

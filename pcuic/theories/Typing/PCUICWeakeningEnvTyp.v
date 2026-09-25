@@ -49,49 +49,53 @@ Definition strictly_extends_decls_wf_local `{cf : checker_flags} := extends_wf_l
 #[global]
 Hint Resolve extends_wf_local extends_decls_wf_local extends_strictly_on_decls_wf_local strictly_extends_decls_wf_local : extends.
 
-Lemma extends_check_recursivity_kind `{cf : checker_flags} Σ ind k Σ' : extends Σ Σ' -> wf Σ' ->
+(* Along LOOKUP AGREEMENT: the test reads the environment only through
+   [lookup_env], so the agreement component is all it needs, and in particular it
+   needs nothing about the target being well formed. *)
+Lemma lookup_agree_check_recursivity_kind `{cf : checker_flags} Σ ind k Σ' :
+  lookup_agree Σ Σ' ->
   check_recursivity_kind (lookup_env Σ) ind k -> check_recursivity_kind (lookup_env Σ') ind k.
 Proof.
-  intros ext wfΣ'.
+  intros [_ hl _ _].
   rw /check_recursivity_kind.
   destruct lookup_env eqn:Heq => //.
-  eapply extends_lookup in Heq; eauto.
-  now rw Heq.
+  specialize (hl _ _ Heq). now rw hl.
 Qed.
 
-Lemma extends_wf_fixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix : extends Σ Σ' -> wf Σ' ->
+Lemma lookup_agree_wf_fixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix :
+  lookup_agree Σ.1 Σ'.1 ->
   wf_fixpoint Σ mfix -> wf_fixpoint Σ' mfix.
 Proof.
-  intros ext wfΣ'.
+  intros agr.
   unfold wf_fixpoint, wf_fixpoint_gen.
   move/andb_and => [] -> /=.
   destruct map_option_out as [[|ind inds]|]; auto.
   move/andb_and => [] /andb_and [-> hk] hp /=.
-  rw (extends_check_recursivity_kind _ _ _ _ ext wfΣ' hk) /=.
+  rw (lookup_agree_check_recursivity_kind _ _ _ _ agr hk) /=.
   move: hp. rw /check_no_projections.
   destruct lookup_env eqn:Heq => //.
-  eapply extends_lookup in Heq; eauto.
-  now rw Heq.
+  destruct agr as [_ hl _ _]. specialize (hl _ _ Heq). now rw hl.
 Qed.
 
-Lemma extends_wf_cofixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix : extends Σ Σ' -> wf Σ' ->
+Lemma lookup_agree_wf_cofixpoint `{cf : checker_flags} (Σ Σ' : global_env_ext) mfix :
+  lookup_agree Σ.1 Σ'.1 ->
   wf_cofixpoint Σ mfix -> wf_cofixpoint Σ' mfix.
 Proof.
-  intros ext wfΣ'.
+  intros agr.
   unfold wf_cofixpoint, wf_cofixpoint_gen.
   destruct map_option_out as [[|ind inds]|]; auto.
   move/andb_and => [->] /=.
-  now apply extends_check_recursivity_kind.
+  now apply (lookup_agree_check_recursivity_kind _ _ _ _ agr).
 Qed.
 #[global]
-Hint Resolve extends_wf_fixpoint extends_wf_cofixpoint : extends.
+Hint Resolve lookup_agree_wf_fixpoint lookup_agree_wf_cofixpoint : extends.
 
-Lemma extends_primitive_constant Σ Σ' p t :
-  extends Σ Σ' ->
+Lemma lookup_agree_primitive_constant Σ Σ' p t :
+  lookup_agree Σ Σ' ->
   primitive_constant Σ p = Some t ->
   primitive_constant Σ' p = Some t.
 Proof.
-  intros [_ _ ext].
+  intros [_ _ _ ext].
   unfold primitive_constant.
   case: ext => o [] o' [] o'' o'''.
   destruct p => //.
@@ -100,7 +104,7 @@ Proof.
   - intros hr. now rw hr in o''; depelim o''.
   - intros hr. now rw hr in o'''; depelim o'''.
 Qed.
-Local Hint Resolve extends_primitive_constant : extends.
+Local Hint Resolve lookup_agree_primitive_constant : extends.
 
 (* [weakening_env] (the env_prop giving weakening of typing over global env
    extension) is DROPPED: its [type_Cumul] case must transport the stored
@@ -420,7 +424,7 @@ Qed.
 
 (** [extends_primitive_constant] and the guard transports are only [Local]
     hints upstream; the weakening proof needs them in the [extends] database. *)
-#[local] Hint Resolve extends_primitive_constant : extends.
+#[local] Hint Resolve lookup_agree_primitive_constant : extends.
 #[local] Hint Resolve fix_guard_extends cofix_guard_extends : extends.
 
 (** ** The motive pair.
@@ -428,12 +432,15 @@ Qed.
     [Ptyping] and [Pcumul] say the very same thing about the two judgements:
     the derivation survives replacing the global environment by any well
     formed extension of it, the universe declaration [Σ.2] staying put. *)
+(** Along LOOKUP AGREEMENT, and with NO well-formedness of the target: that is
+    what lets the arities environments be the target, since the one of the target
+    is never well formed, and it is all the proof ever needed. *)
 Definition weaken_ty {cf} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
+  forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 
 Definition weaken_cu {cf} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
   (t u A : term) : Type :=
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
+  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
 
 (** The conjoined relations at which [typing_cumulSpec0_ind] hands over the
     nested premises. *)
@@ -454,37 +461,37 @@ Section Helpers.
   Context {cf : checker_flags}.
   Context (Σ0 : global_env) (φ : universes_decl).
   Local Abbreviation Σ := ((Σ0, φ) : global_env_ext).
-  Context (Σ' : global_env) (wfΣ' : wf Σ') (ext : extends Σ0 Σ').
+  Context (Σ' : global_env) (ext : lookup_agree Σ0 Σ').
   Local Abbreviation Σx := ((Σ', φ) : global_env_ext).
 
   Lemma lt_wk Γ j : lift_typing1 (TPw Σ) Γ j -> lift_typing typing Σx Γ j.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro H. apply lift_typing_impl with (1 := H).
     intros ?? [_ IH]. now apply IH.
   Qed.
 
   Lemma wfl_wk Γ : All_local_env (lift_typing1 (TPw Σ)) Γ -> wf_local Σx Γ.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro H. eapply All_local_env_impl; tea. intros ???. now apply lt_wk.
   Qed.
 
   Lemma odt_wk Γ mfix :
     All (on_def_type (lift_typing1 (TPw Σ)) Γ) mfix ->
     All (on_def_type (lift_typing typing Σx) Γ) mfix.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro H. eapply All_impl; tea. intros ??. now apply lt_wk.
   Qed.
 
   Lemma odb_wk types Γ mfix :
     All (on_def_body (lift_typing1 (TPw Σ)) types Γ) mfix ->
     All (on_def_body (lift_typing typing Σx) types Γ) mfix.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro H. eapply All_impl; tea. intros ??. now apply lt_wk.
   Qed.
 
   Lemma ctxi_wk Γ args Δ :
     ctx_inst (TPwΣ Σ Σ) Γ args Δ -> ctx_inst (typing Σx) Γ args Δ.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro H. eapply ctx_inst_impl; tea. intros ?? [_ IH]. now apply IH.
   Qed.
 
@@ -493,9 +500,9 @@ Section Helpers.
       (TPwΣ Σ) Σ Γ ci p ps mdecl idecl indices predctx ->
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σx Γ ci p ps
       mdecl idecl indices predctx.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intros []. econstructor; tea.
-    - eapply weakening_env_consistent_instance; tea.
+    - eapply (lookup_agree_consistent_instance φ); tea.
     - now apply wfl_wk.
     - now apply ctxi_wk.
   Qed.
@@ -505,7 +512,7 @@ Section Helpers.
       (TPwΣ Σ) Σ Γ ci p ps mdecl idecl ptm brs ->
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σx Γ ci p ps
       mdecl idecl ptm brs.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intros [wf_brs brs_ty]. econstructor; tea.
     eapply All2i_impl; tea. cbn.
     intros i cdecl br [Hctx [Hwf [[_ Hbod] [_ Hty]]]].
@@ -516,30 +523,30 @@ Section Helpers.
 
   Lemma prim_wk Γ p :
     primitive_typing_hyps (TPwΣ Σ) Σ Γ p -> primitive_typing_hyps typing Σx Γ p.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro h. destruct h as [i|f|s|a wfl [_ hty] [_ hdef] hvalue].
     1-3: constructor.
     constructor.
-    - eapply (extends_wf_universe (Σ := Σ) Σ'); tea.
+    - eapply (lookup_agree_wf_universe (Σ := Σ) Σ'); tea.
     - now apply hty.
     - now apply hdef.
     - eapply All_impl; tea. now intros ? [_ IH].
   Qed.
 
   Lemma isrel_wk Γ A : is_relevant (TPwΣ Σ) Σ Γ A -> is_relevant typing Σx Γ A.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intros [s [[_ IH] Hr]]. exists s. split; auto.
   Qed.
 
   Lemma isirrel_wk Γ A : is_irrelevant (TPwΣ Σ) Σ Γ A -> is_irrelevant typing Σx Γ A.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intros [s [[_ IH] Hr]]. exists s. split; auto.
   Qed.
 
   Lemma all3_wk Γ l1 l2 l3 :
     All3 (CPw Σ Conv Γ) l1 l2 l3 ->
     All3 (fun t u A => @cumulSpec0 cf typing Σx Γ Conv t u A) l1 l2 l3.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     induction 1; constructor; auto. now destruct r as [_ IH].
   Qed.
 
@@ -547,9 +554,9 @@ Section Helpers.
     cumul_ctx_inst (CPw Σ Conv) Γ inst inst' Δ ->
     cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
       Γ inst inst' Δ.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro h. refine (cumul_ctx_inst_impl h _).
-    intros t u A [_ ih]. exact (ih Σ' wfΣ' ext).
+    intros t u A [_ ih]. exact (ih Σ' ext).
   Qed.
 
   (* The walk that [cumul_predicate] and [cumul_Proj] use is now the same
@@ -561,12 +568,12 @@ Section Helpers.
     cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
     cumul_predicate (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
       (compare_universe Σx Conv) Γ p p' ptel ps.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
     - now apply cumul_ctx_inst_wk.
     - eapply cmp_universe_instance_impl; tea.
-      now eapply subrel_extends_cmp_universe.
+      now eapply subrel_lookup_agree_cmp_universe.
     - now apply Hret.
   Qed.
 
@@ -574,7 +581,7 @@ Section Helpers.
     cumul_branches (CPw Σ Conv) Γ p brs brs' typs ->
     cumul_branches (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
       Γ p brs brs' typs.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     unfold cumul_branches, cumul_branch.
     induction 1; constructor; auto.
     destruct r as [Hctx [_ IH]]. split; auto.
@@ -594,7 +601,7 @@ Section Helpers.
       (@cumulSpec0 cf typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
       × d.(dsort) = d'.(dsort)) mfix mfix'.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
       refine (_ , (_ , (Hrarg , (Hname , Hsort)))).
@@ -607,77 +614,77 @@ Section Helpers.
     cumul_mfixpoint (CPw Σ Conv) Γ mfix mfix' ->
     cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
       Γ mfix mfix'.
-  Proof using Σ0 φ Σ' wfΣ' ext.
+  Proof using cf Σ0 φ Σ' ext.
     exact (all2_mfix_wk Γ (fix_context mfix) mfix mfix').
   Qed.
 
   (** Side conditions that mention the global environment only through the
       universe graph or through a lookup. *)
   Lemma wfsort_wk s : wf_sort Σ s -> wf_sort Σx s.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply (extends_wf_sort (Σ := Σ) Σ'); tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_wf_sort (Σ := Σ) Σ'); tea. Qed.
 
   Lemma wfuniv_wk u : wf_universe Σ u -> wf_universe Σx u.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply (extends_wf_universe (Σ := Σ) Σ'); tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_wf_universe (Σ := Σ) Σ'); tea. Qed.
 
   Lemma cie_wk ctrs u :
     consistent_instance_ext Σ ctrs u -> consistent_instance_ext Σx ctrs u.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply weakening_env_consistent_instance; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_consistent_instance φ); tea. Qed.
 
   Lemma csort_wk pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply subrelations_compare_extends; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply subrelations_compare_lookup_agree; tea. Qed.
 
   Lemma cui_wk u u' :
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
     cmp_universe_instance (compare_universe Σx Conv) u u'.
-  Proof using Σ0 φ Σ' wfΣ' ext.
-    apply cmp_universe_instance_impl. now eapply subrel_extends_cmp_universe.
+  Proof using cf Σ0 φ Σ' ext.
+    apply cmp_universe_instance_impl. now eapply subrel_lookup_agree_cmp_universe.
   Qed.
 
   Lemma cindu_wk pb i napp u u' :
     cumul_Ind_univ Σ pb i napp u u' -> cumul_Ind_univ Σx pb i napp u u'.
-  Proof using Σ0 φ Σ' wfΣ' ext.
-    apply (cmp_global_instance_weaken_env (P := lift_typing typing)); tea.
-    all: now eapply subrel_extends_cmp_universe.
+  Proof using cf Σ0 φ Σ' ext.
+    apply cmp_global_instance_weaken_env_lookup; tea.
+    all: now eapply subrel_lookup_agree_cmp_universe.
   Qed.
 
   Lemma cctru_wk pb i k napp u u' :
     cumul_Construct_univ Σ pb i k napp u u' -> cumul_Construct_univ Σx pb i k napp u u'.
-  Proof using Σ0 φ Σ' wfΣ' ext.
-    apply (cmp_global_instance_weaken_env (P := lift_typing typing)); tea.
-    all: now eapply subrel_extends_cmp_universe.
+  Proof using cf Σ0 φ Σ' ext.
+    apply cmp_global_instance_weaken_env_lookup; tea.
+    all: now eapply subrel_lookup_agree_cmp_universe.
   Qed.
 
   Lemma wffix_wk mfix : wf_fixpoint Σ mfix -> wf_fixpoint Σx mfix.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply extends_wf_fixpoint; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_wf_fixpoint Σ Σx); tea. Qed.
 
   Lemma wfcofix_wk mfix : wf_cofixpoint Σ mfix -> wf_cofixpoint Σx mfix.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply extends_wf_cofixpoint; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_wf_cofixpoint Σ Σx); tea. Qed.
 
   Lemma fixg_wk Γ mfix : fix_guard Σ Γ mfix -> fix_guard Σx Γ mfix.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply fix_guard_extends; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply fix_guard_extends; tea. Qed.
 
   Lemma cofixg_wk Γ mfix : cofix_guard Σ Γ mfix -> cofix_guard Σx Γ mfix.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply cofix_guard_extends; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply cofix_guard_extends; tea. Qed.
 
   Lemma dconst_wk c decl : declared_constant Σ c decl -> declared_constant Σx c decl.
-  Proof using Σ0 φ Σ' wfΣ' ext. intro; eapply weakening_env_declared_constant; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_constant; tea. Qed.
 
   Lemma dind_wk ind mdecl idecl :
     declared_inductive Σ ind mdecl idecl -> declared_inductive Σx ind mdecl idecl.
-  Proof using Σ0 φ Σ' wfΣ' ext. intro; eapply weakening_env_declared_inductive; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_inductive; tea. Qed.
 
   Lemma dctor_wk ref mdecl idecl cdecl :
     declared_constructor Σ ref mdecl idecl cdecl ->
     declared_constructor Σx ref mdecl idecl cdecl.
-  Proof using Σ0 φ Σ' wfΣ' ext. intro; eapply weakening_env_declared_constructor; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_constructor; tea. Qed.
 
   Lemma dproj_wk ref mdecl idecl cdecl pdecl :
     declared_projection Σ ref mdecl idecl cdecl pdecl ->
     declared_projection Σx ref mdecl idecl cdecl pdecl.
-  Proof using Σ0 φ Σ' wfΣ' ext. intro; eapply weakening_env_declared_projection; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_projection; tea. Qed.
 
   Lemma primc_wk t k : primitive_constant Σ t = Some k -> primitive_constant Σx t = Some k.
-  Proof using Σ0 φ Σ' wfΣ' ext. apply extends_primitive_constant; tea. Qed.
+  Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_primitive_constant Σ0 Σ'); tea. Qed.
 
 End Helpers.
 
@@ -694,8 +701,8 @@ Create HintDb wk.
     arguments once and for all, leaving plain derivations over [Σ']. *)
 Ltac spec_ih :=
   repeat match goal with
-  | H : forall Σ'' : global_env, wf Σ'' -> extends _ Σ'' -> _ |- _ =>
-      specialize (H _ ltac:(eassumption) ltac:(eassumption))
+  | H : forall Σ'' : global_env, lookup_agree _ Σ'' -> _ |- _ =>
+      specialize (H _ ltac:(eassumption))
   end.
 
 Theorem weakening_env_all {cf : checker_flags} (Σ0 : global_env) (φ : universes_decl) :
@@ -756,20 +763,48 @@ Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)
 
+(** The core, along LOOKUP AGREEMENT and with nothing asked of the target. *)
+Lemma weakening_env_typing_lookup {cf : checker_flags} (Σ : global_env_ext) Γ t T :
+  Σ ;;; Γ |- t : T ->
+  forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
+Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
+
+Lemma weakening_env_cumulSpec0_lookup {cf : checker_flags} (Σ : global_env_ext) Γ pb t u A :
+  @cumulSpec0 cf typing Σ Γ pb t u A ->
+  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
+Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
+
+(** The [extends] form, which is what the rest of the tree uses: a well formed
+    target turns an extension into lookup agreement. *)
 Lemma weakening_env_typing {cf : checker_flags} (Σ : global_env_ext) Γ t T :
   Σ ;;; Γ |- t : T ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
-Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
+Proof.
+  intros h Σ' wfΣ' ext. eapply weakening_env_typing_lookup; tea.
+  now eapply extends_lookup_agree.
+Qed.
 
 Lemma weakening_env_cumulSpec0 {cf : checker_flags} (Σ : global_env_ext) Γ pb t u A :
   @cumulSpec0 cf typing Σ Γ pb t u A ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> @cumulSpec0 cf typing (Σ', Σ.2) Γ pb t u A.
-Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
+Proof.
+  intros h Σ' wfΣ' ext. eapply weakening_env_cumulSpec0_lookup; tea.
+  now eapply extends_lookup_agree.
+Qed.
 
 Lemma weakening_env_cumulSpec {cf : checker_flags} (Σ : global_env_ext) Γ t u A :
   Σ ;;; Γ |- t <=s u : A ->
   forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t <=s u : A.
 Proof. apply weakening_env_cumulSpec0. Qed.
+
+Lemma weakening_env_lift_typing_lookup {cf : checker_flags} (Σ : global_env_ext) Γ j :
+  lift_typing typing Σ Γ j ->
+  forall Σ', lookup_agree Σ.1 Σ' -> lift_typing typing (Σ', Σ.2) Γ j.
+Proof.
+  intros Hj Σ' ext.
+  apply lift_typing_impl with (1 := Hj); intros ?? HT.
+  now eapply weakening_env_typing_lookup.
+Qed.
 
 Lemma weakening_env_lift_typing {cf : checker_flags} (Σ : global_env_ext) Γ j :
   lift_typing typing Σ Γ j ->
@@ -835,13 +870,30 @@ Qed.
 #[global]
 Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
 
+(** ** The arities obligation, discharged
+
+    The transport runs from [arities_env Σ kn mdecl], where [Σ] is the prefix at
+    which the block was checked, to [arities_env Σ' kn mdecl], where [Σ'] already
+    declares the block.  That target is NOT well formed, since [kn] occurs twice,
+    and [extends] does NOT hold between the two, since it compares whole
+    [lookup_globals] lists and the target's list at [kn] gains an entry.  What
+    does hold is LOOKUP AGREEMENT: the arities declaration shadows the block's
+    own, so every lookup the source can make the target answers the same way.
+    That is exactly what [weakening_env_lift_typing_lookup] runs on. *)
+Lemma weaken_arities_prop_typing {cf : checker_flags} :
+  weaken_arities_prop (lift_typing typing) (lift_typing typing).
+Proof.
+  intros Σ Σ' φ kn mdecl wfΣ wfΣ' ext Γ j Hj.
+  eapply (weakening_env_lift_typing_lookup
+            (arities_env (Σ, φ) kn mdecl) Γ j Hj).
+  apply lookup_agree_arities. now eapply extends_lookup_agree.
+Qed.
+
 Section ArityWeakening.
 Context {cf : checker_flags}.
-Context (weaken_arities_prop_typing :
-           weaken_arities_prop (lift_typing typing) (lift_typing typing)).
 
 (** The [declared_*_inv] family asks for the [extends_decls] and
-    [strictly_extends_decls] variants; one hypothesis at [extends] serves both. *)
+    [strictly_extends_decls] variants; the one proof at [extends] serves both. *)
 Definition arities_wk_of R {sub : CRelationClasses.subrelation R extends} :
   weaken_arities_prop_gen (lift_typing typing) R (lift_typing typing) :=
   weaken_arities_prop_gen_mono sub weaken_arities_prop_typing.
