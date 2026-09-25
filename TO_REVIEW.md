@@ -3,6 +3,126 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-25: the type of a saturated node is computed from the telescope its
+arguments instantiate.** The two rules `type_Ind` and `type_Construct` have to
+give a fully applied node a type, and that type has to be a FUNCTION of the
+node, since unicity of typing is what the annotation exists for. The decision,
+which the conversion rules then mirror:
+
+*Full application is a `ctx_inst` against the declaration's telescope.*
+`type_Ind ind u args` asks for
+`ctx_inst (typing Σ) Γ args (List.rev (subst_instance u (ind_params mdecl ,,,
+ind_indices idecl)))` and concludes at `tSort (ind_sort idecl)@[u]`, the sort of
+the inductive and not its arity. `type_Construct ind i u args` asks for the same
+against `cstr_telescope ind mdecl cdecl u`, which is
+`subst_instance u ind_params ,,, subst_instance u (cstr_args cdecl)` and no
+longer substitutes the block's inductives away, since a constructor argument
+names them. This is the shape `case_side_conditions.ind_inst` already used for
+the scrutinee's type, so the scrutinee's own typing becomes an instance of
+`type_Ind` rather than a separate premise.
+
+*The conclusion's indices come from the telescope substitution, which is a
+function of the arguments.* A constructor's conclusion is
+`tInd ind u (params ++ cstr_indices)` where the parameters are the first
+`context_assumptions (ind_params mdecl)` entries of `args`, and the indices are
+`cstr_indices cdecl` at `u` under the substitution the arguments make, and
+`cstr_node_type` is the function that computes it. The substitution has to be a
+function of the arguments and NOT a projection out of a `ctx_inst` derivation: a
+type read off a derivation would make the two sides of a conversion carry
+different types for the same term.
+
+The walk itself is `expand_lets` over the constructor's telescope, followed by
+substituting `List.rev args`, rather than a new fixpoint beside `app_spine_tel`.
+A let of the telescope consumes no argument and contributes its own body, which
+is exactly what expanding the lets does, so the two are the same walk; and this
+spelling is the one `case_branch_type_gen` already uses to compute a branch's
+indices, over the parameters alone, which is the same walk stopped one telescope
+earlier. Writing the constructor's conclusion the same way keeps iota's two
+sides computed by the same function, and it needs nothing new in
+`Environment.v`.
+
+*The two congruences compare arguments against the same telescope.* `cumul_Ind`
+and `cumul_Construct` use `cumul_ctx_inst`, which is already in
+`PCUICCumulativitySpec.v` and already walks a telescope comparing two lists of
+plain terms, where the annotated version needed `cumul_spine_inst` to compare
+each annotation field by field. The type both sides are compared at is the one
+the LEFT node's arguments give, as everywhere else in this relation, which is
+indexed by one type. The predicate's `pparams ++ pindices` and a projection's
+parameters move to `cumul_ctx_inst` for the same reason, so NO rule of
+`cumulSpec0` uses `cumul_spine_inst` any more: the one spine that remains, the
+application of the case motive, is computed from the predicate context by
+`app_spine` rather than stored, so a congruence has nothing to compare there.
+`cumul_spine_inst` is kept for the consumers that compare a `mkApps` of real
+application nodes.
+
+*`type_of_constructor` is no longer the type of any term.* It is the declared
+type of the constructor seen as a function, a product telescope, and there is no
+term of that type any more, since a constructor node is saturated. It stays as
+the declaration's stored type, which `on_ctype` is about, and `type_Construct`
+and `cumul_Construct` conclude at `cstr_node_type` instead.
+
+**2026-09-25: iota and projection carry the constructor's walk, in place of
+injectivity.** The two reduction rules whose reduct needs the constructor's
+arguments, `cumul_iota_rel` and `cumul_proj`, each gain two premises. They are
+what makes the endpoint typing of those rules provable without Property 1, and
+they are the last place where the criterion for the annotation, that a node
+carries what its rule speaks about, had not been applied to a reduction rule.
+
+*The walk.* `ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind mdecl cdecl
+v))`: the constructor node's arguments instantiate the constructor's telescope at
+the instance `v` that the CONSUMER records, which is `p.(puinst)` for iota and the
+projection node's `u` for a projection. The scrutinee's own typing supplies this
+walk only at the constructor node's instance, and a branch, or a projection's
+type, is typed at the consumer's. Relating the two instances is injectivity of a
+`tInd` node. The walk is what the reduct's substitution is built from.
+
+*The equation.* `cstr_node_type ind mdecl cdecl v args = <the type the scrutinee
+is used at>`, that is `tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)` for
+iota and `tInd p.(proj_ind) u pars` for a projection. This is the half that
+injectivity used to supply: it splits `args` into the consumer's parameters and
+the constructor's own arguments, and it pins the indices the motive is applied to.
+Stating it as an equation between the two `tInd` NODES rather than as two
+equations on the lists is what keeps it one premise; the split follows because
+the parameters number `context_assumptions (ind_params mdecl)` on both sides.
+
+The constructor node's own instance stays free in both rules. Forcing it to equal
+the consumer's would be simpler, but it would lose genuine redexes: a scrutinee
+whose instance is merely CONVERTIBLE to the predicate's could then not be reduced
+by the rule, and recovering it would need exactly the injectivity the decoration
+exists to avoid. `cumul_proj` also gains `declared_projection`, which it did not
+carry at all, and `cumul_iota_rel` gains `nth_error idecl.(ind_ctors) c = Some
+cdecl`; both are what name the `cdecl` the telescope belongs to.
+
+`type_Proj` carrying a parameter subslet, which an earlier plan paired with these
+two decorations, is NOT done and is no longer needed for endpoint typing, since
+`cumul_proj` carries the walk itself.
+
+**2026-09-25: the environment size counts constructors and projections.** A
+constructor's type, its arguments and its indices are typed in
+`arities_env Σ kn mdecl`, so any result proved by recursion on the global
+environment has to recurse into that environment, and it has exactly as many
+declarations as the environment declaring the block does. `globenv_size` of
+`PCUICTyping.v` therefore weighs a declaration by one PLUS one for each
+constructor and each projection it declares, which makes the arities environment
+strictly smaller whenever the block has a constructor to look at.
+
+No measure can do better: for a block with neither a constructor nor a
+projection, `arities_decl mdecl` IS `mdecl`, and that is exactly the case where
+there is nothing to recurse into. So the decrease is available only at a
+constructor, and `typing_ind_env_app_size` walks the bodies and the constructors
+with `forall_nth_error_Alli` and `All2_from_nth_error` instead of `Alli_impl` and
+`All2_impl`, in order to keep the positions that say the block has one.
+
+The same rules need the arities environment to be WELL FORMED, which
+`wf_arities_env` proves from the block's own `on_inductive`: every field of
+`on_ind_body` either speaks of data `arities_body` keeps unchanged, or is about
+the constructors and the projections, which it removes, so `on_constructors`
+becomes empty, `on_projections` is vacuous and `check_ind_sorts` has no
+constructor sort left to compare. This is the first half of the weakening
+obligation that the fully-applied change was known to leave; the other half, a
+weakening from the arities environment to the full one, is still open and is
+what `PCUICValidityCtor.v` will need in order to use `on_ctype`.
+
 **2026-09-25: fully applied inductive types and constructors.** `tInd` and
 `tConstruct` carry their arguments: `tInd ind u args` is an inductive type
 applied to its parameters and its indices, and `tConstruct ind n u args` is a

@@ -355,31 +355,56 @@ weakening from the arities-extended environment to the full one, which the
 weakening layer has to gain before `PCUICValidityCtor.v` can use `on_ctype`.
 
 The state of this second pass: all 25 files of `common` compile, and the build
-of `pcuic` REACHES `PCUICCumulativitySpec.v`, which means every file that one
-depends on is ported. Those are, in build order, `PCUICAst.v`,
+of `pcuic` reaches `Conversion/PCUICWeakeningEnvConv.v`, which means every file
+that one depends on is ported. Those are, in build order, `PCUICAst.v`,
 `PCUICMonadAst.v`, `utils/PCUICOnOne.v`, `utils/PCUICPrimitive.v`,
 `utils/PCUICSize.v`, `utils/PCUICAstUtils.v`, `utils/PCUICUtils.v`,
 `utils/PCUICPretty.v`, `Syntax/PCUICCases.v`, `Syntax/PCUICInduction.v`,
 `Syntax/PCUICDepth.v`, `Syntax/PCUICLiftSubst.v`, `Syntax/PCUICReflect.v`,
 `PCUICEquality.v`, `Syntax/PCUICPosition.v`, `PCUICSigmaCalculus.v`,
-`Syntax/PCUICUnivSubst.v`, `Syntax/PCUICClosed.v` and
-`Syntax/PCUICOnFreeVars.v`. The files that are not on that dependency path,
+`Syntax/PCUICUnivSubst.v`, `Syntax/PCUICClosed.v`,
+`Syntax/PCUICOnFreeVars.v`, `PCUICCumulativitySpec.v`, `PCUICTyping.v`,
+`PCUICCumulSize.v` and `PCUICWeakeningEnv.v` (that last one needed no change).
+The files that are not on that dependency path,
 among them `Syntax/PCUICViews.v`, `PCUICContextSubst.v` and the three
 definition files of nameless terms, renaming and instantiation, come after it
 in the build order and have not been revisited.
 
-`PCUICCumulativitySpec.v` is where the substance of the change sits, and it is
-the next file. Each of these reads a fully applied node where it used to read a
-spine: the scrutinee's type is `tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++
-indices)` and not a `mkApps` of it, so `p.(pparams)` and the indices go in as
+`PCUICCumulativitySpec.v` and `PCUICTyping.v`, where the substance of the change
+sits, are done, and the build now REACHES `PCUICCumulSize.v`, which is the next
+file. Everything the two of them read is a fully applied node where it used to
+read a spine: the scrutinee's type is `tInd ci.(ci_ind) p.(puinst) (p.(pparams)
+++ indices)` and not a `mkApps` of it, so `p.(pparams)` and the indices go in as
 plain terms; iota matches `tConstruct ci.(ci_ind) c u args` and hands `args`
-straight to `iota_red`; the two congruences `cumul_Ind` and `cumul_Construct`
-compare the arguments pairwise at `Conv`, at the length the node's own
-variance is read at; `record_eta`, `record_projections` and `make_projections`
-build a node instead of applying a spine, and `cstr_telescope` loses its `inds`
-substitution. `PCUICTyping.v` follows, where `type_Ind` and `type_Construct`
-have to REQUIRE full application, by a `ctx_inst` of the arguments against
-`ind_params ,,, ind_indices` and against `ind_params ,,, cstr_args`.
+straight to `iota_red`; `record_eta`, `record_projections` and
+`make_projections` build a node instead of applying a spine, and
+`cstr_telescope` loses its `inds` substitution.
+
+`type_Ind` and `type_Construct` REQUIRE full application, by a `ctx_inst` of the
+arguments against `ind_params ,,, ind_indices` and against
+`ind_params ,,, cstr_args`, and they conclude at `tSort (ind_sort idecl)@[u]` and
+at `cstr_node_type`, the declared conclusion under the substitution the
+arguments make. `cumul_Ind` and `cumul_Construct` mirror them with
+`cumul_ctx_inst`, which walks the same telescope comparing two lists of plain
+terms; the predicate's `pparams ++ pindices` and a projection's parameters move
+to it too, so no rule uses `cumul_spine_inst` any more. All five induction
+principles over the two relations carry the new premises, and so does the
+simultaneous one of `PCUICCumulSize.v`: both `cumulSpec0_size` and
+`typing_size'` dominate the new argument walks, the two `*_conj` helpers for
+them are the ones that already existed for `cumul_ctx_inst` and for `ctx_inst`,
+and `conj_step` gained a clause for a bare `ctx_inst` premise, which used to
+occur only inside `case_side_conditions`.
+
+The one thing that was not mechanical is the recursion of
+`typing_ind_env_app_size` over the global environment. `on_ctype`, `on_cargs`
+and `on_cindices` are now stated in `arities_env Σ kn mdecl`, which has as many
+declarations as the environment that declares the block, so the old measure gave
+no decrease. `globenv_size` now weighs a declaration by one plus one per
+constructor and per projection, which decreases exactly when the block has a
+constructor to look at, and the walk over the bodies and the constructors keeps
+the positions that say so. The same rules need that environment to be well
+formed, which `wf_arities_env` proves from the block's own `on_inductive`. Both
+are recorded, with what forces them, in [`TO_REVIEW.md`](TO_REVIEW.md).
 
 Three patterns cover most of what the ported files needed, and they are what to
 expect from the rest.
@@ -436,10 +461,29 @@ scrutinee, and it is the one place where the criterion for the annotation (a
 node carries what its rule speaks about) has not yet been applied to a
 reduction rule.
 
-If that works, `PCUICBoundedEndpoint.v`, `PCUICBoundedIota.v`,
+**Both rules now carry it, 2026-09-25.** The walk is `ctx_inst (typing Σ) Γ args
+(List.rev (cstr_telescope ind mdecl cdecl v))` where `v` is the instance the
+CONSUMER records, together with `cstr_node_type ind mdecl cdecl v args = <the
+scrutinee's type>`. The walk is what gives the reduct's substitution; the
+equation is what splits `args` into the consumer's parameters and pins the
+indices, and it is the half that injectivity used to supply. `PCUICCumulSize.v`
+measures the walk, so a case of the induction gets the induction hypothesis at
+each argument.
+
+The proof itself is still blocked, and not on anything the annotation can fix.
+`cumul_typing` is the 81st file of the build and the port reaches the 34th; every
+congruence needs substitution congruence for `cumulSpec0`
+(`Typing/PCUICSubstCongr.v`) and context conversion
+(`Typing/PCUICContextConversionTyp.v`), because a congruence concludes at
+`B {0 := u}` while `type_App` types the right endpoint at `B' {0 := u'}`. Reaching
+`PCUICValidity.v` means porting 19 files, about 14,000 lines. That is the next
+thing standing between here and the proof.
+
+Once it is proved, `PCUICBoundedEndpoint.v`, `PCUICBoundedIota.v`,
 `PCUICBoundedProj.v` and the injectivity input of `cumul_typing` all leave the
 dependency graph of Property 1, which is a large part of what the port would
-otherwise have to carry.
+otherwise have to carry, and `cumul_typing` should move out of the normalization
+block of `Conversion/` to just after `PCUICValidity.v`.
 
 `closedn_app_spine` is the first lemma about a COMPUTED spine, and it is the
 shape to expect for the rest of the port. An application's annotations are not
@@ -749,12 +793,22 @@ files are upstream of `Conversion/PCUICCoFixCaseTyping.v`, where the statement
 is proved. That is the honest position: the premise cannot be discharged at
 the layer that now carries it, and it is discharged one layer out.
 
-Decorations 1 and 2, `cumul_iota_rel` and `cumul_proj` carrying a `ctx_inst`
-over the constructor's telescope and `type_Proj` carrying the parameter
-subslet, are not started. They are the ones that remove `SortCoherence`,
-Property 1 in its sorted form, and `IndParamsStatement`, and they are larger
-than this one, because their premises are spine data rather than a single
-typing derivation.
+Decorations 1 and 2 are done, 2026-09-25, on top of the fully applied nodes.
+`cumul_iota_rel` and `cumul_proj` each carry a `ctx_inst` of the constructor
+node's arguments over the constructor's telescope, at the instance the CONSUMER
+records (the predicate's for iota, the projection node's for a projection), and
+an equation saying that the constructor node's declared type at that instance is
+the type the scrutinee is used at. The three files that state the two relations
+and measure them, `PCUICCumulativitySpec.v`, `PCUICTyping.v` and
+`PCUICCumulSize.v`, compile with them; what forces each premise is recorded in
+[`TO_REVIEW.md`](TO_REVIEW.md).
+
+Saturating the nodes made those premises cheap to state: a `ctx_inst` of plain
+terms over a declared telescope, the same shape `case_side_conditions` already
+carried, where the spine formulation this section anticipated would have had to
+compare annotations. `type_Proj` carrying the parameter subslet is not done and
+is no longer needed for `cumul_typing`, since `cumul_proj` carries the walk
+itself.
 
 ## 2. Prove completeness using unary normalization
 

@@ -134,24 +134,45 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     consistent_instance_ext Σ decl.(cst_universes) u ->
     Σ ;;; Γ |- tConst cst u : decl.(cst_type)@[u]
 
-| type_Ind : forall Σ Γ ind u mdecl idecl,
+(* An inductive type and a constructor are FULLY APPLIED, and these two rules
+   are what REQUIRES it: the arguments have to fill the whole telescope the
+   declaration gives.  Were a partly applied node typable, then
+   [tApp na sA sB A B (tInd ind u args) a] and [tInd ind u (args ++ [a])] would
+   be two terms for one type, and conversion would need a rule identifying
+   them.  Full application is therefore what makes the representation unique,
+   and it is why the arguments need no annotation of their own: the telescope,
+   hence the type of the node, is a function of the node. *)
+
+| type_Ind : forall Σ Γ ind u args mdecl idecl,
     wf_local Σ Γ ->
     declared_inductive Σ ind mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    Σ ;;; Γ |- tInd ind u : idecl.(ind_type)@[u]
+    ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
+    (* The type of a saturated node is never a product, so an inductive type's
+       type is the SORT of the inductive and not its arity. *)
+    Σ ;;; Γ |- tInd ind u args : tSort (idecl.(ind_sort)@[u])
 
-| type_Construct : forall Σ Γ ind i u mdecl idecl cdecl,
+| type_Construct : forall Σ Γ ind i u args mdecl idecl cdecl,
     wf_local Σ Γ ->
     declared_constructor Σ (ind, i) mdecl idecl cdecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    Σ ;;; Γ |- tConstruct ind i u : type_of_constructor mdecl cdecl (ind, i) u
+    ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind mdecl cdecl u)) ->
+    (* The declared conclusion under the substitution the arguments make; that
+       substitution is a function of them, which is what unicity of typing
+       needs.  [type_of_constructor], the declared type of the constructor as a
+       function, is no longer the type of any term. *)
+    Σ ;;; Γ |- tConstruct ind i u args : cstr_node_type ind mdecl cdecl u args
 
 | type_Case : forall Σ Γ ci p c brs indices ps mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-    Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
+    (* The scrutinee's type is the fully applied NODE, whose arguments are the
+       parameters and the indices the match stores.  That its own typing is an
+       instance of [type_Ind] is exactly what [ind_inst] of
+       [case_side_conditions] provides. *)
+    Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                          mdecl idecl indices predctx  -> 
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
@@ -159,18 +180,18 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c
 
 (* [u], [args] and [s] are all read off the node, so nothing this rule speaks
-   about is existentially quantified.  [args] is an application spine, since
-   that is what the scrutinee's typing premise applies. *)
+   about is existentially quantified.  [args] is a list of PLAIN terms: it is
+   the arguments of the fully applied [tInd] node the scrutinee's type is. *)
 | type_Proj : forall Σ Γ p c u mdecl idecl cdecl pdecl args s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
-    Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+    Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
     #|args| = ind_npars mdecl ->
     (* Require a sort for the instantiated projection type. The other
        premises do not provide one, and validity needs it for this typing
        rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
-    Σ ;;; Γ |- subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u] : tSort s ->
+    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     Σ ;;; Γ |- tProj p u args s c
-        : subst0 (c :: List.rev (map aa_arg args)) pdecl.(proj_type)@[u]
+        : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
 | type_Fix : forall Σ Γ mfix n decl,
     wf_local Σ Γ ->
@@ -407,10 +428,18 @@ Proof.
   - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
   (* type_App: the domain, the codomain, the head and the argument *)
   - exact (S (Nat.max d1 (Nat.max d2 (Nat.max d3 d4)))).
-  (* type_Const, type_Ind, type_Construct *)
+  (* type_Const *)
   - exact (S (S (All_local_env_size (typing_size _) _ a))).
-  - exact (S (S (All_local_env_size (typing_size _) _ a))).
-  - exact (S (S (All_local_env_size (typing_size _) _ a))).
+  (* type_Ind and type_Construct: the arguments fill the declaration's
+     telescope, so their walk is a premise and its size has to be dominated.
+     The walk is picked out by its type rather than by the name Rocq gives it,
+     which moves whenever a premise is added. *)
+  - match goal with c : ctx_inst _ _ _ _ |- _ =>
+      exact (S (S (Nat.max (All_local_env_size (typing_size _) _ a)
+                     (ctx_inst_size _ typing_size c)))) end.
+  - match goal with c : ctx_inst _ _ _ _ |- _ =>
+      exact (S (S (Nat.max (All_local_env_size (typing_size _) _ a)
+                     (ctx_inst_size _ typing_size c)))) end.
   (* type_Case *)
   - exact (S (Nat.max (All_local_env_size (typing_size _) _ wf_pctx)
       (Nat.max (ctx_inst_size _ typing_size ind_inst)
@@ -433,14 +462,82 @@ Proof.
   induction d; try destruct c0, c1; simpl; try lia.
 Qed.
 
+(** ** The size of a global environment
+
+    A declaration weighs one, PLUS one for each constructor and each projection
+    that it declares.
+
+    Counting those is what makes the induction of [typing_ind_env_app_size] go
+    through.  A constructor's type, its arguments and its indices are typed in
+    [arities_env Σ kn mdecl], the environment [Σ] extended with the block under
+    [kn] and with every constructor and projection REMOVED, and that environment
+    has exactly as many declarations as the one that declares the block itself.
+    Under this measure it is strictly smaller, because a block one of whose
+    constructors is being looked at has at least one.  A measure counting
+    declarations alone could not separate the two, and no measure can: for a
+    block with neither a constructor nor a projection, [arities_decl mdecl] IS
+    [mdecl], and that is exactly the case where there is nothing to recurse
+    into. *)
+Definition ind_body_weight (idecl : one_inductive_body) : size :=
+  #|idecl.(ind_ctors)| + #|idecl.(ind_projs)|.
+
+Fixpoint ind_bodies_weight (bodies : list one_inductive_body) : size :=
+  match bodies with
+  | [] => 0
+  | idecl :: bodies => ind_body_weight idecl + ind_bodies_weight bodies
+  end.
+
+Definition global_decl_weight (d : global_decl) : size :=
+  match d with
+  | ConstantDecl _ => 0
+  | InductiveDecl mdecl => ind_bodies_weight mdecl.(ind_bodies)
+  end.
+
 Fixpoint global_declarations_size (Σ : global_declarations) : size :=
   match Σ with
   | [] => 1
-  | d :: Σ => S (global_declarations_size Σ)
+  | d :: Σ => S (global_decl_weight d.2 + global_declarations_size Σ)
   end.
 
 Definition globenv_size (Σ : global_env) : size :=
   global_declarations_size Σ.(declarations).
+
+Lemma ind_bodies_weight_arities bodies :
+  ind_bodies_weight (map arities_body bodies) = 0.
+Proof.
+  induction bodies as [|idecl bodies ih]; [reflexivity|].
+  change (ind_bodies_weight (arities_body idecl :: map arities_body bodies))
+    with (ind_body_weight (arities_body idecl)
+          + ind_bodies_weight (map arities_body bodies)).
+  unfold ind_body_weight, arities_body. cbn. exact ih.
+Qed.
+
+Lemma ind_body_weight_nth_error bodies n idecl :
+  nth_error bodies n = Some idecl ->
+  ind_body_weight idecl <= ind_bodies_weight bodies.
+Proof.
+  revert n. induction bodies as [|b bodies ih]; intros n e.
+  - destruct n; discriminate e.
+  - change (ind_bodies_weight (b :: bodies))
+      with (ind_body_weight b + ind_bodies_weight bodies).
+    destruct n as [|n]; cbn in e.
+    + injection e as <-. lia.
+    + specialize (ih _ e). lia.
+Qed.
+
+(** Declaring a block's arities in place of the block is a strict decrease, as
+    soon as the block has a constructor to look at. *)
+Lemma global_declarations_size_arities Σdecls kn mdecl nb idecl nc cdecl :
+  nth_error mdecl.(ind_bodies) nb = Some idecl ->
+  nth_error idecl.(ind_ctors) nc = Some cdecl ->
+  global_declarations_size ((kn, InductiveDecl (arities_decl mdecl)) :: Σdecls) <
+  global_declarations_size ((kn, InductiveDecl mdecl) :: Σdecls).
+Proof.
+  intros hb hc. cbn. rw ind_bodies_weight_arities.
+  pose proof (ind_body_weight_nth_error _ _ _ hb) as hle.
+  apply nth_error_Some_length in hc.
+  rw /ind_body_weight in hle. lia.
+Qed.
 
 (** To get a good induction principle for typing derivations,
      we need:
@@ -479,6 +576,73 @@ Lemma wf_ext_consistent {cf:checker_flags} Σ :
 Proof. intros [_ [_ [_ ?]]]. assumption. Qed.
 #[global]
 Hint Resolve wf_ext_consistent : core.
+
+(** ** The environment a constructor is typed in is well formed
+
+    A constructor's type names its block, so [on_ctype], [on_cargs] and
+    [on_cindices] are stated at [arities_env Σ kn mdecl]: [Σ] with the block's
+    ARITIES declared, that is with every constructor and projection removed.
+    Every result that reads one of those fields therefore has to know that this
+    environment is well formed, starting with the induction principle over
+    typing derivations, which recurses into it.
+
+    Nothing of substance is needed for that: each field of [on_ind_body] either
+    speaks of data that [arities_body] keeps unchanged, or is about the
+    constructors and the projections, which it removes. *)
+Lemma on_ind_body_arities `{cf : checker_flags} {Σ mind mdecl i idecl} :
+  on_ind_body (lift_typing typing) Σ mind mdecl i idecl ->
+  on_ind_body (lift_typing typing) Σ mind (arities_decl mdecl) i
+    (arities_body idecl).
+Proof.
+  intro X.
+  (* Only [ind_cunivs] is given here, so that the record's parameters are fixed
+     by the goal rather than by the type of a transferred field. *)
+  refine {| ind_cunivs := [] |}.
+  (* The fields [arities_body] keeps are transferred as they are: a projection
+     out of the rebuilt record is convertible to the original one. *)
+  - exact X.(ind_arity_eq).
+  - exact X.(ind_type_sort_eq).
+  - exact X.(onArity).
+  - constructor.
+  - exact I.
+  - (* With no constructor sort there is nothing to compare, and the
+       elimination restriction to check against is the unrestricted one. *)
+    unfold check_ind_sorts. cbn.
+    destruct Sort.to_family.
+    all: try (destruct idecl.(ind_kelim); reflexivity).
+    all: constructor.
+  - exact X.(ind_relevance_compat).
+Qed.
+
+Lemma on_inductive_arities `{cf : checker_flags} {Σ mind mdecl} :
+  on_inductive (lift_typing typing) Σ mind mdecl ->
+  on_inductive (lift_typing typing) Σ mind (arities_decl mdecl).
+Proof.
+  intros [onI onP onN]. constructor; [|exact onP|exact onN].
+  cbn. apply forall_nth_error_Alli. intros i x hx.
+  rw nth_error_map in hx.
+  destruct (nth_error mdecl.(ind_bodies) i) as [idecl|] eqn:e; cbn in hx;
+    [|discriminate hx].
+  injection hx as <-.
+  exact (on_ind_body_arities (Alli_nth_error _ _ _ _ _ _ onI e)).
+Qed.
+
+Lemma wf_arities_env `{cf : checker_flags} {univs retro Σdecls kn mdecl} :
+  on_global_univs univs ->
+  on_global_decls (lift_typing typing) univs retro Σdecls ->
+  fresh_global kn Σdecls ->
+  on_udecl univs (ind_universes mdecl) ->
+  on_inductive (lift_typing typing)
+    (mk_global_env univs Σdecls retro, ind_universes mdecl) kn mdecl ->
+  wf (arities_env (mk_global_env univs Σdecls retro, ind_universes mdecl)
+        kn mdecl).1.
+Proof.
+  intros hu hd hfresh hudecl X.
+  split; [exact hu|]. cbn. constructor; [exact hd|]. constructor.
+  - exact hfresh.
+  - exact hudecl.
+  - exact (on_inductive_arities X).
+Qed.
 
 Lemma wf_local_app_l `{checker_flags} Σ (Γ Γ' : context) : wf_local Σ (Γ ,,, Γ') -> wf_local Σ Γ.
 Proof.
@@ -611,6 +775,26 @@ Proof.
   - apply IHa. intros. eapply (X _ p0); simpl; lia.
 Qed.
 
+(** Lifting an argument walk to the conjoined relation, given the induction
+    hypothesis at every derivation the walk is no larger than.  The three
+    saturated premises need exactly this: [type_Ind]'s and [type_Construct]'s
+    walks over the node's arguments, and [ind_inst] of [case_side_conditions],
+    which is the same walk for the scrutinee's type. *)
+Lemma ctx_inst_Prop_conj `{cf : checker_flags} {Σ : global_env_ext} {P Γ args Δ}
+  (c : ctx_inst (typing Σ) Γ args Δ) :
+  (forall Γ' t T (Hty : Σ ;;; Γ' |- t : T),
+      typing_size Hty <= ctx_inst_size _ (@typing_size cf) c ->
+      P Σ Γ' t T) ->
+  ctx_inst (Prop_conj typing P Σ) Γ args Δ.
+Proof.
+  induction c as [|na s t i inst Δ Hty c ih|na s b t inst Δ c ih]; intro IH.
+  - constructor.
+  - constructor.
+    + split; [exact Hty|]. apply (IH _ _ _ Hty). cbn. lia.
+    + apply ih. intros Γ' v V Hv Hle. apply (IH _ _ _ Hv). cbn. lia.
+  - constructor. apply ih. intros Γ' v V Hv Hle. apply (IH _ _ _ Hv). cbn. lia.
+Qed.
+
 (** This induction principle supplies hypotheses for global declarations,
    local contexts, and application spines. Use the specialized
    [typing_ind_env] below when application heads need no separate treatment. *)
@@ -697,19 +881,26 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        consistent_instance_ext Σ decl.(cst_universes) u ->
        P Σ Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u
+   (* The two saturated nodes carry a walk over their arguments, so the
+      hypothesis carries it at the conjoined relation, as [ind_inst] is carried
+      in the case below. *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u args
          mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
        on_global_env Pj Σ.1 ->
        PΓ Σ Γ ->
        consistent_instance_ext Σ mdecl.(ind_universes) u ->
-       P Σ Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
+       ctx_inst (Prop_conj typing P Σ) Γ args
+         (List.rev (ind_telescope mdecl idecl u)) ->
+       P Σ Γ (tInd ind u args) (tSort (idecl.(ind_sort)@[u]))) ->
 
-   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u args
            mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
        on_global_env Pj Σ.1 ->
        PΓ Σ Γ ->
        consistent_instance_ext Σ mdecl.(ind_universes) u ->
-       P Σ Γ (tConstruct ind i u) (type_of_constructor mdecl cdecl (ind, i) u)) ->
+       ctx_inst (Prop_conj typing P Σ) Γ args
+         (List.rev (cstr_telescope ind mdecl cdecl u)) ->
+       P Σ Γ (tConstruct ind i u args) (cstr_node_type ind mdecl cdecl u args)) ->
 
      (forall (Σ : global_env_ext) (wfΣ : wf Σ) (Γ : context) (wfΓ : wf_local Σ Γ),
       forall (ci : case_info) p c brs indices ps mdecl idecl
@@ -727,10 +918,10 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
         PΓ Σ (Γ ,,, predctx) ->
         is_allowed_elimination idecl.(ind_kelim) ps ->
         isSortRel ps ci.(ci_relevance) ->
-        ctx_inst (Prop_conj typing P Σ) Γ (map aa_arg (p.(pparams) ++ indices))
-          (List.rev (subst_instance p.(puinst) (mdecl.(ind_params) ,,, idecl.(ind_indices) : context))) ->
-        Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-        P Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+        ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
+          (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
+        Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+        P Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         isCoFinite mdecl.(ind_finite) = false ->
         let ptm := case_motive predctx p in
         wf_branches idecl brs ->
@@ -748,15 +939,15 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
-       Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
-       P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
+       Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
+       P Σ Γ c (tInd p.(proj_ind) u args) ->
        #|args| = ind_npars mdecl ->
-       Σ ;;; Γ |- subst0 (c :: List.rev (map aa_arg args))
+       Σ ;;; Γ |- subst0 (c :: List.rev args)
                     (subst_instance u pdecl.(proj_type)) : tSort s ->
-       P Σ Γ (subst0 (c :: List.rev (map aa_arg args))
+       P Σ Γ (subst0 (c :: List.rev args)
                 (subst_instance u pdecl.(proj_type))) (tSort s) ->
        P Σ Γ (tProj p u args s c)
-             (subst0 (c :: List.rev (map aa_arg args))
+             (subst0 (c :: List.rev args)
                 (subst_instance u pdecl.(proj_type)))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
@@ -846,11 +1037,25 @@ Proof.
         forward IH; [constructor 1; simpl; subst Σ' Σg; cbn; lia|].
         apply IH.
       + red in Xg.
+        (* The environment [arities_env] a constructor's type, arguments and
+           indices are typed in is well formed, whatever the block. *)
+        assert (wfar : wf (arities_env (Σ', udecl) kn m).1)
+          by (subst Σ' udecl;
+              exact (wf_arities_env ongu o kn_fresh on_udecl_udecl Xg)).
         destruct Xg as [onI onP onNP]; constructor; eauto.
-        { unshelve eset (IH' := fun p => IH ((Σ', udecl); wfΣ; p) _).
-          constructor. cbn; subst Σ' Σg; lia. clearbody IH'. cbn in IH'.
-          clear IH; rename IH' into IH.
-          eapply Alli_impl; eauto. cbn in IH. clear onI onP onNP. intros n x Xg.
+        { (* The block's bodies.  Two induction hypotheses are needed, and the
+             general [IH] is kept for that reason: one at the tail environment,
+             for the arity, and one at [arities_env], for the constructors.
+             The second is available only because that environment is strictly
+             smaller than the one declaring the block, which holds because the
+             block declares the constructor being looked at.  That is why the
+             two walks below keep their [nth_error]s instead of going through
+             [Alli_impl] and [All2_impl]. *)
+          unshelve eset (IHt := fun p => IH ((Σ', udecl); wfΣ; p) _).
+          { constructor. cbn; subst Σ' Σg; lia. }
+          clearbody IHt. cbn in IHt.
+          apply forall_nth_error_Alli. intros n x hx.
+          pose proof (Alli_nth_error _ _ _ _ _ _ onI hx) as Xg.
           (* [ind_type_sort_eq] is the annotated block's extra field: the sort
              an arity records is the one the two folds compute. *)
           refine {| ind_arity_eq := Xg.(ind_arity_eq);
@@ -858,20 +1063,29 @@ Proof.
                     ind_cunivs := Xg.(ind_cunivs) |}.
           - apply onArity in Xg. apply Xj; tas.
             apply lift_typing_impl with (1 := Xg); intros ?? HT. split; tas.
-            apply (IH (_; _; _; HT)).
+            apply (IHt (_; _; _; HT)).
           - pose proof Xg.(onConstructors) as Xg'.
-            eapply All2_impl; eauto. intros.
-            destruct X as [cass tyeq onctyp oncargs oncind].
+            apply All2_from_nth_error; [now apply All2_length in Xg'|].
+            intros nc cdecl cunivs hlt hc hcu.
+            pose proof (All2_nth_error _ _ _ Xg' hc hcu) as onc.
+            (* The induction hypothesis at [arities_env]: the two [nth_error]s
+               are what make that environment smaller. *)
+            unshelve eset (IHa := fun p => IH ((arities_env (Σ', udecl) kn m);
+                                               wfar; p) _).
+            { constructor. cbn. subst Σ' Σg. cbn.
+              exact (global_declarations_size_arities _ kn m n x nc cdecl hx hc). }
+            clearbody IHa. cbn in IHa.
+            destruct onc as [cass tyeq onctyp oncargs oncind].
             unshelve econstructor; eauto.
             { apply Xj; tas.
               apply lift_typing_impl with (1 := onctyp); intros ?? HT. split; tas.
-              apply (IH (_; _; _; HT)). }
+              apply (IHa (_; _; _; HT)). }
             { apply sorts_local_ctx_impl with (1 := oncargs); intros Γ' j Hj. apply Xj; tas.
               apply lift_typing_impl with (1 := Hj); intros ?? HT. split; tas.
-              apply (IH (_; _; _; HT)). }
+              apply (IHa (_; _; _; HT)). }
             { eapply ctx_inst_impl with (1 := oncind); intros ?? Hj. apply Xj; tas.
               apply lift_typing_impl with (1 := Hj); intros ?? Hs. split; tas.
-              apply (IH (_; _; _; Hs)). }
+              apply (IHa (_; _; _; Hs)). }
           - pose proof (onProjections Xg); auto.
           - pose proof (ind_sorts Xg) as Xg'. unfold check_ind_sorts in *.
             destruct Sort.to_family; auto.
@@ -971,10 +1185,24 @@ Proof.
         end; eauto.
         simpl in Hdecls. apply Hdecls; lia.
 
-    -- eapply X6; eauto.
-      apply Hdecls; simpl; lia.
+    (* [type_Ind] and [type_Construct] now carry a walk over the node's
+       arguments, which gets the induction hypothesis exactly as [ind_inst]
+       does in [type_Case] below. *)
+    -- match goal with ci : ctx_inst _ _ _ _ |- _ =>
+         refine (X6 Σ wfΣ Γ wfΓ _ _ _ _ _ _ _ _ _
+                   (ctx_inst_Prop_conj ci _)); eauto;
+         [ apply Hdecls; simpl; lia
+         | intros Γ' t' T' Hty Hle; eapply (X14 _ _ _ Hty); simpl;
+           change (fun _ _ _ _ H => typing_size H) with (@typing_size cf); lia ]
+       end.
 
-    -- eapply X7; eauto. apply Hdecls; simpl; lia.
+    -- match goal with ci : ctx_inst _ _ _ _ |- _ =>
+         refine (X7 Σ wfΣ Γ wfΓ _ _ _ _ _ _ _ _ _ _ _
+                   (ctx_inst_Prop_conj ci _)); eauto;
+         [ apply Hdecls; simpl; lia
+         | intros Γ' t' T' Hty Hle; eapply (X14 _ _ _ Hty); simpl;
+           change (fun _ _ _ _ H => typing_size H) with (@typing_size cf); lia ]
+       end.
 
     -- simpl in pΓ. destruct c0, c1.
        eapply (X8 Σ wfΣ Γ (typing_wf_local H0) ci); eauto.
@@ -983,21 +1211,10 @@ Proof.
         ++ eapply (Hwf _ wf_pctx). rw /predctx; simpl.
           change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf Σ).
           lia.
-        ++ clear -ind_inst X14.
-          assert (forall Γ' t T (Hty : Σ;;; Γ' |- t : T),
-            typing_size Hty <= ctx_inst_size _ (@typing_size _) ind_inst ->
-            P Σ Γ' t T).
-          { intros. eapply (X14 _ _ _ Hty). simpl.
-            change (fun _ _ _ _ H => typing_size H) with (@typing_size cf).
-            lia. }
-          clear -X ind_inst.
-          revert ind_inst X.
-          generalize (List.rev (subst_instance (puinst p) (ind_params mdecl ,,, ind_indices idecl : context))).
-          generalize (pparams p ++ indices).
-          intros l c ctxi IH; induction ctxi; constructor; eauto.
-          * split; tas. eapply (IH _ _ _ t0); simpl; auto. lia.
-          * eapply IHctxi. intros. eapply (IH _ _ _ Hty). simpl. lia.
-          * eapply IHctxi. intros. eapply (IH _ _ _ Hty). simpl. lia.
+        ++ refine (ctx_inst_Prop_conj ind_inst _).
+          intros Γ' t' T' Hty Hle. eapply (X14 _ _ _ Hty). simpl.
+          change (fun _ _ _ _ H => typing_size H) with (@typing_size cf).
+          lia.
 
         ++ eapply (X14 _ _ _ H0); simpl. lia.
         ++ clear Hdecls. simpl in Hwf, Htywf, X14.
@@ -1177,19 +1394,23 @@ Lemma typing_ind_env `{cf : checker_flags} :
         consistent_instance_ext Σ decl.(cst_universes) u ->
         P Σ Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u args
           mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
         on_global_env Pj Σ.1 ->
         PΓ Σ Γ ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
-        P Σ Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
+        ctx_inst (Prop_conj typing P Σ) Γ args
+          (List.rev (ind_telescope mdecl idecl u)) ->
+        P Σ Γ (tInd ind u args) (tSort (idecl.(ind_sort)@[u]))) ->
 
-    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u args
             mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
         on_global_env Pj Σ.1 ->
         PΓ Σ Γ ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
-        P Σ Γ (tConstruct ind i u) (type_of_constructor mdecl cdecl (ind, i) u)) ->
+        ctx_inst (Prop_conj typing P Σ) Γ args
+          (List.rev (cstr_telescope ind mdecl cdecl u)) ->
+        P Σ Γ (tConstruct ind i u args) (cstr_node_type ind mdecl cdecl u args)) ->
 
     (forall (Σ : global_env_ext) (wfΣ : wf Σ) (Γ : context) (wfΓ : wf_local Σ Γ),
     forall (ci : case_info) p c brs indices ps mdecl idecl
@@ -1207,10 +1428,10 @@ Lemma typing_ind_env `{cf : checker_flags} :
       PΓ Σ (Γ ,,, predctx) ->
       is_allowed_elimination idecl.(ind_kelim) ps ->
       isSortRel ps ci.(ci_relevance) ->
-      ctx_inst (Prop_conj typing P Σ) Γ (map aa_arg (p.(pparams) ++ indices))
-        (List.rev (subst_instance p.(puinst) (mdecl.(ind_params) ,,, idecl.(ind_indices) : context))) ->
-      Σ ;;; Γ |- c : mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices) ->
-      P Σ Γ c (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
+      ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
+        (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
+      Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+      P Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
       isCoFinite mdecl.(ind_finite) = false ->
       let ptm := case_motive predctx p in
       wf_branches idecl brs ->
@@ -1228,15 +1449,15 @@ Lemma typing_ind_env `{cf : checker_flags} :
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
           mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
         on_global_env Pj Σ.1 -> PΓ Σ Γ ->
-        Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
-        P Σ Γ c (mkApps (tInd p.(proj_ind) u) args) ->
+        Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
+        P Σ Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->
-        Σ ;;; Γ |- subst0 (c :: List.rev (map aa_arg args))
+        Σ ;;; Γ |- subst0 (c :: List.rev args)
                      (subst_instance u pdecl.(proj_type)) : tSort s ->
-        P Σ Γ (subst0 (c :: List.rev (map aa_arg args))
+        P Σ Γ (subst0 (c :: List.rev args)
                  (subst_instance u pdecl.(proj_type))) (tSort s) ->
         P Σ Γ (tProj p u args s c)
-              (subst0 (c :: List.rev (map aa_arg args))
+              (subst0 (c :: List.rev args)
                  (subst_instance u pdecl.(proj_type)))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
