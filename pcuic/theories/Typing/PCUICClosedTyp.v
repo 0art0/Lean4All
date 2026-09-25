@@ -20,11 +20,14 @@ Lemma declared_projection_closed_ind {cf:checker_flags} {Σ : global_env} {wfΣ 
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
 Proof.
   intros isdecl X0.
-  pose proof (declared_projection_inv weaken_env_prop_closed wfΣ X0 isdecl) as onp.
-  set (declared_inductive_inv _ wfΣ X0 _) as oib in *.
+  pose proof (declared_projection_inv weaken_env_prop_closed
+                weaken_arities_strictly_decls_prop_closed wfΣ X0 isdecl) as onp.
+  set (declared_inductive_inv _ _ wfΣ X0 _) as oib in *.
   clearbody oib. unfold declared_projection in isdecl.
-  have onpars := onParams (declared_minductive_inv weaken_env_prop_closed wfΣ X0 isdecl.p1.p1.p1).
-  have parslen := onNpars (declared_minductive_inv weaken_env_prop_closed wfΣ X0 isdecl.p1.p1.p1).
+  have onpars := onParams (declared_minductive_inv weaken_env_prop_closed
+    weaken_arities_strictly_decls_prop_closed wfΣ X0 isdecl.p1.p1.p1).
+  have parslen := onNpars (declared_minductive_inv weaken_env_prop_closed
+    weaken_arities_strictly_decls_prop_closed wfΣ X0 isdecl.p1.p1.p1).
   simpl in onp.
   destruct (ind_ctors idecl) as [|? []] eqn:Heq; try contradiction.
   destruct onp as [_ onp].
@@ -35,15 +38,22 @@ Proof.
   red in onc. rw Heq in onc. inv onc. clear X1.
   eapply on_cargs in X.
   simpl.
-  replace (S (ind_npars mdecl)) with (0 + (1 + ind_npars mdecl)) by lia.
-  eapply closedn_subst.
-  { clear. unfold inds. generalize (ind_bodies mdecl).
-    induction l; simpl; auto. }
-  rw inds_length.
+  (* ONE substitution, the projections.  The [inds] layer is gone: a
+     constructor's type names its block, so nothing substitutes the block's
+     inductives away, and [on_cargs] lives in a context holding the parameters
+     alone rather than the arities context followed by them. *)
   eapply closedn_subst0.
-  { clear. unfold projs. induction p.(proj_arg); simpl; auto. }
+  { (* the projections a [tProj] node records are closed, because the
+       parameters it records are the SMASHED ones, of which there are
+       [ind_npars] *)
+    assert (hp : forallb (closedn (S (ind_npars mdecl)))
+                   (to_extended_list_k (smash_context [] (ind_params mdecl)) 1)).
+    { replace (S (ind_npars mdecl))
+        with (1 + #|smash_context [] (ind_params mdecl)|) by (len; lia).
+      apply closedn_to_extended_list_k. }
+    clear -hp. induction p.(proj_arg); simpl; auto. }
   rw projs_length /=.
-  eapply (@closed_upwards (ind_npars mdecl + #|ind_bodies mdecl| + p.(proj_arg) + 1)).
+  eapply (@closed_upwards (ind_npars mdecl + p.(proj_arg) + 1)).
   2:lia.
   eapply closedn_lift.
   clear -parslen isdecl Heq' onpars X.
@@ -51,25 +61,24 @@ Proof.
   apply sorts_local_ctx_Pclosed in args.
   red in onpars.
   eapply All_local_env_Pclosed in onpars.
-  eapply (Alli_impl (Q:=fun i d => closed_decl (#|ind_params mdecl| + i + #|arities_context (ind_bodies mdecl)|) d)) in args.
-  2:{ intros n x. rw app_context_length.
-      intros H; eapply closed_decl_upwards; eauto. lia. }
-  eapply (Alli_shiftn (P:=fun i d => closed_decl (i + #|arities_context (ind_bodies mdecl)|) d)) in args.
+  epose proof (Alli_app_inv onpars) as Xa.
+  rw List.length_rev in Xa.
+  eapply (Alli_shiftn (P:=fun i d => closed_decl i d)) in args.
   rw Nat.add_0_r in args.
-  eapply (Alli_impl (Q:=fun i d => closed_decl (i + #|arities_context (ind_bodies mdecl)|) d)) in onpars.
-  2:{ intros n x d. eapply closed_decl_upwards; eauto; lia. }
-  epose proof (Alli_app_inv onpars). rw List.length_rev /= in X.
-  specialize (X args). rw -List.rev_app_distr in X.
+  rw Nat.add_0_l in Xa.
+  specialize (Xa args).
+  rw -List.rev_app_distr in Xa.
   clear onpars args.
-  eapply (Alli_impl (Q:=fun i d => closed_decl (#|arities_context (ind_bodies mdecl)| + i) d)) in X.
-  2:intros; eapply closed_decl_upwards; eauto; lia.
-  eapply closed_smash_context_unfold in X.
-  eapply Alli_rev_nth_error in X; eauto.
-  rw smash_context_length in X. simpl in X.
-  eapply nth_error_Some_length in Heq'. rw smash_context_length in Heq'.
-  simpl in Heq'. unfold closed_decl in X.
-  move/andP: X => [] _ cl.
-  eapply closed_upwards. eauto. rw arities_context_length.
+  eapply (Alli_impl (Q:=fun i d => closed_decl (0 + i) d)) in Xa.
+  2:{ intros; eapply closed_decl_upwards; eauto; lia. }
+  eapply closed_smash_context_unfold in Xa.
+  eapply Alli_rev_nth_error in Xa; eauto.
+  rw smash_context_length in Xa. simpl in Xa.
+  eapply nth_error_Some_length in Heq'.
+  rw smash_context_length in Heq'. simpl in Heq'.
+  unfold closed_decl in Xa.
+  move/andP: Xa => [] _ cl.
+  eapply closed_upwards. eauto.
   rw context_assumptions_app parslen.
   rw context_assumptions_app in Heq'. lia.
 Qed.
@@ -81,8 +90,10 @@ Lemma declared_decl_closed_ind {cf : checker_flags} {Σ : global_env} {wfΣ : wf
   on_global_decl (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
                  (Σ, universes_decl_of_decl decl) cst decl.
 Proof.
-  intros.
-  eapply weaken_lookup_on_global_env; eauto. do 2 red; eauto.
+  intros hl hg.
+  eapply weaken_lookup_on_global_env; tea.
+  - exact weaken_env_prop_closed.
+  - exact weaken_arities_strictly_decls_prop_closed.
 Qed.
 
 Lemma declared_minductive_closed_ind {cf:checker_flags} {Σ : global_env} {wfΣ : wf Σ}{mdecl mind} :
@@ -125,14 +136,17 @@ Proof.
     move: (on_ctype X0) => /=. unfold on_type_rel. cbn.
     simpl. unfold closed_constructor_body.
     intros Hty.
-    rw arities_context_length in Hty.
+    (* [cstr_type] is CLOSED, so there is no arities depth to strip, and the
+       conclusion is a [tInd] NODE, so its closedness is that of its arguments
+       rather than a [mkApps] head plus a spine. *)
     rw Hty.
     rw X0.(cstr_eq) closedn_it_mkProd_or_LetIn in Hty.
     move/andP: Hty => [] _.
     rw closedn_it_mkProd_or_LetIn.
-    move/andP=> [] ->. rw closedn_mkApps /=.
-    move/andP=> [] _. rw forallb_app.
-    now move/andP=> [] _ ->.
+    move/andP=> [] ->.
+    rw /cstr_concl /= forallb_app.
+    move/andP=> [] _ ->.
+    now rw andb_true_r.
 
   - eapply All_forallb.
     pose proof (onProjections oib).
@@ -188,9 +202,17 @@ Proof.
     rw closedn_ctx_cons in H0.
     now move/andP: H0 => [H0 _]. simpl in H2; lia.
 
+  (* [type_LetIn] types a let by its zeta reduct, so this case substitutes the
+     definition into the body's type. *)
+  - intuition auto.
+    generalize (closedn_subst [b] #|Γ| 0 b'_ty). rw Nat.add_0_r.
+    move=> Hs. apply: Hs => /=; [now rw andb_true_r|].
+    rw Nat.add_1_r. auto.
+
+  (* [type_App]: the conclusion type is the codomain under the argument. *)
   - intuition auto.
     generalize (closedn_subst [u] #|Γ| 0 B). rw Nat.add_0_r.
-    move=> Hs. apply: Hs => /=. simpl. rw H1 => //.
+    move=> Hs. apply: Hs => /=; [now rw andb_true_r|].
     rw Nat.add_1_r. auto.
 
   - unshelve eapply declared_constant_to_gen in H0; tea.
@@ -200,30 +222,35 @@ Proof.
     simpl in *.
     eauto using closed_upwards with arith.
 
-  - rw closedn_subst_instance.
-    eapply declared_inductive_inv in X0; eauto with extends.
-    apply onArity in X0.
-    rw /on_type_rel /lift_wfb_term /= in X0.
-    intuition eauto using closed_upwards with arith.
+  (* [type_Ind]: the node is SATURATED, so what has to be closed is its
+     arguments, which the [ctx_inst] premise gives one by one; its type is a
+     sort, which is closed outright.  The declaration's arity does not come into
+     it any more. *)
+  - split; [|reflexivity]. now eapply closedn_args_of_ctx_inst; tea.
 
-  - destruct isdecl as [Hidecl Hcdecl].
-    apply closedn_subst0.
-    + unfold inds. clear. simpl. induction #|ind_bodies mdecl|. constructor.
-      simpl. now rw IHn.
-    + rw inds_length.
-      rw closedn_subst_instance.
-      eapply declared_inductive_inv in X0; eauto with extends.
-      pose proof X0.(onConstructors) as XX.
-      eapply All2_nth_error_Some in Hcdecl; eauto.
-      destruct Hcdecl as [? [? ?]]. cbn in *.
-      destruct o as [? ? HT _].
-      rw /on_type_rel /lift_wfb_term /= in HT.
-      rw arities_context_length in HT.
-      eauto using closed_upwards with arith.
+  (* [type_Construct]: the node's ARGUMENTS, read off the [ctx_inst] premise as
+     at [type_Ind], and then the type the node gets, whose parameters are among
+     those arguments and whose indices are the declared ones under the
+     substitution they make. *)
+  - assert (hargs : forallb (closedn #|Γ|) args)
+      by (eapply closedn_args_of_ctx_inst; tea).
+    assert (hlen : #|args| = context_assumptions (cstr_telescope ind mdecl cdecl u)).
+    { erewrite ctx_inst_length; tea. now rw context_assumptions_rev. }
+    split; [exact hargs|].
+    rw forallb_app. apply/andP; split.
+    + move/forallb_All: hargs => hall.
+      apply All_forallb. now apply All_firstn.
+    + destruct isdecl as [Hidecl Hcdecl].
+      eapply declared_minductive_closed_ind in X0; tea. 2:exact Hidecl.p1.
+      eapply closedn_cstr_node_indices; tea.
+      eapply closed_ind_closed_cstrs in X0; tea.
+      now eapply nth_error_all in Hcdecl; tea.
 
   - destruct H3 as [clret _].
     destruct H7 as [clc clty].
-    rw closedn_mkApps in clty. simpl in clty.
+    (* the scrutinee's type is a saturated NODE, so its closedness is that of
+       its arguments rather than a [mkApps] head plus a spine *)
+    cbn in clty.
     rw forallb_app in clty. move/andP: clty => [clpar clinds].
     rw app_context_length in clret.
     red in H9. eapply Forall2_All2 in H9.
@@ -253,12 +280,18 @@ Proof.
         rewrite case_branch_type_fst in H8. *)
         rw case_branch_context_length_args in H9 => //.
         now rw cstr_branch_context_length.
+    (* the motive's application is a COMPUTED spine, so its annotations are
+       closed exactly when the predicate context, the type it ends at and the
+       arguments are: that is [closedn_app_spine]. *)
     + rw closedn_mkApps; auto.
       rw closedn_it_mkLambda_or_LetIn //.
       rw closedn_ctx_app in H4.
       now move/andP: H4 => [].
       now rw Nat.add_comm.
-      rw forallb_app. simpl. now rw clc clinds.
+      eapply closedn_app_spine.
+      * rw closedn_ctx_app in H4. now move/andP: H4 => [].
+      * reflexivity.
+      * rw forallb_app /=. now rw clinds clc.
 
   (* [type_Proj]'s case is closed by the [try solve [intuition auto]] above:
      the rule carries the typing of its conclusion type, so the induction
@@ -484,7 +517,7 @@ Qed.
 
 Lemma wf_local_closed_context `{checker_flags} {Σ Γ} {wfΣ : wf Σ} : wf_local Σ Γ -> on_free_vars_ctx xpred0 Γ.
 Proof.
-  move/PCUICClosedTyp.closed_wf_local.
+  move/(closed_wf_local wfΣ).
   now rw closed_ctx_on_ctx_free_vars on_free_vars_ctx_on_ctx_free_vars_closedP.
 Qed.
 
@@ -565,7 +598,9 @@ Proof.
   destruct h1 as (Σ' & ext & wfΣ' & decl').
   red in decl'. destruct decl' as [h ? ?].
   eapply Alli_nth_error in h. 2: eassumption.
-  simpl in h. now destruct h as [? [? h]%andb_and ? ? ?].
+  (* [on_ind_body] gained [ind_type_sort_eq] between [ind_arity_eq] and
+     [onArity], so the arity's closedness is one field further along. *)
+  simpl in h. now destruct h as [? ? [? h]%andb_and ? ? ?].
 Qed.
 
 
@@ -608,37 +643,11 @@ Proof.
 Qed.
 
 
-Lemma declared_minductive_closed_arities {cf:checker_flags}
-  {Σ ind mdecl} {wfΣ : wf Σ} :
-  declared_minductive Σ ind mdecl ->
-  closed_ctx (arities_context (ind_bodies mdecl)).
-Proof.
-  intros h.
-  eapply declared_minductive_closed in h.
-  move/andP: h => [] _ clbs.
-  induction (ind_bodies mdecl) => //.
-  rw /arities_context /= rev_map_spec /=.
-  move: clbs; simpl. move=> /andP[] cla clbs.
-  rw closedn_ctx_app /=. apply/andP; split; auto.
-  rw /test_decl /=. now move/andP: cla => [] /andP[] /andP[].
-  eapply closedn_ctx_upwards. rw -rev_map_spec. eapply IHl => //. lia.
-Qed.
-
-
-
-
-Lemma declared_constructor_closed_gen_type {cf:checker_flags}
-  {Σ mdecl idecl c cdecl} {wfΣ : wf Σ} :
-  declared_constructor Σ c mdecl idecl cdecl ->
-  closedn #|arities_context (ind_bodies mdecl)| cdecl.(cstr_type).
-Proof.
-  intros h.
-  unfold declared_constructor in h.
-  destruct c as [i ci]. simpl in h. destruct h as [hidecl hcdecl].
-  eapply declared_inductive_closed_constructors in hidecl as h.
-  eapply All_nth_error in h. 2: eassumption.
-  move/andP: h => [/andP [hargs hindices]] hty. now len.
-Qed.
+(* [declared_minductive_closed_arities] is GONE with [arities_context]: there is
+   no context of arities to be closed, since a constructor's type names its block
+   instead of taking it from one.  [declared_constructor_closed_gen_type] is gone
+   with it, and its content is now [declared_constructor_closed_type] below: the
+   stored type is CLOSED. *)
 
 Lemma declared_constructor_closed_type {cf:checker_flags}
   {Σ mdecl idecl c cdecl u} {wfΣ : wf Σ} :
@@ -649,20 +658,19 @@ Proof.
   unfold declared_constructor in h.
   destruct c as [i ci]. simpl in h. destruct h as [hidecl hcdecl].
   eapply declared_inductive_closed_constructors in hidecl as h.
+  (* [type_of_constructor] is a universe substitution alone: the stored type is
+     CLOSED, so there is no substitution of the block's inductives to see
+     through. *)
   unfold type_of_constructor. simpl.
   eapply All_nth_error in h. 2: eassumption.
   move/andP: h => [/andP [hargs hindices]] hty.
-  eapply closedn_subst0. 
-  - unshelve eapply declared_minductive_closed_inds; eauto.
-    now destruct hidecl.
-  - simpl. rw inds_length.
-    rw closedn_subst_instance. assumption.
+  now rw closedn_subst_instance.
 Qed.
 
 Lemma declared_constructor_closed_args {cf:checker_flags}
   {Σ mdecl idecl c cdecl} {wfΣ : wf Σ} :
   declared_constructor Σ c mdecl idecl cdecl ->
-  closedn_ctx (#|ind_bodies mdecl| + #|ind_params mdecl|) cdecl.(cstr_args).
+  closedn_ctx #|ind_params mdecl| cdecl.(cstr_args).
 Proof.
   intros h.
   unfold declared_constructor in h.
@@ -676,7 +684,7 @@ Qed.
 Lemma declared_constructor_closed_indices {cf:checker_flags}
   {Σ mdecl idecl c cdecl} {wfΣ : wf Σ} :
   declared_constructor Σ c mdecl idecl cdecl ->
-  forallb (closedn (#|ind_bodies mdecl| + #|ind_params mdecl| + #|cstr_args cdecl|)) cdecl.(cstr_indices).
+  forallb (closedn (#|ind_params mdecl| + #|cstr_args cdecl|)) cdecl.(cstr_indices).
 Proof.
   intros h.
   unfold declared_constructor in h.
@@ -744,15 +752,21 @@ Lemma term_closedn_list_ind :
         forall t : term, P k t ->
         forall u : term, P k u -> P k (tApp na sA sB A B t u)) ->
     (forall k s (u : Instance.t), P  k (tConst s u)) ->
-    (forall k (i : inductive) (u : Instance.t), P k (tInd i u)) ->
-    (forall k (i : inductive) (n : nat) (u : Instance.t), P k (tConstruct i n u)) ->
+    (* A saturated node hands out one hypothesis per ARGUMENT, and the arguments
+       are plain terms at the node's own depth. *)
+    (forall k (i : inductive) (u : Instance.t) (args : list term),
+        All (P k) args -> P k (tInd i u args)) ->
+    (forall k (i : inductive) (n : nat) (u : Instance.t) (args : list term),
+        All (P k) args -> P k (tConstruct i n u args)) ->
     (forall k (ci : case_info) (p : predicate term),
         tCasePredProp_k P k p ->
         forall t0 : term, P k t0 -> forall l : list (branch term),
         tCaseBrsProp_k P p k l -> P k (tCase ci p t0 l)) ->
-    (forall k (s : projection) (u : Instance.t) (pars : list app_annot)
+    (* A projection's parameters are the arguments of the saturated [tInd] the
+       scrutinee's type is, so they are plain terms too. *)
+    (forall k (s : projection) (u : Instance.t) (pars : list term)
         (sp : sort) (t : term),
-        All (on_annot_k P k) pars -> P k t -> P k (tProj s u pars sp t)) ->
+        All (P k) pars -> P k t -> P k (tProj s u pars sp t)) ->
     (forall k (m : mfixpoint) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tFix m n)) ->
     (forall k (m : mfixpoint) (n : nat), tFixProp (P k) (P (#|fix_context m| + k)) m -> P k (tCoFix m n)) ->
     (forall k p, tPrimProp (P k) p -> P k (tPrim p)) ->
@@ -775,6 +789,29 @@ Proof.
     fix auxl' 1.
     destruct l; constructor; [|apply auxl'].
     apply auxt. simpl in clt. now move/andP: clt  => [clt cll].
+    now move/andP: clt => [clt cll].
+
+  (* A let and an application record four terms each, so the leading conjunct
+     that [cl1] is still has to be split once more: these four goals are the
+     type of a let's bound term, the type it ascribes, an application's domain
+     and its codomain. *)
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+
+  (* The argument list of a saturated inductive, then of a saturated
+     constructor: the same walk as for [tEvar], since both are plain lists of
+     terms closed at the node's own depth. *)
+  - revert args clt.
+    fix auxl' 1.
+    destruct args; constructor; [|apply auxl'].
+    apply auxt. simpl in clt. now move/andP: clt => [clt cll].
+    now move/andP: clt => [clt cll].
+  - revert args clt.
+    fix auxl' 1.
+    destruct args; constructor; [|apply auxl'].
+    apply auxt. simpl in clt. now move/andP: clt => [clt cll].
     now move/andP: clt => [clt cll].
 
   - red. move/andP: cl1 => /= [] /andP [] /andP [] clpars clinds clctx clret.
@@ -829,6 +866,13 @@ Proof.
     eapply auxt => //.
     simpl in cl2. now move/andP: cl2 => [].
 
+  (* A projection's parameter list, whose closedness is the first conjunct. *)
+  - revert params cl1.
+    fix auxl' 1.
+    destruct params; constructor; [|apply auxl'].
+    apply auxt. simpl in cl1. now move/andP: cl1 => [cl1 cll].
+    now move/andP: cl1 => [cl1 cll].
+
   - red.
     rw fix_context_length.
     revert clt.
@@ -864,21 +908,37 @@ Lemma term_noccur_between_list_ind :
     (forall k n (i : ident), P k n (tVar i)) ->
     (forall k n (id : nat) (l : list term), All (P k n) l -> P k n (tEvar id l)) ->
     (forall k n s, P k n (tSort s)) ->
-    (forall k n (na : aname) (t : term), P k n t -> forall t0 : term, P (S k) n t0 -> P k n (tProd na t t0)) ->
-    (forall k n (na : aname) (t : term), P k n t -> forall t0 : term, P (S k) n t0 -> P k n (tLambda na t t0)) ->
-    (forall k n (na : aname) (t : term),
-        P k n t -> forall t0 : term, P k n t0 -> forall t1 : term, P (S k) n t1 -> P k n (tLetIn na t t0 t1)) ->
-    (forall k n (t u : term), P k n t -> P k n u -> P k n (tApp t u)) ->
+    (* The depth [S k] reaches exactly the field each annotated node puts under
+       its binder, as it does for [closedn]. *)
+    (forall k n (na : aname) (sA sB : sort) (A : term), P k n A ->
+        forall B : term, P (S k) n B -> P k n (tProd na sA sB A B)) ->
+    (forall k n (na : aname) (sA sB : sort) (A : term), P k n A ->
+        forall B : term, P (S k) n B ->
+        forall t : term, P (S k) n t -> P k n (tLambda na sA sB A B t)) ->
+    (forall k n (na : aname) (sB : sort) (b : term), P k n b ->
+        forall B : term, P k n B ->
+        forall t : term, P (S k) n t ->
+        forall T : term, P (S k) n T -> P k n (tLetIn na sB b B t T)) ->
+    (forall k n (na : aname) (sA sB : sort) (A : term), P k n A ->
+        forall B : term, P (S k) n B ->
+        forall t : term, P k n t ->
+        forall u : term, P k n u -> P k n (tApp na sA sB A B t u)) ->
     (forall k n s (u : Instance.t), P k n (tConst s u)) ->
-    (forall k n (i : inductive) (u : Instance.t), P k n (tInd i u)) ->
-    (forall k n (i : inductive) (c : nat) (u : Instance.t), P k n (tConstruct i c u)) ->
+    (* A saturated node hands out one hypothesis per argument. *)
+    (forall k n (i : inductive) (u : Instance.t) (args : list term),
+        All (P k n) args -> P k n (tInd i u args)) ->
+    (forall k n (i : inductive) (c : nat) (u : Instance.t) (args : list term),
+        All (P k n) args -> P k n (tConstruct i c u args)) ->
     (forall k n (ci : case_info) (p : predicate term),
         tCasePredProp_k (fun k' => P k' n) k p -> forall t0 : term, P k n t0 ->
         forall l : list (branch term),
         tCaseBrsProp_k (fun k' => P k' n) p k l -> P k n (tCase ci p t0 l)) ->
-    (forall k n (s : projection) (t : term), P k n t -> P k n (tProj s t)) ->
-    (forall k n (m : mfixpoint term) (i : nat), tFixProp (P k n) (P (#|fix_context m| + k) n) m -> P k n (tFix m i)) ->
-    (forall k n (m : mfixpoint term) (i : nat), tFixProp (P k n) (P (#|fix_context m| + k) n) m -> P k n (tCoFix m i)) ->
+    (* A projection carries the parameters of its scrutinee's type. *)
+    (forall k n (s : projection) (u : Instance.t) (pars : list term)
+        (sp : sort) (t : term),
+        All (P k n) pars -> P k n t -> P k n (tProj s u pars sp t)) ->
+    (forall k n (m : mfixpoint) (i : nat), tFixProp (P k n) (P (#|fix_context m| + k) n) m -> P k n (tFix m i)) ->
+    (forall k n (m : mfixpoint) (i : nat), tFixProp (P k n) (P (#|fix_context m| + k) n) m -> P k n (tCoFix m i)) ->
     (forall k n p, tPrimProp (P k n) p -> P k n (tPrim p)) ->
     forall k n (t : term), noccur_between k n t -> P k n t.
 Proof.
@@ -902,6 +962,25 @@ Proof.
     fix auxl' 1.
     destruct l; constructor; [|apply auxl'].
     apply auxt. simpl in clt. now move/andP: clt  => [clt cll].
+    now move/andP: clt => [clt cll].
+
+  (* The four goals a let and an application leave behind, as in
+     [term_closedn_list_ind]. *)
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+  - move/andP: cl1 => [c1 c2]; now apply auxt.
+
+  (* The argument lists of the two saturated nodes. *)
+  - revert args clt.
+    fix auxl' 1.
+    destruct args; constructor; [|apply auxl'].
+    apply auxt. simpl in clt. now move/andP: clt => [clt cll].
+    now move/andP: clt => [clt cll].
+  - revert args clt.
+    fix auxl' 1.
+    destruct args; constructor; [|apply auxl'].
+    apply auxt. simpl in clt. now move/andP: clt => [clt cll].
     now move/andP: clt => [clt cll].
 
   - move/andP: cl1 => /= []/andP[]/andP[] clpars clinds clctx clret.
@@ -944,6 +1023,13 @@ Proof.
         now replace (Nat.pred #|l| - n' + #|pparams p|) with (#|l| - S n' + #|pparams p|).
     * eapply auxt => //.
     * now simpl in cl2; move/andP: cl2 => [].
+
+  (* A projection's parameter list. *)
+  - revert params cl1.
+    fix auxl' 1.
+    destruct params; constructor; [|apply auxl'].
+    apply auxt. simpl in cl1. now move/andP: cl1 => [cl1 cll].
+    now move/andP: cl1 => [cl1 cll].
 
   - red.
     rw fix_context_length.

@@ -470,6 +470,183 @@ indices, and it is the half that injectivity used to supply. `PCUICCumulSize.v`
 measures the walk, so a case of the induction gets the induction hypothesis at
 each argument.
 
+### The block, files 1 and 2, and a second finding
+
+`Conversion/PCUICClosedConv.v` compiles. Two things had to change for it.
+
+`closed_constructor_body` of `Syntax/PCUICClosed.v` counted `#|ind_bodies mdecl|`
+extra variables in all three of its clauses, which were the variables of
+`arities_context`. That context is gone, so a constructor's arguments are closed
+under the PARAMETERS alone, its indices under the parameters and its own
+arguments, and its type is CLOSED outright, since it names its block instead of
+taking it from a context of arities. `declared_minductive_closed_inds` goes with
+`inds`: it said that the substitution replacing a block's inductives by `tInd`
+nodes is closed, and there is no such substitution any more.
+`closed_cstr_branch_context_gen` loses its substitution step for the same reason
+and is now just the `expand_lets` step. The whole ported prefix, sixteen files,
+was rebuilt on the new predicate.
+
+`Typing/PCUICClosedTyp.v` is the next file and it turns up the finding.
+`declared_projection_closed_ind` proves `closedn (S (ind_npars mdecl))
+(proj_type pdecl)`, and after the projections substitution it needs the parameters
+that `on_proj_type` puts inside each `tProj` node to be closed under
+`S (ind_npars mdecl)`. They are `to_extended_list_k mdecl.(ind_params) 1`, whose
+de Bruijn indices run up to `#|ind_params|`; the bound is
+`S (context_assumptions (ind_params mdecl))`. The two agree only when the
+parameters hold no let. `proj_type` lives in the context
+`[record value] ,,, smash_context [] ind_params`, of length `1 + ind_npars`, which
+is what `on_projection` and this statement both say, so the parameters a `tProj`
+node records there are the SMASHED ones:
+
+    let params := to_extended_list_k (smash_context [] mdecl.(ind_params)) 1 in
+
+That change is MADE: `on_proj_type` records
+`to_extended_list_k (smash_context [] mdecl.(ind_params)) 1`. Only
+`EnvironmentTyping.v` had to be rebuilt in `common`, and the pcuic prefix rebuilt
+on top of it without further change.
+
+`Typing/PCUICClosedTyp.v` is under way. `declared_projection_closed_ind` and
+`declared_minductive_closed_ind` are repaired: the first loses the `inds` layer of
+its substitution, so it is one `closedn_subst0` over the projections, whose
+closedness now needs the smashed parameters to be closed under `S ind_npars`, and
+its `Alli` argument loses every `arities_context` layer; the second reads
+`cstr_type` as CLOSED rather than open in the block's inductives, and reads the
+constructor's conclusion as a `tInd` NODE, so its closedness is that of the node's
+arguments rather than a `mkApps` head plus a spine.
+
+In `typecheck_closed`, eight of the eleven cases are repaired. The three that
+moved are the two substitution cases, where `type_LetIn` and `type_App` shifted
+their binders, and `type_Ind`, which no longer mentions the declaration's arity at
+all: what has to be closed is the node's ARGUMENTS, which the rule's `ctx_inst`
+premise hands over one by one, and its type is a sort. The remaining three are
+`type_Construct`, `type_Case` and the two fixpoint cases.
+
+`typecheck_closed` now COMPILES, with three new pieces behind it.
+`ctx_inst_length` of `PCUICTyping.v` says that a saturated node's arguments count
+its telescope's assumptions, since the walk consumes one per assumption and none
+per let. `closedn_args_of_ctx_inst` of `Conversion/PCUICClosedConv.v` reads the
+arguments' closedness straight off the walk, which is all `type_Ind` needs beside
+its type being a sort. `closedn_cstr_node_indices` closes `type_Construct`: each
+declared index at the instance passes through `closedn_expand_lets_eq` at the
+closed telescope down to `context_assumptions` many variables, and `closedn_subst0`
+with `List.rev args` finishes it, the lengths matching by `ctx_inst_length`. The
+case rule's motive application is a COMPUTED spine, so `closedn_app_spine` closes
+it where a `forallb` over a plain list used to.
+
+Further down the file, `declared_minductive_closed_arities` and
+`declared_constructor_closed_gen_type` are gone with `arities_context`,
+`declared_constructor_closed_type` loses the substitution of the block's
+inductives because the stored type is closed, and the constructor closedness
+statements drop the `#|ind_bodies mdecl|` they carried.
+
+`Typing/PCUICClosedTyp.v` now COMPILES in full. The last two pieces were
+`term_closedn_list_ind` and `term_noccur_between_list_ind`, the custom induction
+principles over a closed term, and both changed in the same three ways. A
+saturated node hands out one hypothesis per ARGUMENT, so `tInd` and `tConstruct`
+take `args : list term` with `All (P k) args`, discharged by the same list walk
+`tEvar` already used. A projection's parameters are the arguments of the
+saturated `tInd` its scrutinee's type is, so they are plain terms with
+`All (P k) pars` rather than annotations. And a let and an application now record
+four terms each rather than three, so the leading conjunct of the boolean test
+splits once more, which is four further goals the introduction pattern leaves
+open. `term_noccur_between_list_ind` had never been ported at all, since nothing
+before this file forced it: its statement was still in the unannotated syntax
+down to `tApp t u` and `mfixpoint term`, and it now mirrors
+`term_closedn_list_ind` clause for clause with the extra window argument.
+
+`Conversion/PCUICOnFreeVarsConv.v` compiles with the two saturated nodes added
+to each induction over a term and a projection's parameters walked like an
+evar's arguments. The only judgement call was in `rename_ext_cond`, whose
+generic block is selected by GOAL NUMBER: two goals more now stand before the
+case, so `1-6,8,11` becomes `1-8,10,13`.
+
+`Conversion/PCUICOnFreeVarsSpec.v` compiles, and it is the first file where the
+annotated syntax changes what has to be PROVED rather than how. Three things
+came out of it.
+
+`it_mkLambda_or_LetIn` threads the body's TYPE along with the body, because an
+annotated `tLambda` records its codomain, so its openness lemma takes that type
+as a third premise and rests on two new steps: `on_free_vars_mkLambda_or_LetIn`,
+which says a let records the body before the body's type and a lambda the other
+way round, and `on_free_vars_type_of_lambda_or_LetIn`, which says the type the
+fold threads is open one binder lower.
+
+A match's type is the motive APPLIED to the indices and the scrutinee, and the
+spine of that application is COMPUTED from the predicate context, so its
+annotations are open exactly when the context, the type the walk ends at and the
+arguments are. That is `closedn_app_spine`, and reading it in the openness
+statements needs the bridge `closedn n t = on_free_vars (shiftnP n xpred0) t`
+(with its list and context versions), which is what `open_case_type` is built
+from. `case_open_facts` now returns the predicate context's openness and its
+length in place of the motive's openness, since those are what the spine needs.
+
+A constructor node's type is no longer a declared type at an instance: its
+indices are the declared ones under the substitution its arguments make. So
+`cumulSpec0_is_open_gen` gained one hypothesis, that a declared inductive's
+declaration is closed, from which `closed_ind_closed_cstrs` and
+`closedn_cstr_node_indices` close the node's type; at the instantiation site it
+is `declared_minductive_closed`. The walk `cumul_ctx_inst` needed a length
+lemma, `cumul_ctx_inst_length`, which belongs beside `cumul_ctx_inst_All2` in
+`PCUICCumulativitySpec.v` and is stated in the consumer for now so that the
+whole ported prefix does not have to be rebuilt for it.
+
+`Conversion/PCUICRenameConv.v` compiles. Four things moved in it, and one is a
+warning about tactics rather than about the syntax.
+
+A spine is a list of ANNOTATIONS, so `rename_mkApps` and
+`decompose_app_rec_rename` map `map_annot_shift rename shiftn` over it, and
+`isConstruct_app` is a test on the head constructor alone, since a constructor
+node is fully applied and never hides under a spine.
+
+`inds` is gone, so `rename_inds` is deleted; `rename_constructor_body` maps only
+the parameters' length, and `rename_cstr_args` and the last step of
+`rename_cstr_branch_context` shorten accordingly, the latter losing the
+substitution of the block's inductives entirely.
+
+`mkLambda_or_LetIn` threads the body's TYPE and that type's sort, so
+`rename_mkLambda_or_LetIn` carries them, `rename_type_of_lambda_or_LetIn` says
+the type the fold threads commutes with a renaming, and the `it_` versions peel
+the fold with `it_mkLambda_or_LetIn_app` rather than by simplification. The
+`mkProd` version needs one step more: the sort the walk accumulates is
+`sort_of_prod_or_LetIn`, which reads the declaration's own sort.
+
+The tactic warning: rewriting with the POINTWISE equality
+`shiftn 1 (shiftn k f) ≐1 shiftn (S k) f` drags in setoid rewriting and ran a
+compile of this file past nine minutes and eight gigabytes. The shift identity
+is now `rename_shiftn_S`, an equation between two renamings, and even that has
+to be given its arguments explicitly, since the repeating form `rw !` of the
+rewrite loops.
+
+`Conversion/PCUICInstConv.v` compiles. Most of it mirrors the renaming file, and
+one thing in it is new.
+
+The new thing is a substitution commuting with a COMPUTED spine. A match's type,
+and a branch's type, are applications whose annotations `app_spine` computes from
+the telescope the head's type presents, so instantiating one instantiates the
+telescope, the type the walk ends at and the arguments. `inst_app_spine_tel`
+mirrors `closedn_app_spine_tel` step for step, since both turn on the same two
+depths: a declaration's type at 0 and the residual product under the node's own
+binder at 1. `it_sort_of_prod_rev_mapi` says the sorts the walk accumulates read
+only the declarations' own sorts and whether they are lets, neither of which a
+substitution changes, and `inst_app_spine` is the corollary over a context. The
+telescope maps moved up from the end of the file, since the spine walks a
+telescope.
+
+`inst_case_branch_type` is where that is used, and two further things come out of
+it. Its indices need no substitution of the block's inductives at all: each
+declared index is closed under the parameters and the constructor's arguments, so
+the substitution passes straight through on both sides, with
+`closedn_expand_lets_eq` supplying the closedness. Its scrutinee is a saturated
+constructor node whose arguments are the lifted parameters followed by
+`to_extended_list` of the constructor's own arguments.
+
+The two guard checks get shorter, for the reason `PCUICCumulativitySpec.v`
+already records: `check_one_fix` and `check_one_cofix` MATCH the type rather than
+decomposing an application, since an inductive type is a fully applied node, so
+`inst_check_one_fix` and `inst_check_one_cofix` end in a case on that type.
+`decompose_prod_assum_mkApps` becomes `decompose_prod_assum_tInd` for the same
+reason, and `isConstruct_app_inst` collapses to a case on the term.
+
 ### What the direct induction needs, measured rather than guessed
 
 [`PCUICEndpointTyping.v`](pcuic/theories/PCUICEndpointTyping.v) is the new

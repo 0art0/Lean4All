@@ -111,7 +111,7 @@ Proof.
 Qed.
 
 Lemma lift_fix_context :
-  forall (mfix : list (def term)) (n k : nat),
+  forall (mfix : list (def sort term)) (n k : nat),
     fix_context (map (map_def (lift n k) (lift n (#|mfix| + k))) mfix) = lift_context n k (fix_context mfix).
 Proof.
   intros mfix n k. unfold fix_context.

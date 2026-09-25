@@ -22,10 +22,17 @@ Proof.
 
   - erewrite forallb_map, All_forallb_eq_forallb ; tea.
     all: eauto.
-  - by rw IHt1 IHt2 shiftnP_shiftn.
+  (* Each annotated node puts one field under its binder, so one [shiftnP_shiftn]
+     serves for all of them; a let and an application carry four terms. *)
   - by rw IHt1 IHt2 shiftnP_shiftn.
   - by rw IHt1 IHt2 IHt3 shiftnP_shiftn.
-  - by rw IHt1 IHt2.
+  - by rw IHt1 IHt2 IHt3 IHt4 shiftnP_shiftn.
+  - by rw IHt1 IHt2 IHt3 IHt4 shiftnP_shiftn.
+  (* The arguments of the two saturated nodes, walked like an evar's. *)
+  - erewrite forallb_map, All_forallb_eq_forallb ; tea.
+    all: eauto.
+  - erewrite forallb_map, All_forallb_eq_forallb ; tea.
+    all: eauto.
   - destruct X as (IHpar&IHind&ctx&IHret).
     f_equal.
     1: f_equal; erewrite forallb_map, All_forallb_eq_forallb ; tea ; eauto.
@@ -41,6 +48,10 @@ Proof.
     f_equal.
     1: by rw length_map.
     by rw /PCUICSigmaCalculus.rename_branch /= e shiftnP_shiftn.
+  (* A projection's parameters, then its scrutinee. *)
+  - f_equal.
+    + erewrite forallb_map, All_forallb_eq_forallb ; tea. all: eauto.
+    + auto.
   - erewrite forallb_map, All_forallb_eq_forallb ; tea.
     1: reflexivity.
     intros ? [? ebod].
@@ -79,7 +90,10 @@ Proof.
   revert P f f' H Ht.
   elim t using term_forall_list_ind; cbn in |- *; intros; try easy.
 
-  1-6,8,11:
+  (* Two goals more than before: the saturated inductive type and the saturated
+     constructor.  The case, the fixpoint and the cofixpoint are the three the
+     generic block still leaves open. *)
+  1-8,10,13:
     try rw H; try rw H0 ; try rw H1 ; try easy;
     solve [f_equal; solve_all; eauto using shiftn_ext_cond].
 

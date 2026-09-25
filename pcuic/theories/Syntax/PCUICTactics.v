@@ -32,7 +32,9 @@ Definition lengths :=
    @context_assumptions_lift_context,
    @inst_case_context_assumptions,
     @expand_lets_ctx_length, @subst_context_length,
-    @subst_instance_length, @expand_lets_k_ctx_length, @inds_length, @lift_context_length,
+    (* [inds_length] is gone with [inds]: a constructor's type is closed and
+       names its block, so nothing substitutes the block's inductives. *)
+    @subst_instance_length, @expand_lets_k_ctx_length, @lift_context_length,
     @length_app, @repeat_length, @List.length_rev, @extended_subst_length, @reln_length,
     Nat.add_0_r, @app_nil_r, @length_rev_map, @length_rev, @unfold_length,
     @length_map, @mapi_length, @mapi_rec_length, @map_InP_length,
@@ -40,7 +42,7 @@ Definition lengths :=
     @fold_context_k_length, @cofix_subst_length, @fix_subst_length,
     fix_context_length,
     @smash_context_length,
-    @arities_context_length,
+    (* [arities_context_length] is gone with [arities_context]. *)
     @forget_types_length,
     @PCUICCases.ind_predicate_context_length,
     @PCUICCases.cstr_branch_context_length,

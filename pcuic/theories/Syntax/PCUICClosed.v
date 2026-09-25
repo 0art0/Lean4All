@@ -491,10 +491,15 @@ Proof.
   now apply (Alli_shiftn_inv 0 _ n) in H.
 Qed.
 
+(** A constructor's data is closed under the PARAMETERS alone, and its type is
+    CLOSED outright.  The [#|ind_bodies mdecl|] that used to be added everywhere
+    counted the variables of [arities_context], which is gone: a constructor's
+    type names its block instead of taking it from a context of arities, so
+    nothing here is open in the block's inductives. *)
 Definition closed_constructor_body mdecl (b : constructor_body) :=
-  closedn_ctx (#|ind_bodies mdecl| + #|ind_params mdecl|) b.(cstr_args) &&
-  forallb (closedn (#|ind_bodies mdecl| + #|ind_params mdecl| + #|b.(cstr_args)|)) b.(cstr_indices) &&
-  closedn #|ind_bodies mdecl| b.(cstr_type).
+  closedn_ctx #|ind_params mdecl| b.(cstr_args) &&
+  forallb (closedn (#|ind_params mdecl| + #|b.(cstr_args)|)) b.(cstr_indices) &&
+  closedn 0 b.(cstr_type).
 
 Definition closed_inductive_body mdecl idecl :=
   closedn 0 idecl.(ind_type) &&

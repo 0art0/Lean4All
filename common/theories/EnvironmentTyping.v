@@ -1510,12 +1510,17 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               so the names left are of other blocks. *)
           let u := abstract_ind_instance mdecl in
           let ind := {| inductive_mind := mind; inductive_ind := i |} in
-          (* [proj_type] lives in [record value, ind_params], so the record
-             value is [tRel 0] and the parameters are [tRel 1 .. tRel npars].
-             An annotated [tProj] records the instance and the parameters of
-             the scrutinee's type, which are exactly those; they are the
-             arguments of the fully applied [tInd] that type is. *)
-          let params := to_extended_list_k mdecl.(ind_params) 1 in
+          (* [proj_type] lives in [record value] ,,, [smash_context [] ind_params],
+             of length [1 + ind_npars], which is the context [on_projection]
+             reads the field's declaration out of.  So the record value is
+             [tRel 0] and the parameters are [tRel 1 .. tRel ind_npars], the
+             SMASHED ones: [to_extended_list_k ind_params 1] would reach up to
+             [#|ind_params|], which is more when a parameter is a let.  An
+             annotated [tProj] records the instance and the parameters of the
+             scrutinee's type, which are exactly those; they are the arguments of
+             the fully applied [tInd] that type is, and [type_Proj] asks for
+             [ind_npars] of them. *)
+          let params := to_extended_list_k (smash_context [] mdecl.(ind_params)) 1 in
           p.(proj_type) =
             subst (projs ind mdecl.(ind_npars) u
                       params (map proj_sort idecl.(ind_projs)) k) 0
