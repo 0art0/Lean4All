@@ -823,6 +823,15 @@ Inductive cumulSpec0 {cf : checker_flags}
 | cumul_App : forall na t t' u u' A A' B B' sA sB,
     (* Mirrors type_App, which replaced [Σ ;;; Γ |- tProd na A B : tSort s] by
        the two premises it is built from. Here those two become conversions. *)
+    (* The binder's judgement, as [cumul_Prod] and [cumul_Lambda] carry it.
+       [type_App] does not need the binder's RELEVANCE, which is why the typing
+       rule has no such premise; but this congruence has to sort the RIGHT
+       node's product [tProd na sA sB A' B'] by [type_Prod] in order to retype
+       the right-hand head at it, and [type_Prod] does need it.  It cannot be
+       read back off the context either, since [wf_local] stores a
+       declaration's sort existentially.  Without this premise the case would
+       have to sort the left product by validity and invert it. *)
+    lift_typing typing Σ Γ (j_vass_s na A sA) ->
     Σ ;;; Γ ⊢ A ≤s[Conv] A' : tSort sA ->
     Σ ;;; Γ ,, vass na sA A ⊢ B ≤s[Conv] B' : tSort sB ->
     Σ ;;; Γ ⊢ t ≤s[pb] t' : tProd na sA sB A B ->
@@ -1278,6 +1287,7 @@ Section CumulSpec0IndAll.
 
     (* 9. cumul_App *)
     (forall Γ pb na t t' u u' A A' B B' sA sB,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
         cumulS Γ Conv A A' (tSort sA) -> P Γ Conv A A' (tSort sA) ->
         cumulS (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
         P (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
@@ -1578,7 +1588,7 @@ Section CumulSpec0IndAll.
           Hwf Hdecl Hcons Hcons' Hui Hargs                      (*  6 Constr  *)
       | s s' Hwf Hws Hws' Hs                                    (*  7 Sort    *)
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui              (*  8 Const   *)
-      | na t t' u u' A A' B B' sA sB HA HB Ht Hu                (*  9 App     *)
+      | na t t' u u' A A' B B' sA sB Hj HA HB Ht Hu             (*  9 App     *)
       | na na' ty ty' codom codom' s s2 t t'
           Hna Hj Hty Hcod Ht                                    (* 10 Lambda  *)
       | na na' a a' b b' s1 s2 Hna Hj Ha Hb                     (* 11 Prod    *)
@@ -1654,7 +1664,7 @@ Section CumulSpec0IndAll.
                             (aux' _ _ _ cc)). } }
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
-    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB
+    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB Hj
                         HA (aux _ _ _ _ _ HA) HB (aux _ _ _ _ _ HB)
                         Ht (aux _ _ _ _ _ Ht) Hu (aux _ _ _ _ _ Hu)).
     (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s2 t t' Hna Hj
@@ -1853,6 +1863,7 @@ Section ConvSpec0IndAll.
 
     (* 9. cumul_App *)
     (forall Γ na t t' u u' A A' B B' sA sB,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
         convS Γ A A' (tSort sA) -> P Γ A A' (tSort sA) ->
         convS (Γ ,, vass na sA A) B B' (tSort sB) ->
         P (Γ ,, vass na sA A) B B' (tSort sB) ->
@@ -2159,9 +2170,9 @@ Section ConvSpec0IndAll.
         exact (Xsort Γ s s' Hwf Hws Hws' Hs).
       - intros Γ pb c decl u u' Hwf Hdecl Hcons Hcons' Hui e; subst pb.
         exact (Xconst Γ c decl u u' Hwf Hdecl Hcons Hcons' Hui).
-      - intros Γ pb na t t' u u' A A' B B' sA sB HA IHA HB IHB Ht IHt Hu IHu e;
-          subst pb.
-        exact (Xapp Γ na t t' u u' A A' B B' sA sB
+      - intros Γ pb na t t' u u' A A' B B' sA sB Hj
+               HA IHA HB IHB Ht IHt Hu IHu e; subst pb.
+        exact (Xapp Γ na t t' u u' A A' B B' sA sB Hj
                  HA (IHA eq_refl) HB (IHB eq_refl)
                  Ht (IHt eq_refl) Hu (IHu eq_refl)).
       - intros Γ pb na na' ty ty' codom codom' s s2 t t' Hna Hj
@@ -2342,6 +2353,7 @@ Section CumulSpec0Rect.
 
     (* 9. cumul_App *)
     (forall Γ pb na t t' u u' A A' B B' sA sB
+            (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
             (HA : cumulS Γ Conv A A' (tSort sA))
             (HB : cumulS (Γ ,, vass na sA A) Conv B B' (tSort sB))
             (Ht : cumulS Γ pb t t' (tProd na sA sB A B))
@@ -2349,7 +2361,7 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ HA -> P _ _ _ _ _ HB ->
         P _ _ _ _ _ Ht -> P _ _ _ _ _ Hu ->
         P _ _ _ _ _ (@cumul_App cf typing Σ Γ pb na t t' u u' A A' B B' sA sB
-                       HA HB Ht Hu)) ->
+                       Hj HA HB Ht Hu)) ->
 
     (* 10. cumul_Lambda *)
     (forall Γ pb na na' ty ty' codom codom' s s2 t t'
@@ -2665,7 +2677,7 @@ Section CumulSpec0Rect.
           Hwf Hdecl Hcons Hcons' Hui Hargs
       | s s' Hwf Hws Hws' Hs
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui
-      | na t t' u u' A A' B B' sA sB HA HB Ht Hu
+      | na t t' u u' A A' B B' sA sB Hj HA HB Ht Hu
       | na na' ty ty' codom codom' s s2 t t' Hna Hj Hty Hcod Ht
       | na na' a a' b b' s1 s2 Hna Hj Ha Hb
       | na na' t t' ty ty' codom codom' s s2 u u' Hna Hj Ht Hty Hcod Hu
@@ -2734,7 +2746,7 @@ Section CumulSpec0Rect.
                             (aux' _ _ _ cc)). } }
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
-    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB HA HB Ht Hu
+    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB Hj HA HB Ht Hu
                         (aux _ _ _ _ _ HA) (aux _ _ _ _ _ HB)
                         (aux _ _ _ _ _ Ht) (aux _ _ _ _ _ Hu)).
     (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s2 t t'

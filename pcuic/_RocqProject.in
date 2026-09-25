@@ -35,6 +35,7 @@ theories/PCUICReduction.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICTyping.v
 theories/PCUICCumulSize.v
+theories/PCUICEndpointTyping.v
 
 theories/PCUICWeakeningEnv.v
 theories/Conversion/PCUICWeakeningEnvConv.v

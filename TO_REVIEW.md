@@ -61,6 +61,20 @@ term of that type any more, since a constructor node is saturated. It stays as
 the declaration's stored type, which `on_ctype` is about, and `type_Construct`
 and `cumul_Construct` conclude at `cstr_node_type` instead.
 
+**2026-09-25: `cumul_App` carries the binder's judgement.** It gains
+`lift_typing typing Σ Γ (j_vass_s na A sA)`, which its two sibling congruences
+`cumul_Prod` and `cumul_Lambda` already had.
+
+What forces it is the RIGHT endpoint of the congruence. The right node is
+`tApp na sA sB A' B' t' u'`, so retyping the right-hand head at
+`tProd na sA sB A' B'` needs that product SORTED, and `type_Prod` needs the
+binder's relevance. `type_App` does not, which is why the typing rule has no such
+premise and why the omission was easy to miss; and the relevance cannot be
+recovered from the context either, because `wf_local` stores a declaration's sort
+existentially, so it gives some sort for `A` and the relevance of THAT sort, not
+of `sA`. The alternative was to sort the left product by validity and invert its
+typing, which costs `PCUICValidity.v` and an inversion lemma for one premise.
+
 **2026-09-25: iota and projection carry the constructor's walk, in place of
 injectivity.** The two reduction rules whose reduct needs the constructor's
 arguments, `cumul_iota_rel` and `cumul_proj`, each gain two premises. They are

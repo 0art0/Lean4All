@@ -470,14 +470,51 @@ indices, and it is the half that injectivity used to supply. `PCUICCumulSize.v`
 measures the walk, so a case of the induction gets the induction hypothesis at
 each argument.
 
-The proof itself is still blocked, and not on anything the annotation can fix.
-`cumul_typing` is the 81st file of the build and the port reaches the 34th; every
-congruence needs substitution congruence for `cumulSpec0`
-(`Typing/PCUICSubstCongr.v`) and context conversion
-(`Typing/PCUICContextConversionTyp.v`), because a congruence concludes at
-`B {0 := u}` while `type_App` types the right endpoint at `B' {0 := u'}`. Reaching
-`PCUICValidity.v` means porting 19 files, about 14,000 lines. That is the next
-thing standing between here and the proof.
+### What the direct induction needs, measured rather than guessed
+
+[`PCUICEndpointTyping.v`](pcuic/theories/PCUICEndpointTyping.v) is the new
+development, placed right after `PCUICCumulSize.v` so that it compiles today, and
+written with no import beyond what the port has reached. It has one lemma per
+rule, taking the rule's premises and the endpoint typings of its recursive
+premises. `cumul_typing` is deliberately not stated yet.
+
+Proved outright, with nothing but the ported prefix: the four structural rules,
+proof irrelevance, both eta rules, the cofix-under-case rule, the sort rule, and
+the REDEX of every computation rule, which is the left endpoint of beta, zeta,
+delta, rel and both iotas. The redex cases are one application of the matching
+`type_*` rule to premises the rule already carries, with no inversion and no
+injectivity, which is the annotation's payoff in its clearest form. Two universe
+facts about `Sort.super` are local copies, because `PCUICWfUniverses.v` is the
+132nd file of the build and they are two lines each.
+
+`ept_App` is the archetype of what is left, and it closes with exactly four
+inputs, none of them from normalization:
+
+1. context conversion for typing, to move the codomain from the left domain to
+   the right one (`Typing/PCUICContextConversionTyp.v`);
+2. substitution for typing, to sort the conclusion's type
+   (`PCUICSubstitution.v`);
+3. substitution congruence for `cumulSpec0`, to convert the right endpoint's own
+   type to the conclusion's (`Typing/PCUICSubstCongr.v`);
+4. `lift_typing typing Σ Γ (j_vass_s na A sA)`, the binder's judgement, which
+   `cumul_App` now carries.
+
+The fourth was a finding, and it is fixed rather than paid for. `type_App` does
+not need the binder's relevance, so `cumul_App` did not carry it; but SORTING the
+right node's product by `type_Prod` does need it, and `wf_local` stores a
+declaration's sort existentially, so the relevance cannot be read back off the
+context. `cumul_App` therefore gained the premise, which its two sibling
+congruences `cumul_Prod` and `cumul_Lambda` already had. The alternative, sorting
+the left product by validity and inverting it, would have pulled in
+`PCUICValidity.v` and an inversion lemma for one premise.
+
+So the answer to what the direct induction costs is: the block from
+`Conversion/PCUICWeakeningEnvConv.v` through `Typing/PCUICSubstCongr.v`, and
+nothing beyond it. That is 18 files. `PCUICValidity.v` is not needed, and neither
+are `PCUICWfUniverses.v`, `PCUICSortedInjectivity.v`, `PCUICBoundedEndpoint.v`,
+`PCUICBoundedIota.v`, `PCUICBoundedProj.v` or any part of the normalization
+layer. Porting that block, checking `ept_App`'s hypotheses off as each file
+lands, is the work between here and the proof.
 
 Once it is proved, `PCUICBoundedEndpoint.v`, `PCUICBoundedIota.v`,
 `PCUICBoundedProj.v` and the injectivity input of `cumul_typing` all leave the

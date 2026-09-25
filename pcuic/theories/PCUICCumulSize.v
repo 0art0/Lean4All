@@ -120,10 +120,11 @@ Section CumulSize.
                           (fun _ _ _ _ c => cumulSpec0_size c) ha))
     (*  7 *) | cumul_Sort _ _ w _ _ _ => S (All_local_env_size (tsize Σ) _ w)
     (*  8 *) | cumul_Const _ _ _ _ w _ _ _ _ => S (All_local_env_size (tsize Σ) _ w)
-    (*  9 *) | cumul_App _ _ _ _ _ _ _ _ _ _ _ cA cB c1 c2 =>
-                 S (mx (cumulSpec0_size cA)
+    (*  9 *) | cumul_App _ _ _ _ _ _ _ _ _ _ _ lt cA cB c1 c2 =>
+                 S (mx (lift_typing_size (tsize Σ Γ) _ lt)
+                    (mx (cumulSpec0_size cA)
                     (mx (cumulSpec0_size cB)
-                     (mx (cumulSpec0_size c1) (cumulSpec0_size c2))))
+                     (mx (cumulSpec0_size c1) (cumulSpec0_size c2)))))
     (* 10 *) | cumul_Lambda _ _ _ _ _ _ _ _ _ _ _ lt c1 ccod c2 =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (cumulSpec0_size ccod)
@@ -1257,6 +1258,7 @@ Section CombinedInd.
 
     (* C9. cumul_App *)
     (forall Γ pb na t t' u u' A A' B B' sA sB,
+        lift_typing1 TP Γ (j_vass_s na A sA) ->
         cumulT Γ Conv A A' (tSort sA) -> Pcumul Γ Conv A A' (tSort sA) ->
         cumulT (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
         Pcumul (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
