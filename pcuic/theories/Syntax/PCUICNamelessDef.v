@@ -52,15 +52,15 @@ Fixpoint nameless (t : term) : bool :=
   | tApp na _ _ A B u v =>
     banon na && nameless A && nameless B && nameless u && nameless v
   | tConst c u => true
-  | tInd i u => true
-  | tConstruct i n u => true
+  | tInd i u args => forallb nameless args
+  | tConstruct i n u args => forallb nameless args
   | tCase ci p c brs =>
-    forallb (nameless_annot nameless) p.(pparams) &&
-    forallb (nameless_annot nameless) p.(pindices) &&
+    forallb nameless p.(pparams) &&
+    forallb nameless p.(pindices) &&
     forallb (nameless_decl nameless) p.(pcontext) &&
     nameless p.(preturn) && nameless c &&
     forallb (fun b => forallb (nameless_decl nameless) b.(bcontext) && nameless b.(bbody)) brs
-  | tProj p _ pars _ c => forallb (nameless_annot nameless) pars && nameless c
+  | tProj p _ pars _ c => forallb nameless pars && nameless c
   | tFix mfix idx =>
     forallb (fun d => banon d.(dname)) mfix &&
     forallb (test_def nameless nameless) mfix
@@ -101,8 +101,8 @@ Definition map_annot_anon (f : term -> term) (a : app_annot) : app_annot :=
      aa_arg := f a.(aa_arg) |}.
 
 Definition nl_predicate (nl : term -> term) (p : predicate term) : predicate term :=
-  {| pparams := map (map_annot_anon nl) p.(pparams);
-     pindices := map (map_annot_anon nl) p.(pindices);
+  {| pparams := map nl p.(pparams);
+     pindices := map nl p.(pindices);
      psort := p.(psort);
      puinst := p.(puinst);
      pcontext := map (map_decl_anon nl) p.(pcontext);
@@ -125,11 +125,10 @@ Fixpoint nl (t : term) : term :=
   | tApp na sA sB A B u v =>
     tApp (anonymize na) sA sB (nl A) (nl B) (nl u) (nl v)
   | tConst c u => tConst c u
-  | tInd i u => tInd i u
-  | tConstruct i n u => tConstruct i n u
+  | tInd i u args => tInd i u (map nl args)
+  | tConstruct i n u args => tConstruct i n u (map nl args)
   | tCase ci p c brs => tCase ci (nl_predicate nl p) (nl c) (map (nl_branch nl) brs)
-  | tProj p ui pars s c =>
-    tProj p ui (map (map_annot_anon nl) pars) s (nl c)
+  | tProj p ui pars s c => tProj p ui (map nl pars) s (nl c)
   | tFix mfix idx => tFix (map (map_def_anon nl nl) mfix) idx
   | tCoFix mfix idx => tCoFix (map (map_def_anon nl nl) mfix) idx
   | tPrim p => tPrim (map_prim nl p)

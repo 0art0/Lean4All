@@ -294,6 +294,55 @@ Proof using P cf.
 Qed.
 Hint Resolve extends_lookup : extends.
 
+(** ** Extension along LOOKUP AGREEMENT
+
+  Weakening a typing derivation over the global environment uses only four
+  things about an extension: that a declaration the source LOOKS UP is looked up
+  unchanged by the target, that a declaration the source CONTAINS is contained in
+  the target, that the universes grow and that the retroknowledge grows.
+  [extends] gives all four, but the first only together with the
+  well-formedness of the TARGET, because its declaration component compares whole
+  [lookup_globals] lists and [extends_lookup] needs the target's declarations to
+  be duplicate free before that yields agreement of [lookup_env].
+
+  [lookup_agree] asks for the four directly, and it is what the ARITIES
+  environments satisfy. Putting the same declaration in front of two environments
+  preserves it, whereas it does not preserve [extends]: the target's
+  [lookup_globals] list at that name gains an entry. And the target arities
+  environment is not well formed anyway, since the name it declares is already
+  declared, so [extends_lookup] is unavailable there by construction. *)
+Definition lookup_agree (Σ Σ' : global_env) :=
+  [× Σ.(universes) ⊂_cs Σ'.(universes),
+     (forall c d, lookup_env Σ c = Some d -> lookup_env Σ' c = Some d),
+     (forall x, In x Σ.(declarations) -> In x Σ'.(declarations)) &
+     Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)].
+
+Lemma extends_lookup_agree Σ Σ' : wf Σ' -> extends Σ Σ' -> lookup_agree Σ Σ'.
+Proof using P cf.
+  intros wfΣ' ext. pose proof ext as [hu hd hr]. split; [exact hu| |  |exact hr].
+  - intros c d. now eapply extends_lookup.
+  - intros [c d] hin. eapply lookup_globals_In.
+    destruct (hd c) as [decls e].
+    change (In d (lookup_globals Σ'.(declarations) c)).
+    unfold lookup_envs in e. rw e. apply in_or_app. right.
+    now eapply lookup_globals_In.
+Qed.
+
+(** Putting the same declaration in front of both sides. *)
+Lemma lookup_agree_add Σ Σ' d :
+  lookup_agree Σ Σ' -> lookup_agree (add_global_decl Σ d) (add_global_decl Σ' d).
+Proof using P cf.
+  intros [hu hl hin hr]. split; cbn; [exact hu| | |exact hr].
+  - intros c decl. cbn. case: eqb_spec => _ //. apply hl.
+  - intros x [->|hx]; [now left|right]. now apply hin.
+Qed.
+
+(** What the three fields of [on_constructor] are stated at. *)
+Lemma lookup_agree_arities (Σ Σ' : global_env_ext) kn mdecl :
+  lookup_agree Σ.1 Σ'.1 ->
+  lookup_agree (arities_env Σ kn mdecl).1 (arities_env Σ' kn mdecl).1.
+Proof using P cf. intro h. now apply lookup_agree_add. Qed.
+
 Lemma weakening_env_declared_constant :
   forall (Σ : global_env) cst (decl : constant_body),
     declared_constant Σ cst decl ->
@@ -360,6 +409,105 @@ Proof using P cf.
 Qed.
 Hint Extern 0 => eapply weakening_env_declared_projection : extends.
 
+(** ** The same transports along [lookup_agree]
+
+  Each one is a component of the relation applied directly, so none of them asks
+  for the target to be well formed.  That is the whole point: the arities
+  environment of the target is not well formed. *)
+
+Lemma lookup_agree_universes {Σ Σ'} :
+  lookup_agree Σ Σ' -> Σ.(universes) ⊂_cs Σ'.(universes).
+Proof using P cf. now intros [h _ _ _]. Qed.
+
+Lemma lookup_agree_global_ext_level {Σ Σ'} φ l : lookup_agree Σ Σ' ->
+  LevelSet.In l (global_ext_levels (Σ, φ)) ->
+  LevelSet.In l (global_ext_levels (Σ', φ)).
+Proof using P cf.
+  intros h. unfold global_ext_levels; simpl.
+  intros Hl. apply LevelSet.union_spec in Hl.
+  apply LevelSet.union_spec.
+  destruct Hl as [Hl|Hl]; [now left|right].
+  destruct (lookup_agree_universes h) as [lsub csub].
+  apply LevelSet.union_spec in Hl.
+  apply LevelSet.union_spec; intuition auto.
+Qed.
+
+Lemma lookup_agree_global_ext_levels {Σ Σ'} φ ls : lookup_agree Σ Σ' ->
+  LevelSet.Subset ls (global_ext_levels (Σ, φ)) ->
+  LevelSet.Subset ls (global_ext_levels (Σ', φ)).
+Proof using P cf.
+  move=> h hs l /hs. now apply (lookup_agree_global_ext_level φ).
+Qed.
+
+Lemma lookup_agree_global_ext_constraints {Σ Σ'} φ : lookup_agree Σ Σ' ->
+  UnivConstraintSet.Subset (global_ext_constraints (Σ, φ))
+                           (global_ext_constraints (Σ', φ)).
+Proof using P cf.
+  intro h. apply global_ext_constraints_app, (lookup_agree_universes h).
+Qed.
+
+Lemma lookup_agree_global_ext_levels_subset {Σ Σ'} φ l : lookup_agree Σ Σ' ->
+  LevelSet.subset l (global_ext_levels (Σ, φ)) ->
+  LevelSet.subset l (global_ext_levels (Σ', φ)).
+Proof using P cf.
+  intro h. rw ![is_true _]LevelSet.subset_spec.
+  now apply lookup_agree_global_ext_levels.
+Qed.
+
+Lemma lookup_agree_consistent_instance {Σ Σ'} φ ctrs u : lookup_agree Σ Σ' ->
+  consistent_instance_ext (Σ, φ) ctrs u -> consistent_instance_ext (Σ', φ) ctrs u.
+Proof using P cf.
+  intro h. unfold consistent_instance_ext, consistent_instance.
+  intros X. destruct ctrs; tas.
+  destruct X as (H0 & H1 & H2); repeat split; tas.
+  - eapply forallb_Forall in H0; eapply forallb_Forall, Forall_impl; tea.
+    intros x ?; now eapply lookup_agree_global_ext_levels_subset.
+  - eapply valid_subset; tea. now eapply lookup_agree_global_ext_constraints.
+Qed.
+
+Lemma lookup_agree_wf_universe {Σ : global_env_ext} Σ' u : lookup_agree Σ.1 Σ' ->
+  wf_universe Σ u -> wf_universe (Σ', Σ.2) u.
+Proof using P cf.
+  destruct Σ as [Σ univ]; cbn. intros h Hl l hin.
+  now eapply (lookup_agree_global_ext_level univ), Hl.
+Qed.
+
+Lemma lookup_agree_wf_sort {Σ : global_env_ext} Σ' s : lookup_agree Σ.1 Σ' ->
+  wf_sort Σ s -> wf_sort (Σ', Σ.2) s.
+Proof using P cf.
+  intro h. destruct s => //=. now apply lookup_agree_wf_universe.
+Qed.
+
+Lemma lookup_agree_declared_constant {Σ Σ' cst decl} : lookup_agree Σ Σ' ->
+  declared_constant Σ cst decl -> declared_constant Σ' cst decl.
+Proof using P cf. intros [_ _ hin _]. apply hin. Qed.
+
+Lemma lookup_agree_declared_minductive {Σ Σ' ind decl} : lookup_agree Σ Σ' ->
+  declared_minductive Σ ind decl -> declared_minductive Σ' ind decl.
+Proof using P cf. intros [_ _ hin _]. apply hin. Qed.
+
+Lemma lookup_agree_declared_inductive {Σ Σ' ind mdecl decl} : lookup_agree Σ Σ' ->
+  declared_inductive Σ ind mdecl decl -> declared_inductive Σ' ind mdecl decl.
+Proof using P cf.
+  intros h [hm hi]. split; [now eapply lookup_agree_declared_minductive|exact hi].
+Qed.
+
+Lemma lookup_agree_declared_constructor {Σ Σ' ref mdecl idecl cdecl} :
+  lookup_agree Σ Σ' ->
+  declared_constructor Σ ref mdecl idecl cdecl ->
+  declared_constructor Σ' ref mdecl idecl cdecl.
+Proof using P cf.
+  intros h [hi hc]. split; [now eapply lookup_agree_declared_inductive|exact hc].
+Qed.
+
+Lemma lookup_agree_declared_projection {Σ Σ' ref mdecl idecl cdecl pdecl} :
+  lookup_agree Σ Σ' ->
+  declared_projection Σ ref mdecl idecl cdecl pdecl ->
+  declared_projection Σ' ref mdecl idecl cdecl pdecl.
+Proof using P cf.
+  intros h [hc hp]. split; [now eapply lookup_agree_declared_constructor|exact hp].
+Qed.
+
 (* Lemma wf_extends {Σ Σ'} : wf Σ' -> extends Σ Σ' -> wf Σ.
 Proof.
   intros HΣ' [univs H]. simpl in *.
@@ -411,6 +559,57 @@ Definition weaken_env_prop_gen
            (R : global_env_ext -> global_env_ext -> Type)
            (P : global_env_ext -> context -> judgment -> Type) :=
   forall Σ Σ' φ, wf Σ -> wf Σ' -> R (Σ, φ) (Σ', φ) -> forall Γ j, P (Σ, φ) Γ j -> P (Σ', φ) Γ j.
+
+(** Weakening a judgement between the two ARITIES environments.
+
+    A constructor's type, its arguments and its indices are typed in
+    [arities_env Σ kn mdecl], the environment with the block's arities declared,
+    which is what lets a constructor's type NAME its own block.  Transporting an
+    [on_global_decl] along an extension therefore asks for the weakening between
+    the two extended environments, and that is what this property is.
+
+    It is kept SEPARATE from [weaken_env_prop_gen] rather than bundled into it,
+    because it is not a consequence of it and is not always available.  The
+    ambient clause demands the well-formedness of both of its environments, and
+    [arities_env Σ' kn mdecl] need not be well formed at the place this is used:
+    [weakening_env_gen_lookup_on_global_env] transports from the PREFIX at which
+    a block was checked, where [kn] is fresh, to the whole environment, which
+    already declares [kn], so the arities declaration shadows the block's own and
+    [fresh_global] fails.  Nor is [extends] preserved by putting the same
+    declaration in front of both, since [extends] tracks the whole
+    [lookup_globals] list and the target's list at [kn] gains an entry.
+
+    A [P] that does not read the environment satisfies it exactly as it satisfies
+    the ambient clause.  For [lift_typing typing] it is an OPEN obligation, the
+    one the fully applied nodes were known to leave, and keeping it a named
+    property is what makes that visible in the type of everything that needs it. *)
+Definition weaken_arities_prop_gen
+           (R : global_env_ext -> global_env_ext -> Type)
+           (P : global_env_ext -> context -> judgment -> Type) :=
+  forall Σ Σ' φ kn mdecl, wf Σ -> wf Σ' -> R (Σ, φ) (Σ', φ) ->
+    forall Γ j, P (arities_env (Σ, φ) kn mdecl) Γ j
+                -> P (arities_env (Σ', φ) kn mdecl) Γ j.
+
+(** Shrinking the relation weakens the property, exactly as for the ambient
+    clause, so one hypothesis at [extends] serves the [extends_decls] and
+    [strictly_extends_decls] variants that the [declared_*_inv] family asks
+    for. *)
+Lemma weaken_arities_prop_gen_mono
+  {R R' : global_env_ext -> global_env_ext -> Type}
+  {Q : global_env_ext -> context -> judgment -> Type} :
+  CRelationClasses.subrelation R' R ->
+  weaken_arities_prop_gen R Q -> weaken_arities_prop_gen R' Q.
+Proof.
+  intros sub h Σ Σ' φ kn mdecl wfΣ wfΣ' hR Γ j hj.
+  exact (h Σ Σ' φ kn mdecl wfΣ wfΣ' (sub _ _ hR) Γ j hj).
+Qed.
+
+Definition weaken_arities_prop := weaken_arities_prop_gen extends.
+Definition weaken_arities_decls_prop := weaken_arities_prop_gen extends_decls.
+Definition weaken_arities_strictly_decls_prop :=
+  weaken_arities_prop_gen strictly_extends_decls.
+Definition weaken_arities_strictly_on_decls_prop :=
+  weaken_arities_prop_gen extends_strictly_on_decls.
 
 Definition weaken_env_prop_full := weaken_env_prop_full_gen extends.
 Definition weaken_env_decls_prop_full := weaken_env_prop_full_gen extends_decls.
@@ -479,6 +678,11 @@ End ExtendsWf.
 
 Arguments weaken_env_prop_full_gen : clear implicits.
 Arguments weaken_env_prop_gen : clear implicits.
+Arguments weaken_arities_prop_gen : clear implicits.
+Arguments weaken_arities_prop : clear implicits.
+Arguments weaken_arities_decls_prop : clear implicits.
+Arguments weaken_arities_strictly_on_decls_prop : clear implicits.
+Arguments weaken_arities_strictly_decls_prop : clear implicits.
 Arguments weaken_env_prop_full : clear implicits.
 Arguments weaken_env_decls_prop_full : clear implicits.
 Arguments weaken_env_strictly_on_decls_prop_full : clear implicits.

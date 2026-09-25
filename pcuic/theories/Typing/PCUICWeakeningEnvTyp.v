@@ -109,17 +109,24 @@ Local Hint Resolve extends_primitive_constant : extends.
    Consequently [weaken_env_prop_typing] and the [on_declared_*] /
    [weaken_wf_local] family built on it are dropped too. *)
 
+(* The arities premise of [on_global_decl_impl_full] is a HYPOTHESIS of this
+   lemma, [weaken_arities_prop_gen], rather than something read off
+   [weaken_env_prop_gen].  Its shape is forced by the conclusion, whose
+   [on_ctype] field is [P (arities_env (Σ', φ) kn mdecl) [] _], and it does not
+   follow from the ambient weakening; see the comment on the property. *)
 Lemma weakening_on_global_decl_gen `{checker_flags} R P Σ Σ' φ kn decl :
   CRelationClasses.subrelation R extends ->
   weaken_env_prop_gen (lift_typing typing) R P ->
+  weaken_arities_prop_gen (lift_typing typing) R P ->
   wf Σ -> wf Σ' -> R Σ Σ' ->
   on_global_decl P (Σ, φ) kn decl ->
   on_global_decl P (Σ', φ) kn decl.
 Proof.
-  unfold weaken_env_prop_gen.
-  intros HRext HPΣ wfΣ wfΣ' Hext.
+  unfold weaken_env_prop_gen, weaken_arities_prop_gen.
+  intros HRext HPΣ HPar wfΣ wfΣ' Hext.
   apply on_global_decl_impl_full.
   - intros Γ j. now eapply HPΣ.
+  - intros mdecl Γ j _. now eapply HPar.
   - intro. eapply (extends_wf_sort (Σ:=(Σ,φ)) Σ'); auto.
   - unfold check_constructors_smaller. intros l s Hs _.
     eapply Forall_impl; tea; cbn. intros.
@@ -130,28 +137,48 @@ Qed.
 
 Definition weakening_on_global_decl `{checker_flags} P Σ Σ' φ kn decl :
   weaken_env_prop (lift_typing typing) P ->
+  weaken_arities_prop (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends Σ Σ' ->
   on_global_decl P (Σ, φ) kn decl ->
   on_global_decl P (Σ', φ) kn decl.
-Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
+Proof.
+  intros HP HPar wfΣ wfΣ' ext hd.
+  eapply (weakening_on_global_decl_gen extends);
+    [tc|exact HP|exact HPar|exact wfΣ|exact wfΣ'|exact ext|exact hd].
+Qed.
 Lemma weakening_on_global_decl_ext `{checker_flags} P Σ Σ' φ kn decl :
   weaken_env_decls_prop (lift_typing typing) P ->
+  weaken_arities_decls_prop (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends_decls Σ Σ' ->
   on_global_decl P (Σ, φ) kn decl ->
   on_global_decl P (Σ', φ) kn decl.
-Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
+Proof.
+  intros HP HPar wfΣ wfΣ' ext hd.
+  eapply (weakening_on_global_decl_gen extends_decls);
+    [tc|exact HP|exact HPar|exact wfΣ|exact wfΣ'|exact ext|exact hd].
+Qed.
 Lemma weakening_on_global_decl_strictly `{checker_flags} P Σ Σ' φ kn decl :
   weaken_env_strictly_on_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_on_decls_prop (lift_typing typing) P ->
   wf Σ -> wf Σ' -> extends_strictly_on_decls Σ Σ' ->
   on_global_decl P (Σ, φ) kn decl ->
   on_global_decl P (Σ', φ) kn decl.
-Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
+Proof.
+  intros HP HPar wfΣ wfΣ' ext hd.
+  eapply (weakening_on_global_decl_gen extends_strictly_on_decls);
+    [tc|exact HP|exact HPar|exact wfΣ|exact wfΣ'|exact ext|exact hd].
+Qed.
 Lemma weakening_on_global_decl_strictly_ext `{checker_flags} P Σ Σ' φ kn decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> wf Σ' -> strictly_extends_decls Σ Σ' ->
   on_global_decl P (Σ, φ) kn decl ->
   on_global_decl P (Σ', φ) kn decl.
-Proof. intro; eapply weakening_on_global_decl_gen; [ | eassumption ]; tc. Qed.
+Proof.
+  intros HP HPar wfΣ wfΣ' ext hd.
+  eapply (weakening_on_global_decl_gen strictly_extends_decls);
+    [tc|exact HP|exact HPar|exact wfΣ|exact wfΣ'|exact ext|exact hd].
+Qed.
 
 Import CRelationClasses CMorphisms.
 Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} R P Σ Σ' c decl :
@@ -159,11 +186,12 @@ Lemma weakening_env_gen_lookup_on_global_env `{checker_flags} R P Σ Σ' c decl 
   subrelation strictly_extends_decls R ->
   Transitive R ->
   weaken_env_prop_gen (lift_typing typing) R P ->
+  weaken_arities_prop_gen (lift_typing typing) R P ->
   wf Σ' -> wf Σ -> R Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof.
-  intros HRext1 HRext2 HTR HP wfΣ' wfΣ Hext HΣ.
+  intros HRext1 HRext2 HTR HP HPar wfΣ' wfΣ Hext HΣ.
   destruct HΣ as [onu onΣ].
   destruct Σ as [univs Σ retro]; cbn in *.
   induction onΣ; simpl. 1: congruence.
@@ -174,7 +202,11 @@ Proof.
   }
   case: eqb_specT; intro eq; subst.
   - intros [= ->]. subst. destruct o.
-    clear Hext; eapply weakening_on_global_decl_gen; [ .. | eassumption ]; eauto; [].
+    (* The last premise is given explicitly, so that the lemma's source
+       environment is the PREFIX rather than the whole [Σ ,, (kn, decl)]. *)
+    clear Hext.
+    eapply weakening_on_global_decl_gen;
+      [tc|exact HP|exact HPar| |exact wfΣ'|exact HH|exact on_global_decl_d].
     destruct wfΣ as [? wfΣ]; inversion wfΣ; subst; split; tea.
   - destruct o. apply IHonΣ; auto.
     destruct wfΣ. split => //. now depelim o0.
@@ -182,24 +214,28 @@ Qed.
 
 Lemma weakening_env_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
   weaken_env_prop (lift_typing typing) P ->
+  weaken_arities_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> extends Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 Lemma weakening_env_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
   weaken_env_decls_prop (lift_typing typing) P ->
+  weaken_arities_decls_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> extends_decls Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 Lemma weakening_env_strictly_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> strictly_extends_decls Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
 Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 Lemma weakening_env_strictly_on_decls_lookup_on_global_env `{checker_flags} P Σ Σ' c decl :
   weaken_env_strictly_on_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_on_decls_prop (lift_typing typing) P ->
   wf Σ' -> wf Σ -> extends_strictly_on_decls Σ Σ' -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ', universes_decl_of_decl decl) c decl.
@@ -208,6 +244,7 @@ Proof. eapply weakening_env_gen_lookup_on_global_env; tc. Qed.
 (* we can fill weaken_env_strictly_decls_prop with any other weaken_env_*_prop, so we only include this version *)
 Lemma weaken_lookup_on_global_env `{checker_flags} P Σ c decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ, universes_decl_of_decl decl) c decl.
@@ -217,35 +254,38 @@ Qed.
 
 Lemma declared_constant_inv `{checker_flags} Σ P cst decl :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   declared_constant Σ cst decl ->
   on_constant_decl P (Σ, cst_universes decl) decl.
 Proof.
-  intros.
-  unshelve eapply declared_constant_to_gen in H0; tea.
-  eapply weaken_lookup_on_global_env in X1; eauto. apply X1.
+  intros HP HPar wfΣ HΣ Hd.
+  unshelve eapply declared_constant_to_gen in Hd; tea.
+  eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
 Qed.
 
 Lemma declared_minductive_inv `{checker_flags} {Σ P ind mdecl} :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   declared_minductive Σ ind mdecl ->
   on_inductive P (Σ, ind_universes mdecl) ind mdecl.
 Proof.
-  intros.
-  unshelve eapply declared_minductive_to_gen in H0; tea.
-  eapply weaken_lookup_on_global_env in X1; eauto. apply X1.
+  intros HP HPar wfΣ HΣ Hd.
+  unshelve eapply declared_minductive_to_gen in Hd; tea.
+  eapply weaken_lookup_on_global_env in HΣ; eauto. apply HΣ.
 Qed.
 
 Lemma declared_inductive_inv `{checker_flags} {Σ P ind mdecl idecl} :
   weaken_env_strictly_decls_prop (lift_typing typing) P ->
+  weaken_arities_strictly_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   declared_inductive Σ ind mdecl idecl ->
   on_ind_body P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
 Proof.
-  intros.
-  destruct H0 as [Hmdecl Hidecl].
-  eapply declared_minductive_inv in Hmdecl; cbn in X; eauto.
+  intros HP HPar wfΣ HΣ Hd.
+  destruct Hd as [Hmdecl Hidecl].
+  eapply declared_minductive_inv in Hmdecl; eauto.
   apply onInductives in Hmdecl.
   eapply nth_error_alli in Hidecl; eauto.
   apply Hidecl.
@@ -253,6 +293,7 @@ Qed.
 
 Lemma weaken_decls_lookup_on_global_env `{checker_flags} P Σ c decl :
   weaken_env_decls_prop (lift_typing typing) P ->
+  weaken_arities_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   lookup_env Σ c = Some decl ->
   on_global_decl P (Σ, universes_decl_of_decl decl) c decl.
@@ -264,35 +305,40 @@ Qed.
 
 Lemma declared_constructor_inv `{checker_flags} {Σ P mdecl idecl ref cdecl}
   (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
+  (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
   (wfΣ : wf Σ)
   (HΣ : on_global_env P Σ)
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
   ∑ cs,
-  let onib := declared_inductive_inv HP wfΣ HΣ (let (x, _) := Hdecl in x) in
+  let onib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in x) in
   nth_error onib.(ind_cunivs) ref.2 = Some cs
-  × on_constructor P (Σ, ind_universes mdecl) mdecl
+  (* [on_constructor] names the BLOCK now, since a constructor's type refers to
+     its own inductives by name rather than through a context of arities. *)
+  × on_constructor P (Σ, ind_universes mdecl) (inductive_mind ref.1) mdecl
                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
 Proof.
   intros.
   destruct Hdecl as [Hidecl Hcdecl].
-  set (declared_inductive_inv HP wfΣ HΣ Hidecl) as HH.
+  set (declared_inductive_inv HP HPar wfΣ HΣ Hidecl) as HH.
   clearbody HH. pose proof HH.(onConstructors) as HH'.
   eapply All2_nth_error_Some in Hcdecl; tea.
 Defined.
 
 Lemma declared_minductive_inv_decls `{checker_flags} {Σ P ind mdecl} :
   weaken_env_decls_prop (lift_typing typing) P ->
+  weaken_arities_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   declared_minductive Σ ind mdecl ->
   on_inductive P (Σ, ind_universes mdecl) ind mdecl.
 Proof.
-  intros.
-  unshelve eapply declared_minductive_to_gen in H0; tea.
-  eapply weaken_decls_lookup_on_global_env in X1; eauto. apply X1.
+  intros HP HPar wfΣ HΣ Hd.
+  unshelve eapply declared_minductive_to_gen in Hd; tea.
+  eapply weaken_decls_lookup_on_global_env in HΣ; eauto. apply HΣ.
 Qed.
 
 Lemma declared_inductive_inv_decls `{checker_flags} {Σ P ind mdecl idecl} :
   weaken_env_decls_prop (lift_typing typing) P ->
+  weaken_arities_decls_prop (lift_typing typing) P ->
   wf Σ -> on_global_env P Σ ->
   declared_inductive Σ ind mdecl idecl ->
   on_ind_body P (Σ, ind_universes mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
@@ -307,33 +353,43 @@ Qed.
 
 Lemma declared_constructor_inv_decls `{checker_flags} {Σ P mdecl idecl ref cdecl}
   (HP : weaken_env_decls_prop (lift_typing typing) P)
+  (HPar : weaken_arities_decls_prop (lift_typing typing) P)
   (wfΣ : wf Σ)
   (HΣ : on_global_env P Σ)
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
   ∑ cs,
-  let onib := declared_inductive_inv_decls HP wfΣ HΣ (let (x, _) := Hdecl in x) in
+  let onib := declared_inductive_inv_decls HP HPar wfΣ HΣ (let (x, _) := Hdecl in x) in
   nth_error onib.(ind_cunivs) ref.2 = Some cs
-  × on_constructor P (Σ, ind_universes mdecl) mdecl
+  (* [on_constructor] names the BLOCK now, since a constructor's type refers to
+     its own inductives by name rather than through a context of arities. *)
+  × on_constructor P (Σ, ind_universes mdecl) (inductive_mind ref.1) mdecl
                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
 Proof.
   intros.
   destruct Hdecl as [Hidecl Hcdecl].
-  set (declared_inductive_inv_decls HP wfΣ HΣ Hidecl) as HH.
+  set (declared_inductive_inv_decls HP HPar wfΣ HΣ Hidecl) as HH.
   clearbody HH. pose proof HH.(onConstructors) as HH'.
   eapply All2_nth_error_Some in Hcdecl; tea.
 Defined.
 
 Lemma declared_projection_inv `{checker_flags} {Σ P mdecl idecl cdecl ref pdecl} :
   forall (HP : weaken_env_strictly_decls_prop (lift_typing typing) P)
+  (HPar : weaken_arities_strictly_decls_prop (lift_typing typing) P)
   (wfΣ : wf Σ)
   (HΣ : on_global_env P Σ)
   (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl),
   match idecl.(ind_ctors) return Type with
   | [c] =>
-    let oib := declared_inductive_inv HP wfΣ HΣ (let (x, _) := Hdecl in
+    let oib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in
       let (x, _) := x in x) in
+    (* [on_cargs] is stated in the ARITIES environment and in a context holding
+       the parameters alone: a constructor argument names the block instead of
+       taking it from a context of arities, which is gone. *)
     (match oib.(ind_cunivs) with
-     | [cs] => sorts_local_ctx P (Σ, ind_universes mdecl) (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args c) cs
+     | [cs] => sorts_local_ctx P
+                 (arities_env (Σ, ind_universes mdecl)
+                    (inductive_mind ref.(proj_ind)) mdecl)
+                 (ind_params mdecl) (cstr_args c) cs
      | _ => False
     end) *
     on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) c *
@@ -343,7 +399,7 @@ Lemma declared_projection_inv `{checker_flags} {Σ P mdecl idecl cdecl ref pdecl
   end.
 Proof.
   intros.
-  destruct (declared_inductive_inv HP wfΣ HΣ (let (x, _) := Hdecl in let (x, _) := x in x)) in *.
+  destruct (declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in let (x, _) := x in x)) in *.
   destruct Hdecl as [Hidecl [Hcdecl Hnpar]]. simpl.
   move: onProjections. generalize (nth_error_Some_length Hcdecl).
   case: (ind_projs idecl) => //= .
@@ -496,18 +552,10 @@ Section Helpers.
     intros t u A [_ ih]. exact (ih Σ' wfΣ' ext).
   Qed.
 
-  (** The two-sided walk over a SPINE, which [cumul_predicate] and
-      [cumul_Proj] use. *)
-  Lemma cumul_spine_inst_wk Γ sp sp' Δ :
-    cumul_spine_inst (CPw Σ Conv) Γ sp sp' Δ ->
-    cumul_spine_inst (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
-      Γ sp sp' Δ.
-  Proof using Σ0 φ Σ' wfΣ' ext.
-    intro h. refine (cumul_spine_inst_impl h _).
-    (* the walk goes under the annotation's binder, so the implication is
-       quantified over the context as well *)
-    intros Ξ t u A [_ ih]. exact (ih Σ' wfΣ' ext).
-  Qed.
+  (* The walk that [cumul_predicate] and [cumul_Proj] use is now the same
+     [cumul_ctx_inst_wk] as the one the two saturated congruences use: their
+     lists are plain terms, since the scrutinee's type is a saturated node, so
+     the separate spine version is gone. *)
 
   Lemma cumpred_wk Γ p p' ptel ps :
     cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
@@ -516,7 +564,7 @@ Section Helpers.
   Proof using Σ0 φ Σ' wfΣ' ext.
     intros [Hpars [Huniv [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
-    - now apply cumul_spine_inst_wk.
+    - now apply cumul_ctx_inst_wk.
     - eapply cmp_universe_instance_impl; tea.
       now eapply subrel_extends_cmp_universe.
     - now apply Hret.
@@ -635,7 +683,7 @@ End Helpers.
 
 Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
-  prim_wk isrel_wk isirrel_wk all3_wk cumul_spine_inst_wk
+  prim_wk isrel_wk isirrel_wk all3_wk cumul_ctx_inst_wk
   cumpred_wk cumbrs_wk cummfix_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk cui_wk cindu_wk cctru_wk
   wffix_wk wfcofix_wk fixg_wk cofixg_wk
@@ -759,7 +807,23 @@ Proof.
   - intros Σ' wf1 wf2 ext. now eapply weakening_env_typing.
 Qed.
 
-(** ** The corollaries: [declared_*_inv] instantiated at [weaken_env_prop_typing]. *)
+(** ** The corollaries: [declared_*_inv] instantiated at typing.
+
+    They need weakening of typing in the AMBIENT environment, which is
+    [weaken_env_prop_typing] below, AND in the ARITIES environment, which is the
+    open obligation the fully applied nodes leave.  It is a section hypothesis, so
+    that it shows up in the type of every corollary until it is proved.
+
+    It is not provable as stated, and that is what has to be decided: the
+    transport runs from [arities_env Σ kn mdecl], where [Σ] is the PREFIX at which
+    the block was checked and [kn] is fresh, to [arities_env Σ' kn mdecl], where
+    [Σ'] already declares the block.  The target is not well formed, because
+    [kn] occurs twice, and [extends] does not hold between the two, because it
+    tracks the whole [lookup_globals] list and the target's list at [kn] gains an
+    entry.  The transport is nevertheless TRUE, since the arities declaration
+    shadows the block's own and every lookup the source can make agrees, but
+    proving it needs a weakening of typing along lookup agreement rather than
+    along [extends]. *)
 
 Lemma weaken_env_prop_typing {cf : checker_flags} :
   weaken_env_prop (lift_typing typing) (lift_typing typing).
@@ -771,35 +835,44 @@ Qed.
 #[global]
 Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
 
-Lemma on_declared_constant {cf : checker_flags} {Σ cst decl} :
+Section ArityWeakening.
+Context {cf : checker_flags}.
+Context (weaken_arities_prop_typing :
+           weaken_arities_prop (lift_typing typing) (lift_typing typing)).
+
+(** The [declared_*_inv] family asks for the [extends_decls] and
+    [strictly_extends_decls] variants; one hypothesis at [extends] serves both. *)
+Definition arities_wk_of R {sub : CRelationClasses.subrelation R extends} :
+  weaken_arities_prop_gen (lift_typing typing) R (lift_typing typing) :=
+  weaken_arities_prop_gen_mono sub weaken_arities_prop_typing.
+
+Lemma on_declared_constant {Σ cst decl} :
   wf Σ -> declared_constant Σ cst decl ->
   on_constant_decl (lift_typing typing) (Σ, cst_universes decl) decl.
 Proof.
-  intros.
+  intros wfΣ Hd.
   eapply declared_constant_inv; tea.
-  exact weaken_env_prop_typing.
+  - exact weaken_env_prop_typing.
+  - exact (arities_wk_of strictly_extends_decls).
 Qed.
 
-Lemma weaken_wf_local {cf : checker_flags} (Σ : global_env_ext) Σ' Γ :
+Lemma weaken_wf_local (Σ : global_env_ext) Σ' Γ :
   wf Σ -> extends Σ Σ' -> wf Σ' -> wf_local Σ Γ -> wf_local (Σ', Σ.2) Γ.
 Proof.
   intros * wfΣ Hext wfΣ' wfΓ.
   eapply (env_prop_wf_local weakening_env); eauto.
 Qed.
 
-#[global]
-Hint Resolve weaken_wf_local | 100 : pcuic.
-
-Lemma on_declared_minductive {cf : checker_flags} {Σ ref decl} :
+Lemma on_declared_minductive {Σ ref decl} :
   wf Σ ->
   declared_minductive Σ ref decl ->
   on_inductive (lift_typing typing) (Σ, ind_universes decl) ref decl.
 Proof.
   intros wfΣ Hdecl.
-  apply (declared_minductive_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
+  apply (declared_minductive_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
 Qed.
 
-Lemma on_declared_inductive {cf : checker_flags} {Σ ref mdecl idecl} {wfΣ : wf Σ} :
+Lemma on_declared_inductive {Σ ref mdecl idecl} {wfΣ : wf Σ} :
   declared_inductive Σ ref mdecl idecl ->
   on_inductive (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref) mdecl *
   on_ind_body (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref) mdecl (inductive_ind ref) idecl.
@@ -807,10 +880,10 @@ Proof.
   intros Hdecl.
   split.
   - destruct Hdecl as [Hmdecl _]. now apply on_declared_minductive in Hmdecl.
-  - apply (declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
+  - apply (declared_inductive_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
 Defined.
 
-Lemma on_declared_constructor {cf : checker_flags} {Σ ref mdecl idecl cdecl}
+Lemma on_declared_constructor {Σ ref mdecl idecl cdecl}
   {wfΣ : wf Σ}
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
   on_inductive (lift_typing typing) (Σ, ind_universes mdecl)
@@ -818,25 +891,29 @@ Lemma on_declared_constructor {cf : checker_flags} {Σ ref mdecl idecl cdecl}
   on_ind_body (lift_typing typing) (Σ, ind_universes mdecl)
               (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref)) idecl *
   ∑ ind_ctor_sort,
-    let onib := declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ (let (x, _) := Hdecl in x) in
+    let onib := declared_inductive_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ (let (x, _) := Hdecl in x) in
      nth_error (ind_cunivs onib) ref.2 = Some ind_ctor_sort
+    (* [on_constructor] names the block, since a constructor's type refers to
+       its own inductives by name. *)
     × on_constructor (lift_typing typing) (Σ, ind_universes mdecl)
-                 mdecl (inductive_ind (fst ref))
+                 (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref))
                  idecl idecl.(ind_indices) cdecl ind_ctor_sort.
 Proof.
   split.
   - destruct Hdecl; now apply on_declared_inductive.
-  - apply (declared_constructor_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
+  - apply (declared_constructor_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
 Defined.
 
-Lemma on_declared_projection {cf : checker_flags} {Σ ref mdecl idecl cdecl pdecl} {wfΣ : wf Σ}
+Lemma on_declared_projection {Σ ref mdecl idecl cdecl pdecl} {wfΣ : wf Σ}
   (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl) :
   on_inductive (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref.(proj_ind)) mdecl *
   (idecl.(ind_ctors) = [cdecl]) *
-  let oib := declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ (let (x, _) := Hdecl in let (x, _) := x in x) in
+  let oib := declared_inductive_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ (let (x, _) := Hdecl in let (x, _) := x in x) in
   (match oib.(ind_cunivs) with
-  | [cs] => sorts_local_ctx (lift_typing typing) (Σ, ind_universes mdecl)
-      (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs
+  | [cs] => sorts_local_ctx (lift_typing typing)
+      (arities_env (Σ, ind_universes mdecl)
+         (inductive_mind ref.(proj_ind)) mdecl)
+      (ind_params mdecl) (cstr_args cdecl) cs
     | _ => False
   end) *
   on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) cdecl *
@@ -844,13 +921,19 @@ Lemma on_declared_projection {cf : checker_flags} {Σ ref mdecl idecl cdecl pdec
   on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) cdecl ref.(proj_arg) pdecl.
 Proof.
   have hctors : idecl.(ind_ctors) = [cdecl].
-  { pose proof (declared_projection_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
+  { pose proof (declared_projection_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
     move: X. destruct Hdecl. destruct d. cbn in *.
     move: e. destruct (ind_ctors idecl) as [|? []] => //.
     intros [= ->] => //. }
   split.
   - split => //. destruct Hdecl as [[] ?]. now eapply on_declared_inductive.
-  - pose proof (declared_projection_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
+  - pose proof (declared_projection_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
     destruct Hdecl. cbn in *. destruct d; cbn in *.
     now rw hctors in X.
 Qed.
+
+End ArityWeakening.
+
+#[export]
+Hint Resolve weaken_wf_local | 100 : pcuic.
+

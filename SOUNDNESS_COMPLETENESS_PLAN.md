@@ -516,6 +516,109 @@ are `PCUICWfUniverses.v`, `PCUICSortedInjectivity.v`, `PCUICBoundedEndpoint.v`,
 layer. Porting that block, checking `ept_App`'s hypotheses off as each file
 lands, is the work between here and the proof.
 
+### The block, started 2026-09-25
+
+Seven more files compile. `Conversion/PCUICWeakeningEnvConv.v` needed the three
+patterns of the saturated pass and nothing else: a node's variance is compared at
+the length of its own arguments and the arguments carry an `All2` beside it, and
+the predicate's two blocks and a projection's parameters are lists of plain terms,
+so the tactic that peeled an annotation's three fields is gone from them.
+`Syntax/PCUICViews.v` and `Syntax/PCUICNamelessDef.v` are the two definition
+files that the annotated pass left aside; the views on a constructor gain the
+argument list, and `nameless` and `nl` descend into it.
+`PCUICContextSubst.v`, `Syntax/PCUICRenameDef.v`, `Syntax/PCUICInstDef.v` and
+`PCUICGuardCondition.v` needed no change at all.
+
+`Typing/PCUICWeakeningEnvTyp.v` is the next file, and it is where the arities
+environment comes due. `on_global_decl_impl_full` of `EnvironmentTyping.v` now
+takes a second premise,
+
+    forall mdecl Γ j, d = InductiveDecl mdecl ->
+      P1 (arities_env Σ kn mdecl) Γ j -> P2 (arities_env Σ' kn mdecl) Γ j
+
+because a constructor's type, arguments and indices are typed there.
+`weakening_on_global_decl_gen` has to discharge it from
+`weaken_env_prop_gen R P`, which asks for `wf` of BOTH environments and for
+`R` between them. Neither is at hand: the premise is stated without access to the
+`on_global_decl` hypothesis, so nothing in scope justifies the well-formedness of
+the arities environment, and `R` has to be shown preserved by adding the same
+declaration to both sides.
+
+### The arities premise is the wrong shape, found 2026-09-25
+
+Handing `on_global_decl_impl_full` the block's own derivation, which was the
+planned fix and would have been a change in `common`, does NOT work, and neither
+does strengthening `weaken_env_prop_gen` with an arities clause. Both were tried.
+The obstruction is at the ONE call site of `weakening_on_global_decl_gen`.
+
+`weakening_env_gen_lookup_on_global_env` walks down the environment and invokes it
+with `Σ` the PREFIX at which the block was checked, where `kn` is fresh, and `Σ'`
+the whole environment, which already declares `kn`. So
+
+* `arities_env (Σ, φ) kn mdecl` is well formed, since `kn` is fresh in the prefix,
+* `arities_env (Σ', φ) kn mdecl` is NOT, since adding the block's arities to an
+  environment that already declares the block shadows its own declaration and
+  `fresh_global kn Σ'` fails.
+
+A typing-like `P` cannot be carried to an ill-formed target by ordinary weakening,
+which needs `wf` of the target, so `weaken_env_prop_typing` stops being provable,
+and strengthening the property only moves the failure there.
+
+What the use actually wants is
+
+    P1 (arities_env Σ kn mdecl) Γ j -> P2 Σ' Γ j
+
+from the arities-extended prefix straight to the FULL environment, because `Σ'`
+already declares the block with its constructors. That is not a weakening along
+`extends` at all: the arities declaration is REPLACED by the full one rather than
+extended. It is exactly the obligation this plan flagged when the fully applied
+nodes landed, and it is a design question about the shape of
+`on_global_decl_impl_full`'s arities premise, so it is left for review rather than
+guessed.
+
+### The restatement, 2026-09-25
+
+The premise's SHAPE cannot change, because it is forced by the conclusion:
+`on_global_decl P2 Σ'` has `P2 (arities_env Σ' kn mdecl) [] _` as its `on_ctype`
+field. So no change in `common` helps, and the earlier note about one is wrong.
+What is restated is where the premise is DISCHARGED. `PCUICWeakeningEnv.v` gains a
+named property,
+
+    weaken_arities_prop_gen R P :=
+      forall Σ Σ' φ kn mdecl, wf Σ -> wf Σ' -> R (Σ, φ) (Σ', φ) ->
+        forall Γ j, P (arities_env (Σ, φ) kn mdecl) Γ j
+                    -> P (arities_env (Σ', φ) kn mdecl) Γ j
+
+kept SEPARATE from `weaken_env_prop_gen` rather than bundled into it, because it
+does not follow from it and is not always available, and bundling it makes
+`weaken_env_prop_typing` unprovable. `weakening_on_global_decl_gen` takes it as a
+hypothesis and discharges the arities premise from it, and it is threaded through
+the `weakening_on_global_decl_*` and `weakening_env_*_lookup_on_global_env`
+families. A `P` that does not read the environment satisfies it exactly as it
+satisfies the ambient clause, which is the only instance anything before
+`PCUICValidity.v` needs. For `lift_typing typing` it is the open obligation, now
+stated once under a name instead of blocking a file.
+
+`Typing/PCUICWeakeningEnvTyp.v` COMPILES, with the obligation as the hypothesis of
+a section holding the `on_declared_*` corollaries, so it shows in the type of each
+of them until it is proved. `weaken_arities_prop_gen_mono` makes one hypothesis at
+`extends` serve the `extends_decls` and `strictly_extends_decls` variants the
+`declared_*_inv` family asks for. The mechanical repairs are done too:
+`on_constructor` names the block, `on_cargs` lives in the arities environment and
+over the parameters alone, and the predicate's walk is `cumul_ctx_inst_wk` like
+the two saturated congruences'.
+
+The obligation is not provable as it stands, and that is the decision left open.
+The transport runs from `arities_env Σ kn mdecl`, where `Σ` is the prefix at which
+the block was checked and `kn` is fresh, to `arities_env Σ' kn mdecl`, where `Σ'`
+already declares the block. The target is not well formed, since `kn` occurs
+twice, and `extends` does not hold between the two, since it tracks the whole
+`lookup_globals` list and the target's list at `kn` gains an entry. The transport
+is nevertheless TRUE: the arities declaration shadows the block's own, so every
+lookup the source can make agrees. Proving it needs a weakening of typing along
+LOOKUP AGREEMENT rather than along `extends`, which the tree does not have; the
+alternative is to change what `arities_env` does when `kn` is already declared.
+
 Once it is proved, `PCUICBoundedEndpoint.v`, `PCUICBoundedIota.v`,
 `PCUICBoundedProj.v` and the injectivity input of `cumul_typing` all leave the
 dependency graph of Property 1, which is a large part of what the port would

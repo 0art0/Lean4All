@@ -103,31 +103,32 @@ Create Rewrite HintDb rho.
 Hint Rewrite view_lambda_fix_app_fix_app view_lambda_fix_app_lambda_app : rho.
 
 Equations construct_cofix_discr (t : term) : bool :=
-construct_cofix_discr (tConstruct _ _ _) => true;
+construct_cofix_discr (tConstruct _ _ _ _) => true;
 construct_cofix_discr (tCoFix _ _) => true;
 construct_cofix_discr _ => false.
 Transparent construct_cofix_discr.
 
 Equations discr_construct_cofix (t : term) : Prop :=
-  { | tConstruct _ _ _ => False;
+  { | tConstruct _ _ _ _ => False;
     | tCoFix _ _ => False;
     | _ => True }.
 Transparent discr_construct_cofix.
 
 Inductive construct_cofix_view : term -> Type :=
-| construct_cofix_construct ind u i : construct_cofix_view (tConstruct ind u i)
+| construct_cofix_construct ind u i args :
+    construct_cofix_view (tConstruct ind u i args)
 | construct_cofix_cofix mfix idx : construct_cofix_view (tCoFix mfix idx)
 | construct_cofix_other t : discr_construct_cofix t -> construct_cofix_view t.
 
 Equations view_construct_cofix (t : term) : construct_cofix_view t :=
-{ | tConstruct ind u i => construct_cofix_construct ind u i;
+{ | tConstruct ind u i args => construct_cofix_construct ind u i args;
   | tCoFix mfix idx => construct_cofix_cofix mfix idx;
   | t => construct_cofix_other t I }.
 
 Lemma construct_cofix_discr_match {A} t cstr (cfix : mfixpoint -> nat -> A) default :
   construct_cofix_discr t = false ->
   match t with
-  | tConstruct ind c _ => cstr ind c
+  | tConstruct ind c _ _ => cstr ind c
   | tCoFix mfix idx => cfix mfix idx
   | _ => default
   end = default.
@@ -136,18 +137,19 @@ Proof.
 Qed.
 
 Equations discr_construct0_cofix (t : term) : Prop :=
-  { | tConstruct _ u _ => u <> 0;
+  { | tConstruct _ u _ _ => u <> 0;
     | tCoFix _ _ => False;
     | _ => True }.
 Transparent discr_construct0_cofix.
 
 Inductive construct0_cofix_view : term -> Type :=
-| construct0_cofix_construct ind i : construct0_cofix_view (tConstruct ind 0 i)
+| construct0_cofix_construct ind i args :
+    construct0_cofix_view (tConstruct ind 0 i args)
 | construct0_cofix_cofix mfix idx : construct0_cofix_view (tCoFix mfix idx)
 | construct0_cofix_other t : discr_construct0_cofix t -> construct0_cofix_view t.
 
 Equations view_construct0_cofix (t : term) : construct0_cofix_view t :=
-{ | tConstruct ind 0 i => construct0_cofix_construct ind i;
+{ | tConstruct ind 0 i args => construct0_cofix_construct ind i args;
   | tCoFix mfix idx => construct0_cofix_cofix mfix idx;
   | t => construct0_cofix_other t _ }.
 

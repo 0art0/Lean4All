@@ -113,36 +113,37 @@ Proof using P cf.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
+  (* A saturated node's variance is compared at the length of ITS OWN
+     arguments, and the arguments are plain terms, so the second premise is an
+     [All2] that the induction hypotheses close directly. *)
   - inversion 1; subst; constructor.
-    eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
+    + eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
+    + eapply All2_impl'; tea. eapply All_impl; eauto.
   - inversion 1; subst; constructor.
-    eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
-  (* The predicate's two blocks are SPINES, so each annotation is carried over
-     field by field, with the induction hypotheses [tCasePredProp] hands out
-     for its three terms. *)
+    + eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
+    + eapply All2_impl'; tea. eapply All_impl; eauto.
+  (* The predicate's two blocks are lists of plain terms, since the scrutinee's
+     type is a saturated node, so each is an [All2] carried over by the
+     induction hypotheses [tCasePredProp] hands out. *)
   - inversion 1; subst; destruct X as [Xpar [Xind [Xctx Xret]]].
     destruct X2 as [Hpar [Hind [Hs [Hu [Hctx Hret]]]]].
     apply eq_Case.
     * repeat split; eauto using cmp_universe_instance_impl'.
       + eapply (All2_All_mix_left Xpar) in Hpar.
-        eapply All2_impl; [exact Hpar|].
-        intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
-        repeat split; eauto.
+        eapply All2_impl; [exact Hpar|]. intros ? ? [hd ha]. eauto.
       + eapply (All2_All_mix_left Xind) in Hind.
-        eapply All2_impl; [exact Hind|].
-        intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)].
-        repeat split; eauto.
+        eapply All2_impl; [exact Hind|]. intros ? ? [hd ha]. eauto.
     * eauto.
     * eapply All2_impl'; tea.
       eapply All_impl; eauto.
       cbn. intros x [? ?] y [? ?]. split; eauto.
-  (* A projection carries the parameter spine of the scrutinee's type. *)
+  (* A projection carries the parameters of the scrutinee's type, as plain
+     terms for the same reason. *)
   - inversion 1; subst; apply eq_Proj; eauto using cmp_universe_instance_impl'.
-    match goal with H : eq_spine _ _ pars _ |- _ =>
+    match goal with H : All2 _ pars _ |- _ =>
       eapply (All2_All_mix_left X) in H;
       eapply All2_impl; [exact H|];
-      intros ? ? [[hd [hc ha]] (hn & s1 & s2 & d1 & d2 & d3)];
-      repeat split; eauto end.
+      intros ? ? [hd ha]; eauto end.
   (* A definition of a mutual block records the sort of its type. *)
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
