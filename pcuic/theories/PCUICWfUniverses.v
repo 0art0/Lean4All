@@ -397,23 +397,44 @@ Section CheckerFlags.
     Fixpoint on_universes fu fc t :=
       match t with
       | tSort s => Sort.on_sort fu true s
-      | tApp t u
-      | tProd _ t u
-      | tLambda _ t u => on_universes fu fc t && on_universes fu fc u
+      (* An annotated node carries SORTS beside its subterms, and they are
+         universes like any other, so the traversal checks them too. *)
+      | tProd _ sA sB A B =>
+        [&& Sort.on_sort fu true sA, Sort.on_sort fu true sB,
+            on_universes fu fc A & on_universes fu fc B]
+      | tLambda _ sA sB A B b =>
+        [&& Sort.on_sort fu true sA, Sort.on_sort fu true sB,
+            on_universes fu fc A, on_universes fu fc B
+          & on_universes fu fc b]
+      | tApp _ sA sB A B f a =>
+        [&& Sort.on_sort fu true sA, Sort.on_sort fu true sB,
+            on_universes fu fc A, on_universes fu fc B,
+            on_universes fu fc f & on_universes fu fc a]
       | tCase _ p c brs =>
         [&&
         forallb fu p.(puinst),
         forallb (on_universes fu fc) p.(pparams) && forallb (on_universes fu fc) p.(pindices) ,
         test_context (fc #|p.(puinst)|) p.(pcontext) ,
-        on_universes fu fc p.(preturn) ,
+        Sort.on_sort fu true p.(psort) && on_universes fu fc p.(preturn) ,
         on_universes fu fc c &
         forallb (test_branch (fc #|p.(puinst)|) (on_universes fu fc)) brs ]
-      | tLetIn _ t t' u =>
-        [&& on_universes fu fc t , on_universes fu fc t' & on_universes fu fc u]
-      | tProj _ t => on_universes fu fc t
+      | tLetIn _ s b B t' T =>
+        [&& Sort.on_sort fu true s, on_universes fu fc b,
+            on_universes fu fc B, on_universes fu fc t'
+          & on_universes fu fc T]
+      (* A projection node records the instance, the parameters and the sort of
+         the instantiated projection type. *)
+      | tProj _ u pars sp c =>
+        [&& forallb fu u, forallb (on_universes fu fc) pars,
+            Sort.on_sort fu true sp & on_universes fu fc c]
       | tFix mfix _ | tCoFix mfix _ =>
-        forallb (fun d => on_universes fu fc d.(dtype) && on_universes fu fc d.(dbody)) mfix
-      | tConst _ u | tInd _ u | tConstruct _ _ u => forallb fu u
+        forallb (fun d => [&& Sort.on_sort fu true d.(dsort),
+                              on_universes fu fc d.(dtype)
+                            & on_universes fu fc d.(dbody)]) mfix
+      | tConst _ u => forallb fu u
+      (* The two saturated nodes carry their arguments. *)
+      | tInd _ u args
+      | tConstruct _ _ u args => forallb fu u && forallb (on_universes fu fc) args
       | tEvar _ args => forallb (on_universes fu fc) args
       | tPrim p => test_primu (fun x => fu x) (on_universes fu fc) p
       | _ => true
@@ -799,9 +820,16 @@ Section CheckerFlags.
     eapply In_unfold_var. exists k; split; eauto.
   Qed.
 
-  Definition on_decl_universes (fu : Universe.t -> bool) (fc : nat -> term -> bool) d :=
-      option_default (on_universes fu fc) d.(decl_body) true &&
-      on_universes fu fc d.(decl_type).
+  (* A declaration RECORDS the sort of its type, and [mkProd_or_LetIn] puts that
+     sort on the binder node it builds, so it is a universe of the declaration
+     and is checked here.  Without it [wf_universes_it_mkProd_or_LetIn] cannot
+     hold: the fold's result carries sorts that the context alone would not have
+     accounted for. *)
+  Definition on_decl_universes (fu : Universe.t -> bool) (fc : nat -> term -> bool)
+      (d : context_decl) :=
+      [&& option_default (on_universes fu fc) d.(decl_body) true,
+          on_universes fu fc d.(decl_type)
+        & Sort.on_sort fu true d.(decl_sort)].
 
   Definition wf_decl_universes Σ := on_decl_universes (wf_universeb Σ) closedu.
 
