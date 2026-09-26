@@ -15,7 +15,10 @@
     WHAT IS HERE AND WHAT IS NOT.  The structural rules, proof irrelevance, the
     two eta rules, the cofix-under-case rule and the sort rule are proved
     outright, and so is the redex of every computation rule, which is the LEFT
-    endpoint of those rules.
+    endpoint of those rules.  Of the reducts, beta, zeta and a let-bound
+    variable are proved outright as well: their reduct is a substitution or a
+    lifting of premises the rule already carries, so [substitution0],
+    [substitution] at a one-entry [subslet] and weakening discharge them.
 
     SIX of the eight congruences are proved outright as well, and none of them
     is a hypothesis any more: the file has moved to just after
@@ -53,7 +56,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICEquality PCUICCases PCUICCumulativitySpec PCUICTyping PCUICCumulSize
   PCUICClosed PCUICOnFreeVars PCUICClosedConv PCUICClosedTyp
-  PCUICSubslet PCUICSubstitution
+  PCUICSubslet PCUICSubstitution PCUICWeakeningTyp
   PCUICContextConversionTyp PCUICSubstCongr.
 
 Set Default Goal Selector "!".
@@ -198,6 +201,59 @@ Lemma typing_rel_redex {Γ i decl} :
   nth_error Γ i = Some decl ->
   Σ ;;; Γ |- tRel i : lift0 (S i) decl.(decl_type).
 Proof using Type. intros hΓ hnth. now eapply type_Rel. Qed.
+
+(* ------------------------------------------------------------------------- *)
+(** *** The three reductions whose reduct is a substitution                   *)
+(*                                                                           *)
+(*  Beta, zeta and a let-bound variable are the computation rules whose       *)
+(*  reduct needs nothing beyond the block this file sits on: substitution for *)
+(*  typing gives the first two, and weakening the third, in each case at the  *)
+(*  very type the rule concludes at.  The remaining reductions (iota, fix,    *)
+(*  the cofix rules, delta and projection) substitute along a DECLARED        *)
+(*  telescope instead, and those are the obligations named in                 *)
+(*  [PCUICOpenStatementsCore.v].                                             *)
+(* ------------------------------------------------------------------------- *)
+
+Lemma ept_beta {Γ na A t a B sA sB} :
+  lift_typing typing Σ Γ (j_vass_s na A sA) ->
+  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+  Σ ;;; Γ ,, vass na sA A |- t : B ->
+  Σ ;;; Γ |- a : A ->
+  ept Γ (tApp na sA sB A B (tLambda na sA sB A B t) a) (t {0 := a}) (B {0 := a}).
+Proof using wfΣ.
+  intros hj hB ht ha.
+  split; [now eapply typing_beta_redex|].
+  exact (substitution0 (wfΣ := wfΣ) ht ha).
+Qed.
+
+Lemma ept_zeta {Γ na A t a B sA sB} :
+  lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
+  Σ ;;; Γ ,, vdef na sA a A |- t : B ->
+  Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
+  ept Γ (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a}).
+Proof using wfΣ.
+  intros hj ht hB.
+  split; [now eapply typing_zeta_redex|].
+  (* the let's own body, substituted for the variable it binds *)
+  exact (substitution_let (wfΣ := wfΣ) ht).
+Qed.
+
+(** The reduct is the declaration's body, lifted past the declaration itself
+    and everything in front of it.  [wf_local] types a declaration at the sort
+    it records, and weakening keeps that sort, so the lifted body is typed at
+    the lifted type with no inversion. *)
+Lemma ept_rel {Γ i body decl} :
+  wf_local Σ Γ ->
+  nth_error Γ i = Some decl ->
+  decl.(decl_body) = Some body ->
+  ept Γ (tRel i) (lift0 (S i) body) (lift0 (S i) decl.(decl_type)).
+Proof using wfΣ.
+  intros hΓ hnth hbody.
+  split; [now eapply typing_rel_redex|].
+  pose proof (hj := All_local_env_nth_error_weaken wfΣ hΓ hnth).
+  destruct decl as [dna dbody dty ds]; cbn in hbody |- *.
+  subst dbody. cbn in hj. exact (unlift_TermTyp hj).
+Qed.
 
 (** The redex of either iota rule is a [tCase], and [type_Case] takes exactly
     the premises the rule carries; the scrutinee's typing is one of them. *)
