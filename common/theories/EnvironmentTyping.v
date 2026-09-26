@@ -317,11 +317,20 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   (** Well-formedness of local environments embeds a sorting for each variable *)
 
+  (* A declaration RECORDS the sort of its type, so what is well formed has to
+     be well formed AT that sort: otherwise nothing determines it, and the two
+     declarations an [All_decls_alpha_pb] compares share a sort that neither of
+     them is typed at. *)
   Abbreviation on_local_decl P Γ d :=
-    (P Γ (j_decl d)) (only parsing).
+    (P Γ (j_decl_s d (Some d.(decl_sort)))) (only parsing).
 
+  (* A [def] RECORDS the sort of its type, as a declaration does, so what is
+     well formed has to be well formed AT that sort: [fix_context] builds a
+     [vass] out of it, and [cumul_mfixpoint] compares two definitions' types AT
+     the sort they share.  Without this the recorded sort is constrained by
+     nothing.  Same criterion as [on_local_decl] above. *)
   Definition on_def_type (P : context -> judgment -> Type) Γ (d : def Sort.t term) :=
-    P Γ (TypRel d.(dtype) d.(dname).(binder_relevance)).
+    P Γ (TypUnivRel d.(dtype) d.(dsort) d.(dname).(binder_relevance)).
 
   Definition on_def_body (P : context -> judgment -> Type) types Γ (d : def Sort.t term) :=
     P (Γ ,,, types) (TermTypRel d.(dbody) (lift0 #|types| d.(dtype)) d.(dname).(binder_relevance)).
@@ -666,12 +675,12 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
     | localenv_cons_abs Γ na s t :
         All_local_env Γ ->
-        typing Γ (j_vass na t) ->
+        typing Γ (j_vass_s na t s) ->
         All_local_env (Γ ,, vass na s t)
 
     | localenv_cons_def Γ na s b t :
         All_local_env Γ ->
-        typing Γ (j_vdef na b t) ->
+        typing Γ (Judge (Some b) t (Some s) (Some na.(binder_relevance))) ->
         All_local_env (Γ ,, vdef na s b t).
 
   Derive Signature NoConfusion for All_local_env.
@@ -682,7 +691,9 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
   Arguments localenv_cons_abs {_ _ _ _ _} _ _.
 
   Definition localenv_cons {typing Γ na bo t s} :
-    All_local_env typing Γ -> typing Γ (TermoptTypRel bo t na.(binder_relevance)) -> All_local_env typing (Γ ,, mkdecl na bo t s)
+    All_local_env typing Γ ->
+    typing Γ (Judge bo t (Some s) (Some na.(binder_relevance))) ->
+    All_local_env typing (Γ ,, mkdecl na bo t s)
     := match bo with None => localenv_cons_abs | Some b => localenv_cons_def end.
 
   Definition All_local_env_snoc {P Γ decl} : All_local_env P Γ -> on_local_decl P Γ decl -> All_local_env P (Γ ,, decl) :=
@@ -706,7 +717,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   Lemma All_local_env_All_fold P Γ :
     All_local_env P Γ <~>
-    All_fold (fun Γ decl => P Γ (j_decl decl)) Γ.
+    All_fold (fun Γ decl => P Γ (j_decl_s decl (Some decl.(decl_sort)))) Γ.
   Proof using Type.
     split.
     - induction 1 using All_local_env_ind1; constructor; auto.
@@ -734,7 +745,9 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   Lemma All_local_env_impl_gen (P Q : context -> judgment -> Type) l :
     All_local_env P l ->
-    (forall Γ (decl : context_decl), P Γ (j_decl decl) -> Q Γ (j_decl decl)) ->
+    (forall Γ (decl : context_decl),
+       P Γ (j_decl_s decl (Some decl.(decl_sort))) ->
+       Q Γ (j_decl_s decl (Some decl.(decl_sort)))) ->
     All_local_env Q l.
   Proof.
     intros H X.
@@ -786,7 +799,8 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     - now eapply IHΓ.
   Defined.
 
-  Lemma All_local_env_cst {P Γ} : All_local_env (fun _ => P) Γ <~> All (fun d => P (j_decl d)) Γ.
+  Lemma All_local_env_cst {P Γ} :
+    All_local_env (fun _ => P) Γ <~> All (fun d => P (j_decl_s d (Some d.(decl_sort)))) Γ.
   Proof.
     split.
     - induction 1 using All_local_env_ind1; constructor => //.
@@ -808,13 +822,13 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
       := All_local_env_snoc.
 
     Definition All_local_rel_abs {P Γ Γ' A na s} :
-      All_local_rel P Γ Γ' -> P (Γ ,,, Γ') (j_vass na A)
+      All_local_rel P Γ Γ' -> P (Γ ,,, Γ') (j_vass_s na A s)
       -> All_local_rel P Γ (Γ',, vass na s A)
       := localenv_cons.
 
     Definition All_local_rel_def {P Γ Γ' t A na s} :
       All_local_rel P Γ Γ' ->
-      P (Γ ,,, Γ') (j_vdef na t A) ->
+      P (Γ ,,, Γ') (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
       All_local_rel P Γ (Γ',, vdef na s t A)
       := localenv_cons.
 
@@ -926,19 +940,20 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
     | localenv_over_cons_abs Γ na s t
         (all : All_local_env (lift_sorting1 checking sorting) Γ) :
         All_local_env_over_sorting Γ all ->
-        forall (tu : lift_sorting1 checking sorting Γ (j_vass na t))
+        forall (tu : lift_sorting1 checking sorting Γ (j_vass_s na t s))
           (Hs: sproperty Γ all _ _ tu.2.π2.1),
           All_local_env_over_sorting (Γ ,, vass na s t)
-                              (localenv_cons_abs (s := s) all tu)
+                              (localenv_cons_abs all tu)
 
     | localenv_over_cons_def Γ na s b t
         (all : All_local_env (lift_sorting1 checking sorting) Γ) :
         All_local_env_over_sorting Γ all ->
-        forall (tu : lift_sorting1 checking sorting Γ (j_vdef na b t))
+        forall (tu : lift_sorting1 checking sorting Γ
+                       (Judge (Some b) t (Some s) (Some na.(binder_relevance))))
           (Hc: cproperty Γ all _ _ tu.1)
           (Hs: sproperty Γ all _ _ tu.2.π2.1),
           All_local_env_over_sorting (Γ ,, vdef na s b t)
-                              (localenv_cons_def (s := s) all tu).
+                              (localenv_cons_def all tu).
 
   End TypeLocalOver.
   (* Scheme All for All_local_env_over_sorting. *)
@@ -1250,22 +1265,30 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (** For well-formedness of inductive declarations we need a way to check that a assumptions
       of a given context is typable in a sort [u]. We also force well-typing of the let-ins
       in any universe to imply wf_local. *)
+    (* Each declaration of the walked context RECORDS a sort, and these two
+       walks are what makes such a context well formed, so they type a
+       declaration AT the sort it records: an assumption's recorded sort is the
+       one the walk is indexed by, and a let's is its own.  Without that the
+       recorded sorts of a declared context would be constrained by nothing,
+       exactly as [All_local_env] would leave them. *)
     Fixpoint type_local_ctx Σ (Γ Δ : context) (u : sort) : Type :=
       match Δ with
       | [] => wf_sort Σ u
-      | {| decl_name := na; decl_body := None; decl_type := t |} :: Δ =>
-          type_local_ctx Σ Γ Δ u × P Σ (Γ ,,, Δ) (TypUnivRel t u na.(binder_relevance))
+      | {| decl_name := na; decl_body := None; decl_type := t; decl_sort := s |} :: Δ =>
+          type_local_ctx Σ Γ Δ u ×
+          P Σ (Γ ,,, Δ) (TypUnivRel t s na.(binder_relevance)) × (s = u)
       | {| decl_body := Some _; |} as d :: Δ =>
-          type_local_ctx Σ Γ Δ u × P Σ (Γ ,,, Δ) (j_decl d)
+          type_local_ctx Σ Γ Δ u × P Σ (Γ ,,, Δ) (j_decl_s d (Some d.(decl_sort)))
       end.
 
     Fixpoint sorts_local_ctx Σ (Γ Δ : context) (us : list sort) : Type :=
       match Δ, us with
       | [], [] => unit
-      | {| decl_name := na; decl_body := None;   decl_type := t |} :: Δ, u :: us =>
-        sorts_local_ctx Σ Γ Δ us × P Σ (Γ ,,, Δ) (TypUnivRel t u na.(binder_relevance))
+      | {| decl_name := na; decl_body := None; decl_type := t; decl_sort := s |} :: Δ, u :: us =>
+        sorts_local_ctx Σ Γ Δ us ×
+        P Σ (Γ ,,, Δ) (TypUnivRel t s na.(binder_relevance)) × (s = u)
       | {| decl_body := Some _ |} as d :: Δ, us =>
-        sorts_local_ctx Σ Γ Δ us × P Σ (Γ ,,, Δ) (j_decl d)
+        sorts_local_ctx Σ Γ Δ us × P Σ (Γ ,,, Δ) (j_decl_s d (Some d.(decl_sort)))
       | _, _ => False
       end.
 

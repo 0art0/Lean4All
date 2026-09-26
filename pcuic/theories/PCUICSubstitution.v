@@ -139,26 +139,26 @@ Proof using wfΣ.
   apply lift_typing_subst.
 Qed.
 
-Lemma substitution0 {Γ n u U t T} :
-  Σ ;;; Γ ,, vass n U |- t : T -> Σ ;;; Γ |- u : U ->
+Lemma substitution0 {Γ n sU u U t T} :
+  Σ ;;; Γ ,, vass n sU U |- t : T -> Σ ;;; Γ |- u : U ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.
 Proof using wfΣ.
   intros Ht Hu.
   assert (wfΓ : wf_local Σ Γ).
   { apply typing_wf_local in Hu; eauto. }
-  eapply (substitution (Γ' := [vass n U]) (Δ := [])); tea.
+  eapply (substitution (Γ' := [vass n sU U]) (Δ := [])); tea.
   now eapply subslet_ass_tip.
 Qed.
 
-Lemma substitution_let {Γ n u U t T} :
-  Σ ;;; Γ ,, vdef n u U |- t : T ->
+Lemma substitution_let {Γ n sU u U t T} :
+  Σ ;;; Γ ,, vdef n sU u U |- t : T ->
   Σ ;;; Γ |- t {0 := u} : T {0 := u}.
 Proof using wfΣ.
   intros Ht.
   assert ((wf_local Σ Γ) * (Σ ;;; Γ |- u : U)%type) as [wfΓ tyu].
   { apply typing_wf_local in Ht; eauto with wf.
     depelim Ht; split; tas. now destruct l as (? & _). }
-  eapply (substitution (Γ' := [vdef n u U]) (Δ := [])); tea.
+  eapply (substitution (Γ' := [vdef n sU u U]) (Δ := [])); tea.
   now eapply subslet_def_tip.
 Qed.
 

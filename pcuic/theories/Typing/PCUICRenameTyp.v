@@ -484,7 +484,7 @@ Proof.
   induction X using All_local_rel_ind1.
   1: assumption.
   rw rename_context_snoc /=. apply All_local_env_snoc; auto.
-  eapply lift_typing_map with (j := j_decl _) => //.
+  eapply lift_typing_map with (j := j_decl_s _ (Some _)) => //.
   eapply lift_typing_impl; [exact X|].
   intros t T HT. eapply HT.
   split; auto.
@@ -1026,7 +1026,7 @@ Proof.
     eapply renaming_vass. 2: eassumption.
     constructor.
     + apply hf.
-    + eapply lift_sorting_forget_univ, HA.
+    + exact HA.
 
   (* T4. type_Lambda: the node records the sorts of its domain and codomain,
      and the codomain is typed as well as the body *)
@@ -1038,25 +1038,28 @@ Proof.
     { eapply renaming_vass. 2: eassumption.
       constructor.
       + apply hf.
-      + eapply lift_sorting_forget_univ, HA. }
+      + exact HA. }
     cbn. econstructor; tea.
     + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
 
   (* T5. type_LetIn.  The let is typed by its zeta reduct, so the conclusion
-     type is a substitution, and the declaration records the sort. *)
-  - intros Γ na b B t A s X ht iht P Δ f hf.
+     type is a substitution; the declaration records the sort, and the body's
+     type is sorted beside the body, as the codomain is at T4. *)
+  - intros Γ na b B t A s sA X hA ihA ht iht P Δ f hf.
     assert (HA : lift_typing0 (typing Σ Δ)
                    (Judge (Some (rename f b)) (rename f B) (Some s)
                       (Some na.(binder_relevance))))
       by exact (lt_rename (j := Judge (Some b) B (Some s) (Some na.(binder_relevance))) X hf).
+    assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vdef na s b B)
+                     (Δ ,, vdef na s (rename f b) (rename f B)) (shiftn 1 f)).
+    { eapply renaming_vdef. 2: eassumption.
+      constructor; [apply hf|].
+      exact HA. }
     cbn. eapply meta_conv.
     + econstructor; tea.
-      eapply iht.
-      eapply renaming_extP. { now rw -(shiftnP_add 1). }
-      eapply renaming_vdef. 2: eassumption.
-      constructor; [apply hf|].
-      eapply lift_sorting_forget_univ, HA.
+      * eapply ihA. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
+      * eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + now rw rename_subst10.
 
   (* T6. type_App.  The domain's premise is the BINDER's judgement, which is
@@ -1070,7 +1073,7 @@ Proof.
       * eapply ihB.
         eapply renaming_extP. { now rw -(shiftnP_add 1). }
         eapply renaming_vass. 2: eassumption.
-        constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+        constructor; [apply hf|exact HA].
       * eapply iht; eassumption.
       * eapply ihu; eassumption.
     + now rw rename_subst10.
@@ -1150,7 +1153,7 @@ Proof.
     + exact (cbt_rename isdecl wfp Hbrty hf).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hs ihs
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs
       P Δ f hf.
     (* the conclusion type commutes with the renaming; the rule's sort premise
        is transported by the same equation *)
@@ -1168,6 +1171,17 @@ Proof.
       * (* the scrutinee's type is a fully applied NODE *)
         exact (ihc _ _ _ hf).
       * rw length_map. assumption.
+      * (* the node's parameters, walked down the declared ones, which are
+           closed and so are left alone by the renaming *)
+        revert hpars.
+        rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
+        { rw closedn_subst_instance_context.
+          exact (declared_inductive_closed_params (proj1 (proj1 isdecl))). }
+        rw rename_context_telescope rename_telescope_shiftn0.
+        intro c0. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c0
+                           (fun t T _ ht => ht _ _ _ hf)
+                           eq_refl (rename_telescope_cons f)
+                           (fun a Ξ => rename_subst_telescope f [a] Ξ)).
       * specialize (ihs _ _ _ hf). cbn in ihs. rw e0 in ihs. exact ihs.
     + exact (eq_sym e0).
 
@@ -1319,7 +1333,7 @@ Proof.
     + eapply icB; [|exact hΓ'].
       eapply renaming_extP. { now rw -(shiftnP_add 1). }
       eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+      constructor; [apply hf|exact HA].
     + exact (ict _ _ _ hf hΓ).
     + exact (icu _ _ _ hf hΓ).
 
@@ -1335,7 +1349,7 @@ Proof.
     assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na s ty)
                      (Δ ,, vass na s (rename f ty)) (shiftn 1 f)).
     { eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
+      constructor; [apply hf|exact HA]. }
     cbn. eapply cumul_Lambda; tea.
     + exact (icty _ _ _ hf hΓ).
     + eapply iccod; [|exact hΓ'].
@@ -1355,7 +1369,7 @@ Proof.
     + eapply ic2; [|exact hΓ'].
       eapply renaming_extP. { now rw -(shiftnP_add 1). }
       eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+      constructor; [apply hf|exact HA].
 
   (* C12. cumul_LetIn *)
   - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' eqna X c1 ic1 c2 ic2
@@ -1374,11 +1388,11 @@ Proof.
       eapply ihcod; [|exact hΓ'].
       eapply renaming_extP. { now rw -(shiftnP_add 1). }
       eapply renaming_vdef. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+      constructor; [apply hf|exact HA].
     + eapply ic3; [|exact hΓ'].
       eapply renaming_extP. { now rw -(shiftnP_add 1). }
       eapply renaming_vdef. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA].
+      constructor; [apply hf|exact HA].
 
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
@@ -1678,7 +1692,7 @@ Proof.
     assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na sA A)
                      (Δ ,, vass na sA (rename f A)) (shiftn 1 f)).
     { eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
+      constructor; [apply hf|exact HA]. }
     cbn. rw !rename_subst10. eapply cumul_beta; tea.
     + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
@@ -1693,7 +1707,7 @@ Proof.
     assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vdef na sA a A)
                      (Δ ,, vdef na sA (rename f a) (rename f A)) (shiftn 1 f)).
     { eapply renaming_vdef. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
+      constructor; [apply hf|exact HA]. }
     cbn. rw !rename_subst10. eapply cumul_zeta; tea.
     + eapply iht. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
@@ -1884,7 +1898,7 @@ Proof.
                      (Γ ,, vass na sA A) (Δ ,, vass na sA (rename f A)) (shiftn 1 f)).
     { eapply renaming_extP. { now rw -(shiftnP_add 1). }
       eapply renaming_vass. 2: exact hf.
-      constructor; [apply hf|eapply lift_sorting_forget_univ, HA]. }
+      constructor; [apply hf|exact HA]. }
     cbn. eapply cumul_η_fun; tea.
     + exact (ihB _ _ _ hren).
     + exact (iht _ _ _ hf).

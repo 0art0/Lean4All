@@ -3,6 +3,33 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-25: `wf_local` types a declaration AT the sort the declaration
+records.** `All_local_env`, in `common/theories/EnvironmentTyping.v`, took the
+sort as a constructor argument and constrained nothing about it, so from
+`wf_local Σ (Γ ,, vass na s A)` one got SOME sort `s'` with `Γ |- A : tSort s'`
+and nothing tied `s'` to the `s` the declaration records. Its two constructors
+now take `j_vass_s na t s` and `Judge (Some b) t (Some s) (Some
+na.(binder_relevance))`, and `on_local_decl` reads `j_decl_s d (Some
+d.(decl_sort))`.
+
+What forces it is `Typing/PCUICContextConversionTyp.v`. `All_decls_alpha_pb`
+compares two declarations' types at the sort they share, which is the sort a
+binder node built from either of them records, and `cumul_ctx_pb_refl` builds
+that comparison out of `wf_local` alone; `PCUICValidity.v`,
+`PCUICInjectivity.v`, `PCUICCaseRight.v` and `Typing/PCUICSubstCongr.v` all
+call it that way. It is the same criterion as the one that gave `type_App` the
+binder's judgement, one level down: a declaration records a sort, so what is
+well formed has to be well formed AT that sort, or the sort is determined by
+nothing and unicity of typing fails for every term the context is used to
+build.
+
+`type_local_ctx` and `sorts_local_ctx` follow, for the same reason and in the
+same file: they are what makes a DECLARED context well formed, so an
+assumption's recorded sort is the sort the walk is indexed by (the equation is
+a component of the walk) and a let's is its own. Without that, the recorded
+sorts of an inductive's parameters, indices and constructor arguments would be
+constrained by nothing.
+
 **2026-09-25: `type_App` carries the binder's judgement.** Its first premise was
 `Σ ;;; Γ |- A : tSort sA`; it is now
 `lift_typing typing Σ Γ (j_vass_s na A sA)`, which is that typing together with
@@ -28,6 +55,92 @@ The cost is one field in the two induction principles of `PCUICTyping.v`, in
 downstream had to change: `PCUICEndpointTyping.v` had the judgement at hand in
 both places where it builds a `type_App`, and the rest of the ported prefix
 rebuilt unchanged.
+
+**2026-09-25: `type_LetIn` sorts the let's body type.** The rule gains
+`Σ ;;; Γ ,, vdef na s b B |- A : tSort sA` between its judgement premise and the
+body's typing, exactly where `type_Lambda` sorts its codomain. `sA` stays
+quantified rather than moving onto the node, as it already does at `cumul_zeta`
+and at `cumul_LetIn`.
+
+What forces it is the substitution congruence, `Typing/PCUICSubstCongr.v`, and
+the reason is the annotated syntax itself. `A` is an ANNOTATION on
+`tLetIn na s b B t A`, so the two substitutions of the congruence move it too,
+and the two let nodes being compared carry `A.[σ]` and `A.[σ']`. `cumul_LetIn`
+therefore asks for `codom ≤s[Conv] codom' : tSort s2`, as it must: without that
+premise nothing would constrain the right endpoint's copy of the annotation, and
+the rule would be unsound. Only a typing premise on `type_LetIn` supplies the
+induction hypothesis that comparison needs. Validity does not: it gives
+`Σ ;;; Γ ,, vdef na s b B |- A : tSort s2`, which is the sorting and not the
+comparison, and it is not reachable from this file in any case, since
+`PCUICValidity.v` sits outside the block the direct endpoint typing rests on.
+Going round `cumul_LetIn` through `cumul_zeta` and transitivity does not help
+either: the two zeta reducts are related at `(A{0 := b}).[σ]` and
+`(A{0 := b}).[σ']`, so moving one to the other's type asks for the same
+comparison.
+
+This is the `type_App` finding one node over. There too a rule omitted a premise
+about an annotation it records because its own conclusion did not need it, and
+there too the congruence that has to compare the annotation could not be built
+without it. The criterion both cases settle on is that every annotation a node
+carries has to be TYPED by the rule that builds the node, not merely
+well-formed in some derivation that validity could recover.
+
+The cost is one field in the two induction principles of `PCUICTyping.v` and in
+`typing_cumulSpec0_ind` of `PCUICCumulSize.v`, both size functions, and one
+bullet in the `tLetIn` case of each transport: `Typing/PCUICRenameTyp.v`,
+`Typing/PCUICInstTyp.v` and `Typing/PCUICContextConversionTyp.v` now pass the
+new premise's induction hypothesis the way they already passed the codomain's at
+`type_Lambda`. `Typing/PCUICClosedTyp.v` and `Typing/PCUICWeakeningEnvTyp.v`
+needed no change at all.
+
+**2026-09-25: `type_Proj` walks the parameters its node records.** The rule gains
+`ctx_inst (typing Σ) Γ args (List.rev (ind_params mdecl)@[u])`, the walk of the
+node's parameter list down the inductive's declared parameters at the instance
+the node records, exactly as `type_Ind` and `type_Construct` walk the arguments
+they carry. `#|args| = ind_npars mdecl` stays, since `cumul_Proj` keeps it too.
+
+The reason is the one above, at the third node that carries duplicated data.
+`tProj p u args s c` records `args`, the substitution moves them, and
+`cumul_Proj` therefore compares the two sides' copies with a `cumul_ctx_inst`
+down the declared parameters. Nothing in `type_Proj`'s old premises gave that
+comparison: the scrutinee's typing `Σ ;;; Γ |- c : tInd p.(proj_ind) u args`
+carries the list but not a walk over it, and recovering one would mean inverting
+a typing at an inductive node.
+
+**2026-09-25: `on_def_type` types a definition's type AT the sort the definition
+records.** In `common/theories/EnvironmentTyping.v` it was
+`TypRel d.(dtype) d.(dname).(binder_relevance)`, whose universe field is `None`,
+so from `All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix` one got SOME sort
+for each `dtype` and nothing tied it to the `dsort` the definition records. It is
+now `TypUnivRel d.(dtype) d.(dsort) d.(dname).(binder_relevance)`.
+
+This is the `wf_local` finding at the top of this file, one constructor over, and
+it is forced the same way: `cumul_mfixpoint` compares two definitions' types AT
+the sort they share, which is the sort `fix_context` puts on the `vass` it builds
+out of either of them, so the fixpoint cases of the substitution congruence
+cannot produce that comparison from an existentially quantified sort. A `def`
+records a sort for the same reason a declaration does, and the criterion has to
+apply to both.
+
+The payoff is that `Typing/PCUICSubstCongr.v` no longer imports validity, and
+with it the whole projection-validity layer. Its import list is now the ported
+prefix and nothing beyond it, which is what the block through this file was
+measured to be. Two theorems moved to keep it that way. `conv_subst0`, the
+one-hole case, was proved on its own by exposing the substitution as a beta
+redex, which needed `type_Sort` and hence `wf_sort` of the codomain's sort from
+`PCUICWfUniverses.v`; it is now a corollary of `typing_subst_congr_list` at a
+substitution list of length one, and needs nothing.
+`conv_subst_proj_of_ind_params` moved to `PCUICValidityFull.v`, beside its
+sibling `validity_proj_of_ind_params`, because its other two ingredients,
+`proj_type_under_record_binder` and `projection_type_valid`, are theorems of
+that layer and are not assumptions to be restated.
+
+Two pieces of generic bookkeeping about `ctx_inst` and `All2i`, `ctx_inst_All`
+and `all3_of_all2i`, were only available in `Typing/PCUICUnivInstanceCongr.v`,
+which is far downstream. They are stated in `Typing/PCUICSubstCongr.v` for now,
+with a comment saying that `ctx_inst_All` belongs beside
+`PCUICTyping.ctx_inst_length`; the copies in `Typing/PCUICUnivInstanceCongr.v`
+become redundant once the port reaches that file and should be deleted then.
 
 **2026-09-25: the type of a saturated node is computed from the telescope its
 arguments instantiate.** The two rules `type_Ind` and `type_Construct` have to

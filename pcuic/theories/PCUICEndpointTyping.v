@@ -166,7 +166,7 @@ Lemma typing_zeta_redex {Γ na A t a B sA sB} :
   Σ ;;; Γ ,, vdef na sA a A |- t : B ->
   Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
   Σ ;;; Γ |- tLetIn na sA a A t B : B {0 := a}.
-Proof using Type. intros hj ht hB. now eapply type_LetIn. Qed.
+Proof using Type. intros hj ht hB. eapply type_LetIn; eassumption. Qed.
 
 Lemma typing_rel_redex {Γ i decl} :
   wf_local Σ Γ ->

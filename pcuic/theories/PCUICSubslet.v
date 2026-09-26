@@ -33,7 +33,10 @@ Local Open Scope sigma_scope.
 
 Inductive subs {cf:checker_flags} (Σ : global_env_ext) (Γ : context) : list term -> context -> Type :=
 | emptys : subs Σ Γ [] []
-| cons_ass Δ s na t T : subs Σ Γ s Δ -> Σ ;;; Γ |- t : subst0 s T -> subs Σ Γ (t :: s) (Δ ,, vass na T).
+(* A declaration records the sort of its type, which the substitution moves
+     through unchanged, so each constructor carries it. *)
+| cons_ass Δ s na sT t T : subs Σ Γ s Δ -> Σ ;;; Γ |- t : subst0 s T ->
+    subs Σ Γ (t :: s) (Δ ,, vass na sT T).
 
 Lemma subs_length {cf:checker_flags} {Σ} {Γ s Δ} : subs Σ Γ s Δ -> #|s| = #|Δ|.
 Proof.
@@ -44,37 +47,37 @@ Qed.
 
 Inductive subslet {cf:checker_flags} Σ (Γ : context) : list term -> context -> Type :=
 | emptyslet : subslet Σ Γ [] []
-| cons_let_ass Δ s na t T : subslet Σ Γ s Δ ->
+| cons_let_ass Δ s na sT t T : subslet Σ Γ s Δ ->
               Σ ;;; Γ |- t : subst0 s T ->
-             subslet Σ Γ (t :: s) (Δ ,, vass na T)
-| cons_let_def Δ s na t T :
+             subslet Σ Γ (t :: s) (Δ ,, vass na sT T)
+| cons_let_def Δ s na sT t T :
     subslet Σ Γ s Δ ->
     Σ ;;; Γ |- subst0 s t : subst0 s T ->
-    subslet Σ Γ (subst0 s t :: s) (Δ ,, vdef na t T).
+    subslet Σ Γ (subst0 s t :: s) (Δ ,, vdef na sT t T).
 
 Derive Signature for subslet.
 #[global] Hint Constructors subslet : pcuic.
 
-Lemma subslet_def {cf} {Σ : global_env_ext} {Γ Δ s na t T t'} :
+Lemma subslet_def {cf} {Σ : global_env_ext} {Γ Δ s na sT t T t'} :
   subslet Σ Γ s Δ ->
   Σ;;; Γ |- subst0 s t : subst0 s T ->
   t' = subst0 s t ->
-  subslet Σ Γ (t' :: s) (Δ ,, vdef na t T).
+  subslet Σ Γ (t' :: s) (Δ ,, vdef na sT t T).
 Proof.
   now intros sub Ht ->; constructor.
 Qed.
 
-Lemma subslet_ass_tip {cf} {Σ : global_env_ext} {Γ na t T} :
+Lemma subslet_ass_tip {cf} {Σ : global_env_ext} {Γ na sT t T} :
   Σ;;; Γ |- t : T ->
-  subslet Σ Γ [t] [vass na T].
+  subslet Σ Γ [t] [vass na sT T].
 Proof.
   intros; repeat constructor.
   now rw !subst_empty.
 Qed.
 
-Lemma subslet_def_tip {cf} {Σ : global_env_ext} {Γ na t T} :
+Lemma subslet_def_tip {cf} {Σ : global_env_ext} {Γ na sT t T} :
   Σ;;; Γ |- t : T ->
-  subslet Σ Γ [t] [vdef na t T].
+  subslet Σ Γ [t] [vdef na sT t T].
 Proof.
   intros; apply subslet_def; try constructor.
   all:now rw !subst_empty.
@@ -115,7 +118,7 @@ Qed.
 
 Lemma subst_decl_closed n k d : closed_decl k d -> subst_decl n k d = d.
 Proof.
-  case: d => na [body|] ty; rw /subst_decl /map_decl /=.
+  case: d => na [body|] ty ds; rw /subst_decl /map_decl /=.
   - move/andb_and => [cb cty]. rw !subst_closedn //.
   - move=> cty; now rw !subst_closedn //.
 Qed.
@@ -144,9 +147,10 @@ Proof.
 Qed.
 
 Lemma map_vass_map_def_subst g l n k :
-  (mapi (fun i (d : def term) => vass (dname d) (lift0 i (dtype d)))
+  (mapi (fun i (d : def sort term) => vass (dname d) (dsort d) (lift0 i (dtype d)))
         (map (map_def (subst n k) g) l)) =
-  (mapi (fun i d => map_decl (subst n (i + k)) d) (mapi (fun i (d : def term) => vass (dname d) (lift0 i (dtype d))) l)).
+  (mapi (fun i d => map_decl (subst n (i + k)) d)
+     (mapi (fun i (d : def sort term) => vass (dname d) (dsort d) (lift0 i (dtype d))) l)).
 Proof.
   rw mapi_mapi mapi_map. apply mapi_ext.
   intros. unfold map_decl, vass; simpl; f_equal.
@@ -225,12 +229,12 @@ Hint Rewrite subst_mkApps distr_subst: subst.
 
 Inductive untyped_subslet (Γ : context) : list term -> context -> Type :=
 | untyped_emptyslet : untyped_subslet Γ [] []
-| untyped_cons_let_ass Δ s na t T :
+| untyped_cons_let_ass Δ s na sT t T :
     untyped_subslet Γ s Δ ->
-    untyped_subslet Γ (t :: s) (Δ ,, vass na T)
-| untyped_cons_let_def Δ s na t T :
+    untyped_subslet Γ (t :: s) (Δ ,, vass na sT T)
+| untyped_cons_let_def Δ s na sT t T :
     untyped_subslet Γ s Δ ->
-    untyped_subslet Γ (subst0 s t :: s) (Δ ,, vdef na t T).
+    untyped_subslet Γ (subst0 s t :: s) (Δ ,, vdef na sT t T).
 
 Lemma subslet_untyped_subslet {cf:checker_flags} Σ Γ s Γ' : subslet Σ Γ s Γ' -> untyped_subslet Γ s Γ'.
 Proof.
@@ -537,7 +541,8 @@ Proof.
       rw skipn_S Nat.add_0_r /=.
       rw /subst_decl /map_decl /=.
       specialize (IHΔ' _ _ sub).
-      epose proof (cons_let_def _ _ _ _ _ (subst (skipn #|Δ'| s0) #|Δ'| t0)
+      (* the declaration's sort is the extra argument the constructor takes *)
+      epose proof (cons_let_def _ _ _ _ _ _ (subst (skipn #|Δ'| s0) #|Δ'| t0)
       (subst (skipn #|Δ'| s0) #|Δ'| T) IHΔ').
       assert(#|Δ'| = #|firstn #|Δ'| s0|).
       { pose proof (subslet_length sub).
@@ -665,10 +670,10 @@ Proof.
   induction 1; auto; unfold subst_context, snoc; rw fold_context_k_snoc0;
     auto; unfold snoc;
     f_equal; auto; unfold map_decl; simpl.
-  - destruct t0 as (_ & s & Ht & _). unfold vass. simpl. f_equal.
+  - destruct t0 as (_ & s0 & Ht & _). unfold vass. simpl. f_equal.
     eapply typed_subst; eauto. lia.
   - unfold vdef.
-    destruct t0 as (Hb & s & Ht & _). cbn in Hb.
+    destruct t0 as (Hb & s0 & Ht & _). cbn in Hb.
     f_equal.
     + f_equal. eapply typed_subst; eauto. lia.
     + eapply typed_subst; eauto. lia.

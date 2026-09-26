@@ -112,9 +112,18 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
 (* A let is typed by its zeta reduct.  The let-type [tLetIn na b B A] cannot
    be kept: it is itself a let node, so writing it down needs the sort of [A],
    which no field of the node carries.  Instantiating is also what Lean's
-   kernel does for [letE]. *)
-| type_LetIn : forall Σ Γ na b B t A s,
+   kernel does for [letE].
+
+   The body's type [A] is an ANNOTATION on the node, so it is sorted here, as
+   [type_Lambda] sorts its codomain.  Substituting a let substitutes that
+   annotation, so a congruence has to compare the two sides' copies of it, and
+   [cumul_LetIn] duly asks for [codom ≤s[Conv] codom' : tSort s2].  Only a
+   typing premise supplies the induction hypothesis that comparison needs;
+   validity gives the sorting but not the comparison.  [sA] stays quantified
+   rather than moving onto the node, as it does at [cumul_zeta]. *)
+| type_LetIn : forall Σ Γ na b B t A s sA,
     lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
+    Σ ;;; Γ ,, vdef na s b B |- A : tSort sA ->
     Σ ;;; Γ ,, vdef na s b B |- t : A ->
     Σ ;;; Γ |- tLetIn na s b B t A : A{0 := b}
 
@@ -191,6 +200,14 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
     #|args| = ind_npars mdecl ->
+    (* The parameters are ON the node, so they are duplicated data and they get
+       a walk of their own, along the inductive's declared parameters at the
+       instance the node records, exactly as [type_Ind] and [type_Construct]
+       walk the arguments they carry.  [cumul_Proj] compares the two sides'
+       copies of this list, and only a walk here supplies the induction
+       hypothesis that comparison needs. *)
+    ctx_inst (typing Σ) Γ args
+      (List.rev (subst_instance u (ind_params mdecl : context))) ->
     (* Require a sort for the instantiated projection type. The other
        premises do not provide one, and validity needs it for this typing
        rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
@@ -439,11 +456,13 @@ Proof.
   (* type_Rel, type_Sort *)
   - exact (S (All_local_env_size (typing_size _) _ a)).
   - exact (S (All_local_env_size (typing_size _) _ a)).
-  (* type_Prod, type_Lambda (which sorts its codomain), type_LetIn *)
+  (* type_Prod, then type_Lambda and type_LetIn, which sort the annotation
+     their node carries beside the body *)
   - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
   - exact (S (Nat.max (Nat.max d1 d2)
                 (lift_typing_size (typing_size _ _) _ l))).
-  - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
+  - exact (S (Nat.max (Nat.max d1 d2)
+                (lift_typing_size (typing_size _ _) _ l))).
   (* type_App: the binder's judgement, the codomain, the head and the argument *)
   - exact (S (Nat.max (lift_typing_size (typing_size _ _) _ l)
                 (Nat.max d1 (Nat.max d2 d3)))).
@@ -463,8 +482,10 @@ Proof.
   - exact (S (Nat.max (All_local_env_size (typing_size _) _ wf_pctx)
       (Nat.max (ctx_inst_size _ typing_size ind_inst)
         (Nat.max d2 (Nat.max d3 (branches_size typing_size brs_ty)))))).
-  (* type_Proj: the scrutinee and the sort of the projected type *)
-  - exact (S (Nat.max d2 d3)).
+  (* type_Proj: the scrutinee, the walk over the node's parameters and the sort
+     of the projected type *)
+  - match goal with c : ctx_inst _ _ _ _ |- _ =>
+      exact (S (Nat.max (ctx_inst_size _ typing_size c) (Nat.max d2 d3))) end.
   (* type_Fix, type_CoFix *)
   - exact (S (Nat.max
       (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
@@ -776,7 +797,9 @@ Lemma wf_local_inv `{checker_flags} {Σ Γ'} (w : wf_local Σ Γ') :
 Proof.
   intros d Γ ->.
   depelim w; cbn.
-  all: exists w, l.2.π1, (lift_sorting_extract l).
+  (* [wf_local] now types a declaration AT the sort it records, so the
+     judgement is already the sorted one and nothing has to be extracted. *)
+  all: exists w, _, l.
   all: pose proof (typing_size_pos l.2.π2.1).
   2: pose proof (typing_size_pos l.1).
   all: simpl in *.
@@ -861,13 +884,16 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        P Σ (Γ,, vass na s1 t) b bty ->
        P Σ Γ (tLambda na s1 s2 t bty b) (tProd na s1 s2 t bty)) ->
 
-   (* A let is typed by its zeta reduct, as [type_LetIn] says. *)
+   (* A let is typed by its zeta reduct, as [type_LetIn] says, and it sorts the
+      body's type, which the node records. *)
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname)
-           (b b_ty b' b'_ty : term) (s : sort),
+           (b b_ty b' b'_ty : term) (s s' : sort),
        PΓ Σ Γ ->
        lift_typing typing Σ Γ
          (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
        Pj Σ Γ (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
+       Σ ;;; Γ,, vdef na s b b_ty |- b'_ty : tSort s' ->
+       P Σ (Γ,, vdef na s b b_ty) b'_ty (tSort s') ->
        Σ ;;; Γ,, vdef na s b b_ty |- b' : b'_ty ->
        P Σ (Γ,, vdef na s b b_ty) b' b'_ty ->
        P Σ Γ (tLetIn na s b b_ty b' b'_ty) (b'_ty {0 := b})) ->
@@ -964,6 +990,8 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
        P Σ Γ c (tInd p.(proj_ind) u args) ->
        #|args| = ind_npars mdecl ->
+       ctx_inst (Prop_conj typing P Σ) Γ args
+         (List.rev (subst_instance u (ind_params mdecl : context))) ->
        Σ ;;; Γ |- subst0 (c :: List.rev args)
                     (subst_instance u pdecl.(proj_type)) : tSort s ->
        P Σ Γ (subst0 (c :: List.rev args)
@@ -1190,6 +1218,13 @@ Proof.
          | unshelve eapply X14; simpl; auto with arith; try lia
          | unshelve eapply X14; simpl; auto with arith; try lia ].
 
+    (* [type_LetIn] is the same shape: it sorts the body's type, which the node
+       records, beside typing the body. *)
+    -- eapply X3; eauto;
+         [ unshelve eapply Hjudg; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia
+         | unshelve eapply X14; simpl; auto with arith; try lia ].
+
     (* [type_App] takes the domain's and the codomain's sortings as premises in
        place of the product's, so the strengthened induction hypothesis, which
        lets the caller crawl under an application, is bounded by the sizes of
@@ -1263,7 +1298,17 @@ Proof.
                   intros.
                   eapply (Htywf _ _ _ Hty). simpl; clear -H1. lia.
 
-    -- eapply X9; eauto. apply Hdecls; simpl.
+    (* [type_Proj] now walks the node's parameters, as [type_Ind] and
+       [type_Construct] walk their arguments, so that walk gets the induction
+       hypothesis the same way. *)
+    -- match goal with ci : ctx_inst _ _ _ _ |- _ =>
+         pose proof (ciP := ctx_inst_Prop_conj (P := P) ci
+           (fun Γ' t' T' Hty Hle =>
+              ltac:(eapply (X14 _ _ _ Hty); simpl;
+                    change (fun _ _ _ _ H => typing_size H) with (@typing_size cf);
+                    lia)))
+       end.
+       eapply X9; eauto. apply Hdecls; simpl.
         pose proof (typing_size_pos H). lia.
         eapply (X14 _ _ _  H). simpl. lia.
         eapply (X14 _ _ _  H0). simpl. lia.
@@ -1390,11 +1435,13 @@ Lemma typing_ind_env `{cf : checker_flags} :
         P Σ Γ (tLambda na s1 s2 t bty b) (tProd na s1 s2 t bty)) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (na : aname)
-            (b b_ty b' b'_ty : term) (s : sort),
+            (b b_ty b' b'_ty : term) (s s' : sort),
         PΓ Σ Γ ->
         lift_typing typing Σ Γ
           (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
         Pj Σ Γ (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
+        Σ ;;; Γ,, vdef na s b b_ty |- b'_ty : tSort s' ->
+        P Σ (Γ,, vdef na s b b_ty) b'_ty (tSort s') ->
         Σ ;;; Γ,, vdef na s b b_ty |- b' : b'_ty ->
         P Σ (Γ,, vdef na s b b_ty) b' b'_ty ->
         P Σ Γ (tLetIn na s b b_ty b' b'_ty) (b'_ty {0 := b})) ->
@@ -1474,6 +1521,8 @@ Lemma typing_ind_env `{cf : checker_flags} :
         Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
         P Σ Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->
+        ctx_inst (Prop_conj typing P Σ) Γ args
+          (List.rev (subst_instance u (ind_params mdecl : context))) ->
         Σ ;;; Γ |- subst0 (c :: List.rev args)
                      (subst_instance u pdecl.(proj_type)) : tSort s ->
         P Σ Γ (subst0 (c :: List.rev args)

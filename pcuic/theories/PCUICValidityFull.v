@@ -12,7 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
      PCUICWeakeningTyp PCUICSubstitution PCUICWfUniverses
      PCUICContextConversionTyp PCUICSubslet PCUICValidity
      PCUICValidityDecl PCUICValidityCtor PCUICValidityProj PCUICValidityCase
-     PCUICCasePredicate PCUICProjTypeValid PCUICIndSpine.
+     PCUICCasePredicate PCUICProjTypeValid PCUICIndSpine
+     PCUICSubstCongr.
 
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -68,6 +69,44 @@ Theorem validity_proj_of_ind_params (h : @IndParamsStatement cf Σ) :
 Proof using wfΣ.
   intros Γ p c u mdecl idecl cdecl pdecl args wfΓ isdecl hc _ hlen.
   exact (validity_Proj (@projection_type_valid cf Σ wfΣ) h wfΓ isdecl hc hlen).
+Qed.
+
+(** Substitution congruence for a projection type when its scrutinee changes.
+    Substitute the parameters first, leaving the record value as the final
+    hole, then apply the one-hole congruence to the projection type under that
+    record binder; [IndParamsStatement] supplies the parameter substitution.
+
+    It lives here rather than in Typing/PCUICSubstCongr.v, which proves the
+    congruence it uses: its other two ingredients, [proj_type_under_record_binder]
+    and [projection_type_valid], are theorems of this layer, and that file may
+    not import them, being the last of the block the direct endpoint typing
+    rests on. *)
+Theorem conv_subst_proj_of_ind_params (h : @IndParamsStatement cf Σ) :
+  forall Γ p mdecl idecl cdecl pdecl u args c c',
+  declared_projection Σ p mdecl idecl cdecl pdecl ->
+  #|args| = ind_npars mdecl ->
+  Σ ;;; Γ |- c : mkApps (tInd p.(proj_ind) u) args ->
+  Σ ;;; Γ |- c' : mkApps (tInd p.(proj_ind) u) args ->
+  cumulSpec0 typing Σ Γ Conv c c' (mkApps (tInd p.(proj_ind) u) args) ->
+  ∑ s, (Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
+     × (Σ ;;; Γ |- subst0 (c' :: List.rev args) pdecl.(proj_type)@[u] : tSort s)
+     × cumulSpec0 typing Σ Γ Conv
+         (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
+         (subst0 (c' :: List.rev args) pdecl.(proj_type)@[u]) (tSort s).
+Proof using wfΣ.
+  intros Γ p mdecl idecl cdecl pdecl u args c c' isdecl hlen hc hc' hconv.
+  destruct (@proj_type_under_record_binder cf Σ wfΣ
+              (@projection_type_valid cf Σ wfΣ) h Γ p c u mdecl idecl cdecl
+              pdecl args isdecl hc hlen) as [s0 hB].
+  assert (e : forall a : term,
+            subst0 (a :: List.rev args) pdecl.(proj_type)@[u]
+            = (subst (List.rev args) 1 pdecl.(proj_type)@[u]) {0 := a})
+    by (intro a; exact (subst_app_simpl [a] (List.rev args) 0
+                          pdecl.(proj_type)@[u])).
+  exists s0. rw (e c) (e c'). split; [|split].
+  - exact (substitution0 (wfΣ := wfΣ) hB hc).
+  - exact (substitution0 (wfΣ := wfΣ) hB hc').
+  - exact (conv_subst0 (wfΣ := wfΣ) hB hc hc' hconv).
 Qed.
 
 End Assemble.

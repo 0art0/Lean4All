@@ -234,8 +234,11 @@ Fixpoint typing_size' {cf : checker_flags}
       S (mx (typing_size' _ _ _ _ h)
          (mx (typing_size' _ _ _ _ hB)
              (lift_typing_size (@typing_size' cf Σ Γ) _ lt)))
-  | type_LetIn Σ Γ _ _ _ _ _ _ lt h =>
-      S (mx (typing_size' _ _ _ _ h) (lift_typing_size (@typing_size' cf Σ Γ) _ lt))
+  (* An annotated let sorts the body's type, so there is one more premise. *)
+  | type_LetIn Σ Γ _ _ _ _ _ _ _ lt hA h =>
+      S (mx (typing_size' _ _ _ _ h)
+         (mx (typing_size' _ _ _ _ hA)
+             (lift_typing_size (@typing_size' cf Σ Γ) _ lt)))
   (* [type_App] sorts the domain and the codomain in place of the product, and
      the domain's premise is the binder's judgement. *)
   | type_App Σ Γ _ _ _ _ _ _ _ lt hB h1 h2 =>
@@ -255,8 +258,10 @@ Fixpoint typing_size' {cf : checker_flags}
       S (mx (csc_size (@typing_size' cf) side)
          (mx (cbt_size (@typing_size' cf) brty)
          (mx (typing_size' _ _ _ _ hret) (typing_size' _ _ _ _ hc))))
-  | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ h _ hs =>
-      S (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs))
+  (* A projection node carries its parameters, so it walks them too. *)
+  | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ h _ ci hs =>
+      S (mx (ctx_inst_size _ (@typing_size' cf) ci)
+         (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs)))
   | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ =>
       S (mx (mx (All_local_env_size (@typing_size' cf Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf Σ) _ _ p) a0))
@@ -1095,9 +1100,11 @@ Section CombinedInd.
         Ptyping (Γ ,, vass na s1 A) t B ->
         Ptyping Γ (tLambda na s1 s2 A B t) (tProd na s1 s2 A B)) ->
 
-    (* T5. type_LetIn *)
-    (forall Γ na b B t A s,
+    (* T5. type_LetIn: it sorts the body's type, as T4 sorts the codomain *)
+    (forall Γ na b B t A s sA,
         lift_typing1 TP Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
+        Σ ;;; Γ ,, vdef na s b B |- A : tSort sA ->
+        Ptyping (Γ ,, vdef na s b B) A (tSort sA) ->
         Σ ;;; Γ ,, vdef na s b B |- t : A ->
         Ptyping (Γ ,, vdef na s b B) t A ->
         Ptyping Γ (tLetIn na s b B t A) (A {0 := b})) ->
@@ -1149,12 +1156,15 @@ Section CombinedInd.
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl ptm brs ->
         Ptyping Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
-    (* T11. type_Proj *)
+    (* T11. type_Proj: the node's parameters get a walk of their own, as at T8
+       and T9, since [cumul_Proj] compares the two sides' copies of them *)
     (forall Γ p c u mdecl idecl cdecl pdecl args s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
         Ptyping Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->
+        ctx_inst (TPΣ Σ) Γ args
+          (List.rev (subst_instance u (ind_params mdecl : context))) ->
         Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
         Ptyping Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
         Ptyping Γ (tProj p u args s c)

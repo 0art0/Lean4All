@@ -805,9 +805,27 @@ block of `Conversion/` to just after `PCUICValidity.v`.
 
 `Typing/PCUICRenameTyp.v` compiles, which carries the simultaneous renaming of
 typing and typed conversion through all forty of their rules. Six files of the
-block remain: `Typing/PCUICWeakeningTyp.v`, `PCUICSubslet.v`,
-`Typing/PCUICInstTyp.v`, `PCUICSubstitution.v`,
+block remained after it, and four of them are now done as well:
+`Typing/PCUICWeakeningTyp.v` needed no change at all, `PCUICSubslet.v` needed
+the sort each declaration of a substitution list records, `PCUICSubstitution.v`
+needed it in its two one-declaration corollaries, and
+`Typing/PCUICInstTyp.v` follows the renaming file rule by rule, with the same
+three commutation lemmas restated for substitutions. What is left is
 `Typing/PCUICContextConversionTyp.v` and `Typing/PCUICSubstCongr.v`.
+
+The decision the first of them forced has been taken and is recorded in
+[`TO_REVIEW.md`](TO_REVIEW.md): `wf_local` now types a declaration AT the sort
+the declaration records, and `type_local_ctx` and `sorts_local_ctx` do the same
+for a declared context, since `All_decls_alpha_pb` compares two declarations'
+types at the sort they share and `cumul_ctx_pb_refl` builds that comparison out
+of a bare `wf_local`. The change is two constructor premises and one
+abbreviation in `common/theories/EnvironmentTyping.v`; what follows it in the
+ported prefix is small and mechanical, since a proof that used to weaken a
+sorted judgement with `lift_sorting_forget_univ` now passes it as it is, and a
+proof that built one out of `wf_local` now reads the sort off the declaration
+(`PCUICTyping.v`'s size lemma, the two context walks of
+`Conversion/PCUICClosedConv.v`, and the twenty-three `forget_univ` calls of the
+two substitution files).
 
 One premise had to be added on the way, and it is the typing counterpart of the
 finding that `cumul_App` already paid for. `type_App` took
@@ -1165,6 +1183,46 @@ carried, where the spine formulation this section anticipated would have had to
 compare annotations. `type_Proj` carrying the parameter subslet is not done and
 is no longer needed for `cumul_typing`, since `cumul_proj` carries the walk
 itself.
+
+### The block is ported, 2026-09-26
+
+`Typing/PCUICContextConversionTyp.v` and `Typing/PCUICSubstCongr.v` compile, so
+the whole eighteen-file block from `Conversion/PCUICWeakeningEnvConv.v` through
+`Typing/PCUICSubstCongr.v` is ported, and with it all three inputs `ept_App`
+takes as hypotheses. The two files cost three more rule decorations, all of one
+kind, and each is recorded in [`TO_REVIEW.md`](TO_REVIEW.md).
+
+The kind is this. An annotated node carries data that a substitution MOVES, so
+the congruence for that node has to compare the two sides' copies of it, and that
+comparison can only come from an induction hypothesis, which only a typing
+premise supplies. Every annotation a node carries therefore has to be TYPED by
+the rule that builds the node. Three annotations still failed the test:
+`type_LetIn` did not sort the body's type, which `tLetIn` records; `type_Proj`
+did not walk the parameters, which `tProj` records; and `on_def_type` typed a
+definition's type at an existentially quantified sort, while a definition records
+one. It is the same criterion that gave `type_App` the binder's judgement and
+`wf_local` the declaration's sort, and it now holds at every node.
+
+Validity is not a way round it. In the `tLetIn` case it gives the SORTING of the
+body's type and not the comparison of the two substituted copies, which is what
+`cumul_LetIn` asks for; and going round `cumul_LetIn` through `cumul_zeta` and
+transitivity leaves the two zeta reducts at `(A{0 := b}).[σ]` and
+`(A{0 := b}).[σ']`, so moving one to the other's type asks for the same
+comparison again.
+
+What this bought is that the block needs nothing beyond itself, as the
+measurement predicted. `Typing/PCUICSubstCongr.v` used to reach validity for the
+`tLetIn` case and `PCUICWfUniverses.v` for `conv_subst0`'s `wf_sort`; it now
+imports the ported prefix and nothing else. `conv_subst0` is a corollary of
+`typing_subst_congr_list` at a substitution list of length one, and
+`conv_subst_proj_of_ind_params`, whose other two ingredients are theorems of the
+projection-validity layer, moved to `PCUICValidityFull.v` beside its sibling
+`validity_proj_of_ind_params`.
+
+What remains before `cumul_typing` is to discharge `ept_App`'s three hypotheses
+at its call site, now that `context_cumulativity_typing`, `substitution` and
+`typing_subst_congr` are all proved, and to carry the same treatment through the
+congruences of `PCUICEndpointTyping.v` that are not yet written.
 
 ## 2. Prove completeness using unary normalization
 

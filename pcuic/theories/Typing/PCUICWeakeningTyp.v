@@ -193,7 +193,10 @@ Qed.
 Lemma All_local_env_nth_error_weaken {cf : checker_flags} {Σ : global_env_ext} {Γ n decl} :
   wf Σ -> wf_local Σ Γ ->
   nth_error Γ n = Some decl ->
-  lift_typing typing Σ Γ (j_decl (map_decl (lift0 (S n)) decl)).
+  (* [wf_local] types a declaration AT the sort it records, and lifting keeps
+     that sort *)
+  lift_typing typing Σ Γ
+    (j_decl_s (map_decl (lift0 (S n)) decl) (Some decl.(decl_sort))).
 Proof.
   intros hΣ hΓ e.
   eapply All_local_env_nth_error in e as hj; tea.
