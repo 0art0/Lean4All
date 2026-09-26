@@ -3,6 +3,33 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-26: a universe instance moves a definition's recorded sort, and
+`closedu` tests it.** `subst_instance` on `tFix` and `tCoFix` mapped the two
+mfixpoints with `map_def`, which keeps `dsort` as it stands, and `closedu`
+tested a definition with `test_def`, which does not look at `dsort` either. Both
+now use the sort-aware forms: `map_def_su (subst_instance_sort u)` in
+`PCUICAst.subst_instance_constr`, the same in
+`PCUICGuardCondition.subst_instance_mfix`, and an explicit `closedu_sort k
+d.(dsort)` conjunct in `closedu`.
+
+It is the criterion the rest of the annotation already obeys, at the one node
+that was missed: a definition records the sort of its type, `on_def_type` types
+the type AT that sort, and `fix_context` puts it on the `vass` it builds, so the
+sort is one of the term's universes. Leaving it behind makes
+`closedu_subst_instance` false outright, since a fixpoint whose `dsort` mentions
+a universe variable is then reported closed while its instantiation changes it,
+and it would break universe substitution for typing at `type_Fix`, whose
+instantiated premise has to be `dtype@[u] : tSort (dsort@[u])`. The declaration
+side of the same question was already settled this way:
+`subst_instance_decl` is `map_decl_su` for exactly this reason. Lifting,
+substitution, `closedn` and `noccur_between` keep plain `map_def` and
+`test_def`, since a sort carries no de Bruijn variable.
+
+Three proofs in the ported prefix grow a case for it (`subst_instance_lift`,
+`subst_instance_subst` and `shift_subst_instance`), and `PCUICAst.v` gains the
+three `map_def_su` counterparts of `BasicAst`'s `map_def` specifications that
+those cases rewrite with.
+
 **2026-09-25: `wf_local` types a declaration AT the sort the declaration
 records.** `All_local_env`, in `common/theories/EnvironmentTyping.v`, took the
 sort as a constructor argument and constrained nothing about it, so from

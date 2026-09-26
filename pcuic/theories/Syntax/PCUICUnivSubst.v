@@ -92,10 +92,13 @@ Proof.
   induction c in k |- * using term_forall_list_ind; simpl; auto;
     autorewrite with map;
     try solve [f_equal; eauto; solve_all; eauto].
-  - f_equal; auto.
-    unfold map_predicate, map_predicate_k; cbn.
-    destruct X as (Xpar & Xind & Xctx & Xret).
-    f_equal; solve_all. solve_all.
+  1:{ f_equal; auto.
+      unfold map_predicate, map_predicate_k; cbn.
+      destruct X as (Xpar & Xind & Xctx & Xret).
+      f_equal; solve_all. solve_all. }
+  (* The two mfixpoints: a definition's sort moves under the instance and is
+     untouched by lifting, so the two maps commute field by field. *)
+  1-2: f_equal; solve_all; rw /map_def_su /map_def /=; f_equal; auto.
 Qed.
 
 Lemma subst_instance_mkApps u f a :
@@ -149,15 +152,17 @@ Proof.
   induction c in k |- * using term_forall_list_ind; simpl; auto;
     autorewrite with map;
     try solve [f_equal; eauto; solve_all; eauto].
-  - elim (Nat.leb k n); auto.
-    rw nth_error_map.
-    destruct (nth_error s (n - k)). simpl.
-    now rw [subst_instance_constr _ _]subst_instance_lift.
-    reflexivity.
-  - f_equal; auto.
-    unfold map_predicate, map_predicate_k; cbn.
-    destruct X as (Xpar & Xind & Xctx & Xret).
-    f_equal; solve_all. solve_all.
+  1:{ elim (Nat.leb k n); auto.
+      rw nth_error_map.
+      destruct (nth_error s (n - k)). simpl.
+      1: now rw [subst_instance_constr _ _]subst_instance_lift.
+      reflexivity. }
+  1:{ f_equal; auto.
+      unfold map_predicate, map_predicate_k; cbn.
+      destruct X as (Xpar & Xind & Xctx & Xret).
+      f_equal; solve_all. solve_all. }
+  (* The two mfixpoints, as at [subst_instance_lift]. *)
+  1-2: f_equal; solve_all; rw /map_def_su /map_def /=; f_equal; auto.
 Qed.
 
 (** [it_mkLambda_or_LetIn] threads the TYPE of the term it abstracts over as
@@ -195,6 +200,10 @@ Proof.
     autorewrite with map;
     try f_equal; eauto with substu; unfold test_predicate_ku, test_branch, test_def in *;
       try solve [f_equal; eauto; repeat (rtoProp; solve_all); eauto with substu].
+  (* The two mfixpoints: [closedu] tests a definition's recorded sort, so the
+     instance leaves it alone as it leaves the type and the body alone. *)
+  1-2: solve_all; rw /map_def_su /=; destruct x; cbn in *; rtoProp;
+         f_equal; eauto with substu.
 Qed.
 
 Lemma subst_instance_closedu (u : Instance.t) (Hcl : closedu_instance 0 u) t :

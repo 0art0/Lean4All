@@ -1739,13 +1739,17 @@ Proof.
       unfold map_branch_shift, map_branch.
       destruct x; cbn in *; simpl; f_equal.
       + solve_all. now rw up_Upn -Upn_Upn.
+  (* A definition's sort moves under the instance and is untouched by
+     instantiation, so the two maps meet as [map_def_su] on both sides once
+     they are composed. *)
   - f_equal.
     red in X.
     eapply All_map_eq. eapply (All_impl X).
     intros x [IH IH'].
-    apply map_def_eq_spec.
+    rw map_def_map_def_su map_def_su_map_def.
+    apply map_def_su_eq_spec; [reflexivity|..].
     * apply IH.
-    * specialize (IH' (#|m| + k)).
+    * cbn. specialize (IH' (#|m| + k)).
       sigma.
       now rw - !up_Upn up_up !up_Upn.
   - f_equal.
@@ -1753,9 +1757,10 @@ Proof.
     red in X.
     eapply All_map_eq. eapply (All_impl X).
     intros x [IH IH'].
-    apply map_def_eq_spec.
+    rw map_def_map_def_su map_def_su_map_def.
+    apply map_def_su_eq_spec; [reflexivity|..].
     * apply IH.
-    * specialize (IH' (#|m| + k)). sigma.
+    * cbn. specialize (IH' (#|m| + k)). sigma.
       now rw - !up_Upn up_up !up_Upn.
 Qed.
 

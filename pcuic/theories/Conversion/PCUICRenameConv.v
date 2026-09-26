@@ -88,8 +88,11 @@ Proof.
      for all of them; only the predicate and a branch need their maps unfolded
      first. *)
   induction t in f |- * using term_forall_list_ind; simpl; f_equal; auto; solve_all.
-  - rw /rename_predicate /map_predicate /=. f_equal; solve_all.
-  - rw /rename_branch /map_branch /=. f_equal; solve_all.
+  1: rw /rename_predicate /map_predicate /=; f_equal; solve_all.
+  1: rw /rename_branch /map_branch /=; f_equal; solve_all.
+  (* A definition's sort moves under the instance and renaming leaves it
+     alone. *)
+  1-2: rw /map_def_su /map_def /=; f_equal; auto.
 Qed.
 
 Lemma rename_context_snoc0 :

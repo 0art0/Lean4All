@@ -572,11 +572,16 @@ Instance subst_instance_constr : UnivSubst term :=
       tProj p (subst_instance_instance u ui)
         (List.map (subst_instance_constr u) pars)
         (subst_instance_sort u s) (subst_instance_constr u c)
+  (* A definition's [dsort] is the sort of its [dtype], so it moves under a
+     universe instance along with the type: [map_def_su], not [map_def], for
+     the reason [subst_instance_decl] is [map_decl_su]. *)
   | tFix mfix idx =>
-    let mfix' := List.map (map_def (subst_instance_constr u) (subst_instance_constr u)) mfix in
+    let mfix' := List.map (map_def_su (subst_instance_sort u)
+                             (subst_instance_constr u) (subst_instance_constr u)) mfix in
     tFix mfix' idx
   | tCoFix mfix idx =>
-    let mfix' := List.map (map_def (subst_instance_constr u) (subst_instance_constr u)) mfix in
+    let mfix' := List.map (map_def_su (subst_instance_sort u)
+                             (subst_instance_constr u) (subst_instance_constr u)) mfix in
     tCoFix mfix' idx
   | tPrim p => tPrim (mapu_prim (subst_instance_universe u) (subst_instance_constr u) p)
   end.
@@ -584,6 +589,29 @@ Instance subst_instance_constr : UnivSubst term :=
 #[global]
 Instance subst_instance_annot : UnivSubst app_annot :=
   fun u => map_annot_su (subst_instance_sort u) (subst_instance_constr u).
+
+(** [map_def_su] counterparts of the [map_def] specifications of
+    [Common.BasicAst].  A universe instance moves a definition's recorded sort
+    while lifting, substitution, renaming and instantiation leave it alone, so
+    every lemma that commutes one of those with [subst_instance] now meets
+    [map_def_su] on one side of the equation and [map_def] on the other. *)
+Lemma map_def_su_eq_spec {S S' A B} (fs fs' : S -> S') (f f' g g' : A -> B)
+    (x : def S A) :
+  fs (dsort x) = fs' (dsort x) ->
+  f (dtype x) = g (dtype x) ->
+  f' (dbody x) = g' (dbody x) ->
+  map_def_su fs f f' x = map_def_su fs' g g' x.
+Proof. intros. unfold map_def_su; f_equal; auto. Qed.
+
+Lemma map_def_su_map_def {S S' A B C} (fs : S -> S') (f f' : B -> C)
+    (g g' : A -> B) (d : def S A) :
+  map_def_su fs f f' (map_def g g' d) = map_def_su fs (f ∘ g) (f' ∘ g') d.
+Proof. destruct d; reflexivity. Qed.
+
+Lemma map_def_map_def_su {S S' A B C} (fs : S -> S') (f f' : B -> C)
+    (g g' : A -> B) (d : def S A) :
+  map_def f f' (map_def_su fs g g' d) = map_def_su fs (f ∘ g) (f' ∘ g') d.
+Proof. destruct d; reflexivity. Qed.
 
 (** Tests that the term is closed over [k] universe variables *)
 Fixpoint closedu (k : nat) (t : term) : bool :=
@@ -612,10 +640,17 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
   | tProj p ui pars s c =>
       closedu_instance k ui && closedu_sort k s
       && forallb (closedu k) pars && closedu k c
+  (* A definition RECORDS the sort of its type, so that sort is one of the
+     term's universes and is tested here, exactly as the sorts of the binder
+     nodes above are.  Lifting and substitution ignore it, since a sort has no
+     de Bruijn variables, which is why [closedn] and [noccur_between] use plain
+     [test_def]. *)
   | tFix mfix idx =>
-    forallb (test_def (closedu k) (closedu k)) mfix
+    forallb (fun d => closedu_sort k d.(dsort)
+                      && test_def (closedu k) (closedu k) d) mfix
   | tCoFix mfix idx =>
-    forallb (test_def (closedu k) (closedu k)) mfix
+    forallb (fun d => closedu_sort k d.(dsort)
+                      && test_def (closedu k) (closedu k) d) mfix
   | tPrim p => test_primu (closedu_universe k) (closedu k) p
   | _ => true
   end.

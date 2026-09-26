@@ -335,12 +335,17 @@ Proof.
     autorewrite with map;
     try solve [f_equal; eauto; solve_all; eauto;
                now rw ?Up_subst_instance ?upn_subst_instance].
-  - rw IHt. f_equal.
-    * rw /inst_predicate /map_predicate /=. f_equal; solve_all;
-        now rw upn_subst_instance.
-    * red in X0; solve_all.
-      rw /inst_branch /map_branch /=.
-      f_equal; solve_all; now rw upn_subst_instance.
+  1:{ rw IHt. f_equal.
+      * rw /inst_predicate /map_predicate /=. f_equal; solve_all;
+          now rw upn_subst_instance.
+      * red in X0; solve_all.
+        rw /inst_branch /map_branch /=.
+        f_equal; solve_all; now rw upn_subst_instance. }
+  (* The two mfixpoints: a definition's sort moves under the instance and is
+     untouched by instantiation. *)
+  1-2: f_equal; solve_all;
+         rw /map_def_su /map_def /=; f_equal; auto;
+         now rw ?upn_subst_instance.
 Qed.
 
 (* A definition of a mutual block records the sort of its type, and so does the

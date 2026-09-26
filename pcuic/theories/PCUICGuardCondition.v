@@ -11,7 +11,12 @@ Definition tFixCoFix (b:FixCoFix) := match b with Fix => tFix | CoFix => tCoFix 
 
 Definition nl_mfix (mfix : mfixpoint) := map (map_def_anon nl nl) mfix.
 
-Definition subst_instance_mfix (mfix : mfixpoint) u := map (map_def (subst_instance u) (subst_instance u)) mfix.
+(* A definition's recorded sort moves under a universe instance, as it does in
+   [subst_instance_constr] at [tFix], so this is [map_def_su]: the axiom below
+   has to speak about the mfixpoint the instantiation of a [tFix] node actually
+   contains. *)
+Definition subst_instance_mfix (mfix : mfixpoint) u :=
+  map (map_def_su (subst_instance_sort u) (subst_instance u) (subst_instance u)) mfix.
 
 Definition inst_mfix (mfix : mfixpoint) σ := map (map_def (inst σ) (inst (up (List.length mfix) σ))) mfix.
 
