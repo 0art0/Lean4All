@@ -567,7 +567,7 @@ Proof.
   (* --- 13. cumul_Case ------------------------------------------ proved -- *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      hdecl hsort hret hside hbrty _ hside' _ hp hcc ihc hbrs hΓ.
+      hdecl hsort hret hside hbrty _ _ hside' _ hp hcc ihc hbrs _ hΓ.
     destruct (ihc hΓ) as [hco [hco' hind]].
     (* the scrutinee's type is the saturated NODE, so its openness IS that of
        the parameters and indices it carries *)
@@ -652,7 +652,7 @@ Proof.
      [cumul_ctx_inst] premise relates pairwise; the scrutinee's type being the
      saturated node is what gives them on the left. *)
   - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' s hdecl hlen _ hargs
-      _ ih hΓ.
+      _ ih _ hΓ.
     destruct (ih hΓ) as [hc [hc' hind]].
     assert (hargso : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args) by exact hind.
     assert (hargso' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args').
@@ -764,7 +764,7 @@ Proof.
   (* The rule now names the constructor's declaration, walks its telescope and
      states what the node's type is, since the scrutinee is a saturated node. *)
   - intros Γ pb ci mdecl idecl cdecl c u args p ps brs br indices predctx ptm
-      hdecl hui hindrel ht hrel hnthc hci hnode hret hside hbrty hnth hlen hΓ.
+      hdecl hui hindrel ht hrel hnthc hci hnode hret hside hbrty hres hnth hlen hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hctor hind].
     (* both the scrutinee and its type are saturated NODES *)
     assert (hargs : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args) by exact hctor.
@@ -791,7 +791,7 @@ Proof.
      the number of terms [iota_red 0] consumes
      ([make_projections_case_branch_length]), with no let-free restriction. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
-      hdecl hindrel helim ht hirr hret hside hbrty hnthc hnthbr cbty hconv ihconv ci_br
+      hdecl hindrel helim ht hirr hret hside hbrty hres hnthc hnthbr cbty hconv ihconv ci_br
       get_proj hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hc hind].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices))
@@ -873,7 +873,7 @@ Proof.
   (* --- 24. cumul_cofix_proj ------------------------------------ proved -- *)
   (* A projection node carries the parameters of the scrutinee's type, which the
      reduction leaves alone. *)
-  - intros Γ pb pr ui pars sp mfix idx args narg fn T hty hunf hΓ.
+  - intros Γ pb pr ui pars sp mfix idx args narg fn T hty _ hunf hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     assert (hl' := hl). cbn in hl'.
     move/andP: hl' => [] hpars hl''.
@@ -892,7 +892,8 @@ Proof.
   (* --- 26. cumul_proj ------------------------------------------ proved -- *)
   (* The scrutinee is a saturated constructor node, so the projected field is
      one of the arguments its openness hands over. *)
-  - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T hty hnth _ _ _ hΓ.
+  - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
+      hty _ hnth _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     assert (hl' := hl). cbn in hl'.
     move/andP: hl' => [] _ hargs.

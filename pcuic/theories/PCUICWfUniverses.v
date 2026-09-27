@@ -1411,7 +1411,7 @@ Section CheckerFlags.
         eapply (wf_sort_subst_instance_sort (Σ.1, ind_universes mdecl) Σ.2); eauto.
         now eapply consistent_instance_ext_wf. }
     (* a projection: every universe of the node is a premise of the rule *)
-    3:{ cbn in H3, H4. move/andP: H4 => [] hu hargs. rw hu hargs H3 //. }
+    3:{ cbn in H4, H5. move/andP: H5 => [] hu hargs. rw hu hargs H4 //. }
     (* the two fixpoints: a definition's recorded sort is one of its
        universes, and [on_def_type] types its type AT that sort *)
     3:{ clear X X1. rw /on_def_type /on_def_body in X0, X2. cbn in *.
@@ -1490,7 +1490,7 @@ Section CheckerFlags.
       by exact (weaken_lookup_on_global_env' Σ.1 _ _ wf (proj1 isdecl')).
     pose proof (clpars := wf_ctx_universes_closed ond hpars).
     pose proof (clinds := wf_ctx_universes_closed ond hinds).
-    cbn in H6. move: H6 => /andP[] hpu. rw forallb_app => /andP[] hpp hpi.
+    cbn in H10. move: H10 => /andP[] hpu. rw forallb_app => /andP[] hpp hpi.
     apply/andP; split.
     1:{ apply/and5P; split.
         - exact hpu.
@@ -1498,7 +1498,7 @@ Section CheckerFlags.
         - rw (consistent_instance_length H2).
           erewrite closedu_compare_decls; [|exact X0].
           now apply (closed_ind_predicate_context (Σ := Σ.1) isdecl).
-        - rw heq_psort. cbn in H8. rw H8 //.
+        - rw heq_psort. cbn in H6. rw H6 //.
         - have wfbrctx : All (fun cdecl =>
               closedu_ctx #|polymorphic_instance (ind_universes mdecl)|
                 (cstr_args cdecl)) (ind_ctors idecl).
@@ -1510,22 +1510,11 @@ Section CheckerFlags.
             move/wf_universes_it_mkProd_or_LetIn_inv => /andP[] clargs _.
             now apply (wf_ctx_universes_closed ond clargs). }
           rw (consistent_instance_length H2). solve_all.
-          rw /test_branch. apply/andP; split; [|exact H10].
+          rw /test_branch. apply/andP; split; [|exact H12].
           erewrite closedu_compare_decls; [|exact a0].
           rw /cstr_branch_context. apply closedu_expand_lets_ctx.
           now rw clpars a. }
-    assert (hpctx : wf_ctx_universes Σ (case_predicate_context ci mdecl idecl p)).
-    { move: H4. rw /wf_ctx_universes /app_context forallb_app => /andP[] h _.
-      exact h. }
-    cbn in H8.
-    assert (hps : wf_sortb Σ (psort p)) by (rw heq_psort; exact H8).
-    assert (hsup : wf_sortb Σ (Sort.super (psort p))).
-    { move: hps. rw /wf_sortb. to_wfu. move=> h. to_wfu. eauto with pcuic. }
-    rw /case_type wf_universes_mkApps.
-    apply/andP; split.
-    1:{ rw /case_motive. apply wf_universes_it_mkLambda_or_LetIn => //. }
-    apply wf_universes_app_spine => //.
-    apply All_app_inv; [now apply forallb_All|now constructor].
+    reflexivity.
 Qed.
 
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :

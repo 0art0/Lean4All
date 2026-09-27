@@ -574,9 +574,10 @@ Lemma typing_case_redex {Γ ci p c brs indices ps mdecl idecl} :
     mdecl idecl indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
     mdecl idecl ptm brs ->
+  Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
   Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c.
 Proof using Type.
-  intros predctx ptm hdecl hret hc hside hbrty. now eapply type_Case.
+  intros predctx ptm hdecl hret hc hside hbrty hres. now eapply type_Case.
 Qed.
 
 (* ========================================================================= *)

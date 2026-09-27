@@ -192,12 +192,13 @@ Lemma iota_rel_endpoints {Γ ci md id cd k u args p ps brs br indices} :
   Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id ptm brs ->
+  Σ ;;; Γ |- case_type predctx p indices (tConstruct ci.(ci_ind) k u args) : tSort ps ->
   nth_error brs k = Some br ->
   ept (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (iota_red ci.(ci_npar) p args br)
     (case_type predctx p indices (tConstruct ci.(ci_ind) k u args)).
 Proof using wfΣ.
-  intros predctx ptm hd hu hc hcd hi he hp hs hb hbr.
+  intros predctx ptm hd hu hc hcd hi he hp hs hb hcase hbr.
   split; [now eapply type_Case|].
   pose proof (hw := typing_wf_local hc).
   pose proof (hs0 := hs).

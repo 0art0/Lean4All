@@ -191,6 +191,8 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
                          mdecl idecl indices predctx  -> 
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                         mdecl idecl ptm brs ->
+    (* Expose the sorting of the computed result to induction principles. *)
+    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
     Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c
 
 (* [u], [args] and [s] are all read off the node, so nothing this rule speaks
@@ -212,6 +214,8 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
        premises do not provide one, and validity needs it for this typing
        rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+    (* The stored sort is coherent with the declared field annotation. *)
+    compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
     Σ ;;; Γ |- tProj p u args s c
         : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
@@ -481,7 +485,8 @@ Proof.
   (* type_Case *)
   - exact (S (Nat.max (All_local_env_size (typing_size _) _ wf_pctx)
       (Nat.max (ctx_inst_size _ typing_size ind_inst)
-        (Nat.max d2 (Nat.max d3 (branches_size typing_size brs_ty)))))).
+        (Nat.max d2 (Nat.max d3
+          (Nat.max (branches_size typing_size brs_ty) d4)))))).
   (* type_Proj: the scrutinee, the walk over the node's parameters and the sort
      of the projected type *)
   - match goal with c : ctx_inst _ _ _ _ |- _ =>
@@ -781,7 +786,35 @@ Proof.
   revert Σ Γ t T d. fix f 5.
   induction d; try destruct c0, c1; simpl;
   change (fun Γ t T (Hty : Σ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf Σ); try lia.
-  all: pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size; cbn in *; try lia.
+  all: try match goal with
+    | l : lift_typing0 _ _ |- _ =>
+        pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size; cbn in *; lia
+    end.
+  pose proof (f _ _ _ _ d4) as IHd4; cbn in *.
+  pose proof (Nat.le_max_r (branches_size (@typing_size cf) brs_ty) (typing_size d4)) as h1.
+  pose proof (Nat.le_max_r (typing_size d3)
+    (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4))) as h2.
+  pose proof (Nat.le_max_r (typing_size d2)
+    (Nat.max (typing_size d3)
+      (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4)))) as h3.
+  pose proof (Nat.le_max_r (ctx_inst_size typing (@typing_size cf) ind_inst)
+    (Nat.max (typing_size d2)
+      (Nat.max (typing_size d3)
+        (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4))))) as h4.
+  pose proof (Nat.le_max_r
+    (All_local_env_size (@typing_size cf Σ)
+      (Γ,,, case_predicate_context ci mdecl idecl p) wf_pctx)
+    (Nat.max (ctx_inst_size typing (@typing_size cf) ind_inst)
+      (Nat.max (typing_size d2)
+        (Nat.max (typing_size d3)
+          (Nat.max (branches_size (@typing_size cf) brs_ty) (typing_size d4)))))) as h5.
+  apply Nat.lt_succ_r.
+  etransitivity; [exact (Nat.lt_le_incl _ _ IHd4)|].
+  etransitivity; [exact h1|].
+  etransitivity; [exact h2|].
+  etransitivity; [exact h3|].
+  etransitivity; [exact h4|].
+  exact h5.
 Qed.
 
 Lemma wf_local_inv `{checker_flags} {Σ Γ'} (w : wf_local Σ Γ') :
@@ -980,6 +1013,8 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
         idecl.(ind_projs) = [] ->
         p.(pindices) = indices ->
         p.(psort) = ps ->
+        Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+        P Σ Γ (case_type predctx p indices c) (tSort ps) ->
         P Σ Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
@@ -994,6 +1029,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
                     (subst_instance u pdecl.(proj_type)) : tSort s ->
        P Σ Γ (subst0 (c :: List.rev args)
                 (subst_instance u pdecl.(proj_type))) (tSort s) ->
+       compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
        P Σ Γ (tProj p u args s c)
              (subst0 (c :: List.rev args)
                 (subst_instance u pdecl.(proj_type)))) ->
@@ -1290,11 +1326,12 @@ Proof.
                   +++ eapply (X14 _ _ _ t0); eauto. simpl; auto with arith.
                       lia.
               --- apply IHbrs_ty; auto. intros. apply (X14 _ _ _ Hty).
-                  simpl. clear -H1; lia.
+                  simpl; lia.
                   intros.
-                  eapply (Hwf _ Hwf0). simpl. clear -H1; lia.
+                  eapply (Hwf _ Hwf0). simpl; lia.
                   intros.
-                  eapply (Htywf _ _ _ Hty). simpl; clear -H1. lia.
+                  eapply (Htywf _ _ _ Hty). simpl; lia.
+        ++ unshelve eapply X14; simpl; eauto; lia.
 
     (* [type_Proj] now walks the node's parameters, as [type_Ind] and
        [type_Construct] walk their arguments, so that walk gets the induction
@@ -1511,6 +1548,8 @@ Lemma typing_ind_env `{cf : checker_flags} :
       idecl.(ind_projs) = [] ->
       p.(pindices) = indices ->
       p.(psort) = ps ->
+      Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+      P Σ Γ (case_type predctx p indices c) (tSort ps) ->
       P Σ Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
@@ -1525,7 +1564,8 @@ Lemma typing_ind_env `{cf : checker_flags} :
                      (subst_instance u pdecl.(proj_type)) : tSort s ->
         P Σ Γ (subst0 (c :: List.rev args)
                  (subst_instance u pdecl.(proj_type))) (tSort s) ->
-        P Σ Γ (tProj p u args s c)
+        compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+       P Σ Γ (tProj p u args s c)
               (subst0 (c :: List.rev args)
                  (subst_instance u pdecl.(proj_type)))) ->
 

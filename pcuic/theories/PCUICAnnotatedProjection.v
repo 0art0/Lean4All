@@ -190,7 +190,7 @@ Proof using All.
       by exact (conj hd (conj hpd eq_refl)).
     assert (hproj : Σ ;;; Γ |- tProj (mkProjection ind md.(ind_npars) k) u pars
       (subst_instance_sort u pd.(proj_sort)) c : subst0 (rprojs k ++ List.rev pars) A@[u]).
-    { rw -hpt. eapply type_Proj; [exact hdp|exact hc|exact hlenpars|exact hip|].
+    { rw -hpt. eapply type_Proj; [exact hdp|exact hc|exact hlenpars|exact hip| |reflexivity].
       rw hpt hsort. exact hA. }
     rw hskip. cbn [subst_instance subst_instance_context map_context_su].
     unfold rprojs at 1. cbn [record_projections].
@@ -211,14 +211,15 @@ Lemma annotated_projection_inversion {Γ p u pars s c T} :
     (#|pars| = md.(ind_npars)) ×
     ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ×
     (Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s) ×
+    compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ×
     (forall t, Σ ;;; Γ |- t : subst0 (c :: List.rev pars) pd.(proj_type)@[u] ->
       Σ ;;; Γ |- t : T).
 Proof using Type.
   clear wfΣ. intro ht. depind ht.
-  - exists mdecl, idecl, cdecl, pdecl. exact (d, (ht1, (e, (c0, (ht2, fun t h => h))))).
+  - exists mdecl, idecl, cdecl, pdecl. exact (d, (ht1, (e, (c0, (ht2, (c1, fun t h => h)))))).
   - destruct IHht1
-      as [md [id [cd [pd [hd [hc [hlen [hi [hs hr]]]]]]]]].
-    exists md, id, cd, pd. refine (hd, (hc, (hlen, (hi, (hs, _))))).
+      as [md [id [cd [pd [hd [hc [hlen [hi [hs [hcompat hr]]]]]]]]]].
+    exists md, id, cd, pd. refine (hd, (hc, (hlen, (hi, (hs, (hcompat, _)))))).
     intros t h. eapply type_Cumul; [exact (hr _ h)|exact ht2|exact c].
 Qed.
 
@@ -286,7 +287,7 @@ Proof using wfΣ.
   { rw (proj2 (proj2 hd)). destruct p; reflexivity. }
   rw ep in hs.
   destruct (annotated_subslet_head hs) as [T ht].
-  destruct (annotated_projection_inversion ht) as [md' [id' [cd' [pd' [hd' [_ [_ [_ [hpt _]]]]]]]]].
+  destruct (annotated_projection_inversion ht) as [md' [id' [cd' [pd' [hd' [_ [_ [_ [hpt [_ _]]]]]]]]]].
   destruct (annotated_projection_unique hd hd') as [-> [-> [-> ->]]]. exact hpt.
 Qed.
 
@@ -298,7 +299,7 @@ Lemma declared_projection_typing {Γ p md id cd pd u pars c} :
   Σ ;;; Γ |- tProj p u pars (subst_instance_sort u pd.(proj_sort)) c
     : subst0 (c :: List.rev pars) pd.(proj_type)@[u].
 Proof using wfΣ.
-  intros hd hc hlen hi. eapply type_Proj; [exact hd|exact hc|exact hlen|exact hi|].
+  intros hd hc hlen hi. eapply type_Proj; [exact hd|exact hc|exact hlen|exact hi| |reflexivity].
   exact (declared_projection_sorting hd hc hlen hi).
 Qed.
 

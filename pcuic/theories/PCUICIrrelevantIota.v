@@ -202,15 +202,15 @@ Proof using All.
       cbn zeta. rw projection_branch_context. split; [exact canonical_branch_wf|].
       split; [|exact hbt].
       eapply type_Cumul; [exact hv'|exact hbt|]. apply cumul_Sym. exact hbeta. }
+  pose proof (hi := case_predicate_ctx_inst (ci := ci_br) (p := projection_predicate X sProp)
+    (typing_wf_local hc) hd hside' hc).
+  pose proof (hw := typing_wf_local hm).
+  destruct (annotated_constant_application hw hi hX) as [hct hcst].
   assert (ht : Σ ;;; Γ |- tCase ci_br (projection_predicate X sProp) c
     [mk_branch bctx (tRel #|pre|)] :
     case_type predctx (projection_predicate X sProp) indices c).
   { exact (type_Case Σ Γ ci_br (projection_predicate X sProp) c _ indices sProp
-      md id hd hm hc hside' hb). }
-  pose proof (hi := case_predicate_ctx_inst (ci := ci_br) (p := projection_predicate X sProp)
-    (typing_wf_local hc) hd hside' hc).
-  pose proof (hw := typing_wf_local hm).
-  destruct (annotated_constant_application hw hi hX) as [_ hcst].
+      md id hd hm hc hside' hb hct). }
   eapply type_Cumul; [exact ht|exact hX|exact hcst].
 Qed.
 
@@ -265,6 +265,7 @@ Lemma iota_irrel_endpoints {Γ ci md id cd indices c p ps brs br s} :
   Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id ptm brs ->
+  Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
   nth_error id.(ind_ctors) 0 = Some cd -> nth_error brs 0 = Some br ->
   Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (case_type predctx p indices c) : tSort s ->
   cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
@@ -275,7 +276,7 @@ Lemma iota_irrel_endpoints {Γ ci md id cd indices c p ps brs br s} :
   ept (Σ := Σ) Γ (tCase ci p c brs) (iota_red 0 p (List.rev projs) br)
     (case_type predctx p indices c).
 Proof using wfΣ.
-  intros predctx ptm cbty hd hr hel hc hp hside hbranches hcd hbr hguardsort hguard ci_br projs.
+  intros predctx ptm cbty hd hr hel hc hp hside hbranches hcase hcd hbr hguardsort hguard ci_br projs.
   split; [now eapply type_Case|].
   destruct hbranches as [wfbrs hb].
   destruct (All2i_nth_error_r _ _ _ _ _ _ hb hbr) as [cd' [hcd' hbranch]].

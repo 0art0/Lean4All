@@ -268,6 +268,8 @@ Lemma cumul_iota_irrel_subst_instance :
     case_branch_typing (fun _ Δ' => All_local_env (lift_typing1 su_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => su_conj Δ' t T)
       Σ Γ ci p ps mdecl idecl ptm brs ->
+    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+    su_typing_pred Γ (case_type predctx p indices c) (tSort ps) ->
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
@@ -284,7 +286,7 @@ Lemma cumul_iota_irrel_subst_instance :
       (case_type predctx p indices c).
 Proof using All.
   intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
-    ht iht hirr hret ihret Hside Hbrty hnthc hnthbr cbty hconv ihconv ci_br
+    ht iht hirr hret ihret Hside Hbrty hres ihres hnthc hnthbr cbty hconv ihconv ci_br
     get_proj u univs cu.
   pose proof Hside as Hside0.
   destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst
@@ -336,6 +338,7 @@ Proof using All.
     exact (ihret _ _ cu).
   + exact (csc_su isdecl Hside cu).
   + exact (cbt_su isdecl wfp Hbrty cu).
+  + rw -egoal3. exact (ihres _ _ cu).
   + exact hnthc.
   + rw nth_error_map hnthbr //.
   + rw -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
@@ -439,7 +442,7 @@ Proof using All.
      the spine the predicate context presents, and the scrutinee's type is a
      saturated [tInd] node. *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret Hc IHc
-      Hside Hbrty u univs cu.
+      Hside Hbrty Hres IHres u univs cu.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst
                         iscof no_projs indices_eq sort_eq].
@@ -454,9 +457,11 @@ Proof using All.
     + specialize (IHc _ _ cu). cbn in IHc. rw map_app in IHc. exact IHc.
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
+    + specialize (IHres _ _ cu). rw subst_instance_case_type epctx in IHres.
+      exact IHres.
 
   (* T11. type_Proj *)
-  - intros Γ pr c ui mdecl idecl cdecl pdecl args sp isdecl hc ihc e pars_inst hs ihs
+  - intros Γ pr c ui mdecl idecl cdecl pdecl args sp isdecl hc ihc e pars_inst hs ihs hcompat
       u univs cu.
     (* the conclusion type moves by the same two rewrites as the rule's sort
        premise, which is that type *)
@@ -474,6 +479,9 @@ Proof using All.
     + pose proof (cpars := ctx_inst_su pars_inst cu).
       rw -rev_subst_instance subst_instance_two_context in cpars. exact cpars.
     + exact ihs.
+    + rw -subst_instance_univ_two.
+      eapply eq_sort_subst_instance; [|exact hcompat].
+      exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu).
 
   (* T12. type_Fix *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix u univs cu.
@@ -650,8 +658,8 @@ Proof using All.
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl hsort
-      hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
-      hp hcc ihcc hbrs u univs cu.
+      hret ihret Hside Hbrty hres ihres hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs hright ihrigh u univs cu.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst
                         iscof no_projs indices_eq sort_eq].
@@ -677,6 +685,8 @@ Proof using All.
     + rw -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
+    + specialize (ihres _ _ cu). rw subst_instance_case_type epctx in ihres.
+      exact ihres.
     + rw -epctx2 -subst_instance_app_ctx. exact (ihret' _ _ cu).
     + exact (csc_su isdecl Hside' cu).
     + exact (cbt_su isdecl wfp2 Hbrty' cu).
@@ -705,10 +715,12 @@ Proof using All.
       specialize (hbod.2 _ _ cu) as h.
       rw subst_instance_app_ctx inst_case_branch_context_subst_instance in h.
       exact h.
+    + specialize (ihrigh _ _ cu). cbn in ihrigh.
+      rw subst_instance_case_type epctx in ihrigh. exact ihrigh.
 
   (* C14. cumul_Proj *)
   - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
-      hpars cc icc u univs cu.
+      hpars cc icc hcompat u univs cu.
     specialize (ihps _ _ cu). cbn in ihps.
     rw subst_instance_subst in ihps. cbn in ihps.
     rw subst_instance_rev subst_instance_two in ihps.
@@ -721,6 +733,9 @@ Proof using All.
       rw -rev_subst_instance subst_instance_two_context in cpars. exact cpars.
     + (* the scrutinee's type is a saturated [tInd] node *)
       specialize (icc _ _ cu). now cbn in icc.
+    + rw -subst_instance_univ_two.
+      eapply eq_sort_subst_instance; [|exact hcompat].
+      exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu).
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -859,7 +874,7 @@ Proof using All.
   (* C20. cumul_iota_rel *)
   - intros Γ pb ci mdecl idecl cdecl cnum ui args p ps brs br indices predctx ptm
       isdecl hui hindrel ht iht hrel hnthc args_inst hnodety hret ihret Hside Hbrty
-      hnth hlen u univs cu.
+      hres ihres hnth hlen u univs cu.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst
                         iscof no_projs indices_eq sort_eq].
@@ -893,6 +908,8 @@ Proof using All.
     + rw -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
     + exact (csc_su isdecl Hside cu).
     + exact (cbt_su isdecl wfp Hbrty cu).
+    + specialize (ihres _ _ cu). rw subst_instance_case_type epctx in ihres.
+      exact ihres.
     + rw nth_error_map hnth //.
     + cbn. now len.
 
@@ -949,7 +966,8 @@ Proof using All.
   (* C24. cumul_cofix_proj *)
   (* the projected node carries its own instance, parameters and sort, so name
      them apart from the instance [u] being substituted *)
-  - intros Γ pb pr pu ppars psp mfix idx args narg fn T ht iht hunf u univs cu.
+  - intros Γ pb pr pu ppars psp mfix idx args narg fn T ht iht hred ihred hunf
+      u univs cu.
     unfold unfold_cofix in hunf.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
@@ -960,6 +978,10 @@ Proof using All.
       cbn [subst_instance subst_instance_constr] in iht.
       rw subst_instance_mkApps in iht.
       cbn [subst_instance subst_instance_constr] in iht. exact iht.
+    + specialize (ihred _ _ cu).
+      cbn [subst_instance subst_instance_constr] in ihred.
+      rw subst_instance_mkApps in ihred.
+      cbn [subst_instance subst_instance_constr] in ihred. exact ihred.
     + unfold unfold_cofix. rw nth_error_map E.
       cbn [option_map map_def_su rarg dbody].
       now rw subst_instance_subst cofix_subst_instance_subst.
@@ -972,10 +994,11 @@ Proof using All.
   (* C26. cumul_proj.  The projection node records the instance, the parameters
      and the field's sort, and the scrutinee is a constructor NODE, so the
      rule's walk and its equation move with the instance. *)
-  - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T ht iht hnth
+  - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T ht iht harg iharg hnth
       isdecl args_inst hnodety u univs cu.
     cbn. eapply cumul_proj.
     + specialize (iht _ _ cu). now cbn in iht.
+    + specialize (iharg _ _ cu). now cbn in iharg.
     + rw nth_error_map hnth //.
     + exact isdecl.
     + pose proof (cargs := ctx_inst_su args_inst cu).

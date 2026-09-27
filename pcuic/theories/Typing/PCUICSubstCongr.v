@@ -581,7 +581,7 @@ Proof using All.
 
   (** Align the two presentations of case predicate contexts. *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret
-      Hc IHc Hside Hbrty Γ' Δ Δ' σ σ' h.
+      Hc IHc Hside Hbrty Hres IHres Γ' Δ Δ' σ σ' h.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     pose proof Hbrty as Hbrty0. destruct Hbrty0 as [wfbrs Hbrs].
@@ -675,6 +675,8 @@ Proof using All.
       rw /predctx case_predicate_context_length //.
     + exact (csc_inst isdecl (csc_to_inst Hside) (cs_wf h) (cs_left h)).
     + exact (cbt_inst isdecl wfp (cbt_to_inst Hbrty) (cs_wf h) (cs_left h)).
+    + rw -/predctx -(inst_case_type (ci := ci) σ isdecl wfp).
+      exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) Hres).
     + (* the mirror of the return type judgement, at [σ'] *)
       rw -epctx'.
       cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ').
@@ -704,11 +706,25 @@ Proof using All.
     + specialize (IHc _ _ _ _ _ h).
       rw /= map_app in IHc. exact IHc.
     + exact hbtys.
+    + assert (Hcase : Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c).
+      { eapply type_Case.
+        - exact isdecl.
+        - exact Hpret.
+        - exact Hc.
+        - exact (csc_strip_inst (csc_to_inst Hside)).
+        - exact (cbt_strip_inst (cbt_to_inst Hbrty)).
+        - exact Hres. }
+      rw -/predctx -(inst_case_type (ci := ci) σ isdecl wfp).
+      eapply type_Cumul with
+        (A := (case_type predctx p indices c).[σ']) (s := ps).
+      * exact (cs_prime h Hcase).
+      * exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) Hres).
+      * exact (cumul_Sym typing Σ Δ Conv _ _ _ (IHres _ _ _ _ _ h)).
 
   (* T11. type_Proj.  The conclusion type commutes with either substitution
      because the declaration's projection type is closed; the rule's own sort
      premise is transported by the same equation. *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
       Γ' Δ Δ' σ σ' h.
     pose proof (isdecl' := isdecl).
     pose proof (isdecl0 := isdecl).
@@ -738,6 +754,7 @@ Proof using All.
       intros t T Ht. exact (Ht.2 _ _ _ _ _ h).
     + specialize (ihc _ _ _ _ _ h). cbn in ihc.
       exact ihc.
+    + exact hcompat.
 
   (* T12. type_Fix.  [cumul_Fix] types both mfixpoints in [Δ]; the primed
      premises are established at [Δ'] by ordinary substitution and moved over

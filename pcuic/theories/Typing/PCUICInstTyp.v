@@ -594,6 +594,8 @@ Lemma cumul_iota_irrel_inst :
     case_branch_typing (fun _ Δ' => All_local_env (lift_typing1 inst_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => inst_conj Δ' t T)
       Σ Γ ci p ps mdecl idecl ptm brs ->
+    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+    inst_typing_pred Γ (case_type predctx p indices c) (tSort ps) ->
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
@@ -610,7 +612,7 @@ Lemma cumul_iota_irrel_inst :
       (case_type predctx p indices c).
 Proof.
   intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
-    ht iht hirr hret ihret Hside Hbrty hnthc hnthbr cbty hconv ihconv ci_br
+    ht iht hirr hret ihret Hside Hbrty hres ihres hnthc hnthbr cbty hconv ihconv ci_br
     get_proj Δ σ hΔ hσ hΓ.
   pose proof Hside as Hside0.
   destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -719,6 +721,7 @@ Proof.
     rw /predctx case_predicate_context_length //.
   + exact (csc_inst isdecl Hside hΔ hσ).
   + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+  + rw -egoal3. exact (ihres _ _ hΔ hσ).
   + exact hnthc.
   + rw nth_error_map hnthbr //.
   + rw -/ptm' -/cbty' ecbty. cbn [map_pair fst snd].
@@ -836,7 +839,7 @@ Proof.
 
   (* T10. type_Case *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret Hc IHc
-      Hside Hbrty Δ σ hΔ hσ.
+      Hside Hbrty Hres IHres Δ σ hΔ hσ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     unfold ptm in *. unfold predctx in *. clear ptm predctx.
@@ -861,9 +864,11 @@ Proof.
     + specialize (IHc _ _ hΔ hσ). rw /= map_app in IHc. exact IHc.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+    + rw -/predctx -(inst_case_type (ci := ci) σ isdecl wfp).
+      exact (IHres _ _ hΔ hσ).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
       Δ σ hΔ hσ.
     pose proof (isdecl0 := isdecl).
     (* the conclusion type commutes with the substitution; the rule's sort
@@ -894,6 +899,7 @@ Proof.
                            eq_refl (inst_telescope_cons σ)
                            (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
       * specialize (ihs _ _ hΔ hσ). cbn in ihs. rw e0 in ihs. exact ihs.
+      * exact hcompat.
     + exact (eq_sym e0).
 
   (* T12. type_Fix *)
@@ -1090,8 +1096,8 @@ Proof.
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl hsort
-      hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
-      hp hcc ihcc hbrs Δ σ hΔ hσ hΓ.
+      hret ihret Hside Hbrty hres ihres hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs hright ihrigh Δ σ hΔ hσ hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     pose proof Hside' as Hside0'.
@@ -1157,6 +1163,8 @@ Proof.
       rw /predctx case_predicate_context_length //.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+    + rw -/predctx -(inst_case_type (ci := ci) σ isdecl wfp).
+      exact (ihres _ _ hΔ hσ).
     + (* the [p'] mirror of the return type judgement *)
       rw -epctx2.
       cbn. rw inst_up_Upn. relativize (⇑^#|p'.(pcontext)| σ).
@@ -1201,10 +1209,13 @@ Proof.
     + specialize (ihcc _ _ hΔ hσ hΓ). rw /= map_app in ihcc. exact ihcc.
     + (* cumul_branches *)
       exact (cumul_branches_inst Allbr hbrs hΔ hσ).
+    + specialize (ihrigh _ _ hΔ hσ). cbn in ihrigh.
+      rw (inst_case_type (ci := ci) σ isdecl wfp) in ihrigh.
+      exact ihrigh.
 
   (* C14. cumul_Proj *)
   - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
-      hargs cc icc Δ σ hΔ hσ hΓ.
+      hargs cc icc hcompat Δ σ hΔ hσ hΓ.
     cbn.
     assert (e : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]
               = subst0 (c.[σ] :: List.rev (map (inst σ) args)) (proj_type pdecl)@[u]).
@@ -1406,7 +1417,7 @@ Proof.
 
   (* C20. cumul_iota_rel *)
   - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
-      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
+      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hres ihres hnth hlen
       Δ σ hΔ hσ hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -1471,6 +1482,9 @@ Proof.
       rw /predctx case_predicate_context_length //.
     + exact (csc_inst isdecl Hside hΔ hσ).
     + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+    + specialize (ihres _ _ hΔ hσ).
+      rw /predctx (inst_case_type (ci := ci) σ isdecl wfp) in ihres.
+      exact ihres.
     + rw nth_error_map hnth //.
     + cbn. len.
 
@@ -1501,10 +1515,12 @@ Proof.
     + now eapply inst_unfold_cofix.
 
   (* C24. cumul_cofix_proj *)
-  - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hunf Δ σ hΔ hσ hΓ.
+  - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hred ihred hunf
+      Δ σ hΔ hσ hΓ.
     rw /= !inst_mkApps /=.
     eapply cumul_cofix_proj.
     + specialize (iht _ _ hΔ hσ). cbn in iht. now rw inst_mkApps in iht.
+    + specialize (ihred _ _ hΔ hσ). cbn in ihred. now rw inst_mkApps in ihred.
     + now eapply inst_unfold_cofix.
 
   (* C25. cumul_delta *)
@@ -1521,13 +1537,14 @@ Proof.
   (* C26. cumul_proj.  As at [cumul_iota_rel]: the scrutinee is a constructor
      NODE, the walk over its arguments is a premise, and so is the equation that
      the node's declared type is the type the projection reads. *)
-  - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht hnth
+  - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht harg iharg hnth
       declp ctxi enode Δ σ hΔ hσ hΓ.
     assert (hlentel : #|args| = context_assumptions
                                   (cstr_telescope pr.(proj_ind) mdecl cdecl u)).
     { rw (ctx_inst_length ctxi). now rw context_assumptions_rev. }
     cbn. eapply cumul_proj.
     + specialize (iht _ _ hΔ hσ). cbn in iht. exact iht.
+    + exact (iharg _ _ hΔ hσ).
     + rw nth_error_map hnth //.
     + exact declp.
     + revert ctxi.

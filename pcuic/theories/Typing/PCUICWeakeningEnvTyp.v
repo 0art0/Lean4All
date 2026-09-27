@@ -722,7 +722,7 @@ Proof.
   - eapply type_Const; eauto with wk.
   - eapply type_Ind; eauto with wk.
   - eapply type_Construct; eauto with wk.
-  - eapply type_Case; eauto with wk.
+  - eapply type_Case; eauto 8 with wk.
   - eapply type_Proj; eauto with wk.
   - eapply type_Fix; eauto with wk.
   - eapply type_CoFix; eauto with wk.
@@ -991,4 +991,3 @@ End ArityWeakening.
 
 #[export]
 Hint Resolve weaken_wf_local | 100 : pcuic.
-

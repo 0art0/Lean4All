@@ -270,29 +270,16 @@ Proof.
       rw case_predicate_context_length_indices // in clret.
       { now rw ind_predicate_context_length. }
     + clear H9. solve_all. unfold test_branch_k. clear H7. solve_all.
-      * rw (closedn_ctx_alpha a1).
+      * rw (closedn_ctx_alpha a2).
         unshelve eapply closed_cstr_branch_context_gen in X0; tea. exact ci.
         rw (wf_predicate_length_pars H1).
         now rw (declared_minductive_ind_npars isdecl).
-      * rw (All2_length a1).
-        len in H9.
+      * rw (All2_length a2).
+        len in H14.
         (*unfold case_branch_context_gen in H8. simpl in H9.
         rewrite case_branch_type_fst in H8. *)
-        rw case_branch_context_length_args in H9 => //.
+        rw case_branch_context_length_args in H14 => //.
         now rw cstr_branch_context_length.
-    (* the motive's application is a COMPUTED spine, so its annotations are
-       closed exactly when the predicate context, the type it ends at and the
-       arguments are: that is [closedn_app_spine]. *)
-    + rw closedn_mkApps; auto.
-      rw closedn_it_mkLambda_or_LetIn //.
-      rw closedn_ctx_app in H4.
-      now move/andP: H4 => [].
-      now rw Nat.add_comm.
-      eapply closedn_app_spine.
-      * rw closedn_ctx_app in H4. now move/andP: H4 => [].
-      * reflexivity.
-      * rw forallb_app /=. now rw clinds clc.
-
   (* [type_Proj]'s case is closed by the [try solve [intuition auto]] above:
      the rule carries the typing of its conclusion type, so the induction
      hypothesis at that premise IS the closedness this case needs. *)

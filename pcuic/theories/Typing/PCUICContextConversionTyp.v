@@ -444,7 +444,7 @@ Proof using wfΣ.
 
   (* T10. type_Case *)
   - intros Γ ci p c brs indices ps mdecl idecl predctx ptm isdecl Hpret IHpret
-      Hc IHc Hside Hbrty Γ' h w.
+      Hc IHc Hside Hbrty Hres IHres Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     destruct (wfl_cc wfpctx h w) as [wp' hp'].
@@ -454,12 +454,13 @@ Proof using wfΣ.
     + exact (IHc _ h w).
     + exact (csc_cc Hside h w).
     + exact (cbt_cc Hbrty h w).
+    + exact (IHres _ h w).
 
   (* T11. type_Proj.  The node's parameters are walked, as at T8 and T9. *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
       Γ' h w.
     exact (type_Proj Σ Γ' pr c u mdecl idecl cdecl pdecl args sp isdecl
-             (ihc _ h w) e (ctx_inst_cc hpars h w) (ihs _ h w)).
+             (ihc _ h w) e (ctx_inst_cc hpars h w) (ihs _ h w) hcompat).
 
   (* T12. type_Fix *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix Γ' h w.
@@ -581,8 +582,8 @@ Proof using wfΣ.
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      isdecl hsort hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
-      hp hcc ihcc hbrs Γ' h w.
+      isdecl hsort hret ihret Hside Hbrty hres ihres hret' ihret' Hside' Hbrty'
+      hp hcc ihcc hbrs hright ihrigh Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     pose proof Hside' as Hside0'.
@@ -608,6 +609,7 @@ Proof using wfΣ.
     + exact (ihret _ hp' wp').
     + exact (csc_cc Hside h w).
     + exact (cbt_cc Hbrty h w).
+    + exact (ihres _ h w).
     (* the three [p'] mirrors, transported the same way as their unprimed
        counterparts, plus the mirror scrutinee comparison *)
     + exact (ihret' _ hp2 wp2).
@@ -617,14 +619,15 @@ Proof using wfΣ.
       rw -hpeq. exact wfpctx.
     + exact (ihcc _ h w).
     + exact (cumul_branches_cc Allbr hbrs h w).
+    + exact (ihrigh _ h w).
 
   (* C14. cumul_Proj: the node's parameters are compared along the declared
      parameters *)
   - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
-      hargs cc icc Γ' h w.
+      hargs cc icc hcompat Γ' h w.
     eapply cumul_Proj;
       [exact isdecl|exact hlen|exact (ihps _ h w)
-      |exact (cumul_ctx_inst_cc hargs h w)|exact (icc _ h w)].
+      |exact (cumul_ctx_inst_cc hargs h w)|exact (icc _ h w)|exact hcompat].
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -702,7 +705,7 @@ Proof using wfΣ.
   (* C20. cumul_iota_rel: the scrutinee is a constructor NODE, so the rule
      carries the walk over its arguments and the equation pinning its type *)
   - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
-      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
+      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hres ihres hnth hlen
       Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -719,13 +722,14 @@ Proof using wfΣ.
     + exact (ihret _ hp' wp').
     + exact (csc_cc Hside h w).
     + exact (cbt_cc Hbrty h w).
+    + exact (ihres _ h w).
     + exact hnth.
     + exact hlen.
 
   (* The projection terms stay fixed under context conversion. Recover the
      unique branch's context at index zero using [All2i_nth_error]. *)
   - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim
-      hc ihc hirr hret ihret Hside Hbrty hcd hbr cbty hlift ihlift
+      hc ihc hirr hret ihret Hside Hbrty hres ihres hcd hbr cbty hlift ihlift
       ci_br get_proj Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -745,6 +749,7 @@ Proof using wfΣ.
     + exact (ihret _ hp' wp').
     + exact (csc_cc Hside h w).
     + exact (cbt_cc Hbrty h w).
+    + exact (ihres _ h w).
     + exact hcd.
     + exact hbr.
     + exact (ihlift _ hc' wc').
@@ -766,18 +771,18 @@ Proof using wfΣ.
       [exact (iht _ h w)|exact (ihred _ h w)|exact hunf].
 
   (* C24. cumul_cofix_proj *)
-  - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hunf Γ' h w.
-    eapply cumul_cofix_proj; [exact (iht _ h w)|exact hunf].
+  - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hred ihred hunf Γ' h w.
+    eapply cumul_cofix_proj; [exact (iht _ h w)|exact (ihred _ h w)|exact hunf].
 
   (* C25. cumul_delta *)
   - intros Γ pb c decl body isdecl u ht iht hbody Γ' h w.
     eapply cumul_delta; [exact isdecl|exact (iht _ h w)|exact hbody].
 
   (* C26. cumul_proj: as at [cumul_iota_rel] *)
-  - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht hnth
+  - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht harg iharg hnth
       declp ctxi enode Γ' h w.
     eapply cumul_proj;
-      [exact (iht _ h w)|exact hnth|exact declp
+      [exact (iht _ h w)|exact (iharg _ h w)|exact hnth|exact declp
       |exact (ctx_inst_cc ctxi h w)|exact enode].
 
   (* C27. cumul_PI *)

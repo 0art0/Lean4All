@@ -73,6 +73,8 @@ theories/PCUICIrrelevantIota.v
 theories/PCUICAnnotatedValidity.v
 theories/PCUICAnnotatedSmash.v
 theories/PCUICAnnotatedProjection.v
+theories/PCUICProjectionConversion.v
+theories/PCUICAnnotatedCumulTyping.v
 theories/PCUICCaseInstantiation.v
 theories/PCUICReduction.v
 theories/PCUICValidity.v
