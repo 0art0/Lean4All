@@ -68,6 +68,8 @@ theories/PCUICAnnotatedSpine.v
 theories/PCUICAnnotatedBeta.v
 theories/PCUICBranchInstantiation.v
 theories/PCUICIrrelevantFields.v
+theories/PCUICProofSubstitution.v
+theories/PCUICIrrelevantIota.v
 theories/PCUICAnnotatedValidity.v
 theories/PCUICCaseInstantiation.v
 theories/PCUICReduction.v

@@ -141,6 +141,57 @@ Lemma annotated_let_body {Γ na sd b A t T U} :
   (Σ ;;; Γ ,, vdef na sd b A |- t : T).
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
+Lemma annotated_app_head {Γ na sA sB A B f a U} :
+  Σ ;;; Γ |- tApp na sA sB A B f a : U ->
+  Σ ;;; Γ |- f : tProd na sA sB A B.
+Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
+
+Lemma annotated_app_argument {Γ na sA sB A B f a U} :
+  Σ ;;; Γ |- tApp na sA sB A B f a : U -> Σ ;;; Γ |- a : A.
+Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
+
+Lemma annotated_mkApps_head {Γ args f T} :
+  Σ ;;; Γ |- mkApps f args : T -> ∑ U, Σ ;;; Γ |- f : U.
+Proof using Type.
+  induction args as [|a args ih] in f, T |- *; intro ht.
+  - now exists T.
+  - cbn in ht. destruct (ih _ _ ht) as [U hU].
+    eexists. exact (annotated_app_head hU).
+Qed.
+
+(** The annotations also let us recover the telescope walk from a typed
+    application. This avoids an injectivity argument for the head's type. *)
+Lemma ctx_inst_of_app_spine_tel {Γ tel} :
+  forall σ args f s T U,
+  #|args| = context_assumptions tel ->
+  Σ ;;; Γ |- mkApps f (app_spine_tel tel s T σ args) : U ->
+  ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel).
+Proof using Type.
+  induction tel as [|[na [b|] A sd] tel ih]; intros σ args f s T U hlen ht.
+  - destruct args; [constructor|discriminate hlen].
+  - rw subst_telescope_cons. cbn in hlen |- *. constructor.
+    rw -(subst_app_telescope [subst0 σ b] σ 0 tel).
+    eapply ih; [exact hlen|exact ht].
+  - destruct args as [|a args]; [discriminate hlen|].
+    cbn in ht, hlen. rw subst_telescope_cons. cbn.
+    constructor.
+    + destruct (annotated_mkApps_head ht) as [V hV].
+      exact (annotated_app_argument hV).
+    + rw -(subst_app_telescope [a] σ 0 tel).
+      eapply ih; [lia|exact ht].
+Qed.
+
+Lemma ctx_inst_of_app_spine {Γ Δ args f s T U} :
+  #|args| = context_assumptions Δ ->
+  Σ ;;; Γ |- mkApps f (app_spine Δ s T args) : U ->
+  ctx_inst (typing Σ) Γ args (List.rev Δ).
+Proof using Type.
+  intros hlen ht.
+  pose proof (h := ctx_inst_of_app_spine_tel (Γ := Γ) (tel := List.rev Δ) [] args f s T U).
+  rw subst_telescope_empty context_assumptions_rev in h.
+  exact (h hlen ht).
+Qed.
+
 Lemma type_app_spine_tel Γ tel :
   forall s T σ args f U,
   ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel) ->

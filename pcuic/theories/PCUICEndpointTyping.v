@@ -16,8 +16,9 @@
     dependent argument walks, including lets and differing universe instances.
 
     Remaining cases: case and projection congruence,
-    both iota reductions, cofixpoint unfolding under a projection, and projection
-    reduction. [cumul_typing] is not yet stated: those cases must be discharged
+    cofixpoint unfolding under a projection, and projection reduction.
+    The iota cases are proved in [PCUICBranchInstantiation] and
+    [PCUICIrrelevantIota]. [cumul_typing] is not yet stated: those cases must be discharged
     before the induction can be closed.
 
     Temporary arities forbid elimination ([PCUICUnfinishedInductives]).
