@@ -115,7 +115,7 @@
 | [PCUICRedTypeIrrelevance] | Types and names in the context are irrelevant for reduction, only the bodies of definitions are used
 
 
-[PCUICReduction]: ./PCUICReduction.v
+[PCUICReduction]: ./Legacy/PCUICReduction.v
 [PCUICContextReduction]: ./PCUICContextReduction.v
 [PCUICParallelReduction]: ./PCUICParallelReduction.v
 [PCUICParallelReductionConfluence]: ./PCUICParallelReductionConfluence.v
@@ -212,7 +212,7 @@
 [PCUICContexts]: ./PCUICContexts.v
 [PCUICArities]: ./PCUICArities.v
 [PCUICInductives]: ./PCUICInductives.v
-[PCUICValidity]: ./PCUICValidity.v
+[PCUICValidity]: ./Legacy/PCUICValidity.v
 [PCUICInductiveInversion]: ./PCUICInductiveInversion.v
 [PCUICAlpha]: ./PCUICAlpha.v
 [PCUICSR]: ./PCUICSR.v
@@ -270,34 +270,34 @@
 | [PCUICSafelemmas] | Lemma-base for the safe checker                         |
 | [PCUICConvCumInversion] | Definition of the relation used as specification by the safe conversion function
 
-[PCUICNormal]: ./Conversion/PCUICNormal.v
-[PCUICNormalForms]: ./Conversion/PCUICNormalForms.v
-[PCUICNormalFormEquality]: ./Conversion/PCUICNormalFormEquality.v
-[PCUICNormalReduction]: ./Conversion/PCUICNormalReduction.v
-[PCUICNormalSound]: ./Conversion/PCUICNormalSound.v
-[PCUICNormalHeadSound]: ./Conversion/PCUICNormalHeadSound.v
-[PCUICNormalInjectivity]: ./Conversion/PCUICNormalInjectivity.v
-[PCUICNormalCaseRelevance]: ./Conversion/PCUICNormalCaseRelevance.v
-[PCUICNormalRelevance]: ./Conversion/PCUICNormalRelevance.v
-[PCUICWeakHead]: ./Conversion/PCUICWeakHead.v
-[PCUICConvCheck]: ./Conversion/PCUICConvCheck.v
-[PCUICConvCheckProps]: ./Conversion/PCUICConvCheckProps.v
-[PCUICConvCheckSound]: ./Conversion/PCUICConvCheckSound.v
-[PCUICConvCheckSubst]: ./Conversion/PCUICConvCheckSubst.v
-[PCUICFixContext]: ./Conversion/PCUICFixContext.v
-[PCUICConvStatements]: ./Conversion/PCUICConvStatements.v
-[PCUICValueShape]: ./Conversion/PCUICValueShape.v
-[PCUICWhnfTypeShape]: ./Conversion/PCUICWhnfTypeShape.v
-[PCUICAlgoConv]: ./Conversion/PCUICAlgoConv.v
-[PCUICAlgoConvSound]: ./Conversion/PCUICAlgoConvSound.v
-[PCUICAlgoConvRecord]: ./Conversion/PCUICAlgoConvRecord.v
-[PCUICAlgoConvBeta]: ./Conversion/PCUICAlgoConvBeta.v
-[PCUICAlgoConvReduction]: ./Conversion/PCUICAlgoConvReduction.v
-[PCUICAlgoConvInjectivity]: ./Conversion/PCUICAlgoConvInjectivity.v
-[PCUICAlgoConvCase]: ./Conversion/PCUICAlgoConvCase.v
-[PCUICAlgoConvComplete]: ./Conversion/PCUICAlgoConvComplete.v
-[PCUICAlgoConvSpineTests]: ./Conversion/PCUICAlgoConvSpineTests.v
-[PCUICDeepNormalize]: ./Conversion/PCUICDeepNormalize.v
+[PCUICNormal]: ./Legacy/Conversion/PCUICNormal.v
+[PCUICNormalForms]: ./Legacy/Conversion/PCUICNormalForms.v
+[PCUICNormalFormEquality]: ./Legacy/Conversion/PCUICNormalFormEquality.v
+[PCUICNormalReduction]: ./Legacy/Conversion/PCUICNormalReduction.v
+[PCUICNormalSound]: ./Legacy/Conversion/PCUICNormalSound.v
+[PCUICNormalHeadSound]: ./Legacy/Conversion/PCUICNormalHeadSound.v
+[PCUICNormalInjectivity]: ./Legacy/Conversion/PCUICNormalInjectivity.v
+[PCUICNormalCaseRelevance]: ./Legacy/Conversion/PCUICNormalCaseRelevance.v
+[PCUICNormalRelevance]: ./Legacy/Conversion/PCUICNormalRelevance.v
+[PCUICWeakHead]: ./Legacy/Conversion/PCUICWeakHead.v
+[PCUICConvCheck]: ./Legacy/Conversion/PCUICConvCheck.v
+[PCUICConvCheckProps]: ./Legacy/Conversion/PCUICConvCheckProps.v
+[PCUICConvCheckSound]: ./Legacy/Conversion/PCUICConvCheckSound.v
+[PCUICConvCheckSubst]: ./Legacy/Conversion/PCUICConvCheckSubst.v
+[PCUICFixContext]: ./Legacy/Conversion/PCUICFixContext.v
+[PCUICConvStatements]: ./Legacy/Conversion/PCUICConvStatements.v
+[PCUICValueShape]: ./Legacy/Conversion/PCUICValueShape.v
+[PCUICWhnfTypeShape]: ./Legacy/Conversion/PCUICWhnfTypeShape.v
+[PCUICAlgoConv]: ./Legacy/Conversion/PCUICAlgoConv.v
+[PCUICAlgoConvSound]: ./Legacy/Conversion/PCUICAlgoConvSound.v
+[PCUICAlgoConvRecord]: ./Legacy/Conversion/PCUICAlgoConvRecord.v
+[PCUICAlgoConvBeta]: ./Legacy/Conversion/PCUICAlgoConvBeta.v
+[PCUICAlgoConvReduction]: ./Legacy/Conversion/PCUICAlgoConvReduction.v
+[PCUICAlgoConvInjectivity]: ./Legacy/Conversion/PCUICAlgoConvInjectivity.v
+[PCUICAlgoConvCase]: ./Legacy/Conversion/PCUICAlgoConvCase.v
+[PCUICAlgoConvComplete]: ./Legacy/Conversion/PCUICAlgoConvComplete.v
+[PCUICAlgoConvSpineTests]: ./Legacy/Conversion/PCUICAlgoConvSpineTests.v
+[PCUICDeepNormalize]: ./Legacy/Conversion/PCUICDeepNormalize.v
 [PCUICSafelemmas]: ./PCUICSafelemmas.v
 [PCUICConvCumInversion]: ./PCUICConvCumInversion.v
 

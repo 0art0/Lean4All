@@ -4,9 +4,3 @@
 -R ../pcuic/theories MetaRocq.PCUIC
 
 theories/PCUICErrors.v
-theories/PCUICWfEnv.v
-theories/PCUICConversionFragment.v
-theories/PCUICConversionDecision.v
-theories/PCUICCheckInferredType.v
-theories/PCUICConversionDecisionTests.v
-theories/PCUICSafeChecker.v

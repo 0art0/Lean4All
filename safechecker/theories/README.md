@@ -6,13 +6,13 @@ See [the implementation plan](../../PLAN.md) for the remaining work.
 
 | File | Implemented component |
 | --- | --- |
-| [PCUICConversionFragment.v](PCUICConversionFragment.v) | Boolean validation of the inductive and constructor telescope restrictions, with acceptance and rejection proofs. |
-| [PCUICConversionDecision.v](PCUICConversionDecision.v) | Certified conversion verdicts from normalization witnesses; a wrapper checks the declaration restrictions first. |
-| [PCUICCheckInferredType.v](PCUICCheckInferredType.v) | Checking an expected type after inference, with a typing certificate on acceptance and a refutation of typing on rejection. |
-| [PCUICConversionDecisionTests.v](PCUICConversionDecisionTests.v) | Proof-erasure, proposition-separation and rejection regression proofs. |
-| [PCUICWfEnv.v](PCUICWfEnv.v) | Abstract environment API, including certified boolean universe and guard operations. |
+| [PCUICConversionFragment.v](Legacy/PCUICConversionFragment.v) | Boolean validation of the inductive and constructor telescope restrictions, with acceptance and rejection proofs. |
+| [PCUICConversionDecision.v](Legacy/PCUICConversionDecision.v) | Certified conversion verdicts from normalization witnesses; a wrapper checks the declaration restrictions first. |
+| [PCUICCheckInferredType.v](Legacy/PCUICCheckInferredType.v) | Checking an expected type after inference, with a typing certificate on acceptance and a refutation of typing on rejection. |
+| [PCUICConversionDecisionTests.v](Legacy/PCUICConversionDecisionTests.v) | Proof-erasure, proposition-separation and rejection regression proofs. |
+| [PCUICWfEnv.v](Legacy/PCUICWfEnv.v) | Abstract environment API, including certified boolean universe and guard operations. |
 | [PCUICErrors.v](PCUICErrors.v) | Error and result types. |
-| [PCUICSafeChecker.v](PCUICSafeChecker.v) | The existing checker interface, still using legacy normalization. |
+| [PCUICSafeChecker.v](Legacy/PCUICSafeChecker.v) | The existing checker interface, still using legacy normalization. |
 
 The finite comparison functions compute from the supplied normal forms. Their
 correctness uses well-formedness, `DeepNormalizationIn` and the checked telescope
