@@ -66,28 +66,28 @@ Inductive ConversionError :=
     (Γ' : context) (p' : projection) (c' : term)
 
 | CannotUnfoldFix
-    (Γ : context) (mfix : mfixpoint term) (idx : nat)
-    (Γ' : context) (mfix' : mfixpoint term) (idx' : nat)
+    (Γ : context) (mfix : mfixpoint) (idx : nat)
+    (Γ' : context) (mfix' : mfixpoint) (idx' : nat)
 
 | FixRargMismatch (idx : nat)
-    (Γ : context) (u : def term) (mfix1 mfix2 : mfixpoint term)
-    (Γ' : context) (v : def term) (mfix1' mfix2' : mfixpoint term)
+    (Γ : context) (u : def sort term) (mfix1 mfix2 : mfixpoint)
+    (Γ' : context) (v : def sort term) (mfix1' mfix2' : mfixpoint)
 
 | FixMfixMismatch (idx : nat)
-    (Γ : context) (mfix : mfixpoint term)
-    (Γ' : context) (mfix' : mfixpoint term)
+    (Γ : context) (mfix : mfixpoint)
+    (Γ' : context) (mfix' : mfixpoint)
 
 | DistinctCoFix
-    (Γ : context) (mfix : mfixpoint term) (idx : nat)
-    (Γ' : context) (mfix' : mfixpoint term) (idx' : nat)
+    (Γ : context) (mfix : mfixpoint) (idx : nat)
+    (Γ' : context) (mfix' : mfixpoint) (idx' : nat)
 
 | CoFixRargMismatch (idx : nat)
-    (Γ : context) (u : def term) (mfix1 mfix2 : mfixpoint term)
-    (Γ' : context) (v : def term) (mfix1' mfix2' : mfixpoint term)
+    (Γ : context) (u : def sort term) (mfix1 mfix2 : mfixpoint)
+    (Γ' : context) (v : def sort term) (mfix1' mfix2' : mfixpoint)
 
 | CoFixMfixMismatch (idx : nat)
-    (Γ : context) (mfix : mfixpoint term)
-    (Γ' : context) (mfix' : mfixpoint term)
+    (Γ : context) (mfix : mfixpoint)
+    (Γ' : context) (mfix' : mfixpoint)
 
 | DistinctPrimTags
   (Γ : context) (p : prim_val)
@@ -155,7 +155,7 @@ Inductive type_error :=
 | NotAProduct (t t' : term)
 | NotAnInductive (t : term)
 | NotAnArity (t : term)
-| IllFormedFix (m : mfixpoint term) (i : nat)
+| IllFormedFix (m : mfixpoint) (i : nat)
 | UnsatisfiedConstraints (c : UnivConstraintSet.t)
 | Msg (s : string).
 Derive NoConfusion for type_error.
@@ -198,21 +198,21 @@ Fixpoint string_of_conv_error Σ (e : ConversionError) : string :=
       "Constant " ^ string_of_kername c ^
       " common in both terms is not found in the environment."
   | LambdaNotConvertibleAnn Γ1 na A1 t1 Γ2 na' A2 t2 =>
-      "When comparing" ^ nl ^ print_term Σ Γ1 (tLambda na A1 t1) ^
-      nl ^ "and" ^ nl ^ print_term Σ Γ2 (tLambda na' A2 t2) ^
+      "When comparing lambda domains" ^ nl ^ print_term Σ Γ1 A1 ^
+      nl ^ "and" ^ nl ^ print_term Σ Γ2 A2 ^
       nl ^ "binding annotations are not convertible" ^ nl
   | LambdaNotConvertibleTypes Γ1 na A1 t1 Γ2 na' A2 t2 e =>
-      "When comparing" ^ nl ^ print_term Σ Γ1 (tLambda na A1 t1) ^
-      nl ^ "and" ^ nl ^ print_term Σ Γ2 (tLambda na' A2 t2) ^
+      "When comparing lambda domains" ^ nl ^ print_term Σ Γ1 A1 ^
+      nl ^ "and" ^ nl ^ print_term Σ Γ2 A2 ^
       nl ^ "types are not convertible:" ^ nl ^
       string_of_conv_error Σ e
   | ProdNotConvertibleAnn Γ1 na A1 B1 Γ2 na' A2 B2 =>
-      "When comparing" ^ nl ^ print_term Σ Γ1 (tProd na A1 B1) ^
-      nl ^ "and" ^ nl ^ print_term Σ Γ2 (tProd na' A2 B2) ^
+      "When comparing product domains" ^ nl ^ print_term Σ Γ1 A1 ^
+      nl ^ "and" ^ nl ^ print_term Σ Γ2 A2 ^
       nl ^ "binding annotations are not convertible:" ^ nl
   | ProdNotConvertibleDomains Γ1 na A1 B1 Γ2 na' A2 B2 e =>
-      "When comparing" ^ nl ^ print_term Σ Γ1 (tProd na A1 B1) ^
-      nl ^ "and" ^ nl ^ print_term Σ Γ2 (tProd na' A2 B2) ^
+      "When comparing product domains" ^ nl ^ print_term Σ Γ1 A1 ^
+      nl ^ "and" ^ nl ^ print_term Σ Γ2 A2 ^
       nl ^ "domains are not convertible:" ^ nl ^
       string_of_conv_error Σ e
   | CaseOnDifferentInd Γ ci p c brs Γ' ci' p' c' brs' =>
@@ -252,9 +252,9 @@ Fixpoint string_of_conv_error Σ (e : ConversionError) : string :=
 
   | DistinctStuckProj Γ p c Γ' p' c' =>
       "The two stuck projections" ^ nl ^
-      print_term Σ Γ (tProj p c) ^
+      print_term Σ Γ c ^
       nl ^ "and" ^ nl ^
-      print_term Σ Γ' (tProj p' c') ^
+      print_term Σ Γ' c' ^
       nl ^ "are syntactically different."
   | CannotUnfoldFix Γ mfix idx Γ' mfix' idx' =>
       "The two fixed-points" ^ nl ^
