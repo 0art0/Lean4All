@@ -77,4 +77,5 @@ theories/PCUICAnnotatedProjection.v
 theories/PCUICProjectionConversion.v
 theories/PCUICAnnotatedCumulTyping.v
 theories/PCUICAnnotatedTypingUnique.v
+theories/Conversion/PCUICAlgoTyping.v
 theories/PCUICCaseInstantiation.v
