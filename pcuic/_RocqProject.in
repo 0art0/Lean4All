@@ -71,6 +71,8 @@ theories/PCUICIrrelevantFields.v
 theories/PCUICProofSubstitution.v
 theories/PCUICIrrelevantIota.v
 theories/PCUICAnnotatedValidity.v
+theories/PCUICAnnotatedSmash.v
+theories/PCUICAnnotatedProjection.v
 theories/PCUICCaseInstantiation.v
 theories/PCUICReduction.v
 theories/PCUICValidity.v

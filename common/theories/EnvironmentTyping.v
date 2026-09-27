@@ -1548,6 +1548,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             subst (projs ind mdecl.(ind_npars) u
                       params (map proj_sort idecl.(ind_projs)) k) 0
               (lift 1 k (decl_type decl));
+        (** Projection nodes store this sort when they occur in later field types. *)
+        on_proj_sort : p.(proj_sort) = decl.(decl_sort);
         on_proj_relevance : p.(proj_relevance) = decl.(decl_name).(binder_relevance) }.
 
     Definition on_projection mdecl idecl mind i cdecl (k : nat) (p : projection_body) :=
