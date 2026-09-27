@@ -117,7 +117,7 @@ Proof using wfΣ isdecl hindrel hctors helim.
   - exact hctors.
   - (* [IntoAny] is what the rule's elimination premise says *)
     pose proof (h := helim Sort.type0).
-    destruct idecl.(ind_kelim); [discriminate h|reflexivity].
+    destruct idecl.(ind_kelim); try discriminate h; reflexivity.
   - exact ind_sort_prop.
 Qed.
 
@@ -889,7 +889,7 @@ Proof using wfΣ.
     destruct idecl.(ind_sort) as [|u]; [reflexivity|discriminate e]. }
   assert (hkelim : idecl.(ind_kelim) = IntoAny).
   { pose proof (h := helim Sort.type0).
-    destruct idecl.(ind_kelim); [discriminate h|reflexivity]. }
+    destruct idecl.(ind_kelim); try discriminate h; reflexivity. }
   pose proof (oib := (on_declared_inductive decli).2).
   pose proof (hs := ind_sorts oib). pose proof (hc := onConstructors oib).
   rewrite hsort in hs. cbn in hs. rewrite hkelim in hs.

@@ -137,7 +137,7 @@ Section CumulSize.
                     (mx (cumulSpec0_size ccod)
                     (mx (cumulSpec0_size c1)
                     (mx (cumulSpec0_size c2) (cumulSpec0_size c3)))))
-    (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (* 13 *) | cumul_Case _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
                     Hret Hside Hbrty Hret' Hside' Hbrty' Hp Hc Hbrs =>
                  S (mx (tsize _ _ _ _ Hret)
                     (mx (csc_size tsize Hside)
@@ -181,7 +181,7 @@ Section CumulSize.
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ h) (tsize _ _ _ _ hB)))
     (* 19 *) | cumul_rel _ _ _ w _ _ => S (All_local_env_size (tsize Σ) _ w)
-    (* 20 *) | cumul_iota_rel _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (* 20 *) | cumul_iota_rel _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
                     Ht Hrel _ Hcargs _ Hret Hside Hbrty _ _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (is_relevant_size tsize Hrel)
@@ -214,6 +214,8 @@ Section CumulSize.
     (* 29 *) | cumul_η_record _ _ _ _ _ _ _ _ _ _ _ Ht Hu Hrec =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Hu) (cumulSpec0_size Hrec)))
+    | cumul_Alpha _ _ _ Ht Hu _ =>
+        S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hu))
     end.
 
 End CumulSize.
@@ -1321,6 +1323,7 @@ Section CombinedInd.
         let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
         let ptm' := case_motive predctx' p' in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        compare_sort Σ Conv ps ps' ->
         Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
         Ptyping (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl indices predctx ->
@@ -1412,6 +1415,7 @@ Section CombinedInd.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+        cmp_universe_instance (compare_universe Σ Conv) u p.(puinst) ->
         idecl.(ind_relevance) = Relevant ->
         Σ ;;; Γ |- tConstruct ci.(ci_ind) c u args
                 : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
@@ -1558,13 +1562,18 @@ Section CombinedInd.
                       (tInd ind univ args) ->
         Pcumul Γ pb t u (tInd ind univ args)) ->
 
+    (forall Γ pb t u A,
+        Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
+        Σ ;;; Γ |- u : A -> Ptyping Γ u A ->
+        eq_term empty_global_env Σ t u -> Pcumul Γ pb t u A) ->
+
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
     × (forall Γ pb t u A, cumulT Γ pb t u A -> Pcumul Γ pb t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
            XFix XCoFix XCumul.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C17 C18 C19
-           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29.
+           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30.
     apply typing_cumulSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -1580,7 +1589,7 @@ Section CombinedInd.
         | eapply C12 | eapply C13 | eapply C14 | eapply C15 | eapply C16
         | eapply C17 | eapply C18 | eapply C19 | eapply C20 | eapply C21
         | eapply C22 | eapply C23 | eapply C24 | eapply C25 | eapply C26
-        | eapply C27 | eapply C28 | eapply C29 ];
+        | eapply C27 | eapply C28 | eapply C29 | eapply C30 ];
         try solve [ fin IHt IHc ].
   Qed.
 

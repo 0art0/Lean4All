@@ -9,7 +9,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICLiftSubst PCUICTyping PCUICCumulativitySpec PCUICSubslet
-  PCUICSubstitution PCUICOpenStatementsCore.
+  PCUICSubstitution.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -46,7 +46,7 @@ Proof.
 Qed.
 
 (** Every recursive variable is replaced at its declared type. *)
-Lemma recursive_body_typing Γ f mfix d :
+Lemma recursive_body_typing Γ f mfix (d : def sort term) :
   (forall i d, nth_error mfix i = Some d -> typing Σ Γ (f i) d.(dtype)) ->
   typing Σ (Γ ,,, fix_context mfix) d.(dbody) (lift0 #|mfix| d.(dtype)) ->
   typing Σ Γ (subst0 (recursive_subst f #|mfix|) d.(dbody)) d.(dtype).
@@ -91,11 +91,14 @@ Qed.
 
 Lemma typing_app_function {cf : checker_flags} {Σ : global_env_ext} {Γ t T}
     (ht : typing Σ Γ t T) :
-  forall f a g, t = tApp f a ->
-    (forall A, typing Σ Γ f A -> typing Σ Γ g A) -> typing Σ Γ (tApp g a) T.
+  forall na sA sB A B f a g, t = tApp na sA sB A B f a ->
+    (forall U, typing Σ Γ f U -> typing Σ Γ g U) ->
+    typing Σ Γ (tApp na sA sB A B g a) T.
 Proof.
-  induction ht; intros func argTerm newFunc et hf; try discriminate et.
-  - noconf et. eapply type_App; [eassumption|apply hf; eassumption|eassumption].
+  induction ht; intros na0 sA0 sB0 A0 B0 func argTerm newFunc et hf;
+    try discriminate et.
+  - noconf et. eapply type_App;
+      [eassumption|eassumption|apply hf; eassumption|eassumption].
   - eapply type_Cumul; [eapply IHht1; eassumption|eassumption|eassumption].
 Qed.
 
@@ -116,9 +119,9 @@ Theorem fix_rhs_typing {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}
   forall Γ mfix idx args narg fn arg Targ T,
   Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
   unfold_fix mfix idx = Some (narg, fn) ->
-  is_constructor narg args = true ->
+  is_constructor narg (map aa_arg args) = true ->
   nth_error args narg = Some arg ->
-  Σ ;;; Γ |- arg : Targ ->
+  Σ ;;; Γ |- arg.(aa_arg) : Targ ->
   is_relevant typing Σ Γ Targ ->
   Σ ;;; Γ |- mkApps fn args : T.
 Proof.

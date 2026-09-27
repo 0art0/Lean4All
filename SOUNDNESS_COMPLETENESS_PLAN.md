@@ -1277,6 +1277,202 @@ unification. So the file is a traversal repair plus a rename plus five items, no
 1294 lines of rewriting, which is what the measured route predicts and the reason
 to take it rather than estimating from the import list.
 
+### A definition's sort was not moving under a universe instance, 2026-09-26
+
+Repairing the traversal turned up a gap in the port itself rather than in the
+file. `on_universes` checks a definition's `dsort`, because a definition records
+the sort of its type and `on_def_type` types the type AT that sort, and the
+`tFix` case of `wf_universes_inst` is then unprovable: `subst_instance` mapped an
+mfixpoint with `map_def`, which carries `dsort` across untouched, so the
+instantiated fixpoint still records a sort of the DECLARATION's universes.
+`closedu` had the matching hole, testing a definition with `test_def`, which does
+not look at `dsort` either.
+
+Both are now the sort-aware forms, and the reasoning is the one the annotation
+already applies to declarations, where `subst_instance_decl` is `map_decl_su`
+with a comment saying why. Without the repair `closedu_subst_instance` is false
+outright, and universe substitution for typing could not reach `type_Fix`, whose
+instantiated premise has to be `dtype@[u] : tSort (dsort@[u])`. Lifting,
+substitution, `closedn` and `noccur_between` keep plain `map_def` and `test_def`,
+since a sort carries no de Bruijn variable. The cost is one case in five proofs
+of the ported prefix (`subst_instance_lift`, `subst_instance_subst`,
+`shift_subst_instance`, `rename_subst_instance`, `inst_subst_instance`) and the
+three `map_def_su` counterparts of `BasicAst`'s `map_def` specifications, which
+those cases rewrite with and which now sit in `PCUICAst.v`.
+
+### `PCUICWfUniverses.v` is ported, 2026-09-26
+
+The file compiles, `wf_types` and its three corollaries are closed, and
+`typing_wf_sort` is kernel-checked on the guard-checking axiom and the primitive
+types alone. It has moved in `_RocqProject.in` to just after
+`PCUICEndpointTyping.v`, so the green prefix is one file longer and the chain to
+`typing_univ_instance_congr_decl` now starts at
+`Conversion/PCUICUnivSubstitutionConv.v`.
+
+The twenty holes the measurement found split five ways, and the split is worth
+keeping, since the same five kinds recur in every file of the chain.
+
+Four are the traversal lemmas themselves (`on_universes_lift`,
+`on_universes_subst` and their `wf_universes` corollaries), and they are done:
+each case is the induction hypotheses of the node's terms, with the new
+`tInd`, `tConstruct` and `tProj` argument lists closed by `solve_all` and the
+predicate, the branches and the two mfixpoints walked by hand.
+
+Five are mechanical: two `Proof using` clauses that now have to name `cf` and
+`Σ`, and three `move/andP` steps on `lift_wfbu_term`, whose shape changed.
+
+Five have a new signature rather than a new proof: `wf_universes_mkApps` and
+`closedu_mkApps` because a spine is a `list app_annot`, the two
+`it_mk*_or_LetIn` lemmas because both builders now thread the sorts they put on
+the nodes they build, and `wf_projs` because `projs` takes the parameters and
+their sorts.
+
+Three speak about notions this branch does not have: `wf_universes_inds` and
+`closedu_inds` are about `inds`, and `wf_universes_local_ctx_smash` is about
+`arities_context`. A fully applied constructor names its own block instead of
+binding it in a context of arities, so these three go rather than move.
+
+The last is the environment property `wf_types`, and all eleven of its typing
+cases are proved. Three things carried the first nine. `declared_*_inv`
+takes a second weakening hypothesis in this branch, between the two ARITIES
+environments, and for `wf_universes` it is the ambient one, since `arities_env`
+adds a declaration and no universe while the levels a term is checked against
+are the environment's `universes` field: that is `wf_universes_weaken_arities`,
+proved by `exact`. The declared sort of an inductive comes out of the arity's own
+well-formedness through `wf_universes_it_mkProd_or_LetIn_inv`, the surviving
+direction of the dropped equation. And the two fixpoint cases read a
+definition's recorded sort off `on_def_type`, which types the definition's type
+at it.
+
+The last two cases, the fully applied CONSTRUCTOR and the match, are the ones the
+annotation changed, and they changed in the same way: the node's type is
+COMPUTED from the declaration rather than read off the node, so each needs the
+universes of a computed list.
+
+For the constructor, `cstr_node_type` is the declared conclusion with the
+parameters the node carries in front and `cstr_node_indices` behind, and those
+indices are the declared ones at the node's instance with the arguments
+substituted through `expand_lets`. One field of `on_constructor` supplies all
+three pieces: `cstr_eq` presents the constructor's type as the parameters, then
+its arguments, then a conclusion which is itself a saturated `tInd` node, so two
+uses of `wf_universes_it_mkProd_or_LetIn_inv` give the parameter context, the
+argument context and, off that node, the declared indices. Instantiating them is
+`wf_universes_inst` and its context-level companion `wf_ctx_universes_inst`, and
+the substitution is `wf_universes_expand_lets`, which is
+`wf_extended_subst` composed with substitution and lifting.
+
+For the match, `case_type` is the motive applied along the spine the predicate
+context presents, so it needs the universes of a SPINE, which the annotation
+turned into a list of `app_annot`. Three new lemmas read it:
+`wf_universes_mkApps`, at the annotated shape, whose per-annotation test is
+`wf_annot_universes`; `wf_universes_app_spine`, which says that the annotations
+`app_spine` computes are well formed as soon as the telescope, its sort and its
+conclusion are, and which is where `wf_sortb_it_sort_of_prod` and the forward
+direction of the product builder are used; and
+`wf_universes_it_mkLambda_or_LetIn` for the motive itself. Every input those ask
+for is a premise of `type_Case`: the predicate context comes from its
+`wf_local`, the return type and its sort from the return premise, the indices
+and the scrutinee from the scrutinee's type. The two `closedu` tests, on the
+predicate's context and on each branch's, still go through the declaration, as
+in the legacy proof, and the branch one is now simply
+`closedu_expand_lets_ctx`, since `cstr_branch_context` no longer substitutes
+`inds`.
+
+The chain reads exactly seven names of this file:
+`Conversion/PCUICUnivSubstitutionConv.v`,
+`Typing/PCUICUnivSubstitutionTyp.v` and `Typing/PCUICUnivInstanceCongr.v` use
+six small universe facts (`subset_levels`, `not_var_global_levels`,
+`In_subst_instance`, the two `monomorphic_level_notin_*` and `wf_sort_super`)
+and `typing_wf_sort`, which is now available.
+
+### `Conversion/PCUICUnivSubstitutionConv.v` is ported, 2026-09-26
+
+The file compiles, and the measurement it started from is worth keeping: 99 of
+its blocks compiled before anything was touched, and 35 failed. The universe
+algebra, which is most of the file (valuations, constraints, satisfiability,
+consistency and the `SubstUnivPreserving` instances), is untouched by the
+annotation. What failed is what speaks about SYNTAX, and it failed in four
+groups.
+
+Sixteen of the 35 were two instance declarations. `UnivSubst (def A)` is
+`UnivSubst (def sort term)` with `map_def_su`, and `UnivSubst (predicate term)`
+takes the function for `psort` that `map_predicate` now asks for; fixing those
+two lines resolved every hole that mentioned an mfixpoint or a predicate. The
+same kind of change carries the DECLARATION maps: the instances for
+`constructor_body`, `projection_body` and the two inductive bodies now apply the
+sort function to every sort field, which is `map_context_su` for a constructor's
+arguments and an inductive's parameters and indices, and `fu` for an inductive's
+own sort, for the sort of its arity and for a projection's `proj_sort`. This is
+the question the `dsort` repair settled one level down, and it is recorded in
+[`TO_REVIEW.md`](TO_REVIEW.md) beside it.
+
+A second group is the three context rebuilders. `map_fold_context_k` was stated
+for a context of terms; it is replaced by `map_context_su_fold_context_k`, which
+says that the map an instance makes commutes with the fold that rebuilds a
+context as soon as it commutes on the terms, and which serves `subst_context`,
+`lift_context` and, in its `mapi` form, `subst_telescope`.
+
+A third group is four lemmas the annotation makes SIMPLER or empty.
+`isConstruct_app_subst_instance` is now `destruct t`, because a constructor node
+is saturated and the test reads the node instead of decomposing a spine; the two
+`check_one_*` lemmas lose their spine step for the same reason;
+`subst_instance_inds` goes with `inds`; and the head of an application node is
+its function field, so `subst_instance_decompose_app_rec` recurses on the third
+induction hypothesis.
+
+What is genuinely new is the SPINE of a computed application, and it is what the
+type of a match needs: `subst_instance_app_spine` says that an instance passes
+through `app_spine`, which it does because it passes through the two context
+builders and through `it_sort_of_prod`, the sort the product fold computes. With
+it, `subst_instance_case_branch_type` goes through, restated through
+`case_motive` rather than through `it_mkLambda_or_LetIn` directly, since the
+motive is what records the sorts of the nodes it builds.
+
+`PCUICReduction.v` was DROPPED from this file's import list, and moved below the
+frontier in `_RocqProject.in`: it is the legacy reduction theory, stated for the
+unannotated syntax and out of this branch, nothing in the ported prefix reads it,
+and this file did not either.
+
+### `Typing/PCUICUnivSubstitutionTyp.v` is ported, 2026-09-27
+
+The file compiles, `Print Assumptions` on both declaration-level corollaries
+reports only the axioms the whole project carries (the primitive types and the
+guard-checker interface), and it now sits in the ported prefix just after
+`Conversion/PCUICUnivSubstitutionConv.v`. What it delivers is
+`typing_cumulSpec0_subst_instance`, the mutual induction over the 43 rules of
+typing and of `cumulSpec0` saying that a consistent universe instance transports
+a derivation, together with `typing_subst_instance`, `cumulSpec0_subst_instance`,
+`wf_local_subst_instance` and their three `_decl` forms.
+
+Three things in the port are worth recording, because each is a consequence of
+the annotation rather than a detail of the script.
+
+The walks a rule carries move with the instance, and they need their own lemmas.
+`ctx_inst_su` and `cumul_ctx_inst_su` are local to this file and say that a
+`ctx_inst` (respectively a `cumul_ctx_inst`) against a telescope survives an
+instance. The shared `ctx_inst_conj_map` cannot serve here: its cons step demands
+`map_decl h` for the map it is given, and an instance applies `map_decl_su`, since
+a declaration's recorded sort moves too. Both proofs go by induction with
+`subst_instance_subst_telescope` for the step that consumes one argument.
+
+The SORTS a node records are what make the two computed-type rules work.
+`cumul_iota_rel` carries the equation that the constructor node's declared type
+IS the type the scrutinee is used at, and transporting it is
+`subst_instance_cstr_node_type` read backwards, then the rule's own equation; the
+same shape appears in `cumul_proj`. In both places `/=` is NOT enough to finish:
+`subst_instance` is a class projection, so `simpl` will not unfold it at the
+`tInd` node the equation produces, and the two constants have to be named, as
+`cbn [subst_instance subst_instance_constr]`. That is the only place in the file
+where the ssreflect simplification switch had to be replaced by a `cbn` with an
+explicit list.
+
+A projection node records its instance, its parameters and the sort of its
+instantiated type, so the three rules that mention `tProj` bind three more
+variables than they used to. `cumul_cofix_proj` is where this bit: its
+introduction pattern silently shifted every later name by three, and the error
+surfaced far away, as a type mismatch on a variable that had been given another
+variable's name.
+
 ## 2. Prove completeness using unary normalization
 
 `DeepNormalizationIn` supplies one finite derivation for each well-typed

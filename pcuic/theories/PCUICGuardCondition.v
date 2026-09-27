@@ -48,6 +48,14 @@ Class GuardCheckerCorrect `{checker_flags} :=
     guard b Σ Γ mfix ->
     guard b Σ' Γ mfix ;
 
+  (* Finishing a block replaces its non-eliminable arity view with the
+     checked declaration. The checker must not rely on the absence of its
+     constructors while checking terms in the arity environment. *)
+  guard_complete b (Σ : global_env_ext) kn md Γ mfix :
+    declared_minductive Σ kn md ->
+    guard b (arities_env Σ kn md) Γ mfix ->
+    guard b Σ Γ mfix ;
+
   guard_context_cumulativity `{checker_flags} b Σ Γ Γ' mfix :
     All2_fold (cumul_decls (cumulSpec0 typing) Σ) Γ' Γ ->
     guard b Σ Γ mfix ->
@@ -75,6 +83,7 @@ Axiom guard_checking_correct : forall `{checker_flags}, GuardCheckerCorrect.
 
 Definition fix_guard_eq_term `{checker_flags} := guard_eq_term Fix.
 Definition fix_guard_subst_instance `{checker_flags} := guard_subst_instance Fix.
+Definition fix_guard_complete `{checker_flags} := guard_complete Fix.
 Definition fix_guard_extends `{checker_flags} := guard_extends Fix.
 Definition fix_guard_context_cumulativity `{checker_flags} := guard_context_cumulativity Fix.
 Definition fix_guard_inst `{checker_flags} := guard_inst Fix.
@@ -82,6 +91,7 @@ Definition fix_guard_rename `{checker_flags} := guard_rename Fix.
 
 Definition cofix_guard_eq_term `{checker_flags} := guard_eq_term CoFix.
 Definition cofix_guard_subst_instance `{checker_flags} := guard_subst_instance CoFix.
+Definition cofix_guard_complete `{checker_flags} := guard_complete CoFix.
 Definition cofix_guard_extends `{checker_flags} := guard_extends CoFix.
 Definition cofix_guard_context_cumulativity `{checker_flags} := guard_context_cumulativity CoFix.
 Definition cofix_guard_inst `{checker_flags} := guard_inst CoFix.

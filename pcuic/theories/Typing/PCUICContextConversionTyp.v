@@ -581,7 +581,7 @@ Proof using wfΣ.
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      isdecl hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
+      isdecl hsort hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -604,6 +604,7 @@ Proof using wfΣ.
       exact wfbrctx. }
     eapply cumul_Case.
     + exact isdecl.
+    + exact hsort.
     + exact (ihret _ hp' wp').
     + exact (csc_cc Hside h w).
     + exact (cbt_cc Hbrty h w).
@@ -701,13 +702,14 @@ Proof using wfΣ.
   (* C20. cumul_iota_rel: the scrutinee is a constructor NODE, so the rule
      carries the walk over its arguments and the equation pinning its type *)
   - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
-      isdecl hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
+      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
       Γ' h w.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
     destruct (wfl_cc wfpctx h w) as [wp' hp'].
     eapply cumul_iota_rel.
     + exact isdecl.
+    + exact hui.
     + exact hindrel.
     + exact (iht _ h w).
     + exact (is_relevant_cc hrel h w).
@@ -803,6 +805,9 @@ Proof using wfΣ.
     + exact (iht _ h w).
     + exact (ihu _ h w).
     + exact (ic _ h w).
+  - intros Γ pb t u A ht iht hu ihu heq Γ' hctx hwf.
+    eapply cumul_Alpha; [exact (iht _ hctx hwf)|exact (ihu _ hctx hwf)|exact heq].
+
 Qed.
 
 (** ** The convenient corollaries *)

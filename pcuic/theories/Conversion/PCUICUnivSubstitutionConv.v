@@ -6,10 +6,13 @@
 From Stdlib Require Import ssreflect ssrbool ssrfun CRelationClasses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.
+(* [PCUICReduction] is DROPPED from the import list: it is the legacy reduction
+   theory, stated for the unannotated syntax, and it is out of this branch.
+   Nothing here reads it. *)
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICInduction
      PCUICLiftSubst PCUICEquality PCUICUnivSubst
      PCUICCases PCUICTyping PCUICCumulativitySpec
-     PCUICReduction PCUICWeakeningEnv PCUICWeakeningEnvTyp
+     PCUICWeakeningEnv PCUICWeakeningEnvTyp
      PCUICClosed PCUICPosition PCUICWfUniverses.
 
 From Equations.Prop Require Import DepElim.
@@ -264,8 +267,12 @@ Proof.
   now eapply Build_SubstUnivPreserving.
 Qed.
 
-Global Instance subst_instance_def {A} `(UnivSubst A) : UnivSubst (def A)
-  := fun u => map_def (subst_instance u) (subst_instance u).
+(* A definition records the SORT of its type beside the type and the body, and
+   the instance moves it, exactly as it does in the [tFix] case of
+   [subst_instance_constr]: hence [map_def_su] and two type parameters. *)
+Global Instance subst_instance_def {S A} `(UnivSubst S) `(UnivSubst A)
+  : UnivSubst (def S A)
+  := fun u => map_def_su (subst_instance u) (subst_instance u) (subst_instance u).
 
 Global Instance subst_instance_prod {A B} `(UnivSubst A) `(UnivSubst B)
   : UnivSubst (A × B)
@@ -405,18 +412,20 @@ Proof.
   rw /subst_instance /=.
   induction t using term_forall_list_ind; cbn; f_equal;
     auto using subst_instance_two_instance.
-  - rw map_map. now apply All_map_eq.
-  - apply subst_instance_univ_two.
-  - destruct X; red in X0. rw map_predicate_map_predicate.
-    apply map_predicate_eq_spec; solve_all.
-    now rw [subst_instance_instance _ _]subst_instance_two_instance.
-  - rw map_map. apply All_map_eq. red in X0. solve_all.
-  - rw map_map. apply All_map_eq. solve_all.
-    rw map_def_map_def; solve_all.
-  - rw map_map. apply All_map_eq. solve_all.
-    rw map_def_map_def; solve_all.
-  - rw !mapu_prim_compose_rew. solve_all.
-    intro. eapply subst_instance_univ0_two.
+  (* every SORT a node carries, and every list of plain terms *)
+  all: try solve [apply subst_instance_univ_two].
+  all: try solve [rw map_map; apply All_map_eq; solve_all].
+  (* the predicate, which carries its return type's sort *)
+  1:{ destruct X as (Xpar & Xind & Xctx & Xret).
+      rw map_predicate_map_predicate.
+      apply map_predicate_eq_spec; cbn; solve_all.
+      1: now rw [subst_instance_instance _ _]subst_instance_two_instance.
+      1: apply subst_instance_univ_two. }
+  (* the two mfixpoints, whose definitions carry theirs *)
+  1-2: rw map_map; apply All_map_eq; solve_all;
+         rw /map_def_su /=; f_equal; auto; apply subst_instance_univ_two.
+  rw !mapu_prim_compose_rew. solve_all.
+  intro. eapply subst_instance_univ0_two.
 Qed.
 
 Lemma subst_instance_two_context u1 u2 (Γ : context) :
@@ -426,8 +435,10 @@ Proof.
   rw /subst_instance /=.
   induction Γ; try reflexivity.
   simpl. rw IHΓ; f_equal.
-  destruct a as [? [] ?]; unfold map_decl; cbn;
-    now rw !subst_instance_two.
+  (* a declaration carries a sort too, so this is [map_decl_su] *)
+  destruct a as [? [] ? ?]; unfold map_decl_su; cbn.
+  all: f_equal; rw ?subst_instance_two; try apply subst_instance_univ_two.
+  all: reflexivity.
 Qed.
 
 Lemma subst_instance_univ_cstr_two u1 u2 c :
@@ -1049,8 +1060,103 @@ Proof.
 Qed.
 #[global] Hint Rewrite expand_lets_subst_instance : substu.
 
+(** ** Application spines under an instance
+
+    A COMPUTED application carries one annotation per argument, and [app_spine]
+    reads each of them off the telescope the head's type presents: the binder's
+    recorded sort, the sort of the residual product, the domain and the residual
+    product themselves, and the argument.  An instance moves all five, so it
+    passes through a spine as soon as it passes through the two builders and the
+    sort the product fold computes.  That is what a [tCase]'s type and a
+    branch's type need. *)
+
+Lemma subst_instance_it_sort_of_prod u ctx s :
+  subst_instance u (it_sort_of_prod ctx s)
+  = it_sort_of_prod (subst_instance u ctx) (subst_instance u s).
+Proof.
+  induction ctx as [|d ctx ih] in s |- *; auto.
+  rw subst_instance_context_cons /it_sort_of_prod /= -!/(it_sort_of_prod _ _) ih.
+  f_equal. rw /sort_of_prod_or_LetIn.
+  destruct d as [na [b|] ty ds]; cbn; auto.
+  apply product_subst_instance.
+Qed.
+#[global] Hint Rewrite subst_instance_it_sort_of_prod : substu.
+
+Lemma subst_instance_app_spine_tel u Δt s T σ args :
+  subst_instance u (app_spine_tel Δt s T σ args)
+  = app_spine_tel (subst_instance u Δt) (subst_instance u s)
+      (subst_instance u T) (subst_instance u σ) (subst_instance u args).
+Proof.
+  induction Δt as [|d Δt ih] in s, T, σ, args |- *; auto.
+  rw subst_instance_context_cons /=.
+  destruct d as [na [b|] ty ds]; cbn.
+  (* a let consumes no argument and puts its own body into the substitution *)
+  1:{ rw ih. do 4 f_equal.
+      rw /subst_instance /= /subst_instance_list /=. f_equal.
+      exact (subst_instance_subst u b σ 0). }
+  destruct args as [|a args]; auto.
+  rw /= /subst_instance /= /subst_instance_annot /map_annot_su /=.
+  f_equal.
+  (* the annotation this argument gets: the binder's sort, the sort of the
+     residual product, the domain, the residual product, the argument *)
+  1:{ rw /subst_instance /subst_instance_annot /map_annot_su /=.
+      f_equal.
+      1:{ etransitivity;
+            [exact (subst_instance_it_sort_of_prod u (List.rev Δt) s)|].
+          f_equal. symmetry. apply rev_subst_instance. }
+      1: exact (subst_instance_subst u ty σ 0).
+      etransitivity;
+        [exact (subst_instance_subst u
+                  (it_mkProd_or_LetIn (List.rev Δt) s T) σ 1)|].
+      f_equal.
+      etransitivity;
+        [exact (subst_instance_it_mkProd_or_LetIn u (List.rev Δt) s T)|].
+      do 2 f_equal. symmetry. apply rev_subst_instance. }
+  exact (ih s T (a :: σ) args).
+Qed.
+
+Corollary subst_instance_app_spine u Δ s T args :
+  subst_instance u (app_spine Δ s T args)
+  = app_spine (subst_instance u Δ) (subst_instance u s) (subst_instance u T)
+      (subst_instance u args).
+Proof.
+  rw /app_spine subst_instance_app_spine_tel.
+  do 3 f_equal. symmetry. apply rev_subst_instance.
+Qed.
+#[global] Hint Rewrite subst_instance_app_spine : substu.
+
+(* The predicate records the SORT of its return type, so the map takes a
+   function for it, between the instance and the two term functions.  This is
+   the map the [tCase] case of [subst_instance_constr] uses. *)
 Global Instance subst_instance_predicate : UnivSubst (predicate term)
-  := fun u => map_predicate (subst_instance u) (subst_instance u) (subst_instance u) id.
+  := fun u => map_predicate (subst_instance u) (subst_instance u)
+                (subst_instance u) (subst_instance u) id.
+
+(** The motive of a match and the type of a match, which is that motive applied
+    along the spine the predicate context presents.  Both record the sorts they
+    put on the nodes they build, which is why they are stated here rather than
+    left to [substu]. *)
+Lemma subst_instance_case_motive u predctx p :
+  (case_motive predctx p)@[u]
+  = case_motive predctx@[u] p@[u].
+Proof.
+  rw /case_motive subst_instance_it_mkLambda_or_LetIn /=.
+  f_equal. apply subst_instance_univ_super.
+Qed.
+
+Lemma subst_instance_case_type u predctx p indices c :
+  (case_type predctx p indices c)@[u]
+  = case_type predctx@[u] p@[u] (List.map (subst_instance u) indices) c@[u].
+Proof.
+  rw /case_type subst_instance_mkApps subst_instance_case_motive.
+  f_equal.
+  etransitivity;
+    [exact (subst_instance_app_spine u predctx (Sort.super (psort p))
+              (tSort (psort p)) (indices ++ [c]))|].
+  do 2 f_equal.
+  1: apply subst_instance_univ_super.
+  rw /subst_instance /= /subst_instance_list map_app //.
+Qed.
 
 Lemma fix_subst_instance_subst u mfix :
   subst_instance u (fix_subst mfix) = fix_subst (subst_instance u mfix).
@@ -1072,25 +1178,24 @@ Qed.
 
 Lemma isConstruct_app_subst_instance u t :
   isConstruct_app (subst_instance u t) = isConstruct_app t.
+(* A constructor node is SATURATED, so the test reads the node instead of
+   decomposing a spine, and the instance cannot change what it is. *)
 Proof.
-  unfold isConstruct_app.
-  assert (HH: (decompose_app (subst_instance u t)).1
-              = subst_instance u (decompose_app t).1). {
-    unfold decompose_app. generalize (@nil term) at 1. generalize (@nil term).
-    induction t; cbn; try reflexivity.
-    intros l l'. erewrite IHt1; reflexivity. }
-  rw HH. destruct (decompose_app t).1; reflexivity.
+  rw /isConstruct_app. now destruct t.
 Qed.
 
 Lemma fix_context_subst_instance u mfix :
   subst_instance u (fix_context mfix)
   = fix_context (subst_instance u mfix).
 Proof.
-  rw /subst_instance /= /subst_instance /subst_instance_context /map_context /fix_context.
-  rw map_rev. f_equal.
-  rw map_mapi mapi_map. eapply mapi_ext.
-  intros n x. unfold map_decl, vass; cbn. f_equal.
-  apply subst_instance_lift.
+  (* [fix_context] builds each [vass] out of a definition's recorded sort, and
+     the instance moves both, so the two maps commute field by field. *)
+  rw /subst_instance /= /subst_instance_context /map_context_su /fix_context
+     /subst_instance /subst_instance_list.
+  rw map_rev map_mapi mapi_map.
+  f_equal. eapply mapi_ext => n d.
+  rw /map_decl_su /vass /map_def_su /=.
+  f_equal. apply subst_instance_lift.
 Qed.
 
 Lemma subst_instance_app {A} {au : UnivSubst A} u (L1 L2 : list A) :
@@ -1108,25 +1213,87 @@ Proof.
   rw /app_context. now apply subst_instance_app.
 Qed.
 
-Definition map_constructor_body' f c :=
+(** ** The telescopes and the node types a DECLARATION computes
+
+    A saturated node's type is a function of the node, computed from the
+    declaration, so an instance reaches it through that computation: the
+    telescopes its arguments run along, and, for a constructor, the indices of
+    the [tInd] node its type is. *)
+
+Lemma subst_instance_ind_telescope u ui mdecl idecl :
+  (ind_telescope mdecl idecl ui)@[u] = ind_telescope mdecl idecl ui@[u].
+Proof. rw /ind_telescope. apply subst_instance_two_context. Qed.
+
+Lemma subst_instance_cstr_telescope u ui ind mdecl cdecl :
+  (cstr_telescope ind mdecl cdecl ui)@[u] = cstr_telescope ind mdecl cdecl ui@[u].
+Proof.
+  rw /cstr_telescope subst_instance_app_ctx.
+  now rw !subst_instance_two_context.
+Qed.
+
+Lemma subst_instance_cstr_node_indices u ui ind mdecl cdecl args :
+  List.map (subst_instance u) (cstr_node_indices ind mdecl cdecl ui args)
+  = cstr_node_indices ind mdecl cdecl ui@[u] (List.map (subst_instance u) args).
+Proof.
+  rw /cstr_node_indices !map_map_compose.
+  apply map_ext => x.
+  etransitivity; [exact (subst_instance_subst u _ (List.rev args) 0)|].
+  f_equal.
+  1:{ rw /subst_instance /= /subst_instance_list map_rev //. }
+  etransitivity;
+    [exact (expand_lets_subst_instance u (cstr_telescope ind mdecl cdecl ui) _)|].
+  rw subst_instance_cstr_telescope.
+  f_equal. apply subst_instance_two.
+Qed.
+
+Lemma subst_instance_cstr_node_type u ui ind mdecl cdecl args :
+  (cstr_node_type ind mdecl cdecl ui args)@[u]
+  = cstr_node_type ind mdecl cdecl ui@[u] (List.map (subst_instance u) args).
+Proof.
+  rw /cstr_node_type /=. cbn. f_equal.
+  rw map_app. f_equal.
+  1: now rw firstn_map.
+  apply subst_instance_cstr_node_indices.
+Qed.
+
+
+(** Every SORT a declaration records moves under a universe instance, as the
+    sorts of a [tFix]'s definitions and of a context's declarations do, so each
+    of these maps takes [fu] and applies it to every sort field: the declarations
+    of a constructor's arguments and of an inductive's indices and parameters,
+    which is [map_context_su], an inductive's own sort and the sort of its arity,
+    and a projection's [proj_sort].  The term-level maps of
+    [Common.Environment], which lift and substitution use, keep those sorts, and
+    rightly so: a sort has no de Bruijn variable. *)
+Definition map_constructor_body' fu f c :=
   {| cstr_name := cstr_name c;
-     cstr_args := map_context f (cstr_args c);
+     cstr_args := map_context_su fu f (cstr_args c);
      cstr_indices := List.map f (cstr_indices c);
      cstr_type := f (cstr_type c);
      cstr_arity := cstr_arity c |}.
 
 Global Instance subst_instance_constructor_body : UnivSubst constructor_body
-  := fun u => map_constructor_body' (subst_instance u).
+  := fun u => map_constructor_body' (subst_instance u) (subst_instance u).
+
+Definition map_projection_body' fu f pdecl :=
+  {| proj_name := pdecl.(proj_name);
+     proj_relevance := pdecl.(proj_relevance);
+     proj_type := f pdecl.(proj_type);
+     proj_sort := fu pdecl.(proj_sort) |}.
+
+Global Instance subst_instance_projection_body : UnivSubst projection_body
+  := fun u => map_projection_body' (subst_instance u) (subst_instance u).
 
 Definition map_one_inductive_body' fu f oib :=
 	{|
     ind_name := oib.(ind_name);
-    ind_indices := map_context f oib.(ind_indices);
+    ind_indices := map_context_su fu f oib.(ind_indices);
     ind_sort := fu oib.(ind_sort);
     ind_type := f oib.(ind_type);
+    ind_type_sort := fu oib.(ind_type_sort);
     ind_kelim := oib.(ind_kelim);
-    ind_ctors := List.map (map_constructor_body' f) oib.(ind_ctors);
-    ind_projs := List.map (map_projection_body 0 (fun _ => f)) oib.(ind_projs);
+    ind_ctors := List.map (map_constructor_body' fu f) oib.(ind_ctors);
+    ind_projs := List.map (map_projection_body' fu f) oib.(ind_projs);
     ind_relevance := oib.(ind_relevance) |}.
 
 Global Instance subst_instance_inductive_body : UnivSubst one_inductive_body
@@ -1135,7 +1302,7 @@ Global Instance subst_instance_inductive_body : UnivSubst one_inductive_body
 Definition map_mutual_inductive_body' fu f mib :=
   {| ind_finite := mib.(ind_finite);
      ind_npars := mib.(ind_npars);
-     ind_params := map_context f mib.(ind_params);
+     ind_params := map_context_su fu f mib.(ind_params);
      ind_bodies := List.map (map_one_inductive_body' fu f) mib.(ind_bodies);
      ind_universes := mib.(ind_universes);
      ind_variance := mib.(ind_variance) |}.
@@ -1148,58 +1315,65 @@ Lemma subst_instance_cstr_args u cdecl :
   subst_instance u (cstr_args cdecl).
 Proof. reflexivity. Qed.
 
-Lemma map_fold_context_k {term term' term''} (f : term' -> term) (g : nat -> term'' -> term') (Γ : list (BasicAst.context_decl term'')) :
-  map_context f (fold_context_k g Γ) = fold_context_k (fun i => f ∘ (g i)) Γ.
+(** A declaration carries a SORT, so the map a universe instance makes on a
+    context is [map_context_su], which the folds that rebuild a context do not
+    touch.  The two therefore commute as soon as they commute on the terms, and
+    that is the shape all three uses below have: the instance passes through
+    [subst_context], [subst_telescope] and [lift_context] because it passes
+    through [subst] and [lift]. *)
+Lemma map_context_su_fold_context_k {S S' term}
+    (fs : S -> S') (f : term -> term) (g g' : nat -> term -> term)
+    (Γ : list (BasicAst.context_decl S term)) :
+  (forall i t, f (g i t) = g' i (f t)) ->
+  map_context_su fs f (fold_context_k g Γ)
+  = fold_context_k g' (map_context_su fs f Γ).
 Proof.
-  now rw /map_context map_fold_context_k.
+  intro hfg.
+  rw /map_context_su /fold_context_k !map_rev !map_mapi.
+  rw -map_rev mapi_map.
+  f_equal. apply mapi_ext => i d.
+  destruct d as [na [b|] ty s]; rw /map_decl_su /map_decl /=; f_equal; auto;
+    now rw hfg.
 Qed.
 
 Lemma subst_instance_subst_context u s k ctx :
   subst_instance u (subst_context s k ctx) =
   subst_context (subst_instance u s) k (subst_instance u ctx).
 Proof.
-  rw /subst_instance /= /subst_instance /subst_instance_context map_fold_context_k.
-  rw /subst_context fold_context_k_map.
-  apply fold_context_k_ext => i t.
-  now rw -subst_instance_subst.
+  rw /subst_instance /= /subst_instance_context /subst_context.
+  apply map_context_su_fold_context_k => i t.
+  now rw subst_instance_subst.
 Qed.
 
 Lemma subst_instance_subst_telescope u s k ctx :
   subst_instance u (subst_telescope s k ctx) =
   subst_telescope (subst_instance u s) k (subst_instance u ctx).
 Proof.
-  rw /subst_instance /= /subst_instance /subst_instance_context /= /subst_telescope /=
-    /map_context map_mapi mapi_map.
-  apply mapi_ext => i t.
-  rw !compose_map_decl; apply map_decl_ext => t'.
-  now rw -subst_instance_subst.
+  rw /subst_instance /= /subst_instance_context /subst_telescope /map_context_su
+     map_mapi mapi_map.
+  apply mapi_ext => i d.
+  destruct d as [na [b|] ty ds]; rw /map_decl_su /map_decl /=; f_equal; auto;
+    now rw subst_instance_subst.
 Qed.
 
 Lemma subst_instance_lift_context u n k ctx :
   subst_instance u (lift_context n k ctx) =
   lift_context n k (subst_instance u ctx).
 Proof.
-  rw /subst_instance /= /subst_instance_context map_fold_context_k.
-  rw /lift_context fold_context_k_map.
-  apply fold_context_k_ext => i t.
+  rw /subst_instance /= /subst_instance_context /lift_context.
+  apply map_context_su_fold_context_k => i t.
   now rw subst_instance_lift.
 Qed.
 
-Lemma subst_instance_inds u0 ind u bodies :
-  subst_instance u0 (inds ind u bodies)
-  = inds ind (subst_instance u0 u) bodies.
-Proof.
-  unfold inds.
-  induction #|bodies|; cbnr.
-  f_equal. apply IHn.
-Qed.
+(* [subst_instance_inds] is DROPPED: [inds], the substitution that closed a
+   context of arities, is gone, since a fully applied constructor's type names
+   its own block instead of binding it. *)
 
 #[global] Hint Rewrite subst_instance_subst_context subst_instance_lift_context
   subst_instance_lift subst_instance_mkApps
   subst_instance_subst
   subst_instance_it_mkProd_or_LetIn
   subst_instance_it_mkLambda_or_LetIn
-  subst_instance_inds
   : substu.
 Ltac substu := autorewrite with substu.
 
@@ -1259,6 +1433,15 @@ Proof.
   now rw /map_context map_map2 map2_map_r.
 Qed.
 
+(* The same for the map a universe instance makes, which also moves a
+   declaration's recorded sort.  Setting a binder's name touches neither. *)
+Lemma map2_set_binder_name_map_su bctx fs f Γ :
+  map2 set_binder_name bctx (map_context_su fs f Γ) =
+  map_context_su fs f (map2 set_binder_name bctx Γ).
+Proof.
+  now rw /map_context_su map_map2 map2_map_r.
+Qed.
+
 Lemma subst_instance_case_branch_context ind mdecl u p bctx cdecl :
   subst_instance u (case_branch_context ind mdecl p bctx cdecl) =
   case_branch_context ind mdecl (subst_instance u p) bctx cdecl.
@@ -1267,7 +1450,7 @@ Proof.
   cbn -[fold_context_k].
   substu => /=; len.
   rw /pre_case_branch_context_gen -inst_case_context_subst_instance.
-  now rw -[subst_instance _ _]map2_set_binder_name_map.
+  now rw -[subst_instance _ _]map2_set_binder_name_map_su.
 Qed.
 
 Lemma subst_instance_case_predicate_context ind mdecl idecl p u :
@@ -1278,7 +1461,7 @@ Proof.
   cbn -[fold_context_k].
   substu => /=; len.
   rw /pre_case_predicate_context_gen -inst_case_context_subst_instance.
-  now rw -[subst_instance _ _]map2_set_binder_name_map.
+  now rw -[subst_instance _ _]map2_set_binder_name_map_su.
 Qed.
 
 Lemma subst_instance_to_extended_list u l
@@ -1330,38 +1513,59 @@ Proof.
   now rw /forget_types map_map_compose /=.
 Qed.
 
+(** The motive is [case_motive], which abstracts the return type over the
+    predicate context and records the sorts it puts on the nodes it builds, so
+    the statement speaks through it rather than through [it_mkLambda_or_LetIn]
+    directly. *)
 Lemma subst_instance_case_branch_type {cf : checker_flags} {Σ} {wfΣ : wf Σ} u (ci : case_info) mdecl idecl p predctx br i cdecl :
-  let ptm :=
-    it_mkLambda_or_LetIn predctx (preturn p)
-  in
-  let p' := subst_instance u p in
-  let ptm' :=
-    it_mkLambda_or_LetIn
-      (subst_instance u predctx)
-      (preturn p') in
   case_branch_type ci mdecl idecl
      (subst_instance u p)
      (map_branch (subst_instance u) id br)
-     ptm' i cdecl =
+     (case_motive (subst_instance u predctx) (subst_instance u p)) i cdecl =
   map_pair (subst_instance u) (subst_instance u)
-  (case_branch_type ci mdecl idecl p br ptm i cdecl).
+  (case_branch_type ci mdecl idecl p br (case_motive predctx p) i cdecl).
 Proof.
-  intros ptm p' ptm'.
   rw /case_branch_type /case_branch_type_gen /map_pair /=.
   rw subst_instance_case_branch_context //.
-  f_equal; substu.
   f_equal.
-  rw map_app. f_equal.
-  + rw !map_map_compose. apply map_ext => x.
-    substu.
-    rw [subst_instance u (List.rev _)]map_rev. f_equal.
-    rw /expand_lets_k. len.
-    rw ?subst_instance_two ?subst_instance_two_context //.
-  + simpl. f_equal.
-    substu. rw map_app /= //.
-    rw subst_instance_to_extended_list to_extended_list_subst_instance.
-    do 2 f_equal.
-    rw !map_map_compose. now setoid_rewrite <-subst_instance_lift.
+  rw subst_instance_mkApps.
+  rw -/(subst_instance_list app_annot u _).
+  f_equal.
+  (* the motive, lifted past the branch's arguments *)
+  1:{ rw subst_instance_lift. f_equal.
+      rw /case_motive subst_instance_it_mkLambda_or_LetIn /=.
+      f_equal. symmetry. apply subst_instance_univ_super. }
+  (* the spine: the predicate context it walks, its sort, and its arguments,
+     which are the declared indices and the constructor NODE *)
+  symmetry.
+  etransitivity; [exact (subst_instance_app_spine u _ _ _ _)|].
+  f_equal.
+  1:{ rw subst_instance_lift_context. f_equal.
+      exact (subst_instance_case_predicate_context ci mdecl idecl p u). }
+  1: apply subst_instance_univ_super.
+  rw subst_instance_app /=.
+  f_equal.
+  2:{ cbn. f_equal. f_equal. rw map_app. f_equal.
+      1:{ rw !map_map_compose. apply map_ext => x. apply subst_instance_lift. }
+      now rw subst_instance_to_extended_list to_extended_list_subst_instance. }
+  rw /subst_instance /= /subst_instance_list !map_map_compose.
+  apply map_ext => x.
+  etransitivity;
+    [exact (subst_instance_subst u _ (List.rev (pparams p)) #|cstr_args cdecl|)|].
+  f_equal.
+  1:{ rw /subst_instance /= /subst_instance_list map_rev //. }
+  rw /expand_lets_k.
+  etransitivity;
+    [exact (subst_instance_subst u _
+              (extended_subst (subst_instance_context (puinst p)
+                                 (ind_params mdecl)) 0) #|cstr_args cdecl|)|].
+  f_equal.
+  1:{ rw subst_instance_extended_subst. do 2 f_equal.
+      apply subst_instance_two_context. }
+  len.
+  etransitivity;
+    [exact (subst_instance_lift u (subst_instance_constr (puinst p) x) _ _)|].
+  f_equal. apply subst_instance_two.
 Qed.
 
 Lemma subst_instance_wf_predicate u mdecl idecl p :
@@ -1421,13 +1625,17 @@ Lemma subst_instance_destArity Γ A u :
     | None => None
     end.
 Proof.
+  (* the two binders record the sort of their domain, and the declaration
+     [destArity] pushes records it too *)
   induction A in Γ |- *; simpl; try reflexivity.
-  - change (subst_instance u Γ,, vass na (subst_instance_constr u A1))
-      with (subst_instance u (Γ ,, vass na A1)).
+  - change (subst_instance u Γ ,,
+              vass na (subst_instance_sort u sA) (subst_instance_constr u A1))
+      with (subst_instance u (Γ ,, vass na sA A1)).
     now rw IHA2.
   - change (subst_instance u Γ ,,
-               vdef na (subst_instance_constr u A1) (subst_instance_constr u A2))
-      with (subst_instance u (Γ ,, vdef na A1 A2)).
+              vdef na (subst_instance_sort u sB) (subst_instance_constr u A1)
+                (subst_instance_constr u A2))
+      with (subst_instance u (Γ ,, vdef na sB A1 A2)).
     now rw IHA3.
 Qed.
 
@@ -1444,8 +1652,10 @@ Lemma subst_instance_decompose_app_rec u Γ t
   : subst_instance u (decompose_app_rec t Γ)
     = decompose_app_rec (subst_instance u t) (subst_instance u Γ).
 Proof.
+  (* the head of an application node is its function field, so the induction
+     hypothesis to use is the third one *)
   induction t in Γ |- *; cbnr.
-  now rw IHt1.
+  now rw IHt3.
 Qed.
 
 Lemma subst_instance_decompose_app u t
@@ -1471,48 +1681,34 @@ Proof.
   f_equal.
 Qed.
 
+(** [check_one_fix] reads the recursive argument's type off the declaration
+    [decompose_prod_assum] produces, and an inductive type is a fully applied
+    NODE, so it matches on that type instead of decomposing an application: the
+    proof is the same walk with the spine step gone. *)
 Lemma subst_instance_check_one_fix u mfix :
-  List.map
-        (fun x : def term =>
-        check_one_fix (map_def (subst_instance u) (subst_instance u) x)) mfix =
-  List.map check_one_fix mfix.
+  List.map (fun x : def sort term => check_one_fix (subst_instance u x)) mfix
+  = List.map check_one_fix mfix.
 Proof.
-  apply map_ext. intros [na ty def rarg]; simpl.
+  apply map_ext. intros [na ty bod rarg ds]; simpl.
   rw decompose_prod_assum_ctx.
   destruct (decompose_prod_assum _ ty) eqn:decomp.
-  rw decompose_prod_assum_ctx in decomp.
-  erewrite <-(subst_instance_decompose_prod_assum u []).
-  destruct (decompose_prod_assum [] ty) eqn:decty.
-  rw app_context_nil_l in decomp.
-  injection decomp. intros -> ->. clear decomp.
-  simpl. rw !app_context_nil_l -(subst_instance_smash u _ []).
-  unfold subst_instance, map_context.
-  rewrite <- map_rev. rw nth_error_map.
+  rw -(subst_instance_decompose_prod_assum u []) decomp /=.
+  rw app_context_nil_l -(subst_instance_smash u _ []).
+  rw /subst_instance /= /subst_instance_context /map_context_su -map_rev
+     nth_error_map.
   destruct nth_error as [d|] eqn:Hnth; simpl; auto.
-  rewrite <- subst_instance_decompose_app.
-  destruct (decompose_app (decl_type d)) eqn:Happ.
-  simpl.
-  rw destInd_subst_instance.
+  rw /map_decl_su /= destInd_subst_instance.
   destruct destInd as [[i u']|]; simpl; auto.
 Qed.
 
 Lemma subst_instance_check_one_cofix u mfix :
-  List.map
-        (fun x : def term =>
-        check_one_cofix (map_def (subst_instance u) (subst_instance u) x)) mfix =
-  List.map check_one_cofix mfix.
+  List.map (fun x : def sort term => check_one_cofix (subst_instance u x)) mfix
+  = List.map check_one_cofix mfix.
 Proof.
-  apply map_ext. intros [na ty def rarg]; simpl.
+  apply map_ext. intros [na ty bod rarg ds]; simpl.
   rw decompose_prod_assum_ctx.
   destruct (decompose_prod_assum _ ty) eqn:decomp.
-  rw decompose_prod_assum_ctx in decomp.
-  rewrite <- (subst_instance_decompose_prod_assum _ []).
-  destruct (decompose_prod_assum [] ty) eqn:decty.
-  rw app_context_nil_l in decomp.
-  injection decomp; intros -> ->; clear decomp.
-  simpl.
-  destruct (decompose_app t0) eqn:Happ.
-  rewrite <- subst_instance_decompose_app, Happ. simpl.
+  rw -(subst_instance_decompose_prod_assum u []) decomp /=.
   rw destInd_subst_instance.
   destruct destInd as [[i u']|]; simpl; auto.
 Qed.
@@ -1683,6 +1879,11 @@ Lemma subst_instance_prim_type p prim_ty u :
   = prim_type (mapu_prim (subst_instance_universe u) (subst_instance u) p) prim_ty.
 Proof.
   destruct p as [? []]; simp prim_type => //=.
+  (* the array's type is an application NODE, whose two sorts are successors of
+     the array's universe *)
+  cbn. rw /subst_instance_sort /=.
+  f_equal. all: f_equal.
+  all: now rw [_@[u]](subst_instance_universe_plus _ 1).
 Qed.
 
 Lemma subst_instance_prim_val_tag (p : PCUICPrimitive.prim_val term) u :
@@ -1715,6 +1916,29 @@ Proof.
     rw subst_instance_lift subst_instance_subst.
     now rw subst_instance_expand_lets.
   - now len.
+Qed.
+
+(** The eta expansion of a record value is a constructor NODE applied to the
+    parameters and to the projections of the value, and each projection records
+    the instance, the parameters and the sort of its instantiated type: the
+    instance therefore reaches all three, and the recorded sort by composing two
+    instances. *)
+Lemma subst_instance_record_projections u ind mdecl idecl ui params x :
+  List.map (subst_instance u) (record_projections ind mdecl idecl ui params x)
+  = record_projections ind mdecl idecl ui@[u]
+      (List.map (subst_instance u) params) x@[u].
+Proof.
+  rw /record_projections map_mapi. apply mapi_ext => i pdecl.
+  cbn. f_equal. apply subst_instance_univ_two.
+Qed.
+
+Lemma subst_instance_record_eta u ind mdecl idecl cdecl ui params x :
+  (record_eta ind mdecl idecl cdecl ui params x)@[u]
+  = record_eta ind mdecl idecl cdecl ui@[u]
+      (List.map (subst_instance u) params) x@[u].
+Proof.
+  rw /record_eta. cbn. f_equal.
+  rw map_app. f_equal. apply subst_instance_record_projections.
 Qed.
 
 (** The shape [cumul_iota_irrel] and [cumul_η_record] need, where
@@ -1782,3 +2006,57 @@ Proof.
 Qed.
 
 End InstancesAgree.
+
+(** Syntactic equality transports all stored sort annotations. The empty
+    lookup fixes every global instance comparison to pointwise equality. *)
+Lemma eq_term_subst_instances {cf : checker_flags}
+  (Ru : conv_pb -> Universe.t -> Universe.t -> Prop)
+  (Rs : conv_pb -> sort -> sort -> Prop) φ' ui ui' :
+  (forall u v, Ru Conv u v -> eq_universe φ' u@[ui] v@[ui']) ->
+  (forall s s', Rs Conv s s' -> eq_sort φ' s@[ui] s'@[ui']) ->
+  forall t t' napp,
+  eq_term_upto_univ_napp empty_global_env Ru Rs Conv napp t t' ->
+  eq_term_upto_univ_napp empty_global_env (compare_universe φ')
+    (compare_sort φ') Conv napp t@[ui] t'@[ui'].
+Proof.
+  intros hu hs.
+  assert (hi : forall u v,
+    cmp_universe_instance (Ru Conv) u v ->
+    cmp_universe_instance (eq_universe φ') u@[ui] v@[ui']).
+  { intros u v h. induction h; cbn; constructor; auto. }
+  intros t. induction t using term_forall_list_ind; intros t' napp h;
+    dependent destruction h; cbn.
+  all: try solve [constructor; first [assumption |
+    match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end |
+    match goal with H : cmp_universe_instance (?R Conv) ?u ?v |- _ => exact (hi u v H) end |
+    eauto]].
+  - constructor. solve_all.
+  - constructor; [now apply hi|solve_all].
+  - constructor; [now apply hi|solve_all].
+  - constructor; [|eauto|].
+    + destruct X as [hp [hind [hctx hret]]].
+      destruct e as [ep [eind [es [eu [ectx eret]]]]].
+      repeat split; cbn; eauto; solve_all.
+    + unfold eq_branches, eq_branch in *. solve_all.
+  - constructor; eauto; solve_all.
+    all: match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end.
+  - constructor. unfold eq_mfixpoint in *. solve_all.
+    all: match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end.
+  - constructor. unfold eq_mfixpoint in *. solve_all.
+    all: match goal with H : ?R Conv ?s ?s' |- _ => exact (hs s s' H) end.
+  - constructor. depelim o; constructor; cbn in X; intuition eauto; solve_all.
+    all: try match goal with H : ?R Conv ?u ?v |- _ => exact (hu u v H) end.
+all: cbn; solve_all.
+Qed.
+
+Lemma eq_term_univ_instances {cf : checker_flags} φ t u u' :
+  cmp_universe_instance (compare_universe φ Conv) u u' ->
+  eq_term empty_global_env φ t@[u] t@[u'].
+Proof.
+  intro h.
+  eapply (eq_term_subst_instances (fun _ => @Logic.eq Universe.t)
+    (fun _ => @Logic.eq sort)).
+  - intros x y ->. now eapply eq_universe_SubstUnivPreserving.
+  - intros x y ->. now eapply (compare_sort_substu _ Conv).
+  - reflexivity.
+Qed.

@@ -219,7 +219,8 @@ Proof.
     rw -emind in hkind.
     unshelve epose proof (hdg := declared_inductive_to_gen hd); eauto.
     destruct hdg as [hl _].
-    rw /check_recursivity_kind hl in hkind. apply eqb_eq in hkind.
+    rw /check_recursivity_kind hl in hkind.
+    move/andP: hkind => [hkind _]. apply eqb_eq in hkind.
     rw hkind. reflexivity.
 Qed.
 End NormalCofix.

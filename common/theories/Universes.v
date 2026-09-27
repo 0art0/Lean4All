@@ -2112,6 +2112,7 @@ Abbreviation isSortRelOpt s relopt :=
 (** This inductive classifies which eliminations are allowed for inductive types
   in various sorts. *)
 Inductive allowed_eliminations : Set :=
+  | IntoNone (** Unfinished inductives expose their arity, but no eliminator. *)
   | IntoProp
   | IntoAny.
 Derive NoConfusion EqDec for allowed_eliminations.
@@ -2119,6 +2120,7 @@ Derive NoConfusion EqDec for allowed_eliminations.
 
 Definition is_allowed_elimination (allowed : allowed_eliminations) : sort -> bool :=
   match allowed with
+  | IntoNone => fun _ => false
   | IntoProp => Sort.is_prop
   | IntoAny => fun _ => true
   end.
@@ -2126,7 +2128,9 @@ Definition is_allowed_elimination (allowed : allowed_eliminations) : sort -> boo
 (* Is [a] a subset of [a']? *)
 Definition allowed_eliminations_subset (a a' : allowed_eliminations) : bool :=
   match a, a' with
-  | IntoProp, _
+  | IntoNone, _
+  | IntoProp, IntoProp
+  | IntoProp, IntoAny
   | IntoAny, IntoAny => true
   | _, _ => false
   end.

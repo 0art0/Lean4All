@@ -31,7 +31,6 @@ theories/Syntax/PCUICViews.v
 theories/PCUICEquality.v
 theories/PCUICContextSubst.v
 theories/PCUICSigmaCalculus.v
-theories/PCUICReduction.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICTyping.v
 theories/PCUICCumulSize.v
@@ -45,6 +44,8 @@ theories/Conversion/PCUICOnFreeVarsConv.v
 theories/Conversion/PCUICOnFreeVarsSpec.v
 theories/PCUICGuardCondition.v
 theories/PCUICGlobalEnv.v
+theories/PCUICUnfinishedInductives.v
+theories/Typing/PCUICCompletion.v
 
 theories/Conversion/PCUICRenameConv.v
 theories/Conversion/PCUICInstConv.v
@@ -56,7 +57,20 @@ theories/Typing/PCUICInstTyp.v
 theories/PCUICSubstitution.v
 theories/Typing/PCUICContextConversionTyp.v
 theories/Typing/PCUICSubstCongr.v
+theories/PCUICWfUniverses.v
+theories/Conversion/PCUICUnivSubstitutionConv.v
+theories/Typing/PCUICUnivSubstitutionTyp.v
+theories/PCUICFixTyping.v
+theories/PCUICTelescopeWf.v
+theories/PCUICCtxInst.v
 theories/PCUICEndpointTyping.v
+theories/PCUICAnnotatedSpine.v
+theories/PCUICAnnotatedBeta.v
+theories/PCUICBranchInstantiation.v
+theories/PCUICIrrelevantFields.v
+theories/PCUICAnnotatedValidity.v
+theories/PCUICCaseInstantiation.v
+theories/PCUICReduction.v
 theories/PCUICValidity.v
 theories/Conversion/PCUICSortRelevance.v
 theories/Conversion/PCUICTypeShape.v
@@ -128,13 +142,9 @@ theories/Conversion/PCUICAlgoConvSpineTests.v
 theories/Conversion/PCUICFixContext.v
 
 theories/Conversion/PCUICWhnfTypeShape.v
-theories/PCUICWfUniverses.v
-theories/Conversion/PCUICUnivSubstitutionConv.v
-theories/Typing/PCUICUnivSubstitutionTyp.v
 theories/PCUICAbstractInstance.v
 theories/PCUICRecordEta.v
 theories/PCUICOpenStatementsCore.v
-theories/PCUICFixTyping.v
 theories/PCUICIotaTyping.v
 theories/PCUICCongrRight.v
 theories/PCUICCasePredicate.v
@@ -159,7 +169,6 @@ theories/PCUICTypeJoin.v
 theories/PCUICCumulTypingCore.v
 theories/PCUICBoundedEndpoint.v
 theories/PCUICSortedInjectivity.v
-theories/PCUICTelescopeWf.v
 theories/PCUICTelescopeChain.v
 theories/PCUICSortedTelescope.v
 theories/PCUICBoundedConstructSpine.v

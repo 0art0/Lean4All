@@ -567,7 +567,7 @@ Proof.
   (* --- 13. cumul_Case ------------------------------------------ proved -- *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
-      hdecl hret hside hbrty _ hside' _ hp hcc ihc hbrs hΓ.
+      hdecl hsort hret hside hbrty _ hside' _ hp hcc ihc hbrs hΓ.
     destruct (ihc hΓ) as [hco [hco' hind]].
     (* the scrutinee's type is the saturated NODE, so its openness IS that of
        the parameters and indices it carries *)
@@ -764,7 +764,7 @@ Proof.
   (* The rule now names the constructor's declaration, walks its telescope and
      states what the node's type is, since the scrutinee is a saturated node. *)
   - intros Γ pb ci mdecl idecl cdecl c u args p ps brs br indices predctx ptm
-      hdecl hindrel ht hrel hnthc hci hnode hret hside hbrty hnth hlen hΓ.
+      hdecl hui hindrel ht hrel hnthc hci hnode hret hside hbrty hnth hlen hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hctor hind].
     (* both the scrutinee and its type are saturated NODES *)
     assert (hargs : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args) by exact hctor.
@@ -919,6 +919,11 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [ht' hind].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
+  - intros Γ pb t u A ht hu _ hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hA].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+
 Qed.
 
 (* [cumulSpec0] is parameterised by the [typing] relation and the notation of

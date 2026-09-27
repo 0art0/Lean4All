@@ -1089,7 +1089,7 @@ Proof.
 
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
-      predctx ptm predctx' ptm' isdecl
+      predctx ptm predctx' ptm' isdecl hsort
       hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs Δ σ hΔ hσ hΓ.
     pose proof Hside as Hside0.
@@ -1150,6 +1150,7 @@ Proof.
     rw -/predctx.
     eapply cumul_Case.
     + exact isdecl.
+    + exact hsort.
     + rw -epctx.
       cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
       1: exact (ihret _ _ wfpctx' hsubp).
@@ -1405,7 +1406,7 @@ Proof.
 
   (* C20. cumul_iota_rel *)
   - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
-      isdecl hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
+      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
       Δ σ hΔ hσ hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -1443,6 +1444,7 @@ Proof.
     rw (inst_iota_red σ p ci.(ci_npar) args br hskip hclbctx).
     eapply cumul_iota_rel.
     + exact isdecl.
+    + exact hui.
     + exact hindrel.
     + specialize (iht _ _ hΔ hσ). rw /= map_app in iht. exact iht.
     + pose proof (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
@@ -1580,6 +1582,11 @@ Proof.
     + exact (ihu _ _ hΔ hσ).
     + specialize (ic _ _ hΔ hσ hΓ).
       rw !inst_record_eta in ic. exact ic.
+  - intros Γ pb t u A ht iht hu ihu heq Δ σ hΔ hσ hΓ.
+    eapply cumul_Alpha.
+    + exact (iht _ _ hΔ hσ).
+    + exact (ihu _ _ hΔ hσ).
+    + eapply eq_term_upto_univ_inst; try typeclasses eauto; exact heq.
   Unshelve. all: exact wfΣ.
 Qed.
 

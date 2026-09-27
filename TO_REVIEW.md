@@ -30,6 +30,17 @@ Three proofs in the ported prefix grow a case for it (`subst_instance_lift`,
 three `map_def_su` counterparts of `BasicAst`'s `map_def` specifications that
 those cases rewrite with.
 
+The same question arises once more for the maps a universe instance makes on the
+DECLARATIONS, and it is settled the same way in
+`Conversion/PCUICUnivSubstitutionConv.v`: the `UnivSubst` instances of `def`, of
+`predicate`, of `constructor_body`, of `projection_body` and of the two inductive
+bodies all take a function for sorts and apply it to every sort field, which
+means `map_context_su` for the declarations of a constructor's arguments and of
+an inductive's parameters and indices, and `fu` for an inductive's own sort, for
+the sort of its arity, for a projection's `proj_sort` and for a predicate's
+`psort`. The term-level maps of `Common.Environment`, which lift and
+substitution use, keep those sorts unchanged, and rightly so.
+
 **2026-09-25: `wf_local` types a declaration AT the sort the declaration
 records.** `All_local_env`, in `common/theories/EnvironmentTyping.v`, took the
 sort as a constructor argument and constrained nothing about it, so from

@@ -628,7 +628,8 @@ Hint Resolve wf_ext_consistent : core.
 
     Nothing of substance is needed for that: each field of [on_ind_body] either
     speaks of data that [arities_body] keeps unchanged, or is about the
-    constructors and the projections, which it removes. *)
+    constructors and projections, which it removes. Its [IntoNone] permission
+    is a restriction of every permitted elimination sort. *)
 Lemma on_ind_body_arities `{cf : checker_flags} {Σ mind mdecl i idecl} :
   on_ind_body (lift_typing typing) Σ mind mdecl i idecl ->
   on_ind_body (lift_typing typing) Σ mind (arities_decl mdecl) i
@@ -645,12 +646,9 @@ Proof.
   - exact X.(onArity).
   - constructor.
   - exact I.
-  - (* With no constructor sort there is nothing to compare, and the
-       elimination restriction to check against is the unrestricted one. *)
+  - (* No constructor sorts need checking, and no elimination is permitted. *)
     unfold check_ind_sorts. cbn.
-    destruct Sort.to_family.
-    all: try (destruct idecl.(ind_kelim); reflexivity).
-    all: constructor.
+    destruct Sort.to_family; constructor.
   - exact X.(ind_relevance_compat).
 Qed.
 

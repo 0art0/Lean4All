@@ -1,63 +1,41 @@
 (* Distributed under the terms of the MIT license. *)
-(** Endpoint typing for every conversion derivation.
+(** Endpoint typing for the rules of [cumulSpec0].
 
-    One lemma per rule of [cumulSpec0]: it takes the rule's own premises,
-    together with the endpoint typings of its recursive premises, and returns
-    the endpoint typings of its conclusion.  [cumul_typing] is then the
-    induction that chains them, through [cumulSpec0_ind_all].
+    Each lemma reconstructs both endpoint typings from the rule's premises and
+    the endpoint typings of its recursive comparisons. The proofs use context
+    conversion, substitution, substitution congruence, and universe substitution;
+    they introduce no normalization or injectivity assumptions.
 
-    The point of the exercise is that an annotated node carries every variable
-    its rule speaks about, so a case should build its endpoint typings out of
-    the premises it already has, with no input from normalization.  The imports
-    are therefore kept to what the port has reached, and grown only when a case
-    demands it.
+    Proved cases: structural rules, proof irrelevance, eta, sorts, constants,
+    saturated inductives and constructors, application, products, lambdas, lets, fixpoint and
+    cofixpoint congruence, beta, zeta, local and global unfolding, fixpoint
+    unfolding, and cofixpoint unfolding under a case.
 
-    WHAT IS HERE AND WHAT IS NOT.  The structural rules, proof irrelevance, the
-    two eta rules, the cofix-under-case rule and the sort rule are proved
-    outright, and so is the redex of every computation rule, which is the LEFT
-    endpoint of those rules.  Of the reducts, beta, zeta and a let-bound
-    variable are proved outright as well: their reduct is a substitution or a
-    lifting of premises the rule already carries, so [substitution0],
-    [substitution] at a one-entry [subslet] and weakening discharge them.
+    [cumul_Alpha] supplies syntactic congruence modulo universe equality,
+    including stored sort annotations. [PCUICCtxInst] supplies transport of
+    dependent argument walks, including lets and differing universe instances.
 
-    SIX of the eight congruences are proved outright as well, and none of them
-    is a hypothesis any more: the file has moved to just after
-    [Typing/PCUICSubstCongr.v], so the three inputs the measurement identified
-    are DISCHARGED here.  Context conversion for typing is [ept_dom_conv],
-    substitution for typing is [PCUICSubstitution.substitution0], and
-    substitution congruence for [cumulSpec0] at one hole is [ept_subst0_cong].
-    The three binder congruences [ept_App], [ept_Prod] and [ept_Lambda] rest on
-    those; [ept_LetIn] cannot, for the reason its own comment gives, and goes
-    through [PCUICSubstCongr.typing_subst_congr_list2] at a one-entry
-    [conv_subslet2]; [ept_Fix] and [ept_CoFix] mirror their typing rules on both
-    mfixpoints and need only the sort [on_def_type] now records.
+    Remaining cases: case and projection congruence,
+    both iota reductions, cofixpoint unfolding under a projection, and projection
+    reduction. [cumul_typing] is not yet stated: those cases must be discharged
+    before the induction can be closed.
 
-    STILL TO WRITE.  Two groups, and each is held up by one thing.
-
-    [cumul_Const], [cumul_Ind] and [cumul_Construct] relate two UNIVERSE
-    INSTANCES of the same declaration, and their conclusion is at the LEFT
-    instance, so the right endpoint's declared type has to travel from [u'] to
-    [u].  That is [Typing/PCUICUnivInstanceCongr.typing_univ_instance_congr_decl],
-    which the port has not reached; it is the only thing those three need, and
-    nothing in the block replaces it.
-
-    [cumul_Case] and [cumul_Proj], and the REDUCT of each computation rule, are
-    the cases the annotation does not give for free: the rule hands over the
-    scrutinee's typing and the reduct is a substitution along it.  Those are the
-    obligations [PCUICOpenStatementsCore.v] already names.
-
-    [cumul_typing] is therefore still not stated, so that nothing here claims to
-    be closed. *)
+    Temporary arities forbid elimination ([PCUICUnfinishedInductives]).
+    [PCUICCompletion] transports declaration typing into the completed block,
+    using the guard checker's completion-stability contract. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
-  PCUICEquality PCUICCases PCUICCumulativitySpec PCUICTyping PCUICCumulSize
+  PCUICUnivSubst PCUICEquality PCUICCases PCUICCumulativitySpec PCUICTyping PCUICCumulSize
   PCUICClosed PCUICOnFreeVars PCUICClosedConv PCUICClosedTyp
   PCUICSubslet PCUICSubstitution PCUICWeakeningTyp
-  PCUICContextConversionTyp PCUICSubstCongr.
+  PCUICContextConversionTyp PCUICSubstCongr PCUICFixTyping
+  PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICUnivSubstitutionTyp
+  PCUICWfUniverses PCUICUnivSubstitutionConv PCUICCtxInst PCUICTelescopeWf
+  PCUICUnfinishedInductives PCUICCompletion PCUICContextSubst.
 
 Set Default Goal Selector "!".
 
@@ -208,10 +186,8 @@ Proof using Type. intros hΓ hnth. now eapply type_Rel. Qed.
 (*  Beta, zeta and a let-bound variable are the computation rules whose       *)
 (*  reduct needs nothing beyond the block this file sits on: substitution for *)
 (*  typing gives the first two, and weakening the third, in each case at the  *)
-(*  very type the rule concludes at.  The remaining reductions (iota, fix,    *)
-(*  the cofix rules, delta and projection) substitute along a DECLARED        *)
-(*  telescope instead, and those are the obligations named in                 *)
-(*  [PCUICOpenStatementsCore.v].                                             *)
+(*  very type the rule concludes at. Fixpoint and constant unfolding are      *)
+(*  proved below using recursive substitution and universe substitution.      *)
 (* ------------------------------------------------------------------------- *)
 
 Lemma ept_beta {Γ na A t a B sA sB} :
@@ -253,6 +229,336 @@ Proof using wfΣ.
   pose proof (hj := All_local_env_nth_error_weaken wfΣ hΓ hnth).
   destruct decl as [dna dbody dty ds]; cbn in hbody |- *.
   subst dbody. cbn in hj. exact (unlift_TermTyp hj).
+Qed.
+
+(** Unfolding substitutes the mutually recursive definitions into the body;
+    [PCUICFixTyping] also transports this typing through the annotated spine. *)
+Lemma ept_fix {Γ mfix idx args narg fn T} :
+  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
+  unfold_fix mfix idx = Some (narg, fn) ->
+  ept Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T.
+Proof using wfΣ.
+  intros ht hu. split; [exact ht|].
+  exact (unfold_fix_apps_typing ht hu).
+Qed.
+
+(** A constant's typing supplies the consistency of its instance, even when
+    the last rule in its typing derivation is a change of type. *)
+Lemma ept_Const_consistent {Γ c u T} :
+  Σ ;;; Γ |- tConst c u : T ->
+  ∑ decl, declared_constant Σ c decl
+    × consistent_instance_ext Σ decl.(cst_universes) u.
+Proof using Type.
+  clear wfΣ. intros h. depind h.
+  - exists decl. split; assumption.
+  - exact IHh1.
+Qed.
+
+Lemma ept_delta {Γ c decl body u} :
+  declared_constant Σ c decl ->
+  Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
+  decl.(cst_body) = Some body ->
+  ept Γ (tConst c u) body@[u] decl.(cst_type)@[u].
+Proof using wfΣ.
+  intros hd ht hb. split; [exact ht|].
+  pose proof (ond := on_declared_constant wfΣ hd).
+  destruct (ept_Const_consistent ht) as [decl' [hd' cu]].
+  unshelve eapply declared_constant_to_gen in hd; tea.
+  unshelve eapply declared_constant_to_gen in hd'; tea.
+  assert (heq : decl = decl') by (eapply declared_constant_inj; eassumption).
+  subst decl'.
+  unfold on_constant_decl in ond. rw hb in ond.
+  pose proof (hbody := unlift_TermTyp ond). cbn in hbody.
+  eapply (weaken_ctx (Γ := []) Γ (typing_wf_local ht)).
+  exact (typing_subst_instance_decl Σ [] body decl.(cst_type) c
+    (ConstantDecl decl) u wfΣ hd hbody cu).
+Qed.
+
+(** Universe instances of a declared type are independently sorted in the
+    ambient context. Syntactic congruence then compares every annotation of
+    these types, after moving the right sort to the left sort. *)
+Lemma ept_decl_sorting {Γ t s c decl u} :
+  wf_local Σ Γ ->
+  lookup_env Σ.1 c = Some decl ->
+  (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
+  consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
+  Σ ;;; Γ |- t@[u] : tSort s@[u].
+Proof using wfΣ.
+  intros hw hd ht hu.
+  eapply (weaken_ctx (Γ := []) Γ hw).
+  exact (typing_subst_instance_decl Σ [] t (tSort s) c decl u wfΣ hd ht hu).
+Qed.
+
+Lemma ept_decl_type_conv {Γ t s c decl u u'} :
+  wf_local Σ Γ ->
+  lookup_env Σ.1 c = Some decl ->
+  (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
+  consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
+  consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  cumulSpec0 typing Σ Γ Conv t@[u'] t@[u] (tSort s@[u]).
+Proof using wfΣ.
+  intros hw hd ht hu hu' hc.
+  pose proof (hleft := ept_decl_sorting hw hd ht hu).
+  pose proof (hright := ept_decl_sorting hw hd ht hu').
+  pose proof (ws := typing_wf_sort wfΣ hleft).
+  pose proof (ws' := typing_wf_sort wfΣ hright).
+  assert (cs : compare_sort Σ Conv s@[u'] s@[u]).
+  { eapply (compare_sort_substu _ Conv). now symmetry. }
+  eapply cumul_Alpha; [|exact hleft|].
+  - eapply type_Cumul; [exact hright| |].
+    + exact (type_Sort Σ Γ s@[u] hw ws).
+    + now apply cumul_Sort.
+  - apply eq_term_univ_instances. now symmetry.
+Qed.
+
+Lemma ept_Const {Γ c decl u u'} :
+  wf_local Σ Γ ->
+  declared_constant Σ c decl ->
+  consistent_instance_ext Σ decl.(cst_universes) u ->
+  consistent_instance_ext Σ decl.(cst_universes) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  ept Γ (tConst c u) (tConst c u') decl.(cst_type)@[u].
+Proof using wfΣ.
+  intros hw hd hu hu' hc. split; [now eapply type_Const|].
+  destruct (on_declared_constant wfΣ hd) as (_ & s & hs & _).
+  cbn in hs.
+  assert (hl : lookup_env Σ.1 c = Some (ConstantDecl decl)).
+  { unshelve eapply declared_constant_to_gen in hd; tea. }
+  eapply type_Cumul.
+  - now eapply type_Const.
+  - exact (ept_decl_sorting hw hl hs hu).
+  - exact (ept_decl_type_conv hw hl hs hu hu' hc).
+Qed.
+
+Lemma ept_telescope_univ_eq Δ u u' :
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  All2 (telescope_decl_eq (Σ := Σ)) Δ@[u] Δ@[u'].
+Proof using Type.
+  intro hu. induction Δ as [|[na [b|] T sd] Δ ih]; cbn; constructor; auto;
+    unfold telescope_decl_eq; cbn; repeat split.
+  all: try solve [apply eq_term_univ_instances; exact hu].
+  all: try solve [apply (compare_sort_substu _ Conv); exact hu].
+  all: constructor; try (apply eq_term_univ_instances; exact hu).
+Qed.
+
+Lemma ept_Sort_wf {Γ s T} : Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
+Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
+
+Lemma ept_ind_telescope {Γ i mdecl idecl u} :
+  wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u ->
+  wf_local Σ (Γ ,,, ind_telescope mdecl idecl u) × wf_sort Σ idecl.(ind_sort)@[u].
+Proof using wfΣ.
+  intros hw hd hu.
+  destruct (on_declared_inductive hd) as [_ oib].
+  destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
+  assert (hl : lookup_env Σ.1 i.(inductive_mind) = Some (InductiveDecl mdecl)).
+  { destruct hd as [hm _]. unshelve eapply declared_minductive_to_gen in hm; tea. }
+  pose proof (ht := typing_subst_instance_decl Σ [] _ _ _ _ u wfΣ hl hs hu).
+  rw (ind_arity_eq oib) !subst_instance_it_mkProd_or_LetIn in ht.
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ _ ht) as [T hidx].
+  rw app_context_nil_l in hidx.
+  pose proof (hctx := it_mkProd_or_LetIn_wf_local _ _ _ _ _ hidx).
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ _ hidx) as [T' hsort].
+  split.
+  - unfold ind_telescope. change (wf_local Σ (Γ ,,, map (subst_instance u) (ind_params mdecl ,,, ind_indices idecl))).
+    rw /app_context map_app.
+    exact (PCUICWeakeningTyp.weaken_wf_local Γ hw hctx).
+  - exact (ept_Sort_wf hsort).
+Qed.
+
+Lemma ept_ind_exact {Γ i u args T md id} :
+  declared_inductive Σ i md id -> Σ ;;; Γ |- tInd i u args : T ->
+  Σ ;;; Γ |- tInd i u args : tSort id.(ind_sort)@[u].
+Proof using wfΣ.
+  intros hd ht. depind ht.
+  - assert (he : mdecl = md /\ idecl = id).
+    { pose proof hd as h1.
+      match goal with h : declared_inductive _ _ mdecl idecl |- _ => pose proof h as h2 end.
+      unshelve eapply declared_inductive_to_gen in h1; tea.
+      unshelve eapply declared_inductive_to_gen in h2; tea.
+      eapply declared_inductive_inj; eassumption. }
+    destruct he as [-> ->]. now eapply type_Ind.
+  - eauto.
+Qed.
+
+Lemma cstr_concl_subst {i md cd u args s} :
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  context_subst (cstr_telescope i md cd u) args s ->
+  subst0 s (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u] =
+    cstr_node_type i md cd u args.
+Proof using Type.
+  intros hu hc. destruct i as [kn i].
+  unfold cstr_concl. cbn -[subst_instance_instance abstract_ind_instance].
+  pose proof (subst_instance_id_mdecl Σ u md hu) as hui.
+  change (subst_instance_instance u (abstract_ind_instance md) = u) in hui.
+  rw hui.
+  unfold cstr_node_type, cstr_node_indices. cbn.
+  f_equal. rw !map_app PCUICUnivSubst.map_subst_instance_to_extended_list_k.
+  f_equal.
+  - pose proof (context_subst_parameters hc) as hp.
+    unfold cstr_telescope in hp.
+    rw context_assumptions_subst_instance PCUICLiftSubst.map_subst_instance_to_extended_list_k
+      length_map in hp. exact hp.
+  - apply map_ext. intro t.
+    exact (context_subst_subst_expand_lets _ _ _ _ _ hc).
+Qed.
+
+(** Constructor telescopes are checked in the temporary arity environment.
+    Completion transports the declaration before universe instantiation. *)
+Lemma ept_cstr_conclusion {Γ i k mdecl idecl cdecl u} :
+  wf_local Σ Γ -> declared_constructor Σ (i,k) mdecl idecl cdecl ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u ->
+  Σ ;;; Γ ,,, cstr_telescope i mdecl cdecl u |-
+    (cstr_concl i.(inductive_mind) mdecl i.(inductive_ind) cdecl)@[u]
+      : tSort idecl.(ind_sort)@[u].
+Proof using wfΣ.
+  intros hw hd hu.
+  destruct (on_declared_constructor hd) as [[omi oib] [cs [hcs oc]]].
+  destruct (on_ctype oc) as (_ & s & hs & _). cbn in hs.
+  assert (hn : mdecl.(ind_bodies) <> []).
+  { intro he. pose proof hd as hd0. destruct hd0 as [[hm hi] hc].
+    apply nth_error_Some_length in hi. rw he in hi. cbn in hi. lia. }
+  pose proof (ht := typing_complete (Σ := (Σ.1, mdecl.(ind_universes))) wfΣ (proj1 (proj1 hd)) hn hs).
+  assert (hl : lookup_env Σ.1 i.(inductive_mind) = Some (InductiveDecl mdecl)).
+  { pose proof hd as hd0. destruct hd0 as [[hm hi] hc]. unshelve eapply declared_minductive_to_gen in hm; tea. }
+  pose proof (hti := typing_subst_instance_decl Σ [] _ _ _ _ u wfΣ hl ht hu).
+  rw (cstr_eq oc) !subst_instance_it_mkProd_or_LetIn in hti.
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ _ hti) as [T hargs].
+  rw app_context_nil_l in hargs.
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ _ hargs) as [T' hconcl].
+  pose proof (hc := weaken_ctx Γ hw hconcl).
+  unfold cstr_concl in hc |- *.
+  cbn -[subst_instance_instance abstract_ind_instance] in hc |- *.
+  pose proof (subst_instance_id_mdecl Σ u mdecl hu) as hui.
+  change (subst_instance_instance u (abstract_ind_instance mdecl) = u) in hui.
+  rw hui in hc. rw hui.
+  destruct i as [kn i]. cbn in hd, hc |- *.
+  eapply ept_ind_exact; [exact (proj1 hd)|exact hc].
+Qed.
+
+Lemma ept_cstr_telescope {Γ i k md id cd u} :
+  wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  wf_local Σ (Γ ,,, cstr_telescope i md cd u).
+Proof using wfΣ.
+  intros hw hd hu. exact (typing_wf_local (ept_cstr_conclusion hw hd hu)).
+Qed.
+
+Lemma ept_cstr_type_sorting {Γ i k md id cd u args} :
+  wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope i md cd u)) ->
+  Σ ;;; Γ |- cstr_node_type i md cd u args : tSort id.(ind_sort)@[u].
+Proof using wfΣ.
+  intros hw hd hu hc.
+  pose proof (hbody := ept_cstr_conclusion hw hd hu).
+  pose proof (hs := ctx_inst_subslet (typing_wf_local hbody) hc).
+  pose proof (ht := substitution (Δ := []) hs hbody).
+  change (Σ ;;; Γ |- subst0 (ctx_inst_sub hc)
+    (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u]
+    : tSort id.(ind_sort)@[u]) in ht.
+  now rw (cstr_concl_subst hu (ctx_inst_context_subst hc)) in ht.
+Qed.
+
+Lemma ept_Ind {Γ i u u' args args' mdecl idecl} :
+  wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+    (List.rev (ind_telescope mdecl idecl u)) ->
+  ept Γ (tInd i u args) (tInd i u' args') (tSort idecl.(ind_sort)@[u]).
+Proof using wfΣ.
+  intros hw hd hu hu' he hc.
+  destruct (ept_ind_telescope hw hd hu) as [hwu wsu].
+  destruct (ept_ind_telescope hw hd hu') as [hwu' wsu'].
+  pose proof (hargs := cumul_ctx_inst_left hc).
+  pose proof (hargs' := (cumul_ctx_inst_subslet hwu hc).1).
+  assert (hargs'' : ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u'))).
+  { eapply ctx_inst_telescope_eq; [|exact hwu|exact hwu'|exact hargs'].
+    apply ept_telescope_univ_eq. exact he. }
+  split; [now eapply type_Ind|].
+  eapply type_Cumul.
+  - now eapply type_Ind.
+  - exact (type_Sort Σ Γ _ hw wsu).
+  - apply cumul_Sort; try assumption.
+    apply (compare_sort_substu _ Conv). now symmetry.
+Qed.
+
+Lemma cstr_node_type_univ_eq i md cd u u' args :
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  eq_term empty_global_env Σ (cstr_node_type i md cd u args)
+    (cstr_node_type i md cd u' args).
+Proof using Type.
+  intro he. unfold cstr_node_type. constructor.
+  - exact he.
+  - apply All2_app; [apply All2_refl; intro; reflexivity|].
+    unfold cstr_node_indices.
+    change (subst_instance u cd.(cstr_indices)) with (map (subst_instance u) cd.(cstr_indices)).
+    change (subst_instance u' cd.(cstr_indices)) with (map (subst_instance u') cd.(cstr_indices)).
+    rw !map_map.
+    apply All2_map, All2_refl. intro t.
+    unfold cstr_telescope. rw -!subst_instance_app_ctx -!expand_lets_subst_instance.
+    apply telescope_eq_substs.
+    + now apply eq_term_univ_instances.
+    + apply All2_refl. intro; reflexivity.
+Qed.
+
+Lemma ept_Construct {Γ i k u u' args args' md id cd} :
+  wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  consistent_instance_ext Σ md.(ind_universes) u' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+    (List.rev (cstr_telescope i md cd u)) ->
+  ept Γ (tConstruct i k u args) (tConstruct i k u' args')
+    (cstr_node_type i md cd u args).
+Proof using wfΣ.
+  intros hw hd hu hu' he hc.
+  pose proof (hwu := ept_cstr_telescope hw hd hu).
+  pose proof (hwu' := ept_cstr_telescope hw hd hu').
+  pose proof (hl := cumul_ctx_inst_left hc).
+  destruct (cumul_ctx_inst_subslet hwu hc) as [hr [s [s' [hcs [hcs' hss]]]]].
+  assert (hr' : ctx_inst (typing Σ) Γ args' (List.rev (cstr_telescope i md cd u'))).
+  { eapply ctx_inst_telescope_eq; [|exact hwu|exact hwu'|exact hr].
+    unfold cstr_telescope. rw -!subst_instance_app_ctx.
+    now apply ept_telescope_univ_eq. }
+  pose proof (hbody := ept_cstr_conclusion hw hd hu).
+  pose proof (hT := substitution (Δ := []) (conv_subslet2_left hss) hbody).
+  pose proof (hT' := substitution (Δ := []) (conv_subslet2_right hss) hbody).
+  pose proof (cT := typing_subst_congr_list2 hw hwu (cumul_ctx_pb_refl hwu) hss hbody).
+  change (Σ ;;; Γ |- subst0 s (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u]
+    : tSort id.(ind_sort)@[u]) in hT.
+  change (Σ ;;; Γ |- subst0 s' (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u]
+    : tSort id.(ind_sort)@[u]) in hT'.
+  change (cumulSpec0 typing Σ Γ Conv
+    (subst0 s (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u])
+    (subst0 s' (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u])
+    (tSort id.(ind_sort)@[u])) in cT.
+  rw (cstr_concl_subst hu hcs) in hT.
+  rw (cstr_concl_subst hu hcs') in hT'.
+  rw (cstr_concl_subst hu hcs) (cstr_concl_subst hu hcs') in cT.
+  pose proof (hs' := ctx_inst_subslet hwu' hr').
+  pose proof (hbody' := ept_cstr_conclusion hw hd hu').
+  pose proof (hT'' := substitution (Δ := []) hs' hbody').
+  change (Σ ;;; Γ |- subst0 (ctx_inst_sub hr')
+    (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u']
+    : tSort id.(ind_sort)@[u']) in hT''.
+  rw (cstr_concl_subst hu' (ctx_inst_context_subst hr')) in hT''.
+  assert (hes : eq_sort Σ id.(ind_sort)@[u] id.(ind_sort)@[u']).
+  { apply (compare_sort_substu _ Conv). exact he. }
+  pose proof (ce := telescope_type_eq hT' hT'' hes
+    (cstr_node_type_univ_eq i md cd u u' args' he)).
+  split; [now eapply type_Construct|].
+  eapply type_Cumul; [now eapply type_Construct|exact hT|].
+  apply cumul_Sym. eapply cumul_Trans; [exact (wf_local_closed_context hw)|exact cT|].
+  eapply cumul_Cumul; [exact ce| |].
+  - apply type_Sort; [exact hw|exact (typing_wf_sort wfΣ hT)].
+  - apply cumul_Sort; [exact hw|exact (typing_wf_sort wfΣ hT'')|
+      exact (typing_wf_sort wfΣ hT)|].
+    apply (compare_sort_substu _ Conv). now symmetry.
 Qed.
 
 (** The redex of either iota rule is a [tCase], and [type_Case] takes exactly

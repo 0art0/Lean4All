@@ -1174,16 +1174,16 @@ Export (hints) Retroknowledge.
       the block's inductives for its variables: a constructor is typed in the
       environment extended with this declaration, which is what Lean's kernel
       does when it adds the inductive types before checking the constructors.
-      Dropping the constructors and the projections is what keeps the extension
-      from making a constructor type speak about a constructor of the same
-      block. *)
+      Dropping the constructors and projections prevents their use before they
+      are checked. [IntoNone] also forbids case analysis: an unfinished block
+      must not be mistaken for a genuinely empty inductive. *)
   Definition arities_body (idecl : one_inductive_body) :=
     {| ind_name := idecl.(ind_name);
        ind_indices := idecl.(ind_indices);
        ind_sort := idecl.(ind_sort);
        ind_type := idecl.(ind_type);
        ind_type_sort := idecl.(ind_type_sort);
-       ind_kelim := idecl.(ind_kelim);
+       ind_kelim := IntoNone;
        ind_ctors := [];
        ind_projs := [];
        ind_relevance := idecl.(ind_relevance) |}.

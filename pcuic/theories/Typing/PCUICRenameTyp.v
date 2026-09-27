@@ -1396,7 +1396,7 @@ Proof.
 
   (* C13. cumul_Case *)
   - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
-      predctx ptm predctx' ptm' isdecl
+      predctx ptm predctx' ptm' isdecl hsort
       hret ihret Hside Hbrty hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs P Δ f hf hΓ.
     pose proof Hside as Hside0.
@@ -1463,6 +1463,7 @@ Proof.
     rw -/predctx.
     eapply cumul_Case.
     + exact isdecl.
+    + exact hsort.
     + rw -epctx.
       cbn. relativize (shiftn #|p.(pcontext)| f).
       1: exact (ihret _ _ _ hrenpctx).
@@ -1735,7 +1736,7 @@ Proof.
      declared type is the scrutinee's type travels through the renaming with
      [rename_cstr_node_type]. *)
   - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
-      isdecl hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
+      isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hnth hlen
       P Δ f hf hΓ.
     pose proof Hside as Hside0.
     destruct Hside0 as [eq_npars wfp cup wfpctx conv_pctx isallowed Her ind_inst iscof].
@@ -1776,6 +1777,7 @@ Proof.
     rw (rename_iota_red f p ci.(ci_npar) args br hskip hclbctx).
     eapply cumul_iota_rel.
     + exact isdecl.
+    + exact hui.
     + exact hindrel.
     + specialize (iht _ _ _ hf). rw /= map_app in iht. exact iht.
     + pose proof (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
@@ -1921,6 +1923,11 @@ Proof.
     + exact (ihu _ _ _ hf).
     + specialize (ic _ _ _ hf hΓ).
       rw !rename_record_eta in ic. exact ic.
+  - intros Γ pb t u A ht iht hu ihu heq P Δ f hf hΓ.
+    eapply cumul_Alpha.
+    + exact (iht _ _ _ hf).
+    + exact (ihu _ _ _ hf).
+    + now apply eq_term_upto_univ_rename.
   Unshelve. all: exact wfΣ.
 Qed.
 

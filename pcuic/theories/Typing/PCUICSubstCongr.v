@@ -668,6 +668,7 @@ Proof using All.
     rw -/predctx.
     eapply cumul_Case.
     + exact isdecl.
+    + reflexivity.
     + rw -epctx.
       cbn. rw inst_up_Upn. relativize (⇑^#|p.(pcontext)| σ).
       1: exact (type_inst (wfΣ := wfΣ) wfpctxL (cs_left hpc) Hpret).
@@ -880,6 +881,7 @@ Proof using All.
                (wf_local_closed_context (typing_wf_local ht)) cum).
 
   (* the 29 conversion cases: the motive is [unit] *)
+  - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
