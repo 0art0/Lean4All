@@ -436,17 +436,18 @@ Proof.
   now apply normal_sort_eqb_sym.
 Qed.
 
-Lemma normal_ctx_bridge_vass {Γ Δ na na' s s' A A'} :
-  normal_ctx_bridge Σ Γ Δ ->
+Lemma normal_ctx_bridge_vass_at {Γ Δ Ξ na na' s s' A A'} :
+  normal_ctx_move Σ Γ Ξ -> normal_ctx_data_eq Δ Ξ -> wf_local Σ Ξ ->
   wf_local Σ (Γ ,, vass na s A) ->
   wf_local Σ (Δ ,, vass na' s' A') ->
   eq_binder_annot na na' ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
   normal_sort_eqb Σ s s' = true ->
-  normal_ctx_bridge Σ
-    (Γ ,, vass na s A) (Δ ,, vass na' s' A').
+  (normal_ctx_move Σ (Γ ,, vass na s A) (Ξ ,, vass na' s A') ×
+   normal_ctx_data_eq (Δ ,, vass na' s' A') (Ξ ,, vass na' s A') ×
+   wf_local Σ (Ξ ,, vass na' s A'))%type.
 Proof.
-  intros [Ξ [hm [he hwΞ]]] hwL hwR er cA es.
+  intros hm he hwΞ hwL hwR er cA es.
   pose proof (All_local_env_tip hwL).2 as hjL.
   pose proof (All_local_env_tip hwR).2 as hjR.
   pose proof (typing_wf_sort wfΣ (ept_vass_typ hjL)) as ws.
@@ -464,27 +465,43 @@ Proof.
   assert (hwΞ' : wf_local Σ (Ξ ,, vass na' s A')).
   { apply All_local_env_snoc; [exact hwΞ|].
     cbn. exact hjΞ. }
-  exists (Ξ ,, vass na' s A'). split; [|split].
+  split; [|split].
   - eapply normal_ctx_move_vass; [exact hm|exact hwL|exact er|exact cA|].
     exact (cumul_typing wfΣ _ _ _ _ _ cA).2.
   - apply normal_ctx_data_eq_snoc; [exact he|reflexivity|reflexivity].
   - exact hwΞ'.
 Qed.
 
+Lemma normal_ctx_bridge_vass {Γ Δ na na' s s' A A'} :
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,, vass na s A) ->
+  wf_local Σ (Δ ,, vass na' s' A') ->
+  eq_binder_annot na na' ->
+  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
+  normal_sort_eqb Σ s s' = true ->
+  normal_ctx_bridge Σ (Γ ,, vass na s A) (Δ ,, vass na' s' A').
+Proof.
+  intros [Ξ [hm [he hwΞ]]] hwL hwR er cA es.
+  exists (Ξ ,, vass na' s A').
+  exact (normal_ctx_bridge_vass_at hm he hwΞ hwL hwR er cA es).
+Qed.
+
 (** The same bridge step for a let declaration.  The two bodies are only
     compared, which is what two contexts computed from compared parameters
     provide. *)
-Lemma normal_ctx_bridge_vdef {Γ Δ na na' s s' b b' A A'} :
-  normal_ctx_bridge Σ Γ Δ ->
+Lemma normal_ctx_bridge_vdef_at {Γ Δ Ξ na na' s s' b b' A A'} :
+  normal_ctx_move Σ Γ Ξ -> normal_ctx_data_eq Δ Ξ -> wf_local Σ Ξ ->
   wf_local Σ (Γ ,, vdef na s b A) ->
   wf_local Σ (Δ ,, vdef na' s' b' A') ->
   eq_binder_annot na na' ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
   cumulSpec0 typing Σ Γ Conv b b' A ->
   normal_sort_eqb Σ s s' = true ->
-  normal_ctx_bridge Σ (Γ ,, vdef na s b A) (Δ ,, vdef na' s' b' A').
+  (normal_ctx_move Σ (Γ ,, vdef na s b A) (Ξ ,, vdef na' s b' A') ×
+   normal_ctx_data_eq (Δ ,, vdef na' s' b' A') (Ξ ,, vdef na' s b' A') ×
+   wf_local Σ (Ξ ,, vdef na' s b' A'))%type.
 Proof.
-  intros [Ξ [hm [he hwΞ]]] hwL hwR er cA cb es.
+  intros hm he hwΞ hwL hwR er cA cb es.
   pose proof (All_local_env_tip hwL).2 as hjL.
   pose proof (All_local_env_tip hwR).2 as hjR.
   cbn in hjL, hjR.
@@ -503,11 +520,26 @@ Proof.
   { apply All_local_env_snoc; [exact hwΞ|].
     cbn. split; [exact htRΞ|].
     exists s. exact (hARΞs, (conj eq_refl hr')). }
-  exists (Ξ ,, vdef na' s b' A'). split; [|split].
+  split; [|split].
   - exact (normal_ctx_move_vdef wfΣ hm hwL er cb cA
       (cumul_typing wfΣ _ _ _ _ _ cA).2).
   - apply normal_ctx_data_eq_snoc; [exact he|reflexivity|reflexivity].
   - exact hwΞ'.
+Qed.
+
+Lemma normal_ctx_bridge_vdef {Γ Δ na na' s s' b b' A A'} :
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,, vdef na s b A) ->
+  wf_local Σ (Δ ,, vdef na' s' b' A') ->
+  eq_binder_annot na na' ->
+  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
+  cumulSpec0 typing Σ Γ Conv b b' A ->
+  normal_sort_eqb Σ s s' = true ->
+  normal_ctx_bridge Σ (Γ ,, vdef na s b A) (Δ ,, vdef na' s' b' A').
+Proof.
+  intros [Ξ [hm [he hwΞ]]] hwL hwR er cA cb es.
+  exists (Ξ ,, vdef na' s b' A').
+  exact (normal_ctx_bridge_vdef_at hm he hwΞ hwL hwR er cA cb es).
 Qed.
 
 Lemma normal_conversion_retype_sort {Γ t u s s'} :
@@ -4244,22 +4276,23 @@ Fixpoint context_comparison_sound {cf : checker_flags}
 
 (** Two contexts whose normal forms agree extend the bridge.  This is what
     lets a comparison go under the binders a case or a fixed point opens. *)
-Theorem deep_context_bridge {cf : checker_flags}
-    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Θ :
+Theorem deep_context_bridge_ext {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Ξ0 Θ :
   forall Θ' nΘ nΘ',
-  normal_ctx_bridge Σ Γ Δ ->
+  normal_ctx_move Σ Γ Ξ0 -> normal_ctx_data_eq Δ Ξ0 -> wf_local Σ Ξ0 ->
   wf_local Σ (Γ ,,, Θ) -> wf_local Σ (Δ ,,, Θ') ->
   deep_context Σ Γ Θ nΘ ->
   deep_context Σ Δ Θ' nΘ' ->
   normal_form_eqb Σ nΘ nΘ' = true ->
   context_comparison_sound Σ nΘ ->
-  normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ').
+  ∑ Ξ, normal_ctx_move Σ (Γ ,,, Θ) (Ξ0 ,,, Ξ) ×
+       normal_ctx_data_eq Θ' Ξ × wf_local Σ (Ξ0 ,,, Ξ).
 Proof.
   induction Θ as [|d Θ ih];
-    intros Θ' nΘ nΘ' hm hwL hwR hL hR e hsound.
+    intros Θ' nΘ nΘ' hm0 he0 hw0 hwL hwR hL hR e hsound.
   - pose proof ((normal_derivation_context_inv Σ _ hL).1 eq_refl) as ->.
     destruct Θ' as [|d' Θ'].
-    + exact hm.
+    + exact (existT _ ([] : context) (hm0, (normal_ctx_data_eq_refl, hw0))).
     + destruct d' as [na' [b'|] A' s'].
       * destruct ((normal_derivation_context_inv Σ _ hR).2.2 na' s' b' A' Θ'
           eq_refl) as [nA' [nb' [nΘ0 [-> _]]]].
@@ -4287,12 +4320,21 @@ Proof.
            destruct hsound as [hTA [hNb hrest]].
            pose proof (All_local_env_tip hwL).1 as hwLΘ.
            pose proof (All_local_env_tip hwR).1 as hwRΘ.
-           pose proof (ih Θ' nΘ0 nΘ0' hm hwLΘ hwRΘ hΘ hΘ' eTail hrest) as hmΘ.
+           destruct (ih Θ' nΘ0 nΘ0' hm0 he0 hw0 hwLΘ hwRΘ hΘ hΘ' eTail hrest)
+             as [Ξ [hmΞ [heΞ hwΞ]]].
+           assert (heF : normal_ctx_data_eq (Δ ,,, Θ') (Ξ0 ,,, Ξ))
+             by (unfold app_context; apply All2_app;
+                 [exact heΞ|exact he0]).
+           assert (hmΘ : normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ'))
+             by (exists (Ξ0 ,,, Ξ); exact (hmΞ, (heF, hwΞ))).
            pose proof (hTA (Γ ,,, Θ) (Δ ,,, Θ') A A' nA' sd sd'
              hmΘ hA hA' eType) as cA.
            pose proof (hNb (Γ ,,, Θ) (Δ ,,, Θ') b b' A A' nb' nA nA' sd sd' A
              hmΘ hb hb' eBody (normal_derivation_typing Σ _ hb)) as cb.
-           exact (normal_ctx_bridge_vdef wfΣ hmΘ hwL hwR eRel cA cb eSort).
+           destruct (normal_ctx_bridge_vdef_at wfΣ hmΞ heF hwΞ hwL hwR eRel
+             cA cb eSort) as [hmStep [_ hwStep]].
+           refine (existT _ (Ξ ,, vdef na' sd b' A') (hmStep, (_, hwStep))).
+           apply normal_ctx_data_eq_snoc; [exact heΞ|reflexivity|reflexivity].
         -- destruct ((normal_derivation_context_inv Σ _ hR).2.1
              na' sd' A' Θ' eq_refl) as [nA' [nΘ0' [-> _]]].
            discriminate e.
@@ -4316,10 +4358,37 @@ Proof.
            destruct hsound as [hTA hrest].
            pose proof (All_local_env_tip hwL).1 as hwLΘ.
            pose proof (All_local_env_tip hwR).1 as hwRΘ.
-           pose proof (ih Θ' nΘ0 nΘ0' hm hwLΘ hwRΘ hΘ hΘ' eTail hrest) as hmΘ.
+           destruct (ih Θ' nΘ0 nΘ0' hm0 he0 hw0 hwLΘ hwRΘ hΘ hΘ' eTail hrest)
+             as [Ξ [hmΞ [heΞ hwΞ]]].
+           assert (heF : normal_ctx_data_eq (Δ ,,, Θ') (Ξ0 ,,, Ξ))
+             by (unfold app_context; apply All2_app;
+                 [exact heΞ|exact he0]).
+           assert (hmΘ : normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ'))
+             by (exists (Ξ0 ,,, Ξ); exact (hmΞ, (heF, hwΞ))).
            pose proof (hTA (Γ ,,, Θ) (Δ ,,, Θ') A A' nA' sd sd'
              hmΘ hA hA' eType) as cA.
-           exact (normal_ctx_bridge_vass wfΣ hmΘ hwL hwR eRel cA eSort).
+           destruct (normal_ctx_bridge_vass_at wfΣ hmΞ heF hwΞ hwL hwR eRel
+             cA eSort) as [hmStep [_ hwStep]].
+           refine (existT _ (Ξ ,, vass na' sd A') (hmStep, (_, hwStep))).
+           apply normal_ctx_data_eq_snoc; [exact heΞ|reflexivity|reflexivity].
+Qed.
+
+Theorem deep_context_bridge {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Θ :
+  forall Θ' nΘ nΘ',
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,,, Θ) -> wf_local Σ (Δ ,,, Θ') ->
+  deep_context Σ Γ Θ nΘ ->
+  deep_context Σ Δ Θ' nΘ' ->
+  normal_form_eqb Σ nΘ nΘ' = true ->
+  context_comparison_sound Σ nΘ ->
+  normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ').
+Proof.
+  intros Θ' nΘ nΘ' [Ξ0 [hm0 [he0 hw0]]] hwL hwR hL hR e hsound.
+  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 Θ Θ' nΘ nΘ'
+    hm0 he0 hw0 hwL hwR hL hR e hsound) as [Ξ [hmΞ [heΞ hwΞ]]].
+  exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
+  unfold app_context. apply All2_app; [exact heΞ|exact he0].
 Qed.
 
 (** The branch types the walk visits, in the order it visits them. *)
@@ -5018,6 +5087,173 @@ Proof.
   etransitivity; [exact convpctx|]. symmetry. exact convpctx'.
 Qed.
 
+(** A context whose declarations record the same types and bodies is
+    interchangeable under any extension: the identity substitution carries
+    each judgement of the extension across, one declaration at a time. *)
+Lemma wf_local_data_eq_app {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Δ Ξ} Θ :
+  normal_ctx_data_eq Δ Ξ -> wf_local Σ Ξ ->
+  wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Ξ ,,, Θ).
+Proof.
+  intros he hwΞ.
+  induction Θ as [|d Θ ih]; intro hw; [exact hwΞ|].
+  cbn in hw |- *.
+  apply All_local_env_tip in hw as [hwΘ hjd].
+  pose proof (hw' := ih hwΘ).
+  assert (hdataF : normal_ctx_data_eq (Δ ,,, Θ) (Ξ ,,, Θ))
+    by (unfold app_context; apply All2_app;
+        [apply normal_ctx_data_eq_refl|exact he]).
+  apply All_local_env_snoc; [exact hw'|].
+  eapply lift_typing_impl; [exact hjd|].
+  intros tm T htm. exact (normal_ctx_data_eq_typing wfΣ hdataF hw' htm).
+Qed.
+
+(** The three transports a bridge gives under a common extension.  A neutral
+    node reads the right side's judgements over the left context, and the
+    ones it reads live under the binders the node opens, so the bridge has to
+    reach past them: the extension moves onto the bridge's own context, which
+    differs from the right base by its annotations alone, and context
+    conversion carries it the rest of the way. *)
+Lemma normal_ctx_bridge_wf_local_app {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ} Θ :
+  normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
+  wf_local Σ (Δ ,,, Θ) -> wf_local Σ (Γ ,,, Θ).
+Proof.
+  intros [Ξ0 [hm0 [he0 hw0]]] hwΓ hw.
+  pose proof (hwΞ := wf_local_data_eq_app wfΣ Θ he0 hw0 hw).
+  exact (context_cumulativity_wf_local (conv_ctx_cumul_ctx (fst hm0))
+    hwΓ hwΞ).1.
+Qed.
+
+Lemma normal_ctx_bridge_typing_app {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ Θ t T} :
+  normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
+  wf_local Σ (Δ ,,, Θ) ->
+  typing Σ (Δ ,,, Θ) t T -> typing Σ (Γ ,,, Θ) t T.
+Proof.
+  intros [Ξ0 [hm0 [he0 hw0]]] hwΓ hw ht.
+  pose proof (hwΞ := wf_local_data_eq_app wfΣ Θ he0 hw0 hw).
+  assert (hdataF : normal_ctx_data_eq (Δ ,,, Θ) (Ξ0 ,,, Θ))
+    by (unfold app_context; apply All2_app;
+        [apply normal_ctx_data_eq_refl|exact he0]).
+  pose proof (htΞ := normal_ctx_data_eq_typing wfΣ hdataF hwΞ ht).
+  destruct (context_cumulativity_wf_local (conv_ctx_cumul_ctx (fst hm0))
+    hwΓ hwΞ) as [hwΓΘ hcc].
+  exact (context_cumulativity_typing hcc hwΓΘ htΞ).
+Qed.
+
+(** A spine instantiating a telescope moves with the bridge as well, which is
+    the one premise of the side conditions that is a judgement. *)
+Lemma ctx_inst_bridge {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {Γ Δ args Ξ} :
+  normal_ctx_bridge Σ Γ Δ ->
+  ctx_inst (typing Σ) Δ args Ξ -> ctx_inst (typing Σ) Γ args Ξ.
+Proof.
+  intros hm h.
+  induction h as [|na sd t i inst Ξ' hty h ih|na sd b t inst Ξ' h ih];
+    constructor.
+  - exact (normal_ctx_bridge_typing wfΣ hm hty).
+  - exact ih.
+  - exact ih.
+Qed.
+
+(** The two bundles a case node carries move with the bridge as well.  Neither
+    is a judgement, but what is a judgement inside them is one of the three
+    transports above: the well formedness of a context the node opens, a
+    spine instantiating a telescope, and the typing of a branch's body and
+    type under the branch's own context. *)
+Lemma case_side_conditions_bridge {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Γ Δ ci p ps md id indices predctx} :
+  normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps md id
+    indices predctx ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
+    indices predctx.
+Proof.
+  intros hm hwΓ [eqnp wfp cu wfpc convpc ae er ii ncf np ie se].
+  constructor; try assumption.
+  - exact (normal_ctx_bridge_wf_local_app wfΣ predctx hm hwΓ wfpc).
+  - exact (ctx_inst_bridge wfΣ hm ii).
+Qed.
+
+Lemma case_branch_typing_bridge {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Γ Δ ci p ps md id ptm brs} :
+  normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci p ps md id
+    ptm brs ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
+    ptm brs.
+Proof.
+  intros hm hwΓ [wfb hbrs].
+  constructor; [exact wfb|].
+  eapply All2i_impl; [exact hbrs|].
+  intros i cdecl br [ebc [hwb [hbody htype]]].
+  cbn in hwb, hbody, htype |- *.
+  refine (ebc, (_, (_, _))).
+  - exact (normal_ctx_bridge_wf_local_app wfΣ _ hm hwΓ hwb).
+  - exact (normal_ctx_bridge_typing_app wfΣ hm hwΓ hwb hbody).
+  - exact (normal_ctx_bridge_typing_app wfΣ hm hwΓ hwb htype).
+Qed.
+
+(** A comparison may be read at any type its left side has: the two types are
+    joined by the uniqueness of a term's type, and the comparison travels
+    along that join.  A neutral case needs this twice, once for its scrutinee,
+    whose comparison arrives at the type the walk assigned it rather than at
+    the inductive it is eliminated at, and once for the node itself, whose
+    congruence concludes at the result type rather than at the type the
+    derivation records. *)
+Lemma conversion_retype {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Γ pb t u A B} :
+  cumulSpec0 typing Σ Γ pb t u A -> typing Σ Γ t B ->
+  cumulSpec0 typing Σ Γ pb t u B.
+Proof.
+  intros h htB.
+  exact (conversion_along_cumul_path Γ pb t u A B
+    (typing_unique_path wfΣ Γ t A B (cumul_typing wfΣ _ _ _ _ _ h).1 htB) h).
+Qed.
+
+Lemma All2i_All2_forget {A B} {P : nat -> A -> B -> Type}
+    {Q : A -> B -> Type} {n l l'} :
+  All2i P n l l' -> (forall i x y, P i x y -> Q x y) -> All2 Q l l'.
+Proof. intros h f. induction h; constructor; eauto. Qed.
+
+Lemma nfNil_eqb_shape {cf : checker_flags} {Σ : global_env_ext} {n} :
+  normal_form_eqb Σ nfNil n = true -> n = nfNil.
+Proof. intro h. destruct n; cbn in h; try discriminate h. reflexivity. Qed.
+
+Lemma nfCase_eqb_shape {cf : checker_flags} {Σ : global_env_ext}
+    {i np r so u a ctx pr bs c ts n} :
+  normal_form_eqb Σ (nfCase i np r so u a ctx pr bs c ts) n = true ->
+  ∑ i' np' r' so' u' a' ctx' pr' bs' c' ts',
+    n = nfCase i' np' r' so' u' a' ctx' pr' bs' c' ts'.
+Proof.
+  intro h. destruct n; cbn in h; try discriminate h.
+  do 11 eexists. reflexivity.
+Qed.
+
+(** The [Conv] form of the transport of a well formed extension.  The proof of
+    the cumulative one goes through verbatim, since the only step that reads
+    the relation is the one that carries a judgement across it. *)
+Lemma context_conversion_wf_local {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Γ Γ' Ξ} :
+  conv_ctx Σ Γ' Γ -> wf_local Σ Γ' -> wf_local Σ (Γ ,,, Ξ) ->
+  (wf_local Σ (Γ' ,,, Ξ) × conv_ctx Σ (Γ' ,,, Ξ) (Γ ,,, Ξ))%type.
+Proof.
+  intros h w wΞ.
+  eapply All_local_env_app_inv in wΞ as [_ wΞ].
+  induction Ξ as [|d Ξ ih] in wΞ |- *.
+  - split; [exact w|exact h].
+  - apply All_local_rel_tip in wΞ as [wΞ hj].
+    destruct (ih wΞ) as [w' h'].
+    assert (hj' : lift_typing0 (typing Σ (Γ' ,,, Ξ))
+                    (j_decl_s d (Some d.(decl_sort)))).
+    { eapply lift_typing_impl; [exact hj|].
+      intros tm T ht. exact (context_conversion_typing h' w' ht). }
+    split.
+    + exact (All_local_env_snoc w' hj').
+    + constructor; [exact h'|exact (cumul_pb_decls_refl hj')].
+Qed.
+
 (** The case congruence at one context.  Every premise of the congruence is
     either a comparison of a component or data of one of the two sides; the
     only work left is to move the right predicate context's judgements onto
@@ -5073,6 +5309,72 @@ Proof.
     cret es).
 Qed.
 
+(** Inversion for a neutral fixed point.  One rule builds this node, so no
+    side condition is needed to pin it down: the form determines the index,
+    and the derivation hands back the block, the definition the index selects
+    and the spine of arguments. *)
+Lemma normal_derivation_neutral_fix_inv {cf : checker_flags}
+    {Σ : global_env_ext} {Γ t idx nds nargs T s} :
+  normal_derivation Σ (nj_neutral Γ t (nfFix idx nds nargs) T s) ->
+  ∑ mfix decl args A',
+    t = mkApps (tFix mfix idx) args ×
+    nth_error mfix idx = Some decl ×
+    typing Σ Γ (mkApps (tFix mfix idx) args) A' ×
+    deep_mfix Σ Γ (fix_context mfix) mfix nds ×
+    deep_spine Σ Γ decl.(dtype) args nargs A'.
+Proof.
+  intro h. dependent induction h; eauto; try congruence.
+  injection H; intros; subst.
+  exists mfix, decl, args, A.
+  refine (eq_refl, (_, (_, (_, _)))); eassumption.
+Qed.
+
+(** Inversion for the empty rule.  It is the mirror of the one above: the
+    relevance of the declared inductive is what tells the two rules apart,
+    and here it rules out the relevant one. *)
+Lemma normal_derivation_neutral_case_empty_inv {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ)
+    {Γ t ind npar r pso ni nparams nctx nret nc T s md id} :
+  declared_inductive Σ ind md id ->
+  id.(ind_relevance) = Irrelevant ->
+  normal_derivation Σ (nj_neutral Γ t
+    (nfCase ind npar r pso ni nparams nctx nret nfNil nc nfNil) T s) ->
+  ∑ ci p c md' id' nI,
+    t = tCase ci p c [] ×
+    ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
+    p.(psort) = pso × ni = normal_instance p.(puinst) ×
+    declared_inductive Σ ci.(ci_ind) md' id' ×
+    id'.(ind_ctors) = [] ×
+    typing Σ Γ (tCase ci p c [])
+      (case_result_type ci md' id' p p.(pindices) c) ×
+    typing Σ Γ c
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+      md' id' p.(pindices)
+      (case_predicate_context ci.(ci_ind) md' id' p) ×
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+      md' id' (case_predicate_term ci md' id' p) [] ×
+    deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope md' id' p.(puinst))) nparams ×
+    deep_context Σ Γ (case_predicate_context ci.(ci_ind) md' id' p) nctx ×
+    deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
+      p.(preturn) nret s ×
+    deep_normal Σ Γ c nc
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sProp.
+Proof.
+  intros hd hrel h. dependent induction h; eauto; try congruence.
+  - (* the relevant rule builds its case at a relevant inductive *)
+    exfalso.
+    pose proof hd as hd1. pose proof d as hd2.
+    unshelve eapply declared_inductive_to_gen in hd1; tea.
+    unshelve eapply declared_inductive_to_gen in hd2; tea.
+    injection H; intros; subst.
+    destruct (declared_inductive_inj hd1 hd2) as [_ ->]. congruence.
+  - injection H; intros; subst.
+    exists ci, p, c, mdecl, idecl, nI.
+    refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, (_, (_, (_, _))))))))))))))); eassumption.
+Qed.
+
 (** Inversion for a neutral case.  Two rules build a case node whose tests are
     empty, and they fix opposite relevances for the declared inductive, so the
     relevant one is pinned by that equation. *)
@@ -5125,6 +5427,398 @@ Proof.
     destruct (declared_inductive_inj hd1 hd2) as [_ ->]. congruence.
 Qed.
 
+(** Inversion for a neutral case that carries two test forms.  Only the rule
+    for an irrelevant singleton elimination builds a case node whose tests are
+    not empty, so the form alone pins it down, with no side condition: the
+    derivation hands back the irrelevant-case data the node was built from,
+    which carries the declarations and the typing of the node itself. *)
+Lemma normal_derivation_neutral_case_irrel_inv {cf : checker_flags}
+    {Σ : global_env_ext}
+    {Γ t ind npar r pso ni nparams nctx nret nbs nc nl nr T s} :
+  normal_derivation Σ (nj_neutral Γ t
+    (nfCase ind npar r pso ni nparams nctx nret nbs nc
+      (nfCons nl (nfCons nr nfNil))) T s) ->
+  ∑ ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nI,
+    t = tCase ci p c brs ×
+    ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
+    p.(psort) = pso × ni = normal_instance p.(puinst) ×
+    deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ×
+    deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ×
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+      d.(ic_mdecl) d.(ic_idecl) p.(pindices)
+      (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) ×
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+      d.(ic_mdecl) d.(ic_idecl)
+      (case_predicate_term ci d.(ic_mdecl) d.(ic_idecl) p) brs ×
+    deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) nparams ×
+    deep_context Σ Γ
+      (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) nctx ×
+    deep_type Σ
+      (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p)
+      p.(preturn) nret s ×
+    deep_branches Σ Γ ci d.(ic_mdecl) d.(ic_idecl) p 0
+      [d.(ic_cdecl)] [d.(ic_branch)] nbs ×
+    deep_normal Σ Γ c nc
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sProp.
+Proof.
+  intro h. dependent induction h; eauto; try congruence.
+  injection H; intros; subst.
+  exists ci, p, c, brs, d, nI.
+  refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
+    (_, (_, (_, (_, (_, (_, (_, (_, _))))))))))))));
+    eassumption.
+Qed.
+
+(** A neutral case.  The comparison of the two nodes splits into the
+    comparison of each component, each component's soundness turns it into a
+    conversion, and the congruence assembles them; what the right side
+    contributes besides its comparisons is its own typing, which the bridge
+    carries over to the left context. *)
+Theorem deep_neutral_case_context_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) ind npar rel pso ui
+    nparams nctx nret nbs nc md id :
+  declared_inductive Σ ind md id ->
+  id.(ind_relevance) = Relevant ->
+  args_comparison_sound Σ nparams ->
+  context_comparison_sound Σ nctx ->
+  DeepTypeContextComparisonAt Σ nret ->
+  branches_comparison_sound Σ nbs ->
+  DeepNeutralContextComparisonAt Σ nc ->
+  DeepNeutralContextComparisonAt Σ
+    (nfCase ind npar rel pso (normal_instance ui)
+       nparams nctx nret nbs nc nfNil).
+Proof.
+  intros hd hrel hparS hctxS hretS hbrsS hscrutS Γ Δ t w A B s s' m hm ht hw e.
+  destruct (nfCase_eqb_shape e) as [ind2 [npar2 [rel2 [pso2 [ui2 [nparams2
+    [nctx2 [nret2 [nbs2 [nc2 [nts2 ->]]]]]]]]]]].
+  cbn [normal_form_eqb] in e.
+  apply andb_true_iff in e as [e0 eTests].
+  apply andb_true_iff in e0 as [e1 eScrut].
+  apply andb_true_iff in e1 as [e2 eBrs].
+  apply andb_true_iff in e2 as [e3 eRet].
+  apply andb_true_iff in e3 as [e4 eCtx].
+  apply andb_true_iff in e4 as [e5 eParams].
+  apply andb_true_iff in e5 as [e6 eInst].
+  apply andb_true_iff in e6 as [e7 eSort].
+  apply andb_true_iff in e7 as [e8 eRel].
+  apply andb_true_iff in e8 as [eInd eNpar].
+  apply eqb_eq in eInd. apply eqb_eq in eNpar. apply eqb_eq in eRel.
+  subst ind2 npar2 rel2.
+  pose proof (nfNil_eqb_shape (Σ := Σ) eTests) as ->.
+  destruct (normal_derivation_neutral_case_inv wfΣ hd hrel ht) as
+    [ci [p [c [brs [mdL [idL [siL [sIL [nIL [TcL [nTcL hLL]]]]]]]]]]].
+  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [htL [htcL [hsideL
+    [hbrtL [hargsL [hctxL [hretL [hbrsL [hcL [hIL [hTcL eNIL]]]]]]]]]]]]]]]]]].
+  destruct (normal_derivation_neutral_case_inv wfΣ hd hrel hw) as
+    [ci2 [p2 [c2 [brs2 [mdR [idR [siR [sIR [nIR [TcR [nTcR hRR]]]]]]]]]]].
+  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [htR [htcR [hsideR
+    [hbrtR [hargsR [hctxR [hretR [hbrsR [hcR [hIR [hTcR eNIR]]]]]]]]]]]]]]]]]].
+  destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
+    cbn in eiL, enL, erL, eiR, enR, erR.
+  subst ciI ciN ciR ciI2 ciN2 ciR2.
+  pose proof hd as hdg. pose proof hdL as hdLg. pose proof hdR as hdRg.
+  unshelve eapply declared_inductive_to_gen in hdg; tea.
+  unshelve eapply declared_inductive_to_gen in hdLg; tea.
+  unshelve eapply declared_inductive_to_gen in hdRg; tea.
+  destruct (declared_inductive_inj hdg hdLg) as [-> ->].
+  destruct (declared_inductive_inj hdg hdRg) as [-> ->].
+  apply normal_instance_injective in euL. subst ui.
+  subst ui2 pso pso2.
+  pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
+  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ _ _ _ _ _ _ esL].
+  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ _ _ _ _ _ _ esR].
+  subst s s'.
+  assert (esortC : compare_sort Σ Conv (psort p) (psort p2))
+    by (apply normal_sort_eqb_spec; exact eSort).
+  assert (esortC' : compare_sort Σ Conv (psort p2) (psort p))
+    by (apply normal_sort_eqb_spec; now apply normal_sort_eqb_sym).
+  pose proof (hwΓ := typing_wf_local htcL).
+  pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
+  pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
+  pose proof (hbrtR' := case_branch_typing_bridge wfΣ hm hwΓ hbrtR).
+  pose proof (hretTL := deep_type_has_type Σ _ _ _ _ hretL).
+  pose proof (hretTR := deep_type_has_type Σ _ _ _ _ hretR).
+  pose proof (hwLp := typing_wf_local hretTL).
+  pose proof (hwRp := typing_wf_local hretTR).
+  pose proof (hretTR' := normal_ctx_bridge_typing_app wfΣ hm hwΓ hwRp hretTR).
+  pose proof (hpairs := deep_args_sound_pairwise Σ Γ Δ _ _ _ _ nparams nparams2
+    hargsL hargsR eParams hparS).
+  pose proof (hiL := normal_derivation_typing Σ _ hargsL).
+  cbn [normalization_typing] in hiL.
+  pose proof (hargs := cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ _ _ _
+    hm hiL hpairs).
+  pose proof hm as hmD. destruct hmD as [Ξ0 [hm0 [he0 hw0]]].
+  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 _ _ _ _
+    hm0 he0 hw0 hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [hmΞ [heΞ hwΞ]]].
+  assert (hmPred : normal_ctx_bridge Σ
+    (Γ ,,, case_predicate_context ind md id p)
+    (Δ ,,, case_predicate_context ind md id p2)).
+  { exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
+    unfold app_context. apply All2_app; [exact heΞ|exact he0]. }
+  pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
+    hmPred hretL hretR eRet).
+  destruct (context_conversion_wf_local wfΣ (fst hm0) hwΓ hwΞ) as [hwΓΞ hccΞ].
+  assert (cconv : conv_ctx Σ (Γ ,,, case_predicate_context ind md id p)
+    (Γ ,,, Ξ)).
+  { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
+    apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
+  assert (hbcL : All2 (fun cdecl br => eq_context_upto_names br.(bcontext)
+    (cstr_branch_context ind md cdecl)) id.(ind_ctors) brs).
+  { destruct hbrtL as [_ hall].
+    eapply All2i_All2_forget; [exact hall|]. intros i cdecl br hx. exact hx.1. }
+  assert (hbcR : All2 (fun cdecl br => eq_context_upto_names br.(bcontext)
+    (cstr_branch_context ind md cdecl)) id.(ind_ctors) brs2).
+  { destruct hbrtR as [_ hall].
+    eapply All2i_All2_forget; [exact hall|]. intros i cdecl br hx. exact hx.1. }
+  pose proof (cbrs := deep_branches_comparison wfΣ Γ Δ _ md id p p2
+    id.(ind_ctors) 0 brs brs2 nbs nbs2 hm hbrsL hbrsR eBrs hbrsS hbcL hbcR).
+  pose proof (cscrut0 := hscrutS Γ Δ c c2 TcL TcR siL siR nc2
+    hm hcL hcR eScrut).
+  pose proof (cscrut := conversion_retype wfΣ cscrut0 htcL).
+  pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
+    hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
+    cbrs cret heΞ hwΓΞ
+    (conv_ctx_cumul_ctx (conv_ctx_sym hwLp hwΓΞ cconv))
+    (conv_ctx_cumul_ctx cconv)).
+  exact (conversion_retype wfΣ cstep (normal_derivation_typing Σ _ ht)).
+Qed.
+
+(** A neutral case on an inductive without constructors.  The argument is the
+    one above with two substitutions: there are no branches to compare, and
+    the scrutinee is a proof, so its comparison comes from the normal
+    predicate and already stands at the inductive it is eliminated at. *)
+Theorem deep_neutral_case_empty_context_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) ind npar rel pso ui
+    nparams nctx nret nc md id :
+  declared_inductive Σ ind md id ->
+  id.(ind_relevance) = Irrelevant ->
+  args_comparison_sound Σ nparams ->
+  context_comparison_sound Σ nctx ->
+  DeepTypeContextComparisonAt Σ nret ->
+  DeepNormalContextComparisonAt Σ nc ->
+  DeepNeutralContextComparisonAt Σ
+    (nfCase ind npar rel pso (normal_instance ui)
+       nparams nctx nret nfNil nc nfNil).
+Proof.
+  intros hd hrel hparS hctxS hretS hscrutS Γ Δ t w A B s s' m hm ht hw e.
+  destruct (nfCase_eqb_shape e) as [ind2 [npar2 [rel2 [pso2 [ui2 [nparams2
+    [nctx2 [nret2 [nbs2 [nc2 [nts2 ->]]]]]]]]]]].
+  cbn [normal_form_eqb] in e.
+  apply andb_true_iff in e as [e0 eTests].
+  apply andb_true_iff in e0 as [e1 eScrut].
+  apply andb_true_iff in e1 as [e2 eBrs].
+  apply andb_true_iff in e2 as [e3 eRet].
+  apply andb_true_iff in e3 as [e4 eCtx].
+  apply andb_true_iff in e4 as [e5 eParams].
+  apply andb_true_iff in e5 as [e6 eInst].
+  apply andb_true_iff in e6 as [e7 eSort].
+  apply andb_true_iff in e7 as [e8 eRel].
+  apply andb_true_iff in e8 as [eInd eNpar].
+  apply eqb_eq in eInd. apply eqb_eq in eNpar. apply eqb_eq in eRel.
+  subst ind2 npar2 rel2.
+  pose proof (nfNil_eqb_shape (Σ := Σ) eTests) as ->.
+  pose proof (nfNil_eqb_shape (Σ := Σ) eBrs) as ->.
+  destruct (normal_derivation_neutral_case_empty_inv wfΣ hd hrel ht) as
+    [ci [p [c [mdL [idL [nIL hLL]]]]]].
+  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [ectL [htL [htcL [hsideL
+    [hbrtL [hargsL [hctxL [hretL hcL]]]]]]]]]]]]]]].
+  destruct (normal_derivation_neutral_case_empty_inv wfΣ hd hrel hw) as
+    [ci2 [p2 [c2 [mdR [idR [nIR hRR]]]]]].
+  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [ectR [htR [htcR [hsideR
+    [hbrtR [hargsR [hctxR [hretR hcR]]]]]]]]]]]]]]].
+  destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
+    cbn in eiL, enL, erL, eiR, enR, erR.
+  subst ciI ciN ciR ciI2 ciN2 ciR2.
+  pose proof hd as hdg. pose proof hdL as hdLg. pose proof hdR as hdRg.
+  unshelve eapply declared_inductive_to_gen in hdg; tea.
+  unshelve eapply declared_inductive_to_gen in hdLg; tea.
+  unshelve eapply declared_inductive_to_gen in hdRg; tea.
+  destruct (declared_inductive_inj hdg hdLg) as [-> ->].
+  destruct (declared_inductive_inj hdg hdRg) as [-> ->].
+  apply normal_instance_injective in euL. subst ui.
+  subst ui2 pso pso2.
+  pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
+  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ _ _ _ _ _ _ esL].
+  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ _ _ _ _ _ _ esR].
+  subst s s'.
+  assert (esortC : compare_sort Σ Conv (psort p) (psort p2))
+    by (apply normal_sort_eqb_spec; exact eSort).
+  assert (esortC' : compare_sort Σ Conv (psort p2) (psort p))
+    by (apply normal_sort_eqb_spec; now apply normal_sort_eqb_sym).
+  pose proof (hwΓ := typing_wf_local htcL).
+  pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
+  pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
+  pose proof (hbrtR' := case_branch_typing_bridge wfΣ hm hwΓ hbrtR).
+  pose proof (hretTL := deep_type_has_type Σ _ _ _ _ hretL).
+  pose proof (hretTR := deep_type_has_type Σ _ _ _ _ hretR).
+  pose proof (hwLp := typing_wf_local hretTL).
+  pose proof (hwRp := typing_wf_local hretTR).
+  pose proof (hretTR' := normal_ctx_bridge_typing_app wfΣ hm hwΓ hwRp hretTR).
+  pose proof (hpairs := deep_args_sound_pairwise Σ Γ Δ _ _ _ _ nparams nparams2
+    hargsL hargsR eParams hparS).
+  pose proof (hiL := normal_derivation_typing Σ _ hargsL).
+  cbn [normalization_typing] in hiL.
+  pose proof (hargs := cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ _ _ _
+    hm hiL hpairs).
+  pose proof hm as hmD. destruct hmD as [Ξ0 [hm0 [he0 hw0]]].
+  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 _ _ _ _
+    hm0 he0 hw0 hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [hmΞ [heΞ hwΞ]]].
+  assert (hmPred : normal_ctx_bridge Σ
+    (Γ ,,, case_predicate_context ind md id p)
+    (Δ ,,, case_predicate_context ind md id p2)).
+  { exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
+    unfold app_context. apply All2_app; [exact heΞ|exact he0]. }
+  pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
+    hmPred hretL hretR eRet).
+  destruct (context_conversion_wf_local wfΣ (fst hm0) hwΓ hwΞ) as [hwΓΞ hccΞ].
+  assert (cconv : conv_ctx Σ (Γ ,,, case_predicate_context ind md id p)
+    (Γ ,,, Ξ)).
+  { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
+    apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
+  pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sProp sProp _
+    hm hcL hcR eScrut htcL).
+  pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
+    hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
+    All3_nil cret heΞ hwΓΞ
+    (conv_ctx_cumul_ctx (conv_ctx_sym hwLp hwΓΞ cconv))
+    (conv_ctx_cumul_ctx cconv)).
+  exact (conversion_retype wfΣ cstep (normal_derivation_typing Σ _ ht)).
+Qed.
+
+(** A neutral case that carries its two test forms.  It is the relevant case
+    with two substitutions: the declarations are read off the irrelevant-case
+    data each side carries rather than off a hypothesis, and the scrutinee
+    stands at an irrelevant type, so what its comparison needs of it is the
+    normal soundness and not the neutral one.  The tests themselves are
+    duplicated data that the congruence does not look at: they only decide
+    that neither side took its iota step. *)
+Theorem deep_neutral_case_irrel_context_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) ind npar rel pso ui
+    nparams nctx nret nbs nc nl nr :
+  args_comparison_sound Σ nparams ->
+  context_comparison_sound Σ nctx ->
+  DeepTypeContextComparisonAt Σ nret ->
+  branches_comparison_sound Σ nbs ->
+  DeepNormalContextComparisonAt Σ nc ->
+  DeepNeutralContextComparisonAt Σ
+    (nfCase ind npar rel pso (normal_instance ui)
+       nparams nctx nret nbs nc (nfCons nl (nfCons nr nfNil))).
+Proof.
+  intros hparS hctxS hretS hbrsS hscrutS Γ Δ t w A B s s' m hm ht hw e.
+  destruct (nfCase_eqb_shape e) as [ind2 [npar2 [rel2 [pso2 [ui2 [nparams2
+    [nctx2 [nret2 [nbs2 [nc2 [nts2 ->]]]]]]]]]]].
+  cbn [normal_form_eqb] in e.
+  apply andb_true_iff in e as [e0 eTests].
+  apply andb_true_iff in e0 as [e1 eScrut].
+  apply andb_true_iff in e1 as [e2 eBrs].
+  apply andb_true_iff in e2 as [e3 eRet].
+  apply andb_true_iff in e3 as [e4 eCtx].
+  apply andb_true_iff in e4 as [e5 eParams].
+  apply andb_true_iff in e5 as [e6 eInst].
+  apply andb_true_iff in e6 as [e7 eSort].
+  apply andb_true_iff in e7 as [e8 eRel].
+  apply andb_true_iff in e8 as [eInd eNpar].
+  apply eqb_eq in eInd. apply eqb_eq in eNpar. apply eqb_eq in eRel.
+  subst ind2 npar2 rel2.
+  destruct nts2; cbn [normal_form_eqb] in eTests; try discriminate.
+  apply andb_true_iff in eTests as [eL eTests2].
+  destruct nts2_2; cbn [normal_form_eqb] in eTests2; try discriminate.
+  apply andb_true_iff in eTests2 as [eR eNil].
+  destruct nts2_2_2; try discriminate eNil. clear eNil.
+  destruct (normal_derivation_neutral_case_irrel_inv ht) as
+    [ci [p [c [brs [dL [nIL hLL]]]]]].
+  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hlL [hrL [hsideL
+    [hbrtL [hargsL [hctxL [hretL [hbrsL hcL]]]]]]]]]]]]]].
+  destruct (normal_derivation_neutral_case_irrel_inv hw) as
+    [ci2 [p2 [c2 [brs2 [dR [nIR hRR]]]]]].
+  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hlR [hrR [hsideR
+    [hbrtR [hargsR [hctxR [hretR [hbrsR hcR]]]]]]]]]]]]]].
+  destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
+    cbn in eiL, enL, erL, eiR, enR, erR.
+  subst ciI ciN ciR ciI2 ciN2 ciR2.
+  pose proof dL.(ic_declared) as hdL.
+  pose proof dR.(ic_declared) as hdR.
+  pose proof hdL as hdLg. pose proof hdR as hdRg.
+  unshelve eapply declared_inductive_to_gen in hdLg; tea.
+  unshelve eapply declared_inductive_to_gen in hdRg; tea.
+  destruct (declared_inductive_inj hdLg hdRg) as [eMd eId].
+  rw eMd in hdR hbrsR hretR hctxR hargsR hbrtR hsideR.
+  rw eId in hdR hbrsR hretR hctxR hargsR hbrtR hsideR.
+  apply normal_instance_injective in euL. subst ui.
+  subst ui2 pso pso2.
+  pose proof (proj1 (normal_instance_eqb_spec Σ _ _) eInst) as hu.
+  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ _ _ _ _ _ _ esL].
+  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ _ _ _ _ _ _ esR].
+  subst s s'.
+  (* The two sides declare the same inductive, and each carries the equation
+     that names its single constructor and its single branch, so the branch
+     walks of the two sides run along the same list. *)
+  pose proof dL.(ic_one_constructor) as eCtorsL.
+  pose proof dR.(ic_one_constructor) as eCtorsR.
+  rw eId eCtorsL in eCtorsR. injection eCtorsR as eCd.
+  rw -eCd in hbrsR.
+  pose proof dL.(ic_one_branch) as eBrL.
+  pose proof dR.(ic_one_branch) as eBrR.
+  rw -eBrL in hbrsL. rw -eBrR in hbrsR.
+  pose proof dL.(ic_scrutinee) as htcL.
+  pose proof dR.(ic_scrutinee) as htcR.
+  assert (esortC : compare_sort Σ Conv (psort p) (psort p2))
+    by (apply normal_sort_eqb_spec; exact eSort).
+  assert (esortC' : compare_sort Σ Conv (psort p2) (psort p))
+    by (apply normal_sort_eqb_spec; now apply normal_sort_eqb_sym).
+  pose proof (hwΓ := typing_wf_local htcL).
+  pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
+  pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
+  pose proof (hbrtR' := case_branch_typing_bridge wfΣ hm hwΓ hbrtR).
+  pose proof (hretTL := deep_type_has_type Σ _ _ _ _ hretL).
+  pose proof (hretTR := deep_type_has_type Σ _ _ _ _ hretR).
+  pose proof (hwLp := typing_wf_local hretTL).
+  pose proof (hwRp := typing_wf_local hretTR).
+  pose proof (hretTR' := normal_ctx_bridge_typing_app wfΣ hm hwΓ hwRp hretTR).
+  pose proof (hpairs := deep_args_sound_pairwise Σ Γ Δ _ _ _ _ nparams nparams2
+    hargsL hargsR eParams hparS).
+  pose proof (hiL := normal_derivation_typing Σ _ hargsL).
+  cbn [normalization_typing] in hiL.
+  pose proof (hargs := cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ _ _ _
+    hm hiL hpairs).
+  pose proof hm as hmD. destruct hmD as [Ξ0 [hm0 [he0 hw0]]].
+  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 _ _ _ _
+    hm0 he0 hw0 hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [hmΞ [heΞ hwΞ]]].
+  assert (hmPred : normal_ctx_bridge Σ
+    (Γ ,,, case_predicate_context ind (ic_mdecl dL) (ic_idecl dL) p)
+    (Δ ,,, case_predicate_context ind (ic_mdecl dL) (ic_idecl dL) p2)).
+  { exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
+    unfold app_context. apply All2_app; [exact heΞ|exact he0]. }
+  pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
+    hmPred hretL hretR eRet).
+  destruct (context_conversion_wf_local wfΣ (fst hm0) hwΓ hwΞ) as [hwΓΞ hccΞ].
+  assert (cconv : conv_ctx Σ
+    (Γ ,,, case_predicate_context ind (ic_mdecl dL) (ic_idecl dL) p)
+    (Γ ,,, Ξ)).
+  { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
+    apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
+  assert (hbcL : All2 (fun cdecl br => eq_context_upto_names br.(bcontext)
+    (cstr_branch_context ind (ic_mdecl dL) cdecl)) [ic_cdecl dL] brs).
+  { rw -eCtorsL. destruct hbrtL as [_ hall].
+    eapply All2i_All2_forget; [exact hall|]. intros i cdecl br hx. exact hx.1. }
+  assert (hbcR : All2 (fun cdecl br => eq_context_upto_names br.(bcontext)
+    (cstr_branch_context ind (ic_mdecl dL) cdecl)) [ic_cdecl dL] brs2).
+  { rw -eCtorsL. destruct hbrtR as [_ hall].
+    eapply All2i_All2_forget; [exact hall|]. intros i cdecl br hx. exact hx.1. }
+  pose proof (cbrs := deep_branches_comparison wfΣ Γ Δ _ (ic_mdecl dL)
+    (ic_idecl dL) p p2 [ic_cdecl dL] 0 brs brs2 nbs nbs2
+    hm hbrsL hbrsR eBrs hbrsS hbcL hbcR).
+  pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sProp sProp _
+    hm hcL hcR eScrut htcL).
+  pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
+    hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
+    cbrs cret heΞ hwΓΞ
+    (conv_ctx_cumul_ctx (conv_ctx_sym hwLp hwΓΞ cconv))
+    (conv_ctx_cumul_ctx cconv)).
+  exact (conversion_retype wfΣ cstep (normal_derivation_typing Σ _ ht)).
+Qed.
+
 (** The forms that may stand where a type is compared: the neutral ones, and
     the sorts, products and inductives. *)
 Definition type_form_nf (n : normal_form) : bool :=
@@ -5164,7 +5858,49 @@ Inductive sound_form {cf : checker_flags} (Σ : global_env_ext)
 | sf_proj p u params sp scrutinee :
     args_comparison_sound Σ params ->
     neutral_nf scrutinee = true -> sound_form Σ scrutinee ->
-    sound_form Σ (nfProj p (normal_instance u) params sp scrutinee).
+    sound_form Σ (nfProj p (normal_instance u) params sp scrutinee)
+(* A case carries the declaration it eliminates and its relevance, because
+   the walk that reaches a neutral case is the one the relevant rule builds:
+   the rule for an inductive without constructors normalizes its scrutinee as
+   a normal form at an irrelevant type, not as a neutral one, and so is
+   sound for a different reason. *)
+| sf_case ind npar r pso u nparams nctx nret nbs nc md id :
+    declared_inductive Σ ind md id ->
+    id.(ind_relevance) = Relevant ->
+    args_comparison_sound Σ nparams ->
+    context_comparison_sound Σ nctx ->
+    DeepTypeContextComparisonAt Σ nret ->
+    branches_comparison_sound Σ nbs ->
+    neutral_nf nc = true -> sound_form Σ nc ->
+    sound_form Σ (nfCase ind npar r pso (normal_instance u)
+      nparams nctx nret nbs nc nfNil)
+(* The rule for an inductive without constructors.  Its scrutinee is a proof,
+   so what its comparison needs of it is the normal soundness and not the
+   neutral one, and there are no branches to compare. *)
+| sf_case_empty ind npar r pso u nparams nctx nret nc md id :
+    declared_inductive Σ ind md id ->
+    id.(ind_relevance) = Irrelevant ->
+    args_comparison_sound Σ nparams ->
+    context_comparison_sound Σ nctx ->
+    DeepTypeContextComparisonAt Σ nret ->
+    sound_form Σ nc ->
+    sound_form Σ (nfCase ind npar r pso (normal_instance u)
+      nparams nctx nret nfNil nc nfNil)
+(* The rule for an irrelevant singleton elimination, whose node keeps the two
+   type forms its guard compared.  Nothing is asked of those two, since the
+   congruence does not look at them: they only record that neither side took
+   its iota step.  The scrutinee stands at an irrelevant type, as in the rule
+   above, so it is the normal soundness that its comparison needs; the single
+   branch is compared like any other.  No declaration hypothesis is needed
+   because the node's own derivation carries one on each side. *)
+| sf_case_irrel ind npar r pso u nparams nctx nret nbs nc nl nr :
+    args_comparison_sound Σ nparams ->
+    context_comparison_sound Σ nctx ->
+    DeepTypeContextComparisonAt Σ nret ->
+    branches_comparison_sound Σ nbs ->
+    sound_form Σ nc ->
+    sound_form Σ (nfCase ind npar r pso (normal_instance u)
+      nparams nctx nret nbs nc (nfCons nl (nfCons nr nfNil))).
 
 (** The three conclusions are proved together because the application step
     needs the neutral comparison of the head and the normal comparison of the
@@ -5179,7 +5915,13 @@ Proof.
   induction h as [n atom eAtom|p hp|r sa sb head dom cod arg hneu hHead IHhead
     hDom hCod hArg IHarg|r sa sb dom cod body hDom hCod hBody IHbody
     |r sa sb dom cod hDom hCod|i u args hargs|i k u args hk hargs
-    |p u params spj scrut hparams hneu hScrut IHscrut].
+    |p u params spj scrut hparams hneu hScrut IHscrut
+    |cind cnpar cr cpso cu cnparams cnctx cnret cnbs cnc cmd cid
+     hdc hrelc hparamsc hctxc hretc hbrsc hneuc hScrutc IHscrutc
+    |eind enpar er epso eu enparams enctx enret enc emd eid
+     hde hrele hparamse hctxe hrete hScrute IHscrute
+    |iind inpar ir ipso iu inparams inctx inret inbs inc inl inr
+     hparamsi hctxi hreti hbrsi hScruti IHscruti].
   - split; [|split].
     + intro hneu.
       destruct n; cbn [normal_atom neutral_nf] in eAtom, hneu; try discriminate.
@@ -5240,6 +5982,50 @@ Proof.
     + intros _.
       exact (deep_type_of_neutral_context_sound wfΣ
         (nfProj p (normal_instance u) params spj scrut) eq_refl hNeutral).
+  - assert (hNeutral : DeepNeutralContextComparisonAt Σ
+      (nfCase cind cnpar cr cpso (normal_instance cu)
+         cnparams cnctx cnret cnbs cnc nfNil)).
+    { exact (deep_neutral_case_context_comparison wfΣ cind cnpar cr cpso cu
+        cnparams cnctx cnret cnbs cnc cmd cid hdc hrelc hparamsc hctxc hretc
+        hbrsc (IHscrutc.1 hneuc)). }
+    split; [intros _; exact hNeutral|split].
+    + exact (deep_normal_of_neutral_context_sound wfΣ
+        (nfCase cind cnpar cr cpso (normal_instance cu)
+           cnparams cnctx cnret cnbs cnc nfNil) eq_refl hNeutral).
+    + intros _.
+      exact (deep_type_of_neutral_context_sound wfΣ
+        (nfCase cind cnpar cr cpso (normal_instance cu)
+           cnparams cnctx cnret cnbs cnc nfNil) eq_refl hNeutral).
+  - assert (hNeutral : DeepNeutralContextComparisonAt Σ
+      (nfCase eind enpar er epso (normal_instance eu)
+         enparams enctx enret nfNil enc nfNil)).
+    { exact (deep_neutral_case_empty_context_comparison wfΣ eind enpar er epso
+        eu enparams enctx enret enc emd eid hde hrele hparamse hctxe hrete
+        IHscrute.2.1). }
+    split; [intros _; exact hNeutral|split].
+    + exact (deep_normal_of_neutral_context_sound wfΣ
+        (nfCase eind enpar er epso (normal_instance eu)
+           enparams enctx enret nfNil enc nfNil) eq_refl hNeutral).
+    + intros _.
+      exact (deep_type_of_neutral_context_sound wfΣ
+        (nfCase eind enpar er epso (normal_instance eu)
+           enparams enctx enret nfNil enc nfNil) eq_refl hNeutral).
+  - assert (hNeutral : DeepNeutralContextComparisonAt Σ
+      (nfCase iind inpar ir ipso (normal_instance iu)
+         inparams inctx inret inbs inc (nfCons inl (nfCons inr nfNil)))).
+    { exact (deep_neutral_case_irrel_context_comparison wfΣ iind inpar ir ipso
+        iu inparams inctx inret inbs inc inl inr
+        hparamsi hctxi hreti hbrsi IHscruti.2.1). }
+    split; [intros _; exact hNeutral|split].
+    + exact (deep_normal_of_neutral_context_sound wfΣ
+        (nfCase iind inpar ir ipso (normal_instance iu)
+           inparams inctx inret inbs inc (nfCons inl (nfCons inr nfNil)))
+        eq_refl hNeutral).
+    + intros _.
+      exact (deep_type_of_neutral_context_sound wfΣ
+        (nfCase iind inpar ir ipso (normal_instance iu)
+           inparams inctx inret inbs inc (nfCons inl (nfCons inr nfNil)))
+        eq_refl hNeutral).
 Qed.
 
 Theorem deep_normal_app_comparison_step

@@ -64,6 +64,17 @@ Arguments ic_idecl {cf Σ Γ ci p c brs} _.
 Arguments ic_cdecl {cf Σ Γ ci p c brs} _.
 Arguments ic_branch {cf Σ Γ ci p c brs} _.
 Arguments ic_sort {cf Σ Γ ci p c brs} _.
+Arguments ic_declared {cf Σ Γ ci p c brs} _.
+Arguments ic_relevance {cf Σ Γ ci p c brs} _.
+Arguments ic_elimination {cf Σ Γ ci p c brs} _.
+Arguments ic_scrutinee {cf Σ Γ ci p c brs} _.
+Arguments ic_irrelevant {cf Σ Γ ci p c brs} _.
+Arguments ic_one_constructor {cf Σ Γ ci p c brs} _.
+Arguments ic_one_branch {cf Σ Γ ci p c brs} _.
+Arguments ic_case_typing {cf Σ Γ ci p c brs} _.
+Arguments ic_context_wf {cf Σ Γ ci p c brs} _.
+Arguments ic_left_typing {cf Σ Γ ci p c brs} _.
+Arguments ic_right_typing {cf Σ Γ ci p c brs} _.
 
 Section IrrelevantCase.
 Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}
@@ -493,6 +504,17 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     normal_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
     normal_form_eqb Σ nl nr = false ->
+    (* The same premises [type_Case] carries beside the walks, for the same
+       reason as in the two rules that surround this one: [cumul_Case] asks for
+       them on each side, and no inversion of [type_Case] recovers them.  The
+       record [irrelevant_case_data] carries the typing of the node and of the
+       scrutinee, but not these two. *)
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+      d.(ic_mdecl) d.(ic_idecl) p.(pindices)
+      (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+      d.(ic_mdecl) d.(ic_idecl)
+      (case_predicate_term ci d.(ic_mdecl) d.(ic_idecl) p) brs ->
     normal_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
       (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) nparams) ->
     normal_derivation (nj_context Γ
@@ -515,6 +537,16 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     idecl.(ind_ctors) = [] -> idecl.(ind_relevance) = Irrelevant ->
     typing Σ Γ (tCase ci p c [])
       (case_result_type ci mdecl idecl p p.(pindices) c) ->
+    (* The same premises [type_Case] carries beside the walks, for the same
+       reason as in the rule above: the congruence asks for them on each
+       side, and no inversion of [type_Case] recovers them. *)
+    typing Σ Γ c
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+      mdecl idecl p.(pindices)
+      (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+      mdecl idecl (case_predicate_term ci mdecl idecl p) [] ->
     normal_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
       (List.rev (ind_telescope mdecl idecl p.(puinst))) nparams) ->
     normal_derivation (nj_context Γ
@@ -532,6 +564,15 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     nth_error mfix idx = Some decl ->
     typing Σ Γ (mkApps (tFix mfix idx) args) A ->
     typing Σ Γ A (tSort s) ->
+    (* The premises [type_Fix] carries about the block itself, which
+       [cumul_Fix] asks for on each side.  The typing above is of the
+       APPLICATION, so no inversion of it recovers them, exactly as for a
+       case, and the guard condition and the fixpoint check are transportable
+       along nothing. *)
+    fix_guard Σ Γ mfix ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    wf_fixpoint Σ mfix ->
     normal_derivation (nj_whne Γ (mkApps (tFix mfix idx) args)) ->
     normal_derivation (nj_mfix Γ (fix_context mfix) mfix nds) ->
     normal_derivation (nj_spine Γ decl.(dtype) args nargs A) ->
