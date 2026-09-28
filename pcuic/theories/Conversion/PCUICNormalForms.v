@@ -12,27 +12,31 @@ Inductive normal_form : Type :=
 | nfProof (proposition : normal_form)
 | nfRel (index : nat)
 | nfSort (s : sort)
-| nfProd (r : relevance) (domain codomain : normal_form)
-| nfLambda (r : relevance) (domain codomain body : normal_form)
+| nfProd (r : relevance) (domain_sort codomain_sort : sort) (domain codomain : normal_form)
+| nfLambda (r : relevance) (domain_sort codomain_sort : sort) (domain codomain body : normal_form)
 | nfConst (name : kername) (instance : normal_form)
 | nfInd (name : inductive) (instance arguments : normal_form)
 | nfConstruct (name : inductive) (constructor : nat) (instance arguments : normal_form)
-| nfApp (function domain codomain argument : normal_form)
-| nfCase (ind : inductive) (npars : nat) (r : relevance)
+| nfApp (r : relevance) (domain_sort codomain_sort : sort)
+    (function domain codomain argument : normal_form)
+| nfCase (ind : inductive) (npars : nat) (r : relevance) (predicate_sort : sort)
     (instance arguments predicate_context predicate branches scrutinee tests : normal_form)
-| nfProj (projection : projection) (record_type scrutinee : normal_form)
+| nfProj (projection : projection) (instance parameters : normal_form)
+    (field_sort : sort) (scrutinee : normal_form)
 | nfFix (index : nat) (definitions arguments : normal_form)
 | nfCoFix (index : nat) (definitions arguments : normal_form)
-| nfMfix (r : relevance) (recursive_argument : nat) (type body : normal_form)
+| nfMfix (r : relevance) (recursive_argument : nat) (result_sort : sort)
+    (type body : normal_form)
 | nfBranch (context type body : normal_form)
-| nfAssum (r : relevance) (type : normal_form)
-| nfDef (r : relevance) (type body : normal_form)
+| nfAssum (r : relevance) (s : sort) (type : normal_form)
+| nfDef (r : relevance) (s : sort) (type body : normal_form)
 | nfUniverse (universe : Universe.t)
 (** One argument of a spine, with the relevance of the telescope binder it
     instantiates and the normal forms of its domain and codomain. Recording them is what
     lets the comparator's soundness relate the two telescopes without an
     injectivity hypothesis on products. *)
-| nfArg (r : relevance) (domain codomain argument : normal_form)
+| nfArg (r : relevance) (domain_sort codomain_sort : sort)
+    (domain codomain argument : normal_form)
 | nfNil
 | nfCons (head tail : normal_form).
 
@@ -56,40 +60,49 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
   | nfProof a, nfProof b => normal_form_eqb phi a b
   | nfRel i, nfRel j => eqb i j
   | nfSort s, nfSort t => normal_sort_eqb phi s t
-  | nfProd r a b, nfProd r' a' b' =>
-      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
-  | nfLambda r a b t, nfLambda r' a' b' t' =>
-      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfProd r sa sb a b, nfProd r' sa' sb' a' b' =>
+      eqb r r' && normal_sort_eqb phi sa sa' && normal_sort_eqb phi sb sb'
+        && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfLambda r sa sb a b t, nfLambda r' sa' sb' a' b' t' =>
+      eqb r r' && normal_sort_eqb phi sa sa' && normal_sort_eqb phi sb sb'
+        && normal_form_eqb phi a a' && normal_form_eqb phi b b'
         && normal_form_eqb phi t t'
   | nfConst c u, nfConst c' u' => eqb c c' && normal_form_eqb phi u u'
   | nfInd i u a, nfInd i' u' a' =>
       eqb i i' && normal_form_eqb phi u u' && normal_form_eqb phi a a'
   | nfConstruct i k u a, nfConstruct i' k' u' a' =>
       eqb i i' && eqb k k' && normal_form_eqb phi u u' && normal_form_eqb phi a a'
-  | nfApp f a b t, nfApp f' a' b' t' =>
-      normal_form_eqb phi f f' && normal_form_eqb phi a a'
+  | nfApp r sa sb f a b t, nfApp r' sa' sb' f' a' b' t' =>
+      eqb r r' && normal_sort_eqb phi sa sa' && normal_sort_eqb phi sb sb'
+        && normal_form_eqb phi f f' && normal_form_eqb phi a a'
         && normal_form_eqb phi b b' && normal_form_eqb phi t t'
-  | nfCase i n r u a ctx p bs c ts, nfCase i' n' r' u' a' ctx' p' bs' c' ts' =>
-      eqb i i' && eqb n n' && eqb r r' && normal_form_eqb phi u u'
+  | nfCase i n r s u a ctx p bs c ts, nfCase i' n' r' s' u' a' ctx' p' bs' c' ts' =>
+      eqb i i' && eqb n n' && eqb r r' && normal_sort_eqb phi s s'
+        && normal_form_eqb phi u u'
         && normal_form_eqb phi a a' && normal_form_eqb phi ctx ctx'
         && normal_form_eqb phi p p' && normal_form_eqb phi bs bs'
         && normal_form_eqb phi c c' && normal_form_eqb phi ts ts'
-  | nfProj p a c, nfProj p' a' c' =>
-      eqb p p' && normal_form_eqb phi a a' && normal_form_eqb phi c c'
+  | nfProj p u a s c, nfProj p' u' a' s' c' =>
+      eqb p p' && normal_form_eqb phi u u' && normal_form_eqb phi a a'
+        && normal_sort_eqb phi s s' && normal_form_eqb phi c c'
   | nfFix i ds a, nfFix i' ds' a'
   | nfCoFix i ds a, nfCoFix i' ds' a' =>
       eqb i i' && normal_form_eqb phi ds ds' && normal_form_eqb phi a a'
-  | nfMfix r i a b, nfMfix r' i' a' b' =>
-      eqb r r' && eqb i i' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfMfix r i s a b, nfMfix r' i' s' a' b' =>
+      eqb r r' && eqb i i' && normal_sort_eqb phi s s'
+        && normal_form_eqb phi a a' && normal_form_eqb phi b b'
   | nfBranch ctx a t, nfBranch ctx' a' t' =>
       normal_form_eqb phi ctx ctx' && normal_form_eqb phi a a'
         && normal_form_eqb phi t t'
-  | nfAssum r a, nfAssum r' a' => eqb r r' && normal_form_eqb phi a a'
-  | nfDef r a t, nfDef r' a' t' =>
-      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi t t'
+  | nfAssum r s a, nfAssum r' s' a' =>
+      eqb r r' && normal_sort_eqb phi s s' && normal_form_eqb phi a a'
+  | nfDef r s a t, nfDef r' s' a' t' =>
+      eqb r r' && normal_sort_eqb phi s s'
+        && normal_form_eqb phi a a' && normal_form_eqb phi t t'
   | nfUniverse u, nfUniverse v => normal_universe_eqb phi u v
-  | nfArg r a b t, nfArg r' a' b' t' =>
-      eqb r r' && normal_form_eqb phi a a' && normal_form_eqb phi b b'
+  | nfArg r sa sb a b t, nfArg r' sa' sb' a' b' t' =>
+      eqb r r' && normal_sort_eqb phi sa sa' && normal_sort_eqb phi sb sb'
+        && normal_form_eqb phi a a' && normal_form_eqb phi b b'
         && normal_form_eqb phi t t'
   | nfNil, nfNil => true
   | nfCons a b, nfCons a' b' => normal_form_eqb phi a a' && normal_form_eqb phi b b'
@@ -142,7 +155,11 @@ Lemma normal_form_eqb_refl phi x : normal_form_eqb phi x x = true.
 Proof.
   induction x; cbn;
     repeat match goal with h : _ = true |- _ => rw h end;
-    rw ?eqb_refl; cbn; try reflexivity.
-  - apply normal_sort_eqb_spec. reflexivity.
-  - apply normal_universe_eqb_spec. reflexivity.
+    rw ?eqb_refl;
+    repeat match goal with
+    | |- context [normal_sort_eqb ?p ?s ?s] => rw (normal_sort_eqb_refl p s)
+    | |- context [normal_universe_eqb ?p ?u ?u] =>
+        rw (normal_universe_eqb_spec p u u); reflexivity
+    end;
+    reflexivity.
 Qed.

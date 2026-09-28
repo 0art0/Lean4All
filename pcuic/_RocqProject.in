@@ -78,4 +78,9 @@ theories/PCUICProjectionConversion.v
 theories/PCUICAnnotatedCumulTyping.v
 theories/PCUICAnnotatedTypingUnique.v
 theories/Conversion/PCUICAlgoTyping.v
+theories/Conversion/PCUICNormalForms.v
+theories/Conversion/PCUICNormalFormEquality.v
+theories/Conversion/PCUICDeepNormal.v
+theories/Conversion/PCUICNormalInjectivity.v
+theories/Conversion/PCUICNormalSound.v
 theories/PCUICCaseInstantiation.v

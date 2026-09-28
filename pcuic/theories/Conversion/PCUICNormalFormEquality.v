@@ -30,6 +30,20 @@ Lemma normal_sort_eqb_trans phi s t u :
   normal_sort_eqb phi s u = true.
 Proof. rw !normal_sort_eqb_spec. intros h h'. now transitivity t. Qed.
 
+Lemma normal_sort_eqb_product phi s1 s1' s2 s2' :
+  normal_sort_eqb phi s1 s1' = true ->
+  normal_sort_eqb phi s2 s2' = true ->
+  normal_sort_eqb phi (Sort.sort_of_product s1 s2)
+    (Sort.sort_of_product s1' s2') = true.
+Proof.
+  rw !normal_sort_eqb_spec. intros e1 e2.
+  destruct s2, s2'; cbn in e2; try contradiction.
+  - reflexivity.
+  - cbn. change (eq_sort phi (Sort.sup s1 (Sort.sType t))
+      (Sort.sup s1' (Sort.sType t0))).
+    apply proper_sort_sup_eq_sort; assumption.
+Qed.
+
 Lemma normal_form_eqb_sym phi x y :
   normal_form_eqb phi x y = true -> normal_form_eqb phi y x = true.
 Proof.
