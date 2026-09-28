@@ -3,6 +3,49 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-28: the two fixpoint congruences COMPARE a definition's recorded
+sort instead of sharing it.** `cumul_mfixpoint` asked for
+`d.(dsort) = d'.(dsort)` of the two definitions it pairs. It now takes the
+sort comparison as a parameter, and `cumul_Fix` and `cumul_CoFix` instantiate
+it with `compare_sort Σ Conv`, exactly as `cumul_Case` compares the sort a
+predicate records. Nothing else about the two rules changes: the two declared
+types are still compared at the sort the LEFT definition carries.
+
+Every other stored sort can be shared, because the two nodes can first be
+brought to the same annotation. A product is brought over by `cumul_Alpha`,
+which only has to sort the retyped node, and an abstraction by `cumul_η_fun`.
+A block admits neither. Its typing is guarded, so the annotation cannot be
+changed on one side and the result typed again: `type_Fix` needs
+`fix_guard Σ Γ mfix`, and the guard is stable only along `upto_names`, whose
+`eq_mfixpoint` holds a definition's sort fixed by `eq`. So a proof that wants
+`tFix mfix idx` convertible to `tFix mfix' idx` cannot route through a third
+block carrying the left sorts: it would have to type that block, and the guard
+condition for it is exactly what no axiom hands over.
+
+The equation was also making the congruence STRICTER on this one field than
+the alpha rule beside it. `cumul_Alpha` relates any two well typed terms that
+are `eq_term`, and `eq_term` on a block is `eq_mfixpoint` with
+`cmp_sort Conv`, which compares a definition's sort up to the constraints. So
+two well typed blocks differing only in such an annotation were already
+convertible, by that rule, and only the congruence refused to say so.
+
+What forced the question is deep-comparison soundness. The normal form of a
+block records each definition's sort and `normal_form_eqb` compares it with
+`normal_sort_eqb`, that is up to the constraints, as it compares every sort.
+Two derivations that agree there hand the soundness proof `eq_sort`, never the
+equation, and no inversion can produce the equation, since the sorts are part
+of the two given terms. Without this change the neutral fixpoint case and the
+cofixpoint case of `PCUICNormalSound.v` are not provable at all.
+
+Downstream this is mechanical: `cumul_mfixpoint_dep`, `cumul_mfixpoint_impl`
+and the three induction principles thread the parameter, and the transport
+lemmas of `PCUICCumulSize.v`, `PCUICWeakeningEnvTyp.v`, `PCUICCompletion.v`
+and `PCUICContextConversionTyp.v` carry the comparison instead of the
+equation, using the `csort_wk` and `csort_cp` that were already there for
+`cumul_Case`. `PCUICEndpointTyping.ept_Fix` and `ept_CoFix` never read the
+equation: they retype the right endpoint along the comparison of the two
+declared types.
+
 **2026-09-26: a universe instance moves a definition's recorded sort, and
 `closedu` tests it.** `subst_instance` on `tFix` and `tCoFix` mapped the two
 mfixpoints with `map_def`, which keeps `dsort` as it stands, and `closedu`

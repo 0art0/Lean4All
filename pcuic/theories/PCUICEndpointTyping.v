@@ -908,7 +908,8 @@ Lemma ept_Fix {Γ mfix mfix' idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A) Γ mfix mfix' ->
+  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+    (compare_sort Σ Conv) Γ mfix mfix' ->
   ept Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype).
 Proof using wfΣ.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf.
@@ -929,7 +930,8 @@ Lemma ept_CoFix {Γ mfix mfix' idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A) Γ mfix mfix' ->
+  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+    (compare_sort Σ Conv) Γ mfix mfix' ->
   ept Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype).
 Proof using wfΣ.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf.

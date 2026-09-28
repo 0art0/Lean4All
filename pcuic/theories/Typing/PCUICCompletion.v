@@ -256,6 +256,9 @@ Section Helpers.
     destruct r as [Hctx [_ IH]]. split; auto.
   Qed.
 
+  Lemma csort_cp pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
+  Proof using cf Σ0 φ Σ' ext. destruct ext; trivial. Qed.
+
   (** As in [PCUICCumulSize.all2_mfix_conj]: the element predicate mentions
       [fix_context mfix], the very list the [All2] ranges over, so the
       induction has to be run with that context as a separate parameter. *)
@@ -264,25 +267,25 @@ Section Helpers.
       (CPc Σ Conv Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
       (CPc Σ Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-      × d.(dsort) = d'.(dsort)) mfix mfix' ->
+      × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
     All2 (fun d d' =>
       (@cumulSpec0 cf typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
       (@cumulSpec0 cf typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-      × d.(dsort) = d'.(dsort)) mfix mfix'.
+      × compare_sort Σx Conv d.(dsort) d'.(dsort)) mfix mfix'.
   Proof using cf Σ0 φ Σ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
-      refine (_ , (_ , (Hrarg , (Hname , Hsort)))).
+      refine (_ , (_ , (Hrarg , (Hname , csort_cp Conv _ _ Hsort)))).
       + now apply Hty.
       + now apply Hbod.
     - exact IH.
   Qed.
 
   Lemma cummfix_cp Γ (mfix mfix' : mfixpoint) :
-    cumul_mfixpoint (CPc Σ Conv) Γ mfix mfix' ->
+    cumul_mfixpoint (CPc Σ Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
     cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf typing Σx Γ Conv t u A)
-      Γ mfix mfix'.
+      (compare_sort Σx Conv) Γ mfix mfix'.
   Proof using cf Σ0 φ Σ' ext.
     exact (all2_mfix_cp Γ (fix_context mfix) mfix mfix').
   Qed.
@@ -297,9 +300,6 @@ Section Helpers.
 
   Lemma cie_cp ctrs u :
     consistent_instance_ext Σ ctrs u -> consistent_instance_ext Σx ctrs u.
-  Proof using cf Σ0 φ Σ' ext. destruct ext; trivial. Qed.
-
-  Lemma csort_cp pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
   Proof using cf Σ0 φ Σ' ext. destruct ext; trivial. Qed.
 
   Lemma cui_cp u u' :

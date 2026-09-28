@@ -323,9 +323,10 @@ Qed.
 
 Lemma cumul_mfixpoint_cc {Γ Γ' mfix mfix'} :
   All_local_env (lift_typing1 cc_conj) (Γ ,,, fix_context mfix) ->
-  cumul_mfixpoint (fun Δ => cc_cconj Δ Conv) Γ mfix mfix' ->
+  cumul_mfixpoint (fun Δ => cc_cconj Δ Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
   cumul_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
-  cumul_mfixpoint (fun Δ t u A => @cumulSpec0 cf typing Σ Δ Conv t u A) Γ' mfix mfix'.
+  cumul_mfixpoint (fun Δ t u A => @cumulSpec0 cf typing Σ Δ Conv t u A)
+    (compare_sort Σ Conv) Γ' mfix mfix'.
 Proof using wfΣ.
   intros wff X h w.
   destruct (wfl_cc wff h w) as [w' h'].

@@ -823,6 +823,9 @@ Proof using All.
         cbn [dbody dtype map_def]. rw !inst_up_Upn.
         relativize (lift0 _ _); [exact hb|].
         len. rw lift0_inst. now sigma.
+      (* the recorded sort is untouched by the substitution, and the
+         congruence now COMPARES it *)
+      * reflexivity.
 
   (* T13. type_CoFix.  As T12. *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix
@@ -888,6 +891,9 @@ Proof using All.
         cbn [dbody dtype map_def]. rw !inst_up_Upn.
         relativize (lift0 _ _); [exact hb|].
         len. rw lift0_inst. now sigma.
+      (* the recorded sort is untouched by the substitution, and the
+         congruence now COMPARES it *)
+      * reflexivity.
 
   (* T14. type_Cumul *)
   - intros Γ t A B s ht iht hB ihB cum _ Γ' Δ Δ' σ σ' h.

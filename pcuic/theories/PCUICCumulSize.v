@@ -605,19 +605,19 @@ Section ConjHelpers.
   (** [cumul_mfixpoint]'s element predicate mentions [fix_context mfix], i.e.
       the very list the [All2] ranges over, so the induction has to be done on
       a version where that context is a separate parameter [Δ]. *)
-  Lemma all2_mfix_conj {Γ Δ} {mfix mfix' : mfixpoint}
+  Lemma all2_mfix_conj {Γ Δ} {cmp_sort} {mfix mfix' : mfixpoint}
     (h : All2 (fun d d' =>
            (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
            (cumulSpec0 typing Σ (Γ ,,, Δ) Conv d.(dbody) d'.(dbody)
               (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-           × d.(dsort) = d'.(dsort)) mfix mfix') :
+           × cmp_sort d.(dsort) d'.(dsort)) mfix mfix') :
     all2_size _ (fun _ _ hd => Nat.max (cumul_size hd.1) (cumul_size (hd.2).1)) h < n ->
     All2 (fun d d' =>
            (CP Conv Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
            (CP Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-           × d.(dsort) = d'.(dsort)) mfix mfix'.
+           × cmp_sort d.(dsort) d'.(dsort)) mfix mfix'.
   Proof using Σ Ptyping Pcumul n Xt Xc.
     induction h as [|x y l l' r rs IH]; intro Hle; constructor.
     - destruct r as [Hty [Hbod [Hrarg [Hname Hsort]]]].
@@ -627,11 +627,14 @@ Section ConjHelpers.
     - apply IH. szle Hle.
   Defined.
 
-  Lemma cumul_mfixpoint_conj {Γ} {mfix mfix' : mfixpoint}
-    (h : cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A) Γ mfix mfix') :
+  Lemma cumul_mfixpoint_conj {Γ cmp_sort} {mfix mfix' : mfixpoint}
+    (h : cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+           cmp_sort Γ mfix mfix') :
     all2_size _ (fun _ _ hd => Nat.max (cumul_size hd.1) (cumul_size (hd.2).1)) h < n ->
-    cumul_mfixpoint (CP Conv) Γ mfix mfix'.
-  Proof. exact (@all2_mfix_conj Γ (fix_context mfix) mfix mfix' h). Defined.
+    cumul_mfixpoint (CP Conv) cmp_sort Γ mfix mfix'.
+  Proof.
+    exact (@all2_mfix_conj Γ (fix_context mfix) cmp_sort mfix mfix' h).
+  Defined.
 
 End ConjHelpers.
 
@@ -835,19 +838,19 @@ Section ConjImplHelpers.
 
   (** [Δ] is [fix_context mfix] at every call site, but has to be abstracted
       for the induction to typecheck; see [cumul_mfixpoint_conj_impl]. *)
-  Lemma all2_mfix_conj_impl {Γ Δ} {mfix mfix' : mfixpoint}
+  Lemma all2_mfix_conj_impl {Γ Δ cmp_sort} {mfix mfix' : mfixpoint}
     {Q : context -> term -> term -> term -> Type} :
     All2 (fun d d' =>
            (CP Conv Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
            (CP Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-           × d.(dsort) = d'.(dsort)) mfix mfix' ->
+           × cmp_sort d.(dsort) d'.(dsort)) mfix mfix' ->
     (forall Δ' t u A, @cumulSpec0 cf typing Σ Δ' Conv t u A -> Pcumul Δ' Conv t u A -> Q Δ' t u A) ->
     All2 (fun d d' =>
            (Q Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
            (Q (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
            d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-           × d.(dsort) = d'.(dsort)) mfix mfix'.
+           × cmp_sort d.(dsort) d'.(dsort)) mfix mfix'.
   Proof using Σ Pcumul.
     intros H h. induction H as [|x y l l' r rs IH]; constructor; [|exact IH].
     destruct r as [[Hty HPty] [[Hbod HPbod] [Hrarg [Hname Hsort]]]].
@@ -855,12 +858,14 @@ Section ConjImplHelpers.
             (h _ _ _ _ Hbod HPbod , (Hrarg , (Hname , Hsort)))).
   Qed.
 
-  Lemma cumul_mfixpoint_conj_impl {Γ} {mfix mfix' : mfixpoint}
+  Lemma cumul_mfixpoint_conj_impl {Γ cmp_sort} {mfix mfix' : mfixpoint}
     {Q : context -> term -> term -> term -> Type} :
-    cumul_mfixpoint (CP Conv) Γ mfix mfix' ->
+    cumul_mfixpoint (CP Conv) cmp_sort Γ mfix mfix' ->
     (forall Δ t u A, @cumulSpec0 cf typing Σ Δ Conv t u A -> Pcumul Δ Conv t u A -> Q Δ t u A) ->
-    cumul_mfixpoint Q Γ mfix mfix'.
-  Proof using Σ Pcumul. exact (@all2_mfix_conj_impl Γ (fix_context mfix) mfix mfix' Q). Qed.
+    cumul_mfixpoint Q cmp_sort Γ mfix mfix'.
+  Proof using Σ Pcumul.
+    exact (@all2_mfix_conj_impl Γ (fix_context mfix) cmp_sort mfix mfix' Q).
+  Qed.
 
 End ConjImplHelpers.
 
@@ -1084,7 +1089,7 @@ Section CombinedInd.
         apply (cumul_spine_inst_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : cumul_branches _ _ _ _ _ _ |- _ =>
         apply (cumul_branches_conj _ _ _ _ IHt IHc H); sz end
-    | match goal with H : cumul_mfixpoint _ _ _ _ |- _ =>
+    | match goal with H : cumul_mfixpoint _ _ _ _ _ |- _ =>
         apply (cumul_mfixpoint_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : All3 _ _ _ _ |- _ =>
         apply (all3_cumul_conj _ _ _ _ IHt IHc H); sz end ].
@@ -1397,7 +1402,7 @@ Section CombinedInd.
         wflP (Γ ,,, fix_context mfix) ->
         wflP (Γ ,,, fix_context mfix') ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-        cumul_mfixpoint (cumulP Conv) Γ mfix mfix' ->
+        cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
         Pcumul Γ pb (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
 
     (* C16. cumul_CoFix *)
@@ -1412,7 +1417,7 @@ Section CombinedInd.
         wflP (Γ ,,, fix_context mfix) ->
         wflP (Γ ,,, fix_context mfix') ->
         wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-        cumul_mfixpoint (cumulP Conv) Γ mfix mfix' ->
+        cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
         Pcumul Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
     (* C17. cumul_beta *)

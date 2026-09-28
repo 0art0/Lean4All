@@ -791,7 +791,9 @@ Proof using All.
         rw fix_context_length length_map. exact h.
       * exact hrarg.
       * exact hname.
-      * cbn. now rw hsort.
+      * cbn. refine (compare_sort_subst_instance Conv _ _ u _ _ _ hsort).
+        now eapply consistent_instance_valid_constraints
+          with (Σ := Σ.1) (φ := Σ.2).
 
   (* C16. cumul_CoFix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
@@ -843,7 +845,9 @@ Proof using All.
         rw fix_context_length length_map. exact h.
       * exact hrarg.
       * exact hname.
-      * cbn. now rw hsort.
+      * cbn. refine (compare_sort_subst_instance Conv _ _ u _ _ _ hsort).
+        now eapply consistent_instance_valid_constraints
+          with (Σ := Σ.1) (φ := Σ.2).
 
   (* C17. cumul_beta *)
   - intros Γ pb na A t a B sA sB X hB ihB ht iht ha iha u univs cu.

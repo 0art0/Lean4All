@@ -265,10 +265,23 @@ Definition cumul_branch (cumul_term : context -> term -> term -> term -> Type) �
 Definition cumul_branches cumul_term Γ p brs brs' typs := All3 (cumul_branch cumul_term Γ p) brs brs' typs.
 
 (** A [def] of the annotated syntax records the sort of its type, so the two
-    types are compared at the sort the definition itself carries rather than at
-    an existentially quantified one, and that sort is shared by the two sides,
-    as every sort of a typed comparison is. *)
+    types are compared at the sort the definition on the LEFT carries rather
+    than at an existentially quantified one.
+
+    That sort is COMPARED rather than shared, as [cumul_Case] compares the
+    sort a predicate records.  Everywhere else a stored sort can be shared,
+    because the two nodes can be brought to the same annotation first: a
+    product by [cumul_Alpha], which needs only to sort the retyped node, and
+    an abstraction by [cumul_η_fun].  A block admits neither.  Its typing is
+    guarded, so the annotation cannot be changed on one side and the result
+    typed again, and [fix_guard] is stable only along [upto_names], which
+    holds a definition's sort fixed.  Leaving the equation here would also
+    make the congruence STRICTER on this one field than [cumul_Alpha], whose
+    [eq_mfixpoint] compares a definition's sort with [cmp_sort Conv]: two
+    well typed blocks that differ only in such an annotation are already
+    convertible by that rule. *)
 Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type)
+    (cmp_sort : sort -> sort -> Prop)
     Γ (mfix mfix' : mfixpoint) :=
   All2 (fun d d' =>
     cumul_term Γ d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
@@ -276,7 +289,7 @@ Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type
       (lift0 #|fix_context mfix| d.(dtype)) ×
     d.(rarg) = d'.(rarg) ×
     eq_binder_annot d.(dname) d'.(dname) ×
-    d.(dsort) = d'.(dsort)
+    cmp_sort d.(dsort) d'.(dsort)
   ) mfix mfix'.
 
 (* Dependent liftings and non-dependent [impl] lemmas for the combinators
@@ -298,8 +311,9 @@ Definition cumul_branches_dep
               cumul_branch_dep h cumul_term') H.
 
 Definition cumul_mfixpoint_dep
-  {cumul_term : context -> term -> term -> term -> Type} {Γ mfix mfix'}
-  (H : cumul_mfixpoint cumul_term Γ mfix mfix')
+  {cumul_term : context -> term -> term -> term -> Type} {cmp_sort}
+  {Γ mfix mfix'}
+  (H : cumul_mfixpoint cumul_term cmp_sort Γ mfix mfix')
   (cumul_term' : forall Γ t u A, cumul_term Γ t u A -> Type)
   : Type :=
   All2_dep (fun d d' Hd =>
@@ -317,10 +331,10 @@ Proof.
   intros x y z [hctx hbod]. exact (hctx , h _ _ _ _ hbod).
 Defined.
 
-Lemma cumul_mfixpoint_impl {cumul cumul' Γ mfix mfix'} :
-  cumul_mfixpoint cumul Γ mfix mfix' ->
+Lemma cumul_mfixpoint_impl {cumul cumul' cmp_sort Γ mfix mfix'} :
+  cumul_mfixpoint cumul cmp_sort Γ mfix mfix' ->
   (forall Δ t u A, cumul Δ t u A -> cumul' Δ t u A) ->
-  cumul_mfixpoint cumul' Γ mfix mfix'.
+  cumul_mfixpoint cumul' cmp_sort Γ mfix mfix'.
 Proof.
   unfold cumul_mfixpoint.
   intros H h. refine (All2_impl H _).
@@ -949,7 +963,8 @@ Inductive cumulSpec0 {cf : checker_flags}
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
     wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A ) Γ mfix mfix' ->
+    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A )
+      (compare_sort Σ Conv) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tFix mfix idx ≤s[pb] tFix mfix' idx : decl.(dtype)
 
 | cumul_CoFix : forall mfix mfix' idx decl,
@@ -962,7 +977,8 @@ Inductive cumulSpec0 {cf : checker_flags}
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
     wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A) Γ mfix mfix' ->
+    cumul_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A)
+      (compare_sort Σ Conv) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tCoFix mfix idx ≤s[pb] tCoFix mfix' idx : decl.(dtype)
 
 (* | cumul_Prim p p' :
@@ -1420,7 +1436,7 @@ Section CumulSpec0IndAll.
         All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
         All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-        cumul_mfixpoint (cumulP Conv) Γ mfix mfix' ->
+        cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
         P Γ pb (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
 
     (* 16. cumul_CoFix *)
@@ -1433,7 +1449,7 @@ Section CumulSpec0IndAll.
         All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
         All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
         wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-        cumul_mfixpoint (cumulP Conv) Γ mfix mfix' ->
+        cumul_mfixpoint (cumulP Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
         P Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
     (* 17. cumul_beta *)
@@ -2010,7 +2026,7 @@ Section ConvSpec0IndAll.
         All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
         All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
         wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-        cumul_mfixpoint convP Γ mfix mfix' ->
+        cumul_mfixpoint convP (compare_sort Σ Conv) Γ mfix mfix' ->
         P Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype)) ->
 
     (* 16. cumul_CoFix *)
@@ -2023,7 +2039,7 @@ Section ConvSpec0IndAll.
         All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
         All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
         wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-        cumul_mfixpoint convP Γ mfix mfix' ->
+        cumul_mfixpoint convP (compare_sort Σ Conv) Γ mfix mfix' ->
         P Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype)) ->
 
     (* 17. cumul_beta *)
@@ -2533,7 +2549,7 @@ Section CumulSpec0Rect.
                             (fix_context mfix') Γ) mfix')
             (Hwff : wf_fixpoint Σ mfix) (Hwff' : wf_fixpoint Σ mfix')
             (Hmfix : cumul_mfixpoint (fun Δ t u A => cumulS Δ Conv t u A)
-                       Γ mfix mfix'),
+                       (compare_sort Σ Conv) Γ mfix mfix'),
         cumul_mfixpoint_dep Hmfix PConv ->
         P _ _ _ _ _ (@cumul_Fix cf typing Σ Γ pb mfix mfix' idx decl
                        Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff'
@@ -2552,7 +2568,7 @@ Section CumulSpec0Rect.
                             (fix_context mfix') Γ) mfix')
             (Hwff : wf_cofixpoint Σ mfix) (Hwff' : wf_cofixpoint Σ mfix')
             (Hmfix : cumul_mfixpoint (fun Δ t u A => cumulS Δ Conv t u A)
-                       Γ mfix mfix'),
+                       (compare_sort Σ Conv) Γ mfix mfix'),
         cumul_mfixpoint_dep Hmfix PConv ->
         P _ _ _ _ _ (@cumul_CoFix cf typing Σ Γ pb mfix mfix' idx decl
                        Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2 Hwff Hwff'

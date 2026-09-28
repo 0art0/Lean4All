@@ -27,13 +27,13 @@ Proof.
     all: shelve.
   - eapply ept_Fix; try eassumption.
     match goal with
-    | h : cumul_mfixpoint _ _ _ _ |- _ =>
+    | h : cumul_mfixpoint _ _ _ _ _ |- _ =>
         eapply cumul_mfixpoint_impl; [exact h|]
     end.
     intros Δ x y B h. exact (fst h).
   - eapply ept_CoFix; try eassumption.
     match goal with
-    | h : cumul_mfixpoint _ _ _ _ |- _ =>
+    | h : cumul_mfixpoint _ _ _ _ _ |- _ =>
         eapply cumul_mfixpoint_impl; [exact h|]
     end.
     intros Δ x y B h. exact (fst h).
