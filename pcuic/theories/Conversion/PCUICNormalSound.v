@@ -10,7 +10,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICCumul
   PCUICAnnotatedTypingUnique PCUICConversionChain PCUICProofSubstitution
   PCUICInstTyp PCUICInstDef PCUICLiftSubst PCUICSigmaCalculus
   PCUICWeakeningTyp PCUICCtxInst PCUICAnnotatedProjection
-  PCUICProjectionConversion PCUICRenameTyp.
+  PCUICProjectionConversion PCUICRenameDef PCUICRenameTyp
+  PCUICAnnotatedBeta PCUICSubstCongr
+  PCUICContextSubst PCUICSubslet PCUICCaseInstantiation.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalFormEquality PCUICNormalInjectivity.
@@ -3011,11 +3013,17 @@ Lemma normal_projection_field_instance_conv {cf : checker_flags}
     (subst0 (c :: List.rev params) pd.(proj_type)@[v]) (tSort su).
 Proof.
   intros hi hu hv hs.
-  pose proof (eq_term_univ_instances Σ pd.(proj_type) u v hi) as he.
-  pose proof (subst_eq_term empty_global_env Σ (c :: List.rev params) 0
-    _ _ he) as hes.
-  exact (normal_conversion_retype_sort wfΣ hu
-    (telescope_type_eq hu hv hs hes)).
+  assert (hv' : typing Σ Γ
+    (subst0 (c :: List.rev params) pd.(proj_type)@[v]) (tSort su)).
+  { eapply type_Cumul;
+      [exact hv|
+       apply type_Sort; [exact (typing_wf_local hu)|
+         exact (typing_wf_sort wfΣ hu)]|].
+    apply cumul_Sort;
+      [exact (typing_wf_local hu)|exact (typing_wf_sort wfΣ hv)|
+       exact (typing_wf_sort wfΣ hu)|now symmetry]. }
+  exact (subst_instance_conv (c :: List.rev params) pd.(proj_type)
+    (tSort su) hi hu hv').
 Qed.
 
 Lemma normal_projection_annotation_alpha {cf : checker_flags}
@@ -4416,6 +4424,627 @@ Proof.
         exact cBody.
     + exact (ih (S k) brs0 brs0' nbs0 nbs0' hm hrest hrest' eTail hrestSound
         halphaL halphaR).
+Qed.
+
+(** ** Re-annotating the sorts of a context
+
+    A declaration comparison is indexed by ONE sort, which both declarations
+    must record, so two contexts at equal universe instances are comparable
+    only after the right one is given the left one's sort annotations.  This
+    is the device [normal_ctx_move] already uses.  Nothing that a walk reads
+    sees the annotations, so they are put back at the end. *)
+Definition subst_instance_at (u v : Instance.t) (X : context) : context :=
+  map (fun d =>
+    {| decl_name := d.(decl_name);
+       decl_body := option_map (subst_instance v) d.(decl_body);
+       decl_type := subst_instance v d.(decl_type);
+       decl_sort := subst_instance_sort u d.(decl_sort) |}) X.
+
+Definition ctx_sorts_eq (Δ Δ' : context) : Type :=
+  All2 (fun d d' => d.(decl_name) = d'.(decl_name) ×
+    d.(decl_body) = d'.(decl_body) × d.(decl_type) = d'.(decl_type)) Δ Δ'.
+
+Lemma ctx_sorts_eq_at u v X :
+  ctx_sorts_eq (subst_instance_at u v X) (subst_instance v X).
+Proof.
+  induction X as [|d X ih]; [constructor|].
+  constructor; [|exact ih].
+  destruct d as [na [b|] T sd]; cbn; repeat split; reflexivity.
+Qed.
+
+(** A typing derivation reads the names, the bodies and the types of a
+    context, and never a sort annotation: [urenaming] is the witness, since it
+    compares exactly those three fields.  So the identity renaming carries a
+    derivation from a context to one that differs only in its annotations. *)
+Lemma urenaming_sorts_eq (P : nat -> bool) {Δ Δ' : context} :
+  ctx_sorts_eq Δ Δ' -> urenaming P Δ Δ' ren_id.
+Proof.
+  intros h i decl _ hnth.
+  destruct (All2_nth_error_Some _ _ h hnth) as [decl' [hnth' [en [eb et]]]].
+  exists decl'. split; [exact hnth'|].
+  unfold ren_id. repeat split.
+  - rw en. apply eq_binder_annot_refl.
+  - rw et. now apply rename_ext.
+  - destruct decl as [na [b|] T sd]; cbn in eb |- *; [|exact I].
+    rw -eb. cbn. now f_equal.
+Qed.
+
+Lemma typing_sorts_eq {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+    {Δ Δ' t T} :
+  ctx_sorts_eq Δ Δ' -> wf_local Σ Δ' -> typing Σ Δ t T -> typing Σ Δ' t T.
+Proof.
+  intros he hw ht.
+  pose proof (h := typing_rename (Σ := Σ) (f := ren_id) hw
+    (urenaming_sorts_eq _ he) ht).
+  assert (e : forall x, rename ren_id x = x) by (intro x; apply rename_ren_id).
+  now rw !e in h.
+Qed.
+
+(** The re-annotated context is well formed.  Its types are those of the right
+    instance, so a derivation moves there by the transfer above; its
+    annotations are those of the left, and the two instances being equal, the
+    two sorts are convertible, so the recorded one types the same type. *)
+Lemma wf_local_subst_instance_at {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) Γ u v Θ :
+  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  wf_local Σ (Γ ,,, subst_instance u Θ) ->
+  wf_local Σ (Γ ,,, subst_instance v Θ) ->
+  wf_local Σ (Γ ,,, subst_instance_at u v Θ).
+Proof.
+  intro hi.
+  induction Θ as [|d Θ ih]; intros hu hv; [exact hv|].
+  cbn in hu, hv |- *.
+  apply All_local_env_tip in hu as [hwu hdu].
+  apply All_local_env_tip in hv as [hwv hdv].
+  pose proof (hw := ih hwu hwv).
+  apply All_local_env_snoc; [exact hw|].
+  assert (hcs : ctx_sorts_eq (Γ ,,, subst_instance v Θ)
+    (Γ ,,, subst_instance_at u v Θ)).
+  { unfold app_context. apply All2_app.
+    - clear. induction Θ as [|d Θ ih]; [constructor|].
+      constructor; [|exact ih].
+      destruct d as [na' [b'|] T' sd']; cbn; repeat split; reflexivity.
+    - clear. induction Γ as [|d Γ ih]; [constructor|].
+      constructor; [|exact ih]. repeat split; reflexivity. }
+  destruct hdu as [hbu [su [hTu [esu hrelu]]]].
+  destruct hdv as [hb [s [hT [es hrel]]]].
+  cbn in hTu, esu, hrelu, hT, es, hrel.
+  rw -esu in hTu. rw -es in hT. rw -es in hrel.
+  destruct d as [na [b|] T sd]; cbn in hb, hTu, hT, hrel |- *.
+  all: assert (ecmp : compare_sort Σ Conv sd@[v] sd@[u])
+    by (symmetry; exact (compare_sort_instances_agree sd hi)).
+  all: pose proof (hT' := typing_sorts_eq wfΣ hcs hw hT);
+       pose proof (wsu := typing_wf_sort wfΣ hTu);
+       pose proof (wfΔ := typing_wf_local hT');
+       assert (hTat : typing Σ (Γ ,,, subst_instance_at u v Θ) T@[v]
+         (tSort sd@[u]))
+         by (eapply type_Cumul;
+               [exact hT'|apply type_Sort; [exact wfΔ|exact wsu]|
+                apply cumul_Sort;
+                  [exact wfΔ|exact (typing_wf_sort wfΣ hT')|exact wsu|
+                   exact ecmp]]).
+  - split; [exact (typing_sorts_eq wfΣ hcs hw hb)|].
+    exists sd@[u]. split; [exact hTat|].
+    split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
+  - split; [exact tt|].
+    exists sd@[u]. split; [exact hTat|].
+    split; [reflexivity|destruct sd; cbn in hrel |- *; exact hrel].
+Qed.
+
+Lemma ctx_sorts_eq_subst_telescope ss k Ξ Ξ' :
+  ctx_sorts_eq Ξ Ξ' ->
+  ctx_sorts_eq (subst_telescope ss k Ξ) (subst_telescope ss k Ξ').
+Proof.
+  intro h. unfold subst_telescope, mapi.
+  generalize 0 as n. induction h as [|d d' Ξ Ξ' hd h ih]; intro n;
+    [constructor|].
+  cbn. constructor; [|exact (ih (S n))].
+  destruct hd as [en [eb et]].
+  destruct d as [na [b|] T sd]; destruct d' as [na' [b'|] T' sd'];
+    cbn in en, eb, et; try discriminate eb; cbn;
+    repeat split; congruence.
+Qed.
+
+Lemma ctx_inst_sorts_eq {cf : checker_flags} {Σ : global_env_ext} Γ args Ξ Ξ' :
+  ctx_sorts_eq Ξ Ξ' ->
+  ctx_inst (typing Σ) Γ args Ξ -> ctx_inst (typing Σ) Γ args Ξ'.
+Proof.
+  intros he h. induction h in Ξ', he |- *.
+  - depelim he. constructor.
+  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
+      cbn in eb, et; try discriminate eb.
+    subst T'. constructor; [assumption|].
+    exact (IHh _ (ctx_sorts_eq_subst_telescope _ _ _ _ he)).
+  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
+      cbn in eb, et; try discriminate eb.
+    injection eb as <-. subst T'. constructor.
+    exact (IHh _ (ctx_sorts_eq_subst_telescope _ _ _ _ he)).
+Qed.
+
+Lemma context_subst_sorts_eq Ξ Ξ' args ss :
+  ctx_sorts_eq Ξ Ξ' ->
+  context_subst Ξ args ss -> context_subst Ξ' args ss.
+Proof.
+  intros he h. induction h in Ξ', he |- *.
+  - depelim he. constructor.
+  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
+      cbn in eb, et; try discriminate eb.
+    constructor. exact (IHh _ he).
+  - depelim he. destruct y as [na' [b'|] T' sd']; destruct p as [en [eb et]];
+      cbn in eb, et; try discriminate eb.
+    injection eb as <-. constructor. exact (IHh _ he).
+Qed.
+
+Lemma conv_subslet2_retype_right {cf : checker_flags}
+    {Σ : global_env_ext} {Γ ss ss'} {Ξ0 Ξ1 Ξ1' : context} :
+  ctx_sorts_eq Ξ1 Ξ1' ->
+  conv_subslet2 (Σ := Σ) Γ ss ss' Ξ0 Ξ1 ->
+  conv_subslet2 (Σ := Σ) Γ ss ss' Ξ0 Ξ1'.
+Proof.
+  intros he h. induction h in Ξ1', he |- *.
+  - depelim he. constructor.
+  - depelim he. destruct y as [na1 [b1|] T1 sd1]; destruct p as [en [eb et]];
+      cbn in eb, et; try discriminate eb.
+    subst T1. constructor; [exact (IHh _ he)|assumption|assumption|assumption].
+  - depelim he. destruct y as [na1 [b1|] T1 sd1]; destruct p as [en [eb et]];
+      cbn in eb, et; try discriminate eb.
+    injection eb as <-. subst T1.
+    constructor; [exact (IHh _ he)|assumption|assumption|assumption].
+Qed.
+
+Lemma normal_instance_conv {cf : checker_flags}
+    {Σ : global_env_ext} Γ (X A : term) {u v} :
+  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  typing Σ Γ X@[u] A -> typing Σ Γ X@[v] A ->
+  cumulSpec0 typing Σ Γ Conv X@[u] X@[v] A.
+Proof.
+  intros hi hl hr.
+  eapply cumul_Alpha; [exact hl|exact hr|].
+  now apply eq_term_univ_instances.
+Qed.
+
+(** ** Two instantiations of one telescope
+
+    The spine of a case is walked twice, once at each side's universe
+    instance, and the two walks must be related as substitutions.  At an
+    assumption the argument comparison supplies everything the relation asks
+    for, so nothing about the two telescopes is needed beyond their being
+    instantiations of one; a let would additionally need its two bodies
+    compared, which is the remaining generalisation. *)
+Lemma conv_subslet2_instances_aux {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ (tel : context) :
+  forall u v s s' Δ Δ' pars pars' args args',
+  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  wf_local Σ (Γ ,,, Δ ,,, List.rev (subst_instance u tel)) ->
+  wf_local Σ (Γ ,,, Δ' ,,, List.rev (subst_instance_at u v tel)) ->
+  cumul_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ) ->
+  conv_subslet2 (Σ := Σ) Γ s s' Δ Δ' ->
+  context_subst Δ pars s -> context_subst Δ' pars' s' ->
+  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+    (subst_telescope s 0 (subst_instance u tel)) ->
+  ctx_inst (typing Σ) Γ args'
+    (subst_telescope s' 0 (subst_instance_at u v tel)) ->
+  ∑ ss ss',
+    context_subst (Δ ,,, List.rev (subst_instance u tel)) (pars ++ args) ss ×
+    context_subst (Δ' ,,, List.rev (subst_instance_at u v tel))
+      (pars' ++ args') ss' ×
+    conv_subslet2 (Σ := Σ) Γ ss ss'
+      (Δ ,,, List.rev (subst_instance u tel))
+      (Δ' ,,, List.rev (subst_instance_at u v tel)).
+Proof.
+  induction tel as [|[na [b|] T sd] tel ih];
+    intros u v s s' Δ Δ' pars pars' args args' hi hwL hwR hcc hsub hp hp' hc hr.
+  - cbn in hc, hr. depelim hc. depelim hr. cbn. rw !app_nil_r.
+    exists s, s'. exact (hp, (hp', hsub)).
+  - rw subst_telescope_cons in hc. cbn in hc. depelim hc.
+    rw subst_telescope_cons in hr. cbn in hr. depelim hr.
+    cbn in hwL, hwR. rw /app_context -app_assoc in hwL, hwR.
+    assert (hwheadL : wf_local Σ (Γ ,,, Δ ,,
+      vdef na (subst_instance_sort u sd) b@[u] T@[u])).
+    { exact (All_local_env_app_inv hwL).1. }
+    assert (hwheadR : wf_local Σ (Γ ,,, Δ' ,,
+      vdef na (subst_instance_sort u sd) b@[v] T@[v])).
+    { rw -!app_assoc in hwR. exact (All_local_env_app_inv hwR).1. }
+    destruct (All_local_env_tip hwheadL) as [hwΔ hjL].
+    destruct (All_local_env_tip hwheadR) as [hwΔ' hjR].
+    pose proof (hbL := unlift_TermTyp hjL).
+    pose proof (hbR := unlift_TermTyp hjR).
+    destruct hjL as [_ [sL [hTL [esL hrL]]]].
+    destruct hjR as [_ [sR [hTR [esR hrR]]]].
+    cbn in esL, esR. subst sL sR. cbn in hTL, hTR, hbL, hbR.
+    pose proof (hwΓ := (All_local_env_app_inv hwΔ).1).
+    pose proof (hsL := PCUICSubstitution.substitution (Δ := [])
+      (conv_subslet2_left hsub) hbL).
+    pose proof (hsR := PCUICSubstitution.substitution (Δ := [])
+      (conv_subslet2_right hsub) hbR).
+    pose proof (cT1 := typing_subst_congr_list2 hwΓ hwΔ' hcc hsub hTL).
+    pose proof (hTRs' := PCUICSubstitution.substitution (Δ := [])
+      (conv_subslet2_right hsub) hTR).
+    cbn in cT1, hTRs', hsL, hsR.
+    pose proof (cT2 := subst_instance_conv s' T
+      (tSort (subst_instance_sort u sd)) hi
+      (cumul_typing wfΣ _ _ _ _ _ cT1).2 hTRs').
+    pose proof (cT := cumul_Trans typing Σ Γ Conv _ _ _ _
+      (typing_closed_context hTRs') cT1 cT2).
+    pose proof (cb1 := typing_subst_congr_list2 hwΓ hwΔ' hcc hsub hbL).
+    assert (hbRs : typing Σ Γ (subst0 s' b@[v]) (subst0 s T@[u])).
+    { eapply type_Cumul;
+        [exact hsR|exact (cumul_typing wfΣ _ _ _ _ _ cT).1|now apply cumul_Sym]. }
+    pose proof (cb2 := subst_instance_conv s' b (subst0 s T@[u]) hi
+      (cumul_typing wfΣ _ _ _ _ _ cb1).2 hbRs).
+    pose proof (cb := cumul_Trans typing Σ Γ Conv _ _ _ _
+      (typing_closed_context hsL) cb1 cb2).
+    cbn in hsL, hsR.
+    assert (hsub' : conv_subslet2 (Σ := Σ) Γ
+      (subst0 s b@[u] :: s) (subst0 s' b@[v] :: s')
+      (Δ ,, vdef na (subst_instance_sort u sd) b@[u] T@[u])
+      (Δ' ,, vdef na (subst_instance_sort u sd) b@[v] T@[v])).
+    { econstructor; eassumption. }
+    pose proof (hTLc := context_cumulativity_typing hcc hwΔ' hTL).
+    pose proof (hbLc := context_cumulativity_typing hcc hwΔ' hbL).
+    pose proof (cTd := normal_instance_conv (Γ ,,, Δ') T
+      (tSort (subst_instance_sort u sd)) hi hTLc hTR).
+    assert (hbLc' : typing Σ (Γ ,,, Δ') b@[u] T@[v]).
+    { eapply type_Cumul; [exact hbLc|exact hTR|exact cTd]. }
+    pose proof (cbd := normal_instance_conv (Γ ,,, Δ') b T@[v] hi hbLc' hbR).
+    assert (hcc' : cumul_ctx Σ
+      (Γ ,,, (Δ' ,, vdef na (subst_instance_sort u sd) b@[v] T@[v]))
+      (Γ ,,, (Δ ,, vdef na (subst_instance_sort u sd) b@[u] T@[u]))).
+    { constructor; [exact hcc|].
+      eapply all_decls_alpha_vdef; [reflexivity| |].
+      - split; [now apply cumul_Sym|exact hbLc'].
+      - split; [|exact hTLc].
+        eapply cumulSpec0_change_pb. now apply cumul_Sym. }
+    rw -(subst_app_telescope [subst0 s b@[u]] s 0) in hc.
+    rw -(subst_app_telescope [subst0 s' b@[v]] s' 0) in hr.
+    rw -!app_assoc in hwR.
+    specialize (ih u v (subst0 s b@[u] :: s) (subst0 s' b@[v] :: s')
+      (Δ ,, vdef na (subst_instance_sort u sd) b@[u] T@[u])
+      (Δ' ,, vdef na (subst_instance_sort u sd) b@[v] T@[v])
+      pars pars' args args' hi hwL hwR hcc' hsub'
+      ltac:(constructor; exact hp) ltac:(constructor; exact hp') hc hr).
+    destruct ih as [ss [ss' [hcs [hcs' hss]]]].
+    exists ss, ss'. cbn.
+    rw /app_context -!app_assoc. exact (hcs, (hcs', hss)).
+  - rw subst_telescope_cons in hc. cbn in hc. depelim hc.
+    rw subst_telescope_cons in hr. cbn in hr. depelim hr.
+    cbn in hwL, hwR. rw /app_context -!app_assoc in hwL, hwR.
+    assert (hwheadL : wf_local Σ (Γ ,,, Δ ,,
+      vass na (subst_instance_sort u sd) T@[u])).
+    { exact (All_local_env_app_inv hwL).1. }
+    assert (hwheadR : wf_local Σ (Γ ,,, Δ' ,,
+      vass na (subst_instance_sort u sd) T@[v])).
+    { exact (All_local_env_app_inv hwR).1. }
+    destruct (All_local_env_tip hwheadL) as [hwΔ hjL].
+    destruct (All_local_env_tip hwheadR) as [hwΔ' hjR].
+    destruct hjL as [_ [sL [hTL [esL hrL]]]].
+    destruct hjR as [_ [sR [hTR [esR hrR]]]].
+    cbn in esL, esR. subst sL sR. cbn in hTL, hTR.
+    destruct t0 as [ca [ha ha']].
+    cbn in ca, ha, ha', t1.
+    assert (hsub' : conv_subslet2 (Σ := Σ) Γ (i :: s) (i' :: s')
+      (Δ ,, vass na (subst_instance_sort u sd) T@[u])
+      (Δ' ,, vass na (subst_instance_sort u sd) T@[v])).
+    { econstructor; eassumption. }
+    pose proof (hTLc := context_cumulativity_typing hcc hwΔ' hTL).
+    pose proof (cTd := normal_instance_conv (Γ ,,, Δ') T
+      (tSort (subst_instance_sort u sd)) hi hTLc hTR).
+    assert (hcc' : cumul_ctx Σ
+      (Γ ,,, (Δ' ,, vass na (subst_instance_sort u sd) T@[v]))
+      (Γ ,,, (Δ ,, vass na (subst_instance_sort u sd) T@[u]))).
+    { constructor; [exact hcc|].
+      eapply all_decls_alpha_vass; [reflexivity|].
+      split; [|exact hTLc].
+      eapply cumulSpec0_change_pb. now apply cumul_Sym. }
+    rw -(subst_app_telescope [i] s 0) in hc.
+    rw -(subst_app_telescope [i'] s' 0) in hr.
+    specialize (ih u v (i :: s) (i' :: s')
+      (Δ ,, vass na (subst_instance_sort u sd) T@[u])
+      (Δ' ,, vass na (subst_instance_sort u sd) T@[v])
+      (pars ++ [i]) (pars' ++ [i']) inst inst' hi hwL hwR hcc' hsub'
+      ltac:(constructor; exact hp) ltac:(constructor; exact hp') hc hr).
+    destruct ih as [ss [ss' [hcs [hcs' hss]]]].
+    exists ss, ss'.
+    rw -!app_assoc in hcs, hcs'. cbn.
+    rw /app_context -!app_assoc. exact (hcs, (hcs', hss)).
+  Unshelve. all: exact Conv.
+Qed.
+
+(** The walk from its two ends: one telescope, two instances, two argument
+    lists related by the comparison at the left instance. *)
+Theorem conv_subslet2_instances {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ (Θ : context) u v args args' :
+  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  wf_local Σ Γ ->
+  wf_local Σ (Γ ,,, subst_instance u Θ) ->
+  wf_local Σ (Γ ,,, subst_instance_at u v Θ) ->
+  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+    (List.rev (subst_instance u Θ)) ->
+  ctx_inst (typing Σ) Γ args' (List.rev (subst_instance v Θ)) ->
+  ∑ ss ss',
+    context_subst (subst_instance u Θ) args ss ×
+    context_subst (subst_instance v Θ) args' ss' ×
+    conv_subslet2 (Σ := Σ) Γ ss ss'
+      (subst_instance u Θ) (subst_instance v Θ).
+Proof.
+  intros hi hwΓ hwL hwR hc hr.
+  assert (heq : ctx_sorts_eq (subst_instance_at u v Θ) (subst_instance v Θ))
+    by exact (ctx_sorts_eq_at u v Θ).
+  assert (hrAt : ctx_inst (typing Σ) Γ args'
+    (List.rev (subst_instance_at u v Θ))).
+  { eapply ctx_inst_sorts_eq; [|exact hr].
+    apply All2_rev. clear -heq.
+    induction heq as [|d d' Ξ Ξ' hd h ih]; constructor; [|exact ih].
+    destruct hd as [en [eb et]]. repeat split; congruence. }
+  pose proof (h := conv_subslet2_instances_aux wfΣ Γ (List.rev Θ)
+    u v [] [] [] [] [] [] args args' hi).
+  rw !subst_instance_rev !List.rev_involutive in h.
+  rw /subst_instance_at -map_rev !List.rev_involutive
+    !subst_telescope_empty in h.
+  rw /subst_instance_at -map_rev in hrAt.
+  specialize (h hwL hwR (cumul_ctx_pb_refl hwΓ) (conv_subslet2_nil Γ)
+    context_subst_nil context_subst_nil hc hrAt).
+  destruct h as [ss [ss' [hcs [hcs' hss]]]].
+  cbn in hcs, hcs'.
+  exists ss, ss'.
+  unfold app_context in hcs, hcs', hss.
+  rw !app_nil_r in hcs, hcs', hss.
+  unfold subst_instance_at in heq.
+  exact (hcs, (context_subst_sorts_eq _ _ _ _ heq hcs',
+    conv_subslet2_retype_right heq hss)).
+Qed.
+
+(** The walk splits a spine along the declared telescope, so its index half
+    lives under the substitution the PARAMETERS make, whereas the predicate
+    context is written with the parameters substituted into the expanded
+    indices.  The two are the same context: expanding the lets of the
+    parameters is what the parameter substitution does to them. *)
+Lemma subst_context_params_expand_lets u (mdecl : mutual_inductive_body)
+    (idecl : one_inductive_body) params sparams :
+  context_assumptions (ind_params mdecl) = #|params| ->
+  context_subst (subst_instance u (ind_params mdecl)) params sparams ->
+  subst_context sparams 0 (subst_instance u (ind_indices idecl)) =
+  subst_context (List.rev params) 0
+    (subst_instance u (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))).
+Proof.
+  intros hnp hsub.
+  assert (hcapars : context_assumptions (subst_instance u (ind_params mdecl))
+    = #|List.rev params|) by (rw List.length_rev -hnp; len).
+  rw (context_subst_subst_extended_subst _ _ _ hsub).
+  rw (subst_context_map_subst_expand_lets _ _ _ hcapars).
+  now rw subst_instance_expand_lets_ctx.
+Qed.
+
+(** Splitting the walk at the parameters.  What the walk relates is a
+    substitution for the whole declared telescope; its index half is a
+    substitution for the predicate context, and its parameter half is what the
+    expansion of the parameters' lets consumes. *)
+Lemma conv_subslet2_indices {cf : checker_flags} {Σ : global_env_ext} Γ
+    (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    u v params params' sparams sparams' sind sind' :
+  context_assumptions (ind_params mdecl) = #|params| ->
+  context_assumptions (ind_params mdecl) = #|params'| ->
+  #|sind| = #|ind_indices idecl| ->
+  #|sind'| = #|ind_indices idecl| ->
+  context_subst (subst_instance u (ind_params mdecl)) params sparams ->
+  context_subst (subst_instance v (ind_params mdecl)) params' sparams' ->
+  conv_subslet2 (Σ := Σ) Γ (sind ++ sparams) (sind' ++ sparams')
+    (ind_telescope mdecl idecl u) (ind_telescope mdecl idecl v) ->
+  conv_subslet2 (Σ := Σ) Γ sind sind'
+    (subst_context (List.rev params) 0
+       (subst_instance u
+          (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
+    (subst_context (List.rev params') 0
+       (subst_instance v
+          (expand_lets_ctx (ind_params mdecl) (ind_indices idecl)))).
+Proof.
+  intros hnp hnp' hl hl' hsp hsp' h.
+  rw /ind_telescope !subst_instance_app_ctx in h.
+  assert (elen : #|subst_instance u (ind_indices idecl)|
+    = #|subst_instance v (ind_indices idecl)|) by (len; lia).
+  pose proof (hs := conv_subslet2_firstn (Σ := Σ) (Γ := Γ)
+    (subst_instance u (ind_params mdecl)) (subst_instance v (ind_params mdecl))
+    (subst_instance u (ind_indices idecl))
+    (subst_instance v (ind_indices idecl)) elen h).
+  assert (e1 : #|subst_instance u (ind_indices idecl)| = #|sind|)
+    by (len; lia).
+  assert (e2 : #|subst_instance v (ind_indices idecl)| = #|sind'|)
+    by (len; lia).
+  rw e1 e2 in hs.
+  rw (firstn_app_left _ _ _ eq_refl) (skipn_all_app_eq _ _ _ eq_refl) in hs.
+  rw (firstn_app_left _ _ _ eq_refl) (skipn_all_app_eq _ _ _ eq_refl) in hs.
+  rw (subst_context_params_expand_lets u mdecl idecl params sparams hnp hsp)
+     (subst_context_params_expand_lets v mdecl idecl params' sparams' hnp' hsp')
+     in hs.
+  exact hs.
+Qed.
+
+(** The substitution the predicate context asks for, on both sides at once.
+    The walk relates the two spines along the declared telescope; its index
+    half is the substitution for the index part of the predicate context, and
+    the scrutinee extends both, which is the [as] binder the context ends
+    with. *)
+Lemma case_predicate_conv_subslet {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Γ ci p p' mdecl idecl ps ps' c c'} :
+  wf_local Σ Γ ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+    p.(pindices) (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl
+    idecl p'.(pindices) (case_predicate_context ci.(ci_ind) mdecl idecl p') ->
+  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
+  cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst) ->
+  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices))
+    (p'.(pparams) ++ p'.(pindices))
+    (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
+  cumulSpec0 typing Σ Γ Conv c c'
+    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+  ∑ sind sind',
+    context_subst (case_predicate_context ci.(ci_ind) mdecl idecl p)
+      (p.(pindices) ++ [c]) (c :: sind) ×
+    context_subst (case_predicate_context ci.(ci_ind) mdecl idecl p')
+      (p'.(pindices) ++ [c']) (c' :: sind') ×
+    conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind')
+      (case_predicate_context ci.(ci_ind) mdecl idecl p)
+      (case_predicate_context ci.(ci_ind) mdecl idecl p').
+Proof.
+  intros hwΓ hd hside hside' hc hc' hu hargs hcc.
+  pose proof (hsu := hside). pose proof (hsv := hside').
+  destruct (case_predicate_spine_subst_split (wfΣ := wfΣ) hwΓ hd hside hc)
+    as [na [sd [ty [Δidx [sind [epred [csind [ciind [subind [halpha hty]]]]]]]]]].
+  destruct (case_predicate_spine_subst_split (wfΣ := wfΣ) hwΓ hd hside' hc')
+    as [na' [sd' [ty' [Δidx' [sind' [epred' [csind' [ciind' [subind'
+        [halpha' hty']]]]]]]]]].
+  pose proof (halphaS := halpha). symmetry in halphaS.
+  pose proof (halphaS' := halpha'). symmetry in halphaS'.
+  destruct hsu as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel indinst
+                   notcofin noprojs eqindices eqsort].
+  destruct hsv as [eqnpars' wfpred' cu' wfpctx' convpctx' allowelim' elimrel'
+                   indinst' notcofin' noprojs' eqindices' eqsort'].
+  assert (hnp : context_assumptions (ind_params mdecl) = #|p.(pparams)|).
+  { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 hd)).
+    symmetry. exact (proj1 wfpred). }
+  assert (hnp' : context_assumptions (ind_params mdecl) = #|p'.(pparams)|).
+  { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 hd)).
+    symmetry. exact (proj1 wfpred'). }
+  (* the walk along the declared telescope *)
+  pose proof (hwL := fst (ept_ind_telescope (wfΣ := wfΣ) hwΓ hd cu)).
+  pose proof (hwV := fst (ept_ind_telescope (wfΣ := wfΣ) hwΓ hd cu')).
+  unfold ind_telescope in hwL, hwV.
+  pose proof (hwR := wf_local_subst_instance_at wfΣ Γ p.(puinst) p'.(puinst)
+    (ind_params mdecl ,,, ind_indices idecl) hu hwL hwV).
+  destruct (conv_subslet2_instances wfΣ Γ
+    (ind_params mdecl ,,, ind_indices idecl) p.(puinst) p'.(puinst)
+    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+    hu hwΓ hwL hwR hargs indinst') as [ss [ss' [hcss [hcss' hss]]]].
+  (* split each spine at the parameters *)
+  pose proof (hcsu := hcss). pose proof (hcsv := hcss').
+  rw !subst_instance_app_ctx /app_context in hcsu, hcsv.
+  destruct (context_subst_app hcsu) as [hidx hpar].
+  destruct (context_subst_app hcsv) as [hidx' hpar'].
+  assert (hcau : context_assumptions (subst_instance p.(puinst)
+    (ind_params mdecl)) = #|p.(pparams)|) by (len; lia).
+  assert (hcav : context_assumptions (subst_instance p'.(puinst)
+    (ind_params mdecl)) = #|p'.(pparams)|) by (len; lia).
+  rw hcau in hidx, hpar. rw hcav in hidx', hpar'.
+  rw (firstn_app_left _ _ _ eq_refl) in hpar.
+  rw (firstn_app_left _ _ _ eq_refl) in hpar'.
+  rw (skipn_all_app_eq _ _ _ eq_refl) in hidx.
+  rw (skipn_all_app_eq _ _ _ eq_refl) in hidx'.
+  assert (hl1 : #|firstn #|subst_instance p.(puinst) (ind_indices idecl)| ss|
+    = #|ind_indices idecl|) by (rw -(context_subst_length hidx); len).
+  assert (hl2 : #|firstn #|subst_instance p'.(puinst) (ind_indices idecl)| ss'|
+    = #|ind_indices idecl|) by (rw -(context_subst_length hidx'); len).
+  (* the index halves of the two substitutions relate *)
+  rw -(firstn_skipn #|subst_instance p.(puinst) (ind_indices idecl)| ss)
+     -(firstn_skipn #|subst_instance p'.(puinst) (ind_indices idecl)| ss')
+     in hss.
+  pose proof (hind := conv_subslet2_indices (Σ := Σ) Γ mdecl idecl
+    p.(puinst) p'.(puinst) p.(pparams) p'.(pparams) _ _ _ _
+    hnp hnp' hl1 hl2 hpar hpar' hss).
+  (* and they are the substitutions the two splits produced *)
+  rw (subst_context_params_expand_lets p.(puinst) mdecl idecl _ _ hnp hpar)
+     in hidx.
+  rw (subst_context_params_expand_lets p'.(puinst) mdecl idecl _ _ hnp' hpar')
+     in hidx'.
+  pose proof (e := context_subst_fun
+    (context_subst_alpha halphaS hidx) csind).
+  pose proof (e' := context_subst_fun
+    (context_subst_alpha halphaS' hidx') csind').
+  rw e e' in hind.
+  pose proof (hia := conv_subslet2_alpha hind halphaS halphaS').
+  exists sind, sind'. rw epred epred'.
+  split; [exact (context_subst_ass _ _ _ _ _ _ _ csind)|].
+  split; [exact (context_subst_ass _ _ _ _ _ _ _ csind')|].
+  refine (conv_subslet2_ass Γ Δidx Δidx' sind sind' na na' sd sd' ty ty' c c'
+    hia _ _ _).
+  - rw hty. exact hc.
+  - rw hty'. exact hc'.
+  - rw hty. exact hcc.
+Qed.
+
+(** The predicate comparison that [cumul_Case] asks for.  Three of its four
+    components are already at hand: the walk over the declared telescope, the
+    equality of the two instances, and the comparison of the two returns.  The
+    fourth is the syntactic agreement of the two predicate contexts, which
+    both sides inherit from the declaration they cache. *)
+Lemma case_cumul_predicate {cf : checker_flags} {Σ : global_env_ext}
+    {Γ ci p p' mdecl idecl ps ps'} :
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
+    p.(pindices) (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl
+    idecl p'.(pindices) (case_predicate_context ci.(ci_ind) mdecl idecl p') ->
+  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices))
+    (p'.(pparams) ++ p'.(pindices))
+    (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
+  cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst) ->
+  cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
+    Conv p.(preturn) p'.(preturn) (tSort ps) ->
+  cumul_predicate (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
+    (compare_universe Σ Conv) Γ p p'
+    (List.rev (ind_telescope mdecl idecl p.(puinst))) ps.
+Proof.
+  intros hside hside' hargs hu hret.
+  destruct hside as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel
+                     indinst notcofin noprojs eqindices eqsort].
+  destruct hside' as [eqnpars' wfpred' cu' wfpctx' convpctx' allowelim'
+                      elimrel' indinst' notcofin' noprojs' eqindices' eqsort'].
+  rw (case_predicate_context_eq convpctx) in hret.
+  refine (cumul_ctx_inst_impl hargs (fun _ _ _ h => h.1), (hu, (_, hret))).
+  etransitivity; [exact convpctx|]. symmetry. exact convpctx'.
+Qed.
+
+(** Inversion for a neutral case.  Two rules build a case node whose tests are
+    empty, and they fix opposite relevances for the declared inductive, so the
+    relevant one is pinned by that equation. *)
+Lemma normal_derivation_neutral_case_inv {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ)
+    {Γ t ind npar r pso ni nparams nctx nret nbs nc
+     T s md id} :
+  declared_inductive Σ ind md id ->
+  id.(ind_relevance) = Relevant ->
+  normal_derivation Σ (nj_neutral Γ t
+    (nfCase ind npar r pso ni nparams nctx nret nbs nc nfNil) T s) ->
+  ∑ ci p c brs md' id' si sI nI Tc nTc,
+    t = tCase ci p c brs ×
+    ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
+    p.(psort) = pso × ni = normal_instance p.(puinst) ×
+    declared_inductive Σ ci.(ci_ind) md' id' ×
+    typing Σ Γ (tCase ci p c brs)
+      (case_result_type ci md' id' p p.(pindices) c) ×
+    typing Σ Γ c
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+      md' id' p.(pindices)
+      (case_predicate_context ci.(ci_ind) md' id' p) ×
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+      md' id' (case_predicate_term ci md' id' p) brs ×
+    deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope md' id' p.(puinst))) nparams ×
+    deep_context Σ Γ (case_predicate_context ci.(ci_ind) md' id' p) nctx ×
+    deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
+      p.(preturn) nret s ×
+    deep_branches Σ Γ ci md' id' p 0 id'.(ind_ctors) brs nbs ×
+    normal_derivation Σ (nj_neutral Γ c nc Tc si) ×
+    deep_type_whnf Σ Γ
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sI ×
+    deep_type Σ Γ Tc nTc si ×
+    normal_form_eqb Σ nI nTc = true.
+Proof.
+  intros hd hrel h. dependent induction h; eauto; try congruence.
+  - injection H; intros; subst.
+    exists ci, p, c, brs, mdecl, idecl, si, sI, nI, Tc, nTc.
+    exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
+      (d, (t, (t0, (c0, (c1, (h2, (h3, (h4, (h5, (h7, (h6, (h8, e0)))))))))))))))))).
+  - (* The empty-branch rule builds a case at an irrelevant inductive, which
+       the relevance hypothesis rules out. *)
+    exfalso.
+    pose proof hd as hd1. pose proof d as hd2.
+    unshelve eapply declared_inductive_to_gen in hd1; tea.
+    unshelve eapply declared_inductive_to_gen in hd2; tea.
+    injection H; intros; subst.
+    destruct (declared_inductive_inj hd1 hd2) as [_ ->]. congruence.
 Qed.
 
 (** The forms that may stand where a type is compared: the neutral ones, and

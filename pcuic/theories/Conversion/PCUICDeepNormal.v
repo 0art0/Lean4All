@@ -457,6 +457,17 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     idecl.(ind_relevance) = Relevant ->
     typing Σ Γ (tCase ci p c brs)
       (case_result_type ci mdecl idecl p p.(pindices) c) ->
+    (* The premises [type_Case] carries beside the walks: the scrutinee at the
+       inductive node, and the side conditions and branch typings, which the
+       congruence [cumul_Case] asks for on each side and which no inversion
+       of [type_Case] recovers. *)
+    typing Σ Γ c
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+      mdecl idecl p.(pindices)
+      (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+      mdecl idecl (case_predicate_term ci mdecl idecl p) brs ->
     normal_derivation (nj_whne Γ (tCase ci p c brs)) ->
     normal_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
       (List.rev (ind_telescope mdecl idecl p.(puinst))) nparams) ->

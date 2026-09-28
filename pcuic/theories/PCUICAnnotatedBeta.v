@@ -6,7 +6,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICEndpointTyping
   PCUICSubstitution PCUICSubslet PCUICCtxInst PCUICContextSubst
   PCUICInstConv PCUICSigmaCalculus PCUICClosedTyp PCUICWfUniverses
-  PCUICCases PCUICCaseInstantiation PCUICSubstCongr PCUICContextConversionTyp.
+  PCUICCases PCUICCaseInstantiation PCUICSubstCongr PCUICContextConversionTyp
+  PCUICUnivSubstitutionConv PCUICEquality.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 Set Default Goal Selector "!".
@@ -278,6 +279,29 @@ Qed.
 
 End BetaTelescope.
 
+(** ** Equal universe instances under a substitution *)
+
+Section Instances.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** Two instantiations of one term at equal universe instances are equal terms
+    modulo universes, so the alpha rule relates them once both are typed, and
+    the relation survives a substitution.  This is the shape every comparison
+    of two sides that record their own instance ends at: the field type of a
+    projection, and the body of a let in an instantiated telescope. *)
+Lemma subst_instance_conv {Γ} (ss : list term) (X A : term) {u v} :
+  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  Σ ;;; Γ |- subst0 ss X@[u] : A ->
+  Σ ;;; Γ |- subst0 ss X@[v] : A ->
+  cumulSpec0 typing Σ Γ Conv (subst0 ss X@[u]) (subst0 ss X@[v]) A.
+Proof using Type.
+  intros hi hl hr.
+  eapply cumul_Alpha; [exact hl|exact hr|].
+  apply subst_eq_term. now apply eq_term_univ_instances.
+Qed.
+
+End Instances.
+
 Section CaseResult.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
@@ -386,6 +410,93 @@ Proof using wfΣ.
   eapply cumul_Trans; [exact hcl|exact c3a|].
   eapply cumul_Trans; [exact hcl|exact c3b|].
   now apply cumul_Sym.
+Qed.
+
+(** The right case typed at the LEFT result type: the endpoint premise of the
+    case congruence, which the dependent motive makes an obligation of its own.
+    It is the congruence above plus the right case's own typing. *)
+Lemma case_endpoint_typing {Γ ci p p' c c' brs' indices indices' ps ps' md id
+    sind sind'} :
+  let predctx := case_predicate_context ci.(ci_ind) md id p in
+  let predctx' := case_predicate_context ci.(ci_ind) md id p' in
+  declared_inductive Σ ci.(ci_ind) md id ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
+    indices predctx ->
+  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
+    indices' predctx' ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
+    (case_motive predctx' p') brs' ->
+  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
+  context_subst predctx (indices ++ [c]) (c :: sind) ->
+  context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
+  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx predctx' ->
+  cumul_ctx Σ (Γ ,,, predctx') (Γ ,,, predctx) ->
+  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, predctx') ->
+  cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
+  compare_sort Σ Conv ps' ps ->
+  Σ ;;; Γ |- tCase ci p' c' brs' : case_type predctx p indices c.
+Proof using wfΣ.
+  intros predctx predctx' hd hret hside hc hret' hside' hbr' hc'
+    hτ hτ' hsub hcc hcc2 cret es.
+  pose proof (hsortR := case_type_sorting hd hret' hside' hc').
+  pose proof (ht' := type_Case Σ Γ ci p' c' brs' indices' ps' md id
+    hd hret' hc' hside' hbr' hsortR).
+  pose proof (ccong := case_result_type_conv hd hret hside hc hret' hside' hc'
+    hτ hτ' hsub hcc hcc2 cret es).
+  eapply type_Cumul;
+    [exact ht'|exact (case_type_sorting hd hret hside hc)|].
+  now apply cumul_Sym.
+Qed.
+
+(** The case congruence from the comparisons of its components.  Every premise
+    of [cumul_Case] is either one of those comparisons, data of one of the two
+    sides, or the endpoint typing above. *)
+Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
+    ps ps' md id sind sind' typs} :
+  let predctx := case_predicate_context ci.(ci_ind) md id p in
+  let predctx' := case_predicate_context ci.(ci_ind) md id p' in
+  declared_inductive Σ ci.(ci_ind) md id ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
+    indices predctx ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
+    (case_motive predctx p) brs ->
+  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
+    indices' predctx' ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
+    (case_motive predctx' p') brs' ->
+  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
+  compare_sort Σ Conv ps ps' ->
+  cumul_predicate (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
+    (compare_universe Σ Conv) Γ p p'
+    (List.rev (ind_telescope md id p.(puinst))) ps ->
+  cumulSpec0 typing Σ Γ Conv c c'
+    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
+  cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
+    Γ p brs brs' typs ->
+  context_subst predctx (indices ++ [c]) (c :: sind) ->
+  context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
+  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx predctx' ->
+  cumul_ctx Σ (Γ ,,, predctx') (Γ ,,, predctx) ->
+  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, predctx') ->
+  cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
+  compare_sort Σ Conv ps' ps ->
+  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p' c' brs')
+    (case_type predctx p indices c).
+Proof using wfΣ.
+  intros predctx predctx' hd hret hside hbr hc hret' hside' hbr' hc'
+    esort cpred cscrut cbrs hτ hτ' hsub hcc hcc2 cret es.
+  eapply cumul_Case;
+    [exact hd|exact esort|exact hret|exact hside|exact hbr|
+     exact (case_type_sorting hd hret hside hc)|
+     exact hret'|exact hside'|exact hbr'|exact cpred|exact cscrut|exact cbrs|].
+  exact (case_endpoint_typing hd hret hside hc hret' hside' hbr' hc'
+    hτ hτ' hsub hcc hcc2 cret es).
 Qed.
 
 End CaseResult.
