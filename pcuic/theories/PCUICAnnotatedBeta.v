@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICEndpointTyping
   PCUICSubstitution PCUICSubslet PCUICCtxInst PCUICContextSubst
   PCUICInstConv PCUICSigmaCalculus PCUICClosedTyp PCUICWfUniverses
-  PCUICCases PCUICCaseInstantiation PCUICSubstCongr.
+  PCUICCases PCUICCaseInstantiation PCUICSubstCongr PCUICContextConversionTyp.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 Set Default Goal Selector "!".
@@ -328,6 +328,64 @@ Proof using wfΣ.
   eapply cumul_Trans; [exact hcl|exact (case_type_beta hd hp hs hc hcs0)|].
   eapply cumul_Trans; [exact hcl|exact (typing_subst_congr_list hw hconv hp)|].
   apply cumul_Sym. exact (case_type_beta hd hp hs hc' hcs1).
+Qed.
+
+(** The result type of a case when every component is compared: the two sides
+    beta-reduce to their returns under their own spines, the returns are
+    related in the left predicate context, and the two spines are related by
+    the substitution congruence. *)
+Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
+    sind sind'} :
+  let predctx := case_predicate_context ci.(ci_ind) md id p in
+  let predctx' := case_predicate_context ci.(ci_ind) md id p' in
+  declared_inductive Σ ci.(ci_ind) md id ->
+  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
+    indices predctx ->
+  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
+    indices' predctx' ->
+  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
+  context_subst predctx (indices ++ [c]) (c :: sind) ->
+  context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
+  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx predctx' ->
+  cumul_ctx Σ (Γ ,,, predctx') (Γ ,,, predctx) ->
+  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, predctx') ->
+  cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
+  compare_sort Σ Conv ps' ps ->
+  cumulSpec0 typing Σ Γ Conv
+    (case_type predctx p indices c) (case_type predctx' p' indices' c')
+    (tSort ps).
+Proof using wfΣ.
+  intros predctx predctx' hd hret hside hc hret' hside' hc' hτ hτ' hsub
+    hcc hcc2 cret es.
+  pose proof (hw := typing_wf_local hc).
+  pose proof (hcl := wf_local_closed_context hw).
+  pose proof (hwΔ := typing_wf_local hret).
+  pose proof (hwΔ' := typing_wf_local hret').
+  pose proof (ws := typing_wf_sort wfΣ hret).
+  pose proof (ws' := typing_wf_sort wfΣ hret').
+  pose proof (cL := case_type_beta hd hret hside hc hτ).
+  pose proof (cR := case_type_beta hd hret' hside' hc' hτ').
+  assert (hret'L : Σ ;;; Γ ,,, predctx |- p'.(preturn) : tSort ps).
+  { eapply type_Cumul;
+      [exact (context_cumulativity_typing hcc2 hwΔ hret')|
+       apply type_Sort; [exact hwΔ|exact ws]|].
+    apply cumul_Sort; [exact hwΔ|exact ws'|exact ws|exact es]. }
+  pose proof (c3a := conv_subslet_subst_conv hw hwΔ
+    (conv_subslet2_left hsub) cret).
+  pose proof (c3b := typing_subst_congr_list2 hw hwΔ' hcc hsub hret'L).
+  cbn in c3a, c3b.
+  assert (cRps : cumulSpec0 typing Σ Γ Conv
+    (case_type predctx' p' indices' c') (subst0 (c' :: sind') (preturn p'))
+    (tSort ps)).
+  { eapply cumul_Cumul; [exact cR|apply type_Sort; [exact hw|exact ws]|].
+    apply cumul_Sort; [exact hw|exact ws'|exact ws|exact es]. }
+  eapply cumul_Trans; [exact hcl|exact cL|].
+  eapply cumul_Trans; [exact hcl|exact c3a|].
+  eapply cumul_Trans; [exact hcl|exact c3b|].
+  now apply cumul_Sym.
 Qed.
 
 End CaseResult.
