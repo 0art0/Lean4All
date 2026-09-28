@@ -891,6 +891,46 @@ Proof using wfΣ.
       eapply all_decls_alpha_vdef; [now symmetry|exact (cb', tb)|exact (ct', tt)].
 Qed.
 
+(** Transitivity of context conversion.  The middle context records one sort
+    per declaration, which both comparisons are indexed by, so the two agree
+    without argument; what needs care is that the second comparison lives in
+    the middle prefix and has to be carried to the first one. *)
+Lemma conv_ctx_trans {Γ Γ' Γ''} :
+  wf_local Σ Γ -> wf_local Σ Γ' ->
+  conv_ctx Σ Γ Γ' -> conv_ctx Σ Γ' Γ'' -> conv_ctx Σ Γ Γ''.
+Proof using wfΣ.
+  intros hw hw' h. induction h as [|Δ Δ' d d' h ih hd] in Γ'', hw, hw' |- *.
+  - intro h2. depelim h2. constructor.
+  - intro h2. depelim h2.
+    apply All_local_env_tip in hw as [hwΔ hjd].
+    apply All_local_env_tip in hw' as [hwΔ' hjd'].
+    pose proof (ihh := ih _ hwΔ hwΔ' h2).
+    constructor; [exact ihh|].
+    destruct hd as [na na' t t' s eqna [ct tt']
+                   |na na' b t b' t' s eqna [cb tb'] [ct tt']];
+      depelim c; cbn in hjd, hjd' |- *.
+    all: pose proof (cl := wf_local_closed_context hwΔ);
+         pose proof (ht := unlift_TypUniv hjd).
+    + eapply all_decls_alpha_vass; [now etransitivity|split];
+        [eapply cumul_Trans;
+           [exact cl|exact ct|exact (context_conversion_cumulSpec0 h hwΔ eqt.1)]
+        |exact (context_conversion_typing h hwΔ eqt.2)].
+    + eapply all_decls_alpha_vdef; [now etransitivity| |].
+      * split.
+        -- eapply cumul_Trans; [exact cl|exact cb|].
+           eapply cumul_Cumul;
+             [exact (context_conversion_cumulSpec0 h hwΔ eqb.1)|exact ht|
+              now apply cumul_Sym].
+        -- eapply type_Cumul;
+             [exact (context_conversion_typing h hwΔ eqb.2)|exact ht|
+              now apply cumul_Sym].
+      * split;
+          [eapply cumul_Trans;
+             [exact cl|exact ct|
+              exact (context_conversion_cumulSpec0 h hwΔ eqt.1)]
+          |exact (context_conversion_typing h hwΔ eqt.2)].
+Qed.
+
 (** The [wf_local] transport clients need: a context extension that is well
     formed over [Γ] is well formed over any [Γ'] below it, and the relation
     extends to it.  Both halves are returned because a client that transports
