@@ -359,7 +359,7 @@ Qed.
     related in the left predicate context, and the two spines are related by
     the substitution congruence. *)
 Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
-    sind sind'} :
+    sind sind' Ξ} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
   declared_inductive Σ ci.(ci_ind) md id ->
@@ -373,9 +373,10 @@ Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
   Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
-  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx predctx' ->
-  cumul_ctx Σ (Γ ,,, predctx') (Γ ,,, predctx) ->
-  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, predctx') ->
+  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
+  Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
+  cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
+  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
   cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
   compare_sort Σ Conv ps' ps ->
   cumulSpec0 typing Σ Γ Conv
@@ -383,18 +384,18 @@ Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
     (tSort ps).
 Proof using wfΣ.
   intros predctx predctx' hd hret hside hc hret' hside' hc' hτ hτ' hsub
-    hcc hcc2 cret es.
+    hretΞ hcc hcc2 cret es.
   pose proof (hw := typing_wf_local hc).
   pose proof (hcl := wf_local_closed_context hw).
   pose proof (hwΔ := typing_wf_local hret).
-  pose proof (hwΔ' := typing_wf_local hret').
+  pose proof (hwΔ' := typing_wf_local hretΞ).
   pose proof (ws := typing_wf_sort wfΣ hret).
   pose proof (ws' := typing_wf_sort wfΣ hret').
   pose proof (cL := case_type_beta hd hret hside hc hτ).
   pose proof (cR := case_type_beta hd hret' hside' hc' hτ').
   assert (hret'L : Σ ;;; Γ ,,, predctx |- p'.(preturn) : tSort ps).
   { eapply type_Cumul;
-      [exact (context_cumulativity_typing hcc2 hwΔ hret')|
+      [exact (context_cumulativity_typing hcc2 hwΔ hretΞ)|
        apply type_Sort; [exact hwΔ|exact ws]|].
     apply cumul_Sort; [exact hwΔ|exact ws'|exact ws|exact es]. }
   pose proof (c3a := conv_subslet_subst_conv hw hwΔ
@@ -416,7 +417,7 @@ Qed.
     case congruence, which the dependent motive makes an obligation of its own.
     It is the congruence above plus the right case's own typing. *)
 Lemma case_endpoint_typing {Γ ci p p' c c' brs' indices indices' ps ps' md id
-    sind sind'} :
+    sind sind' Ξ} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
   declared_inductive Σ ci.(ci_ind) md id ->
@@ -432,20 +433,21 @@ Lemma case_endpoint_typing {Γ ci p p' c c' brs' indices indices' ps ps' md id
   Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
-  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx predctx' ->
-  cumul_ctx Σ (Γ ,,, predctx') (Γ ,,, predctx) ->
-  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, predctx') ->
+  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
+  Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
+  cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
+  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
   cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
   compare_sort Σ Conv ps' ps ->
   Σ ;;; Γ |- tCase ci p' c' brs' : case_type predctx p indices c.
 Proof using wfΣ.
   intros predctx predctx' hd hret hside hc hret' hside' hbr' hc'
-    hτ hτ' hsub hcc hcc2 cret es.
+    hτ hτ' hsub hretΞ hcc hcc2 cret es.
   pose proof (hsortR := case_type_sorting hd hret' hside' hc').
   pose proof (ht' := type_Case Σ Γ ci p' c' brs' indices' ps' md id
     hd hret' hc' hside' hbr' hsortR).
   pose proof (ccong := case_result_type_conv hd hret hside hc hret' hside' hc'
-    hτ hτ' hsub hcc hcc2 cret es).
+    hτ hτ' hsub hretΞ hcc hcc2 cret es).
   eapply type_Cumul;
     [exact ht'|exact (case_type_sorting hd hret hside hc)|].
   now apply cumul_Sym.
@@ -455,7 +457,7 @@ Qed.
     of [cumul_Case] is either one of those comparisons, data of one of the two
     sides, or the endpoint typing above. *)
 Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
-    ps ps' md id sind sind' typs} :
+    ps ps' md id sind sind' typs Ξ} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
   declared_inductive Σ ci.(ci_ind) md id ->
@@ -481,22 +483,23 @@ Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
     Γ p brs brs' typs ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
-  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx predctx' ->
-  cumul_ctx Σ (Γ ,,, predctx') (Γ ,,, predctx) ->
-  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, predctx') ->
+  conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
+  Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
+  cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
+  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
   cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
   compare_sort Σ Conv ps' ps ->
   cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p' c' brs')
     (case_type predctx p indices c).
 Proof using wfΣ.
   intros predctx predctx' hd hret hside hbr hc hret' hside' hbr' hc'
-    esort cpred cscrut cbrs hτ hτ' hsub hcc hcc2 cret es.
+    esort cpred cscrut cbrs hτ hτ' hsub hretΞ hcc hcc2 cret es.
   eapply cumul_Case;
     [exact hd|exact esort|exact hret|exact hside|exact hbr|
      exact (case_type_sorting hd hret hside hc)|
      exact hret'|exact hside'|exact hbr'|exact cpred|exact cscrut|exact cbrs|].
   exact (case_endpoint_typing hd hret hside hc hret' hside' hbr' hc'
-    hτ hτ' hsub hcc hcc2 cret es).
+    hτ hτ' hsub hretΞ hcc hcc2 cret es).
 Qed.
 
 End CaseResult.
