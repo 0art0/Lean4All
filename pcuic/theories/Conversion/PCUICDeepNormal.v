@@ -406,6 +406,15 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     nth_error mfix idx = Some decl ->
     declared_inductive Σ i mdecl idecl -> idecl.(ind_projs) = [] ->
     typing Σ Γ (mkApps (tCoFix mfix idx) args) (tInd i u params) ->
+    (* The premises [type_CoFix] carries about the block itself, which
+       [cumul_CoFix] asks for on each side.  As at the fix rule, the typing
+       above is of the APPLICATION, so no inversion of it recovers them, and
+       the guard condition and the fixpoint check are transportable along
+       nothing. *)
+    cofix_guard Σ Γ mfix ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    wf_cofixpoint Σ mfix ->
     normal_derivation (nj_type_whnf Γ (tInd i u params) nI s) ->
     normal_derivation (nj_mfix Γ (fix_context mfix) mfix nds) ->
     normal_derivation (nj_spine Γ decl.(dtype) args nargs T) ->
@@ -596,9 +605,11 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (a :: args)
       (nfCons (nfArg a.(aa_name).(binder_relevance)
         a.(aa_sdom) a.(aa_scod) nA nB narg) nargs) T')
-| dn_spine_let Γ na sB b B T U args nargs T' :
-    normal_derivation (nj_spine Γ (T{0 := b}) args nargs T') ->
-    normal_derivation (nj_spine Γ (tLetIn na sB b B T U) args nargs T')
+(* A spine whose type is a LET takes the step below: [dn_zeta] is the
+   weak-head step of a let, so a separate rule for it would only repeat this
+   one, and repeat it WITHOUT the two premises that justify the change of
+   type. Those are what a comparison of two spines needs, since it has to
+   carry the conversion of the two heads from one type to the next. *)
 | dn_spine_step Γ T U s args nargs T' :
     typing Σ Γ T (tSort s) ->
     normal_derivation (nj_step Γ T U) ->

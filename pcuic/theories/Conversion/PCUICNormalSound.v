@@ -5320,13 +5320,387 @@ Lemma normal_derivation_neutral_fix_inv {cf : checker_flags}
     t = mkApps (tFix mfix idx) args ×
     nth_error mfix idx = Some decl ×
     typing Σ Γ (mkApps (tFix mfix idx) args) A' ×
+    fix_guard Σ Γ mfix ×
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
+    wf_fixpoint Σ mfix ×
     deep_mfix Σ Γ (fix_context mfix) mfix nds ×
     deep_spine Σ Γ decl.(dtype) args nargs A'.
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H; intros; subst.
   exists mfix, decl, args, A.
-  refine (eq_refl, (_, (_, (_, _)))); eassumption.
+  refine (eq_refl, (_, (_, (_, (_, (_, (_, (_, _))))))));
+    eassumption.
+Qed.
+
+(** Inversion for a block walk, keyed on the list of definitions it visits.
+    It is the counterpart, for the third list a node can carry, of the
+    inversions for a context walk and for a branch walk. *)
+Definition normal_mfix_inv_property {cf : checker_flags}
+    (Σ : global_env_ext) (j : normalization_judgment) : Type :=
+  match j with
+  | nj_mfix Γ Ξ defs n =>
+      (defs = [] -> n = nfNil) ×
+      (forall d ds, defs = d :: ds ->
+        ∑ nty nty_lift nb nds,
+          n = nfCons (nfMfix d.(dname).(binder_relevance) d.(rarg)
+            d.(dsort) nty nb) nds ×
+          deep_type Σ Γ d.(dtype) nty d.(dsort) ×
+          deep_normal Σ (Γ ,,, Ξ) d.(dbody) nb
+            (lift0 #|Ξ| d.(dtype)) nty_lift d.(dsort) ×
+          deep_mfix Σ Γ Ξ ds nds)
+  | _ => unit
+  end.
+
+Lemma normal_derivation_mfix_inv {cf : checker_flags} Σ j
+    (h : normal_derivation Σ j) : normal_mfix_inv_property Σ j.
+Proof.
+  induction h; cbn [normal_mfix_inv_property] in *; try exact tt.
+  - split; [reflexivity|intros; discriminate].
+  - split; [intro eq; discriminate eq|].
+    intros d0 ds0 eq. injection eq as <- <-.
+    exists nty, nty_lift, nb, nds.
+    refine (eq_refl, (_, (_, _))); eassumption.
+Qed.
+
+(** A block whose definitions compare: each declared type by its own
+    comparison, each body by the comparison of its normal form.  The sort and
+    the recursive argument a definition records are duplicated data that the
+    congruence compares itself. *)
+Fixpoint mfix_comparison_sound {cf : checker_flags}
+    (Σ : global_env_ext) (n : normal_form) : Type :=
+  match n with
+  | nfNil => unit
+  | nfCons (nfMfix _ _ _ nty nb) tail =>
+      DeepTypeContextComparisonAt Σ nty ×
+      DeepNormalContextComparisonAt Σ nb ×
+      mfix_comparison_sound Σ tail
+  | _ => Empty_set
+  end.
+
+(** Inversion for an application spine.  A spine walks its type through
+    weak-head steps until it reaches a product, so what the inversion has to
+    hand back beside the components of the argument it consumes is the means
+    to move the head from the type the walk started at to the type it reached:
+    each step carries the conversion that justifies its change of type, so
+    the composite is a retyping of the head. *)
+Definition normal_spine_inv_property {cf : checker_flags}
+    (Σ : global_env_ext) (j : normalization_judgment) : Type :=
+  match j with
+  | nj_spine Γ T args n A =>
+      (n = nfNil -> args = [] ×
+        (forall g, typing Σ Γ g T -> typing Σ Γ g A)) ×
+      (forall r sa sb nA nB narg rest,
+        n = nfCons (nfArg r sa sb nA nB narg) rest ->
+        ∑ a args0,
+          args = a :: args0 ×
+          r = a.(aa_name).(binder_relevance) ×
+          sa = a.(aa_sdom) × sb = a.(aa_scod) ×
+          deep_type Σ Γ a.(aa_dom) nA a.(aa_sdom) ×
+          deep_type Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
+            a.(aa_cod) nB a.(aa_scod) ×
+          deep_normal Σ Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom) ×
+          deep_spine Σ Γ (a.(aa_cod){0 := a.(aa_arg)}) args0 rest A ×
+          (forall g, typing Σ Γ g T ->
+            typing Σ Γ g (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
+              a.(aa_dom) a.(aa_cod))))
+  | _ => unit
+  end.
+
+Lemma normal_derivation_spine_inv {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) j
+    (h : normal_derivation Σ j) : normal_spine_inv_property Σ j.
+Proof.
+  induction h; cbn [normal_spine_inv_property] in *; try exact tt.
+  - (* the empty spine *)
+    split; [intros _; exact (eq_refl, fun g hg => hg)|intros; discriminate].
+  - (* one argument consumed *)
+    split; [intro eq; discriminate eq|].
+    intros r sa sb nA' nB' narg' rest eq. injection eq as <- <- <- <- <- <-.
+    exists a, args. subst rest.
+    refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_,
+      (_, fun g hg => hg))))))));
+      eassumption.
+  - (* a step of the type, which the head is retyped along *)
+    split.
+    + intros en. destruct (IHh2.1 en) as [eargs hret].
+      refine (eargs, fun g hg => hret g _).
+      eapply type_Cumul; [exact hg|
+        exact (cumul_typing wfΣ _ _ _ _ _ c).2|exact c].
+    + intros r sa sb nA' nB' narg' rest en.
+      destruct (IHh2.2 r sa sb nA' nB' narg' rest en)
+        as [a [args0 [eargs [er [esa [esb [hA [hB [harg [hsp hret]]]]]]]]]].
+      exists a, args0.
+      refine (eargs, (er, (esa, (esb, (hA, (hB, (harg, (hsp, _)))))))).
+      intros g hg. apply hret.
+      eapply type_Cumul; [exact hg|
+        exact (cumul_typing wfΣ _ _ _ _ _ c).2|exact c].
+Qed.
+
+(** A spine whose arguments compare: each argument's domain and codomain by
+    their own comparison, and the argument itself by the comparison of its
+    normal form. *)
+Fixpoint spine_comparison_sound {cf : checker_flags}
+    (Σ : global_env_ext) (n : normal_form) : Type :=
+  match n with
+  | nfNil => unit
+  | nfCons (nfArg _ _ _ nA nB narg) tail =>
+      DeepTypeContextComparisonAt Σ nA ×
+      DeepTypeContextComparisonAt Σ nB ×
+      DeepNormalContextComparisonAt Σ narg ×
+      spine_comparison_sound Σ tail
+  | _ => Empty_set
+  end.
+
+(** Two spines whose normal forms agree carry a conversion of their two heads
+    along, one application node at a time.  Each step is the application
+    congruence, at the node the left spine records; the annotations the right
+    node carries are brought over by the same alpha step a single application
+    already uses. *)
+Theorem deep_spine_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ :
+  forall nargs nargs' T T' A B args args' f g,
+  normal_ctx_bridge Σ Γ Δ ->
+  deep_spine Σ Γ T args nargs A ->
+  deep_spine Σ Δ T' args' nargs' B ->
+  normal_form_eqb Σ nargs nargs' = true ->
+  spine_comparison_sound Σ nargs ->
+  typing Σ Γ f T -> typing Σ Δ g T' ->
+  cumulSpec0 typing Σ Γ Conv f g T ->
+  cumulSpec0 typing Σ Γ Conv (mkApps f args) (mkApps g args') A.
+Proof.
+  intro nargs. induction nargs;
+    intros nargs' T T' A B args args' f g hm hL hR e hsound htf htg cfg;
+    cbn [spine_comparison_sound] in hsound; try solve [destruct hsound].
+  - (* both spines are exhausted, and the conversion is read at the type the
+       two walks have reached *)
+    destruct nargs'; cbn [normal_form_eqb] in e; try discriminate.
+    destruct ((normal_derivation_spine_inv wfΣ _ hL).1 eq_refl) as [-> hretL].
+    destruct ((normal_derivation_spine_inv wfΣ _ hR).1 eq_refl) as [-> _].
+    exact (conversion_retype wfΣ cfg (hretL f htf)).
+  - (* one more argument on each side *)
+    destruct nargs'; cbn [normal_form_eqb] in e; try discriminate.
+    destruct nargs1; try solve [destruct hsound].
+    destruct hsound as [hDom [hCod [hArg hrest]]].
+    destruct nargs'1; cbn [normal_form_eqb] in e; try discriminate.
+    apply andb_true_iff in e as [e0 eTail].
+    apply andb_true_iff in e0 as [e1 eArg].
+    apply andb_true_iff in e1 as [e2 eCod].
+    apply andb_true_iff in e2 as [e3 eDom].
+    apply andb_true_iff in e3 as [e4 eSB].
+    apply andb_true_iff in e4 as [eRel eSA].
+    apply eqb_eq in eRel.
+    destruct ((normal_derivation_spine_inv wfΣ _ hL).2 _ _ _ _ _ _ _ eq_refl)
+      as [a [args0 [-> [erL [esaL [esbL [hAL [hBL [hargL [hspL hretL]]]]]]]]]].
+    destruct ((normal_derivation_spine_inv wfΣ _ hR).2 _ _ _ _ _ _ _ eq_refl)
+      as [b [args0' [-> [erR [esaR [esbR [hAR [hBR [hargR [hspR hretR]]]]]]]]]].
+    subst.
+    cbn [mkApps].
+    (* both heads are retyped at the product their own walk reached *)
+    pose proof (htfP := hretL f htf).
+    pose proof (htgP := hretR g htg).
+    pose proof (cfgP := conversion_retype wfΣ cfg htfP).
+    pose proof (hwL := typing_wf_local (deep_type_has_type Σ _ _ _ _ hBL)).
+    pose proof (hwR := typing_wf_local (deep_type_has_type Σ _ _ _ _ hBR)).
+    pose proof (hjL := (All_local_env_tip hwL).2).
+    pose proof (cA := hDom Γ Δ _ _ _ _ _ hm hAL hAR eDom).
+    pose proof (hmCod := normal_ctx_bridge_vass wfΣ hm hwL hwR erR cA eSA).
+    pose proof (cB := hCod _ _ _ _ _ _ _ hmCod hBL hBR eCod).
+    pose proof (cArg := hArg Γ Δ _ _ _ _ _ _ _ _ _ _ hm hargL hargR eArg
+      (normal_derivation_typing Σ _ hargL)).
+    (* the right node is typed on its own side, and the bridge carries that
+       typing over, which is what the alpha step of the congruence needs *)
+    assert (htgApp : typing Σ Δ (mkApp b g) ((aa_cod b){0 := aa_arg b})).
+    { unfold mkApp. eapply type_App;
+        [exact (All_local_env_tip hwR).2|
+         exact (deep_type_has_type Σ _ _ _ _ hBR)|exact htgP|
+         exact (normal_derivation_typing Σ _ hargR)]. }
+    assert (htfApp : typing Σ Γ (mkApp a f) ((aa_cod a){0 := aa_arg a})).
+    { unfold mkApp. eapply type_App;
+        [exact hjL|exact (deep_type_has_type Σ _ _ _ _ hBL)|exact htfP|
+         exact (normal_derivation_typing Σ _ hargL)]. }
+    pose proof (htgAppΓ := normal_ctx_bridge_typing wfΣ hm htgApp).
+    pose proof (cStep := normal_app_comparison_step_of_result_conv wfΣ Γ
+      (aa_name a) (aa_name b) (aa_sdom a) (aa_sdom b) (aa_scod a) (aa_scod b)
+      (aa_dom a) (aa_dom b) (aa_cod a) (aa_cod b) f g (aa_arg a) (aa_arg b)
+      ((aa_cod a){0 := aa_arg a})
+      hjL (deep_type_has_type Σ _ _ _ _ hBL) cA cB cfgP cArg
+      htfApp htgAppΓ erR eSA eSB).
+    exact (IHnargs2 _ _ _ _ _ _ _ _ _ hm hspL hspR eTail hrest
+      htfApp htgApp cStep).
+Qed.
+
+(** The half of a block comparison that needs only the ambient bridge: the
+    declared types, the binder annotations and the recorded sorts.  It comes
+    first because it is what BUILDS the bridge for the block's own context,
+    which the comparison of the bodies then needs. *)
+Lemma deep_mfix_types_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Ξ Ξ' :
+  forall mfix mfix' nds nds',
+  normal_ctx_bridge Σ Γ Δ ->
+  deep_mfix Σ Γ Ξ mfix nds ->
+  deep_mfix Σ Δ Ξ' mfix' nds' ->
+  normal_form_eqb Σ nds nds' = true ->
+  mfix_comparison_sound Σ nds ->
+  All2 (fun d d' =>
+    cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+    eq_binder_annot d.(dname) d'.(dname) ×
+    normal_sort_eqb Σ d.(dsort) d'.(dsort) = true) mfix mfix'.
+Proof.
+  induction mfix as [|d ds ih];
+    intros mfix' nds nds' hm hL hR e hsound.
+  - pose proof ((normal_derivation_mfix_inv Σ _ hL).1 eq_refl) as ->.
+    destruct mfix' as [|d' ds']; [constructor|].
+    destruct ((normal_derivation_mfix_inv Σ _ hR).2 d' ds' eq_refl)
+      as [nty' [ntyl' [nb' [nds0' [-> _]]]]].
+    discriminate e.
+  - destruct ((normal_derivation_mfix_inv Σ _ hL).2 d ds eq_refl)
+      as [nty [ntyl [nb [nds0 [-> [hty [hbody hrest]]]]]]].
+    destruct mfix' as [|d' ds'].
+    + pose proof ((normal_derivation_mfix_inv Σ _ hR).1 eq_refl) as ->.
+      discriminate e.
+    + destruct ((normal_derivation_mfix_inv Σ _ hR).2 d' ds' eq_refl)
+        as [nty' [ntyl' [nb' [nds0' [-> [hty' [hbody' hrest']]]]]]].
+      cbn [normal_form_eqb] in e.
+      apply andb_true_iff in e as [e0 eTail].
+      apply andb_true_iff in e0 as [e1 eBody].
+      apply andb_true_iff in e1 as [e2 eType].
+      apply andb_true_iff in e2 as [e3 eSort].
+      apply andb_true_iff in e3 as [eRel eRarg].
+      apply eqb_eq in eRel.
+      cbn [mfix_comparison_sound] in hsound.
+      destruct hsound as [hTy [_ hrestSound]].
+      constructor; [|exact (ih ds' nds0 nds0' hm hrest hrest' eTail
+        hrestSound)].
+      exact (hTy Γ Δ _ _ nty' _ _ hm hty hty' eType, (eRel, eSort)).
+Qed.
+
+(** A block's context is built by [fix_context], which walks the very list
+    being compared and lifts each declared type past the definitions before
+    it.  So the bridge for it is built one definition at a time, along the
+    list, with the ambient context growing; [Θ] is what has been built so far,
+    and the index the lifting uses is its length. *)
+Lemma fix_context_gen_cons (k : nat) (d : def sort term) (ds : mfixpoint) :
+  fix_context_gen k (d :: ds) =
+  fix_context_gen (S k) ds ++ [vass d.(dname) d.(dsort) (lift0 k d.(dtype))].
+Proof. reflexivity. Qed.
+
+Lemma app_context_fix_context_gen_cons Γ k d ds :
+  Γ ,,, fix_context_gen k (d :: ds) =
+  (Γ ,, vass d.(dname) d.(dsort) (lift0 k d.(dtype)))
+    ,,, fix_context_gen (S k) ds.
+Proof.
+  unfold app_context. rw fix_context_gen_cons. now rw -app_assoc.
+Qed.
+
+Lemma normal_ctx_bridge_fix_context_gen {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ :
+  forall mfix mfix' Θ Θ',
+  normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ') ->
+  wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
+  wf_local Σ (Δ ,,, Θ' ,,, fix_context_gen #|Θ| mfix') ->
+  All2 (fun d d' =>
+    cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+    eq_binder_annot d.(dname) d'.(dname) ×
+    normal_sort_eqb Σ d.(dsort) d'.(dsort) = true) mfix mfix' ->
+  normal_ctx_bridge Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
+    (Δ ,,, Θ' ,,, fix_context_gen #|Θ| mfix').
+Proof.
+  induction mfix as [|d ds ih];
+    intros mfix' Θ Θ' hm hwL hwR hall.
+  - depelim hall. exact hm.
+  - depelim hall. destruct p as [cty [ename esort]].
+    rw app_context_fix_context_gen_cons in hwL.
+    rw app_context_fix_context_gen_cons in hwR.
+    pose proof (hwdL := wf_local_app_l _ _ _ hwL).
+    pose proof (hwdR := wf_local_app_l _ _ _ hwR).
+    pose proof (hwΓΘ := (All_local_env_tip hwdL).1).
+    pose proof (hwΓ := wf_local_app_l _ _ _ hwΓΘ).
+    (* the comparison of the two declared types stands in the ambient
+       context, so it has to be lifted past the definitions already added *)
+    assert (cty' : cumulSpec0 typing Σ (Γ ,,, Θ) Conv
+      (lift0 #|Θ| d.(dtype)) (lift0 #|Θ| y.(dtype)) (tSort d.(dsort)))
+      by exact (weakening_cumulSpec0_0 (Γ' := Θ) hwΓΘ
+        (wf_local_closed_context hwΓ) cty).
+    pose proof (hmStep := normal_ctx_bridge_vass wfΣ hm hwdL hwdR
+      ename cty' esort).
+    rw !app_context_fix_context_gen_cons.
+    exact (ih l' (Θ ,, vass d.(dname) d.(dsort) (lift0 #|Θ| d.(dtype)))
+      (Θ' ,, vass y.(dname) y.(dsort) (lift0 #|Θ| y.(dtype)))
+      hmStep hwL hwR hall).
+Qed.
+
+(** The bridge for the two blocks' own contexts, which is what the comparison
+    of their bodies is read in. *)
+Theorem normal_ctx_bridge_fix_context {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ mfix mfix' :
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,,, fix_context mfix) ->
+  wf_local Σ (Δ ,,, fix_context mfix') ->
+  All2 (fun d d' =>
+    cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+    eq_binder_annot d.(dname) d'.(dname) ×
+    normal_sort_eqb Σ d.(dsort) d'.(dsort) = true) mfix mfix' ->
+  normal_ctx_bridge Σ (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix').
+Proof.
+  intros hm hwL hwR hall.
+  exact (normal_ctx_bridge_fix_context_gen wfΣ Γ Δ mfix mfix' [] []
+    hm hwL hwR hall).
+Qed.
+
+(** Two block walks whose normal forms agree compare definition by
+    definition, which is what [cumul_mfixpoint] asks of a block.  The declared
+    types are compared in the ambient contexts and the bodies under the
+    block's own context, whose bridge is a parameter: [fix_context] is
+    computed from the very list being compared, so building that bridge does
+    not belong to this walk. *)
+Theorem deep_mfix_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Ξ Ξ' :
+  forall mfix mfix' nds nds',
+  normal_ctx_bridge Σ Γ Δ ->
+  normal_ctx_bridge Σ (Γ ,,, Ξ) (Δ ,,, Ξ') ->
+  deep_mfix Σ Γ Ξ mfix nds ->
+  deep_mfix Σ Δ Ξ' mfix' nds' ->
+  normal_form_eqb Σ nds nds' = true ->
+  mfix_comparison_sound Σ nds ->
+  All2 (fun d d' =>
+    cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+    cumulSpec0 typing Σ (Γ ,,, Ξ) Conv d.(dbody) d'.(dbody)
+      (lift0 #|Ξ| d.(dtype)) ×
+    d.(rarg) = d'.(rarg) ×
+    eq_binder_annot d.(dname) d'.(dname) ×
+    compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix'.
+Proof.
+  induction mfix as [|d ds ih];
+    intros mfix' nds nds' hm hmΞ hL hR e hsound.
+  - pose proof ((normal_derivation_mfix_inv Σ _ hL).1 eq_refl) as ->.
+    destruct mfix' as [|d' ds']; [constructor|].
+    destruct ((normal_derivation_mfix_inv Σ _ hR).2 d' ds' eq_refl)
+      as [nty' [ntyl' [nb' [nds0' [-> _]]]]].
+    discriminate e.
+  - destruct ((normal_derivation_mfix_inv Σ _ hL).2 d ds eq_refl)
+      as [nty [ntyl [nb [nds0 [-> [hty [hbody hrest]]]]]]].
+    destruct mfix' as [|d' ds'].
+    + pose proof ((normal_derivation_mfix_inv Σ _ hR).1 eq_refl) as ->.
+      discriminate e.
+    + destruct ((normal_derivation_mfix_inv Σ _ hR).2 d' ds' eq_refl)
+        as [nty' [ntyl' [nb' [nds0' [-> [hty' [hbody' hrest']]]]]]].
+      cbn [normal_form_eqb] in e.
+      apply andb_true_iff in e as [e0 eTail].
+      apply andb_true_iff in e0 as [e1 eBody].
+      apply andb_true_iff in e1 as [e2 eType].
+      apply andb_true_iff in e2 as [e3 eSort].
+      apply andb_true_iff in e3 as [eRel eRarg].
+      apply eqb_eq in eRel. apply eqb_eq in eRarg.
+      cbn [mfix_comparison_sound] in hsound.
+      destruct hsound as [hTy [hBody hrestSound]].
+      constructor; [|exact (ih ds' nds0 nds0' hm hmΞ hrest hrest' eTail
+        hrestSound)].
+      refine (hTy Γ Δ _ _ nty' _ _ hm hty hty' eType, (_, (eRarg, (eRel, _)))).
+      * exact (hBody (Γ ,,, Ξ) (Δ ,,, Ξ') _ _ _ _ nb' ntyl ntyl' _ _ _
+          hmΞ hbody hbody' eBody (normal_derivation_typing Σ _ hbody)).
+      * now apply normal_sort_eqb_spec.
 Qed.
 
 (** Inversion for the empty rule.  It is the mirror of the one above: the
@@ -5819,6 +6193,202 @@ Proof.
   exact (conversion_retype wfΣ cstep (normal_derivation_typing Σ _ ht)).
 Qed.
 
+(** A block's own context is well formed as soon as one of its definitions
+    has a body, and it is the ambient context when the block is empty. *)
+Lemma wf_local_fix_context {cf : checker_flags} {Σ : global_env_ext}
+    {Γ} {mfix : mfixpoint} :
+  wf_local Σ Γ ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+  wf_local Σ (Γ ,,, fix_context mfix).
+Proof.
+  intros hwΓ h. destruct mfix as [|d ds]; [exact hwΓ|].
+  depelim h. now eapply lift_typing_wf_local.
+Qed.
+
+(** A fixed point's typing supplies the block's own premises, even when the
+    last rule in its derivation is a change of type.  This is how the right
+    side's premises are read in the LEFT context: the bridge carries a
+    typing over, and the typing carries the premises, which the guard
+    condition and the fixpoint check are not otherwise transportable along. *)
+Lemma typing_fix_block {cf : checker_flags} {Σ : global_env_ext}
+    {Γ mfix idx T} :
+  typing Σ Γ (tFix mfix idx) T ->
+  fix_guard Σ Γ mfix ×
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
+  wf_fixpoint Σ mfix.
+Proof.
+  intro h. depind h.
+  - refine (_, (_, (_, _))); eassumption.
+  - exact IHh1.
+Qed.
+
+(** A neutral fixed point.  The two blocks compare definition by definition,
+    which is what [cumul_Fix] asks for, and the congruence it builds is then
+    carried along the two spines.  The right block's own premises are read
+    off its typing once the bridge has carried that typing into the left
+    context, since the guard condition and the fixpoint check travel along
+    nothing else. *)
+Theorem deep_neutral_fix_context_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) idx nds nargs :
+  mfix_comparison_sound Σ nds ->
+  spine_comparison_sound Σ nargs ->
+  DeepNeutralContextComparisonAt Σ (nfFix idx nds nargs).
+Proof.
+  intros hdefsS hargsS Γ Δ t w A B s s' m hm ht hw e.
+  destruct m; cbn [normal_form_eqb] in e; try discriminate.
+  apply andb_true_iff in e as [e0 eArgs].
+  apply andb_true_iff in e0 as [eIdx eDefs].
+  apply eqb_eq in eIdx. subst index.
+  destruct (normal_derivation_neutral_fix_inv ht) as
+    [mfix [decl [args [AL [-> [hnth [htL
+      [hgL [htyL [hbodL [hwfL [hmfL hspL]]]]]]]]]]]].
+  destruct (normal_derivation_neutral_fix_inv hw) as
+    [mfix' [decl' [args' [AR [-> [hnth' [htR
+      [hgR [htyR [hbodR [hwfR [hmfR hspR]]]]]]]]]]]].
+  pose proof (hwΓ := typing_wf_local htL).
+  pose proof (hwΔ := typing_wf_local htR).
+  (* the right block's premises, read in the left context *)
+  pose proof (hFixR := type_Fix Σ Δ mfix' idx decl'
+    hwΔ hgR hnth' htyR hbodR hwfR).
+  pose proof (hFixRΓ := normal_ctx_bridge_typing wfΣ hm hFixR).
+  destruct (typing_fix_block hFixRΓ) as [hgRΓ [htyRΓ [hbodRΓ hwfRΓ]]].
+  (* the two blocks, definition by definition *)
+  pose proof (htypes := deep_mfix_types_comparison wfΣ Γ Δ _ _
+    mfix mfix' nds m1 hm hmfL hmfR eDefs hdefsS).
+  pose proof (hbridge := normal_ctx_bridge_fix_context wfΣ Γ Δ mfix mfix' hm
+    (wf_local_fix_context hwΓ hbodL) (wf_local_fix_context hwΔ hbodR)
+    htypes).
+  pose proof (hblock := deep_mfix_comparison wfΣ Γ Δ
+    (fix_context mfix) (fix_context mfix') mfix mfix' nds m1
+    hm hbridge hmfL hmfR eDefs hdefsS).
+  pose proof (cFix := cumul_Fix typing Σ Γ Conv mfix mfix' idx decl
+    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hblock).
+  (* and the congruence is carried along the two spines *)
+  pose proof (hHeadL := type_Fix Σ Γ mfix idx decl
+    hwΓ hgL hnth htyL hbodL hwfL).
+  pose proof (hHeadR := type_Fix Σ Δ mfix' idx decl'
+    hwΔ hgR hnth' htyR hbodR hwfR).
+  pose proof (cSpine := deep_spine_comparison wfΣ Γ Δ nargs m2
+    decl.(dtype) decl'.(dtype) AL AR args args'
+    (tFix mfix idx) (tFix mfix' idx)
+    hm hspL hspR eArgs hargsS hHeadL hHeadR cFix).
+  exact (conversion_retype wfΣ cSpine (normal_derivation_typing Σ _ ht)).
+Qed.
+
+(** The cofixpoint is the fixed point one layer out: its node is a NORMAL
+    form rather than a neutral one, since a cofixpoint applied to a spine is
+    a value at its inductive type, so its comparison begins by reducing both
+    sides to that value.  Only one rule builds the node, and the neutral rule
+    cannot, because no neutral rule produces a cofixpoint form. *)
+Lemma deep_normal_whnf_cofix_shape {cf : checker_flags}
+    {Σ : global_env_ext} {Γ t A nA s idx nds nargs} :
+  deep_normal_whnf Σ Γ t (nfCoFix idx nds nargs) A nA s ->
+  ∑ mfix decl args T,
+    t = mkApps (tCoFix mfix idx) args ×
+    nth_error mfix idx = Some decl ×
+    cofix_guard Σ Γ mfix ×
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
+    wf_cofixpoint Σ mfix ×
+    deep_mfix Σ Γ (fix_context mfix) mfix nds ×
+    deep_spine Σ Γ decl.(dtype) args nargs T.
+Proof.
+  intro h. dependent destruction h; try discriminate.
+  - injection H; intros; subst.
+    exists mfix, decl, args, T.
+    refine (eq_refl, (_, (_, (_, (_, (_, (_, _))))))); eassumption.
+  - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf.
+    discriminate hf.
+Qed.
+
+Lemma deep_normal_cofix_certificate {cf : checker_flags}
+    {Σ : global_env_ext} {Γ t A nA s idx nds nargs} :
+  deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
+  ∑ mfix decl args T TL,
+    normal_derivation Σ
+      (nj_red_term Γ t (mkApps (tCoFix mfix idx) args) TL s) ×
+    nth_error mfix idx = Some decl ×
+    typing Σ Γ (mkApps (tCoFix mfix idx) args) TL ×
+    cofix_guard Σ Γ mfix ×
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
+    wf_cofixpoint Σ mfix ×
+    deep_mfix Σ Γ (fix_context mfix) mfix nds ×
+    deep_spine Σ Γ decl.(dtype) args nargs T.
+Proof.
+  intro h. unfold deep_normal in h. depelim h; try discriminate.
+  destruct (deep_normal_whnf_cofix_shape h3)
+    as [mfix [decl [args [T [-> [hnth [hg [hty [hbod [hwf [hmf hsp]]]]]]]]]]].
+  exists mfix, decl, args, T, A'.
+  refine (h2, (hnth, (normal_derivation_typing Σ _ h3,
+    (hg, (hty, (hbod, (hwf, (hmf, hsp)))))))).
+Qed.
+
+Lemma typing_cofix_block {cf : checker_flags} {Σ : global_env_ext}
+    {Γ mfix idx T} :
+  typing Σ Γ (tCoFix mfix idx) T ->
+  cofix_guard Σ Γ mfix ×
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
+  wf_cofixpoint Σ mfix.
+Proof.
+  intro h. depind h.
+  - refine (_, (_, (_, _))); eassumption.
+  - exact IHh1.
+Qed.
+
+(** A cofixpoint node.  Both sides reduce to a block applied to a spine, the
+    two blocks compare definition by definition, and the congruence is
+    carried along the two spines, exactly as at a fixed point; the right
+    block's own premises are again read off a typing the bridge carries
+    over. *)
+Theorem deep_normal_cofix_context_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) idx nds nargs :
+  mfix_comparison_sound Σ nds ->
+  spine_comparison_sound Σ nargs ->
+  DeepNormalContextComparisonAt Σ (nfCoFix idx nds nargs).
+Proof.
+  intros hdefsS hargsS Γ Δ t w A B m nA mA s s' T hm ht hw e hT.
+  destruct m; cbn [normal_form_eqb] in e; try discriminate.
+  apply andb_true_iff in e as [e0 eArgs].
+  apply andb_true_iff in e0 as [eIdx eDefs].
+  apply eqb_eq in eIdx. subst index.
+  destruct (deep_normal_cofix_certificate ht) as
+    [mfix [decl [args [TS [TL [hrL [hnth [htL
+      [hgL [htyL [hbodL [hwfL [hmfL hspL]]]]]]]]]]]]].
+  destruct (deep_normal_cofix_certificate hw) as
+    [mfix' [decl' [args' [TS' [TR [hrR [hnth' [htR
+      [hgR [htyR [hbodR [hwfR [hmfR hspR]]]]]]]]]]]]].
+  pose proof (hwΓ := typing_wf_local htL).
+  pose proof (hwΔ := typing_wf_local htR).
+  pose proof (hCoFixR := type_CoFix Σ Δ mfix' idx decl'
+    hwΔ hgR hnth' htyR hbodR hwfR).
+  pose proof (hCoFixRΓ := normal_ctx_bridge_typing wfΣ hm hCoFixR).
+  destruct (typing_cofix_block hCoFixRΓ) as [hgRΓ [htyRΓ [hbodRΓ hwfRΓ]]].
+  pose proof (htypes := deep_mfix_types_comparison wfΣ Γ Δ _ _
+    mfix mfix' nds m1 hm hmfL hmfR eDefs hdefsS).
+  pose proof (hbridge := normal_ctx_bridge_fix_context wfΣ Γ Δ mfix mfix' hm
+    (wf_local_fix_context hwΓ hbodL) (wf_local_fix_context hwΔ hbodR)
+    htypes).
+  pose proof (hblock := deep_mfix_comparison wfΣ Γ Δ
+    (fix_context mfix) (fix_context mfix') mfix mfix' nds m1
+    hm hbridge hmfL hmfR eDefs hdefsS).
+  pose proof (cCoFix := cumul_CoFix typing Σ Γ Conv mfix mfix' idx decl
+    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hblock).
+  pose proof (hHeadL := type_CoFix Σ Γ mfix idx decl
+    hwΓ hgL hnth htyL hbodL hwfL).
+  pose proof (hHeadR := type_CoFix Σ Δ mfix' idx decl'
+    hwΔ hgR hnth' htyR hbodR hwfR).
+  pose proof (cSpine := deep_spine_comparison wfΣ Γ Δ nargs m2
+    decl.(dtype) decl'.(dtype) TS TS' args args'
+    (tCoFix mfix idx) (tCoFix mfix' idx)
+    hm hspL hspR eArgs hargsS hHeadL hHeadR cCoFix).
+  exact (deep_normal_context_conversion_of_reducts wfΣ Γ Δ t w
+    (mkApps (tCoFix mfix idx) args) (mkApps (tCoFix mfix' idx) args')
+    TL TR T s s' hm hrL hrR (conversion_retype wfΣ cSpine htL) hT).
+Qed.
+
 (** The forms that may stand where a type is compared: the neutral ones, and
     the sorts, products and inductives. *)
 Definition type_form_nf (n : normal_form) : bool :=
@@ -5900,7 +6470,22 @@ Inductive sound_form {cf : checker_flags} (Σ : global_env_ext)
     branches_comparison_sound Σ nbs ->
     sound_form Σ nc ->
     sound_form Σ (nfCase ind npar r pso (normal_instance u)
-      nparams nctx nret nbs nc (nfCons nl (nfCons nr nfNil))).
+      nparams nctx nret nbs nc (nfCons nl (nfCons nr nfNil)))
+(* A fixed point stuck on its recursive argument.  Its block and its spine
+   carry the comparisons of their own components, as a case's parameters and
+   branches do; the head of the spine is the block itself, so unlike an
+   application there is no neutral side condition to impose. *)
+| sf_fix idx nds nargs :
+    mfix_comparison_sound Σ nds ->
+    spine_comparison_sound Σ nargs ->
+    sound_form Σ (nfFix idx nds nargs)
+(* A cofixpoint applied to a spine.  It asks for the same two things as a
+   fixed point; it is a value at its inductive type rather than a neutral
+   form, which is why its comparison reduces both sides first. *)
+| sf_cofix idx nds nargs :
+    mfix_comparison_sound Σ nds ->
+    spine_comparison_sound Σ nargs ->
+    sound_form Σ (nfCoFix idx nds nargs).
 
 (** The three conclusions are proved together because the application step
     needs the neutral comparison of the head and the normal comparison of the
@@ -5921,7 +6506,9 @@ Proof.
     |eind enpar er epso eu enparams enctx enret enc emd eid
      hde hrele hparamse hctxe hrete hScrute IHscrute
     |iind inpar ir ipso iu inparams inctx inret inbs inc inl inr
-     hparamsi hctxi hreti hbrsi hScruti IHscruti].
+     hparamsi hctxi hreti hbrsi hScruti IHscruti
+    |fidx fnds fnargs hdefsf hargsf
+    |cfidx cfnds cfnargs hdefscf hargscf].
   - split; [|split].
     + intro hneu.
       destruct n; cbn [normal_atom neutral_nf] in eAtom, hneu; try discriminate.
@@ -6026,6 +6613,21 @@ Proof.
         (nfCase iind inpar ir ipso (normal_instance iu)
            inparams inctx inret inbs inc (nfCons inl (nfCons inr nfNil)))
         eq_refl hNeutral).
+  - assert (hNeutral : DeepNeutralContextComparisonAt Σ
+      (nfFix fidx fnds fnargs)).
+    { exact (deep_neutral_fix_context_comparison wfΣ fidx fnds fnargs
+        hdefsf hargsf). }
+    split; [intros _; exact hNeutral|split].
+    + exact (deep_normal_of_neutral_context_sound wfΣ
+        (nfFix fidx fnds fnargs) eq_refl hNeutral).
+    + intros _.
+      exact (deep_type_of_neutral_context_sound wfΣ
+        (nfFix fidx fnds fnargs) eq_refl hNeutral).
+  - split; [|split].
+    + intro hneu. cbn [neutral_nf] in hneu. discriminate hneu.
+    + exact (deep_normal_cofix_context_comparison wfΣ cfidx cfnds cfnargs
+        hdefscf hargscf).
+    + intro hneu. cbn [type_form_nf neutral_nf] in hneu. discriminate hneu.
 Qed.
 
 Theorem deep_normal_app_comparison_step
