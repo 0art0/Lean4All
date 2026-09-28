@@ -857,6 +857,40 @@ Proof using wfΣ.
   intro h. exact (context_cumulativity_cumulSpec0 (conv_ctx_cumul_ctx h)).
 Qed.
 
+(** Symmetry of context conversion.  A declaration comparison lives in the
+    LEFT prefix, so exchanging the two contexts means both symmetrising each
+    comparison and carrying it over to the other prefix, which is why the two
+    contexts have to be well formed: the typing each comparison records is
+    the one of the declaration that was on the right, and the other one has
+    to be read off the context itself. *)
+Lemma conv_ctx_sym {Γ Γ'} :
+  wf_local Σ Γ -> wf_local Σ Γ' -> conv_ctx Σ Γ Γ' -> conv_ctx Σ Γ' Γ.
+Proof using wfΣ.
+  intros hw hw' h. induction h as [|Δ Δ' d d' h ih hd].
+  - constructor.
+  - apply All_local_env_tip in hw as [hwΔ hjd].
+    apply All_local_env_tip in hw' as [hwΔ' hjd'].
+    pose proof (ihh := ih hwΔ hwΔ').
+    constructor; [exact ihh|].
+    destruct hd as [na na' t t' s eqna [ct tt']
+                   |na na' b t b' t' s eqna [cb tb'] [ct tt']];
+      cbn in hjd, hjd' |- *.
+    all: assert (ct' : cumulSpec0 typing Σ d' Conv t' t (tSort s))
+      by (apply (context_conversion_cumulSpec0 ihh hwΔ'); now apply cumul_Sym).
+    all: assert (tt : typing Σ d' t (tSort s))
+      by (apply (context_conversion_typing ihh hwΔ'); exact (unlift_TypUniv hjd)).
+    + eapply all_decls_alpha_vass; [now symmetry|exact (ct', tt)].
+    + assert (cb' : cumulSpec0 typing Σ d' Conv b' b t').
+      { apply (context_conversion_cumulSpec0 ihh hwΔ').
+        eapply cumul_Cumul; [now apply cumul_Sym|exact tt'|].
+        eapply cumulSpec0_change_pb; exact ct. }
+      assert (tb : typing Σ d' b t').
+      { apply (context_conversion_typing ihh hwΔ').
+        eapply type_Cumul; [exact (unlift_TermTyp hjd)|exact tt'|].
+        eapply cumulSpec0_change_pb; exact ct. }
+      eapply all_decls_alpha_vdef; [now symmetry|exact (cb', tb)|exact (ct', tt)].
+Qed.
+
 (** The [wf_local] transport clients need: a context extension that is well
     formed over [Γ] is well formed over any [Γ'] below it, and the relation
     extends to it.  Both halves are returned because a client that transports
