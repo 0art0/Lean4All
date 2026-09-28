@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICCumul
   PCUICAnnotatedTypingUnique PCUICConversionChain PCUICProofSubstitution
   PCUICInstTyp PCUICInstDef PCUICLiftSubst PCUICSigmaCalculus
   PCUICWeakeningTyp PCUICCtxInst PCUICAnnotatedProjection
-  PCUICProjectionConversion.
+  PCUICProjectionConversion PCUICRenameTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalFormEquality PCUICNormalInjectivity.
@@ -4298,6 +4298,124 @@ Proof.
            pose proof (hTA (Γ ,,, Θ) (Δ ,,, Θ') A A' nA' sd sd'
              hmΘ hA hA' eType) as cA.
            exact (normal_ctx_bridge_vass wfΣ hmΘ hwL hwR eRel cA eSort).
+Qed.
+
+(** The branch types the walk visits, in the order it visits them. *)
+Fixpoint case_branch_types ci md id p ptm (k : nat)
+    (ctors : list constructor_body) (brs : list (branch term)) : list term :=
+  match ctors, brs with
+  | cdecl :: ctors', br :: brs' =>
+      (case_branch_type ci.(ci_ind) md id p br ptm k cdecl).2
+        :: case_branch_types ci md id p ptm (S k) ctors' brs'
+  | _, _ => []
+  end.
+
+(** Inversion for a branch walk, keyed on the constructors it walks. *)
+Definition normal_branches_inv_property {cf : checker_flags}
+    (Σ : global_env_ext) (j : normalization_judgment) : Type :=
+  match j with
+  | nj_branches Γ ci md id p k ctors brs n =>
+      (ctors = [] -> brs = [] × n = nfNil) ×
+      (forall cdecl ctors', ctors = cdecl :: ctors' ->
+        ∑ br brs' s nctx nty nb nbs,
+          brs = br :: brs' ×
+          n = nfCons (nfBranch nctx nty nb) nbs ×
+          deep_context Σ Γ
+            (case_branch_type ci.(ci_ind) md id p br
+              (case_predicate_term ci md id p) k cdecl).1 nctx ×
+          deep_type Σ (Γ ,,,
+            (case_branch_type ci.(ci_ind) md id p br
+              (case_predicate_term ci md id p) k cdecl).1)
+            (case_branch_type ci.(ci_ind) md id p br
+              (case_predicate_term ci md id p) k cdecl).2 nty s ×
+          deep_normal Σ (Γ ,,,
+            (case_branch_type ci.(ci_ind) md id p br
+              (case_predicate_term ci md id p) k cdecl).1)
+            br.(bbody) nb
+            (case_branch_type ci.(ci_ind) md id p br
+              (case_predicate_term ci md id p) k cdecl).2 nty s ×
+          deep_branches Σ Γ ci md id p (S k) ctors' brs' nbs)
+  | _ => unit
+  end.
+
+Lemma normal_derivation_branches_inv {cf : checker_flags} Σ j
+    (h : normal_derivation Σ j) : normal_branches_inv_property Σ j.
+Proof.
+  induction h; cbn [normal_branches_inv_property] in *; try exact tt.
+  - split; [intros _; exact (eq_refl, eq_refl)|intros; discriminate].
+  - split; [intro eq; discriminate eq|].
+    intros cdecl0 ctors0 eq. injection eq as <- <-.
+    exists br, brs, s, nctx, nty, nb, nbs.
+    exact (eq_refl, (eq_refl, (h1, (h2, (h3, h4))))).
+Qed.
+
+(** Branches whose components compare: the context of each branch and its
+    body. *)
+Fixpoint branches_comparison_sound {cf : checker_flags}
+    (Σ : global_env_ext) (n : normal_form) : Type :=
+  match n with
+  | nfNil => unit
+  | nfCons (nfBranch nctx _ nb) tail =>
+      context_comparison_sound Σ nctx ×
+      DeepNormalContextComparisonAt Σ nb ×
+      branches_comparison_sound Σ tail
+  | _ => Empty_set
+  end.
+
+(** Two branch walks whose normal forms agree compare branch by branch.  Each
+    body is compared under the bridge its own branch context opens, and the
+    stored contexts are the declared one up to names on both sides, which is
+    what the congruence compares them by. *)
+Theorem deep_branches_comparison {cf : checker_flags}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ ci md id p p' :
+  forall ctors k brs brs' nbs nbs',
+  normal_ctx_bridge Σ Γ Δ ->
+  deep_branches Σ Γ ci md id p k ctors brs nbs ->
+  deep_branches Σ Δ ci md id p' k ctors brs' nbs' ->
+  normal_form_eqb Σ nbs nbs' = true ->
+  branches_comparison_sound Σ nbs ->
+  All2 (fun cdecl br =>
+    eq_context_upto_names br.(bcontext)
+      (cstr_branch_context ci.(ci_ind) md cdecl)) ctors brs ->
+  All2 (fun cdecl br =>
+    eq_context_upto_names br.(bcontext)
+      (cstr_branch_context ci.(ci_ind) md cdecl)) ctors brs' ->
+  cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
+    Γ p brs brs'
+    (case_branch_types ci md id p (case_predicate_term ci md id p) k ctors brs).
+Proof.
+  induction ctors as [|cdecl ctors ih];
+    intros k brs brs' nbs nbs' hm hL hR e hsound halphaL halphaR.
+  - destruct ((normal_derivation_branches_inv Σ _ hL).1 eq_refl) as [-> ->].
+    destruct ((normal_derivation_branches_inv Σ _ hR).1 eq_refl) as [-> _].
+    constructor.
+  - destruct ((normal_derivation_branches_inv Σ _ hL).2 cdecl ctors eq_refl)
+      as [br [brs0 [s [nctx [nty [nb [nbs0
+        [-> [-> [hctx [hty [hbody hrest]]]]]]]]]]]].
+    destruct ((normal_derivation_branches_inv Σ _ hR).2 cdecl ctors eq_refl)
+      as [br' [brs0' [s' [nctx' [nty' [nb' [nbs0'
+        [-> [-> [hctx' [hty' [hbody' hrest']]]]]]]]]]]].
+    cbn [normal_form_eqb] in e.
+    apply andb_true_iff in e as [e0 eTail].
+    apply andb_true_iff in e0 as [e1 eBody].
+    apply andb_true_iff in e1 as [eCtx eType].
+    cbn [branches_comparison_sound] in hsound.
+    destruct hsound as [hCtxSound [hBodySound hrestSound]].
+    depelim halphaL. depelim halphaR.
+    pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hty)) as hwL.
+    pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hty')) as hwR.
+    pose proof (deep_context_bridge wfΣ Γ Δ _ _ nctx nctx'
+      hm hwL hwR hctx hctx' eCtx hCtxSound) as hmBody.
+    pose proof (hBodySound _ _ (bbody br) (bbody br') _ _ nb' nty nty' s s'
+      _ hmBody hbody hbody' eBody
+      (normal_derivation_typing Σ _ hbody)) as cBody.
+    cbn [case_branch_types]. constructor.
+    + split.
+      * transitivity (cstr_branch_context ci md cdecl); [exact a|now symmetry].
+      * rw case_branch_type_fst (case_branch_context_eq a) in cBody.
+        exact cBody.
+    + exact (ih (S k) brs0 brs0' nbs0 nbs0' hm hrest hrest' eTail hrestSound
+        halphaL halphaR).
 Qed.
 
 (** The forms that may stand where a type is compared: the neutral ones, and
