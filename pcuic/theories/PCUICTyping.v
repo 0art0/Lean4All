@@ -1010,7 +1010,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
           (PΓ Σ (Γ ,,, brctxty.1) ×
           (Prop_conj typing P Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2) ×
           (Prop_conj typing P Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps)))) 0 idecl.(ind_ctors) brs ->
-        idecl.(ind_projs) = [] ->
+        eta_record idecl = false ->
         p.(pindices) = indices ->
         p.(psort) = ps ->
         Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
@@ -1545,7 +1545,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
         (PΓ Σ (Γ ,,, brctxty.1) ×
           Prop_conj typing P Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2 ×
           Prop_conj typing P Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps))) 0 idecl.(ind_ctors) brs ->
-      idecl.(ind_projs) = [] ->
+      eta_record idecl = false ->
       p.(pindices) = indices ->
       p.(psort) = ps ->
       Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->

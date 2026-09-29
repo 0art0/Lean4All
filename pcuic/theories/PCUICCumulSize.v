@@ -218,7 +218,7 @@ Section CumulSize.
                     (mx (tsize _ _ _ _ hB)
                     (mx (tsize _ _ _ _ h1)
                     (mx (tsize _ _ _ _ h2) (cumulSpec0_size c)))))
-    (* 29 *) | cumul_η_record _ _ _ _ _ _ _ _ _ _ _ Ht Hu Hrec =>
+    (* 29 *) | cumul_η_record _ _ _ _ _ _ _ _ _ _ Ht Hu Hrec =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Hu) (cumulSpec0_size Hrec)))
     | cumul_Alpha _ _ _ Ht Hu _ =>
@@ -1591,9 +1591,9 @@ Section CombinedInd.
         Pcumul Γ pb t u (tProd na sA sB A B)) ->
 
     (* C29. cumul_η_record *)
-    (forall Γ pb t u p mdecl idecl cdecl pdecl univ args,
-        declared_projection Σ p mdecl idecl cdecl pdecl ->
-        let ind := p.(proj_ind) in
+    (forall Γ pb t u ind mdecl idecl cdecl univ args,
+        declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
+        eta_record idecl = true ->
         Σ ;;; Γ |- t : tInd ind univ args ->
         Ptyping Γ t (tInd ind univ args) ->
         Σ ;;; Γ |- u : tInd ind univ args ->

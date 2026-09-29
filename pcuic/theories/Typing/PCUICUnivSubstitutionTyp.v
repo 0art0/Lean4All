@@ -1033,7 +1033,7 @@ Proof using All.
   (* C29. cumul_η_record.  The scrutinee's type is a saturated [tInd] node and
      each expansion is a constructor NODE, which is
      [subst_instance_record_eta]. *)
-  - intros Γ pb t v pr mdecl idecl cdecl pdecl univ args isdecl ind ht iht hu ihu
+  - intros Γ pb t v ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic u univs cu.
     cbn. eapply cumul_η_record; tea.
     + specialize (iht _ _ cu). now cbn in iht.

@@ -805,7 +805,7 @@ Proof using wfΣ.
     + exact (ic _ hext wext).
 
   (* C29. cumul_η_record *)
-  - intros Γ pb t u pr mdecl idecl cdecl pdecl univ args isdecl ind ht iht hu ihu
+  - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic Γ' h w.
     eapply cumul_η_record; tea.
     + exact (iht _ h w).

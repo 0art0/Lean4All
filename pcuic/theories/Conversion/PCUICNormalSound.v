@@ -3095,7 +3095,7 @@ Lemma deep_normal_whnf_construct_nonrecord_shape {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ t A nA s i k u nargs
     md id cd :
   declared_constructor Σ (i, k) md id cd ->
-  id.(ind_projs) = [] ->
+  eta_record id = false ->
   deep_normal_whnf Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   ∑ args md' id' cd',
     t = tConstruct i k u args ×
@@ -3107,14 +3107,14 @@ Proof.
     apply normal_instance_injective in hu. subst.
     exists args, mdecl, idecl, cdecl.
     exact (eq_refl, (d, h2)).
-  - injection H as hi hki hu hnargs. subst i k.
-    pose proof hd as hdg.
-    pose proof (declared_projection_constructor' d) as hrec.
-    unshelve eapply declared_constructor_to_gen in hdg, hrec; tea.
-    destruct (declared_constructor_inj hdg hrec) as [_ [hid _]].
-    destruct d as [_ [hproj _]].
-    rw hid in hproj. rw hp in hproj.
-    destruct (proj_arg p); discriminate hproj.
+  - (* the record rule builds the same node, and the two declarations agree,
+       so the two sides disagree on whether the inductive is a record *)
+    injection H as hi hki hu hnargs. subst i k.
+    exfalso.
+    pose proof hd as hdg. pose proof d as hdg'.
+    unshelve eapply declared_constructor_to_gen in hdg, hdg'; tea.
+    destruct (declared_constructor_inj hdg hdg') as [_ [hid _]].
+    rw -hid in hp. rw e in hp. discriminate hp.
   - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf.
     discriminate hf.
 Qed.
@@ -3141,7 +3141,7 @@ Lemma deep_normal_construct_nonrecord_certificate {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ t A nA s i k u nargs
     md id cd :
   declared_constructor Σ (i, k) md id cd ->
-  id.(ind_projs) = [] ->
+  eta_record id = false ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   ∑ args md' id' cd' T,
     normal_derivation Σ (nj_red_term Γ t (tConstruct i k u args) T s) ×
@@ -3203,7 +3203,7 @@ Theorem deep_normal_construct_nonrecord_args_sound
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ t w A i k u v n m nA mA s s' md id cd :
   declared_constructor Σ (i, k) md id cd ->
-  id.(ind_projs) = [] ->
+  eta_record id = false ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) n) A nA s ->
   deep_normal Σ Γ w (nfConstruct i k (normal_instance v) m) A mA s' ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) n)
@@ -3260,7 +3260,7 @@ Theorem deep_normal_construct_nonrecord_comparison_step
     Γ t w A i k u v n m nA mA s s' md id cd :
   NormalArgPairSound Σ ->
   declared_constructor Σ (i, k) md id cd ->
-  id.(ind_projs) = [] ->
+  eta_record id = false ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) n) A nA s ->
   deep_normal Σ Γ w (nfConstruct i k (normal_instance v) m) A mA s' ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) n)
@@ -6806,7 +6806,7 @@ Definition normal_sound_fragment_in {cf : checker_flags}
   (∑ i k u args md id cd,
     n = nfConstruct i k (normal_instance u) args ×
     declared_constructor Σ (i, k) md id cd ×
-    id.(ind_projs) = [] × args_comparison_sound Σ args).
+    eta_record id = false × args_comparison_sound Σ args).
 
 Theorem deep_normal_comparison_sound_fragment_in
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)

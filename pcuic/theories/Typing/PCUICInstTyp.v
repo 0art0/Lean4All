@@ -1592,7 +1592,7 @@ Proof.
 
   (* C29. cumul_η_record.  The expansion is a constructor NODE: the parameters
      and the projections of the two sides are its arguments. *)
-  - intros Γ pb t u pr mdecl idecl cdecl pdecl univ args isdecl ind ht iht hu ihu
+  - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic Δ σ hΔ hσ hΓ.
     cbn. eapply cumul_η_record; tea.
     + exact (iht _ _ hΔ hσ).

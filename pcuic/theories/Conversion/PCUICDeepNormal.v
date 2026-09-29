@@ -381,7 +381,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 | dn_normal_construct Γ i k u args mdecl idecl cdecl v params
     nI s nargs nT sT :
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
-    idecl.(ind_projs) = [] ->
+    eta_record idecl = false ->
     typing Σ Γ (tConstruct i k u args) (tInd i v params) ->
     normal_derivation (nj_type_whnf Γ (tInd i v params) nI s) ->
     normal_derivation (nj_args Γ args
@@ -390,21 +390,25 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_form_eqb Σ nI nT = true ->
     normal_derivation (nj_normal_whnf Γ (tConstruct i k u args)
       (nfConstruct i k (normal_instance u) nargs) (tInd i v params) nI s)
-| dn_normal_record Γ t p mdecl idecl cdecl pdecl u params
+(* Eta for a record, and the criterion is that the inductive IS a record,
+   not that it declares a projection: a record with no fields declares none,
+   and its expansion is the constructor applied to the parameters alone. *)
+| dn_normal_record Γ t ind mdecl idecl cdecl u params
     nI s nargs :
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    typing Σ Γ t (tInd p.(proj_ind) u params) ->
-    normal_derivation (nj_type_whnf Γ (tInd p.(proj_ind) u params) nI s) ->
+    declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
+    eta_record idecl = true ->
+    typing Σ Γ t (tInd ind u params) ->
+    normal_derivation (nj_type_whnf Γ (tInd ind u params) nI s) ->
     normal_derivation (nj_args Γ
-      (params ++ record_projections p.(proj_ind) mdecl idecl u params t)
-      (List.rev (cstr_telescope p.(proj_ind) mdecl cdecl u)) nargs) ->
+      (params ++ record_projections ind mdecl idecl u params t)
+      (List.rev (cstr_telescope ind mdecl cdecl u)) nargs) ->
     normal_derivation (nj_normal_whnf Γ t
-      (nfConstruct p.(proj_ind) 0 (normal_instance u) nargs)
-      (tInd p.(proj_ind) u params) nI s)
+      (nfConstruct ind 0 (normal_instance u) nargs)
+      (tInd ind u params) nI s)
 | dn_normal_cofix Γ mfix idx decl args i u params mdecl idecl
     nds nargs T nI s nT sT :
     nth_error mfix idx = Some decl ->
-    declared_inductive Σ i mdecl idecl -> idecl.(ind_projs) = [] ->
+    declared_inductive Σ i mdecl idecl -> eta_record idecl = false ->
     typing Σ Γ (mkApps (tCoFix mfix idx) args) (tInd i u params) ->
     (* The premises [type_CoFix] carries about the block itself, which
        [cumul_CoFix] asks for on each side.  As at the fix rule, the typing
@@ -426,7 +430,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     typing Σ Γ t A -> normal_derivation (nj_type_whnf Γ A nA s) ->
     (match A with tProd _ _ _ _ _ => False | _ => True end) ->
     (forall i u args mdecl idecl, A = tInd i u args ->
-      declared_inductive Σ i mdecl idecl -> idecl.(ind_projs) = []) ->
+      declared_inductive Σ i mdecl idecl -> eta_record idecl = false) ->
     normal_derivation (nj_neutral Γ t n A' s') ->
     normal_derivation (nj_type Γ A' nA' s') ->
     normal_form_eqb Σ nA nA' = true ->

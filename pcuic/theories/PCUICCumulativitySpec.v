@@ -534,17 +534,43 @@ Definition check_recursivity_kind
   | _ => false
   end.
 
-(** No body of the block declares primitive projections.  A match or a
-    fixpoint on such a record is ruled out: record eta makes it convertible
-    to the same computation on the projections, and a weak head machine
-    that does not eta expand a stuck scrutinee could not see that
-    conversion.  See [case_side_conditions]. *)
+(** A record with definitional eta: one constructor, no indices, and every
+    field of that constructor exposed as a projection.  Those are the first
+    and fourth conditions [on_projections] records for a declaration that has
+    projections, stated so that they also hold of a constructor with NO
+    fields, which has no projections to declare.
+
+    Keying eta on [ind_projs <> []] instead loses exactly that case, which is
+    eta for unit, and loses it in the specification and not only in an
+    algorithm: [cumul_η_record] could not fire on a zero-field record, so a
+    variable of it was convertible to nothing. Lean gives eta to a structure
+    whatever its number of fields, and this is the criterion that does the
+    same here. It is what BOTH eta and the restrictions on matching and on
+    recursion are keyed on, since those restrictions exist for the sake of
+    eta.
+
+    A one-constructor inductive that declares no projections and does have
+    fields is deliberately NOT a record: matching stays available for it,
+    and it is the only way it could be eliminated. That is a divergence from
+    Lean, which treats it as structure-like; closing it means making weak
+    head reduction eta expand a stuck scrutinee, which is a different piece
+    of work. *)
+Definition eta_record (idecl : one_inductive_body) : bool :=
+  match idecl.(ind_ctors), idecl.(ind_indices) with
+  | [cdecl], [] =>
+      Nat.eqb #|idecl.(ind_projs)| (context_assumptions cdecl.(cstr_args))
+  | _, _ => false
+  end.
+
+(** No body of the block is such a record.  A match or a fixpoint on one is
+    ruled out: record eta makes it convertible to the same computation on the
+    constructor, and a weak head machine that does not eta expand a stuck
+    scrutinee could not see that conversion.  See [case_side_conditions]. *)
 Definition check_no_projections
   (lookup: kername -> option global_decl) ind :=
   match lookup ind with
   | Some (InductiveDecl mib) =>
-      forallb (fun idecl => match idecl.(ind_projs) with [] => true | _ => false end)
-        mib.(ind_bodies)
+      forallb (fun idecl => negb (eta_record idecl)) mib.(ind_bodies)
   | _ => false
   end.
 
@@ -672,12 +698,13 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
     (ind_inst : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
                          (List.rev (ind_telescope mdecl idecl p.(puinst))))
     (not_cofinite : isCoFinite mdecl.(ind_finite) = false)
-    (* No match on a record with primitive projections.  Record eta relates
-       [x] to the constructor applied to its projections, so a match on a
-       stuck [x] is convertible to its branch instantiated with those
-       projections, which weak head reduction does not compute.  The branch
-       on the projections is always available instead. *)
-    (no_projs : idecl.(ind_projs) = [])
+    (* No match on a record.  Record eta relates [x] to the constructor
+       applied to its projections, so a match on a stuck [x] is convertible
+       to its branch instantiated with those projections, which weak head
+       reduction does not compute.  The branch on the projections is always
+       available instead, and for a record with no fields the branch takes
+       no arguments, so its body is. *)
+    (no_eta : eta_record idecl = false)
     (* The indices are part of the syntax of the match, as for Lean's
        recursors, and they are the ones the scrutinee is typed at. *)
     (indices_eq : p.(pindices) = indices)
@@ -737,7 +764,10 @@ Definition record_projections ind mdecl (idecl : one_inductive_body) u
 
 (** [cdecl] is no longer read: the expansion is a constructor node, so nothing
     has to be said about the shape of the constructor's type.  It stays in the
-    interface because [cumul_η_record] has it from [declared_projection]. *)
+    interface because [cumul_η_record] has it from [declared_constructor].
+    With no projections at all this is the constructor applied to the
+    parameters alone, which is the right expansion for a record with no
+    fields. *)
 Definition record_eta ind mdecl idecl (cdecl : constructor_body) u
     (params : list term) (x : term) : term :=
   tConstruct ind 0 u (params ++ record_projections ind mdecl idecl u params x).
@@ -1205,9 +1235,11 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ⊢ t ≤s[pb] u : tProd na sA sB A B
 
 (** η for records *)
-| cumul_η_record : forall t u p mdecl idecl cdecl pdecl univ args,
-    declared_projection Σ p mdecl idecl cdecl pdecl ->
-    let ind := p.(proj_ind) in
+| cumul_η_record : forall t u ind mdecl idecl cdecl univ args,
+    (* Keyed on the inductive being a record, not on a projection existing,
+       so that a record with NO fields is covered: eta for unit. *)
+    declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
+    eta_record idecl = true ->
     typing Σ Γ t (tInd ind univ args) ->
     typing Σ Γ u (tInd ind univ args) ->
     (* Each eta expansion is a constructor NODE: the record's constructor
@@ -1610,9 +1642,9 @@ Section CumulSpec0IndAll.
         P Γ pb t u (tProd na sA sB A B)) ->
 
     (* 29. cumul_η_record *)
-    (forall Γ pb t u p mdecl idecl cdecl pdecl univ args,
-        declared_projection Σ p mdecl idecl cdecl pdecl ->
-        let ind := p.(proj_ind) in
+    (forall Γ pb t u ind mdecl idecl cdecl univ args,
+        declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
+        eta_record idecl = true ->
         typing Σ Γ t (tInd ind univ args) ->
         typing Σ Γ u (tInd ind univ args) ->
         cumulS Γ Conv (record_eta ind mdecl idecl cdecl univ args t)
@@ -1685,8 +1717,8 @@ Section CumulSpec0IndAll.
           Ht Harg Hnth Hdecl Hcargs Hnode                       (* 26 proj    *)
       | t u A Ht Hu Hirr                                        (* 27 PI      *)
       | na t u A B sA sB Hj HB Ht Hu Hrec                       (* 28 eta_fun *)
-      | t u pr mdecl idecl cdecl pdecl univ args Hdecl
-          ind Ht Hu Hrec                                        (* 29 eta_rec *)
+      | t u ind mdecl idecl cdecl univ args Hdecl
+          Heta Ht Hu Hrec                                       (* 29 eta_rec *)
       | t u A Ht Hu Heq
       ].
 
@@ -1837,8 +1869,8 @@ Section CumulSpec0IndAll.
     (* 27 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
     (* 28 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
                         (aux _ _ _ _ _ Hrec)).
-    (* 29 *) - exact (Xetarecord Γ pb t u pr mdecl idecl cdecl pdecl univ args
-                        Hdecl Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
+    (* 29 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
+                        Hdecl Heta Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
     (* 30 *) - exact (Xalpha Γ pb t u A Ht Hu Heq).
   Defined.
 
@@ -2197,9 +2229,9 @@ Section ConvSpec0IndAll.
         P Γ t u (tProd na sA sB A B)) ->
 
     (* 29. cumul_η_record *)
-    (forall Γ t u p mdecl idecl cdecl pdecl univ args,
-        declared_projection Σ p mdecl idecl cdecl pdecl ->
-        let ind := p.(proj_ind) in
+    (forall Γ t u ind mdecl idecl cdecl univ args,
+        declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
+        eta_record idecl = true ->
         typing Σ Γ t (tInd ind univ args) ->
         typing Σ Γ u (tInd ind univ args) ->
         convS Γ (record_eta ind mdecl idecl cdecl univ args t)
@@ -2335,9 +2367,9 @@ Section ConvSpec0IndAll.
         exact (XPI Γ t u A Ht Hu Hirr).
       - intros Γ pb na t u A B sA sB Hj HB Ht Hu Hrec IHrec e; subst pb.
         exact (Xetafun Γ na t u A B sA sB Hj HB Ht Hu Hrec (IHrec eq_refl)).
-      - intros Γ pb t u p mdecl idecl cdecl pdecl univ args Hdecl ind Ht Hu
+      - intros Γ pb t u ind mdecl idecl cdecl univ args Hdecl Heta Ht Hu
                Hrec IHrec e; subst pb.
-        exact (Xetarecord Γ t u p mdecl idecl cdecl pdecl univ args Hdecl Ht Hu
+        exact (Xetarecord Γ t u ind mdecl idecl cdecl univ args Hdecl Heta Ht Hu
                  Hrec (IHrec eq_refl)).
       - intros Γ pb t u A Ht Hu Heq e; subst pb.
         exact (Xalpha Γ t u A Ht Hu Heq). }
@@ -2737,9 +2769,9 @@ Section CumulSpec0Rect.
                        Hj HB Ht Hu Hrec)) ->
 
     (* 29. cumul_η_record *)
-    (forall Γ pb t u p mdecl idecl cdecl pdecl univ args
-            (Hdecl : declared_projection Σ p mdecl idecl cdecl pdecl),
-        let ind := p.(proj_ind) in
+    (forall Γ pb t u ind mdecl idecl cdecl univ args
+            (Hdecl : declared_constructor Σ (ind, 0) mdecl idecl cdecl)
+            (Heta : eta_record idecl = true),
         forall (Ht : typing Σ Γ t (tInd ind univ args))
                (Hu : typing Σ Γ u (tInd ind univ args))
                (Hrec : cumulS Γ Conv
@@ -2747,8 +2779,8 @@ Section CumulSpec0Rect.
                          (record_eta ind mdecl idecl cdecl univ args u)
                          (tInd ind univ args)),
         P _ _ _ _ _ Hrec ->
-        P _ _ _ _ _ (@cumul_η_record cf typing Σ Γ pb t u p mdecl idecl cdecl
-                       pdecl univ args Hdecl Ht Hu Hrec)) ->
+        P _ _ _ _ _ (@cumul_η_record cf typing Σ Γ pb t u ind mdecl idecl
+                       cdecl univ args Hdecl Heta Ht Hu Hrec)) ->
 
     (forall Γ pb t u A (Ht : typing Σ Γ t A) (Hu : typing Σ Γ u A)
         (Heq : eq_term empty_global_env Σ t u),
@@ -2805,8 +2837,8 @@ Section CumulSpec0Rect.
           Ht Harg Hnth Hdecl Hcargs Hnode
       | t u A Ht Hu Hirr
       | na t u A B sA sB Hj HB Ht Hu Hrec
-      | t u pr mdecl idecl cdecl pdecl univ args Hdecl
-          ind Ht Hu Hrec
+      | t u ind mdecl idecl cdecl univ args Hdecl
+          Heta Ht Hu Hrec
       | t u A Ht Hu Heq
       ].
 
@@ -2953,8 +2985,8 @@ Section CumulSpec0Rect.
     (* 27 *) - exact (XPI Γ pb t u A Ht Hu Hirr).
     (* 28 *) - exact (Xetafun Γ pb na t u A B sA sB Hj HB Ht Hu Hrec
                         (aux _ _ _ _ _ Hrec)).
-    (* 29 *) - exact (Xetarecord Γ pb t u pr mdecl idecl cdecl pdecl univ args
-                        Hdecl Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
+    (* 29 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
+                        Hdecl Heta Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
     (* 30 *) - exact (Xalpha Γ pb t u A Ht Hu Heq).
   Defined.
 

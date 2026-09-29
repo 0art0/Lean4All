@@ -916,7 +916,7 @@ Proof.
   (* --- 29. cumul_eta_record ------------------------------------ proved -- *)
   (* The expansion is a constructor node applied to the parameters and the
      projections, and nothing of it is needed here: both endpoints are typed. *)
-  - intros Γ pb t u pr mdecl idecl cdecl pdecl ui args _ ind ht hu _ _ hΓ.
+  - intros Γ pb t u ind mdecl idecl cdecl ui args _ _ ht hu _ _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hind].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.

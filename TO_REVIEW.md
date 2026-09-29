@@ -3,6 +3,44 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-29: record eta is keyed on being a record, not on declaring a
+projection, so it covers the zero-field case.** `cumul_η_record` and
+`dn_normal_record` both opened with `declared_projection`, so neither could
+fire on a record with no fields, which declares no projection. That is eta
+for unit, and it was missing from the SPECIFICATION and not only from the
+normalizer: a variable of a unit record was convertible to nothing, while
+the constructor was a value, and the two had different normal forms. Lean
+gives eta to a structure whatever its number of fields, and MetaLean targets
+Lean.
+
+The criterion is now `eta_record`, in `PCUICCumulativitySpec.v`: one
+constructor, no indices, and `#|ind_projs|` equal to the number of the
+constructor's non-let arguments. Those are the first and fourth conditions
+`on_projections` records for a declaration that has projections, so on a well
+formed environment every record that used to qualify still does, and a
+constructor with no fields now qualifies too, vacuously. The eta expansion
+itself needed no change: `record_projections` maps over `ind_projs`, so with
+none `record_eta` is the constructor applied to the parameters alone, which
+is the right expansion.
+
+Because the restrictions on matching and on recursion exist FOR the sake of
+eta, they move to the same criterion: `no_projs` in `case_side_conditions`
+becomes `no_eta : eta_record idecl = false`, and `check_no_projections`,
+which gates `wf_fixpoint`, tests the same thing. Matching on a unit record is
+therefore forbidden, which costs nothing: the branch of a zero-field
+constructor takes no arguments, so its body is directly available. The three
+normalization rules that read `ind_projs = []` as "not a record"
+(`dn_normal_construct`, `dn_normal_cofix` and the side condition of
+`dn_normal_neutral`) move with them, or a unit record's constructor would
+acquire two normal forms and unicity would go.
+
+One divergence from Lean is deliberate and left open. Lean treats every
+one-constructor non-indexed inductive as structure-like, including one that
+declares no projections and does have fields; here that is not a record, so
+matching stays available for it, and it is the only way it could be
+eliminated. Closing that gap means making weak head reduction eta expand a
+stuck scrutinee, which is a separate piece of work.
+
 **2026-09-28: the two fixpoint congruences COMPARE a definition's recorded
 sort instead of sharing it.** `cumul_mfixpoint` asked for
 `d.(dsort) = d'.(dsort)` of the two definitions it pairs. It now takes the
