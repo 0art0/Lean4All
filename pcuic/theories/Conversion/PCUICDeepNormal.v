@@ -150,11 +150,16 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 | dn_delta Γ c decl body u :
     declared_constant Σ c decl -> decl.(cst_body) = Some body ->
     normal_derivation (nj_step Γ (tConst c u) body@[u])
-| dn_iota Γ ci k u args p brs br mdecl idecl T :
+(* The scrutinee's indices are quantified rather than read off the
+   predicate, exactly as [cumul_iota_rel] quantifies them.  Demanding
+   [p.(pindices)] here made the operational rule ask for more than the
+   declarative one, so a conversion that fires iota could not produce the
+   step that the normalizer takes. *)
+| dn_iota Γ ci k u args p brs br mdecl idecl indices T :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     idecl.(ind_relevance) = Relevant ->
     typing Σ Γ (tConstruct ci.(ci_ind) k u args)
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
     nth_error brs k = Some br ->
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
