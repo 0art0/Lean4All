@@ -2144,6 +2144,24 @@ Each was acted on; the log number is where the reasoning is.
   soundness-of-checking direction, where normalization is available. The rule
   also stops firing on a scrutinee that merely converts to a cofixpoint
   application; the congruences recover that by converting the scrutinee first.
+- **`cumul_cofix_case` carries the declared relevance too.** The rule fired at
+  any inductive, while the two iota rules beside it, `cumul_iota_rel` and
+  `cumul_iota_irrel`, are split by `ind_relevance`. At an irrelevant inductive
+  that left one node with two contractions that no reduction joins:
+  `cumul_iota_irrel` expands such a node into projections of whatever
+  scrutinee it has, a cofixpoint application included, and `cumul_cofix_case`
+  unfolded the cofixpoint under it instead. A weak head machine can take only
+  one of the two, and `dn_cofix_case` and `dn_iota_irrel` are told apart by
+  the relevance and by nothing else, so the operational rule has always
+  carried `ind_relevance idecl = Relevant` and the conversion has not.
+  Completeness of the deep comparison is where the gap shows:
+  `complete_cofix_case_case` has to turn the rule into a step of the machine,
+  and the relevance is the one premise it cannot recover, since `type_Case`
+  does not constrain it. The rule now carries `declared_inductive` and the
+  relevance equation, exactly as `cumul_iota_rel` does. What this gives up is
+  a corner of a feature the target theory does not have: an irrelevant
+  coinductive is a singleton proposition in `sProp` whose block is
+  `CoFinite`, and Lean has no coinductive types at all.
 - **Positionwise instance comparison** in `cumul_Ind` and `cumul_Construct`
   (53), per decision 2.
 - **A real gap: two cofixpoints were related by nothing** (65), repaired at the

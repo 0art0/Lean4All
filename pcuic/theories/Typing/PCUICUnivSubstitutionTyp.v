@@ -947,14 +947,16 @@ Proof using All.
     + exact (is_relevant_su hrel cu).
 
   (* C23. cumul_cofix_case *)
-  - intros Γ pb ip p mfix idx args narg fn brs T ht iht hred ihred hunf
-      u univs cu.
+  - intros Γ pb ip mdecl idecl p mfix idx args narg fn brs T isdecl hindrel
+      ht iht hred ihred hunf u univs cu.
     unfold unfold_cofix in hunf.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
     cbn [subst_instance subst_instance_constr].
     rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
     eapply cumul_cofix_case.
+    + exact isdecl.
+    + exact hindrel.
     + specialize (iht _ _ cu).
       cbn [subst_instance subst_instance_constr] in iht.
       rw subst_instance_mkApps in iht.

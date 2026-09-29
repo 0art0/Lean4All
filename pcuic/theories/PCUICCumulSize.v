@@ -202,7 +202,7 @@ Section CumulSize.
     (* 22 *) | cumul_fix _ _ _ _ _ _ _ _ Ht _ _ _ Harg Hrel =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Harg) (is_relevant_size tsize Hrel)))
-    (* 23 *) | cumul_cofix_case _ _ _ _ _ _ _ _ _ Ht Hr _ =>
+    (* 23 *) | cumul_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hr _ =>
                  S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hr))
     (* 24 *) | cumul_cofix_proj _ _ _ _ _ _ _ _ _ _ Ht Hr _ =>
                  S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hr))
@@ -1523,7 +1523,9 @@ Section CombinedInd.
         Pcumul Γ pb (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
     (* C23. cumul_cofix_case *)
-    (forall Γ pb ip p mfix idx args narg fn brs T,
+    (forall Γ pb ip mdecl idecl p mfix idx args narg fn brs T,
+        declared_inductive Σ ip.(ci_ind) mdecl idecl ->
+        idecl.(ind_relevance) = Relevant ->
         Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
         Ptyping Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
         Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ->

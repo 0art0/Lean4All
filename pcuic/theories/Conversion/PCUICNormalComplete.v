@@ -3735,4 +3735,26 @@ Proof.
   now apply (dn_iota Σ Γ ci k u args p brs br mdecl idecl indices T).
 Qed.
 
+(** Cofixpoint unfolding under a case, the last of the reductions.  The rule
+    now carries the declared relevance beside the two typings, which is what
+    [dn_cofix_case] needs and the only thing it asked for that the conversion
+    did not already name.  Without it the weak head machine would not take
+    this step at all at an irrelevant inductive, where [dn_iota_irrel]
+    expands the node into projections of the scrutinee instead, and no step
+    of the machine leads from one contractum to the other. *)
+Lemma complete_cofix_case_case Γ ci p mfix idx args narg fn brs T mdecl idecl :
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  idecl.(ind_relevance) = Relevant ->
+  typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T ->
+  typing Σ Γ (tCase ci p (mkApps fn args) brs) T ->
+  unfold_cofix mfix idx = Some (narg, fn) ->
+  cumulSpec0 typing Σ Γ Conv (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
+    (tCase ci p (mkApps fn args) brs) T ->
+  ComparisonCompleteAt Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
+    (tCase ci p (mkApps fn args) brs) T.
+Proof.
+  intros hd hr h1 h2 e h. apply (comparison_complete_step _ _ _ _ h).
+  now apply (dn_cofix_case Σ Γ ci p mfix idx args narg fn brs T mdecl idecl).
+Qed.
+
 End ComparisonStructuralRules.
