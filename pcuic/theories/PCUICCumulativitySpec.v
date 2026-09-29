@@ -264,22 +264,12 @@ Definition cumul_branch (cumul_term : context -> term -> term -> term -> Type) �
 
 Definition cumul_branches cumul_term Γ p brs brs' typs := All3 (cumul_branch cumul_term Γ p) brs brs' typs.
 
-(** A [def] of the annotated syntax records the sort of its type, so the two
-    types are compared at the sort the definition on the LEFT carries rather
-    than at an existentially quantified one.
-
-    That sort is COMPARED rather than shared, as [cumul_Case] compares the
-    sort a predicate records.  Everywhere else a stored sort can be shared,
-    because the two nodes can be brought to the same annotation first: a
-    product by [cumul_Alpha], which needs only to sort the retyped node, and
-    an abstraction by [cumul_η_fun].  A block admits neither.  Its typing is
-    guarded, so the annotation cannot be changed on one side and the result
-    typed again, and [fix_guard] is stable only along [upto_names], which
-    holds a definition's sort fixed.  Leaving the equation here would also
-    make the congruence STRICTER on this one field than [cumul_Alpha], whose
-    [eq_mfixpoint] compares a definition's sort with [cmp_sort Conv]: two
-    well typed blocks that differ only in such an annotation are already
-    convertible by that rule. *)
+(** A [def] records the sort of its type, so the two types are compared at
+    the sort the LEFT definition carries.  That sort is COMPARED rather than
+    shared, as [cumul_Case] compares a predicate's: a block's typing is
+    guarded, so it cannot first be brought to the other annotation the way a
+    product is by [cumul_Alpha] or an abstraction by [cumul_η_fun].  See
+    [TO_REVIEW.md]. *)
 Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type)
     (cmp_sort : sort -> sort -> Prop)
     Γ (mfix mfix' : mfixpoint) :=
@@ -535,26 +525,12 @@ Definition check_recursivity_kind
   end.
 
 (** A record with definitional eta: one constructor, no indices, and every
-    field of that constructor exposed as a projection.  Those are the first
-    and fourth conditions [on_projections] records for a declaration that has
-    projections, stated so that they also hold of a constructor with NO
-    fields, which has no projections to declare.
-
-    Keying eta on [ind_projs <> []] instead loses exactly that case, which is
-    eta for unit, and loses it in the specification and not only in an
-    algorithm: [cumul_η_record] could not fire on a zero-field record, so a
-    variable of it was convertible to nothing. Lean gives eta to a structure
-    whatever its number of fields, and this is the criterion that does the
-    same here. It is what BOTH eta and the restrictions on matching and on
-    recursion are keyed on, since those restrictions exist for the sake of
-    eta.
-
-    A one-constructor inductive that declares no projections and does have
-    fields is deliberately NOT a record: matching stays available for it,
-    and it is the only way it could be eliminated. That is a divergence from
-    Lean, which treats it as structure-like; closing it means making weak
-    head reduction eta expand a stuck scrutinee, which is a different piece
-    of work. *)
+    field exposed as a projection.  These are the first and fourth conditions
+    [on_projections] records, stated so that they hold of a constructor with
+    NO fields too, which is eta for unit.  Eta and the restrictions on
+    matching and on recursion are all keyed on this, since those restrictions
+    exist for the sake of eta.  See [TO_REVIEW.md] for the ruling and for the
+    one divergence from Lean it leaves open. *)
 Definition eta_record (idecl : one_inductive_body) : bool :=
   match idecl.(ind_ctors), idecl.(ind_indices) with
   | [cdecl], [] =>

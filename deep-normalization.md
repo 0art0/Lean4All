@@ -709,28 +709,74 @@ alone. In particular, general deep comparison still needs a heterogeneous
 mutual argument that handles independently chosen sorting universes, as
 well as dependent applications, matches, projections and recursive blocks.
 
-### Deep-comparison fragments
+### Deep-comparison soundness, and why its pieces are shaped as they are
 
+`deep_normal_comparison_sound` in
 [`PCUICNormalSound.v`](pcuic/theories/Conversion/PCUICNormalSound.v) proves
-actual fragments of the deep-comparison obligation by structural induction
-on `normal_derivation`:
+`DeepNormalComparisonSound` outright: two deep normalizations of the same type
+whose forms compare equal give a declarative conversion. The fragment that
+approached it is gone. What follows records the choices inside the proof that
+a reader of the file would otherwise have to reconstruct.
 
-- `deep_type_typing` recovers the source sorting of every type normalization.
-- `deep_type_atom_sound` and `deep_normal_atom_sound` give typed readbacks
-  and declarative conversion for sort and variable outputs. Their sources
-  may reduce first; term conversion is transported back to the original
-  expected type.
-- `deep_type_atomic_comparison_sound` and
-  `deep_normal_atomic_comparison_sound` justify the actual boolean comparison
-  on these outputs. Sorts are compared modulo universe constraints. Term
-  derivations may choose different sorting levels and expected type normal
-  forms, provided their assigned type is the same.
-- `deep_normal_proof_comparison_sound` proves conversion of terms erased to
-  proof markers at the same proposition, without evaluating either proof.
+**Comparisons are read across a bridge.** Every clause is stated at
+`normal_ctx_bridge`, not at one context, because a component of a node is
+compared under the binders that node opens, and the two sides open them with
+their own annotations. The bridge carries typings and conversions from the
+right context to the left; `normal_ctx_bridge_ctx_inst` carries a telescope
+walk the same way, since a walk is built from typings and nothing else.
 
-These results do not assume general deep-comparison soundness or a
-normalization instance. The atomic comparison results use `wf Σ`; proof
-erasure and source sorting are structural.
+**Why a node's rule sometimes carries more than its walks.** Three
+normalization rules were decorated so that the congruence they answer to can
+be built on each side: the two case rules and the irrelevant one carry the
+side conditions and branch typings of `type_Case`, and the fix and cofix rules
+carry the guard condition, the definitions' typings and the fixpoint check.
+In each instance the rule's own typing premise is of the APPLICATION or of the
+node, so no inversion of it recovers those, and a guard condition is
+transportable along nothing.
+
+**How the right side's block premises reach the left context.** They do not
+travel across the bridge on their own. Instead `type_Fix` rebuilds the right
+block's head on its own side, the bridge carries that TYPING over, and
+`typing_fix_block` inverts it in the left context, through any change of type
+the derivation ends with. `typing_cofix_block` is the same for a cofixpoint.
+
+**Why the inductive congruence is used from left to right.**
+`record_scrutinee_retype` relates the two record types by `cumul_Ind` starting
+from the LEFT instance, because the rule concludes at the sort of the instance
+it starts from, which is where `type_Ind` already sorts the left type. Taken
+the other way it would land at the right instance's sort, and the two would
+have to be identified across the instance comparison, which would need a
+lemma of the shape `cmp_universe_instance … u v -> eq_sort Σ s@[u] s@[v]` that
+the tree does not have.
+
+**Why eta for unit is easy and eta for a record is not.** With no fields the
+expansion is the constructor applied to the parameters alone and does not
+mention the scrutinee, so the premise `cumul_η_record` asks for is
+reflexivity. With fields the two expansions carry each side's own instance and
+parameters on every projection node, and have to be realigned before the rule
+applies. A tempting shortcut, deriving `t ≅ record_eta … t` on each side and
+composing, does NOT work: `cumul_proj` wants both projection nodes typed at
+one index, and `type_Proj` types a projection at a type depending on the
+scrutinee, so supplying that premise needs the very conversion being proved.
+This is the usual circularity of eta for dependent records, and it is why
+`cumul_η_record` compares two GIVEN terms through their expansions rather than
+equating one term with its own.
+
+**The spine.** A spine walks its type through weak-head steps until it reaches
+a product. Each step carries the conversion justifying its change of type, so
+the composite is a retyping of the head, which is what
+`normal_derivation_spine_inv` hands back beside the argument it consumes. The
+separate `let` rule the walk used to have is gone: `dn_zeta` is the weak-head
+step of a let, so that rule only repeated `dn_spine_step`, and repeated it
+without those two premises.
+
+### Deep-comparison fragments, superseded
+
+The fragments this section used to list, and the lemmas that named them, are
+gone: `deep_normal_comparison_sound` above covers every derivable form, so
+the atomic, head and proof milestones it was built from have no consumers and
+have been removed with the fragment itself. The paragraphs below describe
+files that now live under `Legacy` and are not built.
 
 [`PCUICNormalHeadSound.v`](pcuic/theories/Conversion/PCUICNormalHeadSound.v)
 extends the proved fragment to **opaque constants and unapplied inductive
