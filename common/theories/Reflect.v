@@ -310,11 +310,12 @@ Module LevelSetsUIP.
     induction o.
     - now depelim o'.
     - depelim o'. f_equal; auto.
-      clear -l0 l2. red in l0, l2.
-      extensionality y. extensionality inl.
-      apply lt_level_irrel.
-      extensionality y. extensionality inl.
-      apply lt_level_irrel.
+      (* both goals equate two proofs of a Prop, so proof irrelevance
+         closes them.  Reaching lt_level_irrel under the two binders
+         instead would need functional extensionality, and that axiom
+         would then sit in the assumptions of every decidable equality on
+         a universe context. *)
+      all: apply ProofIrrelevance.proof_irrelevance.
   Qed.
 
   #[global,program] Instance reflect_LevelSet : ReflectEq LevelSet.t :=
@@ -365,11 +366,12 @@ Module ConstraintSetsUIP.
     induction o.
     - now depelim o'.
     - depelim o'. f_equal; auto.
-      clear -l0 l2. red in l0, l2.
-      extensionality y. extensionality inl.
-      apply constraint_lt_irrel.
-      extensionality y. extensionality inl.
-      apply constraint_lt_irrel.
+      (* both goals equate two proofs of a Prop, so proof irrelevance
+         closes them.  Reaching constraint_lt_irrel under the two binders
+         instead would need functional extensionality, and that axiom
+         would then sit in the assumptions of every decidable equality on
+         a universe context. *)
+      all: apply ProofIrrelevance.proof_irrelevance.
   Qed.
 
   #[global,program] Instance reflect_ConstraintSet : ReflectEq UnivConstraintSet.t :=

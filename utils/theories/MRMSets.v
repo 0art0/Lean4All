@@ -2,6 +2,7 @@ From Stdlib.Structures Require Import Orders.
 From Stdlib.MSets Require Import MSetInterface MSetList MSetAVL MSetFacts MSetProperties MSetDecide.
 From MetaRocq.Utils Require Import MRReflect.
 From Equations.Prop Require Import Classes.
+From Stdlib Require Import ProofIrrelevance.
 
 Module Type IsLeibniz (Import T : Eq).
   Parameter eq_leibniz : forall x y, eq x y -> x = y.
@@ -183,22 +184,18 @@ Module MSetAVL.
 
   Module LtIrrel (T : OrderedType) (M : MSetAVL.MakeSig T) (TIrrel : IsLtIrrel T).
     Module Raw.
-      (* assumes funext :-( *)
+      (* [lt_tree] and [gt_tree] are Props, so proof irrelevance settles them
+         outright.  Going through functional extensionality instead, to reach
+         [TIrrel.lt_irrel] under the two binders, would put funext in the
+         assumptions of everything that decides equality of a set, and hence
+         of a universe context, a declaration and in the end a whole
+         development.  Proof irrelevance is already assumed elsewhere, at
+         [lt_universe_irrel] of Common/Reflect.v, so this costs nothing new. *)
       Lemma lt_tree_irrel x y (p q : M.Raw.lt_tree x y) : p = q.
-      Proof.
-        hnf in p, q.
-        apply FunctionalExtensionality.functional_extensionality_dep; intro.
-        apply FunctionalExtensionality.functional_extensionality_dep; intro.
-        apply TIrrel.lt_irrel.
-      Qed.
+      Proof. apply ProofIrrelevance.proof_irrelevance. Qed.
 
       Lemma gt_tree_irrel x y (p q : M.Raw.gt_tree x y) : p = q.
-      Proof.
-        hnf in p, q.
-        apply FunctionalExtensionality.functional_extensionality_dep; intro.
-        apply FunctionalExtensionality.functional_extensionality_dep; intro.
-        apply TIrrel.lt_irrel.
-      Qed.
+      Proof. apply ProofIrrelevance.proof_irrelevance. Qed.
       Definition invert_bst {t} (x : M.Raw.bst t)
         := match x as x in M.Raw.bst t return match t return M.Raw.bst t -> Prop with
                                               | M.Raw.Leaf => fun b => M.Raw.BSLeaf = b
