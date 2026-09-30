@@ -140,9 +140,9 @@ The proof work was `ept_Proj`. The right node is typed at its OWN instance, so
 `cumul_Ind` and transports the argument walk across the two instantiations of
 the declared telescope, exactly as `ept_Ind` does for a saturated node. The two
 instantiations of the projected field type are then related by
-`subst_instance_conv`, which is an instance of the universe instance congruence:
-unsharing this annotation makes that congruence a lemma the development NEEDS,
-not one it merely uses.
+`declared_projection_instance_conv`, an instance of the universe instance
+congruence: unsharing this annotation makes that congruence a lemma the
+development NEEDS, not one it merely uses.
 
 **2026-09-30: `cumul_Alpha` is ADMISSIBLE.**
 [`PCUICAlphaAdmissible.v`](pcuic/theories/PCUICAlphaAdmissible.v) derives the
@@ -309,8 +309,8 @@ that these six were never instances of the universe instance congruence: two
 DIFFERENT sorts that happen to compare are not one sort at two instances.
 
 The four that were instances of it are `ept_decl_type_conv`,
-`telescope_type_eq`, `subst_instance_conv` and `normal_instance_conv`; only
-`telescope_type_eq` is left.
+`telescope_type_eq`, `subst_instance_conv` and `normal_instance_conv`; all four
+are gone.
 
 **The first of the four is done.** `ept_decl_type_conv` already carried the
 declaration, so it now reads the congruence off
@@ -352,14 +352,6 @@ the old `eq_term`-based walk, with `telescope_decl_eq` and
 well formedness at the declaration's OWN universes, which is
 `ept_ind_telescope` and `ept_cstr_telescope` with the instantiation step
 dropped.
-
-`telescope_type_eq` survives with ONE user, `ept_Construct`'s comparison of the
-two constructor conclusion types. Before the rewriting that presents them as
-`cstr_node_type`, that comparison is `subst0 s' (cstr_concl ...)@[u]` against
-the same at `u'`, which is `subst_instance_conv_decl`'s shape exactly, so what
-it wants is the declared typing of `cstr_concl` over `ind_params ,,, cstr_args`
-plus a bridge between `s'` and the substitution the walk at `u'` builds. That
-bridge now exists, see below, so this is the one remaining mechanical step.
 
 **The walk now returns its two substitutions, and the second walk with them.**
 `ctx_inst_instances_aux` in [`PCUICCtxInst.v`](pcuic/theories/PCUICCtxInst.v)
@@ -432,15 +424,39 @@ which `conv_subslet2_instances_decl` gives and `annotated_conv_subslet2_smash`
 smashes. `declared_projection_instance_conv` reads the whole thing off a
 `declared_projection`.
 
-**What is left.** One site, `telescope_type_eq` in
-[`PCUICCtxInst.v`](pcuic/theories/PCUICCtxInst.v), used once, by `ept_Construct`'s
-comparison of the two constructor conclusion types. Its shape is
-`subst_instance_conv_decl2`'s: it wants the declared typing of `cstr_concl` over
-`ind_params ,,, cstr_args` and the `conv_subslet2` that
-`ctx_inst_instances_aux` now returns. Once it goes, the rule itself can be
-deleted from `PCUICCumulativitySpec.v` together with its case in the induction
-principles, in `PCUICCumulSize`, and in the six transports that carry it
-vacuously.
+**The constructor's conclusion type closes the last one.** `telescope_type_eq`
+had one user, `ept_Construct`'s comparison of the two constructor conclusion
+types, and the two things it wanted are now both available. The declared typing
+is `ept_cstr_conclusion_decl`, which is `ept_cstr_conclusion` with the
+instantiation step dropped, exactly as `ept_cstr_telescope_decl` is
+`ept_cstr_telescope`: peel the two `it_mkProd_or_LetIn` blocks off
+`cstr_eq` in the block's own environment and read the sort off the conclusion
+with `ept_ind_exact_decl`, the saturated node's inversion stated for an
+environment that shares `Σ.1`. That sort is the block's read at the ABSTRACT
+instance, which costs nothing: instantiating it composes the two instance
+substitutions, and `subst_instance_id_mdecl` already says that the composite is
+the outer one. No abstract instance consistency and no identity of substituting
+it are needed, which is what made this look expensive.
+
+The two substitutions come from `conv_subslet2_instances_decl` applied to the
+RIGHT argument list at both instances, so `ept_Construct` now composes two steps
+rather than three: the substitution congruence carries the left instance's walk
+from `args` to `args'`, and `subst_instance_conv_decl2` carries `args'` from the
+left instance to the right one. The `eq_term` scaffolding both sides needed,
+`telescope_type_eq`, `telescope_eq_substs` and `cstr_node_type_univ_eq`, is
+deleted, and so is the `cumul_Cumul` step that moved the old comparison's type
+from the right instance's sort back to the left's.
+
+**Nothing in the tree derives a conversion by the rule any more.** What still
+names `cumul_Alpha` is its own declaration in
+[`PCUICCumulativitySpec.v`](pcuic/theories/PCUICCumulativitySpec.v), its case in
+the induction principles and in the `eauto` tactic there, its branch in
+[`PCUICCumulSize.v`](pcuic/theories/PCUICCumulSize.v), the six transports that
+carry it vacuously (`PCUICContextConversionTyp`, `PCUICRenameTyp`,
+`PCUICInstTyp`, `PCUICWeakeningEnvTyp`, `PCUICUnivSubstitutionTyp`,
+`PCUICCompletion`), and the admissibility theorem itself. Deleting the
+constructor and those cases is now a mechanical change with nothing left to
+discover.
 
 **2026-09-29: record eta is keyed on being a record, not on declaring a
 projection, so it covers the zero-field case.** `cumul_η_record` and

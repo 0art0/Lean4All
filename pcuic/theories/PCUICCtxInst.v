@@ -424,33 +424,9 @@ Qed.
 
 End CumulCtxInst.
 
-(** Context equality for telescope instantiation compares the recorded sorts
-    semantically. Binder names do not participate in an argument walk. *)
+(** One declared telescope, walked at two universe instances. *)
 Section TelescopeAnnotations.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-
-Lemma telescope_eq_substs {t t' s s'} :
-  eq_term empty_global_env Σ t t' ->
-  All2 (eq_term empty_global_env Σ) s s' ->
-  eq_term empty_global_env Σ (subst0 s t) (subst0 s' t').
-Proof using Type.
-  intros ht hs. eapply eq_term_upto_univ_substs; [| |exact ht|exact hs];
-    intros x y h; exact h.
-Qed.
-
-Lemma telescope_type_eq {Γ T T' sd sd'} :
-  Σ ;;; Γ |- T : tSort sd ->
-  Σ ;;; Γ |- T' : tSort sd' ->
-  eq_sort Σ sd sd' -> eq_term empty_global_env Σ T T' ->
-  cumulSpec0 typing Σ Γ Conv T T' (tSort sd').
-Proof using wfΣ.
-  intros hT hT' hs he.
-  pose proof (hw := typing_wf_local hT).
-  pose proof (ws := typing_wf_sort wfΣ hT).
-  pose proof (ws' := typing_wf_sort wfΣ hT').
-  eapply cumul_Alpha; [|exact hT'|exact he].
-  eapply type_Cumul; [exact hT|now apply type_Sort|now apply cumul_Sort].
-Qed.
 
 (** ** One declared telescope, walked at two instances
 
