@@ -13,6 +13,14 @@
     annotations build, while the statement is indexed by an arbitrary type of
     that same node, and uniqueness of typing connects the two.
 
+    Fifteen of the sixteen cases are proved here.  The match is stated as
+    [AlphaCaseStatement] and discharged in
+    [Conversion/PCUICAlphaCase.v], which is downstream because the relation
+    between the two predicate contexts is built from lemmas that live there;
+    [PCUICAlphaCase.cumul_Alpha_admissible_closed] is this file's corollary
+    with no hypothesis left.  The projection closed once [cumul_Proj] stopped
+    sharing the node's universe instance.
+
     The induction holds [pb] at [Conv] on the [eq_term] side.  [pb] is a
     non-uniform parameter of [eq_term_upto_univ_napp], so it is generalized by
     [induction], and the generalized statement is FALSE at [Cumul]: [eq_term]
@@ -149,6 +157,21 @@ Lemma inversion_tConstruct {Γ ind k ui args T} :
 Proof using All.
   intro h. depind h; [|eauto].
   do 3 eexists; split; [eassumption|split; [eassumption|split; eassumption]].
+Qed.
+
+Lemma inversion_tProj {Γ pr u pars s c T} :
+  Σ ;;; Γ |- tProj pr u pars s c : T ->
+  ∑ md id cd pd, declared_projection Σ pr md id cd pd
+    × consistent_instance_ext Σ md.(ind_universes) u
+    × (Σ ;;; Γ |- c : tInd pr.(proj_ind) u pars)
+    × #|pars| = md.(ind_npars)
+    × ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params)))
+    × (Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s)
+    × compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s.
+Proof using All.
+  intro h. depind h; [|eauto].
+  do 4 eexists.
+  refine (_, (_, (_, (_, (_, (_, _)))))); eassumption.
 Qed.
 
 Lemma inversion_tFix {Γ mfix n T} :
@@ -705,6 +728,50 @@ Proof using wfΣ.
 Qed.
 
 
+(** ** Projections
+
+    The node records the scrutinee's instance, its parameters and the sort of
+    the instantiated field type, and [cumul_Proj] compares all three: the two
+    instances since 2026-09-30, the parameters along the inductive's declared
+    ones at the LEFT instance, and the sorts.  Each side's typing carries the
+    consistency of the instance IT records, which is why [type_Proj] asks for
+    it. *)
+
+Lemma alpha_Proj {Γ pb pr u u' pars pars' s s' c c' T T'} :
+  All2 alpha_ih pars pars' -> alpha_ih c c' ->
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  compare_sort Σ Conv s s' ->
+  Σ ;;; Γ |- tProj pr u pars s c : T ->
+  Σ ;;; Γ |- tProj pr u' pars' s' c' : T' ->
+  cumulSpec0 typing Σ Γ pb
+    (tProj pr u pars s c) (tProj pr u' pars' s' c') T.
+Proof using wfΣ.
+  intros ihpars ihc eui es hl hr.
+  destruct (inversion_tProj hl)
+    as (md & id & cd & pd & hd & cu & hc & hlen & hi & hfield & hsort).
+  destruct (inversion_tProj hr)
+    as (md' & id' & cd' & pd' & hd' & cu' & hc' & hlen' & hi' & hfield' & hsort').
+  assert (e : md' = md × id' = id × cd' = cd × pd' = pd).
+  { unshelve eapply declared_projection_to_gen in hd; tea.
+    unshelve eapply declared_projection_to_gen in hd'; tea.
+    destruct (declared_projection_inj hd' hd) as [-> [-> [-> ->]]].
+    now repeat split. }
+  destruct e as [-> [-> [-> ->]]].
+  eapply conv_retarget; [|exact hl].
+  eapply cumul_Proj.
+  - exact hd.
+  - exact es.
+  - exact (typing_wf_sort wfΣ hfield').
+  - exact eui.
+  - exact cu.
+  - exact cu'.
+  - exact hlen.
+  - exact hfield.
+  - exact (alpha_ctx_inst hi (ctx_inst_args_typed hi') ihpars).
+  - exact (ihc Γ Conv _ _ hc hc').
+  - exact hsort.
+Qed.
+
 (** ** What the induction hands to a node
 
     [eq_term] compares an application's head at [S napp], so the predicate
@@ -716,18 +783,19 @@ Definition alpha_pred (t : term) :=
       (compare_sort Σ) Conv napp t u ->
     alpha_ih t u.
 
-(** ** The two cases that are still open
+(** ** The one case proved elsewhere
 
-    They are stated as the other cases are proved, with the induction
-    hypotheses for the node's subterms explicit, so that discharging one is
-    proving a lemma of that exact shape and consumers lose the hypothesis. *)
+    It is stated as the other cases are proved, with the induction hypotheses
+    for the node's subterms explicit, so that discharging it is proving a lemma
+    of that exact shape and consumers lose the hypothesis. *)
 
 (** A match.  What it needs beyond the comparisons below is the RIGHT node
     retyped at the LEFT node's result type, which [cumul_Case] carries as a
     premise: the two result types are the same motive applied to two compared
     spines, and relating them asks for the two predicate CONTEXTS to be
-    related by conversion, which no lemma of the tree yet gives.  See
-    [TO_REVIEW.md]. *)
+    related by conversion.  That relation is built in
+    [Conversion/PCUICAlphaCase.v], from the substitution congruence and the
+    universe instance congruence, and this statement is discharged there. *)
 Definition AlphaCaseStatement :=
   forall Γ pb ci p p' c c' brs brs' T T',
     tCasePredProp alpha_pred alpha_pred p -> alpha_pred c ->
@@ -739,24 +807,6 @@ Definition AlphaCaseStatement :=
     Σ ;;; Γ |- tCase ci p c brs : T ->
     Σ ;;; Γ |- tCase ci p' c' brs' : T' ->
     cumulSpec0 typing Σ Γ pb (tCase ci p c brs) (tCase ci p' c' brs') T.
-
-(** A projection.  [eq_Proj] compares the two nodes' universe INSTANCES while
-    [cumul_Proj] shares one, so no rule of [cumulSpec0] relates two
-    projections that record different instances, and this case is blocked on
-    unsharing that annotation.  See [TO_REVIEW.md]. *)
-Definition AlphaProjStatement :=
-  forall Γ pb pr u u' pars pars' s s' c c' T T',
-    All alpha_pred pars -> alpha_pred c ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    All2 (eq_term empty_global_env Σ) pars pars' ->
-    compare_sort Σ Conv s s' ->
-    eq_term empty_global_env Σ c c' ->
-    Σ ;;; Γ |- tProj pr u pars s c : T ->
-    Σ ;;; Γ |- tProj pr u' pars' s' c' : T' ->
-    cumulSpec0 typing Σ Γ pb
-      (tProj pr u pars s c) (tProj pr u' pars' s' c') T.
-
-
 
 (** Zipping the induction hypotheses of a list with its comparison. *)
 Lemma alpha_All2_ih {args args'} :
@@ -783,8 +833,7 @@ Qed.
 
 (** ** The induction *)
 
-Theorem alpha_admissible_pred
-    (hCase : AlphaCaseStatement) (hProj : AlphaProjStatement) :
+Theorem alpha_admissible_pred (hCase : AlphaCaseStatement) :
   forall t, alpha_pred t.
 Proof using All.
   intro t. induction t using PCUICInduction.term_forall_list_ind;
@@ -828,24 +877,26 @@ Proof using All.
     + exact (ihpars, (ihindices, (ihpctx, ihret))).
     + exact IHt.
   - depelim he.
-    eapply hProj; [exact X|exact IHt|eassumption|eassumption|eassumption
-                  |eassumption|exact hl|exact hr].
+    eapply alpha_Proj;
+      [exact (alpha_All2_ih X ltac:(eassumption))
+      |exact (IHt _ _ ltac:(eassumption))
+      |eassumption|eassumption|exact hl|exact hr].
   - depelim he. exact (alpha_Fix (alpha_All2_mfix X ltac:(eassumption)) hl hr).
   - depelim he. exact (alpha_CoFix (alpha_All2_mfix X ltac:(eassumption)) hl hr).
   - exact (False_rect _ (typing_tPrim_absurd hl)).
 Qed.
 
 (** [cumul_Alpha]'s own shape: the two endpoints at ONE type.  The rule is
-    therefore redundant as soon as the two statements above are discharged,
-    and every use of it in the tree can be replaced by this corollary. *)
-Corollary cumul_Alpha_admissible
-    (hCase : AlphaCaseStatement) (hProj : AlphaProjStatement) {Γ pb t u A} :
+    therefore redundant as soon as the statement above is discharged, which
+    [Conversion/PCUICAlphaCase.v] does, and every use of it in the tree can be
+    replaced by this corollary. *)
+Corollary cumul_Alpha_admissible (hCase : AlphaCaseStatement) {Γ pb t u A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   eq_term empty_global_env Σ t u ->
   cumulSpec0 typing Σ Γ pb t u A.
 Proof using All.
   intros hl hr he.
-  exact (alpha_admissible_pred hCase hProj t 0 u he Γ pb A A hl hr).
+  exact (alpha_admissible_pred hCase t 0 u he Γ pb A A hl hr).
 Qed.
 
 End AlphaAdmissible.

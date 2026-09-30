@@ -1158,8 +1158,8 @@ Proof.
       exact (IHres _ _ _ hf).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
-      P Δ f hf.
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl cu hc ihc e hpars hs
+      ihs hcompat P Δ f hf.
     (* the conclusion type commutes with the renaming; the rule's sort premise
        is transported by the same equation *)
     assert (e0 : rename f (subst0 (c :: List.rev args) (proj_type pdecl)@[u])
@@ -1173,6 +1173,9 @@ Proof.
     cbn. eapply meta_conv.
     + econstructor.
       * eassumption.
+      * (* the instance the node records is declared, and renaming does not
+           touch it *)
+        exact cu.
       * (* the scrutinee's type is a fully applied NODE *)
         exact (ihc _ _ _ hf).
       * rw length_map. assumption.
@@ -1531,8 +1534,8 @@ Proof.
 
   (* C14. cumul_Proj.  The node's parameters are duplicated data, so the rule
      walks the two lists along the declared parameters, which are closed. *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
-      hargs cc icc hcompat P Δ f hf hΓ.
+  - intros Γ pb pr c c' u u' mdecl idecl cdecl pdecl args args' sp sp' isdecl
+      esp wsp eui cu cu' hlen hps ihps hargs cc icc hcompat P Δ f hf hΓ.
     cbn.
     assert (e : rename f (subst0 (c :: List.rev args) (proj_type pdecl)@[u])
               = subst0 (rename f c :: List.rev (map (rename f) args)) (proj_type pdecl)@[u]).

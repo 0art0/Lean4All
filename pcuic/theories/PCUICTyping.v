@@ -200,6 +200,14 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
    the arguments of the fully applied [tInd] node the scrutinee's type is. *)
 | type_Proj : forall Σ Γ p c u mdecl idecl cdecl pdecl args s,
     declared_projection Σ p mdecl idecl cdecl pdecl ->
+    (* The node records the instance, so this rule speaks about it, and it asks
+       for it to be declared as [type_Ind], [type_Construct] and [type_Const]
+       each do for the instance THEY record.  Validity recovers this from the
+       scrutinee's typing ([annotated_scrutinee_instance]), so the premise is
+       redundant; it is carried because the files that build a projection
+       congruence by induction on THIS rule, [PCUICSubstCongr.v] among them,
+       are below validity and [cumul_Proj] compares the two instances. *)
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
     Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
     #|args| = ind_npars mdecl ->
     (* The parameters are ON the node, so they are duplicated data and they get
@@ -1020,6 +1028,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
+       consistent_instance_ext Σ mdecl.(ind_universes) u ->
        Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
        P Σ Γ c (tInd p.(proj_ind) u args) ->
        #|args| = ind_npars mdecl ->
@@ -1555,6 +1564,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (p : projection) (c : term) u
           mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
         on_global_env Pj Σ.1 -> PΓ Σ Γ ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
         Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
         P Σ Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->

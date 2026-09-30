@@ -739,8 +739,8 @@ Proof using All.
   (* T11. type_Proj.  The conclusion type commutes with either substitution
      because the declaration's projection type is closed; the rule's own sort
      premise is transported by the same equation. *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
-      Γ' Δ Δ' σ σ' h.
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl cu hc ihc e hpars hs
+      ihs hcompat Γ' Δ Δ' σ σ' h.
     pose proof (isdecl' := isdecl).
     pose proof (isdecl0 := isdecl).
     eapply declared_projection_closed_type in isdecl'.
@@ -755,6 +755,11 @@ Proof using All.
     + exact isdecl.
     + apply compare_sort_refl.
     + exact (typing_wf_sort wfΣ hs).
+    + (* the two sides record the SAME instance here, so its comparison is
+         reflexivity and its consistency is the typing rule's own premise *)
+      apply cmp_universe_instance_refl; intro x; reflexivity.
+    + exact cu.
+    + exact cu.
     + rw length_map. assumption.
     + pose proof (hi := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hs).
       cbn in hi. rw (e0 σ) in hi. exact hi.

@@ -37,6 +37,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICUnivSubstitutionTyp
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICCtxInst PCUICTelescopeWf
   PCUICUnfinishedInductives PCUICCompletion PCUICContextSubst.
+(* Qualified: [Legacy/Typing] holds a file of the same name, for the
+   unannotated syntax, and a short [Require] would be ambiguous. *)
+From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 
 Set Default Goal Selector "!".
 
@@ -341,11 +344,14 @@ Proof using wfΣ.
   pose proof (ws' := typing_wf_sort wfΣ hright).
   assert (cs : compare_sort Σ Conv s@[u'] s@[u]).
   { eapply (compare_sort_substu _ Conv). now symmetry. }
-  eapply cumul_Alpha; [|exact hleft|].
-  - eapply type_Cumul; [exact hright| |].
-    + exact (type_Sort Σ Γ s@[u] hw ws).
-    + now apply cumul_Sort.
-  - apply eq_term_univ_instances. now symmetry.
+  (* the universe instance congruence, at the declaration's own universes;
+     the term is stored there, so [instance_conv_decl] applies with no
+     substitution and the ambient context is only weakened into *)
+  pose proof (cg := instance_conv_decl (Γ := Γ) hd ht hu' hu
+                      ltac:(now symmetry) hw).
+  eapply cumul_Cumul; [exact cg| |].
+  - exact (type_Sort Σ Γ s@[u] hw ws).
+  - now apply cumul_Sort.
 Qed.
 
 Lemma ept_Const {Γ c decl u u'} :
@@ -365,17 +371,6 @@ Proof using wfΣ.
   - now eapply type_Const.
   - exact (ept_decl_sorting hw hl hs hu).
   - exact (ept_decl_type_conv hw hl hs hu hu' hc).
-Qed.
-
-Lemma ept_telescope_univ_eq Δ u u' :
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  All2 (telescope_decl_eq (Σ := Σ)) Δ@[u] Δ@[u'].
-Proof using Type.
-  intro hu. induction Δ as [|[na [b|] T sd] Δ ih]; cbn; constructor; auto;
-    unfold telescope_decl_eq; cbn; repeat split.
-  all: try solve [apply eq_term_univ_instances; exact hu].
-  all: try solve [apply (compare_sort_substu _ Conv); exact hu].
-  all: constructor; try (apply eq_term_univ_instances; exact hu).
 Qed.
 
 Lemma ept_Sort_wf {Γ s T} : Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
@@ -402,6 +397,50 @@ Proof using wfΣ.
     rw /app_context map_app.
     exact (PCUICWeakeningTyp.weaken_wf_local Γ hw hctx).
   - exact (ept_Sort_wf hsort).
+Qed.
+
+(** The declared telescopes, at the declaration's OWN universes.  This is
+    [ept_ind_telescope] and [ept_cstr_telescope] with the instantiation step
+    dropped: it is what the universe instance congruence asks for, since a
+    declaration's terms are typed there and nowhere else. *)
+Lemma ept_ind_telescope_decl {i mdecl idecl} :
+  declared_inductive Σ i mdecl idecl ->
+  wf_local (Σ.1, mdecl.(ind_universes))
+    (mdecl.(ind_params) ,,, idecl.(ind_indices)).
+Proof using wfΣ.
+  intro hd.
+  destruct (on_declared_inductive hd) as [_ oib].
+  destruct (onArity oib) as (_ & s & hs & _). cbn in hs.
+  rw (ind_arity_eq oib) in hs.
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ _ hs) as [T hidx].
+  rw app_context_nil_l in hidx.
+  exact (it_mkProd_or_LetIn_wf_local _ _ _ _ _ hidx).
+Qed.
+
+Lemma ept_cstr_telescope_decl {i k md id cd} :
+  declared_constructor Σ (i,k) md id cd ->
+  wf_local (Σ.1, md.(ind_universes)) (md.(ind_params) ,,, cd.(cstr_args)).
+Proof using wfΣ.
+  intro hd.
+  destruct (on_declared_constructor hd) as [[omi oib] [cs [hcs oc]]].
+  destruct (on_ctype oc) as (_ & s & hs & _). cbn in hs.
+  assert (hn : md.(ind_bodies) <> []).
+  { intro he. pose proof hd as hd0. destruct hd0 as [[hm hi] hc].
+    apply nth_error_Some_length in hi. rw he in hi. cbn in hi. lia. }
+  pose proof (ht := typing_complete (Σ := (Σ.1, md.(ind_universes))) wfΣ
+                      (proj1 (proj1 hd)) hn hs).
+  rw (cstr_eq oc) in ht.
+  destruct (it_mkProd_or_LetIn_body _ _ _ _ _ ht) as [T hargs].
+  rw app_context_nil_l in hargs.
+  exact (it_mkProd_or_LetIn_wf_local _ _ _ _ _ hargs).
+Qed.
+
+Lemma ept_ind_lookup {i mdecl idecl} :
+  declared_inductive Σ i mdecl idecl ->
+  lookup_env Σ.1 i.(inductive_mind) = Some (InductiveDecl mdecl).
+Proof using wfΣ.
+  intro hd. destruct hd as [hm _].
+  unshelve eapply declared_minductive_to_gen in hm; tea.
 Qed.
 
 Lemma ept_ind_exact {Γ i u args T md id} :
@@ -513,8 +552,9 @@ Proof using wfΣ.
   pose proof (hargs := cumul_ctx_inst_left hc).
   pose proof (hargs' := (cumul_ctx_inst_subslet hwu hc).1).
   assert (hargs'' : ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u'))).
-  { eapply ctx_inst_telescope_eq; [|exact hwu|exact hwu'|exact hargs'].
-    apply ept_telescope_univ_eq. exact he. }
+  { unfold ind_telescope in hargs' |- *.
+    exact (ctx_inst_instances (ept_ind_lookup hd) hu hu' he hw
+             (ept_ind_telescope_decl hd) hargs'). }
   split; [now eapply type_Ind|].
   eapply type_Cumul.
   - now eapply type_Ind.
@@ -558,9 +598,9 @@ Proof using wfΣ.
   pose proof (hl := cumul_ctx_inst_left hc).
   destruct (cumul_ctx_inst_subslet hwu hc) as [hr [s [s' [hcs [hcs' hss]]]]].
   assert (hr' : ctx_inst (typing Σ) Γ args' (List.rev (cstr_telescope i md cd u'))).
-  { eapply ctx_inst_telescope_eq; [|exact hwu|exact hwu'|exact hr].
-    unfold cstr_telescope. rw -!subst_instance_app_ctx.
-    now apply ept_telescope_univ_eq. }
+  { unfold cstr_telescope in hr |- *. rw -!subst_instance_app_ctx in hr |- *.
+    exact (ctx_inst_instances (ept_ind_lookup (proj1 hd)) hu hu' he hw
+             (ept_cstr_telescope_decl hd) hr). }
   pose proof (hbody := ept_cstr_conclusion hw hd hu).
   pose proof (hT := substitution (Δ := []) (conv_subslet2_left hss) hbody).
   pose proof (hT' := substitution (Δ := []) (conv_subslet2_right hss) hbody).

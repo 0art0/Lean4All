@@ -100,4 +100,40 @@ Proof using Type.
   - cbn [smash_context]. eapply IHhc; eassumption.
 Qed.
 
+(** [smash_context_acc] at a single assumption in the accumulator.  Stating it
+    this way keeps the rewrite terminating: the general equation reintroduces
+    [smash_context] on its right, so a repeated rewrite with it loops, while
+    this one's right side has no assumption left in the accumulator. *)
+Lemma smash_context_acc_vass (Ξ : context) (na : aname) sT T :
+  smash_context [vass na sT T] Ξ =
+  subst_context (extended_subst Ξ 0) 0
+    (lift_context (context_assumptions Ξ) #|Ξ| [vass na sT T]) ++
+  smash_context [] Ξ.
+Proof. apply smash_context_acc. Qed.
+
+(** The same at TWO contexts, which is the shape a declared context
+    instantiated at two universe instances has: the two smashed contexts are
+    not one context, so the relation has to be [conv_subslet2] rather than
+    [conv_subslet].  The two walks are peeled together; a let contributes no
+    argument on either side, since the two contexts have the same shape. *)
+Lemma annotated_conv_subslet2_smash {Γ Δ Δ' args args' s s'} :
+  context_subst Δ args s -> context_subst Δ' args' s' ->
+  conv_subslet2 (Σ := Σ) Γ s s' Δ Δ' ->
+  conv_subslet2 (Σ := Σ) Γ (List.rev args) (List.rev args')
+    (smash_context [] Δ) (smash_context [] Δ').
+Proof using Type.
+  intro hc. induction hc in Δ', args', s' |- *; intros hc' hs;
+    depelim hc'; depelim hs.
+  - constructor.
+  - cbn [smash_context]. rw !smash_context_acc_vass !rev_app_distr.
+    cbn [List.rev app].
+    rw /subst_context /lift_context !fold_context_k_snoc0 /snoc /= /map_decl /=.
+    eapply conv_subslet2_ass.
+    + eapply IHhc; eassumption.
+    + rw -(context_subst_subst_expand_lets _ _ _ _ 0 hc). assumption.
+    + rw -(context_subst_subst_expand_lets _ _ _ _ 0 hc'). assumption.
+    + rw -(context_subst_subst_expand_lets _ _ _ _ 0 hc). assumption.
+  - cbn [smash_context]. eapply IHhc; eassumption.
+Qed.
+
 End Smash.

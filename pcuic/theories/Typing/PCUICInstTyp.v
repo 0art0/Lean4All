@@ -868,8 +868,8 @@ Proof.
       exact (IHres _ _ hΔ hσ).
 
   (* T11. type_Proj *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
-      Δ σ hΔ hσ.
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl cu hc ihc e hpars hs
+      ihs hcompat Δ σ hΔ hσ.
     pose proof (isdecl0 := isdecl).
     (* the conclusion type commutes with the substitution; the rule's sort
        premise is transported by the same equation *)
@@ -884,6 +884,9 @@ Proof.
     cbn. eapply meta_conv.
     + econstructor.
       * eassumption.
+      * (* the recorded instance is declared, and a substitution of terms does
+           not touch it *)
+        exact cu.
       * (* the scrutinee's type is a fully applied NODE *)
         exact (ihc _ _ hΔ hσ).
       * rw length_map. assumption.
@@ -1214,8 +1217,8 @@ Proof.
       exact ihrigh.
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
-      hargs cc icc hcompat Δ σ hΔ hσ hΓ.
+  - intros Γ pb pr c c' u u' mdecl idecl cdecl pdecl args args' sp sp' isdecl
+      esp wsp eui cu cu' hlen hps ihps hargs cc icc hcompat Δ σ hΔ hσ hΓ.
     cbn.
     assert (e : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]
               = subst0 (c.[σ] :: List.rev (map (inst σ) args)) (proj_type pdecl)@[u]).

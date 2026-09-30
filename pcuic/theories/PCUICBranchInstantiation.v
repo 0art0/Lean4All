@@ -178,6 +178,32 @@ Proof using Type.
   rw map_app map_cons hidx hcstr. reflexivity.
 Qed.
 
+Lemma inversion_tConstruct_decl {Γ ind k ui args T} :
+  Σ ;;; Γ |- tConstruct ind k ui args : T ->
+  ∑ mdecl idecl cdecl, declared_constructor Σ (ind, k) mdecl idecl cdecl
+    × consistent_instance_ext Σ mdecl.(ind_universes) ui.
+Proof using wfΣ.
+  intro h. depind h; [|eauto]. do 3 eexists; split; eassumption.
+Qed.
+
+(** The constructor's congruence asks for BOTH instances to be declared.  The
+    scrutinee's typing carries that for its own instance: typing is syntax
+    directed, so the derivation of a constructor node ends with
+    [type_Construct] followed by trailing [type_Cumul] steps, and the
+    declaration it names is the one declaredness already fixes. *)
+Lemma constructor_instance_consistent {Γ ind k ui args T md' id' cd'} :
+  declared_constructor Σ (ind, k) md' id' cd' ->
+  Σ ;;; Γ |- tConstruct ind k ui args : T ->
+  consistent_instance_ext Σ md'.(ind_universes) ui.
+Proof using wfΣ.
+  intros hd h.
+  destruct (inversion_tConstruct_decl h) as (mdecl & idecl & cdecl & hd0 & cu).
+  unshelve eapply declared_constructor_to_gen in hd; tea.
+  unshelve eapply declared_constructor_to_gen in hd0; tea.
+  destruct (declared_constructor_inj hd0 hd) as [-> [-> ->]].
+  exact cu.
+Qed.
+
 Lemma iota_rel_endpoints {Γ ci md id cd k u args p ps brs br indices} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let ptm := case_motive predctx p in
@@ -228,9 +254,13 @@ Proof using wfΣ.
   assert (hcconv : cumulSpec0 typing Σ Γ Conv
     (tConstruct ci.(ci_ind) k p.(puinst) args) (tConstruct ci.(ci_ind) k u args)
     (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))).
-  { eapply cumul_Alpha; [exact hc0|exact hc|].
-    constructor; [cbn; now symmetry|].
-    apply All2_refl. intro x. reflexivity. }
+  { rw -he. eapply cumul_Construct.
+    - exact hw.
+    - exact (conj hd hcd).
+    - exact hcu.
+    - exact (constructor_instance_consistent (conj hd hcd) hc).
+    - now symmetry.
+    - exact (cumul_ctx_inst_refl hi). }
   eapply type_Cumul; [exact hredty| |].
   - exact (case_type_sorting hd hp hs hc).
   - exact (case_type_scrutinee_conv hd hp hs hc0 hc hcconv).

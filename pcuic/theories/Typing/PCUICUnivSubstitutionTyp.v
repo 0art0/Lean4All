@@ -461,8 +461,8 @@ Proof using All.
       exact IHres.
 
   (* T11. type_Proj *)
-  - intros Γ pr c ui mdecl idecl cdecl pdecl args sp isdecl hc ihc e pars_inst hs ihs hcompat
-      u univs cu.
+  - intros Γ pr c ui mdecl idecl cdecl pdecl args sp isdecl hcons hc ihc e
+      pars_inst hs ihs hcompat u univs cu.
     (* the conclusion type moves by the same two rewrites as the rule's sort
        premise, which is that type *)
     specialize (ihs _ _ cu). cbn in ihs.
@@ -472,6 +472,9 @@ Proof using All.
     rw subst_instance_two.
     econstructor.
     + exact isdecl.
+    (* the recorded instance stays declared under the substitution, as at T8 *)
+    + destruct Σ as [Σ0 φ]; cbn in *.
+      eapply (consistent_ext_trans Σ0 φ univs); tea.
     (* the scrutinee's type is a saturated [tInd] node *)
     + specialize (ihc _ _ cu). cbn in ihc. exact ihc.
     + rw length_map. assumption.
@@ -743,8 +746,8 @@ Proof using All.
       rw subst_instance_case_type epctx in ihrigh. exact ihrigh.
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
-      hpars cc icc hcompat u univs cu.
+  - intros Γ pb pr c c' ui ui' mdecl idecl cdecl pdecl args args' sp sp' isdecl
+      esp wsp eui hcons hcons' hlen hps ihps hpars cc icc hcompat u univs cu.
     specialize (ihps _ _ cu). cbn in ihps.
     rw subst_instance_subst in ihps. cbn in ihps.
     rw subst_instance_rev subst_instance_two in ihps.
@@ -754,6 +757,16 @@ Proof using All.
     + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esp).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
+    + (* the two instances the two nodes record, compared after the
+         substitution, exactly as [cumul_Ind] compares its own two *)
+      apply precompose_subst_instance.
+      eapply cmp_universe_instance_impl; [|exact eui].
+      apply eq_universe_subst_instance.
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + destruct Σ as [Σ0 φ]; cbn in *.
+      eapply (consistent_ext_trans Σ0 φ univs); tea.
+    + destruct Σ as [Σ0 φ]; cbn in *.
+      eapply (consistent_ext_trans Σ0 φ univs); tea.
     + rw length_map. assumption.
     (* the parameters the node records are compared along the declared ones *)
     + pose proof (cpars := cumul_ctx_inst_su hpars cu).

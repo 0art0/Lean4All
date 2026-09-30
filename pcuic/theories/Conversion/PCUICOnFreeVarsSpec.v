@@ -653,8 +653,8 @@ Proof.
   (* The node records the parameters of the scrutinee's type, which the
      [cumul_ctx_inst] premise relates pairwise; the scrutinee's type being the
      saturated node is what gives them on the left. *)
-  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' s s' hdecl _ _ hlen _
-      hargs _ ih _ hΓ.
+  - intros Γ pb pr c c' ui ui' mdecl idecl cdecl pdecl args args' s s' hdecl _ _
+      _ _ _ hlen _ hargs _ ih _ hΓ.
     destruct (ih hΓ) as [hc [hc' hind]].
     assert (hargso : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args) by exact hind.
     assert (hargso' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args').

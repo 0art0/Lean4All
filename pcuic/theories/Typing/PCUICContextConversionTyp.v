@@ -495,9 +495,9 @@ Proof using wfΣ.
     + exact (IHres _ h w).
 
   (* T11. type_Proj.  The node's parameters are walked, as at T8 and T9. *)
-  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl hc ihc e hpars hs ihs hcompat
-      Γ' h w.
-    exact (type_Proj Σ Γ' pr c u mdecl idecl cdecl pdecl args sp isdecl
+  - intros Γ pr c u mdecl idecl cdecl pdecl args sp isdecl cu hc ihc e hpars hs
+      ihs hcompat Γ' h w.
+    exact (type_Proj Σ Γ' pr c u mdecl idecl cdecl pdecl args sp isdecl cu
              (ihc _ h w) e (ctx_inst_cc hpars h w) (ihs _ h w) hcompat).
 
   (* T12. type_Fix *)
@@ -677,11 +677,12 @@ Proof using wfΣ.
 
   (* C14. cumul_Proj: the node's parameters are compared along the declared
      parameters *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
-      hargs cc icc hcompat Γ' h w.
+  - intros Γ pb pr c c' u u' mdecl idecl cdecl pdecl args args' sp sp' isdecl
+      esp wsp eui cu cu' hlen hps ihps hargs cc icc hcompat Γ' h w.
     eapply cumul_Proj;
-      [exact isdecl|exact esp|exact wsp|exact hlen|exact (ihps _ h w)
-      |exact (cumul_ctx_inst_cc hargs h w)|exact (icc _ h w)|exact hcompat].
+      [exact isdecl|exact esp|exact wsp|exact eui|exact cu|exact cu'|exact hlen
+      |exact (ihps _ h w)|exact (cumul_ctx_inst_cc hargs h w)|exact (icc _ h w)
+      |exact hcompat].
 
   (* C15. cumul_Fix *)
   - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2

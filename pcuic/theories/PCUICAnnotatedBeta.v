@@ -283,29 +283,6 @@ Qed.
 
 End BetaTelescope.
 
-(** ** Equal universe instances under a substitution *)
-
-Section Instances.
-Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
-
-(** Two instantiations of one term at equal universe instances are equal terms
-    modulo universes, so the alpha rule relates them once both are typed, and
-    the relation survives a substitution.  This is the shape every comparison
-    of two sides that record their own instance ends at: the field type of a
-    projection, and the body of a let in an instantiated telescope. *)
-Lemma subst_instance_conv {Γ} (ss : list term) (X A : term) {u v} :
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
-  Σ ;;; Γ |- subst0 ss X@[u] : A ->
-  Σ ;;; Γ |- subst0 ss X@[v] : A ->
-  cumulSpec0 typing Σ Γ Conv (subst0 ss X@[u]) (subst0 ss X@[v]) A.
-Proof using Type.
-  intros hi hl hr.
-  eapply cumul_Alpha; [exact hl|exact hr|].
-  apply subst_eq_term. now apply eq_term_univ_instances.
-Qed.
-
-End Instances.
-
 Section CaseResult.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 

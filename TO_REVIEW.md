@@ -95,14 +95,14 @@ terms REDUCE and not about which comparisons a congruence allows, and the
 weak head machine and the deep normalization rules would have to move with
 it, so it is left for its own pass.
 
-**2026-09-30: the projection node's INSTANCE cannot be unshared without a
-premise on `type_Proj`.** The pass that compares a projection's stored
-universe instance, the last annotation `cumul_Proj` shares while `eq_Proj`
-compares it, was started and rolled back. The rule and all the plumbing are
-mechanical, along the lines of the sort pass:
+**2026-09-30: the projection node's INSTANCE is COMPARED, and the pass is one
+rule deep.** `cumul_Proj` shared the scrutinee's universe instance while
+`eq_Proj` compares it, which was the last annotation any rule shared. It now
+takes two:
 
     | cumul_Proj : forall p c c' u u' ... ,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
+        compare_sort Σ Conv s s' -> wf_sort Σ s' ->
         cmp_universe_instance (compare_universe Σ Conv) u u' ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' -> ...
@@ -111,38 +111,48 @@ mechanical, along the lines of the sort pass:
 The two consistency premises are not optional. Typing the right node by
 `type_Proj` needs the scrutinee at `tInd p.(proj_ind) u' args'`, and the only
 way there from `c' : tInd p.(proj_ind) u args` is `cumul_Ind`, which carries
-`consistent_instance_ext` for each of its two instances, as `cumul_Const`
-does and for the same reason: an instance comparison does not give
-declaredness of either side.
+`consistent_instance_ext` for each of its two instances, as `cumul_Const` does
+and for the same reason: an instance comparison does not give declaredness of
+either side.
 
-Adding it to `type_Proj` was tried, and the criterion propagates one level
-further: `PCUICDeepNormal.v`'s projection case rebuilds a `type_Proj` from a
-normal derivation, and `dn_neutral_proj` has no consistency premise either,
-although its normal form records the instance as `normal_instance u`. So the
-premise belongs on that rule too, by the same criterion, and then on whatever
-builds a `dn_neutral_proj`. The change is therefore three rules deep, not one,
-and the rest of it is still to do; the tree is at the commit and builds.
+`type_Proj` gains the premise for the instance it records. It is REDUNDANT:
+`annotated_scrutinee_instance` in `PCUICAnnotatedProjection.v` already recovers
+it from the scrutinee's typing through validity, which is what an earlier note
+here said the tree did not have. It is carried anyway because
+`PCUICSubstCongr.v` builds the projection congruence by induction on
+`type_Proj` and sits BELOW validity, so nothing else there can supply what
+`cumul_Proj` now asks. The criterion is the one `type_Ind`, `type_Construct`
+and `type_Const` already follow: a rule says that the instance its node
+records is declared.
 
-What blocks the pass is that `type_Proj` does NOT carry that premise. It
-reads the instance off the scrutinee's type, so a derivation of
-`Σ ;;; Γ |- tProj p u args s c : _` does not hand over
-`consistent_instance_ext Σ mdecl.(ind_universes) u`, and the congruence
-cannot then be built from it: `PCUICSubstCongr.v`, whose induction is over
-TYPING, needs exactly that at its projection case. Two ways out, and it is a
-decision about the typing rules rather than about conversion. Either
-`type_Proj` gains the premise, which is what `type_Ind`, `type_Construct` and
-`type_Const` each carry for the instance they record and what the annotation
-criterion asks for, since the node stores the instance its rule speaks about;
-or a validity-style lemma recovers an instance's consistency from
-`c : tInd ind u args`, which is an inversion this tree does not have.
+`dn_neutral_proj` gains the same premise, and the choice is worth a ruling. The
+alternative was to let `PCUICDeepNormal.v` reach for validity, which would make
+`normal_derivation_typing`, today a `wf`-free result, depend on `wf Σ` and drag
+validity under the normalization layer. Against that, a premise on a rule that
+the normalization ASSUMPTION produces makes the assumption ask for more, even
+though the extra fact follows from the typing it already presupposes. The
+premise was chosen: the normal form records the instance as `nfProj`'s
+`normal_instance u`, so the rule saying it is declared is the same criterion
+again, and only three sites in the tree mention that constructor.
 
-**2026-09-30: `cumul_Alpha` is ADMISSIBLE in fourteen of its sixteen cases.**
+The proof work was `ept_Proj`. The right node is typed at its OWN instance, so
+`projection_scrutinee_instance` carries the scrutinee to `tInd ind u' args'` by
+`cumul_Ind` and transports the argument walk across the two instantiations of
+the declared telescope, exactly as `ept_Ind` does for a saturated node. The two
+instantiations of the projected field type are then related by
+`subst_instance_conv`, which is an instance of the universe instance congruence:
+unsharing this annotation makes that congruence a lemma the development NEEDS,
+not one it merely uses.
+
+**2026-09-30: `cumul_Alpha` is ADMISSIBLE.**
 [`PCUICAlphaAdmissible.v`](pcuic/theories/PCUICAlphaAdmissible.v) derives the
-rule's conclusion from the other rules of `cumulSpec0`; the file mentions
-`cumul_Alpha` nowhere. `cumul_Alpha_admissible` is the rule's own shape, two
-endpoints at one type, and it takes exactly two hypotheses,
-`AlphaCaseStatement` and `AlphaProjStatement`, which are the two cases still
-open. Three things about the proof are worth the expert's eye.
+rule's conclusion from the other rules of `cumulSpec0` in fifteen of the
+sixteen cases; the file mentions `cumul_Alpha` nowhere. The match is stated
+there as `AlphaCaseStatement` and discharged in
+[`Conversion/PCUICAlphaCase.v`](pcuic/theories/Conversion/PCUICAlphaCase.v),
+whose `cumul_Alpha_admissible_closed` is the rule's own shape, two endpoints at
+one type, with no hypothesis left. Three things about the induction are worth
+the expert's eye.
 
 The induction is on the left TERM, by `term_forall_list_ind`, and not on the
 `eq_term` derivation: the derivation's nested occurrences, those under `All2`
@@ -175,37 +185,262 @@ context. The two blocks needed one lemma of their own, `alpha_fix_context_cc`:
 `fix_context`s are related one definition at a time, each declared type's
 comparison lifted past the definitions before it.
 
-The two open cases, and what each needs:
+The projection case closed with the pass above: with the instance compared,
+`alpha_Proj` reads every premise of `cumul_Proj` off the two typings.
 
-- **A match.** `cumul_Case` carries the RIGHT node retyped at the LEFT node's
-  result type. The two result types are one motive applied to two compared
-  spines, so relating them asks for the two predicate CONTEXTS to be related by
-  conversion, which no lemma of the tree gives: the case-congruence assembly
-  (`case_predicate_conv_subslet`, `case_cumul_predicate`,
-  `conv_subslet2_instances`) sits in `PCUICNormalSound.v` and gets the two
-  contexts from a normalization bridge, which supplies syntactic data equality
-  rather than conversion. Closing this case means moving that assembly upstream
-  of `PCUICAlphaAdmissible.v` and proving the predicate contexts conv-related
-  from the parameter comparisons.
-- **A projection.** `cumul_Proj` still SHARES the node's universe instance
-  while `eq_Proj` compares it, so no rule relates two projections recording
-  different instances. That is the three-rules-deep pass described above:
-  `type_Proj`, then `dn_neutral_proj`, then `cumul_Proj`.
+The MATCH is the case that needed a file of its own, and what it needed is a
+CONTEXT relation. `cumul_Case` carries the right node retyped at the left
+node's result type, and `case_comparison_step` in `PCUICAnnotatedBeta.v`
+assembles the congruence from the component comparisons plus a context `Ξ` with
+`conv_subslet2 Γ (c :: sind) (c' :: sind') predctx Ξ`, the right return type
+read in `Γ ,,, Ξ`, and `cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx)` both ways.
+Taking `Ξ := predctx'` makes the first two the right side's own data, so
+everything reduces to relating the two predicate contexts, and each pair of
+branch contexts, by conversion. Four things about that relation are worth the
+expert's eye.
 
-**Admissible is not yet removable.** The endpoint typing this proof leans on
-itself builds conversions with `cumul_Alpha`, and every use of the rule in the
-tree, in `ept_decl_type_conv`, `subst_instance_conv`, `telescope_type_eq`,
-`normal_instance_conv` and the iota branch instantiation, is an instance of the
-universe instance congruence
+The two contexts are ONE declared context instantiated twice, at two parameter
+lists and at two universe instances, and the relation is built by factoring
+those two differences apart. `conv_ctx_rel` in `PCUICSubstCongr.v` keeps a
+declaration's sort FIXED, so it cannot relate `Θ@[u]` to `Θ@[u']` directly; the
+middle context is `subst_instance_at u u' Θ`, which carries the right
+instance's types beside the LEFT instance's sorts. From the left context to it,
+the sorts agree and `conv_ctx_rel_subst` applies, which is the substitution
+congruence and takes the two parameter lists as a `conv_subslet2`; from it to
+the right context, nothing but the sorts differs, and they are compared by
+`compare_sort_instances_agree`. The per-declaration comparison the first step
+consumes is `instance_conv_decl_ctx`, the universe instance congruence read in
+the declared context, so `alpha_inst_ctx_rel` carries the declaration and the
+two instances' consistency rather than the two instantiations' well formedness,
+and derives the latter from `ctx_instances_cc`. `subst_instance_at` and
+`wf_local_subst_instance_at` still live in `PCUICNormalSound.v`, which is why
+the file sits after it.
+
+The predicate context's `as` BINDER is not an instance of that pattern, because
+its type is not declared relative to the parameters alone: it is the inductive
+applied to the extended list of the smashed parameters and the expanded
+indices, and the tree has no well formedness for the declared
+`ind_predicate_context` over the smashed parameters. The binder is therefore
+peeled off and related on its own. Under the parameter substitution its two
+types are SATURATED `tInd` nodes, so `cumul_Ind` relates them, and the walk
+that congruence asks for is the node's own parameter comparisons weakened past
+the index block followed by that block's variables, which the two sides share.
+`case_predicate_head_args` is the computation that exhibits those arguments; it
+is `PCUICCaseInstantiation.case_predicate_head_subst` stopped one substitution
+earlier.
+
+The index block, and a branch context, need no such treatment. Writing the
+index block with the parameter substitution applied to the DECLARED indices
+rather than to the expanded ones, which `subst_context_params_expand_lets`
+says is the same context, puts it in the general pattern with
+`ept_ind_telescope_decl` for the well formedness at the block's own universes; a
+branch context is the same with `ept_cstr_telescope_decl` and the constructor's
+arguments.
+
+The binder NAMES are handled at the ends. A predicate and a branch each cache
+the declared context up to names, and it is the cached one the typing rules
+instantiate, so the relation is read at the cached contexts by two
+`eq_context_upto_names` steps, whose declarations differ in nothing a
+comparison looks at. `PCUICProofSubstitution.wf_local_alpha_context` moves the
+well formedness across.
+
+**The residual dependency is the universe instance congruence, and it is now
+PROVED.** The endpoint typing the admissibility proof leans on itself builds
+conversions with `cumul_Alpha`, and four of the ten places in the build that did,
+`ept_decl_type_conv`, `subst_instance_conv`, `telescope_type_eq` and
+`normal_instance_conv`, were instances of
 
     cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    Σ ;;; Γ ⊢ t@[u] ≤s[Conv] t@[u'] : T@[u]
+    Σ ;;; Γ |- t : A ->
+    Σ ;;; Γ@[u] ⊢ t@[u] ≤s[Conv] t@[u'] : A@[u]
 
-So deleting the rule needs that congruence proved independently, by induction
-on typing with one conversion congruence per typing rule, which is what the
-note on `type_Prim` in `PCUICTyping.v` already asks for. Until then the two
-results coexist: the rule stays, and the admissibility theorem says it adds
-nothing that the congruences do not already give.
+[`Typing/PCUICUnivInstanceCongr.v`](pcuic/theories/Typing/PCUICUnivInstanceCongr.v)
+proves it by induction on the typing derivation with one congruence of
+`cumulSpec0` per typing rule, so the derivation it builds names `cumul_Alpha`
+nowhere; `typing_univ_instance_congr_decl` is the form the consumers want, at a
+declaration's own universe context. Three things about it are worth the
+expert's eye.
+
+The induction is `typing_cumulSpec0_ind` with `unit` for the motive on
+conversions, which is [`Typing/PCUICUnivSubstitutionTyp.v`](pcuic/theories/Typing/PCUICUnivSubstitutionTyp.v)'s
+shape: the recursion only ever goes through typing. One case does transport a
+conversion the input derivation already held, `type_Cumul`'s, by
+`cumulSpec0_subst_instance`, so if that one used the rule the output does too.
+What the theorem claims is exactly what the elimination needs: the congruence
+adds no use of its own.
+
+The annotated syntax is what makes the proof shorter than it would otherwise
+be. Each congruence states the RIGHT node's sorts and instances as premises,
+and those are the substituted premises at `u'`, which `typing_subst_instance`
+supplies; the two annotations are compared by `compare_sort_substu` and
+`subst_equal_inst_inst`. Nothing appeals to validity, because a binder node
+records the sort of its codomain and its rule sorts it, so the sort the
+congruence wants is already a premise. The legacy unannotated proof needed
+validity for `cumul_Lambda` and `cumul_LetIn`.
+
+Two congruences state the right node's premises in the LEFT context: a fixed
+point, which types both blocks in one context, and a match, which carries the
+right node retyped at the left node's result type. Both go through
+`ctx_conv_ui`, the relation between `Γ@[u]` and `Γ@[u']`, which the induction's
+own hypothesis for `wf_local` supplies. The annotated `cumul_ctx_pb` COMPARES a
+declaration's recorded sort, so the two instantiations relate directly; the
+relation over an un-annotated context would have had to keep that sort fixed,
+which is the detour [`Conversion/PCUICAlphaCase.v`](pcuic/theories/Conversion/PCUICAlphaCase.v)
+makes through `subst_instance_at` because `conv_ctx_rel` does keep it fixed.
+The match's endpoint premise is the induction hypothesis for the rule's own
+sorting of `case_type`, read backwards.
+
+**The other six uses are not instances of it, and want nothing new.** They
+relate two copies of ONE node that differ only in the annotations they store,
+which is ANNOTATION alpha, and each is its node's own congruence:
+`normal_product_annotation_alpha`, `normal_app_annotation_alpha`,
+`normal_projection_annotation_alpha` and the two atomic and eta sites in
+[`Conversion/PCUICNormalSound.v`](pcuic/theories/Conversion/PCUICNormalSound.v),
+and the scrutinee comparison in
+[`PCUICBranchInstantiation.v`](pcuic/theories/PCUICBranchInstantiation.v). Their
+two nodes have the SAME subterms, so `cumul_Prod`, `cumul_App`, `cumul_Proj`,
+`cumul_Const` and `cumul_Construct` give them with reflexivity everywhere the
+congruence asks for a comparison. All six are now rewritten that way, so no
+annotation-alpha site names the rule any more; the projection one reads the two
+instances' consistency off `annotated_projection_inversion`, which was extended
+to return it, and the constructor one off a new inversion of a saturated
+constructor's typing in `PCUICBranchInstantiation.v`. It is worth being clear
+that these six were never instances of the universe instance congruence: two
+DIFFERENT sorts that happen to compare are not one sort at two instances.
+
+The four that were instances of it are `ept_decl_type_conv`,
+`telescope_type_eq`, `subst_instance_conv` and `normal_instance_conv`; only
+`telescope_type_eq` is left.
+
+**The first of the four is done.** `ept_decl_type_conv` already carried the
+declaration, so it now reads the congruence off
+`PCUICUnivInstanceCongr.instance_conv_decl` and nothing else changes.
+
+**The tool the other three want.** The congruence is stated in the DECLARED
+context, while a consumer meets the term under a substitution: a projection's
+field type under the scrutinee and the parameters, a telescope's declaration
+under the arguments consumed so far. `subst_instance_conv_decl` in
+[`Typing/PCUICUnivInstanceCongr.v`](pcuic/theories/Typing/PCUICUnivInstanceCongr.v)
+closes that gap once and for all,
+
+    lookup_env Σ.1 c = Some decl ->
+    (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : A ->
+    subslet Σ Γ ss Δ@[u] ->
+    Σ ;;; Γ ⊢ subst0 ss X@[u] ≤s[Conv] subst0 ss X@[v] : subst0 ss A@[u]
+
+since a term typed at a declaration's universes is closed over the declared
+context, so the ambient context is only weakened into and the substitution is
+`substitution_cumulSpec0_0`. `instance_conv_decl` is the case with no
+substitution.
+
+**The telescope transport is done.** `ctx_instances_cc` relates the two
+instantiations of a declared context as a typed context relation, which the
+annotated syntax makes direct: a declaration records the sort of its type and
+`cumul_ctx_pb` COMPARES that sort, so no re-annotation is needed. On top of it,
+`ctx_inst_instances` in [`PCUICCtxInst.v`](pcuic/theories/PCUICCtxInst.v)
+transports a spine from a declared telescope at one instance to the same
+telescope at any equal one. The two walks consume the SAME arguments, but a let
+in the telescope contributes its own body, at one instance on the left and the
+other on the right, so the substitutions diverge and the walk carries a
+`conv_subslet2` between them; each argument is retyped in two steps, the
+instance congruence under the left substitution and then
+`typing_subst_congr_list2` for the substitution at the right instance.
+`ept_Ind`, `ept_Construct` and the projection's argument walk now call it, and
+the old `eq_term`-based walk, with `telescope_decl_eq` and
+`ept_telescope_univ_eq`, is deleted. What makes this possible is
+`ept_ind_telescope_decl` and `ept_cstr_telescope_decl`, the declared telescopes'
+well formedness at the declaration's OWN universes, which is
+`ept_ind_telescope` and `ept_cstr_telescope` with the instantiation step
+dropped.
+
+`telescope_type_eq` survives with ONE user, `ept_Construct`'s comparison of the
+two constructor conclusion types. Before the rewriting that presents them as
+`cstr_node_type`, that comparison is `subst0 s' (cstr_concl ...)@[u]` against
+the same at `u'`, which is `subst_instance_conv_decl`'s shape exactly, so what
+it wants is the declared typing of `cstr_concl` over `ind_params ,,, cstr_args`
+plus a bridge between `s'` and the substitution the walk at `u'` builds. That
+bridge now exists, see below, so this is the one remaining mechanical step.
+
+**The walk now returns its two substitutions, and the second walk with them.**
+`ctx_inst_instances_aux` in [`PCUICCtxInst.v`](pcuic/theories/PCUICCtxInst.v)
+was generalised to take the two argument lists related along the LEFT
+instantiation, as a `cumul_ctx_inst` of `typed_cumul`, and to return three
+things at once: the right walk, the two `context_subst` facts, and the
+`conv_subslet2` between the two substitutions it built along the way. The walk
+never needed the right instantiation's spine as an input, because each argument
+is retyped from the comparison the left walk carries. `ctx_inst_instances` is
+now the same-arguments corollary, through a reflexive `cumul_ctx_inst`, and
+`conv_subslet2_instances_decl` is the general one.
+
+That single lemma replaces the whole of
+`conv_subslet2_instances_aux`/`conv_subslet2_instances` in
+[`Conversion/PCUICNormalSound.v`](pcuic/theories/Conversion/PCUICNormalSound.v),
+about 140 lines, and with them the `subst_instance_at` detour those two needed:
+`ctx_instances_cc` compares the recorded sorts instead of forcing them equal, so
+the middle context that carried the left instance's annotations is not needed at
+all. Both consumers, `case_predicate_conv_subslet` there and
+`alpha_case_params_conv_subslet` in
+[`Conversion/PCUICAlphaCase.v`](pcuic/theories/Conversion/PCUICAlphaCase.v),
+already had a `declared_inductive`, so they pass `ept_ind_lookup` and
+`ept_ind_telescope_decl` and nothing else changes.
+
+**`normal_instance_conv` is gone.** Its only user was `alpha_inst_ctx_rel`, the
+context-level congruence in `PCUICAlphaCase.v`, and that lemma now takes the
+declaration: `lookup_env`, the declared `wf_local` of `Δ0 ,,, Θ`, and the two
+instances' consistency. Each declaration's two comparisons are then
+`instance_conv_decl_ctx`, `ept_decl_typing` and `decl_type_at_left` or
+`decl_term_at_left`, read at the declared context and weakened into the ambient
+one. The outer block `Δ0` is what makes this work: a declared index block or a
+declared argument block is well formed over the parameters and never on its own,
+so the lemma has to be stated over a prefix. `alpha_inst_subst_ctx_cc` and
+`alpha_inst_ctx_cc` take the same data and derive all six well formedness and
+context relation premises they used to be handed, from `ctx_instances_cc`; their
+two call sites pass `ept_ind_telescope_decl` and `ept_cstr_telescope_decl`.
+
+**The projection's field type is done, and it does not need the abstract
+instance.** The two remaining `subst_instance_conv` sites both compared one
+field type at the two instances two projection nodes record. The obstacle was
+that the tree knows no typing of `proj_type` at the block's own universes: the
+one it has, `declared_projection_sorting`, is read back out of
+`projection_prefix_subslet` through `annotated_projection_inversion` and is
+therefore already at an applied instance. Going after the declared typing of
+`proj_type` itself would have meant the abstract instance, its consistency in
+`(Σ.1, ind_universes md)` and the identity of substituting it, none of which the
+annotated tree has.
+
+None of that is needed, because `proj_type` is not the term whose congruence is
+wanted. `instantiate_projection_type` already says that instantiating a field's
+projection type is instantiating the DECLARED field, the assumption the
+constructor's smashed arguments hold at that position, under the projections of
+the fields before it. That field is declared, so
+`annotated_wf_smash` over `ept_cstr_telescope_decl` types it at the block's own
+universes, and `projection_field_data` in
+[`PCUICAnnotatedProjection.v`](pcuic/theories/PCUICAnnotatedProjection.v) is
+what the global environment says about it.
+
+What the two instances then differ in is the SUBSTITUTION, not only the
+instance: the fields before this one contribute their own projection nodes, at
+`u` on the left and at `v` on the right. `subst_instance_conv_decl2` in
+[`Typing/PCUICUnivInstanceCongr.v`](pcuic/theories/Typing/PCUICUnivInstanceCongr.v)
+is the congruence under two substitutions related by a `conv_subslet2`, which is
+the instance congruence under the left substitution followed by the substitution
+congruence at the right instance, exactly as the telescope walk does it. The
+relation between the two substitutions is `projection_prefix_conv_subslet2`,
+built one field at a time: its step is the projection node's own congruence,
+`cumul_Proj`, and its base is the two instantiations of the declared parameters,
+which `conv_subslet2_instances_decl` gives and `annotated_conv_subslet2_smash`
+smashes. `declared_projection_instance_conv` reads the whole thing off a
+`declared_projection`.
+
+**What is left.** One site, `telescope_type_eq` in
+[`PCUICCtxInst.v`](pcuic/theories/PCUICCtxInst.v), used once, by `ept_Construct`'s
+comparison of the two constructor conclusion types. Its shape is
+`subst_instance_conv_decl2`'s: it wants the declared typing of `cstr_concl` over
+`ind_params ,,, cstr_args` and the `conv_subslet2` that
+`ctx_inst_instances_aux` now returns. Once it goes, the rule itself can be
+deleted from `PCUICCumulativitySpec.v` together with its case in the induction
+principles, in `PCUICCumulSize`, and in the six transports that carry it
+vacuously.
 
 **2026-09-29: record eta is keyed on being a record, not on declaring a
 projection, so it covers the zero-field case.** `cumul_η_record` and

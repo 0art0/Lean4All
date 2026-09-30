@@ -61,6 +61,7 @@ theories/Typing/PCUICSubstCongr.v
 theories/PCUICWfUniverses.v
 theories/Conversion/PCUICUnivSubstitutionConv.v
 theories/Typing/PCUICUnivSubstitutionTyp.v
+theories/Typing/PCUICUnivInstanceCongr.v
 theories/PCUICFixTyping.v
 theories/PCUICTelescopeWf.v
 theories/PCUICCtxInst.v
@@ -84,5 +85,6 @@ theories/Conversion/PCUICNormalFormEquality.v
 theories/Conversion/PCUICDeepNormal.v
 theories/Conversion/PCUICNormalInjectivity.v
 theories/Conversion/PCUICNormalSound.v
+theories/Conversion/PCUICAlphaCase.v
 theories/Conversion/PCUICNormalComplete.v
 theories/PCUICCaseInstantiation.v

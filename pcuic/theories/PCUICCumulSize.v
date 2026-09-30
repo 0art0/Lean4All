@@ -152,7 +152,7 @@ Section CumulSize.
                     (mx (cumulSpec0_size Hc)
                     (mx (all3_size _ (fun _ _ _ b => cumulSpec0_size b.2) Hbrs)
                         (tsize _ _ _ _ Hright)))))))))))
-    (* 14 *) | cumul_Proj _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hpars c _ =>
+    (* 14 *) | cumul_Proj _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hpars c _ =>
                  S (mx (tsize _ _ _ _ hs)
                     (mx (cumul_ctx_inst_size
                            (fun _ _ _ _ c => cumulSpec0_size c) hpars)
@@ -269,7 +269,7 @@ Fixpoint typing_size' {cf : checker_flags}
          (mx (typing_size' _ _ _ _ hret)
          (mx (typing_size' _ _ _ _ hc) (typing_size' _ _ _ _ hres)))))
   (* A projection node carries its parameters, so it walks them too. *)
-  | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ h _ ci hs _ =>
+  | type_Proj _ _ _ _ _ _ _ _ _ _ _ _ _ h _ ci hs _ =>
       S (mx (ctx_inst_size _ (@typing_size' cf) ci)
          (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs)))
   | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ =>
@@ -1193,6 +1193,7 @@ Section CombinedInd.
        and T9, since [cumul_Proj] compares the two sides' copies of them *)
     (forall Γ p c u mdecl idecl cdecl pdecl args s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
         Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
         Ptyping Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->
@@ -1386,9 +1387,12 @@ Section CombinedInd.
                     (case_type predctx p indices c)) ->
 
     (* C14. cumul_Proj *)
-    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s s',
+    (forall Γ pb p c c' u u' mdecl idecl cdecl pdecl args args' s s',
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         #|args| = ind_npars mdecl ->
         Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
         Ptyping Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
@@ -1397,7 +1401,7 @@ Section CombinedInd.
         cumulT Γ Conv c c' (tInd p.(proj_ind) u args) ->
         Pcumul Γ Conv c c' (tInd p.(proj_ind) u args) ->
         compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
-        Pcumul Γ pb (tProj p u args s c) (tProj p u args' s' c')
+        Pcumul Γ pb (tProj p u args s c) (tProj p u' args' s' c')
                     (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])) ->
 
     (* C15. cumul_Fix *)

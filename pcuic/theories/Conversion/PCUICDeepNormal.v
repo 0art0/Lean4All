@@ -468,6 +468,11 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 | dn_neutral_proj Γ p u params s c mdecl idecl cdecl pdecl
     sr nI nparams nc nfield :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
+    (* The normal form records the instance, as [nfProj]'s [normal_instance u],
+       so this rule says what that instance is: a declared one.  [type_Proj]
+       asks for the same, and this is what lets the typing of a neutral
+       projection be rebuilt without validity, which this file is below. *)
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
     #|params| = mdecl.(ind_npars) ->
     normal_derivation (nj_whne Γ (tProj p u params s c)) ->
     normal_derivation (nj_type Γ (tInd p.(proj_ind) u params) nI sr) ->
@@ -787,7 +792,9 @@ Proof.
     + exact (normal_derivation_type_sorting Σ _ h4).
     + exact IHh2.
     + exact IHh5.
-  - eapply type_Proj; try eassumption.
+  - (* [type_Proj] asks for the scrutinee's instance to be declared, and
+       [dn_neutral_proj] now carries it, so nothing here needs validity. *)
+    eapply type_Proj; try eassumption.
     exact (normal_derivation_type_sorting Σ _ h5).
   - exact (@ic_case_typing cf Σ Γ ci p c brs d).
   - inversion h2; subst.

@@ -1411,7 +1411,13 @@ Section CheckerFlags.
         eapply (wf_sort_subst_instance_sort (Σ.1, ind_universes mdecl) Σ.2); eauto.
         now eapply consistent_instance_ext_wf. }
     (* a projection: every universe of the node is a premise of the rule *)
-    3:{ cbn in H4, H5. move/andP: H5 => [] hu hargs. rw hu hargs H4 //. }
+    3:{ (* the recorded instance's consistency is a premise now, so the two
+           induction hypotheses this case reads are found by their shape *)
+        match goal with
+        | hc : is_true (wf_universes _ (tInd _ _ _)) ,
+          hs : is_true (wf_universes _ (tSort _)) |- _ =>
+            cbn in hc, hs; move/andP: hc => [] hu hargs; rw hu hargs hs //
+        end. }
     (* the two fixpoints: a definition's recorded sort is one of its
        universes, and [on_def_type] types its type AT that sort *)
     3:{ clear X X1. rw /on_def_type /on_def_body in X0, X2. cbn in *.
