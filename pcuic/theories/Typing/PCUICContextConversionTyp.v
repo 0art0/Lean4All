@@ -8,7 +8,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases
   PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICGlobalEnv
   PCUICClosed PCUICEquality PCUICOnFreeVars PCUICGuardCondition
-  PCUICCumulativitySpec PCUICCumulSize
+  PCUICCumulativitySpec PCUICCumulSize PCUICWfUniverses
   PCUICWeakeningEnvConv PCUICWeakeningEnvTyp PCUICClosedConv PCUICClosedTyp
   PCUICRenameConv PCUICRenameTyp PCUICWeakeningConv PCUICWeakeningTyp.
 
@@ -28,7 +28,7 @@ Definition cumul_typed `{cf : checker_flags}
   ((@cumulSpec0 cf typing Σ Γ pb t u A) × (Σ ;;; Γ |- u : A))%type.
 
 Definition cumul_ctx_pb `{cf : checker_flags} pb (Σ : global_env_ext) (Γ' Γ : context) : Type :=
-  cumul_pb_context (@cumul_typed cf) pb Σ Γ' Γ.
+  cumul_pb_context (@cumul_typed cf) cmp_decl_sort pb Σ Γ' Γ.
 
 Abbreviation cumul_ctx Σ Γ' Γ := (cumul_ctx_pb Cumul Σ Γ' Γ).
 Abbreviation conv_ctx Σ Γ' Γ := (cumul_ctx_pb Conv Σ Γ' Γ).
@@ -40,7 +40,7 @@ Context {Σ : global_env_ext}.
 (** Forgetting the typing decoration; this is the relation
     [PCUICGuardCondition.guard_context_cumulativity] asks for. *)
 Lemma cumul_ctx_pb_undec {pb Γ' Γ} :
-  cumul_ctx_pb pb Σ Γ' Γ -> cumul_pb_context (@cumulSpec0 cf typing) pb Σ Γ' Γ.
+  cumul_ctx_pb pb Σ Γ' Γ -> cumul_pb_context (@cumulSpec0 cf typing) cmp_decl_sort pb Σ Γ' Γ.
 Proof using Type.
   intro h. eapply All2_fold_impl; [exact h|].
   intros Δ Δ' d d' hd.
@@ -50,7 +50,7 @@ Qed.
 
 (** The two projections out of one related declaration pair. *)
 Lemma cumul_decls_type {pb Δ d d'} :
-  All_decls_alpha_pb pb (cumul_typed Σ Δ) d d' ->
+  All_decls_alpha_pb pb (compare_sort Σ Conv) (cumul_typed Σ Δ) d d' ->
   ∑ s, ((@cumulSpec0 cf typing Σ Δ pb d.(decl_type) d'.(decl_type) (tSort s))
         × (Σ ;;; Δ |- d'.(decl_type) : tSort s))%type.
 Proof using Type.
@@ -58,7 +58,7 @@ Proof using Type.
 Qed.
 
 Lemma cumul_decls_body {pb Δ d d' body} :
-  All_decls_alpha_pb pb (cumul_typed Σ Δ) d d' ->
+  All_decls_alpha_pb pb (compare_sort Σ Conv) (cumul_typed Σ Δ) d d' ->
   d'.(decl_body) = Some body ->
   ∑ body', ((d.(decl_body) = Some body')
             × (@cumulSpec0 cf typing Σ Δ Conv body' body d.(decl_type)))%type.
@@ -71,7 +71,7 @@ Qed.
     is built from. *)
 Lemma cumul_pb_decls_refl {pb Δ decl} :
   lift_typing0 (typing Σ Δ) (j_decl_s decl (Some decl.(decl_sort))) ->
-  All_decls_alpha_pb pb (cumul_typed Σ Δ) decl decl.
+  All_decls_alpha_pb pb (compare_sort Σ Conv) (cumul_typed Σ Δ) decl decl.
 Proof using Type.
   (* the declaration records the sort its two types are compared at, and
      [wf_local] types it AT that sort, so the judgement's universe field pins
@@ -80,9 +80,11 @@ Proof using Type.
     subst s.
   - eapply all_decls_alpha_vdef.
     + reflexivity.
+    + reflexivity.
     + split; [now apply cumul_spec_refl|exact Htm].
     + split; [now apply cumul_spec_refl|exact Hty].
   - eapply all_decls_alpha_vass.
+    + reflexivity.
     + reflexivity.
     + split; [now apply cumul_spec_refl|exact Hty].
 Qed.
@@ -100,12 +102,12 @@ Qed.
 Lemma conv_ctx_cumul_ctx {Γ' Γ} : conv_ctx Σ Γ' Γ -> cumul_ctx Σ Γ' Γ.
 Proof using Type.
   intro h. eapply All2_fold_impl; [exact h|].
-  intros Δ Δ' d d' hd. destruct hd as [na na' t t' s eqna eqt
-                                      |na na' b t b' t' s eqna eqb eqt].
-  - eapply all_decls_alpha_vass; [exact eqna|].
+  intros Δ Δ' d d' hd. destruct hd as [na na' t t' s s' eqna eqs eqt
+                                      |na na' b t b' t' s s' eqna eqs eqb eqt].
+  - eapply all_decls_alpha_vass; [exact eqna|exact eqs|].
     split; [|exact eqt.2].
     eapply cumul_Sym, cumul_Sym; exact eqt.1.
-  - eapply all_decls_alpha_vdef; [exact eqna|exact eqb|].
+  - eapply all_decls_alpha_vdef; [exact eqna|exact eqs|exact eqb|].
     split; [|exact eqt.2].
     eapply cumul_Sym, cumul_Sym; exact eqt.1.
 Qed.
@@ -120,6 +122,40 @@ Section ContextConversion.
 
 Context {cf : checker_flags}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
+
+(** Two declarations a context relation pairs record sorts that are equal
+    under the constraints and need not be identical, so a judgement stated at
+    one of them has to be moved to the other.  [cumul_Sort] is what moves it,
+    and both sorts are well formed because each declaration is typed at its
+    own in the context it comes from. *)
+(** [compare_sort Σ Conv] is [eq_sort Σ], but the tactics that look an
+    instance up by the goal's head do not see through the [conv_pb] match, so
+    the two uses below are spelled out. *)
+Lemma compare_sort_Conv_sym {s s'} :
+  compare_sort Σ Conv s s' -> compare_sort Σ Conv s' s.
+Proof using Type. cbn. intro h. now symmetry. Qed.
+
+Lemma compare_sort_Conv_trans {s s' s''} :
+  compare_sort Σ Conv s s' -> compare_sort Σ Conv s' s'' ->
+  compare_sort Σ Conv s s''.
+Proof using Type. intros h h'. eapply compare_sort_trans; eassumption. Qed.
+
+Lemma typing_sort_move {Γ t s s'} :
+  wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ Conv s s' ->
+  wf_local Σ Γ -> Σ ;;; Γ |- t : tSort s -> Σ ;;; Γ |- t : tSort s'.
+Proof using Type.
+  intros ws ws' cs hw ht.
+  eapply type_Cumul; [exact ht|now apply type_Sort|now apply cumul_Sort].
+Qed.
+
+Lemma cumul_sort_move {Γ pb t u s s'} :
+  wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ Conv s s' ->
+  wf_local Σ Γ -> cumulSpec0 typing Σ Γ pb t u (tSort s) ->
+  cumulSpec0 typing Σ Γ pb t u (tSort s').
+Proof using Type.
+  intros ws ws' cs hw c.
+  eapply cumul_Cumul; [exact c|now apply type_Sort|now apply cumul_Sort].
+Qed.
 
 (** The typing and conversion motives keep terms fixed, so neither needs a
    context-closedness invariant. *)
@@ -367,7 +403,8 @@ Qed.
 Lemma cumul_ctx_nth {Γ Γ' n decl} :
   cumul_ctx Σ Γ' Γ -> nth_error Γ n = Some decl ->
   ∑ decl', ((nth_error Γ' n = Some decl')
-            × All_decls_alpha_pb Cumul (cumul_typed Σ (skipn (S n) Γ')) decl' decl)%type.
+            × All_decls_alpha_pb Cumul (compare_sort Σ Conv)
+                (cumul_typed Σ (skipn (S n) Γ')) decl' decl)%type.
 Proof using Type.
   intros h e.
   destruct (All2_fold_nth_r h e) as [decl' [hnth [_ hd]]].
@@ -533,10 +570,16 @@ Proof using wfΣ.
 
   (* C9. cumul_App.  Each field the node duplicates is compared, and the
      binder's judgement is what rebuilds the context the codomains live in. *)
-  - intros Γ pb na t t' u u' A A' B B' sA sB X cA icA cB icB ct ict cu icu Γ' h w.
+  - intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X cA icA cB icB ct ict cu icu
+           Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na A sA)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na sA A) h w HA) as [wext hext].
     eapply cumul_App.
+    + exact eqna.
+    + exact esA.
+    + exact wsA.
+    + exact esB.
+    + exact wsB.
     + exact HA.
     + exact (icA _ h w).
     + exact (icB _ hext wext).
@@ -544,29 +587,37 @@ Proof using wfΣ.
     + exact (icu _ h w).
 
   (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom codom' s s2 t t' eqna X cty icty ccod iccod
+  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X cty icty ccod iccod
            ct ict Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na ty s)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na s ty) h w HA) as [wext hext].
     eapply cumul_Lambda.
     + exact eqna.
+    + exact es.
+    + exact ws.
+    + exact es2.
+    + exact ws2.
     + exact HA.
     + exact (icty _ h w).
     + exact (iccod _ hext wext).
     + exact (ict _ hext wext).
 
   (* C11. cumul_Prod *)
-  - intros Γ pb na na' a a' b b' s1 s2 eqna X c1 ic1 c2 ic2 Γ' h w.
+  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na a s1)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na s1 a) h w HA) as [wext hext].
     eapply cumul_Prod.
     + exact eqna.
+    + exact es1.
+    + exact ws1.
+    + exact es2.
+    + exact ws2.
     + exact HA.
     + exact (ic1 _ h w).
     + exact (ic2 _ hext wext).
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' eqna X c1 ic1 c2 ic2
+  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' eqna es ws X c1 ic1 c2 ic2
            hcod ihcod c3 ic3 Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ')
                    (Judge (Some t) ty (Some s) (Some na.(binder_relevance))))
@@ -574,6 +625,8 @@ Proof using wfΣ.
     destruct (cc_snoc_all (decl := vdef na s t ty) h w HA) as [wext hext].
     eapply cumul_LetIn.
     + exact eqna.
+    + exact es.
+    + exact ws.
     + exact HA.
     + exact (ic1 _ h w).
     + exact (ic2 _ h w).
@@ -624,10 +677,10 @@ Proof using wfΣ.
 
   (* C14. cumul_Proj: the node's parameters are compared along the declared
      parameters *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
+  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
       hargs cc icc hcompat Γ' h w.
     eapply cumul_Proj;
-      [exact isdecl|exact hlen|exact (ihps _ h w)
+      [exact isdecl|exact esp|exact wsp|exact hlen|exact (ihps _ h w)
       |exact (cumul_ctx_inst_cc hargs h w)|exact (icc _ h w)|exact hcompat].
 
   (* C15. cumul_Fix *)
@@ -875,14 +928,20 @@ Proof using wfΣ.
     apply All_local_env_tip in hw' as [hwΔ' hjd'].
     pose proof (ihh := ih hwΔ hwΔ').
     constructor; [exact ihh|].
-    destruct hd as [na na' t t' s eqna [ct tt']
-                   |na na' b t b' t' s eqna [cb tb'] [ct tt']];
+    destruct hd as [na na' t t' s s' eqna eqs [ct tt']
+                   |na na' b t b' t' s s' eqna eqs [cb tb'] [ct tt']];
       cbn in hjd, hjd' |- *.
-    all: assert (ct' : cumulSpec0 typing Σ d' Conv t' t (tSort s))
-      by (apply (context_conversion_cumulSpec0 ihh hwΔ'); now apply cumul_Sym).
-    all: assert (tt : typing Σ d' t (tSort s))
-      by (apply (context_conversion_typing ihh hwΔ'); exact (unlift_TypUniv hjd)).
-    + eapply all_decls_alpha_vass; [now symmetry|exact (ct', tt)].
+    (* The symmetric pair records the RIGHT declaration's sort on the left,
+       so every judgement has to be carried from [s] to [s']. *)
+    all: pose proof (ws := typing_wf_sort wfΣ (unlift_TypUniv hjd));
+         pose proof (ws' := typing_wf_sort wfΣ (unlift_TypUniv hjd')).
+    all: assert (ct' : cumulSpec0 typing Σ d' Conv t' t (tSort s'))
+      by (eapply cumul_sort_move; [exact ws|exact ws'|exact eqs|exact hwΔ'|];
+          apply (context_conversion_cumulSpec0 ihh hwΔ'); now apply cumul_Sym).
+    all: assert (tt : typing Σ d' t (tSort s'))
+      by (eapply typing_sort_move; [exact ws|exact ws'|exact eqs|exact hwΔ'|];
+          apply (context_conversion_typing ihh hwΔ'); exact (unlift_TypUniv hjd)).
+    + eapply all_decls_alpha_vass; [now symmetry|now symmetry|exact (ct', tt)].
     + assert (cb' : cumulSpec0 typing Σ d' Conv b' b t').
       { apply (context_conversion_cumulSpec0 ihh hwΔ').
         eapply cumul_Cumul; [now apply cumul_Sym|exact tt'|].
@@ -891,7 +950,8 @@ Proof using wfΣ.
       { apply (context_conversion_typing ihh hwΔ').
         eapply type_Cumul; [exact (unlift_TermTyp hjd)|exact tt'|].
         eapply cumulSpec0_change_pb; exact ct. }
-      eapply all_decls_alpha_vdef; [now symmetry|exact (cb', tb)|exact (ct', tt)].
+      eapply all_decls_alpha_vdef;
+        [now symmetry|now symmetry|exact (cb', tb)|exact (ct', tt)].
 Qed.
 
 (** Transitivity of context conversion.  The middle context records one sort
@@ -909,16 +969,27 @@ Proof using wfΣ.
     apply All_local_env_tip in hw' as [hwΔ' hjd'].
     pose proof (ihh := ih _ hwΔ hwΔ' h2).
     constructor; [exact ihh|].
-    destruct hd as [na na' t t' s eqna [ct tt']
-                   |na na' b t b' t' s eqna [cb tb'] [ct tt']];
+    destruct hd as [na na' t t' s s' eqna1 eqs1 [ct tt']
+                   |na na' b t b' t' s s' eqna1 eqs1 [cb tb'] [ct tt']];
       depelim c; cbn in hjd, hjd' |- *.
+    (* The second comparison is stated at the MIDDLE declaration's sort, so
+       carrying it to the first prefix also means carrying it to [s]. *)
     all: pose proof (cl := wf_local_closed_context hwΔ);
-         pose proof (ht := unlift_TypUniv hjd).
-    + eapply all_decls_alpha_vass; [now etransitivity|split];
+         pose proof (ht := unlift_TypUniv hjd);
+         pose proof (ws := typing_wf_sort wfΣ ht);
+         pose proof (ws' := typing_wf_sort wfΣ (unlift_TypUniv hjd')).
+    + eapply all_decls_alpha_vass;
+        [now etransitivity|eapply compare_sort_Conv_trans; eassumption|split];
         [eapply cumul_Trans;
-           [exact cl|exact ct|exact (context_conversion_cumulSpec0 h hwΔ eqt.1)]
-        |exact (context_conversion_typing h hwΔ eqt.2)].
-    + eapply all_decls_alpha_vdef; [now etransitivity| |].
+           [exact cl|exact ct|
+            eapply cumul_sort_move;
+              [exact ws'|exact ws|now apply compare_sort_Conv_sym|exact hwΔ|
+               exact (context_conversion_cumulSpec0 h hwΔ eqt.1)]]
+        |eapply typing_sort_move;
+           [exact ws'|exact ws|now apply compare_sort_Conv_sym|exact hwΔ|
+            exact (context_conversion_typing h hwΔ eqt.2)]].
+    + eapply all_decls_alpha_vdef;
+        [now etransitivity|eapply compare_sort_Conv_trans; eassumption| |].
       * split.
         -- eapply cumul_Trans; [exact cl|exact cb|].
            eapply cumul_Cumul;
@@ -930,8 +1001,12 @@ Proof using wfΣ.
       * split;
           [eapply cumul_Trans;
              [exact cl|exact ct|
-              exact (context_conversion_cumulSpec0 h hwΔ eqt.1)]
-          |exact (context_conversion_typing h hwΔ eqt.2)].
+              eapply cumul_sort_move;
+                [exact ws'|exact ws|now apply compare_sort_Conv_sym|exact hwΔ|
+                 exact (context_conversion_cumulSpec0 h hwΔ eqt.1)]]
+          |eapply typing_sort_move;
+             [exact ws'|exact ws|now apply compare_sort_Conv_sym|exact hwΔ|
+              exact (context_conversion_typing h hwΔ eqt.2)]].
 Qed.
 
 (** The [wf_local] transport clients need: a context extension that is well

@@ -192,7 +192,10 @@ Proof using wfΣ.
     assert (hd0 : declared_projection Σ
       (mkProjection p.(proj_ind) md.(ind_npars) k) md id cd pd0)
       by exact (conj (proj1 hd) (conj hk eq_refl)).
-    eapply cumul_Proj; [exact hd0|exact hlen| |exact hargs|exact hcc|reflexivity].
+    eapply cumul_Proj;
+      [exact hd0|apply compare_sort_refl| |exact hlen| |exact hargs|exact hcc
+      |reflexivity].
+    { exact (typing_wf_sort wfΣ (declared_projection_sorting hd0 hc hlen hi)). }
     exact (declared_projection_sorting hd0 hc hlen hi). }
   pose proof (hsub := projection_observations_subslet (proj1 hd) hps hu
     hc hc' hlen hlen' hi hi' hpars hobs p.(proj_arg) ltac:(lia)).
@@ -224,8 +227,10 @@ Proof using wfΣ.
   cbn in hx. exact hx.
 Qed.
 
-Lemma ept_Proj {Γ p md id cd pd u args args' s c c'} :
-  declared_projection Σ p md id cd pd -> #|args| = md.(ind_npars) ->
+Lemma ept_Proj {Γ p md id cd pd u args args' s s' c c'} :
+  declared_projection Σ p md id cd pd ->
+  compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+  #|args| = md.(ind_npars) ->
   Σ ;;; Γ |- subst0 (c :: List.rev args) pd.(proj_type)@[u] : tSort s ->
   cumul_ctx_inst (fun Δ t t' A =>
     cumulSpec0 typing Σ Δ Conv t t' A ×
@@ -234,10 +239,10 @@ Lemma ept_Proj {Γ p md id cd pd u args args' s c c'} :
   cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args) ->
   ept (Σ := Σ) Γ c c' (tInd p.(proj_ind) u args) ->
   compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
-  ept (Σ := Σ) Γ (tProj p u args s c) (tProj p u args' s c')
+  ept (Σ := Σ) Γ (tProj p u args s c) (tProj p u args' s' c')
     (subst0 (c :: List.rev args) pd.(proj_type)@[u]).
 Proof using wfΣ.
-  intros hd hlen hs hargs hcc [hc hc0'] hsort.
+  intros hd eqs ws' hlen hs hargs hcc [hc hc0'] hsort.
   pose proof (hi := cumul_ctx_inst_left hargs).
   pose proof (hwpars := ept_cstr_telescope (typing_wf_local hc) (proj1 hd)
     (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)).
@@ -274,7 +279,15 @@ Proof using wfΣ.
       subst0 (c' :: List.rev args') pd.(proj_type)@[u] : tSort s).
     { eapply type_Cumul; [exact htsort'| |exact hss].
       exact (type_Sort Σ Γ s (typing_wf_local hs) ws). }
-    assert (ht' : Σ ;;; Γ |- tProj p u args' s c' :
+    (* the right node records [s'], so its own sorting and its own sort
+       condition are the left ones carried along the comparison *)
+    assert (htsorts'' : Σ ;;; Γ |-
+      subst0 (c' :: List.rev args') pd.(proj_type)@[u] : tSort s')
+      by exact (typing_sort_move ws ws' eqs (typing_wf_local hc) htsorts').
+    assert (hsort' : compare_sort Σ Conv
+              (subst_instance_sort u pd.(proj_sort)) s')
+      by (eapply compare_sort_trans; [exact hsort|exact eqs]).
+    assert (ht' : Σ ;;; Γ |- tProj p u args' s' c' :
       subst0 (c' :: List.rev args') pd.(proj_type)@[u]).
     { now eapply type_Proj. }
     assert (htconvs : cumulSpec0 typing Σ Γ Conv

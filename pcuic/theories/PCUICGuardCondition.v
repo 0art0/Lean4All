@@ -57,7 +57,8 @@ Class GuardCheckerCorrect `{checker_flags} :=
     guard b Σ Γ mfix ;
 
   guard_context_cumulativity `{checker_flags} b Σ Γ Γ' mfix :
-    All2_fold (cumul_decls (cumulSpec0 typing) Σ) Γ' Γ ->
+    All2_fold (cumul_decls (cumulSpec0 typing)
+                (fun Σ => compare_sort Σ Conv) Σ) Γ' Γ ->
     guard b Σ Γ mfix ->
     guard b Σ Γ' mfix ;
 

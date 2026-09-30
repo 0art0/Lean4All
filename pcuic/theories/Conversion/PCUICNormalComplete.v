@@ -3522,18 +3522,19 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma complete_product_case
-    {Γ na na' sA sB A A' B B' n m nA mA nB mB S S'} :
+    {Γ na na' sA sA' sB sB' A A' B B' n m nA mA nB mB S S'} :
   na.(binder_relevance) = na'.(binder_relevance) ->
-  deep_type Σ Γ A nA sA -> deep_type Σ Γ A' mA sA ->
+  normal_sort_eqb Σ sA sA' = true -> normal_sort_eqb Σ sB sB' = true ->
+  deep_type Σ Γ A nA sA -> deep_type Σ Γ A' mA sA' ->
   normal_form_eqb Σ nA mA = true ->
   deep_type Σ (Γ ,, vass na sA A) B nB sB ->
-  deep_type Σ (Γ ,, vass na' sA A') B' mB sB ->
+  deep_type Σ (Γ ,, vass na' sA' A') B' mB sB' ->
   normal_form_eqb Σ nB mB = true ->
   deep_type Σ Γ (tProd na sA sB A B) n S ->
-  deep_type Σ Γ (tProd na' sA sB A' B') m S' ->
+  deep_type Σ Γ (tProd na' sA' sB' A' B') m S' ->
   normal_form_eqb Σ n m = true.
 Proof.
-  intros er hA hA' eA hB hB' eB h h'.
+  intros er esA esB hA hA' eA hB hB' eB h h'.
   destruct (deep_type_product_form h) as [a [b [-> [ha hb]]]].
   destruct (deep_type_product_form h') as [a' [b' [-> [ha' hb']]]].
   pose proof (deep_type_unique wfΣ hNorm hInj ha hA).1 as ea.
@@ -3541,7 +3542,7 @@ Proof.
   pose proof (deep_type_unique wfΣ hNorm hInj hb hB).1 as eb.
   pose proof (deep_type_unique wfΣ hNorm hInj hB' hb').1 as eb'.
   cbn [normal_form_eqb].
-  rw er !eqb_refl !normal_sort_eqb_refl.
+  rw er !eqb_refl esA esB.
   rw (normal_form_eqb_trans _ _ _ _ ea
     (normal_form_eqb_trans _ _ _ _ eA ea')).
   exact (normal_form_eqb_trans _ _ _ _ eb
@@ -4246,12 +4247,16 @@ Qed.
     development for the unannotated syntax, where the only proof of it went
     through completeness of the type comparison, which is what this induction
     is establishing. *)
+(* The two declarations record sorts that the congruences now only COMPARE,
+   so the move is stated at two sorts, and so is the codomain's: a binding
+   congruence hands over exactly this. *)
 Definition DeepTypeVassMove : Type :=
-  forall Γ na na' s A A' B n m sB,
+  forall Γ na na' s s' A A' B n m sB sB',
     eq_binder_annot na na' ->
+    compare_sort Σ Conv s s' -> compare_sort Σ Conv sB sB' ->
     cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
     deep_type Σ (Γ ,, vass na s A) B n sB ->
-    deep_type Σ (Γ ,, vass na' s A') B m sB ->
+    deep_type Σ (Γ ,, vass na' s' A') B m sB' ->
     normal_form_eqb Σ n m = true.
 
 (** The move is not WEAKER than the case it serves.  Reading the two contexts
@@ -4262,12 +4267,12 @@ Definition DeepTypeVassMove : Type :=
     congruences, and lets five of them share one statement, but it does not
     reduce the problem to anything weaker than the theorem itself. *)
 Lemma deep_type_vass_move_of_prod :
-  (forall Γ na na' s sB A A' B,
-     TypeComparisonCompleteAt Γ (tProd na s sB A B) (tProd na' s sB A' B)) ->
+  (forall Γ na na' s s' sB sB' A A' B,
+     TypeComparisonCompleteAt Γ (tProd na s sB A B) (tProd na' s' sB' A' B)) ->
   DeepTypeVassMove.
 Proof.
-  intros hprod Γ na na' s A A' B n m sB ena hconv h g.
-  destruct (cumul_typing wfΣ Γ Conv A A' (tSort s) hconv) as [hA hA'].
+  intros hprod Γ na na' s s' A A' B n m sB sB' ena es esB hconv h g.
+  destruct (cumul_typing wfΣ Γ Conv A A' (tSort s) hconv) as [hA _].
   pose proof (hB := deep_type_has_type Σ _ _ _ _ h).
   pose proof (hB' := deep_type_has_type Σ _ _ _ _ g).
   (* the two declarations are well formed, which is what [type_Prod] wants *)
@@ -4275,13 +4280,17 @@ Proof.
   pose proof (hwf' := typing_wf_local hB').
   depelim hwf. depelim hwf'.
   pose proof (hP := type_Prod Σ Γ na A B s sB l hB).
-  pose proof (hP' := type_Prod Σ Γ na' A' B s sB l0 hB').
+  pose proof (hP' := type_Prod Σ Γ na' A' B s' sB' l0 hB').
+  (* the right domain is typed at the sort ITS declaration records *)
+  pose proof (hA' := unlift_TypUniv l0).
   pose proof (hS := type_Sort Σ Γ s (typing_wf_local hA)
     (typing_wf_sort wfΣ hA)).
+  pose proof (hS' := type_Sort Σ Γ s' (typing_wf_local hA')
+    (typing_wf_sort wfΣ hA')).
   destruct (@deep_type_normalization_in cf Σ hNorm Γ A (tSort s)
     (Sort.super s) hA hS) as [nAS [nA hnA]].
-  destruct (@deep_type_normalization_in cf Σ hNorm Γ A' (tSort s)
-    (Sort.super s) hA' hS) as [mAS [mA hmA]].
+  destruct (@deep_type_normalization_in cf Σ hNorm Γ A' (tSort s')
+    (Sort.super s') hA' hS') as [mAS [mA hmA]].
   (* each product is in weak head normal form already, so its type normal
      form is the shape rule applied to the domain and to the codomain, and
      the codomain's is the derivation the move was asked about *)
@@ -4293,29 +4302,33 @@ Proof.
       now apply cumul_Refl.
     - eapply dn_type_prod; [exact hP|apply normal_sort_eqb_refl
         |exact (deep_normal_sort_type hnA)|exact h]. }
-  assert (dP' : deep_type Σ Γ (tProd na' s sB A' B)
-                 (nfProd na'.(binder_relevance) s sB mA m)
-                 (Sort.sort_of_product s sB)).
+  assert (dP' : deep_type Σ Γ (tProd na' s' sB' A' B)
+                 (nfProd na'.(binder_relevance) s' sB' mA m)
+                 (Sort.sort_of_product s' sB')).
   { eapply dn_type_red.
     - eapply dn_red_type; [exact hP'|apply dn_red_refl|apply dn_whnf_prod|].
       now apply cumul_Refl.
     - eapply dn_type_prod; [exact hP'|apply normal_sort_eqb_refl
         |exact (deep_normal_sort_type hmA)|exact g]. }
-  pose proof (e := hprod Γ na na' s sB A A' B _ _ _ _ dP dP').
+  pose proof (e := hprod Γ na na' s s' sB sB' A A' B _ _ _ _ dP dP').
   cbn in e. move/andP: e => [] _ e. exact e.
 Qed.
 
-Lemma rule_Prod (hmove : DeepTypeVassMove) : forall Γ na na' a a' b b' s1 s2,
+Lemma rule_Prod (hmove : DeepTypeVassMove) :
+  forall Γ na na' a a' b b' s1 s1' s2 s2',
   eq_binder_annot na na' ->
+  compare_sort Σ Conv s1 s1' -> wf_sort Σ s1' ->
+  compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
   lift_typing typing Σ Γ (j_vass_s na a s1) ->
   cumulSpec0 typing Σ Γ Conv a a' (tSort s1) ->
   ComparisonCompleteAt Γ a a' (tSort s1) ->
   cumulSpec0 typing Σ (Γ ,, vass na s1 a) Conv b b' (tSort s2) ->
   ComparisonCompleteAt (Γ ,, vass na s1 a) b b' (tSort s2) ->
-  ComparisonCompleteAt Γ (tProd na s1 s2 a b) (tProd na' s1 s2 a' b')
+  ComparisonCompleteAt Γ (tProd na s1 s2 a b) (tProd na' s1' s2' a' b')
     (tSort (Sort.sort_of_product s1 s2)).
 Proof.
-  intros Γ na na' a a' b b' s1 s2 ena _ hca ihca hcb ihcb n m nA mA σ σ' hn hm.
+  intros Γ na na' a a' b b' s1 s1' s2 s2' ena es1 ws1 es2 ws2 _
+         hca ihca hcb ihcb n m nA mA σ σ' hn hm.
   (* the two products, read as types *)
   pose proof (ha := deep_normal_sort_type hn).
   pose proof (hb := deep_normal_sort_type hm).
@@ -4333,11 +4346,14 @@ Proof.
   destruct (@deep_type_normalization_in cf Σ hNorm (Γ ,, vass na s1 a) b'
     (tSort s2) (Sort.super s2) hb' hS) as [nb'S [m2' hm2']].
   pose proof (g2' := deep_normal_sort_type hm2').
-  eapply (complete_product_case wfΣ hNorm hInj);
-    [exact ena|exact h1|exact g1|exact (ta _ _ _ _ h1 g1)
+  eapply (complete_product_case (sA := s1) (sA' := s1') (sB := s2) (sB' := s2')
+            wfΣ hNorm hInj);
+    [exact ena|now apply normal_sort_eqb_spec|now apply normal_sort_eqb_spec
+    |exact h1|exact g1|exact (ta _ _ _ _ h1 g1)
     |exact h2|exact g2
     |exact (normal_form_eqb_trans _ _ _ _ (tb _ _ _ _ h2 g2')
-              (hmove Γ na na' s1 a a' b' m2' m2 s2 ena hca g2' g2))
+              (hmove Γ na na' s1 s1' a a' b' m2' m2 s2 s2'
+                     ena es1 es2 hca g2' g2))
     |exact ha|exact hb].
 Qed.
 

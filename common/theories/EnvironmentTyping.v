@@ -318,9 +318,9 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
   (** Well-formedness of local environments embeds a sorting for each variable *)
 
   (* A declaration RECORDS the sort of its type, so what is well formed has to
-     be well formed AT that sort: otherwise nothing determines it, and the two
-     declarations an [All_decls_alpha_pb] compares share a sort that neither of
-     them is typed at. *)
+     be well formed AT that sort: otherwise nothing determines it, and the
+     sort an [All_decls_alpha_pb] compares two declarations' types at is one
+     neither of them is typed at. *)
   Abbreviation on_local_decl P Γ d :=
     (P Γ (j_decl_s d (Some d.(decl_sort)))) (only parsing).
 
@@ -1198,30 +1198,41 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
 
   Section Conversion.
   Context (cumul_gen : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+  (* A declaration RECORDS the sort of its type, and that sort is DUPLICATED
+     data like every other annotation: two related declarations need only
+     carry sorts this relation identifies, not identical ones.  Sharing them
+     would not be closed under the universe instance congruence, which relates
+     [t@[u]] and [t@[u']] at equal universes and not at identical ones. *)
+  Context (cmp_sort_gen : global_env_ext -> Sort.t -> Sort.t -> Prop).
 
-  Inductive All_decls_alpha_pb {pb} {P : conv_pb -> term -> term -> term -> Type} :
+  Inductive All_decls_alpha_pb {pb} {Ps : Sort.t -> Sort.t -> Prop}
+      {P : conv_pb -> term -> term -> term -> Type} :
     context_decl -> context_decl -> Type :=
-  (* The two types are compared AT one sort, and that sort is the sort each of
-     the two declarations records: an annotated binder node built from either
-     declaration is then built at the sort the comparison is indexed by. *)
-  | all_decls_alpha_vass {na na' : binder_annot name} {t t' : term} {s}
+  (* The two types are compared AT the LEFT declaration's sort, and the two
+     sorts are compared by [Ps]: an annotated binder node built from the left
+     declaration is then built at the sort the comparison is indexed by, and
+     one built from the right declaration is brought to it by the sort
+     comparison. *)
+  | all_decls_alpha_vass {na na' : binder_annot name} {t t' : term} {s s'}
     (eqna : eq_binder_annot na na')
+    (eqs : Ps s s')
     (eqt : P pb t t' (tSort s)) :
-    All_decls_alpha_pb (vass na s t) (vass na' s t')
+    All_decls_alpha_pb (vass na s t) (vass na' s' t')
 
-  | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term} {s}
+  | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term} {s s'}
     (eqna : eq_binder_annot na na')
+    (eqs : Ps s s')
     (eqb : P Conv b b' t) (* Note that definitions must be convertible, otherwise this notion
     of cumulativity is useless *)
     (eqt : P pb t t' (tSort s)) :
-    All_decls_alpha_pb (vdef na s b t) (vdef na' s b' t').
+    All_decls_alpha_pb (vdef na s b t) (vdef na' s' b' t').
   (* Scheme All for All_decls_alpha_pb. *)
   Derive Signature NoConfusion for All_decls_alpha_pb.
 
-  Arguments All_decls_alpha_pb pb P : clear implicits.
+  Arguments All_decls_alpha_pb pb Ps P : clear implicits.
 
   Definition cumul_pb_decls pb (Σ : global_env_ext) (Γ Γ' : context) : forall (x y : context_decl), Type :=
-    All_decls_alpha_pb pb (cumul_gen Σ Γ).
+    All_decls_alpha_pb pb (cmp_sort_gen Σ) (cumul_gen Σ Γ).
 
   Definition cumul_pb_context pb (Σ : global_env_ext) :=
     All2_fold (cumul_pb_decls pb Σ).
@@ -1230,18 +1241,22 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
     All2_fold (fun Δ Δ' => cumul_pb_decls Cumul Σ (Γ ,,, Δ) (Γ ,,, Δ')) Δ Δ'.
   End Conversion.
 
-  Arguments All_decls_alpha_pb pb P : clear implicits.
+  Arguments All_decls_alpha_pb pb Ps P : clear implicits.
   Abbreviation conv cumul_gen Σ Γ := (cumul_gen Σ Γ Conv).
   Abbreviation cumul cumul_gen Σ Γ := (cumul_gen Σ Γ Cumul).
 
-  Abbreviation conv_decls cumul_gen := (cumul_pb_decls cumul_gen Conv).
-  Abbreviation cumul_decls cumul_gen := (cumul_pb_decls cumul_gen Cumul).
-  Abbreviation conv_context cumul_gen Σ := (cumul_pb_context cumul_gen Conv Σ).
-  Abbreviation cumul_context cumul_gen Σ := (cumul_pb_context cumul_gen Cumul Σ).
+  Abbreviation conv_decls cumul_gen cmp_sort_gen :=
+    (cumul_pb_decls cumul_gen cmp_sort_gen Conv).
+  Abbreviation cumul_decls cumul_gen cmp_sort_gen :=
+    (cumul_pb_decls cumul_gen cmp_sort_gen Cumul).
+  Abbreviation conv_context cumul_gen cmp_sort_gen Σ :=
+    (cumul_pb_context cumul_gen cmp_sort_gen Conv Σ).
+  Abbreviation cumul_context cumul_gen cmp_sort_gen Σ :=
+    (cumul_pb_context cumul_gen cmp_sort_gen Cumul Σ).
 
-  Lemma All_decls_alpha_pb_impl {pb} {P Q : conv_pb -> term -> term -> term -> Type} {t t'} :
+  Lemma All_decls_alpha_pb_impl {pb} {Ps} {P Q : conv_pb -> term -> term -> term -> Type} {t t'} :
     (forall pb t t' A, P pb t t' A -> Q pb t t' A) ->
-    All_decls_alpha_pb pb P t t' -> All_decls_alpha_pb pb Q t t'.
+    All_decls_alpha_pb pb Ps P t t' -> All_decls_alpha_pb pb Ps Q t t'.
   Proof. induction 2; econstructor; eauto. Qed.
 End Conversion.
 

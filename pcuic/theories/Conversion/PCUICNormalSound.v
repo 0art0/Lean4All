@@ -117,7 +117,7 @@ Lemma normal_ctx_move_vass {cf : checker_flags} {Σ : global_env_ext}
 Proof.
   intros [hc hw] hw' e hAA' hA. split.
   - constructor; [exact hc|].
-    eapply all_decls_alpha_vass; [exact e|].
+    eapply all_decls_alpha_vass; [exact e|apply compare_sort_refl|].
     split; [exact hAA'|exact hA].
   - exact hw'.
 Qed.
@@ -137,7 +137,7 @@ Lemma normal_ctx_move_vdef {cf : checker_flags} {Σ : global_env_ext}
 Proof.
   intros [hc hw] hw' e hbb' hAA' hA. split.
   - constructor; [exact hc|].
-    eapply all_decls_alpha_vdef; [exact e| |].
+    eapply all_decls_alpha_vdef; [exact e|apply compare_sort_refl| |].
     + split; [exact hbb'|exact (cumul_typing wfΣ _ _ _ _ _ hbb').2].
     + split; [exact hAA'|exact hA].
   - exact hw'.
@@ -499,7 +499,10 @@ Proof.
   pose proof (typing_wf_sort wfΣ hcanonical) as wCanonical.
   eapply conv_retype_sort_eqb; [exact (typing_wf_local hprod)|exact wS|
     exact wCanonical|exact eS|].
-  now apply cumul_Prod.
+  eapply cumul_Prod;
+    [exact e|apply compare_sort_refl|exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
+    |apply compare_sort_refl|exact (typing_wf_sort wfΣ hBty)
+    |exact hj|exact cA|exact cB].
 Qed.
 
 (** After component congruence has produced a product with the left sorts,
@@ -1816,13 +1819,17 @@ Proof.
   intros hj hB cA cB cF cArg ht hu en ea eb.
   pose proof (cumul_typing wfΣ _ _ _ _ _ cArg) as [ha hb].
   pose proof (ept_subst0_cong hB cB ha hb cArg) as cRes.
-  pose proof (cumul_App typing Σ Γ Conv na f g a b A A' B B' sa sb
+  (* The congruence carries the binder annotation over, so the step already
+     lands on the RIGHT name and only the two sorts are left to patch. *)
+  pose proof (cumul_App typing Σ Γ Conv na na' f g a b A A' B B' sa sa sb sb
+    en (compare_sort_refl Σ Conv sa) (typing_wf_sort wfΣ (unlift_TypUniv hj))
+    (compare_sort_refl Σ Conv sb) (typing_wf_sort wfΣ hB)
     hj cA cB cF cArg) as hStep.
   pose proof (cumul_typing wfΣ _ _ _ _ _ hStep).1 as hCanonical.
   pose proof (typing_unique_path wfΣ Γ (tApp na sa sb A B f a)
     (B{0 := a}) T hCanonical ht) as hPath.
   pose proof (conversion_along_cumul_path Γ Conv
-    (tApp na sa sb A B f a) (tApp na sa sb A' B' g b)
+    (tApp na sa sb A B f a) (tApp na' sa sb A' B' g b)
     (B{0 := a}) T hPath hStep) as hStepT.
   pose proof (cumul_typing wfΣ _ _ _ _ _ hStepT).2 as hMid.
   assert (huLeft : typing Σ Γ (tApp na' sa' sb' A' B' g b) (B{0 := a})).
@@ -1830,8 +1837,8 @@ Proof.
     now apply cumul_Sym. }
   pose proof (typing_along_cumul_path Γ
     (tApp na' sa' sb' A' B' g b) (B{0 := a}) T hPath huLeft) as huT.
-  pose proof (normal_app_annotation_alpha Γ na na' sa sa' sb sb'
-    A' B' g b T hMid huT en ea eb) as hAlpha.
+  pose proof (normal_app_annotation_alpha Γ na' na' sa sa' sb sb'
+    A' B' g b T hMid huT eq_refl ea eb) as hAlpha.
   eapply cumul_Trans; [exact (typing_closed_context ht)|exact hStepT|exact hAlpha].
 Qed.
 
@@ -2299,7 +2306,9 @@ Proof.
   assert (cStep : cumulSpec0 typing Σ Γ Conv
     (tProj p u params su x) (tProj p u params' su x)
     (subst0 (x :: List.rev params) pd.(proj_type)@[u])).
-  { eapply cumul_Proj; [exact hd|exact hlen|exact hSortU|exact hConvArgs|
+  { eapply cumul_Proj;
+      [exact hd|apply compare_sort_refl|exact (typing_wf_sort wfΣ hSortU)
+      |exact hlen|exact hSortU|exact hConvArgs|
       apply cumul_Refl; exact hxU|reflexivity]. }
   assert (hMid : typing Σ Γ (tProj p u params' su x)
     (subst0 (x :: List.rev params') pd.(proj_type)@[u])).
@@ -2675,9 +2684,12 @@ Proof.
   { unfold subst1. change 1 with (Datatypes.S 0) at 2.
     rw (subst_reli_lift_id 0 0 Cod (le_n 0)). apply lift0_id. }
   replace Cod with ((lift 1 1 Cod){0 := tRel 0}) at 2 by now rw eCod.
-  eapply cumul_App; [exact hjLift|exact cDomLift|exact cCodLift|
+  eapply cumul_App; [reflexivity|apply compare_sort_refl| |apply compare_sort_refl|
+    |exact hjLift|exact cDomLift|exact cCodLift|
     exact (cumul_Refl typing Σ _ Conv _ _ hgLift)|
     exact (cumul_Refl typing Σ _ Conv _ _ hRel)].
+  - exact (typing_wf_sort wfΣ (unlift_TypUniv hjLift)).
+  - exact (typing_wf_sort wfΣ (deep_type_has_type Σ _ _ _ _ hCod)).
 Qed.
 
 Lemma normal_eta_app_annotation_alpha {cf : checker_flags}
@@ -3260,8 +3272,9 @@ Proof.
   assert (cStep : cumulSpec0 typing Σ Γ Conv
     (tProj p u params sp c) (tProj p u params' sp c')
     (subst0 (c :: List.rev params) (proj_type pd')@[u])).
-  { eapply cumul_Proj; [exact hd|exact hlen|exact hA0sort|exact hConvArgs|
-      exact cScrut|exact hsort]. }
+  { eapply cumul_Proj;
+      [exact hd|apply compare_sort_refl|exact (typing_wf_sort wfΣ hA0sort)
+      |exact hlen|exact hA0sort|exact hConvArgs|exact cScrut|exact hsort]. }
   pose proof (declared_projection_sorting hd htcu' hlen' hiR) as hM0su.
   assert (hM0sp : typing Σ Γ
     (subst0 (c' :: List.rev params') (proj_type pd')@[u]) (tSort sp)).
@@ -3876,7 +3889,7 @@ Proof.
       (Γ ,,, (Δ' ,, vdef na (subst_instance_sort u sd) b@[v] T@[v]))
       (Γ ,,, (Δ ,, vdef na (subst_instance_sort u sd) b@[u] T@[u]))).
     { constructor; [exact hcc|].
-      eapply all_decls_alpha_vdef; [reflexivity| |].
+      eapply all_decls_alpha_vdef; [reflexivity|apply compare_sort_refl| |].
       - split; [now apply cumul_Sym|exact hbLc'].
       - split; [|exact hTLc].
         eapply cumulSpec0_change_pb. now apply cumul_Sym. }
@@ -3918,7 +3931,7 @@ Proof.
       (Γ ,,, (Δ' ,, vass na (subst_instance_sort u sd) T@[v]))
       (Γ ,,, (Δ ,, vass na (subst_instance_sort u sd) T@[u]))).
     { constructor; [exact hcc|].
-      eapply all_decls_alpha_vass; [reflexivity|].
+      eapply all_decls_alpha_vass; [reflexivity|apply compare_sort_refl|].
       split; [|exact hTLc].
       eapply cumulSpec0_change_pb. now apply cumul_Sym. }
     rw -(subst_app_telescope [i] s 0) in hc.

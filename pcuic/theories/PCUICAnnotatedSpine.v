@@ -65,7 +65,9 @@ Proof using wfΣ.
     apply ih.
     + eapply type_LetIn; eassumption.
     + eapply type_LetIn; eassumption.
-    + eapply cumul_LetIn; [reflexivity|exact hj| | | |exact hc].
+    + eapply cumul_LetIn;
+        [reflexivity|apply compare_sort_refl
+        |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))|exact hj| | | |exact hc].
       * apply cumul_Refl. exact (unlift_TermTyp hj).
       * apply cumul_Refl. exact (unlift_TypUniv hj).
       * apply cumul_Refl. exact hss.
@@ -74,7 +76,11 @@ Proof using wfΣ.
     apply ih.
     + now eapply type_Prod.
     + now eapply type_Prod.
-    + eapply cumul_Prod; [reflexivity|exact hj| |exact hc].
+    + eapply cumul_Prod;
+        [reflexivity|apply compare_sort_refl
+        |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
+        |apply compare_sort_refl|exact (typing_wf_sort wfΣ hT)
+        |exact hj| |exact hc].
       apply cumul_Refl. exact (unlift_TypUniv hj).
 Qed.
 
@@ -302,7 +308,11 @@ Proof using wfΣ.
       (tApp na sd (it_sort_of_prod (List.rev tel) s) (subst0 σ A)
         (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) f' i)
       ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := i})).
-    { eapply cumul_App; [exact hj| | |exact he|].
+    { eapply cumul_App;
+        [reflexivity|apply compare_sort_refl
+        |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
+        |apply compare_sort_refl|exact (typing_wf_sort wfΣ hB')
+        |exact hj| | |exact he|].
       - apply cumul_Refl. exact (unlift_TypUniv hj).
       - now apply cumul_Refl.
       - now apply cumul_Refl. }

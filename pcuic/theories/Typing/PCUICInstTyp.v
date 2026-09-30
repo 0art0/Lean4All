@@ -1032,7 +1032,7 @@ Proof.
 
   (* C9. cumul_App.  Each field the node duplicates is compared, and the
      binder's judgement is what rebuilds the context the codomains live in. *)
-  - intros Γ pb na t t' u u' A A' B B' sA sB X cA icA cB icB ct ict cu icu
+  - intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X cA icA cB icB ct ict cu icu
       Δ σ hΔ hσ hΓ.
     destruct (cumulSpec0_is_open hΓ cA) as [hA [hA' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
@@ -1048,7 +1048,7 @@ Proof.
     + exact (icu _ _ hΔ hσ hΓ).
 
   (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom codom' s s2 t t' eqna X cty icty ccod iccod
+  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X cty icty ccod iccod
            ct ict Δ σ hΔ hσ hΓ.
     destruct (cumulSpec0_is_open hΓ cty) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s ty))
@@ -1063,7 +1063,7 @@ Proof.
     + eapply ict; [exact wfext|now eapply well_subst_Up|exact hΓ'].
 
   (* C11. cumul_Prod *)
-  - intros Γ pb na na' a a' b b' s1 s2 eqna X c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
+  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
     destruct (cumulSpec0_is_open hΓ c1) as [ha [ha' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s1 a))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -1076,7 +1076,7 @@ Proof.
     + eapply ic2; [exact wfext|now eapply well_subst_Up|exact hΓ'].
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' eqna X c1 ic1 c2 ic2
+  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' eqna es ws X c1 ic1 c2 ic2
            hcod ihcod c3 ic3 Δ σ hΔ hσ hΓ.
     destruct (cumulSpec0_is_open hΓ c1) as [ht [ht' hty]].
     assert (hΓ' : is_closed_context (Γ ,, vdef na s t ty))
@@ -1214,7 +1214,7 @@ Proof.
       exact ihrigh.
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
+  - intros Γ pb pr c c' u mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
       hargs cc icc hcompat Δ σ hΔ hσ hΓ.
     cbn.
     assert (e : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]

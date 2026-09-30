@@ -3,6 +3,230 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-09-30: the congruences COMPARE
+their stored sorts.** `cumul_App`, `cumul_Lambda`, `cumul_Prod`,
+`cumul_LetIn` and `cumul_Proj` now take a second sort for each annotation and
+a `compare_sort Σ Conv` premise between the two, and conclude about the right
+node's own annotations. The enabling half is done and was green on its own:
+`All_decls_alpha_pb` in `EnvironmentTyping.v` takes a relation on sorts
+(`cumul_pb_decls` instantiates it with `compare_sort Σ Conv`, the syntactic
+`compare_decls` with `eq`), so a typed context relation can now pair
+declarations whose recorded sorts are equal without being identical, which is
+what a congruence needs to compare a codomain under the binder. Done with it:
+the three induction principles, the two in `PCUICCumulSize.v` and the size
+function, `PCUICOnFreeVarsSpec.v`, and the five transport files.
+
+Each of the five rules also CARRIES well formedness of its right sorts, as
+`cumul_Sort` carries `wf_sort Σ s` and `wf_sort Σ s'` for both of its own.
+That is forced: retyping the right node applies `type_App` or `type_Prod` to
+it, and those read the node's OWN annotations, so `type_App` on
+`tApp na' sA' sB' A' B' t' u'` asks for `B' : tSort sB'`, which is the left
+premise `B' : tSort sB` carried along `compare_sort Σ Conv sB sB'` by
+`cumul_Sort`; and `cumul_Sort` needs `wf_sort Σ sB'`, which does NOT follow
+from `wf_sort Σ sB` and the comparison, since a sort equal under the
+constraints may still mention a level the environment does not declare. The
+LEFT sorts need no premise: each is the sort of a term the rule already types.
+
+The endpoint typing is DONE and `cumul_typing` closes. The four binding
+congruences retype the right node at its own annotations and move the result:
+`ept_App`, `ept_Prod`, `ept_Lambda` and `ept_LetIn` go through
+`ept_dom_cc_sort` and `ept_vdef_cc`, which pair two declarations whose sorts
+differ, and through `typing_sort_move` and `cumul_sort_move` in
+`PCUICContextConversionTyp.v`, `compare_sort_product'`, `compare_sort_sym'`,
+`compare_sort_relevance` and `ept_vass_sort` in `PCUICEndpointTyping.v`; the
+last of those is what shows a binder's relevance survives the move, which is
+all `type_Prod` reads off it. `ept_Proj` in `PCUICProjectionConversion.v`
+carries the projection's sort the same way.
+
+Deep comparison completeness follows. `complete_product_case` compares the
+two sorts a product's normal form records with `normal_sort_eqb`, which is
+what the congruence's comparisons give it, and `DeepTypeVassMove`, the
+development's open assumption about moving a deep type across two `vass`
+declarations, is WIDENED to two sorts:
+
+    forall Γ na na' s s' A A' B n m sB sB',
+      eq_binder_annot na na' ->
+      compare_sort Σ Conv s s' -> compare_sort Σ Conv sB sB' -> ...
+
+`deep_type_vass_move_of_prod` still shows the assumption and the product case
+are inter-derivable at that shape, so widening it does not make it stronger
+than the theorem it serves: it reads the right domain at the sort ITS
+declaration records, and each product's normal form is built at its own
+`sort_of_product`.
+
+**2026-09-30: the application congruence COMPARES its binder annotation, and
+so does the spine walk.** `cumul_App` was the one rule of `cumulSpec0` that
+paired two nodes carrying a binder annotation and forced the two to be
+IDENTICAL: it concluded about `tApp na sA sB A B t u` and
+`tApp na sA sB A' B' t' u'`, one `na` for both. It now takes `na'` and
+`eq_binder_annot na na'`, as `cumul_Lambda`, `cumul_Prod` and `cumul_LetIn`
+always did, and concludes about `tApp na' sA sB A' B' t' u'`. The walk
+`cumul_spine_inst` did the same to an annotation's `aa_name`, and it too now
+compares it; `cumul_spine_inst_All2` hands back `eq_binder_annot` in place of
+the equation it used to hand back.
+
+A binder's name is not data any judgement reads. `eq_binder_annot` is
+equality of the RELEVANCE alone, `All_decls_alpha_pb` relates two
+declarations that agree only that far, and so does `eq_term`, whose `eq_App`
+compares the two names with `eq_binder_annot`. Forcing them equal made the
+congruence stricter on this one field than the alpha rule beside it, exactly
+as the fixpoint congruences were stricter on a definition's sort before
+2026-09-28.
+
+The endpoint typing is where the work is, and it needs nothing new:
+`ept_App` sorts the right node's product under the right name by
+`ept_vass_conv`, which takes the name change already, moves the right
+codomain into `Γ ,, vass na' sA A'` by `ept_dom_conv`, which takes it too,
+and retypes the right head at `tProd na' sA sB A' B'` along `cumul_Prod`,
+whose own conclusion changes the name. Downstream the change is mechanical:
+the three induction principles, the two in `PCUICCumulSize.v`, the size
+function's positional patterns, and the seven transport and congruence
+proofs that build an application node. In `PCUICNormalSound.v` it is a
+simplification: `normal_app_comparison_step_of_result_conv` used to build
+the step under the left name and then patch the name AND the two sorts with
+`cumul_Alpha`; the congruence now carries the name, so the patch is left
+with the sorts alone.
+
+Deliberately NOT touched: `cumul_beta` and `cumul_zeta` still require a
+redex's own annotations to agree with each other, so
+`tApp na sA sB A B (tLambda na' sA sB A B t) a` does not beta reduce when the
+two names differ, although it is well typed. That is a question about which
+terms REDUCE and not about which comparisons a congruence allows, and the
+weak head machine and the deep normalization rules would have to move with
+it, so it is left for its own pass.
+
+**2026-09-30: the projection node's INSTANCE cannot be unshared without a
+premise on `type_Proj`.** The pass that compares a projection's stored
+universe instance, the last annotation `cumul_Proj` shares while `eq_Proj`
+compares it, was started and rolled back. The rule and all the plumbing are
+mechanical, along the lines of the sort pass:
+
+    | cumul_Proj : forall p c c' u u' ... ,
+        declared_projection Σ p mdecl idecl cdecl pdecl ->
+        cmp_universe_instance (compare_universe Σ Conv) u u' ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' -> ...
+        Σ ;;; Γ ⊢ tProj p u args s c ≤s[pb] tProj p u' args' s' c' : ...
+
+The two consistency premises are not optional. Typing the right node by
+`type_Proj` needs the scrutinee at `tInd p.(proj_ind) u' args'`, and the only
+way there from `c' : tInd p.(proj_ind) u args` is `cumul_Ind`, which carries
+`consistent_instance_ext` for each of its two instances, as `cumul_Const`
+does and for the same reason: an instance comparison does not give
+declaredness of either side.
+
+Adding it to `type_Proj` was tried, and the criterion propagates one level
+further: `PCUICDeepNormal.v`'s projection case rebuilds a `type_Proj` from a
+normal derivation, and `dn_neutral_proj` has no consistency premise either,
+although its normal form records the instance as `normal_instance u`. So the
+premise belongs on that rule too, by the same criterion, and then on whatever
+builds a `dn_neutral_proj`. The change is therefore three rules deep, not one,
+and the rest of it is still to do; the tree is at the commit and builds.
+
+What blocks the pass is that `type_Proj` does NOT carry that premise. It
+reads the instance off the scrutinee's type, so a derivation of
+`Σ ;;; Γ |- tProj p u args s c : _` does not hand over
+`consistent_instance_ext Σ mdecl.(ind_universes) u`, and the congruence
+cannot then be built from it: `PCUICSubstCongr.v`, whose induction is over
+TYPING, needs exactly that at its projection case. Two ways out, and it is a
+decision about the typing rules rather than about conversion. Either
+`type_Proj` gains the premise, which is what `type_Ind`, `type_Construct` and
+`type_Const` each carry for the instance they record and what the annotation
+criterion asks for, since the node stores the instance its rule speaks about;
+or a validity-style lemma recovers an instance's consistency from
+`c : tInd ind u args`, which is an inversion this tree does not have.
+
+**2026-09-30 (status after the two passes above): the product case of
+`cumul_Alpha`'s admissibility is PROVED, the rule is not yet redundant.** The
+case that the analysis below showed to be unreachable is now a short
+derivation: `cumul_Prod` relates the two nodes at the LEFT node's own type,
+the right domain and codomain are carried to the left annotations by
+`typing_sort_move` and by the context relation `ept_dom_cc_sort` read in the
+other direction, and `typing_unique_path` with
+`conversion_along_cumul_path` moves the result to the type the statement is
+indexed by. Every case will end with that last step, since a congruence fixes
+the type it concludes at.
+
+What is left of the induction: the four remaining annotated nodes, the six
+telescope cases (`tInd`, `tConstruct`, `tCase`, `tProj`, `tFix`, `tCoFix`),
+whose arguments `eq_term` compares pairwise while the congruences walk them
+along a declared telescope, and the threading of `pb = Conv` noted below. One
+obstruction of the OLD kind also remains, and it is the next pass: `cumul_Proj`
+still SHARES the projection node's universe instance, while `eq_Proj` compares
+it with `cmp_universe_instance`. The sorts are done; the instance is not.
+
+**2026-09-30: `cumul_Alpha` is NOT admissible, and the sharing of stored
+annotations is why.** The rule was tried as a lemma, by induction on
+`eq_term` with both endpoints typed at the one type the comparison is indexed
+by. That induction has sixteen cases. `tRel` closes by
+`cumul_spec_refl`; `tVar`, `tEvar` and `tPrim` close because no typing rule
+produces such a node, so the endpoint typings are absurd; and `tSort`, `tConst`,
+`tInd`, `tConstruct`, `tCase`, `tFix` and `tCoFix` have a congruence that
+already COMPARES every annotation `eq_term` compares, up to the constraints.
+The sort case was closed in full, as a check on the shape of the argument:
+`cumul_Sort` gives the comparison at the node's own type
+`tSort (Sort.super s')`, and `typing_unique_path` and
+`conversion_along_cumul_path` move it to the type the statement is indexed
+by. Every case ends with that same step, since a congruence fixes the type
+it concludes at.
+
+Five cases do not close: `tApp`, `tLambda`, `tProd`, `tLetIn` and `tProj`. In
+each one the congruence SHARES a field `eq_term` compares: the two sorts of
+an application, of an abstraction and of a product, the sort of a let, and
+the universe instance and the sort of a projection. (The binder annotations
+were shared too when this was written; the entry above unshares them, which
+leaves the sorts and the projection's instance.) So after the congruence has related the
+subterms, what is left is a pure ANNOTATION CHANGE, the same node with the
+same subterms and two annotations equal under the constraints but not
+identical, and that is again an instance of `cumul_Alpha`. Nothing else
+reaches it. No congruence has two products differing in a stored sort as its
+two endpoints, no reduction rule has a product on either side, `cumul_PI`
+would need the sort the two products inhabit to be irrelevant, and
+`cumul_η_fun` concludes at a product rather than about one. The entry of
+2026-09-28 below states the same dependency from the other side: a stored
+sort may be shared because the two nodes can first be brought to the same
+annotation, a product by `cumul_Alpha` and an abstraction by `cumul_η_fun`.
+The rule is therefore what justifies the sharing, and it cannot be dropped
+while the sharing stands.
+
+A second obstruction, the same one at the level of contexts, reaches further
+and hits every case that binds. A congruence states the comparison under the
+LEFT node's context: `cumul_Prod` compares the two codomains in
+`Γ ,, vass na sA a`, `cumul_Case` compares the two return terms in
+`Γ ,,, inst_case_predicate_context p`, and `cumul_Fix` compares the two
+bodies in `Γ ,,, fix_context mfix`. The right endpoint's typing arrives in
+the RIGHT context, whose declarations carry the other annotation, and typed
+context conversion cannot bridge the two: `All_decls_alpha_pb` in
+`EnvironmentTyping.v` SHARES a declaration's sort, while
+`All_decls_alpha`, the syntactic relation of `Environment.v`, compares it.
+For a case or a block the node's own annotations are all compared already, so
+this is the only thing in the way. The note "context relations compare
+sorts" below asks for the sharing to go for an independent reason, and by the
+same argument: a universe instance relates `t@[u]` and `t@[u']` at equal
+universes and not at identical ones, so two predicate contexts at equal
+instances have declarations whose sorts are equal and distinct.
+
+What would make the rule admissible is therefore a single coherent change:
+let those five congruences compare their stored annotations, exactly as
+`cumul_Fix` and `cumul_CoFix` have compared a definition's sort since
+2026-09-28, and let `All_decls_alpha_pb` take a relation on sorts as
+`All_decls_alpha` does. Each of the five rules then has to retype its right
+endpoint along the annotation's conversion, which is what `ept_Fix` and
+`ept_CoFix` already do for a block. This is deliberately NOT done yet: it
+resyncs every induction over `cumulSpec0`, and the endpoint typing induction
+is not closed (case and projection congruence, cofixpoint unfolding under a
+projection, and projection reduction remain). Until it is done,
+`cumul_Alpha` stays a rule.
+
+One further point about the induction itself, independent of the sharing.
+`pb` has to be held at `Conv`. It is a non-uniform parameter of
+`eq_term_upto_univ_napp`, so a plain `induction` generalizes it, and the
+generalized statement is FALSE at `Cumul`: `eq_term` at `Cumul` admits a
+strictly larger sort, while `cumulSpec0` compares universes by equality
+everywhere, `Cumul` included. The statement has to carry `pb = Conv`, which
+threads down every premise, since a subterm of a `Cumul` comparison is
+compared at `Conv` except for a product's codomain.
+
 **2026-09-29: record eta is keyed on being a record, not on declaring a
 projection, so it covers the zero-field case.** `cumul_η_record` and
 `dn_normal_record` both opened with `declared_projection`, so neither could

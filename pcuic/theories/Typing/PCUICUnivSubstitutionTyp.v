@@ -622,9 +622,16 @@ Proof using All.
 
   (* C9. cumul_App.  The rule carries the binder's judgement and the two
      conversions the product is built from, in place of the product's typing. *)
-  - intros Γ pb na t t' v v' A A' B B' sA sB X cA icA cB icB ct ict cv icv
-      u univs cu.
+  - intros Γ pb na na' t t' v v' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X
+      cA icA cB icB ct ict cv icv u univs cu.
     cbn. rw subst_instance_subst. cbn. eapply cumul_App.
+    + exact eqna.
+    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esA).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
+    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esB).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
     + exact (icA _ _ cu).
     + specialize (icB _ _ cu). now rw subst_instance_cons in icB.
@@ -632,25 +639,42 @@ Proof using All.
     + exact (icv _ _ cu).
 
   (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom codom' s s2 t t' eqna X c1 ic1 hcod ihcod c2 ic2
-           u univs cu.
-    cbn. eapply cumul_Lambda; [exact eqna| |exact (ic1 _ _ cu)| |].
+  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X
+           c1 ic1 hcod ihcod c2 ic2 u univs cu.
+    cbn. eapply cumul_Lambda;
+      [exact eqna| | | | | |exact (ic1 _ _ cu)| |].
+    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
+    1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
+    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es2).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
+    1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
     + exact (lt_su (j := j_vass_s na ty s) X cu).
     + specialize (ihcod _ _ cu). now rw subst_instance_cons in ihcod.
     + specialize (ic2 _ _ cu). now rw subst_instance_cons in ic2.
 
   (* C11. cumul_Prod *)
-  - intros Γ pb na na' a a' b b' s1 s2 eqna X c1 ic1 c2 ic2 u univs cu.
-    cbn. rw product_subst_instance. eapply cumul_Prod; [exact eqna| |exact (ic1 _ _ cu)|].
+  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 u univs cu.
+    cbn. rw product_subst_instance. eapply cumul_Prod;
+      [exact eqna| | | | | |exact (ic1 _ _ cu)|].
+    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es1).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
+    1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
+    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es2).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
+    1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
     + exact (lt_su (j := j_vass_s na a s1) X cu).
     + specialize (ic2 _ _ cu). now rw subst_instance_cons in ic2.
 
   (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s2 v v' eqna X c1 ic1 c2 ic2
+  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 v v' eqna es ws X c1 ic1 c2 ic2
            hcod ihcod c3 ic3 u univs cu.
     (* the conclusion is the let's ZETA REDUCT, as at [type_LetIn] *)
     rw subst_instance_subst. cbn. eapply cumul_LetIn;
-      [exact eqna| |exact (ic1 _ _ cu)|exact (ic2 _ _ cu)| |].
+      [exact eqna| | | |exact (ic1 _ _ cu)|exact (ic2 _ _ cu)| |].
+    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
+    1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
     + exact (lt_su (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X cu).
     + specialize (ihcod _ _ cu). now rw subst_instance_cons in ihcod.
     + specialize (ic3 _ _ cu). now rw subst_instance_cons in ic3.
@@ -719,7 +743,7 @@ Proof using All.
       rw subst_instance_case_type epctx in ihrigh. exact ihrigh.
 
   (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' sp isdecl hlen hps ihps
+  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' sp sp' isdecl esp wsp hlen hps ihps
       hpars cc icc hcompat u univs cu.
     specialize (ihps _ _ cu). cbn in ihps.
     rw subst_instance_subst in ihps. cbn in ihps.
@@ -727,6 +751,9 @@ Proof using All.
     cbn. rw subst_instance_subst. cbn.
     rw subst_instance_rev subst_instance_two.
     eapply cumul_Proj; tea.
+    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esp).
+      now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + rw length_map. assumption.
     (* the parameters the node records are compared along the declared ones *)
     + pose proof (cpars := cumul_ctx_inst_su hpars cu).

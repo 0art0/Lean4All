@@ -508,7 +508,8 @@ Proof.
   (* --- 9. cumul_App -------------------------------------------- proved -- *)
   (* An application records its domain and its codomain, and the codomain sits
      under the binder, which is what the extended context is for. *)
-  - intros Γ pb na t t' u u' A A' B B' sA sB _ _ ihA _ ihB _ iht _ ihu hΓ.
+  - intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' _ _ _ _ _ _ _ ihA _ ihB
+      _ iht _ ihu hΓ.
     destruct (ihA hΓ) as [hA [hA' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -522,7 +523,8 @@ Proof.
     + now apply on_free_vars_subst1.
 
   (* --- 10. cumul_Lambda ---------------------------------------- proved -- *)
-  - intros Γ pb na na' ty ty' codom codom' s s2 t t' _ _ _ ihty _ ihcod _ iht hΓ.
+  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' _ _ _ _ _ _ _ ihty
+      _ ihcod _ iht hΓ.
     destruct (ihty hΓ) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s ty))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -536,7 +538,7 @@ Proof.
     + now rw hty hcod.
 
   (* --- 11. cumul_Prod ------------------------------------------ proved -- *)
-  - intros Γ pb na na' a a' b b' s1 s2 _ _ _ iha _ ihb hΓ.
+  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' _ _ _ _ _ _ _ iha _ ihb hΓ.
     destruct (iha hΓ) as [ha [ha' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s1 a))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -549,8 +551,8 @@ Proof.
   (* --- 12. cumul_LetIn ----------------------------------------- proved -- *)
   (* A let records the type of its bound term AND the type of its body, and the
      latter sits under the binder. *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' _ _ _ iht _ ihty _ ihcod
-      _ ihu hΓ.
+  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' _ _ _ _ _ iht _ ihty
+      _ ihcod _ ihu hΓ.
     destruct (iht hΓ) as [ht [ht' _]].
     destruct (ihty hΓ) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vdef na s t ty))
@@ -651,8 +653,8 @@ Proof.
   (* The node records the parameters of the scrutinee's type, which the
      [cumul_ctx_inst] premise relates pairwise; the scrutinee's type being the
      saturated node is what gives them on the left. *)
-  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' s hdecl hlen _ hargs
-      _ ih _ hΓ.
+  - intros Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' s s' hdecl _ _ hlen _
+      hargs _ ih _ hΓ.
     destruct (ih hΓ) as [hc [hc' hind]].
     assert (hargso : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args) by exact hind.
     assert (hargso' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args').

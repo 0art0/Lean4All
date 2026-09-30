@@ -119,8 +119,10 @@ Proof. intros h H. induction h; constructor; eauto. Qed.
   conversion hold genuinely different terms there, convertible but not equal.
   The walk therefore compares each annotation field by field, exactly as the
   single-node congruence [cumul_App] does, and the declared telescope fixes the
-  name, the domain sort and the type the argument is compared at. A let
-  declaration consumes no annotation, as in [app_spine_tel].
+  domain sort and the type the argument is compared at. The NAME is compared
+  with [eq_binder_annot], again as in [cumul_App]: the telescope's declaration
+  gives the left annotation's name, and the right one need only agree on the
+  relevance. A let declaration consumes no annotation, as in [app_spine_tel].
 
   No rule of [cumulSpec0] uses this any more: an inductive type, a constructor
   and a projection's parameters are saturated nodes whose arguments are plain
@@ -131,14 +133,15 @@ Proof. intros h H. induction h; constructor; eauto. Qed.
 Inductive cumul_spine_inst (cumul : context -> term -> term -> term -> Type)
     (Γ : context) : list app_annot -> list app_annot -> context -> Type :=
 | cumul_spine_inst_nil : cumul_spine_inst cumul Γ [] [] []
-| cumul_spine_inst_ass na sd scod ty dom dom' cod cod' arg arg' sp sp' Δ :
+| cumul_spine_inst_ass na na' sd scod ty dom dom' cod cod' arg arg' sp sp' Δ :
+    eq_binder_annot na na' ->
     cumul Γ dom dom' (tSort sd) ->
     cumul (Γ ,, vass na sd dom) cod cod' (tSort scod) ->
     cumul Γ arg arg' ty ->
     cumul_spine_inst cumul Γ sp sp' (subst_telescope [arg] 0 Δ) ->
     cumul_spine_inst cumul Γ
       (mk_app_annot na sd scod dom cod arg :: sp)
-      (mk_app_annot na sd scod dom' cod' arg' :: sp')
+      (mk_app_annot na' sd scod dom' cod' arg' :: sp')
       (vass na sd ty :: Δ)
 | cumul_spine_inst_def na sd b ty sp sp' Δ :
     cumul_spine_inst cumul Γ sp sp' (subst_telescope [b] 0 Δ) ->
@@ -153,18 +156,18 @@ Inductive cumul_spine_inst_dep {cumul : context -> term -> term -> term -> Type}
   : forall sp sp' Δ, cumul_spine_inst cumul Γ sp sp' Δ -> Type :=
 | cumul_spine_inst_dep_nil :
     cumul_spine_inst_dep cumul' [] [] [] (cumul_spine_inst_nil cumul Γ)
-| cumul_spine_inst_dep_ass na sd scod ty dom dom' cod cod' arg arg' sp sp' Δ
-    rd rc ra c :
+| cumul_spine_inst_dep_ass na na' sd scod ty dom dom' cod cod' arg arg' sp sp' Δ
+    eqna rd rc ra c :
     cumul' Γ dom dom' (tSort sd) rd ->
     cumul' (Γ ,, vass na sd dom) cod cod' (tSort scod) rc ->
     cumul' Γ arg arg' ty ra ->
     cumul_spine_inst_dep cumul' sp sp' (subst_telescope [arg] 0 Δ) c ->
     cumul_spine_inst_dep cumul'
       (mk_app_annot na sd scod dom cod arg :: sp)
-      (mk_app_annot na sd scod dom' cod' arg' :: sp')
+      (mk_app_annot na' sd scod dom' cod' arg' :: sp')
       (vass na sd ty :: Δ)
-      (cumul_spine_inst_ass cumul Γ na sd scod ty dom dom' cod cod' arg arg'
-         sp sp' Δ rd rc ra c)
+      (cumul_spine_inst_ass cumul Γ na na' sd scod ty dom dom' cod cod' arg arg'
+         sp sp' Δ eqna rd rc ra c)
 | cumul_spine_inst_dep_def na sd b ty sp sp' Δ c :
     cumul_spine_inst_dep cumul' sp sp' (subst_telescope [b] 0 Δ) c ->
     cumul_spine_inst_dep cumul' sp sp' (vdef na sd b ty :: Δ)
@@ -183,7 +186,7 @@ Defined.
 Lemma cumul_spine_inst_All2 {cumul Γ sp sp' Δ} :
   cumul_spine_inst cumul Γ sp sp' Δ ->
   All2 (fun a a' =>
-          (a.(aa_name) = a'.(aa_name)) ×
+          eq_binder_annot a.(aa_name) a'.(aa_name) ×
           (a.(aa_sdom) = a'.(aa_sdom)) ×
           (a.(aa_scod) = a'.(aa_scod)) ×
           cumul Γ a.(aa_dom) a'.(aa_dom) (tSort a.(aa_sdom)) ×
@@ -842,16 +845,36 @@ Inductive cumulSpec0 {cf : checker_flags}
    compares them, and it compares them at the very types [type_*] gives them.
    That kills the paranoid premises: a conversion at [tSort s] types both its
    sides at [s], so the conversion that compares a duplicated field is also the
-   premise that used to have to be assumed. The sorts are SHARED rather than
-   compared, because a typed conversion is indexed by one type, and
-   [All_decls_alpha_pb] shares a declaration's sort for the same reason. *)
-| cumul_App : forall na t t' u u' A A' B B' sA sB,
+   premise that used to have to be assumed. A stored SORT is compared with
+   [compare_sort], not shared: it is duplicated data like any other
+   annotation, and a universe instance moves it, so two nodes at equal
+   universes carry sorts that are equal and not identical. The conclusion is
+   still indexed by ONE type, the one the LEFT node's annotations build, and
+   the right node is retyped at it by the rule's endpoint typing.
+   [All_decls_alpha_pb] compares a declaration's sort for the same reason.
+
+   A binder ANNOTATION is not shared anywhere: every rule that pairs two
+   nodes carrying one compares it with [eq_binder_annot], which is equality
+   of the relevance alone.  A name is not data the judgement reads, and
+   nothing in the tree can tell two nodes apart by it: [All_decls_alpha_pb]
+   relates two declarations whose names only agree that far, and so does
+   [eq_term]. Forcing the two names to be identical would make the
+   congruence stricter than the relation it is a congruence for. *)
+| cumul_App : forall na na' t t' u u' A A' B B' sA sA' sB sB',
     (* Mirrors type_App, which replaced [Σ ;;; Γ |- tProd na A B : tSort s] by
        the two premises it is built from. Here those two become conversions. *)
+    eq_binder_annot na na' ->
+    (* The right node's sorts are only EQUAL to the left node's, so retyping
+       it sorts [A'] and [B'] at ITS annotations, and [cumul_Sort] asks for
+       them to be well formed: an equal sort may still mention a level the
+       environment does not declare.  [cumul_Sort] carries the same two
+       premises for its own two sorts. *)
+    compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
+    compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
     (* The binder's judgement, as [cumul_Prod] and [cumul_Lambda] carry it.
        [type_App] does not need the binder's RELEVANCE, which is why the typing
        rule has no such premise; but this congruence has to sort the RIGHT
-       node's product [tProd na sA sB A' B'] by [type_Prod] in order to retype
+       node's product [tProd na' sA sB A' B'] by [type_Prod] in order to retype
        the right-hand head at it, and [type_Prod] does need it.  It cannot be
        read back off the context either, since [wf_local] stores a
        declaration's sort existentially.  Without this premise the case would
@@ -861,10 +884,12 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ,, vass na sA A ⊢ B ≤s[Conv] B' : tSort sB ->
     Σ ;;; Γ ⊢ t ≤s[pb] t' : tProd na sA sB A B ->
     Σ ;;; Γ ⊢ u ≤s[Conv] u' : A ->
-    Σ ;;; Γ ⊢ tApp na sA sB A B t u ≤s[pb] tApp na sA sB A' B' t' u' : B{0 := u}
+    Σ ;;; Γ ⊢ tApp na sA sB A B t u ≤s[pb] tApp na' sA' sB' A' B' t' u' : B{0 := u}
 
-| cumul_Lambda : forall na na' ty ty' codom codom' s s2 t t',
+| cumul_Lambda : forall na na' ty ty' codom codom' s s' s2 s2' t t',
     eq_binder_annot na na' ->
+    compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+    compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
     (* mirrors type_Lambda; needed to build wf_local for Γ ,, vass na s ty.
        Sort-pinned at the same [s] as the premise below, as in cumul_Prod. *)
     lift_typing typing Σ Γ (j_vass_s na ty s) ->
@@ -874,20 +899,23 @@ Inductive cumulSpec0 {cf : checker_flags}
        to type the right-hand lambda at the left-hand product type. *)
     Σ ;;; Γ ,, vass na s ty ⊢ codom ≤s[Conv] codom' : tSort s2 ->
     Σ ;;; Γ ,, vass na s ty ⊢ t ≤s[Conv] t' : codom ->
-    Σ ;;; Γ ⊢ tLambda na s s2 ty codom t ≤s[pb] tLambda na' s s2 ty' codom' t'
+    Σ ;;; Γ ⊢ tLambda na s s2 ty codom t ≤s[pb] tLambda na' s' s2' ty' codom' t'
         : tProd na s s2 ty codom
 
-| cumul_Prod : forall na na' a a' b b' s1 s2,
+| cumul_Prod : forall na na' a a' b b' s1 s1' s2 s2',
     eq_binder_annot na na' ->
+    compare_sort Σ Conv s1 s1' -> wf_sort Σ s1' ->
+    compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
     (* mirrors type_Prod: pins isSortRel s1 na.(binder_relevance) *)
     lift_typing typing Σ Γ (j_vass_s na a s1) ->
     Σ ;;; Γ ⊢ a ≤s[Conv] a' : tSort s1 ->
     Σ ;;; Γ ,, vass na s1 a ⊢ b ≤s[pb] b' : tSort s2 ->
-    Σ ;;; Γ ⊢ tProd na s1 s2 a b ≤s[pb] tProd na' s1 s2 a' b'
+    Σ ;;; Γ ⊢ tProd na s1 s2 a b ≤s[pb] tProd na' s1' s2' a' b'
         : tSort (Sort.sort_of_product s1 s2)
 
-| cumul_LetIn : forall na na' t t' ty ty' codom codom' s s2 u u',
+| cumul_LetIn : forall na na' t t' ty ty' codom codom' s s' s2 u u',
     eq_binder_annot na na' ->
+    compare_sort Σ Conv s s' -> wf_sort Σ s' ->
     (* mirrors type_LetIn; needed to build wf_local for Γ ,, vdef na s t ty.
        Sort-pinned at the same [s] as the premise below (there is no j_vdef_s,
        hence the explicit Judge). *)
@@ -898,7 +926,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     Σ ;;; Γ ,, vdef na s t ty ⊢ codom ≤s[Conv] codom' : tSort s2 ->
     Σ ;;; Γ ,, vdef na s t ty ⊢ u ≤s[Conv] u' : codom ->
     (* type_LetIn types a let by its ZETA REDUCT, so this conclusion does too. *)
-    Σ ;;; Γ ⊢ tLetIn na s t ty u codom ≤s[pb] tLetIn na' s t' ty' u' codom'
+    Σ ;;; Γ ⊢ tLetIn na s t ty u codom ≤s[pb] tLetIn na' s' t' ty' u' codom'
         : codom{0 := t}
 
 | cumul_Case : forall ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
@@ -941,8 +969,9 @@ Inductive cumulSpec0 {cf : checker_flags}
     typing Σ Γ (tCase ci p' c' brs') (case_type predctx p indices c) ->
     Σ ;;; Γ ⊢ tCase ci p c brs ≤s[pb] tCase ci p' c' brs' : case_type predctx p indices c
 
-| cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args args' s,
+| cumul_Proj : forall p c c' u mdecl idecl cdecl pdecl args args' s s',
     declared_projection Σ p mdecl idecl cdecl pdecl ->
+    compare_sort Σ Conv s s' -> wf_sort Σ s' ->
     #|args| = ind_npars mdecl ->
     (* Sorting the instantiated projection type supports substitution
        congruence and the final [type_Cumul] on the right-hand projection. *)
@@ -955,7 +984,7 @@ Inductive cumulSpec0 {cf : checker_flags}
       (List.rev (subst_instance u (ind_params mdecl : context))) ->
     Σ ;;; Γ ⊢ c ≤s[Conv] c' : tInd p.(proj_ind) u args ->
     compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
-    Σ ;;; Γ ⊢ tProj p u args s c ≤s[pb] tProj p u args' s c'
+    Σ ;;; Γ ⊢ tProj p u args s c ≤s[pb] tProj p u args' s' c'
         : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
 | cumul_Fix : forall mfix mfix' idx decl,
@@ -1258,9 +1287,13 @@ Module PCUICConversionParSpec <: EnvironmentTyping.ConversionParSig PCUICTerm PC
 End PCUICConversionParSpec.
 
 
-Notation " Σ ⊢ Γ ≤s[ pb ] Δ " := (@cumul_pb_context _ pb Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
-Notation " Σ ⊢ Γ ≤s Δ " := (@cumul_pb_context _ Cumul Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
-Notation " Σ ⊢ Γ =s Δ " := (@cumul_pb_context _ Conv Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
+(** A typed context relation compares the two declarations' recorded sorts,
+    and it compares them with the same [compare_sort] the congruences use. *)
+Notation cmp_decl_sort := (fun (Σ : global_env_ext) => compare_sort Σ Conv) (only parsing).
+
+Notation " Σ ⊢ Γ ≤s[ pb ] Δ " := (@cumul_pb_context _ cmp_decl_sort pb Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
+Notation " Σ ⊢ Γ ≤s Δ " := (@cumul_pb_context _ cmp_decl_sort Cumul Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
+Notation " Σ ⊢ Γ =s Δ " := (@cumul_pb_context _ cmp_decl_sort Conv Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
 
 Lemma cumul_spec_refl {cf:checker_flags} typing Σ Γ pb t T : typing Σ Γ t T -> cumulSpec0 typing Σ Γ pb t t T.
 Proof. intro; constructor 3; eauto. Qed.
@@ -1351,7 +1384,10 @@ Section CumulSpec0IndAll.
         P Γ pb (tConst c u) (tConst c u') (decl.(cst_type)@[u])) ->
 
     (* 9. cumul_App *)
-    (forall Γ pb na t t' u u' A A' B B' sA sB,
+    (forall Γ pb na na' t t' u u' A A' B B' sA sA' sB sB',
+        eq_binder_annot na na' ->
+        compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
+        compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
         cumulS Γ Conv A A' (tSort sA) -> P Γ Conv A A' (tSort sA) ->
         cumulS (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
@@ -1359,33 +1395,37 @@ Section CumulSpec0IndAll.
         cumulS Γ pb t t' (tProd na sA sB A B) ->
         P Γ pb t t' (tProd na sA sB A B) ->
         cumulS Γ Conv u u' A -> P Γ Conv u u' A ->
-        P Γ pb (tApp na sA sB A B t u) (tApp na sA sB A' B' t' u') (B {0 := u})) ->
+        P Γ pb (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u})) ->
 
     (* 10. cumul_Lambda *)
-    (forall Γ pb na na' ty ty' codom codom' s s2 t t',
+    (forall Γ pb na na' ty ty' codom codom' s s' s2 s2' t t',
         eq_binder_annot na na' ->
+        compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+        compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
         lift_typing typing Σ Γ (j_vass_s na ty s) ->
         cumulS Γ Conv ty ty' (tSort s) -> P Γ Conv ty ty' (tSort s) ->
         cumulS (Γ ,, vass na s ty) Conv codom codom' (tSort s2) ->
         P (Γ ,, vass na s ty) Conv codom codom' (tSort s2) ->
         cumulS (Γ ,, vass na s ty) Conv t t' codom ->
         P (Γ ,, vass na s ty) Conv t t' codom ->
-        P Γ pb (tLambda na s s2 ty codom t) (tLambda na' s s2 ty' codom' t')
+        P Γ pb (tLambda na s s2 ty codom t) (tLambda na' s' s2' ty' codom' t')
                (tProd na s s2 ty codom)) ->
 
     (* 11. cumul_Prod *)
-    (forall Γ pb na na' a a' b b' s1 s2,
+    (forall Γ pb na na' a a' b b' s1 s1' s2 s2',
         eq_binder_annot na na' ->
+        compare_sort Σ Conv s1 s1' -> wf_sort Σ s1' ->
+        compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
         lift_typing typing Σ Γ (j_vass_s na a s1) ->
         cumulS Γ Conv a a' (tSort s1) -> P Γ Conv a a' (tSort s1) ->
         cumulS (Γ ,, vass na s1 a) pb b b' (tSort s2) ->
         P (Γ ,, vass na s1 a) pb b b' (tSort s2) ->
-        P Γ pb (tProd na s1 s2 a b) (tProd na' s1 s2 a' b')
+        P Γ pb (tProd na s1 s2 a b) (tProd na' s1' s2' a' b')
                (tSort (Sort.sort_of_product s1 s2))) ->
 
     (* 12. cumul_LetIn *)
-    (forall Γ pb na na' t t' ty ty' codom codom' s s2 u u',
-        eq_binder_annot na na' ->
+    (forall Γ pb na na' t t' ty ty' codom codom' s s' s2 u u',
+        eq_binder_annot na na' -> compare_sort Σ Conv s s' -> wf_sort Σ s' ->
         lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
         cumulS Γ Conv t t' ty -> P Γ Conv t t' ty ->
         cumulS Γ Conv ty ty' (tSort s) -> P Γ Conv ty ty' (tSort s) ->
@@ -1393,7 +1433,7 @@ Section CumulSpec0IndAll.
         P (Γ ,, vdef na s t ty) Conv codom codom' (tSort s2) ->
         cumulS (Γ ,, vdef na s t ty) Conv u u' codom ->
         P (Γ ,, vdef na s t ty) Conv u u' codom ->
-        P Γ pb (tLetIn na s t ty u codom) (tLetIn na' s t' ty' u' codom')
+        P Γ pb (tLetIn na s t ty u codom) (tLetIn na' s' t' ty' u' codom')
                (codom {0 := t})) ->
 
     (* 13. cumul_Case *)
@@ -1431,8 +1471,9 @@ Section CumulSpec0IndAll.
                (case_type predctx p indices c)) ->
 
     (* 14. cumul_Proj *)
-    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s,
+    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s s',
         declared_projection Σ p mdecl idecl cdecl pdecl ->
+        compare_sort Σ Conv s s' -> wf_sort Σ s' ->
         #|args| = ind_npars mdecl ->
         typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
           (tSort s) ->
@@ -1441,7 +1482,7 @@ Section CumulSpec0IndAll.
         cumulS Γ Conv c c' (tInd p.(proj_ind) u args) ->
         P Γ Conv c c' (tInd p.(proj_ind) u args) ->
         compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
-        P Γ pb (tProj p u args s c) (tProj p u args' s c')
+        P Γ pb (tProj p u args s c) (tProj p u args' s' c')
                (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])) ->
 
     (* 15. cumul_Fix *)
@@ -1670,18 +1711,20 @@ Section CumulSpec0IndAll.
           Hwf Hdecl Hcons Hcons' Hui Hargs                      (*  6 Constr  *)
       | s s' Hwf Hws Hws' Hs                                    (*  7 Sort    *)
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui              (*  8 Const   *)
-      | na t t' u u' A A' B B' sA sB Hj HA HB Ht Hu             (*  9 App     *)
-      | na na' ty ty' codom codom' s s2 t t'
-          Hna Hj Hty Hcod Ht                                    (* 10 Lambda  *)
-      | na na' a a' b b' s1 s2 Hna Hj Ha Hb                     (* 11 Prod    *)
-      | na na' t t' ty ty' codom codom' s s2 u u'
-          Hna Hj Ht Hty Hcod Hu                                 (* 12 LetIn   *)
+      | na na' t t' u u' A A' B B' sA sA' sB sB'
+          Hna HsA HwA HsB HwB Hj HA HB Ht Hu                    (*  9 App     *)
+      | na na' ty ty' codom codom' s s' s2 s2' t t'
+          Hna Hs Hw Hs2 Hw2 Hj Hty Hcod Ht                      (* 10 Lambda  *)
+      | na na' a a' b b' s1 s1' s2 s2'
+          Hna Hs1 Hw1 Hs2 Hw2 Hj Ha Hb                          (* 11 Prod    *)
+      | na na' t t' ty ty' codom codom' s s' s2 u u'
+          Hna Hs Hw Hj Ht Hty Hcod Hu                           (* 12 LetIn   *)
       | ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
           predctx ptm predctx' ptm'
           Hdecl Hsort Hret Hside Hbrty Hres Hret' Hside' Hbrty' Hp Hc Hbrs Hright
                                                                 (* 13 Case    *)
-      | pr c c' ui mdecl idecl cdecl pdecl args args' s
-          Hdecl Hnpars Hs Hargs Hc Hsort                        (* 14 Proj    *)
+      | pr c c' ui mdecl idecl cdecl pdecl args args' s s'
+          Hdecl Hss Hws Hnpars Hs Hargs Hc Hsort                (* 14 Proj    *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix                                      (* 15 Fix     *)
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
@@ -1748,16 +1791,18 @@ Section CumulSpec0IndAll.
                             (aux' _ _ _ cc)). } }
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
-    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB Hj
+    (*  9 *) - exact (Xapp Γ pb na na' t t' u u' A A' B B' sA sA' sB sB'
+                        Hna HsA HwA HsB HwB Hj
                         HA (aux _ _ _ _ _ HA) HB (aux _ _ _ _ _ HB)
                         Ht (aux _ _ _ _ _ Ht) Hu (aux _ _ _ _ _ Hu)).
-    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s2 t t' Hna Hj
+    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s' s2 s2' t t'
+                        Hna Hs Hw Hs2 Hw2 Hj
                         Hty (aux _ _ _ _ _ Hty) Hcod (aux _ _ _ _ _ Hcod)
                         Ht (aux _ _ _ _ _ Ht)).
-    (* 11 *) - exact (Xprod Γ pb na na' a a' b b' s1 s2 Hna Hj
+    (* 11 *) - exact (Xprod Γ pb na na' a a' b b' s1 s1' s2 s2' Hna Hs1 Hw1 Hs2 Hw2 Hj
                         Ha (aux _ _ _ _ _ Ha) Hb (aux _ _ _ _ _ Hb)).
-    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom codom' s s2 u u'
-                        Hna Hj Ht (aux _ _ _ _ _ Ht) Hty (aux _ _ _ _ _ Hty)
+    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom codom' s s' s2 u u'
+                        Hna Hs Hw Hj Ht (aux _ _ _ _ _ Ht) Hty (aux _ _ _ _ _ Hty)
                         Hcod (aux _ _ _ _ _ Hcod) Hu (aux _ _ _ _ _ Hu)).
     (* 13 *) - refine (Xcase Γ pb ci p p' ps ps' c c' brs brs' typs indices
                          indices' mdecl idecl Hdecl Hsort Hret Hside Hbrty
@@ -1793,8 +1838,8 @@ Section CumulSpec0IndAll.
                  { refine (All3_cons _ (aux' _ _ _ rs)).
                    destruct r as [Heqctx Hbody].
                    exact (Heqctx , (Hbody , aux _ _ _ _ _ Hbody)). } }
-    (* 14 *) - refine (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args args' s
-                         Hdecl Hnpars Hs _ Hc (aux _ _ _ _ _ Hc) Hsort).
+    (* 14 *) - refine (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args args'
+                         s s' Hdecl Hss Hws Hnpars Hs _ Hc (aux _ _ _ _ _ Hc) Hsort).
                { (* the parameter list at the conjoined relation *)
                  clear -Hargs aux.
                  revert Hargs.
@@ -1947,40 +1992,47 @@ Section ConvSpec0IndAll.
         P Γ (tConst c u) (tConst c u') (decl.(cst_type)@[u])) ->
 
     (* 9. cumul_App *)
-    (forall Γ na t t' u u' A A' B B' sA sB,
+    (forall Γ na na' t t' u u' A A' B B' sA sA' sB sB',
+        eq_binder_annot na na' ->
+        compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
+        compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
         lift_typing typing Σ Γ (j_vass_s na A sA) ->
         convS Γ A A' (tSort sA) -> P Γ A A' (tSort sA) ->
         convS (Γ ,, vass na sA A) B B' (tSort sB) ->
         P (Γ ,, vass na sA A) B B' (tSort sB) ->
         convS Γ t t' (tProd na sA sB A B) -> P Γ t t' (tProd na sA sB A B) ->
         convS Γ u u' A -> P Γ u u' A ->
-        P Γ (tApp na sA sB A B t u) (tApp na sA sB A' B' t' u') (B {0 := u})) ->
+        P Γ (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u})) ->
 
     (* 10. cumul_Lambda *)
-    (forall Γ na na' ty ty' codom codom' s s2 t t',
+    (forall Γ na na' ty ty' codom codom' s s' s2 s2' t t',
         eq_binder_annot na na' ->
+        compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+        compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
         lift_typing typing Σ Γ (j_vass_s na ty s) ->
         convS Γ ty ty' (tSort s) -> P Γ ty ty' (tSort s) ->
         convS (Γ ,, vass na s ty) codom codom' (tSort s2) ->
         P (Γ ,, vass na s ty) codom codom' (tSort s2) ->
         convS (Γ ,, vass na s ty) t t' codom ->
         P (Γ ,, vass na s ty) t t' codom ->
-        P Γ (tLambda na s s2 ty codom t) (tLambda na' s s2 ty' codom' t')
+        P Γ (tLambda na s s2 ty codom t) (tLambda na' s' s2' ty' codom' t')
             (tProd na s s2 ty codom)) ->
 
     (* 11. cumul_Prod *)
-    (forall Γ na na' a a' b b' s1 s2,
+    (forall Γ na na' a a' b b' s1 s1' s2 s2',
         eq_binder_annot na na' ->
+        compare_sort Σ Conv s1 s1' -> wf_sort Σ s1' ->
+        compare_sort Σ Conv s2 s2' -> wf_sort Σ s2' ->
         lift_typing typing Σ Γ (j_vass_s na a s1) ->
         convS Γ a a' (tSort s1) -> P Γ a a' (tSort s1) ->
         convS (Γ ,, vass na s1 a) b b' (tSort s2) ->
         P (Γ ,, vass na s1 a) b b' (tSort s2) ->
-        P Γ (tProd na s1 s2 a b) (tProd na' s1 s2 a' b')
+        P Γ (tProd na s1 s2 a b) (tProd na' s1' s2' a' b')
                (tSort (Sort.sort_of_product s1 s2))) ->
 
     (* 12. cumul_LetIn *)
-    (forall Γ na na' t t' ty ty' codom codom' s s2 u u',
-        eq_binder_annot na na' ->
+    (forall Γ na na' t t' ty ty' codom codom' s s' s2 u u',
+        eq_binder_annot na na' -> compare_sort Σ Conv s s' -> wf_sort Σ s' ->
         lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
         convS Γ t t' ty -> P Γ t t' ty ->
         convS Γ ty ty' (tSort s) -> P Γ ty ty' (tSort s) ->
@@ -1988,7 +2040,7 @@ Section ConvSpec0IndAll.
         P (Γ ,, vdef na s t ty) codom codom' (tSort s2) ->
         convS (Γ ,, vdef na s t ty) u u' codom ->
         P (Γ ,, vdef na s t ty) u u' codom ->
-        P Γ (tLetIn na s t ty u codom) (tLetIn na' s t' ty' u' codom')
+        P Γ (tLetIn na s t ty u codom) (tLetIn na' s' t' ty' u' codom')
                (codom {0 := t})) ->
 
     (* 13. cumul_Case *)
@@ -2024,8 +2076,9 @@ Section ConvSpec0IndAll.
                (case_type predctx p indices c)) ->
 
     (* 14. cumul_Proj *)
-    (forall Γ p c c' u mdecl idecl cdecl pdecl args args' s,
+    (forall Γ p c c' u mdecl idecl cdecl pdecl args args' s s',
         declared_projection Σ p mdecl idecl cdecl pdecl ->
+        compare_sort Σ Conv s s' -> wf_sort Σ s' ->
         #|args| = ind_npars mdecl ->
         typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
           (tSort s) ->
@@ -2034,7 +2087,7 @@ Section ConvSpec0IndAll.
         convS Γ c c' (tInd p.(proj_ind) u args) ->
         P Γ c c' (tInd p.(proj_ind) u args) ->
         compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
-        P Γ (tProj p u args s c) (tProj p u args' s c')
+        P Γ (tProj p u args s c) (tProj p u args' s' c')
                (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])) ->
 
     (* 15. cumul_Fix *)
@@ -2272,23 +2325,25 @@ Section ConvSpec0IndAll.
         exact (Xsort Γ s s' Hwf Hws Hws' Hs).
       - intros Γ pb c decl u u' Hwf Hdecl Hcons Hcons' Hui e; subst pb.
         exact (Xconst Γ c decl u u' Hwf Hdecl Hcons Hcons' Hui).
-      - intros Γ pb na t t' u u' A A' B B' sA sB Hj
+      - intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' Hna HsA HwA HsB HwB Hj
                HA IHA HB IHB Ht IHt Hu IHu e; subst pb.
-        exact (Xapp Γ na t t' u u' A A' B B' sA sB Hj
+        exact (Xapp Γ na na' t t' u u' A A' B B' sA sA' sB sB' Hna HsA HwA HsB HwB Hj
                  HA (IHA eq_refl) HB (IHB eq_refl)
                  Ht (IHt eq_refl) Hu (IHu eq_refl)).
-      - intros Γ pb na na' ty ty' codom codom' s s2 t t' Hna Hj
+      - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' Hna Hs Hw Hs2 Hw2 Hj
                Hty IHty Hcod IHcod Ht IHt e.
         subst pb.
-        exact (Xlambda Γ na na' ty ty' codom codom' s s2 t t' Hna Hj
+        exact (Xlambda Γ na na' ty ty' codom codom' s s' s2 s2' t t'
+                 Hna Hs Hw Hs2 Hw2 Hj
                  Hty (IHty eq_refl) Hcod (IHcod eq_refl) Ht (IHt eq_refl)).
-      - intros Γ pb na na' a a' b b' s1 s2 Hna Hj Ha IHa Hb IHb e; subst pb.
-        exact (Xprod Γ na na' a a' b b' s1 s2 Hna Hj
+      - intros Γ pb na na' a a' b b' s1 s1' s2 s2' Hna Hs1 Hw1 Hs2 Hw2 Hj Ha IHa Hb IHb e.
+        subst pb.
+        exact (Xprod Γ na na' a a' b b' s1 s1' s2 s2' Hna Hs1 Hw1 Hs2 Hw2 Hj
                  Ha (IHa eq_refl) Hb (IHb eq_refl)).
-      - intros Γ pb na na' t t' ty ty' codom codom' s s2 u u' Hna Hj
+      - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' Hna Hs Hw Hj
                Ht IHt Hty IHty Hcod IHcod Hu IHu e.
         subst pb.
-        exact (Xletin Γ na na' t t' ty ty' codom codom' s s2 u u' Hna Hj
+        exact (Xletin Γ na na' t t' ty ty' codom codom' s s' s2 u u' Hna Hs Hw Hj
                  Ht (IHt eq_refl) Hty (IHty eq_refl) Hcod (IHcod eq_refl)
                  Hu (IHu eq_refl)).
       - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
@@ -2302,10 +2357,10 @@ Section ConvSpec0IndAll.
           intros Δ x y B [h ih]. exact (h, ih eq_refl). }
         { refine (cumul_branches_impl Hbrs _).
           intros Δ x y B [h ih]. exact (h, ih eq_refl). }
-      - intros Γ pb p c c' u mdecl idecl cdecl pdecl args args' s
-               Hdecl Hnpars Hs Hargs Hc IHc Hsort e; subst pb.
-        refine (Xproj Γ p c c' u mdecl idecl cdecl pdecl args args' s
-                  Hdecl Hnpars Hs _ Hc (IHc eq_refl) Hsort).
+      - intros Γ pb p c c' u mdecl idecl cdecl pdecl args args' s s'
+               Hdecl Hss Hws Hnpars Hs Hargs Hc IHc Hsort e; subst pb.
+        refine (Xproj Γ p c c' u mdecl idecl cdecl pdecl args args' s s'
+                  Hdecl Hss Hws Hnpars Hs _ Hc (IHc eq_refl) Hsort).
         refine (cumul_ctx_inst_impl Hargs _).
         intros x y B [h ih]. exact (h, ih eq_refl).
       - intros Γ pb mfix mfix' idx decl Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
@@ -2457,7 +2512,10 @@ Section CumulSpec0Rect.
                        Hwf Hdecl Hcons Hcons' Hui)) ->
 
     (* 9. cumul_App *)
-    (forall Γ pb na t t' u u' A A' B B' sA sB
+    (forall Γ pb na na' t t' u u' A A' B B' sA sA' sB sB'
+            (Hna : eq_binder_annot na na')
+            (HsA : compare_sort Σ Conv sA sA') (HwA : wf_sort Σ sA')
+            (HsB : compare_sort Σ Conv sB sB') (HwB : wf_sort Σ sB')
             (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
             (HA : cumulS Γ Conv A A' (tSort sA))
             (HB : cumulS (Γ ,, vass na sA A) Conv B B' (tSort sB))
@@ -2465,33 +2523,38 @@ Section CumulSpec0Rect.
             (Hu : cumulS Γ Conv u u' A),
         P _ _ _ _ _ HA -> P _ _ _ _ _ HB ->
         P _ _ _ _ _ Ht -> P _ _ _ _ _ Hu ->
-        P _ _ _ _ _ (@cumul_App cf typing Σ Γ pb na t t' u u' A A' B B' sA sB
-                       Hj HA HB Ht Hu)) ->
+        P _ _ _ _ _ (@cumul_App cf typing Σ Γ pb na na' t t' u u' A A' B B'
+                       sA sA' sB sB' Hna HsA HwA HsB HwB Hj HA HB Ht Hu)) ->
 
     (* 10. cumul_Lambda *)
-    (forall Γ pb na na' ty ty' codom codom' s s2 t t'
+    (forall Γ pb na na' ty ty' codom codom' s s' s2 s2' t t'
             (Hna : eq_binder_annot na na')
+            (Hs : compare_sort Σ Conv s s') (Hw : wf_sort Σ s')
+            (Hs2 : compare_sort Σ Conv s2 s2') (Hw2 : wf_sort Σ s2')
             (Hj : lift_typing typing Σ Γ (j_vass_s na ty s))
             (Hty : cumulS Γ Conv ty ty' (tSort s))
             (Hcod : cumulS (Γ ,, vass na s ty) Conv codom codom' (tSort s2))
             (Ht : cumulS (Γ ,, vass na s ty) Conv t t' codom),
         P _ _ _ _ _ Hty -> P _ _ _ _ _ Hcod -> P _ _ _ _ _ Ht ->
         P _ _ _ _ _ (@cumul_Lambda cf typing Σ Γ pb na na' ty ty' codom codom'
-                       s s2 t t' Hna Hj Hty Hcod Ht)) ->
+                       s s' s2 s2' t t' Hna Hs Hw Hs2 Hw2 Hj Hty Hcod Ht)) ->
 
     (* 11. cumul_Prod *)
-    (forall Γ pb na na' a a' b b' s1 s2
+    (forall Γ pb na na' a a' b b' s1 s1' s2 s2'
             (Hna : eq_binder_annot na na')
+            (Hs1 : compare_sort Σ Conv s1 s1') (Hw1 : wf_sort Σ s1')
+            (Hs2 : compare_sort Σ Conv s2 s2') (Hw2 : wf_sort Σ s2')
             (Hj : lift_typing typing Σ Γ (j_vass_s na a s1))
             (Ha : cumulS Γ Conv a a' (tSort s1))
             (Hb : cumulS (Γ ,, vass na s1 a) pb b b' (tSort s2)),
         P _ _ _ _ _ Ha -> P _ _ _ _ _ Hb ->
-        P _ _ _ _ _ (@cumul_Prod cf typing Σ Γ pb na na' a a' b b' s1 s2
-                       Hna Hj Ha Hb)) ->
+        P _ _ _ _ _ (@cumul_Prod cf typing Σ Γ pb na na' a a' b b' s1 s1' s2 s2'
+                       Hna Hs1 Hw1 Hs2 Hw2 Hj Ha Hb)) ->
 
     (* 12. cumul_LetIn *)
-    (forall Γ pb na na' t t' ty ty' codom codom' s s2 u u'
+    (forall Γ pb na na' t t' ty ty' codom codom' s s' s2 u u'
             (Hna : eq_binder_annot na na')
+            (Hs : compare_sort Σ Conv s s') (Hw : wf_sort Σ s')
             (Hj : lift_typing typing Σ Γ
                     (Judge (Some t) ty (Some s) (Some na.(binder_relevance))))
             (Ht : cumulS Γ Conv t t' ty)
@@ -2501,7 +2564,7 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ Ht -> P _ _ _ _ _ Hty -> P _ _ _ _ _ Hcod ->
         P _ _ _ _ _ Hu ->
         P _ _ _ _ _ (@cumul_LetIn cf typing Σ Γ pb na na' t t' ty ty' codom
-                       codom' s s2 u u' Hna Hj Ht Hty Hcod Hu)) ->
+                       codom' s s' s2 u u' Hna Hs Hw Hj Ht Hty Hcod Hu)) ->
 
     (* 13. cumul_Case *)
     (forall Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
@@ -2545,8 +2608,9 @@ Section CumulSpec0Rect.
                        Hp Hc Hbrs Hright)) ->
 
     (* 14. cumul_Proj *)
-    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s
+    (forall Γ pb p c c' u mdecl idecl cdecl pdecl args args' s s'
             (Hdecl : declared_projection Σ p mdecl idecl cdecl pdecl)
+            (Hss : compare_sort Σ Conv s s') (Hws : wf_sort Σ s')
             (Hnpars : #|args| = ind_npars mdecl)
             (Hs : typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
                     (tSort s))
@@ -2558,7 +2622,8 @@ Section CumulSpec0Rect.
         cumul_ctx_inst_dep PConv _ _ _ Hargs ->
         P _ _ _ _ _ Hc ->
         P _ _ _ _ _ (@cumul_Proj cf typing Σ Γ pb p c c' u mdecl idecl cdecl
-                       pdecl args args' s Hdecl Hnpars Hs Hargs Hc Hsort)) ->
+                       pdecl args args' s s' Hdecl Hss Hws Hnpars Hs Hargs Hc
+                       Hsort)) ->
 
     (* 15. cumul_Fix *)
     (forall Γ pb mfix mfix' idx decl
@@ -2801,15 +2866,17 @@ Section CumulSpec0Rect.
           Hwf Hdecl Hcons Hcons' Hui Hargs
       | s s' Hwf Hws Hws' Hs
       | kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui
-      | na t t' u u' A A' B B' sA sB Hj HA HB Ht Hu
-      | na na' ty ty' codom codom' s s2 t t' Hna Hj Hty Hcod Ht
-      | na na' a a' b b' s1 s2 Hna Hj Ha Hb
-      | na na' t t' ty ty' codom codom' s s2 u u' Hna Hj Ht Hty Hcod Hu
+      | na na' t t' u u' A A' B B' sA sA' sB sB'
+          Hna HsA HwA HsB HwB Hj HA HB Ht Hu
+      | na na' ty ty' codom codom' s s' s2 s2' t t'
+          Hna Hs Hw Hs2 Hw2 Hj Hty Hcod Ht
+      | na na' a a' b b' s1 s1' s2 s2' Hna Hs1 Hw1 Hs2 Hw2 Hj Ha Hb
+      | na na' t t' ty ty' codom codom' s s' s2 u u' Hna Hs Hw Hj Ht Hty Hcod Hu
       | ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
           predctx ptm predctx' ptm'
           Hdecl Hsort Hret Hside Hbrty Hres Hret' Hside' Hbrty' Hp Hc Hbrs Hright
-      | pr c c' ui mdecl idecl cdecl pdecl args args' s
-          Hdecl Hnpars Hs Hargs Hc Hsort
+      | pr c c' ui mdecl idecl cdecl pdecl args args' s s'
+          Hdecl Hss Hws Hnpars Hs Hargs Hc Hsort
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
           Hwff Hwff' Hmfix
       | mfix mfix' idx d Hnth Hwf Hg Hg' Hty1 Hbod1 Hty2 Hbod2
@@ -2872,16 +2939,18 @@ Section CumulSpec0Rect.
                             (aux' _ _ _ cc)). } }
     (*  7 *) - exact (Xsort Γ pb s s' Hwf Hws Hws' Hs).
     (*  8 *) - exact (Xconst Γ pb kn cbody ui ui' Hwf Hdecl Hcons Hcons' Hui).
-    (*  9 *) - exact (Xapp Γ pb na t t' u u' A A' B B' sA sB Hj HA HB Ht Hu
+    (*  9 *) - exact (Xapp Γ pb na na' t t' u u' A A' B B' sA sA' sB sB'
+                        Hna HsA HwA HsB HwB Hj HA HB Ht Hu
                         (aux _ _ _ _ _ HA) (aux _ _ _ _ _ HB)
                         (aux _ _ _ _ _ Ht) (aux _ _ _ _ _ Hu)).
-    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s2 t t'
-                        Hna Hj Hty Hcod Ht (aux _ _ _ _ _ Hty)
+    (* 10 *) - exact (Xlambda Γ pb na na' ty ty' codom codom' s s' s2 s2' t t'
+                        Hna Hs Hw Hs2 Hw2 Hj Hty Hcod Ht (aux _ _ _ _ _ Hty)
                         (aux _ _ _ _ _ Hcod) (aux _ _ _ _ _ Ht)).
-    (* 11 *) - exact (Xprod Γ pb na na' a a' b b' s1 s2 Hna Hj Ha Hb
+    (* 11 *) - exact (Xprod Γ pb na na' a a' b b' s1 s1' s2 s2'
+                        Hna Hs1 Hw1 Hs2 Hw2 Hj Ha Hb
                         (aux _ _ _ _ _ Ha) (aux _ _ _ _ _ Hb)).
-    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom codom' s s2 u u'
-                        Hna Hj Ht Hty Hcod Hu (aux _ _ _ _ _ Ht)
+    (* 12 *) - exact (Xletin Γ pb na na' t t' ty ty' codom codom' s s' s2 u u'
+                        Hna Hs Hw Hj Ht Hty Hcod Hu (aux _ _ _ _ _ Ht)
                         (aux _ _ _ _ _ Hty) (aux _ _ _ _ _ Hcod)
                         (aux _ _ _ _ _ Hu)).
     (* 13 *) - refine (Xcase Γ pb ci p p' ps ps' c c' brs brs' typs indices
@@ -2921,7 +2990,8 @@ Section CumulSpec0Rect.
                    destruct r as [Heqctx Hbody]. cbn.
                    exact (aux _ _ _ _ _ Hbody). } }
     (* 14 *) - refine (Xproj Γ pb pr c c' ui mdecl idecl cdecl pdecl args args'
-                         s Hdecl Hnpars Hs Hargs Hc Hsort _ (aux _ _ _ _ _ Hc)).
+                         s s' Hdecl Hss Hws Hnpars Hs Hargs Hc Hsort _
+                         (aux _ _ _ _ _ Hc)).
                { (* the parameter list, dependently *)
                  clear -Hargs aux.
                  revert Hargs.

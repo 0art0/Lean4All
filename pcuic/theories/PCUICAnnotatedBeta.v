@@ -54,7 +54,11 @@ Proof using wfΣ.
     now rw it_mkProd_or_LetIn_app in hh. }
   rw it_mkLambda_or_LetIn_app /= annotated_lambda_sort in hfun |- *.
   eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local ha))| |].
-  - eapply cumul_App; [exact hj| | | |].
+  - eapply cumul_App;
+      [reflexivity|apply compare_sort_refl
+      |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
+      |apply compare_sort_refl|exact (typing_wf_sort wfΣ hP)
+      |exact hj| | | |].
     + apply cumul_Refl. exact (unlift_TypUniv hj).
     + apply cumul_Sym. exact hCP.
     + apply cumul_Refl. exact hfun.

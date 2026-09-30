@@ -215,7 +215,12 @@ Inductive eq_decl_upto_names : context_decl -> context_decl -> Type :=
 Derive Signature NoConfusion for eq_decl_upto_names.
 #[global] Hint Constructors eq_decl_upto_names : pcuic.
 
-Definition compare_decls cmp_term pb := PCUICConversion.All_decls_alpha_pb pb cmp_term.
+(** The SYNTACTIC declaration comparison keeps a declaration's recorded sort
+    fixed, as [eq_decl_upto_names] does: it is the relation the nameless and
+    lifting lemmas are stated at, where the two declarations come from one
+    term.  The TYPED one, [cumul_pb_decls], compares the two sorts instead,
+    because a universe instance moves a recorded sort. *)
+Definition compare_decls cmp_term pb := PCUICConversion.All_decls_alpha_pb pb eq cmp_term.
 
 Abbreviation eq_context_upto_names := (All2 eq_decl_upto_names).
 
@@ -943,8 +948,8 @@ Proof.
   intros onc HP  HP' H1; revert ctx''.
   induction H1; depelim onc; intros ctx'' H; depelim H; constructor; intuition auto; simpl in *.
   depelim o. depelim p0.
-  - depelim c; constructor; [now etransitivity|eauto].
-  - depelim c; constructor; [now etransitivity|eauto ..].
+  - depelim c; constructor; [now etransitivity|congruence|eauto].
+  - depelim c; constructor; [now etransitivity|congruence|eauto ..].
 Qed.
 
 #[global]
@@ -1982,7 +1987,7 @@ Proof.
   induction eq; intros T T' s u v hT h.
   - cbn.
     eapply eq_term_upto_univ_leq; trea.
-  - simpl. cbn. depelim p; cbn.
+  - simpl. cbn. depelim p; subst; cbn.
     + apply IHeq => //.
       * constructor; tas; try reflexivity.
       * constructor; tas; try reflexivity.

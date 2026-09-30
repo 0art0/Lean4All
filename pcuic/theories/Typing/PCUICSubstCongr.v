@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICEquality
   PCUICTyping PCUICGlobalEnv PCUICClosed
   PCUICOnFreeVars PCUICGuardCondition PCUICSigmaCalculus
-  PCUICCumulativitySpec PCUICCumulSize
+  PCUICCumulativitySpec PCUICCumulSize PCUICWfUniverses
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec
   PCUICSubslet PCUICSubstitution
@@ -308,7 +308,7 @@ Lemma cs_cc_vass {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') {n
 Proof using wfΣ.
   intros hA hconv.
   constructor; [exact (cs_cc h)|].
-  eapply all_decls_alpha_vass; [reflexivity|].
+  eapply all_decls_alpha_vass; [reflexivity|reflexivity|].
   split; [|exact (cs_prime h hA)].
   exact (cumul_Sym typing Σ Δ _ A.[σ'] A.[σ] (tSort s)
            (cumul_Sym typing Σ Δ Conv A.[σ] A.[σ'] (tSort s) hconv)).
@@ -339,7 +339,7 @@ Proof using wfΣ.
   - exact (well_subst_Up (Σ := Σ) w2 (cs_right h)).
   - exact (cs_cc_vass h hA hconv).
   - constructor; [exact (cs_src h)|].
-    eapply all_decls_alpha_vass; [reflexivity|].
+    eapply all_decls_alpha_vass; [reflexivity|apply compare_sort_refl|].
     split; [|exact hA'].
     exact (cumul_Refl typing Σ Γ' _ A (tSort s) hA').
   - exact (conv_subst_Up_gen (d := vass na s A) h w1).
@@ -381,13 +381,13 @@ Proof using wfΣ.
   - exact (well_subst_Up' (Σ := Σ) w1 (cs_left h)).
   - exact (well_subst_Up' (Σ := Σ) w2 (cs_right h)).
   - constructor; [exact (cs_cc h)|].
-    eapply all_decls_alpha_vdef; [reflexivity| |].
+    eapply all_decls_alpha_vdef; [reflexivity|apply compare_sort_refl| |].
     + split; [|exact hb']. exact hconvb.
     + split; [|exact (cs_prime h hB)].
       exact (cumul_Sym typing Σ Δ _ B.[σ'] B.[σ] (tSort s)
                (cumul_Sym typing Σ Δ Conv B.[σ] B.[σ'] (tSort s) hconvB)).
   - constructor; [exact (cs_src h)|].
-    eapply all_decls_alpha_vdef; [reflexivity| |].
+    eapply all_decls_alpha_vdef; [reflexivity|apply compare_sort_refl| |].
     + split; [|exact hb'0]. exact (cumul_Refl typing Σ Γ' Conv b B hb'0).
     + split; [|exact hB']. exact (cumul_Refl typing Σ Γ' _ B (tSort s) hB').
   - exact (conv_subst_Up_gen (d := vdef na s b B) h w1).
@@ -470,6 +470,10 @@ Proof using All.
     pose proof (hconvA := lt_sc_pred (s := s1) X _ _ _ _ _ h).
     sigma. eapply cumul_Prod.
     + reflexivity.
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hA).
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hB).
     + exact (lt_sc_inst (j := j_vass_s na A s1) (lt_fst X) (cs_wf h) (cs_left h)).
     + exact hconvA.
     + exact (ihB _ _ _ _ _ (conv_subst_Up h (lt_fst X) hA hconvA)).
@@ -487,6 +491,10 @@ Proof using All.
     pose proof (hup := conv_subst_Up h hjAs hA.1 hconvA).
     sigma. eapply cumul_Lambda.
     + reflexivity.
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hA.1).
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hB).
     + exact hjAi.
     + exact hconvA.
     (* the codomain is COMPARED, which is the induction hypothesis for it *)
@@ -509,6 +517,8 @@ Proof using All.
     pose proof (hup := conv_subst_Up' h hjBs hB.1 hb.1 hconvB hconvb).
     sigma. eapply cumul_LetIn.
     + reflexivity.
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hB.1).
     + exact (lt_sc_inst hjBs (cs_wf h) (cs_left h)).
     + exact hconvb.
     + exact hconvB.
@@ -526,6 +536,11 @@ Proof using All.
     (* the node's codomain and the conclusion type must be the SAME term, and
        [inst] leaves [up 1] on the former where [sigma] put [⇑] on the latter *)
     cbn. sigma. rw !inst_up_Up. eapply cumul_App.
+    + reflexivity.
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hA).
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hB).
     + exact (lt_sc_inst (j := j_vass_s na A sA) (lt_fst X) (cs_wf h) (cs_left h)).
     + exact hconvA.
     + exact (ihB _ _ _ _ _ hup).
@@ -738,6 +753,8 @@ Proof using All.
       rw List.length_rev. rw e. assumption. }
     cbn. rw (e0 σ). eapply cumul_Proj.
     + exact isdecl.
+    + apply compare_sort_refl.
+    + exact (typing_wf_sort wfΣ hs).
     + rw length_map. assumption.
     + pose proof (hi := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hs).
       cbn in hi. rw (e0 σ) in hi. exact hi.
@@ -1094,7 +1111,12 @@ Definition conv_typed2 (Γ' : context) (pb : conv_pb) (t u A : term) : Type :=
   × (Σ ;;; Γ' |- u : A).
 
 Definition conv_ctx_rel (Γ : context) (Ξ0 Ξ1 : context) : Type :=
-  All2_fold (fun Ξ0r _ => All_decls_alpha_pb Conv (conv_typed2 (Γ ,,, Ξ0r))) Ξ0 Ξ1.
+  (* This file's own relation keeps a declaration's sort FIXED: the two
+     contexts it relates are two instances of one telescope, so the recorded
+     sorts are literally the same term, and the substitution lemmas below read
+     the sort off one side. *)
+  All2_fold (fun Ξ0r _ =>
+    All_decls_alpha_pb Conv eq (conv_typed2 (Γ ,,, Ξ0r))) Ξ0 Ξ1.
 
 (** Inversion at an assumption, with names of our own: [depelim] renames the
     substitution lists and the proof below has to refer to them. *)
@@ -1503,11 +1525,11 @@ Proof using wfΣ.
   - exact (well_subst_Up (Σ := Σ) w1 (cs_left h)).
   - exact (well_subst_Up (Σ := Σ) w2 (cs_right h)).
   - constructor; [exact (cs_cc h)|].
-    eapply all_decls_alpha_vass; [exact eqna|].
+    eapply all_decls_alpha_vass; [exact eqna|apply compare_sort_refl|].
     split; [|exact (cs_prime h hA')].
     eapply cumul_Sym. eapply cumul_Sym. exact htgt.
   - constructor; [exact (cs_src h)|].
-    eapply all_decls_alpha_vass; [symmetry; exact eqna|].
+    eapply all_decls_alpha_vass; [symmetry; exact eqna|apply compare_sort_refl|].
     split; [|exact (cs_src_typing h hA)].
     eapply cumul_Sym.
     exact (context_cumulativity_cumulSpec0 (cs_src h) (cs_srcwf h) hsrc).
@@ -1558,12 +1580,12 @@ Proof using wfΣ.
   - exact (well_subst_Up' (Σ := Σ) w1 (cs_left h)).
   - exact (well_subst_Up' (Σ := Σ) w2 (cs_right h)).
   - constructor; [exact (cs_cc h)|].
-    eapply all_decls_alpha_vdef; [exact eqna| |].
+    eapply all_decls_alpha_vdef; [exact eqna|apply compare_sort_refl| |].
     + split; [exact htgtb|exact hb'].
     + split; [|exact (cs_prime h hB')].
       eapply cumul_Sym. eapply cumul_Sym. exact htgtB.
   - constructor; [exact (cs_src h)|].
-    eapply all_decls_alpha_vdef; [symmetry; exact eqna| |].
+    eapply all_decls_alpha_vdef; [symmetry; exact eqna|apply compare_sort_refl| |].
     + split; [|exact hbB'].
       eapply cumul_Cumul; [|exact hB'p|exact hBB'].
       eapply cumul_Sym. exact hsrcbp.
@@ -1586,10 +1608,12 @@ Proof using Type.
   intros wfΓ h. induction h as [|d0 d1 Ξ0 Ξ1 h ih hd];
     [exact (cumul_ctx_pb_refl wfΓ)|].
   constructor; [exact ih|]. depelim hd.
-  - eapply all_decls_alpha_vass; [exact eqna|].
+  - eapply all_decls_alpha_vass;
+      [exact eqna|subst; apply compare_sort_refl|].
     destruct eqt as [[c hl] hr]. split; [|exact hr].
     eapply cumul_Sym. eapply cumul_Sym. exact c.
-  - eapply all_decls_alpha_vdef; [exact eqna| |].
+  - eapply all_decls_alpha_vdef;
+      [exact eqna|subst; apply compare_sort_refl| |].
     + destruct eqb as [[c hl] hr]. split; [exact c|exact hr].
     + destruct eqt as [[c hl] hr]. split; [|exact hr].
       eapply cumul_Sym. eapply cumul_Sym. exact c.
@@ -1618,7 +1642,7 @@ Proof using All.
     assert (hcl0 : is_closed_context (Γ ,,, Ξ0))
       by exact (wf_local_closed_context wf0').
     rw !inst_context_snoc -elen.
-    depelim hd.
+    depelim hd; subst.
     + (* an assumption *)
       destruct eqt as [[hTconv hTl] hTr].
       eapply conv_subst_ext;
@@ -1671,9 +1695,9 @@ Proof using All.
     by exact (wf_local_closed_context wf0').
   rw !inst_context_snoc -elen.
   constructor; [exact (ih wf0' wf1')|].
-  depelim hd.
+  depelim hd; subst.
   - destruct eqt as [[hTconv hTl] hTr].
-    eapply all_decls_alpha_vass; [exact eqna|].
+    eapply all_decls_alpha_vass; [exact eqna|reflexivity|].
     split; [split|].
     + eapply cumul_Trans; [exact hclT| |].
       * exact (cumulSpec0_inst (wfΣ := wfΣ) (cs_wf happ) (cs_left happ) hcl0 hTconv).
@@ -1682,7 +1706,7 @@ Proof using All.
     + exact (cs_prime happ hTr).
   - destruct eqt as [[hTconv hTl] hTr].
     destruct eqb as [[hbconv hbl] hbr].
-    eapply all_decls_alpha_vdef; [exact eqna| |].
+    eapply all_decls_alpha_vdef; [exact eqna|reflexivity| |].
     + split; [split|].
       * eapply cumul_Trans; [exact hclT| |].
         -- exact (cumulSpec0_inst (wfΣ := wfΣ) (cs_wf happ) (cs_left happ) hcl0
@@ -1962,7 +1986,9 @@ Proof using All.
   - destruct (All_local_env_tip wf0) as [wf0' _].
     destruct (All_local_env_tip wf1) as [wf1' _].
     pose proof (hcc' := hcc). depelim hcc'.
-    depelim hd; depelim h.
+    (* [depelim hd] would take the name [s'] that the substitution lists
+       below are called by, so the declaration's second sort is renamed. *)
+    depelim hd; rename s' into sdecl'; depelim h.
     + (* an assumption *)
       destruct eqt as [[hTconv hTl] hTr].
       pose proof (ih' := ih wf0' wf1' hcc' _ _ h).
@@ -2032,7 +2058,7 @@ Proof using All.
   - destruct (All_local_env_tip wf0) as [wf0' _].
     destruct (All_local_env_tip wf1) as [wf1' _].
     pose proof (hcc' := hcc). depelim hcc'.
-    depelim hd; depelim h1; depelim h2.
+    depelim hd; rename s' into sdecl'; depelim h1; depelim h2.
     + (* an assumption *)
       destruct eqt as [[hTconv hTl] hTr].
       pose proof (ih' := ih wf0' wf1' hcc' _ _ _ _ h1 h2).
@@ -2090,7 +2116,7 @@ Proof using wfΣ.
   induction hrel as [|d0 d1 Ξ0 Ξ1 hrel ih hd];
     intros wfΞ hass Θ ss ss' h.
   - depelim h. constructor.
-  - depelim hd.
+  - depelim hd; rename s' into sdecl'.
     2:{ exfalso. depelim hass. }
     depelim h.
     destruct eqt as [[hTconv hTl0] hTr0].
@@ -2127,9 +2153,11 @@ Proof using wfΣ.
   pose proof (ih' := ih wf1').
   pose proof (hcc := conv_ctx_rel_to_cumul_ctx wfΓ ih').
   constructor; [exact ih'|].
-  depelim hd.
+  (* the reversed pair records the RIGHT declaration's sort on the left, and
+     this relation holds the two sorts EQUAL, so substituting is enough *)
+  depelim hd; subst.
   - destruct eqt as [[hconv hTl] hTr].
-    eapply all_decls_alpha_vass; [now symmetry|].
+    eapply all_decls_alpha_vass; [now symmetry|reflexivity|].
     split; [split|].
     + eapply cumul_Sym. exact (context_cumulativity_cumulSpec0 hcc wf1' hconv).
     + exact (context_cumulativity_typing hcc wf1' hTr).
@@ -2142,14 +2170,14 @@ Proof using wfΣ.
     pose proof (hbconv1 := context_cumulativity_cumulSpec0 hcc wf1' hbconv).
     pose proof (hbl1 := context_cumulativity_typing hcc wf1' hbl).
     pose proof (hbr1 := context_cumulativity_typing hcc wf1' hbr).
-    assert (hTcum : @cumulSpec0 cf typing Σ (Γ ,,, Ξ1) Conv t t' (tSort s))
+    assert (hTcum : @cumulSpec0 cf typing Σ (Γ ,,, Ξ1) Conv t t' (tSort s'))
       by (eapply cumul_Sym; eapply cumul_Sym; exact hTconv1).
-    eapply all_decls_alpha_vdef; [now symmetry| |].
+    eapply all_decls_alpha_vdef; [now symmetry|reflexivity| |].
     + split; [split|].
       * eapply cumul_Cumul; [|exact hTr1|exact hTcum].
         eapply cumul_Sym. exact hbconv1.
-      * exact (type_Cumul Σ (Γ ,,, Ξ1) b' t t' s hbr1 hTr1 hTcum).
-      * exact (type_Cumul Σ (Γ ,,, Ξ1) b t t' s hbl1 hTr1 hTcum).
+      * exact (type_Cumul Σ (Γ ,,, Ξ1) b' t t' s' hbr1 hTr1 hTcum).
+      * exact (type_Cumul Σ (Γ ,,, Ξ1) b t t' s' hbl1 hTr1 hTcum).
     + split; [split|].
       * eapply cumul_Sym. exact hTconv1.
       * exact hTr1.
