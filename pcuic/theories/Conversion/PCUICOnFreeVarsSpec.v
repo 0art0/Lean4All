@@ -922,11 +922,6 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [ht' hind].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
-  - intros Γ pb t u A ht hu _ hΓ.
-    destruct (Hty _ _ _ hΓ ht) as [ht' hA].
-    destruct (Hty _ _ _ hΓ hu) as [hu' _].
-    repeat split => //.
-
 Qed.
 
 (* [cumulSpec0] is parameterised by the [typing] relation and the notation of

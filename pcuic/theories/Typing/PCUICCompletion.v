@@ -445,9 +445,6 @@ Proof.
   - eapply cumul_PI; eauto with cp.
   - eapply cumul_η_fun; eauto with cp.
   - eapply cumul_η_record; eauto with cp.
-  - eapply cumul_Alpha; [eassumption|eassumption|].
-    match goal with h : completes _ _ |- _ => cbn in h; depelim h end.
-    assumption.
 Qed.
 
 

@@ -8,15 +8,13 @@
       Σ ;;; Γ |- t : A ->
       Σ ;;; Γ@[u] ⊢ t@[u] ≤s[Conv] t@[u'] : A@[u]
 
-    This is the statement the tree has so far taken from [cumul_Alpha] wherever
-    it relates one term at two instances, which is [ept_decl_type_conv],
-    [subst_instance_conv], [telescope_type_eq] and [normal_instance_conv].  The
-    rule's other uses relate two copies of ONE node differing only in the
-    annotations they store, and those are their nodes' own congruences, not
-    instances of this.  It is proved here INDEPENDENTLY, by
-    induction on the typing derivation with one congruence of [cumulSpec0] per
-    typing rule, so that nothing below depends on the rule it replaces; see
-    [TO_REVIEW.md].
+    This is the statement the tree used to take from the rule [cumul_Alpha]
+    wherever it relates one term at two instances.  The rule's other uses
+    related two copies of ONE node differing only in the annotations they
+    store, and those are their nodes' own congruences, not instances of this.
+    It is proved here INDEPENDENTLY, by induction on the typing derivation with
+    one congruence of [cumulSpec0] per typing rule, which is what let the rule
+    be deleted; see [TO_REVIEW.md].
 
     The induction is the one [Typing/PCUICUnivSubstitutionTyp.v] makes, with the
     same motive on conversions, namely [unit]: the recursion only ever goes
@@ -24,10 +22,10 @@
     by [cumulSpec0_subst_instance] rather than by an induction hypothesis.
 
     Each case is its node's congruence, so the derivation this file BUILDS
-    names [cumul_Alpha] nowhere.  One case transports a conversion the input
-    derivation already contained, [type_Cumul]'s, so if that one used the rule
-    the output does too; what the theorem says is that the congruence adds no
-    use of its own, which is what deleting the rule needs.
+    rests on nothing but those congruences.  One case transports a conversion
+    the input derivation already contained, [type_Cumul]'s; what the theorem
+    says is that the congruence adds no rule of its own, which is what deleting
+    [cumul_Alpha] needed.
 
     Three things recur.  A congruence states the RIGHT node's premises at the
     right node's own annotations, and those are the substituted premises at

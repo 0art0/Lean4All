@@ -11,9 +11,10 @@
     cofixpoint congruence, beta, zeta, local and global unfolding, fixpoint
     unfolding, and cofixpoint unfolding under a case.
 
-    [cumul_Alpha] supplies syntactic congruence modulo universe equality,
-    including stored sort annotations. [PCUICCtxInst] supplies transport of
-    dependent argument walks, including lets and differing universe instances.
+    [Typing/PCUICUnivInstanceCongr] supplies the congruence that relates one
+    term at two equal universe instances, including stored sort annotations.
+    [PCUICCtxInst] supplies transport of dependent argument walks, including
+    lets and differing universe instances.
 
     Remaining cases: case and projection congruence,
     cofixpoint unfolding under a projection, and projection reduction.

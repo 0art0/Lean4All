@@ -867,9 +867,6 @@ Proof using wfΣ.
     + exact (iht _ h w).
     + exact (ihu _ h w).
     + exact (ic _ h w).
-  - intros Γ pb t u A ht iht hu ihu heq Γ' hctx hwf.
-    eapply cumul_Alpha; [exact (iht _ hctx hwf)|exact (ihu _ hctx hwf)|exact heq].
-
 Qed.
 
 (** ** The convenient corollaries *)

@@ -270,9 +270,8 @@ Definition cumul_branches cumul_term Γ p brs brs' typs := All3 (cumul_branch cu
 (** A [def] records the sort of its type, so the two types are compared at
     the sort the LEFT definition carries.  That sort is COMPARED rather than
     shared, as [cumul_Case] compares a predicate's: a block's typing is
-    guarded, so it cannot first be brought to the other annotation the way a
-    product is by [cumul_Alpha] or an abstraction by [cumul_η_fun].  See
-    [TO_REVIEW.md]. *)
+    guarded, so it cannot first be brought to the other annotation the way an
+    abstraction is by [cumul_η_fun].  See [TO_REVIEW.md]. *)
 Definition cumul_mfixpoint (cumul_term : context -> term -> term -> term -> Type)
     (cmp_sort : sort -> sort -> Prop)
     Γ (mfix mfix' : mfixpoint) :=
@@ -1274,14 +1273,6 @@ Inductive cumulSpec0 {cf : checker_flags}
          : tInd ind univ args ->
     Σ ;;; Γ ⊢ t ≤s[pb] u : tInd ind univ args
 
-(** Syntactic congruence modulo universes, including the sort annotations
-    stored on nodes. Both terms are checked at the comparison's type. This
-    permits semantically equal annotations without identifying their syntax. *)
-| cumul_Alpha : forall t u A,
-    typing Σ Γ t A ->
-    typing Σ Γ u A ->
-    eq_term empty_global_env Σ t u ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u : A
 
 where " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A" := (@cumulSpec0 _ _ Σ Γ pb t u A) : type_scope.
 Derive Signature for cumulSpec0.
@@ -1696,16 +1687,12 @@ Section CumulSpec0IndAll.
                  (tInd ind univ args) ->
         P Γ pb t u (tInd ind univ args)) ->
 
-    (forall Γ pb t u A,
-        typing Σ Γ t A -> typing Σ Γ u A -> eq_term empty_global_env Σ t u ->
-        P Γ pb t u A) ->
-
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixcase Xcofixproj Xdelta Xprojc XPI
-           Xetafun Xetarecord Xalpha.
+           Xetafun Xetarecord.
     (* [fix aux 6] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 6.
@@ -1763,7 +1750,6 @@ Section CumulSpec0IndAll.
       | na t u A B sA sB Hj HB Ht Hu Hrec                       (* 28 eta_fun *)
       | t u ind mdecl idecl cdecl univ args Hdecl
           Heta Ht Hu Hrec                                       (* 29 eta_rec *)
-      | t u A Ht Hu Heq
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx
@@ -1918,7 +1904,6 @@ Section CumulSpec0IndAll.
                         (aux _ _ _ _ _ Hrec)).
     (* 29 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
                         Hdecl Heta Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
-    (* 30 *) - exact (Xalpha Γ pb t u A Ht Hu Heq).
   Defined.
 
 End CumulSpec0IndAll.
@@ -2303,16 +2288,12 @@ Section ConvSpec0IndAll.
         P Γ t u (tInd ind univ args)) ->
 
 
-    (forall Γ t u A,
-        typing Σ Γ t A -> typing Σ Γ u A -> eq_term empty_global_env Σ t u ->
-        P Γ t u A) ->
-
     forall Γ t u A (Xlast : convS Γ t u A), P Γ t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixcase Xcofixproj Xdelta Xprojc XPI
-           Xetafun Xetarecord Xalpha.
+           Xetafun Xetarecord.
     assert (aux : forall Γ pb t u A,
                @cumulSpec0 cf typing Σ Γ pb t u A -> pb = Conv -> P Γ t u A).
     { apply (cumulSpec0_ind_all typing Σ
@@ -2436,8 +2417,7 @@ Section ConvSpec0IndAll.
                Hrec IHrec e; subst pb.
         exact (Xetarecord Γ t u ind mdecl idecl cdecl univ args Hdecl Heta Ht Hu
                  Hrec (IHrec eq_refl)).
-      - intros Γ pb t u A Ht Hu Heq e; subst pb.
-        exact (Xalpha Γ t u A Ht Hu Heq). }
+      }
     intros Γ t u A H. exact (aux Γ Conv t u A H eq_refl).
   Defined.
 
@@ -2863,16 +2843,12 @@ Section CumulSpec0Rect.
         P _ _ _ _ _ (@cumul_η_record cf typing Σ Γ pb t u ind mdecl idecl
                        cdecl univ args Hdecl Heta Ht Hu Hrec)) ->
 
-    (forall Γ pb t u A (Ht : typing Σ Γ t A) (Hu : typing Σ Γ u A)
-        (Heq : eq_term empty_global_env Σ t u),
-        P _ _ _ _ _ (@cumul_Alpha cf typing Σ Γ pb t u A Ht Hu Heq)) ->
-
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A Xlast.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixcase Xcofixproj Xdelta Xprojc XPI
-           Xetafun Xetarecord Xalpha.
+           Xetafun Xetarecord.
     fix aux 6.
     intros Γ pb t u A Xlast.
     move aux at top.
@@ -2923,7 +2899,6 @@ Section CumulSpec0Rect.
       | na t u A B sA sB Hj HB Ht Hu Hrec
       | t u ind mdecl idecl cdecl univ args Hdecl
           Heta Ht Hu Hrec
-      | t u A Ht Hu Heq
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx Htu Huv
@@ -3074,7 +3049,6 @@ Section CumulSpec0Rect.
                         (aux _ _ _ _ _ Hrec)).
     (* 29 *) - exact (Xetarecord Γ pb t u ind mdecl idecl cdecl univ args
                         Hdecl Heta Ht Hu Hrec (aux _ _ _ _ _ Hrec)).
-    (* 30 *) - exact (Xalpha Γ pb t u A Ht Hu Heq).
   Defined.
 
 End CumulSpec0Rect.
@@ -3109,5 +3083,5 @@ Proof.
     | eapply cumul_beta | eapply cumul_zeta | eapply cumul_rel | eapply cumul_iota_rel
     | eapply cumul_iota_irrel | eapply cumul_fix | eapply cumul_cofix_case
     | eapply cumul_cofix_proj | eapply cumul_delta | eapply cumul_proj | eapply cumul_PI
-    | eapply cumul_η_fun | eapply cumul_η_record | eapply cumul_Alpha ]; eauto.
+    | eapply cumul_η_fun | eapply cumul_η_record ]; eauto.
 Qed.

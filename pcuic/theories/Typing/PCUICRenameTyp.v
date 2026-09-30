@@ -1947,11 +1947,6 @@ Proof.
     + exact (ihu _ _ _ hf).
     + specialize (ic _ _ _ hf hΓ).
       rw !rename_record_eta in ic. exact ic.
-  - intros Γ pb t u A ht iht hu ihu heq P Δ f hf hΓ.
-    eapply cumul_Alpha.
-    + exact (iht _ _ _ hf).
-    + exact (ihu _ _ _ hf).
-    + now apply eq_term_upto_univ_rename.
   Unshelve. all: exact wfΣ.
 Qed.
 

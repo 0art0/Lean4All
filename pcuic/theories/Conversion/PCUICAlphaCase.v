@@ -1,9 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** * The match case of [cumul_Alpha]'s admissibility
+(** * The match case of the alpha theorem
 
-    [PCUICAlphaAdmissible.v] derives [cumul_Alpha]'s conclusion from the other
-    rules of [cumulSpec0] in fifteen of the sixteen cases and leaves the match
-    as [AlphaCaseStatement].  This file discharges it.
+    [PCUICAlphaAdmissible.v] proves that two alpha equal well typed terms are
+    convertible in fifteen of the sixteen cases and leaves the match as
+    [AlphaCaseStatement].  This file discharges it.
 
     What the case needs beyond the comparisons of the node's components is the
     two PREDICATE CONTEXTS related by conversion, and the same for each pair of
@@ -11,14 +11,8 @@
     twice, at two parameter lists and at two universe instances, so the
     relation splits into a SUBSTITUTION congruence, which
     [PCUICSubstCongr.conv_ctx_rel_subst] already is, and the UNIVERSE INSTANCE
-    congruence, which is the one thing the tree still gets from [cumul_Alpha]
-    itself; see the note in [TO_REVIEW.md].
-
-    The accounting is therefore unchanged by this file.  The only appeal it
-    makes to the rule DIRECTLY is [normal_instance_conv], the instance
-    congruence; the indirect ones, through endpoint typing and through
-    [subst_instance_conv], are the very instances of that congruence the
-    fifteen closed cases already rest on. *)
+    congruence, which [Typing/PCUICUnivInstanceCongr.v] proves by induction on
+    typing; see the note in [TO_REVIEW.md]. *)
 
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
@@ -935,15 +929,15 @@ Proof using wfΣ.
   exact (conv_retarget (conv_to_pb cstep) hl).
 Qed.
 
-(** ** [cumul_Alpha] is admissible
+(** ** Alpha equal well typed terms are convertible, with no hypothesis left
 
-    The rule's own shape, with no hypothesis left: two well typed endpoints at
-    ONE type that are equal up to the universe constraints are related by the
-    other rules of [cumulSpec0]. *)
-Corollary cumul_Alpha_admissible_closed {Γ pb t u A} :
+    Two well typed endpoints at ONE type that are equal up to the universe
+    constraints are related by [cumulSpec0].  This is what the deleted rule
+    [cumul_Alpha] used to assert. *)
+Corollary alpha_cumulSpec0_closed {Γ pb t u A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   eq_term empty_global_env Σ t u ->
   cumulSpec0 typing Σ Γ pb t u A.
-Proof using All. exact (cumul_Alpha_admissible alpha_case). Qed.
+Proof using All. exact (alpha_cumulSpec0 alpha_case). Qed.
 
 End AlphaCase.

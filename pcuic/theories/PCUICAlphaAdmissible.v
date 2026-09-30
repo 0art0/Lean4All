@@ -1,11 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
-(** * [cumul_Alpha] is admissible
+(** * Alpha equal well typed terms are convertible
 
-    [cumul_Alpha] relates any two well typed terms that are [eq_term], that is
-    syntactically equal up to the universe constraints, at the one type the
-    comparison is indexed by.  This file derives that conclusion from the OTHER
-    rules of [cumulSpec0], so no proof here may use [cumul_Alpha] itself, nor a
-    lemma that builds a conversion with it.
+    Two well typed terms that are [eq_term], that is syntactically equal up to
+    the universe constraints, are related by [cumulSpec0] at the one type the
+    comparison is indexed by.  This used to be a RULE, [cumul_Alpha]; it is a
+    theorem, and the rule is deleted.  The proof therefore uses only the other
+    rules of [cumulSpec0], which is what made the deletion possible.
 
     The proof is an induction on the [eq_term] derivation with both endpoints
     typed at one type.  Each case applies the congruence for the node and ends
@@ -17,9 +17,9 @@
     [AlphaCaseStatement] and discharged in
     [Conversion/PCUICAlphaCase.v], which is downstream because the relation
     between the two predicate contexts is built from lemmas that live there;
-    [PCUICAlphaCase.cumul_Alpha_admissible_closed] is this file's corollary
-    with no hypothesis left.  The projection closed once [cumul_Proj] stopped
-    sharing the node's universe instance.
+    [PCUICAlphaCase.alpha_cumulSpec0_closed] is this file's corollary with no
+    hypothesis left.  The projection closed once [cumul_Proj] stopped sharing
+    the node's universe instance.
 
     The induction holds [pb] at [Conv] on the [eq_term] side.  [pb] is a
     non-uniform parameter of [eq_term_upto_univ_napp], so it is generalized by
@@ -886,11 +886,11 @@ Proof using All.
   - exact (False_rect _ (typing_tPrim_absurd hl)).
 Qed.
 
-(** [cumul_Alpha]'s own shape: the two endpoints at ONE type.  The rule is
-    therefore redundant as soon as the statement above is discharged, which
-    [Conversion/PCUICAlphaCase.v] does, and every use of it in the tree can be
-    replaced by this corollary. *)
-Corollary cumul_Alpha_admissible (hCase : AlphaCaseStatement) {Γ pb t u A} :
+(** The two endpoints at ONE type, which is the shape the deleted rule had.
+    Every use the tree made of that rule is now either this corollary or, more
+    often, the node congruence or the universe instance congruence that the use
+    actually wanted. *)
+Corollary alpha_cumulSpec0 (hCase : AlphaCaseStatement) {Γ pb t u A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   eq_term empty_global_env Σ t u ->
   cumulSpec0 typing Σ Γ pb t u A.

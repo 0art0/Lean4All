@@ -83,9 +83,9 @@ the three induction principles, the two in `PCUICCumulSize.v`, the size
 function's positional patterns, and the seven transport and congruence
 proofs that build an application node. In `PCUICNormalSound.v` it is a
 simplification: `normal_app_comparison_step_of_result_conv` used to build
-the step under the left name and then patch the name AND the two sorts with
-`cumul_Alpha`; the congruence now carries the name, so the patch is left
-with the sorts alone.
+the step under the left name and then patch the name AND the two sorts with the
+alpha rule; the congruence now carries the name, so the patch is left with the
+sorts alone.
 
 Deliberately NOT touched: `cumul_beta` and `cumul_zeta` still require a
 redex's own annotations to agree with each other, so
@@ -144,13 +144,13 @@ instantiations of the projected field type are then related by
 congruence: unsharing this annotation makes that congruence a lemma the
 development NEEDS, not one it merely uses.
 
-**2026-09-30: `cumul_Alpha` is ADMISSIBLE.**
+**2026-09-30: `cumul_Alpha` was ADMISSIBLE, and is now deleted.**
 [`PCUICAlphaAdmissible.v`](pcuic/theories/PCUICAlphaAdmissible.v) derives the
 rule's conclusion from the other rules of `cumulSpec0` in fifteen of the
-sixteen cases; the file mentions `cumul_Alpha` nowhere. The match is stated
-there as `AlphaCaseStatement` and discharged in
+sixteen cases. The match is stated there as `AlphaCaseStatement` and discharged
+in
 [`Conversion/PCUICAlphaCase.v`](pcuic/theories/Conversion/PCUICAlphaCase.v),
-whose `cumul_Alpha_admissible_closed` is the rule's own shape, two endpoints at
+whose `alpha_cumulSpec0_closed` is the rule's former shape, two endpoints at
 one type, with no hypothesis left. Three things about the induction are worth
 the expert's eye.
 
@@ -245,7 +245,7 @@ comparison looks at. `PCUICProofSubstitution.wf_local_alpha_context` moves the
 well formedness across.
 
 **The residual dependency is the universe instance congruence, and it is now
-PROVED.** The endpoint typing the admissibility proof leans on itself builds
+PROVED.** The endpoint typing the admissibility proof leans on itself built
 conversions with `cumul_Alpha`, and four of the ten places in the build that did,
 `ept_decl_type_conv`, `subst_instance_conv`, `telescope_type_eq` and
 `normal_instance_conv`, were instances of
@@ -256,7 +256,7 @@ conversions with `cumul_Alpha`, and four of the ten places in the build that did
 
 [`Typing/PCUICUnivInstanceCongr.v`](pcuic/theories/Typing/PCUICUnivInstanceCongr.v)
 proves it by induction on the typing derivation with one congruence of
-`cumulSpec0` per typing rule, so the derivation it builds names `cumul_Alpha`
+`cumulSpec0` per typing rule, so the derivation it builds named `cumul_Alpha`
 nowhere; `typing_univ_instance_congr_decl` is the form the consumers want, at a
 declaration's own universe context. Three things about it are worth the
 expert's eye.
@@ -447,16 +447,35 @@ left instance to the right one. The `eq_term` scaffolding both sides needed,
 deleted, and so is the `cumul_Cumul` step that moved the old comparison's type
 from the right instance's sort back to the left's.
 
-**Nothing in the tree derives a conversion by the rule any more.** What still
-names `cumul_Alpha` is its own declaration in
-[`PCUICCumulativitySpec.v`](pcuic/theories/PCUICCumulativitySpec.v), its case in
-the induction principles and in the `eauto` tactic there, its branch in
-[`PCUICCumulSize.v`](pcuic/theories/PCUICCumulSize.v), the six transports that
-carry it vacuously (`PCUICContextConversionTyp`, `PCUICRenameTyp`,
-`PCUICInstTyp`, `PCUICWeakeningEnvTyp`, `PCUICUnivSubstitutionTyp`,
-`PCUICCompletion`), and the admissibility theorem itself. Deleting the
-constructor and those cases is now a mechanical change with nothing left to
-discover.
+**2026-09-30: the rule is DELETED.** `cumul_Alpha` is gone from
+[`PCUICCumulativitySpec.v`](pcuic/theories/PCUICCumulativitySpec.v) together
+with its case in the three induction principles, its branch in the `eauto`
+tactic of `cumulSpec0_change_pb`, its measure branch in
+[`PCUICCumulSize.v`](pcuic/theories/PCUICCumulSize.v) and its thirtieth
+conversion case in `typing_cumulSpec0_ind`, and with the seven places that
+carried it vacuously through a transport: `PCUICWeakeningEnvTyp`,
+`Conversion/PCUICOnFreeVarsSpec`, `PCUICCompletion`, `PCUICRenameTyp`,
+`PCUICInstTyp`, `PCUICContextConversionTyp`, `PCUICSubstCongr` and
+`PCUICUnivSubstitutionTyp`. Each of those was one bullet, so the deletion
+removed code and added none.
+
+What was the rule is now a theorem. `PCUICAlphaAdmissible.alpha_cumulSpec0`
+and `PCUICAlphaCase.alpha_cumulSpec0_closed`, formerly
+`cumul_Alpha_admissible` and `cumul_Alpha_admissible_closed`, say that two well
+typed terms equal up to the universe constraints are related by `cumulSpec0` at
+the type the comparison is indexed by. Nothing in the tree consumes them: every
+place that used to appeal to the rule now names the congruence it actually
+wanted, either its node's own or the universe instance congruence of
+[`Typing/PCUICUnivInstanceCongr.v`](pcuic/theories/Typing/PCUICUnivInstanceCongr.v).
+They are kept because the statement is the specification's own claim about
+alpha equality, and a reader is entitled to see it proved rather than
+assumed.
+
+The specification is therefore free of the rule that made it non syntax
+directed. Every congruence of `cumulSpec0` is now keyed on a node, and
+`AlphaCaseStatement` in `PCUICAlphaAdmissible.v` remains only as the way the
+match case is handed to `Conversion/PCUICAlphaCase.v`, which is downstream of
+the lemmas it needs.
 
 **2026-09-29: record eta is keyed on being a record, not on declaring a
 projection, so it covers the zero-field case.** `cumul_η_record` and
@@ -505,8 +524,8 @@ predicate records. Nothing else about the two rules changes: the two declared
 types are still compared at the sort the LEFT definition carries.
 
 Every other stored sort can be shared, because the two nodes can first be
-brought to the same annotation. A product is brought over by `cumul_Alpha`,
-which only has to sort the retyped node, and an abstraction by `cumul_η_fun`.
+brought to the same annotation: a product by the alpha theorem, which only has
+to sort the retyped node, and an abstraction by `cumul_η_fun`.
 A block admits neither. Its typing is guarded, so the annotation cannot be
 changed on one side and the result typed again: `type_Fix` needs
 `fix_guard Σ Γ mfix`, and the guard is stable only along `upto_names`, whose
@@ -516,11 +535,11 @@ block carrying the left sorts: it would have to type that block, and the guard
 condition for it is exactly what no axiom hands over.
 
 The equation was also making the congruence STRICTER on this one field than
-the alpha rule beside it. `cumul_Alpha` relates any two well typed terms that
-are `eq_term`, and `eq_term` on a block is `eq_mfixpoint` with
+the alpha rule that then stood beside it. That rule related any two well typed
+terms that are `eq_term`, and `eq_term` on a block is `eq_mfixpoint` with
 `cmp_sort Conv`, which compares a definition's sort up to the constraints. So
 two well typed blocks differing only in such an annotation were already
-convertible, by that rule, and only the congruence refused to say so.
+convertible, and only the congruence refused to say so.
 
 What forced the question is deep-comparison soundness. The normal form of a
 block records each definition's sort and `normal_form_eqb` compares it with

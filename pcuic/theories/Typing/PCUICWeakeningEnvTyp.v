@@ -759,9 +759,6 @@ Proof.
   - eapply cumul_PI; eauto with wk.
   - eapply cumul_η_fun; eauto with wk.
   - eapply cumul_η_record; eauto with wk.
-  - eapply cumul_Alpha; [eassumption|eassumption|].
-    eapply eq_term_subset; [|eassumption].
-    now apply lookup_agree_global_ext_constraints.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

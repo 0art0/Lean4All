@@ -1082,15 +1082,6 @@ Proof using All.
     + specialize (ihu _ _ cu). now cbn in ihu.
     + specialize (ic _ _ cu).
       rw !subst_instance_record_eta in ic. now cbn in ic.
-  - intros Γ pb t v A ht iht hv ihv heq u univs cu.
-    eapply cumul_Alpha; [exact (iht _ _ cu)|exact (ihv _ _ cu)|].
-    assert (hc : valid_constraints (global_ext_constraints (Σ.1, univs))
-                   (subst_instance_cstrs u (global_ext_constraints Σ))).
-    { exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu). }
-    eapply eq_term_subst_instances; [| |exact heq].
-    + exact (eq_universe_subst_instance _ _ _ hc).
-    + exact (eq_sort_subst_instance _ _ _ hc).
-
 Qed.
 
 (** ** The convenient corollaries *)

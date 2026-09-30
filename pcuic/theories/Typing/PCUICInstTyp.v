@@ -1604,11 +1604,6 @@ Proof.
     + exact (ihu _ _ hΔ hσ).
     + specialize (ic _ _ hΔ hσ hΓ).
       rw !inst_record_eta in ic. exact ic.
-  - intros Γ pb t u A ht iht hu ihu heq Δ σ hΔ hσ hΓ.
-    eapply cumul_Alpha.
-    + exact (iht _ _ hΔ hσ).
-    + exact (ihu _ _ hΔ hσ).
-    + eapply eq_term_upto_univ_inst; try typeclasses eauto; exact heq.
   Unshelve. all: exact wfΣ.
 Qed.
 
