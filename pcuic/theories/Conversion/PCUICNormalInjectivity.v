@@ -8,6 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICEquality PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal.
 
+(** These existing proofs concern the typing-certified relation.
+    Computational normalization is defined independently in [PCUICDeepNormal]. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
+Import TypingCertificates.
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -35,12 +40,19 @@ Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
 | dtca_Sort s s' :
     wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
     deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
-| dtca_Prod na na' sA sB A A' B B' :
+(* The two products' stored sorts are COMPARED, exactly as [cumul_Prod]
+   compares them.  Sharing them, which this rule used to do, made [Property1]
+   false: [cumul_Prod] relates two products carrying distinct comparable sorts,
+   and then no constructor here applied, since [dtca_ne] wants both sides
+   neutral.  See [PCUICProductSortAgreement] and [TO_REVIEW.md]. *)
+| dtca_Prod na na' sA sA' sB sB' A A' B B' :
     eq_binder_annot na na' ->
+    compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
+    compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
     sconv Σ Γ A A' sA ->
     sconv_pb Σ (Γ ,, vass na sA A) pb B B' sB ->
     deep_type_ctor_agree Σ Γ pb
-      (tProd na sA sB A B) (tProd na' sA sB A' B')
+      (tProd na sA sB A B) (tProd na' sA' sB' A' B')
 | dtca_Ind i u u' args args' mdecl idecl :
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
@@ -104,27 +116,33 @@ Proof.
 Qed.
 
 Lemma deep_product_agreement {cf : checker_flags}
-    {Σ Γ pb na na' sA sB A A' B B'} :
+    {Σ Γ pb na na' sA sA' sB sB' A A' B B'} :
   deep_type_ctor_agree Σ Γ pb
-    (tProd na sA sB A B) (tProd na' sA sB A' B') ->
-  eq_binder_annot na na' × sconv Σ Γ A A' sA ×
+    (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
+  eq_binder_annot na na' ×
+    compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+    compare_sort Σ Conv sB sB' × wf_sort Σ sB' ×
+    sconv Σ Γ A A' sA ×
     sconv_pb Σ (Γ ,, vass na sA A) pb B B' sB.
 Proof.
   intro h. dependent destruction h.
-  - exact (e, (s, s0)).
+  - exact (e, (c, (w, (c0, (w0, (s, s0)))))).
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
 Lemma deep_product_agreement_left {cf : checker_flags}
     {Σ Γ pb na sA sB A B Y} :
   deep_type_ctor_agree Σ Γ pb (tProd na sA sB A B) Y ->
-  ∑ na' A' B',
-    (Y = tProd na' sA sB A' B') × eq_binder_annot na na' ×
+  ∑ na' sA' sB' A' B',
+    (Y = tProd na' sA' sB' A' B') × eq_binder_annot na na' ×
+      compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+      compare_sort Σ Conv sB sB' × wf_sort Σ sB' ×
       sconv Σ Γ A A' sA ×
       sconv_pb Σ (Γ ,, vass na sA A) pb B B' sB.
 Proof.
   intro h. dependent destruction h.
-  - exists na', A', B'. exact (eq_refl, (e, (s, s0))).
+  - exists na', sA', sB', A', B'.
+    exact (eq_refl, (e, (c, (w, (c0, (w0, (s, s0))))))).
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
@@ -165,8 +183,10 @@ Lemma property1_product_left Γ pb na sA sB A B Y r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ Y (tSort r') ->
   cumulSpec0 typing Σ Γ pb (tProd na sA sB A B) Y (tSort S) ->
-  ∑ na' A' B',
-    (Y = tProd na' sA sB A' B') × eq_binder_annot na na' ×
+  ∑ na' sA' sB' A' B',
+    (Y = tProd na' sA' sB' A' B') × eq_binder_annot na na' ×
+      compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+      compare_sort Σ Conv sB sB' × wf_sort Σ sB' ×
       sconv Σ Γ A A' sA ×
       sconv_pb Σ (Γ ,, vass na sA A) pb B B' sB.
 Proof.
@@ -192,4 +212,99 @@ Proof.
   exact (deep_ind_agreement_left
     (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
 Qed.
+(** Injectivity of the product former, with the two weak head normality
+    premises discharged: a product IS weak head normal.  This is the shape a
+    consumer that already holds two products wants, and it keeps the
+    certificate's [whnf] inside this file. *)
+Lemma property1_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
+  typing Σ Γ (tProd na sA sB A B) (tSort r) ->
+  typing Σ Γ (tProd na' sA' sB' A' B') (tSort r') ->
+  cumulSpec0 typing Σ Γ Conv
+    (tProd na sA sB A B) (tProd na' sA' sB' A' B') (tSort S) ->
+  eq_binder_annot na na' ×
+    compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+    compare_sort Σ Conv sB sB' × wf_sort Σ sB' ×
+    cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ×
+    cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB).
+Proof.
+  intros ht ht' hc.
+  destruct (property1_product_left Γ Conv na sA sB A B
+    (tProd na' sA' sB' A' B') r r' S
+    (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
+    as [na0 [sA0 [sB0 [A0 [B0 [e [en [ca [wa [cb [wb [sa sb]]]]]]]]]]]].
+  injection e as e1 e2 e3 e4 e5. subst na0 sA0 sB0 A0 B0.
+  exact (en, (ca, (wa, (cb, (wb, (sa.2.2, sb.2.2)))))).
+Qed.
+
+(** Injectivity of an applied inductive, with the two weak head normality
+    premises discharged: a [tInd] node IS weak head normal.  The walk it
+    returns compares the two argument lists along the inductive's telescope,
+    which is what a consumer that has to align a constructor's parameters with
+    an eliminator's needs. *)
+Lemma property1_ind_injective Γ i u u' args args' r r' S :
+  typing Σ Γ (tInd i u args) (tSort r) ->
+  typing Σ Γ (tInd i u' args') (tSort r') ->
+  cumulSpec0 typing Σ Γ Conv (tInd i u args) (tInd i u' args') (tSort S) ->
+  ∑ mdecl idecl,
+    declared_inductive Σ i mdecl idecl ×
+      consistent_instance_ext Σ mdecl.(ind_universes) u ×
+      consistent_instance_ext Σ mdecl.(ind_universes) u' ×
+      cmp_universe_instance (compare_universe Σ Conv) u u' ×
+      cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+        Γ args args' (List.rev (ind_telescope mdecl idecl u)).
+Proof.
+  intros ht ht' hc.
+  destruct (property1_ind_left Γ Conv i u args (tInd i u' args') r r' S
+    (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
+    as [u0 [args0 [md [id [e [hd [cu [cu' [ce cw]]]]]]]]].
+  injection e as e1 e2. subst u0 args0.
+  exists md, id. exact (hd, (cu, (cu', (ce, cw)))).
+Qed.
+
+(** A product and an applied inductive are never convertible: both are weak head
+    normal, so [Property1] applies, and no case of [deep_type_ctor_agree]
+    relates the two formers.  The two orientations are what an arity walk needs
+    when the declared chain runs out of binders, or has one too many. *)
+Lemma property1_prod_not_ind Γ na sA sB A B i u l r r' S :
+  typing Σ Γ (tProd na sA sB A B) (tSort r) ->
+  typing Σ Γ (tInd i u l) (tSort r') ->
+  cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B) (tInd i u l) (tSort S) ->
+  False.
+Proof.
+  intros ht ht' hc.
+  destruct (property1_product_left Γ Conv na sA sB A B (tInd i u l) r r' S
+    (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
+    as [na' [sA' [sB' [A' [B' [e _]]]]]].
+  discriminate e.
+Qed.
+
+Lemma property1_ind_not_prod Γ i u l na sA sB A B r r' S :
+  typing Σ Γ (tInd i u l) (tSort r) ->
+  typing Σ Γ (tProd na sA sB A B) (tSort r') ->
+  cumulSpec0 typing Σ Γ Conv (tInd i u l) (tProd na sA sB A B) (tSort S) ->
+  False.
+Proof.
+  intros ht ht' hc.
+  destruct (property1_ind_left Γ Conv i u l (tProd na sA sB A B) r r' S
+    (dn_whnf_ind _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
+    as [u' [l' [md [id [e _]]]]].
+  discriminate e.
+Qed.
+
+(** Two convertible applied inductives are applications of the SAME inductive,
+    which is the step that identifies a cofixpoint's declared family with the
+    one its application is used at. *)
+Lemma property1_ind_same Γ i j u u' l l' r r' S :
+  typing Σ Γ (tInd i u l) (tSort r) ->
+  typing Σ Γ (tInd j u' l') (tSort r') ->
+  cumulSpec0 typing Σ Γ Conv (tInd i u l) (tInd j u' l') (tSort S) ->
+  i = j.
+Proof.
+  intros ht ht' hc.
+  destruct (property1_ind_left Γ Conv i u l (tInd j u' l') r r' S
+    (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
+    as [u0 [l0 [md [id [e _]]]]].
+  now injection e as e1 e2.
+Qed.
+
 End Property1Consequences.

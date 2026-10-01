@@ -1943,12 +1943,13 @@ Section ConvSpec0IndAll.
         P Γ t t A) ->
 
     (* 4. cumul_Cumul *)
-    (* The type conversion premise is at [Conv]. This compatibility
-       induction principle passes it without an induction hypothesis. *)
+    (* Keep the induction hypothesis for the type conversion as well as the
+       term conversion: completeness needs both when changing the type. *)
     (forall Γ t u A B s,
         convS Γ t u A -> P Γ t u A ->
         typing Σ Γ B (tSort s) ->
         @cumulSpec0 cf typing Σ Γ Conv A B (tSort s) ->
+        P Γ A B (tSort s) ->
         P Γ t u B) ->
 
     (* 5. cumul_Ind *)
@@ -2303,9 +2304,8 @@ Section ConvSpec0IndAll.
       - intros Γ pb t u A Htu IHtu e; subst pb.
         exact (Xsym Γ t u A Htu (IHtu eq_refl)).
       - intros Γ pb t A Ht e; subst pb. exact (Xrefl Γ t A Ht).
-      - intros Γ pb t u A B s Htu IHtu HB HAB _ e; subst pb.
-        (* This compatibility principle only asks for the derivation [HAB]. *)
-        exact (Xcumul Γ t u A B s Htu (IHtu eq_refl) HB HAB).
+      - intros Γ pb t u A B s Htu IHtu HB HAB IHAB e; subst pb.
+        exact (Xcumul Γ t u A B s Htu (IHtu eq_refl) HB HAB (IHAB eq_refl)).
       - intros Γ pb i u u' args args' mdecl idecl
                Hwf Hdecl Hcons Hcons' Hui Hargs e; subst pb.
         refine (Xind Γ i u u' args args' mdecl idecl

@@ -19,6 +19,11 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalFormEquality PCUICNormalInjectivity.
 From Stdlib Require Import ssreflect ssrbool.
 
+(** These existing proofs concern the typing-certified relation.
+    Computational normalization is defined independently in [PCUICDeepNormal]. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
+Import TypingCertificates.
+
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -217,7 +222,7 @@ Definition neutral_nf_property (j : normalization_judgment) : Type :=
   match j with nj_neutral _ _ n _ _ => neutral_nf n = true | _ => unit end.
 
 Lemma normal_derivation_neutral_nf {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : neutral_nf_property j.
+    (h : certified_derivation Σ j) : neutral_nf_property j.
 Proof. induction h; cbn [neutral_nf_property neutral_nf] in *; auto. Qed.
 
 Lemma neutral_nf_eqb phi n m :
@@ -234,12 +239,12 @@ Definition normal_sort_index_property {cf : checker_flags}
   end.
 
 Lemma normal_derivation_sort_index {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_sort_index_property Σ j.
+    (h : certified_derivation Σ j) : normal_sort_index_property Σ j.
 Proof.
   induction h; cbn [normal_sort_index_property] in *; try exact tt;
     try assumption.
   all: try (destruct nA; cbn in *; try exact tt;
-    exfalso; match goal with hn : normal_derivation _ (nj_neutral _ _ (nfSort _) _ _) |- _ =>
+    exfalso; match goal with hn : certified_derivation _ (nj_neutral _ _ (nfSort _) _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf _ _ hn) as hf;
       cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
 Qed.
@@ -279,7 +284,7 @@ Definition normal_const_origin {cf : checker_flags} (Σ : global_env_ext)
   end.
 
 Lemma normal_derivation_const_origin {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_const_origin Σ j.
+    (h : certified_derivation Σ j) : normal_const_origin Σ j.
 Proof.
   induction h; cbn [normal_const_origin] in *; try exact tt;
     try assumption.
@@ -316,7 +321,7 @@ Definition neutral_atom_property (j : normalization_judgment) : Type :=
   end.
 
 Lemma normal_derivation_neutral_atom {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : neutral_atom_property j.
+    (h : certified_derivation Σ j) : neutral_atom_property j.
 Proof.
   induction h; cbn [neutral_atom_property normal_atom] in *;
     try exact tt; try (intros ? ?; discriminate).
@@ -510,10 +515,10 @@ Proof.
 Qed.
 
 Lemma normal_product_components_conv
-    {Γ na na' sA sB A A' B B' S nB} :
+    {Γ na na' sA sB A A' B B' S} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   typing Σ Γ (tProd na sA sB A B) (tSort S) ->
-  deep_type Σ (Γ ,, vass na sA A) B nB sB ->
+  typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
   eq_binder_annot na na' ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
   cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
@@ -521,8 +526,7 @@ Lemma normal_product_components_conv
   cumulSpec0 typing Σ Γ Conv
     (tProd na sA sB A B) (tProd na' sA sB A' B') (tSort S).
 Proof.
-  intros hj hprod hB e cA cB eS.
-  pose proof (deep_type_has_type Σ _ _ _ _ hB) as hBty.
+  intros hj hprod hBty e cA cB eS.
   pose proof (type_Prod Σ Γ na A B sA sB hj hBty) as hcanonical.
   pose proof (typing_wf_sort wfΣ hprod) as wS.
   pose proof (typing_wf_sort wfΣ hcanonical) as wCanonical.
@@ -581,11 +585,11 @@ Proof.
 Qed.
 
 Lemma normal_product_comparison_from_components
-    {Γ na na' sA sA' sB sB' A A' B B' S S' nB} :
+    {Γ na na' sA sA' sB sB' A A' B B' S S'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   typing Σ Γ (tProd na sA sB A B) (tSort S) ->
   typing Σ Γ (tProd na' sA' sB' A' B') (tSort S') ->
-  deep_type Σ (Γ ,, vass na sA A) B nB sB ->
+  typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
   eq_binder_annot na na' ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
   cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
@@ -647,8 +651,8 @@ Proof.
   pose proof (normal_ctx_bridge_vass hm hwL hwR eRel cA eSA) as hm'.
   pose proof (hCod _ B' nB' sB' hm' hB' eB) as cB.
   pose proof (normal_ctx_bridge_typing wfΣ hm hRight) as hRightΓ.
-  exact (normal_product_comparison_from_components hj hLeft hRightΓ hB
-    eRel cA cB eSA eSB eS eS').
+  exact (normal_product_comparison_from_components hj hLeft hRightΓ
+    (deep_type_has_type Σ _ _ _ _ hB) eRel cA cB eSA eSB eS eS').
 Qed.
 
 Lemma normal_ind_comparison_from_args
@@ -673,7 +677,7 @@ Proof.
     exact eS|exact hc].
 Qed.
 
-Lemma normal_derivation_atom_sound j (h : normal_derivation Σ j) :
+Lemma normal_derivation_atom_sound j (h : certified_derivation Σ j) :
   normal_atom_sound Σ j.
 Proof.
   induction h; cbn [normal_atom_sound normal_atom] in *;
@@ -784,7 +788,7 @@ Definition normalization_proof_sound {cf : checker_flags} Σ j : Type :=
   end.
 
 Lemma normal_derivation_proof_sound {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normalization_proof_sound Σ j.
+    (h : certified_derivation Σ j) : normalization_proof_sound Σ j.
 Proof.
   induction h; cbn [normalization_proof_sound] in *; try exact tt;
     try (intros proofNF eProof; discriminate eProof); try assumption.
@@ -801,7 +805,7 @@ Definition normalization_proof_type {cf : checker_flags} Σ j : Type :=
   end.
 
 Lemma normal_derivation_proof_type {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normalization_proof_type Σ j.
+    (h : certified_derivation Σ j) : normalization_proof_type Σ j.
 Proof.
   induction h; cbn [normalization_proof_type] in *; try exact tt;
     try (intros p eqp; discriminate eqp).
@@ -1045,7 +1049,7 @@ Definition normal_args_nil_property
   end.
 
 Lemma normal_derivation_args_nil {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_args_nil_property j.
+    (h : certified_derivation Σ j) : normal_args_nil_property j.
 Proof.
   induction h; cbn [normal_args_nil_property] in *; try exact tt.
   - intro e. reflexivity.
@@ -1071,7 +1075,7 @@ Definition normal_args_cons_property {cf : checker_flags}
   end.
 
 Lemma normal_derivation_args_cons {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_args_cons_property Σ j.
+    (h : certified_derivation Σ j) : normal_args_cons_property Σ j.
 Proof.
   induction h; cbn [normal_args_cons_property] in *; try exact tt.
   - intros a rest e. discriminate e.
@@ -1795,7 +1799,7 @@ Definition neutral_certificate_prop {cf : checker_flags}
   end.
 
 Lemma normal_derivation_neutral_certificate {cf : checker_flags}
-    Σ j (h : normal_derivation Σ j) : neutral_certificate_prop Σ j.
+    Σ j (h : certified_derivation Σ j) : neutral_certificate_prop Σ j.
 Proof.
   induction h; cbn [neutral_certificate_prop] in *;
     try exact tt;
@@ -1833,19 +1837,20 @@ Qed.
 Lemma normal_derivation_neutral_app_inv {cf : checker_flags}
     {Σ : global_env_ext} {Γ t r sa sb nf nA nB narg T s} :
   deep_neutral Σ Γ t (nfApp r sa sb nf nA nB narg) T s ->
-  ∑ na A B f a S,
+  ∑ na A B f a S Tf,
     t = tApp na sa sb A B f a ×
     na.(binder_relevance) = r ×
     lift_typing typing Σ Γ (j_vass_s na A sa) ×
-    deep_neutral Σ Γ f nf (tProd na sa sb A B) S ×
+    (Σ ;;; Γ |- f : tProd na sa sb A B) ×
+    deep_neutral Σ Γ f nf Tf S ×
     deep_type Σ Γ A nA sa ×
     deep_type Σ (Γ ,, vass na sa A) B nB sb ×
     deep_normal Σ Γ a narg A nA sa.
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H as er esa esb enf enA enB enarg. subst.
-  exists na, A, B, f, a, S.
-  refine (eq_refl, (eq_refl, (l, (h2, (h3, (h4, h5)))))).
+  exists na, A, B, f, a, S, Tf.
+  refine (eq_refl, (eq_refl, (l, (_, (h2, (h3, (h4, h5))))))); eassumption.
 Qed.
 
 (** An application node's four premises, read off its typing. *)
@@ -1939,7 +1944,7 @@ Qed.
 Lemma normal_derivation_neutral_proj_inv {cf : checker_flags}
     {Σ : global_env_ext} {Γ t p ni nparams sp nc T s} :
   deep_neutral Σ Γ t (nfProj p ni nparams sp nc) T s ->
-  ∑ u params c md id cd pd sr nI nfield,
+  ∑ u params c md id cd pd sr nI nfield Tc src,
     t = tProj p u params sp c ×
     ni = normal_instance u ×
     declared_projection Σ p md id cd pd ×
@@ -1947,17 +1952,18 @@ Lemma normal_derivation_neutral_proj_inv {cf : checker_flags}
     deep_type Σ Γ (tInd p.(proj_ind) u params) nI sr ×
     deep_args Σ Γ params
       (List.rev (subst_instance u (ind_params md : context))) nparams ×
-    deep_neutral Σ Γ c nc (tInd p.(proj_ind) u params) sr ×
+    (Σ ;;; Γ |- c : tInd p.(proj_ind) u params) ×
+    deep_neutral Σ Γ c nc Tc src ×
     deep_type Σ Γ
       (subst0 (c :: List.rev params) pd.(proj_type)@[u]) nfield sp ×
     compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) sp.
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H as ep ei eparams es enc. subst.
-  exists u, params, c, mdecl, idecl, cdecl, pdecl, sr, nI, nfield.
+  exists u, params, c, mdecl, idecl, cdecl, pdecl, sr, nI, nfield, Tc, src.
   (* the rule also carries the instance's consistency, which this statement
      leaves out: its consumers read it off the scrutinee's typing *)
-  refine (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, _)))))))); eassumption.
+  refine (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, (_, _))))))))); eassumption.
 Qed.
 
 (** A projection's field type at the two instances the two nodes record.  This
@@ -2773,8 +2779,8 @@ Qed.
 
 Lemma normal_eta_app_component_transport {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ)
-    Γ na sa sb Dom Dom' Cod Cod' nCod g :
-  deep_type Σ (Γ ,, vass na sa Dom) Cod nCod sb ->
+    Γ na sa sb Dom Dom' Cod Cod' g :
+  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
   typing Σ Γ g (tProd na sa sb Dom Cod) ->
   cumulSpec0 typing Σ Γ Conv Dom Dom' (tSort sa) ->
   cumulSpec0 typing Σ (Γ ,, vass na sa Dom) Conv Cod Cod' (tSort sb) ->
@@ -2782,8 +2788,7 @@ Lemma normal_eta_app_component_transport {cf : checker_flags}
     (tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 g) (tRel 0))
     (tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod') (lift0 1 g) (tRel 0)) Cod.
 Proof.
-  intros hCod hg cDom cCod.
-  pose proof (deep_type_has_type Σ _ _ _ _ hCod) as tCod.
+  intros tCod hg cDom cCod.
   pose proof (typing_wf_local tCod) as hw.
   pose proof (weakening_typing (wfΣ := wfΣ)
     (Γ := Γ) (Γ' := [vass na sa Dom])
@@ -2813,13 +2818,13 @@ Proof.
     exact (cumul_Refl typing Σ _ Conv _ _ hgLift)|
     exact (cumul_Refl typing Σ _ Conv _ _ hRel)].
   - exact (typing_wf_sort wfΣ (unlift_TypUniv hjLift)).
-  - exact (typing_wf_sort wfΣ (deep_type_has_type Σ _ _ _ _ hCod)).
+  - exact (typing_wf_sort wfΣ tCod).
 Qed.
 
 Lemma normal_eta_app_annotation_alpha {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ)
-    Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' nCod g :
-  deep_type Σ (Γ ,, vass na sa Dom) Cod nCod sb ->
+    Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' g :
+  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
   cumulSpec0 typing Σ (Γ ,, vass na sa Dom) Conv Cod Cod' (tSort sb) ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sa sa' = true ->
@@ -2836,12 +2841,11 @@ Lemma normal_eta_app_annotation_alpha {cf : checker_flags}
     (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
       (lift0 1 g) (tRel 0)) Cod.
 Proof.
-  intros hCod cCod er eSA eSB hInter hActual.
+  intros tCod cCod er eSA eSB hInter hActual.
   assert (hActualCod : typing Σ (Γ ,, vass na sa Dom)
     (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
       (lift0 1 g) (tRel 0)) Cod).
-  { eapply type_Cumul; [exact hActual|
-      exact (deep_type_has_type Σ _ _ _ _ hCod)|].
+  { eapply type_Cumul; [exact hActual|exact tCod|].
     now apply cumul_Sym. }
   (* the two nodes differ in their annotations alone, which is the
      application's own congruence *)
@@ -2852,12 +2856,12 @@ Qed.
 
 Lemma normal_lambda_eta_from_components {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ)
-    Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' nCod f g S S' :
+    Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' f g S S' :
   typing Σ Γ f (tProd na sa sb Dom Cod) ->
   typing Σ Γ g (tProd na' sa' sb' Dom' Cod') ->
   typing Σ Γ (tProd na sa sb Dom Cod) (tSort S) ->
   typing Σ Γ (tProd na' sa' sb' Dom' Cod') (tSort S') ->
-  deep_type Σ (Γ ,, vass na sa Dom) Cod nCod sb ->
+  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sa sa' = true ->
   normal_sort_eqb Σ sb sb' = true ->
@@ -2877,17 +2881,17 @@ Lemma normal_lambda_eta_from_components {cf : checker_flags}
 Proof.
   intros tf tg tPi tPi' hCod er eSA eSB eS eS' cDom cCod
     tActual cBody.
-  pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hCod)) as hwL.
+  pose proof (typing_wf_local hCod) as hwL.
   pose proof (All_local_env_tip hwL).2 as hj.
   pose proof (normal_product_comparison_from_components wfΣ
     hj tPi tPi' hCod er cDom cCod eSA eSB eS eS') as cPi.
   assert (tgLeft : typing Σ Γ g (tProd na sa sb Dom Cod)).
   { eapply type_Cumul; [exact tg|exact tPi|now apply cumul_Sym]. }
   pose proof (normal_eta_app_component_transport wfΣ Γ na sa sb
-    Dom Dom' Cod Cod' nCod g hCod tgLeft cDom cCod) as cComponents.
+    Dom Dom' Cod Cod' g hCod tgLeft cDom cCod) as cComponents.
   pose proof (cumul_typing wfΣ _ _ _ _ _ cComponents).2 as tIntermediate.
   pose proof (normal_eta_app_annotation_alpha wfΣ Γ na na'
-    sa sb sa' sb' Dom Dom' Cod Cod' nCod g
+    sa sb sa' sb' Dom Dom' Cod Cod' g
     hCod cCod er eSA eSB tIntermediate tActual) as cAlpha.
   assert (cCanonical : cumulSpec0 typing Σ (Γ ,, vass na sa Dom) Conv
     (tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 f) (tRel 0))
@@ -2896,7 +2900,7 @@ Proof.
     eapply cumul_Trans; [exact (typing_closed_context tBody)|exact cBody|].
     eapply cumul_Trans; [exact (typing_closed_context tBody)|
       now apply cumul_Sym|now apply cumul_Sym]. }
-  eapply cumul_η_fun; [exact hj|exact (deep_type_has_type Σ _ _ _ _ hCod)|
+  eapply cumul_η_fun; [exact hj|exact hCod|
     exact tf|exact tgLeft|exact cCanonical].
 Qed.
 
@@ -2996,10 +3000,8 @@ Theorem normal_neutral_app_comparison_step
   cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   intros hDomain hCodomain hFunction hArgument hm hl hr e.
-  destruct (normal_derivation_neutral_app_inv hl)
-    as [na [A [B [f [a [S [-> [er [hj [hf [hA [hB ha]]]]]]]]]]]].
-  destruct (normal_derivation_neutral_app_inv hr)
-    as [na' [A' [B' [g [b [S' [-> [er' [hj' [hg [hA' [hB' hb]]]]]]]]]]]].
+  destruct (normal_derivation_neutral_app_inv hl) as [na [A [B [f [a [S [Tf [-> [er [hj [hft [hf [hA [hB ha]]]]]]]]]]]]]].
+  destruct (normal_derivation_neutral_app_inv hr) as [na' [A' [B' [g [b [S' [Tg [-> [er' [hj' [hgt [hg [hA' [hB' hb]]]]]]]]]]]]]].
   cbn [normal_form_eqb] in e.
   apply andb_true_iff in e as [e0 eArg].
   apply andb_true_iff in e0 as [e0 eCod].
@@ -3018,15 +3020,18 @@ Proof.
   pose proof (normal_ctx_bridge_vass wfΣ hm hwL hwR en cA eSA) as hmCod.
   pose proof (hCodomain (Γ ,, vass na sa A) (Δ ,, vass na' sa' A')
     B B' mCod sb sb' hmCod hB hB' eCod) as cB.
-  pose proof (hFunction Γ Δ f g (tProd na sa sb A B)
-    (tProd na' sa' sb' A' B') S S' mf hm hf hg eFn) as cF.
+  (* The two heads are compared at their OWN types, which the nodes' stored
+     products need only be convertible to, so the comparison is retyped at the
+     left node's product; unicity of typing up to conversion is what connects
+     the two. *)
+  pose proof (hFunction Γ Δ f g Tf Tg S S' mf hm hf hg eFn) as cF0.
+  pose proof (conversion_retype wfΣ cF0 hft) as cF.
   pose proof (hArgument Γ Δ a b A A' mArg nDom mDom
     sa sa' A hm ha hb eArg (normal_derivation_typing Σ _ ha)) as cArg.
   assert (huOwnΔ : typing Σ Δ
     (tApp na' sa' sb' A' B' g b) (B'{0 := b})).
   { eapply type_App; [exact hj'|exact (deep_type_has_type Σ _ _ _ _ hB')|
-      exact (normal_derivation_typing Σ _ hg)|
-      exact (normal_derivation_typing Σ _ hb)]. }
+      exact hgt|exact (normal_derivation_typing Σ _ hb)]. }
   pose proof (normal_ctx_bridge_typing wfΣ hm huOwnΔ) as huOwn.
   exact (normal_app_comparison_step_of_result_conv wfΣ Γ na na'
     sa sa' sb sb' A A' B B' f g a b T
@@ -3316,8 +3321,9 @@ Proof.
   pose proof (normal_ctx_bridge_typing wfΣ hm tg) as tgΓ.
   pose proof (normal_ctx_bridge_typing wfΣ hm tPi') as tPiΓ.
   exact (normal_lambda_eta_from_components wfΣ Γ na na'
-    sa sb sa' sb' Dom Dom' Cod Cod' nCod f g S S'
-    tf tgΓ tPi tPiΓ hCod eRel eSA eSB eS eS' cDom cCod tActual cBody).
+    sa sb sa' sb' Dom Dom' Cod Cod' f g S S'
+    tf tgΓ tPi tPiΓ (deep_type_has_type Σ _ _ _ _ hCod)
+    eRel eSA eSB eS eS' cDom cCod tActual cBody).
 Qed.
 
 Theorem deep_normal_lambda_context_comparison_step
@@ -3364,17 +3370,18 @@ Proof.
   apply eqb_eq in eProj. subst projection.
   destruct (normal_instance_eqb_shape Σ u _ eInst) as [v ->].
   destruct (normal_derivation_neutral_proj_inv ht) as
-    [u0 [params [c [md [id [cd [pd [sr [nI [nfield
-      [-> [eu0 [hd [hlen [hI [hargs [hc [hfield hsort]]]]]]]]]]]]]]]]]].
+    [u0 [params [c [md [id [cd [pd [sr [nI [nfield [Tc [src [-> [eu0 [hd [hlen [hI [hargs [hct [hc [hfield hsort]]]]]]]]]]]]]]]]]]]]].
   apply normal_instance_injective in eu0. subst u0.
   destruct (normal_derivation_neutral_proj_inv hw) as
-    [v0 [params' [c' [md' [id' [cd' [pd' [sr' [nI' [nfield'
-      [-> [ev0 [hd' [hlen' [hI' [hargs' [hc' [hfield' hsort']]]]]]]]]]]]]]]]]].
+    [v0 [params' [c' [md' [id' [cd' [pd' [sr' [nI' [nfield' [Tc' [src' [-> [ev0 [hd' [hlen' [hI' [hargs' [hct' [hc' [hfield' hsort']]]]]]]]]]]]]]]]]]]]].
   apply normal_instance_injective in ev0. subst v0.
   destruct (annotated_projection_unique hd hd') as [-> [-> [-> ->]]].
-  pose proof (hscrut Γ Δ c c' (tInd (proj_ind p) u params)
-    (tInd (proj_ind p) v params') sr sr' m3 hm hc hc' eScrut) as cScrut.
-  pose proof (normal_derivation_typing Σ _ hc) as htc.
+  (* The two scrutinees are compared at their OWN types, which the nodes'
+     stored inductive types need only be convertible to, so the comparison is
+     retyped at the left node's. *)
+  pose proof (hscrut Γ Δ c c' Tc Tc' src src' m3 hm hc hc' eScrut) as cScrut0.
+  pose proof (conversion_retype wfΣ cScrut0 hct) as cScrut.
+  pose proof hct as htc.
   pose proof (normal_derivation_typing Σ _ hargs) as hiL.
   pose proof (deep_args_sound_pairwise Σ Γ Δ params params' _ _ nparams m2
     hargs hargs' eParams hpar) as hpairs.
@@ -3423,15 +3430,15 @@ Proof.
   pose proof (normal_projection_field_instance_conv wfΣ hd
     (proj1 (normal_instance_eqb_spec Σ u v) eInst)
     (annotated_scrutinee_instance (proj1 (proj1 hd))
-       (normal_derivation_typing Σ _ hc'))
+       hct')
     htcu' hlen' hiR) as cMB.
   assert (htwΔ : typing Σ Δ (tProj p v params' field_sort c')
     (subst0 (c' :: List.rev params') (proj_type pd')@[v])).
   { eapply type_Proj;
       [exact hd
       |exact (annotated_scrutinee_instance (proj1 (proj1 hd))
-                (normal_derivation_typing Σ _ hc'))
-      |exact (normal_derivation_typing Σ _ hc')|exact hlen'|
+                hct')
+      |exact hct'|exact hlen'|
        exact (normal_derivation_typing Σ _ hargs')|
        exact (deep_type_has_type Σ _ _ _ _ hfield')|exact hsort']. }
   assert (htw : typing Σ Γ (tProj p v params' field_sort c')
@@ -3482,7 +3489,7 @@ Definition normal_context_inv_property {cf : checker_flags}
   end.
 
 Lemma normal_derivation_context_inv {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_context_inv_property Σ j.
+    (h : certified_derivation Σ j) : normal_context_inv_property Σ j.
 Proof.
   induction h; cbn [normal_context_inv_property] in *; try exact tt.
   - split; [reflexivity|].
@@ -3670,7 +3677,7 @@ Definition normal_branches_inv_property {cf : checker_flags}
   end.
 
 Lemma normal_derivation_branches_inv {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_branches_inv_property Σ j.
+    (h : certified_derivation Σ j) : normal_branches_inv_property Σ j.
 Proof.
   induction h; cbn [normal_branches_inv_property] in *; try exact tt.
   - split; [intros _; exact (eq_refl, eq_refl)|intros; discriminate].
@@ -4341,7 +4348,7 @@ Lemma normal_derivation_neutral_fix_inv {cf : checker_flags}
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
     wf_fixpoint Σ mfix ×
     deep_mfix Σ Γ (fix_context mfix) mfix nds ×
-    deep_spine Σ Γ decl.(dtype) args nargs A'.
+    deep_spine Σ Γ (tFix mfix idx) decl.(dtype) args nargs A'.
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H; intros; subst.
@@ -4370,7 +4377,7 @@ Definition normal_mfix_inv_property {cf : checker_flags}
   end.
 
 Lemma normal_derivation_mfix_inv {cf : checker_flags} Σ j
-    (h : normal_derivation Σ j) : normal_mfix_inv_property Σ j.
+    (h : certified_derivation Σ j) : normal_mfix_inv_property Σ j.
 Proof.
   induction h; cbn [normal_mfix_inv_property] in *; try exact tt.
   - split; [reflexivity|intros; discriminate].
@@ -4396,12 +4403,13 @@ Fixpoint mfix_comparison_sound {cf : checker_flags}
   end.
 
 (** Inversion for an application spine.  Beside the argument it consumes it
-    hands back a retyping of the head, composed from the conversion each
-    weak-head step of the type carries. *)
+    hands back the typing of the HEAD at the product the node stores, which is
+    the premise the step carries; the incoming type of the walk need only be
+    convertible to that product. *)
 Definition normal_spine_inv_property {cf : checker_flags}
     (Σ : global_env_ext) (j : normalization_judgment) : Type :=
   match j with
-  | nj_spine Γ T args n A =>
+  | nj_spine Γ h T args n A =>
       (n = nfNil -> args = [] ×
         (forall g, typing Σ Γ g T -> typing Σ Γ g A)) ×
       (forall r sa sb nA nB narg rest,
@@ -4414,16 +4422,18 @@ Definition normal_spine_inv_property {cf : checker_flags}
           deep_type Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
             a.(aa_cod) nB a.(aa_scod) ×
           deep_normal Σ Γ a.(aa_arg) narg a.(aa_dom) nA a.(aa_sdom) ×
-          deep_spine Σ Γ (a.(aa_cod){0 := a.(aa_arg)}) args0 rest A ×
-          (forall g, typing Σ Γ g T ->
-            typing Σ Γ g (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
-              a.(aa_dom) a.(aa_cod))))
+          deep_spine Σ Γ
+            (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
+              h a.(aa_arg))
+            (a.(aa_cod){0 := a.(aa_arg)}) args0 rest A ×
+          (Σ ;;; Γ |- h : tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
+              a.(aa_dom) a.(aa_cod)))
   | _ => unit
   end.
 
 Lemma normal_derivation_spine_inv {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) j
-    (h : normal_derivation Σ j) : normal_spine_inv_property Σ j.
+    (h : certified_derivation Σ j) : normal_spine_inv_property Σ j.
 Proof.
   induction h; cbn [normal_spine_inv_property] in *; try exact tt.
   - (* the empty spine *)
@@ -4432,23 +4442,8 @@ Proof.
     split; [intro eq; discriminate eq|].
     intros r sa sb nA' nB' narg' rest eq. injection eq as <- <- <- <- <- <-.
     exists a, args. subst rest.
-    refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_,
-      (_, fun g hg => hg))))))));
+    refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_, (_, _))))))));
       eassumption.
-  - (* a step of the type, which the head is retyped along *)
-    split.
-    + intros en. destruct (IHh2.1 en) as [eargs hret].
-      refine (eargs, fun g hg => hret g _).
-      eapply type_Cumul; [exact hg|
-        exact (cumul_typing wfΣ _ _ _ _ _ c).2|exact c].
-    + intros r sa sb nA' nB' narg' rest en.
-      destruct (IHh2.2 r sa sb nA' nB' narg' rest en)
-        as [a [args0 [eargs [er [esa [esb [hA [hB [harg [hsp hret]]]]]]]]]].
-      exists a, args0.
-      refine (eargs, (er, (esa, (esb, (hA, (hB, (harg, (hsp, _)))))))).
-      intros g hg. apply hret.
-      eapply type_Cumul; [exact hg|
-        exact (cumul_typing wfΣ _ _ _ _ _ c).2|exact c].
 Qed.
 
 (** A spine whose arguments compare: each argument's domain and codomain by
@@ -4473,8 +4468,8 @@ Theorem deep_spine_comparison {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ :
   forall nargs nargs' T T' A B args args' f g,
   normal_ctx_bridge Σ Γ Δ ->
-  deep_spine Σ Γ T args nargs A ->
-  deep_spine Σ Δ T' args' nargs' B ->
+  deep_spine Σ Γ f T args nargs A ->
+  deep_spine Σ Δ g T' args' nargs' B ->
   normal_form_eqb Σ nargs nargs' = true ->
   spine_comparison_sound Σ nargs ->
   typing Σ Γ f T -> typing Σ Δ g T' ->
@@ -4508,9 +4503,10 @@ Proof.
       as [b [args0' [-> [erR [esaR [esbR [hAR [hBR [hargR [hspR hretR]]]]]]]]]].
     subst.
     cbn [mkApps].
-    (* both heads are retyped at the product their own walk reached *)
-    pose proof (htfP := hretL f htf).
-    pose proof (htgP := hretR g htg).
+    (* each head is typed at the product its own node stores, which the step
+       carries as a premise *)
+    pose proof (htfP := hretL).
+    pose proof (htgP := hretR).
     pose proof (cfgP := conversion_retype wfΣ cfg htfP).
     pose proof (hwL := typing_wf_local (deep_type_has_type Σ _ _ _ _ hBL)).
     pose proof (hwR := typing_wf_local (deep_type_has_type Σ _ _ _ _ hBR)).
@@ -5286,7 +5282,7 @@ Lemma deep_normal_whnf_cofix_shape {cf : checker_flags}
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
     wf_cofixpoint Σ mfix ×
     deep_mfix Σ Γ (fix_context mfix) mfix nds ×
-    deep_spine Σ Γ decl.(dtype) args nargs T.
+    deep_spine Σ Γ (tCoFix mfix idx) decl.(dtype) args nargs T.
 Proof.
   intro h. dependent destruction h; try discriminate.
   - injection H; intros; subst.
@@ -5308,7 +5304,7 @@ Lemma deep_normal_cofix_certificate {cf : checker_flags}
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
     wf_cofixpoint Σ mfix ×
     deep_mfix Σ Γ (fix_context mfix) mfix nds ×
-    deep_spine Σ Γ decl.(dtype) args nargs T.
+    deep_spine Σ Γ (tCoFix mfix idx) decl.(dtype) args nargs T.
 Proof.
   intro h. unfold deep_normal in h. depelim h; try discriminate.
   destruct (deep_normal_whnf_cofix_shape h3)
@@ -5671,7 +5667,7 @@ Definition normal_comparison_property {cf : checker_flags}
       DeepNormalContextComparisonAt Σ n
   | nj_neutral _ _ n _ _ => DeepNeutralContextComparisonAt Σ n
   | nj_args _ _ _ n => args_comparison_sound Σ n
-  | nj_spine _ _ _ n _ => spine_comparison_sound Σ n
+  | nj_spine _ _ _ _ n _ => spine_comparison_sound Σ n
   | nj_context _ _ n => context_comparison_sound Σ n
   | nj_branches _ _ _ _ _ _ _ _ n => branches_comparison_sound Σ n
   | nj_mfix _ _ _ n => mfix_comparison_sound Σ n
@@ -5680,7 +5676,7 @@ Definition normal_comparison_property {cf : checker_flags}
 
 Lemma normal_derivation_comparison_sound {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) j
-    (h : normal_derivation Σ j) : normal_comparison_property Σ j.
+    (h : certified_derivation Σ j) : normal_comparison_property Σ j.
 Proof.
   induction h; cbn [normal_comparison_property] in *; try exact tt; try assumption.
   all: try solve [eauto 7 using

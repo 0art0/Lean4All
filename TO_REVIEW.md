@@ -3,6 +3,692 @@
 See [PLAN.md](PLAN.md) for the current assumptions and completed work. The
 dated entries below also preserve earlier stages of the development.
 
+**2026-10-01: a reduction rule's equations are a normal form, and weak head
+reduction soundness now covers every step rule.** Two things, the second
+deciding the question the first exposed.
+
+`Conversion/PCUICComputationalNormalSound.v` proved reduction soundness under a
+check, `elementary_reduction`, that returned `Empty_set` on the four
+eliminators, so iota at a relevant inductive, iota at an irrelevant one, the two
+cofix unfoldings and the projection of a constructor were not covered at all.
+Each now has a case and `normal_derivation_elementary_reduction_sound` proves
+the comparison for all of them, under the development's standard guard checker
+axioms with `Property1` and well-formedness as hypotheses. Each case carries
+exactly the premises of the specification rule that neither the reduction rule
+nor the redex's typing supplies; everything else is derived, including the walk
+over the constructor's arguments at the instance the ELIMINATOR records, which
+`constructor_telescope_at_compared_instance` transports from the scrutinee's
+own.
+
+**The decision.** `cumul_beta` shares the application's annotation with the
+lambda's, and `cumul_iota_rel` and `cumul_proj` ask for the constructor node's
+declared type to BE the type the eliminator reads. Typing supplies all three
+only up to conversion, so each looks like a restriction on which terms reduce.
+It is not one, and the equations STAY. In each case the general redex is reached
+from the aligned one by the NODE CONGRUENCES, whose premises are comparisons,
+and the reduct is LITERALLY unchanged by the alignment: beta substitutes the
+argument the application carries, and iota and a projection read only the
+arguments PAST the parameters, while a branch's context is instantiated at the
+PREDICATE's parameters and never at the constructor's. `iota_red_parameters_free`
+and `nth_error_parameters_free` are that fact, machine checked, and
+`beta_step_comparison_injective` is the whole argument carried out for beta.
+
+Keeping the equations is what keeps each rule's endpoint typing unconditional,
+which matters because `cumul_typing` is proved upstream of `Property1` and of
+normalization: relaxing the equation to a conversion would make splitting a
+constructor's arguments into the predicate's parameters an injectivity argument,
+and `PCUICEndpointTyping.v` cannot have one. Injectivity belongs where
+`Property1` is in scope, so the general case is a theorem of the soundness file,
+not a premise of the rule. `cumul_zeta` has nothing of this kind to decide: a
+`tLetIn` node carries one copy of each annotation, so the earlier note pairing
+it with `cumul_beta` was wrong.
+
+Both cases are carried out, so neither `cstr_node_type` equation appears in the
+check any more. `proj_step_comparison_injective` and
+`iota_step_comparison_injective` prove the comparison for a constructor whose
+parameters are only CONVERTIBLE to the eliminator's, which is all a well-typed
+redex gives. `property1_ind_injective` supplies the argument comparisons,
+`cumul_ctx_inst_of_All2` turns them into the walk `cumul_Construct` wants, and
+`iota_red_parameters_free` and `nth_error_parameters_free` say the reduct is the
+same term.
+
+For a projection the alignment is the parameters alone, since a projectable
+inductive has no indices (`on_projs_noidx`) and `record_cstr_indices_nil` reads
+that off the declaration. For iota it also re-indexes the PREDICATE, which is
+legitimate because `cumul_predicate` compares `pparams ++ pindices` along the
+declared telescope, exactly the walk `property1_ind_injective` returns, and
+`iota_red` reads `pparams` and `puinst` but never `pindices`. Changing
+`pindices` alone leaves the predicate context and the motive untouched, so every
+other premise of `case_comparison_step` is the one the original node carries, and
+the relevance of the scrutinee's type transports because two applied inductives
+of the same block at the same instance have the SAME head type, which does not
+read the arguments.
+
+**The relevance premises are proved too**, so `dn_iota`'s case of the check is
+now empty and `dn_iota_irrel`'s is the guard conversion alone. The comment on
+`cumul_iota_rel` was right that recovering the DECLARATION's sort from
+`is_relevant` needs the arity spine, but the direction the rules need is the
+other one, and it needs nothing: `annotated_ind_node_sort` says the principal
+sort of `tInd i u args` is the declared sort at the node's instance and does not
+read the arguments, `relevance_subst_eq` says substituting an instance does not
+change a sort's relevance, and `ind_relevance_compat` ties the declaration's
+relevance to its sort. `annotated_ind_is_relevant` and
+`annotated_ind_is_irrelevant` are the two readings.
+
+What is left in the check is the reduct's typing for the two cofix unfoldings
+(see below) and, for `dn_proj`, the projected field's typing at the node's own
+type, which means reading that type off the constructor's telescope the way
+`projections_subslet` does.
+
+**The cofix projection reduct typing is discharged too.**
+`cofix_projection_reduct_typing` already proved it unconditionally: a record's
+own projections justify the change of scrutinee field by field, each step being
+`cumul_cofix_proj` at a smaller field. It only lived downstream of the check, so
+it has moved up and `dn_cofix_proj`'s case is now empty as well.
+
+**The cofix case premise is retired too, by a vacuity proof.** A `case_type`
+reads the scrutinee as the last argument of the motive's spine, so when the
+motive depends on it the reduct's result type is convertible to the redex's only
+through a conversion between the two SCRUTINEES, and nothing relates a
+cofixpoint application with its unfolding outside an eliminator:
+`cumul_cofix_case` and `cumul_cofix_proj` are the only cofix rules, record eta
+would do it but `case_side_conditions` rules out a record scrutinee, and
+`cumul_PI` needs an irrelevant type while the rule demands a relevant inductive.
+What does hold is that no such redex exists, and `cofix_case_scrutinee_absurd`
+proves it: `case_side_conditions` forbids a CoFinite scrutinee family while
+`wf_cofixpoint` forces a cofixpoint's declared arity to conclude in one that is
+CoFinite, and the two families are identified by walking the application spine.
+
+An earlier entry said that walk needs normalization, because `Property1` speaks
+only about types already in weak head normal form. That was wrong, and the
+correction is the interesting part: every type the walk compares is a product or
+an applied inductive, and both are ALREADY in weak head normal form. The walk
+carries the cofixpoint's declared arity as `arity_concl`, a chain of binders
+ending in an applied inductive; `arity_concl_prod_peel` peels one binder per
+argument with product injectivity, a let in the chain being removed by zeta
+first, which is why the chain's length is the measure; the chain travels under
+each argument by substitution, which changes neither its length nor its family;
+and `arity_concl_ind_head` closes the walk against the type the eliminator reads.
+`Property1` is the only assumption used, so `DeepNormalizationIn` is not needed
+after all.
+
+`elementary_reduction` is therefore `unit` on every reduction rule except two,
+where it carries a genuine semantic obligation rather than a bookkeeping one: the
+guard conversion of irrelevant iota, and the projected field's typing.
+
+**The irrelevant iota guard is of a different kind from everything retired
+above, and it has not been proved.** It is the SEMANTIC form of the rule's own
+reduction guard, while the reduction rule carries the ALGORITHMIC form, that the
+node's result type and the branch's type have the same normal form. Bridging the
+two is comparison soundness for the computational relation, which this file has
+only for atomic forms (`deep_type_atomic_comparison_sound`). The certificate
+relation has it in full, `PCUICNormalSound.deep_normal_comparison_sound`, but
+that proof reads the typing premises off the derivation, which is precisely what
+the computational rules dropped, so it does not transfer. Two routes close it and
+each needs one named theorem:
+
+- refine a computational derivation of a well-typed input into a certificate, and
+  the certificate proof applies unchanged. This is the harder direction, and the
+  rules are not in a subset relation either way: at `dn_iota` the computational
+  rule wants the two instances compared as normal forms, which the certificate
+  supplies only through its typings and `Property1`.
+- forget a certificate into a computational derivation, which is easy, and add
+  DETERMINISM of the computational relation, so that the normal form the rule
+  records is the one normalization produces. The computational rules were made
+  syntactically exclusive with exactly this in view (`dn_iota`, `dn_iota_irrel`
+  and `dn_cofix_case` are told apart by the declared relevance alone), and the
+  certificate relation's determinism is already proved in `PCUICNormalComplete`.
+
+Either way this is the file's main remaining theorem rather than a gap in the
+check, and it would give the computational relation its full comparison soundness
+at the same time. The remaining `dn_proj` premise is smaller and independent: the
+projected field's type read off the constructor's telescope, the way
+`projections_subslet` does it.
+
+**The second route is started.** `Conversion/PCUICDeepNormalDeterminism.v` ports
+the determinism development of `PCUICNormalComplete` from the certified relation
+to the computational one, and the first two layers are in:
+`weak_head_step_unique`, that a weak head STEP is deterministic, and
+`red_whnf_unique` with its local form, that reduction to a weak head normal form
+is. Nothing there mentions typing. The certificate proofs read a certificate's
+typing premises in exactly one place, the relevance of a fixpoint's recursive
+argument, and the computational rules record that relevance on the annotation
+instead, so the layer is purely syntactic; `wf` is needed only to identify two
+declarations of one inductive, which is what tells the relevant case contraction
+from the irrelevant one.
+
+The per-judgement uniqueness properties are in as well, each a short induction
+conditional on the uniqueness of what its premises normalize: arguments,
+contexts, branches and fixpoint blocks, plus the three type formers (sort,
+product, applied inductive) and the fixpoint case analysis. On top of them the
+chain `TypeNormalUnique` to `IrrelevantCaseGuardConsistent` to `whne_no_step` to
+`red_whnf_unique_of_unique` is complete, which settles the one overlap the value
+argument does not: `dn_whne_case_irrel` records unequal branch type forms while
+`dn_iota_irrel` contracts when they compare equal, and uniqueness of type normal
+forms makes the two answers agree.
+
+Two places show the computational relation to be BETTER behaved than the
+certified one, both because its rules record relevance on the annotation instead
+of taking a typing. Telling the stuck fixpoint from the reducible one is a direct
+clash of `Relevant` with `Irrelevant`, where the certificate proof needs
+`term_relevance_unique`; and `fix_cases_property` returns `isSortRel` rather than
+a typing and an `is_relevant`, so it stays syntactic. The one place the
+computational relation needs more care is that a cofixpoint applied to a spine is
+weak head normal without being a value former.
+
+**The simultaneous uniqueness induction is in, and it assumes nothing.**
+`normal_derivation_determinism` proves all the judgements' uniqueness together,
+and `deep_type_unique`, `deep_normal_unique`, `deep_whnf_nostep` and
+`deep_red_whnf_unique` are its consequences: a term and a type have at most one
+deep normal form, and a weak head normal form does not step.
+`Print Assumptions` on each lists the guard checker axiom alone.
+
+That is the headline. The certificate counterparts take `DeepNormalizationIn` AND
+`Property1`, because that development reads its sorts off typing premises and
+needs unicity of typing to compare them, and because it reads a fixpoint
+argument's relevance off its TYPE. The computational rules carry every sort as an
+annotation they compare for themselves, and the relevance on the annotation, so
+the whole development is syntactic and needs neither. Determinism of the
+computational relation is therefore a stronger result than the one it was ported
+from, which also means it cannot be obtained by forgetting the certificate one.
+
+Three differences between the relations surfaced while porting, each handled
+where it arises and commented there: a cofixpoint applied to a spine is weak head
+normal in the computational relation but has no such rule in the certified one;
+the computational rules for eta, for a record, for a neutral application and for a
+spine step carry one derivation more than their certificate counterparts, which
+shifts every induction hypothesis in those cases; and the computational
+`dn_normal_neutral` orders its equations differently, so the premise forbidding a
+record type is now selected by shape rather than by name.
+
+**Route 2 does not finish, and the reason is worth recording.** Its last step
+was to be the easy one: forget a certificate into a computational derivation, so
+that determinism identifies the normal form the irrelevant iota rule records with
+the one normalization produces, and
+`PCUICNormalSound.deep_normal_comparison_sound` then applies. That forgetting is
+NOT available, and the earlier precision passes are why. The computational rules
+are in places STRONGER than the certificate ones: `dn_neutral_app` normalizes the
+head's type and compares its form with the product the annotation stores, where
+the certificate rule says the same thing with a typing premise, and
+`dn_spine_cons` does the same for a step's incoming type. Forgetting a certificate
+derivation would therefore have to normalize those extra types and prove their
+forms match, which is the completeness direction and lives downstream.
+
+Refining a computational derivation into a certificate is no better: it has to
+re-derive a typing for every sub-derivation. So the two relations are now
+connected by a map in NEITHER direction, and the irrelevant iota guard cannot be
+retired by passing through the certified comparison soundness at all.
+
+Two shapes remain. One is to give the computational relation its own comparison
+soundness, which is NOT a port of `PCUICNormalSound`: that development builds its
+conversions with rules that need typing premises and reads them off the
+certificates, so the computational version must take the input's typing as a
+hypothesis and propagate it, exactly as `normal_derivation_elementary_reduction_sound`
+already does. The other is to retire the certified relation in favour of the
+computational one, which determinism now makes plausible, since what the
+certificates were for is the soundness and completeness proofs and those would
+move with it.
+
+Until then the guard stays as the check's side condition, which is the honest
+interface: the reduction rule checks a decidable guard, the specification rule
+carries the semantic one, and bridging them is that missing theorem. The
+relation-independent helpers stay duplicated between the two files for the same
+reason. Two
+consequences for the specification: `cumul_cofix_case` is a provably DEAD rule,
+since it has no well-typed instance, and `cofix_case_reduct_typing_nondependent_return`
+is now redundant. Both are kept, the rule because it is the step a weak head
+machine takes and because it would become live again if a case on a coinductive
+were ever allowed, which Rocq permits and this specification does not.
+
+**2026-10-01: the computational relation's own comparison soundness, type
+level.** The missing theorem above now has a file,
+`Conversion/PCUICComputationalNormalComparison.v`, and the interface it needs
+changed two things in `PCUICComputationalNormalSound.v`.
+
+The per-derivation check is gone from the interface. `elementary_reduction`
+returned `Empty_set` on every judgement that reduces nothing, which made the
+reading "every reduction this derivation performs is elementary" unusable as a
+universally quantified lemma; it now returns `unit` there, which is what the
+check means, and the two premises it does not discharge are stated once as
+properties of the environment. `IrrelevantIotaGuardConversion` is the
+conversion the irrelevant singleton rule compares its two type presentations
+with, and `ProjectedFieldRetyping` is the typing of a projected field at the
+projection node's type. `normal_derivation_elementary` then proves the check
+for EVERY derivation from those two, so `whred_comparison_sound` and the atomic
+comparisons carry no side condition of their own. The guard is therefore no
+longer an interface detail of the reduction layer but one named assumption, and
+it is an instance of the very theorem being built: its two sides are normalized
+in the same context at the same sort and their forms agree, so what remains in
+order to discharge it is the typing of those two sides, read off the case
+node's own typing. The projection premise has nothing to do with
+normalization and is read off the constructor's telescope.
+
+The new file follows the certificate architecture, a property per judgement
+indexed by the normal FORM, one step theorem per node, and a recursion on the
+form, with typing as a hypothesis of each property. Proved: the reduction
+bridge `comp_type_reduction_step`, which is where the two relations genuinely
+differ, since the certificate reads a representative's typing off the
+derivation while here it comes from the reduction being sound; the sort node;
+and the product node, with the context bridge step that compares two codomains
+in two DIFFERENT extended contexts. The two remaining type nodes are the
+applied inductive and the neutral one, and both wait on the term and neutral
+levels.
+
+Two things were shared rather than copied. The context bridge of
+`PCUICNormalSound.v` mentions no relation, so it is used as it stands. Its
+product cores `normal_product_components_conv` and
+`normal_product_comparison_from_components` took a certificate derivation only
+in order to read a typing off it, and now take that typing, so both
+developments call them. The judgement-level readings could not be shared: the
+two relations' judgement TYPES are distinct inductives, so
+`comp_neutral_nf_property` and `comp_sort_index_property` are restated, while
+`neutral_nf` itself, a function on forms, is reused.
+
+
+**2026-10-01: the term level of that comparison soundness.** The normal
+judgement is split into itself and its weak-head layer, joined by
+`comp_normal_of_whnf`, and five of its ten nodes are proved: proof
+irrelevance, a sort as a term, a product as a term, eta for functions, and a
+neutral term. The four that are left, an applied inductive, a constructor,
+record eta and a cofixpoint, all wait on the argument and spine levels, and the
+neutral level itself is still to be done.
+
+The bridge is simpler than the certificate one. A reduction is sound at ANY
+type the term has, since the reduction layer never looks at one, so the term's
+reduction is run at the stored type and the type's reduction is used only to
+retype the term at the reduct of its type. The triangle the two sides'
+reductions close is then the certificate development's, with the two
+reductions' soundness supplied instead of read off certificates.
+
+The one design decision is the SHAPE of the neutral property. A certificate's
+neutral node carries the typing of its own stored type, so its comparison
+concludes there; a computational one carries no typing, and every neutral rule
+reads what it needs off the TERM's typing by inversion, exactly as the
+reduction layer does. So the computational property takes a target type for
+each side and concludes at the left one, and a consumer passes whichever type
+it has a typing for. That is also what lets a normal node use it: the type a
+normal node stores and the type the neutral under it carries agree only up to
+conversion, and no computational derivation proves that, so with target types
+the consumer never has to mention the neutral's own type at all.
+
+Eta for functions is where a typing has to be BUILT rather than read. The node
+normalizes the function's eta expansion, and the certificate reads that
+expansion's typing off its derivation; `comp_eta_expansion_typing` builds it
+from the function's own typing by weakening and the application rule, with
+`(lift 1 1 Cod){0 := tRel 0} = Cod` as the step that says the application node
+records the lifted codomain. Three further cores of `PCUICNormalSound.v`
+became relation-independent the same way as the product ones, since they took a
+certificate derivation only in order to read the codomain's typing off it:
+`normal_eta_app_component_transport`, `normal_eta_app_annotation_alpha` and
+`normal_lambda_eta_from_components`.
+
+**2026-10-01: the neutral level, the three nodes that are not blocked.** A
+variable, a constant and an application, out of nine. The six that are left, a
+projection, the three case nodes and a fixed point, all consume the argument,
+spine, context, branches or mfix levels, which are a level of their own and are
+not built yet.
+
+Two things are worth recording. `dn_neutral_red` needs no node of its own: it
+changes the type a neutral judgement records and leaves the term and the form
+alone, and the property concludes at a TARGET type rather than at the recorded
+one, so each inversion simply walks through it. And the application's
+construction is the certificate's
+`normal_app_comparison_step_of_result_conv`, used as it stands: it takes only
+component comparisons and typings, so the only difference is where the typings
+come from, `inversion_App_parts` on the node's own typing instead of the
+derivation. The head is compared by the neutral property at the product the
+node's typing gives it, and the argument by the normal property at the
+annotation's domain, which is also where the certificate reads them.
+
+**2026-10-01: a precision pass over the computational rules.** Moving the
+typing premises out of `Conversion/PCUICDeepNormal.v` left several rules saying
+less than the typing rules force, because a variable that a typing premise used
+to pin was left free. Nine rules are tightened, all with premises the regression
+examples discharge by reflexivity.
+
+A SORT that no premise constrained is now compared to the one the node's data
+builds. In `dn_neutral_app` the head's type's sort is `Sort.sort_of_product sA
+sB`, the product sort the application's two stored sorts build, and it is now
+also asked to be well formed. In `dn_spine_cons` the incoming type's sort is the
+product sort that step's annotation builds. In `dn_type_neutral` the sort of
+`tSort s'` is its successor. In `dn_neutral_rel` the sort is the one the
+DECLARATION records, `decl.(decl_sort)`, which is the annotated syntax's own
+discipline: a recorded annotation is compared, never ignored. Where two types
+are already required to have equal normal forms, their sorts now compare too:
+`dn_normal_neutral`, `dn_neutral_proj`, `dn_neutral_case`,
+`dn_normal_construct` and `dn_normal_cofix`.
+
+A SHAPE that the node's elimination forces is now stated. In `dn_neutral_app`
+the head is applied, so the type its own judgement stands at is a product, and
+in `dn_neutral_proj` and `dn_neutral_case` the scrutinee's is an applied
+inductive. These are side conditions in the style `dn_normal_neutral` already
+uses, so they cost no new variables; WHICH product or inductive is still left to
+the comparison of the two normal forms, which is what keeps a node's stored type
+free to be merely convertible to the one its sub-derivation stands at.
+
+`dn_spine_cons` deliberately does NOT get the shape condition. A spine starts at
+a definition's declared type, which may be let-headed, and nothing re-indexes a
+spine's incoming type, so demanding a product there would make a fix or cofix
+application unnormalizable again. At a neutral application the demand is
+satisfiable because `dn_neutral_red` can bring the head's type to its weak head
+normal form first. That asymmetry is the one place where the two rules differ,
+and the rule comments say so.
+
+**The same pass over the certificates.** `Conversion/PCUICNormalCertificate.v`
+had the same gaps, and worse in two places, since its neutral application and
+neutral projection relate the sub-derivation's type to the node's stored one
+through a typing premise alone, with no normal form comparison. Eight rules are
+tightened there, the same seven kinds plus the sort of a neutral TYPE:
+`dn_neutral_app` (the head's type is a product, at the product sort the node's
+two stored sorts build), `dn_neutral_proj` and `dn_neutral_case` (the scrutinee's
+type is an applied inductive, at a comparable sort), `dn_normal_construct`,
+`dn_normal_cofix` and `dn_normal_neutral` (equal forms, so comparable sorts),
+`dn_neutral_rel` (the sort the declaration records) and `dn_type_neutral` (the
+sort of `tSort s'` is its successor).
+
+The premises are appended at the end of each rule so that the positional
+hypothesis names the big inductions of `PCUICNormalComplete.v` rely on do not
+shift. Three places still had to change, and two of them were positional
+references that the extra equations renumbered, `rw e in e2` and `exact e0`; they
+are now written with a goal match or `eassumption`, which is what they should
+have been. The third is the one genuine construction, `deep_normal_whnf_sort_type`
+building a `dn_type_neutral`, and the fact it needs for the new premise is
+exactly the one `dn_type_sort` carries for that same type, which is the evidence
+that the strengthened rule is still reachable.
+
+The evidence differs between the two files, and it is worth being clear about
+it. For the computational relation the regression examples construct a
+derivation, so the tightened rules are shown satisfiable on a concrete term. For
+the certificates nothing constructs a derivation from scratch; what the build
+shows is that the new premises are consistent with every derivation the existing
+proofs take apart and put back together. `DeepNormalizationIn` is stated over the
+certificates, so it is now a slightly stronger assumption, with that weaker
+evidence behind it.
+
+**2026-10-01: the same pass over the computational soundness files, two fixes
+and two findings.** Checking
+`Conversion/PCUICComputationalNormalSound.v` and
+`Conversion/PCUICComputationalReductionTyping.v` for the imprecision the rule
+files had turned up two loose rules and two places where an annotation is still
+FORCED rather than compared.
+
+**Fixed: `dn_iota` and `dn_proj` ignored an instance they should compare.** A
+case node's predicate records the instance the branches are read at and the
+scrutinee records its own; `dn_iota` related the two in no way at all, so the
+step fired for any pair. The same at `dn_proj`, between the projection node's
+instance and the constructor's. What makes this a defect and not generality is
+that the reduct is then not typable at the node's type:
+`iota_reduct_typing_checked_instance` needs exactly
+`normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true`, and
+that premise is now on the rule. `type_Case` with `type_Construct` makes the two
+instances comparable and never identical, so the COMPARED form is the right one;
+`iota_reduct_typing_aligned`, which assumes them equal, stays as the degenerate
+corollary it already was.
+
+**Fixed, see the 2026-10-01 entry above: `elementary_reduction` forced a beta
+redex's two stored TYPES to be identical.** Its beta case compares the binder annotation with
+`eq_binder_annot` and the two sorts with `normal_sort_eqb`, which is right, and
+then asks `A = A'` and `B = B'`. A well typed redex
+`tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a` has its two products
+CONVERTIBLE, by `type_App` on the application and
+`annotated_lambda_principal_typing` on the lambda, so redexes whose stored
+domains are convertible but unequal are outside the check and
+`elementary_whred_sound` says nothing about them. The lemma that would close it
+exists, `beta_step_comparison_from_annotations`, and takes the two conversions
+`A ≈ A'` and `B ≈ B'`; getting them from the redex's typing is exactly product
+INJECTIVITY, which the file deliberately does without. So this is blocked on the
+next finding, and it is an incompleteness of the soundness result rather than an
+unsoundness.
+
+**Fixed, and the refutation is machine checked: `deep_type_ctor_agree`'s
+product case now COMPARES the two products' stored sorts.** `dtca_Prod` in
+`Conversion/PCUICNormalInjectivity.v` used to conclude
+`deep_type_ctor_agree Σ Γ pb (tProd na sA sB A B) (tProd na' sA sB A' B')`, one
+`sA` and one `sB` for both sides. Its comment said the sorts were shared "as in
+`cumul_Prod`", which stopped being true when the 2026-09-30 pass gave
+`cumul_Prod` a second sort for each annotation and a `compare_sort` premise
+between them. So two convertible well typed products could carry syntactically
+distinct comparable sorts, and no constructor applied to that pair: `dtca_Prod`
+forced the sorts equal and `dtca_ne` wants both sides neutral, which a product
+is not.
+
+`Property1` was therefore FALSE, and
+[`Conversion/PCUICProductSortAgreement.v`](pcuic/theories/Conversion/PCUICProductSortAgreement.v)
+proved it: from two distinct sorts that `compare_sort Σ Conv` relates, it builds
+a context whose only entry has type `tSort s1`, so `tRel 0` is a domain at `s1`
+and, after one `type_Cumul`, at `s2`; the two products over it are weak head
+normal, each typed at its own product sort, and convertible by `cumul_Prod`. The
+theorem was `Property1 Σ -> False`. Nothing about universes had to be
+constructed: the two sorts and their comparison are hypotheses, which is the
+honest form, since what the refutation says is that Property 1 cannot hold in any
+environment admitting such a pair, and every environment whose constraints
+identify two distinct levels admits one.
+
+`dtca_Prod` now mirrors `cumul_Prod` exactly: a second domain sort and a second
+codomain sort, `compare_sort Σ Conv` and `wf_sort` for each, and the two `sconv`
+premises at the LEFT side's sorts. `deep_product_agreement`,
+`deep_product_agreement_left` and `property1_product_left` return the two
+comparisons instead of the sorts' identity. Nothing outside
+`PCUICNormalInjectivity.v` consumes them, so the repair cost nothing downstream,
+which also means the shape `dtca_Prod` forced was never relied on. The
+refutation file is kept, as the regression test it has become: the same two
+products now have an agreement, built with `dtca_Prod` directly, and the file
+also records that they are a pair `Property1` is asked about.
+
+**And with it, `elementary_reduction`'s beta case.** The side condition is gone:
+beta is now `unit`, so EVERY beta step the computational relation takes is
+covered. The application and the lambda each store their own annotation and
+typing makes the two products convertible, so the binder, the two sorts and the
+two TYPES are all compared rather than forced, where the check used to ask
+`A = A'` and `B = B'`. `beta_step_comparison_injective` reads the comparisons off
+the redex's typing: `beta_annotations_product_comparison` gives the conversion of
+the two products from uniqueness of typing, and `property1_product_injective`
+takes it apart. That last lemma is the new product-injectivity interface in
+`Conversion/PCUICNormalInjectivity.v`, with the two weak head normality premises
+discharged, since a product is weak head normal; it keeps the certificate
+relation's `whnf` inside that file.
+
+The price is that `Conversion/PCUICComputationalNormalSound.v` now takes
+`Property1 Σ` as a hypothesis, in
+`normal_derivation_elementary_reduction_sound`, `elementary_whred_sound` and the
+two atomic comparison theorems. The file's discipline is unchanged, since typing
+was always a hypothesis of its semantic results and never a premise of the
+relation, and `Print Assumptions` still reports only the primitive axioms and
+proof irrelevance, Property 1 being a hypothesis rather than an axiom. What this
+buys is that the restriction `elementary_reduction` expresses is now exactly
+"this reduction uses no iota, no irrelevant iota, no cofix unfolding and no
+projection contraction", with nothing said about the annotations a beta redex
+happens to carry.
+
+**Also fixed: the generated `_RocqProject` was stale, so `make` was not checking
+three files.** `PCUICComputationalNormalSound.v`,
+`PCUICComputationalReductionTyping.v` and the new file were listed in
+`_RocqProject.in` but not in the generated `_RocqProject`, which predated them,
+so the build never compiled them and would not have noticed if they broke. The
+generated file and `Makefile.rocq` are regenerated, with the rocq-dev binary,
+and `make` now covers every file the project lists. `configure.sh` cannot be run
+for this, since it resolves `rocq` from `PATH`, which is the 9.1.1 binary, and it
+removes the generated makefiles first.
+
+**2026-10-01: computational iota/cofix reduct typing.**
+`Conversion/PCUICComputationalReductionTyping.v` derives reduct typing from
+source typing at the caller's assigned type. Cofix projection reduction is
+proved for dependent fields and arbitrary assigned types and stored sorts:
+an induction over preceding record projections constructs the substitutions
+needed to compare the source and unfolded field types. It does not assume
+conversion between a bare cofixpoint and its unfolding or typing of the reduct.
+
+Relevant iota recovers the constructor's argument telescope from typing and
+transports it to the predicate's universe instance using the normalizer's
+instance comparison check. Its remaining structural premise requires the
+constructor's computed conclusion at that instance to equal the predicate's
+family with its parameters and indices. Irrelevant iota recovers its typing
+premises from the source and the semantic comparison of its existing guard;
+proving that guard from computational comparison remains open.
+
+Cofix case reduct typing is proved when the return omits the scrutinee binder
+(`preturn = lift0 1 R`); it may still mention indices and ambient variables.
+A closed-return corollary is also provided. The fully dependent cofix case and
+relevant iota with merely convertible constructor/predicate conclusions remain
+open. These results leave `normal_derivation` typing-free, add no axiom or
+admitted proof, and do not establish unrestricted comparison soundness.
+
+**2026-10-01: computational comparison soundness, established cases.**
+`Conversion/PCUICComputationalNormalSound.v` states semantic results about
+`PCUICDeepNormal.normal_derivation`, with input typing hypotheses outside the
+computational relation. Its checked proofs cover atomic weak-head comparison,
+proof erasure at an explicitly sorted proposition, zeta, local definitions,
+constant unfolding, beta with identical stored types and compared binder
+relevance/sorts, beta from explicit annotation comparisons, fix unfolding,
+recursive-argument reduction, application congruence, and scrutinee congruence
+for projections and dependent cases. `elementary_whred_sound` proves both
+conversion and preservation of typing for composition of these steps. Atomic
+term and type comparison cover these reduction traces through the structural
+`normal_reduction_check`.
+These checks contain no typing or conversion premises. They are sufficient
+conditions for the proved cases, not changes to computational normalization.
+
+The unrestricted comparison soundness theorem is still unproved. In
+particular, `dn_beta` permits application and lambda annotations to differ;
+input typing produces a conversion chain between their product types. The
+new `chain_comparison_at_sort` retypes such a chain at the source sort, and
+`beta_annotations_product_comparison` obtains a declarative comparison between
+the two annotated products. The missing argument must extract domain and
+codomain agreement from this comparison. The existing Property 1 statement
+shares stored product sorts syntactically, whereas the current declarative
+product congruence compares them; it cannot directly cover all these nodes.
+The reduct-typing results described above cover cofix projections and some
+iota/cofix cases; unrestricted reduction reconstruction remains open. The
+computational soundness file does not assume these obligations or use the
+certified comparison theorem to disguise them. It adds no axiom or admitted proof.
+
+**2026-10-01: computational normalization has no typing premises.**
+`Conversion/PCUICDeepNormal.v` now defines `normal_derivation` independently of
+`PCUICTyping`. Its constructors and auxiliary records contain no `typing`,
+`lift_typing`, `wf_local`, typed `ctx_inst`, or `cumulSpec0` premises.
+Applications, projections, and fix/cofix spines normalize the inferred type
+and compare it with the normalized stored annotation. The incoming type remains
+free, preserving the converted-annotation repair, but it must pass this explicit
+comparison. Declaration lookup, universe consistency, binder relevance, case
+shape constraints, and fix/cofix guards remain explicit constraints.
+
+Fix reduction and stuckness use the recursive argument annotation's stored
+sort to determine relevance. Case contexts, arguments, return types, and
+branches are processed recursively; `normal_case_constraints` contains the
+remaining structural side conditions. Let entries in argument telescopes also
+normalize their stored type and body before substitution.
+
+The computational relation assumes well-typed inputs externally; in particular
+proof erasure does not validate the erased term. The old unconditional typing
+and comparison proofs do **not** automatically apply to this relation. The
+previous relation is preserved as `TypingCertificates.certified_derivation`
+in `Conversion/PCUICNormalCertificate.v`, and `PCUICNormalInjectivity.v`,
+`PCUICNormalSound.v`, and `PCUICNormalComplete.v` explicitly select that namespace.
+Transferring their semantic results to computational derivations remains work.
+No new axiom or admitted proof was added to bridge the two relations.
+
+`Conversion/PCUICNormalDerivationTests.v` checks that the computational import
+alone does not expose `typing` or the old unconditional soundness theorem.
+It constructs the deep normal form of the original converted-function
+application, using only universe constraints and computational derivations,
+without normalization-existence or Property 1 assumptions.
+
+**2026-10-01: `DeepNormalizationIn` was INCONSISTENT, and the repair is to read
+a neutral sub-derivation at ITS OWN type.** The inconsistency was machine
+checked: `DeepNormalizationIn Σ` and `wf Σ` alone proved `False`, with no appeal
+to Property 1 and none to comparison completeness, so every completeness result
+in `Conversion/PCUICNormalComplete.v` was vacuous. The example is an application
+`f x` in a context where `f : (X : Prop) -> (let Y : Type := Prop in Prop)`: the
+node may store `(X : Prop) -> Prop`, because `type_Cumul` converts the declared
+product to it.
+
+**The defect.** `dn_neutral_app` asked the head for
+`nj_neutral Γ f nf (tProd na sA sB A B) S` at exactly the product the
+application node STORES, and `dn_neutral_proj` asked the scrutinee for
+`nj_neutral Γ c nc (tInd p.(proj_ind) u params) sr` at exactly the instance and
+parameters the projection node stores. Typing gives only convertibility there,
+since the sub-term's derivation may end in `type_Cumul`. The one escape the
+judgment offered, `dn_neutral_red`, re-indexes a neutral along WEAK HEAD
+reduction, which never reaches a product's codomain nor the arguments of an
+applied inductive, which is exactly where the difference can sit.
+
+**The repair, as implemented.** The sub-derivation is read at its OWN type, and
+the stored type enters through the typing premise the corresponding typing rule
+carries: `dn_neutral_app` gains `typing Σ Γ f (tProd na sA sB A B)`, which is
+`type_App`'s own premise, and takes the head at any `Tf`; `dn_neutral_proj`
+gains `typing Σ Γ c (tInd p.(proj_ind) u params)`, which is `type_Proj`'s, and
+takes the scrutinee at any `Tc`. Nothing else in the judgment changes, and no
+new comparison and no new demand on normalization is added. Replaying the old
+counterexample against the repaired rules fails exactly at its
+`normal_derivation_rel_app_head`, the step that claimed the head is neutral at
+the product the node stores, which is the claim the repair falsifies.
+
+`dn_neutral_case` was ALREADY written this way: it takes the scrutinee at its
+own `Tc` and the node's typing separately. So the repair makes the application
+and the projection agree with the one rule of the three that was right, which is
+the best evidence that this is the intended shape and not a patch.
+
+**Why not re-index along a conversion.** The first attempt added a rule
+re-indexing a neutral, and a spine, along a conversion whose two sides deep
+normalize to the same form, replacing `dn_neutral_red` and `dn_spine_step`. It
+works at the rules but it makes the CONCLUSION's type of a neutral
+non-determined, and the determinism layer of `Conversion/PCUICNormalComplete.v`
+is built on the invariant that two derivations of one neutral have weak head
+JOINABLE types, from which it reads back syntactic equality of two products.
+That invariant is false once a conversion can re-index, and replacing it by
+equality of deep normal forms is a redesign of that layer, with a design
+decision inside it. Reading the sub-derivation at its own type avoids all of
+this, because the conclusion's type stays the one the node's own annotation
+determines. It also costs strictly less: the inversion lemmas
+`normal_derivation_neutral_app_inv` and `normal_derivation_neutral_proj_inv`
+return the sub-term's own type and the typing premise, the two soundness sites
+retype the sub-comparison at the node's stored type with `conversion_retype`,
+and the two uniqueness hypotheses quantify the sub-term's type, as the case
+rule's already did.
+
+**The fix and cofix spine, repaired the same way.** The spine had the same
+defect twice over: `dn_spine_cons` asked each step for exactly the product built
+from the application node's own `app_annot`, and `dn_neutral_fix` and
+`dn_normal_cofix` started the walk at `decl.(dtype)`. Typing gives only
+convertibility at the start AND at every intermediate step, since each partial
+application's type comes from the previous node's annotation while the next node
+stores its own.
+
+The repair is the one above, read along a spine, and it needs one new index:
+`nj_spine` now carries the HEAD it applies, because each step's premise is the
+typing of the partial application at the product that step's annotation stores,
+which is `type_App`'s own premise. So `dn_spine_cons` takes a FREE incoming type
+`T` with `typing Σ Γ h T` beside
+`typing Σ Γ h (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))`,
+and its recursive premise walks the extended application at
+`a.(aa_cod){0 := a.(aa_arg)}`. The two walks that start a spine pass their head,
+`tFix mfix idx` and `tCoFix mfix idx`, and keep `decl.(dtype)` as the incoming
+type, which is now only required to be a type of that head.
+
+What makes this safe is that the RESULT type is untouched: it is still exactly
+the type the annotations determine, because only the INCOMING type of a step is
+free and the recursive premise's is pinned. A fix or cofix node's type is
+therefore still determined by its term, which is what the determinism layer of
+`Conversion/PCUICNormalComplete.v` needs, and that layer did not have to change.
+
+`dn_spine_step`, which re-indexed a spine's incoming type along a weak-head
+step, is DELETED: the free incoming type subsumes it, including the step of a
+let. Removing it makes the spine walk deterministic in the strong sense, so the
+three places that used to refute or align the other walk's step
+(`step_not_value_former`, `weak_head_step_unique`, and `spine_nil_red_local`,
+which is deleted) collapse to a `depelim`, and the spine's contribution to the
+weak-head joinability invariant becomes reflexivity.
+
+**No defect of this shape is left.** The three rules that identified a node's
+stored type with a sub-derivation's inferred type by syntactic equality were
+`dn_neutral_app`, `dn_neutral_proj` and `dn_spine_cons`, and all three now read
+the sub-derivation at its own type. `dn_neutral_case` was already written that
+way. What has NOT been done is to exhibit, as the deleted obstruction file did
+for the application, a machine checked derivation showing a repaired example
+really has a deep normal form; the evidence is structural, that every premise of
+the repaired rules is about the node's own annotation or is a typing the
+corresponding typing rule already carries.
+
 **2026-09-30: the congruences COMPARE
 their stored sorts.** `cumul_App`, `cumul_Lambda`, `cumul_Prod`,
 `cumul_LetIn` and `cumul_Proj` now take a second sort for each annotation and
@@ -87,13 +773,14 @@ the step under the left name and then patch the name AND the two sorts with the
 alpha rule; the congruence now carries the name, so the patch is left with the
 sorts alone.
 
-Deliberately NOT touched: `cumul_beta` and `cumul_zeta` still require a
-redex's own annotations to agree with each other, so
-`tApp na sA sB A B (tLambda na' sA sB A B t) a` does not beta reduce when the
-two names differ, although it is well typed. That is a question about which
-terms REDUCE and not about which comparisons a congruence allows, and the
-weak head machine and the deep normalization rules would have to move with
-it, so it is left for its own pass.
+Deliberately NOT touched: `cumul_beta` requires the redex's own two
+annotations to agree, so `tApp na sA sB A B (tLambda na' sA sB A B t) a` does
+not match it although it is well typed. That is a question about which terms
+REDUCE and not about which comparisons a congruence allows, and it is decided
+in the 2026-10-01 entry at the top: the equation stays, because the mismatched
+redex is reached from the matching one by the application and lambda
+congruences and the reduct is unchanged. `cumul_zeta` was listed here too, in
+error: a `tLetIn` node carries one copy of each annotation.
 
 **2026-09-30: the projection node's INSTANCE is COMPARED, and the pass is one
 rule deep.** `cumul_Proj` shared the scrutinee's universe instance while
