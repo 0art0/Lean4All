@@ -35,7 +35,7 @@ Definition case_comparison_left ci mdecl idecl p br cdecl indices c :=
   lift0 #|(case_branch_result ci mdecl idecl p br cdecl).1|
     (case_result_type ci mdecl idecl p indices c).
 
-(** Structural information for a case. Context and argument validity are
+(** Structural information for a case. Context and argument well-formedness are
     checked by the recursive context, telescope and branch normalizations. *)
 Record normal_case_constraints {cf : checker_flags} (Σ : global_env_ext)
     (ci : case_info) (p : predicate term) (ps : sort)

@@ -32,7 +32,7 @@ Keep these scope decisions explicit:
 - `DeepNormalizationIn` retains its two unary fields. Proving normalization
   existence is outside this task.
 - Property 1 remains the unchanged `DeepTypeCtorInjStatement` assumption.
-- Endpoint typing is no longer assumed at all. `cumul_typing` in
+- Conversion boundary is no longer assumed at all. `cumul_typing` in
   [PCUICCumulTyping.v](pcuic/theories/Conversion/PCUICCumulTyping.v) proves
   `CumulTypingStatement` from NO reduction obligation, on sorted Property 1,
   unary normalization and the two declaration-telescope restrictions. The sort
@@ -43,8 +43,8 @@ Keep these scope decisions explicit:
   [PCUICCoFixCaseTyping.v](pcuic/theories/Conversion/PCUICCoFixCaseTyping.v),
   and `IotaRhsStatement`, `CaseRightStatement` and `ProjRhsStatement` are
   discharged inside the size induction, as described under "Relevant iota
-  inside endpoint typing", "The case congruence inside endpoint typing" and
-  "The projection inside endpoint typing" below. The historical investigation
+  inside conversion boundary", "The case congruence inside conversion boundary" and
+  "The projection inside conversion boundary" below. The historical investigation
   notes below record earlier assumption boundaries.
 - The existing inductive and constructor telescope restrictions remain.
   A proof for a smaller language is an intermediate result only.
@@ -93,7 +93,7 @@ to invert conversions between neutrals.
 The proof has two parts. Neither inverts a declarative conversion.
 
 ```text
-unary normalization + endpoint typing + Property 1
+unary normalization + conversion boundary + Property 1
     -> closure lemma (K): normal-form equality is stable under related closures
     -> completeness by induction on the declarative derivation,
        congruences by (K), computation rules by determinism
@@ -617,7 +617,7 @@ full calculus adds.
 
 > If `Σ ;;; Γ ⊢ t ≤s[pb] u : A` then `nf(t) ≈ nf(u)` at `A`.
 
-By `typing_cumulSpec0_ind`, with endpoint typing providing the derivations.
+By `typing_cumulSpec0_ind`, with conversion boundary providing the derivations.
 No substitution is quantified in the motive:
 
 - reflexivity, symmetry, transitivity: determinism and the algebra of `≈`;
@@ -1454,13 +1454,13 @@ completeness, neutral inversion or a context-movement theorem.
   of the checked-telescope wrappers.
 - [ ] Update [PLAN.md](PLAN.md), [TO_REVIEW.md](TO_REVIEW.md), and
   [deep-normalization.md](deep-normalization.md) with the compiled
-  signatures. Endpoint typing stays listed as assumed.
+  signatures. Conversion boundary stays listed as assumed.
 
 ## 3a. `iota_irrel_rhs_stmt` was stated too strongly, checked 2026-09-21
 
 Its two conclusions are a SORTING of the case's result type under the branch
 context and a SUBSLET built from the eliminations of the scrutinee. The
-sorting is an instance of endpoint typing, so it cannot be proved where that
+sorting is an instance of conversion boundary, so it cannot be proved where that
 statement stands. It does not need to be proved there: in the induction of
 `cumul_typing` it is the induction hypothesis on the rule's own conversion
 premise, which is a sub-derivation.
@@ -1546,7 +1546,7 @@ Two things are therefore needed, and neither is `make_projections`:
   Irrelevant`. Turning that into a statement about `ind_sort` means knowing
   the type of `mkApps (tInd i u) args` is `tSort (ind_sort idecl)@[u]`, and
   the route to that goes through the arity spine and the chain machinery,
-  which is where the endpoint-typing circularity of section 3b lives. Adding
+  which is where the conversion-boundary circularity of section 3b lives. Adding
   `ind_sort idecl = sProp` as a premise of `cumul_iota_irrel` avoids that and
   is the smaller change; it is implied by the premises the rule already has,
   so it does not widen the rule.
@@ -1562,7 +1562,7 @@ goes, and it looks self-contained.
 
 ## 3b. Why `proj_arg_typing_stmt` is blocked, checked 2026-09-21
 
-`ProjRhsStatement`, one of the five endpoint-typing residues, reduces by
+`ProjRhsStatement`, one of the five conversion-boundary residues, reduces by
 `PCUICIotaTyping.proj_rhs_typing` to `proj_arg_typing_stmt`: the projected
 argument of a constructor application has the declared projection type,
 instantiated by the scrutinee and the parameters. An attempt to prove it ran
@@ -1574,11 +1574,11 @@ since a circular discharge type-checks. Do not close either loop.
 along the constructor's declared telescope. The tree's only such inversion
 is `PCUICConstructSpine.construct_ind_ind_eq`, which takes
 `telescope_chain_app Σ` and `ind_telescope_chain_ind Σ`. Every prover of
-either one takes endpoint typing: `telescope_chain_app_of` has
+either one takes conversion boundary: `telescope_chain_app_of` has
 `gaps : CumulTypingStatement Σ` as its first argument, and both
 `ind_telescope_chain_ind_of_inj` and `ind_telescope_chain_ind_of` name
 `gaps` in their `Proof using`. So the inversion cannot be used to discharge
-a residue of endpoint typing.
+a residue of conversion boundary.
 
 **Projections against fields.** Even granted the spine, the type read off
 it is the argument's type under the PRECEDING ARGUMENTS, while
@@ -1600,9 +1600,9 @@ constructor's own i-th argument, so it moves the second obstacle without
 touching the first.
 
 The architecture that would resolve both is a simultaneous induction:
-prove endpoint typing and the reduct typings together over
+prove conversion boundary and the reduct typings together over
 `PCUICCumulSize.typing_cumulSpec0_size_ind`, so the spine inversion may use
-endpoint typing at strictly smaller derivations. That is a restructuring of
+conversion boundary at strictly smaller derivations. That is a restructuring of
 the whole layer, not a lemma, and it should be planned before it is started.
 
 ### The first obstacle is gone, 2026-09-23
@@ -1612,7 +1612,7 @@ for relevant iota. Once it had, the constructor spine stopped being an
 obstacle for projections too, and
 [PCUICBoundedProj.v](pcuic/theories/PCUICBoundedProj.v) collects what the
 projection case now has. Nothing in it uses `CumulTypingStatement`; every
-use of endpoint typing is `GapsBelow` at the projection's own typing
+use of conversion boundary is `GapsBelow` at the projection's own typing
 premise, which is under the node's `PCUICCumulSize.cumul_size`.
 
 `inversion_Proj_bounded` is `PCUICIotaTyping.inversion_Proj` with the size
@@ -1659,7 +1659,7 @@ endpoint is typed by the induction hypothesis rather than by endpoint
 typing, which is what makes this not a circle.
 
 The de Bruijn work between them is done and the obligation is discharged;
-"The projection inside endpoint typing" below says how.
+"The projection inside conversion boundary" below says how.
 
 ## 3c. `IotaRhsStatement` and the size induction, checked 2026-09-22
 
@@ -1682,7 +1682,7 @@ derivations is not, and it is enough. In the `cumul_iota_rel` case the
 constructor's typing `ht` is a PREMISE of the conversion derivation, so
 `typing_size' ht < cumul_size c`, and every conversion nested inside `ht` is
 smaller still. The chain the telescope machinery walks is built from `ht`,
-so every endpoint typing it needs sits strictly below the derivation being
+so every conversion boundary it needs sits strictly below the derivation being
 analysed.
 
 `PCUICCumulSize.v` already has the induction, and the size measure already
@@ -1712,7 +1712,7 @@ Not a new constructor-spine theory built on deep normalization, which was
 the first guess. It is:
 
 - restate `telescope_chain_app`, and the chain lemmas it rests on, so that
-  the endpoint typing they consume is bounded by the derivation they are
+  the conversion boundary they consume is bounded by the derivation they are
   given rather than being a bare `CumulTypingStatement`;
 - give `PCUICCumulSize.v` a per-constructor principle that also passes the
   bound down to each case, which is `typing_cumulSpec0_ind` with the `Xt`
@@ -1758,20 +1758,20 @@ replace.
 
 Collapsing the chain to a single conversion to avoid the retyping does not
 help: the steps sit at different sorts, and composing them needs sort
-uniqueness, which needs endpoint typing again.
+uniqueness, which needs conversion boundary again.
 
 ### The route that does work: decorate the chain, checked 2026-09-22
 
 Bounding `gaps` is the wrong repair. `gaps` enters PCUICTelescopeChain.v in
 exactly one way, to discover that the TARGET of each chain step is a type,
 which is what `type_Cumul` wants when a term is transported along the step.
-A chain that CARRIES those sortings needs no endpoint typing at all, and the
+A chain that CARRIES those sortings needs no conversion boundary at all, and the
 transport in that form already exists:
 `PCUICSortRelevance.type_chain_with_sortings` takes
 `chain_target_sortings ch` and is `gaps`-free. The decoration is already in
 the tree as `Conversion/PCUICAlgoConvBeta.typed_cumul_path`, introduced for
 this very reason; its comment says keeping it avoids assuming specification
-endpoint typing.
+conversion boundary.
 
 This is the route to take, because soundness must not rest on a
 normalization argument, which is what the constructor-spine alternative
@@ -1905,7 +1905,7 @@ product's codomain sorting with the argument substituted into it, which the
 branch already had in hand.
 
 So the telescope is no longer where `branch_spine_subst_of` depends on
-endpoint typing. It still depends on it elsewhere, and this is what is left.
+conversion boundary. It still depends on it elsewhere, and this is what is left.
 
 ### Two of the four sites are closed, 2026-09-22
 
@@ -1994,11 +1994,11 @@ checks now confirm that `decl_term_conv_subst` needs only `wfΣ`, and that
 `branch_spine_subst_of` has neither of those parameters. The regression
 `relevant_iota_from_conversion_facts_interface` in
 `Conversion/PCUICAlgoConvSpineTests.v` composes the sorted telescope theorem,
-`branch_spine_subst_of`, and `iota_rhs_typing` without endpoint typing.
+`branch_spine_subst_of`, and `iota_rhs_typing` without conversion boundary.
 
 ### What still prevents closing `IotaRhsStatement`
 
-Removing the direct endpoint-typing parameter does **not** make this an
+Removing the direct conversion-boundary parameter does **not** make this an
 independent proof of relevant iota. The checked signature still requires:
 
 - `SpecImpliesAlgoTypeStatement Σ` and `AlgoImpliesSpecCheckStatement Σ`:
@@ -2029,7 +2029,7 @@ regression does not establish that dependency requirement.
 
 The direct `inj_tProd`, `inj_tSort`, `inj_tInd`, and no-confusion lemmas in
 `PCUICInjectivity.v` now accept `TypeCtorInjStatement` itself. They do not
-require `wfΣ`, normalization, algorithmic conversion, or endpoint typing.
+require `wfΣ`, normalization, algorithmic conversion, or conversion boundary.
 The deep-to-legacy adapter remains available to callers as a separate
 lemma. Interface tests check direct product and sort injectivity and
 product/inductive no-confusion, including the two one-edge component
@@ -2057,7 +2057,7 @@ argument by Property 1:
 The existing `PCUICInjectivity.chain_tProd_inj_of_inj` illustrates the
 intended shape argument, but `prod_chain_agree` currently obtains those
 component typings from `gaps`. It cannot yet replace the decorated proof
-used for endpoint typing. Resolve these sorting obligations independently
+used for conversion boundary. Resolve these sorting obligations independently
 (or within a justified simultaneous induction), without strengthening
 Property 1, reintroducing `CumulTypingStatement`, or substituting a
 normalization or algorithmic-conversion assumption for injectivity.
@@ -2070,7 +2070,7 @@ change closed the two local relevant-iota sorting gaps. The cofix-case and
 relevant-iota obligations have since been discharged as described below; the
 other two remain open.
 
-### Relevant iota inside endpoint typing
+### Relevant iota inside conversion boundary
 
 `cumul_typing` no longer takes `IotaRhsStatement`. Its recursion is now on
 `PCUICCumulSize.cumul_size` rather than on the derivation: `cumul_typing_step`
@@ -2082,7 +2082,7 @@ as a premise, whose `typing_size'` is under the node's `cumul_size`, so
 
 The chain behind that lemma runs through
 [PCUICBoundedIota.v](pcuic/theories/PCUICBoundedIota.v): the constructor
-application is inverted at its assigned type inside endpoint typing
+application is inverted at its assigned type inside conversion boundary
 (`construct_at_ind_below`), which yields the parameter and index relations at
 the two universe instances (`construct_params_conv_subslet2_below`,
 `construct_indices_conv_subslet2_below` and
@@ -2100,7 +2100,7 @@ not used.
 [PCUICAlgoConvSpineTests.v](pcuic/theories/Conversion/PCUICAlgoConvSpineTests.v)
 records the two routes to `IotaRhsStatement` side by side.
 
-### The case congruence inside endpoint typing
+### The case congruence inside conversion boundary
 
 `CaseRightStatement` does not yield to the same treatment as relevant iota,
 and the reason is not the size bound. Every piece of it, in the decomposition
@@ -2117,7 +2117,7 @@ unconstrained, while the two `case_side_conditions` typed the same two
 argument lists along the telescope through `ctx_inst`. Each argument then had
 two types, and moving the comparison from one to the other is type agreement,
 `Conversion/PCUICNormalComplete.DeepTypeAgree`, which is itself proved from
-endpoint typing (`PCUICTypeJoin.type_agreement_of_sort_coherence` takes
+conversion boundary (`PCUICTypeJoin.type_agreement_of_sort_coherence` takes
 `boundary`, and `Conversion/PCUICDeepTypeJoin` threads `CumulTypingStatement`
 through the whole type-join layer). Using it in a case of `cumul_typing`
 would have closed the loop the bounded machinery exists to avoid.
@@ -2148,7 +2148,7 @@ The chain behind that theorem is:
    instances, which additionally consumes the two `ctx_inst`s, since
    `conv_subslet2` carries a typing on each side and the walk carries none.
    Both are unconditional inductions on the telescope;
-2. the two predicate contexts, related without endpoint typing:
+2. the two predicate contexts, related without conversion boundary:
    `wf_ind_predicate_context_gen` is
    `PCUICProjTypeValid.wf_projection_context_gen` with the indices kept, and
    `pred_ctx_rel_halves` and `pred_ctx_rel_gen2` mirror
@@ -2167,10 +2167,10 @@ The chain behind that theorem is:
 What this costs is `wfΣ` and `ind_telescope_let_free` and nothing else; in
 particular no type agreement, no Property 1 and no normalization.
 `case_right_of_endpoint_typing` states `CaseRightStatement` itself from
-unbounded endpoint typing, so the two routes stand side by side as they do
+unbounded conversion boundary, so the two routes stand side by side as they do
 for relevant iota.
 
-### The projection inside endpoint typing
+### The projection inside conversion boundary
 
 `cumul_typing` no longer takes `ProjRhsStatement`, and it now takes no
 reduction obligation at all. Its `cumul_proj` case applies
@@ -2199,7 +2199,7 @@ the one section 3b describes, with the two obstacles it recorded removed:
    `PCUICChainProdInj.conv_subslet2_inds`; the step adds one field on the
    left and one projection on the right, and its conversion is rule
    `cumul_proj` itself at the smaller index, whose right endpoint is typed by
-   the induction hypothesis rather than by endpoint typing. That is why the
+   the induction hypothesis rather than by conversion boundary. That is why the
    circularity section 3b recorded is not one;
 4. `proj_arg_typing_below` reads the result off the walk. The two sides are
    sorted at the two INSTANCES of one declared sort, which
@@ -2216,16 +2216,16 @@ restrictions and `IndParamsStatement`. The last is the parameter
 substitution of PCUICValidityProj.v, which `cumul_typing` already applies as
 `deep_ind_params_subslet`; it is taken as a hypothesis in PCUICBoundedProj.v
 for the same reason PCUICValidityProj.v takes it. `proj_rhs_of_endpoint`
-states `ProjRhsStatement` itself from unbounded endpoint typing, so the two
+states `ProjRhsStatement` itself from unbounded conversion boundary, so the two
 routes stand side by side as they do for the other two.
 
-### Independent cofix-case endpoint typing
+### Independent cofix-case conversion boundary
 
 `PCUICCoFixCaseTyping.cofix_case_rhs_typing` now proves
 `CoFixCaseRhsStatement` from exactly `wfΣ`, `DeepNormalizationIn Σ`, and
 `ind_telescope_let_free Σ`. It does not use `CumulTypingStatement`, any of
 its three remaining obligations, Property 1, or algorithmic conversion.
-The previous `deep_cofix_case_rhs` merely applied endpoint typing to
+The previous `deep_cofix_case_rhs` merely applied conversion boundary to
 `cumul_cofix_case` and could not discharge this obligation. It now wraps
 this independent proof, and `cumul_typing` and the public soundness and
 coincidence wrappers no longer ask for `hCoFixCase`.
@@ -2244,7 +2244,7 @@ predicate, including its index spine; it itself needs no normalization.
 The signature regression `cofix_case_rhs_without_endpoint_typing` checks
 that this closure does not silently recover the removed obligation through
 a Section parameter. This uses the unary normalization assumption already
-present in endpoint typing; it does not finish normalization-free soundness.
+present in conversion boundary; it does not finish normalization-free soundness.
 
 That was written when three obligations were still open. Two of them have
 since been discharged, by the two routes described above: relevant iota
@@ -2326,14 +2326,14 @@ The other entries fall into four kinds, none of them a defect.
   type.
 
 `Check` on `sound_closed` and `complete_closed` shows neither an
-endpoint-typing obligation, nor sort coherence, nor the irrelevant-match test:
+conversion-boundary obligation, nor sort coherence, nor the irrelevant-match test:
 what is left in their types is `wf`, `DeepNormalizationIn`, the two telescope
 restrictions, Property 1, and for completeness the type-comparison obligation.
 
 ### Algorithmic soundness without normalization
 
 The target is a soundness proof with no `DeepNormalizationIn` premise,
-including indirect uses through endpoint typing or type agreement. The
+including indirect uses through conversion boundary or type agreement. The
 existing `impl_spec_all_of_red_sound` mutual induction already avoids that
 premise, but its inputs must also be discharged independently. Merely
 exporting `sound_from_residues` does not finish this task.
@@ -2343,7 +2343,7 @@ requires only `wfΣ` and the two existing declaration restrictions. Its
 parameter telescope is an input, so identifying its residual type needs
 only a syntactic telescope built from the same argument list. The new
 `assumption_context_prod_telescope` constructs that telescope by induction
-on the context. Instance consistency follows from validity and
+on the context. Instance consistency follows from the typing boundary and
 `ind_spine_inversion`. There is no need to normalize the record type or
 recover a typed parameter substitution here. The interface regression
 `record_projection_telescope_without_normalization` checks this signature.
@@ -2358,12 +2358,12 @@ only the existing `CumulTypingStatement` to obtain their typings.
 telescope. `sound_closed` uses this route. The older
 `deep_ctor_param_telescope` remains available for consumers without
 Property 1. This removes normalization from the parameter lemma, not from
-the current producer of its endpoint-typing premise.
+the current producer of its conversion-boundary premise.
 
 Zeta conversion at an arbitrary assigned type now follows the typing
 derivation (`cumulSpec_zeta_at_type`), carrying its `type_Cumul` steps into
 `cumul_Cumul`. Consequently `zeta_type_conv` needs only `wfΣ`, and
-`spine_rel_mkApps` and `spine_rel_decl_ne` need `wfΣ` and endpoint typing,
+`spine_rel_mkApps` and `spine_rel_decl_ne` need `wfΣ` and conversion boundary,
 without normalization. Both literal-sort cases in
 `normal_derivation_to_conv` also use direct conversion at the assigned type
 instead of global sort uniqueness. Finally, `deep_normal_sort_type` now
@@ -2439,7 +2439,7 @@ remaining uses in its current proof are:
   `normal_derivation_to_conv`; its helper `sorts_agree` normalizes two
   sortings of the same type. Soundness of the supplied finite derivations
   must be established without invoking existence of new normalizations.
-- Endpoint typing: the current `gaps` assembly itself still uses unary
+- Conversion boundary: the current `gaps` assembly itself still uses unary
   normalization. Omitting the explicit normalization argument from the
   outer soundness proof would therefore not be a sufficient audit.
 
@@ -2519,7 +2519,7 @@ Completion requires all of the following:
 - [ ] No admits, new axioms, disabled checking, stronger Property 1, or
   unadvertised language restriction fills a proof gap.
 - [ ] Full build, interface assertions, and relevant regressions pass.
-- [ ] Documentation states that endpoint typing is still assumed.
+- [ ] Documentation states that conversion boundary is still assumed.
 
 ## 6. First implementation session
 

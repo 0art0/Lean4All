@@ -6,7 +6,7 @@ The current dependency order for conversion soundness and completeness is in
 [SOUNDNESS_COMPLETENESS_PLAN.md](SOUNDNESS_COMPLETENESS_PLAN.md).
 
 The binary normalization field was removed on 2026-09-18. Property 1 and
-endpoint typing are explicit hypotheses; completeness has additional open
+conversion boundary are explicit hypotheses; completeness has additional open
 comparison and inversion obligations. See the current table at the start of
 `PLAN.md`; the milestone descriptions below predate this change.
 
@@ -87,11 +87,11 @@ no reason to look for them where they are not.
 
 | statement | was | is now |
 |---|---|---|
-| `ValidityProjStatement` | a `Context` in eight files of `Conversion/`, and a hypothesis of `PCUICValidity.v` | a theorem, `PCUICRecordEta.validity_proj_of_telescopes`, from the two telescope facts (O10) already assumes and from validity |
+| `ValidityProjStatement` | a `Context` in eight files of `Conversion/`, and a hypothesis of `PCUICValidity.v` | a theorem, `PCUICRecordEta.validity_proj_of_telescopes`, from the two telescope facts (O10) already assumes and from the typing boundary |
 | `validity_global` | a `Context` in most files that needed a sort | a theorem, `PCUICValidityFull.validity_global_of`, since `type_Proj` carries the typing of its conclusion type |
 | `telescope_chain_app_env` | the environment-quantified residue every `Conversion/` file carried | replaced by `IndParamsStatement`, strictly weaker, and by `telescope_chain_app` at the ambient environment |
 | `DeepTypeContextChange` | an open statement | a theorem, `Conversion/PCUICNormal.deep_type_ctx` |
-| (G1), validity in `cumul_typing_gaps` | a field of the record | no field: the five rules that would need a sort carry it themselves |
+| (G1), the typing boundary in `cumul_typing_gaps` | a field of the record | no field: the five rules that would need a sort carry it themselves |
 | (G4), the substitution congruence at one hole | a field of `cumul_typing_gaps` and of `whred_sr_gaps` | a theorem, `Typing/PCUICSubstCongr.conv_subst0_statement` |
 | `wsr_validity` | a field of `whred_sr_gaps` | no field; the `wh_zeta` case applies the theorem |
 | `wsr_iota_of_spine`, `wsr_proj_of_spine` | wrappers in `Conversion/PCUICWhredSR.v` for clients holding the constructor spine facts | removed; `cumul_typing_gaps` carries the spine facts itself |
@@ -110,7 +110,7 @@ bullets, so the citations were removed from the sources. The ones that had
 been cited, and what they were about:
 
 - 1: the judgement call that `cumul_Ind` and `cumul_Construct` type the left side only
-- 116 to 120: the presupposition principle, the five rules that gained a sort premise, and the saturation of `type_Proj` that made validity a theorem
+- 116 to 120: the presupposition principle, the five rules that gained a sort premise, and the saturation of `type_Proj` that made the typing boundary a theorem
 - 122: `cumul_typing_gaps` carrying the constructor spine facts rather than the three `PCUICIotaTyping.v` statements
 - 123: `wsr_validity` and what `checkclosure.py` cannot see inside a record
 - 124: the `cumul_Case` mirror premises and the shrinking of (G8)

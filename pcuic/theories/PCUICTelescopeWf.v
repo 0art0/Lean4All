@@ -2,7 +2,7 @@
 (** * Telescopes are well formed contexts
 
     Inversion of annotated products and lets, followed by iteration over a
-    telescope. These facts require no validity or endpoint-typing theorem.
+    telescope. These facts require no typing boundary or conversion-boundary theorem.
     Upstream the main lemma is [PCUICArities.isType_it_mkProd_or_LetIn_wf_local],
     and PCUICArities.v is not built on this branch. *)
 From Equations Require Import Equations.

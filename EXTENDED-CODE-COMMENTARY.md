@@ -134,14 +134,14 @@ This module defines the notion of model as a partial function from levels to Z.
   through the valuations).
 
   Altogether, by choosing appropriate initial models (defined in [Models.v]), this allows to decide
-  satisfiability and validity.
+  satisfiability and the typing boundary.
 
   For satisfiabiliy [cls, prems → concl + k|=] we try to find a model of [cls /\ prems → concl + k]
   starting from an initial model m that enables the premises of all the clauses [cls] and [prems]:
   atoms [l + k] are defined such that m[l] >= k, so that the minimal premise value of all
   clauses is actually defined and [>= 0].
 
-  For validity [cls |= prems → concl + k] we try to find a model of [cls] starting
+  For the typing boundary [cls |= prems → concl + k] we try to find a model of [cls] starting
   from an initial model m that enables *only* the premises [prems]:
   atoms [l + k] in [prems] are defined such that m[l] >= k. We then check if, in
   the (minimal) model that is inferred from the clauses [cls], the atom [concl + k] is satisfied.
@@ -309,7 +309,7 @@ This module provides an instantiation of the deciders for universe checking,
   into constraints on expressions where k ∈ 𝐙.
   The checking algorithm on partial models is sound and complete for
   entailment in the Horn Clauses system, which is equivalent to the equational theory
-  of the free semilattice (InitialSemilattice) which itself implies validity
+  of the free semilattice (InitialSemilattice) which itself implies the typing boundary
   of le/eq constraints over universes in [𝐙+∞] and [𝐙], but is *not* equivalent to
   it (see counterexamples in [Deciders]).
   To get a sound and complete algorithm for [𝐙], we use satisfiability checking of
@@ -369,7 +369,7 @@ Original source comment at line 2668:
 The inverse of [conv_spine_conv_subslet2_gen]: a [conv_subslet2] over two
     let-free telescopes, plus the LEFT side's own [arity_spine], is the
     congruence.  The two hypotheses divide the work exactly: the [arity_spine]
-    supplies every sort premise, so nothing about validity is needed here, and
+    supplies every sort premise, so nothing about the typing boundary is needed here, and
     the relation supplies every argument conversion, at the type the LEFT
     telescope prescribes.  The accumulator is the one that lemma uses, the
     already-consumed OUTER part of the telescope.
@@ -447,7 +447,7 @@ Original source comment at line 462:
 ```text
 BOTH subjects of a comparison AT A SORT are typed at that very sort, and
       this costs nothing at all: no (O2), unlike [conv_check_subject_typed]
-      above, and no endpoint typing.  The reason is the one the previous lemma
+      above, and no conversion boundary.  The reason is the one the previous lemma
       states.  [cc_red] reduces the type before it reduces the subjects, and
       carries the typing of each subject at the REDUCED type; when the type is
       a sort that reduction is the identity, so the carried witnesses are
@@ -641,12 +641,12 @@ Original source comment at line 89:
     the statement being proved.
 ```
 
-## `pcuic/theories/PCUICBoundedConstructSpine.v` — Recover a constructor argument spine from bounded endpoint typing.
+## `pcuic/theories/PCUICBoundedConstructSpine.v` — Recover a constructor argument spine from bounded conversion boundary.
 
 Original source comment at line 2:
 
 ```text
-Constructor-spine inversion inside the proof of endpoint typing.
+Constructor-spine inversion inside the proof of conversion boundary.
 
     Given a TYPING derivation of a constructor application, this recovers the
     declaration, the instance's consistency, the arguments as an
@@ -657,10 +657,10 @@ Constructor-spine inversion inside the proof of endpoint typing.
     returns a [typed_cumul_path] instead of a sorted conversion. That
     difference is the whole point. A path has to be collapsed before Property
     1 can be applied to its two ends, collapsing it needs each node typed at
-    the next edge's sort, and that is endpoint typing, which a case of
+    the next edge's sort, and that is conversion boundary, which a case of
     [cumul_typing] may not assume. Here the walk never holds a path: every
     [type_Cumul] step of the derivation is turned into a sorted conversion
-    straight away by BOUNDED endpoint typing, legitimate because such a step
+    straight away by BOUNDED conversion boundary, legitimate because such a step
     is a sub-derivation of the derivation being analysed, and consecutive
     steps are composed by [sconv_trans].
 
@@ -671,34 +671,34 @@ Constructor-spine inversion inside the proof of endpoint typing.
     constructor itself, and a type change.
 ```
 
-## `pcuic/theories/PCUICBoundedEndpoint.v` — Endpoint typing and cumulative conversion bounded by derivation size.
+## `pcuic/theories/PCUICBoundedEndpoint.v` — Conversion boundary and cumulative conversion bounded by derivation size.
 
 Original source comment at line 2:
 
 ```text
-Endpoint typing bounded by a derivation size, and the collapse of the
+Conversion boundary bounded by a derivation size, and the collapse of the
     [type_Cumul] steps of a typing derivation into a single conversion.
 
     Conversion/PCUICCumulTyping.cumul_typing proves [CumulTypingStatement] by
     induction on [cumulSpec0]. Three of its cases ([cumul_iota_rel],
     [cumul_proj] and [cumul_Case]) have to invert a TYPING premise of the
-    rule, and every inversion of that kind ends up needing endpoint typing:
+    rule, and every inversion of that kind ends up needing conversion boundary:
     the assigned type and the type the head's declaration gives are related
     by the derivation's [type_Cumul] steps, and using such a step to move a
     term or a conversion needs its two ends typed. Assuming an unrestricted
     [CumulTypingStatement] there closes a loop that type-checks and proves
     nothing. What those cases may assume is [GapsBelow] of
-    PCUICOpenStatementsCore.v: endpoint typing at derivations strictly
+    PCUICOpenStatementsCore.v: conversion boundary at derivations strictly
     smaller than the one being analysed, which is what
     [PCUICCumulSize.typing_cumulSpec0_size_ind] hands out.
 
     [cumul_step_collapse] is the workhorse. The [type_Cumul] steps of a
-    typing derivation are SUB-DERIVATIONS, so bounded endpoint typing types
+    typing derivation are SUB-DERIVATIONS, so bounded conversion boundary types
     both ends of each one, and sort coherence reindexes it at the sort the
     caller works at. Collapsing the path step by step, as the derivation is
     walked, is what avoids handing an undecorated [Chain] to a later stage:
     recovering the sortings of such a chain after the fact is exactly what
-    needed unrestricted endpoint typing before.
+    needed unrestricted conversion boundary before.
 
     Sort coherence is [PCUICTypeJoin.SortCoherence], and it is APPLIED rather
     than assumed: Conversion/PCUICDeepTypeJoin.sort_coherence_deep proves it
@@ -712,7 +712,7 @@ Original source comment at line 2:
 
 ```text
 Inverting a constructor application AT AN ASSIGNED INDUCTIVE TYPE, inside
-    the proof of endpoint typing.
+    the proof of conversion boundary.
 
     PCUICBoundedConstructSpine.v walks the typing derivation and returns the
     arguments as an [arity_spine] along the declared constructor type,
@@ -746,7 +746,7 @@ Inverting a constructor application AT AN ASSIGNED INDUCTIVE TYPE, inside
 Original source comment at line 199:
 
 ```text
-The PARAMETER relation, at the two instances, inside endpoint typing.
+The PARAMETER relation, at the two instances, inside conversion boundary.
 
     This is the field of [PCUICChainProdInj.construct_ind_spine_data2] that no
     other route reaches from here: the package's other fields are read off the
@@ -850,7 +850,7 @@ Original source comment at line 345:
     of the predicate context at the scrutinee's declaration and the branch
     type's shape all rest on [wfΣ] alone. [branch_spine_subst_of_endpoint]
     reads it at the caller's own derivation, so the statement itself follows
-    from endpoint typing.
+    from conversion boundary.
 ```
 
 ## `pcuic/theories/PCUICBoundedIota.v` — Relate the constructor indices to the branch type indices.
@@ -858,7 +858,7 @@ Original source comment at line 345:
 Original source comment at line 427:
 
 ```text
-Route B inside endpoint typing: the constructor's own index spine against
+Route B inside conversion boundary: the constructor's own index spine against
     the BRANCH TYPE's, over the inductive's index telescope at the two
     parameter spines and the two instances.
 
@@ -878,7 +878,7 @@ Route B inside endpoint typing: the constructor's own index spine against
 Original source comment at line 556:
 
 ```text
-The INDEX relation, at the two instances, inside endpoint typing: route A.
+The INDEX relation, at the two instances, inside conversion boundary: route A.
 
     The parameter block's counterpart, one block further in. The spine
     [construct_at_ind_below] returns walks the inductive's declared arity, so
@@ -969,12 +969,12 @@ Original source comment at line 886:
     package wants, the telescope being let-free.
 ```
 
-## `pcuic/theories/PCUICBoundedIota.v` — Type the relevant iota reduct from bounded endpoint typing.
+## `pcuic/theories/PCUICBoundedIota.v` — Type the relevant iota reduct from bounded conversion boundary.
 
 Original source comment at line 1129:
 
 ```text
-** The iota case of endpoint typing
+** The iota case of conversion boundary
 
     [IotaRhsStatement] for ONE instance, at a bound. This is what a case of
     [Conversion/PCUICCumulTyping.cumul_typing] may use: [cumul_iota_rel]
@@ -996,17 +996,17 @@ Original source comment at line 2:
 
 ```text
 The projected argument of a constructor application, inside the proof of
-    endpoint typing.
+    conversion boundary.
 
     [cumul_proj] carries the typing of the whole projection
     [tProj p (mkApps (tConstruct p.(proj_ind) 0 u) args)] as its only premise,
-    and endpoint typing has to type the projected argument at the same type.
+    and conversion boundary has to type the projected argument at the same type.
     Two inversions stand between the two, and both are bounded by that
     premise's [typing_size'], which is under the node's
     [PCUICCumulSize.cumul_size]:
 
     - the projection's own, which reads the scrutinee's typing at an applied
-      inductive off the derivation. That one needs no endpoint typing at all,
+      inductive off the derivation. That one needs no conversion boundary at all,
       only the size bookkeeping PCUICIotaTyping.inversion_Proj does not carry;
     - the constructor application's, which is
       PCUICBoundedConstructSpine.construct_spine_of_typing, exactly as for
@@ -1104,10 +1104,10 @@ The right endpoint of the case congruence, [CaseRightStatement].
     the telescope the two [case_side_conditions] walk with their [ctx_inst].
     PCUICCaseWalk.v reads that walk in the two shapes everything here is
     stated over, and nothing in this file needs type agreement or endpoint
-    typing at the arguments: what it takes from endpoint typing is exactly two
+    typing at the arguments: what it takes from conversion boundary is exactly two
     judgements about the rule's own premises, the right scrutinee's typing and
     the right return type's sorting, both at derivations strictly smaller than
-    the case node's, so the [cumul_Case] case of endpoint typing can supply
+    the case node's, so the [cumul_Case] case of conversion boundary can supply
     them from the bound it is given.
 
     The three components of the obligation are reached as follows. The right
@@ -1153,20 +1153,20 @@ Original source comment at line 259:
 The DECORATED form, and the one to prefer.  The two occurrences of [Chain]
     become [typed_cumul_path], so the sorting of every step's target travels
     with the relation instead of being recovered from it, which is what made
-    the undecorated form consume the specification's endpoint-typing theorem.
+    the undecorated form consume the specification's conversion-boundary theorem.
     The decoration covers TARGETS only, so the telescope's own sorting is an
     extra premise; every caller has it, the telescope being the declared type
     the arguments are applied to.
 
     [PCUICTelescopeChain.telescope_chain_app_sorted_of] proves this with no
-    endpoint typing and no normalization, from rigid-head no-confusion and the
+    conversion boundary and no normalization, from rigid-head no-confusion and the
     decorated product injectivity [TypedProductPathInjectivity].
 
     The RESULT is sorted too, which the undecorated form has no reason to say.
     A client that applies several arguments in a row feeds this statement its
     own previous result as the next telescope, so without that the next source
     sorting would have to be recovered from the path, and recovering anything
-    about a path's SOURCE is exactly what endpoint typing is for. With it the
+    about a path's SOURCE is exactly what conversion boundary is for. With it the
     statement propagates, and
     [PCUICConstructSpine.construct_app_arity_spine_sorted] walks a whole
     constructor application on it.
@@ -1207,7 +1207,7 @@ Retype the right case using its mirrored predicate and branch premises,
    PCUICCaseRight.case_right_of_endpoints, which asks for two judgements about
    the rule's own premises instead, and reads them off the bound the size
    induction hands it. The statement is kept here because it is what the
-   theorem's unbounded form proves, and because a caller with endpoint typing
+   theorem's unbounded form proves, and because a caller with conversion boundary
    in hand may want it.
 
    The predicate's arguments are compared along the INDUCTIVE'S DECLARED
@@ -1216,7 +1216,7 @@ Retype the right case using its mirrored predicate and branch premises,
    [case_side_conditions] walk with their [ctx_inst]. A free list of types
    here would leave each argument with two unrelated types, and moving the
    comparison from one to the other is type agreement, which is itself
-   proved from endpoint typing.
+   proved from conversion boundary.
 ```
 
 ## `pcuic/theories/PCUICSortedInjectivity.v` — Derive sorted constructor injectivity from Property 1.
@@ -1233,16 +1233,16 @@ Property 1 with its component conversions SORTED.
     [cumul_Cumul], reindexing a conversion at another sort and composing two
     conversions all take the target's typing at the conversion's own sort.
     Inverting the two products types the components at THEIR own sorts, which
-    are not [s1] and [s2], and relating the two needs endpoint typing applied
+    are not [s1] and [s2], and relating the two needs conversion boundary applied
     to a conversion injectivity produced, which is not a sub-derivation of
-    anything and so is out of reach of the bounded endpoint typing of
+    anything and so is out of reach of the bounded conversion boundary of
     PCUICBoundedEndpoint.v. That is the whole reason this file exists.
 
     So the sorted form is assumed instead, as [SortedTypeCtorInjStatement].
     Three things about its status.
 
     It is a genuine strengthening of the assumption, and it is recorded in
-    TO_REVIEW.md for review: under endpoint typing the two forms are
+    TO_REVIEW.md for review: under conversion boundary the two forms are
     equivalent, exactly as [PCUICTypeJoin.sort_coherence_of_type_agreement]
     makes sort coherence and type agreement equivalent, so it must not be
     counted as a weaker or independently established hypothesis.
@@ -1281,15 +1281,15 @@ Applying one argument to a rigid telescope that is convertible to a
 
     Why the change of vehicle. A [typed_cumul_path] decorates TARGETS only, so
     composing two of its edges at different sorts needs a sorting of the
-    shared node at the second edge's sort, and that is endpoint typing. The
+    shared node at the second edge's sort, and that is conversion boundary. The
     walk over a constructor application composes such steps at every
     argument, which is why the path form of this statement could only be
-    proved from the legacy algorithmic premises, and why the endpoint-typing
+    proved from the legacy algorithmic premises, and why the conversion-boundary
     residues that rest on it stayed open. A sorted conversion carries both of
     its endpoints, so composition costs only [SortCoherence] and injectivity's
     output is immediately usable.
 
-    Two places would otherwise still want endpoint typing, and neither does
+    Two places would otherwise still want conversion boundary, and neither does
     here:
 
     - moving the argument from the application's domain to the TELESCOPE's
@@ -1315,7 +1315,7 @@ The same walk on DECORATED paths, and with no [gaps].  Three differences
     from [telescope_chain_app_of], and they are the whole point:
 
     - the telescope's sorting is a PREMISE rather than something recovered
-      from the path by [chain_left_typed], which is where endpoint typing
+      from the path by [chain_left_typed], which is where conversion boundary
       entered; the induction threads it, the [tLetIn] branch replacing it by
       the zeta-reduct's sorting and the assumption branch not needing it
       again;
@@ -1328,7 +1328,7 @@ The same walk on DECORATED paths, and with no [gaps].  Three differences
 
     [letin_sort_inv_of] is now a theorem rather than a [gaps] consumer, so the
     definition branch costs nothing either, and the rigid-head fact is taken in
-    its [wf_local] form, which its prover discharges without endpoint typing.
+    its [wf_local] form, which its prover discharges without conversion boundary.
     Both premises are supplied, with no [gaps] and no normalization, by
     Conversion/PCUICChainProdInj.v.
 ```
@@ -1352,7 +1352,7 @@ Original source comment at line 729:
     [cumul_mkApps_conv_arity_spine] applies the predicate to both.
 ```
 
-## `pcuic/theories/PCUICValidity.v` — Validity of types read from global declarations is handled separately.
+## `pcuic/theories/PCUICValidity.v` — The typing boundary of types read from global declarations is handled separately.
 
 Original source comment at line 135:
 
@@ -1409,12 +1409,12 @@ Original source comment at line 349:
     [conv_pctx]) declaration types, so no alpha transport is needed.
 ```
 
-## `pcuic/theories/Conversion/PCUICCumulTyping.v` — Endpoint typing for every conversion derivation, by size induction.
+## `pcuic/theories/Conversion/PCUICCumulTyping.v` — Conversion boundary for every conversion derivation, by size induction.
 
 Original source comment at line 2:
 
 ```text
-Conversion endpoint typing: every [cumulSpec0] derivation types both of
+Conversion conversion boundary: every [cumulSpec0] derivation types both of
     its endpoints.
 
     This file merges what used to be three. Typing/PCUICCumulTypingProof.v
@@ -1433,7 +1433,7 @@ Conversion endpoint typing: every [cumulSpec0] derivation types both of
     Conversion/PCUICDeepTypeJoin.sort_coherence_deep from normalization.
 
     The recursion is on [PCUICCumulSize.cumul_size] rather than on the
-    derivation, so a case may use endpoint typing at the derivations strictly
+    derivation, so a case may use conversion boundary at the derivations strictly
     below the one it analyses, which is [PCUICBoundedEndpoint.GapsBelow].
     Three cases do: [cumul_iota_rel], where
     [PCUICBoundedIota.iota_rhs_typing_below] types the reduct; [cumul_Case],
@@ -1442,7 +1442,7 @@ Conversion endpoint typing: every [cumulSpec0] derivation types both of
     read off the bound; and [cumul_proj], where
     [PCUICBoundedProj.proj_rhs_typing_below] types the projected argument.
     That is the whole reason for the change of induction: no other case needs
-    it, and each of them takes its premises' endpoint typings just as an
+    it, and each of them takes its premises' conversion boundaries just as an
     ordinary induction would have handed them over.
 
     Everything else is applied rather than assumed. [cumul_fix] uses
@@ -1501,12 +1501,12 @@ logrel-mltt's [var-refl], verbatim:
    conversion of its type by [type_Cumul].
 ```
 
-## `pcuic/theories/PCUICBoundedEndpoint.v` — Use smaller conversion derivations as endpoint-typing induction hypotheses.
+## `pcuic/theories/PCUICBoundedEndpoint.v` — Use smaller conversion derivations as conversion-boundary induction hypotheses.
 
 Original source comment at line 20:
 
 ```text
-Endpoint typing, restricted to conversion derivations STRICTLY SMALLER
+Conversion boundary, restricted to conversion derivations STRICTLY SMALLER
     than a bound. It is stated here rather than in PCUICOpenStatementsCore.v,
     the file that collects the development's open obligations, because it is
     not one: it is the form in which a case of [cumul_typing] may legitimately
@@ -1518,12 +1518,12 @@ Endpoint typing, restricted to conversion derivations STRICTLY SMALLER
     judgments.
 ```
 
-## `pcuic/theories/PCUICBoundedIota.v` — Build the constructor-spine package from bounded endpoint typing.
+## `pcuic/theories/PCUICBoundedIota.v` — Build the constructor-spine package from bounded conversion boundary.
 
 Original source comment at line 224:
 
 ```text
-The package itself, from inside endpoint typing.
+The package itself, from inside conversion boundary.
 
     [PCUICChainProdInj.construct_ind_spine_conv] produces the same package
     from the algorithmic layer, on hypotheses that carry no size bound. This
@@ -1546,7 +1546,7 @@ The predicate context is let-free when the declared telescope is.
     [ind_telescope_let_free], and so that it can sit here, below both of the
     files that want it: Conversion/PCUICNormalDeep.v, which proves the deep
     normalization results, and Conversion/PCUICIotaIrrelSubslet.v, which
-    must stay below the endpoint-typing assembly.
+    must stay below the conversion-boundary assembly.
 ```
 
 ## `pcuic/theories/Conversion/PCUICChainProdInj.v` — Package route A against the constructor-spine inversion.
@@ -1720,10 +1720,10 @@ What inverting a constructor application at an assigned inductive type
     yields, as a NAMED package. Two proofs produce it and they rest on
     different hypotheses: [construct_ind_spine_conv] below, from the
     algorithmic layer, and
-    PCUICBoundedIota.construct_spine_data_below, from bounded endpoint typing
+    PCUICBoundedIota.construct_spine_data_below, from bounded conversion boundary
     and sorted Property 1. Everything downstream consumes the package, so
     neither prover's hypotheses travel with it; that is what lets the branch
-    context's subslet be reached from inside the proof of endpoint typing.
+    context's subslet be reached from inside the proof of conversion boundary.
 ```
 
 ## `pcuic/theories/Conversion/PCUICChainProdInj.v` — Type the right instance using its own substitution.
@@ -1731,7 +1731,7 @@ What inverting a constructor application at an assigned inductive type
 Original source comment at line 1429:
 
 ```text
-The RIGHT instance's typing, and this one needs no endpoint typing.
+The RIGHT instance's typing, and this one needs no conversion boundary.
     Instance substitution types [t@[u1]] in its own context at its own type;
     the PREFIX's relation moves the context to [u0], and the type's own
     congruence moves the type.  Both are what the induction of
@@ -1758,29 +1758,29 @@ Original source comment at line 87:
     on the context itself because the context is closed.
 ```
 
-## `pcuic/theories/Conversion/PCUICCumulTyping.v` — Prove endpoint typing by induction on conversion size.
+## `pcuic/theories/Conversion/PCUICCumulTyping.v` — Prove conversion boundary by induction on conversion size.
 
 Original source comment at line 640:
 
 ```text
-The step of the induction: endpoint typing at a bound, given it at every
+The step of the induction: conversion boundary at a bound, given it at every
     smaller bound.
 
     The recursion is on [PCUICCumulSize.cumul_size] rather than on the
-    derivation, so that each case may use endpoint typing at the derivations
+    derivation, so that each case may use conversion boundary at the derivations
     STRICTLY BELOW the one it analyses, which is [GapsBelow]. Only
     [cumul_iota_rel] needs it; every other case takes its premises' endpoint
     typings, which is what an ordinary induction would have given it, and the
     size obligations are all [S] of a maximum over the premises.
 ```
 
-## `pcuic/theories/PCUICBoundedIota.v` — Discharge the branch-spine statement using endpoint typing.
+## `pcuic/theories/PCUICBoundedIota.v` — Discharge the branch-spine statement using conversion boundary.
 
 Original source comment at line 900:
 
 ```text
-And the statement itself, from endpoint typing. [GapsBelow] holds at every
-    bound once endpoint typing does, so the assembly applies to the caller's
+And the statement itself, from conversion boundary. [GapsBelow] holds at every
+    bound once conversion boundary does, so the assembly applies to the caller's
     own derivation at its own size, and the bound never has to be tracked.
 
     What this file's route costs is visible in the hypotheses that are left:
@@ -1967,7 +1967,7 @@ The valution here is in 𝐙 + ∞:
   - clauses max (∞, ...) >= x are trivially valid.
   - clauses max ... >= ∞ are invalid.
 
-  This corresponds  the fact that validity checking does compute
+  This corresponds  the fact that typing-boundary checking does compute
   all the "downward" consequences of its premises (say [x, y]),
   but will not consider unrelated max(v, x) expressions if [v] is
   not entailed by [x] or [y].
@@ -1989,15 +1989,15 @@ The weak head judgments move along a conversion of the context. The
     a parameter.
 ```
 
-## `pcuic/theories/Conversion/PCUICAlgoConvSpineTests.v` — State the index obligation through endpoint typing.
+## `pcuic/theories/Conversion/PCUICAlgoConvSpineTests.v` — State the index obligation through conversion boundary.
 
 Original source comment at line 199:
 
 ```text
-The same obligation through ENDPOINT TYPING instead, which is what
+The same obligation through CONVERSION BOUNDARY instead, which is what
     PCUICBoundedIota.v's route buys: the interface above takes the algorithmic
     layer ((O8) at a sort, (O3)), the weak-head premises ((O2) and subject
-    reduction) and the sorted telescope chain; this one takes endpoint typing,
+    reduction) and the sorted telescope chain; this one takes conversion boundary,
     sorted Property 1, unary normalization, and the two let-freeness
     restrictions on the declared telescope. The sort coherence that route is
     read with is not on the list: PCUICBoundedIota.v applies
@@ -2095,11 +2095,11 @@ Original source comment at line 2:
 Deep normalization as a function on well typed terms.
 
    [DeepNormalizationIn] supplies, for a term typed at a type whose sort is
-   known, a normal form of the term and one of its type. Validity supplies
+   known, a normal form of the term and one of its type. The typing boundary supplies
    the sort, so [deep_normalize] needs a typing derivation and nothing else.
    Uniqueness of normal forms makes the result independent of the derivation,
    and [normal_derivation_to_conv] turns equal normal forms back into a
-   conversion, given endpoint typing. Rejection additionally requires the
+   conversion, given conversion boundary. Rejection additionally requires the
    explicit, still-open [DeepTypeComparisonComplete] obligation.
 ```
 
@@ -2192,7 +2192,7 @@ This is the new normalization assumption, stated independently of
     including the recursive normalization calls needed by irrelevant iota.
     Types and inhabitants have separate operations, as in the artifact's
     normalization judgments. The term operation returns both normal forms.
-    Explicit sortings avoid assuming validity of typing at this stage.
+    Explicit sortings avoid assuming the typing boundary of typing at this stage.
     This asserts existence of normal forms only. In particular, it does not
     assume that declaratively convertible terms have equal normal forms.
     Type-constructor injectivity (Property 1) is a separate hypothesis,
@@ -2223,7 +2223,7 @@ Reduction of term-comparison completeness to type-comparison completeness.
     A fresh variable [P : A -> Prop] turns a conversion [t = u : A] into
     [P t = P u : Prop]. The normal forms of these neutral types retain the
     normal forms of their arguments. Injectivity of weakening then recovers
-    the original comparison. No normalization-existence or endpoint-typing
+    the original comparison. No normalization-existence or conversion-boundary
     assumption is used in this bridge: the caller supplies both derivations.
 
     This does not prove type-comparison completeness from Property 1. That
@@ -2343,7 +2343,7 @@ Original source comment at line 42:
 ```text
 The product's components come SORTED: each conversion carries its two
    endpoints, typed at the sort it is indexed by. Without that the
-   conclusion is unusable by a proof that runs inside endpoint typing,
+   conclusion is unusable by a proof that runs inside conversion boundary,
    since [type_Cumul], [cumul_Cumul] and reindexing all want the target
    typed at the conversion's own sort, and inverting the two products
    types the components at THEIRS. This is a strengthening of the
@@ -2535,7 +2535,7 @@ A chain paired with its decoration. This is the form clients should take
     and return: the decoration is exactly what [type_Cumul] hands out when a
     chain is read off a typing derivation, and carrying it means no consumer
     has to recover the target sortings from the chain alone, which is what
-    would need the specification's endpoint-typing theorem.
+    would need the specification's conversion-boundary theorem.
 
     The definition and its structural lemmas live here, beside [Chain] and
     [chain_target_sortings] they wrap. The two operations that need
@@ -2881,7 +2881,7 @@ Original source comment at line 106:
     by the retyping it is used for.
 ```
 
-## `pcuic/theories/PCUICOpenStatementsCore.v` — Projection endpoint typing follows by constructor-spine inversion.
+## `pcuic/theories/PCUICOpenStatementsCore.v` — Projection conversion boundary follows by constructor-spine inversion.
 
 Original source comment at line 54:
 
@@ -2893,7 +2893,7 @@ Original source comment at line 54:
     PCUICBoundedProj.proj_rhs_typing_below, which reads the spine off the
     bound the size induction hands it, exactly as the relevant iota case
     does.  The statement is kept here because it is what the theorem's
-    unbounded form proves, and because a caller with endpoint typing in hand
+    unbounded form proves, and because a caller with conversion boundary in hand
     may want it.
 ```
 
@@ -2947,7 +2947,7 @@ Original source comment at line 607:
     type along both at once.
 ```
 
-## `pcuic/theories/PCUICValidity.v` — Global-declaration rules require a separate validity argument.
+## `pcuic/theories/PCUICValidity.v` — Global-declaration rules require a separate typing-boundary argument.
 
 Original source comment at line 112:
 
@@ -2960,7 +2960,7 @@ Original source comment at line 112:
     [Typing/PCUICUnivSubstitutionTyp.v]), [type_Case] and [type_Proj] need the
     spine machinery (was [PCUICArities.v], [PCUICSpine.v], [PCUICInductives.v]).
     They are exactly the terms with the following head formers, so the whole
-    residue is one statement: validity at those five heads.
+    residue is one statement: the typing boundary at those five heads.
 ```
 
 ## `pcuic/theories/PCUICValidity.v` — Invert a well-typed let-in declaration in subject position.
@@ -2990,7 +2990,7 @@ Original source comment at line 72:
     its [arity_spine_conv] constructor (the codomain here is reached on the
     nose, never up to cumulativity, because [type_Case]'s codomain is a sort)
     and plus, in each binder case, the typing witness that this branch's
-    [type_App] and [type_Cumul] demand.  Upstream recovers those from validity,
+    [type_App] and [type_Cumul] demand.  Upstream recovers those from the typing boundary,
     which is exactly what is being proved; here they are carried in the
     relation and produced by its introduction lemma below.
 ```
@@ -3011,7 +3011,7 @@ Original source comment at line 27:
     threading them is unnecessary and the existential suffices.
 ```
 
-## `pcuic/theories/PCUICValidityDecl.v` — Read inductive arity validity from its declaration.
+## `pcuic/theories/PCUICValidityDecl.v` — Read inductive arity the typing boundary from its declaration.
 
 Original source comment at line 62:
 

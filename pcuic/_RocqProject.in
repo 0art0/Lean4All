@@ -65,14 +65,14 @@ theories/Typing/PCUICUnivInstanceCongr.v
 theories/PCUICFixTyping.v
 theories/PCUICTelescopeWf.v
 theories/PCUICCtxInst.v
-theories/PCUICEndpointTyping.v
+theories/PCUICConversionBoundary.v
 theories/PCUICAnnotatedSpine.v
 theories/PCUICAnnotatedBeta.v
 theories/PCUICBranchInstantiation.v
 theories/PCUICIrrelevantFields.v
 theories/PCUICProofSubstitution.v
 theories/PCUICIrrelevantIota.v
-theories/PCUICAnnotatedValidity.v
+theories/PCUICAnnotatedTypingBoundary.v
 theories/PCUICAnnotatedSmash.v
 theories/PCUICAnnotatedProjection.v
 theories/PCUICProjectionConversion.v
@@ -82,6 +82,7 @@ theories/PCUICAlphaAdmissible.v
 theories/Conversion/PCUICAlgoTyping.v
 theories/Conversion/PCUICNormalForms.v
 theories/Conversion/PCUICNormalFormEquality.v
+theories/Conversion/PCUICNormalRenaming.v
 theories/Conversion/PCUICDeepNormal.v
 theories/Conversion/PCUICNormalDerivationTests.v
 theories/Conversion/PCUICDeepNormalDeterminism.v

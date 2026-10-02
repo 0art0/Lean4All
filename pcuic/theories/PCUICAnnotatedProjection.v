@@ -6,9 +6,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICSubslet PCUICSubstitution
   PCUICWeakeningTyp PCUICContextSubst PCUICClosedTyp PCUICClosed
   PCUICUnivSubst PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
-  PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICEndpointTyping PCUICCtxInst
+  PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICConversionBoundary PCUICCtxInst
   PCUICEquality PCUICSubstCongr PCUICWfUniverses
-  PCUICCaseInstantiation PCUICAnnotatedValidity PCUICAnnotatedSmash PCUICSigmaCalculus.
+  PCUICCaseInstantiation PCUICAnnotatedTypingBoundary PCUICAnnotatedSmash PCUICSigmaCalculus.
 (* Qualified: [Legacy/Typing] holds a file of the same name, for the
    unannotated syntax, and a short [Require] would be ambiguous. *)
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
@@ -126,7 +126,7 @@ Lemma projection_fields_wf : wf_local Σ (Γ ,,, subst_instance u fields).
 Proof using All.
   unfold fields. rw annotated_smash_instance.
   apply annotated_wf_smash. rw subst_instance_app_ctx.
-  exact (ept_cstr_telescope (typing_wf_local hc) hd hu).
+  exact (conv_boundary_cstr_telescope (typing_wf_local hc) hd hu).
 Qed.
 
 Lemma projection_parameters_subslet :
@@ -135,7 +135,7 @@ Proof using All.
   rw annotated_smash_instance.
   apply (annotated_subslet_smash (ctx_inst_context_subst hip)).
   apply ctx_inst_subslet.
-  pose proof (hw := ept_cstr_telescope (typing_wf_local hc) hd hu).
+  pose proof (hw := conv_boundary_cstr_telescope (typing_wf_local hc) hd hu).
   unfold cstr_telescope in hw. rw app_context_assoc in hw.
   exact (All_local_env_app_inv hw).1.
 Qed.
@@ -288,7 +288,7 @@ Proof using All.
   rw annotated_smash_instance.
   apply (annotated_subslet_smash (ctx_inst_context_subst hip)).
   apply ctx_inst_subslet.
-  pose proof (hw := ept_cstr_telescope (typing_wf_local hx) hd hu).
+  pose proof (hw := conv_boundary_cstr_telescope (typing_wf_local hx) hd hu).
   unfold cstr_telescope in hw. rw app_context_assoc in hw.
   exact (All_local_env_app_inv hw).1.
 Qed.
@@ -330,7 +330,7 @@ Theorem record_eta_instantiation :
     (List.rev (cstr_telescope ind md cd u)).
 Proof using All.
   apply ctx_inst_of_smash.
-  - exact (ept_cstr_telescope (typing_wf_local hx) hd hu).
+  - exact (conv_boundary_cstr_telescope (typing_wf_local hx) hd hu).
   - rw length_app hlenpars.
     unfold PCUICCumulativitySpec.record_projections.
     rw mapi_length record_eta_fields.
@@ -393,7 +393,7 @@ Lemma annotated_scrutinee_instance {Γ ind u args c md id} :
   declared_inductive Σ ind md id -> Σ ;;; Γ |- c : tInd ind u args ->
   consistent_instance_ext Σ md.(ind_universes) u.
 Proof using wfΣ.
-  intros hd hc. destruct (annotated_validity hc) as [s hs].
+  intros hd hc. destruct (annotated_typing_boundary hc) as [s hs].
   exact (annotated_ind_instance hd hs).
 Qed.
 
@@ -541,8 +541,8 @@ Lemma projection_parameters_conv_subslet2 :
 Proof using All.
   rw !annotated_smash_instance.
   assert (hwp : wf_local (Σ.1, md.(ind_universes)) md.(ind_params))
-    by exact (All_local_env_app_inv (ept_cstr_telescope_decl hd)).1.
-  destruct (conv_subslet2_instances_decl (ept_ind_lookup (proj1 hd)) hu hv hcmp
+    by exact (All_local_env_app_inv (conv_boundary_cstr_telescope_decl hd)).1.
+  destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup (proj1 hd)) hu hv hcmp
               (typing_wf_local hc) hwp (cumul_ctx_inst_refl_typed hip))
     as [_ [sp [sp' [hcs [hcs' hsub2]]]]].
   exact (annotated_conv_subslet2_smash hcs hcs' hsub2).
@@ -622,7 +622,7 @@ Proof using All.
   { unfold fields.
     pose proof (h := annotated_wf_smash (Σ := (Σ.1, md.(ind_universes)))
                        (Γ := []) (Δ := md.(ind_params) ,,, cd.(cstr_args))).
-    rw !app_context_nil_l in h. exact (h (ept_cstr_telescope_decl hd)). }
+    rw !app_context_nil_l in h. exact (h (conv_boundary_cstr_telescope_decl hd)). }
   pose proof (hj := All_local_env_nth_error hwf hfield).
   assert (heskip : skipn (S (nfields - S k)) fields = skipn (nfields - k) fields).
   { f_equal. lia. }
@@ -630,7 +630,7 @@ Proof using All.
   pose proof (hA := unlift_TypUniv hj). cbn in hA.
   (* the two substitutions, and the congruence under them *)
   pose proof (hsub2 := projection_prefix_conv_subslet2 k ltac:(lia)).
-  pose proof (hcg := subst_instance_conv_decl2 (ept_ind_lookup (proj1 hd))
+  pose proof (hcg := subst_instance_conv_decl2 (conv_boundary_ind_lookup (proj1 hd))
                        hA hu hv hcmp (typing_wf_local hc) hsub2).
   rw (hinst u hu) (hinst v hv). exact hcg.
 Qed.

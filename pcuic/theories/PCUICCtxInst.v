@@ -517,7 +517,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** ** One declared telescope, walked at two instances
 
-    The transport [ept_Ind] and [ept_Construct] want: a spine that instantiates
+    The transport [conv_boundary_Ind] and [conv_boundary_Construct] want: a spine that instantiates
     a declared telescope at one instance instantiates it at any equal one.  The
     two walks consume the SAME arguments, but a LET in the telescope contributes
     its own body, at [u] on the left and at [v] on the right, so the two
@@ -585,9 +585,9 @@ Proof using All.
         - exact (typing_subst_congr_list2 wfΓ wv ccv hsub
                    (decl_term_at_left look hb hty cu cv hcmp wfΓ)). }
       assert (hbu : Σ ;;; Γ |- subst0 s b@[u] : subst0 s ty@[u])
-        by exact (substitution (Δ := []) hsl (ept_decl_typing look hb cu wfΓ)).
+        by exact (substitution (Δ := []) hsl (conv_boundary_decl_typing look hb cu wfΓ)).
       assert (hbv : Σ ;;; Γ |- subst0 s' b@[v] : subst0 s' ty@[v])
-        by exact (substitution (Δ := []) hsr (ept_decl_typing look hb cv wfΓ)).
+        by exact (substitution (Δ := []) hsr (conv_boundary_decl_typing look hb cv wfΓ)).
       assert (hsub' : conv_subslet2 (Σ := Σ) Γ
                 (subst0 s b@[u] :: s) (subst0 s' b@[v] :: s')
                 ((Δ ,, vdef na sd b ty)@[u]) ((Δ ,, vdef na sd b ty)@[v])).
@@ -619,7 +619,7 @@ Proof using All.
       assert (htyv' : Σ ;;; Γ |- subst0 s' ty@[v] : tSort sd@[u]).
       { eapply type_Cumul with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
         - pose proof (h := substitution (Δ := []) hsr
-                             (ept_decl_typing look hty cv wfΓ)).
+                             (conv_boundary_decl_typing look hty cv wfΓ)).
           cbn in h. exact h.
         - apply type_Sort; [exact wfΓ|exact (wfsort_decl look hty cu)].
         - apply cumul_Sort;

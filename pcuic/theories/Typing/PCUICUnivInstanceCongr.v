@@ -1019,7 +1019,7 @@ Qed.
 
 (** ** Reading a declaration's own judgement in the ambient context *)
 
-Lemma ept_decl_typing {Γ Δ t T c decl u} :
+Lemma conv_boundary_decl_typing {Γ Δ t T c decl u} :
   lookup_env Σ.1 c = Some decl ->
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- t : T ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
@@ -1062,7 +1062,7 @@ Proof using wfΣ.
   eapply lift_typing_mapu
     with (f := subst_instance u) (fu := subst_instance_sort u).
   - eapply lift_typing_impl; [exact X|].
-    intros t T ht. exact (ept_decl_typing look ht cu wfΓ).
+    intros t T ht. exact (conv_boundary_decl_typing look ht cu wfΓ).
   - reflexivity.
   - intros r s. exact (relevance_subst_opt u r s).
 Qed.
@@ -1126,7 +1126,7 @@ Proof using wfΣ.
     assert (htyv : Σ ;;; Γ ,,, Γ0@[u] |- ty@[v] : tSort sd@[u]).
     { eapply type_Cumul with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
       - eapply context_cumulativity_typing; [exact ih|exact w|].
-        exact (ept_decl_typing look hty cv wfΓ).
+        exact (conv_boundary_decl_typing look hty cv wfΓ).
       - apply type_Sort; [exact w|]. exact (wfsort_decl look hty cu).
       - apply cumul_Sort; [exact w| | |].
         + exact (wfsort_decl look hty cv).
@@ -1136,8 +1136,8 @@ Proof using wfΣ.
     + split; [exact (instance_conv_decl_ctx look hb cu cv hcmp wfΓ)|].
       eapply type_Cumul with (A := ty@[v]) (s := sd@[u]).
       * eapply context_cumulativity_typing; [exact ih|exact w|].
-        exact (ept_decl_typing look hb cv wfΓ).
-      * exact (ept_decl_typing look hty cu wfΓ).
+        exact (conv_boundary_decl_typing look hb cv wfΓ).
+      * exact (conv_boundary_decl_typing look hty cu wfΓ).
       * eapply cumul_Sym. exact cty.
     + split; [now apply cumul_conv_pb|exact htyv].
   - (* an assumption *)
@@ -1149,7 +1149,7 @@ Proof using wfΣ.
       cbn in h. exact h.
     + eapply type_Cumul with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
       * eapply context_cumulativity_typing; [exact ih|exact w|].
-        exact (ept_decl_typing look hty cv wfΓ).
+        exact (conv_boundary_decl_typing look hty cv wfΓ).
       * apply type_Sort; [exact w|]. exact (wfsort_decl look hty cu).
       * apply cumul_Sort; [exact w| | |].
         { exact (wfsort_decl look hty cv). }
@@ -1174,7 +1174,7 @@ Proof using wfΣ.
     as [w ih].
   eapply type_Cumul with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
   - eapply context_cumulativity_typing; [exact ih|exact w|].
-    exact (ept_decl_typing look hty cv wfΓ).
+    exact (conv_boundary_decl_typing look hty cv wfΓ).
   - apply type_Sort; [exact w|]. exact (wfsort_decl look hty cu).
   - apply cumul_Sort;
       [exact w|exact (wfsort_decl look hty cv)|exact (wfsort_decl look hty cu)|].
@@ -1196,8 +1196,8 @@ Proof using wfΣ.
     as [w ih].
   eapply type_Cumul with (A := ty@[v]) (s := sd@[u]).
   - eapply context_cumulativity_typing; [exact ih|exact w|].
-    exact (ept_decl_typing look hb cv wfΓ).
-  - exact (ept_decl_typing look hty cu wfΓ).
+    exact (conv_boundary_decl_typing look hb cv wfΓ).
+  - exact (conv_boundary_decl_typing look hty cu wfΓ).
   - eapply cumul_Sym.
     pose proof (h := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
     cbn in h. exact h.

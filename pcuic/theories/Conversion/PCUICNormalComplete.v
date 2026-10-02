@@ -1,6 +1,44 @@
 (* Distributed under the terms of the MIT license. *)
 (** Completeness of the deep comparison: the converse of
-    [deep_normal_comparison_sound]. *)
+    [deep_normal_comparison_sound].
+
+    Where this stands.  [comparison_complete_all] below closes sixteen of the
+    twenty-eight cases of [convSpec0_ind_all], namely every REDUCTION rule,
+    the structural rules, sorts, proof irrelevance, products given
+    [DeepTypeVassMove], and the change of type given [DeepNormalRetype].  The
+    twelve that remain are parameters, and they are exactly the CONGRUENCES:
+    [Xind], [Xconstruct], [Xconst], [Xapp], [Xlambda], [Xletin], [Xcase],
+    [Xproj], [Xfix], [Xcofix], [Xetafun], [Xetarecord].
+
+    They are not twelve separate problems.  Three facts about normalization
+    derivations are missing, and each congruence waits on one of them.
+
+    - Transport across a CONTEXT extension.  A binding congruence compares two
+      bodies under two declarations, and the normalization of a body reduces
+      under the binder, so the reduction of the head has to be weakened along
+      [lift0 1].  That is what [Xlambda], [Xletin], [Xfix], [Xcofix] and
+      [Xetafun] wait on, and it is also what [DeepTypeVassMove] is.  For
+      [Xetafun] the rest is already here: [complete_function_eta_whnf] closes
+      the case once both sides are in weak-head normal form, and what is left
+      is to push the head's reduction under the application.  The live tree
+      has no renaming or weakening lemma for [certified_derivation] at all;
+      [Legacy/Conversion/PCUICNormalRename.v] has one for the retired
+      relation, including invariance of [normal_form_eqb] under an injective
+      renaming, which is the part the irrelevant-iota rule needs.
+
+    - Invariance under a change of UNIVERSE INSTANCE that
+      [cmp_universe_instance] relates.  [Xconst] has no induction hypothesis
+      at all: at a constant without a body both sides are neutral and the
+      rule's premise is the whole of it, but at a constant WITH one the two
+      sides unfold to the same body at two instances, and nothing here says
+      their normal forms agree.  [Xind] and [Xconstruct] need it for their two
+      telescopes.
+
+    - Argument WALKS.  [Xind], [Xconstruct], [Xproj] and [Xcase] compare two
+      [nj_args] walks over telescopes instantiated by their own arguments, so
+      the right side's derivations have to be moved to the left side's types.
+      [DeepNormalRetype] does that at each position, given the conversion
+      between the two types, which the walk's own premises supply. *)
 
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
@@ -4304,18 +4342,69 @@ Proof.
     |exact ha|exact hb].
 Qed.
 
+(** * Reading a comparison at another type
+
+    [cumul_Cumul] is the one case that is not a congruence: it moves a
+    comparison from [A] to a convertible [B], so what it needs is that the
+    normal forms the two sides have at [B] are the ones they have at [A].
+    That holds as soon as a term's deep normal form does not depend on WHICH
+    of two convertible types it is read at, which is the statement below.
+
+    It is the type-change half of what the binding congruences meet as
+    [DeepTypeVassMove]: there the CONTEXT a judgement is read in changes,
+    here the TYPE does.  Both are stated rather than proved, for the same
+    reason: a derivation at one type is rebuilt at the other by following the
+    two type reductions to their weak-head forms, and at a product that walk
+    goes under a binder, which is where the context change appears.  So the
+    two statements meet, and neither is weaker than the congruence it
+    serves. *)
+Definition DeepNormalRetype : Type :=
+  forall Γ t A B r n m nA nB s s',
+    cumulSpec0 typing Σ Γ Conv A B (tSort r) ->
+    deep_normal Σ Γ t n A nA s ->
+    deep_normal Σ Γ t m B nB s' ->
+    normal_form_eqb Σ n m = true.
+
+(** The [cumul_Cumul] case.  Both sides are normalized afresh at the OLD type,
+    where the rule's own induction hypothesis compares them, and each is
+    carried to the new type by the statement above.  The type-level hypothesis
+    the case also carries is not needed: the rule hands over the conversion
+    between the two types outright, which is what the retyping reads. *)
+Lemma rule_Cumul (hretype : DeepNormalRetype) :
+  forall Γ t u A B s,
+    cumulSpec0 typing Σ Γ Conv t u A -> ComparisonCompleteAt Γ t u A ->
+    typing Σ Γ B (tSort s) ->
+    cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
+    ComparisonCompleteAt Γ A B (tSort s) ->
+    ComparisonCompleteAt Γ t u B.
+Proof.
+  intros Γ t u A B s hc ih hB hAB _ n m nB mB S S' ht hu.
+  destruct (cumul_typing wfΣ Γ Conv t u A hc) as [htA huA].
+  destruct (cumul_typing wfΣ Γ Conv A B (tSort s) hAB) as [hAs _].
+  destruct (@deep_type_normalization_in cf Σ hNorm Γ t A s htA hAs)
+    as [nA [n0 hn0]].
+  destruct (@deep_type_normalization_in cf Σ hNorm Γ u A s huA hAs)
+    as [mA [m0 hm0]].
+  exact (normal_form_eqb_trans _ _ _ _
+    (normal_form_eqb_sym _ _ _ (hretype Γ t A B s n0 n nA nB s S hAB hn0 ht))
+    (normal_form_eqb_trans _ _ _ _ (ih _ _ _ _ _ _ hn0 hm0)
+      (hretype Γ u A B s m0 m mA mB s S' hAB hm0 hu))).
+Qed.
+
 (** * The induction
 
-    Fifteen of the twenty-eight cases are the lemmas above.  The other thirteen
+    Sixteen of the twenty-eight cases are the lemmas above.  The other twelve
     are the parameters, and their statements are the ones [convSpec0_ind_all]
     prescribes, read off the application rather than restated here, so that
     what is outstanding cannot drift from what the induction needs. *)
 Definition comparison_complete_all (hmove : DeepTypeVassMove)
-    Xcumul Xind Xconstruct Xconst Xapp Xlambda Xletin Xcase Xproj
+    (hretype : DeepNormalRetype)
+    Xind Xconstruct Xconst Xapp Xlambda Xletin Xcase Xproj
     Xfix Xcofix Xetafun Xetarecord :=
   convSpec0_ind_all typing Σ ComparisonCompleteAt
-    rule_Trans rule_Sym rule_Refl Xcumul Xind Xconstruct rule_Sort Xconst
-    Xapp Xlambda (rule_Prod hmove) Xletin Xcase Xproj Xfix Xcofix
+    rule_Trans rule_Sym rule_Refl (rule_Cumul hretype) Xind Xconstruct
+    rule_Sort Xconst Xapp Xlambda (rule_Prod hmove) Xletin Xcase Xproj
+    Xfix Xcofix
     rule_beta rule_zeta rule_rel rule_iota_rel rule_iota_irrel rule_fix
     rule_cofix_proj rule_delta rule_proj rule_PI
     Xetafun Xetarecord.

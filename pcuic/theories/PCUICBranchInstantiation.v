@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICTyping PCUICCumulativitySpec
   PCUICContextSubst PCUICSubslet PCUICCtxInst PCUICGlobalEnv PCUICWeakeningEnvTyp
   PCUICUnivSubstitutionConv PCUICSubstitution PCUICRenameTyp PCUICSigmaCalculus
-  PCUICCaseInstantiation PCUICAnnotatedBeta PCUICAnnotatedSpine PCUICEndpointTyping.
+  PCUICCaseInstantiation PCUICAnnotatedBeta PCUICAnnotatedSpine PCUICConversionBoundary.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -204,7 +204,7 @@ Proof using wfΣ.
   exact cu.
 Qed.
 
-Lemma iota_rel_endpoints {Γ ci md id cd k u args p ps brs br indices} :
+Lemma iota_rel_conv_boundary {Γ ci md id cd k u args p ps brs br indices} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let ptm := case_motive predctx p in
   declared_inductive Σ ci.(ci_ind) md id ->
@@ -220,7 +220,7 @@ Lemma iota_rel_endpoints {Γ ci md id cd k u args p ps brs br indices} :
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id ptm brs ->
   Σ ;;; Γ |- case_type predctx p indices (tConstruct ci.(ci_ind) k u args) : tSort ps ->
   nth_error brs k = Some br ->
-  ept (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
+  conv_boundary (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (iota_red ci.(ci_npar) p args br)
     (case_type predctx p indices (tConstruct ci.(ci_ind) k u args)).
 Proof using wfΣ.

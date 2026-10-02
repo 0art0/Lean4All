@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases
   PCUICSubslet PCUICSubstitution PCUICCtxInst PCUICSubstCongr
   PCUICAnnotatedProjection PCUICAnnotatedSmash PCUICFixTyping
   PCUICBranchInstantiation PCUICIrrelevantIota PCUICAnnotatedSpine PCUICAnnotatedCumulTyping
-  PCUICAnnotatedTypingUnique PCUICConversionChain PCUICEndpointTyping.
+  PCUICAnnotatedTypingUnique PCUICConversionChain PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalSound PCUICComputationalNormalSound.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -55,7 +55,7 @@ Proof.
   { destruct hs; assumption. }
   pose proof (constructor_telescope_at_compared_instance wfΣ hd hc hv hu) as hargs.
   pose proof (case_type_sorting hdi hp hs hc) as hsort.
-  pose proof (iota_rel_endpoints hdi hu hc (proj2 hd) hargs enode hp hs hb hsort hbr)
+  pose proof (iota_rel_conv_boundary hdi hu hc (proj2 hd) hargs enode hp hs hb hsort hbr)
     as [hsource hred].
   eapply typing_along_cumul_path; [|exact hred].
   exact (typing_unique_path wfΣ _ _ _ _ hsource ht).
@@ -79,7 +79,7 @@ Proof.
 Qed.
 
 (** All typing premises of irrelevant iota are recovered from the source
-    and endpoint typing of the guard comparison. The semantic guard is the
+    and from the conversion boundary of the guard comparison. The semantic guard is the
     obligation supplied by comparison soundness, not a reduct-typing premise. *)
 Theorem irrelevant_iota_reduct_typing_from_guard {cf : checker_flags}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p c brs T s}
@@ -104,7 +104,7 @@ Proof.
   { exact (f_equal (fun bs => nth_error bs 0) (PCUICDeepNormal.ic_one_branch d)). }
   pose proof (case_type_sorting hd hp hs hc) as hsort.
   pose proof (cumul_typing wfΣ _ _ _ _ _ hguard).1 as hguard_sort.
-  pose proof (iota_irrel_endpoints hd (PCUICDeepNormal.ic_relevance d)
+  pose proof (iota_irrel_conv_boundary hd (PCUICDeepNormal.ic_relevance d)
     (PCUICDeepNormal.ic_elimination d) hc hp hs hb hsort hcd hbr
     hguard_sort hguard) as [hsource hred].
   eapply typing_along_cumul_path;

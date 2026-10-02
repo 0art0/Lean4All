@@ -5,12 +5,12 @@
    [proof-commentary.md#pcuicsubstcongr].
 
    The import list is the ported prefix and nothing beyond it: this file is the
-   last of the block the direct endpoint typing of [PCUICEndpointTyping.v]
+   last of the block the direct conversion boundary of [PCUICConversionBoundary.v]
    needs, so it may not reach past itself.  In particular it no longer uses
-   validity, which the [tLetIn] case used to call: the body's type is an
+   the typing boundary, which the [tLetIn] case used to call: the body's type is an
    annotation the node carries, so [type_LetIn] sorts it and the induction
    hypothesis for that premise is what the [cumul_LetIn] comparison wants,
-   where validity would only have given the sorting. *)
+   where the typing boundary would only have given the sorting. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
@@ -478,7 +478,7 @@ Proof using All.
     + exact hconvA.
     + exact (ihB _ _ _ _ _ (conv_subst_Up h (lt_fst X) hA hconvA)).
 
-  (* T4. type_Lambda.  [cumul_Lambda] sorts the codomain, which validity
+  (* T4. type_Lambda.  [cumul_Lambda] sorts the codomain, which the typing boundary
      supplies; the sort of the domain is read off the judgement. *)
   - intros Γ na A t B sA sB X hB ihB ht iht Γ' Δ Δ' σ σ' h.
     destruct X as [_ (s0 & hA & e0 & rA)]. cbn in hA, e0. subst s0.

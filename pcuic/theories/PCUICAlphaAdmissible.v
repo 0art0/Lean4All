@@ -37,7 +37,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICUnivSubst PCUICEquality PCUICCases PCUICCumulativitySpec PCUICTyping
   PCUICGlobalEnv PCUICWfUniverses PCUICContextConversionTyp PCUICWeakeningTyp
   PCUICClosed PCUICOnFreeVars PCUICClosedConv PCUICClosedTyp
-  PCUICEndpointTyping PCUICCtxInst PCUICAnnotatedValidity
+  PCUICConversionBoundary PCUICCtxInst PCUICAnnotatedTypingBoundary
   PCUICConversionChain PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique.
 
 Set Default Goal Selector "!".
@@ -48,8 +48,8 @@ Implicit Types (cf : checker_flags).
 Section AlphaAdmissible.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** A conversion may be read at ANY type of its left endpoint: endpoint typing
-    types that endpoint at the conversion's own type, and uniqueness of typing
+(** A conversion may be read at ANY type of its left endpoint: the conversion
+    boundary types that endpoint at the conversion's own type, and uniqueness of typing
     connects the two types by a path of cumulativity steps. *)
 Lemma conv_retarget {Γ pb t u A B} :
   cumulSpec0 typing Σ Γ pb t u A ->
@@ -67,7 +67,7 @@ Qed.
     stated at the LEFT one's.  That is what the cases need: a congruence
     compares two annotations, and each side's annotation is sorted by ITS own
     derivation, at a sort no comparison relates to the other's.  Reading the
-    right endpoint at the left type is then a CONSEQUENCE, by endpoint typing,
+    right endpoint at the left type is then a CONSEQUENCE, by the conversion boundary,
     rather than a hypothesis the induction has to be handed. *)
 Definition alpha_ih (t u : term) :=
   forall Γ pb A B, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B ->
@@ -209,7 +209,7 @@ Qed.
     A congruence states its premises at the LEFT node's annotations and in the
     context the left binder builds, while the right endpoint's typing arrives
     at the right node's own.  The two are related by the comparisons the
-    congruence carries, so the endpoint-typing helpers move a judgement from
+    congruence carries, so the conversion-boundary helpers move a judgement from
     one to the other; they are applied here with the two sides SWAPPED, which
     is why each of their premises is read symmetrically. *)
 
@@ -222,12 +222,12 @@ Lemma alpha_vass_cc {Γ} {na na' : aname} {sA sA' A A'} :
   × wf_local Σ (Γ ,, vass na sA A).
 Proof using wfΣ.
   intros eqna es hj hj' cA.
-  pose proof (hA := ept_vass_typ hj).
-  pose proof (hA' := ept_vass_typ hj').
+  pose proof (hA := conv_boundary_vass_typ hj).
+  pose proof (hA' := conv_boundary_vass_typ hj').
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (ws := typing_wf_sort wfΣ hA).
   pose proof (ws' := typing_wf_sort wfΣ hA').
-  eapply ept_dom_cc_sort.
+  eapply conv_boundary_dom_cc_sort.
   - now symmetry.
   - now apply compare_sort_sym'.
   - exact ws.
@@ -273,7 +273,7 @@ Proof using wfΣ.
   pose proof (ws' := typing_wf_sort wfΣ hB').
   (* the right declaration's type, read at the sort the LEFT one records *)
   pose proof (hB'l := typing_sort_move ws' ws (compare_sort_sym' es) wfΓ hB').
-  eapply ept_vdef_cc.
+  eapply conv_boundary_vdef_cc.
   - now symmetry.
   - now apply compare_sort_sym'.
   - exact ws.
@@ -404,8 +404,8 @@ Proof using wfΣ.
   eapply conv_retarget; [|exact hl].
   eapply cumul_Sort.
   - exact (typing_wf_local hl).
-  - exact (ept_Sort_wf hl).
-  - exact (ept_Sort_wf hr).
+  - exact (conv_boundary_Sort_wf hl).
+  - exact (conv_boundary_Sort_wf hr).
   - exact es.
 Qed.
 
@@ -449,8 +449,8 @@ Proof using wfΣ.
   intros eqna esA esB ihA ihB hl hr.
   destruct (inversion_tProd hl) as [hj hB].
   destruct (inversion_tProd hr) as [hj' hB'].
-  pose proof (hA := ept_vass_typ hj).
-  pose proof (hA' := ept_vass_typ hj').
+  pose proof (hA := conv_boundary_vass_typ hj).
+  pose proof (hA' := conv_boundary_vass_typ hj').
   pose proof (cA := ihA Γ Conv (tSort sA) (tSort sA') hA hA').
   pose proof (cB := ihB (Γ ,, vass na sA A) pb (tSort sB) (tSort sB') hB
     (alpha_vass_typ eqna esA hj hj' cA hB')).
@@ -474,8 +474,8 @@ Proof using wfΣ.
   intros eqna esA esB ihA ihB iht hl hr.
   destruct (inversion_tLambda hl) as (hj & hB & ht).
   destruct (inversion_tLambda hr) as (hj' & hB' & ht').
-  pose proof (hA := ept_vass_typ hj).
-  pose proof (hA' := ept_vass_typ hj').
+  pose proof (hA := conv_boundary_vass_typ hj).
+  pose proof (hA' := conv_boundary_vass_typ hj').
   pose proof (cA := ihA Γ Conv (tSort sA) (tSort sA') hA hA').
   pose proof (cB := ihB (Γ ,, vass na sA A) Conv (tSort sB) (tSort sB') hB
     (alpha_vass_typ eqna esA hj hj' cA hB')).
@@ -505,8 +505,8 @@ Proof using wfΣ.
   intros eqna esA esB ihA ihB ihf iha hl hr.
   destruct (inversion_tApp hl) as (hj & hB & hf & ha).
   destruct (inversion_tApp hr) as (hj' & hB' & hf' & ha').
-  pose proof (hA := ept_vass_typ hj).
-  pose proof (hA' := ept_vass_typ hj').
+  pose proof (hA := conv_boundary_vass_typ hj).
+  pose proof (hA' := conv_boundary_vass_typ hj').
   pose proof (cA := ihA Γ Conv (tSort sA) (tSort sA') hA hA').
   pose proof (cB := ihB (Γ ,, vass na sA A) Conv (tSort sB) (tSort sB') hB
     (alpha_vass_typ eqna esA hj hj' cA hB')).

@@ -3,7 +3,7 @@
     mutually recursive definitions into the typed body, then carry the
     typing through its application spine. This proof uses only environment
     well-formedness and substitution; it needs neither normalization nor
-    conversion endpoint typing. The reduction guard governs when a fixpoint
+    the conversion boundary. The reduction guard governs when a fixpoint
     may unfold, but is unnecessary for typing its unfolded body. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.

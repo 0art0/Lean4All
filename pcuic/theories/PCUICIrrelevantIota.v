@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICSubstitution
   PCUICContextSubst PCUICSubslet PCUICRenameTyp PCUICContextConversionTyp
   PCUICCtxInst PCUICCaseInstantiation PCUICAnnotatedSpine PCUICAnnotatedBeta
-  PCUICBranchInstantiation PCUICEndpointTyping PCUICIrrelevantFields PCUICProofSubstitution
+  PCUICBranchInstantiation PCUICConversionBoundary PCUICIrrelevantFields PCUICProofSubstitution
   PCUICClosedTyp PCUICWfUniverses.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -254,7 +254,7 @@ Proof using All.
 Qed.
 
 End GeneratedMatches.
-Lemma iota_irrel_endpoints {Γ ci md id cd indices c p ps brs br s} :
+Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let ptm := case_motive predctx p in
   let cbty := case_branch_type ci.(ci_ind) md id p br ptm 0 cd in
@@ -273,7 +273,7 @@ Lemma iota_irrel_endpoints {Γ ci md id cd indices c p ps brs br s} :
   let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
   let projs := make_projections ci_br c p.(pparams) p.(pindices) p.(puinst)
     p.(pcontext) (cstr_branch_context ci.(ci_ind) md cd) cbty.1 cbty.1 in
-  ept (Σ := Σ) Γ (tCase ci p c brs) (iota_red 0 p (List.rev projs) br)
+  conv_boundary (Σ := Σ) Γ (tCase ci p c brs) (iota_red 0 p (List.rev projs) br)
     (case_type predctx p indices c).
 Proof using wfΣ.
   intros predctx ptm cbty hd hr hel hc hp hside hbranches hcase hcd hbr hguardsort hguard ci_br projs.

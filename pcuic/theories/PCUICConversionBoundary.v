@@ -1,15 +1,15 @@
 (* Distributed under the terms of the MIT license. *)
-(** Endpoint typing for the rules of [cumulSpec0].
+(** Conversion boundary for the rules of [cumulSpec0].
 
-    Each lemma reconstructs both endpoint typings from the rule's premises and
-    the endpoint typings of its recursive comparisons. The proofs use context
+    Each lemma reconstructs the conversion boundary from the rule's premises and
+    from the boundaries of its recursive comparisons. The proofs use context
     conversion, substitution, substitution congruence, and universe substitution;
     they introduce no normalization or injectivity assumptions.
 
     Proved cases: structural rules, proof irrelevance, eta, sorts, constants,
     saturated inductives and constructors, application, products, lambdas, lets, fixpoint and
-    cofixpoint congruence, beta, zeta, local and global unfolding, fixpoint
-    unfolding, and cofixpoint unfolding under a case.
+    cofixpoint congruence, beta, zeta, local and global unfolding, and fixpoint
+    unfolding.
 
     [Typing/PCUICUnivInstanceCongr] supplies the congruence that relates one
     term at two equal universe instances, including stored sort annotations.
@@ -90,12 +90,12 @@ Lemma compare_sort_relevance {cf} {Σ : global_env_ext} {s s'} :
   compare_sort Σ Conv s s' -> relevance_of_sort s = relevance_of_sort s'.
 Proof. intro h. eapply leq_relevance_eq. now apply eq_leq_sort. Qed.
 
-Section EndpointTyping.
+Section ConversionBoundary.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 (** The binder's judgement at a sort equal to the one it records: the domain
     is retyped and the relevance is unchanged. *)
-Lemma ept_vass_sort {Γ} {na na' : aname} {s s' A A'} :
+Lemma conv_boundary_vass_sort {Γ} {na na' : aname} {s s' A A'} :
   eq_binder_annot na na' -> compare_sort Σ Conv s s' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s' ->
@@ -107,26 +107,26 @@ Proof using Type.
   rw -(compare_sort_relevance eqs). exact hrel.
 Qed.
 
-Definition ept Γ t u A := (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
+Definition conv_boundary Γ t u A := (Σ ;;; Γ |- t : A) × (Σ ;;; Γ |- u : A).
 
 (* ========================================================================= *)
 (** ** The structural rules                                                  *)
 (* ========================================================================= *)
 
-Lemma ept_Trans {Γ t u v A} : ept Γ t u A -> ept Γ u v A -> ept Γ t v A.
+Lemma conv_boundary_Trans {Γ t u v A} : conv_boundary Γ t u A -> conv_boundary Γ u v A -> conv_boundary Γ t v A.
 Proof using Type. intros [ht _] [_ hv]. exact (ht, hv). Qed.
 
-Lemma ept_Sym {Γ t u A} : ept Γ t u A -> ept Γ u t A.
+Lemma conv_boundary_Sym {Γ t u A} : conv_boundary Γ t u A -> conv_boundary Γ u t A.
 Proof using Type. intros [ht hu]. exact (hu, ht). Qed.
 
-Lemma ept_Refl {Γ t A} : Σ ;;; Γ |- t : A -> ept Γ t t A.
+Lemma conv_boundary_Refl {Γ t A} : Σ ;;; Γ |- t : A -> conv_boundary Γ t t A.
 Proof using Type. intro h. exact (h, h). Qed.
 
-Lemma ept_Cumul {Γ t u A B s} :
-  ept Γ t u A ->
+Lemma conv_boundary_Cumul {Γ t u A B s} :
+  conv_boundary Γ t u A ->
   Σ ;;; Γ |- B : tSort s ->
   cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
-  ept Γ t u B.
+  conv_boundary Γ t u B.
 Proof using Type.
   intros [ht hu] hB hAB.
   split; (eapply type_Cumul; [eassumption|exact hB|exact hAB]).
@@ -140,20 +140,20 @@ Qed.
 (*  what the criterion for the annotation was meant to achieve.               *)
 (* ========================================================================= *)
 
-Lemma ept_PI {Γ t u A} :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A -> ept Γ t u A.
+Lemma conv_boundary_PI {Γ t u A} :
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A -> conv_boundary Γ t u A.
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
-Lemma ept_η_fun {Γ na t u A B sA sB} :
+Lemma conv_boundary_η_fun {Γ na t u A B sA sB} :
   Σ ;;; Γ |- t : tProd na sA sB A B ->
   Σ ;;; Γ |- u : tProd na sA sB A B ->
-  ept Γ t u (tProd na sA sB A B).
+  conv_boundary Γ t u (tProd na sA sB A B).
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
-Lemma ept_η_record {Γ t u ind univ args} :
+Lemma conv_boundary_η_record {Γ t u ind univ args} :
   Σ ;;; Γ |- t : tInd ind univ args ->
   Σ ;;; Γ |- u : tInd ind univ args ->
-  ept Γ t u (tInd ind univ args).
+  conv_boundary Γ t u (tInd ind univ args).
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
 (* ========================================================================= *)
@@ -164,10 +164,10 @@ Proof using Type. intros ht hu. exact (ht, hu). Qed.
 (*  gives it at [tSort (Sort.super s)].                                      *)
 (* ========================================================================= *)
 
-Lemma ept_Sort {Γ s s'} :
+Lemma conv_boundary_Sort {Γ s s'} :
   wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' ->
   compare_sort Σ Conv s s' ->
-  ept Γ (tSort s) (tSort s') (tSort (Sort.super s')).
+  conv_boundary Γ (tSort s) (tSort s') (tSort (Sort.super s')).
 Proof using Type.
   intros hΓ hs hs' hss'.
   split; [|now apply type_Sort].
@@ -222,23 +222,23 @@ Proof using Type. intros hΓ hnth. now eapply type_Rel. Qed.
 (*  proved below using recursive substitution and universe substitution.      *)
 (* ------------------------------------------------------------------------- *)
 
-Lemma ept_beta {Γ na A t a B sA sB} :
+Lemma conv_boundary_beta {Γ na A t a B sA sB} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
   Σ ;;; Γ ,, vass na sA A |- t : B ->
   Σ ;;; Γ |- a : A ->
-  ept Γ (tApp na sA sB A B (tLambda na sA sB A B t) a) (t {0 := a}) (B {0 := a}).
+  conv_boundary Γ (tApp na sA sB A B (tLambda na sA sB A B t) a) (t {0 := a}) (B {0 := a}).
 Proof using wfΣ.
   intros hj hB ht ha.
   split; [now eapply typing_beta_redex|].
   exact (substitution0 (wfΣ := wfΣ) ht ha).
 Qed.
 
-Lemma ept_zeta {Γ na A t a B sA sB} :
+Lemma conv_boundary_zeta {Γ na A t a B sA sB} :
   lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
   Σ ;;; Γ ,, vdef na sA a A |- t : B ->
   Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
-  ept Γ (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a}).
+  conv_boundary Γ (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a}).
 Proof using wfΣ.
   intros hj ht hB.
   split; [now eapply typing_zeta_redex|].
@@ -250,11 +250,11 @@ Qed.
     and everything in front of it.  [wf_local] types a declaration at the sort
     it records, and weakening keeps that sort, so the lifted body is typed at
     the lifted type with no inversion. *)
-Lemma ept_rel {Γ i body decl} :
+Lemma conv_boundary_rel {Γ i body decl} :
   wf_local Σ Γ ->
   nth_error Γ i = Some decl ->
   decl.(decl_body) = Some body ->
-  ept Γ (tRel i) (lift0 (S i) body) (lift0 (S i) decl.(decl_type)).
+  conv_boundary Γ (tRel i) (lift0 (S i) body) (lift0 (S i) decl.(decl_type)).
 Proof using wfΣ.
   intros hΓ hnth hbody.
   split; [now eapply typing_rel_redex|].
@@ -265,10 +265,10 @@ Qed.
 
 (** Unfolding substitutes the mutually recursive definitions into the body;
     [PCUICFixTyping] also transports this typing through the annotated spine. *)
-Lemma ept_fix {Γ mfix idx args narg fn T} :
+Lemma conv_boundary_fix {Γ mfix idx args narg fn T} :
   Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
   unfold_fix mfix idx = Some (narg, fn) ->
-  ept Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T.
+  conv_boundary Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T.
 Proof using wfΣ.
   intros ht hu. split; [exact ht|].
   exact (unfold_fix_apps_typing ht hu).
@@ -276,7 +276,7 @@ Qed.
 
 (** A constant's typing supplies the consistency of its instance, even when
     the last rule in its typing derivation is a change of type. *)
-Lemma ept_Const_consistent {Γ c u T} :
+Lemma conv_boundary_Const_consistent {Γ c u T} :
   Σ ;;; Γ |- tConst c u : T ->
   ∑ decl, declared_constant Σ c decl
     × consistent_instance_ext Σ decl.(cst_universes) u.
@@ -286,15 +286,15 @@ Proof using Type.
   - exact IHh1.
 Qed.
 
-Lemma ept_delta {Γ c decl body u} :
+Lemma conv_boundary_delta {Γ c decl body u} :
   declared_constant Σ c decl ->
   Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
   decl.(cst_body) = Some body ->
-  ept Γ (tConst c u) body@[u] decl.(cst_type)@[u].
+  conv_boundary Γ (tConst c u) body@[u] decl.(cst_type)@[u].
 Proof using wfΣ.
   intros hd ht hb. split; [exact ht|].
   pose proof (ond := on_declared_constant wfΣ hd).
-  destruct (ept_Const_consistent ht) as [decl' [hd' cu]].
+  destruct (conv_boundary_Const_consistent ht) as [decl' [hd' cu]].
   unshelve eapply declared_constant_to_gen in hd; tea.
   unshelve eapply declared_constant_to_gen in hd'; tea.
   assert (heq : decl = decl') by (eapply declared_constant_inj; eassumption).
@@ -309,7 +309,7 @@ Qed.
 (** Universe instances of a declared type are independently sorted in the
     ambient context. Syntactic congruence then compares every annotation of
     these types, after moving the right sort to the left sort. *)
-Lemma ept_decl_sorting {Γ t s c decl u} :
+Lemma conv_boundary_decl_sorting {Γ t s c decl u} :
   wf_local Σ Γ ->
   lookup_env Σ.1 c = Some decl ->
   (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
@@ -321,7 +321,7 @@ Proof using wfΣ.
   exact (typing_subst_instance_decl Σ [] t (tSort s) c decl u wfΣ hd ht hu).
 Qed.
 
-Lemma ept_decl_type_conv {Γ t s c decl u u'} :
+Lemma conv_boundary_decl_type_conv {Γ t s c decl u u'} :
   wf_local Σ Γ ->
   lookup_env Σ.1 c = Some decl ->
   (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
@@ -331,8 +331,8 @@ Lemma ept_decl_type_conv {Γ t s c decl u u'} :
   cumulSpec0 typing Σ Γ Conv t@[u'] t@[u] (tSort s@[u]).
 Proof using wfΣ.
   intros hw hd ht hu hu' hc.
-  pose proof (hleft := ept_decl_sorting hw hd ht hu).
-  pose proof (hright := ept_decl_sorting hw hd ht hu').
+  pose proof (hleft := conv_boundary_decl_sorting hw hd ht hu).
+  pose proof (hright := conv_boundary_decl_sorting hw hd ht hu').
   pose proof (ws := typing_wf_sort wfΣ hleft).
   pose proof (ws' := typing_wf_sort wfΣ hright).
   assert (cs : compare_sort Σ Conv s@[u'] s@[u]).
@@ -347,13 +347,13 @@ Proof using wfΣ.
   - now apply cumul_Sort.
 Qed.
 
-Lemma ept_Const {Γ c decl u u'} :
+Lemma conv_boundary_Const {Γ c decl u u'} :
   wf_local Σ Γ ->
   declared_constant Σ c decl ->
   consistent_instance_ext Σ decl.(cst_universes) u ->
   consistent_instance_ext Σ decl.(cst_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  ept Γ (tConst c u) (tConst c u') decl.(cst_type)@[u].
+  conv_boundary Γ (tConst c u) (tConst c u') decl.(cst_type)@[u].
 Proof using wfΣ.
   intros hw hd hu hu' hc. split; [now eapply type_Const|].
   destruct (on_declared_constant wfΣ hd) as (_ & s & hs & _).
@@ -362,14 +362,14 @@ Proof using wfΣ.
   { unshelve eapply declared_constant_to_gen in hd; tea. }
   eapply type_Cumul.
   - now eapply type_Const.
-  - exact (ept_decl_sorting hw hl hs hu).
-  - exact (ept_decl_type_conv hw hl hs hu hu' hc).
+  - exact (conv_boundary_decl_sorting hw hl hs hu).
+  - exact (conv_boundary_decl_type_conv hw hl hs hu hu' hc).
 Qed.
 
-Lemma ept_Sort_wf {Γ s T} : Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
+Lemma conv_boundary_Sort_wf {Γ s T} : Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
-Lemma ept_ind_telescope {Γ i mdecl idecl u} :
+Lemma conv_boundary_ind_telescope {Γ i mdecl idecl u} :
   wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   wf_local Σ (Γ ,,, ind_telescope mdecl idecl u) × wf_sort Σ idecl.(ind_sort)@[u].
@@ -389,14 +389,14 @@ Proof using wfΣ.
   - unfold ind_telescope. change (wf_local Σ (Γ ,,, map (subst_instance u) (ind_params mdecl ,,, ind_indices idecl))).
     rw /app_context map_app.
     exact (PCUICWeakeningTyp.weaken_wf_local Γ hw hctx).
-  - exact (ept_Sort_wf hsort).
+  - exact (conv_boundary_Sort_wf hsort).
 Qed.
 
 (** The declared telescopes, at the declaration's OWN universes.  This is
-    [ept_ind_telescope] and [ept_cstr_telescope] with the instantiation step
+    [conv_boundary_ind_telescope] and [conv_boundary_cstr_telescope] with the instantiation step
     dropped: it is what the universe instance congruence asks for, since a
     declaration's terms are typed there and nowhere else. *)
-Lemma ept_ind_telescope_decl {i mdecl idecl} :
+Lemma conv_boundary_ind_telescope_decl {i mdecl idecl} :
   declared_inductive Σ i mdecl idecl ->
   wf_local (Σ.1, mdecl.(ind_universes))
     (mdecl.(ind_params) ,,, idecl.(ind_indices)).
@@ -410,7 +410,7 @@ Proof using wfΣ.
   exact (it_mkProd_or_LetIn_wf_local _ _ _ _ _ hidx).
 Qed.
 
-Lemma ept_cstr_telescope_decl {i k md id cd} :
+Lemma conv_boundary_cstr_telescope_decl {i k md id cd} :
   declared_constructor Σ (i,k) md id cd ->
   wf_local (Σ.1, md.(ind_universes)) (md.(ind_params) ,,, cd.(cstr_args)).
 Proof using wfΣ.
@@ -428,7 +428,7 @@ Proof using wfΣ.
   exact (it_mkProd_or_LetIn_wf_local _ _ _ _ _ hargs).
 Qed.
 
-Lemma ept_ind_lookup {i mdecl idecl} :
+Lemma conv_boundary_ind_lookup {i mdecl idecl} :
   declared_inductive Σ i mdecl idecl ->
   lookup_env Σ.1 i.(inductive_mind) = Some (InductiveDecl mdecl).
 Proof using wfΣ.
@@ -436,7 +436,7 @@ Proof using wfΣ.
   unshelve eapply declared_minductive_to_gen in hm; tea.
 Qed.
 
-Lemma ept_ind_exact {Γ i u args T md id} :
+Lemma conv_boundary_ind_exact {Γ i u args T md id} :
   declared_inductive Σ i md id -> Σ ;;; Γ |- tInd i u args : T ->
   Σ ;;; Γ |- tInd i u args : tSort id.(ind_sort)@[u].
 Proof using wfΣ.
@@ -451,11 +451,11 @@ Proof using wfΣ.
   - eauto.
 Qed.
 
-(** [ept_ind_exact] in the environment a DECLARATION is checked in.  Typing is
+(** [conv_boundary_ind_exact] in the environment a DECLARATION is checked in.  Typing is
     syntax directed, so a saturated [tInd] node is typed at its block's sort
     wherever it is typed at all, and declaredness reads [Σ.1] alone, which the
     two environments share. *)
-Lemma ept_ind_exact_decl {univs Γ i u args T md id} :
+Lemma conv_boundary_ind_exact_decl {univs Γ i u args T md id} :
   declared_inductive Σ i md id ->
   (Σ.1, univs) ;;; Γ |- tInd i u args : T ->
   (Σ.1, univs) ;;; Γ |- tInd i u args : tSort id.(ind_sort)@[u].
@@ -473,12 +473,12 @@ Proof using wfΣ.
 Qed.
 
 (** The constructor's conclusion at the block's OWN universes, which is
-    [ept_cstr_conclusion] with the instantiation step dropped, as
-    [ept_cstr_telescope_decl] is [ept_cstr_telescope].  The sort is the block's,
+    [conv_boundary_cstr_conclusion] with the instantiation step dropped, as
+    [conv_boundary_cstr_telescope_decl] is [conv_boundary_cstr_telescope].  The sort is the block's,
     read at the abstract instance the declared conclusion carries; instantiating
     it composes the two instance substitutions, which is
     [subst_instance_id_mdecl]'s business. *)
-Lemma ept_cstr_conclusion_decl {i k mdecl idecl cdecl} :
+Lemma conv_boundary_cstr_conclusion_decl {i k mdecl idecl cdecl} :
   declared_constructor Σ (i,k) mdecl idecl cdecl ->
   (Σ.1, mdecl.(ind_universes)) ;;; mdecl.(ind_params) ,,, cdecl.(cstr_args) |-
     cstr_concl i.(inductive_mind) mdecl i.(inductive_ind) cdecl
@@ -498,7 +498,7 @@ Proof using wfΣ.
   destruct (it_mkProd_or_LetIn_body _ _ _ _ _ hargs) as [T' hconcl].
   unfold cstr_concl in hconcl |- *.
   destruct i as [kn i]. cbn in hd, hconcl |- *.
-  eapply ept_ind_exact_decl; [exact (proj1 hd)|exact hconcl].
+  eapply conv_boundary_ind_exact_decl; [exact (proj1 hd)|exact hconcl].
 Qed.
 
 Lemma cstr_concl_subst {i md cd u args s} :
@@ -525,7 +525,7 @@ Qed.
 
 (** Constructor telescopes are checked in the temporary arity environment.
     Completion transports the declaration before universe instantiation. *)
-Lemma ept_cstr_conclusion {Γ i k mdecl idecl cdecl u} :
+Lemma conv_boundary_cstr_conclusion {Γ i k mdecl idecl cdecl u} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) mdecl idecl cdecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   Σ ;;; Γ ,,, cstr_telescope i mdecl cdecl u |-
@@ -553,25 +553,25 @@ Proof using wfΣ.
   change (subst_instance_instance u (abstract_ind_instance mdecl) = u) in hui.
   rw hui in hc. rw hui.
   destruct i as [kn i]. cbn in hd, hc |- *.
-  eapply ept_ind_exact; [exact (proj1 hd)|exact hc].
+  eapply conv_boundary_ind_exact; [exact (proj1 hd)|exact hc].
 Qed.
 
-Lemma ept_cstr_telescope {Γ i k md id cd u} :
+Lemma conv_boundary_cstr_telescope {Γ i k md id cd u} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   wf_local Σ (Γ ,,, cstr_telescope i md cd u).
 Proof using wfΣ.
-  intros hw hd hu. exact (typing_wf_local (ept_cstr_conclusion hw hd hu)).
+  intros hw hd hu. exact (typing_wf_local (conv_boundary_cstr_conclusion hw hd hu)).
 Qed.
 
-Lemma ept_cstr_type_sorting {Γ i k md id cd u args} :
+Lemma conv_boundary_cstr_type_sorting {Γ i k md id cd u args} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope i md cd u)) ->
   Σ ;;; Γ |- cstr_node_type i md cd u args : tSort id.(ind_sort)@[u].
 Proof using wfΣ.
   intros hw hd hu hc.
-  pose proof (hbody := ept_cstr_conclusion hw hd hu).
+  pose proof (hbody := conv_boundary_cstr_conclusion hw hd hu).
   pose proof (hs := ctx_inst_subslet (typing_wf_local hbody) hc).
   pose proof (ht := substitution (Δ := []) hs hbody).
   change (Σ ;;; Γ |- subst0 (ctx_inst_sub hc)
@@ -580,24 +580,24 @@ Proof using wfΣ.
   now rw (cstr_concl_subst hu (ctx_inst_context_subst hc)) in ht.
 Qed.
 
-Lemma ept_Ind {Γ i u u' args args' mdecl idecl} :
+Lemma conv_boundary_Ind {Γ i u u' args args' mdecl idecl} :
   wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
     (List.rev (ind_telescope mdecl idecl u)) ->
-  ept Γ (tInd i u args) (tInd i u' args') (tSort idecl.(ind_sort)@[u]).
+  conv_boundary Γ (tInd i u args) (tInd i u' args') (tSort idecl.(ind_sort)@[u]).
 Proof using wfΣ.
   intros hw hd hu hu' he hc.
-  destruct (ept_ind_telescope hw hd hu) as [hwu wsu].
-  destruct (ept_ind_telescope hw hd hu') as [hwu' wsu'].
+  destruct (conv_boundary_ind_telescope hw hd hu) as [hwu wsu].
+  destruct (conv_boundary_ind_telescope hw hd hu') as [hwu' wsu'].
   pose proof (hargs := cumul_ctx_inst_left hc).
   pose proof (hargs' := (cumul_ctx_inst_subslet hwu hc).1).
   assert (hargs'' : ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u'))).
   { unfold ind_telescope in hargs' |- *.
-    exact (ctx_inst_instances (ept_ind_lookup hd) hu hu' he hw
-             (ept_ind_telescope_decl hd) hargs'). }
+    exact (ctx_inst_instances (conv_boundary_ind_lookup hd) hu hu' he hw
+             (conv_boundary_ind_telescope_decl hd) hargs'). }
   split; [now eapply type_Ind|].
   eapply type_Cumul.
   - now eapply type_Ind.
@@ -606,22 +606,22 @@ Proof using wfΣ.
     apply (compare_sort_substu _ Conv). now symmetry.
 Qed.
 
-Lemma ept_Construct {Γ i k u u' args args' md id cd} :
+Lemma conv_boundary_Construct {Γ i k u u' args args' md id cd} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   consistent_instance_ext Σ md.(ind_universes) u' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
   cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
     (List.rev (cstr_telescope i md cd u)) ->
-  ept Γ (tConstruct i k u args) (tConstruct i k u' args')
+  conv_boundary Γ (tConstruct i k u args) (tConstruct i k u' args')
     (cstr_node_type i md cd u args).
 Proof using wfΣ.
   intros hw hd hu hu' he hc.
-  pose proof (hwu := ept_cstr_telescope hw hd hu).
+  pose proof (hwu := conv_boundary_cstr_telescope hw hd hu).
   pose proof (hl := cumul_ctx_inst_left hc).
   destruct (cumul_ctx_inst_subslet hwu hc) as [hr [s [s' [hcs [hcs' hss]]]]].
   (* the LEFT walk carried to the two argument lists at the left instance *)
-  pose proof (hbody := ept_cstr_conclusion hw hd hu).
+  pose proof (hbody := conv_boundary_cstr_conclusion hw hd hu).
   pose proof (hT := substitution (Δ := []) (conv_subslet2_left hss) hbody).
   pose proof (cT := typing_subst_congr_list2 hw hwu (cumul_ctx_pb_refl hwu) hss hbody).
   change (Σ ;;; Γ |- subst0 s (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u]
@@ -637,8 +637,8 @@ Proof using wfΣ.
   assert (hrΘ : ctx_inst (typing Σ) Γ args'
     (List.rev (subst_instance u (md.(ind_params) ,,, cd.(cstr_args))))).
   { unfold cstr_telescope in hr. rw -!subst_instance_app_ctx in hr. exact hr. }
-  destruct (conv_subslet2_instances_decl (ept_ind_lookup (proj1 hd)) hu hu' he hw
-              (ept_cstr_telescope_decl hd) (cumul_ctx_inst_refl_typed hrΘ))
+  destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup (proj1 hd)) hu hu' he hw
+              (conv_boundary_cstr_telescope_decl hd) (cumul_ctx_inst_refl_typed hrΘ))
     as [hr'Θ [ss [ss' [hcss [hcss' hsub2]]]]].
   rw subst_instance_app_ctx in hr'Θ.
   rw subst_instance_app_ctx in hcss.
@@ -648,8 +648,8 @@ Proof using wfΣ.
   change (context_subst (cstr_telescope i md cd u') args' ss') in hcss'.
   (* the declared conclusion, at the two instances, under those two
      substitutions: the universe instance congruence *)
-  pose proof (ce := subst_instance_conv_decl2 (ept_ind_lookup (proj1 hd))
-                      (ept_cstr_conclusion_decl hd) hu hu' he hw hsub2).
+  pose proof (ce := subst_instance_conv_decl2 (conv_boundary_ind_lookup (proj1 hd))
+                      (conv_boundary_cstr_conclusion_decl hd) hu hu' he hw hsub2).
   (* the declared sort is read at the abstract instance, so instantiating it
      composes the two instance substitutions *)
   assert (esort : (id.(ind_sort)@[abstract_ind_instance md])@[u] = id.(ind_sort)@[u]).
@@ -689,12 +689,12 @@ Qed.
 (*  at all.  The RIGHT endpoint needs three facts, and all three are now      *)
 (*  theorems of the block this file sits on top of:                           *)
 (*                                                                           *)
-(*    [ept_dom_conv]   context conversion for typing, which moves the         *)
+(*    [conv_boundary_dom_conv]   context conversion for typing, which moves the         *)
 (*                     codomain from the left domain to the right one         *)
 (*                     (Typing/PCUICContextConversionTyp.v)                   *)
 (*    [substitution0]  substitution for typing, which sorts the conclusion's  *)
 (*                     type (PCUICSubstitution.v)                            *)
-(*    [ept_subst0_cong] substitution congruence for [cumulSpec0], which       *)
+(*    [conv_boundary_subst0_cong] substitution congruence for [cumulSpec0], which       *)
 (*                     converts the right endpoint's own type to the          *)
 (*                     conclusion's (Typing/PCUICSubstCongr.v)                *)
 (* ========================================================================= *)
@@ -703,7 +703,7 @@ Qed.
     relevance agrees: [wf_local] now types a declaration at the sort it records,
     so the relevance travels with the judgement and [eq_binder_annot] is exactly
     what lets it move to the other name. *)
-Lemma ept_vass_conv {Γ} {na na' : aname} {s A A'} :
+Lemma conv_boundary_vass_conv {Γ} {na na' : aname} {s A A'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
@@ -715,7 +715,7 @@ Proof using Type.
 Qed.
 
 (** The domain's own typing, read off the binder's judgement. *)
-Lemma ept_vass_typ {Γ} {na : aname} {s A} :
+Lemma conv_boundary_vass_typ {Γ} {na : aname} {s A} :
   lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ;;; Γ |- A : tSort s.
 Proof using Type.
   intros [_ (s0 & hA & e & _)]. cbn in e. subst s0. exact hA.
@@ -724,7 +724,7 @@ Qed.
 (** The two contexts a binder congruence compares, related and well formed.
     [cumul_ctx] relates the SMALLER context to the larger one, so the domain's
     conversion is read right to left. *)
-Lemma ept_dom_cc {Γ} {na na' : aname} {s A A'} :
+Lemma conv_boundary_dom_cc {Γ} {na na' : aname} {s A A'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
@@ -733,17 +733,17 @@ Lemma ept_dom_cc {Γ} {na na' : aname} {s A A'} :
    × wf_local Σ (Γ ,, vass na' s A'))%type.
 Proof using wfΣ.
   intros eqna hj hA' cA.
-  pose proof (hA := ept_vass_typ hj).
+  pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (wfΓ := typing_wf_local hA).
   split.
   - constructor; [exact (cumul_ctx_pb_refl wfΓ)|].
     eapply all_decls_alpha_vass; [now symmetry|apply compare_sort_refl|].
     split; [|exact hA].
     eapply cumul_Sym. exact cA.
-  - apply (All_local_env_snoc wfΓ). exact (ept_vass_conv eqna hj hA').
+  - apply (All_local_env_snoc wfΓ). exact (conv_boundary_vass_conv eqna hj hA').
 Qed.
 
-Lemma ept_dom_conv {Γ} {na na' : aname} {s A A' t T} :
+Lemma conv_boundary_dom_conv {Γ} {na na' : aname} {s A A' t T} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
@@ -752,12 +752,12 @@ Lemma ept_dom_conv {Γ} {na na' : aname} {s A A' t T} :
   Σ ;;; Γ ,, vass na' s A' |- t : T.
 Proof using wfΣ.
   intros eqna hj hA' cA ht.
-  destruct (ept_dom_cc eqna hj hA' cA) as [hcc wf'].
+  destruct (conv_boundary_dom_cc eqna hj hA' cA) as [hcc wf'].
   exact (context_cumulativity_typing hcc wf' ht).
 Qed.
 
 (** The same, on a conversion rather than a typing. *)
-Lemma ept_dom_conv_cumul {Γ} {na na' : aname} {s A A' pb t u T} :
+Lemma conv_boundary_dom_conv_cumul {Γ} {na na' : aname} {s A A' pb t u T} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
@@ -766,7 +766,7 @@ Lemma ept_dom_conv_cumul {Γ} {na na' : aname} {s A A' pb t u T} :
   cumulSpec0 typing Σ (Γ ,, vass na' s A') pb t u T.
 Proof using wfΣ.
   intros eqna hj hA' cA ht.
-  destruct (ept_dom_cc eqna hj hA' cA) as [hcc wf'].
+  destruct (conv_boundary_dom_cc eqna hj hA' cA) as [hcc wf'].
   exact (context_cumulativity_cumulSpec0 hcc wf' ht).
 Qed.
 
@@ -775,7 +775,7 @@ Qed.
     is what a congruence that compares its stored sorts hands over.  The
     comparison is stated at the LEFT sort, so the right declaration's type is
     carried to the right sort before the pair is built. *)
-Lemma ept_dom_cc_sort {Γ} {na na' : aname} {s s' A A'} :
+Lemma conv_boundary_dom_cc_sort {Γ} {na na' : aname} {s s' A A'} :
   eq_binder_annot na na' -> compare_sort Σ Conv s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
@@ -784,7 +784,7 @@ Lemma ept_dom_cc_sort {Γ} {na na' : aname} {s s' A A'} :
    × wf_local Σ (Γ ,, vass na' s' A'))%type.
 Proof using wfΣ.
   intros eqna eqs ws' hj hA' cA.
-  pose proof (hA := ept_vass_typ hj).
+  pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (ws := typing_wf_sort wfΣ hA).
   split.
@@ -795,13 +795,13 @@ Proof using wfΣ.
       eapply cumul_Sym. exact cA.
     + exact (typing_sort_move ws ws' eqs wfΓ hA).
   - apply (All_local_env_snoc wfΓ).
-    exact (ept_vass_sort eqna eqs hj (typing_sort_move ws ws' eqs wfΓ hA')).
+    exact (conv_boundary_vass_sort eqna eqs hj (typing_sort_move ws ws' eqs wfΓ hA')).
 Qed.
 
 (** Substitution congruence at ONE hole, on both the term and its type: this is
     [conv_subst0] followed by substituting the codomain's own conversion along
     the right-hand argument. *)
-Lemma ept_subst0_cong {Γ} {na : aname} {s A B B' sB a a'} :
+Lemma conv_boundary_subst0_cong {Γ} {na : aname} {s A B B' sB a a'} :
   Σ ;;; Γ ,, vass na s A |- B : tSort sB ->
   cumulSpec0 typing Σ (Γ ,, vass na s A) Conv B B' (tSort sB) ->
   Σ ;;; Γ |- a : A -> Σ ;;; Γ |- a' : A ->
@@ -829,20 +829,20 @@ Qed.
       by [type_Prod] needs the binder's relevance, and [wf_local] stores a
       declaration's sort existentially, so it cannot be read back off the
       context.  The alternative would have been to sort the left product by
-      validity and invert it. *)
-  Lemma ept_App {Γ} {na na' : aname} {t t' u u' A A' B B' sA sA' sB sB'} :
+      the typing boundary and invert it. *)
+  Lemma conv_boundary_App {Γ} {na na' : aname} {t t' u u' A A' B B' sA sA' sB sB'} :
     eq_binder_annot na na' ->
     compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
     compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
     cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
-    ept Γ A A' (tSort sA) ->
+    conv_boundary Γ A A' (tSort sA) ->
     cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
-    ept (Γ ,, vass na sA A) B B' (tSort sB) ->
-    ept Γ t t' (tProd na sA sB A B) ->
+    conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
+    conv_boundary Γ t t' (tProd na sA sB A B) ->
     cumulSpec0 typing Σ Γ Conv u u' A ->
-    ept Γ u u' A ->
-    ept Γ (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u}).
+    conv_boundary Γ u u' A ->
+    conv_boundary Γ (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u}).
   Proof using wfΣ.
     intros eqna esA wsA' esB wsB' hj cA [hA hA'] cB [hB hB'] [ht ht'] cu [hu hu'].
     (* The left endpoint is [type_App] on the left halves, and nothing else. *)
@@ -853,8 +853,8 @@ Qed.
     (* [type_App] on the right node reads the RIGHT annotations, so each of its
        premises is first carried to the sort that node records. *)
     pose proof (hA'' := typing_sort_move wsA wsA' esA wfΓ hA').
-    pose proof (hj' := ept_vass_sort eqna esA hj hA'').
-    destruct (ept_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
+    pose proof (hj' := conv_boundary_vass_sort eqna esA hj hA'').
+    destruct (conv_boundary_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
     assert (hB'' : Σ ;;; Γ ,, vass na' sA' A' |- B' : tSort sB').
     { eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
       exact (context_cumulativity_typing hcc wfext' hB'). }
@@ -875,20 +875,20 @@ Qed.
     eapply type_Cumul.
     - eapply type_App; [exact hj'|exact hB''|exact ht''|exact hu''].
     - exact (substitution0 (wfΣ := wfΣ) hB hu).
-    - eapply cumul_Sym. exact (ept_subst0_cong hB cB hu hu' cu).
+    - eapply cumul_Sym. exact (conv_boundary_subst0_cong hB cB hu hu' cu).
   Qed.
 
 (** [cumul_Prod]'s two nodes share their sorts, so the conclusion's type is the
     same on both sides and nothing has to be moved afterwards. *)
-Lemma ept_Prod {Γ} {na na' : aname} {A A' B B' sA sA' sB sB'} :
+Lemma conv_boundary_Prod {Γ} {na na' : aname} {A A' B B' sA sA' sB sB'} :
   eq_binder_annot na na' ->
   compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
   compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
-  ept Γ A A' (tSort sA) ->
-  ept (Γ ,, vass na sA A) B B' (tSort sB) ->
-  ept Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B')
+  conv_boundary Γ A A' (tSort sA) ->
+  conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
+  conv_boundary Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B')
       (tSort (Sort.sort_of_product sA sB)).
 Proof using wfΣ.
   intros eqna esA wsA' esB wsB' hj cA [hA hA'] [hB hB'].
@@ -896,30 +896,30 @@ Proof using wfΣ.
   pose proof (wsA := typing_wf_sort wfΣ hA).
   pose proof (wsB := typing_wf_sort wfΣ hB).
   split; [now eapply type_Prod|].
-  destruct (ept_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
+  destruct (conv_boundary_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
   (* the right product is sorted at ITS annotations and then moved *)
   eapply typing_sort_move;
     [exact (wf_sort_product wsA' wsB')|exact (wf_sort_product wsA wsB)
     |now apply compare_sort_sym', compare_sort_product'|exact wfΓ|].
   eapply type_Prod.
-  - exact (ept_vass_sort eqna esA hj (typing_sort_move wsA wsA' esA wfΓ hA')).
+  - exact (conv_boundary_vass_sort eqna esA hj (typing_sort_move wsA wsA' esA wfΓ hA')).
   - eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
     exact (context_cumulativity_typing hcc wfext' hB').
 Qed.
 
 (** [cumul_Lambda] concludes at the LEFT node's product, so the right endpoint
     is typed at its own and moved by [cumul_Prod] on the same premises. *)
-Lemma ept_Lambda {Γ} {na na' : aname} {A A' B B' t t' sA sA' sB sB'} :
+Lemma conv_boundary_Lambda {Γ} {na na' : aname} {A A' B B' t t' sA sA' sB sB'} :
   eq_binder_annot na na' ->
   compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
   compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
-  ept Γ A A' (tSort sA) ->
+  conv_boundary Γ A A' (tSort sA) ->
   cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
-  ept (Γ ,, vass na sA A) B B' (tSort sB) ->
-  ept (Γ ,, vass na sA A) t t' B ->
-  ept Γ (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t')
+  conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
+  conv_boundary (Γ ,, vass na sA A) t t' B ->
+  conv_boundary Γ (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t')
       (tProd na sA sB A B).
 Proof using wfΣ.
   intros eqna esA wsA' esB wsB' hj cA [hA hA'] cB [hB hB'] [ht ht'].
@@ -927,8 +927,8 @@ Proof using wfΣ.
   pose proof (wsA := typing_wf_sort wfΣ hA).
   pose proof (wsB := typing_wf_sort wfΣ hB).
   split; [now eapply type_Lambda|].
-  destruct (ept_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
-  pose proof (hj' := ept_vass_sort eqna esA hj
+  destruct (conv_boundary_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
+  pose proof (hj' := conv_boundary_vass_sort eqna esA hj
                        (typing_sort_move wsA wsA' esA wfΓ hA')).
   assert (hB'' : Σ ;;; Γ ,, vass na' sA' A' |- B' : tSort sB').
   { eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
@@ -957,10 +957,10 @@ Qed.
 (*  what [conv_subslet2] and [typing_subst_congr_list2] relate.               *)
 (* ------------------------------------------------------------------------- *)
 
-(** The two [vdef] contexts a let congruence compares.  As at [ept_dom_cc] the
+(** The two [vdef] contexts a let congruence compares.  As at [conv_boundary_dom_cc] the
     conversions are read right to left, and the body's is carried to the LEFT
     declaration's type, which is the converted one. *)
-Lemma ept_vdef_cc {Γ} {na na' : aname} {s s' t t' A A'} :
+Lemma conv_boundary_vdef_cc {Γ} {na na' : aname} {s s' t t' A A'} :
   eq_binder_annot na na' -> compare_sort Σ Conv s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
   Σ ;;; Γ |- A' : tSort s -> Σ ;;; Γ |- t' : A ->
@@ -997,21 +997,21 @@ Proof using wfΣ.
     rw -(compare_sort_relevance eqs). exact hrel.
 Qed.
 
-Lemma ept_LetIn {Γ} {na na' : aname} {s s' s2 t t' A A' u u' B B'} :
+Lemma conv_boundary_LetIn {Γ} {na na' : aname} {s s' s2 t t' A A' u u' B B'} :
   eq_binder_annot na na' ->
   compare_sort Σ Conv s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
   cumulSpec0 typing Σ Γ Conv t t' A ->
-  ept Γ t t' A ->
+  conv_boundary Γ t t' A ->
   cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
-  ept Γ A A' (tSort s) ->
+  conv_boundary Γ A A' (tSort s) ->
   cumulSpec0 typing Σ (Γ ,, vdef na s t A) Conv B B' (tSort s2) ->
-  ept (Γ ,, vdef na s t A) B B' (tSort s2) ->
-  ept (Γ ,, vdef na s t A) u u' B ->
-  ept Γ (tLetIn na s t A u B) (tLetIn na' s' t' A' u' B') (B {0 := t}).
+  conv_boundary (Γ ,, vdef na s t A) B B' (tSort s2) ->
+  conv_boundary (Γ ,, vdef na s t A) u u' B ->
+  conv_boundary Γ (tLetIn na s t A u B) (tLetIn na' s' t' A' u' B') (B {0 := t}).
 Proof using wfΣ.
   intros eqna eqs ws' hj ct [ht ht'] cA [hA hA'] cB [hB hB'] [hu hu'].
-  destruct (ept_vdef_cc eqna eqs ws' hj hA' ht' cA ct) as [hcc wf'].
+  destruct (conv_boundary_vdef_cc eqna eqs ws' hj hA' ht' cA ct) as [hcc wf'].
   pose proof (ws := typing_wf_sort wfΣ hA).
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (wfext := typing_wf_local hB).
@@ -1063,7 +1063,7 @@ Qed.
 
 (** The declared type of one definition of a well formed mfixpoint, at the sort
     the definition records. *)
-Lemma ept_dtype_sorting {Γ mfix idx decl} :
+Lemma conv_boundary_dtype_sorting {Γ mfix idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   nth_error mfix idx = Some decl ->
   Σ ;;; Γ |- decl.(dtype) : tSort decl.(dsort).
@@ -1073,7 +1073,7 @@ Proof using Type.
   destruct hnth as [_ (s0 & hdty & e & _)]. cbn in hdty, e. subst s0. exact hdty.
 Qed.
 
-Lemma ept_Fix {Γ mfix mfix' idx decl} :
+Lemma conv_boundary_Fix {Γ mfix mfix' idx decl} :
   nth_error mfix idx = Some decl ->
   wf_local Σ Γ ->
   fix_guard Σ Γ mfix -> fix_guard Σ Γ mfix' ->
@@ -1084,18 +1084,18 @@ Lemma ept_Fix {Γ mfix mfix' idx decl} :
   wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
   cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
     (compare_sort Σ Conv) Γ mfix mfix' ->
-  ept Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype).
+  conv_boundary Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype).
 Proof using wfΣ.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf.
   split; [now eapply type_Fix|].
   destruct (All2_nth_error_Some _ _ hmf hnth) as [decl' [hnth' hd]].
   eapply type_Cumul with (A := decl'.(dtype)) (s := decl.(dsort)).
   - now eapply type_Fix.
-  - exact (ept_dtype_sorting hty1 hnth).
+  - exact (conv_boundary_dtype_sorting hty1 hnth).
   - eapply cumul_Sym. exact hd.1.
 Qed.
 
-Lemma ept_CoFix {Γ mfix mfix' idx decl} :
+Lemma conv_boundary_CoFix {Γ mfix mfix' idx decl} :
   nth_error mfix idx = Some decl ->
   wf_local Σ Γ ->
   cofix_guard Σ Γ mfix -> cofix_guard Σ Γ mfix' ->
@@ -1106,15 +1106,15 @@ Lemma ept_CoFix {Γ mfix mfix' idx decl} :
   wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
   cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
     (compare_sort Σ Conv) Γ mfix mfix' ->
-  ept Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype).
+  conv_boundary Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype).
 Proof using wfΣ.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf.
   split; [now eapply type_CoFix|].
   destruct (All2_nth_error_Some _ _ hmf hnth) as [decl' [hnth' hd]].
   eapply type_Cumul with (A := decl'.(dtype)) (s := decl.(dsort)).
   - now eapply type_CoFix.
-  - exact (ept_dtype_sorting hty1 hnth).
+  - exact (conv_boundary_dtype_sorting hty1 hnth).
   - eapply cumul_Sym. exact hd.1.
 Qed.
 
-End EndpointTyping.
+End ConversionBoundary.

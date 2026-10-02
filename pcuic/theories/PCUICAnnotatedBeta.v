@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
-  PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICEndpointTyping
+  PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICConversionBoundary
   PCUICSubstitution PCUICSubslet PCUICCtxInst PCUICContextSubst
   PCUICInstConv PCUICSigmaCalculus PCUICClosedTyp PCUICWfUniverses
   PCUICCases PCUICCaseInstantiation PCUICSubstCongr PCUICContextConversionTyp
@@ -397,7 +397,7 @@ Qed.
 (** The right case typed at the LEFT result type: the endpoint premise of the
     case congruence, which the dependent motive makes an obligation of its own.
     It is the congruence above plus the right case's own typing. *)
-Lemma case_endpoint_typing {Γ ci p p' c c' brs' indices indices' ps ps' md id
+Lemma case_conv_boundary {Γ ci p p' c c' brs' indices indices' ps ps' md id
     sind sind' Ξ} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
@@ -436,7 +436,7 @@ Qed.
 
 (** The case congruence from the comparisons of its components.  Every premise
     of [cumul_Case] is either one of those comparisons, data of one of the two
-    sides, or the endpoint typing above. *)
+    sides, or the conversion boundary above. *)
 Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
     ps ps' md id sind sind' typs Ξ} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
@@ -479,7 +479,7 @@ Proof using wfΣ.
     [exact hd|exact esort|exact hret|exact hside|exact hbr|
      exact (case_type_sorting hd hret hside hc)|
      exact hret'|exact hside'|exact hbr'|exact cpred|exact cscrut|exact cbrs|].
-  exact (case_endpoint_typing hd hret hside hc hret' hside' hbr' hc'
+  exact (case_conv_boundary hd hret hside hc hret' hside' hbr' hc'
     hτ hτ' hsub hretΞ hcc hcc2 cret es).
 Qed.
 

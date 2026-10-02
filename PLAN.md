@@ -3,7 +3,7 @@
 The forward implementation plan is in
 [`COMPLETENESS_PLAN.md`](COMPLETENESS_PLAN.md). It targets an independent
 comparison-completeness proof while retaining unary normalization,
-Property 1, and the explicit endpoint-typing obligation.
+Property 1, and the explicit conversion-boundary obligation.
 
 ## Conversion-completeness bridges (2026-09-18)
 
@@ -17,7 +17,7 @@ are supplied, so it assumes neither normalization existence nor endpoint
 typing.
 
 `neutral_inversion`, `canonical_neutral`, `constructor_inj` and `cofix_inj`
-are now proved from unary normalization, endpoint typing, the existing
+are now proved from unary normalization, conversion boundary, the existing
 let-free restrictions and type-comparison completeness. `complete_closed`
 and `coincidence` no longer take those four inversion statements as separate
 hypotheses. The normal-form decision procedures use the same
@@ -42,7 +42,7 @@ conversion-preservation proof for normalization is still needed here.
 **Validation:** the full Rocq build and safe-checker regressions pass. New
 interface tests check both completeness bridges and the reduced
 `complete_closed` signature. No axiom, admit, binary normalization field or
-additional metatheory premise was introduced. Endpoint typing remains the
+additional metatheory premise was introduced. Conversion boundary remains the
 separate obligation described below.
 
 ## Case-index correction and unfolding typing (2026-09-18)
@@ -66,14 +66,14 @@ was against the rule before this correction and is replaced by these tests.
 fixpoints and cofixpoints, including their application spines, by substituting
 the recursive definitions into their typed bodies. `fix_rhs_typing` and its
 public alias `deep_fix_rhs` now require only `wf Σ`, beyond the rule's own
-premises. They do not assume normalization, Property 1 or endpoint typing.
+premises. They do not assume normalization, Property 1 or conversion boundary.
 [`PCUICCoFixTyping.v`](pcuic/theories/Conversion/PCUICCoFixTyping.v) also
 proves cofix unfolding under a projection: record eta compares the two
 scrutinees, and substitution congruence transports the field type. Its public
 wrapper `deep_cofix_proj_rhs` uses `wf Σ`, unary normalization and the two
-existing let-free restrictions; it no longer assumes endpoint typing.
+existing let-free restrictions; it no longer assumes conversion boundary.
 `PCUICDeepTypeJoin.whred_sorted` likewise obtains the reduced type's sorting
-from the unary normalization certificate instead of endpoint typing.
+from the unary normalization certificate instead of conversion boundary.
 
 The full metatheory proof remains incomplete: `CumulTypingStatement` and type
 comparison completeness are still explicit hypotheses as listed below. The
@@ -81,13 +81,13 @@ completeness bridges above now derive the separate term inversion and
 `NormalComparisonComplete` statements from type-comparison completeness. Correcting the case rule removes
 the counterexample; it does not establish these separate obligations. In
 particular, the existing dependent transport and type-agreement proofs still
-consume endpoint typing, so they cannot simply be reused to prove it.
+consume conversion boundary, so they cannot simply be reused to prove it.
 
 **Validation:** the full Rocq build, including safe-checker tests and the new
 case-index regressions, passes. No new axiom, admit or aborted proof was
 introduced. Compiled signature and assumption audits verify that
 `deep_fix_rhs`, `deep_cofix_proj_rhs` and `whred_sorted` no longer take the
-endpoint-typing hypothesis; only the existing guard-checker and Rocq primitive
+conversion-boundary hypothesis; only the existing guard-checker and Rocq primitive
 axioms appear.
 
 ## Current assumptions after removing binary normalization (2026-09-18)
@@ -109,29 +109,29 @@ visible parameters of the results that need them:
 | `deep_normalize`, `deep_nf_unique`, `deep_type_nf_unique` | `wf Σ`, unary `DeepNormalizationIn Σ` |
 | `cumulSpec0_typing` and its aliases | `wf Σ`, explicit `CumulTypingStatement Σ` |
 | `type_ctor_inj_closed` | `DeepTypeCtorInjStatement Σ` |
-| `head_sound_closed`, `sound_closed` | `wf Σ`, unary normalization, both let-free restrictions, endpoint typing, Property 1 |
+| `head_sound_closed`, `sound_closed` | `wf Σ`, unary normalization, both let-free restrictions, conversion boundary, Property 1 |
 | `complete_closed`, `coincidence` | All soundness premises, plus `DeepTypeComparisonComplete` |
-| `deep_nf_sound`, `normalized_conversion_sound` | `wf Σ`, unary normalization, endpoint typing, both let-free restrictions |
+| `deep_nf_sound`, `normalized_conversion_sound` | `wf Σ`, unary normalization, conversion boundary, both let-free restrictions |
 | `normal_comparison_complete_of_types`, `normalized_conversion_complete` | `wf Σ`, explicit `DeepTypeComparisonComplete` |
 | `deep_nf_complete` | `wf Σ`, unary normalization, explicit `DeepTypeComparisonComplete` |
 | `deep_conv_dec`, `compare_typed_terms`, `compare_normalization_witnesses` | Normal-form soundness premises plus `DeepTypeComparisonComplete` |
-| `check_inferred_type` and its witness-based variant | `wf Σ`, unary normalization, endpoint typing, Property 1, both let-free restrictions, `DeepTypeComparisonComplete` |
+| `check_inferred_type` and its witness-based variant | `wf Σ`, unary normalization, conversion boundary, Property 1, both let-free restrictions, `DeepTypeComparisonComplete` |
 
 `NormalComparisonComplete` names the equality consequence of the old field:
 supplied normal forms of convertible terms at the same type compare equal.
 It is now derived from `DeepTypeComparisonComplete`, which remains an explicit
 checker premise. The converse is also proved under unary normalization, so
 this is **not** a proof that Property 1 suffices. Both statements supply
-neither normalization witnesses nor endpoint typing, and completeness is
+neither normalization witnesses nor conversion boundary, and completeness is
 absent from normalization and soundness. The checked-telescope wrappers
 discharge only the two declaration restrictions.
 
-The first missing proof is endpoint typing. The case-index correction above
+The first missing proof is conversion boundary. The case-index correction above
 removes the known obstruction, and fixpoint reduct typing and cofix projection
 typing are now proved independently. The former endpoint proof obtained the
 right endpoint's normalization from the binary field and read its typing from
 that derivation. Property 1 only relates already-typed weak-head normal types.
-The earlier independent endpoint-typing proof still assumed several retyping
+The earlier independent conversion-boundary proof still assumed several retyping
 obligations. Branch substitution, irrelevant iota, cofix case elimination,
 constructor projection and case transport remain, so restoring that proof
 would not by itself close this gap.
@@ -142,7 +142,7 @@ arguments. The pre-binary mutual comparator proof explicitly left neutral
 and inductive-term cases open. The four term inversion obligations are now
 consequences of type-comparison completeness, but using them to prove that
 same completeness statement would be circular. The next work is the
-independent type-comparison proof and the remaining endpoint-typing proofs.
+independent type-comparison proof and the remaining conversion-boundary proofs.
 
 **Validation:** `PATH=/opt/opam/rocq-dev/bin:$PATH make -j4 all` passed
 with Rocq 9.4+alpha, including the checker tests and the explicit Property 1
@@ -155,7 +155,7 @@ passes.
 ## Historical audit before the binary field was removed
 
 The remainder records the earlier development with the stronger normalization
-class. Its claims that endpoint typing, Property 1 and inversion were discharged
+class. Its claims that conversion boundary, Property 1 and inversion were discharged
 do not describe the current theorem signatures; the table above supersedes them.
 
 Initial audit: 2026-09-17, branch `Rocq4Lean-spec-only`, commit `d62bf0ef`.
@@ -188,7 +188,7 @@ remains.
 | Chain injectivity and type agreement used in the final assembly | [`PCUICChainProdInj.v`](pcuic/theories/Conversion/PCUICChainProdInj.v) and [`PCUICDeepTypeJoin.v`](pcuic/theories/Conversion/PCUICDeepTypeJoin.v) |
 | Parameter substitutions read from a normalized inductive spine | [`PCUICNormalSpine.v`](pcuic/theories/Conversion/PCUICNormalSpine.v), `deep_ind_params_subslet` |
 | Fix/cofix reduct typing and projection substitution congruence from normalization | [`PCUICNormalCumulTyping.v`](pcuic/theories/Conversion/PCUICNormalCumulTyping.v), `deep_fix_rhs`, `deep_cofix_case_rhs`, `deep_cofix_proj_rhs`, `deep_conv_subst_proj` |
-| Sorting and both endpoint typings of every declarative conversion | `deep_cumulSpec0_sorting` and `deep_cumulSpec0_typing` in the same file; public `cumulSpec0_typing` in [`PCUICCumulTyping.v`](pcuic/theories/PCUICCumulTyping.v) |
+| Sorting and both conversion boundaries of every declarative conversion | `deep_cumulSpec0_sorting` and `deep_cumulSpec0_typing` in the same file; public `cumulSpec0_typing` in [`PCUICCumulTyping.v`](pcuic/theories/PCUICCumulTyping.v) |
 | Record parameter and projection telescopes | [`PCUICNormalRecord.v`](pcuic/theories/Conversion/PCUICNormalRecord.v), `deep_ctor_param_telescope` and `deep_record_proj_telescope`, under the existing let-free restrictions |
 | conversion soundness | [`PCUICAlgoConvInversion.v`](pcuic/theories/Conversion/PCUICAlgoConvInversion.v), `sound_closed` |
 
@@ -232,7 +232,7 @@ Section parameters above are visible in `Check`, not in that axiom list.
 Neither `pcuic_canonicity` nor `pcuic_consistent` appears in the theorem's
 assumptions; both remain admitted elsewhere in the repository.
 
-### Conversion endpoint typing
+### Conversion conversion boundary
 
 The public theorem in
 [`PCUICCumulTyping.v`](pcuic/theories/PCUICCumulTyping.v) now has this interface:
@@ -247,7 +247,7 @@ metatheory premises. The records `cumul_typing_gaps` and
 `deep_cumul_typing_gaps`, their adapters, and the unused proof through the
 stronger spine obligations have been removed. This does not prove those
 stronger branch-spine, irrelevant-iota, projection-argument, or right-case
-transport statements: endpoint typing follows directly from normalization.
+transport statements: conversion boundary follows directly from normalization.
 
 [`PCUICCumulTypingCore.v`](pcuic/theories/PCUICCumulTypingCore.v) contains the
 shared helpers and `CumulTypingStatement` interface. Lower-level generic
@@ -257,7 +257,7 @@ it is not an additional assumption of their public results.
 
 **Verified:** the full `make -j4 all` build and public-interface tests pass.
 Compiled signature checks confirm the two premises above; `Print Assumptions`
-for endpoint typing, soundness and coincidence adds no axioms to the
+for conversion boundary, soundness and coincidence adds no axioms to the
 previous audit. The removed records are no longer available in the imported API.
 
 ## Implementation order
@@ -308,7 +308,7 @@ altogether.
 
 Completed: `deep_cumulSpec0_sorting` proves sorting of the comparison type
 by induction on declarative conversion. Binary normalization then gives both
-endpoint typings, without either gap record. Generic consumers now use
+conversion boundaries, without either gap record. Generic consumers now use
 `CumulTypingStatement`; the public `cumulSpec0_typing` theorem supplies it
 from well-formedness and deep normalization. The obsolete gap-based route
 has been removed.
@@ -325,7 +325,7 @@ record facts internally.
 
 The stronger branch, irrelevant-iota and right-case transport statements in
 the removed gap record are optional future work; active soundness and completeness
-use their endpoint-typing consequence, which is proved. They must not be
+use their conversion-boundary consequence, which is proved. They must not be
 listed as remaining dependencies of the final theorem.
 
 **Verified:** the active soundness/completeness assembly takes neither gap
@@ -458,10 +458,10 @@ the comparison machine and type inference remain to be implemented.
 Implementation validation: `opam exec --switch=rocq-dev -- make -j4 all`
 passed both incrementally and in a fresh source tree configured with
 `./configure.sh local`. A compiled audit checked the reduced coincidence
-interface explicitly. The subsequent endpoint-typing and constructor-parameter
+interface explicitly. The subsequent conversion-boundary and constructor-parameter
 telescope changes passed the full incremental build, including all 147 PCUIC
 modules, and a fresh compiled signature/axiom audit. `Check` confirms that
-endpoint typing requires only well-formedness and deep normalization, and
+conversion boundary requires only well-formedness and deep normalization, and
 `coincidence` at that milestone had six hypotheses. The projection
 telescope proof removed the sixth, and the cofix proof subsequently removed
 the fifth.

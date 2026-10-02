@@ -31,14 +31,14 @@ Two inputs still prevent that signature: `SortCoherence` and
 `IndParamsStatement`. The current coherence producer normalizes the type
 twice, and `sort_coherence_of_type_agreement` shows that assuming coherence is
 not a proof of type agreement from Property 1.
-`ind_params_subslet_of_property_one` needs complete endpoint typing to type the
+`ind_params_subslet_of_property_one` needs complete conversion boundary to type the
 left sides of the spine comparisons, so using it inside `cumul_typing` is
 circular. These are the precise proofs needed to finish section 1; the current
 conditional theorem does not discharge them.
 
 `CoFixCaseRhsStatement` was the third, and it is gone from `cumul_typing` as of
 2026-09-24 by the rule decoration of section 1b: `cumul_cofix_case` carried
-its reduct's typing, so endpoint typing read it off the rule instead of
+its reduct's typing, so conversion boundary read it off the rule instead of
 proving it. The obligation did not disappear then, it moved to the two sites
 that BUILD the rule, and those are recorded in section 1b below. It has since
 disappeared outright: `cumul_cofix_case` was REMOVED from `cumulSpec0`, because
@@ -60,7 +60,7 @@ already turns algorithmic judgments into `cumulSpec0` once it receives raw
 reduction soundness, the record-telescope facts, and conversion retyping.
 Establish those inputs before changing the public `sound_closed` signature.
 
-1. Prove endpoint typing (`CumulTypingStatement`) without normalization. The
+1. Prove conversion boundary (`CumulTypingStatement`) without normalization. The
    size induction in
    [`PCUICCumulTyping.v`](pcuic/theories/Conversion/PCUICCumulTyping.v)
    is available, but its parameter-spine, relevant-iota, projection, and
@@ -430,7 +430,7 @@ A test that used to decompose an application is a match on the node:
 `isConstruct_app` and `is_ind_app_head` are two lines each, and the lemmas
 about them collapse accordingly.
 
-### Endpoint typing by a direct induction
+### Conversion boundary by a direct induction
 
 Once the port reaches it, `Conversion/PCUICCumulTyping.v` should be rewritten.
 Today `cumul_typing` is proved by a well-founded induction on
@@ -652,10 +652,10 @@ reason, and `isConstruct_app_inst` collapses to a case on the term.
 
 ### What the direct induction needs, measured rather than guessed
 
-[`PCUICEndpointTyping.v`](pcuic/theories/PCUICEndpointTyping.v) is the new
+[`PCUICConversionBoundary.v`](pcuic/theories/PCUICConversionBoundary.v) is the new
 development, placed right after `PCUICCumulSize.v` so that it compiles today, and
 written with no import beyond what the port has reached. It has one lemma per
-rule, taking the rule's premises and the endpoint typings of its recursive
+rule, taking the rule's premises and the conversion boundaries of its recursive
 premises. `cumul_typing` is deliberately not stated yet.
 
 Proved outright, with nothing but the ported prefix: the four structural rules,
@@ -667,7 +667,7 @@ injectivity, which is the annotation's payoff in its clearest form. Two universe
 facts about `Sort.super` are local copies, because `PCUICWfUniverses.v` is the
 132nd file of the build and they are two lines each.
 
-`ept_App` is the archetype of what is left, and it closes with exactly four
+`conv_boundary_App` is the archetype of what is left, and it closes with exactly four
 inputs, none of them from normalization:
 
 1. context conversion for typing, to move the codomain from the left domain to
@@ -685,7 +685,7 @@ right node's product by `type_Prod` does need it, and `wf_local` stores a
 declaration's sort existentially, so the relevance cannot be read back off the
 context. `cumul_App` therefore gained the premise, which its two sibling
 congruences `cumul_Prod` and `cumul_Lambda` already had. The alternative, sorting
-the left product by validity and inverting it, would have pulled in
+the left product by the typing boundary and inverting it, would have pulled in
 `PCUICValidity.v` and an inversion lemma for one premise.
 
 So the answer to what the direct induction costs is: the block from
@@ -693,7 +693,7 @@ So the answer to what the direct induction costs is: the block from
 nothing beyond it. That is 18 files. `PCUICValidity.v` is not needed, and neither
 are `PCUICWfUniverses.v`, `PCUICSortedInjectivity.v`, `PCUICBoundedEndpoint.v`,
 `PCUICBoundedIota.v`, `PCUICBoundedProj.v` or any part of the normalization
-layer. Porting that block, checking `ept_App`'s hypotheses off as each file
+layer. Porting that block, checking `conv_boundary_App`'s hypotheses off as each file
 lands, is the work between here and the proof.
 
 ### The block, started 2026-09-25
@@ -842,7 +842,7 @@ of the substitution layer. So the premise is now
 `lift_typing typing Σ Γ (j_vass_s na A sA)`, as in `type_Prod`, `type_Lambda` and
 `cumul_App`. It cost one field in each of the two induction principles, the two
 size measures and `typing_cumulSpec0_ind`, and nothing else in the ported prefix:
-`PCUICEndpointTyping.v` had the judgement at hand at both of its uses. The same
+`PCUICConversionBoundary.v` had the judgement at hand at both of its uses. The same
 premise is what substitution and weakening will need, so the four remaining
 binder-crossing files get it for free. It is recorded in
 [`TO_REVIEW.md`](TO_REVIEW.md).
@@ -1168,7 +1168,7 @@ instance the rule needs. From there it is threaded up through
 discharged at the closed end, where normalization is available: both
 `head_sound_closed` and `sound_closed` supply `deep_cofix_case_rhs hIndLF`.
 `sound_closed_of_residues` keeps its old signature, since it now routes
-`hCoFixCase` to soundness rather than to endpoint typing.
+`hCoFixCase` to soundness rather than to conversion boundary.
 
 `checkclosure.py` does not flag the new hypothesis, because the two assuming
 files are upstream of `Conversion/PCUICCoFixCaseTyping.v`, where the statement
@@ -1196,7 +1196,7 @@ itself.
 
 `Typing/PCUICContextConversionTyp.v` and `Typing/PCUICSubstCongr.v` compile, so
 the whole eighteen-file block from `Conversion/PCUICWeakeningEnvConv.v` through
-`Typing/PCUICSubstCongr.v` is ported, and with it all three inputs `ept_App`
+`Typing/PCUICSubstCongr.v` is ported, and with it all three inputs `conv_boundary_App`
 takes as hypotheses. The two files cost three more rule decorations, all of one
 kind, and each is recorded in [`TO_REVIEW.md`](TO_REVIEW.md).
 
@@ -1211,7 +1211,7 @@ definition's type at an existentially quantified sort, while a definition record
 one. It is the same criterion that gave `type_App` the binder's judgement and
 `wf_local` the declaration's sort, and it now holds at every node.
 
-Validity is not a way round it. In the `tLetIn` case it gives the SORTING of the
+The typing boundary is not a way round it. In the `tLetIn` case it gives the SORTING of the
 body's type and not the comparison of the two substituted copies, which is what
 `cumul_LetIn` asks for; and going round `cumul_LetIn` through `cumul_zeta` and
 transitivity leaves the two zeta reducts at `(A{0 := b}).[σ]` and
@@ -1219,29 +1219,29 @@ transitivity leaves the two zeta reducts at `(A{0 := b}).[σ]` and
 comparison again.
 
 What this bought is that the block needs nothing beyond itself, as the
-measurement predicted. `Typing/PCUICSubstCongr.v` used to reach validity for the
+measurement predicted. `Typing/PCUICSubstCongr.v` used to reach the typing boundary for the
 `tLetIn` case and `PCUICWfUniverses.v` for `conv_subst0`'s `wf_sort`; it now
 imports the ported prefix and nothing else. `conv_subst0` is a corollary of
 `typing_subst_congr_list` at a substitution list of length one, and
 `conv_subst_proj_of_ind_params`, whose other two ingredients are theorems of the
-projection-validity layer, moved to `PCUICValidityFull.v` beside its sibling
+projection-typing-boundary layer, moved to `PCUICValidityFull.v` beside its sibling
 `validity_proj_of_ind_params`.
 
-`PCUICEndpointTyping.v` has moved to just after `Typing/PCUICSubstCongr.v` and
-`ept_App`'s three hypotheses are DISCHARGED there rather than assumed: context
-conversion for typing is `ept_dom_conv`, substitution for typing is
-`substitution0`, and substitution congruence at one hole is `ept_subst0_cong`.
-The file now has no hypothesis of any kind. `ept_Prod` and `ept_Lambda` are
+`PCUICConversionBoundary.v` has moved to just after `Typing/PCUICSubstCongr.v` and
+`conv_boundary_App`'s three hypotheses are DISCHARGED there rather than assumed: context
+conversion for typing is `conv_boundary_dom_conv`, substitution for typing is
+`substitution0`, and substitution congruence at one hole is `conv_boundary_subst0_cong`.
+The file now has no hypothesis of any kind. `conv_boundary_Prod` and `conv_boundary_Lambda` are
 proved on the same three, so all three binder congruences are closed.
 
-Three small lemmas carry them. `ept_vass_conv` moves the binder's judgement to a
+Three small lemmas carry them. `conv_boundary_vass_conv` moves the binder's judgement to a
 converted domain and, because `eq_binder_annot` is equality of relevances and
 `wf_local` now types a declaration at the sort it records, to the other binder
 NAME as well, which `cumul_Prod` and `cumul_Lambda` need and `cumul_App` does
-not. `ept_dom_cc` builds the two facts `context_cumulativity_typing` asks for,
+not. `conv_boundary_dom_cc` builds the two facts `context_cumulativity_typing` asks for,
 namely `cumul_ctx Σ (Γ ,, vass na' s A') (Γ ,, vass na s A)` and the target's
 well-formedness, reading the domain's conversion right to left because
-`cumul_ctx` relates the smaller context to the larger one. `ept_subst0_cong`
+`cumul_ctx` relates the smaller context to the larger one. `conv_boundary_subst0_cong`
 composes `conv_subst0` with `conv_subslet_subst_conv` at the single declaration
 `[vass na s A]`, which is the two halves of substituting both an argument's
 conversion and the codomain's.
@@ -1260,7 +1260,7 @@ not give for free, and they are what `PCUICOpenStatementsCore.v` already names.
 
 The remaining congruences each need one layer the port has not reached:
 `cumul_Const`, `cumul_Ind` and `cumul_Construct` need
-`typing_univ_instance_congr_decl`, `cumul_Proj` needs the projection-validity
+`typing_univ_instance_congr_decl`, `cumul_Proj` needs the projection-the typing boundary
 layer (the right endpoint asks for `c'` at `tInd ... u args'`, and the only route
 from `args` is `cumul_Ind` over the inductive's TELESCOPE while the rule's walk is
 over `ind_params` alone, so it needs the record's index list to be empty, which is
@@ -1313,7 +1313,7 @@ those cases rewrite with and which now sit in `PCUICAst.v`.
 The file compiles, `wf_types` and its three corollaries are closed, and
 `typing_wf_sort` is kernel-checked on the guard-checking axiom and the primitive
 types alone. It has moved in `_RocqProject.in` to just after
-`PCUICEndpointTyping.v`, so the green prefix is one file longer and the chain to
+`PCUICConversionBoundary.v`, so the green prefix is one file longer and the chain to
 `typing_univ_instance_congr_decl` now starts at
 `Conversion/PCUICUnivSubstitutionConv.v`.
 
@@ -1487,6 +1487,30 @@ variable's name.
 term; it does not say that convertible terms normalize to equal results.
 That equality is the theorem to prove.
 
+### Where it stands, 2026-10-02
+
+The live development is `Conversion/PCUICNormalComplete.v`, not the
+`PCUICNormalDeep.v` the numbered steps below were written against, and that
+file's own header now carries the detailed account. In summary:
+`comparison_complete_all` closes sixteen of the twenty-eight cases of
+`convSpec0_ind_all`, which is every reduction rule plus the structural rules,
+sorts, proof irrelevance, products given `DeepTypeVassMove`, and the change of
+type given `DeepNormalRetype`, the statement that a term's deep normal form
+does not depend on which of two convertible types it is read at. The twelve
+that remain are the congruences, and they wait on three facts about
+normalization derivations rather than on twelve separate arguments: transport
+across a context extension, which is also what `DeepTypeVassMove` is and which
+the live tree has no lemma for at all; invariance under a change of universe
+instance that `cmp_universe_instance` relates; and the move of an argument
+walk's derivations to the other side's telescope types, which is
+`DeepNormalRetype` at each position. The first of the three is the one with a
+precedent to port: `Legacy/Conversion/PCUICNormalRename.v` proves renaming for
+the retired relation, including invariance of `normal_form_eqb` under an
+injective renaming.
+
+The numbered steps below are kept for the shape of the argument; their file
+names and obligation records refer to the retired development.
+
 1. Discharge the simulation and presentation fields of
    `ClosureObligations` in
    [`PCUICNormalDeep.v`](pcuic/theories/Conversion/PCUICNormalDeep.v).
@@ -1496,7 +1520,7 @@ That equality is the theorem to prove.
    have equal normal forms. Use induction on the supplied normalization
    derivation, including the neutral-type inference and context-transport
    cases. Do not use `DeepTypeComparisonComplete` or a theorem derived from it.
-3. Induct on `cumulSpec0` with endpoint typing from step 1. Computation
+3. Induct on `cumulSpec0` with conversion boundary from step 1. Computation
    rules use normalization determinism; congruences use the closure lemma;
    irrelevant iota uses the induction hypothesis for its guard comparison.
    Obtain `DeepTypeComparisonComplete`, then apply the existing term and

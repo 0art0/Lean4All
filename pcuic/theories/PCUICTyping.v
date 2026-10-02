@@ -119,7 +119,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
    annotation, so a congruence has to compare the two sides' copies of it, and
    [cumul_LetIn] duly asks for [codom ≤s[Conv] codom' : tSort s2].  Only a
    typing premise supplies the induction hypothesis that comparison needs;
-   validity gives the sorting but not the comparison.  [sA] stays quantified
+   the typing boundary gives the sorting but not the comparison.  [sA] stays quantified
    rather than moving onto the node, as it does at [cumul_zeta]. *)
 | type_LetIn : forall Σ Γ na b B t A s sA,
     lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
@@ -202,11 +202,11 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     declared_projection Σ p mdecl idecl cdecl pdecl ->
     (* The node records the instance, so this rule speaks about it, and it asks
        for it to be declared as [type_Ind], [type_Construct] and [type_Const]
-       each do for the instance THEY record.  Validity recovers this from the
+       each do for the instance THEY record.  The typing boundary recovers this from the
        scrutinee's typing ([annotated_scrutinee_instance]), so the premise is
        redundant; it is carried because the files that build a projection
        congruence by induction on THIS rule, [PCUICSubstCongr.v] among them,
-       are below validity and [cumul_Proj] compares the two instances. *)
+       are below the typing boundary and [cumul_Proj] compares the two instances. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
     #|args| = ind_npars mdecl ->
@@ -219,7 +219,7 @@ Inductive typing `{checker_flags} : forall (Σ : global_env_ext) (Γ : context),
     ctx_inst (typing Σ) Γ args
       (List.rev (subst_instance u (ind_params mdecl : context))) ->
     (* Require a sort for the instantiated projection type. The other
-       premises do not provide one, and validity needs it for this typing
+       premises do not provide one, and the typing boundary needs it for this typing
        rule. Longer notes: [proof-commentary.md#pcuictyping]. *)
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     (* The stored sort is coherent with the declared field annotation. *)

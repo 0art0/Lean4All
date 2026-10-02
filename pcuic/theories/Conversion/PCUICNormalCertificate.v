@@ -505,7 +505,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     (* The normal form records the instance, as [nfProj]'s [normal_instance u],
        so this rule says what that instance is: a declared one.  [type_Proj]
        asks for the same, and this is what lets the typing of a neutral
-       projection be rebuilt without validity, which this file is below. *)
+       projection be rebuilt without the typing boundary, which this file is below. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     #|params| = mdecl.(ind_npars) ->
     certified_derivation (nj_whne Γ (tProj p u params s c)) ->
@@ -851,7 +851,7 @@ Proof.
       eassumption.
     + exact IHh5.
   - (* [type_Proj] asks for the scrutinee's instance to be declared, and
-       [dn_neutral_proj] now carries it, so nothing here needs validity. *)
+       [dn_neutral_proj] now carries it, so nothing here needs the typing boundary. *)
     eapply type_Proj; try eassumption.
     exact (normal_derivation_type_sorting Σ _ h5).
   - exact (@ic_case_typing cf Σ Γ ci p c brs d).

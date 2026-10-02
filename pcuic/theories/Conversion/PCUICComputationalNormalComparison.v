@@ -39,10 +39,10 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICAstUtils PCUICCases
   PCUICWfUniverses PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICGlobalEnv
   PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique
-  PCUICConversionChain PCUICEndpointTyping PCUICClosedTyp PCUICTelescopeWf
+  PCUICConversionChain PCUICConversionBoundary PCUICClosedTyp PCUICTelescopeWf
   PCUICSigmaCalculus PCUICCtxInst PCUICSubslet PCUICSubstitution
   PCUICContextSubst PCUICAnnotatedProjection PCUICProjectionConversion
-  PCUICAnnotatedValidity PCUICAnnotatedSpine.
+  PCUICAnnotatedTypingBoundary PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICRenameTyp
   PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv
@@ -378,8 +378,8 @@ Proof.
   (* the right product's parts, read off its typing *)
   pose proof (inversion_Prod_codom htRight) as hB'ty.
   pose proof (All_local_env_tip (typing_wf_local hB'ty)).2 as hj'.
-  pose proof (hDom Γ Δ A A' mA sA sa hm hA hA' (ept_vass_typ hj)
-    (ept_vass_typ hj') eA hresA hresA') as cA.
+  pose proof (hDom Γ Δ A A' mA sA sa hm hA hA' (conv_boundary_vass_typ hj)
+    (conv_boundary_vass_typ hj') eA hresA hresA') as cA.
   assert (eRel' : eq_binder_annot na na').
   { unfold eq_binder_annot. congruence. }
   pose proof (normal_ctx_bridge_vass wfΣ hm (typing_wf_local hBty)
@@ -818,7 +818,7 @@ Proof.
   pose proof (All_local_env_tip hwL).2 as hj.
   pose proof (All_local_env_tip hwR).2 as hj'.
   pose proof (hDomain Γ Δ Dom Dom' _ _ _ hm hDom hDom'
-    (ept_vass_typ hj) (ept_vass_typ hj') eDom resDom resDom') as cDom.
+    (conv_boundary_vass_typ hj) (conv_boundary_vass_typ hj') eDom resDom resDom') as cDom.
   assert (eRel' : eq_binder_annot na na').
   { unfold eq_binder_annot. congruence. }
   pose proof (normal_ctx_bridge_vass wfΣ hm hwL hwR eRel' cDom eSA) as hmBody.
@@ -892,8 +892,8 @@ Proof.
   destruct ((normal_derivation_comp_neutral_atom hu).2 c m eq_refl)
     as [vv [-> ->]].
   apply normal_instance_eqb_spec in ei.
-  destruct (ept_Const_consistent htT) as [declU [hdU cu]].
-  destruct (ept_Const_consistent huT) as [declV [hdV cv]].
+  destruct (conv_boundary_Const_consistent htT) as [declU [hdU cu]].
+  destruct (conv_boundary_Const_consistent huT) as [declV [hdV cv]].
   assert (declV = declU) as ->.
   { pose proof hdU as hdUg. pose proof hdV as hdVg.
     unshelve eapply declared_constant_to_gen in hdUg, hdVg; tea.
@@ -974,7 +974,7 @@ Proof.
   destruct (inversion_App_parts htT) as (hj & hBty & hfT & haT).
   destruct (inversion_App_parts huT) as (hj' & hBty' & hgT & hbT).
   pose proof (hDomain Γ Δ Dom Dom' _ _ _ hm hDomN hDomN'
-    (ept_vass_typ hj) (ept_vass_typ hj') eDom resDom resDom') as cA.
+    (conv_boundary_vass_typ hj) (conv_boundary_vass_typ hj') eDom resDom resDom') as cA.
   assert (eRel' : eq_binder_annot na na').
   { unfold eq_binder_annot. congruence. }
   pose proof (normal_ctx_bridge_vass wfΣ hm (typing_wf_local hBty)
@@ -984,8 +984,8 @@ Proof.
   pose proof (hFun Γ Δ f g Tf Tg S S0 _ _ _ hm hfN hgN eFun hfT hgT
     resf resg) as cF.
   pose proof (hArgument Γ Δ a b Dom Dom' _ _ _ _ _ Dom hm hArgN hArgN'
-    (comp_sorted_at_here (ept_vass_typ hj))
-    (comp_sorted_at_here (ept_vass_typ hj')) haT hbT eArg haT
+    (comp_sorted_at_here (conv_boundary_vass_typ hj))
+    (comp_sorted_at_here (conv_boundary_vass_typ hj')) haT hbT eArg haT
     resArg resArg') as cArg.
   pose proof (type_App Σ Δ g na' Dom' Cod' _ _ b hj' hBty' hgT hbT) as huOwn.
   pose proof (normal_ctx_bridge_typing wfΣ hm huOwn) as huOwnΓ.
@@ -1089,7 +1089,7 @@ Corollary comp_args_typing_ind_telescope {Γ i mdecl idecl u args} :
   comp_args_typing Γ args (List.rev (ind_telescope mdecl idecl u)).
 Proof.
   intros hw hd hu hc.
-  exact (comp_args_typing_of_ctx_inst (ept_ind_telescope hw hd hu).1 hc).
+  exact (comp_args_typing_of_ctx_inst (conv_boundary_ind_telescope hw hd hu).1 hc).
 Qed.
 
 Corollary comp_args_typing_cstr_telescope {Γ i k md id cd u args} :
@@ -1099,7 +1099,7 @@ Corollary comp_args_typing_cstr_telescope {Γ i k md id cd u args} :
   comp_args_typing Γ args (List.rev (cstr_telescope i md cd u)).
 Proof.
   intros hw hd hu hc.
-  exact (comp_args_typing_of_ctx_inst (ept_cstr_telescope hw hd hu) hc).
+  exact (comp_args_typing_of_ctx_inst (conv_boundary_cstr_telescope hw hd hu) hc).
 Qed.
 
 (** The form of an argument list is a list of forms, one per argument, each of
@@ -1318,12 +1318,12 @@ Proof.
   pose proof (hscrut Γ Δ c c' Tc Tc' src src' _ _ _ hm hc hc' eScrut hct hct'
     resc resc') as cScrut.
   (* the parameters *)
-  pose proof (ept_cstr_telescope (typing_wf_local hct)
+  pose proof (conv_boundary_cstr_telescope (typing_wf_local hct)
     (declared_projection_constructor' hd') cuL) as hwparsL.
   assert (hwPL : wf_local Σ (Γ ,,, subst_instance u md'.(ind_params))).
   { unfold cstr_telescope in hwparsL. rw app_context_assoc in hwparsL.
     exact (All_local_env_app_inv hwparsL).1. }
-  pose proof (ept_cstr_telescope (typing_wf_local hct')
+  pose proof (conv_boundary_cstr_telescope (typing_wf_local hct')
     (declared_projection_constructor' hd') cuR) as hwparsR.
   assert (hwPR : wf_local Σ (Δ ,,, subst_instance v md'.(ind_params))).
   { unfold cstr_telescope in hwparsR. rw app_context_assoc in hwparsR.
@@ -2078,7 +2078,7 @@ Proof.
   { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
     apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
   (* the scrutinees are compared by irrelevance, which the declaration gives *)
-  destruct (annotated_validity htcL) as [sI hI].
+  destruct (annotated_typing_boundary htcL) as [sI hI].
   pose proof (annotated_ind_node_sort wfΣ hdL hI) as hIsort.
   pose proof (annotated_ind_is_irrelevant wfΣ hdL hrel hI) as hirr.
   pose proof (@cumul_ctx_inst_impl _ (fun Δ0 t0 u0 A0 =>
@@ -2301,7 +2301,7 @@ Proof.
     dL.(ic_idecl) p p2 dL.(ic_idecl).(ind_ctors) 0 brs brs2 nbs nbs2
     hbrsL hbrsR hm resbrsL resbrsR eBrs hbrsS hbcL hbcR hbtyL hbtyR).
   (* the scrutinees, by irrelevance *)
-  destruct (annotated_validity htcL) as [sI hI].
+  destruct (annotated_typing_boundary htcL) as [sI hI].
   pose proof (annotated_ind_node_sort wfΣ hdL hI) as hIsort.
   pose proof (annotated_ind_is_irrelevant wfΣ hdL dL.(ic_relevance) hI)
     as hirr.
@@ -2435,13 +2435,13 @@ Proof.
     pose proof (hwL := typing_wf_local hBtyL).
     pose proof (hwR := typing_wf_local hBtyR).
     pose proof (cA := hDom Γ Δ _ _ _ _ _ hm hAL hAR
-      (ept_vass_typ hjL) (ept_vass_typ hjR) eDom resAL resAR).
+      (conv_boundary_vass_typ hjL) (conv_boundary_vass_typ hjR) eDom resAL resAR).
     pose proof (hmCod := normal_ctx_bridge_vass wfΣ hm hwL hwR erR cA eSA).
     pose proof (cB := hCod _ _ _ _ _ _ _ hmCod hBL hBR hBtyL hBtyR eCod
       resBL resBR).
     pose proof (cArg := hArg Γ Δ _ _ _ _ _ _ _ _ _ _ hm hargL hargR
-      (comp_sorted_at_here (ept_vass_typ hjL))
-      (comp_sorted_at_here (ept_vass_typ hjR))
+      (comp_sorted_at_here (conv_boundary_vass_typ hjL))
+      (comp_sorted_at_here (conv_boundary_vass_typ hjR))
       hargTyL hargTyR eArg hargTyL resargL resargR).
     assert (htfApp : typing Σ Γ (mkApp a f) ((aa_cod a){0 := aa_arg a})).
     { unfold mkApp. eapply type_App;
@@ -3164,9 +3164,9 @@ Proof.
   destruct (declared_constructor_inj hdg hdLg) as [-> [-> ->]].
   destruct (declared_constructor_inj hdg hdRg) as [-> [-> ->]].
   destruct (eta_record_inv heta) as [cd0 [ectors [eindices _]]].
-  (* the two record types are sorted, by validity of the two scrutinees *)
-  destruct (annotated_validity htA) as [SL hindL].
-  destruct (annotated_validity huB) as [SR hindR].
+  (* the two record types are sorted, by the typing boundary of the two scrutinees *)
+  destruct (annotated_typing_boundary htA) as [SL hindL].
+  destruct (annotated_typing_boundary huB) as [SR hindR].
   pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
   destruct (typing_ind_args hindL ind u params eq_refl)
     as [mdA [idA [hdA [cu hpar]]]].

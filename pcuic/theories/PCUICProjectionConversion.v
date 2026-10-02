@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICEquality PCUICSubslet PCUICSubstitution
   PCUICWeakeningTyp PCUICContextSubst PCUICClosedTyp PCUICClosed
   PCUICUnivSubst PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
-  PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICWfUniverses PCUICEndpointTyping PCUICCtxInst
+  PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICWfUniverses PCUICConversionBoundary PCUICCtxInst
   PCUICCaseInstantiation PCUICAnnotatedSmash PCUICAnnotatedProjection
   PCUICSubstCongr PCUICSigmaCalculus PCUICContextConversionTyp
   PCUICAnnotatedBeta.
@@ -117,7 +117,7 @@ Qed.
 
 End Fields.
 
-Section ProjectionEndpoints.
+Section ProjectionConversionBoundary.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
@@ -234,7 +234,7 @@ Qed.
     type, and it is what asks the congruence for the two instances'
     consistency; the right arguments are walked at the right instance by
     transporting the walk across the two instantiations of one telescope, as
-    [ept_Ind] does for a saturated node. *)
+    [conv_boundary_Ind] does for a saturated node. *)
 Lemma projection_scrutinee_instance {Γ p md id cd pd u u' args args' c'} :
   declared_projection Σ p md id cd pd ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
@@ -256,7 +256,7 @@ Proof using wfΣ.
   { intro v. unfold ind_telescope. rw hnoidx. reflexivity. }
   assert (hargs' : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
     (List.rev (ind_telescope md id u))) by (rw htel; exact hargs).
-  pose proof (hept := ept_Ind hw (proj1 (proj1 hd)) hu hu' hui hargs').
+  pose proof (hept := conv_boundary_Ind hw (proj1 (proj1 hd)) hu hu' hui hargs').
   assert (hconv : cumulSpec0 typing Σ Γ Conv
     (tInd p.(proj_ind) u args) (tInd p.(proj_ind) u' args')
     (tSort (subst_instance_sort u id.(ind_sort)))).
@@ -265,18 +265,18 @@ Proof using wfΣ.
   split.
   - eapply type_Cumul; [exact hc'|exact (snd hept)|exact hconv].
   - (* the right arguments, walked at the RIGHT instance *)
-    destruct (ept_ind_telescope hw (proj1 (proj1 hd)) hu) as [hwu _].
-    destruct (ept_ind_telescope hw (proj1 (proj1 hd)) hu') as [hwu' _].
+    destruct (conv_boundary_ind_telescope hw (proj1 (proj1 hd)) hu) as [hwu _].
+    destruct (conv_boundary_ind_telescope hw (proj1 (proj1 hd)) hu') as [hwu' _].
     pose proof (hi' := (cumul_ctx_inst_subslet hwu hargs').1).
     assert (hargs'' : ctx_inst (typing Σ) Γ args'
       (List.rev (ind_telescope md id u'))).
     { unfold ind_telescope in hi' |- *.
-      exact (ctx_inst_instances (ept_ind_lookup (proj1 (proj1 hd))) hu hu' hui
-               hw (ept_ind_telescope_decl (proj1 (proj1 hd))) hi'). }
+      exact (ctx_inst_instances (conv_boundary_ind_lookup (proj1 (proj1 hd))) hu hu' hui
+               hw (conv_boundary_ind_telescope_decl (proj1 (proj1 hd))) hi'). }
     rw (htel u') in hargs''. exact hargs''.
 Qed.
 
-Lemma ept_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
+Lemma conv_boundary_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
   declared_projection Σ p md id cd pd ->
   compare_sort Σ Conv s s' -> wf_sort Σ s' ->
   cmp_universe_instance (compare_universe Σ Conv) u u' ->
@@ -289,14 +289,14 @@ Lemma ept_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
     (Σ ;;; Δ |- t : A) × (Σ ;;; Δ |- t' : A))
     Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
   cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args) ->
-  ept (Σ := Σ) Γ c c' (tInd p.(proj_ind) u args) ->
+  conv_boundary (Σ := Σ) Γ c c' (tInd p.(proj_ind) u args) ->
   compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
-  ept (Σ := Σ) Γ (tProj p u args s c) (tProj p u' args' s' c')
+  conv_boundary (Σ := Σ) Γ (tProj p u args s c) (tProj p u' args' s' c')
     (subst0 (c :: List.rev args) pd.(proj_type)@[u]).
 Proof using wfΣ.
   intros hd eqs ws' hui hu hu' hlen hs hargs hcc [hc hc0'] hsort.
   pose proof (hi := cumul_ctx_inst_left hargs).
-  pose proof (hwpars := ept_cstr_telescope (typing_wf_local hc) (proj1 hd)
+  pose proof (hwpars := conv_boundary_cstr_telescope (typing_wf_local hc) (proj1 hd)
     (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)).
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
@@ -373,7 +373,7 @@ Proof using wfΣ.
     eapply type_Cumul; [exact ht'|exact hs|]. now apply cumul_Sym.
 Qed.
 
-End ProjectionEndpoints.
+End ProjectionConversionBoundary.
 
 (** * The fields of a constructor node
 
@@ -437,7 +437,7 @@ Proof using All.
   change (subst_instance u md.(ind_params) ,,, subst_instance u cd.(cstr_args))
     with (cstr_telescope ind md cd u).
   apply (annotated_subslet_smash (ctx_inst_context_subst hwalk)).
-  apply (ctx_inst_subslet (ept_cstr_telescope (typing_wf_local hc) hd hu)).
+  apply (ctx_inst_subslet (conv_boundary_cstr_telescope (typing_wf_local hc) hd hu)).
 Qed.
 
 (** The argument at one field, with the arguments before it as the

@@ -6,7 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICCumulativitySpec
   PCUICGlobalEnv PCUICWfUniverses PCUICClosedTyp
-  PCUICEndpointTyping PCUICContextConversionTyp PCUICAnnotatedCumulTyping
+  PCUICConversionBoundary PCUICContextConversionTyp PCUICAnnotatedCumulTyping
   PCUICAnnotatedTypingUnique PCUICConversionChain PCUICProofSubstitution
   PCUICInstTyp PCUICInstDef PCUICLiftSubst PCUICSigmaCalculus
   PCUICWeakeningTyp PCUICCtxInst PCUICAnnotatedProjection
@@ -426,7 +426,7 @@ Proof.
   intros hm he hwΞ hwL hwR er cA es.
   pose proof (All_local_env_tip hwL).2 as hjL.
   pose proof (All_local_env_tip hwR).2 as hjR.
-  pose proof (typing_wf_sort wfΣ (ept_vass_typ hjL)) as ws.
+  pose proof (typing_wf_sort wfΣ (conv_boundary_vass_typ hjL)) as ws.
   destruct hjR as [_ [sr [hR [eqsr hr]]]].
   cbn in eqsr. subst sr.
   pose proof (normal_ctx_data_eq_typing wfΣ he hwΞ hR) as hRΞ.
@@ -569,14 +569,14 @@ Proof.
   intros ht hu e eA eB.
   pose proof (hj := prod_binder_judgement ht).
   pose proof (hB := inversion_Prod_codom ht).
-  pose proof (hA := ept_vass_typ hj).
+  pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (hj' := prod_binder_judgement hu).
   pose proof (hB' := inversion_Prod_codom hu).
   eapply (conversion_retype wfΣ); [|exact ht].
   eapply cumul_Prod.
   - exact e.
   - now apply normal_sort_eqb_spec.
-  - exact (typing_wf_sort wfΣ (ept_vass_typ hj')).
+  - exact (typing_wf_sort wfΣ (conv_boundary_vass_typ hj')).
   - now apply normal_sort_eqb_spec.
   - exact (typing_wf_sort wfΣ hB').
   - exact hj.
@@ -752,7 +752,7 @@ Proof.
   - apply Nat.eqb_eq in he. subst. now apply cumul_Refl.
   - apply normal_sort_eqb_spec in he.
     eapply cumulSpec_sort_eq_at_type; [exact ha|reflexivity| |exact he].
-    exact (ept_Sort_wf hb).
+    exact (conv_boundary_Sort_wf hb).
   - apply andb_true_iff in he as [hname hinst].
     apply eqb_eq in hname. subst name0.
     destruct (read_normal_instance nA) as [u|] eqn:eu;
@@ -1159,7 +1159,7 @@ Proof.
   pose proof (cumul_typing wfΣ _ _ _ _ _ ctaT).2 as hSortT.
   cbn [normal_form_eqb] in e. apply normal_sort_eqb_spec in e.
   pose proof (cumulSpec_sort_eq_at_type wfΣ Γ (tSort s) T hSortT
-    s s' eq_refl (ept_Sort_wf hSortBΓ) e) as cSort.
+    s s' eq_refl (conv_boundary_Sort_wf hSortBΓ) e) as cSort.
   pose proof (cumul_typing wfΣ _ _ _ _ _ cSort).2 as hSort'T.
   pose proof (conversion_along_cumul_path Γ Conv u (tSort s') B T
     (typing_unique_path wfΣ Γ (tSort s') B T hSortBΓ hSort'T) cuaΓ)
@@ -1191,8 +1191,8 @@ Proof.
     as [hConstA cta].
   destruct (deep_normal_atom_sound wfΣ Δ w _ B mA sb (tConst c v) hw ev)
     as [hConstB cwb].
-  destruct (ept_Const_consistent hConstA) as [declA [hdA cu]].
-  destruct (ept_Const_consistent hConstB) as [declB [hdB cv]].
+  destruct (conv_boundary_Const_consistent hConstA) as [declA [hdA cu]].
+  destruct (conv_boundary_Const_consistent hConstB) as [declB [hdB cv]].
   pose proof hdA as hdAg. pose proof hdB as hdBg.
   unshelve eapply declared_constant_to_gen in hdAg, hdBg; tea.
   pose proof (declared_constant_inj declA declB hdAg hdBg) as eqd.
@@ -1546,8 +1546,8 @@ Proof.
   unshelve eapply declared_constant_to_gen in dAg, dBg; tea.
   pose proof (declared_constant_inj declA declB dAg dBg) as heq.
   subst declB.
-  pose proof (ept_Const_consistent hCanonA) as [declA' [dA' cu]].
-  pose proof (ept_Const_consistent hCanonB) as [declB' [dB' cv]].
+  pose proof (conv_boundary_Const_consistent hCanonA) as [declA' [dA' cu]].
+  pose proof (conv_boundary_Const_consistent hCanonB) as [declB' [dB' cv]].
   assert (ea : declA' = declA).
   { unshelve eapply declared_constant_to_gen in dA'; tea.
     unshelve eapply declared_constant_to_gen in dA; tea.
@@ -1888,11 +1888,11 @@ Proof.
   eapply cumul_App.
   - exact en.
   - now apply normal_sort_eqb_spec.
-  - exact (typing_wf_sort wfΣ (ept_vass_typ hj')).
+  - exact (typing_wf_sort wfΣ (conv_boundary_vass_typ hj')).
   - now apply normal_sort_eqb_spec.
   - exact (typing_wf_sort wfΣ hB').
   - exact hj.
-  - exact (cumul_Refl typing Σ Γ Conv A (tSort sa) (ept_vass_typ hj)).
+  - exact (cumul_Refl typing Σ Γ Conv A (tSort sa) (conv_boundary_vass_typ hj)).
   - exact (cumul_Refl typing Σ _ Conv B (tSort sb) hB).
   - exact (cumul_Refl typing Σ Γ Conv f _ hf).
   - exact (cumul_Refl typing Σ Γ Conv a A ha).
@@ -1917,7 +1917,7 @@ Lemma normal_app_comparison_step_of_result_conv {cf : checker_flags}
 Proof.
   intros hj hB cA cB cF cArg ht hu en ea eb.
   pose proof (cumul_typing wfΣ _ _ _ _ _ cArg) as [ha hb].
-  pose proof (ept_subst0_cong hB cB ha hb cArg) as cRes.
+  pose proof (conv_boundary_subst0_cong hB cB ha hb cArg) as cRes.
   (* The congruence carries the binder annotation over, so the step already
      lands on the RIGHT name and only the two sorts are left to patch. *)
   pose proof (cumul_App typing Σ Γ Conv na na' f g a b A A' B B' sa sa sb sb
@@ -2381,7 +2381,7 @@ Proof.
   eapply type_Cumul; [exact hx|exact hindL|].
   apply cumul_Sym.
   eapply cumul_Ind; try eassumption.
-  (* [typed_cumul] carries the two endpoint typings beside the conversion *)
+  (* [typed_cumul] carries the conversion boundary beside the conversion *)
   eapply cumul_ctx_inst_impl; [exact hargs|].
   intros ? ? ? h. exact h.1.
 Qed.
@@ -2410,7 +2410,7 @@ Lemma record_projection_realign {cf : checker_flags} {Σ : global_env_ext}
     (tProj p v params' (subst_instance_sort v pd.(proj_sort)) x) T.
 Proof.
   intros hd hlen hlen' eInst hparU hparV hTyped hxU hxV hT.
-  pose proof (ept_cstr_telescope (typing_wf_local hxU) (proj1 hd)
+  pose proof (conv_boundary_cstr_telescope (typing_wf_local hxU) (proj1 hd)
     (annotated_scrutinee_instance (proj1 (proj1 hd)) hxU)) as hwpars.
   assert (hwP : wf_local Σ (Γ ,,, subst_instance u md.(ind_params))).
   { unfold cstr_telescope in hwpars. rw app_context_assoc in hwpars.
@@ -2945,8 +2945,8 @@ Proof.
     as [hConstU cF].
   destruct (normal_derivation_atom_sound wfΣ _ hg (tConst c v) eg)
     as [hConstV cG].
-  destruct (ept_Const_consistent hConstU) as [declU [hdU cu]].
-  destruct (ept_Const_consistent hConstV) as [declV [hdV cv]].
+  destruct (conv_boundary_Const_consistent hConstU) as [declU [hdU cu]].
+  destruct (conv_boundary_Const_consistent hConstV) as [declV [hdV cv]].
   pose proof hdU as hdUg. pose proof hdV as hdVg.
   unshelve eapply declared_constant_to_gen in hdUg, hdVg; tea.
   pose proof (declared_constant_inj declU declV hdUg hdVg) as heq.
@@ -3388,7 +3388,7 @@ Proof.
   pose proof (cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ params params'
     _ hm hiL hpairs) as hTyped.
   cbn [normalization_typing] in htc, hiL.
-  pose proof (ept_cstr_telescope (typing_wf_local htc) (proj1 hd)
+  pose proof (conv_boundary_cstr_telescope (typing_wf_local htc) (proj1 hd)
     (annotated_scrutinee_instance (proj1 (proj1 hd)) htc)) as hwpars.
   assert (hwP : wf_local Σ (Γ ,,, subst_instance u md'.(ind_params))).
   { unfold cstr_telescope in hwpars. rw app_context_assoc in hwpars.
@@ -4047,8 +4047,8 @@ Proof.
     symmetry. exact (proj1 wfpred'). }
   (* the walk along the declared telescope, at each side's instance *)
   unfold ind_telescope in hargs.
-  destruct (conv_subslet2_instances_decl (ept_ind_lookup hd) cu cu' hu hwΓ
-    (ept_ind_telescope_decl hd) hargs)
+  destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup hd) cu cu' hu hwΓ
+    (conv_boundary_ind_telescope_decl hd) hargs)
     as [_ [ss [ss' [hcss [hcss' hss]]]]].
   (* split each spine at the parameters *)
   pose proof (hcsu := hcss). pose proof (hcsv := hcss').

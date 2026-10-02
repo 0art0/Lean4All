@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
-  PCUICTyping PCUICCumulativitySpec PCUICEndpointTyping PCUICSubstitution
+  PCUICTyping PCUICCumulativitySpec PCUICConversionBoundary PCUICSubstitution
   PCUICWfUniverses PCUICClosedTyp PCUICCtxInst PCUICTelescopeWf PCUICContextSubst PCUICCaseInstantiation PCUICCases.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -277,7 +277,7 @@ Proof using wfΣ.
       (tSort (it_sort_of_prod (List.rev tel) s))).
     { eapply cumul_zeta; [exact hj|exact hB|].
       apply type_Sort; [exact (typing_wf_local hB)|exact (typing_wf_sort wfΣ hB)]. }
-    destruct (ept_Cumul (hf, hf') hB' hz) as [hfn hfn'].
+    destruct (conv_boundary_Cumul (hf, hf') hB' hz) as [hfn hfn'].
     assert (hen : cumulSpec0 typing Σ Γ Conv f f'
       ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := subst0 σ b}))
       by (eapply cumul_Cumul; eassumption).

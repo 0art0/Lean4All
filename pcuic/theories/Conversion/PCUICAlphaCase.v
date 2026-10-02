@@ -20,7 +20,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEquality
   PCUICCumulativitySpec PCUICGlobalEnv PCUICWfUniverses PCUICClosedTyp
   PCUICCases PCUICLiftSubst PCUICUnivSubst PCUICInduction
-  PCUICEndpointTyping PCUICContextConversionTyp PCUICAnnotatedCumulTyping
+  PCUICConversionBoundary PCUICContextConversionTyp PCUICAnnotatedCumulTyping
   PCUICAnnotatedTypingUnique PCUICConversionChain
   PCUICInstTyp PCUICWeakeningTyp PCUICCtxInst PCUICRenameTyp
   PCUICAnnotatedBeta PCUICSubstCongr PCUICSubstitution
@@ -187,10 +187,10 @@ Proof using wfΣ.
   destruct d as [na [b|] ty sd]; cbn in hjd |- *.
   - (* a definition: its body is at the declaration's own type *)
     destruct hjd as [hb (s0 & hty & es & _)]. cbn in hb, hty, es. subst s0.
-    pose proof (hTu := ept_decl_typing look hty cu wfΓ).
+    pose proof (hTu := conv_boundary_decl_typing look hty cu wfΓ).
     pose proof (hTv := decl_type_at_left look hty cu cv hcmp wfΓ).
     pose proof (cT := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
-    pose proof (hbu := ept_decl_typing look hb cu wfΓ).
+    pose proof (hbu := conv_boundary_decl_typing look hb cu wfΓ).
     pose proof (hbv := decl_term_at_left look hb hty cu cv hcmp wfΓ).
     pose proof (cb := instance_conv_decl_ctx look hb cu cv hcmp wfΓ).
     cbn in hTu, hTv, cT, hbu, hbv, cb.
@@ -198,7 +198,7 @@ Proof using wfΣ.
     eapply all_decls_alpha_vdef;
       [reflexivity|reflexivity|exact ((cb, hbu), hbv)|exact ((cT, hTu), hTv)].
   - destruct hjd as [_ (s0 & hty & es & _)]. cbn in hty, es. subst s0.
-    pose proof (hTu := ept_decl_typing look hty cu wfΓ).
+    pose proof (hTu := conv_boundary_decl_typing look hty cu wfΓ).
     pose proof (hTv := decl_type_at_left look hty cu cv hcmp wfΓ).
     pose proof (cT := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
     cbn in hTu, hTv, cT.
@@ -350,8 +350,8 @@ Lemma alpha_case_params_conv_subslet {Γ ind md id u v pars pars' pidx pidx'} :
 Proof using wfΣ.
   intros wfΓ hd cu cv hi hnp hnp' hargs.
   unfold ind_telescope in hargs.
-  destruct (conv_subslet2_instances_decl (ept_ind_lookup hd) cu cv hi wfΓ
-    (ept_ind_telescope_decl hd) hargs)
+  destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup hd) cu cv hi wfΓ
+    (conv_boundary_ind_telescope_decl hd) hargs)
     as [_ [ss [ss' [hcss [hcss' hss]]]]].
   rw !subst_instance_app_ctx /app_context in hcss, hcss', hss.
   destruct (context_subst_app hcss) as [hidx hpar].
@@ -399,7 +399,7 @@ Proof using wfΣ.
   rw -(subst_context_params_expand_lets u md id pars sp hnp hsp)
      -(subst_context_params_expand_lets v md id pars' sp' hnp' hsp').
   exact (alpha_inst_subst_ctx_cc (Δ0 := ind_params md) (ind_indices id)
-           (ept_ind_lookup hd) (ept_ind_telescope_decl hd) cu cv hi wfΓ hsub).
+           (conv_boundary_ind_lookup hd) (conv_boundary_ind_telescope_decl hd) cu cv hi wfΓ hsub).
 Qed.
 
 (** ** Comparing a spine at one context
@@ -448,7 +448,7 @@ Qed.
 Lemma wf_local_vass_typ {Δ} {na : aname} {s T} :
   wf_local Σ (Δ ,, vass na s T) -> Σ ;;; Δ |- T : tSort s.
 Proof using Type.
-  intro h. apply All_local_env_tip in h as [_ hj]. exact (ept_vass_typ hj).
+  intro h. apply All_local_env_tip in h as [_ hj]. exact (conv_boundary_vass_typ hj).
 Qed.
 
 (** ** The two predicate contexts
@@ -578,7 +578,7 @@ Proof using wfΣ.
      -(subst_context_params_expand_lets_gen v md (cstr_args cd) pars' sp'
          hnp' hsp').
   exact (alpha_inst_subst_ctx_cc (Δ0 := ind_params md) (cstr_args cd)
-           (ept_ind_lookup (proj1 hd)) (ept_cstr_telescope_decl hd)
+           (conv_boundary_ind_lookup (proj1 hd)) (conv_boundary_cstr_telescope_decl hd)
            cu cv hi wfΓ hsub).
 Qed.
 

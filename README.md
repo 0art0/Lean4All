@@ -101,7 +101,7 @@ calculus has proofs of standard metatheoretical results:
 
 - Confluence of reduction using a notion of parallel reduction
 
-- Context cumulativity / conversion and validity of typing.
+- Context cumulativity / conversion and the typing boundary.
 
 - Subject Reduction (case/cofix reduction excluded)
 

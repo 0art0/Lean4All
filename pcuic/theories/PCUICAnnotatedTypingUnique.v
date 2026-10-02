@@ -116,7 +116,7 @@ Proof.
   exact (chain_trans (chain_sym chA) chB).
 Qed.
 
-(** Endpoint typing decorates every edge of the uniqueness chain with the
+(** The conversion boundary decorates every edge of the uniqueness chain with the
     target sorting needed to retype along it. *)
 Lemma chain_target_sortings_of {cf : checker_flags} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ A B} (ch : Chain Σ Γ A B) :
