@@ -37,10 +37,13 @@ circular. These are the precise proofs needed to finish section 1; the current
 conditional theorem does not discharge them.
 
 `CoFixCaseRhsStatement` was the third, and it is gone from `cumul_typing` as of
-2026-09-24 by the rule decoration of section 1b: `cumul_cofix_case` now carries
-its reduct's typing, so endpoint typing reads it off the rule instead of
-proving it. The obligation did not disappear, it moved to the two sites that
-BUILD the rule, and those are recorded in section 1b below.
+2026-09-24 by the rule decoration of section 1b: `cumul_cofix_case` carried
+its reduct's typing, so endpoint typing read it off the rule instead of
+proving it. The obligation did not disappear then, it moved to the two sites
+that BUILD the rule, and those are recorded in section 1b below. It has since
+disappeared outright: `cumul_cofix_case` was REMOVED from `cumulSpec0`, because
+`ComputationalSoundness.cofix_case_scrutinee_absurd` shows the rule has no
+well-typed redex to relate. See `TO_REVIEW.md`, section 3a.
 
 For section 2, `PCUICNormalDeep` still takes all six fields of
 `ClosureObligations` and `KOpenObligation`. `PCUICNormalCompleteness` consumes
@@ -1126,6 +1129,11 @@ the existential instance and parameter list from every projection inversion,
 but it should follow the rule decoration rather than precede it.
 
 ### Decoration 3 is done, 2026-09-24
+
+This decoration has since been superseded: `cumul_cofix_case` is gone from
+`cumulSpec0` altogether, since the premises recorded below were in truth the
+statement that the rule's redex does not exist. The rest of this section is
+kept for the cascade it measures, which the removal retraced in reverse.
 
 The third of the three decorations, `cumul_cofix_case`, is carried out on
 branch `rule-decoration`, and `make pcuic safechecker` passes on it. The rule

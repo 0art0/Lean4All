@@ -752,7 +752,6 @@ Proof.
   - eapply cumul_iota_rel; eauto with wk.
   - eapply cumul_iota_irrel; eauto with wk.
   - eapply cumul_fix; eauto with wk.
-  - eapply cumul_cofix_case; eauto with wk.
   - eapply cumul_cofix_proj; eauto with wk.
   - eapply cumul_delta; eauto with wk.
   - eapply cumul_proj; eauto with wk.

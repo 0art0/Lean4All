@@ -1844,19 +1844,7 @@ Proof.
     + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel (fun t T _ ht => ht _ _ _ hf)
                (fun _ => eq_refl)).
 
-  (* C23. cumul_cofix_case *)
-  - intros Γ pb ip mdecl idecl p mfix idx args narg fn brs T isdecl hindrel
-      ht iht hred ihred hunf P Δ f hf hΓ.
-    rw /= !rename_mkApps /=.
-    eapply cumul_cofix_case.
-    + exact isdecl.
-    + exact hindrel.
-    + specialize (iht _ _ _ hf). cbn in iht. now rw rename_mkApps in iht.
-    + specialize (ihred _ _ _ hf). cbn in ihred.
-      now rw rename_mkApps in ihred.
-    + now eapply rename_unfold_cofix.
-
-  (* C24. cumul_cofix_proj.  A projection node records its instance, its
+  (* C23. cumul_cofix_proj.  A projection node records its instance, its
      parameters and the sort of the projected type. *)
   - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hred ihred hunf
       P Δ f hf hΓ.
@@ -1866,7 +1854,7 @@ Proof.
     + specialize (ihred _ _ _ hf). cbn in ihred. now rw rename_mkApps in ihred.
     + now eapply rename_unfold_cofix.
 
-  (* C25. cumul_delta *)
+  (* C24. cumul_delta *)
   - intros Γ pb c decl body isdecl u ht iht hbody P Δ f hf hΓ.
     assert (ety : rename f (cst_type decl)@[u] = (cst_type decl)@[u]).
     { rw rename_subst_instance. f_equal. apply rename_closed.
@@ -1877,7 +1865,7 @@ Proof.
     cbn. rw ety ebo. eapply cumul_delta; tea.
     specialize (iht _ _ _ hf). cbn in iht. now rw ety in iht.
 
-  (* C26. cumul_proj.  As at [cumul_iota_rel]: the scrutinee is a constructor
+  (* C25. cumul_proj.  As at [cumul_iota_rel]: the scrutinee is a constructor
      NODE, the walk over its arguments is a premise, and so is the equation that
      the node's declared type is the type the projection reads. *)
   - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht harg iharg hnth
@@ -1903,7 +1891,7 @@ Proof.
                          (fun a Ξ => rename_subst_telescope f [a] Ξ)).
     + rw -(rename_cstr_node_type f declp hlentel) enode //.
 
-  (* C27. cumul_PI *)
+  (* C26. cumul_PI *)
   - intros Γ pb t u A ht iht hu ihu hirr P Δ f hf hΓ.
     eapply cumul_PI.
     + exact (iht _ _ _ hf).
@@ -1911,7 +1899,7 @@ Proof.
     + exact (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr (fun t T _ ht => ht _ _ _ hf)
                (fun _ => eq_refl)).
 
-  (* C28. cumul_η_fun.  The eta expansion is an application NODE, so the
+  (* C27. cumul_η_fun.  The eta expansion is an application NODE, so the
      annotation it carries is lifted along with the two sides. *)
   - intros Γ pb na t u A B sA sB X hB ihB ht iht hu ihu c ic P Δ f hf hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
@@ -1938,7 +1926,7 @@ Proof.
         by now rw shiftn_add rename_shiftnk.
       now rw !elift ecod in ic.
 
-  (* C29. cumul_η_record.  The expansion is a constructor NODE: the parameters
+  (* C28. cumul_η_record.  The expansion is a constructor NODE: the parameters
      and the projections of the two sides are its arguments. *)
   - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic P Δ f hf hΓ.

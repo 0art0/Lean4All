@@ -986,30 +986,7 @@ Proof using All.
     + cbn. exact (iharg _ _ cu).
     + exact (is_relevant_su hrel cu).
 
-  (* C23. cumul_cofix_case *)
-  - intros Γ pb ip mdecl idecl p mfix idx args narg fn brs T isdecl hindrel
-      ht iht hred ihred hunf u univs cu.
-    unfold unfold_cofix in hunf.
-    destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
-    noconf hunf.
-    cbn [subst_instance subst_instance_constr].
-    rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
-    eapply cumul_cofix_case.
-    + exact isdecl.
-    + exact hindrel.
-    + specialize (iht _ _ cu).
-      cbn [subst_instance subst_instance_constr] in iht.
-      rw subst_instance_mkApps in iht.
-      cbn [subst_instance subst_instance_constr] in iht. exact iht.
-    + specialize (ihred _ _ cu).
-      cbn [subst_instance subst_instance_constr] in ihred.
-      rw subst_instance_mkApps in ihred.
-      cbn [subst_instance subst_instance_constr] in ihred. exact ihred.
-    + unfold unfold_cofix. rw nth_error_map E.
-      cbn [option_map map_def_su rarg dbody].
-      now rw subst_instance_subst cofix_subst_instance_subst.
-
-  (* C24. cumul_cofix_proj *)
+  (* C23. cumul_cofix_proj *)
   (* the projected node carries its own instance, parameters and sort, so name
      them apart from the instance [u] being substituted *)
   - intros Γ pb pr pu ppars psp mfix idx args narg fn T ht iht hred ihred hunf
@@ -1032,12 +1009,12 @@ Proof using All.
       cbn [option_map map_def_su rarg dbody].
       now rw subst_instance_subst cofix_subst_instance_subst.
 
-  (* C25. cumul_delta *)
+  (* C24. cumul_delta *)
   - intros Γ pb c decl body isdecl ui ht iht hbody u univs cu.
     cbn. rw !subst_instance_two. eapply cumul_delta; tea.
     + specialize (iht _ _ cu). cbn in iht. now rw subst_instance_two in iht.
 
-  (* C26. cumul_proj.  The projection node records the instance, the parameters
+  (* C25. cumul_proj.  The projection node records the instance, the parameters
      and the field's sort, and the scrutinee is a constructor NODE, so the
      rule's walk and its equation move with the instance. *)
   - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T ht iht harg iharg hnth
@@ -1052,14 +1029,14 @@ Proof using All.
     + rw -subst_instance_cstr_node_type hnodety.
       cbn [subst_instance subst_instance_constr]. rw //.
 
-  (* C27. cumul_PI *)
+  (* C26. cumul_PI *)
   - intros Γ pb t v A ht iht hu ihu hirr u univs cu.
     eapply cumul_PI.
     + exact (iht _ _ cu).
     + exact (ihu _ _ cu).
     + exact (is_irrelevant_su hirr cu).
 
-  (* C28. cumul_η_fun, whose product carries the codomain's sort, so the rule
+  (* C27. cumul_η_fun, whose product carries the codomain's sort, so the rule
      sorts the codomain as well *)
   - intros Γ pb na t v A B sA sB X hB ihB ht iht hu ihu c ic u univs cu.
     cbn. eapply cumul_η_fun.
@@ -1072,7 +1049,7 @@ Proof using All.
       cbn [subst_instance subst_instance_constr] in ic.
       rw !subst_instance_lift in ic. exact ic.
 
-  (* C29. cumul_η_record.  The scrutinee's type is a saturated [tInd] node and
+  (* C28. cumul_η_record.  The scrutinee's type is a saturated [tInd] node and
      each expansion is a constructor NODE, which is
      [subst_instance_record_eta]. *)
   - intros Γ pb t v ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu

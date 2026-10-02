@@ -925,8 +925,7 @@ Proof using All.
     + exact (cumulSpec0_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h)
                (wf_local_closed_context (typing_wf_local ht)) cum).
 
-  (* the 29 conversion cases: the motive is [unit] *)
-  - intros; exact tt.
+  (* the 28 conversion cases: the motive is [unit] *)
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.

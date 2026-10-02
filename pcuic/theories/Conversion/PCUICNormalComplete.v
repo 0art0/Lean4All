@@ -3717,28 +3717,6 @@ Proof.
   now apply (dn_iota Σ Γ ci k u args p brs br mdecl idecl indices T).
 Qed.
 
-(** Cofixpoint unfolding under a case, the last of the reductions.  The rule
-    now carries the declared relevance beside the two typings, which is what
-    [dn_cofix_case] needs and the only thing it asked for that the conversion
-    did not already name.  Without it the weak head machine would not take
-    this step at all at an irrelevant inductive, where [dn_iota_irrel]
-    expands the node into projections of the scrutinee instead, and no step
-    of the machine leads from one contractum to the other. *)
-Lemma complete_cofix_case_case Γ ci p mfix idx args narg fn brs T mdecl idecl :
-  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  idecl.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T ->
-  typing Σ Γ (tCase ci p (mkApps fn args) brs) T ->
-  unfold_cofix mfix idx = Some (narg, fn) ->
-  cumulSpec0 typing Σ Γ Conv (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
-    (tCase ci p (mkApps fn args) brs) T ->
-  ComparisonCompleteAt Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
-    (tCase ci p (mkApps fn args) brs) T.
-Proof.
-  intros hd hr h1 h2 e h. apply (comparison_complete_step _ _ _ _ h).
-  now apply (dn_cofix_case Σ Γ ci p mfix idx args narg fn brs T mdecl idecl).
-Qed.
-
 (** The record [dn_iota_irrel] asks for, assembled from the premises the
     conversion rule carries.  All but two fields are premises outright.  The
     two are the singleton conditions: an irrelevant inductive eliminating
@@ -4157,21 +4135,6 @@ Proof.
   eapply cumul_fix; eassumption.
 Qed.
 
-Lemma rule_cofix_case : forall Γ ip mdecl idecl p mfix idx args narg fn brs T,
-  declared_inductive Σ ip.(ci_ind) mdecl idecl ->
-  idecl.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
-  typing Σ Γ (tCase ip p (mkApps fn args) brs) T ->
-  unfold_cofix mfix idx = Some (narg, fn) ->
-  ComparisonCompleteAt Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs)
-    (tCase ip p (mkApps fn args) brs) T.
-Proof.
-  intros Γ ip mdecl idecl p mfix idx args narg fn brs T hd hr h1 h2 he.
-  eapply complete_cofix_case_case; [exact hd|exact hr|exact h1|exact h2
-    |exact he|].
-  eapply cumul_cofix_case; eassumption.
-Qed.
-
 Lemma rule_cofix_proj : forall Γ p u pars s mfix idx args narg fn T,
   typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
   typing Σ Γ (tProj p u pars s (mkApps fn args)) T ->
@@ -4343,8 +4306,8 @@ Qed.
 
 (** * The induction
 
-    Fifteen of the twenty-nine cases are the lemmas above.  The other fourteen are
-    the parameters, and their statements are the ones [convSpec0_ind_all]
+    Fifteen of the twenty-eight cases are the lemmas above.  The other thirteen
+    are the parameters, and their statements are the ones [convSpec0_ind_all]
     prescribes, read off the application rather than restated here, so that
     what is outstanding cannot drift from what the induction needs. *)
 Definition comparison_complete_all (hmove : DeepTypeVassMove)
@@ -4354,7 +4317,7 @@ Definition comparison_complete_all (hmove : DeepTypeVassMove)
     rule_Trans rule_Sym rule_Refl Xcumul Xind Xconstruct rule_Sort Xconst
     Xapp Xlambda (rule_Prod hmove) Xletin Xcase Xproj Xfix Xcofix
     rule_beta rule_zeta rule_rel rule_iota_rel rule_iota_irrel rule_fix
-    rule_cofix_case rule_cofix_proj rule_delta rule_proj rule_PI
+    rule_cofix_proj rule_delta rule_proj rule_PI
     Xetafun Xetarecord.
 
 End ComparisonStructuralRules.

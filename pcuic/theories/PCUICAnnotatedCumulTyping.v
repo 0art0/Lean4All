@@ -20,7 +20,7 @@ Proof.
     eauto 3 using ept_Trans, ept_Sym, ept_Refl, ept_Cumul,
       ept_Ind, ept_Construct, ept_Sort, ept_Const, ept_App, ept_Lambda,
       ept_Prod, ept_LetIn, ept_Fix, ept_CoFix, ept_beta, ept_zeta,
-      ept_rel, ept_fix, ept_cofix_case, ept_delta, ept_PI, ept_η_fun,
+      ept_rel, ept_fix, ept_delta, ept_PI, ept_η_fun,
       ept_η_record, ept_Proj, iota_rel_endpoints, iota_irrel_endpoints.
   - split; [eapply typing_case_redex|assumption].
     all: try eassumption.

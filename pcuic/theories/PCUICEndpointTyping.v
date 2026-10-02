@@ -136,9 +136,8 @@ Qed.
 (** ** The rules that carry both endpoints outright                          *)
 (*                                                                           *)
 (*  Proof irrelevance and the two eta rules relate two terms already typed at *)
-(*  the conclusion's type, and [cumul_cofix_case] carries the typing of the   *)
-(*  reduct beside that of the redex.  Nothing is left to do in these cases,   *)
-(*  which is what the criterion for the annotation was meant to achieve.      *)
+(*  the conclusion's type, so nothing is left to do in these cases, which is  *)
+(*  what the criterion for the annotation was meant to achieve.               *)
 (* ========================================================================= *)
 
 Lemma ept_PI {Γ t u A} :
@@ -156,13 +155,6 @@ Lemma ept_η_record {Γ t u ind univ args} :
   Σ ;;; Γ |- u : tInd ind univ args ->
   ept Γ t u (tInd ind univ args).
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
-
-Lemma ept_cofix_case {Γ ip p mfix idx args fn brs T} :
-  Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
-  Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ->
-  ept Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs)
-        (tCase ip p (mkApps fn args) brs) T.
-Proof using Type. intros h1 h2. exact (h1, h2). Qed.
 
 (* ========================================================================= *)
 (** ** Sorts                                                                 *)

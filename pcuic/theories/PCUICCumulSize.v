@@ -202,23 +202,21 @@ Section CumulSize.
     (* 22 *) | cumul_fix _ _ _ _ _ _ _ _ Ht _ _ _ Harg Hrel =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Harg) (is_relevant_size tsize Hrel)))
-    (* 23 *) | cumul_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ _ Ht Hr _ =>
+    (* 23 *) | cumul_cofix_proj _ _ _ _ _ _ _ _ _ _ Ht Hr _ =>
                  S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hr))
-    (* 24 *) | cumul_cofix_proj _ _ _ _ _ _ _ _ _ _ Ht Hr _ =>
-                 S (mx (tsize _ _ _ _ Ht) (tsize _ _ _ _ Hr))
-    (* 25 *) | cumul_delta _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
-    (* 26 *) | cumul_proj _ _ _ _ _ _ _ _ _ _ _ _ Ht Harg _ _ Hcargs _ =>
+    (* 24 *) | cumul_delta _ _ _ _ _ Ht _ => S (tsize _ _ _ _ Ht)
+    (* 25 *) | cumul_proj _ _ _ _ _ _ _ _ _ _ _ _ Ht Harg _ _ Hcargs _ =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Harg) (ctx_inst_size _ tsize Hcargs)))
-    (* 27 *) | cumul_PI _ _ _ h1 h2 hirr =>
+    (* 26 *) | cumul_PI _ _ _ h1 h2 hirr =>
                  S (mx (tsize _ _ _ _ h1)
                     (mx (tsize _ _ _ _ h2) (is_irrelevant_size tsize hirr)))
-    (* 28 *) | cumul_η_fun _ _ _ _ _ _ _ lt hB h1 h2 c =>
+    (* 27 *) | cumul_η_fun _ _ _ _ _ _ _ lt hB h1 h2 c =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ hB)
                     (mx (tsize _ _ _ _ h1)
                     (mx (tsize _ _ _ _ h2) (cumulSpec0_size c)))))
-    (* 29 *) | cumul_η_record _ _ _ _ _ _ _ _ _ _ Ht Hu Hrec =>
+    (* 28 *) | cumul_η_record _ _ _ _ _ _ _ _ _ _ Ht Hu Hrec =>
                  S (mx (tsize _ _ _ _ Ht)
                     (mx (tsize _ _ _ _ Hu) (cumulSpec0_size Hrec)))
     end.
@@ -1534,19 +1532,7 @@ Section CombinedInd.
         is_relevant TPΣ Σ Γ Targ ->
         Pcumul Γ pb (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
-    (* C23. cumul_cofix_case *)
-    (forall Γ pb ip mdecl idecl p mfix idx args narg fn brs T,
-        declared_inductive Σ ip.(ci_ind) mdecl idecl ->
-        idecl.(ind_relevance) = Relevant ->
-        Σ ;;; Γ |- tCase ip p (mkApps (tCoFix mfix idx) args) brs : T ->
-        Ptyping Γ (tCase ip p (mkApps (tCoFix mfix idx) args) brs) T ->
-        Σ ;;; Γ |- tCase ip p (mkApps fn args) brs : T ->
-        Ptyping Γ (tCase ip p (mkApps fn args) brs) T ->
-        unfold_cofix mfix idx = Some (narg, fn) ->
-        Pcumul Γ pb (tCase ip p (mkApps (tCoFix mfix idx) args) brs)
-                    (tCase ip p (mkApps fn args) brs) T) ->
-
-    (* C24. cumul_cofix_proj *)
+    (* C23. cumul_cofix_proj *)
     (forall Γ pb p u pars sp mfix idx args narg fn T,
         Σ ;;; Γ |- tProj p u pars sp (mkApps (tCoFix mfix idx) args) : T ->
         Ptyping Γ (tProj p u pars sp (mkApps (tCoFix mfix idx) args)) T ->
@@ -1556,14 +1542,14 @@ Section CombinedInd.
         Pcumul Γ pb (tProj p u pars sp (mkApps (tCoFix mfix idx) args))
                     (tProj p u pars sp (mkApps fn args)) T) ->
 
-    (* C25. cumul_delta *)
+    (* C24. cumul_delta *)
     (forall Γ pb c decl body (isdecl : declared_constant Σ c decl) u,
         Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
         Ptyping Γ (tConst c u) decl.(cst_type)@[u] ->
         decl.(cst_body) = Some body ->
         Pcumul Γ pb (tConst c u) body@[u] decl.(cst_type)@[u]) ->
 
-    (* C26. cumul_proj *)
+    (* C25. cumul_proj *)
     (forall Γ pb p u pars sp mdecl idecl cdecl pdecl args u' arg T,
         Σ ;;; Γ |- tProj p u pars sp
                      (tConstruct p.(proj_ind) 0 u' args) : T ->
@@ -1580,14 +1566,14 @@ Section CombinedInd.
                        (tConstruct p.(proj_ind) 0 u' args))
                     arg T) ->
 
-    (* C27. cumul_PI *)
+    (* C26. cumul_PI *)
     (forall Γ pb t u A,
         Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
         Σ ;;; Γ |- u : A -> Ptyping Γ u A ->
         is_irrelevant TPΣ Σ Γ A ->
         Pcumul Γ pb t u A) ->
 
-    (* C28. cumul_η_fun *)
+    (* C27. cumul_η_fun *)
     (forall Γ pb na t u A B sA sB,
         lift_typing1 TP Γ (j_vass_s na A sA) ->
         Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
@@ -1604,7 +1590,7 @@ Section CombinedInd.
           (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ->
         Pcumul Γ pb t u (tProd na sA sB A B)) ->
 
-    (* C29. cumul_η_record *)
+    (* C28. cumul_η_record *)
     (forall Γ pb t u ind mdecl idecl cdecl univ args,
         declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
         eta_record idecl = true ->
@@ -1626,7 +1612,7 @@ Section CombinedInd.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
            XFix XCoFix XCumul.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C17 C18 C19
-           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29.
+           C20 C21 C22 C23 C24 C25 C26 C27 C28.
     apply typing_cumulSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -1642,7 +1628,7 @@ Section CombinedInd.
         | eapply C12 | eapply C13 | eapply C14 | eapply C15 | eapply C16
         | eapply C17 | eapply C18 | eapply C19 | eapply C20 | eapply C21
         | eapply C22 | eapply C23 | eapply C24 | eapply C25 | eapply C26
-        | eapply C27 | eapply C28 | eapply C29 ];
+        | eapply C27 | eapply C28 ];
         try solve [ fin IHt IHc ].
   Qed.
 

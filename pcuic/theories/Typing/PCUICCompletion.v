@@ -24,7 +24,7 @@ Lemma completes_inductive Σ Σ' ind md id : completes Σ Σ' ->
     md.(ind_universes) = md'.(ind_universes) ×
     id.(ind_indices) = id'.(ind_indices) × id.(ind_sort) = id'.(ind_sort) ×
     (* [arities_body] copies the declared relevance across, so a rule that
-       reads it, [cumul_iota_rel] or [cumul_cofix_case], keeps it here. *)
+       reads it, [cumul_iota_rel], keeps it here. *)
     id.(ind_relevance) = id'.(ind_relevance).
 Proof.
   intros [Σ0 kn md0 hm hl hn] [hd hi].
@@ -429,16 +429,7 @@ Proof.
   - eapply cumul_iota_irrel; eauto with cp.
   - eapply cumul_fix; eauto with cp.
   (* The two iota rules carry the side conditions [dcase_cp] reads to see
-     that the block is finished, so their declaration crosses by itself.
-     Cofix-case carries no such condition, so the declaration is moved by
-     [completes_inductive] and the relevance is read off the moved one. *)
-  - match goal with
-    | hd : declared_inductive _ _ _ _ |- _ =>
-      destruct (completes_inductive _ _ _ _ _ ltac:(eassumption) hd)
-        as [md' [id' [hd' [hp [hu [hi [hs hrel]]]]]]]
-    end.
-    eapply cumul_cofix_case; [exact hd'|rw -hrel; eassumption|..];
-      eauto with cp.
+     that the block is finished, so their declaration crosses by itself. *)
   - eapply cumul_cofix_proj; eauto with cp.
   - eapply cumul_delta; eauto with cp.
   - eapply cumul_proj; eauto with cp.

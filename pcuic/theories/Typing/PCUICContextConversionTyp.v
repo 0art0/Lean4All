@@ -820,36 +820,29 @@ Proof using wfΣ.
     + exact (iharg _ h w).
     + exact (is_relevant_cc hrel h w).
 
-  (* C23. cumul_cofix_case *)
-  - intros Γ pb ip mdecl idecl p mfix idx args narg fn brs T isdecl hindrel
-      ht iht hred ihred hunf Γ' h w.
-    eapply cumul_cofix_case;
-      [exact isdecl|exact hindrel|exact (iht _ h w)|exact (ihred _ h w)
-      |exact hunf].
-
-  (* C24. cumul_cofix_proj *)
+  (* C23. cumul_cofix_proj *)
   - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hred ihred hunf Γ' h w.
     eapply cumul_cofix_proj; [exact (iht _ h w)|exact (ihred _ h w)|exact hunf].
 
-  (* C25. cumul_delta *)
+  (* C24. cumul_delta *)
   - intros Γ pb c decl body isdecl u ht iht hbody Γ' h w.
     eapply cumul_delta; [exact isdecl|exact (iht _ h w)|exact hbody].
 
-  (* C26. cumul_proj: as at [cumul_iota_rel] *)
+  (* C25. cumul_proj: as at [cumul_iota_rel] *)
   - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht harg iharg hnth
       declp ctxi enode Γ' h w.
     eapply cumul_proj;
       [exact (iht _ h w)|exact (iharg _ h w)|exact hnth|exact declp
       |exact (ctx_inst_cc ctxi h w)|exact enode].
 
-  (* C27. cumul_PI *)
+  (* C26. cumul_PI *)
   - intros Γ pb t u A ht iht hu ihu hirr Γ' h w.
     eapply cumul_PI.
     + exact (iht _ h w).
     + exact (ihu _ h w).
     + exact (is_irrelevant_cc hirr h w).
 
-  (* C28. cumul_η_fun *)
+  (* C27. cumul_η_fun *)
   - intros Γ pb na t u A B sA sB X hB ihB ht iht hu ihu c ic Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na A sA)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na sA A) h w HA) as [wext hext].
@@ -860,7 +853,7 @@ Proof using wfΣ.
     + exact (ihu _ h w).
     + exact (ic _ hext wext).
 
-  (* C29. cumul_η_record *)
+  (* C28. cumul_η_record *)
   - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic Γ' h w.
     eapply cumul_η_record; tea.

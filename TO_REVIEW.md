@@ -90,12 +90,12 @@ it has moved up and `dn_cofix_proj`'s case is now empty as well.
 reads the scrutinee as the last argument of the motive's spine, so when the
 motive depends on it the reduct's result type is convertible to the redex's only
 through a conversion between the two SCRUTINEES, and nothing relates a
-cofixpoint application with its unfolding outside an eliminator:
-`cumul_cofix_case` and `cumul_cofix_proj` are the only cofix rules, record eta
+cofixpoint application with its unfolding outside an eliminator: cofix
+unfolding under a projection was the only other cofix rule, record eta
 would do it but `case_side_conditions` rules out a record scrutinee, and
-`cumul_PI` needs an irrelevant type while the rule demands a relevant inductive.
-What does hold is that no such redex exists, and `cofix_case_scrutinee_absurd`
-proves it: `case_side_conditions` forbids a CoFinite scrutinee family while
+`cumul_PI` needs an irrelevant type while the rule demanded a relevant
+inductive. What does hold is that no such redex exists, and
+`cofix_case_scrutinee_absurd` proves it: `case_side_conditions` forbids a CoFinite scrutinee family while
 `wf_cofixpoint` forces a cofixpoint's declared arity to conclude in one that is
 CoFinite, and the two families are identified by walking the application spine.
 
@@ -233,12 +233,10 @@ Until then the guard stays as the check's side condition, which is the honest
 interface: the reduction rule checks a decidable guard, the specification rule
 carries the semantic one, and bridging them is that missing theorem. The
 relation-independent helpers stay duplicated between the two files for the same
-reason. Two
-consequences for the specification: `cumul_cofix_case` is a provably DEAD rule,
-since it has no well-typed instance, and `cofix_case_reduct_typing_nondependent_return`
-is now redundant. Both are kept, the rule because it is the step a weak head
-machine takes and because it would become live again if a case on a coinductive
-were ever allowed, which Rocq permits and this specification does not.
+reason. Two consequences for the specification: `cumul_cofix_case` was a
+provably DEAD rule, since it has no well-typed instance, and
+`cofix_case_reduct_typing_nondependent_return` is now redundant. The rule has
+since been removed outright, see 3a; the helper is kept.
 
 **2026-10-01: the computational relation's own comparison soundness, type
 level.** The missing theorem above now has a file,
@@ -3559,35 +3557,26 @@ Each was acted on; the log number is where the reasoning is.
   (117, 118, 119): `cumul_beta`, `cumul_zeta`, `cumul_Lambda`, `cumul_LetIn`,
   `cumul_Proj`. After these, no case of `cumulSpec0_typing` reads validity
   directly.
-- **`cumul_cofix_case` carries its reduct's typing.** The rule typed only its
-  redex, so endpoint typing had to prove that a cofixpoint scrutinee's
-  unfolding keeps the match's type, which is `CoFixCaseRhsStatement`, and the
-  only proof of it rules out a relevant cofixpoint scrutinee by normalizing.
-  The rule now carries the reduct's typing beside the redex's, exactly as
-  `cumul_beta` and `cumul_delta` already carry theirs. This makes `cumulSpec0`
-  strictly smaller, and it makes `cumul_typing` normalization-free in one more
-  input: the obligation is now owed by whoever builds the rule, which is the
-  soundness-of-checking direction, where normalization is available. The rule
-  also stops firing on a scrutinee that merely converts to a cofixpoint
-  application; the congruences recover that by converting the scrutinee first.
-- **`cumul_cofix_case` carries the declared relevance too.** The rule fired at
-  any inductive, while the two iota rules beside it, `cumul_iota_rel` and
-  `cumul_iota_irrel`, are split by `ind_relevance`. At an irrelevant inductive
-  that left one node with two contractions that no reduction joins:
-  `cumul_iota_irrel` expands such a node into projections of whatever
-  scrutinee it has, a cofixpoint application included, and `cumul_cofix_case`
-  unfolded the cofixpoint under it instead. A weak head machine can take only
-  one of the two, and `dn_cofix_case` and `dn_iota_irrel` are told apart by
-  the relevance and by nothing else, so the operational rule has always
-  carried `ind_relevance idecl = Relevant` and the conversion has not.
-  Completeness of the deep comparison is where the gap shows:
-  `complete_cofix_case_case` has to turn the rule into a step of the machine,
-  and the relevance is the one premise it cannot recover, since `type_Case`
-  does not constrain it. The rule now carries `declared_inductive` and the
-  relevance equation, exactly as `cumul_iota_rel` does. What this gives up is
-  a corner of a feature the target theory does not have: an irrelevant
-  coinductive is a singleton proposition in `sProp` whose block is
-  `CoFinite`, and Lean has no coinductive types at all.
+- **`cumul_cofix_case` is GONE: typing admits no instance of it.** The
+  specification now has one cofix rule, `cumul_cofix_proj`, and `cumulSpec0`
+  has 28 constructors rather than 29. A case node's scrutinee family may not
+  be `CoFinite`, by `case_side_conditions`, while `wf_cofixpoint` forces a
+  cofixpoint's declared arity to conclude in one that is `CoFinite`, and
+  `ComputationalSoundness.cofix_case_scrutinee_absurd` identifies the two
+  families by walking the application spine under `Property1`. So the rule had
+  no well-typed redex to relate, and every premise it had been given in order
+  to keep it honest, the reduct's typing and then `declared_inductive` with
+  `ind_relevance idecl = Relevant`, was in truth the statement that its redex
+  does not exist. Nothing is lost downstream: the step a weak head machine
+  takes at such a node, `dn_cofix_case`, is kept and is sound by that same
+  vacuity, which is how `Conversion/PCUICComputationalNormalSound.v` already
+  discharged it, so removing the rule only deletes the case from the
+  congruences, from the three induction principles, from the size measure and
+  from `comparison_complete_all`.
+  What this gives up is a corner of a feature the target theory does not have:
+  Rocq allows a case on a coinductive and this specification does not, and Lean
+  has no coinductive types at all. Read the rule and its premises at
+  `ab8f7706`.
 - **Positionwise instance comparison** in `cumul_Ind` and `cumul_Construct`
   (53), per decision 2.
 - **A real gap: two cofixpoints were related by nothing** (65), repaired at the

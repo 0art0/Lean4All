@@ -1243,9 +1243,10 @@ Qed.
 
 (** * A case on a cofixpoint application is never well typed
 
-    The premise [cumul_cofix_case] carries, the reduct's typing, is really the
-    statement that its redex does not exist, because for a motive that depends on
-    the scrutinee nothing converts a cofixpoint application with its unfolding.
+    This is why the specification has no cofix-case rule: for a motive that
+    depends on the scrutinee nothing converts a cofixpoint application with its
+    unfolding, so a rule carrying the reduct's typing would really be carrying
+    the statement that its redex does not exist.
     That statement needs only [Property1]: [case_side_conditions] forbids a
     CoFinite scrutinee family while [wf_cofixpoint] forces a cofixpoint's
     conclusion family to be CoFinite, and the two families are identified by

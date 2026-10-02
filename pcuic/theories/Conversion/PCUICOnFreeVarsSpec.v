@@ -862,17 +862,7 @@ Proof.
     rw on_free_vars_mkApps hargs andb_true_r.
     now eapply on_free_vars_unfold_fix.
 
-  (* --- 23. cumul_cofix_case ------------------------------------ proved -- *)
-  - intros Γ pb ip mdecl idecl p mfix idx args narg fn brs T _ _ hty hred hunf hΓ.
-    destruct (Hty _ _ _ hΓ hty) as [hl hT].
-    repeat split => //.
-    move: hl => /= /and5P [] h1 h2 h3 h4 h5.
-    rw on_free_vars_mkApps in h4. move/andP: h4 => [] hcofix hargs.
-    apply/and5P; split => //.
-    rw on_free_vars_mkApps hargs andb_true_r.
-    now eapply on_free_vars_unfold_cofix.
-
-  (* --- 24. cumul_cofix_proj ------------------------------------ proved -- *)
+  (* --- 23. cumul_cofix_proj ------------------------------------ proved -- *)
   (* A projection node carries the parameters of the scrutinee's type, which the
      reduction leaves alone. *)
   - intros Γ pb pr ui pars sp mfix idx args narg fn T hty _ hunf hΓ.
@@ -884,14 +874,14 @@ Proof.
     cbn. rw hpars /= on_free_vars_mkApps hargs andb_true_r.
     now eapply on_free_vars_unfold_cofix.
 
-  (* --- 25. cumul_delta ----------------------------------------- proved -- *)
+  (* --- 24. cumul_delta ----------------------------------------- proved -- *)
   - intros Γ pb c decl body hdecl ui hty hbody hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hA].
     repeat split => //.
     rw on_free_vars_subst_instance.
     apply closed_on_free_vars. exact (Hcstbody _ _ _ hdecl hbody).
 
-  (* --- 26. cumul_proj ------------------------------------------ proved -- *)
+  (* --- 25. cumul_proj ------------------------------------------ proved -- *)
   (* The scrutinee is a saturated constructor node, so the projected field is
      one of the arguments its openness hands over. *)
   - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
@@ -903,19 +893,19 @@ Proof.
     move/forallb_All: hargs => hargs'.
     exact (nth_error_all hnth hargs').
 
-  (* --- 27. cumul_PI -------------------------------------------- proved -- *)
+  (* --- 26. cumul_PI -------------------------------------------- proved -- *)
   - intros Γ pb t u A ht hu _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 28. cumul_eta_fun --------------------------------------- proved -- *)
+  (* --- 27. cumul_eta_fun --------------------------------------- proved -- *)
   - intros Γ pb na t u A B sA sB _ _ ht hu _ _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hprod].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 29. cumul_eta_record ------------------------------------ proved -- *)
+  (* --- 28. cumul_eta_record ------------------------------------ proved -- *)
   (* The expansion is a constructor node applied to the parameters and the
      projections, and nothing of it is needed here: both endpoints are typed. *)
   - intros Γ pb t u ind mdecl idecl cdecl ui args _ _ ht hu _ _ hΓ.
