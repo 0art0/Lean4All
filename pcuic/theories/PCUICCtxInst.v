@@ -5,13 +5,42 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICInduction PCUICEquality PCUICTyping PCUICCumulativitySpec PCUICContextSubst
   PCUICSubslet PCUICSubstitution PCUICContextConversionTyp PCUICSubstCongr PCUICWfUniverses
-  PCUICUnivSubst PCUICClosedTyp.
+  PCUICUnivSubst PCUICClosedTyp PCUICClosed.
 (* Qualified: [Legacy/Typing] holds a file of the same name, for the
    unannotated syntax, and a short [Require] would be ambiguous. *)
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
+
+(** Three facts about [firstn], [skipn] and [List.rev] that the walks below
+    and the projections of a record both need: a list's prefix of length [S n]
+    is its prefix of length [n] with the [n]-th element appended, and the
+    reversed list's tail is the reverse of a prefix. *)
+Lemma firstn_S_app {A : Type} (l : list A) n x :
+  nth_error l n = Some x -> List.firstn (S n) l = List.firstn n l ++ [x].
+Proof.
+  induction l in n |- *; destruct n; cbn; try discriminate.
+  - now intros [= ->].
+  - intro h. now rw (IHl n h).
+Qed.
+
+Lemma rev_firstn_S {A : Type} (l : list A) n x :
+  nth_error l n = Some x ->
+  List.rev (List.firstn (S n) l) = x :: List.rev (List.firstn n l).
+Proof.
+  intro h. rw (firstn_S_app l n x h) rev_app_distr. reflexivity.
+Qed.
+
+Lemma skipn_rev_firstn {A : Type} (l : list A) n :
+  n <= #|l| -> List.skipn n (List.rev l) = List.rev (List.firstn (#|l| - n) l).
+Proof.
+  intro hn.
+  assert (hlen : n = #|List.rev (List.skipn (#|l| - n) l)|).
+  { len. rw length_skipn. lia. }
+  rw -{1}(firstn_skipn (#|l| - n) l) rev_app_distr.
+  exact (skipn_all_app_eq n _ _ hlen).
+Qed.
 
 Lemma subst_telescope_length s k Γ : #|subst_telescope s k Γ| = #|Γ|.
 Proof. now rw /subst_telescope mapi_length. Qed.
@@ -292,6 +321,64 @@ Proof using wfΣ.
     intros.
     depelim wfΔ.
     specialize (IHΔ _ wfΔ _ subr). constructor; auto.
+Qed.
+
+(** The converse of [ctx_inst_subslet] across the smashing: a substitution for
+    the SMASHED context is a telescope walk.  The forward direction is
+    [PCUICAnnotatedSmash.annotated_subslet_smash], which reads a walk as a
+    substitution for the smashed context; this reads one back.  The induction
+    peels the OUTERMOST declaration, which is the telescope's first, so that it
+    runs the same way the walk does: an assumption there is the smashed
+    context's last entry, and a let is the one entry the smashing removes, so
+    the let's own typing has to be rebuilt, and that is what the [wf_local]
+    premise is for. *)
+Lemma ctx_inst_of_smash {Γ} {Δ : context} {args} :
+  wf_local Σ (Γ ,,, Δ) ->
+  #|args| = context_assumptions Δ ->
+  subslet Σ Γ (List.rev args) (smash_context [] Δ) ->
+  ctx_inst (typing Σ) Γ args (List.rev Δ).
+Proof using wfΣ.
+  revert args. induction Δ using ctx_length_rev_ind; intros args hw hlen hs.
+  1:{ destruct args; [constructor|discriminate hlen]. }
+  rw context_assumptions_app in hlen.
+  rw app_context_assoc in hw.
+  rw rev_unit.
+  destruct d as [na [b|] A sd]; cbn [context_assumptions] in hlen.
+  1:{ (* a let: the smashing removes it and substitutes its body, and the walk
+         does the same, so what is needed is the let's own typing *)
+      rw Nat.add_0_r in hlen.
+      rw smash_context_app_def in hs.
+      constructor.
+      rw subst_telescope_subst_context.
+      assert (hb : Σ ;;; Γ |- b : A).
+      { pose proof (hj := (All_local_env_tip (All_local_env_app_inv hw).1).2).
+        exact (unlift_TermTyp hj). }
+      assert (hsub : subslet Σ Γ [b] [vdef na sd b A]).
+      { rw -{1}(subst_empty 0 b). constructor; [constructor|].
+        rw !subst_empty. exact hb. }
+      apply X; [now len|exact (substitution_wf_local hsub hw)| |exact hs].
+      rw hlen. now len. }
+  (* an assumption: the smashed context's LAST entry, so its type is the
+     declared one and the rest of the substitution is the walk's *)
+  cbn in hlen.
+  destruct args as [|a args]; [exfalso; cbn in hlen; lia|].
+  cbn [length] in hlen.
+  rw smash_context_app_ass in hs.
+  cbn [List.rev] in hs.
+  assert (hlens : #|smash_context [] Γ0| = #|List.rev args|) by len.
+  destruct (subslet_app_inv (Δ := [vass na sd A])
+    (Δ' := smash_context [] Γ0) hs) as [hhead htail].
+  rw hlens in hhead htail.
+  rw (skipn_all_app_eq #|List.rev args| (List.rev args) [a] eq_refl)
+    in hhead htail.
+  rw (firstn_app_left #|List.rev args| (List.rev args) [a] eq_refl) in htail.
+  assert (ha : Σ ;;; Γ |- a : A).
+  { depelim hhead. rw subst_empty in t0. exact t0. }
+  rw -(smash_context_subst [] [a] 0 Γ0) subst_context_nil in htail.
+  constructor; [exact ha|].
+  rw subst_telescope_subst_context.
+  apply X; [now len|exact (substitution_wf_local hhead hw)| |exact htail].
+  len.
 Qed.
 
 Set Default Goal Selector "!".

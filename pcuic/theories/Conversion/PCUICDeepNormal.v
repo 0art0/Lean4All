@@ -53,7 +53,15 @@ Record normal_case_constraints {cf : checker_flags} (Σ : global_env_ext)
 }.
 
 (** The irrelevant guard contains only declaration and shape constraints.
-    Its two tested types are computed below and normalized by the rules. *)
+    Its two tested types are computed below and normalized by the rules, AT
+    THE PREDICATE'S SORT: the record stores no sort of its own.  A sort the
+    rules were free to choose would be a sort nothing relates to a typing of
+    the two tested types, and the guard's conversion is then unobtainable from
+    the two normalizations, since a derivation of this relation carries no
+    typing.  The predicate's sort is the one the case node's own typing gives
+    both types, the left by weakening of the result type's sorting and the
+    right as a premise of [case_branch_typing], so at that sort the two
+    normalizations plus comparison soundness DISCHARGE the guard. *)
 Record irrelevant_case_data {cf : checker_flags} (Σ : global_env_ext)
     (Γ : context) (ci : case_info) (p : predicate term) (c : term)
     (brs : list (branch term)) : Type := {
@@ -61,7 +69,6 @@ Record irrelevant_case_data {cf : checker_flags} (Σ : global_env_ext)
   ic_idecl : one_inductive_body;
   ic_cdecl : constructor_body;
   ic_branch : branch term;
-  ic_sort : sort;
   ic_declared : declared_inductive Σ ci.(ci_ind) ic_mdecl ic_idecl;
   ic_relevance : ic_idecl.(ind_relevance) = Irrelevant;
   ic_elimination : forall s, is_allowed_elimination ic_idecl.(ind_kelim) s;
@@ -76,7 +83,6 @@ Arguments ic_mdecl {cf Σ Γ ci p c brs} _.
 Arguments ic_idecl {cf Σ Γ ci p c brs} _.
 Arguments ic_cdecl {cf Σ Γ ci p c brs} _.
 Arguments ic_branch {cf Σ Γ ci p c brs} _.
-Arguments ic_sort {cf Σ Γ ci p c brs} _.
 Arguments ic_declared {cf Σ Γ ci p c brs} _.
 Arguments ic_relevance {cf Σ Γ ci p c brs} _.
 Arguments ic_elimination {cf Σ Γ ci p c brs} _.
@@ -183,8 +189,8 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (iota_red ci.(ci_npar) p args br))
 | dn_iota_irrel Γ ci p c brs
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
-    normal_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
-    normal_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
+    normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
+    normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
     normal_form_eqb Σ nl nr = true ->
     normal_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
 | dn_cofix_case Γ ci p mfix idx args narg fn brs mdecl idecl :
@@ -254,8 +260,8 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_whne Γ (tCase ci p c brs))
 | dn_whne_case_irrel Γ ci p c brs
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
-    normal_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
-    normal_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
+    normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
+    normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
     normal_form_eqb Σ nl nr = false ->
     normal_derivation (nj_whne Γ (tCase ci p c brs))
 | dn_whne_case_empty Γ ci p c brs mdecl idecl :
@@ -528,8 +534,8 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 | dn_neutral_case_irrel Γ ci p c brs
     (d : irrelevant_case_data Σ Γ ci p c brs)
     nl nr nparams nctx nret nbs nc nI ps :
-    normal_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
-    normal_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
+    normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
+    normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
     normal_form_eqb Σ nl nr = false ->
 
     normal_case_constraints Σ ci p ps d.(ic_mdecl) d.(ic_idecl) ->
@@ -709,8 +715,8 @@ Definition deep_mfix {cf : checker_flags} Σ Γ Ξ defs n :=
 Definition irrelevant_case_guard_decision {cf : checker_flags}
     (Σ : global_env_ext) (Γ : context) ci p c brs
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr
-    (hl : deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort))
-    (hr : deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort)) :
+    (hl : deep_type Σ (ic_context d) (ic_left d) nl p.(psort))
+    (hr : deep_type Σ (ic_context d) (ic_right d) nr p.(psort)) :
   whred1 Σ Γ (tCase ci p c brs) (ic_reduct d) +
   whne Σ Γ (tCase ci p c brs).
 Proof.

@@ -374,3 +374,209 @@ Proof using wfΣ.
 Qed.
 
 End ProjectionEndpoints.
+
+(** * The fields of a constructor node
+
+    A projection of a constructor is the argument that constructor carries at
+    that field's position.  The typed conversion rule [cumul_proj] asks for the
+    argument's typing at the projection's type as a PREMISE, and that premise is
+    what this section proves, so that a consumer of the rule does not have to
+    assume it.
+
+    It cannot be proved one field at a time in isolation.  The [k]-th field's
+    declared type is instantiated by the PROJECTIONS of the scrutinee for the
+    fields before it, while the constructor's own arguments instantiate the
+    same telescope by the ARGUMENTS, so the two instantiations agree only once
+    the earlier projections are known to be the earlier arguments.  The
+    induction on the field index therefore carries the whole relation between
+    the two substitutions, and each step closes one field with [cumul_proj] at
+    the type the steps before it have aligned. *)
+
+Section ProjectedFields.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
+  {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
+  {pars args : list term}.
+Context (hd : declared_constructor Σ (ind, 0) md id cd).
+Context (hps : on_projections md ind.(inductive_mind) ind.(inductive_ind)
+  id id.(ind_indices) cd).
+Context (hu : consistent_instance_ext Σ md.(ind_universes) u).
+Context (hc : Σ ;;; Γ |- tConstruct ind 0 u args : tInd ind u pars).
+Context (hlenpars : #|pars| = md.(ind_npars)).
+Context (hip : ctx_inst (typing Σ) Γ pars
+  (List.rev (subst_instance u md.(ind_params)))).
+(* The constructor's own walk, at the instance the PROJECTION reads.  A
+   consumer transports it there from the constructor node's own instance, which
+   is what the two instances being comparable buys. *)
+Context (hwalk : ctx_inst (typing Σ) Γ args
+  (List.rev (cstr_telescope ind md cd u))).
+Context (hnode : cstr_node_type ind md cd u args = tInd ind u pars).
+Context (hargpars : List.firstn md.(ind_npars) args = pars).
+
+Let c := tConstruct ind 0 u args.
+Let fields := smash_context [] (md.(ind_params) ,,, cd.(cstr_args)).
+Let nfields := context_assumptions cd.(cstr_args).
+
+Lemma projected_args_length : #|args| = md.(ind_npars) + nfields.
+Proof using All.
+  pose proof (ctx_inst_length hwalk) as h.
+  rw context_assumptions_rev in h.
+  unfold cstr_telescope, app_context in h.
+  rw context_assumptions_app in h.
+  rw h /nfields !context_assumptions_subst_instance.
+  pose proof (onNpars (on_declared_inductive (proj1 hd)).1) as e.
+  rw -e. lia.
+Qed.
+
+(** The whole argument list IS a substitution for the constructor's smashed
+    telescope: that is what a telescope walk gives, with the lets expanded. *)
+Lemma projected_args_subslet :
+  subslet Σ Γ (List.rev args) (subst_instance u fields).
+Proof using All.
+  unfold fields. rw annotated_smash_instance subst_instance_app_ctx.
+  change (subst_instance u md.(ind_params) ,,, subst_instance u cd.(cstr_args))
+    with (cstr_telescope ind md cd u).
+  apply (annotated_subslet_smash (ctx_inst_context_subst hwalk)).
+  apply (ctx_inst_subslet (ept_cstr_telescope (typing_wf_local hc) hd hu)).
+Qed.
+
+(** The argument at one field, with the arguments before it as the
+    substitution: what the walk gives, read at that field. *)
+Lemma projected_args_subslet_at {k arg} :
+  k < nfields -> nth_error args (md.(ind_npars) + k) = Some arg ->
+  subslet Σ Γ (arg :: List.rev (List.firstn (md.(ind_npars) + k) args))
+    (subst_instance u (skipn (nfields - S k) fields)).
+Proof using All.
+  intros hk harg.
+  pose proof (hs := subslet_skipn Σ Γ _ _ (nfields - S k)
+    projected_args_subslet).
+  rw -map_skipn in hs.
+  rw (skipn_rev_firstn args (nfields - S k)) in hs.
+  1:{ rw projected_args_length. lia. }
+  rw projected_args_length in hs.
+  replace (md.(ind_npars) + nfields - (nfields - S k))
+    with (S (md.(ind_npars) + k)) in hs by lia.
+  rw (rev_firstn_S args (md.(ind_npars) + k) arg harg) in hs.
+  exact hs.
+Qed.
+
+(** One field, given the alignment of the fields before it: the projection and
+    the argument are convertible at the projection's own type, and the argument
+    is typed there.  Everything else in this section is the induction that
+    supplies the hypothesis. *)
+Lemma projected_field_step {k pd arg} :
+  nth_error id.(ind_projs) k = Some pd ->
+  nth_error args (md.(ind_npars) + k) = Some arg ->
+  conv_subslet (Σ := Σ) Γ
+    (projection_arguments ind md id u pars c k)
+    (List.rev (List.firstn (md.(ind_npars) + k) args))
+    (projection_prefix md cd u k) ->
+  (Σ ;;; Γ |- arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
+  × cumulSpec0 typing Σ Γ Conv
+      (tProj (mkProjection ind md.(ind_npars) k) u pars
+        (subst_instance_sort u pd.(proj_sort)) c)
+      arg (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
+Proof using All.
+  intros hpd harg ih.
+  assert (hk : k < nfields).
+  { pose proof (h := nth_error_Some_length hpd).
+    rw (on_projs_all _ _ _ _ _ _ hps) in h. exact h. }
+  destruct (projection_field_data (c := c) hd hps hlenpars hpd hk)
+    as (na & A & hfield & hinst).
+  assert (hskip : skipn (nfields - S k) fields
+      = vass na pd.(proj_sort) A :: skipn (nfields - k) fields).
+  { rw (annotated_skipn_nth _ _ _ hfield). do 2 f_equal. lia. }
+  (* the field's type, sorted in the context its prefix leaves *)
+  pose proof (hwf := projection_fields_wf hd hps hu hc hlenpars hip).
+  pose proof (hA := annotated_field_typing hwf hfield).
+  assert (heskip : skipn (S (nfields - S k)) fields = skipn (nfields - k) fields)
+    by (f_equal; lia).
+  rw heskip in hA.
+  (* the projection, at the type the projections before it give the field *)
+  assert (hdp : declared_projection Σ (mkProjection ind md.(ind_npars) k)
+    md id cd pd) by exact (conj hd (conj hpd eq_refl)).
+  pose proof (hproj := declared_projection_typing hdp hc hlenpars hip).
+  pose proof (hsort := declared_projection_sorting hdp hc hlenpars hip).
+  (* the argument, at the type the arguments before it give the field: the
+     constructor's own walk, read at this field *)
+  pose proof (hs := projected_args_subslet_at hk harg).
+  rw hskip in hs.
+  pose proof (hargR := annotated_subslet_ass_head hs).
+  cbn in hargR.
+  (* the two instantiations of the field's type agree *)
+  pose proof (hAconv := typing_subst_congr_list (typing_wf_local hc) ih hA).
+  cbn [subst] in hAconv.
+  rw -(hinst u hu) in hAconv.
+  assert (hargL : Σ ;;; Γ |- arg
+      : subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
+  { eapply type_Cumul; [exact hargR|exact hsort|].
+    apply cumul_Sym. exact hAconv. }
+  split; [exact hargL|].
+  eapply cumul_proj;
+    [exact hproj|exact hargL|cbn; exact harg|exact hdp|exact hwalk|exact hnode].
+Qed.
+
+(** The two substitutions, related field by field.  The left one is the
+    scrutinee's projections, the right one its arguments. *)
+Lemma projected_field_conv_subslet k : k <= nfields ->
+  conv_subslet (Σ := Σ) Γ
+    (projection_arguments ind md id u pars c k)
+    (List.rev (List.firstn (md.(ind_npars) + k) args))
+    (projection_prefix md cd u k).
+Proof using All.
+  induction k as [|k ih]; intro hk.
+  - unfold projection_arguments, projection_prefix.
+    cbn [record_projections app].
+    rw Nat.sub_0_r Nat.add_0_r hargpars projection_parameters_suffix.
+    exact (conv_subslet_refl (projection_parameters_subslet hd hps hu hc
+      hlenpars hip)).
+  - specialize (ih ltac:(lia)).
+    pose proof (hplen := on_projs_all _ _ _ _ _ _ hps).
+    destruct (nth_error id.(ind_projs) k) as [pd|] eqn:hpd.
+    2:{ apply nth_error_None in hpd. lia. }
+    destruct (nth_error args (md.(ind_npars) + k)) as [arg|] eqn:harg.
+    2:{ apply nth_error_None in harg. rw projected_args_length in harg. lia. }
+    destruct (projected_field_step hpd harg ih) as [hargL hconv].
+    destruct (projection_field_data (c := c) hd hps hlenpars hpd ltac:(lia))
+      as (na & A & hfield & hinst).
+    assert (hskip : skipn (nfields - S k) fields
+        = vass na pd.(proj_sort) A :: skipn (nfields - k) fields).
+    { rw (annotated_skipn_nth _ _ _ hfield). do 2 f_equal. lia. }
+    pose proof (hproj := declared_projection_typing
+      (conj hd (conj hpd eq_refl) : declared_projection Σ
+        (mkProjection ind md.(ind_npars) k) md id cd pd) hc hlenpars hip).
+    rw (hinst u hu) in hproj hargL hconv.
+    unfold projection_arguments, projection_prefix.
+    rw hskip. cbn [subst_instance subst_instance_context map_context_su].
+    cbn [record_projections]. rw nth_error_map hpd. cbn [option_map app].
+    rw Nat.add_succ_r (rev_firstn_S args (md.(ind_npars) + k) arg harg).
+    constructor; [exact ih|exact hproj| |exact hconv].
+    (* the argument at the type the ARGUMENTS give the field, which is what the
+       walk itself provides *)
+    assert (hk' : k < nfields) by lia.
+    pose proof (hs := projected_args_subslet_at hk' harg).
+    rw hskip in hs.
+    pose proof (hargR := annotated_subslet_ass_head hs). cbn in hargR.
+    exact hargR.
+Qed.
+
+(** What a consumer of [cumul_proj] wants: the projected field is typed at the
+    projection's own type, and converts to the projection. *)
+Theorem projected_field_typing {k pd arg} :
+  nth_error id.(ind_projs) k = Some pd ->
+  nth_error args (md.(ind_npars) + k) = Some arg ->
+  (Σ ;;; Γ |- arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
+  × cumulSpec0 typing Σ Γ Conv
+      (tProj (mkProjection ind md.(ind_npars) k) u pars
+        (subst_instance_sort u pd.(proj_sort)) c)
+      arg (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
+Proof using All.
+  intros hpd harg.
+  assert (hk : k < nfields).
+  { pose proof (h := nth_error_Some_length hpd).
+    rw (on_projs_all _ _ _ _ _ _ hps) in h. exact h. }
+  exact (projected_field_step hpd harg
+    (projected_field_conv_subslet k ltac:(lia))).
+Qed.
+
+End ProjectedFields.

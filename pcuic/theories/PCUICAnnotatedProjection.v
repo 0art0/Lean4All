@@ -205,6 +205,148 @@ Qed.
 
 End ProjectionTyping.
 
+(** ** The eta expansion of a record value walks its constructor's telescope
+
+    The expansion is a constructor NODE, so typing it asks for the telescope
+    walk, and the projections' own typings come as a substitution for the
+    SMASHED fields ([projection_prefix_subslet]).  Reading that substitution
+    back as a walk is [PCUICCtxInst.ctx_inst_of_smash], so what is left here is
+    to line up the two lists: the walk's arguments are the parameters followed
+    by the projections in INCREASING order, while the substitution is the
+    projections in decreasing order followed by the reversed parameters. *)
+Lemma record_projections_rev_firstn ind npars u pars (l : list projection_body)
+    c k :
+  k <= #|l| ->
+  record_projections ind npars u pars
+    (map (fun pd => subst_instance_sort u pd.(proj_sort)) l) c k
+  = List.rev (List.firstn k (mapi (fun i pd =>
+      tProj (mkProjection ind npars i) u pars
+        (subst_instance u pd.(proj_sort)) c) l)).
+Proof.
+  induction k as [|k ih]; intro hk; [reflexivity|].
+  cbn [record_projections].
+  destruct (nth_error l k) as [pd|] eqn:hpd.
+  2:{ apply nth_error_None in hpd. lia. }
+  rw (rev_firstn_S _ k (tProj (mkProjection ind npars k) u pars
+    (subst_instance u pd.(proj_sort)) c)).
+  1:{ rw nth_error_mapi hpd. reflexivity. }
+  rw nth_error_map hpd /=. f_equal. apply ih. lia.
+Qed.
+
+(** The two orders: the projections a record's expansion applies, in increasing
+    order, reversed, are the ones a projection's substitution carries. *)
+Lemma record_projections_rev ind npars u pars (l : list projection_body) c :
+  record_projections ind npars u pars
+    (map (fun pd => subst_instance_sort u pd.(proj_sort)) l) c #|l|
+  = List.rev (mapi (fun i pd =>
+      tProj (mkProjection ind npars i) u pars
+        (subst_instance u pd.(proj_sort)) c) l).
+Proof.
+  rw (record_projections_rev_firstn ind npars u pars l c #|l| (le_n _)).
+  f_equal. apply firstn_all2. now len.
+Qed.
+
+Section RecordEtaWalk.
+Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
+Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
+  {id : one_inductive_body} {cd : constructor_body} {u : Instance.t}
+  {pars : list term} {x : term}.
+Context (hd : declared_constructor Σ (ind, 0) md id cd).
+Context (heta : eta_record id = true).
+Context (hu : consistent_instance_ext Σ md.(ind_universes) u).
+Context (hx : Σ ;;; Γ |- x : tInd ind u pars).
+Context (hlenpars : #|pars| = md.(ind_npars)).
+Context (hip : ctx_inst (typing Σ) Γ pars
+  (List.rev (subst_instance u md.(ind_params)))).
+
+(** The record's data, read off the eta flag: one constructor, which is the
+    declared one, and as many projections as the constructor has fields. *)
+Lemma record_eta_one_ctor : id.(ind_ctors) = [cd].
+Proof using hd heta.
+  pose proof (he := heta). pose proof (hcd := proj2 hd).
+  unfold eta_record in he.
+  destruct (ind_ctors id) as [|cd0 [|cd1 cs]] eqn:ectors; try discriminate he.
+  cbn in hcd. injection hcd as e. rw e. reflexivity.
+Qed.
+
+Lemma record_eta_fields :
+  #|id.(ind_projs)| = context_assumptions cd.(cstr_args).
+Proof using hd heta.
+  pose proof (he := heta). unfold eta_record in he.
+  rw record_eta_one_ctor in he.
+  destruct id.(ind_indices); try discriminate he.
+  now apply Nat.eqb_eq in he.
+Qed.
+
+(** The parameters alone, as a substitution for the smashed parameters.  This
+    is [projection_parameters_subslet] without the projections, which a record
+    with NO field does not have. *)
+Lemma record_parameters_subslet :
+  subslet Σ Γ (List.rev pars)
+    (subst_instance u (smash_context [] md.(ind_params))).
+Proof using All.
+  rw annotated_smash_instance.
+  apply (annotated_subslet_smash (ctx_inst_context_subst hip)).
+  apply ctx_inst_subslet.
+  pose proof (hw := ept_cstr_telescope (typing_wf_local hx) hd hu).
+  unfold cstr_telescope in hw. rw app_context_assoc in hw.
+  exact (All_local_env_app_inv hw).1.
+Qed.
+
+Lemma record_eta_subslet :
+  subslet Σ Γ
+    (List.rev (pars ++ PCUICCumulativitySpec.record_projections ind md id u pars x))
+    (subst_instance u (smash_context [] (md.(ind_params) ,,, cd.(cstr_args)))).
+Proof using All.
+  rw rev_app_distr.
+  change (PCUICCumulativitySpec.record_projections ind md id u pars x)
+    with (mapi (fun i pd => tProj (mkProjection ind md.(ind_npars) i) u pars
+      (subst_instance u pd.(proj_sort)) x) id.(ind_projs)).
+  rw -(record_projections_rev ind md.(ind_npars) u pars id.(ind_projs) x).
+  rw record_eta_fields.
+  destruct (ind_projs id) as [|pd0 ps] eqn:eprojs.
+  2:{ (* at least one field, so the block declares its projections *)
+      pose proof (ho := (on_declared_inductive (proj1 hd)).2.(onProjections)).
+      rw eprojs record_eta_one_ctor in ho. cbn in ho.
+      rw -eprojs.
+      pose proof (hs := projection_prefix_subslet hd ho hu hx hlenpars hip
+        (context_assumptions cd.(cstr_args)) (le_n _)).
+      rw Nat.sub_diag skipn_0 in hs. exact hs. }
+  (* no field: the walk is the parameters', and smashing the constructor's
+     arguments adds nothing *)
+  assert (hnf : context_assumptions cd.(cstr_args) = 0)
+    by (rw -record_eta_fields eprojs; reflexivity).
+  rw hnf /=.
+  assert (hsm : smash_context [] (md.(ind_params) ,,, cd.(cstr_args))
+      = smash_context [] md.(ind_params)).
+  { rw -(projection_parameters_suffix md.(ind_params) cd.(cstr_args)) hnf
+      skipn_0. reflexivity. }
+  rw hsm. exact record_parameters_subslet.
+Qed.
+
+Theorem record_eta_instantiation :
+  ctx_inst (typing Σ) Γ
+    (pars ++ PCUICCumulativitySpec.record_projections ind md id u pars x)
+    (List.rev (cstr_telescope ind md cd u)).
+Proof using All.
+  apply ctx_inst_of_smash.
+  - exact (ept_cstr_telescope (typing_wf_local hx) hd hu).
+  - rw length_app hlenpars.
+    unfold PCUICCumulativitySpec.record_projections.
+    rw mapi_length record_eta_fields.
+    unfold cstr_telescope, app_context.
+    rw context_assumptions_app !context_assumptions_subst_instance.
+    pose proof (onNpars (on_declared_inductive (proj1 hd)).1) as e.
+    rw -e. lia.
+  - assert (hsm : smash_context [] (cstr_telescope ind md cd u)
+        = subst_instance u
+            (smash_context [] (md.(ind_params) ,,, cd.(cstr_args)))).
+    { rw annotated_smash_instance subst_instance_app_ctx /=. reflexivity. }
+    rw hsm. exact record_eta_subslet.
+Qed.
+
+End RecordEtaWalk.
+
 Section ProjectionInversion.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 

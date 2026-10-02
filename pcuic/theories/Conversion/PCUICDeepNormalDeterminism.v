@@ -864,8 +864,8 @@ Lemma irrelevant_case_guard_unique_local
     normal_form_eqb Σ nl m = true) ->
   (forall m s', deep_type Σ (ic_context d) (ic_right d) m s' ->
     normal_form_eqb Σ nr m = true) ->
-  deep_type Σ (ic_context d') (ic_left d') nl' d'.(ic_sort) ->
-  deep_type Σ (ic_context d') (ic_right d') nr' d'.(ic_sort) ->
+  deep_type Σ (ic_context d') (ic_left d') nl' p.(psort) ->
+  deep_type Σ (ic_context d') (ic_right d') nr' p.(psort) ->
   normal_form_eqb Σ nl nr = normal_form_eqb Σ nl' nr'.
 Proof.
   intros luniq runiq hl' hr'.
@@ -877,10 +877,10 @@ Qed.
 Definition IrrelevantCaseGuardConsistent : Type :=
   forall Γ ci p c brs
     (d d' : irrelevant_case_data Σ Γ ci p c brs) nl nr nl' nr',
-    deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
-    deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
-    deep_type Σ (ic_context d') (ic_left d') nl' d'.(ic_sort) ->
-    deep_type Σ (ic_context d') (ic_right d') nr' d'.(ic_sort) ->
+    deep_type Σ (ic_context d) (ic_left d) nl p.(psort) ->
+    deep_type Σ (ic_context d) (ic_right d) nr p.(psort) ->
+    deep_type Σ (ic_context d') (ic_left d') nl' p.(psort) ->
+    deep_type Σ (ic_context d') (ic_right d') nr' p.(psort) ->
     normal_form_eqb Σ nl nr = normal_form_eqb Σ nl' nr'.
 
 Lemma irrelevant_case_guard_unique (htype : TypeNormalUnique) :

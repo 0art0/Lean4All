@@ -454,6 +454,157 @@ of the reduction layer: it is a piece of bookkeeping about a declared record,
 not an assumption about the theory, and the node carries it in its type so that
 nothing hides it.
 
+**2026-10-02: the assembly, and what is left to retire the guard.** One
+induction over the derivation now feeds every node the comparisons of its own
+components, and `comp_deep_normal_comparison_sound` is comparison soundness for
+the computational relation: two terms normalized at the same type whose forms
+agree are convertible. What the certificate development reads off its
+derivations, the typing of each side and the sorting of their common type, is
+supplied by the consumer, which is the whole difference between the two.
+
+No form recursion was needed. The certificate's `sound_form` exists because its
+atomic cases are reached through it; here the derivation induction applies each
+node theorem directly, and only four cases are not an application of one: a
+neutral form read as a type or at the weak-head layer, where the form's
+neutrality is read off the sub-derivation, record eta, which carries its named
+bookkeeping, and the bridge from the weak-head layer to the normal judgement,
+where the form has to be seen not to be a proof.
+
+At that stage the theorem depended on three things beside well-formedness and
+`Property1`: the irrelevant iota guard and the projected field's retyping, which
+are the reduction layer's two residual premises, and `RecordEtaInstantiation`.
+The guard is since retired; see the entry below.
+
+**2026-10-02: the guard IS retired, and what it cost is one sort in the
+relation.** Comparison soundness for the computational relation is exactly the
+theorem the irrelevant iota guard needs: the guard's two sides are normalized in
+one context at one sort and their forms agree, which is its hypothesis. Using it
+looked circular, because the comparison property quantifies over an arbitrary
+right-hand derivation whose reductions can carry guard obligations of their own,
+and because subject reduction for the irrelevant iota step is itself bought by
+the guard, `cumul_iota_irrel`'s last premise being the guard. The way out is a
+measure: at a `dn_iota_irrel` node the two type derivations the guard speaks
+about are SUB-derivations of that node.
+
+Taking it needed two changes, one structural and one in the relation.
+
+The structural one is that every property and every walk now takes the
+RESIDUALS of the derivations it speaks about, that is the premises the
+reductions inside them leave open, collected by a fixpoint `comp_residuals` over
+all 73 constructors, and every inversion returns the residuals of the parts it
+hands back. Inversions are therefore stated with the normal FORM as a variable
+plus an equation, so that dependent elimination substitutes the derivation
+instead of leaving a transport, and the one place where a sub-derivation has to
+be restated at another shape, the branch walk of the irrelevant case node,
+carries its residual along an equation of judgements
+(`comp_residuals_transport`).
+
+The change in the relation is that the three rules about an irrelevant
+singleton case, the iota step and the two neutral ones, normalize their two
+tested types AT THE PREDICATE'S SORT, and `irrelevant_case_data` no longer
+stores a sort of its own. A sort the rules were free to choose is a sort nothing
+relates to a typing of the two tested types, so the guard's conversion was
+unobtainable from the two normalizations: a derivation of this relation carries
+no typing, and a type can be typed at several sorts. At the predicate's sort the
+case node's own typing sorts both sides, the left one by weakening the result
+type's sorting along the branch's context and the right one as a premise of
+`case_branch_typing`, and `comp_irrelevant_iota_guard_sorts` computes exactly
+that. Nothing in the development constructs this record, so the change touched
+only statements, in `PCUICDeepNormal.v`, `PCUICDeepNormalDeterminism.v` and the
+two computational files.
+
+With both in place, `normal_derivation_comp_residuals` proves by one induction
+that every residual a derivation collects holds, the guard branch from the
+comparison soundness of the node's own two type derivations and the induction's
+own hypotheses for their residuals. So the two theorems are proved in sequence
+rather than simultaneously: comparison soundness CONSUMES residuals as
+hypotheses, the residual induction SUPPLIES them and may call comparison
+soundness on sub-derivations. The third piece the previous plan anticipated,
+soundness of the sort a type derivation records, is not needed at all once the
+rule's sort is the predicate's.
+
+`comp_deep_normal_comparison_sound` depends at that point on well-formedness,
+`Property1` and `RecordEtaInstantiation`, and on nothing about conversion; the
+last of those is retired below.
+`IrrelevantIotaGuardConversion` survives as a named statement only for the
+consumers that are below comparison soundness and want a reduction's soundness
+without holding the derivation's residuals; it is itself proved, as
+`comp_irrelevant_iota_guard_conversion`, so nothing in the development assumes
+it.
+
+**2026-10-02: the projected field's retyping is retired too, and it is a
+subject reduction proof.** It was the reduction layer's other residual: the rule
+`cumul_proj` carries the typing of the projected field at the projection's type
+as a premise, so a consumer of a derivation it did not build had to assume it.
+`PCUICProjectionConversion.projected_field_typing` proves it, and
+`projected_field_retyping` carries it to an arbitrary redex. Nothing about
+normalization enters, only the constructor's own telescope.
+
+It is not a one-field argument, which is why it was left for last. The `k`-th
+field's declared type is instantiated by the PROJECTIONS of the scrutinee for
+the fields before it, while the constructor's arguments instantiate the same
+telescope by the ARGUMENTS, so the two agree only once the earlier projections
+are known to be the earlier arguments, and in a TYPED conversion knowing that
+means having typed those earlier fields. The induction on the field index
+therefore carries the whole relation between the two substitutions, as a
+`conv_subslet` between the projections and the arguments over the smashed
+telescope, and each step closes one field with `cumul_proj` at the type the
+steps before it have aligned. The argument's typing at the field's own type is
+then `type_Cumul` along `typing_subst_congr_list` of that relation, which is the
+congruence of substitution the file already had for the two-instance case.
+
+A general redex is brought to that shape by the alignment
+`proj_step_comparison_injective` already used: its constructor's parameters and
+instance are replaced by the projection node's, whose premises are the
+comparisons `Property1` reads off the two types the scrutinee has, and the
+projected field sits past the parameters, so the field is the same term. So
+`projected_field_retyping` takes well-formedness and `Property1` and nothing
+else.
+
+A direct route to the guard was also considered and is closed. One might hope to
+prove it from proof irrelevance: the scrutinee and the constructor applied to
+the branch's projections are both terms of an irrelevant inductive, so they are
+convertible, and the two instantiations of the return type would follow. They
+are convertible only at the SAME type, and the two types differ in their
+INDICES, the scrutinee's own against the ones computed from its projections.
+Making those agree is an eta law for proofs, which the theory does not have;
+testing whether they agree is precisely what the rule's guard does.
+
+**2026-10-02: record eta's instantiation is retired, and with it the last
+hypothesis of comparison soundness.** The record eta node compares two record
+values through their expansions, which are constructor NODES applied to the
+parameters and to the projections, so typing one asks for the walk of the
+constructor's telescope that those arguments make. The certificate relation
+never needs it, because its argument walk carries that instantiation as a typing
+premise; the computational walk carries none, so the node had the walk as a
+named hypothesis.
+
+It is a theorem. The projections' own typings are exactly what
+`projection_prefix_subslet` builds, by induction over the fields, but as a
+SUBSTITUTION FOR THE SMASHED context, which is where a projection's declared
+type lives. Reading such a substitution back as a telescope walk is the general
+`ctx_inst_of_smash`: its induction peels the OUTERMOST declaration, because that
+is the telescope's first and the smashed context's last, so an assumption there
+is read off `subslet_app_inv` and the two agree, while a LET is the one
+declaration the smashing removes, and the walk's step for it has to be rebuilt
+from the let's own typing, which is what the `wf_local` premise supplies. The
+other direction, a walk read as a smashed substitution, was already
+`annotated_subslet_smash`, and the two run the same equations backwards.
+
+What is left is bookkeeping about the two orders: a walk's arguments are the
+parameters and then the projections in INCREASING order, while a projection's
+substitution is the projections in decreasing order and then the reversed
+parameters, which is `record_projections_rev`. The record with NO field is
+covered separately, since the environment declares projections only for a record
+that has one: there `eta_record` forces the constructor to have no field either,
+the smashing of its arguments adds nothing, and the parameters' own substitution
+is the whole of it. That is the case eta for unit needs.
+
+So `comp_deep_normal_comparison_sound` now takes well-formedness and
+`Property1`, and nothing else. All three of the statements it used to assume are
+theorems: `comp_record_eta_instantiation`, `comp_irrelevant_iota_guard_conversion`
+and `projected_field_retyping`.
+
 **2026-10-01: a precision pass over the computational rules.** Moving the
 typing premises out of `Conversion/PCUICDeepNormal.v` left several rules saying
 less than the typing rules force, because a variable that a typing premise used
