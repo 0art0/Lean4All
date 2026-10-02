@@ -340,6 +340,120 @@ derivation. The head is compared by the neutral property at the product the
 node's typing gives it, and the argument by the normal property at the
 annotation's domain, which is also where the certificate reads them.
 
+**2026-10-01: the argument level.** An argument list is walked along a
+TELESCOPE, and each argument is compared by the comparison soundness of its own
+form. The walk is `comp_args_pairwise`, and its output is an `All2` of
+conversions, each at any type its left member has, which the certificate
+development's `cumul_ctx_inst_of_conv_pairs` turns into the walk the
+congruences want without any change, since it takes only an instantiation and a
+pairwise relation.
+
+What the computational relation does not carry is, as everywhere, the typings.
+Each argument's comparison needs the typing of the argument and the SORTING of
+its type at the sort the telescope's declaration records, and `ctx_inst` cannot
+supply the second: its predicate does not see the declaration's sort. So the
+level carries its own walk, `comp_args_typing`, which holds both, and
+`comp_args_typing_of_ctx_inst` builds it from a declared telescope's own well
+formedness and an instantiation, with the substitution accumulated as the
+telescope is consumed from its outer end, which is the bookkeeping
+`PCUICCtxInst` already uses. The two telescopes the eliminators walk are
+instances of it, `comp_args_typing_ind_telescope` and
+`comp_args_typing_cstr_telescope`, so a consumer needs nothing beyond its own
+node's typing.
+
+One detail decided the shape. A telescope may hold DEFINITIONS, which consume a
+declaration without consuming an argument, so the derivation and the typing
+walk have to be peeled TOGETHER: `comp_args_cons_parts` is one inversion of
+both, which is what makes the type and the sort it returns the ones the
+derivation records rather than merely another presentation of them.
+
+**2026-10-01: the projection node, the three case nodes, and the two levels
+they needed.** The neutral judgement's remaining nodes except the fixed point,
+with the context and branch levels built on the way.
+
+The context level extends the BRIDGE rather than producing a conversion: two
+contexts whose forms agree let a comparison go under the binders a case opens,
+and the typings each declaration needs are the ones the two contexts' own well
+formedness carries, so it asks for nothing the certificate version does not.
+The branch level compares each body under the bridge its own branch context
+opens, and takes the typings in the shape `case_branch_typing` carries them,
+which is exactly what a case node's typing hands over.
+
+The four nodes read every typing they need off their own node's typing,
+`annotated_projection_inversion` and `annotated_case_parts`, where a
+certificate reads them off the derivation, and the assembly is the certificate
+development's, `normal_app_comparison_step_of_result_conv` for an application
+and `case_comparison_assembled` for a case, both of which take only
+comparisons and typings.
+
+Two findings. First, the two nodes at an IRRELEVANT inductive, the case on an
+inductive without constructors and the irrelevant singleton case, need nothing
+of their scrutinee's normal form: the scrutinee stands at an irrelevant
+inductive, so the two scrutinees are compared by PROOF IRRELEVANCE once the
+right one is retyped at the left's inductive type, which the parameter
+comparison gives through `cumul_Ind`. The certificate versions pass the
+scrutinee's normal comparison only because they have it.
+
+Second, a node's recorded sort and a typing's sort agree only up to the sort
+comparison, not on the nose: a branch's recorded sort is compared to the
+predicate's, and the one place that reads a recorded sort is proof
+irrelevance, which needs only that the sort is propositional. So the normal
+and weak-head properties now ask for `comp_sorted_at`, a typing at SOME sort
+comparable to the recorded one, which every consumer can supply and which the
+abstraction node turns back into a typing at the recorded sort using the sort's
+well formedness that its own rule carries.
+
+**2026-10-02: the fixed point node, and the spine and block levels.** The
+neutral judgement is now complete: all nine of its nodes are proved.
+
+The spine level is where the computational rule's missing typing shows most
+clearly. The certificate's spine step carries the typing of the head at the
+product the step stores; the computational one carries only the comparison of
+the incoming type's form with that product. So the walk is given the typing of
+the WHOLE application instead, and recovers each step's head typing from it with
+`annotated_mkApps_head` and `inversion_App_parts`, which also supply the
+binder judgement, the codomain's sorting and the argument's typing that the
+application congruence needs. Giving the walk the application's typing rather
+than the head's has a second reason: a spine ends at the type its node records,
+and nothing says the application is typed there, so the walk carries the type
+its CONSUMER has a typing for and concludes the conversion there.
+
+The block level compares the declared types in the ambient context and the
+bodies in the block's own, in that order, because the types' comparison is what
+builds the bridge the bodies are compared under. Its typings are the ones a
+fixed point's typing carries for its block, `on_def_type` and `on_def_body`,
+read off by `typing_fix_block`; the lifted type's sorting at the sort the
+definition records is the ambient one weakened, since `on_def_body` sorts the
+lifted type at a sort of its own.
+
+**2026-10-02: the four remaining term nodes, and the one piece of bookkeeping
+the branch does not have.** The applied inductive, as a type and as a term, the
+constructor, the cofixpoint and record eta. With the type level's inductive node
+the type level is complete as well, so every node of every judgement is now
+proved, modulo one named statement.
+
+Three of the four are the levels below them applied: the inductive compares its
+arguments along the declared telescope and concludes with `cumul_Ind`, the
+constructor the same along the constructor's telescope with `cumul_Construct`,
+and the cofixpoint is the fixed point's argument at the weak-head layer, its
+block compared definition by definition and the congruence carried along the
+two spines.
+
+Record eta needs one thing the branch does not have. The two record values are
+compared through their eta expansions, which are constructor nodes applied to
+the parameters and the projections, so the expansion's arguments have to WALK
+the constructor's telescope. A certificate's argument judgement carries that
+walk as a typing premise; a computational one carries none. The projections'
+own typings are available as a subslet over the SMASHED fields,
+`PCUICAnnotatedProjection.projection_prefix_subslet`, and what is missing is
+only the step from that subslet to the telescope walk, for which the branch has
+the telescope-to-smash direction (`annotated_subslet_smash`) and not its
+converse. Rather than leave the node unproved, the statement is named,
+`RecordEtaInstantiation`, in the same discipline as the two residual premises
+of the reduction layer: it is a piece of bookkeeping about a declared record,
+not an assumption about the theory, and the node carries it in its type so that
+nothing hides it.
+
 **2026-10-01: a precision pass over the computational rules.** Moving the
 typing premises out of `Conversion/PCUICDeepNormal.v` left several rules saying
 less than the typing rules force, because a variable that a typing premise used
