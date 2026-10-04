@@ -1922,7 +1922,7 @@ Lemma ren_neutral_case_empty {ci p c md id ps nparams nctx nret nc nI} :
     ps) ->
   certified_derivation Σ (nj_normal Δ (rename g c) (rename_nf g nc)
     (rename g (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
-    (rename_nf g nI) sProp) ->
+    (rename_nf g nI) sSProp) ->
   certified_derivation Σ (nj_neutral Δ (rename g (tCase ci p c []))
     (rename_nf g (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) nparams nctx nret nfNil nc nfNil))
@@ -2004,7 +2004,7 @@ Lemma ren_neutral_case_irrel {ci p c brs}
     (map (rename_branch g) [d.(ic_branch)]) (rename_nf g nbs)) ->
   certified_derivation Σ (nj_normal Δ (rename g c) (rename_nf g nc)
     (rename g (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
-    (rename_nf g nI) sProp) ->
+    (rename_nf g nI) sSProp) ->
   certified_derivation Σ (nj_neutral Δ (rename g (tCase ci p c brs))
     (rename_nf g (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) nparams nctx nret nbs nc

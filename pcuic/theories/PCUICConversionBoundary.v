@@ -55,7 +55,7 @@ Lemma wf_sort_super' {cf} {Σ : global_env_ext} {u} :
   wf_sort Σ u -> wf_sort Σ (Sort.super u).
 Proof.
   destruct u; cbn.
-  1:intros _ l hin%LevelExprSet.singleton_spec; subst l;
+  1,2: intros _ l hin%LevelExprSet.singleton_spec; subst l;
     apply global_ext_levels_InSet.
   intros Hl l hin.
   eapply Universes.spec_map_succ in hin as [x' [int ->]].

@@ -353,11 +353,11 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_red_type Γ A A' s) ->
     certified_derivation (nj_red_term Γ t t' A' s) ->
     certified_derivation (nj_normal_whnf Γ t' n A' nA s) ->
-    Sort.is_prop s = false ->
+    Sort.is_sprop s = false ->
     certified_derivation (nj_normal Γ t n A nA s)
 | dn_normal_proof Γ t A nA :
-    typing Σ Γ t A -> certified_derivation (nj_type Γ A nA sProp) ->
-    certified_derivation (nj_normal Γ t (nfProof nA) A nA sProp)
+    typing Σ Γ t A -> certified_derivation (nj_type Γ A nA sSProp) ->
+    certified_derivation (nj_normal Γ t (nfProof nA) A nA sSProp)
 | dn_normal_sort Γ s S U :
     typing Σ Γ (tSort s) (tSort S) ->
     certified_derivation (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
@@ -592,7 +592,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_branches Γ ci d.(ic_mdecl) d.(ic_idecl) p 0
       [d.(ic_cdecl)] [d.(ic_branch)] nbs) ->
     certified_derivation (nj_normal Γ c nc
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sProp) ->
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp) ->
     certified_derivation (nj_neutral Γ (tCase ci p c brs)
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
         (normal_instance p.(puinst)) nparams nctx nret nbs nc
@@ -622,7 +622,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
       p.(preturn) nret ps) ->
     certified_derivation (nj_normal Γ c nc
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sProp) ->
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp) ->
     certified_derivation (nj_neutral Γ (tCase ci p c [])
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
         (normal_instance p.(puinst)) nparams nctx nret nfNil nc nfNil)

@@ -1448,7 +1448,7 @@ Qed.
 
 (** A sort-typing chain starts at [Sort.super s]. Sort-chain injectivity
    preserves the universe comparison, which excludes an endpoint at
-   [Sort.sProp]. *)
+   [Sort.sSProp]. *)
 (** The closure lemma: a sort stays a sort and the bound composes.  This is
     all this instance has to say; the walk itself is [chain_propagate]. *)
 Lemma sort_bound_agree {Γ s0 A B} :
@@ -1488,8 +1488,8 @@ Proof using wfΣ hInj hO2 hWhnf gaps.
               (Sort.super s) (whred_refl Γ _)) as [sy [r cs]].
   pose proof (e := whnf_unique (wfΣ := wfΣ) (hTest := hTest)
                      r (whnf_tSort Σ Γ sy)
-                     (whred_refl Γ (tSort Sort.sProp))
-                     (whnf_tSort Σ Γ Sort.sProp)).
+                     (whred_refl Γ (tSort Sort.sSProp))
+                     (whnf_tSort Σ Γ Sort.sSProp)).
   noconf e. destruct s; cbn in cs; exact cs.
 Qed.
 

@@ -1600,26 +1600,36 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition constructor_univs := list sort.
     (* The sorts of the arguments context (without lets) *)
 
-    Definition elim_sort_prop_ind (ind_finite:recursivity_kind) (ind_ctors_sort : list constructor_univs) :=
+    Definition elim_sort_sprop_ind (ind_finite:recursivity_kind) (ind_ctors_sort : list constructor_univs) :=
       match ind_ctors_sort with
       | [] => (* Empty inductive proposition: *) IntoAny
       | [ s ] =>
-        if forallb Sort.is_prop s then
+        if forallb Sort.is_sprop s then
           IntoAny (* Singleton elimination, prevent recursive inductive such as Acc for decidability of conversion *)
         else
-          IntoProp (* Squashed: some arguments are higher than Prop, restrict to Prop *)
-      | _ => (* Squashed: at least 2 constructors *) IntoProp
+          IntoSProp (* Squashed: some arguments are outside SProp, restrict to SProp *)
+      | _ => (* Squashed: at least 2 constructors *) IntoSProp
+      end.
+
+    Definition elim_sort_prop_ind (ind_finite : recursivity_kind)
+        (ind_ctors_sort : list constructor_univs) :=
+      match ind_ctors_sort with
+      | [] => IntoAny
+      | [s] => if forallb Sort.is_propositional s then IntoAny else IntoProp
+      | _ => IntoProp
       end.
 
     Definition check_ind_sorts (Σ : global_env_ext)
               kelim cdecls ind_finite ind_sort : Type :=
       match Sort.to_family ind_sort with
-      | Sort.fProp =>
-        (** The inductive is declared in the impredicative sort Prop *)
+      | Sort.fSProp =>
+        (** The inductive is declared in the proof-irrelevant sort SProp *)
         (** No universe-checking to do: any size of constructor argument is allowed,
             however elimination restrictions apply. *)
+        (allowed_eliminations_subset kelim (elim_sort_sprop_ind ind_finite cdecls) : Type)
+      | Sort.fProp =>
         (allowed_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Type)
-      | _ =>
+      | Sort.fType =>
         (** The inductive is predicative: check that all constructors arguments are
             smaller than the declared universe. *)
         check_constructors_smaller Σ cdecls ind_sort
@@ -1958,7 +1968,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + constructor.
       + exact I.
       + rw /check_ind_sorts /=.
-        destruct Sort.to_family => /=; [destruct ind_kelim => //|constructor].
+        destruct Sort.to_family => /=;
+        [destruct ind_kelim => //|destruct ind_kelim => //|constructor].
       + apply (ind_relevance_compat X).
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.

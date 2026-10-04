@@ -24,7 +24,7 @@ Proof.
   set (na := {| binder_name := nAnon; binder_relevance := relevance_of_sort s |}).
   assert (wfX : wf_local Σ (Γ ,, vass nx (tSort s))).
   { constructor; [exact (typing_wf_local hs)|].
-    exact (tt, existT _ sProp (hs, conj I eq_refl)). }
+    exact (tt, existT _ sSProp (hs, conj I eq_refl)). }
   assert (hX : typing Σ (Γ ,, vass nx (tSort s)) (tRel 0) (tSort s)).
   { exact (type_Rel Σ _ 0 (vass nx (tSort s)) wfX eq_refl). }
   assert (hj : lift_typing typing Σ (Γ ,, vass nx (tSort s))
@@ -40,11 +40,11 @@ Proof.
       (tProd na (tRel 0) (tRel 1)) (tSort s)).
   { pose proof (type_Prod Σ _ na _ _ s s hj hX') as h.
     now rw sort_of_product_idem in h. }
-  assert (hs' : typing Σ (Γ ,, vass nx (tSort s)) (tSort s) (tSort sProp)).
+  assert (hs' : typing Σ (Γ ,, vass nx (tSort s)) (tSort s) (tSort sSProp)).
   { exact (weakening Σ _ [vass nx (tSort s)] _ _ wfΣ wfX hs). }
   assert (hc : cumulSpec0 typing Σ (Γ ,, vass nx (tSort s)) Conv
       (tProd na (tRel 0) (tRel 1)) (tRel 0) (tSort s)).
-  { apply cumul_PI; [exact hP|exact hX|]. exists sProp. exact (hs', eq_refl). }
+  { apply cumul_PI; [exact hP|exact hX|]. exists sSProp. exact (hs', eq_refl). }
   pose proof (hInj _ Conv _ _ s s s (dn_whnf_prod Σ _ _ _ _)
     (dn_whnf_ne Σ _ _ (dn_whne_rel Σ (Γ ,, vass nx (tSort s)) 0 eq_refl)) hP hX hc) as ag.
   destruct (deep_product_agreement_left ag)

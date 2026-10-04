@@ -32,12 +32,12 @@ application and projection annotation invariance.
 ## Proof structure
 
 The observer places the two terms as arguments of a fresh neutral function
-of type `A -> Prop`. For a term normalized at a convertible type `B`, the
-function is retyped to `B -> Prop`. Application congruence compares the sources,
+of type `A -> SProp`. For a term normalized at a convertible type `B`, the
+function is retyped to `B -> SProp`. Application congruence compares the sources,
 `Property2App` compares their certified application forms, and injective
 renaming recovers the argument comparison in the original context.
 
-The result type `Prop` has a relevant sort, so the observer meets the relevance
+The result type `SProp` has a relevant sort, so the observer meets the relevance
 guards. Its arguments may be proofs; their deep forms use proof erasure.
 
 ## Further foundations

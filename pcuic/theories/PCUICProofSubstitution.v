@@ -174,7 +174,7 @@ Proof using wfΣ.
   - pose proof (hw0 := (All_local_env_tip hw).1).
     pose proof (hj := (All_local_env_tip hw).2).
     pose proof (Forall_inv hp) as hd. pose proof (Forall_inv_tail hp) as hp0.
-    assert (hsd : sd = sProp) by exact (hd eq_refl). subst sd.
+    assert (hsd : sd = sSProp) by exact (hd eq_refl). subst sd.
     pose proof (hσ0 := well_subst_tail hσ).
     pose proof (hτ0 := well_subst_tail hτ).
     assert (heq0 : forall x, #|Ξ| <= x -> (↑ ∘s σ) x = (↑ ∘s τ) x).
@@ -194,7 +194,7 @@ Proof using wfΣ.
     intros [|x] decl hn.
     + cbn in hn. injection hn as <-. cbn. sigma.
       eapply cumul_PI; [exact ha|exact ha''|].
-      exists sProp. split; [exact hAσ|reflexivity].
+      exists sSProp. split; [exact hAσ|reflexivity].
     + pose proof (hc := cs_conv _ _ _ _ _ _ hconv x decl hn). sigma in hc. sigma. exact hc.
 Qed.
 

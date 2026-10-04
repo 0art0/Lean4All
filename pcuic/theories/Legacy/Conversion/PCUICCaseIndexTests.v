@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Module CaseIndexTests.
 
 Definition idx_na : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
-Definition idx_sort := Sort.super sProp.
+Definition idx_sort := Sort.super sSProp.
 Definition idx_family_body : one_inductive_body :=
   {| ind_name := "IndexTest"; ind_indices := [vass idx_na (tSort idx_sort)];
      ind_sort := idx_sort; ind_type := tProd idx_na (tSort idx_sort) (tSort idx_sort);
@@ -29,9 +29,9 @@ Definition idx_family_decl : mutual_inductive_body :=
      ind_bodies := [idx_family_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition idx_ind kn := mkInd kn 0.
 Definition idx_pred kn X := mk_predicate [] [X] []
-  (ind_predicate_context (idx_ind kn) idx_family_decl idx_family_body) (tSort sProp).
+  (ind_predicate_context (idx_ind kn) idx_family_decl idx_family_body) (tSort sSProp).
 Definition idx_case kn := mk_case_info (idx_ind kn) 0 Relevant.
-Definition idx_other := tProd idx_na (tSort sProp) (tSort sProp).
+Definition idx_other := tProd idx_na (tSort sSProp) (tSort sSProp).
 
 Section IndexedCases.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ} {kn : kername}.
@@ -127,7 +127,7 @@ Lemma case_indices_congruence Γ (hw : wf_local Σ Γ) X Y c
     (tCase (idx_case kn) (idx_pred kn Y) c [])
     (mkApps (it_mkLambda_or_LetIn
       (case_predicate_context (idx_ind kn) idx_family_decl idx_family_body (idx_pred kn X))
-      (tSort sProp)) [X; c]).
+      (tSort sSProp)) [X; c]).
 Proof.
   refine (@cumul_Case cf typing Σ Γ Conv (idx_case kn) (idx_pred kn X)
     (idx_pred kn Y) idx_sort idx_sort c c [] [] []
@@ -154,7 +154,7 @@ Proof.
 Qed.
 
 Local Lemma idx_prop_sorted Γ (hw : wf_local Σ Γ) :
-  typing Σ Γ (tSort sProp) (tSort idx_sort).
+  typing Σ Γ (tSort sSProp) (tSort idx_sort).
 Proof. apply type_Sort; [exact hw|exact I]. Qed.
 
 Local Lemma idx_other_sorted Γ (hw : wf_local Σ Γ) :
@@ -170,11 +170,11 @@ Qed.
 
 (** A beta-convertible index remains admissible even when its syntax differs. *)
 Definition idx_beta :=
-  tApp (tLambda idx_na (tSort idx_sort) (tRel 0)) (tSort sProp).
+  tApp (tLambda idx_na (tSort idx_sort) (tRel 0)) (tSort sSProp).
 
 Lemma beta_index_conversion Γ (hw : wf_local Σ Γ) :
   typing Σ Γ idx_beta (tSort idx_sort) ×
-  cumulSpec0 typing Σ Γ Conv (tSort sProp) idx_beta (tSort idx_sort).
+  cumulSpec0 typing Σ Γ Conv (tSort sSProp) idx_beta (tSort idx_sort).
 Proof.
   assert (hU : typing Σ Γ (tSort idx_sort) (tSort (Sort.super idx_sort)))
     by (apply type_Sort; [exact hw|now apply wf_sort_super]).
@@ -188,7 +188,7 @@ Proof.
   pose proof (ha := idx_prop_sorted Γ hw).
   split.
   - unfold idx_beta. eapply (type_App Σ Γ _ idx_na (tSort idx_sort) (tSort idx_sort)
-      (Sort.sort_of_product (Sort.super idx_sort) (Sort.super idx_sort)) (tSort sProp)).
+      (Sort.sort_of_product (Sort.super idx_sort) (Sort.super idx_sort)) (tSort sSProp)).
     + apply type_Prod; [|exact hB].
       exact (tt, (Sort.super idx_sort; (hU, conj eq_refl eq_refl))).
     + apply type_Lambda; [exact hj|exact hb].
@@ -197,13 +197,13 @@ Proof.
 Qed.
 
 Lemma case_indices_beta Γ (hw : wf_local Σ Γ) c
-    (hc : typing Σ Γ c (tApp (tInd (idx_ind kn) []) (tSort sProp))) :
+    (hc : typing Σ Γ c (tApp (tInd (idx_ind kn) []) (tSort sSProp))) :
   cumulSpec0 typing Σ Γ Conv
-    (tCase (idx_case kn) (idx_pred kn (tSort sProp)) c [])
+    (tCase (idx_case kn) (idx_pred kn (tSort sSProp)) c [])
     (tCase (idx_case kn) (idx_pred kn idx_beta) c [])
     (mkApps (it_mkLambda_or_LetIn
       (case_predicate_context (idx_ind kn) idx_family_decl idx_family_body
-        (idx_pred kn (tSort sProp))) (tSort sProp)) [tSort sProp; c]).
+        (idx_pred kn (tSort sSProp))) (tSort sSProp)) [tSort sSProp; c]).
 Proof.
   destruct (beta_index_conversion Γ hw) as [hy hxy].
   exact (case_indices_congruence Γ hw _ _ c (idx_prop_sorted Γ hw) hy hxy hc).
@@ -213,7 +213,7 @@ Context (hInj : DeepTypeCtorInjStatement Σ).
 
 (** Regression for the formerly unchecked change [Prop] -> [Prop -> Prop]. *)
 Lemma incompatible_indices Γ (hw : wf_local Σ Γ) :
-  cumulSpec0 typing Σ Γ Conv (tSort sProp) idx_other (tSort idx_sort) -> False.
+  cumulSpec0 typing Σ Γ Conv (tSort sSProp) idx_other (tSort idx_sort) -> False.
 Proof.
   intro hxy.
   pose proof (hyx := @cumul_Sym cf typing Σ Γ Conv _ _ _ hxy).
@@ -226,7 +226,7 @@ Qed.
 
 Lemma case_predicate_checks_indices Γ (hw : wf_local Σ Γ) :
   cumul_predicate (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-    (compare_universe Σ Conv) Γ (idx_pred kn (tSort sProp))
+    (compare_universe Σ Conv) Γ (idx_pred kn (tSort sSProp))
     (idx_pred kn idx_other)
     (List.rev ((ind_params idx_family_decl ,,, ind_indices idx_family_body)@[[]]))
     idx_sort -> False.

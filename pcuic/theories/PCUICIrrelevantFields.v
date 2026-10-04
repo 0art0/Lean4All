@@ -10,18 +10,18 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
 Definition assumptions_prop (Δ : context) :=
-  Forall (fun d => d.(decl_body) = None -> d.(decl_sort) = sProp) Δ.
+  Forall (fun d => d.(decl_body) = None -> d.(decl_sort) = sSProp) Δ.
 
 Lemma sorts_local_ctx_assumptions_prop {cf : checker_flags} {Σ Γ Δ us} :
   sorts_local_ctx (lift_typing typing) Σ Γ Δ us ->
-  forallb Sort.is_prop us -> assumptions_prop Δ.
+  forallb Sort.is_sprop us -> assumptions_prop Δ.
 Proof.
   induction Δ as [|[na [b|] A sd] Δ ih] in us |- *; intros h hp; [constructor| |].
   - destruct h as [h _]. constructor; [discriminate|exact (ih _ h hp)].
   - destruct us as [|u us]; [contradiction|].
     destruct h as [h [ht he]]. move/andP: hp => [hu hus].
     constructor; [|exact (ih _ h hus)]. cbn in he |- *. intros _.
-    subst sd. destruct u; [reflexivity|discriminate hu].
+    subst sd. destruct u; [reflexivity|discriminate hu|discriminate hu].
 Qed.
 
 Lemma assumptions_prop_fold f Δ :
@@ -65,10 +65,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma irrelevant_ind_sort {ind md id} :
   declared_inductive Σ ind md id ->
-  id.(ind_relevance) = Irrelevant -> id.(ind_sort) = sProp.
+  id.(ind_relevance) = Irrelevant -> id.(ind_sort) = sSProp.
 Proof using wfΣ.
   intros hd hr. pose proof (h := ind_relevance_compat (on_declared_inductive hd).2).
-  rw hr in h. destruct id.(ind_sort); [reflexivity|discriminate h].
+  rw hr in h. destruct id.(ind_sort); [reflexivity|discriminate h|discriminate h].
 Qed.
 
 Lemma irrelevant_ind_singleton {ind md id cd} :
@@ -116,7 +116,7 @@ Proof using wfΣ.
   destruct cunivs as [|c0 [|c1 rest]]; cbn in ecs; try discriminate ecs.
   2:{ exfalso. inversion hc as [|? ? ? ? _ hc']. inversion hc'. }
   injection ecs as ->. cbn in hs.
-  destruct (forallb Sort.is_prop cs); [reflexivity|discriminate hs].
+  destruct (forallb Sort.is_sprop cs); [reflexivity|discriminate hs].
 Qed.
 
 Lemma irrelevant_branch_fields {ind md id cd p br} :

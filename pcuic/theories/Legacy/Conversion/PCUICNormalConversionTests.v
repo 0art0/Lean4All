@@ -11,36 +11,36 @@ Set Default Goal Selector "!".
 Definition ambiguity_binder : aname :=
   {| binder_name := nAnon; binder_relevance := Relevant |}.
 Definition ambiguity_family_type (s : sort) :=
-  tProd ambiguity_binder (tSort sProp) (tSort s).
+  tProd ambiguity_binder (tSort sSProp) (tSort s).
 Definition ambiguity_type (f p : nat) :=
-  tProd ambiguity_binder (tApp (tRel f) (tRel p)) (tSort sProp).
+  tProd ambiguity_binder (tApp (tRel f) (tRel p)) (tSort sSProp).
 Definition ambiguity_form (f p : nat) (s : sort) :=
   nfProd Relevant
-    (nfApp (nfRel f) (nfSort sProp) (nfSort s) (nfRel p)) (nfSort sProp).
+    (nfApp (nfRel f) (nfSort sSProp) (nfSort s) (nfRel p)) (nfSort sSProp).
 
 Section Conversion.
 Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}.
 Context (wfΓ : wf_local Σ Γ).
 
 Local Lemma prop_binder :
-  lift_typing typing Σ Γ (j_vass_s ambiguity_binder (tSort sProp) (Sort.super sProp)).
+  lift_typing typing Σ Γ (j_vass_s ambiguity_binder (tSort sSProp) (Sort.super sSProp)).
 Proof.
-  split; [exact tt|]. exists (Sort.super sProp). split.
+  split; [exact tt|]. exists (Sort.super sSProp). split.
   - apply type_Sort; [exact wfΓ|exact I].
   - split; reflexivity.
 Qed.
 
-Local Lemma prop_context : wf_local Σ (Γ ,, vass ambiguity_binder (tSort sProp)).
+Local Lemma prop_context : wf_local Σ (Γ ,, vass ambiguity_binder (tSort sSProp)).
 Proof.
   constructor; [exact wfΓ|]. split; [exact tt|].
-  exists (Sort.super sProp). split.
+  exists (Sort.super sSProp). split.
   - apply type_Sort; [exact wfΓ|exact I].
   - split; [exact I|reflexivity].
 Qed.
 
 Lemma ambiguity_family_sorted s : wf_sort Σ s ->
   typing Σ Γ (ambiguity_family_type s)
-    (tSort (Sort.sort_of_product (Sort.super sProp) (Sort.super s))).
+    (tSort (Sort.sort_of_product (Sort.super sSProp) (Sort.super s))).
 Proof.
   intro ws. apply type_Prod; [exact prop_binder|].
   apply type_Sort; [exact prop_context|exact ws].
@@ -68,17 +68,17 @@ Proof.
 Qed.
 
 Local Lemma proposition_variable_normal p na :
-  nth_error Γ p = Some (vass na (tSort sProp)) -> whne Σ Γ (tRel p) ->
-  deep_normal Σ Γ (tRel p) (nfRel p) (tSort sProp) (nfSort sProp) (Sort.super sProp).
+  nth_error Γ p = Some (vass na (tSort sSProp)) -> whne Σ Γ (tRel p) ->
+  deep_normal Σ Γ (tRel p) (nfRel p) (tSort sSProp) (nfSort sSProp) (Sort.super sSProp).
 Proof.
   intros hdecl wp.
-  assert (hProp : typing Σ Γ (tSort sProp) (tSort (Sort.super sProp)))
+  assert (hProp : typing Σ Γ (tSort sSProp) (tSort (Sort.super sSProp)))
     by (apply type_Sort; [exact wfΓ|exact I]).
-  assert (hp : typing Σ Γ (tRel p) (tSort sProp))
+  assert (hp : typing Σ Γ (tRel p) (tSort sSProp))
     by exact (type_Rel Σ Γ p _ wfΓ hdecl).
-  pose proof (dn_neutral_rel Σ Γ p _ (Sort.super sProp) hdecl wp hProp) as hne.
+  pose proof (dn_neutral_rel Σ Γ p _ (Sort.super sSProp) hdecl wp hProp) as hne.
   cbn [decl_type lift] in hne.
-  eapply dn_normal_red with (A' := tSort sProp) (t' := tRel p).
+  eapply dn_normal_red with (A' := tSort sSProp) (t' := tRel p).
   - apply dn_red_type; [exact hProp|apply dn_red_refl|apply dn_whnf_sort|].
     now apply cumul_Refl.
   - apply dn_red_term; [exact hProp|exact hp|apply dn_red_refl| |].
@@ -91,7 +91,7 @@ Proof.
     + intros i u args md id e hd.
       destruct (mkApps_nisApp (eq_sym e) eq_refl) as [eh _]. discriminate eh.
     + exact hne.
-    + exact (sort_deep sProp I).
+    + exact (sort_deep sSProp I).
     + apply normal_form_eqb_refl.
   - reflexivity.
 Qed.
@@ -102,19 +102,19 @@ Qed.
 Lemma ambiguity_application_normal f p s s0 na na' :
   wf_sort Σ s -> wf_sort Σ s0 -> normal_sort_eqb Σ s s0 = true ->
   nth_error Γ f = Some (vass na (ambiguity_family_type s0)) ->
-  nth_error Γ p = Some (vass na' (tSort sProp)) ->
+  nth_error Γ p = Some (vass na' (tSort sSProp)) ->
   whne Σ Γ (tRel f) -> whne Σ Γ (tRel p) ->
   deep_type Σ Γ (tApp (tRel f) (tRel p))
-    (nfApp (nfRel f) (nfSort sProp) (nfSort s0) (nfRel p)) s.
+    (nfApp (nfRel f) (nfSort sSProp) (nfSort s0) (nfRel p)) s.
 Proof.
   intros ws ws0 es hfdecl hpdecl wf wp.
   pose proof (ambiguity_family_sorted s0 ws0) as hPi.
   assert (hf : typing Σ Γ (tRel f) (ambiguity_family_type s0))
     by exact (type_Rel Σ Γ f _ wfΓ hfdecl).
-  assert (hp : typing Σ Γ (tRel p) (tSort sProp))
+  assert (hp : typing Σ Γ (tRel p) (tSort sSProp))
     by exact (type_Rel Σ Γ p _ wfΓ hpdecl).
   assert (ht0 : typing Σ Γ (tApp (tRel f) (tRel p)) (tSort s0)).
-  { exact (type_App Σ Γ (tRel f) ambiguity_binder (tSort sProp) (tSort s0)
+  { exact (type_App Σ Γ (tRel f) ambiguity_binder (tSort sSProp) (tSort s0)
       _ (tRel p) hPi hf hp). }
   assert (ht : typing Σ Γ (tApp (tRel f) (tRel p)) (tSort s)).
   { eapply type_Cumul; [exact ht0|now apply type_Sort|].
@@ -123,7 +123,7 @@ Proof.
   assert (wt : whne Σ Γ (tApp (tRel f) (tRel p)))
     by (apply dn_whne_app; [exact wf|reflexivity]).
   pose proof (dn_neutral_rel Σ Γ f _
-    (Sort.sort_of_product (Sort.super sProp) (Sort.super s0)) hfdecl wf hPi) as hnf.
+    (Sort.sort_of_product (Sort.super sSProp) (Sort.super s0)) hfdecl wf hPi) as hnf.
   cbn [decl_type lift] in hnf. change (lift 0 (S f) (tSort s0)) with (tSort s0) in hnf.
   eapply dn_type_red.
   - apply dn_red_type; [exact ht|apply dn_red_refl|now apply dn_whnf_ne|].
@@ -131,11 +131,11 @@ Proof.
   - eapply dn_type_neutral; [exact ht|exact wt| |exact es].
     change (tSort s0) with ((tSort s0) {0 := tRel p}).
     eapply dn_neutral_app with (na := ambiguity_binder)
-      (A := tSort sProp) (B := tSort s0) (s1 := Sort.super sProp).
+      (A := tSort sSProp) (B := tSort s0) (s1 := Sort.super sSProp).
     + exact wt.
     + reflexivity.
     + exact hnf.
-    + exact (sort_deep sProp I).
+    + exact (sort_deep sSProp I).
     + eapply dn_type_red.
       * apply dn_red_type; [|apply dn_red_refl|apply dn_whnf_sort|].
         -- apply type_Sort; [exact prop_context|exact ws0].
@@ -154,9 +154,9 @@ Theorem ambiguity_product_normal_form {cf : checker_flags} {Σ : global_env_ext}
     {Γ : context} (wfΓ : wf_local Σ Γ) (lo : Universe.t) f p na na' :
   wf_sort Σ (sType lo) ->
   nth_error Γ f = Some (vass na (ambiguity_family_type (sType lo))) ->
-  nth_error Γ p = Some (vass na' (tSort sProp)) ->
+  nth_error Γ p = Some (vass na' (tSort sSProp)) ->
   whne Σ Γ (tRel f) -> whne Σ Γ (tRel p) ->
-  let S := Sort.sort_of_product (sType lo) (Sort.super sProp) in
+  let S := Sort.sort_of_product (sType lo) (Sort.super sSProp) in
   deep_type_whnf Σ Γ (ambiguity_type f p) (ambiguity_form f p (sType lo)) S.
 Proof.
   intros wl hfdecl hpdecl wf wp S.
@@ -169,9 +169,9 @@ Proof.
   assert (wfP : wf_local Σ (Γ ,, vass ambiguity_binder (tApp (tRel f) (tRel p)))).
   { constructor; [exact wfΓ|]. exact (tt, existT _ (sType lo) (hApp, conj I eq_refl)). }
   assert (hProp : typing Σ (Γ ,, vass ambiguity_binder (tApp (tRel f) (tRel p)))
-    (tSort sProp) (tSort (Sort.super sProp))) by (apply type_Sort; [exact wfP|exact I]).
+    (tSort sSProp) (tSort (Sort.super sSProp))) by (apply type_Sort; [exact wfP|exact I]).
   pose proof (type_Prod Σ Γ ambiguity_binder _ _ _ _ hj hProp) as hP.
-  pose proof (sort_deep wfP sProp I) as nProp.
+  pose proof (sort_deep wfP sSProp I) as nProp.
   eapply dn_type_prod; [exact hP|apply normal_sort_eqb_refl|exact nl|exact nProp].
 Qed.
 
@@ -180,7 +180,7 @@ Lemma ambiguity_forms_equal phi f p lo hi :
   normal_form_eqb phi (ambiguity_form f p lo) (ambiguity_form f p hi) = true.
 Proof.
   intro e. unfold ambiguity_form. cbn [normal_form_eqb].
-  assert (es : normal_sort_eqb phi sProp sProp = true)
+  assert (es : normal_sort_eqb phi sSProp sSProp = true)
     by (apply normal_sort_eqb_spec; reflexivity).
   assert (ed : normal_sort_eqb phi lo hi = true)
     by (now apply normal_sort_eqb_spec).

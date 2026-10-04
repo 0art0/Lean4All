@@ -97,7 +97,7 @@ Qed.
 
 (** Only proofs have a proof as normal form, and proofs have no other. *)
 Lemma deep_normal_nfProof {Γ t p A nA s} :
-  deep_normal Σ Γ t (nfProof p) A nA s -> s = sProp.
+  deep_normal Σ Γ t (nfProof p) A nA s -> s = sSProp.
 Proof using Type.
   intro h. unfold deep_normal in h. inversion h; subst; [reflexivity|].
   match goal with H : normal_derivation _ (nj_normal_whnf _ _ _ _ _ _) |- _ => inversion H; subst end.
@@ -106,7 +106,7 @@ Proof using Type.
 Qed.
 
 Lemma deep_normal_prop {Γ t n A nA} :
-  deep_normal Σ Γ t n A nA sProp -> n = nfProof nA.
+  deep_normal Σ Γ t n A nA sSProp -> n = nfProof nA.
 Proof using Type.
   intro h. unfold deep_normal in h. inversion h; subst; [reflexivity|discriminate].
 Qed.
@@ -125,7 +125,7 @@ Qed.
 (** A relevant term at a product type has an eta-long normal form, and its
     body is the normal form of the term applied to the bound variable. *)
 Lemma eta_body {Γ g n G nG s na A B} :
-  deep_normal Σ Γ g n G nG s -> Sort.is_prop s = false ->
+  deep_normal Σ Γ g n G nG s -> Sort.is_sprop s = false ->
   whred Σ Γ G (tProd na A B) ->
   ∑ nA nB nb s1 s2,
     (n = nfLambda na.(binder_relevance) nA nB nb) ×
@@ -165,7 +165,7 @@ Qed.
 (** The same, driven by the shape of the type's normal form: this is how the
     right-hand source of a related pair is known to be at a product type. *)
 Lemma eta_body_nf {Γ g n G r nA nB s} :
-  deep_normal Σ Γ g n G (nfProd r nA nB) s -> Sort.is_prop s = false ->
+  deep_normal Σ Γ g n G (nfProd r nA nB) s -> Sort.is_sprop s = false ->
   ∑ na A B nb s1 s2,
     whred Σ Γ G (tProd na A B) × (r = na.(binder_relevance)) ×
     (n = nfLambda r nA nB nb) ×
@@ -198,18 +198,18 @@ Variant eta_related (Ξ Ξ' : context) (g g' A' : term) (na : aname) (D C : term
     deep_type Σ Ξ D nD s1 -> deep_type Σ Ξ' D' nD' s1' ->
     normal_form_eqb Σ nD nD' = true ->
     (∑ nb nb' nC nC' s2 s2',
-      (Sort.is_prop s2 = false) × (Sort.is_prop s2' = false) ×
+      (Sort.is_sprop s2 = false) × (Sort.is_sprop s2' = false) ×
       deep_normal Σ (Ξ ,, vass na D) (tApp (lift0 1 g) (tRel 0)) nb C nC s2 ×
       deep_normal Σ (Ξ' ,, vass na' D') (tApp (lift0 1 g') (tRel 0)) nb' C' nC' s2' ×
       (normal_form_eqb Σ nb nb' = true) × (normal_form_eqb Σ nC nC' = true)) +
     (∑ nC nC',
-      deep_normal Σ (Ξ ,, vass na D) (tApp (lift0 1 g) (tRel 0)) (nfProof nC) C nC sProp ×
-      deep_normal Σ (Ξ' ,, vass na' D') (tApp (lift0 1 g') (tRel 0)) (nfProof nC') C' nC' sProp ×
+      deep_normal Σ (Ξ ,, vass na D) (tApp (lift0 1 g) (tRel 0)) (nfProof nC) C nC sSProp ×
+      deep_normal Σ (Ξ' ,, vass na' D') (tApp (lift0 1 g') (tRel 0)) (nfProof nC') C' nC' sSProp ×
       (normal_form_eqb Σ nC nC' = true)) ->
     eta_related Ξ Ξ' g g' A' na D C.
 
 Lemma nf_related_eta {Ξ Ξ' g g' A A' n n' nA nA' s s' na D C} :
-  Sort.is_prop s = false -> Sort.is_prop s' = false ->
+  Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
   deep_normal Σ Ξ g n A nA s -> deep_normal Σ Ξ' g' n' A' nA' s' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nA nA' = true ->
   whred Σ Ξ A (tProd na D C) ->
@@ -223,15 +223,15 @@ Proof using wfΣ norm boundary.
   move/andP: eA => [/andP [er eD] eC]. move/andP: e => [_ eb].
   eapply eta_rel with (na' := na') (D' := D') (C' := C');
     [exact rA'|exact hD|exact hD'|exact eD|].
-  destruct (Sort.is_prop s2) eqn:p2.
+  destruct (Sort.is_sprop s2) eqn:p2.
   - right. destruct s2; try discriminate p2.
     pose proof (deep_normal_prop hb) as ->.
     destruct nb'; try discriminate eb.
     pose proof (deep_normal_nfProof hb') as ->.
     pose proof (deep_normal_prop hb') as e'. injection e' as ->.
     eexists _, _. split; [exact hb|split; [exact hb'|exact eC]].
-  - left. assert (p2' : Sort.is_prop s2' = false).
-    { destruct (Sort.is_prop s2') eqn:q; [|reflexivity]. exfalso.
+  - left. assert (p2' : Sort.is_sprop s2' = false).
+    { destruct (Sort.is_sprop s2') eqn:q; [|reflexivity]. exfalso.
       destruct s2'; try discriminate q.
       pose proof (deep_normal_prop hb') as ->.
       destruct nb; try discriminate eb.

@@ -353,7 +353,7 @@ Proof using wfΣ norm hInj gaps htel.
     (PCUICInjectivity.type_ctor_inj_of_deep hInj) htel).
 Qed.
 
-(** Proofs: a type convertible to a proposition lives only in [sProp]. *)
+(** Proofs: a type convertible to a proposition lives only in [sSProp]. *)
 Theorem deep_proof_agree : DeepProofAgree Σ.
 Proof using wfΣ norm hInj gaps htel.
   intros Γ A B S c hA s' hB.

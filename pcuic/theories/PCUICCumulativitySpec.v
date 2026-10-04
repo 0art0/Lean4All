@@ -521,7 +521,7 @@ Definition check_recursivity_kind
       (* Recursive definitions also require a completed block. In particular,
          an unfinished arity must not acquire an eliminator through [tFix]. *)
       ReflectEq.eqb mib.(ind_finite) r &&
-      forallb (fun idecl => is_allowed_elimination idecl.(ind_kelim) sProp)
+      forallb (fun idecl => is_allowed_elimination idecl.(ind_kelim) sSProp)
         mib.(ind_bodies)
   | _ => false
   end.
@@ -1126,7 +1126,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     (* The DECLARED relevance.  With [ind_relevance_compat] it pins
-       [idecl.(ind_sort)] to [sProp], which is what
+       [idecl.(ind_sort)] to [sSProp], which is what
        [PCUICProjFieldSort.prop_record_ctor_sorts_gen] needs to know that
        every field of the record is a proposition.  Without it the matches
        [make_projections] emits cannot be typed, since each is tagged

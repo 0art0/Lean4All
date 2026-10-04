@@ -27,7 +27,7 @@ Context {cf : checker_flags} (Σ : global_env_ext).
     application node records the normal forms of its domain and codomain. *)
 Variant nf_related (Ξ Ξ' : context) (g g' : term) : Type :=
 | nfr_term A A' n n' nA nA' s s' :
-    Sort.is_prop s = false -> Sort.is_prop s' = false ->
+    Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
     deep_normal Σ Ξ g n A nA s -> deep_normal Σ Ξ' g' n' A' nA' s' ->
     normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nA nA' = true ->
     nf_related Ξ Ξ' g g'
@@ -38,7 +38,7 @@ Variant nf_related (Ξ Ξ' : context) (g g' : term) : Type :=
 
 (** A proof: a term of a type that is a proposition. *)
 Definition proof_at (Δ : context) (p : term) : Type :=
-  ∑ P, typing Σ Δ p P × typing Σ Δ P (tSort sProp).
+  ∑ P, typing Σ Δ p P × typing Σ Δ P (tSort sSProp).
 
 (** Related closures, between terms of [Δ] and terms of [Δ']. Proofs are
     related to proofs: a proof is never reduced by a derivation and its normal

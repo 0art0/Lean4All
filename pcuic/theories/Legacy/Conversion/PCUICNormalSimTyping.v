@@ -145,7 +145,7 @@ Qed.
     its normal form, so the term is only analysed once eliminated. The
     record condition is the side condition of [dn_normal_neutral]. *)
 Definition rigid_at (Γ : context) (T : term) : Type :=
-  ∑ A s, typing Σ Γ T A × typing Σ Γ A (tSort s) × (Sort.is_prop s = false) ×
+  ∑ A s, typing Σ Γ T A × typing Σ Γ A (tSort s) × (Sort.is_sprop s = false) ×
     (forall na D C, whred Σ Γ A (tProd na D C) -> False) ×
     (forall i u args mdecl idecl, whred Σ Γ A (mkApps (tInd i u) args) ->
       declared_inductive Σ i mdecl idecl -> idecl.(ind_projs) = []).
@@ -189,9 +189,9 @@ Proof using wfΣ norm hInj gaps htel.
   destruct (inversion_Prod_principal hΠ) as (s1 & s2 & hD & hC & hΠ').
   pose proof (deep_proof_agree hInj gaps htel Γ _ _ _
     (cumul_Refl typing Σ Γ Conv _ _ hΠ) hΠ _ hΠ') as e2.
-  assert (s2 = sProp) as -> by (destruct s2, s1; try discriminate e2; reflexivity).
+  assert (s2 = sSProp) as -> by (destruct s2, s1; try discriminate e2; reflexivity).
   exists (C {0 := a}). split.
-  - exact (type_App Σ Γ p na D C sProp a hΠ hf ha).
+  - exact (type_App Σ Γ p na D C sSProp a hΠ hf ha).
   - exact (substitution0 hC ha).
 Qed.
 
@@ -241,19 +241,19 @@ Definition ProofProjObligation : Type :=
     declared sort is. *)
 Lemma ind_sort_prop {Γ i u args mdecl idecl S} :
   declared_inductive Σ i mdecl idecl -> typing Σ Γ (mkApps (tInd i u) args) (tSort S) ->
-  Sort.is_prop S = Sort.is_prop idecl.(ind_sort).
+  Sort.is_sprop S = Sort.is_sprop idecl.(ind_sort).
 Proof using wfΣ norm hInj gaps.
   intros hd ht.
   pose proof (PCUICDeepTypeJoin.chain_sort_compare_deep hInj gaps Γ _ _
     (PCUICDeepTypeJoin.ind_app_sort_chain_deep hInj gaps hd ht)) as e.
   cbn in e. apply (normal_sort_eqb_spec Σ) in e.
   change (normal_sort_eqb Σ (subst_instance_sort u (ind_sort idecl)) S = true) in e.
-  transitivity (Sort.is_prop (subst_instance_sort u (ind_sort idecl)));
+  transitivity (Sort.is_sprop (subst_instance_sort u (ind_sort idecl)));
     [|apply PCUICUnivSubstitutionConv.is_prop_subst_instance_univ].
   revert e. generalize (subst_instance_sort u (ind_sort idecl)) as X. intros X e.
-  destruct (Sort.is_prop S) eqn:q.
+  destruct (Sort.is_sprop S) eqn:q.
   - destruct S; try discriminate q. now rw (normal_sort_eqb_prop_r e).
-  - destruct (Sort.is_prop X) eqn:q'; [|reflexivity].
+  - destruct (Sort.is_sprop X) eqn:q'; [|reflexivity].
     destruct X; try discriminate q'.
     rw (normal_sort_eqb_prop_l e) in q. discriminate q.
 Qed.
@@ -268,7 +268,7 @@ Proof using wfΣ norm hInj gaps htel.
   destruct (hAgree Γ c c P _ P hc hcR (cumul_Refl typing Σ Γ Conv c P hc)) as [S cPR].
   pose proof (deep_proof_agree hInj gaps htel Γ _ _ S cPR hP s0 hR) as e0.
   pose proof (ind_sort_prop (proj1 (proj1 hd)) hR) as e1.
-  assert (hsort : idecl.(ind_sort) = sProp).
+  assert (hsort : idecl.(ind_sort) = sSProp).
   { destruct s0; try discriminate e0. cbn in e1.
     destruct (ind_sort idecl); try discriminate e1; reflexivity. }
   (* so is the field type *)
@@ -381,7 +381,7 @@ Qed.
 Lemma const_sort_prop {Γ Δ' c u u' s s'} :
   normal_form_eqb Σ (normal_instance u) (normal_instance u') = true ->
   typing Σ Γ (tConst c u) (tSort s) -> typing Σ Δ' (tConst c u') (tSort s') ->
-  Sort.is_prop s = Sort.is_prop s'.
+  Sort.is_sprop s = Sort.is_sprop s'.
 Proof using wfΣ norm hInj gaps htel.
   intros e h h'.
   pose proof (wΔ' := typing_wf_local h').
@@ -448,7 +448,7 @@ Proof using wfΣ norm.
   destruct (deep_normalization_in [] _ _ _ hc' hs') as (nA' & n' & D').
   assert (hct : ueq (global_ext_constraints Σ) (tConst c u) (tConst c u')) by (constructor; exact hcmp).
   destruct (deep_normal_ueq (uctx_refl _ []) hct (ueq_subst_instance _ _ hcmp) D D') as (en & eA & es).
-  destruct (Sort.is_prop s) eqn:p.
+  destruct (Sort.is_sprop s) eqn:p.
   - apply cr_proof.
     + destruct s; try discriminate p.
       exists (decl.(cst_type)@[u]). split; [exact (type_Const _ _ _ _ _ w hd cu)|].
@@ -456,8 +456,8 @@ Proof using wfΣ norm.
     + destruct s; try discriminate p. pose proof (normal_sort_eqb_prop_l es) as ->.
       exists (decl.(cst_type)@[u']). split; [exact (type_Const _ _ _ _ _ w' hd cu')|].
       exact (weaken_ctx Δ' w' hs').
-  - assert (p' : Sort.is_prop s' = false).
-    { destruct (Sort.is_prop s') eqn:q; [|reflexivity]. destruct s'; try discriminate q.
+  - assert (p' : Sort.is_sprop s' = false).
+    { destruct (Sort.is_sprop s') eqn:q; [|reflexivity]. destruct s'; try discriminate q.
       pose proof (normal_sort_eqb_prop_r es) as ->. discriminate p. }
     pose proof (cr_clos Σ Δ Δ' [] [] _ _ ids ids eq_refl
       (nfr_term Σ _ _ _ _ _ _ _ _ _ _ _ _ p p' D D' en eA)
@@ -570,7 +570,7 @@ Qed.
 
 (** The two phases of a relevant term derivation. *)
 Lemma deep_normal_whnf_inv {Γ t n G nG s} :
-  Sort.is_prop s = false -> deep_normal Σ Γ t n G nG s ->
+  Sort.is_sprop s = false -> deep_normal Σ Γ t n G nG s ->
   ∑ v A0, whred Σ Γ t v × whnf Σ Γ v × whred Σ Γ G A0 × whnf Σ Γ A0 ×
     normal_derivation Σ (nj_normal_whnf Γ v n A0 nG s).
 Proof using Type.
@@ -584,7 +584,7 @@ Qed.
     forms at a record type have projections with equal normal forms, the
     right one after reducing the right term to its weak-head normal form. *)
 Lemma record_fields {Ξ Ξ' s s' n n' G G' nG nG' srt srt' pr mdecl idecl cdecl pdecl u args} :
-  whnf Σ Ξ s -> Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  whnf Σ Ξ s -> Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ s n G nG srt -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true ->
   declared_projection Σ pr mdecl idecl cdecl pdecl ->

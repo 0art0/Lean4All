@@ -217,11 +217,11 @@ Qed.
 
 Lemma certification_irrelevant_ind_sort {Γ ind u args md id T} :
   declared_inductive Σ ind md id -> id.(ind_relevance) = Irrelevant ->
-  typing Σ Γ (tInd ind u args) T -> typing Σ Γ (tInd ind u args) (tSort sProp).
+  typing Σ Γ (tInd ind u args) T -> typing Σ Γ (tInd ind u args) (tSort sSProp).
 Proof.
   intros hd hr ht.
   destruct (annotated_ind_declared_relevance wfΣ hd hr ht) as [s [hs he]].
-  destruct s; [exact hs|discriminate he].
+  destruct s; [exact hs|discriminate he|discriminate he].
 Qed.
 
 Definition certification_case_data_typing {Γ ci p c brs}

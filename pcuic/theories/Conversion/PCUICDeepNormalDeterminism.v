@@ -1363,7 +1363,7 @@ Qed.
     reads the two sorts off typing premises and uses unicity of typing, while
     here they are the annotations the two derivations record for the TYPE. *)
 Lemma normal_sort_eqb_is_prop s s' :
-  normal_sort_eqb Σ s s' = true -> Sort.is_prop s = Sort.is_prop s'.
+  normal_sort_eqb Σ s s' = true -> Sort.is_sprop s = Sort.is_sprop s'.
 Proof.
   intro e. apply normal_sort_eqb_spec in e.
   destruct s, s'; cbn in e |- *; try now idtac.

@@ -200,7 +200,7 @@ Qed.
 (** What is known of a pair of relevant terms, the left one at a type whose
     weak-head normal form is not a product. *)
 Lemma term_sim_hyp {T T' A A0 A' s} :
-  typing Σ Δ T A -> typing Σ Δ A (tSort s) -> Sort.is_prop s = false ->
+  typing Σ Δ T A -> typing Σ Δ A (tSort s) -> Sort.is_sprop s = false ->
   whred Σ Δ A A0 -> whnf Σ Δ A0 -> (forall na D C, A0 <> tProd na D C) ->
   not_record Σ A0 -> typing Σ Δ' T' A' -> shyp T T'.
 Proof using wfΣ.
@@ -232,24 +232,24 @@ Local Abbreviation nrel Δ Δ' := (neutral_rel (Σ := Σ) (Δ := Δ) (Δ' := Δ'
     propositions together. This is what decides whether a term is normalized
     as a proof. Equality of the sorts is not asked: for an inductive type it
     would compare the instances of a declared sort. *)
-Definition same_prop (s s' : sort) : Type := Sort.is_prop s = Sort.is_prop s'.
+Definition same_prop (s s' : sort) : Type := Sort.is_sprop s = Sort.is_sprop s'.
 
 Definition type_concl (n n' : normal_form) (s s' : sort) : Type :=
   (normal_form_eqb Σ n n' = true) × same_prop s s'.
 
 Lemma same_prop_of_eqb {s s'} : normal_sort_eqb Σ s s' = true -> same_prop s s'.
 Proof using Type.
-  intro e. unfold same_prop. destruct (Sort.is_prop s) eqn:q.
+  intro e. unfold same_prop. destruct (Sort.is_sprop s) eqn:q.
   - destruct s; try discriminate q. now rw (normal_sort_eqb_prop_l e).
-  - destruct (Sort.is_prop s') eqn:q'; [|reflexivity].
+  - destruct (Sort.is_sprop s') eqn:q'; [|reflexivity].
     destruct s'; try discriminate q'. rw (normal_sort_eqb_prop_r e) in q. discriminate q.
 Qed.
 
-Lemma is_prop_super s : Sort.is_prop (Sort.super s) = false.
+Lemma is_prop_super s : Sort.is_sprop (Sort.super s) = false.
 Proof using Type. now destruct s. Qed.
 
 Lemma is_prop_sort_of_product s1 s2 :
-  Sort.is_prop (Sort.sort_of_product s1 s2) = Sort.is_prop s2.
+  Sort.is_sprop (Sort.sort_of_product s1 s2) = Sort.is_sprop s2.
 Proof using Type. now destruct s1, s2. Qed.
 
 (** The inferred types of related neutrals: the right one is known up to
@@ -271,7 +271,7 @@ Definition K_whnf_prop (Γ : context) (W : term) (n : normal_form) (A0 : term)
     clos_rel Σ Γ Δ' T T' -> whred Σ Γ T W -> whnf Σ Γ W -> typing Σ Γ T A ->
     typing Σ Γ A (tSort s) -> whred Σ Γ A A0 -> whnf Σ Γ A0 ->
     cumulSpec0 typing Σ Γ Conv A A0 (tSort s) ->
-    clos_rel Σ Γ Δ' A A' -> Sort.is_prop s = false ->
+    clos_rel Σ Γ Δ' A A' -> Sort.is_sprop s = false ->
     deep_normal Σ Δ' T' n' A' nA' s' ->
     (normal_form_eqb Σ n n' = true) × (normal_form_eqb Σ nA nA' = true).
 
@@ -927,13 +927,13 @@ Qed.
 
 (** ** Terms *)
 
-Lemma is_prop_eqb {s s'} : same_prop s s' -> Sort.is_prop s = false -> Sort.is_prop s' = false.
+Lemma is_prop_eqb {s s'} : same_prop s s' -> Sort.is_sprop s = false -> Sort.is_sprop s' = false.
 Proof using Type. unfold same_prop. now intros <-. Qed.
 
 (** Proofs. *)
 Lemma K_normal_irrel {Γ t A nA} :
-  deep_type Σ Γ A nA sProp -> K_prop (nj_type Γ A nA sProp) ->
-  K_prop (nj_normal Γ t (nfProof nA) A nA sProp).
+  deep_type Σ Γ A nA sSProp -> K_prop (nj_type Γ A nA sSProp) ->
+  K_prop (nj_normal Γ t (nfProof nA) A nA sSProp).
 Proof using Type.
   intros hA IH Δ' T T' A' n' nA' s' w w' hctx hc rT hT hcA D'.
   pose proof (deep_normal_boundary _ _ _ _ _ _ _ D') as bd.
@@ -946,7 +946,7 @@ Qed.
 (** Terms: the reduction phase. *)
 Lemma K_normal_red {Γ t A t1 A1 s n nA} :
   normal_derivation Σ (nj_red_type Γ A A1 s) -> normal_derivation Σ (nj_red_term Γ t t1 A1 s) ->
-  Sort.is_prop s = false -> K_whnf_prop Γ t1 n A1 nA s -> K_prop (nj_normal Γ t n A nA s).
+  Sort.is_sprop s = false -> K_whnf_prop Γ t1 n A1 nA s -> K_prop (nj_normal Γ t n A nA s).
 Proof using wfΣ.
   intros hrT hrt p IH Δ' T T' A' n' nA' s' w w' hctx hc rT hT hcA D'.
   inversion hrT; subst. inversion hrt; subst.
@@ -981,7 +981,7 @@ Lemma whnf_prelude {Γ Δ' T T' W A A0 A' n' nA' s s'} :
   wf_local Σ Γ -> wf_local Σ Δ' -> ctx_rel (Σ := Σ) Γ Δ' ->
   clos_rel Σ Γ Δ' T T' -> whred Σ Γ T W -> whnf Σ Γ W -> typing Σ Γ T A ->
   typing Σ Γ A (tSort s) -> whred Σ Γ A A0 -> whnf Σ Γ A0 ->
-  clos_rel Σ Γ Δ' A A' -> Sort.is_prop s = false ->
+  clos_rel Σ Γ Δ' A A' -> Sort.is_sprop s = false ->
   deep_normal Σ Δ' T' n' A' nA' s' ->
   (forall na D C, A0 <> tProd na D C) -> not_record Σ A0 ->
   ∑ W' A0', hrel Γ Δ' W W' × hrel Γ Δ' A0 A0' × whnf Σ Δ' W' × whnf Σ Δ' A0' ×
@@ -1003,7 +1003,7 @@ Qed.
 
 (** Right derivations of weak-head normal terms. *)
 Lemma deep_normal_sort_inv {Γ s n A nA srt} :
-  deep_normal Σ Γ (tSort s) n A nA srt -> Sort.is_prop srt = false -> n = nfSort s.
+  deep_normal Σ Γ (tSort s) n A nA srt -> Sort.is_sprop srt = false -> n = nfSort s.
 Proof using wfΣ norm hInj gaps htel.
   intros h p. unfold deep_normal in h. inversion h; subst; [discriminate p|].
   match goal with H : normal_derivation _ (nj_red_term _ _ _ _ _) |- _ => inversion H; subst end.
@@ -1028,7 +1028,7 @@ Proof using wfΣ norm hInj gaps htel.
 Qed.
 
 Lemma deep_normal_prod_inv {Γ na A B n G nG srt} :
-  deep_normal Σ Γ (tProd na A B) n G nG srt -> Sort.is_prop srt = false ->
+  deep_normal Σ Γ (tProd na A B) n G nG srt -> Sort.is_sprop srt = false ->
   ∑ nA nB s1 s2, (n = nfProd na.(binder_relevance) nA nB) ×
     deep_type Σ Γ A nA s1 × deep_type Σ (Γ ,, vass na A) B nB s2.
 Proof using wfΣ norm hInj gaps htel.
@@ -1049,7 +1049,7 @@ Qed.
 (** The right derivation of an applied variable at a type that is not a
     product: it is a neutral one, or the type is a record type. *)
 Lemma deep_normal_neutral_inv {Γ W n A A0 nA srt} :
-  deep_normal Σ Γ W n A nA srt -> Sort.is_prop srt = false ->
+  deep_normal Σ Γ W n A nA srt -> Sort.is_sprop srt = false ->
   whne Σ Γ W -> atom_head W = true -> whred Σ Γ A A0 -> whnf Σ Γ A0 ->
   (forall na D C, A0 <> tProd na D C) ->
   (∑ A1 s1, normal_derivation Σ (nj_neutral Γ W n A1 s1)) +
@@ -1618,7 +1618,7 @@ Qed.
 (** The derivation of a relevant constructor application at a type that is
     not a product: the constructor rule, or record eta. *)
 Lemma deep_normal_construct_inv {Γ i k u args n G nG srt} :
-  deep_normal Σ Γ (mkApps (tConstruct i k u) args) n G nG srt -> Sort.is_prop srt = false ->
+  deep_normal Σ Γ (mkApps (tConstruct i k u) args) n G nG srt -> Sort.is_sprop srt = false ->
   (forall na D C, whred Σ Γ G (tProd na D C) -> False) ->
   (∑ mdecl idecl cdecl ns T, declared_constructor Σ (i, k) mdecl idecl cdecl ×
     (n = nfConstruct i k (normal_instance u) ns) ×
@@ -1668,7 +1668,7 @@ Qed.
     is a constructor application, or a term at a record type on the same
     inductive. *)
 Lemma deep_normal_nfConstruct_inv {Γ t i k nu ns G nG srt} :
-  deep_normal Σ Γ t (nfConstruct i k nu ns) G nG srt -> Sort.is_prop srt = false ->
+  deep_normal Σ Γ t (nfConstruct i k nu ns) G nG srt -> Sort.is_sprop srt = false ->
   whnf Σ Γ t ->
   (∑ u args mdecl idecl cdecl T, (t = mkApps (tConstruct i k u) args) ×
     (nu = normal_instance u) × declared_constructor Σ (i, k) mdecl idecl cdecl ×
@@ -2294,14 +2294,14 @@ Proof using wfΣ norm.
   destruct (deep_normalization_in [] _ _ _ hg hA) as (nA & n & D).
   destruct (deep_normalization_in [] _ _ _ hg' hA') as (nA' & n' & D').
   destruct (deep_normal_ueq (uctx_refl _ []) eg eA D D') as (en & eAn & es).
-  destruct (Sort.is_prop sg) eqn:pp.
+  destruct (Sort.is_sprop sg) eqn:pp.
   - apply cr_proof.
     + destruct sg; try discriminate pp.
       exists A. split; [exact (weaken_ctx Δ w hg)|exact (weaken_ctx Δ w hA)].
     + destruct sg; try discriminate pp. pose proof (normal_sort_eqb_prop_l es) as ->.
       exists A'. split; [exact (weaken_ctx Δ' w' hg')|exact (weaken_ctx Δ' w' hA')].
-  - assert (pp' : Sort.is_prop sg' = false).
-    { destruct (Sort.is_prop sg') eqn:q; [|reflexivity]. destruct sg'; try discriminate q.
+  - assert (pp' : Sort.is_sprop sg' = false).
+    { destruct (Sort.is_sprop sg') eqn:q; [|reflexivity]. destruct sg'; try discriminate q.
       pose proof (normal_sort_eqb_prop_r es) as ->. discriminate pp. }
     pose proof (cr_clos Σ Δ Δ' [] [] _ _ ids ids eq_refl
       (nfr_term Σ _ _ _ _ _ _ _ _ _ _ _ _ pp pp' D D' en eAn)
@@ -2550,7 +2550,7 @@ Qed.
 
 (** The derivation of a cofixpoint applied. *)
 Lemma deep_normal_cofix_inv {Γ mfix idx args n G nG srt} :
-  deep_normal Σ Γ (mkApps (tCoFix mfix idx) args) n G nG srt -> Sort.is_prop srt = false ->
+  deep_normal Σ Γ (mkApps (tCoFix mfix idx) args) n G nG srt -> Sort.is_sprop srt = false ->
   (forall na D C, whred Σ Γ G (tProd na D C) -> False) ->
   (∑ decl nds ns T, (nth_error mfix idx = Some decl) × (n = nfCoFix idx nds ns) ×
     normal_derivation Σ (nj_mfix Γ (fix_context mfix) mfix nds) ×
@@ -2584,7 +2584,7 @@ Qed.
 (** A weak-head normal relevant term whose normal form is a cofixpoint one is
     a cofixpoint applied. *)
 Lemma deep_normal_nfCoFix_inv {Γ t idx nds ns G nG srt} :
-  deep_normal Σ Γ t (nfCoFix idx nds ns) G nG srt -> Sort.is_prop srt = false -> whnf Σ Γ t ->
+  deep_normal Σ Γ t (nfCoFix idx nds ns) G nG srt -> Sort.is_sprop srt = false -> whnf Σ Γ t ->
   ∑ mfix args decl T, (t = mkApps (tCoFix mfix idx) args) × (nth_error mfix idx = Some decl) ×
     normal_derivation Σ (nj_mfix Γ (fix_context mfix) mfix nds) ×
     normal_derivation Σ (nj_spine Γ decl.(dtype) args ns T).
@@ -2741,7 +2741,7 @@ Qed.
 (** The derivation of an inductive type, as a relevant term at a type that is
     not a product: the inductive rule, or record eta. *)
 Lemma deep_normal_ind_spine {Γ i u args n G nG srt} :
-  deep_normal Σ Γ (mkApps (tInd i u) args) n G nG srt -> Sort.is_prop srt = false ->
+  deep_normal Σ Γ (mkApps (tInd i u) args) n G nG srt -> Sort.is_sprop srt = false ->
   (forall na D C, whred Σ Γ G (tProd na D C) -> False) ->
   (∑ mdecl idecl ns s0, declared_inductive Σ i mdecl idecl ×
     (n = nfInd i (normal_instance u) ns) ×
@@ -2788,7 +2788,7 @@ Proof using wfΣ.
 Qed.
 
 Lemma deep_normal_nfInd_spine {Γ t i nu ns G nG srt} :
-  deep_normal Σ Γ t (nfInd i nu ns) G nG srt -> Sort.is_prop srt = false -> whnf Σ Γ t ->
+  deep_normal Σ Γ t (nfInd i nu ns) G nG srt -> Sort.is_sprop srt = false -> whnf Σ Γ t ->
   ∑ u args mdecl idecl s0, (t = mkApps (tInd i u) args) × (nu = normal_instance u) ×
     declared_inductive Σ i mdecl idecl ×
     normal_derivation Σ (nj_spine Γ (idecl.(ind_type)@[u]) args ns (tSort s0)).
@@ -3866,7 +3866,7 @@ Qed.
 (** The right derivation of a term at a record type is the record rule. *)
 Lemma deep_normal_record_right {Γ T n A nA s p mdecl idecl cdecl pdecl u args} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
-  deep_normal Σ Γ T n A nA s -> Sort.is_prop s = false ->
+  deep_normal Σ Γ T n A nA s -> Sort.is_sprop s = false ->
   whred Σ Γ A (mkApps (tInd p.(proj_ind) u) args) ->
   ∑ W ns, whred Σ Γ T W × (n = nfConstruct p.(proj_ind) 0 (normal_instance u) ns) ×
     normal_derivation Σ (nj_spine Γ (type_of_constructor mdecl cdecl (p.(proj_ind), 0) u)
@@ -4337,7 +4337,7 @@ Context (hopen : KOpenObligation (Σ := Σ)).
 Lemma clos_rel_refl {Γ t A} : wf_local Σ Γ -> typing Σ Γ t A -> clos_rel Σ Γ Γ t t.
 Proof using wfΣ norm.
   intros w ht. destruct (PCUICValidityFull.validity_sort_full ht) as [s hA].
-  destruct (Sort.is_prop s) eqn:p.
+  destruct (Sort.is_sprop s) eqn:p.
   - destruct s; try discriminate p. apply cr_proof; exists A; exact (ht, hA).
   - destruct (deep_normalization_in Γ t A s ht hA) as (nA & n & h).
     apply (clos_rel_of_nf eq_refl); [|exact (well_subst_ids w)|exact (well_subst_ids w)].

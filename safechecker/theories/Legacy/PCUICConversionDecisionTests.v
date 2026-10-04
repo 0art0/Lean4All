@@ -129,7 +129,7 @@ Qed.
 (** Proof bodies may differ or contain redexes; only their proposition matters. *)
 Example comparison_accepts_erased_proofs Γ t u P
   (ht : typing Σ Γ t P) (hu : typing Σ Γ u P)
-  (hP : deep_type Σ Γ P (nfRel 0) sProp) :
+  (hP : deep_type Σ Γ P (nfRel 0) sSProp) :
   proj1_sig (compare_normalization_witnesses (wfΣ := wfΣ) boundary hTypeComplete hIndLF hCtorLF (pb := Conv)
     (dn_normal_irrel Σ Γ t P (nfRel 0) ht hP)
     (dn_normal_irrel Σ Γ u P (nfRel 0) hu hP)) = true.
@@ -137,28 +137,28 @@ Proof. reflexivity. Qed.
 
 (** Comparing propositions is distinct from comparing their erased proofs. *)
 Example comparison_rejects_distinct_propositions Γ t u
-  (ht : deep_normal Σ Γ t (nfRel 0) (tSort sProp) (nfSort sProp) (Sort.super sProp))
-  (hu : deep_normal Σ Γ u (nfRel 1) (tSort sProp) (nfSort sProp) (Sort.super sProp)) :
+  (ht : deep_normal Σ Γ t (nfRel 0) (tSort sSProp) (nfSort sSProp) (Sort.super sSProp))
+  (hu : deep_normal Σ Γ u (nfRel 1) (tSort sSProp) (nfSort sSProp) (Sort.super sSProp)) :
   proj1_sig (compare_normalization_witnesses (wfΣ := wfΣ) boundary hTypeComplete hIndLF hCtorLF (pb := Conv) ht hu) = false.
 Proof. reflexivity. Qed.
 
 Example rejection_refutes_declarative_conversion Γ t u
-  (ht : deep_normal Σ Γ t (nfRel 0) (tSort sProp) (nfSort sProp) (Sort.super sProp))
-  (hu : deep_normal Σ Γ u (nfRel 1) (tSort sProp) (nfSort sProp) (Sort.super sProp)) :
-  cumulSpec0 typing Σ Γ Conv t u (tSort sProp) -> False.
+  (ht : deep_normal Σ Γ t (nfRel 0) (tSort sSProp) (nfSort sSProp) (Sort.super sSProp))
+  (hu : deep_normal Σ Γ u (nfRel 1) (tSort sSProp) (nfSort sSProp) (Sort.super sSProp)) :
+  cumulSpec0 typing Σ Γ Conv t u (tSort sSProp) -> False.
 Proof.
   exact (proj2_sig (compare_normalization_witnesses (wfΣ := wfΣ) boundary hTypeComplete hIndLF hCtorLF ht hu)).
 Qed.
 
 Example checking_a_different_proposition_rejects Γ t P Q
   (ht : typing Σ Γ t P)
-  (hP : deep_type Σ Γ P (nfRel 0) sProp) (hQ : deep_type Σ Γ Q (nfRel 1) sProp) :
+  (hP : deep_type Σ Γ P (nfRel 0) sSProp) (hQ : deep_type Σ Γ Q (nfRel 1) sSProp) :
   proj1_sig (check_inferred_type_from_normals (wfΣ := wfΣ) boundary hTypeComplete hInj hIndLF hCtorLF ht hP hQ) = false.
 Proof. reflexivity. Qed.
 
 Example rejected_expected_type_has_no_typing Γ t P Q
   (ht : typing Σ Γ t P)
-  (hP : deep_type Σ Γ P (nfRel 0) sProp) (hQ : deep_type Σ Γ Q (nfRel 1) sProp) :
+  (hP : deep_type Σ Γ P (nfRel 0) sSProp) (hQ : deep_type Σ Γ Q (nfRel 1) sSProp) :
   typing Σ Γ t Q -> False.
 Proof.
   exact (proj2_sig (check_inferred_type_from_normals (wfΣ := wfΣ) boundary hTypeComplete hInj hIndLF hCtorLF ht hP hQ)).

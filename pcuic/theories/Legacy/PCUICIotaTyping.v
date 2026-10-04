@@ -218,7 +218,7 @@ Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type
                         cbty.1 cbty.1) in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     (* The declared relevance, as in [iota_irrel_rhs_typing]: it pins
-       [ind_sort idecl] to [sProp], without which the emitted matches, each
+       [ind_sort idecl] to [sSProp], without which the emitted matches, each
        tagged [Irrelevant] at a field's type, cannot be typed. *)
     idecl.(ind_relevance) = Irrelevant ->
     (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->

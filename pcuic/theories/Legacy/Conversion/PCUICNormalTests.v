@@ -32,7 +32,7 @@ Example universe_equality_uses_constraints phi u v :
 Proof. intro h. now apply normal_universe_eqb_spec. Qed.
 
 Example prop_and_type_are_distinct phi u :
-  normal_form_eqb phi (nfSort sProp) (nfSort (sType u)) = false.
+  normal_form_eqb phi (nfSort sSProp) (nfSort (sType u)) = false.
 Proof. reflexivity. Qed.
 
 Section MatchExamples.
@@ -92,14 +92,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} {Γ : context}.
     Only its proposition must have a deep normal form. *)
 Example beta_redex_proof_is_erased na A b a P nP :
   typing Σ Γ (tApp (tLambda na A b) a) P ->
-  deep_type Σ Γ P nP sProp ->
-  deep_normal Σ Γ (tApp (tLambda na A b) a) (nfProof nP) P nP sProp.
+  deep_type Σ Γ P nP sSProp ->
+  deep_normal Σ Γ (tApp (tLambda na A b) a) (nfProof nP) P nP sSProp.
 Proof. intros ht hP. exact (dn_normal_irrel Σ Γ _ P nP ht hP). Qed.
 
 Example two_proofs_have_the_same_form t u P nP :
   typing Σ Γ t P -> typing Σ Γ u P ->
-  deep_type Σ Γ P nP sProp ->
-  (deep_normal Σ Γ t (nfProof nP) P nP sProp * deep_normal Σ Γ u (nfProof nP) P nP sProp)%type.
+  deep_type Σ Γ P nP sSProp ->
+  (deep_normal Σ Γ t (nfProof nP) P nP sSProp * deep_normal Σ Γ u (nfProof nP) P nP sSProp)%type.
 Proof.
   intros ht hu hP. split; now apply dn_normal_irrel.
 Qed.
@@ -113,7 +113,7 @@ Example boundary_survives_reduction t t' A A' n nA s
     (hA : normal_derivation Σ (nj_red_type Γ A A' s))
     (ht : normal_derivation Σ (nj_red_term Γ t t' A' s))
     (hn : deep_normal_whnf Σ Γ t' n A' nA s)
-    (hs : Sort.is_prop s = false) :
+    (hs : Sort.is_sprop s = false) :
   deep_type Σ Γ A nA s.
 Proof.
   exact (deep_normal_boundary Σ Γ t n A nA s
@@ -157,10 +157,10 @@ Proof.
 Qed.
 
 Example erased_proof_has_proposition_boundary t P nP
-    (ht : typing Σ Γ t P) (hP : deep_type Σ Γ P nP sProp) :
-  deep_type Σ Γ P nP sProp.
+    (ht : typing Σ Γ t P) (hP : deep_type Σ Γ P nP sSProp) :
+  deep_type Σ Γ P nP sSProp.
 Proof.
-  exact (deep_normal_boundary Σ Γ t (nfProof nP) P nP sProp
+  exact (deep_normal_boundary Σ Γ t (nfProof nP) P nP sSProp
     (dn_normal_irrel Σ Γ t P nP ht hP)).
 Qed.
 
@@ -292,8 +292,8 @@ Definition fix_with_type_alias (first recursive : inductive) (r : relevance) : m
   let na := {| binder_name := nAnon; binder_relevance := Relevant |} in
   [{| dname := {| binder_name := nAnon; binder_relevance := r |};
       dtype := tProd na (tInd first [])
-        (tLetIn na (tInd recursive []) (tSort sProp)
-          (tProd na (tRel 0) (tSort sProp)));
+        (tLetIn na (tInd recursive []) (tSort sSProp)
+          (tProd na (tRel 0) (tSort sSProp)));
       dbody := tRel 0;
       rarg := 1 |}].
 

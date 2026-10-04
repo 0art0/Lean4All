@@ -794,13 +794,13 @@ Proof.
     try (intros proofNF eProof; discriminate eProof); try assumption.
   - intros proofNF eProof. exfalso. exact (IHh3 proofNF eProof).
   - intros p ep. split; [exact t0|].
-    exists sProp. split; [exact (deep_type_has_type Σ Γ A nA sProp h)|reflexivity].
+    exists sSProp. split; [exact (deep_type_has_type Σ Γ A nA sSProp h)|reflexivity].
 Qed.
 
 Definition normalization_proof_type {cf : checker_flags} Σ j : Type :=
   match j with
   | nj_normal Γ _ n A _ _ => forall p, n = nfProof p ->
-      deep_type Σ Γ A p sProp
+      deep_type Σ Γ A p sSProp
   | _ => unit
   end.
 
@@ -3235,7 +3235,7 @@ Lemma deep_normal_proof_context_retype_of_type_conv {cf : checker_flags}
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfProof p) A nA sa ->
   deep_normal Σ Δ u (nfProof q) B mA sb ->
-  cumulSpec0 typing Σ Γ Conv A B (tSort sProp) ->
+  cumulSpec0 typing Σ Γ Conv A B (tSort sSProp) ->
   typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
   intros hm ht hu cAB hT.
@@ -3245,7 +3245,7 @@ Proof.
   pose proof (normal_ctx_bridge_typing wfΣ hm huB) as huBΓ.
   assert (huA : typing Σ Γ u A).
   { eapply type_Cumul; [exact huBΓ|
-      exact (deep_type_has_type Σ Γ A p sProp hA)|].
+      exact (deep_type_has_type Σ Γ A p sSProp hA)|].
     now apply cumul_Sym. }
   assert (cProof : cumulSpec0 typing Σ Γ Conv t u A)
     by now apply cumul_PI.
@@ -3262,7 +3262,7 @@ Proof.
   destruct m; cbn [normal_form_eqb] in e; try discriminate.
   pose proof (normal_derivation_proof_type Σ _ ht p eq_refl) as hA.
   pose proof (normal_derivation_proof_type Σ _ hu m eq_refl) as hB.
-  pose proof (hp Γ Δ A B m sProp sProp hm hA hB e) as cAB.
+  pose proof (hp Γ Δ A B m sSProp sSProp hm hA hB e) as cAB.
   exact (deep_normal_proof_context_retype_of_type_conv wfΣ Γ Δ t u A B
     p m nA mA s s' T hm ht hu cAB hT).
 Qed.
@@ -4736,7 +4736,7 @@ Lemma normal_derivation_neutral_case_empty_inv {cf : checker_flags}
     deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
       p.(preturn) nret s ×
     deep_normal Σ Γ c nc
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sProp.
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp.
 Proof.
   intros hd hrel h. dependent induction h; eauto; try congruence.
   - (* the relevant rule builds its case at a relevant inductive *)
@@ -4834,7 +4834,7 @@ Lemma normal_derivation_neutral_case_irrel_inv {cf : checker_flags}
     deep_branches Σ Γ ci d.(ic_mdecl) d.(ic_idecl) p 0
       [d.(ic_cdecl)] [d.(ic_branch)] nbs ×
     deep_normal Σ Γ c nc
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sProp.
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp.
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H; intros; subst.
@@ -5050,7 +5050,7 @@ Proof.
     (Γ ,,, Ξ)).
   { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
     apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
-  pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sProp sProp _
+  pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sSProp sSProp _
     hm hcL hcR eScrut htcL).
   pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
     hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
@@ -5180,7 +5180,7 @@ Proof.
   pose proof (cbrs := deep_branches_comparison wfΣ Γ Δ _ (ic_mdecl dL)
     (ic_idecl dL) p p2 [ic_cdecl dL] 0 brs brs2 nbs nbs2
     hm hbrsL hbrsR eBrs hbrsS hbcL hbcR).
-  pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sProp sProp _
+  pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sSProp sSProp _
     hm hcL hcR eScrut htcL).
   pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
     hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut

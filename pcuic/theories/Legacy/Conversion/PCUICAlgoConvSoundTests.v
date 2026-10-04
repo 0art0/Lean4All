@@ -47,7 +47,7 @@ Qed.
     outstanding beta-conversion lemma or evaluating that proof. *)
 Example erased_beta_proof_comparison_is_sound na A b a u P nP :
   typing Σ Γ (tApp (tLambda na A b) a) P -> typing Σ Γ u P ->
-  deep_type Σ Γ P nP sProp ->
+  deep_type Σ Γ P nP sSProp ->
   cumulSpec0 typing Σ Γ Conv (tApp (tLambda na A b) a) u P.
 Proof.
   intros ht hu hP. eapply deep_normal_proof_comparison_sound.
@@ -180,7 +180,7 @@ Qed.
 Example deep_normal_source_typing_survives_type_reduction t t' A A' n nA s
     (hA : normal_derivation Σ (nj_red_type Γ A A' s))
     (ht : normal_derivation Σ (nj_red_term Γ t t' A' s))
-    (hn : deep_normal_whnf Σ Γ t' n A' nA s) (hs : Sort.is_prop s = false) :
+    (hn : deep_normal_whnf Σ Γ t' n A' nA s) (hs : Sort.is_sprop s = false) :
   typing Σ Γ t A.
 Proof.
   exact (snd (deep_normal_typing _ _ _ _ _ _

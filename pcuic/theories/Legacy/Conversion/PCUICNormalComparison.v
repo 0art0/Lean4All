@@ -12,13 +12,13 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
 Definition probe_arg (s : sort) : aname := {| binder_name := nAnon; binder_relevance := relevance_of_sort s |}.
-Definition probe_type (A : term) (s : sort) := tProd (probe_arg s) A (tSort sProp).
-Definition probe_sort s := Sort.sort_of_product s (Sort.super sProp).
+Definition probe_type (A : term) (s : sort) := tProd (probe_arg s) A (tSort sSProp).
+Definition probe_sort s := Sort.sort_of_product s (Sort.super sSProp).
 Definition probe_name s : aname := probe_arg (probe_sort s).
 Definition probe_context Γ A s := Γ ,, vass (probe_name s) (probe_type A s).
 Definition probe_term t := tApp (tRel 0) (lift0 1 t).
 Definition probe_nf nA n := nfApp (nfRel 0) (rename_nf (lift_renaming 1 0) nA)
-  (nfSort sProp) (rename_nf (lift_renaming 1 0) n).
+  (nfSort sSProp) (rename_nf (lift_renaming 1 0) n).
 
 Section Probe.
 Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
@@ -41,19 +41,19 @@ Qed.
 
 Lemma probe_head Γ A s (hA : typing Σ Γ A (tSort s)) :
   typing Σ (probe_context Γ A s) (tRel 0)
-    (tProd (probe_arg s) (lift0 1 A) (tSort sProp)).
+    (tProd (probe_arg s) (lift0 1 A) (tSort sSProp)).
 Proof. exact (type_Rel Σ _ 0 _ (probe_wf _ _ _ hA) eq_refl). Qed.
 
 Lemma probe_prod Γ A s (hA : typing Σ Γ A (tSort s)) :
   typing Σ (probe_context Γ A s)
-    (tProd (probe_arg s) (lift0 1 A) (tSort sProp)) (tSort (probe_sort s)).
+    (tProd (probe_arg s) (lift0 1 A) (tSort sSProp)) (tSort (probe_sort s)).
 Proof. exact (weakening Σ Γ [vass (probe_name s) (probe_type A s)] _ _ wfΣ
   (probe_wf _ _ _ hA) (probe_type_sorting _ _ _ hA)). Qed.
 
 Lemma probe_typing Γ A s (hA : typing Σ Γ A (tSort s)) t :
-  typing Σ Γ t A -> typing Σ (probe_context Γ A s) (probe_term t) (tSort sProp).
+  typing Σ Γ t A -> typing Σ (probe_context Γ A s) (probe_term t) (tSort sSProp).
 Proof.
-  intro ht. eapply (type_App Σ _ _ (probe_arg s) _ (tSort sProp) (probe_sort s)).
+  intro ht. eapply (type_App Σ _ _ (probe_arg s) _ (tSort sSProp) (probe_sort s)).
   - exact (probe_prod _ _ _ hA).
   - exact (probe_head _ _ _ hA).
   - exact (weakening Σ Γ [vass (probe_name s) (probe_type A s)] _ _ wfΣ
@@ -62,9 +62,9 @@ Qed.
 
 Lemma probe_conversion Γ A s (hA : typing Σ Γ A (tSort s)) t u :
   cumulSpec0 typing Σ Γ Conv t u A ->
-  cumulSpec0 typing Σ (probe_context Γ A s) Conv (probe_term t) (probe_term u) (tSort sProp).
+  cumulSpec0 typing Σ (probe_context Γ A s) Conv (probe_term t) (probe_term u) (tSort sSProp).
 Proof.
-  intro hc. eapply (cumul_App typing Σ _ Conv _ _ _ _ (probe_arg s) _ (tSort sProp) (probe_sort s)).
+  intro hc. eapply (cumul_App typing Σ _ Conv _ _ _ _ (probe_arg s) _ (tSort sSProp) (probe_sort s)).
   - exact (probe_prod _ _ _ hA).
   - apply cumul_Refl. exact (probe_head _ _ _ hA).
   - exact (weakening_cumulSpec0_0 (Γ' := [vass (probe_name s) (probe_type A s)])
@@ -73,7 +73,7 @@ Qed.
 
 Lemma probe_normal Γ A s (hA : typing Σ Γ A (tSort s)) t n nA s' :
   deep_normal Σ Γ t n A nA s' ->
-  deep_type Σ (probe_context Γ A s) (probe_term t) (probe_nf nA n) sProp.
+  deep_type Σ (probe_context Γ A s) (probe_term t) (probe_nf nA n) sSProp.
 Proof.
   intro hn.
   pose proof (hw := probe_wf _ _ _ hA).
@@ -89,11 +89,11 @@ Proof.
     by (apply dn_whne_app; [exact wrel|reflexivity]).
   eapply dn_type_red.
   - eapply dn_red_type; [exact hp|apply dn_red_refl|now apply dn_whnf_ne|now apply cumul_Refl].
-  - eapply dn_type_neutral with (s' := sProp) (S := Sort.super sProp).
+  - eapply dn_type_neutral with (s' := sSProp) (S := Sort.super sSProp).
     + exact hp.
     + exact wapp.
-    + eapply dn_neutral_app with (na := probe_arg s) (s1 := s') (s2 := Sort.super sProp)
-        (S := probe_sort s) (A := lift0 1 A) (B := tSort sProp).
+    + eapply dn_neutral_app with (na := probe_arg s) (s1 := s') (s2 := Sort.super sSProp)
+        (S := probe_sort s) (A := lift0 1 A) (B := tSort sSProp).
       * exact wapp.
       * reflexivity.
       * eapply dn_neutral_rel with (decl := vass (probe_name s) (probe_type A s));
@@ -104,7 +104,7 @@ Proof.
           pose proof (hAl := weakening Σ Γ [vass (probe_name s) (probe_type A s)] _ _ wfΣ hw hA).
           exact (tt, (s; (hAl, conj I eq_refl))). }
         assert (hP : typing Σ (probe_context Γ A s ,, vass (probe_arg s) (lift0 1 A))
-          (tSort sProp) (tSort (Sort.super sProp))) by (apply type_Sort; [exact hw'|exact I]).
+          (tSort sSProp) (tSort (Sort.super sSProp))) by (apply type_Sort; [exact hw'|exact I]).
         eapply dn_type_red.
         -- eapply dn_red_type; [exact hP|apply dn_red_refl|apply dn_whnf_sort|now apply cumul_Refl].
         -- apply dn_type_sort; [exact hP|apply normal_sort_eqb_refl].

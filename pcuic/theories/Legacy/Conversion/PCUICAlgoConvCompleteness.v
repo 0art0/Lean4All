@@ -722,7 +722,7 @@ Qed.
     stable under conversion. *)
 Lemma sort_prop_agree {Γ A B s s' S} :
   typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') -> spec Γ A B (tSort S) ->
-  Sort.is_prop s = Sort.is_prop s'.
+  Sort.is_sprop s = Sort.is_sprop s'.
 Proof using wfΣ gaps hProof.
   intros hA hB hc.
   destruct s, s'; cbn; try reflexivity.
@@ -775,7 +775,7 @@ Qed.
     to weak head normal forms that are normalized. *)
 Lemma term_view {Γ t T s} :
   typing Σ Γ T (tSort s) -> typing Σ Γ t T ->
-  (s = sProp) +
+  (s = sSProp) +
   ∑ T' t' n nT, red_typed Σ Γ (tSort s) T T' × whnf Σ Γ T' ×
     red_typed Σ Γ T' t t' × whnf Σ Γ t' ×
     deep_normal_whnf Σ Γ t' n T' nT s ×
@@ -841,7 +841,7 @@ Definition term_oracle Γ t A : Type :=
 Definition term_whnf_oracle Γ t A : Type :=
   forall Δ, ctx_move Δ Γ -> forall pb x y T s nx nTx ny nTy,
     whnf Σ Δ T -> typing Σ Δ T (tSort s) -> spec Δ T A (tSort s) ->
-    Sort.is_prop s = false ->
+    Sort.is_sprop s = false ->
     whnf Σ Δ x -> whnf Σ Δ y ->
     typing Σ Δ x T -> typing Σ Δ y T ->
     spec Δ x t T -> spec Δ t y T ->
@@ -1250,18 +1250,18 @@ Qed.
 
 (** ** The term layer: proofs *)
 
-Lemma prop_sort_eq {s : sort} : Sort.is_prop s = true -> s = sProp.
+Lemma prop_sort_eq {s : sort} : Sort.is_sprop s = true -> s = sSProp.
 Proof using Type. destruct s; cbn; congruence. Qed.
 
 Lemma case_normal_irrel {Γ t A nA} :
-  typing Σ Γ t A -> deep_type Σ Γ A nA sProp -> term_oracle Σ Γ t A.
+  typing Σ Γ t A -> deep_type Σ Γ A nA sSProp -> term_oracle Σ Γ t A.
 Proof using wfΣ gaps hProof.
   intros ht hA Δ hm pb x y T s hT hTA hx hy hxt hty.
-  pose proof (hAΔ := move_typing hm (deep_type_typing Σ Γ A nA sProp hA)).
+  pose proof (hAΔ := move_typing hm (deep_type_typing Σ Γ A nA sSProp hA)).
   pose proof (e := sort_prop_agree gaps hProof hT hAΔ hTA). cbn in e.
   rw (prop_sort_eq e) in hT.
   apply hcc_irrel; [exact hx|exact hy|].
-  exists sProp. split; [exact hT|reflexivity].
+  exists sSProp. split; [exact hT|reflexivity].
 Qed.
 
 (** ** The term layer: its reduction phase *)
@@ -1269,7 +1269,7 @@ Qed.
 Lemma case_normal_red {Γ t A t' A' s} :
   normal_derivation Σ (nj_red_type Γ A A' s) ->
   normal_derivation Σ (nj_red_term Γ t t' A' s) ->
-  Sort.is_prop s = false ->
+  Sort.is_sprop s = false ->
   term_whnf_oracle Σ Γ t' A' -> term_oracle Σ Γ t A.
 Proof using wfΣ norm gaps hHead hMove hAg hProof.
   intros hrA hrt hs IH Δ hm pb x y T sT hT hTA hx hy hxt hty.
@@ -1521,7 +1521,7 @@ Qed.
 (** ** Weak head normal types that are not products *)
 
 Lemma relevant_not_irrelevant {Δ T sT} :
-  typing Σ Δ T (tSort sT) -> Sort.is_prop sT = false ->
+  typing Σ Δ T (tSort sT) -> Sort.is_sprop sT = false ->
   is_irrelevant typing Σ Δ T -> False.
 Proof using wfΣ gaps hProof.
   intros hT hs [s' [hT' r]].
@@ -2153,7 +2153,7 @@ Qed.
     projections, and which is relevant, is rigid. *)
 Lemma ind_rigid {Δ i v params mdecl idecl sT} :
   declared_inductive Σ i mdecl idecl -> idecl.(ind_projs) = [] ->
-  typing Σ Δ (mkApps (tInd i v) params) (tSort sT) -> Sort.is_prop sT = false ->
+  typing Σ Δ (mkApps (tInd i v) params) (tSort sT) -> Sort.is_sprop sT = false ->
   rigid_relevant_type Σ Δ (mkApps (tInd i v) params).
 Proof using wfΣ gaps hProof.
   intros hd hnp hT hrel. split; [apply dn_whnf_ind|split; [|split]].

@@ -16,8 +16,8 @@ Definition consistency_unit_ctor : constructor_body :=
   {| cstr_name := "proof_tt"; cstr_args := []; cstr_indices := [];
      cstr_type := tRel 0; cstr_arity := 0 |}.
 Definition consistency_unit_body : one_inductive_body :=
-  {| ind_name := "ProofUnit"; ind_indices := []; ind_sort := sProp;
-     ind_type := tSort sProp; ind_kelim := IntoAny;
+  {| ind_name := "ProofUnit"; ind_indices := []; ind_sort := sSProp;
+     ind_type := tSort sSProp; ind_kelim := IntoAny;
      ind_ctors := [consistency_unit_ctor]; ind_projs := [];
      ind_relevance := Irrelevant |}.
 Definition consistency_unit_decl : mutual_inductive_body :=
@@ -43,7 +43,7 @@ Context (hd : declared_inductive Σ (consistency_unit_ind kn)
   consistency_unit_decl consistency_unit_body).
 Context {Γ : context} (wfΓ : wf_local Σ Γ).
 
-Local Lemma unit_sorted : typing Σ Γ (tInd (consistency_unit_ind kn) []) (tSort sProp).
+Local Lemma unit_sorted : typing Σ Γ (tInd (consistency_unit_ind kn) []) (tSort sSProp).
 Proof. exact (type_Ind Σ Γ _ [] _ _ wfΓ hd eq_refl). Qed.
 
 Local Lemma unit_inhabited :
@@ -56,7 +56,7 @@ Qed.
 
 Local Lemma unit_binder :
   lift_typing typing Σ Γ (j_vass consistency_unit_binder (tInd (consistency_unit_ind kn) [])).
-Proof. exact (tt, existT _ sProp (unit_sorted, conj I eq_refl)). Qed.
+Proof. exact (tt, existT _ sSProp (unit_sorted, conj I eq_refl)). Qed.
 
 Local Lemma unit_context :
   wf_local Σ (Γ ,, vass consistency_unit_binder (tInd (consistency_unit_ind kn) [])).
@@ -75,8 +75,8 @@ Proof.
   { apply type_Sort; [exact unit_context|exact (typing_wf_sort wfΣ hT)]. }
   assert (hPi : typing Σ Γ
     (tProd consistency_unit_binder (tInd (consistency_unit_ind kn) []) (tSort S))
-    (tSort (Sort.sort_of_product sProp (Sort.super S)))).
-  { apply type_Prod; [|exact hS]. exact (tt, existT _ sProp (unit_sorted, conj eq_refl eq_refl)). }
+    (tSort (Sort.sort_of_product sSProp (Sort.super S)))).
+  { apply type_Prod; [|exact hS]. exact (tt, existT _ sSProp (unit_sorted, conj eq_refl eq_refl)). }
   split.
   - exact (type_App Σ Γ _ consistency_unit_binder _ (tSort S) _ _ hPi
       (type_Lambda Σ Γ _ _ _ _ unit_binder hbody) unit_inhabited).
@@ -136,7 +136,7 @@ Proof.
     (consistency_unit_pred kn T) (tConstruct (consistency_unit_ind kn) 0 [])
     [mk_branch [] b] consistency_unit_decl consistency_unit_body consistency_unit_ctor
     [] (mk_branch [] b) S hd (inductive_relevance_declared hd) _ unit_inhabited
-    (existT _ sProp (unit_sorted, eq_refl)) eq_refl eq_refl _ wfΓ _ _ eq_refl).
+    (existT _ sSProp (unit_sorted, eq_refl)) eq_refl eq_refl _ wfΓ _ _ eq_refl).
   - intros []; reflexivity.
   - eapply type_Case; [exact hd|exact hbody|exact unit_inhabited|exact hs|exact hbr].
   - change (typing Σ Γ (lift0 0 (consistency_unit_guard kn T)) (tSort S)).
@@ -182,20 +182,20 @@ Qed.
 Theorem irrelevant_case_conversion_regression_in (lo : Universe.t) f p na na' :
   wf_sort Σ (sType lo) ->
   nth_error Γ f = Some (vass na (ambiguity_family_type (sType lo))) ->
-  nth_error Γ p = Some (vass na' (tSort sProp)) ->
+  nth_error Γ p = Some (vass na' (tSort sSProp)) ->
   whne Σ Γ (tRel f) -> whne Σ Γ (tRel p) ->
-  let PS := Sort.sort_of_product (sType lo) (Sort.super sProp) in
+  let PS := Sort.sort_of_product (sType lo) (Sort.super sSProp) in
   let T := ambiguity_type f p in
   let b := tLambda ambiguity_binder (tApp (tRel f) (tRel p)) (tRel (S p)) in
   whred1 Σ Γ (tCase (consistency_unit_case kn PS) (consistency_unit_pred kn T)
     (tConstruct (consistency_unit_ind kn) 0 []) [mk_branch [] b]) b.
 Proof.
   intros wl hfdecl hpdecl wf wp.
-  pose (PS := Sort.sort_of_product (sType lo) (Sort.super sProp)).
+  pose (PS := Sort.sort_of_product (sType lo) (Sort.super sSProp)).
   pose proof (ambiguity_product_normal_form wfΓ lo f p na na' wl hfdecl hpdecl wf wp)
     as nl.
   pose proof (normal_derivation_type_sorting Σ _ nl) as hT.
-  assert (hp : typing Σ Γ (tRel p) (tSort sProp))
+  assert (hp : typing Σ Γ (tRel p) (tSort sSProp))
     by exact (type_Rel Σ Γ p _ wfΓ hpdecl).
   pose proof (deep_type_typing _ _ _ _ _
     (ambiguity_application_normal wfΓ f p (sType lo) (sType lo) na na' wl wl
@@ -239,23 +239,23 @@ Theorem irrelevant_case_conversion_regression
       consistency_unit_decl consistency_unit_body) (lo : Universe.t) :
   wf_sort Σ (sType lo) ->
   let Γ := [vass ambiguity_binder (ambiguity_family_type (sType lo));
-    vass ambiguity_binder (tSort sProp)] in
-  let PS := Sort.sort_of_product (sType lo) (Sort.super sProp) in
+    vass ambiguity_binder (tSort sSProp)] in
+  let PS := Sort.sort_of_product (sType lo) (Sort.super sSProp) in
   let T := ambiguity_type 0 1 in
   let b := tLambda ambiguity_binder (tApp (tRel 0) (tRel 1)) (tRel 2) in
   whred1 Σ Γ (tCase (consistency_unit_case kn PS) (consistency_unit_pred kn T)
     (tConstruct (consistency_unit_ind kn) 0 []) [mk_branch [] b]) b.
 Proof.
   intros wl.
-  pose (ΓP := [vass ambiguity_binder (tSort sProp)]).
+  pose (ΓP := [vass ambiguity_binder (tSort sSProp)]).
   assert (wfP : wf_local Σ ΓP).
   { constructor; [constructor|].
-    exact (tt, existT _ (Sort.super sProp)
-      (type_Sort Σ [] sProp localenv_nil I, conj I eq_refl)). }
+    exact (tt, existT _ (Sort.super sSProp)
+      (type_Sort Σ [] sSProp localenv_nil I, conj I eq_refl)). }
   pose (ΓF := vass ambiguity_binder (ambiguity_family_type (sType lo)) :: ΓP).
   assert (wfF : wf_local Σ ΓF).
   { constructor; [exact wfP|].
-    exact (tt, existT _ (Sort.sort_of_product (Sort.super sProp) (Sort.super (sType lo)))
+    exact (tt, existT _ (Sort.sort_of_product (Sort.super sSProp) (Sort.super (sType lo)))
       (ambiguity_family_sorted wfP (sType lo) wl, conj I eq_refl)). }
   eapply (irrelevant_case_conversion_regression_in hd wfF lo 0 1 ambiguity_binder
     ambiguity_binder); [exact wl|reflexivity|reflexivity| |];

@@ -39,6 +39,7 @@ Proof.
   rw !normal_sort_eqb_spec. intros e1 e2.
   destruct s2, s2'; cbn in e2; try contradiction.
   - reflexivity.
+  - reflexivity.
   - cbn. change (eq_sort phi (Sort.sup s1 (Sort.sType t))
       (Sort.sup s1' (Sort.sType t0))).
     apply proper_sort_sup_eq_sort; assumption.

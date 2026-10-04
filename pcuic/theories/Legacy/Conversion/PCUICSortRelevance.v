@@ -18,14 +18,14 @@ Implicit Types (cf : checker_flags).
 (* ------------------------------------------------------------------ *)
 
 Lemma relevance_of_sort_Irrelevant (s : sort) :
-  relevance_of_sort s = Irrelevant <-> s = Sort.sProp.
+  relevance_of_sort s = Irrelevant <-> s = Sort.sSProp.
 Proof.
   split.
   - destruct s; cbn; [reflexivity|discriminate].
   - intros ->. reflexivity.
 Qed.
 
-Lemma super_not_sProp (s : sort) : Sort.super s <> Sort.sProp.
+Lemma super_not_sProp (s : sort) : Sort.super s <> Sort.sSProp.
 Proof. destruct s; cbn; discriminate. Qed.
 
 Lemma relevance_super_Relevant (s : sort) :
@@ -58,21 +58,21 @@ Section Goal.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
 (** [is_irrelevant] at a sort says exactly that some sort is typed by
-    [tSort Sort.sProp]. *)
+    [tSort Sort.sSProp]. *)
 Lemma is_irrelevant_sort_inv {Γ s} :
-  is_irrelevant typing Σ Γ (tSort s) -> Σ ;;; Γ |- tSort s : tSort Sort.sProp.
+  is_irrelevant typing Σ Γ (tSort s) -> Σ ;;; Γ |- tSort s : tSort Sort.sSProp.
 Proof.
   intros [s' [h hr]].
   apply relevance_of_sort_Irrelevant in hr as ->. exact h.
 Qed.
 
 Lemma is_irrelevant_sort_intro {Γ s} :
-  Σ ;;; Γ |- tSort s : tSort Sort.sProp -> is_irrelevant typing Σ Γ (tSort s).
-Proof. intros h. exists Sort.sProp. exact (h, eq_refl). Qed.
+  Σ ;;; Γ |- tSort s : tSort Sort.sSProp -> is_irrelevant typing Σ Γ (tSort s).
+Proof. intros h. exists Sort.sSProp. exact (h, eq_refl). Qed.
 
 (** So the whole content of [sort_not_irrelevant] is: *)
 Definition no_sort_at_sProp :=
-  forall (Γ : context) s, Σ ;;; Γ |- tSort s : tSort Sort.sProp -> False.
+  forall (Γ : context) s, Σ ;;; Γ |- tSort s : tSort Sort.sSProp -> False.
 
 Lemma sort_not_irrelevant_of_no_sort_at_sProp :
   no_sort_at_sProp -> forall (Γ : context) s, is_irrelevant typing Σ Γ (tSort s) -> False.
@@ -80,7 +80,7 @@ Proof. intros H Γ s h. exact (H Γ s (is_irrelevant_sort_inv h)). Qed.
 
 (** [type_Sort] on its own can never do it. *)
 Lemma type_Sort_not_sProp {s} :
-  tSort (Sort.super s) = tSort Sort.sProp -> False.
+  tSort (Sort.super s) = tSort Sort.sSProp -> False.
 Proof. intros [=e]. exact (super_not_sProp s e). Qed.
 
 End Goal.
@@ -107,7 +107,7 @@ Lemma cumulSpec0_sorts_inv {Γ pb t u T} (H : cS Γ pb t u T) :
                        * (cS Γ pb v (tSort sb) (tSort ss)))
     + ((* Sym *)   (cS Γ Conv (tSort sb) (tSort sa) (tSort ss))
     + ((* Conv *) (∑ A, cS Γ pb (tSort sa) (tSort sb) A)
-    +  (* PI *)    (Σ ;;; Γ |- tSort ss : tSort Sort.sProp)))).
+    +  (* PI *)    (Σ ;;; Γ |- tSort ss : tSort Sort.sSProp)))).
 Proof.
   destruct H; intros sa sb ss Ea Eb Et;
     try discriminate; try not_a_sort.

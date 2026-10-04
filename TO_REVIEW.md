@@ -3246,7 +3246,7 @@ statements about conversion chains and applied inductives instead
 `Conversion/PCUICDeepTypeJoin.v` proves the four from deep normalization, the
 uniqueness of deep weak head normal forms and Property 1, and derives
 `deep_type_agree` and `deep_proof_agree` (a type convertible to a proposition
-lives only in `sProp`). One point to check: a telescope over a sort is walked
+lives only in `sSProp`). One point to check: a telescope over a sort is walked
 by zeta CONVERSIONS rather than by reductions, since the deep presentation has
 no soundness of a raw reduction step.
 
@@ -3408,12 +3408,12 @@ Each was acted on; the log number is where the reasoning is.
   `Irrelevant`, so `case_side_conditions.elim_relevance` demands that each
   field of the record be a proposition. That is true of the intended
   inductives, by `elim_sort_prop_ind`, but the argument needs
-  `idecl.(ind_sort) = sProp`, and the existing `is_irrelevant` premise only
+  `idecl.(ind_sort) = sSProp`, and the existing `is_irrelevant` premise only
   gives a sort the scrutinee's type inhabits. Recovering the declaration's
   own sort from that runs through the arity spine and the chain machinery,
   which rest on conversion boundary, which is what the reduct typing is a
   residue of; `ind_relevance_compat` turns the new premise into
-  `ind_sort = sProp` in one step instead. The relevant rule takes the
+  `ind_sort = sSProp` in one step instead. The relevant rule takes the
   mirror-image premise, which costs nothing and makes the two rules
   syntactically exclusive rather than exclusive only through relevance
   uniqueness. Neither reduction machine has to work harder for this:
@@ -3559,7 +3559,7 @@ Each was acted on; the log number is where the reasoning is.
   dropped on the way from the rule to the obligation and could not be used
   there. Both statements now carry it, and
   `Typing/PCUICCumulTypingProof.cumul_typing` passes the rule's own premise.
-  It is what pins `ind_sort idecl` to `sProp`, and hence every constructor
+  It is what pins `ind_sort idecl` to `sSProp`, and hence every constructor
   field to a proposition, which is what the matches `make_projections` emits
   need: each is tagged `Irrelevant` while its motive is a field's type.
   With it the obligation is a theorem,

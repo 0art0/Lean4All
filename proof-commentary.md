@@ -281,14 +281,14 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
        [is_allowed_elimination idecl.(ind_kelim)] at that motive's sort.
        [is_irrelevant] above is about the SCRUTINEE's type, so it pins
        [idecl]'s own sort and says nothing about its constructor's argument
-       types; an inductive in [sProp] with one constructor taking an argument
-       in [sType] has [ind_kelim = IntoProp], a case on it into an [sProp]
+       types; an inductive in [sSProp] with one constructor taking an argument
+       in [sType] has [ind_kelim = IntoSProp], a case on it into an [sSProp]
        motive type checks, and that argument's projection cannot be typed at
        all.
 
        Stated as "every sort is allowed" rather than as
        [ind_kelim = IntoAny] so that it is usable where it is needed, which is
-       at one motive sort at a time.  For an inductive in [sProp] the two are
+       at one motive sort at a time.  For an inductive in [sSProp] the two are
        the same condition: [check_ind_sorts] asks
        [allowed_eliminations_subset ind_kelim (elim_sort_prop_ind ...)], and
        [elim_sort_prop_ind] is [IntoAny] exactly when the inductive is empty
@@ -1721,14 +1721,14 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     injectivity of the type constructors, which is Property 1 of Meven
     Lennon-Bertrand's "What Does It Take to Certify a Conversion Checker?"
     (FSCD 2025): a chain out of a sort stays at a sort and accumulates a
-    [compare_sort Sigma Conv], and no [Sort.super] is below [Sort.sProp].
+    [compare_sort Sigma Conv], and no [Sort.super] is below [Sort.sSProp].
     That legacy route uses the INJECTIVITY half of the assumption, where most of its
     other consequences use only the no-confusion half.
 
     What is proved here:
 
     - section 2: the goal is exactly
-        [Sigma ;;; Gamma |- tSort s : tSort Sort.sProp -> False];
+        [Sigma ;;; Gamma |- tSort s : tSort Sort.sSProp -> False];
     - section 3: [cumulSpec0_sorts_inv], a full inversion of a conversion
       between two sorts at a sort type index.  Exactly five rules survive,
       [cumul_Refl] and [cumul_Sort] (which settle the relevance outright),
@@ -1754,9 +1754,9 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 (** ** 4. A derivation of [tSort s : T] is NOT a chain of sorts.
 
     The natural reading of the goal is: a derivation of
-    [Sigma ;;; Gamma |- tSort s : tSort Sort.sProp] is [type_Sort] followed by
+    [Sigma ;;; Gamma |- tSort s : tSort Sort.sSProp] is [type_Sort] followed by
     [type_Cumul] steps, so it suffices to show that no chain of conversions
-    carries [tSort (Sort.super s)] down to [tSort Sort.sProp].
+    carries [tSort (Sort.super s)] down to [tSort Sort.sSProp].
 
     That reading is wrong.  The intermediate types of a [type_Cumul] chain
     need not be sorts: [cumul_beta] read backwards puts a beta-redex there,
@@ -1968,7 +1968,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 
     This one does not reduce as far.  Written out, it says that two typing
     derivations of the same subject [A] cannot disagree on whether the sort
-    they give it is [Sort.sProp].  Two ingredients are isolated in section 4:
+    they give it is [Sort.sSProp].  Two ingredients are isolated in section 4:
 
     - [sort_types_join], principality for sort types, up to the meta-level
       conversion chains of Conversion/PCUICSortRelevance.v: two sorts of the
@@ -3702,15 +3702,15 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
       cdecl].
 
     - [case_side_conditions]'s [elim_relevance : isSortRel ps' ci_br.(ci_relevance)]
-      with [ci_br.(ci_relevance) = Irrelevant] forces [ps' = sProp]: the
+      with [ci_br.(ci_relevance) = Irrelevant] forces [ps' = sSProp]: the
       PROJECTED FIELD's type must itself be propositional.
 
     Both of the last two follow from [ind_kelim = IntoAny] through the
     declaration invariants: [check_ind_sorts] asks
     [allowed_eliminations_subset ind_kelim (elim_sort_prop_ind ind_finite cdecls)],
     and [elim_sort_prop_ind] is [IntoAny] only for [[]] or for a single
-    [cdecls] entry all of whose sorts are [Sort.is_prop].  But that branch of
-    [check_ind_sorts] is guarded by [Sort.to_family idecl.(ind_sort) = fProp],
+    [cdecls] entry all of whose sorts are [Sort.is_sprop].  But that branch of
+    [check_ind_sorts] is guarded by [Sort.to_family idecl.(ind_sort) = fSProp],
     and getting THAT from the rule's [is_irrelevant] premise is the problem:
     [is_irrelevant] says the sort of [mkApps (tInd ci.(ci_ind) p.(puinst))
     (p.(pparams) ++ indices)] is irrelevant, and reading [idecl.(ind_sort)]
@@ -5719,8 +5719,8 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     index with no shape agreement whatsoever.  At a SORT index the rule cannot
     fire, and precisely because of [sort_not_irrelevant] of
     Conversion/PCUICSortRelevance.v: [is_irrelevant] of [tSort S] asks the sort
-    that [tSort S] itself inhabits to be [Sort.sProp], and no [Sort.super] is
-    [Sort.sProp].  So the sort index is not a convenience, it is what keeps the
+    that [tSort S] itself inhabits to be [Sort.sSProp], and no [Sort.super] is
+    [Sort.sSProp].  So the sort index is not a convenience, it is what keeps the
     statement true, and this file's statement is stated at it for the same
     reason every [cstep] of Conversion/PCUICSortRelevance.v is.
 
@@ -5900,7 +5900,7 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
     - [no_sort_at_sProp] of Conversion/PCUICSortRelevance.v, the [hSort] of
       five files, where again it is the INJECTIVITY half that does the work:
       the chain accumulates a [compare_sort Σ Cumul] out of [Sort.super s],
-      and no [sType] is below [Sort.sProp];
+      and no [sType] is below [Sort.sSProp];
     - [no_junk_at_ind] of Conversion/PCUICNoBlock.v, once REPAIRED.  That
       statement as written is FALSE, its guard reading the HEAD of the subject
       and so holding of a beta redex; section 11d says why, and proves the
@@ -6492,13 +6492,13 @@ The [other commentary archive](proof-commentary-legacy.md) covers the remaining 
 ```text
 (** ** 11c. [no_sort_at_sProp]
 
-    A sort never inhabits [Sort.sProp], which is [sort_not_irrelevant] of
+    A sort never inhabits [Sort.sSProp], which is [sort_not_irrelevant] of
     Conversion/PCUICSortRelevance.v and the [hSort] of five files.  Here the
     INJECTIVITY half of Property 1 is what does the work, as in section 10a:
-    the chain from [tSort (Sort.super s)] to [tSort Sort.sProp] that
+    the chain from [tSort (Sort.super s)] to [tSort Sort.sSProp] that
     [sort_typing_chain] reads off the derivation accumulates a
     [compare_sort Σ Conv], and [Sort.super s] is a [sType], which is below no
-    [sProp]. *)
+    [sSProp]. *)
 ```
 
 </details>

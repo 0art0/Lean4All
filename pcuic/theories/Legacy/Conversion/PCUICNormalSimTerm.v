@@ -193,7 +193,7 @@ Qed.
 (** A weak-head neutral source with a variable at its head is at a product
     type, or at a record type, or its normal form is the one of a neutral. *)
 Lemma whne_term_cases {Ξ s n G nG srt} :
-  whne Σ Ξ s -> atom_head s = true -> Sort.is_prop srt = false ->
+  whne Σ Ξ s -> atom_head s = true -> Sort.is_sprop srt = false ->
   deep_normal Σ Ξ s n G nG srt ->
   (∑ na D C, whred Σ Ξ G (tProd na D C)) +
   (∑ p mdecl idecl cdecl pdecl u args, declared_projection Σ p mdecl idecl cdecl pdecl ×
@@ -216,7 +216,7 @@ Qed.
 (** A relevant source whose normal form is an applied variable reduces to a
     neutral with that normal form. *)
 Lemma term_neutral_red {Ξ s n G nG srt} :
-  Sort.is_prop srt = false -> deep_normal Σ Ξ s n G nG srt -> nf_atom n = true ->
+  Sort.is_sprop srt = false -> deep_normal Σ Ξ s n G nG srt -> nf_atom n = true ->
   ∑ v A s0, whred Σ Ξ s v × normal_derivation Σ (nj_neutral Ξ v n A s0).
 Proof using Type.
   intros p h ey. unfold deep_normal in h. inversion h; subst; [discriminate p|].
@@ -230,14 +230,14 @@ Qed.
     relevant since the term that steps is, and the two extended
     substitutions, typed. *)
 Lemma absorb_data {Ξ Ξ' s s' σ σ' n n' G G' nG nG' srt srt' na D C a a' l l'} :
-  Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ s n G nG srt -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nG nG' = true ->
   whred Σ Ξ G (tProd na D C) ->
   Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' ->
   sim_hyp (zip s.[σ] (fApp a :: l)) (zip s'.[σ'] (fApp a' :: l')) ->
   ∑ na' D' C' nb nb' nC nC' s2 s2',
-    (Sort.is_prop s2 = false) × (Sort.is_prop s2' = false) ×
+    (Sort.is_sprop s2 = false) × (Sort.is_sprop s2' = false) ×
     deep_normal Σ (Ξ ,, vass na D) (tApp (lift0 1 s) (tRel 0)) nb C nC s2 ×
     deep_normal Σ (Ξ' ,, vass na' D') (tApp (lift0 1 s') (tRel 0)) nb' C' nC' s2' ×
     (normal_form_eqb Σ nb nb' = true) × (normal_form_eqb Σ nC nC' = true) ×
@@ -273,7 +273,7 @@ Qed.
 
 (** A relevant abstraction is normalized at a product type. *)
 Lemma lambda_term_prod {Ξ na A b n G nG srt} :
-  Sort.is_prop srt = false -> deep_normal Σ Ξ (tLambda na A b) n G nG srt ->
+  Sort.is_sprop srt = false -> deep_normal Σ Ξ (tLambda na A b) n G nG srt ->
   ∑ na1 D C, whred Σ Ξ G (tProd na1 D C).
 Proof using wfΣ norm hInj gaps htel.
   intros p h. unfold deep_normal in h. inversion h; subst; [discriminate p|].
@@ -315,7 +315,7 @@ Qed.
 
 
 Lemma term_whnf_red {Ξ g n G nG srt} :
-  Sort.is_prop srt = false -> deep_normal Σ Ξ g n G nG srt -> ∑ v, whred Σ Ξ g v × whnf Σ Ξ v.
+  Sort.is_sprop srt = false -> deep_normal Σ Ξ g n G nG srt -> ∑ v, whred Σ Ξ g v × whnf Σ Ξ v.
 Proof using Type.
   intros p h. unfold deep_normal in h. inversion h; subst; [discriminate p|].
   match goal with H : normal_derivation _ (nj_red_term _ _ _ _ _) |- _ => inversion H; subst end.
@@ -352,7 +352,7 @@ Definition data_nf (n : normal_form) : bool :=
     its normal form is one of data, and its type reduces to a sort or to an
     inductive type. *)
 Lemma data_term_inv {Ξ v n G nG srt} :
-  data_src v -> Sort.is_prop srt = false -> deep_normal Σ Ξ v n G nG srt ->
+  data_src v -> Sort.is_sprop srt = false -> deep_normal Σ Ξ v n G nG srt ->
   (forall na D C, whred Σ Ξ G (tProd na D C) -> False) ->
   (data_nf n = true) ×
   ((∑ S, whred Σ Ξ G (tSort S)) + (∑ i u args, whred Σ Ξ G (mkApps (tInd i u) args))).
@@ -418,13 +418,13 @@ Qed.
     sources, the right one after reducing it to its weak-head normal form,
     are related sources. They are relevant, since the term that steps is. *)
 Lemma absorb_record {Ξ Ξ' s s' σ n n' G G' nG nG' srt srt' pr l T'} :
-  whnf Σ Ξ s -> Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  whnf Σ Ξ s -> Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ s n G nG srt -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true ->
   (∑ S, whred Σ Ξ G (tSort S)) + (∑ i u args, whred Σ Ξ G (mkApps (tInd i u) args)) ->
   Σ ;;; Δ ⊢ σ : Ξ -> sim_hyp (zip s.[σ] (fProj pr :: l)) T' ->
   ∑ v' nk nk' Ak Ak' nAk nAk' sk sk',
-    whred Σ Ξ' s' v' × (Sort.is_prop sk = false) × (Sort.is_prop sk' = false) ×
+    whred Σ Ξ' s' v' × (Sort.is_sprop sk = false) × (Sort.is_sprop sk' = false) ×
     deep_normal Σ Ξ (tProj pr s) nk Ak nAk sk × deep_normal Σ Ξ' (tProj pr v') nk' Ak' nAk' sk' ×
     (normal_form_eqb Σ nk nk' = true) × (normal_form_eqb Σ nAk nAk' = true).
 Proof using wfΣ norm hInj gaps htel hirr hpp w.
@@ -449,7 +449,7 @@ Proof using wfΣ norm hInj gaps htel hirr hpp w.
   destruct rI as (u & args & rG).
   destruct (record_fields ws p p' h h' e hdp rG)
     as (v' & nk & nk' & Ak & Ak' & nAk & nAk' & sk & sk' & rv' & hb & hb' & eb & eA).
-  destruct (Sort.is_prop sk) eqn:pk.
+  destruct (Sort.is_sprop sk) eqn:pk.
   - (* The field is a proof: so would be the term that steps. *)
     exfalso. destruct sk; try discriminate pk.
     destruct (deep_normal_typing _ _ _ _ _ _ hb) as [hAt hbt].
@@ -457,8 +457,8 @@ Proof using wfΣ norm hInj gaps htel hirr hpp w.
       by (exists Ak.[σ]; split; [exact (type_inst w hs hbt)|exact (type_inst w hs hAt)]).
     change (zip s.[σ] (fProj pr :: l)) with (zip (tProj pr s).[σ] l) in hrig, hT.
     exact (rigid_not_proof hInj gaps htel hrig (proof_zip hInj gaps htel hpp pf hT)).
-  - assert (pk' : Sort.is_prop sk' = false).
-    { destruct (Sort.is_prop sk') eqn:q; [|reflexivity]. exfalso. destruct sk'; try discriminate q.
+  - assert (pk' : Sort.is_sprop sk' = false).
+    { destruct (Sort.is_sprop sk') eqn:q; [|reflexivity]. exfalso. destruct sk'; try discriminate q.
       pose proof (deep_normal_prop hb') as ->. destruct nk; try discriminate eb.
       pose proof (deep_normal_nfProof hb) as ->. discriminate pk. }
     exists v', nk, nk', Ak, Ak', nAk, nAk', sk, sk'. repeat split; assumption.
@@ -472,7 +472,7 @@ Qed.
 
 (** The type of a relevant term has a weak-head normal form. *)
 Lemma term_type_whnf {Ξ g n G nG srt} :
-  Sort.is_prop srt = false -> deep_normal Σ Ξ g n G nG srt -> ∑ G0, whred Σ Ξ G G0 × whnf Σ Ξ G0.
+  Sort.is_sprop srt = false -> deep_normal Σ Ξ g n G nG srt -> ∑ G0, whred Σ Ξ G G0 × whnf Σ Ξ G0.
 Proof using Type.
   intros p h. unfold deep_normal in h. inversion h; subst; [discriminate p|].
   match goal with H : normal_derivation _ (nj_red_type _ _ _ _) |- _ => inversion H; subst end.
@@ -500,7 +500,7 @@ Hypothesis Qcanon : forall Ξ Ξ' v g' σ σ' l l', canon l v ->
 (* A relevant data source at a type that is not a product: at a product type
    it absorbs the arguments of the spine first. *)
 Hypothesis Qdata : forall Ξ Ξ' v g' σ σ' l l' n n' G G' nG nG' srt srt', data_src v ->
-  Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ v n G nG srt -> deep_normal Σ Ξ' g' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nG nG' = true ->
   (forall na D C, whred Σ Ξ G (tProd na D C) -> False) ->
@@ -544,7 +544,7 @@ Hypothesis Qstuck : forall Ξ Ξ' v g' σ σ' l l', whne Σ Ξ v -> atom_head v 
 
 Lemma analysis_whne_term : forall l Ξ Ξ' s s' σ σ' n n' G G' nG nG' srt srt',
   whne Σ Ξ s -> atom_head s = true ->
-  Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ s n G nG srt -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nG nG' = true ->
   #|Ξ| = #|Ξ'| -> Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' -> clos_sub Σ Δ Δ' σ σ' ->
@@ -556,7 +556,7 @@ Proof.
   assert (HN : forall (l : list frame) (Ξ Ξ' : context) (s s' : term) (σ σ' : nat -> term)
     (n n' : normal_form) (G' : term) (nG' : normal_form) (srt' : Sort.t_ Universe.t) A0 s0,
     normal_derivation Σ (nj_neutral Ξ s n A0 s0) -> atom_head s = true ->
-    Sort.is_prop srt' = false -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
+    Sort.is_sprop srt' = false -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
     normal_form_eqb Σ n n' = true -> #|Ξ| = #|Ξ'| ->
     Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' -> clos_sub Σ Δ Δ' σ σ' ->
     (forall y, head_var s = Some y -> spine_prop (Σ := Σ) P Δ Δ' (σ y) (σ' y)) ->
@@ -647,7 +647,7 @@ Qed.
     first argument of the spine, and its eta-body is data again. *)
 Lemma analysis_data_term : forall l Ξ Ξ' s s' σ σ' n n' G G' nG nG' srt srt',
   data_src s ->
-  Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ s n G nG srt -> deep_normal Σ Ξ' s' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nG nG' = true ->
   #|Ξ| = #|Ξ'| -> Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' -> clos_sub Σ Δ Δ' σ σ' ->
@@ -726,7 +726,7 @@ Qed.
 Lemma analysis_term_red {j} (r : normal_derivation Σ j) :
   forall Ξ g v, j = nj_red Ξ g v -> whnf Σ Ξ v ->
   forall Ξ' g' σ σ' n n' G G' nG nG' srt srt',
-  Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ g n G nG srt -> deep_normal Σ Ξ' g' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nG nG' = true ->
   #|Ξ| = #|Ξ'| -> Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ' ⊢ σ' : Ξ' -> clos_sub Σ Δ Δ' σ σ' ->

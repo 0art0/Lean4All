@@ -17,34 +17,34 @@ Fail Check deep_normal_soundness.
 Section ConvertedApplication.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Definition test_na : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
-Definition test_U := Sort.super sProp.
+Definition test_U := Sort.super sSProp.
 Definition test_PS := Sort.sort_of_product test_U test_U.
 Context (hU : wf_sort Σ test_U) (hPS : wf_sort Σ test_PS).
 
 Definition test_Z := tLetIn test_na (Sort.super test_U)
-  (tSort sProp) (tSort test_U) (tSort sProp) (tSort test_U).
-Definition test_P := tProd test_na test_U test_U (tSort sProp) test_Z.
-Definition test_Γ := [vass test_na test_U (tSort sProp);
+  (tSort sSProp) (tSort test_U) (tSort sSProp) (tSort test_U).
+Definition test_P := tProd test_na test_U test_U (tSort sSProp) test_Z.
+Definition test_Γ := [vass test_na test_U (tSort sSProp);
                      vass test_na test_PS test_P].
-Definition test_nP := nfProd Relevant test_U test_U (nfSort sProp) (nfSort sProp).
+Definition test_nP := nfProd Relevant test_U test_U (nfSort sSProp) (nfSort sSProp).
 Definition test_app := tApp test_na test_U test_U
-  (tSort sProp) (tSort sProp) (tRel 1) (tRel 0).
+  (tSort sSProp) (tSort sSProp) (tRel 1) (tRel 0).
 Definition test_napp := nfApp Relevant test_U test_U
-  (nfRel 1) (nfSort sProp) (nfSort sProp) (nfRel 0).
+  (nfRel 1) (nfSort sSProp) (nfSort sSProp) (nfRel 0).
 
 Lemma test_domain_whnf Γ :
-  deep_type_whnf Σ Γ (tSort sProp) (nfSort sProp) test_U.
+  deep_type_whnf Σ Γ (tSort sSProp) (nfSort sSProp) test_U.
 Proof.
   apply dn_type_sort; [exact I|exact hU|apply normal_sort_eqb_refl].
 Qed.
 
-Lemma test_domain Γ : deep_type Σ Γ (tSort sProp) (nfSort sProp) test_U.
+Lemma test_domain Γ : deep_type Σ Γ (tSort sSProp) (nfSort sSProp) test_U.
 Proof.
   eapply dn_type_red; [|apply test_domain_whnf].
   apply dn_red_type; [apply dn_red_refl|apply dn_whnf_sort].
 Qed.
 
-Lemma test_codomain Γ : deep_type Σ Γ test_Z (nfSort sProp) test_U.
+Lemma test_codomain Γ : deep_type Σ Γ test_Z (nfSort sSProp) test_U.
 Proof.
   eapply dn_type_red; [|apply test_domain_whnf].
   apply dn_red_type; [|apply dn_whnf_sort].
@@ -73,7 +73,7 @@ Proof.
 Qed.
 
 Lemma test_argument :
-  deep_normal Σ test_Γ (tRel 0) (nfRel 0) (tSort sProp) (nfSort sProp) test_U.
+  deep_normal Σ test_Γ (tRel 0) (nfRel 0) (tSort sSProp) (nfSort sSProp) test_U.
 Proof.
   eapply dn_normal_red.
   - apply dn_red_type; [apply dn_red_refl|apply dn_whnf_sort].
@@ -84,7 +84,7 @@ Proof.
     + apply test_domain_whnf.
     + exact I.
     + intros i u args mdecl idecl e. discriminate e.
-    + eapply dn_neutral_rel with (decl := vass test_na test_U (tSort sProp)).
+    + eapply dn_neutral_rel with (decl := vass test_na test_U (tSort sSProp)).
       * reflexivity.
       * apply normal_sort_eqb_refl.
       * apply dn_whne_rel. reflexivity.
@@ -98,7 +98,7 @@ Qed.
     stored codomain is [Prop]. Their normalized products compare equal.
     This was the original obstruction to global normalization. *)
 Lemma converted_application_neutral :
-  deep_neutral Σ test_Γ test_app test_napp (tSort sProp) test_U.
+  deep_neutral Σ test_Γ test_app test_napp (tSort sSProp) test_U.
 Proof.
   eapply dn_neutral_app with (Tf := test_P) (S := test_PS) (nTf := test_nP).
   - apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity].
@@ -118,7 +118,7 @@ Proof.
 Qed.
 
 Lemma converted_application_normalizes :
-  deep_normal Σ test_Γ test_app test_napp (tSort sProp) (nfSort sProp) test_U.
+  deep_normal Σ test_Γ test_app test_napp (tSort sSProp) (nfSort sSProp) test_U.
 Proof.
   eapply dn_normal_red.
   - apply dn_red_type; [apply dn_red_refl|apply dn_whnf_sort].

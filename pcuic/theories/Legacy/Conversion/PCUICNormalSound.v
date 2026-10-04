@@ -370,7 +370,7 @@ Proof.
   induction h; cbn [normalization_proof_sound] in *; try exact tt;
     try (intros proofNF eProof; discriminate eProof); try assumption.
   - intros proofNF eProof. split; [assumption|].
-    exists sProp. split; [exact (deep_type_typing _ _ _ _ _ h)|reflexivity].
+    exists sSProp. split; [exact (deep_type_typing _ _ _ _ _ h)|reflexivity].
   - intros proofNF eProof. exfalso. exact (IHh3 proofNF eProof).
 Qed.
 

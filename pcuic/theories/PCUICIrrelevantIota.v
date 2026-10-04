@@ -78,7 +78,7 @@ Definition projection_predicate X sx :=
 
 Lemma projection_side_conditions X :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci_br
-    (projection_predicate X sProp) sProp md id indices predctx.
+    (projection_predicate X sSProp) sSProp md id indices predctx.
 Proof using All.
   destruct hside. constructor; try assumption; [apply helim|reflexivity|reflexivity].
 Qed.
@@ -171,29 +171,29 @@ Proof using Type.
 Qed.
 
 Lemma projection_field_typing pre rest na A s :
-  cbctx = pre ++ vass na sProp A :: rest ->
+  cbctx = pre ++ vass na sSProp A :: rest ->
   assumptions_prop rest -> subslet Σ Γ s rest ->
-  Σ ;;; Γ ,,, rest |- A : tSort sProp ->
-  Σ ;;; Γ |- tCase ci_br (projection_predicate (subst0 s A) sProp) c
+  Σ ;;; Γ ,,, rest |- A : tSort sSProp ->
+  Σ ;;; Γ |- tCase ci_br (projection_predicate (subst0 s A) sSProp) c
     [mk_branch bctx (tRel #|pre|)] : subst0 s A.
 Proof using All.
   intros he hp hs hA.
   set (X := subst0 s A).
-  assert (hX : Σ ;;; Γ |- X : tSort sProp)
+  assert (hX : Σ ;;; Γ |- X : tSort sSProp)
     by exact (substitution (Δ := []) hs hA).
   pose proof (hv := proof_context_variable he hp hs hwcb hA).
   assert (halpha : eq_context_upto_names (Γ ,,, cbctx) (Γ ,,, canonctx)).
   { apply All2_app; [exact canonical_branch_alpha|reflexivity]. }
   pose proof (hv' := typing_alpha_context halpha canonical_branch_wf hv).
   rw (All2_length canonical_branch_alpha) in hv'.
-  destruct (projection_branch_constant X sProp (tRel #|pre|) hX) as [hbt hbeta].
+  destruct (projection_branch_constant X sSProp (tRel #|pre|) hX) as [hbt hbeta].
   pose proof (hside' := projection_side_conditions X).
-  assert (hm : Σ ;;; Γ ,,, predctx |- lift0 #|predctx| X : tSort sProp).
-  { exact (weakening Σ Γ predctx X (tSort sProp) wfΣ
+  assert (hm : Σ ;;; Γ ,,, predctx |- lift0 #|predctx| X : tSort sSProp).
+  { exact (weakening Σ Γ predctx X (tSort sSProp) wfΣ
       ltac:(destruct hside; assumption) hX). }
   assert (hb : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci_br
-    (projection_predicate X sProp) sProp md id
-    (case_motive predctx (projection_predicate X sProp)) [mk_branch bctx (tRel #|pre|)]).
+    (projection_predicate X sSProp) sSProp md id
+    (case_motive predctx (projection_predicate X sSProp)) [mk_branch bctx (tRel #|pre|)]).
   { constructor.
     - unfold wf_branches. rw (irrelevant_ind_singleton hd hrel helim hcd).
       constructor; [apply projection_wf_branch|constructor].
@@ -202,14 +202,14 @@ Proof using All.
       cbn zeta. rw projection_branch_context. split; [exact canonical_branch_wf|].
       split; [|exact hbt].
       eapply type_Cumul; [exact hv'|exact hbt|]. apply cumul_Sym. exact hbeta. }
-  pose proof (hi := case_predicate_ctx_inst (ci := ci_br) (p := projection_predicate X sProp)
+  pose proof (hi := case_predicate_ctx_inst (ci := ci_br) (p := projection_predicate X sSProp)
     (typing_wf_local hc) hd hside' hc).
   pose proof (hw := typing_wf_local hm).
   destruct (annotated_constant_application hw hi hX) as [hct hcst].
-  assert (ht : Σ ;;; Γ |- tCase ci_br (projection_predicate X sProp) c
+  assert (ht : Σ ;;; Γ |- tCase ci_br (projection_predicate X sSProp) c
     [mk_branch bctx (tRel #|pre|)] :
-    case_type predctx (projection_predicate X sProp) indices c).
-  { exact (type_Case Σ Γ ci_br (projection_predicate X sProp) c _ indices sProp
+    case_type predctx (projection_predicate X sSProp) indices c).
+  { exact (type_Case Σ Γ ci_br (projection_predicate X sSProp) c _ indices sSProp
       md id hd hm hc hside' hb hct). }
   eapply type_Cumul; [exact ht|exact hX|exact hcst].
 Qed.
@@ -238,12 +238,12 @@ Proof using All.
     change (assumptions_prop cbctx) in hp. rw he in hp.
     apply Forall_app in hp as [_ hp].
     pose proof (Forall_inv hp) as hdprop. pose proof (Forall_inv_tail hp) as hp0.
-    assert (esd : sd = sProp) by exact (hdprop eq_refl). subst sd.
-    assert (hjd : lift_typing typing Σ (Γ ,,, rest) (j_decl_s (vass na sProp A) (Some sProp))).
+    assert (esd : sd = sSProp) by exact (hdprop eq_refl). subst sd.
+    assert (hjd : lift_typing typing Σ (Γ ,,, rest) (j_decl_s (vass na sSProp A) (Some sSProp))).
     { pose proof (hw := hwcb). rw he /app_context -app_assoc in hw.
       exact (All_local_env_tip (All_local_env_app_inv hw).1).2. }
     eexists. split.
-    + exact (context_subst_ass _ _ _ na sProp A _ hcs).
+    + exact (context_subst_ass _ _ _ na sSProp A _ hcs).
     + eapply cons_let_ass; [exact hs|].
       cbn [projections make_projections].
       pose proof (ex := context_subst_subst_expand_lets _ _ _ A 0 hcs).

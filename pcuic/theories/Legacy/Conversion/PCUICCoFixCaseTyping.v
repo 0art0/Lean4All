@@ -158,7 +158,7 @@ Proof.
 Qed.
 Lemma family_normal_to_whnf {Γ t n T nT s} :
   deep_normal Σ Γ t n T nT s -> whnf Σ Γ T -> whnf Σ Γ t ->
-  Sort.is_prop s = false -> deep_normal_whnf Σ Γ t n T nT s.
+  Sort.is_sprop s = false -> deep_normal_whnf Σ Γ t n T nT s.
 Proof.
   intros h wT wt hs. unfold deep_normal in h. depelim h; [discriminate|].
   depelim h1. depelim h2.
@@ -295,7 +295,7 @@ Proof using wfΣ norm.
   intros hd hp hfinite hc hu.
   pose proof (hc' := unfold_cofix_apps_typing hc hu).
   destruct (validity_sort_full hc) as [s hs].
-  destruct (Sort.is_prop s) eqn:ep.
+  destruct (Sort.is_sprop s) eqn:ep.
   - apply cumul_PI; [exact hc|exact hc'|].
     exists s. split; [exact hs|]. destruct s; cbn in ep |- *; try discriminate ep; reflexivity.
   - destruct (deep_normalization_in _ _ _ _ hc hs) as [nI [n hn]].

@@ -393,15 +393,16 @@ Qed.
     extracts the node's parts with no typing, the typings read off the
     hypotheses, and a relation-independent core to build the conversion. *)
 
-(** A weak-head normal form is never a proof: the proof rule concludes at the
+(** A weak-head normal form never has the erasure form [nfProof]: the
+    proof rule concludes at the
     normal judgement, not at the weak-head one.  This is what lets an inversion
     at a form other than [nfProof] discard the proof rule, and an inversion at
     [nfProof] discard the reduction rule. *)
 Definition comp_proof_prop {j} (h : normal_derivation Σ j) : Type :=
   match j with
   | nj_normal Γ t n A nA s => forall p, n = nfProof p -> comp_residuals h ->
-      ∑ (hA : deep_type Σ Γ A p sProp),
-        (nA = p) × (s = sProp) × comp_residuals hA
+      ∑ (hA : deep_type Σ Γ A p sSProp),
+        (nA = p) × (s = sSProp) × comp_residuals hA
   | nj_normal_whnf _ _ n _ _ _ | nj_neutral _ _ n _ _ =>
       forall p, n = nfProof p -> False
   | _ => unit
@@ -527,19 +528,19 @@ Proof.
     as [hBq [emA [es' resB]]].
   subst s s'.
   cbn [normal_form_eqb] in e.
-  assert (wP : wf_sort Σ sProp) by exact I.
+  assert (wP : wf_sort Σ sSProp) by exact I.
   destruct hA as [sA0 [hA0 eA0]]. destruct hB as [sB0 [hB0 eB0]].
   pose proof (typing_retype_sort_eqb wfΣ wP
     (normal_sort_eqb_sym Σ _ _ eA0) hA0) as hAs.
   pose proof (typing_retype_sort_eqb wfΣ wP
     (normal_sort_eqb_sym Σ _ _ eB0) hB0) as hBs.
-  pose proof (hp Γ Δ A B q sProp sProp hm hAp hBq hAs hBs e
+  pose proof (hp Γ Δ A B q sSProp sSProp hm hAp hBq hAs hBs e
     resA resB) as cAB.
   pose proof (normal_ctx_bridge_typing wfΣ hm huB) as huBΓ.
   assert (huA : typing Σ Γ u A).
   { eapply type_Cumul; [exact huBΓ|exact hAs|now apply cumul_Sym]. }
   assert (hirr : is_irrelevant typing Σ Γ A).
-  { exists sProp. split; [exact hAs|reflexivity]. }
+  { exists sSProp. split; [exact hAs|reflexivity]. }
   assert (cProof : cumulSpec0 typing Σ Γ Conv t u A)
     by now apply cumul_PI.
   exact (conversion_along_cumul_path Γ Conv t u A T

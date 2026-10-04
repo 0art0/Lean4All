@@ -242,7 +242,7 @@ Context (hO3 : @AlgoImpliesSpecCheckStatement cf Σ).
     come from the comparison rather than from the reduction. *)
 Context (hO3D : @AlgoImpliesSpecWhnfStatement cf Σ).
 
-(** A sort is not at [sProp]: this kills [cd_PI], the one escape the inversion
+(** A sort is not at [sSProp]: this kills [cd_PI], the one escape the inversion
     at a sort index leaves. *)
 Context (hSort : @no_sort_at_sProp cf Σ).
 

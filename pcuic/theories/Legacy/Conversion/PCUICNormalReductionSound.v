@@ -25,7 +25,7 @@ Lemma deep_normal_term_certificate Γ t n A nA s :
   deep_normal Σ Γ t n A nA s -> term_head_certificate Σ Γ t A.
 Proof.
   unfold deep_normal. intro h. depelim h.
-  - left. exists sProp. split; [|reflexivity].
+  - left. exists sSProp. split; [|reflexivity].
     exact (deep_type_typing _ _ _ _ _ h).
   - right. depelim h1. depelim h2.
     exists t'. split; [split; eassumption|].

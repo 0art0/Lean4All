@@ -32,13 +32,13 @@ assigned type, their forms compare equal. `comparison_complete_observe` also
 allows distinct convertible assigned types.
 
 The observer extends the context by a fresh neutral function of type
-`A -> Prop`. The same function is retyped to `B -> Prop` for a normalization
+`A -> SProp`. The same function is retyped to `B -> SProp` for a normalization
 at `B`. Certified renaming weakens the supplied derivations, application
 congruence compares the sources, and `Property2App` compares their neutral
 application forms. The argument comparison is reflected into the original
 context by `rename_nf_eqb`.
 
-The observer's result type has sort `Sort.super sProp`, which is relevant.
+The observer's result type has sort `Sort.super sSProp`, which is relevant.
 The observed arguments may be proofs, whose deep forms use proof erasure.
 
 ## Relevance and injectivity

@@ -155,7 +155,7 @@ Proof using wfΣ norm hInj gaps htel.
     destruct (product_type_unique hInj gaps htel hp hps whred_refl) as (na' & D' & C' & r & _).
     pose proof (whred_tSort r) as e. discriminate e. }
   (* The right side, once the left normal form is known to be a product. *)
-  assert (right_term : forall n'1 n'2 G' nG' srt' r0, Sort.is_prop srt' = false ->
+  assert (right_term : forall n'1 n'2 G' nG' srt' r0, Sort.is_sprop srt' = false ->
     deep_normal Σ Ξ' g' (nfProd r0 n'1 n'2) G' nG' srt' ->
     ∑ na' A' B' s1' s2', whred Σ Ξ' g' (tProd na' A' B') × (r0 = na'.(binder_relevance)) ×
       deep_type Σ Ξ' A' n'1 s1' × deep_type Σ (Ξ' ,, vass na' A') B' n'2 s2').
@@ -577,7 +577,7 @@ Qed.
 (** A weak-head normal relevant term whose normal form is one of data is
     data, or a term at a record type (normalized by record eta). *)
 Lemma data_nf_right {Ξ v n G nG srt} :
-  Sort.is_prop srt = false -> deep_normal Σ Ξ v n G nG srt -> whnf Σ Ξ v -> data_nf n = true ->
+  Sort.is_sprop srt = false -> deep_normal Σ Ξ v n G nG srt -> whnf Σ Ξ v -> data_nf n = true ->
   data_src v +
   (∑ p mdecl idecl cdecl pdecl u args, declared_projection Σ p mdecl idecl cdecl pdecl ×
     whred Σ Ξ G (mkApps (tInd p.(proj_ind) u) args)).
@@ -606,7 +606,7 @@ Proof using Type. destruct n; try discriminate; destruct n'; try discriminate; r
     an equal normal form. A right source normalized by record eta would put
     the left term at a record type. *)
 Lemma present_data_term {Ξ Ξ' v g' σ σ' l l' n n' G G' nG nG' srt srt'} :
-  data_src v -> Sort.is_prop srt = false -> Sort.is_prop srt' = false ->
+  data_src v -> Sort.is_sprop srt = false -> Sort.is_sprop srt' = false ->
   deep_normal Σ Ξ v n G nG srt -> deep_normal Σ Ξ' g' n' G' nG' srt' ->
   normal_form_eqb Σ n n' = true -> normal_form_eqb Σ nG nG' = true ->
   (forall na D C, whred Σ Ξ G (tProd na D C) -> False) ->

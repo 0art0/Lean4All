@@ -139,13 +139,13 @@ Proof using Type.
 Qed.
 
 Lemma normal_sort_eqb_prop_l {s} :
-  normal_sort_eqb Σ sProp s = true -> s = sProp.
+  normal_sort_eqb Σ sSProp s = true -> s = sSProp.
 Proof using Type.
   rw normal_sort_eqb_spec. intro e. destruct s; cbn in e; [reflexivity|contradiction].
 Qed.
 
 Lemma normal_sort_eqb_prop_r {s} :
-  normal_sort_eqb Σ s sProp = true -> s = sProp.
+  normal_sort_eqb Σ s sSProp = true -> s = sSProp.
 Proof using Type.
   rw normal_sort_eqb_spec. intro e. destruct s; cbn in e; [reflexivity|contradiction].
 Qed.

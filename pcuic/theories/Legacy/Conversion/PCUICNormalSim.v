@@ -93,11 +93,11 @@ Lemma clos_rel_of_normal {Δ Δ' Ξ Ξ' σ σ' a a' n n' A A' nA nA' s s'} :
 Proof using wfΣ.
   intros w w' el hs hs' hr h h' e eA.
   assert (pr : forall Θ Θ0 τ b m B nB, wf_local Σ Θ -> Σ ;;; Θ ⊢ τ : Θ0 ->
-    deep_normal Σ Θ0 b m B nB sProp -> proof_at Σ Θ b.[τ]).
+    deep_normal Σ Θ0 b m B nB sSProp -> proof_at Σ Θ b.[τ]).
   { intros Θ Θ0 τ b m B nB wΘ hτ hb.
     destruct (deep_normal_typing _ _ _ _ _ _ hb) as [hB hb'].
     exists B.[τ]. split; [exact (type_inst wΘ hτ hb')|exact (type_inst wΘ hτ hB)]. }
-  destruct (Sort.is_prop s) eqn:p, (Sort.is_prop s') eqn:p'.
+  destruct (Sort.is_sprop s) eqn:p, (Sort.is_sprop s') eqn:p'.
   - destruct s; try discriminate p. destruct s'; try discriminate p'.
     apply cr_proof; [exact (pr _ _ _ _ _ _ _ w hs h)|exact (pr _ _ _ _ _ _ _ w' hs' h')].
   - exfalso. destruct s; try discriminate p.

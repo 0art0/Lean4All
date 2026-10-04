@@ -515,7 +515,7 @@ Proof using Type.
 Qed.
 
 Lemma normal_sprop_proof {Γ t n A nA} :
-  normal_derivation Σ (nj_normal Γ t n A nA sProp) -> n = nfProof nA.
+  normal_derivation Σ (nj_normal Γ t n A nA sSProp) -> n = nfProof nA.
 Proof using Type.
   intro h. depelim h; [reflexivity|discriminate].
 Qed.
@@ -671,7 +671,7 @@ Lemma neutral_case_empty_inv {Δ u ind npar r ni np2 nctx2 nret2 nbs2 nc2 B s'} 
     × normal_derivation Σ (nj_type (Δ ,,, case_predicate_context ci2.(ci_ind) mdecl2 idecl2 p2)
         p2.(preturn) nret2 ps2)
     × normal_derivation Σ (nj_normal Δ c2 nc2
-        (mkApps (tInd ci2.(ci_ind) p2.(puinst)) (p2.(pparams) ++ p2.(pindices))) nI2 sProp).
+        (mkApps (tInd ci2.(ci_ind) p2.(puinst)) (p2.(pparams) ++ p2.(pindices))) nI2 sSProp).
 Proof using Type.
   intros hrel h. dependent induction h; eauto; try congruence.
   injection H as e1 e2 e3 e4 e5 e6 e7 e8 e9. subst.
@@ -695,7 +695,7 @@ Lemma neutral_case_irrel_inv {Δ u ind npar r ni np2 nctx2 nret2 nbs2 nc2 nl2 nr
     × normal_derivation Σ (nj_branches Δ ci2 d2.(ic_mdecl) d2.(ic_idecl) p2 0
         [d2.(ic_cdecl)] [d2.(ic_branch)] nbs2)
     × normal_derivation Σ (nj_normal Δ c2 nc2
-        (mkApps (tInd ci2.(ci_ind) p2.(puinst)) (p2.(pparams) ++ d2.(ic_indices))) nI2 sProp).
+        (mkApps (tInd ci2.(ci_ind) p2.(puinst)) (p2.(pparams) ++ d2.(ic_indices))) nI2 sSProp).
 Proof using Type.
   intros h. dependent induction h; eauto; try congruence.
   injection H as e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11. subst.
@@ -874,7 +874,7 @@ Proof using wfΣ gaps hSorts hIndLF hCtorLF hCtorParams hRecordProjs.
     + apply cumul_PI.
       * exact t0.
       * exact (typing_retype (mv_typing hm t2) hA (spec_sym cAB)).
-      * exists sProp. split; [exact hA|reflexivity].
+      * exists sSProp. split; [exact hA|reflexivity].
     + exfalso.
       destruct m; cbn in en; try discriminate en.
       exact (normal_derivation_proof_sound Σ _ hu3 _ eq_refl).
@@ -1500,7 +1500,7 @@ Proof using wfΣ.
 Qed.
 
 Lemma deep_normal_to_whnf {Γ t n T nT s} :
-  deep_normal Σ Γ t n T nT s -> whnf Σ Γ T -> whnf Σ Γ t -> Sort.is_prop s = false ->
+  deep_normal Σ Γ t n T nT s -> whnf Σ Γ T -> whnf Σ Γ t -> Sort.is_sprop s = false ->
   deep_normal_whnf Σ Γ t n T nT s.
 Proof using wfΣ.
   intros h wT wt hs. unfold deep_normal in h. depelim h; [discriminate|].
@@ -1511,9 +1511,9 @@ Qed.
 
 Lemma relevant_sort_not_prop {Γ T s} :
   typing Σ Γ T (tSort s) -> (is_irrelevant typing Σ Γ T -> False) ->
-  Sort.is_prop s = false.
+  Sort.is_sprop s = false.
 Proof using Type.
-  intros hT hirr. destruct (Sort.is_prop s) eqn:e; [|reflexivity].
+  intros hT hirr. destruct (Sort.is_sprop s) eqn:e; [|reflexivity].
   exfalso. apply hirr. exists s. split; [exact hT|].
   destruct s; cbn in e |- *; try congruence. reflexivity.
 Qed.

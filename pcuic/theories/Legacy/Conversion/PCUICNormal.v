@@ -337,13 +337,13 @@ Inductive normal_derivation : normalization_judgment -> Type :=
 (* Term normalization carries [nA], the normal form of its expected type.
    Proofs are erased before attempting head reduction ([IrrelTm]). *)
 | dn_normal_irrel Γ t A nA :
-    typing Σ Γ t A -> normal_derivation (nj_type Γ A nA sProp) ->
-    normal_derivation (nj_normal Γ t (nfProof nA) A nA sProp)
+    typing Σ Γ t A -> normal_derivation (nj_type Γ A nA sSProp) ->
+    normal_derivation (nj_normal Γ t (nfProof nA) A nA sSProp)
 | dn_normal_red Γ t A t' A' s n nA :
     normal_derivation (nj_red_type Γ A A' s) ->
     normal_derivation (nj_red_term Γ t t' A' s) ->
     normal_derivation (nj_normal_whnf Γ t' n A' nA s) ->
-    Sort.is_prop s = false ->
+    Sort.is_sprop s = false ->
     normal_derivation (nj_normal Γ t n A nA s)
 | dn_normal_sort Γ s S U :
     typing Σ Γ (tSort s) (tSort S) ->
@@ -518,7 +518,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_branches Γ ci d.(ic_mdecl) d.(ic_idecl) p 0
       [d.(ic_cdecl)] [d.(ic_branch)] nbs) ->
     normal_derivation (nj_normal Γ c nc
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ d.(ic_indices))) nI sProp) ->
+      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ d.(ic_indices))) nI sSProp) ->
     normal_derivation (nj_neutral Γ (tCase ci p c brs)
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) (normal_instance p.(puinst))
         np nctx nret nbs nc (nfCons nl (nfCons nr nfNil)))
@@ -532,7 +532,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
       p.(preturn) nret ps) ->
     normal_derivation (nj_normal Γ c nc
-      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ p.(pindices))) nI sProp) ->
+      (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ p.(pindices))) nI sSProp) ->
     normal_derivation (nj_neutral Γ (tCase ci p c [])
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) (normal_instance p.(puinst))
         np nctx nret nfNil nc nfNil)

@@ -81,7 +81,7 @@ Qed.
 (** The eta rule is the only one for a weak-head normal term at a product
     type: the normal form is the eta-long one. *)
 Lemma deep_normal_fun_inv {Γ f n T nT s na A B} :
-  deep_normal Σ Γ f n T nT s -> Sort.is_prop s = false -> whnf Σ Γ f ->
+  deep_normal Σ Γ f n T nT s -> Sort.is_sprop s = false -> whnf Σ Γ f ->
   whred Σ Γ T (tProd na A B) ->
   ∑ nA nB nb s1 s2, (n = nfLambda na.(binder_relevance) nA nB nb) ×
     deep_type Σ Γ A nA s1 × deep_type Σ (Γ ,, vass na A) B nB s2 ×
@@ -126,7 +126,7 @@ Theorem complete_eta {Γ f f' na na' A A' B B' T T' n n' nT nT' s s'
   deep_normal Σ (Γ ,, vass na' A') (tApp (lift0 1 f') (tRel 0)) nb' B' nB' sB' ->
   normal_form_eqb Σ nb nb' = true ->
   deep_normal Σ Γ f n T nT s -> deep_normal Σ Γ f' n' T' nT' s' ->
-  Sort.is_prop s = false -> Sort.is_prop s' = false -> whnf Σ Γ f -> whnf Σ Γ f' ->
+  Sort.is_sprop s = false -> Sort.is_sprop s' = false -> whnf Σ Γ f -> whnf Σ Γ f' ->
   normal_form_eqb Σ n n' = true.
 Proof using wfΣ.
   intros rT rT' er hA hA' eA hB hB' eB hb hb' eb D D' p p' vf vf'.
@@ -179,7 +179,7 @@ Theorem complete_lambda {Γ nf nf' Af Af' bf bf' na na' A A' B B' T T' n n' nT n
   normal_form_eqb Σ nb nb' = true ->
   deep_normal Σ Γ (tLambda nf Af bf) n T nT s ->
   deep_normal Σ Γ (tLambda nf' Af' bf') n' T' nT' s' ->
-  Sort.is_prop s = false -> Sort.is_prop s' = false ->
+  Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
   normal_form_eqb Σ n n' = true.
 Proof using wfΣ norm gaps.
   intros rT rT' hP hP' hf hf' er hA hA' eA hB hB' eB hb hb' eb D D' p p'.
@@ -222,7 +222,7 @@ Qed.
 (** Proof irrelevance: two proofs of the same proposition have the normal
     form of that proposition. *)
 Theorem complete_proof {Γ t u A n m nA nB s s'} :
-  Sort.is_prop s = true -> Sort.is_prop s' = true ->
+  Sort.is_sprop s = true -> Sort.is_sprop s' = true ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m A nB s' ->
   normal_form_eqb Σ n m = true.
 Proof using wfΣ.
@@ -351,7 +351,7 @@ Qed.
 Theorem complete_cofix {Γ ds ds' idx G G' n n' nG nG' s s'} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, fix_context ds) -> wf_local Σ (Γ ,,, fix_context ds') ->
   mfix_rel (Σ := Σ) Γ Γ (fix_context ds) (fix_context ds') ds ds' ->
-  Sort.is_prop s = false -> Sort.is_prop s' = false ->
+  Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
   (forall na D C, whred Σ Γ G (tProd na D C) -> False) ->
   (forall na D C, whred Σ Γ G' (tProd na D C) -> False) ->
   (forall pr md id cd pd u0 args0, declared_projection Σ pr md id cd pd ->
@@ -380,7 +380,7 @@ Qed.
 (** The derivation of a fixpoint that is not applied, at a type that is
     neither a product nor a record type. *)
 Lemma deep_normal_fix_inv {Γ ds idx n A nA s} :
-  deep_normal Σ Γ (tFix ds idx) n A nA s -> Sort.is_prop s = false ->
+  deep_normal Σ Γ (tFix ds idx) n A nA s -> Sort.is_sprop s = false ->
   (forall na D C, whred Σ Γ A (tProd na D C) -> False) ->
   (forall pr md id cd pd u0 args0, declared_projection Σ pr md id cd pd ->
     whred Σ Γ A (mkApps (tInd pr.(proj_ind) u0) args0) -> False) ->
@@ -415,7 +415,7 @@ Qed.
 Theorem complete_fix {Γ ds ds' idx A A' n n' nA nA' s s'} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, fix_context ds) -> wf_local Σ (Γ ,,, fix_context ds') ->
   mfix_rel (Σ := Σ) Γ Γ (fix_context ds) (fix_context ds') ds ds' ->
-  Sort.is_prop s = false -> Sort.is_prop s' = false ->
+  Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
   (forall na D C, whred Σ Γ A (tProd na D C) -> False) ->
   (forall na D C, whred Σ Γ A' (tProd na D C) -> False) ->
   (forall pr md id cd pd u0 args0, declared_projection Σ pr md id cd pd ->

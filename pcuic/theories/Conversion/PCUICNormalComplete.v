@@ -768,15 +768,15 @@ Lemma compare_sort_relevance pb s s' :
 Proof. destruct pb, s, s'; cbn; try now idtac. Qed.
 
 Lemma compare_sort_is_prop pb s s' :
-  compare_sort Σ pb s s' -> Sort.is_prop s = Sort.is_prop s'.
+  compare_sort Σ pb s s' -> Sort.is_sprop s = Sort.is_sprop s'.
 Proof. destruct pb, s, s'; cbn; try now idtac. Qed.
 
-(** A term whose type lives in [sProp] is read as a proof and one whose type
+(** A term whose type lives in [sSProp] is read as a proof and one whose type
     does not is read through its head, so [dn_normal_proof] and
     [dn_normal_red] never both apply. *)
 Lemma sort_is_prop_unique {Γ A s s'} :
   typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') ->
-  Sort.is_prop s = Sort.is_prop s'.
+  Sort.is_sprop s = Sort.is_sprop s'.
 Proof.
   intros h h'. exact (compare_sort_is_prop _ _ _ (sort_of_type_unique h h')).
 Qed.
@@ -3370,13 +3370,13 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
 
 Lemma deep_normal_prop_form {Γ t n A nA s} :
-  deep_normal Σ Γ t n A nA s -> Sort.is_prop s = true -> n = nfProof nA.
+  deep_normal Σ Γ t n A nA s -> Sort.is_sprop s = true -> n = nfProof nA.
 Proof.
   intros h hp. unfold deep_normal in h. depelim h; congruence.
 Qed.
 
 Lemma complete_proof_case {Γ t u A n m nA mA s s'} :
-  Sort.is_prop s = true -> Sort.is_prop s' = true ->
+  Sort.is_sprop s = true -> Sort.is_sprop s' = true ->
   deep_normal Σ Γ t n A nA s ->
   deep_normal Σ Γ u m A mA s' ->
   normal_form_eqb Σ n m = true.
@@ -3409,10 +3409,10 @@ Qed.
 
 (** Normalizing a type as a term at a sort produces its deep type form. *)
 Lemma normal_sort_eqb_prop_l {s} :
-  normal_sort_eqb Σ sProp s = true -> s = sProp.
+  normal_sort_eqb Σ sSProp s = true -> s = sSProp.
 Proof.
   rw normal_sort_eqb_spec. intro e.
-  destruct s; cbn in e; [reflexivity|contradiction].
+  destruct s; cbn in e; [reflexivity|contradiction|contradiction].
 Qed.
 
 Lemma deep_normal_whnf_sort_type {Γ t n S nS s'} :
@@ -3466,7 +3466,7 @@ Proof.
     eapply dn_type_red.
     + eapply dn_red_type; eassumption.
     + exact (deep_normal_whnf_sort_type h3).
-  - (* a proof: its type would be a sort living in [sProp], and none does *)
+  - (* a proof: its type would be a sort living in [sSProp], and none does *)
     exfalso. subst A.
     unfold deep_type in h. depelim h.
     depelim h1.
@@ -3531,7 +3531,7 @@ Qed.
 (** A normalization reduces to weak-head normal form first, so a derivation
     splits into that reduction and the normal form read at its reduct. *)
 Lemma deep_normal_reduction_certificate {Γ t n A nA s} :
-  deep_normal Σ Γ t n A nA s -> Sort.is_prop s = false ->
+  deep_normal Σ Γ t n A nA s -> Sort.is_sprop s = false ->
   ∑ A' t', (deep_red_type Σ Γ A A' s * deep_red_term Σ Γ t t' A' s)
     * deep_normal_whnf Σ Γ t' n A' nA s.
 Proof.
@@ -3562,7 +3562,7 @@ Proof.
   pose proof (hA' := deep_type_has_type Σ _ _ _ _
     (deep_normal_boundary Σ _ _ _ _ _ _ h')).
   pose proof (eprop := sort_is_prop_unique wfΣ hNorm hInj hA hA').
-  destruct (Sort.is_prop s) eqn:hp.
+  destruct (Sort.is_sprop s) eqn:hp.
   - exact (complete_proof_case wfΣ hNorm hInj hp (eq_sym eprop) h h').
   - destruct (deep_normal_reduction_certificate h hp)
       as [A1 [u [[hrA hrt] hw]]].
@@ -3627,7 +3627,7 @@ Definition DeepCaseIota : Type :=
     cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p' c' brs') A ->
     deep_red_term Σ Γ (tCase ci p c brs) X A s ->
     deep_red_term Σ Γ (tCase ci p' c' brs') Y A s' ->
-    Sort.is_prop s = false -> Sort.is_prop s' = false ->
+    Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
     deep_normal_whnf Σ Γ X n A nA s ->
     deep_normal_whnf Σ Γ Y m A mA s' ->
     normal_form_eqb Σ n m = true.
@@ -3679,9 +3679,9 @@ Proof.
     (chain_cons (r; hAB) (chain_nil Σ Γ B)) hA hB).
   pose proof (hABs := conversion_retype wfΣ hAB hA).
   set (na := {| binder_name := nAnon; binder_relevance := relevance_of_sort s |}).
-  set (U := Sort.super sProp).
-  set (P := tProd na s U A (tSort sProp)).
-  set (P' := tProd na s' U B (tSort sProp)).
+  set (U := Sort.super sSProp).
+  set (P := tProd na s U A (tSort sSProp)).
+  set (P' := tProd na s' U B (tSort sSProp)).
   set (S := Sort.sort_of_product s U).
   set (fn := {| binder_name := nAnon; binder_relevance := relevance_of_sort S |}).
   set (dd := vass fn S P).
@@ -3689,12 +3689,12 @@ Proof.
   { split; [exact tt|]. exists s. split; [exact hA|]. split; reflexivity. }
   assert (hwA : wf_local Σ (Γ ,, vass na s A)).
   { apply localenv_cons_abs; assumption. }
-  pose proof (hProp := type_Sort Σ (Γ ,, vass na s A) sProp hwA I).
-  pose proof (hP := type_Prod Σ Γ na A (tSort sProp) s U hj hProp).
+  pose proof (hProp := type_Sort Σ (Γ ,, vass na s A) sSProp hwA I).
+  pose proof (hP := type_Prod Σ Γ na A (tSort sSProp) s U hj hProp).
   assert (hPP' : cumulSpec0 typing Σ Γ Conv P P' (tSort S)).
   { eapply cumul_Prod;
       [reflexivity|exact es|exact (typing_wf_sort wfΣ hB)
-      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := sProp) I)|exact hj|exact hABs|].
+      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := sSProp) I)|exact hj|exact hABs|].
     apply cumul_Refl. exact hProp. }
   assert (hw : wf_local Σ (Γ ,, dd)).
   { apply localenv_cons_abs; [exact hwΓ|].
@@ -3721,7 +3721,7 @@ Proof.
       |exact hPl|apply normal_sort_eqb_refl]. }
   destruct (inversion_tProd hPl) as [hjl hPropl].
   assert (hPropn : deep_type Σ ((Γ ,, dd) ,, vass na s (lift0 1 A))
-    (tSort sProp) (nfSort sProp) U).
+    (tSort sSProp) (nfSort sSProp) U).
   { eapply dn_type_red.
     - eapply dn_red_type; [exact hPropl|apply dn_red_refl|apply dn_whnf_sort|].
       apply cumul_Refl. exact hPropl.
@@ -3729,42 +3729,42 @@ Proof.
   destruct (inversion_tProd (cumul_typing wfΣ _ Conv _ _ _ hPP'l).2)
     as [hj'l hProp'l].
   assert (hPropn' : deep_type Σ ((Γ ,, dd) ,, vass na s' (lift0 1 B))
-    (tSort sProp) (nfSort sProp) U).
+    (tSort sSProp) (nfSort sSProp) U).
   { eapply dn_type_red.
     - eapply dn_red_type; [exact hProp'l|apply dn_red_refl|apply dn_whnf_sort|].
       apply cumul_Refl. exact hProp'l.
     - eapply dn_type_sort; [exact hProp'l|apply normal_sort_eqb_refl]. }
   assert (hneL : whne Σ (Γ ,, dd)
-    (tApp na s U (lift0 1 A) (tSort sProp) (tRel 0) (lift0 1 t))).
+    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))).
   { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity]. }
   assert (hneR : whne Σ (Γ ,, dd)
-    (tApp na s' U (lift0 1 B) (tSort sProp) (tRel 0) (lift0 1 u))).
+    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u))).
   { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity]. }
   assert (hL : deep_neutral Σ (Γ ,, dd)
-    (tApp na s U (lift0 1 A) (tSort sProp) (tRel 0) (lift0 1 t))
+    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))
     (nfApp na.(binder_relevance) s U (nfRel 0) (rename_nf (lift_renaming 1 0) nA)
-      (nfSort sProp) (rename_nf (lift_renaming 1 0) n)) (tSort sProp) U).
+      (nfSort sSProp) (rename_nf (lift_renaming 1 0) n)) (tSort sSProp) U).
   { eapply dn_neutral_app; [exact hneL|reflexivity|exact hjl|exact hf|exact hne0
       |exact hAl|exact hPropn|exact htn|exact I|apply normal_sort_eqb_refl]. }
   assert (hR : deep_neutral Σ (Γ ,, dd)
-    (tApp na s' U (lift0 1 B) (tSort sProp) (tRel 0) (lift0 1 u))
+    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u))
     (nfApp na.(binder_relevance) s' U (nfRel 0) (rename_nf (lift_renaming 1 0) nB)
-      (nfSort sProp) (rename_nf (lift_renaming 1 0) m)) (tSort sProp) U).
+      (nfSort sSProp) (rename_nf (lift_renaming 1 0) m)) (tSort sSProp) U).
   { eapply dn_neutral_app; [exact hneR|reflexivity|exact hj'l|exact hf'|exact hne0
       |exact hBl|exact hPropn'|exact hum|exact I|].
     apply normal_sort_eqb_spec. apply compare_sort_product'; [exact es|apply compare_sort_refl]. }
   assert (hobs : cumulSpec0 typing Σ (Γ ,, dd) Conv
-    (tApp na s U (lift0 1 A) (tSort sProp) (tRel 0) (lift0 1 t))
-    (tApp na s' U (lift0 1 B) (tSort sProp) (tRel 0) (lift0 1 u)) (tSort sProp)).
+    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))
+    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u)) (tSort sSProp)).
   { eapply cumul_App;
       [reflexivity|exact es|exact (typing_wf_sort wfΣ hB)
-      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := sProp) I)|exact hjl|exact hABl| | |exact hcl].
+      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := sSProp) I)|exact hjl|exact hABl| | |exact hcl].
     - apply cumul_Refl. exact hPropl.
     - apply cumul_Refl. exact hf. }
   assert (hU : isSortRel U Relevant) by reflexivity.
   pose proof (ee := happ (Γ ,, dd)
-    (tApp na s U (lift0 1 A) (tSort sProp) (tRel 0) (lift0 1 t))
-    (tApp na s' U (lift0 1 B) (tSort sProp) (tRel 0) (lift0 1 u))
+    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))
+    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u))
     _ _ _ _ _ _ _ eq_refl eq_refl hneL hneR hobs hL hR hU hU).
   cbn [normal_form_eqb] in ee.
   move/andP: ee => [_ ee].
@@ -3894,7 +3894,7 @@ Proof.
 Qed.
 
 Lemma deep_normal_of_nonprop_whnf {Γ t n A nA s} :
-  Sort.is_prop s = false -> whnf Σ Γ t ->
+  Sort.is_sprop s = false -> whnf Σ Γ t ->
   deep_normal_whnf Σ Γ t n A nA s -> deep_normal Σ Γ t n A nA s.
 Proof.
   intros hp hw hn.

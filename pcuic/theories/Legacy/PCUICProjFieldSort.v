@@ -63,10 +63,10 @@ Lemma prop_record_ctor_sorts_gen {ind mdecl idecl cdecl} :
   declared_inductive Σ ind mdecl idecl ->
   idecl.(ind_ctors) = [cdecl] ->
   idecl.(ind_kelim) = IntoAny ->
-  idecl.(ind_sort) = sProp ->
+  idecl.(ind_sort) = sSProp ->
   ∑ cs, sorts_local_ctx (lift_typing typing) (Σ.1, ind_universes mdecl)
     (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs ×
-    (forallb Sort.is_prop cs = true).
+    (forallb Sort.is_sprop cs = true).
 Proof using wfΣ.
   intros decli hctors hkelim hsort.
   assert (declc : declared_constructor Σ (ind, 0) mdecl idecl cdecl)
@@ -84,17 +84,17 @@ Proof using wfΣ.
   destruct cunivs as [|c0 [|c1 rest]]; cbn in ecs; try discriminate ecs.
   2:{ exfalso. inversion hc as [|? ? ? ? _ hc']. inversion hc'. }
   injection ecs as ->. cbn in hs.
-  destruct (forallb Sort.is_prop cs); [reflexivity|discriminate hs].
+  destruct (forallb Sort.is_sprop cs); [reflexivity|discriminate hs].
 Qed.
 
 (** The original form, for the projection clients: a projection declaration
     supplies the single constructor and [IntoAny] that the general form asks
     for outright. *)
 Lemma prop_record_ctor_sorts {p mdecl idecl cdecl pdecl} :
-  declared_projection Σ p mdecl idecl cdecl pdecl -> idecl.(ind_sort) = sProp ->
+  declared_projection Σ p mdecl idecl cdecl pdecl -> idecl.(ind_sort) = sSProp ->
   ∑ cs, sorts_local_ctx (lift_typing typing) (Σ.1, ind_universes mdecl)
     (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs ×
-    (forallb Sort.is_prop cs = true).
+    (forallb Sort.is_sprop cs = true).
 Proof using wfΣ.
   intros hd hsort.
   destruct (on_declared_projection hd) as [[_ hctors] [[[_ onps] _] _]].
@@ -107,9 +107,9 @@ Qed.
     the construction of [declared_projections] keeps the sort. *)
 Theorem projection_type_prop {pr mdecl idecl cdecl pdecl} :
   assumption_context cdecl.(cstr_args) ->
-  declared_projection Σ pr mdecl idecl cdecl pdecl -> idecl.(ind_sort) = sProp ->
+  declared_projection Σ pr mdecl idecl cdecl pdecl -> idecl.(ind_sort) = sSProp ->
   typing (Σ.1, ind_universes mdecl) (projection_context_gen pr.(proj_ind) mdecl idecl)
-    pdecl.(proj_type) (tSort sProp).
+    pdecl.(proj_type) (tSort sSProp).
 Proof using wfΣ.
   intros hLF isdecl hsort.
   destruct (prop_record_ctor_sorts isdecl hsort) as (cs & hcs & hprop).
@@ -141,7 +141,7 @@ Proof using wfΣ.
     by exact (assumption_context_assumptions_len _ hLF).
   pose proof (hdecl' := hdecl). rw hsm in hdecl'.
   destruct (sorts_local_ctx_nth hLF hcs _ _ hdecl') as (sd & esd & hsd).
-  assert (esp : sd = sProp).
+  assert (esp : sd = sSProp).
   { pose proof (forallb_nth_error _ _ (context_assumptions (cstr_args cdecl) - S i) hprop) as h.
     rw esd in h. cbn in h. destruct sd; try discriminate h. reflexivity. }
   subst sd.
@@ -179,7 +179,7 @@ Proof using wfΣ.
       [] ,,, arities_context (ind_bodies mdecl) ,,,
       (ind_params mdecl ,,, skipn (context_assumptions (cstr_args cdecl) - i)
                               (smash_context [] (cstr_args cdecl)))
-      |- decl_type decl : tSort sProp).
+      |- decl_type decl : tSort sSProp).
   { rw app_context_nil_l app_context_assoc. exact hsd. }
   eapply (substitution (Γ := []) (Γ' := arities_context (ind_bodies mdecl))
             (subslet_inds_abs decli)) in hsB'.

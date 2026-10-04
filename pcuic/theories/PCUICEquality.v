@@ -229,7 +229,7 @@ Abbreviation eq_context_gen cmp_term pb :=
 
 Lemma eq_decl_upto_names_gen decl decl' pb : eq_decl_upto_names decl decl' <~> compare_decls (fun _ t t' _ => eq t t') pb decl decl'.
 Proof.
-  split; intros e; depind e; subst; constructor; auto. all:exact sProp.  
+  split; intros e; depind e; subst; constructor; auto. all:exact sSProp.
 Qed.
 
 Lemma eq_context_upto_names_gen Γ Γ' pb : eq_context_upto_names Γ Γ' <~> eq_context_gen (fun _ => eq) pb Γ Γ'.
@@ -279,7 +279,7 @@ Polymorphic Instance compare_decl_refl cmp_term pb :
   CRelationClasses.Reflexive (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
 Proof.
   intros heq hle d.
-  destruct d as [na [b|] ty]; constructor; auto; try reflexivity. all:exact sProp.
+  destruct d as [na [b|] ty]; constructor; auto; try reflexivity. all:exact sSProp.
 Qed.
 
 #[global]
@@ -2275,7 +2275,7 @@ Proof.
   intros _ _ d d' H.
   destruct H; constructor.
   all: try solve [ eapply eq_term_upto_univ_napp_flip; [ .. | eassumption]; assumption ].
-  all: try exact sProp. 
+  all: try exact sSProp.
   all: now symmetry.
 Qed.
 

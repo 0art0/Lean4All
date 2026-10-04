@@ -3451,7 +3451,7 @@ The [other commentary archive](proof-commentary.md) covers the remaining modules
       relevant and irrelevant.  PROVED in PCUICRelevanceUnique.v, from
       uniqueness of types and injectivity of the type constructors;
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
-      typed at [sProp];
+      typed at [sSProp];
     - [arity_reach_not_sort] (PCUICRecordEta.v, section 4): the one residue
       that "a constructor spine is not a type" reduces to.  (O4)'s [hConstr]
       is obtained from it by [no_constructor_at_sort_from_reach], so [hConstr]
@@ -4811,7 +4811,7 @@ The [other commentary archive](proof-commentary.md) covers the remaining modules
 (** (O4)'s side conditions other than (O3) and the retyping bundle.
 
     - [no_sort_at_sProp] (Conversion/PCUICSortRelevance.v): a sort is never
-      typed at [sProp];
+      typed at [sSProp];
     - [arity_reach_not_sort] (PCUICRecordEta.v, section 4): the one residue
       that "a constructor spine is not a type" reduces to.  (O4)'s [hConstr]
       is obtained from it by [no_constructor_at_sort_from_reach], so [hConstr]
@@ -6032,10 +6032,10 @@ The [other commentary archive](proof-commentary.md) covers the remaining modules
 </details>
 
 <details>
-<summary>Original line 189: A sort cannot inhabit [sProp]</summary>
+<summary>Original line 189: A sort cannot inhabit [sSProp]</summary>
 
 ```text
-(** A sort is never of type [sProp]; [no_sort_at_sProp] of
+(** A sort is never of type [sSProp]; [no_sort_at_sProp] of
     Conversion/PCUICSortRelevance.v. *)
 (** PROVED in PCUICInjectivity.v as [no_sort_at_sProp_of_inj], over the
     injectivity of the type constructors. *)

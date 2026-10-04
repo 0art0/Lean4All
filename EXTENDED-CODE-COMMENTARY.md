@@ -478,8 +478,8 @@ The substitution that irrelevant iota reduces with.
     typeable. [case_side_conditions.elim_relevance] asks that the motive of
     each generated match, which is a FIELD's type, live at a sort of
     relevance [Irrelevant]; [ind_relevance_compat] turns the premise into
-    [ind_sort = sProp] and [prop_record_ctor_sorts_gen] then puts every field
-    in [sProp].
+    [ind_sort = sSProp] and [prop_record_ctor_sorts_gen] then puts every field
+    in [sSProp].
 ```
 
 ## `pcuic/theories/Conversion/PCUICIotaIrrelSubslet.v` — Match each earlier field variable with its emitted projection.
@@ -2220,7 +2220,7 @@ Original source comment at line 2:
 
 ```text
 Reduction of term-comparison completeness to type-comparison completeness.
-    A fresh variable [P : A -> Prop] turns a conversion [t = u : A] into
+    A fresh variable [P : A -> SProp] turns a conversion [t = u : A] into
     [P t = P u : Prop]. The normal forms of these neutral types retain the
     normal forms of their arguments. Injectivity of weakening then recovers
     the original comparison. No normalization-existence or conversion-boundary

@@ -17,11 +17,15 @@ normal forms.
 
 ## Proof erasure and relevance
 
-`nfProof` retains the normal form of the proposition and erases the proof
+`SProp` is impredicative and proof irrelevant. `Prop` is impredicative and
+proof relevant; its inhabitants normalize through the ordinary term rules.
+Only `SProp` inhabitants use proof erasure.
+
+`nfProof` retains the normal form of the `SProp` proposition and erases the proof
 term. Correctness of computational proof erasure uses an external typing
 premise, since the erased input is not inspected.
 
-The neutral injectivity contracts require relevant type sorts. A proposition
+The neutral injectivity contracts require relevant type sorts. An `SProp` proposition
 type considered as a term has a relevant sort; a proof of that proposition
 has an irrelevant type sort. This distinction lets the completeness observer
 compare applications returning proposition types while its arguments may be

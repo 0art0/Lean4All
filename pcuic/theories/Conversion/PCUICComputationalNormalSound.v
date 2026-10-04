@@ -96,13 +96,13 @@ Qed.
     proposition's sorting. It needs no typing information from normalization. *)
 Theorem deep_normal_proof_comparison_sound {cf : checker_flags}
     {Σ : global_env_ext} {Γ t u A n m nA nB} :
-  typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort sProp) ->
-  deep_normal Σ Γ t n A nA sProp ->
-  deep_normal Σ Γ u m A nB sProp ->
+  typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort sSProp) ->
+  deep_normal Σ Γ t n A nA sSProp ->
+  deep_normal Σ Γ u m A nB sSProp ->
   normal_form_eqb Σ n m = true -> cumulSpec0 typing Σ Γ Conv t u A.
 Proof.
   intros ht hu hA hn hm e. eapply cumul_PI; [exact ht|exact hu|].
-  exists sProp. split; [exact hA|reflexivity].
+  exists sSProp. split; [exact hA|reflexivity].
 Qed.
 
 Lemma let_step_comparison_sound {cf : checker_flags}

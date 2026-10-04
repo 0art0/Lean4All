@@ -33,7 +33,7 @@ Context (hcmp : compare_sort Σ Conv s1 s2) (hne : s1 <> s2).
 Context (hrel1 : isSortRel s1 Relevant) (hrel2 : isSortRel s2 Relevant).
 (* The codomain's sort, assumed well formed exactly as the regression examples
    of [PCUICNormalDerivationTests] assume it. *)
-Context (hwsuper : wf_sort Σ (Sort.super sProp)).
+Context (hwsuper : wf_sort Σ (Sort.super sSProp)).
 
 Definition obs_na : aname :=
   {| binder_name := nAnon; binder_relevance := Relevant |}.
@@ -43,8 +43,8 @@ Definition obs_na : aname :=
     at [s2]. *)
 Definition obs_Γ : context := [vass obs_na (Sort.super s1) (tSort s1)].
 Definition obs_dom := tRel 0.
-Definition obs_cod := tSort sProp.
-Definition obs_scod := Sort.super sProp.
+Definition obs_cod := tSort sSProp.
+Definition obs_scod := Sort.super sSProp.
 Definition obs_P1 := tProd obs_na s1 obs_scod obs_dom obs_cod.
 Definition obs_P2 := tProd obs_na s2 obs_scod obs_dom obs_cod.
 

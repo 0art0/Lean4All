@@ -1529,20 +1529,21 @@ Ltac unfold_univ_rel :=
 
 Module Sort.
   Inductive t_ {univ} :=
-    sProp | sType (_ : univ).
+    sSProp | sProp | sType (_ : univ).
   Derive NoConfusion for t_.
   Arguments t_ : clear implicits.
 
   Definition t := t_ Universe.t.
 
   Inductive family : Set :=
+  | fSProp
   | fProp
   | fType.
   Derive NoConfusion EqDec for family.
 
   Definition eqb {univ} `{ReflectEq univ} (u1 u2 : t_ univ) : bool :=
     match u1, u2 with
-    | sProp, sProp => true
+    | sSProp, sSProp | sProp, sProp => true
     | sType e1, sType e2 => eqb e1 e2
     | _, _ => false
     end.
@@ -1560,40 +1561,49 @@ Module Sort.
   Definition map {u u'} (f : u -> u') s :=
     match s with
     | sType u => sType (f u)
+    | sSProp => sSProp
     | sProp => sProp
     end.
 
   Definition on_sort {univ} {T} (P: univ -> T) (def: T) (s : t_ univ) :=
     match s with
-    | sProp => def
+    | sSProp | sProp => def
     | sType l => P l
     end.
 
   (** Test if the universe is a lub of levels or contains +n's. *)
   Definition is_levels (s : t) : bool :=
     match s with
-    | sProp => true
+    | sSProp | sProp => true
     | sType l => Universe.is_levels l
     end.
 
   (** Test if the universe is a level or an algebraic universe. *)
   Definition is_level (s : t) : bool :=
     match s with
-    | sProp => true
+    | sSProp | sProp => true
     | sType l => Universe.is_level l
     end.
 
-  Definition is_prop {univ} (s : t_ univ) : bool :=
+  Definition is_sprop {univ} (s : t_ univ) : bool :=
     match s with
-      | sProp => true
+      | sSProp => true
       | _ => false
     end.
 
-  Definition is_propositional {univ} (s : t_ univ) : bool := is_prop s.
+  Definition is_prop {univ} (s : t_ univ) : bool :=
+    match s with sProp => true | _ => false end.
+
+  Definition is_propositional {univ} (s : t_ univ) : bool :=
+    match s with sSProp | sProp => true | _ => false end.
+
+  Lemma is_sprop_propositional {univ} (s : t_ univ) :
+    is_sprop s -> is_propositional s.
+  Proof. now destruct s. Qed.
 
   Lemma is_prop_propositional {univ} (s : t_ univ) :
     is_prop s -> is_propositional s.
-  Proof. eauto. Qed.
+  Proof. now destruct s. Qed.
 
   Definition is_type_sort {univ} (s : t_ univ) : bool :=
     match s with
@@ -1604,18 +1614,13 @@ Module Sort.
   Definition type0 : t := sType (Universe.make LevelExpr.set).
   Definition type1 : t := sType (Universe.make LevelExpr.type1).
 
-(*  Definition of_levels (l : PropLevel.t + Level.t) : t :=
-    match l with
-    | inl PropLevel.lProp => sProp
-    | inr l => sType (Universe.of_level l)
-    end.
-*)
+
 
   (** The universe strictly above FOR TYPING (not cumulativity) *)
 
   Definition super_ {univ} type1 univ_succ (s : t_ univ) : t_ univ :=
     match s with
-    | sProp => sType type1
+    | sSProp | sProp => sType type1
     | sType l => sType (univ_succ l)
     end.
   Definition super : t -> t := super_ (Universe.make LevelExpr.type1) Universe.succ.
@@ -1623,6 +1628,8 @@ Module Sort.
 
   Definition sup_ {univ} univ_sup (s s' : t_ univ) : t_ univ :=
     match s, s' with
+    | sSProp, s' => s'
+    | sProp, sSProp => sProp
     | sProp, s' => s'
     | sType u1, sType u2 => sType (univ_sup u1 u2)
     | sType _ as s, _ => s
@@ -1633,7 +1640,7 @@ Module Sort.
   (** Type of a product *)
   Definition sort_of_product_ {univ} univ_sup (domsort rangsort : t_ univ) : t_ univ :=
     match rangsort with
-    | sProp => rangsort
+    | sSProp | sProp => rangsort
     (* Prop and SProp impredicativity *)
     | _ => Sort.sup_ univ_sup domsort rangsort
     end.
@@ -1642,18 +1649,20 @@ Module Sort.
 
   Definition get_is_level (s : t) : option Level.t :=
     match s with
-    | sProp => None
+    | sSProp | sProp => None
     | sType l => Universe.get_is_level l
     end.
 
   Definition to_family {univ} (s : t_ univ) :=
     match s with
+    | sSProp => fSProp
     | sProp => fProp
     | sType _ => fType
     end.
 
   Definition to_csort v s :=
     match s with
+    | sSProp => sSProp
     | sProp => sProp
     | sType u => sType (val v u)
     end.
@@ -1673,6 +1682,8 @@ Module Sort.
   Proof. apply sType_super_. Qed.
 
   Inductive lt_ {univ univ_lt} : t_ univ -> t_ univ -> Prop :=
+  | ltSPropProp : lt_ sSProp sProp
+  | ltSPropType s : lt_ sSProp (sType s)
   | ltPropType s : lt_ sProp (sType s)
   | ltTypeType s1 s2 : univ_lt s1 s2 -> lt_ (sType s1) (sType s2).
   Derive Signature for lt_.
@@ -1689,9 +1700,9 @@ Module Sort.
     #[local] Instance lt_strorder : StrictOrder lt.
     Proof.
       constructor.
-      - intros [|] X; inversion X.
+      - intros [| |] X; inversion X.
         now eapply irreflexivity in H1.
-      - intros [|] [|] [|] X1 X2;
+      - intros [| |] [| |] [| |] X1 X2;
           inversion X1; inversion X2; constructor.
         subst.
         etransitivity; tea.
@@ -1703,6 +1714,9 @@ Module Sort.
     Qed.
     Definition compare (x y : t) : comparison
       := match x, y with
+          | sSProp, sSProp => Eq
+          | sSProp, _ => Lt
+          | _, sSProp => Gt
           | sProp, sProp => Eq
           | sProp, _ => Lt
           | _, sProp => Gt
@@ -1738,6 +1752,7 @@ Module SortMapFact := FMapFacts.WProperties SortMap.
 Module SortMapExtraFact := FSets.WFactsExtra_fun Sort.OTOrig SortMap SortMapFact.F.
 Module SortMapDecide := FMapAVL.Decide Sort.OTOrig SortMap.
 
+Abbreviation sSProp := Sort.sSProp.
 Abbreviation sProp := Sort.sProp.
 Abbreviation sType := Sort.sType.
 Abbreviation sort := Sort.t.
@@ -1748,32 +1763,32 @@ Notation "⟦ u ⟧_ v" := (Sort.to_csort v u) (at level 1, format "⟦ u ⟧_ v
 Lemma val_sort_sup v s1 s2 :
   Sort.to_csort v (Sort.sup s1 s2) = Sort.csup (Sort.to_csort v s1) (Sort.to_csort v s2).
 Proof.
-  destruct s1 as [ | u1]; destruct s2 as [ | u2]; cbnr.
+  destruct s1 as [| | u1]; destruct s2 as [| | u2]; cbnr.
   f_equal. apply val_sup.
 Qed.
 
 Lemma is_prop_val s :
-  Sort.is_prop s -> forall v, Sort.to_csort v s = Sort.sProp.
+  Sort.is_sprop s -> forall v, Sort.to_csort v s = Sort.sSProp.
 Proof.
   destruct s => //.
 Qed.
 
 Lemma val_is_prop s v :
-  Sort.to_csort v s = sProp <-> Sort.is_prop s.
+  Sort.to_csort v s = sSProp <-> Sort.is_sprop s.
 Proof.
   destruct s => //.
 Qed.
 
 Lemma is_prop_and_is_sprop_val_false s :
-  Sort.is_prop s = false -> 
+  Sort.is_sprop s = false -> Sort.is_prop s = false ->
   forall v, ∑ n, Sort.to_csort v s = sType n.
 Proof.
-  intros Hp v.
+  intros Hp HP v.
   destruct s => //. simpl. eexists; eauto.
 Qed.
 
 Lemma val_is_prop_false s v n :
-  Sort.to_csort v s = sType n -> Sort.is_prop s = false.
+  Sort.to_csort v s = sType n -> Sort.is_sprop s = false.
 Proof.
   destruct s => //.
 Qed.
@@ -1799,30 +1814,30 @@ Proof.
 Qed.
 
 Lemma is_not_prop_and_is_not_sprop {univ} (s : Sort.t_ univ) :
-  Sort.is_prop s = false -> 
+  Sort.is_sprop s = false -> Sort.is_prop s = false ->
   ∑ s', s = sType s'.
 Proof.
-  intros Hp.
+  intros Hp HP.
   destruct s => //. now eexists.
 Qed.
 
 Lemma is_prop_sort_sup x1 x2 :
-  Sort.is_prop (Sort.sup x1 x2)
-  -> Sort.is_prop x2.
+  Sort.is_sprop (Sort.sup x1 x2)
+  -> Sort.is_sprop x2.
 Proof. destruct x1,x2;auto. Qed.
 
 Lemma is_prop_sort_sup' x1 x2 :
-  Sort.is_prop (Sort.sup x1 x2)
-  -> Sort.is_prop x1.
+  Sort.is_sprop (Sort.sup x1 x2)
+  -> Sort.is_sprop x1.
 Proof. destruct x1,x2;auto. Qed.
 
 Lemma is_prop_sort_sup_prop x1 x2 :
-  Sort.is_prop x1 && Sort.is_prop x2 ->
-  Sort.is_prop (Sort.sup x1 x2).
+  Sort.is_sprop x1 && Sort.is_sprop x2 ->
+  Sort.is_sprop (Sort.sup x1 x2).
 Proof. destruct x1,x2;auto. Qed.
 
 Lemma is_prop_sup s s' :
-  Sort.is_prop (Sort.sup s s') ->
+  Sort.is_sprop (Sort.sup s s') ->
   Sort.is_propositional s /\ Sort.is_propositional s'.
 Proof. destruct s, s'; auto. Qed.
 
@@ -1832,8 +1847,8 @@ Lemma is_type_sup_r s1 s2 :
 Proof. destruct s2; try absurd; destruct s1; cbnr; intros; absurd. Qed.
 
 Lemma is_prop_sort_prod x2 x3 :
-  Sort.is_prop (Sort.sort_of_product x2 x3)
-  -> Sort.is_prop x3.
+  Sort.is_sprop (Sort.sort_of_product x2 x3)
+  -> Sort.is_sprop x3.
 Proof.
   unfold Sort.sort_of_product.
   destruct x3;cbn;auto.
@@ -1844,7 +1859,7 @@ Qed.
 Section SortCompare.
   Definition leq_sort_ {univ} (leq_universe : univ -> univ -> Prop) s s' : Prop :=
     match s, s' with
-    | sProp,   sProp => True
+    | sSProp, sSProp | sProp, sProp => True
     | sType u, sType u' => leq_universe u u'
     | _, _ => False
     end.
@@ -1853,14 +1868,14 @@ Section SortCompare.
 
   Definition leqb_sort_ {univ} (leqb_universe : bool -> univ -> univ -> bool) b s s' : bool :=
     match s, s' with
-    | sProp,   sProp => negb b
+    | sSProp, sSProp | sProp, sProp => negb b
     | sType u, sType u' => leqb_universe b u u'
     | _, _ => false
     end.
 
   Definition eq_sort_ {univ} (eq_universe : univ -> univ -> Prop) s s' : Prop :=
     match s, s' with
-    | sProp,   sProp => True
+    | sSProp, sSProp | sProp, sProp => True
     | sType u, sType u' => eq_universe u u'
     | _, _ => False
     end.
@@ -1869,7 +1884,7 @@ Section SortCompare.
 
   Definition eqb_sort_ {univ} (eqb_universe : univ -> univ -> bool) s s' : bool :=
     match s, s' with
-    | sProp,   sProp => true
+    | sSProp, sSProp | sProp, sProp => true
     | sType u, sType u' => eqb_universe u u'
     | _, _ => false
     end.
@@ -1891,11 +1906,11 @@ Section SortCompare.
     Let eq_sort := eq_sort_ eq_universe.
     Notation "x <= y" := (leq_sort x y).
 
-    Lemma sort_le_prop_inv s : s <= sProp -> s = sProp.
+    Lemma sort_le_prop_inv s : s <= sSProp -> s = sSProp.
     Proof using Type. destruct s => //. Qed.
 
-    Lemma sort_prop_le_inv s : sProp <= s ->
-      (s = sProp \/ (exists n, s = sType n)).
+    Lemma sort_prop_le_inv s : sSProp <= s ->
+      (s = sSProp \/ (exists n, s = sType n)).
     Proof using Type.
       destruct s => //= Hle.
       - now left.
@@ -2005,7 +2020,7 @@ Section SortCompare.
     let s1 := sType u1 in
     leq_sort φ s1 (Sort.sup s1 s2).
   Proof using Type.
-    destruct s2 as [| u2]; cbnr.
+    destruct s2 as [| | u2]; cbnr.
     apply leq_universe_sup_l.
   Qed.
 
@@ -2013,14 +2028,14 @@ Section SortCompare.
     let s2 := sType u2 in
     leq_sort φ s2 (Sort.sup s1 s2).
   Proof using Type.
-    destruct s1 as [| u1]; cbnr.
+    destruct s1 as [| | u1]; cbnr.
     apply leq_universe_sup_r.
   Qed.
 
   Lemma leq_sort_product φ (s1 s2 : Sort.t)
     : leq_sort φ s2 (Sort.sort_of_product s1 s2).
   Proof using Type.
-    destruct s2 as [| u2] => //.
+    destruct s2 as [| | u2] => //.
     apply leq_sort_sup_r.
   Qed.
   (* Rk: [leq_universe φ s1 (sort_of_product s1 s2)] does not hold due to
@@ -2091,7 +2106,7 @@ End SortCompare.
 
 Definition relevance_of_family (s : Sort.family) :=
   match s with
-  | Sort.fProp => Irrelevant
+  | Sort.fSProp => Irrelevant
   | _ => Relevant
   end.
 
@@ -2113,6 +2128,7 @@ Abbreviation isSortRelOpt s relopt :=
   in various sorts. *)
 Inductive allowed_eliminations : Set :=
   | IntoNone (** Unfinished inductives expose their arity, but no eliminator. *)
+  | IntoSProp
   | IntoProp
   | IntoAny.
 Derive NoConfusion EqDec for allowed_eliminations.
@@ -2121,7 +2137,8 @@ Derive NoConfusion EqDec for allowed_eliminations.
 Definition is_allowed_elimination (allowed : allowed_eliminations) : sort -> bool :=
   match allowed with
   | IntoNone => fun _ => false
-  | IntoProp => Sort.is_prop
+  | IntoSProp => Sort.is_sprop
+  | IntoProp => Sort.is_propositional
   | IntoAny => fun _ => true
   end.
 
@@ -2129,8 +2146,11 @@ Definition is_allowed_elimination (allowed : allowed_eliminations) : sort -> boo
 Definition allowed_eliminations_subset (a a' : allowed_eliminations) : bool :=
   match a, a' with
   | IntoNone, _
+  | IntoSProp, IntoSProp
+  | IntoSProp, IntoProp
   | IntoProp, IntoProp
   | IntoProp, IntoAny
+  | IntoSProp, IntoAny
   | IntoAny, IntoAny => true
   | _, _ => false
   end.
@@ -2147,7 +2167,7 @@ Qed.
 Lemma is_allowed_elimination_monotone Σ s1 s2 a :
   leq_sort Σ s1 s2 -> is_allowed_elimination a s2 -> is_allowed_elimination a s1.
 Proof.
-  destruct a, s2 as [|u2], s1 as [|u1] => //=.
+  destruct a, s2 as [| | u2], s1 as [| | u1] => //=.
 Qed.
 
 Ltac unfold_univ_rel ::=
@@ -2164,10 +2184,10 @@ Tactic Notation "unfold_univ_rel" "eqn" ":"ident(H) :=
 
 (* Ltac prop_non_prop :=
   match goal with
-  | |- context[ Sort.is_prop ?u || Sort.is_sprop ?u]  =>
-    destruct (Sort.is_prop u || Sort.is_sprop u)
-  | H : context[ Sort.is_prop ?u || Sort.is_sprop ?u] |- _ =>
-    destruct (Sort.is_prop u || Sort.is_sprop u)
+  | |- context[ Sort.is_sprop ?u || Sort.is_sprop ?u]  =>
+    destruct (Sort.is_sprop u || Sort.is_sprop u)
+  | H : context[ Sort.is_sprop ?u || Sort.is_sprop ?u] |- _ =>
+    destruct (Sort.is_sprop u || Sort.is_sprop u)
   end. *)
 
 Ltac cong := intuition congruence.
@@ -2206,8 +2226,8 @@ Lemma leq_sort_product_mon ϕ s1 s1' s2 s2' :
   leq_sort ϕ s2 s2' ->
   leq_sort ϕ (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2').
 Proof.
-  destruct s2 as [| u2], s2' as [| u2']; cbnr; try absurd;
-  destruct s1 as [| u1], s1' as [| u1']; cbnr; try absurd; trivial.
+  destruct s2 as [| | u2], s2' as [| | u2']; cbnr; try absurd;
+  destruct s1 as [| | u1], s1' as [| | u1']; cbnr; try absurd; trivial.
   apply leq_universe_sup_mon.
 Qed.
 
@@ -2257,7 +2277,7 @@ Section UniverseLemmas.
   Instance proper_sort_sup_eq_sort φ :
     Proper (eq_sort φ ==> eq_sort φ ==> eq_sort φ) Sort.sup.
   Proof using Type.
-    intros [| u1] [| u1'] H1 [| u2] [| u2'] H2; cbn in *; try absurd; auto.
+    intros [| | u1] [| | u1'] H1 [| | u2] [| | u2'] H2; cbn in *; try absurd; auto.
     now apply proper_univ_sup_eq_univ.
   Qed.
 
@@ -2278,18 +2298,16 @@ Section no_prop_leq_type.
     leq_sort ϕ s s' ->
     leq_sort ϕ (Sort.super s) (Sort.super s').
   Proof using Type.
-    destruct s as [| u1], s' as [| u1']; cbnr; try absurd;
+    destruct s as [| | u1], s' as [| | u1']; cbnr; try absurd;
     intros H; unfold_univ_rel;
     rw !val_succ; lia.
   Qed.
 
   Lemma leq_sort_prop_no_prop_sub_type s1 s2 :
     leq_sort ϕ s1 s2 ->
-    Sort.is_prop s1 -> Sort.is_prop s2.
+    Sort.is_sprop s1 -> Sort.is_sprop s2.
   Proof using Type.
-    intros H.
-    destruct s1; cbn; [  | absurd].
-    destruct s2; cbn in *; [ auto | absurd].
+    destruct s1, s2 => //=.
   Qed.
 
   Lemma leq_prop_is_propositonal {s1 s2} :
@@ -2377,13 +2395,13 @@ Definition subst_instance_level_expr (u : Instance.t) (l : LevelExpr.t) : Univer
 
 #[global] Instance subst_level_instance_sort : UnivLevelSubst Sort.t :=
   fun u e => match e with
-          | sProp => e
+          | sSProp | sProp => e
           | sType u' => sType u'@@[u]
           end.
 
 #[global] Instance subst_instance_sort : UnivSubst Sort.t :=
   fun u e => match e with
-          | sProp => e
+          | sSProp | sProp => e
           | sType u' => sType u'@[u]
           end.
 
@@ -2441,7 +2459,7 @@ Section Closedu.
 
   Definition closedu_sort (u : Sort.t) :=
     match u with
-    | sProp => true
+    | sSProp | sProp => true
     | sType l => closedu_universe l
     end.
 
@@ -2532,7 +2550,7 @@ Section UniverseClosedSubst.
     : closedu_sort 0 s -> subst_level_instance_sort u s = s.
   Proof.
     intro H.
-    destruct s as [| t]; cbnr.
+    destruct s as [| | t]; cbnr.
     apply f_equal. unfold subst_level_instance.
     now rw closedu_subst_level_instance_universe.
   Qed.
@@ -2541,7 +2559,7 @@ Section UniverseClosedSubst.
     : closedu_sort 0 s -> subst_instance_sort u s = s.
   Proof.
     intro H.
-    destruct s as [| t]; cbnr.
+    destruct s as [| | t]; cbnr.
     apply f_equal. unfold subst_instance.
     now rw closedu_subst_instance_universe.
   Qed.
@@ -2629,7 +2647,7 @@ Section SubstLevelInstanceClosed.
     : closedu_sort #|u| s -> closedu_sort 0 (subst_level_instance_sort u s).
   Proof using Hcl.
     intro H.
-    destruct s as [| t]; cbnr.
+    destruct s as [| | t]; cbnr.
     destruct t as [l Hl].
     now apply subst_level_instance_universe_closedu.
   Qed.
@@ -2712,7 +2730,7 @@ Section SubstInstanceClosed.
     : closedu_sort #|u| s -> closedu_sort 0 (subst_instance_sort u s).
   Proof using Hcl.
     intro H.
-    destruct s as [| t]; cbnr.
+    destruct s as [| | t]; cbnr.
     destruct t as [l Hl].
     now apply subst_instance_universe_closedu.
   Qed.
@@ -2751,6 +2769,7 @@ Definition string_of_universe (e : Universe.t) : string :=
 
 Definition string_of_sort (u : Sort.t) :=
   match u with
+  | Sort.sSProp => "SProp"
   | Sort.sProp => "Prop"
   | Sort.sType l => "Type(" ^ string_of_universe l ^ ")"
   end.

@@ -1031,7 +1031,7 @@ Proof.
 Qed.
 
 Lemma udet_normal_irrel {Γ t A nA} :
-  udet_prop (nj_type Γ A nA sProp) -> udet_prop (nj_normal Γ t (nfProof nA) A nA sProp).
+  udet_prop (nj_type Γ A nA sSProp) -> udet_prop (nj_normal Γ t (nfProof nA) A nA sSProp).
 Proof.
   intro IH. cbn [udet_prop] in *. split; [|exact IH].
   intros Γ' t' n' A' nA' s' hΓ ht hz h'.
@@ -1044,7 +1044,7 @@ Qed.
 
 Lemma udet_normal_red {Γ t A t' A' s n nA} :
   udet_prop (nj_red_type Γ A A' s) -> udet_prop (nj_red_term Γ t t' A' s) ->
-  udet_prop (nj_normal_whnf Γ t' n A' nA s) -> Sort.is_prop s = false ->
+  udet_prop (nj_normal_whnf Γ t' n A' nA s) -> Sort.is_sprop s = false ->
   udet_prop (nj_normal Γ t n A nA s).
 Proof.
   intros [gA nA1] [gt nt] [IHa IHb] p. cbn [udet_prop] in *.
@@ -1565,7 +1565,7 @@ Lemma udet_neutral_case_irrel {Γ ci p c brs} (d : irrelevant_case_data Σ Γ ci
   udet_prop (nj_context Γ (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) nctx) ->
   udet_prop (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) p.(preturn) nret ps) ->
   udet_prop (nj_branches Γ ci d.(ic_mdecl) d.(ic_idecl) p 0 [d.(ic_cdecl)] [d.(ic_branch)] nbs) ->
-  udet_prop (nj_normal Γ c nc (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ d.(ic_indices))) nI sProp) ->
+  udet_prop (nj_normal Γ c nc (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ d.(ic_indices))) nI sSProp) ->
   udet_prop (nj_neutral Γ (tCase ci p c brs)
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) (normal_instance p.(puinst))
       np nctx nret nbs nc (nfCons nl (nfCons nr nfNil)))
@@ -1609,7 +1609,7 @@ Lemma udet_neutral_case_empty {Γ ci p c mdecl idecl ps np nctx nret nc nI T} :
   udet_prop (nj_spine Γ (idecl.(ind_type)@[p.(puinst)]) (p.(pparams) ++ p.(pindices)) np T) ->
   udet_prop (nj_context Γ (case_predicate_context ci.(ci_ind) mdecl idecl p) nctx) ->
   udet_prop (nj_type (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p) p.(preturn) nret ps) ->
-  udet_prop (nj_normal Γ c nc (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ p.(pindices))) nI sProp) ->
+  udet_prop (nj_normal Γ c nc (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ p.(pindices))) nI sSProp) ->
   udet_prop (nj_neutral Γ (tCase ci p c [])
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil)
     (case_result_type ci mdecl idecl p p.(pindices) c) ps).

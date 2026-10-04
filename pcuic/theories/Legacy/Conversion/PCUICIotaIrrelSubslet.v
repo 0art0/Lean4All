@@ -97,9 +97,9 @@ Context (hctors : idecl.(ind_ctors) = [cdecl]).
 Context (helim : forall s', is_allowed_elimination idecl.(ind_kelim) s').
 
 (** [ind_relevance_compat] is the invariant of [on_ind_body] that ties the
-    stored relevance to the declared sort. Only [sProp] has family [fProp],
+    stored relevance to the declared sort. Only [sSProp] has family [fSProp],
     so the premise pins the sort outright. *)
-Lemma ind_sort_prop : idecl.(ind_sort) = sProp.
+Lemma ind_sort_prop : idecl.(ind_sort) = sSProp.
 Proof using wfΣ isdecl hindrel.
   pose proof (e := ind_relevance_compat (on_declared_inductive isdecl).2).
   rewrite hindrel in e.
@@ -110,7 +110,7 @@ Qed.
 Lemma fields_prop :
   ∑ cs, sorts_local_ctx (lift_typing typing) (Σ.1, ind_universes mdecl)
     (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs
-    × (forallb Sort.is_prop cs = true).
+    × (forallb Sort.is_sprop cs = true).
 Proof using wfΣ isdecl hindrel hctors helim.
   eapply prop_record_ctor_sorts_gen.
   - exact isdecl.
@@ -126,7 +126,7 @@ Qed.
     general the [n]-th sort; the induction carries both at once. *)
 Lemma sorts_local_ctx_binder_irrelevant {Σ' Γ' Δ us} :
   sorts_local_ctx (lift_typing typing) Σ' Γ' Δ us ->
-  forallb Sort.is_prop us = true ->
+  forallb Sort.is_sprop us = true ->
   forall n d, nth_error Δ n = Some d -> decl_body d = None ->
   d.(decl_name).(binder_relevance) = Irrelevant.
 Proof using Type.
@@ -883,7 +883,7 @@ Lemma ind_ctors_singleton {ind mdecl idecl cdecl} :
   idecl.(ind_ctors) = [cdecl].
 Proof using wfΣ.
   intros decli hrel helim hnth.
-  assert (hsort : idecl.(ind_sort) = sProp).
+  assert (hsort : idecl.(ind_sort) = sSProp).
   { pose proof (e := ind_relevance_compat (on_declared_inductive decli).2).
     rewrite hrel in e.
     destruct idecl.(ind_sort) as [|u]; [reflexivity|discriminate e]. }

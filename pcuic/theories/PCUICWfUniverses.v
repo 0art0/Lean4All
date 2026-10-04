@@ -160,8 +160,7 @@ Section CheckerFlags.
   Lemma wf_sort_super {Σ u} : wf_sort Σ u -> wf_sort Σ (Sort.super u).
   Proof using Type.
     destruct u; cbn.
-    1:intros _ l hin%LevelExprSet.singleton_spec; subst l; apply wf_sort_type1;
-     now apply LevelExprSet.singleton_spec.
+    1,2: intros _; apply wf_sort_type1.
     intros Hl.
     intros l hin.
     eapply Universes.spec_map_succ in hin as [x' [int ->]].
@@ -271,7 +270,7 @@ Section CheckerFlags.
     wf_instance (Σ.1, univs) u ->
     wf_sort (Σ.1, univs) (subst_instance u s).
   Proof using Type.
-    destruct s as [|t]; cbnr.
+    destruct s as [| |t]; cbnr.
     apply wf_universe_subst_instance_univ.
   Qed.
 
@@ -859,7 +858,7 @@ Section CheckerFlags.
      result's universes and the context's is therefore no longer available: the
      sorts of the intermediate products are well formed as soon as the
      declarations' and the body's are, but the converse fails, since
-     [Sort.sort_of_product] collapses into [sProp].  The statement has to become
+     [Sort.sort_of_product] collapses into [sSProp].  The statement has to become
      the implication in the direction its reader uses, and its only reader here
      is [wf_types] below.
 
@@ -870,7 +869,7 @@ Section CheckerFlags.
       its readers use: the fold's result carries every sort it puts on a node,
       so the universes of the result give back those of the context and of the
       body.  The converse fails, since [Sort.sort_of_product] can collapse into
-      [sProp] and lose what it was built from. *)
+      [sSProp] and lose what it was built from. *)
   Lemma wf_universes_it_mkProd_or_LetIn_inv {Σ Γ s T} :
     wf_universes Σ (it_mkProd_or_LetIn Γ s T) ->
     wf_ctx_universes Σ Γ && wf_universes Σ T.

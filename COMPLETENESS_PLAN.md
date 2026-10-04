@@ -24,8 +24,8 @@ normalizations to use distinct convertible types.
 ## Observer proof
 
 1. Extract the normalized type boundaries and compare their stored sorts.
-2. Extend the context by a fresh variable of type `A -> Prop`, and retype it
-   to `B -> Prop` for the second normalization.
+2. Extend the context by a fresh variable of type `A -> SProp`, and retype it
+   to `B -> SProp` for the second normalization.
 3. Weaken the supplied normalizations into the extended context and construct
    their certified neutral application forms.
 4. Apply application congruence to the source terms and `Property2App` to

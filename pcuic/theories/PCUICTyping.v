@@ -742,7 +742,7 @@ Lemma env_prop_typing `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
     Σ ;;; Γ |- t : T -> P Σ Γ t T.
 Proof. intros. now apply X. Qed.
 
-Lemma type_Prop_wf `{checker_flags} Σ Γ : wf_local Σ Γ -> Σ ;;; Γ |- tSort sProp : tSort Sort.type1.
+Lemma type_Prop_wf `{checker_flags} Σ Γ : wf_local Σ Γ -> Σ ;;; Γ |- tSort sSProp : tSort Sort.type1.
 Proof.
   repeat constructor; auto.
 Defined.
@@ -754,7 +754,7 @@ Proof. intros.
   now destruct (X _ wfΣ _ _ _ t) as [? [? ?]].
 Qed.
 
-Lemma type_Prop `{checker_flags} Σ : Σ ;;; [] |- tSort sProp : tSort Sort.type1.
+Lemma type_Prop `{checker_flags} Σ : Σ ;;; [] |- tSort sSProp : tSort Sort.type1.
   Proof.
   repeat constructor.
 Defined.
@@ -1117,7 +1117,7 @@ Proof.
     destruct Xg.
     rename on_global_decl_d into Xg.
     constructor; auto; try constructor; auto.
-    * unshelve eset (IH' := IH ((Σ', udecl); (wfΣ; []; (tSort sProp); _; _))).
+    * unshelve eset (IH' := IH ((Σ', udecl); (wfΣ; []; (tSort sSProp); _; _))).
       shelve. simpl. apply type_Prop.
       forward IH'. constructor 1; cbn. lia.
       apply IH'; auto.

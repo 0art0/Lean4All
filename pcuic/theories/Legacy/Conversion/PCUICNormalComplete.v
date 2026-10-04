@@ -174,8 +174,8 @@ End IndShape.
 Definition DeepProofAgree {cf : checker_flags} (Σ : global_env_ext) : Type :=
   forall Γ A B S,
     cumulSpec0 typing Σ Γ Conv A B (tSort S) ->
-    typing Σ Γ A (tSort sProp) ->
-    forall s', typing Σ Γ B (tSort s') -> Sort.is_prop s' = true.
+    typing Σ Γ A (tSort sSProp) ->
+    forall s', typing Σ Γ B (tSort s') -> Sort.is_sprop s' = true.
 
 (** Two structural facts about the relation that the weak head layer's case
     analysis runs on: which rule each side used is decided by the shape of
