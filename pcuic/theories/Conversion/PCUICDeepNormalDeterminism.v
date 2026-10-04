@@ -2130,8 +2130,3 @@ Corollary deep_normal_form_unique : DeepNormalUnique.
 Proof. intros Γ t A n m nA mA s s' h h'. exact (deep_normal_unique h h').1. Qed.
 
 End Determinism.
-
-Print Assumptions weak_head_step_unique.
-Print Assumptions normal_derivation_determinism.
-Print Assumptions deep_type_unique.
-Print Assumptions deep_normal_unique.

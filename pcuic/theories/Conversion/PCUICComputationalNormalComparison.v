@@ -1,38 +1,13 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Comparison soundness for the computational relation
+(** * Comparison soundness for computational normalization
 
-    [PCUICNormalSound] proves comparison soundness for the CERTIFICATE
-    relation, and reads every typing its conversions need off the certificates
-    themselves.  The computational relation of [PCUICDeepNormal] carries no
-    typing, and no map connects the two relations in either direction, so it
-    needs a comparison soundness of its own.  The shape is the one the
-    reduction layer of [PCUICComputationalNormalSound] already uses: typing is
-    a HYPOTHESIS of each statement, and is propagated by inversion at each
-    node.
+    Equal computational normal forms of well-typed terms at a common assigned
+    type imply declarative conversion. The results assume [wf Σ], [Property1],
+    typings of the source terms, and sorting of their assigned types.
 
-    Every judgement and every node is covered, and the architecture is the
-    certificate one: a property per judgement indexed by the normal FORM, one
-    step theorem per node, and a recursion on the form that glues them.
-
-    Each property also carries the RESIDUALS of the two derivations it speaks
-    about, that is the premises the reductions inside them leave open
-    ([comp_residuals]).  That is what retires the irrelevant iota guard: the
-    guard's conversion compares two types that the stepping node itself
-    normalizes, at the predicate's sort, so comparison soundness at those two
-    sub-derivations proves it, and every inversion hands out the residuals of
-    the parts it returns in order to feed that induction.  The reduction
-    layer's other residual, the typing of a projected field, is
-    [projected_field_retyping], proved from the constructor's own telescope.
-    So nothing here is assumed: what the theorems take beside well-formedness
-    is [Property1].
-
-    The cores of the certificate development that build a conversion out of
-    component conversions and typings are reused rather than copied, since they
-    are relation-independent.  The two that were not,
-    [normal_product_components_conv] and
-    [normal_product_comparison_from_components], took a certificate derivation
-    only in order to read a typing off it, and now take that typing instead, so
-    both developments call them. *)
+    The proof compares components by recursion on normal forms and transports
+    their typings through annotated nodes. [comp_residuals] records the
+    reduction premises used by these component comparisons. *)
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -3416,10 +3391,8 @@ Proof.
   intros T ht. eapply (projected_field_retyping wfΣ hInj); eassumption.
 Qed.
 
-(** Comparison soundness for the computational relation.  The two terms are
-    normalized at the same type and their forms agree; what the certificate
-    development reads off its derivations, the typing of each side and the
-    sorting of their common type, is supplied here. *)
+(** Equal computational forms imply conversion at the common assigned
+    type, given both source typings and the corresponding type sortings. *)
 Theorem comp_deep_normal_comparison_sound
     {Γ t u A n m nA mA s s'} :
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m A mA s' ->
@@ -3436,9 +3409,7 @@ Proof.
     (normal_derivation_comp_residuals hu)).
 Qed.
 
-(** Both named statements of the reduction layer, as theorems.  A consumer
-    below comparison soundness takes them as hypotheses; here they are
-    discharged, so nothing in this development assumes either. *)
+(** Declarative conversion for the irrelevant iota comparison guard. *)
 Theorem comp_irrelevant_iota_guard_conversion : IrrelevantIotaGuardConversion Σ.
 Proof.
   intros Γ ci p c brs d nl nr hL hR e T ht.
@@ -3489,39 +3460,3 @@ Qed.
 
 End Comparison.
 End ComputationalComparison.
-
-Print Assumptions ComputationalComparison.comp_type_sort_comparison.
-Print Assumptions ComputationalComparison.comp_type_product_comparison.
-Print Assumptions ComputationalComparison.comp_normal_of_whnf.
-Print Assumptions ComputationalComparison.comp_normal_proof_comparison.
-Print Assumptions ComputationalComparison.comp_normal_sort_comparison.
-Print Assumptions ComputationalComparison.comp_normal_product_comparison.
-Print Assumptions ComputationalComparison.comp_normal_lambda_comparison.
-Print Assumptions ComputationalComparison.comp_normal_of_neutral.
-Print Assumptions ComputationalComparison.comp_neutral_rel_comparison.
-Print Assumptions ComputationalComparison.comp_neutral_const_comparison.
-Print Assumptions ComputationalComparison.comp_neutral_app_comparison.
-Print Assumptions ComputationalComparison.comp_args_pairwise.
-Print Assumptions ComputationalComparison.comp_args_cumul_ctx_inst.
-Print Assumptions ComputationalComparison.comp_args_typing_of_ctx_inst.
-Print Assumptions ComputationalComparison.comp_neutral_proj_comparison.
-Print Assumptions ComputationalComparison.comp_context_bridge.
-Print Assumptions ComputationalComparison.comp_branches_comparison.
-Print Assumptions ComputationalComparison.comp_neutral_case_comparison.
-Print Assumptions ComputationalComparison.comp_neutral_case_empty_comparison.
-Print Assumptions ComputationalComparison.comp_neutral_case_irrel_comparison.
-Print Assumptions ComputationalComparison.comp_spine_comparison.
-Print Assumptions ComputationalComparison.comp_mfix_comparison.
-Print Assumptions ComputationalComparison.comp_neutral_fix_comparison.
-Print Assumptions ComputationalComparison.comp_type_ind_comparison.
-Print Assumptions ComputationalComparison.comp_normal_ind_comparison.
-Print Assumptions ComputationalComparison.comp_normal_construct_comparison.
-Print Assumptions ComputationalComparison.comp_normal_cofix_comparison.
-Print Assumptions ComputationalComparison.comp_normal_record_comparison.
-Print Assumptions ComputationalComparison.comp_type_of_neutral.
-Print Assumptions ComputationalComparison.normal_derivation_comp_comparison_sound.
-Print Assumptions ComputationalComparison.comp_irrelevant_iota_guard.
-Print Assumptions ComputationalComparison.normal_derivation_comp_residuals.
-Print Assumptions ComputationalComparison.comp_deep_normal_comparison_sound.
-Print Assumptions ComputationalComparison.comp_irrelevant_iota_guard_conversion.
-Print Assumptions ComputationalComparison.comp_whred_comparison_sound.

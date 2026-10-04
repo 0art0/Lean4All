@@ -1,14 +1,13 @@
 (* Distributed under the terms of the MIT license. *)
 (** Computational deep normalization for the fully annotated syntax.
 
-    The relation consults annotations, declarations and recursively computed
-    normal forms.  It does not consult the typing or typed-conversion relations.
-    Well-typedness of the input is an external premise of correctness, not a
-    certificate required to run normalization.  In particular proof erasure
-    computes [nfProof] without checking the erased proof term.
+    The relation uses annotations, declarations, and recursively computed
+    forms. Typing and declarative conversion are external premises of its
+    correctness theorems. Proof erasure computes [nfProof] from the proposition
+    form without inspecting the proof term.
 
-    The previous certificates are retained in [PCUICNormalCertificate], under
-    [TypingCertificates], for the existing soundness and completeness proofs. *)
+    Certified normalization judgments are defined in
+    [PCUICNormalCertificate], under [TypingCertificates]. *)
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.

@@ -2368,7 +2368,7 @@ modules remain, each with at least one active consumer of its content.
 all active import closures, their build entries, and the unreferenced root
 `oldLoopChecking.v`. The 16 retained legacy modules still support active code.
 Retained proof statements and bodies are unchanged; source comments and
-historical links were updated. See [the cleanup inventory](DEVELOPMENT-NOTES.md#unused-legacy-sources-removed).
+historical links were updated. See [the development overview](DEVELOPMENT-NOTES.md).
 
 **2026-09-17: the conversion boundary.** Removed `cumul_typing_gaps`,
 `deep_cumul_typing_gaps`, and their unused adapters. The public
@@ -3495,6 +3495,19 @@ Each was acted on; the log number is where the reasoning is.
   normalizing the field type, which supplies the sort; only the normal form
   it builds changed, so `DeepNormalizationIn` is as strong as before.
   Soundness only used the record type and the neutral (`cumul_Proj`).
+- **`cumul_LetIn` keeps its `vdef` premise** (2026-10-02). The completeness
+  proof's let case was the only one that did not fall to the renaming
+  transport, and the reason is the shape of this rule: it compares the two
+  bodies under `vdef na s t ty`, while a let's normal form is its zeta
+  reduct's, read outside. Moving the premise to `vass na s ty` would have
+  reduced the case to the application congruence with nothing new, so the
+  alternative was considered and rejected: the rule mirrors `type_LetIn`,
+  which types a let's body under `vdef`, so the body may use the definition
+  and a `vass` premise would relate strictly fewer terms, which is a change
+  to the theory rather than to a proof. The case is therefore done modulo one
+  named fact, `DeepNormalZeta` in `Conversion/PCUICNormalComplete.v`, which
+  says that two bodies comparable under the declaration stay comparable once
+  each is substituted by its own definition.
 
 ## 3. The changes themselves
 
@@ -3627,7 +3640,20 @@ to injectivity rests on it. The rules that changed after first landing:
 
 ---
 
-## 4. The one assumption everything now rests on
+## 4. The injectivity everything now rests on
+
+**Added 2026-10-03: injectivity has a second half.** The completeness proof's
+neutral form lemma, `complete_of_neutral` in
+`Conversion/PCUICNormalComplete.v`, needs more than injectivity of the type
+constructors, and the extra half is also Lennon-Bertrand's: two convertible
+NEUTRALS have comparable normal forms as neutrals. It is stated once, as
+`DeepNeutralInjStatement` in `Conversion/PCUICNormalInjectivity.v`, and named
+`Property2` beside `Property1` there. Nothing in the first half implies it,
+and the reason is visible in `dtca_ne`, the case of the type-constructor
+agreement where both sides are neutral: it records only that they are neutral
+and convertible, because that analysis never looks inside a neutral. The two
+are kept as two definitions rather than one pair so that the hundred or so
+places that already pass `Property1` along do not have to project out of it.
 
 Since 180, injectivity and no-confusion of the TYPE CONSTRUCTORS is stated
 once, as `TypeCtorInjStatement` in `pcuic/theories/PCUICInjectivity.v`. It is

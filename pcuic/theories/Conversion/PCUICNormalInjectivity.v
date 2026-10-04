@@ -1,5 +1,13 @@
 (* Distributed under the terms of the MIT license. *)
-(** Property 1 for weak-head normal types in the fully annotated syntax. *)
+(** Injectivity assumptions for certified normalization.
+
+    [Property1] gives constructor agreement for related weak-head normal
+    types. [Property2] compares certified forms of convertible neutrals at
+    relevant types. Their inferred types may differ.
+
+    [Property2App] restricts neutral comparison to application nodes compared
+    at a universe. Both certified type sorts must be relevant. This is the
+    injectivity assumption used by certified comparison completeness. *)
 
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
@@ -8,8 +16,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICEquality PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal.
 
-(** These existing proofs concern the typing-certified relation.
-    Computational normalization is defined independently in [PCUICDeepNormal]. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
 Import TypingCertificates.
 
@@ -32,19 +38,15 @@ Definition sconv_conv {cf : checker_flags} {Σ Γ pb A B s}
     (h : sconv_pb Σ Γ pb A B s) :
     cumulSpec0 typing Σ Γ pb A B (tSort s) := h.2.2.
 
-(** The four possible shapes of two agreeing weak-head normal types.  Stored
-    product sorts are shared, as in [cumul_Prod]; saturated inductive arguments
-    are compared along the declared telescope, as in [cumul_Ind]. *)
+(** Constructor agreement for sorts, products, inductives, and neutrals.
+    Product sorts are compared, and inductive arguments are compared along
+    the declared telescope. *)
 Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
     (Γ : context) (pb : conv_pb) : term -> term -> Type :=
 | dtca_Sort s s' :
     wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
     deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
-(* The two products' stored sorts are COMPARED, exactly as [cumul_Prod]
-   compares them.  Sharing them, which this rule used to do, made [Property1]
-   false: [cumul_Prod] relates two products carrying distinct comparable sorts,
-   and then no constructor here applied, since [dtca_ne] wants both sides
-   neutral.  See [PCUICProductSortAgreement] and [TO_REVIEW.md]. *)
+(* Compare the stored domain and codomain sorts as in [cumul_Prod]. *)
 | dtca_Prod na na' sA sA' sB sB' A A' B B' :
     eq_binder_annot na na' ->
     compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
@@ -66,8 +68,7 @@ Inductive deep_type_ctor_agree {cf : checker_flags} (Σ : global_env_ext)
     deep_type_ctor_agree Σ Γ pb A B.
 Derive Signature for deep_type_ctor_agree.
 
-(** This is the single Property 1 hypothesis used by conversion soundness.
-    It is a statement, with no global axiom or normalization premise. *)
+(** Related sorted weak-head normal types have constructor agreement. *)
 Definition DeepTypeCtorInjStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
   forall Γ pb A B s s' S,
@@ -78,6 +79,48 @@ Definition DeepTypeCtorInjStatement {cf : checker_flags}
 
 Definition Property1 {cf : checker_flags} (Σ : global_env_ext) : Type :=
   DeepTypeCtorInjStatement Σ.
+
+(** Convertible neutrals have equal certified forms when both inferred
+    type sorts are relevant. The derivations may use different types.
+    Relevance is read from their stored sorts; proof neutrals are excluded. *)
+Definition DeepNeutralInjStatement {cf : checker_flags}
+    (Σ : global_env_ext) : Type :=
+  forall Γ x y T n m Tx Ty sx sy,
+    whne Σ Γ x -> whne Σ Γ y ->
+    cumulSpec0 typing Σ Γ Conv x y T ->
+    deep_neutral Σ Γ x n Tx sx ->
+    deep_neutral Σ Γ y m Ty sy ->
+    isSortRel sx Relevant -> isSortRel sy Relevant ->
+    normal_form_eqb Σ n m = true.
+
+Definition Property2 {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  DeepNeutralInjStatement Σ.
+
+(** Certified comparison of neutral application nodes at a universe.
+    The two inferred types may differ, and both stored type sorts must be
+    relevant. The comparison includes the heads, annotations, and argument
+    forms, allowing a fresh neutral function to observe normalized arguments. *)
+Definition DeepNeutralAppInjStatement {cf : checker_flags}
+    (Σ : global_env_ext) : Type :=
+  forall Γ x y r n m Tx Ty sx sy,
+    isApp x = true -> isApp y = true ->
+    whne Σ Γ x -> whne Σ Γ y ->
+    cumulSpec0 typing Σ Γ Conv x y (tSort r) ->
+    deep_neutral Σ Γ x n Tx sx ->
+    deep_neutral Σ Γ y m Ty sy ->
+    isSortRel sx Relevant -> isSortRel sy Relevant ->
+    normal_form_eqb Σ n m = true.
+
+Definition Property2App {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  DeepNeutralAppInjStatement Σ.
+
+(** Relevant neutral injectivity supplies its application restriction. *)
+Lemma property2_application {cf : checker_flags} (Σ : global_env_ext) :
+  Property2 Σ -> Property2App Σ.
+Proof.
+  intros hne Γ x y r n m Tx Ty sx sy _ _ hx hy hc hn hm hrx hry.
+  exact (hne Γ x y (tSort r) n m Tx Ty sx sy hx hy hc hn hm hrx hry).
+Qed.
 
 Lemma deep_whne_not_sort {cf : checker_flags} Σ Γ s :
   whne Σ Γ (tSort s) -> False.
@@ -212,10 +255,8 @@ Proof.
   exact (deep_ind_agreement_left
     (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
 Qed.
-(** Injectivity of the product former, with the two weak head normality
-    premises discharged: a product IS weak head normal.  This is the shape a
-    consumer that already holds two products wants, and it keeps the
-    certificate's [whnf] inside this file. *)
+(** Product injectivity compares binder annotations, stored sorts,
+    domains, and codomains in the domain context. *)
 Lemma property1_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ (tProd na' sA' sB' A' B') (tSort r') ->
@@ -236,11 +277,8 @@ Proof.
   exact (en, (ca, (wa, (cb, (wb, (sa.2.2, sb.2.2)))))).
 Qed.
 
-(** Injectivity of an applied inductive, with the two weak head normality
-    premises discharged: a [tInd] node IS weak head normal.  The walk it
-    returns compares the two argument lists along the inductive's telescope,
-    which is what a consumer that has to align a constructor's parameters with
-    an eliminator's needs. *)
+(** Inductive injectivity compares universe instances and argument lists
+    along the declared telescope. *)
 Lemma property1_ind_injective Γ i u u' args args' r r' S :
   typing Σ Γ (tInd i u args) (tSort r) ->
   typing Σ Γ (tInd i u' args') (tSort r') ->
@@ -261,10 +299,8 @@ Proof.
   exists md, id. exact (hd, (cu, (cu', (ce, cw)))).
 Qed.
 
-(** A product and an applied inductive are never convertible: both are weak head
-    normal, so [Property1] applies, and no case of [deep_type_ctor_agree]
-    relates the two formers.  The two orientations are what an arity walk needs
-    when the declared chain runs out of binders, or has one too many. *)
+(** [Property1] separates products from applied inductives in both
+    orientations. *)
 Lemma property1_prod_not_ind Γ na sA sB A B i u l r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ (tInd i u l) (tSort r') ->
@@ -291,9 +327,7 @@ Proof.
   discriminate e.
 Qed.
 
-(** Two convertible applied inductives are applications of the SAME inductive,
-    which is the step that identifies a cofixpoint's declared family with the
-    one its application is used at. *)
+(** Convertible applied inductives have the same inductive identifier. *)
 Lemma property1_ind_same Γ i j u u' l l' r r' S :
   typing Σ Γ (tInd i u l) (tSort r) ->
   typing Σ Γ (tInd j u' l') (tSort r') ->

@@ -2021,13 +2021,3 @@ Proof.
 Qed.
 
 End ComputationalSoundness.
-
-Print Assumptions ComputationalSoundness.deep_normal_whnf_atomic_comparison_sound.
-Print Assumptions ComputationalSoundness.deep_normal_proof_comparison_sound.
-Print Assumptions ComputationalSoundness.normal_derivation_elementary_reduction_sound.
-Print Assumptions ComputationalSoundness.deep_normal_atomic_comparison_sound.
-Print Assumptions ComputationalSoundness.deep_type_atomic_comparison_sound.
-Print Assumptions ComputationalSoundness.elementary_whred_sound.
-Print Assumptions ComputationalSoundness.proj_step_comparison_injective.
-Print Assumptions ComputationalSoundness.iota_step_comparison_injective.
-Print Assumptions ComputationalSoundness.cofix_case_scrutinee_absurd.

@@ -87,6 +87,7 @@ theories/Conversion/PCUICDeepNormal.v
 theories/Conversion/PCUICNormalDerivationTests.v
 theories/Conversion/PCUICDeepNormalDeterminism.v
 theories/Conversion/PCUICNormalCertificate.v
+theories/Conversion/PCUICNormalCertificateRename.v
 theories/Conversion/PCUICNormalInjectivity.v
 theories/Conversion/PCUICProductSortAgreement.v
 theories/Conversion/PCUICNormalSound.v
@@ -95,4 +96,6 @@ theories/Conversion/PCUICComputationalReductionTyping.v
 theories/Conversion/PCUICComputationalNormalComparison.v
 theories/Conversion/PCUICAlphaCase.v
 theories/Conversion/PCUICNormalComplete.v
+theories/Conversion/PCUICComputationalNormalCertification.v
+theories/Conversion/PCUICNormalComparisonEquivalence.v
 theories/PCUICCaseInstantiation.v

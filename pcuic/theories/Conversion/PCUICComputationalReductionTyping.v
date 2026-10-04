@@ -194,7 +194,3 @@ Proof.
 Qed.
 
 End ComputationalReductionTyping.
-
-Print Assumptions ComputationalReductionTyping.iota_reduct_typing_checked_instance.
-Print Assumptions ComputationalReductionTyping.irrelevant_iota_reduct_typing_from_guard.
-Print Assumptions ComputationalReductionTyping.cofix_case_reduct_typing_nondependent_return.

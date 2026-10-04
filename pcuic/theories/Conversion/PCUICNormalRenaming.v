@@ -421,7 +421,13 @@ Context {cf : checker_flags} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Definition nren (Γ Δ : context) (f : nat -> nat) : Type :=
   renaming xpredT Σ Γ Δ f × injective f ×
   (forall i, option_map decl_body (nth_error Γ i) = Some None ->
-     option_map decl_body (nth_error Δ (f i)) = Some None).
+     option_map decl_body (nth_error Δ (f i)) = Some None) ×
+  (* A declaration records the sort of its type, and [dn_neutral_rel] reads it
+     off the declaration the variable resolves to.  [urenaming] predates that
+     annotation and says nothing about it, so the renaming carries it here, for
+     the reason the component above exists: what a rule READS has to travel. *)
+  (forall i, option_map decl_sort (nth_error Γ i)
+           = option_map decl_sort (nth_error Δ (f i))).
 
 Lemma nren_renaming {Γ Δ f} : nren Γ Δ f -> renaming (shiftnP #|Γ| xpredT) Σ Γ Δ f.
 Proof.
@@ -443,22 +449,24 @@ Qed.
 
 Lemma nren_ext {Γ Δ f g} : f ≐1 g -> nren Γ Δ f -> nren Γ Δ g.
 Proof.
-  intros e [[w u] [hi hb]]. split; [split; [exact w|]|split].
+  intros e [[w u] [hi [hb hs]]].
+  split; [split; [exact w|]|split; [|split]].
   - eapply urenaming_ext; [..|exact u]; [reflexivity|exact e].
   - intros i j. rw -!e. apply hi.
   - intros i. rw -e. apply hb.
+  - intros i. rw -e. apply hs.
 Qed.
 
 Lemma nren_snoc {Γ Δ f d} : nren Γ Δ f -> wf_local Σ (Γ ,, d) ->
   nren (Γ ,, d) (Δ ,, map_decl (rename f) d) (shiftn 1 f).
 Proof.
-  intros h w. pose proof h as [[wΔ u] [hi hb]].
+  intros h w. pose proof h as [[wΔ u] [hi [hb hsort]]].
   assert (wd : wf_local Σ (Δ ,, map_decl (rename f) d)).
   { apply All_local_env_tip in w as [_ hj].
     apply All_local_env_snoc; [exact wΔ|].
     eapply lift_typing_map with (j := j_decl_s _ (Some _)) => //.
     eapply lift_typing_impl; [exact hj|]; intros t T HT; now eapply nren_typing. }
-  split; [split; [exact wd|]|split].
+  split; [split; [exact wd|]|split; [|split]].
   - destruct d as [na [b|] ty].
     + eapply urenaming_ext; [..|eapply urenaming_vdef; exact u];
         [now rw shiftnP_xpredT|reflexivity].
@@ -468,6 +476,8 @@ Proof.
   - intros [|i]; rw /shiftn /=.
     + destruct d as [na [b|] ty]; cbn; congruence.
     + replace (S i - 1) with i by lia. apply hb.
+  - intros [|i]; rw /shiftn /=; [reflexivity|].
+    replace (S i - 1) with i by lia. apply hsort.
 Qed.
 
 Lemma nren_app {Γ Δ f} Ξ : nren Γ Δ f -> wf_local Σ (Γ ,,, Ξ) ->
@@ -487,7 +497,7 @@ Qed.
 Lemma nren_alpha {Γ Γ'} : wf_local Σ Γ' -> eq_context_upto_names Γ Γ' ->
   nren Γ Γ' ren_id.
 Proof.
-  intros w h. split; [split; [exact w|]|split].
+  intros w h. split; [split; [exact w|]|split; [|split]].
   - intros i decl _ e.
     destruct (All2_nth_error_Some _ _ h e) as (decl' & e' & r).
     exists decl'. split; [exact e'|].
@@ -497,6 +507,14 @@ Proof.
     destruct (nth_error Γ i) as [decl|] eqn:en; [|discriminate e].
     destruct (All2_nth_error_Some _ _ h en) as (decl' & e' & r).
     unfold ren_id. rw e'. destruct r; cbn in e |- *; [reflexivity|discriminate e].
+  - intros i. unfold ren_id.
+    destruct (nth_error Γ i) as [decl|] eqn:en.
+    + destruct (All2_nth_error_Some _ _ h en) as (decl' & e' & r).
+      rw e'. destruct r; cbn; reflexivity.
+    + assert (e' : nth_error Γ' i = None).
+      { apply nth_error_None. rw -(All2_length h).
+        apply nth_error_None. exact en. }
+      rw e' //.
 Qed.
 
 Lemma wf_local_alpha {Γ Γ'} : eq_context_upto_names Γ Γ' -> wf_local Σ Γ ->
