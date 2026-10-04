@@ -1763,7 +1763,7 @@ Lemma wf_sort_subst_instance {cf : checker_flags} (Σ : global_env_ext) univs ui
    consistent_instance_ext (Σ.1, univs) Σ.2 ui ->
    wf_sort (Σ.1, univs) (subst_instance ui s).
 Proof.
-  destruct s as [| | u]; cbnr.
+  destruct s as [| | u]; cbn; auto.
   apply wf_universe_subst_instance.
 Qed.
 

@@ -19,6 +19,7 @@ Context {cf : checker_flags} {Σ : global_env_ext}.
 Definition test_na : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
 Definition test_U := Sort.super sSProp.
 Definition test_PS := Sort.sort_of_product test_U test_U.
+Context (hSProp : wf_sort Σ sSProp).
 Context (hU : wf_sort Σ test_U) (hPS : wf_sort Σ test_PS).
 
 Definition test_Z := tLetIn test_na (Sort.super test_U)
@@ -35,7 +36,7 @@ Definition test_napp := nfApp Relevant test_U test_U
 Lemma test_domain_whnf Γ :
   deep_type_whnf Σ Γ (tSort sSProp) (nfSort sSProp) test_U.
 Proof.
-  apply dn_type_sort; [exact I|exact hU|apply normal_sort_eqb_refl].
+  apply dn_type_sort; [exact hSProp|exact hU|apply normal_sort_eqb_refl].
 Qed.
 
 Lemma test_domain Γ : deep_type Σ Γ (tSort sSProp) (nfSort sSProp) test_U.
@@ -95,7 +96,7 @@ Proof.
 Qed.
 
 (** The head's declared codomain contains a let while the application's
-    stored codomain is [Prop]. Their normalized products compare equal.
+    stored codomain is [SProp]. Their normalized products compare equal.
     This was the original obstruction to global normalization. *)
 Lemma converted_application_neutral :
   deep_neutral Σ test_Γ test_app test_napp (tSort sSProp) test_U.

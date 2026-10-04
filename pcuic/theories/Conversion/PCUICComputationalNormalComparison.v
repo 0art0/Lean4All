@@ -528,8 +528,12 @@ Proof.
     as [hBq [emA [es' resB]]].
   subst s s'.
   cbn [normal_form_eqb] in e.
-  assert (wP : wf_sort Σ sSProp) by exact I.
   destruct hA as [sA0 [hA0 eA0]]. destruct hB as [sB0 [hB0 eB0]].
+  assert (esA : sA0 = sSProp).
+  { apply normal_sort_eqb_spec in eA0.
+    destruct sA0; cbn in eA0; [reflexivity|contradiction|contradiction]. }
+  subst sA0.
+  pose proof (wP := typing_wf_sort wfΣ hA0).
   pose proof (typing_retype_sort_eqb wfΣ wP
     (normal_sort_eqb_sym Σ _ _ eA0) hA0) as hAs.
   pose proof (typing_retype_sort_eqb wfΣ wP

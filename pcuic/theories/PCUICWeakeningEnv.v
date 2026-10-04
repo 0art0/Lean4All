@@ -207,7 +207,7 @@ Proof.
   - right. eapply global_levels_sub; tea.
 Qed.
 
-Lemma extends_wf_sort {Σ : global_env_ext} Σ' s : extends Σ Σ' ->
+Lemma extends_wf_sort {cf : checker_flags} {Σ : global_env_ext} Σ' s : extends Σ Σ' ->
   wf_sort Σ s -> wf_sort (Σ', Σ.2) s.
 Proof.
   destruct s => //=.

@@ -33,6 +33,7 @@ Context (hcmp : compare_sort Σ Conv s1 s2) (hne : s1 <> s2).
 Context (hrel1 : isSortRel s1 Relevant) (hrel2 : isSortRel s2 Relevant).
 (* The codomain's sort, assumed well formed exactly as the regression examples
    of [PCUICNormalDerivationTests] assume it. *)
+Context (hSProp : wf_sort Σ sSProp).
 Context (hwsuper : wf_sort Σ (Sort.super sSProp)).
 
 Definition obs_na : aname :=
@@ -96,7 +97,7 @@ Qed.
 Lemma obs_cod_typing s (hj : lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s)) :
   typing Σ (obs_Γ ,, vass obs_na s obs_dom) obs_cod (tSort obs_scod).
 Proof using All.
-  apply type_Sort; [|exact I].
+  apply type_Sort; [|exact hSProp].
   constructor; [exact obs_context_wf|exact hj].
 Qed.
 

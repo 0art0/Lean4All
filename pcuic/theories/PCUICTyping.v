@@ -742,21 +742,25 @@ Lemma env_prop_typing `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
     Σ ;;; Γ |- t : T -> P Σ Γ t T.
 Proof. intros. now apply X. Qed.
 
-Lemma type_Prop_wf `{checker_flags} Σ Γ : wf_local Σ Γ -> Σ ;;; Γ |- tSort sSProp : tSort Sort.type1.
+Lemma type_Type0_wf `{checker_flags} Σ Γ : wf_local Σ Γ ->
+  Σ ;;; Γ |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
 Proof.
-  repeat constructor; auto.
+  intro wfΓ. apply type_Sort; [exact wfΓ|].
+  intros l hin%LevelExprSet.singleton_spec. subst l.
+  apply global_ext_levels_InSet.
 Defined.
 
 Lemma env_prop_wf_local `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
   forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ), PΓ Σ Γ.
 Proof. intros.
-  pose (type_Prop_wf _ _ wfΓ).
+  pose (type_Type0_wf _ _ wfΓ).
   now destruct (X _ wfΣ _ _ _ t) as [? [? ?]].
 Qed.
 
-Lemma type_Prop `{checker_flags} Σ : Σ ;;; [] |- tSort sSProp : tSort Sort.type1.
-  Proof.
-  repeat constructor.
+Lemma type_Type0 `{checker_flags} Σ :
+  Σ ;;; [] |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
+Proof.
+  apply type_Type0_wf. constructor.
 Defined.
 
 Lemma env_prop_sigma `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
@@ -764,7 +768,7 @@ Lemma env_prop_sigma `{checker_flags} {P Pj PΓ} : env_prop P Pj PΓ ->
 Proof.
   intros. red in X. eapply (X (empty_ext Σ)).
   apply wfΣ.
-  apply type_Prop.
+  apply type_Type0.
 Defined.
 
 Lemma type_Cumul' {cf:checker_flags} {Σ Γ t} T {T'} s :
@@ -1117,8 +1121,8 @@ Proof.
     destruct Xg.
     rename on_global_decl_d into Xg.
     constructor; auto; try constructor; auto.
-    * unshelve eset (IH' := IH ((Σ', udecl); (wfΣ; []; (tSort sSProp); _; _))).
-      shelve. simpl. apply type_Prop.
+    * unshelve eset (IH' := IH ((Σ', udecl); (wfΣ; []; (tSort Sort.type0); _; _))).
+      shelve. simpl. apply type_Type0.
       forward IH'. constructor 1; cbn. lia.
       apply IH'; auto.
 
@@ -1202,7 +1206,7 @@ Proof.
       split; apply IH. }
 
     assert (Hdecls: typing_size H > 1 -> on_global_env Pj Σ.1).
-    { specialize (X14 _ _ _  (type_Prop _)).
+    { specialize (X14 _ _ _  (type_Type0 _)).
       cbn in X14. intros Hle. apply X14. lia. }
 
     assert (Hjudg : forall Γ j (Hj : lift_typing typing Σ Γ j),

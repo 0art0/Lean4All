@@ -39,7 +39,7 @@ Proof.
   - destruct s => //. destruct wfctx as [_ [ht e]]. cbn in e. subst. exact ht.
 Qed.
 
-Lemma type_local_ctx_Pclosed Σ Γ Δ s :
+Lemma type_local_ctx_Pclosed {cf} Σ Γ Δ s :
   type_local_ctx (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ Γ Δ s ->
   Alli (fun i d => closed_decl (#|Γ| + i) d) 0 (List.rev Δ).
 Proof.

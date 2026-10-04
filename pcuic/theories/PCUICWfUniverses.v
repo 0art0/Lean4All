@@ -270,7 +270,7 @@ Section CheckerFlags.
     wf_instance (Σ.1, univs) u ->
     wf_sort (Σ.1, univs) (subst_instance u s).
   Proof using Type.
-    destruct s as [| |t]; cbnr.
+    destruct s as [| |t]; cbn; auto.
     apply wf_universe_subst_instance_univ.
   Qed.
 
@@ -393,20 +393,27 @@ Section CheckerFlags.
   Section WfUniverses.
     Context (Σ : global_env_ext).
 
+    Definition on_sortb (fu : Universe.t -> bool) (s : sort) :=
+      match s with
+      | sSProp => use_sprop
+      | sProp => negb use_sprop
+      | sType u => fu u
+      end.
+
     Fixpoint on_universes fu fc t :=
       match t with
-      | tSort s => Sort.on_sort fu true s
+      | tSort s => on_sortb fu s
       (* An annotated node carries SORTS beside its subterms, and they are
          universes like any other, so the traversal checks them too. *)
       | tProd _ sA sB A B =>
-        [&& Sort.on_sort fu true sA, Sort.on_sort fu true sB,
+        [&& on_sortb fu sA, on_sortb fu sB,
             on_universes fu fc A & on_universes fu fc B]
       | tLambda _ sA sB A B b =>
-        [&& Sort.on_sort fu true sA, Sort.on_sort fu true sB,
+        [&& on_sortb fu sA, on_sortb fu sB,
             on_universes fu fc A, on_universes fu fc B
           & on_universes fu fc b]
       | tApp _ sA sB A B f a =>
-        [&& Sort.on_sort fu true sA, Sort.on_sort fu true sB,
+        [&& on_sortb fu sA, on_sortb fu sB,
             on_universes fu fc A, on_universes fu fc B,
             on_universes fu fc f & on_universes fu fc a]
       | tCase _ p c brs =>
@@ -414,20 +421,20 @@ Section CheckerFlags.
         forallb fu p.(puinst),
         forallb (on_universes fu fc) p.(pparams) && forallb (on_universes fu fc) p.(pindices) ,
         test_context (fc #|p.(puinst)|) p.(pcontext) ,
-        Sort.on_sort fu true p.(psort) && on_universes fu fc p.(preturn) ,
+        on_sortb fu p.(psort) && on_universes fu fc p.(preturn) ,
         on_universes fu fc c &
         forallb (test_branch (fc #|p.(puinst)|) (on_universes fu fc)) brs ]
       | tLetIn _ s b B t' T =>
-        [&& Sort.on_sort fu true s, on_universes fu fc b,
+        [&& on_sortb fu s, on_universes fu fc b,
             on_universes fu fc B, on_universes fu fc t'
           & on_universes fu fc T]
       (* A projection node records the instance, the parameters and the sort of
          the instantiated projection type. *)
       | tProj _ u pars sp c =>
         [&& forallb fu u, forallb (on_universes fu fc) pars,
-            Sort.on_sort fu true sp & on_universes fu fc c]
+            on_sortb fu sp & on_universes fu fc c]
       | tFix mfix _ | tCoFix mfix _ =>
-        forallb (fun d => [&& Sort.on_sort fu true d.(dsort),
+        forallb (fun d => [&& on_sortb fu d.(dsort),
                               on_universes fu fc d.(dtype)
                             & on_universes fu fc d.(dbody)]) mfix
       | tConst _ u => forallb fu u
@@ -440,13 +447,15 @@ Section CheckerFlags.
       end.
 
     Definition wf_universes t := on_universes (wf_universeb Σ) closedu t.
-    Definition wf_sortb s := Sort.on_sort (wf_universeb Σ) true s.
+    Definition wf_sortb s := on_sortb (wf_universeb Σ) s.
 
     Lemma wf_sort_reflect {s : sort} :
       reflect (wf_sort Σ s) (wf_sortb s).
     Proof using Type.
-      destruct s => //=; repeat constructor.
-      apply wf_universeP.
+      destruct s; cbn [wf_sort wf_sortb on_sortb].
+      - apply idP.
+      - destruct use_sprop; constructor; congruence.
+      - apply wf_universeP.
     Qed.
 
     Lemma wf_universeb_instance_forall u :
@@ -560,8 +569,8 @@ Section CheckerFlags.
     repeat match goal with
     | [ H: is_true (wf_universeb _ ?x) |- _ ] => apply (elimT (@wf_universeP _ x)) in H
     | [ |- is_true (wf_universeb _ ?x) ] => apply (introT (@wf_universeP _ x))
-    | [ H: is_true (Sort.on_sort (wf_universeb _) _ ?x) |- _ ] => apply (elimT (@wf_sort_reflect _ x)) in H
-    | [ |- is_true (Sort.on_sort (wf_universeb _) _ ?x) ] => apply (introT (@wf_sort_reflect _ x))
+    | [ H: is_true (on_sortb (wf_universeb _) ?x) |- _ ] => apply (elimT (@wf_sort_reflect _ x)) in H
+    | [ |- is_true (on_sortb (wf_universeb _) ?x) ] => apply (introT (@wf_sort_reflect _ x))
     | [ H: is_true (wf_sortb _ ?x) |- _ ] => apply (elimT (@wf_sort_reflect _ x)) in H
     | [ |- is_true (wf_sortb _ ?x) ] => apply (introT (@wf_sort_reflect _ x))
     end.
@@ -579,8 +588,8 @@ Section CheckerFlags.
   Proof using Type.
     intros wfΣ onudecl cu.
     destruct Σ as [Σ0 univs']. cbn in *.
-    assert (hsort : forall s, Sort.on_sort (wf_universeb (Σ0, univs)) true s ->
-              Sort.on_sort (wf_universeb (Σ0, univs')) true (subst_instance_sort u s)).
+    assert (hsort : forall s, on_sortb (wf_universeb (Σ0, univs)) s ->
+              on_sortb (wf_universeb (Σ0, univs')) (subst_instance_sort u s)).
     { intros s hs. to_wfu.
       now eapply (wf_sort_subst_instance_sort (Σ0, univs) univs'). }
     assert (hinst : forall v, forallb (wf_universeb (Σ0, univs)) v ->
@@ -670,8 +679,8 @@ Section CheckerFlags.
       environment rather than at an instance, and then the same traversal. *)
   Proof using Type.
     intros wfΣ wfΣ' ext.
-    assert (hsort : forall s, Sort.on_sort (wf_universeb Σ) true s ->
-              Sort.on_sort (wf_universeb (Σ', Σ.2)) true s).
+    assert (hsort : forall s, on_sortb (wf_universeb Σ) s ->
+              on_sortb (wf_universeb (Σ', Σ.2)) s).
     { intros s hs. to_wfu. move: hs. destruct s => //=.
       now apply weaken_wf_universe. }
     assert (hinst : forall v, forallb (wf_universeb Σ) v ->
@@ -838,7 +847,7 @@ Section CheckerFlags.
       (d : context_decl) :=
       [&& option_default (on_universes fu fc) d.(decl_body) true,
           on_universes fu fc d.(decl_type)
-        & Sort.on_sort fu true d.(decl_sort)].
+        & on_sortb fu d.(decl_sort)].
 
   Definition wf_decl_universes Σ := on_decl_universes (wf_universeb Σ) closedu.
 
@@ -1018,7 +1027,7 @@ Section CheckerFlags.
 
   Definition on_annot_universes (fu : Universe.t -> bool)
       (fc : nat -> term -> bool) (a : app_annot) :=
-    [&& Sort.on_sort fu true a.(aa_sdom), Sort.on_sort fu true a.(aa_scod),
+    [&& on_sortb fu a.(aa_sdom), on_sortb fu a.(aa_scod),
         on_universes fu fc a.(aa_dom), on_universes fu fc a.(aa_cod)
       & on_universes fu fc a.(aa_arg)].
 
@@ -1261,10 +1270,10 @@ Section CheckerFlags.
     wf_universes (Σ, univs) t -> closedu #|polymorphic_instance univs| t.
   Proof using Type.
     intros ond.
-    assert (hsort : forall s, Sort.on_sort (wf_universeb (Σ, univs)) true s ->
+    assert (hsort : forall s, on_sortb (wf_universeb (Σ, univs)) s ->
               closedu_sort #|polymorphic_instance univs| s).
     { intros s hs. apply (wf_sort_closed (Σ := Σ)) => //.
-      move: hs. destruct s => //=. now move/wf_universeP. }
+      to_wfu. exact hs. }
     assert (hinst : forall v, forallb (wf_universeb (Σ, univs)) v ->
               closedu_instance #|polymorphic_instance univs| v).
     { intros v hv. eapply (wf_instance_closed (Σ := Σ)) => //.
@@ -1528,6 +1537,27 @@ Qed.
   Proof using Type.
     intros wfΣ Hty.
     exact (env_prop_typing wf_types _ wfΣ _ _ _ Hty).
+  Qed.
+
+  Lemma typing_sort_wf {Σ : global_env_ext} {Γ s T} :
+    wf Σ ->
+    Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
+  Proof using Type.
+    intros wfΣ Hty.
+    apply typing_wf_universes in Hty as [wfs _]%andb_and; auto.
+    cbn in wfs. now to_wfu.
+  Qed.
+
+  (** One checker configuration cannot type both propositional sorts, even
+      in different local contexts. *)
+  Lemma typing_propositional_exclusive {Σ : global_env_ext} {Γ Δ T U} :
+    wf Σ ->
+    Σ ;;; Γ |- tSort sProp : T ->
+    Σ ;;; Δ |- tSort sSProp : U -> False.
+  Proof using Type.
+    intros wfΣ hProp hSProp.
+    apply (wf_sort_propositional_exclusive Σ).
+    split; eapply typing_sort_wf; eassumption.
   Qed.
 
   Lemma typing_wf_sort {Σ : global_env_ext} {Γ t s} :

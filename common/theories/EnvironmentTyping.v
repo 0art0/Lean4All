@@ -276,8 +276,16 @@ Module Lookup (T : Term) (E : EnvironmentSig T).
   Definition wf_universe Σ (u : Universe.t) : Prop :=
     forall l, LevelExprSet.In l u -> LevelSet.In (LevelExpr.get_level l) (global_ext_levels Σ).
 
-  Definition wf_sort Σ (s : sort) : Prop :=
-    Sort.on_sort (wf_universe Σ) True s.
+  Definition wf_sort `{checker_flags} Σ (s : sort) : Prop :=
+    match s with
+    | sSProp => use_sprop = true
+    | sProp => use_sprop = false
+    | sType u => wf_universe Σ u
+    end.
+
+  Lemma wf_sort_propositional_exclusive `{checker_flags} Σ :
+    ~ (wf_sort Σ sProp /\ wf_sort Σ sSProp).
+  Proof. cbn. intros [hProp hSProp]. congruence. Qed.
 
   Definition wf_universe_dec Σ u : {wf_universe Σ u} + {~wf_universe Σ u}.
   Proof.
@@ -291,10 +299,12 @@ Module Lookup (T : Term) (E : EnvironmentSig T).
     { intro H; apply IHt; intros; apply H; now constructor. }
   Defined.
 
-  Definition wf_sort_dec Σ s : {@wf_sort Σ s} + {~@wf_sort Σ s}.
+  Definition wf_sort_dec `{checker_flags} Σ s : {wf_sort Σ s} + {~wf_sort Σ s}.
   Proof.
-    destruct s; try (left; exact I).
-    apply wf_universe_dec.
+    destruct s; cbn.
+    - destruct use_sprop; [left | right]; congruence.
+    - destruct use_sprop; [right | left]; congruence.
+    - apply wf_universe_dec.
   Defined.
 
   Lemma declared_ind_declared_constructors `{cf : checker_flags} {Σ ind mib oib} :
@@ -1806,7 +1816,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   Local Ltac destr_prod :=
     repeat match goal with H : _ × _ |- _ => destruct H end.
-  Lemma type_local_ctx_impl_gen Σ Γ Δ u args P :
+  Lemma type_local_ctx_impl_gen {cf : checker_flags} Σ Γ Δ u args P :
     { P' & type_local_ctx P' Σ Γ Δ u } ->
     (forall Γ j,
         All (fun P' => P' Σ Γ j) args ->
@@ -1829,7 +1839,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       all: repeat match goal with H : _ × _ |- _ => destruct H end => //=. }
   Qed.
 
-  Lemma type_local_ctx_impl (P Q : global_env_ext -> context -> judgment -> Type) Σ Σ' Γ Δ u :
+  Lemma type_local_ctx_impl {cf : checker_flags} (P Q : global_env_ext -> context -> judgment -> Type) Σ Σ' Γ Δ u :
     type_local_ctx P Σ Γ Δ u ->
     (forall u, wf_sort Σ u -> wf_sort Σ' u) ->
     (forall Γ j, P Σ Γ j -> Q Σ' Γ j) ->
@@ -1880,7 +1890,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       has to be available there as well.  The extension is the same on both
       sides: [arities_env] only prepends one declaration, and it is the
       declaration the two environments are being compared at. *)
-  Lemma on_global_decl_impl_full P1 P2 (Σ Σ':global_env_ext) kn d :
+  Lemma on_global_decl_impl_full {cf : checker_flags} P1 P2 (Σ Σ':global_env_ext) kn d :
     (forall Γ j, P1 Σ Γ j -> P2 Σ' Γ j) ->
     (forall mdecl Γ j, d = InductiveDecl mdecl ->
       P1 (arities_env Σ kn mdecl) Γ j -> P2 (arities_env Σ' kn mdecl) Γ j) ->
@@ -1928,7 +1938,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Proof.
     destruct Σ as [Σ u]. cbn.
     intros ??? H.
-    eapply on_global_decl_impl_full => //. 5: eauto. all: eauto.
+    eapply (on_global_decl_impl_full (cf := default_checker_flags)) => //. 5: eauto. all: eauto.
   Qed.
 
   Lemma on_global_decl_impl_simple P Q Σ kn d :

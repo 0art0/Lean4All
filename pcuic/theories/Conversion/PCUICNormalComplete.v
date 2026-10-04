@@ -3659,8 +3659,8 @@ Section NeutralObservationCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ) (happ : Property2App Σ).
 
-(** Observe the forms through a fresh variable of type [A -> Prop], retyped
-    to [B -> Prop] on the right. Weakening supplies both argument derivations.
+(** Observe the forms through a fresh variable of type [A -> Type₀], retyped
+    to [B -> Type₀] on the right. Weakening supplies both argument derivations.
     The application results have a relevant type sort, including when the
     arguments themselves are proofs. *)
 Lemma comparison_complete_observe {Γ t u A B r n m nA nB s s'} :
@@ -3679,9 +3679,9 @@ Proof.
     (chain_cons (r; hAB) (chain_nil Σ Γ B)) hA hB).
   pose proof (hABs := conversion_retype wfΣ hAB hA).
   set (na := {| binder_name := nAnon; binder_relevance := relevance_of_sort s |}).
-  set (U := Sort.super sSProp).
-  set (P := tProd na s U A (tSort sSProp)).
-  set (P' := tProd na s' U B (tSort sSProp)).
+  set (U := Sort.super Sort.type0).
+  set (P := tProd na s U A (tSort Sort.type0)).
+  set (P' := tProd na s' U B (tSort Sort.type0)).
   set (S := Sort.sort_of_product s U).
   set (fn := {| binder_name := nAnon; binder_relevance := relevance_of_sort S |}).
   set (dd := vass fn S P).
@@ -3689,12 +3689,12 @@ Proof.
   { split; [exact tt|]. exists s. split; [exact hA|]. split; reflexivity. }
   assert (hwA : wf_local Σ (Γ ,, vass na s A)).
   { apply localenv_cons_abs; assumption. }
-  pose proof (hProp := type_Sort Σ (Γ ,, vass na s A) sSProp hwA I).
-  pose proof (hP := type_Prod Σ Γ na A (tSort sSProp) s U hj hProp).
+  pose proof (hProp := type_Sort Σ (Γ ,, vass na s A) Sort.type0 hwA (wf_sort_type0 Σ)).
+  pose proof (hP := type_Prod Σ Γ na A (tSort Sort.type0) s U hj hProp).
   assert (hPP' : cumulSpec0 typing Σ Γ Conv P P' (tSort S)).
   { eapply cumul_Prod;
       [reflexivity|exact es|exact (typing_wf_sort wfΣ hB)
-      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := sSProp) I)|exact hj|exact hABs|].
+      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := Sort.type0) (wf_sort_type0 Σ))|exact hj|exact hABs|].
     apply cumul_Refl. exact hProp. }
   assert (hw : wf_local Σ (Γ ,, dd)).
   { apply localenv_cons_abs; [exact hwΓ|].
@@ -3721,7 +3721,7 @@ Proof.
       |exact hPl|apply normal_sort_eqb_refl]. }
   destruct (inversion_tProd hPl) as [hjl hPropl].
   assert (hPropn : deep_type Σ ((Γ ,, dd) ,, vass na s (lift0 1 A))
-    (tSort sSProp) (nfSort sSProp) U).
+    (tSort Sort.type0) (nfSort Sort.type0) U).
   { eapply dn_type_red.
     - eapply dn_red_type; [exact hPropl|apply dn_red_refl|apply dn_whnf_sort|].
       apply cumul_Refl. exact hPropl.
@@ -3729,42 +3729,42 @@ Proof.
   destruct (inversion_tProd (cumul_typing wfΣ _ Conv _ _ _ hPP'l).2)
     as [hj'l hProp'l].
   assert (hPropn' : deep_type Σ ((Γ ,, dd) ,, vass na s' (lift0 1 B))
-    (tSort sSProp) (nfSort sSProp) U).
+    (tSort Sort.type0) (nfSort Sort.type0) U).
   { eapply dn_type_red.
     - eapply dn_red_type; [exact hProp'l|apply dn_red_refl|apply dn_whnf_sort|].
       apply cumul_Refl. exact hProp'l.
     - eapply dn_type_sort; [exact hProp'l|apply normal_sort_eqb_refl]. }
   assert (hneL : whne Σ (Γ ,, dd)
-    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))).
+    (tApp na s U (lift0 1 A) (tSort Sort.type0) (tRel 0) (lift0 1 t))).
   { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity]. }
   assert (hneR : whne Σ (Γ ,, dd)
-    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u))).
+    (tApp na s' U (lift0 1 B) (tSort Sort.type0) (tRel 0) (lift0 1 u))).
   { apply dn_whne_app; [apply dn_whne_rel; reflexivity|reflexivity]. }
   assert (hL : deep_neutral Σ (Γ ,, dd)
-    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))
+    (tApp na s U (lift0 1 A) (tSort Sort.type0) (tRel 0) (lift0 1 t))
     (nfApp na.(binder_relevance) s U (nfRel 0) (rename_nf (lift_renaming 1 0) nA)
-      (nfSort sSProp) (rename_nf (lift_renaming 1 0) n)) (tSort sSProp) U).
+      (nfSort Sort.type0) (rename_nf (lift_renaming 1 0) n)) (tSort Sort.type0) U).
   { eapply dn_neutral_app; [exact hneL|reflexivity|exact hjl|exact hf|exact hne0
       |exact hAl|exact hPropn|exact htn|exact I|apply normal_sort_eqb_refl]. }
   assert (hR : deep_neutral Σ (Γ ,, dd)
-    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u))
+    (tApp na s' U (lift0 1 B) (tSort Sort.type0) (tRel 0) (lift0 1 u))
     (nfApp na.(binder_relevance) s' U (nfRel 0) (rename_nf (lift_renaming 1 0) nB)
-      (nfSort sSProp) (rename_nf (lift_renaming 1 0) m)) (tSort sSProp) U).
+      (nfSort Sort.type0) (rename_nf (lift_renaming 1 0) m)) (tSort Sort.type0) U).
   { eapply dn_neutral_app; [exact hneR|reflexivity|exact hj'l|exact hf'|exact hne0
       |exact hBl|exact hPropn'|exact hum|exact I|].
     apply normal_sort_eqb_spec. apply compare_sort_product'; [exact es|apply compare_sort_refl]. }
   assert (hobs : cumulSpec0 typing Σ (Γ ,, dd) Conv
-    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))
-    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u)) (tSort sSProp)).
+    (tApp na s U (lift0 1 A) (tSort Sort.type0) (tRel 0) (lift0 1 t))
+    (tApp na s' U (lift0 1 B) (tSort Sort.type0) (tRel 0) (lift0 1 u)) (tSort Sort.type0)).
   { eapply cumul_App;
       [reflexivity|exact es|exact (typing_wf_sort wfΣ hB)
-      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := sSProp) I)|exact hjl|exact hABl| | |exact hcl].
+      |apply compare_sort_refl|exact (wf_sort_super (Σ := Σ) (u := Sort.type0) (wf_sort_type0 Σ))|exact hjl|exact hABl| | |exact hcl].
     - apply cumul_Refl. exact hPropl.
     - apply cumul_Refl. exact hf. }
   assert (hU : isSortRel U Relevant) by reflexivity.
   pose proof (ee := happ (Γ ,, dd)
-    (tApp na s U (lift0 1 A) (tSort sSProp) (tRel 0) (lift0 1 t))
-    (tApp na s' U (lift0 1 B) (tSort sSProp) (tRel 0) (lift0 1 u))
+    (tApp na s U (lift0 1 A) (tSort Sort.type0) (tRel 0) (lift0 1 t))
+    (tApp na s' U (lift0 1 B) (tSort Sort.type0) (tRel 0) (lift0 1 u))
     _ _ _ _ _ _ _ eq_refl eq_refl hneL hneR hobs hL hR hU hU).
   cbn [normal_form_eqb] in ee.
   move/andP: ee => [_ ee].
