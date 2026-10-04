@@ -1,0 +1,4 @@
+-R theories MetaRocq.TemplatePCUIC
+
+theories/PCUICToTemplate.v
+theories/PCUICToTemplateTests.v

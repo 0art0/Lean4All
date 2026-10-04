@@ -1,5 +1,5 @@
 
-all: printconf pcuic safechecker
+all: printconf pcuic safechecker template-pcuic
 
 -include Makefile.conf
 
@@ -12,7 +12,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: printconf all utils template-rocq pcuic erasure install uninstall html clean mrproper safechecker-plugin .merlin test-suite translations quotation
+.PHONY: printconf all utils template-rocq template-pcuic pcuic erasure install uninstall html clean mrproper safechecker-plugin .merlin test-suite translations quotation
 
 printconf:
 ifeq '$(METAROCQ_CONFIG)' 'local'
@@ -31,12 +31,16 @@ install: all
 	$(MAKE) -C common install
 	$(MAKE) -C pcuic install
 	$(MAKE) -C safechecker install
+	$(MAKE) -C template-rocq install
+	$(MAKE) -C template-pcuic install
 
 uninstall:
 	$(MAKE) -C utils uninstall
 	$(MAKE) -C common uninstall
 	$(MAKE) -C pcuic uninstall
 	$(MAKE) -C safechecker uninstall
+	$(MAKE) -C template-rocq uninstall
+	$(MAKE) -C template-pcuic uninstall
 
 html: all
 	"rocq doc" --multi-index -toc -utf8 -html \
@@ -47,6 +51,8 @@ html: all
 		-R common/theories MetaRocq.Common \
 		-R pcuic/theories MetaRocq.PCUIC \
 		-R safechecker/theories MetaRocq.SafeChecker \
+		-R template-rocq/theories MetaRocq.Template \
+		-R template-pcuic/theories MetaRocq.TemplatePCUIC \
 		-d html */theories/*.v */theories/*/*.v translations/*.v examples/*.v
 	# Overwritten by rocq doc
 	git co html/coqdoc.css
@@ -56,30 +62,40 @@ clean:
 	$(MAKE) -C common clean
 	$(MAKE) -C pcuic clean
 	$(MAKE) -C safechecker clean
+	$(MAKE) -C template-rocq clean
+	$(MAKE) -C template-pcuic clean
 
 vos:
 	$(MAKE) -C utils
 	$(MAKE) -C common
 	$(MAKE) -C pcuic vos
 	$(MAKE) -C safechecker vos
+	$(MAKE) -C template-rocq vos
+	$(MAKE) -C template-pcuic vos
 
 quick:
 	$(MAKE) -C utils
 	$(MAKE) -C common
 	$(MAKE) -C pcuic quick
 	$(MAKE) -C safechecker quick
+	$(MAKE) -C template-rocq quick
+	$(MAKE) -C template-pcuic quick
 
 mrproper:
 	$(MAKE) -C utils mrproper
 	$(MAKE) -C common mrproper
 	$(MAKE) -C pcuic mrproper
 	$(MAKE) -C safechecker mrproper
+	$(MAKE) -C template-rocq mrproper
+	$(MAKE) -C template-pcuic mrproper
 
 .merlin:
 	$(MAKE) -C utils .merlin
 	$(MAKE) -C common .merlin
 	$(MAKE) -C pcuic .merlin
 	$(MAKE) -C safechecker .merlin
+	$(MAKE) -C template-rocq .merlin
+	$(MAKE) -C template-pcuic .merlin
 
 utils:
 	$(MAKE) -C utils
@@ -89,6 +105,12 @@ common: utils
 
 pcuic: common
 	$(MAKE) -C pcuic
+
+template-rocq: common
+	$(MAKE) -C template-rocq
+
+template-pcuic: pcuic template-rocq
+	$(MAKE) -C template-pcuic
 
 safechecker: pcuic
 	$(MAKE) -C safechecker
