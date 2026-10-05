@@ -941,7 +941,8 @@ Proof. induction 1; cbn; [reflexivity|]. f_equal; [now apply declaration_key_com
 
 Definition context_names_dec Γ Δ : eq_context_upto_names Γ Δ + (eq_context_upto_names Γ Δ -> False).
 Proof.
-  destruct (Classes.eq_dec (List.map declaration_key Γ) (List.map declaration_key Δ)) as [same|different].
+  destruct (decide_reflected (eqb_specT (List.map declaration_key Γ)
+    (List.map declaration_key Δ))) as [same|different].
   - left. now apply context_keys_sound.
   - right. intro h. apply different. now apply context_keys_complete.
 Defined.

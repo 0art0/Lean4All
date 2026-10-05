@@ -76,9 +76,26 @@ Acceptance requires `wf Σ` and `Property1 Σ`. Certified rejection also uses th
 existing completeness assumptions `TypingCertificates.DeepNormalizationIn Σ`
 and `Property2App Σ`.
 
-`normalization_function` is an explicit function argument. This module introduces
-no normalization axiom and does not implement that procedure. A closed executable
-still needs a concrete normalizer that constructs computational derivations.
+[`PCUICNormalization.v`](PCUICNormalization.v) implements
+`normalize_with_fuel wfΣ guards fuel Γ t A s` directly from annotated syntax.
+It computes the type and term forms and constructs their `normal_derivation`
+certificates. It handles beta, zeta, delta, iota, projections, fixpoint and
+cofixpoint unfolding, neutral terms, function and record eta expansion, proof
+erasure, telescopes, branches and recursive blocks. The abstract kernel guard
+requires an explicit decision procedure; normalization itself uses no typing
+certificate or normalization oracle.
+
+Exhausted fuel or failed annotation constraints return `None`, which is
+inconclusive. `isconv_term_with_fuel` compares successfully computed forms and
+returns certified acceptance or rejection under the same comparison hypotheses
+as above. Its type sort is supplied by the caller.
+
+`normalization_from_termination` supplies the total `normalization_function`
+interface when given a bound ensuring success for each well-typed input.
+This termination bound remains an explicit hypothesis: it has not been proved
+from `DeepNormalizationIn`. The bound supplies fuel, not a normal form.
+[`PCUICNormalizationTests.v`](PCUICNormalizationTests.v) exercises the evaluator
+using concrete syntax and metadata.
 
 The verdict concerns the retained, checked PCUIC sources. Template currently has
 syntax and translation support, with no independent declarative typing or
@@ -187,9 +204,32 @@ available for that proof.
 
 [`TemplateAnnotationSearchTests.v`](TemplateAnnotationSearchTests.v) evaluates
 inference on variables, lambdas, applications, let bindings and checked casts
-with abstract normalizer and guard backends. It also checks missing variables,
+through the concrete recovery interface, with fuel bounds and guard decisions
+as parameters. It also checks missing variables,
 fuel exhaustion, relevance rejection and the exclusive Prop/SProp flag.
 
 [`TemplateBidirectionalTests.v`](TemplateBidirectionalTests.v) constructs
 annotation recovery derivations for an identity, an application, checked cast
 removal and unary inductive eta expansion, and verifies their PCUIC typing.
+
+
+## Concrete annotation recovery
+
+[`TemplateAnnotationRecovery.v`](TemplateAnnotationRecovery.v) uses
+`normalization_from_termination wfΣ guards terminates` throughout recovery.
+Its public entry points take no arbitrary `normalization_function` argument:
+
+- `infer_template_annotations` searches for annotations and an inferred type.
+- `check_template_annotations` checks annotations at an expected type.
+- `recover_template_annotations` obtains a sufficient search bound from a
+  reference annotation derivation and returns a certified reconstruction.
+
+The recovery completeness and reconstruction conversion theorems use this
+same concrete evaluator. The component proofs remain generic so they can be
+instantiated with it.
+
+`terminates : normalization_termination wfΣ guards` supplies a successful
+normalization fuel bound for each well-typed input. It does not supply normal
+forms. Proving this bound remains necessary to remove that hypothesis.
+`DeepNormalizationIn` remains a comparison metatheory hypothesis, alongside
+`Property1`, `Property2App` and the recursive compatibility condition.

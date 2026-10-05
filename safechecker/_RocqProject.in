@@ -13,6 +13,8 @@ theories/TemplateBidirectionalTests.v
 theories/TemplateCaseTyping.v
 theories/TemplateRecursiveTyping.v
 theories/TemplateAnnotationSearch.v
+theories/PCUICNormalization.v
+theories/PCUICNormalizationTests.v
 theories/TemplateAnnotationSearchTests.v
 theories/TemplateAnnotationCompleteness.v
 theories/TemplateMetadataCompleteness.v
@@ -24,3 +26,4 @@ theories/TemplateProjectionCompleteness.v
 theories/TemplateFixpointCompleteness.v
 theories/TemplateCaseIntegration.v
 theories/TemplateRecursiveIntegration.v
+theories/TemplateAnnotationRecovery.v
