@@ -112,7 +112,7 @@ template-rocq: common
 template-pcuic: pcuic template-rocq
 	$(MAKE) -C template-pcuic
 
-safechecker: pcuic
+safechecker: pcuic template-pcuic
 	$(MAKE) -C safechecker
 
 ci-local-noclean:

@@ -244,13 +244,16 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
     put a CONVERSION at that entry needs the identity, since the entry's type is
     the index of the conversion the relation prescribes; the [spine_subst] alone
     only records that the scrutinee is typed there. *)
-Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
+Lemma predicate_spine_subst_split {Γ ci p indices mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   wf_local Σ Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
-                       mdecl idecl indices predctx ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  wf_predicate mdecl idecl p ->
+  consistent_instance_ext Σ mdecl.(ind_universes) p.(puinst) ->
+  wf_local Σ (Γ ,,, predctx) ->
+  eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
+  ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
+    (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
   ∑ (na : aname) (sd : sort) (ty : term) (Δidx : context) (sind : list term),
     (predctx = Δidx ,, vass na sd ty)
     × context_subst Δidx indices sind
@@ -264,8 +267,7 @@ Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
 Proof using wfΣ.
   intros predctx.
-  intros wfΓ isdecl hside hc.
-  destruct hside as [eqnpars wfpred cu wfpctx convpctx allowelim elimrel indinst notcofin noprojs eqindices eqsort].
+  intros wfΓ isdecl wfpred cu wfpctx convpctx indinst.
   pose proof wfpctx as wfpctx0.
   (* the declaration has as many parameters as the predicate carries *)
   assert (hnp : context_assumptions (ind_params mdecl) = #|p.(pparams)|).
@@ -343,6 +345,52 @@ Proof using wfΣ.
   refine (na; (sd; (_; (Δidx; (sind; _))))).
   split; [reflexivity|]. split; [exact csind|]. split; [exact codom|]. split; [exact subind|].
   split; [exact hidx|]. exact hty.
+Qed.
+
+Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
+  let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+  wf_local Σ Γ ->
+  declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+                       mdecl idecl indices predctx ->
+  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  ∑ (na : aname) (sd : sort) (ty : term) (Δidx : context) (sind : list term),
+    (predctx = Δidx ,, vass na sd ty)
+    × context_subst Δidx indices sind
+    × ctx_inst (typing Σ) Γ indices (List.rev Δidx)
+    × subslet Σ Γ sind Δidx
+    × eq_context_upto_names Δidx
+        (subst_context (List.rev p.(pparams)) 0
+           (subst_instance p.(puinst)
+              (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
+    × (subst0 sind ty
+       = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
+Proof using wfΣ.
+  intros predctx hwΓ declared side typed.
+  destruct side.
+  eapply predicate_spine_subst_split; eassumption.
+Qed.
+
+(** The motive argument walk can be constructed before a complete case
+    judgement: elimination constraints and branch typing are not needed. *)
+Lemma predicate_ctx_inst {Γ ci p c indices md id} :
+  wf_local Σ Γ -> declared_inductive Σ ci.(ci_ind) md id ->
+  wf_predicate md id p ->
+  consistent_instance_ext Σ md.(ind_universes) p.(puinst) ->
+  wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) ->
+  eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id) ->
+  ctx_inst (typing Σ) Γ (p.(pparams) ++ indices) (List.rev (ind_telescope md id p.(puinst))) ->
+  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  ctx_inst (typing Σ) Γ (indices ++ [c])
+    (List.rev (case_predicate_context ci.(ci_ind) md id p)).
+Proof using wfΣ.
+  intros hw hd pred instance hwPredicate cache arguments hc.
+  destruct (predicate_spine_subst_split hw hd pred instance hwPredicate cache arguments)
+    as [na [sd [ty [Δ [s [he [hcs [hci [hs [ha hty]]]]]]]]]].
+  rw he. cbn. eapply ctx_inst_app with (ci := hci).
+  pose proof (context_subst_fun hcs (ctx_inst_context_subst hci)) as es.
+  rw -es subst_telescope_cons. cbn.
+  constructor; [now rw hty|constructor].
 Qed.
 
 Lemma case_predicate_ctx_inst {Γ ci p c indices ps md id} :

@@ -19,7 +19,7 @@ then
         PCUIC_DEPS="-R ../common/theories MetaRocq.Common"
         TEMPLATE_DEPS="${COMMON_DEPS} ${PCUIC_DEPS}"
         TEMPLATEPCUIC_DEPS="${COMMON_DEPS} ${PCUIC_DEPS} -R ../pcuic/theories MetaRocq.PCUIC -R ../template-rocq/theories MetaRocq.Template"
-        SAFECHECKER_DEPS="-R ../pcuic/theories MetaRocq.PCUIC"
+        SAFECHECKER_DEPS="-R ../pcuic/theories MetaRocq.PCUIC -R ../template-rocq/theories MetaRocq.Template -R ../template-pcuic/theories MetaRocq.TemplatePCUIC"
         echo "METAROCQ_CONFIG = local" > Makefile.conf
     else
         echo "Building MetaRocq globally (default)"
