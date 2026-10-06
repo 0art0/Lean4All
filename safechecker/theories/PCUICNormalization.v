@@ -259,6 +259,24 @@ Definition continue_step (rec : normalization_worker) Γ t u (step : whred1 Σ �
   | None => None
   end.
 
+(** Dispatch a fixpoint after its recursive argument has reached weak-head form. *)
+Definition normalize_fix_result (rec : normalization_worker) Γ ds idx args narg fn a
+    (unfolding : unfold_fix ds idx = Some (narg, fn))
+    (selected : nth_error args narg = Some a)
+    (rel : isSortRel a.(aa_sdom) Relevant)
+    (normal : whnf Σ Γ a.(aa_arg)) : option (computed_head Γ (mkApps (tFix ds idx) args)).
+Proof.
+  destruct (is_constructor narg (map aa_arg args)) eqn:constructor.
+  - exact (continue_step rec Γ _ _ (dn_fix Σ Γ ds idx args narg fn a
+      unfolding constructor selected rel)).
+  - destruct (neutral_head Γ _ normal) as [neutral|]; [|exact None].
+    assert (selectedTerm : nth_error (map aa_arg args) narg = Some a.(aa_arg)).
+    { rw nth_error_map selected. reflexivity. }
+    exact (Some (finished_head Γ _ (dn_whnf_ne Σ Γ _
+      (dn_whne_fix_stuck Σ Γ ds idx args narg fn a.(aa_arg)
+        unfolding selectedTerm neutral)))).
+Defined.
+
 Definition normalize_fix_head (rec : normalization_worker) Γ ds idx args :
     option (computed_head Γ (mkApps (tFix ds idx) args)).
 Proof.
@@ -288,16 +306,9 @@ Proof.
             suffix y narg fn unfolding prelength rel step). }
         assert (selected' : nth_error args' narg = Some a').
         { unfold args'. rw -prelength nth_error_app2; try lia. rw Nat.sub_diag. reflexivity. }
-        destruct (is_constructor narg (map aa_arg args')) eqn:constructor.
-        -- refine (option_map (prepend_reduction Γ _ _ argred) _).
-           exact (continue_step rec Γ _ _ (dn_fix Σ Γ ds idx args' narg fn a'
-             unfolding constructor selected' rel)).
-        -- destruct (neutral_head Γ _ arg.(head_normal)) as [neutral|]; [|exact None].
-           assert (selectedTerm : nth_error (map aa_arg args') narg = Some arg.(head_term)).
-           { rw nth_error_map selected'. reflexivity. }
-           refine (Some (prepend_reduction Γ _ _ argred (finished_head Γ _ _))).
-           apply dn_whnf_ne. exact (dn_whne_fix_stuck Σ Γ ds idx args' narg fn
-             arg.(head_term) unfolding selectedTerm neutral).
+        exact (option_map (prepend_reduction Γ _ _ argred)
+          (normalize_fix_result rec Γ ds idx args' narg fn a'
+            unfolding selected' rel arg.(head_normal))).
     + assert (absent : nth_error (map aa_arg args) narg = None) by now rw nth_error_map selected.
       exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
         (dn_whne_fix_short Σ Γ ds idx args narg fn unfolding absent)))).
@@ -316,6 +327,21 @@ Proof.
     end).
 Defined.
 
+(** Dispatch an application after its function reaches weak-head form. *)
+Definition normalize_application_endpoint (rec : normalization_worker)
+    Γ na sa sb A B f a (normal : whnf Σ Γ f) :
+    option (computed_head Γ (tApp na sa sb A B f a)).
+Proof.
+  destruct (direct_head_step (Σ := Σ) Γ (tApp na sa sb A B f a)) as [[u step]|].
+  - exact (continue_step rec Γ _ u step.(shallow_derivation)).
+  - destruct (isFixApp f) eqn:isfix.
+    + exact (normalize_recursive_head rec Γ (tApp na sa sb A B f a)).
+    + destruct (neutral_head Γ f normal) as [neutral|].
+      * exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
+          (dn_whne_app Σ Γ na sa sb A B f a neutral isfix)))).
+      * exact (normalize_recursive_head rec Γ (tApp na sa sb A B f a)).
+Defined.
+
 Definition normalize_application_head (rec : normalization_worker) Γ na sa sb A B f a :
     option (computed_head Γ (tApp na sa sb A B f a)).
 Proof.
@@ -324,15 +350,8 @@ Proof.
   assert (prefix : whred Σ Γ (tApp na sa sb A B f a) (tApp na sa sb A B f' a)).
   { refine (mapped_reduction Γ f f' head.(head_reduction) (fun x => tApp na sa sb A B x a) _).
     intros x y step. now apply dn_step_app. }
-  refine (option_map (prepend_reduction Γ _ _ prefix) _).
-  destruct (direct_head_step (Σ := Σ) Γ (tApp na sa sb A B f' a)) as [[u step]|].
-  - exact (continue_step rec Γ _ u step.(shallow_derivation)).
-  - destruct (isFixApp f') eqn:isfix.
-    + exact (normalize_recursive_head rec Γ (tApp na sa sb A B f' a)).
-    + destruct (neutral_head Γ f' head.(head_normal)) as [neutral|].
-      * exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
-          (dn_whne_app Σ Γ na sa sb A B f' a neutral isfix)))).
-      * exact (normalize_recursive_head rec Γ (tApp na sa sb A B f' a)).
+  exact (option_map (prepend_reduction Γ _ _ prefix)
+    (normalize_application_endpoint rec Γ na sa sb A B f' a head.(head_normal))).
 Defined.
 
 Definition normalize_projection_other (rec : normalization_worker) Γ p u pars s c
@@ -349,6 +368,24 @@ Proof.
     exact (continue_step rec Γ _ _ (dn_cofix_proj Σ Γ p u pars s ds idx args narg fn unfolding)).
 Defined.
 
+(** Dispatch a projection after its scrutinee reaches weak-head form. *)
+Definition normalize_projection_endpoint (rec : normalization_worker) Γ p u pars s c
+    (normal : whnf Σ Γ c) : option (computed_head Γ (tProj p u pars s c)).
+Proof.
+  refine (match c as c0 return whnf Σ Γ c0 -> option (computed_head Γ (tProj p u pars s c0)) with
+    | tConstruct ind k u' args => fun normal => _
+    | c0 => fun normal => normalize_projection_other rec Γ p u pars s c0 normal
+    end normal).
+  destruct (Classes.eq_dec ind p.(proj_ind)) as [same|bad]; [|exact None].
+  destruct k; [|exact None].
+  destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:selected; [|exact None].
+  refine (when_verified (normal_form_eqb Σ (normal_instance u) (normal_instance u')) _).
+  intro instances.
+  assert (step : whred1 Σ Γ (tProj p u pars s (tConstruct ind 0 u' args)) arg).
+  { subst ind. exact (dn_proj Σ Γ p u pars s args u' arg selected instances). }
+  exact (continue_step rec Γ _ arg step).
+Defined.
+
 Definition normalize_projection_head (rec : normalization_worker) Γ p u pars s c :
     option (computed_head Γ (tProj p u pars s c)).
 Proof.
@@ -357,21 +394,8 @@ Proof.
   assert (prefix : whred Σ Γ (tProj p u pars s c) (tProj p u pars s c')).
   { refine (mapped_reduction Γ c c' head.(head_reduction) (fun x => tProj p u pars s x) _).
     intros x y step. now apply dn_step_proj. }
-  refine (option_map (prepend_reduction Γ _ _ prefix) _).
-  refine (match c' as c0 return whnf Σ Γ c0 -> option (computed_head Γ (tProj p u pars s c0)) with
-    | tConstruct ind k u' args => fun normal => _
-    | c0 => fun normal => normalize_projection_other rec Γ p u pars s c0 normal
-    end head.(head_normal)).
-  destruct (Classes.eq_dec ind p.(proj_ind)) as [same|bad]; [|exact None].
-  destruct k; [|exact None].
-  destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:selected; [|exact None].
-  refine (when_verified (normal_form_eqb Σ (normal_instance u) (normal_instance u')) _).
-  intro instances.
-  (* Keep the identifier rewrite inside the certificate: its equality proof
-     need not reduce for the evaluator to compute the projection. *)
-  assert (step : whred1 Σ Γ (tProj p u pars s (tConstruct ind 0 u' args)) arg).
-  { subst ind. exact (dn_proj Σ Γ p u pars s args u' arg selected instances). }
-  exact (continue_step rec Γ _ arg step).
+  exact (option_map (prepend_reduction Γ _ _ prefix)
+    (normalize_projection_endpoint rec Γ p u pars s c' head.(head_normal))).
 Defined.
 
 Definition normalize_case_other (rec : normalization_worker) Γ ci p c brs md id
@@ -391,6 +415,39 @@ Proof.
     exact (continue_step rec Γ _ _ (dn_cofix_case Σ Γ ci p ds idx args narg fn brs md id declared relevance unfolding)).
 Defined.
 
+(** Dispatch a relevant case after its scrutinee reaches weak-head form. *)
+Definition normalize_case_endpoint (rec : normalization_worker) Γ ci p c brs md id
+    (declared : declared_inductive Σ ci.(ci_ind) md id)
+    (relevance : id.(ind_relevance) = Relevant) (normal : whnf Σ Γ c) :
+    option (computed_head Γ (tCase ci p c brs)).
+Proof.
+  refine (match c as c0 return whnf Σ Γ c0 -> option (computed_head Γ (tCase ci p c0 brs)) with
+  | tConstruct ind k u args => fun normal => _
+  | c0 => fun normal => normalize_case_other rec Γ ci p c0 brs md id declared relevance normal
+  end normal).
+  destruct (Classes.eq_dec ind ci.(ci_ind)) as [same|bad]; [|exact None].
+  destruct (nth_error brs k) as [br|] eqn:selected; [|exact None].
+  destruct (Nat.eq_dec #|args| (ci.(ci_npar) + context_assumptions br.(bcontext))) as [length|bad]; [|exact None].
+  refine (when_verified (normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst))) _).
+  intro instances.
+  assert (step : whred1 Σ Γ (tCase ci p (tConstruct ind k u args) brs)
+      (iota_red ci.(ci_npar) p args br)).
+  { subst ind. exact (dn_iota Σ Γ ci k u args p brs br md id declared relevance selected length instances). }
+  exact (continue_step rec Γ _ _ step).
+Defined.
+
+(** Compare the two guard types of an irrelevant singleton case. *)
+Definition normalize_irrelevant_case_head (rec : normalization_worker) Γ ci p c brs
+    (data : irrelevant_case_data Σ Γ ci p c brs) : option (computed_head Γ (tCase ci p c brs)).
+Proof.
+  destruct (rec (task_type (ic_context data) (ic_left data) p.(psort))) as [[nl left]|]; [|exact None].
+  destruct (rec (task_type (ic_context data) (ic_right data) p.(psort))) as [[nr right]|]; [|exact None].
+  destruct (normal_form_eqb Σ nl nr) eqn:equal.
+  - exact (continue_step rec Γ _ _ (dn_iota_irrel Σ Γ ci p c brs data nl nr left right equal)).
+  - exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
+      (dn_whne_case_irrel Σ Γ ci p c brs data nl nr left right equal)))).
+Defined.
+
 Definition normalize_case_head (rec : normalization_worker) Γ ci p c brs :
     option (computed_head Γ (tCase ci p c brs)).
 Proof.
@@ -404,31 +461,14 @@ Proof.
     { refine (mapped_reduction Γ c c' head.(head_reduction) (fun x => tCase ci p x brs) _).
       intros x y step. eapply dn_step_case; eassumption. }
     refine (option_map (prepend_reduction Γ _ _ prefix) _).
-    refine (match c' as c0 return whnf Σ Γ c0 -> option (computed_head Γ (tCase ci p c0 brs)) with
-      | tConstruct ind k u args => fun normal => _
-      | c0 => fun normal => normalize_case_other rec Γ ci p c0 brs md id declared relevance normal
-      end head.(head_normal)).
-    + destruct (Classes.eq_dec ind ci.(ci_ind)) as [same|bad]; [|exact None].
-      destruct (nth_error brs k) as [br|] eqn:selected; [|exact None].
-      destruct (Nat.eq_dec #|args| (ci.(ci_npar) + context_assumptions br.(bcontext))) as [length|bad]; [|exact None].
-      refine (when_verified (normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst))) _).
-      intro instances.
-      assert (step : whred1 Σ Γ (tCase ci p (tConstruct ind k u args) brs)
-          (iota_red ci.(ci_npar) p args br)).
-      { subst ind. exact (dn_iota Σ Γ ci k u args p brs br md id declared relevance selected length instances). }
-      exact (continue_step rec Γ _ _ step).
+    exact (normalize_case_endpoint rec Γ ci p c' brs md id declared relevance head.(head_normal)).
   - destruct id.(ind_ctors) as [|cd cds] eqn:constructors.
     + destruct brs; [|exact None].
       exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
         (dn_whne_case_empty Σ Γ ci p c [] md id declared relevance constructors eq_refl)))).
     + destruct (checked_case_constraints ci p md id) as [constraints|]; [|exact None].
       destruct (checked_irrelevant_case Γ ci p c brs md id declared constraints relevance) as [data|]; [|exact None].
-      destruct (rec (task_type (ic_context data) (ic_left data) p.(psort))) as [[nl left]|]; [|exact None].
-      destruct (rec (task_type (ic_context data) (ic_right data) p.(psort))) as [[nr right]|]; [|exact None].
-      destruct (normal_form_eqb Σ nl nr) eqn:equal.
-      * exact (continue_step rec Γ _ _ (dn_iota_irrel Σ Γ ci p c brs data nl nr left right equal)).
-      * exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
-          (dn_whne_case_irrel Σ Γ ci p c brs data nl nr left right equal)))).
+      exact (normalize_irrelevant_case_head rec Γ ci p c brs data).
 Defined.
 
 Definition normalize_head (rec : normalization_worker) Γ t : option (computed_head Γ t).

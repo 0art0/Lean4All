@@ -140,6 +140,29 @@ Its wrappers cover spines, contexts, argument telescopes, branch lists and
 recursive blocks, obtaining the needed typing certificates from kernel
 typing and computational certification. The term-bound hypothesis remains;
 deriving it from `DeepNormalizationIn` is still required for global termination.
+
+[`PCUICNormalizationHeadFuel.v`](PCUICNormalizationHeadFuel.v) proves head
+fuel bounds for values, applied cofixpoints, neutral applications/projections,
+relevant cases and empty irrelevant cases. General application, projection
+and relevant case congruence propagate successful evaluation backwards using
+the child reduction's induction hypothesis. Dispatch after computing a
+subterm's head is independent of its normality and declaration certificates;
+no equality of certificate objects is assumed.
+
+`elementary_reduction_to_simple_head_fuel` derives fuel by induction through
+beta, let, local-definition, constant-unfolding, constructor iota/projection
+and cofixpoint case/projection unfolding, including application, projection
+and relevant case congruence. The permitted terminal heads need no
+endpoint-bound hypothesis.
+
+`irrelevant_case_head_fuel` combines bounds for the two guard-type queries and,
+when the guard succeeds, the reduct's head query. Shape validation reconstructs
+case data whose contexts, compared types and reduct agree with the supplied
+certificate. The negative guard requires no reduct bound. These guard-type
+bounds must come from the type part of the general induction. Fixpoint
+argument evaluation and the inferred-type recursion required to derive term
+bounds from `DeepNormalizationIn` remain to be proved.
+
 [`PCUICNormalizationTests.v`](PCUICNormalizationTests.v) exercises the evaluator
 using concrete syntax and metadata.
 
