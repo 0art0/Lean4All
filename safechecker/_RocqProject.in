@@ -14,6 +14,10 @@ theories/TemplateCaseTyping.v
 theories/TemplateRecursiveTyping.v
 theories/TemplateAnnotationSearch.v
 theories/PCUICNormalization.v
+theories/PCUICNormalizationProperties.v
+theories/PCUICNormalizationHeadProperties.v
+theories/PCUICNormalizationCompleteness.v
+theories/PCUICNormalizationFuel.v
 theories/PCUICNormalizationTests.v
 theories/TemplateAnnotationSearchTests.v
 theories/TemplateAnnotationCompleteness.v

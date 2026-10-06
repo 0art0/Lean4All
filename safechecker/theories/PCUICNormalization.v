@@ -184,10 +184,8 @@ Proof.
   destruct Δ as [|[na [b|] A s] Δ].
   - destruct args; [exact (Some (existT _ nfNil (dn_args_nil Σ Γ)))|exact None].
   - destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance)) as [rel|bad]; [|exact None].
-    destruct (rec (task_type Γ A s)) as [[nA hA]|]; [|exact None].
-    destruct (rec (task_term Γ b A nA s hA)) as [[nb hb]|]; [|exact None].
     destruct (rec (task_args Γ args (subst_telescope [b] 0 Δ))) as [[nargs tail]|]; [|exact None].
-    exact (Some (existT _ nargs (dn_args_def Σ Γ na s b A args Δ nargs nA nb rel hA hb tail))).
+    exact (Some (existT _ nargs (dn_args_def Σ Γ na s b A args Δ nargs rel tail))).
   - destruct args as [|a args]; [exact None|].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance)) as [rel|bad]; [|exact None].
     destruct (rec (task_type Γ A s)) as [[nA hA]|]; [|exact None].
@@ -310,7 +308,7 @@ Defined.
 Definition normalize_recursive_head (rec : normalization_worker) Γ t : option (computed_head Γ t).
 Proof.
   pose proof (computational_decomposition t) as decomposition.
-  destruct (decompose_app t) as [h args] eqn:parts. cbn in decomposition. rw decomposition.
+  destruct (decompose_app t) as [h args]. cbn in decomposition. rw decomposition.
   exact (match h as h0 return option (computed_head Γ (mkApps h0 args)) with
     | tFix ds idx => normalize_fix_head rec Γ ds idx args
     | tCoFix ds idx => Some (finished_head _ _ (dn_whnf_cofix_app Σ Γ ds idx args))

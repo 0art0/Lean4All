@@ -626,10 +626,9 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_args Γ args (subst_telescope [a] 0 Δ) nargs) ->
     normal_derivation (nj_args Γ (a :: args) (vass na s A :: Δ)
       (nfCons na' nargs))
-| dn_args_def Γ na s b A args Δ nargs nA nb :
+(* Definitions supply substitutions, but contribute no argument form. *)
+| dn_args_def Γ na s b A args Δ nargs :
     isSortRel s na.(binder_relevance) ->
-    normal_derivation (nj_type Γ A nA s) ->
-    normal_derivation (nj_normal Γ b nb A nA s) ->
     normal_derivation (nj_args Γ args (subst_telescope [b] 0 Δ) nargs) ->
     normal_derivation (nj_args Γ args (vdef na s b A :: Δ) nargs)
 | dn_context_nil Γ : normal_derivation (nj_context Γ [] nfNil)

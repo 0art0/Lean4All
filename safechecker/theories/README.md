@@ -94,6 +94,52 @@ as above. Its type sort is supplied by the caller.
 interface when given a bound ensuring success for each well-typed input.
 This termination bound remains an explicit hypothesis: it has not been proved
 from `DeepNormalizationIn`. The bound supplies fuel, not a normal form.
+[`PCUICNormalizationProperties.v`](PCUICNormalizationProperties.v) proves that
+increasing fuel preserves successful computations and their certificates,
+combines separate type and term bounds, and proves termination of
+argument telescopes containing only definitions. Telescope let entries are
+substituted without normalizing unused bodies or types. Successful computed
+forms agree with typing-certified forms under `DeepNormalizationIn` and
+`Property1`.
+[`PCUICNormalizationHeadProperties.v`](PCUICNormalizationHeadProperties.v)
+proves that a successful head computation retains a neutral source in its
+cache. Applications therefore use a head-computation bound directly, without
+assuming a separate successful cache lookup. This invariant needs only a
+well-formed environment.
+[`PCUICNormalizationCompleteness.v`](PCUICNormalizationCompleteness.v) proves
+that typing makes the inferred-type checks for applications, projections,
+cases and neutral results succeed under `DeepNormalizationIn`, `Property1`
+and `Property2App`. It also combines successful recursive
+computations into an application fuel bound and proves the spine checks.
+These are conditional node completeness results: the global existence of
+successful recursive computations is still needed for termination.
+[`PCUICNormalizationFuel.v`](PCUICNormalizationFuel.v) derives recursive fuel
+bounds for spines, argument telescopes, contexts, branch lists and recursive
+blocks by induction on computational certificates. Recursive tails obtain
+bounds from the induction hypothesis. Successful type and term computations
+remain explicit leaf obligations; this theorem does not derive them from
+`DeepNormalizationIn`. The combined bound preserves the exact type certificate
+passed to each term task. It also proves that normalizing a type as a term
+at its sort supplies the type task's bound at the same fuel. For SProp proof
+normalization, that bound suffices to finish the entire computation.
+Variables and opaque constants have one-step head bounds, and their neutral
+bounds require only a bound for the declaration type. For neutral terms at
+non-eta types, head and neutral bounds combine into a term bound while
+preserving the supplied type certificate. The corresponding variable and
+opaque-constant term lemmas therefore need no separate term termination
+premise. The declaration-type bounds still have to be proved.
+
+`computational_type_as_sort_term` turns a well-typed computational type
+certificate into a term-normalization certificate at its sort, preserving
+the normal form. Type certificates can also be reindexed at an equal valid
+sort. `typed_type_fuel_from_term_bounds` and its requested-sort variant then
+derive type-query bounds from term bounds.
+`certified_structural_normalization_fuel` uses this bridge to remove the
+separate type-leaf hypothesis for well-typed structural computations.
+Its wrappers cover spines, contexts, argument telescopes, branch lists and
+recursive blocks, obtaining the needed typing certificates from kernel
+typing and computational certification. The term-bound hypothesis remains;
+deriving it from `DeepNormalizationIn` is still required for global termination.
 [`PCUICNormalizationTests.v`](PCUICNormalizationTests.v) exercises the evaluator
 using concrete syntax and metadata.
 

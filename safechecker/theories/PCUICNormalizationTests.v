@@ -210,4 +210,13 @@ Example proof_erasure : computed_form 30
   Some (nfProof (nfRel 0)).
 Proof. vm_compute. reflexivity. Qed.
 
+(** Let entries have no argument form. Unused entries must be substituted
+    without evaluating their bodies or their types. *)
+Example unused_telescope_definition :
+  match run 2 (task_args [] []
+    [vdef norm_name Sort.type0 norm_omega (tRel 42)]) with
+  | Some (existT nfNil _) => True
+  | _ => False end.
+Proof. vm_compute. exact I. Qed.
+
 End Execution.

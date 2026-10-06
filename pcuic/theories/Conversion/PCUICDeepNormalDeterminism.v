@@ -663,7 +663,7 @@ Proof.
   - intros m hm. depelim hm. apply normal_form_eqb_refl.
   - intros m hm. depelim hm. cbn [normal_form_eqb].
     rw (hterm _ _ _ _ _ _ _ _ _ h2 hm2) (IHh3 _ hm3). reflexivity.
-  - intros m hm. depelim hm. exact (IHh3 _ hm3).
+  - intros m hm. depelim hm. exact (IHh _ hm).
 Qed.
 
 Lemma args_unique_of_term_unique (hterm : DeepNormalUnique) : ArgsNormalUnique.
@@ -2055,10 +2055,9 @@ Proof.
       destruct (fst IHh2 _ _ _ hm2) as [ea _].
       pose proof (IHh3 _ hm3) as es.
       cbn [normal_form_eqb]. rw ea es. reflexivity. }
-  (* [dn_args_def]: the computational rule also normalizes the definition and
-     its type, so the walk it continues with is its THIRD premise *)
+  (* Definitions continue the walk after substitution. *)
   1:{ intros m hm. depelim hm.
-      exact (IHh3 _ hm3). }
+      exact (IHh _ hm). }
   1:{ intros m hm. depelim hm.
       pose proof (IHh1 _ hm1) as ecx.
       destruct (IHh2 _ _ hm2) as [ea _].

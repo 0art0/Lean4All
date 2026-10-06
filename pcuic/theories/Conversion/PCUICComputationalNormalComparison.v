@@ -1104,7 +1104,7 @@ Proof.
   induction h; cbn [comp_args_nil_property] in *; try exact tt.
   - intros _. reflexivity.
   - intro enil. discriminate enil.
-  - exact IHh3.
+  - exact IHh.
 Qed.
 
 Lemma comp_args_nil_form {Γ Ξ n} : deep_args Σ Γ [] Ξ n -> n = nfNil.
@@ -1138,8 +1138,8 @@ Proof.
   - intros a0 rest ea hw [_ [r2 r3]]. injection ea as <- <-. depelim hw.
     exists na', nargs, A, nA, s, (subst_telescope [a] 0 Δ), h2, h3.
     exact (eq_refl, (t, (t0, (hw, (r2, r3))))).
-  - intros a rest ea hw [_ [_ r3]]. depelim hw.
-    exact (IHh3 a rest ea hw r3).
+  - intros a rest ea hw r1. depelim hw.
+    exact (IHh a rest ea hw r1).
 Qed.
 
 Lemma comp_args_cons_parts {Γ args Ξ n a rest}

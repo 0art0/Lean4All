@@ -684,7 +684,7 @@ Proof.
     - exact (IHh1 _ t).2.
     - exact (IHh2 t t0).
     - exact (IHh3 hc). }
-  1:{ intro hc. depelim hc. apply C.dn_args_def. exact (IHh3 hc). }
+  1:{ intro hc. depelim hc. apply C.dn_args_def. exact (IHh hc). }
   1:{ intro hw.
     destruct (All_local_env_tip hw) as [hw' hj].
     apply C.dn_context_assum.

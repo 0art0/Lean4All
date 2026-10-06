@@ -1670,8 +1670,7 @@ Fixpoint comp_residuals {cf : checker_flags} {Σ : global_env_ext}
   | dn_args_nil _ => unit
   | dn_args_ass _ _ _ _ _ _ _ _ _ _ _ h2 h3 h4 =>
       comp_residuals h2 × comp_residuals h3 × comp_residuals h4
-  | dn_args_def _ _ _ _ _ _ _ _ _ _ _ h2 h3 h4 =>
-      comp_residuals h2 × comp_residuals h3 × comp_residuals h4
+  | dn_args_def _ _ _ _ _ _ _ _ _ h => comp_residuals h
   | dn_context_nil _ => unit
   | dn_context_assum _ _ _ _ _ _ _ _ h2 h3 =>
       comp_residuals h2 × comp_residuals h3
