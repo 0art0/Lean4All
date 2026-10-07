@@ -1,4 +1,6 @@
 -R theories MetaRocq.Template
+-R ../utils/theories MetaRocq.Utils
+-R ../common/theories MetaRocq.Common
 
 theories/TemplateBasicAst.v
 theories/Ast.v
