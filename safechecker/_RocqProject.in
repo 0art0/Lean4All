@@ -17,6 +17,8 @@ theories/PCUICNormalization.v
 theories/PCUICNormalizationProperties.v
 theories/PCUICNormalizationHeadProperties.v
 theories/PCUICNormalizationCompleteness.v
+theories/PCUICNormalizationCertificateTypes.v
+theories/PCUICNormalizationConvergence.v
 theories/PCUICNormalizationFuel.v
 theories/PCUICNormalizationHeadFuel.v
 theories/PCUICNormalizationTypeFuel.v
@@ -25,6 +27,10 @@ theories/PCUICNormalizationNeutralFuel.v
 theories/PCUICNormalizationRecursiveFuel.v
 theories/PCUICNormalizationTotalFuel.v
 theories/PCUICNormalizationTypedValidity.v
+theories/PCUICCertifiedTypeComputation.v
+theories/PCUICCertifiedHeadComputation.v
+theories/PCUICCertifiedNormalComputation.v
+theories/PCUICCertifiedNormalizationFuel.v
 theories/PCUICNormalizationTests.v
 theories/TemplateAnnotationSearchTests.v
 theories/TemplateAnnotationCompleteness.v
