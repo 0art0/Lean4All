@@ -49,7 +49,7 @@ Proof.
 Defined.
 
 Context (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 Context (hΓ : wf_local Σ Γ).
 Let ht : typing Σ Γ (tSort s) (tSort S) := type_Sort _ _ _ hΓ hs.
 Let hAs : typing Σ Γ (tSort S) (tSort U) := type_Sort _ _ _ hΓ hS.
@@ -123,7 +123,7 @@ Proof.
 Defined.
 
 Context (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 Context (na : aname).
 Let Γ := [vass na sd (tSort s); vass na sd (tSort s)].
 Context (hΓ : wf_local Σ Γ).

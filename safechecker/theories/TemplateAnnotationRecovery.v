@@ -6,7 +6,7 @@
     fixpoints and cofixpoints.  Its result is typed at the reference type and
     convertible to the reference term; readback records cast removal and
     eta expansion. The public entry points instantiate the syntax normalizer;
-    their termination argument supplies bounds for that evaluator. *)
+    certified normalization supplies bounds for that evaluator. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping
@@ -15,6 +15,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComplete.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICNormalization
+  PCUICCertifiedNormalizationFuel
   TemplateBidirectional TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateMetadataCompleteness TemplateElaborationCompleteness
   TemplateFixpointCompleteness TemplateRecursiveIntegration.
@@ -27,15 +28,13 @@ Local Open Scope type_scope.
 Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (conversion_budget head_fuel : nat)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (terminates : normalization_termination wfΣ guards).
+  (hApp : CertifiedNeutralAppComparison Σ) (conversion_budget head_fuel : nat)
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Local Definition normalize : normalization_function (Σ := Σ) :=
-  normalization_from_termination wfΣ guards terminates.
+  normalization_from_deep_normalization wfΣ hNorm hInj hApp guards.
 
-(** The public search uses the syntax evaluator. The termination argument
-    supplies fuel bounds; it supplies no normal forms or derivations. *)
+(** The public search runs the syntax evaluator with certified fuel bounds. *)
 Definition infer_template_annotations fuel Γ (hwΓ : wf_local Σ Γ) raw :
     option (inferred_term (Σ := Σ) Γ raw) :=
   infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel

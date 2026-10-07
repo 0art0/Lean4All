@@ -1097,7 +1097,7 @@ Arguments case_branches_derivation {cf Σ Γ ci md id p brs} _.
 Section SyntaxConversion.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** An inconclusive normalization returns [None]; only a completed comparison

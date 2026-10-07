@@ -263,7 +263,7 @@ End Exposure.
 Section Checking.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 
 Definition checked_term (Γ : context) (raw : Ast.term) (A : term) : Type :=
@@ -395,7 +395,7 @@ End Telescopes.
 Section ArgumentSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -428,7 +428,7 @@ End ArgumentSearch.
 Section ApplicationSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -459,7 +459,7 @@ End ApplicationSearch.
 Section GlobalHeadSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -574,7 +574,7 @@ End GlobalHeadSearch.
 Section MetadataChecking.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 
 Definition metadata_result Γ t := { A : term & typing Σ Γ t A }.
@@ -685,7 +685,7 @@ Qed.
 Section KnownArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 Definition split_argument_certificates Γ arg args
@@ -753,7 +753,7 @@ Defined.
 Section PredicateCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 Definition certify_predicate_context Γ (hwΓ : wf_local Σ Γ) ind md id u params cache
@@ -791,7 +791,7 @@ End PredicateCertificates.
 Section BranchCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 (** Assemble a branch result type from the retained motive and declaration
@@ -897,7 +897,7 @@ Definition metadata_branch_type_checker {cf : checker_flags} {Σ : global_env_ex
 
 Definition declared_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-    (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+    (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
     (conversion_budget head_fuel : nat) Γ (hwΓ : wf_local Σ Γ) ind md id p
     (parameters : ctx_inst (typing Σ) Γ p.(pparams)
       (List.rev (subst_instance p.(puinst) md.(ind_params))))
@@ -970,7 +970,7 @@ End CaseShapeChecking.
 Section MetadataFamilies.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (validate : forall Γ, wf_local Σ Γ -> forall t, option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation sorted_at :=
@@ -1038,7 +1038,7 @@ End ParameterContext.
 Section KernelMetadataSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 (** The kernel's guard predicate is abstract. A checker must receive a decision
     procedure for that predicate, as it receives a certified normalizer. *)
@@ -1204,7 +1204,7 @@ End KernelMetadataSearch.
 Section ProjectionSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -1244,7 +1244,7 @@ End ProjectionSearch.
 Section CompoundSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -1476,7 +1476,7 @@ End CompoundSearch.
 Section TemplateSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
@@ -1573,7 +1573,7 @@ End TemplateSearch.
 Section SearchInterface.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 

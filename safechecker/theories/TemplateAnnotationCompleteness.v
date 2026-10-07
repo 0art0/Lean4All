@@ -199,7 +199,7 @@ End HeadAgreement.
 Section CheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 (** A check cannot reject an inferred term that also inhabits the expected
@@ -236,7 +236,7 @@ End CheckingCompleteness.
 Section MetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 Lemma check_metadata_inferred_complete {Γ t A s}
@@ -302,7 +302,7 @@ End MetadataCompleteness.
 Section TelescopeCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 Context (validate : forall Γ, wf_local Σ Γ -> forall t, option (metadata_result (Σ := Σ) Γ t)).
 Definition validation_available Γ t : Type :=
@@ -380,7 +380,7 @@ End TelescopeCompleteness.
 Section RecursiveMetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 Context (validate : forall Γ, wf_local Σ Γ -> forall t, option (metadata_result (Σ := Σ) Γ t)).
 
@@ -461,7 +461,7 @@ End RecursiveMetadataCompleteness.
 Section SearchCheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 

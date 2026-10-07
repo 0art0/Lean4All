@@ -7,7 +7,7 @@
 
     [normal_derivation_comparison_iff] states the equivalence for the
     computational [normal_derivation]. Besides well-formedness,
-    normalization existence, [Property1], and [Property2App], its completeness
+    normalization existence, [Property1], and [CertifiedNeutralAppComparison], its completeness
     direction uses [computational_normal_certification] to recover certified
     derivations with the same forms from the supplied typing evidence.
     [certify_computational_projection_step] certifies computational projection
@@ -34,7 +34,7 @@ Section Equivalence.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-Context (hInj : Property1 Σ) (hApp : Property2App Σ).
+Context (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 (** The certified derivations contain the typing evidence for both terms. *)
 Theorem certified_normal_comparison_iff

@@ -48,7 +48,7 @@ Record validation_settings {cf : checker_flags} (Σ : global_env_ext) := {
   validation_environment : wf Σ;
   validation_injectivity : Property1 Σ;
   validation_normalization : TypingCertificates.DeepNormalizationIn Σ;
-  validation_application : Property2App Σ;
+  validation_application : CertifiedNeutralAppComparison Σ;
   validation_normalizer : normalization_function (Σ := Σ);
   validation_conversion_budget : nat;
   validation_head_fuel : nat;

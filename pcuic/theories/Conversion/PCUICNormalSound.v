@@ -1850,7 +1850,8 @@ Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H as er esa esb enf enA enB enarg. subst.
   exists na, A, B, f, a, S, Tf.
-  refine (eq_refl, (eq_refl, (l, (_, (h2, (h3, (h4, h5))))))); eassumption.
+  refine (eq_refl, (eq_refl, (l, (_, (h2, (h3, (h4, h5))))))).
+  exact (neutral_app_function_typing l h2 h4 c).
 Qed.
 
 (** An application node's four premises, read off its typing. *)
@@ -1963,7 +1964,8 @@ Proof.
   exists u, params, c, mdecl, idecl, cdecl, pdecl, sr, nI, nfield, Tc, src.
   (* the rule also carries the instance's consistency, which this statement
      leaves out: its consumers read it off the scrutinee's typing *)
-  refine (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, (_, _))))))))); eassumption.
+  refine (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, (_, _))))))))); try eassumption.
+  eapply neutral_proj_scrutinee_typing; eassumption.
 Qed.
 
 (** A projection's field type at the two instances the two nodes record.  This

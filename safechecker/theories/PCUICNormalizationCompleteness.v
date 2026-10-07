@@ -26,7 +26,7 @@ Local Open Scope type_scope.
 Section CacheComparison.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 Lemma certified_type_normalization Γ A s :
   typing Σ Γ A (tSort s) ->
@@ -257,7 +257,7 @@ End WorkerSuccess.
 Section ApplicationCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 Lemma normalize_application_neutral_typed_success
     (worker : normalization_worker (Σ := Σ)) Γ na sa sb A B f a
@@ -362,7 +362,7 @@ End ApplicationCompleteness.
 Section SpineCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 (** A spine may start at a let-headed declaration type. Typing uniqueness
     compares that incoming type with the stored product without requiring
@@ -416,7 +416,7 @@ End SpineCompleteness.
 Section NeutralResultCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 Lemma non_eta_type_complete Γ A nA s (hA : deep_type_whnf Σ Γ A nA s) :
   (match A with tProd _ _ _ _ _ => False | _ => True end) ->
@@ -478,7 +478,7 @@ Section NeutralHeadCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 Lemma transport_option_not_none {I : Type} (P : I -> Type) x y
     (same : x = y) (input : option (P y)) :

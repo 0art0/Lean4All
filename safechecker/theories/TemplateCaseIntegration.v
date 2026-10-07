@@ -24,7 +24,7 @@ Local Open Scope type_scope.
 Section UniformBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
@@ -93,7 +93,7 @@ End UniformBranchRecovery.
 Section DeclarationBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (infer : forall (fuel : nat) Γ, wf_local Σ Γ -> forall raw, option (inferred_term (Σ := Σ) Γ raw)).
 
@@ -162,7 +162,7 @@ End DeclarationBranchRecovery.
 Section UniformDeclarationBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
@@ -256,7 +256,7 @@ End UniformDeclarationBranchRecovery.
 Section UniformCaseRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation search :=
@@ -519,7 +519,7 @@ Qed.
 Section CaseFragment.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : Property2App Σ) (normalize : normalization_function (Σ := Σ))
+  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation uniform :=

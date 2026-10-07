@@ -106,7 +106,7 @@ Proof.
   - exact hu.
 Qed.
 
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 Theorem compare_normalizations_complete {Γ t u A s s'}
     (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)

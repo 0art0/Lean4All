@@ -56,7 +56,7 @@ End ComputationalViews.
 Section FastBranches.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 (** An arbitrary backend stays unevaluated in these tests. *)
 Context (normalize : normalization_function (Σ := Σ)).
 Context {Γ : context} {A : term}.

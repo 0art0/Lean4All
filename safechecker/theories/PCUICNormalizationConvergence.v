@@ -62,7 +62,7 @@ Proof. pose proof (nf_size_pos nT). cbn [nf_size]. lia. Qed.
 Section CacheMeasures.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 (** This is a decrease for the fresh certified cache itself, rather than an
     assumption about which certificate the normalization oracle chooses. *)

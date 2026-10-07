@@ -73,7 +73,7 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
 Section Bidirectional.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ).
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 Context (normalize : normalization_function (Σ := Σ)) (conversion_budget : nat).
 
 (** Structural case constraints carry no typing evidence. *)

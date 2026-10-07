@@ -181,7 +181,7 @@ Proof.
   exact (Some (sort_conversion ht hu canonical equal)).
 Defined.
 
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ).
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 (** Retain the caller's translated terms in error reports after head reduction. *)
 Definition original_error t u (e : conversion_error) : conversion_error :=

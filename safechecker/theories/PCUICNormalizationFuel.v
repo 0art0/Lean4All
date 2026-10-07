@@ -564,7 +564,7 @@ Section NeutralTermFuel.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : Property2App Σ).
+  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 (** The type certificate already records its head. Only the term's head
     and neutral queries contribute recursive fuel at this boundary. *)

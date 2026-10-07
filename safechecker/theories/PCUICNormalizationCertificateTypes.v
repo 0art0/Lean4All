@@ -80,8 +80,8 @@ Qed.
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Normalization supplies a certified cache for every inferred neutral
-    type. Turning this cache into an evaluator bound requires the separate
-    computational-certificate bridge. *)
+    type. Computational certificate translation turns this cache into
+    an evaluator bound. *)
 Lemma certified_neutral_type_normalization Γ t n A s
     (cert : TypingCertificates.deep_neutral Σ Γ t n A s) :
   {nA : normal_form & TypingCertificates.deep_type Σ Γ A nA s}.
@@ -141,7 +141,7 @@ Proof.
     (certified_spine_input_type_sorting _ _ _ _ _ _ _ cert)).
 Defined.
 
-Context (hApp : Property2App Σ).
+Context (hApp : CertifiedNeutralAppComparison Σ).
 
 (** The cache for the inferred head type passes the comparison with the
     normalized product stored on an application or spine step. *)
@@ -187,8 +187,8 @@ Lemma certified_spine_input_cache Γ h T a args n T'
 Proof.
   depelim cert.
   destruct (certified_inferred_product_cache _ _ _ _ _ _ _ _ _ _ cert1 cert2 t t0)
-    as [nT [cache agrees]].
-  exists nT, nA, nB. split; assumption.
+    as [incomingForm [cache agrees]].
+  exists incomingForm, nA, nB. split; assumption.
 Defined.
 
 End CertificateTypes.

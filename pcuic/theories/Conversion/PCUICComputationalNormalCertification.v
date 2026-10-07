@@ -534,13 +534,16 @@ Proof.
     - exact (IHh1 _ ht).
     - exact e.
     - exact hj.
-    - exact hf.
+    - apply cumul_Sym. apply (chain_comparison_at_sort wfΣ).
+      + exact (typing_unique wfΣ Γ f _ _ hf hfT).
+      + exact (type_Prod Σ Γ na A B sA sB hj hB).
     - exact hn.
     - exact (IHh4 _ (unlift_TypUniv hj)).2.
     - exact (IHh5 _ hB).2.
     - exact (IHh6 (unlift_TypUniv hj) ha).
     - exact y.
-    - exact e1. }
+    - exact e1.
+    - exact (IHh3 _ hTf).2. }
   1:{ intros T ht.
     destruct (annotated_projection_inversion ht)
       as [md [id [cd [pd [hd [cu [hc [hlen [hip [hs [heq hr]]]]]]]]]]].
@@ -560,12 +563,15 @@ Proof.
     - exact (IHh1 _ ht).
     - exact (IHh2 _ hI).2.
     - exact (IHh3 (certification_args_typing_of_ctx_inst hwP hip)).
-    - exact hc.
+    - apply cumul_Sym. apply (chain_comparison_at_sort wfΣ).
+      + exact (typing_unique wfΣ Γ c _ _ hc hcTc).
+      + exact (IHh2 _ hI).1.
     - exact hn.
     - exact (IHh6 _ hs).2.
     - exact heq.
     - exact y.
-    - exact e0. }
+    - exact e0.
+    - exact (IHh5 _ hTc).2. }
   1:{ intros T ht.
     destruct (certification_case_parts d n ht) as [hp [hc [hs [hb [hR hcanonical]]]]].
     destruct (annotated_typing_boundary hc) as [s0 hI].
@@ -679,7 +685,10 @@ Proof.
     - exact (IHh2 _ (unlift_TypUniv hj)).2.
     - exact (IHh3 _ hB).2.
     - exact (IHh4 (unlift_TypUniv hj) ha).
-    - exact hsp. }
+    - exact hsp.
+    - eassumption.
+    - destruct (annotated_typing_boundary hh) as [s0 sortedT].
+      exact (IHh1 _ sortedT).2. }
   1:{ intro hc. depelim hc. eapply C.dn_args_ass.
     - exact (IHh1 _ t).2.
     - exact (IHh2 t t0).

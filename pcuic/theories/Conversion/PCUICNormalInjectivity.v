@@ -1,13 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
-(** Injectivity assumptions for certified normalization.
+(** Injectivity and certified comparison interfaces.
 
-    [Property1] gives constructor agreement for related weak-head normal
-    types. [Property2] compares certified forms of convertible neutrals at
-    relevant types. Their inferred types may differ.
-
-    [Property2App] restricts neutral comparison to application nodes compared
-    at a universe. Both certified type sorts must be relevant. This is the
-    injectivity assumption used by certified comparison completeness. *)
+    [Property1] states constructor agreement for weak-head normal types.
+    [Property2App] states declarative injectivity of neutral applications.
+    [CertifiedNeutralAppComparison] separately states equality of their
+    certified normal forms. The latter is a completeness contract, rather
+    than a declarative injectivity property. *)
 
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
@@ -96,11 +94,29 @@ Definition DeepNeutralInjStatement {cf : checker_flags}
 Definition Property2 {cf : checker_flags} (Σ : global_env_ext) : Type :=
   DeepNeutralInjStatement Σ.
 
+(** Declarative injectivity for neutral applications compared at a universe.
+    Both heads are ordinary neutral heads, rather than stuck fixpoint spines.
+    The inferred product on the left supplies the types of the components.
+    Arguments may inhabit SProp; conversion of proofs remains admissible. *)
+Definition NeutralAppInjStatement {cf : checker_flags}
+    (Σ : global_env_ext) : Type :=
+  forall Γ na na' sa sa' sb sb' A A' B B' f g a b r,
+    isFixApp f = false -> isFixApp g = false ->
+    whne Σ Γ (tApp na sa sb A B f a) ->
+    whne Σ Γ (tApp na' sa' sb' A' B' g b) ->
+    cumulSpec0 typing Σ Γ Conv
+      (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) (tSort r) ->
+    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
+    cumulSpec0 typing Σ Γ Conv a b A.
+
+Definition Property2App {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  NeutralAppInjStatement Σ.
+
 (** Certified comparison of neutral application nodes at a universe.
     The two inferred types may differ, and both stored type sorts must be
     relevant. The comparison includes the heads, annotations, and argument
     forms, allowing a fresh neutral function to observe normalized arguments. *)
-Definition DeepNeutralAppInjStatement {cf : checker_flags}
+Definition CertifiedNeutralAppComparisonStatement {cf : checker_flags}
     (Σ : global_env_ext) : Type :=
   forall Γ x y r n m Tx Ty sx sy,
     isApp x = true -> isApp y = true ->
@@ -111,12 +127,12 @@ Definition DeepNeutralAppInjStatement {cf : checker_flags}
     isSortRel sx Relevant -> isSortRel sy Relevant ->
     normal_form_eqb Σ n m = true.
 
-Definition Property2App {cf : checker_flags} (Σ : global_env_ext) : Type :=
-  DeepNeutralAppInjStatement Σ.
+Definition CertifiedNeutralAppComparison {cf : checker_flags} (Σ : global_env_ext) : Type :=
+  CertifiedNeutralAppComparisonStatement Σ.
 
 (** Relevant neutral injectivity supplies its application restriction. *)
-Lemma property2_application {cf : checker_flags} (Σ : global_env_ext) :
-  Property2 Σ -> Property2App Σ.
+Lemma property2_certified_application {cf : checker_flags} (Σ : global_env_ext) :
+  Property2 Σ -> CertifiedNeutralAppComparison Σ.
 Proof.
   intros hne Γ x y r n m Tx Ty sx sy _ _ hx hy hc hn hm hrx hry.
   exact (hne Γ x y (tSort r) n m Tx Ty sx sy hx hy hc hn hm hrx hry).

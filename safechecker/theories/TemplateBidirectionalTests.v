@@ -18,7 +18,7 @@ Definition recovery_context := [vass recovery_name (Sort.super Sort.type0) (tSor
 Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : Property2App Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (normalize : normalization_function (Σ := Σ)) (budget : nat).
 Context (h0 : wf_sort Σ Sort.type0).
 Local Abbreviation deriv := (annotation_derivation wfΣ hInj hNorm hApp normalize budget).

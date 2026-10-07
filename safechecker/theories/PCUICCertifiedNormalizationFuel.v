@@ -1,10 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Conditional evaluator termination from certified normalization
+(** * Evaluator termination from certified normalization
 
-    [normalization_termination_from_certified_type_computation] requires the
-    explicit [CertifiedTypeComputationAtIndex] hypothesis. The associated
-    normalization function runs the syntax evaluator with the proved fuel
-    bound. *)
+    Structural translation of certified derivations supplies the computational
+    certificates used to bound the syntax evaluator's recursive fuel. *)
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -35,9 +33,11 @@ Defined.
 
 Section CertifiedFuel.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ)
-  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (type_bridge : CertifiedTypeComputation Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+
+Local Definition type_bridge : CertifiedTypeComputation Σ :=
+  certified_type_computation wfΣ hNorm hInj hApp.
 
 Theorem certified_whnf_typed_fuel Γ t A (cert : C.whnf Σ Γ t) :
   typing Σ Γ t A -> query_fuel_bound wfΣ guards (task_head Γ t).
@@ -58,7 +58,7 @@ Proof.
     (certified_whnf_computation wfΣ hNorm hInj type_bridge _ _ _ normal endpointTyped) typed).
 Defined.
 
-(** Once the deep-type bridge is available, certified normalization bounds
+(** Certified normalization bounds
     every head query used to normalize a term whose type is not in SProp. *)
 Theorem certified_nonproof_head_termination Γ t A s :
   typing Σ Γ t A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
@@ -72,27 +72,23 @@ Proof.
 Defined.
 End CertifiedFuel.
 
-(** The full evaluator termination proof reduces to translating certified
-    types at their recorded sort. The forms are computed by the evaluator. *)
-Theorem normalization_termination_from_certified_type_computation
+(** Certified normalization supplies fuel bounds; the evaluator computes the forms. *)
+Theorem normalization_termination_from_deep_normalization
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : Property2App Σ)
-    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-    (types : CertifiedTypeComputationAtIndex Σ) : normalization_termination wfΣ guards.
+    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
+    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_termination wfΣ guards.
 Proof.
   intros Γ t A s typed sorted.
   destruct (@C.deep_type_normalization_in cf Σ hNorm Γ t A s typed sorted)
     as [nA [n cert]].
   exact (computational_normal_typed_fuel wfΣ hInj guards _ _ _ _ _ _
-    (certified_normal_computation wfΣ hNorm hInj hApp
-      (certified_type_computation_reindexing wfΣ hNorm hInj types) _ _ _ _ _ _ cert)
+    (certified_normal_computation wfΣ hNorm hInj hApp _ _ _ _ _ _ cert)
     typed sorted).
 Defined.
 
-Definition normalization_from_certified_type_computation
+Definition normalization_from_deep_normalization
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : Property2App Σ)
-    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-    (types : CertifiedTypeComputationAtIndex Σ) : normalization_function (Σ := Σ) :=
+    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
+    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_function (Σ := Σ) :=
   normalization_from_termination wfΣ guards
-    (normalization_termination_from_certified_type_computation wfΣ hNorm hInj hApp guards types).
+    (normalization_termination_from_deep_normalization wfΣ hNorm hInj hApp guards).
