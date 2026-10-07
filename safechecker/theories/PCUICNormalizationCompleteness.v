@@ -13,10 +13,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWfUni
   PCUICGlobalEnv PCUICCases PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalForms
-  PCUICNormalFormEquality.
+  PCUICNormalFormEquality PCUICNormalStructuralComplete PCUICNormalSound.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete
   PCUICComputationalNormalCertification PCUICComputationalNormalComparison
-  PCUICDeepNormalDeterminism.
+  PCUICDeepNormalDeterminism PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICNormalization
   PCUICNormalizationProperties PCUICNormalizationHeadProperties TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool.
@@ -40,22 +40,39 @@ Proof.
   exists n. exact (PCUICNormalComplete.deep_normal_sort_type wfΣ normal).
 Qed.
 
-(** The sorts of successive conversion steps may differ. Normalizing each
-    intermediate type makes comparison along the entire chain transitive. *)
+(** Structural forms compare directly from constructor injectivity. For
+    other forms, normalization of intermediate types connects conversion
+    steps whose sort indices may differ. *)
 Lemma certified_type_chain_agreement Γ A B (chain : Chain Σ Γ A B) :
   forall n m s s',
   TypingCertificates.deep_type Σ Γ A n s ->
   TypingCertificates.deep_type Σ Γ B m s' ->
   normal_form_eqb Σ n m = true.
 Proof.
-  induction chain as [A|A B C [r step] chain IH]; intros n m s s' left right.
-  - exact (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj left right).1.
-  - destruct (cumul_typing wfΣ Γ Conv A B (tSort r) step) as [_ typedB].
-    destruct (certified_type_normalization Γ B r typedB) as [middle normalizedB].
-    eapply normal_form_eqb_trans.
-    + exact (PCUICNormalComplete.type_comparison_complete_of_conversion
-        wfΣ hNorm hInj hApp step n middle s r left normalizedB).
-    + exact (IH middle m r s' normalizedB right).
+  intros n m s s' left right.
+  destruct (structural_type_formb n) eqn:leftShape.
+  - exact (structural_type_chain_comparison wfΣ hInj
+      (structural_type_formb_sound _ leftShape) chain left right).
+  - destruct (structural_type_formb m) eqn:rightShape.
+    + apply normal_form_eqb_sym.
+      eapply (structural_type_comparison_complete wfΣ hInj).
+      * exact (structural_type_formb_sound _ rightShape).
+      * exact (normal_ctx_bridge_refl
+          (typing_wf_local (TypingCertificates.deep_type_has_type Σ _ _ _ _ right))).
+      * exact right.
+      * exact left.
+      * apply cumul_Sym.
+        exact (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
+          wfΣ chain (TypingCertificates.deep_type_has_type Σ _ _ _ _ left)).
+    + clear leftShape rightShape. revert n m s s' left right.
+      induction chain as [A|A B C [r step] chain IH]; intros n m s s' left right.
+      * exact (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj left right).1.
+      * destruct (cumul_typing wfΣ Γ Conv A B (tSort r) step) as [_ typedB].
+        destruct (certified_type_normalization Γ B r typedB) as [middle normalizedB].
+        eapply normal_form_eqb_trans.
+        -- exact (PCUICNormalComplete.type_comparison_complete_of_conversion
+            wfΣ hNorm hInj hApp step n middle s r left normalizedB).
+        -- exact (IH middle m r s' normalizedB right).
 Qed.
 
 (** Inferred and cached types of the same term compare, including when

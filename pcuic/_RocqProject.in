@@ -95,6 +95,7 @@ theories/Conversion/PCUICComputationalNormalSound.v
 theories/Conversion/PCUICComputationalReductionTyping.v
 theories/Conversion/PCUICComputationalNormalComparison.v
 theories/Conversion/PCUICAlphaCase.v
+theories/Conversion/PCUICNormalStructuralComplete.v
 theories/Conversion/PCUICNormalComplete.v
 theories/Conversion/PCUICNormalAppInjectivity.v
 theories/Conversion/PCUICComputationalNormalCertification.v

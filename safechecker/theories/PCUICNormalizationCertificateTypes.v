@@ -7,7 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv
   PCUICSubstitution PCUICAnnotatedSpine PCUICCumulativitySpec PCUICAlphaAdmissible
   PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalInjectivity.
+  PCUICNormalInjectivity PCUICNormalStructuralComplete PCUICNormalSound
+  PCUICNormalFormEquality.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
 From MetaRocq.SafeChecker Require Import PCUICNormalizationCompleteness.
 Set Default Goal Selector "!".
@@ -140,6 +141,35 @@ Proof.
   exact (certified_type_normalization wfΣ hNorm Γ T _
     (certified_spine_input_type_sorting _ _ _ _ _ _ _ cert)).
 Defined.
+
+(** Structural product annotations compare with an arbitrary inferred cache
+    using constructor injectivity alone. *)
+Lemma certified_structural_product_cache_agreement Γ h T na sa sb A B nA nB nT S
+    (domain : TypingCertificates.deep_type Σ Γ A nA sa)
+    (codomain : TypingCertificates.deep_type Σ (Γ ,, vass na sa A) B nB sb)
+    (cache : TypingCertificates.deep_type Σ Γ T nT S) :
+  structural_type_form nA -> structural_type_form nB ->
+  typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
+  normal_form_eqb Σ nT (nfProd na.(binder_relevance) sa sb nA nB) = true.
+Proof.
+  intros domainShape codomainShape inferred annotated.
+  destruct (annotated_typing_boundary annotated) as [r sortedProduct].
+  destruct (inversion_tProd sortedProduct) as [binder body].
+  pose proof (type_Prod Σ Γ na A B sa sb binder body) as canonicalProduct.
+  assert (productCache : TypingCertificates.deep_type Σ Γ (tProd na sa sb A B)
+    (nfProd na.(binder_relevance) sa sb nA nB) (Sort.sort_of_product sa sb)).
+  { eapply deep_type_whnf_to_type.
+    - apply TypingCertificates.dn_whnf_prod.
+    - eapply TypingCertificates.dn_type_prod.
+      + exact canonicalProduct.
+      + apply normal_sort_eqb_refl.
+      + exact domain.
+      + exact codomain. }
+  apply normal_form_eqb_sym.
+  exact (structural_inferred_type_comparison wfΣ hInj
+    (stf_prod _ _ _ _ _ domainShape codomainShape)
+    annotated inferred productCache cache).
+Qed.
 
 Context (hApp : CertifiedNeutralAppComparison Σ).
 
