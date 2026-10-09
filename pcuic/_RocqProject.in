@@ -104,6 +104,7 @@ theories/Conversion/PCUICNormalFixCongruenceComplete.v
 theories/Conversion/PCUICNormalValueInjectivity.v
 theories/Conversion/PCUICConstructorObserver.v
 theories/Conversion/PCUICNormalComparisonSteps.v
+theories/Conversion/PCUICNormalComparisonInduction.v
 theories/Conversion/PCUICNormalCongruenceComplete.v
 theories/Conversion/PCUICNormalCaseComplete.v
 theories/Conversion/PCUICComputationalNormalCertification.v

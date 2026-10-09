@@ -713,6 +713,30 @@ and smaller-term comparison hypotheses. It needs neither a new injectivity
 hypothesis nor `CertifiedNeutralAppComparison`. The child hypotheses remain
 to be supplied by the joint certificate induction.
 
+## Joint comparison induction
+
+[PCUICNormalComparisonInduction.v](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)
+proves neutral comparison from smaller type and term comparisons.
+`certified_neutral_comparison_step` uses certificate induction to handle
+changes of assigned type at the same form size. Applications, projections,
+fixpoint spines, and all case forms use the existing component steps.
+`neutral_comparison_below_of_type_term` closes recursive neutral comparison
+by induction on normal-form size. `neutral_declarative_comparison_from_children`
+therefore needs no independent neutral-child comparison hypothesis.
+
+`joint_comparison_induction` proves the induction order at each size:
+first neutrals, then types, then terms. Its two successor proof arguments
+remain to be implemented. The type successor can use neutral comparison at
+the current size; the term successor can use both type and neutral comparison
+at that size. Both use term comparison only at smaller sizes.
+
+`neutral_universe_comparison_from_children` uses declarative head injectivity
+to obtain source agreement at a universe, then applies the neutral induction.
+`joint_steps_certified_neutral_app` derives `CertifiedNeutralAppComparison`
+when the two successor proofs are supplied. It is a conditional theorem;
+the public completeness theorem still requires the certified application
+contract until those proofs are completed. No successor proof is postulated.
+
 ## Remaining general proof
 
 `conversion_observer_head_agreement` transfers conversion through a typed
@@ -742,9 +766,9 @@ across convertible ambient contexts, and both empty and nonempty SProp cases
 are proved, but their induction hypotheses remain to be discharged.
 Full declarative injectivity supplies no-confusion between neutral and opaque
 cofixpoint sources,
-separately from `Property2App`. The remaining work is a joint certificate
-induction that supplies child completeness, handles the other neutral
-constructors, and transports certificates across converted contexts.
+separately from `Property2App`. The remaining induction work is to prove the
+type and term successor steps, including transport across converted contexts
+and value comparison outside the observer coverage.
 General constructor tags, fields, and no-confusion between constructors and
 opaque heads remain open beyond the observer coverage above: `Property1`
 concerns types, while the extended head injectivity contract covers neutrals
