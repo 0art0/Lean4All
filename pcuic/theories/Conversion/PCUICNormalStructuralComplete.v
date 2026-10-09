@@ -24,6 +24,7 @@ Inductive structural_type_form : normal_form -> Type :=
     structural_type_form nA -> structural_type_form nB ->
     structural_type_form (nfProd r sa sb nA nB)
 | stf_ind i u : structural_type_form (nfInd i (normal_instance u) nfNil).
+Derive Signature for structural_type_form.
 
 (** Recognize the fragment directly from a computed form. *)
 Fixpoint structural_type_formb (n : normal_form) : bool :=

@@ -3,6 +3,8 @@
 
     [Property1] states constructor agreement for weak-head normal types.
     [Property2App] states declarative injectivity of neutral applications.
+    [DeclarativeNeutralInjectivity] also covers the other neutral heads,
+    with no-confusion at positive result types.
     [CertifiedNeutralAppComparison] separately states equality of their
     certified normal forms. The latter is a completeness contract, rather
     than a declarative injectivity property. *)
@@ -111,6 +113,252 @@ Definition NeutralAppInjStatement {cf : checker_flags}
 
 Definition Property2App {cf : checker_flags} (Σ : global_env_ext) : Type :=
   NeutralAppInjStatement Σ.
+
+(** Positive types exclude function and record eta, and exclude proof
+    irrelevance. A universe is positive, including the universe of SProp. *)
+Inductive declarative_positive_type {cf : checker_flags}
+    (Σ : global_env_ext) (Γ : context) : term -> Type :=
+| dpt_sort s : declarative_positive_type Σ Γ (tSort s)
+| dpt_ind i u args mdecl idecl :
+    declared_inductive Σ i mdecl idecl ->
+    eta_record idecl = false ->
+    isSortRel (idecl.(ind_sort)@[u]) Relevant ->
+    declarative_positive_type Σ Γ (tInd i u args)
+| dpt_neutral A s :
+    whne Σ Γ A -> typing Σ Γ A (tSort s) ->
+    isSortRel s Relevant -> declarative_positive_type Σ Γ A.
+
+(** Source-level head agreement. Applications and projections compare their
+    neutral heads recursively; other components use declarative conversion.
+    No normalization certificate or boolean normal-form comparison occurs in
+    this relation. Applications include stuck
+    fixpoint and cofixpoint spines, whose bare heads are covered by
+    [dna_fix] and [dna_cofix]. *)
+Inductive declarative_neutral_agree {cf : checker_flags}
+    (Σ : global_env_ext) (Γ : context) : term -> term -> Type :=
+| dna_rel i : declarative_neutral_agree Σ Γ (tRel i) (tRel i)
+| dna_const c u u' :
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
+    declarative_neutral_agree Σ Γ (tConst c u) (tConst c u')
+| dna_app na na' sa sa' sb sb' A A' B B' f g a b :
+    eq_binder_annot na na' ->
+    compare_sort Σ Conv sa sa' -> compare_sort Σ Conv sb sb' ->
+    cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
+    cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ->
+    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
+    cumulSpec0 typing Σ Γ Conv a b A ->
+    declarative_neutral_agree Σ Γ f g ->
+    declarative_neutral_agree Σ Γ
+      (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b)
+| dna_case ci p p' c c' brs brs' typs indices mdecl idecl :
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
+    compare_sort Σ Conv p.(psort) p'.(psort) ->
+    cumul_predicate (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+      (compare_universe Σ Conv) Γ p p'
+      (List.rev (ind_telescope mdecl idecl p.(puinst))) p.(psort) ->
+    cumulSpec0 typing Σ Γ Conv c c'
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
+    cumul_branches (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+      Γ p brs brs' typs ->
+    declarative_neutral_agree Σ Γ (tCase ci p c brs) (tCase ci p' c' brs')
+| dna_proj p u u' args args' s s' c c' mdecl idecl cdecl pdecl :
+    declared_projection Σ p mdecl idecl cdecl pdecl ->
+    compare_sort Σ Conv s s' ->
+    cmp_universe_instance (compare_universe Σ Conv) u u' ->
+    cumul_ctx_inst (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+      Γ args args' (List.rev (subst_instance u (ind_params mdecl : context))) ->
+    cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args) ->
+    declarative_neutral_agree Σ Γ c c' ->
+    declarative_neutral_agree Σ Γ
+      (tProj p u args s c) (tProj p u' args' s' c')
+| dna_fix mfix mfix' idx :
+    cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+      (compare_sort Σ Conv) Γ mfix mfix' ->
+    declarative_neutral_agree Σ Γ (tFix mfix idx) (tFix mfix' idx)
+| dna_cofix mfix mfix' idx :
+    cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+      (compare_sort Σ Conv) Γ mfix mfix' ->
+    declarative_neutral_agree Σ Γ (tCoFix mfix idx) (tCoFix mfix' idx).
+Derive Signature for declarative_neutral_agree.
+
+(** Opaque heads include weak-head neutrals and cofixpoint spines. CoFix
+    belongs here for comparison even though it is a value in normalization. *)
+Inductive declarative_opaque_head {cf : checker_flags}
+    (Σ : global_env_ext) (Γ : context) : term -> Type :=
+| doh_neutral t : whne Σ Γ t -> declarative_opaque_head Σ Γ t
+| doh_cofix defs idx args :
+    declarative_opaque_head Σ Γ (mkApps (tCoFix defs idx) args).
+
+(** Declarative head injectivity and no-confusion at positive result types.
+    The domain includes opaque cofixpoint heads as well as neutrals. This
+    hypothesis supplies cofixpoint block and spine injectivity; it does not
+    assert any equality of computed normal forms. *)
+Definition DeclarativeNeutralInjectivity {cf : checker_flags}
+    (Σ : global_env_ext) : Type :=
+  forall Γ x y T,
+    declarative_positive_type Σ Γ T ->
+    declarative_opaque_head Σ Γ x -> declarative_opaque_head Σ Γ y ->
+    cumulSpec0 typing Σ Γ Conv x y T ->
+    declarative_neutral_agree Σ Γ x y.
+
+(** Restriction of opaque-head injectivity to computational neutrals. *)
+Lemma declarative_neutral_injectivity {cf : checker_flags}
+    {Σ} (opaqueInjective : DeclarativeNeutralInjectivity Σ) Γ x y T :
+  declarative_positive_type Σ Γ T ->
+  whne Σ Γ x -> whne Σ Γ y ->
+  cumulSpec0 typing Σ Γ Conv x y T ->
+  declarative_neutral_agree Σ Γ x y.
+Proof.
+  intros positive neutral neutral' converted.
+  exact (opaqueInjective Γ x y T positive
+    (doh_neutral Σ Γ x neutral) (doh_neutral Σ Γ y neutral') converted).
+Qed.
+
+Lemma declarative_neutral_rel_left {cf : checker_flags} {Σ Γ i y} :
+  declarative_neutral_agree Σ Γ (tRel i) y -> y = tRel i.
+Proof. intro h. dependent destruction h. reflexivity. Qed.
+
+Lemma declarative_neutral_const_left {cf : checker_flags} {Σ Γ c u y} :
+  declarative_neutral_agree Σ Γ (tConst c u) y ->
+  ∑ u', (y = tConst c u') ×
+    cmp_universe_instance (compare_universe Σ Conv) u u'.
+Proof. intro h. dependent destruction h. exists u'. split; [reflexivity|assumption]. Qed.
+
+Lemma declarative_neutral_app_left {cf : checker_flags}
+    {Σ Γ na sa sb A B f a y} :
+  declarative_neutral_agree Σ Γ (tApp na sa sb A B f a) y ->
+  ∑ na' sa' sb' A' B' g b,
+    (y = tApp na' sa' sb' A' B' g b) ×
+    eq_binder_annot na na' ×
+    compare_sort Σ Conv sa sa' × compare_sort Σ Conv sb sb' ×
+    cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ×
+    cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ×
+    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
+    cumulSpec0 typing Σ Γ Conv a b A ×
+    declarative_neutral_agree Σ Γ f g.
+Proof.
+  intro h. dependent destruction h.
+  exists na', sa', sb', A', B', g, b.
+  repeat first [assumption | reflexivity | split].
+Qed.
+
+(** Distinct neutral node constructors cannot agree. *)
+Definition declarative_neutral_head (t : term) : nat :=
+  match t with
+  | tRel _ => 1
+  | tConst _ _ => 2
+  | tApp _ _ _ _ _ _ _ => 3
+  | tCase _ _ _ _ => 4
+  | tProj _ _ _ _ _ => 5
+  | tFix _ _ => 6
+  | tCoFix _ _ => 7
+  | _ => 0
+  end.
+
+Lemma declarative_neutral_head_agreement {cf : checker_flags} {Σ Γ x y} :
+  declarative_neutral_agree Σ Γ x y ->
+  declarative_neutral_head x = declarative_neutral_head y.
+Proof. intro h. destruct h; reflexivity. Qed.
+
+(** Recursive application head agreement also distinguishes ordinary
+    applications from stuck fixpoint spines. *)
+Lemma declarative_neutral_fix_head_agreement {cf : checker_flags} {Σ Γ x y} :
+  declarative_neutral_agree Σ Γ x y -> isFixApp x = isFixApp y.
+Proof.
+  intro h. induction h; try reflexivity.
+  unfold isFixApp, head, decompose_app in *.
+  cbn [decompose_app_rec]. rewrite !fst_decompose_app_rec. exact IHh.
+Qed.
+
+Lemma declarative_neutral_proj_left {cf : checker_flags}
+    {Σ Γ p u args s c y} :
+  declarative_neutral_agree Σ Γ (tProj p u args s c) y ->
+  ∑ u' args' s' c' mdecl idecl cdecl pdecl,
+    (y = tProj p u' args' s' c') ×
+    declared_projection Σ p mdecl idecl cdecl pdecl ×
+    compare_sort Σ Conv s s' ×
+    cmp_universe_instance (compare_universe Σ Conv) u u' ×
+    cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      Γ args args' (List.rev (subst_instance u (ind_params mdecl : context))) ×
+    cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args).
+Proof.
+  intro h. dependent destruction h.
+  exists u', args', s', c', mdecl, idecl, cdecl, pdecl.
+  repeat first [assumption | reflexivity | split].
+Qed.
+
+(** Projection head agreement recurses through the neutral scrutinee,
+    including when its record type admits eta expansion. *)
+Lemma declarative_neutral_proj_head_agreement {cf : checker_flags}
+    {Σ Γ p u u' args args' s s' c c'} :
+  declarative_neutral_agree Σ Γ
+    (tProj p u args s c) (tProj p u' args' s' c') ->
+  declarative_neutral_agree Σ Γ c c'.
+Proof. intro agreement. dependent destruction agreement. assumption. Qed.
+
+Lemma declarative_neutral_case_left {cf : checker_flags}
+    {Σ Γ ci p c brs y} :
+  declarative_neutral_agree Σ Γ (tCase ci p c brs) y ->
+  ∑ p' c' brs' typs indices mdecl idecl,
+    (y = tCase ci p' c' brs') ×
+    declared_inductive Σ ci.(ci_ind) mdecl idecl ×
+    compare_sort Σ Conv p.(psort) p'.(psort) ×
+    cumul_predicate (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      (compare_universe Σ Conv) Γ p p'
+      (List.rev (ind_telescope mdecl idecl p.(puinst))) p.(psort) ×
+    cumulSpec0 typing Σ Γ Conv c c'
+      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ×
+    cumul_branches (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      Γ p brs brs' typs.
+Proof.
+  intro h. dependent destruction h.
+  exists p', c', brs', typs, indices, mdecl, idecl.
+  repeat first [assumption | reflexivity | split].
+Qed.
+
+Lemma declarative_neutral_fix_left {cf : checker_flags} {Σ Γ mfix idx y} :
+  declarative_neutral_agree Σ Γ (tFix mfix idx) y ->
+  ∑ mfix', (y = tFix mfix' idx) ×
+    cumul_mfixpoint (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      (compare_sort Σ Conv) Γ mfix mfix'.
+Proof.
+  intro h. dependent destruction h.
+  exists mfix'. split; [reflexivity|assumption].
+Qed.
+
+(** Cofixpoint agreement fixes the selected definition and compares the
+    recursive block in the left context. *)
+Lemma declarative_neutral_cofix_left {cf : checker_flags} {Σ Γ mfix idx y} :
+  declarative_neutral_agree Σ Γ (tCoFix mfix idx) y ->
+  ∑ mfix', (y = tCoFix mfix' idx) ×
+    cumul_mfixpoint (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      (compare_sort Σ Conv) Γ mfix mfix'.
+Proof.
+  intro h. dependent destruction h.
+  exists mfix'. split; [reflexivity|assumption].
+Qed.
+
+Lemma declarative_neutral_injectivity_no_confusion {cf : checker_flags}
+    {Σ Γ x y T} (injective : DeclarativeNeutralInjectivity Σ) :
+  declarative_positive_type Σ Γ T ->
+  whne Σ Γ x -> whne Σ Γ y ->
+  cumulSpec0 typing Σ Γ Conv x y T ->
+  declarative_neutral_head x = declarative_neutral_head y.
+Proof.
+  intros positive neutral neutral' converted.
+  exact (declarative_neutral_head_agreement
+    (declarative_neutral_injectivity injective Γ x y T positive neutral neutral' converted)).
+Qed.
+
+Lemma declarative_neutral_injectivity_application {cf : checker_flags} Σ :
+  DeclarativeNeutralInjectivity Σ -> Property2App Σ.
+Proof.
+  intros injective Γ na na' sa sa' sb sb' A A' B B' f g a b r
+    ordinary ordinary' neutral neutral' converted.
+  pose proof (declarative_neutral_injectivity injective Γ _ _ (tSort r) (dpt_sort Σ Γ r)
+    neutral neutral' converted) as agreement.
+  dependent destruction agreement. split; assumption.
+Qed.
 
 (** Certified comparison of neutral application nodes at a universe.
     The two inferred types may differ, and both stored type sorts must be

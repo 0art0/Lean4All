@@ -25,20 +25,20 @@ component comparisons needed by the enclosing normalization rules.
 
 [PCUICNormalComplete.v](pcuic/theories/Conversion/PCUICNormalComplete.v)
 proves `deep_normal_comparison_complete` under `wf Σ`,
-`DeepNormalizationIn Σ`, `Property1 Σ`, and `Property2App Σ`.
+`DeepNormalizationIn Σ`, `Property1 Σ`, and `CertifiedNeutralAppComparison Σ`.
 
 Given declarative conversion and two certified normalizations at a common
 assigned type, their forms compare equal. `comparison_complete_observe` also
 allows distinct convertible assigned types.
 
 The observer extends the context by a fresh neutral function of type
-`A -> SProp`. The same function is retyped to `B -> SProp` for a normalization
+`A -> Type₀`. The same function is retyped to `B -> Type₀` for a normalization
 at `B`. Certified renaming weakens the supplied derivations, application
-congruence compares the sources, and `Property2App` compares their neutral
-application forms. The argument comparison is reflected into the original
+congruence compares the sources, and `CertifiedNeutralAppComparison` compares
+their neutral application forms. The argument comparison is reflected into the original
 context by `rename_nf_eqb`.
 
-The observer's result type has sort `Sort.super sSProp`, which is relevant.
+The observer's result type has sort `Sort.super Sort.type0`, which is relevant.
 The observed arguments may be proofs, whose deep forms use proof erasure.
 
 ## Relevance and injectivity
@@ -48,16 +48,22 @@ defines the foundational comparison contracts:
 
 - `Property1`: constructor agreement for related sorted weak-head normal types.
 - `Property2`: certified form comparison for convertible neutrals at relevant types.
-- `Property2App`: the application restriction of neutral comparison at a universe.
+- `Property2App`: declarative conversion of ordinary neutral application heads
+  and arguments at a universe.
+- `DeclarativeNeutralInjectivity`: source head agreement between neutrals and
+  opaque cofixpoint spines at positive result types.
+- `CertifiedNeutralAppComparison`: certified comparison of neutral
+  applications at a universe.
 
-Both neutral contracts use `isSortRel sx Relevant` and
+The certified neutral contracts use `isSortRel sx Relevant` and
 `isSortRel sy Relevant`, read from the certified type sorts. This restricts
-raw neutral comparison to relevant results. `property2_application`
-specializes the general contract to the application contract.
+raw neutral comparison to relevant results. The declarative properties
+mention neither deep certificates nor normal-form comparison.
 
 Normalization existence, type-constructor agreement, and certified application
 comparison remain assumptions. The public completeness theorem uses
-`Property2App`.
+`CertifiedNeutralAppComparison`. Removing this assumption using the
+declarative properties is still unfinished.
 
 ## Consequences
 

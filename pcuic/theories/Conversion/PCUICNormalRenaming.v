@@ -396,6 +396,67 @@ Proof.
     all: reflexivity.
 Qed.
 
+(** Identity renaming preserves forms, including context and recursive
+    block annotations with their own binder depths. *)
+Lemma rename_nf_identity_gen k :
+  forall n, nf_size n < k -> forall f, (forall i, f i = i) ->
+  rename_nf f n = n × rename_nf_ctx f n = n ×
+    (forall j, rename_nf_mfix j f n = n).
+Proof.
+  induction k as [|k IH]; intros n hn f hf; [cbn in hn; lia|].
+  assert (hfs : forall j i, shiftn j f i = i).
+  { intros j i. unfold shiftn. destruct (Nat.ltb_spec i j); [reflexivity|].
+    rw hf. lia. }
+  assert (main : rename_nf f n = n).
+  { destruct n; rw ?rename_nf_case ?rename_nf_fix ?rename_nf_cofix ?rename_nf_branch;
+      cbn [rename_nf].
+    all: cbn [nf_size] in hn.
+    all: try rw hf.
+    all: repeat match goal with
+      | |- context [rename_nf ?g ?x] =>
+          rw (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g ltac:(auto)))
+      | |- context [rename_nf_ctx ?g ?x] =>
+          rw (fst (snd (IH x ltac:(cbn [nf_size] in hn |- *; lia) g ltac:(auto))))
+      | |- context [rename_nf_mfix ?j ?g ?x] =>
+          rw (snd (snd (IH x ltac:(cbn [nf_size] in hn |- *; lia) g ltac:(auto))) j)
+      end.
+    all: reflexivity. }
+  split; [exact main|split].
+  - destruct n; try exact main.
+    rw rename_nf_ctx_cons. f_equal.
+    + pose proof (nf_size_pos n2).
+      destruct n1; cbn [rename_nf_decl];
+        try (exact (fst (IH _ ltac:(cbn [nf_size] in hn |- *; lia) f hf))).
+      all: cbn [nf_size] in hn.
+      all: repeat match goal with
+        | |- context [rename_nf ?g ?x] =>
+            rw (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g ltac:(auto)))
+        end.
+      all: reflexivity.
+    + exact (fst (snd (IH n2 ltac:(cbn [nf_size] in hn |- *; lia) f hf))).
+  - intro j. destruct n; try exact main.
+    rw rename_nf_mfix_cons. f_equal.
+    + pose proof (nf_size_pos n2).
+      destruct n1; cbn [rename_nf_def];
+        try (exact (fst (IH _ ltac:(cbn [nf_size] in hn |- *; lia) f hf))).
+      all: cbn [nf_size] in hn.
+      all: repeat match goal with
+        | |- context [rename_nf ?g ?x] =>
+            rw (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g ltac:(auto)))
+        end.
+      all: reflexivity.
+    + exact (snd (snd (IH n2 ltac:(cbn [nf_size] in hn |- *; lia) f hf)) j).
+Qed.
+
+Lemma rename_nf_id n : rename_nf ren_id n = n.
+Proof. exact (fst (rename_nf_identity_gen (S (nf_size n)) n ltac:(lia) ren_id ltac:(reflexivity))). Qed.
+
+Lemma rename_nf_ctx_id n : rename_nf_ctx ren_id n = n.
+Proof. exact (fst (snd (rename_nf_identity_gen (S (nf_size n)) n ltac:(lia) ren_id ltac:(reflexivity)))). Qed.
+
+Lemma rename_nf_mfix_id j n : rename_nf_mfix j ren_id n = n.
+Proof. exact (snd (snd (rename_nf_identity_gen (S (nf_size n)) n ltac:(lia) ren_id ltac:(reflexivity))) j). Qed.
+
 (** Comparison of normal forms is invariant under an injective renaming.  The
     injectivity is what keeps [nfRel] apart: a renaming that merged two
     variables would identify two forms the comparator distinguishes. *)

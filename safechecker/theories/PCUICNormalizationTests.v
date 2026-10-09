@@ -111,12 +111,13 @@ Example head_projection : computed_head_view 10 []
     (tProj norm_projection [] [] Sort.type0 (tConstruct norm_pair 0 [] [norm_true])) = Some norm_true.
 Proof. vm_compute. reflexivity. Qed.
 
-Example head_cofix_iota : computed_head_view 15 []
+(** Case analysis cannot unfold a cofixpoint scrutinee. *)
+Example head_cofix_case_rejected : computed_head_view 15 []
     (tCase {| ci_ind := norm_stream; ci_npar := 0; ci_relevance := Relevant |}
       {| puinst := []; pparams := []; pindices := [];
          pcontext := [vass norm_name Sort.type0 norm_S]; preturn := norm_B; psort := Sort.type0 |}
       (tCoFix norm_cofix 0)
-      [{| bcontext := [vass norm_name Sort.type0 norm_S]; bbody := norm_true |}]) = Some norm_true.
+      [{| bcontext := [vass norm_name Sort.type0 norm_S]; bbody := norm_true |}]) = None.
 Proof. vm_compute. reflexivity. Qed.
 
 Example head_cofix_projection : computed_head_view 15 []

@@ -411,9 +411,9 @@ Proof.
   all: intros v hv.
   (* the two fixpoint rules read their reduct off the SECOND derivation and
      need no inversion at all *)
-  10:{ symmetry.
+  9:{ symmetry.
        exact (snd (normal_derivation_step_fix _ hv _ _ _ _ _ eq_refl e) e0). }
-  10:{ symmetry.
+  9:{ symmetry.
        exact (normal_derivation_step_fix_arg _ hv _ _ _ _ _ _ _ _
                 eq_refl e e0 h (fun w hw => eq_sym (IHh w hw))). }
   all: depelim hv.

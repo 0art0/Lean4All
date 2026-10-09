@@ -84,8 +84,7 @@ Fixpoint elementary_reduction_certificate {cf : checker_flags} {Σ : global_env_
   | dn_iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
   | dn_fix _ _ _ _ _ _ _ _ _ _ _
   | dn_proj _ _ _ _ _ _ _ _ _ _
-  | dn_cofix_proj _ _ _ _ _ _ _ _ _ _ _
-  | dn_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
+  | dn_cofix_proj _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_fix_arg _ _ _ _ _ _ _ _ _ _ _ _ inner
   | dn_step_app _ _ _ _ _ _ _ _ _ inner
   | dn_step_proj _ _ _ _ _ _ _ inner
@@ -225,34 +224,7 @@ Proof.
   - intro success.
     destruct (neutral_head_complete Γ c normal' neutral) as [witness present].
     rw present. discriminate.
-  - destruct (neutral_head Γ c normal'); [intro success; discriminate|].
-    lazymatch goal with |- ?F ?witness <> None -> ?G ?witness' <> None =>
-      let abstracted := eval pattern (decompose_app c) at 1 in F in
-      let abstracted' := eval pattern (decompose_app c) at 1 in G in
-      lazymatch abstracted with ?fn ?input =>
-        lazymatch abstracted' with ?fn' ?input' =>
-          apply inspect_not_none with (next := fn) (next' := fn');
-          intros [head args] evidence
-        end
-      end
-    end.
-    cbn beta iota zeta.
-    apply (transport_not_none_transfer (fun c => computed_head Γ (tCase ci p c brs))).
-    destruct head; try exact (fun success => success).
-    lazymatch goal with |- ?F ?witness <> None -> ?G ?witness' <> None =>
-      lazymatch type of witness with @eq _ ?input _ =>
-        let abstracted := eval pattern input at 1 in F in
-        let abstracted' := eval pattern input at 1 in G in
-        lazymatch abstracted with ?fn ?arg =>
-          lazymatch abstracted' with ?fn' ?arg' =>
-            apply inspect_not_none with (next := fn) (next' := fn');
-            intros observed evidence'; destruct observed as [[narg body]|]
-          end
-        end
-      end
-    end.
-    + cbn beta iota zeta. apply continue_step_certificate.
-    + exact (fun success => success).
+  - intro success. exfalso. exact (success eq_refl).
 Qed.
 
 Lemma case_endpoint_certificates {cf : checker_flags} {Σ : global_env_ext}
@@ -1640,84 +1612,6 @@ Proof.
   rw success'. discriminate.
 Defined.
 
-Lemma cofix_case_other_success (worker : normalization_worker (Σ := Σ))
-    Γ ci p ds idx args narg fn brs md id declared relevance
-    (normal : whnf Σ Γ (mkApps (tCoFix ds idx) args)) :
-  unfold_cofix ds idx = Some (narg, fn) ->
-  worker (task_head Γ (tCase ci p (mkApps fn args) brs)) <> None ->
-  normalize_case_other worker Γ ci p (mkApps (tCoFix ds idx) args) brs
-    md id declared relevance normal <> None.
-Proof.
-  intros unfolding bound. unfold normalize_case_other.
-  destruct (neutral_head Γ (mkApps (tCoFix ds idx) args) normal) as [neutral|];
-    [exfalso; exact (PCUICDeepNormalDeterminism.whne_not_mkApps_cofix Γ ds idx args neutral)|].
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (decompose_app (mkApps (tCoFix ds idx) args)) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := (tCoFix ds idx, args));
-      [apply decompose_app_mkApps; reflexivity|intro evidence]
-    end
-  end.
-  cbn beta iota zeta.
-  apply (transport_option_not_none (fun c => computed_head Γ (tCase ci p c brs))).
-  lazymatch goal with |- ?F ?witness <> None =>
-    let abstracted := eval pattern (unfold_cofix ds idx) at 1 in F in
-    lazymatch abstracted with ?fn0 ?input0 =>
-      eapply observed_not_none with (next := fn0) (observed := Some (narg, fn));
-      [exact unfolding|intro evidence']
-    end
-  end.
-  cbn beta iota zeta. unfold continue_step.
-  destruct (worker (task_head Γ (tCase ci p (mkApps fn args) brs)));
-    [discriminate|exfalso; exact (bound eq_refl)].
-Qed.
-
-Lemma cofix_case_endpoint_other (worker : normalization_worker (Σ := Σ))
-    Γ ci p ds idx args brs md id declared relevance
-    (normal : whnf Σ Γ (mkApps (tCoFix ds idx) args)) :
-  normalize_case_endpoint worker Γ ci p (mkApps (tCoFix ds idx) args) brs
-    md id declared relevance normal =
-  normalize_case_other worker Γ ci p (mkApps (tCoFix ds idx) args) brs
-    md id declared relevance normal.
-Proof.
-  remember (mkApps (tCoFix ds idx) args) as c eqn:same.
-  destruct c; try reflexivity.
-  exfalso. apply (f_equal PCUICAstUtils.head) in same.
-  rw head_mkApps in same. discriminate same.
-Qed.
-
-Lemma cofix_case_head_fuel Γ ci p ds idx args narg fn brs md id :
-  declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  unfold_cofix ds idx = Some (narg, fn) ->
-  query_fuel_bound wfΣ guards (task_head Γ (tCase ci p (mkApps fn args) brs)) ->
-  query_fuel_bound wfΣ guards (task_head Γ (tCase ci p (mkApps (tCoFix ds idx) args) brs)).
-Proof.
-  intros declared relevance unfolding [fuel [result success]].
-  destruct (cofix_head_fuel Γ ds idx args) as [cfuel [head csuccess]].
-  pose (later := Nat.max fuel cfuel).
-  assert (csuccess' : run_normalization wfΣ guards later
-      (task_head Γ (mkApps (tCoFix ds idx) args)) = Some head).
-  { exact (run_normalization_extends wfΣ guards cfuel later
-      (Nat.le_max_r _ _) _ _ csuccess). }
-  assert (success' : run_normalization wfΣ guards later
-      (task_head Γ (tCase ci p (mkApps fn args) brs)) = Some result).
-  { exact (run_normalization_extends wfΣ guards fuel later
-      (Nat.le_max_l _ _) _ _ success). }
-  assert (endpoint : head.(head_term) = mkApps (tCoFix ds idx) args).
-  { eapply run_normalization_head_endpoint;
-      [apply dn_red_refl|apply dn_whnf_cofix_app|exact csuccess]. }
-  apply (query_fuel_bound_of_success wfΣ guards _ (S later)).
-  change (normalize_head (run_normalization wfΣ guards later) Γ
-    (tCase ci p (mkApps (tCoFix ds idx) args) brs) <> None).
-  unfold normalize_head. cbn [direct_head_step].
-  eapply relevant_case_head_success; [exact declared|exact relevance|exact csuccess'|].
-  intros declared' relevance'. destruct head as [v reduction normal cache].
-  cbn [head_term head_reduction head_normal head_source_neutral] in endpoint |- *. subst v.
-  rw cofix_case_endpoint_other.
-  eapply cofix_case_other_success; [exact unfolding|].
-  rw success'. discriminate.
-Defined.
-
 (** An irrelevant case with no constructors and no branches never inspects
     its scrutinee or requests any recursive normalization. *)
 Lemma empty_irrelevant_case_head_fuel Γ ci p c brs md id :
@@ -2323,7 +2217,6 @@ Proof.
     exact (rel_definition_head_fuel Γ i decl body lookup defined).
   - intro direct. exact (delta_head_fuel Γ c u decl body d e).
   - intro direct. exact (iota_head_fuel Γ ci k u args p brs br mdecl idecl d e e0 e1 e2).
-  - intro direct. exact (cofix_case_head_fuel Γ ci p mfix idx args narg fn brs mdecl idecl d e e0).
   - intro direct. exact (cofix_projection_head_fuel Γ p u pars s mfix idx args narg fn e).
   - intro direct. exact (constructor_projection_head_fuel Γ p u pars s u' args arg e e0).
   - intro direct. exact (fix_contraction_head_fuel Γ mfix idx args narg fn a e e0 e1 e2).
@@ -2403,7 +2296,6 @@ Proof.
   - exact (iota_head_fuel Γ ci k u args p brs br mdecl idecl d e e0 e1 e2).
   - exact (iota_irrelevant_head_fuel Γ ci p c brs d nl nr cert1 cert2 e
       (type_bounds _ _ _ _ cert1) (type_bounds _ _ _ _ cert2)).
-  - exact (cofix_case_head_fuel Γ ci p mfix idx args narg fn brs mdecl idecl d e e0).
   - exact (cofix_projection_head_fuel Γ p u pars s mfix idx args narg fn e).
   - exact (constructor_projection_head_fuel Γ p u pars s u' args arg e e0).
   - exact (fix_contraction_head_fuel Γ mfix idx args narg fn a e e0 e1 e2).

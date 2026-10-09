@@ -1176,16 +1176,8 @@ Inductive cumulSpec0 {cf : checker_flags}
     is_relevant typing Σ Γ Targ ->
     Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args ≤s[pb] mkApps fn args : T
 
-(* CoFix-case unfolding has NO rule, because no well-typed redex exists for
-   it to relate.  A case node's scrutinee family may not be CoFinite, by
-   [case_side_conditions], while [wf_cofixpoint] forces a cofixpoint's
-   declared arity to conclude in one that is CoFinite, and the two families
-   are identified by walking the application spine:
-   [Conversion/PCUICComputationalNormalSound.cofix_case_scrutinee_absurd]
-   carries out that walk, from a well-formed environment and [Property1]
-   alone, no normalization.  The step a weak head machine takes at such a node,
-   [dn_cofix_case], is therefore sound by vacuity and asks for no
-   specification counterpart.  See [TO_REVIEW.md]. *)
+(* Case analysis forbids CoFinite scrutinees, while cofixpoints return
+   CoFinite families. Thus there is no cofix-case reduction rule. *)
 
 (** CoFix-proj unfolding *)
 (* The projection node's own annotations are untouched by the unfolding: the

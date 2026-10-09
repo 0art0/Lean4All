@@ -398,6 +398,9 @@ Proof.
     (normalize_projection_endpoint rec Γ p u pars s c' head.(head_normal))).
 Defined.
 
+(** Relevant cases on a nonconstructor weak-head scrutinee are stuck only
+    when the scrutinee is neutral. CoFix scrutinees cannot be well typed:
+    case analysis forbids CoFinite families. *)
 Definition normalize_case_other (rec : normalization_worker) Γ ci p c brs md id
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (relevance : id.(ind_relevance) = Relevant)
@@ -406,13 +409,7 @@ Proof.
   destruct (neutral_head Γ c normal) as [neutral|].
   - exact (Some (finished_head _ _ (dn_whnf_ne Σ _ _
       (dn_whne_case Σ Γ ci p c brs md id declared relevance neutral)))).
-  - pose proof (computational_decomposition c) as decomposition.
-    destruct (decompose_app c) as [h args]. cbn in decomposition. rw decomposition.
-    refine (match h as h0 return option (computed_head Γ (tCase ci p (mkApps h0 args) brs)) with
-      | tCoFix ds idx => _
-      | _ => None end).
-    destruct (unfold_cofix ds idx) as [[narg fn]|] eqn:unfolding; [|exact None].
-    exact (continue_step rec Γ _ _ (dn_cofix_case Σ Γ ci p ds idx args narg fn brs md id declared relevance unfolding)).
+  - exact None.
 Defined.
 
 (** Dispatch a relevant case after its scrutinee reaches weak-head form. *)

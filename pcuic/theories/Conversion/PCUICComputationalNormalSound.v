@@ -1529,19 +1529,6 @@ Fixpoint elementary_reduction {cf : checker_flags} {Σ : global_env_ext}
       forall T, typing Σ Γ (tCase ci p c brs) T ->
         cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d)
           (tSort p.(psort))
-  (* Cofix under a case needs nothing either, but for a different reason: its
-     redex is never well typed.  A [case_type] reads the scrutinee as the last
-     argument of the motive's spine, so for a motive that depends on it the
-     reduct's result type is convertible to the redex's only through a
-     conversion between the two SCRUTINEES, and nothing relates a cofixpoint
-     application with its unfolding outside an eliminator.  What does hold is
-     that no such redex exists, by [cofix_case_scrutinee_absurd]: the eliminator
-     demands a scrutinee family that is not CoFinite and the cofixpoint's
-     declared arity concludes in one that is.  The rule is therefore vacuous
-     here, and it is kept because it is the step a weak head machine takes and
-     because it would become live again if a case on a coinductive were ever
-     allowed. *)
-  | dn_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
   (* Cofix under a projection needs nothing: the record's own projections
      justify the change of scrutinee field by field, which is
      [cofix_projection_reduct_typing]. *)
@@ -1587,7 +1574,6 @@ Fixpoint comp_residuals {cf : checker_flags} {Σ : global_env_ext}
         cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d)
           (tSort p.(psort)))
       × comp_residuals hL × comp_residuals hR
-  | dn_cofix_case _ _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_cofix_proj _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_proj Γ p u pars s args u' arg _ _ =>
       forall T,
@@ -1720,8 +1706,6 @@ Proof.
   - intros hguard Ty ht.
     eapply (irrelevant_iota_step_comparison_sound wfΣ);
       [exact (hguard Ty ht)|exact ht].
-  - intros _ Ty ht. exfalso.
-    exact (cofix_case_scrutinee_absurd wfΣ hInj ht).
   - intros _ Ty ht.
     match goal with eu : unfold_cofix _ _ = Some _ |- _ =>
       eapply cumul_cofix_proj;

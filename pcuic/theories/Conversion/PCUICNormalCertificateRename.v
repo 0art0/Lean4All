@@ -737,23 +737,7 @@ Proof.
   - rw !lift0_rename -hbody rename_compose. apply rename_ext. intro x. reflexivity.
 Qed.
 
-(** Cofix unfolding, under a case and under a projection.  The node's spine is
-    renamed argument by argument and the unfolding commutes with the renaming. *)
-Lemma ren_cofix_case {ci p mfix idx args narg fn brs T md id} :
-  declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T ->
-  typing Σ Γ (tCase ci p (mkApps fn args) brs) T ->
-  unfold_cofix mfix idx = Some (narg, fn) ->
-  certified_derivation Σ
-    (nj_step Δ (rename g (tCase ci p (mkApps (tCoFix mfix idx) args) brs))
-               (rename g (tCase ci p (mkApps fn args) brs))).
-Proof.
-  intros hd hrel ht ht' he. cbn [rename]. rw !rename_mkApps. cbn [rename].
-  eapply dn_cofix_case; [exact hd|exact hrel| | |eapply rename_unfold_cofix; exact he].
-  - pose proof (h := nren_typing hr ht). cbn in h. rw rename_mkApps in h. exact h.
-  - pose proof (h := nren_typing hr ht'). cbn in h. rw rename_mkApps in h. exact h.
-Qed.
-
+(** Cofix unfolding under a projection commutes with renaming. *)
 Lemma ren_cofix_proj {pr u pars s mfix idx args narg fn T} :
   typing Σ Γ (tProj pr u pars s (mkApps (tCoFix mfix idx) args)) T ->
   typing Σ Γ (tProj pr u pars s (mkApps fn args)) T ->
@@ -2160,7 +2144,6 @@ Definition nj_rename_goal (Δ : context) (f : nat -> nat)
 Create HintDb certrename.
 #[local] Hint Resolve ren_delta
   ren_rel
-  ren_cofix_case
   ren_cofix_proj
   ren_whne_case
   ren_whne_case_empty
@@ -2233,7 +2216,6 @@ Proof.
   all: try solve [eapply (ren_delta hr); eauto 6 with certnren].
   all: try solve [eapply (ren_iota hr); eauto 6 with certnren].
   all: try solve [eapply (ren_iota_irrel hr); eauto 6 with certnren].
-  all: try solve [eapply (ren_cofix_case hr); eauto 6 with certnren].
   all: try solve [eapply (ren_cofix_proj hr); eauto 6 with certnren].
   all: try solve [eapply (ren_proj hr); eauto 6 with certnren].
   all: try solve [eapply (ren_fix hr); eauto 6 with certnren].

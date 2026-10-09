@@ -244,7 +244,6 @@ Proof.
   - exact (iota_head_fuel wfΣ guards Γ ci k u args p brs br mdecl idecl d e e0 e1 e2).
   - exact (iota_irrelevant_head_fuel wfΣ guards Γ ci p c brs d nl nr cert1 cert2 e
       IHcert1 IHcert2).
-  - exact (cofix_case_head_fuel wfΣ guards Γ ci p mfix idx args narg fn brs mdecl idecl d e e0).
   - exact (cofix_projection_head_fuel wfΣ guards Γ p u pars s mfix idx args narg fn e).
   - exact (constructor_projection_head_fuel wfΣ guards Γ p u pars s u' args arg e e0).
   - exact (fix_contraction_head_fuel wfΣ guards Γ mfix idx args narg fn a e e0 e1 e2).

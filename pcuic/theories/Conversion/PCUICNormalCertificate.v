@@ -178,15 +178,6 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
     normal_form_eqb Σ nl nr = true ->
     certified_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
-| dn_cofix_case Γ ci p mfix idx args narg fn brs T mdecl idecl :
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    idecl.(ind_relevance) = Relevant ->
-    typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T ->
-    typing Σ Γ (tCase ci p (mkApps fn args) brs) T ->
-    unfold_cofix mfix idx = Some (narg, fn) ->
-    certified_derivation (nj_step Γ
-      (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
-      (tCase ci p (mkApps fn args) brs))
 | dn_cofix_proj Γ p u pars s mfix idx args narg fn T :
     typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
     typing Σ Γ (tProj p u pars s (mkApps fn args)) T ->

@@ -96,9 +96,6 @@ Proof.
     pose proof (certification_case_data_typing_from_source wfΣ d ht) as hdty.
     destruct hdty as [scrutinee [irrelevant [caseTyped [ctxWF [leftTyped rightTyped]]]]].
     finish_validity.
-  - (* dn_cofix_case *)
-    intros.
-    finish_validity.
   - (* dn_cofix_proj *)
     intros T ht.
     finish_validity.

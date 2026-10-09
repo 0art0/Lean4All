@@ -208,7 +208,6 @@ Proof.
   - exact (iota_irrelevant_head_fuel wfΣ guards Γ ci p c brs d nl nr cert1 cert2 e
       (IHcert1 _ (computed_type_sort_wf _ cert1) (normal_sort_eqb_refl Σ _))
       (IHcert2 _ (computed_type_sort_wf _ cert2) (normal_sort_eqb_refl Σ _))).
-  - exact (cofix_case_head_fuel wfΣ guards Γ ci p mfix idx args narg fn brs mdecl idecl d e e0).
   - exact (cofix_projection_head_fuel wfΣ guards Γ p u pars s mfix idx args narg fn e).
   - exact (constructor_projection_head_fuel wfΣ guards Γ p u pars s u' args arg e e0).
   - exact (fix_contraction_head_fuel wfΣ guards Γ mfix idx args narg fn a e e0 e1 e2).

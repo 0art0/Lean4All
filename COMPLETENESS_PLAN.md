@@ -1,6 +1,6 @@
 # Certified comparison completeness
 
-## Main theorem
+## General theorem
 
 [PCUICNormalComplete.v](pcuic/theories/Conversion/PCUICNormalComplete.v)
 proves:
@@ -10,64 +10,699 @@ deep_normal_comparison_complete :
   wf Σ ->
   DeepNormalizationIn Σ ->
   Property1 Σ ->
-  Property2App Σ ->
+  CertifiedNeutralAppComparison Σ ->
   DeepNormalComparisonComplete
 ```
 
-The statement takes two certified normalizations at a common assigned type
-and a declarative conversion between their source terms. It concludes
-`normal_form_eqb Σ n m = true` for their normal forms.
+The statement compares two certified normalizations at a common assigned
+type, given declarative conversion of their source terms. Its conclusion is
+`normal_form_eqb Σ n m = true`.
 
-The heterogeneous theorem `comparison_complete_observe` allows the two
-normalizations to use distinct convertible types.
+`comparison_complete_observe` also permits distinct convertible assigned
+types. It handles structural forms directly and uses a neutral observer for
+the remaining cases. The observer extends the context by a fresh function of
+type `A -> Type₀`, retyped to `B -> Type₀` on the right. Its argument forms
+contain the supplied normal forms. The certified application comparison
+contract compares these forms, and injective renaming returns that comparison
+to the original context. Observer results have a relevant sort, including
+when the arguments are proofs.
 
-## Observer proof
+## Strength of the remaining contract
 
-1. Extract the normalized type boundaries and compare their stored sorts.
-2. Extend the context by a fresh variable of type `A -> SProp`, and retype it
-   to `B -> SProp` for the second normalization.
-3. Weaken the supplied normalizations into the extended context and construct
-   their certified neutral application forms.
-4. Apply application congruence to the source terms and `Property2App` to
-   their application forms.
-5. Extract the argument comparison and reflect it through injective renaming.
+`certified_application_contract_iff_completeness` proves, under `wf`,
+`DeepNormalizationIn` and `Property1`, that
+`CertifiedNeutralAppComparison` is equivalent to
+`DeepNormalComparisonComplete`. The observer gives the forward implication.
+For the converse, normalization at the common universe provides term
+certificates; determinism identifies their forms with the supplied neutral
+certificates, and general completeness compares those term certificates.
 
-Both application results have type `Prop`, whose sort is relevant. The
-arguments themselves may have irrelevant type sorts.
+Consequently the observer proof does not reduce general completeness to a
+smaller declarative injectivity problem. Proving its remaining certified
+contract requires the strength of the original completeness theorem. The
+closed fragments below do not yet discharge that contract. A general proof
+must establish comparison and context transport together, including
+application arguments and substitutions, rather than invoke the observer to
+obtain those same comparisons.
 
-## Derived results
-
-| Theorem | Result |
-| --- | --- |
-| `deep_type_vass_move` | Transport codomain type comparison across convertible context assumptions. |
-| `deep_normal_retype` | Preserve normal-form comparison when a term is normalized at convertible types. |
-| `type_comparison_complete_of_conversion` | Compare supplied type forms of convertible types. |
-| `deep_normal_subst` | Preserve comparison under typed, convertible substitutions. |
-| `deep_case_irrel` | Compare normal forms of declaratively convertible irrelevant cases. |
-| `deep_case_iota` | Compare non-propositional reduct forms through certified case reductions. |
-| `deep_normal_app_annot` | Preserve comparison under convertible application annotations. |
-| `deep_normal_proj_annot` | Preserve comparison under convertible projection annotations. |
-
-For substitution, the left substitution must respect the declaration.
-Substituting for a local definition uses its body; the right substituend may
-be convertible to that body.
-
-Case reduct comparison requires source-node conversion, both certified
-reductions, and non-propositional type sorts. Proof terms are compared through
-erased deep forms.
-
-## Foundational contracts
+## Declarative properties
 
 [PCUICNormalInjectivity.v](pcuic/theories/Conversion/PCUICNormalInjectivity.v)
-defines `Property1`, `Property2`, and `Property2App`.
+defines:
 
-Both neutral comparison contracts require `isSortRel sx Relevant` and
-`isSortRel sy Relevant` for the type sorts carried by the two certified
-neutral derivations. `Property2App` additionally restricts the sources to
-application nodes and their common comparison type to a universe.
-`property2_application` derives this restriction from `Property2`.
+- `Property1`: constructor injectivity and no-confusion for sorted weak-head
+  normal types, with declarative conversion of their components.
+- `Property2App`: declarative injectivity for two ordinary neutral
+  applications convertible at a universe. Its conclusions are `cumulSpec0`
+  conversions of the heads and arguments.
+- `DeclarativeNeutralInjectivity`: source head agreement and component
+  conversion for all neutral node constructors at positive result types.
+  Positive types are universes, relevant non-eta inductive types, and
+  relevant neutral types. Products, eta records, and proof types are excluded
+  because their conversion rules do not preserve raw neutral heads.
+- `CertifiedNeutralAppComparison`: equality of the certified normal forms of
+  convertible neutral applications at a universe. This is the contract used
+  by the general completeness theorem.
 
-The completeness theorem remains conditional on normalization existence,
-`Property1`, and `Property2App`. These contracts describe certified normal-form
-comparison. The normalization relation is defined in
-[PCUICNormalCertificate.v](pcuic/theories/Conversion/PCUICNormalCertificate.v).
+`Property2App` has no normal-form comparison premise or conclusion. It is
+weaker than the certified comparison contract. In particular, it assumes both
+sources are applications and supplies no no-confusion result for other
+neutral heads.
+
+`DeclarativeNeutralInjectivity` implies `Property2App`. Its source relation
+`declarative_neutral_agree` covers variables, opaque constants, applications,
+cases, projections, and bare fixpoints and cofixpoints. Applications also
+describe the nodes of stuck fixpoint and opaque cofixpoint spines. Neutral application heads are related
+recursively, and projections retain recursive agreement of neutral scrutinees.
+`declarative_neutral_fix_head_agreement` also preserves
+the distinction between ordinary applications and fixpoint spines.
+The inversion lemmas recover the matching
+right head and its component conversions, including projection parameters,
+case predicates and branches, and fixpoint declarations.
+`declarative_neutral_injectivity_no_confusion` rules out different head shapes.
+The hypothesis admits weak-head neutrals and opaque cofixpoint spines at
+positive result types. This explicitly extends its former neutral-only domain
+to supply cofixpoint injectivity. It mentions neither deep normalization
+certificates nor normal-form equality.
+
+## Comparison proved without the certified contract
+
+[PCUICNormalStructuralComplete.v](pcuic/theories/Conversion/PCUICNormalStructuralComplete.v)
+proves `structural_type_comparison_complete` from `wf Σ` and `Property1`.
+The supported forms are sorts, products whose domain and codomain forms are
+supported, and inductive types without arguments. Only the left certificate
+needs this shape: the target certificate may be arbitrary. Codomains are
+compared across convertible binder contexts. The accompanying
+`structural_type_comparison_iff` gives equivalence with declarative conversion.
+
+`PCUICNormalComplete.v` additionally proves:
+
+- `deep_normal_structural_type`: recover a type certificate from a term
+  certificate with a structural type form.
+- `deep_normal_typed_at_sort`: recover a type certificate when the source has
+  a universe typing, even if the term certificate uses a different assigned
+  type.
+- `deep_normal_structural_comparison`: compare such type-valued terms at
+  arbitrary assigned types.
+- `deep_normal_structural_proof_comparison`: compare erased proofs at distinct
+  assigned types when the left proposition form is structural.
+
+These comparison lemmas require normalization and type-constructor
+injectivity, but not `CertifiedNeutralAppComparison`. The main observer proof uses them
+before invoking its certified comparison contract. SafeChecker's inferred
+cache comparison also selects structural comparison when either cache has a
+supported form.
+
+[PCUICNormalAppInjectivity.v](pcuic/theories/Conversion/PCUICNormalAppInjectivity.v)
+proves `neutral_app_structural_comparison` using declarative `Property2App`
+for applications with the same head and structural domain, codomain, and
+type-valued argument forms. The annotations and target certificates may
+differ. `neutral_app_comparison_from_components` describes the general
+application step when completeness is available for the child certificates.
+
+`neutral_rel_declarative_comparison` and
+`neutral_const_declarative_comparison` prove certified comparison against an
+arbitrary neutral target using full declarative injectivity, without
+normalization or the certified comparison contract.
+`neutral_app_comparison_from_declarative_agreement` proves the application
+step from source head agreement and completeness for its child certificates;
+`neutral_app_comparison_from_full_injectivity` supplies that agreement at any
+positive result type. `neutral_proj_comparison_from_declarative_agreement`
+proves the projection step from parameter and scrutinee child comparisons.
+These steps also cover differing inferred types and convertible annotations.
+
+## Closed neutral spine fragment
+
+`structural_neutral_form` admits variable and opaque constant heads followed
+by any number of applications, with structural domain and codomain forms.
+Arguments may have structural type forms or may be erased proofs; proof
+annotations are compared using the domain certificates. `structural_neutral_agreement_comparison` proves comparison
+of this fragment by induction on the left form. Its head, annotation, and
+argument comparison obligations are discharged; the target form is arbitrary.
+This uses normalization and `Property1`, without the certified comparison
+contract or an application injectivity hypothesis.
+
+Full declarative neutral injectivity then gives:
+
+- `structural_neutral_type_comparison_complete`: comparison of types in this
+  fragment, including source reductions.
+- `structural_neutral_type_comparison_iff`: equivalence with declarative
+  conversion at the left recorded universe.
+- `structural_neutral_type_chain_comparison`: agreement along a declarative
+  type conversion chain.
+- `structural_neutral_inferred_type_comparison`: agreement of type caches
+  inferred for the same source term.
+- `structural_neutral_type_valued_comparison`: comparison of type-valued term
+  certificates at potentially different assigned types.
+- `structural_neutral_proof_comparison`: comparison of erased proofs at
+  different assigned propositions when the left proposition is a supported
+  neutral spine, including comparison of the retained proposition forms.
+
+[PCUICNormalComparisonEquivalence.v](pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v)
+exports `normal_derivation_structural_type_valued_comparison_iff` for the
+computational relation. It covers both the canonical structural type fragment
+and these neutral spines, with an arbitrary target certificate. The source has
+an explicit universe typing. Its assumptions are `wf`, normalization,
+`Property1`, and `DeclarativeNeutralInjectivity`; it does not use
+`CertifiedNeutralAppComparison`.
+
+`normal_derivation_type_value_formb_comparison_iff` is the corresponding
+entry point with a boolean recognition check on the computed left form.
+`normal_derivation_structural_proof_comparison_iff` additionally covers
+proof terms at distinct assigned propositions, when the left proposition
+form belongs to either supported type fragment. The comparator's proposition
+annotations remain in the statement and are compared by the proof.
+
+## Closed empty SProp case fragment
+
+[PCUICNormalCaseComplete.v](pcuic/theories/Conversion/PCUICNormalCaseComplete.v)
+proves comparison for empty SProp eliminations with different proof
+scrutinees. With a shared predicate, all annotation comparisons follow from
+normalization uniqueness and proof comparison; no restriction is imposed on
+the predicate's normal form.
+
+Predicate return terms may also differ when their left normal form belongs
+to the structural type or neutral spine fragment. Full declarative neutral
+injectivity supplies return conversion from conversion of the cases.
+Parameters, indices, universe instance, stored context and stored sort are
+shared. The proof compares the smaller return forms using the existing
+fragment completeness results; parameter and context comparisons use
+uniqueness, and scrutinee comparisons use proof irrelevance. All child
+comparison obligations are discharged.
+
+`normal_derivation_empty_case_comparison_iff` exports the computational
+comparison/conversion equivalence for type-valued cases with a shared
+predicate. It uses `wf`, normalization and `Property1`.
+`normal_derivation_empty_case_return_comparison_iff` additionally admits
+different return terms and uses `DeclarativeNeutralInjectivity`. Neither uses
+`CertifiedNeutralAppComparison` or a supplied return-conversion hypothesis.
+Only the left source needs explicit universe typing; declarative conversion
+recovers it on the right in the completeness direction. Target normal forms
+are unrestricted.
+
+## Closed relevant case fragments
+
+`neutral_case_relevant_shared_predicate_comparison` compares relevant cases
+with a shared predicate and branch terms, and a supported left neutral
+scrutinee form. It permits any number of branches and imposes no restrictions
+on the shared predicate or branch normal forms. Declarative case agreement
+supplies scrutinee conversion. Case typing excludes record eta, and the
+inductive declaration supplies relevance, so full declarative neutral
+injectivity applies at the scrutinee's inductive type. The existing neutral
+spine comparison then discharges the scrutinee obligation. The other
+annotations compare by uniqueness.
+
+`structural_branch_forms` admits structural type-valued branch bodies and
+erased proofs; their context and type forms are unrestricted.
+`structural_branches_comparison` compares different bodies whose stored
+branch contexts agree up to binder names, as already required by declarative
+branch conversion. It uses the typing cache to identify the declarative branch
+context with the normalization context, transports certificates across binder
+name changes, then compares bodies using structural completeness or proof
+irrelevance. It does not assume child completeness.
+`neutral_case_relevant_structural_branches_comparison` integrates this result
+with the scrutinee comparison, using the branch conversions provided by
+source case agreement.
+
+`normal_derivation_relevant_case_comparison_iff` and
+`normal_derivation_relevant_case_branches_comparison_iff` export the two
+comparison/conversion equivalences. Both scrutinees are already weak-head
+neutral, expressed using the computational relation; source typing recovers
+the corresponding certificates. The predicate is shared, the left source has
+explicit universe typing, and the target normal form is unrestricted.
+These theorems use `wf`, normalization, `Property1`, and
+`DeclarativeNeutralInjectivity`, without `CertifiedNeutralAppComparison`.
+
+## Transport across binder names
+
+[PCUICNormalContextComplete.v](pcuic/theories/Conversion/PCUICNormalContextComplete.v)
+proves transport of type, term, and neutral certificates across
+`eq_context_upto_names`, using certified renaming with the identity map.
+Identity renaming preserves every normal-form constructor, including stored
+contexts and recursive blocks. Normalization uniqueness therefore compares
+type and term forms across these contexts.
+
+`deep_context_alpha_comparison` compares certificates of contexts whose
+corresponding declarations differ only in binder names. Declaration types
+and bodies need no structural restriction. The relevant case comparison
+uses these lemmas and no longer requires identical stored branch contexts.
+This transport preserves declaration types, bodies, sorts, and relevance;
+transport across converted declaration data is still needed for the general
+proof.
+
+## Reduction and changes of assigned type
+
+[PCUICNormalReductionComplete.v](pcuic/theories/Conversion/PCUICNormalReductionComplete.v)
+proves `deep_type_joinable_comparison` and
+`deep_normal_joinable_comparison` from `wf`, normalization, and `Property1`.
+The latter compares arbitrary term forms, type forms, and their recorded
+sorts when the source terms and assigned types each have a common weak-head
+reduct. It includes erased proofs, function and record expansions,
+constructors, cofixpoints, and arbitrary neutral forms.
+
+`deep_normal_whred_retype` consequently preserves the term form when its
+assigned type reduces. These results use neither declarative neutral
+injectivity nor the certified comparison contract. They follow from
+uniqueness of weak-head endpoints and certificate determinism.
+
+`normal_derivation_joinable_comparison` exports the result for computational
+reduction and normalization derivations. Source typing certifies the
+reduction witnesses, without separately typing their common endpoints.
+`normal_derivation_joinable_comparison_iff` relates comparison to
+`cumulSpec0` under those joinability conditions, including distinct assigned
+types. Joinability is an explicit restriction on these theorems; arbitrary
+declarative conversion does not imply weak-head joinability, since conversion
+also compares arguments and bodies beneath canonical heads.
+
+## Congruence beneath neutral heads
+
+[PCUICNormalCongruenceComplete.v](pcuic/theories/Conversion/PCUICNormalCongruenceComplete.v)
+proves `neutral_reduction_congruence_comparison` for a source congruence built
+from reflexivity, ordinary applications, projections, relevant cases, and
+fixpoint spines.
+Application arguments may change to terms with a common weak-head reduct.
+Domain and codomain annotations are shared, except for binder names, and their
+forms need no structural restriction. Projection parameters are shared.
+Relevant cases share their predicate; branch contexts agree up to names, and
+branch bodies have common reducts in their instantiated stored contexts.
+
+`branches_reduction_congruence_comparison` compares these branch certificates
+with arbitrary body forms. It transports right certificates across binder
+names and then applies the unrestricted joinability theorem. The case step
+compares arbitrary predicate and branch annotations by uniqueness and its
+scrutinees by the congruence induction hypothesis.
+
+`neutral_app_argument_whred_comparison` is a direct consequence: reduction of
+an argument preserves the form of a neutral application even though the
+application does not evaluate its argument at weak head. This handles a
+comparison beneath a head, beyond weak-head joinability of whole terms.
+
+`normal_derivation_neutral_reduction_congruence_comparison_iff` exports the
+comparison/conversion equivalence for computational normalizations of neutral,
+type-valued sources. Assigned types may differ. No normal-form shape
+restriction, certified comparison contract, or declarative neutral
+injectivity hypothesis is required. The source congruence is an explicit
+restriction: it does not cover arbitrary converted annotations, arbitrary
+converted branch bodies, or arbitrary changes to fixpoint annotations.
+
+[PCUICNormalFixCongruenceComplete.v](pcuic/theories/Conversion/PCUICNormalFixCongruenceComplete.v)
+compares recursive blocks and application spines with shared type annotations
+and common reducts for bodies and arguments. Recursive contexts may differ
+in binder names. The spine comparison allows different incoming and outgoing
+types and different heads: it compares the normalized annotations and
+arguments recorded by the spine judgment. The fixpoint result is integrated
+into the neutral congruence induction. The cofixpoint result covers supplied
+`nfCoFix` forms and is exported as
+`normal_derivation_cofix_reduction_congruence_comparison_iff`. These results
+need normalization and `Property1`, without a certified comparison contract.
+They do not cover arbitrary convertible declaration types or conversion
+between cofixpoint and eta-expanded forms.
+
+## Comparison steps with decreasing induction hypotheses
+
+[PCUICNormalComparisonSteps.v](pcuic/theories/Conversion/PCUICNormalComparisonSteps.v)
+proves the general local steps for products, saturated inductive types,
+proof erasure, functions, argument lists, application spines, and recursive
+blocks. The parent form has size at most `k`; `type_comparison_below` and
+`term_comparison_below` apply only to forms of size strictly less than `k`.
+Thus the lemmas apply when `k` is exactly the parent size, and the parent
+comparison is excluded from their induction hypotheses.
+
+`declarative_mfix_context_bridge` builds the bridge between recursive
+contexts directly from declaration conversions and their well-formedness.
+The block step permits converted declaration types, bodies, and stored sorts.
+The spine step permits converted domain and codomain annotations. The
+argument-list step accepts different telescopes and substitutions.
+`declarative_fix_spine_left` recovers the matching fixpoint head, declaration
+conversions, and complete spine from source agreement. The fixpoint step
+permits arbitrary target sources and normal forms. Bare fixpoints also have
+a wrapper obtaining source agreement from full declarative neutral injectivity.
+
+The proof-erasure and function steps allow arbitrary target forms and
+assigned types. The function step recovers the target product using typing
+uniqueness and `Property1`, and compares eta-expanded bodies across converted
+binder contexts. The canonical type-valued term step reads the supplied
+term certificates as type certificates, covering sorts, products, and
+saturated inductives with arbitrary argument forms.
+
+The ordinary neutral application step compares heads, arguments, domains,
+and codomains across converted contexts. Its `neutral_comparison_below`
+hypothesis, like the type and term hypotheses, has a strict size bound.
+The non-record constructor step compares arbitrary argument forms at
+converted universe instances along the declared telescope. The cofixpoint
+step compares converted recursive blocks and spines across converted
+contexts. The constructor step still requires matching tags and supplied
+argument conversions.
+
+`cofix_normal_forms_comparison_from_injectivity` proves comparison for
+arbitrary converted source terms whose certified forms are cofixpoints,
+including different ambient contexts and initially different indices. It
+extracts the weak-head representatives and derives positivity of the left
+representative's type from its normalization certificate. The theorem no
+longer requires an external positive-type premise. It transports the source
+conversion to these representatives and applies the extended declarative
+injectivity hypothesis. `declarative_cofix_spine_left` derives the matching index, block
+conversion, and all application annotation and argument conversions. The
+recursive comparisons use strictly smaller child forms.
+
+`cofix_neutral_normal_forms_no_confusion` rules out conversion between a
+cofix form and a neutral form in a common ambient context, using the extended
+declarative injectivity hypothesis. `cofix_lambda_normal_forms_no_confusion`
+and `cofix_proof_normal_forms_no_confusion` rule out lambda and proof forms,
+including across converted ambient contexts. The lambda exclusion uses
+`Property1`; the proof exclusion additionally uses normalization to establish
+relevance coherence. These no-confusion results do not assume child
+comparison completeness.
+
+`positive_cofix_normal_form` derives a cofixpoint form from a cofixpoint
+source typed at a positive type. It excludes function eta, record eta, and
+proof erasure using normalization and `Property1`.
+`cofix_comparison_from_injectivity` consequently compares a cofixpoint spine
+with an arbitrary target form when the target source is an opaque head.
+Neither result assumes `CertifiedNeutralAppComparison`. Their bounded child
+comparison hypotheses still need the joint certificate induction.
+
+`context_conversion_comparison_step` compares context forms and extends
+an ambient bridge from the kernel's `conv_ctx` relation. It compares each
+declaration type and let body in the bridge for that declaration's tail;
+well-formedness of both extended contexts checks the binder relevance.
+
+`predicate_declarative_context_conversion` and
+`branches_declarative_agreement_of_typing` derive instantiated context
+conversions from the kernel's parameter, universe, and branch conversions.
+`branches_cumul_comparison_step` compares arbitrary branch contexts, type
+forms, and body forms using these conversions. Conversion of a branch body
+also supplies conversion of its assigned types by typing uniqueness.
+No additional source comparison assumption is needed for the branch types.
+
+`neutral_case_relevant_declarative_comparison_step` compares relevant cases
+in a common ambient context with different predicates and branch bodies.
+All child forms are unrestricted; declarative neutral injectivity supplies
+agreement of the scrutinees at their positive inductive type.
+`neutral_case_empty_declarative_comparison_step` additionally supports
+converted ambient contexts for empty SProp elimination, comparing the
+proposition forms retained in its erased scrutinees.
+
+These are proved induction steps. The smaller-form hypotheses have not yet
+been discharged by a joint induction, so these lemmas do not establish the
+unrestricted comparison theorem or remove its existing assumption.
+
+## Canonical value result types
+
+[PCUICNormalValueInjectivity.v](pcuic/theories/Conversion/PCUICNormalValueInjectivity.v)
+derives information from unrestricted `cumulSpec0` derivations, including
+transitivity, symmetry, and changes of type:
+
+- `converted_constructor_results` proves equality of the inductive heads,
+  universe-instance conversion, and telescope conversion of the result
+  parameters and computed indices. It uses `wf Σ` and `Property1`.
+- The constructor comparison step now obtains universe-instance conversion
+  from conversion of the whole constructors.
+- `positive_type_not_product` and `positive_type_not_eta_record` exclude
+  function and record eta through changes of assigned type.
+  `positive_type_not_irrelevant` also excludes proof irrelevance, using
+  normalization to establish uniqueness of relevance.
+- `cofix_inductive_type_cofinite` proves that a typed cofixpoint application
+  inhabits a coinductive family. `finite_constructor_not_cofix` consequently
+  excludes conversion of a constructor of a non-coinductive family to a
+  cofixpoint application. Neither lemma needs normalization or a certified
+  normal-form comparison assumption.
+- `declared_projection_eta_record` proves that primitive projections belong
+  to eta records. Non-record scrutinees cannot be projected, and coinductive
+  scrutinees cannot be used in cases. These restrictions persist when the
+  scrutinee is replaced through arbitrary declarative conversion:
+  `converted_cofix_not_case_scrutinee` and
+  `converted_nonrecord_cofix_not_projection_scrutinee` cover cofixpoint
+  applications. They use `wf Σ` and `Property1`, without normalization or
+  comparison completeness.
+
+`PCUICNormalComparisonSteps` also proves reflexivity, symmetry, and
+transitivity of declarative recursive-block agreement. Symmetry uses the
+target block's type and body typings, which are already premises of cofixpoint
+typing. Transitivity obtains the required context well-formedness from the
+component conversions themselves. It transports the second body conversion
+out of the middle block's recursive context and retypes it at the first
+declaration's type before composing it. Application-spine agreement is also
+transitive, including conversions of cached domains and codomains and of
+arguments compared at different assigned types. These lemmas use `wf Σ`,
+without normalization, `Property1`, or comparison completeness.
+
+These composition laws handle an intermediate term whose cofixpoint head
+and component agreements are already known. Recovering this information
+from an arbitrary redex intermediate remains part of head injectivity.
+
+Result-type agreement alone does not recover constructor tags or field
+conversions. The constructor comparison step still requires matching tags
+and conversion of the entire constructor argument telescope. Cofixpoint
+index and component injectivity are supplied by the explicitly extended
+`DeclarativeNeutralInjectivity` hypothesis; they have not been derived from
+the concrete kernel rules.
+
+### Constructor injectivity through pattern matching
+
+`converted_constructor_case_results` implements the eliminator argument:
+case congruence compares two matches on convertible constructors, and iota
+on both sides compares their selected branch results. A typing for the left
+match supplies a typing for the right match at the same assigned type.
+`typed_constructor_inductive_instances` derives the universe check needed
+by iota from typing and `Property1`.
+
+`constructor_eliminator_field_conversion` applies this to a branch returning
+one of its assumptions. `iota_red_field` computes the selected field from the
+constructor arguments, so field conversion needs no supplied reduction
+certificate and no neutral-head injectivity. This includes the predecessor
+argument used for natural-number successor injectivity.
+
+`constructor_eliminator_sort_product_no_confusion` instead uses branches
+returning a sort and a product type. `iota_red_constant_branch` computes both
+results, and `Property1` excludes their conversion. This proves the
+type-valued discriminator argument without neutral-head injectivity.
+`constructor_eliminator_neutral_no_confusion` compares the same sort-valued
+branch with a match stuck on a neutral scrutinee; `Property1` separates the
+sort result from the neutral case result.
+
+These lemmas use `wf Σ` and `Property1`, without normalization or certified
+comparison completeness. They require a typed match and its branch metadata;
+constructing the field extractors and type discriminators uniformly from
+general inductive declarations is still needed. The original field and
+constant-branch corollaries handle branch contexts containing only assumptions.
+
+[PCUICConstructorObserver.v](pcuic/theories/Conversion/PCUICConstructorObserver.v)
+constructs constant-motive observers by replacing the motive and branch
+bodies of a typed case. `constant_case_observer_typing` proves their typing;
+the new observer's typing is a conclusion, not a premise. It supports
+parameters, indices, and let-bound branch declarations. The requested result
+sort must be allowed by the inductive declaration's elimination policy.
+
+`constructor_case_branch_data` recovers the selected branch and constructor
+argument count from typing. `constant_observer_branch_iota` computes generated
+branches, including those containing lets. `constructor_observer_values_convert`
+then compares their chosen values from conversion of the constructor sources.
+No branch-selection, argument-count, or reduction witnesses are required from
+the caller.
+
+`constructor_tags_equal_from_case` generates a sort/product discriminator and
+derives equality of constructor tags. `constructor_neutral_distinct_from_case`
+generates a constant sort-valued discriminator and excludes conversion of a
+constructor to a neutral. Both use `wf Σ` and `Property1`, without normalization
+or neutral-head injectivity. `construct_nonrecord_case_comparison_step` uses
+the generated discriminator to recover matching tags before comparing the
+constructor argument forms.
+
+`constructor_observer_parameters` recovers the typed parameter spine from a
+constructor typing. `declared_observer_branch_context` and
+`constructor_observer_branch_contexts` derive well-formed instantiated branch
+contexts directly from declarations and that spine, for every constructor in
+the family. `declared_observer_index_context` does the same for the index
+portion of the predicate context. These context lemmas do not require a typed
+source case; both parameter and branch contexts may contain lets.
+
+`observer_branch_field_iota` computes a branch variable selected through
+`to_extended_list`, which skips local definitions. `constructor_case_fields_convert`
+uses it to recover field conversion from a typed case and constructor
+conversion, deriving both argument counts from typing. It supports branch
+contexts containing lets. The examples `observer_field_before_let` and
+`observer_field_after_let` check selection on either side of a local definition
+and skip the constructor parameter.
+
+The declaration-only constant observer construction covers parameterless,
+indexed families whose index telescope and constructor fields are assumptions.
+`indexed_case_observer_typing_from_bodies` constructs the case metadata and
+result typing from the declaration and typed branch bodies, using each
+constructor's declared indices in its branch predicate.
+`indexed_case_observer_typing` supplies constant branch bodies;
+`indexed_constructor_tags_equal` and `indexed_constructor_neutral_distinct`
+therefore need no typed source case. They require finite, nonrecord families
+and permission to eliminate into the discriminator's sort, and use `wf Σ`
+and `Property1`. The unindexed constant-body construction and tag lemmas
+are specializations of these indexed results.
+
+`indexed_constructor_normal_form_tags_equal` transfers tag equality to
+arbitrary source terms across converted ambient contexts.
+`indexed_constructor_neutral_normal_forms_no_confusion` excludes a neutral
+target form in a common ambient context.
+`indexed_nullary_constructor_normal_forms_comparison` completes comparison
+of arbitrary source terms for nullary indexed families, without a recursive
+comparison hypothesis. `finite_constructor_cofix_normal_forms_no_confusion`
+excludes a cofixpoint target across converted contexts, without an observer
+or an elimination-sort restriction.
+
+`indexed_field_type_observer_typing` constructs a type-valued observer whose
+selected branch returns the type of a field, including dependencies on earlier
+fields. `indexed_constructor_field_types_convert` compares these instantiated
+field types directly from constructor conversion.
+
+`indexed_field_value_observer_typing` constructs the complete dependent case
+returning the field itself. Its motive binds both the indices and the
+scrutinee and returns a nested field-type observer. The substitution and
+application lemmas recover the actual indices and scrutinee from the
+predicate telescope's substitution certificate. Beta and iota conversion
+connect the declared local field variable to that motive.
+`constructor_observer_field_typing` recovers the left field's type, recorded
+sort, and value from constructor typing at any assigned type. These provide
+the fallback type and value in the other branches, without an inhabitant
+hypothesis. `indexed_constructor_field_values_convert` and
+`indexed_constructor_arguments_convert` recover corresponding field
+conversions without assuming argument conversion. The unindexed typing,
+reduction, field-conversion, and argument-conversion theorems specialize
+the indexed results.
+
+`indexed_construct_nonrecord_declarative_comparison_step` derives both
+constructor tag equality and field conversion. It requires neither a typed
+source case nor conversion along the argument telescope. Its tag elimination
+condition implies `IntoAny`, so no extra field-elimination hypothesis is
+required. `indexed_constructor_normal_forms_comparison_step` applies this
+argument to arbitrary source terms across converted ambient contexts, using
+their reduction certificates. The recursive term-comparison hypothesis
+compares only smaller field forms. Nullary comparison avoids that recursive
+hypothesis because both spines are empty.
+
+Parameter metadata is now certified independently of a source case.
+`observer_telescope_parameter_instance` constructs the complete argument walk
+and substitution after instantiating a parameter telescope. Local definitions
+contribute computed substitution entries without consuming arguments.
+`declared_observer_constructor_parameter_lets` types the generic constructor
+in its instantiated branch context, with parameter definitions expanded in
+its indices. `declared_observer_field_parameter_lets` types each dependent
+field type and branch variable; this metadata lemma also permits field
+definitions. `declared_observer_predicate_context_parameter_lets` constructs
+the predicate context from typed parameters and an assumption-only index
+context. The assumption-only constructor and field certificates specialize
+these proofs.
+
+`parameterized_case_observer_typing_from_bodies_parameter_lets` assembles these
+certificates for arbitrary parameter telescopes. It lifts parameters through
+branch contexts and applies the motive to each constructor's expanded,
+instantiated indices. `parameterized_case_observer_typing_parameter_lets`
+specializes it to constant branch values. The existing assumption-only and
+parameterless indexed builders specialize this construction.
+
+`parameterized_constructor_tags_equal` and
+`parameterized_constructor_neutral_distinct` derive tag equality and
+constructor-versus-neutral no-confusion for these parameterized families,
+using `Property1` and large elimination. They require neither a typed source
+case nor prior conversion of constructor arguments.
+`parameterized_constructor_neutral_normal_forms_no_confusion` applies the
+latter result to arbitrary certified source terms in a common context.
+
+`constructor_parameters_convert` recovers the parameter spine directly from
+constructor result types using `Property1`. It needs neither elimination nor
+assumption-only telescopes. `parameterized_field_type_observer_typing` and its
+reduction and comparison lemmas certify parameter substitution into dependent
+field types; the comparison uses a shared parameter spine on both sides.
+
+`constructor_spine_observer_typing_parameter_lets` builds a constant-motive case whose
+selected branch applies a shared handler to all constructor fields, respecting
+their dependent telescope. Its iota lemma exposes the actual field spine.
+`constructor_spine_observer_fields_convert` applies declarative neutral
+injectivity to those results. `parameterized_constructor_arguments_convert`
+constructs the handler as a fresh variable and removes that context extension
+by substituting a typed constant function. Its conclusion compares every
+parameter and field in the original context; no handler or prior argument
+conversion is required from the caller. It uses `Property1` and
+`DeclarativeNeutralInjectivity`, without normalization or certified comparison.
+
+`parameterized_construct_nonrecord_declarative_comparison_step` and
+`parameterized_constructor_normal_forms_comparison_step` integrate tag and
+argument injectivity into certified comparison, including converted ambient
+contexts. The recursive premise compares strictly smaller argument forms.
+`parameter_only_constructor_normal_forms_comparison_step` handles constructors
+with parameters and no fields using `Property1` alone, in addition to the
+recursive parameter comparison.
+
+Constructor tag injectivity, argument injectivity, neutral no-confusion, and
+certified comparison support local definitions in parameter telescopes. The
+shared-handler iota computation and weakening certificates preserve their
+computed bodies. Generated cases still require assumption-only index and
+field contexts, finite nonrecord families, and large elimination. Local
+definitions in index and field contexts, restricted elimination, and
+coinductive families require further arguments. The full completeness theorem
+still takes `CertifiedNeutralAppComparison`.
+
+## Projection and record eta comparison
+
+`dna_proj` retains recursive declarative agreement of its neutral scrutinees,
+in addition to their conversion and the projection annotation conversions.
+This strengthens `DeclarativeNeutralInjectivity` in the same way that
+`dna_app` retains agreement of application heads. It does not assume
+normal-form equality. `declarative_neutral_proj_head_agreement` extracts the
+recursive premise.
+
+`neutral_proj_declarative_comparison_step` compares projection instances,
+sorts, parameter forms, and neutral scrutinee forms across convertible ambient
+contexts. Parameter and scrutinee comparisons use strict children of the
+projection form. The scrutinee is compared through its neutral certificate,
+without first constructing its record eta normal form.
+
+`record_eta_projections_convert` derives conversion of every generated
+projection by projection congruence, including differing universe instances
+and parameter spines. `record_normal_forms_declarative_comparison_step` uses
+those conversions and parameter conversion to compare the argument forms of
+two record eta expansions. It also covers empty records and permits parameter
+definitions. `record_declarative_comparison_step` recovers the record shape of
+an unrestricted target using `DeepNormalizationIn` and `Property1`, then
+applies that comparison.
+
+These steps require only smaller-child comparison hypotheses; they do not
+use `CertifiedNeutralAppComparison` or a record-injectivity hypothesis. Their
+child hypotheses remain to be supplied by the joint certificate induction.
+
+## Remaining general proof
+
+`conversion_observer_head_agreement` transfers conversion through a typed
+observer application to its certified weak-head results. Its tag and field
+corollaries recover equality of context-variable tags and declarative
+conversion of fields exposed as neutral application arguments. They use
+`wf Σ` and the existing `DeclarativeNeutralInjectivity`, without normalization,
+`Property1`, or certified comparison completeness. Input conversion may use
+any assigned type: application typing supplies the observer's argument type.
+These are local results with explicit reduction witnesses. A general
+constructor-injectivity proof still needs to construct suitable typed
+observers. Restricted elimination and the prohibition on cases over
+coinductive families prevent assuming that such observers always exist.
+
+`cofix_canonical_type_normal_forms_no_confusion` and
+`constructor_canonical_type_normal_forms_no_confusion` exclude conversion
+between a value form and a sort, product, or inductive type form, including
+across converted ambient contexts. The constructor result also covers
+eta-expanded records. These lemmas use `wf Σ` and `Property1`; neither
+normalization nor head injectivity nor child comparison is required.
+
+Removing `CertifiedNeutralAppComparison` still requires comparison of
+arbitrary arguments and heads, including nonempty irrelevant cases, and
+assembling the projection and record eta steps into the joint induction. The relevant case step also needs transport
+to different ambient contexts.
+Local steps for ordinary applications, stuck fixpoint spines, relevant cases
+in a common ambient context, and empty SProp cases are proved,
+but their induction hypotheses remain to be discharged.
+Full declarative injectivity supplies no-confusion between neutral and opaque
+cofixpoint sources,
+separately from `Property2App`. The remaining work is a joint certificate
+induction that supplies child completeness, handles the other neutral
+constructors, and transports certificates across converted contexts.
+General constructor tags, fields, and no-confusion between constructors and
+opaque heads remain open beyond the observer coverage above: `Property1`
+concerns types, while the extended head injectivity contract covers neutrals
+and cofixpoint spines.
+The general theorem has not yet been proved using only normalization, `Property1`,
+and `DeclarativeNeutralInjectivity`.

@@ -135,8 +135,8 @@ each needs one named theorem:
 - forget a certificate into a computational derivation, which is easy, and add
   DETERMINISM of the computational relation, so that the normal form the rule
   records is the one normalization produces. The computational rules were made
-  syntactically exclusive with exactly this in view (`dn_iota`, `dn_iota_irrel`
-  and `dn_cofix_case` are told apart by the declared relevance alone), and the
+  syntactically exclusive with exactly this in view (`dn_iota` and `dn_iota_irrel`
+  are told apart by the declared relevance), and the
   certificate relation's determinism is already proved in `PCUICNormalComplete`.
 
 Either way this is the file's main remaining theorem rather than a gap in the
@@ -3580,12 +3580,9 @@ Each was acted on; the log number is where the reasoning is.
   no well-typed redex to relate, and every premise it had been given in order
   to keep it honest, the reduct's typing and then `declared_inductive` with
   `ind_relevance idecl = Relevant`, was in truth the statement that its redex
-  does not exist. Nothing is lost downstream: the step a weak head machine
-  takes at such a node, `dn_cofix_case`, is kept and is sound by that same
-  vacuity, which is how `Conversion/PCUICComputationalNormalSound.v` already
-  discharged it, so removing the rule only deletes the case from the
-  congruences, from the three induction principles, from the size measure and
-  from `comparison_complete_all`.
+  does not exist. The computational and certified derivations also omit
+  cofix-case unfolding. The normalizer returns `None` when a relevant case
+  reaches a cofixpoint scrutinee; such an input cannot be well typed.
   What this gives up is a corner of a feature the target theory does not have:
   Rocq allows a case on a coinductive and this specification does not, and Lean
   has no coinductive types at all. Read the rule and its premises at

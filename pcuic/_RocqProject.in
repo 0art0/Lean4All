@@ -97,7 +97,15 @@ theories/Conversion/PCUICComputationalNormalComparison.v
 theories/Conversion/PCUICAlphaCase.v
 theories/Conversion/PCUICNormalStructuralComplete.v
 theories/Conversion/PCUICNormalComplete.v
+theories/Conversion/PCUICNormalContextComplete.v
+theories/Conversion/PCUICNormalReductionComplete.v
 theories/Conversion/PCUICNormalAppInjectivity.v
+theories/Conversion/PCUICNormalFixCongruenceComplete.v
+theories/Conversion/PCUICNormalValueInjectivity.v
+theories/Conversion/PCUICConstructorObserver.v
+theories/Conversion/PCUICNormalComparisonSteps.v
+theories/Conversion/PCUICNormalCongruenceComplete.v
+theories/Conversion/PCUICNormalCaseComplete.v
 theories/Conversion/PCUICComputationalNormalCertification.v
 theories/Conversion/PCUICNormalComparisonEquivalence.v
 theories/PCUICCaseInstantiation.v

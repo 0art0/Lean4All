@@ -31,7 +31,7 @@ From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalForms PCUICNormalFormEquality PCUICNormalInjectivity
-  PCUICNormalSound.
+  PCUICNormalSound PCUICNormalStructuralComplete.
 From Stdlib Require Import ssreflect ssrbool.
 
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
@@ -463,9 +463,9 @@ Proof.
   induction h; cbn [step_unique_property] in *; try exact tt.
   all: intros v hv.
   (* The fixpoint spine lemmas identify the reduct of the second derivation. *)
-  10:{ symmetry.
+  9:{ symmetry.
        exact (snd (normal_derivation_step_fix _ hv _ _ _ _ _ eq_refl e) e0). }
-  10:{ symmetry.
+  9:{ symmetry.
        exact (normal_derivation_step_fix_arg _ hv _ _ _ _ _ _ _ _
                 eq_refl e e0 h (fun w hw => eq_sym (IHh w hw))). }
   all: depelim hv.
@@ -3582,6 +3582,113 @@ Qed.
 
 End WeakHeadExpansion.
 
+Section StructuralTermComparison.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+
+(** A canonical type form normalized as a term is assigned a universe. *)
+Lemma deep_normal_whnf_structural_sort {Γ t n A nA s} :
+  structural_type_form n -> deep_normal_whnf Σ Γ t n A nA s ->
+  ∑ R, A = tSort R.
+Proof.
+  intros shape cert. destruct shape; unfold deep_normal_whnf in cert;
+    depelim cert; try discriminate; try (eexists; reflexivity).
+  all: exfalso; match goal with
+    H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (normal_derivation_neutral_nf Σ _ H) as neutral;
+      cbn [neutral_nf_property neutral_nf] in neutral; discriminate neutral
+  end.
+Qed.
+
+(** Recover type normalization from a structural term form. *)
+Lemma deep_normal_structural_type {Γ t n A nA s} :
+  structural_type_form n -> deep_normal Σ Γ t n A nA s ->
+  ∑ R, deep_type Σ Γ t n R.
+Proof.
+  intros shape cert. unfold deep_normal in cert. depelim cert.
+  - destruct (deep_normal_whnf_structural_sort shape cert3) as [R node].
+    subst A'. exists R. eapply dn_type_red.
+    + unfold deep_red_term in cert2. depelim cert2.
+      eapply dn_red_type; eassumption.
+    + exact (deep_normal_whnf_sort_type wfΣ cert3).
+  - depelim shape; discriminate.
+Qed.
+
+(** A term certificate for a type can be read as type normalization even
+    when its assigned type is only convertible to a universe. *)
+Lemma deep_normal_typed_at_sort {Γ t n A nA s R} :
+  deep_normal Σ Γ t n A nA s -> typing Σ Γ t (tSort R) ->
+  ∑ R', deep_type Σ Γ t n R'.
+Proof.
+  intros cert sorted. unfold deep_normal in cert. depelim cert.
+  - pose proof (type_Sort Σ Γ R (typing_wf_local sorted)
+      (typing_wf_sort wfΣ sorted)) as sortSorted.
+    pose proof cert2 as termRed. unfold deep_red_term in termRed. depelim termRed.
+    pose proof (PCUICComputationalNormalSound.ComputationalSoundness.typing_types_comparison
+      wfΣ sorted t2 sortSorted) as compatible.
+    pose proof (hInj Γ Conv (tSort R) A' (Sort.super R) s (Sort.super R)
+      (dn_whnf_sort Σ Γ R) (deep_type_red_whnf cert1) sortSorted t1 compatible) as agreement.
+    destruct (deep_sort_agreement_left agreement) as [R' [node _]].
+    subst A'. exists R'. eapply dn_type_red.
+    + eapply dn_red_type; eassumption.
+    + exact (deep_normal_whnf_sort_type wfΣ cert3).
+  - pose proof (type_Sort Σ Γ R (typing_wf_local sorted)
+      (typing_wf_sort wfΣ sorted)) as sortSorted.
+    pose proof (chain_sort_indices wfΣ hNorm hInj
+      (typing_unique wfΣ Γ t A (tSort R) t1 sorted)
+      (deep_type_has_type Σ _ _ _ _ cert) sortSorted) as impossible.
+    exfalso. destruct R; cbn in impossible; contradiction.
+Qed.
+
+(** Structural type forms compare as terms at arbitrary assigned types. *)
+Theorem deep_normal_structural_comparison {Γ t u A B n m nA nB s s' T} :
+  structural_type_form n ->
+  deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B nB s' ->
+  cumulSpec0 typing Σ Γ Conv t u T ->
+  normal_form_eqb Σ n m = true.
+Proof.
+  intros shape left right converted.
+  destruct (deep_normal_structural_type shape left) as [R leftType].
+  pose proof (conversion_retype wfΣ converted
+    (deep_type_has_type Σ _ _ _ _ leftType)) as typeConverted.
+  destruct (deep_normal_typed_at_sort right
+    (cumul_typing wfΣ _ _ _ _ _ typeConverted).2) as [R' rightType].
+  exact (structural_type_comparison_complete wfΣ hInj _ shape
+    _ _ _ _ _ _ _ _
+    (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ leftType)))
+    leftType rightType typeConverted).
+Qed.
+(** Proof terms normalized at different assigned types compare when the left
+    proposition has a structural form. Typing uniqueness supplies the type
+    conversion and ensures that the right normalization also erases proofs. *)
+Theorem deep_normal_structural_proof_comparison {Γ t u A B n m nA nB s s' T} :
+  structural_type_form nA -> Sort.is_sprop s = true ->
+  deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B nB s' ->
+  cumulSpec0 typing Σ Γ Conv t u T ->
+  normal_form_eqb Σ n m = true.
+Proof.
+  intros shape proofSort left right converted.
+  assert (isSProp : s = sSProp) by (destruct s; cbn in proofSort; congruence).
+  subst s.
+  pose proof (deep_normal_boundary Σ _ _ _ _ _ _ left) as leftType.
+  pose proof (deep_normal_boundary Σ _ _ _ _ _ _ right) as rightType.
+  pose proof (deep_normal_soundness Σ _ _ _ _ _ _ left) as typed.
+  pose proof (deep_normal_soundness Σ _ _ _ _ _ _ right) as typed'.
+  pose proof (conversion_retype wfΣ converted typed) as convertedAtA.
+  pose proof (typing_unique wfΣ Γ u A B
+    (cumul_typing wfΣ _ _ _ _ _ convertedAtA).2 typed') as typesChain.
+  pose proof (chain_sort_indices wfΣ hNorm hInj typesChain
+    (deep_type_has_type Σ _ _ _ _ leftType)
+    (deep_type_has_type Σ _ _ _ _ rightType)) as sorts.
+  assert (isSProp' : s' = sSProp) by (destruct s'; cbn in sorts; tauto).
+  subst s'.
+  rw (deep_normal_prop_form left eq_refl) (deep_normal_prop_form right eq_refl).
+  cbn [normal_form_eqb].
+  exact (structural_type_chain_comparison wfΣ hInj shape typesChain leftType rightType).
+Qed.
+
+End StructuralTermComparison.
+
 Section TransportStatements.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
@@ -3670,6 +3777,19 @@ Lemma comparison_complete_observe {Γ t u A B r n m nA nB s s'} :
   normal_form_eqb Σ n m = true.
 Proof.
   intros hAB hc hn hm.
+  destruct (structural_type_formb n) eqn:leftShape.
+  { exact (deep_normal_structural_comparison wfΣ hNorm hInj
+      (structural_type_formb_sound _ leftShape) hn hm hc). }
+  destruct (structural_type_formb m) eqn:rightShape.
+  { apply normal_form_eqb_sym.
+    exact (deep_normal_structural_comparison wfΣ hNorm hInj
+      (structural_type_formb_sound _ rightShape) hm hn (cumul_Sym typing Σ Γ Conv _ _ _ hc)). }
+  clear leftShape rightShape.
+  destruct (structural_type_formb nA && Sort.is_sprop s) eqn:proofShape.
+  { move/andP: proofShape => [typeShape proofSort].
+    exact (deep_normal_structural_proof_comparison wfΣ hNorm hInj
+      (structural_type_formb_sound _ typeShape) proofSort hn hm hc). }
+  clear proofShape.
   pose proof (hAn := deep_normal_boundary Σ _ _ _ _ _ _ hn).
   pose proof (hBn := deep_normal_boundary Σ _ _ _ _ _ _ hm).
   pose proof (hA := deep_type_has_type Σ _ _ _ _ hAn).

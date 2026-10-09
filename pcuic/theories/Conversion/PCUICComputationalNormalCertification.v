@@ -296,7 +296,6 @@ Proof.
     - exact (IHh1 _ hdty.2.2.2.2.1).2.
     - exact (IHh2 _ hdty.2.2.2.2.2).2.
     - exact e. }
-  1:{ intros T ht. exfalso. exact (cofix_case_scrutinee_absurd wfΣ hInj ht). }
   1:{ intros T ht. eapply C.dn_cofix_proj.
     - exact ht.
     - exact (cofix_projection_reduct_typing wfΣ ht e).

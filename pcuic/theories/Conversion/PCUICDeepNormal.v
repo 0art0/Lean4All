@@ -192,13 +192,6 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
     normal_form_eqb Σ nl nr = true ->
     normal_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
-| dn_cofix_case Γ ci p mfix idx args narg fn brs mdecl idecl :
-    declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    idecl.(ind_relevance) = Relevant ->
-    unfold_cofix mfix idx = Some (narg, fn) ->
-    normal_derivation (nj_step Γ
-      (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
-      (tCase ci p (mkApps fn args) brs))
 | dn_cofix_proj Γ p u pars s mfix idx args narg fn :
     unfold_cofix mfix idx = Some (narg, fn) ->
     normal_derivation (nj_step Γ
