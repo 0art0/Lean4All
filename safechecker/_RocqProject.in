@@ -49,3 +49,5 @@ theories/TemplateEnvWalk.v
 theories/TemplateEnvCheck.v
 theories/PCUICPositivityCheck.v
 theories/PCUICPositivityCheckTests.v
+theories/PCUICTelescopeType.v
+theories/TemplateIndCheck.v

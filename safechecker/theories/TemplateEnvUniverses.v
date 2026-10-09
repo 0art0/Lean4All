@@ -125,3 +125,48 @@ Proof.
     [|right; now intros [_ [_ ?]]].
   left. split; [exact hfresh|]. split; [exact hdecl|exact hsat].
 Defined.
+
+(** ** The sorts of an inductive's constructors
+
+    [check_ind_sorts] is the last universe condition a block carries.  At a
+    propositional sort it is a boolean about the allowed eliminations, and at
+    a type sort it asks that every constructor argument's sort be below the
+    inductive's, which [leq_universe_dec] decides one sort at a time. *)
+
+Definition leq_sort_dec φ s s' : {leq_sort φ s s'} + {~ leq_sort φ s s'}.
+Proof.
+  destruct s, s'; cbn.
+  all: try (left; exact Logic.I).
+  all: try (right; exact (fun h => h)).
+  exact (leq_universe_dec φ _ _).
+Defined.
+
+Definition check_constructors_smaller_dec φ cunivss ind_sort :
+  {check_constructors_smaller φ cunivss ind_sort} +
+  {~ check_constructors_smaller φ cunivss ind_sort}.
+Proof.
+  unfold check_constructors_smaller.
+  apply Forall_dec. intro cunivs.
+  apply Forall_dec. intro argsort.
+  exact (leq_sort_dec φ argsort ind_sort).
+Defined.
+
+(** [check_ind_sorts] is declared in [Type], so the answer is a sum and not a
+    [sumbool], although every branch of it is propositional. *)
+Definition check_ind_sorts_dec {cf : checker_flags} (Σ : global_env_ext)
+    kelim cdecls ind_finite ind_sort :
+  check_ind_sorts Σ kelim cdecls ind_finite ind_sort +
+  (check_ind_sorts Σ kelim cdecls ind_finite ind_sort -> False).
+Proof.
+  unfold check_ind_sorts.
+  destruct (Sort.to_family ind_sort).
+  - destruct (allowed_eliminations_subset kelim
+      (elim_sort_sprop_ind ind_finite cdecls));
+      [left; reflexivity|right; discriminate].
+  - destruct (allowed_eliminations_subset kelim
+      (elim_sort_prop_ind ind_finite cdecls));
+      [left; reflexivity|right; discriminate].
+  - destruct (check_constructors_smaller_dec
+      (global_ext_constraints Σ) cdecls ind_sort) as [yes|no];
+      [left; exact yes|right; exact no].
+Defined.

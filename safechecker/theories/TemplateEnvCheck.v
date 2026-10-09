@@ -20,12 +20,14 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICCumulativitySpec.
+  PCUICCumulativitySpec PCUICLiftSubst PCUICContextSubst PCUICSubslet.
+(** [PCUICCtxInst] is NOT imported: it has a lemma named [ctx_inst_def] that
+    would shadow the constructor of the same name. *)
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
   PCUICCertifiedNormalizationFuel TemplateBidirectional TemplateAnnotationSearch
-  TemplateEnvUniverses TemplateEnvWalk.
+  TemplateEnvUniverses TemplateEnvWalk PCUICTelescopeType.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool.
@@ -101,6 +103,55 @@ Proof.
     [|exact None].
   refine (Some (existT _ Δ (_, hread))).
   unfold on_context. unfold app_context in hw. rw app_nil_r in hw. exact hw.
+Defined.
+
+(** *** Instances of a telescope
+
+    [on_cindices] of a constructor is a [ctx_inst]: a list of terms consumed
+    against a telescope, each at the head declaration's type, with the rest of
+    the telescope substituted.  The walk keeps the telescope UNSUBSTITUTED,
+    together with the substitution that produced the one it runs over, so that
+    [wf_tele] never has to be substituted either; what gets substituted is the
+    head declaration alone, which [on_local_decl_subst] does, and the two
+    views of the telescope are reconciled by [subst_telescope_cons_subst]. *)
+Fixpoint check_ctx_inst (fuel : nat) (Γ : context) (hwΓ : wf_local Σ Γ)
+    (Δ0 : context) (ss : list term) (hss : subslet Σ Γ ss Δ0)
+    (Ξ : context) (hΞ : wf_tele (Σ := Σ) (Γ ,,, Δ0) Ξ) (raws : list Ast.term) :
+  option (∑ args, ctx_inst (typing Σ) Γ args (subst_telescope ss 0 Ξ) *
+    All2 (fun r a => template_adaptation r (trans a)) raws args).
+Proof.
+  destruct Ξ as [|d Ξ].
+  - (* the telescope is exhausted, so the arguments must be *)
+    destruct raws as [|r rest]; [|exact None].
+    refine (Some (existT _ [] (_, All2_nil))).
+    exact (ctx_inst_nil (typing Σ) Γ).
+  - destruct (wf_tele_tip hΞ) as [hd hΞ'].
+    pose proof (hd' := on_local_decl_subst wfΣ hss hd).
+    rw subst_telescope_cons.
+    destruct d as [na [b|] A dsort].
+  (* a let consumes no argument *)
+  + destruct hd' as [hb [s' [hA [esort hrel]]]].
+    pose proof (hss' := cons_let_def Σ Γ Δ0 ss na dsort b A hss hb).
+    destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vdef na dsort b A)
+      (subst0 ss b :: ss) hss' Ξ hΞ' raws) as [[args [hinst hread]]|];
+      [|exact None].
+    refine (Some (existT _ args (_, hread))).
+    cbn. refine (ctx_inst_def (typing Σ) Γ na dsort (subst0 ss b)
+      (subst0 ss A) args (subst_telescope ss 1 Ξ) _).
+    rw subst_telescope_cons_subst. exact hinst.
+  (* an assumption consumes the head of the list *)
+  + destruct raws as [|r rest]; [exact None|].
+    destruct hd' as [_ [s' [hA [esort hrel]]]].
+    destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
+      head_fuel guards fuel hwΓ r hA) as [[a [ha reada]]|]; [|exact None].
+    pose proof (hss' := cons_let_ass Σ Γ Δ0 ss na dsort a A hss ha).
+    destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vass na dsort A)
+      (a :: ss) hss' Ξ hΞ' rest) as [[args [hinst hread]]|]; [|exact None].
+    refine (Some (existT _ (a :: args) (_, _))).
+    * cbn. refine (ctx_inst_ass (typing Σ) Γ na dsort (subst0 ss A) a args
+        (subst_telescope ss 1 Ξ) ha _).
+      rw subst_telescope_cons_subst. exact hinst.
+    * constructor; [exact reada|exact hread].
 Defined.
 
 (** *** Constants *)
