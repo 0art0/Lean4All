@@ -77,7 +77,7 @@ End CertifiedFuel.
 Theorem normalization_termination_from_deep_normalization
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
-    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_termination wfΣ guards.
+    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_termination (sq wfΣ) guards.
 Proof.
   intros Γ t A s typed sorted.
   destruct (@C.deep_type_normalization_in cf Σ hNorm Γ t A s typed sorted)

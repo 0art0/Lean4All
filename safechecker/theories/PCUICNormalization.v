@@ -20,7 +20,12 @@ Local Open Scope type_scope.
 
 Section SyntaxNormalization.
 Context {cf : checker_flags} {Σ : global_env_ext}.
-Context (wfΣ : wf Σ).
+(** The well-formedness certificate is SQUASHED.  It is used twice, both
+    times to prove an equality of declarations from the uniqueness of names,
+    which is a proposition; nothing the evaluator computes depends on it.
+    Keeping it propositional is what lets the environment checker, whose own
+    certificates are squashed, call the evaluator at all. *)
+Context (wfΣ : ∥ wf Σ ∥).
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Record computed_head Γ t := {
@@ -855,9 +860,10 @@ Proof.
     refine (when_verified (negb (eta_record id)) _). intro noteta. apply negb_true_iff in noteta.
     refine (Some (I, _)). intros i' u' args' md' id' same declared'.
     injection same as name instances arguments. subst i'.
+    destruct wfΣ as [wfΣ'].
     destruct (declared_inductive_inj
-      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
-      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared')) as [em ei].
+      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ') declared)
+      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ') declared')) as [em ei].
     subst md' id'. exact noteta.
 Defined.
 
@@ -951,9 +957,10 @@ Proof.
     assert (constructor : declared_constructor Σ (i, 0) md' id' cd).
     { apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }
     assert (eta' : eta_record id' = true).
-    { destruct (declared_inductive_inj
-        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
-        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 constructor))) as [em ei].
+    { destruct wfΣ as [wfΣ'].
+      destruct (declared_inductive_inj
+        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ') declared)
+        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ') (proj1 constructor))) as [em ei].
       now rw ei. }
     destruct (rec (task_args Γ (params ++ record_projections i md' id' u params t)
       (List.rev (cstr_telescope i md' cd u)))) as [[nargs hargs]|]; [|exact None].
@@ -1103,8 +1110,8 @@ Definition isconv_term_with_fuel fuel {Γ t u A s}
     (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
     (hA : typing Σ Γ A (tSort s)) :
     option (conversion_result (cumulSpec0 typing Σ Γ Conv t u A)) :=
-  match normalize_with_fuel wfΣ guards fuel Γ t A s,
-        normalize_with_fuel wfΣ guards fuel Γ u A s with
+  match normalize_with_fuel (sq wfΣ) guards fuel Γ t A s,
+        normalize_with_fuel (sq wfΣ) guards fuel Γ u A s with
   | Some nl, Some nr => Some (isconv_normalized wfΣ hInj hNorm hApp
       (translate_typed ht) (translate_typed hu) hA hA nl nr)
   | _, _ => None

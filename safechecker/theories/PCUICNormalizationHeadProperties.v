@@ -165,19 +165,19 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Lemma run_normalization_head_cache fuel Γ t result :
-  run_normalization wfΣ guards fuel (task_head Γ t) = Some result ->
+  run_normalization (sq wfΣ) guards fuel (task_head Γ t) = Some result ->
   head_cache_complete result.
 Proof.
   intro succeeds. destruct fuel as [|fuel]; [discriminate succeeds|].
-  exact (normalize_head_cache_complete wfΣ (run_normalization wfΣ guards fuel)
+  exact (normalize_head_cache_complete wfΣ (run_normalization (sq wfΣ) guards fuel)
     Γ t result succeeds).
 Qed.
 
 Lemma run_original_neutral_complete fuel Γ t result :
   whne Σ Γ t ->
-  run_normalization wfΣ guards fuel (task_head Γ t) = Some result ->
+  run_normalization (sq wfΣ) guards fuel (task_head Γ t) = Some result ->
   {neutral : whne Σ Γ t &
-    original_neutral (run_normalization wfΣ guards fuel) Γ t = Some neutral}.
+    original_neutral (run_normalization (sq wfΣ) guards fuel) Γ t = Some neutral}.
 Proof.
   intros neutral succeeds.
   destruct (run_normalization_head_cache fuel Γ t result succeeds neutral)
@@ -187,12 +187,12 @@ Defined.
 
 Lemma original_neutral_fuel_from_head Γ t :
   whne Σ Γ t ->
-  {fuel : nat & run_normalization wfΣ guards fuel (task_head Γ t) <> None} ->
+  {fuel : nat & run_normalization (sq wfΣ) guards fuel (task_head Γ t) <> None} ->
   {fuel : nat & {neutral : whne Σ Γ t &
-    original_neutral (run_normalization wfΣ guards fuel) Γ t = Some neutral}}.
+    original_neutral (run_normalization (sq wfΣ) guards fuel) Γ t = Some neutral}}.
 Proof.
   intros neutral [fuel succeeds].
-  destruct (run_normalization wfΣ guards fuel (task_head Γ t)) as [result|] eqn:computed;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ t)) as [result|] eqn:computed;
     [|contradiction].
   exists fuel. exact (run_original_neutral_complete fuel Γ t result neutral computed).
 Defined.

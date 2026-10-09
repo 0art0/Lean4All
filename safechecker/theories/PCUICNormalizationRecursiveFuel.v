@@ -26,7 +26,7 @@ Definition recursive_fuel_statement j : Type :=
   match j with
   | nj_normal Γ t _ A _ s | nj_normal_whnf Γ t _ A _ s =>
       forall requested, normal_sort_eqb Σ s requested = true ->
-      {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A requested <> None}
+      {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A requested <> None}
   | nj_neutral Γ t _ A s => forall nA, deep_type Σ Γ A nA s -> forall requested,
       normal_sort_eqb Σ s requested = true ->
       query_fuel_bound wfΣ guards (task_neutral Γ t requested)
@@ -50,7 +50,7 @@ Local Ltac promote_bound fuel success :=
   | run_normalization ?env ?gs ?old ?q = Some ?result =>
     let later := fresh "later" in
     assert (later : run_normalization env gs fuel q = Some result)
-      by (exact (run_normalization_extends env gs old fuel
+      by (exact (run_normalization_extends wfΣ gs old fuel
         ltac:(unfold fuel; lia) q result success));
     clear success; rename later into success
   end.
@@ -317,7 +317,7 @@ Proof.
       cbn [normal_form_eqb].
       rw eqb_refl !normal_sort_eqb_refl domainEq codomainEq. reflexivity. }
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_spine (run_normalization wfΣ guards fuel) Γ h T (a :: args) hint <> None).
+    change (normalize_spine (run_normalization (sq wfΣ) guards fuel) Γ h T (a :: args) hint <> None).
     unfold normalize_spine.
     destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) a.(aa_name).(binder_relevance))
       as [valid|invalid]; [|contradiction].
@@ -332,7 +332,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel argument. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_arguments (run_normalization wfΣ guards fuel)
+    change (normalize_arguments (run_normalization (sq wfΣ) guards fuel)
       Γ (a :: args) (vass na s A :: Δ) <> None).
     cbn [normalize_arguments vass].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -340,7 +340,7 @@ Proof.
     rw domain argument tail. discriminate.
   - destruct IHcert as [fuel [[margs htail] tail]].
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_arguments (run_normalization wfΣ guards fuel)
+    change (normalize_arguments (run_normalization (sq wfΣ) guards fuel)
       Γ args (vdef na s b A :: Δ) <> None).
     cbn [normalize_arguments vdef].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -353,7 +353,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_context (run_normalization wfΣ guards fuel)
+    change (normalize_context (run_normalization (sq wfΣ) guards fuel)
       Γ (vass na s A :: Δ) <> None).
     cbn [normalize_context vass].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -366,7 +366,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel body. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_context (run_normalization wfΣ guards fuel)
+    change (normalize_context (run_normalization (sq wfΣ) guards fuel)
       Γ (vdef na s b A :: Δ) <> None).
     cbn [normalize_context vdef].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -382,7 +382,7 @@ Proof.
     promote_bound fuel domain. promote_bound fuel body.
     promote_bound fuel ctx. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_branches (run_normalization wfΣ guards fuel)
+    change (normalize_branches (run_normalization (sq wfΣ) guards fuel)
       Γ ci mdecl idecl p k (cdecl :: ctors) (br :: brs) <> None).
     unfold normalize_branches.
     destruct (context_names_dec br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl))
@@ -399,7 +399,7 @@ Proof.
     promote_bound fuel declaredType. promote_bound fuel liftedType.
     promote_bound fuel body. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_mfix (run_normalization wfΣ guards fuel) Γ Ξ (d :: ds) <> None).
+    change (normalize_mfix (run_normalization (sq wfΣ) guards fuel) Γ Ξ (d :: ds) <> None).
     unfold normalize_mfix.
     match goal with
     | |- context [@Classes.eq_dec ?ty ?instance ?left ?right] =>
@@ -425,7 +425,7 @@ Defined.
 Corollary computational_normal_recursive_fuel Γ t n A nA s
     (cert : deep_normal Σ Γ t n A nA s) requested :
   normal_sort_eqb Σ s requested = true ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A requested <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A requested <> None}.
 Proof. exact (computational_recursive_fuel _ cert requested). Defined.
 
 Corollary computational_args_recursive_fuel Γ args Δ n

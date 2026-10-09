@@ -50,11 +50,11 @@ Defined.
     independently of the certificate that establishes it. *)
 Lemma normalize_term_neutral_certificate (worker : normalization_worker (Σ := Σ))
     Γ t A nA s (left right : deep_type_whnf Σ Γ A nA s) :
-  normalize_term_neutral wfΣ worker Γ t A nA s left <> None ->
-  normalize_term_neutral wfΣ worker Γ t A nA s right <> None.
+  normalize_term_neutral (sq wfΣ) worker Γ t A nA s left <> None ->
+  normalize_term_neutral (sq wfΣ) worker Γ t A nA s right <> None.
 Proof.
   unfold normalize_term_neutral. intro succeeds.
-  destruct (non_eta_type wfΣ A) as [[nonprod nonrecord]|]; [|contradiction].
+  destruct (non_eta_type (sq wfΣ) A) as [[nonprod nonrecord]|]; [|contradiction].
   destruct (worker (task_neutral Γ t s)) as [[n T S nT hn hT]|]; [|contradiction].
   destruct (verified_success_input _ _ succeeds) as [sorts checked].
   apply verified_not_none; [exact sorts|intro sortWitness].
@@ -108,8 +108,8 @@ Local Ltac copy_certificate_checks worker succeeds :=
 
 Lemma normalize_term_sort_certificate (worker : normalization_worker (Σ := Σ))
     Γ t S U (left right : deep_type_whnf Σ Γ (tSort S) (nfSort S) U) :
-  normalize_term_sort wfΣ worker Γ t S U left <> None ->
-  normalize_term_sort wfΣ worker Γ t S U right <> None.
+  normalize_term_sort (sq wfΣ) worker Γ t S U left <> None ->
+  normalize_term_sort (sq wfΣ) worker Γ t S U right <> None.
 Proof.
   destruct t; cbn [normalize_term_sort]; try apply normalize_term_neutral_certificate.
   all: intro succeeds; unfold normalize_term_sort in *; copy_certificate_checks worker succeeds.
@@ -127,8 +127,8 @@ Qed.
 Lemma normalize_term_ind_other_certificate (worker : normalization_worker (Σ := Σ))
     Γ t i u params md id nI s declared declared' noteta noteta'
     (left right : deep_type_whnf Σ Γ (tInd i u params) nI s) :
-  normalize_term_ind_other wfΣ guards worker Γ t i u params md id nI s declared noteta left <> None ->
-  normalize_term_ind_other wfΣ guards worker Γ t i u params md id nI s declared' noteta' right <> None.
+  normalize_term_ind_other (sq wfΣ) guards worker Γ t i u params md id nI s declared noteta left <> None ->
+  normalize_term_ind_other (sq wfΣ) guards worker Γ t i u params md id nI s declared' noteta' right <> None.
 Proof.
   intro succeeds. unfold normalize_term_ind_other in *.
   copy_certificate_checks worker succeeds.
@@ -144,8 +144,8 @@ Qed.
 Lemma normalize_term_ind_certificate (worker : normalization_worker (Σ := Σ))
     Γ t i u params md id nI s declared declared' normal normal'
     (left right : deep_type_whnf Σ Γ (tInd i u params) nI s) :
-  normalize_term_ind wfΣ guards worker Γ t i u params md id nI s declared left normal <> None ->
-  normalize_term_ind wfΣ guards worker Γ t i u params md id nI s declared' right normal' <> None.
+  normalize_term_ind (sq wfΣ) guards worker Γ t i u params md id nI s declared left normal <> None ->
+  normalize_term_ind (sq wfΣ) guards worker Γ t i u params md id nI s declared' right normal' <> None.
 Proof.
   intro succeeds. unfold normalize_term_ind in *.
   copy_certificate_checks worker succeeds.
@@ -189,8 +189,8 @@ Lemma normalize_term_head_certificate_compatible (worker : normalization_worker 
     (compatible : worker_term_certificate_compatible worker)
     Γ t A nA s (left right : deep_type_whnf Σ Γ A nA s)
     (normal normal' : whnf Σ Γ t) :
-  normalize_term_head wfΣ guards worker Γ t A nA s left normal <> None ->
-  normalize_term_head wfΣ guards worker Γ t A nA s right normal' <> None.
+  normalize_term_head (sq wfΣ) guards worker Γ t A nA s left normal <> None ->
+  normalize_term_head (sq wfΣ) guards worker Γ t A nA s right normal' <> None.
 Proof.
   intro succeeds. depelim left; depelim right.
   all: try match goal with proof : @eq normal_form _ _ |- _ => inversion proof; subst end.
@@ -219,7 +219,7 @@ Qed.
 (** At fixed syntax, sort, and normal form, termination is independent of
     which type certificate is supplied to the term task. *)
 Lemma run_normalization_term_certificate_compatible fuel :
-  worker_term_certificate_compatible (run_normalization wfΣ guards fuel).
+  worker_term_certificate_compatible (run_normalization (sq wfΣ) guards fuel).
 Proof.
   induction fuel as [|fuel IH]; unfold worker_term_certificate_compatible in *;
     intros Γ t A nA s left right succeeds; [exfalso; apply succeeds; reflexivity|].
@@ -230,15 +230,15 @@ Proof.
   all: destruct (type_head Γ A nA _ right) as [C [rightRed rightNormal]].
   all: pose proof (PCUICDeepNormalDeterminism.normal_derivation_determinism wfΣ
     _ leftRed _ _ rightRed) as endpoint; subst C.
-  all: destruct (run_normalization wfΣ guards fuel (task_head Γ t)) as [head|]; [|contradiction].
-  all: assert (source : normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ t)) as [head|]; [|contradiction].
+  all: assert (source : normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ head.(head_term) B nA _ leftNormal head.(head_normal) <> None)
-    by (destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+    by (destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
       Γ head.(head_term) B nA _ leftNormal head.(head_normal)); [discriminate|contradiction]).
-  all: pose proof (normalize_term_head_certificate_compatible (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_certificate_compatible (run_normalization (sq wfΣ) guards fuel)
     IH Γ head.(head_term) B nA _ leftNormal rightNormal head.(head_normal) head.(head_normal) source)
     as target.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ head.(head_term) B nA _ rightNormal head.(head_normal)) as [[nf cert]|];
     [discriminate|contradiction].
 Qed.
@@ -258,8 +258,8 @@ Qed.
 Lemma run_normalization_term_reduced_type_compatible fuel Γ t A B nA s
     (red : deep_red_type Σ Γ A B s)
     (left : deep_type Σ Γ A nA s) (right : deep_type Σ Γ B nA s) :
-  run_normalization wfΣ guards fuel (task_term Γ t B nA s right) <> None ->
-  run_normalization wfΣ guards fuel (task_term Γ t A nA s left) <> None.
+  run_normalization (sq wfΣ) guards fuel (task_term Γ t B nA s right) <> None ->
+  run_normalization (sq wfΣ) guards fuel (task_term Γ t A nA s left) <> None.
 Proof.
   intro succeeds. destruct fuel as [|fuel]; [exfalso; apply succeeds; reflexivity|].
   destruct s as [| |level]; [discriminate| |].
@@ -269,15 +269,15 @@ Proof.
   all: destruct (type_head Γ B nA _ right) as [D [rightRed rightNormal]].
   all: pose proof (computational_type_heads_after_reduction Γ A B C D _
     red leftRed rightRed) as endpoint; subst D.
-  all: destruct (run_normalization wfΣ guards fuel (task_head Γ t)) as [head|]; [|contradiction].
-  all: assert (source : normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ t)) as [head|]; [|contradiction].
+  all: assert (source : normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ head.(head_term) C nA _ rightNormal head.(head_normal) <> None)
-    by (destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+    by (destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
       Γ head.(head_term) C nA _ rightNormal head.(head_normal)); [discriminate|contradiction]).
-  all: pose proof (normalize_term_head_certificate_compatible (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_certificate_compatible (run_normalization (sq wfΣ) guards fuel)
     (run_normalization_term_certificate_compatible fuel) Γ head.(head_term) C nA _
     rightNormal leftNormal head.(head_normal) head.(head_normal) source) as target.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ head.(head_term) C nA _ leftNormal head.(head_normal)) as [[nf cert]|];
     [discriminate|contradiction].
 Qed.
@@ -305,8 +305,8 @@ Defined.
 
 Lemma term_fuel_from_entry_and_type_cache Γ t A nA s
     (cache : deep_type Σ Γ A nA s) cacheFuel :
-  run_normalization wfΣ guards cacheFuel (task_type Γ A s) = Some (existT _ nA cache) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None} ->
+  run_normalization (sq wfΣ) guards cacheFuel (task_type Γ A s) = Some (existT _ nA cache) ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None} ->
   query_fuel_bound wfΣ guards (task_term Γ t A nA s cache).
 Proof.
   intros cached entry.
@@ -330,19 +330,19 @@ Defined.
 Lemma computed_type_caches_after_reduction fuel Γ A B nA nB s
     (red : deep_red_type Σ Γ A B s)
     (left : deep_type Σ Γ A nA s) (right : deep_type Σ Γ B nB s) :
-  run_normalization wfΣ guards fuel (task_type Γ A s) = Some (existT _ nA left) ->
-  run_normalization wfΣ guards fuel (task_type Γ B s) = Some (existT _ nB right) ->
+  run_normalization (sq wfΣ) guards fuel (task_type Γ A s) = Some (existT _ nA left) ->
+  run_normalization (sq wfΣ) guards fuel (task_type Γ B s) = Some (existT _ nB right) ->
   nA = nB.
 Proof.
   intros leftSuccess rightSuccess. destruct fuel as [|fuel]; [discriminate|].
-  change (normalize_type (run_normalization wfΣ guards fuel) Γ A s = Some (existT _ nA left))
+  change (normalize_type (run_normalization (sq wfΣ) guards fuel) Γ A s = Some (existT _ nA left))
     in leftSuccess.
-  change (normalize_type (run_normalization wfΣ guards fuel) Γ B s = Some (existT _ nB right))
+  change (normalize_type (run_normalization (sq wfΣ) guards fuel) Γ B s = Some (existT _ nB right))
     in rightSuccess.
   unfold normalize_type in leftSuccess, rightSuccess.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ A)) as [headA|]
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ A)) as [headA|]
     eqn:headASuccess; [|discriminate].
-  destruct (run_normalization wfΣ guards fuel (task_head Γ B)) as [headB|]
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ B)) as [headB|]
     eqn:headBSuccess; [|discriminate].
   depelim red.
   assert (endpointA : headA.(head_term) = B).
@@ -352,7 +352,7 @@ Proof.
       [apply dn_red_refl|exact red2|exact headBSuccess]. }
   destruct headA as [C reductionA normalA sourceA], headB as [D reductionB normalB sourceB].
   cbn in endpointA, endpointB, leftSuccess, rightSuccess. subst C D.
-  destruct (normalize_type_head (run_normalization wfΣ guards fuel) Γ B s)
+  destruct (normalize_type_head (run_normalization (sq wfΣ) guards fuel) Γ B s)
     as [[form cert]|]; [|discriminate].
   pose proof (f_equal (fun out => option_map (@projT1 normal_form _) out) leftSuccess) as sameA.
   pose proof (f_equal (fun out => option_map (@projT1 normal_form _) out) rightSuccess) as sameB.
@@ -362,8 +362,8 @@ Qed.
 Lemma entry_fuel_before_type_reduction Γ t A B s
     (red : deep_red_type Σ Γ A B s) :
   query_fuel_bound wfΣ guards (task_type Γ A s) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t B s <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t B s <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros [typeFuel [[nA hA] typeSuccess]] entry.
   destruct (normalize_with_fuel_bound wfΣ guards Γ t B s entry)
@@ -405,7 +405,7 @@ Proof.
   all: cbn [run_normalization normalization_step normalize_term] in bodyLater |- *.
   all: unfold normalize_nonproof_term in bodyLater |- *.
   all: destruct (type_head Γ A nA _ hA) as [B [typeRed typeNormal]].
-  all: destruct (run_normalization wfΣ guards fuel (task_head Γ u)) as [bodyHead|]
+  all: destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ u)) as [bodyHead|]
     eqn:bodyHeadSuccess; [|discriminate].
   all: assert (bodyEndpoint : bodyHead.(head_term) = u)
     by (eapply run_normalization_head_endpoint;
@@ -413,22 +413,22 @@ Proof.
   all: rw headLater.
   all: destruct head as [v reduction whnormal source], bodyHead as [w bodyRed bodyNormal bodySource];
     cbn in endpoint, bodyEndpoint, bodyLater |- *; subst v w.
-  all: assert (sourceSuccess : normalize_term_head wfΣ guards
-    (run_normalization wfΣ guards fuel) Γ u B nA _ typeNormal bodyNormal <> None)
-    by (destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: assert (sourceSuccess : normalize_term_head (sq wfΣ) guards
+    (run_normalization (sq wfΣ) guards fuel) Γ u B nA _ typeNormal bodyNormal <> None)
+    by (destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
       Γ u B nA _ typeNormal bodyNormal); [discriminate|discriminate]).
-  all: pose proof (normalize_term_head_certificate_compatible (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_certificate_compatible (run_normalization (sq wfΣ) guards fuel)
     (run_normalization_term_certificate_compatible fuel) Γ u B nA _
     typeNormal typeNormal bodyNormal whnormal sourceSuccess) as target.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ u B nA _ typeNormal whnormal) as [[result resultNormal]|]; [discriminate|contradiction].
 Defined.
 
 Lemma entry_fuel_before_head_reduction Γ t u A s :
   whred Σ Γ t u -> whnf Σ Γ u ->
   query_fuel_bound wfΣ guards (task_head Γ t) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ u A s <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u A s <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros red normal head entry.
   destruct (normalize_with_fuel_bound wfΣ guards Γ u A s entry)
@@ -463,7 +463,7 @@ Proof.
   all: cbn [run_normalization normalization_step normalize_term] in bodyLater |- *.
   all: unfold normalize_nonproof_term in bodyLater |- *.
   all: destruct (type_head Γ A nA _ hA) as [B [typeRed typeNormal]].
-  all: destruct (run_normalization wfΣ guards fuel (task_head Γ t)) as [bodyHead|]
+  all: destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ t)) as [bodyHead|]
     eqn:bodyHeadSuccess; [|discriminate].
   all: assert (bodyEndpoint : bodyHead.(head_term) = u)
     by (eapply run_normalization_head_endpoint;
@@ -471,22 +471,22 @@ Proof.
   all: rw headLater.
   all: destruct head as [v reduction whnormal source], bodyHead as [w bodyRed bodyNormal bodySource];
     cbn in endpoint, bodyEndpoint, bodyLater |- *; subst v w.
-  all: assert (sourceSuccess : normalize_term_head wfΣ guards
-    (run_normalization wfΣ guards fuel) Γ u B nA _ typeNormal bodyNormal <> None)
-    by (destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: assert (sourceSuccess : normalize_term_head (sq wfΣ) guards
+    (run_normalization (sq wfΣ) guards fuel) Γ u B nA _ typeNormal bodyNormal <> None)
+    by (destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
       Γ u B nA _ typeNormal bodyNormal); [discriminate|discriminate]).
-  all: pose proof (normalize_term_head_certificate_compatible (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_certificate_compatible (run_normalization (sq wfΣ) guards fuel)
     (run_normalization_term_certificate_compatible fuel) Γ u B nA _
     typeNormal typeNormal bodyNormal whnormal sourceSuccess) as target.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ u B nA _ typeNormal whnormal) as [[result resultNormal]|]; [discriminate|contradiction].
 Defined.
 
 Lemma entry_fuel_after_head_reduction Γ t u A s :
   whred Σ Γ t u -> whnf Σ Γ u ->
   query_fuel_bound wfΣ guards (task_head Γ u) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ u A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u A s <> None}.
 Proof.
   intros red normal head entry.
   destruct (normalize_with_fuel_bound wfΣ guards Γ t A s entry)
@@ -506,8 +506,8 @@ Lemma reduction_entry_fuel Γ t u A B s
     (termRed : deep_red_term Σ Γ t u B s) :
   query_fuel_bound wfΣ guards (task_type Γ A s) ->
   query_fuel_bound wfΣ guards (task_head Γ t) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ u B s <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u B s <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros typeBound headBound endpointBound. depelim termRed.
   apply (entry_fuel_before_type_reduction Γ t A B s typeRed typeBound).
@@ -519,7 +519,7 @@ Lemma normalize_term_sort_from_type_head (worker : normalization_worker (Σ := �
     Γ t S U (hType : deep_type_whnf Σ Γ (tSort S) (nfSort S) U) :
   isSort t || isProd t || isInd t = true ->
   normalize_type_head worker Γ t S <> None ->
-  normalize_term_sort wfΣ worker Γ t S U hType <> None.
+  normalize_term_sort (sq wfΣ) worker Γ t S U hType <> None.
 Proof.
   intros shape succeeds. destruct t; cbn [isSort isProd isInd] in shape; try discriminate.
   all: cbn [normalize_type_head normalize_term_sort] in succeeds |- *.
@@ -544,7 +544,7 @@ Lemma normalize_term_head_sort_from_type_head (worker : normalization_worker (Σ
     (normal : whnf Σ Γ t) :
   isSort t || isProd t || isInd t = true ->
   normalize_type_head worker Γ t S <> None ->
-  normalize_term_head wfΣ guards worker Γ t (tSort S) (nfSort S) U hType normal <> None.
+  normalize_term_head (sq wfΣ) guards worker Γ t (tSort S) (nfSort S) U hType normal <> None.
 Proof.
   intros shape succeeds. depelim hType.
   - assert (canonical : e' = eq_refl) by (apply UIP_dec; apply normal_form_syntax_eq_dec).
@@ -575,15 +575,15 @@ Proof.
   { eapply run_normalization_head_endpoint; [exact red|exact normal|exact headLater]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   destruct U as [| |level]; [discriminate| |].
-  all: change (normalize_nonproof_term wfΣ guards (run_normalization wfΣ guards fuel)
+  all: change (normalize_nonproof_term (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ t T (nfSort S) _ (dn_type_red Σ Γ T (tSort S) (nfSort S) _ typeRed hType) eq_refl <> None).
   all: unfold normalize_nonproof_term; cbn [type_head normalized_type_head_certificate].
   all: rw headLater.
   all: destruct head as [v reduction whnormal source]; cbn in endpoint |- *; subst v.
-  all: assert (succeeds : normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: assert (succeeds : normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ u (tSort S) (nfSort S) _ hType whnormal <> None).
   all: try solve [eapply normalize_term_head_sort_from_type_head; [exact shape|exact typeLater]].
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ u (tSort S) (nfSort S) _ hType whnormal) as [[nf cert]|]; [discriminate|contradiction].
 Defined.
 
@@ -594,7 +594,7 @@ Lemma sort_type_entry_fuel Γ t u T S U
   query_fuel_bound wfΣ guards (task_type Γ T U) ->
   query_fuel_bound wfΣ guards (task_head Γ t) ->
   type_head_fuel_bound wfΣ guards Γ u S ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t T U <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t T U <> None}.
 Proof.
   intros red normal shape [typeFuel [[nT cache] typeSuccess]] head value.
   depelim cache.
@@ -663,7 +663,7 @@ Proof.
   { eapply run_normalization_head_endpoint; [exact red|exact normal|exact headLater]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   destruct S as [| |u]; [discriminate| |].
-  all: change (normalize_term wfΣ guards (run_normalization wfΣ guards fuel)
+  all: change (normalize_term (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ t T (nfProd na.(binder_relevance) sa sb nA nB) _
       (dn_type_red Σ Γ T (tProd na sa sb A B) _ _ typeRed
         (dn_type_prod Σ Γ na sa sb A B _ nA nB sorted relevance equal domain codomain)) <> None).
@@ -721,7 +721,7 @@ Lemma normalize_term_head_cofix_success (worker : normalization_worker (Σ := Σ
   worker (task_mfix Γ (fix_context ds) ds) <> None ->
   worker (task_spine Γ (tCoFix ds idx) decl.(dtype) args s) <> None ->
   worker (task_type Γ T s) <> None ->
-  normalize_term_head wfΣ guards worker Γ (mkApps (tCoFix ds idx) args)
+  normalize_term_head (sq wfΣ) guards worker Γ (mkApps (tCoFix ds idx) args)
     (tInd i u params) nI s hI normal <> None.
 Proof.
   intros declared noteta selected guarded wellformed forms definitions spine result.
@@ -796,17 +796,17 @@ Proof.
       [exact red|apply dn_whnf_cofix_app|exact headLater]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   destruct s as [| |level]; [discriminate| |].
-  all: change (normalize_nonproof_term wfΣ guards (run_normalization wfΣ guards fuel)
+  all: change (normalize_nonproof_term (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ t A nI _ (dn_type_red Σ Γ A (tInd i u params) nI _ typeRed hI) eq_refl <> None).
   all: unfold normalize_nonproof_term; cbn [type_head normalized_type_head_certificate].
   all: rw headLater.
   all: destruct head as [v reduction normal cache]; cbn in endpoint |- *; subst v.
-  all: pose proof (normalize_term_head_cofix_success (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_cofix_success (run_normalization (sq wfΣ) guards fuel)
     Γ ds idx decl args i u params md id nI _ hI normal nargs T nT sT reference referenceType
     declared noteta selected guarded wellformed forms
     ltac:(rw definitionsLater; discriminate) ltac:(rw spineLater; discriminate)
     ltac:(rw resultLater; discriminate)) as succeeds.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ (mkApps (tCoFix ds idx) args) (tInd i u params) nI _ hI normal)
     as [[nf cert]|]; [discriminate|contradiction].
 Defined.
@@ -818,7 +818,7 @@ Lemma normalize_term_head_record_success (worker : normalization_worker (Σ := �
   declared_constructor Σ (i, 0) md id cd -> eta_record id = true ->
   worker (task_args Γ (params ++ record_projections i md id u params t)
     (List.rev (cstr_telescope i md cd u))) <> None ->
-  normalize_term_head wfΣ guards worker Γ t (tInd i u params) nI s hI normal <> None.
+  normalize_term_head (sq wfΣ) guards worker Γ t (tInd i u params) nI s hI normal <> None.
 Proof.
   intros constructor eta arguments. depelim hI.
   - destruct (declared_inductive_inj
@@ -873,15 +873,15 @@ Proof.
   { eapply run_normalization_head_endpoint; [exact red|exact normal|exact headLater]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   destruct s as [| |level]; [discriminate| |].
-  all: change (normalize_nonproof_term wfΣ guards (run_normalization wfΣ guards fuel)
+  all: change (normalize_nonproof_term (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ t A nI _ (dn_type_red Σ Γ A (tInd i u params) nI _ typeRed hI) eq_refl <> None).
   all: unfold normalize_nonproof_term; cbn [type_head normalized_type_head_certificate].
   all: rw headLater.
   all: destruct head as [v reduction headNormal cache]; cbn in endpoint |- *; subst v.
-  all: pose proof (normalize_term_head_record_success (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_record_success (run_normalization (sq wfΣ) guards fuel)
     Γ f i u params md id cd nI _ hI headNormal constructor eta
     ltac:(rw argumentsLater; discriminate)) as succeeds.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ f (tInd i u params) nI _ hI headNormal) as [[nf cert]|]; [discriminate|contradiction].
 Defined.
 
@@ -894,7 +894,7 @@ Lemma normalize_term_head_constructor_success (worker : normalization_worker (Σ
   eta_record id = false -> normal_form_eqb Σ nI nT = true ->
   worker (task_args Γ args (List.rev (cstr_telescope i md cd u))) <> None ->
   worker (task_type Γ (cstr_node_type i md cd u args) s) <> None ->
-  normalize_term_head wfΣ guards worker Γ (tConstruct i k u args)
+  normalize_term_head (sq wfΣ) guards worker Γ (tConstruct i k u args)
     (tInd i v params) nI s hI normal <> None.
 Proof.
   intros constructor instance noteta forms arguments result. depelim hI.
@@ -961,16 +961,16 @@ Proof.
       [exact red|apply dn_whnf_construct|exact headLater]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   destruct s as [| |level]; [discriminate| |].
-  all: change (normalize_nonproof_term wfΣ guards (run_normalization wfΣ guards fuel)
+  all: change (normalize_nonproof_term (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ t A nI _ (dn_type_red Σ Γ A (tInd i v params) nI _ typeRed hI) eq_refl <> None).
   all: unfold normalize_nonproof_term; cbn [type_head normalized_type_head_certificate].
   all: rw headLater.
   all: destruct head as [node reduction normal cache]; cbn in endpoint |- *; subst node.
-  all: pose proof (normalize_term_head_constructor_success (run_normalization wfΣ guards fuel)
+  all: pose proof (normalize_term_head_constructor_success (run_normalization (sq wfΣ) guards fuel)
     Γ i k u args md id cd v params nI _ hI normal nT sT referenceType
     constructor instance noteta forms ltac:(rw argumentsLater; discriminate)
     ltac:(rw resultLater; discriminate)) as succeeds.
-  all: destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+  all: destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tConstruct i k u args) (tInd i v params) nI _ hI normal)
     as [[nf cert]|]; [discriminate|contradiction].
 Defined.
@@ -989,7 +989,7 @@ Lemma constructor_entry_fuel Γ t A i k u args md id cd v params nI s
   query_fuel_bound wfΣ guards (task_head Γ t) ->
   query_fuel_bound wfΣ guards (task_args Γ args (List.rev (cstr_telescope i md cd u))) ->
   query_fuel_bound wfΣ guards (task_type Γ (cstr_node_type i md cd u args) s) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros constructor instance noteta forms red [typeFuel [[mI cache] typeSuccess]]
     head arguments result.
@@ -1018,7 +1018,7 @@ Lemma record_entry_fuel Γ t f A i u params md id cd nI s
   query_fuel_bound wfΣ guards (task_head Γ t) ->
   query_fuel_bound wfΣ guards (task_args Γ (params ++ record_projections i md id u params f)
     (List.rev (cstr_telescope i md cd u))) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros constructor eta red normal [typeFuel [[mI cache] typeSuccess]] head arguments.
   depelim cache.
@@ -1045,7 +1045,7 @@ Lemma cofix_entry_fuel Γ t A ds idx decl args i u params md id nI s
   query_fuel_bound wfΣ guards (task_mfix Γ (fix_context ds) ds) ->
   query_fuel_bound wfΣ guards (task_spine Γ (tCoFix ds idx) decl.(dtype) args s) ->
   query_fuel_bound wfΣ guards (task_type Γ T s) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros declared noteta selected guarded wellformed forms red
     [typeFuel [[mI cache] typeSuccess]] head definitions spine result.
@@ -1074,7 +1074,7 @@ Lemma function_entry_fuel Γ t f T na sa sb A B S
     query_fuel_bound wfΣ guards
       (task_term (Γ ,, vass na sa A)
         (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0)) B mB sb hB)) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t T S <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t T S <> None}.
 Proof.
   intros red normal [typeFuel [[mT cache] typeSuccess]] head body.
   depelim cache.
@@ -1098,17 +1098,17 @@ Lemma function_entry_fuel_from_body Γ t f T na sa sb A B S
   whred Σ Γ t f -> whnf Σ Γ f ->
   query_fuel_bound wfΣ guards (task_type Γ T S) ->
   query_fuel_bound wfΣ guards (task_head Γ t) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel (Γ ,, vass na sa A)
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel (Γ ,, vass na sa A)
     (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0)) B sb <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t T S <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t T S <> None}.
 Proof.
   intros red normal [typeFuel [result typeSuccess]] head body.
   pose proof typeSuccess as typeQuery.
   destruct typeFuel as [|typeFuel]; [discriminate|].
-  change (normalize_type (run_normalization wfΣ guards typeFuel) Γ T S = Some result)
+  change (normalize_type (run_normalization (sq wfΣ) guards typeFuel) Γ T S = Some result)
     in typeSuccess.
   unfold normalize_type in typeSuccess.
-  destruct (run_normalization wfΣ guards typeFuel (task_head Γ T))
+  destruct (run_normalization (sq wfΣ) guards typeFuel (task_head Γ T))
     as [[P reduction typeNormal source]|] eqn:headType; [|discriminate].
   assert (endpoint : P = tProd na sa sb A B).
   { symmetry. exact (PCUICDeepNormalDeterminism.normal_derivation_determinism wfΣ _ typeRed
@@ -1123,9 +1123,9 @@ Proof.
     eapply (verified_success_implies test next partial _);
       [intros equal continued|exact verified]
   end.
-  destruct (run_normalization wfΣ guards typeFuel (task_type Γ A sa))
+  destruct (run_normalization (sq wfΣ) guards typeFuel (task_type Γ A sa))
     as [[nA hA]|] eqn:domain; [|discriminate].
-  destruct (run_normalization wfΣ guards typeFuel (task_type (Γ ,, vass na sa A) B sb))
+  destruct (run_normalization (sq wfΣ) guards typeFuel (task_type (Γ ,, vass na sa A) B sb))
     as [[nB hB]|] eqn:codomain; [|discriminate].
   assert (partialResult : partial = existT _ (nfProd na.(binder_relevance) sa sb nA nB)
     (dn_type_prod Σ Γ na sa sb A B S nA nB sorted relevance equal hA hB)) by congruence.

@@ -265,7 +265,7 @@ Lemma head_fuel_after_direct_step Γ t u (step : shallow_step (Σ := Σ) Γ t u)
 Proof.
   intros direct [fuel [head success]].
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ t <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ t <> None).
   unfold normalize_head. rw direct.
   unfold continue_step. rw success. discriminate.
 Defined.
@@ -412,7 +412,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [exact red|exact (dn_whnf_ne Σ Γ g neutral)|exact success]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) <> None).
   unfold normalize_head. rw initial.
   unfold normalize_application_head, normalize_application_endpoint. rw success.
@@ -470,7 +470,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [apply dn_red_refl|apply dn_whnf_cofix_app|exact success]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ
     (tApp na sa sb A B (mkApps (tCoFix ds idx) args) a) <> None).
   unfold normalize_head. rw initial.
   unfold normalize_application_head. rw success. apply option_map_not_none.
@@ -487,7 +487,7 @@ Proof.
   cbn beta iota zeta.
   destruct (neutral_head Γ (mkApps (tCoFix ds idx) args) normal) as [neutral|];
     [exfalso; exact (PCUICDeepNormalDeterminism.whne_not_mkApps_cofix Γ ds idx args neutral)|].
-  pose proof (recursive_cofix_head_success (run_normalization wfΣ guards fuel)
+  pose proof (recursive_cofix_head_success (run_normalization (sq wfΣ) guards fuel)
     Γ ds idx (args ++ [mk_app_annot na sa sb A B a])) as complete.
   rw mkApps_app in complete. cbn [mkApps mkApp] in complete. exact complete.
 Defined.
@@ -540,7 +540,7 @@ Qed.
 Lemma fix_application_head_fuel_from_dispatch Γ na sa sb A B ds idx args a :
   whnf Σ Γ (mkApps (tFix ds idx) args) ->
   {dispatch_fuel : nat & forall fuel, dispatch_fuel <= fuel ->
-    normalize_fix_head (run_normalization wfΣ guards fuel) Γ ds idx
+    normalize_fix_head (run_normalization (sq wfΣ) guards fuel) Γ ds idx
       (args ++ [mk_app_annot na sa sb A B a]) <> None} ->
   query_fuel_bound wfΣ guards (task_head Γ (mkApps (tFix ds idx) args)) ->
   query_fuel_bound wfΣ guards
@@ -548,7 +548,7 @@ Lemma fix_application_head_fuel_from_dispatch Γ na sa sb A B ds idx args a :
 Proof.
   intros normal [dispatch_fuel complete] [prefix_fuel [head prefix_success]].
   pose (fuel := (prefix_fuel + dispatch_fuel)%nat).
-  assert (success : run_normalization wfΣ guards fuel
+  assert (success : run_normalization (sq wfΣ) guards fuel
     (task_head Γ (mkApps (tFix ds idx) args)) = Some head).
   { exact (run_normalization_extends wfΣ guards prefix_fuel fuel
       ltac:(unfold fuel; lia) _ _ prefix_success). }
@@ -562,7 +562,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [apply dn_red_refl|exact normal|exact success]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ
     (tApp na sa sb A B (mkApps (tFix ds idx) args) a) <> None).
   unfold normalize_head. rw initial.
   unfold normalize_application_head. rw success. apply option_map_not_none.
@@ -577,7 +577,7 @@ Proof.
     end
   end.
   cbn beta iota zeta.
-  pose proof (recursive_fix_head_success (run_normalization wfΣ guards fuel)
+  pose proof (recursive_fix_head_success (run_normalization (sq wfΣ) guards fuel)
     Γ ds idx (args ++ [mk_app_annot na sa sb A B a]) (complete fuel ltac:(unfold fuel; lia))) as succeeds.
   rw mkApps_app in succeeds. cbn [mkApps mkApp] in succeeds. exact succeeds.
 Defined.
@@ -770,7 +770,7 @@ Proof.
   { apply nth_error_None in absent. now rw length_map in absent. }
   clear absent. induction args using rev_ind.
   - apply (query_fuel_bound_of_success wfΣ guards _ 1).
-    change (normalize_head (run_normalization wfΣ guards 0) Γ (tFix ds idx) <> None).
+    change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tFix ds idx) <> None).
     cbn [normalize_head direct_head_step].
     apply (short_fix_head_success _ Γ ds idx [] narg fn unfolding). destruct narg; reflexivity.
   - assert (prefix : #|args| <= narg) by (rw length_app in short; cbn in short; lia).
@@ -789,7 +789,7 @@ Lemma undefined_fix_head_fuel Γ ds idx :
   unfold_fix ds idx = None -> query_fuel_bound wfΣ guards (task_head Γ (tFix ds idx)).
 Proof.
   intro unfolding. apply (query_fuel_bound_of_success wfΣ guards _ 1).
-  change (normalize_head (run_normalization wfΣ guards 0) Γ (tFix ds idx) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tFix ds idx) <> None).
   cbn [normalize_head direct_head_step]. unfold normalize_fix_head, normalize_fix_result.
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern (unfold_fix ds idx) at 1 in F in
@@ -1008,13 +1008,13 @@ Proof.
   { apply nth_error_None. rw length_map prelength. lia. }
   pose proof (short_fix_head_fuel Γ ds idx pre narg fn unfolding absent) as prefix.
   assert (dispatch : {fuel : nat & forall more, fuel <= more ->
-    normalize_fix_head (run_normalization wfΣ guards more) Γ ds idx (pre ++ [a]) <> None}).
+    normalize_fix_head (run_normalization (sq wfΣ) guards more) Γ ds idx (pre ++ [a]) <> None}).
   { exists (argfuel + redfuel)%nat. intros more enough.
     pose proof (run_normalization_extends wfΣ guards argfuel more ltac:(lia)
       _ _ argsuccess) as arg_success.
     pose proof (run_normalization_extends wfΣ guards redfuel more ltac:(lia)
       _ _ redsuccess) as red_success.
-    apply (constructor_fix_head_success (run_normalization wfΣ guards more)
+    apply (constructor_fix_head_success (run_normalization (sq wfΣ) guards more)
       Γ ds idx (pre ++ [a]) narg fn a arg unfolding selected relevant constructor
       arg_success endpoint). rw red_success. discriminate. }
   rw mkApps_app. destruct a. cbn [mkApps mkApp].
@@ -1047,14 +1047,14 @@ Proof.
       - apply (dn_whne_fix_short Σ Γ ds idx args narg fn unfolding).
         now rw nth_error_map selected. }
     assert (dispatch : {fuel : nat & forall more, fuel <= more ->
-      normalize_fix_head (run_normalization wfΣ guards more) Γ ds idx (args ++ [x]) <> None}).
+      normalize_fix_head (run_normalization (sq wfΣ) guards more) Γ ds idx (args ++ [x]) <> None}).
     { exists argfuel. intros more enough.
       destruct (nth_error (args ++ [x]) narg) as [a|] eqn:selected.
       - pose proof (selected_term a eq_refl) as same.
         pose proof (run_normalization_extends wfΣ guards argfuel more enough
           (task_head Γ t) arg argsuccess) as success.
         destruct same.
-        exact (stuck_fix_head_success (run_normalization wfΣ guards more)
+        exact (stuck_fix_head_success (run_normalization (sq wfΣ) guards more)
           Γ ds idx (args ++ [x]) narg fn a arg unfolding selected neutral success endpoint).
       - exact (short_fix_head_success _ Γ ds idx (args ++ [x]) narg fn unfolding selected). }
     rw mkApps_app. destruct x. cbn [mkApps mkApp].
@@ -1081,10 +1081,10 @@ Lemma reduced_lambda_application_head_fuel_nonlambda
 Proof.
   intros initial red [ffuel [head fsuccess]] [bfuel [result bsuccess]].
   pose (fuel := Nat.max ffuel bfuel).
-  assert (fsuccess' : run_normalization wfΣ guards fuel (task_head Γ f) = Some head).
+  assert (fsuccess' : run_normalization (sq wfΣ) guards fuel (task_head Γ f) = Some head).
   { exact (run_normalization_extends wfΣ guards ffuel fuel
       (Nat.le_max_l _ _) _ _ fsuccess). }
-  assert (bsuccess' : run_normalization wfΣ guards fuel
+  assert (bsuccess' : run_normalization (sq wfΣ) guards fuel
       (task_head Γ (b{0 := a})) = Some result).
   { exact (run_normalization_extends wfΣ guards bfuel fuel
       (Nat.le_max_r _ _) _ _ bsuccess). }
@@ -1092,7 +1092,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [exact red|apply dn_whnf_lambda|exact fsuccess]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) <> None).
   unfold normalize_head. rw initial.
   unfold normalize_application_head, normalize_application_endpoint. rw fsuccess'.
@@ -1129,7 +1129,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [exact red|exact (dn_whnf_ne Σ Γ v neutral)|exact success]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) <> None).
   unfold normalize_head. cbn [direct_head_step].
   unfold normalize_projection_head, normalize_projection_endpoint. rw success.
@@ -1156,17 +1156,17 @@ Lemma reduced_constructor_projection_head_fuel Γ p u params s c u' args arg :
 Proof.
   intros red selected instances [cfuel [head csuccess]] [afuel [result asuccess]].
   pose (fuel := Nat.max cfuel afuel).
-  assert (csuccess' : run_normalization wfΣ guards fuel (task_head Γ c) = Some head).
+  assert (csuccess' : run_normalization (sq wfΣ) guards fuel (task_head Γ c) = Some head).
   { exact (run_normalization_extends wfΣ guards cfuel fuel
       (Nat.le_max_l _ _) _ _ csuccess). }
-  assert (asuccess' : run_normalization wfΣ guards fuel (task_head Γ arg) = Some result).
+  assert (asuccess' : run_normalization (sq wfΣ) guards fuel (task_head Γ arg) = Some result).
   { exact (run_normalization_extends wfΣ guards afuel fuel
       (Nat.le_max_r _ _) _ _ asuccess). }
   assert (endpoint : head.(head_term) = tConstruct p.(proj_ind) 0 u' args).
   { eapply run_normalization_head_endpoint;
       [exact red|apply dn_whnf_construct|exact csuccess]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) <> None).
   unfold normalize_head. cbn [direct_head_step].
   unfold normalize_projection_head, normalize_projection_endpoint. rw csuccess'.
@@ -1250,11 +1250,11 @@ Proof.
   intros unfolding [fuel [result success]].
   destruct (cofix_head_fuel Γ ds idx args) as [cfuel [head csuccess]].
   pose (later := Nat.max fuel cfuel).
-  assert (csuccess' : run_normalization wfΣ guards later
+  assert (csuccess' : run_normalization (sq wfΣ) guards later
       (task_head Γ (mkApps (tCoFix ds idx) args)) = Some head).
   { exact (run_normalization_extends wfΣ guards cfuel later
       (Nat.le_max_r _ _) _ _ csuccess). }
-  assert (success' : run_normalization wfΣ guards later
+  assert (success' : run_normalization (sq wfΣ) guards later
       (task_head Γ (tProj p u params s (mkApps fn args))) = Some result).
   { exact (run_normalization_extends wfΣ guards fuel later
       (Nat.le_max_l _ _) _ _ success). }
@@ -1262,7 +1262,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [apply dn_red_refl|apply dn_whnf_cofix_app|exact csuccess]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S later)).
-  change (normalize_head (run_normalization wfΣ guards later) Γ
+  change (normalize_head (run_normalization (sq wfΣ) guards later) Γ
     (tProj p u params s (mkApps (tCoFix ds idx) args)) <> None).
   unfold normalize_head. cbn [direct_head_step].
   unfold normalize_projection_head. rw csuccess'. apply option_map_not_none.
@@ -1370,16 +1370,16 @@ Qed.
 
 Lemma run_type_success_transport fuel Γ A n s (cert : deep_type Σ Γ A n s) Γ' A' :
   Γ = Γ' -> A = A' ->
-  run_normalization wfΣ guards fuel (task_type Γ A s) = Some (existT _ n cert) ->
+  run_normalization (sq wfΣ) guards fuel (task_type Γ A s) = Some (existT _ n cert) ->
   {cert' : deep_type Σ Γ' A' n s &
-    run_normalization wfΣ guards fuel (task_type Γ' A' s) = Some (existT _ n cert')}.
+    run_normalization (sq wfΣ) guards fuel (task_type Γ' A' s) = Some (existT _ n cert')}.
 Proof. intros <- <- success. exists cert. exact success. Defined.
 
 Definition optional_head_fuel_bound (enabled : bool) Γ t : Type :=
   if enabled then query_fuel_bound wfΣ guards (task_head Γ t) else unit.
 
 Lemma optional_head_fuel Γ t enabled : optional_head_fuel_bound enabled Γ t ->
-  {fuel : nat & enabled = true -> run_normalization wfΣ guards fuel (task_head Γ t) <> None}.
+  {fuel : nat & enabled = true -> run_normalization (sq wfΣ) guards fuel (task_head Γ t) <> None}.
 Proof.
   destruct enabled; cbn [optional_head_fuel_bound].
   - intros [fuel [result success]]. exists fuel. intro enabled. rw success. discriminate.
@@ -1398,11 +1398,11 @@ Proof.
   intros [lfuel [[ml hl] lsuccess]] [rfuel [[mr hr] rsuccess]] tail.
   destruct (optional_head_fuel Γ (ic_reduct data) _ tail) as [tfuel tsuccess].
   pose (fuel := (lfuel + rfuel + tfuel)%nat).
-  assert (lsuccess' : run_normalization wfΣ guards fuel
+  assert (lsuccess' : run_normalization (sq wfΣ) guards fuel
       (task_type (ic_context data) (ic_left data) p.(psort)) = Some (existT _ ml hl)).
   { exact (run_normalization_extends wfΣ guards lfuel fuel
       ltac:(unfold fuel; lia) _ _ lsuccess). }
-  assert (rsuccess' : run_normalization wfΣ guards fuel
+  assert (rsuccess' : run_normalization (sq wfΣ) guards fuel
       (task_type (ic_context data) (ic_right data) p.(psort)) = Some (existT _ mr hr)).
   { exact (run_normalization_extends wfΣ guards rfuel fuel
       ltac:(unfold fuel; lia) _ _ rsuccess). }
@@ -1411,7 +1411,7 @@ Proof.
       [exact (PCUICDeepNormalDeterminism.deep_type_unique wfΣ left hl).1
       |exact (PCUICDeepNormalDeterminism.deep_type_unique wfΣ right hr).1]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ (tCase ci p c brs) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ (tCase ci p c brs) <> None).
   unfold normalize_head. cbn [direct_head_step]. apply (irrelevant_case_head_success _ Γ ci p c brs data).
   intro actual.
   destruct (run_type_success_transport fuel _ _ _ _ hl _ _
@@ -1430,14 +1430,14 @@ Proof.
   end.
   destruct (normal_form_eqb Σ nl nr) eqn:enabled; cbn beta iota zeta; [|discriminate].
   unfold continue_step.
-  assert (target : run_normalization wfΣ guards fuel (task_head Γ (ic_reduct actual)) <> None).
+  assert (target : run_normalization (sq wfΣ) guards fuel (task_head Γ (ic_reduct actual)) <> None).
   { rw -(PCUICDeepNormalDeterminism.ic_reduct_unique wfΣ data actual).
     eapply option_success_transfer.
     - intros result success.
       rw (run_normalization_extends wfΣ guards tfuel fuel
         ltac:(unfold fuel; lia) _ _ success). discriminate.
     - exact (tsuccess eq_refl). }
-  destruct (run_normalization wfΣ guards fuel (task_head Γ (ic_reduct actual)));
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ (ic_reduct actual)));
     [discriminate|exfalso; exact (target eq_refl)].
 Defined.
 
@@ -1505,8 +1505,8 @@ Definition relevant_case_head_data fuel Γ ci p c brs md id : Type :=
   {head : computed_head Γ c &
     {declared : declared_inductive Σ ci.(ci_ind) md id &
       {relevance : id.(ind_relevance) = Relevant &
-        (run_normalization wfΣ guards fuel (task_head Γ c) = Some head) *
-        (normalize_case_endpoint (run_normalization wfΣ guards fuel) Γ ci p
+        (run_normalization (sq wfΣ) guards fuel (task_head Γ c) = Some head) *
+        (normalize_case_endpoint (run_normalization (sq wfΣ) guards fuel) Γ ci p
           head.(head_term) brs md id declared relevance head.(head_normal) <> None)}}}.
 
 Lemma relevant_case_head_input Γ ci p c brs md id :
@@ -1516,7 +1516,7 @@ Lemma relevant_case_head_input Γ ci p c brs md id :
 Proof.
   intros declared relevance [fuel [result success]].
   destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ (tCase ci p c brs) = Some result) in success.
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ (tCase ci p c brs) = Some result) in success.
   unfold normalize_head in success. cbn [direct_head_step] in success.
   unfold normalize_case_head in success.
   assert (lookup : lookup_inductive Σ ci.(ci_ind) = Some (md, id)).
@@ -1538,7 +1538,7 @@ Proof.
     end
   end.
   intros evidence' succeeds'. cbn beta iota zeta in succeeds'.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ c)) as [head|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ c)) as [head|] eqn:present;
     [|discriminate succeeds'].
   unfold relevant_case_head_data.
   lazymatch type of succeeds' with
@@ -1589,11 +1589,11 @@ Proof.
   destruct (value_head_fuel Γ (tConstruct ci.(ci_ind) k u args) eq_refl)
     as [cfuel [head csuccess]].
   pose (later := Nat.max fuel cfuel).
-  assert (csuccess' : run_normalization wfΣ guards later
+  assert (csuccess' : run_normalization (sq wfΣ) guards later
       (task_head Γ (tConstruct ci.(ci_ind) k u args)) = Some head).
   { exact (run_normalization_extends wfΣ guards cfuel later
       (Nat.le_max_r _ _) _ _ csuccess). }
-  assert (success' : run_normalization wfΣ guards later
+  assert (success' : run_normalization (sq wfΣ) guards later
       (task_head Γ (iota_red ci.(ci_npar) p args br)) = Some result).
   { exact (run_normalization_extends wfΣ guards fuel later
       (Nat.le_max_l _ _) _ _ success). }
@@ -1601,7 +1601,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [apply dn_red_refl|apply dn_whnf_construct|exact csuccess]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S later)).
-  change (normalize_head (run_normalization wfΣ guards later) Γ
+  change (normalize_head (run_normalization (sq wfΣ) guards later) Γ
     (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) <> None).
   unfold normalize_head. cbn [direct_head_step].
   eapply relevant_case_head_success; [exact declared|exact relevance|exact csuccess'|].
@@ -1624,7 +1624,7 @@ Proof.
   { apply declared_inductive_lookup_gen.
     exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared). }
   apply (query_fuel_bound_of_success wfΣ guards _ 1).
-  change (normalize_head (run_normalization wfΣ guards 0) Γ (tCase ci p c []) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tCase ci p c []) <> None).
   unfold normalize_head. cbn [direct_head_step]. unfold normalize_case_head.
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern (lookup_inductive Σ ci.(ci_ind)) at 1 in F in
@@ -1678,7 +1678,7 @@ Proof.
   { eapply run_normalization_head_endpoint;
       [apply dn_red_refl|apply dn_whnf_ne; exact neutral|exact success]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ (tCase ci p c brs) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ (tCase ci p c brs) <> None).
   unfold normalize_head. cbn [direct_head_step].
   eapply relevant_case_head_success; [exact declared|exact relevance|exact success|].
   intros declared' relevance'. destruct head as [v reduction normal cache].
@@ -1700,11 +1700,11 @@ Lemma projection_scrutinee_head_fuel Γ p u params s c :
   query_fuel_bound wfΣ guards (task_head Γ c).
 Proof.
   intros [fuel [result success]]. destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) = Some result) in success.
   unfold normalize_head in success. cbn [direct_head_step] in success.
   unfold normalize_projection_head, normalize_projection_endpoint in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ c)) as [head|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ c)) as [head|] eqn:present;
     [|discriminate success].
   exists fuel, head. exact present.
 Defined.
@@ -1714,8 +1714,8 @@ Lemma minimal_fix_head_input Γ ds idx pre a narg fn :
   isSortRel a.(aa_sdom) Relevant ->
   query_fuel_bound wfΣ guards (task_head Γ (mkApps (tFix ds idx) (pre ++ [a]))) ->
   {fuel : nat & {arg : computed_head Γ a.(aa_arg) &
-    (run_normalization wfΣ guards fuel (task_head Γ a.(aa_arg)) = Some arg) *
-    fix_head_outcome (run_normalization wfΣ guards fuel) Γ fn
+    (run_normalization (sq wfΣ) guards fuel (task_head Γ a.(aa_arg)) = Some arg) *
+    fix_head_outcome (run_normalization (sq wfΣ) guards fuel) Γ fn
       (pre ++ [updated_fix_argument a arg.(head_term)])
       (updated_fix_argument a arg.(head_term))}}.
 Proof.
@@ -1724,7 +1724,7 @@ Proof.
   rw mkApps_app in bound. cbn [mkApps mkApp] in bound.
   destruct bound as [fuel [result success]].
   destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel) Γ
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel) Γ
     (tApp na sa sb A B (mkApps (tFix ds idx) pre) t) = Some result) in success.
   assert (initial : direct_head_step (Σ := Σ) Γ
     (tApp na sa sb A B (mkApps (tFix ds idx) pre) t) = None).
@@ -1734,7 +1734,7 @@ Proof.
     rw head_mkApps in same. discriminate same. }
   unfold normalize_head in success. rw initial in success.
   unfold normalize_application_head in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ (mkApps (tFix ds idx) pre)))
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ (mkApps (tFix ds idx) pre)))
     as [head|] eqn:present; [|discriminate success].
   assert (absent : nth_error (map aa_arg pre) narg = None).
   { apply nth_error_None. rw length_map prelength. lia. }
@@ -1755,7 +1755,7 @@ Proof.
     end
   end.
   intros evidence continued. cbn beta iota zeta in continued.
-  assert (dispatch : normalize_fix_head (run_normalization wfΣ guards fuel) Γ ds idx
+  assert (dispatch : normalize_fix_head (run_normalization (sq wfΣ) guards fuel) Γ ds idx
     (pre ++ [mk_app_annot na sa sb A B t]) <> None).
   { apply recursive_fix_head_input.
     rw mkApps_app. cbn [mkApps mkApp].
@@ -1765,7 +1765,7 @@ Proof.
   assert (selected : nth_error (pre ++ [mk_app_annot na sa sb A B t]) narg =
     Some (mk_app_annot na sa sb A B t)).
   { rw nth_error_app2; [lia|]. rw prelength Nat.sub_diag. reflexivity. }
-  destruct (fix_dispatch_input (run_normalization wfΣ guards fuel) Γ ds idx
+  destruct (fix_dispatch_input (run_normalization (sq wfΣ) guards fuel) Γ ds idx
     (pre ++ [mk_app_annot na sa sb A B t]) narg fn _ unfolding selected relevant dispatch)
     as [arg [query outcome]].
   assert (first : firstn narg (pre ++ [mk_app_annot na sa sb A B t]) = pre).
@@ -1795,16 +1795,16 @@ Proof.
       arg.(head_reduction) arg.(head_normal)
       (PCUICDeepNormalDeterminism.whred_trans red arg'.(head_reduction)) arg'.(head_normal)). }
   assert (dispatch : {base : nat & forall more, base <= more ->
-    normalize_fix_head (run_normalization wfΣ guards more) Γ ds idx (pre ++ [a]) <> None}).
+    normalize_fix_head (run_normalization (sq wfΣ) guards more) Γ ds idx (pre ++ [a]) <> None}).
   { exists (fuel + argfuel)%nat. intros more enough.
     pose proof (run_normalization_extends wfΣ guards argfuel more ltac:(lia)
       _ _ success) as argument.
-    pose proof (fix_head_outcome_extends (run_normalization wfΣ guards fuel)
-      (run_normalization wfΣ guards more)
+    pose proof (fix_head_outcome_extends (run_normalization (sq wfΣ) guards fuel)
+      (run_normalization (sq wfΣ) guards more)
       (run_normalization_extends wfΣ guards fuel more ltac:(lia)) _ _ _ _ outcome) as later.
     assert (selected : nth_error (pre ++ [a]) narg = Some a).
     { rw nth_error_app2; [lia|]. rw prelength Nat.sub_diag. reflexivity. }
-    apply (fix_dispatch_success (run_normalization wfΣ guards more) Γ ds idx
+    apply (fix_dispatch_success (run_normalization (sq wfΣ) guards more) Γ ds idx
       (pre ++ [a]) narg fn a arg unfolding selected relevant argument).
     assert (first : firstn narg (pre ++ [a]) = pre).
     { apply firstn_app_left. symmetry. exact prelength. }
@@ -1826,11 +1826,11 @@ Lemma application_function_head_fuel_nonlambda Γ na sa sb A B f a :
   query_fuel_bound wfΣ guards (task_head Γ f).
 Proof.
   intros initial [fuel [result success]]. destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) = Some result) in success.
   unfold normalize_head in success. rw initial in success.
   unfold normalize_application_head, normalize_application_endpoint in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ f)) as [head|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ f)) as [head|] eqn:present;
     [|discriminate success].
   exists fuel, head. exact present.
 Defined.
@@ -1850,11 +1850,11 @@ Lemma beta_reduct_head_fuel Γ na sa sb A B na' sa' sb' A' B' b a :
   query_fuel_bound wfΣ guards (task_head Γ (b{0 := a})).
 Proof.
   intros [fuel [result success]]. destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B (tLambda na' sa' sb' A' B' b) a) = Some result) in success.
   unfold normalize_head in success. cbn [direct_head_step] in success.
   unfold continue_step in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ (b{0 := a})))
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ (b{0 := a})))
     as [head|] eqn:present; [|discriminate success].
   exists fuel, head. exact present.
 Defined.
@@ -1867,11 +1867,11 @@ Lemma reduced_lambda_application_reduct_head_fuel_nonlambda
   query_fuel_bound wfΣ guards (task_head Γ (b{0 := a})).
 Proof.
   intros initial red [fuel [result success]]. destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) = Some result) in success.
   unfold normalize_head in success. rw initial in success.
   unfold normalize_application_head, normalize_application_endpoint in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ f)) as [head|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ f)) as [head|] eqn:present;
     [|discriminate success].
   assert (endpoint : head.(head_term) = tLambda na' sa' sb' A' B' b).
   { eapply run_normalization_head_endpoint;
@@ -1879,7 +1879,7 @@ Proof.
   destruct head as [v reduction normal cache].
   cbn [head_term head_reduction head_normal head_source_neutral] in endpoint, success.
   subst v. cbn [direct_head_step] in success. unfold continue_step in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ (b{0 := a})))
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ (b{0 := a})))
     as [head|] eqn:reduct; [|discriminate success].
   exists fuel, head. exact reduct.
 Defined.
@@ -1914,36 +1914,36 @@ Lemma application_congruence_head_fuel_nonlambda Γ na sa sb A B f f' a :
 Proof.
   intros initial initial' red backward [fuel [result success]].
   destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f' a) = Some result) in success.
   unfold normalize_head in success. rw initial' in success.
   unfold normalize_application_head in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ f')) as [head'|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ f')) as [head'|] eqn:present;
     [|discriminate success].
-  assert (tail : normalize_application_endpoint (run_normalization wfΣ guards fuel)
+  assert (tail : normalize_application_endpoint (run_normalization (sq wfΣ) guards fuel)
     Γ na sa sb A B head'.(head_term) a head'.(head_normal) <> None).
   { intro absent. rw absent in success. discriminate success. }
   destruct (backward (existT _ fuel (existT _ head' present)))
     as [ffuel [head fsuccess]].
   pose (later := Nat.max fuel ffuel).
-  assert (fsuccess' : run_normalization wfΣ guards later (task_head Γ f) = Some head).
+  assert (fsuccess' : run_normalization (sq wfΣ) guards later (task_head Γ f) = Some head).
   { exact (run_normalization_extends wfΣ guards ffuel later
       (Nat.le_max_r _ _) _ _ fsuccess). }
   assert (endpoint : head.(head_term) = head'.(head_term)).
   { exact (PCUICDeepNormalDeterminism.deep_red_whnf_unique wfΣ
       head.(head_reduction) head.(head_normal)
       (PCUICDeepNormalDeterminism.whred_trans red head'.(head_reduction)) head'.(head_normal)). }
-  assert (tail' : normalize_application_endpoint (run_normalization wfΣ guards later)
+  assert (tail' : normalize_application_endpoint (run_normalization (sq wfΣ) guards later)
     Γ na sa sb A B head'.(head_term) a head'.(head_normal) <> None).
   { eapply option_success_transfer; [|exact tail].
     intros output complete.
     pose proof (normalize_application_endpoint_extends
-      (run_normalization wfΣ guards fuel) (run_normalization wfΣ guards later)
+      (run_normalization (sq wfΣ) guards fuel) (run_normalization (sq wfΣ) guards later)
       (run_normalization_extends wfΣ guards fuel later (Nat.le_max_l _ _))
       Γ na sa sb A B head'.(head_term) a head'.(head_normal) output complete) as preserved.
     rw preserved. discriminate. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S later)).
-  change (normalize_head (run_normalization wfΣ guards later)
+  change (normalize_head (run_normalization (sq wfΣ) guards later)
     Γ (tApp na sa sb A B f a) <> None).
   unfold normalize_head. rw initial.
   unfold normalize_application_head. rw fsuccess'.
@@ -2076,11 +2076,11 @@ Lemma reduced_constructor_projection_argument_head_fuel Γ p u params s c u' arg
 Proof.
   intros red selected [fuel [result success]].
   destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) = Some result) in success.
   unfold normalize_head in success. cbn [direct_head_step] in success.
   unfold normalize_projection_head, normalize_projection_endpoint in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ c)) as [head|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ c)) as [head|] eqn:present;
     [|discriminate success].
   assert (endpoint : head.(head_term) = tConstruct p.(proj_ind) 0 u' args).
   { eapply run_normalization_head_endpoint;
@@ -2104,7 +2104,7 @@ Proof.
   intros evidence succeeds. cbn beta iota zeta in succeeds.
   eapply verified_success_implies; [|exact succeeds].
   intros equal continued. unfold continue_step in continued.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ arg)) as [head|] eqn:argument;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ arg)) as [head|] eqn:argument;
     [|discriminate continued].
   exists fuel, head. exact argument.
 Defined.
@@ -2119,36 +2119,36 @@ Lemma projection_congruence_head_fuel Γ p u params s c c' :
 Proof.
   intros red backward [fuel [result success]].
   destruct fuel as [|fuel]; [discriminate success|].
-  change (normalize_head (run_normalization wfΣ guards fuel)
+  change (normalize_head (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c') = Some result) in success.
   unfold normalize_head in success. cbn [direct_head_step] in success.
   unfold normalize_projection_head in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ c')) as [head'|] eqn:present;
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ c')) as [head'|] eqn:present;
     [|discriminate success].
-  assert (tail : normalize_projection_endpoint (run_normalization wfΣ guards fuel)
+  assert (tail : normalize_projection_endpoint (run_normalization (sq wfΣ) guards fuel)
     Γ p u params s head'.(head_term) head'.(head_normal) <> None).
   { intro absent. rw absent in success. discriminate success. }
   destruct (backward (existT _ fuel (existT _ head' present)))
     as [cfuel [head csuccess]].
   pose (later := Nat.max fuel cfuel).
-  assert (csuccess' : run_normalization wfΣ guards later (task_head Γ c) = Some head).
+  assert (csuccess' : run_normalization (sq wfΣ) guards later (task_head Γ c) = Some head).
   { exact (run_normalization_extends wfΣ guards cfuel later
       (Nat.le_max_r _ _) _ _ csuccess). }
   assert (endpoint : head.(head_term) = head'.(head_term)).
   { exact (PCUICDeepNormalDeterminism.deep_red_whnf_unique wfΣ
       head.(head_reduction) head.(head_normal)
       (PCUICDeepNormalDeterminism.whred_trans red head'.(head_reduction)) head'.(head_normal)). }
-  assert (tail' : normalize_projection_endpoint (run_normalization wfΣ guards later)
+  assert (tail' : normalize_projection_endpoint (run_normalization (sq wfΣ) guards later)
     Γ p u params s head'.(head_term) head'.(head_normal) <> None).
   { eapply option_success_transfer; [|exact tail].
     intros output complete.
     pose proof (normalize_projection_endpoint_extends
-      (run_normalization wfΣ guards fuel) (run_normalization wfΣ guards later)
+      (run_normalization (sq wfΣ) guards fuel) (run_normalization (sq wfΣ) guards later)
       (run_normalization_extends wfΣ guards fuel later (Nat.le_max_l _ _))
       Γ p u params s head'.(head_term) head'.(head_normal) output complete) as preserved.
     rw preserved. discriminate. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S later)).
-  change (normalize_head (run_normalization wfΣ guards later)
+  change (normalize_head (run_normalization (sq wfΣ) guards later)
     Γ (tProj p u params s c) <> None).
   unfold normalize_head. cbn [direct_head_step].
   unfold normalize_projection_head. rw csuccess'.
@@ -2174,24 +2174,24 @@ Proof.
   destruct (backward (existT _ fuel (existT _ head' present)))
     as [cfuel [head csuccess]].
   pose (later := Nat.max fuel cfuel).
-  assert (csuccess' : run_normalization wfΣ guards later (task_head Γ c) = Some head).
+  assert (csuccess' : run_normalization (sq wfΣ) guards later (task_head Γ c) = Some head).
   { exact (run_normalization_extends wfΣ guards cfuel later
       (Nat.le_max_r _ _) _ _ csuccess). }
   assert (endpoint : head.(head_term) = head'.(head_term)).
   { exact (PCUICDeepNormalDeterminism.deep_red_whnf_unique wfΣ
       head.(head_reduction) head.(head_normal)
       (PCUICDeepNormalDeterminism.whred_trans red head'.(head_reduction)) head'.(head_normal)). }
-  assert (tail' : normalize_case_endpoint (run_normalization wfΣ guards later)
+  assert (tail' : normalize_case_endpoint (run_normalization (sq wfΣ) guards later)
     Γ ci p head'.(head_term) brs md id declared' relevance' head'.(head_normal) <> None).
   { eapply option_success_transfer; [|exact tail].
     intros output complete.
     pose proof (normalize_case_endpoint_extends
-      (run_normalization wfΣ guards fuel) (run_normalization wfΣ guards later)
+      (run_normalization (sq wfΣ) guards fuel) (run_normalization (sq wfΣ) guards later)
       (run_normalization_extends wfΣ guards fuel later (Nat.le_max_l _ _))
       Γ ci p head'.(head_term) brs md id declared' relevance' head'.(head_normal) output complete) as preserved.
     rw preserved. discriminate. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S later)).
-  change (normalize_head (run_normalization wfΣ guards later) Γ (tCase ci p c brs) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards later) Γ (tCase ci p c brs) <> None).
   unfold normalize_head. cbn [direct_head_step].
   eapply relevant_case_head_success; [exact declared|exact relevance|exact csuccess'|].
   intros declared'' relevance''.

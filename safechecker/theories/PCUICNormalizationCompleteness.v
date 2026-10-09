@@ -322,52 +322,52 @@ Lemma run_neutral_application_from_bounds
   isFixApp f = false -> isSortRel sa na.(binder_relevance) ->
   typing Σ Γ f (tProd na sa sb A B) ->
   typing Σ Γ (tProd na sa sb A B) (tSort (Sort.sort_of_product sa sb)) ->
-  run_normalization wfΣ guards sourceFuel
+  run_normalization (sq wfΣ) guards sourceFuel
     (task_head Γ (tApp na sa sb A B f a)) = Some sourceHead ->
-  run_normalization wfΣ guards functionFuel
+  run_normalization (sq wfΣ) guards functionFuel
     (task_neutral Γ f (Sort.sort_of_product sa sb)) = Some head ->
-  run_normalization wfΣ guards domainFuel (task_type Γ A sa) = Some (existT _ nA hA) ->
-  run_normalization wfΣ guards codomainFuel
+  run_normalization (sq wfΣ) guards domainFuel (task_type Γ A sa) = Some (existT _ nA hA) ->
+  run_normalization (sq wfΣ) guards codomainFuel
     (task_type (Γ ,, vass na sa A) B sb) = Some (existT _ nB hB) ->
-  run_normalization wfΣ guards argumentFuel
+  run_normalization (sq wfΣ) guards argumentFuel
     (task_term Γ a A nA sa hA) = Some (existT _ narg harg) ->
-  run_normalization wfΣ guards resultFuel
+  run_normalization (sq wfΣ) guards resultFuel
     (task_type Γ (subst0 [a] B) sb) = Some (existT _ nresult hresult) ->
-  {fuel : nat & run_normalization wfΣ guards fuel
+  {fuel : nat & run_normalization (sq wfΣ) guards fuel
     (task_neutral Γ (tApp na sa sb A B f a) hint) <> None}.
 Proof.
   intros notfix relevant typed sorted source function domain codomain argument result.
   destruct (run_original_neutral_complete wfΣ guards sourceFuel Γ
     (tApp na sa sb A B f a) sourceHead original source) as [sourceNeutral sourceCache].
   pose (fuel := (sourceFuel + functionFuel + domainFuel + codomainFuel + argumentFuel + resultFuel)%nat).
-  assert (source' : original_neutral (run_normalization wfΣ guards fuel)
+  assert (source' : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
     apply run_normalization_extends. unfold fuel. lia. }
-  assert (function' : run_normalization wfΣ guards fuel
+  assert (function' : run_normalization (sq wfΣ) guards fuel
     (task_neutral Γ f (Sort.sort_of_product sa sb)) = Some head).
   { exact (run_normalization_extends wfΣ guards functionFuel fuel
       ltac:(unfold fuel; lia) _ _ function). }
-  assert (domain' : run_normalization wfΣ guards fuel
+  assert (domain' : run_normalization (sq wfΣ) guards fuel
     (task_type Γ A sa) = Some (existT _ nA hA)).
   { exact (run_normalization_extends wfΣ guards domainFuel fuel
       ltac:(unfold fuel; lia) _ _ domain). }
-  assert (codomain' : run_normalization wfΣ guards fuel
+  assert (codomain' : run_normalization (sq wfΣ) guards fuel
     (task_type (Γ ,, vass na sa A) B sb) = Some (existT _ nB hB)).
   { exact (run_normalization_extends wfΣ guards codomainFuel fuel
       ltac:(unfold fuel; lia) _ _ codomain). }
-  assert (argument' : run_normalization wfΣ guards fuel
+  assert (argument' : run_normalization (sq wfΣ) guards fuel
     (task_term Γ a A nA sa hA) = Some (existT _ narg harg)).
   { exact (run_normalization_extends wfΣ guards argumentFuel fuel
       ltac:(unfold fuel; lia) _ _ argument). }
-  assert (result' : run_normalization wfΣ guards fuel
+  assert (result' : run_normalization (sq wfΣ) guards fuel
     (task_type Γ (subst0 [a] B) sb) = Some (existT _ nresult hresult)).
   { exact (run_normalization_extends wfΣ guards resultFuel fuel
       ltac:(unfold fuel; lia) _ _ result). }
   exists (S fuel).
   assert (notfixapp : isFixApp (tApp na sa sb A B f a) = false).
   { unfold isFixApp. rw (head_tapp (mk_app_annot na sa sb A B a) f). exact notfix. }
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) hint <> None).
   unfold normalize_neutral. rw notfixapp.
   eapply normalize_application_neutral_typed_success;
@@ -439,7 +439,7 @@ Lemma non_eta_type_complete Γ A nA s (hA : deep_type_whnf Σ Γ A nA s) :
   (match A with tProd _ _ _ _ _ => False | _ => True end) ->
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->
-  non_eta_type wfΣ A <> None.
+  non_eta_type (sq wfΣ) A <> None.
 Proof.
   intros nonproduct nonrecord.
   destruct A; cbn [non_eta_type] in *; try contradiction; try discriminate.
@@ -474,7 +474,7 @@ Lemma normalize_term_neutral_typed_success
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->
   worker (task_neutral Γ t s) = Some head ->
-  normalize_term_neutral wfΣ worker Γ t A nA s hA <> None.
+  normalize_term_neutral (sq wfΣ) worker Γ t A nA s hA <> None.
 Proof.
   intros typed sorted nonproduct nonrecord neutral.
   pose proof (non_eta_type_complete Γ A nA s hA nonproduct nonrecord) as noneta.
@@ -482,7 +482,7 @@ Proof.
     Γ t A nA s hA head typed sorted) as [sorts types].
   destruct head as [n T S nT hn hT]. cbn in sorts, types.
   unfold normalize_term_neutral.
-  destruct (non_eta_type wfΣ A) as [[nonproduct' nonrecord']|]; [|contradiction].
+  destruct (non_eta_type (sq wfΣ) A) as [[nonproduct' nonrecord']|]; [|contradiction].
   rw neutral.
   apply verified_not_none; [exact sorts|].
   intro sortWitness.
@@ -514,7 +514,7 @@ Lemma normalize_term_head_neutral_typed_success
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->
   worker (task_neutral Γ t s) = Some result ->
-  normalize_term_head wfΣ guards worker Γ t A nA s hA normal <> None.
+  normalize_term_head (sq wfΣ) guards worker Γ t A nA s hA normal <> None.
 Proof.
   intros neutral typed sorted nonproduct nonrecord success.
   pose proof (PCUICDeepNormalDeterminism.whne_not_value_former Γ t neutral)

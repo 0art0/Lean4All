@@ -451,7 +451,7 @@ Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ
 Theorem computational_normal_typed_fuel Γ t n A nA s
     (cert : deep_normal Σ Γ t n A nA s) :
   typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros typed sorted.
   apply (computational_normal_total_fuel wfΣ guards _ _ _ _ _ _ cert).
@@ -494,10 +494,10 @@ Defined.
 Theorem typed_entry_fuel_head_reduction Γ t u A s
     (red : whred Σ Γ t u) (normal : whnf Σ Γ u) :
   typing Σ Γ t A ->
-  ({fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None} ->
-   {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ u A s <> None}) *
-  ({fuel : nat & normalize_with_fuel wfΣ guards fuel Γ u A s <> None} ->
-   {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}).
+  ({fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None} ->
+   {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u A s <> None}) *
+  ({fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u A s <> None} ->
+   {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}).
 Proof.
   intro typed.
   pose proof (computation_red_sound wfΣ hInj red typed).1 as endpointTyped.
@@ -515,8 +515,8 @@ Theorem typed_reduction_entry_fuel Γ t u A B s
     (typeRed : deep_red_type Σ Γ A B s)
     (termRed : deep_red_term Σ Γ t u B s) :
   typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ u B s <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ u B s <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros typed sorted endpoint.
   pose proof typeRed as typeReduction. depelim typeReduction.
@@ -543,9 +543,9 @@ Theorem typed_function_eta_entry_fuel Γ f na sa sb A B S
     (normal : whnf Σ Γ f) :
   typing Σ Γ f (tProd na sa sb A B) ->
   query_fuel_bound wfΣ guards (task_type Γ (tProd na sa sb A B) S) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel (Γ ,, vass na sa A)
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel (Γ ,, vass na sa A)
     (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 f) (tRel 0)) B sb <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ f (tProd na sa sb A B) S <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ f (tProd na sa sb A B) S <> None}.
 Proof.
   intros typed typeBound body.
   exact (function_entry_fuel_from_body wfΣ guards Γ f f (tProd na sa sb A B)
@@ -565,7 +565,7 @@ Theorem typed_record_eta_entry_fuel Γ t i u params md id cd s
   query_fuel_bound wfΣ guards (task_args Γ
     (params ++ PCUICCumulativitySpec.record_projections i md id u params t)
     (List.rev (cstr_telescope i md cd u))) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t (tInd i u params) s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t (tInd i u params) s <> None}.
 Proof.
   intros typed constructor eta [typeFuel [[nI cache] typeSuccess]] arguments.
   depelim cache.
@@ -585,7 +585,7 @@ Defined.
     the syntax evaluator, even if the producer uses another algorithm. *)
 Theorem normalization_termination_from_computational_normalization
     (normalize : normalization_function (Σ := Σ)) :
-  normalization_termination wfΣ guards.
+  normalization_termination (sq wfΣ) guards.
 Proof.
   intros Γ t A s typed sorted.
   destruct (normalize Γ t A s typed sorted) as [n nA cert].

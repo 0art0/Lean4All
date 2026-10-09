@@ -125,17 +125,17 @@ Proof.
 Qed.
 
 Definition type_head_fuel_bound Γ A s : Type :=
-  {fuel : nat & normalize_type_head (run_normalization wfΣ guards fuel) Γ A s <> None}.
+  {fuel : nat & normalize_type_head (run_normalization (sq wfΣ) guards fuel) Γ A s <> None}.
 
 Lemma type_head_fuel_extends Γ A s old more :
   old <= more ->
-  normalize_type_head (run_normalization wfΣ guards old) Γ A s <> None ->
-  normalize_type_head (run_normalization wfΣ guards more) Γ A s <> None.
+  normalize_type_head (run_normalization (sq wfΣ) guards old) Γ A s <> None ->
+  normalize_type_head (run_normalization (sq wfΣ) guards more) Γ A s <> None.
 Proof.
   intros enough succeeds. eapply option_success_transfer; [|exact succeeds].
   intros result success.
-  rw (normalize_type_head_extends (run_normalization wfΣ guards old)
-    (run_normalization wfΣ guards more)
+  rw (normalize_type_head_extends (run_normalization (sq wfΣ) guards old)
+    (run_normalization (sq wfΣ) guards more)
     (run_normalization_extends wfΣ guards old more enough) _ _ _ _ success).
   discriminate.
 Qed.
@@ -154,10 +154,10 @@ Proof.
   assert (endpoint : head.(head_term) = A').
   { eapply run_normalization_head_endpoint; [exact red|exact normal|exact headLater]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_type (run_normalization wfΣ guards fuel) Γ A s <> None).
+  change (normalize_type (run_normalization (sq wfΣ) guards fuel) Γ A s <> None).
   unfold normalize_type. rw headLater.
   destruct head as [v reduction computed cache]. cbn [head_term] in endpoint |- *.
-  subst v. destruct (normalize_type_head (run_normalization wfΣ guards fuel) Γ A' s)
+  subst v. destruct (normalize_type_head (run_normalization (sq wfΣ) guards fuel) Γ A' s)
     as [[nA hA]|]; [discriminate|contradiction].
 Defined.
 

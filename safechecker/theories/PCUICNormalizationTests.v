@@ -68,8 +68,8 @@ Section Execution.
 Local Instance flags : checker_flags := sprop_checker_flags.
 Context (wfΣ : wf norm_environment)
   (guards : forall kind Γ ds, {guard kind norm_environment Γ ds} + {~ guard kind norm_environment Γ ds}).
-Local Abbreviation run := (run_normalization wfΣ guards).
-Local Abbreviation normalize := (normalize_with_fuel wfΣ guards).
+Local Abbreviation run := (run_normalization (sq wfΣ) guards).
+Local Abbreviation normalize := (normalize_with_fuel (sq wfΣ) guards).
 
 Example universe_reflexivity : normal_sort_eqb UnivConstraintSet.empty Sort.type0 Sort.type0 = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -185,7 +185,7 @@ Proof.
 Defined.
 
 Example deep_cofixpoint :
-  match normalize_with_fuel wfΣ productive_guards 30 [] (tCoFix norm_cofix 0) norm_S Sort.type0 with
+  match normalize_with_fuel (sq wfΣ) productive_guards 30 [] (tCoFix norm_cofix 0) norm_S Sort.type0 with
   | Some out => match out.(normalized_term) with
       | nfCoFix 0 (nfCons (nfMfix Relevant 0 _ _ (nfConstruct ind 0 _ _)) nfNil) nfNil =>
           ind = norm_stream

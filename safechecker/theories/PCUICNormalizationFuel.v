@@ -26,33 +26,33 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 
 Definition query_fuel_bound q : Type :=
   {fuel : nat & {result : normalization_output (Σ := Σ) q &
-    run_normalization wfΣ guards fuel q = Some result}}.
+    run_normalization (sq wfΣ) guards fuel q = Some result}}.
 
 (** A successful entry point keeps the type and term calls at the same fuel,
     with exactly the type certificate used as the term task's index. *)
 Definition type_term_fuel_bound Γ t A s : Type :=
   {fuel : nat & {nA : normal_form & {hA : deep_type Σ Γ A nA s &
     {n : normal_form & {hn : deep_normal Σ Γ t n A nA s &
-      (run_normalization wfΣ guards fuel (task_type Γ A s) = Some (existT _ nA hA)) *
-      (run_normalization wfΣ guards fuel (task_term Γ t A nA s hA) = Some (existT _ n hn))}}}}}.
+      (run_normalization (sq wfΣ) guards fuel (task_type Γ A s) = Some (existT _ nA hA)) *
+      (run_normalization (sq wfΣ) guards fuel (task_term Γ t A nA s hA) = Some (existT _ n hn))}}}}}.
 
 Lemma normalize_with_fuel_bound Γ t A s :
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None} ->
   type_term_fuel_bound Γ t A s.
 Proof.
   intros [fuel succeeds]. unfold normalize_with_fuel in succeeds.
-  destruct (run_normalization wfΣ guards fuel (task_type Γ A s))
+  destruct (run_normalization (sq wfΣ) guards fuel (task_type Γ A s))
     as [[nA hA]|] eqn:ty; [|contradiction].
-  destruct (run_normalization wfΣ guards fuel (task_term Γ t A nA s hA))
+  destruct (run_normalization (sq wfΣ) guards fuel (task_term Γ t A nA s hA))
     as [[n hn]|] eqn:tm; [|contradiction].
   exists fuel, nA, hA, n, hn. split; assumption.
 Defined.
 
 Lemma query_fuel_bound_of_success q fuel :
-  run_normalization wfΣ guards fuel q <> None -> query_fuel_bound q.
+  run_normalization (sq wfΣ) guards fuel q <> None -> query_fuel_bound q.
 Proof.
   intro succeeds.
-  destruct (run_normalization wfΣ guards fuel q) as [result|] eqn:computed;
+  destruct (run_normalization (sq wfΣ) guards fuel q) as [result|] eqn:computed;
     [exists fuel, result; exact computed|contradiction].
 Defined.
 
@@ -61,7 +61,7 @@ Local Ltac promote_bound fuel success :=
   | run_normalization ?env ?gs ?old ?q = Some ?result =>
     let later := fresh "later" in
     assert (later : run_normalization env gs fuel q = Some result)
-      by (exact (run_normalization_extends env gs old fuel
+      by (exact (run_normalization_extends wfΣ gs old fuel
         ltac:(unfold fuel; lia) q result success));
     clear success; rename later into success
   end.
@@ -72,7 +72,7 @@ Context
     query_fuel_bound (task_type Γ A requested))
   (term_leaves : forall Γ t n A nA s requested,
     deep_normal Σ Γ t n A nA s -> normal_sort_eqb Σ s requested = true ->
-    {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A requested <> None}).
+    {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A requested <> None}).
 
 Definition structural_fuel_statement j : Type :=
   match j with
@@ -117,7 +117,7 @@ Proof.
       cbn [normal_form_eqb].
       rw eqb_refl !normal_sort_eqb_refl domainEq codomainEq. reflexivity. }
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_spine (run_normalization wfΣ guards fuel) Γ h T (a :: args) hint <> None).
+    change (normalize_spine (run_normalization (sq wfΣ) guards fuel) Γ h T (a :: args) hint <> None).
     unfold normalize_spine.
     destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) a.(aa_name).(binder_relevance))
       as [valid|invalid]; [|contradiction].
@@ -132,7 +132,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel argument. promote_bound fuel tail.
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_arguments (run_normalization wfΣ guards fuel)
+    change (normalize_arguments (run_normalization (sq wfΣ) guards fuel)
       Γ (a :: args) (vass na s A :: Δ) <> None).
     cbn [normalize_arguments vass].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -140,7 +140,7 @@ Proof.
     rw domain argument tail. discriminate.
   - destruct IHcert as [fuel [[margs htail] tail]].
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_arguments (run_normalization wfΣ guards fuel)
+    change (normalize_arguments (run_normalization (sq wfΣ) guards fuel)
       Γ args (vdef na s b A :: Δ) <> None).
     cbn [normalize_arguments vdef].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -153,7 +153,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel tail.
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_context (run_normalization wfΣ guards fuel)
+    change (normalize_context (run_normalization (sq wfΣ) guards fuel)
       Γ (vass na s A :: Δ) <> None).
     cbn [normalize_context vass].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -166,7 +166,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel body. promote_bound fuel tail.
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_context (run_normalization wfΣ guards fuel)
+    change (normalize_context (run_normalization (sq wfΣ) guards fuel)
       Γ (vdef na s b A :: Δ) <> None).
     cbn [normalize_context vdef].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -182,7 +182,7 @@ Proof.
     promote_bound fuel domain. promote_bound fuel body.
     promote_bound fuel ctx. promote_bound fuel tail.
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_branches (run_normalization wfΣ guards fuel)
+    change (normalize_branches (run_normalization (sq wfΣ) guards fuel)
       Γ ci mdecl idecl p k (cdecl :: ctors) (br :: brs) <> None).
     unfold normalize_branches.
     destruct (context_names_dec br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl))
@@ -199,7 +199,7 @@ Proof.
     promote_bound fuel declaredType. promote_bound fuel liftedType.
     promote_bound fuel body. promote_bound fuel tail.
     apply (query_fuel_bound_of_success _ (S fuel)).
-    change (normalize_mfix (run_normalization wfΣ guards fuel) Γ Ξ (d :: ds) <> None).
+    change (normalize_mfix (run_normalization (sq wfΣ) guards fuel) Γ Ξ (d :: ds) <> None).
     unfold normalize_mfix.
     match goal with
     | |- context [@Classes.eq_dec ?ty ?instance ?left ?right] =>
@@ -290,7 +290,7 @@ Local Ltac inspect_success_transfer input succeeds :=
 Lemma normalize_type_neutral_from_term worker Γ t s
     (hSort : deep_type_whnf Σ Γ (tSort s) (nfSort s) (Sort.super s)) :
   wf_sort Σ s ->
-  normalize_term_neutral wfΣ worker Γ t (tSort s) (nfSort s) (Sort.super s) hSort <> None ->
+  normalize_term_neutral (sq wfΣ) worker Γ t (tSort s) (nfSort s) (Sort.super s) hSort <> None ->
   normalize_type_neutral worker Γ t s <> None.
 Proof.
   intros sorted succeeds.
@@ -315,7 +315,7 @@ Qed.
 Lemma normalize_type_head_from_term_sort worker Γ t s
     (hSort : deep_type_whnf Σ Γ (tSort s) (nfSort s) (Sort.super s)) :
   wf_sort Σ s ->
-  normalize_term_sort wfΣ worker Γ t s (Sort.super s) hSort <> None ->
+  normalize_term_sort (sq wfΣ) worker Γ t s (Sort.super s) hSort <> None ->
   normalize_type_head worker Γ t s <> None.
 Proof.
   intros sorted succeeds.
@@ -355,7 +355,7 @@ Lemma normalize_type_from_nonproof_sort_term worker Γ A s nA
     (hA : deep_type Σ Γ (tSort s) nA (Sort.super s))
     (nonproof : Sort.is_sprop (Sort.super s) = false) :
   wf_sort Σ s ->
-  normalize_nonproof_term wfΣ guards worker Γ A (tSort s) nA (Sort.super s) hA nonproof <> None ->
+  normalize_nonproof_term (sq wfΣ) guards worker Γ A (tSort s) nA (Sort.super s) hA nonproof <> None ->
   normalize_type worker Γ A s <> None.
 Proof.
   intros sorted succeeds. unfold normalize_nonproof_term in succeeds.
@@ -368,9 +368,9 @@ Proof.
   - unfold normalize_type.
     destruct (worker (task_head Γ A)) as [head|]; [|contradiction].
     cbn [normalize_term_head normalize_term_head_certificate] in succeeds.
-    assert (termHead : normalize_term_sort wfΣ worker Γ head.(head_term) s
+    assert (termHead : normalize_term_sort (sq wfΣ) worker Γ head.(head_term) s
         (Sort.super s) (dn_type_sort Σ Γ s (Sort.super s) w w0 e) <> None).
-    { destruct (normalize_term_sort wfΣ worker Γ head.(head_term) s
+    { destruct (normalize_term_sort (sq wfΣ) worker Γ head.(head_term) s
         (Sort.super s) (dn_type_sort Σ Γ s (Sort.super s) w w0 e));
         [discriminate|contradiction]. }
     pose proof (normalize_type_head_from_term_sort worker Γ head.(head_term) s
@@ -387,13 +387,13 @@ Qed.
 Lemma run_type_from_sort_term fuel Γ A s nA
     (hA : deep_type Σ Γ (tSort s) nA (Sort.super s)) :
   wf_sort Σ s ->
-  run_normalization wfΣ guards fuel
+  run_normalization (sq wfΣ) guards fuel
     (task_term Γ A (tSort s) nA (Sort.super s) hA) <> None ->
-  run_normalization wfΣ guards fuel (task_type Γ A s) <> None.
+  run_normalization (sq wfΣ) guards fuel (task_type Γ A s) <> None.
 Proof.
   intros sorted succeeds.
   destruct fuel as [|fuel]; [contradiction|].
-  change (normalize_type (run_normalization wfΣ guards fuel) Γ A s <> None).
+  change (normalize_type (run_normalization (sq wfΣ) guards fuel) Γ A s <> None).
   destruct s; cbn [run_normalization normalization_step normalize_term Sort.super] in succeeds.
   all: eapply normalize_type_from_nonproof_sort_term; [exact sorted|exact succeeds].
 Qed.
@@ -402,7 +402,7 @@ Qed.
     at the same fuel. No independent type termination premise is needed. *)
 Lemma type_fuel_from_normalizing_sort_term Γ A s :
   wf_sort Σ s ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ A (tSort s) (Sort.super s) <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ A (tSort s) (Sort.super s) <> None} ->
   query_fuel_bound wfΣ guards (task_type Γ A s).
 Proof.
   intros sorted bound.
@@ -414,9 +414,9 @@ Proof.
 Defined.
 Corollary proof_fuel_from_normalizing_type Γ t A :
   wf_sort Σ sSProp ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ A
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ A
     (tSort sSProp) (Sort.super sSProp) <> None} ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A sSProp <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A sSProp <> None}.
 Proof.
   intros sorted bound.
   destruct (type_fuel_from_normalizing_sort_term Γ A sSProp sorted bound)
@@ -449,7 +449,7 @@ Proof.
   { apply dn_whne_rel. rw lookup. reflexivity. }
   pose proof (neutral_direct_step_none Γ _ neutral) as direct.
   apply (query_fuel_bound_of_success wfΣ guards _ 1).
-  change (normalize_head (run_normalization wfΣ guards 0) Γ (tRel i) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tRel i) <> None).
   unfold normalize_head. rw direct. cbn.
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern (nth_error Γ i) at 1 in F in
@@ -473,7 +473,7 @@ Proof.
   { apply declared_constant_lookup_gen.
     exact (declared_constant_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared). }
   apply (query_fuel_bound_of_success wfΣ guards _ 1).
-  change (normalize_head (run_normalization wfΣ guards 0) Γ (tConst c u) <> None).
+  change (normalize_head (run_normalization (sq wfΣ) guards 0) Γ (tConst c u) <> None).
   unfold normalize_head. rw direct. cbn.
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern (lookup_constant Σ c) at 1 in F in
@@ -503,7 +503,7 @@ Lemma neutral_rel_fuel_from_type Γ i decl hint :
 Proof.
   intros lookup assumption [fuel [[nA hA] typeSuccess]].
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tRel i) hint <> None).
   unfold normalize_neutral. cbn [isFixApp head]. cbn.
   lazymatch goal with |- ?F ?witness <> None =>
@@ -535,7 +535,7 @@ Proof.
   { apply declared_constant_lookup_gen.
     exact (declared_constant_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared). }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tConst c u) hint <> None).
   unfold normalize_neutral. cbn [isFixApp head]. cbn.
   lazymatch goal with |- ?F ?witness <> None =>
@@ -585,18 +585,18 @@ Proof.
   intros nonproof red neutral typed sorted nonproduct nonrecord
     [headFuel [head headSuccess]] [neutralFuel [result neutralSuccess]].
   pose (fuel := (headFuel + neutralFuel)%nat).
-  assert (headLater : run_normalization wfΣ guards fuel (task_head Γ t) = Some head).
+  assert (headLater : run_normalization (sq wfΣ) guards fuel (task_head Γ t) = Some head).
   { exact (run_normalization_extends wfΣ guards headFuel fuel
       ltac:(unfold fuel; lia) _ _ headSuccess). }
-  assert (neutralLater : run_normalization wfΣ guards fuel
+  assert (neutralLater : run_normalization (sq wfΣ) guards fuel
       (task_neutral Γ u s) = Some result).
   { exact (run_normalization_extends wfΣ guards neutralFuel fuel
       ltac:(unfold fuel; lia) _ _ neutralSuccess). }
   assert (endpoint : head.(head_term) = u).
   { eapply run_normalization_head_endpoint;
       [exact red|exact (dn_whnf_ne Σ Γ u neutral)|exact headLater]. }
-  assert (succeeds : normalize_nonproof_term wfΣ guards
-      (run_normalization wfΣ guards fuel) Γ t A nA s
+  assert (succeeds : normalize_nonproof_term (sq wfΣ) guards
+      (run_normalization (sq wfΣ) guards fuel) Γ t A nA s
       (dn_type_red Σ Γ A A' nA s typeRed typeNormal) nonproof <> None).
   { unfold normalize_nonproof_term.
     cbn [type_head normalized_type_head_certificate].
@@ -604,9 +604,9 @@ Proof.
     destruct head as [v reduction normal cache]. cbn in endpoint |- *.
     subst v.
     pose proof (normalize_term_head_neutral_typed_success wfΣ guards hNorm hInj hApp
-      (run_normalization wfΣ guards fuel) Γ u A' nA s typeNormal normal result
+      (run_normalization (sq wfΣ) guards fuel) Γ u A' nA s typeNormal normal result
       neutral typed sorted nonproduct nonrecord neutralLater) as complete.
-    destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+    destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
       Γ u A' nA s typeNormal normal) as [[n certificate]|];
       [discriminate|contradiction]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
@@ -674,7 +674,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
 Context
   (term_bounds : forall Γ t n A nA s requested,
     deep_normal Σ Γ t n A nA s -> normal_sort_eqb Σ s requested = true ->
-    {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A requested <> None}).
+    {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A requested <> None}).
 
 Lemma typed_type_fuel_from_term_bounds Γ A n s
     (cert : deep_type Σ Γ A n s) r :
@@ -706,7 +706,7 @@ Local Ltac promote_bound fuel success :=
   | run_normalization ?env ?gs ?old ?q = Some ?result =>
     let later := fresh "later" in
     assert (later : run_normalization env gs fuel q = Some result)
-      by (exact (run_normalization_extends env gs old fuel
+      by (exact (run_normalization_extends wfΣ gs old fuel
         ltac:(unfold fuel; lia) q result success));
     clear success; rename later into success
   end.
@@ -768,7 +768,7 @@ Proof.
       cbn [normal_form_eqb].
       rw eqb_refl !normal_sort_eqb_refl domainEq codomainEq. reflexivity. }
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_spine (run_normalization wfΣ guards fuel) Γ h T (a :: args) hint <> None).
+    change (normalize_spine (run_normalization (sq wfΣ) guards fuel) Γ h T (a :: args) hint <> None).
     unfold normalize_spine.
     destruct (Classes.eq_dec (relevance_of_sort a.(aa_sdom)) a.(aa_name).(binder_relevance))
       as [valid|invalid]; [|contradiction].
@@ -787,7 +787,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel argument. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_arguments (run_normalization wfΣ guards fuel)
+    change (normalize_arguments (run_normalization (sq wfΣ) guards fuel)
       Γ (a :: args) (vass na s A :: Δ) <> None).
     cbn [normalize_arguments vass].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -798,7 +798,7 @@ Proof.
         lazymatch type of x with normal_form => inversion E; subst; clear E end
       end. destruct (IHcert ltac:(assumption)) as [fuel [[margs htail] tail]].
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_arguments (run_normalization wfΣ guards fuel)
+    change (normalize_arguments (run_normalization (sq wfΣ) guards fuel)
       Γ args (vdef na s b A :: Δ) <> None).
     cbn [normalize_arguments vdef].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -816,7 +816,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_context (run_normalization wfΣ guards fuel)
+    change (normalize_context (run_normalization (sq wfΣ) guards fuel)
       Γ (vass na s A :: Δ) <> None).
     cbn [normalize_context vass].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -833,7 +833,7 @@ Proof.
     pose (fuel := (entryFuel + tailFuel)%nat).
     promote_bound fuel domain. promote_bound fuel body. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_context (run_normalization wfΣ guards fuel)
+    change (normalize_context (run_normalization (sq wfΣ) guards fuel)
       Γ (vdef na s b A :: Δ) <> None).
     cbn [normalize_context vdef].
     destruct (Classes.eq_dec (relevance_of_sort s) na.(binder_relevance))
@@ -853,7 +853,7 @@ Proof.
     promote_bound fuel domain. promote_bound fuel body.
     promote_bound fuel ctx. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_branches (run_normalization wfΣ guards fuel)
+    change (normalize_branches (run_normalization (sq wfΣ) guards fuel)
       Γ ci mdecl idecl p k (cdecl :: ctors) (br :: brs) <> None).
     unfold normalize_branches.
     destruct (context_names_dec br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl))
@@ -875,7 +875,7 @@ Proof.
     promote_bound fuel declaredType. promote_bound fuel liftedType.
     promote_bound fuel body. promote_bound fuel tail.
     apply (query_fuel_bound_of_success wfΣ guards _ (S fuel)).
-    change (normalize_mfix (run_normalization wfΣ guards fuel) Γ Ξ (d :: ds) <> None).
+    change (normalize_mfix (run_normalization (sq wfΣ) guards fuel) Γ Ξ (d :: ds) <> None).
     unfold normalize_mfix.
     match goal with
     | |- context [@Classes.eq_dec ?ty ?instance ?left ?right] =>

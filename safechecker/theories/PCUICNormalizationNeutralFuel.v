@@ -152,7 +152,7 @@ Lemma normalize_term_neutral_computational_success
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->
   worker (task_neutral Γ t s) = Some head ->
-  normalize_term_neutral wfΣ worker Γ t A nA s hA <> None.
+  normalize_term_neutral (sq wfΣ) worker Γ t A nA s hA <> None.
 Proof.
   intros sorts forms nonproduct nonrecord success.
   pose proof (non_eta_type_complete wfΣ Γ A nA s hA nonproduct nonrecord) as noneta.
@@ -164,7 +164,7 @@ Proof.
   { eapply normal_form_eqb_trans; [exact forms|exact cacheForms]. }
   destruct head as [nf Tf sr nTf hf hTf]. cbn in computedSorts, computedForms.
   unfold normalize_term_neutral.
-  destruct (non_eta_type wfΣ A) as [[nonprod nonrec]|]; [|contradiction].
+  destruct (non_eta_type (sq wfΣ) A) as [[nonprod nonrec]|]; [|contradiction].
   rw success.
   apply verified_not_none; [exact computedSorts|intro sortWitness].
   apply verified_not_none; [exact computedForms|intro typeWitness]. discriminate.
@@ -502,7 +502,7 @@ Lemma normalize_term_head_neutral_computational_success
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->
   worker (task_neutral Γ t s) = Some result ->
-  normalize_term_head wfΣ guards worker Γ t A nA s hA normal <> None.
+  normalize_term_head (sq wfΣ) guards worker Γ t A nA s hA normal <> None.
 Proof.
   intros neutral sorts forms nonproduct nonrecord success.
   pose proof (PCUICDeepNormalDeterminism.whne_not_value_former Γ t neutral)
@@ -576,7 +576,7 @@ Lemma computational_neutral_application_fuel Γ na sa sb A B f a hint
   normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sa sb nA nB) = true ->
   query_fuel_bound wfΣ guards (task_head Γ (tApp na sa sb A B f a)) ->
   query_fuel_bound wfΣ guards (task_neutral Γ f (Sort.sort_of_product sa sb)) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ a A sa <> None} ->
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ a A sa <> None} ->
   query_fuel_bound wfΣ guards (task_type (Γ ,, vass na sa A) B sb) ->
   query_fuel_bound wfΣ guards (task_type Γ (subst0 [a] B) sb) ->
   query_fuel_bound wfΣ guards (task_neutral Γ (tApp na sa sb A B f a) hint).
@@ -589,7 +589,7 @@ Proof.
   destruct (run_original_neutral_complete wfΣ guards sourceFuel Γ
     (tApp na sa sb A B f a) sourceHead original sourceSuccess) as [sourceNeutral sourceCache].
   pose (fuel := (sourceFuel + functionFuel + entryFuel + codomainFuel + resultFuel)%nat).
-  assert (sourceLater : original_neutral (run_normalization wfΣ guards fuel)
+  assert (sourceLater : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
     apply run_normalization_extends. unfold fuel. lia. }
@@ -606,11 +606,11 @@ Proof.
   assert (notfixapp : isFixApp (tApp na sa sb A B f a) = false).
   { unfold isFixApp. rw (head_tapp (mk_app_annot na sa sb A B a) f). exact notfix. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tApp na sa sb A B f a) hint <> None).
   unfold normalize_neutral. rw notfixapp.
   exact (normalize_application_neutral_computational_success
-    (run_normalization wfΣ guards fuel) Γ na sa sb A B f a sourceNeutral
+    (run_normalization (sq wfΣ) guards fuel) Γ na sa sb A B f a sourceNeutral
     nf Tf S nTf nA nB function functionType domain codomain head mA hA mB hB
     narg harg nresult hresult notfix relevance product sorts forms sourceLater
     functionLater domainLater codomainLater argumentLater resultLater).
@@ -649,7 +649,7 @@ Proof.
   destruct (run_original_neutral_complete wfΣ guards sourceFuel Γ
     (tProj p u params s c) sourceHead original sourceSuccess) as [sourceNeutral sourceCache].
   pose (fuel := (sourceFuel + storedFuel + paramsFuel + scrutineeFuel + fieldFuel)%nat).
-  assert (sourceLater : original_neutral (run_normalization wfΣ guards fuel)
+  assert (sourceLater : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
     apply run_normalization_extends. unfold fuel. lia. }
@@ -662,10 +662,10 @@ Proof.
   pose proof (run_normalization_extends wfΣ guards fieldFuel fuel ltac:(unfold fuel; lia)
     _ _ fieldSuccess) as fieldLater.
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tProj p u params s c) hint <> None).
   cbn [normalize_neutral isFixApp PCUICAstUtils.head].
-  exact (normalize_projection_neutral_success (run_normalization wfΣ guards fuel)
+  exact (normalize_projection_neutral_success (run_normalization (sq wfΣ) guards fuel)
     Γ p u params s c md id cd pd sourceNeutral mI hI nparams hparams head
     nfield hfield declared instance length shape cacheSorts cacheForms fieldSort
     sourceLater storedLater paramsLater scrutineeLater fieldLater).
@@ -705,7 +705,7 @@ Proof.
     (tCase ci p c brs) sourceHead original sourceSuccess) as [sourceNeutral sourceCache].
   pose (fuel := (sourceFuel + argsFuel + contextFuel + returnFuel + branchesFuel +
     storedFuel + scrutineeFuel + resultFuel)%nat).
-  assert (sourceLater : original_neutral (run_normalization wfΣ guards fuel)
+  assert (sourceLater : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (tCase ci p c brs) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
     apply run_normalization_extends. unfold fuel. lia. }
@@ -724,11 +724,11 @@ Proof.
   pose proof (run_normalization_extends wfΣ guards resultFuel fuel ltac:(unfold fuel; lia)
     _ _ resultSuccess) as resultLater.
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tCase ci p c brs) hint <> None).
   cbn [normalize_neutral isFixApp PCUICAstUtils.head].
   eapply (normalize_case_neutral_relevant_success
-    (run_normalization wfΣ guards fuel) Γ ci p c brs md id nI sr nc Tc src nTc
+    (run_normalization (sq wfΣ) guards fuel) Γ ci p c brs md id nI sr nc Tc src nTc
     sourceNeutral storedType reference referenceType);
     [exact declared|exact relevance|exact constraints|exact inductive|exact sorts|exact forms|
       exact sourceLater| |exact storedLater| |].
@@ -798,7 +798,7 @@ Proof.
   destruct (run_original_neutral_complete wfΣ guards sourceFuel Γ
     (mkApps (tFix ds idx) args) sourceHead original sourceSuccess) as [sourceNeutral sourceCache].
   pose (fuel := (sourceFuel + definitionsFuel + spineFuel + resultFuel)%nat).
-  assert (sourceLater : original_neutral (run_normalization wfΣ guards fuel)
+  assert (sourceLater : original_neutral (run_normalization (sq wfΣ) guards fuel)
     Γ (mkApps (tFix ds idx) args) = Some sourceNeutral).
   { eapply original_neutral_extends; [|exact sourceCache].
     apply run_normalization_extends. unfold fuel. lia. }
@@ -809,12 +809,12 @@ Proof.
   pose proof (run_normalization_extends wfΣ guards resultFuel fuel ltac:(unfold fuel; lia)
     _ _ resultSuccess) as resultLater.
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (mkApps (tFix ds idx) args) hint <> None).
   assert (isfix : isFixApp (mkApps (tFix ds idx) args) = true).
   { unfold isFixApp, PCUICAstUtils.head. rw decompose_app_mkApps; reflexivity. }
   unfold normalize_neutral. rw isfix.
-  eapply (normalize_fix_neutral_success (run_normalization wfΣ guards fuel)
+  eapply (normalize_fix_neutral_success (run_normalization (sq wfΣ) guards fuel)
     Γ ds idx decl args hint nargs A sourceNeutral reference);
     [exact selected|exact guarded|exact wellformed|exact sourceLater| | |].
   - rw definitionsLater. discriminate.
@@ -853,10 +853,10 @@ Proof.
   pose proof (run_normalization_extends wfΣ guards resultFuel fuel ltac:(unfold fuel; lia)
     _ _ resultSuccess) as resultLater.
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tCase ci p c []) hint <> None).
   cbn [normalize_neutral isFixApp PCUICAstUtils.head].
-  eapply (normalize_case_neutral_empty_success (run_normalization wfΣ guards fuel)
+  eapply (normalize_case_neutral_empty_success (run_normalization (sq wfΣ) guards fuel)
     Γ ci p c md id nI hI (nfProof nI) (dn_normal_proof Σ Γ c _ nI hI));
     [exact declared|exact constructors|exact relevance|exact constraints| |exact storedLater| |].
   - apply normalize_case_components_success.
@@ -912,7 +912,7 @@ Proof.
     _ _ storedSuccess) as storedLater.
   pose proof (run_normalization_extends wfΣ guards resultFuel fuel ltac:(unfold fuel; lia)
     _ _ resultSuccess) as resultLater.
-  assert (components : normalize_case_components (run_normalization wfΣ guards fuel)
+  assert (components : normalize_case_components (run_normalization (sq wfΣ) guards fuel)
     Γ ci data.(ic_mdecl) data.(ic_idecl) p brs <> None).
   { apply normalize_case_components_success.
     - rw argsLater. discriminate.
@@ -920,7 +920,7 @@ Proof.
     - rw returnLater. discriminate.
     - rw branchesLater. discriminate. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
-  change (normalize_neutral guards (run_normalization wfΣ guards fuel)
+  change (normalize_neutral guards (run_normalization (sq wfΣ) guards fuel)
     Γ (tCase ci p c brs) hint <> None).
   cbn [normalize_neutral isFixApp PCUICAstUtils.head].
   apply (normalize_case_neutral_irrelevant_success _ Γ ci p c brs data). intro actual.
@@ -940,7 +940,7 @@ Proof.
   assert (actualRight : deep_type Σ (ic_context actual) (ic_right actual) nr p.(psort)).
   { rw -(PCUICDeepNormalDeterminism.ic_context_unique wfΣ data actual)
       -(PCUICDeepNormalDeterminism.ic_right_unique wfΣ data actual). exact right. }
-  eapply (normalize_irrelevant_case_neutral_success (run_normalization wfΣ guards fuel)
+  eapply (normalize_irrelevant_case_neutral_success (run_normalization (sq wfΣ) guards fuel)
     Γ ci p c brs actual nl nr actualLeft actualRight ml mr hal har nI hI
     (nfProof nI) (dn_normal_proof Σ Γ c _ nI hI));
     [exact different|exact leftActual|exact rightActual| |exact storedLater| |].
@@ -975,17 +975,17 @@ Proof.
   assert (endpoint : head.(head_term) = u).
   { eapply run_normalization_head_endpoint;
       [exact red|apply dn_whnf_ne; exact neutral|exact headLater]. }
-  assert (succeeds : normalize_nonproof_term wfΣ guards
-    (run_normalization wfΣ guards fuel) Γ t A nA s
+  assert (succeeds : normalize_nonproof_term (sq wfΣ) guards
+    (run_normalization (sq wfΣ) guards fuel) Γ t A nA s
     (dn_type_red Σ Γ A A' nA s typeRed typeNormal) nonproof <> None).
   { unfold normalize_nonproof_term. cbn [type_head normalized_type_head_certificate].
     rw headLater. destruct head as [v reduction normal cache]. cbn in endpoint |- *.
     subst v.
     pose proof (normalize_term_head_neutral_computational_success
-      (run_normalization wfΣ guards fuel) Γ u A' nA s typeNormal normal
+      (run_normalization (sq wfΣ) guards fuel) Γ u A' nA s typeNormal normal
       n T S nT reference typeReference result neutral sorts forms nonproduct nonrecord neutralLater)
       as complete.
-    destruct (normalize_term_head wfΣ guards (run_normalization wfΣ guards fuel)
+    destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)
       Γ u A' nA s typeNormal normal) as [[nf cert]|]; [discriminate|contradiction]. }
   apply (query_fuel_bound_of_success wfΣ guards _ (Datatypes.S fuel)).
   destruct s; [discriminate nonproof| |].
@@ -1007,7 +1007,7 @@ Lemma computational_neutral_entry_fuel Γ t u A A' nA s
   query_fuel_bound wfΣ guards (task_type Γ A s) ->
   query_fuel_bound wfΣ guards (task_head Γ t) ->
   query_fuel_bound wfΣ guards (task_neutral Γ u s) ->
-  {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A s <> None}.
+  {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None}.
 Proof.
   intros nonproof red sorts forms nonproduct nonrecord
     [typeFuel [[mA cache] typeSuccess]] head neutral.
@@ -1043,14 +1043,14 @@ Lemma type_head_fuel_from_type_query Γ A s :
   type_head_fuel_bound wfΣ guards Γ A s.
 Proof.
   intros normal [fuel [result success]]. destruct fuel as [|fuel]; [discriminate|].
-  change (normalize_type (run_normalization wfΣ guards fuel) Γ A s = Some result) in success.
+  change (normalize_type (run_normalization (sq wfΣ) guards fuel) Γ A s = Some result) in success.
   unfold normalize_type in success.
-  destruct (run_normalization wfΣ guards fuel (task_head Γ A)) as [head|]; [|discriminate].
+  destruct (run_normalization (sq wfΣ) guards fuel (task_head Γ A)) as [head|]; [|discriminate].
   assert (endpoint : head.(head_term) = A).
   { exact (whred_from_whnf wfΣ Γ A _ normal head.(head_reduction)). }
   destruct head as [B red headNormal cache]. cbn in endpoint, success. subst B.
   exists fuel.
-  destruct (normalize_type_head (run_normalization wfΣ guards fuel) Γ A s)
+  destruct (normalize_type_head (run_normalization (sq wfΣ) guards fuel) Γ A s)
     as [[nf cert]|]; [discriminate|discriminate].
 Defined.
 
@@ -1066,7 +1066,7 @@ Definition normal_term_fuel_statement j : Type :=
   match j with
   | nj_normal Γ t _ A _ s | nj_normal_whnf Γ t _ A _ s =>
       forall requested, normal_sort_eqb Σ s requested = true ->
-      {fuel : nat & normalize_with_fuel wfΣ guards fuel Γ t A requested <> None}
+      {fuel : nat & normalize_with_fuel (sq wfΣ) guards fuel Γ t A requested <> None}
   | _ => unit
   end.
 
