@@ -36,9 +36,16 @@
     recovered from a definedness proof. *)
 
 (** This file needs the [rocq-partial] library (logical path [Partial],
-    https://github.com/TheoWinterhalter/rocq-partial).  It is not in the opam
-    repository: clone it and [make install] it into the switch.  Its own opam
-    file asks for [rocq-core < 9.3], but it builds unchanged on 9.4+alpha. *)
+    opam package [rocq-partial], https://github.com/TheoWinterhalter/rocq-partial).
+    It is published in the Rocq archive, which a fresh switch has to be told
+    about:
+
+      opam repo add rocq-released https://rocq-prover.org/opam/released
+      opam install rocq-partial
+
+    In a switch whose [rocq-equations] is pinned to [~dev], as this one's is,
+    the install needs [--ignore-constraints-on=rocq-equations]: the package
+    asks for [>= 1.3.1] and [~dev] sorts below every release. *)
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
