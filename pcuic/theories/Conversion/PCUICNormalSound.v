@@ -4788,13 +4788,13 @@ Lemma normal_derivation_neutral_case_inv {cf : checker_flags}
     deep_type_whnf Σ Γ
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sI ×
     deep_type Σ Γ Tc nTc si ×
-    normal_form_eqb Σ nI nTc = true.
+    normal_form_eqb Σ nI nTc = true × normal_sort_eqb Σ si sI = true.
 Proof.
   intros hd hrel h. dependent induction h; eauto; try congruence.
   - injection H; intros; subst.
     exists ci, p, c, brs, mdecl, idecl, si, sI, nI, Tc, nTc.
     exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
-      (d, (t, (t0, (c0, (c1, (h2, (h3, (h4, (h5, (h7, (h6, (h8, e0)))))))))))))))))).
+      (d, (t, (t0, (c0, (c1, (h2, (h3, (h4, (h5, (h7, (h6, (h8, (e0, e1))))))))))))))))))).
   - (* The empty-branch rule builds a case at an irrelevant inductive, which
        the relevance hypothesis rules out. *)
     exfalso.
@@ -4885,11 +4885,11 @@ Proof.
   destruct (normal_derivation_neutral_case_inv wfΣ hd hrel ht) as
     [ci [p [c [brs [mdL [idL [siL [sIL [nIL [TcL [nTcL hLL]]]]]]]]]]].
   destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [htL [htcL [hsideL
-    [hbrtL [hargsL [hctxL [hretL [hbrsL [hcL [hIL [hTcL eNIL]]]]]]]]]]]]]]]]]].
+    [hbrtL [hargsL [hctxL [hretL [hbrsL [hcL [hIL [hTcL [eNIL _]]]]]]]]]]]]]]]]]]].
   destruct (normal_derivation_neutral_case_inv wfΣ hd hrel hw) as
     [ci2 [p2 [c2 [brs2 [mdR [idR [siR [sIR [nIR [TcR [nTcR hRR]]]]]]]]]]].
   destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [htR [htcR [hsideR
-    [hbrtR [hargsR [hctxR [hretR [hbrsR [hcR [hIR [hTcR eNIR]]]]]]]]]]]]]]]]]].
+    [hbrtR [hargsR [hctxR [hretR [hbrsR [hcR [hIR [hTcR [eNIR _]]]]]]]]]]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
     cbn in eiL, enL, erL, eiR, enR, erR.
   subst ciI ciN ciR ciI2 ciN2 ciR2.

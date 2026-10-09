@@ -667,6 +667,26 @@ These steps require only smaller-child comparison hypotheses; they do not
 use `CertifiedNeutralAppComparison` or a record-injectivity hypothesis. Their
 child hypotheses remain to be supplied by the joint certificate induction.
 
+## Relevant case comparison across contexts
+
+`neutral_case_relevant_declarative_comparison_step` compares relevant cases
+across convertible ambient contexts. Predicate contexts, return types, and
+branches use their existing smaller-child comparison steps. Scrutinee
+comparison uses the smaller-term hypothesis: the case certificate supplies
+its normalized inductive type and the comparison with its inferred type.
+`relevant_ind_neutral_normal_certificate` uses these certificates to retain
+the neutral term form at the relevant nonrecord inductive type.
+
+The relevant case step needs neither `DeclarativeNeutralInjectivity` nor a
+neutral-child comparison hypothesis. Its type and term child hypotheses
+remain to be supplied by the joint induction.
+
+`declarative_neutral_case_conversion` derives source case conversion from
+declarative case agreement and typing, independently of the normalization
+guard tests. This supplies conversion of the source cases for the remaining
+nonempty SProp guard comparison. Comparing both retained guard type forms
+across branch contexts is still required.
+
 ## Remaining general proof
 
 `conversion_observer_head_agreement` transfers conversion through a typed
@@ -690,10 +710,9 @@ normalization nor head injectivity nor child comparison is required.
 
 Removing `CertifiedNeutralAppComparison` still requires comparison of
 arbitrary arguments and heads, including nonempty irrelevant cases, and
-assembling the projection and record eta steps into the joint induction. The relevant case step also needs transport
-to different ambient contexts.
+assembling the projection, record eta, and case steps into the joint induction.
 Local steps for ordinary applications, stuck fixpoint spines, relevant cases
-in a common ambient context, and empty SProp cases are proved,
+across convertible ambient contexts, and empty SProp cases are proved,
 but their induction hypotheses remain to be discharged.
 Full declarative injectivity supplies no-confusion between neutral and opaque
 cofixpoint sources,

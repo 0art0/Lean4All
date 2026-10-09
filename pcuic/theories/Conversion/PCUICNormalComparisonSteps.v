@@ -2849,20 +2849,114 @@ Proof.
 Qed.
 
 
+(** Declarative case agreement supplies conversion of the source cases,
+    independently of the retained normalization guard tests. *)
+Lemma declarative_neutral_case_conversion {Γ ci p c brs u A B} :
+  declarative_neutral_agree Σ Γ (tCase ci p c brs) u ->
+  typing Σ Γ (tCase ci p c brs) A -> typing Σ Γ u B ->
+  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) u A.
+Proof.
+  intros agreement typed typed'.
+  destruct (declarative_neutral_case_left agreement)
+    as (p' & c' & brs' & typs & indices & md & id & node & declared &
+      predicateSorts & predicates & scrutinees & branchConversions).
+  subst u.
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed)
+    as (ps & mdL & idL & declaredL & returnL & scrutineeL & sideL & branchesL).
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed')
+    as (ps' & mdR & idR & declaredR & returnR & scrutineeR & sideR & branchesR).
+  pose proof declared as dg. pose proof declaredL as dL. pose proof declaredR as dR.
+  unshelve eapply declared_inductive_to_gen in dg, dL, dR; tea.
+  destruct (declared_inductive_inj dg dL) as [<- <-].
+  destruct (declared_inductive_inj dg dR) as [<- <-].
+  assert (ps = p.(psort)) as -> by (destruct sideL; congruence).
+  assert (ps' = p'.(psort)) as -> by (destruct sideR; congruence).
+  pose proof (typing_wf_local typed) as wfΓ.
+  destruct (predicate_declarative_context_conversion wfΓ declared sideL sideR predicates)
+    as [contexts returns].
+  assert (parameters : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+    (List.rev (ind_telescope mdR idR p.(puinst)))).
+  { eapply cumul_ctx_inst_impl; [exact predicates.1|].
+    intros t u T comparison. exact (comparison, cumul_typing wfΣ _ _ _ _ _ comparison). }
+  assert (reverseSorts : compare_sort Σ Conv p'.(psort) p.(psort)).
+  { apply normal_sort_eqb_spec. apply normal_sort_eqb_sym.
+    now apply normal_sort_eqb_spec. }
+  pose proof (typing_wf_local returnL) as wfPred.
+  pose proof (typing_wf_local returnR) as wfPred'.
+  pose proof (case_comparison_assembled wfΣ wfΓ declared returnL sideL branchesL scrutineeL
+    returnR sideR branchesR scrutineeR predicateSorts
+    reverseSorts predicates.2.1 parameters
+    (conversion_retype wfΣ scrutinees scrutineeL) branchConversions returns
+    normal_ctx_data_eq_refl wfPred'
+    (conv_ctx_cumul_ctx (conv_ctx_sym wfPred wfPred' contexts))
+    (conv_ctx_cumul_ctx contexts)) as cases.
+  exact (conversion_retype wfΣ cases typed).
+Qed.
+
+(** A relevant, nonrecord inductive admits the neutral term form directly.
+    The existing type certificates supply the typing and comparison data. *)
+Lemma relevant_ind_type_sort {Γ i u args md id n s} :
+  declared_inductive Σ i md id -> id.(ind_relevance) = Relevant ->
+  deep_type_whnf Σ Γ (tInd i u args) n s -> Sort.is_sprop s = false.
+Proof.
+  intros declared relevant cert. unfold deep_type_whnf in cert. depelim cert.
+  all: try solve [exfalso; now eapply deep_whne_not_ind].
+  pose proof declared as dg. pose proof d as dg'.
+  unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
+  destruct (declared_inductive_inj dg dg') as [<- <-].
+  apply normal_sort_eqb_spec in e.
+  pose proof (compare_sort_relevance Conv _ _ e) as sorts.
+  pose proof (ind_relevance_compat (on_declared_inductive declared).2) as rel.
+  rw relevant in rel.
+  destruct s, idecl.(ind_sort); cbn in *; try discriminate; reflexivity.
+Qed.
+
+Lemma relevant_ind_neutral_normal_certificate
+    {Γ i u args md id t n nI s Tc nTc si} :
+  declared_inductive Σ i md id -> id.(ind_relevance) = Relevant ->
+  eta_record id = false -> typing Σ Γ t (tInd i u args) ->
+  deep_type_whnf Σ Γ (tInd i u args) nI s ->
+  deep_neutral Σ Γ t n Tc si -> deep_type Σ Γ Tc nTc si ->
+  normal_form_eqb Σ nI nTc = true -> normal_sort_eqb Σ si s = true ->
+  deep_normal Σ Γ t n (tInd i u args) nI s.
+Proof.
+  intros declared relevant nonrecord typed ind neutral inferred forms sorts.
+  pose proof (normal_derivation_type_sorting Σ _ ind) as sorted.
+  eapply dn_normal_red.
+  - eapply dn_red_type; [exact sorted|apply dn_red_refl|apply dn_whnf_ind|].
+    exact (cumul_Refl typing Σ Γ Conv _ _ sorted).
+  - eapply dn_red_term; [exact sorted|exact typed|apply dn_red_refl| |].
+    + apply dn_whnf_ne. exact (normal_derivation_neutral_whne wfΣ neutral).
+    + exact (cumul_Refl typing Σ Γ Conv _ _ typed).
+  - eapply dn_normal_neutral.
+    + exact typed.
+    + exact ind.
+    + exact I.
+    + intros i' u' args' md' id' node declared'. noconf node.
+      pose proof declared as dg. pose proof declared' as dg'.
+      unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
+      destruct (declared_inductive_inj dg dg') as [<- <-]. exact nonrecord.
+    + exact neutral.
+    + exact inferred.
+    + exact forms.
+    + now apply normal_sort_eqb_sym.
+  - exact (relevant_ind_type_sort declared relevant ind).
+Qed.
+
 (** Relevant cases compare different predicate instances, parameters,
     returns, and branch bodies. All component forms are unrestricted. *)
 Theorem neutral_case_relevant_declarative_comparison_step
-    (injective : DeclarativeNeutralInjectivity Σ)
-    {bound Γ ci p c brs u n m A B s s' md id} :
+    {bound Γ Δ ci p c brs u n m A B s s' md id} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
-  neutral_comparison_below Σ bound ->
+  normal_ctx_bridge Σ Γ Δ ->
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   declarative_neutral_agree Σ Γ (tCase ci p c brs) u ->
   deep_neutral Σ Γ (tCase ci p c brs) n A s ->
-  deep_neutral Σ Γ u m B s' ->
+  deep_neutral Σ Δ u m B s' ->
   nf_size n <= bound -> normal_form_eqb Σ n m = true.
 Proof.
-  intros typesComplete termsComplete neutralsComplete declared relevant
+  intros typesComplete termsComplete bridge declared relevant
     agreement left right smaller.
   destruct (declarative_neutral_case_left agreement)
     as (p' & c' & brs' & typs & indices & mdG & idG & node & declaredG &
@@ -2876,11 +2970,11 @@ Proof.
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant left)
     as (ciL & pL & cL & brsL & mdL & idL & siL & sIL & nIL & TcL & nTcL &
       nodeL & _ & _ & _ & _ & _ & declaredL & caseL & scrutineeL & sideL & typedBranchesL &
-      argsL & contextL & returnL & branchesL & neutralL & _ & _ & _).
+      argsL & contextL & returnL & branchesL & neutralL & indL & typeL & formsL & sortsL).
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant right)
     as (ciR & pR & cR & brsR & mdR & idR & siR & sIR & nIR & TcR & nTcR &
       nodeR & _ & _ & _ & _ & _ & declaredR & caseR & scrutineeR & sideR & typedBranchesR &
-      argsR & contextR & returnR & branchesR & neutralR & _ & _ & _).
+      argsR & contextR & returnR & branchesR & neutralR & indR & typeR & formsR & sortsR).
   noconf nodeL. noconf nodeR.
   pose proof declared as dg. pose proof declaredG as dG.
   pose proof declaredL as dL. pose proof declaredR as dR.
@@ -2889,11 +2983,12 @@ Proof.
   destruct (declared_inductive_inj dg dL) as [<- <-].
   destruct (declared_inductive_inj dg dR) as [<- <-].
   pose proof (typing_wf_local scrutineeL) as wfΓ.
-  pose proof (normal_ctx_bridge_refl wfΓ) as bridge.
+  pose proof (case_side_conditions_bridge wfΣ bridge wfΓ sideR) as sideRHere.
+  pose proof (case_branch_typing_bridge wfΣ bridge wfΓ typedBranchesR) as typedBranchesRHere.
   pose proof (args_declarative_comparison_step termsComplete bridge
     (cumul_ctx_inst_All2 predicates.1) argsL argsR
     ltac:(cbn [nf_size] in smaller; lia)) as argsEqual.
-  destruct (predicate_declarative_context_conversion wfΓ declared sideL sideR predicates)
+  destruct (predicate_declarative_context_conversion wfΓ declared sideL sideRHere predicates)
     as [contextsConverted returnsConverted].
   destruct (context_conversion_comparison_step typesComplete termsComplete
     bridge contextsConverted
@@ -2905,24 +3000,18 @@ Proof.
   { eapply typesComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact returnL|exact returnR|exact returnsConverted]. }
   pose proof (branches_cumul_comparison_step typesComplete termsComplete
-    bridge wfΓ declared sideL sideR predicates typedBranchesL typedBranchesR
+    bridge wfΓ declared sideL sideRHere predicates typedBranchesL typedBranchesRHere
     branchConversions branchesL branchesR
     ltac:(cbn [nf_size] in smaller; lia)) as branchesEqual.
-  pose proof sideL as sideMetadata.
-  destruct sideMetadata as [_ _ _ _ _ _ _ _ _ noEta _ _].
-  assert (positive : declarative_positive_type Σ Γ
-    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))).
-  { eapply dpt_ind; [exact declared|exact noEta|].
-    pose proof (ind_relevance_compat (on_declared_inductive declared).2) as rel.
-    rw relevant in rel. destruct idR.(ind_sort); cbn in *; try discriminate; reflexivity. }
-  pose proof (conversion_retype wfΣ scrutinees scrutineeL) as scrutineeConversion.
-  pose proof (declarative_neutral_injectivity injective Γ _ _ _ positive
-    (normal_derivation_neutral_whne wfΣ neutralL)
-    (normal_derivation_neutral_whne wfΣ neutralR) scrutineeConversion)
-    as scrutineeAgreement.
+  destruct sideL as [_ _ _ _ _ _ _ _ _ noEtaL _ _].
+  destruct sideR as [_ _ _ _ _ _ _ _ _ noEtaR _ _].
+  pose proof (relevant_ind_neutral_normal_certificate declared relevant noEtaL
+    scrutineeL indL neutralL typeL formsL sortsL) as normalL.
+  pose proof (relevant_ind_neutral_normal_certificate declared relevant noEtaR
+    scrutineeR indR neutralR typeR formsR sortsR) as normalR.
   assert (scrutineesEqual : normal_form_eqb Σ nc mc = true).
-  { eapply neutralsComplete;
-      [cbn [nf_size] in smaller; lia|exact bridge|exact neutralL|exact neutralR|exact scrutineeAgreement]. }
+  { eapply termsComplete;
+      [cbn [nf_size] in smaller; lia|exact bridge|exact normalL|exact normalR|exact scrutinees]. }
   assert (sortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
   { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
