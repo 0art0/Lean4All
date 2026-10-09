@@ -51,4 +51,5 @@ theories/PCUICPositivityCheck.v
 theories/PCUICPositivityCheckTests.v
 theories/PCUICTelescopeType.v
 theories/PCUICIndProjCheck.v
+theories/PCUICPartialNormalization.v
 theories/TemplateIndCheck.v

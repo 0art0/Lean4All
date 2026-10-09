@@ -12,7 +12,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
 From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalCertification.
 From MetaRocq.SafeChecker Require Import PCUICNormalization PCUICNormalizationFuel
   PCUICNormalizationTypedValidity PCUICCertifiedHeadComputation.
-From MetaRocq.SafeChecker Require Import PCUICCertifiedNormalComputation PCUICSafeConversion.
+From MetaRocq.SafeChecker Require Import PCUICCertifiedNormalComputation PCUICSafeConversion
+  PCUICPartialNormalization.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -86,9 +87,18 @@ Proof.
     typed sorted).
 Defined.
 
+(** The normalization function the elaborator runs.  It does NOT take its
+    fuel from the assumption: [normalization_from_termination] would destruct
+    the termination certificate to obtain a number and then compute with it,
+    so the running code would depend on an assumption extraction cannot erase.
+    [PCUICPartialNormalization] searches for a fuel instead, and the
+    assumption is used only to prove that the search is DEFINED, which is a
+    mere proposition.  So the certified normalization assumption is still what
+    justifies totality, and nothing computational passes through it. *)
 Definition normalization_from_deep_normalization
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_function (Σ := Σ) :=
-  normalization_from_termination wfΣ guards
-    (normalization_termination_from_deep_normalization wfΣ hNorm hInj hApp guards).
+  normalization_function_of_defined wfΣ guards
+    (defined_of_termination wfΣ guards
+      (normalization_termination_from_deep_normalization wfΣ hNorm hInj hApp guards)).
