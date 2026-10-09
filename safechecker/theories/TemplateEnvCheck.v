@@ -40,9 +40,9 @@ Local Open Scope type_scope.
     Everything in this section is at a fixed environment: the walk supplies a
     different one for every declaration. *)
 Section Elaborate.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ)
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (conversion_budget head_fuel : nat).
 
@@ -54,41 +54,50 @@ Local Definition normalize : normalization_function (Σ := Σ) :=
     A context is stored with its last declaration first, so the tail is
     elaborated before the declaration that depends on it.  An annotated
     declaration RECORDS the sort of its type, which is what [expose_sort]
-    supplies here and what [sorts_local_ctx] reads later. *)
-Definition checked_context_rel (Γ : context) (raw : Ast.Env.context) : Type :=
-  ∑ Δ : context, wf_local Σ (Γ ,,, Δ) *
-    context_adaptation template_adaptation raw (trans_local Δ).
+    supplies here and what [sorts_local_ctx] reads later.
 
-Fixpoint check_context_rel (fuel : nat) (Γ : context) (hwΓ : wf_local Σ Γ)
+    The context the checker returns is data; that it is well formed, and that
+    it reads back to the input, are propositions, so neither survives
+    extraction. *)
+Definition checked_context_rel (Γ : context) (raw : Ast.Env.context) : Type :=
+  ∑ Δ : context, ∥ wf_local Σ (Γ ,,, Δ) *
+    context_adaptation template_adaptation raw (trans_local Δ) ∥.
+
+Fixpoint check_context_rel (fuel : nat) (Γ : context) (hwΓ : ∥ wf_local Σ Γ ∥)
     (raw : Ast.Env.context) : option (checked_context_rel Γ raw).
 Proof.
   destruct raw as [|rd rest].
-  - exact (Some (existT _ [] (hwΓ, All2_nil))).
-  - destruct (check_context_rel fuel Γ hwΓ rest) as [[Δ [hwΔ readΔ]]|];
+  - exact (Some (existT _ [] (map_squash (fun h => (h, All2_nil)) hwΓ))).
+  - destruct (check_context_rel fuel Γ hwΓ rest) as [[Δ hΔ]|];
       [|exact None].
     destruct (infer_template wfΣ hInj hNorm hApp normalize conversion_budget
-      head_fuel guards fuel (Γ ,,, Δ) hwΔ rd.(TemplateBasicAst.decl_type))
-      as [inferred|]; [|exact None].
+      head_fuel guards fuel (Γ ,,, Δ) (map_squash fst hΔ)
+      rd.(TemplateBasicAst.decl_type)) as [inferred|]; [|exact None].
     destruct (expose_sort wfΣ hInj normalize head_fuel inferred)
-      as [[A [s [hA readA]]]|]; [|exact None].
+      as [[A [s hA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort s)
       rd.(TemplateBasicAst.decl_name).(binder_relevance)) as [erel|_];
       [|exact None].
     destruct rd.(TemplateBasicAst.decl_body) as [rawb|] eqn:ebody.
     + destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
-        head_fuel guards fuel hwΔ rawb hA) as [[b [hb readb]]|]; [|exact None].
+        head_fuel guards fuel (map_squash fst hΔ) rawb (map_squash fst hA))
+        as [[b hb]|]; [|exact None].
       refine (Some (existT _
-        (vdef rd.(TemplateBasicAst.decl_name) s b A :: Δ) (_, _))).
+        (vdef rd.(TemplateBasicAst.decl_name) s b A :: Δ) _)).
+      destruct hΔ as [[hwΔ readΔ]]. destruct hA as [[hA0 readA]].
+      destruct hb as [[hb0 readb]]. apply sq. split.
       * apply localenv_cons_def; [exact hwΔ|].
-        split; [exact hb|]. exists s.
-        split; [exact hA|]. split; [reflexivity|exact erel].
+        split; [exact hb0|]. exists s.
+        split; [exact hA0|]. split; [reflexivity|exact erel].
       * constructor; [|exact readΔ]. cbn.
         split; [reflexivity|]. split; [rw ebody; exact readb|exact readA].
     + refine (Some (existT _
-        (vass rd.(TemplateBasicAst.decl_name) s A :: Δ) (_, _))).
+        (vass rd.(TemplateBasicAst.decl_name) s A :: Δ) _)).
+      destruct hΔ as [[hwΔ readΔ]]. destruct hA as [[hA0 readA]].
+      apply sq. split.
       * apply localenv_cons_abs; [exact hwΔ|].
         split; [exact tt|]. exists s.
-        split; [exact hA|]. split; [reflexivity|exact erel].
+        split; [exact hA0|]. split; [reflexivity|exact erel].
       * constructor; [|exact readΔ]. cbn.
         split; [reflexivity|]. split; [rw ebody; exact tt|exact readA].
 Defined.
@@ -96,12 +105,13 @@ Defined.
 (** A block's parameters are elaborated in the empty context, which is what
     [onParams] asks for. *)
 Definition check_context (fuel : nat) (raw : Ast.Env.context) :
-  option (∑ Δ : context, on_context (lift_typing typing) Σ Δ *
-    context_adaptation template_adaptation raw (trans_local Δ)).
+  option (∑ Δ : context, ∥ on_context (lift_typing typing) Σ Δ *
+    context_adaptation template_adaptation raw (trans_local Δ) ∥).
 Proof.
-  destruct (check_context_rel fuel [] localenv_nil raw) as [[Δ [hw hread]]|];
+  destruct (check_context_rel fuel [] (sq localenv_nil) raw) as [[Δ hΔ]|];
     [|exact None].
-  refine (Some (existT _ Δ (_, hread))).
+  refine (Some (existT _ Δ _)).
+  destruct hΔ as [[hw hread]]. apply sq. split; [|exact hread].
   unfold on_context. unfold app_context in hw. rw app_nil_r in hw. exact hw.
 Defined.
 
@@ -113,47 +123,59 @@ Defined.
     together with the substitution that produced the one it runs over, so that
     [wf_tele] never has to be substituted either; what gets substituted is the
     head declaration alone, which [on_local_decl_subst] does, and the two
-    views of the telescope are reconciled by [subst_telescope_cons_subst]. *)
-Fixpoint check_ctx_inst (fuel : nat) (Γ : context) (hwΓ : wf_local Σ Γ)
-    (Δ0 : context) (ss : list term) (hss : subslet Σ Γ ss Δ0)
-    (Ξ : context) (hΞ : wf_tele (Σ := Σ) (Γ ,,, Δ0) Ξ) (raws : list Ast.term) :
-  option (∑ args, ctx_inst (fun Δ t T => lift_typing typing Σ Δ (TermTyp t T))
+    views of the telescope are reconciled by [subst_telescope_cons_subst].
+
+    The sort each argument is checked at is READ from the declaration, which
+    stores it, rather than taken out of the telescope's certificate:
+    [unlift_TypUniv] is what connects the two. *)
+Fixpoint check_ctx_inst (fuel : nat) (Γ : context) (hwΓ : ∥ wf_local Σ Γ ∥)
+    (Δ0 : context) (ss : list term) (hss : ∥ subslet Σ Γ ss Δ0 ∥)
+    (Ξ : context) (hΞ : ∥ wf_tele (Σ := Σ) (Γ ,,, Δ0) Ξ ∥) (raws : list Ast.term) :
+  option (∑ args, ∥ ctx_inst (fun Δ t T => lift_typing typing Σ Δ (TermTyp t T))
       Γ args (subst_telescope ss 0 Ξ) *
-    All2 (fun r a => template_adaptation r (trans a)) raws args).
+    All2 (fun r a => template_adaptation r (trans a)) raws args ∥).
 Proof.
   destruct Ξ as [|d Ξ].
   - (* the telescope is exhausted, so the arguments must be *)
     destruct raws as [|r rest]; [|exact None].
-    refine (Some (existT _ [] (_, All2_nil))).
-    exact (ctx_inst_nil _ Γ).
-  - destruct (wf_tele_tip hΞ) as [hd hΞ'].
-    pose proof (hd' := on_local_decl_subst wfΣ hss hd).
+    refine (Some (existT _ [] _)).
+    exact (sq (ctx_inst_nil _ Γ, All2_nil)).
+  - pose proof (tip := map_squash wf_tele_tip hΞ).
+    pose proof (hd' := sq3 (fun w h g => on_local_decl_subst (Σ := Σ) w h g)
+      wfΣ hss (map_squash fst tip)).
     rw subst_telescope_cons.
     destruct d as [na [b|] A dsort].
   (* a let consumes no argument *)
-  + destruct hd' as [hb [s' [hA [esort hrel]]]].
-    pose proof (hss' := cons_let_def Σ Γ Δ0 ss na dsort b A hss hb).
-    destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vdef na dsort b A)
-      (subst0 ss b :: ss) hss' Ξ hΞ' raws) as [[args [hinst hread]]|];
+  + destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vdef na dsort b A)
+      (subst0 ss b :: ss)
+      (sq2 (fun h g => cons_let_def Σ Γ Δ0 ss na dsort b A h
+        (unlift_TermTyp g)) hss hd')
+      Ξ (map_squash snd tip) raws) as [[args hargs]|];
       [|exact None].
-    refine (Some (existT _ args (_, hread))).
+    refine (Some (existT _ args _)).
+    destruct hargs as [[hinst hread]]. apply sq. split; [|exact hread].
     cbn. refine (ctx_inst_def _ Γ na dsort (subst0 ss b)
       (subst0 ss A) args (subst_telescope ss 1 Ξ) _).
     rw subst_telescope_cons_subst. exact hinst.
   (* an assumption consumes the head of the list *)
   + destruct raws as [|r rest]; [exact None|].
-    destruct hd' as [_ [s' [hA [esort hrel]]]].
     destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
-      head_fuel guards fuel hwΓ r hA) as [[a [ha reada]]|]; [|exact None].
-    pose proof (hss' := cons_let_ass Σ Γ Δ0 ss na dsort a A hss ha).
+      head_fuel guards fuel hwΓ r (map_squash unlift_TypUniv hd'))
+      as [[a ha]|]; [|exact None].
     destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vass na dsort A)
-      (a :: ss) hss' Ξ hΞ' rest) as [[args [hinst hread]]|]; [|exact None].
-    refine (Some (existT _ (a :: args) (_, _))).
+      (a :: ss)
+      (sq2 (fun h g => cons_let_ass Σ Γ Δ0 ss na dsort a A h g.1)
+        hss ha)
+      Ξ (map_squash snd tip) rest) as [[args hargs]|]; [|exact None].
+    refine (Some (existT _ (a :: args) _)).
+    destruct hargs as [[hinst hread]]. destruct ha as [[ha0 reada]].
+    destruct hd' as [hd0]. apply sq. split.
     * cbn. refine (ctx_inst_ass _ Γ na dsort (subst0 ss A) a args
         (subst_telescope ss 1 Ξ) _ _).
-      { (* the argument's typing, and its type's sorting, which the walk's
-           own invariant supplies *)
-        split; [exact ha|]. exists s'. split; [exact hA|]. split; exact Logic.I. }
+      { (* the argument's typing, and its type's sorting, which the
+             declaration's stored sort supplies *)
+        split; [exact ha0|]. exists dsort.
+        split; [exact (unlift_TypUniv hd0)|]. split; exact Logic.I. }
       rw subst_telescope_cons_subst. exact hinst.
     * constructor; [exact reada|exact hread].
 Defined.
@@ -161,35 +183,39 @@ Defined.
 (** *** Constants *)
 Definition checked_constant (raw : Ast.Env.constant_body) : Type :=
   ∑ d : constant_body,
-    on_constant_decl (lift_typing typing) Σ d *
-    constant_adaptation template_adaptation raw (trans_constant_body d).
+    ∥ on_constant_decl (lift_typing typing) Σ d *
+    constant_adaptation template_adaptation raw (trans_constant_body d) ∥.
 
 Definition check_constant (fuel : nat) (raw : Ast.Env.constant_body) :
   option (checked_constant raw).
 Proof.
   destruct (infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-    guards fuel [] localenv_nil raw.(Ast.Env.cst_type)) as [inferredT|];
+    guards fuel [] (sq localenv_nil) raw.(Ast.Env.cst_type)) as [inferredT|];
     [|exact None].
   destruct (expose_sort wfΣ hInj normalize head_fuel inferredT)
-    as [[A [s [hA readA]]]|]; [|exact None].
+    as [[A [s hA]]|]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort s) raw.(Ast.Env.cst_relevance))
     as [erel|_]; [|exact None].
   destruct raw.(Ast.Env.cst_body) as [rawb|] eqn:ebody.
   - destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
-      head_fuel guards fuel localenv_nil rawb hA) as [[b [hb readb]]|];
-      [|exact None].
+      head_fuel guards fuel (sq localenv_nil) rawb (map_squash fst hA))
+      as [[b hb]|]; [|exact None].
     refine (Some (existT _ {| cst_type := A; cst_body := Some b;
       cst_universes := raw.(Ast.Env.cst_universes);
-      cst_relevance := raw.(Ast.Env.cst_relevance) |} (_, _))); cbn.
-    + split; [exact hb|]. exists s.
-      split; [exact hA|]. split; [exact Logic.I|exact erel].
+      cst_relevance := raw.(Ast.Env.cst_relevance) |} _)); cbn.
+    destruct hA as [[hA0 readA]]. destruct hb as [[hb0 readb]].
+    apply sq. split; cbn.
+    + split; [exact hb0|]. exists s.
+      split; [exact hA0|]. split; [exact Logic.I|exact erel].
     + split; [exact readA|]. split; [|split; reflexivity].
       rw ebody. exact readb.
   - refine (Some (existT _ {| cst_type := A; cst_body := None;
       cst_universes := raw.(Ast.Env.cst_universes);
-      cst_relevance := raw.(Ast.Env.cst_relevance) |} (_, _))); cbn.
+      cst_relevance := raw.(Ast.Env.cst_relevance) |} _)); cbn.
+    destruct hA as [[hA0 readA]].
+    apply sq. split; cbn.
     + split; [exact tt|]. exists s.
-      split; [exact hA|]. split; [exact Logic.I|exact erel].
+      split; [exact hA0|]. split; [exact Logic.I|exact erel].
     + split; [exact readA|]. split; [|split; reflexivity].
       rw ebody. exact tt.
 Defined.
@@ -204,10 +230,10 @@ End Elaborate.
     assumptions, and [res_app] is the one that is equivalent to general
     comparison completeness. *)
 Record elaboration_resources {cf : checker_flags} := {
-  res_inj : forall Σ : global_env_ext, wf Σ -> Property1 Σ;
-  res_norm : forall Σ : global_env_ext, wf Σ ->
-    TypingCertificates.DeepNormalizationIn Σ;
-  res_app : forall Σ : global_env_ext, wf Σ -> CertifiedNeutralAppComparison Σ;
+  res_inj : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥;
+  res_norm : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
+    ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
+  res_app : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ CertifiedNeutralAppComparison Σ ∥;
   res_guard : forall (Σ : global_env_ext) kind Γ ds,
     {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds};
   res_budget : nat;
@@ -248,5 +274,5 @@ Theorem check_template_env_sound {cf : checker_flags}
     (check_ind : inductive_checker ind_read) (raw : Ast.Env.global_env)
     (result : checked_global_env template_adaptation ind_read raw) :
   check_template_env res ind_read_universes check_ind raw = Some result ->
-  wf result.π1.
+  ∥ wf result.π1 ∥.
 Proof. intros _. exact (fst (fst (fst result.π2))). Qed.

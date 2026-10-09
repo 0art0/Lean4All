@@ -131,65 +131,161 @@ or destructing a squash inside it is refused as an incorrect elimination.
 
 ### Restating a completeness theorem: the recipe
 
-Each theorem about the elaborator needs the same four changes, and the second
-is where the thought goes.
+The first attempt gave each theorem the elaborator's syntactic steps as
+hypotheses and a CERTIFIED witness beside every squashed payload, since a
+Type-valued conclusion cannot open a squash. That works for a theorem whose
+caller already holds the derivations, and
+`TemplateAnnotationCompleteness.v` was restated that way; it does NOT work
+for the typing induction of `TemplateMetadataCompleteness.v`, which would
+have to BUILD a real derivation for every answer the validator computes,
+in parallel with the squashed one the validator returns. That is the
+duplication the squash exists to remove.
 
-1. Replace a record argument by its parts: the squashed payload ABSTRACT (so
-   it matches whatever the definition builds, since `map_squash` is opaque and
-   `sq (ht, readback)` is not convertible with it) plus a certified witness for
-   the reasoning. `check_inferred_complete` and `expose_sort_complete` in
-   `TemplateAnnotationCompleteness.v` are the worked examples.
-2. Add the elaborator's syntactic steps as hypotheses, since they can now fail
-   for a well-typed input: `sorted : computed_assigned_sort ... = Some ...` and
-   `runs : expose_type_head ... = Some ...`, with the real `whred` and `whnf`
-   beside them when the proof needs to see the exposed head.
-   This propagates into the "ready" predicates of the telescope and recursive
-   sections: `validation_available` has to say that validation succeeds AND
-   that its exposure does.
-3. Squash the assumptions at the call sites, `(sq wfΣ)` and so on, and keep the
+So completeness is stated in a squash:
+
+```coq
+Lemma sort_metadata_at_complete {Γ t s} (hw : ∥ wf_local Σ Γ ∥)
+    (assigned : typing Σ Γ t (tSort s)) (ev : validation_evidence Γ t hw) :
+    ∥ {result & sort_metadata_at ... Γ hw t s = Some result} ∥.
+```
+
+Nothing is lost: completeness says a checker does not fail, which is a
+proposition, and no construction reads a witness out of it. What is gained is
+that the proof may open every squash it receives, so the real derivations the
+argument needs come from the payloads instead of from extra hypotheses.
+
+Each theorem then needs the same changes, and the first is where the thought
+goes.
+
+1. State the conclusion in a squash, `∥ {result & f ... = Some result} ∥`, and
+   begin the proof by destructing the squashes received (the payloads, the
+   exposures, the inductive hypotheses) BEFORE `apply sq`: the goal is a
+   proposition only until then.
+2. Replace a record argument by its parts, the squashed payload ABSTRACT, so
+   it matches whatever the definition builds (`map_squash` is opaque and
+   `sq (ht, readback)` is not convertible with it).
+3. Add the elaborator's syntactic steps as hypotheses, since they can now fail
+   for a well-typed input. They are collected once, in
+   `validation_evidence`: the validator's answer, the head exposure of the
+   answer's type, and the reading of that type's sort. A `validation_available`
+   gives one for every context certificate.
+4. Squash the assumptions at the call sites, `(sq wfΣ)` and so on, and keep the
    section's own assumptions certified, since the theory reasons with them.
-4. Use `transport_reduced_type_cert` where a real derivation is needed, and
-   `map_squash`/`sq2`–`sq4` where a squashed one must be combined without being
+5. Use `transport_reduced_type_cert` where a real derivation is needed, and
+   `map_squash`/`sq2`-`sq4` where a squashed one must be combined without being
    cleared.
+
+The helpers that thread an option through a proof (`from_some_success`,
+`when_verified_complete`, `eventually_pair`, `eventually_all`) each need a
+squashed twin, since their continuation now returns a proposition. The fuel
+BOUND of `eventually` stays data: it is computed from fuel arithmetic, never
+from a derivation.
+
+One function had to change for this to be stateable. `check_inferred` used to
+take the expected type's well-formed sort out of the expected typing, which
+blocked every statement about it from computing once that typing was abstract;
+it now DECIDES `wf_sort` on the syntax, like `sort_metadata_at` already did.
 
 ## Remaining work, in dependency order
 
 | File | lines | state |
 | --- | --- | --- |
-| `PCUICSafeConversion.v` | 229 | converted, compiles (in the WIP patch) |
-| `PCUICSafeConversionView.v` | 348 | converted, compiles (in the WIP patch) |
-| `PCUICNormalization.v` (conversion glue only) | 30 | converted (in the WIP patch) |
-| `TemplateAnnotationSearch.v` | 1960 | converted with the recursive reader, compiles (in the WIP patch) |
-| `TemplateAnnotationCompleteness.v` | 525 | the head, sort, agreement, checking and metadata sections restated and compiling; telescope, recursive-metadata and search sections to go |
-| `TemplateBidirectional.v` | 499 | converted, compiles: the recovery theorem is propositional now |
-| `PCUICNormalization.v` and the 13 fuel and properties files | ~9000 | converted, compile; `normalization_from_termination` is gone, since no fuel can be read out of a squashed typing |
-| `PCUICPartialNormalization.v`, `PCUICCertifiedNormalizationFuel.v` | 260 | converted, compile |
+| the conversion layer: `PCUICSafeConversion.v`, `PCUICSafeConversionView.v`, `PCUICNormalization.v` and the 15 fuel and properties files, `PCUICPartialNormalization.v`, `PCUICCertifiedNormalizationFuel.v`, `PCUICNormalizationTypedValidity.v` | ~9500 | converted, compile |
+| `TemplateAnnotationSearch.v` | 2030 | converted, compiles: the recursive reader, `SortReaderComplete`, and the `answers`/`answered` bridges |
+| `TemplateBidirectional.v` | 499 | converted, compiles |
+| `TemplateAnnotationCompleteness.v` | 600 | restated propositionally, compiles |
+| `TemplateMetadataCompleteness.v` | 560 | restated, compiles: the settings record carries the reader assumption |
+| `TemplateElaborationCompleteness.v` | 1210 | restated, compiles |
+| `TemplateGlobalHeadCompleteness.v` | 1030 | restated, compiles: both argument walks now run on squashed instances |
+| `TemplateEnvWalk.v`, `TemplateEnvCheck.v`, `TemplateIndCheck.v` | 1400 | converted, compile |
 | tests (`PCUICSafeConversion*Tests`, `TemplateBidirectionalTests`) | ~500 | converted, compile |
-| `TemplateEnvWalk.v` | 300 | converted, not yet compiled |
-| `TemplateEnvCheck.v`, `TemplateIndCheck.v` | 1113 | to do, including `∥ wf Σ' ∥` in `checked_global_env` |
-| `TemplateAnnotationRecovery.v` | 127 | to do |
-| completeness and integration proofs | ~6200 | to RESTATE, see the section above |
+| `TemplateGlobalApplicationCompleteness.v` | 748 | restated, compiles |
+| `TemplateCaseCompleteness.v`, `TemplateProjectionCompleteness.v` | 1700 | restated, compile |
+| `TemplateCaseIntegration.v`, `TemplateFixpointCompleteness.v`, `TemplateRecursiveIntegration.v` | 1700 | restated, compile |
+| `TemplateAnnotationRecovery.v` | 140 | restated (it only reassembles the above) |
 
-The ten `PCUICNormalization*` fuel and properties files do NOT break: they use
-only `when_verified`, `decide_reflected`, `instance_dec`, `check_case_shape`
-and `context_names_dec` from the elaborator, none of which carries a
-certificate. The single exception is
-`PCUICNormalizationTypedValidity.v:587`, which applies a
-`normalization_function` to two typing derivations and so needs `sq` at that
-one call.
+Three spec questions the last files forced, decided here:
 
-The sweep is atomic for the build: the conversion layer and the elaborator
-cannot compile against each other half converted, so the tree stays red from
-the first file until the last. The work in progress is therefore kept outside
-the branch:
+- the reference derivation's readout (`annotation_recovery`) was ALREADY
+  propositional, by design: a derivation's conversion steps are the decision
+  procedure's answers.  So every reference hypothesis of the uniform
+  reconstruction theorems is squashed too: `parameters`, `hret`, `hc`, the
+  case's `side` conditions and its `branches`.  What those theorems still
+  need as data is the decidable part of the annotation, so
+  `uniform_reconstruction_Case` takes the `case_annotation_constraints`
+  record (the checker decides it with `check_case_shape`) as its own
+  unsquashed hypothesis instead of reading it out of `side`;
+- `recover_template_annotations` used to return the reference type's SORT as
+  data, read from the reference derivation with `annotated_typing_boundary`.
+  That sort can no longer be extracted, so the theorem now concludes
+  `∥ ∑ s, ... ∥`: the search is what computes, the sufficient fuel is not;
+- a decision whose negation must contradict a squashed fact is closed by
+  `exfalso` FIRST and then opening the squash, since `False` is a
+  proposition.  That is how `decide_reflected (wf_branchesP id brs)` is
+  discharged from a squashed `wf_branches`.
 
-- `git stash` entry "squash sweep WIP 3: recursive sort reader; computational path green"
-- the same diff at `/home/rocq4lean/vendor/metalean-squash-wip.patch`
+### What the restatements in flight taught
 
-## How to tell it worked
+Beyond the recipe, four things recur and are worth knowing before touching
+the remaining files:
 
-Extract `check_template_environment` to Haskell and check that
-`Property1` and `DeepNormalizationIn` no longer appear in
-`Elaboration_resources`, and that the extracted entry point takes only the
-environment, the guard oracle and the declarations. `Print Assumptions` should
-still report the abstract guard and nothing new.
+- a certificate is COPIED before it is opened, `pose proof (c := h);
+  destruct c as [h0]`, whenever `h` occurs in the statement or in a local
+  definition; casing it in place would change what is being proved, and
+  `clear` fails on a section variable that a `Local Definition` mentions;
+- everything squashed is opened BEFORE `apply sq`, never after: after it the
+  goal is Type-valued again.  A Prop fact the data needs (a relevance
+  equation, a length) is proved in an `assert` block of its own, where
+  opening is allowed;
+- a context conversion `conv_ctx` recovered from the checker's answers is
+  itself squashed, so everything transported along it is too.  That is what
+  forced both argument walks to run on a squashed `ctx_inst`: the shape of
+  the argument list is read from the `All2` of readiness (data) or by
+  destructing the list, and the absurd cases are closed by opening the
+  instance in a `Prop` goal;
+- a walk that recursed on the `ctx_inst` derivation recurses on the FUEL
+  instead, since the derivation is no longer data.
+
+## How to tell it worked, and what it says now
+
+Extract `check_template_environment` to Haskell and look at the resources
+record and at `Print Assumptions`. Both have been checked, with the
+computational path converted:
+
+- the extracted `Elaboration_resources` is
+  `Build_elaboration_resources (Global_env_ext -> FixCoFix -> Context ->
+  Mfixpoint Term -> Sumbool) Nat Nat Nat`: the guard decision and the three
+  fuels, nothing else. `Property1`, `DeepNormalizationIn` and
+  `CertifiedNeutralAppComparison` do not appear anywhere in the 1.5 MB of
+  extracted code;
+- the entry point is
+  `check_template_environment :: Checker_flags -> Elaboration_resources ->
+  Global_env0 -> Option (Checked_global_env ...)`, a decision procedure whose
+  answer carries only the declarations it built;
+- `Print Assumptions` reports the primitive axioms of Int63, floats and
+  strings, `ProofIrrelevance.proof_irrelevance`, plus
+  `PCUICCumulativitySpec.guard_checking` and
+  `PCUICGuardCondition.guard_checking_correct`. Nothing else: no
+  `Property1`, no `DeepNormalizationIn`, no
+  `CertifiedNeutralAppComparison`, and no `SortReaderComplete`.
+
+Re-checked after the last file (`TemplateAnnotationRecovery.v`) was
+restated, with the whole safechecker building.
+
+The driver used is `extract_check.v`: import `TemplateIndCheck`, set the
+extraction language to Haskell, `Print Assumptions
+check_template_environment` and extract it. OCaml extraction of this tree
+still fails on an informative inductive with a `Prop` instance, which is a
+separate matter from the squash.
+
+## What is still assumed
+
+- the abstract guard, `guard_checking` with its correctness, which stands in
+  for a recursion checker;
+- `Property1`, `DeepNormalizationIn`, `CertifiedNeutralAppComparison`, now as
+  propositions, used only to justify that the checker's answers are correct
+  and that normalization is defined;
+- `SortReaderComplete`: the sort reader answers at the fuel it was configured
+  with. It is the only assumption the COMPLETENESS theory adds, and the
+  checker never needs it. It would follow from a bound on the depth of the
+  tower of types of types, which is open.

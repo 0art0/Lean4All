@@ -55,54 +55,56 @@ End ComputationalViews.
 
 Section FastBranches.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
 (** An arbitrary backend stays unevaluated in these tests. *)
 Context (normalize : normalization_function (Σ := Σ)).
 Context {Γ : context} {A : term}.
 
-Example identical_redex_skips_normalization
-    (ht hu : typing Σ Γ view_beta A) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hApp 0 normalize ht hu) = true.
+Example identical_redex_skips_normalization {s}
+    (ht hu : ∥ typing Σ Γ view_beta A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hApp 0 normalize ht hu hAs) = true.
 Proof. apply isconv_term_view_reflexive. Qed.
 
 Example sprop_proofs_skip_normalization {t u}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort sSProp)) :
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort sSProp) ∥) :
   conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 0 normalize ht hu hAs) = true.
 Proof. apply isconv_view_at_proof. Qed.
 
 Example beta_left_skips_normalization
-    (ht : typing Σ Γ view_beta A) (hu : typing Σ Γ (tRel 0) A)
-    (hAs : typing Σ Γ A (tSort Sort.type1)) :
+    (ht : ∥ typing Σ Γ view_beta A ∥) (hu : ∥ typing Σ Γ (tRel 0) A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort Sort.type1) ∥) :
   conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 1 normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 
 Example beta_right_skips_normalization
-    (ht : typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) (tRel 0) A)
-    (hu : typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) view_beta A)
-    (hAs : typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) A (tSort Sort.type1)) :
+    (ht : ∥ typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) (tRel 0) A ∥)
+    (hu : ∥ typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) view_beta A ∥)
+    (hAs : ∥ typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) A (tSort Sort.type1) ∥) :
   conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 1 normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 
 Example zeta_left_skips_normalization
-    (ht : typing Σ Γ view_zeta A) (hu : typing Σ Γ (tRel 0) A)
-    (hAs : typing Σ Γ A (tSort Sort.type1)) :
+    (ht : ∥ typing Σ Γ view_zeta A ∥) (hu : ∥ typing Σ Γ (tRel 0) A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort Sort.type1) ∥) :
   conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 1 normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 End FastBranches.
 
 Section SortComparison.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥).
 Example sort_comparison_uses_universe_constraints {Γ sl sr}
-    (ht : typing Σ Γ (tSort sl) (tSort (Sort.super sr)))
-    (hu : typing Σ Γ (tSort sr) (tSort (Sort.super sr)))
+    (ht : ∥ typing Σ Γ (tSort sl) (tSort (Sort.super sr)) ∥)
+    (hu : ∥ typing Σ Γ (tSort sr) (tSort (Sort.super sr)) ∥)
     (equal : normal_sort_eqb Σ sl sr = true) :
-  option_map (fun _ => true) (check_sort_conversion wfΣ ht hu) = Some true.
+  option_map (fun _ => true) (check_sort_conversion wfΣ hInj ht hu) = Some true.
 Proof.
   revert equal. unfold check_sort_conversion.
   destruct (eq_dec (tSort (Sort.super sr)) (tSort (Sort.super sr))) as [same|different].
-  - generalize (sort_conversion wfΣ ht hu same).
+  - generalize (sort_conversion wfΣ hInj ht hu same).
     generalize (normal_sort_eqb Σ sl sr).
     intros b certify equal. destruct b; [reflexivity|discriminate].
   - intro equal. exfalso. apply different. reflexivity.
@@ -112,12 +114,12 @@ End SortComparison.
 Section RelevanceViews.
 Context {cf : checker_flags} {Σ : global_env_ext} {A : term}.
 Example prop_proofs_do_not_use_irrelevance
-    (hAs : typing Σ [] A (tSort sProp)) :
+    (hAs : ∥ typing Σ [] A (tSort sProp) ∥) :
   conversion_viewc hAs (tRel 0) (tRel 1) = ViewDeep.
 Proof. reflexivity. Qed.
 
 Example sprop_view_uses_irrelevance
-    (hAs : typing Σ [] A (tSort sSProp)) :
+    (hAs : ∥ typing Σ [] A (tSort sSProp) ∥) :
   (match conversion_viewc hAs (tRel 0) (tRel 1) with
    | ViewProof _ => true
    | _ => false end) = true.

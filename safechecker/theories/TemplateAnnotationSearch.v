@@ -20,6 +20,26 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+(** Combining squashed certificates without destructing them in the caller's
+    context: the [sq] tactic has to CLEAR a hypothesis to case it, which fails
+    once a local definition mentions it, and in this file many do. *)
+Definition sq2 {A B C : Type} (f : A -> B -> C) (a : ∥ A ∥) (b : ∥ B ∥) : ∥ C ∥.
+Proof. destruct a as [a]. destruct b as [b]. exact (sq (f a b)). Defined.
+
+Definition sq3 {A B C D : Type} (f : A -> B -> C -> D)
+    (a : ∥ A ∥) (b : ∥ B ∥) (c : ∥ C ∥) : ∥ D ∥.
+Proof.
+  destruct a as [a]. destruct b as [b]. destruct c as [c]. exact (sq (f a b c)).
+Defined.
+
+Definition sq4 {A B C D E : Type} (f : A -> B -> C -> D -> E)
+    (a : ∥ A ∥) (b : ∥ B ∥) (c : ∥ C ∥) (d : ∥ D ∥) : ∥ E ∥.
+Proof.
+  destruct a as [a]. destruct b as [b]. destruct c as [c]. destruct d as [d].
+  exact (sq (f a b c d)).
+Defined.
+
+
 (** Branch on the boolean, keeping opaque reflection proofs in certificates. *)
 Definition decide_reflected {P : Prop} {b : bool} (spec : reflect P b) : {P} + {~ P}.
 Proof.
@@ -37,6 +57,30 @@ Proof. destruct test; [exact (next eq_refl)|exact None]. Defined.
 Definition from_some {X Y : Type} (reading : option X)
     (next : forall value, reading = Some value -> option Y) : option Y.
 Proof. destruct reading as [value|]; [exact (next value eq_refl)|exact None]. Defined.
+
+(** ** Completeness is a proposition, and its witness is in the computation
+
+    A completeness statement says that a search does not fail.  Stated as a
+    proposition it may be PROVED by opening the squashed certificates the
+    search carries, which a Type-valued statement cannot do; and nothing is
+    lost by stating it that way, because the result a caller needs sits in
+    the computation rather than in the proof.  These two bridges hand it
+    back. *)
+Definition answers {X : Type} {o : option X} (h : exists x : X, o = Some x) :
+    {x : X & o = Some x}.
+Proof.
+  destruct o as [x|]; [exact (existT _ x eq_refl)|].
+  exfalso. destruct h as [y equal]. discriminate equal.
+Defined.
+
+Definition answered {X : Type} {o : option X} {P : X -> Prop}
+    (h : exists x : X, o = Some x /\ P x) : {x : X & (o = Some x) * P x}.
+Proof.
+  destruct o as [x|].
+  - refine (existT _ x (eq_refl, _)).
+    destruct h as [y [equal hy]]. injection equal as same. now subst y.
+  - exfalso. destruct h as [y [equal hy]]. discriminate equal.
+Defined.
 
 (** This function reads the type determined by the node's annotations. It does
     not validate an arbitrary annotated term. Its correctness lemma requires
@@ -104,6 +148,14 @@ Proof.
 Defined.
 End Principal.
 
+(** The same at squashed certificates, which is the form the elaborator
+    carries: the type [T] is READ from syntax by [principal_type], and the
+    certificate only says that the reading is correct. *)
+Definition principal_type_typing_sq {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : ∥ wf Σ ∥) {Γ t A T} (ht : ∥ typing Σ Γ t A ∥)
+    (computed : principal_type Σ Γ t = Some T) : ∥ typing Σ Γ t T ∥.
+Proof. sq. exact (principal_type_typing wfΣ ht computed). Defined.
+
 Section HeadReduction.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 
@@ -138,164 +190,266 @@ Defined.
 Lemma super_is_not_sprop s : Sort.is_sprop (Sort.super s) = false.
 Proof. destruct s; reflexivity. Qed.
 
-Context (wfΣ : wf Σ) (normalize : normalization_function (Σ := Σ)).
+Context (wfΣ : ∥ wf Σ ∥) (normalize : normalization_function (Σ := Σ)).
 
-(** Shallow exposure avoids deep normalization when a type head is already
-    visible. The supplied certified normalizer handles the remaining reductions,
-    including case, fixpoint and cofixpoint reductions. *)
-Definition normalize_assigned_head {Γ t A} (ht : typing Σ Γ t A) :
-    { u : term & whred Σ Γ A u }.
+(** The sort a sort lives at, which is what the normalizer is called with when
+    a TYPE is normalized. *)
+Definition sort_sorting {Γ A s} (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+    ∥ typing Σ Γ (tSort s) (tSort (Sort.super s)) ∥ :=
+  sq2 (fun w h => type_Sort Σ Γ s (typing_wf_local h) (typing_wf_sort w h))
+    wfΣ hA.
+
+(** Normalizing a type at a sort it is known to live at.  The normalizer is
+    called at a sort that is DATA; its certificates are propositions. *)
+Definition normalize_at_sort {Γ A s} (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+    ∑ u : term, ∥ whred Σ Γ A u * whnf Σ Γ u ∥.
 Proof.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
-  assert (hSort : typing Σ Γ (tSort s) (tSort (Sort.super s))).
-  { apply type_Sort; [exact (typing_wf_local ht)|exact (typing_wf_sort wfΣ hA)]. }
-  destruct (normal_head (normalization_derivation (normalize Γ A (tSort s) (Sort.super s) hA hSort))
+  destruct (normal_head (normalization_derivation
+    (normalize Γ A (tSort s) (Sort.super s) hA (sort_sorting hA)))
     (super_is_not_sprop s)) as [v [steps head]].
-  exact (existT _ v steps).
-Defined.
-
-Definition certified_type_head (fuel : nat) {Γ t A} (ht : typing Σ Γ t A) :
-    { u : term & whred Σ Γ A u }.
-Proof.
-  destruct (reduce_head (Σ := Σ) fuel Γ A) as [u red].
-  exact (match u as u0 return whred Σ Γ A u0 -> { v : term & whred Σ Γ A v } with
-  | tSort _ | tProd _ _ _ _ _ | tInd _ _ _ => fun red => existT _ _ red
-  | _ => fun _ => normalize_assigned_head ht
-  end red).
+  exact (existT _ v (sq (steps, head))).
 Defined.
 End HeadCertification.
 
-Section Exposure.
-Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (normalize : normalization_function (Σ := Σ)).
-
-Definition transport_reduced_type {Γ t A A'}
+(** Retyping along a head reduction, in certified form: with real
+    certificates it produces a real derivation, which is what the theory
+    files reason with.  The elaborator uses the squashed form below. *)
+Definition transport_reduced_type_cert {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ t A A'}
     (ht : typing Σ Γ t A) (red : whred Σ Γ A A') : typing Σ Γ t A'.
 Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
-  destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj red hA) as [hA' conv].
+  destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj red hA)
+    as [hA' conv].
   eapply type_Cumul; eassumption.
 Defined.
 
-Definition computed_sort (head_fuel : nat) {Γ t A} (ht : typing Σ Γ t A) :
-    option ({ s : sort & typing Σ Γ t (tSort s) }).
+Section Exposure.
+Context {cf : checker_flags} {Σ : global_env_ext}
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (normalize : normalization_function (Σ := Σ)).
+
+Definition transport_reduced_type {Γ t A A'}
+    (ht : ∥ typing Σ Γ t A ∥) (red : ∥ whred Σ Γ A A' ∥) : ∥ typing Σ Γ t A' ∥ :=
+  sq4 (fun w i h r => transport_reduced_type_cert w i h r) wfΣ hInj ht red.
+
+(** ** Reading a type's sort, and exposing its head
+
+    A sort is READ from syntax and then justified: no sort is ever taken out
+    of a derivation, which is what keeps the derivations erasable.
+    [principal_type] supplies a term's type, [reduce_head] exposes that type's
+    head, and when shallow reduction is not enough the normalizer is called.
+    The normalizer has to be called AT a sort, so exposing a type's head needs
+    that type's own sort, which the reader finds one level up.  The two walks
+    therefore recur into each other, through the fuel, and both terminate
+    whatever the term.
+
+    [is_type] is the hypothesis they run on: the term inhabits SOME sort.  It
+    never says which, since that is exactly what the reader computes. *)
+Definition is_type (Γ : context) (A : term) : Prop :=
+  ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥.
+
+Definition is_type_of_typing {Γ t A} (ht : ∥ typing Σ Γ t A ∥) : is_type Γ A :=
+  sq2 (fun w h => annotated_typing_boundary (wfΣ := w) h) wfΣ ht.
+
+Definition sorted_is_type {Γ A s} (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+    is_type Γ A :=
+  map_squash (fun h => existT _ s h) hA.
+
+Fixpoint read_type_sort (fuel : nat) (Γ : context) (A : term)
+    (hA : is_type Γ A) {struct fuel} :
+    option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }).
 Proof.
-  destruct (principal_type Σ Γ t) as [T|] eqn:computed; [|exact None].
-  pose proof (hT := principal_type_typing wfΣ ht computed).
-  destruct (certified_type_head wfΣ normalize head_fuel hT) as [u red].
-  exact (match u as u0 return whred Σ Γ T u0 -> option ({ s : sort & typing Σ Γ t (tSort s) }) with
-  | tSort s => fun red => Some (existT _ s (transport_reduced_type hT red))
-  | _ => fun _ => None
+  destruct fuel as [|fuel]; [exact None|].
+  refine (from_some (principal_type Σ Γ A) _). intros T reading.
+  assert (hAT : ∥ typing Σ Γ A T ∥).
+  { destruct wfΣ as [w]. destruct hA as [[s hs]].
+    exact (sq (principal_type_typing w hs reading)). }
+  assert (hT : is_type Γ T).
+  { destruct wfΣ as [w]. destruct hAT as [h].
+    exact (sq (annotated_typing_boundary (wfΣ := w) h)). }
+  destruct (reduce_head (Σ := Σ) fuel Γ T) as [u red].
+  refine (match u as u0 return whred Σ Γ T u0 ->
+      option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) with
+  | tSort s => fun red => Some (existT _ s (transport_reduced_type hAT (sq red)))
+  | _ => fun _ => _
   end red).
+  (* shallow reduction did not expose the sort: normalize, at the sort the
+     reader finds for the type's own type.  Every remaining head is treated
+     the same way. *)
+  all: destruct (read_type_sort fuel Γ T hT) as [[sT hTs]|]; [|exact None].
+  all: destruct (normalize_at_sort wfΣ normalize hTs) as [u' exposed].
+  all: refine (match u' as u0 return ∥ whred Σ Γ T u0 * whnf Σ Γ u0 ∥ ->
+      option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) with
+  | tSort s => fun e =>
+      Some (existT _ s (transport_reduced_type hAT (map_squash fst e)))
+  | _ => fun _ => None
+  end exposed).
 Defined.
 
-(** A type reader supplies data separately from its correctness certificates.
-    Head exposure works for any such reader, including [principal_type]. *)
-Definition certified_reader_sort (head_fuel : nat) {Γ t} (reading : option term)
-    (correct : forall T, reading = Some T -> typing Σ Γ t T) :
-    option ({ s : sort & typing Σ Γ t (tSort s) }).
+(** A type's weak-head normal form: shallow reduction when it exposes the
+    head, the normalizer otherwise. *)
+Definition expose_type_head (fuel : nat) (Γ : context) (A : term)
+    (hA : is_type Γ A) :
+    option ({ u : term & ∥ whred Σ Γ A u * whnf Σ Γ u ∥ }).
 Proof.
-  destruct reading as [T|]; [|exact None].
-  pose proof (hT := correct T eq_refl).
-  destruct (certified_type_head wfΣ normalize head_fuel hT) as [u red].
-  exact (match u as u0 return whred Σ Γ T u0 -> option ({ s : sort & typing Σ Γ t (tSort s) }) with
-  | tSort s => fun red => Some (existT _ s (transport_reduced_type hT red))
-  | _ => fun _ => None end red).
+  destruct (reduce_head (Σ := Σ) fuel Γ A) as [u red].
+  refine (match u as u0 return whred Σ Γ A u0 ->
+      option ({ v : term & ∥ whred Σ Γ A v * whnf Σ Γ v ∥ }) with
+  | tSort s => fun red =>
+      Some (existT _ (tSort s) (sq (red, PCUICDeepNormal.dn_whnf_sort Σ Γ s)))
+  | tProd na sA sB A' B' => fun red =>
+      Some (existT _ (tProd na sA sB A' B')
+        (sq (red, PCUICDeepNormal.dn_whnf_prod Σ Γ na sA sB A' B')))
+  | tInd i inst args => fun red =>
+      Some (existT _ (tInd i inst args)
+        (sq (red, PCUICDeepNormal.dn_whnf_ind Σ Γ i inst args)))
+  | _ => fun _ => _
+  end red).
+  all: destruct (read_type_sort fuel Γ A hA) as [[s hAs]|]; [|exact None].
+  all: exact (Some (normalize_at_sort wfΣ normalize hAs)).
 Defined.
 
 (** Read the assigned type's sort from its annotations. Typing boundaries are
     used only to justify that reading, never to choose the returned sort. *)
-Definition computed_assigned_sort (head_fuel : nat) {Γ t A} (ht : typing Σ Γ t A) :
-    option ({ s : sort & typing Σ Γ A (tSort s) }).
+Definition computed_assigned_sort (head_fuel : nat) {Γ t A}
+    (ht : ∥ typing Σ Γ t A ∥) :
+    option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) :=
+  read_type_sort head_fuel Γ A (is_type_of_typing ht).
+
+(** ** What completeness assumes about the reader
+
+    The reader fails only by running out of fuel while climbing the tower of
+    types of types: [principal_type] answers for every well-typed term, and
+    the normalizer always exposes a head whatever the term.  How deep that
+    tower is for a given term is open, so the completeness theory ASSUMES the
+    reader answers at the fuel it was configured with.  The checker never
+    needs this: when the reader fails it returns [None], which is a failed
+    search and not a claim of untypability. *)
+Definition SortReaderComplete (head_fuel : nat) : Type :=
+  forall Γ A (hA : is_type Γ A),
+    {result & read_type_sort head_fuel Γ A hA = Some result}.
+
+(** Exposure is the reader with a shallow shortcut, so it answers whenever the
+    reader does. *)
+Lemma exposure_of_reader {head_fuel} (reads : SortReaderComplete head_fuel)
+    Γ A (hA : is_type Γ A) :
+    {result & expose_type_head head_fuel Γ A hA = Some result}.
 Proof.
-  refine (certified_reader_sort head_fuel (principal_type Σ Γ A) _).
-  intros T computed.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
-  exact (principal_type_typing wfΣ hA computed).
-Defined.
+  destruct (reads Γ A hA) as [[s hAs] reading].
+  unfold expose_type_head.
+  destruct (reduce_head (Σ := Σ) head_fuel Γ A) as [u red].
+  destruct u; cbn; rw ?reading; eexists; reflexivity.
+Qed.
 
 Definition inferred_term (Γ : context) (raw : Ast.term) : Type :=
-  { t : term & { A : term & typing Σ Γ t A * template_adaptation raw (trans t) } }.
+  { t : term & { A : term &
+    ∥ typing Σ Γ t A * template_adaptation raw (trans t) ∥ } }.
 Definition sorted_term (Γ : context) (raw : Ast.term) : Type :=
-  { t : term & { s : sort & typing Σ Γ t (tSort s) * template_adaptation raw (trans t) } }.
+  { t : term & { s : sort &
+    ∥ typing Σ Γ t (tSort s) * template_adaptation raw (trans t) ∥ } }.
 
 Definition expose_sort (head_fuel : nat) {Γ raw} (inferred : inferred_term Γ raw) :
     option (sorted_term Γ raw).
 Proof.
-  destruct inferred as [t [A [ht readback]]].
-  destruct (certified_type_head wfΣ normalize head_fuel ht) as [u red].
-  exact (match u as u0 return whred Σ Γ A u0 -> option (sorted_term Γ raw) with
-  | tSort s => fun red => Some (existT _ t (existT _ s (transport_reduced_type ht red, readback)))
+  destruct inferred as [t [A hpf]].
+  destruct (expose_type_head head_fuel Γ A
+    (is_type_of_typing (map_squash fst hpf))) as [[u exposed]|]; [|exact None].
+  refine (match u as u0 return ∥ whred Σ Γ A u0 * whnf Σ Γ u0 ∥ ->
+      option (sorted_term Γ raw) with
+  | tSort s => fun e => Some (existT _ t (existT _ s _))
   | _ => fun _ => None
-  end red).
+  end exposed).
+  destruct hpf as [hpf0].
+  destruct (transport_reduced_type (sq hpf0.1) (map_squash fst e)) as [htrans].
+  exact (sq (htrans, hpf0.2)).
 Defined.
 
 Definition product_term (Γ : context) (raw : Ast.term) : Type :=
   { f : term & { na : aname & { sA : sort & { sB : sort & { A : term & { B : term &
-    ((typing Σ Γ f (tProd na sA sB A B) *
+    ∥ ((typing Σ Γ f (tProd na sA sB A B) *
       lift_typing typing Σ Γ (j_vass_s na A sA)) *
-      typing Σ (Γ ,, vass na sA A) B (tSort sB)) * template_adaptation raw (trans f) } } } } } }.
+      typing Σ (Γ ,, vass na sA A) B (tSort sB)) *
+      template_adaptation raw (trans f) ∥ } } } } } }.
 
 Definition expose_product (head_fuel : nat) {Γ raw} (inferred : inferred_term Γ raw) :
     option (product_term Γ raw).
 Proof.
-  destruct inferred as [t [A [ht readback]]].
-  destruct (certified_type_head wfΣ normalize head_fuel ht) as [u red].
-  refine (match u as u0 return whred Σ Γ A u0 -> option (product_term Γ raw) with
-  | tProd na sA sB D C => fun red => _
+  destruct inferred as [t [A hpf]].
+  destruct (expose_type_head head_fuel Γ A
+    (is_type_of_typing (map_squash fst hpf))) as [[u exposed]|]; [|exact None].
+  refine (match u as u0 return ∥ whred Σ Γ A u0 * whnf Σ Γ u0 ∥ ->
+      option (product_term Γ raw) with
+  | tProd na sA sB D C => fun e => _
   | _ => fun _ => None
-  end red).
-  pose proof (hf := transport_reduced_type ht red).
-  assert (hD : lift_typing typing Σ Γ (j_vass_s na D sA)).
-  { destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
-    destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj red hA) as [hp conv].
-    exact (annotated_prod_decl hp). }
-  assert (hC : typing Σ (Γ ,, vass na sA D) C (tSort sB)).
-  { destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
-    destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj red hA) as [hp conv].
-    exact (recovered_product_codom hp). }
-  exact (Some (existT _ t (existT _ na (existT _ sA (existT _ sB (existT _ D (existT _ C
-    (((hf, hD), hC), readback)))))))).
+  end exposed).
+  refine (Some (existT _ t (existT _ na (existT _ sA (existT _ sB
+    (existT _ D (existT _ C _))))))).
+  destruct hpf as [hpf0]. destruct e as [[red normal]].
+  destruct (transport_reduced_type (sq hpf0.1) (sq red)) as [hf].
+  destruct wfΣ as [wfΣ']. destruct hInj as [hInj'].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ') hpf0.1) as [s hA].
+  destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ' hInj' red hA)
+    as [hp conv].
+  exact (sq (((hf, annotated_prod_decl hp), recovered_product_codom hp), hpf0.2)).
 Defined.
 End Exposure.
 
 Section Checking.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 
 Definition checked_term (Γ : context) (raw : Ast.term) (A : term) : Type :=
-  { t : term & typing Σ Γ t A * template_adaptation raw (trans t) }.
+  { t : term & ∥ typing Σ Γ t A * template_adaptation raw (trans t) ∥ }.
 
-Definition align_type_sort {Γ A s s'} (hA : typing Σ Γ A (tSort s))
+Definition align_type_sort {Γ A s s'} (hA : ∥ typing Σ Γ A (tSort s) ∥)
     (hs' : wf_sort Σ s') (equal : normal_sort_eqb Σ s s' = true) :
-    typing Σ Γ A (tSort s').
+    ∥ typing Σ Γ A (tSort s') ∥.
 Proof.
-  eapply type_Cumul; [exact hA| |].
-  - apply type_Sort; [exact (typing_wf_local hA)|exact hs'].
-  - apply cumul_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort wfΣ hA)|exact hs'|].
+  destruct wfΣ as [wfΣ']. destruct hA as [hA'].
+  apply sq. eapply type_Cumul; [exact hA'| |].
+  - apply type_Sort; [exact (typing_wf_local hA')|exact hs'].
+  - apply cumul_Sort;
+      [exact (typing_wf_local hA')|exact (typing_wf_sort wfΣ' hA')|exact hs'|].
     now apply normal_sort_eqb_spec.
+Defined.
+
+(** The sort a sort lives at, which is what the conversion checker is called
+    with when two TYPES are compared. *)
+Definition sort_of_sort {Γ A s} (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+    ∥ typing Σ Γ (tSort s) (tSort (Sort.super s)) ∥.
+Proof.
+  destruct wfΣ as [wfΣ']. destruct hA as [hA'].
+  apply sq. apply type_Sort;
+    [exact (typing_wf_local hA')|exact (typing_wf_sort wfΣ' hA')].
 Defined.
 
 (** Equality of the inferred and expected types succeeds without reduction or
     normalization. Otherwise sorts are exposed and the safe comparator checks
     conversion before constructing a type conversion. *)
-Definition check_inferred {Γ raw A s} (expected : typing Σ Γ A (tSort s))
+Definition check_inferred {Γ raw A s} (expected : ∥ typing Σ Γ A (tSort s) ∥)
     (inferred : inferred_term (Σ := Σ) Γ raw) : option (checked_term Γ raw A).
 Proof.
-  destruct inferred as [t [I [ht readback]]].
+  destruct inferred as [t [I hpf]].
   destruct (Classes.eq_dec I A) as [same|different].
-  - assert (ha : typing Σ Γ t A) by now rw -same.
-    exact (Some (existT _ t (ha, readback))).
-  - destruct (computed_assigned_sort wfΣ hInj normalize head_fuel ht) as [[sI hI']|]; [|exact None].
+  - refine (Some (existT _ t _)). rw -same. exact hpf.
+  - destruct (computed_assigned_sort wfΣ hInj normalize head_fuel
+      (map_squash fst hpf)) as [[sI hI']|]; [|exact None].
     refine (when_verified (normal_sort_eqb Σ sI s) _). intro equal.
-    pose proof (hIA := align_type_sort hI' (typing_wf_sort wfΣ expected) equal).
-    destruct (isconv_term_view wfΣ hInj hNorm hApp conversion_budget normalize hIA expected)
-      as [conv|error no]; [|exact None].
-    refine (Some (existT _ t (_, readback))).
-    eapply type_Cumul; eassumption.
+    (* the expected sort's well-formedness is DECIDED on the syntax, not read
+       out of the expected typing: that typing is a proposition, so a proof
+       taken from it would block every statement about this function from
+       computing. *)
+    destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid]; [|exact None].
+    pose proof (hIA := align_type_sort hI' hs equal).
+    destruct (isconv_term_view wfΣ hInj hNorm hApp conversion_budget normalize
+      hIA expected (sort_of_sort expected)) as [conv|error no]; [|exact None].
+    refine (Some (existT _ t _)).
+    destruct hpf as [hpf]. destruct conv as [conv]. destruct expected as [expected'].
+    exact (sq (type_Cumul _ _ _ _ _ _ hpf.1 expected' conv, hpf.2)).
 Defined.
 End Checking.
 
@@ -392,79 +546,136 @@ Proof.
 Defined.
 End Telescopes.
 
+(** ** The same, at squashed certificates
+
+    The elaborator carries propositions, so every certified step above gets a
+    wrapper that destructs the squashes and applies it.  The wrappers are the
+    only form the elaborator uses; the certified lemmas keep their shape for
+    the theory. *)
+Section TelescopesSq.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
+
+Definition telescope_head_sq {Γ d Δ}
+    (hw : ∥ wf_local Σ (Γ ,,, List.rev (d :: Δ)) ∥) : ∥ wf_local Σ (Γ ,, d) ∥.
+Proof. sq. exact (telescope_head hw). Defined.
+
+Definition telescope_head_univ {Γ Δ na A sd}
+    (hw : ∥ wf_local Σ (Γ ,,, List.rev (vass na sd A :: Δ)) ∥) :
+    ∥ typing Σ Γ A (tSort sd) ∥.
+Proof. sq. exact (unlift_TypUniv (All_local_env_tip (telescope_head hw)).2). Defined.
+
+Definition telescope_argument_context_sq {Γ Δ na A sd arg}
+    (hw : ∥ wf_local Σ (Γ ,,, List.rev (vass na sd A :: Δ)) ∥)
+    (ha : ∥ typing Σ Γ arg A ∥) :
+    ∥ wf_local Σ (Γ ,,, List.rev (subst_telescope [arg] 0 Δ)) ∥.
+Proof. sq. exact (telescope_argument_context wfΣ hw ha). Defined.
+
+Definition cons_abs_sq {Γ na s A} (hwΓ : ∥ wf_local Σ Γ ∥)
+    (hA : ∥ typing Σ Γ A (tSort s) ∥)
+    (rel : relevance_of_sort s = na.(binder_relevance)) :
+    ∥ wf_local Σ (Γ ,, vass na s A) ∥.
+Proof. sq. exact (localenv_cons_abs hwΓ (recovered_assumption hA rel)). Defined.
+
+Definition cons_def_sq {Γ na s b A} (hwΓ : ∥ wf_local Σ Γ ∥)
+    (hA : ∥ typing Σ Γ A (tSort s) ∥)
+    (rel : relevance_of_sort s = na.(binder_relevance))
+    (hb : ∥ typing Σ Γ b A ∥) : ∥ wf_local Σ (Γ ,, vdef na s b A) ∥.
+Proof. sq. exact (localenv_cons_def hwΓ (recovered_definition hA rel hb)). Defined.
+
+Definition telescope_definition_context_sq {Γ Δ na A sd b}
+    (hw : ∥ wf_local Σ (Γ ,,, List.rev (vdef na sd b A :: Δ)) ∥) :
+    ∥ wf_local Σ (Γ ,,, List.rev (subst_telescope [b] 0 Δ)) ∥.
+Proof. sq. exact (telescope_definition_context wfΣ hw). Defined.
+End TelescopesSq.
+
 Section ArgumentSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
-Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
+Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
 Definition argument_result Γ raw Δ : Type :=
-  { args : list term & ctx_inst (typing Σ) Γ args Δ * All2 template_adaptation raw (List.map trans args) }.
+  { args : list term & ∥ ctx_inst (typing Σ) Γ args Δ *
+    All2 template_adaptation raw (List.map trans args) ∥ }.
 
-Fixpoint walk_arguments (fuel : nat) Γ (hwΓ : wf_local Σ Γ) Δ
-    (hwΔ : wf_local Σ (Γ ,,, List.rev Δ)) raw {struct fuel} : option (argument_result Γ raw Δ).
+Fixpoint walk_arguments (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
+    (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥) raw {struct fuel} :
+  option (argument_result Γ raw Δ).
 Proof.
   destruct Δ as [|[na [b|] A sd] Δ].
-  - destruct raw; [|exact None]. refine (Some (existT _ [] (_, _))); constructor.
+  - destruct raw; [|exact None]. refine (Some (existT _ [] _)).
+    apply sq. split; constructor.
   - destruct fuel as [|fuel]; [exact None|].
     destruct (walk_arguments fuel Γ hwΓ (subst_telescope [b] 0 Δ)
-      (telescope_definition_context wfΣ hwΔ) raw) as [[args [typed readback]]|]; [|exact None].
-    refine (Some (existT _ args (_, readback))). now constructor.
+      (telescope_definition_context_sq wfΣ hwΔ) raw) as [[args hpf]|];
+      [|exact None].
+    refine (Some (existT _ args _)).
+    destruct hpf as [[typed readback]]. apply sq.
+    split; [now constructor|exact readback].
   - destruct fuel as [|fuel]; [exact None|]. destruct raw as [|arg raw]; [exact None|].
     destruct (infer Γ hwΓ arg) as [inferred|]; [|exact None].
-    pose proof (hA := unlift_TypUniv (All_local_env_tip (telescope_head hwΔ)).2).
+    pose proof (hA := telescope_head_univ wfΣ hwΔ).
     destruct (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel hA inferred)
-      as [[a [ha readback_a]]|]; [|exact None].
+      as [[a hpa]|]; [|exact None].
     destruct (walk_arguments fuel Γ hwΓ (subst_telescope [a] 0 Δ)
-      (telescope_argument_context wfΣ hwΔ ha) raw) as [[args [typed readback]]|]; [|exact None].
-    refine (Some (existT _ (a :: args) (_, _))).
-    + now constructor.
-    + now constructor.
+      (telescope_argument_context_sq wfΣ hwΔ (map_squash fst hpa)) raw)
+      as [[args hpf]|]; [|exact None].
+    refine (Some (existT _ (a :: args) _)).
+    destruct hpf as [[typed readback]]. destruct hpa as [[ha readback_a]].
+    apply sq. split; [now constructor|now constructor].
 Defined.
 End ArgumentSearch.
 
 Section ApplicationSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
-Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
+Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
-Fixpoint apply_arguments Γ (hwΓ : wf_local Σ Γ) rawf
+Fixpoint apply_arguments Γ (hwΓ : ∥ wf_local Σ Γ ∥) rawf
     (head : inferred_term (Σ := Σ) Γ rawf) rawargs {struct rawargs} :
     option (inferred_term (Σ := Σ) Γ (Ast.mkApps rawf rawargs)).
 Proof.
   destruct rawargs as [|arg rawargs].
   - exact (Some head).
   - destruct (expose_product wfΣ hInj normalize head_fuel head)
-      as [[f [na [sA [sB [A [B [[[hf hA] hB] read_f]]]]]]]|]; [|exact None].
+      as [[f [na [sA [sB [A [B hprod]]]]]]|]; [|exact None].
     destruct (infer Γ hwΓ arg) as [inferred|]; [|exact None].
+    assert (hA : ∥ typing Σ Γ A (tSort sA) ∥).
+    { destruct hprod as [[[[hf hA] hB] read_f]]. exact (sq (unlift_TypUniv hA)). }
     destruct (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-      (unlift_TypUniv hA) inferred) as [[a [ha read_a]]|]; [|exact None].
-    assert (ht : typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B)).
-    { eapply type_App; eassumption. }
-    assert (read_app : template_adaptation (Ast.mkApps rawf [arg])
-      (trans (tApp na sA sB A B f a))).
-    { apply adapt_apps; [exact read_f|]. constructor; [exact read_a|constructor]. }
+      hA inferred) as [[a hpa]|]; [|exact None].
+    assert (happ : ∥ typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B) *
+      template_adaptation (Ast.mkApps rawf [arg])
+        (trans (tApp na sA sB A B f a)) ∥).
+    { destruct hprod as [[[[hf hA'] hB] read_f]]. destruct hpa as [[ha read_a]].
+      apply sq. split.
+      - eapply type_App; eassumption.
+      - apply adapt_apps; [exact read_f|]. constructor; [exact read_a|constructor]. }
     destruct (apply_arguments Γ hwΓ (Ast.mkApps rawf [arg])
-      (existT _ _ (existT _ _ (ht, read_app))) rawargs) as [[t [T [ht' readback]]]|]; [|exact None].
-    refine (Some (existT _ t (existT _ T (ht', _)))).
+      (existT _ _ (existT _ _ happ)) rawargs) as [[t [T hpf]]|]; [|exact None].
+    refine (Some (existT _ t (existT _ T _))).
+    destruct hpf as [[ht' readback]]. apply sq. split; [exact ht'|].
     rw AstUtils.mkApps_app in readback. exact readback.
 Defined.
 End ApplicationSearch.
 
 Section GlobalHeadSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
-Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
+Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
-Definition infer_inductive_head Γ (hwΓ : wf_local Σ Γ) ind inst :
+Definition infer_inductive_head Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind inst :
     option (inferred_term (Σ := Σ) Γ (Ast.tInd ind inst)).
 Proof.
   refine (from_some (lookup_inductive Σ ind) _). intros [md id] lookup.
@@ -473,27 +684,34 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) inst) as [hu|invalid]; [|exact None].
   pose (Δ := ind_telescope md id inst).
   pose (args := to_extended_list Δ).
-  pose proof (hwΔ := (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1).
-  pose proof (hs := (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).2).
-  assert (hwΔ' : wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ))).
-  { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΔ hd hu).1. }
+  assert (hwΔ : ∥ wf_local Σ (Γ ,,, Δ) ∥).
+  { sq. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1. }
+  assert (hwΔ' : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ)) ∥).
+  { sq. rw List.rev_involutive.
+    exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΔ hd hu).1. }
   destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
     #|Δ| (Γ ,,, Δ) hwΔ (List.rev Δ) hwΔ' (List.map trans args))
-    as [[args' [typed readback]]|]; [|exact None].
+    as [[args' hpf]|]; [|exact None].
   destruct (Classes.eq_dec args' args) as [same|different]; [|exact None].
-  assert (typedArgs : ctx_inst (typing Σ) (Γ ,,, Δ) args (List.rev Δ)) by now rw -same.
+  assert (typedArgs : ∥ ctx_inst (typing Σ) (Γ ,,, Δ) args (List.rev Δ) ∥).
+  { rw -same. exact (map_squash fst hpf). }
   pose (T := tSort id.(ind_sort)@[inst]).
-  assert (hbody : typing Σ (Γ ,,, Δ) (tInd ind inst args) T).
-  { eapply type_Ind; [exact hwΔ|exact hd|exact hu|exact typedArgs]. }
-  assert (hT : typing Σ (Γ ,,, Δ) T (tSort (Sort.super id.(ind_sort)@[inst]))).
-  { now apply type_Sort. }
   refine (Some (existT _ (it_mkLambda_or_LetIn Δ T (Sort.super id.(ind_sort)@[inst]) (tInd ind inst args))
-    (existT _ (it_type_of_lambda_or_LetIn Δ (T, Sort.super id.(ind_sort)@[inst])).1 (_, _)))).
-  - exact (type_annotated_lambda (wfΣ := wfΣ) hbody hT).1.
+    (existT _ (it_type_of_lambda_or_LetIn Δ (T, Sort.super id.(ind_sort)@[inst])).1 _))).
+  destruct hwΔ as [hwΔ0]. destruct typedArgs as [typedArgs0]. destruct wfΣ as [wfΣ'].
+  assert (hs : wf_sort Σ id.(ind_sort)@[inst]).
+  { destruct hwΓ as [hwΓ0].
+    exact (conv_boundary_ind_telescope (wfΣ := wfΣ') hwΓ0 hd hu).2. }
+  assert (hbody : typing Σ (Γ ,,, Δ) (tInd ind inst args) T).
+  { eapply type_Ind; [exact hwΔ0|exact hd|exact hu|exact typedArgs0]. }
+  assert (hT : typing Σ (Γ ,,, Δ) T (tSort (Sort.super id.(ind_sort)@[inst]))).
+  { apply type_Sort; [exact hwΔ0|exact hs]. }
+  apply sq. split.
+  - exact (type_annotated_lambda (wfΣ := wfΣ') hbody hT).1.
   - apply adapt_ind_eta.
 Defined.
 
-Definition infer_constructor_head Γ (hwΓ : wf_local Σ Γ) ind k inst :
+Definition infer_constructor_head Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind k inst :
     option (inferred_term (Σ := Σ) Γ (Ast.tConstruct ind k inst)).
 Proof.
   refine (from_some (lookup_constructor Σ ind k) _). intros [[md id] cd] lookup.
@@ -502,24 +720,29 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) inst) as [hu|invalid]; [|exact None].
   pose (Δ := cstr_telescope ind md cd inst).
   pose (args := to_extended_list Δ).
-  pose proof (hwΔ := conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu).
-  assert (hwΔ' : wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ))).
-  { rw List.rev_involutive. exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΔ hd hu). }
+  assert (hwΔ : ∥ wf_local Σ (Γ ,,, Δ) ∥).
+  { sq. exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu). }
+  assert (hwΔ' : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ)) ∥).
+  { sq. rw List.rev_involutive.
+    exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΔ hd hu). }
   destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
     #|Δ| (Γ ,,, Δ) hwΔ (List.rev Δ) hwΔ' (List.map trans args))
-    as [[args' [typed readback]]|]; [|exact None].
+    as [[args' hpf]|]; [|exact None].
   destruct (Classes.eq_dec args' args) as [same|different]; [|exact None].
-  assert (typedArgs : ctx_inst (typing Σ) (Γ ,,, Δ) args (List.rev Δ)) by now rw -same.
+  assert (typedArgs : ∥ ctx_inst (typing Σ) (Γ ,,, Δ) args (List.rev Δ) ∥).
+  { rw -same. exact (map_squash fst hpf). }
   pose (T := cstr_node_type ind md cd inst args).
-  assert (hbody : typing Σ (Γ ,,, Δ) (tConstruct ind k inst args) T).
-  { eapply type_Construct; [exact hwΔ|exact hd|exact hu|exact typedArgs]. }
-  pose proof (hT := conv_boundary_cstr_type_sorting (wfΣ := wfΣ) hwΔ hd hu typedArgs).
   refine (Some (existT _ (it_mkLambda_or_LetIn Δ T id.(ind_sort)@[inst] (tConstruct ind k inst args))
-    (existT _ (it_type_of_lambda_or_LetIn Δ (T, id.(ind_sort)@[inst])).1 (_, _)))).
-  - exact (type_annotated_lambda (wfΣ := wfΣ) hbody hT).1.
+    (existT _ (it_type_of_lambda_or_LetIn Δ (T, id.(ind_sort)@[inst])).1 _))).
+  destruct hwΔ as [hwΔ0]. destruct typedArgs as [typedArgs0]. destruct wfΣ as [wfΣ'].
+  assert (hbody : typing Σ (Γ ,,, Δ) (tConstruct ind k inst args) T).
+  { eapply type_Construct; [exact hwΔ0|exact hd|exact hu|exact typedArgs0]. }
+  pose proof (hT := conv_boundary_cstr_type_sorting (wfΣ := wfΣ') hwΔ0 hd hu typedArgs0).
+  apply sq. split.
+  - exact (type_annotated_lambda (wfΣ := wfΣ') hbody hT).1.
   - apply adapt_construct_eta.
 Defined.
-Definition infer_saturated_application Γ (hwΓ : wf_local Σ Γ) rawf rawargs :
+Definition infer_saturated_application Γ (hwΓ : ∥ wf_local Σ Γ ∥) rawf rawargs :
     option (inferred_term (Σ := Σ) Γ (Ast.mkApps rawf rawargs)).
 Proof.
   refine (match rawf as raw0 return option (inferred_term (Σ := Σ) Γ (Ast.mkApps raw0 rawargs)) with
@@ -531,11 +754,14 @@ Proof.
     { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
     destruct (instance_dec (Σ := Σ) md.(ind_universes) inst) as [hu|invalid]; [|exact None].
     pose (Δ := ind_telescope md id inst).
-    assert (hwΔ : wf_local Σ (Γ ,,, List.rev (List.rev Δ))).
-    { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1. }
+    assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
+    { sq. rw List.rev_involutive.
+      exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1. }
     destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
-      #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args [typed readargs]]|]; [|exact None].
-    refine (Some (existT _ (tInd ind inst args) (existT _ (tSort id.(ind_sort)@[inst]) (_, _)))).
+      #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args hpf]|]; [|exact None].
+    refine (Some (existT _ (tInd ind inst args)
+      (existT _ (tSort id.(ind_sort)@[inst]) _))).
+    destruct hpf as [[typed readargs]]. destruct hwΓ as [hwΓ0]. apply sq. split.
     + now eapply type_Ind.
     + apply adapt_apps; [apply adapt_refl|exact readargs].
   - refine (from_some (lookup_constructor Σ ind k) _). intros [[md id] cd] lookup.
@@ -543,17 +769,19 @@ Proof.
     { apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }
     destruct (instance_dec (Σ := Σ) md.(ind_universes) inst) as [hu|invalid]; [|exact None].
     pose (Δ := cstr_telescope ind md cd inst).
-    assert (hwΔ : wf_local Σ (Γ ,,, List.rev (List.rev Δ))).
-    { rw List.rev_involutive. exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu). }
+    assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
+    { sq. rw List.rev_involutive.
+      exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu). }
     destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
-      #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args [typed readargs]]|]; [|exact None].
+      #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args hpf]|]; [|exact None].
     refine (Some (existT _ (tConstruct ind k inst args)
-      (existT _ (cstr_node_type ind md cd inst args) (_, _)))).
+      (existT _ (cstr_node_type ind md cd inst args) _))).
+    destruct hpf as [[typed readargs]]. destruct hwΓ as [hwΓ0]. apply sq. split.
     + now eapply type_Construct.
     + apply adapt_apps; [apply adapt_refl|exact readargs].
 Defined.
 
-Definition infer_application Γ (hwΓ : wf_local Σ Γ) rawf rawargs :
+Definition infer_application Γ (hwΓ : ∥ wf_local Σ Γ ∥) rawf rawargs :
     option (inferred_term (Σ := Σ) Γ (Ast.tApp rawf rawargs)).
 Proof.
   refine (when_verified (negb (Ast.isApp rawf)) _). intro canonical.
@@ -562,47 +790,54 @@ Proof.
   assert (same : Ast.mkApps rawf (arg :: rawargs) = Ast.tApp rawf (arg :: rawargs)).
   { unfold Ast.mkApps. destruct rawf; cbn in canonical; try discriminate; reflexivity. }
   destruct (infer_saturated_application Γ hwΓ rawf (arg :: rawargs))
-    as [[t [A [ht readback]]]|].
-  - refine (Some (existT _ t (existT _ A (ht, _)))). now rw -same.
+    as [[t [A hpf]]|].
+  - refine (Some (existT _ t (existT _ A _))). now rw -same.
   - destruct (infer Γ hwΓ rawf) as [head|]; [|exact None].
     destruct (apply_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
-      Γ hwΓ rawf head (arg :: rawargs)) as [[t [A [ht readback]]]|]; [|exact None].
-    refine (Some (existT _ t (existT _ A (ht, _)))). now rw -same.
+      Γ hwΓ rawf head (arg :: rawargs)) as [[t [A hpf]]|]; [|exact None].
+    refine (Some (existT _ t (existT _ A _))). now rw -same.
 Defined.
 End GlobalHeadSearch.
 
 Section MetadataChecking.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 
-Definition metadata_result Γ t := { A : term & typing Σ Γ t A }.
-Definition metadata_sorted Γ t := { s : sort & typing Σ Γ t (tSort s) }.
+Definition metadata_result Γ t := { A : term & ∥ typing Σ Γ t A ∥ }.
+Definition metadata_sorted Γ t := { s : sort & ∥ typing Σ Γ t (tSort s) ∥ }.
 
-Definition check_metadata_inferred {Γ t A s} (expected : typing Σ Γ A (tSort s))
-    (inferred : metadata_result Γ t) : option (typing Σ Γ t A).
+Definition check_metadata_inferred {Γ t A s} (expected : ∥ typing Σ Γ A (tSort s) ∥)
+    (inferred : metadata_result Γ t) : option (∥ typing Σ Γ t A ∥).
 Proof.
   destruct inferred as [I ht].
   destruct (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel expected
-    (existT _ t (existT _ I (ht, adapt_refl _)))) as [[t' [ht' readback]]|]; [|exact None].
+    (existT _ t (existT _ I (map_squash (fun h => (h, adapt_refl _)) ht))))
+    as [[t' hpf]|]; [|exact None].
   destruct (Classes.eq_dec t' t) as [same|different]; [|exact None].
-  refine (Some _). now rw -same.
+  refine (Some _). rw -same. exact (map_squash fst hpf).
 Defined.
 
-Context (validate : forall Γ, wf_local Σ Γ -> forall t, option (metadata_result Γ t)).
+Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
+  option (metadata_result Γ t)).
 
-Definition sort_metadata Γ (hw : wf_local Σ Γ) t : option (metadata_sorted Γ t).
+Definition sort_metadata Γ (hw : ∥ wf_local Σ Γ ∥) t : option (metadata_sorted Γ t).
 Proof.
   destruct (validate Γ hw t) as [[A ht]|]; [|exact None].
-  destruct (certified_type_head wfΣ normalize head_fuel ht) as [u red].
-  exact (match u as u0 return whred Σ Γ A u0 -> option (metadata_sorted Γ t) with
-  | tSort s => fun red => Some (existT _ s (transport_reduced_type wfΣ hInj ht red))
+  destruct (expose_type_head wfΣ hInj normalize head_fuel Γ A
+    (is_type_of_typing wfΣ ht)) as [[u exposed]|]; [|exact None].
+  exact (match u as u0 return ∥ whred Σ Γ A u0 * whnf Σ Γ u0 ∥ ->
+      option (metadata_sorted Γ t) with
+  | tSort s => fun e =>
+      Some (existT _ s (transport_reduced_type wfΣ hInj ht (map_squash fst e)))
   | _ => fun _ => None
-  end red).
+  end exposed).
 Defined.
 
-Definition sort_metadata_at Γ (hw : wf_local Σ Γ) t s : option (typing Σ Γ t (tSort s)).
+Definition sort_metadata_at Γ (hw : ∥ wf_local Σ Γ ∥) t s :
+    option (∥ typing Σ Γ t (tSort s) ∥).
 Proof.
   destruct (sort_metadata Γ hw t) as [[s' ht]|]; [|exact None].
   destruct (Classes.eq_dec s' s) as [same|different].
@@ -612,14 +847,16 @@ Proof.
     exact (Some (align_type_sort wfΣ ht valid equal)).
 Defined.
 
-Definition check_metadata Γ (hw : wf_local Σ Γ) t A : option (typing Σ Γ t A).
+Definition check_metadata Γ (hw : ∥ wf_local Σ Γ ∥) t A :
+    option (∥ typing Σ Γ t A ∥).
 Proof.
   destruct (sort_metadata Γ hw A) as [[s hA]|]; [|exact None].
   destruct (validate Γ hw t) as [inferred|]; [|exact None].
   exact (check_metadata_inferred hA inferred).
 Defined.
 
-Fixpoint validate_context Γ (hw : wf_local Σ Γ) Δ {struct Δ} : option (wf_local Σ (Γ ,,, Δ)).
+Fixpoint validate_context Γ (hw : ∥ wf_local Σ Γ ∥) Δ {struct Δ} :
+    option (∥ wf_local Σ (Γ ,,, Δ) ∥).
 Proof.
   destruct Δ as [|[na [b|] A sd] Δ].
   - exact (Some hw).
@@ -628,44 +865,98 @@ Proof.
     destruct (Classes.eq_dec (relevance_of_sort sd) na.(binder_relevance)) as [rel|invalid]; [|exact None].
     destruct (validate (Γ ,,, Δ) hwΔ b) as [inferred|]; [|exact None].
     destruct (check_metadata_inferred hA inferred) as [hb|]; [|exact None].
-    refine (Some _). change (wf_local Σ ((Γ ,,, Δ) ,, vdef na sd b A)).
-    constructor; [exact hwΔ|exact (recovered_definition hA rel hb)].
+    refine (Some _). destruct hwΔ as [hwΔ0]. destruct hA as [hA0]. destruct hb as [hb0].
+    apply sq. change (wf_local Σ ((Γ ,,, Δ) ,, vdef na sd b A)).
+    constructor; [exact hwΔ0|exact (recovered_definition hA0 rel hb0)].
   - destruct (validate_context Γ hw Δ) as [hwΔ|]; [|exact None].
     destruct (sort_metadata_at (Γ ,,, Δ) hwΔ A sd) as [hA|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sd) na.(binder_relevance)) as [rel|invalid]; [|exact None].
-    refine (Some _). change (wf_local Σ ((Γ ,,, Δ) ,, vass na sd A)).
-    constructor; [exact hwΔ|exact (recovered_assumption hA rel)].
+    refine (Some _). destruct hwΔ as [hwΔ0]. destruct hA as [hA0].
+    apply sq. change (wf_local Σ ((Γ ,,, Δ) ,, vass na sd A)).
+    constructor; [exact hwΔ0|exact (recovered_assumption hA0 rel)].
 Defined.
 
-Fixpoint validate_arguments (fuel : nat) Γ (hwΓ : wf_local Σ Γ) Δ
-    (hwΔ : wf_local Σ (Γ ,,, List.rev Δ)) args {struct fuel} : option (ctx_inst (typing Σ) Γ args Δ).
+Fixpoint validate_arguments (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
+    (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥) args {struct fuel} :
+    option (∥ ctx_inst (typing Σ) Γ args Δ ∥).
 Proof.
   destruct Δ as [|[na [b|] A sd] Δ].
-  - destruct args; [exact (Some (ctx_inst_nil _ _))|exact None].
+  - destruct args; [exact (Some (sq (ctx_inst_nil _ _)))|exact None].
   - destruct fuel as [|fuel]; [exact None|].
     destruct (validate_arguments fuel Γ hwΓ (subst_telescope [b] 0 Δ)
-      (telescope_definition_context wfΣ hwΔ) args) as [tail|]; [|exact None].
-    refine (Some _). now constructor.
+      (telescope_definition_context_sq wfΣ hwΔ) args) as [tail|]; [|exact None].
+    refine (Some _). destruct tail as [tail0]. apply sq. now constructor.
   - destruct fuel as [|fuel]; [exact None|]. destruct args as [|arg args]; [exact None|].
     destruct (validate Γ hwΓ arg) as [inferred|]; [|exact None].
-    pose proof (hA := unlift_TypUniv (All_local_env_tip (telescope_head hwΔ)).2).
+    pose proof (hA := telescope_head_univ wfΣ hwΔ).
     destruct (check_metadata_inferred hA inferred) as [ha|]; [|exact None].
     destruct (validate_arguments fuel Γ hwΓ (subst_telescope [arg] 0 Δ)
-      (telescope_argument_context wfΣ hwΔ ha) args) as [tail|]; [|exact None].
-    refine (Some _). now constructor.
+      (telescope_argument_context_sq wfΣ hwΔ ha) args) as [tail|]; [|exact None].
+    refine (Some _). destruct tail as [tail0]. destruct ha as [ha0].
+    apply sq. now constructor.
 Defined.
 End MetadataChecking.
 
 (** Retain the typings already supplied by a dependent argument walk. *)
-Definition argument_certificates {cf : checker_flags} {Σ Γ args Δ}
+(** ** Certificates for arguments already checked
+
+    [ctx_inst] types every argument, so each one HAS a type; but the type is
+    inside the derivation, which is a proposition here, so it cannot be read
+    out.  The type is read from syntax by [principal_type] instead, and the
+    derivation only justifies the reading.  [All] over the arguments is data,
+    so the squash distributes over it. *)
+Definition argument_certificates_typed {cf : checker_flags} {Σ Γ args Δ}
     (typed : ctx_inst (typing Σ) Γ args Δ) :
-    All (metadata_result (Σ := Σ) Γ) args.
+    All (fun a => ∑ A : term, typing Σ Γ a A) args.
 Proof.
   induction typed.
   - constructor.
   - constructor; [now eexists|exact IHtyped].
   - exact IHtyped.
 Defined.
+
+Definition All_hd {A} {P : A -> Type} {x l} (h : All P (x :: l)) : P x.
+Proof. depelim h. assumption. Defined.
+
+Definition All_tl {A} {P : A -> Type} {x l} (h : All P (x :: l)) : All P l.
+Proof. depelim h. assumption. Defined.
+
+Definition all2_hd {A B} {R : A -> B -> Type} {x y l l'}
+    (h : All2 R (x :: l) (y :: l')) : R x y.
+Proof. depelim h. assumption. Defined.
+
+Definition all2_tl {A B} {R : A -> B -> Type} {x y l l'}
+    (h : All2 R (x :: l) (y :: l')) : All2 R l l'.
+Proof. depelim h. assumption. Defined.
+
+Fixpoint distribute_squash {A} {P : A -> Type} (l : list A) :
+    ∥ All P l ∥ -> All (fun a => ∥ P a ∥) l :=
+  match l return ∥ All P l ∥ -> All (fun a => ∥ P a ∥) l with
+  | [] => fun _ => All_nil
+  | a :: l => fun h => All_cons (map_squash (fun hs => All_hd hs) h)
+      (distribute_squash l (map_squash (fun hs => All_tl hs) h))
+  end.
+
+Fixpoint read_argument_certificates {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : ∥ wf Σ ∥) Γ (args : list term)
+    (justified : All (fun a => ∥ ∑ A : term, typing Σ Γ a A ∥) args) :
+    option (All (metadata_result (Σ := Σ) Γ) args).
+Proof.
+  destruct args as [|arg args].
+  - exact (Some All_nil).
+  - refine (from_some (principal_type Σ Γ arg) _). intros T reading.
+    destruct (read_argument_certificates cf Σ wfΣ Γ args (All_tl justified))
+      as [tail|]; [|exact None].
+    refine (Some (All_cons (existT _ T _) tail)).
+    destruct wfΣ as [wfΣ']. destruct (All_hd justified) as [[A hA]].
+    exact (sq (principal_type_typing wfΣ' hA reading)).
+Defined.
+
+Definition argument_certificates {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : ∥ wf Σ ∥) {Γ args Δ} (typed : ∥ ctx_inst (typing Σ) Γ args Δ ∥) :
+    option (All (metadata_result (Σ := Σ) Γ) args) :=
+  read_argument_certificates wfΣ Γ args
+    (distribute_squash args (map_squash argument_certificates_typed typed)).
 
 Lemma typed_inductive_arguments {cf : checker_flags} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind u args T md id}
@@ -683,9 +974,10 @@ Proof.
 Qed.
 
 Section KnownArguments.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 Definition split_argument_certificates Γ arg args
@@ -703,32 +995,35 @@ Definition split_argument_certificates Γ arg args
 
 (** Check existing argument certificates against another telescope. In
     particular, exposed scrutinee indices are never recursively revalidated. *)
-Fixpoint check_argument_certificates (fuel : nat) Γ (hwΓ : wf_local Σ Γ) Δ
-    (hwΔ : wf_local Σ (Γ ,,, List.rev Δ)) args
+Fixpoint check_argument_certificates (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
+    (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥) args
     (certificates : All (metadata_result (Σ := Σ) Γ) args) {struct fuel} :
-    option (ctx_inst (typing Σ) Γ args Δ).
+    option (∥ ctx_inst (typing Σ) Γ args Δ ∥).
 Proof.
   destruct Δ as [|[na [b|] A sd] Δ].
-  - destruct args; [exact (Some (ctx_inst_nil _ _))|exact None].
+  - destruct args; [exact (Some (sq (ctx_inst_nil _ _)))|exact None].
   - destruct fuel as [|fuel]; [exact None|].
     destruct (check_argument_certificates fuel Γ hwΓ (subst_telescope [b] 0 Δ)
-      (telescope_definition_context wfΣ hwΔ) args certificates) as [tail|]; [|exact None].
-    refine (Some _). now constructor.
+      (telescope_definition_context_sq wfΣ hwΔ) args certificates) as [tail|];
+      [|exact None].
+    refine (Some _). destruct tail as [tail0]. apply sq. now constructor.
   - destruct fuel as [|fuel]; [exact None|]. destruct args as [|arg args]; [exact None|].
     destruct (split_argument_certificates Γ arg args certificates) as [inferred rest].
-    pose proof (hA := unlift_TypUniv (All_local_env_tip (telescope_head hwΔ)).2).
+    pose proof (hA := telescope_head_univ wfΣ hwΔ).
     destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
       hA inferred) as [ha|]; [|exact None].
     destruct (check_argument_certificates fuel Γ hwΓ (subst_telescope [arg] 0 Δ)
-      (telescope_argument_context wfΣ hwΔ ha) args rest) as [tail|]; [|exact None].
-    refine (Some _). now constructor.
+      (telescope_argument_context_sq wfΣ hwΔ ha) args rest) as [tail|]; [|exact None].
+    refine (Some _). destruct tail as [tail0]. destruct ha as [ha0].
+    apply sq. now constructor.
 Defined.
 End KnownArguments.
 
 (** Canonical variables are certified by lookup, without examining the types
     stored in their declarations. *)
 Fixpoint variable_certificates {cf : checker_flags} {Σ : global_env_ext}
-    Γ (hwΓ : wf_local Σ Γ) args : option (All (metadata_result (Σ := Σ) Γ) args).
+    Γ (hwΓ : ∥ wf_local Σ Γ ∥) args :
+    option (All (metadata_result (Σ := Σ) Γ) args).
 Proof.
   destruct args as [|arg args]; [exact (Some All_nil)|].
   refine (match arg as a return option (All (metadata_result (Σ := Σ) Γ) (a :: args)) with
@@ -736,79 +1031,93 @@ Proof.
   refine (from_some (nth_error Γ n) _). intros d lookup.
   destruct (@variable_certificates cf Σ Γ hwΓ args) as [tail|]; [|exact None].
   refine (Some _). constructor; [|exact tail].
-  exists (lift0 (S n) d.(decl_type)). now eapply type_Rel.
+  exists (lift0 (S n) d.(decl_type)). sq. now eapply type_Rel.
 Defined.
 
 Definition lift_argument_certificates {cf : checker_flags} {Σ : global_env_ext}
-    (wfΣ : wf Σ) {Γ args} Δ (hwΔ : wf_local Σ (Γ ,,, Δ))
+    (wfΣ : ∥ wf Σ ∥) {Γ args} Δ (hwΔ : ∥ wf_local Σ (Γ ,,, Δ) ∥)
     (certificates : All (metadata_result (Σ := Σ) Γ) args) :
     All (metadata_result (Σ := Σ) (Γ ,,, Δ)) (map (lift0 #|Δ|) args).
 Proof.
   induction certificates as [|arg args [A typed] tail ih]; cbn.
   - constructor.
   - constructor; [|exact ih].
-    exists (lift0 #|Δ| A). exact (weakening Σ Γ Δ arg A wfΣ hwΔ typed).
+    exists (lift0 #|Δ| A). sq. exact (weakening Σ Γ Δ arg A wfΣ hwΔ typed).
 Defined.
 
 Section PredicateCertificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
-Definition certify_predicate_context Γ (hwΓ : wf_local Σ Γ) ind md id u params cache
+Definition certify_predicate_context Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id u params cache
     (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))))
+    (parameters : ∥ ctx_inst (typing Σ) Γ params
+      (List.rev (subst_instance u md.(ind_params))) ∥)
     (cached : eq_context_upto_names cache (ind_predicate_context ind md id)) :
-    option (wf_local Σ (Γ ,,, case_predicate_context_gen ind md id params u (forget_types cache))).
+    option (∥ wf_local Σ
+      (Γ ,,, case_predicate_context_gen ind md id params u (forget_types cache)) ∥).
 Proof.
   pose (indices := expand_lets_ctx md.(ind_params) id.(ind_indices)).
   pose (Δ := inst_case_context params u indices).
-  pose (hwΔ := recovered_index_context_wf wfΣ hwΓ declared instance parameters).
+  assert (hwΔ : ∥ wf_local Σ (Γ ,,, Δ) ∥).
+  { sq. exact (recovered_index_context_wf wfΣ hwΓ declared instance parameters). }
   destruct (variable_certificates (Γ ,,, Δ) hwΔ (to_extended_list indices))
     as [variables|]; [|exact None].
-  pose (lifted := lift_argument_certificates wfΣ Δ hwΔ (argument_certificates parameters)).
+  destruct (argument_certificates wfΣ parameters) as [params_cert|]; [|exact None].
+  pose (lifted := lift_argument_certificates wfΣ Δ hwΔ params_cert).
   pose (certificates := All_app_inv (metadata_result (Σ := Σ) (Γ ,,, Δ))
     (map (lift0 #|Δ|) params) (to_extended_list indices) lifted variables).
   pose (tel := ind_telescope md id u).
-  assert (hwTel : wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev tel))).
-  { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΔ declared instance).1. }
+  assert (hwTel : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev tel)) ∥).
+  { rw List.rev_involutive. destruct hwΔ as [hwΔ0].
+    exact (map_squash (fun w =>
+      (conv_boundary_ind_telescope (wfΣ := w) hwΔ0 declared instance).1) wfΣ). }
   destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
     #|tel| (Γ ,,, Δ) hwΔ (List.rev tel) hwTel
     (map (lift0 #|Δ|) params ++ to_extended_list indices) certificates)
     as [arguments|]; [|exact None].
+  refine (Some _).
+  destruct wfΣ as [wfΣ']. destruct hwΓ as [hwΓ0]. destruct hwΔ as [hwΔ0].
+  destruct parameters as [parameters0]. destruct arguments as [arguments0].
   assert (head : typing Σ (Γ ,,, Δ)
     (tInd ind u (map (lift0 #|indices|) params ++ to_extended_list indices))
     (tSort id.(ind_sort)@[u])).
   { assert (size : #|Δ| = #|indices|) by (unfold Δ, inst_case_context; now len).
-    rw -size. exact (type_Ind Σ (Γ ,,, Δ) ind u _ md id hwΔ declared instance arguments). }
-  exact (Some (recovered_cached_predicate_context_wf wfΣ
-    (recovered_predicate_context_wf wfΣ hwΓ declared instance parameters head) cached)).
+    rw -size. exact (type_Ind Σ (Γ ,,, Δ) ind u _ md id hwΔ0 declared instance arguments0). }
+  exact (sq (recovered_cached_predicate_context_wf wfΣ'
+    (recovered_predicate_context_wf wfΣ' hwΓ0 declared instance parameters0 head) cached)).
 Defined.
 End PredicateCertificates.
 
 Section BranchCertificates.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 (** Assemble a branch result type from the retained motive and declaration
     certificates. All checks walk declared telescopes; none traverses the
     annotations of a generated term. *)
-Definition certify_case_branch_type Γ (hwΓ : wf_local Σ Γ) ind md id p
-    (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))))
+Definition certify_case_branch_type Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id p
+    (parameters : ∥ ctx_inst (typing Σ) Γ p.(pparams)
+      (List.rev (subst_instance p.(puinst) md.(ind_params))) ∥)
     (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-    (returns : typing Σ (Γ ,,, case_predicate_context ind md id p) p.(preturn) (tSort p.(psort)))
+    (returns : ∥ typing Σ (Γ ,,, case_predicate_context ind md id p)
+      p.(preturn) (tSort p.(psort)) ∥)
     i cd (declared : declared_constructor Σ (ind, i) md id cd)
     br (cached : eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd))
-    (hwBranch : wf_local Σ (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd)) :
-    option (typing Σ (Γ ,,, (case_branch_type ind md id p br
+    (hwBranch : ∥ wf_local Σ
+      (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd) ∥) :
+    option (∥ typing Σ (Γ ,,, (case_branch_type ind md id p br
       (case_motive (case_predicate_context ind md id p) p) i cd).1)
       (case_branch_type ind md id p br
-        (case_motive (case_predicate_context ind md id p) p) i cd).2 (tSort p.(psort))).
+        (case_motive (case_predicate_context ind md id p) p) i cd).2
+      (tSort p.(psort)) ∥).
 Proof.
   pose (Δ := case_branch_context ind md p (forget_types br.(bcontext)) cd).
   pose (nargs := #|cd.(cstr_args)|).
@@ -818,15 +1127,21 @@ Proof.
   pose (indices := map (subst (List.rev p.(pparams)) nargs)
     (map (expand_lets_k (subst_instance p.(puinst) md.(ind_params)) nargs)
       (map (subst_instance p.(puinst)) cd.(cstr_indices)))).
-  pose proof (canonical := recovered_branch_conclusion wfΣ hwΓ declared instance parameters).
-  assert (conclusion : typing Σ (Γ ,,, Δ)
+  assert (conclusion : ∥ typing Σ (Γ ,,, Δ)
     (tInd ind p.(puinst) (map (lift0 nargs) p.(pparams) ++ indices))
-    (tSort id.(ind_sort)@[p.(puinst)])).
-  { eapply context_cumulativity_typing; [|exact hwBranch|exact canonical].
+    (tSort id.(ind_sort)@[p.(puinst)]) ∥).
+  { destruct hwBranch as [hwBranch0]. destruct wfΣ as [wfΣ'].
+    destruct hwΓ as [hwΓ0]. destruct parameters as [parameters0]. apply sq.
+    pose proof (canonical := recovered_branch_conclusion wfΣ' hwΓ0 declared instance parameters0).
+    eapply context_cumulativity_typing; [|exact hwBranch0|exact canonical].
     apply conv_ctx_cumul_ctx. unfold Δ. rw (case_branch_context_eq cached).
     apply alpha_names_cc; [now apply inst_case_context_alpha|].
     now rw -(case_branch_context_eq cached). }
-  pose (all_indices := argument_certificates (typed_inductive_arguments wfΣ (proj1 declared) conclusion)).
+  assert (indices_typed : ∥ ctx_inst (typing Σ) (Γ ,,, Δ)
+    (map (lift0 nargs) p.(pparams) ++ indices)
+    (List.rev (ind_telescope md id p.(puinst))) ∥).
+  { sq. exact (typed_inductive_arguments wfΣ (proj1 declared) conclusion). }
+  destruct (argument_certificates wfΣ indices_typed) as [all_indices|]; [|exact None].
   assert (index_certificates : All (metadata_result (Σ := Σ) (Γ ,,, Δ)) indices).
   { pose proof (certificates := @All_skipn _ _ _ #|p.(pparams)| all_indices).
     change (All (metadata_result (Σ := Σ) (Γ ,,, Δ))
@@ -835,48 +1150,63 @@ Proof.
       ltac:(now rw length_map)) in certificates. exact certificates. }
   destruct (variable_certificates (Γ ,,, Δ) hwBranch (to_extended_list cd.(cstr_args)))
     as [variables|]; [|exact None].
-  pose (lifted := lift_argument_certificates wfΣ Δ hwBranch (argument_certificates parameters)).
+  destruct (argument_certificates wfΣ parameters) as [params_cert|]; [|exact None].
+  pose (lifted := lift_argument_certificates wfΣ Δ hwBranch params_cert).
   assert (known : All (metadata_result (Σ := Σ) (Γ ,,, Δ))
     (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))).
   { rw -length. exact (All_app_inv _ _ _ lifted variables). }
   pose (tel := cstr_telescope ind md cd p.(puinst)).
-  assert (hwTel : wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev tel))).
-  { rw List.rev_involutive. exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwBranch declared instance). }
+  assert (hwTel : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev tel)) ∥).
+  { rw List.rev_involutive. destruct hwBranch as [hwBranch0].
+    exact (map_squash (fun w =>
+      conv_boundary_cstr_telescope (wfΣ := w) hwBranch0 declared instance) wfΣ). }
   destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
     #|tel| (Γ ,,, Δ) hwBranch (List.rev tel) hwTel
     (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args)) known)
     as [arguments|]; [|exact None].
   pose (constructor := tConstruct ind i p.(puinst)
     (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))).
-  pose proof (typed_constructor := type_Construct Σ (Γ ,,, Δ) ind i p.(puinst) _ md id cd
-    hwBranch declared instance arguments).
+  assert (typed_constructor : ∥ typing Σ (Γ ,,, Δ) constructor
+    (cstr_node_type ind md cd p.(puinst)
+      (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))) ∥).
+  { exact (sq2 (fun w args => type_Construct Σ (Γ ,,, Δ) ind i p.(puinst) _ md id cd
+      w declared instance args) hwBranch arguments). }
   destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
     conclusion (existT _ _ typed_constructor)) as [checked_constructor|]; [|exact None].
   pose (predctx := case_predicate_context ind md id p).
   pose (ptel := lift_context nargs 0 predctx).
-  assert (hwPredicate : wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev ptel))).
+  assert (hwPredicate : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev ptel)) ∥).
   { rw List.rev_involutive. unfold ptel. rw -length.
-    exact (weakening_wf_local (wfΣ := wfΣ) (typing_wf_local returns) hwBranch). }
+    exact (sq3 (fun w ret hb =>
+      weakening_wf_local (wfΣ := w) (typing_wf_local ret) hb)
+      wfΣ returns hwBranch). }
   assert (known_spine : All (metadata_result (Σ := Σ) (Γ ,,, Δ)) (indices ++ [constructor])).
-  { apply All_app_inv; [exact index_certificates|]. constructor; [now eexists|constructor]. }
+  { apply All_app_inv; [exact index_certificates|].
+    constructor; [|constructor].
+    exists (cstr_node_type ind md cd p.(puinst)
+      (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))).
+    exact typed_constructor. }
   destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
     #|ptel| (Γ ,,, Δ) hwBranch (List.rev ptel) hwPredicate
     (indices ++ [constructor]) known_spine) as [spine|]; [|exact None].
+  refine (Some _).
+  refine (sq4 (fun wfΣ' returns0 hwBranch0 spine0 => _) wfΣ returns hwBranch spine).
   assert (sorted : typing Σ (Γ ,,, predctx) (tSort p.(psort)) (tSort (Sort.super p.(psort)))).
-  { apply type_Sort; [exact (typing_wf_local returns)|exact (typing_wf_sort wfΣ returns)]. }
-  pose proof (motive := type_annotated_lambda_prod returns sorted).
+  { apply type_Sort;
+      [exact (typing_wf_local returns0)|exact (typing_wf_sort wfΣ' returns0)]. }
+  pose proof (motive := type_annotated_lambda_prod returns0 sorted).
   pose proof (motive_type := type_annotated_prod sorted).
   assert (lifted_motive : typing Σ (Γ ,,, Δ)
     (lift0 nargs (case_motive predctx p))
     (it_mkProd_or_LetIn ptel (Sort.super p.(psort)) (tSort p.(psort)))).
-  { pose proof (typed := weakening Σ Γ Δ _ _ wfΣ hwBranch motive).
+  { pose proof (typed := weakening Σ Γ Δ _ _ wfΣ' hwBranch0 motive).
     rw length lift_it_mkProd_or_LetIn in typed. exact typed. }
   assert (lifted_type : typing Σ (Γ ,,, Δ)
     (it_mkProd_or_LetIn ptel (Sort.super p.(psort)) (tSort p.(psort)))
     (tSort (it_sort_of_prod predctx (Sort.super p.(psort))))).
-  { pose proof (typed := weakening Σ Γ Δ _ _ wfΣ hwBranch motive_type).
+  { pose proof (typed := weakening Σ Γ Δ _ _ wfΣ' hwBranch0 motive_type).
     rw length lift_it_mkProd_or_LetIn in typed. exact typed. }
-  refine (Some _). exact (type_app_spine_sort (wfΣ := wfΣ) spine lifted_motive lifted_type).
+  exact (type_app_spine_sort (wfΣ := wfΣ') spine0 lifted_motive lifted_type).
 Defined.
 End BranchCertificates.
 
@@ -884,25 +1214,30 @@ Definition branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
     Γ ind md id p ptm : Type :=
   forall i cd br,
     eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
-    wf_local Σ (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd) ->
-    option (typing Σ (Γ ,,, (case_branch_type ind md id p br ptm i cd).1)
-      (case_branch_type ind md id p br ptm i cd).2 (tSort p.(psort))).
+    ∥ wf_local Σ (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd) ∥ ->
+    option (∥ typing Σ (Γ ,,, (case_branch_type ind md id p br ptm i cd).1)
+      (case_branch_type ind md id p br ptm i cd).2 (tSort p.(psort)) ∥).
 
 Definition metadata_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (normalize : normalization_function (Σ := Σ))
-    head_fuel (validate : forall Γ, wf_local Σ Γ -> forall t, option (metadata_result (Σ := Σ) Γ t))
+    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+    (normalize : normalization_function (Σ := Σ))
+    head_fuel (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
+      option (metadata_result (Σ := Σ) Γ t))
     Γ ind md id p ptm : branch_type_checker (Σ := Σ) Γ ind md id p ptm :=
   fun i cd br _ hw => sort_metadata_at wfΣ hInj normalize head_fuel validate _ hw
     (case_branch_type ind md id p br ptm i cd).2 p.(psort).
 
 Definition declared_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-    (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
-    (conversion_budget head_fuel : nat) Γ (hwΓ : wf_local Σ Γ) ind md id p
-    (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))))
+    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+    (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+    (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+    (normalize : normalization_function (Σ := Σ))
+    (conversion_budget head_fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id p
+    (parameters : ∥ ctx_inst (typing Σ) Γ p.(pparams)
+      (List.rev (subst_instance p.(puinst) md.(ind_params))) ∥)
     (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-    (returns : typing Σ (Γ ,,, case_predicate_context ind md id p) p.(preturn) (tSort p.(psort))) :
+    (returns : ∥ typing Σ (Γ ,,, case_predicate_context ind md id p)
+      p.(preturn) (tSort p.(psort)) ∥) :
     branch_type_checker (Σ := Σ) Γ ind md id p (case_motive (case_predicate_context ind md id p) p).
 Proof.
   intros i cd br cached hwBranch.
@@ -969,10 +1304,12 @@ End CaseShapeChecking.
 
 Section MetadataFamilies.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
-Context (validate : forall Γ, wf_local Σ Γ -> forall t, option (metadata_result (Σ := Σ) Γ t)).
+Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
+  option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation sorted_at :=
   (sort_metadata_at wfΣ hInj normalize head_fuel validate).
 Local Abbreviation context_check :=
@@ -980,21 +1317,24 @@ Local Abbreviation context_check :=
 Local Abbreviation checked :=
   (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel).
 
-Fixpoint validate_definitions Γ (hwΓ : wf_local Σ Γ) Ξ (hwΞ : wf_local Σ (Γ ,,, Ξ)) ds {struct ds} :
-    option (All (on_def_type (lift_typing1 (typing Σ)) Γ) ds *
-      All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds).
+Fixpoint validate_definitions Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
+    (hwΞ : ∥ wf_local Σ (Γ ,,, Ξ) ∥) ds {struct ds} :
+    option (∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds *
+      All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds ∥).
 Proof.
   destruct ds as [|d ds].
-  - refine (Some (_, _)); constructor.
+  - refine (Some _). apply sq. split; constructor.
   - destruct (sorted_at Γ hwΓ d.(dtype) d.(dsort)) as [hA|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort d.(dsort)) d.(dname).(binder_relevance)) as [rel|invalid]; [|exact None].
     destruct (sorted_at (Γ ,,, Ξ) hwΞ (lift0 #|Ξ| d.(dtype)) d.(dsort)) as [hA'|]; [|exact None].
     destruct (validate (Γ ,,, Ξ) hwΞ d.(dbody)) as [body|]; [|exact None].
     destruct (checked hA' body) as [hb|]; [|exact None].
-    destruct (validate_definitions Γ hwΓ Ξ hwΞ ds) as [[types bodies]|]; [|exact None].
-    refine (Some (_, _)).
-    + constructor; [exact (recovered_assumption hA rel)|exact types].
-    + constructor; [exact (recovered_body hA' rel hb)|exact bodies].
+    destruct (validate_definitions Γ hwΓ Ξ hwΞ ds) as [tail|]; [|exact None].
+    refine (Some _). destruct tail as [[types bodies]].
+    destruct hA as [hA0]. destruct hA' as [hA0']. destruct hb as [hb0].
+    apply sq. split.
+    + constructor; [exact (recovered_assumption hA0 rel)|exact types].
+    + constructor; [exact (recovered_body hA0' rel hb0)|exact bodies].
 Defined.
 
 Definition metadata_branch_condition Γ ci p ps md id ptm i cd br :=
@@ -1003,11 +1343,12 @@ Definition metadata_branch_condition Γ ci p ps md id ptm i cd br :=
   (wf_local Σ (Γ ,,, cbty.1) *
    (typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 * typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps))).
 
-Fixpoint validate_branches Γ (hwΓ : wf_local Σ Γ) ci p ps md id ptm i cds brs {struct cds} :
-    option (All2i (metadata_branch_condition Γ ci p ps md id ptm) i cds brs).
+Fixpoint validate_branches Γ (hwΓ : ∥ wf_local Σ Γ ∥) ci p ps md id ptm i cds brs
+    {struct cds} :
+    option (∥ All2i (metadata_branch_condition Γ ci p ps md id ptm) i cds brs ∥).
 Proof.
   destruct cds as [|cd cds].
-  - destruct brs; [|exact None]. refine (Some _). constructor.
+  - destruct brs; [|exact None]. refine (Some _). apply sq. constructor.
   - destruct brs as [|br brs]; [exact None|].
     destruct (context_names_dec br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd)) as [names|invalid]; [|exact None].
     pose (cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd).
@@ -1016,7 +1357,9 @@ Proof.
     destruct (validate (Γ ,,, cbty.1) hwcb br.(bbody)) as [inferred|]; [|exact None].
     destruct (checked hT inferred) as [hb|]; [|exact None].
     destruct (validate_branches Γ hwΓ ci p ps md id ptm (S i) cds brs) as [tail|]; [|exact None].
-    exact (Some (All2i_cons (names, (hwcb, (hb, hT))) tail)).
+    refine (Some _). destruct tail as [tail0]. destruct hwcb as [hwcb0].
+    destruct hT as [hT0]. destruct hb as [hb0].
+    exact (sq (All2i_cons (names, (hwcb0, (hb0, hT0))) tail0)).
 Defined.
 End MetadataFamilies.
 
@@ -1037,8 +1380,9 @@ End ParameterContext.
 
 Section KernelMetadataSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 (** The kernel's guard predicate is abstract. A checker must receive a decision
     procedure for that predicate, as it receives a certified normalizer. *)
@@ -1046,8 +1390,8 @@ Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard ki
 
 Local Abbreviation C := (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel).
 
-Fixpoint validate_annotations (fuel : nat) Γ (hwΓ : wf_local Σ Γ) t {struct fuel} :
-    option (metadata_result (Σ := Σ) Γ t).
+Fixpoint validate_annotations (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) t
+    {struct fuel} : option (metadata_result (Σ := Σ) Γ t).
 Proof.
   destruct fuel as [|fuel]; [exact None|].
   pose (V := validate_annotations fuel).
@@ -1070,69 +1414,75 @@ Proof.
   | tCoFix ds n => _
   | _ => None end).
   - refine (from_some (nth_error Γ n) _). intros d lookup.
-    refine (Some (existT _ (lift0 (S n) d.(decl_type)) _)). now eapply type_Rel.
+    refine (Some (existT _ (lift0 (S n) d.(decl_type)) _)). sq. now eapply type_Rel.
   - destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [valid|invalid]; [|exact None].
-    refine (Some (existT _ (tSort (Sort.super s)) _)). now apply type_Sort.
+    refine (Some (existT _ (tSort (Sort.super s)) _)). sq. now apply type_Sort.
   - destruct (Sorted Γ hwΓ A sA) as [hA|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)) as [rel|invalid]; [|exact None].
-    pose proof (hdecl := recovered_assumption hA rel).
-    pose proof (hw' := localenv_cons_abs hwΓ hdecl).
+    pose proof (hw' := cons_abs_sq wfΣ hwΓ hA rel).
     destruct (Sorted (Γ ,, vass na sA A) hw' B sB) as [hB|]; [|exact None].
-    refine (Some (existT _ (tSort (Sort.sort_of_product sA sB)) _)). now apply type_Prod.
+    refine (Some (existT _ (tSort (Sort.sort_of_product sA sB)) _)).
+    sq. pose proof (hdecl := recovered_assumption hA rel). now apply type_Prod.
   - destruct (Sorted Γ hwΓ A sA) as [hA|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)) as [rel|invalid]; [|exact None].
-    pose proof (hdecl := recovered_assumption hA rel).
-    pose proof (hw' := localenv_cons_abs hwΓ hdecl).
+    pose proof (hw' := cons_abs_sq wfΣ hwΓ hA rel).
     destruct (Sorted (Γ ,, vass na sA A) hw' B sB) as [hB|]; [|exact None].
     destruct (V (Γ ,, vass na sA A) hw' b) as [inferred|]; [|exact None].
     destruct (C hB inferred) as [hb|]; [|exact None].
-    refine (Some (existT _ (tProd na sA sB A B) _)). now apply type_Lambda.
+    refine (Some (existT _ (tProd na sA sB A B) _)). sq.
+    pose proof (hdecl := recovered_assumption hA rel). now apply type_Lambda.
   - destruct (Sorted Γ hwΓ A sd) as [hA|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sd) na.(binder_relevance)) as [rel|invalid]; [|exact None].
     destruct (V Γ hwΓ b) as [inferred|]; [|exact None].
     destruct (C hA inferred) as [hb|]; [|exact None].
-    pose proof (hdecl := recovered_definition hA rel hb).
-    pose proof (hw' := localenv_cons_def hwΓ hdecl).
+    pose proof (hw' := cons_def_sq wfΣ hwΓ hA rel hb).
     destruct (sort_metadata wfΣ hInj normalize head_fuel V (Γ ,, vdef na sd b A) hw' B)
       as [[sB hB]|]; [|exact None].
     destruct (V (Γ ,, vdef na sd b A) hw' body) as [inferred_body|]; [|exact None].
     destruct (C hB inferred_body) as [hbody|]; [|exact None].
-    refine (Some (existT _ (subst0 [b] B) _)). now eapply type_LetIn.
+    refine (Some (existT _ (subst0 [b] B) _)). sq.
+    pose proof (hdecl := recovered_definition hA rel hb). now eapply type_LetIn.
   - destruct (Sorted Γ hwΓ A sA) as [hA|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)) as [rel|invalid]; [|exact None].
-    pose proof (hdecl := recovered_assumption hA rel).
-    pose proof (hw' := localenv_cons_abs hwΓ hdecl).
+    pose proof (hw' := cons_abs_sq wfΣ hwΓ hA rel).
     destruct (Sorted (Γ ,, vass na sA A) hw' B sB) as [hB|]; [|exact None].
-    assert (hProd : typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB))).
-    { now apply type_Prod. }
+    assert (hProd : ∥ typing Σ Γ (tProd na sA sB A B)
+      (tSort (Sort.sort_of_product sA sB)) ∥).
+    { sq. pose proof (hdecl := recovered_assumption hA rel). now apply type_Prod. }
     destruct (V Γ hwΓ f) as [inferred_f|]; [|exact None].
     destruct (C hProd inferred_f) as [hf|]; [|exact None].
     destruct (V Γ hwΓ a) as [inferred_a|]; [|exact None].
     destruct (C hA inferred_a) as [ha|]; [|exact None].
-    refine (Some (existT _ (subst0 [a] B) _)). now eapply type_App.
+    refine (Some (existT _ (subst0 [a] B) _)). sq.
+    pose proof (hdecl := recovered_assumption hA rel). now eapply type_App.
   - refine (from_some (lookup_constant Σ c) _). intros decl lookup.
     assert (hd : declared_constant Σ c decl).
     { apply declared_constant_from_gen. now apply lookup_constant_declared_gen. }
     destruct (instance_dec (Σ := Σ) decl.(cst_universes) u) as [hu|invalid]; [|exact None].
-    refine (Some (existT _ decl.(cst_type)@[u] _)). now eapply type_Const.
+    refine (Some (existT _ decl.(cst_type)@[u] _)). sq. now eapply type_Const.
   - refine (from_some (lookup_inductive Σ ind) _). intros [md id] lookup.
     assert (hd : declared_inductive Σ ind md id).
     { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
     destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [hu|invalid]; [|exact None].
     pose (Δ := ind_telescope md id u).
-    assert (hwΔ : wf_local Σ (Γ ,,, List.rev (List.rev Δ))).
-    { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1. }
+    assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
+    { rw List.rev_involutive.
+      exact (sq2 (fun w g =>
+        (conv_boundary_ind_telescope (wfΣ := w) g hd hu).1) wfΣ hwΓ). }
     destruct (Args #|Δ| Γ hwΓ (List.rev Δ) hwΔ args) as [typed|]; [|exact None].
-    refine (Some (existT _ (tSort id.(ind_sort)@[u]) _)). now eapply type_Ind.
+    refine (Some (existT _ (tSort id.(ind_sort)@[u]) _)). sq. now eapply type_Ind.
   - refine (from_some (lookup_constructor Σ ind k) _). intros [[md id] cd] lookup.
     assert (hd : declared_constructor Σ (ind,k) md id cd).
     { apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }
     destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [hu|invalid]; [|exact None].
     pose (Δ := cstr_telescope ind md cd u).
-    assert (hwΔ : wf_local Σ (Γ ,,, List.rev (List.rev Δ))).
-    { rw List.rev_involutive. exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu). }
+    assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
+    { rw List.rev_involutive.
+      exact (sq2 (fun w g =>
+        conv_boundary_cstr_telescope (wfΣ := w) g hd hu) wfΣ hwΓ). }
     destruct (Args #|Δ| Γ hwΓ (List.rev Δ) hwΔ args) as [typed|]; [|exact None].
-    refine (Some (existT _ (cstr_node_type ind md cd u args) _)). now eapply type_Construct.
+    refine (Some (existT _ (cstr_node_type ind md cd u args) _)).
+    sq. now eapply type_Construct.
   - refine (from_some (lookup_inductive Σ ci.(ci_ind)) _). intros [md id] lookup.
     assert (hd : declared_inductive Σ ci.(ci_ind) md id).
     { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
@@ -1141,24 +1491,31 @@ Proof.
     destruct (W Γ hwΓ predctx) as [hwPred|]; [|exact None].
     destruct (Sorted (Γ ,,, predctx) hwPred p.(preturn) p.(psort)) as [hret|]; [|exact None].
     pose (Δ := ind_telescope md id p.(puinst)).
-    assert (hwΔ : wf_local Σ (Γ ,,, List.rev (List.rev Δ))).
-    { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)).1. }
+    assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
+    { rw List.rev_involutive.
+      exact (sq2 (fun w g => (conv_boundary_ind_telescope (wfΣ := w) g hd
+        (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)).1)
+        wfΣ hwΓ). }
     destruct (Args #|Δ| Γ hwΓ (List.rev Δ) hwΔ (p.(pparams) ++ p.(pindices))) as [typed|]; [|exact None].
-    assert (hInd : typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
-      (tSort id.(ind_sort)@[p.(puinst)])).
-    { eapply type_Ind; [exact hwΓ|exact hd|exact (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)|exact typed]. }
+    assert (hInd : ∥ typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
+      (tSort id.(ind_sort)@[p.(puinst)]) ∥).
+    { sq. eapply type_Ind; [exact hwΓ|exact hd|exact (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)|exact typed]. }
     destruct (V Γ hwΓ c) as [inferred|]; [|exact None].
     destruct (C hInd inferred) as [hc|]; [|exact None].
     destruct (decide_reflected (wf_branchesP id brs)) as [wfBrs|invalid]; [|exact None].
     destruct (validate_branches wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V
       Γ hwΓ ci p p.(psort) md id (case_motive predctx p) 0 id.(ind_ctors) brs) as [typedBrs|]; [|exact None].
+    refine (Some (existT _ (case_type predctx p p.(pindices) c) _)).
+    destruct wfΣ as [wfΣ']. destruct hwΓ as [hwΓ0]. destruct hret as [hret0].
+    destruct hc as [hc0]. destruct typed as [typed0]. destruct hwPred as [hwPred0].
+    destruct typedBrs as [typedBrs0].
     assert (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort)
       md id p.(pindices) predctx).
     { destruct shape. constructor; assumption. }
-    refine (Some (existT _ (case_type predctx p p.(pindices) c) _)).
-    eapply type_Case; [exact hd|exact hret|exact hc|exact side| |].
+    apply sq.
+    eapply type_Case; [exact hd|exact hret0|exact hc0|exact side| |].
     + now constructor.
-    + exact (case_type_sorting (wfΣ := wfΣ) hd hret side hc).
+    + exact (case_type_sorting (wfΣ := wfΣ') hd hret0 side hc0).
   - refine (from_some (lookup_projection Σ p) _). intros [[[md id] cd] pd] lookup.
     destruct (Nat.eq_dec md.(ind_npars) p.(proj_npars)) as [npars|invalid]; [|exact None].
     assert (hd : declared_projection Σ p md id cd pd).
@@ -1166,144 +1523,177 @@ Proof.
     destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [hu|invalid]; [|exact None].
     destruct (Nat.eq_dec #|args| md.(ind_npars)) as [length|invalid]; [|exact None].
     pose (Δ := ind_telescope md id u).
-    assert (hwΔ : wf_local Σ (Γ ,,, List.rev (List.rev Δ))).
-    { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ (proj1 (proj1 hd)) hu).1. }
+    assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
+    { rw List.rev_involutive.
+      exact (sq2 (fun w g =>
+        (conv_boundary_ind_telescope (wfΣ := w) g (proj1 (proj1 hd)) hu).1)
+        wfΣ hwΓ). }
     destruct (Args #|Δ| Γ hwΓ (List.rev Δ) hwΔ args) as [typedInd|]; [|exact None].
-    assert (hInd : typing Σ Γ (tInd p.(proj_ind) u args) (tSort id.(ind_sort)@[u])).
-    { eapply type_Ind; [exact hwΓ|exact (proj1 (proj1 hd))|exact hu|exact typedInd]. }
+    assert (hInd : ∥ typing Σ Γ (tInd p.(proj_ind) u args)
+      (tSort id.(ind_sort)@[u]) ∥).
+    { sq. eapply type_Ind; [exact hwΓ|exact (proj1 (proj1 hd))|exact hu|exact typedInd]. }
     destruct (V Γ hwΓ c) as [inferred|]; [|exact None].
     destruct (C hInd inferred) as [hc|]; [|exact None].
     pose (P := subst_instance u md.(ind_params)).
-    assert (hwP : wf_local Σ (Γ ,,, List.rev (List.rev P))).
-    { rw List.rev_involutive. exact (inductive_parameters_wf wfΣ hwΓ (proj1 (proj1 hd)) hu). }
+    assert (hwP : ∥ wf_local Σ (Γ ,,, List.rev (List.rev P)) ∥).
+    { rw List.rev_involutive.
+      exact (sq2 (fun w g =>
+        inductive_parameters_wf w g (proj1 (proj1 hd)) hu) wfΣ hwΓ). }
     destruct (Args #|P| Γ hwΓ (List.rev P) hwP args) as [typedPars|]; [|exact None].
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [validSort|invalid]; [|exact None].
     refine (when_verified (normal_sort_eqb Σ (subst_instance_sort u pd.(proj_sort)) s) _). intro equal.
-    pose proof (hT := declared_projection_sorting (wfΣ := wfΣ) hd hc length typedPars).
+    assert (hT : ∥ typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u])
+      (tSort (subst_instance_sort u pd.(proj_sort))) ∥).
+    { exact (sq3 (fun w hc0 tp =>
+        declared_projection_sorting (wfΣ := w) hd hc0 length tp)
+        wfΣ hc typedPars). }
     pose proof (hT' := align_type_sort wfΣ hT validSort equal).
     refine (Some (existT _ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) _)).
-    eapply type_Proj; [exact hd|exact hu|exact hc|exact length|exact typedPars|exact hT'|].
+    sq. eapply type_Proj;
+      [exact hd|exact hu|exact hc|exact length|exact typedPars|exact hT'|].
     now apply normal_sort_eqb_spec.
   - destruct (W Γ hwΓ (fix_context ds)) as [hwΞ|]; [|exact None].
     destruct (validate_definitions wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V
-      Γ hwΓ (fix_context ds) hwΞ ds) as [[types bodies]|]; [|exact None].
+      Γ hwΓ (fix_context ds) hwΞ ds) as [hdefs|]; [|exact None].
     destruct (guard_decision Fix Γ ds) as [guarded|invalid]; [|exact None].
     refine (from_some (nth_error ds n) _). intros d lookup.
     refine (when_verified (wf_fixpoint Σ ds) _). intro wfFix.
-    refine (Some (existT _ d.(dtype) _)). now eapply type_Fix.
+    refine (Some (existT _ d.(dtype) _)). sq. destruct hdefs as [types bodies].
+    now eapply type_Fix.
   - destruct (W Γ hwΓ (fix_context ds)) as [hwΞ|]; [|exact None].
     destruct (validate_definitions wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V
-      Γ hwΓ (fix_context ds) hwΞ ds) as [[types bodies]|]; [|exact None].
+      Γ hwΓ (fix_context ds) hwΞ ds) as [hdefs|]; [|exact None].
     destruct (guard_decision CoFix Γ ds) as [guarded|invalid]; [|exact None].
     refine (from_some (nth_error ds n) _). intros d lookup.
     refine (when_verified (wf_cofixpoint Σ ds) _). intro wfFix.
-    refine (Some (existT _ d.(dtype) _)). now eapply type_CoFix.
+    refine (Some (existT _ d.(dtype) _)). sq. destruct hdefs as [types bodies].
+    now eapply type_CoFix.
 Defined.
 End KernelMetadataSearch.
 
 Section ProjectionSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
-Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
+Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 
-Definition infer_projection Γ (hwΓ : wf_local Σ Γ) p rawc :
+Definition infer_projection Γ (hwΓ : ∥ wf_local Σ Γ ∥) p rawc :
     option (inferred_term (Σ := Σ) Γ (Ast.tProj p rawc)).
 Proof.
   refine (from_some (lookup_projection Σ p) _). intros [[[md id] cd] pd] lookup.
   destruct (Nat.eq_dec md.(ind_npars) p.(proj_npars)) as [npars|invalid]; [|exact None].
   assert (hd : declared_projection Σ p md id cd pd).
   { apply declared_projection_from_gen. eapply lookup_projection_declared_gen; eassumption. }
-  destruct (infer Γ hwΓ rawc) as [[c [I [hc readc]]]|]; [|exact None].
-  destruct (certified_type_head wfΣ normalize head_fuel hc) as [head red].
-  refine (match head as head0 return whred Σ Γ I head0 ->
+  destruct (infer Γ hwΓ rawc) as [[c [I hpf]]|]; [|exact None].
+  destruct (expose_type_head wfΣ hInj normalize head_fuel Γ I
+    (is_type_of_typing wfΣ (map_squash fst hpf))) as [[head exposed]|];
+    [|exact None].
+  refine (match head as head0 return ∥ whred Σ Γ I head0 * whnf Σ Γ head0 ∥ ->
     option (inferred_term (Σ := Σ) Γ (Ast.tProj p rawc)) with
-  | tInd ind u args => fun red => _
-  | _ => fun _ => None end red).
+  | tInd ind u args => fun e => _
+  | _ => fun _ => None end exposed).
   destruct (Classes.eq_dec ind p.(proj_ind)) as [same|different]; [|exact None].
-  assert (hc' : typing Σ Γ c (tInd p.(proj_ind) u args)).
-  { rw -same. exact (transport_reduced_type wfΣ hInj hc red). }
+  assert (hc' : ∥ typing Σ Γ c (tInd p.(proj_ind) u args) ∥).
+  { rw -same.
+    exact (transport_reduced_type wfΣ hInj (map_squash fst hpf)
+      (map_squash fst e)). }
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [hu|invalid]; [|exact None].
   destruct (Nat.eq_dec #|args| md.(ind_npars)) as [length|invalid]; [|exact None].
   pose (P := subst_instance u md.(ind_params)).
-  assert (hwP : wf_local Σ (Γ ,,, List.rev (List.rev P))).
-  { rw List.rev_involutive. exact (inductive_parameters_wf wfΣ hwΓ (proj1 (proj1 hd)) hu). }
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [headSort headTyped].
-  pose (certificates := argument_certificates (typed_inductive_arguments wfΣ (proj1 (proj1 hd)) headTyped)).
+  assert (hwP : ∥ wf_local Σ (Γ ,,, List.rev (List.rev P)) ∥).
+  { sq. rw List.rev_involutive.
+    exact (inductive_parameters_wf wfΣ hwΓ (proj1 (proj1 hd)) hu). }
+  assert (hargs : ∥ ctx_inst (typing Σ) Γ args
+    (List.rev (ind_telescope md id u)) ∥).
+  { sq. destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [headSort headTyped].
+    exact (typed_inductive_arguments wfΣ (proj1 (proj1 hd)) headTyped). }
+  destruct (argument_certificates wfΣ hargs) as [certificates|]; [|exact None].
   destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
     #|P| Γ hwΓ (List.rev P) hwP args certificates) as [typedPars|]; [|exact None].
   refine (Some (existT _ (tProj p u args pd.(proj_sort)@[u] c)
-    (existT _ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) (_, _)))).
-  - exact (declared_projection_typing (wfΣ := wfΣ) hd hc' length typedPars).
+    (existT _ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) _))).
+  destruct hpf as [[hc readc]]. destruct hc' as [hc'0]. destruct wfΣ as [wfΣ'].
+  destruct typedPars as [typedPars0]. apply sq. split.
+  - exact (declared_projection_typing (wfΣ := wfΣ') hd hc'0 length typedPars0).
   - now apply adapt_proj.
 Defined.
 End ProjectionSearch.
 
 Section CompoundSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
-Context (infer : forall Γ, wf_local Σ Γ -> forall raw,
+Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
-Context (validate : forall Γ, wf_local Σ Γ -> forall t,
+Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation contexts :=
   (validate_context wfΣ hInj hNorm hApp normalize conversion_budget head_fuel validate).
 
-Definition certify_adaptation Γ (hwΓ : wf_local Σ Γ) raw t
-    (readback : template_adaptation raw (trans t)) : option (inferred_term (Σ := Σ) Γ raw).
+Definition certify_adaptation Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw t
+    (readback : template_adaptation raw (trans t)) :
+    option (inferred_term (Σ := Σ) Γ raw).
 Proof.
   destruct (validate Γ hwΓ t) as [[A ht]|]; [|exact None].
-  exact (Some (existT _ t (existT _ A (ht, readback)))).
+  exact (Some (existT _ t (existT _ A
+    (map_squash (fun h => (h, readback)) ht)))).
 Defined.
 
-Fixpoint recover_terms Γ (hwΓ : wf_local Σ Γ) raws :
-    option ({ts : list term & All2 template_adaptation raws (map trans ts)}).
+Fixpoint recover_terms Γ (hwΓ : ∥ wf_local Σ Γ ∥) raws :
+    option ({ts : list term & ∥ All2 template_adaptation raws (map trans ts) ∥}).
 Proof.
   destruct raws as [|raw raws].
-  - exact (Some (existT _ [] All2_nil)).
-  - destruct (infer Γ hwΓ raw) as [[t [A [ht readback]]]|]; [|exact None].
+  - exact (Some (existT _ [] (sq All2_nil))).
+  - destruct (infer Γ hwΓ raw) as [[t [A hpf]]|]; [|exact None].
     destruct (recover_terms Γ hwΓ raws) as [[ts tail]|]; [|exact None].
-    exact (Some (existT _ (t :: ts) (All2_cons readback tail))).
+    refine (Some (existT _ (t :: ts) _)).
+    destruct hpf as [[ht readback]]. destruct tail as [tail0].
+    exact (sq (All2_cons readback tail0)).
 Defined.
 
-Fixpoint recover_branches Γ (hwΓ : wf_local Σ Γ) (ci : inductive) (md : mutual_inductive_body) (p : predicate term)
+Fixpoint recover_branches Γ (hwΓ : ∥ wf_local Σ Γ ∥) (ci : inductive)
+    (md : mutual_inductive_body) (p : predicate term)
     (cds : list constructor_body) (raws : list (Ast.branch Ast.term)) {struct cds} :
     option ({brs : list (branch term) &
-      All2 (fun b b' => (Ast.bcontext b = Ast.bcontext b') *
+      ∥ All2 (fun b b' => (Ast.bcontext b = Ast.bcontext b') *
         template_adaptation (Ast.bbody b) (Ast.bbody b')) raws
-        (map (fun b => {| Ast.bcontext := map decl_name b.(bcontext); Ast.bbody := trans b.(bbody) |}) brs)}).
+        (map (fun b => {| Ast.bcontext := map decl_name b.(bcontext); Ast.bbody := trans b.(bbody) |}) brs) ∥}).
 Proof.
   destruct cds as [|cd cds].
-  - destruct raws; [|exact None]. exact (Some (existT _ [] All2_nil)).
+  - destruct raws; [|exact None]. exact (Some (existT _ [] (sq All2_nil))).
   - destruct raws as [|raw raws]; [exact None|].
     pose (cache := map2 set_binder_name raw.(Ast.bcontext) (cstr_branch_context ci md cd)).
     destruct (Classes.eq_dec raw.(Ast.bcontext) (map decl_name cache)) as [names|invalid]; [|exact None].
     pose (Δ := case_branch_context ci md p (map decl_name cache) cd).
     destruct (contexts Γ hwΓ Δ) as [hwΔ|]; [|exact None].
-    destruct (infer (Γ ,,, Δ) hwΔ raw.(Ast.bbody)) as [[body [A [ht readback]]]|]; [|exact None].
+    destruct (infer (Γ ,,, Δ) hwΔ raw.(Ast.bbody)) as [[body [A hpf]]|]; [|exact None].
     destruct (recover_branches Γ hwΓ ci md p cds raws) as [[brs tail]|]; [|exact None].
     refine (Some (existT _ ({| bcontext := cache; bbody := body |} :: brs) _)).
-    constructor; [exact (names, readback)|exact tail].
+    destruct hpf as [[ht readback]]. destruct tail as [tail0].
+    apply sq. constructor; [exact (names, readback)|exact tail0].
 Defined.
 
-Fixpoint recover_typed_branches Γ (hwΓ : wf_local Σ Γ) (ci : case_info)
+Fixpoint recover_typed_branches Γ (hwΓ : ∥ wf_local Σ Γ ∥) (ci : case_info)
     (md : mutual_inductive_body) (id : one_inductive_body) (p : predicate term)
     ptm i (cds : list constructor_body) (raws : list (Ast.branch Ast.term))
-    (context_certificates : All (constructor_context_certificate (Σ := Σ) Γ ci.(ci_ind) md p) cds)
+    (context_certificates : All (fun cd =>
+      ∥ constructor_context_certificate (Σ := Σ) Γ ci.(ci_ind) md p cd ∥) cds)
     (sort_branches : branch_type_checker (Σ := Σ) Γ ci.(ci_ind) md id p ptm)
     {struct cds} :
     option ({brs : list (branch term) &
-      All2 (fun b b' => (Ast.bcontext b = Ast.bcontext b') *
+      ∥ All2 (fun b b' => (Ast.bcontext b = Ast.bcontext b') *
         template_adaptation (Ast.bbody b) (Ast.bbody b')) raws
         (map (fun b => {| Ast.bcontext := map decl_name b.(bcontext); Ast.bbody := trans b.(bbody) |}) brs) *
-      All2i (metadata_branch_condition (Σ := Σ) Γ ci p p.(psort) md id ptm) i cds brs}).
+      All2i (metadata_branch_condition (Σ := Σ) Γ ci p p.(psort) md id ptm) i cds brs ∥}).
 Proof.
   destruct cds as [|cd cds].
-  - destruct raws; [|exact None]. refine (Some (existT _ [] (_, _))); constructor.
+  - destruct raws; [|exact None]. refine (Some (existT _ [] _)).
+    apply sq. split; constructor.
   - destruct raws as [|raw raws]; [exact None|].
     destruct (split_case_certificates cd cds context_certificates) as [context_rule rest_rules].
     pose (cache := map2 set_binder_name raw.(Ast.bcontext) (cstr_branch_context ci.(ci_ind) md cd)).
@@ -1311,42 +1701,55 @@ Proof.
     destruct (context_names_dec cache (cstr_branch_context ci.(ci_ind) md cd)) as [cached|invalid]; [|exact None].
     pose (br := {| bcontext := cache; bbody := tRel 0 |}).
     pose (cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd).
-    pose proof (hwΔ := context_rule br cached).
+    pose proof (hwΔ := map_squash
+      (fun c : constructor_context_certificate (Σ := Σ) Γ ci.(ci_ind) md p cd =>
+        c br cached) context_rule).
     destruct (sort_branches i cd br cached hwΔ) as [hT|]; [|exact None].
-    destruct (infer (Γ ,,, cbty.1) hwΔ raw.(Ast.bbody)) as [[body [A [ht readback]]]|]; [|exact None].
+    destruct (infer (Γ ,,, cbty.1) hwΔ raw.(Ast.bbody)) as [[body [A hpf]]|]; [|exact None].
     destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-      hT (existT _ A ht)) as [hb|]; [|exact None].
+      hT (existT _ A (map_squash fst hpf))) as [hb|]; [|exact None].
     destruct (recover_typed_branches Γ hwΓ ci md id p ptm (S i) cds raws rest_rules sort_branches)
-      as [[brs [tail typed]]|]; [|exact None].
-    refine (Some (existT _ ({| bcontext := cache; bbody := body |} :: brs) (_, _))).
-    + constructor; [exact (names, readback)|exact tail].
-    + constructor; [exact (cached, (hwΔ, (hb, hT)))|exact typed].
+      as [[brs tail]|]; [|exact None].
+    refine (Some (existT _ ({| bcontext := cache; bbody := body |} :: brs) _)).
+    destruct hpf as [[ht readback]]. destruct tail as [[tail0 typed]].
+    destruct hwΔ as [hwΔ0]. destruct hT as [hT0]. destruct hb as [hb0].
+    apply sq. split.
+    + constructor; [exact (names, readback)|exact tail0].
+    + constructor; [exact (cached, (hwΔ0, (hb0, hT0)))|exact typed].
 Defined.
 
-Definition infer_case Γ (hwΓ : wf_local Σ Γ) ci (rawp : Ast.predicate Ast.term) rawc rawbrs :
+Definition infer_case Γ (hwΓ : ∥ wf_local Σ Γ ∥) ci (rawp : Ast.predicate Ast.term) rawc rawbrs :
     option (inferred_term (Σ := Σ) Γ (Ast.tCase ci rawp rawc rawbrs)).
 Proof.
   refine (from_some (lookup_inductive Σ ci.(ci_ind)) _). intros [md id] lookup.
   assert (hd : declared_inductive Σ ci.(ci_ind) md id).
   { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
-  destruct (infer Γ hwΓ rawc) as [[c [I [hc readc]]]|]; [|exact None].
-  destruct (certified_type_head wfΣ normalize head_fuel hc) as [head red].
-  refine (match head as head0 return whred Σ Γ I head0 ->
+  destruct (infer Γ hwΓ rawc) as [[c [I hpf]]|]; [|exact None].
+  destruct (expose_type_head wfΣ hInj normalize head_fuel Γ I
+    (is_type_of_typing wfΣ (map_squash fst hpf))) as [[head exposed]|];
+    [|exact None].
+  refine (match head as head0 return ∥ whred Σ Γ I head0 * whnf Σ Γ head0 ∥ ->
     option (inferred_term (Σ := Σ) Γ (Ast.tCase ci rawp rawc rawbrs)) with
-  | tInd ind u args => fun red => _
-  | _ => fun _ => None end red).
+  | tInd ind u args => fun e => _
+  | _ => fun _ => None end exposed).
   destruct (Classes.eq_dec ind ci.(ci_ind)) as [same|different]; [|exact None].
   subst ind.
-  pose proof (headtyped := transport_reduced_type wfΣ hInj hc red).
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) headtyped) as [heads headsorted].
-  pose (headarguments := argument_certificates (typed_inductive_arguments wfΣ hd headsorted)).
+  pose proof (headtyped := transport_reduced_type wfΣ hInj (map_squash fst hpf)
+    (map_squash fst e)).
+  assert (headargs : ∥ ctx_inst (typing Σ) Γ args
+    (List.rev (ind_telescope md id u)) ∥).
+  { sq. destruct (annotated_typing_boundary (wfΣ := wfΣ) headtyped) as [heads headsorted].
+    exact (typed_inductive_arguments wfΣ hd headsorted). }
+  destruct (argument_certificates wfΣ headargs) as [headarguments|]; [|exact None].
   destruct (instance_dec (Σ := Σ) md.(ind_universes) rawp.(Ast.puinst)) as [hu|invalid]; [|exact None].
   pose (partel := subst_instance rawp.(Ast.puinst) md.(ind_params)).
-  assert (hwPars : wf_local Σ (Γ ,,, List.rev (List.rev partel))).
-  { rw List.rev_involutive. exact (inductive_parameters_wf wfΣ hwΓ hd hu). }
+  assert (hwPars : ∥ wf_local Σ (Γ ,,, List.rev (List.rev partel)) ∥).
+  { sq. rw List.rev_involutive. exact (inductive_parameters_wf wfΣ hwΓ hd hu). }
   destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
     #|partel| Γ hwΓ (List.rev partel) hwPars rawp.(Ast.pparams))
-    as [[params [typedParams readparams]]|]; [|exact None].
+    as [[params hparams]|]; [|exact None].
+  pose proof (typedParams := map_squash fst hparams).
+  pose proof (readparams := map_squash snd hparams).
   pose (cache := map2 set_binder_name rawp.(Ast.pcontext) (ind_predicate_context ci.(ci_ind) md id)).
   destruct (Classes.eq_dec rawp.(Ast.pcontext) (map decl_name cache)) as [names|invalid]; [|exact None].
   destruct (context_names_dec cache (ind_predicate_context ci.(ci_ind) md id)) as [cached|invalid]; [|exact None].
@@ -1355,41 +1758,58 @@ Proof.
     Γ hwΓ ci.(ci_ind) md id rawp.(Ast.puinst) params cache hd hu typedParams cached)
     as [hwΔ|]; [|exact None].
   destruct (infer (Γ ,,, Δ) hwΔ rawp.(Ast.preturn)) as [inferredret|]; [|exact None].
-  destruct (expose_sort wfΣ hInj normalize head_fuel inferredret) as [[ret [ps [hret readret]]]|]; [|exact None].
+  destruct (expose_sort wfΣ hInj normalize head_fuel inferredret)
+    as [[ret [ps hpret]]|]; [|exact None].
+  pose proof (hret := map_squash fst hpret).
+  pose proof (readret := map_squash snd hpret).
   pose (p := {| puinst := rawp.(Ast.puinst); pparams := params; pcontext := cache;
     preturn := ret; psort := ps; pindices := List.skipn ci.(ci_npar) args |}).
   destruct (check_case_shape (Σ := Σ) ci p md id) as [shape|]; [|exact None].
   pose (tel := ind_telescope md id p.(puinst)).
-  assert (hwTel : wf_local Σ (Γ ,,, List.rev (List.rev tel))).
-  { rw List.rev_involutive. exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd
-      (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)).1. }
+  assert (hwTel : ∥ wf_local Σ (Γ ,,, List.rev (List.rev tel)) ∥).
+  { rw List.rev_involutive. destruct hwΓ as [hwΓ0].
+    exact (map_squash (fun w => (conv_boundary_ind_telescope (wfΣ := w) hwΓ0 hd
+      (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)).1) wfΣ). }
+  destruct (argument_certificates wfΣ typedParams) as [params_cert|]; [|exact None].
   pose (certificates := All_app_inv (metadata_result (Σ := Σ) Γ) params
-    (List.skipn ci.(ci_npar) args) (argument_certificates typedParams) (All_skipn headarguments)).
+    (List.skipn ci.(ci_npar) args) params_cert (All_skipn headarguments)).
   destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
     #|tel| Γ hwΓ (List.rev tel) hwTel (p.(pparams) ++ p.(pindices)) certificates)
     as [typedArgs|]; [|exact None].
-  assert (hInd : typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
-    (tSort id.(ind_sort)@[p.(puinst)])).
-  { eapply type_Ind; [exact hwΓ|exact hd|exact
+  assert (hInd : ∥ typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
+    (tSort id.(ind_sort)@[p.(puinst)]) ∥).
+  { sq. eapply type_Ind; [exact hwΓ|exact hd|exact
       (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)|exact typedArgs]. }
   destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-    hInd (existT _ I hc)) as [checkedc|]; [|exact None].
+    hInd (existT _ I (map_squash fst hpf))) as [checkedc|]; [|exact None].
   pose (predctx := case_predicate_context ci.(ci_ind) md id p).
+  assert (context_certs : ∥ All (constructor_context_certificate (Σ := Σ) Γ
+    ci.(ci_ind) md p) id.(ind_ctors) ∥).
+  { sq. exact (recovered_constructor_context_certificates wfΣ (p := p) hwΓ hd hu typedParams). }
   destruct (recover_typed_branches Γ hwΓ ci md id p (case_motive predctx p) 0
-    id.(ind_ctors) rawbrs (recovered_constructor_context_certificates wfΣ (p := p) hwΓ hd hu typedParams)
+    id.(ind_ctors) rawbrs (distribute_squash id.(ind_ctors) context_certs)
     (declared_branch_type_checker wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
       Γ hwΓ ci.(ci_ind) md id p typedParams hu hret))
-    as [[brs [readbrs typedBrs]]|]; [|exact None].
+    as [[brs hbrs]|]; [|exact None].
   destruct (decide_reflected (wf_branchesP id brs)) as [wfBrs|invalid]; [|exact None].
+  refine (Some (existT _ (tCase ci p c brs)
+    (existT _ (case_type predctx p p.(pindices) c) _))).
+  destruct wfΣ as [wfΣ']. destruct hwΓ as [hwΓ0]. destruct hpf as [[hc readc]].
+  destruct hret as [hret0]. destruct readret as [readret0].
+  destruct readparams as [readparams0]. destruct checkedc as [checkedc0].
+  destruct typedArgs as [typedArgs0]. destruct hbrs as [[readbrs typedBrs]].
+  destruct hwΔ as [hwΔ0]. destruct typedParams as [typedParams0].
+  destruct hInd as [hInd0].
   assert (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort)
     md id p.(pindices) predctx).
   { destruct shape. constructor; assumption. }
-  refine (Some (existT _ (tCase ci p c brs) (existT _ (case_type predctx p p.(pindices) c) (_, _)))).
-  - refine (type_Case Σ Γ ci p c brs p.(pindices) p.(psort) md id hd _ checkedc side _ _).
-    + exact hret.
+  apply sq. split.
+  - refine (type_Case Σ Γ ci p c brs p.(pindices) p.(psort) md id hd _ checkedc0 side _ _).
+    + exact hret0.
     + now constructor.
-    + exact (case_type_sorting (wfΣ := wfΣ) (p := p) hd hret side checkedc).
-  - apply adapt_case; [reflexivity|exact names|exact readparams|exact readret|exact readc|exact readbrs].
+    + exact (case_type_sorting (wfΣ := wfΣ') (p := p) hd hret0 side checkedc0).
+  - apply adapt_case;
+      [reflexivity|exact names|exact readparams0|exact readret0|exact readc|exact readbrs].
 Defined.
 
 Definition definition_readback (d : TemplateBasicAst.def Ast.term) (d' : TemplateBasicAst.def Ast.term) :=
@@ -1406,68 +1826,101 @@ Definition definition_type_readback (raw : TemplateBasicAst.def Ast.term) (d : d
   ((TemplateBasicAst.rarg raw = d.(rarg)) *
     template_adaptation (TemplateBasicAst.dtype raw) (trans d.(dtype))).
 
-Fixpoint recover_definition_types Γ (hwΓ : wf_local Σ Γ) raws :
-    option ({ds : mfixpoint & All2 definition_type_readback raws ds *
-      All (on_def_type (lift_typing1 (typing Σ)) Γ) ds}).
+Fixpoint recover_definition_types Γ (hwΓ : ∥ wf_local Σ Γ ∥) raws :
+    option ({ds : mfixpoint & ∥ All2 definition_type_readback raws ds *
+      All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥}).
 Proof.
   destruct raws as [|raw raws].
-  - refine (Some (existT _ [] (_, _))); constructor.
+  - refine (Some (existT _ [] _)). apply sq. split; constructor.
   - destruct (infer Γ hwΓ raw.(TemplateBasicAst.dtype)) as [inferred|]; [|exact None].
-    destruct (expose_sort wfΣ hInj normalize head_fuel inferred) as [[A [s [hA readA]]]|]; [|exact None].
+    destruct (expose_sort wfΣ hInj normalize head_fuel inferred)
+      as [[A [s hpA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort s) raw.(TemplateBasicAst.dname).(binder_relevance))
       as [rel|invalid]; [|exact None].
-    destruct (recover_definition_types Γ hwΓ raws) as [[ds [tail typed]]|]; [|exact None].
+    destruct (recover_definition_types Γ hwΓ raws) as [[ds tail]|]; [|exact None].
     refine (Some (existT _ ({| dname := raw.(TemplateBasicAst.dname); dtype := A;
-      dsort := s; dbody := tRel 0; rarg := raw.(TemplateBasicAst.rarg) |} :: ds) (_, _))).
-    + constructor; [exact (eq_refl, (eq_refl, readA))|exact tail].
+      dsort := s; dbody := tRel 0; rarg := raw.(TemplateBasicAst.rarg) |} :: ds) _)).
+    destruct hpA as [[hA readA]]. destruct tail as [[tail0 typed]].
+    apply sq. split.
+    + constructor; [exact (eq_refl, (eq_refl, readA))|exact tail0].
     + constructor; [exact (recovered_assumption hA rel)|exact typed].
 Defined.
 
-Fixpoint recover_definition_bodies Γ (hwΓ : wf_local Σ Γ) Ξ (hwΞ : wf_local Σ (Γ ,,, Ξ))
-    raws ds (types : All2 definition_type_readback raws ds)
-    (typed : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds) {struct types} :
-    option ({out : mfixpoint & All2 definition_readback raws (map translate_definition out) *
+(** The recursion is on the DECLARATIONS, which are data: the pairing
+    certificate is a proposition now and cannot be recursed on. *)
+Fixpoint recover_definition_bodies Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
+    (hwΞ : ∥ wf_local Σ (Γ ,,, Ξ) ∥)
+    raws ds (types : ∥ All2 definition_type_readback raws ds ∥)
+    (typed : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥) {struct ds} :
+    option ({out : mfixpoint & ∥ All2 definition_readback raws (map translate_definition out) *
       (All2 recursive_signature ds out *
         (All (on_def_type (lift_typing1 (typing Σ)) Γ) out *
-         All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) out))}).
+         All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) out)) ∥}).
 Proof.
-  destruct types as [|raw d raws ds [names [arguments readA]] tail].
-  - refine (Some (existT _ [] (_, (_, (_, _))))); constructor.
-  - destruct (recursive_types_split d ds typed) as [typedHead typedTail].
-    pose (hA := recursive_lifted_type wfΣ hwΞ typedHead).
-    destruct (infer (Γ ,,, Ξ) hwΞ raw.(TemplateBasicAst.dbody)) as [[body [A [ht readbody]]]|]; [|exact None].
+  destruct ds as [|d ds].
+  - destruct raws as [|raw raws]; [|exact None].
+    refine (Some (existT _ [] _)). apply sq. split; [constructor|].
+    split; [constructor|]. split; constructor.
+  - destruct raws as [|raw raws]; [exact None|].
+    pose proof (headtype := map_squash all2_hd types).
+    pose proof (tailtypes := map_squash all2_tl types).
+    pose proof (typedHead := map_squash (fun h => (recursive_types_split d ds h).1) typed).
+    pose proof (typedTail := map_squash (fun h => (recursive_types_split d ds h).2) typed).
+    assert (hA : ∥ typing Σ (Γ ,,, Ξ) (lift0 #|Ξ| d.(dtype)) (tSort d.(dsort)) ∥).
+    { sq. exact (recursive_lifted_type wfΣ hwΞ typedHead). }
+    destruct (infer (Γ ,,, Ξ) hwΞ raw.(TemplateBasicAst.dbody))
+      as [[body [A hpb]]|]; [|exact None].
     destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-      hA (existT _ A ht)) as [hb|]; [|exact None].
-    destruct (recover_definition_bodies Γ hwΓ Ξ hwΞ raws ds tail typedTail)
-      as [[out [readout [same [outTypes outBodies]]]]|]; [|exact None].
+      hA (existT _ A (map_squash fst hpb))) as [hb|]; [|exact None].
+    destruct (recover_definition_bodies Γ hwΓ Ξ hwΞ raws ds tailtypes typedTail)
+      as [[out hout]|]; [|exact None].
     refine (Some (existT _ ({| dname := d.(dname); dtype := d.(dtype); dsort := d.(dsort);
-      dbody := body; rarg := d.(rarg) |} :: out) (_, (_, (_, _))))).
+      dbody := body; rarg := d.(rarg) |} :: out) _)).
+    destruct hout as [[readout [same [outTypes outBodies]]]].
+    destruct headtype as [[names [arguments readA]]]. destruct hpb as [[ht readbody]].
+    destruct typedHead as [typedHead0]. destruct hA as [hA0]. destruct hb as [hb0].
+    apply sq. split.
     + constructor; [exact (names, (arguments, (readA, readbody)))|exact readout].
-    + constructor; [repeat split; reflexivity|exact same].
-    + constructor; [exact typedHead|exact outTypes].
-    + constructor; [exact (recovered_body hA (recursive_declaration_relevance typedHead) hb)|exact outBodies].
+    + split.
+      * constructor; [repeat split; reflexivity|exact same].
+      * split.
+        -- constructor; [exact typedHead0|exact outTypes].
+        -- constructor;
+             [exact (recovered_body hA0 (recursive_declaration_relevance typedHead0) hb0)
+             |exact outBodies].
 Defined.
 
 Definition infer_recursive (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-    Γ (hwΓ : wf_local Σ Γ) kind raws n :
+    Γ (hwΓ : ∥ wf_local Σ Γ ∥) kind raws n :
     option (inferred_term (Σ := Σ) Γ
       (match kind with Fix => Ast.tFix raws n | CoFix => Ast.tCoFix raws n end)).
 Proof.
-  destruct (recover_definition_types Γ hwΓ raws) as [[ds [types typed]]|]; [|exact None].
-  pose (hwΞ := recursive_context_certificate wfΣ Γ ds typed hwΓ).
+  destruct (recover_definition_types Γ hwΓ raws) as [[ds hds]|]; [|exact None].
+  pose proof (types := map_squash fst hds).
+  pose proof (typed := map_squash snd hds).
+  assert (hwΞ : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥).
+  { sq. exact (recursive_context_certificate wfΣ Γ ds typed hwΓ). }
   destruct (recover_definition_bodies Γ hwΓ (fix_context ds) hwΞ raws ds types typed)
-    as [[out [readback [same [outTypes outBodies]]]]|]; [|exact None].
-  assert (bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context out) Γ) out).
-  { now rw -(recursive_signature_context ds out same). }
+    as [[out hout]|]; [|exact None].
   destruct (guard_decision kind Γ out) as [guarded|invalid]; [|exact None].
   refine (from_some (nth_error out n) _). intros d lookup.
   destruct kind.
   - refine (when_verified (wf_fixpoint Σ out) _). intro valid.
-    refine (Some (existT _ (tFix out n) (existT _ d.(dtype) (_, _)))).
+    refine (Some (existT _ (tFix out n) (existT _ d.(dtype) _))).
+    destruct hout as [[readback [same [outTypes outBodies]]]].
+    destruct hwΓ as [hwΓ0].
+    assert (bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context out) Γ) out).
+    { now rw -(recursive_signature_context ds out same). }
+    apply sq. split.
     + now eapply type_Fix.
     + now apply adapt_fix.
   - refine (when_verified (wf_cofixpoint Σ out) _). intro valid.
-    refine (Some (existT _ (tCoFix out n) (existT _ d.(dtype) (_, _)))).
+    refine (Some (existT _ (tCoFix out n) (existT _ d.(dtype) _))).
+    destruct hout as [[readback [same [outTypes outBodies]]]].
+    destruct hwΓ as [hwΓ0].
+    assert (bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context out) Γ) out).
+    { now rw -(recursive_signature_context ds out same). }
+    apply sq. split.
     + now eapply type_CoFix.
     + now apply adapt_cofix.
 Defined.
@@ -1475,15 +1928,16 @@ End CompoundSearch.
 
 Section TemplateSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Local Abbreviation E := (expose_sort wfΣ hInj normalize head_fuel).
 Local Abbreviation C := (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel).
 
-Fixpoint infer_template (fuel : nat) Γ (hwΓ : wf_local Σ Γ) raw {struct fuel} :
+Fixpoint infer_template (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw {struct fuel} :
     option (inferred_term (Σ := Σ) Γ raw).
 Proof.
   destruct fuel as [|fuel]; [exact None|].
@@ -1505,56 +1959,62 @@ Proof.
   | Ast.tCoFix ds n => _
   | _ => None end).
   - refine (from_some (nth_error Γ n) _). intros d lookup.
-    refine (Some (existT _ (tRel n) (existT _ (lift0 (S n) d.(decl_type)) (_, adapt_refl _)))).
-    now eapply type_Rel.
+    refine (Some (existT _ (tRel n) (existT _ (lift0 (S n) d.(decl_type)) _))).
+    sq. split; [now eapply type_Rel|apply adapt_refl].
   - destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [valid|invalid]; [|exact None].
-    refine (Some (existT _ (tSort s) (existT _ (tSort (Sort.super s)) (_, adapt_refl _)))).
-    now apply type_Sort.
+    refine (Some (existT _ (tSort s) (existT _ (tSort (Sort.super s)) _))).
+    sq. split; [now apply type_Sort|apply adapt_refl].
   - destruct (I Γ hwΓ rawA) as [inferredA|]; [|exact None].
-    destruct (E inferredA) as [[A [sA [hA readA]]]|]; [|exact None].
+    destruct (E inferredA) as [[A [sA hpA]]|]; [|exact None].
     destruct (I Γ hwΓ rawt) as [inferredt|]; [|exact None].
-    destruct (C hA inferredt) as [[t [ht readt]]|]; [|exact None].
-    refine (Some (existT _ t (existT _ A (ht, _)))). now apply adapt_cast.
+    destruct (C (map_squash fst hpA) inferredt) as [[t hpt]|]; [|exact None].
+    refine (Some (existT _ t (existT _ A _))).
+    destruct hpt as [[ht readt]]. apply sq.
+    split; [exact ht|now apply adapt_cast].
   - destruct (I Γ hwΓ rawA) as [inferredA|]; [|exact None].
-    destruct (E inferredA) as [[A [sA [hA readA]]]|]; [|exact None].
+    destruct (E inferredA) as [[A [sA hpA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)) as [rel|invalid]; [|exact None].
-    pose proof (hdecl := recovered_assumption hA rel).
-    pose proof (hw' := localenv_cons_abs hwΓ hdecl).
+    pose proof (hw' := cons_abs_sq wfΣ hwΓ (map_squash fst hpA) rel).
     destruct (I (Γ ,, vass na sA A) hw' rawB) as [inferredB|]; [|exact None].
-    destruct (E inferredB) as [[B [sB [hB readB]]]|]; [|exact None].
+    destruct (E inferredB) as [[B [sB hpB]]|]; [|exact None].
     refine (Some (existT _ (tProd na sA sB A B)
-      (existT _ (tSort (Sort.sort_of_product sA sB)) (_, _)))).
-    + now apply type_Prod.
+      (existT _ (tSort (Sort.sort_of_product sA sB)) _))).
+    destruct hpA as [[hA readA]]. destruct hpB as [[hB readB]]. apply sq. split.
+    + pose proof (hdecl := recovered_assumption hA rel). now apply type_Prod.
     + now apply adapt_prod.
   - destruct (I Γ hwΓ rawA) as [inferredA|]; [|exact None].
-    destruct (E inferredA) as [[A [sA [hA readA]]]|]; [|exact None].
+    destruct (E inferredA) as [[A [sA hpA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sA) na.(binder_relevance)) as [rel|invalid]; [|exact None].
-    pose proof (hdecl := recovered_assumption hA rel).
-    pose proof (hw' := localenv_cons_abs hwΓ hdecl).
-    destruct (I (Γ ,, vass na sA A) hw' rawb) as [[b [B [hb readb]]]|]; [|exact None].
-    destruct (computed_assigned_sort wfΣ hInj normalize head_fuel hb) as [[sB hB]|]; [|exact None].
-    refine (Some (existT _ (tLambda na sA sB A B b) (existT _ (tProd na sA sB A B) (_, _)))).
-    + now apply type_Lambda.
+    pose proof (hw' := cons_abs_sq wfΣ hwΓ (map_squash fst hpA) rel).
+    destruct (I (Γ ,, vass na sA A) hw' rawb) as [[b [B hpb]]|]; [|exact None].
+    destruct (computed_assigned_sort wfΣ hInj normalize head_fuel (map_squash fst hpb))
+      as [[sB hB]|]; [|exact None].
+    refine (Some (existT _ (tLambda na sA sB A B b) (existT _ (tProd na sA sB A B) _))).
+    destruct hpA as [[hA readA]]. destruct hpb as [[hb readb]]. destruct hB as [hB0].
+    apply sq. split.
+    + pose proof (hdecl := recovered_assumption hA rel). now apply type_Lambda.
     + now apply adapt_lambda.
   - destruct (I Γ hwΓ rawA) as [inferredA|]; [|exact None].
-    destruct (E inferredA) as [[A [sd [hA readA]]]|]; [|exact None].
+    destruct (E inferredA) as [[A [sd hpA]]|]; [|exact None].
     destruct (Classes.eq_dec (relevance_of_sort sd) na.(binder_relevance)) as [rel|invalid]; [|exact None].
     destruct (I Γ hwΓ rawb) as [inferredb|]; [|exact None].
-    destruct (C hA inferredb) as [[b [hb readb]]|]; [|exact None].
-    pose proof (hdecl := recovered_definition hA rel hb).
-    pose proof (hw' := localenv_cons_def hwΓ hdecl).
-    destruct (I (Γ ,, vdef na sd b A) hw' rawbody) as [[body [B [hbody readbody]]]|]; [|exact None].
-    destruct (computed_assigned_sort wfΣ hInj normalize head_fuel hbody) as [[sB hB]|]; [|exact None].
-    refine (Some (existT _ (tLetIn na sd b A body B) (existT _ (subst0 [b] B) (_, _)))).
-    + now eapply type_LetIn.
+    destruct (C (map_squash fst hpA) inferredb) as [[b hpb]|]; [|exact None].
+    pose proof (hw' := cons_def_sq wfΣ hwΓ (map_squash fst hpA) rel (map_squash fst hpb)).
+    destruct (I (Γ ,, vdef na sd b A) hw' rawbody) as [[body [B hpbody]]|]; [|exact None].
+    destruct (computed_assigned_sort wfΣ hInj normalize head_fuel (map_squash fst hpbody))
+      as [[sB hB]|]; [|exact None].
+    refine (Some (existT _ (tLetIn na sd b A body B) (existT _ (subst0 [b] B) _))).
+    destruct hpA as [[hA readA]]. destruct hpb as [[hb readb]].
+    destruct hpbody as [[hbody readbody]]. destruct hB as [hB0]. apply sq. split.
+    + pose proof (hdecl := recovered_definition hA rel hb). now eapply type_LetIn.
     + now apply adapt_let.
   - exact (infer_application wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I Γ hwΓ rawf rawargs).
   - refine (from_some (lookup_constant Σ c) _). intros decl lookup.
     assert (hd : declared_constant Σ c decl).
     { apply declared_constant_from_gen. now apply lookup_constant_declared_gen. }
     destruct (instance_dec (Σ := Σ) decl.(cst_universes) u) as [hu|invalid]; [|exact None].
-    refine (Some (existT _ (tConst c u) (existT _ decl.(cst_type)@[u] (_, adapt_refl _)))).
-    now eapply type_Const.
+    refine (Some (existT _ (tConst c u) (existT _ decl.(cst_type)@[u] _))).
+    sq. split; [now eapply type_Const|apply adapt_refl].
   - destruct (infer_saturated_application wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
       I Γ hwΓ (Ast.tInd ind u) []) as [saturated|].
     + exact (Some saturated).
@@ -1572,15 +2032,17 @@ End TemplateSearch.
 
 Section SearchInterface.
 Context {cf : checker_flags} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** Fuel bounds annotation search and metadata validation. [None] is an
     unsuccessful search; it is not a certificate of untypability. *)
-Definition check_template fuel {Γ} (hwΓ : wf_local Σ Γ) raw {A s}
-    (expected : typing Σ Γ A (tSort s)) : option (checked_term (Σ := Σ) Γ raw A) :=
+Definition check_template fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) raw {A s}
+    (expected : ∥ typing Σ Γ A (tSort s) ∥) :
+    option (checked_term (Σ := Σ) Γ raw A) :=
   match infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guard_decision fuel Γ hwΓ raw with
   | Some inferred => check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel expected inferred
   | None => None
@@ -1589,23 +2051,25 @@ Definition check_template fuel {Γ} (hwΓ : wf_local Σ Γ) raw {A s}
 Definition inferred_annotations {Γ raw} (result : inferred_term (Σ := Σ) Γ raw) : term := result.π1.
 Definition inferred_annotations_type {Γ raw} (result : inferred_term (Σ := Σ) Γ raw) : term := result.π2.π1.
 
-Theorem inference_search_sound fuel Γ (hwΓ : wf_local Σ Γ) raw result :
+Theorem inference_search_sound fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw result :
     infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guard_decision fuel Γ hwΓ raw = Some result ->
-    typing Σ Γ (inferred_annotations result) (inferred_annotations_type result) *
-    template_adaptation raw (trans (inferred_annotations result)).
+    ∥ typing Σ Γ (inferred_annotations result) (inferred_annotations_type result) *
+    template_adaptation raw (trans (inferred_annotations result)) ∥.
 Proof. intros _. exact result.π2.π2. Qed.
 
-Theorem checking_search_sound fuel Γ (hwΓ : wf_local Σ Γ) raw A s
-    (expected : typing Σ Γ A (tSort s)) result :
+Theorem checking_search_sound fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw A s
+    (expected : ∥ typing Σ Γ A (tSort s) ∥) result :
     check_template fuel hwΓ raw expected = Some result ->
-    typing Σ Γ result.π1 A * template_adaptation raw (trans result.π1).
+    ∥ typing Σ Γ result.π1 A * template_adaptation raw (trans result.π1) ∥.
 Proof. intros _. exact result.π2. Qed.
 
-Definition search_for_conversion (fuel : nat) Γ (hwΓ : wf_local Σ Γ) raw A s
-    (expected : typing Σ Γ A (tSort s)) :
-    option ({adapted : Ast.term & template_adaptation raw adapted * typed_translation (Σ := Σ) Γ A adapted}).
+Definition search_for_conversion (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw A s
+    (expected : ∥ typing Σ Γ A (tSort s) ∥) :
+    option ({adapted : Ast.term & ∥ template_adaptation raw adapted ∥ *
+      typed_translation (Σ := Σ) Γ A adapted}).
 Proof.
-  destruct (check_template fuel hwΓ raw expected) as [[t [ht readback]]|]; [|exact None].
-  exact (Some (existT _ (trans t) (readback, translate_typed ht))).
+  destruct (check_template fuel hwΓ raw expected) as [[t hpf]|]; [|exact None].
+  exact (Some (existT _ (trans t)
+    (map_squash snd hpf, translate_typed_sq (map_squash fst hpf) expected))).
 Defined.
 End SearchInterface.

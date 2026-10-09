@@ -588,7 +588,8 @@ Theorem normalization_termination_from_computational_normalization
   normalization_termination (sq wfΣ) guards.
 Proof.
   intros Γ t A s typed sorted.
-  destruct (normalize Γ t A s typed sorted) as [n nA cert].
+  (* the normalizer runs on squashed certificates now *)
+  destruct (normalize Γ t A s (sq typed) (sq sorted)) as [n nA cert].
   exact (computational_normal_typed_fuel _ _ _ _ _ _ cert typed sorted).
 Defined.
 

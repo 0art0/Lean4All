@@ -96,9 +96,18 @@ Defined.
     mere proposition.  So the certified normalization assumption is still what
     justifies totality, and nothing computational passes through it. *)
 Definition normalization_from_deep_normalization
-    {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
-    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_function (Σ := Σ) :=
-  normalization_function_of_defined wfΣ guards
-    (defined_of_termination wfΣ guards
-      (normalization_termination_from_deep_normalization wfΣ hNorm hInj hApp guards)).
+    {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+    (hNorm : ∥ C.DeepNormalizationIn Σ ∥) (hInj : ∥ Property1 Σ ∥)
+    (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+    (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) :
+    normalization_function (Σ := Σ).
+Proof.
+  refine (normalization_function_of_defined wfΣ guards _).
+  intros Γ t A s ht hA.
+  (* the four assumptions are opened here, inside a proposition: the search
+     for a fuel is what computes, and this only says it is defined *)
+  destruct wfΣ as [w]. destruct hNorm as [n]. destruct hInj as [i]. destruct hApp as [a].
+  exact (defined_of_termination (sq w) guards
+    (normalization_termination_from_deep_normalization w n i a guards)
+    Γ t A s ht hA).
+Defined.

@@ -35,9 +35,9 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section IndCheck.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ)
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (conversion_budget head_fuel : nat).
 
@@ -46,12 +46,15 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     Everything an arity needs: the indices elaborated under the parameters,
     the declared sort shown well formed, and the declared relevance shown to
     be that sort's. *)
+(** The indices are data; that they are well formed, and that they read back
+    to the input's, are propositions.  The sort's well-formedness and its
+    relevance already were. *)
 Record checked_body_shape (params : context)
     (raw : Ast.Env.one_inductive_body) : Type := {
   cb_indices : context;
-  cb_indices_wf : wf_local Σ (params ,,, cb_indices);
-  cb_indices_read : context_adaptation template_adaptation
-    raw.(Ast.Env.ind_indices) (trans_local cb_indices);
+  cb_indices_wf : ∥ wf_local Σ (params ,,, cb_indices) ∥;
+  cb_indices_read : ∥ context_adaptation template_adaptation
+    raw.(Ast.Env.ind_indices) (trans_local cb_indices) ∥;
   cb_sort_wf : wf_sort Σ raw.(Ast.Env.ind_sort);
   cb_relevance : isSortRel raw.(Ast.Env.ind_sort) raw.(Ast.Env.ind_relevance);
 }.
@@ -62,12 +65,14 @@ Arguments cb_sort_wf {params raw} _.
 Arguments cb_relevance {params raw} _.
 
 Definition check_body_shape (fuel : nat) (params : context)
-    (hp : wf_local Σ params) (raw : Ast.Env.one_inductive_body) :
+    (hp : ∥ wf_local Σ params ∥) (raw : Ast.Env.one_inductive_body) :
   option (checked_body_shape params raw).
 Proof.
   destruct (check_context_rel wfΣ hInj hNorm hApp guards conversion_budget
     head_fuel fuel params hp raw.(Ast.Env.ind_indices))
-    as [[indices [hw hread]]|]; [|exact None].
+    as [[indices hΔ]|]; [|exact None].
+  pose proof (hw := map_squash fst hΔ).
+  pose proof (hread := map_squash snd hΔ).
   destruct (decide_reflected (wf_sort_reflect Σ (s := raw.(Ast.Env.ind_sort))))
     as [hs|_]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort raw.(Ast.Env.ind_sort))
@@ -78,7 +83,7 @@ Proof.
 Defined.
 
 Fixpoint check_body_shapes (fuel : nat) (params : context)
-    (hp : wf_local Σ params) (raws : list Ast.Env.one_inductive_body) :
+    (hp : ∥ wf_local Σ params ∥) (raws : list Ast.Env.one_inductive_body) :
   option (All (checked_body_shape params) raws).
 Proof.
   destruct raws as [|raw rest].
@@ -118,14 +123,20 @@ Fixpoint shapes_bodies (params : context) (raws : list Ast.Env.one_inductive_bod
 Lemma shapes_on_ind_bodies {kn mdecl params} (eparams : mdecl.(ind_params) = params)
     (raws : list Ast.Env.one_inductive_body) :
   forall (shapes : All (checked_body_shape params) raws) (i : nat),
-  Alli (on_ind_body (lift_typing typing) Σ kn mdecl) i
-    (map arities_body (shapes_bodies params raws shapes)).
+  ∥ Alli (on_ind_body (lift_typing typing) Σ kn mdecl) i
+    (map arities_body (shapes_bodies params raws shapes)) ∥.
 Proof.
-  induction raws as [|raw rest ih]; intros shapes i; cbn; [constructor|].
-  constructor.
-  - exact (on_ind_body_arity wfΣ eparams (All_hd shapes).(cb_indices_wf)
-      (All_hd shapes).(cb_sort_wf) (All_hd shapes).(cb_relevance)).
-  - exact (ih (All_tl shapes) (S i)).
+  induction raws as [|raw rest ih]; intros shapes i; cbn.
+  - exact (sq Alli_nil).
+  - (* the certificates are copied before they are opened: a local definition
+       of this section mentions the assumptions, so they cannot be cleared *)
+    pose proof (env := wfΣ). destruct env as [w].
+    pose proof (head := (All_hd shapes).(cb_indices_wf)). destruct head as [hw].
+    pose proof (tail := ih (All_tl shapes) (S i)). destruct tail as [ht].
+    apply sq. constructor.
+    + exact (on_ind_body_arity w eparams hw
+        (All_hd shapes).(cb_sort_wf) (All_hd shapes).(cb_relevance)).
+    + exact ht.
 Qed.
 
 (** ** The block of arities, and the environment it makes well formed *)
@@ -150,17 +161,17 @@ Definition arities_block (raw : Ast.Env.mutual_inductive_body)
 Record checked_arities (kn : kername)
     (raw : Ast.Env.mutual_inductive_body) : Type := {
   ar_params : context;
-  ar_params_wf : on_context (lift_typing typing) Σ ar_params;
-  ar_params_read : context_adaptation template_adaptation
-    raw.(Ast.Env.ind_params) (trans_local ar_params);
+  ar_params_wf : ∥ on_context (lift_typing typing) Σ ar_params ∥;
+  ar_params_read : ∥ context_adaptation template_adaptation
+    raw.(Ast.Env.ind_params) (trans_local ar_params) ∥;
   ar_npars : context_assumptions ar_params = raw.(Ast.Env.ind_npars);
   ar_body : Ast.Env.one_inductive_body;
   ar_bodies_eq : raw.(Ast.Env.ind_bodies) = [ar_body];
   ar_shape : checked_body_shape ar_params ar_body;
-  ar_wf : wf (arities_env Σ kn (arities_block raw ar_params
+  ar_wf : ∥ wf (arities_env Σ kn (arities_block raw ar_params
     [arity_body ar_params ar_shape.(cb_indices) ar_body.(Ast.Env.ind_sort)
        ar_body.(Ast.Env.ind_name) ar_body.(Ast.Env.ind_kelim)
-       ar_body.(Ast.Env.ind_relevance)]));
+       ar_body.(Ast.Env.ind_relevance)])) ∥;
 }.
 
 Definition check_arities (fuel : nat) (kn : kername)
@@ -174,7 +185,9 @@ Proof.
   destruct (on_udecl_dec Σ.1.(universes) raw.(Ast.Env.ind_universes))
     as [hud|_]; [|exact None].
   destruct (check_context wfΣ hInj hNorm hApp guards conversion_budget head_fuel
-    fuel raw.(Ast.Env.ind_params)) as [[params [hp hpread]]|]; [|exact None].
+    fuel raw.(Ast.Env.ind_params)) as [[params hΠ]|]; [|exact None].
+  pose proof (hp := map_squash fst hΠ).
+  pose proof (hpread := map_squash snd hΠ).
   destruct (Classes.eq_dec (context_assumptions params)
     raw.(Ast.Env.ind_npars)) as [enp|_]; [|exact None].
   (* one body *)
@@ -190,16 +203,20 @@ Proof.
   assert (eΣ : (mk_global_env (universes Σ.1) (declarations Σ.1)
       (retroknowledge Σ.1), raw.(Ast.Env.ind_universes)) = Σ).
   { rw -eu. destruct Σ as [g u]. destruct g. reflexivity. }
-  split; [exact wfΣ.1|].
-  constructor; [exact wfΣ.2|].
+  pose proof (env := wfΣ). destruct env as [w].
+  pose proof (indices_wf := shape.(cb_indices_wf)). destruct indices_wf as [hiw].
+  pose proof (params_wf := hp). destruct params_wf as [hp0].
+  apply sq.
+  split; [exact w.1|].
+  constructor; [exact w.2|].
   refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
   - exact hud.
   - cbn. rw eΣ.
     refine {| onInductives := _; onParams := _; onNpars := _ |}.
     + constructor; [|constructor].
-      refine (on_ind_body_arity wfΣ _ shape.(cb_indices_wf)
+      refine (on_ind_body_arity w _ hiw
         shape.(cb_sort_wf) shape.(cb_relevance)). reflexivity.
-    + exact hp.
+    + exact hp0.
     + exact enp.
 Defined.
 
@@ -408,7 +425,7 @@ Proof. intro h. exact h.(br_universes). Qed.
 
 Section Constructors.
 Context {cf : checker_flags} (res : elaboration_resources cf).
-Context {Σ' : global_env_ext} (wfΣ' : wf Σ').
+Context {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥).
 
 Local Definition normalize' : normalization_function (Σ := Σ') :=
   normalization_from_deep_normalization wfΣ' (res_norm res Σ' wfΣ')
@@ -418,22 +435,23 @@ Record checked_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (params indices : context) (s : Sort.t) (r : relevance)
     (raw : Ast.Env.constructor_body) : Type := {
   cc_args : context;
-  cc_args_wf : wf_local Σ' (params ,,, cc_args);
+  cc_args_wf : ∥ wf_local Σ' (params ,,, cc_args) ∥;
   cc_arity : context_assumptions cc_args = raw.(Ast.Env.cstr_arity);
   cc_indices : list term;
   cc_indices_inst :
-    ctx_inst (fun Δ t T => lift_typing typing Σ' Δ (TermTyp t T))
+    ∥ ctx_inst (fun Δ t T => lift_typing typing Σ' Δ (TermTyp t T))
       (params ,,, cc_args) cc_indices
-      (List.rev (lift_context #|cc_args| 0 indices));
-  cc_type_rel : on_type_rel (lift_typing typing) Σ' []
-    (cstr_canonical u kn i params cc_args cc_indices s) r;
-  cc_read : constructor_readback kn ninds params u raw
-    (cstr_decl kn i u params s raw cc_args cc_indices);
+      (List.rev (lift_context #|cc_args| 0 indices)) ∥;
+  cc_type_rel : ∥ on_type_rel (lift_typing typing) Σ' []
+    (cstr_canonical u kn i params cc_args cc_indices s) r ∥;
+  cc_read : ∥ constructor_readback kn ninds params u raw
+    (cstr_decl kn i u params s raw cc_args cc_indices) ∥;
 }.
 
 Definition check_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (params indices : context) (s : Sort.t) (r : relevance)
-    (hparams : wf_local Σ' params) (hindices : wf_local Σ' (params ,,, indices))
+    (hparams : ∥ wf_local Σ' params ∥)
+    (hindices : ∥ wf_local Σ' (params ,,, indices) ∥)
     (raw : Ast.Env.constructor_body) :
   option (checked_constructor kn ninds i u params indices s r raw).
 Proof.
@@ -443,43 +461,51 @@ Proof.
     (res_app res Σ' wfΣ') (res_guard res Σ') (res_budget res) (res_head res)
     fuel params hparams
     (name_block_context kn ninds #|params| u raw.(Ast.Env.cstr_args)))
-    as [[args [hargs readargs]]|]; [|exact None].
+    as [[args hΔ]|]; [|exact None].
+  pose proof (hargs := map_squash fst hΔ).
+  pose proof (readargs := map_squash snd hΔ).
   destruct (Classes.eq_dec (context_assumptions args) raw.(Ast.Env.cstr_arity))
     as [earity|_]; [|exact None].
   (* the indices, against the block's own indices weakened by the arguments *)
-  assert (htele : wf_tele (Σ := Σ') (params ,,, args)
-      (List.rev (lift_context #|args| 0 indices))).
-  { apply wf_tele_rev. exact (weakening_wf_local hindices hargs). }
+  pose proof (htele := sq3 (fun w hi ha =>
+    wf_tele_rev (Σ := Σ') _ _ (weakening_wf_local (wfΣ := w) hi ha))
+    wfΣ' hindices hargs).
   destruct (check_ctx_inst wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
     (res_app res Σ' wfΣ') (res_guard res Σ') (res_budget res) (res_head res)
-    fuel (params ,,, args) hargs [] [] (emptyslet Σ' (params ,,, args))
+    fuel (params ,,, args) hargs [] [] (sq (emptyslet Σ' (params ,,, args)))
     (List.rev (lift_context #|args| 0 indices)) htele
     (List.map (name_inductive_block kn ninds
        (#|params| + #|raw.(Ast.Env.cstr_args)|) u) raw.(Ast.Env.cstr_indices)))
-    as [[cindices [hinst readind]]|]; [|exact None].
+    as [[cindices hargs']|]; [|exact None].
+  pose proof (hinst := map_squash fst hargs').
+  pose proof (readind := map_squash snd hargs').
   (* the input's own type, named, elaborated, and compared with the canonical
      one *)
   destruct (infer_template wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
     (res_app res Σ' wfΣ') normalize' (res_budget res) (res_head res)
-    (res_guard res Σ') fuel [] localenv_nil
+    (res_guard res Σ') fuel [] (sq localenv_nil)
     (name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type)))
     as [inferred|]; [|exact None].
   destruct (expose_sort wfΣ' (res_inj res Σ' wfΣ') normalize' (res_head res)
-    inferred) as [[T [sT [hT readT]]]|]; [|exact None].
+    inferred) as [[T [sT hT]]|]; [|exact None].
   destruct (Classes.eq_dec T (cstr_canonical u kn i params args cindices s))
     as [ecanon|_]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort sT) r) as [erel|_]; [|exact None].
   refine (Some {| cc_args := args; cc_args_wf := hargs; cc_arity := earity;
                   cc_indices := cindices; cc_indices_inst := _;
                   cc_type_rel := _; cc_read := _ |}).
-  - rw -(subst_telescope_empty 0 (List.rev (lift_context #|args| 0 indices))).
-    exact hinst.
-  - split; [exact tt|]. exists sT.
-    split; [rw -ecanon; exact hT|]. split; [exact Logic.I|exact erel].
+  - destruct hinst as [hinst0]. apply sq.
+    rw -(subst_telescope_empty 0 (List.rev (lift_context #|args| 0 indices))).
+    exact hinst0.
+  - destruct hT as [[hT0 readT]]. apply sq.
+    split; [exact tt|]. exists sT.
+    split; [rw -ecanon; exact hT0|]. split; [exact Logic.I|exact erel].
   - (* the readback: every field was either copied from the input or
        elaborated from it *)
+    destruct readargs as [readargs0]. destruct readind as [readind0].
+    destruct hT as [[hT0 readT]]. apply sq.
     split; [reflexivity|]. split; [reflexivity|].
-    split; [exact readargs|]. split; [exact readind|].
+    split; [exact readargs0|]. split; [exact readind0|].
     cbn. rw -ecanon. exact readT.
 Defined.
 
@@ -498,10 +524,10 @@ Section Block.
 Context {cf : checker_flags} (res : elaboration_resources cf).
 
 (** ** All the constructors of one body *)
-Fixpoint check_constructors {Σ' : global_env_ext} (wfΣ' : wf Σ')
+Fixpoint check_constructors {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥)
     (kn : kername) (ninds i : nat) (u : Instance.t) (params indices : context)
-    (s : Sort.t) (r : relevance) (hparams : wf_local Σ' params)
-    (hindices : wf_local Σ' (params ,,, indices))
+    (s : Sort.t) (r : relevance) (hparams : ∥ wf_local Σ' params ∥)
+    (hindices : ∥ wf_local Σ' (params ,,, indices) ∥)
     (raws : list Ast.Env.constructor_body) :
   option (All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws).
 Proof.
@@ -545,10 +571,10 @@ Fixpoint cstrs_univs {Σ' : global_env_ext}
 Lemma cstrs_readback {Σ' : global_env_ext} {kn ninds i u params indices s r}
     (raws : list Ast.Env.constructor_body) :
   forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
-  All2 (constructor_readback kn ninds params u) raws (cstrs_bodies raws ccs).
+  ∥ All2 (constructor_readback kn ninds params u) raws (cstrs_bodies raws ccs) ∥.
 Proof.
-  induction raws as [|raw rest ih]; intro ccs; cbn; [constructor|].
-  constructor; [exact (All_hd ccs).(cc_read)|exact (ih (All_tl ccs))].
+  induction raws as [|raw rest ih]; intro ccs; cbn; [exact (sq All2_nil)|].
+  exact (sq2 (fun h t => All2_cons h t) (All_hd ccs).(cc_read) (ih (All_tl ccs))).
 Qed.
 
 (** ** Positivity, a pass over the built declarations
@@ -647,7 +673,7 @@ End Block.
 (** * The block, assembled *)
 Section Assembly.
 Context {cf : checker_flags} (res : elaboration_resources cf).
-Context {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
 
 (** Adding a declaration extends an environment, which is what carries the
     parameters and the indices into the environment the constructors are
@@ -700,20 +726,25 @@ Lemma on_constructors_of_checked {Σ' kn ninds i u params indices s r}
   forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
   All (fun cd => positive_cstr kn mdecl i [] cd.(cstr_type))
     (cstrs_bodies raws ccs) ->
-  on_constructors (lift_typing typing) Σ kn mdecl i idecl idecl.(ind_indices)
-    (cstrs_bodies raws ccs) (cstrs_univs raws ccs).
+  ∥ on_constructors (lift_typing typing) Σ kn mdecl i idecl idecl.(ind_indices)
+    (cstrs_bodies raws ccs) (cstrs_univs raws ccs) ∥.
 Proof.
   subst params u Σ' indices s r.
-  induction raws as [|raw rest ih]; intros ccs hpos; [constructor|].
-  cbn in hpos |- *. constructor; [|exact (ih (All_tl ccs) (All_tl hpos))].
+  induction raws as [|raw rest ih]; intros ccs hpos; [exact (sq All2_nil)|].
+  cbn in hpos |- *.
+  pose proof (tail := ih (All_tl ccs) (All_tl hpos)). destruct tail as [tail0].
+  pose proof (ctype := (All_hd ccs).(cc_type_rel)). destruct ctype as [ctype0].
+  pose proof (cargs := (All_hd ccs).(cc_args_wf)). destruct cargs as [cargs0].
+  pose proof (cind := (All_hd ccs).(cc_indices_inst)). destruct cind as [cind0].
+  apply sq. constructor; [|exact tail0].
   refine {| cstr_args_length := _; cstr_eq := _; on_ctype := _;
             on_cargs := _; on_cindices := _; on_ctype_positive := _;
             on_lets_in_type := Logic.I |}.
   - exact (All_hd ccs).(cc_arity).
   - reflexivity.
-  - exact (All_hd ccs).(cc_type_rel).
-  - exact (sorts_local_ctx_of_wf_local _ (All_hd ccs).(cc_args_wf)).
-  - exact (All_hd ccs).(cc_indices_inst).
+  - exact ctype0.
+  - exact (sorts_local_ctx_of_wf_local _ cargs0).
+  - exact cind0.
   - exact (All_hd hpos).
 Qed.
 
@@ -724,24 +755,24 @@ Qed.
     built from the same pieces. *)
 Definition check_block_second (kn : kername)
     (raw : Ast.Env.mutual_inductive_body) (params : context)
-    (hpar : on_context (lift_typing typing) Σ params)
-    (hpread : context_adaptation template_adaptation
-      raw.(Ast.Env.ind_params) (trans_local params))
+    (hpar : ∥ on_context (lift_typing typing) Σ params ∥)
+    (hpread : ∥ context_adaptation template_adaptation
+      raw.(Ast.Env.ind_params) (trans_local params) ∥)
     (hnpars : context_assumptions params = raw.(Ast.Env.ind_npars))
     (rawb : Ast.Env.one_inductive_body)
     (erawb : raw.(Ast.Env.ind_bodies) = [rawb])
     (indices : context)
-    (hindices : wf_local Σ (params ,,, indices))
-    (hiread : context_adaptation template_adaptation
-      rawb.(Ast.Env.ind_indices) (trans_local indices))
+    (hindices : ∥ wf_local Σ (params ,,, indices) ∥)
+    (hiread : ∥ context_adaptation template_adaptation
+      rawb.(Ast.Env.ind_indices) (trans_local indices) ∥)
     (hsort : wf_sort Σ rawb.(Ast.Env.ind_sort))
     (hrel : isSortRel rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance))
-    (wfΣ' : wf (arities_env Σ kn (arities_block raw params
+    (wfΣ' : ∥ wf (arities_env Σ kn (arities_block raw params
       [arity_body params indices rawb.(Ast.Env.ind_sort)
          rawb.(Ast.Env.ind_name) rawb.(Ast.Env.ind_kelim)
-         rawb.(Ast.Env.ind_relevance)]))) :
+         rawb.(Ast.Env.ind_relevance)])) ∥) :
   option (∑ m : mutual_inductive_body,
-    on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m).
+    ∥ on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m ∥).
 Proof.
   pose (mar := arities_block raw params
     [arity_body params indices rawb.(Ast.Env.ind_sort)
@@ -749,12 +780,11 @@ Proof.
        rawb.(Ast.Env.ind_relevance)]).
   pose (u := abstract_ind_instance mar).
   (* the parameters and the indices, in the extended environment *)
-  assert (hpar' : wf_local (arities_env Σ kn mar) params).
-  { exact (weakening_env_wf_local Σ params hpar _ wfΣ'
-      (extends_add_global_decl _ _)). }
-  assert (hidx' : wf_local (arities_env Σ kn mar) (params ,,, indices)).
-  { exact (weakening_env_wf_local Σ (params ,,, indices) hindices _ wfΣ'
-      (extends_add_global_decl _ _)). }
+  pose proof (hpar' := sq2 (fun h w => weakening_env_wf_local Σ params h _ w
+    (extends_add_global_decl _ _)) hpar wfΣ').
+  pose proof (hidx' := sq2 (fun h w =>
+    weakening_env_wf_local Σ (params ,,, indices) h _ w
+      (extends_add_global_decl _ _)) hindices wfΣ').
   (* the constructors *)
   destruct (check_constructors res wfΣ' kn 1 0 u params indices
     rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance) hpar' hidx'
@@ -774,7 +804,18 @@ Proof.
     rawb.(Ast.Env.ind_sort)) as [hsorts|_]; [|exact None].
   destruct (on_projections_field_dec mfull kn 0 full indices)
     as [hprojs|_]; [|exact None].
-  refine (Some (existT _ mfull (_, _))).
+  refine (Some (existT _ mfull _)).
+  pose proof (env := wfΣ). destruct env as [w].
+  pose proof (params_wf := hpar). destruct params_wf as [hpar0].
+  pose proof (params_read := hpread). destruct params_read as [hpread0].
+  pose proof (indices_wf := hindices). destruct indices_wf as [hindices0].
+  pose proof (indices_read := hiread). destruct indices_read as [hiread0].
+  pose proof (cstrs := on_constructors_of_checked mfull full eq_refl eq_refl
+    eq_refl eq_refl eq_refl eq_refl rawb.(Ast.Env.ind_ctors) ccs hpos).
+  destruct cstrs as [cstrs0].
+  pose proof (reads := cstrs_readback rawb.(Ast.Env.ind_ctors) ccs).
+  destruct reads as [reads0].
+  apply sq. split.
   - refine {| onInductives := _; onParams := _; onNpars := _ |}.
     + constructor; [|constructor].
       refine {| ind_arity_eq := _; ind_type_sort_eq := _; onArity := _;
@@ -783,13 +824,12 @@ Proof.
                 ind_sorts := _; ind_relevance_compat := _ |}.
       * reflexivity.
       * reflexivity.
-      * exact (arity_on_type_rel wfΣ hindices hsort).
-      * exact (on_constructors_of_checked mfull full eq_refl eq_refl eq_refl
-          eq_refl eq_refl eq_refl rawb.(Ast.Env.ind_ctors) ccs hpos).
+      * exact (arity_on_type_rel w hindices0 hsort).
+      * exact cstrs0.
       * exact hprojs.
       * exact hsorts.
       * exact hrel.
-    + exact hpar.
+    + exact hpar0.
     + exact hnpars.
   - refine {| br_finite := _; br_npars := _;
               br_universes := _; br_variance := _;
@@ -802,14 +842,14 @@ Proof.
     + reflexivity.
     + reflexivity.
     + reflexivity.
-    + exact hpread.
+    + exact hpread0.
     + reflexivity.
     + reflexivity.
     + reflexivity.
     + reflexivity.
     + reflexivity.
-    + exact hiread.
-    + exact (cstrs_readback rawb.(Ast.Env.ind_ctors) ccs).
+    + exact hiread0.
+    + exact reads0.
     + exact pread.
 Defined.
 
@@ -817,7 +857,7 @@ Defined.
 Definition check_inductive_at (kn : kername)
     (raw : Ast.Env.mutual_inductive_body) :
   option (∑ m : mutual_inductive_body,
-    on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m).
+    ∥ on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m ∥).
 Proof.
   destruct (check_arities wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
     (res_app res Σ wfΣ) (res_guard res Σ) (res_budget res) (res_head res)
@@ -854,7 +894,7 @@ Definition check_template_environment {cf : checker_flags}
 Theorem check_template_environment_sound {cf : checker_flags}
     (res : elaboration_resources cf) (raw : Ast.Env.global_env)
     (result : checked_global_env template_adaptation block_readback raw) :
-  check_template_environment res raw = Some result -> wf result.π1.
+  check_template_environment res raw = Some result -> ∥ wf result.π1 ∥.
 Proof.
   exact (check_template_env_sound res block_readback_universes
     (template_inductive_checker res) raw result).

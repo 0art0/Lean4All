@@ -42,9 +42,9 @@ Proof.
   - apply recover_domain.
 Defined.
 
-Example identity_recovery_is_typed Γ (hw : wf_local Σ Γ) :
-  typing Σ Γ recovered_identity
-    (tProd recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0) (tSort Sort.type0) (tSort Sort.type0)).
+Example identity_recovery_is_typed Γ (hw : ∥ wf_local Σ Γ ∥) :
+  ∥ typing Σ Γ recovered_identity
+    (tProd recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0) (tSort Sort.type0) (tSort Sort.type0)) ∥.
 Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget (recover_identity Γ) hw). Qed.
 
 Example identity_readback : trans recovered_identity = raw_identity.
@@ -69,8 +69,8 @@ Definition recover_cast kind :
 Proof. eapply annotate_Cast; [apply recover_domain|exact check_variable]. Defined.
 
 Example checked_cast_removal_is_typed (kind : cast_kind) :
-  typing Σ recovery_context (tRel 0) (tSort Sort.type0).
-Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget (recover_cast kind) hw). Qed.
+  ∥ typing Σ recovery_context (tRel 0) (tSort Sort.type0) ∥.
+Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget (recover_cast kind) (sq hw)). Qed.
 
 Example checked_cast_readback kind :
   template_adaptation (Ast.tCast (Ast.tRel 0) kind (Ast.tSort Sort.type0)) (Ast.tRel 0).
@@ -87,10 +87,10 @@ Proof.
 Defined.
 
 Example application_recovery_is_typed :
-  typing Σ recovery_context
+  ∥ typing Σ recovery_context
     (tApp recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0) (tSort Sort.type0) (tSort Sort.type0)
-      recovered_identity (tRel 0)) (tSort Sort.type0).
-Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget recover_application hw). Qed.
+      recovered_identity (tRel 0)) (tSort Sort.type0) ∥.
+Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget recover_application (sq hw)). Qed.
 (** A declared unary inductive is expanded into a lambda with a saturated
     head. The recursive checks below contain no typing certificate for it. *)
 Definition recover_unary_inductive ind inst md id
@@ -117,13 +117,14 @@ Example unary_eta_recovery_is_typed ind inst md id
     (hu : consistent_instance_ext Σ md.(ind_universes) inst)
     (htel : ind_telescope md id inst = recovery_context)
     (hsort : id.(ind_sort)@[inst] = Sort.type0) :
-  typing Σ []
+  ∥ typing Σ []
     (tLambda recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0)
       (tSort Sort.type0) (tSort Sort.type0) (tInd ind inst [tRel 0]))
     (tProd recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0)
-      (tSort Sort.type0) (tSort Sort.type0)).
+      (tSort Sort.type0) (tSort Sort.type0)) ∥.
 Proof.
   apply (annotation_recovery wfΣ hInj hNorm hApp normalize budget
-    (recover_unary_inductive ind inst md id hd hu htel hsort)). constructor.
+    (recover_unary_inductive ind inst md id hd hu htel hsort)).
+  apply sq. constructor.
 Qed.
 End Recovery.

@@ -167,17 +167,21 @@ Qed.
 Section Walk.
 Context {cf : checker_flags} (adapt : Ast.term -> Ast.term -> Type).
 
+(** Both checkers take the environment's well-formedness as a PROPOSITION and
+    answer with a declaration, which is data, and its certificates, which are
+    propositions.  That is what the walk needs: the certificate it builds for
+    one prefix is the certificate it passes to the next check. *)
 Definition constant_checker : Type :=
-  forall (Σ : global_env_ext), wf Σ -> forall raw : Ast.Env.constant_body,
+  forall (Σ : global_env_ext), ∥ wf Σ ∥ -> forall raw : Ast.Env.constant_body,
     option (∑ d : constant_body,
-      on_constant_decl (lift_typing typing) Σ d *
-      constant_adaptation adapt raw (trans_constant_body d)).
+      ∥ on_constant_decl (lift_typing typing) Σ d *
+      constant_adaptation adapt raw (trans_constant_body d) ∥).
 
 Definition inductive_checker (ind_read : inductive_readback) : Type :=
-  forall (Σ : global_env_ext), wf Σ ->
+  forall (Σ : global_env_ext), ∥ wf Σ ∥ ->
   forall (kn : kername) (raw : Ast.Env.mutual_inductive_body),
     option (∑ m : mutual_inductive_body,
-      on_inductive (lift_typing typing) Σ kn m * ind_read kn raw m).
+      ∥ on_inductive (lift_typing typing) Σ kn m * ind_read kn raw m ∥).
 
 Context (ind_read : inductive_readback)
   (ind_read_universes : forall kn' a b, ind_read kn' a b ->
@@ -190,50 +194,60 @@ Definition prefix_env (decls : global_declarations) : global_env :=
   mk_global_env univs decls retro.
 
 Definition prefix_wf {decls}
-    (h : on_global_decls (lift_typing typing) univs retro decls) :
-  wf (prefix_env decls) := (huniv, h).
+    (h : ∥ on_global_decls (lift_typing typing) univs retro decls ∥) :
+  ∥ wf (prefix_env decls) ∥ := map_squash (fun hd => (huniv, hd)) h.
 
 Definition kn_decl_adaptation (kraw : kername * Ast.Env.global_decl)
     (kd : kername * global_decl) : Type :=
-  (kraw.1 = kd.1) × checked_decl_adaptation adapt ind_read kd.1 kraw.2 kd.2.
+  (kraw.1 = kd.1) × ∥ checked_decl_adaptation adapt ind_read kd.1 kraw.2 kd.2 ∥.
 
 Definition checked_declarations (raws : Ast.Env.global_declarations) : Type :=
   ∑ decls : global_declarations,
-    on_global_decls (lift_typing typing) univs retro decls *
+    ∥ on_global_decls (lift_typing typing) univs retro decls ∥ *
     All2 kn_decl_adaptation raws decls.
 
 (** One declaration.  Its universe declaration is the input's, which is what
     lets the environment be formed first; [checked_decl_universes] then says
     the checked declaration carries that same one. *)
 Definition check_declaration (decls : global_declarations)
-    (hdecls : on_global_decls (lift_typing typing) univs retro decls)
+    (hdecls : ∥ on_global_decls (lift_typing typing) univs retro decls ∥)
     (kn : kername) (raw : Ast.Env.global_decl) :
   option (∑ d : global_decl,
-    on_global_decls_data (lift_typing typing) univs retro decls kn d *
-    checked_decl_adaptation adapt ind_read kn raw d).
+    ∥ on_global_decls_data (lift_typing typing) univs retro decls kn d ∥ *
+    ∥ checked_decl_adaptation adapt ind_read kn raw d ∥).
 Proof.
   destruct (fresh_global_dec kn decls) as [fresh|_]; [|exact None].
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [hudecl|_]; [|exact None].
   pose (Σ := (prefix_env decls, raw_universes_decl raw) : global_env_ext).
-  pose proof (wfΣ := prefix_wf hdecls : wf Σ).
+  pose proof (wfΣ := prefix_wf hdecls : ∥ wf Σ ∥).
   destruct raw as [rawc|rawm].
-  - destruct (check_const Σ wfΣ rawc) as [[d [hd hread]]|]; [|exact None].
-    assert (hread' : checked_decl_adaptation adapt ind_read kn
-      (Ast.Env.ConstantDecl rawc) (ConstantDecl d)) by exact hread.
-    refine (Some (existT _ (ConstantDecl d) (_, hread'))).
+  - destruct (check_const Σ wfΣ rawc) as [[d hpf]|]; [|exact None].
+    assert (hread : ∥ checked_decl_adaptation adapt ind_read kn
+      (Ast.Env.ConstantDecl rawc) (ConstantDecl d) ∥) by exact (map_squash snd hpf).
+    refine (Some (existT _ (ConstantDecl d) (_, hread))).
+    destruct hpf as [[hd hread']]. apply sq.
     refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+    + rw (checked_decl_universes (kn := kn) ind_read_universes
+        (hread' : checked_decl_adaptation adapt ind_read kn
+          (Ast.Env.ConstantDecl rawc) (ConstantDecl d))).
       exact hudecl.
-    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+    + rw (checked_decl_universes (kn := kn) ind_read_universes
+        (hread' : checked_decl_adaptation adapt ind_read kn
+          (Ast.Env.ConstantDecl rawc) (ConstantDecl d))).
       exact hd.
-  - destruct (check_ind Σ wfΣ kn rawm) as [[m [hm hread]]|]; [|exact None].
-    assert (hread' : checked_decl_adaptation adapt ind_read kn
-      (Ast.Env.InductiveDecl rawm) (InductiveDecl m)) by exact hread.
-    refine (Some (existT _ (InductiveDecl m) (_, hread'))).
+  - destruct (check_ind Σ wfΣ kn rawm) as [[m hpf]|]; [|exact None].
+    assert (hread : ∥ checked_decl_adaptation adapt ind_read kn
+      (Ast.Env.InductiveDecl rawm) (InductiveDecl m) ∥) by exact (map_squash snd hpf).
+    refine (Some (existT _ (InductiveDecl m) (_, hread))).
+    destruct hpf as [[hm hread']]. apply sq.
     refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+    + rw (checked_decl_universes (kn := kn) ind_read_universes
+        (hread' : checked_decl_adaptation adapt ind_read kn
+          (Ast.Env.InductiveDecl rawm) (InductiveDecl m))).
       exact hudecl.
-    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+    + rw (checked_decl_universes (kn := kn) ind_read_universes
+        (hread' : checked_decl_adaptation adapt ind_read kn
+          (Ast.Env.InductiveDecl rawm) (InductiveDecl m))).
       exact hm.
 Defined.
 
@@ -241,13 +255,14 @@ Fixpoint check_declarations (raws : Ast.Env.global_declarations) :
   option (checked_declarations raws).
 Proof.
   destruct raws as [|[kn raw] rest].
-  - refine (Some (existT _ [] (_, All2_nil))). constructor.
+  - refine (Some (existT _ [] (_, All2_nil))). apply sq. constructor.
   - destruct (check_declarations rest) as [[decls [hdecls readback]]|];
       [|exact None].
     destruct (check_declaration decls hdecls kn raw) as [[d [hdata hread]]|];
       [|exact None].
     refine (Some (existT _ ((kn, d) :: decls) (_, _))).
-    + constructor; [exact hdecls|exact hdata].
+    + destruct hdecls as [hdecls0]. destruct hdata as [hdata0].
+      apply sq. constructor; [exact hdecls0|exact hdata0].
     + constructor; [|exact readback]. split; [reflexivity|exact hread].
 Defined.
 
@@ -262,7 +277,7 @@ Definition checked_global_env {cf : checker_flags}
     (adapt : Ast.term -> Ast.term -> Type) (ind_read : inductive_readback)
     (raw : Ast.Env.global_env) : Type :=
   ∑ Σ : global_env,
-    wf Σ *
+    ∥ wf Σ ∥ *
     (Σ.(universes) = raw.(Ast.Env.universes)) *
     (Σ.(retroknowledge) = raw.(Ast.Env.retroknowledge)) *
     All2 (kn_decl_adaptation adapt ind_read) raw.(Ast.Env.declarations)
@@ -284,7 +299,7 @@ Proof.
   refine (Some (existT _ (prefix_env raw.(Ast.Env.universes)
     raw.(Ast.Env.retroknowledge) decls) _)).
   split; [split; [split|]|].
-  - exact (huniv, hdecls).
+  - exact (map_squash (fun hd => (huniv, hd)) hdecls).
   - reflexivity.
   - reflexivity.
   - exact readback.

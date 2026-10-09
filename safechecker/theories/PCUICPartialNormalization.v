@@ -66,10 +66,10 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section PartialNormalization.
-Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Notation run := (run_normalization (sq wfΣ) guards).
+Local Notation run := (run_normalization wfΣ guards).
 
 (** ** The evaluator's answer does not depend on the fuel
 
@@ -79,10 +79,10 @@ Lemma run_functional {q : normalization_task (cf := cf) (Σ := Σ)} {m m'}
     {r r' : normalization_output (Σ := Σ) q} :
   run m q = Some r -> run m' q = Some r' -> r = r'.
 Proof.
-  intros h h'.
-  pose proof (run_normalization_extends wfΣ guards m (Nat.max m m')
+  intros h h'. destruct wfΣ as [wfΣ'].
+  pose proof (run_normalization_extends wfΣ' guards m (Nat.max m m')
     (Nat.le_max_l _ _) _ _ h).
-  pose proof (run_normalization_extends wfΣ guards m' (Nat.max m m')
+  pose proof (run_normalization_extends wfΣ' guards m' (Nat.max m m')
     (Nat.le_max_r _ _) _ _ h').
   congruence.
 Qed.
@@ -135,7 +135,8 @@ Lemma search_domain (q : normalization_task (cf := cf) (Σ := Σ)) (n : nat)
   run n q = Some r -> domain (fuel_step q) 0.
 Proof.
   intro h. exists r. refine (search_graph_reach q n 0 r _).
-  refine (run_normalization_extends wfΣ guards n (fuel_reach 0 n) _ _ _ h).
+  destruct wfΣ as [wfΣ'].
+  refine (run_normalization_extends wfΣ' guards n (fuel_reach 0 n) _ _ _ h).
   pose proof (fuel_reach_ge n 0). lia.
 Qed.
 
@@ -203,7 +204,7 @@ Definition normalize_partial (Γ : context) (t A : term) (s : sort) :
     lets the second search's task be the same task. *)
 Lemma normalize_partial_defined (Γ : context) (t A : term) (s : sort)
     (fuel : nat) :
-  normalize_with_fuel (sq wfΣ) guards fuel Γ t A s <> None ->
+  normalize_with_fuel wfΣ guards fuel Γ t A s <> None ->
   defined (normalize_partial Γ t A s).
 Proof.
   intro succeeds. unfold normalize_with_fuel in succeeds.
@@ -227,21 +228,23 @@ Qed.
     [normalization_function] is total, so it needs definedness everywhere, and
     that is the only thing it needs: no fuel is threaded through it. *)
 Definition normalization_function_of_defined
-    (dom : forall Γ t A s, typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
+    (dom : forall Γ t A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
       defined (normalize_partial Γ t A s)) :
     normalization_function (Σ := Σ) :=
   fun Γ t A s ht hA => value (normalize_partial Γ t A s) (dom Γ t A s ht hA).
 
 Definition defined_of_termination
-    (terminates : normalization_termination (sq wfΣ) guards) :
-  forall Γ t A s, typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
-    defined (normalize_partial Γ t A s) :=
-  fun Γ t A s ht hA =>
-    let bound := terminates Γ t A s ht hA in
-    normalize_partial_defined Γ t A s bound.π1 bound.π2.
+    (terminates : normalization_termination wfΣ guards) :
+  forall Γ t A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
+    defined (normalize_partial Γ t A s).
+Proof.
+  intros Γ t A s ht hA. destruct ht as [ht']. destruct hA as [hA'].
+  pose proof (bound := terminates Γ t A s ht' hA').
+  exact (normalize_partial_defined Γ t A s bound.π1 bound.π2).
+Defined.
 
 Definition normalization_function_partial
-    (terminates : normalization_termination (sq wfΣ) guards) :
+    (terminates : normalization_termination wfΣ guards) :
     normalization_function (Σ := Σ) :=
   normalization_function_of_defined (defined_of_termination terminates).
 

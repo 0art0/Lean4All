@@ -1068,14 +1068,12 @@ Definition normalization_termination : Type :=
   forall Γ t A s, typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
     {fuel : nat & normalize_with_fuel fuel Γ t A s <> None}.
 
-Definition normalization_from_termination (terminates : normalization_termination) :
-    normalization_function (Σ := Σ).
-Proof.
-  intros Γ t A s ht hA.
-  destruct (terminates Γ t A s ht hA) as [fuel succeeds].
-  destruct (normalize_with_fuel fuel Γ t A s) as [result|]; [exact result|].
-  exfalso. exact (succeeds eq_refl).
-Defined.
+(** A [normalization_function] can no longer be built from this bound, and
+    that is the point: its typing arguments are propositions, so no fuel can
+    be read out of them.  [PCUICPartialNormalization] searches for the fuel
+    instead, and uses the bound only to prove that the search is defined,
+    which is a proposition.  The bound itself is still what justifies
+    totality, and [PCUICNormalizationTypedValidity] still produces it. *)
 
 End SyntaxNormalization.
 
@@ -1100,35 +1098,37 @@ Arguments case_branches_derivation {cf Σ Γ ci md id p brs} _.
 
 Section SyntaxConversion.
 Context {cf : checker_flags} {Σ : global_env_ext}.
-Context (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** An inconclusive normalization returns [None]; only a completed comparison
     can return a certified rejection. The type sort is supplied by the caller. *)
 Definition isconv_term_with_fuel fuel {Γ t u A s}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hA : typing Σ Γ A (tSort s)) :
-    option (conversion_result (cumulSpec0 typing Σ Γ Conv t u A)) :=
-  match normalize_with_fuel (sq wfΣ) guards fuel Γ t A s,
-        normalize_with_fuel (sq wfΣ) guards fuel Γ u A s with
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+    option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥)) :=
+  match normalize_with_fuel wfΣ guards fuel Γ t A s,
+        normalize_with_fuel wfΣ guards fuel Γ u A s with
   | Some nl, Some nr => Some (isconv_normalized wfΣ hInj hNorm hApp
-      (translate_typed ht) (translate_typed hu) hA hA nl nr)
+      (translate_typed_sq ht hA) (translate_typed_sq hu hA) nl nr)
   | _, _ => None
   end.
 
 Theorem isconv_term_with_fuel_sound fuel {Γ t u A s}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hA : typing Σ Γ A (tSort s)) result :
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hA : ∥ typing Σ Γ A (tSort s) ∥) result :
   isconv_term_with_fuel fuel ht hu hA = Some result ->
-  conversion_answer result = true -> cumulSpec0 typing Σ Γ Conv t u A.
+  conversion_answer result = true -> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof. intros _. apply conversion_result_sound. Qed.
 
 Theorem isconv_term_with_fuel_rejects fuel {Γ t u A s}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hA : typing Σ Γ A (tSort s)) result :
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hA : ∥ typing Σ Γ A (tSort s) ∥) result :
   isconv_term_with_fuel fuel ht hu hA = Some result ->
-  conversion_answer result = false -> cumulSpec0 typing Σ Γ Conv t u A -> False.
+  conversion_answer result = false ->
+  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> False.
 Proof. intros _. apply conversion_result_rejects. Qed.
 
 End SyntaxConversion.

@@ -13,6 +13,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICSubstitution
+  PCUICWfUniverses
   PCUICAnnotatedSpine PCUICConversionBoundary PCUICCumulativitySpec PCUICEquality.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalComparison.
@@ -90,6 +91,15 @@ Record case_annotation_constraints ci (p : predicate term) ps md id indices := {
   recovery_case_indices : p.(pindices) = indices;
   recovery_case_sort : p.(psort) = ps
 }.
+
+(** The sort a sort lives at.  The conversion checker compares two TYPES at
+    this sort, and takes the certificate propositionally. *)
+Definition sort_sorting {Γ s A} (h : typing Σ Γ A (tSort s)) :
+    ∥ typing Σ Γ (tSort s) (tSort (Sort.super s)) ∥.
+Proof.
+  apply sq. apply type_Sort;
+    [exact (typing_wf_local h)|exact (typing_wf_sort wfΣ h)].
+Defined.
 
 Inductive elaboration_judgment : Type :=
 | ej_infer (Γ : context) (input : Ast.term) (output inferred_type : term)
@@ -237,8 +247,9 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
     (hinferred : typing Σ Γ inferred (tSort s))
     (hexpected : typing Σ Γ expected (tSort s)) :
     annotation_derivation (ej_infer Γ rawt t inferred) ->
-    conversion_answer (isconv_term_view wfΣ hInj hNorm hApp
-      conversion_budget normalize hinferred hexpected) = true ->
+    conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+      conversion_budget normalize (sq hinferred) (sq hexpected)
+      (sort_sorting hinferred)) = true ->
     annotation_derivation (ej_check Γ rawt t expected)
 | annotate_arguments_nil Γ :
     annotation_derivation (ej_arguments Γ [] [] [])
@@ -313,27 +324,34 @@ Lemma recovered_product_codom {Γ na sA sB A B U}
   typing Σ (Γ ,, vass na sA A) B (tSort sB).
 Proof using Type. clear wfΣ hInj hNorm hApp normalize conversion_budget. depind ht; eauto. Qed.
 
+(** Recovery is PROPOSITIONAL: a derivation's conversion steps are the
+    decision procedure's answers, which justify a squashed conversion, so what
+    a derivation yields is the typability of the elaborated term rather than a
+    derivation one could compute with. *)
 Definition recovery_statement (j : elaboration_judgment) : Type :=
   match j with
-  | ej_infer Γ _ t A | ej_check Γ _ t A => wf_local Σ Γ -> typing Σ Γ t A
-  | ej_sort Γ _ t s => wf_local Σ Γ -> typing Σ Γ t (tSort s)
-  | ej_product Γ _ t na sA sB A B => wf_local Σ Γ ->
-      typing Σ Γ t (tProd na sA sB A B) *
+  | ej_infer Γ _ t A | ej_check Γ _ t A =>
+      ∥ wf_local Σ Γ ∥ -> ∥ typing Σ Γ t A ∥
+  | ej_sort Γ _ t s => ∥ wf_local Σ Γ ∥ -> ∥ typing Σ Γ t (tSort s) ∥
+  | ej_product Γ _ t na sA sB A B => ∥ wf_local Σ Γ ∥ ->
+      ∥ typing Σ Γ t (tProd na sA sB A B) *
       lift_typing typing Σ Γ (j_vass_s na A sA) *
-      typing Σ (Γ ,, vass na sA A) B (tSort sB)
-  | ej_arguments Γ _ args Δ => wf_local Σ Γ -> ctx_inst (typing Σ) Γ args Δ
-  | ej_context Γ Δ => wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ)
-  | ej_inductive Γ _ t ind inst args => wf_local Σ Γ -> typing Σ Γ t (tInd ind inst args)
-  | ej_mfix Γ Ξ _ ds => wf_local Σ Γ -> wf_local Σ (Γ ,,, Ξ) ->
-      All (on_def_type (lift_typing1 (typing Σ)) Γ) ds *
-      All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds
-  | ej_branches Γ ci p ps md id ptm n cds _ brs => wf_local Σ Γ ->
-      All2i (fun i cd br =>
+      typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥
+  | ej_arguments Γ _ args Δ =>
+      ∥ wf_local Σ Γ ∥ -> ∥ ctx_inst (typing Σ) Γ args Δ ∥
+  | ej_context Γ Δ => ∥ wf_local Σ Γ ∥ -> ∥ wf_local Σ (Γ ,,, Δ) ∥
+  | ej_inductive Γ _ t ind inst args =>
+      ∥ wf_local Σ Γ ∥ -> ∥ typing Σ Γ t (tInd ind inst args) ∥
+  | ej_mfix Γ Ξ _ ds => ∥ wf_local Σ Γ ∥ -> ∥ wf_local Σ (Γ ,,, Ξ) ∥ ->
+      ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds *
+      All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds ∥
+  | ej_branches Γ ci p ps md id ptm n cds _ brs => ∥ wf_local Σ Γ ∥ ->
+      ∥ All2i (fun i cd br =>
         eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) *
         let cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd in
         (wf_local Σ (Γ ,,, cbty.1) *
          (typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 *
-          typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))) n cds brs
+          typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))) n cds brs ∥
   end.
 
 (** Every successful bidirectional derivation constructs valid annotations.
@@ -341,46 +359,60 @@ Definition recovery_statement (j : elaboration_judgment) : Type :=
 Theorem annotation_recovery {j} (h : annotation_derivation j) : recovery_statement j.
 Proof.
   induction h; cbn [recovery_statement] in *.
-  - intro hw. eapply type_Rel; eassumption.
-  - intro hw. now apply type_Sort.
-  - intro hw. pose proof (ha := recovered_assumption (IHh1 hw) e).
-    eapply type_Prod; [exact ha|]. apply IHh2. now constructor.
-  - intro hw. pose proof (ha := recovered_assumption (IHh1 hw) e).
-    assert (hw' : wf_local Σ (Γ ,, vass na sA A)) by now constructor.
-    eapply type_Lambda; [exact ha|exact (IHh3 hw')|exact (IHh2 hw')].
-  - intro hw. pose proof (ha := recovered_definition (IHh1 hw) e (IHh2 hw)).
-    assert (hw' : wf_local Σ (Γ ,, vdef na sA value A)) by now constructor.
-    eapply type_LetIn; [exact ha|exact (IHh4 hw')|exact (IHh3 hw')].
-  - intro hw. destruct (IHh1 hw) as [[hf hA] hB]. eapply type_App; eauto.
+  - intro hw. sq. eapply type_Rel; eassumption.
+  - intro hw. sq. now apply type_Sort.
+  - intro hw. pose proof (ih1 := IHh1 hw).
+    assert (hw' : ∥ wf_local Σ (Γ ,, vass na sA A) ∥).
+    { sq. constructor; [exact hw|exact (recovered_assumption ih1 e)]. }
+    pose proof (ih2 := IHh2 hw'). sq.
+    eapply type_Prod; [exact (recovered_assumption ih1 e)|exact ih2].
+  - intro hw. pose proof (ih1 := IHh1 hw).
+    assert (hw' : ∥ wf_local Σ (Γ ,, vass na sA A) ∥).
+    { sq. constructor; [exact hw|exact (recovered_assumption ih1 e)]. }
+    pose proof (ih2 := IHh2 hw'). pose proof (ih3 := IHh3 hw'). sq.
+    eapply type_Lambda; [exact (recovered_assumption ih1 e)|exact ih3|exact ih2].
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw).
+    assert (hw' : ∥ wf_local Σ (Γ ,, vdef na sA value A) ∥).
+    { sq. constructor; [exact hw|exact (recovered_definition ih1 e ih2)]. }
+    pose proof (ih3 := IHh3 hw'). pose proof (ih4 := IHh4 hw'). sq.
+    eapply type_LetIn; [exact (recovered_definition ih1 e ih2)|exact ih4|exact ih3].
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw). sq.
+    destruct ih1 as [[hf hA] hB]. eapply type_App; eauto.
   - intro hw. exact (IHh2 hw).
-  - intro hw. eapply type_Const; eassumption.
-  - intro hw. eapply type_Ind; [exact hw|eassumption|eassumption|exact (IHh hw)].
-  - intro hw. eapply type_Construct; [exact hw|eassumption|eassumption|exact (IHh hw)].
-  - intro hw. eapply type_Proj;
-      [eassumption|eassumption|exact (IHh1 hw)|eassumption|exact (IHh2 hw)|exact (IHh3 hw)|eassumption].
+  - intro hw. sq. eapply type_Const; eassumption.
+  - intro hw. pose proof (ih := IHh hw). sq.
+    eapply type_Ind; [exact hw|eassumption|eassumption|exact ih].
+  - intro hw. pose proof (ih := IHh hw). sq.
+    eapply type_Construct; [exact hw|eassumption|eassumption|exact ih].
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw).
+    pose proof (ih3 := IHh3 hw). sq.
+    eapply type_Proj;
+      [eassumption|eassumption|exact ih1|eassumption|exact ih2|exact ih3|eassumption].
   - intro hw. pose proof (hw' := IHh1 hw).
+    pose proof (ih2 := IHh2 hw'). pose proof (ih3 := IHh3 hw'). sq.
     assert (ht : typing Σ (Γ ,,, Δ) (tInd ind inst args) T).
-    { eapply type_Ind; [exact hw'|eassumption|eassumption|exact (IHh2 hw')]. }
-    exact (type_annotated_lambda (wfΣ := wfΣ) ht (IHh3 hw')).1.
+    { eapply type_Ind; [exact hw'|eassumption|eassumption|exact ih2]. }
+    exact (type_annotated_lambda (wfΣ := wfΣ) ht ih3).1.
   - intro hw. pose proof (hw' := IHh1 hw).
+    pose proof (ih2 := IHh2 hw'). pose proof (ih3 := IHh3 hw'). sq.
     assert (ht : typing Σ (Γ ,,, Δ) (tConstruct ind k inst args) T).
-    { eapply type_Construct; [exact hw'|eassumption|eassumption|exact (IHh2 hw')]. }
-    exact (type_annotated_lambda (wfΣ := wfΣ) ht (IHh3 hw')).1.
-  - intro hw.
-    eapply type_Case; [eassumption|exact (IHh3 (IHh2 hw))|exact (IHh4 hw)| | |exact (IHh7 hw)].
-    + destruct c0. constructor; try assumption.
-      * exact (IHh2 hw).
-      * exact (IHh5 hw).
-    + constructor; [assumption|exact (IHh6 hw)].
-  - intro hw. destruct (IHh2 hw (IHh1 hw)) as [ht hb].
-    eapply type_Fix; eassumption.
-  - intro hw. destruct (IHh2 hw (IHh1 hw)) as [ht hb].
-    eapply type_CoFix; eassumption.
-  - intro hw. pose proof (ht := IHh hw).
+    { eapply type_Construct; [exact hw'|eassumption|eassumption|exact ih2]. }
+    exact (type_annotated_lambda (wfΣ := wfΣ) ht ih3).1.
+  - intro hw. pose proof (ih2 := IHh2 hw). pose proof (ih3 := IHh3 ih2).
+    pose proof (ih4 := IHh4 hw). pose proof (ih5 := IHh5 hw).
+    pose proof (ih6 := IHh6 hw). pose proof (ih7 := IHh7 hw). sq.
+    eapply type_Case; [eassumption|exact ih3|exact ih4| | |exact ih7].
+    + destruct c0. constructor; try eassumption.
+    + constructor; [eassumption|exact ih6].
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw ih1). sq.
+    destruct ih2 as [ht hb]. eapply type_Fix; eassumption.
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw ih1). sq.
+    destruct ih2 as [ht hb]. eapply type_CoFix; eassumption.
+  - intro hw. pose proof (ht := IHh hw). sq.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [sA hA].
     destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj w hA) as [hs hc].
     eapply type_Cumul; [exact ht|exact hs|exact hc].
-  - intro hw. pose proof (ht := IHh hw).
+  - intro hw. pose proof (ht := IHh hw). sq.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
     destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj w hA) as [hp hc].
     split.
@@ -388,30 +420,38 @@ Proof.
       * eapply type_Cumul; [exact ht|exact hp|exact hc].
       * exact (annotated_prod_decl hp).
     + exact (recovered_product_codom hp).
-  - intro hw. pose proof (ht := IHh hw).
+  - intro hw. pose proof (ht := IHh hw). sq.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
     destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj w hA) as [hi hc].
     eapply type_Cumul; [exact ht|exact hi|exact hc].
-  - intro hw. eapply type_Cumul; [exact (IHh hw)|exact hexpected|].
-    exact ((isconv_term_view_iff wfΣ hInj hNorm hApp conversion_budget normalize
-      hinferred hexpected).1 e).
-  - intro hw. constructor.
-  - intro hw. constructor; [exact (IHh1 hw)|exact (IHh2 hw)].
-  - intro hw. constructor. exact (IHh hw).
+  - intro hw. pose proof (ih := IHh hw).
+    pose proof (hc := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+      conversion_budget normalize (sq hinferred) (sq hexpected)
+      (sort_sorting hinferred)).1 e).
+    sq. eapply type_Cumul; [exact ih|exact hexpected|exact hc].
+  - intro hw. sq. constructor.
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw). sq.
+    constructor; [exact ih1|exact ih2].
+  - intro hw. pose proof (ih := IHh hw). sq. constructor. exact ih.
   - intro hw. exact hw.
-  - intro hw. change (wf_local Σ ((Γ ,,, Δ) ,, vass na s A)).
-    constructor; [exact (IHh1 hw)|exact (recovered_assumption (IHh2 (IHh1 hw)) e)].
-  - intro hw. change (wf_local Σ ((Γ ,,, Δ) ,, vdef na s b A)).
-    constructor; [exact (IHh1 hw)|].
-    exact (recovered_definition (IHh2 (IHh1 hw)) e (IHh3 (IHh1 hw))).
-  - intros hw hw'. split; constructor.
-  - intros hw hw'. destruct (IHh4 hw hw') as [ht hb]. split.
-    + constructor; [exact (recovered_assumption (IHh1 hw) e1)|exact ht].
-    + constructor; [exact (recovered_body (IHh2 hw') e1 (IHh3 hw'))|exact hb].
-  - intro hw. constructor.
-  - intro hw. constructor; [|exact (IHh4 hw)].
-    split; [assumption|]. split; [exact (IHh1 hw)|].
-    split; [exact (IHh2 (IHh1 hw))|exact (IHh3 (IHh1 hw))].
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 ih1). sq.
+    change (wf_local Σ ((Γ ,,, Δ) ,, vass na s A)).
+    constructor; [exact ih1|exact (recovered_assumption ih2 e)].
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 ih1).
+    pose proof (ih3 := IHh3 ih1). sq.
+    change (wf_local Σ ((Γ ,,, Δ) ,, vdef na s b A)).
+    constructor; [exact ih1|exact (recovered_definition ih2 e ih3)].
+  - intros hw hw'. sq. split; constructor.
+  - intros hw hw'. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 hw').
+    pose proof (ih3 := IHh3 hw'). pose proof (ih4 := IHh4 hw hw'). sq.
+    destruct ih4 as [ht hb]. split.
+    + constructor; [exact (recovered_assumption ih1 e1)|exact ht].
+    + constructor; [exact (recovered_body ih2 e1 ih3)|exact hb].
+  - intro hw. sq. constructor.
+  - intro hw. pose proof (ih1 := IHh1 hw). pose proof (ih2 := IHh2 ih1).
+    pose proof (ih3 := IHh3 ih1). pose proof (ih4 := IHh4 hw). sq.
+    constructor; [|exact ih4].
+    split; [assumption|]. split; [exact ih1|]. split; [exact ih2|exact ih3].
 Qed.
 
 Definition trans_definition (d : def sort term) : TemplateBasicAst.def Ast.term :=
@@ -476,24 +516,32 @@ Proof.
   - constructor; [|exact IHh4]. split; [exact e|exact IHh2].
 Qed.
 
-(** Recovery includes both typing and a trace of the authorized input changes. *)
+(** Recovery includes both typing and a trace of the authorized input changes.
+    The typing is propositional, the trace is not: the trace is about syntax
+    and the typing comes out of the decision procedure. *)
 Definition recover_annotations {Γ rawt t A}
-    (hw : wf_local Σ Γ) (h : annotation_derivation (ej_infer Γ rawt t A)) :
-    { annotated : term & typing Σ Γ annotated A * template_adaptation rawt (trans annotated) } :=
-  existT _ t (annotation_recovery h hw, annotation_readback h).
+    (hw : ∥ wf_local Σ Γ ∥) (h : annotation_derivation (ej_infer Γ rawt t A)) :
+    { annotated : term &
+      ∥ typing Σ Γ annotated A * template_adaptation rawt (trans annotated) ∥ } :=
+  existT _ t (map_squash (fun ht => (ht, annotation_readback h))
+    (annotation_recovery h hw)).
 
-Definition recover_for_conversion {Γ rawt t A}
-    (hw : wf_local Σ Γ) (h : annotation_derivation (ej_infer Γ rawt t A)) :
+(** A translation also records the sort its type lives at, which a derivation
+    does not carry, so the caller supplies it. *)
+Definition recover_for_conversion {Γ rawt t A s}
+    (hw : ∥ wf_local Σ Γ ∥) (hA : ∥ typing Σ Γ A (tSort s) ∥)
+    (h : annotation_derivation (ej_infer Γ rawt t A)) :
     { view : Ast.term & typed_translation Γ A view * template_adaptation rawt view } :=
-  existT _ (trans t) (translate_typed (annotation_recovery h hw), annotation_readback h).
+  existT _ (trans t)
+    (translate_typed_sq (annotation_recovery h hw) hA, annotation_readback h).
 
 Definition recover_inferred_annotations {Γ rawt t A}
-    (hw : wf_local Σ Γ) (h : annotation_derivation (ej_infer Γ rawt t A)) :
-    { annotated : term & typing Σ Γ annotated A } :=
+    (hw : ∥ wf_local Σ Γ ∥) (h : annotation_derivation (ej_infer Γ rawt t A)) :
+    { annotated : term & ∥ typing Σ Γ annotated A ∥ } :=
   existT _ t (annotation_recovery h hw).
 
 Definition recover_checked_annotations {Γ rawt t A}
-    (hw : wf_local Σ Γ) (h : annotation_derivation (ej_check Γ rawt t A)) :
-    { annotated : term & typing Σ Γ annotated A } :=
+    (hw : ∥ wf_local Σ Γ ∥) (h : annotation_derivation (ej_check Γ rawt t A)) :
+    { annotated : term & ∥ typing Σ Γ annotated A ∥ } :=
   existT _ t (annotation_recovery h hw).
 End Bidirectional.

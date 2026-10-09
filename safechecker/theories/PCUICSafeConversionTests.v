@@ -55,24 +55,26 @@ Let ht : typing Σ Γ (tSort s) (tSort S) := type_Sort _ _ _ hΓ hs.
 Let hAs : typing Σ Γ (tSort S) (tSort U) := type_Sort _ _ _ hΓ hS.
 
 Example translated_sort_view :
-  trans (translation_source (translate_typed ht)) = Ast.tSort s.
+  trans (translation_source (translate_typed ht hAs)) = Ast.tSort s.
 Proof. reflexivity. Qed.
 
 (** The actual proof-producing witness checker accepts, not only its boolean
-    comparator. All metatheoretic assumptions remain explicit parameters. *)
+    comparator. All metatheoretic assumptions remain explicit parameters, and
+    they are propositions: what the checker returns is the typability, not a
+    derivation. *)
 Example normalized_sort_accepted :
-  conversion_answer (isconv_normalized wfΣ hInj hNorm hApp
-    (translate_typed ht) (translate_typed ht) hAs hAs
+  conversion_answer (isconv_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+    (translate_typed ht hAs) (translate_typed ht hAs)
     sort_normalization sort_normalization) = true.
 Proof.
   rewrite isconv_normalized_answer. apply normal_form_eqb_refl.
 Qed.
 
 Example accepted_sort_has_conversion :
-  cumulSpec0 typing Σ Γ Conv (tSort s) (tSort s) (tSort S).
+  ∥ cumulSpec0 typing Σ Γ Conv (tSort s) (tSort s) (tSort S) ∥.
 Proof.
-  apply (conversion_result_sound (isconv_normalized wfΣ hInj hNorm hApp
-    (translate_typed ht) (translate_typed ht) hAs hAs
+  apply (conversion_result_sound (isconv_normalized (sq wfΣ) (sq hInj)
+    (sq hNorm) (sq hApp) (translate_typed ht hAs) (translate_typed ht hAs)
     sort_normalization sort_normalization)).
   exact normalized_sort_accepted.
 Qed.
@@ -136,15 +138,16 @@ Let nl := variable_normalization (Γ := Γ) (i := 0) (na := na) eq_refl.
 Let nr := variable_normalization (Γ := Γ) (i := 1) (na := na) eq_refl.
 
 Example distinct_variables_rejected :
-  conversion_answer (isconv_normalized wfΣ hInj hNorm hApp
-    (translate_typed ht) (translate_typed hu) hAs hAs nl nr) = false.
+  conversion_answer (isconv_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+    (translate_typed ht hAs) (translate_typed hu hAs) nl nr) = false.
 Proof. rewrite isconv_normalized_answer. reflexivity. Qed.
 
 Example rejected_variables_have_no_conversion :
-  cumulSpec0 typing Σ Γ Conv (tRel 0) (tRel 1) (tSort s) -> False.
+  ∥ cumulSpec0 typing Σ Γ Conv (tRel 0) (tRel 1) (tSort s) ∥ -> False.
 Proof.
-  apply (conversion_result_rejects (isconv_normalized wfΣ hInj hNorm hApp
-    (translate_typed ht) (translate_typed hu) hAs hAs nl nr)).
+  apply (conversion_result_rejects (isconv_normalized (sq wfΣ) (sq hInj)
+    (sq hNorm) (sq hApp) (translate_typed ht hAs) (translate_typed hu hAs)
+    nl nr)).
   exact distinct_variables_rejected.
 Qed.
 End DistinctVariables.

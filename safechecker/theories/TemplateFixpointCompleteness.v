@@ -22,14 +22,16 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
+  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Local Abbreviation search := (infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guards).
+Local Abbreviation search := (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+  normalize conversion_budget head_fuel guards).
 Local Abbreviation uniform := (uniform_reconstruction wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guards).
 
 Definition recursive_type_agreement Γ (d d' : def sort term) : Type :=
   (d.(dname) = d'.(dname)) * ((d.(rarg) = d'.(rarg)) *
     (compare_sort Σ Conv d.(dsort) d'.(dsort) *
-      cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))).
+      ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ∥)).
 
 Definition uniform_recursive_input Γ Ξ (raw : TemplateBasicAst.def Ast.term) (d : def sort term) : Type :=
   (raw.(TemplateBasicAst.dname) = d.(dname)) *
@@ -40,8 +42,10 @@ Definition uniform_recursive_input Γ Ξ (raw : TemplateBasicAst.def Ast.term) (
 
 Theorem recover_recursive_types_complete Γ Ξ raws ds
     (inputs : All2 (uniform_recursive_input Γ Ξ) raws ds) :
-  eventually (fun fuel => forall Γ' (contexts : conv_ctx Σ Γ' Γ) (hwΓ' : wf_local Σ Γ'),
-    {result & (recover_definition_types wfΣ hInj normalize head_fuel (search fuel) Γ' hwΓ' raws = Some result) *
+  eventually (fun fuel => forall Γ' (contexts : ∥ conv_ctx Σ Γ' Γ ∥)
+      (hwΓ' : ∥ wf_local Σ Γ' ∥),
+    {result & (recover_definition_types (sq wfΣ) (sq hInj) normalize head_fuel
+        (search fuel) Γ' hwΓ' raws = Some result) *
       All2 (recursive_type_agreement Γ') ds result.π1}).
 Proof.
   induction inputs as [|raw d raws ds [names [rargs [relevance [[bound ready] body]]]] tail ih].
@@ -51,18 +55,23 @@ Proof.
     destruct ih as [tail_bound tail_ready]. exists (Nat.max bound tail_bound).
     intros fuel enough Γ' contexts hwΓ'.
     destruct (ready fuel ltac:(lia) Γ' contexts hwΓ') as [inferred [found compared]].
-    destruct (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferred compared)
-      as [[A [s [hA readA]]] [sorted [subjects sorts]]].
-    pose proof (rel := reconstructed_domain_relevance wfΣ hInj hNorm subjects hA relevance).
+    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+      inferred compared)) as [[A [s hA]] [sorted [subjects sorts]]].
+    assert (rel : relevance_of_sort s = d.(dname).(binder_relevance)).
+    { pose proof (sub := subjects). destruct sub as [subjects0].
+      pose proof (hs := hA). destruct hs as [[hA0 readA]].
+      exact (reconstructed_domain_relevance wfΣ hInj hNorm subjects0 hA0 relevance). }
     cbn [recover_definition_types]. rw found sorted.
     cbn -[Classes.eq_dec recover_definition_types].
     match goal with |- context [match ?test with left _ => _ | right _ => _ end] =>
       destruct test as [checked|invalid]; [|contradiction]
     end.
     destruct (tail_ready fuel ltac:(lia) Γ' contexts hwΓ') as [result [accepted comparisons]].
-    rw accepted. destruct result as [out [readTypes typeRules]]. cbn in comparisons |- *.
+    rw accepted. destruct result as [out hout]. cbn in comparisons |- *.
     eexists. split; [reflexivity|].
-    constructor; [repeat split; cbn; try reflexivity; assumption|exact comparisons].
+    constructor; [|exact comparisons].
+    split; [reflexivity|]. split; [reflexivity|].
+    split; [exact sorts|exact subjects].
 Qed.
 
 (** Convert the recursive contexts using the declaration type comparisons.
@@ -70,105 +79,141 @@ Qed.
 Lemma recursive_context_conversion Γ ds ds'
     (hw : wf_local Σ (Γ ,,, fix_context ds))
     (compared : All2 (recursive_type_agreement Γ) ds ds') :
-  conv_ctx Σ (Γ ,,, fix_context ds) (Γ ,,, fix_context ds').
+  ∥ conv_ctx Σ (Γ ,,, fix_context ds) (Γ ,,, fix_context ds') ∥.
 Proof.
-  assert (build : forall Θ Θ', conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
+  assert (build : forall Θ Θ', ∥ conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ∥ ->
     wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| ds) ->
-    conv_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| ds)
-      (Γ ,,, Θ' ,,, fix_context_gen #|Θ| ds')).
+    ∥ conv_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| ds)
+      (Γ ,,, Θ' ,,, fix_context_gen #|Θ| ds') ∥).
   { clear hw. induction compared as [|d d' ds ds' [names [rargs [sorts types]]] tail ih]; intros Θ Θ' contexts hwL.
     - exact contexts.
     - rw recursive_context_cons in hwL.
       pose proof (headWf := wf_local_app_l _ _ _ hwL).
       pose proof (prefixWf := (All_local_env_tip headWf).1).
-      pose proof (lifted := weakening_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := Θ) prefixWf
-        (wf_local_closed_context (cumulSpec0_wf_local types)) types).
       rw !recursive_context_cons.
       apply (ih (Θ ,, vass d.(dname) d.(dsort) (lift0 #|Θ| d.(dtype)))
         (Θ' ,, vass d'.(dname) d'.(dsort) (lift0 #|Θ| d'.(dtype)))); [|exact hwL].
-      eapply reconstruction_context_assumption; [exact wfΣ|exact contexts| |exact sorts|exact lifted].
+      pose proof (tps := types). destruct tps as [types0].
+      pose proof (ctxs := contexts). destruct ctxs as [contexts0].
+      pose proof (lifted := weakening_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := Θ) prefixWf
+        (wf_local_closed_context (cumulSpec0_wf_local types0)) types0).
+      apply sq.
+      eapply reconstruction_context_assumption;
+        [exact wfΣ|exact contexts0| |exact sorts|exact lifted].
       now rw names. }
-  exact (build [] [] (cumul_ctx_pb_refl (wf_local_app_l _ _ _ hw)) hw).
+  exact (build [] [] (sq (cumul_ctx_pb_refl (wf_local_app_l _ _ _ hw))) hw).
 Qed.
 
 Definition recursive_definition_agreement Γ Ξ (d d' : def sort term) : Type :=
   recursive_type_agreement Γ d d' *
-  cumulSpec0 typing Σ (Γ ,,, Ξ) Conv d.(dbody) d'.(dbody) (lift0 #|Ξ| d.(dtype)).
+  ∥ cumulSpec0 typing Σ (Γ ,,, Ξ) Conv d.(dbody) d'.(dbody) (lift0 #|Ξ| d.(dtype)) ∥.
 
 Lemma recovered_recursive_body Γ Ξ raw d
-    (hwΞ : wf_local Σ (Γ ,,, Ξ))
+    (hwΞ : ∥ wf_local Σ (Γ ,,, Ξ) ∥)
     (complete : uniform (Γ ,,, Ξ) raw d.(dbody) (lift0 #|Ξ| d.(dtype))) :
-  eventually (fun fuel => forall Γ' (contexts : conv_ctx Σ Γ' Γ) (hwΓ' : wf_local Σ Γ') Ξ'
-    (hwΞ' : wf_local Σ (Γ' ,,, Ξ'))
-    (recursive_contexts : conv_ctx Σ (Γ' ,,, Ξ) (Γ' ,,, Ξ'))
+  eventually (fun fuel => forall Γ' (contexts : ∥ conv_ctx Σ Γ' Γ ∥)
+      (hwΓ' : ∥ wf_local Σ Γ' ∥) Ξ'
+    (hwΞ' : ∥ wf_local Σ (Γ' ,,, Ξ') ∥)
+    (recursive_contexts : ∥ conv_ctx Σ (Γ' ,,, Ξ) (Γ' ,,, Ξ') ∥)
     (size : #|Ξ'| = #|Ξ|) d'
-    (types : recursive_type_agreement Γ' d d')
-    (expected : typing Σ (Γ' ,,, Ξ') (lift0 #|Ξ'| d'.(dtype)) (tSort d'.(dsort))),
+    (types : recursive_type_agreement Γ' d d'),
     {inferred & (search fuel (Γ' ,,, Ξ') hwΞ' raw = Some inferred) *
-      ({certificate & check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-        expected (existT _ inferred.π2.π1 inferred.π2.π2.1) = Some certificate} *
-       cumulSpec0 typing Σ (Γ' ,,, Ξ) Conv d.(dbody) inferred.π1 (lift0 #|Ξ| d.(dtype)))}).
+      ((forall expected : ∥ typing Σ (Γ' ,,, Ξ')
+          (lift0 #|Ξ'| d'.(dtype)) (tSort d'.(dsort)) ∥,
+        {certificate & check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+          normalize conversion_budget head_fuel
+          expected (existT _ inferred.π2.π1 (map_squash fst inferred.π2.π2))
+          = Some certificate}) *
+       ∥ cumulSpec0 typing Σ (Γ' ,,, Ξ) Conv d.(dbody) inferred.π1
+         (lift0 #|Ξ| d.(dtype)) ∥)}).
 Proof.
   destruct complete as [bound ready]. exists bound.
-  intros fuel enough Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size d' [names [rargs [sorts types]]] expected.
-  destruct (context_conversion_extension wfΣ contexts hwΓ' hwΞ) as [hwOld oldContexts].
-  pose proof (newToOld := conv_ctx_sym (wfΣ := wfΣ) hwOld hwΞ' recursive_contexts).
-  pose proof (newToSource := conv_ctx_trans (wfΣ := wfΣ) hwΞ' hwOld newToOld oldContexts).
+  intros fuel enough Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size d'
+    [names [rargs [sorts types]]].
+  pose proof (extension := sq3 (fun c g w =>
+    context_conversion_extension wfΣ c g w) contexts hwΓ' hwΞ).
+  pose proof (oldContexts := map_squash (fun e => e.2) extension).
+  pose proof (hwOld := map_squash (fun e => e.1) extension).
+  pose proof (newToSource := sq4 (fun g o n r =>
+    conv_ctx_trans (wfΣ := wfΣ) g o (conv_ctx_sym (wfΣ := wfΣ) o g r) n)
+    hwΞ' hwOld oldContexts recursive_contexts).
   destruct (ready fuel enough _ newToSource hwΞ') as [inferred [found compared]].
-  pose proof (lifted := weakening_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := Ξ') hwΞ'
-    (wf_local_closed_context hwΓ') types).
-  rw size in lifted.
-  assert (sourceAtExpected : typing Σ (Γ' ,,, Ξ') d.(dbody) (lift0 #|Ξ'| d'.(dtype))).
-  { rw size. eapply type_Cumul; [exact (cumul_typing wfΣ _ Conv _ _ _ compared).1| |exact lifted].
-    exact (cumul_typing wfΣ _ Conv _ _ _ lifted).2. }
-  pose proof (retyped := reconstructed_subject_retype wfΣ compared sourceAtExpected).
-  destruct (check_metadata_inferred_complete wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
-    expected (existT _ inferred.π2.π1 inferred.π2.π2.1) (cumul_typing wfΣ _ Conv _ _ _ retyped).2)
-    as [certificate accepted].
-  exists inferred. split; [exact found|]. split; [now exists certificate|].
-  exact (context_conversion_cumulSpec0 (wfΣ := wfΣ) recursive_contexts hwOld compared).
+  assert (retyped : ∥ cumulSpec0 typing Σ (Γ' ,,, Ξ') Conv d.(dbody) inferred.π1
+    (lift0 #|Ξ'| d'.(dtype)) ∥).
+  { pose proof (cmp := compared). destruct cmp as [compared0].
+    pose proof (ctx := hwΓ'). destruct ctx as [hwΓ'0].
+    pose proof (ctx' := hwΞ'). destruct ctx' as [hwΞ'0].
+    pose proof (tps := types). destruct tps as [types0].
+    pose proof (lifted := weakening_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := Ξ') hwΞ'0
+      (wf_local_closed_context hwΓ'0) types0).
+    rw size in lifted.
+    assert (sourceAtExpected : typing Σ (Γ' ,,, Ξ') d.(dbody) (lift0 #|Ξ'| d'.(dtype))).
+    { rw size.
+      eapply type_Cumul;
+        [exact (cumul_typing wfΣ _ Conv _ _ _ compared0).1| |exact lifted].
+      exact (cumul_typing wfΣ _ Conv _ _ _ lifted).2. }
+    exact (sq (reconstructed_subject_retype wfΣ compared0 sourceAtExpected)). }
+  exists inferred. split; [exact found|]. split.
+  { intro expected.
+    exact (answers (check_metadata_inferred_complete wfΣ hInj hNorm hApp normalize
+      conversion_budget head_fuel reads expected inferred.π2.π1
+      (map_squash fst inferred.π2.π2)
+      (map_squash (fun h => (cumul_typing wfΣ _ Conv _ _ _ h).2) retyped))). }
+  exact (sq3 (fun r o c =>
+    context_conversion_cumulSpec0 (wfΣ := wfΣ) r o c)
+    recursive_contexts hwOld compared).
 Qed.
 
 Theorem recover_recursive_bodies_complete Γ Ξ raws ds
-    (hwΞ : wf_local Σ (Γ ,,, Ξ))
+    (hwΞ : ∥ wf_local Σ (Γ ,,, Ξ) ∥)
     (inputs : All2 (uniform_recursive_input Γ Ξ) raws ds) :
-  eventually (fun fuel => forall Γ' (contexts : conv_ctx Σ Γ' Γ) (hwΓ' : wf_local Σ Γ') Ξ'
-    (hwΞ' : wf_local Σ (Γ' ,,, Ξ'))
-    (recursive_contexts : conv_ctx Σ (Γ' ,,, Ξ) (Γ' ,,, Ξ'))
+  eventually (fun fuel => forall Γ' (contexts : ∥ conv_ctx Σ Γ' Γ ∥)
+      (hwΓ' : ∥ wf_local Σ Γ' ∥) Ξ'
+    (hwΞ' : ∥ wf_local Σ (Γ' ,,, Ξ') ∥)
+    (recursive_contexts : ∥ conv_ctx Σ (Γ' ,,, Ξ) (Γ' ,,, Ξ') ∥)
     (size : #|Ξ'| = #|Ξ|) ds'
-    (readTypes : All2 definition_type_readback raws ds')
-    (typed : All (on_def_type (lift_typing1 (typing Σ)) Γ') ds')
+    (readTypes : ∥ All2 definition_type_readback raws ds' ∥)
+    (typed : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ') ds' ∥)
     (compared : All2 (recursive_type_agreement Γ') ds ds'),
-    {result & (recover_definition_bodies wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    {result & (recover_definition_bodies (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+        conversion_budget head_fuel
         (search fuel) Γ' hwΓ' Ξ' hwΞ' raws ds' readTypes typed = Some result) *
       All2 (recursive_definition_agreement Γ' Ξ) ds result.π1}).
 Proof.
   induction inputs as [|raw d raws ds [names [rargs [relevance [types bodies]]]] tail ih].
-  - exists 0. intros fuel enough Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size ds' readTypes typed compared.
-    depelim readTypes. eexists. split; [reflexivity|constructor].
+  - exists 0. intros fuel enough Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size ds'
+      readTypes typed compared.
+    depelim compared. eexists. split; [reflexivity|constructor].
   - destruct (recovered_recursive_body Γ Ξ raw.(TemplateBasicAst.dbody) d hwΞ bodies) as [bound ready].
     destruct ih as [tail_bound tail_ready]. exists (Nat.max bound tail_bound).
     intros fuel enough Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size ds' readTypes typed compared.
-    depelim readTypes. depelim typed. depelim compared.
-    match goal with
-    | h : definition_type_readback _ _ |- _ => destruct h as [readName [readRarg readType]]
-    end.
+    depelim compared.
+    pose proof (headType := map_squash All_hd typed).
+    pose proof (tailTypes := map_squash All_tl typed).
+    pose proof (headRead := map_squash all2_hd readTypes).
+    pose proof (tailRead := map_squash all2_tl readTypes).
     cbn [recover_definition_bodies recursive_types_split].
     match goal with
-    | typeRule : on_def_type _ _ ?d', typeComparison : recursive_type_agreement _ _ ?d' |- _ =>
-      destruct (ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size d' typeComparison
-        (recursive_lifted_type wfΣ hwΞ' typeRule))
-        as [inferred [found [[certificate accepted] subjects]]]
+    | typeComparison : recursive_type_agreement _ _ ?d' |- _ =>
+      destruct (ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size d'
+        typeComparison) as [inferred [found [checks subjects]]]
     end.
-    rw found. destruct inferred as [body [A [ht readBody]]]. cbn in accepted, subjects |- *.
-    rw accepted.
+    rw found. destruct inferred as [body [A hpf]]. cbn in subjects.
     match goal with
-    | typeRules : All (on_def_type _ _) ?ds', comparisons : All2 (recursive_type_agreement _) _ ?ds',
-      readTypes : All2 definition_type_readback _ ?ds' |- _ =>
-      destruct (tail_ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size
-        ds' readTypes typeRules comparisons) as [result [restFound restCompared]]
+    | |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected _] =>
+      destruct (checks expected) as [certificate accepted]
     end.
-    rw restFound. destruct result as [out [readOut [same [outTypes outBodies]]]]. cbn in restCompared |- *.
+    rw accepted.
+    (* the recursive call's own certificates are the ones to use *)
+    match goal with
+    | comparisons : All2 (recursive_type_agreement _) _ ?ds0 |- _ =>
+      match goal with
+      | |- context [recover_definition_bodies _ _ _ _ _ _ _ _ _ _ _ _ _ _ ?tr ?tt] =>
+        destruct (tail_ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ' hwΞ' recursive_contexts size
+          ds0 tr tt comparisons) as [result [restFound restCompared]]
+      end
+    end.
+    rw restFound. destruct result as [out hout]. cbn in restCompared.
     eexists. split; [reflexivity|]. constructor; [|exact restCompared].
     split; [assumption|exact subjects].
 Qed.
@@ -187,10 +232,11 @@ Definition annotation_recursive_compatibility : Type :=
     guard kind Σ Γ' out * recursive_wellformed kind out.
 
 Theorem uniform_reconstruction_Recursive
-    (compatible : annotation_recursive_compatibility) kind Γ (hwΓ : wf_local Σ Γ)
+    (compatible : annotation_recursive_compatibility) kind Γ (hwΓ : ∥ wf_local Σ Γ ∥)
     raw ds n d
-    (hwRecursive : wf_local Σ (Γ ,,, fix_context ds))
-    (typed : typing Σ Γ (match kind with Fix => tFix ds n | CoFix => tCoFix ds n end) d.(dtype))
+    (hwRecursive : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥)
+    (typed : ∥ typing Σ Γ (match kind with Fix => tFix ds n | CoFix => tCoFix ds n end)
+      d.(dtype) ∥)
     (lookup : nth_error ds n = Some d)
     (readback : All2 definition_readback raw (map translate_definition ds))
     (inputs : All2 (uniform_recursive_input Γ (fix_context ds)) raw ds) :
@@ -198,55 +244,99 @@ Theorem uniform_reconstruction_Recursive
     (match kind with Fix => tFix ds n | CoFix => tCoFix ds n end) d.(dtype).
 Proof.
   assert (sourceChecks : guard kind Σ Γ ds * recursive_wellformed kind ds).
-  { destruct kind; cbn in typed |- *.
-    - destruct (inversion_tFix typed) as [decl [hw [guarded [found [types [bodies checked]]]]]].
+  { pose proof (tp := typed). destruct tp as [typed0].
+    destruct kind; cbn in typed0 |- *.
+    - destruct (inversion_tFix typed0) as [decl [hw [guarded [found [types [bodies checked]]]]]].
       split; assumption.
-    - destruct (inversion_tCoFix typed) as [decl [hw [guarded [found [types [bodies checked]]]]]].
+    - destruct (inversion_tCoFix typed0) as [decl [hw [guarded [found [types [bodies checked]]]]]].
       split; assumption. }
   destruct sourceChecks as [sourceGuard sourceWellformed].
-  destruct (recover_recursive_types_complete Γ (fix_context ds) raw ds inputs) as [type_bound type_ready].
-  destruct (recover_recursive_bodies_complete Γ (fix_context ds) raw ds hwRecursive inputs) as [body_bound body_ready].
+  destruct (recover_recursive_types_complete Γ (fix_context ds) raw ds inputs)
+    as [type_bound type_ready].
+  destruct (recover_recursive_bodies_complete Γ (fix_context ds) raw ds hwRecursive inputs)
+    as [body_bound body_ready].
   exists (S (Nat.max type_bound body_bound)).
   intros fuel enough Γ' contexts hwΓ'. destruct fuel as [|fuel]; [lia|].
-  pose proof (typedSource := context_conversion_typing (wfΣ := wfΣ) contexts hwΓ' typed).
+  (* the reference derivation is transported along the recovered context
+     conversion, so what it yields is propositional *)
+  pose proof (typedSource := sq3 (fun c g h =>
+    context_conversion_typing (wfΣ := wfΣ) c g h) contexts hwΓ' typed).
   assert (sourceCertificates : guard kind Σ Γ' ds *
-    (All (on_def_type (lift_typing1 (typing Σ)) Γ') ds *
-      (All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ') ds * recursive_wellformed kind ds))).
-  { destruct kind; cbn in typedSource |- *.
-    - destruct (inversion_tFix typedSource) as [decl [hw [guarded [found [types [bodies checked]]]]]].
-      repeat split; assumption.
-    - destruct (inversion_tCoFix typedSource) as [decl [hw [guarded [found [types [bodies checked]]]]]].
-      repeat split; assumption. }
+    (∥ All (on_def_type (lift_typing1 (typing Σ)) Γ') ds ∥ *
+      (∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ') ds ∥ *
+        recursive_wellformed kind ds))).
+  { pose proof (ts := typedSource). destruct ts as [typedSource0].
+    destruct kind; cbn in typedSource0 |- *.
+    - destruct (inversion_tFix typedSource0)
+        as [decl [hw [guarded [found [types [bodies checked]]]]]].
+      split; [exact guarded|]. split; [exact (sq types)|].
+      split; [exact (sq bodies)|exact checked].
+    - destruct (inversion_tCoFix typedSource0)
+        as [decl [hw [guarded [found [types [bodies checked]]]]]].
+      split; [exact guarded|]. split; [exact (sq types)|].
+      split; [exact (sq bodies)|exact checked]. }
   destruct sourceCertificates as [oldGuard [oldTypes [oldBodies oldChecked]]].
-  destruct (context_conversion_extension wfΣ contexts hwΓ' hwRecursive) as [hwOldRecursive recursiveContexts].
+  pose proof (extension := sq3 (fun c g w =>
+    context_conversion_extension wfΣ c g w) contexts hwΓ' hwRecursive).
+  pose proof (hwOldRecursive := map_squash (fun e => e.1) extension).
+  pose proof (recursiveContexts := map_squash (fun e => e.2) extension).
   destruct (type_ready fuel ltac:(lia) Γ' contexts hwΓ') as [typesResult [typesFound typesCompared]].
-  destruct typesResult as [ds' [readTypes typeRules]]. cbn in typesCompared.
-  pose (hwNewRecursive := recursive_context_certificate wfΣ Γ' ds' typeRules hwΓ').
-  pose proof (blockContexts := recursive_context_conversion Γ' ds ds' hwOldRecursive typesCompared).
+  destruct typesResult as [ds' hds']. cbn in typesCompared.
+  pose proof (typeRules := map_squash (fun h => h.2) hds').
+  pose proof (readTypes := map_squash (fun h => h.1) hds').
+  pose proof (hwNewRecursive := sq2 (fun t g =>
+    recursive_context_certificate wfΣ Γ' ds' t g) typeRules hwΓ').
+  assert (blockContexts : ∥ conv_ctx Σ (Γ' ,,, fix_context ds) (Γ' ,,, fix_context ds') ∥).
+  { pose proof (hw := hwOldRecursive). destruct hw as [hwOld0].
+    exact (recursive_context_conversion Γ' ds ds' hwOld0 typesCompared). }
   assert (size : #|fix_context ds'| = #|fix_context ds|).
   { rw !fix_context_length. exact (eq_sym (All2_length typesCompared)). }
-  destruct (body_ready fuel ltac:(lia) Γ' contexts hwΓ' (fix_context ds') hwNewRecursive blockContexts
-    size ds' readTypes typeRules typesCompared) as [bodyResult [bodiesFound bodiesCompared]].
-  destruct bodyResult as [out [readOut [same [outTypes outBodies]]]]. cbn in bodiesCompared.
-  destruct (compatible kind Γ Γ' raw ds out contexts readback readOut sourceGuard sourceWellformed)
-    as [newGuard newChecked].
-  destruct (All2_nth_error_Some n d bodiesCompared lookup) as [d' [lookup' selected]].
-  assert (blockComparison : cumul_mfixpoint
-    (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (compare_sort Σ Conv) Γ' ds out).
-  { eapply All2_impl; [exact bodiesCompared|].
-    intros def def' [[names [arguments [sorts types]]] bodies].
-    assert (binding : eq_binder_annot def.(dname) def'.(dname)) by now rw names.
-    exact (types, (bodies, (arguments, (binding, sorts)))). }
-  assert (newBodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context out) Γ') out).
-  { now rw -(recursive_signature_context ds' out same). }
+  (* the bodies walk runs on the certificates the function itself built *)
   unfold inference_agreement.
-  destruct kind; cbn [infer_template]; unfold infer_recursive;
-    rw typesFound bodiesFound;
-    destruct (guards _ Γ' out) as [accepted|rejected]; try contradiction.
+  destruct kind; cbn [infer_template]; unfold infer_recursive; rw typesFound.
+  all: match goal with
+       | |- context [recover_definition_bodies _ _ _ _ _ _ _ _ _ _ ?Ξ0 ?hwΞ0 _ ?ds0 ?tr ?tt] =>
+         destruct (body_ready fuel ltac:(lia) Γ' contexts hwΓ' Ξ0 hwΞ0 blockContexts size
+           ds0 tr tt typesCompared) as [bodyResult [bodiesFound bodiesCompared]]
+       end.
+  all: rw bodiesFound.
+  all: destruct bodyResult as [out hout]; cbn in bodiesCompared.
+  all: pose proof (readOut := map_squash (fun h => h.1) hout).
+  all: pose proof (signature := map_squash (fun h => h.2.1) hout).
+  all: pose proof (outTypes := map_squash (fun h => h.2.2.1) hout).
+  all: pose proof (outBodies := map_squash (fun h => h.2.2.2) hout).
+  all: assert (newChecks : guard _ Σ Γ' out * recursive_wellformed _ out)
+    by (pose proof (ro := readOut); destruct ro as [readOut0];
+        pose proof (ctxs := contexts); destruct ctxs as [contexts0];
+        exact (compatible _ Γ Γ' raw ds out contexts0 readback readOut0
+          sourceGuard sourceWellformed)).
+  all: destruct newChecks as [newGuard newChecked].
+  all: destruct (All2_nth_error_Some n d bodiesCompared lookup) as [d' [lookup' selected]].
+  all: assert (blockComparison : ∥ cumul_mfixpoint
+    (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (compare_sort Σ Conv) Γ' ds out ∥)
+    by (apply All2_sq; eapply All2_impl; [exact bodiesCompared|];
+        intros def def' [[names [arguments [sorts types]]] bodies];
+        pose proof (tps := types); destruct tps as [types0];
+        pose proof (bds := bodies); destruct bds as [bodies0]; apply sq;
+        assert (binding : eq_binder_annot def.(dname) def'.(dname)) by (now rw names);
+        exact (types0, (bodies0, (arguments, (binding, sorts))))).
+  all: assert (newBodiesAt : ∥ All (on_def_body (lift_typing1 (typing Σ))
+    (fix_context out) Γ') out ∥)
+    by (pose proof (sig := signature); destruct sig as [signature0];
+        pose proof (ob := outBodies); destruct ob as [outBodies0]; apply sq;
+        now rw -(recursive_signature_context _ out signature0)).
+  all: destruct (guards _ Γ' out) as [accepted|rejected]; try contradiction.
   all: eapply from_some_complete; [exact lookup'|]; intro selected_lookup.
   all: cbn [recursive_wellformed] in newChecked.
   all: eapply when_verified_complete; [exact newChecked|]; intro checked.
   all: eexists; split; [reflexivity|].
+  all: pose proof (blk := blockComparison); destruct blk as [blockComparison0].
+  all: pose proof (nb := newBodiesAt); destruct nb as [newBodies0].
+  all: pose proof (ot := outTypes); destruct ot as [outTypes0].
+  all: pose proof (ctx := hwΓ'); destruct ctx as [hwΓ'0].
+  all: pose proof (olds := oldTypes); destruct olds as [oldTypes0].
+  all: pose proof (oldb := oldBodies); destruct oldb as [oldBodies0].
+  all: apply sq.
   - eapply cumul_Fix; eassumption.
   - eapply cumul_CoFix; eassumption.
 Qed.

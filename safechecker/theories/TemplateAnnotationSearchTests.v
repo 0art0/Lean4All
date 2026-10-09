@@ -21,10 +21,11 @@ Context {cf : checker_flags} {Σ : global_env_ext}
   (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
   (budget : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
-  (hw : wf_local Σ search_context).
-Local Abbreviation normalize := (normalization_from_deep_normalization wfΣ hNorm hInj hApp guards).
+  (hw : ∥ wf_local Σ search_context ∥).
+Local Abbreviation normalize :=
+  (normalization_from_deep_normalization (sq wfΣ) (sq hNorm) (sq hInj) (sq hApp) guards).
 Local Abbreviation search :=
-  (infer_template_annotations wfΣ hInj hNorm hApp budget 0 guards).
+  (infer_template_annotations wfΣ hInj hNorm hApp budget 1 guards).
 
 (** Visible heads and reflexive checks evaluate through the concrete search
     interface without requesting a normalization bound or invoking guards. *)
@@ -41,7 +42,7 @@ Example search_identity_annotations :
 Proof. reflexivity. Qed.
 
 Example validate_inferred_identity :
-  match validate_annotations wfΣ hInj hNorm hApp normalize budget 0 guards
+  match validate_annotations (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize budget 1 guards
     3 search_context hw annotated_search_identity with
   | Some result => result.π1 = tProd search_name Sort.type0 Sort.type0 (tRel 0) (tRel 1)
   | None => False end.
@@ -52,7 +53,7 @@ Proof. reflexivity. Qed.
 
 Example search_no_fuel : search 0 search_context hw search_identity = None.
 Proof. reflexivity. Qed.
-Context (hw_value : wf_local Σ search_value_context).
+Context (hw_value : ∥ wf_local Σ search_value_context ∥).
 Definition value_identity := Ast.tLambda search_name (Ast.tRel 1) (Ast.tRel 0).
 Definition annotated_value_identity :=
   tLambda search_name Sort.type0 Sort.type0 (tRel 1) (tRel 2) (tRel 0).

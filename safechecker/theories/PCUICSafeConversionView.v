@@ -101,7 +101,7 @@ Fixpoint shallow_head_step Γ (t : term) {struct t} :
 
 Inductive conversion_view (Γ : context) (A t u : term) : Type :=
 | ViewReflexive : t = u -> conversion_view Γ A t u
-| ViewProof : is_irrelevant typing Σ Γ A -> conversion_view Γ A t u
+| ViewProof : ∥ is_irrelevant typing Σ Γ A ∥ -> conversion_view Γ A t u
 | ViewReduceLeft : forall t', shallow_step Γ t t' -> conversion_view Γ A t u
 | ViewReduceRight : forall u', shallow_step Γ u u' -> conversion_view Γ A t u
 | ViewSort : forall sl sr, t = tSort sl -> u = tSort sr -> conversion_view Γ A t u
@@ -131,27 +131,31 @@ Definition reduction_view Γ A t u : conversion_view Γ A t u :=
 (** Equality is checked before inspecting the type or looking for reductions.
     Equality of the Template views alone does not justify this branch. *)
 Definition conversion_viewc {Γ A s}
-    (hAs : typing Σ Γ A (tSort s)) (t u : term) : conversion_view Γ A t u.
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) (t u : term) : conversion_view Γ A t u.
 Proof.
   destruct (eq_dec t u) as [same|different].
   - exact (ViewReflexive same).
   - destruct s.
-    + apply ViewProof. exists sSProp. exact (hAs, eq_refl).
+    + apply ViewProof. sq. exists sSProp. exact (hAs, eq_refl).
     + exact (reduction_view Γ A t u).
     + exact (reduction_view Γ A t u).
 Defined.
 
 Definition reflexivity_conversion {Γ t u A}
-    (ht : typing Σ Γ t A) (same : t = u) :
-    cumulSpec0 typing Σ Γ Conv t u A.
-Proof. subst u. now apply cumul_Refl. Defined.
+    (ht : ∥ typing Σ Γ t A ∥) (same : t = u) :
+    ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof. subst u. sq. now apply cumul_Refl. Defined.
 
-Context (wfΣ : wf Σ) (hInj : Property1 Σ).
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥).
 
+(** The step itself stays computational: it is built from syntax and costs no
+    assumption.  What it JUSTIFIES is a proposition, which is where the
+    injectivity assumption is used and therefore erased. *)
 Definition shallow_step_sound {Γ t u A} (h : shallow_step Γ t u)
-    (ht : typing Σ Γ t A) :
-    typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A.
+    (ht : ∥ typing Σ Γ t A ∥) :
+    ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
+  sq.
   pose proof (ComputationalSoundness.normal_derivation_elementary_reduction_sound
     wfΣ hInj _ h.(shallow_derivation) h.(shallow_elementary) A ht) as hc.
   exact ((cumul_typing wfΣ _ _ _ _ _ hc).2, hc).
@@ -160,12 +164,12 @@ Defined.
 (** Sorts compare directly under the universe constraints at the canonical
     right-hand type. A type transported by conversion uses the fallback. *)
 Definition sort_conversion {Γ sl sr A}
-    (ht : typing Σ Γ (tSort sl) A) (hu : typing Σ Γ (tSort sr) A)
+    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
     (canonical : A = tSort (Sort.super sr))
     (equal : normal_sort_eqb Σ sl sr = true) :
-    cumulSpec0 typing Σ Γ Conv (tSort sl) (tSort sr) A.
+    ∥ cumulSpec0 typing Σ Γ Conv (tSort sl) (tSort sr) A ∥.
 Proof.
-  subst A. apply cumul_Sort.
+  subst A. sq. apply cumul_Sort.
   - exact (typing_wf_local ht).
   - exact (typing_sort_wf wfΣ ht).
   - exact (typing_sort_wf wfΣ hu).
@@ -173,15 +177,16 @@ Proof.
 Defined.
 
 Definition check_sort_conversion {Γ sl sr A}
-    (ht : typing Σ Γ (tSort sl) A) (hu : typing Σ Γ (tSort sr) A) :
-    option (cumulSpec0 typing Σ Γ Conv (tSort sl) (tSort sr) A).
+    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥) :
+    option (∥ cumulSpec0 typing Σ Γ Conv (tSort sl) (tSort sr) A ∥).
 Proof.
   destruct (eq_dec A (tSort (Sort.super sr))) as [canonical|other]; [|exact None].
   destruct (normal_sort_eqb Σ sl sr) eqn:equal; [|exact None].
   exact (Some (sort_conversion ht hu canonical equal)).
 Defined.
 
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
+Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
 
 (** Retain the caller's translated terms in error reports after head reduction. *)
 Definition original_error t u (e : conversion_error) : conversion_error :=
@@ -190,60 +195,70 @@ Definition original_error t u (e : conversion_error) : conversion_error :=
      error_right_normal := e.(error_right_normal) |}.
 
 Fixpoint isconv_view_at (budget : nat) (normalize : normalization_function (Σ := Σ))
-    {Γ t u A s} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort s)) {struct budget} :
-    conversion_result (cumulSpec0 typing Σ Γ Conv t u A).
+    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) {struct budget} :
+    conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
   destruct (conversion_viewc hAs t u) as [same|irrel|t' step|u' step|sl sr left_eq right_eq|].
   - exact (ConvSuccess (reflexivity_conversion ht same)).
-  - apply ConvSuccess. apply cumul_PI; assumption.
+  - apply ConvSuccess. sq. apply cumul_PI; assumption.
   - destruct budget as [|budget].
-    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu).
-    + destruct (shallow_step_sound step ht) as [ht' hc].
-      destruct (isconv_view_at budget normalize _ _ _ _ _ ht' hu hAs) as [yes|e no].
-      * apply ConvSuccess. eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)|exact hc|exact yes].
+    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+    + pose proof (hstep := shallow_step_sound step ht).
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (map_squash fst hstep) hu hAs) as [yes|e no].
+      * apply ConvSuccess. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
+          |exact hstep.2|exact yes].
       * refine (ConvError (original_error t u e) _).
-        intro conv. apply no. eapply cumul_Trans;
-          [exact (typing_closed_context (wfΣ := wfΣ) ht')| |exact conv].
+        intro conv. apply no. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) hstep.1)
+          | |exact conv].
         now apply cumul_Sym.
   - destruct budget as [|budget].
-    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu).
-    + destruct (shallow_step_sound step hu) as [hu' hc].
-      destruct (isconv_view_at budget normalize _ _ _ _ _ ht hu' hAs) as [yes|e no].
-      * apply ConvSuccess. eapply cumul_Trans;
-          [exact (typing_closed_context (wfΣ := wfΣ) ht)|exact yes|].
+    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+    + pose proof (hstep := shallow_step_sound step hu).
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        ht (map_squash fst hstep) hAs) as [yes|e no].
+      * apply ConvSuccess. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
+          |exact yes|].
         now apply cumul_Sym.
       * refine (ConvError (original_error t u e) _).
-        intro conv. apply no. eapply cumul_Trans;
-          [exact (typing_closed_context (wfΣ := wfΣ) ht)|exact conv|exact hc].
+        intro conv. apply no. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
+          |exact conv|exact hstep.2].
   - subst t u. destruct (check_sort_conversion ht hu) as [hc|].
     + exact (ConvSuccess hc).
-    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu).
-  - exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu).
+    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+  - exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
 Defined.
 
 (** Check reflexivity even before asking typing validity for the type's sort. *)
+(** The sort of the common type is supplied by the caller: reading it off a
+    typing derivation would make that derivation computational. *)
 Definition isconv_term_view (budget : nat) (normalize : normalization_function (Σ := Σ))
-    {Γ t u A} (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
-    conversion_result (cumulSpec0 typing Σ Γ Conv t u A).
+    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+    conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
   destruct (eq_dec t u) as [same|different].
   - exact (ConvSuccess (reflexivity_conversion ht same)).
-  - destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hAs].
-    exact (isconv_view_at budget normalize ht hu hAs).
+  - exact (isconv_view_at budget normalize ht hu hAs).
 Defined.
 
 Definition isconv_template_view (budget : nat) (normalize : normalization_function (Σ := Σ))
     {Γ A v w} (left : typed_translation (Σ := Σ) Γ A v)
     (right : typed_translation (Σ := Σ) Γ A w) :
-    conversion_result (translated_conversion left right) :=
-  isconv_term_view budget normalize left.(translation_typing) right.(translation_typing).
+    conversion_result (∥ translated_conversion left right ∥) :=
+  isconv_term_view budget normalize left.(translation_typing)
+    right.(translation_typing) left.(translation_sorted).
 
 (** These equations hold for an arbitrary backend: the fast branches do not
     evaluate it, even when the shallow reduction budget is zero. *)
-Theorem isconv_term_view_reflexive budget normalize {Γ t A}
-    (ht hu : typing Σ Γ t A) :
-  conversion_answer (isconv_term_view budget normalize ht hu) = true.
+Theorem isconv_term_view_reflexive budget normalize {Γ t A s}
+    (ht hu : ∥ typing Σ Γ t A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+  conversion_answer (isconv_term_view budget normalize ht hu hAs) = true.
 Proof.
   unfold isconv_term_view. destruct (eq_dec t t) as [same|different].
   - reflexivity.
@@ -251,21 +266,22 @@ Proof.
 Qed.
 
 Theorem isconv_view_at_proof budget normalize {Γ t u A}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort sSProp)) :
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort sSProp) ∥) :
   conversion_answer (isconv_view_at budget normalize ht hu hAs) = true.
 Proof.
   destruct budget; cbn [isconv_view_at]; unfold conversion_viewc at 1;
     destruct (eq_dec t u) as [same|different]; reflexivity.
 Qed.
 
-Theorem isconv_term_view_iff budget normalize {Γ t u A}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
-  (conversion_answer (isconv_term_view budget normalize ht hu) = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+Theorem isconv_term_view_iff budget normalize {Γ t u A s}
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+  (conversion_answer (isconv_term_view budget normalize ht hu hAs) = true) <~>
+  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   split; [apply conversion_result_sound|].
-  intro hc. destruct (isconv_term_view budget normalize ht hu) as [yes|e no]; cbn.
+  intro hc. destruct (isconv_term_view budget normalize ht hu hAs) as [yes|e no]; cbn.
   - reflexivity.
   - exfalso. exact (no hc).
 Qed.
@@ -273,10 +289,10 @@ Qed.
 (** Equivalence also holds when the caller supplies the sort of the common
     type instead of recovering it through typing validity. *)
 Theorem isconv_view_at_iff budget normalize {Γ t u A s}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort s)) :
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
   (conversion_answer (isconv_view_at budget normalize ht hu hAs) = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   split; [apply conversion_result_sound|].
   intro hc. destruct (isconv_view_at budget normalize ht hu hAs) as [yes|e no]; cbn.
@@ -286,13 +302,14 @@ Qed.
 
 (** Rejection is exactly the absence of declarative conversion, rather than
     exhaustion of the optimization budget or failure of a shallow check. *)
-Theorem isconv_term_view_rejection_iff budget normalize {Γ t u A}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
-  (conversion_answer (isconv_term_view budget normalize ht hu) = false) <~>
-  (cumulSpec0 typing Σ Γ Conv t u A -> False).
+Theorem isconv_term_view_rejection_iff budget normalize {Γ t u A s}
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+  (conversion_answer (isconv_term_view budget normalize ht hu hAs) = false) <~>
+  (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> False).
 Proof.
   split; [apply conversion_result_rejects|].
-  intro no. destruct (isconv_term_view budget normalize ht hu) as [yes|e rejected]; cbn.
+  intro no. destruct (isconv_term_view budget normalize ht hu hAs) as [yes|e rejected]; cbn.
   - exfalso. exact (no yes).
   - reflexivity.
 Qed.
@@ -301,39 +318,42 @@ Theorem isconv_template_view_iff budget normalize {Γ A v w}
     (left : typed_translation (Σ := Σ) Γ A v)
     (right : typed_translation (Σ := Σ) Γ A w) :
   (conversion_answer (isconv_template_view budget normalize left right) = true) <~>
-  translated_conversion left right.
+  ∥ translated_conversion left right ∥.
 Proof.
   exact (isconv_term_view_iff budget normalize
-    left.(translation_typing) right.(translation_typing)).
+    left.(translation_typing) right.(translation_typing)
+    left.(translation_sorted)).
 Qed.
 
 (** Fully expanded specification for the Template translations of two
     well-typed PCUIC terms. The right side is the original [cumulSpec0]
     judgment, with no intermediate conversion alias. *)
-Theorem isconv_translated_terms_view_iff budget normalize {Γ t u A}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
+Theorem isconv_translated_terms_view_iff budget normalize {Γ t u A s}
+    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) (hAs : typing Σ Γ A (tSort s)) :
   (conversion_answer (isconv_template_view budget normalize
-    (translate_typed ht) (translate_typed hu)) = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
-Proof. exact (isconv_term_view_iff budget normalize ht hu). Qed.
+    (translate_typed ht hAs) (translate_typed hu hAs)) = true) <~>
+  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof. exact (isconv_term_view_iff budget normalize (sq ht) (sq hu) (sq hAs)). Qed.
 
-Theorem isconv_term_view_agrees budget normalize {Γ t u A}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
-  conversion_answer (isconv_term_view budget normalize ht hu) =
-  conversion_answer (isconv_term wfΣ hInj hNorm hApp normalize ht hu).
+Theorem isconv_term_view_agrees budget normalize {Γ t u A s}
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+  conversion_answer (isconv_term_view budget normalize ht hu hAs) =
+  conversion_answer (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
 Proof.
-  destruct (isconv_term_view budget normalize ht hu) as [yes|e no];
-    destruct (isconv_term wfΣ hInj hNorm hApp normalize ht hu) as [yes'|e' no']; cbn.
+  destruct (isconv_term_view budget normalize ht hu hAs) as [yes|e no];
+    destruct (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs) as [yes'|e' no']; cbn.
   - reflexivity.
   - exfalso. exact (no' yes).
   - exfalso. exact (no yes').
   - reflexivity.
 Qed.
 
-Theorem isconv_term_view_budget_independent first second normalize {Γ t u A}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) :
-  conversion_answer (isconv_term_view first normalize ht hu) =
-  conversion_answer (isconv_term_view second normalize ht hu).
+Theorem isconv_term_view_budget_independent first second normalize {Γ t u A s}
+    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
+    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+  conversion_answer (isconv_term_view first normalize ht hu hAs) =
+  conversion_answer (isconv_term_view second normalize ht hu hAs).
 Proof. rewrite !isconv_term_view_agrees. reflexivity. Qed.
 
 End Views.

@@ -52,6 +52,10 @@ Record validation_settings {cf : checker_flags} (Σ : global_env_ext) := {
   validation_normalizer : normalization_function (Σ := Σ);
   validation_conversion_budget : nat;
   validation_head_fuel : nat;
+  (** the sort reader answers at the configured fuel: the one assumption the
+      completeness theory makes about the reader, see [SortReaderComplete] *)
+  validation_reading : SortReaderComplete (sq validation_environment)
+    (sq validation_injectivity) validation_normalizer validation_head_fuel;
   validation_guard : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}
 }.
 
@@ -62,11 +66,13 @@ Arguments validation_application {cf Σ} _.
 Arguments validation_normalizer {cf Σ} _.
 Arguments validation_conversion_budget {cf Σ} _.
 Arguments validation_head_fuel {cf Σ} _.
+Arguments validation_reading {cf Σ} _ _ _ _.
 Arguments validation_guard {cf Σ} _ _ _ _.
 
 Definition configured_validation {cf : checker_flags} {Σ} (settings : validation_settings Σ) :=
-  validate_annotations settings.(validation_environment) settings.(validation_injectivity)
-    settings.(validation_normalization) settings.(validation_application)
+  validate_annotations (sq settings.(validation_environment))
+    (sq settings.(validation_injectivity))
+    (sq settings.(validation_normalization)) (sq settings.(validation_application))
     settings.(validation_normalizer) settings.(validation_conversion_budget)
     settings.(validation_head_fuel) settings.(validation_guard).
 
@@ -119,44 +125,52 @@ Proof.
 Qed.
 
 Lemma sorted_metadata_ready {cf : checker_flags} {Σ Γ t s}
-    (settings : validation_settings Σ) fuel (hw : wf_local Σ Γ)
+    (settings : validation_settings Σ) fuel (hw : ∥ wf_local Σ Γ ∥)
     (assigned : typing Σ Γ t (tSort s))
     (available : validation_available (configured_validation settings fuel) Γ t) :
-    {result & sort_metadata_at settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalizer) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ hw t s = Some result}.
+    exists result, sort_metadata_at (sq settings.(validation_environment))
+      (sq settings.(validation_injectivity)) settings.(validation_normalizer)
+      settings.(validation_head_fuel) (configured_validation settings fuel)
+      Γ hw t s = Some result.
 Proof.
-  exact (sort_metadata_at_complete settings.(validation_environment) settings.(validation_injectivity)
-    settings.(validation_normalization) settings.(validation_normalizer) settings.(validation_head_fuel)
-    (configured_validation settings fuel) hw assigned (available hw)).
+  exact (sort_metadata_at_complete settings.(validation_environment)
+    settings.(validation_injectivity) settings.(validation_normalization)
+    settings.(validation_normalizer) settings.(validation_head_fuel)
+    settings.(validation_reading) (configured_validation settings fuel)
+    hw (sq assigned) (available hw)).
 Qed.
 
 Lemma sorted_metadata_any_ready {cf : checker_flags} {Σ Γ t s}
-    (settings : validation_settings Σ) fuel (hw : wf_local Σ Γ)
+    (settings : validation_settings Σ) fuel (hw : ∥ wf_local Σ Γ ∥)
     (assigned : typing Σ Γ t (tSort s))
     (available : validation_available (configured_validation settings fuel) Γ t) :
-    {result & sort_metadata settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalizer) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ hw t = Some result}.
+    exists result, sort_metadata (sq settings.(validation_environment))
+      (sq settings.(validation_injectivity)) settings.(validation_normalizer)
+      settings.(validation_head_fuel) (configured_validation settings fuel)
+      Γ hw t = Some result.
 Proof.
-  destruct (sort_metadata_complete settings.(validation_environment) settings.(validation_injectivity)
-    settings.(validation_normalization) settings.(validation_normalizer) settings.(validation_head_fuel)
-    (configured_validation settings fuel) hw assigned (available hw)) as [result [success equal]].
+  destruct (sort_metadata_complete settings.(validation_environment)
+    settings.(validation_injectivity) settings.(validation_normalization)
+    settings.(validation_normalizer) settings.(validation_head_fuel)
+    settings.(validation_reading) (configured_validation settings fuel)
+    hw (sq assigned) (available hw)) as [result [success equal]].
   now exists result.
 Qed.
 
 Lemma checked_metadata_ready {cf : checker_flags} {Σ Γ t A s}
-    (settings : validation_settings Σ) (expected : typing Σ Γ A (tSort s))
-    (inferred : metadata_result (Σ := Σ) Γ t) (assigned : typing Σ Γ t A) :
-    {result & check_metadata_inferred settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application)
-      settings.(validation_normalizer) settings.(validation_conversion_budget)
-      settings.(validation_head_fuel) expected inferred = Some result}.
+    (settings : validation_settings Σ) (hA : ∥ typing Σ Γ A (tSort s) ∥)
+    I (hI : ∥ typing Σ Γ t I ∥) (assigned : typing Σ Γ t A) :
+    exists result, check_metadata_inferred (sq settings.(validation_environment))
+      (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
+      (sq settings.(validation_application)) settings.(validation_normalizer)
+      settings.(validation_conversion_budget) settings.(validation_head_fuel)
+      hA (existT _ I hI) = Some result.
 Proof.
-  exact (check_metadata_inferred_complete settings.(validation_environment) settings.(validation_injectivity)
-    settings.(validation_normalization) settings.(validation_application)
-    settings.(validation_normalizer) settings.(validation_conversion_budget)
-    settings.(validation_head_fuel) expected inferred assigned).
+  exact (check_metadata_inferred_complete settings.(validation_environment)
+    settings.(validation_injectivity) settings.(validation_normalization)
+    settings.(validation_application) settings.(validation_normalizer)
+    settings.(validation_conversion_budget) settings.(validation_head_fuel)
+    settings.(validation_reading) hA I hI (sq assigned)).
 Qed.
 
 Lemma check_case_shape_complete {cf : checker_flags} {Σ ci p md id}
@@ -254,7 +268,7 @@ Proof.
   - intros Σ wfΣ Γ hw n decl lookup ready settings.
     exists 1. intros fuel enough checked_context. destruct fuel as [|fuel]; [lia|].
     cbn [configured_validation validate_annotations].
-    apply (from_some_success _ _ decl lookup). intros found. eexists. reflexivity.
+    apply (from_some_prop _ _ decl lookup). intros found. eexists. reflexivity.
   - intros Σ wfΣ Γ hw s ready hs settings.
     exists 1. intros fuel enough checked_context. destruct fuel as [|fuel]; [lia|].
     cbn [configured_validation validate_annotations].
@@ -271,7 +285,7 @@ Proof.
     cbn [configured_validation validate_annotations]. rw sortingA.
     destruct (Classes.eq_dec (relevance_of_sort sA) (binder_relevance na)) as [same|different]; [|contradiction].
     destruct (sorted_metadata_ready settings fuel
-      (localenv_cons_abs checked_context (recovered_assumption sortedA same)) hB availableB)
+      (cons_abs_sq (sq settings.(validation_environment)) checked_context sortedA same) hB availableB)
       as [sortedB sortingB]. rw sortingB.
     eexists. reflexivity.
   - intros Σ wfΣ Γ hw na A b B sA sB ready hdecl [domain unused] hB codomain hb body settings.
@@ -284,10 +298,10 @@ Proof.
     destruct (sorted_metadata_ready settings fuel checked_context hA availableA) as [sortedA sortingA].
     cbn [configured_validation validate_annotations]. rw sortingA.
     destruct (Classes.eq_dec (relevance_of_sort sA) (binder_relevance na)) as [same|different]; [|contradiction].
-    pose (hw' := localenv_cons_abs checked_context (recovered_assumption sortedA same)).
+    pose (hw' := cons_abs_sq (sq settings.(validation_environment)) checked_context sortedA same).
     destruct (sorted_metadata_ready settings fuel hw' hB availableB) as [sortedB sortingB]. rw sortingB.
-    destruct (availableb hw') as [inferred accepted]. rw accepted.
-    destruct (checked_metadata_ready settings sortedB inferred hb) as [checked success_b]. rw success_b.
+    destruct (availableb hw') as [[Ib hIb] accepted]. rw accepted.
+    destruct (checked_metadata_ready settings sortedB Ib hIb hb) as [checked success_b]. rw success_b.
     eexists. reflexivity.
   - intros Σ wfΣ Γ hw na b A body B sd sB ready hdecl [domain value]
       hB codomain hbody body_ready settings.
@@ -300,13 +314,13 @@ Proof.
     destruct (sorted_metadata_ready settings fuel checked_context hA availableA) as [sortedA sortingA].
     cbn [configured_validation validate_annotations]. rw sortingA.
     destruct (Classes.eq_dec (relevance_of_sort sd) (binder_relevance na)) as [same|different]; [|contradiction].
-    destruct (availableb checked_context) as [inferred accepted]. rw accepted.
-    destruct (checked_metadata_ready settings sortedA inferred hb) as [checked success_b]. rw success_b.
-    pose (hw' := localenv_cons_def checked_context (recovered_definition sortedA same checked)).
+    destruct (availableb checked_context) as [[Ib hIb] accepted]. rw accepted.
+    destruct (checked_metadata_ready settings sortedA Ib hIb hb) as [checked success_b]. rw success_b.
+    pose (hw' := cons_def_sq (sq settings.(validation_environment)) checked_context sortedA same checked).
     destruct (sorted_metadata_any_ready settings fuel hw' hB availableB)
       as [[sB' sortedB] sortingB]. rw sortingB.
-    destruct (availablebody hw') as [inferred_body accepted_body]. rw accepted_body.
-    destruct (checked_metadata_ready settings sortedB inferred_body hbody) as [checked_body success_body].
+    destruct (availablebody hw') as [[Ibody hIbody] accepted_body]. rw accepted_body.
+    destruct (checked_metadata_ready settings sortedB Ibody hIbody hbody) as [checked_body success_body].
     rw success_body. eexists. reflexivity.
   - intros Σ wfΣ Γ hw f na A B sA sB a ready hdecl [domain unused]
       hB codomain hf function ha argument settings.
@@ -319,17 +333,15 @@ Proof.
     destruct (sorted_metadata_ready settings fuel checked_context hA availableA) as [sortedA sortingA].
     cbn [configured_validation validate_annotations]. rw sortingA.
     destruct (Classes.eq_dec (relevance_of_sort sA) (binder_relevance na)) as [same|different]; [|contradiction].
-    pose (hw' := localenv_cons_abs checked_context (recovered_assumption sortedA same)).
+    pose (hw' := cons_abs_sq (sq settings.(validation_environment)) checked_context sortedA same).
     destruct (sorted_metadata_ready settings fuel hw' hB availableB) as [sortedB sortingB]. rw sortingB.
-    assert (hp : typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB))).
-    { exact (type_Prod Σ Γ na A B sA sB (recovered_assumption sortedA same) sortedB). }
-    destruct (availablef checked_context) as [inferred_f accepted_f]. rw accepted_f.
-    match goal with |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected inferred_f] =>
-      destruct (checked_metadata_ready settings expected inferred_f hf) as [checked_f success_f]
+    destruct (availablef checked_context) as [[If hIf] accepted_f]. rw accepted_f.
+    match goal with |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected _] =>
+      destruct (checked_metadata_ready settings expected If hIf hf) as [checked_f success_f]
     end.
     rw success_f.
-    destruct (availablea checked_context) as [inferred_a accepted_a]. rw accepted_a.
-    destruct (checked_metadata_ready settings sortedA inferred_a ha) as [checked_a success_a]. rw success_a.
+    destruct (availablea checked_context) as [[Ia hIa] accepted_a]. rw accepted_a.
+    destruct (checked_metadata_ready settings sortedA Ia hIa ha) as [checked_a success_a]. rw success_a.
     eexists. reflexivity.
   - intros Σ wfΣ Γ hw c u decl global ready hd hu settings.
     exists 1. intros fuel enough checked_context. destruct fuel as [|fuel]; [lia|].
@@ -337,7 +349,7 @@ Proof.
       (wfΣ := settings.(validation_environment)) hd).
     apply declared_constant_lookup_gen in found.
     cbn [configured_validation validate_annotations].
-    apply (from_some_success _ _ decl found). intros lookup.
+    apply (from_some_prop _ _ decl found). intros lookup.
     destruct (instance_dec (Σ := Σ) (cst_universes decl) u) as [valid|invalid];
       [|exfalso; exact (invalid hu)].
     eexists. reflexivity.
@@ -348,7 +360,7 @@ Proof.
       (wfΣ := settings.(validation_environment)) hd).
     apply declared_inductive_lookup_gen in found.
     cbn [configured_validation validate_annotations].
-    apply (from_some_success _ _ (md, id) found). intros lookup.
+    apply (from_some_prop _ _ (md, id) found). intros lookup.
     destruct (instance_dec (Σ := Σ) (ind_universes md) u) as [valid|invalid];
       [|exfalso; exact (invalid hu)].
     assert (typed_args : ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u))).
@@ -358,7 +370,7 @@ Proof.
         settings.(validation_injectivity) settings.(validation_normalization)
         settings.(validation_application) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
-        (configured_validation settings fuel) Γ checked_context tel args typed_args budget
+        settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typed_args budget
         ltac:(len; lia) hwΔ (success fuel ltac:(lia))) as [result accepted]
     end.
     rw accepted. eexists. reflexivity.
@@ -369,7 +381,7 @@ Proof.
       (wfΣ := settings.(validation_environment)) hd).
     apply declared_constructor_lookup_gen in found.
     cbn [configured_validation validate_annotations].
-    apply (from_some_success _ _ (md, id, cd) found). intros lookup.
+    apply (from_some_prop _ _ (md, id, cd) found). intros lookup.
     destruct (instance_dec (Σ := Σ) (ind_universes md) u) as [valid|invalid];
       [|exfalso; exact (invalid hu)].
     assert (typed_args : ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd u))).
@@ -379,7 +391,7 @@ Proof.
         settings.(validation_injectivity) settings.(validation_normalization)
         settings.(validation_application) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
-        (configured_validation settings fuel) Γ checked_context tel args typed_args budget
+        settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typed_args budget
         ltac:(len; lia) hwΔ (success fuel ltac:(lia))) as [result accepted]
     end.
     rw accepted. eexists. reflexivity.
@@ -399,14 +411,14 @@ Proof.
       (wfΣ := settings.(validation_environment)) hd).
     apply declared_inductive_lookup_gen in found.
     cbn [configured_validation validate_annotations].
-    apply (from_some_success _ _ (md, id) found). intros lookup.
+    apply (from_some_prop _ _ (md, id) found). intros lookup.
     assert (shape : case_annotation_constraints (Σ := Σ) ci p (psort p) md id (pindices p)).
     { constructor; assumption || reflexivity. }
     destruct (check_case_shape_complete shape) as [constraints shape_success]. rw shape_success.
     destruct (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ checked_context predctx hwPred availableCtx)
+      settings.(validation_reading) (configured_validation settings fuel) Γ checked_context predctx hwPred availableCtx)
       as [checked_pred context_success]. rw context_success.
     destruct (sorted_metadata_ready settings fuel checked_pred hret availableRet)
       as [sortedRet sortingRet]. rw sortingRet.
@@ -418,20 +430,20 @@ Proof.
         settings.(validation_injectivity) settings.(validation_normalization)
         settings.(validation_application) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
-        (configured_validation settings fuel) Γ checked_context tel _ typedArgs budget
+        settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel _ typedArgs budget
         ltac:(len; lia) hwΔ availableArgs) as [arguments acceptedArgs]
     end.
     rw acceptedArgs.
-    destruct (availableScrut checked_context) as [inferredScrut acceptedScrut]. rw acceptedScrut.
-    match goal with |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected inferredScrut] =>
-      destruct (checked_metadata_ready settings expected inferredScrut hc) as [checkedScrut successScrut]
+    destruct (availableScrut checked_context) as [[Iscrut hIscrut] acceptedScrut]. rw acceptedScrut.
+    match goal with |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected _] =>
+      destruct (checked_metadata_ready settings expected Iscrut hIscrut hc) as [checkedScrut successScrut]
     end.
     rw successScrut.
     destruct (decide_reflected (PCUICCases.wf_branchesP id brs)) as [validBrs|invalidBrs]; [|contradiction].
     destruct (validate_branches_complete settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ checked_context ci p (psort p) md id ptm 0 _ _
+      settings.(validation_reading) (configured_validation settings fuel) Γ checked_context ci p (psort p) md id ptm 0 _ _
       (branch_induction_typings typed_brs) availableBrs) as [branches acceptedBrs].
     rw acceptedBrs. eexists. reflexivity.
   - intros Σ wfΣ Γ hw p c u md id cd pd hd args s global ready hu hc scrut_ready
@@ -445,7 +457,7 @@ Proof.
     apply declared_projection_lookup_gen in found.
     pose proof (npars := proj2 (proj2 hd)).
     cbn [configured_validation validate_annotations].
-    apply (from_some_success _ _ (md, id, cd, pd) found). intros lookup.
+    apply (from_some_prop _ _ (md, id, cd, pd) found). intros lookup.
     destruct (Nat.eq_dec (ind_npars md) (proj_npars p)) as [same|different]; [|contradiction].
     destruct (instance_dec (Σ := Σ) (ind_universes md) u) as [valid|invalid]; [|contradiction].
     destruct (Nat.eq_dec #|args| (ind_npars md)) as [same_length|different]; [|contradiction].
@@ -456,13 +468,13 @@ Proof.
         settings.(validation_injectivity) settings.(validation_normalization)
         settings.(validation_application) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
-        (configured_validation settings fuel) Γ checked_context tel args typedArgs budget
+        settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typedArgs budget
         ltac:(len; lia) hwΔ availableArgs) as [arguments acceptedArgs]
     end.
     rw acceptedArgs.
-    destruct (availableScrut checked_context) as [inferredScrut acceptedScrut]. rw acceptedScrut.
-    match goal with |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected inferredScrut] =>
-      destruct (checked_metadata_ready settings expected inferredScrut hc) as [checkedScrut successScrut]
+    destruct (availableScrut checked_context) as [[Iscrut hIscrut] acceptedScrut]. rw acceptedScrut.
+    match goal with |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected _] =>
+      destruct (checked_metadata_ready settings expected Iscrut hIscrut hc) as [checkedScrut successScrut]
     end.
     rw successScrut.
     assert (typedPars : ctx_inst (typing Σ) Γ args (List.rev (subst_instance u (ind_params md : context)))).
@@ -472,12 +484,12 @@ Proof.
         settings.(validation_injectivity) settings.(validation_normalization)
         settings.(validation_application) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
-        (configured_validation settings fuel) Γ checked_context tel args typedPars budget
+        settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typedPars budget
         ltac:(len; lia) hwΔ availableArgs) as [parameters acceptedPars]
     end.
     rw acceptedPars.
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [validSort|invalidSort].
-    + apply when_verified_success; [now apply normal_sort_eqb_spec|].
+    + apply when_verified_prop_success; [now apply normal_sort_eqb_spec|].
       intro verified. eexists. reflexivity.
     + exfalso. exact (invalidSort (typing_wf_sort settings.(validation_environment) hT)).
   - intros Σ wfΣ Γ hw ds n decl Ξ guarded lookup ready types type_ready bodies body_ready wfFix settings.
@@ -491,18 +503,18 @@ Proof.
     destruct (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ checked_context Ξ hwΞ availableCtx)
+      settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ hwΞ availableCtx)
       as [checkedΞ acceptedCtx].
     cbn [configured_validation validate_annotations]. rw acceptedCtx.
     destruct (validate_definitions_complete settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ checked_context Ξ checkedΞ ds types bodies availableDefs)
-      as [[checkedTypes checkedBodies] acceptedDefs].
+      settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ checkedΞ ds types bodies availableDefs)
+      as [checkedDefs acceptedDefs].
     rw acceptedDefs.
     destruct (validation_guard settings Fix Γ ds) as [validGuard|invalidGuard]; [|contradiction].
-    apply (from_some_success _ _ decl lookup). intros found.
-    apply when_verified_success; [exact wfFix|]. intro verified.
+    apply (from_some_prop _ _ decl lookup). intros found.
+    apply when_verified_prop_success; [exact wfFix|]. intro verified.
     eexists. reflexivity.
   - intros Σ wfΣ Γ hw ds n decl Ξ guarded lookup ready types type_ready bodies body_ready wfFix settings.
     destruct (eventually_pair _ _
@@ -515,18 +527,18 @@ Proof.
     destruct (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ checked_context Ξ hwΞ availableCtx)
+      settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ hwΞ availableCtx)
       as [checkedΞ acceptedCtx].
     cbn [configured_validation validate_annotations]. rw acceptedCtx.
     destruct (validate_definitions_complete settings.(validation_environment) settings.(validation_injectivity)
       settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
-      (configured_validation settings fuel) Γ checked_context Ξ checkedΞ ds types bodies availableDefs)
-      as [[checkedTypes checkedBodies] acceptedDefs].
+      settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ checkedΞ ds types bodies availableDefs)
+      as [checkedDefs acceptedDefs].
     rw acceptedDefs.
     destruct (validation_guard settings CoFix Γ ds) as [validGuard|invalidGuard]; [|contradiction].
-    apply (from_some_success _ _ decl lookup). intros found.
-    apply when_verified_success; [exact wfFix|]. intro verified.
+    apply (from_some_prop _ _ decl lookup). intros found.
+    apply when_verified_prop_success; [exact wfFix|]. intro verified.
     eexists. reflexivity.
   - intros Σ wfΣ Γ hw t A B s ready ht complete hB completeB conv. exact complete.
 Qed.
@@ -543,20 +555,23 @@ Qed.
 
 Theorem validate_annotated_context_complete {cf : checker_flags} {Σ Γ Δ}
     (settings : validation_settings Σ) (hw : wf_local Σ (Γ ,,, Δ)) :
-    eventually (fun fuel => forall checked_context : wf_local Σ Γ,
-      {result & validate_context settings.(validation_environment) settings.(validation_injectivity)
-        settings.(validation_normalization) settings.(validation_application)
+    eventually (fun fuel => forall checked_context : ∥ wf_local Σ Γ ∥,
+      exists result, validate_context (sq settings.(validation_environment))
+        (sq settings.(validation_injectivity))
+        (sq settings.(validation_normalization)) (sq settings.(validation_application))
         settings.(validation_normalizer) settings.(validation_conversion_budget)
         settings.(validation_head_fuel) (configured_validation settings fuel)
-        Γ checked_context Δ = Some result}).
+        Γ checked_context Δ = Some result).
 Proof.
   pose proof (ready := env_prop_wf_local metadata_validation_complete_env
     Σ settings.(validation_environment) (Γ ,,, Δ) hw).
   destruct (context_eventual (All_local_env_app_inv ready).2 settings) as [bound success].
   exists bound. intros fuel enough checked_context.
-  exact (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
+  exact (validate_context_complete settings.(validation_environment)
+    settings.(validation_injectivity)
     settings.(validation_normalization) settings.(validation_application)
     settings.(validation_normalizer) settings.(validation_conversion_budget)
-    settings.(validation_head_fuel) (configured_validation settings fuel)
+    settings.(validation_head_fuel) settings.(validation_reading)
+    (configured_validation settings fuel)
     Γ checked_context Δ hw (success fuel enough)).
 Qed.
