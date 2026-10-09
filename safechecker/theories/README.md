@@ -282,6 +282,18 @@ annotation recovery derivations for an identity, an application, checked cast
 removal and unary inductive eta expansion, and verifies their PCUIC typing.
 
 
+## Running the checker on a quoted Rocq term
+
+[`TemplateQuoteCheck.v`](TemplateQuoteCheck.v) quotes a Rocq definition with
+`MetaRocq Quote Recursively Definition`, from the quoting plugin of
+`template-rocq`, and runs `check_template_environment` on the environment it
+returns. The three assumptions the resources carry are propositions after the
+squash sweep, so assuming them there costs no reduction. The guard decision is
+data and the guard is an axiom, so an input containing a fixpoint or a
+cofixpoint stops the evaluation where the checker asks about it; inputs
+without recursion run through.
+
+
 ## Concrete annotation recovery
 
 [`TemplateAnnotationRecovery.v`](TemplateAnnotationRecovery.v) uses
@@ -291,7 +303,10 @@ Its public entry points take no arbitrary `normalization_function` argument:
 - `infer_template_annotations` searches for annotations and an inferred type.
 - `check_template_annotations` checks annotations at an expected type.
 - `recover_template_annotations` obtains a sufficient search bound from a
-  reference annotation derivation and returns a certified reconstruction.
+  reference annotation derivation. Its conclusion is squashed: the reference
+  type's sort would have to be read out of the reference derivation, which is
+  propositional, so what the theorem says is that the search succeeds at some
+  sufficient fuel. The search is what computes, the bound is not.
 
 The recovery completeness and reconstruction conversion theorems use this
 same concrete evaluator. The component proofs remain generic so they can be
