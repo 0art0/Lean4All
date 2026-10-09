@@ -98,12 +98,26 @@ Definition global_decl_adaptation (raw d : Ast.Env.global_decl) : Type :=
   | _, _ => False
   end.
 
-(** A checked PCUIC declaration, sent back and compared with the input. *)
-Definition checked_decl_adaptation (kn : kername)
-    (raw : Ast.Env.global_decl) (d : global_decl) : Type :=
-  global_decl_adaptation raw (trans_global_decl kn d).
-
 End Readback.
+
+(** A checked PCUIC declaration, related to the input it came from.  A
+    constant is sent back by [trans_constant_body] and compared field by
+    field; an inductive block is related by a parameter, because what a
+    checker can say about a block depends on how it elaborates it, and
+    Template terms have no decidable equality here to state the strongest
+    version. *)
+Definition inductive_readback : Type :=
+  kername -> Ast.Env.mutual_inductive_body -> mutual_inductive_body -> Type.
+
+Definition checked_decl_adaptation (adapt : Ast.term -> Ast.term -> Type)
+    (ind_read : inductive_readback) (kn : kername)
+    (raw : Ast.Env.global_decl) (d : global_decl) : Type :=
+  match raw, d with
+  | Ast.Env.ConstantDecl a, ConstantDecl b =>
+      constant_adaptation adapt a (trans_constant_body b)
+  | Ast.Env.InductiveDecl a, InductiveDecl b => ind_read kn a b
+  | _, _ => False
+  end.
 
 (** ** Name clashes
 
@@ -130,15 +144,17 @@ Definition raw_universes_decl (d : Ast.Env.global_decl) : universes_decl :=
 (** A checked declaration keeps the input's universe declaration, whatever the
     terms did, so the environment a declaration is checked in can be formed
     before the declaration is checked. *)
-Lemma checked_decl_universes {adapt kn raw d} :
-  checked_decl_adaptation adapt kn raw d ->
+Lemma checked_decl_universes {adapt ind_read kn raw d} :
+  (forall kn' a b, ind_read kn' a b ->
+     b.(ind_universes) = a.(Ast.Env.ind_universes)) ->
+  checked_decl_adaptation adapt ind_read kn raw d ->
   universes_decl_of_decl d = raw_universes_decl raw.
 Proof.
-  destruct raw as [rawc|rawm], d as [c|m]; cbn; intro h.
+  intro hu. destruct raw as [rawc|rawm], d as [c|m]; cbn; intro h.
   - exact (eq_sym (fst (snd (snd h)))).
   - exact (match h with end).
   - exact (match h with end).
-  - exact (eq_sym (fst (snd (snd (snd (snd h)))))).
+  - exact (hu _ _ _ h).
 Qed.
 
 (** ** The walk
@@ -157,14 +173,16 @@ Definition constant_checker : Type :=
       on_constant_decl (lift_typing typing) Σ d *
       constant_adaptation adapt raw (trans_constant_body d)).
 
-Definition inductive_checker : Type :=
+Definition inductive_checker (ind_read : inductive_readback) : Type :=
   forall (Σ : global_env_ext), wf Σ ->
   forall (kn : kername) (raw : Ast.Env.mutual_inductive_body),
     option (∑ m : mutual_inductive_body,
-      on_inductive (lift_typing typing) Σ kn m *
-      mutual_inductive_adaptation adapt raw (trans_minductive_body kn m)).
+      on_inductive (lift_typing typing) Σ kn m * ind_read kn raw m).
 
-Context (check_const : constant_checker) (check_ind : inductive_checker).
+Context (ind_read : inductive_readback)
+  (ind_read_universes : forall kn' a b, ind_read kn' a b ->
+     b.(ind_universes) = a.(Ast.Env.ind_universes)).
+Context (check_const : constant_checker) (check_ind : inductive_checker ind_read).
 Context (univs : ContextSet.t) (retro : Retroknowledge.t)
   (huniv : on_global_univs univs).
 
@@ -177,7 +195,7 @@ Definition prefix_wf {decls}
 
 Definition kn_decl_adaptation (kraw : kername * Ast.Env.global_decl)
     (kd : kername * global_decl) : Type :=
-  (kraw.1 = kd.1) × checked_decl_adaptation adapt kd.1 kraw.2 kd.2.
+  (kraw.1 = kd.1) × checked_decl_adaptation adapt ind_read kd.1 kraw.2 kd.2.
 
 Definition checked_declarations (raws : Ast.Env.global_declarations) : Type :=
   ∑ decls : global_declarations,
@@ -192,7 +210,7 @@ Definition check_declaration (decls : global_declarations)
     (kn : kername) (raw : Ast.Env.global_decl) :
   option (∑ d : global_decl,
     on_global_decls_data (lift_typing typing) univs retro decls kn d *
-    checked_decl_adaptation adapt kn raw d).
+    checked_decl_adaptation adapt ind_read kn raw d).
 Proof.
   destruct (fresh_global_dec kn decls) as [fresh|_]; [|exact None].
   destruct (on_udecl_dec univs (raw_universes_decl raw)) as [hudecl|_]; [|exact None].
@@ -200,19 +218,23 @@ Proof.
   pose proof (wfΣ := prefix_wf hdecls : wf Σ).
   destruct raw as [rawc|rawm].
   - destruct (check_const Σ wfΣ rawc) as [[d [hd hread]]|]; [|exact None].
-    assert (hread' : checked_decl_adaptation adapt kn
+    assert (hread' : checked_decl_adaptation adapt ind_read kn
       (Ast.Env.ConstantDecl rawc) (ConstantDecl d)) by exact hread.
     refine (Some (existT _ (ConstantDecl d) (_, hread'))).
     refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-    + rw (checked_decl_universes (kn := kn) hread'). exact hudecl.
-    + rw (checked_decl_universes (kn := kn) hread'). exact hd.
+    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+      exact hudecl.
+    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+      exact hd.
   - destruct (check_ind Σ wfΣ kn rawm) as [[m [hm hread]]|]; [|exact None].
-    assert (hread' : checked_decl_adaptation adapt kn
+    assert (hread' : checked_decl_adaptation adapt ind_read kn
       (Ast.Env.InductiveDecl rawm) (InductiveDecl m)) by exact hread.
     refine (Some (existT _ (InductiveDecl m) (_, hread'))).
     refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-    + rw (checked_decl_universes (kn := kn) hread'). exact hudecl.
-    + rw (checked_decl_universes (kn := kn) hread'). exact hm.
+    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+      exact hudecl.
+    + rw (checked_decl_universes (kn := kn) ind_read_universes hread').
+      exact hm.
 Defined.
 
 Fixpoint check_declarations (raws : Ast.Env.global_declarations) :
@@ -237,21 +259,27 @@ End Walk.
     readback of every declaration.  The environment's own universes and
     retroknowledge are the input's: a check changes neither. *)
 Definition checked_global_env {cf : checker_flags}
-    (adapt : Ast.term -> Ast.term -> Type) (raw : Ast.Env.global_env) : Type :=
+    (adapt : Ast.term -> Ast.term -> Type) (ind_read : inductive_readback)
+    (raw : Ast.Env.global_env) : Type :=
   ∑ Σ : global_env,
     wf Σ *
     (Σ.(universes) = raw.(Ast.Env.universes)) *
     (Σ.(retroknowledge) = raw.(Ast.Env.retroknowledge)) *
-    All2 (kn_decl_adaptation adapt) raw.(Ast.Env.declarations) Σ.(declarations).
+    All2 (kn_decl_adaptation adapt ind_read) raw.(Ast.Env.declarations)
+      Σ.(declarations).
 
 Definition check_global_env {cf : checker_flags}
-    {adapt : Ast.term -> Ast.term -> Type}
-    (check_const : constant_checker adapt) (check_ind : inductive_checker adapt)
-    (raw : Ast.Env.global_env) : option (checked_global_env adapt raw).
+    {adapt : Ast.term -> Ast.term -> Type} {ind_read : inductive_readback}
+    (ind_read_universes : forall kn' a b, ind_read kn' a b ->
+       b.(ind_universes) = a.(Ast.Env.ind_universes))
+    (check_const : constant_checker adapt)
+    (check_ind : inductive_checker ind_read)
+    (raw : Ast.Env.global_env) :
+  option (checked_global_env adapt ind_read raw).
 Proof.
   destruct (on_global_univs_dec raw.(Ast.Env.universes)) as [huniv|_]; [|exact None].
-  destruct (check_declarations adapt check_const check_ind
-    raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) huniv
+  destruct (check_declarations adapt ind_read ind_read_universes check_const
+    check_ind raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) huniv
     raw.(Ast.Env.declarations)) as [[decls [hdecls readback]]|]; [|exact None].
   refine (Some (existT _ (prefix_env raw.(Ast.Env.universes)
     raw.(Ast.Env.retroknowledge) decls) _)).

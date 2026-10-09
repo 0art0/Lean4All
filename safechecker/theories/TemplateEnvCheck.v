@@ -230,17 +230,23 @@ Definition template_constant_checker {cf : checker_flags}
     the universe conditions are discharged here, constants are checked by
     elaboration, and a checker for inductive blocks is still an argument. *)
 Definition check_template_env {cf : checker_flags}
-    (res : elaboration_resources cf)
-    (check_ind : inductive_checker template_adaptation)
+    (res : elaboration_resources cf) {ind_read : inductive_readback}
+    (ind_read_universes : forall kn a b, ind_read kn a b ->
+       b.(ind_universes) = a.(Ast.Env.ind_universes))
+    (check_ind : inductive_checker ind_read)
     (raw : Ast.Env.global_env) :
-    option (checked_global_env template_adaptation raw) :=
-  check_global_env (template_constant_checker res) check_ind raw.
+    option (checked_global_env template_adaptation ind_read raw) :=
+  check_global_env ind_read_universes (template_constant_checker res)
+    check_ind raw.
 
 (** What success gives: the environment is well formed, which is what every
     consumer of the elaborator and the conversion checker asks for. *)
 Theorem check_template_env_sound {cf : checker_flags}
-    (res : elaboration_resources cf)
-    (check_ind : inductive_checker template_adaptation)
-    (raw : Ast.Env.global_env) (result : checked_global_env template_adaptation raw) :
-  check_template_env res check_ind raw = Some result -> wf result.π1.
+    (res : elaboration_resources cf) {ind_read : inductive_readback}
+    (ind_read_universes : forall kn a b, ind_read kn a b ->
+       b.(ind_universes) = a.(Ast.Env.ind_universes))
+    (check_ind : inductive_checker ind_read) (raw : Ast.Env.global_env)
+    (result : checked_global_env template_adaptation ind_read raw) :
+  check_template_env res ind_read_universes check_ind raw = Some result ->
+  wf result.π1.
 Proof. intros _. exact (fst (fst (fst result.π2))). Qed.

@@ -19,12 +19,13 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICWfUniverses PCUICLiftSubst PCUICSubslet
   PCUICCtxInst.
-From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
+From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
   PCUICCertifiedNormalizationFuel TemplateBidirectional TemplateAnnotationSearch
-  TemplateEnvUniverses TemplateEnvWalk TemplateEnvCheck PCUICTelescopeType.
+  TemplateEnvUniverses TemplateEnvWalk TemplateEnvCheck PCUICTelescopeType
+  PCUICPositivityCheck PCUICIndProjCheck.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.
@@ -138,8 +139,14 @@ Definition arities_block (raw : Ast.Env.mutual_inductive_body)
      ind_universes := raw.(Ast.Env.ind_universes);
      ind_variance := raw.(Ast.Env.ind_variance) |}.
 
+
 (** What the first stage produces.  [ar_wf] is the point of it: the second
-    stage elaborates the constructors' arguments in that environment. *)
+    stage elaborates the constructors' arguments in that environment.
+
+    The block is required to have a SINGLE body.  A mutual block needs the
+    same checks with the per-body lists zipped, and keeping the one body
+    explicit here is what keeps the second stage free of dependent rewriting
+    along the shape of that list. *)
 Record checked_arities (kn : kername)
     (raw : Ast.Env.mutual_inductive_body) : Type := {
   ar_params : context;
@@ -147,9 +154,13 @@ Record checked_arities (kn : kername)
   ar_params_read : context_adaptation template_adaptation
     raw.(Ast.Env.ind_params) (trans_local ar_params);
   ar_npars : context_assumptions ar_params = raw.(Ast.Env.ind_npars);
-  ar_shapes : All (checked_body_shape ar_params) raw.(Ast.Env.ind_bodies);
+  ar_body : Ast.Env.one_inductive_body;
+  ar_bodies_eq : raw.(Ast.Env.ind_bodies) = [ar_body];
+  ar_shape : checked_body_shape ar_params ar_body;
   ar_wf : wf (arities_env Σ kn (arities_block raw ar_params
-    (shapes_bodies ar_params raw.(Ast.Env.ind_bodies) ar_shapes)));
+    [arity_body ar_params ar_shape.(cb_indices) ar_body.(Ast.Env.ind_sort)
+       ar_body.(Ast.Env.ind_name) ar_body.(Ast.Env.ind_kelim)
+       ar_body.(Ast.Env.ind_relevance)]));
 }.
 
 Definition check_arities (fuel : nat) (kn : kername)
@@ -166,11 +177,14 @@ Proof.
     fuel raw.(Ast.Env.ind_params)) as [[params [hp hpread]]|]; [|exact None].
   destruct (Classes.eq_dec (context_assumptions params)
     raw.(Ast.Env.ind_npars)) as [enp|_]; [|exact None].
-  destruct (check_body_shapes fuel params hp raw.(Ast.Env.ind_bodies))
-    as [shapes|]; [|exact None].
+  (* one body *)
+  destruct raw.(Ast.Env.ind_bodies) as [|rawb rest] eqn:ebodies; [exact None|].
+  destruct rest as [|rawb' rest']; [|exact None].
+  destruct (check_body_shape fuel params hp rawb) as [shape|]; [|exact None].
   refine (Some {| ar_params := params; ar_params_wf := hp;
                   ar_params_read := hpread; ar_npars := enp;
-                  ar_shapes := shapes; ar_wf := _ |}).
+                  ar_body := rawb; ar_bodies_eq := ebodies;
+                  ar_shape := shape; ar_wf := _ |}).
   (* the environment the declaration is checked in is this one, rebuilt from
      its own fields, at the block's universes *)
   assert (eΣ : (mk_global_env (universes Σ.1) (declarations Σ.1)
@@ -182,13 +196,111 @@ Proof.
   - exact hud.
   - cbn. rw eΣ.
     refine {| onInductives := _; onParams := _; onNpars := _ |}.
-    + refine (shapes_on_ind_bodies (kn := kn) (params := params) _
-        raw.(Ast.Env.ind_bodies) shapes 0). reflexivity.
+    + constructor; [|constructor].
+      refine (on_ind_body_arity wfΣ _ shape.(cb_indices_wf)
+        shape.(cb_sort_wf) shape.(cb_relevance)). reflexivity.
     + exact hp.
     + exact enp.
 Defined.
 
 End IndCheck.
+
+Arguments cb_indices {cf Σ params raw} _.
+Arguments cb_indices_wf {cf Σ params raw} _.
+Arguments cb_indices_read {cf Σ params raw} _.
+Arguments cb_sort_wf {cf Σ params raw} _.
+Arguments cb_relevance {cf Σ params raw} _.
+
+Arguments ar_params {cf Σ kn raw} _.
+Arguments ar_params_wf {cf Σ kn raw} _.
+Arguments ar_params_read {cf Σ kn raw} _.
+Arguments ar_npars {cf Σ kn raw} _.
+Arguments ar_body {cf Σ kn raw} _.
+Arguments ar_bodies_eq {cf Σ kn raw} _.
+Arguments ar_shape {cf Σ kn raw} _.
+Arguments ar_wf {cf Σ kn raw} _.
+
+(** * Naming a block's recursive occurrences
+
+    A Template declaration's constructor data is open over the block's
+    arities, as de Bruijn references: that is what [abstract_inductive_block]
+    of [PCUICToTemplate] produces when it reads a declaration back.  A PCUIC
+    reference to the block is instead a [tInd] node NAMING it, so elaborating
+    such data starts by naming those references, which is the inverse of that
+    abstraction: a reference into the arities becomes the node, and anything
+    above them loses the [ninds] slots the arities occupied.
+
+    Nothing has to be proved about this.  What the checker builds from the
+    elaborated pieces is compared with the input through the readback, which
+    abstracts the references back, so a mistake here makes a check fail and
+    never makes one succeed. *)
+Fixpoint name_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t)
+    (t : Ast.term) : Ast.term :=
+  match t with
+  | Ast.tRel i =>
+      if Nat.ltb i k then Ast.tRel i
+      else if Nat.ltb i (k + ninds)
+           then Ast.tInd (mkInd kn (ninds - S (i - k))) u
+           else Ast.tRel (i - ninds)
+  | Ast.tVar i => Ast.tVar i
+  | Ast.tEvar n args =>
+      Ast.tEvar n (List.map (name_inductive_block kn ninds k u) args)
+  | Ast.tSort s => Ast.tSort s
+  | Ast.tCast t ck A =>
+      Ast.tCast (name_inductive_block kn ninds k u t) ck
+        (name_inductive_block kn ninds k u A)
+  | Ast.tProd na A B =>
+      Ast.tProd na (name_inductive_block kn ninds k u A)
+        (name_inductive_block kn ninds (S k) u B)
+  | Ast.tLambda na A b =>
+      Ast.tLambda na (name_inductive_block kn ninds k u A)
+        (name_inductive_block kn ninds (S k) u b)
+  | Ast.tLetIn na b A t =>
+      Ast.tLetIn na (name_inductive_block kn ninds k u b)
+        (name_inductive_block kn ninds k u A)
+        (name_inductive_block kn ninds (S k) u t)
+  | Ast.tApp f args =>
+      Ast.mkApps (name_inductive_block kn ninds k u f)
+        (List.map (name_inductive_block kn ninds k u) args)
+  | Ast.tConst c ui => Ast.tConst c ui
+  | Ast.tInd ind ui => Ast.tInd ind ui
+  | Ast.tConstruct ind i ui => Ast.tConstruct ind i ui
+  | Ast.tCase ci p c brs =>
+      Ast.tCase ci
+        {| Ast.puinst := p.(Ast.puinst);
+           Ast.pparams := List.map (name_inductive_block kn ninds k u) p.(Ast.pparams);
+           Ast.pcontext := p.(Ast.pcontext);
+           Ast.preturn := name_inductive_block kn ninds
+             (List.length p.(Ast.pcontext) + k) u p.(Ast.preturn) |}
+        (name_inductive_block kn ninds k u c)
+        (List.map (fun b =>
+          {| Ast.bcontext := b.(Ast.bcontext);
+             Ast.bbody := name_inductive_block kn ninds
+               (List.length b.(Ast.bcontext) + k) u b.(Ast.bbody) |}) brs)
+  | Ast.tProj pr c => Ast.tProj pr (name_inductive_block kn ninds k u c)
+  | Ast.tFix defs i =>
+      Ast.tFix (List.map (TemplateBasicAst.map_def
+        (name_inductive_block kn ninds k u)
+        (name_inductive_block kn ninds (List.length defs + k) u)) defs) i
+  | Ast.tCoFix defs i =>
+      Ast.tCoFix (List.map (TemplateBasicAst.map_def
+        (name_inductive_block kn ninds k u)
+        (name_inductive_block kn ninds (List.length defs + k) u)) defs) i
+  | Ast.tInt i => Ast.tInt i
+  | Ast.tFloat f => Ast.tFloat f
+  | Ast.tString str => Ast.tString str
+  | Ast.tArray ui elems d A =>
+      Ast.tArray ui (List.map (name_inductive_block kn ninds k u) elems)
+        (name_inductive_block kn ninds k u d)
+        (name_inductive_block kn ninds k u A)
+  end.
+
+(** The same for a context of constructor arguments, whose declarations sit
+    one deeper than the one before, as [abstract_block_context] records. *)
+Definition name_block_context (kn : kername) (ninds base : nat)
+    (u : Instance.t) (Γ : Ast.Env.context) : Ast.Env.context :=
+  mapi (fun i d => TemplateBasicAst.map_decl
+    (name_inductive_block kn ninds (base + (Nat.pred #|Γ| - i)) u) d) Γ.
 
 (** * Checking an inductive block: one constructor
 
@@ -209,6 +321,91 @@ Definition cstr_canonical (u : Instance.t) (kn : kername) (i : nat)
     (it_mkProd_or_LetIn args s
       (tInd (mkInd kn i) u (to_extended_list_k params #|args| ++ indices))).
 
+Definition cstr_decl (kn : kername) (i : nat) (u : Instance.t)
+    (params : context) (s : Sort.t) (raw : Ast.Env.constructor_body)
+    (args : context) (indices : list term) : constructor_body :=
+  {| cstr_name := raw.(Ast.Env.cstr_name);
+     cstr_args := args;
+     cstr_indices := indices;
+     cstr_type := cstr_canonical u kn i params args indices s;
+     cstr_arity := raw.(Ast.Env.cstr_arity) |}.
+
+(** * What a checked block says about the declaration it came from
+
+    The constant checker states its readback by sending the checked
+    declaration back with [trans_constant_body] and comparing it with the
+    input.  A block cannot be stated that way: its constructor data is open
+    over the block's arities as de Bruijn references, so the comparison has to
+    be made against the NAMED input, which is the form the elaborator was run
+    on, and which the elaborator's own adaptation results relate it to.
+    Names, arities, counts, universes and sorts are compared outright, since
+    they are copied from the input rather than elaborated. *)
+Definition constructor_readback (kn : kername) (ninds : nat) (params : context)
+    (u : Instance.t) (raw : Ast.Env.constructor_body)
+    (cd : constructor_body) : Type :=
+  (cd.(cstr_name) = raw.(Ast.Env.cstr_name)) ×
+  (cd.(cstr_arity) = raw.(Ast.Env.cstr_arity)) ×
+  context_adaptation template_adaptation
+    (name_block_context kn ninds #|params| u raw.(Ast.Env.cstr_args))
+    (trans_local cd.(cstr_args)) ×
+  All2 (fun r a => template_adaptation r (trans a))
+    (List.map (name_inductive_block kn ninds
+       (#|params| + #|raw.(Ast.Env.cstr_args)|) u) raw.(Ast.Env.cstr_indices))
+    cd.(cstr_indices) ×
+  template_adaptation
+    (name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type))
+    (trans cd.(cstr_type)).
+
+Record block_readback (kn : kername) (raw : Ast.Env.mutual_inductive_body)
+    (m : mutual_inductive_body) : Type := {
+  br_finite : m.(ind_finite) = raw.(Ast.Env.ind_finite);
+  br_npars : m.(ind_npars) = raw.(Ast.Env.ind_npars);
+  br_universes : m.(ind_universes) = raw.(Ast.Env.ind_universes);
+  br_variance : m.(ind_variance) = raw.(Ast.Env.ind_variance);
+  br_params : context_adaptation template_adaptation
+    raw.(Ast.Env.ind_params) (trans_local m.(ind_params));
+  (** One body, as the first stage requires. *)
+  br_raw_body : Ast.Env.one_inductive_body;
+  br_raw_bodies : raw.(Ast.Env.ind_bodies) = [br_raw_body];
+  br_body : one_inductive_body;
+  br_bodies : m.(ind_bodies) = [br_body];
+  br_name : br_body.(ind_name) = br_raw_body.(Ast.Env.ind_name);
+  br_sort : br_body.(ind_sort) = br_raw_body.(Ast.Env.ind_sort);
+  br_kelim : br_body.(ind_kelim) = br_raw_body.(Ast.Env.ind_kelim);
+  br_relevance : br_body.(ind_relevance) = br_raw_body.(Ast.Env.ind_relevance);
+  br_indices : context_adaptation template_adaptation
+    br_raw_body.(Ast.Env.ind_indices) (trans_local br_body.(ind_indices));
+  br_ctors : All2 (constructor_readback kn #|m.(ind_bodies)| m.(ind_params)
+      (abstract_ind_instance m))
+    br_raw_body.(Ast.Env.ind_ctors) br_body.(ind_ctors);
+  br_projs : All2 (fun rp p => p.(proj_name) = rp.(Ast.Env.proj_name))
+    br_raw_body.(Ast.Env.ind_projs) br_body.(ind_projs);
+}.
+
+Arguments br_finite {kn raw m} _.
+Arguments br_npars {kn raw m} _.
+Arguments br_universes {kn raw m} _.
+Arguments br_variance {kn raw m} _.
+Arguments br_params {kn raw m} _.
+Arguments br_raw_body {kn raw m} _.
+Arguments br_raw_bodies {kn raw m} _.
+Arguments br_body {kn raw m} _.
+Arguments br_bodies {kn raw m} _.
+Arguments br_name {kn raw m} _.
+Arguments br_sort {kn raw m} _.
+Arguments br_kelim {kn raw m} _.
+Arguments br_relevance {kn raw m} _.
+Arguments br_indices {kn raw m} _.
+Arguments br_ctors {kn raw m} _.
+Arguments br_projs {kn raw m} _.
+
+(** The walk needs the universes out of the readback, to form the environment
+    the next declaration is checked in. *)
+Lemma block_readback_universes (kn : kername)
+    (raw : Ast.Env.mutual_inductive_body) (m : mutual_inductive_body) :
+  block_readback kn raw m -> m.(ind_universes) = raw.(Ast.Env.ind_universes).
+Proof. intro h. exact h.(br_universes). Qed.
+
 Section Constructors.
 Context {cf : checker_flags} (res : elaboration_resources cf).
 Context {Σ' : global_env_ext} (wfΣ' : wf Σ').
@@ -217,39 +414,36 @@ Local Definition normalize' : normalization_function (Σ := Σ') :=
   normalization_from_deep_normalization wfΣ' (res_norm res Σ' wfΣ')
     (res_inj res Σ' wfΣ') (res_app res Σ' wfΣ') (res_guard res Σ').
 
-Record checked_constructor (kn : kername) (i : nat) (u : Instance.t)
+Record checked_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (params indices : context) (s : Sort.t) (r : relevance)
     (raw : Ast.Env.constructor_body) : Type := {
   cc_args : context;
   cc_args_wf : wf_local Σ' (params ,,, cc_args);
-  cc_args_read : context_adaptation template_adaptation
-    raw.(Ast.Env.cstr_args) (trans_local cc_args);
   cc_arity : context_assumptions cc_args = raw.(Ast.Env.cstr_arity);
   cc_indices : list term;
   cc_indices_inst :
     ctx_inst (fun Δ t T => lift_typing typing Σ' Δ (TermTyp t T))
       (params ,,, cc_args) cc_indices
       (List.rev (lift_context #|cc_args| 0 indices));
-  cc_indices_read : All2 (fun rr a => template_adaptation rr (trans a))
-    raw.(Ast.Env.cstr_indices) cc_indices;
   cc_type_rel : on_type_rel (lift_typing typing) Σ' []
     (cstr_canonical u kn i params cc_args cc_indices s) r;
-  cc_type_read : template_adaptation raw.(Ast.Env.cstr_type)
-    (trans (cstr_canonical u kn i params cc_args cc_indices s));
+  cc_read : constructor_readback kn ninds params u raw
+    (cstr_decl kn i u params s raw cc_args cc_indices);
 }.
 
-Definition check_constructor (kn : kername) (i : nat) (u : Instance.t)
+Definition check_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (params indices : context) (s : Sort.t) (r : relevance)
     (hparams : wf_local Σ' params) (hindices : wf_local Σ' (params ,,, indices))
     (raw : Ast.Env.constructor_body) :
-  option (checked_constructor kn i u params indices s r raw).
+  option (checked_constructor kn ninds i u params indices s r raw).
 Proof.
   pose (fuel := res_fuel res).
-  (* the arguments, under the parameters *)
+  (* the arguments, under the parameters, with the block's references named *)
   destruct (check_context_rel wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
     (res_app res Σ' wfΣ') (res_guard res Σ') (res_budget res) (res_head res)
-    fuel params hparams raw.(Ast.Env.cstr_args)) as [[args [hargs hargsread]]|];
-    [|exact None].
+    fuel params hparams
+    (name_block_context kn ninds #|params| u raw.(Ast.Env.cstr_args)))
+    as [[args [hargs readargs]]|]; [|exact None].
   destruct (Classes.eq_dec (context_assumptions args) raw.(Ast.Env.cstr_arity))
     as [earity|_]; [|exact None].
   (* the indices, against the block's own indices weakened by the arguments *)
@@ -259,29 +453,409 @@ Proof.
   destruct (check_ctx_inst wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
     (res_app res Σ' wfΣ') (res_guard res Σ') (res_budget res) (res_head res)
     fuel (params ,,, args) hargs [] [] (emptyslet Σ' (params ,,, args))
-    (List.rev (lift_context #|args| 0 indices)) htele raw.(Ast.Env.cstr_indices))
-    as [[cindices [hinst hinstread]]|]; [|exact None].
-  (* the input's own type, elaborated and compared with the canonical one *)
+    (List.rev (lift_context #|args| 0 indices)) htele
+    (List.map (name_inductive_block kn ninds
+       (#|params| + #|raw.(Ast.Env.cstr_args)|) u) raw.(Ast.Env.cstr_indices)))
+    as [[cindices [hinst readind]]|]; [|exact None].
+  (* the input's own type, named, elaborated, and compared with the canonical
+     one *)
   destruct (infer_template wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
     (res_app res Σ' wfΣ') normalize' (res_budget res) (res_head res)
-    (res_guard res Σ') fuel [] localenv_nil raw.(Ast.Env.cstr_type))
+    (res_guard res Σ') fuel [] localenv_nil
+    (name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type)))
     as [inferred|]; [|exact None].
   destruct (expose_sort wfΣ' (res_inj res Σ' wfΣ') normalize' (res_head res)
     inferred) as [[T [sT [hT readT]]]|]; [|exact None].
   destruct (Classes.eq_dec T (cstr_canonical u kn i params args cindices s))
     as [ecanon|_]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort sT) r) as [erel|_]; [|exact None].
-  refine (Some {| cc_args := args; cc_args_wf := hargs;
-                  cc_args_read := hargsread; cc_arity := earity;
+  refine (Some {| cc_args := args; cc_args_wf := hargs; cc_arity := earity;
                   cc_indices := cindices; cc_indices_inst := _;
-                  cc_indices_read := hinstread;
-                  cc_type_rel := _; cc_type_read := _ |}).
-  - (* the walk ran over the telescope with the empty substitution *)
-    rw -(subst_telescope_empty 0 (List.rev (lift_context #|args| 0 indices))).
+                  cc_type_rel := _; cc_read := _ |}).
+  - rw -(subst_telescope_empty 0 (List.rev (lift_context #|args| 0 indices))).
     exact hinst.
   - split; [exact tt|]. exists sT.
     split; [rw -ecanon; exact hT|]. split; [exact Logic.I|exact erel].
-  - rw -ecanon. exact readT.
+  - (* the readback: every field was either copied from the input or
+       elaborated from it *)
+    split; [reflexivity|]. split; [reflexivity|].
+    split; [exact readargs|]. split; [exact readind|].
+    cbn. rw -ecanon. exact readT.
 Defined.
 
 End Constructors.
+
+Arguments cc_args {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_args_wf {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_arity {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_indices {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_indices_inst {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_type_rel {cf Σ' kn ninds i u params indices s r raw} _.
+Arguments cc_read {cf Σ' kn ninds i u params indices s r raw} _.
+
+(** * Checking an inductive block: the assembly *)
+Section Block.
+Context {cf : checker_flags} (res : elaboration_resources cf).
+
+(** ** All the constructors of one body *)
+Fixpoint check_constructors {Σ' : global_env_ext} (wfΣ' : wf Σ')
+    (kn : kername) (ninds i : nat) (u : Instance.t) (params indices : context)
+    (s : Sort.t) (r : relevance) (hparams : wf_local Σ' params)
+    (hindices : wf_local Σ' (params ,,, indices))
+    (raws : list Ast.Env.constructor_body) :
+  option (All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws).
+Proof.
+  destruct raws as [|raw rest].
+  - exact (Some All_nil).
+  - destruct (check_constructor res wfΣ' kn ninds i u params indices s r hparams
+      hindices raw) as [cc|]; [|exact None].
+    destruct (check_constructors Σ' wfΣ' kn ninds i u params indices s r hparams
+      hindices rest) as [ccs|]; [|exact None].
+    exact (Some (All_cons cc ccs)).
+Defined.
+
+(** The constructor declarations the checks describe, and the sorts of their
+    arguments, which is what [ind_cunivs] is. *)
+Fixpoint cstrs_bodies {Σ' : global_env_ext}
+    {kn ninds i u params indices s r} (raws : list Ast.Env.constructor_body) :
+    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    list constructor_body :=
+  match raws return
+    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    list constructor_body with
+  | [] => fun _ => []
+  | raw :: rest => fun ccs =>
+      cstr_decl kn i u params s raw (All_hd ccs).(cc_args) (All_hd ccs).(cc_indices)
+      :: cstrs_bodies rest (All_tl ccs)
+  end.
+
+Fixpoint cstrs_univs {Σ' : global_env_ext}
+    {kn ninds i u params indices s r} (raws : list Ast.Env.constructor_body) :
+    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    list constructor_univs :=
+  match raws return
+    All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws ->
+    list constructor_univs with
+  | [] => fun _ => []
+  | raw :: rest => fun ccs =>
+      assumption_sorts (All_hd ccs).(cc_args) :: cstrs_univs rest (All_tl ccs)
+  end.
+
+(** And their readbacks, which every check produced. *)
+Lemma cstrs_readback {Σ' : global_env_ext} {kn ninds i u params indices s r}
+    (raws : list Ast.Env.constructor_body) :
+  forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
+  All2 (constructor_readback kn ninds params u) raws (cstrs_bodies raws ccs).
+Proof.
+  induction raws as [|raw rest ih]; intro ccs; cbn; [constructor|].
+  constructor; [exact (All_hd ccs).(cc_read)|exact (ih (All_tl ccs))].
+Qed.
+
+(** ** Positivity, a pass over the built declarations
+
+    It is the one condition of [on_constructor] that reads the block, so it
+    cannot be checked before the block exists. *)
+Fixpoint check_positives (kn : kername) (mdecl : mutual_inductive_body)
+    (fuel i : nat) (cds : list constructor_body) :
+  option (All (fun cd => positive_cstr kn mdecl i [] cd.(cstr_type)) cds).
+Proof.
+  destruct cds as [|cd rest].
+  - exact (Some All_nil).
+  - destruct (check_constructor_positive kn mdecl fuel i cd) as [hcd|];
+      [|exact None].
+    destruct (check_positives kn mdecl fuel i rest) as [hrest|]; [|exact None].
+    exact (Some (All_cons hcd hrest)).
+Defined.
+
+(** ** The projections a record's single constructor determines
+
+    Their types are not elaborated either: [on_proj] fixes each one as the
+    field's type with the earlier fields replaced by projections, so they are
+    BUILT, and [on_projections_field_dec] confirms them.  A projection the
+    constructor has no field for gets a placeholder, which that decision then
+    rejects. *)
+Definition field_decls (params args : context) : context :=
+  smash_context [] (args ++ params).
+
+Definition proj_sorts (params args : context) (n : nat) : list sort :=
+  map (fun k => match nth_error (field_decls params args)
+                       (context_assumptions args - S k) with
+                | Some d => d.(decl_sort)
+                | None => Sort.type0
+                end) (seq 0 n).
+
+Definition proj_body_of (kn : kername) (i : nat) (u : Instance.t)
+    (params args : context) (npars : nat) (sorts : list sort) (k : nat)
+    (rp : Ast.Env.projection_body) : projection_body :=
+  match nth_error (field_decls params args)
+          (context_assumptions args - S k) with
+  | Some d =>
+      {| proj_name := rp.(Ast.Env.proj_name);
+         proj_relevance := d.(decl_name).(binder_relevance);
+         proj_type := subst (projs (mkInd kn i) npars u
+             (to_extended_list_k (smash_context [] params) 1) sorts k) 0
+             (lift 1 k d.(decl_type));
+         proj_sort := d.(decl_sort) |}
+  | None =>
+      {| proj_name := rp.(Ast.Env.proj_name); proj_relevance := Relevant;
+         proj_type := tSort Sort.type0; proj_sort := Sort.type0 |}
+  end.
+
+Definition proj_bodies (kn : kername) (i : nat) (u : Instance.t)
+    (params args : context) (npars : nat)
+    (raws : list Ast.Env.projection_body) : list projection_body :=
+  mapi (proj_body_of kn i u params args npars
+          (proj_sorts params args #|raws|)) raws.
+
+(** A projection's name is the input's, whichever branch built it. *)
+Lemma proj_bodies_names_rec (kn : kername) (i : nat) (u : Instance.t)
+    (params args : context) (npars : nat) (sorts : list sort)
+    (raws : list Ast.Env.projection_body) (k : nat) :
+  All2 (fun rp p => p.(proj_name) = rp.(Ast.Env.proj_name)) raws
+    (mapi_rec (proj_body_of kn i u params args npars sorts) raws k).
+Proof.
+  induction raws as [|rp rest ih] in k |- *; cbn; [constructor|].
+  constructor; [|exact (ih (S k))].
+  unfold proj_body_of.
+  destruct (nth_error (field_decls params args)
+    (context_assumptions args - S k)); reflexivity.
+Qed.
+
+Lemma proj_bodies_names (kn : kername) (i : nat) (u : Instance.t)
+    (params args : context) (npars : nat)
+    (raws : list Ast.Env.projection_body) :
+  All2 (fun rp p => p.(proj_name) = rp.(Ast.Env.proj_name)) raws
+    (proj_bodies kn i u params args npars raws).
+Proof. exact (proj_bodies_names_rec _ _ _ _ _ _ _ raws 0). Qed.
+
+(** A block with projections must have exactly one constructor, which is what
+    [on_projections] asks for too. *)
+Definition proj_bodies_of (kn : kername) (u : Instance.t) (params : context)
+    (npars : nat) (cdecls : list constructor_body)
+    (raws : list Ast.Env.projection_body) :
+  option (∑ pdecls, All2 (fun rp p => p.(proj_name) = rp.(Ast.Env.proj_name))
+    raws pdecls).
+Proof.
+  destruct raws as [|rp rps]; [exact (Some (existT _ [] All2_nil))|].
+  destruct cdecls as [|cd [|cd' cds]]; [exact None| |exact None].
+  exact (Some (existT _ (proj_bodies kn 0 u params cd.(cstr_args) npars
+    (rp :: rps)) (proj_bodies_names _ _ _ _ _ _ _))).
+Defined.
+
+End Block.
+
+(** * The block, assembled *)
+Section Assembly.
+Context {cf : checker_flags} (res : elaboration_resources cf).
+Context {Σ : global_env_ext} (wfΣ : wf Σ).
+
+(** Adding a declaration extends an environment, which is what carries the
+    parameters and the indices into the environment the constructors are
+    checked in. *)
+Lemma extends_add_global_decl (g : global_env) (d : kername * global_decl) :
+  extends g (add_global_decl g d).
+Proof.
+  split; [apply incl_cs_refl| |apply Retroknowledge.extends_refl].
+  intro c. unfold lookup_envs. cbn.
+  destruct (c == d.1); [exists [d.2]|exists []]; reflexivity.
+Qed.
+
+(** The full body: stage one's arity data, with the constructors and the
+    projections the checks produced.  Its [arities_body] is stage one's, which
+    is what makes the environment the constructors were checked in the one the
+    kernel's fields speak about. *)
+Definition full_body (params : context) (raw : Ast.Env.one_inductive_body)
+    (indices : context) (cdecls : list constructor_body)
+    (pdecls : list projection_body) : one_inductive_body :=
+  {| ind_name := raw.(Ast.Env.ind_name);
+     ind_indices := indices;
+     ind_sort := raw.(Ast.Env.ind_sort);
+     ind_type := ind_arity params indices raw.(Ast.Env.ind_sort);
+     ind_type_sort := ind_arity_sort params indices raw.(Ast.Env.ind_sort);
+     ind_kelim := raw.(Ast.Env.ind_kelim);
+     ind_ctors := cdecls;
+     ind_projs := pdecls;
+     ind_relevance := raw.(Ast.Env.ind_relevance) |}.
+
+Lemma arities_body_full params raw indices cdecls pdecls :
+  arities_body (full_body params raw indices cdecls pdecls)
+  = arities_body (arity_body params indices raw.(Ast.Env.ind_sort)
+      raw.(Ast.Env.ind_name) raw.(Ast.Env.ind_kelim) raw.(Ast.Env.ind_relevance)).
+Proof. reflexivity. Qed.
+
+(** ** Every checked constructor is a well-formed one
+
+    What the block contributes is its parameters, its universes, the
+    environment its arities make, and positivity; everything else the
+    constructor's own check already established. *)
+Lemma on_constructors_of_checked {Σ' kn ninds i u params indices s r}
+    (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    (eparams : mdecl.(ind_params) = params)
+    (eu : abstract_ind_instance mdecl = u)
+    (eΣ' : arities_env Σ kn mdecl = Σ')
+    (eindices : idecl.(ind_indices) = indices)
+    (esort : idecl.(ind_sort) = s)
+    (erel : idecl.(ind_relevance) = r)
+    (raws : list Ast.Env.constructor_body) :
+  forall ccs : All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws,
+  All (fun cd => positive_cstr kn mdecl i [] cd.(cstr_type))
+    (cstrs_bodies raws ccs) ->
+  on_constructors (lift_typing typing) Σ kn mdecl i idecl idecl.(ind_indices)
+    (cstrs_bodies raws ccs) (cstrs_univs raws ccs).
+Proof.
+  subst params u Σ' indices s r.
+  induction raws as [|raw rest ih]; intros ccs hpos; [constructor|].
+  cbn in hpos |- *. constructor; [|exact (ih (All_tl ccs) (All_tl hpos))].
+  refine {| cstr_args_length := _; cstr_eq := _; on_ctype := _;
+            on_cargs := _; on_cindices := _; on_ctype_positive := _;
+            on_lets_in_type := Logic.I |}.
+  - exact (All_hd ccs).(cc_arity).
+  - reflexivity.
+  - exact (All_hd ccs).(cc_type_rel).
+  - exact (sorts_local_ctx_of_wf_local _ (All_hd ccs).(cc_args_wf)).
+  - exact (All_hd ccs).(cc_indices_inst).
+  - exact (All_hd hpos).
+Qed.
+
+(** ** The second stage
+
+    Everything the first stage produced, taken apart, so that the block the
+    constructors are checked against and the block the result declares are
+    built from the same pieces. *)
+Definition check_block_second (kn : kername)
+    (raw : Ast.Env.mutual_inductive_body) (params : context)
+    (hpar : on_context (lift_typing typing) Σ params)
+    (hpread : context_adaptation template_adaptation
+      raw.(Ast.Env.ind_params) (trans_local params))
+    (hnpars : context_assumptions params = raw.(Ast.Env.ind_npars))
+    (rawb : Ast.Env.one_inductive_body)
+    (erawb : raw.(Ast.Env.ind_bodies) = [rawb])
+    (indices : context)
+    (hindices : wf_local Σ (params ,,, indices))
+    (hiread : context_adaptation template_adaptation
+      rawb.(Ast.Env.ind_indices) (trans_local indices))
+    (hsort : wf_sort Σ rawb.(Ast.Env.ind_sort))
+    (hrel : isSortRel rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance))
+    (wfΣ' : wf (arities_env Σ kn (arities_block raw params
+      [arity_body params indices rawb.(Ast.Env.ind_sort)
+         rawb.(Ast.Env.ind_name) rawb.(Ast.Env.ind_kelim)
+         rawb.(Ast.Env.ind_relevance)]))) :
+  option (∑ m : mutual_inductive_body,
+    on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m).
+Proof.
+  pose (mar := arities_block raw params
+    [arity_body params indices rawb.(Ast.Env.ind_sort)
+       rawb.(Ast.Env.ind_name) rawb.(Ast.Env.ind_kelim)
+       rawb.(Ast.Env.ind_relevance)]).
+  pose (u := abstract_ind_instance mar).
+  (* the parameters and the indices, in the extended environment *)
+  assert (hpar' : wf_local (arities_env Σ kn mar) params).
+  { exact (weakening_env_wf_local Σ params hpar _ wfΣ'
+      (extends_add_global_decl _ _)). }
+  assert (hidx' : wf_local (arities_env Σ kn mar) (params ,,, indices)).
+  { exact (weakening_env_wf_local Σ (params ,,, indices) hindices _ wfΣ'
+      (extends_add_global_decl _ _)). }
+  (* the constructors *)
+  destruct (check_constructors res wfΣ' kn 1 0 u params indices
+    rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance) hpar' hidx'
+    rawb.(Ast.Env.ind_ctors)) as [ccs|]; [|exact None].
+  (* the projections *)
+  destruct (proj_bodies_of kn u params raw.(Ast.Env.ind_npars)
+    (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs) rawb.(Ast.Env.ind_projs))
+    as [[pdecls pread]|]; [|exact None].
+  pose (full := full_body params rawb indices
+    (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs) pdecls).
+  pose (mfull := arities_block raw params [full]).
+  (* positivity, in the block the declaration will be *)
+  destruct (check_positives kn mfull (res_fuel res) 0
+    (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs)) as [hpos|]; [|exact None].
+  destruct (check_ind_sorts_dec Σ rawb.(Ast.Env.ind_kelim)
+    (cstrs_univs rawb.(Ast.Env.ind_ctors) ccs) raw.(Ast.Env.ind_finite)
+    rawb.(Ast.Env.ind_sort)) as [hsorts|_]; [|exact None].
+  destruct (on_projections_field_dec mfull kn 0 full indices)
+    as [hprojs|_]; [|exact None].
+  refine (Some (existT _ mfull (_, _))).
+  - refine {| onInductives := _; onParams := _; onNpars := _ |}.
+    + constructor; [|constructor].
+      refine {| ind_arity_eq := _; ind_type_sort_eq := _; onArity := _;
+                ind_cunivs := cstrs_univs rawb.(Ast.Env.ind_ctors) ccs;
+                onConstructors := _; onProjections := _;
+                ind_sorts := _; ind_relevance_compat := _ |}.
+      * reflexivity.
+      * reflexivity.
+      * exact (arity_on_type_rel wfΣ hindices hsort).
+      * exact (on_constructors_of_checked mfull full eq_refl eq_refl eq_refl
+          eq_refl eq_refl eq_refl rawb.(Ast.Env.ind_ctors) ccs hpos).
+      * exact hprojs.
+      * exact hsorts.
+      * exact hrel.
+    + exact hpar.
+    + exact hnpars.
+  - refine {| br_finite := _; br_npars := _;
+              br_universes := _; br_variance := _;
+              br_params := _; br_raw_body := rawb;
+              br_raw_bodies := erawb; br_body := full; br_bodies := _;
+              br_name := _; br_sort := _; br_kelim := _;
+              br_relevance := _; br_indices := _;
+              br_ctors := _; br_projs := _ |}.
+    + reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + exact hpread.
+    + reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + exact hiread.
+    + exact (cstrs_readback rawb.(Ast.Env.ind_ctors) ccs).
+    + exact pread.
+Defined.
+
+(** ** Both stages *)
+Definition check_inductive_at (kn : kername)
+    (raw : Ast.Env.mutual_inductive_body) :
+  option (∑ m : mutual_inductive_body,
+    on_inductive (lift_typing typing) Σ kn m * block_readback kn raw m).
+Proof.
+  destruct (check_arities wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
+    (res_app res Σ wfΣ) (res_guard res Σ) (res_budget res) (res_head res)
+    (res_fuel res) kn raw) as [ar|]; [|exact None].
+  exact (check_block_second kn raw ar.(ar_params) ar.(ar_params_wf)
+    ar.(ar_params_read) ar.(ar_npars) ar.(ar_body) ar.(ar_bodies_eq)
+    ar.(ar_shape).(cb_indices) ar.(ar_shape).(cb_indices_wf)
+    ar.(ar_shape).(cb_indices_read) ar.(ar_shape).(cb_sort_wf)
+    ar.(ar_shape).(cb_relevance) ar.(ar_wf)).
+Defined.
+
+End Assembly.
+
+(** * The inductive declaration checker the walk takes *)
+Definition template_inductive_checker {cf : checker_flags}
+    (res : elaboration_resources cf) : inductive_checker block_readback :=
+  fun Σ wfΣ kn raw => check_inductive_at res wfΣ kn raw.
+
+(** * The Template environment checker, with nothing left to supply
+
+    Everything the walk asks for is now given: constants by elaboration,
+    inductive blocks by the two stages above, name clashes and the universe
+    conditions by their own decisions.  What remains open is the elaborator's
+    own assumptions, which [elaboration_resources] collects, and the shape
+    restrictions the two stages impose: one body per block, and constructor
+    and arity types that elaborate to the canonical forms the kernel's
+    equations fix. *)
+Definition check_template_environment {cf : checker_flags}
+    (res : elaboration_resources cf) (raw : Ast.Env.global_env) :
+    option (checked_global_env template_adaptation block_readback raw) :=
+  check_template_env res block_readback_universes
+    (template_inductive_checker res) raw.
+
+Theorem check_template_environment_sound {cf : checker_flags}
+    (res : elaboration_resources cf) (raw : Ast.Env.global_env)
+    (result : checked_global_env template_adaptation block_readback raw) :
+  check_template_environment res raw = Some result -> wf result.π1.
+Proof.
+  exact (check_template_env_sound res block_readback_universes
+    (template_inductive_checker res) raw result).
+Qed.

@@ -1,0 +1,109 @@
+(* Distributed under the terms of the MIT license. *)
+(** * The projections of an inductive block, decided
+
+    [onProjections] is the last field of [on_ind_body] that is not about
+    typing: a record's projections have to be as many as the constructor's
+    fields, named after them, and each one's stored type has to be the
+    field's type with the earlier fields replaced by projections.  Every one
+    of those is an equality or a count, so the whole field is decidable and no
+    elaboration is involved.
+
+    The answer is a sum rather than a [sumbool] because [on_projections]
+    carries an [Alli], which lives in [Type]. *)
+
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From Equations.Prop Require Import DepElim.
+From Stdlib Require Import ssreflect ssrbool.
+
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Definition sum_dec (A : Type) : Type := A + (A -> False).
+
+Lemma Alli_sum_dec {A} (P : nat -> A -> Type)
+    (pdec : forall n x, sum_dec (P n x)) (l : list A) :
+  forall n, sum_dec (Alli P n l).
+Proof.
+  induction l as [|x l ih]; intro n.
+  - left. constructor.
+  - destruct (pdec n x) as [yes|no].
+    + destruct (ih (S n)) as [yes'|no'].
+      * left. constructor; [exact yes|exact yes'].
+      * right. intro h. depelim h. exact (no' h).
+    + right. intro h. depelim h. exact (no p).
+Defined.
+
+Section Projections.
+Context {cf : checker_flags}.
+
+Definition on_proj_dec mdecl idecl mind i k p decl :
+  sum_dec (on_proj mdecl idecl mind i k p decl).
+Proof.
+  destruct (Classes.eq_dec (binder_name (decl_name decl))
+    (nNamed p.(proj_name))) as [e1|n1];
+    [|right; intros []; contradiction].
+  destruct (Classes.eq_dec p.(proj_type)
+    (subst (projs {| inductive_mind := mind; inductive_ind := i |}
+              mdecl.(ind_npars) (abstract_ind_instance mdecl)
+              (to_extended_list_k (smash_context [] mdecl.(ind_params)) 1)
+              (map proj_sort idecl.(ind_projs)) k)
+       0 (lift 1 k (decl_type decl))))
+    as [e2|n2]; [|right; intros []; contradiction].
+  destruct (Classes.eq_dec p.(proj_sort) decl.(decl_sort)) as [e3|n3];
+    [|right; intros []; contradiction].
+  destruct (Classes.eq_dec p.(proj_relevance)
+    decl.(decl_name).(binder_relevance)) as [e4|n4];
+    [|right; intros []; contradiction].
+  left. exact {| on_proj_name := e1; on_proj_type := e2;
+                 on_proj_sort := e3; on_proj_relevance := e4 |}.
+Defined.
+
+Definition on_projection_dec mdecl idecl mind i cdecl k p :
+  sum_dec (on_projection mdecl idecl mind i cdecl k p).
+Proof.
+  unfold on_projection.
+  destruct (nth_error (smash_context [] (cdecl.(cstr_args) ++ mdecl.(ind_params)))
+    (context_assumptions cdecl.(cstr_args) - S k)) as [decl|].
+  - exact (on_proj_dec mdecl idecl mind i k p decl).
+  - right. exact (fun h => h).
+Defined.
+
+Definition on_projections_dec mdecl mind i idecl ind_indices cdecl :
+  sum_dec (on_projections mdecl mind i idecl ind_indices cdecl).
+Proof.
+  destruct (Classes.eq_dec #|idecl.(ind_ctors)| 1) as [e1|n1];
+    [|right; intros []; contradiction].
+  destruct (Classes.eq_dec #|ind_indices| 0) as [e2|n2];
+    [|right; intros []; contradiction].
+  destruct (Classes.eq_dec idecl.(ind_kelim) IntoAny) as [e3|n3];
+    [|right; intros []; contradiction].
+  destruct (Classes.eq_dec #|idecl.(ind_projs)|
+    (context_assumptions cdecl.(cstr_args))) as [e4|n4];
+    [|right; intros []; contradiction].
+  destruct (Alli_sum_dec (on_projection mdecl idecl mind i cdecl)
+    (fun n x => on_projection_dec mdecl idecl mind i cdecl n x)
+    idecl.(ind_projs) 0) as [yes|no]; [|right; intros []; contradiction].
+  left. exact {| on_projs_record := e1; on_projs_noidx := e2;
+                 on_projs_elim := e3; on_projs_all := e4; on_projs := yes |}.
+Defined.
+
+(** The field as [on_ind_body] states it: nothing to check when the block
+    declares no projection, the record's conditions when it declares some and
+    has exactly one constructor, and nothing to be done otherwise. *)
+Definition on_projections_field_dec mdecl mind i idecl ind_indices :
+  sum_dec (match idecl.(ind_projs), idecl.(ind_ctors) return Type with
+           | [], _ => True
+           | _, [o] => on_projections mdecl mind i idecl ind_indices o
+           | _, _ => False
+           end).
+Proof.
+  destruct idecl.(ind_projs) as [|p ps]; [left; exact Logic.I|].
+  destruct idecl.(ind_ctors) as [|cd [|cd' cds]].
+  - right. exact (fun h => h).
+  - exact (on_projections_dec mdecl mind i idecl ind_indices cd).
+  - right. exact (fun h => h).
+Defined.
+
+End Projections.
