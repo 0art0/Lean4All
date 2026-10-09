@@ -7,11 +7,14 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality
   PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICContextConversionTyp
-  PCUICAstUtils PCUICWfUniverses.
+  PCUICAstUtils PCUICWfUniverses PCUICAnnotatedTypingUnique
+  PCUICAnnotatedTypingBoundary PCUICConversionChain PCUICSubstitution
+  PCUICSubslet PCUICLiftSubst PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalSound PCUICNormalComplete PCUICNormalInjectivity
   PCUICNormalRenaming PCUICNormalFormEquality PCUICNormalComparisonSteps
   PCUICNormalStructuralComplete.
+From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From Stdlib Require Import ssreflect ssrbool Lia Arith.Wf_nat.
 Import TypingCertificates.
 Set Default Goal Selector "!".
@@ -250,6 +253,189 @@ Proof.
   destruct (@deep_type_normalization_in cf Σ normalizes Γ A (tSort s) (Sort.super s)
     typed sorted) as [nS [n normalized]].
   exists n. exact (deep_normal_sort_type wfΣ normalized).
+Qed.
+
+(** The incoming type is not stored in a spine form. Reconstructing its
+    certificate at another assigned type therefore retains the same form. *)
+Lemma comparison_spine_retype {Γ h T U args n A} :
+  deep_spine Σ Γ h T args n A -> typing Σ Γ h U ->
+  { B : term & deep_spine Σ Γ h U args n B }.
+Proof.
+  intros spine typed. unfold deep_spine in spine. depelim spine.
+  - exists U. apply dn_spine_nil.
+  - destruct (annotated_typing_boundary typed) as [sU sorted].
+    pose proof (typing_unique wfΣ Γ h U T typed t) as types.
+    pose proof (chain_sort_indices wfΣ normalizes injective types sorted
+      (deep_type_has_type Σ _ _ _ _ spine5)) as sorts.
+    destruct (comparison_type_normalization sorted) as [nU normalized].
+    eexists. eapply dn_spine_cons with (sT := sU) (nT := nU); try eassumption.
+    apply normal_sort_eqb_spec.
+    etransitivity; [exact sorts|]. now apply normal_sort_eqb_spec.
+Qed.
+
+(** A spine's annotation domain agrees with an explicit product domain in
+    its incoming type. Product injectivity recovers typing at that domain. *)
+Lemma comparison_spine_product_argument
+    {Γ h na sa sb X Y a args n A} :
+  deep_spine Σ Γ h (tProd na sa sb X Y) (a :: args) n A ->
+  typing Σ Γ a.(aa_arg) X ×
+  typing Σ Γ
+    (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) h a.(aa_arg))
+    (Y{0 := a.(aa_arg)}).
+Proof.
+  intro spine. unfold deep_spine in spine. depelim spine.
+  pose proof (typing_unique wfΣ Γ h (tProd na sa sb X Y)
+    (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)) t t0) as types.
+  pose proof (deep_type_has_type Σ _ _ _ _ spine5) as sorted.
+  pose proof (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
+    wfΣ types sorted) as converted.
+  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [sortedLeft sortedRight].
+  pose proof (injective Γ Conv _ _ sT sT sT
+    (dn_whnf_prod Σ Γ na sa sb X Y)
+    (dn_whnf_prod Σ Γ a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod))
+    sortedLeft sortedRight converted) as agreement.
+  destruct (deep_product_agreement agreement)
+    as [names [domainSort [domainWf [codomainSort [codomainWf [domains codomains]]]]]].
+  assert (argument : typing Σ Γ a.(aa_arg) X).
+  { eapply type_Cumul.
+    - exact (deep_normal_soundness Σ _ _ _ _ _ _ spine3).
+    - exact (sconv_left domains).
+    - apply cumul_Sym. exact (sconv_conv domains). }
+  split; [exact argument|].
+  pose proof (substitution_cumulSpec0_0 (wfΣ := wfΣ)
+    (subslet_ass_tip (na := na) (sT := sa) argument)
+    (typing_wf_local (sconv_left codomains)) (sconv_conv codomains)) as results.
+  cbn in results.
+  eapply type_Cumul.
+  - eapply type_App; [| |exact t0|].
+    + exact (All_local_env_tip
+        (typing_wf_local (deep_type_has_type Σ _ _ _ _ spine2))).2.
+    + exact (deep_type_has_type Σ _ _ _ _ spine2).
+    + exact (deep_normal_soundness Σ _ _ _ _ _ _ spine3).
+  - exact (cumul_typing wfΣ _ _ _ _ _ results).1.
+  - now apply cumul_Sym.
+Qed.
+
+Lemma comparison_spine_let_head
+    {Γ h na sd b X Y R a args n A} :
+  deep_spine Σ Γ h (tLetIn na sd b X Y R) (a :: args) n A ->
+  typing Σ Γ h (Y{0 := b}).
+Proof.
+  intro spine. unfold deep_spine in spine. depelim spine.
+  pose proof (deep_type_has_type Σ _ _ _ _ spine5) as sorted.
+  destruct (annotated_let_body sorted) as [declaration body].
+  destruct (annotated_typing_boundary body) as [sR resultSorted].
+  assert (zeta : cumulSpec0 typing Σ Γ Conv (tLetIn na sd b X Y R)
+    (Y{0 := b}) (R{0 := b})).
+  { eapply cumul_zeta; eassumption. }
+  pose proof (conversion_retype wfΣ zeta sorted) as converted.
+  eapply type_Cumul; [exact t| |exact converted].
+  exact (cumul_typing wfΣ _ _ _ _ _ converted).2.
+Qed.
+
+(** Read a declared product/let telescope while substituting earlier
+    arguments. This relation describes syntax alone, independently of the
+    application's annotations and of normalization. *)
+Inductive instantiated_telescope_argument :
+    term -> list app_annot -> nat -> app_annot -> term -> Type :=
+| ita_here na sa sb X Y a args :
+    instantiated_telescope_argument (tProd na sa sb X Y) (a :: args) 0 a X
+| ita_next na sa sb X Y a args k selected A :
+    instantiated_telescope_argument (Y{0 := a.(aa_arg)}) args k selected A ->
+    instantiated_telescope_argument (tProd na sa sb X Y) (a :: args) (S k) selected A
+| ita_let na sd b X Y R args k selected A :
+    instantiated_telescope_argument (Y{0 := b}) args k selected A ->
+    instantiated_telescope_argument (tLetIn na sd b X Y R) args k selected A.
+Derive Signature for instantiated_telescope_argument.
+
+Lemma instantiated_telescope_argument_lookup {T args k selected A} :
+  instantiated_telescope_argument T args k selected A ->
+  nth_error args k = Some selected.
+Proof. induction 1; cbn; assumption || reflexivity. Qed.
+
+(** Replaying a certified application along the declared telescope recovers
+    typing at its actual substituted domain, not just its stored annotation. *)
+Theorem comparison_spine_declared_argument {T args k selected A} :
+  instantiated_telescope_argument T args k selected A ->
+  forall Γ h n B, deep_spine Σ Γ h T args n B -> typing Σ Γ selected.(aa_arg) A.
+Proof.
+  intro path. induction path; intros Γ h n B spine.
+  - exact (comparison_spine_product_argument spine).1.
+  - pose proof (comparison_spine_product_argument spine).2 as nextHead.
+    unfold deep_spine in spine. depelim spine.
+    destruct (comparison_spine_retype spine4 nextHead) as [result nextSpine].
+    exact (IHpath _ _ _ _ nextSpine).
+  - pose proof (instantiated_telescope_argument_lookup path) as lookup.
+    destruct args as [|a args]; [destruct k; discriminate lookup|].
+    pose proof (comparison_spine_let_head spine) as nextHead.
+    destruct (comparison_spine_retype spine nextHead) as [result nextSpine].
+    exact (IHpath _ _ _ _ nextSpine).
+Qed.
+
+Definition spine_selected_normal_property (j : normalization_judgment) : Type :=
+  match j with
+  | nj_spine Γ h T args n B =>
+      forall k selected, nth_error args k = Some selected ->
+      ∑ nA narg,
+        deep_type Σ Γ selected.(aa_dom) nA selected.(aa_sdom) ×
+        deep_normal Σ Γ selected.(aa_arg) narg selected.(aa_dom) nA selected.(aa_sdom) ×
+        (nf_size nA < nf_size n) × (nf_size narg < nf_size n)
+  | _ => unit
+  end.
+
+(** The recursive argument's existing domain and term certificates are
+    strict children of the spine form, even after retyping its incoming type. *)
+Theorem comparison_spine_selected_normal {j} (h : certified_derivation Σ j) :
+  spine_selected_normal_property j.
+Proof.
+  induction h; cbn [spine_selected_normal_property] in *; try exact tt.
+  - intros k selected lookup. destruct k; discriminate lookup.
+  - intros k selected lookup. destruct k as [|k]; cbn in lookup.
+    + injection lookup as <-. exists nA, narg.
+      repeat split; try eassumption; cbn [nf_size]; lia.
+    + destruct (IHh4 _ _ lookup) as [nA' [narg' [domain [argument [domSize argSize]]]]].
+      exists nA', narg'. repeat split; try eassumption; cbn [nf_size]; lia.
+Qed.
+
+Lemma comparison_map_option_out_member {D} (choices : list (option D)) values :
+  map_option_out choices = Some values ->
+  forall k choice, nth_error choices k = Some choice -> { value : D & choice = Some value }.
+Proof.
+  induction choices as [|choice choices IH] in values |- *;
+    cbn; intros success k selected lookup.
+  - destruct k; discriminate lookup.
+  - destruct choice as [value|]; [|discriminate success].
+    destruct (map_option_out choices) as [tail|] eqn:rest; [|discriminate success].
+    destruct k as [|k]; cbn in lookup.
+    + injection lookup as <-. exists value. reflexivity.
+    + exact (IH tail eq_refl k selected lookup).
+Qed.
+
+(** The guard checker selects an assumption with a syntactic inductive type
+    in the smashed declared telescope. Its annotations need no recovery. *)
+Lemma comparison_wf_fixpoint_domain {defs idx decl} :
+  wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
+  ∑ argument ind u params,
+    nth_error (List.rev (smash_context [] (decompose_prod_assum [] decl.(dtype)).1))
+      decl.(rarg) = Some argument ×
+    argument.(decl_type) = tInd ind u params.
+Proof.
+  unfold wf_fixpoint, wf_fixpoint_gen.
+  move/andP => [_ guarded] selected.
+  destruct (map_option_out (map check_one_fix defs)) as [checks|] eqn:checksValid;
+    [|discriminate guarded].
+  assert (lookup : nth_error (map check_one_fix defs) idx = Some (check_one_fix decl)).
+  { now rw nth_error_map selected. }
+  destruct (comparison_map_option_out_member _ _ checksValid _ _ lookup) as [mind checked].
+  destruct decl as [name ty body recursive sort].
+  cbn [check_one_fix] in checked. cbn.
+  destruct (decompose_prod_assum [] ty) as [ctx result] eqn:telescope.
+  cbn in checked |- *.
+  destruct (nth_error (List.rev (smash_context [] ctx)) recursive)
+    as [argument|] eqn:domain; [|discriminate checked].
+  destruct argument.(decl_type) eqn:inductive;
+    cbn [destInd] in checked; try discriminate checked.
+  exists argument, ind, ui, args. split; [reflexivity|exact inductive].
 Qed.
 
 (** The guard's two forms are strict children of the case form. Comparing

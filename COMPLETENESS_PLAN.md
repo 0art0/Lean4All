@@ -744,7 +744,7 @@ The type successor is now proved for the following cases:
   bridges, provided the relevant neutral head contains no fixpoint. This
   includes singleton SProp cases with nonempty guard tests and empty cases.
 
-For the last case, `normal_ctx_bridge_assumption` preserves assumption
+For the unguarded step, `normal_ctx_bridge_assumption` preserves assumption
 lookup, and `unguarded_neutral_whne_bridge` transports opacity to the target
 context. Head injectivity in that context supplies declarative agreement;
 `normal_ctx_bridge_declarative_agreement` transports it back to the source
@@ -768,6 +768,30 @@ heads itself, leaving only this predicate's rejected fixpoint heads to its
 local `fixTypes` proof argument. This includes applications, projections, and
 relevant cases containing such a head. Fixpoint opacity transport remains
 unproved; it is not assumed globally.
+
+The fixpoint argument preparation now includes the declared telescope replay:
+
+- `comparison_spine_retype` reconstructs a spine certificate at another
+  assigned head type while retaining its argument normal form. The incoming
+  type certificate is not a stored component of that form.
+- `comparison_spine_product_argument` recovers argument typing at the domain
+  of the incoming product, and types the annotated next head at its declared
+  substituted codomain, using `Property1`.
+- `comparison_spine_let_head` retypes the head after zeta reduction of a let
+  in its declared type.
+- `comparison_spine_declared_argument` combines those steps along
+  `instantiated_telescope_argument`, a relation reading only the declared
+  syntax and substituting previous arguments and let bodies.
+- `comparison_spine_selected_normal` retrieves the selected argument's
+  domain and term certificates, both strictly smaller than the spine form.
+- `comparison_wf_fixpoint_domain` extracts the syntactic inductive domain
+  selected by `wf_fixpoint` in the smashed declared telescope.
+
+The selector's smashed-telescope lookup still needs to be connected to the
+instantiated telescope path. Then the selected argument's declared inductive
+typing and its existing smaller normal certificate must be combined to
+transport opacity in the stuck fixpoint rule. These are proof obligations;
+the replay results do not yet discharge the fixpoint type successor.
 
 `neutral_universe_comparison_from_children` uses declarative head injectivity
 to obtain source agreement at a universe, then applies the neutral induction.
