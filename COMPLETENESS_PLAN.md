@@ -725,9 +725,9 @@ by induction on normal-form size. `neutral_declarative_comparison_from_children`
 therefore needs no independent neutral-child comparison hypothesis.
 
 `joint_comparison_induction` proves the induction order at each size:
-first neutrals, then types, then terms. Its pending type argument is now
-restricted to `fix_head_type_comparison_below`; the general term successor
-also remains to be implemented. The type successor can use neutral comparison at
+first neutrals, then types, then terms. The type successor is proved for all
+certified type forms; the general term successor remains to be implemented.
+The type successor can use neutral comparison at
 the current size; the term successor can use both type and neutral comparison
 at that size. Both use term comparison only at smaller sizes.
 
@@ -740,9 +740,8 @@ The type successor is now proved for the following cases:
 - `unguarded_type_comparison_step`: neutral spines built from variables,
   opaque constants, applications, and projections across context bridges.
   Domains, codomains, arguments, and projection parameters are unrestricted.
-- `case_type_comparison_step`: all case rules also compare across context
-  bridges, provided the relevant neutral head contains no fixpoint. This
-  includes singleton SProp cases with nonempty guard tests and empty cases.
+- `neutral_type_comparison_step`: every neutral type head compares across
+  context bridges, including fixpoints, projections, and all case rules.
 
 For the unguarded step, `normal_ctx_bridge_assumption` preserves assumption
 lookup, and `unguarded_neutral_whne_bridge` transports opacity to the target
@@ -760,14 +759,20 @@ terms. `irrelevant_case_whne_bridge` normalizes those tests in the target
 context and compares them with their smaller source forms. Boolean comparison
 compatibility preserves their negative guard result.
 
-`certified_neutral_whne_bridge` integrates the three case rules with
-applications and projections. `neutral_head_without_fix` follows neutral
-heads and relevant case scrutinees; erased proof scrutinees impose no recursive
-condition. `type_comparison_below_successor` now dispatches canonical and case
-heads itself, leaving only this predicate's rejected fixpoint heads to its
-local `fixTypes` proof argument. This includes applications, projections, and
-relevant cases containing such a head. Fixpoint opacity transport remains
-unproved; it is not assumed globally.
+`certified_neutral_whne_bridge` transports every certified neutral head across
+context bridges. Its certificate induction also tracks normal terms at a
+relevant nonrecord inductive and selected spine arguments. Determinism,
+already proved from `DeepNormalizationIn` and `Property1`, makes a reduction
+from an opaque term reflexive. `Property1` prevents function or record eta
+normalization from replacing a recursive argument at a nonrecord inductive.
+The recursive argument's certificate is therefore handled by the same
+induction. Short applications remain stuck in the target context; irrelevant
+recursive arguments retain their irrelevant typing there.
+
+`type_comparison_below_successor` now dispatches every type head without a
+fixpoint callback or a restriction on nested heads. The joint induction and
+its certified application corollary retain only the general term successor
+as a local proof obligation. No new global hypothesis is used.
 
 The fixpoint argument preparation now includes the declared telescope replay:
 
@@ -786,19 +791,28 @@ The fixpoint argument preparation now includes the declared telescope replay:
   domain and term certificates, both strictly smaller than the spine form.
 - `comparison_wf_fixpoint_domain` extracts the syntactic inductive domain
   selected by `wf_fixpoint` in the smashed declared telescope.
+- `comparison_smashed_telescope_inductive` connects a lookup in the reversed
+  smashed telescope to an instantiated telescope path. Its proof tracks
+  substitutions through both products and let bindings, preserving the
+  selected inductive head and universe instance.
+- `comparison_wf_fixpoint_argument_path` specializes that connection to the
+  guard checker and retains its finite-block and nonrecord checks.
+- `comparison_wf_fixpoint_argument_typing` combines the path with certified
+  spine replay to recover the recursive argument's declared inductive typing.
+- `comparison_fixpoint_inductive_checks` reads the declaration's finiteness,
+  absence of record eta, and completed elimination metadata from those checks.
 
-The selector's smashed-telescope lookup still needs to be connected to the
-instantiated telescope path. Then the selected argument's declared inductive
-typing and its existing smaller normal certificate must be combined to
-transport opacity in the stuck fixpoint rule. These are proof obligations;
-the replay results do not yet discharge the fixpoint type successor.
+The smashed-telescope selector connection and stuck-fixpoint opacity
+transport are proved and integrated into the unrestricted type successor.
+The general term successor remains open.
 
 `neutral_universe_comparison_from_children` uses declarative head injectivity
 to obtain source agreement at a universe, then applies the neutral induction.
 `joint_steps_certified_neutral_app` derives `CertifiedNeutralAppComparison`
-when the two successor proofs are supplied. It is a conditional theorem;
-the public completeness theorem still requires the certified application
-contract until those proofs are completed. No successor proof is postulated.
+when the general term successor proof is supplied. It is a conditional
+theorem; the public completeness theorem still requires the certified
+application contract until that proof is completed. No successor proof is
+postulated.
 
 ## Remaining general proof
 
@@ -821,17 +835,17 @@ across converted ambient contexts. The constructor result also covers
 eta-expanded records. These lemmas use `wf Σ` and `Property1`; neither
 normalization nor head injectivity nor child comparison is required.
 
-Removing `CertifiedNeutralAppComparison` still requires the full type and
-term successor proofs in the joint induction. Neutral recursion is closed;
-the successor proofs must discharge its smaller type and term comparisons.
+Removing `CertifiedNeutralAppComparison` still requires the general term
+successor proof in the joint induction. Neutral recursion and the type
+successor are proved; the term successor must discharge their smaller term
+comparisons.
 Local steps for ordinary applications, stuck fixpoint spines, relevant cases
 across convertible ambient contexts, and both empty and nonempty SProp cases
 are proved, but their induction hypotheses remain to be discharged.
 Full declarative injectivity supplies no-confusion between neutral and opaque
 cofixpoint sources,
-separately from `Property2App`. The remaining induction work is to prove the
-type and term successor steps, including transport across converted contexts
-and value comparison outside the observer coverage.
+separately from `Property2App`. The remaining induction work is the general
+term successor, including value comparison outside the observer coverage.
 General constructor tags, fields, and no-confusion between constructors and
 opaque heads remain open beyond the observer coverage above: `Property1`
 concerns types, while the extended head injectivity contract covers neutrals
