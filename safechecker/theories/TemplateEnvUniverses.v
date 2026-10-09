@@ -1,0 +1,127 @@
+(* Distributed under the terms of the MIT license. *)
+(** * The universe conditions of a global environment, decided
+
+    A declaration-by-declaration environment check has three universe
+    obligations: [on_global_univs] of the environment's own constraint set,
+    and [on_udecl] of the universe declaration each declaration carries.  Both
+    are decidable.  Each is a conjunction of two conditions over a finite set
+    and one consistency check, and the last is decided through the universe
+    graph by [consistent_dec] of [Common.UniversesDec].
+
+    Nothing here mentions terms, so this file is independent of the syntax
+    being checked: it serves the Template environment checker and would serve
+    any other. *)
+
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes UniversesDec.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From Stdlib Require Import ssreflect ssrbool.
+
+Set Default Goal Selector "!".
+
+(** ** [For_all] over a finite set
+
+    A set's own boolean [for_all] decides it, once the predicate is known to
+    be a boolean one.  The two sets in play are the levels and the
+    constraints. *)
+
+Lemma levelset_for_all_dec (f : Level.t -> bool) s :
+  {LevelSet.For_all (fun l => f l = true) s} +
+  {~ LevelSet.For_all (fun l => f l = true) s}.
+Proof.
+  destruct (LevelSet.for_all f s) eqn:e.
+  - left. apply LevelSet.for_all_spec; [tc|exact e].
+  - right. intro h.
+    assert (hb : LevelSet.for_all f s = true)
+      by (apply LevelSet.for_all_spec; [tc|exact h]).
+    rw hb in e. discriminate e.
+Qed.
+
+Lemma ucset_for_all_dec (f : UnivConstraint.t -> bool) s :
+  {UnivConstraintSet.For_all (fun c => f c = true) s} +
+  {~ UnivConstraintSet.For_all (fun c => f c = true) s}.
+Proof.
+  destruct (UnivConstraintSet.for_all f s) eqn:e.
+  - left. apply UnivConstraintSet.for_all_spec; [tc|exact e].
+  - right. intro h.
+    assert (hb : UnivConstraintSet.for_all f s = true)
+      by (apply UnivConstraintSet.for_all_spec; [tc|exact h]).
+    rw hb in e. discriminate e.
+Qed.
+
+(** A [For_all] of a predicate that a boolean one decides pointwise. *)
+Lemma levelset_For_all_dec {P : Level.t -> Prop} (f : Level.t -> bool)
+    (spec : forall l, P l <-> f l = true) s :
+  {LevelSet.For_all P s} + {~ LevelSet.For_all P s}.
+Proof.
+  destruct (levelset_for_all_dec f s) as [yes|no].
+  - left. intros l hin. apply (spec l). exact (yes l hin).
+  - right. intro h. apply no. intros l hin. apply (spec l). exact (h l hin).
+Qed.
+
+Lemma ucset_For_all_dec {P : UnivConstraint.t -> Prop} (f : UnivConstraint.t -> bool)
+    (spec : forall c, P c <-> f c = true) s :
+  {UnivConstraintSet.For_all P s} + {~ UnivConstraintSet.For_all P s}.
+Proof.
+  destruct (ucset_for_all_dec f s) as [yes|no].
+  - left. intros c hin. apply (spec c). exact (yes c hin).
+  - right. intro h. apply no. intros c hin. apply (spec c). exact (h c hin).
+Qed.
+
+(** ** The two pointwise conditions *)
+
+(** [is_declared_univ_cstr_levels] is the boolean form of the condition that a
+    constraint only mentions declared levels. *)
+Lemma declared_univ_cstr_levels_spec' levels c :
+  declared_univ_cstr_levels levels c <-> is_declared_univ_cstr_levels levels c = true.
+Proof.
+  destruct c as [[l1 d] l2]; cbn.
+  rw andb_true_iff !LevelSet.subset_spec. reflexivity.
+Qed.
+
+Lemma not_in_levelset_spec l s :
+  ~ LevelSet.In l s <-> negb (LevelSet.mem l s) = true.
+Proof.
+  rw negb_true_iff.
+  split.
+  - intro h. destruct (LevelSet.mem l s) eqn:e; [|reflexivity].
+    exfalso. apply h. now apply LevelSet.mem_spec.
+  - intros e h. apply LevelSet.mem_spec in h. rw h in e. discriminate e.
+Qed.
+
+(** ** The environment's own constraints *)
+
+Definition on_global_univs_dec (c : ContextSet.t) :
+  {on_global_univs c} + {~ on_global_univs c}.
+Proof.
+  unfold on_global_univs.
+  destruct (ucset_For_all_dec (is_declared_univ_cstr_levels (global_levels c))
+    (declared_univ_cstr_levels_spec' _) (ContextSet.constraints c))
+    as [hdecl|hdecl]; [|right; now intros [? _]].
+  destruct (levelset_for_all_dec (fun l => negb (Level.is_var l)) (global_levels c))
+    as [hvar|hvar]; [|right; now intros [_ [? _]]].
+  destruct (consistent_dec (ContextSet.constraints c)) as [hcons|hcons];
+    [|right; now intros [_ [_ ?]]].
+  left. split; [exact hdecl|]. split; [exact hvar|exact hcons].
+Defined.
+
+(** ** A declaration's universe declaration *)
+
+Definition on_udecl_dec (univs : ContextSet.t) (udecl : universes_decl) :
+  {on_udecl univs udecl} + {~ on_udecl univs udecl}.
+Proof.
+  unfold on_udecl.
+  destruct (levelset_For_all_dec
+    (fun l => negb (LevelSet.mem l (global_levels univs)))
+    (fun l => not_in_levelset_spec l (global_levels univs))
+    (levels_of_udecl udecl)) as [hfresh|hfresh]; [|right; now intros [? _]].
+  destruct (ucset_For_all_dec
+    (is_declared_univ_cstr_levels
+      (LevelSet.union (levels_of_udecl udecl) (global_levels univs)))
+    (declared_univ_cstr_levels_spec' _) (constraints_of_udecl udecl))
+    as [hdecl|hdecl]; [|right; now intros [_ [? _]]].
+  destruct (consistent_dec (univs_ext_constraints
+    (ContextSet.constraints univs) udecl)) as [hsat|hsat];
+    [|right; now intros [_ [_ ?]]].
+  left. split; [exact hfresh|]. split; [exact hdecl|exact hsat].
+Defined.

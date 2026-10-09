@@ -44,3 +44,8 @@ theories/TemplateFixpointCompleteness.v
 theories/TemplateCaseIntegration.v
 theories/TemplateRecursiveIntegration.v
 theories/TemplateAnnotationRecovery.v
+theories/TemplateEnvUniverses.v
+theories/TemplateEnvWalk.v
+theories/TemplateEnvCheck.v
+theories/PCUICPositivityCheck.v
+theories/PCUICPositivityCheckTests.v
