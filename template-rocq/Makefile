@@ -1,16 +1,32 @@
-all: coq
+all: coq template-rocq
 
 _RocqProject: _RocqProject.in metarocq-config
 	cat metarocq-config > _RocqProject
 	cat _RocqProject.in >> _RocqProject
 
+_TemplateRocqProject: _TemplateRocqProject.in metarocq-config
+	cat metarocq-config > _TemplateRocqProject
+	cat _TemplateRocqProject.in >> _TemplateRocqProject
+
 Makefile.rocq: _RocqProject
 	rocq makefile -f _RocqProject -o Makefile.rocq
+
+Makefile.template: _TemplateRocqProject
+	rocq makefile -f _TemplateRocqProject -o Makefile.template
+# Avoid conflicting dependency file creation for the template plugin
+	sed -e s/coqdeps/coqdeps.template/g Makefile.template > Makefile.template.tmp && mv -f Makefile.template.tmp Makefile.template
 
 coq: Makefile.rocq
 	$(MAKE) -f Makefile.rocq
 
-.PHONY: install html clean mrproper all
+# The quoting plugin: it turns a Rocq term into this tree's Template AST,
+# which is what the checker takes as input.
+template-rocq: coq Makefile.template
+# Force building the ML code before the .v's requiring them.
+	$(MAKE) -f Makefile.template optfiles
+	$(MAKE) -f Makefile.template
+
+.PHONY: install html clean mrproper all template-rocq
 
 install: Makefile.rocq
 	$(MAKE) -f Makefile.rocq install

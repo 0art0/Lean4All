@@ -5,3 +5,11 @@
 theories/TemplateBasicAst.v
 theories/Ast.v
 theories/AstUtils.v
+
+# the quoting plugin's theory side: the monad the plugin interprets and the
+# table of names its OCaml code resolves
+theories/TemplateMonad/Common.v
+theories/TemplateMonad/Core.v
+theories/TemplateMonad/Extractable.v
+theories/TemplateMonad.v
+theories/Constants.v

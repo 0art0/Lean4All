@@ -1,0 +1,40 @@
+(* Distributed under the terms of the MIT license. *)
+(** * The quoting plugin, against this tree's Template AST
+
+    The plugin's OCaml side builds terms of [Ast.term] and declarations of
+    [Ast.Env.global_env] directly, so nothing checks it but these tests: a
+    quoted term that typechecks here is a term the elaborator can take.
+    Template syntax is UNANNOTATED here, [TemplateBasicAst] rather than the
+    sort-carrying records of the annotated syntax, which is what the
+    elaborator adds, so the quoter targets the same records as upstream. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Template Require Import Loader.
+From MetaRocq.Template Require Import Ast.
+Set Default Goal Selector "!".
+
+(** A term with no environment around it. *)
+MetaRocq Quote Definition quoted_zero := 0.
+Check (quoted_zero : Ast.term).
+
+MetaRocq Quote Definition quoted_identity := (fun x : nat => x).
+Check (quoted_identity : Ast.term).
+
+(** A sort, a product and an application. *)
+MetaRocq Quote Definition quoted_arrow := (nat -> nat).
+MetaRocq Quote Definition quoted_app := (S 0).
+MetaRocq Quote Definition quoted_sort := Type.
+
+(** Quoting recursively returns the environment the term needs, which is
+    what the checker takes: every declaration in it carries its sort. *)
+MetaRocq Quote Recursively Definition quoted_nat := nat.
+Check (quoted_nat : Ast.Env.program).
+Check (fst quoted_nat : Ast.Env.global_env).
+
+(** An inductive with parameters and indices, so the quoted parameter
+    context, the arity's sort and the constructor contexts are all exercised. *)
+MetaRocq Quote Recursively Definition quoted_vector := Vector.t.
+
+(** A record with primitive projections, for [proj_sort]. *)
+Set Primitive Projections.
+Record point := { px : nat ; py : nat }.
+MetaRocq Quote Recursively Definition quoted_point := point.

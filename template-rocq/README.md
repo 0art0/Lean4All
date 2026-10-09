@@ -23,8 +23,50 @@ arrays also carry an algebraic universe. The recovered AST retains that shared
 representation, including `tArray : Universe.t -> ...`. Universe substitution
 and closedness use the corresponding algebraic universe operations.
 
-This is the syntax library. Kernel quotation and unquotation plugins are not
-included.
+## The quoting plugin
+
+The kernel quotation plugin is included again, in `src/`, recovered from this
+repository's own history (it was removed with the extraction machinery in
+commit `05f8f87c`). It gives the commands the checker's input comes from:
+
+```rocq
+From MetaRocq.Template Require Import Loader.
+MetaRocq Quote Definition quoted_zero := 0.
+MetaRocq Quote Recursively Definition quoted_nat := nat.
+```
+
+`Quote Recursively` returns an `Ast.Env.program`, whose first component is the
+`Ast.Env.global_env` that `check_template_environment` takes, so the plugin and
+the checker meet with nothing in between. `theories/QuoteTests.v` is what
+checks the OCaml side: it quotes terms, inductives with parameters and indices,
+and a record with primitive projections, and typechecks the results against
+this tree's AST.
+
+What had to be ported, beyond restoring the files:
+
+- the plugin targets the UNANNOTATED records, `TemplateBasicAst.context_decl`
+  and `TemplateBasicAst.def`, not the sort-carrying ones of
+  `common/theories/BasicAst.v`. Those are the annotated syntax, which is what
+  the elaborator produces, not what it reads;
+- a universe CONTEXT binds levels, so it is quoted with a `LevelInstance.t`,
+  a list of levels, while a term's universe instance stays an `Instance.t`, a
+  list of algebraic universes, as described above;
+- `allowed_eliminations` is this fork's: `IntoNone`, `IntoSProp`, `IntoProp`
+  and `IntoAny`, so a squashed inductive in `Prop` maps to `IntoProp` and a
+  `Set` sorted one to `IntoAny`;
+- `PropLevel` is gone, the sorts having taken over `Prop` and `SProp`; the
+  quoter never built a prop level, Rocq's own levels having none either;
+- unquoting a template polymorphic inductive is refused: Rocq's entry now
+  carries a universe context and a default instance that a quoted entry does
+  not record. Quoting one is unaffected;
+- `mind_body_to_entry`, which rebuilt an inductive ENTRY from a quoted
+  inductive body, is gone with the trimmed `AstUtils`, so `tmMkInductive'` and
+  `tmInductive'` are gone with it. `tmMkInductive` on an entry still works.
+
+The rest of the port is Rocq API drift: `Univ.Constraints` is
+`Univ.UnivConstraints`, a universe context's names are a `bound_names` record,
+its constraints are a `PConstraints.t` pair, and the opaque accessor comes from
+`Library.indirect_accessor`.
 
 ## Build
 
@@ -34,8 +76,18 @@ From the repository root, after `./configure.sh local`:
 make template-rocq
 ```
 
-Import it with:
+That builds the syntax library and then the plugin. The plugin is found
+through findlib, so building `template-rocq` or `safechecker` by hand needs
+`OCAMLPATH` to contain this directory, which the root `Makefile` sets.
+
+Import the syntax with:
 
 ```rocq
 From MetaRocq.Template Require Import Ast AstUtils.
+```
+
+and the commands with:
+
+```rocq
+From MetaRocq.Template Require Import Loader.
 ```
