@@ -3093,4 +3093,308 @@ Proof.
     returnsEqual scrutineesEqual.
 Qed.
 
+(** A context bridge preserves the number of declarations. *)
+Lemma comparison_context_bridge_length {Γ Δ} :
+  normal_ctx_bridge Σ Γ Δ -> #|Γ| = #|Δ|.
+Proof.
+  intros [Ξ [[converted wfΓ] [data wfΞ]]].
+  pose proof (All2_fold_length (cumul_ctx_pb_undec converted)) as left.
+  pose proof (All2_length data) as right. congruence.
+Qed.
+
+(** The singleton case's own typing supplies its branch body typing. *)
+Lemma irrelevant_case_branch_body_typing {Γ ci p c brs}
+    (d : irrelevant_case_data Σ Γ ci p c brs) :
+  typing Σ (ic_context d) d.(ic_branch).(bbody) (ic_right d).
+Proof.
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts
+    (ic_case_typing d))
+    as (ps & md & id & declared & returnType & scrutinee & side & branches).
+  pose proof declared as dg. pose proof (ic_declared d) as dg'.
+  unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
+  destruct (declared_inductive_inj dg dg') as [declarations inductives].
+  rw -declarations -inductives in branches.
+  destruct branches as [_ branches].
+  assert (constructorIndex : nth_error d.(ic_idecl).(ind_ctors) 0 = Some d.(ic_cdecl)).
+  { rw (ic_one_constructor d). reflexivity. }
+  assert (branchIndex : nth_error brs 0 = Some d.(ic_branch)).
+  { exact (f_equal (fun bs => nth_error bs 0) (ic_one_branch d)). }
+  destruct (All2i_nth_error_r _ _ _ _ _ _ branches branchIndex)
+    as [cd [index [names [wfBranch [body sorted]]]]].
+  rw constructorIndex in index. injection index as <-.
+  exact body.
+Qed.
+
+(** Both tests of a stuck singleton SProp case compare using only smaller
+    type forms. Case conversion gives the lifted result-type conversion;
+    branch-body conversion gives the branch result-type conversion. *)
+Theorem irrelevant_case_guard_declarative_comparison_step
+    {bound Γ Δ ci p p' c c' brs brs' nl nr ml mr}
+    (d : irrelevant_case_data Σ Γ ci p c brs)
+    (d' : irrelevant_case_data Σ Δ ci p' c' brs') :
+  type_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
+  normal_ctx_bridge Σ (ic_context d) (ic_context d') ->
+  declarative_neutral_agree Σ Γ (tCase ci p c brs) (tCase ci p' c' brs') ->
+  (∑ T, cumulSpec0 typing Σ (ic_context d) Conv
+    d.(ic_branch).(bbody) d'.(ic_branch).(bbody) T) ->
+  deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
+  deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
+  deep_type Σ (ic_context d') (ic_left d') ml d'.(ic_sort) ->
+  deep_type Σ (ic_context d') (ic_right d') mr d'.(ic_sort) ->
+  nf_size nl < bound -> nf_size nr < bound ->
+  normal_form_eqb Σ nl ml = true × normal_form_eqb Σ nr mr = true.
+Proof.
+  intros typesComplete bridge branchBridge agreement [T bodies]
+    leftTest rightTest leftTest' rightTest' smallerLeft smallerRight.
+  pose proof (ic_case_typing d) as typed.
+  pose proof (normal_ctx_bridge_typing wfΣ bridge (ic_case_typing d')) as typed'.
+  pose proof (declarative_neutral_case_conversion agreement typed typed') as cases.
+  pose proof (typing_unique wfΣ _ _ _ _
+    (cumul_typing wfΣ _ _ _ _ _ cases).2 typed') as caseTypes.
+  destruct (annotated_typing_boundary typed) as [R sorted].
+  pose proof (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
+    wfΣ caseTypes sorted) as results.
+  pose proof (weakening_cumulSpec0_0 (wfΣ := wfΣ) (ic_context_wf d)
+    (typing_closed_context typed) results) as liftedResults.
+  assert (depths :
+    #|(case_branch_result ci d.(ic_mdecl) d.(ic_idecl) p d.(ic_branch) d.(ic_cdecl)).1| =
+    #|(case_branch_result ci d'.(ic_mdecl) d'.(ic_idecl) p' d'.(ic_branch) d'.(ic_cdecl)).1|).
+  { pose proof (comparison_context_bridge_length bridge) as ambient.
+    pose proof (comparison_context_bridge_length branchBridge) as extended.
+    unfold ic_context, app_context in extended. rw !length_app in extended. lia. }
+  assert (lefts : normal_form_eqb Σ nl ml = true).
+  { eapply typesComplete;
+      [exact smallerLeft|exact branchBridge|exact leftTest|exact leftTest'|].
+    unfold ic_left, case_comparison_left. rw -depths.
+    exact liftedResults. }
+  pose proof (irrelevant_case_branch_body_typing d) as bodyTyped.
+  pose proof (normal_ctx_bridge_typing wfΣ branchBridge
+    (irrelevant_case_branch_body_typing d')) as bodyTyped'.
+  pose proof (typing_unique wfΣ _ _ _ _
+    (cumul_typing wfΣ _ _ _ _ _ (conversion_retype wfΣ bodies bodyTyped)).2
+    bodyTyped') as branchTypes.
+  pose proof (PCUICComputationalNormalSound.ComputationalSoundness.chain_comparison_at_sort
+    wfΣ branchTypes (ic_right_typing d)) as branchResults.
+  split; [exact lefts|].
+  eapply typesComplete;
+    [exact smallerRight|exact branchBridge|exact rightTest|exact rightTest'|exact branchResults].
+Qed.
+
+(** An irrelevant case with a nonempty constructor list retains two tests. *)
+Definition neutral_case_nonempty_irrel_form_property
+    (j : normalization_judgment) : Type :=
+  match j with
+  | nj_neutral _ (tCase ci p c brs) n _ _ =>
+      forall md id, declared_inductive Σ ci.(ci_ind) md id ->
+        id.(ind_relevance) = Irrelevant -> id.(ind_ctors) <> [] ->
+        ∑ np nctx nret nbs nc nl nr,
+          n = nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
+            (normal_instance p.(puinst)) np nctx nret nbs nc
+            (nfCons nl (nfCons nr nfNil))
+  | _ => unit
+  end.
+
+Lemma normal_derivation_neutral_case_nonempty_irrel_form {j}
+    (h : certified_derivation Σ j) : neutral_case_nonempty_irrel_form_property j.
+Proof.
+  induction h; cbn [neutral_case_nonempty_irrel_form_property] in *; try exact tt;
+    try (destruct (mkApps (tFix mfix idx) args) eqn:em;
+      cbn; try exact tt; exfalso;
+      apply (f_equal head) in em; rw head_mkApps in em;
+      cbn in em; discriminate em).
+  - intros md id declared irrelevant nonempty. exfalso.
+    pose proof d as dg. pose proof declared as dg'.
+    unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
+    destruct (declared_inductive_inj dg dg') as [<- <-]. congruence.
+  - intros md id declared irrelevant nonempty.
+    exists nparams, nctx, nret, nbs, nc, nl, nr. reflexivity.
+  - intros md id declared irrelevant nonempty. exfalso.
+    pose proof d as dg. pose proof declared as dg'.
+    unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
+    destruct (declared_inductive_inj dg dg') as [<- <-]. congruence.
+  - exact IHh1.
+Qed.
+
+Lemma singleton_branch_declarative_context_bridge
+    {bound Γ Δ ci md id p p' cd br br' n m} :
+  type_comparison_below Σ bound -> term_comparison_below Σ bound ->
+  normal_ctx_bridge Σ Γ Δ ->
+  conv_ctx Σ (Γ ,,, (case_branch_result ci md id p br cd).1)
+    (Γ ,,, (case_branch_result ci md id p' br' cd).1) ->
+  deep_branches Σ Γ ci md id p 0 [cd] [br] n ->
+  deep_branches Σ Δ ci md id p' 0 [cd] [br'] m ->
+  nf_size n <= bound ->
+  normal_ctx_bridge Σ (Γ ,,, (case_branch_result ci md id p br cd).1)
+    (Δ ,,, (case_branch_result ci md id p' br' cd).1).
+Proof.
+  intros typesComplete termsComplete bridge contexts left right smaller.
+  unfold deep_branches in left, right. depelim left. depelim right.
+  destruct (context_conversion_comparison_step typesComplete termsComplete
+    bridge contexts
+    (typing_wf_local (deep_type_has_type Σ _ _ _ _ left2))
+    (typing_wf_local (deep_type_has_type Σ _ _ _ _ right2))
+    left1 right1 ltac:(cbn [nf_size] in smaller; lia)) as [_ extended].
+  exact extended.
+Qed.
+
+(** Nonempty SProp cases compare all retained annotations, their erased
+    scrutinees, and both guard type forms across convertible contexts. *)
+Theorem neutral_case_irrel_declarative_comparison_step
+    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    {bound Γ Δ ci p c brs u n m A B s s' md id} :
+  type_comparison_below Σ bound -> term_comparison_below Σ bound ->
+  normal_ctx_bridge Σ Γ Δ ->
+  declared_inductive Σ ci.(ci_ind) md id ->
+  id.(ind_relevance) = Irrelevant -> id.(ind_ctors) <> [] ->
+  declarative_neutral_agree Σ Γ (tCase ci p c brs) u ->
+  deep_neutral Σ Γ (tCase ci p c brs) n A s ->
+  deep_neutral Σ Δ u m B s' ->
+  nf_size n <= bound -> normal_form_eqb Σ n m = true.
+Proof.
+  intros typesComplete termsComplete bridge declared irrelevant nonempty
+    agreement left right smaller.
+  destruct (declarative_neutral_case_left agreement)
+    as (p' & c' & brs' & typs & indices & mdG & idG & node & declaredG &
+      predicateSorts & predicates & scrutinees & branchConversions).
+  subst u.
+  destruct (normal_derivation_neutral_case_nonempty_irrel_form left
+    md id declared irrelevant nonempty)
+    as (np & nctx & nret & nbs & nc & nl & nr & shape).
+  destruct (normal_derivation_neutral_case_nonempty_irrel_form right
+    md id declared irrelevant nonempty)
+    as (mp & mctx & mret & mbs & mc & ml & mr & shape').
+  subst n m.
+  destruct (normal_derivation_neutral_case_irrel_inv left)
+    as (ciL & pL & cL & brsL & dL & nIL &
+      nodeL & _ & _ & _ & _ & _ & testLL & testRL & sideL & typedBranchesL &
+      argsL & contextL & returnL & branchesL & normalL).
+  destruct (normal_derivation_neutral_case_irrel_inv right)
+    as (ciR & pR & cR & brsR & dR & nIR &
+      nodeR & _ & _ & _ & _ & _ & testLR & testRR & sideR & typedBranchesR &
+      argsR & contextR & returnR & branchesR & normalR).
+  noconf nodeL. noconf nodeR.
+  pose proof declared as dg. pose proof declaredG as dG.
+  pose proof (ic_declared dL) as dLdecl. pose proof (ic_declared dR) as dRdecl.
+  unshelve eapply declared_inductive_to_gen in dg, dG, dLdecl, dRdecl; tea.
+  destruct (declared_inductive_inj dg dG) as [mdEqG idEqG].
+  destruct (declared_inductive_inj dg dLdecl) as [mdEqL idEqL].
+  destruct (declared_inductive_inj dg dRdecl) as [mdEqR idEqR].
+  rw mdEqG idEqG in predicates.
+  rw mdEqL idEqL in sideL typedBranchesL argsL contextL returnL branchesL.
+  rw mdEqR idEqR in sideR typedBranchesR argsR contextR returnR branchesR.
+  pose proof (ic_one_constructor dL) as ctorsL.
+  pose proof (ic_one_constructor dR) as ctorsR.
+  rw idEqL in ctorsL. rw idEqR in ctorsR.
+  assert (sameCtor : dR.(ic_cdecl) = dL.(ic_cdecl)) by congruence.
+  pose proof branchesL as singletonL. pose proof branchesR as singletonR.
+  rw sameCtor in singletonR.
+  rw -ctorsL -(ic_one_branch dL) in branchesL.
+  rw -ctorsR -(ic_one_branch dR) in branchesR.
+  pose proof (typing_wf_local (ic_scrutinee dL)) as wfΓ.
+  pose proof (case_side_conditions_bridge wfΣ bridge wfΓ sideR) as sideRHere.
+  pose proof (case_branch_typing_bridge wfΣ bridge wfΓ typedBranchesR) as typedBranchesRHere.
+  pose proof (args_declarative_comparison_step termsComplete bridge
+    (cumul_ctx_inst_All2 predicates.1) argsL argsR
+    ltac:(cbn [nf_size] in smaller; lia)) as argsEqual.
+  destruct (predicate_declarative_context_conversion wfΓ declared sideL sideRHere predicates)
+    as [contextsConverted returnsConverted].
+  destruct (context_conversion_comparison_step typesComplete termsComplete
+    bridge contextsConverted
+    (typing_wf_local (deep_type_has_type Σ _ _ _ _ returnL))
+    (typing_wf_local (deep_type_has_type Σ _ _ _ _ returnR))
+    contextL contextR ltac:(cbn [nf_size] in smaller; lia))
+    as [contextsEqual extended].
+  assert (returnsEqual : normal_form_eqb Σ nret mret = true).
+  { eapply typesComplete;
+      [cbn [nf_size] in smaller; lia|exact extended|exact returnL|exact returnR|exact returnsConverted]. }
+  pose proof (branches_cumul_comparison_step typesComplete termsComplete
+    bridge wfΓ declared sideL sideRHere predicates typedBranchesL typedBranchesRHere
+    branchConversions branchesL branchesR
+    ltac:(cbn [nf_size] in smaller; lia)) as branchesEqual.
+  pose proof (proof_declarative_comparison_step normalizes injective (s := sSProp) typesComplete
+    bridge eq_refl normalL normalR scrutinees
+    ltac:(cbn [nf_size] in smaller; lia)) as scrutineesEqual.
+  pose proof sideL as sideMetaL. pose proof sideRHere as sideMetaR.
+  destruct sideMetaL as [_ predL instanceL _ _ _ _ _ _ _ _ _].
+  destruct sideMetaR as [_ predR instanceR _ _ _ _ _ _ _ _ _].
+  assert (lenL : context_assumptions md.(ind_params) = #|p.(pparams)|).
+  { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 declared)).
+    symmetry. exact (proj1 predL). }
+  assert (lenR : context_assumptions md.(ind_params) = #|p'.(pparams)|).
+  { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 declared)).
+    symmetry. exact (proj1 predR). }
+  pose proof (branches_declarative_agreement_of_typing wfΓ declared
+    instanceL instanceR predicates.2.1 lenL lenR predicates.1
+    typedBranchesL typedBranchesRHere branchConversions) as branchAgreement.
+  assert (oneBranch :
+    conv_ctx Σ (Γ ,,, (case_branch_result ci md id p dL.(ic_branch) dL.(ic_cdecl)).1)
+      (Γ ,,, (case_branch_result ci md id p' dR.(ic_branch) dL.(ic_cdecl)).1) ×
+    (∑ T, cumulSpec0 typing Σ
+      (Γ ,,, (case_branch_result ci md id p dL.(ic_branch) dL.(ic_cdecl)).1)
+      Conv dL.(ic_branch).(bbody) dR.(ic_branch).(bbody) T)).
+  { set cd := dL.(ic_cdecl) in ctorsL |- *.
+    set br := dL.(ic_branch).
+    set br' := dR.(ic_branch).
+    assert (branchesLeft : brs = [br]) by exact (ic_one_branch dL).
+    assert (branchesRight : brs' = [br']) by exact (ic_one_branch dR).
+    unfold branches_declarative_agreement in branchAgreement.
+    rw ctorsL branchesLeft branchesRight in branchAgreement.
+    depelim branchAgreement.
+    unfold case_branch_result. rw !case_branch_type_fst. assumption. }
+  destruct oneBranch as [branchContexts bodyConversions].
+  pose proof (singleton_branch_declarative_context_bridge typesComplete termsComplete
+    bridge branchContexts singletonL singletonR
+    ltac:(cbn [nf_size] in smaller; lia)) as branchBridge.
+  assert (guardBridge : normal_ctx_bridge Σ (ic_context dL) (ic_context dR)).
+  { unfold ic_context. rw mdEqL idEqL mdEqR idEqR sameCtor. exact branchBridge. }
+  assert (guardBodies : ∑ T, cumulSpec0 typing Σ (ic_context dL)
+    Conv dL.(ic_branch).(bbody) dR.(ic_branch).(bbody) T).
+  { unfold ic_context. rw mdEqL idEqL. exact bodyConversions. }
+  destruct (irrelevant_case_guard_declarative_comparison_step dL dR typesComplete
+    bridge guardBridge agreement guardBodies testLL testRL testLR testRR
+    ltac:(cbn [nf_size] in smaller; lia) ltac:(cbn [nf_size] in smaller; lia))
+    as [leftTestsEqual rightTestsEqual].
+  assert (sortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
+  { now apply normal_sort_eqb_spec. }
+  assert (instancesEqual : normal_form_eqb Σ
+    (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
+  { apply normal_instance_eqb_spec. exact predicates.2.1. }
+  cbn [normal_form_eqb].
+  now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
+    returnsEqual branchesEqual scrutineesEqual leftTestsEqual rightTestsEqual.
+Qed.
+
+(** All case forms share the same smaller-child comparison interface. *)
+Theorem neutral_case_declarative_comparison_step
+    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    {bound Γ Δ ci p c brs u n m A B s s' md id} :
+  type_comparison_below Σ bound -> term_comparison_below Σ bound ->
+  normal_ctx_bridge Σ Γ Δ ->
+  declared_inductive Σ ci.(ci_ind) md id ->
+  declarative_neutral_agree Σ Γ (tCase ci p c brs) u ->
+  deep_neutral Σ Γ (tCase ci p c brs) n A s ->
+  deep_neutral Σ Δ u m B s' ->
+  nf_size n <= bound -> normal_form_eqb Σ n m = true.
+Proof.
+  intros typesComplete termsComplete bridge declared agreement left right smaller.
+  destruct id.(ind_relevance) eqn:relevance.
+  - eapply neutral_case_relevant_declarative_comparison_step; eassumption.
+  - destruct id.(ind_ctors) eqn:constructors.
+    + assert (empty : brs = []).
+      { destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts
+          (normal_derivation_typing Σ _ left))
+          as (ps & md' & id' & declared' & returnType & scrutinee & side & branches).
+        pose proof declared as dg. pose proof declared' as dg'.
+        unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
+        destruct (declared_inductive_inj dg dg') as [declarations inductives].
+        rw declarations inductives in branches.
+        destruct branches as [_ branches]. rw constructors in branches.
+        depelim branches. reflexivity. }
+      subst brs.
+      eapply (neutral_case_empty_declarative_comparison_step normalizes injective); eassumption.
+    + eapply (neutral_case_irrel_declarative_comparison_step normalizes injective);
+        try eassumption.
+      rw constructors. discriminate.
+Qed.
+
 End RecursiveComparison.

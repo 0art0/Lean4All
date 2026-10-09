@@ -683,9 +683,35 @@ remain to be supplied by the joint induction.
 
 `declarative_neutral_case_conversion` derives source case conversion from
 declarative case agreement and typing, independently of the normalization
-guard tests. This supplies conversion of the source cases for the remaining
-nonempty SProp guard comparison. Comparing both retained guard type forms
-across branch contexts is still required.
+guard tests. This supplies conversion of the source cases used by nonempty
+SProp guard comparison.
+
+## Nonempty SProp case comparison
+
+`irrelevant_case_guard_declarative_comparison_step` compares both retained
+guard type forms through the smaller-type hypothesis. Declarative case
+agreement gives conversion of the source cases. Typing uniqueness then gives
+conversion of their result types; weakening lifts that conversion into the
+branch contexts. Declarative branch-body conversion and typing uniqueness
+give conversion of the branch result types. The context bridges preserve
+branch depth, so the two lifted result types use the same shift.
+
+`neutral_case_irrel_declarative_comparison_step` integrates the guards with
+comparison of parameters, predicate contexts, returns, branches, and erased
+scrutinees across convertible ambient contexts. The singleton branch
+certificates supply the branch-context bridge. The right case and all its
+retained forms are unrestricted. A certificate shape lemma derives its two
+guard forms from the declared irrelevance and nonempty constructor list.
+
+`neutral_case_declarative_comparison_step` selects the relevant, empty SProp,
+or nonempty SProp step from the declared inductive metadata. Empty constructor
+lists force empty branch lists by case typing. This provides one interface for
+all certified neutral case forms, including differing ambient contexts.
+
+This step uses `wf Σ`, `DeepNormalizationIn`, `Property1`, and smaller-type
+and smaller-term comparison hypotheses. It needs neither a new injectivity
+hypothesis nor `CertifiedNeutralAppComparison`. The child hypotheses remain
+to be supplied by the joint certificate induction.
 
 ## Remaining general proof
 
@@ -709,11 +735,11 @@ eta-expanded records. These lemmas use `wf Σ` and `Property1`; neither
 normalization nor head injectivity nor child comparison is required.
 
 Removing `CertifiedNeutralAppComparison` still requires comparison of
-arbitrary arguments and heads, including nonempty irrelevant cases, and
-assembling the projection, record eta, and case steps into the joint induction.
+arbitrary arguments and heads, and assembling the projection, record eta,
+and case steps into the joint induction.
 Local steps for ordinary applications, stuck fixpoint spines, relevant cases
-across convertible ambient contexts, and empty SProp cases are proved,
-but their induction hypotheses remain to be discharged.
+across convertible ambient contexts, and both empty and nonempty SProp cases
+are proved, but their induction hypotheses remain to be discharged.
 Full declarative injectivity supplies no-confusion between neutral and opaque
 cofixpoint sources,
 separately from `Property2App`. The remaining work is a joint certificate
