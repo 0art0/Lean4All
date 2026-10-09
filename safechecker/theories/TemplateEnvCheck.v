@@ -117,14 +117,15 @@ Defined.
 Fixpoint check_ctx_inst (fuel : nat) (Γ : context) (hwΓ : wf_local Σ Γ)
     (Δ0 : context) (ss : list term) (hss : subslet Σ Γ ss Δ0)
     (Ξ : context) (hΞ : wf_tele (Σ := Σ) (Γ ,,, Δ0) Ξ) (raws : list Ast.term) :
-  option (∑ args, ctx_inst (typing Σ) Γ args (subst_telescope ss 0 Ξ) *
+  option (∑ args, ctx_inst (fun Δ t T => lift_typing typing Σ Δ (TermTyp t T))
+      Γ args (subst_telescope ss 0 Ξ) *
     All2 (fun r a => template_adaptation r (trans a)) raws args).
 Proof.
   destruct Ξ as [|d Ξ].
   - (* the telescope is exhausted, so the arguments must be *)
     destruct raws as [|r rest]; [|exact None].
     refine (Some (existT _ [] (_, All2_nil))).
-    exact (ctx_inst_nil (typing Σ) Γ).
+    exact (ctx_inst_nil _ Γ).
   - destruct (wf_tele_tip hΞ) as [hd hΞ'].
     pose proof (hd' := on_local_decl_subst wfΣ hss hd).
     rw subst_telescope_cons.
@@ -136,7 +137,7 @@ Proof.
       (subst0 ss b :: ss) hss' Ξ hΞ' raws) as [[args [hinst hread]]|];
       [|exact None].
     refine (Some (existT _ args (_, hread))).
-    cbn. refine (ctx_inst_def (typing Σ) Γ na dsort (subst0 ss b)
+    cbn. refine (ctx_inst_def _ Γ na dsort (subst0 ss b)
       (subst0 ss A) args (subst_telescope ss 1 Ξ) _).
     rw subst_telescope_cons_subst. exact hinst.
   (* an assumption consumes the head of the list *)
@@ -148,8 +149,11 @@ Proof.
     destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vass na dsort A)
       (a :: ss) hss' Ξ hΞ' rest) as [[args [hinst hread]]|]; [|exact None].
     refine (Some (existT _ (a :: args) (_, _))).
-    * cbn. refine (ctx_inst_ass (typing Σ) Γ na dsort (subst0 ss A) a args
-        (subst_telescope ss 1 Ξ) ha _).
+    * cbn. refine (ctx_inst_ass _ Γ na dsort (subst0 ss A) a args
+        (subst_telescope ss 1 Ξ) _ _).
+      { (* the argument's typing, and its type's sorting, which the walk's
+           own invariant supplies *)
+        split; [exact ha|]. exists s'. split; [exact hA|]. split; exact Logic.I. }
       rw subst_telescope_cons_subst. exact hinst.
     * constructor; [exact reada|exact hread].
 Defined.

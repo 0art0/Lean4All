@@ -230,6 +230,23 @@ Lemma wf_tele_tip {Γ d Ξ} :
   on_local_decl (lift_typing typing Σ) Γ d × wf_tele (Γ ,, d) Ξ.
 Proof. intro h. depelim h. split; assumption. Qed.
 
+(** A context read backwards IS a telescope: its outermost declaration comes
+    first, sorted in the ambient context, and the rest follows one binder
+    further in.  [ctx_inst] walks telescopes, and the walks a block carries
+    are over the reverse of a context, so this is how their well-formedness
+    is obtained. *)
+Lemma wf_tele_rev (Δ : context) : forall Γ,
+  wf_local Σ (Γ ,,, Δ) -> wf_tele Γ (List.rev Δ).
+Proof.
+  induction Δ as [|x l ih] using rev_ind; intros Γ hw; [constructor|].
+  rw rev_app_distr. cbn.
+  assert (hw' : wf_local Σ ((Γ ,, x) ,,, l)).
+  { unfold app_context in hw |- *. rw -app_assoc in hw. exact hw. }
+  constructor.
+  - exact (All_local_env_tip (All_local_env_app_inv hw').1).2.
+  - exact (ih (Γ ,, x) hw').
+Qed.
+
 (** A declaration of the telescope, carried out of the context the
     substitution covers. *)
 Lemma on_local_decl_subst {Γ Δ0 ss d} :

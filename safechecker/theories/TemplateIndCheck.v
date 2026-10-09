@@ -17,7 +17,9 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICCumulativitySpec PCUICWfUniverses.
+  PCUICCumulativitySpec PCUICWfUniverses PCUICLiftSubst PCUICSubslet
+  PCUICCtxInst.
+From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
@@ -187,3 +189,99 @@ Proof.
 Defined.
 
 End IndCheck.
+
+(** * Checking an inductive block: one constructor
+
+    The second stage, in the environment the first one made well formed.  A
+    constructor's TYPE is not elaborated freely either: [cstr_eq] fixes its
+    shape, so the canonical form is BUILT from the elaborated arguments and
+    indices, and the input's own type is elaborated and compared with it.
+    That comparison is what gives both [cstr_eq], by construction, and
+    [on_ctype], by carrying the elaborated type's own sorting along it.
+
+    Nothing here mentions the block, only its parameters, its universes and
+    the body's sort, so a constructor can be checked before the block that
+    contains it exists.  Positivity is the exception and is a pass of its
+    own, since the relation reads the block's bodies. *)
+Definition cstr_canonical (u : Instance.t) (kn : kername) (i : nat)
+    (params args : context) (indices : list term) (s : Sort.t) : term :=
+  it_mkProd_or_LetIn params (it_sort_of_prod args s)
+    (it_mkProd_or_LetIn args s
+      (tInd (mkInd kn i) u (to_extended_list_k params #|args| ++ indices))).
+
+Section Constructors.
+Context {cf : checker_flags} (res : elaboration_resources cf).
+Context {Σ' : global_env_ext} (wfΣ' : wf Σ').
+
+Local Definition normalize' : normalization_function (Σ := Σ') :=
+  normalization_from_deep_normalization wfΣ' (res_norm res Σ' wfΣ')
+    (res_inj res Σ' wfΣ') (res_app res Σ' wfΣ') (res_guard res Σ').
+
+Record checked_constructor (kn : kername) (i : nat) (u : Instance.t)
+    (params indices : context) (s : Sort.t) (r : relevance)
+    (raw : Ast.Env.constructor_body) : Type := {
+  cc_args : context;
+  cc_args_wf : wf_local Σ' (params ,,, cc_args);
+  cc_args_read : context_adaptation template_adaptation
+    raw.(Ast.Env.cstr_args) (trans_local cc_args);
+  cc_arity : context_assumptions cc_args = raw.(Ast.Env.cstr_arity);
+  cc_indices : list term;
+  cc_indices_inst :
+    ctx_inst (fun Δ t T => lift_typing typing Σ' Δ (TermTyp t T))
+      (params ,,, cc_args) cc_indices
+      (List.rev (lift_context #|cc_args| 0 indices));
+  cc_indices_read : All2 (fun rr a => template_adaptation rr (trans a))
+    raw.(Ast.Env.cstr_indices) cc_indices;
+  cc_type_rel : on_type_rel (lift_typing typing) Σ' []
+    (cstr_canonical u kn i params cc_args cc_indices s) r;
+  cc_type_read : template_adaptation raw.(Ast.Env.cstr_type)
+    (trans (cstr_canonical u kn i params cc_args cc_indices s));
+}.
+
+Definition check_constructor (kn : kername) (i : nat) (u : Instance.t)
+    (params indices : context) (s : Sort.t) (r : relevance)
+    (hparams : wf_local Σ' params) (hindices : wf_local Σ' (params ,,, indices))
+    (raw : Ast.Env.constructor_body) :
+  option (checked_constructor kn i u params indices s r raw).
+Proof.
+  pose (fuel := res_fuel res).
+  (* the arguments, under the parameters *)
+  destruct (check_context_rel wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
+    (res_app res Σ' wfΣ') (res_guard res Σ') (res_budget res) (res_head res)
+    fuel params hparams raw.(Ast.Env.cstr_args)) as [[args [hargs hargsread]]|];
+    [|exact None].
+  destruct (Classes.eq_dec (context_assumptions args) raw.(Ast.Env.cstr_arity))
+    as [earity|_]; [|exact None].
+  (* the indices, against the block's own indices weakened by the arguments *)
+  assert (htele : wf_tele (Σ := Σ') (params ,,, args)
+      (List.rev (lift_context #|args| 0 indices))).
+  { apply wf_tele_rev. exact (weakening_wf_local hindices hargs). }
+  destruct (check_ctx_inst wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
+    (res_app res Σ' wfΣ') (res_guard res Σ') (res_budget res) (res_head res)
+    fuel (params ,,, args) hargs [] [] (emptyslet Σ' (params ,,, args))
+    (List.rev (lift_context #|args| 0 indices)) htele raw.(Ast.Env.cstr_indices))
+    as [[cindices [hinst hinstread]]|]; [|exact None].
+  (* the input's own type, elaborated and compared with the canonical one *)
+  destruct (infer_template wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
+    (res_app res Σ' wfΣ') normalize' (res_budget res) (res_head res)
+    (res_guard res Σ') fuel [] localenv_nil raw.(Ast.Env.cstr_type))
+    as [inferred|]; [|exact None].
+  destruct (expose_sort wfΣ' (res_inj res Σ' wfΣ') normalize' (res_head res)
+    inferred) as [[T [sT [hT readT]]]|]; [|exact None].
+  destruct (Classes.eq_dec T (cstr_canonical u kn i params args cindices s))
+    as [ecanon|_]; [|exact None].
+  destruct (Classes.eq_dec (relevance_of_sort sT) r) as [erel|_]; [|exact None].
+  refine (Some {| cc_args := args; cc_args_wf := hargs;
+                  cc_args_read := hargsread; cc_arity := earity;
+                  cc_indices := cindices; cc_indices_inst := _;
+                  cc_indices_read := hinstread;
+                  cc_type_rel := _; cc_type_read := _ |}).
+  - (* the walk ran over the telescope with the empty substitution *)
+    rw -(subst_telescope_empty 0 (List.rev (lift_context #|args| 0 indices))).
+    exact hinst.
+  - split; [exact tt|]. exists sT.
+    split; [rw -ecanon; exact hT|]. split; [exact Logic.I|exact erel].
+  - rw -ecanon. exact readT.
+Defined.
+
+End Constructors.
