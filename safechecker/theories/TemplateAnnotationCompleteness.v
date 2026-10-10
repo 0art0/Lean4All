@@ -22,7 +22,7 @@ Local Open Scope type_scope.
 
 Section HeadCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : normalization_function (Σ := Σ)).
+  (hInj : Property1 Σ) (normalize : annotation_normalization_function (Σ := Σ)).
 
 (** Exposure now carries its own weak-head certificate: the result is the
     form together with the proof that it is one, so there is nothing left to
@@ -53,7 +53,7 @@ End ConversionChains.
 Section SortCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (normalize : normalization_function (Σ := Σ)).
+  (normalize : annotation_normalization_function (Σ := Σ)).
 
 (** Every weak-head type inferred for a term known to inhabit a universe is
     itself a universe. Conversion chains can pass through different sorts. *)
@@ -88,25 +88,51 @@ Proof.
   injection found as equal. subst present. exact (complete eq_refl).
 Qed.
 
-(** The reader walks up the tower of types: the sort of [A] is read off the
-    head of A's own type, and when shallow reduction exposes that head one
-    unit of fuel is enough.  This is the case the annotated syntax produces,
-    where a type's type is a sort already. *)
+Lemma from_some_prop {X Y : Type} reading next (value : X)
+    (found : reading = Some value)
+    (complete : forall proof, exists result : Y, next value proof = Some result) :
+    exists result : Y, from_some reading next = Some result.
+Proof.
+  destruct reading as [present|]; [|discriminate found].
+  injection found as equal. subst present. exact (complete eq_refl).
+Qed.
+
+(** The principal type of a type reduces to a sort. The head evaluator
+    obtains this form without recursively reading a tower of assigned types. *)
+Theorem read_type_sort_total fuel :
+    SortReaderComplete (sq wfΣ) (sq hInj) normalize fuel.
+Proof.
+  intros Γ A hA. apply answers.
+  destruct hA as [[s sorted]].
+  destruct (principal_type_complete wfΣ sorted) as [T [reading typed]].
+  unfold read_type_sort.
+  eapply from_some_prop; [exact reading|]. intro proof. cbn.
+  destruct (reduce_head (Σ := Σ) fuel Γ T) as [u red].
+  destruct u; cbn; try (eexists; reflexivity).
+  all: match goal with
+  | |- context [normalize_annotated_head _ _ _ ?h] =>
+    destruct (normalize_annotated_head normalize Γ T h) as [head exposed]
+  end.
+  all: destruct exposed as [[steps normal]].
+  all: destruct (inferred_sort_head typed sorted steps normal) as [sx [equal comparison]].
+  all: subst head; cbn; eexists; reflexivity.
+Qed.
+
 Theorem read_type_sort_complete fuel {Γ A} (hA : is_type (Σ := Σ) Γ A) T s
     (reads : principal_type Σ Γ A = Some T)
-    (shallow : (reduce_head (Σ := Σ) fuel Γ T).π1 = tSort s) :
+    (shallow : (reduce_head (Σ := Σ) (S fuel) Γ T).π1 = tSort s) :
     {result & read_type_sort (sq wfΣ) (sq hInj) normalize (S fuel) Γ A hA
       = Some result}.
 Proof.
-  cbn [read_type_sort].
-  eapply from_some_some; [exact reads|]. intro proof. cbn.
-  destruct (reduce_head (Σ := Σ) fuel Γ T) as [u red].
+  unfold read_type_sort.
+  eapply from_some_some; [exact reads|]. intro proof. cbn -[reduce_head].
+  destruct (reduce_head (Σ := Σ) (S fuel) Γ T) as [u red].
   cbn in shallow. subst u. cbn. eexists. reflexivity.
 Qed.
 
 Theorem computed_assigned_sort_complete fuel {Γ t A} (ht : typing Σ Γ t A) T s
     (reads : principal_type Σ Γ A = Some T)
-    (shallow : (reduce_head (Σ := Σ) fuel Γ T).π1 = tSort s) :
+    (shallow : (reduce_head (Σ := Σ) (S fuel) Γ T).π1 = tSort s) :
     {result & computed_assigned_sort (sq wfΣ) (sq hInj) normalize (S fuel)
       (sq ht) = Some result}.
 Proof.
@@ -132,14 +158,7 @@ Lemma when_verified_prop_success {X : Type} test next (enabled : test = true)
     exists result : X, when_verified test next = Some result.
 Proof. destruct test; [exact (complete eq_refl)|discriminate enabled]. Qed.
 
-Lemma from_some_prop {X Y : Type} reading next (value : X)
-    (found : reading = Some value)
-    (complete : forall proof, exists result : Y, next value proof = Some result) :
-    exists result : Y, from_some reading next = Some result.
-Proof.
-  destruct reading as [present|]; [|discriminate found].
-  injection found as equal. subst present. exact (complete eq_refl).
-Qed.
+
 
 Lemma when_verified_complete {X : Type} {property : X -> Type} test next (enabled : test = true)
     (complete : forall valid, {result : X & (next valid = Some result) * property result}) :
@@ -153,7 +172,7 @@ Proof. destruct test; [exact (complete eq_refl)|discriminate enabled]. Qed.
 
 Section HeadAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : normalization_function (Σ := Σ)).
+  (hInj : Property1 Σ) (normalize : annotation_normalization_function (Σ := Σ)).
 
 (** Uniqueness aligns the two assigned types at the declared type's sort.
     Property 1 then identifies their weak-head constructors. *)
@@ -236,16 +255,15 @@ End HeadAgreement.
 Section CheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (conversion_budget head_fuel : nat).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** A check cannot reject an inferred term that also inhabits the expected
     type, and the annotations inference chose are retained through type
     conversion.
 
-    The sort of the inferred type is READ from syntax, so the reader's
-    assumption is what makes this unconditional. *)
+    The sort of the inferred type is read by the total head evaluator. *)
 Theorem check_inferred_complete {Γ raw t I A s}
     (hA : ∥ typing Σ Γ A (tSort s) ∥)
     (hpf : ∥ typing Σ Γ t I * template_adaptation raw (trans t) ∥)
@@ -288,9 +306,9 @@ End CheckingCompleteness.
 Section MetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (conversion_budget head_fuel : nat).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Lemma check_metadata_inferred_complete {Γ t A s}
     (hA : ∥ typing Σ Γ A (tSort s) ∥) I (hI : ∥ typing Σ Γ t I ∥)
@@ -299,7 +317,7 @@ Lemma check_metadata_inferred_complete {Γ t A s}
       normalize conversion_budget head_fuel hA (existT _ I hI) = Some result.
 Proof.
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads hA
+    conversion_budget head_fuel hA
     (map_squash (fun h => (h, TemplateBidirectional.adapt_refl (trans t))) hI)
     assigned) as [[t' hpf] [success same]]. cbn in same.
   unfold check_metadata_inferred. rw success.
@@ -522,14 +540,13 @@ End MetadataCompleteness.
 Section SearchCheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** Once inference has recovered a term at the expected type, checking
-    cannot fail, provided the sort of the type inference assigned can be
-    read.  The result keeps exactly the annotations inference chose. *)
+    succeeds and keeps exactly the annotations inference chose. *)
 Theorem checking_after_inference_complete fuel {Γ raw A s t I} (hw : ∥ wf_local Σ Γ ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) hpf
     (inference : infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
@@ -541,7 +558,7 @@ Theorem checking_after_inference_complete fuel {Γ raw A s t I} (hw : ∥ wf_loc
       (result.π1 = t).
 Proof.
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads hA hpf assigned) as [result [success same]].
+    conversion_budget head_fuel hA hpf assigned) as [result [success same]].
   unfold check_template. rw inference. exists result. now split.
 Qed.
 End SearchCheckingCompleteness.

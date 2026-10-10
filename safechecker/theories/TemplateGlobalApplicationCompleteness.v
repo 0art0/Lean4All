@@ -60,7 +60,7 @@ Qed.
 Section SearchSubjects.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
 (** The subject a check returns is the one it was given.  This is a
@@ -189,7 +189,7 @@ Qed.
 Section SaturationAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -244,7 +244,7 @@ End SaturationAgreement.
 Section SaturatedSubjects.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -338,7 +338,7 @@ Definition canonical_global_head {cf : checker_flags} (Σ : global_env_ext) Γ r
 Section ApplicationOrigin.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ)) (conversion_budget : nat).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ)) (conversion_budget : nat).
 
 Lemma sort_assigned_not_product {Γ t s na sA sB A B}
     (typed : typing Σ Γ t (tSort s)) (function : typing Σ Γ t (tProd na sA sB A B)) : False.
@@ -409,10 +409,10 @@ End ApplicationOrigin.
 Section GlobalApplicationSearch.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation search :=
   (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget
     head_fuel guards).
@@ -442,8 +442,7 @@ Proof.
       (tSort id.(ind_sort)@[u]) (tSort (Sort.super id.(ind_sort)@[u])) ∥).
     { pose proof (b := boundary). destruct b as [boundary0]. apply sq.
       apply type_Sort; [exact boundary0.1|exact boundary0.2]. }
-    destruct (search_inductive_eta_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
-      reads guards fuel hwΓ declared instance typed sorted) as [head [found compared]].
+    destruct (search_inductive_eta_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards fuel hwΓ declared instance typed sorted) as [head [found compared]].
     rw head_success in found. injection found as same. subst head.
     destruct (saturated_inductive_application_shape wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       (search (S (S fuel))) hwΓ declared saturated saturated_success) as [args [[shape walked] subjects]].
@@ -461,8 +460,7 @@ Proof.
       eapply type_Construct; eassumption. }
     pose proof (sorted := sq2 (fun h i =>
       conv_boundary_cstr_type_sorting (wfΣ := wfΣ) h declared instance i) hwΔ typed).
-    destruct (search_constructor_eta_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
-      reads guards fuel hwΓ declared instance typed sorted) as [head [found compared]].
+    destruct (search_constructor_eta_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards fuel hwΓ declared instance typed sorted) as [head [found compared]].
     rw head_success in found. injection found as same. subst head.
     destruct (saturated_constructor_application_shape wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       (search (S (S fuel))) hwΓ declared saturated saturated_success) as [args [[shape walked] subjects]].
@@ -503,10 +501,10 @@ End GlobalApplicationSearch.
 Section ApplicationCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation search :=
   (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget
     head_fuel guards).
@@ -557,7 +555,7 @@ Proof.
   destruct (infer_saturated_application (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
     (search (S (S fuel))) Γ hwΓ rawhead (rawarg :: rawargs)) as [saturated|] eqn:saturation.
   - pose proof (same := ordinary_saturated_search_agreement wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards fuel hwΓ origin initial head_success
+      conversion_budget head_fuel guards fuel hwΓ origin initial head_success
       ordinary saturated ordinary_success saturation).
     destruct saturated as [t [T hsat]].
     eexists. split; [reflexivity|].
@@ -587,7 +585,7 @@ Proof.
   assert (shape : Ast.mkApps rawf [rawa] = Ast.tApp rawf [rawa]).
   { destruct rawf; cbn in canonical; try discriminate; reflexivity. }
   destruct (answered (apply_single_argument_complete wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads (search (S (S fuel))) hwΓ head argument heads
+    conversion_budget head_fuel (search (S (S fuel))) hwΓ head argument heads
     arguments argument_success)) as [ordinary [ordinary_success compared]].
   destruct (infer_application_ordinary_complete fuel (rawargs := [rawa]) hwΓ canonical ltac:(cbn; lia) origin
     head head_success ordinary ordinary_success compared) as [result [success subjects]].
@@ -629,7 +627,7 @@ Proof.
       as [[t [T hwalked]]|] eqn:walked; [|discriminate prefix_found].
     injection prefix_found as same. subst prefix.
     destruct (answered (apply_append_argument_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads (search (S (S fuel))) hwΓ initial (first :: rest)
+      conversion_budget head_fuel (search (S (S fuel))) hwΓ initial (first :: rest)
       (existT _ t (existT _ T hwalked))
       argument walked heads arguments argument_success))
       as [ordinary [ordinary_success compared]].
@@ -695,10 +693,10 @@ Qed.
 Section GlobalFragment.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation uniform :=
   (uniform_reconstruction wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards).
 Local Abbreviation uniform_args :=
@@ -731,12 +729,12 @@ Proof.
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment codomain_fragment].
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
-    refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards e _ _);
+    refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards e _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment body_fragment].
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
-    refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards e
+    refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards e
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation3 hw_body) _ _);
       [now apply IHderivation1|now apply IHderivation2].
@@ -745,7 +743,7 @@ Proof.
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation2 hw).
     pose proof (hw_body := cons_def_sq (sq wfΣ) hw hA e hvalue).
-    refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards e
+    refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards e
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation4 hw_body) _ _ _);
       [now apply IHderivation1|now apply IHderivation2|now apply IHderivation3].
@@ -755,34 +753,34 @@ Proof.
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation1 hw)).
     refine (uniform_reconstruction_general_App wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards hw
+      conversion_budget head_fuel guards hw
       (annotation_application_shape wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation1)
       (annotation_function_head wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation1 na sA sB A B typed_head hw) _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [term_fragment type_fragment].
-    refine (uniform_reconstruction_Cast wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards _ _);
+    refine (uniform_reconstruction_Cast wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. now apply uniform_reconstruction_Const.
   - intros fragment hw.
     refine (uniform_reconstruction_Ind wfΣ hInj hNorm hComparison normalize conversion_budget
-      head_fuel reads guards d c
+      head_fuel guards d c
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
   - intros fragment hw.
     refine (uniform_reconstruction_Construct wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards d c
+      conversion_budget head_fuel guards d c
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
   - intros fragment hw.
     exact (annotation_inductive_eta_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards d c derivation1 derivation2 derivation3 hw).
+      conversion_budget head_fuel guards d c derivation1 derivation2 derivation3 hw).
   - intros fragment hw.
     exact (annotation_constructor_eta_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards d c derivation1 derivation2 derivation3 hw).
+      conversion_budget head_fuel guards d c derivation1 derivation2 derivation3 hw).
   - intros fragment hw. eapply uniform_reconstruction_retype; [now apply IHderivation|].
     exact (transport_reduced_type (sq wfΣ) (sq hInj)
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
@@ -845,7 +843,7 @@ Proof.
   destruct (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ)
     as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads expected inferred agreement))
+    conversion_budget head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects]. unfold check_template. now rw found.
 Qed.

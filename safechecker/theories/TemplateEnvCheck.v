@@ -47,7 +47,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (conversion_budget head_fuel : nat).
 
-Local Definition normalize : normalization_function (Σ := Σ) :=
+Local Definition normalize : annotation_normalization_function (Σ := Σ) :=
   normalization_from_deep_normalization wfΣ hNorm hInj hComparison guards.
 
 (** *** Contexts
@@ -144,7 +144,6 @@ Proof.
   - pose proof (tip := map_squash wf_tele_tip hΞ).
     pose proof (hd' := sq3 (fun w h g => on_local_decl_subst (Σ := Σ) w h g)
       wfΣ hss (map_squash fst tip)).
-    rw subst_telescope_cons.
     destruct d as [na [b|] A dsort].
   (* a let consumes no argument *)
   + destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vdef na dsort b A)
@@ -155,6 +154,7 @@ Proof.
       [|exact None].
     refine (Some (existT _ args _)).
     destruct hargs as [[hinst hread]]. apply sq. split; [|exact hread].
+    rw subst_telescope_cons.
     cbn. refine (ctx_inst_def _ Γ na dsort (subst0 ss b)
       (subst0 ss A) args (subst_telescope ss 1 Ξ) _).
     rw subst_telescope_cons_subst. exact hinst.
@@ -171,7 +171,8 @@ Proof.
     refine (Some (existT _ (a :: args) _)).
     destruct hargs as [[hinst hread]]. destruct ha as [[ha0 reada]].
     destruct hd' as [hd0]. apply sq. split.
-    * cbn. refine (ctx_inst_ass _ Γ na dsort (subst0 ss A) a args
+    * rw subst_telescope_cons.
+      cbn. refine (ctx_inst_ass _ Γ na dsort (subst0 ss A) a args
         (subst_telescope ss 1 Ξ) _ _).
       { (* the argument's typing, and its type's sorting, which the
              declaration's stored sort supplies *)

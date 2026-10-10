@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of case annotation recovery components *)
 From MetaRocq.Utils Require Import utils.
@@ -86,9 +87,9 @@ End Parameters.
 Section KnownArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (conversion_budget head_fuel : nat).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** An argument's original inferred type may differ from the target domain.
     Complete conversion checking transports the retained certificate. *)
@@ -108,7 +109,7 @@ Proof.
     cbn [check_argument_certificates split_argument_certificates vass vdef].
     match goal with h : metadata_result _ _ |- _ => destruct h as [I hI] end.
     destruct (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads (telescope_head_univ (sq wfΣ) hwΔ) I hI
+      conversion_budget head_fuel (telescope_head_univ (sq wfΣ) hwΔ) I hI
       (sq ha)) as [argument success].
     rw success. destruct (ih fuel ltac:(cbn in enough; rw subst_telescope_length; lia)
       (telescope_argument_context_sq (sq wfΣ) hwΔ argument) certificates) as [result accepted].
@@ -247,9 +248,9 @@ End PredicateCertificates.
 Section PredicateCertificateChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (conversion_budget head_fuel : nat).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Lemma certify_predicate_context_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id u params cache
     (declared : declared_inductive Σ ind md id)
@@ -283,7 +284,7 @@ Proof.
   match goal with
   | |- context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs'] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads Γ' hw tel args arguments fuel
+      conversion_budget head_fuel Γ' hw tel args arguments fuel
       ltac:(now rw List.length_rev) hwTel certs')) as [checked success]
   end.
   rw success. eexists; reflexivity.
@@ -636,9 +637,9 @@ Qed.
 Section BranchCertificateChecking.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (conversion_budget head_fuel : nat).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Lemma reconstructed_branch_constructor {Γ ind k md id cd u params params' cache}
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
@@ -873,7 +874,7 @@ Proof.
   match goal with
   | |- context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads Γ' hw tel args ctorArguments fuel
+      conversion_budget head_fuel Γ' hw tel args ctorArguments fuel
       ltac:(now rw List.length_rev) hwTel certs)) as [checked success]
   end.
   rw success.
@@ -881,14 +882,14 @@ Proof.
   | |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected ?inferred] =>
     destruct inferred as [I hI];
     destruct (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads expected I hI typedConstructor))
+      conversion_budget head_fuel expected I hI typedConstructor))
       as [typed accepted]
   end.
   rw accepted.
   match goal with
   | |- context [check_argument_certificates _ _ _ _ _ _ _ ?fuel ?Γ' ?hw ?tel ?hwTel ?args ?certs] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads Γ' hw tel args typedSpine fuel
+      conversion_budget head_fuel Γ' hw tel args typedSpine fuel
       ltac:(now rw List.length_rev) hwTel certs)) as [checkedSpine spineAccepted]
   end.
   rw spineAccepted. eexists; reflexivity.
@@ -1000,7 +1001,7 @@ Proof.
   unfold declared_branch_type_checker.
   eapply from_some_success; [exact lookup|]. intro declaration.
   cbn -[Classes.eq_dec certify_case_branch_type].
-  destruct (Classes.eq_dec ((md, id), cd) ((md, id), cd)) as [same|different].
+  destruct (computable_eq_dec ((md, id), cd) ((md, id), cd)) as [same|different].
   - assert (identity : same = eq_refl) by (apply UIP_dec; exact Classes.eq_dec).
     subst same. cbn. exact (complete _).
   - exfalso. apply different. reflexivity.
@@ -1172,7 +1173,7 @@ Qed.
 
 Section Scrutinee.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (normalize : normalization_function (Σ := Σ)).
+  (hInj : Property1 Σ) (normalize : annotation_normalization_function (Σ := Σ)).
 
 (** Conversion fixes the inductive head of a reconstructed scrutinee. Its
     instance and dependent arguments need only agree by conversion. *)
@@ -1213,13 +1214,13 @@ Record case_branch_input := {
 Section Branches.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw))
   (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
     option (metadata_result (Σ := Σ) Γ t)).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Definition context_recovery_available Γ Δ : Type :=
   forall hwΓ, {hwΔ & validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel
@@ -1262,7 +1263,7 @@ Proof.
     cbn [recover_branches List.map input_constructor input_raw_branch].
     revert restored. cbn [input_reference_branch input_raw_branch input_constructor] in *.
     intro restored.
-    destruct (Classes.eq_dec raw.(Ast.bcontext)
+    destruct (computable_eq_dec raw.(Ast.bcontext)
       (map decl_name (map2 set_binder_name raw.(Ast.bcontext) (cstr_branch_context ci md cd))))
       as [checked|invalid].
     2: { exfalso. apply invalid. now rw restored. }
@@ -1333,7 +1334,7 @@ Proof.
       as [context_rule rest_rules].
     revert restored. cbn [input_reference_branch input_raw_branch input_constructor] in *.
     intro restored.
-    destruct (Classes.eq_dec raw.(Ast.bcontext)
+    destruct (computable_eq_dec raw.(Ast.bcontext)
       (map decl_name (map2 set_binder_name raw.(Ast.bcontext) (cstr_branch_context ci.(ci_ind) md cd))))
       as [checked|invalid].
     2: { exfalso. apply invalid. now rw restored. }
@@ -1353,7 +1354,7 @@ Proof.
       Some (existT _ body (existT _ A hpf))) in found.
     unfold hwΔ in found. rw found.
     destruct (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads sorted A (map_squash fst hpf)
+      conversion_budget head_fuel sorted A (map_squash fst hpf)
       (map_squash (fun h => (cumul_typing wfΣ _ Conv _ _ _ h).2) compared)))
       as [hb checkedbody]. rw checkedbody.
     destruct (ih (S i) ready rest_rules) as [[brs tail] [success comparisons]]. rw success.
@@ -1382,7 +1383,7 @@ Proof.
   unfold certified_branch_inference_ready. split; [|exact bodies].
   split; [exact names|]. intros cached hwΔ.
   unfold metadata_branch_type_checker.
-  exact (answers (sort_metadata_at_complete wfΣ hInj hNorm normalize head_fuel reads
+  exact (answers (sort_metadata_at_complete wfΣ hInj hNorm normalize head_fuel
     validate hwΔ hT (types hwΔ))).
 Qed.
 End Branches.
@@ -1460,7 +1461,7 @@ Proof.
   destruct (eventually_alli _ _ _ ready) as [bound complete].
   exists bound. intros fuel enough context_certificates hwΓ.
   exact (recover_typed_branches_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel settings.(validation_reading) (infer fuel)
+    head_fuel (infer fuel)
     (configured_validation settings fuel) Γ ci md id p ptm inputs i
     (complete fuel enough) context_certificates hwΓ).
 Qed.

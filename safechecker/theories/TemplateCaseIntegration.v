@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of declaration-certified case recovery *)
 From MetaRocq.Utils Require Import utils.
@@ -44,10 +45,10 @@ Qed.
 Section UniformBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** The recursive bound is uniform over both converted ambient contexts and
     reconstructed predicates. The expected-type transport is derived from
@@ -152,11 +153,11 @@ End UniformBranchRecovery.
 Section DeclarationBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (infer : forall (fuel : nat) Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Definition declaration_branch_input Γ ci md id p reference ptm i input : Type :=
   let cd := input.(input_constructor) in
@@ -217,13 +218,13 @@ Proof.
       conversion_budget head_fuel); [exact declared|].
     intro declaration.
     refine (certify_reconstructed_case_branch_type wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads Γ hwΓ ci md id p reference_params reference_sort
+      conversion_budget head_fuel Γ hwΓ ci md id p reference_params reference_sort
       shape parameters compared instance cache returns _ _ declaration _ cached hwΔ
       _ _ hwReference (sq sorted)). }
   destruct (eventually_alli _ _ _ ready) as [bound complete].
   exists bound. intros fuel enough context_certificates.
   exact (recover_certified_branches_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads (infer fuel) Γ ci md id p
+    head_fuel (infer fuel) Γ ci md id p
     (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
     inputs i sorter (complete fuel enough) context_certificates hwΓ).
 Qed.
@@ -232,10 +233,10 @@ End DeclarationBranchRecovery.
 Section UniformDeclarationBranchRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 Definition reconstructed_branch_body_ready Γ ci md id p i input fuel : Type :=
   forall Γ' (contexts : ∥ conv_ctx Σ Γ' Γ ∥) (hwΓ' : ∥ wf_local Σ Γ' ∥) params' ret' ps'
@@ -324,7 +325,7 @@ Proof.
     pose proof (length := All2_length (cumul_ctx_inst_All2 compared0)).
     cbn in count. lia. }
   eapply (recover_certified_branches_complete wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads).
+    conversion_budget head_fuel).
   pose proof (combined := Alli_mix source (bodiesReady fuel enough)).
   eapply Alli_impl; [exact combined|].
   intros n input [[[declared names] [sorted recursive]] body].
@@ -337,7 +338,7 @@ Proof.
   pose proof (sortedΓ' := sq3 (fun e c s =>
     context_conversion_typing (wfΣ := wfΣ) e.2 e.1 s) sourceExt sourceExt sorted).
   eapply (certify_reconstructed_case_branch_type wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads); try eassumption;
+    conversion_budget head_fuel); try eassumption;
     try exact compared; try exact hwPredicate; try exact sortedΓ'.
 Qed.
 End UniformDeclarationBranchRecovery.
@@ -345,10 +346,10 @@ End UniformDeclarationBranchRecovery.
 Section UniformCaseRecovery.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation search :=
   (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel guards).
 Local Abbreviation uniform :=
@@ -392,7 +393,7 @@ Proof.
   destruct parameter_complete as [parameter_bound parameter_ready].
   destruct return_complete as [return_bound return_ready].
   destruct scrutinee_complete as [scrutinee_bound scrutinee_ready].
-  destruct (recover_uniform_declared_branches wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards
+  destruct (recover_uniform_declared_branches wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards
     Γ hwΓ ci md id p inputs 0 shape instance cached hret branch_complete) as [branch_bound branch_ready].
   exists (S (Nat.max parameter_bound (Nat.max return_bound (Nat.max scrutinee_bound branch_bound)))).
   intros fuel enough Γ' contexts hwΓ'. destruct fuel as [|fuel]; [lia|].
@@ -453,7 +454,7 @@ Proof.
     split; [exact instances|exact (sq arguments)]. }
   destruct facts as [same_ind [sourceInstance [exposedInstance [instances exposedArguments]]]].
   subst ind0. cbn -[Classes.eq_dec check_metadata_inferred].
-  destruct (Classes.eq_dec ci.(ci_ind) ci.(ci_ind)) as [same|different]; [|contradiction].
+  destruct (computable_eq_dec ci.(ci_ind) ci.(ci_ind)) as [same|different]; [|contradiction].
   assert (identity : same = eq_refl) by (apply UIP_dec; exact Classes.eq_dec).
   subst same. cbn -[instance_dec walk_arguments certify_predicate_context check_metadata_inferred].
   (* the inductive's parameter telescope is read off the squashed walk *)
@@ -465,8 +466,7 @@ Proof.
   destruct (instance_dec (Σ := Σ) md.(ind_universes) p.(puinst)) as [valid|invalid]; [|contradiction].
   match goal with
   | |- context [walk_arguments _ _ _ _ _ _ _ _ _ _ _ ?tel ?hwTel _] =>
-    destruct (walk_converted_arguments_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
-      reads (search fuel) parametersΓ' (parameter_ready fuel ltac:(lia) Γ' contexts)
+    destruct (walk_converted_arguments_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel (search fuel) parametersΓ' (parameter_ready fuel ltac:(lia) Γ' contexts)
       #|tel| ltac:(reflexivity)
       hwΓ' hwTel) as [params_result [params_found params_compared]]
   end.
@@ -494,8 +494,7 @@ Proof.
     rw (case_predicate_context_eq cached) in named0. exact named0. }
   match goal with
   | |- context [certify_predicate_context _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ?hd ?hu ?pars ?cache0] =>
-    destruct (certify_reconstructed_predicate_context wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
-      reads Γ' hwΓ' ci.(ci_ind) md id p.(puinst) p.(pparams) params p.(pcontext)
+    destruct (certify_reconstructed_predicate_context wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel Γ' hwΓ' ci.(ci_ind) md id p.(puinst) p.(pparams) params p.(pcontext)
       hd hu pars typedComparison cache0 canonicalPredicate) as [hwNewPredicate predicate_found]
   end.
   rw predicate_found.
@@ -526,7 +525,7 @@ Proof.
   destruct (return_ready fuel ltac:(lia) _ newToSource hwNewPredicate)
     as [inferredret [return_found return_compared]].
   rw return_found.
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
     inferredret return_compared)) as [[ret [ps hsorted]] [return_sorted [returnsAtNew sorts]]].
   rw return_sorted. cbn -[check_metadata_inferred] in returnsAtNew, sorts |- *.
   pose proof (typedReturn := map_squash fst hsorted).
@@ -572,7 +571,7 @@ Proof.
   match goal with
   | |- context [check_argument_certificates _ _ _ _ _ _ _ _ _ _ ?tel ?hwTel ?args ?known] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads Γ' hwΓ' tel args rightWalk #|tel| ltac:(reflexivity)
+      conversion_budget head_fuel Γ' hwΓ' tel args rightWalk #|tel| ltac:(reflexivity)
       hwTel known)) as [checkedArgs args_found]
   end.
   rw List.length_rev in args_found. rw args_found.
@@ -596,7 +595,7 @@ Proof.
   | |- context [check_metadata_inferred _ _ _ _ _ _ _ ?expected ?inferred] =>
     destruct inferred as [Ic hIc];
     destruct (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-      head_fuel reads expected Ic hIc newScrutinee)) as [checkedc scrutinee_checked]
+      head_fuel expected Ic hIc newScrutinee)) as [checkedc scrutinee_checked]
   end.
   rw scrutinee_checked.
   pose proof (branch_ready fuel ltac:(lia) Γ' contexts hwΓ' params ret ps
@@ -709,10 +708,10 @@ Qed.
 Section CaseFragment.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation uniform :=
   (uniform_reconstruction wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards).
 Local Abbreviation uniform_args :=
@@ -756,12 +755,12 @@ Proof.
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment codomain_fragment].
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
-    refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards e _ _);
+    refine (uniform_reconstruction_Prod wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards e _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [domain_fragment body_fragment].
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (hw_body := cons_abs_sq (sq wfΣ) hw hA e).
-    refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards e
+    refine (uniform_reconstruction_Lambda wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards e
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation3 hw_body) _ _);
       [now apply IHderivation1|now apply IHderivation2].
@@ -770,7 +769,7 @@ Proof.
     pose proof (hA := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (hvalue := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation2 hw).
     pose proof (hw_body := cons_def_sq (sq wfΣ) hw hA e hvalue).
-    refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards e
+    refine (uniform_reconstruction_LetIn wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards e
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation4 hw_body) _ _ _);
       [now apply IHderivation1|now apply IHderivation2|now apply IHderivation3].
@@ -780,25 +779,25 @@ Proof.
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation1 hw)).
     refine (uniform_reconstruction_general_App wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards hw
+      conversion_budget head_fuel guards hw
       (annotation_application_shape wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation1)
       (annotation_function_head wfΣ hInj hNorm hComparison normalize conversion_budget
         derivation1 na sA sB A B typed_head hw) _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. apply andb_true_iff in fragment as [term_fragment type_fragment].
-    refine (uniform_reconstruction_Cast wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel reads guards _ _);
+    refine (uniform_reconstruction_Cast wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards _ _);
       [now apply IHderivation1|now apply IHderivation2].
   - intros fragment hw. now apply uniform_reconstruction_Const.
   - intros fragment hw.
     refine (uniform_reconstruction_Ind wfΣ hInj hNorm hComparison normalize conversion_budget
-      head_fuel reads guards d c
+      head_fuel guards d c
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
   - intros fragment hw.
     refine (uniform_reconstruction_Construct wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards d c
+      conversion_budget head_fuel guards d c
       (annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation hw)
       _).
     apply IHderivation; [|exact hw]. destruct rawargs; cbn in fragment |- *; exact fragment.
@@ -806,14 +805,14 @@ Proof.
     pose proof (scrutineeTyping := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation1 hw).
     pose proof (projectionType := annotation_recovery wfΣ hInj hNorm hComparison normalize conversion_budget derivation3 hw).
     eapply (uniform_reconstruction_Proj wfΣ hInj hNorm hComparison normalize conversion_budget
-      head_fuel reads guards); try eassumption.
+      head_fuel guards); try eassumption.
     now apply IHderivation1.
   - intros fragment hw.
     exact (annotation_inductive_eta_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards d c derivation1 derivation2 derivation3 hw).
+      conversion_budget head_fuel guards d c derivation1 derivation2 derivation3 hw).
   - intros fragment hw.
     exact (annotation_constructor_eta_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads guards d c derivation1 derivation2 derivation3 hw).
+      conversion_budget head_fuel guards d c derivation1 derivation2 derivation3 hw).
   - intros fragment hw.
     apply andb_true_iff in fragment as [predicate_scrutinee_fragment branch_fragment].
     apply andb_true_iff in predicate_scrutinee_fragment as [predicate_fragment scrutinee_fragment].
@@ -837,7 +836,7 @@ Proof.
     rw -reference_list in branchTyping.
     match goal with branchesWf : wf_branches id brs |- _ => rw -reference_list in branchesWf end.
     eapply (uniform_reconstruction_Case wfΣ hInj hNorm hComparison normalize conversion_budget
-      head_fuel reads guards); try eassumption.
+      head_fuel guards); try eassumption.
     + (* the side conditions are recovered propositionally *)
       pose proof (pw := predicateWf). destruct pw as [predicateWf0].
       pose proof (at0 := argumentTyping). destruct at0 as [argumentTyping0].
@@ -927,7 +926,7 @@ Proof.
   destruct (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ)
     as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads expected inferred agreement))
+    conversion_budget head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects]. unfold check_template. now rw found.
 Qed.

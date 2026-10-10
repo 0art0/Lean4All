@@ -21,10 +21,10 @@ Local Open Scope type_scope.
 Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation search := (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
   normalize conversion_budget head_fuel guards).
 Local Abbreviation uniform := (uniform_reconstruction wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards).
@@ -56,7 +56,7 @@ Proof.
     destruct ih as [tail_bound tail_ready]. exists (Nat.max bound tail_bound).
     intros fuel enough Γ' contexts hwΓ'.
     destruct (ready fuel ltac:(lia) Γ' contexts hwΓ') as [inferred [found compared]].
-    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+    destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
       inferred compared)) as [[A [s hA]] [sorted [subjects sorts]]].
     assert (rel : relevance_of_sort s = d.(dname).(binder_relevance)).
     { pose proof (sub := subjects). destruct sub as [subjects0].
@@ -157,7 +157,7 @@ Proof.
   exists inferred. split; [exact found|]. split.
   { intro expected.
     exact (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads expected inferred.π2.π1
+      conversion_budget head_fuel expected inferred.π2.π1
       (map_squash fst inferred.π2.π2)
       (map_squash (fun h => (cumul_typing wfΣ _ Conv _ _ _ h).2) retyped))). }
   exact (sq3 (fun r o c =>

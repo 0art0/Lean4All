@@ -584,7 +584,7 @@ Defined.
 (** A total producer of computational certificates entails termination of
     the syntax evaluator, even if the producer uses another algorithm. *)
 Theorem normalization_termination_from_computational_normalization
-    (normalize : normalization_function (Σ := Σ)) :
+    (normalize : annotation_normalization_function (Σ := Σ)) :
   normalization_termination (sq wfΣ) guards.
 Proof.
   intros Γ t A s typed sorted.

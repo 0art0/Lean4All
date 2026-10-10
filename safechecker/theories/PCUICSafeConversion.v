@@ -89,6 +89,19 @@ Definition normalization_function : Type :=
   forall Γ t A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
     normalization_result Γ t A s.
 
+(** Annotation recovery also exposes a type's head without knowing its sort.
+    The sort witness justifies termination inside a proposition; it is not
+    an input to the computation. *)
+Record annotation_normalization_function : Type := {
+  annotation_normalizer : forall Γ t A s,
+    ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
+    normalization_result Γ t A s;
+  normalize_annotated_head : forall Γ A,
+    ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥ ->
+    ∑ u : term, ∥ whred Σ Γ A u * whnf Σ Γ u ∥
+}.
+Coercion annotation_normalizer : annotation_normalization_function >-> Funclass.
+
 Definition compare_normalizations {Γ t u A s s'}
     (left : normalization_result Γ t A s)
     (right : normalization_result Γ u A s') : bool :=

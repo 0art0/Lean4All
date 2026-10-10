@@ -74,7 +74,7 @@ between `Prop` and `SProp`, and sort comparison under universe constraints.
 The typed entry point obtains the type's sort from `annotated_typing_boundary`.
 Acceptance requires `wf Σ` and `Property1 Σ`. Certified rejection also uses the
 existing completeness assumptions `TypingCertificates.DeepNormalizationIn Σ`
-and `Property2App Σ`.
+and `DeclarativeComparisonInjectivity Σ`.
 
 [`PCUICNormalization.v`](PCUICNormalization.v) implements
 `normalize_with_fuel wfΣ guards fuel Γ t A s` directly from annotated syntax.
@@ -90,78 +90,20 @@ inconclusive. `isconv_term_with_fuel` compares successfully computed forms and
 returns certified acceptance or rejection under the same comparison hypotheses
 as above. Its type sort is supplied by the caller.
 
-`normalization_from_termination` supplies the total `normalization_function`
-interface when given a bound ensuring success for each well-typed input.
-This termination bound remains an explicit hypothesis: it has not been proved
-from `DeepNormalizationIn`. The bound supplies fuel, not a normal form.
-[`PCUICNormalizationProperties.v`](PCUICNormalizationProperties.v) proves that
-increasing fuel preserves successful computations and their certificates,
-combines separate type and term bounds, and proves termination of
-argument telescopes containing only definitions. Telescope let entries are
-substituted without normalizing unused bodies or types. Successful computed
-forms agree with typing-certified forms under `DeepNormalizationIn` and
-`Property1`.
-[`PCUICNormalizationHeadProperties.v`](PCUICNormalizationHeadProperties.v)
-proves that a successful head computation retains a neutral source in its
-cache. Applications therefore use a head-computation bound directly, without
-assuming a separate successful cache lookup. This invariant needs only a
-well-formed environment.
-[`PCUICNormalizationCompleteness.v`](PCUICNormalizationCompleteness.v) proves
-that typing makes the inferred-type checks for applications, projections,
-cases and neutral results succeed under `DeepNormalizationIn`, `Property1`
-and `Property2App`. It also combines successful recursive
-computations into an application fuel bound and proves the spine checks.
-These are conditional node completeness results: the global existence of
-successful recursive computations is still needed for termination.
-[`PCUICNormalizationFuel.v`](PCUICNormalizationFuel.v) derives recursive fuel
-bounds for spines, argument telescopes, contexts, branch lists and recursive
-blocks by induction on computational certificates. Recursive tails obtain
-bounds from the induction hypothesis. Successful type and term computations
-remain explicit leaf obligations; this theorem does not derive them from
-`DeepNormalizationIn`. The combined bound preserves the exact type certificate
-passed to each term task. It also proves that normalizing a type as a term
-at its sort supplies the type task's bound at the same fuel. For SProp proof
-normalization, that bound suffices to finish the entire computation.
-Variables and opaque constants have one-step head bounds, and their neutral
-bounds require only a bound for the declaration type. For neutral terms at
-non-eta types, head and neutral bounds combine into a term bound while
-preserving the supplied type certificate. The corresponding variable and
-opaque-constant term lemmas therefore need no separate term termination
-premise. The declaration-type bounds still have to be proved.
+[`PCUICCertifiedNormalizationFuel.v`](PCUICCertifiedNormalizationFuel.v)
+proves `normalization_termination_from_deep_normalization`: certified deep
+normalization and the comparison hypotheses supply successful fuel bounds
+for the concrete evaluator. The proof translates certified derivations into
+computational certificates and derives the recursive bounds through the head,
+type, term, neutral and recursive-block fuel lemmas.
 
-`computational_type_as_sort_term` turns a well-typed computational type
-certificate into a term-normalization certificate at its sort, preserving
-the normal form. Type certificates can also be reindexed at an equal valid
-sort. `typed_type_fuel_from_term_bounds` and its requested-sort variant then
-derive type-query bounds from term bounds.
-`certified_structural_normalization_fuel` uses this bridge to remove the
-separate type-leaf hypothesis for well-typed structural computations.
-Its wrappers cover spines, contexts, argument telescopes, branch lists and
-recursive blocks, obtaining the needed typing certificates from kernel
-typing and computational certification. The term-bound hypothesis remains;
-deriving it from `DeepNormalizationIn` is still required for global termination.
-
-[`PCUICNormalizationHeadFuel.v`](PCUICNormalizationHeadFuel.v) proves head
-fuel bounds for values, applied cofixpoints, neutral applications/projections,
-relevant cases and empty irrelevant cases. General application, projection
-and relevant case congruence propagate successful evaluation backwards using
-the child reduction's induction hypothesis. Dispatch after computing a
-subterm's head is independent of its normality and declaration certificates;
-no equality of certificate objects is assumed.
-
-`elementary_reduction_to_simple_head_fuel` derives fuel by induction through
-beta, let, local-definition, constant-unfolding, constructor iota/projection
-and cofixpoint case/projection unfolding, including application, projection
-and relevant case congruence. The permitted terminal heads need no
-endpoint-bound hypothesis.
-
-`irrelevant_case_head_fuel` combines bounds for the two guard-type queries and,
-when the guard succeeds, the reduct's head query. Shape validation reconstructs
-case data whose contexts, compared types and reduct agree with the supplied
-certificate. The negative guard requires no reduct bound. These guard-type
-bounds must come from the type part of the general induction. Fixpoint
-argument evaluation and the inferred-type recursion required to derive term
-bounds from `DeepNormalizationIn` remain to be proved.
+[`PCUICPartialNormalization.v`](PCUICPartialNormalization.v) uses `rocq-partial`
+to search for successful fuel, doubling the budget after each failed run.
+The termination witnesses are used only to prove definedness, so the computed
+forms come from syntax. `normalization_from_deep_normalization` supplies both
+the deep normalizer and a head evaluator for types with an unknown sort.
+`PartialFixpoint.v` provides a transparent accessibility prefix for reduction
+inside Rocq; extraction erases accessibility and definedness proofs.
 
 [`PCUICNormalizationTests.v`](PCUICNormalizationTests.v) exercises the evaluator
 using concrete syntax and metadata.
@@ -264,12 +206,14 @@ in the readback relation. Under this condition, the kernel guard decision
 cannot reject the recovered definitions. This hypothesis concerns guards;
 it supplies neither typing certificates nor successful search results.
 
-Completeness against independent Template typing is not established. The
-repository still needs an independent Template typing and conversion theory
-matching this fork, followed by a proof that every source typing derivation
-has a successful annotation search with sufficient fuel. The component
-completeness lemmas, metadata fuel bounds and explicit guard condition are
-available for that proof.
+Completeness is relative to `annotation_derivation`, using this fork's
+PCUIC rules and the readback relation for cast removal and global-head eta
+expansion. `infer_annotation_complete` and `check_annotation_complete` cover
+all constructors of that judgment at every sufficiently large search fuel,
+including cases, projections, fixpoints and cofixpoints. Recursive blocks
+require `annotation_recursive_compatibility` for the abstract guard and
+syntactic recursive checks. No independent upstream Template typing theory
+is assumed.
 
 [`TemplateAnnotationSearchTests.v`](TemplateAnnotationSearchTests.v) evaluates
 inference on variables, lambdas, applications, let bindings and checked casts
@@ -294,11 +238,10 @@ returns. Three inputs are checked by the build, each with `vm_compute`:
 - `two : nat := S (S O)`, so a constant and a constructor application checked
   in the environment the declarations before it built.
 
-The three assumptions the resources carry are propositions after the squash
-sweep, so assuming them costs no reduction. The guard decision is data and the
-guard is an axiom, so an input containing a fixpoint or a cofixpoint stops the
-evaluation where the checker asks about it; inputs without recursion run
-through, in about a second.
+The normalization and injectivity resources are squashed propositions.
+The demo uses `unchecked_guard_checker` with the explicit assumption that
+all recursive blocks are guarded. This temporary backend computes, but does
+not verify termination or productivity of recursive definitions.
 
 The other condition for reducing at all is that the checker's decisions be
 TRANSPARENT. The four `For_all` decisions of `TemplateEnvUniverses.v` were
@@ -310,23 +253,31 @@ were made `Defined`. Anything the checker reduces has to be `Defined`.
 ## Concrete annotation recovery
 
 [`TemplateAnnotationRecovery.v`](TemplateAnnotationRecovery.v) uses
-`normalization_from_termination wfΣ guards terminates` throughout recovery.
-Its public entry points take no arbitrary `normalization_function` argument:
+`normalization_from_deep_normalization` throughout recovery. Its public
+entry points instantiate the concrete syntax evaluator:
 
 - `infer_template_annotations` searches for annotations and an inferred type.
 - `check_template_annotations` checks annotations at an expected type.
 - `recover_template_annotations` obtains a sufficient search bound from a
-  reference annotation derivation. Its conclusion is squashed: the reference
-  type's sort would have to be read out of the reference derivation, which is
-  propositional, so what the theorem says is that the search succeeds at some
-  sufficient fuel. The search is what computes, the bound is not.
+  reference annotation derivation. Its conclusion is squashed; the search
+  computes the reconstructed term, while the proof supplies its fuel bound.
 
-The recovery completeness and reconstruction conversion theorems use this
-same concrete evaluator. The component proofs remain generic so they can be
-instantiated with it.
+The evaluator's termination is derived from `DeepNormalizationIn`,
+`Property1`, and `DeclarativeComparisonInjectivity`. The last hypothesis
+bundles neutral injectivity and nonrecord coinductive constructor injectivity.
+The guard decision and recursive compatibility condition remain explicit.
 
-`terminates : normalization_termination wfΣ guards` supplies a successful
-normalization fuel bound for each well-typed input. It does not supply normal
-forms. Proving this bound remains necessary to remove that hypothesis.
-`DeepNormalizationIn` remains a comparison metatheory hypothesis, alongside
-`Property1`, `Property2App` and the recursive compatibility condition.
+`annotation_normalization_function` includes a head evaluator for types whose
+sort is not yet known. It searches for successful head-evaluation fuel using
+`rocq-partial`; the existential sort witness is used only in the propositional
+termination proof. The sort reader therefore need not recursively read the
+type of a type before normalizing it. `read_type_sort_total` proves the reader
+succeeds at every shallow budget, including zero. `SortReaderComplete` is a
+proved property, with no separate hypothesis in annotation completeness or
+metadata-validation settings.
+
+[`TemplateSortReaderTests.v`](TemplateSortReaderTests.v) checks an identity
+whose type parameter is declared at a transparent alias for `Set`, using a
+zero shallow budget. [`TemplateEtaSPropTests.v`](TemplateEtaSPropTests.v) checks
+function eta, primitive-record eta, and dependent transport using equality in
+`SProp` with elimination into `Set`.

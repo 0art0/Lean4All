@@ -4,6 +4,7 @@
 -R ../pcuic/theories MetaRocq.PCUIC
 
 theories/PCUICErrors.v
+theories/PCUICEqualityDec.v
 theories/PCUICUncheckedGuard.v
 theories/PCUICSafeConversion.v
 theories/PCUICSafeConversionTests.v
@@ -61,3 +62,5 @@ theories/TemplateIndCheck.v
 # runs the checker on a quoted Rocq term, so it needs the quoting plugin of
 # template-rocq, which the root Makefile builds first
 theories/TemplateQuoteCheck.v
+theories/TemplateEtaSPropTests.v
+theories/TemplateSortReaderTests.v

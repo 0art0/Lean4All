@@ -223,6 +223,19 @@ Definition normalization_function_of_defined
     normalization_function (Σ := Σ) :=
   fun Γ t A s ht hA => value (normalize_partial Γ t A s) (dom Γ t A s ht hA).
 
+Definition annotation_normalization_function_of_defined
+    (dom : forall Γ t A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
+      defined (normalize_partial Γ t A s))
+    (head_dom : forall Γ A, ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥ ->
+      defined (normalize_search (task_head Γ A))) :
+    annotation_normalization_function (Σ := Σ).
+Proof.
+  refine {| annotation_normalizer := normalization_function_of_defined dom |}.
+  intros Γ A typed.
+  pose (head := value (normalize_search (task_head Γ A)) (head_dom Γ A typed)).
+  exact (existT _ head.(head_term) (sq (head.(head_reduction), head.(head_normal)))).
+Defined.
+
 Definition defined_of_termination
     (terminates : normalization_termination wfΣ guards) :
   forall Γ t A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->

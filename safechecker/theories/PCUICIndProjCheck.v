@@ -14,6 +14,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -41,19 +42,19 @@ Context {cf : checker_flags}.
 Definition on_proj_dec mdecl idecl mind i k p decl :
   sum_dec (on_proj mdecl idecl mind i k p decl).
 Proof.
-  destruct (Classes.eq_dec (binder_name (decl_name decl))
+  destruct (computable_eq_dec (binder_name (decl_name decl))
     (nNamed p.(proj_name))) as [e1|n1];
     [|right; intros []; contradiction].
-  destruct (Classes.eq_dec p.(proj_type)
+  destruct (computable_eq_dec p.(proj_type)
     (subst (projs {| inductive_mind := mind; inductive_ind := i |}
               mdecl.(ind_npars) (abstract_ind_instance mdecl)
               (to_extended_list_k (smash_context [] mdecl.(ind_params)) 1)
               (map proj_sort idecl.(ind_projs)) k)
        0 (lift 1 k (decl_type decl))))
     as [e2|n2]; [|right; intros []; contradiction].
-  destruct (Classes.eq_dec p.(proj_sort) decl.(decl_sort)) as [e3|n3];
+  destruct (computable_eq_dec p.(proj_sort) decl.(decl_sort)) as [e3|n3];
     [|right; intros []; contradiction].
-  destruct (Classes.eq_dec p.(proj_relevance)
+  destruct (computable_eq_dec p.(proj_relevance)
     decl.(decl_name).(binder_relevance)) as [e4|n4];
     [|right; intros []; contradiction].
   left. exact {| on_proj_name := e1; on_proj_type := e2;
@@ -73,13 +74,13 @@ Defined.
 Definition on_projections_dec mdecl mind i idecl ind_indices cdecl :
   sum_dec (on_projections mdecl mind i idecl ind_indices cdecl).
 Proof.
-  destruct (Classes.eq_dec #|idecl.(ind_ctors)| 1) as [e1|n1];
+  destruct (computable_eq_dec #|idecl.(ind_ctors)| 1) as [e1|n1];
     [|right; intros []; contradiction].
-  destruct (Classes.eq_dec #|ind_indices| 0) as [e2|n2];
+  destruct (computable_eq_dec #|ind_indices| 0) as [e2|n2];
     [|right; intros []; contradiction].
-  destruct (Classes.eq_dec idecl.(ind_kelim) (Some IntoAny)) as [e3|n3];
+  destruct (computable_eq_dec idecl.(ind_kelim) (Some IntoAny)) as [e3|n3];
     [|right; intros []; contradiction].
-  destruct (Classes.eq_dec #|idecl.(ind_projs)|
+  destruct (computable_eq_dec #|idecl.(ind_projs)|
     (context_assumptions cdecl.(cstr_args))) as [e4|n4];
     [|right; intros []; contradiction].
   destruct (Alli_sum_dec (on_projection mdecl idecl mind i cdecl)

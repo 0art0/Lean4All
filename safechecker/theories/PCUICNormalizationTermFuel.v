@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 (** * Fuel for deep term normalization *)
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
@@ -913,7 +914,7 @@ Proof.
         [exact noteta|intro evidenceEta]
       end
     end.
-    cbn beta iota zeta. destruct (Classes.eq_dec i i); [|contradiction].
+    cbn beta iota zeta. destruct (computable_eq_dec i i); [|contradiction].
     lazymatch goal with |- ?F ?witness <> None =>
       let abstracted := eval pattern (lookup_constructor Σ i k) at 1 in F in
       lazymatch abstracted with ?fn0 ?input0 =>

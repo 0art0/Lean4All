@@ -275,9 +275,9 @@ End DefinitionAgreement.
 Section SearchAgreement.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
-  (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
+  (conversion_budget head_fuel : nat).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** The exposure keeps the subject it was given.  This one is a computation
     on the answer, not an argument about it, so it stays data. *)
@@ -337,7 +337,7 @@ Proof.
   destruct inferred as [t0 [I hpf]]. cbn in subjects |- *.
   pose proof (conv := subjects). destruct conv as [conv0].
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads hA hpf (sq (cumul_typing wfΣ Γ Conv t t0 A conv0).2))
+    head_fuel hA hpf (sq (cumul_typing wfΣ Γ Conv t t0 A conv0).2))
     as [result [success same]].
   exists result. split; [exact success|]. apply sq. now rw same.
 Qed.
@@ -361,7 +361,7 @@ Proof.
   { eapply type_Cumul; [exact assigned| |exact types0].
     exact (cumul_typing wfΣ Γ Conv A A' (tSort s) types0).2. }
   destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads hA' hpf (sq assigned')) as [result [success same]].
+    head_fuel hA' hpf (sq assigned')) as [result [success same]].
   exists result. split; [exact success|]. apply sq. now rw same.
 Qed.
 End SearchAgreement.
@@ -369,11 +369,11 @@ End SearchAgreement.
 Section SingleApplication.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** One application step succeeds for convertible reconstructions of the
     function and argument. The function's product caches need not be equal. *)
@@ -417,7 +417,7 @@ Proof.
   match goal with
   | |- context [check_inferred ?a ?b ?c ?d ?e ?g ?h ?cert argument] =>
     destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
-      head_fuel reads cert (sq domain_types) argument arguments))
+      head_fuel cert (sq domain_types) argument arguments))
       as [checked [checked_success checked_agreement]]
   end.
   rw checked_success.
@@ -493,7 +493,7 @@ Qed.
 Section EmptyArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
     option (inferred_term (Σ := Σ) Γ raw)).
@@ -583,10 +583,10 @@ Proof. revert Γ'. depind typed; intros Γ'; constructor; eauto. Qed.
 Section ExecutableCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation search :=
   (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize conversion_budget head_fuel guards).
 
@@ -764,12 +764,11 @@ Proof.
   destruct fuel as [|fuel]; [lia|].
   destruct (types fuel ltac:(lia) hwΓ') as [inferredA [type_success type_agreement]].
   destruct (terms fuel ltac:(lia) hwΓ') as [inferredt [term_success term_agreement]].
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
-    reads inferredA type_agreement))
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferredA type_agreement))
     as [sorted [sort_success [sorted_agreement sorts]]].
   destruct sorted as [A' [s' hA']].
   destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads (map_squash fst hA') sorted_agreement inferredt term_agreement))
+    head_fuel (map_squash fst hA') sorted_agreement inferredt term_agreement))
     as [checked [check_success checked_agreement]].
   unfold inference_agreement. cbn [infer_template].
   rw type_success sort_success term_success check_success.
@@ -853,8 +852,7 @@ Lemma search_single_core_application_complete fuel
 Proof.
   assert (same : Ast.mkApps rawf [rawa] = Ast.tApp rawf [rawa]).
   { destruct rawf; cbn in canonical; try discriminate; reflexivity. }
-  destruct (answered (apply_single_argument_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
-    reads (search fuel) hwΓ head argument heads arguments argument_success)) as [result [success agreement]].
+  destruct (answered (apply_single_argument_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel (search fuel) hwΓ head argument heads arguments argument_success)) as [result [success agreement]].
   unfold inference_agreement. rw same. cbn [infer_template]. unfold infer_application.
   apply when_verified_complete; [now rw canonical|]. intro certificate.
   cbn [fst snd].
@@ -885,8 +883,7 @@ Proof.
     (search fuel) Γ hwΓ rawhead head (first :: rest)) as [[t [T hpf]]|] eqn:walked;
     [|discriminate prefix_found].
   injection prefix_found as same. subst prefix.
-  destruct (answered (apply_append_argument_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
-    reads (search fuel) hwΓ head (first :: rest) (existT _ t (existT _ T hpf))
+  destruct (answered (apply_append_argument_complete wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel (search fuel) hwΓ head (first :: rest) (existT _ t (existT _ T hpf))
     argument walked heads arguments argument_success)) as [result [success agreement]].
   unfold inference_agreement. cbn [infer_template]. unfold infer_application.
   apply when_verified_complete; [now rw canonical|]. intro certificate'.
@@ -966,12 +963,11 @@ Proof.
   destruct fuel as [|fuel]; [lia|].
   destruct (types fuel ltac:(lia) Γ' contexts hwΓ') as [inferredA [type_success type_agreement]].
   destruct (terms fuel ltac:(lia) Γ' contexts hwΓ') as [inferredt [term_success term_agreement]].
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
-    reads inferredA type_agreement))
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel inferredA type_agreement))
     as [sorted [sort_success [sorted_agreement sorts]]].
   destruct sorted as [A' [s' hA']].
   destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads (map_squash fst hA') sorted_agreement inferredt term_agreement))
+    head_fuel (map_squash fst hA') sorted_agreement inferredt term_agreement))
     as [checked [check_success checked_agreement]].
   unfold inference_agreement. cbn [infer_template].
   rw type_success sort_success term_success check_success.
@@ -991,7 +987,7 @@ Proof.
   exists (S (Nat.max domain_bound codomain_bound)). intros fuel enough Γ' contexts hwΓ'.
   destruct fuel as [|fuel]; [lia|].
   destruct (domains fuel ltac:(lia) Γ' contexts hwΓ') as [inferredA [domain_success domain_agreement]].
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
     inferredA domain_agreement))
     as [[A' [sA' hA']] [sort_success [sorted_agreement sorts]]].
   cbn in sorted_agreement, sorts.
@@ -1010,7 +1006,7 @@ Proof.
     contexts sorted_agreement (map_squash fst hA')).
   destruct (codomains fuel ltac:(lia) (Γ' ,, vass na sA' A') body_contexts hw_new)
     as [inferredB [codomain_success codomain_agreement]].
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
     inferredB codomain_agreement))
     as [[B' [sB' hB']] [codomain_sort_success [sorted_codomains codomain_sorts]]].
   rw codomain_success codomain_sort_success.
@@ -1042,7 +1038,7 @@ Proof.
   exists (S (Nat.max domain_bound body_bound)). intros fuel enough Γ' contexts hwΓ'.
   destruct fuel as [|fuel]; [lia|].
   destruct (domains fuel ltac:(lia) Γ' contexts hwΓ') as [inferredA [domain_success domain_agreement]].
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
     inferredA domain_agreement))
     as [[A' [sA' hA']] [sort_success [sorted_agreement sorts]]].
   cbn in sorted_agreement, sorts.
@@ -1059,7 +1055,7 @@ Proof.
     contexts sorted_agreement (map_squash fst hA')).
   destruct (bodies fuel ltac:(lia) (Γ' ,, vass na sA' A') body_contexts hw_new)
     as [[body' [B' hbody']] [body_success body_agreement]].
-  (* the body's sort is READ, which the reader's assumption makes possible *)
+  (* The total reader recovers the body's assigned sort. *)
   destruct (reads (Γ' ,, vass na sA' A') B'
     (is_type_of_typing (sq wfΣ) (map_squash fst hbody')))
     as [[sB' hB'sorted] codomain_sort_success].
@@ -1105,7 +1101,7 @@ Proof.
   exists (S (Nat.max domain_bound (Nat.max value_bound body_bound))).
   intros fuel enough Γ' contexts hwΓ'. destruct fuel as [|fuel]; [lia|].
   destruct (domains fuel ltac:(lia) Γ' contexts hwΓ') as [inferredA [domain_success domain_agreement]].
-  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel reads
+  destruct (answered (expose_reconstructed_sort wfΣ hInj hNorm normalize head_fuel
     inferredA domain_agreement))
     as [[A' [sA' hA']] [sort_success [sorted_agreement sorts]]].
   cbn in sorted_agreement, sorts.
@@ -1118,7 +1114,7 @@ Proof.
     [|exfalso; exact (rejected new_relevance)].
   destruct (values fuel ltac:(lia) Γ' contexts hwΓ') as [inferred_value [value_success value_agreement]].
   destruct (answered (check_reconstructed_cast wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads (map_squash fst hA') sorted_agreement inferred_value value_agreement))
+    head_fuel (map_squash fst hA') sorted_agreement inferred_value value_agreement))
     as [[value' hvalue'] [check_success checked_agreement]].
   rw value_success check_success.
   pose (hw_new := cons_def_sq (sq wfΣ) hwΓ' (map_squash fst hA') rel
@@ -1250,7 +1246,7 @@ Proof.
   exists bound. intros fuel enough.
   destruct (complete fuel enough hwΓ) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads expected inferred agreement))
+    conversion_budget head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects].
   unfold check_template. now rw found.
@@ -1333,7 +1329,7 @@ Proof.
   destruct (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ)
     as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads expected inferred agreement))
+    conversion_budget head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects].
   unfold check_template. now rw found.

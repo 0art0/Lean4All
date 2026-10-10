@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Computation of normalization certificates from annotated syntax
 
@@ -383,7 +384,7 @@ Proof.
     | tConstruct ind k u' args => fun normal => _
     | c0 => fun normal => normalize_projection_other rec Γ p u pars s c0 normal
     end normal).
-  destruct (Classes.eq_dec ind p.(proj_ind)) as [same|bad]; [|exact None].
+  destruct (computable_eq_dec ind p.(proj_ind)) as [same|bad]; [|exact None].
   destruct k; [|exact None].
   destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:selected; [|exact None].
   refine (when_verified (normal_form_eqb Σ (normal_instance u) (normal_instance u')) _).
@@ -429,7 +430,7 @@ Proof.
   | tConstruct ind k u args => fun normal => _
   | c0 => fun normal => normalize_case_other rec Γ ci p c0 brs md id declared relevance normal
   end normal).
-  destruct (Classes.eq_dec ind ci.(ci_ind)) as [same|bad]; [|exact None].
+  destruct (computable_eq_dec ind ci.(ci_ind)) as [same|bad]; [|exact None].
   destruct (nth_error brs k) as [br|] eqn:selected; [|exact None].
   destruct (Nat.eq_dec #|args| (ci.(ci_npar) + context_assumptions br.(bcontext))) as [length|bad]; [|exact None].
   refine (when_verified (normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst))) _).
@@ -971,7 +972,7 @@ Proof.
   - refine (match t as t0 return option ({n & deep_normal_whnf Σ Γ t0 n (tInd i u params) nI s}) with
       | tConstruct j k v args => _
       | t0 => normalize_term_ind_other rec Γ t0 i u params md id nI s declared eta hI end).
-    destruct (Classes.eq_dec j i) as [same|bad]; [|exact None].
+    destruct (computable_eq_dec j i) as [same|bad]; [|exact None].
     destruct (lookup_constructor Σ j k) as [[[md' id'] cd]|] eqn:lookup; [|exact None].
     assert (constructor : declared_constructor Σ (j, k) md' id' cd).
     { apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }

@@ -32,12 +32,11 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) (conversion_budget head_fuel : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Definition normalize : normalization_function (Σ := Σ) :=
+Local Definition normalize : annotation_normalization_function (Σ := Σ) :=
   normalization_from_deep_normalization (sq wfΣ) (sq hNorm) (sq hInj) (sq hComparison) guards.
 
-(** The sort reader's completeness is the one open assumption of annotation
-    recovery; the checker itself never needs it. *)
-Context (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
+(** The head evaluator makes the sort reader complete at every shallow budget. *)
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 
 (** The public search runs the syntax evaluator with certified fuel bounds. *)
 Definition infer_template_annotations fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw :
@@ -64,11 +63,11 @@ Theorem annotation_recovery_complete {Γ raw t A s}
       ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
 Proof.
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads guards compatible derivation hwΓ) as [bound complete].
+    head_fuel guards compatible derivation hwΓ) as [bound complete].
   exists bound. intros fuel enough.
   destruct (complete fuel enough) as [inferred [found agreement]].
   destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
-    conversion_budget head_fuel reads expected inferred agreement))
+    conversion_budget head_fuel expected inferred agreement))
     as [result [checked subjects]].
   exists result. split; [|exact subjects]. unfold check_template_annotations, check_template. now rw found.
 Qed.
@@ -105,9 +104,9 @@ Theorem annotation_reconstructions_convertible {Γ raw t u A B}
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads guards compatible left hwΓ) as [boundL completeL].
+    head_fuel guards compatible left hwΓ) as [boundL completeL].
   destruct (infer_annotation_complete wfΣ hInj hNorm hComparison normalize conversion_budget
-    head_fuel reads guards compatible right hwΓ) as [boundR completeR].
+    head_fuel guards compatible right hwΓ) as [boundR completeR].
   destruct (completeL (Nat.max boundL boundR) (Nat.le_max_l _ _))
     as [resultL [foundL conversionL]].
   destruct (completeR (Nat.max boundL boundR) (Nat.le_max_r _ _))

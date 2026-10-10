@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 (** * Fuel for weak-head computation *)
 From MetaRocq.Utils Require Import utils.
 From Equations.Prop Require Import DepElim.
@@ -188,7 +189,7 @@ Proof.
   destruct c; cbn [normalize_projection_endpoint];
     try solve [apply projection_other_normality].
   lazymatch type of normal with whnf _ _ (tConstruct ?ind ?index ?instance ?args) =>
-    destruct (Classes.eq_dec ind p.(proj_ind)); [|exact (fun success => success)];
+    destruct (computable_eq_dec ind p.(proj_ind)); [|exact (fun success => success)];
     destruct index; [|exact (fun success => success)];
     lazymatch goal with |- ?F ?witness <> None -> ?G ?witness' <> None =>
       let abstracted := eval pattern (nth_error args (p.(proj_npars) + p.(proj_arg))) at 1 in F in
@@ -235,7 +236,7 @@ Lemma case_endpoint_certificates {cf : checker_flags} {Σ : global_env_ext}
 Proof.
   destruct c; cbn [normalize_case_endpoint]; try solve [apply case_other_certificates].
   lazymatch type of normal with whnf _ _ (tConstruct ?ind ?index ?instance ?args) =>
-    destruct (Classes.eq_dec ind ci.(ci_ind)); [|exact (fun success => success)];
+    destruct (computable_eq_dec ind ci.(ci_ind)); [|exact (fun success => success)];
     lazymatch goal with |- ?F ?witness <> None -> ?G ?witness' <> None =>
       let abstracted := eval pattern (nth_error brs index) at 1 in F in
       let abstracted' := eval pattern (nth_error brs index) at 1 in G in
@@ -1174,7 +1175,7 @@ Proof.
   cbn [head_term head_reduction head_normal head_source_neutral] in endpoint |- *.
   subst v. cbn beta iota zeta.
   apply option_map_not_none.
-  destruct (Classes.eq_dec p.(proj_ind) p.(proj_ind)) as [same|different];
+  destruct (computable_eq_dec p.(proj_ind) p.(proj_ind)) as [same|different];
     [|contradiction different; reflexivity].
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern (nth_error args (p.(proj_npars) + p.(proj_arg))) at 1 in F in
@@ -1560,7 +1561,7 @@ Lemma constructor_case_endpoint_success (worker : normalization_worker (Σ := Σ
     brs md id declared relevance normal <> None.
 Proof.
   intros selected length instances bound. cbn [normalize_case_endpoint].
-  destruct (Classes.eq_dec ci.(ci_ind) ci.(ci_ind)) as [same|different];
+  destruct (computable_eq_dec ci.(ci_ind) ci.(ci_ind)) as [same|different];
     [|contradiction different; reflexivity].
   lazymatch goal with |- ?F ?witness <> None =>
     let abstracted := eval pattern (nth_error brs k) at 1 in F in
@@ -2088,7 +2089,7 @@ Proof.
   destruct head as [v reduction normal cache].
   cbn [head_term head_reduction head_normal head_source_neutral] in endpoint, success.
   subst v. cbn beta iota zeta in success.
-  destruct (Classes.eq_dec p.(proj_ind) p.(proj_ind)) as [same|different];
+  destruct (computable_eq_dec p.(proj_ind) p.(proj_ind)) as [same|different];
     [|contradiction different; reflexivity].
   lazymatch type of success with option_map ?mapper ?input = Some _ =>
     destruct input as [tail|] eqn:tail_success; [|discriminate success];

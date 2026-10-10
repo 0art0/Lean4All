@@ -7,7 +7,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalCertification.
@@ -101,14 +101,19 @@ Definition normalization_from_deep_normalization
     (hNorm : ∥ C.DeepNormalizationIn Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) :
-    normalization_function (Σ := Σ).
+    annotation_normalization_function (Σ := Σ).
 Proof.
-  refine (normalization_function_of_defined wfΣ guards _).
-  intros Γ t A s ht hA.
-  (* the four assumptions are opened here, inside a proposition: the search
-     for a fuel is what computes, and this only says it is defined *)
-  destruct wfΣ as [w]. destruct hNorm as [n]. destruct hInj as [i]. destruct hComparison as [a].
-  exact (defined_of_termination (sq w) guards
-    (normalization_termination_from_deep_normalization w n i a guards)
-    Γ t A s ht hA).
+  refine (annotation_normalization_function_of_defined wfΣ guards _ _).
+  - intros Γ t A s ht hA.
+    destruct wfΣ as [w]. destruct hNorm as [n]. destruct hInj as [i]. destruct hComparison as [a].
+    exact (defined_of_termination (sq w) guards
+      (normalization_termination_from_deep_normalization w n i a guards)
+      Γ t A s ht hA).
+  - intros Γ A typed.
+    destruct wfΣ as [w]. destruct hNorm as [n]. destruct hInj as [i]. destruct hComparison as [a].
+    destruct typed as [[s sorted]].
+    pose proof (sortsorted := type_Sort Σ Γ s (typing_wf_local sorted) (typing_wf_sort w sorted)).
+    destruct (certified_nonproof_head_termination w n i a guards Γ A (tSort s)
+      (Sort.super s) sorted sortsorted ltac:(destruct s; reflexivity)) as [fuel [result success]].
+    exact (normalize_search_defined (sq w) guards (task_head Γ A) fuel result success).
 Defined.

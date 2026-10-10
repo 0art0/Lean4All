@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of projection annotation recovery *)
 From MetaRocq.Utils Require Import utils.
@@ -21,10 +22,10 @@ Local Open Scope type_scope.
 Section ProjectionCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotation_normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
-  (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+Let reads := read_type_sort_total wfΣ hInj hNorm normalize head_fuel.
 Local Abbreviation uniform :=
   (uniform_reconstruction wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards).
 
@@ -109,7 +110,7 @@ Proof.
     split; [exact instances|exact (sq arguments)]. }
   destruct facts as [same_ind [instance' [length' [instances arguments']]]].
   subst ind'. cbn -[Classes.eq_dec].
-  destruct (Classes.eq_dec p.(proj_ind) p.(proj_ind)) as [same|different]; [|contradiction].
+  destruct (computable_eq_dec p.(proj_ind) p.(proj_ind)) as [same|different]; [|contradiction].
   assert (identity : same = eq_refl) by (apply UIP_dec; exact Classes.eq_dec).
   subst same. cbn -[instance_dec check_argument_certificates].
   destruct (instance_dec (Σ := Σ) md.(ind_universes) u') as [valid|invalid];
@@ -133,7 +134,7 @@ Proof.
   match goal with
   | |- context [check_argument_certificates _ _ _ _ _ _ _ _ _ _ ?telescope ?hwTel _ ?known] =>
     destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
-      conversion_budget head_fuel reads Γ' hwΓ' telescope args' walked
+      conversion_budget head_fuel Γ' hwΓ' telescope args' walked
       #|telescope| ltac:(reflexivity) hwTel known)) as [checkedArguments accepted]
   end.
   rw List.length_rev in accepted. rw accepted.
