@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Running the checker on a quoted Rocq term
 
     [check_template_environment] takes an [Ast.Env.global_env], which is what
@@ -37,15 +38,15 @@ Set Default Goal Selector "!".
 Axiom assumed_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥.
 Axiom assumed_normalization : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
   ∥ TypingCertificates.DeepNormalizationIn Σ ∥.
-Axiom assumed_comparison : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
-  ∥ CertifiedNeutralAppComparison Σ ∥.
+Axiom assumed_comparison_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
+  ∥ DeclarativeComparisonInjectivity Σ ∥.
 Axiom assumed_guard : forall (Σ : global_env_ext) kind Γ ds,
   {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}.
 
 Definition quoted_resources : elaboration_resources sprop_checker_flags :=
   {| res_inj := assumed_injectivity;
      res_norm := assumed_normalization;
-     res_app := assumed_comparison;
+     res_comparison_injectivity := assumed_comparison_injectivity;
      res_guard := assumed_guard;
      res_budget := 100;
      res_head := 10;

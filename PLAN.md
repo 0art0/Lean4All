@@ -9,15 +9,16 @@ Certified comparison completeness uses:
 | `wf Σ` | The global environment is well formed. |
 | `DeepNormalizationIn Σ` | A typed term has a certified normalization at a supplied sort of its type. |
 | `Property1 Σ` | Related sorted weak-head normal types have constructor agreement. |
-| `CertifiedNeutralAppComparison Σ` | Convertible neutral applications at a universe have equal certified forms when both type sorts are relevant. |
+| `DeclarativeComparisonInjectivity Σ` | Declarative neutral injectivity and coinductive constructor injectivity. |
 
-Normalization existence, type-constructor agreement, and certified
-application comparison remain assumptions of the general theorem.
+Normalization existence, type-constructor agreement, and declarative
+injectivity remain assumptions of the general theorem.
 `Property2App` states declarative conversion of application heads and
 arguments; it does not compare certified forms.
 `DeclarativeNeutralInjectivity` supplies agreement between neutral heads and
-opaque cofixpoint spines at positive result types. Replacing the certified comparison assumption by
-this declarative property is unfinished.
+opaque cofixpoint spines at positive result types. The bundled `DeclarativeComparisonInjectivity` supplies this property and
+coinductive constructor injectivity. The certified application comparison
+contract is proved from these assumptions.
 
 ## Proved results
 
@@ -25,7 +26,7 @@ this declarative property is unfinished.
 `wf Σ`: equal certified normal forms imply declarative conversion at the
 common assigned type.
 
-[Comparison completeness](pcuic/theories/Conversion/PCUICNormalComplete.v)
+[Comparison completeness](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)
 uses the four assumptions above: declaratively convertible terms with supplied
 certified normalizations have equal forms under `normal_form_eqb`.
 
@@ -47,6 +48,6 @@ guards. Its arguments may be proofs; their deep forms use proof erasure.
 ## Further foundations
 
 The remaining foundational obligations are normalization existence,
-type-constructor agreement, and the certified application comparison contract.
+type-constructor agreement, and declarative comparison injectivity.
 See [the completeness overview](COMPLETENESS_PLAN.md) for the public results
 and [the comparison overview](SOUNDNESS_COMPLETENESS_PLAN.md) for their scope.

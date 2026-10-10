@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
@@ -18,10 +19,10 @@ Definition recovery_context := [vass recovery_name (Sort.super Sort.type0) (tSor
 Section Recovery.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   (normalize : normalization_function (Σ := Σ)) (budget : nat).
 Context (h0 : wf_sort Σ Sort.type0).
-Local Abbreviation deriv := (annotation_derivation wfΣ hInj hNorm hApp normalize budget).
+Local Abbreviation deriv := (annotation_derivation wfΣ hInj hNorm hComparison normalize budget).
 
 Definition recover_domain Γ :
   deriv (ej_sort Γ (Ast.tSort Sort.type0) (tSort Sort.type0) (Sort.super Sort.type0)).
@@ -45,7 +46,7 @@ Defined.
 Example identity_recovery_is_typed Γ (hw : ∥ wf_local Σ Γ ∥) :
   ∥ typing Σ Γ recovered_identity
     (tProd recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0) (tSort Sort.type0) (tSort Sort.type0)) ∥.
-Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget (recover_identity Γ) hw). Qed.
+Proof. exact (annotation_recovery wfΣ hInj hNorm hComparison normalize budget (recover_identity Γ) hw). Qed.
 
 Example identity_readback : trans recovered_identity = raw_identity.
 Proof. reflexivity. Qed.
@@ -70,11 +71,11 @@ Proof. eapply annotate_Cast; [apply recover_domain|exact check_variable]. Define
 
 Example checked_cast_removal_is_typed (kind : cast_kind) :
   ∥ typing Σ recovery_context (tRel 0) (tSort Sort.type0) ∥.
-Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget (recover_cast kind) (sq hw)). Qed.
+Proof. exact (annotation_recovery wfΣ hInj hNorm hComparison normalize budget (recover_cast kind) (sq hw)). Qed.
 
 Example checked_cast_readback kind :
   template_adaptation (Ast.tCast (Ast.tRel 0) kind (Ast.tSort Sort.type0)) (Ast.tRel 0).
-Proof. exact (annotation_readback wfΣ hInj hNorm hApp normalize budget (recover_cast kind)). Qed.
+Proof. exact (annotation_readback wfΣ hInj hNorm hComparison normalize budget (recover_cast kind)). Qed.
 
 Definition recover_application :
   deriv (ej_infer recovery_context (Ast.mkApps raw_identity [Ast.tRel 0])
@@ -90,7 +91,7 @@ Example application_recovery_is_typed :
   ∥ typing Σ recovery_context
     (tApp recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0) (tSort Sort.type0) (tSort Sort.type0)
       recovered_identity (tRel 0)) (tSort Sort.type0) ∥.
-Proof. exact (annotation_recovery wfΣ hInj hNorm hApp normalize budget recover_application (sq hw)). Qed.
+Proof. exact (annotation_recovery wfΣ hInj hNorm hComparison normalize budget recover_application (sq hw)). Qed.
 (** A declared unary inductive is expanded into a lambda with a saturated
     head. The recursive checks below contain no typing certificate for it. *)
 Definition recover_unary_inductive ind inst md id
@@ -104,7 +105,7 @@ Definition recover_unary_inductive ind inst md id
     (tProd recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0)
       (tSort Sort.type0) (tSort Sort.type0))).
 Proof.
-  pose proof (annotate_Ind_eta wfΣ hInj hNorm hApp normalize budget
+  pose proof (annotate_Ind_eta wfΣ hInj hNorm hComparison normalize budget
     [] ind inst md id (Sort.super Sort.type0) hd hu) as h.
   cbn zeta in h. rewrite htel, hsort in h. apply h.
   - apply annotate_context_ass; [apply annotate_context_nil|apply recover_domain|reflexivity].
@@ -123,7 +124,7 @@ Example unary_eta_recovery_is_typed ind inst md id
     (tProd recovery_name (Sort.super Sort.type0) (Sort.super Sort.type0)
       (tSort Sort.type0) (tSort Sort.type0)) ∥.
 Proof.
-  apply (annotation_recovery wfΣ hInj hNorm hApp normalize budget
+  apply (annotation_recovery wfΣ hInj hNorm hComparison normalize budget
     (recover_unary_inductive ind inst md id hd hu htel hsort)).
   apply sq. constructor.
 Qed.

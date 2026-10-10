@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Computation of normalization certificates from annotated syntax
 
     Fuel bounds every recursive call, including reduction, eta expansion and
@@ -1101,7 +1102,7 @@ Section SyntaxConversion.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 (** An inconclusive normalization returns [None]; only a completed comparison
@@ -1112,7 +1113,7 @@ Definition isconv_term_with_fuel fuel {Γ t u A s}
     option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥)) :=
   match normalize_with_fuel wfΣ guards fuel Γ t A s,
         normalize_with_fuel wfΣ guards fuel Γ u A s with
-  | Some nl, Some nr => Some (isconv_normalized wfΣ hInj hNorm hApp
+  | Some nl, Some nr => Some (isconv_normalized wfΣ hInj hNorm hComparison
       (translate_typed_sq ht hA) (translate_typed_sq hu hA) nl nr)
   | _, _ => None
   end.

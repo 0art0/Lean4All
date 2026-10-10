@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Safe conversion of typed translations
 
     Template terms carry their typed PCUIC annotation source. Normalization
@@ -132,7 +133,7 @@ Proof.
 Qed.
 
 Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 Theorem compare_normalizations_complete {Γ t u A s s'}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
@@ -143,7 +144,7 @@ Theorem compare_normalizations_complete {Γ t u A s s'}
   compare_normalizations left right = true.
 Proof.
   intro hc. sq.
-  exact ((normal_derivation_comparison_iff wfΣ hNorm hInj hApp
+  exact ((normal_derivation_comparison_iff_from_injectivity wfΣ hNorm hInj hComparison
     ht hu hAs hAs' left.(normalization_derivation)
     right.(normalization_derivation)).2 hc).
 Qed.

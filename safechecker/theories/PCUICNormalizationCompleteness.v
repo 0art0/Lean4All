@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of normalization checks
 
     Typing and comparison completeness justify the checks on inferred and
@@ -26,7 +27,7 @@ Local Open Scope type_scope.
 Section CacheComparison.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma certified_type_normalization Γ A s :
   typing Σ Γ A (tSort s) ->
@@ -71,7 +72,8 @@ Proof.
         destruct (certified_type_normalization Γ B r typedB) as [middle normalizedB].
         eapply normal_form_eqb_trans.
         -- exact (PCUICNormalComplete.type_comparison_complete_of_conversion
-            wfΣ hNorm hInj hApp step n middle s r left normalizedB).
+            wfΣ hNorm hInj
+            (joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison) step n middle s r left normalizedB).
         -- exact (IH middle m r s' normalizedB right).
 Qed.
 
@@ -274,7 +276,7 @@ End WorkerSuccess.
 Section ApplicationCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma normalize_application_neutral_typed_success
     (worker : normalization_worker (Σ := Σ)) Γ na sa sb A B f a
@@ -296,7 +298,7 @@ Lemma normalize_application_neutral_typed_success
   normalize_application_neutral worker Γ na sa sb A B f a <> None.
 Proof.
   intros notfix relevant typed sorted source function domain codomain argument result.
-  destruct (neutral_application_cache_constraints wfΣ hNorm hInj hApp
+  destruct (neutral_application_cache_constraints wfΣ hNorm hInj hComparison
     Γ na sa sb A B f nA nB hA hB head relevant typed sorted)
     as [shape [sorts types]].
   destruct head as [nf Tf S nTf hf hTf]. cbn in shape, sorts, types.
@@ -379,7 +381,7 @@ End ApplicationCompleteness.
 Section SpineCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** A spine may start at a let-headed declaration type. Typing uniqueness
     compares that incoming type with the stored product without requiring
@@ -418,7 +420,7 @@ Proof.
     a.(aa_dom) a.(aa_cod) (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))
     nA nB (typing_wf_sort wfΣ sortedProduct) relevant
     (normal_sort_eqb_refl Σ (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))) hA hB).
-  destruct (computed_type_cache_agreement wfΣ hNorm hInj hApp
+  destruct (computed_type_cache_agreement wfΣ hNorm hInj hComparison
     Γ h _ _ _ _ _ _ _ _ hT (lift_computed_type Γ _ _ _ product)
     typed stored sorted sortedProduct) as [types sorts].
   cbn [normalize_spine].
@@ -433,7 +435,7 @@ End SpineCompleteness.
 Section NeutralResultCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma non_eta_type_complete Γ A nA s (hA : deep_type_whnf Σ Γ A nA s) :
   (match A with tProd _ _ _ _ _ => False | _ => True end) ->
@@ -478,7 +480,7 @@ Lemma normalize_term_neutral_typed_success
 Proof.
   intros typed sorted nonproduct nonrecord neutral.
   pose proof (non_eta_type_complete Γ A nA s hA nonproduct nonrecord) as noneta.
-  destruct (neutral_result_cache_constraints wfΣ hNorm hInj hApp
+  destruct (neutral_result_cache_constraints wfΣ hNorm hInj hComparison
     Γ t A nA s hA head typed sorted) as [sorts types].
   destruct head as [n T S nT hn hT]. cbn in sorts, types.
   unfold normalize_term_neutral.
@@ -495,7 +497,7 @@ Section NeutralHeadCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma transport_option_not_none {I : Type} (P : I -> Type) x y
     (same : x = y) (input : option (P y)) :

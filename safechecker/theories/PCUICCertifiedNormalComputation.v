@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Structural translation of certified deep normalization
 
     Head and deep judgments are translated in one certificate induction.
@@ -55,7 +56,7 @@ Qed.
 
 Section DeepComputation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Definition computational_branch_inputs Γ ci md id p k ctors brs : Type :=
   All2i (fun i cd br =>
@@ -255,7 +256,7 @@ Proof.
       - eapply C.dn_red_type; [exact sortedProduct|apply C.dn_red_refl|apply C.dn_whnf_prod|].
         apply cumul_Refl. exact sortedProduct.
       - eapply C.dn_type_prod; [exact sortedProduct|apply normal_sort_eqb_refl|exact cert3|exact cert4]. }
-    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hApp Γ Tf _
+    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ Tf _
       (chain_cons (existT _ (Sort.sort_of_product sA sB) c)
         (chain_nil Σ Γ (tProd na sA sB A B))) _ _ _ _ cert6 product) as agrees.
     eapply dn_neutral_app; try eassumption.
@@ -270,7 +271,7 @@ Proof.
     assert (storedToInferred : cumulSpec0 typing Σ Γ Conv
       (tInd p.(proj_ind) u params) Tc (tSort sr)).
     { apply cumul_Sym. exact c1. }
-    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hApp Γ _ _
+    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ _ _
       (chain_cons (existT _ sr storedToInferred) (chain_nil Σ Γ Tc))
       _ _ _ _ cert2 cert6) as agrees.
     pose proof (IHcert4 nTc IHcert6) as scrutinee.
@@ -354,7 +355,7 @@ Proof.
       - eapply C.dn_red_type; [exact canonicalProduct|apply C.dn_red_refl|apply C.dn_whnf_prod|].
         apply cumul_Refl. exact canonicalProduct.
       - eapply C.dn_type_prod; [exact canonicalProduct|apply normal_sort_eqb_refl|exact cert1|exact cert2]. }
-    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hApp Γ T _
+    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ T _
       (typing_unique wfΣ Γ h _ _ t t0) _ _ _ _ cert5 productCache) as agrees.
     eapply dn_spine_cons; try eassumption.
     + exact (computational_lift_relevance (prod_binder_judgement sortedProduct)).

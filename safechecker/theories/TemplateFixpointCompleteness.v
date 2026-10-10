@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of recursive definition reconstruction *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -20,13 +21,13 @@ Local Open Scope type_scope.
 Section Completeness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
-Local Abbreviation search := (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+Local Abbreviation search := (infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
   normalize conversion_budget head_fuel guards).
-Local Abbreviation uniform := (uniform_reconstruction wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guards).
+Local Abbreviation uniform := (uniform_reconstruction wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards).
 
 Definition recursive_type_agreement Γ (d d' : def sort term) : Type :=
   (d.(dname) = d'.(dname)) * ((d.(rarg) = d'.(rarg)) *
@@ -120,7 +121,7 @@ Lemma recovered_recursive_body Γ Ξ raw d
     {inferred & (search fuel (Γ' ,,, Ξ') hwΞ' raw = Some inferred) *
       ((forall expected : ∥ typing Σ (Γ' ,,, Ξ')
           (lift0 #|Ξ'| d'.(dtype)) (tSort d'.(dsort)) ∥,
-        {certificate & check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+        {certificate & check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
           normalize conversion_budget head_fuel
           expected (existT _ inferred.π2.π1 (map_squash fst inferred.π2.π2))
           = Some certificate}) *
@@ -155,7 +156,7 @@ Proof.
     exact (sq (reconstructed_subject_retype wfΣ compared0 sourceAtExpected)). }
   exists inferred. split; [exact found|]. split.
   { intro expected.
-    exact (answers (check_metadata_inferred_complete wfΣ hInj hNorm hApp normalize
+    exact (answers (check_metadata_inferred_complete wfΣ hInj hNorm hComparison normalize
       conversion_budget head_fuel reads expected inferred.π2.π1
       (map_squash fst inferred.π2.π2)
       (map_squash (fun h => (cumul_typing wfΣ _ Conv _ _ _ h).2) retyped))). }
@@ -175,7 +176,7 @@ Theorem recover_recursive_bodies_complete Γ Ξ raws ds
     (readTypes : ∥ All2 definition_type_readback raws ds' ∥)
     (typed : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ') ds' ∥)
     (compared : All2 (recursive_type_agreement Γ') ds ds'),
-    {result & (recover_definition_bodies (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    {result & (recover_definition_bodies (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
         conversion_budget head_fuel
         (search fuel) Γ' hwΓ' Ξ' hwΞ' raws ds' readTypes typed = Some result) *
       All2 (recursive_definition_agreement Γ' Ξ) ds result.π1}).

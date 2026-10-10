@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Evaluator termination from certified normalization
 
     Structural translation of certified derivations supplies the computational
@@ -34,11 +35,11 @@ Defined.
 
 Section CertifiedFuel.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Local Definition type_bridge : CertifiedTypeComputation Σ :=
-  certified_type_computation wfΣ hNorm hInj hApp.
+  certified_type_computation wfΣ hNorm hInj hComparison.
 
 Theorem certified_whnf_typed_fuel Γ t A (cert : C.whnf Σ Γ t) :
   typing Σ Γ t A -> query_fuel_bound wfΣ guards (task_head Γ t).
@@ -76,14 +77,14 @@ End CertifiedFuel.
 (** Certified normalization supplies fuel bounds; the evaluator computes the forms. *)
 Theorem normalization_termination_from_deep_normalization
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
-    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ)
+    (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) : normalization_termination (sq wfΣ) guards.
 Proof.
   intros Γ t A s typed sorted.
   destruct (@C.deep_type_normalization_in cf Σ hNorm Γ t A s typed sorted)
     as [nA [n cert]].
   exact (computational_normal_typed_fuel wfΣ hInj guards _ _ _ _ _ _
-    (certified_normal_computation wfΣ hNorm hInj hApp _ _ _ _ _ _ cert)
+    (certified_normal_computation wfΣ hNorm hInj hComparison _ _ _ _ _ _ cert)
     typed sorted).
 Defined.
 
@@ -98,7 +99,7 @@ Defined.
 Definition normalization_from_deep_normalization
     {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
     (hNorm : ∥ C.DeepNormalizationIn Σ ∥) (hInj : ∥ Property1 Σ ∥)
-    (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+    (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}) :
     normalization_function (Σ := Σ).
 Proof.
@@ -106,7 +107,7 @@ Proof.
   intros Γ t A s ht hA.
   (* the four assumptions are opened here, inside a proposition: the search
      for a fuel is what computes, and this only says it is defined *)
-  destruct wfΣ as [w]. destruct hNorm as [n]. destruct hInj as [i]. destruct hApp as [a].
+  destruct wfΣ as [w]. destruct hNorm as [n]. destruct hInj as [i]. destruct hComparison as [a].
   exact (defined_of_termination (sq w) guards
     (normalization_termination_from_deep_normalization w n i a guards)
     Γ t A s ht hA).

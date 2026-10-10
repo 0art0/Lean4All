@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Executable Template annotation recovery and checked PCUIC metadata *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UniversesDec uGraph.
@@ -399,7 +400,7 @@ Section Checking.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 
 Definition checked_term (Γ : context) (raw : Ast.term) (A : term) : Type :=
@@ -445,7 +446,7 @@ Proof.
        computing. *)
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid]; [|exact None].
     pose proof (hIA := align_type_sort hI' hs equal).
-    destruct (isconv_term_view wfΣ hInj hNorm hApp conversion_budget normalize
+    destruct (isconv_term_view wfΣ hInj hNorm hComparison conversion_budget normalize
       hIA expected (sort_of_sort expected)) as [conv|error no]; [|exact None].
     refine (Some (existT _ t _)).
     destruct hpf as [hpf]. destruct conv as [conv]. destruct expected as [expected'].
@@ -592,7 +593,7 @@ Section ArgumentSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -618,7 +619,7 @@ Proof.
   - destruct fuel as [|fuel]; [exact None|]. destruct raw as [|arg raw]; [exact None|].
     destruct (infer Γ hwΓ arg) as [inferred|]; [|exact None].
     pose proof (hA := telescope_head_univ wfΣ hwΔ).
-    destruct (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel hA inferred)
+    destruct (check_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel hA inferred)
       as [[a hpa]|]; [|exact None].
     destruct (walk_arguments fuel Γ hwΓ (subst_telescope [a] 0 Δ)
       (telescope_argument_context_sq wfΣ hwΔ (map_squash fst hpa)) raw)
@@ -633,7 +634,7 @@ Section ApplicationSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -649,7 +650,7 @@ Proof.
     destruct (infer Γ hwΓ arg) as [inferred|]; [|exact None].
     assert (hA : ∥ typing Σ Γ A (tSort sA) ∥).
     { destruct hprod as [[[[hf hA] hB] read_f]]. exact (sq (unlift_TypUniv hA)). }
-    destruct (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    destruct (check_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       hA inferred) as [[a hpa]|]; [|exact None].
     assert (happ : ∥ typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B) *
       template_adaptation (Ast.mkApps rawf [arg])
@@ -670,7 +671,7 @@ Section GlobalHeadSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -689,7 +690,7 @@ Proof.
   assert (hwΔ' : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ)) ∥).
   { sq. rw List.rev_involutive.
     exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΔ hd hu).1. }
-  destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
+  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel infer
     #|Δ| (Γ ,,, Δ) hwΔ (List.rev Δ) hwΔ' (List.map trans args))
     as [[args' hpf]|]; [|exact None].
   destruct (Classes.eq_dec args' args) as [same|different]; [|exact None].
@@ -725,7 +726,7 @@ Proof.
   assert (hwΔ' : ∥ wf_local Σ ((Γ ,,, Δ) ,,, List.rev (List.rev Δ)) ∥).
   { sq. rw List.rev_involutive.
     exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΔ hd hu). }
-  destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
+  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel infer
     #|Δ| (Γ ,,, Δ) hwΔ (List.rev Δ) hwΔ' (List.map trans args))
     as [[args' hpf]|]; [|exact None].
   destruct (Classes.eq_dec args' args) as [same|different]; [|exact None].
@@ -757,7 +758,7 @@ Proof.
     assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
     { sq. rw List.rev_involutive.
       exact (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ hd hu).1. }
-    destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
+    destruct (walk_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel infer
       #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args hpf]|]; [|exact None].
     refine (Some (existT _ (tInd ind inst args)
       (existT _ (tSort id.(ind_sort)@[inst]) _))).
@@ -772,7 +773,7 @@ Proof.
     assert (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev (List.rev Δ)) ∥).
     { sq. rw List.rev_involutive.
       exact (conv_boundary_cstr_telescope (wfΣ := wfΣ) hwΓ hd hu). }
-    destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
+    destruct (walk_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel infer
       #|Δ| Γ hwΓ (List.rev Δ) hwΔ rawargs) as [[args hpf]|]; [|exact None].
     refine (Some (existT _ (tConstruct ind k inst args)
       (existT _ (cstr_node_type ind md cd inst args) _))).
@@ -793,7 +794,7 @@ Proof.
     as [[t [A hpf]]|].
   - refine (Some (existT _ t (existT _ A _))). now rw -same.
   - destruct (infer Γ hwΓ rawf) as [head|]; [|exact None].
-    destruct (apply_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
+    destruct (apply_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel infer
       Γ hwΓ rawf head (arg :: rawargs)) as [[t [A hpf]]|]; [|exact None].
     refine (Some (existT _ t (existT _ A _))). now rw -same.
 Defined.
@@ -803,7 +804,7 @@ Section MetadataChecking.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 
 Definition metadata_result Γ t := { A : term & ∥ typing Σ Γ t A ∥ }.
@@ -813,7 +814,7 @@ Definition check_metadata_inferred {Γ t A s} (expected : ∥ typing Σ Γ A (tS
     (inferred : metadata_result Γ t) : option (∥ typing Σ Γ t A ∥).
 Proof.
   destruct inferred as [I ht].
-  destruct (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel expected
+  destruct (check_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel expected
     (existT _ t (existT _ I (map_squash (fun h => (h, adapt_refl _)) ht))))
     as [[t' hpf]|]; [|exact None].
   destruct (Classes.eq_dec t' t) as [same|different]; [|exact None].
@@ -976,7 +977,7 @@ Qed.
 Section KnownArguments.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
@@ -1010,7 +1011,7 @@ Proof.
   - destruct fuel as [|fuel]; [exact None|]. destruct args as [|arg args]; [exact None|].
     destruct (split_argument_certificates Γ arg args certificates) as [inferred rest].
     pose proof (hA := telescope_head_univ wfΣ hwΔ).
-    destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       hA inferred) as [ha|]; [|exact None].
     destruct (check_argument_certificates fuel Γ hwΓ (subst_telescope [arg] 0 Δ)
       (telescope_argument_context_sq wfΣ hwΔ ha) args rest) as [tail|]; [|exact None].
@@ -1048,7 +1049,7 @@ Defined.
 Section PredicateCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
@@ -1076,7 +1077,7 @@ Proof.
   { rw List.rev_involutive. destruct hwΔ as [hwΔ0].
     exact (map_squash (fun w =>
       (conv_boundary_ind_telescope (wfΣ := w) hwΔ0 declared instance).1) wfΣ). }
-  destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     #|tel| (Γ ,,, Δ) hwΔ (List.rev tel) hwTel
     (map (lift0 #|Δ|) params ++ to_extended_list indices) certificates)
     as [arguments|]; [|exact None].
@@ -1096,7 +1097,7 @@ End PredicateCertificates.
 Section BranchCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat).
 
@@ -1160,7 +1161,7 @@ Proof.
   { rw List.rev_involutive. destruct hwBranch as [hwBranch0].
     exact (map_squash (fun w =>
       conv_boundary_cstr_telescope (wfΣ := w) hwBranch0 declared instance) wfΣ). }
-  destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     #|tel| (Γ ,,, Δ) hwBranch (List.rev tel) hwTel
     (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args)) known)
     as [arguments|]; [|exact None].
@@ -1171,7 +1172,7 @@ Proof.
       (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))) ∥).
   { exact (sq2 (fun w args => type_Construct Σ (Γ ,,, Δ) ind i p.(puinst) _ md id cd
       w declared instance args) hwBranch arguments). }
-  destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     conclusion (existT _ _ typed_constructor)) as [checked_constructor|]; [|exact None].
   pose (predctx := case_predicate_context ind md id p).
   pose (ptel := lift_context nargs 0 predctx).
@@ -1186,7 +1187,7 @@ Proof.
     exists (cstr_node_type ind md cd p.(puinst)
       (map (lift0 nargs) p.(pparams) ++ to_extended_list cd.(cstr_args))).
     exact typed_constructor. }
-  destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     #|ptel| (Γ ,,, Δ) hwBranch (List.rev ptel) hwPredicate
     (indices ++ [constructor]) known_spine) as [spine|]; [|exact None].
   refine (Some _).
@@ -1230,7 +1231,7 @@ Definition metadata_branch_type_checker {cf : checker_flags} {Σ : global_env_ex
 Definition declared_branch_type_checker {cf : checker_flags} {Σ : global_env_ext}
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-    (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+    (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
     (normalize : normalization_function (Σ := Σ))
     (conversion_budget head_fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) ind md id p
     (parameters : ∥ ctx_inst (typing Σ) Γ p.(pparams)
@@ -1246,7 +1247,7 @@ Proof.
   injection same as -> -> ->.
   assert (declared : declared_constructor Σ (ind, i) md id cd).
   { apply declared_constructor_from_gen. now apply lookup_constructor_declared_gen. }
-  exact (certify_case_branch_type wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  exact (certify_case_branch_type wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     Γ hwΓ ind md id p parameters instance returns i cd declared br cached hwBranch).
 Defined.
 
@@ -1306,16 +1307,16 @@ Section MetadataFamilies.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation sorted_at :=
   (sort_metadata_at wfΣ hInj normalize head_fuel validate).
 Local Abbreviation context_check :=
-  (validate_context wfΣ hInj hNorm hApp normalize conversion_budget head_fuel validate).
+  (validate_context wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel validate).
 Local Abbreviation checked :=
-  (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel).
+  (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel).
 
 Fixpoint validate_definitions Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
     (hwΞ : ∥ wf_local Σ (Γ ,,, Ξ) ∥) ds {struct ds} :
@@ -1382,13 +1383,13 @@ Section KernelMetadataSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 (** The kernel's guard predicate is abstract. A checker must receive a decision
     procedure for that predicate, as it receives a certified normalizer. *)
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
-Local Abbreviation C := (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel).
+Local Abbreviation C := (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel).
 
 Fixpoint validate_annotations (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) t
     {struct fuel} : option (metadata_result (Σ := Σ) Γ t).
@@ -1396,8 +1397,8 @@ Proof.
   destruct fuel as [|fuel]; [exact None|].
   pose (V := validate_annotations fuel).
   pose (Sorted := sort_metadata_at wfΣ hInj normalize head_fuel V).
-  pose (W := validate_context wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V).
-  pose (Args := validate_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V).
+  pose (W := validate_context wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel V).
+  pose (Args := validate_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel V).
   refine (match t as t0 return option (metadata_result (Σ := Σ) Γ t0) with
   | tRel n => _
   | tSort s => _
@@ -1503,7 +1504,7 @@ Proof.
     destruct (V Γ hwΓ c) as [inferred|]; [|exact None].
     destruct (C hInd inferred) as [hc|]; [|exact None].
     destruct (decide_reflected (wf_branchesP id brs)) as [wfBrs|invalid]; [|exact None].
-    destruct (validate_branches wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V
+    destruct (validate_branches wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel V
       Γ hwΓ ci p p.(psort) md id (case_motive predctx p) 0 id.(ind_ctors) brs) as [typedBrs|]; [|exact None].
     refine (Some (existT _ (case_type predctx p p.(pindices) c) _)).
     destruct wfΣ as [wfΣ']. destruct hwΓ as [hwΓ0]. destruct hret as [hret0].
@@ -1553,7 +1554,7 @@ Proof.
       [exact hd|exact hu|exact hc|exact length|exact typedPars|exact hT'|].
     now apply normal_sort_eqb_spec.
   - destruct (W Γ hwΓ (fix_context ds)) as [hwΞ|]; [|exact None].
-    destruct (validate_definitions wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V
+    destruct (validate_definitions wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel V
       Γ hwΓ (fix_context ds) hwΞ ds) as [hdefs|]; [|exact None].
     destruct (guard_decision Fix Γ ds) as [guarded|invalid]; [|exact None].
     refine (from_some (nth_error ds n) _). intros d lookup.
@@ -1561,7 +1562,7 @@ Proof.
     refine (Some (existT _ d.(dtype) _)). sq. destruct hdefs as [types bodies].
     now eapply type_Fix.
   - destruct (W Γ hwΓ (fix_context ds)) as [hwΞ|]; [|exact None].
-    destruct (validate_definitions wfΣ hInj hNorm hApp normalize conversion_budget head_fuel V
+    destruct (validate_definitions wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel V
       Γ hwΓ (fix_context ds) hwΞ ds) as [hdefs|]; [|exact None].
     destruct (guard_decision CoFix Γ ds) as [guarded|invalid]; [|exact None].
     refine (from_some (nth_error ds n) _). intros d lookup.
@@ -1575,7 +1576,7 @@ Section ProjectionSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
@@ -1611,7 +1612,7 @@ Proof.
   { sq. destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [headSort headTyped].
     exact (typed_inductive_arguments wfΣ (proj1 (proj1 hd)) headTyped). }
   destruct (argument_certificates wfΣ hargs) as [certificates|]; [|exact None].
-  destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     #|P| Γ hwΓ (List.rev P) hwP args certificates) as [typedPars|]; [|exact None].
   refine (Some (existT _ (tProj p u args pd.(proj_sort)@[u] c)
     (existT _ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) _))).
@@ -1626,14 +1627,14 @@ Section CompoundSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (infer : forall Γ, ∥ wf_local Σ Γ ∥ -> forall raw,
   option (inferred_term (Σ := Σ) Γ raw)).
 Context (validate : forall Γ, ∥ wf_local Σ Γ ∥ -> forall t,
   option (metadata_result (Σ := Σ) Γ t)).
 Local Abbreviation contexts :=
-  (validate_context wfΣ hInj hNorm hApp normalize conversion_budget head_fuel validate).
+  (validate_context wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel validate).
 
 Definition certify_adaptation Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw t
     (readback : template_adaptation raw (trans t)) :
@@ -1706,7 +1707,7 @@ Proof.
         c br cached) context_rule).
     destruct (sort_branches i cd br cached hwΔ) as [hT|]; [|exact None].
     destruct (infer (Γ ,,, cbty.1) hwΔ raw.(Ast.bbody)) as [[body [A hpf]]|]; [|exact None].
-    destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       hT (existT _ A (map_squash fst hpf))) as [hb|]; [|exact None].
     destruct (recover_typed_branches Γ hwΓ ci md id p ptm (S i) cds raws rest_rules sort_branches)
       as [[brs tail]|]; [|exact None].
@@ -1745,7 +1746,7 @@ Proof.
   pose (partel := subst_instance rawp.(Ast.puinst) md.(ind_params)).
   assert (hwPars : ∥ wf_local Σ (Γ ,,, List.rev (List.rev partel)) ∥).
   { sq. rw List.rev_involutive. exact (inductive_parameters_wf wfΣ hwΓ hd hu). }
-  destruct (walk_arguments wfΣ hInj hNorm hApp normalize conversion_budget head_fuel infer
+  destruct (walk_arguments wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel infer
     #|partel| Γ hwΓ (List.rev partel) hwPars rawp.(Ast.pparams))
     as [[params hparams]|]; [|exact None].
   pose proof (typedParams := map_squash fst hparams).
@@ -1754,7 +1755,7 @@ Proof.
   destruct (Classes.eq_dec rawp.(Ast.pcontext) (map decl_name cache)) as [names|invalid]; [|exact None].
   destruct (context_names_dec cache (ind_predicate_context ci.(ci_ind) md id)) as [cached|invalid]; [|exact None].
   pose (Δ := case_predicate_context_gen ci.(ci_ind) md id params rawp.(Ast.puinst) (map decl_name cache)).
-  destruct (certify_predicate_context wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (certify_predicate_context wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     Γ hwΓ ci.(ci_ind) md id rawp.(Ast.puinst) params cache hd hu typedParams cached)
     as [hwΔ|]; [|exact None].
   destruct (infer (Γ ,,, Δ) hwΔ rawp.(Ast.preturn)) as [inferredret|]; [|exact None].
@@ -1773,14 +1774,14 @@ Proof.
   destruct (argument_certificates wfΣ typedParams) as [params_cert|]; [|exact None].
   pose (certificates := All_app_inv (metadata_result (Σ := Σ) Γ) params
     (List.skipn ci.(ci_npar) args) params_cert (All_skipn headarguments)).
-  destruct (check_argument_certificates wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_argument_certificates wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     #|tel| Γ hwΓ (List.rev tel) hwTel (p.(pparams) ++ p.(pindices)) certificates)
     as [typedArgs|]; [|exact None].
   assert (hInd : ∥ typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
     (tSort id.(ind_sort)@[p.(puinst)]) ∥).
   { sq. eapply type_Ind; [exact hwΓ|exact hd|exact
       (recovery_case_instance ci p p.(psort) md id p.(pindices) shape)|exact typedArgs]. }
-  destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     hInd (existT _ I (map_squash fst hpf))) as [checkedc|]; [|exact None].
   pose (predctx := case_predicate_context ci.(ci_ind) md id p).
   assert (context_certs : ∥ All (constructor_context_certificate (Σ := Σ) Γ
@@ -1788,7 +1789,7 @@ Proof.
   { sq. exact (recovered_constructor_context_certificates wfΣ (p := p) hwΓ hd hu typedParams). }
   destruct (recover_typed_branches Γ hwΓ ci md id p (case_motive predctx p) 0
     id.(ind_ctors) rawbrs (distribute_squash id.(ind_ctors) context_certs)
-    (declared_branch_type_checker wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    (declared_branch_type_checker wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       Γ hwΓ ci.(ci_ind) md id p typedParams hu hret))
     as [[brs hbrs]|]; [|exact None].
   destruct (decide_reflected (wf_branchesP id brs)) as [wfBrs|invalid]; [|exact None].
@@ -1870,7 +1871,7 @@ Proof.
     { sq. exact (recursive_lifted_type wfΣ hwΞ typedHead). }
     destruct (infer (Γ ,,, Ξ) hwΞ raw.(TemplateBasicAst.dbody))
       as [[body [A hpb]]|]; [|exact None].
-    destruct (check_metadata_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    destruct (check_metadata_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       hA (existT _ A (map_squash fst hpb))) as [hb|]; [|exact None].
     destruct (recover_definition_bodies Γ hwΓ Ξ hwΞ raws ds tailtypes typedTail)
       as [[out hout]|]; [|exact None].
@@ -1930,12 +1931,12 @@ Section TemplateSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
 Local Abbreviation E := (expose_sort wfΣ hInj normalize head_fuel).
-Local Abbreviation C := (check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel).
+Local Abbreviation C := (check_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel).
 
 Fixpoint infer_template (fuel : nat) Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw {struct fuel} :
     option (inferred_term (Σ := Σ) Γ raw).
@@ -2008,25 +2009,25 @@ Proof.
     destruct hpbody as [[hbody readbody]]. destruct hB as [hB0]. apply sq. split.
     + pose proof (hdecl := recovered_definition hA rel hb). now eapply type_LetIn.
     + now apply adapt_let.
-  - exact (infer_application wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I Γ hwΓ rawf rawargs).
+  - exact (infer_application wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I Γ hwΓ rawf rawargs).
   - refine (from_some (lookup_constant Σ c) _). intros decl lookup.
     assert (hd : declared_constant Σ c decl).
     { apply declared_constant_from_gen. now apply lookup_constant_declared_gen. }
     destruct (instance_dec (Σ := Σ) decl.(cst_universes) u) as [hu|invalid]; [|exact None].
     refine (Some (existT _ (tConst c u) (existT _ decl.(cst_type)@[u] _))).
     sq. split; [now eapply type_Const|apply adapt_refl].
-  - destruct (infer_saturated_application wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  - destruct (infer_saturated_application wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       I Γ hwΓ (Ast.tInd ind u) []) as [saturated|].
     + exact (Some saturated).
-    + exact (infer_inductive_head wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I Γ hwΓ ind u).
-  - destruct (infer_saturated_application wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+    + exact (infer_inductive_head wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I Γ hwΓ ind u).
+  - destruct (infer_saturated_application wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
       I Γ hwΓ (Ast.tConstruct ind k u) []) as [saturated|].
     + exact (Some saturated).
-    + exact (infer_constructor_head wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I Γ hwΓ ind k u).
-  - exact (infer_case wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I Γ hwΓ ci p c brs).
-  - exact (infer_projection wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I Γ hwΓ p rawc).
-  - exact (infer_recursive wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I guard_decision Γ hwΓ Fix ds n).
-  - exact (infer_recursive wfΣ hInj hNorm hApp normalize conversion_budget head_fuel I guard_decision Γ hwΓ CoFix ds n).
+    + exact (infer_constructor_head wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I Γ hwΓ ind k u).
+  - exact (infer_case wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I Γ hwΓ ci p c brs).
+  - exact (infer_projection wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I Γ hwΓ p rawc).
+  - exact (infer_recursive wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I guard_decision Γ hwΓ Fix ds n).
+  - exact (infer_recursive wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel I guard_decision Γ hwΓ CoFix ds n).
 Defined.
 End TemplateSearch.
 
@@ -2034,7 +2035,7 @@ Section SearchInterface.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (normalize : normalization_function (Σ := Σ)) (conversion_budget head_fuel : nat).
 Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 
@@ -2043,8 +2044,8 @@ Context (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard ki
 Definition check_template fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) raw {A s}
     (expected : ∥ typing Σ Γ A (tSort s) ∥) :
     option (checked_term (Σ := Σ) Γ raw A) :=
-  match infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guard_decision fuel Γ hwΓ raw with
-  | Some inferred => check_inferred wfΣ hInj hNorm hApp normalize conversion_budget head_fuel expected inferred
+  match infer_template wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guard_decision fuel Γ hwΓ raw with
+  | Some inferred => check_inferred wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel expected inferred
   | None => None
   end.
 
@@ -2052,7 +2053,7 @@ Definition inferred_annotations {Γ raw} (result : inferred_term (Σ := Σ) Γ r
 Definition inferred_annotations_type {Γ raw} (result : inferred_term (Σ := Σ) Γ raw) : term := result.π2.π1.
 
 Theorem inference_search_sound fuel Γ (hwΓ : ∥ wf_local Σ Γ ∥) raw result :
-    infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guard_decision fuel Γ hwΓ raw = Some result ->
+    infer_template wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guard_decision fuel Γ hwΓ raw = Some result ->
     ∥ typing Σ Γ (inferred_annotations result) (inferred_annotations_type result) *
     template_adaptation raw (trans (inferred_annotations result)) ∥.
 Proof. intros _. exact result.π2.π2. Qed.

@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Bidirectional annotation recovery
 
     These are elaboration judgments on unannotated Template syntax. Inference
@@ -74,7 +75,7 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
 Section Bidirectional.
 Context {cf : checker_flags} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hInj : Property1 Σ).
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Context (normalize : normalization_function (Σ := Σ)) (conversion_budget : nat).
 
 (** Structural case constraints carry no typing evidence. *)
@@ -247,7 +248,7 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
     (hinferred : typing Σ Γ inferred (tSort s))
     (hexpected : typing Σ Γ expected (tSort s)) :
     annotation_derivation (ej_infer Γ rawt t inferred) ->
-    conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+    conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       conversion_budget normalize (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)) = true ->
     annotation_derivation (ej_check Γ rawt t expected)
@@ -322,7 +323,7 @@ Defined.
 Lemma recovered_product_codom {Γ na sA sB A B U}
     (ht : typing Σ Γ (tProd na sA sB A B) U) :
   typing Σ (Γ ,, vass na sA A) B (tSort sB).
-Proof using Type. clear wfΣ hInj hNorm hApp normalize conversion_budget. depind ht; eauto. Qed.
+Proof using Type. clear wfΣ hInj hNorm hComparison normalize conversion_budget. depind ht; eauto. Qed.
 
 (** Recovery is PROPOSITIONAL: a derivation's conversion steps are the
     decision procedure's answers, which justify a squashed conversion, so what
@@ -425,7 +426,7 @@ Proof.
     destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj w hA) as [hi hc].
     eapply type_Cumul; [exact ht|exact hi|exact hc].
   - intro hw. pose proof (ih := IHh hw).
-    pose proof (hc := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+    pose proof (hc := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       conversion_budget normalize (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)).1 e).
     sq. eapply type_Cumul; [exact ih|exact hexpected|exact hc].

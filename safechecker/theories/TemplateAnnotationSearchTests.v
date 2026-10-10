@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -18,14 +19,14 @@ Definition annotated_search_identity :=
 Section ExecutableSearch.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   (budget : nat)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hw : ∥ wf_local Σ search_context ∥).
 Local Abbreviation normalize :=
-  (normalization_from_deep_normalization (sq wfΣ) (sq hNorm) (sq hInj) (sq hApp) guards).
+  (normalization_from_deep_normalization (sq wfΣ) (sq hNorm) (sq hInj) (sq hComparison) guards).
 Local Abbreviation search :=
-  (infer_template_annotations wfΣ hInj hNorm hApp budget 1 guards).
+  (infer_template_annotations wfΣ hInj hNorm hComparison budget 1 guards).
 
 (** Visible heads and reflexive checks evaluate through the concrete search
     interface without requesting a normalization bound or invoking guards. *)
@@ -42,7 +43,7 @@ Example search_identity_annotations :
 Proof. reflexivity. Qed.
 
 Example validate_inferred_identity :
-  match validate_annotations (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize budget 1 guards
+  match validate_annotations (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize budget 1 guards
     3 search_context hw annotated_search_identity with
   | Some result => result.π1 = tProd search_name Sort.type0 Sort.type0 (tRel 0) (tRel 1)
   | None => False end.

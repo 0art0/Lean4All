@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From Equations.Prop Require Import DepElim.
 (** * Recursive fuel for structural normalization tasks
 
@@ -564,7 +565,7 @@ Section NeutralTermFuel.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** The type certificate already records its head. Only the term's head
     and neutral queries contribute recursive fuel at this boundary. *)
@@ -603,7 +604,7 @@ Proof.
     rw headLater.
     destruct head as [v reduction normal cache]. cbn in endpoint |- *.
     subst v.
-    pose proof (normalize_term_head_neutral_typed_success wfΣ guards hNorm hInj hApp
+    pose proof (normalize_term_head_neutral_typed_success wfΣ guards hNorm hInj hComparison
       (run_normalization (sq wfΣ) guards fuel) Γ u A' nA s typeNormal normal result
       neutral typed sorted nonproduct nonrecord neutralLater) as complete.
     destruct (normalize_term_head (sq wfΣ) guards (run_normalization (sq wfΣ) guards fuel)

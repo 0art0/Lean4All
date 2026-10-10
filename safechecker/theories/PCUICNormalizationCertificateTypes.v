@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Inferred types in certified normalization *)
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
@@ -171,7 +172,7 @@ Proof.
     annotated inferred productCache cache).
 Qed.
 
-Context (hApp : CertifiedNeutralAppComparison Σ).
+Context (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** The cache for the inferred head type passes the comparison with the
     normalized product stored on an application or spine step. *)
@@ -203,7 +204,7 @@ Proof.
   destruct (certified_type_normalization wfΣ hNorm Γ T _
     (inferred_product_type_sorting _ _ _ _ _ _ _ _ inferred annotated)) as [nT cache].
   exists nT. split; [exact cache|].
-  exact (certified_type_chain_agreement wfΣ hNorm hInj hApp Γ T _
+  exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ T _
     (typing_unique wfΣ Γ h _ _ inferred annotated) _ _ _ _ cache productCache).
 Defined.
 

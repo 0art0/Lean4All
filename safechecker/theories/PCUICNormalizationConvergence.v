@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Measures for the certified-to-computational normalization bridge *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -62,7 +63,7 @@ Proof. pose proof (nf_size_pos nT). cbn [nf_size]. lia. Qed.
 Section CacheMeasures.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hInj : Property1 Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** This is a decrease for the fresh certified cache itself, rather than an
     assumption about which certificate the normalization oracle chooses. *)
@@ -75,7 +76,7 @@ Lemma certified_application_cache_decreases Γ f T na sa sb A B nf nA nB narg
     (nf_size nT < nf_size (nfApp na.(binder_relevance) sa sb nf nA nB narg)))%type}.
 Proof.
   intros inferred annotated.
-  destruct (certified_inferred_product_cache wfΣ hNorm hInj hApp
+  destruct (certified_inferred_product_cache wfΣ hNorm hInj hComparison
     Γ f T na sa sb A B nA nB domain codomain inferred annotated) as [nT [cache agrees]].
   exists nT. split; [exact cache|].
   exact (application_inferred_cache_smaller _ _ _ _ _ _ _ _ _ agrees).

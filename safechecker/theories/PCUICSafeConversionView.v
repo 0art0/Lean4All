@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Conversion by a view and shallow reduction
 
     Reflexivity and SProp proof irrelevance conclude immediately. Otherwise
@@ -186,7 +187,7 @@ Proof.
 Defined.
 
 Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 (** Retain the caller's translated terms in error reports after head reduction. *)
 Definition original_error t u (e : conversion_error) : conversion_error :=
@@ -203,7 +204,7 @@ Proof.
   - exact (ConvSuccess (reflexivity_conversion ht same)).
   - apply ConvSuccess. sq. apply cumul_PI; assumption.
   - destruct budget as [|budget].
-    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
     + pose proof (hstep := shallow_step_sound step ht).
       destruct (isconv_view_at budget normalize _ _ _ _ _
         (map_squash fst hstep) hu hAs) as [yes|e no].
@@ -216,7 +217,7 @@ Proof.
           | |exact conv].
         now apply cumul_Sym.
   - destruct budget as [|budget].
-    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
     + pose proof (hstep := shallow_step_sound step hu).
       destruct (isconv_view_at budget normalize _ _ _ _ _
         ht (map_squash fst hstep) hAs) as [yes|e no].
@@ -230,8 +231,8 @@ Proof.
           |exact conv|exact hstep.2].
   - subst t u. destruct (check_sort_conversion ht hu) as [hc|].
     + exact (ConvSuccess hc).
-    + exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
-  - exact (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+  - exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
 Defined.
 
 (** Check reflexivity even before asking typing validity for the type's sort. *)
@@ -339,10 +340,10 @@ Theorem isconv_term_view_agrees budget normalize {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
   conversion_answer (isconv_term_view budget normalize ht hu hAs) =
-  conversion_answer (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs).
+  conversion_answer (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
 Proof.
   destruct (isconv_term_view budget normalize ht hu hAs) as [yes|e no];
-    destruct (isconv_term wfΣ hInj hNorm hApp normalize ht hu hAs) as [yes'|e' no']; cbn.
+    destruct (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs) as [yes'|e' no']; cbn.
   - reflexivity.
   - exfalso. exact (no' yes).
   - exfalso. exact (no yes').

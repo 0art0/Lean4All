@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From MetaRocq.Utils Require Import utils.
 From Equations Require Import Equations.
 From MetaRocq.Common Require Import config Universes BasicAst.
@@ -57,39 +58,39 @@ Section FastBranches.
 Context {cf : checker_flags} {Σ : global_env_ext}
   (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
   (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥).
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 (** An arbitrary backend stays unevaluated in these tests. *)
 Context (normalize : normalization_function (Σ := Σ)).
 Context {Γ : context} {A : term}.
 
 Example identical_redex_skips_normalization {s}
     (ht hu : ∥ typing Σ Γ view_beta A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hApp 0 normalize ht hu hAs) = true.
+  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison 0 normalize ht hu hAs) = true.
 Proof. apply isconv_term_view_reflexive. Qed.
 
 Example sprop_proofs_skip_normalization {t u}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort sSProp) ∥) :
-  conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 0 normalize ht hu hAs) = true.
+  conversion_answer (isconv_view_at wfΣ hInj hNorm hComparison 0 normalize ht hu hAs) = true.
 Proof. apply isconv_view_at_proof. Qed.
 
 Example beta_left_skips_normalization
     (ht : ∥ typing Σ Γ view_beta A ∥) (hu : ∥ typing Σ Γ (tRel 0) A ∥)
     (hAs : ∥ typing Σ Γ A (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 1 normalize ht hu hAs) = true.
+  conversion_answer (isconv_view_at wfΣ hInj hNorm hComparison 1 normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 
 Example beta_right_skips_normalization
     (ht : ∥ typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) (tRel 0) A ∥)
     (hu : ∥ typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) view_beta A ∥)
     (hAs : ∥ typing Σ (vass view_name Sort.type1 (tSort Sort.type0) :: Γ) A (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 1 normalize ht hu hAs) = true.
+  conversion_answer (isconv_view_at wfΣ hInj hNorm hComparison 1 normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 
 Example zeta_left_skips_normalization
     (ht : ∥ typing Σ Γ view_zeta A ∥) (hu : ∥ typing Σ Γ (tRel 0) A ∥)
     (hAs : ∥ typing Σ Γ A (tSort Sort.type1) ∥) :
-  conversion_answer (isconv_view_at wfΣ hInj hNorm hApp 1 normalize ht hu hAs) = true.
+  conversion_answer (isconv_view_at wfΣ hInj hNorm hComparison 1 normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 End FastBranches.
 

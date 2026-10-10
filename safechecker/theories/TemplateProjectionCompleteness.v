@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of projection annotation recovery *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -20,12 +21,12 @@ Local Open Scope type_scope.
 Section ProjectionCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
 Local Abbreviation uniform :=
-  (uniform_reconstruction wfΣ hInj hNorm hApp normalize conversion_budget head_fuel guards).
+  (uniform_reconstruction wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel guards).
 
 (** Records with projections have no indices: their saturated inductive
     telescope consists precisely of their parameters. *)
@@ -131,7 +132,7 @@ Proof.
     rw (projection_parameter_telescope declared u') in walk. exact (sq walk). }
   match goal with
   | |- context [check_argument_certificates _ _ _ _ _ _ _ _ _ _ ?telescope ?hwTel _ ?known] =>
-    destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hApp normalize
+    destruct (answers (check_argument_certificates_complete wfΣ hInj hNorm hComparison normalize
       conversion_budget head_fuel reads Γ' hwΓ' telescope args' walked
       #|telescope| ltac:(reflexivity) hwTel known)) as [checkedArguments accepted]
   end.

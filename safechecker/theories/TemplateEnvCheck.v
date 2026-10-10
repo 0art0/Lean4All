@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * The Template environment checker
 
     [TemplateEnvWalk] walks a Template environment declaration by declaration
@@ -42,12 +43,12 @@ Local Open Scope type_scope.
 Section Elaborate.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hApp : ∥ CertifiedNeutralAppComparison Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
   (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds})
   (conversion_budget head_fuel : nat).
 
 Local Definition normalize : normalization_function (Σ := Σ) :=
-  normalization_from_deep_normalization wfΣ hNorm hInj hApp guards.
+  normalization_from_deep_normalization wfΣ hNorm hInj hComparison guards.
 
 (** *** Contexts
 
@@ -70,7 +71,7 @@ Proof.
   - exact (Some (existT _ [] (map_squash (fun h => (h, All2_nil)) hwΓ))).
   - destruct (check_context_rel fuel Γ hwΓ rest) as [[Δ hΔ]|];
       [|exact None].
-    destruct (infer_template wfΣ hInj hNorm hApp normalize conversion_budget
+    destruct (infer_template wfΣ hInj hNorm hComparison normalize conversion_budget
       head_fuel guards fuel (Γ ,,, Δ) (map_squash fst hΔ)
       rd.(TemplateBasicAst.decl_type)) as [inferred|]; [|exact None].
     destruct (expose_sort wfΣ hInj normalize head_fuel inferred)
@@ -79,7 +80,7 @@ Proof.
       rd.(TemplateBasicAst.decl_name).(binder_relevance)) as [erel|_];
       [|exact None].
     destruct rd.(TemplateBasicAst.decl_body) as [rawb|] eqn:ebody.
-    + destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
+    + destruct (check_template wfΣ hInj hNorm hComparison normalize conversion_budget
         head_fuel guards fuel (map_squash fst hΔ) rawb (map_squash fst hA))
         as [[b hb]|]; [|exact None].
       refine (Some (existT _
@@ -159,7 +160,7 @@ Proof.
     rw subst_telescope_cons_subst. exact hinst.
   (* an assumption consumes the head of the list *)
   + destruct raws as [|r rest]; [exact None|].
-    destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
+    destruct (check_template wfΣ hInj hNorm hComparison normalize conversion_budget
       head_fuel guards fuel hwΓ r (map_squash unlift_TypUniv hd'))
       as [[a ha]|]; [|exact None].
     destruct (check_ctx_inst fuel Γ hwΓ (Δ0 ,, vass na dsort A)
@@ -189,7 +190,7 @@ Definition checked_constant (raw : Ast.Env.constant_body) : Type :=
 Definition check_constant (fuel : nat) (raw : Ast.Env.constant_body) :
   option (checked_constant raw).
 Proof.
-  destruct (infer_template wfΣ hInj hNorm hApp normalize conversion_budget head_fuel
+  destruct (infer_template wfΣ hInj hNorm hComparison normalize conversion_budget head_fuel
     guards fuel [] (sq localenv_nil) raw.(Ast.Env.cst_type)) as [inferredT|];
     [|exact None].
   destruct (expose_sort wfΣ hInj normalize head_fuel inferredT)
@@ -197,7 +198,7 @@ Proof.
   destruct (Classes.eq_dec (relevance_of_sort s) raw.(Ast.Env.cst_relevance))
     as [erel|_]; [|exact None].
   destruct raw.(Ast.Env.cst_body) as [rawb|] eqn:ebody.
-  - destruct (check_template wfΣ hInj hNorm hApp normalize conversion_budget
+  - destruct (check_template wfΣ hInj hNorm hComparison normalize conversion_budget
       head_fuel guards fuel (sq localenv_nil) rawb (map_squash fst hA))
       as [[b hb]|]; [|exact None].
     refine (Some (existT _ {| cst_type := A; cst_body := Some b;
@@ -226,14 +227,14 @@ End Elaborate.
 
     [res_guard] is the kernel's guard decision: [guard] is an axiom, so a
     decision procedure for it is an input until a concrete recursion checker
-    exists.  The other three are the completeness development's standing
-    assumptions, and [res_app] is the one that is equivalent to general
-    comparison completeness. *)
+    exists. The remaining resources provide normalization, type injectivity,
+    and declarative comparison injectivity. Certified comparison completeness
+    follows from these through [joint_steps_certified_neutral_app]. *)
 Record elaboration_resources {cf : checker_flags} := {
   res_inj : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥;
   res_norm : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
     ∥ TypingCertificates.DeepNormalizationIn Σ ∥;
-  res_app : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ CertifiedNeutralAppComparison Σ ∥;
+  res_comparison_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   res_guard : forall (Σ : global_env_ext) kind Γ ds,
     {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds};
   res_budget : nat;
@@ -247,7 +248,7 @@ Definition template_constant_checker {cf : checker_flags}
     (res : elaboration_resources cf) : constant_checker template_adaptation :=
   fun Σ wfΣ raw =>
     check_constant wfΣ (res_inj res Σ wfΣ) (res_norm res Σ wfΣ)
-      (res_app res Σ wfΣ) (res_guard res Σ) (res_budget res) (res_head res)
+      (res_comparison_injectivity res Σ wfΣ) (res_guard res Σ) (res_budget res) (res_head res)
       (res_fuel res) raw.
 
 (** ** The checker

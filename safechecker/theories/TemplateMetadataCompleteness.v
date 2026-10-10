@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Fuel bounds for checking annotated metadata *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -48,7 +49,7 @@ Record validation_settings {cf : checker_flags} (Σ : global_env_ext) := {
   validation_environment : wf Σ;
   validation_injectivity : Property1 Σ;
   validation_normalization : TypingCertificates.DeepNormalizationIn Σ;
-  validation_application : CertifiedNeutralAppComparison Σ;
+  validation_comparison_injectivity : DeclarativeComparisonInjectivity Σ;
   validation_normalizer : normalization_function (Σ := Σ);
   validation_conversion_budget : nat;
   validation_head_fuel : nat;
@@ -62,7 +63,7 @@ Record validation_settings {cf : checker_flags} (Σ : global_env_ext) := {
 Arguments validation_environment {cf Σ} _.
 Arguments validation_injectivity {cf Σ} _.
 Arguments validation_normalization {cf Σ} _.
-Arguments validation_application {cf Σ} _.
+Arguments validation_comparison_injectivity {cf Σ} _.
 Arguments validation_normalizer {cf Σ} _.
 Arguments validation_conversion_budget {cf Σ} _.
 Arguments validation_head_fuel {cf Σ} _.
@@ -72,7 +73,7 @@ Arguments validation_guard {cf Σ} _ _ _ _.
 Definition configured_validation {cf : checker_flags} {Σ} (settings : validation_settings Σ) :=
   validate_annotations (sq settings.(validation_environment))
     (sq settings.(validation_injectivity))
-    (sq settings.(validation_normalization)) (sq settings.(validation_application))
+    (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
     settings.(validation_normalizer) settings.(validation_conversion_budget)
     settings.(validation_head_fuel) settings.(validation_guard).
 
@@ -162,13 +163,13 @@ Lemma checked_metadata_ready {cf : checker_flags} {Σ Γ t A s}
     I (hI : ∥ typing Σ Γ t I ∥) (assigned : typing Σ Γ t A) :
     exists result, check_metadata_inferred (sq settings.(validation_environment))
       (sq settings.(validation_injectivity)) (sq settings.(validation_normalization))
-      (sq settings.(validation_application)) settings.(validation_normalizer)
+      (sq settings.(validation_comparison_injectivity)) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       hA (existT _ I hI) = Some result.
 Proof.
   exact (check_metadata_inferred_complete settings.(validation_environment)
     settings.(validation_injectivity) settings.(validation_normalization)
-    settings.(validation_application) settings.(validation_normalizer)
+    settings.(validation_comparison_injectivity) settings.(validation_normalizer)
     settings.(validation_conversion_budget) settings.(validation_head_fuel)
     settings.(validation_reading) hA I hI (sq assigned)).
 Qed.
@@ -368,7 +369,7 @@ Proof.
     match goal with |- context [validate_arguments _ _ _ _ _ _ _ _ ?budget _ _ ?tel ?hwΔ args] =>
       destruct (validate_arguments_complete settings.(validation_environment)
         settings.(validation_injectivity) settings.(validation_normalization)
-        settings.(validation_application) settings.(validation_normalizer)
+        settings.(validation_comparison_injectivity) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
         settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typed_args budget
         ltac:(len; lia) hwΔ (success fuel ltac:(lia))) as [result accepted]
@@ -389,7 +390,7 @@ Proof.
     match goal with |- context [validate_arguments _ _ _ _ _ _ _ _ ?budget _ _ ?tel ?hwΔ args] =>
       destruct (validate_arguments_complete settings.(validation_environment)
         settings.(validation_injectivity) settings.(validation_normalization)
-        settings.(validation_application) settings.(validation_normalizer)
+        settings.(validation_comparison_injectivity) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
         settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typed_args budget
         ltac:(len; lia) hwΔ (success fuel ltac:(lia))) as [result accepted]
@@ -416,7 +417,7 @@ Proof.
     { constructor; assumption || reflexivity. }
     destruct (check_case_shape_complete shape) as [constraints shape_success]. rw shape_success.
     destruct (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
+      settings.(validation_normalization) settings.(validation_comparison_injectivity) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       settings.(validation_reading) (configured_validation settings fuel) Γ checked_context predctx hwPred availableCtx)
       as [checked_pred context_success]. rw context_success.
@@ -428,7 +429,7 @@ Proof.
     match goal with |- context [validate_arguments _ _ _ _ _ _ _ _ ?budget _ _ ?tel ?hwΔ (pparams p ++ pindices p)] =>
       destruct (validate_arguments_complete settings.(validation_environment)
         settings.(validation_injectivity) settings.(validation_normalization)
-        settings.(validation_application) settings.(validation_normalizer)
+        settings.(validation_comparison_injectivity) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
         settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel _ typedArgs budget
         ltac:(len; lia) hwΔ availableArgs) as [arguments acceptedArgs]
@@ -441,7 +442,7 @@ Proof.
     rw successScrut.
     destruct (decide_reflected (PCUICCases.wf_branchesP id brs)) as [validBrs|invalidBrs]; [|contradiction].
     destruct (validate_branches_complete settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
+      settings.(validation_normalization) settings.(validation_comparison_injectivity) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       settings.(validation_reading) (configured_validation settings fuel) Γ checked_context ci p (psort p) md id ptm 0 _ _
       (branch_induction_typings typed_brs) availableBrs) as [branches acceptedBrs].
@@ -466,7 +467,7 @@ Proof.
     match goal with |- context [validate_arguments _ _ _ _ _ _ _ _ ?budget _ _ ?tel ?hwΔ args] =>
       destruct (validate_arguments_complete settings.(validation_environment)
         settings.(validation_injectivity) settings.(validation_normalization)
-        settings.(validation_application) settings.(validation_normalizer)
+        settings.(validation_comparison_injectivity) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
         settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typedArgs budget
         ltac:(len; lia) hwΔ availableArgs) as [arguments acceptedArgs]
@@ -482,7 +483,7 @@ Proof.
     match goal with |- context [validate_arguments _ _ _ _ _ _ _ _ ?budget _ _ ?tel ?hwΔ args] =>
       destruct (validate_arguments_complete settings.(validation_environment)
         settings.(validation_injectivity) settings.(validation_normalization)
-        settings.(validation_application) settings.(validation_normalizer)
+        settings.(validation_comparison_injectivity) settings.(validation_normalizer)
         settings.(validation_conversion_budget) settings.(validation_head_fuel)
         settings.(validation_reading) (configured_validation settings fuel) Γ checked_context tel args typedPars budget
         ltac:(len; lia) hwΔ availableArgs) as [parameters acceptedPars]
@@ -501,13 +502,13 @@ Proof.
     pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
     destruct (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
+      settings.(validation_normalization) settings.(validation_comparison_injectivity) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ hwΞ availableCtx)
       as [checkedΞ acceptedCtx].
     cbn [configured_validation validate_annotations]. rw acceptedCtx.
     destruct (validate_definitions_complete settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
+      settings.(validation_normalization) settings.(validation_comparison_injectivity) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ checkedΞ ds types bodies availableDefs)
       as [checkedDefs acceptedDefs].
@@ -525,13 +526,13 @@ Proof.
     pose proof (selected_body := All_nth_error _ _ ds n decl bodies lookup).
     pose proof (hwΞ := typing_wf_local (unlift_TermTyp selected_body)).
     destruct (validate_context_complete settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
+      settings.(validation_normalization) settings.(validation_comparison_injectivity) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ hwΞ availableCtx)
       as [checkedΞ acceptedCtx].
     cbn [configured_validation validate_annotations]. rw acceptedCtx.
     destruct (validate_definitions_complete settings.(validation_environment) settings.(validation_injectivity)
-      settings.(validation_normalization) settings.(validation_application) settings.(validation_normalizer)
+      settings.(validation_normalization) settings.(validation_comparison_injectivity) settings.(validation_normalizer)
       settings.(validation_conversion_budget) settings.(validation_head_fuel)
       settings.(validation_reading) (configured_validation settings fuel) Γ checked_context Ξ checkedΞ ds types bodies availableDefs)
       as [checkedDefs acceptedDefs].
@@ -558,7 +559,7 @@ Theorem validate_annotated_context_complete {cf : checker_flags} {Σ Γ Δ}
     eventually (fun fuel => forall checked_context : ∥ wf_local Σ Γ ∥,
       exists result, validate_context (sq settings.(validation_environment))
         (sq settings.(validation_injectivity))
-        (sq settings.(validation_normalization)) (sq settings.(validation_application))
+        (sq settings.(validation_normalization)) (sq settings.(validation_comparison_injectivity))
         settings.(validation_normalizer) settings.(validation_conversion_budget)
         settings.(validation_head_fuel) (configured_validation settings fuel)
         Γ checked_context Δ = Some result).
@@ -569,7 +570,7 @@ Proof.
   exists bound. intros fuel enough checked_context.
   exact (validate_context_complete settings.(validation_environment)
     settings.(validation_injectivity)
-    settings.(validation_normalization) settings.(validation_application)
+    settings.(validation_normalization) settings.(validation_comparison_injectivity)
     settings.(validation_normalizer) settings.(validation_conversion_budget)
     settings.(validation_head_fuel) settings.(validation_reading)
     (configured_validation settings fuel)

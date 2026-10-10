@@ -17,7 +17,9 @@ type, its conclusion is `normal_form_eqb Σ n m = true`.
 `CertifiedNeutralAppComparison` is derived by
 `joint_steps_certified_neutral_app`; it is not an additional hypothesis of
 this theorem. The original contract-based theorem in `PCUICNormalComplete.v`
-remains available.
+remains available. SafeChecker takes `DeclarativeComparisonInjectivity`,
+including its normalization, annotation recovery, and environment-checking
+interfaces; it derives the certified application comparison contract internally.
 
 [PCUICNormalComparisonEquivalence.v](pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v)
 exposes both directions:

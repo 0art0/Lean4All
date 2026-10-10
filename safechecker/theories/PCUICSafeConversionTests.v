@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary.
@@ -49,7 +50,7 @@ Proof.
 Defined.
 
 Context (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Context (hΓ : wf_local Σ Γ).
 Let ht : typing Σ Γ (tSort s) (tSort S) := type_Sort _ _ _ hΓ hs.
 Let hAs : typing Σ Γ (tSort S) (tSort U) := type_Sort _ _ _ hΓ hS.
@@ -63,7 +64,7 @@ Proof. reflexivity. Qed.
     they are propositions: what the checker returns is the typability, not a
     derivation. *)
 Example normalized_sort_accepted :
-  conversion_answer (isconv_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+  conversion_answer (isconv_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
     (translate_typed ht hAs) (translate_typed ht hAs)
     sort_normalization sort_normalization) = true.
 Proof.
@@ -74,7 +75,7 @@ Example accepted_sort_has_conversion :
   ∥ cumulSpec0 typing Σ Γ Conv (tSort s) (tSort s) (tSort S) ∥.
 Proof.
   apply (conversion_result_sound (isconv_normalized (sq wfΣ) (sq hInj)
-    (sq hNorm) (sq hApp) (translate_typed ht hAs) (translate_typed ht hAs)
+    (sq hNorm) (sq hComparison) (translate_typed ht hAs) (translate_typed ht hAs)
     sort_normalization sort_normalization)).
   exact normalized_sort_accepted.
 Qed.
@@ -125,7 +126,7 @@ Proof.
 Defined.
 
 Context (wfΣ : wf Σ) (hInj : Property1 Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hApp : CertifiedNeutralAppComparison Σ).
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 Context (na : aname).
 Let Γ := [vass na sd (tSort s); vass na sd (tSort s)].
 Context (hΓ : wf_local Σ Γ).
@@ -138,7 +139,7 @@ Let nl := variable_normalization (Γ := Γ) (i := 0) (na := na) eq_refl.
 Let nr := variable_normalization (Γ := Γ) (i := 1) (na := na) eq_refl.
 
 Example distinct_variables_rejected :
-  conversion_answer (isconv_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+  conversion_answer (isconv_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
     (translate_typed ht hAs) (translate_typed hu hAs) nl nr) = false.
 Proof. rewrite isconv_normalized_answer. reflexivity. Qed.
 
@@ -146,7 +147,7 @@ Example rejected_variables_have_no_conversion :
   ∥ cumulSpec0 typing Σ Γ Conv (tRel 0) (tRel 1) (tSort s) ∥ -> False.
 Proof.
   apply (conversion_result_rejects (isconv_normalized (sq wfΣ) (sq hInj)
-    (sq hNorm) (sq hApp) (translate_typed ht hAs) (translate_typed hu hAs)
+    (sq hNorm) (sq hComparison) (translate_typed ht hAs) (translate_typed hu hAs)
     nl nr)).
   exact distinct_variables_rejected.
 Qed.

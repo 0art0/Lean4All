@@ -23,9 +23,9 @@ component comparisons needed by the enclosing normalization rules.
 
 ## Completeness
 
-[PCUICNormalComplete.v](pcuic/theories/Conversion/PCUICNormalComplete.v)
-proves `deep_normal_comparison_complete` under `wf Σ`,
-`DeepNormalizationIn Σ`, `Property1 Σ`, and `CertifiedNeutralAppComparison Σ`.
+[PCUICNormalComparisonInduction.v](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)
+proves `deep_normal_comparison_complete_from_injectivity` under `wf Σ`,
+`DeepNormalizationIn Σ`, `Property1 Σ`, and `DeclarativeComparisonInjectivity Σ`.
 
 Given declarative conversion and two certified normalizations at a common
 assigned type, their forms compare equal. `comparison_complete_observe` also
@@ -60,10 +60,11 @@ The certified neutral contracts use `isSortRel sx Relevant` and
 raw neutral comparison to relevant results. The declarative properties
 mention neither deep certificates nor normal-form comparison.
 
-Normalization existence, type-constructor agreement, and certified application
-comparison remain assumptions. The public completeness theorem uses
-`CertifiedNeutralAppComparison`. Removing this assumption using the
-declarative properties is still unfinished.
+Normalization existence, type-constructor agreement, and declarative comparison
+injectivity remain assumptions. `DeclarativeComparisonInjectivity` packages
+neutral injectivity and coinductive constructor injectivity.
+`joint_steps_certified_neutral_app` proves the certified application comparison
+contract from these assumptions. SafeChecker uses this declarative interface.
 
 ## Consequences
 

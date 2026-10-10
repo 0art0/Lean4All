@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Completeness of annotation search components *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -235,7 +236,7 @@ End HeadAgreement.
 Section CheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
 
@@ -249,7 +250,7 @@ Theorem check_inferred_complete {Γ raw t I A s}
     (hA : ∥ typing Σ Γ A (tSort s) ∥)
     (hpf : ∥ typing Σ Γ t I * template_adaptation raw (trans t) ∥)
     (assigned : ∥ typing Σ Γ t A ∥) :
-    exists result, (check_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, (check_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
         conversion_budget head_fuel hA
         (existT _ t (existT _ I hpf)) = Some result) /\
       (result.π1 = t).
@@ -275,7 +276,7 @@ Proof.
     apply when_verified_prop; [exact equal|]. intro sorts.
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid];
       [|exfalso; exact (invalid (typing_wf_sort wfΣ expected))].
-    destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+    destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       conversion_budget normalize
       (align_type_sort (sq wfΣ) hI' hs sorts)
       hA (sort_of_sort (sq wfΣ) hA)) as [conv|error no].
@@ -287,17 +288,17 @@ End CheckingCompleteness.
 Section MetadataCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel).
 
 Lemma check_metadata_inferred_complete {Γ t A s}
     (hA : ∥ typing Σ Γ A (tSort s) ∥) I (hI : ∥ typing Σ Γ t I ∥)
     (assigned : ∥ typing Σ Γ t A ∥) :
-    exists result, check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp)
+    exists result, check_metadata_inferred (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
       normalize conversion_budget head_fuel hA (existT _ I hI) = Some result.
 Proof.
-  destruct (check_inferred_complete wfΣ hInj hNorm hApp normalize
+  destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
     conversion_budget head_fuel reads hA
     (map_squash (fun h => (h, TemplateBidirectional.adapt_refl (trans t))) hI)
     assigned) as [[t' hpf] [success same]]. cbn in same.
@@ -362,7 +363,7 @@ Lemma check_metadata_complete {Γ t A s} (hw : ∥ wf_local Σ Γ ∥)
     (expected : ∥ typing Σ Γ A (tSort s) ∥) (assigned : ∥ typing Σ Γ t A ∥)
     (type_answered : exists result, validate Γ hw A = Some result)
     (answered : exists result, validate Γ hw t = Some result) :
-    exists result, check_metadata (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, check_metadata (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel validate Γ hw t A = Some result.
 Proof.
   destruct (sort_metadata_complete hw expected type_answered)
@@ -381,7 +382,7 @@ Qed.
 Lemma validate_context_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ
     (hw : wf_local Σ (Γ ,,, Δ))
     (ready : All_local_rel judgment_validation_ready Γ Δ) :
-    exists result, validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, validate_context (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel validate Γ hwΓ Δ = Some result.
 Proof.
   induction Δ as [|[na [b|] A sd] Δ ih] in hw, ready |- *.
@@ -415,7 +416,7 @@ Lemma validate_arguments_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Δ args
     (typed : ctx_inst (typing Σ) Γ args Δ) fuel
     (enough : #|Δ| <= fuel) (hwΔ : ∥ wf_local Σ (Γ ,,, List.rev Δ) ∥)
     (ready : All (validation_available Γ) args) :
-    exists result, validate_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, validate_arguments (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel validate fuel Γ hwΓ Δ hwΔ args = Some result.
 Proof.
   induction typed as [|na sd A a args Δ ha tail ih|na sd b A args Δ tail ih]
@@ -453,7 +454,7 @@ Lemma validate_definitions_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) Ξ
     (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
     (bodies : All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds)
     (ready : All (definition_validation_ready Γ Ξ) ds) :
-    exists result, validate_definitions (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, validate_definitions (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel validate Γ hwΓ Ξ hwΞ ds = Some result.
 Proof.
   induction ds as [|d ds ih].
@@ -492,7 +493,7 @@ Definition branch_validation_ready Γ ci p md id ptm i cd br : Type :=
 Lemma validate_branches_complete Γ (hwΓ : ∥ wf_local Σ Γ ∥) ci p ps md id ptm i cds brs
     (typed : All2i (metadata_branch_condition (Σ := Σ) Γ ci p ps md id ptm) i cds brs)
     (ready : All2i (branch_validation_ready Γ ci p md id ptm) i cds brs) :
-    exists result, validate_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, validate_branches (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel validate Γ hwΓ ci p ps md id ptm i cds brs
       = Some result.
 Proof.
@@ -521,7 +522,7 @@ End MetadataCompleteness.
 Section SearchCheckingCompleteness.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hApp : CertifiedNeutralAppComparison Σ) (normalize : normalization_function (Σ := Σ))
+  (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : normalization_function (Σ := Σ))
   (conversion_budget head_fuel : nat)
   (reads : SortReaderComplete (sq wfΣ) (sq hInj) normalize head_fuel)
   (guard_decision : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
@@ -531,15 +532,15 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
     read.  The result keeps exactly the annotations inference chose. *)
 Theorem checking_after_inference_complete fuel {Γ raw A s t I} (hw : ∥ wf_local Σ Γ ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) hpf
-    (inference : infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    (inference : infer_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel guard_decision fuel Γ hw raw
       = Some (existT _ t (existT _ I hpf)))
     (assigned : ∥ typing Σ Γ t A ∥) :
-    exists result, (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hApp) normalize
+    exists result, (check_template (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) normalize
       conversion_budget head_fuel guard_decision fuel hw raw hA = Some result) /\
       (result.π1 = t).
 Proof.
-  destruct (check_inferred_complete wfΣ hInj hNorm hApp normalize
+  destruct (check_inferred_complete wfΣ hInj hNorm hComparison normalize
     conversion_budget head_fuel reads hA hpf assigned) as [result [success same]].
   unfold check_template. rw inference. exists result. now split.
 Qed.
