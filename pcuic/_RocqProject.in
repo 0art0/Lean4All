@@ -102,6 +102,7 @@ theories/Conversion/PCUICNormalReductionComplete.v
 theories/Conversion/PCUICNormalAppInjectivity.v
 theories/Conversion/PCUICNormalFixCongruenceComplete.v
 theories/Conversion/PCUICNormalValueInjectivity.v
+theories/Conversion/PCUICContextSelfInstantiation.v
 theories/Conversion/PCUICConstructorObserver.v
 theories/Conversion/PCUICNormalComparisonSteps.v
 theories/Conversion/PCUICNormalComparisonInduction.v

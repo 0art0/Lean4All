@@ -8,9 +8,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
   PCUICWeakeningEnvTyp PCUICWeakeningTyp PCUICWfUniverses PCUICClosedTyp
   PCUICCaseInstantiation PCUICAnnotatedSpine PCUICAnnotatedBeta PCUICIrrelevantIota
   PCUICRenameTyp PCUICCtxInst PCUICSigmaCalculus PCUICBranchInstantiation
-  PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICConversionBoundary PCUICSubstitution PCUICContextSubst PCUICUnivSubstitutionConv PCUICSubslet PCUICProofSubstitution PCUICWeakeningConv PCUICAnnotatedSmash PCUICClosed.
+  PCUICSubstCongr PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICConversionBoundary PCUICSubstitution PCUICContextSubst PCUICUnivSubstitutionConv PCUICSubslet PCUICProofSubstitution PCUICWeakeningConv PCUICAnnotatedSmash PCUICClosed.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalValueInjectivity.
+  PCUICNormalInjectivity PCUICNormalValueInjectivity PCUICContextSelfInstantiation.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Import TypingCertificates.
@@ -89,6 +89,24 @@ Definition constructor_spine_observer ind md id cd ctor u pars indices c handler
       (tSort observer_tag_sort) (Sort.super observer_tag_sort)) c
     (unindexed_observer_branches_from_bodies ind md id
       (constructor_spine_observer_body ctor Δ handler)).
+
+(** The result type may be a neutral proposition from the ambient context.
+    Other constructor branches return an inhabitant of that same type. *)
+Definition constant_spine_observer_body ctor (Δ : context) X sx handler fallback
+    branch (cd : constructor_body) : term :=
+  let n := #|cd.(cstr_args)| in
+  if Nat.eqb branch ctor then
+    mkApps (lift0 n handler)
+      (app_spine (lift_context n 0 Δ) sx (lift0 #|Δ| (lift0 n X))
+        (to_extended_list cd.(cstr_args)))
+  else lift0 n fallback.
+
+Definition constant_spine_observer ind md id cd ctor u pars indices c X sx handler fallback :=
+  let Δ := inst_case_context pars u (cstr_branch_context ind md cd) in
+  tCase (mk_case_info ind md.(ind_npars) (relevance_of_sort sx))
+    (parameterized_observer_predicate ind md id u pars indices X sx) c
+    (unindexed_observer_branches_from_bodies ind md id
+      (constant_spine_observer_body ctor Δ X sx handler fallback)).
 
 Definition parameterized_field_type_body ctor field (d : context_decl) u pars fallback
     branch (cd : constructor_body) : term :=
@@ -593,20 +611,7 @@ Lemma observer_ctx_inst_self {Γ Δ} :
   ctx_inst (typing Σ) (Γ ,,, Δ) (to_extended_list Δ)
     (List.rev (lift_context #|Δ| 0 Δ)).
 Proof.
-  intros assumptions wfExtended.
-  assert (wfCopy : wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Δ)).
-  { exact (weakening_wf_local wfExtended wfExtended). }
-  assert (assumptionsCopy : assumption_context (lift_context #|Δ| 0 Δ)).
-  { exact (observer_assumption_context_lift _ _ _ assumptions). }
-  assert (count : #|to_extended_list Δ| = #|lift_context #|Δ| 0 Δ|).
-  { rw /to_extended_list to_extended_list_k_length lift_context_length.
-    exact (observer_assumption_context_length Δ assumptions). }
-  pose proof (context_subst_assumption_context _ _ assumptionsCopy (eq_sym count)) as substitution.
-  pose proof (observer_subslet_self assumptions wfExtended) as typedSubstitution.
-  rw -(observer_variables_idsn Δ assumptions) in typedSubstitution.
-  eapply ctx_inst_of_smash; [exact wfCopy| |].
-  - rw (observer_assumption_context_length _ assumptionsCopy). exact count.
-  - exact (annotated_subslet_smash substitution typedSubstitution).
+  intros _ wfExtended. exact (ctx_inst_self (Γ := Γ) (Δ := Δ) wfExtended).
 Qed.
 
 Lemma observer_ctx_inst_closed_self {Γ Δ} :
@@ -927,8 +932,70 @@ Proof.
   exact (observer_parameter_context_substitution parameters).
 Qed.
 
-(** A closed telescope may have let-bound parameters. After parameter
-    instantiation, its assumption fields still instantiate themselves. *)
+(** Parameter instantiation and branch variables account for every local
+    definition in the field telescope. *)
+Lemma observer_telescope_parameter_instance_with_lets
+    {Γ P F pars} (parameters : ctx_inst (typing Σ) Γ pars (List.rev P)) :
+  wf_local Σ Γ -> wf_local Σ (P ,,, F) ->
+  let σ := ctx_inst_sub parameters in
+  let Δ := subst_context σ 0 F in
+  ctx_inst (typing Σ) (Γ ,,, Δ)
+    (map (lift0 #|F|) pars ++ to_extended_list F) (List.rev (P ,,, F)) ×
+  context_subst (P ,,, F) (map (lift0 #|F|) pars ++ to_extended_list F)
+    (unfolded_context_entries Δ ++ map (lift0 #|F|) σ).
+Proof.
+  intros wfΓ wfTelescope σ Δ.
+  pose proof (All_local_env_app_inv wfTelescope).1 as wfP.
+  assert (wfParameterContext : wf_local Σ (Γ ,,, P)).
+  { exact (PCUICWeakeningTyp.weaken_wf_local Γ wfΓ wfP). }
+  pose proof (ctx_inst_subslet wfParameterContext parameters) as parameterSubstitution.
+  assert (wfFields : wf_local Σ (Γ ,,, Δ)).
+  { unfold Δ. eapply substitution_wf_local; [exact parameterSubstitution|].
+    rw -app_context_assoc.
+    exact (PCUICWeakeningTyp.weaken_wf_local Γ wfΓ wfTelescope). }
+  assert (len : #|Δ| = #|F|) by (unfold Δ; apply subst_context_length).
+  pose proof (closed_wf_local wfΣ wfP) as closedP.
+  pose proof (closed_ctx_app P F (closed_wf_local wfΣ wfTelescope)) as closedF.
+  pose proof (observer_subslet_lift wfFields parameterSubstitution) as liftedParameters.
+  rw len (closed_ctx_lift #|F| 0 P closedP) in liftedParameters.
+  assert (fieldsContext : subst_context (map (lift0 #|F|) σ) 0 F = lift_context #|F| 0 Δ).
+  { unfold Δ. rw distr_lift_subst_context.
+    rw (subslet_length parameterSubstitution) Nat.add_0_r (closed_ctx_lift #|F| #|P| F closedF).
+    reflexivity. }
+  pose proof (unfolded_context_subslet_self (Γ := Γ) (Δ := Δ) wfFields) as fieldSubstitution.
+  rw len -fieldsContext in fieldSubstitution.
+  pose proof (subslet_app Σ (Γ ,,, Δ) _ _ F P fieldSubstitution liftedParameters) as fullSubstitution.
+  pose proof (observer_context_subst_lift #|F| (ctx_inst_context_subst parameters)) as parameterContextSubst.
+  rw (closed_ctx_lift #|F| 0 P closedP) in parameterContextSubst.
+  assert (vars : to_extended_list Δ = to_extended_list F).
+  { unfold Δ, to_extended_list. apply to_extended_list_k_subst. }
+  pose proof (unfolded_context_substitution_self Δ) as fieldContextSubst.
+  rw len vars in fieldContextSubst.
+  assert (entryCount : #|unfolded_context_entries Δ| = #|F|).
+  { now rw unfolded_context_entries_length len. }
+  assert (fullContextSubst : context_subst (P ,,, F)
+    (map (lift0 #|F|) pars ++ to_extended_list F)
+    (unfolded_context_entries Δ ++ map (lift0 #|F|) σ)).
+  { apply context_subst_app_inv.
+    pose proof (context_subst_assumptions_length parameterContextSubst) as parameterCount.
+    assert (countPars : context_assumptions P = #|map (lift0 #|F|) pars|)
+      by exact parameterCount.
+    rw (skipn_all_app_eq #|F| (unfolded_context_entries Δ) _ (eq_sym entryCount))
+      (firstn_app_left #|F| (unfolded_context_entries Δ) _ (eq_sym entryCount))
+      (firstn_app_left _ (map (lift0 #|F|) pars) _ countPars)
+      (skipn_all_app_eq _ (map (lift0 #|F|) pars) _ countPars).
+    rw fieldsContext. split.
+    - exact fieldContextSubst.
+    - exact parameterContextSubst. }
+  split; [|exact fullContextSubst].
+  eapply ctx_inst_of_smash.
+  - exact (PCUICWeakeningTyp.weaken_wf_local (Γ ,,, Δ) wfFields wfTelescope).
+  - symmetry. exact (context_subst_assumptions_length fullContextSubst).
+  - exact (annotated_subslet_smash fullContextSubst fullSubstitution).
+Qed.
+
+(** For an assumption-only field telescope, the complete field substitution
+    is the identity list. *)
 Lemma observer_telescope_parameter_instance
     {Γ P F pars} (parameters : ctx_inst (typing Σ) Γ pars (List.rev P)) :
   wf_local Σ Γ -> wf_local Σ (P ,,, F) -> assumption_context F ->
@@ -992,11 +1059,10 @@ Qed.
 
 (** A constructor with let-bound parameters has the same branch variables
     as its declaration. Its indices use the complete parameter substitution. *)
-Lemma declared_observer_constructor_parameter_lets
+Lemma declared_observer_constructor_with_lets
     {Γ ind k md id cd u pars} :
   wf_local Σ Γ -> declared_constructor Σ (ind, k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
-  assumption_context cd.(cstr_args) ->
   ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
   typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd))
     (tConstruct ind k u
@@ -1006,14 +1072,13 @@ Lemma declared_observer_constructor_parameter_lets
         (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
           cd.(cstr_indices)@[u]))).
 Proof.
-  intros wfΓ declared consistent fields parameters.
+  intros wfΓ declared consistent parameters.
   pose proof (conv_boundary_cstr_telescope (Γ := []) localenv_nil declared consistent) as wfTelescope.
   rw app_context_nil_l in wfTelescope.
-  pose proof (observer_telescope_parameter_instance parameters wfΓ wfTelescope
-    (observer_assumption_context_instance _ _ fields)) as [walk fullSubstitution].
+  pose proof (observer_telescope_parameter_instance_with_lets parameters wfΓ wfTelescope) as [walk fullSubstitution].
   cbn zeta in walk, fullSubstitution.
   rw subst_instance_length to_extended_list_subst_instance in walk, fullSubstitution.
-  rw (observer_branch_context_substitution (ind := ind) (cd := cd) parameters) in walk.
+  rw (observer_branch_context_substitution (ind := ind) (cd := cd) parameters) in walk, fullSubstitution.
   pose proof (declared_observer_branch_context wfΓ declared consistent parameters) as wfBranch.
   pose proof (type_Construct Σ _ ind k u _ md id cd wfBranch declared consistent walk) as typed.
   pose proof (conv_boundary_cstr_conclusion (Γ := []) localenv_nil declared consistent) as conclusion.
@@ -1025,8 +1090,33 @@ Proof.
     unfold cstr_telescope in closedConclusion.
     rw app_context_length !subst_instance_length in closedConclusion.
     exact closedConclusion. }
-  rw -(cstr_concl_subst consistent fullSubstitution)
-    (observer_subst_field_variables _ _ _ closed) in typed.
+  rw -(cstr_concl_subst consistent fullSubstitution) in typed.
+  set (Δ := inst_case_context pars u (cstr_branch_context ind md cd)).
+  assert (lengthBranch : #|Δ| = #|cd.(cstr_args)|).
+  { unfold Δ. rw inst_case_context_length cstr_branch_context_length. reflexivity. }
+  assert (closedBranch : closedn (#|Δ| + #|ctx_inst_sub parameters|)
+    (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)@[u]).
+  { now rw lengthBranch. }
+  pose proof (unfold_local_definitions_parameter_substitution Δ (ctx_inst_sub parameters)
+    _ closedBranch) as unfoldedConclusion.
+  rw lengthBranch in unfoldedConclusion.
+  rw unfoldedConclusion in typed.
+  pose proof (conv_boundary_cstr_conclusion wfΓ declared consistent) as sortedConclusion.
+  unfold cstr_telescope in sortedConclusion. rw app_context_assoc in sortedConclusion.
+  pose proof (All_local_env_app_inv (typing_wf_local sortedConclusion)).1 as wfParameters.
+  pose proof (ctx_inst_subslet wfParameters parameters) as parameterSubstitution.
+  pose proof (substitution parameterSubstitution sortedConclusion) as sortedRaw.
+  rw subst_instance_length (observer_branch_context_substitution (ind := ind) (cd := cd) parameters) in sortedRaw.
+  cbn [subst] in sortedRaw.
+  pose proof (typing_subst_congr sortedRaw _ _ _ _ _
+    (unfold_local_definitions_conversion (Γ := Γ) (Δ := Δ) wfBranch)) as convertedType.
+  rw PCUICSigmaCalculus.subst_ids in convertedType. cbn in convertedType.
+  assert (typedRaw : typing Σ (Γ ,,, Δ)
+    (tConstruct ind k u (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)))
+    (subst (ctx_inst_sub parameters) #|cd.(cstr_args)|
+      (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)@[u])).
+  { eapply type_Cumul; [exact typed|exact sortedRaw|]. exact convertedType. }
+  clear typed. rename typedRaw into typed.
   pose proof (context_subst_subst_to_extended_list_k (ctx_inst_context_subst parameters))
     as parameterVariables.
   change (map (subst0 (ctx_inst_sub parameters)) (to_extended_list md.(ind_params)@[u]) = pars)
@@ -1054,6 +1144,24 @@ Proof.
   { rw map_map_compose. apply map_ext. intro t.
     exact (context_subst_subst_expand_lets _ _ _ _ _ (ctx_inst_context_subst parameters)). }
   rw indices in typed. destruct ind as [mind index]. exact typed.
+Qed.
+
+Lemma declared_observer_constructor_parameter_lets
+    {Γ ind k md id cd u pars} :
+  wf_local Σ Γ -> declared_constructor Σ (ind, k) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  assumption_context cd.(cstr_args) ->
+  ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
+  typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd))
+    (tConstruct ind k u
+      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)))
+    (tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
+      map (subst (List.rev pars) #|cd.(cstr_args)|)
+        (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
+          cd.(cstr_indices)@[u]))).
+Proof.
+  intros wfΓ declared consistent _ parameters.
+  exact (declared_observer_constructor_with_lets wfΓ declared consistent parameters).
 Qed.
 
 (** Substituting the typed parameters leaves the constructor fields as
@@ -1229,19 +1337,17 @@ Qed.
 
 (** Predicate metadata uses the instantiated arity, including parameter
     definitions, rather than a typing premise for an existing case. *)
-Lemma declared_observer_predicate_context_parameter_lets
+Lemma declared_observer_predicate_context_with_lets
     {Γ ind md id u pars} :
   wf_local Σ Γ -> declared_inductive Σ ind md id ->
   consistent_instance_ext Σ md.(ind_universes) u ->
-  assumption_context id.(ind_indices) ->
   ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
   wf_local Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id)).
 Proof.
-  intros wfΓ declared consistent indices parameters.
+  intros wfΓ declared consistent parameters.
   pose proof (conv_boundary_ind_telescope (Γ := []) localenv_nil declared consistent).1 as wfArity.
   rw app_context_nil_l /ind_telescope subst_instance_app_ctx in wfArity.
-  pose proof (observer_telescope_parameter_instance parameters wfΓ wfArity
-    (observer_assumption_context_instance _ _ indices)).1 as walk.
+  pose proof (observer_telescope_parameter_instance_with_lets parameters wfΓ wfArity).1 as walk.
   cbn zeta in walk.
   rw subst_instance_length to_extended_list_subst_instance
     (observer_parameter_context_substitution parameters) in walk.
@@ -1274,6 +1380,18 @@ Proof.
     exact typedInductive.
   - split; [reflexivity|]. apply relevance_subst.
     exact (ind_relevance_compat (on_declared_inductive declared).2).
+Qed.
+
+Lemma declared_observer_predicate_context_parameter_lets
+    {Γ ind md id u pars} :
+  wf_local Σ Γ -> declared_inductive Σ ind md id ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  assumption_context id.(ind_indices) ->
+  ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
+  wf_local Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id)).
+Proof.
+  intros wfΓ declared consistent _ parameters.
+  exact (declared_observer_predicate_context_with_lets wfΓ declared consistent parameters).
 Qed.
 
 Lemma observer_tag_payload_typed {Γ} : wf_local Σ Γ -> forall hit,
@@ -1479,18 +1597,16 @@ Proof.
   now rw /cstr_node_type /cstr_node_indices noParameters emptyIndices in principal.
 Qed.
 
-(** A declaration-only observer for parameterized indexed families with
-    assumption-only indices and fields. Its predicate and branches are
+(** A declaration-only observer for parameterized indexed families.
+    Parameters, indices, and fields may contain definitions. Its predicate and branches are
     constructed without typing an existing case. *)
-Theorem parameterized_case_observer_typing_from_bodies_parameter_lets
+Theorem parameterized_case_observer_typing_from_bodies_with_lets
     {Γ ind md id u c pars indices X sx} (bodies : nat -> constructor_body -> term) :
   let p := parameterized_observer_predicate ind md id u pars indices X sx in
   let ci := mk_case_info ind md.(ind_npars) (relevance_of_sort sx) in
   declared_inductive Σ ind md id ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   #|pars| = md.(ind_npars) ->
-  assumption_context id.(ind_indices) ->
-  (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
@@ -1498,7 +1614,7 @@ Theorem parameterized_case_observer_typing_from_bodies_parameter_lets
     typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
 Proof.
-  intros p ci declared consistent parameterCount indexAssumptions fieldAssumptions finite noEta
+  intros p ci declared consistent parameterCount finite noEta
     allowed typedC typedX typedBodies.
   pose proof (typing_wf_local typedC) as wfΓ.
   assert (cache : eq_context_upto_names p.(pcontext) (ind_predicate_context ind md id))
@@ -1520,8 +1636,7 @@ Proof.
     exact parameterWalk. }
   assert (wfPredicate : wf_local Σ (Γ ,,, predctx)).
   { unfold predctx. rw contextEq.
-    exact (declared_observer_predicate_context_parameter_lets wfΓ declared consistent
-      indexAssumptions parameters). }
+    exact (declared_observer_predicate_context_with_lets wfΓ declared consistent parameters). }
   assert (closedCache : closedn_ctx #|pars| (ind_predicate_context ind md id)).
   { rw parameterCount -(onNpars (on_declared_inductive declared).1).
     apply (PCUICClosed.closed_ind_predicate_context (Σ := Σ.1) declared).
@@ -1565,7 +1680,6 @@ Proof.
       rw -{1}(observer_mapi_identity id.(ind_ctors)). apply All2i_mapi.
       eapply All2i_impl; [exact (All2i_nth_hyp _ _ _ paired)|].
       intros k cd cd' [selected same]. subst cd'.
-      pose proof (fieldAssumptions k cd selected) as assumptions.
       set (br := mk_branch (cstr_branch_context ind md cd) (bodies k cd)).
       assert (alpha : eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd))
         by reflexivity.
@@ -1582,8 +1696,8 @@ Proof.
         { rw case_branch_type_fst (case_branch_context_eq (p := p) (br := br) alpha).
           unfold inst_case_branch_context, inst_case_context, br; cbn.
           reflexivity. }
-        pose proof (declared_observer_constructor_parameter_lets (ind := ind) (k := k)
-          wfΓ (conj declared selected) consistent assumptions parameters)
+        pose proof (declared_observer_constructor_with_lets (ind := ind) (k := k)
+          wfΓ (conj declared selected) consistent parameters)
           as typedConstructor.
         pose proof (typing_wf_local typedConstructor) as wfBranch.
         set (n := #|cd.(cstr_args)|).
@@ -1663,6 +1777,49 @@ Proof.
   eapply type_Cumul; [|exact typedX|exact converted].
   exact (type_Case Σ Γ ci p c (unindexed_observer_branches_from_bodies ind md id bodies) indices sx md id
     declared motive typedC side branches sorted).
+Qed.
+
+Theorem parameterized_case_observer_typing_from_bodies_with_index_lets
+    {Γ ind md id u c pars indices X sx} (bodies : nat -> constructor_body -> term) :
+  let p := parameterized_observer_predicate ind md id u pars indices X sx in
+  let ci := mk_case_info ind md.(ind_npars) (relevance_of_sort sx) in
+  declared_inductive Σ ind md id ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  #|pars| = md.(ind_npars) ->
+  (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) sx ->
+  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
+    typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
+  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+Proof.
+  intros p ci declared consistent parameterCount _ finite noEta allowed
+    typedC typedX typedBodies.
+  exact (parameterized_case_observer_typing_from_bodies_with_lets bodies
+    declared consistent parameterCount finite noEta allowed typedC typedX typedBodies).
+Qed.
+
+Theorem parameterized_case_observer_typing_from_bodies_parameter_lets
+    {Γ ind md id u c pars indices X sx} (bodies : nat -> constructor_body -> term) :
+  let p := parameterized_observer_predicate ind md id u pars indices X sx in
+  let ci := mk_case_info ind md.(ind_npars) (relevance_of_sort sx) in
+  declared_inductive Σ ind md id ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  #|pars| = md.(ind_npars) ->
+  assumption_context id.(ind_indices) ->
+  (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) sx ->
+  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
+    typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
+  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+Proof.
+  intros p ci declared consistent parameterCount _ fields finite noEta allowed
+    typedC typedX typedBodies.
+  exact (parameterized_case_observer_typing_from_bodies_with_index_lets bodies
+    declared consistent parameterCount fields finite noEta allowed typedC typedX typedBodies).
 Qed.
 
 Theorem parameterized_case_observer_typing_from_bodies
@@ -1806,6 +1963,103 @@ Proof.
       - exact (wf_sort_super (wf_sort_type0 Σ)). }
     exact (type_app_spine_sort variables liftedHandler sorted).
   - exact (type_Sort Σ _ Sort.type0 wfBranch (wf_sort_type0 Σ)).
+Qed.
+
+Theorem constant_spine_observer_typing_with_lets
+    {Γ ind ctor md id cd u pars indices c X sx handler fallback} :
+  declared_constructor Σ (ind, ctor) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  #|pars| = md.(ind_npars) ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) sx ->
+  typing Σ Γ c (tInd ind u (pars ++ indices)) ->
+  typing Σ Γ X (tSort sx) -> typing Σ Γ fallback X ->
+  typing Σ Γ handler (it_mkProd_or_LetIn
+    (inst_case_context pars u (cstr_branch_context ind md cd)) sx
+    (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
+  typing Σ Γ (constant_spine_observer ind md id cd ctor u pars indices c X sx handler fallback) X.
+Proof.
+  intros declared consistent parameterCount finite noEta allowed typedC typedX typedFallback typedHandler.
+  pose proof (typing_wf_local typedC) as wfΓ.
+  pose proof (declared_observer_inductive_walk (proj1 declared) typedC) as walk.
+  unfold ind_telescope in walk. rw subst_instance_app_ctx /app_context rev_app_distr in walk.
+  destruct (ctx_inst_app_inv walk) as [parameterWalk indexWalk]. clear indexWalk.
+  rw context_assumptions_rev context_assumptions_subst_instance
+    (onNpars (on_declared_inductive (proj1 declared)).1)
+    (firstn_app_left _ pars indices (eq_sym parameterCount)) in parameterWalk.
+  eapply (parameterized_case_observer_typing_from_bodies_with_lets (sx := sx)
+    (constant_spine_observer_body ctor
+      (inst_case_context pars u (cstr_branch_context ind md cd)) X sx handler fallback));
+    [exact (proj1 declared)|exact consistent|exact parameterCount
+    |exact finite|exact noEta|exact allowed|exact typedC
+    |exact typedX|].
+  intros k branchDecl atBranch.
+  pose proof (declared_observer_constructor_with_lets (ind := ind) (k := k)
+    wfΓ (conj (proj1 declared) atBranch) consistent parameterWalk) as generic.
+  pose proof (typing_wf_local generic) as wfBranch.
+  unfold constant_spine_observer_body.
+  destruct (Nat.eqb_spec k ctor) as [same|different].
+  - subst k. assert (branchDecl = cd).
+    { pose proof (proj2 declared) as selected. cbn in selected. congruence. }
+    subst branchDecl.
+    set (Δ := inst_case_context pars u (cstr_branch_context ind md cd)) in *.
+    assert (len : #|Δ| = #|cd.(cstr_args)|).
+    { unfold Δ. rw inst_case_context_length cstr_branch_context_length. reflexivity. }
+    pose proof (ctx_inst_self (Γ := Γ) (Δ := Δ) wfBranch) as variables.
+    assert (vars : to_extended_list Δ = to_extended_list cd.(cstr_args)).
+    { unfold Δ, inst_case_context, cstr_branch_context, to_extended_list.
+      rw to_extended_list_k_subst.
+      change (to_extended_list (expand_lets_ctx md.(ind_params) cd.(cstr_args))@[u] =
+        to_extended_list cd.(cstr_args)).
+      now rw to_extended_list_subst_instance observer_expand_lets_context_variables. }
+    rw len vars in variables.
+    destruct (annotated_typing_boundary typedHandler) as [sH sortedHandler].
+    pose proof (weakening Σ Γ Δ _ _ wfΣ wfBranch typedHandler) as liftedHandler.
+    pose proof (weakening Σ Γ Δ _ _ wfΣ wfBranch sortedHandler) as liftedSorted.
+    rw len lift_it_mkProd_or_LetIn in liftedHandler, liftedSorted.
+    rw Nat.add_0_r -len in liftedHandler, liftedSorted.
+    assert (codomainLift :
+      lift #|Δ| #|Δ| (lift0 #|Δ| X) =
+      lift0 #|Δ| (lift0 #|Δ| X)).
+    { rw !simpl_lift; try lia; reflexivity. }
+    rw codomainLift in liftedHandler, liftedSorted.
+    assert (result : typing Σ (Γ ,,, Δ)
+      (mkApps (lift0 #|Δ| handler)
+        (app_spine (lift_context #|Δ| 0 Δ) sx
+          (lift0 #|lift_context #|Δ| 0 Δ| (lift0 #|Δ| X))
+            (to_extended_list cd.(cstr_args))))
+      (lift0 #|Δ| X)).
+    { eapply type_app_spine_constant.
+      - now rw len.
+      - rw lift_context_length. exact liftedHandler.
+      - rw lift_context_length. exact liftedSorted. }
+    now rw lift_context_length len in result.
+  - pose proof (weakening Σ Γ _ _ _ wfΣ wfBranch typedFallback) as result.
+    rw inst_case_context_length cstr_branch_context_length in result.
+    exact result.
+Qed.
+
+Theorem constant_spine_observer_typing_parameter_lets
+    {Γ ind ctor md id cd u pars indices c X sx handler fallback} :
+  declared_constructor Σ (ind, ctor) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  #|pars| = md.(ind_npars) ->
+  assumption_context id.(ind_indices) ->
+  (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
+    assumption_context branchDecl.(cstr_args)) ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) sx ->
+  typing Σ Γ c (tInd ind u (pars ++ indices)) ->
+  typing Σ Γ X (tSort sx) -> typing Σ Γ fallback X ->
+  typing Σ Γ handler (it_mkProd_or_LetIn
+    (inst_case_context pars u (cstr_branch_context ind md cd)) sx
+    (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
+  typing Σ Γ (constant_spine_observer ind md id cd ctor u pars indices c X sx handler fallback) X.
+Proof.
+  intros declared consistent parameterCount _ _ finite noEta allowed
+    typedC typedX typedFallback typedHandler.
+  exact (constant_spine_observer_typing_with_lets declared consistent parameterCount
+    finite noEta allowed typedC typedX typedFallback typedHandler).
 Qed.
 
 Theorem constructor_spine_observer_typing
@@ -2257,6 +2511,41 @@ Proof.
 Qed.
 
 (** Constant observers with explicit parameter and index spines. *)
+Theorem parameterized_case_observer_typing_with_lets
+    {Γ ind md id u c pars indices X sx} (values : nat -> term) :
+  let p := parameterized_observer_predicate ind md id u pars indices X sx in
+  let ci := mk_case_info ind md.(ind_npars) (relevance_of_sort sx) in
+  declared_inductive Σ ind md id ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  #|pars| = md.(ind_npars) ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) sx ->
+  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  (forall i, typing Σ Γ (values i) X) ->
+  typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
+Proof.
+  intros p ci declared consistent parameterCount finite noEta allowed typedC typedX typedValues.
+  pose proof (declared_observer_inductive_walk declared typedC) as walk.
+  unfold ind_telescope in walk. rw subst_instance_app_ctx /app_context rev_app_distr in walk.
+  destruct (ctx_inst_app_inv walk) as [parameterWalk indexWalk].
+  clear indexWalk.
+  rw context_assumptions_rev context_assumptions_subst_instance
+    (onNpars (on_declared_inductive declared).1)
+    (firstn_app_left _ pars indices (eq_sym parameterCount)) in parameterWalk.
+  eapply (parameterized_case_observer_typing_from_bodies_with_lets
+    (fun k cd => lift0 #|cstr_branch_context ind md cd| (values k)));
+    [exact declared|exact consistent|exact parameterCount
+    |exact finite|exact noEta|exact allowed
+    |exact typedC|exact typedX|].
+  intros k cd selected.
+  pose proof (declared_observer_constructor_with_lets (ind := ind) (k := k)
+    (typing_wf_local typedC) (conj declared selected) consistent parameterWalk) as typedConstructor.
+  pose proof (weakening Σ Γ (inst_case_context pars u (cstr_branch_context ind md cd))
+    _ _ wfΣ (typing_wf_local typedConstructor) (typedValues k)) as valueLift.
+  rw inst_case_context_length in valueLift.
+  now rw cstr_branch_context_length in valueLift |- *.
+Qed.
+
 Theorem parameterized_case_observer_typing_parameter_lets
     {Γ ind md id u c pars indices X sx} (values : nat -> term) :
   let p := parameterized_observer_predicate ind md id u pars indices X sx in
@@ -2272,28 +2561,10 @@ Theorem parameterized_case_observer_typing_parameter_lets
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
 Proof.
-  intros p ci declared consistent parameterCount indexAssumptions fields
-    finite noEta allowed typedC typedX typedValues.
-  pose proof (declared_observer_inductive_walk declared typedC) as walk.
-  unfold ind_telescope in walk. rw subst_instance_app_ctx /app_context rev_app_distr in walk.
-  destruct (ctx_inst_app_inv walk) as [parameterWalk indexWalk].
-  clear indexWalk.
-  rw context_assumptions_rev context_assumptions_subst_instance
-    (onNpars (on_declared_inductive declared).1)
-    (firstn_app_left _ pars indices (eq_sym parameterCount)) in parameterWalk.
-  eapply (parameterized_case_observer_typing_from_bodies_parameter_lets
-    (fun k cd => lift0 #|cstr_branch_context ind md cd| (values k)));
-    [exact declared|exact consistent|exact parameterCount
-    |exact indexAssumptions|exact fields|exact finite|exact noEta|exact allowed
-    |exact typedC|exact typedX|].
-  intros k cd selected.
-  pose proof (declared_observer_constructor_parameter_lets (ind := ind) (k := k)
-    (typing_wf_local typedC) (conj declared selected) consistent
-    (fields k cd selected) parameterWalk) as typedConstructor.
-  pose proof (weakening Σ Γ (inst_case_context pars u (cstr_branch_context ind md cd))
-    _ _ wfΣ (typing_wf_local typedConstructor) (typedValues k)) as valueLift.
-  rw inst_case_context_length in valueLift.
-  now rw cstr_branch_context_length in valueLift |- *.
+  intros p ci declared consistent parameterCount _ _ finite noEta allowed
+    typedC typedX typedValues.
+  exact (parameterized_case_observer_typing_with_lets values declared consistent
+    parameterCount finite noEta allowed typedC typedX typedValues).
 Qed.
 
 Theorem parameterized_case_observer_typing
@@ -2493,6 +2764,75 @@ Proof.
   rw (simpl_subst_k _ handler 0 _ len)
     (subst_context_lift_cancel _ 0 _ Δ len) variables.
   reflexivity.
+Qed.
+
+(** Iota substitutes both argument variables and the expanded definition
+    bodies. Only assumptions consume constructor arguments. *)
+Lemma constant_spine_observer_branch_iota_with_lets
+    {ind md id cd ctor u pars indices X sx handler fallback args} :
+  #|List.skipn md.(ind_npars) args| = context_assumptions cd.(cstr_args) ->
+  let Δ := inst_case_context pars u (cstr_branch_context ind md cd) in
+  let p := parameterized_observer_predicate ind md id u pars indices
+    X sx in
+  iota_red md.(ind_npars) p args
+    (mk_branch (cstr_branch_context ind md cd)
+      (constant_spine_observer_body ctor Δ X sx handler fallback ctor cd)) =
+    mkApps handler (app_spine Δ sx (lift0 #|Δ| X)
+      (List.skipn md.(ind_npars) args)).
+Proof.
+  intros count Δ p.
+  assert (vars : to_extended_list Δ = to_extended_list cd.(cstr_args)).
+  { unfold Δ, inst_case_context, cstr_branch_context, to_extended_list.
+    rw to_extended_list_k_subst.
+    change (to_extended_list (expand_lets_ctx md.(ind_params) cd.(cstr_args))@[u] =
+      to_extended_list cd.(cstr_args)).
+    now rw to_extended_list_subst_instance observer_expand_lets_context_variables. }
+  assert (arity : context_assumptions Δ = #|List.skipn md.(ind_npars) args|).
+  { unfold Δ, inst_case_context, cstr_branch_context.
+    rw context_assumptions_subst_context context_assumptions_subst_instance
+      context_assumptions_expand_lets_ctx. symmetry. exact count. }
+  pose proof (mk_ctx_subst_spec arity) as substitution.
+  pose proof (context_subst_subst_to_extended_list_k substitution) as variables.
+  fold (to_extended_list Δ) in variables. rw vars in variables.
+  unfold iota_red, constant_spine_observer_body.
+  rw Nat.eqb_refl.
+  change (subst0 (List.rev (List.skipn md.(ind_npars) args))
+    (expand_lets Δ
+      (mkApps (lift0 #|cd.(cstr_args)| handler)
+        (app_spine (lift_context #|cd.(cstr_args)| 0 Δ) sx (lift0 #|Δ| (lift0 #|cd.(cstr_args)| X))
+          (to_extended_list cd.(cstr_args))))) =
+    mkApps handler (app_spine Δ sx (lift0 #|Δ| X)
+      (List.skipn md.(ind_npars) args))).
+  rw -(context_subst_subst_expand_lets _ _ _ _ 0 substitution) subst_mkApps_app_spine.
+  assert (len : #|cd.(cstr_args)| = #|mk_ctx_subst Δ (List.skipn md.(ind_npars) args)|).
+  { rw -(context_subst_length substitution). unfold Δ.
+    rw inst_case_context_length cstr_branch_context_length. reflexivity. }
+  rw (simpl_subst_k _ handler 0 _ len)
+    (subst_context_lift_cancel _ 0 _ Δ len) variables.
+  rw lift_context_length.
+  assert (codomainLift : lift0 #|Δ| (lift0 #|cd.(cstr_args)| X) =
+    lift #|cd.(cstr_args)| #|Δ| (lift0 #|Δ| X)).
+  { rw !simpl_lift; try lia. f_equal. lia. }
+  rw codomainLift (simpl_subst_k _ (lift0 #|Δ| X) #|Δ| _ len).
+  reflexivity.
+Qed.
+
+Lemma constant_spine_observer_branch_iota_parameter_lets
+    {ind md id cd ctor u pars indices X sx handler fallback args} :
+  assumption_context cd.(cstr_args) ->
+  #|List.skipn md.(ind_npars) args| = #|cd.(cstr_args)| ->
+  let Δ := inst_case_context pars u (cstr_branch_context ind md cd) in
+  let p := parameterized_observer_predicate ind md id u pars indices
+    X sx in
+  iota_red md.(ind_npars) p args
+    (mk_branch (cstr_branch_context ind md cd)
+      (constant_spine_observer_body ctor Δ X sx handler fallback ctor cd)) =
+    mkApps handler (app_spine Δ sx (lift0 #|Δ| X)
+      (List.skipn md.(ind_npars) args)).
+Proof.
+  intros fields count Δ p.
+  apply constant_spine_observer_branch_iota_with_lets.
+  now rw (observer_assumption_context_length _ fields).
 Qed.
 
 Lemma constructor_spine_observer_branch_iota
@@ -3786,6 +4126,30 @@ Qed.
 
 (** Constructor tags and neutral no-confusion obtained from declaration-only
     observers, including families with nonempty parameter spines. *)
+Theorem parameterized_constructor_tags_equal_with_lets (injective : Property1 Σ)
+    {Γ ind k k' md id cd u u' args args' U} :
+  declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  k = k'.
+Proof.
+  intros declared relevant finite noEta allowed converted.
+  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typed.
+  destruct (constructor_at_parameterized_family declared typed)
+    as [consistent [parameterCount typedAtFamily]].
+  pose proof (typing_wf_local typed) as wfΓ.
+  pose proof (type_Sort Σ Γ observer_tag_sort wfΓ
+    (wf_sort_super (wf_sort_type0 Σ))) as typedResult.
+  pose proof (type_Sort Σ Γ Sort.type0 wfΓ (wf_sort_type0 Σ)) as typedValue.
+  pose proof (parameterized_case_observer_typing_with_lets (fun _ => tSort Sort.type0)
+    (proj1 declared) consistent parameterCount
+    finite noEta allowed typedAtFamily typedResult (fun _ => typedValue)) as observer.
+  exact (constructor_tags_equal_from_case injective
+    (ci := mk_case_info ind md.(ind_npars) (relevance_of_sort (Sort.super observer_tag_sort)))
+    (proj1 declared) relevant observer allowed converted).
+Qed.
+
 Theorem parameterized_constructor_tags_equal (injective : Property1 Σ)
     {Γ ind k k' md id cd u u' args args' U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
@@ -3811,6 +4175,30 @@ Proof.
   exact (constructor_tags_equal_from_case injective
     (ci := mk_case_info ind md.(ind_npars) (relevance_of_sort (Sort.super observer_tag_sort)))
     (proj1 declared) relevant observer allowed converted).
+Qed.
+
+Theorem parameterized_constructor_neutral_distinct_with_lets (injective : Property1 Σ)
+    {Γ ind k md id cd u args neutral U} :
+  declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
+  whne Σ Γ neutral -> False.
+Proof.
+  intros declared relevant finite noEta allowed converted stuck.
+  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typed.
+  destruct (constructor_at_parameterized_family declared typed)
+    as [consistent [parameterCount typedAtFamily]].
+  pose proof (typing_wf_local typed) as wfΓ.
+  pose proof (type_Sort Σ Γ observer_tag_sort wfΓ
+    (wf_sort_super (wf_sort_type0 Σ))) as typedResult.
+  pose proof (type_Sort Σ Γ Sort.type0 wfΓ (wf_sort_type0 Σ)) as typedValue.
+  pose proof (parameterized_case_observer_typing_with_lets (fun _ => tSort Sort.type0)
+    (proj1 declared) consistent parameterCount
+    finite noEta allowed typedAtFamily typedResult (fun _ => typedValue)) as observer.
+  exact (constructor_neutral_distinct_from_case injective
+    (ci := mk_case_info ind md.(ind_npars) (relevance_of_sort (Sort.super observer_tag_sort)))
+    (proj1 declared) relevant observer allowed converted stuck).
 Qed.
 
 Theorem parameterized_constructor_neutral_distinct (injective : Property1 Σ)

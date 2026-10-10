@@ -1603,9 +1603,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       Forall (fun cunivs =>
         Forall (fun argsort => leq_sort φ argsort ind_sort) cunivs) cunivss.
 
-    (** This ensures that all sorts in kelim are lower
-        or equal to the top elimination sort, if set.
-        For inductives in Type we do not check [kelim] currently. *)
+    (** Elimination permissions respect the declared propositional sort.
+        Type declarations with constructors permit unrestricted elimination. *)
 
     Definition constructor_univs := list sort.
     (* The sorts of the arguments context (without lets) *)
@@ -1638,10 +1637,14 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             however elimination restrictions apply. *)
         (allowed_eliminations_subset kelim (elim_sort_sprop_ind ind_finite cdecls) : Type)
       | Sort.fProp =>
-        (allowed_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Type)
+        (** Use unrestricted elimination exactly when permitted; otherwise
+            the completed declaration eliminates into Prop. *)
+        (kelim = elim_sort_prop_ind ind_finite cdecls \/
+          (kelim = IntoNone /\ cdecls = []))
       | Sort.fType =>
-        (** The inductive is predicative: check that all constructors arguments are
-            smaller than the declared universe. *)
+        (** Predicative inductives with constructors permit unrestricted elimination.
+            Constructor-free arity views may prohibit elimination. *)
+        (kelim = IntoAny \/ (kelim = IntoNone /\ cdecls = [])) ×
         check_constructors_smaller Σ cdecls ind_sort
 (*         × if indices_matter then
             type_local_ctx Σ params ind_indices ind_sort
@@ -1923,6 +1926,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct Sort.to_family; auto.
+        destruct X1 as [permissions bounds]. split; [exact permissions|now apply Xc].
       + apply (ind_relevance_compat X).
   Qed.
 
@@ -1978,8 +1982,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + constructor.
       + exact I.
       + rw /check_ind_sorts /=.
-        destruct Sort.to_family => /=;
-        [destruct ind_kelim => //|destruct ind_kelim => //|constructor].
+        destruct Sort.to_family => /=.
+        * destruct ind_kelim => //.
+        * right; split; reflexivity.
+        * split; [right; split; reflexivity|constructor].
       + apply (ind_relevance_compat X).
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.

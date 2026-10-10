@@ -2,21 +2,34 @@
 
 ## General theorem
 
-[PCUICNormalComplete.v](pcuic/theories/Conversion/PCUICNormalComplete.v)
-proves:
+`deep_normal_comparison_complete_from_injectivity` in
+[PCUICNormalComparisonInduction.v](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)
+proves general comparison completeness from:
 
-```coq
-deep_normal_comparison_complete :
-  wf Σ ->
-  DeepNormalizationIn Σ ->
-  Property1 Σ ->
-  CertifiedNeutralAppComparison Σ ->
-  DeepNormalComparisonComplete
-```
+- `wf Σ`;
+- `DeepNormalizationIn Σ`;
+- `Property1 Σ`;
+- `DeclarativeComparisonInjectivity Σ`, packaging
+  `DeclarativeNeutralInjectivity Σ` and `CoinductiveConstructorInjectivity Σ`.
 
-The statement compares two certified normalizations at a common assigned
-type, given declarative conversion of their source terms. Its conclusion is
-`normal_form_eqb Σ n m = true`.
+For two certified normalizations of convertible terms at a common assigned
+type, its conclusion is `normal_form_eqb Σ n m = true`.
+`CertifiedNeutralAppComparison` is derived by
+`joint_steps_certified_neutral_app`; it is not an additional hypothesis of
+this theorem. The original contract-based theorem in `PCUICNormalComplete.v`
+remains available.
+
+[PCUICNormalComparisonEquivalence.v](pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v)
+exposes both directions:
+
+- `certified_normal_comparison_iff_from_injectivity` for certified derivations;
+- `normal_derivation_comparison_iff_from_injectivity` for computational
+  `normal_derivation`, given typing of both terms and sorting of their common
+  assigned type.
+
+Both equate successful normal-form comparison with
+`cumulSpec0 typing Σ Γ Conv t u A`. Computational certification is proved
+from source typing, well-formedness, and `Property1`.
 
 `comparison_complete_observe` also permits distinct convertible assigned
 types. It handles structural forms directly and uses a neutral observer for
@@ -27,7 +40,7 @@ contract compares these forms, and injective renaming returns that comparison
 to the original context. Observer results have a relevant sort, including
 when the arguments are proofs.
 
-## Strength of the remaining contract
+## Strength of the application contract
 
 `certified_application_contract_iff_completeness` proves, under `wf`,
 `DeepNormalizationIn` and `Property1`, that
@@ -37,13 +50,11 @@ For the converse, normalization at the common universe provides term
 certificates; determinism identifies their forms with the supplied neutral
 certificates, and general completeness compares those term certificates.
 
-Consequently the observer proof does not reduce general completeness to a
-smaller declarative injectivity problem. Proving its remaining certified
-contract requires the strength of the original completeness theorem. The
-closed fragments below do not yet discharge that contract. A general proof
-must establish comparison and context transport together, including
-application arguments and substitutions, rather than invoke the observer to
-obtain those same comparisons.
+The observer contract has the strength of general completeness. The joint
+induction proves it from declarative injectivity by establishing type, term,
+and neutral comparison together. Its recursive argument comparisons use
+strictly smaller normal forms, so the observer proof introduces no circular
+use of completeness.
 
 ## Declarative properties
 
@@ -726,9 +737,8 @@ therefore needs no independent neutral-child comparison hypothesis.
 
 `joint_comparison_induction` proves the induction order at each size:
 first neutrals, then types, then terms. The type successor is proved for all
-certified type forms. The term successor is proved when neither compared
-form has a constructor at its head; only comparisons involving constructor
-heads remain as a local proof obligation. The type successor can use neutral comparison at
+certified type forms. The term successor covers all certified term forms,
+including constructors. The type successor can use neutral comparison at
 the current size; the term successor can use both type and neutral comparison
 at that size. Both use term comparison only at smaller sizes.
 
@@ -772,8 +782,8 @@ recursive arguments retain their irrelevant typing there.
 
 `type_comparison_below_successor` now dispatches every type head without a
 fixpoint callback or a restriction on nested heads. The joint induction and
-its certified application corollary retain only nonrecord constructor
-comparisons as a local proof obligation. No new global hypothesis is used.
+its certified application corollary also close nonrecord constructor
+comparison using generated observers and the explicit coinductive hypothesis.
 
 The fixpoint argument preparation now includes the declared telescope replay:
 
@@ -805,7 +815,8 @@ The fixpoint argument preparation now includes the declared telescope replay:
 
 The smashed-telescope selector connection and stuck-fixpoint opacity
 transport are proved and integrated into the unrestricted type successor.
-The remaining term comparison obligation concerns nonrecord constructor heads.
+Finite nonrecord constructor heads are covered by the generated observers;
+nonrecord coinductive heads use the explicit injectivity hypothesis.
 
 The term successor now includes these proved steps:
 
@@ -834,8 +845,8 @@ The term successor now includes these proved steps:
   lambda, or record forms. The proof and lambda exclusions use
   `nonrecord_constructor_positive_reduct`; they require no case observer.
 - `constructor_observer_ready` checks the existing observers' declaration
-  requirements: relevant family, assumption-only indices and fields, finite
-  block, and large elimination. Parameters may contain lets.
+  requirements: relevant family, finite block, and Type elimination or a
+  Prop family. Parameters, indices, and fields may contain lets.
 - `observable_constructor_normal_forms_comparison_step` first recovers the
   common inductive family from type injectivity, then compares tags and fields
   with the generated observers and strictly smaller term comparisons.
@@ -845,57 +856,34 @@ The term successor now includes these proved steps:
   transport is needed.
 - Constructor/cofixpoint comparison is excluded in both directions whenever
   the constructor family is finite, without observer requirements.
-- The successor leaves `unobserved_constructor_term_comparison_below` as its
-  local callback. Every invocation retains a nonrecord declaration failing
-  `constructor_observer_ready`. Record comparisons and comparisons covered
-  by the generated observers are fully integrated. The constructor/cofixpoint
-  invocations retain a coinductive constructor declaration.
+- `constructor_normal_relevance` recovers relevant declaration metadata from
+  a certified nonrecord constructor normal form. Checked elimination metadata
+  then makes every finite such declaration observer-ready.
+  `unobserved_constructor_term_comparison_closed` discharges the residual
+  successor branch by impossibility. The joint induction has no constructor
+  callback. Coinductive comparisons use the approved explicit hypothesis.
 
 `neutral_universe_comparison_from_children` uses declarative head injectivity
 to obtain source agreement at a universe, then applies the neutral induction.
 `joint_steps_certified_neutral_app` derives `CertifiedNeutralAppComparison`
-when constructor comparison outside observer coverage is supplied. It is a conditional
-theorem; the public completeness theorem still requires the certified
-application contract until that proof is completed. No successor proof is
-postulated.
+from normalization, `Property1`, and `DeclarativeComparisonInjectivity`,
+which combines neutral and nonrecord coinductive constructor injectivity. General completeness
+and the public comparison equivalences use this derived contract.
 
-## Remaining general proof
+## Telescopes with definitions
 
-`conversion_observer_head_agreement` transfers conversion through a typed
-observer application to its certified weak-head results. Its tag and field
-corollaries recover equality of context-variable tags and declarative
-conversion of fields exposed as neutral application arguments. They use
-`wf Σ` and the existing `DeclarativeNeutralInjectivity`, without normalization,
-`Property1`, or certified comparison completeness. Input conversion may use
-any assigned type: application typing supplies the observer's argument type.
-These are local results with explicit reduction witnesses. A general
-constructor-injectivity proof still needs to construct suitable typed
-observers. Restricted elimination and the prohibition on cases over
-coinductive families prevent assuming that such observers always exist.
+The observer construction permits let bindings in parameters, indices, and
+constructor fields:
 
-`cofix_canonical_type_normal_forms_no_confusion` and
-`constructor_canonical_type_normal_forms_no_confusion` exclude conversion
-between a value form and a sort, product, or inductive type form, including
-across converted ambient contexts. The constructor result also covers
-eta-expanded records. These lemmas use `wf Σ` and `Property1`; neither
-normalization nor head injectivity nor child comparison is required.
-
-Removing `CertifiedNeutralAppComparison` still requires constructor
-comparisons outside observer coverage in the joint induction. Neutral recursion, the type successor,
-and the other term-head cases are proved. Their smaller term comparisons
-will be discharged when the constructor obligation is closed.
-Local steps for ordinary applications, stuck fixpoint spines, relevant cases
-across convertible ambient contexts, and both empty and nonempty SProp cases
-are proved, but their induction hypotheses remain to be discharged.
-Full declarative injectivity supplies no-confusion between neutral and opaque
-cofixpoint sources,
-separately from `Property2App`. The remaining induction work is the general
-constructor comparison step, including comparisons outside the observer
-coverage.
-The open cases include constructor fields or indices containing lets,
-restricted elimination, and nonrecord coinductive declarations. General tags,
-fields, and no-confusion with opaque heads remain open in those cases: `Property1`
-concerns types, while the extended head injectivity contract covers neutrals
-and cofixpoint spines.
-The general theorem has not yet been proved using only normalization, `Property1`,
-and `DeclarativeNeutralInjectivity`.
+- `PCUICContextSelfInstantiation.v` proves self-instantiation of any
+  well-formed telescope. Its complete substitution unfolds local definitions
+  and is pointwise convertible to identity in the original context.
+- `observer_telescope_parameter_instance_with_lets` constructs the complete
+  parameter-and-field substitution. `declared_observer_constructor_with_lets`
+  converts the inferred conclusion back to the declaration's indices.
+- `parameterized_case_observer_typing_from_bodies_with_lets` and
+  `constant_spine_observer_typing_with_lets` construct typed observers.
+- `constant_spine_observer_branch_iota_with_lets` computes the observer using
+  the complete context substitution. Only assumptions consume arguments.
+- The general constructor tag, no-confusion, and argument-conversion lemmas
+  are used by the joint induction without assumption-only telescope checks.

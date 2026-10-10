@@ -5,11 +5,12 @@
     conversion is [cumulSpec0 typing Σ Γ Conv t u A]. Both terms have the
     same assigned type [A]. The index [Conv] fixes declarative conversion.
 
-    [normal_derivation_comparison_iff] states the equivalence for the
-    computational [normal_derivation]. Besides well-formedness,
-    normalization existence, [Property1], and [CertifiedNeutralAppComparison], its completeness
-    direction uses [computational_normal_certification] to recover certified
-    derivations with the same forms from the supplied typing evidence.
+    [normal_derivation_comparison_iff_from_injectivity] states the equivalence
+    for computational [normal_derivation], using normalization existence,
+    [Property1], and [DeclarativeComparisonInjectivity], which packages neutral
+    injectivity with nonrecord coinductive constructor injectivity. The joint induction derives the
+    certified application comparison contract. Computational certification
+    recovers certified derivations with the same forms from source typing.
     [certify_computational_projection_step] certifies computational projection
     reduction from source typing, including convertible parameters.
 
@@ -40,7 +41,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalStructuralComplete PCUICNormalReductionComplete PCUICNormalCongruenceComplete
   PCUICNormalFixCongruenceComplete
   PCUICComputationalNormalSound
-  PCUICComputationalNormalComparison PCUICComputationalNormalCertification.
+  PCUICComputationalNormalComparison PCUICComputationalNormalCertification
+  PCUICNormalComparisonInduction.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -109,6 +111,44 @@ Proof.
 Qed.
 
 End Equivalence.
+
+(** The application comparison contract is derived by the joint induction.
+    The combined declarative injectivity hypothesis includes nonrecord
+    coinductive constructors, which have no case eliminator. *)
+Theorem certified_normal_comparison_iff_from_injectivity
+    {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) (normalizes : TypingCertificates.DeepNormalizationIn Σ)
+    (injective : Property1 Σ)
+    (headInjectivity : DeclarativeComparisonInjectivity Σ)
+    {Γ t u A n m nA mA s s'}
+    (ht : TypingCertificates.deep_normal Σ Γ t n A nA s)
+    (hu : TypingCertificates.deep_normal Σ Γ u m A mA s') :
+  (normal_form_eqb Σ n m = true) <~>
+  cumulSpec0 typing Σ Γ Conv t u A.
+Proof.
+  exact (certified_normal_comparison_iff wfΣ normalizes injective
+    (joint_steps_certified_neutral_app wfΣ normalizes injective headInjectivity) ht hu).
+Qed.
+
+Theorem normal_derivation_comparison_iff_from_injectivity
+    {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : wf Σ) (normalizes : TypingCertificates.DeepNormalizationIn Σ)
+    (injective : Property1 Σ)
+    (headInjectivity : DeclarativeComparisonInjectivity Σ)
+    {Γ t u A n m nA mA s s'}
+    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
+    (hAs : typing Σ Γ A (tSort s)) (hAs' : typing Σ Γ A (tSort s'))
+    (hn : PCUICDeepNormal.normal_derivation Σ
+      (PCUICDeepNormal.nj_normal Γ t n A nA s))
+    (hm : PCUICDeepNormal.normal_derivation Σ
+      (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
+  (normal_form_eqb Σ n m = true) <~>
+  cumulSpec0 typing Σ Γ Conv t u A.
+Proof.
+  exact (normal_derivation_comparison_iff wfΣ normalizes injective
+    (joint_steps_certified_neutral_app wfΣ normalizes injective headInjectivity)
+    ht hu hAs hAs' hn hm).
+Qed.
 
 (** Computational reduction witnesses are certified from source typing;
     their common endpoints need no separately supplied typing evidence. *)

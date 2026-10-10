@@ -335,6 +335,24 @@ Proof using wfΣ.
   destruct (h hc hf hP) as [τ [hτ ht]]. exact ht.
 Qed.
 
+(** A telescope application can return a type from the ambient context.
+    Lifting that type past the telescope makes the result independent of
+    its arguments, including arguments for let-bound declarations. *)
+Lemma type_app_spine_constant {Γ Δ args f X s U} :
+  ctx_inst (typing Σ) Γ args (List.rev Δ) ->
+  Σ ;;; Γ |- f : it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) ->
+  Σ ;;; Γ |- it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) : U ->
+  Σ ;;; Γ |- mkApps f (app_spine Δ s (lift0 #|Δ| X) args) : X.
+Proof using wfΣ.
+  intros walk typed sorted.
+  pose proof (type_app_spine_tel Γ (List.rev Δ) s (lift0 #|Δ| X) [] args f U) as applySpine.
+  rw List.rev_involutive subst_telescope_empty !subst_empty in applySpine.
+  destruct (applySpine walk typed sorted) as [τ [made result]].
+  pose proof (make_context_subst_length _ _ _ _ made) as lengthSubstitution.
+  rw List.length_rev Nat.add_0_r in lengthSubstitution.
+  now rw (simpl_subst_k τ X 0 #|Δ| (eq_sym lengthSubstitution)) in result.
+Qed.
+
 Lemma case_type_sorting {Γ ci p c indices ps md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   Σ ;;; Γ ,,, case_predicate_context ci.(ci_ind) md id p |- p.(preturn) : tSort ps ->

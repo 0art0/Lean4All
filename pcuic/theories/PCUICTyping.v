@@ -43,6 +43,21 @@ Fixpoint isArity T :=
 
 Include PCUICEnvTyping.
 
+(** Every completed Prop declaration with constructors permits Prop-valued
+    observers, including when unrestricted elimination is unavailable. *)
+Lemma check_prop_elimination Σ kelim cdecls finite :
+  cdecls <> [] -> check_ind_sorts Σ kelim cdecls finite sProp ->
+  is_allowed_elimination kelim sProp = true.
+Proof.
+  intros nonempty checked.
+  change (kelim = elim_sort_prop_ind finite cdecls \/
+    (kelim = IntoNone /\ cdecls = [])) in checked.
+  destruct checked as [canonical|[_ empty]]; [|contradiction].
+  rw canonical. unfold elim_sort_prop_ind.
+  destruct cdecls as [|us [|us' rest]]; cbn; [reflexivity| |reflexivity].
+  destruct (forallb Sort.is_propositional us); reflexivity.
+Qed.
+
 
 Reserved Notation "'wf_local' Σ Γ " (at level 9, Σ, Γ at next level).
 
@@ -661,7 +676,10 @@ Proof.
   - exact I.
   - (* No constructor sorts need checking, and no elimination is permitted. *)
     unfold check_ind_sorts. cbn.
-    destruct Sort.to_family; constructor.
+    destruct Sort.to_family.
+    + constructor.
+    + right; split; reflexivity.
+    + split; [right; split; reflexivity|constructor].
   - exact X.(ind_relevance_compat).
 Qed.
 
