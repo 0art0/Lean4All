@@ -272,6 +272,24 @@ computational path converted:
 Re-checked after the last file (`TemplateAnnotationRecovery.v`) was
 restated, with the whole safechecker building.
 
+There is now a second, sharper witness, in
+`safechecker/theories/TemplateQuoteCheck.v`: the checker RUNS inside Rocq on
+a quoted Rocq definition. `MetaRocq Quote Recursively Definition` gives the
+`Ast.Env.global_env`, `check_template_environment` is applied to it, and
+`vm_compute` answers `Some` for a polymorphic identity, for the inductive
+`nat`, and for `two : nat := S (S O)`, in about a second each. The three
+assumptions are supplied as `Axiom`s and never scrutinized, which is exactly
+what the sweep was for: before it, a derivation-returning checker could not
+reduce at all.
+
+It also showed what the sweep does NOT fix. A decision the checker reduces
+has to be TRANSPARENT: the four `For_all` decisions of
+`TemplateEnvUniverses.v` were closed with `Qed`, and `vm_compute` ground on
+for five minutes and four gigabytes around the stuck `match` before they were
+made `Defined`. Opacity in the computational path is a separate failure mode
+from a non-propositional certificate, and it is invisible to extraction,
+which erases the proof either way.
+
 The driver used is `extract_check.v`: import `TemplateIndCheck`, set the
 extraction language to Haskell, `Print Assumptions
 check_template_environment` and extract it. OCaml extraction of this tree

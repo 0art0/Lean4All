@@ -2,26 +2,24 @@
 (** * Running the checker on a quoted Rocq term
 
     [check_template_environment] takes an [Ast.Env.global_env], which is what
-    the quoting plugin returns, so the two fit together with nothing in
-    between: quote a Rocq definition recursively, hand the environment to the
-    checker, and reduce.
+    the quoting plugin of [template-rocq] returns, so the two fit together
+    with nothing in between: quote a Rocq definition recursively, hand the
+    environment to the checker, and reduce.
 
     What the checker still needs from outside is collected in
-    [elaboration_resources].  After the squash sweep three of its four
-    arguments are PROPOSITIONS, so assuming them here costs no reduction: a
-    proof of a proposition is never scrutinized by the computation.  The
-    fourth, the guard decision, is data, and the guard is an axiom of this
-    tree, so an input containing a fixpoint or a cofixpoint stops the
-    evaluation at the point where the checker asks about it.  Inputs without
-    recursion run through.
+    [elaboration_resources].  After the squash sweep three of its four fields
+    are PROPOSITIONS, so assuming them here costs no reduction: a proof of a
+    proposition is never scrutinized by the computation.  The fourth, the
+    guard decision, is data, and the guard is an axiom of this tree, so an
+    input containing a fixpoint or a cofixpoint stops the evaluation at the
+    point where the checker asks about it.  The inputs below have no
+    recursion in them and run through.
 
-    NOT COMPILED YET, and so not listed in `_RocqProject.in`: another session
-    was editing the pcuic sources in this worktree when this was written, so
-    nothing downstream of them could be compiled.  The quoting side IS
-    checked, in `template-rocq/theories/QuoteTests.v`.  What is left is to
-    compile this file and to see whether [vm_compute] carries
-    [check_template_environment] to an answer on the one declaration below,
-    and how fast. *)
+    The other condition for reducing at all is that the decisions the checker
+    makes be TRANSPARENT.  The four [For_all] decisions of
+    [TemplateEnvUniverses] were closed with [Qed], and an opaque [sumbool]
+    stops evaluation dead: [vm_compute] ground on for five minutes and four
+    gigabytes around a stuck [match] before those were made [Defined]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -53,25 +51,44 @@ Definition quoted_resources : elaboration_resources sprop_checker_flags :=
      res_head := 10;
      res_fuel := 1000 |}.
 
-(** A definition with no recursion in it, quoted with everything it depends
-    on, and checked. *)
+Definition accepted {A} (answer : option A) : bool :=
+  match answer with Some _ => true | None => false end.
+
+(** ** A definition with binders and a sort *)
+
 Definition identity_on_sorts := fun (A : Type) (x : A) => x.
 MetaRocq Quote Recursively Definition quoted_identity := identity_on_sorts.
 
 Definition checked_identity :=
   check_template_environment quoted_resources quoted_identity.1.
 
-(** The answer is data: whether the walk accepted the environment. *)
-Definition identity_accepted : bool :=
-  match checked_identity with Some _ => true | None => false end.
+Example identity_is_accepted : accepted checked_identity = true.
+Proof. vm_compute. reflexivity. Qed.
 
-(** What to try next, once the object files of the tree agree again:
+(** ** An inductive, with its arity, constructors and eliminations *)
 
-      Example identity_accepted_computes : identity_accepted = true.
-      Proof. vm_compute. reflexivity. Qed.
+MetaRocq Quote Recursively Definition quoted_nat := nat.
 
-    Soundness is the separate theorem, and it is a proposition: nothing of it
-    survives into the computation above. *)
-Theorem checked_identity_is_well_formed result :
-  checked_identity = Some result -> ∥ wf result.π1 ∥.
-Proof. exact (check_template_environment_sound quoted_resources quoted_identity.1 result). Qed.
+Definition checked_nat := check_template_environment quoted_resources quoted_nat.1.
+
+Example nat_is_accepted : accepted checked_nat = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(** ** A definition that uses the inductive: a constant, a constructor and an
+       application, checked in the environment the declarations before it
+       built *)
+
+Definition two : nat := S (S O).
+MetaRocq Quote Recursively Definition quoted_two := two.
+
+Definition checked_two := check_template_environment quoted_resources quoted_two.1.
+
+Example two_is_accepted : accepted checked_two = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(** Soundness is the separate theorem, and it is a proposition: nothing of it
+    survives into the computations above.  That is what the squash sweep
+    bought, and it is why they reduce. *)
+Theorem checked_two_is_well_formed result :
+  checked_two = Some result -> ∥ wf result.π1 ∥.
+Proof. exact (check_template_environment_sound quoted_resources quoted_two.1 result). Qed.

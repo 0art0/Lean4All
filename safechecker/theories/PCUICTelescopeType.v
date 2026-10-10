@@ -186,8 +186,14 @@ Definition arity_body (params : context) (indices : context) (s : Sort.t)
 Lemma check_ind_sorts_none finite s :
   check_ind_sorts Σ IntoNone [] finite s.
 Proof.
+  (* with no constructors the only elimination allowed is [IntoNone], which
+     is the right branch of the disjunction the Prop and Type cases now
+     carry *)
   unfold check_ind_sorts.
-  destruct (Sort.to_family s); [reflexivity|reflexivity|constructor].
+  destruct (Sort.to_family s).
+  - reflexivity.
+  - right. split; reflexivity.
+  - split; [right; split; reflexivity|constructor].
 Qed.
 
 Lemma on_ind_body_arity {kn mdecl i params indices s name kelim r} :

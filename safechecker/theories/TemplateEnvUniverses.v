@@ -35,7 +35,7 @@ Proof.
     assert (hb : LevelSet.for_all f s = true)
       by (apply LevelSet.for_all_spec; [tc|exact h]).
     rw hb in e. discriminate e.
-Qed.
+Defined.
 
 Lemma ucset_for_all_dec (f : UnivConstraint.t -> bool) s :
   {UnivConstraintSet.For_all (fun c => f c = true) s} +
@@ -47,9 +47,12 @@ Proof.
     assert (hb : UnivConstraintSet.for_all f s = true)
       by (apply UnivConstraintSet.for_all_spec; [tc|exact h]).
     rw hb in e. discriminate e.
-Qed.
+Defined.
 
-(** A [For_all] of a predicate that a boolean one decides pointwise. *)
+(** A [For_all] of a predicate that a boolean one decides pointwise.  These
+    four decisions are [Defined], not [Qed]: the checker REDUCES them, and an
+    opaque [sumbool] stops evaluation dead, as a [vm_compute] of the universe
+    check on the empty environment shows. *)
 Lemma levelset_For_all_dec {P : Level.t -> Prop} (f : Level.t -> bool)
     (spec : forall l, P l <-> f l = true) s :
   {LevelSet.For_all P s} + {~ LevelSet.For_all P s}.
@@ -57,7 +60,7 @@ Proof.
   destruct (levelset_for_all_dec f s) as [yes|no].
   - left. intros l hin. apply (spec l). exact (yes l hin).
   - right. intro h. apply no. intros l hin. apply (spec l). exact (h l hin).
-Qed.
+Defined.
 
 Lemma ucset_For_all_dec {P : UnivConstraint.t -> Prop} (f : UnivConstraint.t -> bool)
     (spec : forall c, P c <-> f c = true) s :
@@ -66,7 +69,7 @@ Proof.
   destruct (ucset_for_all_dec f s) as [yes|no].
   - left. intros c hin. apply (spec c). exact (yes c hin).
   - right. intro h. apply no. intros c hin. apply (spec c). exact (h c hin).
-Qed.
+Defined.
 
 (** ** The two pointwise conditions *)
 
@@ -163,10 +166,24 @@ Proof.
   - destruct (allowed_eliminations_subset kelim
       (elim_sort_sprop_ind ind_finite cdecls));
       [left; reflexivity|right; discriminate].
-  - destruct (allowed_eliminations_subset kelim
-      (elim_sort_prop_ind ind_finite cdecls));
-      [left; reflexivity|right; discriminate].
+  (* the propositional and predicative cases each allow [IntoNone] when the
+     declaration has no constructors, so each is a disjunction of decidable
+     equations *)
+  - destruct (Classes.eq_dec kelim (elim_sort_prop_ind ind_finite cdecls))
+      as [equal|different]; [left; left; exact equal|].
+    destruct (Classes.eq_dec kelim IntoNone) as [none|some];
+      [|right; intros [absurd|[absurd _]]; contradiction].
+    destruct cdecls as [|cd cdecls];
+      [left; right; split; [exact none|reflexivity]|].
+    right. intros [absurd|[_ absurd]]; [contradiction|discriminate].
   - destruct (check_constructors_smaller_dec
       (global_ext_constraints Σ) cdecls ind_sort) as [yes|no];
-      [left; exact yes|right; exact no].
+      [|right; intros [_ absurd]; exact (no absurd)].
+    destruct (Classes.eq_dec kelim IntoAny) as [any|notany];
+      [left; split; [left; exact any|exact yes]|].
+    destruct (Classes.eq_dec kelim IntoNone) as [none|some];
+      [|right; intros [[absurd|[absurd _]] _]; contradiction].
+    destruct cdecls as [|cd cdecls];
+      [left; split; [right; split; [exact none|reflexivity]|exact yes]|].
+    right. intros [[absurd|[_ absurd]] _]; [contradiction|discriminate].
 Defined.

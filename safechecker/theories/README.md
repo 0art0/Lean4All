@@ -287,11 +287,24 @@ removal and unary inductive eta expansion, and verifies their PCUIC typing.
 [`TemplateQuoteCheck.v`](TemplateQuoteCheck.v) quotes a Rocq definition with
 `MetaRocq Quote Recursively Definition`, from the quoting plugin of
 `template-rocq`, and runs `check_template_environment` on the environment it
-returns. The three assumptions the resources carry are propositions after the
-squash sweep, so assuming them there costs no reduction. The guard decision is
-data and the guard is an axiom, so an input containing a fixpoint or a
-cofixpoint stops the evaluation where the checker asks about it; inputs
-without recursion run through.
+returns. Three inputs are checked by the build, each with `vm_compute`:
+
+- a polymorphic identity, so binders and a sort;
+- the inductive `nat`, so an arity, constructors and eliminations;
+- `two : nat := S (S O)`, so a constant and a constructor application checked
+  in the environment the declarations before it built.
+
+The three assumptions the resources carry are propositions after the squash
+sweep, so assuming them costs no reduction. The guard decision is data and the
+guard is an axiom, so an input containing a fixpoint or a cofixpoint stops the
+evaluation where the checker asks about it; inputs without recursion run
+through, in about a second.
+
+The other condition for reducing at all is that the checker's decisions be
+TRANSPARENT. The four `For_all` decisions of `TemplateEnvUniverses.v` were
+closed with `Qed`, and an opaque `sumbool` stops evaluation dead: `vm_compute`
+ran for five minutes and four gigabytes around a stuck `match` before they
+were made `Defined`. Anything the checker reduces has to be `Defined`.
 
 
 ## Concrete annotation recovery

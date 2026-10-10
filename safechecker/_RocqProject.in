@@ -54,8 +54,6 @@ theories/PCUICIndProjCheck.v
 theories/PCUICPartialNormalization.v
 theories/TemplateIndCheck.v
 
-# Runs the checker on a quoted Rocq term, so it needs the quoting plugin of
-# template-rocq, which the root Makefile builds first.  NOT in the build yet:
-# it has never been compiled, because the pcuic object files were mid-rebuild
-# when it was written.  Uncomment once it compiles.
-# theories/TemplateQuoteCheck.v
+# runs the checker on a quoted Rocq term, so it needs the quoting plugin of
+# template-rocq, which the root Makefile builds first
+theories/TemplateQuoteCheck.v
