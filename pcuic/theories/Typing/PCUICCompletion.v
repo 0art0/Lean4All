@@ -40,7 +40,7 @@ Proof.
 Qed.
 
 Lemma completes_inductive_allowed Σ Σ' ind md id : completes Σ Σ' ->
-  declared_inductive Σ ind md id -> id.(ind_kelim) <> IntoNone ->
+  declared_inductive Σ ind md id -> id.(ind_kelim) <> None ->
   declared_inductive Σ' ind md id.
 Proof.
   intros [Σ0 kn md0 hm hl hne] [[he|hd] hi] hn.

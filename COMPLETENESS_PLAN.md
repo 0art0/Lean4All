@@ -724,6 +724,22 @@ and smaller-term comparison hypotheses. It needs neither a new injectivity
 hypothesis nor `CertifiedNeutralAppComparison`. The child hypotheses remain
 to be supplied by the joint certificate induction.
 
+## Elimination metadata
+
+`check_ind_sorts` requires stored permissions to admit the inductive's own
+sort for completed metadata (`Some permission`). Temporary constructor-free
+arity views carry `None`, separately from `allowed_eliminations`. The
+original subset checks still bound elimination for Prop and SProp, and the
+predicative constructor-universe checks remain unchanged. Prop declarations
+may retain `IntoProp` even when `IntoAny` is permitted.
+`declared_constructor_self_elimination` recovers the self-sort permission
+from a well-formed constructor declaration for the observer proof.
+SafeChecker builds completed bodies with `Some permission` and checks the
+same bounds with `check_ind_sorts_dec`. The computation examples in
+`TemplateEnvUniversesTests.v` distinguish completed empty inductives from
+temporary arities. Exporting an unfinished declaration to Template returns
+`None`, since Template declarations always have completed metadata.
+
 ## Joint comparison induction
 
 [PCUICNormalComparisonInduction.v](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)
@@ -857,8 +873,9 @@ The term successor now includes these proved steps:
 - Constructor/cofixpoint comparison is excluded in both directions whenever
   the constructor family is finite, without observer requirements.
 - `constructor_normal_relevance` recovers relevant declaration metadata from
-  a certified nonrecord constructor normal form. Checked elimination metadata
-  then makes every finite such declaration observer-ready.
+  a certified nonrecord constructor normal form. Aligned elimination metadata
+  admits the declaration's own sort, which makes every finite relevant
+  declaration observer-ready.
   `unobserved_constructor_term_comparison_closed` discharges the residual
   successor branch by impossibility. The joint induction has no constructor
   callback. Coinductive comparisons use the approved explicit hypothesis.

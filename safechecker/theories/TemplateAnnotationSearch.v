@@ -1292,7 +1292,7 @@ Proof.
   pose proof (pred := elimP (wf_predicateP md id p) wfp).
   destruct (instance_dec (Σ := Σ) md.(ind_universes) p.(puinst)) as [instance|invalid]; [|exact None].
   destruct (context_names_dec p.(pcontext) (ind_predicate_context ci.(ci_ind) md id)) as [names|invalid]; [|exact None].
-  refine (when_verified (is_allowed_elimination id.(ind_kelim) p.(psort)) _). intro elim.
+  refine (when_verified (is_allowed_ind_elimination id.(ind_kelim) p.(psort)) _). intro elim.
   destruct (Classes.eq_dec (relevance_of_sort p.(psort)) ci.(ci_relevance)) as [rel|invalid]; [|exact None].
   refine (when_verified (negb (isCoFinite md.(ind_finite))) _). intro finite_test.
   assert (finite : isCoFinite md.(ind_finite) = false) by now apply negb_true_iff.

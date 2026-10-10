@@ -433,8 +433,8 @@ Export (hints) Retroknowledge.
         indices over [Sort.super ind_sort], which a declaration built out of
         [ind_type] alone cannot recover, so the record carries it. *)
     ind_type_sort : Sort.t;
-    (** Allowed eliminations for the inductive. *)
-    ind_kelim : allowed_eliminations;
+    (** Completed elimination metadata; [None] marks a temporary arity view. *)
+    ind_kelim : option allowed_eliminations;
     (** Constructors of the inductive. Order is important. *)
     ind_ctors : list constructor_body;
     (** Names and types of primitive projections, if any. *)
@@ -1175,15 +1175,15 @@ Export (hints) Retroknowledge.
       environment extended with this declaration, which is what Lean's kernel
       does when it adds the inductive types before checking the constructors.
       Dropping the constructors and projections prevents their use before they
-      are checked. [IntoNone] also forbids case analysis: an unfinished block
-      must not be mistaken for a genuinely empty inductive. *)
+      are checked. Absent elimination metadata also forbids case analysis:
+      an unfinished block must not be mistaken for a genuinely empty inductive. *)
   Definition arities_body (idecl : one_inductive_body) :=
     {| ind_name := idecl.(ind_name);
        ind_indices := idecl.(ind_indices);
        ind_sort := idecl.(ind_sort);
        ind_type := idecl.(ind_type);
        ind_type_sort := idecl.(ind_type_sort);
-       ind_kelim := IntoNone;
+       ind_kelim := None;
        ind_ctors := [];
        ind_projs := [];
        ind_relevance := idecl.(ind_relevance) |}.

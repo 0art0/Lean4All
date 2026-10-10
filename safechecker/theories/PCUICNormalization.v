@@ -174,7 +174,8 @@ Proof.
   destruct id.(ind_ctors) as [|cd cds] eqn:ctors; [exact None|].
   destruct cds; [|exact None].
   destruct brs as [|br brs]; [exact None|]. destruct brs; [|exact None].
-  destruct id.(ind_kelim) eqn:elimination; [exact None|exact None|exact None|].
+  destruct id.(ind_kelim) as [[| |]|] eqn:elimination;
+    [exact None|exact None| |exact None].
   destruct (context_names_dec br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
     as [names|invalid]; [|exact None].
   refine (Some {| ic_mdecl := md; ic_idecl := id; ic_cdecl := cd; ic_branch := br;

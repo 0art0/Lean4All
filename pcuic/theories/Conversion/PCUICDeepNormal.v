@@ -44,7 +44,7 @@ Record normal_case_constraints {cf : checker_flags} (Σ : global_env_ext)
   ncc_instance : consistent_instance_ext Σ mdecl.(ind_universes) p.(puinst);
   ncc_context : eq_context_upto_names p.(pcontext)
     (ind_predicate_context ci.(ci_ind) mdecl idecl);
-  ncc_elimination : is_allowed_elimination idecl.(ind_kelim) ps;
+  ncc_elimination : is_allowed_ind_elimination idecl.(ind_kelim) ps;
   ncc_relevance : isSortRel ps ci.(ci_relevance);
   ncc_not_cofinite : isCoFinite mdecl.(ind_finite) = false;
   ncc_no_eta : eta_record idecl = false;
@@ -70,7 +70,7 @@ Record irrelevant_case_data {cf : checker_flags} (Σ : global_env_ext)
   ic_branch : branch term;
   ic_declared : declared_inductive Σ ci.(ci_ind) ic_mdecl ic_idecl;
   ic_relevance : ic_idecl.(ind_relevance) = Irrelevant;
-  ic_elimination : forall s, is_allowed_elimination ic_idecl.(ind_kelim) s;
+  ic_elimination : forall s, is_allowed_ind_elimination ic_idecl.(ind_kelim) s;
   ic_one_constructor : ic_idecl.(ind_ctors) = [ic_cdecl];
   ic_one_branch : brs = [ic_branch];
   ic_constraints : normal_case_constraints Σ ci p p.(psort) ic_mdecl ic_idecl;

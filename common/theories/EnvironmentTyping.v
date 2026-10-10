@@ -1591,7 +1591,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         on_projs_noidx : #|ind_indices| = 0;
         (** The inductive cannot have indices *)
 
-        on_projs_elim : idecl.(ind_kelim) = IntoAny;
+        on_projs_elim : idecl.(ind_kelim) = Some IntoAny;
         (** This ensures that all projections are definable *)
 
         on_projs_all : #|idecl.(ind_projs)| = context_assumptions (cstr_args cdecl);
@@ -1603,8 +1603,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       Forall (fun cunivs =>
         Forall (fun argsort => leq_sort φ argsort ind_sort) cunivs) cunivss.
 
-    (** Elimination permissions respect the declared propositional sort.
-        Type declarations with constructors permit unrestricted elimination. *)
+    (** Stored elimination permissions admit the inductive's own sort and
+        remain bounded by the permitted elimination class. Constructor-free
+        arity views have absent elimination metadata. *)
 
     Definition constructor_univs := list sort.
     (* The sorts of the arguments context (without lets) *)
@@ -1630,26 +1631,19 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
     Definition check_ind_sorts (Σ : global_env_ext)
               kelim cdecls ind_finite ind_sort : Type :=
+      ((is_allowed_ind_elimination kelim ind_sort = true) \/
+        (kelim = None /\ cdecls = [])) ×
       match Sort.to_family ind_sort with
       | Sort.fSProp =>
-        (** The inductive is declared in the proof-irrelevant sort SProp *)
-        (** No universe-checking to do: any size of constructor argument is allowed,
-            however elimination restrictions apply. *)
-        (allowed_eliminations_subset kelim (elim_sort_sprop_ind ind_finite cdecls) : Type)
+        (** Proof-irrelevant inductives may have arguments in any sort;
+            their permitted elimination class still bounds the metadata. *)
+        (ind_eliminations_subset kelim (elim_sort_sprop_ind ind_finite cdecls) : Type)
       | Sort.fProp =>
-        (** Use unrestricted elimination exactly when permitted; otherwise
-            the completed declaration eliminates into Prop. *)
-        (kelim = elim_sort_prop_ind ind_finite cdecls \/
-          (kelim = IntoNone /\ cdecls = []))
+        (ind_eliminations_subset kelim (elim_sort_prop_ind ind_finite cdecls) : Type)
       | Sort.fType =>
-        (** Predicative inductives with constructors permit unrestricted elimination.
-            Constructor-free arity views may prohibit elimination. *)
-        (kelim = IntoAny \/ (kelim = IntoNone /\ cdecls = [])) ×
+        (** Predicative constructor arguments are bounded by the inductive sort. *)
         check_constructors_smaller Σ cdecls ind_sort
-(*         × if indices_matter then
-            type_local_ctx Σ params ind_indices ind_sort
-          else True
- *)      end.
+      end.
 
     Record on_ind_body Σ mind mdecl i idecl :=
       { (** The type of the inductive must be an arity, sharing the same params
@@ -1925,8 +1919,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           intros; apply XPar => //.
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
+        destruct X1 as [permissions bounds]. split; [exact permissions|].
         destruct Sort.to_family; auto.
-        destruct X1 as [permissions bounds]. split; [exact permissions|now apply Xc].
       + apply (ind_relevance_compat X).
   Qed.
 
@@ -1982,10 +1976,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + constructor.
       + exact I.
       + rw /check_ind_sorts /=.
-        destruct Sort.to_family => /=.
-        * destruct ind_kelim => //.
-        * right; split; reflexivity.
-        * split; [right; split; reflexivity|constructor].
+        split; [right; split; reflexivity|].
+        destruct Sort.to_family; constructor.
       + apply (ind_relevance_compat X).
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.

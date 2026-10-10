@@ -192,7 +192,7 @@ Proof using All.
     eapply (consistent_ext_trans Σ0 φ univs); tea.
   - rw -subst_instance_case_predicate_context -subst_instance_app_ctx.
     exact (wfl_su wfpctx cu).
-  - now eapply is_allowed_elimination_subst_instance.
+  - now eapply is_allowed_ind_elimination_subst_instance.
   - now apply relevance_subst.
   - pose proof (c := ctx_inst_su ind_inst cu).
     assert (etel : subst_instance u
@@ -254,7 +254,7 @@ Lemma cumul_iota_irrel_subst_instance :
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     idecl.(ind_relevance) = Irrelevant ->
-    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+    (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     su_typing_pred Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->

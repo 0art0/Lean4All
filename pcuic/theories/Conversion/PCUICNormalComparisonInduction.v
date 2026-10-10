@@ -54,35 +54,37 @@ Section ComparisonInduction.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ).
 
-Lemma declared_type_constructor_elimination {i k md id cd} :
+Lemma declared_constructor_self_elimination {i k md id cd} :
   declared_constructor Σ (i, k) md id cd ->
-  Sort.to_family id.(ind_sort) = Sort.fType -> id.(ind_kelim) = IntoAny.
+  is_allowed_ind_elimination id.(ind_kelim) id.(ind_sort) = true.
 Proof.
-  intros declared predicative.
+  intro declared.
   pose proof (on_declared_inductive (proj1 declared)).2 as body.
-  pose proof (ind_sorts body) as sorts.
-  unfold check_ind_sorts in sorts. rw predicative in sorts.
-  destruct sorts as [[unrestricted|[unfinished empty]] bounds]; [exact unrestricted|].
+  eapply check_ind_elimination; [|exact (ind_sorts body)].
+  intro empty.
   pose proof (All2_length (onConstructors body)) as lengths.
   destruct declared as [_ selected]. cbn in selected.
   rw empty in lengths. destruct id.(ind_ctors); cbn in lengths, selected; [|lia].
   destruct k; discriminate selected.
 Qed.
 
+Lemma declared_type_constructor_elimination {i k md id cd} :
+  declared_constructor Σ (i, k) md id cd ->
+  Sort.to_family id.(ind_sort) = Sort.fType -> id.(ind_kelim) = Some IntoAny.
+Proof.
+  intros declared predicative.
+  pose proof (declared_constructor_self_elimination declared) as allowed.
+  destruct id.(ind_sort); cbn in predicative; try discriminate predicative;
+    destruct id.(ind_kelim) as [[| |]|]; cbn in allowed; try discriminate allowed; reflexivity.
+Qed.
+
 Lemma declared_prop_constructor_elimination {i k md id cd} :
   declared_constructor Σ (i, k) md id cd -> id.(ind_sort) = sProp ->
-  is_allowed_elimination id.(ind_kelim) sProp = true.
+  is_allowed_ind_elimination id.(ind_kelim) sProp = true.
 Proof.
   intros declared prop.
-  pose proof (on_declared_inductive (proj1 declared)).2 as body.
-  pose proof (ind_sorts body) as sorts.
-  rw prop in sorts.
-  eapply check_prop_elimination; [|exact sorts].
-  intro empty.
-  pose proof (All2_length (onConstructors body)) as lengths.
-  destruct declared as [_ selected]. cbn in selected.
-  rw empty in lengths. destruct id.(ind_ctors); cbn in lengths, selected; [|lia].
-  destruct k; discriminate selected.
+  pose proof (declared_constructor_self_elimination declared) as allowed.
+  now rw prop in allowed.
 Qed.
 
 Lemma comparison_whne_weakening {Γ Δ t} :
@@ -625,7 +627,7 @@ Lemma comparison_fixpoint_inductive_checks {ind md id} :
   check_recursivity_kind (lookup_env Σ) ind.(inductive_mind) Finite = true ->
   check_no_projections (lookup_env Σ) ind.(inductive_mind) = true ->
   md.(ind_finite) = Finite × eta_record id = false ×
-  is_allowed_elimination id.(ind_kelim) sSProp = true.
+  is_allowed_ind_elimination id.(ind_kelim) sSProp = true.
 Proof.
   intros declared finite nonrecord.
   unshelve eapply declared_inductive_to_gen in declared; tea.
@@ -1651,7 +1653,7 @@ Theorem constructor_prop_tags_equal_from_case
     {Γ ci p k k' u u' args args' brs oldT md id U X a b} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) sProp ->
+  is_allowed_ind_elimination id.(ind_kelim) sProp ->
   typing Σ Γ X (tSort sProp) -> whne Σ Γ X ->
   typing Σ Γ (tRel a) X -> typing Σ Γ (tRel b) X ->
   whne Σ Γ (tRel a) -> whne Σ Γ (tRel b) -> a <> b ->
@@ -1773,7 +1775,7 @@ Theorem constructor_prop_neutral_distinct_from_case
     {Γ ci p k u args brs oldT md id U neutral X a} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) sProp ->
+  is_allowed_ind_elimination id.(ind_kelim) sProp ->
   typing Σ Γ X (tSort sProp) -> whne Σ Γ X ->
   typing Σ Γ (tRel a) X -> whne Σ Γ (tRel a) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ci.(ci_ind) k u args) neutral U ->
@@ -2004,7 +2006,7 @@ Qed.
 Definition constructor_observer_ready (md : mutual_inductive_body) (id : one_inductive_body) : bool :=
   (match id.(ind_relevance) with Relevant => true | Irrelevant => false end) &&
   negb (isCoFinite md.(ind_finite)) &&
-  (is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ||
+  (is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ||
    Sort.is_prop id.(ind_sort)).
 
 Lemma type_constructor_observer_ready {i k md id cd} :
@@ -2039,14 +2041,14 @@ Lemma constructor_observer_ready_spec md id :
   constructor_observer_ready md id = true ->
   (id.(ind_relevance) = Relevant) ×
   (isCoFinite md.(ind_finite) = false) ×
-  ((is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) = true) +
+  ((is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) = true) +
    (id.(ind_sort) = sProp)).
 Proof.
   unfold constructor_observer_ready.
   move/andP=> [/andP [relevant finite] allowed].
   split; [destruct id.(ind_relevance); [reflexivity|discriminate relevant]|].
   split; [now apply negb_true_iff|].
-  destruct (is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort)) eqn:large.
+  destruct (is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort)) eqn:large.
   - left. reflexivity.
   - right. cbn in allowed.
     destruct id.(ind_sort); try discriminate allowed; reflexivity.

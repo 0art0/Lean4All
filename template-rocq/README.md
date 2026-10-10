@@ -51,7 +51,7 @@ What had to be ported, beyond restoring the files:
 - a universe CONTEXT binds levels, so it is quoted with a `LevelInstance.t`,
   a list of levels, while a term's universe instance stays an `Instance.t`, a
   list of algebraic universes, as described above;
-- `allowed_eliminations` is this fork's: `IntoNone`, `IntoSProp`, `IntoProp`
+- `allowed_eliminations` is this fork's: `IntoSProp`, `IntoProp`
   and `IntoAny`, so a squashed inductive in `Prop` maps to `IntoProp` and a
   `Set` sorted one to `IntoAny`;
 - `PropLevel` is gone, the sorts having taken over `Prop` and `SProp`; the

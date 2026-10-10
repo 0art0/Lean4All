@@ -221,7 +221,7 @@ Definition iota_irrel_rhs_stmt {cf : checker_flags} (Σ : global_env_ext) : Type
        [ind_sort idecl] to [sSProp], without which the emitted matches, each
        tagged [Irrelevant] at a field's type, cannot be typed. *)
     idecl.(ind_relevance) = Irrelevant ->
-    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+    (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
     is_irrelevant typing Σ Γ
       (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->
@@ -250,7 +250,7 @@ Lemma iota_irrel_rhs_typing :
                       cbty.1 cbty.1) in
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   idecl.(ind_relevance) = Irrelevant ->
-  (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+  (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
   Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
   is_irrelevant typing Σ Γ
     (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ indices)) ->

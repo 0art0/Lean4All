@@ -838,7 +838,7 @@ Lemma cumul_iota_irrel_rename :
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     idecl.(ind_relevance) = Irrelevant ->
-    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+    (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     (* the scrutinee's type is a fully applied NODE, not a spine *)
     Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     rename_typing_pred Γ c

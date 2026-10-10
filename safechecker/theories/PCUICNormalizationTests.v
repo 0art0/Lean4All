@@ -31,7 +31,7 @@ Definition norm_projection_body : projection_body :=
   {| proj_name := "field"; proj_relevance := Relevant; proj_type := norm_B; proj_sort := Sort.type0 |}.
 Definition norm_ind_body name ctors projections : one_inductive_body :=
   {| ind_name := name; ind_indices := []; ind_sort := Sort.type0; ind_type := tSort Sort.type0;
-     ind_type_sort := Sort.type1; ind_kelim := IntoAny; ind_ctors := ctors;
+     ind_type_sort := Sort.type1; ind_kelim := Some IntoAny; ind_ctors := ctors;
      ind_projs := projections; ind_relevance := Relevant |}.
 Definition norm_block finite body : mutual_inductive_body :=
   {| ind_finite := finite; ind_npars := 0; ind_params := []; ind_bodies := [body];

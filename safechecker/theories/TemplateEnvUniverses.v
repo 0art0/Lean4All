@@ -162,28 +162,31 @@ Definition check_ind_sorts_dec {cf : checker_flags} (Σ : global_env_ext)
   (check_ind_sorts Σ kelim cdecls ind_finite ind_sort -> False).
 Proof.
   unfold check_ind_sorts.
+  assert (permissions_dec :
+    ((is_allowed_ind_elimination kelim ind_sort = true) \/
+      (kelim = None /\ cdecls = [])) +
+    (((is_allowed_ind_elimination kelim ind_sort = true) \/
+      (kelim = None /\ cdecls = [])) -> False)).
+  { destruct (Bool.bool_dec (is_allowed_ind_elimination kelim ind_sort) true)
+      as [allowed|forbidden]; [left; left; exact allowed|].
+    destruct kelim as [kelim|].
+    - right. intros [allowed|[unfinished _]];
+        [contradiction|discriminate unfinished].
+    - destruct cdecls as [|cd cdecls].
+      + left. right. split; reflexivity.
+      + right. intros [allowed|[_ empty]];
+          [contradiction|discriminate empty]. }
+  destruct permissions_dec as [permissions|forbidden];
+    [|right; intros [permissions _]; exact (forbidden permissions)].
   destruct (Sort.to_family ind_sort).
-  - destruct (allowed_eliminations_subset kelim
+  - destruct (ind_eliminations_subset kelim
       (elim_sort_sprop_ind ind_finite cdecls));
-      [left; reflexivity|right; discriminate].
-  (* the propositional and predicative cases each allow [IntoNone] when the
-     declaration has no constructors, so each is a disjunction of decidable
-     equations *)
-  - destruct (Classes.eq_dec kelim (elim_sort_prop_ind ind_finite cdecls))
-      as [equal|different]; [left; left; exact equal|].
-    destruct (Classes.eq_dec kelim IntoNone) as [none|some];
-      [|right; intros [absurd|[absurd _]]; contradiction].
-    destruct cdecls as [|cd cdecls];
-      [left; right; split; [exact none|reflexivity]|].
-    right. intros [absurd|[_ absurd]]; [contradiction|discriminate].
+      [left; split; [exact permissions|reflexivity]|right; intros [_ invalid]; discriminate invalid].
+  - destruct (ind_eliminations_subset kelim
+      (elim_sort_prop_ind ind_finite cdecls));
+      [left; split; [exact permissions|reflexivity]|right; intros [_ invalid]; discriminate invalid].
   - destruct (check_constructors_smaller_dec
-      (global_ext_constraints Σ) cdecls ind_sort) as [yes|no];
-      [|right; intros [_ absurd]; exact (no absurd)].
-    destruct (Classes.eq_dec kelim IntoAny) as [any|notany];
-      [left; split; [left; exact any|exact yes]|].
-    destruct (Classes.eq_dec kelim IntoNone) as [none|some];
-      [|right; intros [[absurd|[absurd _]] _]; contradiction].
-    destruct cdecls as [|cd cdecls];
-      [left; split; [right; split; [exact none|reflexivity]|exact yes]|].
-    right. intros [[absurd|[_ absurd]] _]; [contradiction|discriminate].
+      (global_ext_constraints Σ) cdecls ind_sort) as [bounds|invalid].
+    + left. split; assumption.
+    + right. intros [_ bounds]. exact (invalid bounds).
 Defined.

@@ -118,7 +118,7 @@ Definition env : PE.global_env :=
 
 Example program_translates_constant_type_body_and_relevance :
   trans_program (env, P.tConst kn U) =
-  ({| TE.universes := ContextSet.empty;
+  Some ({| TE.universes := ContextSet.empty;
       TE.declarations := [(kn, TE.ConstantDecl
         {| TE.cst_type := T.tSort Sort.type0;
            TE.cst_body := Some (T.tLambda ina (T.tSort sSProp) (T.tRel 0));
@@ -170,7 +170,7 @@ Proof. unfold abstract_block_context, TB.map_decl, TE.vass. cbn. rw ?ReflectEq.e
 
 Definition ib : PE.one_inductive_body :=
   {| PE.ind_name := "I"; PE.ind_indices := []; PE.ind_sort := Sort.type0;
-     PE.ind_type := A; PE.ind_type_sort := Sort.type1; PE.ind_kelim := IntoAny;
+     PE.ind_type := A; PE.ind_type_sort := Sort.type1; PE.ind_kelim := Some IntoAny;
      PE.ind_ctors := [constructor]; PE.ind_projs := []; PE.ind_relevance := Relevant |}.
 Definition mb : PE.mutual_inductive_body :=
   {| PE.ind_finite := Finite; PE.ind_npars := 0; PE.ind_params := [];
@@ -178,7 +178,7 @@ Definition mb : PE.mutual_inductive_body :=
 
 Example global_inductive_uses_its_own_block_name_for_binding :
   match trans_global_decls [(kn, PE.InductiveDecl mb)] with
-  | [(_, TE.InductiveDecl d)] =>
+  | Some [(_, TE.InductiveDecl d)] =>
     List.map (fun b => List.map TE.cstr_type b.(TE.ind_ctors)) d.(TE.ind_bodies)
   | _ => []
   end = [[T.tProd na (T.tSort Sort.type0) (T.tApp (T.tRel 1) [T.tRel 0])]].
@@ -186,4 +186,11 @@ Proof.
   unfold trans_global_decls, trans_global_decl, trans_minductive_body,
     trans_one_ind_body, trans_constructor_body, mb, ib, constructor.
   cbn. rw ?ReflectEq.eqb_refl. reflexivity. Qed.
+Example temporary_arity_is_not_a_template_declaration :
+  trans_one_ind_body kn 1 0 (PE.arities_body ib) = None.
+Proof. reflexivity. Qed.
+
+Example temporary_block_is_not_a_template_environment :
+  trans_global_decls [(kn, PE.InductiveDecl (PE.arities_decl mb))] = None.
+Proof. reflexivity. Qed.
 End Erasure.

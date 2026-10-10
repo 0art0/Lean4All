@@ -410,7 +410,6 @@ Qed.
 
 Definition eqb_allowed_eliminations x y :=
   match x, y with
-  | IntoNone, IntoNone
   | IntoSProp, IntoSProp
   | IntoProp, IntoProp
   | IntoAny, IntoAny => true

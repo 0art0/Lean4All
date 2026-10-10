@@ -94,7 +94,7 @@ Context (ci : case_info) (mdecl : mutual_inductive_body)
 Context (isdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl).
 Context (hindrel : idecl.(ind_relevance) = Irrelevant).
 Context (hctors : idecl.(ind_ctors) = [cdecl]).
-Context (helim : forall s', is_allowed_elimination idecl.(ind_kelim) s').
+Context (helim : forall s', is_allowed_ind_elimination idecl.(ind_kelim) s').
 
 (** [ind_relevance_compat] is the invariant of [on_ind_body] that ties the
     stored relevance to the declared sort. Only [sSProp] has family [fSProp],
@@ -117,7 +117,7 @@ Proof using wfΣ isdecl hindrel hctors helim.
   - exact hctors.
   - (* [IntoAny] is what the rule's elimination premise says *)
     pose proof (h := helim Sort.type0).
-    destruct idecl.(ind_kelim); try discriminate h; reflexivity.
+    destruct idecl.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity.
   - exact ind_sort_prop.
 Qed.
 
@@ -878,7 +878,7 @@ Context (hIndLF : ind_telescope_let_free Σ)
 Lemma ind_ctors_singleton {ind mdecl idecl cdecl} :
   declared_inductive Σ ind mdecl idecl ->
   idecl.(ind_relevance) = Irrelevant ->
-  (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+  (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
   nth_error idecl.(ind_ctors) 0 = Some cdecl ->
   idecl.(ind_ctors) = [cdecl].
 Proof using wfΣ.
@@ -887,9 +887,9 @@ Proof using wfΣ.
   { pose proof (e := ind_relevance_compat (on_declared_inductive decli).2).
     rewrite hrel in e.
     destruct idecl.(ind_sort) as [|u]; [reflexivity|discriminate e]. }
-  assert (hkelim : idecl.(ind_kelim) = IntoAny).
+  assert (hkelim : idecl.(ind_kelim) = Some IntoAny).
   { pose proof (h := helim Sort.type0).
-    destruct idecl.(ind_kelim); try discriminate h; reflexivity. }
+    destruct idecl.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
   pose proof (oib := (on_declared_inductive decli).2).
   pose proof (hs := ind_sorts oib). pose proof (hc := onConstructors oib).
   rewrite hsort in hs. cbn in hs. rewrite hkelim in hs.
@@ -918,7 +918,7 @@ Lemma iota_irrel_rhs_gen Γ (ci : case_info) mdecl idecl cdecl indices c p brs b
                       cbty.1 cbty.1) in
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   idecl.(ind_relevance) = Irrelevant ->
-  (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+  (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
   Σ ;;; Γ |- tCase ci p c brs : mkApps ptm (indices ++ [c]) ->
   nth_error idecl.(ind_ctors) 0 = Some cdecl ->
   nth_error brs 0 = Some br ->

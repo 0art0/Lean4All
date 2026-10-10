@@ -1290,10 +1290,10 @@ Lemma checked_irrelevant_case_complete Γ ci p c brs
   {result & checked_irrelevant_case (Σ := Σ) Γ ci p c brs data.(ic_mdecl) data.(ic_idecl)
     declared constraints irrelevant = Some result}.
 Proof.
-  assert (elimination : data.(ic_idecl).(ind_kelim) = IntoAny).
+  assert (elimination : data.(ic_idecl).(ind_kelim) = Some IntoAny).
   { pose proof (ic_elimination data (Sort.type0)) as permits.
-    destruct data.(ic_idecl).(ind_kelim);
-      cbn [is_allowed_elimination Sort.type0 Sort.is_sprop Sort.is_propositional] in permits;
+    destruct data.(ic_idecl).(ind_kelim) as [[| |]|];
+      cbn [is_allowed_ind_elimination is_allowed_elimination Sort.type0 Sort.is_sprop Sort.is_propositional] in permits;
       try discriminate permits; reflexivity. }
   destruct data as [md id cd br declaration relevance allowed constructors branches shape names].
   cbn [ic_mdecl ic_idecl] in declared, constraints, irrelevant, elimination |- *.
@@ -1312,7 +1312,7 @@ Proof.
     lazymatch goal with |- ?F ?witness <> None =>
       let abstracted := eval pattern id.(ind_kelim) at 1 in F in
       lazymatch abstracted with ?fn ?input =>
-        eapply observed_not_none with (next := fn) (observed := IntoAny);
+        eapply observed_not_none with (next := fn) (observed := Some IntoAny);
         [exact elimination|intro evidence']
       end
     end.

@@ -521,7 +521,7 @@ Definition check_recursivity_kind
       (* Recursive definitions also require a completed block. In particular,
          an unfinished arity must not acquire an eliminator through [tFix]. *)
       ReflectEq.eqb mib.(ind_finite) r &&
-      forallb (fun idecl => is_allowed_elimination idecl.(ind_kelim) sSProp)
+      forallb (fun idecl => is_allowed_ind_elimination idecl.(ind_kelim) sSProp)
         mib.(ind_bodies)
   | _ => false
   end.
@@ -671,7 +671,7 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
     (* The predicate context is fixed, it is only used as a cache for information from the
       global environment *)
     (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl))
-    (allowed_elim : is_allowed_elimination idecl.(ind_kelim) ps)
+    (allowed_elim : is_allowed_ind_elimination idecl.(ind_kelim) ps)
     (elim_relevance : isSortRel ps ci.(ci_relevance))
     (ind_inst : ctx_inst (typing Σ) Γ (p.(pparams) ++ indices)
                          (List.rev (ind_telescope mdecl idecl p.(puinst))))
@@ -1135,7 +1135,7 @@ Inductive cumulSpec0 {cf : checker_flags}
     (* Require singleton elimination into every sort: [make_projections]
        matches on the scrutinee at each constructor field's type. Irrelevance
        of the scrutinee alone does not permit these eliminations. *)
-    (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+    (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     is_irrelevant typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     (* mirrors type_Case, as for cumul_iota_rel *)
@@ -1559,7 +1559,7 @@ Section CumulSpec0IndAll.
         let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
-        (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+        (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
         typing Σ Γ c
           (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant typing Σ Γ
@@ -2149,7 +2149,7 @@ Section ConvSpec0IndAll.
         let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
-        (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+        (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
         typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant typing Σ Γ
           (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
@@ -2686,7 +2686,7 @@ Section CumulSpec0Rect.
         forall
           (Hdecl : declared_inductive Σ ci.(ci_ind) mdecl idecl)
           (Hindrel : idecl.(ind_relevance) = Irrelevant)
-          (Helim : forall s', is_allowed_elimination idecl.(ind_kelim) s')
+          (Helim : forall s', is_allowed_ind_elimination idecl.(ind_kelim) s')
           (Ht : typing Σ Γ c
                   (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)))
           (Hirr : is_irrelevant typing Σ Γ

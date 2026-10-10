@@ -62,7 +62,7 @@ Qed.
 Lemma prop_record_ctor_sorts_gen {ind mdecl idecl cdecl} :
   declared_inductive Σ ind mdecl idecl ->
   idecl.(ind_ctors) = [cdecl] ->
-  idecl.(ind_kelim) = IntoAny ->
+  idecl.(ind_kelim) = Some IntoAny ->
   idecl.(ind_sort) = sSProp ->
   ∑ cs, sorts_local_ctx (lift_typing typing) (Σ.1, ind_universes mdecl)
     (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs ×

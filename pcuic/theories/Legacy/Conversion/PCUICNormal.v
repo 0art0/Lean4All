@@ -73,7 +73,7 @@ Record irrelevant_case_data {cf : checker_flags} (Σ : global_env_ext)
   ic_sort : sort;
   ic_declared : declared_inductive Σ ci.(ci_ind) ic_mdecl ic_idecl;
   ic_relevance : inductive_relevance Σ ci.(ci_ind) = Some Irrelevant;
-  ic_elimination : forall s, is_allowed_elimination ic_idecl.(ind_kelim) s;
+  ic_elimination : forall s, is_allowed_ind_elimination ic_idecl.(ind_kelim) s;
   ic_scrutinee : typing Σ Γ c
     (mkApps (tInd ci.(ci_ind) p.(puinst)) (p.(pparams) ++ ic_indices));
   ic_irrelevant : is_irrelevant typing Σ Γ

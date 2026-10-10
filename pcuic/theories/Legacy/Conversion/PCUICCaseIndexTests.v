@@ -23,7 +23,7 @@ Definition idx_sort := Sort.super sSProp.
 Definition idx_family_body : one_inductive_body :=
   {| ind_name := "IndexTest"; ind_indices := [vass idx_na (tSort idx_sort)];
      ind_sort := idx_sort; ind_type := tProd idx_na (tSort idx_sort) (tSort idx_sort);
-     ind_kelim := IntoAny; ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
+     ind_kelim := Some IntoAny; ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
 Definition idx_family_decl : mutual_inductive_body :=
   {| ind_finite := Finite; ind_npars := 0; ind_params := [];
      ind_bodies := [idx_family_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.

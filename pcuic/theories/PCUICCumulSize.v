@@ -1494,7 +1494,7 @@ Section CombinedInd.
         let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         idecl.(ind_relevance) = Irrelevant ->
-        (forall s', is_allowed_elimination idecl.(ind_kelim) s') ->
+        (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
         Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
         Ptyping Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant TPΣ Σ Γ

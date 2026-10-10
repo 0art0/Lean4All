@@ -134,15 +134,19 @@ Definition trans_projection_body (d : PE.projection_body) : TE.projection_body :
      TE.proj_relevance := d.(PE.proj_relevance);
      TE.proj_type := trans d.(PE.proj_type) |}.
 
-Definition trans_one_ind_body kn ninds npars (d : PE.one_inductive_body) : TE.one_inductive_body :=
-  {| TE.ind_name := d.(PE.ind_name);
-     TE.ind_indices := trans_local d.(PE.ind_indices);
-     TE.ind_sort := d.(PE.ind_sort);
-     TE.ind_type := trans d.(PE.ind_type);
-     TE.ind_kelim := d.(PE.ind_kelim);
-     TE.ind_ctors := List.map (trans_constructor_body kn ninds npars) d.(PE.ind_ctors);
-     TE.ind_projs := List.map trans_projection_body d.(PE.ind_projs);
-     TE.ind_relevance := d.(PE.ind_relevance) |}.
+(** Template declarations have completed permissions. Temporary PCUIC
+    arities therefore cannot be exported as Template declarations. *)
+Definition trans_one_ind_body kn ninds npars (d : PE.one_inductive_body) :
+    option TE.one_inductive_body :=
+  option_map (fun kelim =>
+    {| TE.ind_name := d.(PE.ind_name);
+       TE.ind_indices := trans_local d.(PE.ind_indices);
+       TE.ind_sort := d.(PE.ind_sort);
+       TE.ind_type := trans d.(PE.ind_type);
+       TE.ind_kelim := kelim;
+       TE.ind_ctors := List.map (trans_constructor_body kn ninds npars) d.(PE.ind_ctors);
+       TE.ind_projs := List.map trans_projection_body d.(PE.ind_projs);
+       TE.ind_relevance := d.(PE.ind_relevance) |}) d.(PE.ind_kelim).
 
 Definition trans_constant_body (d : PE.constant_body) : TE.constant_body :=
   {| TE.cst_type := trans d.(PE.cst_type);
@@ -150,34 +154,41 @@ Definition trans_constant_body (d : PE.constant_body) : TE.constant_body :=
      TE.cst_universes := d.(PE.cst_universes);
      TE.cst_relevance := d.(PE.cst_relevance) |}.
 
-Definition trans_minductive_body kn (d : PE.mutual_inductive_body) : TE.mutual_inductive_body :=
-  {| TE.ind_finite := d.(PE.ind_finite);
-     TE.ind_npars := d.(PE.ind_npars);
-     TE.ind_params := trans_local d.(PE.ind_params);
-     TE.ind_bodies := List.map (trans_one_ind_body kn (List.length d.(PE.ind_bodies))
-       (List.length d.(PE.ind_params))) d.(PE.ind_bodies);
-     TE.ind_universes := d.(PE.ind_universes);
-     TE.ind_variance := d.(PE.ind_variance) |}.
+Definition trans_minductive_body kn (d : PE.mutual_inductive_body) :
+    option TE.mutual_inductive_body :=
+  option_map (fun bodies =>
+    {| TE.ind_finite := d.(PE.ind_finite);
+       TE.ind_npars := d.(PE.ind_npars);
+       TE.ind_params := trans_local d.(PE.ind_params);
+       TE.ind_bodies := bodies;
+       TE.ind_universes := d.(PE.ind_universes);
+       TE.ind_variance := d.(PE.ind_variance) |})
+    (map_option_out (List.map (trans_one_ind_body kn (List.length d.(PE.ind_bodies))
+       (List.length d.(PE.ind_params))) d.(PE.ind_bodies))).
 
-Definition trans_global_decl kn (d : PE.global_decl) : TE.global_decl :=
+Definition trans_global_decl kn (d : PE.global_decl) : option TE.global_decl :=
   match d with
-  | PE.ConstantDecl d => TE.ConstantDecl (trans_constant_body d)
-  | PE.InductiveDecl d => TE.InductiveDecl (trans_minductive_body kn d)
+  | PE.ConstantDecl d => Some (TE.ConstantDecl (trans_constant_body d))
+  | PE.InductiveDecl d => option_map TE.InductiveDecl (trans_minductive_body kn d)
   end.
 
-Definition trans_global_decls (ds : PE.global_declarations) : TE.global_declarations :=
-  List.map (fun kd => (fst kd, trans_global_decl (fst kd) (snd kd))) ds.
+Definition trans_global_decls (ds : PE.global_declarations) :
+    option TE.global_declarations :=
+  map_option_out (List.map (fun kd =>
+    option_map (fun d => (fst kd, d)) (trans_global_decl (fst kd) (snd kd))) ds).
 
-Definition trans_global_env (Σ : PE.global_env) : TE.global_env :=
-  {| TE.universes := Σ.(PE.universes);
-     TE.declarations := trans_global_decls Σ.(PE.declarations);
-     TE.retroknowledge := Σ.(PE.retroknowledge) |}.
+Definition trans_global_env (Σ : PE.global_env) : option TE.global_env :=
+  option_map (fun declarations =>
+    {| TE.universes := Σ.(PE.universes);
+       TE.declarations := declarations;
+       TE.retroknowledge := Σ.(PE.retroknowledge) |})
+    (trans_global_decls Σ.(PE.declarations)).
 
-Definition trans_global (Σ : PE.global_env_ext) : TE.global_env_ext :=
-  (trans_global_env (fst Σ), snd Σ).
+Definition trans_global (Σ : PE.global_env_ext) : option TE.global_env_ext :=
+  option_map (fun env => (env, snd Σ)) (trans_global_env (fst Σ)).
 
-Definition trans_program (p : PE.program) : TE.program :=
-  (trans_global_env (fst p), trans (snd p)).
+Definition trans_program (p : PE.program) : option TE.program :=
+  option_map (fun env => (env, trans (snd p))) (trans_global_env (fst p)).
 
 (** Every annotated PCUIC application spine becomes one Template application
     spine, including when its head is an applied inductive or constructor. *)
@@ -192,6 +203,10 @@ Qed.
 Lemma trans_local_length Γ : List.length (trans_local Γ) = List.length Γ.
 Proof. apply List.length_map. Qed.
 
-Lemma trans_global_decls_length Σ :
-  List.length (trans_global_decls Σ) = List.length Σ.
-Proof. apply List.length_map. Qed.
+Lemma trans_global_decls_length Σ Σ' :
+  trans_global_decls Σ = Some Σ' -> List.length Σ' = List.length Σ.
+Proof.
+  intro translated. unfold trans_global_decls in translated.
+  pose proof (map_option_out_length _ _ translated) as lengths.
+  rw List.length_map in lengths. symmetry. exact lengths.
+Qed.

@@ -2127,7 +2127,6 @@ Abbreviation isSortRelOpt s relopt :=
 (** This inductive classifies which eliminations are allowed for inductive types
   in various sorts. *)
 Inductive allowed_eliminations : Set :=
-  | IntoNone (** Unfinished inductives expose their arity, but no eliminator. *)
   | IntoSProp
   | IntoProp
   | IntoAny.
@@ -2136,16 +2135,22 @@ Derive NoConfusion EqDec for allowed_eliminations.
 
 Definition is_allowed_elimination (allowed : allowed_eliminations) : sort -> bool :=
   match allowed with
-  | IntoNone => fun _ => false
   | IntoSProp => Sort.is_sprop
   | IntoProp => Sort.is_propositional
   | IntoAny => fun _ => true
   end.
 
+(** An unfinished declaration has no elimination metadata. *)
+Definition is_allowed_ind_elimination (allowed : option allowed_eliminations)
+    (s : sort) : bool :=
+  match allowed with
+  | Some permissions => is_allowed_elimination permissions s
+  | None => false
+  end.
+
 (* Is [a] a subset of [a']? *)
 Definition allowed_eliminations_subset (a a' : allowed_eliminations) : bool :=
   match a, a' with
-  | IntoNone, _
   | IntoSProp, IntoSProp
   | IntoSProp, IntoProp
   | IntoProp, IntoProp
@@ -2153,6 +2158,13 @@ Definition allowed_eliminations_subset (a a' : allowed_eliminations) : bool :=
   | IntoSProp, IntoAny
   | IntoAny, IntoAny => true
   | _, _ => false
+  end.
+
+Definition ind_eliminations_subset (a : option allowed_eliminations)
+    (maximum : allowed_eliminations) : bool :=
+  match a with
+  | Some permissions => allowed_eliminations_subset permissions maximum
+  | None => true
   end.
 
 Lemma allowed_eliminations_subset_impl a a' s

@@ -211,7 +211,7 @@ Proof using All.
     eapply (consistent_ext_trans Σ0 φ univs); tea.
   - rw -subst_instance_case_predicate_context -subst_instance_app_ctx.
     exact (wf_local_subst_instance (wfΣ := wfΣ) cu (wfl_fst wfpctx)).
-  - now eapply is_allowed_elimination_subst_instance.
+  - now eapply is_allowed_ind_elimination_subst_instance.
   - now apply relevance_subst.
   - pose proof (ctx_inst_conj_map Σ _ (Δ := Γ@[u]) (h := subst_instance u)
                   (H := subst_instance u) (H1 := subst_instance u)

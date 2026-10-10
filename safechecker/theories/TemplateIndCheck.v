@@ -388,7 +388,7 @@ Record block_readback (kn : kername) (raw : Ast.Env.mutual_inductive_body)
   br_bodies : m.(ind_bodies) = [br_body];
   br_name : br_body.(ind_name) = br_raw_body.(Ast.Env.ind_name);
   br_sort : br_body.(ind_sort) = br_raw_body.(Ast.Env.ind_sort);
-  br_kelim : br_body.(ind_kelim) = br_raw_body.(Ast.Env.ind_kelim);
+  br_kelim : br_body.(ind_kelim) = Some br_raw_body.(Ast.Env.ind_kelim);
   br_relevance : br_body.(ind_relevance) = br_raw_body.(Ast.Env.ind_relevance);
   br_indices : context_adaptation template_adaptation
     br_raw_body.(Ast.Env.ind_indices) (trans_local br_body.(ind_indices));
@@ -698,7 +698,7 @@ Definition full_body (params : context) (raw : Ast.Env.one_inductive_body)
      ind_sort := raw.(Ast.Env.ind_sort);
      ind_type := ind_arity params indices raw.(Ast.Env.ind_sort);
      ind_type_sort := ind_arity_sort params indices raw.(Ast.Env.ind_sort);
-     ind_kelim := raw.(Ast.Env.ind_kelim);
+     ind_kelim := Some raw.(Ast.Env.ind_kelim);
      ind_ctors := cdecls;
      ind_projs := pdecls;
      ind_relevance := raw.(Ast.Env.ind_relevance) |}.
@@ -799,7 +799,7 @@ Proof.
   (* positivity, in the block the declaration will be *)
   destruct (check_positives kn mfull (res_fuel res) 0
     (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs)) as [hpos|]; [|exact None].
-  destruct (check_ind_sorts_dec Σ rawb.(Ast.Env.ind_kelim)
+  destruct (check_ind_sorts_dec Σ (Some rawb.(Ast.Env.ind_kelim))
     (cstrs_univs rawb.(Ast.Env.ind_ctors) ccs) raw.(Ast.Env.ind_finite)
     rawb.(Ast.Env.ind_sort)) as [hsorts|_]; [|exact None].
   destruct (on_projections_field_dec mfull kn 0 full indices)

@@ -132,7 +132,7 @@ Proof.
   constructor; cbn; try assumption; try reflexivity.
   - split; [now rw count|exact names].
   - destruct p.(psort), ps'; cbn in sorts; try contradiction;
-      destruct id.(ind_kelim); cbn in elimination |- *; exact elimination.
+      destruct id.(ind_kelim) as [[| |]|]; cbn in elimination |- *; exact elimination.
   - destruct p.(psort), ps'; cbn in sorts; try contradiction;
       cbn in relevance |- *; exact relevance.
 Qed.

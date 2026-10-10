@@ -100,10 +100,8 @@ Register MetaRocq.Common.BasicAst.fresh_evar_id as metarocq.ast.fresh_evar_id.
 Register MetaRocq.Common.Universes.allowed_eliminations as metarocq.ast.allowed_eliminations.
 Register MetaRocq.Common.Universes.fresh_level as metarocq.ast.fresh_level.
 Register MetaRocq.Common.Universes.fresh_universe as metarocq.ast.fresh_universe.
-(* this fork's elimination restrictions are Lean's: [IntoNone] for an
-   unfinished inductive, then SProp, Prop and anything.  The quoter maps
-   Rocq's own squash status onto these. *)
-Register MetaRocq.Common.Universes.IntoNone as metarocq.ast.IntoNone.
+(* The quoter maps Rocq's squash status to SProp, Prop or unrestricted
+   elimination. Temporary PCUIC arities carry no permission metadata. *)
 Register MetaRocq.Common.Universes.IntoSProp as metarocq.ast.IntoSProp.
 Register MetaRocq.Common.Universes.IntoProp as metarocq.ast.IntoProp.
 Register MetaRocq.Common.Universes.IntoAny as metarocq.ast.IntoAny.

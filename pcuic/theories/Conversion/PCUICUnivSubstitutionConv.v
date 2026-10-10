@@ -1610,11 +1610,11 @@ Lemma subst_instance_predicate_set_preturn u p pret :
 Proof. reflexivity. Qed.
 
 
-Lemma is_allowed_elimination_subst_instance {cf : checker_flags} (Σ : global_env_ext) inst u al :
-  is_allowed_elimination al u ->
-  is_allowed_elimination al (subst_instance_sort inst u).
+Lemma is_allowed_ind_elimination_subst_instance {cf : checker_flags} (Σ : global_env_ext) inst u al :
+  is_allowed_ind_elimination al u ->
+  is_allowed_ind_elimination al (subst_instance_sort inst u).
 Proof.
-  destruct al, u as [| | u]; trivial.
+  destruct al as [[| |]|], u as [| | u]; trivial.
 Qed.
 
 

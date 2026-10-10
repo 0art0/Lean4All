@@ -12,13 +12,13 @@ Set Default Goal Selector "!".
 Lemma case_side_conditions_not_unfinished {cf : checker_flags}
     {wfl ty Σ Γ ci p ps md id indices predctx} :
   case_side_conditions wfl ty Σ Γ ci p ps md id indices predctx ->
-  id.(ind_kelim) <> IntoNone.
+  id.(ind_kelim) <> None.
 Proof.
   intros [] he. rw he in allowed_elim. discriminate allowed_elim.
 Qed.
 
 Lemma arities_body_no_elimination id s :
-  is_allowed_elimination (arities_body id).(ind_kelim) s = false.
+  is_allowed_ind_elimination (arities_body id).(ind_kelim) s = false.
 Proof. reflexivity. Qed.
 
 (** The fresh name condition is precisely the condition at declaration
@@ -27,7 +27,7 @@ Proof. reflexivity. Qed.
 Lemma arities_env_declared_no_elimination {Σ kn md i md' id'} :
   fresh_global kn Σ.1.(declarations) ->
   declared_inductive (arities_env Σ kn md).1 (mkInd kn i) md' id' ->
-  id'.(ind_kelim) = IntoNone.
+  id'.(ind_kelim) = None.
 Proof.
   intros hf [hd hi]. cbn in hd, hi.
   destruct hd as [he|hin].
@@ -40,7 +40,7 @@ Qed.
 
 Lemma typing_Case_requires_elimination {cf : checker_flags} {Σ Γ ci p c brs T} :
   Σ ;;; Γ |- tCase ci p c brs : T ->
-  (forall md id, declared_inductive Σ ci.(ci_ind) md id -> id.(ind_kelim) = IntoNone) ->
+  (forall md id, declared_inductive Σ ci.(ci_ind) md id -> id.(ind_kelim) = None) ->
   False.
 Proof.
   intros ht. depind ht; intro hnone.
@@ -61,9 +61,9 @@ Qed.
 
 (** This includes empty matches, every return sort, and derivations ending in
     a conversion of the case's type. Actual empty inductives can still use
-    [IntoAny]; only the temporary arity view receives [IntoNone]. *)
+    [Some IntoAny]; only the temporary arity view has absent metadata. *)
 Example empty_inductive_elimination_still_allowed s :
-  is_allowed_elimination IntoAny s = true.
+  is_allowed_ind_elimination (Some IntoAny) s = true.
 Proof. reflexivity. Qed.
 
 Lemma unfinished_block_no_recursion md kn r :

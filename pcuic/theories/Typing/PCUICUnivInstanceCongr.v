@@ -297,7 +297,7 @@ Proof using All.
     eapply (consistent_ext_trans Σ0 φ univs); tea.
   - rw -subst_instance_case_predicate_context -subst_instance_app_ctx.
     exact (wfl_ui wfpctx cu).
-  - now eapply is_allowed_elimination_subst_instance.
+  - now eapply is_allowed_ind_elimination_subst_instance.
   - now apply relevance_subst.
   - pose proof (c := ctx_inst_ui1 ind_inst cu).
     assert (etel : subst_instance u

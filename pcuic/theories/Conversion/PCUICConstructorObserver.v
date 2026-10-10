@@ -37,9 +37,9 @@ Definition observer_tag_payload (hit : bool) : term :=
     tProd observer_tag_name observer_tag_sort observer_tag_sort (tSort Sort.type0) (tSort Sort.type0).
 
 Lemma observer_tag_elimination_any allowed :
-  is_allowed_elimination allowed (Sort.super observer_tag_sort) -> allowed = IntoAny.
+  is_allowed_ind_elimination allowed (Sort.super observer_tag_sort) -> allowed = Some IntoAny.
 Proof.
-  destruct allowed; cbn [is_allowed_elimination observer_tag_sort Sort.super Sort.super_
+  destruct allowed as [[| |]|]; cbn [is_allowed_ind_elimination is_allowed_elimination observer_tag_sort Sort.super Sort.super_
     Sort.type0 Sort.is_sprop Sort.is_propositional]; intro permitted;
     try discriminate; reflexivity.
 Qed.
@@ -1478,7 +1478,7 @@ Theorem constant_case_observer_typing
   let ci' := mk_case_info ci.(ci_ind) ci.(ci_npar) (relevance_of_sort sx) in
   declared_inductive Σ ci.(ci_ind) md id ->
   typing Σ Γ (tCase ci p c brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci' q c (constant_observer_branches brs values)) X.
@@ -1608,7 +1608,7 @@ Theorem parameterized_case_observer_typing_from_bodies_with_lets
   consistent_instance_ext Σ md.(ind_universes) u ->
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
     typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
@@ -1788,7 +1788,7 @@ Theorem parameterized_case_observer_typing_from_bodies_with_index_lets
   #|pars| = md.(ind_npars) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
     typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
@@ -1810,7 +1810,7 @@ Theorem parameterized_case_observer_typing_from_bodies_parameter_lets
   assumption_context id.(ind_indices) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
     typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
@@ -1832,7 +1832,7 @@ Theorem parameterized_case_observer_typing_from_bodies
   assumption_context id.(ind_indices) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
     typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
@@ -1853,7 +1853,7 @@ Theorem indexed_case_observer_typing_from_bodies
   md.(ind_params) = [] -> assumption_context id.(ind_indices) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u indices) -> typing Σ Γ X (tSort sx) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
     typing Σ (Γ ,,, cd.(cstr_args)@[u]) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
@@ -1881,7 +1881,7 @@ Theorem unindexed_case_observer_typing_from_bodies
   md.(ind_params) = [] -> id.(ind_indices) = [] ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u []) -> typing Σ Γ X (tSort sx) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
     typing Σ (Γ ,,, cd.(cstr_args)@[u]) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
@@ -1903,7 +1903,7 @@ Theorem constructor_spine_observer_typing_parameter_lets
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) ->
   typing Σ Γ handler (it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd)) (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
@@ -1971,7 +1971,7 @@ Theorem constant_spine_observer_typing_with_lets
   consistent_instance_ext Σ md.(ind_universes) u ->
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) ->
   typing Σ Γ X (tSort sx) -> typing Σ Γ fallback X ->
   typing Σ Γ handler (it_mkProd_or_LetIn
@@ -2048,7 +2048,7 @@ Theorem constant_spine_observer_typing_parameter_lets
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) ->
   typing Σ Γ X (tSort sx) -> typing Σ Γ fallback X ->
   typing Σ Γ handler (it_mkProd_or_LetIn
@@ -2071,7 +2071,7 @@ Theorem constructor_spine_observer_typing
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) ->
   typing Σ Γ handler (it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd)) (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
@@ -2095,7 +2095,7 @@ Theorem parameterized_field_type_observer_typing
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   typing Σ Γ (parameterized_field_type_observer ind md id ctor field d u pars indices c fallback)
@@ -2148,7 +2148,7 @@ Theorem indexed_field_type_observer_typing
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super sf) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ c (tInd ind u indices) -> typing Σ Γ fallback (tSort sf) ->
   typing Σ Γ (tCase ci p c branches) (tSort sf).
 Proof.
@@ -2195,7 +2195,7 @@ Theorem unindexed_field_type_observer_typing
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super sf) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ c (tInd ind u []) -> typing Σ Γ fallback (tSort sf) ->
   typing Σ Γ (tCase ci p c branches) (tSort sf).
 Proof.
@@ -2218,7 +2218,7 @@ Theorem unindexed_field_value_motive_typing
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   typing Σ (Γ ,,, case_predicate_context ind md id p) p.(preturn)
     (tSort d.(decl_sort)@[u]).
@@ -2272,7 +2272,7 @@ Theorem indexed_field_value_motive_typing
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   typing Σ (Γ ,,, case_predicate_context ind md id p) p.(preturn)
     (tSort d.(decl_sort)@[u]).
@@ -2391,7 +2391,7 @@ Lemma indexed_field_value_motive_application
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super sf) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ fallback (tSort sf) -> wf_local Σ (Γ ,,, Θ) ->
   ctx_inst (typing Σ) (Γ ,,, Θ) (indices ++ [c]) (List.rev Π) ->
   cumulSpec0 typing Σ (Γ ,,, Θ) Conv
@@ -2451,7 +2451,7 @@ Lemma unindexed_field_value_motive_application
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super sf) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ fallback (tSort sf) -> wf_local Σ (Γ ,,, Θ) ->
   ctx_inst (typing Σ) (Γ ,,, Θ) [c] (List.rev Π) ->
   cumulSpec0 typing Σ (Γ ,,, Θ) Conv
@@ -2519,7 +2519,7 @@ Theorem parameterized_case_observer_typing_with_lets
   consistent_instance_ext Σ md.(ind_universes) u ->
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
@@ -2556,7 +2556,7 @@ Theorem parameterized_case_observer_typing_parameter_lets
   assumption_context id.(ind_indices) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
@@ -2577,7 +2577,7 @@ Theorem parameterized_case_observer_typing
   assumption_context id.(ind_indices) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
@@ -2597,7 +2597,7 @@ Theorem indexed_case_observer_typing
   md.(ind_params) = [] -> assumption_context id.(ind_indices) ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u indices) -> typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
@@ -2626,7 +2626,7 @@ Theorem unindexed_case_observer_typing
   md.(ind_params) = [] -> id.(ind_indices) = [] ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u []) -> typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
@@ -2657,7 +2657,7 @@ Theorem nullary_case_observer_typing
   md.(ind_params) = [] -> id.(ind_indices) = [] ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> cd.(cstr_args) = []) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ c (tInd ind u []) -> typing Σ Γ X (tSort sx) ->
   (forall i, typing Σ Γ (values i) X) ->
   typing Σ Γ (tCase ci p c (nullary_observer_branches id values)) X.
@@ -2926,7 +2926,7 @@ Lemma parameterized_field_type_observer_reduction (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind ctor u args) (tInd ind u (pars ++ indices)) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
@@ -2978,7 +2978,7 @@ Lemma indexed_field_type_observer_reduction (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind ctor u args) (tInd ind u indices) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
@@ -3032,7 +3032,7 @@ Lemma indexed_field_type_observer_other_reduction (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind k u args) (tInd ind u indices) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
@@ -3077,7 +3077,7 @@ Lemma unindexed_field_type_observer_reduction (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind ctor u args) (tInd ind u []) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
@@ -3103,7 +3103,7 @@ Lemma unindexed_field_type_observer_other_reduction (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind k u args) (tInd ind u []) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
@@ -3130,7 +3130,7 @@ Theorem indexed_field_value_selected_branch (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   typing Σ (Γ ,,, cd.(cstr_args)@[u]) (tRel field)
     (indexed_field_type_observer ind md id ctor field d u cd.(cstr_indices)@[u]
@@ -3176,7 +3176,7 @@ Theorem indexed_field_value_other_branch (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) -> typing Σ Γ value fallback ->
   typing Σ (Γ ,,, branchDecl.(cstr_args)@[u]) (lift0 #|branchDecl.(cstr_args)| value)
     (indexed_field_type_observer ind md id ctor field d u branchDecl.(cstr_indices)@[u]
@@ -3211,7 +3211,7 @@ Theorem unindexed_field_value_selected_branch (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   typing Σ (Γ ,,, cd.(cstr_args)@[u]) (tRel field)
     (unindexed_field_type_observer ind md id ctor field d u
@@ -3262,7 +3262,7 @@ Theorem unindexed_field_value_other_branch (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) -> typing Σ Γ value fallback ->
   typing Σ (Γ ,,, branchDecl.(cstr_args)@[u]) (lift0 #|branchDecl.(cstr_args)| value)
     (unindexed_field_type_observer ind md id ctor field d u
@@ -3308,8 +3308,8 @@ Theorem indexed_field_value_observer_typing (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sf ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super sf) ->
+  is_allowed_ind_elimination id.(ind_kelim) sf ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ c (tInd ind u indices) -> typing Σ Γ fallback (tSort sf) ->
   typing Σ Γ value fallback ->
   typing Σ Γ (indexed_field_value_observer ind md id ctor field d u indices c fallback value)
@@ -3466,8 +3466,8 @@ Theorem unindexed_field_value_observer_typing (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) sf ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super sf) ->
+  is_allowed_ind_elimination id.(ind_kelim) sf ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ c (tInd ind u []) -> typing Σ Γ fallback (tSort sf) ->
   typing Σ Γ value fallback ->
   typing Σ Γ (unindexed_field_value_observer ind md id ctor field d u c fallback value)
@@ -3586,8 +3586,8 @@ Theorem indexed_constructor_field_values_convert (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) d.(decl_sort)@[u] ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) d.(decl_sort)@[u] ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   nth_error (List.rev args) field = Some value ->
   nth_error (List.rev args') field = Some value' ->
   cumulSpec0 typing Σ Γ Conv
@@ -3651,8 +3651,8 @@ Theorem unindexed_constructor_field_values_convert (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) d.(decl_sort)@[u] ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) d.(decl_sort)@[u] ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   nth_error (List.rev args) field = Some value ->
   nth_error (List.rev args') field = Some value' ->
   cumulSpec0 typing Σ Γ Conv
@@ -3691,8 +3691,8 @@ Theorem indexed_constructor_arguments_convert (injective : Property1 Σ)
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   (forall field d, nth_error cd.(cstr_args) field = Some d ->
-    is_allowed_elimination id.(ind_kelim) d.(decl_sort)@[u] ×
-    is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u])) ->
+    is_allowed_ind_elimination id.(ind_kelim) d.(decl_sort)@[u] ×
+    is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u])) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T) args args'.
@@ -3727,8 +3727,8 @@ Theorem unindexed_constructor_arguments_convert (injective : Property1 Σ)
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   (forall field d, nth_error cd.(cstr_args) field = Some d ->
-    is_allowed_elimination id.(ind_kelim) d.(decl_sort)@[u] ×
-    is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u])) ->
+    is_allowed_ind_elimination id.(ind_kelim) d.(decl_sort)@[u] ×
+    is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u])) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T) args args'.
@@ -3750,7 +3750,7 @@ Theorem parameterized_constructor_field_types_convert (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
@@ -3818,7 +3818,7 @@ Theorem indexed_constructor_field_types_convert (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
@@ -3884,7 +3884,7 @@ Theorem unindexed_constructor_field_types_convert (injective : Property1 Σ)
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
@@ -3940,7 +3940,7 @@ Lemma constructor_observer_reduction (injective : Property1 Σ)
   let ci' := mk_case_info ci.(ci_ind) ci.(ci_npar) (relevance_of_sort sx) in
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ X (tSort sx) -> (forall i, typing Σ Γ (values i) X) ->
   cumulSpec0 typing Σ Γ Conv
     (tCase ci' q (tConstruct ci.(ci_ind) k u args) (constant_observer_branches brs values))
@@ -3963,7 +3963,7 @@ Theorem constructor_observer_values_convert (injective : Property1 Σ)
     (values : nat -> term) :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) sx ->
+  is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ X (tSort sx) -> (forall i, typing Σ Γ (values i) X) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
@@ -4002,7 +4002,7 @@ Theorem constructor_tags_equal_from_case (injective : Property1 Σ)
     {Γ ci p k k' u u' args args' brs oldT md id U} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv
     (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
   k = k'.
@@ -4029,7 +4029,7 @@ Theorem constructor_neutral_distinct_from_case (injective : Property1 Σ)
     {Γ ci p k u args brs oldT md id U neutral} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ci.(ci_ind) k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
@@ -4130,7 +4130,7 @@ Theorem parameterized_constructor_tags_equal_with_lets (injective : Property1 Σ
     {Γ ind k k' md id cd u u' args args' U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
@@ -4157,7 +4157,7 @@ Theorem parameterized_constructor_tags_equal (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
@@ -4181,7 +4181,7 @@ Theorem parameterized_constructor_neutral_distinct_with_lets (injective : Proper
     {Γ ind k md id cd u args neutral U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
@@ -4208,7 +4208,7 @@ Theorem parameterized_constructor_neutral_distinct (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
@@ -4237,7 +4237,7 @@ Theorem indexed_constructor_tags_equal (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
@@ -4253,7 +4253,7 @@ Theorem indexed_constructor_neutral_distinct (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
@@ -4269,7 +4269,7 @@ Theorem unindexed_constructor_tags_equal (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
@@ -4285,7 +4285,7 @@ Theorem unindexed_constructor_neutral_distinct (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
@@ -4303,7 +4303,7 @@ Theorem nullary_constructor_tags_equal (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     branchDecl.(cstr_args) = []) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
@@ -4330,7 +4330,7 @@ Theorem nullary_constructor_neutral_distinct (injective : Property1 Σ)
   (forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
     branchDecl.(cstr_args) = []) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  is_allowed_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.

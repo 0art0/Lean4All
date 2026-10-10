@@ -57,7 +57,7 @@ Context {Γ : context} {ci : case_info} {md : mutual_inductive_body}
 Context (hd : declared_inductive Σ ci.(ci_ind) md id).
 Context (hcd : nth_error id.(ind_ctors) 0 = Some cd).
 Context (hrel : id.(ind_relevance) = Irrelevant).
-Context (helim : forall s, is_allowed_elimination id.(ind_kelim) s).
+Context (helim : forall s, is_allowed_ind_elimination id.(ind_kelim) s).
 Let predctx := case_predicate_context ci.(ci_ind) md id p.
 Let motive := case_motive predctx p.
 Let cbctx := (case_branch_type ci.(ci_ind) md id p br motive 0 cd).1.
@@ -260,7 +260,7 @@ Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
   let cbty := case_branch_type ci.(ci_ind) md id p br ptm 0 cd in
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_relevance) = Irrelevant ->
-  (forall s, is_allowed_elimination id.(ind_kelim) s) ->
+  (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->

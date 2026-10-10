@@ -17,7 +17,7 @@ Definition consistency_unit_ctor : constructor_body :=
      cstr_type := tRel 0; cstr_arity := 0 |}.
 Definition consistency_unit_body : one_inductive_body :=
   {| ind_name := "ProofUnit"; ind_indices := []; ind_sort := sSProp;
-     ind_type := tSort sSProp; ind_kelim := IntoAny;
+     ind_type := tSort sSProp; ind_kelim := Some IntoAny;
      ind_ctors := [consistency_unit_ctor]; ind_projs := [];
      ind_relevance := Irrelevant |}.
 Definition consistency_unit_decl : mutual_inductive_body :=

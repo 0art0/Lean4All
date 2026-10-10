@@ -43,19 +43,26 @@ Fixpoint isArity T :=
 
 Include PCUICEnvTyping.
 
-(** Every completed Prop declaration with constructors permits Prop-valued
-    observers, including when unrestricted elimination is unavailable. *)
+(** A declaration with constructors admits elimination into its own sort. *)
+Lemma check_ind_elimination Σ kelim cdecls finite s :
+  cdecls <> [] -> check_ind_sorts Σ kelim cdecls finite s ->
+  is_allowed_ind_elimination kelim s = true.
+Proof.
+  intros nonempty [permissions bounds].
+  destruct permissions as [allowed|[_ empty]]; [exact allowed|contradiction].
+Qed.
+
 Lemma check_prop_elimination Σ kelim cdecls finite :
   cdecls <> [] -> check_ind_sorts Σ kelim cdecls finite sProp ->
-  is_allowed_elimination kelim sProp = true.
+  is_allowed_ind_elimination kelim sProp = true.
+Proof. exact (check_ind_elimination Σ kelim cdecls finite sProp). Qed.
+
+Lemma check_completed_ind_elimination Σ kelim cdecls finite s :
+  check_ind_sorts Σ (Some kelim) cdecls finite s ->
+  is_allowed_elimination kelim s = true.
 Proof.
-  intros nonempty checked.
-  change (kelim = elim_sort_prop_ind finite cdecls \/
-    (kelim = IntoNone /\ cdecls = [])) in checked.
-  destruct checked as [canonical|[_ empty]]; [|contradiction].
-  rw canonical. unfold elim_sort_prop_ind.
-  destruct cdecls as [|us [|us' rest]]; cbn; [reflexivity| |reflexivity].
-  destruct (forallb Sort.is_propositional us); reflexivity.
+  intros [[allowed|[unfinished _]] _];
+    [exact allowed|discriminate unfinished].
 Qed.
 
 
@@ -656,8 +663,8 @@ Hint Resolve wf_ext_consistent : core.
 
     Nothing of substance is needed for that: each field of [on_ind_body] either
     speaks of data that [arities_body] keeps unchanged, or is about the
-    constructors and projections, which it removes. Its [IntoNone] permission
-    is a restriction of every permitted elimination sort. *)
+    constructors and projections, which it removes. Absent metadata forbids
+    elimination without introducing an additional elimination class. *)
 Lemma on_ind_body_arities `{cf : checker_flags} {Σ mind mdecl i idecl} :
   on_ind_body (lift_typing typing) Σ mind mdecl i idecl ->
   on_ind_body (lift_typing typing) Σ mind (arities_decl mdecl) i
@@ -676,10 +683,8 @@ Proof.
   - exact I.
   - (* No constructor sorts need checking, and no elimination is permitted. *)
     unfold check_ind_sorts. cbn.
-    destruct Sort.to_family.
-    + constructor.
-    + right; split; reflexivity.
-    + split; [right; split; reflexivity|constructor].
+    split; [right; split; reflexivity|].
+    destruct Sort.to_family; constructor.
   - exact X.(ind_relevance_compat).
 Qed.
 
@@ -1025,7 +1030,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
         P Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         wf_local Σ (Γ ,,, predctx) ->
         PΓ Σ (Γ ,,, predctx) ->
-        is_allowed_elimination idecl.(ind_kelim) ps ->
+        is_allowed_ind_elimination idecl.(ind_kelim) ps ->
         isSortRel ps ci.(ci_relevance) ->
         ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
           (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
@@ -1203,6 +1208,7 @@ Proof.
               apply (IHa (_; _; _; Hs)). }
           - pose proof (onProjections Xg); auto.
           - pose proof (ind_sorts Xg) as Xg'. unfold check_ind_sorts in *.
+            destruct Xg' as [permissions bounds]. split; [exact permissions|].
             destruct Sort.to_family; auto.
            - apply Xg.(ind_relevance_compat). }
         { apply All_local_env_impl with (1 := onP); intros ?? Hj. apply Xj; tas.
@@ -1561,7 +1567,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
       forall pret : Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps,
       P Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
       PΓ Σ (Γ ,,, predctx) ->
-      is_allowed_elimination idecl.(ind_kelim) ps ->
+      is_allowed_ind_elimination idecl.(ind_kelim) ps ->
       isSortRel ps ci.(ci_relevance) ->
       ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
         (List.rev (ind_telescope mdecl idecl p.(puinst))) ->

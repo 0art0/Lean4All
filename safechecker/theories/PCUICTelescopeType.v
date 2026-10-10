@@ -166,10 +166,10 @@ Qed.
     constructors and no projections, and that is all this is.
 
     [arities_body] empties the constructors and the projections and sets the
-    eliminations to [IntoNone], so three of [on_ind_body]'s fields become
+    elimination metadata to [None], so three of [on_ind_body]'s fields become
     trivial, and the sort condition holds outright: with no constructor there
-    is nothing to be smaller than the inductive's sort, and [IntoNone] is
-    below every elimination. *)
+    is nothing to be smaller than the inductive's sort, and absent metadata
+    satisfies the upper bounds without permitting elimination. *)
 Definition arity_body (params : context) (indices : context) (s : Sort.t)
     (name : ident) (kelim : allowed_eliminations) (r : relevance) :
     one_inductive_body :=
@@ -178,22 +178,17 @@ Definition arity_body (params : context) (indices : context) (s : Sort.t)
      ind_sort := s;
      ind_type := ind_arity params indices s;
      ind_type_sort := ind_arity_sort params indices s;
-     ind_kelim := kelim;
+     ind_kelim := Some kelim;
      ind_ctors := [];
      ind_projs := [];
      ind_relevance := r |}.
 
 Lemma check_ind_sorts_none finite s :
-  check_ind_sorts Σ IntoNone [] finite s.
+  check_ind_sorts Σ None [] finite s.
 Proof.
-  (* with no constructors the only elimination allowed is [IntoNone], which
-     is the right branch of the disjunction the Prop and Type cases now
-     carry *)
   unfold check_ind_sorts.
-  destruct (Sort.to_family s).
-  - reflexivity.
-  - right. split; reflexivity.
-  - split; [right; split; reflexivity|constructor].
+  split; [right; split; reflexivity|].
+  destruct (Sort.to_family s); constructor.
 Qed.
 
 Lemma on_ind_body_arity {kn mdecl i params indices s name kelim r} :

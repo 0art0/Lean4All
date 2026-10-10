@@ -74,15 +74,15 @@ Qed.
 Lemma irrelevant_ind_singleton {ind md id cd} :
   declared_inductive Σ ind md id ->
   id.(ind_relevance) = Irrelevant ->
-  (forall s, is_allowed_elimination id.(ind_kelim) s) ->
+  (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd -> id.(ind_ctors) = [cd].
 Proof using wfΣ.
   intros hd hr helim hn.
   pose proof (hsort := irrelevant_ind_sort hd hr).
-  assert (hkelim : id.(ind_kelim) = IntoAny).
-  { pose proof (h := helim Sort.type0). destruct id.(ind_kelim); try discriminate h; reflexivity. }
+  assert (hkelim : id.(ind_kelim) = Some IntoAny).
+  { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
   pose proof (oib := (on_declared_inductive hd).2).
-  pose proof (hs := ind_sorts oib). pose proof (hc := onConstructors oib).
+  pose proof (hs := (ind_sorts oib).2). pose proof (hc := onConstructors oib).
   rw hsort in hs. cbn in hs. rw hkelim in hs.
   pose proof (hlen := All2_length hc).
   destruct (ind_cunivs oib) as [|c0 [|c1 rest]]; cbn in hs, hlen.
@@ -95,20 +95,20 @@ Qed.
 Lemma irrelevant_constructor_fields {ind md id cd} :
   declared_inductive Σ ind md id ->
   id.(ind_relevance) = Irrelevant ->
-  (forall s, is_allowed_elimination id.(ind_kelim) s) ->
+  (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd -> assumptions_prop cd.(cstr_args).
 Proof using wfΣ.
   intros hd hr helim hn.
   pose proof (hctors := irrelevant_ind_singleton hd hr helim hn).
   pose proof (hsort := irrelevant_ind_sort hd hr).
-  assert (hkelim : id.(ind_kelim) = IntoAny).
-  { pose proof (h := helim Sort.type0). destruct id.(ind_kelim); try discriminate h; reflexivity. }
+  assert (hkelim : id.(ind_kelim) = Some IntoAny).
+  { pose proof (h := helim Sort.type0). destruct id.(ind_kelim) as [[| |]|]; try discriminate h; reflexivity. }
   assert (hdc : declared_constructor Σ (ind, 0) md id cd) by exact (conj hd hn).
   destruct (on_declared_constructor hdc) as [[_ _] [cs [ecs onc]]].
   apply (sorts_local_ctx_assumptions_prop (on_cargs onc)).
   cbn zeta in ecs.
   match type of ecs with context [ind_cunivs ?o] =>
-    pose proof (hs := ind_sorts o); pose proof (hc := onConstructors o);
+    pose proof (hs := (ind_sorts o).2); pose proof (hc := onConstructors o);
     revert ecs hs hc; generalize (ind_cunivs o) end.
   intros cunivs ecs hs hc.
   rw hsort in hs. cbn in hs. rw hkelim in hs.
@@ -122,7 +122,7 @@ Qed.
 Lemma irrelevant_branch_fields {ind md id cd p br} :
   declared_inductive Σ ind md id ->
   id.(ind_relevance) = Irrelevant ->
-  (forall s, is_allowed_elimination id.(ind_kelim) s) ->
+  (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   nth_error id.(ind_ctors) 0 = Some cd ->
   eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd) ->
   assumptions_prop (case_branch_context ind md p (forget_types br.(bcontext)) cd).

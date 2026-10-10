@@ -84,7 +84,7 @@ Record case_annotation_constraints ci (p : predicate term) ps md id indices := {
   recovery_case_instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst);
   recovery_case_context : eq_context_upto_names p.(pcontext)
     (ind_predicate_context ci.(ci_ind) md id);
-  recovery_case_elimination : is_allowed_elimination id.(ind_kelim) ps;
+  recovery_case_elimination : is_allowed_ind_elimination id.(ind_kelim) ps;
   recovery_case_relevance : isSortRel ps ci.(ci_relevance);
   recovery_case_finite : isCoFinite md.(ind_finite) = false;
   recovery_case_eta : eta_record id = false;

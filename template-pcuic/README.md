@@ -31,8 +31,11 @@ The targets retain the fork's algebraic universe representation, as described in
 
 The public entry points also include `trans_local`, `trans_global_env`,
 `trans_global` for extended environments, and `trans_program` for quoted
-programs. Declaration order, global universe constraints, declaration universe
-metadata and retroknowledge are preserved.
+programs. Environment and program translations return an option: completed
+inductive permissions are exported, while temporary arity declarations with
+absent metadata are rejected. Successful translations preserve declaration
+order, global universe constraints, declaration universe metadata and
+retroknowledge. Term and local-context translation remain total.
 
 Constructor declarations need an additional change: this PCUIC syntax names
 inductives in the current mutual block; Template binds their arities. The

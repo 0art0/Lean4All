@@ -77,7 +77,7 @@ Proof.
     [|right; intros []; contradiction].
   destruct (Classes.eq_dec #|ind_indices| 0) as [e2|n2];
     [|right; intros []; contradiction].
-  destruct (Classes.eq_dec idecl.(ind_kelim) IntoAny) as [e3|n3];
+  destruct (Classes.eq_dec idecl.(ind_kelim) (Some IntoAny)) as [e3|n3];
     [|right; intros []; contradiction].
   destruct (Classes.eq_dec #|idecl.(ind_projs)|
     (context_assumptions cdecl.(cstr_args))) as [e4|n4];
