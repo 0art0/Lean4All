@@ -4,6 +4,7 @@
 -R ../pcuic/theories MetaRocq.PCUIC
 
 theories/PCUICErrors.v
+theories/PCUICUncheckedGuard.v
 theories/PCUICSafeConversion.v
 theories/PCUICSafeConversionTests.v
 theories/PCUICSafeConversionView.v
@@ -52,7 +53,9 @@ theories/PCUICPositivityCheck.v
 theories/PCUICPositivityCheckTests.v
 theories/PCUICTelescopeType.v
 theories/PCUICIndProjCheck.v
+theories/PartialFixpoint.v
 theories/PCUICPartialNormalization.v
+theories/PCUICPartialNormalizationTests.v
 theories/TemplateIndCheck.v
 
 # runs the checker on a quoted Rocq term, so it needs the quoting plugin of

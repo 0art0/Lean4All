@@ -7,47 +7,44 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
     with nothing in between: quote a Rocq definition recursively, hand the
     environment to the checker, and reduce.
 
-    What the checker still needs from outside is collected in
-    [elaboration_resources].  After the squash sweep three of its four fields
-    are PROPOSITIONS, so assuming them here costs no reduction: a proof of a
-    proposition is never scrutinized by the computation.  The fourth, the
-    guard decision, is data, and the guard is an axiom of this tree, so an
-    input containing a fixpoint or a cofixpoint stops the evaluation at the
-    point where the checker asks about it.  The inputs below have no
-    recursion in them and run through.
+    [elaboration_resources] supplies squashed normalization and injectivity
+    hypotheses, used to justify definedness and correctness. The normalizer
+    searches for fuel computationally; [PartialFixpoint] supplies transparent
+    accessibility for reduction inside Rocq. Extraction erases these proofs.
 
-    The other condition for reducing at all is that the decisions the checker
-    makes be TRANSPARENT.  The four [For_all] decisions of
-    [TemplateEnvUniverses] were closed with [Qed], and an opaque [sumbool]
-    stops evaluation dead: [vm_compute] ground on for five minutes and four
-    gigabytes around a stuck [match] before those were made [Defined]. *)
+    These examples use [unchecked_guard_checker], which accepts every
+    recursive block under the explicit [assumed_guarded] trust assumption.
+    It is a temporary execution backend, not a guard validation procedure.
+
+    Other decisions used by the checker must also be transparent for
+    [vm_compute] to evaluate them. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView
-  TemplateAnnotationSearch TemplateEnvCheck TemplateIndCheck.
+  TemplateAnnotationSearch TemplateEnvCheck TemplateIndCheck PCUICUncheckedGuard.
 From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
 Set Default Goal Selector "!".
 
 #[local] Existing Instance sprop_checker_flags.
 
-(** The three propositional assumptions, and the guard decision. *)
+(** Metatheoretic hypotheses and the explicit unchecked-guard assumption. *)
 Axiom assumed_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ -> ∥ Property1 Σ ∥.
 Axiom assumed_normalization : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
   ∥ TypingCertificates.DeepNormalizationIn Σ ∥.
 Axiom assumed_comparison_injectivity : forall Σ : global_env_ext, ∥ wf Σ ∥ ->
   ∥ DeclarativeComparisonInjectivity Σ ∥.
-Axiom assumed_guard : forall (Σ : global_env_ext) kind Γ ds,
-  {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}.
+Axiom assumed_guarded : forall (Σ : global_env_ext) kind Γ ds,
+  guard kind Σ Γ ds.
 
 Definition quoted_resources : elaboration_resources sprop_checker_flags :=
   {| res_inj := assumed_injectivity;
      res_norm := assumed_normalization;
      res_comparison_injectivity := assumed_comparison_injectivity;
-     res_guard := assumed_guard;
+     res_guard := unchecked_guard_checker assumed_guarded;
      res_budget := 100;
      res_head := 10;
      res_fuel := 1000 |}.

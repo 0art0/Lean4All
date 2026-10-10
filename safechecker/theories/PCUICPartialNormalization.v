@@ -19,21 +19,11 @@
     [funind] are what one reasons with.  Since definedness is propositional it
     is erased, so the function extracts.
 
-    The evaluator here is already in open-recursion form
-    ([normalization_step], parametric in the worker), but its body is written
-    in direct style with [option]: a recursive call's RESULT is used, where
-    [orec] offers [o_rec q k] with a continuation.  Monadifying it would mean
-    rewriting 42 certificate builders and 72 call sites.  So the recursion
-    this file hands to [pfix] is not the task recursion but the search for a
-    fuel that suffices:
-
-      search n = if the evaluator succeeds at n, that result, else search (S n)
-
-    which needs nothing changed in the evaluator, and whose domain is exactly
-    "some fuel succeeds".  The value is the evaluator's own output, so it
-    carries the evaluator's certificate.  [normalize_partial] is then a
-    normalizer that can be run, and the old total [normalization_function] is
-    recovered from a definedness proof. *)
+    The search body doubles its fuel until the existing evaluator succeeds.
+    [PartialFixpoint.computational_pfix] uses the library's call tree and graph
+    with a transparent accessibility prefix. This lets feasible searches
+    reduce inside Rocq even when the definedness proof is opaque; extraction
+    erases accessibility and definedness entirely. *)
 
 (** This file needs the [rocq-partial] library (logical path [Partial],
     opam package [rocq-partial], https://github.com/TheoWinterhalter/rocq-partial).
@@ -52,7 +42,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
+From MetaRocq.SafeChecker Require Import PartialFixpoint PCUICSafeConversion PCUICNormalization
   PCUICNormalizationProperties.
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -142,12 +132,12 @@ Qed.
 
 (** ** The partial normalizer
 
-    [pfix] needs no fuel argument and no termination proof to be DEFINED; a
+    [computational_pfix] needs no fuel argument or termination proof to be defined; a
     proof is needed only to read a value off it, and that proof is a
     proposition. *)
 Definition normalize_search (q : normalization_task (cf := cf) (Σ := Σ)) :
     partial (normalization_output (Σ := Σ) q) :=
-  pfix (fuel_step q) 0.
+  computational_pfix (fuel_step q) 0.
 
 Lemma normalize_search_defined (q : normalization_task (cf := cf) (Σ := Σ))
     (n : nat) (r : normalization_output (Σ := Σ) q) :
@@ -170,8 +160,8 @@ Lemma normalize_search_run (q : normalization_task (cf := cf) (Σ := Σ))
     (h : defined (normalize_search q)) :
   exists n, run n q = Some (value (normalize_search q) h).
 Proof.
-  refine (pfix_ind (fuel_step q) _ _ 0 _ (fuel_step_funind q) Logic.I _).
-  exact (proj2 (hasdef_equiv (normalize_search q) _ h) eq_refl).
+  refine (funind_graph (fuel_step q) _ _ 0 _ (fuel_step_funind q) Logic.I _).
+  exact (computational_pfix_graph (fuel_step q) 0 h).
 Qed.
 
 (** So the partial normalizer agrees with the fuel evaluator wherever the
