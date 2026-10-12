@@ -224,7 +224,7 @@ Proof.
   pose proof (parts := hpf). destruct parts as [[ht readback]].
   pose proof (exposure := e). destruct exposure as [[red normal]].
   pose proof (inhabits := assigned). destruct inhabits as [hpr].
-  unfold expose_product. rw runs.
+  unfold expose_product, expose_product_head. rw runs.
   destruct (inferred_product_head ht hpr red normal)
     as [na' [sA' [sB' [A' [B' shape]]]]].
   subst u. cbn. eexists. reflexivity.

@@ -2,7 +2,7 @@
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Running the checker on a quoted Rocq term
 
-    [check_template_environment] takes an [Ast.Env.global_env], which is what
+    [check_template_environment_bounded] takes an [Ast.Env.global_env], which is what
     the quoting plugin of [template-rocq] returns, so the two fit together
     with nothing in between: quote a Rocq definition recursively, hand the
     environment to the checker, and reduce.
@@ -58,7 +58,7 @@ Definition identity_on_sorts := fun (A : Type) (x : A) => x.
 MetaRocq Quote Recursively Definition quoted_identity := identity_on_sorts.
 
 Definition checked_identity :=
-  check_template_environment quoted_resources quoted_identity.1.
+  check_template_environment_bounded quoted_resources quoted_identity.1.
 
 Example identity_is_accepted : accepted checked_identity = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -67,7 +67,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 MetaRocq Quote Recursively Definition quoted_nat := nat.
 
-Definition checked_nat := check_template_environment quoted_resources quoted_nat.1.
+Definition checked_nat := check_template_environment_bounded quoted_resources quoted_nat.1.
 
 Example nat_is_accepted : accepted checked_nat = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -79,7 +79,7 @@ Proof. vm_compute. reflexivity. Qed.
 Definition two : nat := S (S O).
 MetaRocq Quote Recursively Definition quoted_two := two.
 
-Definition checked_two := check_template_environment quoted_resources quoted_two.1.
+Definition checked_two := check_template_environment_bounded quoted_resources quoted_two.1.
 
 Example two_is_accepted : accepted checked_two = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -89,4 +89,4 @@ Proof. vm_compute. reflexivity. Qed.
     bought, and it is why they reduce. *)
 Theorem checked_two_is_well_formed result :
   checked_two = Some result -> ∥ wf result.π1 ∥.
-Proof. exact (check_template_environment_sound quoted_resources quoted_two.1 result). Qed.
+Proof. exact (check_template_environment_bounded_sound quoted_resources quoted_two.1 result). Qed.

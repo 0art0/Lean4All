@@ -206,11 +206,18 @@ in the readback relation. Under this condition, the kernel guard decision
 cannot reject the recovered definitions. This hypothesis concerns guards;
 it supplies neither typing certificates nor successful search results.
 
-Completeness is relative to `annotation_derivation`, using this fork's
-PCUIC rules and the readback relation for cast removal and global-head eta
-expansion. `infer_annotation_complete` and `check_annotation_complete` cover
-all constructors of that judgment at every sufficiently large search fuel,
-including cases, projections, fixpoints and cofixpoints. Recursive blocks
+[`TemplateTypingCompleteness.v`](TemplateTypingCompleteness.v) proves recovery
+completeness directly from PCUIC typing: if `typing Σ Γ t A`, inference on
+`PCUICToTemplate.trans t` eventually succeeds and returns a term convertible
+to `t` at `A`. The proof uses induction over typing, including cases,
+projections, fixpoints, cofixpoints and conversion of the assigned type. Its
+fuel bound works uniformly over convertible local contexts. No annotation
+derivation is required, and recovered caches and inferred types may differ
+from the source's annotations.
+
+For other inputs related by cast removal and global-head eta expansion,
+`infer_annotation_complete` and `check_annotation_complete` cover all
+constructors of `annotation_derivation`. Recursive blocks in both results
 require `annotation_recursive_compatibility` for the abstract guard and
 syntactic recursive checks. No independent upstream Template typing theory
 is assumed.
@@ -228,6 +235,30 @@ removal and unary inductive eta expansion, and verifies their PCUIC typing.
 
 ## Running the checker on a quoted Rocq term
 
+The public [`TemplateUnboundedChecker.v`](TemplateUnboundedChecker.v)
+interface takes `environment_resources`, which has no inference fuel.
+`check_template_environment` returns a `partial` certified environment and
+searches successive inference budgets until checking succeeds.
+`check_template_environment_run` proves that its value comes from a
+successful bounded check; `check_template_environment_sound` supplies
+well-formedness. The bounded API is named
+`check_template_environment_bounded` and remains available for diagnostics
+and evaluation with a chosen budget.
+
+The corresponding term entry points are
+`infer_template_annotations_unbounded` and
+`check_template_annotations_unbounded`. Both are proved defined for erasures
+of well-typed PCUIC terms under the existing recursive compatibility
+condition. A definedness proof is propositional and is erased by extraction;
+it does not provide a computational fuel value. Unsupported or invalid input
+may leave the partial search undefined, rather than produce a rejection.
+
+[`TemplateUnboundedCheckerTests.v`](TemplateUnboundedCheckerTests.v) evaluates
+the public search on a quoted constant and an inductive environment using
+opaque definedness proofs. It also tests a search whose successful answers
+vary with fuel: the first success is returned, without assuming monotonicity
+or equality of later answers.
+
 [`TemplateQuoteCheck.v`](TemplateQuoteCheck.v) quotes a Rocq definition with
 `MetaRocq Quote Recursively Definition`, from the quoting plugin of
 `template-rocq`, and runs `check_template_environment` on the environment it
@@ -239,7 +270,7 @@ returns. Three inputs are checked by the build, each with `vm_compute`:
   in the environment the declarations before it built.
 
 The normalization and injectivity resources are squashed propositions.
-The demo uses `unchecked_guard_checker` with the explicit assumption that
+The bounded demo uses `unchecked_guard_checker` with the explicit assumption that
 all recursive blocks are guarded. This temporary backend computes, but does
 not verify termination or productivity of recursive definitions.
 
@@ -261,11 +292,399 @@ entry points instantiate the concrete syntax evaluator:
 - `recover_template_annotations` obtains a sufficient search bound from a
   reference annotation derivation. Its conclusion is squashed; the search
   computes the reconstructed term, while the proof supplies its fuel bound.
+- `infer_typed_template_annotations_complete` and
+  `typed_annotation_recovery_complete` prove eventual success on the erasure
+  of a well-typed PCUIC term, for inference and checking respectively.
+- `recover_typed_template_annotations` needs only source typing: it derives
+  the expected type's sort and proves that some sufficient search fuel
+  produces a reconstruction convertible to the source.
 
 The evaluator's termination is derived from `DeepNormalizationIn`,
 `Property1`, and `DeclarativeComparisonInjectivity`. The last hypothesis
 bundles neutral injectivity and nonrecord coinductive constructor injectivity.
 The guard decision and recursive compatibility condition remain explicit.
+
+## Environment completeness
+
+[`TemplateConstantCompleteness.v`](TemplateConstantCompleteness.v) proves
+eventual success on the erasure of a well-typed PCUIC constant declaration,
+including definitions and axioms. The recovered type and body may have
+different annotations. `check_constant_complete_with_agreement` retains
+conversion certificates for the recovered type and body, for use when
+transporting later declarations.
+[`PCUICPositivityCompleteness.v`](PCUICPositivityCompleteness.v)
+derives sufficient positivity-checking fuel from the kernel's positivity
+derivations, including substitution through lets.
+
+[`TemplateContextCompleteness.v`](TemplateContextCompleteness.v) proves
+completeness of parameter, index and argument context recovery. Its bound
+works for every converted base context; the result is convertible to the
+reference context, and readback preserves the number of assumptions. Local
+definitions are included.
+
+[`TemplateTelescopeCompleteness.v`](TemplateTelescopeCompleteness.v) proves
+completeness of the concrete `check_ctx_inst` walk from PCUIC instance
+typing. A single fuel bound works in every converted ambient context, and
+also for varying target telescopes related by conversion of the full contexts.
+Instance typing is transported through that conversion, including local
+definitions with different bodies and convertible recorded sorts.
+Recovered indices extend a pair of convertible substitutions, allowing
+later dependent domains and local definitions to use different annotations.
+The returned indices compare with the source instance at the target telescope.
+`cumul_ctx_inst_telescope_conversion` also transports comparisons of two
+argument lists through converted telescopes, including local definitions.
+The context insertion lemma lifts convertible arity indices past convertible
+constructor arguments.
+
+[`TemplateArityCompleteness.v`](TemplateArityCompleteness.v) proves completeness
+of the first inductive-checking stage for erasures of completed PCUIC blocks
+with one body. Context validity, sort validity and relevance are obtained
+from `on_inductive`; recovered parameters and indices may have different
+annotations. The usual freshness and universe conditions remain explicit.
+`check_arities_complete_with_agreement` retains conversion of both the
+parameter context and the full parameter-and-index context to the source.
+`check_arities_typed_complete_with_agreement` obtains the same certificates
+from `on_inductive` and also retains equality of the result sort.
+[`PCUICArityContextTransport.v`](PCUICArityContextTransport.v) transports
+context conversion through environment extension, universe instantiation
+and insertion of an ambient local context. It also proves that rebuilding
+nonempty arity blocks preserves the kernel's syntactic fixpoint and
+cofixpoint well-formedness checks.
+[`TemplateArityTransport.v`](TemplateArityTransport.v) applies these results
+to the actual rebuilt arity environment. Source and recovered telescopes
+remain convertible there at every consistent universe instance and under
+every well-formed local context. The inductive-head typing and conversion
+lemmas consume recursive certificates for the arguments and rebuild the
+saturated head against the recovered declaration.
+
+[`TemplateEnvCompleteness.v`](TemplateEnvCompleteness.v) proves completeness
+of the declaration walk and global universe checks relative to complete
+declaration callbacks. Its support predicate exposes the required transport
+of declaration validity through every well-formed recovered prefix.
+
+These results do not yet give completeness of the concrete inductive checker
+or of the concrete checker for arbitrary supported environments. Constructor
+checking accepts the exact annotated type directly, and also accepts a
+rebuilt type with the same erasure after independently validating its
+annotations. [`TemplateConstructorCertification.v`](TemplateConstructorCertification.v)
+proves this certification complete for each well-typed candidate, with a
+fuel bound independent of the original inferred annotations.
+[`TemplateConstructorCompleteness.v`](TemplateConstructorCompleteness.v)
+proves certification completeness from `on_constructor`.
+It also obtains argument-context recovery and index-walk completeness
+directly from `on_constructor`, for erased named constructor fields and the
+source index telescope. Given the arity context, index recovery also checks
+against independently recovered parameters, arguments and arity indices;
+their context conversion certificates supply the required typing transport.
+The named-input results use exactly the fields passed by `check_constructor`.
+Certification also preserves the declaration's relevance.
+[`PCUICConstructorType.v`](PCUICConstructorType.v) proves constructor type
+formation directly from the declared arity, the recovered argument context,
+and the recovered index instance. Parameters, arguments and indices may
+contain local definitions. The constructor checker uses these certificates
+when the recovered fields match the declared arity, so this path needs no
+additional annotation-validation fuel. Its completeness theorem in
+`TemplateConstructorCertification.v` holds at every fuel, uniformly in the
+recovered fields satisfying those conditions.
+[`TemplateConstructorReadback.v`](TemplateConstructorReadback.v) assembles
+constructor type readback from parameter, argument and index adaptations.
+The checker first compares the declared type's structure with the canonical
+Template type assembled from those input fields. When they agree, field
+certificates supply both typing and readback, without independently inferring
+the complete constructor type. The general inference path remains available
+for other input structures.
+[`TemplateBlockReadback.v`](TemplateBlockReadback.v) proves that abstraction
+followed by naming recovers every erased PCUIC term and constructor field,
+including flattened applications and recursive blocks. Abstraction binds
+self references at the declaration's universe instance; references at other
+instances retain their explicit names and universes. The translated source
+constructor satisfies the checker's readback relation and the structural
+constructor-type check.
+[`TemplateConstructorCertificationTests.v`](TemplateConstructorCertificationTests.v)
+checks acceptance of convertible annotations and rejection of invalid
+annotations with the same erasure, and checks that field-based certification
+accepts the declared conclusion sort and rejects a wrong sort.
+[`TemplateConstructorCheckingCompleteness.v`](TemplateConstructorCheckingCompleteness.v)
+combines argument and index recovery with structural certification to prove
+completeness of `check_constructor` and the complete constructor-list walk
+in a matching source arities environment, with one shared recovery fuel.
+Its `check_typed_body_constructors_complete` theorem obtains the arity
+context, sort and relevance from `on_ind_body`; it needs no explicit
+instantiation equalities, erasure-agreement assumption or extra certification
+fuel bound. [`PCUICAbstractUniverseIdentity.v`](PCUICAbstractUniverseIdentity.v)
+proves that a declaration's abstract instance is consistent and preserves
+well-formed sorts, terms and contexts, including cached annotations.
+The `abstract_arities_metadata` lemma supplies the required lookup and
+instantiation identities for both source and rebuilt arity declarations.
+[`PCUICArityTypingTransport.v`](PCUICArityTypingTransport.v) proves simultaneous
+transport of all typing and conversion derivations between converted temporary
+arity blocks. Its assumptions are telescope conversion, well-formedness,
+unchanged result sorts and universes, and explicit guard compatibility.
+[`TemplateArityStageCompleteness.v`](TemplateArityStageCompleteness.v) connects
+this theorem to the certificates returned by `check_arities`.
+`check_recovered_constructor_complete` and `check_recovered_constructors_complete`
+then prove checking completeness in the actual recovered arity environment,
+with one shared fuel bound for the constructor list of a fixed recovered block.
+No independent inference of the complete constructor type is needed.
+
+`arity_guard_compatibility` is the explicit compatibility hypothesis for the
+abstract guard across rebuilt environments. The existing `guard_extends` law
+requires exact lookup agreement, and `annotation_recursive_compatibility`
+concerns a fixed environment; neither supplies this change of environment.
+The constructor completeness theorems with `with_agreement` retain conversion
+of every recovered argument context. Their success-only counterparts are
+corollaries. [`TemplateConstructorSortCompleteness.v`](TemplateConstructorSortCompleteness.v)
+uses that agreement to preserve the singleton-elimination tests and constructor
+universe bounds. `checked_constructor_sort_check` applies this result to the
+exact universe list produced by `cstrs_univs`.
+[`TemplateProjectionFieldCompleteness.v`](TemplateProjectionFieldCompleteness.v)
+recovers field names from the constructor certificates and proves acceptance
+of both projection construction and metadata validation. Projection types,
+sorts and relevance satisfy their equations by construction; the source
+record supplies the field names, constructor count and absence of indices.
+
+[`PCUICPositivityPreservation.v`](PCUICPositivityPreservation.v) proves that
+block absence is preserved by lifting, substitution, universe instantiation
+and context smashing. Positivity transports between blocks with the same
+universes and recursive argument counts. It also survives rebuilding telescope
+names and sort caches when the declaration types and values stay unchanged,
+including telescopes containing local definitions. Computational weak-head
+reduction also preserves positivity of an entire constructor telescope: it
+eliminates leading lets, while products and inductive heads cannot step.
+`positive_constructor_telescope_field_reannotation` additionally permits arbitrary
+changes to the types of local definitions: positivity substitutes their values
+and discards those annotations. Assumption types and definition values must
+still agree.
+[`TemplatePositivityPreservation.v`](TemplatePositivityPreservation.v) derives
+the recursive argument counts from parameter and index recovery readbacks,
+for the completed block assembled by the checker. Recovered parameters need no
+exact field agreement: their typing certificates and freshness supply closure
+and occurrence absence, while readback preserves the positions of assumptions
+and definitions. The readbacks remain squashed, as in the recovery certificates.
+`rebuilt_checked_constructor_fields_positivity_complete` obtains source closure
+and positivity from the completed constructor certificate, and target closure
+from the recovered typing certificate. Its conclusion uses recovered indices.
+Argument fields and indices must preserve their computational structure;
+hidden annotations and declaration sorts may change.
+
+[`PCUICPositivityAnnotations.v`](PCUICPositivityAnnotations.v) proves this
+transport for recursive arguments and complete constructor types. Its
+`annotation_skeleton` replaces erased caches with closed placeholders while
+retaining term constructors and binding structure. It commutes with lifting
+and substitution, so the proof handles local definitions even when their
+values contain recursive occurrences. `same_annotation_fields` applies this
+relation to argument telescopes, and `positive_canonical_annotation_transport`
+also transports the conclusion indices and the block's arity metadata.
+[`PCUICPositivityAnnotationsTests.v`](PCUICPositivityAnnotationsTests.v) checks
+recursive local definitions, rebuilt index caches, and rejection of visible
+recursive occurrences in indices. These are syntactic positivity regressions,
+not annotation-recovery completeness tests.
+
+Application recovery normalizes both hidden domain and codomain caches before
+constructing an application. `normalize_cache_products` reduces its head and traverses nested
+product domains and codomains with traversal depth taken from the source cache's
+syntax size. Shallow head fuel therefore does not limit the number of explicit
+product binders traversed. Every returned cache
+carries typing, conversion from its input at the same sort, and weak-head
+normality. Product congruence certifies the function at the rebuilt product;
+its subject and Template erasure are preserved. Lambda and let recovery also
+normalize the inferred result type before storing it as a hidden cache,
+retyping the unchanged body by the certified conversion.
+[`PCUICPositivityRecoveryTests.v`](PCUICPositivityRecoveryTests.v) checks that
+recovery removes an unused `let z := I in Type` from a domain or codomain,
+including one nested under a product, and that the recovered applications pass
+positivity. The domain example uses a local definition whose type annotation
+contains the let; positivity substitutes the definition before checking its
+uses.
+[`TemplateEtaSPropTests.v`](TemplateEtaSPropTests.v) also checks quoted inductive
+declarations with these application types and lambdas in constructor indices
+through the environment checker. It also checks caches whose assigned types
+contain an unused let underneath one or two inductive argument layers, and
+local definitions whose declared types retain recursive occurrences inside
+irrelevant proof indices. For a local reference, recovery follows definition
+aliases and reads the principal type of the resulting value, retaining the
+reference as its subject. The traversal is bounded by the context length and
+does not depend on the shallow head budget. Uniqueness of typing certifies
+this choice of type. Tests also cover a zero head budget and multiple aliases.
+
+[`PCUICLocalDefinitionHead.v`](PCUICLocalDefinitionHead.v) proves the alias
+traversal exhausts all local definition references at that bound, that larger
+bounds give the same result, and that typing and conversion are preserved.
+For typed input, the principal-type reading succeeds. The traversal also
+preserves absence when the local definition values satisfy the body invariant.
+
+[`PCUICCacheArguments.v`](PCUICCacheArguments.v) supplies certified reduction
+through product domains/codomains, application caches/subjects/arguments, and
+nested inductive or constructor arguments. The dependent telescope proof
+compares each rebuilt argument at its original assigned type. Annotation
+recovery instantiates the reducer with the concrete shallow evaluator and
+exposes the head again after rebuilding a neutral cache. The root retains its
+typing, conversion and weak-head normality certificates.
+
+[`PCUICCacheAbsence.v`](PCUICCacheAbsence.v) proves absence preservation for
+the concrete shallow evaluator and the recursive cache pass. The invariant
+concerns unfoldable local and constant bodies; assumption types may contain
+the recursive block. Assumption-only contexts satisfy the local invariant
+without restrictions on their types. For typed inputs, reduction soundness
+also supplies closedness, so the full `no_block_occ` test is preserved.
+The pass preserves both `positive_cstr_arg` and `positive_cstr`, for every
+traversal depth and head fuel under these invariants. The proof includes
+products and recursive inductive heads with dependent argument telescopes.
+`rebuilt_block_preserves_reduced_constructor` transports that result to the
+block assembled from recovered arities. Its checker completeness corollary
+supplies eventual acceptance of the reduced source constructor. Identifying
+that constructor with the output of annotation recovery remains necessary
+for the general recovery theorem.
+
+[`PCUICFreshAbsence.v`](PCUICFreshAbsence.v) derives the body invariant for
+constants from prefix well-formedness and freshness of the new block's name.
+It proves absence of that name in typed subjects and local contexts, including
+case metadata. `TemplatePositivityPreservation` applies this to inferred terms,
+their types and recovered arity contexts. The reduced-constructor theorem for
+the source arity environment therefore requires no separate assumption about
+constant bodies.
+
+[`PCUICPositivitySubstitution.v`](PCUICPositivitySubstitution.v) proves
+positivity preservation and reflection through substitution, for argument
+and constructor telescopes. Reflection requires the original term to be
+closed; constructor reflection also excludes recursive occurrences from the
+substitution values. It permits replacement of those values while retaining
+the same open telescope. `rebuilt_block_preserves_constructor_value_replacement`
+instantiates this result with typed prefix values: well-formedness and
+freshness discharge the occurrence and closure conditions. The values need
+not have identical syntax or annotations.
+
+[`PCUICPositivityPrefix.v`](PCUICPositivityPrefix.v) proves positivity transport
+through replacement of a nonrecursive parameter telescope. Its assumption
+types and definition values may both change; only their occurrence absence,
+closure and declaration positions are preserved. Definitions are opened by
+substitution reflection and contracted again after rebuilding the telescope.
+The canonical constructor theorem also transports its parameter-variable list.
+`TemplatePositivityPreservation` discharges these conditions for recovered
+parameters from the existing arity certificates and source prefix typing.
+
+The kernel occurrence test ignores annotations removed by PCUIC-to-Template
+translation: application caches, lambda codomains, let result types, projection
+parameters, and case indices and context declarations. It still inspects visible
+binder types, predicate return terms, branch bodies, and recursive definitions.
+[`PCUICToTemplateOccurrence.v`](../../template-pcuic/theories/PCUICToTemplateOccurrence.v)
+proves `no_ind_occ_trans` and `no_ind_occ_erasure`: equal Template erasures imply
+equal occurrence tests. `typed_erasure_preserves_block_absence` combines this
+invariant with a recovered typing certificate to obtain the kernel's closed
+block-absence condition. `application_cache_positivity` certifies arbitrary
+changes to a well-typed application's hidden caches, without occurrence
+constraints on those caches. `erasure_preserves_index_absence` transports that condition
+across erased index lists whose recovered terms are closed.
+
+The recovery regressions accept applications whose erased caches contain the
+recursive block, including an unused let in a copied domain or codomain. Visible
+negative occurrences remain rejected by the positivity checker.
+
+[`TemplateRecoveryOccurrence.v`](TemplateRecoveryOccurrence.v) proves occurrence
+preservation for the executable inference algorithm by induction on its fuel,
+including applications, cases, projections, fixpoints, cofixpoints, and head eta
+expansion. In an arity environment, prefix validity and freshness supply the
+required absence of the recursive block in other global heads' telescopes.
+The returned typing certificate supplies closure. Neither equal erasures nor
+computational-structure agreement with the returned term is required.
+
+[`TemplateRecoveryPositivity.v`](TemplateRecoveryPositivity.v) uses this invariant
+to prove positivity of recovered nonrecursive arguments and saturated recursive
+inductive arguments, and of saturated constructor conclusions. The argument
+completeness theorems provide uniform inference bounds over converted contexts;
+the recursive-head theorem derives success of the argument walk from typing
+completeness. These results apply to actual inference results.
+
+[`TemplateRecursiveAliasPositivity.v`](TemplateRecursiveAliasPositivity.v) proves
+positivity of recovered direct aliases, including recursive values:
+`let T := I args in T`. The proof follows inference and checking of the value
+and inference of the reference body. `constructor_alias_recovery_uniform` and
+`argument_alias_recovery_uniform` combine the value and whole-term completeness
+bounds over converted contexts, for conclusions and recursive arguments.
+It requires no absence or annotation-agreement condition on the recursive value.
+[`TemplateRecursiveAliasPositivityTests.v`](TemplateRecursiveAliasPositivityTests.v)
+checks actual inference followed by positivity checking for a direct alias, a
+cast around its value, and nested aliases. A negative recursive argument is
+rejected after alias expansion. The nested computation is a regression; the
+uniform theorem above concerns direct aliases.
+
+[`PCUICRecursiveSubstitution.v`](PCUICRecursiveSubstitution.v) proves substitution
+transport for constructor arguments and complete constructor types when replacement
+values contain the recursive block. Its value relation preserves occurrence tests
+and positivity under lifting. `saturated_value_replacement` proves this relation
+for saturated inductive values with equally many nonrecursive arguments; their
+argument syntax and annotation skeletons may differ. The proofs handle nested
+lets, product binders, and conclusion indices. Annotation transport can be applied
+independently to the open body after replacing the values.
+
+`TemplateRecoveryPositivity.saturated_recovery_value_replacement` derives this
+relation from the executable saturated recovery result. The constructor and
+argument substitution corollaries apply it to arbitrary open bodies.
+[`PCUICRecursiveSubstitutionTests.v`](PCUICRecursiveSubstitutionTests.v) checks
+transport through a nested let and product when recursive values have different
+computational structures and the body has different caches. A recursive alias
+used as a conclusion index remains rejected. These are kernel positivity tests;
+the executable alias regressions above exercise inference.
+
+[`PCUICGlobalTelescopeClosure.v`](PCUICGlobalTelescopeClosure.v) proves that
+inductive and constructor telescopes from valid declarations are closed.
+Eta readback now records that property; it is derived from environment validity
+in both declarative recovery and executable recovery.
+
+[`TemplateRecoveryVariables.v`](TemplateRecoveryVariables.v) proves variable
+preservation for the full readback relation, including cases, fixpoints,
+cofixpoints, and eta expansion. Consequently every inferred or checked subject
+uses only variables permitted by its input's computational syntax. Hidden
+annotations are ignored by the variable test. Closed eta telescopes introduce
+no external variables.
+
+[`PCUICSubstitutionSupport.v`](PCUICSubstitutionSupport.v) characterizes the
+occurrence conditions needed for substitution using a mask of permitted
+variables. [`TemplateRecoverySubstitution.v`](TemplateRecoverySubstitution.v)
+combines this with occurrence preservation: if substituting the source values
+leaves a body free of the recursive block, substituting replacement values into
+the inferred or checked body preserves that absence. This applies to arbitrary
+bodies without equal erasures or matching annotation skeletons. The replacement
+values have equal occurrence flags, as certified for saturated recovery above.
+The closed variant obtains closure from the returned typing certificate.
+[`TemplateRecoveryVariablesTests.v`](TemplateRecoveryVariablesTests.v) checks
+unused and used recursive aliases, erased caches, and variable preservation
+through eta expansion.
+
+[`TemplateRecoveryBinders.v`](TemplateRecoveryBinders.v) composes these results
+through actual product and let recovery calls. Product domains use the recovered
+occurrence certificate; let bodies are recovered with the source alias and then
+transported to the recovered value. The let body can have a different annotation
+skeleton. A separate theorem handles arbitrary bodies whose substituted source
+is nonrecursive, even when the bound value contains the recursive block. Direct
+alias recovery now uses the general let shape theorem.
+
+[`PCUICInstantiationSupport.v`](PCUICInstantiationSupport.v) extends occurrence
+support to simultaneous substitutions. [`PCUICPositivityInstantiation.v`](PCUICPositivityInstantiation.v)
+proves positivity transport through products and lets under related substitutions.
+Replacement values need to preserve absence of recursive occurrences; the reverse
+implication is unnecessary.
+
+[`TemplateRecoveryInstantiation.v`](TemplateRecoveryInstantiation.v) proves the
+uniform structural induction for actual inference. `constructor_recovery_uniform_positive`
+and `argument_recovery_uniform_positive` provide successful recovery, declarative
+conversion and positivity using one bound in every converted context. The let
+case applies induction to the original value and open body, then extends their
+related substitutions. It does not recurse on a larger substituted term or assume
+matching annotation skeletons. The global telescope occurrence condition is
+derived from prefix validity and freshness for arity environments.
+
+`rebuilt_constructor_recovery_uniform_positive` transfers the recovered constructor's
+positivity to the completed block's arity metadata, without field-skeleton agreement.
+Recovery positivity is proved, rather than an additional completeness hypothesis.
+
+Whole-block integration still requires composition of the arity and constructor
+fuel bounds. The constructor-list
+bound above is for a fixed arity certificate.
+
+Validity transport through recovered global prefixes remains necessary. The generic
+callback conditions have not been added to `environment_resources` or
+postulated as axioms.
 
 `annotation_normalization_function` includes a head evaluator for types whose
 sort is not yet known. It searches for successful head-evaluation fuel using

@@ -28,7 +28,7 @@ Definition zero_head_resources : elaboration_resources sprop_checker_flags :=
      res_fuel := res_fuel quoted_resources |}.
 
 Definition checked_sort_alias_identity :=
-  check_template_environment zero_head_resources quoted_sort_alias_identity.1.
+  check_template_environment_bounded zero_head_resources quoted_sort_alias_identity.1.
 
 Example sort_alias_is_accepted_without_shallow_fuel :
   accepted checked_sort_alias_identity = true.

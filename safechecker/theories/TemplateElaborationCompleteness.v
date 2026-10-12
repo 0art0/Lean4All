@@ -11,7 +11,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping
   PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique
   PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICConversionChain
-  PCUICConversionBoundary PCUICWfUniverses PCUICEquality PCUICGlobalEnv PCUICCtxInst.
+  PCUICConversionBoundary PCUICWfUniverses PCUICEquality PCUICGlobalEnv PCUICCtxInst PCUICSize.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate
   PCUICNormalComplete.
@@ -287,13 +287,20 @@ Lemma expose_product_retains_subject {Γ raw}
       = Some result) :
   result.π1 = inferred.π1.
 Proof.
-  destruct inferred as [t [A hpf]].
   unfold expose_product in found.
+  destruct (expose_product_head (sq wfΣ) (sq hInj) normalize head_fuel inferred)
+    as [product|] eqn:head_exposed; [|discriminate found].
+  change (Some (normalize_product_caches (sq wfΣ) (sq hInj) normalize head_fuel product)
+    = Some result) in found.
+  injection found as same. subst result.
+  rw normalize_product_caches_subject.
+  destruct inferred as [t [A hpf]].
+  unfold expose_product_head in head_exposed.
   destruct (expose_type_head (sq wfΣ) (sq hInj) normalize head_fuel Γ A
     (is_type_of_typing (sq wfΣ) (map_squash fst hpf))) as [[X e]|];
-    [|discriminate found].
-  destruct X; try discriminate found.
-  injection found as same. subst result. reflexivity.
+    [|discriminate head_exposed].
+  destruct X; try discriminate head_exposed.
+  injection head_exposed as same. subst product. reflexivity.
 Qed.
 
 (** Sorting a convertible reconstruction succeeds, preserving subject
@@ -616,6 +623,7 @@ Proof.
   destruct (nth_error Γ n) as [decl|] eqn:lookup; [|contradiction].
   unfold inference_agreement. cbn [infer_template].
   eapply from_some_complete; [exact lookup|]. intro certificate.
+  destruct reduced_principal_type as [B hB].
   eexists. split; [reflexivity|].
   pose proof (ht := typed). destruct ht as [ht0]. apply sq.
   now apply cumul_Refl.
@@ -1062,17 +1070,19 @@ Proof.
   change (computed_assigned_sort (sq wfΣ) (sq hInj) normalize head_fuel
     (map_squash fst hbody') = Some (existT _ sB' hB'sorted)) in codomain_sort_success.
   rw body_success codomain_sort_success.
+  destruct (normalize_cache_products (sq wfΣ) (sq hInj) normalize (size B') head_fuel
+    (Γ' ,, vass na sA' A') B' sB' hB'sorted) as [B'' cache].
   eexists. split; [reflexivity|].
   pose proof (ag := sorted_agreement). destruct ag as [ag0].
   pose proof (bag := body_agreement). destruct bag as [bag0].
   pose proof (hs := hA'). destruct hs as [[hA'0 readA']].
   pose proof (hb := hbody'). destruct hb as [[hbody'0 readbody']].
-  pose proof (hbs := hB'sorted). destruct hbs as [hB'sorted0].
+  destruct cache as [[[cache_typed cache_conversion] cache_normal]].
+  assert (cached_body : typing Σ (Γ' ,, vass na sA' A') body' B'').
+  { eapply type_Cumul; [exact hbody'0|exact cache_typed|exact cache_conversion]. }
   pose proof (ctx := hwΓ'). destruct ctx as [hw'].
   pose proof (ctxs := contexts). destruct ctxs as [contexts0].
   pose proof (oc := old_codom). destruct oc as [old_codom0]. apply sq.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hbody'0) as [r hB'].
-  pose proof (codomain_sorts := sort_of_type_unique wfΣ hNorm hInj hB'sorted0 hB').
   pose proof (hA := (cumul_typing wfΣ Γ' Conv A A' (tSort sA) ag0).1).
   pose proof (old_decl := recovered_assumption hA relevance).
   pose proof (wf_old := localenv_cons_abs hw' old_decl).
@@ -1130,18 +1140,20 @@ Proof.
   change (computed_assigned_sort (sq wfΣ) (sq hInj) normalize head_fuel
     (map_squash fst hbody') = Some (existT _ sB' hB'sorted)) in codomain_sort_success.
   rw body_success codomain_sort_success.
+  destruct (normalize_cache_products (sq wfΣ) (sq hInj) normalize (size B') head_fuel
+    (Γ' ,, vdef na sA' value' A') B' sB' hB'sorted) as [B'' cache].
   eexists. split; [reflexivity|].
   pose proof (ag := sorted_agreement). destruct ag as [ag0].
   pose proof (cag := checked_agreement). destruct cag as [cag0].
   pose proof (bag := body_agreement). destruct bag as [bag0].
   pose proof (hs := hA'). destruct hs as [[hA'0 readA']].
   pose proof (hb := hbody'). destruct hb as [[hbody'0 readbody']].
-  pose proof (hbs := hB'sorted). destruct hbs as [hB'sorted0].
+  destruct cache as [[[cache_typed cache_conversion] cache_normal]].
+  assert (cached_body : typing Σ (Γ' ,, vdef na sA' value' A') body' B'').
+  { eapply type_Cumul; [exact hbody'0|exact cache_typed|exact cache_conversion]. }
   pose proof (ctx := hwΓ'). destruct ctx as [hw'].
   pose proof (ctxs := contexts). destruct ctxs as [contexts0].
   pose proof (oc := old_codom). destruct oc as [old_codom0]. apply sq.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hbody'0) as [r hB'].
-  pose proof (codomain_sorts := sort_of_type_unique wfΣ hNorm hInj hB'sorted0 hB').
   pose proof (hA := (cumul_typing wfΣ Γ' Conv A A' (tSort sA) ag0).1).
   pose proof (hvalue := (cumul_typing wfΣ Γ' Conv value value' A cag0).1).
   pose proof (old_decl := recovered_definition hA relevance hvalue).

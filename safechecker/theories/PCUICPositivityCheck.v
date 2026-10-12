@@ -22,6 +22,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec TemplateAnnotationSearch.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -38,19 +39,14 @@ Definition check_block_occurrence (Γ : context) (ind : inductive)
   option (∑ idecl, (#|l| = ind_realargs idecl) × All (no_block_occ kn Γ) l ×
     mdecl_at_i kn mdecl idecl ind × (u = abstract_ind_instance mdecl)).
 Proof.
-  (* the tests are boolean, so the check computes: [eq_dec] of a [ReflectEq]
-     instance goes through an opaque obligation and would not reduce *)
-  destruct (eqb u (abstract_ind_instance mdecl)) eqn:eu0; [|exact None].
-  destruct (eqb ind.(inductive_mind) kn) eqn:ekn0; [|exact None].
-  destruct (nth_error mdecl.(ind_bodies) ind.(inductive_ind)) as [idecl|] eqn:elook;
-    [|exact None].
-  destruct (eqb #|l| (ind_realargs idecl)) eqn:elen0; [|exact None].
-  destruct (forallb (no_block_occ kn Γ) l) eqn:eocc; [|exact None].
-  refine (Some (existT _ idecl (_, (_, ((conj _ elook), _))))).
-  - exact (eqb_eq _ _ elen0).
-  - apply forallb_All. exact eocc.
-  - exact (eqb_eq _ _ ekn0).
-  - exact (eqb_eq _ _ eu0).
+  destruct (computable_eq_dec u (abstract_ind_instance mdecl)) as [eu|_]; [|exact None].
+  destruct (computable_eq_dec ind.(inductive_mind) kn) as [ekn|_]; [|exact None].
+  refine (from_some (nth_error mdecl.(ind_bodies) ind.(inductive_ind))
+    (fun idecl elook => _)).
+  destruct (computable_eq_dec #|l| (ind_realargs idecl)) as [elen|_]; [|exact None].
+  destruct (computable_eq_dec (forallb (no_block_occ kn Γ) l) true) as [eocc|_]; [|exact None].
+  refine (Some (existT _ idecl (elen, (_, ((conj ekn elook), eu))))).
+  apply forallb_All. exact eocc.
 Defined.
 
 (** An argument's type is positive when the block occurs in it only as the
@@ -60,7 +56,7 @@ Fixpoint check_positive_arg (fuel : nat) (Γ : context) (t : term) :
 Proof.
   destruct fuel as [|fuel]; [exact None|].
   (* the cheap test first: the block does not occur at all *)
-  destruct (no_block_occ kn Γ t) eqn:eclosed;
+  destruct (computable_eq_dec (no_block_occ kn Γ t) true) as [eclosed|_];
     [exact (Some (pos_arg_closed kn mdecl Γ t eclosed))|].
   refine (match t as t0 return option (positive_cstr_arg kn mdecl Γ t0) with
   | tInd ind u l => _
@@ -69,7 +65,7 @@ Proof.
   | _ => None
   end).
   (* the goals come in the order of [term]'s constructors *)
-  - destruct (no_block_occ kn Γ ty) eqn:ety; [|exact None].
+  - destruct (computable_eq_dec (no_block_occ kn Γ ty) true) as [ety|_]; [|exact None].
     destruct (check_positive_arg fuel (vass na sA ty :: Γ) ty') as [h|];
       [|exact None].
     exact (Some (pos_arg_ass kn mdecl Γ na sA sB ty ty' ety h)).
@@ -103,10 +99,10 @@ Proof.
   - destruct (check_positive_cstr fuel i Γ (subst [b] 0 ty')) as [h|];
       [|exact None].
     exact (Some (pos_let kn mdecl i Γ na s b ty ty' T h)).
-  - destruct (eqb ind (mkInd kn i)) eqn:eind0; [|exact None].
-    destruct (eqb u (abstract_ind_instance mdecl)) eqn:eu0; [|exact None].
-    destruct (forallb (no_block_occ kn Γ) l) eqn:eocc; [|exact None].
-    refine (Some _). rw (eqb_eq _ _ eind0) (eqb_eq _ _ eu0).
+  - destruct (computable_eq_dec ind (mkInd kn i)) as [eind|_]; [|exact None].
+    destruct (computable_eq_dec u (abstract_ind_instance mdecl)) as [eu|_]; [|exact None].
+    destruct (computable_eq_dec (forallb (no_block_occ kn Γ) l) true) as [eocc|_]; [|exact None].
+    refine (Some _). rw eind eu.
     refine (pos_concl kn mdecl i Γ l _).
     apply forallb_All. exact eocc.
 Defined.

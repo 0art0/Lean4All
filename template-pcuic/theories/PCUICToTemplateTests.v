@@ -132,18 +132,18 @@ Example case_lifting_keeps_predicate_and_branch_binding_depths :
 Proof. reflexivity. Qed.
 (** Mutual arities are stored in reverse order, below existing binders. *)
 Example mutual_block_arity_order :
-  abstract_inductive_block kn 2 0 (T.tInd (mkInd kn 0) U) = T.tRel 1 /\
-  abstract_inductive_block kn 2 0 (T.tInd (mkInd kn 1) U) = T.tRel 0.
+  abstract_inductive_block kn 2 0 U (T.tInd (mkInd kn 0) U) = T.tRel 1 /\
+  abstract_inductive_block kn 2 0 U (T.tInd (mkInd kn 1) U) = T.tRel 0.
 Proof. cbn. rw ?ReflectEq.eqb_refl. split; reflexivity. Qed.
 
 Example block_reference_under_product :
-  abstract_inductive_block kn 2 0
+  abstract_inductive_block kn 2 0 U
     (T.tProd na (T.tSort Sort.type0) (T.tApp (T.tInd (mkInd kn 0) U) [T.tRel 0])) =
   T.tProd na (T.tSort Sort.type0) (T.tApp (T.tRel 2) [T.tRel 0]).
 Proof. cbn. rw ?ReflectEq.eqb_refl. reflexivity. Qed.
 
 Example block_insertion_preserves_bound_and_shifts_free_variables :
-  abstract_inductive_block kn 2 1 (T.tApp (T.tRel 3) [T.tRel 0]) =
+  abstract_inductive_block kn 2 1 U (T.tApp (T.tRel 3) [T.tRel 0]) =
   T.tApp (T.tRel 5) [T.tRel 0].
 Proof. reflexivity. Qed.
 
@@ -154,14 +154,14 @@ Definition constructor : PE.constructor_body :=
        (P.tInd (mkInd kn 0) U [P.tRel 0]) |}.
 
 Example constructor_declaration_binds_its_result_inductive :
-  trans_constructor_body kn 1 0 constructor =
+  trans_constructor_body kn 1 0 U constructor =
   {| TE.cstr_name := "c"; TE.cstr_args := [TE.vass na (T.tSort Sort.type0)];
      TE.cstr_indices := [T.tRel 0]; TE.cstr_arity := 1;
      TE.cstr_type := T.tProd na (T.tSort Sort.type0) (T.tApp (T.tRel 1) [T.tRel 0]) |}.
 Proof. unfold trans_constructor_body, constructor. cbn. rw ?ReflectEq.eqb_refl. reflexivity. Qed.
 
 Example constructor_argument_context_counts_parameters_and_earlier_arguments :
-  abstract_block_context kn 2 1
+  abstract_block_context kn 2 1 U
     [TE.vass na (T.tApp (T.tInd (mkInd kn 0) U) [T.tRel 1; T.tRel 0]);
      TE.vass ina (T.tApp (T.tInd (mkInd kn 1) U) [T.tRel 0])] =
     [TE.vass na (T.tApp (T.tRel 3) [T.tRel 1; T.tRel 0]);
@@ -176,18 +176,19 @@ Definition mb : PE.mutual_inductive_body :=
   {| PE.ind_finite := Finite; PE.ind_npars := 0; PE.ind_params := [];
      PE.ind_bodies := [ib]; PE.ind_universes := Monomorphic_ctx; PE.ind_variance := None |}.
 
-Example global_inductive_uses_its_own_block_name_for_binding :
+Example global_inductive_retains_other_universe_instances :
   match trans_global_decls [(kn, PE.InductiveDecl mb)] with
   | Some [(_, TE.InductiveDecl d)] =>
     List.map (fun b => List.map TE.cstr_type b.(TE.ind_ctors)) d.(TE.ind_bodies)
   | _ => []
-  end = [[T.tProd na (T.tSort Sort.type0) (T.tApp (T.tRel 1) [T.tRel 0])]].
+  end = [[T.tProd na (T.tSort Sort.type0)
+    (T.tApp (T.tInd (mkInd kn 0) U) [T.tRel 0])]].
 Proof.
   unfold trans_global_decls, trans_global_decl, trans_minductive_body,
     trans_one_ind_body, trans_constructor_body, mb, ib, constructor.
-  cbn. rw ?ReflectEq.eqb_refl. reflexivity. Qed.
+  cbn. rw ?ReflectEq.eqb_refl. unfold U. reflexivity. Qed.
 Example temporary_arity_is_not_a_template_declaration :
-  trans_one_ind_body kn 1 0 (PE.arities_body ib) = None.
+  trans_one_ind_body kn 1 0 U (PE.arities_body ib) = None.
 Proof. reflexivity. Qed.
 
 Example temporary_block_is_not_a_template_environment :

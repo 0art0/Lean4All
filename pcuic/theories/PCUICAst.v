@@ -661,27 +661,27 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
     its own block instead of binding it in a context of arities, and
     [no_ind_occ] is what states the absence of such a reference where
     [noccur_between] used to. *)
+(** Positivity inspects computational syntax: type caches and case-context
+    annotations removed by translation to Template do not contribute occurrences. *)
 Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tEvar ev args => forallb (no_ind_occ kn) args
   | tProd _ _ _ A B => no_ind_occ kn A && no_ind_occ kn B
-  | tLambda _ _ _ A B t => no_ind_occ kn A && no_ind_occ kn B && no_ind_occ kn t
-  | tLetIn _ _ b B t T =>
-      no_ind_occ kn b && no_ind_occ kn B && no_ind_occ kn t && no_ind_occ kn T
-  | tApp _ _ _ A B u v =>
-      no_ind_occ kn A && no_ind_occ kn B && no_ind_occ kn u && no_ind_occ kn v
+  | tLambda _ _ _ A _ t => no_ind_occ kn A && no_ind_occ kn t
+  | tLetIn _ _ b B t _ =>
+      no_ind_occ kn b && no_ind_occ kn B && no_ind_occ kn t
+  | tApp _ _ _ _ _ u v => no_ind_occ kn u && no_ind_occ kn v
   | tInd ind _ args =>
       negb (kn == ind.(inductive_mind)) && forallb (no_ind_occ kn) args
   | tConstruct ind _ _ args =>
       negb (kn == ind.(inductive_mind)) && forallb (no_ind_occ kn) args
   | tCase ci p c brs =>
       negb (kn == ci.(ci_ind).(inductive_mind))
-      && test_predicate (fun _ => true) (no_ind_occ kn) p && no_ind_occ kn c
-      && forallb (test_branch (no_ind_occ kn) (no_ind_occ kn)) brs
-  | tProj p _ pars _ c =>
-      negb (kn == p.(proj_ind).(inductive_mind))
-      && forallb (no_ind_occ kn) pars && no_ind_occ kn c
+      && forallb (no_ind_occ kn) p.(pparams) && no_ind_occ kn p.(preturn)
+      && no_ind_occ kn c && forallb (fun b => no_ind_occ kn b.(bbody)) brs
+  | tProj p _ _ _ c =>
+      negb (kn == p.(proj_ind).(inductive_mind)) && no_ind_occ kn c
   | tFix mfix _ => forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) mfix
   | tCoFix mfix _ => forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) mfix
   | tPrim p => test_prim (no_ind_occ kn) p

@@ -181,6 +181,7 @@ Proof.
     destruct (nth_error Γ n); [discriminate|discriminate found]. }
   destruct (nth_error Γ n) as [decl|] eqn:lookup; [|contradiction].
   cbn [infer_template]. eapply from_some_complete; [exact lookup|]. intro certificate.
+  destruct reduced_principal_type as [A hA].
   eexists. split; reflexivity.
 Qed.
 

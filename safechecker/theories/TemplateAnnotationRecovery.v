@@ -19,7 +19,8 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICNormalizat
   PCUICCertifiedNormalizationFuel
   TemplateBidirectional TemplateAnnotationSearch TemplateAnnotationCompleteness
   TemplateMetadataCompleteness TemplateElaborationCompleteness
-  TemplateFixpointCompleteness TemplateRecursiveIntegration.
+  TemplateFixpointCompleteness TemplateRecursiveIntegration TemplateTypingCompleteness.
+From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool.
@@ -50,6 +51,66 @@ Definition check_template_annotations fuel {Γ} (hwΓ : ∥ wf_local Σ Γ ∥) 
     guards fuel hwΓ raw expected.
 
 Context (compatible : annotation_recursive_compatibility (Σ := Σ)).
+
+Local Definition recovery_settings : validation_settings Σ :=
+  {| validation_environment := wfΣ;
+     validation_injectivity := hInj;
+     validation_normalization := hNorm;
+     validation_comparison_injectivity := hComparison;
+     validation_normalizer := normalize;
+     validation_conversion_budget := conversion_budget;
+     validation_head_fuel := head_fuel;
+     validation_guard := guards |}.
+
+(** Typing of the PCUIC source suffices for recovery of its erasure. The
+    reconstructed caches and inferred type may differ; its subject agrees
+    with the source at the source's assigned type. *)
+Theorem infer_typed_template_annotations_complete {Γ t A}
+    (typed : typing Σ Γ t A) (hwΓ : ∥ wf_local Σ Γ ∥) :
+  eventually (fun fuel =>
+    {result : inferred_term (Σ := Σ) Γ (trans t) &
+      (infer_template_annotations fuel Γ hwΓ (trans t) = Some result) *
+      ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
+Proof.
+  destruct (typed_erasure_inference_complete recovery_settings compatible typed)
+    as [bound complete].
+  exists bound. intros fuel enough.
+  exact (complete fuel enough Γ (map_squash (fun h => cumul_ctx_pb_refl h) hwΓ) hwΓ).
+Qed.
+
+Theorem typed_annotation_recovery_complete {Γ t A s}
+    (typed : typing Σ Γ t A) (hwΓ : ∥ wf_local Σ Γ ∥)
+    (expected : ∥ typing Σ Γ A (tSort s) ∥) :
+  eventually (fun fuel =>
+    {result : checked_term (Σ := Σ) Γ (trans t) A &
+      (check_template_annotations fuel hwΓ (trans t) expected = Some result) *
+      ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}).
+Proof.
+  destruct (infer_typed_template_annotations_complete typed hwΓ) as [bound complete].
+  exists bound. intros fuel enough.
+  destruct (complete fuel enough) as [inferred [found agreement]].
+  destruct (answered (check_reconstructed_term wfΣ hInj hNorm hComparison normalize
+    conversion_budget head_fuel expected inferred agreement))
+    as [result [checked subjects]].
+  exists result. split; [|exact subjects].
+  unfold check_template_annotations, check_template.
+  unfold infer_template_annotations in found.
+  now rw found.
+Qed.
+
+(** The caller supplies neither an annotation derivation nor a fuel bound. *)
+Theorem recover_typed_template_annotations {Γ t A} (typed : typing Σ Γ t A) :
+  ∥ {s & {expected : ∥ typing Σ Γ A (tSort s) ∥ &
+    {fuel : nat & {result : checked_term (Σ := Σ) Γ (trans t) A &
+      (check_template_annotations fuel (sq (typing_wf_local typed)) (trans t) expected = Some result) *
+      ∥ cumulSpec0 typing Σ Γ Conv t result.π1 A ∥}}}} ∥.
+Proof.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s expected].
+  destruct (typed_annotation_recovery_complete typed (sq (typing_wf_local typed)) (sq expected))
+    as [bound complete].
+  destruct (complete bound (Nat.le_refl bound)) as [result certified].
+  apply sq. exists s, (sq expected), bound, result. exact certified.
+Qed.
 
 (** An inference derivation suffices to check the recovered term at its
     reference type, even if inference chooses a different convertible type. *)

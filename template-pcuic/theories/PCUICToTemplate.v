@@ -68,65 +68,66 @@ Definition trans_decl (d : PE.context_decl) : TE.context_decl :=
 Definition trans_local (Γ : PE.context) : TE.context := List.map trans_decl Γ.
 
 (** Constructor declarations in Template are open over the mutual block's
-    arities. PCUIC names those inductives, so bind them while inserting the
-    arities below the existing local binders. *)
-Fixpoint abstract_inductive_block (kn : kername) (ninds k : nat) (t : T.term) : T.term :=
+    arities. Bind occurrences at the block's declaration instance while
+    inserting the arities below the existing local binders. Occurrences at
+    other universe instances retain their explicit names and instances. *)
+Fixpoint abstract_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t) (t : T.term) : T.term :=
   match t with
   | T.tRel i => T.tRel (if Nat.leb k i then ninds + i else i)
   | T.tVar i => T.tVar i
-  | T.tEvar n args => T.tEvar n (List.map (abstract_inductive_block kn ninds k) args)
+  | T.tEvar n args => T.tEvar n (List.map (abstract_inductive_block kn ninds k u) args)
   | T.tSort s => T.tSort s
-  | T.tCast t ck A => T.tCast (abstract_inductive_block kn ninds k t) ck
-      (abstract_inductive_block kn ninds k A)
-  | T.tProd na A B => T.tProd na (abstract_inductive_block kn ninds k A)
-      (abstract_inductive_block kn ninds (S k) B)
-  | T.tLambda na A b => T.tLambda na (abstract_inductive_block kn ninds k A)
-      (abstract_inductive_block kn ninds (S k) b)
-  | T.tLetIn na b A t => T.tLetIn na (abstract_inductive_block kn ninds k b)
-      (abstract_inductive_block kn ninds k A) (abstract_inductive_block kn ninds (S k) t)
-  | T.tApp f args => T.mkApps (abstract_inductive_block kn ninds k f)
-      (List.map (abstract_inductive_block kn ninds k) args)
-  | T.tConst c u => T.tConst c u
-  | T.tInd ind u =>
-    if eqb ind.(inductive_mind) kn && Nat.ltb ind.(inductive_ind) ninds
+  | T.tCast t ck A => T.tCast (abstract_inductive_block kn ninds k u t) ck
+      (abstract_inductive_block kn ninds k u A)
+  | T.tProd na A B => T.tProd na (abstract_inductive_block kn ninds k u A)
+      (abstract_inductive_block kn ninds (S k) u B)
+  | T.tLambda na A b => T.tLambda na (abstract_inductive_block kn ninds k u A)
+      (abstract_inductive_block kn ninds (S k) u b)
+  | T.tLetIn na b A t => T.tLetIn na (abstract_inductive_block kn ninds k u b)
+      (abstract_inductive_block kn ninds k u A) (abstract_inductive_block kn ninds (S k) u t)
+  | T.tApp f args => T.mkApps (abstract_inductive_block kn ninds k u f)
+      (List.map (abstract_inductive_block kn ninds k u) args)
+  | T.tConst c ui => T.tConst c ui
+  | T.tInd ind ui =>
+    if eqb ind.(inductive_mind) kn && Nat.ltb ind.(inductive_ind) ninds && eqb ui u
     then T.tRel (k + (ninds - S ind.(inductive_ind)))
-    else T.tInd ind u
-  | T.tConstruct ind i u => T.tConstruct ind i u
+    else T.tInd ind ui
+  | T.tConstruct ind i ui => T.tConstruct ind i ui
   | T.tCase ci p c brs =>
     T.tCase ci
       {| T.puinst := p.(T.puinst);
-         T.pparams := List.map (abstract_inductive_block kn ninds k) p.(T.pparams);
+         T.pparams := List.map (abstract_inductive_block kn ninds k u) p.(T.pparams);
          T.pcontext := p.(T.pcontext);
-         T.preturn := abstract_inductive_block kn ninds (List.length p.(T.pcontext) + k) p.(T.preturn) |}
-      (abstract_inductive_block kn ninds k c)
+         T.preturn := abstract_inductive_block kn ninds (List.length p.(T.pcontext) + k) u p.(T.preturn) |}
+      (abstract_inductive_block kn ninds k u c)
       (List.map (fun b =>
         {| T.bcontext := b.(T.bcontext);
-           T.bbody := abstract_inductive_block kn ninds (List.length b.(T.bcontext) + k) b.(T.bbody) |}) brs)
-  | T.tProj pr c => T.tProj pr (abstract_inductive_block kn ninds k c)
+           T.bbody := abstract_inductive_block kn ninds (List.length b.(T.bcontext) + k) u b.(T.bbody) |}) brs)
+  | T.tProj pr c => T.tProj pr (abstract_inductive_block kn ninds k u c)
   | T.tFix defs i => T.tFix
-      (List.map (TB.map_def (abstract_inductive_block kn ninds k)
-        (abstract_inductive_block kn ninds (List.length defs + k))) defs) i
+      (List.map (TB.map_def (abstract_inductive_block kn ninds k u)
+        (abstract_inductive_block kn ninds (List.length defs + k) u)) defs) i
   | T.tCoFix defs i => T.tCoFix
-      (List.map (TB.map_def (abstract_inductive_block kn ninds k)
-        (abstract_inductive_block kn ninds (List.length defs + k))) defs) i
+      (List.map (TB.map_def (abstract_inductive_block kn ninds k u)
+        (abstract_inductive_block kn ninds (List.length defs + k) u)) defs) i
   | T.tInt i => T.tInt i
   | T.tFloat f => T.tFloat f
   | T.tString s => T.tString s
-  | T.tArray u elems d A => T.tArray u
-      (List.map (abstract_inductive_block kn ninds k) elems)
-      (abstract_inductive_block kn ninds k d) (abstract_inductive_block kn ninds k A)
+  | T.tArray ui elems d A => T.tArray ui
+      (List.map (abstract_inductive_block kn ninds k u) elems)
+      (abstract_inductive_block kn ninds k u d) (abstract_inductive_block kn ninds k u A)
   end.
 
-Definition abstract_block_context kn ninds base (Γ : TE.context) : TE.context :=
+Definition abstract_block_context kn ninds base u (Γ : TE.context) : TE.context :=
   mapi (fun i d => TB.map_decl
-    (abstract_inductive_block kn ninds (base + (Nat.pred (List.length Γ) - i))) d) Γ.
+    (abstract_inductive_block kn ninds (base + (Nat.pred (List.length Γ) - i)) u) d) Γ.
 
-Definition trans_constructor_body kn ninds npars (d : PE.constructor_body) : TE.constructor_body :=
+Definition trans_constructor_body kn ninds npars u (d : PE.constructor_body) : TE.constructor_body :=
   {| TE.cstr_name := d.(PE.cstr_name);
-     TE.cstr_args := abstract_block_context kn ninds npars (trans_local d.(PE.cstr_args));
+     TE.cstr_args := abstract_block_context kn ninds npars u (trans_local d.(PE.cstr_args));
      TE.cstr_indices := List.map (fun t =>
-       abstract_inductive_block kn ninds (npars + List.length d.(PE.cstr_args)) (trans t)) d.(PE.cstr_indices);
-     TE.cstr_type := abstract_inductive_block kn ninds 0 (trans d.(PE.cstr_type));
+       abstract_inductive_block kn ninds (npars + List.length d.(PE.cstr_args)) u (trans t)) d.(PE.cstr_indices);
+     TE.cstr_type := abstract_inductive_block kn ninds 0 u (trans d.(PE.cstr_type));
      TE.cstr_arity := d.(PE.cstr_arity) |}.
 
 Definition trans_projection_body (d : PE.projection_body) : TE.projection_body :=
@@ -136,7 +137,7 @@ Definition trans_projection_body (d : PE.projection_body) : TE.projection_body :
 
 (** Template declarations have completed permissions. Temporary PCUIC
     arities therefore cannot be exported as Template declarations. *)
-Definition trans_one_ind_body kn ninds npars (d : PE.one_inductive_body) :
+Definition trans_one_ind_body kn ninds npars u (d : PE.one_inductive_body) :
     option TE.one_inductive_body :=
   option_map (fun kelim =>
     {| TE.ind_name := d.(PE.ind_name);
@@ -144,7 +145,7 @@ Definition trans_one_ind_body kn ninds npars (d : PE.one_inductive_body) :
        TE.ind_sort := d.(PE.ind_sort);
        TE.ind_type := trans d.(PE.ind_type);
        TE.ind_kelim := kelim;
-       TE.ind_ctors := List.map (trans_constructor_body kn ninds npars) d.(PE.ind_ctors);
+       TE.ind_ctors := List.map (trans_constructor_body kn ninds npars u) d.(PE.ind_ctors);
        TE.ind_projs := List.map trans_projection_body d.(PE.ind_projs);
        TE.ind_relevance := d.(PE.ind_relevance) |}) d.(PE.ind_kelim).
 
@@ -164,7 +165,8 @@ Definition trans_minductive_body kn (d : PE.mutual_inductive_body) :
        TE.ind_universes := d.(PE.ind_universes);
        TE.ind_variance := d.(PE.ind_variance) |})
     (map_option_out (List.map (trans_one_ind_body kn (List.length d.(PE.ind_bodies))
-       (List.length d.(PE.ind_params))) d.(PE.ind_bodies))).
+       (List.length d.(PE.ind_params))
+       (Instance.of_level_instance (abstract_instance d.(PE.ind_universes)))) d.(PE.ind_bodies))).
 
 Definition trans_global_decl kn (d : PE.global_decl) : option TE.global_decl :=
   match d with

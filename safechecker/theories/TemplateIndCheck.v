@@ -26,7 +26,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICNormalization
   PCUICCertifiedNormalizationFuel TemplateBidirectional TemplateAnnotationSearch
   TemplateEnvUniverses TemplateEnvWalk TemplateEnvCheck PCUICTelescopeType
-  PCUICPositivityCheck PCUICIndProjCheck.
+  PCUICPositivityCheck PCUICIndProjCheck PCUICConstructorType TemplateConstructorCertification.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.
@@ -248,10 +248,10 @@ Arguments ar_wf {cf Σ kn raw} _.
     abstraction: a reference into the arities becomes the node, and anything
     above them loses the [ninds] slots the arities occupied.
 
-    Nothing has to be proved about this.  What the checker builds from the
-    elaborated pieces is compared with the input through the readback, which
-    abstracts the references back, so a mistake here makes a check fail and
-    never makes one succeed. *)
+    Readback abstracts occurrences at the declaration's universe instance.
+    Explicit occurrences at other instances retain their names and universes.
+    [TemplateBlockReadback] proves that naming recovers translated PCUIC
+    constructor fields. *)
 Fixpoint name_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t)
     (t : Ast.term) : Ast.term :=
   match t with
@@ -325,19 +325,16 @@ Definition name_block_context (kn : kername) (ninds base : nat)
     The second stage, in the environment the first one made well formed.  A
     constructor's TYPE is not elaborated freely either: [cstr_eq] fixes its
     shape, so the canonical form is BUILT from the elaborated arguments and
-    indices, and the input's own type is elaborated and compared with it.
-    That comparison is what gives both [cstr_eq], by construction, and
-    [on_ctype], by carrying the elaborated type's own sorting along it.
+    indices. The declared type's structure is checked against the input
+    fields, and their certificates supply typing and readback when the
+    declared arity matches. Independent type inference and annotation
+    validation handle the remaining candidates. This supplies
+    [on_ctype], while [cstr_eq] holds by construction.
 
     Nothing here mentions the block, only its parameters, its universes and
     the body's sort, so a constructor can be checked before the block that
     contains it exists.  Positivity is the exception and is a pass of its
     own, since the relation reads the block's bodies. *)
-Definition cstr_canonical (u : Instance.t) (kn : kername) (i : nat)
-    (params args : context) (indices : list term) (s : Sort.t) : term :=
-  it_mkProd_or_LetIn params (it_sort_of_prod args s)
-    (it_mkProd_or_LetIn args s
-      (tInd (mkInd kn i) u (to_extended_list_k params #|args| ++ indices))).
 
 Definition cstr_decl (kn : kername) (i : nat) (u : Instance.t)
     (params : context) (s : Sort.t) (raw : Ast.Env.constructor_body)
@@ -449,10 +446,33 @@ Record checked_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (cstr_decl kn i u params s raw cc_args cc_indices) ∥;
 }.
 
+(** Compatibility path for inputs whose declared type has a different
+    structure from the constructor fields. *)
+Definition infer_constructor_type (fuel : nat) (kn : kername) (i : nat) (u : Instance.t)
+    (params args indices : context) (values : list term) (s : Sort.t)
+    (hargs : ∥ wf_local Σ' (params ,,, args) ∥)
+    (hvalues : ∥ ctx_inst (typing Σ') (params ,,, args) values
+      (List.rev (lift_context #|args| 0 indices)) ∥)
+    raw : option (rebuilt_type_result (Σ := Σ') [] raw
+      (cstr_canonical u kn i params args values s)).
+Proof.
+  destruct (infer_template wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
+    (res_comparison_injectivity res Σ' wfΣ') normalize' (res_budget res) (res_head res)
+    (res_guard res Σ') fuel [] (sq localenv_nil) raw)
+    as [inferred|]; [|exact None].
+  destruct (expose_sort wfΣ' (res_inj res Σ' wfΣ') normalize' (res_head res)
+    inferred) as [original|]; [|exact None].
+  exact (certify_constructor_type wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
+    (res_comparison_injectivity res Σ' wfΣ') normalize' (res_budget res) (res_head res)
+    (res_guard res Σ') fuel kn i u params args indices values s hargs hvalues raw original).
+Defined.
+
 Definition check_constructor (kn : kername) (ninds i : nat) (u : Instance.t)
     (params indices : context) (s : Sort.t) (r : relevance)
     (hparams : ∥ wf_local Σ' params ∥)
     (hindices : ∥ wf_local Σ' (params ,,, indices) ∥)
+    (rawparams : Ast.Env.context)
+    (readparams : ∥ context_adaptation template_adaptation rawparams (trans_local params) ∥)
     (raw : Ast.Env.constructor_body) :
   option (checked_constructor kn ninds i u params indices s r raw).
 Proof.
@@ -480,17 +500,22 @@ Proof.
     as [[cindices hargs']|]; [|exact None].
   pose proof (hinst := map_squash fst hargs').
   pose proof (readind := map_squash snd hargs').
-  (* the input's own type, named, elaborated, and compared with the canonical
-     one *)
-  destruct (infer_template wfΣ' (res_inj res Σ' wfΣ') (res_norm res Σ' wfΣ')
-    (res_comparison_injectivity res Σ' wfΣ') normalize' (res_budget res) (res_head res)
-    (res_guard res Σ') fuel [] (sq localenv_nil)
-    (name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type)))
-    as [inferred|]; [|exact None].
-  destruct (expose_sort wfΣ' (res_inj res Σ' wfΣ') normalize' (res_head res)
-    inferred) as [[T [sT hT]]|]; [|exact None].
-  destruct (Classes.eq_dec T (cstr_canonical u kn i params args cindices s))
-    as [ecanon|_]; [|exact None].
+  assert (values_typed : ∥ ctx_inst (typing Σ') (params ,,, args) cindices
+    (List.rev (lift_context #|args| 0 indices)) ∥).
+  { destruct hinst as [walk]. apply sq.
+    rw -(subst_telescope_empty 0 (List.rev (lift_context #|args| 0 indices))).
+    eapply ctx_inst_impl; [exact walk|]. intros t A ht. exact (unlift_TermTyp ht). }
+  destruct (match certify_constructor_shape wfΣ' kn i u params args indices cindices s
+      hargs values_typed rawparams
+      (name_block_context kn ninds #|params| u raw.(Ast.Env.cstr_args))
+      (List.map (name_inductive_block kn ninds
+        (#|params| + #|raw.(Ast.Env.cstr_args)|) u) raw.(Ast.Env.cstr_indices))
+      readparams readargs readind (name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type)) with
+    | Some certified => Some certified
+    | None => infer_constructor_type fuel kn i u params args indices cindices s
+        hargs values_typed (name_inductive_block kn ninds 0 u raw.(Ast.Env.cstr_type))
+    end)
+    as [[sT hT]|]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort sT) r) as [erel|_]; [|exact None].
   refine (Some {| cc_args := args; cc_args_wf := hargs; cc_arity := earity;
                   cc_indices := cindices; cc_indices_inst := _;
@@ -500,14 +525,14 @@ Proof.
     exact hinst0.
   - destruct hT as [[hT0 readT]]. apply sq.
     split; [exact tt|]. exists sT.
-    split; [rw -ecanon; exact hT0|]. split; [exact Logic.I|exact erel].
+    split; [exact hT0|]. split; [exact Logic.I|exact erel].
   - (* the readback: every field was either copied from the input or
        elaborated from it *)
     destruct readargs as [readargs0]. destruct readind as [readind0].
     destruct hT as [[hT0 readT]]. apply sq.
     split; [reflexivity|]. split; [reflexivity|].
     split; [exact readargs0|]. split; [exact readind0|].
-    cbn. rw -ecanon. exact readT.
+    exact readT.
 Defined.
 
 End Constructors.
@@ -529,15 +554,17 @@ Fixpoint check_constructors {Σ' : global_env_ext} (wfΣ' : ∥ wf Σ' ∥)
     (kn : kername) (ninds i : nat) (u : Instance.t) (params indices : context)
     (s : Sort.t) (r : relevance) (hparams : ∥ wf_local Σ' params ∥)
     (hindices : ∥ wf_local Σ' (params ,,, indices) ∥)
+    (rawparams : Ast.Env.context)
+    (readparams : ∥ context_adaptation template_adaptation rawparams (trans_local params) ∥)
     (raws : list Ast.Env.constructor_body) :
   option (All (@checked_constructor cf Σ' kn ninds i u params indices s r) raws).
 Proof.
   destruct raws as [|raw rest].
   - exact (Some All_nil).
   - destruct (check_constructor res wfΣ' kn ninds i u params indices s r hparams
-      hindices raw) as [cc|]; [|exact None].
+      hindices rawparams readparams raw) as [cc|]; [|exact None].
     destruct (check_constructors Σ' wfΣ' kn ninds i u params indices s r hparams
-      hindices rest) as [ccs|]; [|exact None].
+      hindices rawparams readparams rest) as [ccs|]; [|exact None].
     exact (Some (All_cons cc ccs)).
 Defined.
 
@@ -789,7 +816,7 @@ Proof.
   (* the constructors *)
   destruct (check_constructors res wfΣ' kn 1 0 u params indices
     rawb.(Ast.Env.ind_sort) rawb.(Ast.Env.ind_relevance) hpar' hidx'
-    rawb.(Ast.Env.ind_ctors)) as [ccs|]; [|exact None].
+    raw.(Ast.Env.ind_params) hpread rawb.(Ast.Env.ind_ctors)) as [ccs|]; [|exact None].
   (* the projections *)
   destruct (proj_bodies_of kn u params raw.(Ast.Env.ind_npars)
     (cstrs_bodies rawb.(Ast.Env.ind_ctors) ccs) rawb.(Ast.Env.ind_projs))
@@ -886,16 +913,16 @@ Definition template_inductive_checker {cf : checker_flags}
     restrictions the two stages impose: one body per block, and constructor
     and arity types that elaborate to the canonical forms the kernel's
     equations fix. *)
-Definition check_template_environment {cf : checker_flags}
+Definition check_template_environment_bounded {cf : checker_flags}
     (res : elaboration_resources cf) (raw : Ast.Env.global_env) :
     option (checked_global_env template_adaptation block_readback raw) :=
   check_template_env res block_readback_universes
     (template_inductive_checker res) raw.
 
-Theorem check_template_environment_sound {cf : checker_flags}
+Theorem check_template_environment_bounded_sound {cf : checker_flags}
     (res : elaboration_resources cf) (raw : Ast.Env.global_env)
     (result : checked_global_env template_adaptation block_readback raw) :
-  check_template_environment res raw = Some result -> ∥ wf result.π1 ∥.
+  check_template_environment_bounded res raw = Some result -> ∥ wf result.π1 ∥.
 Proof.
   exact (check_template_env_sound res block_readback_universes
     (template_inductive_checker res) raw result).

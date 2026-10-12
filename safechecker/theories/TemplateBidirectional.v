@@ -15,11 +15,11 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICSubstitution
   PCUICWfUniverses
-  PCUICAnnotatedSpine PCUICConversionBoundary PCUICCumulativitySpec PCUICEquality.
+  PCUICAnnotatedSpine PCUICConversionBoundary PCUICCumulativitySpec PCUICEquality PCUICClosed.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalComparison.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionView.
+From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionView PCUICGlobalTelescopeClosure.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -66,9 +66,11 @@ Inductive template_adaptation : Ast.term -> Ast.term -> Type :=
         template_adaptation (TemplateBasicAst.dbody d) (TemplateBasicAst.dbody d')))) raw ds ->
     template_adaptation (Ast.tCoFix raw n) (Ast.tCoFix ds n)
 | adapt_ind_eta ind inst Δ T s :
+    closed_ctx Δ ->
     template_adaptation (Ast.tInd ind inst)
       (trans (it_mkLambda_or_LetIn Δ T s (tInd ind inst (to_extended_list Δ))))
 | adapt_construct_eta ind k inst Δ T s :
+    closed_ctx Δ ->
     template_adaptation (Ast.tConstruct ind k inst)
       (trans (it_mkLambda_or_LetIn Δ T s (tConstruct ind k inst (to_extended_list Δ)))).
 
@@ -495,8 +497,8 @@ Proof.
   - apply adapt_apps; [constructor|exact IHh].
   - apply adapt_apps; [constructor|exact IHh].
   - now apply adapt_proj.
-  - apply adapt_ind_eta.
-  - apply adapt_construct_eta.
+  - apply adapt_ind_eta. eapply declared_inductive_telescope_closed; eassumption.
+  - apply adapt_construct_eta. eapply declared_constructor_telescope_closed; eassumption.
   - apply adapt_case; [exact e|exact e0|exact IHh1|exact IHh3|exact IHh4|exact IHh6].
   - now apply adapt_fix.
   - now apply adapt_cofix.
