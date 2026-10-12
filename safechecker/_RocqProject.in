@@ -2,6 +2,8 @@
 -R ../utils/theories MetaRocq.Utils
 -R ../common/theories MetaRocq.Common
 -R ../pcuic/theories MetaRocq.PCUIC
+-R ../template-rocq/theories MetaRocq.Template
+-R ../template-pcuic/theories MetaRocq.TemplatePCUIC
 
 theories/PCUICErrors.v
 theories/PCUICEqualityDec.v

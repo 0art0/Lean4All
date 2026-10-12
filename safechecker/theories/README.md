@@ -99,6 +99,9 @@ type, term, neutral and recursive-block fuel lemmas.
 
 [`PCUICPartialNormalization.v`](PCUICPartialNormalization.v) uses `rocq-partial`
 to search for successful fuel, doubling the budget after each failed run.
+Install `rocq-partial` in the same opam switch used to build SafeChecker.
+The current `rocq-partial` package requires Rocq 9.2 or newer; switching Rocq
+versions also changes which installed libraries are visible to `rocq`.
 The termination witnesses are used only to prove definedness, so the computed
 forms come from syntax. `normalization_from_deep_normalization` supplies both
 the deep normalizer and a head evaluator for types with an unknown sort.
