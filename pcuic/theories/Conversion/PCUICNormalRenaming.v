@@ -19,8 +19,7 @@
     codomain; the length of a context form for a branch's type and body and
     for a case's predicate; the length of a block for each definition's body;
     and the depth of the single branch of an irrelevant match for its two
-    tests.  [Legacy/Conversion/PCUICNormalRename.v] does the same for the
-    retired relation, on a [normal_form] that carried fewer annotations.
+    tests.
 
     The second section is the renaming a derivation may be moved along, [nren].
     It says nothing about derivations either: a derivation's typing premises and

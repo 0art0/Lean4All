@@ -6,8 +6,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICInduction PCUICEquality PCUICTyping PCUICCumulativitySpec PCUICContextSubst
   PCUICSubslet PCUICSubstitution PCUICContextConversionTyp PCUICSubstCongr PCUICWfUniverses
   PCUICUnivSubst PCUICClosedTyp PCUICClosed.
-(* Qualified: [Legacy/Typing] holds a file of the same name, for the
-   unannotated syntax, and a short [Require] would be ambiguous. *)
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.

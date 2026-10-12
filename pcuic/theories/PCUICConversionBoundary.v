@@ -38,8 +38,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICGlobalEnv PCUICWeakeningEnvTyp PCUICUnivSubstitutionTyp
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICCtxInst PCUICTelescopeWf
   PCUICUnfinishedInductives PCUICCompletion PCUICContextSubst.
-(* Qualified: [Legacy/Typing] holds a file of the same name, for the
-   unannotated syntax, and a short [Require] would be ambiguous. *)
 From MetaRocq.PCUIC.Typing Require Import PCUICUnivInstanceCongr.
 
 Set Default Goal Selector "!".

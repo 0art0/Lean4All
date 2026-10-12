@@ -35,8 +35,7 @@
     derivations and its normal-form DISEQUALITY, which is where layer one is
     used, the declaration lookups, and the commutations of renaming with
     [case_predicate_context], [case_branch_type] and the closed declared
-    types.  [Legacy/Conversion/PCUICNormalRename.v] carries that induction out
-    for the retired relation, over a different set of constructors. *)
+    types. *)
 From Stdlib Require Import ssreflect ssrbool.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
