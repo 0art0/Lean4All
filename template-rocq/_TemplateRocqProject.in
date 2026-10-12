@@ -1,6 +1,8 @@
 -I src
 -Q src MetaRocq.Template
 -R theories MetaRocq.Template
+-R ../utils/theories MetaRocq.Utils
+-R ../common/theories MetaRocq.Common
 META.rocq-metarocq-template-rocq
 -I .
 
