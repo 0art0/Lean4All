@@ -11,6 +11,7 @@ theories/TemplateSyntaxEquality.v
 theories/PCUICUncheckedGuard.v
 theories/PCUICSafeConversion.v
 theories/PCUICSafeConversionTests.v
+theories/PCUICConversionCongruence.v
 theories/PCUICSafeConversionView.v
 theories/PCUICSafeConversionViewTests.v
 theories/PCUICGlobalTelescopeClosure.v

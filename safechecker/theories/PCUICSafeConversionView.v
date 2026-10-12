@@ -16,6 +16,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertifi
   PCUICNormalInjectivity PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Export PCUICSafeConversion.
+From MetaRocq.SafeChecker Require Import PCUICConversionCongruence.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -105,13 +106,69 @@ Inductive conversion_view (Γ : context) (A t u : term) : Type :=
 | ViewProof : ∥ is_irrelevant typing Σ Γ A ∥ -> conversion_view Γ A t u
 | ViewReduceLeft : forall t', shallow_step Γ t t' -> conversion_view Γ A t u
 | ViewReduceRight : forall u', shallow_step Γ u u' -> conversion_view Γ A t u
+(** Projection of a constructor, which the shallow step relation cannot carry:
+    its specification premise is the projected argument's typing, a [Type] that
+    the squashed [wf Σ] cannot yield and that the step record would have to
+    store. The view stores the decidable syntax instead, and the loop builds
+    the certificate under the squash. Only a redex at the TOP of a side is
+    recognized, since a redex under a spine would need the step record. *)
+| ViewProjLeft : forall p inst pars s ind inst' args arg,
+    t = tProj p inst pars s (tConstruct ind 0 inst' args) ->
+    ind = p.(proj_ind) ->
+    nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
+    normal_form_eqb Σ (normal_instance inst) (normal_instance inst') = true ->
+    conversion_view Γ A t u
+| ViewProjRight : forall p inst pars s ind inst' args arg,
+    u = tProj p inst pars s (tConstruct ind 0 inst' args) ->
+    ind = p.(proj_ind) ->
+    nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
+    normal_form_eqb Σ (normal_instance inst) (normal_instance inst') = true ->
+    conversion_view Γ A t u
 | ViewSort : forall sl sr, t = tSort sl -> u = tSort sr -> conversion_view Γ A t u
+(** At a product type a pair converts as soon as its applications to a fresh
+    variable do.  No condition on the two sides: two lambdas expand and then
+    beta reduce, which is the abstraction congruence for free. *)
+| ViewEta : forall na sA sB dom cod, A = tProd na sA sB dom cod ->
+    conversion_view Γ A t u
+(** Two stuck applications descend into their four components.  The stored
+    annotations are compared, which is what the typed congruence needs, and
+    the decidable parts of that comparison are settled here. *)
+| ViewApp : forall na sA sB dom cod f a na' sA' sB' dom' cod' f' a',
+    t = tApp na sA sB dom cod f a -> u = tApp na' sA' sB' dom' cod' f' a' ->
+    eq_binder_annot na na' ->
+    compare_sort Σ Conv sA sA' -> wf_sort Σ sA -> wf_sort Σ sA' ->
+    compare_sort Σ Conv sB sB' -> wf_sort Σ sB -> wf_sort Σ sB' ->
+    conversion_view Γ A t u
+(** Two products descend into domain and codomain.  This is the pair a
+    checker meets most often, since comparing a function's domain against its
+    argument's type is a conversion between two types. *)
+| ViewProd : forall na sA sB dom cod na' sA' sB' dom' cod',
+    t = tProd na sA sB dom cod -> u = tProd na' sA' sB' dom' cod' ->
+    eq_binder_annot na na' ->
+    compare_sort Σ Conv sA sA' -> wf_sort Σ sA -> wf_sort Σ sA' ->
+    compare_sort Σ Conv sB sB' -> wf_sort Σ sB -> wf_sort Σ sB' ->
+    conversion_view Γ A t u
+(** At a record type a pair descends into its FIELDS: the rule compares the two
+    eta expansions, which are constructor nodes built from each side's own
+    projections. Keyed on the inductive being a record and not on a projection
+    existing, so a record with no fields is covered. *)
+| ViewRecord : forall ind inst args md id cd,
+    A = tInd ind inst args ->
+    declared_constructor Σ (ind, 0) md id cd ->
+    eta_record id = true ->
+    conversion_view Γ A t u
 | ViewDeep : conversion_view Γ A t u.
 Arguments ViewReflexive {Γ A t u} _.
 Arguments ViewProof {Γ A t u} _.
 Arguments ViewReduceLeft {Γ A t u} _ _.
 Arguments ViewReduceRight {Γ A t u} _ _.
+Arguments ViewProjLeft {Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProjRight {Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
 Arguments ViewSort {Γ A t u} _ _ _ _.
+Arguments ViewEta {Γ A t u} _ _ _ _ _ _.
+Arguments ViewApp {Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProd {Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewRecord {Γ A t u} _ _ _ _ _ _ _ _ _.
 Arguments ViewDeep {Γ A t u}.
 
 Definition shape_view Γ A t u : conversion_view Γ A t u :=
@@ -121,12 +178,152 @@ Definition shape_view Γ A t u : conversion_view Γ A t u :=
     | _ => ViewDeep end
   | _ => ViewDeep end.
 
+(** The decidable part of comparing two binder-carrying nodes' annotations,
+    which [tApp] and [tProd] store in the same shape: the binder annotation,
+    the two sort comparisons, and the well formedness of all four sorts. An
+    equal sort may still mention a level the environment does not declare, so
+    both sides are checked; the unprimed halves are what lets a recursive call
+    sort [tSort sA] on its own. *)
+Definition binder_sorts_agree (na : aname) (sA sB : sort)
+    (na' : aname) (sA' sB' : sort) :
+    option (eq_binder_annot na na' × compare_sort Σ Conv sA sA'
+      × wf_sort Σ sA × wf_sort Σ sA'
+      × compare_sort Σ Conv sB sB' × wf_sort Σ sB × wf_sort Σ sB').
+Proof.
+  destruct (eq_binder_annot_dec na na') as [annots|]; [|exact None].
+  destruct (normal_sort_eqb Σ sA sA') eqn:sortsA; [|exact None].
+  destruct (normal_sort_eqb Σ sB sB') eqn:sortsB; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sA) as [wsA|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sA') as [wsA'|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sB) as [wsB|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sB') as [wsB'|]; [|exact None].
+  apply Some. repeat split; try eassumption.
+  - now apply normal_sort_eqb_spec.
+  - now apply normal_sort_eqb_spec.
+Defined.
+
+(** Two applications descend only if the decidable part of the annotation
+    comparison holds: the binder annotations, the two sort comparisons, and
+    the well formedness of the four sorts.  A sort an equal sort mentions may
+    still be undeclared, which is why both sides are checked. *)
+Definition congruence_app Γ A na sA sB dom cod f a na' sA' sB' dom' cod' f' a' :
+    conversion_view Γ A
+      (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') :=
+  match binder_sorts_agree na sA sB na' sA' sB' with
+  | Some (annots, (sortsA, (wsA, (wsA', (sortsB, (wsB, wsB')))))) =>
+      ViewApp na sA sB dom cod f a na' sA' sB' dom' cod' f' a'
+        eq_refl eq_refl annots sortsA wsA wsA' sortsB wsB wsB'
+  | None => ViewDeep
+  end.
+
+Definition congruence_prod Γ A na sA sB dom cod na' sA' sB' dom' cod' :
+    conversion_view Γ A (tProd na sA sB dom cod) (tProd na' sA' sB' dom' cod') :=
+  match binder_sorts_agree na sA sB na' sA' sB' with
+  | Some (annots, (sortsA, (wsA, (wsA', (sortsB, (wsB, wsB')))))) =>
+      ViewProd na sA sB dom cod na' sA' sB' dom' cod'
+        eq_refl eq_refl annots sortsA wsA wsA' sortsB wsB wsB'
+  | None => ViewDeep
+  end.
+
+Definition congruence_view Γ A t u : conversion_view Γ A t u :=
+  match t as t0, u as u0 return conversion_view Γ A t0 u0 with
+  | tApp na sA sB dom cod f a, tApp na' sA' sB' dom' cod' f' a' =>
+      congruence_app Γ A na sA sB dom cod f a na' sA' sB' dom' cod' f' a'
+  | tProd na sA sB dom cod, tProd na' sA' sB' dom' cod' =>
+      congruence_prod Γ A na sA sB dom cod na' sA' sB' dom' cod'
+  | t0, u0 => shape_view Γ A t0 u0
+  end.
+
+(** Eta is tried at a product type before congruence, since a function's
+    components are not the node's: the pair may be any two terms. *)
+(** Eta is worth taking only against a constructor. Two STUCK record values
+    convert exactly when their fields do, which is what the deep checker
+    decides for the pair itself; expanding them instead would send one deep
+    check per field where one for the pair would do. So the view asks for a
+    constructor on a side, which is the case the expansion settles: the other
+    side's projections meet the constructor's fields by iota. *)
+Definition record_side (v : term) : bool :=
+  match v with tConstruct _ _ _ _ => true | _ => false end.
+
+(** A record type, looked up: the inductive must declare one constructor and
+    carry the eta flag. Nothing else of the declaration is read here. *)
+Definition record_view Γ ind inst args t u :
+    conversion_view Γ (tInd ind inst args) t u.
+Proof.
+  destruct (record_side t || record_side u) eqn:expandable;
+    [|exact (congruence_view Γ (tInd ind inst args) t u)].
+  destruct (lookup_inductive Σ ind) as [[md id]|] eqn:lookup;
+    [|exact (congruence_view Γ (tInd ind inst args) t u)].
+  destruct (nth_error id.(ind_ctors) 0) as [cd|] eqn:ctor;
+    [|exact (congruence_view Γ (tInd ind inst args) t u)].
+  destruct (eta_record id) eqn:record;
+    [|exact (congruence_view Γ (tInd ind inst args) t u)].
+  refine (ViewRecord ind inst args md id cd eq_refl _ record).
+  split; [|exact ctor].
+  apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
+Defined.
+
+Definition eta_view Γ A t u : conversion_view Γ A t u :=
+  match A as A0 return conversion_view Γ A0 t u with
+  | tProd na sA sB dom cod => ViewEta na sA sB dom cod eq_refl
+  | tInd ind inst args => record_view Γ ind inst args t u
+  | A0 => congruence_view Γ A0 t u
+  end.
+
+(** The projected field, when a side is a projection of a constructor of the
+    projection's own inductive. Everything checked here is syntax, except the
+    universe instances, which are compared modulo the ambient constraints as
+    the reduction rule asks. *)
+Definition proj_iota_left Γ A t u : option (conversion_view Γ A t u).
+Proof.
+  refine (match t as t0 return option (conversion_view Γ A t0 u) with
+  | tProj p inst pars s (tConstruct ind k inst' args) => _
+  | _ => None
+  end).
+  destruct (eq_dec ind p.(proj_ind)) as [same|]; [|exact None].
+  destruct k as [|k]; [|exact None].
+  destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:hnth;
+    [|exact None].
+  destruct (normal_form_eqb Σ (normal_instance inst) (normal_instance inst'))
+    eqn:hinst; [|exact None].
+  exact (Some (ViewProjLeft p inst pars s ind inst' args arg
+    eq_refl same hnth hinst)).
+Defined.
+
+Definition proj_iota_right Γ A t u : option (conversion_view Γ A t u).
+Proof.
+  refine (match u as u0 return option (conversion_view Γ A t u0) with
+  | tProj p inst pars s (tConstruct ind k inst' args) => _
+  | _ => None
+  end).
+  destruct (eq_dec ind p.(proj_ind)) as [same|]; [|exact None].
+  destruct k as [|k]; [|exact None].
+  destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:hnth;
+    [|exact None].
+  destruct (normal_form_eqb Σ (normal_instance inst) (normal_instance inst'))
+    eqn:hinst; [|exact None].
+  exact (Some (ViewProjRight p inst pars s ind inst' args arg
+    eq_refl same hnth hinst)).
+Defined.
+
+(** Iota at a projection comes after the shallow steps and before eta, since
+    it is a reduction: a redex is cheaper to reduce than to decompose. *)
+Definition iota_view Γ A t u : conversion_view Γ A t u :=
+  match proj_iota_left Γ A t u with
+  | Some view => view
+  | None => match proj_iota_right Γ A t u with
+    | Some view => view
+    | None => eta_view Γ A t u end
+  end.
+
+(** A head step first, as a kernel does: congruence is for terms that are
+    stuck, and a redex is cheaper to reduce than to decompose. *)
 Definition reduction_view Γ A t u : conversion_view Γ A t u :=
   match shallow_head_step Γ t with
   | Some (existT t' h) => ViewReduceLeft t' h
   | None => match shallow_head_step Γ u with
     | Some (existT u' h) => ViewReduceRight u' h
-    | None => shape_view Γ A t u end
+    | None => iota_view Γ A t u end
   end.
 
 (** Equality is checked before inspecting the type or looking for reductions.
@@ -195,12 +392,84 @@ Definition original_error t u (e : conversion_error) : conversion_error :=
      error_left_normal := e.(error_left_normal);
      error_right_normal := e.(error_right_normal) |}.
 
+(** ** The fields of a record, compared one by one
+
+    A plain fixpoint over the declared projections, taking the comparison as an
+    argument rather than being mutually recursive with it, so the loop's own
+    budget recursion is untouched.
+
+    A field whose two instantiated types differ is not compared. That happens
+    exactly when the field's type depends on the scrutinee, where the two sides'
+    types are related by the EARLIER fields' conversions, which this walk does
+    not carry; the node is then declined and the pair goes to the deep checker.
+    For a record whose fields have independent types, and for the first field of
+    any record, the two types are equal and nothing is lost. *)
+Section RecordFields.
+Context (Γ : context) (ind : inductive) (md : mutual_inductive_body)
+  (id : one_inductive_body) (cd : constructor_body) (inst : Instance.t)
+  (args : list term) (t u : term)
+  (hd : declared_constructor Σ (ind, 0) md id cd)
+  (heta : eta_record id = true)
+  (ht : ∥ typing Σ Γ t (tInd ind inst args) ∥)
+  (hu : ∥ typing Σ Γ u (tInd ind inst args) ∥).
+
+Definition field_pair (k : nat) (pd : projection_body) : Type :=
+  ComputationalSoundness.retypable_conv Σ Γ
+    (tProj (mkProjection ind md.(ind_npars) k) inst args
+      (subst_instance inst pd.(proj_sort)) t)
+    (tProj (mkProjection ind md.(ind_npars) k) inst args
+      (subst_instance inst pd.(proj_sort)) u).
+
+Definition field_comparator : Type :=
+  forall a b A s, ∥ typing Σ Γ a A ∥ -> ∥ typing Σ Γ b A ∥ ->
+    ∥ typing Σ Γ A (tSort s) ∥ ->
+    conversion_result (∥ cumulSpec0 typing Σ Γ Conv a b A ∥).
+
+Fixpoint record_field_walk (compare : field_comparator) (k : nat)
+    (projs : list projection_body)
+    (facts : forall j pd, nth_error projs j = Some pd ->
+      nth_error id.(ind_projs) (k + j) = Some pd)
+    {struct projs} : option (∥ Alli field_pair k projs ∥).
+Proof.
+  destruct projs as [|pd rest].
+  - exact (Some (sq Alli_nil)).
+  - pose proof (hnth := facts 0 pd eq_refl).
+    rewrite Nat.add_0_r in hnth.
+    destruct (eq_dec (subst0 (u :: List.rev args) pd.(proj_type)@[inst])
+                     (subst0 (t :: List.rev args) pd.(proj_type)@[inst]))
+      as [heq|]; [|exact None].
+    destruct (compare _ _ _ _
+      (record_field_typing wfΣ hd heta hnth ht)
+      (record_field_typing_moved wfΣ hd heta hnth hu heq)
+      (record_field_sorting wfΣ hd heta hnth ht)) as [conv|e no]; [|exact None].
+    assert (facts' : forall j pd', nth_error rest j = Some pd' ->
+      nth_error id.(ind_projs) (S k + j) = Some pd').
+    { intros j pd' found. rewrite Nat.add_succ_comm.
+      exact (facts (S j) pd' found). }
+    destruct (record_field_walk compare (S k) rest facts') as [others|];
+      [|exact None].
+    refine (Some _).
+    destruct (retypable_of_conversion wfΣ conv) as [c]. destruct others as [o].
+    exact (sq (Alli_cons c o)).
+Defined.
+End RecordFields.
+
 Fixpoint isconv_view_at (budget : nat) (normalize : normalization_function (Σ := Σ))
     {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) {struct budget} :
     conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
-  destruct (conversion_viewc hAs t u) as [same|irrel|t' step|u' step|sl sr left_eq right_eq|].
+  destruct (conversion_viewc hAs t u) as
+    [same|irrel|t' step|u' step
+    |p inst pars ps ind inst' args arg left_eq family selected instances
+    |p inst pars ps ind inst' args arg right_eq family selected instances
+    |sl sr left_eq right_eq
+    |na sA sB dom cod type_eq
+    |na sA sB dom cod f a na' sA' sB' dom' cod' f' a'
+     left_eq right_eq annots sortsA wsA wsA' sortsB wsB wsB'
+    |na sA sB dom cod na' sA' sB' dom' cod'
+     left_eq right_eq annots sortsA wsA wsA' sortsB wsB wsB'
+    |ind inst args md id cd type_eq declared record|].
   - exact (ConvSuccess (reflexivity_conversion ht same)).
   - apply ConvSuccess. sq. apply cumul_PI; assumption.
   - destruct budget as [|budget].
@@ -229,9 +498,105 @@ Proof.
         intro conv. apply no. sq.
         eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
           |exact conv|exact hstep.2].
+  - (* the projected field, on the left *)
+    destruct budget as [|budget].
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+    + subst t.
+      pose proof (hstep := proj_iota_reduct wfΣ hInj family selected instances ht).
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (map_squash fst hstep) hu hAs) as [yes|e no].
+      * apply ConvSuccess. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
+          |exact hstep.2|exact yes].
+      * refine (ConvError (original_error
+          (tProj p inst pars ps (tConstruct ind 0 inst' args)) u e) _).
+        intro conv. apply no. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) hstep.1)
+          | |exact conv].
+        now apply cumul_Sym.
+  - (* the projected field, on the right *)
+    destruct budget as [|budget].
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+    + subst u.
+      pose proof (hstep := proj_iota_reduct wfΣ hInj family selected instances hu).
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        ht (map_squash fst hstep) hAs) as [yes|e no].
+      * apply ConvSuccess. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
+          |exact yes|].
+        now apply cumul_Sym.
+      * refine (ConvError (original_error t
+          (tProj p inst pars ps (tConstruct ind 0 inst' args)) e) _).
+        intro conv. apply no. sq.
+        eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)
+          |exact conv|exact hstep.2].
   - subst t u. destruct (check_sort_conversion ht hu) as [hc|].
     + exact (ConvSuccess hc).
     + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+  - (* eta: compare the two applications to a fresh variable *)
+    destruct budget as [|budget].
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+    + subst A.
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (eta_expansion_typing wfΣ hAs ht) (eta_expansion_typing wfΣ hAs hu)
+        (eta_codomain wfΣ hAs)) as [bodies|e no].
+      * exact (ConvSuccess (eta_fun_conversion wfΣ hAs ht hu bodies)).
+      * exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+  - (* congruence: descend into the two applications *)
+    destruct budget as [|budget].
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+    + subst t u.
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (app_domain wfΣ ht) (app_right_domain wfΣ hu sortsA wsA)
+        (sort_of_sort_typing (typing_context ht) wsA)) as [domains|e no];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (app_codomain wfΣ ht)
+        (app_right_codomain wfΣ hu (app_binder wfΣ ht) annots sortsA sortsB wsB domains)
+        (sort_of_sort_typing (typing_context (app_codomain wfΣ ht)) wsB))
+        as [codomains|e no];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (app_head wfΣ ht)
+        (app_right_head wfΣ hu (app_binder wfΣ ht) (app_codomain wfΣ ht)
+          annots sortsA wsA' sortsB wsB' domains codomains)
+        (app_product_sorting wfΣ ht)) as [heads|e no];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (app_argument wfΣ ht)
+        (app_right_argument wfΣ hu (app_domain wfΣ ht) domains)
+        (app_domain wfΣ ht)) as [arguments|e no];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      exact (ConvSuccess (app_conversion wfΣ ht annots sortsA wsA' sortsB wsB'
+        domains codomains heads arguments)).
+  - (* congruence: descend into the two products *)
+    destruct budget as [|budget].
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+    + subst t u.
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (prod_domain wfΣ ht) (prod_right_domain wfΣ hu sortsA wsA)
+        (sort_of_sort_typing (typing_context ht) wsA)) as [domains|e no];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      destruct (isconv_view_at budget normalize _ _ _ _ _
+        (prod_codomain wfΣ ht)
+        (prod_right_codomain wfΣ hu (prod_binder wfΣ ht)
+          annots sortsA sortsB wsB domains)
+        (sort_of_sort_typing (typing_context (prod_codomain wfΣ ht)) wsB))
+        as [codomains|e no];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      exact (ConvSuccess (prod_conversion wfΣ ht annots sortsA wsA' sortsB wsB'
+        domains codomains)).
+  - (* record eta: descend into the fields *)
+    destruct budget as [|budget].
+    + exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
+    + subst A.
+      destruct (record_field_walk Γ ind md id cd inst args t u declared record
+        ht hu (fun a b B sB ha hb hBs =>
+          isconv_view_at budget normalize _ _ _ _ _ ha hb hBs)
+        0 id.(ind_projs) (fun j pd found => found)) as [fields|];
+        [|exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs)].
+      exact (ConvSuccess (record_eta_conversion wfΣ declared record ht hu
+        (record_fields_all2 fields))).
   - exact (isconv_term wfΣ hInj hNorm hComparison normalize ht hu hAs).
 Defined.
 
@@ -365,5 +730,11 @@ Arguments ViewReflexive {cf Σ Γ A t u} _.
 Arguments ViewProof {cf Σ Γ A t u} _.
 Arguments ViewReduceLeft {cf Σ Γ A t u} _ _.
 Arguments ViewReduceRight {cf Σ Γ A t u} _ _.
+Arguments ViewProjLeft {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProjRight {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _.
 Arguments ViewSort {cf Σ Γ A t u} _ _ _ _.
+Arguments ViewEta {cf Σ Γ A t u} _ _ _ _ _ _.
+Arguments ViewApp {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewProd {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _.
+Arguments ViewRecord {cf Σ Γ A t u} _ _ _ _ _ _ _ _ _.
 Arguments ViewDeep {cf Σ Γ A t u}.

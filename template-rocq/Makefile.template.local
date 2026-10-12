@@ -1,1 +1,5 @@
 .PHONY: META
+
+# Findlib needs the local package while compiling Loader.v and QuoteTests.v.
+OCAMLPATH := $(CURDIR):$(OCAMLPATH)
+export OCAMLPATH

@@ -1,0 +1,3 @@
+# Load the quoting plugin built in this checkout when compiling the checker.
+OCAMLPATH := $(abspath ../template-rocq):$(OCAMLPATH)
+export OCAMLPATH
