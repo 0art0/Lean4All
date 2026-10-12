@@ -1108,7 +1108,7 @@ Definition constraints_of_udecl u :=
 Declare Scope univ_scope.
 Delimit Scope univ_scope with u.
 
-Section Univ.
+Section UnivFacts.
 
   Inductive satisfies0 (v : valuation) : UnivConstraint.t -> Prop :=
   | satisfies0_Lt (l l' : Universe.t) : (val v l <= val v l')%nat
@@ -1511,7 +1511,7 @@ Section Univ.
   Proof using Type. apply cmp_universe_subset with (pb := Cumul). Qed.
 
 
-End Univ.
+End UnivFacts.
 
 Ltac unfold_univ_rel0 :=
     unfold eq0_universe, leq0_universe, valid_constraints0 in *;

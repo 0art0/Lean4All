@@ -292,7 +292,9 @@ let unquote_mutual_inductive_entry env evm trm (* of type mutual_inductive_entry
             CErrors.user_err
               Pp.(str "Unquoting a template polymorphic inductive is not supported.")
           else ctx, Entries.Monomorphic_ind_entry
-       | UState.Polymorphic_entry uctx -> Univ.ContextSet.empty, Entries.Polymorphic_ind_entry uctx
+       | UState.Polymorphic_entry uctx ->
+         let _, auctx = UVars.abstract_universes uctx in
+         Univ.ContextSet.empty, Entries.Polymorphic_ind_entry auctx
        in
        evm, ctx, { mind_entry_record = record;
               mind_entry_finite = finite;

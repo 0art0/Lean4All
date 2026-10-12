@@ -34,11 +34,13 @@ install: Makefile.rocq
 uninstall: Makefile.rocq
 	$(MAKE) -f Makefile.rocq uninstall
 
-clean: Makefile.rocq
+clean: Makefile.rocq Makefile.template
 	$(MAKE) -f Makefile.rocq clean
+	$(MAKE) -f Makefile.template clean
 
 mrproper:
 	rm -f Makefile.rocq
+	rm -f Makefile.template
 
 vos: Makefile.rocq
 	$(MAKE) -f Makefile.rocq vos

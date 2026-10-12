@@ -273,7 +273,8 @@ module RetypeMindEntry =
       | Entries.Monomorphic_ind_entry -> evm
       | Entries.Template_ind_entry uctx -> evm
       | Entries.Polymorphic_ind_entry uctx ->
-        let (qs, qcst), (us, ucst) = UVars.UContext.to_context_set uctx in
+        let (qs, qcst), (us, ucst) =
+          UVars.UContext.to_context_set (UVars.AbstractContext.repr uctx) in
         Evd.merge_sort_context_set (UState.UnivFlexible false) evm ((qs, us), (qcst, ucst))
     in
     let evm, mind = infer_mentry_univs env evm mind in
@@ -289,7 +290,8 @@ module RetypeMindEntry =
         gctx, { mind with mind_entry_universes = Entries.Template_ind_entry ctx }
       | Entries.Polymorphic_ind_entry uctx ->
         let uctx' = Evd.to_universe_context evm in
-        Univ.ContextSet.empty, { mind with mind_entry_universes = Entries.Polymorphic_ind_entry uctx' }
+        let _, auctx' = UVars.abstract_universes uctx' in
+        Univ.ContextSet.empty, { mind with mind_entry_universes = Entries.Polymorphic_ind_entry auctx' }
     in ctx, mind
 end
 

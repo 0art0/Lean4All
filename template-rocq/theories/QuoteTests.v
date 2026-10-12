@@ -38,3 +38,13 @@ MetaRocq Quote Recursively Definition quoted_vector := Vector.t.
 Set Primitive Projections.
 Record point := { px : nat ; py : nat }.
 MetaRocq Quote Recursively Definition quoted_point := point.
+
+(** A polymorphic constant exercises quotation of an abstract universe context. *)
+Polymorphic Definition universe_identity@{u} (A : Type@{u}) (x : A) := x.
+MetaRocq Quote Recursively Definition quoted_universe_identity := universe_identity.
+Check (quoted_universe_identity : Ast.Env.program).
+
+Polymorphic Inductive universe_box@{u} (A : Type@{u}) : Type@{u} :=
+| make_universe_box : A -> universe_box A.
+MetaRocq Quote Recursively Definition quoted_universe_box := universe_box.
+Check (quoted_universe_box : Ast.Env.program).
