@@ -775,20 +775,6 @@ Qed.
 Definition def_frame (d : def Sort.t term) :=
   (d.(dname).(binder_relevance), d.(dsort), d.(rarg)).
 
-Lemma map_frame_All2 {ds ds' : mfixpoint} :
-  map def_frame ds' = map def_frame ds ->
-  All2 (fun d d' => def_frame d' = def_frame d) ds ds'.
-Proof.
-  induction ds as [|d ds ih] in ds' |- *; destruct ds' as [|d' ds']; cbn;
-    intro e; try discriminate; [constructor|].
-  pose proof (ehead := f_equal
-    (fun l => match l with [] => def_frame d | x :: _ => x end) e).
-  pose proof (etail := f_equal
-    (fun l => match l with [] => @nil _ | _ :: r => r end) e).
-  cbn in ehead, etail.
-  constructor; [exact ehead|exact (ih _ etail)].
-Qed.
-
 Definition def_frame_relevance {d d'} (e : def_frame d' = def_frame d) :
     eq_binder_annot d.(dname) d'.(dname) :=
   eq_sym (f_equal (fun x => x.1.1) e).
@@ -1259,29 +1245,6 @@ Proof.
   unfold case_predicate_context, case_predicate_context_gen,
     pre_case_predicate_context_gen, inst_case_context.
   rw eparams einst epctx. reflexivity.
-Qed.
-
-Lemma case_motive_conv (w : wf Σ) {Γ} {ci : case_info} {md id p p'}
-    (eparams : p'.(pparams) = p.(pparams))
-    (einst : p'.(puinst) = p.(puinst))
-    (epctx : p'.(pcontext) = p.(pcontext))
-    (esort : p'.(psort) = p.(psort))
-    (hwf : wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p))
-    (ws : wf_sort Σ p.(psort))
-    (hret : cumulSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv
-        p.(preturn) p'.(preturn) (tSort p.(psort))) :
-  cumulSpec0 typing Σ Γ Conv
-    (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-    (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
-    (it_type_of_lambda_or_LetIn (case_predicate_context ci.(ci_ind) md id p)
-      (tSort p.(psort), Sort.super p.(psort))).1.
-Proof.
-  unfold case_motive.
-  rw (predicate_context_eq_fields (ci := ci) (md := md) (id := id)
-    eparams einst epctx) esort.
-  exact (it_mkLambda_or_LetIn_conv w Γ _ _ _ _ _ hwf
-    (type_Sort Σ _ p.(psort) hwf ws) hret).
 Qed.
 
 (** *** A branch's type, when the predicate's RETURN moves
@@ -1780,52 +1743,6 @@ Qed.
 
     So all that a differing parameter block has to supply is ONE walk: the two
     spines' arguments, compared along the left telescope. *)
-Lemma conv_ctx_rel_refl (w : wf Σ) {Γ} (Ξ : context) :
-  wf_local Σ (Γ ,,, Ξ) -> conv_ctx_rel (Σ := Σ) Γ Ξ Ξ.
-Proof.
-  induction Ξ as [|d Ξ ih]; intro hw; [constructor|].
-  change (wf_local Σ ((Γ ,,, Ξ) ,, d)) in hw.
-  pose proof (hwl := (All_local_env_tip hw).1).
-  pose proof (hj := (All_local_env_tip hw).2).
-  constructor; [exact (ih hwl)|].
-  destruct d as [na [body|] ty sd]; cbn in hj.
-  - eapply all_decls_alpha_vdef; [reflexivity|reflexivity| |].
-    + exact (cumul_Refl typing Σ _ Conv _ _ (vdef_body_typing hj),
-             vdef_body_typing hj, vdef_body_typing hj).
-    + exact (cumul_Refl typing Σ _ Conv _ _ (vdef_type_typing hj),
-             vdef_type_typing hj, vdef_type_typing hj).
-  - eapply all_decls_alpha_vass; [reflexivity|reflexivity|].
-    exact (cumul_Refl typing Σ _ Conv _ _ (conv_boundary_vass_typ hj),
-           conv_boundary_vass_typ hj, conv_boundary_vass_typ hj).
-Qed.
-
-Lemma case_branch_spine_relation (w : wf Σ) {Γ} {tel tel' : context} {args args'} :
-  wf_local Σ Γ ->
-  wf_local Σ (Γ ,,, tel) -> wf_local Σ (Γ ,,, tel') ->
-  conv_ctx_rel (Σ := Σ) Γ tel tel' ->
-  cumul_ctx Σ (Γ ,,, tel') (Γ ,,, tel) ->
-  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args' (List.rev tel) ->
-  forall τ τ',
-    make_context_subst (List.rev tel) args [] = Some τ ->
-    make_context_subst (List.rev tel') args' [] = Some τ' ->
-    conv_subslet2 (Σ := Σ) Γ τ τ' tel tel'.
-Proof.
-  intros wfΓ wf wf' hrel hcc hwalk τ τ' hm hm'.
-  (* the two argument lists along the LEFT telescope *)
-  destruct (cumul_ctx_inst_subslet (wfΣ := w) wf hwalk)
-    as [_ [s [s0 [hcs [hcs0 hleft]]]]].
-  pose proof (hcτ := make_context_subst_spec _ _ _ hm).
-  pose proof (hcτ' := make_context_subst_spec _ _ _ hm').
-  rw List.rev_involutive in hcτ. rw List.rev_involutive in hcτ'.
-  rw (context_subst_fun hcs hcτ) in hleft.
-  (* the RIGHT list along each telescope *)
-  pose proof (hright := conv_subslet2_of_ctx_rel (Σ := Σ) tel tel' wfΓ hrel
-    wf wf' hcc args' s0 τ' hcs0 hcτ' (conv_subslet2_right hleft)).
-  (* and the two, composed at the left telescope *)
-  exact (conv_subslet2_trans (Σ := Σ) tel tel wfΓ (conv_ctx_rel_refl w tel wf)
-    wf wf (cumul_ctx_pb_refl wf) tel' τ s0 τ' hleft hright).
-Qed.
-
 (** ** A predicate differing in its indices and its RETURN
 
     A branch's type reads the predicate's parameters, instance, sort and
@@ -2189,13 +2106,6 @@ Definition case_scrutinee {Γ ci p c brs md id T}
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
     ∥ typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥ :=
   map_squash (fun d => d.2.1) (case_node_data hd ht).
-
-Definition case_right_scrutinee {Γ ci ci' p p' c' brs' md id T}
-    (einfo : ci' = ci) (epred : p' = p)
-    (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥) :
-    ∥ typing Σ Γ c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
-Proof. subst ci' p'. exact (case_scrutinee hd hu). Qed.
 
 (** The parameters and indices of each side, as the walk takes them, and the
     telescope they walk, well formed. The right node's walk is at its own
@@ -2565,11 +2475,6 @@ Definition branch_indices (ind : inductive) md (p : predicate term) cd :
 Definition branch_node (ind : inductive) (p : predicate term) k cd : term :=
   tConstruct ind k p.(puinst)
     (map (lift0 #|cd.(cstr_args)|) p.(pparams) ++ to_extended_list cd.(cstr_args)).
-
-Lemma branch_type_spine_args_split ind md (p : predicate term) k cd :
-  branch_type_spine_args ind md p k cd
-  = branch_indices ind md p cd ++ [branch_node ind p k cd].
-Proof. reflexivity. Qed.
 
 Definition lifted_predicate (n : nat) (p : predicate term) (indices : list term) :
     predicate term :=
@@ -3428,14 +3333,6 @@ Qed.
     caller needs no lambda congruence: two lambdas expand, their expansions
     beta reduce to the two bodies, and the bodies are compared under the
     binder, which is what a congruence for [tLambda] would have done. *)
-
-Definition eta_binder {Γ na sA sB A B s}
-    (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥) :
-    ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥.
-Proof.
-  destruct wfΣ as [w]. destruct hT as [h].
-  exact (sq (inversion_tProd (wfΣ := w) h).1).
-Qed.
 
 Definition eta_codomain {Γ na sA sB A B s}
     (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥) :
