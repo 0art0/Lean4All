@@ -72,6 +72,50 @@ Example budget_free_view_computes_rejection :
   conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison normalize
     typed_true typed_false sorted) = false.
 Proof. vm_compute. reflexivity. Qed.
+
+(** Negative tests below run the complete checker, including its fallback.
+    The abstract-normalizer tests in [PCUICSafeConversionViewTests] separately
+    check that successful structural paths do not invoke that fallback. *)
+Definition backend_function_type :=
+  tProd norm_name Sort.type0 Sort.type0 norm_B norm_B.
+Definition backend_constant_function body :=
+  tLambda norm_name Sort.type0 Sort.type0 norm_B norm_B body.
+
+Example view_rejects_distinct_function_bodies
+    (ht : ∥ typing norm_environment [] (backend_constant_function norm_true)
+      backend_function_type ∥)
+    (hu : ∥ typing norm_environment [] (backend_constant_function norm_false)
+      backend_function_type ∥)
+    (hAs : ∥ typing norm_environment [] backend_function_type (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition backend_neutral_context :=
+  [vass norm_name Sort.type0 backend_function_type].
+Definition backend_neutral_application arg :=
+  tApp norm_name Sort.type0 Sort.type0 norm_B norm_B (tRel 0) arg.
+
+Example view_rejects_distinct_neutral_arguments
+    (ht : ∥ typing norm_environment backend_neutral_context
+      (backend_neutral_application norm_true) norm_B ∥)
+    (hu : ∥ typing norm_environment backend_neutral_context
+      (backend_neutral_application norm_false) norm_B ∥)
+    (hAs : ∥ typing norm_environment backend_neutral_context norm_B (tSort Sort.type0) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example view_rejects_distinct_product_domains
+    (ht : ∥ typing norm_environment [] backend_function_type (tSort Sort.type0) ∥)
+    (hu : ∥ typing norm_environment []
+      (tProd norm_name Sort.type0 Sort.type0 backend_function_type norm_B)
+      (tSort Sort.type0) ∥)
+    (hAs : ∥ typing norm_environment [] (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = false.
+Proof. vm_compute. reflexivity. Qed.
+
 End ConversionBackend.
 
 Section UncheckedGuards.

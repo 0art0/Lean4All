@@ -114,8 +114,25 @@ arguments behind nested neutral applications or projections. Case tests cover
 growing scrutinees, parameters, returns and branch bodies, motive type exposure
 and empty SProp elimination. Recursive-block tests cover growing fixpoint bodies,
 blocked application arguments, cofixpoint bodies and nonrecord constructor
-fields, with an arbitrary backend left unevaluated. It also checks shallow reduction targets, preservation of binder bodies and arguments, the distinction
-between `Prop` and `SProp`, and sort comparison under universe constraints.
+fields. They also exercise the second definition in mutual fix/cofix blocks,
+nonzero selected indices, two-argument cofixpoint spines, right-side reduction,
+and simultaneous changes to declared types, bodies and arguments. These are
+computation tests parameterized by typing certificates and the existing
+metatheoretic hypotheses; they do not construct those certificates. An arbitrary
+backend stays unevaluated in the fast acceptance tests.
+
+Head-recognition tests check assumptions, local definitions, beta redexes,
+unsaturated and blocked fixpoints, reducible constructor arguments, nested
+blocked fixpoints, applied cofixpoints and empty SProp cases. A recognizer's
+`None` requests fallback; it does not reject conversion. The file also checks
+shallow reduction targets, preservation of binder bodies and arguments, the
+distinction between `Prop` and `SProp`, and sort comparison under universe
+constraints.
+
+[`PCUICPartialNormalizationTests.v`](PCUICPartialNormalizationTests.v) runs the
+concrete backend with opaque proof arguments. Rejection tests cover distinct
+constructors, function bodies, neutral application arguments and product domains,
+including comparisons that reach the complete fallback.
 
 ## Requirements and scope
 

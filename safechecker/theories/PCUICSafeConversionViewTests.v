@@ -1115,6 +1115,42 @@ Example retained_fix_spine_argument_handles_growth
     normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
 
+(** Exercise the tail of the retained mfix walk and a nonzero selected index.
+    The first definition is identical; only the second body needs reduction. *)
+Definition view_mutual_fix_block binder : mfixpoint :=
+  [{| dname := view_name; dtype := view_fix_growth_type; dsort := Sort.type1; rarg := 0;
+      dbody := tLambda view_name Sort.type1 Sort.type1 view_recursive_domain (tSort Sort.type0)
+        (tRel 3) |};
+   {| dname := view_other_name; dtype := view_fix_growth_type; dsort := Sort.type1; rarg := 0;
+      dbody := tLambda view_name Sort.type1 Sort.type1 view_recursive_domain (tSort Sort.type0)
+        (view_duplicating_type_at binder 3) |}].
+
+Example retained_mutual_fix_second_body_skips_normalization
+    (ht : ∥ typing view_record_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tFix (view_mutual_fix_block view_name) 1) view_fix_growth_type ∥)
+    (hu : ∥ typing view_record_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tFix (view_mutual_fix_block view_other_name) 1) view_fix_growth_type ∥)
+    (hAs : ∥ typing view_record_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      view_fix_growth_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+(** Parameters and branch bodies change together. Both sides contain redexes,
+    and the branch type includes a motive application that must be exposed. *)
+Example retained_case_parameter_and_branch_reduce_together
+    (ht : ∥ typing view_record_env view_case_body_context
+      (tCase view_cell_info (view_cell_pred view_beta) (tRel 0)
+        [view_case_field_branch (view_duplicating_type view_name)]) (tSort Sort.type0) ∥)
+    (hu : ∥ typing view_record_env view_case_body_context
+      (tCase view_cell_info (view_cell_pred (tRel 0)) (tRel 0)
+        [view_case_field_branch (view_duplicating_type view_other_name)]) (tSort Sort.type0) ∥)
+    (hAs : ∥ typing view_record_env view_case_body_context
+      (tSort Sort.type0) (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
 End RecordBranch.
 
 (** A record whose second field has the first field as its type. Comparing a
@@ -1415,4 +1451,189 @@ Example retained_cofix_body_handles_growth
   conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
     normalize ht hu hAs) = true.
 Proof. reflexivity. Qed.
+
+Definition view_mutual_cofix_block binder : mfixpoint :=
+  [{| dname := view_name; dtype := view_cofix_type; dsort := Sort.type1; rarg := 0;
+      dbody := tLambda view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+        (tConstruct view_coind 0 [] [tRel 0]) |};
+   {| dname := view_other_name; dtype := view_cofix_type; dsort := Sort.type1; rarg := 0;
+      dbody := tLambda view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+        (tConstruct view_coind 0 [] [view_duplicating_type binder]) |}].
+
+Example retained_mutual_cofix_second_body_skips_normalization
+    (ht : ∥ typing view_coind_env [] (tCoFix (view_mutual_cofix_block view_name) 1)
+      view_cofix_type ∥)
+    (hu : ∥ typing view_coind_env [] (tCoFix (view_mutual_cofix_block view_other_name) 1)
+      view_cofix_type ∥)
+    (hAs : ∥ typing view_coind_env [] view_cofix_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Definition view_cofix_applied body_binder arg_binder :=
+  tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+    (tCoFix (view_cofix_growth_block body_binder) 0)
+    (view_duplicating_type arg_binder).
+
+Example retained_cofix_spine_argument_handles_growth
+    (ht : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (view_cofix_applied view_name view_name) view_coind_type ∥)
+    (hu : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (view_cofix_applied view_name view_other_name) view_coind_type ∥)
+    (hAs : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      view_coind_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Example retained_cofix_body_and_argument_reduce_together
+    (ht : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (view_cofix_applied view_name view_name) view_coind_type ∥)
+    (hu : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (view_cofix_applied view_other_name view_other_name) view_coind_type ∥)
+    (hAs : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      view_coind_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+(** Compare a redex against its result in the reverse direction inside an
+    opaque cofixpoint's spine; this is not a reflexive comparison of heads. *)
+Example retained_cofix_spine_reduces_right_argument
+    (ht : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+        (tCoFix (view_cofix_growth_block view_name) 0) (tRel 0)) view_coind_type ∥)
+    (hu : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+        (tCoFix (view_cofix_growth_block view_name) 0) view_beta) view_coind_type ∥)
+    (hAs : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      view_coind_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Definition view_cofix_two_argument_type :=
+  tProd view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_cofix_type.
+Definition view_cofix_two_argument_block : mfixpoint :=
+  [{| dname := view_name; dtype := view_cofix_two_argument_type; dsort := Sort.type1; rarg := 0;
+      dbody := tLambda view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_cofix_type
+        (tLambda view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+          (tConstruct view_coind 0 [] [tRel 0])) |}].
+Definition view_cofix_two_arguments binder :=
+  tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+    (tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_cofix_type
+      (tCoFix view_cofix_two_argument_block 0) (view_duplicating_type binder))
+    (view_duplicating_type binder).
+
+(** Both the outer argument and the argument of the structural prefix grow. *)
+Example retained_cofix_two_argument_spine_skips_normalization
+    (ht : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (view_cofix_two_arguments view_name) view_coind_type ∥)
+    (hu : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      (view_cofix_two_arguments view_other_name) view_coind_type ∥)
+    (hAs : ∥ typing view_coind_env [vass view_name Sort.type1 (tSort Sort.type0)]
+      view_coind_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
+Definition view_cofix_zeta_type :=
+  tLetIn view_name Sort.type1 (tSort Sort.type0) (tSort Sort.type1)
+    (lift0 1 view_cofix_type) (tSort Sort.type1).
+Definition view_cofix_retyped_block : mfixpoint :=
+  [{| dname := view_name; dtype := view_cofix_zeta_type; dsort := Sort.type1; rarg := 0;
+      dbody := tLambda view_name Sort.type1 Sort.type1 (tSort Sort.type0) view_coind_type
+        (tConstruct view_coind 0 [] [view_duplicating_type view_other_name]) |}].
+
+(** The declaration type reduces in the first pass; the body reduces in the
+    second pass, after transport to the other block's recursive context. *)
+Example retained_cofix_declared_type_and_body_reduce_together
+    (ht : ∥ typing view_coind_env [] (tCoFix (view_cofix_growth_block view_name) 0)
+      view_cofix_type ∥)
+    (hu : ∥ typing view_coind_env [] (tCoFix view_cofix_retyped_block 0)
+      view_cofix_type ∥)
+    (hAs : ∥ typing view_coind_env [] view_cofix_type (tSort Sort.type1) ∥) :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison
+    normalize ht hu hAs) = true.
+Proof. reflexivity. Qed.
+
 End OpaqueCoFixComparison.
+
+(** * Computational head recognition boundaries
+
+    These tests distinguish recognition failure from a conversion rejection.
+    [None] asks the caller to use its complete fallback. *)
+Section RetainedHeadRecognition.
+Context {cf : checker_flags}
+  (wf_empty : ∥ wf view_env ∥) (inj_empty : ∥ Property1 view_env ∥)
+  (norm_empty : ∥ TypingCertificates.DeepNormalizationIn view_env ∥)
+  (cmp_empty : ∥ DeclarativeComparisonInjectivity view_env ∥)
+  (wf_record : ∥ wf view_record_env ∥) (inj_record : ∥ Property1 view_record_env ∥)
+  (norm_record : ∥ TypingCertificates.DeepNormalizationIn view_record_env ∥)
+  (cmp_record : ∥ DeclarativeComparisonInjectivity view_record_env ∥)
+  (wf_sprop : ∥ wf view_empty_sprop_env ∥) (inj_sprop : ∥ Property1 view_empty_sprop_env ∥)
+  (norm_sprop : ∥ TypingCertificates.DeepNormalizationIn view_empty_sprop_env ∥)
+  (cmp_sprop : ∥ DeclarativeComparisonInjectivity view_empty_sprop_env ∥).
+
+Example retained_head_accepts_assumption :
+  option_map (fun _ => true) (retained_neutral_head wf_empty inj_empty
+    norm_empty cmp_empty
+    [vass view_name Sort.type1 (tSort Sort.type0)] (tRel 0)) = Some true.
+Proof. reflexivity. Qed.
+
+Example retained_head_rejects_local_definition :
+  option_map (fun _ => true) (retained_neutral_head wf_empty inj_empty
+    norm_empty cmp_empty
+    [vdef view_name Sort.type1 (tSort Sort.type0) (tSort Sort.type1)] (tRel 0)) = None.
+Proof. reflexivity. Qed.
+
+Example retained_head_rejects_beta_redex :
+  option_map (fun _ => true) (retained_neutral_head wf_empty inj_empty
+    norm_empty cmp_empty
+    view_app_context view_beta) = None.
+Proof. reflexivity. Qed.
+
+Example retained_fix_head_accepts_unsaturated_block :
+  option_map (fun _ => true) (computational_fix_head wf_record inj_record
+    norm_record cmp_record
+    [] (tFix (view_fix_growth_block view_name) 0)) = Some true.
+Proof. reflexivity. Qed.
+
+Example retained_fix_head_accepts_neutral_recursive_argument :
+  option_map (fun _ => true) (computational_fix_head wf_record inj_record
+    norm_record cmp_record
+    view_fix_argument_context (view_fix_applied view_name)) = Some true.
+Proof. reflexivity. Qed.
+
+Example retained_fix_head_rejects_constructor_recursive_argument :
+  option_map (fun _ => true) (computational_fix_head wf_record inj_record
+    norm_record cmp_record []
+    (tApp view_name Sort.type1 Sort.type1 view_recursive_domain (tSort Sort.type0)
+      (tFix view_fix_constant_block 0)
+      (tConstruct view_cell_ind 0 [] [tSort Sort.type0; tSort Sort.type0]))) = None.
+Proof. reflexivity. Qed.
+
+Example retained_fix_head_defers_nested_blocked_fix :
+  option_map (fun _ => true) (computational_fix_head wf_record inj_record
+    norm_record cmp_record
+    view_fix_argument_context
+    (tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+      (tFix view_fix_constant_block 0) (view_fix_applied view_name))) = None.
+Proof. reflexivity. Qed.
+
+Example retained_cofix_head_accepts_application :
+  option_map (fun _ => true) (retained_cofix_head (Σ := view_coind_env) []
+    (view_cofix_applied view_name view_name)) = Some true.
+Proof. reflexivity. Qed.
+
+Example retained_cofix_head_rejects_fixpoint :
+  option_map (fun _ => true) (retained_cofix_head (Σ := view_record_env) []
+    (tFix (view_fix_growth_block view_name) 0)) = None.
+Proof. reflexivity. Qed.
+
+Example retained_case_head_accepts_empty_sprop :
+  option_map (fun _ => true) (retained_neutral_head wf_sprop inj_sprop
+    norm_sprop cmp_sprop
+    view_empty_sprop_context (view_empty_sprop_case (tRel 0))) = Some true.
+Proof. reflexivity. Qed.
+End RetainedHeadRecognition.
