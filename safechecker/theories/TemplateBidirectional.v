@@ -250,9 +250,10 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
     (hinferred : typing Σ Γ inferred (tSort s))
     (hexpected : typing Σ Γ expected (tSort s)) :
     annotation_derivation (ej_infer Γ rawt t inferred) ->
-    conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      conversion_budget normalize (sq hinferred) (sq hexpected)
-      (sort_sorting hinferred)) = true ->
+    (let _ := conversion_budget in
+      conversion_answer (isconv_term_view_normalized (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+        normalize (sq hinferred) (sq hexpected)
+        (sort_sorting hinferred)) = true) ->
     annotation_derivation (ej_check Γ rawt t expected)
 | annotate_arguments_nil Γ :
     annotation_derivation (ej_arguments Γ [] [] [])
@@ -428,8 +429,8 @@ Proof.
     destruct (ComputationalComparison.comp_whred_comparison_sound wfΣ hInj w hA) as [hi hc].
     eapply type_Cumul; [exact ht|exact hi|exact hc].
   - intro hw. pose proof (ih := IHh hw).
-    pose proof (hc := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      conversion_budget normalize (sq hinferred) (sq hexpected)
+    pose proof (hc := (isconv_term_view_normalized_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+      normalize (sq hinferred) (sq hexpected)
       (sort_sorting hinferred)).1 e).
     sq. eapply type_Cumul; [exact ih|exact hexpected|exact hc].
   - intro hw. sq. constructor.

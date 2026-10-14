@@ -1235,8 +1235,8 @@ Proof.
     pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison
       normalize conversion_budget derivation hw).
     destruct rec as [rec0].
-    pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      conversion_budget normalize (sq hinferred) (sq hexpected)
+    pose proof (conv := (isconv_term_view_normalized_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+      normalize (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
     eapply type_Cumul; [exact rec0|exact hexpected|exact conv0].
@@ -1320,8 +1320,8 @@ Proof.
     pose proof (rec := annotation_recovery wfΣ hInj hNorm hComparison normalize
       conversion_budget derivation hw).
     destruct rec as [rec0].
-    pose proof (conv := (isconv_term_view_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
-      conversion_budget normalize (sq hinferred) (sq hexpected)
+    pose proof (conv := (isconv_term_view_normalized_iff (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison)
+      normalize (sq hinferred) (sq hexpected)
       (TemplateBidirectional.sort_sorting wfΣ hinferred)).1 e).
     destruct conv as [conv0]. apply sq.
     eapply type_Cumul; [exact rec0|exact hexpected|exact conv0].

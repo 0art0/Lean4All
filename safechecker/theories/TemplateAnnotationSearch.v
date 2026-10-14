@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
+From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICCaseParameters.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Executable Template annotation recovery and checked PCUIC metadata *)
 From MetaRocq.Utils Require Import utils.
@@ -707,7 +707,10 @@ Defined.
     normalization. Otherwise sorts are exposed and the safe comparator checks
     conversion before constructing a type conversion. *)
 Definition check_inferred {Γ raw A s} (expected : ∥ typing Σ Γ A (tSort s) ∥)
-    (inferred : inferred_term (Σ := Σ) Γ raw) : option (checked_term Γ raw A).
+    (inferred : inferred_term (Σ := Σ) Γ raw) :
+    (* Keep the legacy parameter in this interface; the comparison below is
+       independent of it. *)
+    let _ := conversion_budget in option (checked_term Γ raw A).
 Proof.
   destruct inferred as [t [I hpf]].
   destruct (Classes.eq_dec I A) as [same|different].
@@ -721,13 +724,28 @@ Proof.
        computing. *)
     destruct (decide_reflected (wf_sort_reflect Σ (s := s))) as [hs|invalid]; [|exact None].
     pose proof (hIA := align_type_sort hI' hs equal).
-    destruct (isconv_term_view wfΣ hInj hNorm hComparison conversion_budget normalize
+    destruct (isconv_term_view_normalized wfΣ hInj hNorm hComparison normalize
       hIA expected (sort_of_sort expected)) as [conv|error no]; [|exact None].
     refine (Some (existT _ t _)).
     destruct hpf as [hpf]. destruct conv as [conv]. destruct expected as [expected'].
     exact (sq (type_Cumul _ _ _ _ _ _ hpf.1 expected' conv, hpf.2)).
 Defined.
 End Checking.
+
+Theorem check_inferred_conversion_budget_independent
+    {cf : checker_flags} {Σ : global_env_ext}
+    (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥)
+    (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+    (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
+    (normalize : annotation_normalization_function (Σ := Σ))
+    (first second head_fuel : nat) {Γ raw A s}
+    (expected : ∥ typing Σ Γ A (tSort s) ∥)
+    (inferred : inferred_term (Σ := Σ) Γ raw) :
+  check_inferred wfΣ hInj hNorm hComparison normalize first head_fuel
+    expected inferred =
+  check_inferred wfΣ hInj hNorm hComparison normalize second head_fuel
+    expected inferred.
+Proof. reflexivity. Qed.
 
 (** The universe graph decides implication of constraints. Proofs of the graph
     specification are confined to the two certificate fields. *)

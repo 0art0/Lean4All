@@ -61,7 +61,7 @@ Proof.
     (hexpected := recovery_domain_typing).
   - apply annotate_Rel with (decl := vass recovery_name (Sort.super Sort.type0) (tSort Sort.type0)).
     reflexivity.
-  - apply isconv_term_view_reflexive.
+  - apply isconv_term_view_normalized_reflexive.
 Defined.
 
 Definition recover_cast kind :

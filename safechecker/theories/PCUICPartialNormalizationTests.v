@@ -7,7 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalForms.
 From MetaRocq.SafeChecker Require Import PartialFixpoint PCUICSafeConversionView
-  PCUICNormalizationTests PCUICCertifiedNormalizationFuel PCUICUncheckedGuard.
+  PCUICSafeConversion PCUICNormalizationTests PCUICCertifiedNormalizationFuel
+  PCUICUncheckedGuard.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 Set Default Goal Selector "!".
 
@@ -51,14 +52,24 @@ Context (typed_beta : ∥ typing norm_environment [] norm_identity_app norm_B �
   (typed_false : ∥ typing norm_environment [] norm_false norm_B ∥)
   (sorted : ∥ typing norm_environment [] norm_B (tSort Sort.type0) ∥).
 
-(** Budget zero forces the deep normalization fallback for different syntax. *)
+(** Exercise the concrete deep backend directly, independently of view shortcuts. *)
 Example conversion_backend_computes_beta :
-  conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison 0 normalize
+  conversion_answer (isconv_term wfΣ hInj hNorm hComparison normalize
     typed_beta typed_true sorted) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Example conversion_backend_computes_rejection :
   conversion_answer (isconv_term_view wfΣ hInj hNorm hComparison 0 normalize
+    typed_true typed_false sorted) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example budget_free_view_computes_beta :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison normalize
+    typed_beta typed_true sorted) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example budget_free_view_computes_rejection :
+  conversion_answer (isconv_term_view_normalized wfΣ hInj hNorm hComparison normalize
     typed_true typed_false sorted) = false.
 Proof. vm_compute. reflexivity. Qed.
 End ConversionBackend.

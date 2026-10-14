@@ -85,29 +85,87 @@ Proof.
     depelim derivation; try head_absurd.
     rw no_ind_occ_subst_instance. eapply constants; eassumption.
 Qed.
+Lemma plug_frame_absent_focus frame t :
+  no_ind_occ kn (plug_frame frame t) -> no_ind_occ kn t.
+Proof.
+  destruct frame; cbn.
+  - move/andP=> [focus _]. exact focus.
+  - move/andP=> [_ focus]. exact focus.
+  - move/andP=> [rest _]. move/andP: rest=> [_ focus]. exact focus.
+Qed.
+
+Lemma plug_frame_absent_transport frame t u
+    (absent : no_ind_occ kn (plug_frame frame t))
+    (changed : no_ind_occ kn u) :
+  no_ind_occ kn (plug_frame frame u).
+Proof.
+  destruct frame; cbn in *.
+  - move/andP: absent=> [_ argument]. apply/andP. now split.
+  - move/andP: absent=> [family _]. apply/andP. now split.
+  - move/andP: absent=> [rest branches].
+    move/andP: rest=> [prefix _].
+    apply/andP. split; [|exact branches].
+    apply/andP. now split.
+Qed.
+
+Lemma plug_frames_absent_focus frames t :
+  no_ind_occ kn (plug_frames frames t) -> no_ind_occ kn t.
+Proof.
+  induction frames as [|frame rest ih] in t |- *; cbn; [easy|].
+  intro absent. exact (plug_frame_absent_focus frame t (ih _ absent)).
+Qed.
+
+Lemma plug_frames_absent_transport frames t u
+    (absent : no_ind_occ kn (plug_frames frames t))
+    (changed : no_ind_occ kn u) :
+  no_ind_occ kn (plug_frames frames u).
+Proof.
+  revert t u absent changed.
+  induction frames as [|frame rest ih]; intros t u absent changed;
+    cbn in *; [exact changed|].
+  apply (ih (plug_frame frame t) (plug_frame frame u)); [exact absent|].
+  exact (plug_frame_absent_transport frame t u
+    (plug_frames_absent_focus rest _ absent) changed).
+Qed.
+
+Lemma shallow_head_step_at_absent Γ frames t :
+  forall u (step : shallow_step Γ (plug_frames frames t) u),
+    context_bodies_absent kn Γ -> no_ind_occ kn (plug_frames frames t) ->
+    shallow_head_step_at (Σ := Σ) Γ frames t = Some (existT _ u step) ->
+    no_ind_occ kn u.
+Proof.
+  induction t in frames |- *; intros result step bodies absent computed;
+    cbn [shallow_head_step_at] in computed;
+    match goal with
+    | h : context [direct_head_step Γ ?node] |- _ =>
+      destruct (direct_head_step Γ node) as [[v hstep]|] eqn:direct;
+      cbn in computed
+    end.
+  all: try (destruct (lift_frames_step Γ frames hstep) as [lifted|]
+    eqn:lifted_step; cbn in computed; [|discriminate];
+    injection computed as <-;
+    eapply plug_frames_absent_transport; [exact absent|];
+    eapply direct_head_step_absent; [exact bodies
+      |exact (plug_frames_absent_focus frames _ absent)|exact direct]).
+  all: try discriminate.
+  - exact (IHt3 (ShallowApp na sA sB t1 t2 t4 :: frames)
+      result step bodies absent computed).
+  - match type of computed with
+    | shallow_head_step_at Γ ?next t = _ =>
+      exact (IHt next result step bodies absent computed)
+    end.
+  - match type of computed with
+    | shallow_head_step_at Γ ?next t = _ =>
+      exact (IHt next result step bodies absent computed)
+    end.
+Qed.
+
 Lemma shallow_head_step_absent Γ t :
   forall u (step : shallow_step Γ t u),
     context_bodies_absent kn Γ -> no_ind_occ kn t ->
     shallow_head_step (Σ := Σ) Γ t = Some (existT _ u step) -> no_ind_occ kn u.
 Proof.
-  induction t; intros result step bodies absent computed;
-    cbn [shallow_head_step] in computed;
-    match goal with
-    | h : context [direct_head_step Γ ?node] |- _ =>
-      destruct (direct_head_step Γ node) as [[v hstep]|] eqn:direct;
-      cbn in computed;
-      [injection computed as <-; eapply direct_head_step_absent; eassumption|]
-    end; try discriminate.
-  - destruct (shallow_head_step Γ t3) as [[v hstep]|] eqn:headed;
-      cbn in computed; [|discriminate].
-    injection computed as <-. cbn in absent |- *.
-    move/andP: absent=> [function argument].
-    now rw argument (IHt3 v hstep bodies function eq_refl).
-  - destruct (shallow_head_step Γ t) as [[v hstep]|] eqn:headed;
-      cbn in computed; [|discriminate].
-    injection computed as <-. cbn in absent |- *.
-    move/andP: absent=> [head scrutinee].
-    now rw head (IHt v hstep bodies scrutinee eq_refl).
+  exact (shallow_head_step_at_absent Γ [] t).
 Qed.
 
 Theorem reduce_head_absent fuel Γ t
@@ -159,16 +217,18 @@ Proof.
   - destruct positive.
     + apply pos_arg_closed.
       exact (reduce_cache_argument_block_absent 0 (S fuel) Γ ty T typed bodies i).
-    + cbn [reduce_head shallow_head_step direct_head_step].
+    + cbn [reduce_head shallow_head_step shallow_head_step_at direct_head_step].
       eapply pos_arg_concl; eassumption.
-    + cbn [reduce_head shallow_head_step direct_head_step shallow_zeta].
+    + cbn [reduce_head shallow_head_step shallow_head_step_at
+        direct_head_step shallow_zeta plug_frames lift_frames_step].
       assert (body_typed : typing Σ Γ (ty'{0 := b}) T).
       { exact (ComputationalComparison.comp_whred_comparison_sound w inj
           (reduce_head (Σ := Σ) 1 Γ (tLetIn na s b ty ty' T0)).π2 typed).1. }
-      destruct (reduce_head fuel Γ (ty'{0 := b})) as [u steps] eqn:headed; cbn.
+      destruct (reduce_head (Σ := Σ) fuel Γ (ty'{0 := b})) as [u steps]
+        eqn:headed; cbn.
       pose proof (ih Γ _ T body_typed bodies positive) as result.
-      now rw headed in result.
-    + cbn [reduce_head shallow_head_step direct_head_step].
+      rw headed. cbn. now rw headed in result.
+    + cbn [reduce_head shallow_head_step shallow_head_step_at direct_head_step].
       eapply pos_arg_ass; eassumption.
 Qed.
 

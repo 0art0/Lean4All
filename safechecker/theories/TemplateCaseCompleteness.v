@@ -12,7 +12,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICContextConversionTyp PCUICWeakeningTyp PCUICSubstCongr PCUICClosedTyp.
 From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICSubslet PCUICSubstitution.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateBidirectional TemplateAnnotationSearch
+From MetaRocq.SafeChecker Require Import PCUICCaseParameters PCUICSafeConversionView TemplateBidirectional TemplateAnnotationSearch
   TemplateCaseTyping TemplateAnnotationCompleteness TemplateMetadataCompleteness TemplateElaborationCompleteness
   TemplateGlobalHeadCompleteness TemplateGlobalApplicationCompleteness.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -146,32 +146,7 @@ Qed.
     squashed certificate.  Both kinds of argument the applications carry are
     typed here: the parameters, which the reference instance types, and the
     index variables, which the context does. *)
-Lemma lift_typed_certificates {cf : checker_flags} {Σ : global_env_ext}
-    (wfΣ : wf Σ) {Γ args} Δ (hwΔ : wf_local Σ (Γ ,,, Δ))
-    (certificates : All (fun a => ∑ A, typing Σ Γ a A) args) :
-    All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (map (lift0 #|Δ|) args).
-Proof.
-  induction certificates as [|arg args [A ht] tail ih]; cbn; [constructor|].
-  constructor; [|exact ih].
-  exists (lift0 #|Δ| A). exact (weakening Σ Γ Δ _ _ wfΣ hwΔ ht).
-Qed.
 
-Lemma to_extended_list_typed {cf : checker_flags} {Σ : global_env_ext} {Γ}
-    (Δ Ξ : context) (size : #|Ξ| = #|Δ|) (hwΔ : wf_local Σ (Γ ,,, Δ)) :
-    All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (to_extended_list Ξ).
-Proof.
-  pose proof (shapes := to_extended_list_lift_above Ξ).
-  induction (to_extended_list Ξ) as [|a l ih] in shapes |- *; [constructor|].
-  pose proof (head := Forall_inv shapes).
-  constructor; [|exact (ih (Forall_inv_tail shapes))].
-  destruct a; try (exfalso; destruct head as [m [absurd bd]]; discriminate absurd).
-  assert (bound : n < #|Γ ,,, Δ|)
-    by (destruct head as [m [same bd]]; injection same as <-;
-        unfold app_context; len; try lia).
-  apply nth_error_Some in bound.
-  destruct (nth_error (Γ ,,, Δ) n) as [decl|] eqn:found; [|contradiction].
-  exists (lift0 (S n) decl.(decl_type)). eapply type_Rel; [exact hwΔ|exact found].
-Qed.
 
 Section PredicateCertificates.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ).
@@ -312,22 +287,6 @@ Proof.
 Qed.
 End PredicateCertificateChecking.
 
-Lemma typed_constructor_arguments {cf : checker_flags} {Σ : global_env_ext}
-    (wfΣ : wf Σ) {Γ ind k u args T md id cd}
-    (declared : declared_constructor Σ (ind, k) md id cd)
-    (typed : typing Σ Γ (tConstruct ind k u args) T) :
-  ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd u)).
-Proof.
-  depind typed.
-  - assert (same : mdecl = md /\ idecl = id /\ cdecl = cd).
-    { pose proof declared as left. pose proof d as right.
-      unshelve eapply declared_constructor_to_gen in left; tea.
-      unshelve eapply declared_constructor_to_gen in right; tea.
-      destruct (declared_constructor_inj left right) as [same_md [same_id same_cd]].
-      split; [exact same_md|]. split; [exact same_id|exact (eq_sym same_cd)]. }
-    destruct same as [-> [-> ->]]. assumption.
-  - eauto.
-Qed.
 
 Lemma constructor_typing_from_motive_application {cf : checker_flags} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci p md id indices c f s T U}

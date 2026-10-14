@@ -30,7 +30,10 @@ specification.
 ## View-based comparison
 
 [`PCUICSafeConversionView.v`](PCUICSafeConversionView.v) provides
-`isconv_term_view budget normalize ht hu` and `isconv_template_view`.
+`isconv_term_view_normalized normalize ht hu`, the entry point used by annotation
+checking. It also provides `isconv_term_view budget normalize ht hu` and
+`isconv_template_view` as compatibility interfaces; their numeric argument is
+ignored.
 `isconv_view_at` additionally accepts the known sort of the common type.
 
 The dependent `conversion_view` selects:
@@ -42,19 +45,59 @@ The dependent `conversion_view` selects:
 5. Certified deep comparison as fallback.
 
 The implemented head steps are beta, zeta, local-definition unfolding and
-transparent-constant unfolding, including steps in application heads and
-projection scrutinees. They construct `normal_derivation` evidence. They do not
-normalize binder bodies, arguments, domains or codomains. Cases, fixpoints,
-constructor projection, structural congruence and transported sort types currently
-use the deep fallback when earlier checks do not conclude.
+transparent-constant unfolding and projection iota, including steps in
+application heads and projection scrutinees. They construct certified
+reduction evidence.
+Function eta expands lambdas and terms with case, fixpoint or cofixpoint heads, following the assigned
+product type. Neutral head comparisons keep their neutral mode and do not
+restart eta. Record comparison also exposes the fields of constructors and
+case results at record types.
 
-The budget bounds shallow reduction, so this optimization needs no additional
-termination assumption. Even at zero budget, reflexivity, proof irrelevance and
-sort comparison can succeed directly. Exhaustion invokes deep comparison;
-it does not reject. `isconv_term_view_iff` and `isconv_template_view_iff` prove
-correctness, `isconv_term_view_agrees` proves agreement with the deep checker, and
-`isconv_term_view_budget_independent` proves that changing the budget cannot
-change the boolean verdict. Errors retain the original translated input terms.
+Every recursive comparison reduces heads without a numeric limit, using
+accessibility derived from `DeepNormalizationIn`, and checks reflexivity after
+each contraction. The annotation checker uses `isconv_term_view_normalized`.
+The public driver now uses the retained-certificate order in
+`PCUICCertifiedComparisonOrder.v` for application and projection congruence,
+product components, inductive and nonrecord constructor arguments, case
+parameters, indices, scrutinees, returns and branch bodies, fixpoint and cofixpoint
+declared types and bodies, recursive application components, function eta bodies
+and record eta fields. Recursive requests select a smaller premise
+from every certificate representing the original left term. Each edge also
+requires that its parent has such a certificate, excluding vacuous descent
+from unsupported requests. The head-reduction trace connects the exposed syntax to that original term, so expanding a child
+by beta or zeta does not require a syntax-size check. Neutral heads keep their
+neutral certificate and avoid restarting eta at the head's type.
+
+Certificates and decrease proofs stay in proof arguments: the evaluator does
+not normalize either side to obtain its recursion measure or inspect the
+assumed normalization witness. Case branch positions retain the constructor
+index and the left predicate, including when the right parameters move the
+branch context. Motive beta and zeta reductions expose assigned types through
+a decreasing residual certificate. A certificate may record a different
+universe sort from the requested one; typing uniqueness proves that their
+relevance agrees.
+
+Relevant stuck cases and empty SProp eliminations have a computational head
+view. Irrelevant singleton cases whose head status requires comparing type
+forms use complete deep comparison.
+
+Blocked fixpoints and opaque cofixpoints retain their recursive-definition and
+application-spine walks. Application prefixes are traversed structurally, while
+domains, codomains, arguments, declared types and bodies invoke the retained
+driver on smaller certificate premises. No fresh normalization certificate is
+required for a function prefix. The block's types are compared first, then the
+right bodies are moved to the left block's context and lifted types. Guard
+hypotheses remain those already supplied by typing. Unsupported type heads and
+unrecognized reduction states retain the complete fallback. Failure of a component comparison
+also invokes the complete comparator.
+
+`isconv_term_view_iff`, `isconv_term_view_normalized_iff`, and
+`isconv_template_view_iff` prove
+correctness, `isconv_term_view_normalized_agrees` and `isconv_term_view_agrees`
+prove agreement with the deep checker, and
+`isconv_term_view_budget_independent` proves that changing the compatibility
+argument cannot change the boolean verdict. Errors retain the original
+translated input terms.
 
 `isconv_translated_terms_view_iff` states the translated-term specification
 explicitly: checking `translate_typed ht` against `translate_typed hu` succeeds
@@ -65,8 +108,13 @@ gives the same result with a supplied type sort, and
 conversion contains evidence in `Type`.
 
 [`PCUICSafeConversionViewTests.v`](PCUICSafeConversionViewTests.v) checks fast
-acceptance with an arbitrary normalization backend left unevaluated, shallow
-reduction targets, preservation of binder bodies and arguments, the distinction
+acceptance with an arbitrary normalization backend left unevaluated, including
+growing eta bodies, product domains, inductive arguments, record fields and
+arguments behind nested neutral applications or projections. Case tests cover
+growing scrutinees, parameters, returns and branch bodies, motive type exposure
+and empty SProp elimination. Recursive-block tests cover growing fixpoint bodies,
+blocked application arguments, cofixpoint bodies and nonrecord constructor
+fields, with an arbitrary backend left unevaluated. It also checks shallow reduction targets, preservation of binder bodies and arguments, the distinction
 between `Prop` and `SProp`, and sort comparison under universe constraints.
 
 ## Requirements and scope

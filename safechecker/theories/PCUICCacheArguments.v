@@ -9,7 +9,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalInjectivity
   PCUICComputationalNormalComparison.
-From MetaRocq.SafeChecker Require Import TemplateBidirectional.
+From MetaRocq.SafeChecker Require Import TemplateBidirectional PCUICCaseParameters.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

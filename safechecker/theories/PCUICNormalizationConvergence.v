@@ -9,6 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms
   PCUICNormalFormEquality PCUICNormalRenaming PCUICNormalCertificate.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNormalizationCertificateTypes.
+From MetaRocq.SafeChecker Require Export PCUICCertifiedComparisonOrder.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -83,24 +84,6 @@ Proof.
 Defined.
 
 End CacheMeasures.
-
-(** Count normalization constructors, excluding the typing and conversion
-    evidence decorating a certified derivation. *)
-Definition certified_derivation_size {cf : checker_flags} {Σ} j
-    (cert : TypingCertificates.certified_derivation Σ j) : nat.
-Proof.
-  induction cert.
-  all: first
-    [ exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4 + IHcert5 + IHcert6 + IHcert7 + IHcert8))
-    | exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4 + IHcert5 + IHcert6 + IHcert7))
-    | exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4 + IHcert5 + IHcert6))
-    | exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4 + IHcert5))
-    | exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3 + IHcert4))
-    | exact (Datatypes.S (IHcert1 + IHcert2 + IHcert3))
-    | exact (Datatypes.S (IHcert1 + IHcert2))
-    | exact (Datatypes.S IHcert)
-    | exact 1 ].
-Defined.
 
 Section CertificateSize.
 Context {cf : checker_flags} {Σ : global_env_ext}.
